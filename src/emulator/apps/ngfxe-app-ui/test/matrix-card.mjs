@@ -646,6 +646,14 @@ export function cardScreens({ start, section }) {
       await d.state("card-only-talks", async () => {
         await list("messages");
         await d.shot("card-only-talks");
+      });
+      await d.state("card-only-talk", async () => {
+        await d.press('[data-talk="15550101"] button');
+        await d.wait("[data-talk-view]", 5000);
+        await sleep(600);
+        await d.shot("card-only-talk");
+        await d.press("[data-files-back]");
+        await sleep(300);
         await d.press("[data-files-back]");
         await sleep(300);
       });

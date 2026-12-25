@@ -103,6 +103,92 @@ fn its_calls_come_too_with_no_word_of_the_sim_card() {
     assert_eq!(contacts(&r).found.unwrap().found.contacts, Some(vec![]));
 }
 
+/// Its multimedia messages are shown as those of a phone that keeps them whole, each part a file of its own; one that does
+/// not read is counted with the texts.
+#[test]
+fn its_multimedia_messages_are_there_with_their_parts() {
+    use ngfxe_app_proto::protocol::FileMark;
+    let layout = b"<smil><body><par><img src=\"sea.gif\"/><text src=\"words.txt\"/></par></body></smil>";
+    let came = series60::Multimedia {
+        folder: series60::INBOX,
+        from: "5550100",
+        to: &[],
+        cc: &[],
+        subject: "The sea",
+        sent: 1_102_500_000,
+        seconds: 60,
+        parts: &[
+            ("words.txt", "text/plain", "", 106, b"It is green."),
+            ("mms.smil", "application/smil", "", 106, layout),
+            ("sea.gif", "image/gif", "", 0, b"GIF89a\x01\0\x01\0\0\0\0;"),
+        ],
+    };
+    let gone = series60::Multimedia {
+        parts: &[("gone.txt", "text/plain", "", 106, b"")],
+        ..came
+    };
+    let image = |head| {
+        let mut d = Drive::new(8);
+        for (path, file) in series60::mailbox(&[], 2, &[came, gone]) {
+            if !path.ends_with("gone.txt") {
+                d.file_at(&path, &file);
+            }
+        }
+        d.list();
+        let mut r = Reader::new("k");
+        r.flash(head, wd2::phone(&wd2::core(7), &[], &d.bytes));
+        r
+    };
+    let r = image(whole(false));
+    let view = r.view();
+    let [m] = view.messages.as_slice() else {
+        panic!("{} messages", view.messages.len())
+    };
+    assert_eq!(
+        (m.from.as_deref(), m.subject.as_deref()),
+        (Some("5550100"), Some("The sea"))
+    );
+    assert_eq!((m.folder.as_str(), m.at), ("Inbox", Some(1_102_500_000_000)));
+    // in the order of its layout, which is last
+    let parts: Vec<(Option<&str>, Option<&str>)> = m
+        .parts
+        .iter()
+        .map(|p| (p.view.name.as_deref(), p.text.as_deref()))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            (Some("sea.gif"), None),
+            (Some("words.txt"), Some("It is green.")),
+            (Some("mms.smil"), None),
+        ]
+    );
+    assert_eq!(m.size, m.parts.iter().map(|p| p.view.size).sum::<u64>());
+    let held = r.held(&m.parts[1].view.id).unwrap();
+    assert_eq!((&held.data[..], held.settled), (&b"It is green."[..], true));
+    // no file of the system's is among the person's
+    assert!(view.files.is_empty() && m.marks.is_empty());
+    let texts = view
+        .personal
+        .iter()
+        .find(|k| k.row.list == PersonalList::Messages)
+        .unwrap();
+    assert_eq!(
+        texts
+            .found
+            .as_ref()
+            .map(|f| (f.lost, f.found.messages.as_ref().map(Vec::len))),
+        Some((1, Some(0)))
+    );
+    // a running phone's whose flash changed there a moment ago
+    let writing = Head {
+        changed: (0..0x400).map(|b| (b, 1)).collect(),
+        guest_us: 2,
+        ..whole(true)
+    };
+    assert_eq!(image(writing).view().messages[0].marks, [FileMark::BeingWritten]);
+}
+
 /// The calendar's entries, the to-do list and the notes are one list, as the phones read over their cable have them.
 #[test]
 fn its_calendar_its_to_do_list_and_its_notes_come_as_one() {

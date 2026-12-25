@@ -240,13 +240,17 @@ pub(crate) fn series60_image() -> &'static [u8] {
 fn lists(file: &[u8]) {
     use ngfxe_testkit::synth::{lffs::Drive, wd2};
     let file = &file[..file.len().min(0x1_0000)];
-    let mut d = Drive::new(8);
+    let mut d = Drive::new(12);
     d.file_at("System/Data/Contacts.cdb", file);
     d.file_at("System/Data/Logdbu.dat", file);
     d.file_at("System/Data/Calendar", file);
     d.file_at("System/Data/Notepad.dat", file);
     d.file_at("System/Mail/Index", file);
     d.file_at("System/Mail/00001001_S/4/00100004", file);
+    // a multimedia message, its part's facts and the part
+    d.file_at("System/Mail/00001001_S/0/00100100", file);
+    d.file_at("System/Mail/00001001_S/1/00100101", file);
+    d.file_at("System/Mail/00001001_S/1/00100101_F/a.txt", file);
     d.list();
     let image = wd2::phone(&wd2::core(7), &[], &d.bytes);
     let m = Media::open(&image).expect("a drive that reads");
@@ -264,6 +268,10 @@ fn lists(file: &[u8]) {
     }
     if let Ok(k) = m.messages() {
         assert!(k.records.len() <= file.len());
+    }
+    if let Ok(k) = m.multimedia() {
+        let parts = k.records.iter().flat_map(|m| &m.pdu.parts);
+        assert!(parts.map(|p| p.data.len()).sum::<usize>() <= image.len());
     }
 }
 

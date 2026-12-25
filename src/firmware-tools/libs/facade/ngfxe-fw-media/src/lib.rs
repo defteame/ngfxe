@@ -70,7 +70,7 @@ pub use history::History;
 pub use integrity::Integrity;
 pub use layout::Layout;
 pub use prebuilt::PrebuiltSet;
-pub use series60::{DriveNode, Kept, Rom, is_persons, is_series60};
+pub use series60::{DriveNode, Kept, Multimedia, Rom, is_persons, is_series60};
 
 use objects::Objects;
 use series60::Series60;
@@ -385,6 +385,15 @@ impl<'a> Media<'a> {
     /// As [`Media::contacts`].
     pub fn messages(&self) -> Result<Kept<TextMessage>, Refusal> {
         let kept = self.series60.as_ref().and_then(Series60::messages);
+        kept.ok_or(Refusal::NoList)
+    }
+
+    /// The multimedia messages in a Series 60 phone's own memory, by folder, the newest first.
+    ///
+    /// # Errors
+    /// As [`Media::contacts`].
+    pub fn multimedia(&self) -> Result<Kept<Multimedia>, Refusal> {
+        let kept = self.series60.as_ref().and_then(Series60::multimedia);
         kept.ok_or(Refusal::NoList)
     }
 

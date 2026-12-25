@@ -2,14 +2,16 @@
 
 //! The files a Series 60 phone keeps a person's data in, written as the phone writes them: a permanent file store
 //! ([`store`]), a database in one ([`database`]), and in those a phone's contacts ([`contacts`]), its calls
-//! ([`calls`]), its messages ([`mail`]), its calendar ([`calendar`]) and its notes ([`notes`]); and the file of its clock
+//! ([`calls`]), its messages ([`mail`], [`mailbox`]), its calendar ([`calendar`]) and its notes ([`notes`]); and the file of its clock
 //! ([`locale`]). `ngfxe-fmt-symbian`'s `store` and `database` have the layout. Validated by: the 7610's and the 6600's
 //! files, whose tables, columns and fields these follow; indexes and the head's sum are left out. The names and numbers
 //! are made up.
 
 mod calendar;
+mod multimedia;
 
 pub use calendar::{Again, Is, NEW_YEAR, Planned, calendar, notes};
+pub use multimedia::{Attached, Multimedia, mailbox};
 
 /// A permanent file store's first word.
 const PERMANENT: u32 = 0x1000_0050;
@@ -551,9 +553,13 @@ fn entry(number: u32, folder: u32, flags: u32, [is, kind]: [u32; 2], time: i64, 
     b
 }
 
+/// A piece of a message's file: what it is, and its bytes.
+fn piece(is: u32, bytes: &[u8]) -> Vec<u8> {
+    [&is.to_le_bytes(), &count(bytes.len() << 1 | 1)[..], bytes].concat()
+}
+
 /// The file of the text message `m`, the `number`th. `form` is that of its receivers: 1 on the 6600, 2 on the 7610.
 fn mail_file(m: &Mail<'_>, words: &str, number: u32, form: u8) -> Vec<u8> {
-    let part = |is: u32, bytes: &[u8]| [&is.to_le_bytes(), &count(bytes.len() << 1 | 1)[..], bytes].concat();
     let all = |w: &[u32]| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
     let mut said = all(&[
         4,
@@ -607,8 +613,8 @@ fn mail_file(m: &Mail<'_>, words: &str, number: u32, form: u8) -> Vec<u8> {
     head.extend([0; 28]);
     let mut b = all(&[0x1000_3C68, 0x1000_3C68, 0, 0x008D_8E4B]);
     b.extend(count(2));
-    b.extend(part(0x1000_0F70, &said));
-    b.extend(part(0x1000_1834, &head));
+    b.extend(piece(0x1000_0F70, &said));
+    b.extend(piece(0x1000_1834, &head));
     b
 }
 
@@ -616,6 +622,14 @@ fn mail_file(m: &Mail<'_>, words: &str, number: u32, form: u8) -> Vec<u8> {
 /// receivers are in the form `form`: 1 on the 6600, 2 on the 7610.
 #[must_use]
 pub fn mail(messages: &[Mail<'_>], form: u8) -> Vec<(String, Vec<u8>)> {
+    let mut files = Vec::new();
+    let entries = texts_and_folders(messages, form, &mut files);
+    files.push(index(entries));
+    files
+}
+
+/// The index's entries of the phone's folders and of `messages`, whose own files go to `files`.
+fn texts_and_folders(messages: &[Mail<'_>], form: u8, files: &mut Vec<(String, Vec<u8>)>) -> Vec<Vec<u8>> {
     const FOLDER: [u32; 2] = [0x1000_0F69, 0x1000_0F71];
     let folder = |number, of, name| entry(number, of, 0x5000, FOLDER, 0, name);
     let mut entries = vec![
@@ -627,7 +641,6 @@ pub fn mail(messages: &[Mail<'_>], form: u8) -> Vec<(String, Vec<u8>)> {
         folder(OWN, 0x1008, "Trips"),
         folder(DELETED, 0x1001, "Deleted"),
     ];
-    let mut files = Vec::new();
     for (m, number) in messages.iter().zip(0x10_0004..) {
         let kind = if m.words.is_some() { 0x1000_102C } else { 0x1000_1262 };
         let flags = 1 | u32::from(m.unread) << 5;
@@ -642,11 +655,15 @@ pub fn mail(messages: &[Mail<'_>], form: u8) -> Vec<(String, Vec<u8>)> {
             files.push((path, mail_file(m, words, number, form)));
         }
     }
+    entries
+}
+
+/// The index of the messages, with its path.
+fn index(mut entries: Vec<Vec<u8>>) -> (String, Vec<u8>) {
     let all = |w: &[u32]| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
     let mut list = all(&[1, 0x10_0100, entries.len() as u32]);
     list.extend((4..4 + entries.len() as u32).flat_map(u32::to_le_bytes));
     let mut streams = vec![list, all(&[0]), all(&[1, 2])];
     streams.append(&mut entries);
-    files.push(("System/Mail/Index".to_owned(), store(&streams, 3, 2)));
-    files
+    ("System/Mail/Index".to_owned(), store(&streams, 3, 2))
 }

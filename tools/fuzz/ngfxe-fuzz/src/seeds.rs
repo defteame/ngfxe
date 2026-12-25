@@ -735,6 +735,22 @@ fn a_text() -> Vec<(String, Vec<u8>)> {
     mail(&[text], 2)
 }
 
+/// A multimedia message with a text, as a Series 60 phone keeps it: its file, its part's, the part, and the index.
+fn a_multimedia_message() -> Vec<(String, Vec<u8>)> {
+    use ngfxe_testkit::synth::series60::{INBOX, Multimedia, mailbox};
+    let message = Multimedia {
+        folder: INBOX,
+        from: "5550123",
+        to: &["5550177"],
+        cc: &[],
+        subject: "At the lake",
+        sent: 1_102_500_000,
+        seconds: 0,
+        parts: &[("a.txt", "text/plain", "words", 106, b"Come and see")],
+    };
+    mailbox(&[], 2, &[message])
+}
+
 /// Two contacts as a Series 60 phone keeps them.
 fn few_contacts() -> Vec<u8> {
     ngfxe_testkit::synth::series60::contacts(&[
@@ -1163,6 +1179,9 @@ pub fn phone_media() -> Vec<Vec<u8>> {
         of(3, &ngfxe_testkit::synth::series60::notes(&["The key", "Two lines"])),
         of(3, &a_text()[0].1),
         of(3, &a_text()[1].1),
+        of(3, &a_multimedia_message()[0].1),
+        of(3, &a_multimedia_message()[1].1),
+        of(3, &a_multimedia_message()[3].1),
     ]
 }
 

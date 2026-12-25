@@ -2,13 +2,15 @@
 
 //! The multimedia messages of a phone's own store ([`Message`]). The phone keeps each as the network sent it, in a file
 //! whose name holds the sender's number, so a person sees the message: who it is from, its subject, its parts. A part is
-//! a file of its own here, with an id of its own; a message that does not read is its file, as its only part.
+//! a file of its own here, with an id of its own; a message that does not read is its file, as its only part. A Series 60
+//! phone keeps a message taken apart, in files of its system's, and it is shown the same.
 
 use std::collections::BTreeMap;
 
 use ngfxe_app_proto::protocol::{FileView, MultimediaMessage, MultimediaPart};
+use ngfxe_fw_media::Multimedia;
 use ngfxe_media::kind::Class;
-use ngfxe_media::mms::{self, Part};
+use ngfxe_media::mms::{self, Part, Pdu};
 use ngfxe_media::names::display_name;
 use ngfxe_media::personal::When;
 use ngfxe_media::{By, Hint, Kind, Sniffed, sniff};
@@ -60,6 +62,10 @@ pub struct Message {
     subject: Option<String>,
     /// When it was sent, by the network's clock, seconds since 1970.
     sent: Option<u32>,
+    /// What the phone calls the folder it is in.
+    folder: String,
+    /// Its bytes, its parts' with them.
+    size: u64,
 }
 
 /// A line of a message (an address, a subject) as it may be shown, where it has one.
@@ -135,6 +141,18 @@ impl Message {
     /// The message whose file is `row`.
     pub(crate) fn of(row: Row) -> Message {
         let pdu = mms::read(&row.data, PARTS_MAX);
+        let called = row.entry.folder.last().map_or_else(String::new, |f| folder(f));
+        let size = row.data.len() as u64;
+        Message::with(row, called, size, pdu)
+    }
+
+    /// The message `m` of a Series 60 phone, its own file `row`.
+    pub(crate) fn taken_apart(row: Row, m: Multimedia) -> Message {
+        let size = m.pdu.parts.iter().map(|p| p.data.len() as u64).sum();
+        Message::with(row, display_name(&m.folder), size, Some(m.pdu))
+    }
+
+    fn with(row: Row, folder: String, size: u64, pdu: Option<Pdu>) -> Message {
         let parts = pdu
             .as_ref()
             .map(|p| mms::in_order(mms::leaves(&p.parts, PARTS_MAX)))
@@ -186,6 +204,8 @@ impl Message {
             cc: addresses(&p.cc),
             subject: shown(&p.subject),
             sent: (p.date > 0).then_some(p.date),
+            folder,
+            size,
             row,
         };
         m.facts.data = m.facts_text().into_bytes();
@@ -220,12 +240,8 @@ impl Message {
             }
         }
         line("Subject", self.subject.as_deref().unwrap_or_default());
-        line("Folder", &self.folder());
+        line("Folder", &self.folder);
         t
-    }
-
-    fn folder(&self) -> String {
-        self.row.entry.folder.last().map_or_else(String::new, |f| folder(f))
     }
 
     /// Its part, or its facts, `id`.
@@ -238,14 +254,14 @@ impl Message {
     pub(crate) fn view(&self, file: FileView) -> MultimediaMessage {
         MultimediaMessage {
             id: file.id,
-            folder: self.folder(),
+            folder: self.folder.clone(),
             from: self.from.clone(),
             to: self.to.clone(),
             cc: self.cc.clone(),
             subject: self.subject.clone(),
             at: self.sent.map(|s| u64::from(s) * 1_000),
             time: file.time,
-            size: file.size,
+            size: self.size,
             marks: file.marks,
             crc: self.row.entry.crc16,
             parts: self

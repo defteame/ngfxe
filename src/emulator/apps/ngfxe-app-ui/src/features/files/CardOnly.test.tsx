@@ -265,6 +265,15 @@ describe("The lists such a phone keeps in its files", () => {
     expect(within(region()).getByRole("note")).toHaveTextContent(card);
   });
 
+  it("have the multimedia messages among them, with their parts as files", async () => {
+    const { user } = await section();
+    await open(user, /^Messages/);
+    const talks = within(await within(region()).findByRole("list", { name: "Conversations" }));
+    await user.click(talks.getByRole("button", { name: /^Anna Virtanen/ }));
+    expect(await within(region()).findByText("At the lake")).toBeInTheDocument();
+    expect(within(region()).getByText("Birds.amr")).toBeInTheDocument();
+  });
+
   it("say how many entries could not be read", async () => {
     const { user } = await section({ personal: "short" });
     await open(user, /^Contacts/);

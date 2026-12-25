@@ -11,7 +11,7 @@
 
 use alloc::collections::BTreeMap;
 use alloc::format;
-use alloc::string::String;
+use alloc::string::{String, ToString as _};
 use alloc::vec::Vec;
 
 use ngfxe_fmt_symbian::store::{Store, Values};
@@ -23,6 +23,7 @@ use super::kept::{Kept, plain};
 /// What an entry is.
 const FOLDER: u32 = 0x1000_0F69;
 const MESSAGE: u32 = 0x1000_0F6A;
+const ATTACHED: u32 = 0x1000_0F6B;
 /// What a message is: a text, or a setting, a card or a tone that came as one.
 const TEXT: u32 = 0x1000_102C;
 const DATA: u32 = 0x1000_1262;
@@ -37,7 +38,7 @@ const TEMPLATES: u32 = 0x1009;
 const KEPT: &str = "00001001_S";
 /// The first word of a message's file.
 const FILE: u32 = 0x1000_3C68;
-/// The parts of a message's file: its words, and what the network said with them.
+/// The pieces of a text's file: its words, and what the network said with them.
 const WORDS: u32 = 0x1000_0F70;
 const HEADER: u32 = 0x1000_1834;
 /// The most a text is read as sent to: a file that says more is damaged.
@@ -61,15 +62,16 @@ const PLAIN: [u32; 9] = [
 const UNREAD: u32 = 0x20;
 
 /// An entry of the index.
-struct Entry {
-    number: u32,
-    folder: u32,
+pub(super) struct Entry {
+    pub(super) number: u32,
+    /// The number of the folder it is in, or of the message it is a part of.
+    pub(super) folder: u32,
     flags: u32,
     is: u32,
     kind: u32,
-    time: i64,
-    /// Its second line: a folder's name, whom a message is from.
-    line: String,
+    pub(super) time: i64,
+    /// Its second line: a folder's name, whom a message is from, the file of a part.
+    pub(super) line: String,
 }
 
 /// The entry in the stream `bytes`.
@@ -147,18 +149,27 @@ fn header(p: &mut Values<'_>) -> Option<(MessageKind, Vec<String>, Option<When>)
     }
 }
 
-/// The words of a text message's file, and whom it is from or to.
-fn said(file: &[u8]) -> Option<Said> {
+/// The pieces of a message's file, and what each is.
+pub(super) fn pieces(file: &[u8]) -> Option<Vec<(u32, &[u8])>> {
     let mut v = Values::new(file);
     v.u32().filter(|n| *n == FILE)?;
     v.take(12)?;
-    let (mut words, mut head) = (None, None);
+    let mut out = Vec::new();
     for _ in 0..v.count()? {
-        let part = v.u32()?;
+        let kind = v.u32()?;
         // bytes, with their length as a text's
         let len = v.count().filter(|n| n & 1 == 1)?.wrapping_shr(1);
-        let mut p = Values::new(v.take(usize::try_from(len).ok()?)?);
-        match part {
+        out.push((kind, v.take(usize::try_from(len).ok()?)?));
+    }
+    Some(out)
+}
+
+/// The words of a text message's file, and whom it is from or to.
+fn said(file: &[u8]) -> Option<Said> {
+    let (mut words, mut head) = (None, None);
+    for (kind, bytes) in pieces(file)? {
+        let mut p = Values::new(bytes);
+        match kind {
             WORDS => {
                 if PLAIN.iter().any(|n| p.u32() != Some(*n)) {
                     return None;
@@ -179,32 +190,64 @@ fn said(file: &[u8]) -> Option<Said> {
     })
 }
 
-/// The messages that `index` has, each one's file from `file` by its path in the folder, at the times the phone, whose
-/// clock is `clock`, shows.
-pub(super) fn read(index: &[u8], clock: Clock, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> Option<Kept<TextMessage>> {
-    let store = Store::open(index)?;
-    let list = store.stream(Values::new(&store.stream(store.root())?).u32()?)?;
-    let mut v = Values::new(&list);
-    v.take(8)?;
-    // by their numbers, which no two have
-    let (mut entries, mut lost) = (BTreeMap::new(), 0usize);
-    for _ in 0..v.u32()? {
-        match store.stream(v.u32()?).as_deref().and_then(entry) {
-            Some(e) => {
-                entries.entry(e.number).or_insert(e);
+/// The phone's messages by the index of them.
+pub(super) struct Index {
+    /// Its entries by their numbers, which no two have.
+    entries: BTreeMap<u32, Entry>,
+    /// Those that do not read.
+    lost: usize,
+}
+
+impl Index {
+    /// The index in `file`; `None` where it is none.
+    pub(super) fn open(file: &[u8]) -> Option<Index> {
+        let store = Store::open(file)?;
+        let list = store.stream(Values::new(&store.stream(store.root())?).u32()?)?;
+        let mut v = Values::new(&list);
+        v.take(8)?;
+        let (mut entries, mut lost) = (BTreeMap::new(), 0usize);
+        for _ in 0..v.u32()? {
+            match store.stream(v.u32()?).as_deref().and_then(entry) {
+                Some(e) => {
+                    entries.entry(e.number).or_insert(e);
+                }
+                None => lost = lost.saturating_add(1),
             }
-            None => lost = lost.saturating_add(1),
         }
+        Some(Index { entries, lost })
     }
-    let mut messages: Vec<(&Entry, &Entry)> = entries
-        .values()
-        .filter(|e| e.is == MESSAGE && matches!(e.kind, TEXT | DATA))
-        .filter_map(|e| Some((e, entries.get(&e.folder).filter(|f| f.is == FOLDER)?)))
-        .filter(|(_, f)| matches!(f.number, INBOX | OUTBOX | DRAFTS | SENT) || f.folder == PERSONS)
-        .collect();
-    messages.sort_by_key(|(e, _)| (e.folder, core::cmp::Reverse(e.time)));
+
+    /// The messages of `kinds` in the folders a person sees, each with its folder, folder by folder and the newest first.
+    pub(super) fn messages(&self, kinds: &[u32]) -> Vec<(&Entry, &Entry)> {
+        let mut all: Vec<(&Entry, &Entry)> = self
+            .entries
+            .values()
+            .filter(|e| e.is == MESSAGE && kinds.contains(&e.kind))
+            .filter_map(|e| Some((e, self.entries.get(&e.folder).filter(|f| f.is == FOLDER)?)))
+            .filter(|(_, f)| matches!(f.number, INBOX | OUTBOX | DRAFTS | SENT) || f.folder == PERSONS)
+            .collect();
+        all.sort_by_key(|(e, _)| (e.folder, core::cmp::Reverse(e.time)));
+        all
+    }
+
+    /// The parts of messages of `kind`, in the order of their numbers.
+    pub(super) fn attached(&self, kind: u32) -> impl Iterator<Item = &Entry> {
+        let of = move |e: &&Entry| e.is == ATTACHED && e.kind == kind;
+        self.entries.values().filter(of)
+    }
+}
+
+/// Where the file of the message `number` is, in the folder of messages.
+pub(super) fn path_of(number: u32) -> [String; 3] {
+    [KEPT.to_string(), format!("{:x}", number & 15), format!("{number:08x}")]
+}
+
+/// The texts that `index` has, each one's file from `file` by its path in the folder, at the times the phone, whose clock is
+/// `clock`, shows.
+pub(super) fn read(index: &Index, clock: Clock, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> Kept<TextMessage> {
+    let mut lost = index.lost;
     let (mut places, mut texts): (BTreeMap<u32, u16>, _) = (BTreeMap::new(), Vec::new());
-    for (e, folder) in messages {
+    for (e, folder) in index.messages(&[TEXT, DATA]) {
         let place = places.entry(e.folder).or_default();
         *place = place.saturating_add(1);
         let said = if e.kind == DATA {
@@ -219,8 +262,7 @@ pub(super) fn read(index: &[u8], clock: Clock, file: impl Fn(&[&str]) -> Option<
                 centre: None,
             })
         } else {
-            let name = format!("{:08x}", e.number);
-            file(&[KEPT, &format!("{:x}", e.number & 15), &name]).and_then(|f| said(&f))
+            file(&path_of(e.number).each_ref().map(String::as_str)).and_then(|f| said(&f))
         };
         let Some(said) = said else {
             lost = lost.saturating_add(1);
@@ -240,5 +282,5 @@ pub(super) fn read(index: &[u8], clock: Clock, file: impl Fn(&[&str]) -> Option<
             ..TextMessage::default()
         }));
     }
-    Some(Kept::of(texts.into_iter().map(Some), lost))
+    Kept::of(texts.into_iter().map(Some), lost)
 }

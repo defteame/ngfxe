@@ -21,6 +21,7 @@ use core::ops::Range;
 use ngfxe_fmt_lffs::{Drive, Node, find};
 use ngfxe_fmt_symbian::rom::{Kernel, RomHeader};
 use ngfxe_fw_mcu::wd2::{self, CORE_ENTRY};
+use ngfxe_media::mms::Pdu;
 use ngfxe_media::personal::{Calendar, Call, Contact, TextMessage};
 use ngfxe_media::{Hint, Whole, sniff, whole};
 
@@ -30,6 +31,7 @@ mod clock;
 mod contacts;
 mod kept;
 mod messages;
+mod multimedia;
 mod nodes;
 
 pub use kept::Kept;
@@ -37,6 +39,7 @@ pub use nodes::{DriveNode, Rom};
 
 use self::calendar::Planned;
 use self::clock::Clock;
+use self::messages::Index;
 use crate::entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, Store};
 use crate::{Piece, Refusal};
 
@@ -45,6 +48,19 @@ const BOOT: usize = wd2::DIGESTS_AT + 2 * wd2::ENTRY_LEN;
 /// The folder in a folder of pictures the phone keeps small ones of them in \[C:run: the 7610 and the 6600 make it in
 /// `Nokia/Images` at their first start\].
 const SMALL_PICTURES: &str = "_PAlbTN";
+
+/// A multimedia message in a Series 60 phone's own memory.
+#[derive(Clone, Debug)]
+pub struct Multimedia {
+    /// The file that says what it is, with the time the phone lists the message by.
+    pub file: Entry,
+    /// The files it is in, that one the first, and its parts' own among them.
+    pub files: Vec<EntryId>,
+    /// What the phone calls the folder it is in.
+    pub folder: String,
+    /// What it says and its parts, as if it had been read as it was sent.
+    pub pdu: Pdu,
+}
 
 /// The files of a Series 60 phone's image.
 #[derive(Clone, Debug)]
@@ -152,13 +168,35 @@ impl<'a> Series60<'a> {
         self.kept(&["System", "Data", "Logdbu.dat"], |file| calls::read(file, self.clock))
     }
 
+    /// A file of the phone's folder of messages.
+    fn mail(&self, path: &[&str]) -> Option<&Node> {
+        self.file(&[&["System", "Mail"], path].concat())
+    }
+
     pub(crate) fn messages(&self) -> Option<Kept<TextMessage>> {
-        let of = |path: &[&str]| {
-            let path = [&["System", "Mail"], path].concat();
-            self.drive.read(self.file(&path)?.number)
+        let of = |path: &[&str]| self.drive.read(self.mail(path)?.number);
+        self.kept(&["System", "Mail", "Index"], |index| {
+            Some(messages::read(&Index::open(index)?, self.clock, of))
+        })
+    }
+
+    pub(crate) fn multimedia(&self) -> Option<Kept<Multimedia>> {
+        let of = |path: &[&str]| self.drive.read(self.mail(path)?.number);
+        let whole = |held: multimedia::Held| {
+            let node = |path: &Vec<String>| self.mail(&path.iter().map(String::as_str).collect::<Vec<&str>>());
+            let nodes = held.files.iter().map(node).collect::<Option<Vec<&Node>>>()?;
+            let mut file = self.entry(nodes.first()?);
+            file.time = self.clock.time(u64::try_from(held.time).ok()?);
+            Some(Multimedia {
+                file,
+                files: nodes.iter().map(|n| EntryId::in_drive(n.number)).collect(),
+                folder: held.folder,
+                pdu: held.pdu,
+            })
         };
         self.kept(&["System", "Mail", "Index"], |index| {
-            messages::read(index, self.clock, of)
+            let read = multimedia::read(&Index::open(index)?, of);
+            Some(Kept::of(read.into_iter().map(|held| whole(held?)), 0))
         })
     }
 
@@ -247,44 +285,47 @@ impl<'a> Series60<'a> {
         self.tone(id).map(|t| t.places.clone()).unwrap_or_default()
     }
 
+    /// The drive's file `n`.
+    fn entry(&self, n: &Node) -> Entry {
+        let id = EntryId::in_drive(n.number);
+        let bytes = self.read_data(id).unwrap_or_default();
+        let kind = sniff(&bytes, Hint::name(&n.name));
+        let mut marks = Marks::default();
+        if n.writing || whole(&bytes, kind.kind) == Whole::No {
+            marks.add(Mark::CutShort);
+        }
+        Entry {
+            id,
+            store: Store::Drive,
+            folder: n.folder.clone(),
+            name: n.name.clone(),
+            size: bytes.len() as u64,
+            recorded_size: Some(n.size),
+            time: self.clock.time(n.time),
+            kind,
+            store_type: None,
+            attrs: Attrs::Symbian(n.attrs.to_le_bytes()[0]),
+            marks,
+            crc16: ngfxe_digest::crc::fman16(&bytes),
+        }
+    }
+
     /// The listed files and folders.
     pub(crate) fn entries(&self) -> (Vec<Entry>, Vec<Folder>) {
         let (mut files, mut folders) = (Vec::new(), Vec::new());
         for n in self.nodes() {
-            let id = EntryId::in_drive(n.number);
-            let time = self.clock.time(n.time);
-            let attrs = Attrs::Symbian(n.attrs.to_le_bytes()[0]);
             if n.is_folder {
                 folders.push(Folder {
-                    id,
+                    id: EntryId::in_drive(n.number),
                     store: Store::Drive,
                     folder: n.folder.clone(),
                     name: n.name.clone(),
-                    time,
-                    attrs,
+                    time: self.clock.time(n.time),
+                    attrs: Attrs::Symbian(n.attrs.to_le_bytes()[0]),
                 });
                 continue;
             }
-            let bytes = self.read_data(id).unwrap_or_default();
-            let kind = sniff(&bytes, Hint::name(&n.name));
-            let mut marks = Marks::default();
-            if n.writing || whole(&bytes, kind.kind) == Whole::No {
-                marks.add(Mark::CutShort);
-            }
-            files.push(Entry {
-                id,
-                store: Store::Drive,
-                folder: n.folder.clone(),
-                name: n.name.clone(),
-                size: bytes.len() as u64,
-                recorded_size: Some(n.size),
-                time,
-                kind,
-                store_type: None,
-                attrs,
-                marks,
-                crc16: ngfxe_digest::crc::fman16(&bytes),
-            });
+            files.push(self.entry(n));
         }
         for t in &self.tones {
             let bytes = self.read_data(t.id).unwrap_or_default();

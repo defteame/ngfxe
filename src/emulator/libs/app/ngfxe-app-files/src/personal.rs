@@ -120,9 +120,10 @@ fn list(list: PersonalList, read: Result<(Personal, usize, u32), Refusal>) -> Pe
     }
 }
 
-/// The lists in `media`, a Series 60 phone's, without the SIM card's; `before`: as they were last read. A running phone
-/// may be changing one: it stays as it was until it reads again.
-pub(crate) fn lists(media: &Media<'_>, before: &[PersonalKept], running: bool) -> Vec<PersonalKept> {
+/// The lists in `media`, a Series 60 phone's, without the SIM card's; `lost`: how many multimedia messages could not be
+/// read, which are not in the lists; `before`: as they were last read. A running phone may be changing one: it stays as it
+/// was until it reads again.
+pub(crate) fn lists(media: &Media<'_>, lost: u32, before: &[PersonalKept], running: bool) -> Vec<PersonalKept> {
     let none = Personal::default;
     let contacts = media.contacts().map(|k| {
         let n = k.records.len();
@@ -132,7 +133,7 @@ pub(crate) fn lists(media: &Media<'_>, before: &[PersonalKept], running: bool) -
     let messages = media.messages().map(|k| {
         let n = k.records.len();
         let messages = Some(k.records);
-        (Personal { messages, ..none() }, n, k.lost)
+        (Personal { messages, ..none() }, n, k.lost.saturating_add(lost))
     });
     let calendar = media.calendar().map(|(c, lost)| {
         let n = c.events.len() + c.todos.len() + c.notes.len();

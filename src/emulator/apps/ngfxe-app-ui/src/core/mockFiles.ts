@@ -639,7 +639,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       ...(o.state === "card" || o.state === "damaged" || (o.card !== undefined && o.state !== "unread")
         ? { memory: { used: 1_200_000, size: 3_500_000 } }
         : {}),
-      ...(o.cardOnly === true || state !== "ready" || ["none", "empty", "own", "unread"].includes(o.state ?? "")
+      ...(state !== "ready" || ["none", "empty", "own", "unread"].includes(o.state ?? "")
         ? {}
         : { messages: [...MULTIMEDIA] }),
       ...(o.cardOnly === true && state === "ready" && o.state !== "unread"

@@ -43,7 +43,7 @@ use ngfxe_media::personal::When;
 
 use ngfxe_card::Image;
 use ngfxe_fw_media::{
-    Card, Entry, Folder, Mark, Media, PhoneTime, PrebuiltSet, Refusal, Rom, Store, is_persons, is_series60,
+    Card, Entry, Folder, Mark, Media, Multimedia, PhoneTime, PrebuiltSet, Refusal, Rom, Store, is_persons, is_series60,
 };
 
 use crate::apps::{self, App};
@@ -689,8 +689,17 @@ impl Reader {
             media.mark(set);
         }
         self.unread = media.damaged().then_some(DAMAGED);
+        let mut multimedia = Vec::new();
         if self.series60 {
-            self.personal = personal::lists(&media, &self.personal, self.running);
+            let read = media.multimedia().ok();
+            let lost = read.as_ref().map_or(0, |k| k.lost);
+            self.personal = personal::lists(&media, lost, &self.personal, self.running);
+            multimedia = match read {
+                Some(k) => k.records.into_iter().map(|m| self.taken_apart(&media, m)).collect(),
+                // a running phone may be changing them
+                None if self.running => std::mem::take(&mut self.messages),
+                None => Vec::new(),
+            };
         }
         self.spans = blocks_of(media.spans());
         self.memory = media.volume_space().map(|(used, size)| Space { used, size });
@@ -702,7 +711,7 @@ impl Reader {
         self.app_folders = media.folders().iter().filter(of_an_app).cloned().collect();
         let before = self.known();
         self.rows.clear();
-        self.messages.clear();
+        self.messages = multimedia;
         let mut held = 0_usize;
         for e in media.entries() {
             let place = places::place(&e.folder);
@@ -756,6 +765,30 @@ impl Reader {
             self.error = None;
         }
         self.settle();
+    }
+
+    /// The message `m` of a Series 60 phone, whose files are in `media`.
+    fn taken_apart(&self, media: &Media<'_>, m: Multimedia) -> Message {
+        let data = media.read(m.file.id).unwrap_or_default().into_owned();
+        let id = id_of(m.file.id, &m.file.path());
+        let before = self.messages.iter().map(|m| &m.row).find(|r| r.id == id);
+        let same = before.filter(|r| r.entry.crc16 == m.file.crc16 && r.data == data);
+        let extents: Vec<Range<usize>> = m.files.iter().flat_map(|f| media.extents(*f)).collect();
+        let row = Row {
+            id,
+            entry: m.file.clone(),
+            group: FileGroup::Messages,
+            place: Place::Messages,
+            from: None,
+            prebuilt: false,
+            factory: false,
+            cut: false,
+            settled: true,
+            blocks: blocks_of(&extents),
+            since: same.map_or(self.guest_us, |r| r.since),
+            data,
+        };
+        Message::taken_apart(row, m)
     }
 
     /// Which files can be taken now, by the stability rule.

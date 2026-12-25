@@ -623,7 +623,8 @@ it holds, so no reader of its own records in the flash is needed, and the SIM ca
 - A Series 60 phone (the 7610, the 6600) keeps these lists in its files, so they are read with them
   (`ngfxe_fw_media`'s `series60`), whether the phone runs or not, and nothing is asked over the cable. The contacts and
   texts on its SIM card are read from the card's own file (`ngfxe_phonet::sim`), which the reader gets beside the flash
-  (`FilesFeed::Sim`).
+  (`FilesFeed::Sim`). A multimedia message, which such a phone keeps in several files, is put together from them
+  (`Media::multimedia`) and shown as another phone's is.
 - Nothing on the phone changes: a text not opened yet stays so, and a missed call stays missed.
 - An older phone, such as the 8310, has a calendar and a to-do list with messages of their own
   (`ngfxe_phonet::cal::older`), and leaves the newer ones unanswered. Which a phone has is found out by asking it.
