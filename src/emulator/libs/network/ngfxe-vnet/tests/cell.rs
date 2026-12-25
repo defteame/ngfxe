@@ -39,8 +39,8 @@ use ngfxe_gsm::rlcmac;
 use ngfxe_gsm::sms;
 use ngfxe_gsm::tdma;
 use ngfxe_vnet::{
-    AirL2, CallState, DlState, GmmState, HostEv, Lines, NetConfig, PAGE_TRIES, SC_RETRY_S, UmBlock, UmChan, Vnet,
-    VnetCell,
+    AirL2, CALL_PAGE_TRIES, CallState, DlState, GmmState, HostEv, Lines, NetConfig, PAGE_TRIES, SC_RETRY_S, UmBlock,
+    UmChan, Vnet, VnetCell,
 };
 
 /// Every device test ends here: `net` saved, loaded into a twin built the same way and saved again, byte for byte.

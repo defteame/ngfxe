@@ -19,7 +19,18 @@ use ngfxe_emu_proto::payload::PowerState;
 use ngfxe_emu_session::surface::{Call, Inspection, Light, LightKind, Network, Panel, SimHolder, names};
 use ngfxe_emu_session::{Session, Status};
 
+use ngfxe_app_model::command::Notice;
 use ngfxe_app_proto::status::{CallView, CompassView, NetView, PhoneStatus, SimHolder as SimView};
+
+/// What is said when the network gave a call up (`Network::calls_lost`, `before` and `now`): it counts from 0 again in
+/// another machine, which says nothing.
+pub(super) fn call_lost(before: u32, now: u32) -> Option<Notice> {
+    (now > before).then(|| {
+        Notice::error(
+            "The call did not reach the phone, which may be busy with a message or a page. Call again in a few seconds.",
+        )
+    })
+}
 
 /// A call as the status names it.
 fn call_view(c: Call) -> CallView {
@@ -218,7 +229,16 @@ mod tests {
             peer: String::from("+15551234"),
             other: Call::Held,
             other_peer: String::from("+15559999"),
+            calls_lost: 0,
         }
+    }
+
+    /// A call the network gave up is said once; the count of a machine begun anew is no call.
+    #[test]
+    fn a_call_given_up_is_said_once() {
+        let n = call_lost(1, 2).expect("said");
+        assert!(n.error && n.text.starts_with("The call did not reach the phone"));
+        assert_eq!((call_lost(2, 2), call_lost(2, 0)), (None, None));
     }
 
     /// Each surface part is read on its own: a phone whose nodes answer nothing of the outputs (power, a light, the

@@ -321,6 +321,8 @@ pub struct Phone<E: Opens> {
     /// The status as last made (boxed like the counters).
     last_status: Box<PhoneStatus>,
     last_status_at: u64,
+    /// The calls the network gave up, as last looked at (`status::call_lost`).
+    calls_lost: u32,
     /// The lights' envelope over the window since the last report (`lights`).
     lights: lights::Envelope,
     last_stats_at: u64,
@@ -509,6 +511,7 @@ impl<E: Opens> Phone<E> {
             frame: FrameOut::default(),
             last_status: Box::default(),
             last_status_at: 0,
+            calls_lost: 0,
             lights: lights::Envelope::new(&s.lights(), s.steps()),
             last_stats_at: 0,
             last_slice_end: None,
@@ -1471,6 +1474,10 @@ impl<E: Opens> Phone<E> {
         // stopped: what the page last heard stands, paused or not ([`Phone::settle_begin`])
         if self.settling() {
             return;
+        }
+        let lost = self.s.network().map_or(0, |n| n.calls_lost);
+        if let Some(n) = status::call_lost(std::mem::replace(&mut self.calls_lost, lost), lost) {
+            Self::notice(h, n);
         }
         let mut st = phone_status(&self.s);
         st.speed_pct = self.pacer.speed_pct().unwrap_or(0);

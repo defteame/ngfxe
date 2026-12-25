@@ -43,6 +43,8 @@ ngfxe builds its flash image from Nokia's package.
   barred, a text message gets the delivery report the phone asks for, and service codes such as `*100#` are answered.
 - *Incoming call…* works during a call, and the item that ends a call from the other side names the caller, such as
   *+15550123 hangs up*.
+- *Incoming call…* right after a multimedia message could come to nothing, without a word. The network now tries to reach
+  the phone for 15 seconds instead of 4, and ngfxe says so if a call didn't reach it.
 - *Incoming text message…* also sends a service message: a page's address with a text, which the phone shows and whose
   page it opens when asked, or a page it opens by itself if its settings allow it.
 - *Incoming text message…* also sends a cell broadcast: a text on a topic for every phone in the cell. The phone shows it

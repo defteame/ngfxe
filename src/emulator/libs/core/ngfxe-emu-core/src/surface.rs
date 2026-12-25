@@ -436,6 +436,8 @@ pub struct Network {
     pub other: Call,
     /// Its other party's number.
     pub other_peer: String,
+    /// Calls for the phone that the network gave up since it began, as the phone never answered its page.
+    pub calls_lost: u32,
 }
 
 /// The pixels a frame source holds.

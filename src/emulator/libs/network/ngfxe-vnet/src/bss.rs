@@ -53,9 +53,14 @@ pub const SUBCH: usize = 8;
 pub const DED: usize = SUBCH + 1;
 /// Host events in a script.
 pub const HOST_MAX: usize = 16;
-/// **\[S\]** Paging occasions used before a page is given up (on a real network T3113 and the operator's policy
-/// decide); eight covers a handset that misses a few.
+/// **\[S\]** Paging occasions used before a page for a message is given up (on a real network T3113 and the operator's
+/// policy decide); eight covers a handset that misses a few, and the service centre tries again later.
 pub const PAGE_TRIES: u32 = 8;
+/// **\[S\]** The same for a call, which nobody tries again: as many as 15 s hold, one a paging cycle (a TDMA frame is
+/// 60/13 ms). 44.018 §3.3.2.3 has the network repeat the page when T3113 expires and leaves the timer's value and the
+/// number of attempts to it; the 15 s are the least that 23.018 §7.2.3.1 gives a network's paging where it comes before
+/// the roaming number, the lower limit of 29.002 §17.1.2's timer m.
+pub const CALL_PAGE_TRIES: u32 = 15_000 * 13 / (60 * 51 * CELL_PA_MFRMS);
 
 /// A dedicated channel's kind, saved as a `u8`: SDCCH/8 (combination VII).
 pub const CHAN_SDCCH8: u8 = 0;
@@ -422,6 +427,8 @@ pub struct Vnet {
     pub n_facch_ul: u32,
     /// Calls that became active.
     pub n_calls_active: u32,
+    /// Calls for the phone given up since the network began, their page unanswered; never saved.
+    pub(crate) calls_lost: u32,
 
     /// The speech codec the TCH/F is assigned, as the ASSIGNMENT COMMAND's channel mode names it
     /// ([`Codec::channel_mode`], 44.018 §10.5.2.6): version 1 full rate (the default), 2 enhanced full rate, 3 adaptive
@@ -462,6 +469,9 @@ pub struct NetStatus<'a> {
     pub held: bool,
     /// The other call beside it, with the subscriber's services.
     pub other: Option<OtherCall<'a>>,
+    /// Calls for the phone given up since the network began, their page unanswered; one that goes on to a divert's
+    /// number is none.
+    pub calls_lost: u32,
 }
 
 /// The other of two calls, in [`NetStatus`].
@@ -649,6 +659,7 @@ impl Vnet {
             n_facch_dl: 0,
             n_facch_ul: 0,
             n_calls_active: 0,
+            calls_lost: 0,
             codec: c.codec,
             pdch_cs: c.cs,
             on_air: c.on_air,
@@ -695,6 +706,7 @@ impl Vnet {
             active_at: self.call.active_at,
             held: self.call_held(),
             other: self.other_status(),
+            calls_lost: self.calls_lost,
         }
     }
 

@@ -173,6 +173,30 @@ fn an_unanswered_page_is_tried_again_by_the_service_centre() {
     roundtrip(&mut t);
 }
 
+/// A call is paged for longer than a message, as long as the paging cycles of 15 s, also where a message's page is out
+/// already; then it is given up, and counted.
+#[test]
+fn a_call_is_paged_for_fifteen_seconds() {
+    assert_eq!(CALL_PAGE_TRIES, 31);
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    assert!(t.n.call_to_ms(&mut t.fx, b"+15551234"));
+    let mf = pages_unanswered(&mut t, 42, CALL_PAGE_TRIES - 1);
+    assert_eq!((t.n.call.state, t.n.status().calls_lost), (CallState::MtPaging, 0));
+    let mf = pages_unanswered(&mut t, mf, 1);
+    assert_eq!((t.n.call.state, t.n.status().calls_lost), (CallState::Null, 1));
+    assert_eq!(t.n.page_left, 0);
+
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    let mf = pages_unanswered(&mut t, mf, 3);
+    assert_eq!(t.n.page_left, PAGE_TRIES - 3);
+    assert!(t.n.call_to_ms(&mut t.fx, b"+15551234"));
+    pages_unanswered(&mut t, mf, CALL_PAGE_TRIES);
+    assert_eq!((t.n.call.state, t.n.status().calls_lost), (CallState::Null, 2));
+    assert!(t.n.mnrf, "and the message waits for the service centre");
+    roundtrip(&mut t);
+}
+
 /// The phone's next contact on the circuit side (here a CM SERVICE REQUEST to send a message) alerts the service
 /// centre: the subscriber is unmarked, the retries reset, and the held message paged for once the channel is released.
 #[test]

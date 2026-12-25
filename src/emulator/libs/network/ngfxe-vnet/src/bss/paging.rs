@@ -51,8 +51,17 @@ impl Vnet {
         if self.ded.iter().any(|d| d.active && d.has_imsi && cstr(&d.imsi) == me) {
             return; // it is on a channel: no need to page
         }
-        self.page_left = PAGE_TRIES;
+        self.page_left = self.page_tries();
         vlog!(self, fx, "VNET paging IMSI {}", CStr(&self.sub.imsi));
+    }
+
+    /// The paging occasions of a page begun now: a call's, or a message's.
+    fn page_tries(&self) -> u32 {
+        if self.call.state == CallState::MtPaging {
+            CALL_PAGE_TRIES
+        } else {
+            PAGE_TRIES
+        }
     }
 
     /// A call for the subscriber from `from`: paged, set up, rings, or as the subscriber's services have it
@@ -83,6 +92,8 @@ impl Vnet {
         }
         if self.page_left == 0 {
             self.page(fx);
+        } else {
+            self.page_left = self.page_tries(); // a message's page goes on as the call's
         }
         true
     }

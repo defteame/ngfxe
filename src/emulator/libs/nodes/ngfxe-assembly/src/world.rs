@@ -375,6 +375,7 @@ impl AnyNode {
             other_peer: s
                 .other
                 .map_or_else(String::new, |o| String::from_utf8_lossy(o.peer).into_owned()),
+            calls_lost: s.calls_lost,
         })
     }
 

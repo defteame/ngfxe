@@ -62,7 +62,9 @@ impl AirL2 for Vnet {
                     if self.page_left == 0 {
                         vout!(self, fx, "NET  paging unanswered: the phone is not reachable");
                         if self.call.state == CallState::MtPaging {
-                            self.goes_on(fx, ngfxe_gsm::ss::code::CFNRC);
+                            if !self.goes_on(fx, ngfxe_gsm::ss::code::CFNRC) {
+                                inc(&mut self.calls_lost);
+                            }
                             self.call.state = CallState::Null;
                         }
                         self.sc_unreachable(fx);
