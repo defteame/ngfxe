@@ -594,8 +594,9 @@ fn a_page_of_code_that_goes_takes_its_own_blocks_alone() {
 }
 
 /// A page of code whose entry the DSP writes at each frame of the codec interface, idle between them: it copies there
-/// what the MCU last said, one of two pages in turn. Beside the idle DSP the MCU's blocks run, and once the TLB is
-/// emptied the next call runs the page the entry names.
+/// what the MCU last said, one of two pages in turn. The MCU waits for it, empties the TLB, and its next call runs the
+/// page the entry names. It calls none while it waits: what the core's TLB holds of a page whose entry changed is no
+/// state of the machine's.
 #[test]
 fn a_page_of_code_the_dsp_maps_elsewhere_is_run_there() {
     // what the MCU says: no word of the DSP's registers, the first ones of each of its pages
@@ -605,14 +606,20 @@ fn a_page_of_code_the_dsp_maps_elsewhere_is_run_there() {
     let table = p.pages(va, 1, &entries[..1]);
     let mut m = head(CLIENTS);
     two::release(&mut m);
-    m.lit(5, va)
+    m.lit(4, table)
+        .lit(5, va)
         .lit(9, said)
         .lit(10, entries[0])
         .lit(11, entries[0] ^ entries[1])
         .label("turn");
-    calls(&mut m, 30, "round");
+    calls(&mut m, 200, "round");
+    calls(&mut m, 200, "again");
     m.op(0xE02A_A00B) // EOR r10, r10, r11
         .op(0xE1C9_A0B0) // STRH r10, [r9]
+        .label("wait")
+        .op(0xE594_6000) // LDR r6, [r4]
+        .op(0xE156_000A) // CMP r6, r10
+        .b(0x1A, "wait")
         .op(EMPTY)
         .op(0xE582_8008)
         .op(0xE582_7020)
@@ -634,7 +641,7 @@ fn a_page_of_code_the_dsp_maps_elsewhere_is_run_there() {
     let (frames, ran) = (two::own(&n, two::FRAMES), n.mcu_xlat_ran().unwrap());
     assert!(frames > 35 && ran > 50_000, "{ran} in blocks in {frames} frames");
     let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
-    assert!(a > 5_000 && b > 5_000, "{a} {b}");
+    assert!(a > 5_000 && b > 5_000 && a % 400 == 0 && b % 400 == 0, "{a} {b}");
 }
 
 /// The code of the programs that lie in the RAM, called there: `turns` times 1 added to r7 or r8, which `add` says.

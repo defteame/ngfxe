@@ -116,7 +116,9 @@ interrupt enables or clears INTM, the block can check the new state before linki
 steps. Its blocks hold code of the flash, and of the RAM's pages that User may read and not write, as a loaded program
 is mapped. They go by virtual address, together with the page tables' words that map the code. After a write to one of
 those words the tables are looked at again. No block runs while the core's TLB still holds a page of code otherwise than
-the tables say it.
+the tables say it. A block's own fetches put nothing into that TLB: software that changes a page's entry and calls the
+page before it empties the TLB may run the new page where the interpreter runs the old one. The processor promises
+neither.
 
 The node binds one for its DSP on desktop and in the browser (`src/dsp_xlat.rs`, the speed switch `dsp-xlat`), in the
 runs the switches `dsp-batch` and `mcu-lead` take across the machine's steps. A block reaches the DSP's internal RAM

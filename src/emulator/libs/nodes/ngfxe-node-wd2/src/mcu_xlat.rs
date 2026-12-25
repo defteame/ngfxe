@@ -17,12 +17,17 @@
 //! ([`SETTLE`]): the pages no longer mapped as they were take their own blocks with them, and no others. While the core's TLB holds a page of code otherwise than the
 //! tables say it, the core runs that one, and no block runs until the entry is dropped.
 //!
+//! A block's own fetches put nothing into the core's TLB. So where software changes the entry of a page of code and calls
+//! the page again before it empties the TLB, the blocks may run the new page where the interpreter, whose fetches filled
+//! the TLB, still runs the old one. The processor promises neither: what its TLB holds of a changed entry is unknown until
+//! software empties it.
+//!
 //! **Privilege**: User reads some of the NOR's pages and the privileged modes others, so each has a dispatcher with its
 //! own windows and blocks ([`Side`]).
 //!
 //! **Memory**: a soft TLB maps 4 KiB pages of virtual addresses to the arena of the NOR, the SDRAM and the on-chip RAM.
 //! It is filled from what the core's own TLB holds ([`ngfxe_cpu_arm::PageMmu::held_page`]), so a block never reaches a
-//! page the interpreter would have to walk for, and the core's TLB is the interpreter's at every instruction. The
+//! page the interpreter would have to walk for, and for data the core's TLB is the interpreter's at every instruction. The
 //! software changes the domains' register thousands of times a second and comes back to the same few values, so each
 //! value keeps a TLB of its own ([`Context`]); all of them empty when the core's does.
 //!
