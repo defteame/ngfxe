@@ -460,6 +460,46 @@
    ]
   }
  },
+ "camera-sequence": {
+  "*": {
+   "camera-modes-grain": [
+    "A1ACE290E1DB1FFC"
+   ],
+   "finder-options": [
+    "CAC64A349EB64763"
+   ],
+   "folders": [
+    "943B402584A7DCD9"
+   ],
+   "images-sequence": [
+    "0EB954DEE88819C9"
+   ],
+   "media-grain": [
+    "A05C17D338C5DCE3"
+   ],
+   "media-item-grain": [
+    "CA999CD0A669A83F"
+   ],
+   "photo-sequence": [
+    "E7E4DFB60DB8AC32"
+   ],
+   "photos-sequence": [
+    "B96C2EBCFC0E9F5E"
+   ],
+   "sequence-item": [
+    "8C583309C48699D2"
+   ],
+   "viewfinder-grain": [
+    "836E57819332D3B7"
+   ],
+   "viewfinder-grain-after": [
+    "D6D208FC4067CA77"
+   ],
+   "viewfinder-sequence": [
+    "E7D32ADB47396A43"
+   ]
+  }
+ },
  "charger": {
   "*": {
    "charging": [

@@ -134,7 +134,7 @@ pub struct Ident {
 
 /// The start a job's first phase can have (not made), or `None` when it must boot: a booted twin, a `plain` or `boot`
 /// scenario, a phase on another flash or with an RTC offset, an option the boot reads, the camera in little light
-/// ([`job::DUSK`], a file of the job's own), or a first line that is not a checkpoint.
+/// or in noise ([`job::DUSK`] and [`job::GRAIN`], files of the job's own), or a first line that is not a checkpoint.
 #[must_use]
 pub fn start_of(defs: &super::defs::Defs, j: &Job, root: &Path, ident: &Ident) -> Option<Start> {
     let s = &defs.scenarios[j.scenario];
@@ -155,7 +155,7 @@ pub fn start_of(defs: &super::defs::Defs, j: &Job, root: &Path, ident: &Ident) -
         return None;
     }
     let machine = sp.0;
-    if machine.iter().any(|a| a.contains(job::DUSK)) {
+    if machine.iter().any(|a| a.contains(job::DUSK) || a.contains(job::GRAIN)) {
         return None;
     }
     let scene = root.join("scene.ppm");

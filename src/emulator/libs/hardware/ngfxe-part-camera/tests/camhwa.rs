@@ -8,8 +8,8 @@ use ngfxe_digest::fnv::{FNV1A64_OFFSET, fnv1a64, fnv1a64_of};
 use ngfxe_emu_core::ResultCode;
 use ngfxe_emu_state::{load, save};
 use ngfxe_part_camera::{
-    CAMHWA_FRAME_MAX, CAMHWA_JPEG_MAX, CAMHWA_QUALITY, CamConfig, CamHwa, CamProbe, ImageScene, PATTERN_BARS, Scene,
-    cam_part,
+    CAMHWA_FRAME_MAX, CAMHWA_JPEG_MAX, CAMHWA_OPEN_MAX, CAMHWA_QUALITY, CamConfig, CamHwa, CamProbe, ImageScene,
+    PATTERN_BARS, Scene, cam_part,
     jpeg::{self, Layout},
 };
 
@@ -866,6 +866,55 @@ fn test_vga_stills() {
     }
     assert_eq!(g.cam.probe().counters.n_unknown_cmd, 0); // no code unknown
     assert_eq!(g.cam.probe().counters.n_stills, 4); // four stills
+}
+
+/// With the scale left open (`24`, the 5140's image sequence) a photo stays within [`CAMHWA_OPEN_MAX`] bytes: one just
+/// below it is the photo made with no scale written, byte for byte, and a larger one comes out coarser. A named scale
+/// keeps its quality, however large the photo.
+#[test]
+fn a_photo_with_its_scale_left_open_stays_within_its_room() {
+    // noise in the upper rows, grey below
+    let photo = |rows: usize, scale: Option<u8>| {
+        let noisy = rows * 640 * 3;
+        let rgb: Vec<u8> = (0..640 * 480 * 3u32)
+            .map(|k| {
+                if (k as usize) < noisy {
+                    fnv1a64_of(&k.to_le_bytes()) as u8
+                } else {
+                    128
+                }
+            })
+            .collect();
+        let mut g = Rig {
+            cam: camera_with(640, 480).expect("a VGA sensor"),
+            now: 1000,
+        };
+        let grain = ImageScene::new("grain", 640, 480, rgb.into_boxed_slice()).expect("a picture");
+        g.cam.set_scene(Scene::Image(grain));
+        g.cam.ce(true);
+        if let Some(v) = scale {
+            g.send(&[0xD0, 0xC2, 0x0D, v]);
+        }
+        take_still(&mut g, 0x27, 0x36)
+    };
+    // the first entry of the first table: Annex K's 16 at the photo's scale
+    let scale = |jpg: &[u8]| jpg[7];
+    let (below, above) = (224, 232);
+    let usual = photo(below, None);
+    assert!(
+        (CAMHWA_OPEN_MAX - 4096..=CAMHWA_OPEN_MAX).contains(&usual.len()),
+        "{}",
+        usual.len()
+    );
+    assert!(photo(below, Some(0x24)) == usual, "just below: the same photo");
+    let (large, held) = (photo(above, Some(0x88)), photo(above, Some(0x24)));
+    assert!(large.len() > CAMHWA_OPEN_MAX, "{}", large.len());
+    assert_eq!(scale(&large), 8);
+    assert!(held.len() <= CAMHWA_OPEN_MAX, "{}", held.len());
+    assert!(scale(&held) > 8);
+    assert_eq!(jpeg_walk(&held), Some((640, 480)));
+    // noise all over
+    assert!(photo(480, Some(0x24)).len() <= CAMHWA_OPEN_MAX);
 }
 
 /// A CIF camera answers `27` with 352 × 288, `24`/`2C` with 176 × 144, `26`/`2E` with 128 × 96, and the quarter codes

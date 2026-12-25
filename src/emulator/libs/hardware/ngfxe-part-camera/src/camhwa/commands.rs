@@ -29,6 +29,29 @@ impl CamHwa {
         }
     }
 
+    /// Whether the host left the scale open: it wrote [`REG_QUALITY`] with bit 7 clear.
+    fn scale_is_open(&self) -> bool {
+        (1..0x80).contains(&self.reg[REG_QUALITY])
+    }
+
+    /// The `w × h` picture in `out` as the still's JPEG: its length, 0 when it does not fit. With the scale left open,
+    /// one of more than [`CAMHWA_OPEN_MAX`] bytes is made again, each time at four fifths of the quality, until it fits
+    /// \[S\].
+    fn encode_still(&mut self, w: u32, h: u32) -> usize {
+        let open = self.scale_is_open();
+        let most = if open { CAMHWA_OPEN_MAX } else { CAMHWA_JPEG_MAX };
+        let mut quality = self.quality();
+        loop {
+            // two bytes stay free for the fill bytes
+            let still = &mut self.st_img[..most - 2];
+            let n = jpeg::encode(&self.out, w, h, quality, Layout::Half, still);
+            if n != 0 || !open || quality == 1 {
+                return n;
+            }
+            quality = (quality * 4 / 5).max(1);
+        }
+    }
+
     /// The time of one picture of the sensor, in ticks.
     pub(super) fn picture_ticks(&self) -> u64 {
         u64::from(self.frame_ticks) * u64::from(self.exposure().periods())
@@ -88,14 +111,7 @@ impl CamHwa {
         self.render_into(w, h, Buf::Out); // RGB888 scratch at still size
         self.frames = self.frames.wrapping_add(1);
         if self.st_fmt == FMT_JPEG {
-            let mut n = jpeg::encode(
-                &self.out,
-                w,
-                h,
-                self.quality(),
-                Layout::Half,
-                &mut self.st_img[..CAMHWA_JPEG_MAX - 2],
-            );
+            let mut n = self.encode_still(w, h);
             if n >= 2 {
                 let r = (n as u32) % self.part.block_bytes;
                 let pad = match r {

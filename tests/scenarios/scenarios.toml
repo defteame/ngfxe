@@ -2334,6 +2334,17 @@ goldens-from = "camera"
 args = ["--camera", "{dusk}"]
 log = ['^camera .*\(register writes \d+, unknown 0,']
 
+[scenario.camera-sequence]
+title       = "the 5140's Image sequence of a noisy scene: five photos, each within the phone's room for one"
+builds      = ["npl5-v0317"]
+long        = true
+goldens-from = "camera"
+# `{grain}` is {scene} half hidden by noise: a photo of it at High takes about 165,000 bytes. The phone has a buffer of
+# 120,000 for a sequence's photo and restarts after a larger one, so the camera makes these coarser. Gallery > Images
+# then holds the folder of the sequence, and that its five photos with their sizes.
+args = ["--camera", "{grain}"]
+log = ['^camera .*\(register writes \d+, unknown 0,']
+
 [scenario.camera-video]
 title       = "Media > Camera > Video: a clip recorded, saved and played back"
 builds      = ["rh20-0408", "rh20-0634", "rh37-v0622", "rm30-v0522"]

@@ -33,7 +33,8 @@
 //! quantisation tables in sixteenths \[C:fw for the values, D for the meaning\]. Its menu's High, Normal and Basic are
 //! qualities 75, 50 and 25 (06.34 `0x0142129E`), sent as `88`, `90` and `A0`: 1/2, 1 and 2, which is the IJG rule's
 //! scale for those three. For its image sequence the 5140 writes `24` there, bit 7 clear, and the quality's half as
-//! `C20C` = 0 or 1 (03.17 `0x0125A6D6`) \[C:fw\]. What that asks for is not known: its photos are made at 75 \[U\].
+//! `C20C` = 0 or 1 (03.17 `0x0125A6D6`) \[C:fw\]. What that asks for is not known: its photos are made at 75, and
+//! coarser where one would pass [`CAMHWA_OPEN_MAX`] bytes \[U\].
 //!
 //! The four picture buffers are allocated at construction; no command, transfer byte or poll allocates.
 //!
@@ -69,6 +70,11 @@ pub const CAMHWA_JPEG_MAX: usize = 256 * 1024;
 pub const CAMHWA_FRAME_MAX: usize = 640 * 480 * 3;
 /// The still's JPEG quality while the host has set none \[S\].
 pub const CAMHWA_QUALITY: u32 = 75;
+/// The most bytes of a photo whose scale the host left open, as the 5140 does for its image sequence: 29 of the host's
+/// blocks of 4,096, a chosen number \[S\]. The phone puts such a photo into a buffer of 120,000 bytes (03.17
+/// `0x01246B66`) \[C:fw\] and restarts after a larger one \[C:run\], so the part itself must keep it down \[D\]. How
+/// the real part does that is not known.
+pub const CAMHWA_OPEN_MAX: usize = 29 * 4096;
 /// The `camera` section's version: version 2 carries the video mode.
 pub const STATE_VERSION: u32 = 2;
 /// The camera's section leaf (`camera` on the UPP node, a flat name its format keeps).

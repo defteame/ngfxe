@@ -22,8 +22,8 @@ pub mod tcm8100;
 pub mod tsb_mx;
 
 pub use camhwa::{
-    CAM_PARTS, CAMHWA_FRAME_MAX, CAMHWA_JPEG_MAX, CAMHWA_QUALITY, CAMHWA_REGS, CamConfig, CamCounters, CamHwa, CamPart,
-    CamProbe, CamXfer, cam_part,
+    CAM_PARTS, CAMHWA_FRAME_MAX, CAMHWA_JPEG_MAX, CAMHWA_OPEN_MAX, CAMHWA_QUALITY, CAMHWA_REGS, CamConfig, CamCounters,
+    CamHwa, CamPart, CamProbe, CamXfer, cam_part,
 };
 pub use scene::{ImageScene, PATTERN_BARS, Part, Scene};
 pub use tcm8100::Tcm8100;

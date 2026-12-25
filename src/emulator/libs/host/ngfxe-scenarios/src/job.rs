@@ -110,6 +110,22 @@ pub fn dusk_ppm(w: usize, h: usize) -> Vec<u8> {
     out
 }
 
+/// The placeholder of [`grain_ppm`]'s picture.
+pub const GRAIN: &str = "{grain}";
+
+/// [`GRAIN`]: [`scene_ppm`] half hidden by noise, the same on every run, for a photo that is hard to compress.
+#[must_use]
+pub fn grain_ppm(w: usize, h: usize) -> Vec<u8> {
+    let mut out = scene_ppm(w, h);
+    let pixels = out.len() - w * h * 3;
+    let mut n = 1u32;
+    for v in &mut out[pixels..] {
+        n = n.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        *v = *v / 2 + (n >> 16) as u8 / 2;
+    }
+    out
+}
+
 /// Writes [`scene_ppm`] (176 × 144) to `path`.
 ///
 /// # Errors
@@ -470,8 +486,8 @@ pub struct PhasePlan<'s> {
 /// Makes phase `i` of `job` ready to run on `die` in its folder ([`phase_dir`], made by the caller): writes its script
 /// (`script.scn`, as [`phase_lines`] gives it, the first line resumed when it starts from `start`), moves the `--rtc`
 /// file into the past (`rtc-offset`), writes the camera's scene and the microphone's word where its options name them,
-/// and fills its command line's placeholders: `{work}`, `{die}`, `{defs}`, `{scene}`, `{dusk}`, [`DEVICE_CONTENT`],
-/// `{word}`, `{late-word}`, [`midlets::MIDLETS`] and [`midlets::INTERNET`].
+/// and fills its command line's placeholders: `{work}`, `{die}`, `{defs}`, `{scene}`, `{dusk}`, `{grain}`,
+/// [`DEVICE_CONTENT`], `{word}`, `{late-word}`, [`midlets::MIDLETS`] and [`midlets::INTERNET`].
 #[must_use]
 pub fn plan_phase<'s>(cx: &Context<'_>, job: &Job, die: &Path, i: usize, start: Option<&'s Start>) -> PhasePlan<'s> {
     let s = &cx.defs.scenarios[job.scenario];
@@ -541,10 +557,16 @@ fn phase_cmd(
         };
         sub.push(("{scene}", scene.display().to_string()));
     }
-    if args.iter().any(|a| a.contains(DUSK)) {
-        let p = job.work.join("dusk.ppm");
-        write_picture(&p, &dusk_ppm(176, 144)).map_err(Unplanned::Unwritten)?;
-        sub.push((DUSK, p.display().to_string()));
+    // a picture as large as the largest sensor's keeps its noise
+    for (key, file, picture, (w, h)) in [
+        (DUSK, "dusk.ppm", dusk_ppm as fn(usize, usize) -> Vec<u8>, (176, 144)),
+        (GRAIN, "grain.ppm", grain_ppm, (640, 480)),
+    ] {
+        if args.iter().any(|a| a.contains(key)) {
+            let p = job.work.join(file);
+            write_picture(&p, &picture(w, h)).map_err(Unplanned::Unwritten)?;
+            sub.push((key, p.display().to_string()));
+        }
     }
     if args.iter().any(|a| a.contains(DEVICE_CONTENT)) {
         let p = cx
@@ -770,6 +792,15 @@ screen idle region={softkeys} settle=100M timeout=1500M
 end
 """
 
+[scenario.grain]
+title = "in noise"
+args = ["--camera", "{grain}"]
+steps = 1_000
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+end
+"""
+
 [scenario.started]
 title = "from a start"
 args = ["--camera", "{scene}"]
@@ -882,6 +913,13 @@ end
             ngfxe: String::new(),
             die: String::new(),
         };
+        assert!(start::start_of(&d, &j, &work, &ident).is_none());
+        // noise: at the largest sensor's size, a boot of its own too
+        let j = job(&d, "grain", &work, true);
+        let cmd = plan_phase(&cx, &j, Path::new("DIE"), 0, None).cmd.unwrap();
+        let grain = work.join("grain.ppm");
+        assert!(cmd.contains(&grain.display().to_string()), "{cmd:?}");
+        assert_eq!(std::fs::read(&grain).unwrap(), grain_ppm(640, 480));
         assert!(start::start_of(&d, &j, &work, &ident).is_none());
         assert!(start::start_of(&d, &job(&d, "started", &work, true), &work, &ident).is_some());
         let j = job(&d, "every", &work, true);
