@@ -13,12 +13,12 @@ use ngfxe_assembly::runner::BasicRunner;
 use ngfxe_assembly::{AnyNode, Assembled, LaidImage, Request, assemble};
 use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_desc::ResolvedNode;
-use ngfxe_emu_core::build::LaidMedia;
+use ngfxe_emu_core::build::{LaidMedia, LaidMedium};
 use ngfxe_emu_core::surface::{Applied, Input, PhoneIo, PlugHow};
 use ngfxe_emu_core::{PowerMode, StepNode};
 use ngfxe_emu_machine::{Audit, RunStop};
 use ngfxe_node_wd2::levers::ALL;
-use ngfxe_node_wd2::{NOR_SLOT, Wd2Node, board_facts};
+use ngfxe_node_wd2::{MMC_SLOT, NOR_SLOT, Wd2Node, board_facts};
 
 /// The boards.
 const BOARDS: [&str; 2] = ["rh51-r1", "nhl10-8414"];
@@ -217,17 +217,36 @@ impl Program {
 /// `board`'s machine with `program` at its reset vector and the power key up, in a session that waits for the power key
 /// (`waits`) or a run that ends where nothing switches the phone on.
 fn machine(board: &str, program: &Program, waits: bool) -> Assembled {
+    machine_on(board, program, waits, None, &[])
+}
+
+/// ... with `card` in its slot and the halfwords `laid` in its flash, each at its bus address.
+fn machine_on(
+    board: &str,
+    program: &Program,
+    waits: bool,
+    card: Option<ngfxe_card::Image>,
+    laid: &[(u32, u16)],
+) -> Assembled {
     let resolved = ngfxe_catalogue::resolve(&FirmwareIdentity::default(), Some(board)).unwrap();
     let node = ResolvedNode::of(resolved.board, resolved.board.step_node.id).unwrap();
-    let mut nor = vec![0xFF; board_facts(&node).unwrap().nor_bytes()];
+    let facts = board_facts(&node).unwrap();
+    let mut nor = vec![0xFF; facts.nor_bytes()];
     for (i, word) in program.0.iter().enumerate() {
         nor[4 * i..4 * i + 4].copy_from_slice(&word.to_le_bytes());
     }
-    let mut req = Request::new(
-        resolved,
-        LaidMedia::one(NOR_SLOT, nor.into_boxed_slice()),
-        LaidImage::default(),
-    );
+    for &(at, value) in laid {
+        let at = facts.slot_offset(at).unwrap();
+        nor[at..at + 2].copy_from_slice(&value.to_le_bytes());
+    }
+    let mut media = LaidMedia::one(NOR_SLOT, nor.into_boxed_slice());
+    if let Some(card) = card {
+        media.media.push(LaidMedium {
+            slot: MMC_SLOT,
+            bytes: card.to_file().into_boxed_slice(),
+        });
+    }
+    let mut req = Request::new(resolved, media, LaidImage::default());
     req.power_hold = Some(0);
     req.world.cell = None;
     req.cadences.window = waits;
@@ -237,10 +256,14 @@ fn machine(board: &str, program: &Program, waits: bool) -> Assembled {
 /// ... with every speed switch on.
 fn switched(board: &str, program: &Program, waits: bool) -> Assembled {
     let mut a = machine(board, program, waits);
-    for name in ALL {
-        assert!(a.machine.step_node_mut().set_speed(name, true), "{board}: {name}");
-    }
+    all_switches(&mut a);
     a
+}
+
+fn all_switches(a: &mut Assembled) {
+    for name in ALL {
+        assert!(a.machine.step_node_mut().set_speed(name, true), "{name}");
+    }
 }
 
 fn node(a: &Assembled) -> &Wd2Node {
@@ -321,6 +344,228 @@ fn a_reset_of_the_chip_starts_the_program_again() {
                 (17, 0),
                 "{board}: the power chip"
             );
+        }
+    }
+}
+
+/// The card port's registers.
+const MMC: u32 = 0x0C12_0600;
+/// Its `STATUS`: a command runs; no response came in time.
+const COMMAND_RUNS: u32 = 1 << 3;
+const NO_RESPONSE: u32 = 1 << 6;
+/// Turns of [`Program::pause`] past the end of a card's command of the longest time-out used here.
+const PAST_THE_COMMAND: u32 = 40_000;
+/// Turns of [`Program::wait_for`]: some five times what the flash takes to suspend an erase or to program a word.
+const TURNS: u32 = 1_000;
+
+impl Program {
+    /// `turns` turns of a count, two steps each.
+    fn pause(&mut self, turns: u32) {
+        self.literal(2, turns);
+        self.0.extend([
+            0xE252_2001, // SUBS R2, R2, #1
+            0x1AFF_FFFD, // BNE back to it
+        ]);
+    }
+
+    /// The halfword at `address` read until `test` of it in R1 sets the condition `ends`, at most [`TURNS`] times; the
+    /// turns left go into the SDRAM, none where it never did.
+    fn wait_for(&mut self, address: u32, test: u32, ends: u32, to: u32) {
+        self.literal(0, address);
+        self.literal(2, TURNS);
+        self.0.extend([
+            0xE1D0_10B0,                // LDRH R1, [R0]
+            test,                       // sets the flags by R1
+            (ends << 28) | 0x0A00_0001, // B<ends> to the STR
+            0xE252_2001,                // SUBS R2, R2, #1
+            0x1AFF_FFFA,                // BNE back to the LDRH
+            0xE588_2000 | (to - RAM),   // STR R2, [R8, #to]
+        ]);
+    }
+
+    /// The card port's command `index`, started by `control`, its response awaited for `clocks` of the card's bus.
+    fn card_command(&mut self, index: u32, control: u32, clocks: u32) {
+        self.write(MMC + 0x14, clocks);
+        self.write(MMC + 0x1C, index);
+        self.write(MMC + 0x20, 0);
+        self.write(MMC + 4, control);
+    }
+
+    /// The card port's `STATUS` into the SDRAM once no command runs.
+    fn card_status_into_ram(&mut self, to: u32) {
+        self.literal(0, MMC + 0x18);
+        self.0.extend([
+            0xE590_1000,                // LDR R1, [R0]
+            0xE311_0000 | COMMAND_RUNS, // TST R1, #a command runs
+            0x1AFF_FFFC,                // BNE back to the LDR
+            0xE588_1000 | (to - RAM),   // STR R1, [R8, #to]
+        ]);
+    }
+
+    /// The flash's command `cycles` at the die at [`DRIVE`], each a halfword.
+    fn flash(&mut self, cycles: &[(u32, u16)]) {
+        for &(at, v) in cycles {
+            self.write_half(DRIVE + at, v);
+        }
+    }
+
+    /// The word 0x1234 programmed at `at` of the die at [`DRIVE`].
+    fn flash_word(&mut self, at: u32) {
+        self.flash(&[(0xAAA, 0xAA), (0x554, 0x55), (0xAAA, 0xA0), (at, 0x1234)]);
+    }
+}
+
+/// A reset of the chip while a command of the card's runs, with a card in the slot and with none: the port is at reset
+/// and the old command never ends in the new start, whose own commands go as after a power-up. The card's supply falls
+/// with the lines that switch it.
+#[test]
+fn a_reset_ends_a_card_s_command() {
+    let mut p = Program::new();
+    // CMP R1, #2
+    p.unless(STARTS, 0xE351_0002, EQ, |p| {
+        p.write(GPIO + 0x14, !2);
+        p.write(GPIO + 12, 2);
+        p.write_half(PUP + 0x0E, 1 << 12 | 1 << 15);
+        p.write_half(PUP + 2, 1 << 12);
+        p.write_half(PUP + 4, 1 << 15);
+        p.card_command(1, 9, 100);
+        p.reset(4, 0x04);
+        p.stay();
+    });
+    p.pause(PAST_THE_COMMAND);
+    p.card_status_into_ram(RAM + 0x20);
+    p.card_command(0, 1, 100);
+    p.card_status_into_ram(RAM + 0x24);
+    p.card_command(1, 9, 100);
+    p.card_status_into_ram(RAM + 0x28);
+    p.stay();
+    for board in BOARDS {
+        for card in [None, Some(ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap())] {
+            let what = format!("{board}, a card: {}", card.is_some());
+            let mut ends = Vec::new();
+            for switches in [false, true] {
+                let mut a = machine_on(board, &p, false, card.clone(), &[]);
+                if switches {
+                    all_switches(&mut a);
+                }
+                let (stop, said) = run(&mut a, 200_000);
+                assert_eq!((stop, said.len()), (RunStop::Reached, 1), "{what}: {said:?}");
+                assert_eq!(
+                    [STARTS, RAM + 0x20, RAM + 0x24, RAM + 0x28].map(|w| seen(&a, w)),
+                    [2, 0, 0, NO_RESPONSE],
+                    "{what}: the starts, and STATUS before a command, after CMD0 and after CMD1"
+                );
+                let AnyNode::Wd2(n) = a.machine.step_node_mut() else {
+                    panic!("a WD2 board")
+                };
+                let slot = &n.fab().d.slot;
+                assert_eq!(
+                    (slot.run.n_commands, slot.run.n_timeouts, slot.run.due()),
+                    (3, 1, u64::MAX),
+                    "{what}: the commands, those with no response, and nothing under way"
+                );
+                assert_eq!(slot.card.is_some(), card.is_some(), "{what}: the slot");
+                ends.push(digest(&state(&mut a)));
+                let AnyNode::Wd2(n) = a.machine.step_node_mut() else {
+                    panic!("a WD2 board")
+                };
+                if let Some(c) = n.fab_mut().d.slot.card.as_mut() {
+                    let _ = c.command(0, 0);
+                    assert!(c.command(1, 0x8001_8000).is_none(), "{what}: the card's supply is off");
+                }
+            }
+            assert_eq!(ends[0], ends[1], "{what}: the speed switches");
+        }
+    }
+}
+
+/// The die the phones keep the user's drive on, the 7610's own and one of the 6600's four, and places in one bank of it:
+/// the sector that is erased, one beside it, and one a word goes into.
+const DRIVE: u32 = 0x0400_0000;
+const ERASED: u32 = 0x0001_0000;
+const BESIDE: u32 = 0x0002_0000;
+const WORD: u32 = 0x0003_0000;
+/// The die's status in the sector it erases: DQ7 stands once the erase is suspended, and from read to read DQ2 alone
+/// toggles then. While the erase runs DQ7 is clear and DQ6 toggles; the array toggles nothing.
+const DQ2: u32 = 1 << 2;
+const DQ7: u32 = 1 << 7;
+
+/// A reset of the chip while a sector of the flash is erased, while the erase is suspended, and while a word is
+/// programmed with the erase waiting behind it: the new start finds the die reading its array, the sector beside the
+/// erased one whole, and programs a word at once. A die left in the erase answers its status there.
+#[test]
+fn a_reset_ends_an_erase_of_the_flash() {
+    const ERASE: [(u32, u16); 6] = [
+        (0xAAA, 0xAA),
+        (0x554, 0x55),
+        (0xAAA, 0x80),
+        (0xAAA, 0xAA),
+        (0x554, 0x55),
+        (ERASED, 0x30),
+    ];
+    for (case, suspended, behind) in [
+        ("the erase at work", false, false),
+        ("the erase suspended", true, false),
+        ("a word before the waiting erase", true, true),
+    ] {
+        let mut p = Program::new();
+        // CMP R1, #2
+        p.unless(STARTS, 0xE351_0002, EQ, |p| {
+            p.flash(&ERASE);
+            p.half_into_ram(DRIVE + BESIDE, RAM + 0x20);
+            if suspended {
+                p.flash(&[(ERASED, 0xB0)]);
+                p.wait_for(DRIVE + ERASED, 0xE311_0000 | DQ7, NE, RAM + 0x34); // TST R1, #DQ7
+                p.half_into_ram(DRIVE + ERASED, RAM + 0x38);
+                p.half_into_ram(DRIVE + ERASED, RAM + 0x3C);
+                p.half_into_ram(DRIVE + BESIDE, RAM + 0x20);
+            }
+            if behind {
+                p.flash_word(WORD);
+            }
+            p.reset(8, 0x04);
+            p.stay();
+        });
+        p.half_into_ram(DRIVE + BESIDE, RAM + 0x24);
+        p.half_into_ram(DRIVE + ERASED, RAM + 0x28);
+        p.half_into_ram(DRIVE + ERASED, RAM + 0x2C);
+        p.flash_word(WORD + 0x100);
+        p.literal(3, 0x1234);
+        p.wait_for(DRIVE + WORD + 0x100, 0xE151_0003, EQ, RAM + 0x30); // CMP R1, R3
+        p.stay();
+        for board in BOARDS {
+            let what = format!("{board}, {case}");
+            let mut ends = Vec::new();
+            for switches in [false, true] {
+                let mut a = machine_on(board, &p, false, None, &[(DRIVE + BESIDE, 0x5AA5)]);
+                if switches {
+                    all_switches(&mut a);
+                }
+                let (stop, said) = run(&mut a, 3 * ROOM);
+                assert_eq!((stop, said.len()), (RunStop::Reached, 1), "{what}: {said:?}");
+                assert_eq!(seen(&a, STARTS), 2, "{what}");
+                if suspended {
+                    let (left, first, then) = (seen(&a, RAM + 0x34), seen(&a, RAM + 0x38), seen(&a, RAM + 0x3C));
+                    assert!(
+                        left != 0 && first & DQ7 != 0 && first ^ then == DQ2,
+                        "{what}: the die says its erase is suspended: {left} turns left, {first:#x}, {then:#x}"
+                    );
+                }
+                assert_eq!(
+                    seen(&a, RAM + 0x20) == 0x5AA5,
+                    suspended,
+                    "{what}: the first start read the status while the erase ran, the array once it was suspended"
+                );
+                assert_eq!(
+                    seen(&a, RAM + 0x24),
+                    0x5AA5,
+                    "{what}: the sector beside, at the new start"
+                );
+                assert_eq!(seen(&a, RAM + 0x28), seen(&a, RAM + 0x2C), "{what}: no status toggles");
+                assert_ne!(seen(&a, RAM + 0x30), 0, "{what}: a word programmed");
+                ends.push(digest(&state(&mut a)));
+            }
+            assert_eq!(ends[0], ends[1], "{what}: the speed switches");
         }
     }
 }
