@@ -765,7 +765,30 @@ pub(super) static STEPS: &[Row] = &[
              an id or version off its form's grammar, a board's digest, its catalog folder or a reference board moved",
         ),
     ),
-    // the wd2 family's code under clippy: what its feature turns on in each crate that has it, the trials among them
+    // the tiku family's code under clippy: what its feature turns on in each crate that has it, the trials among them
+    Row::new(
+        "features-tiku-clippy",
+        "check-features: clippy with the tiku family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "clippy",
+                "--workspace",
+                "--features",
+                "ngfxe-app-driver/tiku,ngfxe-app-model/tiku,ngfxe-app-shell/tiku,ngfxe-assembly/tiku,\
+                 ngfxe-bench/tiku,ngfxe-catalogue/tiku,ngfxe-cli/tiku,ngfxe-desktop/tiku,ngfxe-emu-factory/tiku,\
+                 ngfxe-emu-session/tiku,ngfxe-tests/tiku,ngfxe-trial-builds/tiku,ngfxe-web-factory/tiku,\
+                 ngfxe-web-pc/tiku,xtask/tiku",
+                "--all-targets",
+                "--locked",
+                "--",
+                "-D",
+                "warnings",
+            ],
+            "the code the tiku family's feature turns on fails clippy -D warnings",
+        ),
+    ),
+    // the wd2 family's, as the tiku family's
     Row::new(
         "features-wd2-clippy",
         "check-features: clippy with the wd2 family",
@@ -775,8 +798,9 @@ pub(super) static STEPS: &[Row] = &[
                 "clippy",
                 "--workspace",
                 "--features",
-                "ngfxe-assembly/wd2,ngfxe-catalogue/wd2,ngfxe-cli/wd2,ngfxe-desktop/wd2,ngfxe-emu-factory/wd2,\
-                 ngfxe-emu-session/wd2,ngfxe-tests/wd2,ngfxe-web-factory/wd2,ngfxe-web-pc/wd2,xtask/wd2",
+                "ngfxe-app-driver/wd2,ngfxe-app-model/wd2,ngfxe-app-shell/wd2,ngfxe-assembly/wd2,\
+                 ngfxe-catalogue/wd2,ngfxe-cli/wd2,ngfxe-desktop/wd2,ngfxe-emu-factory/wd2,ngfxe-emu-session/wd2,\
+                 ngfxe-tests/wd2,ngfxe-web-factory/wd2,ngfxe-web-pc/wd2,xtask/wd2",
                 "--all-targets",
                 "--locked",
                 "--",
@@ -784,6 +808,32 @@ pub(super) static STEPS: &[Row] = &[
                 "warnings",
             ],
             "the code the wd2 family's feature turns on fails clippy -D warnings",
+        ),
+    ),
+    // both families on, as a build that runs the phones of both has them: what only the two together turn on
+    Row::new(
+        "features-tiku-wd2-clippy",
+        "check-features: clippy with the tiku and the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "clippy",
+                "--workspace",
+                "--features",
+                "ngfxe-app-driver/tiku,ngfxe-app-driver/wd2,ngfxe-app-model/tiku,ngfxe-app-model/wd2,\
+                 ngfxe-app-shell/tiku,ngfxe-app-shell/wd2,ngfxe-assembly/tiku,ngfxe-assembly/wd2,ngfxe-bench/tiku,\
+                 ngfxe-catalogue/tiku,ngfxe-catalogue/wd2,ngfxe-cli/tiku,ngfxe-cli/wd2,ngfxe-desktop/tiku,\
+                 ngfxe-desktop/wd2,ngfxe-emu-factory/tiku,ngfxe-emu-factory/wd2,ngfxe-emu-session/tiku,\
+                 ngfxe-emu-session/wd2,ngfxe-tests/tiku,ngfxe-tests/wd2,ngfxe-trial-builds/tiku,\
+                 ngfxe-web-factory/tiku,ngfxe-web-factory/wd2,ngfxe-web-pc/tiku,ngfxe-web-pc/wd2,xtask/tiku,\
+                 xtask/wd2",
+                "--all-targets",
+                "--locked",
+                "--",
+                "-D",
+                "warnings",
+            ],
+            "the code the tiku and the wd2 family's features turn on together fails clippy -D warnings",
         ),
     ),
     // the desktop programs alone, with the features the clippy step unified (its artefacts reused)

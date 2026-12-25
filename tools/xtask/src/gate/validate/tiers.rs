@@ -991,6 +991,39 @@ mod tests {
         assert!(test_host_crates(&[]).is_empty());
     }
 
+    /// A family's clippy row turns the family's feature on in every crate that declares it, as the manifests have them,
+    /// and the row of both families does so for each: a crate that gains the feature and is left out of its row would
+    /// be linted without it.
+    #[test]
+    fn the_clippy_row_of_a_family_names_every_crate_with_its_feature() {
+        let ws = crate::util::workspace::load(&crate::util::tree::repo_root()).unwrap();
+        for (key, families) in [
+            ("features-tiku-clippy", &["tiku"][..]),
+            ("features-wd2-clippy", &["wd2"]),
+            ("features-tiku-wd2-clippy", &["tiku", "wd2"]),
+        ] {
+            let args = STEPS
+                .iter()
+                .find_map(|r| match r.run {
+                    Run::Feature(args, _) if r.key == key => Some(args),
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("no feature row {key}"));
+            let on = args.windows(2).find(|w| w[0] == "--features").expect("a feature list")[1];
+            let mut on: Vec<String> = on.split(',').map(str::to_owned).collect();
+            on.sort_unstable();
+            let mut declared: Vec<String> = families
+                .iter()
+                .flat_map(|f| {
+                    let with = ws.members.iter().filter(|m| m.features.contains_key(*f));
+                    with.map(move |m| format!("{}/{f}", m.name))
+                })
+                .collect();
+            declared.sort_unstable();
+            assert_eq!(on, declared, "{key}");
+        }
+    }
+
     /// A clippy lint allowed or expected under a feature is found, wherever its predicate and its lints are written;
     /// one allowed under a target, a rustc lint under a feature and a derive under a feature are not.
     #[test]
@@ -1124,7 +1157,9 @@ features-model-names-with-wd2 fast
 features-chip-names-with-wd2 fast
 features-skins-with-wd2 fast
 features-catalogue-with-wd2 fast
+features-tiku-clippy fast
 features-wd2-clippy fast
+features-tiku-wd2-clippy fast
 features-desktop-test-host-clippy fast
 check-layers-self-test fast
 check-layers fast
