@@ -480,7 +480,7 @@ phone out of its lists, and an export has its own switch.
   folder, if its name is exactly such a one and nothing wrote to it for ten minutes. A zip that loses a write ends
   there: no zip, and why.
 - A phone stopped as it writes would cut its newest file short. The desktop app lets one finish first
-  (`Phone::settle`: at full speed, until its flash is quiet, three seconds at most). So does `ngfxe run --install`
+  (`Phone::settle`: at full speed, until its flash is quiet, fifteen seconds at most). So does `ngfxe run --install`
   without `--steps`. It ends once the flash has been quiet four seconds of the phone's time, so its flash image
   (`--nor-out`) then holds every file. A phone that writes on is stopped after a minute. A browser's tab closes at
   once. Its phone has what was last kept, and a file that is not whole there is marked as cut short.

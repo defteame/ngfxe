@@ -27,6 +27,11 @@ const PERSIST_EVERY_US: u64 = 10_000_000;
 /// ([`Phone::settle`]).
 #[cfg(feature = "native")]
 const QUIET_US: u64 = 2_000_000;
+
+/// How long a phone that is stopped may finish what it writes, microseconds of the wall ([`Phone::settle`]): for a
+/// computer that runs it well below real time. Any other is through long before.
+#[cfg(feature = "native")]
+const SETTLE_US: u64 = 15_000_000;
 /// How often it is looked at meanwhile, microseconds of the phone's own time.
 #[cfg(feature = "native")]
 const LOOK_US: u64 = 100_000;
@@ -685,11 +690,11 @@ impl<E: Opens> Phone<E> {
     }
 
     /// Lets a phone that is about to be closed finish what it writes: it runs on at full speed, without sound, until its
-    /// flash has been quiet for `QUIET_US`, for `most_us` of the wall at most. The phone answers (a photo saved, a file
+    /// flash has been quiet for `QUIET_US`, for `SETTLE_US` of the wall at most. The phone answers (a photo saved, a file
     /// received) before its flash holds it, so a phone stopped at once could cut its newest file short. Nothing for one
     /// that is off, that has ended, or that has written nothing lately.
     #[cfg(feature = "native")]
-    pub fn settle<H: Host>(&mut self, h: &mut H, most_us: u64) {
+    pub fn settle<H: Host>(&mut self, h: &mut H) {
         use ngfxe_emu_proto::payload::PowerState;
         use ngfxe_emu_session::GuestDuration;
 
@@ -722,7 +727,7 @@ impl<E: Opens> Phone<E> {
         self.vibra_none(h);
         self.pause_quietly(false, h);
         self.anchor(h);
-        while !at_rest(self) && h.wall_us().saturating_sub(begun) < most_us {
+        while !at_rest(self) && h.wall_us().saturating_sub(begun) < SETTLE_US {
             self.slice(GuestDuration::Micros(LOOK_US), h);
             let now = self.s.status().guest_us;
             let Some(memory) = files::Memory::of(&self.s) else {

@@ -119,8 +119,6 @@ const WAIT: Duration = Duration::from_millis(50);
 const MAINTAIN: Duration = Duration::from_millis(250);
 /// How long a load waits for the keeper to write a snapshot just taken, and a close for the phone's files.
 const KEEPER_WAIT: Duration = Duration::from_secs(30);
-/// How long a phone that is stopped may finish what it writes, microseconds of the wall ([`Phone::settle`]).
-const SETTLE_US: u64 = 3_000_000;
 
 /// What the loop does next.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -1344,7 +1342,7 @@ impl Core {
     /// The phone's session ended, once it has finished what it writes.
     fn end_phone(&mut self) {
         let _ = self.with_phone(|p, host| {
-            p.settle(host, SETTLE_US);
+            p.settle(host);
             p.close(host);
         });
     }
