@@ -124,6 +124,7 @@ pub(in crate::native) fn asked_of(f: &FilesFeed<'_>, unix_ms: u64) -> (Ask, Vec<
         FilesFeed::Restored => return dropped(FilesState::AfterSnapshot),
         FilesFeed::NoFiles => return dropped(FilesState::Ready),
         FilesFeed::Card(file, guest_us) => return (Ask::Card { guest_us: *guest_us }, file.to_vec()),
+        FilesFeed::Sim(card) => return (Ask::Sim, card.unwrap_or_default().to_vec()),
         FilesFeed::Flash(f) => f,
     };
     let mut bytes = Vec::with_capacity(f.blocks.len() * BLOCK);
@@ -417,6 +418,11 @@ impl Core {
         // the card first: its files are listed even where the phone's own memory can't be had
         if finished.is_ok() && dir.card().is_file() {
             h.ask(Ask::StillCard { path: dir.card() });
+        }
+        if finished.is_ok() && dir.has_die() {
+            use ngfxe_emu_session::open::media::{SIM, beside};
+            let sim = PathBuf::from(beside(&dir.die().to_string_lossy(), SIM));
+            h.ask(Ask::StillSim { path: sim });
         }
         let ask = if let Err(why) = finished {
             Ask::Failed {

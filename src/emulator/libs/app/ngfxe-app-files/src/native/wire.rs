@@ -88,6 +88,13 @@ pub enum Ask {
         /// The card's file.
         path: PathBuf,
     },
+    /// The running phone's SIM card, the file it is kept in beside; no bytes where there is none in.
+    Sim,
+    /// The SIM card of a phone that does not run: the file at `path`, none where that is not there.
+    StillSim {
+        /// The card's file.
+        path: PathBuf,
+    },
     /// The files that came with the phone, as its folder keeps them.
     Prebuilt {
         /// `prebuilt.tsv`'s text.

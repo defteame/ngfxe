@@ -69,7 +69,17 @@ pub(super) fn feed(port: &MessagePort, f: &FilesFeed<'_>) {
         FilesFeed::NoFiles => dropped(port, "ready"),
         FilesFeed::Flash(f) => flash(port, f),
         FilesFeed::Card(file, guest_us) => card(port, file, *guest_us),
+        FilesFeed::Sim(file) => sim(port, *file),
     }
+}
+
+/// The phone's SIM card as its file; no bytes where there is none in.
+fn sim(port: &MessagePort, file: Option<&[u8]>) {
+    give(
+        port,
+        &message("sim", &[]),
+        Some(&Uint8Array::from(file.unwrap_or_default())),
+    );
 }
 
 /// The phone's memory card as its file.
@@ -201,6 +211,11 @@ pub(super) async fn read(w: &Shared, key: &str) {
     }
     match Box::pin(library::kept_state(&store, &dir)).await {
         Ok(Some((mut die, at))) => {
+            let at_sim = ngfxe_emu_session::open::media::beside(&dir.die(), ngfxe_emu_session::open::media::SIM);
+            let Ok(read) = answered(&port, store.read(&at_sim)).await else {
+                return;
+            };
+            sim(&port, read.ok().flatten().as_deref());
             let Ok(mut nand) = answered(&port, nand_beside(&store, &dir.die())).await else {
                 return;
             };

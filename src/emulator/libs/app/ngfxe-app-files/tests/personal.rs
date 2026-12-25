@@ -5,9 +5,9 @@
 use ngfxe_app_files::{Head, Reader};
 use ngfxe_app_proto::protocol::{FilesState, PersonalKept, PersonalList, PersonalState};
 use ngfxe_fw_media::is_series60;
-use ngfxe_media::personal::NoSim;
+use ngfxe_media::personal::{Keeper, NoSim};
 use ngfxe_testkit::synth::lffs::Drive;
-use ngfxe_testkit::synth::{phone, series60, wd2};
+use ngfxe_testkit::synth::{phone, series60, sim, wd2};
 
 const CONTACTS: &str = "System/Data/Contacts.cdb";
 const NOT_READ: &str = "This list can't be read from the phone's memory.";
@@ -56,7 +56,7 @@ fn a_phone_s_contacts_come_with_its_files() {
             (PersonalState::Ready, 2, 2)
         );
         let found = kept.found.as_ref().unwrap();
-        // what the SIM card keeps is not in the phone's memory, which is told
+        // of its SIM card nothing was said yet, which is told
         assert_eq!((found.no_sim, found.lost), (Some(NoSim::Unread), 0));
         assert_eq!(names(&r), ["Anna", "Bob"]);
         assert!(!format!("{kept:?}").contains("Anna"), "no name in a log");
@@ -104,7 +104,7 @@ fn its_calls_come_too_with_no_word_of_the_sim_card() {
 }
 
 #[test]
-fn its_texts_come_too_the_sim_card_s_told_apart() {
+fn its_texts_come_too_the_newest_first() {
     let mail = |from, words, seconds| series60::Mail {
         folder: series60::INBOX,
         with: series60::With::From(from),
@@ -127,6 +127,84 @@ fn its_texts_come_too_the_sim_card_s_told_apart() {
     let words: Vec<&str> = found.found.messages.iter().flatten().map(|m| m.text.as_str()).collect();
     assert_eq!(words, ["There", "Hello"]);
     assert!(!format!("{texts:?}").contains("Hello"), "no words in a log");
+}
+
+/// The contacts and the texts on the SIM card come after the phone's own, whenever the card's file comes, and go with it.
+#[test]
+fn what_is_on_the_sim_card_joins_the_phone_s_lists() {
+    let card = sim::card(
+        &[sim::contact("Cy Card", "5550199")],
+        &[
+            sim::came("5550188", "On the card", true),
+            sim::came("5550188", "", false),
+        ],
+    );
+    let mut r = Reader::new("k");
+    r.sim(Some(&card));
+    r.flash(whole(true), image(&series60::contacts(&[ANNA])));
+    let kept = contacts(&r);
+    assert_eq!((kept.row.done, kept.row.total), (2, 2));
+    let found = kept.found.unwrap();
+    assert_eq!((found.no_sim, found.lost), (None, 0));
+    let both: Vec<_> = found.found.contacts.unwrap();
+    let both: Vec<_> = both.iter().map(|c| (c.keeper, c.name.as_str(), c.location)).collect();
+    assert_eq!(both, [(Keeper::Phone, "Anna", 1), (Keeper::Sim, "Cy Card", 1)]);
+    let lists = r.view().personal;
+    let found = |list| {
+        lists
+            .iter()
+            .find(|k| k.row.list == list)
+            .unwrap()
+            .found
+            .as_ref()
+            .unwrap()
+    };
+    let texts = found(PersonalList::Messages).found.messages.as_ref().unwrap();
+    assert_eq!(texts.len(), 2);
+    assert_eq!((texts[0].keeper, texts[0].unread), (Keeper::Sim, true));
+    assert_eq!(
+        (texts[0].folder.as_str(), texts[0].text.as_str()),
+        ("SIM messages", "On the card")
+    );
+    assert_eq!(found(PersonalList::Calls).no_sim, None);
+    // taken out while the phone runs, then a file that holds no card
+    assert!(r.news().is_some());
+    r.sim(Some(&card));
+    assert!(r.news().is_none(), "the same card is no news");
+    for (file, why) in [(None, NoSim::Out), (Some(&card[..9]), NoSim::Unread)] {
+        r.sim(file);
+        let kept = r.news().unwrap().personal.remove(0);
+        let found = kept.found.unwrap();
+        assert_eq!((kept.row.total, found.no_sim), (1, Some(why)));
+    }
+}
+
+/// A message on the card that is cut short is left out and counted.
+#[test]
+fn what_does_not_read_on_the_sim_card_is_counted() {
+    let mut text = sim::came("5550188", "On the card", false);
+    text[7] = 2;
+    let mut r = Reader::new("k");
+    r.flash(whole(false), image(&series60::contacts(&[ANNA])));
+    r.sim(Some(&sim::card(&[], &[text, sim::came("5550188", "Whole", false)])));
+    let lists = r.view().personal;
+    let texts = lists.iter().find(|k| k.row.list == PersonalList::Messages).unwrap();
+    let found = texts.found.as_ref().unwrap();
+    assert_eq!((texts.row.total, found.lost, found.no_sim), (1, 1, None));
+    assert_eq!(contacts(&r).found.unwrap().lost, 0);
+}
+
+/// Where the listing failed there is no list for the card to join: the failure is not told again.
+#[test]
+fn a_sim_card_is_no_news_after_a_listing_that_failed() {
+    let card = sim::card(&[sim::contact("Cy Card", "5550199")], &[]);
+    let mut r = Reader::new("k");
+    r.failed("The storage did not answer.");
+    assert!(r.news().is_some());
+    r.sim(Some(&card));
+    assert!(r.news().is_none(), "the failure was told");
+    r.flash(whole(false), image(&series60::contacts(&[ANNA])));
+    assert_eq!(names(&r), ["Anna", "Cy Card"]);
 }
 
 #[test]

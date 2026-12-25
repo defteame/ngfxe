@@ -33,6 +33,8 @@ export type Feed =
     }
   /** The phone's memory card as its file, at the phone's own time, microseconds. */
   | { type: "card"; guest_us: number; bytes: ArrayBuffer }
+  /** Its SIM card as its file; no bytes where there is none in. */
+  | { type: "sim"; bytes: ArrayBuffer }
   | { type: "prebuilt"; tsv: string }
   /**
    * The flash image the phone was made from: the worker answers on the port with `{ prebuilt }`, to be kept. `factory`:

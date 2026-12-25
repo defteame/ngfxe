@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-card"
-description = "A memory card's image: its sectors in pieces, the empty ones not held, its file, and a raw image in and out"
+description = "A memory card's image: its sectors in pieces, the empty ones not held, its file, and a raw image in and out; and the file a SIM card is kept in"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

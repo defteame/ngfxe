@@ -148,6 +148,9 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
       case "card":
         p.card(new Uint8Array(m.bytes), m.guest_us);
         break;
+      case "sim":
+        p.sim(new Uint8Array(m.bytes));
+        break;
       case "prebuilt":
         p.prebuilt(m.tsv);
         break;

@@ -49,7 +49,7 @@ use ngfxe_fw_media::{
 use crate::apps::{self, App};
 use crate::drives::{self, Drive, OnDrive, id_of};
 use crate::messages::{self, Message};
-use crate::personal;
+use crate::personal::{self, Sim};
 use crate::places::{self, Place};
 
 /// The flash's blocks, bytes: what a running phone's changes are told in.
@@ -68,6 +68,9 @@ pub const FLASH_MAX: usize = 64 << 20;
 
 /// The largest memory card's file read, bytes.
 pub const CARD_MAX: usize = ngfxe_card::FILE_MAX as usize;
+
+/// The largest file of a SIM card read, bytes: many times one's.
+pub const SIM_MAX: usize = 1 << 16;
 
 /// The last part of the name of a NAND's file, which lies beside its phone's NOR (`upp.nand` beside `upp.nor`).
 pub const NAND: &str = "nand";
@@ -317,6 +320,8 @@ pub struct Reader {
     apps: Vec<App>,
     /// The lists of a person's, of a phone that keeps them in its files.
     personal: Vec<PersonalKept>,
+    /// Its SIM card, whose contacts and texts join them.
+    sim: Sim,
     /// The Gallery's folders.
     folders: Vec<PhoneFolder>,
     /// The apps' folders, of a phone whose apps a delete may take.
@@ -412,6 +417,7 @@ impl Reader {
         self.messages.clear();
         self.apps.clear();
         self.personal.clear();
+        self.sim = Sim::Unread;
         self.folders.clear();
         self.app_folders.clear();
         self.spans.clear();
@@ -475,6 +481,15 @@ impl Reader {
         }
         self.settle();
         self.news = true;
+    }
+
+    /// The SIM card in the phone, as the file beside its memory has it (`upp.sim`), or none: of a phone that keeps its
+    /// person's lists in its files, what the card has joins them. With no list to join (a listing that failed, a phone
+    /// with other files) it is no news.
+    pub fn sim(&mut self, file: Option<&[u8]>) {
+        let sim = Sim::of(file);
+        self.news |= !self.personal.is_empty() && self.sim != sim;
+        self.sim = sim;
     }
 
     /// The card's files as a drive of a Series 60 phone.
@@ -911,7 +926,7 @@ impl Reader {
             prebuilt: self.prebuilt.is_some(),
             files: self.rows.iter().map(|r| self.file_of(r)).collect(),
             messages: self.messages.iter().map(|m| m.view(self.view_of(&m.row))).collect(),
-            personal: self.personal.clone(),
+            personal: self.personal.iter().map(|k| self.sim.beside(k)).collect(),
             apps: self
                 .apps
                 .iter()

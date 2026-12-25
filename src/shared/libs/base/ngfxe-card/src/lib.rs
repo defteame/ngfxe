@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A memory card's image: its sectors in pieces, the empty ones not held, its file, and a raw image in and out.
+//! A memory card's image: its sectors in pieces, the empty ones not held, its file, and a raw image in and out; and the
+//! file a SIM card is kept in.
 //!
 //! A card is mostly empty, so an [`Image`] holds only the [`PIECE`]s that are not all zero, and so does its file
 //! ([`Image::to_file`], `docs/formats/memory-card.md`): a new 32 MB card is a few kilobytes. A clone shares its pieces until
@@ -31,6 +32,7 @@
 
 extern crate alloc;
 
+pub mod sim;
 mod written;
 
 use alloc::sync::Arc;

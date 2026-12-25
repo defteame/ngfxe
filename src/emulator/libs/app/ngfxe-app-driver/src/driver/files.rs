@@ -31,6 +31,8 @@ pub enum FilesFeed<'a> {
     NoFiles,
     /// Its memory card as its file, at the phone's own time, microseconds: before its flash the first time, then as it changed.
     Card(&'a [u8], u64),
+    /// Its SIM card as its file, or none in the phone: before its flash the first time, then as it changed.
+    Sim(Option<&'a [u8]>),
 }
 
 /// A phone's memory as its files are read from it, in 64 KiB blocks: the die's, then those of its NAND where it has one (the
@@ -158,6 +160,8 @@ pub(super) struct Watch {
     own: Option<(Vec<u8>, Changes)>,
     /// The memory card's count of changes as last handed over.
     card: Option<u64>,
+    /// The SIM card as last handed over, or that there was none; `None` before the first time.
+    sim: Option<Option<Vec<u8>>>,
 }
 
 /// The blocks of `die` that differ from `was` (all of them where it has another size).
@@ -231,6 +235,7 @@ impl<E: Opens> Phone<E> {
             w.whole = false;
             w.asked_us = None;
             w.card = None;
+            w.sim = None;
         }
     }
 
@@ -252,8 +257,15 @@ impl<E: Opens> Phone<E> {
         }
     }
 
-    /// The memory card to the reader, where one is in and it changed.
-    fn feed_card<H: Host>(&mut self, h: &mut H) {
+    /// The memory card to the reader, where one is in and it changed, and the SIM card.
+    fn feed_cards<H: Host>(&mut self, h: &mut H) {
+        if let Some(w) = self.files.as_mut() {
+            let sim = self.s.sim_card();
+            if w.sim.as_ref() != Some(&sim) {
+                h.files(&FilesFeed::Sim(sim.as_deref()));
+                w.sim = Some(sim);
+            }
+        }
         let now = self.s.memory_card_changes();
         let Some(w) = self.files.as_mut().filter(|w| w.card != now) else {
             return;
@@ -271,7 +283,7 @@ impl<E: Opens> Phone<E> {
         if !self.s.keeps_files() {
             return;
         }
-        self.feed_card(h);
+        self.feed_cards(h);
         let Some(w) = self.files.as_mut() else { return };
         w.own = None;
         let Some(memory) = Memory::of(&self.s) else { return };
@@ -299,7 +311,7 @@ impl<E: Opens> Phone<E> {
         if !self.s.keeps_files() {
             return;
         }
-        self.feed_card(h);
+        self.feed_cards(h);
         let Some(w) = self.files.as_mut() else { return };
         let Some(memory) = Memory::of(&self.s).filter(|_| self.s.status().broken.is_none()) else {
             return;

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A phone's personal data: its answers read into records (`ngfxe_phonet`'s `pbk`, `sms` and `cal`), and the records
-//! written as the files a person exports (`ngfxe_media::personal`). Whatever the phone answers, each file keeps its
-//! format: a card, a calendar entry or a table's row is one for each record, no cell begins a formula, and the page holds
-//! no element but its own.
+//! A phone's personal data: its answers and its SIM card's records read (`ngfxe_phonet`'s `pbk`, `sms`, `cal` and `sim`),
+//! and what they hold written as the files a person exports (`ngfxe_media::personal`). Whatever the phone answers, each
+//! file keeps its format: a card, a calendar entry or a table's row is one for each record, no cell begins a formula, and
+//! the page holds no element but its own.
 
 use ngfxe_media::personal::{Calendar, CallList, Keeper, Personal, When, package};
 use ngfxe_phonet::pbk::{self, Found};
-use ngfxe_phonet::{cal, security, sms};
+use ngfxe_phonet::{cal, security, sim, sms};
 
 use crate::media::safe;
 
@@ -90,6 +90,13 @@ fn read(mut data: &[u8]) -> Personal {
                     sms::sim_there(a),
                     security::state_answer(a),
                 );
+                // the same bytes as a SIM card's records, the first of them their length
+                if let Some((len, file)) = a.split_first() {
+                    p.contacts.get_or_insert_default().extend(sim::contacts(file, *len).0);
+                    p.messages
+                        .get_or_insert_default()
+                        .extend(sim::messages(file, *len, "SIM messages").0);
+                }
             }
         }
     }

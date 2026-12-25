@@ -13,6 +13,7 @@
 
 use alloc::vec::Vec;
 
+use ngfxe_card::sim::{self, File};
 use ngfxe_emu_core::{Fidelity, ResultCode, Rung};
 use ngfxe_emu_state::{Visit, Visitor};
 
@@ -24,33 +25,6 @@ pub const MINISIM_FILES: usize = 32;
 pub const MINISIM_POOL: usize = 3200;
 /// The `sim.minisim` section's version.
 pub const STATE_VERSION: u32 = 1;
-/// The first bytes of a kept card ([`MiniSim::kept`]): its mark and its format.
-const KEPT_HEAD: [u8; 5] = *b"NGSC\x01";
-
-/// A file of a kept card: its parent and its id, its record length, its bytes.
-type KeptFile<'k> = ((u16, u16), u8, &'k [u8]);
-
-/// The files of a kept card ([`MiniSim::kept`]), in order; one more item where it ends before its last file does.
-fn kept_files(kept: &[u8]) -> Result<impl Iterator<Item = Result<KeptFile<'_>, &'static str>>, &'static str> {
-    const CUT: &str = "a kept SIM card cut short";
-    let mut rest = kept.strip_prefix(&KEPT_HEAD).ok_or("not a kept SIM card")?;
-    Ok(core::iter::from_fn(move || {
-        if rest.is_empty() {
-            return None;
-        }
-        let whole = rest.split_first_chunk::<7>().and_then(|(head, tail)| {
-            let [p0, p1, f0, f1, n0, n1, reclen] = *head;
-            let (bytes, tail) = tail.split_at_checked(usize::from(u16::from_be_bytes([n0, n1])))?;
-            rest = tail;
-            let id = (u16::from_be_bytes([p0, p1]), u16::from_be_bytes([f0, f1]));
-            Some((id, reclen, bytes))
-        });
-        if whole.is_none() {
-            rest = &[];
-        }
-        Some(whole.ok_or(CUT))
-    }))
-}
 
 /// Whether `kept` reads as a kept card ([`MiniSim::kept`]'s), whatever of it a card takes.
 ///
@@ -58,15 +32,16 @@ fn kept_files(kept: &[u8]) -> Result<impl Iterator<Item = Result<KeptFile<'_>, &
 ///
 /// What it is not: another file, one of a later ngfxe's, or one cut short.
 pub fn kept_reads(kept: &[u8]) -> Result<(), &'static str> {
-    kept_files(kept)?.try_for_each(|f| f.map(|_| ()))
+    sim::files(kept)?.try_for_each(|f| f.map(|_| ()))
 }
+
 /// The files a kept card holds, as (parent, id): what a person or the phone's own settings put on it. The network's
 /// files (the location, the keys, the forbidden networks) are left out: the virtual network starts anew with the
 /// phone, and so does what it told the card. The card's facts (its identity, its services) are the build's.
 const KEPT_FILES: [(u16, u16); 8] = [
-    (0x7F10, 0x6F3A), // the phone book
+    sim::CONTACTS,
     (0x7F10, 0x6F40), // the own numbers
-    (0x7F10, 0x6F3C), // the messages
+    sim::MESSAGES,
     (0x7F10, 0x6F42), // the message settings
     (0x7F10, 0x6F43), // the message status
     (0x7F20, 0x6F05), // the language
@@ -365,12 +340,11 @@ impl MiniSim {
         &self.pool
     }
 
-    /// What a kept phone keeps of its card between sessions (`KEPT_FILES`): a head, then each file as its parent, its
-    /// id and its length (big-endian `u16`s), its record length (`u8`, 0 for a transparent one) and its bytes.
+    /// What a kept phone keeps of its card between sessions (`KEPT_FILES`), as its file ([`ngfxe_card::sim`]).
     /// [`MiniSim::lay`] puts it back.
     #[must_use]
     pub fn kept(&self) -> Vec<u8> {
-        let mut out = Vec::from(KEPT_HEAD);
+        let mut out = Vec::from(sim::HEAD);
         for (parent, fid) in KEPT_FILES {
             let i = self.find(fid, parent);
             if i < 0 {
@@ -395,10 +369,10 @@ impl MiniSim {
     /// Bytes that are not a kept card, or one cut short; the card is then as it was.
     pub fn lay(&mut self, kept: &[u8]) -> Result<(), &'static str> {
         let mut pool = self.pool;
-        for f in kept_files(kept)? {
-            let (id, reclen, bytes) = f?;
+        for f in sim::files(kept)? {
+            let File { id, record, bytes } = f?;
             let i = self.find(id.1, id.0);
-            if !KEPT_FILES.contains(&id) || i < 0 || self.f[i as usize].reclen != reclen {
+            if !KEPT_FILES.contains(&id) || i < 0 || self.f[i as usize].reclen != record {
                 continue;
             }
             let at = self.data_start(i);
@@ -731,7 +705,7 @@ mod tests {
             assert_eq!(kept_reads(other), Err("not a kept SIM card"));
         }
         let file = |parent: u16, fid: u16, reclen: u8, bytes: &[u8]| {
-            let mut v = Vec::from(KEPT_HEAD);
+            let mut v = Vec::from(sim::HEAD);
             for n in [parent, fid, bytes.len() as u16] {
                 v.extend_from_slice(&n.to_be_bytes());
             }
@@ -750,7 +724,7 @@ mod tests {
         }
         let mut m = fresh.clone();
         m.lay(&file(0x7F10, 0x6F3A, 28, &[0x43; 28 * 12])).unwrap();
-        assert!(m.kept()[KEPT_HEAD.len() + 7..][..280].iter().all(|b| *b == 0x43));
+        assert!(m.kept()[sim::HEAD.len() + 7..][..280].iter().all(|b| *b == 0x43));
         assert_eq!(m.kept().len(), fresh.kept().len());
     }
 }

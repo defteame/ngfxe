@@ -253,6 +253,23 @@ fn came_with(build: &str) -> &'static [AppKind] {
 /// The app that saves something each time it is started.
 const SAVES: &str = "NgSaves";
 
+/// Whether the apps' files list has the app among those that can be deleted.
+fn listed(a: &PhoneApp) -> bool {
+    matches!(a.kind, Some(AppKind::Game | AppKind::App)) && a.held.is_some()
+}
+
+/// Whether an app may own the file: it lies in the Java folder, or it can be deleted.
+fn own(f: &PhoneFile) -> bool {
+    f.held.is_some() || f.folder.first().is_some_and(|d| d == "java")
+}
+
+/// The app that saves something, installed.
+fn put_saves(p: &mut Phone) {
+    let jar = fixture::saving_jar(SAVES, 0x00FF_00FF, "Nokia-MIDlet-Category: Game\r\n");
+    let end = p.install(&Item::new("NgSaves.jar", &jar), None, |_, j| j);
+    assert!(matches!(end, Next::Done(_)), "{}: {end:?}", p.test);
+}
+
 /// Java apps deleted over the cable (module head). How many came with the phone, or that none is offered.
 fn java_apps(p: &mut Phone, build: &str) -> String {
     let test = p.test.clone();
@@ -268,7 +285,6 @@ fn java_apps(p: &mut Phone, build: &str) -> String {
         p.press("end end");
     }
     let (_, before) = p.files();
-    let listed = |a: &PhoneApp| matches!(a.kind, Some(AppKind::Game | AppKind::App)) && a.held.is_some();
     assert!(!before.apps.is_empty(), "{test}: no app came with the phone");
     if lists {
         assert!(
@@ -283,18 +299,12 @@ fn java_apps(p: &mut Phone, build: &str) -> String {
         a => panic!("{}: {a:?}", p.test),
     };
     let room = free(p);
-    let jar = fixture::saving_jar(SAVES, 0x00FF_00FF, "Nokia-MIDlet-Category: Game\r\n");
-    let item = Item::new("NgSaves.jar", &jar);
-    let put = |p: &mut Phone| {
-        let end = p.install(&item, None, |_, j| j);
-        assert!(matches!(end, Next::Done(_)), "{}: {end:?}", p.test);
-    };
     let held = |v: &FilesView| {
         let a = v.apps.iter().find(|a| a.name == SAVES);
         let a = a.unwrap_or_else(|| panic!("{test}: {SAVES} is not listed"));
         (a.files.len(), a.held.clone().unwrap_or_else(|| panic!("{test}: {a:?}")))
     };
-    put(p);
+    put_saves(p);
     let (_, v) = p.files();
     let (files, unused) = held(&v);
     assert_eq!(files, 2, "{test}: its descriptor and its JAR");
@@ -330,12 +340,16 @@ fn java_apps(p: &mut Phone, build: &str) -> String {
     let done = p.delete(vec![played]);
     assert_eq!(done.left_out[0].why, words::GONE, "{test}: {done:?}");
     let (_, v) = p.files();
-    let own = |f: &PhoneFile| f.held.is_some() || f.folder.first().is_some_and(|d| d == "java");
     assert_eq!(sums(&v, own), sums(&before, own), "{test}: every other file as it was");
     assert_eq!(free(p), room, "{test}: its memory is given back");
+    format!("{} apps deleted, {SAVES} twice", every_app(p, build))
+}
 
-    // the same again, and with it every app of the two lists that came with the phone
-    put(p);
+/// The app that saves something installed again, and deleted with every app of the two lists that came with the phone.
+/// How many those are.
+fn every_app(p: &mut Phone, build: &str) -> usize {
+    let test = p.test.clone();
+    put_saves(p);
     let (_, v) = p.files();
     let all: Vec<&PhoneApp> = v.apps.iter().filter(|a| listed(a)).collect();
     for &kind in came_with(build) {
@@ -365,7 +379,7 @@ fn java_apps(p: &mut Phone, build: &str) -> String {
             "{test}: {folder:?}"
         );
     }
-    format!("{} apps deleted, {SAVES} twice", all.len() + 1)
+    all.len() + 1
 }
 
 const CUT_SHORT: &str = "Cut short.gif";

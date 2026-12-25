@@ -16,7 +16,7 @@ use super::disk::{self, Meanwhile};
 use super::read_flash;
 use super::wire::{self, Answer, Ask, Flash, What};
 use crate::batch::{About, Batch};
-use crate::reader::{CARD_MAX, GONE, Head, MadeFrom, Reader};
+use crate::reader::{CARD_MAX, GONE, Head, MadeFrom, Reader, SIM_MAX};
 
 /// The helper's state.
 struct Helper<W> {
@@ -157,6 +157,12 @@ impl<W: Write> Helper<W> {
                     r.card(Some(&b), 0);
                 }
             }),
+            Ask::Sim => self.reading(|r| r.sim(Some(&bytes[..]).filter(|b| !b.is_empty()))),
+            Ask::StillSim { path } => self.reading(|r| {
+                // one that is there and can't be read holds no card
+                let card = path.exists().then(|| read_up_to(&path, SIM_MAX).unwrap_or_default());
+                r.sim(card.as_deref());
+            }),
             Ask::Prebuilt { tsv } => self.reading(|r| r.prebuilt(&tsv)),
             Ask::Image { path, factory } => {
                 let from = if factory {
@@ -231,7 +237,12 @@ impl<W: Write> Helper<W> {
     /// were read again.
     fn between(&mut self, ask: Ask, bytes: Vec<u8>) -> bool {
         match ask {
-            Ask::Flash(_) | Ask::Card { .. } | Ask::Dropped { .. } | Ask::Failed { .. } | Ask::Prebuilt { .. } => {
+            Ask::Flash(_)
+            | Ask::Card { .. }
+            | Ask::Sim
+            | Ask::Dropped { .. }
+            | Ask::Failed { .. }
+            | Ask::Prebuilt { .. } => {
                 self.take(ask, bytes);
                 true
             }
@@ -244,7 +255,11 @@ impl<W: Write> Helper<W> {
                 self.answer(&Answer::Refused { id, why }, &[]);
                 false
             }
-            Ask::Start { .. } | Ask::Still { .. } | Ask::StillCard { .. } | Ask::Image { .. } => {
+            Ask::Start { .. }
+            | Ask::Still { .. }
+            | Ask::StillCard { .. }
+            | Ask::StillSim { .. }
+            | Ask::Image { .. } => {
                 self.later.push((ask, bytes));
                 false
             }

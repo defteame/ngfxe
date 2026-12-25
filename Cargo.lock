@@ -2511,6 +2511,7 @@ dependencies = [
  "ngfxe-host",
  "ngfxe-media",
  "ngfxe-media-image",
+ "ngfxe-phonet",
  "ngfxe-testkit",
  "ngfxe-zip",
  "serde",
@@ -3985,6 +3986,7 @@ dependencies = [
 name = "ngfxe-part-sim"
 version = "0.4.6"
 dependencies = [
+ "ngfxe-card",
  "ngfxe-device-bench",
  "ngfxe-emu-core",
  "ngfxe-emu-state",

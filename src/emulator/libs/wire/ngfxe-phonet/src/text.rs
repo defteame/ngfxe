@@ -59,9 +59,20 @@ pub fn gsm7(b: &[u8], skip: usize, n: usize) -> String {
         let high = b.get(at + 1).copied().map(u16::from);
         (shift <= 1 || high.is_some()).then(|| ((low | high.unwrap_or(0) << 8) >> shift & 0x7F) as u8)
     };
+    letters((skip..skip.saturating_add(n)).map_while(septet))
+}
+
+/// GSM text with a byte for each septet, as a SIM card has it.
+#[must_use]
+pub fn gsm8(b: &[u8]) -> String {
+    letters(b.iter().copied())
+}
+
+/// The text of `septets`.
+fn letters(septets: impl Iterator<Item = u8>) -> String {
     let mut out = String::new();
     let mut more = false;
-    for s in (skip..skip.saturating_add(n)).map_while(septet) {
+    for s in septets {
         if s == 0x1B && !more {
             more = true;
             continue;

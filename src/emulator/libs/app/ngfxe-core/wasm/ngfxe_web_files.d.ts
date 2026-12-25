@@ -99,6 +99,8 @@ export class PhoneFiles {
   ): void;
   /** The memory card in the phone as its file, at the phone's own time, microseconds. */
   card(file: Uint8Array, guest_us: number): void;
+  /** The SIM card in the phone as its file; no bytes where there is none in. */
+  sim(file: Uint8Array): void;
   /** The listing (the protocol's `FilesView`, JSON) when it changed since the last call. */
   news(): string | undefined;
   /** A file's bytes. Throws when it is not in the listing. */

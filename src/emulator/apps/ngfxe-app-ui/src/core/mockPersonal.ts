@@ -216,11 +216,14 @@ const countOf = (list: PersonalList, of: Personal): number => {
     : (of[list]?.length ?? 0);
 };
 
-/** What a phone keeps in its files of it, the SIM card's left out: `state` as a read's, of those that a listing has. */
+/** What a phone keeps in its files of it, with the SIM card's: `state` as a read's, of those that a listing has. */
 export function keptPersonal(state?: PersonalDemo): PersonalKept[] {
   const row = (list: PersonalList, n: number) => ({ list, state: "ready" as const, done: n, total: n });
-  const contacts = state === "empty" ? [] : CONTACTS.filter((c) => c.keeper !== "sim");
-  const messages = state === "empty" ? [] : MESSAGES.filter((m) => m.keeper !== "sim");
+  // short: no card in it
+  const out = state === "short" ? { no_sim: "out" as const } : {};
+  const held = (r: Contact | TextMessage) => state !== "empty" && (state !== "short" || r.keeper !== "sim");
+  const contacts = CONTACTS.filter(held);
+  const messages = MESSAGES.filter(held);
   const calls = state === "empty" ? [] : CALLS;
   if (state === "failed")
     return (["contacts", "messages", "calls"] as const).map((list) => ({
@@ -229,11 +232,11 @@ export function keptPersonal(state?: PersonalDemo): PersonalKept[] {
   return [
     {
       row: row("contacts", contacts.length),
-      found: { list: "contacts", found: { ...NONE, contacts }, no_sim: "unread", lost: state === "short" ? 2 : 0 },
+      found: { list: "contacts", found: { ...NONE, contacts }, ...out, lost: state === "short" ? 2 : 0 },
     },
     {
       row: row("messages", messages.length),
-      found: { list: "messages", found: { ...NONE, messages }, no_sim: "unread", lost: 0 },
+      found: { list: "messages", found: { ...NONE, messages }, ...out, lost: 0 },
     },
     { row: row("calls", calls.length), found: { list: "calls", found: { ...NONE, calls }, lost: 0 } },
   ];

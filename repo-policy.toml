@@ -924,7 +924,7 @@ patterns = [
 readers = [
   { crate = "ngfxe-bytes", reads = "byte sources, hexadecimal, Base64 and percent-encoding" },
   { crate = "ngfxe-zip", reads = "ZIP archives" },
-  { crate = "ngfxe-card", reads = "a memory card's file and raw image" },
+  { crate = "ngfxe-card", reads = "a memory card's file and raw image, and a SIM card's file" },
   { crate = "ngfxe-media", reads = "a phone's and a person's files, their names and headers" },
   { crate = "ngfxe-media-image", reads = "a phone's and the web's pictures" },
   { crate = "ngfxe-net-vocab", reads = "the network's options and the relay's words" },
@@ -969,7 +969,7 @@ readers = [
   { crate = "ngfxe-tcpip", reads = "a phone's packets, TCP segments and DNS queries" },
   { crate = "ngfxe-pc", reads = "what a PC sends over the cable" },
   { crate = "ngfxe-bluetooth", reads = "the frames another Bluetooth device sends" },
-  { crate = "ngfxe-phonet", reads = "FBUS frames, and what a phone answers of its files, contacts, messages and calendar" },
+  { crate = "ngfxe-phonet", reads = "FBUS frames, what a phone answers of its files, contacts, messages and calendar, and a SIM card's records" },
   { crate = "ngfxe-transcode", reads = "pages and media for the gateway" },
   { crate = "ngfxe-ws", reads = "a WebSocket client's frames" },
 ]

@@ -57,6 +57,7 @@ pub mod ppm;
 pub mod rar;
 pub mod series60;
 pub mod sevenz;
+pub mod sim;
 pub mod symbian;
 pub mod tiku;
 pub mod wd2;

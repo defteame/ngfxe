@@ -222,6 +222,11 @@ impl PhoneFiles {
         self.reader.card(Some(file), guest_us as u64);
     }
 
+    /// The SIM card in the phone, as its file; no bytes where there is none in.
+    pub fn sim(&mut self, file: &[u8]) {
+        self.reader.sim(Some(file).filter(|f| !f.is_empty()));
+    }
+
     /// The phone's flash could not be had, and why.
     pub fn failed(&mut self, why: &str) {
         self.reader.failed(why);

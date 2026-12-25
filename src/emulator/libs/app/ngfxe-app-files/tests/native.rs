@@ -589,3 +589,43 @@ fn a_nand_beside_its_nor_is_read_after_it() {
     assert_eq!(read_flash(&nand), Ok((vec![2; 6], 6)));
     assert!(read_flash(&t.path().join("none.nor")).is_err());
 }
+
+/// A stopped phone's SIM card is the file beside its memory; with none there the phone has none in.
+#[test]
+fn the_helper_reads_a_stopped_phone_s_sim_card() {
+    use ngfxe_testkit::synth::{lffs::Drive, series60, sim, wd2};
+    let dir = TempDir::new("files-sim").expect("a scratch folder");
+    let (nor, card) = (dir.path().join("upp.nor"), dir.path().join("upp.sim"));
+    let mut d = Drive::new(8);
+    d.file_at(
+        "System/Data/Contacts.cdb",
+        &series60::contacts(&[&[("First name", "Anna")]]),
+    );
+    d.list();
+    std::fs::write(&nor, wd2::phone(&wd2::core(7), &[], &d.bytes)).expect("its memory");
+    let mut a = App::start();
+    let mut contacts = |there: bool| {
+        if there {
+            std::fs::write(&card, sim::card(&[sim::contact("Cy Card", "5550199")], &[])).expect("its card");
+        }
+        a.ask(&Ask::StillSim { path: card.clone() }, &[]);
+        a.ask(
+            &Ask::Still {
+                path: nor.clone(),
+                source: FilesSource::Kept,
+                at: None,
+            },
+            &[],
+        );
+        a.until(|a, _| match a {
+            Answer::View(v) if v.state == FilesState::Ready => {
+                let found = v.personal[0].found.as_ref().expect("read");
+                Some((v.personal[0].row.total, found.no_sim))
+            }
+            _ => None,
+        })
+    };
+    assert_eq!(contacts(false), (1, Some(ngfxe_media::personal::NoSim::Out)));
+    assert_eq!(contacts(true), (2, None));
+    a.end();
+}

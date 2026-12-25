@@ -207,17 +207,18 @@ describe("Phone content of a phone whose files go on its memory card", () => {
 });
 
 describe("The lists such a phone keeps in its files", () => {
-  const card = "The SIM card could not be read. This is what the phone itself keeps.";
+  const card = "There is no SIM card in the phone. This is what the phone itself keeps.";
 
   it("are shown with its files, nothing read over the cable, and read again with them", async () => {
     const { h, user } = await section();
     const cable = vi.spyOn(h.core, "readPersonal");
     const again = vi.spyOn(h.core, "refreshFiles");
     // how many there are is known before the list is opened
-    await open(user, /^Contacts ?11$/);
+    await open(user, /^Contacts ?13$/);
     const contacts = within(await within(region()).findByRole("list", { name: "Contacts" }));
-    expect(contacts.getAllByRole("listitem")).toHaveLength(11);
-    expect(within(region()).getByRole("note")).toHaveTextContent(card);
+    // the SIM card's among them
+    expect(contacts.getAllByRole("listitem")).toHaveLength(13);
+    expect(within(region()).queryByRole("note")).toBeNull();
     const refresh = within(region()).getByRole("button", { name: "Refresh" });
     expect(refresh).toHaveAccessibleDescription(/\d\d:\d\d/);
     await user.click(refresh);
@@ -227,20 +228,20 @@ describe("The lists such a phone keeps in its files", () => {
     await waitFor(() => {
       expect(save).toHaveBeenCalledTimes(1);
     });
-    expect(save.mock.calls[0]?.[2]?.found.contacts).toHaveLength(11);
+    expect(save.mock.calls[0]?.[2]?.found.contacts).toHaveLength(13);
     expect(cable).not.toHaveBeenCalled();
   });
 
-  it("have the calls too, with no word of the SIM card, which keeps none", async () => {
-    const { user } = await section();
+  it("have the calls too, with no word of a SIM card that is not in, as it keeps none", async () => {
+    const { user } = await section({ personal: "short" });
     await open(user, /^Calls ?6$/);
     const calls = within(await within(region()).findByRole("list", { name: "Calls" }));
     expect(calls.getAllByRole("listitem")).toHaveLength(6);
     expect(within(region()).queryByRole("note")).toBeNull();
   });
 
-  it("have the messages too, by whom they are with, and what the SIM card keeps is told", async () => {
-    const { user } = await section();
+  it("have the messages too, by whom they are with, and that no SIM card is in", async () => {
+    const { user } = await section({ personal: "short" });
     await open(user, /^Messages/);
     const talks = within(await within(region()).findByRole("list", { name: "Conversations" }));
     expect(talks.getByRole("button", { name: /^Anna Virtanen/ })).toBeInTheDocument();
@@ -267,7 +268,7 @@ describe("The lists such a phone keeps in its files", () => {
   });
 
   it("go into an export, each with how many there are, and not where they can't be read", async () => {
-    const { h, user } = await section();
+    const { h, user } = await section({ personal: "short" });
     const out = vi.spyOn(h.core, "exportFiles");
     const cable = vi.spyOn(h.core, "readPersonal");
     act(() => {
@@ -278,8 +279,8 @@ describe("The lists such a phone keeps in its files", () => {
     expect(row).toBeChecked();
     expect(dialog.queryByRole("checkbox", { name: /^Calendar/ })).toBeNull();
     await user.click(dialog.getByRole("button", { name: "Export" }));
-    expect(await dialog.findByText(/The SIM card could not be read, so what the card keeps/)).toBeInTheDocument();
-    expect(out.mock.calls[0]?.[1].personal).toMatchObject({ no_sim: "unread", lost: 0 });
+    expect(await dialog.findByText(/There is no SIM card in the phone, so what the card keeps/)).toBeInTheDocument();
+    expect(out.mock.calls[0]?.[1].personal).toMatchObject({ no_sim: "out", lost: 2 });
     expect(out.mock.calls[0]?.[1].personal?.found.contacts).toHaveLength(11);
     expect(out.mock.calls[0]?.[1].personal?.found.calls).toHaveLength(6);
     expect(cable).not.toHaveBeenCalled();
@@ -382,8 +383,8 @@ describe("The same phone, stopped", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Actions for Everyday phone" }));
     await user.click(await screen.findByRole("menuitem", { name: "Phone content…" }));
-    await user.click(await screen.findByRole("button", { name: /^Contacts ?11$/ }));
-    expect(within(await screen.findByRole("list", { name: "Contacts" })).getAllByRole("listitem")).toHaveLength(11);
+    await user.click(await screen.findByRole("button", { name: /^Contacts ?13$/ }));
+    expect(within(await screen.findByRole("list", { name: "Contacts" })).getAllByRole("listitem")).toHaveLength(13);
     expect(screen.queryByText(/^Start the phone/)).toBeNull();
   });
 

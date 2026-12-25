@@ -29,6 +29,8 @@ class FakeFiles {
   static traps = false;
   /** The personal data the last export was given. */
   static personal: string | undefined;
+  /** How long the SIM card's file was, each time one came. */
+  static sims: number[] = [];
   private names: string[] = [];
   private changed = true;
   private state: FilesView["state"] = "reading";
@@ -57,6 +59,9 @@ class FakeFiles {
     this.state = state as FilesView["state"];
     this.names = [];
     this.changed = true;
+  }
+  sim(file: Uint8Array): void {
+    FakeFiles.sims.push(file.length);
   }
   failed(why: string): void {
     this.dropped("failed");
@@ -273,6 +278,18 @@ describe("a phone's files in the page", () => {
     p.files.close("");
     expect(p.sent.map((c) => c.type)).toEqual(["open_files", "refresh_files", "close_files"]);
     expect(p.ended).toEqual([0]);
+  });
+
+  it("hands over the phone's SIM card, or that there is none", async () => {
+    FakeFiles.sims = [];
+    const p = page();
+    p.files.open("");
+    for (const n of [3, 0]) {
+      p.ports.get("")?.postMessage({ type: "sim", bytes: new ArrayBuffer(n) } satisfies Feed);
+    }
+    p.ports.get("")?.postMessage(flash("a"));
+    await p.view("ready");
+    expect(FakeFiles.sims).toEqual([3, 0]);
   });
 
   it("drops what it read after a snapshot", async () => {

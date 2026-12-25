@@ -13,6 +13,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# the file a kept phone's card is in
+ngfxe-card = { workspace = true }
 ngfxe-emu-core = { workspace = true }
 # the state visit's interface (`Visit`, `Visitor`, `Skip`)
 ngfxe-emu-state = { workspace = true }

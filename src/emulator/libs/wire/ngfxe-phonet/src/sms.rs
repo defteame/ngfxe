@@ -199,6 +199,48 @@ pub fn message(p: &[u8], folder: &Folder) -> Option<TextMessage> {
     Some(m)
 }
 
+/// Reads the network's own form of a message (3GPP 23.040 §9.2.2 \[C:doc\]) into `m`: its number, its time and its text;
+/// `None` when it is cut short, or of a kind a phone does not keep.
+#[must_use]
+pub fn network(m: &mut TextMessage, b: &[u8]) -> Option<()> {
+    let (first, mut rest) = b.split_first()?;
+    let sent = match first & 3 {
+        0 => false,
+        1 => true,
+        _ => return None,
+    };
+    if sent {
+        // the number the phone gave it
+        rest = rest.get(1..)?;
+    }
+    let digits = usize::from(*rest.first()?).div_ceil(2);
+    m.number = address(rest.get(..digits.checked_add(2)?)?);
+    rest = rest.get(digits.checked_add(2)?..)?;
+    let dcs = *rest.get(1)?;
+    rest = rest.get(2..)?;
+    if sent {
+        // how long the network keeps it for its receiver
+        rest = rest.get(
+            match first & 0x18 {
+                0 => 0,
+                0x10 => 1,
+                _ => 7,
+            }..,
+        )?;
+    } else {
+        m.time = stamp(rest);
+        rest = rest.get(7..)?;
+    }
+    let (chars, body) = rest.split_first()?;
+    let chars = usize::from(*chars);
+    let bytes = match coding_of(dcs) {
+        Coding::Gsm7 => (chars * 7).div_ceil(8),
+        Coding::Data | Coding::Ucs2 => chars,
+    };
+    said(m, body.get(..bytes)?, chars, dcs, first & 0x40 != 0);
+    Some(())
+}
+
 /// A service centre's time: seven numbers of two digits, each with its digits the wrong way round, the last the zone,
 /// which says how far the six are from UTC and is left out: they are the sender's local time.
 fn stamp(b: &[u8]) -> Option<When> {
@@ -251,7 +293,11 @@ fn words(m: &mut TextMessage, k: &[u8], dcs: u8, header: bool) {
     let n = usize::from(k.get(2).copied().unwrap_or_default());
     let chars = usize::from(k.get(3).copied().unwrap_or_default());
     let body = k.get(4..).unwrap_or_default();
-    let body = body.get(..n).unwrap_or(body);
+    said(m, body.get(..n).unwrap_or(body), chars, dcs, header);
+}
+
+/// `body`, of `chars` characters, as `m`'s text, after a header of its own where it has one.
+fn said(m: &mut TextMessage, body: &[u8], chars: usize, dcs: u8, header: bool) {
     let mut head = 0;
     if header && let Some(len) = body.first() {
         head = usize::from(*len) + 1;
