@@ -123,6 +123,7 @@ enum Sec {
     Cbus,
     Uem,
     Uemek,
+    Battery,
     Zocus,
     ZocusPeriod,
     Bluetooth,
@@ -295,6 +296,10 @@ impl Wd2Node {
         add(Sec::Uem, Place::ONLY, &ngfxe_pmic_uem::SECTION);
         if self.fab.d.uem.uemek().is_some() {
             add(Sec::Uemek, Place::ONLY, &ngfxe_pmic_uem::uemek::SECTION);
+        }
+        // only where a charge was chosen, so a full battery keeps its section list (crate::battery)
+        if self.fab.d.pack.cell().is_some() {
+            add(Sec::Battery, Place::ONLY, &ngfxe_part_power::battery::SECTION);
         }
         // only where fitted, so a board without the gauge keeps its section list
         if self.fab.d.zocus.is_some() {
@@ -802,6 +807,11 @@ impl Node for Wd2Node {
                     ek.visit(v);
                 }
             }
+            Sec::Battery => {
+                if let Some(b) = f.d.pack.cell_mut() {
+                    b.visit(v);
+                }
+            }
             Sec::Zocus => {
                 if let Some(z) = f.d.zocus.as_mut() {
                     z.visit(v);
@@ -1076,11 +1086,8 @@ impl StepNode for Wd2Node {
         f.drain();
         let released = {
             let d = &mut *f.d;
-            let mut sim = crate::sim::SimSide {
-                simif: &mut d.simif,
-                card: d.card.as_deref_mut(),
-            };
-            d.uem.power_tick(&mut f.cx, &mut sim)
+            let mut peers = crate::battery::power_peers!(d);
+            d.uem.power_tick(&mut f.cx, &mut peers)
         };
         f.drain();
         let cause = f.d.uem.on_cause_str();
@@ -1446,6 +1453,19 @@ impl PhoneIo for Wd2Node {
         match ask {
             ReportAsk::TraceWindow => out.push(ReportSection::of("osmo", alloc::vec![self.osmo_line()])),
             ReportAsk::Chipset => out.push(ReportSection::of("isa", alloc::vec![self.isa_line()])),
+            // the battery's charge, where one was chosen: at the start, and at the end
+            ReportAsk::Supply => {
+                if let Some(l) = self.fab.d.pack.line() {
+                    out.push(ReportSection::of("battery", alloc::vec![l]));
+                }
+            }
+            ReportAsk::Power => {
+                let f = &mut *self.fab;
+                let sw = crate::battery::switch(f.d.uem.charge_switch(f.cx.now));
+                if let Some(l) = f.d.pack.end_line(f.cx.now, sw) {
+                    out.push(ReportSection::of("battery", alloc::vec![l]));
+                }
+            }
             ReportAsk::Run { .. } => {
                 out.push(ReportSection::of("panel", self.panel_lines()));
                 out.push(ReportSection::of("accif", self.accif_lines()));

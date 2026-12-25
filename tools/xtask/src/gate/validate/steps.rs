@@ -3138,6 +3138,30 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the wd2 family's battery with a chosen charge, each phone's die started again (needs the dies in NGFXE_CACHE,
+    // which features-wd2-factory makes; each skips, and says so, without its own)
+    Row::new(
+        "features-wd2-battery",
+        "the wd2 family's battery follows its chosen charge, and charges (wd2_battery)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_battery",
+                "--locked",
+            ],
+            "a phone of the wd2 family no longer follows its battery's charge: its bars, its warning, its switching \
+             off when it is empty, or its charging to the end",
+        ),
+    )
+    .of("wd2"),
     // the wd2 family's phones off and on again and restarted by their software, each one's die started again (needs the
     // dies in NGFXE_CACHE, which features-wd2-factory makes; each skips, and says so, without its own)
     Row::new(

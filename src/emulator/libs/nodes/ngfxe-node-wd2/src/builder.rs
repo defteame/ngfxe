@@ -80,12 +80,12 @@ const VIEW_GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + 8
     None => panic!("the view's capacities are within the bus's ceilings"),
 };
 
-fn err(what: impl Into<String>) -> NodeRefusal {
+pub(crate) fn err(what: impl Into<String>) -> NodeRefusal {
     NodeRefusal(what.into())
 }
 
 /// A fact the machine needs, or a refusal with its reason ([`Fact::require`]).
-fn need<T: FactValue>(f: &Fact<T>, what: &'static str) -> Result<T, NodeRefusal> {
+pub(crate) fn need<T: FactValue>(f: &Fact<T>, what: &'static str) -> Result<T, NodeRefusal> {
     f.require(what).map_err(|m| err(m.to_string()))
 }
 
@@ -296,7 +296,7 @@ fn asic_id(n: &ResolvedNode) -> Result<u16, NodeRefusal> {
 }
 
 /// The power chip's setup on the board.
-fn companion_setup(n: &ResolvedNode) -> Result<&'static UemSetup, NodeRefusal> {
+pub(crate) fn companion_setup(n: &ResolvedNode) -> Result<&'static UemSetup, NodeRefusal> {
     let c = n.node.companion().ok_or_else(|| err("the node names no companion"))?;
     let CompanionSetup::Uem(setup) = c.setup else {
         return Err(err("the board records no setup of its companion"));
@@ -862,6 +862,7 @@ fn devs(
     if let Some((pcm, rate)) = &o.mic {
         mic.load(pcm, *rate).map_err(|_| err("--mic: not a mono 16-bit PCM"))?;
     }
+    let pack = crate::battery::pack(n, board_levels(n, &[])?.ichar_on, o.battery_permille)?;
     let (zocus, gauge_irq) = zocus(n)?.map_or((None, None), |(z, g)| (Some(z), g));
     let bluetooth = bluetooth(n, &uem, zocus.as_ref())?;
     let mut pup = pup();
@@ -899,6 +900,7 @@ fn devs(
         sounds: ngfxe_emu_core::surface::SoundStore::default(),
         loudspeaker: loudspeaker_line(n)?,
         uem,
+        pack,
         zocus,
         gauge_irq,
         bluetooth,

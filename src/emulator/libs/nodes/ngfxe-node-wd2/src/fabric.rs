@@ -24,8 +24,8 @@ use ngfxe_emu_instruments::isa::IsaTap;
 use ngfxe_emu_instruments::observer::Observer;
 use ngfxe_subsys_lead3::instance::Lead3Instance;
 
+use crate::battery::power_peers;
 use crate::devs::{Devs, Sink, UemOnCbus};
-use crate::sim::SimSide;
 use crate::wiring;
 
 mod quiet;
@@ -587,10 +587,7 @@ impl Fab {
             let absent = d.uif.cbus.n_no_target;
             let mut target = UemOnCbus {
                 uem: &mut d.uem,
-                sim: SimSide {
-                    simif: &mut d.simif,
-                    card: d.card.as_deref_mut(),
-                },
+                peers: power_peers!(d),
                 gauge: d.zocus.as_mut(),
                 bluetooth: d.bluetooth.as_deref_mut(),
             };
@@ -674,14 +671,11 @@ impl Fab {
     fn run_due(&mut self) {
         let d = &mut *self.d;
         let _ = self.cx.run_due(|cx, e| {
-            let mut sim = SimSide {
-                simif: &mut d.simif,
-                card: d.card.as_deref_mut(),
-            };
+            let mut peers = power_peers!(d);
             if e.cb == wiring::cb::UEM_WDOG && e.ctx_id == 0 {
-                d.uem.wdog_service(cx, &mut sim);
+                d.uem.wdog_service(cx, &mut peers);
             } else if e.cb == wiring::cb::SIMIF {
-                sim.event(cx, e.ctx_id);
+                peers.sim.event(cx, e.ctx_id);
             }
         });
         self.drain();

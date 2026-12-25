@@ -54,6 +54,7 @@ use ngfxe_subsys_radio::{CellAir, RxDelay};
 
 use crate::answer::{Answer, of_row};
 use crate::api::ApiWindow;
+use crate::battery::PowerPeers;
 use crate::catchall::CatchAll;
 use crate::codec::Sound;
 use crate::keys::{PinColumns, join};
@@ -185,6 +186,8 @@ pub struct Devs {
     pub(crate) loudspeaker: Option<u32>,
     /// The power chip, on the CBUS.
     pub uem: Box<Uem>,
+    /// The battery behind it ([`crate::battery`]).
+    pub pack: ngfxe_part_power::Pack,
     /// The current gauge beside it on the CBUS, where the board fits one.
     pub zocus: Option<Zocus>,
     /// The gauge's interrupt, where the board wires its pin ([`crate::gauge`]).
@@ -970,13 +973,13 @@ impl EffectSink for Sink<'_> {
     }
 }
 
-/// The CBUS master's targets: the power chip at device 1 (and a UEMEK's device 2), the SIM's supply behind it, and the
+/// The CBUS master's targets: the power chip at device 1 (and a UEMEK's device 2), what it reaches behind it, and the
 /// current gauge and the Bluetooth module at their devices where the board fits one.
 pub struct UemOnCbus<'a> {
     /// The power chip.
     pub uem: &'a mut Uem,
-    /// What its supplies reach: the SIM UART and its card.
-    pub sim: SimSide<'a>,
+    /// What it reaches: the battery, the SIM UART and its card.
+    pub peers: PowerPeers<'a>,
     /// The current gauge on the same lines.
     pub gauge: Option<&'a mut Zocus>,
     /// The Bluetooth module on the same lines.
@@ -1014,14 +1017,18 @@ impl CbusTarget for UemOnCbus<'_> {
     }
 
     fn read<S: EffectSink + ?Sized>(&mut self, cx: &mut Ctx, sink: &mut S, t: &CbusTransfer) -> u32 {
+        // the battery's current at the moment of the read
+        let ma = self
+            .peers
+            .pack
+            .out_ma(crate::battery::switch(self.uem.charge_switch(cx.now)));
         if let Some(z) = self.gauge_at(t.device) {
-            // the node gives the gauge no current: 0 mA
-            return u32::from(z.read(t.reg, 0));
+            return u32::from(z.read(t.reg, ma));
         }
         if let Some(b) = self.bluetooth_at(t.device) {
             return u32::from(b.read(t.reg, cx.now));
         }
-        self.uem.cbus_read(cx, sink, &mut self.sim, &transfer(t))
+        self.uem.cbus_read(cx, sink, &mut self.peers, &transfer(t))
     }
 
     fn write<S: EffectSink + ?Sized>(&mut self, cx: &mut Ctx, sink: &mut S, t: &CbusTransfer, value: u32) {
@@ -1033,7 +1040,7 @@ impl CbusTarget for UemOnCbus<'_> {
             b.write(t.reg, value as u16, cx.now);
             return;
         }
-        self.uem.cbus_write(cx, sink, &mut self.sim, &transfer(t), value);
+        self.uem.cbus_write(cx, sink, &mut self.peers, &transfer(t), value);
     }
 }
 

@@ -45,7 +45,8 @@ GPIO line. The 7610's five-way key uses PDA GPIO inputs. The 6600's rocker uses 
 GPIO interrupt on Down. The power key goes to the power chip on both boards (`keys`).
 A charger, a headset with its button and the SIM card are put in and pulled out while it runs (`plugs`), each an input
 of the power chip at the board's levels, and the front panel answers them with the rails, the vibra and the battery's
-voltage.
+voltage. The battery (`battery`) is full for good, or a cell that starts at a chosen charge (`--battery`), drains while
+the phone is on and fills from the charger; the phone's bars, its warnings, its switching off and its charging follow.
 Its accessory interface's F-UART is the FBUS cable's host port (`fbus`, on the board's test pads), so `--fbus-send`,
 `--fbus-tcp` and the factory's steps reach the cellular software's servers.
 The power chip's clock starts from what a kept phone's last session left of it (`--rtc`) and is handed back at the end.

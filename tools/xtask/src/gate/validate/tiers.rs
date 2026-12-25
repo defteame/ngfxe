@@ -1393,6 +1393,7 @@ features-wd2-camera long wd2
 features-wd2-infrared long wd2
 features-wd2-app-card long wd2
 features-wd2-mrouter long wd2
+features-wd2-battery long wd2
 features-wd2-restart long wd2
 long-sounds-variants long
 long-lle-codecs long upp
@@ -1736,6 +1737,7 @@ parity-tier-ab parity
             "wd2_flash",
             "wd2_files",
             "wd2_recorder",
+            "wd2_battery",
             "wd2_camera",
             "wd2_infrared",
             "wd2_mrouter",

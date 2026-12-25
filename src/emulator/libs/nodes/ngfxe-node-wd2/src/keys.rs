@@ -297,11 +297,8 @@ impl Wd2Node {
             KeyLine::Power => f.d.uem.power_key(&mut f.cx, down),
             KeyLine::Plug(plug) => {
                 let d = &mut *f.d;
-                let mut sim = crate::sim::SimSide {
-                    simif: &mut d.simif,
-                    card: d.card.as_deref_mut(),
-                };
-                plug.set(&mut d.uem, &mut sim, &mut f.cx, down);
+                let mut peers = crate::battery::power_peers!(d);
+                plug.set(&mut d.uem, &mut peers, &mut f.cx, down);
             }
             KeyLine::Matrix { col, row } => f.d.uif.key(&mut f.cx.fx, u32::from(col), u32::from(row), down),
             KeyLine::PinColumn { k } => {

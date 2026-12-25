@@ -31,6 +31,9 @@ pub struct Wd2Options {
     /// The microphone's default with no `--mic`: the built-in sample, asked of the host from the machine's start (the
     /// UPP node's rule). False (`--mic none`, a file, a live microphone, tests): silence.
     pub mic_sample: bool,
+    /// `--battery PCT` as the state of charge in permille; `None`: the pack is full and never drains
+    /// ([`crate::battery`]).
+    pub battery_permille: Option<u32>,
     /// What the camera sees (`--camera`); `None`: no camera module answers.
     pub camera: Option<ngfxe_part_camera::Scene>,
     /// An earlier session's profile of the translators ([`crate::Wd2Node::xlat_profile`]'s bytes) for a warm start: its
@@ -58,6 +61,7 @@ impl Default for Wd2Options {
             mailbox: None,
             mic: None,
             mic_sample: false,
+            battery_permille: None,
             camera: Some(ngfxe_part_camera::Scene::Pattern),
             xlat_profile: None,
             rtc: None,

@@ -95,6 +95,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     ],
     procedures: &[ProcedureId("dct4-wd2")],
     max_nodes: 1,
+    battery_charge: &[SocKind::Wd2],
     ev: Ev::c(
         "design:architecture: ngfxe-assembly's tests/capabilities.rs holds the node crate's tables to this row; the \
          boot's rungs are held by the trials on the 7610's own firmware",

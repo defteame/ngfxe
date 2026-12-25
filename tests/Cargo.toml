@@ -354,6 +354,11 @@ harness = false             # a computer changes the 6600's files, contacts and 
 required-features = ["wd2"]
 
 [[test]]
+name = "wd2_battery"
+harness = false             # the WD2 phones' battery with a chosen charge: its bars, low, empty, and charged full
+required-features = ["wd2"]
+
+[[test]]
 name = "wd2_restart"
 harness = false             # the WD2 phones switched off and on again, and restarted by their software
 required-features = ["wd2"]

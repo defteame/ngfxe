@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A WD2 phone in a session, as an app holds it: the firmware trials' hand on its keys and eye on its screen
-//! (`wd2_clock`, `wd2_infrared`, `wd2_mrouter`, `wd2_restart`, `wd2_panel`), and what every trial that looks at the
-//! screen asks of the panel at its end ([`panel_took_all`]).
+//! (`wd2_battery`, `wd2_clock`, `wd2_infrared`, `wd2_mrouter`, `wd2_restart`, `wd2_panel`), and what every trial that
+//! looks at the screen asks of the panel at its end ([`panel_took_all`]).
 
 use std::ops::Range;
 
@@ -63,6 +63,8 @@ pub struct Start {
     pub clock: Option<RtcState>,
     /// The file of the memory card in its slot.
     pub card: Option<Vec<u8>>,
+    /// The battery's charge in percent (`--battery`), as an app's Configuration gives it; none: always full.
+    pub battery: Option<&'static str>,
 }
 
 /// A line the trials follow.
@@ -177,6 +179,7 @@ impl Phone {
         o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
         o.sim.spec = String::from(dct4_wd2::SIM);
         o.snapshots.restore = start.snapshot.is_some().then(|| HostPath(String::from("idle.snap")));
+        o.battery.cell = start.battery.map(String::from);
         o.rtc.file = start.clock.is_some().then(|| HostPath(String::from("rtc.txt")));
         let inputs = SessionInputs {
             image: Some(Ok(die)),
@@ -339,6 +342,16 @@ impl Phone {
         self.f.s.frames().first().map_or_else(String::new, |f| {
             let row = f.rgb.len() / f.height as usize;
             sha256_hex(&f.rgb[rows.start * row..rows.end * row]).to_string()
+        })
+    }
+
+    /// The display's picture as RGB888, `columns` of its `rows`, row after row.
+    #[must_use]
+    pub fn part(&self, columns: Range<usize>, rows: Range<usize>) -> Vec<u8> {
+        self.f.s.frames().first().map_or_else(Vec::new, |f| {
+            let row = f.rgb.len() / f.height as usize;
+            let of = |y: usize| y * row + columns.start * 3..y * row + columns.end * 3;
+            rows.flat_map(|y| f.rgb[of(y)].iter().copied()).collect()
         })
     }
 

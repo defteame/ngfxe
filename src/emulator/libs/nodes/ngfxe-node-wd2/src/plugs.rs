@@ -22,11 +22,12 @@ use alloc::string::String;
 use ngfxe_emu_core::surface::{Applied, Headset, Panel, PlugHow, SimHolder, Supply, SurfaceParts, Tone, Vibra};
 use ngfxe_emu_core::{Ctx, StepNode};
 use ngfxe_ip_upp::simif::CardSlot;
+use ngfxe_part_power::{Battery, Pack};
 use ngfxe_pmic_uem::Uem;
 
 use crate::Wd2Node;
+use crate::battery::{PowerPeers, switch};
 use crate::keys::KeyLine;
-use crate::sim::SimSide;
 
 /// What the node answers of the panel, the network among it: its radio camps on the world's cell.
 pub(crate) const ANSWERS: SurfaceParts = SurfaceParts::POWERED
@@ -52,14 +53,14 @@ pub(crate) enum Plug {
 
 impl Plug {
     /// Moves the plug, its key `held` or released. Called outside any callback, so its interrupts act at once.
-    pub(crate) fn set(self, uem: &mut Uem, sim: &mut SimSide<'_>, cx: &mut Ctx, held: bool) {
+    pub(crate) fn set(self, uem: &mut Uem, peers: &mut PowerPeers<'_>, cx: &mut Ctx, held: bool) {
         match self {
-            Plug::Charger => uem.set_charger(cx, sim, held),
+            Plug::Charger => uem.set_charger(cx, peers, held),
             Plug::Headset => uem.set_headset(cx, held),
             Plug::Hook => uem.set_hook(cx, held),
             Plug::SimOut => {
-                sim.simif.card_out(held);
-                uem.set_sim_card(cx, sim.card.is_some() && !held);
+                peers.sim.simif.card_out(held);
+                uem.set_sim_card(cx, peers.sim.card.is_some() && !held);
             }
         }
     }
@@ -100,9 +101,10 @@ impl Plug {
 }
 
 /// The front panel at `now`, the phone `on` or off, its SIM holder at `card`, its mixer `sounding` or silent.
-fn panel(uem: &Uem, card: CardSlot, sounding: bool, on: bool, now: u64) -> Panel {
+fn panel(uem: &Uem, pack: &Pack, card: CardSlot, sounding: bool, on: bool, now: u64) -> Panel {
     let v = uem.vibra();
     let charger = uem.charger_present;
+    let charge = uem.charge_switch(now);
     Panel {
         powered: Some(on),
         tone: Some(Tone { on: on && sounding }),
@@ -113,9 +115,9 @@ fn panel(uem: &Uem, card: CardSlot, sounding: bool, on: bool, now: u64) -> Panel
         supply: Some(Supply {
             rails: on,
             charger,
-            charging: charger && uem.charge_switch(now).closed,
-            battery_mv: ngfxe_part_power::vbat_mv(uem.adc_read(ngfxe_pmic_uem::ADC_CH_VBAT)),
-            cell_permille: None,
+            charging: charger && charge.closed,
+            battery_mv: pack.millivolts(uem.adc_read(ngfxe_pmic_uem::ADC_CH_VBAT), switch(charge)),
+            cell_permille: pack.cell().map(Battery::soc_permille),
         }),
         headset: Some(Headset {
             present: uem.headset_present,
@@ -135,7 +137,7 @@ impl Wd2Node {
     pub(crate) fn panel_now(&self) -> Panel {
         let f = &*self.fab;
         let sounding = f.d.sound.mixer.sounding().0;
-        panel(&f.d.uem, f.d.simif.card, sounding, self.powered(), f.cx.now)
+        panel(&f.d.uem, &f.d.pack, f.d.simif.card, sounding, self.powered(), f.cx.now)
     }
 
     /// Plug `id` of the board's set moved as `how` says: unsupported where the key is no plug here, nothing where it
@@ -169,7 +171,7 @@ mod tests {
     use ngfxe_pmic_uem::{ADC_CH_HEAD, ADC_CH_HOOK, ADC_CH_VCHAR, Backend, BoardLevels, int};
 
     use super::*;
-    use crate::sim::Card;
+    use crate::sim::{Card, SimSide};
 
     /// The parts the plugs move, as the node starts them: the power chip on with a board's levels, `card` in the
     /// holder.
@@ -178,6 +180,7 @@ mod tests {
         uem: Uem,
         simif: Simif,
         card: Option<Box<Card>>,
+        pack: Pack,
     }
 
     impl Parts {
@@ -203,16 +206,25 @@ mod tests {
             let card = card.card().expect("the holder's card");
             simif.attach_card(card.is_some());
             uem.sim_card_det = card.is_some();
-            Parts { cx, uem, simif, card }
+            Parts {
+                cx,
+                uem,
+                simif,
+                card,
+                pack: Pack::default(),
+            }
         }
 
         /// Moves `plug`, its key `held` or released.
         fn set(&mut self, plug: Plug, held: bool) {
-            let mut sim = SimSide {
-                simif: &mut self.simif,
-                card: self.card.as_deref_mut(),
+            let mut peers = PowerPeers {
+                sim: SimSide {
+                    simif: &mut self.simif,
+                    card: self.card.as_deref_mut(),
+                },
+                pack: &mut self.pack,
             };
-            plug.set(&mut self.uem, &mut sim, &mut self.cx, held);
+            plug.set(&mut self.uem, &mut peers, &mut self.cx, held);
         }
 
         /// The readings of VCHAR, the accessory line and the button's line.
@@ -230,7 +242,7 @@ mod tests {
         }
 
         fn panel(&self) -> Panel {
-            panel(&self.uem, self.simif.card, true, true, self.cx.now)
+            panel(&self.uem, &self.pack, self.simif.card, true, true, self.cx.now)
         }
     }
 
@@ -313,7 +325,7 @@ mod tests {
         let supply = panel.supply.expect("the supply");
         assert_eq!((supply.rails, supply.charger, supply.charging), (true, true, false));
         assert_eq!((panel.powered, panel.tone), (Some(true), Some(Tone { on: true })));
-        let off = super::panel(&p.uem, p.simif.card, true, false, p.cx.now);
+        let off = super::panel(&p.uem, &p.pack, p.simif.card, true, false, p.cx.now);
         assert_eq!((off.powered, off.tone), (Some(false), Some(Tone { on: false })));
     }
 
