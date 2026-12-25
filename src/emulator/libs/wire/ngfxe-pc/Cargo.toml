@@ -12,6 +12,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# A phone's OBEX services for the tests of the crates that carry them; never in a product.
+testing = []
+
 [dependencies]
 # a frame's bytes in hex in the traces and job results
 ngfxe-bytes = { workspace = true }

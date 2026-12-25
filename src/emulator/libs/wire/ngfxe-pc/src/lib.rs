@@ -24,14 +24,18 @@
 
 extern crate alloc;
 
+pub mod error;
 pub mod fbus;
 pub mod io;
 pub mod irda;
 pub mod job;
 pub mod obex;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 pub mod trace;
 pub mod virtual_pc;
 
+pub use error::Error;
 pub use io::Io;
 pub use job::{FolderPut, Job, JobId, Outcome, Pc, Transport, Update};
 

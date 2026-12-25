@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! OBEX packets and headers (IrOBEX 1.2 §2–§3), whatever link carries them.
+//! OBEX packets and headers (IrOBEX 1.2 §2–§3), whatever link carries them; the client's side of a session
+//! ([`client`]), work on a phone's folders with it ([`files`]), and the server's side ([`server`]).
 //!
 //! **A stream.** OBEX runs over a reliable stream of bytes here: a packet's length field (bytes 1–2) says where it ends.
 //! Measured over infrared: the phone sends a 1,024-byte PUT as three Tiny TP PDUs (509 + 509 + 6 bytes), none with the
@@ -10,6 +11,11 @@
 //! service it names, here Folder Browsing, which the six builds answer `A0` with a Connection-Id and a Who header
 //! (\[C\]). Every later request carries that Connection-Id as its first header. SETPATH (`85`) has two bytes before its
 //! headers: the flags (bit 1: do not create the folder) and the constants (`00`).
+
+pub mod client;
+pub mod files;
+pub mod listing;
+pub mod server;
 
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -26,6 +32,10 @@ pub const DISCONNECT: u8 = 0x81;
 pub const PUT: u8 = 0x02;
 /// PUT, the final packet.
 pub const PUT_FINAL: u8 = 0x82;
+/// GET, whole in one packet.
+pub const GET: u8 = 0x83;
+/// ABORT: what is under way is not wanted any more.
+pub const ABORT: u8 = 0xFF;
 /// SETPATH (always final).
 pub const SETPATH: u8 = 0x85;
 /// SETPATH's flags: go down into the folder named, and do not make it when it is not there.
@@ -42,6 +52,8 @@ pub const BAD_REQUEST: u8 = 0xC0;
 pub const NOT_IMPLEMENTED: u8 = 0xD1;
 /// Header: Name (Unicode).
 pub const HI_NAME: u8 = 0x01;
+/// Header: Description (Unicode).
+pub const HI_DESCRIPTION: u8 = 0x05;
 /// Header: Type (bytes).
 pub const HI_TYPE: u8 = 0x42;
 /// Header: Length (4 bytes).
@@ -200,7 +212,7 @@ pub fn packet(op: u8, body: &[u8]) -> Vec<u8> {
 }
 
 /// A response code as a message, its final bit ignored (IrOBEX 1.2 §3.2.1, read for facts; the phone's answers
-/// measured): what a folder-browsing refusal ([`crate::irda::Error::Refused`]) tells the person.
+/// measured): what a folder-browsing refusal ([`crate::Error::Refused`]) tells the person.
 #[must_use]
 pub const fn response_words(code: u8) -> &'static str {
     match code & 0x7F {

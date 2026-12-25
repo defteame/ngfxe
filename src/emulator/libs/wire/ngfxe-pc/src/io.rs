@@ -23,6 +23,8 @@ use core::pin::Pin;
 use core::task::{Context, Poll, Waker};
 use core::time::Duration;
 
+use crate::error::Error;
+
 /// The port both sides share.
 #[derive(Debug, Default)]
 struct Port {
@@ -205,6 +207,16 @@ impl Io {
         Until { io: self.clone(), t }
     }
 
+    /// Waits until `ready` gives something, for at most until `deadline`: `None` then. It is asked at every poll, for a
+    /// state the caller moves beside the port.
+    pub fn when<T, F: FnMut() -> Option<T> + Unpin>(&self, deadline: Duration, ready: F) -> When<F> {
+        When {
+            io: self.clone(),
+            deadline,
+            ready,
+        }
+    }
+
     /// Records a pending wait's deadline; the earliest wins.
     fn wake_at(&self, t: Duration) {
         let mut p = self.0.borrow_mut();
@@ -258,6 +270,90 @@ impl Future for Until {
         } else {
             self.io.wake_at(self.t);
             Poll::Pending
+        }
+    }
+}
+
+/// The wait of [`Io::when`].
+#[must_use = "a wait does nothing until it is awaited"]
+pub struct When<F> {
+    io: Io,
+    deadline: Duration,
+    ready: F,
+}
+
+impl<F> fmt::Debug for When<F> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("When")
+            .field("deadline", &self.deadline)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<T, F: FnMut() -> Option<T> + Unpin> Future for When<F> {
+    type Output = Option<T>;
+
+    fn poll(mut self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Option<T>> {
+        if let Some(v) = (self.ready)() {
+            Poll::Ready(Some(v))
+        } else if self.io.now() >= self.deadline {
+            Poll::Ready(None)
+        } else {
+            self.io.wake_at(self.deadline);
+            Poll::Pending
+        }
+    }
+}
+
+/// A plain way to the phone and back: bytes in order, none lost, no messages. What runs over one (OBEX, a modem's
+/// protocol) does not know the link beneath: an RFCOMM channel, a USB pipe, a serial cable.
+#[allow(
+    async_fn_in_trait,
+    reason = "polled on the caller's thread, as everything here is: no future crosses one"
+)]
+pub trait Line {
+    /// The port, for the clock and the job's notes.
+    fn io(&self) -> &Io;
+
+    /// Sends `bytes`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Closed`] when the line is over.
+    fn send(&mut self, bytes: &[u8]) -> Result<(), Error>;
+
+    /// The next bytes from the phone, waited for until the time `until`; empty when it came first.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Closed`] when the line is over and all it brought is taken.
+    async fn receive(&mut self, until: Duration) -> Result<Vec<u8>, Error>;
+
+    /// The bytes sent that wait for their turn on this side still, where the line knows.
+    fn waiting(&self) -> usize {
+        0
+    }
+}
+
+/// The bytes of the port itself are a line: a cable, or a USB pipe.
+impl Line for Io {
+    fn io(&self) -> &Io {
+        self
+    }
+
+    fn send(&mut self, bytes: &[u8]) -> Result<(), Error> {
+        if self.closed() {
+            return Err(Error::Closed);
+        }
+        Io::send(self, bytes);
+        Ok(())
+    }
+
+    async fn receive(&mut self, until: Duration) -> Result<Vec<u8>, Error> {
+        match self.readable(until).await {
+            Wake::Bytes => Ok(self.take()),
+            Wake::Closed => Err(Error::Closed),
+            Wake::Time => Ok(Vec::new()),
         }
     }
 }

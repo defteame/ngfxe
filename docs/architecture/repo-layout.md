@@ -689,7 +689,7 @@ The wire, sans-IO: Phonet's framing and the PC at the far end of the cable and t
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
 | [`ngfxe-bluetooth`](../../src/emulator/libs/wire/ngfxe-bluetooth/) | `wire` · ns | 652 | Bluetooth's numbers and the air between two controllers: the host interface's commands, events and errors, and the frames a phone's controller and the other device exchange | — | — |
-| [`ngfxe-pc`](../../src/emulator/libs/wire/ngfxe-pc/) | `wire` · ns | 5.2k | The PC's sans-IO protocol engines: FBUS v2 and Phonet, the IrDA stack with IrOBEX, PC operations as jobs | bytes, digest, media, phonet | `irda` 2.4k, `fbus` 1.7k, `job` 647 |
+| [`ngfxe-pc`](../../src/emulator/libs/wire/ngfxe-pc/) | `wire` · ns | 8.2k | The PC's sans-IO protocol engines: FBUS v2 and Phonet, the IrDA stack with IrOBEX, PC operations as jobs | bytes, digest, media, phonet | `fbus` 2.9k, `irda` 2.0k, `obex` 1.7k |
 | [`ngfxe-phonet`](../../src/emulator/libs/wire/ngfxe-phonet/) | `wire` · ns | 2.9k | FBUS v2 framing (the codec under the PC's engines), the ISI header, and the messages of the phone's services a PC asks: the file system's, the phonebook's, the text messages', the calendar's and the security service's | bytes, digest, media | — |
 
 ### `src/firmware-tools/apps/` — 2 crates, layer `apps`

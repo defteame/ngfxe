@@ -8,12 +8,14 @@ clock (`ngfxe fbus`, `ngfxe irda`); the virtual PC (`ngfxe-hostlink`, the apps' 
 time, natively and in the browser's worker. Both give the same bytes.
 
 - `io`: bytes in and out, the clock and the poll. Each operation is an `async fn` that reads as the tool's sequence.
+  `io::Line` is a plain way to the phone and back, whatever link it is on.
 - `fbus`: a Phonet session over a DKU-5 cable, with the identify, phonebook and SMS requests of gnokii 0.6.31 and
   Gammu 1.42, byte for byte; a phone's personal data read into records (`fbus::personal`), and its files read and
   deleted (`fbus::files`).
 - `irda`: SIR framing, IrLAP, IrLMP with IAS, Tiny TP and OBEX over them: receiving what the phone pushes, pushing to
   it, and PC Suite's folder browsing.
-- `obex`: OBEX packets and headers, for every link that carries them.
+- `obex`: OBEX for every link that carries it: packets and headers, one client (`obex::client`), the phone's folders
+  with it (`obex::files`), and the PC's inbox (`obex::server`).
 - `job`: PC operations as data, run one at a time; content install plans land here. `trace` is the line sink and
   `virtual_pc` what the virtual PC's two hosts share.
 

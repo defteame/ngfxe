@@ -22,9 +22,6 @@
 //!
 //! The phone shows nothing and asks nothing. Any other answer is a refusal ([`Error::Refused`], with the request and
 //! its response code); files put before it stay on the phone.
-//!
-//! **Quirk, kept:** a received object's fields are not reset after its final PUT, so a second object in one session
-//! would start with the first one's body. The phone pushes one object per session.
 
 use alloc::collections::VecDeque;
 use alloc::format;
@@ -39,28 +36,13 @@ use super::lap::Slots;
 use super::lmp::{IAS_GETVALUEBYCLASS, IAS_LSAP, LM_CONNECT, LM_DISC, OBEX_LSAP, OUR_CLIENT_LSAP, TTP_CONNECT, pdu};
 use super::stream::Framing;
 use super::{Error, Event, Peer, repr, timed_out};
-use crate::io::secs;
-use crate::obex::{self, ObexStream, Value};
+use crate::io::{Io, secs};
+pub use crate::obex::client::Sent;
+use crate::obex::client::{ANSWER, Carrier, Client, Object, Progress, outline};
+pub use crate::obex::server::Received;
+use crate::obex::server::{Happened, Inbox};
+use crate::obex::{self, ObexStream};
 use ngfxe_bytes::hex::HexSpaced;
-
-/// An object the phone pushed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Received {
-    /// Its OBEX Name (`object.bin` when it had none).
-    pub name: String,
-    /// Bytes received.
-    pub bytes: usize,
-    /// Its OBEX Length header.
-    pub length: Option<u32>,
-    /// Its OBEX Type.
-    #[serde(rename = "type")]
-    pub kind: Option<String>,
-    /// Where it was kept.
-    pub path: String,
-    /// Its bytes.
-    #[serde(skip)]
-    pub body: Vec<u8>,
-}
 
 /// What [`receive`] got.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -69,17 +51,6 @@ pub struct ReceiveResult {
     pub received: Vec<Received>,
     /// The phone's nickname.
     pub phone_nickname: String,
-}
-
-/// What [`send`] pushed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Sent {
-    /// Its OBEX Name.
-    pub name: String,
-    /// Its size in bytes.
-    pub bytes: usize,
-    /// PUT packets, the headers' packet included.
-    pub packets: usize,
 }
 
 /// What [`send`] did.
@@ -167,12 +138,8 @@ pub async fn receive(p: &mut Peer, timeout: Duration, keep: &mut Keep<'_>) -> Re
     let line = format!("IrLAP connected to {}", repr(&res.phone_nickname));
     p.log_info(&line);
 
-    let mut name: Option<String> = None;
-    let mut kind: Option<Vec<u8>> = None;
-    let mut length: Option<u32> = None;
-    let mut body: Vec<u8> = Vec::new();
     let mut done = false;
-    let mut stream = ObexStream::new();
+    let mut inbox = Inbox::new();
     let received = &mut res.received;
     let mut step = |p: &mut Peer| -> Result<bool, Error> {
         p.lmp_take()?;
@@ -180,60 +147,30 @@ pub async fn receive(p: &mut Peer, timeout: Duration, keep: &mut Keep<'_>) -> Re
             let Event::Data(OBEX_LSAP, d) = p.events.remove(0) else {
                 continue;
             };
-            for pkt in stream.feed(&d) {
-                match pkt[0] {
-                    obex::CONNECT => {
-                        let version = *pkt
-                            .get(3)
-                            .ok_or_else(|| Error::Protocol(String::from("a short OBEX CONNECT")))?;
-                        let max = obex::be(pkt.get(5..7.min(pkt.len())).unwrap_or(&[]));
+            for (answer, what) in inbox.feed(&d) {
+                match &what {
+                    Happened::Connected(None) => {
+                        return Err(Error::Protocol(String::from("a short OBEX CONNECT")));
+                    }
+                    Happened::Connected(Some((version, max))) => {
                         p.log_info(&format!("OBEX CONNECT version {version:#x}, max packet {max}"));
-                        p.ttp_send(OBEX_LSAP, &[obex::SUCCESS, 0x00, 0x07, 0x10, 0x00, 0x20, 0x00])?;
                     }
-                    op @ (obex::PUT | obex::PUT_FINAL) => {
-                        let h = obex::headers(&pkt[3..]);
-                        if let Some(Value::Text(s)) = h.fields.get(&obex::HI_NAME) {
-                            name = Some(s.clone());
-                        }
-                        if let Some(Value::Bytes(b)) = h.fields.get(&obex::HI_TYPE) {
-                            kind = Some(b.clone());
-                        }
-                        if let Some(Value::Int(n)) = h.fields.get(&obex::HI_LENGTH) {
-                            length = Some(*n);
-                        }
-                        body.extend(h.body.unwrap_or_default());
-                        let answer = if op == obex::PUT_FINAL {
-                            obex::SUCCESS
-                        } else {
-                            obex::CONTINUE
-                        };
-                        p.ttp_send(OBEX_LSAP, &[answer, 0x00, 0x03])?;
-                        if op == obex::PUT_FINAL {
-                            let n = match name.as_deref() {
-                                Some(s) if !s.is_empty() => String::from(s),
-                                _ => String::from("object.bin"),
-                            };
-                            let path = keep(&n, &body).map_err(Error::Keep)?;
-                            let t = kind.as_ref().map(|b| {
-                                let s: String = b.iter().map(|&x| char::from(x)).collect();
-                                String::from(s.trim_end_matches('\0'))
-                            });
-                            p.log_info(&format!("OBEX PUT {}: {} byte(s) -> {path}", repr(&n), body.len()));
-                            received.push(Received {
-                                name: n,
-                                bytes: body.len(),
-                                length,
-                                kind: t,
-                                path,
-                                body: body.clone(),
-                            });
-                        }
+                    _ => {}
+                }
+                p.ttp_send(OBEX_LSAP, &answer)?;
+                match what {
+                    Happened::Object(mut o) => {
+                        o.path = keep(&o.name, &o.body).map_err(Error::Keep)?;
+                        p.log_info(&format!(
+                            "OBEX PUT {}: {} byte(s) -> {}",
+                            repr(&o.name),
+                            o.bytes,
+                            o.path
+                        ));
+                        received.push(o);
                     }
-                    obex::DISCONNECT => {
-                        p.ttp_send(OBEX_LSAP, &[obex::SUCCESS, 0x00, 0x03])?;
-                        done = true;
-                    }
-                    _ => p.ttp_send(OBEX_LSAP, &[obex::NOT_IMPLEMENTED, 0x00, 0x03])?,
+                    Happened::Disconnected => done = true,
+                    _ => {}
                 }
             }
         }
@@ -258,49 +195,58 @@ pub async fn receive(p: &mut Peer, timeout: Duration, keep: &mut Keep<'_>) -> Re
     Ok(res)
 }
 
-/// Sends one OBEX request and waits for the phone's answer.
-async fn obex_request(
-    p: &mut Peer,
+/// The phone's OBEX server over Tiny TP.
+#[derive(Debug)]
+struct Tp<'a> {
+    p: &'a mut Peer,
     lsap: u8,
-    pkt: &[u8],
-    answers: &mut VecDeque<Vec<u8>>,
-    stream: &mut ObexStream,
-) -> Result<Vec<u8>, Error> {
-    let line = format!(
-        "OBEX >> {}{} ({} bytes)",
-        HexSpaced(&pkt[..pkt.len().min(24)]),
-        if pkt.len() > 24 { " ..." } else { "" },
-        pkt.len()
-    );
-    p.log_info(&line);
-    p.ttp_send(lsap, pkt)?;
-    p.pump(
-        &mut |p: &mut Peer| {
-            p.lmp_take()?;
-            let mut i = 0;
-            while i < p.events.len() {
-                match &p.events[i] {
-                    Event::Data(l, _) if *l == lsap => {
-                        if let Event::Data(_, d) = p.events.remove(i) {
-                            answers.extend(stream.feed(&d));
+    answers: &'a mut VecDeque<Vec<u8>>,
+    stream: &'a mut ObexStream,
+}
+
+impl Carrier for Tp<'_> {
+    fn io(&self) -> &Io {
+        self.p.io()
+    }
+
+    fn log(&mut self, line: &str) {
+        self.p.log_info(line);
+    }
+
+    async fn exchange(&mut self, pkt: &[u8]) -> Result<Vec<u8>, Error> {
+        let (lsap, answers, stream) = (self.lsap, &mut *self.answers, &mut *self.stream);
+        self.p.log_info(&outline(">>", pkt));
+        self.p.ttp_send(lsap, pkt)?;
+        self.p
+            .pump(
+                &mut |p: &mut Peer| {
+                    p.lmp_take()?;
+                    let mut i = 0;
+                    while i < p.events.len() {
+                        match &p.events[i] {
+                            Event::Data(l, _) if *l == lsap => {
+                                if let Event::Data(_, d) = p.events.remove(i) {
+                                    answers.extend(stream.feed(&d));
+                                }
+                            }
+                            Event::Disconnected(_) => return Err(timed_out("the phone closed the OBEX connection")),
+                            _ => i += 1,
                         }
                     }
-                    Event::Disconnected(_) => return Err(timed_out("the phone closed the OBEX connection")),
-                    _ => i += 1,
-                }
-            }
-            p.flush(lsap);
-            Ok(!answers.is_empty())
-        },
-        secs(120.0),
-    )
-    .await?;
-    let a = answers
-        .pop_front()
-        .ok_or_else(|| Error::Protocol(String::from("the link closed before the phone answered")))?;
-    let line = format!("OBEX << {}", HexSpaced(&a[..a.len().min(24)]));
-    p.log_info(&line);
-    Ok(a)
+                    p.flush(lsap);
+                    Ok(!answers.is_empty())
+                },
+                secs(ANSWER),
+            )
+            .await?;
+        let a = self
+            .answers
+            .pop_front()
+            .ok_or_else(|| Error::Protocol(String::from("the link closed before the phone answered")))?;
+        self.p
+            .log_info(&format!("OBEX << {}", HexSpaced(&a[..a.len().min(24)])));
+        Ok(a)
+    }
 }
 
 /// Looks for the phone for up to `timeout` (6 slots a round, IrLAP §6.11) and reports what it found.
@@ -331,19 +277,21 @@ struct Session {
     phone_nickname: String,
     lsap: u8,
     obex_lsap: u8,
-    response: u8,
-    maxpkt: usize,
-    connection: Option<u32>,
+    client: Client,
     answers: VecDeque<Vec<u8>>,
     stream: ObexStream,
 }
 
 impl Session {
-    /// The Connection-Id header every request of a directed connection starts with; none for the inbox.
-    fn id_header(&self) -> Vec<u8> {
-        self.connection
-            .map(|c| obex::connection_id(c).to_vec())
-            .unwrap_or_default()
+    /// What takes its requests to the phone.
+    fn over<'a>(&'a mut self, p: &'a mut Peer) -> (Tp<'a>, &'a Client) {
+        let tp = Tp {
+            p,
+            lsap: self.lsap,
+            answers: &mut self.answers,
+            stream: &mut self.stream,
+        };
+        (tp, &self.client)
     }
 }
 
@@ -434,173 +382,29 @@ async fn open_to(p: &mut Peer, timeout: Duration, target: Option<&[u8; 16]>) -> 
     .await?;
     let mut answers = VecDeque::new();
     let mut stream = ObexStream::new();
-    let connect = match target {
-        // the measured CONNECT: version 1.0, no flags, 1,024-byte packets, the Target
-        Some(t) => {
-            let mut body = vec![0x10, 0x00, 0x04, 0x00];
-            body.extend(obex::bytes(obex::HI_TARGET, t));
-            obex::packet(obex::CONNECT, &body)
-        }
-        None => obex::packet(obex::CONNECT, &[0x10, 0x00, 0x08, 0x00]),
+    let mut tp = Tp {
+        p,
+        lsap,
+        answers: &mut answers,
+        stream: &mut stream,
     };
-    let r = obex_request(p, lsap, &connect, &mut answers, &mut stream).await?;
-    let maxpkt = if r.len() >= 7 {
-        usize::from(u16::from_be_bytes([r[5], r[6]]))
-    } else {
-        255
-    };
-    let mut connection = None;
-    if target.is_some() {
-        let h = obex::headers(r.get(7..).unwrap_or(&[]));
-        if let Some(Value::Int(id)) = h.fields.get(&obex::HI_CONNECTION_ID) {
-            connection = Some(*id);
-        }
-        let line = format!(
-            "OBEX CONNECT to the folder-browsing service: {:#x}, connection {}, the phone takes {maxpkt}-byte packets",
-            r[0],
-            connection.map_or_else(|| String::from("none"), |c| format!("{c}"))
-        );
-        p.log_info(&line);
-        if r[0] != obex::SUCCESS {
-            return Err(Error::Refused {
-                what: String::from("CONNECT to the folder-browsing service"),
-                code: r[0],
-            });
-        }
-    } else {
-        let line = format!("OBEX CONNECT: {:#x}, the phone takes {maxpkt}-byte packets", r[0]);
-        p.log_info(&line);
-        if r[0] != obex::SUCCESS {
-            return Err(timed_out(&format!("OBEX CONNECT refused ({:#x})", r[0])));
-        }
-    }
+    // the measured CONNECT to folder browsing offers 1,024-byte packets
+    let max = if target.is_some() { 0x0400 } else { 0x0800 };
+    let client = Client::connect(&mut tp, target.map(|t| &t[..]), max).await?;
     Ok(Session {
         phone_nickname: found.phone_nickname,
         lsap,
         obex_lsap,
-        response: r[0],
-        maxpkt,
-        connection,
+        client,
         answers,
         stream,
     })
 }
 
-/// How a PUT is sent.
-#[derive(Clone, Copy, Debug)]
-enum PutStyle<'a> {
-    /// To the inbox: Name, Type (`mime`, else from the name's extension) and Length; a refusal is an
-    /// [`Error::Timeout`] with its message.
-    Inbox(Option<&'a str>),
-    /// By folder browsing: Connection-Id, Name and Length, no Type.
-    Folder,
-}
-
-/// Progress across a job's files: the earlier files' bytes, and the total.
-#[derive(Clone, Copy, Debug)]
-struct Progress {
-    before: u64,
-    total: u64,
-}
-
-/// PUTs `data` as `name` in packets no larger than `obex_max` or the phone's limit: headers alone first, then the
-/// body. Reports progress after each packet the phone takes.
-async fn put(
-    p: &mut Peer,
-    s: &mut Session,
-    data: &[u8],
-    name: &str,
-    style: PutStyle<'_>,
-    obex_max: usize,
-    progress: Progress,
-) -> Result<Sent, Error> {
-    let mut head = match style {
-        PutStyle::Inbox(_) => Vec::new(),
-        PutStyle::Folder => s.id_header(),
-    };
-    head.extend(obex::unicode(obex::HI_NAME, name));
-    if let PutStyle::Inbox(mime) = style {
-        let mut ty = mime.unwrap_or_else(|| obex::guess_type(name)).as_bytes().to_vec();
-        ty.push(0);
-        head.extend(obex::bytes(obex::HI_TYPE, &ty));
-    }
-    head.push(obex::HI_LENGTH);
-    head.extend_from_slice(&(data.len() as u32).to_be_bytes());
-    let room = s.maxpkt.min(obex_max).saturating_sub(6).max(1);
-    let mut chunks = vec![(obex::packet(obex::PUT, &head), 0usize)];
-    let mut rest = data;
-    loop {
-        let (piece, tail) = rest.split_at(room.min(rest.len()));
-        rest = tail;
-        let last = rest.is_empty();
-        let hi = if last { obex::HI_END_OF_BODY } else { obex::HI_BODY };
-        let op = if last { obex::PUT_FINAL } else { obex::PUT };
-        chunks.push((obex::packet(op, &obex::bytes(hi, piece)), piece.len()));
-        if last {
-            break;
-        }
-    }
-    let n = chunks.len();
-    let mut done = progress.before;
-    for (k, (pkt, carries)) in chunks.iter().enumerate() {
-        let r = obex_request(p, s.lsap, pkt, &mut s.answers, &mut s.stream).await?;
-        let want = if k + 1 == n { obex::SUCCESS } else { obex::CONTINUE };
-        if r[0] != want {
-            return Err(Error::Refused {
-                what: format!("PUT {}", repr(name)),
-                code: r[0],
-            });
-        }
-        done += *carries as u64;
-        p.io().progress(done, progress.total);
-    }
-    let line = format!(
-        "OBEX PUT {}: {} byte(s) in {n} packet(s): success",
-        repr(name),
-        data.len()
-    );
-    p.log_info(&line);
-    Ok(Sent {
-        name: String::from(name),
-        bytes: data.len(),
-        packets: n,
-    })
-}
-
-/// OBEX SETPATH into the subfolder `name`, made when `create`. Returns the phone's answer: `0xA0`, or `0xA1` for a
-/// folder it made.
-async fn setpath(p: &mut Peer, s: &mut Session, name: &str, create: bool) -> Result<u8, Error> {
-    let mut body = vec![if create { 0x00 } else { obex::SETPATH_NO_CREATE }, 0x00];
-    body.extend(s.id_header());
-    body.extend(obex::unicode(obex::HI_NAME, name));
-    let r = obex_request(
-        p,
-        s.lsap,
-        &obex::packet(obex::SETPATH, &body),
-        &mut s.answers,
-        &mut s.stream,
-    )
-    .await?;
-    let what = format!("SETPATH {}{}", if create { "making " } else { "" }, repr(name));
-    let line = format!("OBEX {what}: {:#x}", r[0]);
-    p.log_info(&line);
-    if r[0] != obex::SUCCESS && r[0] != obex::CREATED {
-        return Err(Error::Refused { what, code: r[0] });
-    }
-    Ok(r[0])
-}
-
 /// OBEX DISCONNECT, then Tiny TP's, IrLMP's and IrLAP's disconnection.
 async fn close(p: &mut Peer, s: &mut Session) -> Result<(), Error> {
-    let id = s.id_header();
-    obex_request(
-        p,
-        s.lsap,
-        &obex::packet(obex::DISCONNECT, &id),
-        &mut s.answers,
-        &mut s.stream,
-    )
-    .await?;
+    let (mut tp, client) = s.over(p);
+    client.disconnect(&mut tp).await?;
     p.send_ctrl(s.obex_lsap, s.lsap, LM_DISC, 0x01, &[]);
     p.pump(
         &mut |p: &mut Peer| {
@@ -633,11 +437,12 @@ pub async fn send(
         sent: None,
         phone_nickname: s.phone_nickname.clone(),
     };
-    let progress = Progress {
-        before: 0,
-        total: data.len() as u64,
+    let o = Object {
+        mime: Some(mime.unwrap_or_else(|| obex::guess_type(name))),
+        ..Object::file(name, data)
     };
-    res.sent = Some(put(p, &mut s, data, name, PutStyle::Inbox(mime), obex_max, progress).await?);
+    let (mut tp, client) = s.over(p);
+    res.sent = Some(client.put(&mut tp, &o, obex_max, Progress::one(data.len())).await?);
     close(p, &mut s).await?;
     Ok(res)
 }
@@ -661,8 +466,8 @@ pub async fn folder_put(
     let mut s = open_to(p, timeout, Some(&obex::FOLDER_BROWSING)).await?;
     let mut res = FolderPutResult {
         phone_nickname: s.phone_nickname.clone(),
-        connection: s.connection,
-        max_packet: s.maxpkt,
+        connection: s.client.connection,
+        max_packet: s.client.max,
         ..FolderPutResult::default()
     };
     match folder_requests(p, &mut s, path, make, objects, obex_max, &mut res).await {
@@ -691,19 +496,22 @@ async fn folder_requests(
 ) -> Result<(), Error> {
     let total: u64 = objects.iter().map(|(_, d)| d.len() as u64).sum();
     p.io().progress(0, total);
+    let (mut tp, client) = s.over(p);
     for folder in path {
-        setpath(p, s, folder, false).await?;
+        client.enter(&mut tp, folder, false).await?;
         res.path.push(folder.clone());
     }
     if let Some(m) = make {
-        let code = setpath(p, s, m, true).await?;
+        let code = client.enter(&mut tp, m, true).await?;
         res.made = Some((String::from(m), code));
     }
     let mut before = 0u64;
     for (name, data) in objects {
         let progress = Progress { before, total };
-        res.put
-            .push(put(p, s, data, name, PutStyle::Folder, obex_max, progress).await?);
+        let sent = client
+            .put(&mut tp, &Object::file(name, data), obex_max, progress)
+            .await?;
+        res.put.push(sent);
         before += data.len() as u64;
     }
     Ok(())
@@ -720,7 +528,7 @@ pub async fn connect_obex(p: &mut Peer, timeout: Duration) -> Result<ObexConnect
     Ok(ObexConnection {
         phone_nickname: s.phone_nickname,
         lsap: s.obex_lsap,
-        response: s.response,
-        max_packet: s.maxpkt,
+        response: s.client.response,
+        max_packet: s.client.max,
     })
 }
