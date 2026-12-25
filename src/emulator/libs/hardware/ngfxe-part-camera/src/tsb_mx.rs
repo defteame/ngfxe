@@ -22,10 +22,14 @@
 //!   with `0xA5` filling its last word (`0x503E3BB8`, [`stuffed`]).
 //! - Registers `0xE4`–`0xE6` take one of the driver's formats, its pixels `0xA5`, `0xA5` and bit 7 of `0xE6` set: a test
 //!   picture \[S\], whose two bytes the model repeats.
+//! - Register `0xE0`'s bits 5–0 are the zoom's step: the driver has a list of the percentages the steps give for each
+//!   size (from `0x503E5C78`) and writes the place in it of the one asked for (`0x503E2044`). Each list is a power of
+//!   two every twenty steps, to within 1.2 % (2.6 % at 128 × 96), and ends where the picture's pixels are the sensor's
+//!   own ([`magnified`]).
 //!
 //! The model is the register file, the sizes, the header and the two kinds of payload: the scene in front of the lens
-//! ([`Scene`]), rendered at the size asked for (cut to its shape and scaled where it is not 4:3), as U, Y, V, Y for two
-//! pixels \[S: the TCM8100MD's order\] or as a baseline JPEG ([`crate::jpeg`]) at a quality register `0xE9` chooses
+//! ([`Scene`]), drawn at the size asked for (the middle of it where that is not 4:3 or the zoom is on), as U, Y, V, Y for
+//! two pixels \[S: the TCM8100MD's order\] or as a baseline JPEG ([`crate::jpeg`]) at a quality register `0xE9` chooses
 //! \[S: the driver raises it by one after a stream too long for its buffer, `0x503E3860`\]. Exposure, white balance and
 //! the other registers are stored and read back, with no effect on the picture \[S\]. The pictures follow each other at
 //! 15 a second \[C: the system module chapter, "YUV VGA or 1Mp JPEG encoded images at 15fps"; S for the smaller
@@ -38,7 +42,7 @@ use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_core::{Effects, Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 
-use crate::scene::{Scene, fit};
+use crate::scene::{Part, Scene};
 
 /// The model's name, as a board's part gives it (`ngfxe_desc::CameraModulePart::sensor`): the driver's for it.
 pub const NAME: &str = "M-X";
@@ -71,6 +75,8 @@ pub mod reg {
     pub const ID: usize = 0x01;
     /// The picture: the JPEG coder, the output and the size \[C:fw\].
     pub const PICTURE: usize = 0x04;
+    /// The zoom's step, in bits 5–0 \[C:fw\].
+    pub const ZOOM: usize = 0xE0;
     /// The test picture's first byte \[S\].
     pub const TEST_FIRST: usize = 0xE4;
     /// The test picture's second byte \[S\].
@@ -111,6 +117,22 @@ pub const fn size(code: u8) -> Option<(u32, u32)> {
         6 => (176, 144),
         _ => return None,
     })
+}
+
+/// The size at which the scene is drawn for a picture `h` lines high with the zoom at `step`, whose middle the picture
+/// then is: 4:3, larger by a power of two every twenty steps, never larger than [`FULL`] \[C:fw: the driver's lists of
+/// percentages, by this formula within 1.2 %, 2.6 % at 128 × 96\].
+#[must_use]
+pub const fn magnified(h: u32, step: u8) -> (u32, u32) {
+    // 2^(k / 20) in 16 fractional bits
+    const PART: [u32; 20] = [
+        65_536, 67_847, 70_240, 72_717, 75_281, 77_936, 80_684, 83_530, 86_475, 89_525, 92_682, 95_950, 99_334,
+        102_837, 106_464, 110_218, 114_105, 118_129, 122_295, 126_607,
+    ];
+    let step = step as usize & 0x3F;
+    let lines = ((h as u64 * PART[step % 20] as u64) << (step / 20)) >> 16;
+    let lines = if lines > FULL.1 as u64 { FULL.1 } else { lines as u32 };
+    (lines * 4 / 3, lines)
 }
 
 /// What a picture's payload is.
@@ -277,23 +299,13 @@ impl TsbMx {
         self.reg[reg::STATE] = STREAM_WHOLE | STREAM_READY;
     }
 
-    /// The scene through the lens at `w × h` (RGB888): rendered at the largest 4:3 size with `w × h`'s width or height,
-    /// then cut and scaled where `w × h` is not 4:3.
+    /// The scene through the lens at `w × h` (RGB888): the middle of the 4:3 scene as high as the picture, or larger by
+    /// the zoom ([`magnified`]). None of [`size`]'s is wider than 4:3.
     fn seen(&self, w: u32, h: u32) -> Vec<u8> {
-        let (rw, rh) = if w * 3 == h * 4 {
-            (w, h)
-        } else if w * 3 < h * 4 {
-            (h * 4 / 3, h)
-        } else {
-            (w, w * 3 / 4)
-        };
-        let mut full = vec![0u8; (rw * rh * 3) as usize];
-        self.scene.render(self.frames, rw, rh, &mut full);
-        if (rw, rh) == (w, h) {
-            return full;
-        }
+        let whole = magnified(h, self.reg[reg::ZOOM]);
         let mut out = vec![0u8; (w * h * 3) as usize];
-        fit(&full, rw, rh, &mut out, w, h);
+        self.scene
+            .render_part(self.frames, whole, Part::middle(whole, w, h), &mut out);
         out
     }
 

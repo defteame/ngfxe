@@ -7,7 +7,9 @@
 use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_state::{load, save};
-use ngfxe_part_camera::tsb_mx::{ADDRESS, FILL, FULL, Format, HEADER, IDENTITY, TsbMx, escape, reg, stuffed};
+use ngfxe_part_camera::tsb_mx::{
+    ADDRESS, FILL, FULL, Format, HEADER, IDENTITY, TsbMx, escape, magnified, reg, stuffed,
+};
 use ngfxe_part_camera::{ImageScene, Scene};
 
 /// The driver's register write (`0x503E3D48`): the part's address, the register, the values.
@@ -233,6 +235,47 @@ fn the_pixels_come_as_u_y_v_y() {
         assert!(write(&mut s, reg::PICTURE, &[0x24]));
         assert_eq!(s.frame()[HEADER..][..4], yuv, "{rgb:?}");
     }
+}
+
+/// The zoom's step shows the scene's middle larger: the driver's percentages (its lists from `0x503E5C78`: the places
+/// of 200, 300, 400 and the last), to the size at which a pixel is one of the sensor's.
+#[test]
+fn the_zooms_step_shows_the_middle_larger() {
+    for (h, step, percent) in [
+        (120, 0, 100),
+        (120, 20, 200),
+        (120, 57, 720),
+        (240, 37, 360),
+        (480, 17, 180),
+        (96, 63, 900),
+        (144, 40, 398),
+        (144, 52, 600),
+        (288, 32, 300),
+        (864, 40, 100),
+    ] {
+        let (w, lines) = magnified(h, step);
+        assert_eq!(w, lines * 4 / 3);
+        assert!(
+            (100 * lines).abs_diff(h * percent) <= h * percent / 50,
+            "{h} lines at {step}: {lines}"
+        );
+    }
+    // a scene white in its middle quarter and black around it: at twice the size nothing but white
+    let px = (0..80 * 60).flat_map(|i| {
+        let (x, y) = (i % 80, i / 80);
+        [if (20..60).contains(&x) && (15..45).contains(&y) {
+            255u8
+        } else {
+            0
+        }; 3]
+    });
+    let scene = ImageScene::new("middle", 80, 60, px.collect()).expect("its pixels fill it");
+    let mut s = on(Scene::Image(scene));
+    assert!(write(&mut s, reg::PICTURE, &[0x23]));
+    let white = |f: &[u8]| f[HEADER..].iter().skip(1).step_by(2).filter(|y| **y == 255).count();
+    assert_eq!(white(&s.frame()), 80 * 60);
+    assert!(write(&mut s, reg::ZOOM, &[20]));
+    assert_eq!(white(&s.frame()), 160 * 120);
 }
 
 /// The driver's test format (`42200200`): its two bytes in every pixel, no picture of the scene.

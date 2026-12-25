@@ -48,10 +48,31 @@ impl ImageScene {
     pub const fn size(&self) -> (u32, u32) {
         (self.w, self.h)
     }
+}
 
-    /// The picture, cut and scaled to `w × h` ([`fit`]).
-    fn render(&self, w: u32, h: u32, rgb: &mut [u8]) {
-        fit(&self.rgb, self.w, self.h, rgb, w, h);
+/// A part of a picture: its first column and row, its width and height.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Part {
+    /// The first column.
+    pub x: u32,
+    /// The first row.
+    pub y: u32,
+    /// The width.
+    pub w: u32,
+    /// The height.
+    pub h: u32,
+}
+
+impl Part {
+    /// The middle `w × h` of a picture of `of`.
+    #[must_use]
+    pub const fn middle(of: (u32, u32), w: u32, h: u32) -> Part {
+        Part {
+            x: of.0.saturating_sub(w) / 2,
+            y: of.1.saturating_sub(h) / 2,
+            w,
+            h,
+        }
     }
 }
 
@@ -59,6 +80,22 @@ impl ImageScene {
 /// to `dw × dh` into `dst` by area averaging: each channel's mean over the output pixel's source pixels, rounded half
 /// up \[S\]. An output pixel with no source pixel is 0.
 pub(crate) fn fit(src: &[u8], sw: u32, sh: u32, dst: &mut [u8], dw: u32, dh: u32) {
+    fit_part(
+        src,
+        (sw, sh),
+        dst,
+        (dw, dh),
+        Part {
+            x: 0,
+            y: 0,
+            w: dw,
+            h: dh,
+        },
+    );
+}
+
+/// [`fit`]'s picture of `(dw, dh)`, of which only `part` is made and written to `dst`.
+fn fit_part(src: &[u8], (sw, sh): (u32, u32), dst: &mut [u8], (dw, dh): (u32, u32), part: Part) {
     let (mut cw, mut ch) = (sw, sh);
     if u64::from(sw) * u64::from(dh) > u64::from(sh) * u64::from(dw) {
         cw = ((u64::from(sh) * u64::from(dw)) / u64::from(dh)) as u32;
@@ -73,13 +110,13 @@ pub(crate) fn fit(src: &[u8], sw: u32, sh: u32, dst: &mut [u8], dw: u32, dh: u32
     }
     let cx = sw.wrapping_sub(cw) / 2;
     let cy = sh.wrapping_sub(ch) / 2;
-    for oy in 0..dh {
+    for oy in part.y..part.y + part.h {
         let y0 = cy.wrapping_add(((u64::from(oy) * u64::from(ch)) / u64::from(dh)) as u32);
         let mut y1 = cy.wrapping_add(((u64::from(oy + 1) * u64::from(ch)) / u64::from(dh)) as u32);
         if y1 <= y0 {
             y1 = y0.wrapping_add(1);
         }
-        for ox in 0..dw {
+        for ox in part.x..part.x + part.w {
             let x0 = cx.wrapping_add(((u64::from(ox) * u64::from(cw)) / u64::from(dw)) as u32);
             let mut x1 = cx.wrapping_add(((u64::from(ox + 1) * u64::from(cw)) / u64::from(dw)) as u32);
             if x1 <= x0 {
@@ -100,7 +137,7 @@ pub(crate) fn fit(src: &[u8], sw: u32, sh: u32, dst: &mut [u8], dw: u32, dh: u32
                 }
                 y += 1;
             }
-            let o = (oy as usize * dw as usize + ox as usize) * 3;
+            let o = ((oy - part.y) as usize * part.w as usize + (ox - part.x) as usize) * 3;
             for (k, a) in acc.iter().enumerate() {
                 dst[o + k] = (a + cnt / 2).checked_div(cnt).map_or(0, |x| x as u8); // 0 with no pixel
             }
@@ -131,25 +168,30 @@ impl Scene {
     /// Fills `rgb` (`w × h × 3` bytes, RGB888, row-major) with the scene as the sensor sees it at frame `frame`.
     /// Deterministic.
     pub fn render(&self, frame: u32, w: u32, h: u32, rgb: &mut [u8]) {
+        self.render_part(frame, (w, h), Part { x: 0, y: 0, w, h }, rgb);
+    }
+
+    /// [`Scene::render`]'s picture of `size`, of which only `part` is made: its bytes fill `rgb`.
+    pub fn render_part(&self, frame: u32, size: (u32, u32), part: Part, rgb: &mut [u8]) {
         match self {
-            Scene::Pattern => pattern_render(frame, w, h, rgb),
-            Scene::Image(im) => im.render(w, h, rgb),
+            Scene::Pattern => pattern_render(frame, size, part, rgb),
+            Scene::Image(im) => fit_part(&im.rgb, (im.w, im.h), rgb, size, part),
         }
     }
 }
 
 /// The test card \[S\]: colour bars over the top two thirds, a grey ramp below, and an orange square that runs left and
 /// right across the bars, one step a frame.
-fn pattern_render(frame: u32, w: u32, h: u32, rgb: &mut [u8]) {
+fn pattern_render(frame: u32, (w, h): (u32, u32), part: Part, rgb: &mut [u8]) {
     let bar_h = h * 2 / 3;
     let sq = if h / 6 != 0 { h / 6 } else { 1 };
     let span = if w > sq { w - sq } else { 1 };
     let phase = frame.wrapping_mul(4) % (2 * span);
     let sx = if phase < span { phase } else { 2 * span - phase };
     let sy = (bar_h / 2).saturating_sub(sq / 2);
-    for y in 0..h {
-        for x in 0..w {
-            let p = (y as usize * w as usize + x as usize) * 3;
+    for y in part.y..part.y + part.h {
+        for x in part.x..part.x + part.w {
+            let p = ((y - part.y) as usize * part.w as usize + (x - part.x) as usize) * 3;
             let px: [u8; 3] = if x >= sx && x < sx + sq && y >= sy && y < sy + sq {
                 [255, 128, 0] // the moving square
             } else if y < bar_h {
@@ -179,6 +221,31 @@ mod tests {
             }
         }
         rgb
+    }
+
+    /// A part of a scene is that part of the whole one, of the card and of a picture made larger and smaller.
+    #[test]
+    fn a_part_is_cut_from_the_whole() {
+        let photo = ImageScene::new(
+            "p",
+            40,
+            30,
+            picture(40, 30, |x, y| [(x * 6) as u8, (y * 8) as u8, (x ^ y) as u8]).into(),
+        );
+        for scene in [Scene::Pattern, Scene::Image(photo.expect("a picture"))] {
+            for size in [(192, 144), (24, 20)] {
+                let mut whole = vec![0u8; (size.0 * size.1 * 3) as usize];
+                scene.render(7, size.0, size.1, &mut whole);
+                let part = Part::middle(size, 17, 11);
+                let mut got = vec![0u8; 17 * 11 * 3];
+                scene.render_part(7, size, part, &mut got);
+                let want = picture(17, 11, |x, y| {
+                    let p = (((y + part.y) * size.0 + x + part.x) * 3) as usize;
+                    [whole[p], whole[p + 1], whole[p + 2]]
+                });
+                assert_eq!(got, want, "{} at {size:?}", scene.name());
+            }
+        }
     }
 
     /// The scaler at a VGA sensor's 640 × 480: to 128 × 96 (the same aspect) each output pixel is the mean of its 5 × 5
