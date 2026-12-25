@@ -56,8 +56,8 @@ const TAKEN_BY: u64 = 60 * SECOND;
 const NAME: &str = "Copied.bin";
 /// Its bytes: over several blocks of the flash.
 const LEN: u32 = 200_001;
-/// The tones in each phone's ROM drive \[C:run\].
-const TONES: usize = 44;
+/// The tones in the ROM drive of each of [`PHONES`], in the variant its die has \[C:run\].
+const TONES: [usize; 2] = [44, 42];
 
 /// How far down the main menu the folder Tools is, on each of [`PHONES`]; it is the row's second.
 const TO_TOOLS: [usize; 2] = [6, 5];
@@ -248,7 +248,7 @@ fn begun(c: &mut Checks, build: &'static str, phone: usize, bytes: &[u8]) -> Res
         (v.state, v.error),
     )?;
     let tones = v.files.iter().filter(|f| f.view.marks.contains(&FileMark::Prebuilt));
-    c.eq("the ROM's tones, pre-built", TONES, tones.count())?;
+    c.eq("the ROM's tones, pre-built", TONES[phone], tones.count())?;
     c.eq("files of the system listed", 0, p.of_the_system())?;
     let room = v.memory.ok_or_else(|| fail("how full the memory is"))?;
     say(&format!(
