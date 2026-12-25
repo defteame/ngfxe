@@ -29,6 +29,7 @@ import { Menu, MenuContent, MenuItem, MenuItemText, MenuSeparator, MenuTrigger }
 import { Skeleton, Spinner } from "@ngfxe/ui-kit/components/form";
 import { cn } from "@ngfxe/ui-kit/utils";
 import type { PhoneCard } from "../../core/types";
+import { ModelPicture } from "./ModelPicture";
 import { PhoneThumb } from "./PhoneThumb";
 import { cardFiles, hostCan } from "../../store/can";
 import { useApp, useAppStore, useCan } from "../../store/context";
@@ -36,8 +37,8 @@ import { panelOf } from "../../store/store";
 import { phoneFirmware, phoneSkin } from "../../store/phones";
 import { CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../model/files/words";
 import { MemoryCardIcon } from "../../shared/picture/cardIcon";
-import { isEarly } from "../../model/library/families";
-import { modelName, notYet } from "../../model/library/models";
+import { elsewhere, isEarly, whyNot } from "../../model/library/families";
+import { modelName, modelSkin, notOffered, notYet } from "../../model/library/models";
 import { count } from "../../model/library/words";
 import { dspWord, lastUsed } from "../../model/library/cardWords";
 
@@ -50,7 +51,9 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
   const hostFiles = useApp((s) => hostCan(s, "host_files"));
   const files = useApp((s) => cardFiles(s, p));
   // a model still being brought up whose content is not shown yet says so
-  const notShown = useApp((s) => !cardFiles(s, p) && hostCan(s, "phone_files") && isEarly(p.product));
+  const notShown = useApp(
+    (s) => !cardFiles(s, p) && hostCan(s, "phone_files") && isEarly(p.product) && !elsewhere(p, s) && p.why === null,
+  );
   const act = store.getState;
   return (
     <Menu>
@@ -185,7 +188,15 @@ function Row({ p }: { p: PhoneCard }) {
   const removing = useApp((s) => s.removing === p.key);
   // the firmware as the factory's table names its build (one spelling on every page)
   const firmware = useApp((s) => phoneFirmware(s, p));
-  const facts = [p.model, firmware, dspWord(p), count(p.snapshots, "snapshot"), lastUsed(p)];
+  const why = useApp((s) => whyNot(p, s));
+  const held = useApp((s) => notOffered(s.support, p.product));
+  // the model's own picture where only another module reads the phone (`elsewhere`) and it chose no look of its own
+  const pictured = useApp((s) =>
+    elsewhere(p, s) && phoneSkin(s, p.key) === "" ? modelSkin(s.support, p.product) : "",
+  );
+  // a firmware nobody here has read is left out
+  const known = p.product === "" || firmware !== "?" ? [p.model, firmware] : [p.model];
+  const facts = [...known, dspWord(p), count(p.snapshots, "snapshot"), lastUsed(p)];
   let action: ReactNode = null;
   if (removing)
     action = (
@@ -193,7 +204,7 @@ function Row({ p }: { p: PhoneCard }) {
         <Spinner /> Deleting…
       </p>
     );
-  else if (p.why === null)
+  else if (why === null)
     action = (
       <Button
         variant="outline"
@@ -212,16 +223,22 @@ function Row({ p }: { p: PhoneCard }) {
     <ActionRow
       aria-label={p.name}
       data-phone={p.key}
-      lead={<PhoneThumb panel={panel} skin={skin} ok={p.why === null} size={THUMB} />}
+      lead={
+        pictured === "" ? (
+          <PhoneThumb panel={panel} skin={skin} ok={why === null} size={THUMB} />
+        ) : (
+          <ModelPicture skin={pictured} product={p.product} size={THUMB} />
+        )
+      }
       info={
         <div
           className="flex min-w-0 flex-col gap-0.5"
-          title={`${p.name}\n${[p.model, p.revision, firmware, dspWord(p)].filter((x) => x !== "").join(" · ")}`}
+          title={`${p.name}\n${[p.model, p.revision, ...known.slice(1), dspWord(p)].filter((x) => x !== "").join(" · ")}`}
         >
           <RowWords
             title={p.name}
             tag={
-              !p.memory && p.why === null ? (
+              !p.memory && why === null ? (
                 <Badge variant="outline" title="Never run yet">
                   Fresh
                 </Badge>
@@ -229,10 +246,10 @@ function Row({ p }: { p: PhoneCard }) {
             }
             meta={facts}
           />
-          {p.why !== null ? (
+          {why !== null ? (
             <p className="flex items-start gap-1.5 text-note text-destructive" role="note">
               <TriangleAlertIcon className="mt-0.5 size-icon-xs shrink-0" aria-hidden="true" />
-              Cannot start: {p.why}
+              {held ? why : `Cannot start: ${why}`}
             </p>
           ) : null}
         </div>

@@ -213,9 +213,13 @@ an imported phone's record identifies the family. For a dropped or selected imag
 marks at the start of the NOR against the generated `family-marks.json`. Changing modules requires the running
 phone to stop. The page remembers the family while its storage holds such a phone.
 
+A page runs one family's module at a time, and that module reads none of another family's images. The core still names
+such a phone or image by its model (`ngfxe_app_shell::intake::held_image`), so Home lists it with its name and Start.
+Start, Configure and a new phone made from the image load its own module first (`model/library/families.ts`).
+
 When the family is unavailable, `ngfxe_catalogue::held` still identifies the image. The app explains why it cannot
-import that phone and leaves out both files. A visitor who never encounters the family downloads none of it.
-The desktop app includes the family when built with `--features tiku`.
+import that phone and leaves out both files. A phone made earlier says so on Home. A visitor who never encounters the
+family downloads none of it. The desktop app includes the family when built with `--features tiku`.
 A 6230's die is two flash memories: the NOR (`final.nor`) and the NAND beside it (`final.nand`), which holds the
 gallery's files. The TIKU module downloads both together from a registry
 ([`flash-image/2`](../formats/registry.md#flash-image2)). The phone keeps its NAND beside its NOR as

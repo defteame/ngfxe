@@ -21,7 +21,7 @@ import type {
   SnapshotInfo,
   DspMode,
 } from "../core/types";
-import { allowedBy, dspAllowed, firmwareOf, unbroken } from "../model/library/models";
+import { allowedBy, dspAllowed, firmwareOf, notOffered, unbroken } from "../model/library/models";
 import { offeredFor } from "../model/library/packageFiles";
 import { formOfBytes, formsOf, MAGIC_BYTES } from "../model/library/packageForms";
 import { chosenEntry, referenceOf, variantName } from "../model/library/variants";
@@ -66,6 +66,10 @@ const DELETE_CLOSE_MS = 60_000;
  *  again) before it starts anyway, milliseconds. */
 const START_CLOSE_MS = 60_000;
 const DELETE_ANSWER_MS = 30_000;
+
+/** How long what needs a family's module (an import of its image, *Try it*, its phone's Start) waits for a module being
+ *  loaded before it loads the family's, ms. */
+export const FAMILY_WAIT_MS = 60_000;
 
 /** A moment for a snapshot's name: `2026-10-01 14:13` (UTC, as snapshot names are stamped). */
 function momentNow(): string {
@@ -256,6 +260,17 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     }
   };
   core.on("offered", offer);
+  /** The module of `family`, which the page offers apart, loaded for what needs it, and the library as it lists it:
+   *  whether the core runs it now. One being loaded is waited for first; why it did not load is `setFamily`'s to say. */
+  const familyFirst = async (family: string): Promise<boolean> => {
+    const until = Date.now() + FAMILY_WAIT_MS;
+    while (get().dspBusy && Date.now() < until) await new Promise((ok) => setTimeout(ok, 25));
+    await get().setFamily(family);
+    if (get().family !== family) return false;
+    set({ library: await core.library() });
+    return true;
+  };
+
   /** A new phone's flow from the firmware image `image`: its model and revision, its name (the model and the firmware),
    *  the options a new phone of its face takes (`defaultsFor`, `forNewPhone`) and the DSP a new phone takes, LLE (the
    *  phone's own DSP code) where the image's build offers it, else the offer's first: never the page's running module,
@@ -504,9 +519,18 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     configureNew(image) {
-      const f = newFlow(image);
-      // the options being edited are the store's draft (a picture or a WAV picked lands there)
-      set({ flow: { ...f, configuring: true }, draft: { ...f.options }, sheet: null, ask: null });
+      const configure = () => {
+        const f = newFlow(image);
+        // the options being edited are the store's draft (a picture or a WAV picked lands there)
+        set({ flow: { ...f, configuring: true }, draft: { ...f.options }, sheet: null, ask: null });
+      };
+      // an image of a family the page offers apart is read by its family's module: that one first
+      const family = familyOfferedFor(imageOf(get(), image)?.product, get().families);
+      if (family === null || family === get().family) configure();
+      else
+        void familyFirst(family).then((ok) => {
+          if (ok) configure();
+        });
     },
 
     closeNew() {
@@ -604,14 +628,12 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       // from the library it lists)
       const family = s.library ? familyOfPhone(s.library, key, core.families?.() ?? []) : null;
       if (family !== null && family !== s.family) {
-        await s.setFamily(family);
-        if (get().family !== family) return;
-        set({ library: await core.library() });
+        if (!(await familyFirst(family)) || get().phone) return;
         s = get();
       }
       const card = cardOf(s, key);
       if (card?.why != null) {
-        s.say(`${card.name} cannot start: ${card.why}`, true);
+        s.say(notOffered(s.support, card.product) ? card.why : `${card.name} cannot start: ${card.why}`, true);
         return;
       }
       // a phone's DSP is its own (On restart): the core's other module first where it differs, never HLE for a program
@@ -707,8 +729,22 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     openSheet(sheet) {
-      // a phone's Configure edits its configuration as kept, afresh each time
-      set(sheet?.kind === "configure" ? { sheet, draft: phoneOptions(get(), sheet.key) } : { sheet });
+      if (sheet?.kind === "configure") {
+        const configure = () => {
+          // a phone's Configure edits its configuration as kept, afresh each time
+          set({ sheet, draft: phoneOptions(get(), sheet.key) });
+        };
+        // what a phone of a family the page offers apart can be set to is known to its family's module: that one first
+        const lib = get().library;
+        const family = lib ? familyOfPhone(lib, sheet.key, get().families) : null;
+        if (family === null || family === get().family) configure();
+        else
+          void familyFirst(family).then((ok) => {
+            if (ok) configure();
+          });
+        return;
+      }
+      set({ sheet });
       if (sheet?.kind === "snapshots") void get().listSnapshots(sheet.key);
     },
 

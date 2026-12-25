@@ -124,7 +124,12 @@ function Gallery() {
   const support = useApp((s) => s.support);
   const images = useApp((s) => s.images);
   const library = useApp((s) => s.library);
-  const models = useMemo(() => modelsOf({ support, images, library }), [support, images, library]);
+  const families = useApp((s) => s.families);
+  const family = useApp((s) => s.family);
+  const models = useMemo(
+    () => modelsOf({ support, images, library, families, family }),
+    [support, images, library, families, family],
+  );
   // noted once the table has come: a count from the library alone is not the models'
   const shown = support === null ? 0 : models.length;
   useEffect(() => {

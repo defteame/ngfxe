@@ -11,8 +11,9 @@ import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import type { ImageCard } from "../../core/types";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../store/context";
+import { whyNot } from "../../model/library/families";
 import { trialWords } from "../../model/library/variants";
-import { dieOf, unbroken } from "../../model/library/models";
+import { dieOf, notOffered, unbroken } from "../../model/library/models";
 import { refusalWords, sourceWords } from "../../model/library/words";
 import { imageName } from "../../model/library/imageName";
 import { NewPhoneActions } from "../new-phone";
@@ -30,6 +31,8 @@ function Row({ i, short }: { i: ImageCard; short: boolean }) {
   const store = useAppStore();
   const phones = useApp((s) => s.library?.phones);
   const support = useApp((s) => s.support);
+  const why = useApp((s) => whyNot(i, s));
+  const held = notOffered(support, i.product);
   const coarse = useShellLayout().coarse;
   const users = i.used_by.map((k) => phones?.find((p) => p.key === k)?.name ?? k.replace(/^phone:/, ""));
   const name = imageName(i, short, support);
@@ -42,7 +45,7 @@ function Row({ i, short }: { i: ImageCard; short: boolean }) {
       {formatSize(i.size)}
     </span>,
     // what a runnable image holds; a file no phone runs has nothing to say of it
-    !i.whole && i.why === null ? "the main firmware only: no language pack or content" : null,
+    !i.whole && why === null && i.why === null ? "the main firmware only: no language pack or content" : null,
     // a variant the emulator's tests do not run
     i.variant ? trialWords(i.variant.trial) : null,
     // an image built from the installer alone, as the factory's table names its die
@@ -53,7 +56,7 @@ function Row({ i, short }: { i: ImageCard; short: boolean }) {
     <ActionRow
       aria-label={name}
       data-image={i.key}
-      lead={<Tile runs={i.why === null} />}
+      lead={<Tile runs={why === null} />}
       info={
         <div className="flex min-w-0 flex-col gap-0.5" title={i.key}>
           <RowWords
@@ -67,9 +70,9 @@ function Row({ i, short }: { i: ImageCard; short: boolean }) {
             }
             meta={facts}
           />
-          {i.why != null ? (
-            <p className="text-note text-destructive" title={i.why}>
-              {refusalWords(i.why, i.refusal)}
+          {why !== null ? (
+            <p className="text-note text-destructive" title={why}>
+              {held ? why : refusalWords(why, i.refusal)}
             </p>
           ) : (
             <p className="truncate text-note text-muted-foreground" title={users.join(", ")}>
@@ -78,7 +81,7 @@ function Row({ i, short }: { i: ImageCard; short: boolean }) {
           )}
         </div>
       }
-      action={i.why === null ? <NewPhoneActions image={i.key} label={name} /> : null}
+      action={why === null ? <NewPhoneActions image={i.key} label={name} /> : null}
       icons={
         coarse ? (
           <Menu>

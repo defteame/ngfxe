@@ -10,6 +10,7 @@
 //! a record (named by its image's hash, or imported) has a die and is named from its firmware.
 
 use crate::image::{PhoneImage, firmware_words, model_words, revision_words};
+use crate::intake::not_here_words;
 use ngfxe_app_model::folder::{self, ImageStamp, PhoneRecord};
 use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_proto::library::{CardSlot, ImageCard, ImageSource, ImageVariant, PhoneCard, Trial};
@@ -171,8 +172,8 @@ pub fn cards(folders: &[FolderFacts], images: &[ImageFacts]) -> (Vec<PhoneCard>,
             let board = img.machine.as_ref().map(|m| m.board_id.clone()).unwrap_or_default();
             ImageCard {
                 key: i.key.clone(),
-                model: model_words(&img.product),
-                product: img.product.clone(),
+                model: model_words(model_of(img)),
+                product: model_of(img).to_owned(),
                 revision: revision_words(&board),
                 board,
                 firmware: firmware_words(&img.version),
@@ -186,8 +187,8 @@ pub fn cards(folders: &[FolderFacts], images: &[ImageFacts]) -> (Vec<PhoneCard>,
                     .map(FolderFacts::key)
                     .collect(),
                 whole: img.whole_die,
-                why: (!img.ok).then(|| img.why.clone()),
-                refusal: img.refusal.filter(|_| !img.ok),
+                why: (!img.ok).then(|| img.held.map_or_else(|| img.why.clone(), not_here_words)),
+                refusal: img.refusal.filter(|_| !img.ok && img.held.is_none()),
                 dsp: (!img.dsp.is_empty()).then(|| img.dsp.clone()),
                 variant: variant_of(img),
                 media: i.media,
@@ -198,6 +199,16 @@ pub fn cards(folders: &[FolderFacts], images: &[ImageFacts]) -> (Vec<PhoneCard>,
         (a.why.is_some(), &a.model, &a.firmware, &a.key).cmp(&(b.why.is_some(), &b.model, &b.firmware, &b.key))
     });
     (phones, cards)
+}
+
+/// The type designator the image `img` is listed by: its identity's, else that of the model this build leaves out it is
+/// of ([`PhoneImage::held`]); empty for none.
+fn model_of(img: &PhoneImage) -> &str {
+    if img.product.is_empty() {
+        img.held.map_or("", |h| h.product)
+    } else {
+        &img.product
+    }
 }
 
 /// The variant an image the factory made is of, and how far the tests know it: its mark by its die id (the catalogue's
@@ -265,14 +276,17 @@ fn phone_card(f: &FolderFacts, images: &[ImageFacts]) -> PhoneCard {
         .unwrap_or_else(|| default_name(&f.slug, image.map(|i| &i.img)));
     let why = match img {
         None => Some("its flash image is no longer here, and it has no memory of its own yet".to_owned()),
-        Some(i) if !i.ok => Some(format!("its flash image cannot run: {}", i.why)),
+        Some(i) if !i.ok => Some(
+            i.held
+                .map_or_else(|| format!("its flash image cannot run: {}", i.why), not_here_words),
+        ),
         Some(_) => None,
     };
     PhoneCard {
         key: f.key(),
         name,
-        model: img.map_or_else(|| "?".to_owned(), |i| model_words(&i.product)),
-        product: img.map(|i| i.product.clone()).unwrap_or_default(),
+        model: model_words(img.map_or("", model_of)),
+        product: img.map_or("", model_of).to_owned(),
         revision: revision_words(&board),
         board,
         firmware: img.map_or_else(|| "?".to_owned(), |i| firmware_words(&i.version)),
@@ -343,6 +357,7 @@ pub fn taken_beside_a_snapshot(rel: &str) -> bool {
 mod tests {
     use super::*;
     use ngfxe_app_model::store::layout;
+    use ngfxe_app_proto::library::ImageRefusal;
 
     #[test]
     fn a_rows_key_reads_as_what_it_names() {
@@ -609,6 +624,40 @@ mod tests {
             ..FolderFacts::default()
         };
         assert_eq!(cards(&[blank], &[]).0[0].board, "");
+    }
+
+    /// A phone and an image of a model this build leaves out keep the model's name and type designator, which tell a page
+    /// that offers the family which module runs them, and say that the model is not in this version, never that they
+    /// are no flash image.
+    #[test]
+    fn a_phone_and_an_image_of_a_model_this_build_leaves_out_keep_its_name() {
+        for h in ngfxe_catalogue::held::HELD_BACK {
+            let of_it = PhoneImage {
+                held: Some(*h),
+                refusal: Some(ImageRefusal::NoIdentity),
+                ..img("", "", 9, false)
+            };
+            let kept = FolderFacts {
+                slug: "kept".into(),
+                die: Some(of_it.clone()),
+                ..FolderFacts::default()
+            };
+            let image = ImageFacts {
+                key: "images/mine.nor".into(),
+                img: of_it,
+                source: ImageSource::File,
+                media: None,
+            };
+            let (phones, images) = cards(&[kept], &[image]);
+            let (p, i) = (&phones[0], &images[0]);
+            let named = format!("{} ({})", h.model, h.product);
+            let short = h.model.strip_prefix("Nokia ").unwrap_or(h.model);
+            let why = format!("The {short} isn't available in this version of ngfxe yet.");
+            assert_eq!((&p.model, p.product.as_str()), (&named, h.product));
+            assert_eq!((&i.model, i.product.as_str()), (&named, h.product));
+            assert_eq!(p.why.as_ref(), Some(&why));
+            assert_eq!((i.why.as_ref(), i.refusal), (Some(&why), None));
+        }
     }
 
     /// An image's mark by its die id: none for a reference build's reference die, untested variant for its other

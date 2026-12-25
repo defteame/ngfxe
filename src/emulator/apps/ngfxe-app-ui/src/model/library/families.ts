@@ -5,12 +5,32 @@
 
 import { FAMILIES, familyOfBoard, familyOfBuild, familyOfProduct, hasNand } from "@ngfxe/core";
 
-import type { Library, Support } from "../../core/types";
+import type { Library, PhoneCard, Support } from "../../core/types";
 
 /** The family of the model `product` where the page offers it apart (`offered`), else null. */
 export function familyOfferedFor(product: string | null | undefined, offered: readonly string[]): string | null {
   const f = product ? familyOfProduct(product) : null;
   return f !== null && offered.includes(f) ? f : null;
+}
+
+/** What a card is read with: the families the page offers apart, and the one whose module the core runs (null: today's
+ *  modules). */
+export interface Apart {
+  families: readonly string[];
+  family: string | null;
+}
+
+/** Whether the phone or image `card` is of a family the page offers apart whose module the core does not run: the core
+ *  lists it by its model alone, and what opens it (Start, Configure) loads that module first. */
+export function elsewhere(card: Pick<PhoneCard, "product">, s: Apart): boolean {
+  const f = familyOfferedFor(card.product, s.families);
+  return f !== null && f !== s.family;
+}
+
+/** Why the phone or image `card` cannot run, null where it can: what the core says of it, but for one another module
+ *  runs (`elsewhere`), which that core cannot judge. */
+export function whyNot(card: Pick<PhoneCard, "product" | "why">, s: Apart): string | null {
+  return elsewhere(card, s) ? null : (card.why ?? null);
 }
 
 /** Whether the library holds a phone or an image of `family`: by its model, by the build its factory made (a core

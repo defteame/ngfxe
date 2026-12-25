@@ -39,6 +39,7 @@ import { NOTICES_KEYWORDS, NOTICES_TITLE } from "../model/notices/recent";
 import { PRIVACY_TITLE } from "../model/privacy/notice";
 import type { KeyBinding, Registration, Scope } from "@ngfxe/ui-kit/registry";
 import { appearanceIn } from "../features/theme";
+import { whyNot } from "../model/library/families";
 import { modelsOf } from "../model/library/models";
 import { hostCan } from "../store/can";
 import { canDo, canPick } from "../store/context";
@@ -101,7 +102,7 @@ export const HOME: readonly PageRegistration[] = [
         words: `Start ${p.name}`,
         keywords: [p.model, p.firmware],
         icon: PlayIcon,
-        disabled: p.why !== null || s.dspBusy,
+        disabled: whyNot(p, s) !== null || s.dspBusy,
         run: () => void s.startPhone(p.key),
       })),
   },

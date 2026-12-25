@@ -46,7 +46,7 @@ import { errorText } from "../shared/lib/text";
 import { contentSlice } from "./content";
 import { filesSlice } from "./files";
 import { personalSlice } from "./personal";
-import { cardOf, phonesSlice, SWITCH_OFF_MS } from "./phones";
+import { cardOf, FAMILY_WAIT_MS, phonesSlice, SWITCH_OFF_MS } from "./phones";
 import { clampScale } from "../model/skin/layout";
 import {
   chosen,
@@ -96,10 +96,6 @@ import type { AppState, AppStore, Deps, Message, PhoneSession, PlayingSound, Sta
 /** How long a Start waits for a phone another tab holds to be let go (a tab that ended), ms: the core's own wait
  *  (`ngfxe-app-driver`'s `web/owner.rs`). */
 const HELD_WAIT_MS = 30_000;
-
-/** How long an import of a family's image waits for a module being loaded before it loads the family's, ms (*Try
- *  it*'s wait for a family's module). */
-const FAMILY_WAIT_MS = 60_000;
 
 /** The core's sound attached at the queue chosen: its length, and adaptive only where it is (a fixed queue's call as
  *  before). */
@@ -819,6 +815,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       downloads: [],
       dsp: core.dsp(),
       dspBusy: false,
+      families: core.families?.() ?? [],
       family: core.family?.() ?? null,
       sounds: [],
       soundsLetGo: 0,

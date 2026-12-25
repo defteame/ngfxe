@@ -1073,6 +1073,8 @@ export interface AppState
   dsp: DspMode;
   /** The core is starting its other module (a DSP chosen). */
   dspBusy: boolean;
+  /** The families of models still being brought up the page offers apart (`Core.families`). */
+  families: readonly string[];
   /** The family whose machine module the core runs (`Core.family`), null for today's modules. */
   family: string | null;
   /** LLE mode's sounds kept whole, newest last: as many as the running phone keeps (`soundsKeptOf`; none where it

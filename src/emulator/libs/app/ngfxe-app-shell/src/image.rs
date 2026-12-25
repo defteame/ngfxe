@@ -29,6 +29,7 @@ use ngfxe_app_model::folder::ImageStamp;
 use ngfxe_app_model::options::BoardTraits;
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::library::ImageRefusal;
+use ngfxe_catalogue::held::{HeldBack, held_back};
 use ngfxe_emu_proto::factory::{self, rev_number};
 
 /// The largest file the machine stages (the laying's, [`ngfxe_fw_write::lay::STAGE_MAX`]).
@@ -61,6 +62,9 @@ pub struct PhoneImage {
     pub why: String,
     /// The kind of that refusal, where a page words it by kind.
     pub refusal: Option<ImageRefusal>,
+    /// The model it is of, where this build is built without that model's family (`crate::intake::held_image`): it
+    /// cannot run here, and the build that has the family runs it.
+    pub held: Option<HeldBack>,
     /// Whether what it is was judged from the file itself: its bytes identified ([`identify_bytes`]), or its size, read
     /// from the file, one no image has ([`size_refusal`]). `false` where the file could not be read (gone, held
     /// elsewhere, not opened): its `why` then says so, and nothing of what it holds
@@ -178,7 +182,9 @@ pub fn model_name(designator: &str) -> String {
     ngfxe_catalogue::CATALOGUE
         .products()
         .find(|p| p.designator == designator)
-        .map_or(designator, |p| p.model_name())
+        .map(|p| p.model_name())
+        .or_else(|| held_back(designator).map(|h| h.model))
+        .unwrap_or(designator)
         .to_owned()
 }
 
@@ -482,6 +488,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     let res = match image_machine(&name, bytes) {
         Ok(r) => Box::new(r),
         Err(e) => {
+            out.held = crate::intake::held_image(&name, bytes);
             out.why = match e {
                 ResolveError::TwoProducts => {
                     "carries identity blocks for two different products (the runner needs --board)".to_owned()

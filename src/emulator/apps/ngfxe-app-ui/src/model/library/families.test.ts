@@ -13,8 +13,8 @@ import { resolveFlags } from "../../core/flags";
 import { DEMO_SUPPORT } from "../../core/mock";
 import type { ImageCard, Library, PhoneCard } from "../../core/types";
 import { guideFacts, partText, quickGuide } from "../guide/quickGuide";
-import { familyHeld, familyModel, familyOfPhone, familyOfferedFor, isEarly } from "./families";
-import { modelChip, modelsOf, modelSummary, offers } from "./models";
+import { elsewhere, familyHeld, familyModel, familyOfPhone, familyOfferedFor, isEarly, whyNot } from "./families";
+import { modelChip, modelsOf, modelSummary, notOffered, offers } from "./models";
 
 const FAMILY = FAMILIES[0]?.name ?? "";
 const TABLE = FAMILIES[0]?.table ?? { models: [], forms: [] };
@@ -37,6 +37,21 @@ describe("the families of models still being brought up", () => {
     expect(familyOfferedFor(null, [FAMILY])).toBeNull();
     expect(isEarly(PRODUCT)).toBe(true);
     expect(isEarly("RH-20")).toBe(false);
+  });
+
+  it("have why they do not run from their own module alone", () => {
+    const card = { product: PRODUCT, why: "cannot run" };
+    // listed by today's module or another family's: not that core's to judge
+    expect(whyNot(card, { families: [FAMILY], family: null })).toBeNull();
+    expect(elsewhere(card, { families: [FAMILY], family: null })).toBe(true);
+    // listed by its own, or on a page that does not offer it: as that core says
+    expect(whyNot(card, { families: [FAMILY], family: FAMILY })).toBe("cannot run");
+    expect(whyNot(card, { families: [], family: null })).toBe("cannot run");
+    expect(whyNot({ product: "RH-20", why: "cannot run" }, { families: [FAMILY], family: FAMILY })).toBe("cannot run");
+    // one the core's table does not list is not in this version
+    expect(notOffered(DEMO_SUPPORT, PRODUCT)).toBe(true);
+    expect(notOffered(withFamilies(DEMO_SUPPORT, [FAMILY]), PRODUCT)).toBe(false);
+    expect(notOffered(DEMO_SUPPORT, "RH-20")).toBe(false);
   });
 
   it("reach Home and the quick guide only where the page's flag is on, every model of every family", () => {

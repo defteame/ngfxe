@@ -49,7 +49,11 @@ export function ModelPicture({ skin, product, size = 96 }: { skin: string; produ
   if (shown !== null && url !== null && failed !== url)
     return (
       <span
-        className={cn("thumb-stage relative shrink-0 overflow-hidden rounded-lg", TILE_LINE)}
+        className={cn(
+          "thumb-stage relative shrink-0 overflow-hidden",
+          // a row's thumbnail as the phones' own (`PhoneThumb`)
+          size <= 48 ? "rounded-md" : cn("rounded-lg", TILE_LINE),
+        )}
         style={{ height: size, width: w }}
         aria-hidden="true"
         data-model-picture={shown.pkg.id}

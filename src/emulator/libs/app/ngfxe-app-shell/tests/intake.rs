@@ -16,7 +16,7 @@
 use std::path::Path;
 
 use ngfxe_app_model::content;
-use ngfxe_app_shell::image::{PhoneImage, model_name};
+use ngfxe_app_shell::image::{PhoneImage, identify_file, model_name};
 use ngfxe_app_shell::intake::{self, Models};
 use ngfxe_testkit::generated::Generator;
 use ngfxe_testkit::synth::mcu;
@@ -153,13 +153,23 @@ fn tiku_image_of(product: &str) -> Vec<u8> {
     img
 }
 
+/// The model this build leaves out that a listing names the image `bytes` by (`PhoneImage::held`).
+fn held(bytes: &[u8]) -> Option<&'static str> {
+    let mut img = PhoneImage::default();
+    identify_file(&mut img, bytes);
+    assert!(img.product.is_empty() || img.held.is_none(), "{}", img.product);
+    img.held.map(|h| h.product)
+}
+
 /// A flash image of a model this version leaves out (the 6230's, its family being brought up) says what it is and that
 /// the model is not in this version, never that it is no flash image: in a build without the family, as today's
-/// modules are, whatever page holds them.
+/// modules are, whatever page holds them. A listing names it by the model.
 #[cfg(not(feature = "tiku"))]
 #[test]
 fn a_flash_image_of_a_model_this_version_leaves_out_says_what_it_is() {
     assert!(!Models::read().runs("RH-12"));
+    assert_eq!(held(&tiku_image_of("RH-12")), Some("RH-12"));
+    assert_eq!(held(&tiku_image_of(NONE)), None);
     assert_eq!(
         judge("images/final.nor", "final.nor", &tiku_image_of("RH-12")).unwrap_err(),
         "final.nor: This is the Nokia 6230's flash image (RH-12). The 6230 isn't available in this version of ngfxe yet."
@@ -182,6 +192,7 @@ fn an_image_of_a_family_whose_identity_this_build_cannot_read_says_whose_it_is()
     for h in models {
         image.resize(usize::try_from(h.image_bytes).expect("a length"), 0xFF);
         let short = h.model.strip_prefix("Nokia ").unwrap_or(h.model);
+        assert_eq!(held(&image), Some(h.product));
         assert_eq!(
             judge("images/final.nor", "final.nor", &image).unwrap_err(),
             format!(
@@ -190,6 +201,7 @@ fn an_image_of_a_family_whose_identity_this_build_cannot_read_says_whose_it_is()
             )
         );
         image.pop();
+        assert_eq!(held(&image), None);
         assert_eq!(
             judge("images/final.nor", "final.nor", &image).unwrap_err(),
             "final.nor: This is firmware of a Nokia phone that isn't available in this version of ngfxe yet."
@@ -203,6 +215,7 @@ fn an_image_of_a_family_whose_identity_this_build_cannot_read_says_whose_it_is()
 #[test]
 fn an_image_of_the_family_that_is_no_die_says_why_in_its_reading_s_words() {
     let core = ngfxe_testkit::synth::wd2::core(0x7610);
+    assert_eq!(held(&core.rom), None);
     let why = judge("images/x.nor", "x.nor", &core.rom).unwrap_err();
     assert!(why.starts_with("x.nor: is a ROM dump"), "{why}");
     let mut cut = core.rom.clone();
@@ -216,6 +229,7 @@ fn an_image_of_the_family_that_is_no_die_says_why_in_its_reading_s_words() {
 #[test]
 fn a_flash_image_of_the_family_is_taken_where_the_build_holds_it() {
     assert!(Models::read().runs("RH-12"));
+    assert_eq!(held(&tiku_image_of("RH-12")), None);
     let img = judge("images/final.nor", "final.nor", &tiku_image_of("RH-12")).expect("taken");
     assert_eq!(img.product, "RH-12");
 }

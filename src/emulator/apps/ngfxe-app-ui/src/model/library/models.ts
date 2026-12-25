@@ -5,7 +5,7 @@
 
 import type { ImageOffer, DieSupport, Library, PhoneCard, RevisionSupport, Support, DspMode } from "../../core/types";
 import { firmwareCount } from "./readyMade";
-import { isEarly } from "./families";
+import { isEarly, whyNot, type Apart } from "./families";
 
 /** A model as Home's gallery and its page show it. */
 export interface ModelOffer {
@@ -36,7 +36,7 @@ export function modelName(model: string, product: string): string {
 }
 
 /** What the models are read from: the core's table, the registry's offer, the library. */
-interface ModelSources {
+interface ModelSources extends Partial<Apart> {
   support: Support | null;
   images: { catalog: ImageOffer | null };
   library: Library | null;
@@ -44,6 +44,7 @@ interface ModelSources {
 
 /** The models, by name. */
 export function modelsOf(s: ModelSources): ModelOffer[] {
+  const apart: Apart = { families: s.families ?? [], family: s.family ?? null };
   const out = new Map<string, ModelOffer>();
   const one = (product: string, model: string, skin = ""): ModelOffer => {
     let o = out.get(product);
@@ -73,7 +74,7 @@ export function modelsOf(s: ModelSources): ModelOffer[] {
   }
   for (const g of s.images.catalog?.groups ?? []) one(g.product, g.model).ready += firmwareCount(g.rows);
   for (const i of s.library?.images ?? []) {
-    if (i.why !== null || i.product === "") continue;
+    if (whyNot(i, apart) !== null || i.product === "") continue;
     one(i.product, modelName(i.model, i.product)).images++;
   }
   for (const p of s.library?.phones ?? []) {
@@ -86,10 +87,21 @@ export function modelsOf(s: ModelSources): ModelOffer[] {
     .sort((a, b) => a.model.localeCompare(b.model));
 }
 
+/** The skin package the table names for the model `product` ("": none). */
+export function modelSkin(support: Support | null, product: string): string {
+  return support?.models.find((m) => m.product === product)?.skin ?? "";
+}
+
 /** Whether the page offers the model `product`, as Home does: the core's table lists it. While the table is not known
  *  yet any may be, but for one still being brought up, whose family the page may not offer. */
 export function offers(support: Support | null, product: string): boolean {
   return support === null ? !isEarly(product) : support.models.some((m) => m.product === product);
+}
+
+/** Whether `product` is a model still being brought up that this version does not offer (`offers`): what the core says
+ *  of its phones and images is a sentence of its own (`The 7610 isn't available in this version of ngfxe yet.`). */
+export function notOffered(support: Support | null, product: string): boolean {
+  return isEarly(product) && !offers(support, product);
 }
 
 /** Every model name a source gives, by type designator: the table's first, then the offer's and what is kept here (a

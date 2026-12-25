@@ -41,6 +41,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ngfxe/ui-kit/componen
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import type { ImageCard } from "../../core/types";
+import { whyNot } from "../../model/library/families";
 import { firmwareOf, unbroken } from "../../model/library/models";
 import {
   imageEntries,
@@ -105,7 +106,7 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
   const unsupported = revision !== null && !revision.runs;
   const hwid = revision !== null ? revision.name : (row?.revision ?? image?.revision ?? "");
   const variant = image?.variant ?? null;
-  const why = image?.why ?? null;
+  const why = useApp((s) => (image ? whyNot(image, s) : null));
   const kept = useApp((s) => (image && here ? imageSize(s, image) : null));
   // a kept image's NAND with it, where it came with it (the 6230's two flash memories)
   const size = kept !== null ? withMedia(kept, image) : (row?.size ?? image?.size ?? 0);

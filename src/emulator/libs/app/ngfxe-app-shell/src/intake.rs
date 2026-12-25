@@ -27,6 +27,7 @@ use std::path::Path;
 
 use ngfxe_app_model::content::{self, PACKAGE_EXTS};
 use ngfxe_app_proto::protocol::LeftOut;
+use ngfxe_catalogue::held::{HeldBack, held_back, held_back_of_family};
 use ngfxe_fw_mcu::ident::IdentError;
 
 use crate::image::{PhoneImage, STAGE_MAX, identify_file, identity_of, model_name};
@@ -95,7 +96,7 @@ fn why(models: &Models, img: &PhoneImage, name: &str, bytes: &[u8]) -> String {
         Some(Ok(id)) if models.runs(&id.product) => return format!("{}: {}", firmware_of(&id.product), img.why),
         Some(Ok(id)) => {
             // a model of a family this build leaves out (being brought up): ngfxe runs it where the family is offered
-            return match ngfxe_catalogue::held::held_back(&id.product) {
+            return match held_back(&id.product) {
                 Some(h) => held_back_words(h),
                 None => format!("{}: ngfxe does not run this phone", firmware_of(&id.product)),
             };
@@ -109,7 +110,7 @@ fn why(models: &Models, img: &PhoneImage, name: &str, bytes: &[u8]) -> String {
     // the family out, its model; where it has it, what that reading says
     match family_of_head(bytes) {
         Some(f) if !BUILT.contains(&f) => {
-            return match ngfxe_catalogue::held::held_back_of_family(f, bytes.len() as u64) {
+            return match held_back_of_family(f, bytes.len() as u64) {
                 Some(h) => held_back_words(h),
                 None => HELD_BACK_UNNAMED.to_owned(),
             };
@@ -138,12 +139,20 @@ fn firmware_of(product: &str) -> String {
 /// that the model is not in this version. True wherever the family is not offered: in a version that holds it back,
 /// and on a page where its Release flag is off.
 #[must_use]
-pub fn held_back_words(h: ngfxe_catalogue::held::HeldBack) -> String {
-    let short = h.model.strip_prefix("Nokia ").unwrap_or(h.model);
+pub fn held_back_words(h: HeldBack) -> String {
     format!(
-        "This is the {}'s flash image ({}). The {short} isn't available in this version of ngfxe yet.",
-        h.model, h.product
+        "This is the {}'s flash image ({}). {}",
+        h.model,
+        h.product,
+        not_here_words(h)
     )
+}
+
+/// What a phone of a model this build leaves out says in place of Start.
+#[must_use]
+pub fn not_here_words(h: HeldBack) -> String {
+    let short = h.model.strip_prefix("Nokia ").unwrap_or(h.model);
+    format!("The {short} isn't available in this version of ngfxe yet.")
 }
 
 /// Why an import leaves out an image of a family this build leaves out where no model's image is as long: a dump or a
@@ -323,6 +332,18 @@ pub fn family_of_head(head: &[u8]) -> Option<&'static str> {
 #[must_use]
 pub fn family_built_without(head: &[u8]) -> Option<&'static str> {
     family_of_head(head).filter(|family| !BUILT.contains(family))
+}
+
+/// The model the image `bytes` (named `name`) is of, where this build is built without its family
+/// ([`family_built_without`]): by its identity block where every build reads it (a TIKU image's), else by its length (a
+/// WD2 die's). `None` for any other image, and for no image.
+#[must_use]
+pub fn held_image(name: &str, bytes: &[u8]) -> Option<HeldBack> {
+    let family = family_built_without(bytes)?;
+    match identity_of(name, bytes) {
+        Some(Ok(id)) => held_back(&id.product),
+        _ => held_back_of_family(family, bytes.len() as u64),
+    }
 }
 
 #[cfg(test)]

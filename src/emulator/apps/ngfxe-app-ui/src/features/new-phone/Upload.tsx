@@ -8,7 +8,7 @@ import { UploadIcon } from "lucide-react";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import type { ImageCard } from "../../core/types";
-import { twoMemories } from "../../model/library/families";
+import { twoMemories, whyNot } from "../../model/library/families";
 import { leftOutLines } from "../../model/library/importWords";
 import { refusalWords } from "../../model/library/words";
 import { useApp, useAppStore, usePicks } from "../../store/context";
@@ -20,13 +20,16 @@ const NO_IMAGES: ImageCard[] = [];
 function useUploadWords(product: string): string[] {
   const last = useApp((s) => s.lastImport);
   const images = useApp((s) => s.library?.images ?? NO_IMAGES);
+  const families = useApp((s) => s.families);
+  const family = useApp((s) => s.family);
   if (last === null) return [];
   const name = (i: ImageCard) => i.key.split(/[\\/]/).pop() ?? i.key;
   const lines: string[] = [];
   for (const k of last.added) {
     const i = images.find((x) => x.key === k);
     if (!i) continue;
-    if (i.why != null) lines.push(`${name(i)}: ${refusalWords(i.why, i.refusal)}`);
+    const why = whyNot(i, { families, family });
+    if (why !== null) lines.push(`${name(i)}: ${refusalWords(why, i.refusal)}`);
     else if (i.product !== product) lines.push(`${name(i)} is for the ${i.model}.`);
   }
   lines.push(...leftOutLines(last.report.left_out).lines);

@@ -10,6 +10,7 @@ import { base64OfBytes } from "@ngfxe/core";
 import { saveDownload } from "@ngfxe/host-web/download";
 import { renderBuzz } from "../core/buzz";
 import { pageHaptics, type Haptics } from "../core/haptics";
+import { whyNot } from "../model/library/families";
 import type { Hit, Scene } from "../model/skin/scene";
 import { shownScene } from "../features/phone/stage/SceneView";
 import { editorText } from "../features/skin-editor/textHook";
@@ -335,7 +336,7 @@ export function testState(s: AppState, core: Core): unknown {
       memory: p.memory,
       snapshots: p.snapshots,
       started: p.started,
-      why: p.why,
+      why: whyNot(p, s),
       // where its memory came from, as its panel says (`unknown (imported from …)`: an imported phone folder)
       source: panelOf(s.library, p.key)?.rows.find(([label]) => label === "Source")?.[1] ?? null,
     })),
@@ -349,7 +350,7 @@ export function testState(s: AppState, core: Core): unknown {
       build: i.build,
       source: i.source,
       used_by: i.used_by,
-      why: i.why,
+      why: whyNot(i, s),
       variant: i.variant ?? null,
     })),
     flow: {

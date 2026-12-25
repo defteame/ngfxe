@@ -47,6 +47,7 @@ import type { SnapshotInfo } from "../../core/types";
 import { exportImageWords } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { cardOf } from "../../store/phones";
+import { whyNot } from "../../model/library/families";
 import { moment, snapshotName } from "../../model/library/words";
 
 const NONE: SnapshotInfo[] = [];
@@ -238,6 +239,7 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
 function NoneYet({ phone }: { phone: string }) {
   const store = useAppStore();
   const card = useApp((s) => cardOf(s, phone));
+  const starts = useApp((s) => card !== undefined && whyNot(card, s) === null);
   const act = store.getState;
   return (
     <Empty data-empty="snapshots">
@@ -248,7 +250,7 @@ function NoneYet({ phone }: { phone: string }) {
         <EmptyTitle>No snapshots yet</EmptyTitle>
         <EmptyDescription>Snapshots are saved from a running phone&apos;s Snapshots section.</EmptyDescription>
       </EmptyHeader>
-      {card?.why === null ? (
+      {card !== undefined && starts ? (
         <EmptyContent>
           <Button
             variant="outline"
