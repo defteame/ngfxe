@@ -143,6 +143,9 @@ pub(crate) struct Body {
     pub(crate) block: Vec<u8>,
     pub(crate) counts: Counts,
     pub(crate) hwe: Hwe,
+    /// The blocks its translator made there since the other node's was told of them, as a part of a phone's profile: that
+    /// one is warm with them.
+    pub(crate) blocks: Vec<u8>,
 }
 
 /// What it starts out with.
@@ -230,7 +233,14 @@ pub(crate) struct Second {
     /// The step and the core's instructions when it was last seen at work ([`Second::idles`]).
     work_at: (u64, u64),
     pub(crate) work: Work,
+    /// The blocks its translator made that the other node's has been told of.
+    told: Option<usize>,
 }
+
+/// The bytes of [`Body::blocks`] at most, as it goes out and as it comes home: a page's line has room for no more beside
+/// the rest (`ngfxe-core`'s `src/second.ts`: `ORDER_BYTES`, `BODY_BYTES`). What is left over goes the next time.
+pub(crate) const BLOCKS_OUT: usize = 1 << 20;
+const BLOCKS_HOME: usize = 1 << 18;
 
 /// The steps in which a core that ran fewer than [`BUSY`] instructions has nothing to do, ten milliseconds of the
 /// phone's time. In a call it runs some 340,000 in them, with a key's tone 120,000, idle 2,500 \[I: counted in the
@@ -655,6 +665,7 @@ impl Second {
             idle,
             work_at: (0, 0),
             work: Work::default(),
+            told: Some(0),
         }
     }
 
@@ -739,6 +750,7 @@ impl Second {
         f.levers.dsp_stale = false;
         let t = Time(ticks(f.cx.now));
         agent.follow(&mut n.agents[1 + A], t);
+        let _ = n.warm_dsp(A, &s.body.blocks);
         self.front = n.fab.cx.now;
         self.work_at = (self.front, self.done());
         self.keep();
@@ -1069,6 +1081,7 @@ impl Second {
             block: f.stores.bytes(f.ids.adsp).to_vec(),
             counts: f.a_counts(),
             hwe: f.d.hwe.clone(),
+            blocks: n.dsp_profile_since(A, &mut self.told, BLOCKS_HOME),
         }
     }
 }

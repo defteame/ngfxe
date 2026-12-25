@@ -35,6 +35,7 @@ use ngfxe_node_tiku::{
 };
 use ngfxe_pmic_uem::uemek::{CODEC_MIC, CODEC_REG};
 use ngfxe_products_tiku::products::rh12::RH12_0660;
+use ngfxe_xlat_c55x::phone_profile::{entries_of, phone_profile_parts};
 
 const TPS: u64 = TIME_BASE.master_hz() / TIME_BASE.step_hz();
 /// Where each DSP's program lies in its block, and the program byte it is there.
@@ -1521,6 +1522,58 @@ mod an_a_dsp_with_nothing_more_to_do_comes_home {
     fn but_not_where_a_test_asks_for_it() {
         let s = nothing_more_to_do(&["turns"]);
         assert_eq!(s.homes[11], 0, "out all the same: {s:?}");
+    }
+}
+
+/// The second node's translator begins with what this one's knows, a kept profile among it, so that it makes its blocks at
+/// their first meeting; and what it makes comes home and is in the profile the phone keeps.
+#[test]
+fn the_two_nodes_know_each_other_s_blocks() {
+    let mut c = Vec::new();
+    work(&mut c, 40);
+    c.extend_from_slice(&far(CODE));
+    // no loop inside: some hundred steps from one meeting of its blocks to the next
+    let mut a = Vec::new();
+    stacks(&mut a); // without them no block is made
+    nops(&mut a, 400);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let w = Work::of(c, a);
+    // the blocks made on the thread that meets them, so that each is there when it is counted
+    let run_to = |way: &str, profile: Option<&[u8]>, until: u64| {
+        let (mut one, mut two) = (w.build_on(&Accel::default()), w.build_on(&Accel::default()));
+        if let Some(p) = profile {
+            assert!(two.warm_dsp_xlat(p));
+        }
+        if way == "line" {
+            two.lend_line(line(0));
+        } else {
+            assert!(two.set_speed(&format!("{TWO_CORES}.turns"), true));
+        }
+        for name in ["stay", "idle", "lead.200", "every.1000"] {
+            assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
+        }
+        assert!(two.set_speed(TWO_CORES, true));
+        for n in [&mut one, &mut two] {
+            run(n, until, &mut Vec::new());
+        }
+        assert!(state(&mut one) == state(&mut two), "{way}: at {until}");
+        let kept = two.dsp_xlat_profile().unwrap();
+        let f = two.fab_mut();
+        let firmware = f.stores.bytes(f.ids.nor)[..0x1_0000].to_vec();
+        let [_, a] = phone_profile_parts::<2>(&kept, &firmware).unwrap();
+        (two.two_cores_stats(), u64::from(entries_of(&a)), kept)
+    };
+    for way in ["turns", "line"] {
+        let (s, ..) = run_to(way, None, 3_001);
+        assert_eq!((s.outs, s.blocks), (1, [0, 0]), "{way}: too few meetings: {s:?}");
+        let (s, known, kept) = run_to(way, None, 60_013);
+        assert!(s.blocks[1] > 0, "{way}: blocks made out there: {s:?}");
+        assert_eq!(known, s.blocks[1], "{way}: and kept");
+        let (s, again, _) = run_to(way, Some(&kept), 3_001);
+        assert_eq!(s.blocks[0], known, "{way}: the kept ones told: {s:?}");
+        assert!(s.blocks[1] > 0, "{way}: made at the first meeting: {s:?}");
+        assert!(again >= known, "{way}: none lost: {again} of {known}");
     }
 }
 

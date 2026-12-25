@@ -688,6 +688,22 @@ pub fn profile_bytes(entries: &[ProfileEntry]) -> Vec<u8> {
     out
 }
 
+/// The first of `entries` that take at most `most` bytes as a profile ([`profile_bytes`]).
+#[must_use]
+pub fn profile_within(entries: &[ProfileEntry], most: usize) -> &[ProfileEntry] {
+    let mut left = most.saturating_sub(8);
+    let n = entries
+        .iter()
+        .take_while(|e| {
+            let took = ENTRY_MIN + PAIR * (e.checks.len().min(255) + e.hints.len().min(255));
+            let fits = took <= left;
+            left = left.saturating_sub(took);
+            fits
+        })
+        .count();
+    &entries[..n]
+}
+
 /// A profile's entries from its bytes ([`Cache::profile_bytes`]: `XLP3`); `None` for bytes that are not one.
 #[must_use]
 pub fn parse_profile(bytes: &[u8]) -> Option<Vec<ProfileEntry>> {
@@ -715,6 +731,9 @@ pub fn parse_profiles(bytes: &[u8]) -> Option<Vec<ProfileEntry>> {
 /// The fewest bytes a profile's entry takes: its pc (4), its key's five words (40) and the counts of two empty lists
 /// (1 each).
 const ENTRY_MIN: usize = 4 + 40 + 1 + 1;
+
+/// The bytes of a pair in an entry's lists: the field's index and its value.
+const PAIR: usize = 1 + 8;
 
 /// One profile's entries from where `r` stands; room is reserved for what the bytes left can hold, not what the count
 /// says.
@@ -803,6 +822,23 @@ mod tests {
     #[test]
     fn a_count_past_the_bytes_is_refused() {
         assert_eq!(parse_profile(b"XLP3\xff\xff\xff\xff"), None);
+    }
+
+    /// The entries that fit into so many bytes are those whose profile is no longer.
+    #[test]
+    fn a_profile_is_cut_to_the_room_there_is() {
+        let entry = |pairs: usize| ProfileEntry {
+            pc: 0x100,
+            key: Key::from_words([0; 5]),
+            checks: vec![(Field::SP, 1); pairs],
+            hints: vec![(Field::SP, 2); 2 * pairs],
+        };
+        let all = [entry(0), entry(3), entry(1)];
+        for k in 0..=all.len() {
+            let room = super::profile_bytes(&all[..k]).len();
+            assert_eq!(super::profile_within(&all, room).len(), k);
+            assert_eq!(super::profile_within(&all, room - 1).len(), k.saturating_sub(1));
+        }
     }
 
     /// Profiles back to back are their union, each (pc, key, entry checks) once where first met, whatever its hints;

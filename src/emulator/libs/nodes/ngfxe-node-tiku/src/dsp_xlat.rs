@@ -86,6 +86,11 @@ const COPR_DSP: usize = 1;
 /// MCU image's header, with its stored checksum and its ends, and code after it. The phone writes far above them.
 const FIRMWARE_BYTES: usize = 0x1_0000;
 
+/// The blocks a part of a profile names ([`TikuNode::dsp_profile_since`]).
+pub(crate) fn blocks_in(part: &[u8]) -> u64 {
+    u64::from(ngfxe_xlat_c55x::phone_profile::entries_of(part))
+}
+
 /// The data words of `d`'s fast path that are not plain internal RAM at their own offset.
 fn slow_words(d: &Lead3Instance) -> Vec<(u32, u32)> {
     let view = &d.views[MEM];
@@ -253,6 +258,13 @@ impl TikuNode {
     /// DSP `k`'s part of the profile, when its translator is set (`ngfxe_xlat_c55x::cache::profile_bytes`).
     pub(crate) fn dsp_profile(&self, k: usize) -> Option<Vec<u8>> {
         Some(self.dsps.as_deref()?.get(k)?.xlat.as_deref()?.profile())
+    }
+
+    /// What DSP `k`'s translator has made since the same DSP's in another node was told of it
+    /// (`Blocks::profile_since`), at most `most` bytes; empty without one.
+    pub(crate) fn dsp_profile_since(&self, k: usize, told: &mut Option<usize>, most: usize) -> Vec<u8> {
+        let x = self.dsps.as_deref().and_then(|d| d.get(k)?.xlat.as_deref());
+        x.map(|x| x.profile_since(told, most)).unwrap_or_default()
     }
 
     /// Warms each DSP's translator from its part of an earlier session's profiles ([`TikuNode::dsp_xlat_profile`]'s,

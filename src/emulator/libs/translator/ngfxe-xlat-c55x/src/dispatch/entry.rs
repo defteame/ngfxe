@@ -40,8 +40,11 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     pub(super) fn preheat(&mut self, pc: u32, key: Key) {
         let h = &mut self.heat[Self::heat_slot(pc, key)];
         *h = (*h).max(u16::try_from(self.opts.hot).unwrap_or(u16::MAX));
-        // past the cold filter too: every key there is made at its first meeting
-        self.filter.cold[cold_slot(pc)] = HOT_PC;
+        // past the cold filter too: every key there is made at its first meeting; a making in flight keeps its hold
+        let c = &mut self.filter.cold[cold_slot(pc)];
+        if *c != MAKING_PC {
+            *c = HOT_PC;
+        }
     }
 
     /// Sets the entry record of (`pc`, `key`) to `seen`, with the variant's entry-check and I/O flags and no handle yet.

@@ -8,6 +8,10 @@ use super::*;
 /// A profile entry's identity as the warm start compares them: its pc, its key's words, its entry checks.
 type ProfileId<'a> = (u32, [u64; 5], &'a [(ngfxe_xlat::field::Field, i64)]);
 
+fn id_of(e: &crate::cache::ProfileEntry) -> ProfileId<'_> {
+    (e.pc, e.key.words(), &e.checks)
+}
+
 /// **The translator in the core's runs**: [`Dispatcher::try_run_to`] where the run-ahead loop offers it the next
 /// bundles (`ngfxe_cpu_c55x::Lead3::run_ahead_with`), with a budget in cycles ([`front::Unit::Cycles`]).
 impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c55x::xlat::Blocks<B>
@@ -77,33 +81,42 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
         if self.warm_profile.is_empty() {
             return self.cache.profile_bytes();
         }
-        let mut all: Vec<crate::cache::ProfileEntry> = self.cache.profile().to_vec();
-        let later: Vec<crate::cache::ProfileEntry> = {
-            let made: alloc::collections::BTreeSet<ProfileId<'_>> =
-                all.iter().map(|e| (e.pc, e.key.words(), e.checks.as_slice())).collect();
-            self.warm_profile
-                .iter()
-                .filter(|e| !made.contains(&(e.pc, e.key.words(), e.checks.as_slice())))
-                .cloned()
-                .collect()
+        crate::cache::profile_bytes(&self.known())
+    }
+
+    /// The same for another translator of this code, which has been told some of it.
+    fn profile_since(&self, told: &mut Option<usize>, most: usize) -> Vec<u8> {
+        let made = self.cache.profile();
+        let Some(n) = told.map(|n| if n > made.len() { 0 } else { n }) else {
+            *told = Some(made.len());
+            return crate::cache::profile_bytes(crate::cache::profile_within(&self.known(), most));
         };
-        all.extend(later);
-        crate::cache::profile_bytes(&all)
+        let new = crate::cache::profile_within(&made[n..], most);
+        *told = Some(n + new.len());
+        if new.is_empty() {
+            return Vec::new();
+        }
+        crate::cache::profile_bytes(new)
     }
 
     /// **The warm start**: `profile`'s (pc, key)s ([`crate::cache::parse_profile`]: `XLP3`) are hot from now, each block
     /// made at its first meeting from the state and code then, instead of after [`DispatchOptions::hot`] meetings.
     /// Nothing is made here: a run from power-on has not loaded the code yet, and making every block at once held the
     /// browser's worker 4.4 s in V8 ([`DispatchOptions::warm_ahead`] makes them ahead later). Several profiles back to
-    /// back are their union, each entry once ([`crate::cache::parse_profiles`]: a phone's own and its DSP program's).
-    /// Returns whether it read as a profile with entries.
+    /// back are their union, each entry once ([`crate::cache::parse_profiles`]: a phone's own and its DSP program's),
+    /// and one given later adds what is new to it. Returns whether it read as a profile with entries.
     fn warm_from(&mut self, profile: &[u8]) -> bool {
         match crate::cache::parse_profiles(profile) {
-            Some(p) if !p.is_empty() => {
+            Some(mut p) if !p.is_empty() => {
+                let known = self.known();
+                if !known.is_empty() {
+                    let known: alloc::collections::BTreeSet<ProfileId<'_>> = known.iter().map(id_of).collect();
+                    p.retain(|e| !known.contains(&id_of(e)));
+                }
                 for e in &p {
                     self.preheat(e.pc, e.key);
                 }
-                self.warm_profile = p;
+                self.warm_profile.append(&mut p);
                 true
             }
             _ => false,
@@ -393,6 +406,16 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
 }
 
 impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
+    /// Every block made, then the warm start's entries not made yet.
+    fn known(&self) -> Vec<crate::cache::ProfileEntry> {
+        let mut all = self.cache.profile().to_vec();
+        if !self.warm_profile.is_empty() {
+            let made: alloc::collections::BTreeSet<ProfileId<'_>> = self.cache.profile().iter().map(id_of).collect();
+            all.extend(self.warm_profile.iter().filter(|e| !made.contains(&id_of(e))).cloned());
+        }
+        all
+    }
+
     /// **The rest of an offer** the cold filter did not refuse (from `Blocks::run_blocks` and `Blocks::run_offered`):
     /// the offer's checks, then a chain or the dispatcher's look.
     #[inline]

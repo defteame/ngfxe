@@ -98,8 +98,9 @@ fn hash_of(head: &[u8], rest: &[u8]) -> u64 {
     fnv1a64(fnv1a64(FNV1A64_OFFSET, head), rest)
 }
 
-/// The entries a part counts in its header; none in an empty one.
-fn entries_of(profile: &[u8]) -> u32 {
+/// The entries a translator's profile, a part of the file, counts in its header; none in an empty one.
+#[must_use]
+pub fn entries_of(profile: &[u8]) -> u32 {
     let mut r = Cursor::new(profile);
     r.take(4).and_then(|_| r.le_u32()).unwrap_or(0)
 }

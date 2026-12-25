@@ -7,6 +7,12 @@ use alloc::vec::Vec;
 
 use crate::node::TikuNode;
 
+/// No translator: a part of a profile names nothing.
+pub(crate) const fn blocks_in(part: &[u8]) -> u64 {
+    let _ = part;
+    0
+}
+
 impl TikuNode {
     /// No translator in this build: only off is as asked.
     pub const fn set_dsp_xlat(&mut self, on: bool) -> bool {
@@ -24,6 +30,18 @@ impl TikuNode {
     #[must_use]
     pub const fn dsp_xlat_profile(&self) -> Option<Vec<u8>> {
         None
+    }
+
+    /// No translator: nothing to tell another node's.
+    pub(crate) const fn dsp_profile_since(&self, k: usize, told: &mut Option<usize>, most: usize) -> Vec<u8> {
+        let _ = (k, told, most);
+        Vec::new()
+    }
+
+    /// No translator to warm.
+    pub(crate) const fn warm_dsp(&mut self, k: usize, part: &[u8]) -> bool {
+        let _ = (k, part);
+        false
     }
 
     /// No translator to warm.

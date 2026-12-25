@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use ngfxe_xlat::guest::Guest;
+use ngfxe_xlat_c55x::cache::profile_bytes;
 use ngfxe_xlat_wasm::exec::{Host, WasmExec, WasmOptions};
 
 use super::*;
@@ -254,6 +255,47 @@ fn a_profile_handed_in_makes_its_blocks_at_their_first_meeting() {
     assert!(r.contains("hot from the start, 1 of them made"), "{r}");
     assert!(warm.stats.steps > 200, "the warm run ran translated: {:?}", warm.stats);
     assert_eq!(Blocks::<SynthBus>::profile(&warm), bytes, "the same profile again");
+}
+
+/// Two translators of one program: a profile given later adds what is new, and each is told all the other knows once,
+/// then what it has made since, no more at a time than there is room for.
+#[test]
+fn a_translator_is_told_what_another_knows_and_then_what_is_new() {
+    let opts = DispatchOptions {
+        front: FrontOptions {
+            unit: Unit::Cycles,
+            ..FrontOptions::default()
+        },
+        ..DispatchOptions::default()
+    };
+    let (mut a, mut b, mut ba, mut bb) = loop_case(5);
+    let mut cold = Dispatcher::new(Safe::new(), opts);
+    lockstep_ahead(&mut a, &mut b, &mut ba, &mut bb, &mut cold, 300).unwrap();
+    let mut entries = cold.cache.profile().to_vec();
+    let bytes = cold.cache.profile_bytes();
+    // a block of a place this run never comes to
+    let mut other = entries[0].clone();
+    other.pc += 0x4000;
+
+    let (mut a, mut b, mut ba, mut bb) = loop_case(5);
+    let mut warm = Dispatcher::new(Safe::new(), DispatchOptions { hot: 1_000, ..opts });
+    assert!(Blocks::<SynthBus>::warm_from(&mut warm, &bytes));
+    let later = profile_bytes(&[entries[0].clone(), other.clone()]);
+    assert!(Blocks::<SynthBus>::warm_from(&mut warm, &later));
+    entries.push(other);
+    let since =
+        |xl: &Dispatcher<_, _>, told: &mut Option<usize>, most| Blocks::<SynthBus>::profile_since(xl, told, most);
+    let mut told = None;
+    assert_eq!(
+        since(&warm, &mut told, usize::MAX),
+        profile_bytes(&entries),
+        "both profiles, each entry once"
+    );
+    assert!(since(&warm, &mut told, usize::MAX).is_empty(), "nothing made yet");
+    lockstep_ahead(&mut a, &mut b, &mut ba, &mut bb, &mut warm, 300).unwrap();
+    assert!(since(&warm, &mut told, 8).is_empty(), "no room for one");
+    assert_eq!(since(&warm, &mut told, usize::MAX), bytes, "what it made");
+    assert!(since(&warm, &mut told, usize::MAX).is_empty(), "and that once");
 }
 
 /// A loop at `synth::CODE` on a tamed random state, both cores and buses: `ADD #1, AC0; ADD #2, AC0; ADD #3, AC0` (L1

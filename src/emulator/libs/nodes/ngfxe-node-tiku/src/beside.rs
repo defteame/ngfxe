@@ -34,12 +34,13 @@ use ngfxe_subsys_lead3::instance::PROGRAM_SPACE;
 
 use crate::config::TikuOptions;
 use crate::dsp_bus::RINGS_BIT;
+use crate::dsp_xlat::blocks_in;
 use crate::ears::{Ears, STRETCH};
 use crate::fabric::{Fab, ticks};
 use crate::line::{Lined, Watch};
 use crate::map;
 use crate::node::TikuNode;
-use crate::second::{Body, Kind, NoNet, Place, Rec, Second, Start, Why, flash_window, put, seen_at};
+use crate::second::{BLOCKS_OUT, Body, Kind, NoNet, Place, Rec, Second, Start, Why, flash_window, put, seen_at};
 
 /// The A-DSP's index.
 const A: usize = 1;
@@ -136,6 +137,9 @@ pub struct TwoCoresStats {
     /// Times the second node was sent what the microphone will be heard as while it ran, and the set-backs at a word of
     /// the microphone's.
     pub ears: [u64; 2],
+    /// Blocks its translator was told of as it went out, and those made out there that this node's was told of as it
+    /// came home: each is made at its first meeting then.
+    pub blocks: [u64; 2],
     /// Steps with accesses of its own performed on the machine's blocks.
     pub slots: u64,
     /// Those accesses.
@@ -305,11 +309,14 @@ impl Peer {
 struct Came {
     agent: AgentSave,
     moved: Vec<(StoreId, u32)>,
+    blocks: Vec<u8>,
 }
 
 /// The machine's node's side.
 pub(crate) struct Beside {
     peer: Option<Peer>,
+    /// The blocks this node's translator made that the peer's has been told of; `None`: of none, nor of its warm start.
+    told: Option<usize>,
     /// What came home with the A-DSP's memory and its core still has to take ([`TikuNode::beside_in`]).
     came: Option<Came>,
     /// The second node by turns on the machine's own thread.
@@ -378,6 +385,7 @@ impl Beside {
     pub(crate) fn new(made_of: (ResolvedNode, NodeBuildOptions, TikuOptions)) -> Beside {
         Beside {
             peer: None,
+            told: None,
             came: None,
             turns: false,
             core: None,
@@ -447,6 +455,7 @@ impl Beside {
         let w = self.peer.as_ref().map(Peer::report).unwrap_or_default();
         format!(
             "two-cores out {} time(s), {} steps; {} slots, {} accesses; heard {}, set back at a word heard {}; \
+             blocks told {}, made there {}; \
              homes: asked {} page {} sdram {} transfer {} \
              access {} stop {} input {} code {} busy {} block {} still {} idle {}; backs: value {} line {} no line {}, forced: read {} top {} \
              tail {}; {w}",
@@ -456,6 +465,8 @@ impl Beside {
             c.accesses,
             c.ears[0],
             c.ears[1],
+            c.blocks[0],
+            c.blocks[1],
             c.homes[0],
             c.homes[1],
             c.homes[2],
@@ -592,7 +603,12 @@ impl Fab {
             }
             self.set_a_counts(&h.counts);
             self.d.hwe = h.hwe;
-            b.came = Some(Came { agent: h.agent, moved });
+            b.count.blocks[1] += blocks_in(&h.blocks);
+            b.came = Some(Came {
+                agent: h.agent,
+                moved,
+                blocks: h.blocks,
+            });
         }
         self.beside = Some(b);
     }
@@ -854,6 +870,7 @@ impl TikuNode {
         };
         if b.peer.is_none() && b.has_core() {
             b.peer = self.beside_peer(&mut b);
+            b.told = None;
             b.on = b.peer.is_some();
         }
         let made = match b.peer.as_mut().map(Peer::made) {
@@ -898,6 +915,8 @@ impl TikuNode {
     #[inline(never)]
     fn beside_start(&mut self, b: &mut Beside) -> Box<Start> {
         self.fab.sync_flash();
+        let blocks = self.dsp_profile_since(A, &mut b.told, BLOCKS_OUT);
+        b.count.blocks[0] += blocks_in(&blocks);
         let f = &mut *self.fab;
         let agent = &mut self.dsps.as_deref_mut().expect("the DSPs")[A];
         f.hand_code(A, &mut agent.agent);
@@ -927,6 +946,7 @@ impl TikuNode {
                 block: f.stores.bytes(f.ids.adsp).to_vec(),
                 counts: f.a_counts(),
                 hwe: f.d.hwe.clone(),
+                blocks,
             },
             truth,
             scr: [f.d.brain.out[ngfxe_ip_wd2::brain::Row::Scr as usize]],
@@ -1200,6 +1220,7 @@ impl TikuNode {
         agent.agent.restore(&h.agent);
         let t = Time(ticks(f.cx.now));
         agent.follow(&mut self.agents[1 + A], t);
+        let _ = self.warm_dsp(A, &h.blocks);
     }
 
     /// With `on` the A-DSP is at home and stays there, whatever the switch says (the machine's audit).

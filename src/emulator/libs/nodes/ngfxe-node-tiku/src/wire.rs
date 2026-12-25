@@ -270,6 +270,7 @@ impl Wire {
         vec(v, &mut b.block);
         counts(v, &mut b.counts);
         b.hwe.visit(v);
+        vec(v, &mut b.blocks);
     }
 
     fn start(&mut self, v: &mut dyn Visitor, s: &mut Start) {
@@ -420,6 +421,7 @@ impl Wire {
             block: Vec::new(),
             counts: f.a_counts(),
             hwe: f.d.hwe.clone(),
+            blocks: Vec::new(),
         }
     }
 

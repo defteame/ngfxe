@@ -86,8 +86,16 @@ pub trait Blocks<B: C55xBus> {
         alloc::vec::Vec::new()
     }
 
-    /// A warm start from an earlier run's [`Blocks::profile`]: what it names is translated when first met. Whether it
-    /// was taken (false by default).
+    /// What another translator of the same code has not been told of [`Blocks::profile`]: with `told` `None` all of it,
+    /// else the blocks made after the first `told` of them; `told` counts them then. At most `most` bytes at a time, and
+    /// empty where there is nothing to tell (by default).
+    fn profile_since(&self, told: &mut Option<usize>, most: usize) -> alloc::vec::Vec<u8> {
+        let _ = (told, most);
+        alloc::vec::Vec::new()
+    }
+
+    /// A warm start from an earlier run's [`Blocks::profile`]: what it names is translated when first met. What it was
+    /// given before stays. Whether it was taken (false by default).
     fn warm_from(&mut self, profile: &[u8]) -> bool {
         let _ = profile;
         false
