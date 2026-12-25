@@ -43,6 +43,21 @@ pub fn build_stored(files: &[(&str, &[u8])]) -> Vec<u8> {
     }
     w.finish().expect("a test's JAR is far below the format's limits")
 }
+
+/// [`build_stored`]'s archive with each file deflated where that makes it smaller, as the usual tools pack a JAR.
+///
+/// # Panics
+/// As [`build_stored`].
+#[must_use]
+pub fn build_deflated(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut w = Writer::new(false);
+    for (name, data) in files {
+        w.add_smallest(name, data, JAR_STAMP)
+            .expect("a test's JAR is far below the format's limits");
+    }
+    w.finish().expect("a test's JAR is far below the format's limits")
+}
+
 /// A class file's constant pool, built as it is used.
 #[derive(Default)]
 struct Pool {
@@ -593,18 +608,29 @@ pub fn jar(name: &str, rgb: i32, extra: &str) -> Vec<u8> {
     jar_of(&manifest(name, extra), &midlet_classes(rgb))
 }
 
+/// [`jar`] with its files deflated. The installers of the Nokia 7610 and 6600 end with "Authorisation failed" on
+/// [`jar`]'s stored ones \[C:run\].
+pub fn packed_jar(name: &str, rgb: i32, extra: &str) -> Vec<u8> {
+    build_deflated(&members(&manifest(name, extra), &midlet_classes(rgb)))
+}
+
 /// [`jar`] whose MIDlet saves a record each time it starts, as a game keeps its scores: the phone holds the suite's record
 /// store [`SAVED`] beside it.
 pub fn saving_jar(name: &str, rgb: i32, extra: &str) -> Vec<u8> {
     jar_of(&manifest(name, extra), &midlet_classes_with(rgb, true))
 }
 
-fn jar_of(m: &str, classes: &[(&str, Vec<u8>)]) -> Vec<u8> {
+/// A JAR's files: its manifest `m`, then its classes.
+fn members<'a>(m: &'a str, classes: &'a [(&'a str, Vec<u8>)]) -> Vec<(&'a str, &'a [u8])> {
     let mut files: Vec<(&str, &[u8])> = vec![("META-INF/MANIFEST.MF", m.as_bytes())];
     for (n, b) in classes {
         files.push((n, b));
     }
-    build_stored(&files)
+    files
+}
+
+fn jar_of(m: &str, classes: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    build_stored(&members(m, classes))
 }
 
 /// The MIDlet's JAR with an extra stored entry of `pad` bytes (a JAR of a chosen size).
@@ -618,6 +644,85 @@ pub fn jar_padded(name: &str, pad: usize) -> Vec<u8> {
     }
     files.push(("pad.bin", &fill));
     build_stored(&files)
+}
+
+/// Symbian's 16-bit checksum of `data`, going on from `crc`: the polynomial 0x1021, the high bit first.
+fn symbian_crc(crc: u16, data: impl IntoIterator<Item = u8>) -> u16 {
+    data.into_iter().fold(crc, |c, b| {
+        (0..8).fold(c ^ u16::from(b) << 8, |c, _| {
+            if c & 0x8000 == 0 { c << 1 } else { c << 1 ^ 0x1021 }
+        })
+    })
+}
+
+/// A Symbian installation file for the releases before version 9, named `name` in English, that a Series 60 phone
+/// installs: it puts `data` at `to`, uncompressed, and brings no program.
+///
+/// # Panics
+/// A name or a file past 4 GiB: never a test's.
+#[must_use]
+pub fn sis_with(name: &str, to: &str, data: &[u8]) -> Vec<u8> {
+    let wide = |s: &str| -> Vec<u8> { s.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+    let len = |b: &[u8]| u32::try_from(b.len()).expect("a test's file is small");
+    let (named, target, platform) = (wide(name), wide(to), wide("Series60ProductID"));
+    // the header, the language, the file's record, the platform's, the name's, then what they point at
+    let (language, file, needs, called, texts) = (100u32, 102u32, 150u32, 170u32, 178u32);
+    let (at_name, at_target) = (texts, texts + len(&named));
+    let at_platform = at_target + len(&target);
+    let at_data = at_platform + len(&platform);
+    let mut b = Vec::new();
+    // its own UID (one of those free for tests), the system's, the installer's, and their checksum
+    for uid in [0x0100_0002u32, 0x1000_3A12, 0x1000_0419] {
+        b.extend(uid.to_le_bytes());
+    }
+    let every_other = |from: usize| symbian_crc(0, b.iter().skip(from).step_by(2).copied());
+    let uids = u32::from(every_other(1)) << 16 | u32::from(every_other(0));
+    b.extend(uids.to_le_bytes());
+    b.extend([0, 0]); // the checksum of the rest, below
+    // one language, one file, one thing it needs; nothing installed yet, to the drive `!`
+    for n in [1u16, 1, 1, 0, 0, 0x21, 0] {
+        b.extend(n.to_le_bytes());
+    }
+    b.extend(200u32.to_le_bytes()); // the installer's version
+    // its texts are UTF-16 and its file is not compressed; an application, version 1.0
+    for n in [9u16, 0, 1, 0] {
+        b.extend(n.to_le_bytes());
+    }
+    // no variant; the places; no certificate, signature or capability; the room it takes
+    for n in [0, language, file, needs, 0, called, 0, called, 0, len(data)] {
+        b.extend(n.to_le_bytes());
+    }
+    b.resize(language as usize, 0);
+    b.extend(1u16.to_le_bytes());
+    // a plain file: from no name, to `to`, its length, its place, its length again, no type
+    for n in [
+        0,
+        0,
+        0,
+        0,
+        0,
+        len(&target),
+        at_target,
+        len(data),
+        at_data,
+        len(data),
+        0,
+        0,
+    ] {
+        b.extend(n.to_le_bytes());
+    }
+    // Series 60, any version
+    b.extend(0x101F_6F88u32.to_le_bytes());
+    b.extend([0; 8]);
+    for n in [len(&platform), at_platform, len(&named), at_name] {
+        b.extend(n.to_le_bytes());
+    }
+    for part in [&named, &target, &platform, data] {
+        b.extend(part);
+    }
+    let sum = symbian_crc(0, b[..16].iter().chain(&b[18..]).copied());
+    b[16..18].copy_from_slice(&sum.to_le_bytes());
+    b
 }
 
 /// A JAD for `jar`.
@@ -773,7 +878,9 @@ pub fn vcalendar(summary: &str) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::build_stored;
+    use super::{build_stored, jar, packed_jar};
+    use crate::zip::{Entry, JAR, Zip};
+    use alloc::vec::Vec;
     use ngfxe_digest::fnv::fnv1a64_of;
 
     #[test]
@@ -783,5 +890,20 @@ mod tests {
             ("a/B.class", &[1, 2, 3]),
         ]);
         assert_eq!((z.len(), fnv1a64_of(&z)), (258, 0x34c3_d1ad_73cd_f6f8));
+    }
+
+    #[test]
+    fn the_packed_jar_has_the_same_files_all_deflated() {
+        let (stored, packed) = (jar("T", 0xFF, ""), packed_jar("T", 0xFF, ""));
+        let read = |jar| {
+            let z = Zip::read(jar, JAR).unwrap();
+            let one = |e: &Entry| (e.name.clone(), e.method, z.read_entry(e).unwrap());
+            z.entries().iter().map(one).collect::<Vec<_>>()
+        };
+        let deflated: Vec<_> = read(&stored)
+            .into_iter()
+            .map(|(name, _, bytes)| (name, 8, bytes))
+            .collect();
+        assert_eq!(read(&packed), deflated);
     }
 }
