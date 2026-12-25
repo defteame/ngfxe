@@ -5,8 +5,10 @@
 //!
 //! The network sends an IMMEDIATE ASSIGNMENT with a packet downlink assignment in a CCCH block of the MS's paging group
 //! (45.002 §6.5.2: the block the MS reads in DRX, and in non-DRX too), no sooner than [`T3192_GUARD_MS`] after its last
-//! downlink TBF ended (the MS stays on the PDCH for T3192 and reads no CCCH then). The TBF is then `Assigned`, as on
-//! the PACCH.
+//! downlink TBF ended (the MS stays on the PDCH for T3192 and reads no CCCH then), and no sooner than [`BACK_FRAMES`]
+//! after it answered its uplink TBF's final PACKET UPLINK ACK/NACK (it reads the CCCH only once that answer is sent;
+//! the 7610 missed an assignment sent just before it, and the frame waited for the watch \[C\]). The TBF is then
+//! `Assigned`, as on the PACCH.
 //!
 //! **The watch.** A downlink TBF, assigned on the CCCH or a PACCH, that the MS leaves unanswered for [`ANSWER_MS`] (no
 //! PACKET DOWNLINK ACK/NACK to the polls) ends, and its frames get a new one (44.060 §9.3.2.6, §13: the network's N3105
@@ -17,7 +19,8 @@
 
 use ngfxe_gsm::csn1::CsnWriter;
 use ngfxe_gsm::ie::cstr;
-use ngfxe_um::{L2Block, UmBlock};
+use ngfxe_gsm::tdma;
+use ngfxe_um::{Cs, L2Block, UmBlock};
 
 use crate::bss::{b4, ia_head};
 use crate::gprs::{DlState, GPRS_DL_TFI};
@@ -26,6 +29,10 @@ use crate::{Effects, Vnet, inc, vlog};
 /// \[S\] How long after a downlink TBF ends before a new one is assigned on the CCCH: the cell's T3192 (500 ms,
 /// SI 13) and a margin.
 pub const T3192_GUARD_MS: u64 = 700;
+/// \[S\] Frames from the uplink block an MS answers a poll in to the first paging block that may assign it a downlink
+/// TBF: the answer's own block and the MS's way back to the CCCH, half a 52-multiframe (0.12 s). In CS-1 the assignment
+/// does not wait for the answer, as in the runs recorded in it.
+pub const BACK_FRAMES: u32 = 26;
 /// \[S\] How long a downlink TBF may go unanswered (since its assignment or the MS's last PACKET DOWNLINK ACK/NACK)
 /// before the network ends and reassigns it. The MS answers a poll every eighth data block, a few hundred milliseconds
 /// apart; its own T3190 is 5 s.
@@ -64,6 +71,10 @@ impl Vnet {
         }
         if self.gprs.ul.active && !self.gprs.ul.fin {
             return false; // on an uplink TBF the MS reads no CCCH: its PACCH carries the assignment
+        }
+        let since = tdma::fn_sub(b.frame, self.gprs.poll_fn);
+        if self.pdch_cs != Cs::Cs1 && (self.gprs.ul.active || since < BACK_FRAMES) {
+            return false; // it answers the final ack's poll first
         }
         if self.now < d.ended_at.saturating_add(self.ms_ticks(T3192_GUARD_MS)) {
             return false;
@@ -143,7 +154,7 @@ impl Vnet {
 /// \[S\] on a frame 1,024 frames past, as T1' T3 T2); IA Rest Octets (§10.5.2.16) with a Packet Downlink Assignment to
 /// the TLLI, field by field below.
 fn ia_downlink(v: &Vnet, fn_: u32, l2: &mut L2Block) {
-    let past = ngfxe_gsm::tdma::fn_add(fn_, -1024);
+    let past = tdma::fn_add(fn_, -1024);
     let mut m = [0u8; 22];
     ia_head(&mut m, 0x30, 0x08 | (v.cell.pdch_tn & 7), &v.cell, 0x7F, past);
     let mut c = CsnWriter::new(&mut m[11..22], true);

@@ -8,6 +8,7 @@ use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::net_options::Internet;
 use ngfxe_gsm::sndcp::{self, UnitHeader};
 use ngfxe_gsm::{llc, tdma};
+use ngfxe_um::Cs;
 use ngfxe_vnet::{AirL2, NetConfig, UmBlock, UmChan, Vnet, VnetCell};
 
 const HZ: u64 = 26_000_000;
@@ -18,6 +19,11 @@ const ACTIVATE: [u8; 42] = [
     0x0A, 0x41, 0x05, 0x03, 0x03, 0x00, 0x00, 0x1F, 0x02, 0x01, 0x21, 0x27, 0x1D, 0x80, 0xC0, 0x23, 0x06, 0x01, 0x01,
     0x00, 0x06, 0x00, 0x00, 0x80, 0x21, 0x10, 0x01, 0x01, 0x00, 0x10, 0x81, 0x06, 0x00, 0x00, 0x00, 0x00, 0x83, 0x06,
     0x00, 0x00, 0x00, 0x00,
+];
+/// The handset's PACKET CONTROL ACKNOWLEDGEMENT.
+const PCA: [u8; 23] = [
+    0x40, 0x05, 0xF0, 0x00, 0x00, 0x23, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B,
+    0x2B, 0x2B, 0x2B, 0x2B,
 ];
 /// A DNS query for `home.operator` from 10.64.1.5:1025, shaped like the handset's.
 fn dns_query() -> Vec<u8> {
@@ -193,17 +199,13 @@ impl Ms {
 
     /// Answers the final PACKET UPLINK ACK/NACK's poll; takes the downlink data meanwhile.
     fn finish_uplink(&mut self) {
-        let pca = [
-            0x40, 0x05, 0xF0, 0x00, 0x00, 0x23, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B, 0x2B,
-            0x2B, 0x2B, 0x2B, 0x2B, 0x2B,
-        ];
         let mut up = None;
         for _ in 0..40 {
             let d = self.pdch(up.as_ref());
             up = None;
             self.take(&d, &mut up);
             if d[0] >> 6 == 1 && d[1] >> 2 == 0x09 && d[0] & 0x08 != 0 {
-                up = Some(pca); // the final ack, polled
+                up = Some(PCA); // the final ack, polled
             }
             if !self.n.gprs.ul.active && up.is_none() {
                 return;
@@ -537,6 +539,64 @@ fn a_packet_for_an_idle_handset_is_assigned_on_the_ccch() {
         (t.flags, t.ack),
         (ngfxe_ipnet::wire::flag::SYN | ngfxe_ipnet::wire::flag::ACK, 8)
     );
+}
+
+/// An answer that comes to the network between its final PACKET UPLINK ACK/NACK and the handset's PACKET CONTROL
+/// ACKNOWLEDGEMENT, 26 times over the 102 frames of a paging cycle. In CS-4 the CCCH assigns its downlink TBF only once
+/// the handset has answered and is back on the CCCH (`BACK_FRAMES`), in the first paging block after that. In CS-1 some
+/// assignments go out before the answer, unheard, as in the runs recorded in it.
+#[test]
+fn an_answer_after_the_last_block_waits_until_the_handset_is_back() {
+    let after = |cs: Cs| -> Vec<i64> {
+        let mut after = Vec::new();
+        for phase in 0..26 {
+            let mut ms = Ms::new();
+            ms.n.pdch_cs = cs;
+            let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+            ms.send_one_phase(&f);
+            ms.listen_out();
+            ms.frames.clear();
+            for _ in 0..4 * phase {
+                let _ = ms.frame(false, None);
+            }
+            // a GMM STATUS, which has no answer, up to the network's final ack
+            ms.access();
+            let f = ms.llc(llc::SAPI_GMM, &[0x08, 0x20, 0x6F]);
+            for b in Ms::ul_blocks(&f, Some(0xC000_0001)) {
+                let _ = ms.pdch(Some(&b));
+            }
+            while !ms.n.gprs.ul.fin {
+                let _ = ms.pdch(None);
+            }
+            assert!(ms.n.gprs.ul.active, "its answer to come");
+            // now a frame for the handset
+            let g = &mut ms.n.gprs;
+            g.dlq[0][..40].fill(0x55);
+            (g.dlq_len[0], g.dlq_n) = (40, 1);
+            // both channels as the network sends them, the handset's answer in the block polled
+            let polled = g.poll_fn;
+            let mut sent = None;
+            while sent.is_none() {
+                let end = tdma::fn_add(ms.fn_, 1);
+                if let (tdma::Mf51Slot::Ccch, blk, 3) = tdma::mf51_v_slot(end) {
+                    let b = ms.block(UmChan::Ccch, 0, blk, tdma::fn_add(end, -3));
+                    let mut l2 = [0u8; 23];
+                    if ms.n.dl(&mut ms.fx, &b, &mut l2) && l2[2] == 0x3F && l2[3] >> 4 == 3 {
+                        sent = Some(b.frame);
+                    }
+                }
+                let due = tdma::pdch_block_end(end).is_some_and(|b| b.1 == polled);
+                let _ = ms.frame(true, due.then_some(&PCA));
+            }
+            // frames from the polled block to the assignment, below 0 before it
+            after.push(i64::from(sent.unwrap()) - i64::from(polled));
+        }
+        after
+    };
+    let (cs1, cs4) = (after(Cs::Cs1), after(Cs::Cs4));
+    let back = i64::from(ngfxe_vnet::gprs::dlassign::BACK_FRAMES);
+    assert!(cs4.iter().all(|a| (back..back + 102).contains(a)), "CS-4: {cs4:?}");
+    assert!(cs1.iter().any(|&a| a < 0), "CS-1: {cs1:?}");
 }
 
 /// The handset's TCP SYN to the operator's site, as an SN-UNITDATA PDU (N-PDU `npdu`).
