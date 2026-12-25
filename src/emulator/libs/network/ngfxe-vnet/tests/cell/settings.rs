@@ -491,6 +491,116 @@ fn test_the_welcome_is_what_the_phone_takes() {
     );
 }
 
+/// A phone that has had the operator's settings ([`VnetCell::settings`] off) gets none by itself, however long it waits.
+/// Asked for, they go at once, byte for byte those of the welcome.
+#[test]
+fn a_phone_that_has_had_the_settings_gets_them_only_when_asked_for() {
+    use ngfxe_vnet::ota::{Carry, Handset, Takes, WELCOME_S};
+    let new = VnetCell {
+        gprs: true,
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        ..VnetCell::default()
+    };
+    let h = Handset {
+        takes: Some(Takes::Cp),
+        poc: false,
+    };
+    let mut first = network(new, h);
+    first.register_ms(false, true);
+    let sent = held(&first.n);
+    assert_eq!(sent.len(), 1, "a new phone: one message, by itself");
+
+    let mut t = network(VnetCell { settings: false, ..new }, h);
+    let n_sent = |t: &T| t.n.ota.as_deref().unwrap().n_sent;
+    t.register_ms(false, true);
+    assert_eq!((held(&t.n).len(), n_sent(&t), t.n.sc_retry_at), (0, 0, 0));
+    let late = 4 * WELCOME_S * 26_000_000;
+    let _ = t.n.clock(late);
+    t.n.pump(&mut t.fx, late);
+    assert_eq!((held(&t.n).len(), t.n.page_left), (0, 0), "nothing held, no page");
+    assert!(t.n.carry_to_ms(&mut t.fx, Carry::All));
+    assert_eq!(
+        (held(&t.n), n_sent(&t), t.n.page_left),
+        (sent, 1, PAGE_TRIES),
+        "asked for"
+    );
+}
+
+/// The settings are due to a phone until it has taken them whole, not until they are sent ([`Vnet::settings_due`]): not
+/// registered yet, held for it, one part of two taken, or every part refused. Due again while some it was sent on
+/// request are held. An MMS notification held for it is none of them, a phone without a browser is due none, and a
+/// network without the internet does not say. What it says is what a save holds.
+#[test]
+fn the_settings_are_due_until_the_phone_has_taken_them() {
+    use ngfxe_vnet::ota::{Handset, OtaPart, Takes};
+    let cell = VnetCell {
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        ..VnetCell::default()
+    };
+    let due = |t: &T| t.n.settings_due();
+    assert_eq!(due(&T::fresh(Some(&cell))), Some(true), "new, not registered");
+    let mut t = welcomed(26_000_000_000);
+    assert_eq!(due(&t), Some(true), "held for it");
+    let mut fn_ = t.ms_sms_connect(51 * 43 + 5);
+    let _ = t.ms_sms_one(&mut fn_, 0, None);
+    assert_eq!(t.n.ota.as_deref().unwrap().n_delivered, 1);
+    assert_eq!(due(&t), Some(true), "one part of two taken");
+    let saved = ngfxe_emu_state::save(ngfxe_vnet::ota::state::SECTION.name, t.n.ota.as_deref_mut().unwrap()).unwrap();
+    let _ = t.ms_sms_one(&mut fn_, 1, None);
+    t.ms_sms_release(&mut fn_);
+    assert_eq!(due(&t), Some(false), "taken whole");
+    let mut twin = Vnet::new(&NetConfig::new(
+        VnetCell {
+            settings: false,
+            ..cell
+        },
+        26_000_000,
+    ));
+    assert_eq!(twin.settings_due(), Some(false), "a phone that has had them");
+    ngfxe_emu_state::load(
+        ngfxe_vnet::ota::state::SECTION.name,
+        twin.ota.as_deref_mut().unwrap(),
+        &saved,
+    )
+    .unwrap();
+    assert_eq!(twin.settings_due(), Some(true), "back to a save from before");
+    // on request
+    assert!(t.n.settings_to_ms(&mut t.fx, None));
+    assert_eq!(due(&t), Some(true));
+
+    // refused, every part
+    let mut t = welcomed(26_000_000_000);
+    t.ms_answer_sms(51 * 43 + 5, Some(22));
+    t.ms_answer_sms(51 * 83 + 5, Some(22));
+    let o = t.n.ota.as_deref().unwrap();
+    assert_eq!((o.q_n, o.n_delivered, o.n_refused), (0, 0, 2));
+    assert_eq!(due(&t), Some(true), "none of it taken");
+
+    // an MMS notification held for a phone that has had its settings
+    let push = ngfxe_vnet::mms::push(0, b"\x8C\x82");
+    let mut part = OtaPart {
+        seq: 1,
+        of: 1,
+        len: push.pdu.len() as u8 + 1,
+        ..OtaPart::default()
+    };
+    part.ud[1..=push.pdu.len()].copy_from_slice(&push.pdu);
+    let mut t = T::fresh(Some(&VnetCell {
+        settings: false,
+        ..cell
+    }));
+    let o = t.n.ota.as_deref_mut().unwrap();
+    (o.q[0], o.q_n) = (part, 1);
+    assert_eq!(due(&t), Some(false), "a notification is no setting");
+
+    let nothing = Handset {
+        takes: Some(Takes::Nothing),
+        poc: false,
+    };
+    assert_eq!(due(&network(cell, nothing)), Some(false), "no browser");
+    assert_eq!(due(&T::fresh(None)), None, "no internet");
+}
+
 /// The host's script names settings by what they carry as it names a form (`--settings-in STEP:mms`); an unknown name
 /// gets the network's default form.
 #[test]

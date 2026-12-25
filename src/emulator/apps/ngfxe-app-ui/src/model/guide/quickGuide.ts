@@ -172,8 +172,8 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
           " group has the network call the phone or send it a message.",
         ],
         [
-          "Browsing and multimedia messages need the operator's settings on the phone: the network sends them soon " +
-            "after the phone starts, and ",
+          "Browsing and multimedia messages need the operator's settings on the phone: the network sends them once, " +
+            "soon after a phone's first start, and ",
           ui(SEND.all),
           " sends them again. Save them when the phone shows them.",
         ],

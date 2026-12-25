@@ -80,9 +80,9 @@ export const SEND: Record<SettingsKind, string> = {
 };
 
 /** Under *Enable internet* while it is on: the phone browses only with the operator's settings saved, which the network
- *  sends once the phone is first on the network after it starts (`ngfxe_vnet::ota`), and again on *Send internet
+ *  sends a new phone once, when it is first on the network (`ngfxe_vnet::ota`), and again on *Send internet
  *  settings*. */
-export const INTERNET_SETTINGS_NOTE = `To browse, save the operator's settings on the phone when they arrive after it starts, or use ${SEND.internet}.`;
+export const INTERNET_SETTINGS_NOTE = `To browse, save the operator's settings on the phone when they arrive at its first start, or use ${SEND.internet}.`;
 
 /** Whether a phone with these keys has push to talk: it has where there is a key for it. */
 export function hasPtt(keys: readonly string[]): boolean {

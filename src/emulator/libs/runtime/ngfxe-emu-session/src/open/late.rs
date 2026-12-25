@@ -256,6 +256,7 @@ pub(super) fn cell_of(c: &CellOptions) -> VnetCell {
         start: c.time.start_2000(),
         zone_q: c.time.zone_q,
         dst: c.time.dst,
+        settings: c.settings,
     })
 }
 

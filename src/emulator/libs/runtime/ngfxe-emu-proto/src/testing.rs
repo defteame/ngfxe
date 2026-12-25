@@ -167,6 +167,7 @@ pub fn options(g: &mut G) -> SessionOptions {
             zone_q: g.u() as i8,
             dst: g.u() as u8,
         },
+        settings: g.b(),
     };
     // the push-to-talk service: only with the internet (written as off without it)
     o.net.cell.poc = o.net.cell.internet != Internet::Off && g.b();

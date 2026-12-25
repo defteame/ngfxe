@@ -12,9 +12,9 @@ export { MMS_FROM, PICTURE_MAX };
 export const MMS_IN = "Incoming multimedia message…";
 
 /** Atop *Incoming multimedia message…* while the phone has the network: the phone fetches a message only with the
- *  operator's multimedia settings saved, which the network sends once the phone is first on the network after it starts
+ *  operator's multimedia settings saved, which the network sends a new phone once, when it is first on the network
  *  (`ngfxe_vnet::ota`), and again on *Send multimedia settings*. */
-export const MMS_SETTINGS_NOTE = `The phone fetches it with the operator's multimedia settings: save them when they arrive after it starts, or use ${SEND.mms}.`;
+export const MMS_SETTINGS_NOTE = `The phone fetches it with the operator's multimedia settings: save them when they arrive at its first start, or use ${SEND.mms}.`;
 export const MMS_SENT = "Sent multimedia messages";
 export const MMS_NONE = "None sent yet";
 

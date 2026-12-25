@@ -110,6 +110,11 @@ pub struct VnetCell {
     /// from it where its own setting says so (*Auto-update of date and time*: Off as Nokia's phones left their factory,
     /// On as ngfxe's factory makes them). The run's input.
     pub time: bool,
+    /// The operator sends its settings by itself after the phone first registers (`settings=`, on by default); off for a
+    /// phone that has had them, which then gets them only when asked for ([`crate::Vnet::carry_to_ms`]). Read as the network
+    /// is built, into the mark the section `net.ota` keeps ([`crate::ota::Ota::welcomed`]): the run's input, in no
+    /// section itself.
+    pub settings: bool,
 }
 
 /// The internet option's code in the `net.ota` section's facts: off 0, the operator's 1, the host's 2.
@@ -166,6 +171,7 @@ impl Default for VnetCell {
             zone_q: 0,
             dst: 0,
             time: true,
+            settings: true,
         };
         strcpy(&mut c.name_long, b"ngfxe");
         strcpy(&mut c.name_short, b"ngfxe");

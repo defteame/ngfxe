@@ -600,11 +600,11 @@ fn a_log_with_a_kept_sim_card_is_format_18() {
     }
 }
 
-/// The newest formats (options 8, replay 21), and each fixture's format number.
+/// The newest formats (options 8, replay 22), and each fixture's format number.
 #[test]
-fn the_formats_are_options_6_to_8_and_replay_10_to_21() {
-    assert_eq!((OPTIONS_FORMAT, REPLAY_FORMAT), (8, 21));
-    assert_eq!(Saved::ReplayLog.format(), 21);
+fn the_formats_are_options_6_to_8_and_replay_10_to_22() {
+    assert_eq!((OPTIONS_FORMAT, REPLAY_FORMAT), (8, 22));
+    assert_eq!(Saved::ReplayLog.format(), 22);
     assert_eq!(LOG_20[4..6], 20u16.to_le_bytes(), "the fixture is format 20");
     assert_eq!(LOG_17[4..6], 17u16.to_le_bytes(), "the fixture is format 17");
     assert_eq!(LOG_14[4..6], 14u16.to_le_bytes(), "the fixture is format 14");
@@ -954,6 +954,42 @@ fn a_log_with_the_network_s_time_is_format_21() {
     }
 }
 
+/// A session whose phone gets the operator's settings only when asked for is format 22: format 21's header, then that
+/// they don't come by themselves. It reads back as written, with the time off too. Where they come by themselves the
+/// log is the earlier format's, byte for byte, and format 22 is refused, as no writer makes it.
+#[test]
+fn a_log_of_a_phone_that_has_the_settings_is_format_22() {
+    let (mut header, records) = kept_log();
+    header.options = SessionOptions::default();
+    let timed = encode_replay_header(&header).unwrap();
+    assert_eq!(timed[4..6], 21u16.to_le_bytes());
+    for time in [NetTime::default(), NetTime::BEFORE] {
+        header.options.net.cell.time = time;
+        header.options.net.cell.settings = false;
+        let log = log_of(&header, &records);
+        assert_eq!(log[4..6], 22u16.to_le_bytes());
+        assert_eq!(
+            decode_replay(&log).expect("format 22 reads"),
+            (header.clone(), records.clone())
+        );
+    }
+    header.options.net.cell.time = NetTime::default();
+    let head = encode_replay_header(&header).unwrap();
+    assert_eq!(
+        head[6..],
+        [&timed[6..], &[0]].concat(),
+        "format 21's header and one octet"
+    );
+    assert_eq!(decode_replay(&head[..head.len() - 1]), Err(ProtoError::Decode));
+    let mut forged = head;
+    *forged.last_mut().unwrap() = 1;
+    assert_eq!(decode_replay(&forged), Err(ProtoError::Decode));
+    // the earlier formats ran with the settings sent by themselves
+    for fixture in [LOG_10, LOG_11, LOG_12, LOG_14, LOG_15, LOG_16, LOG_17, LOG_20] {
+        assert!(decode_replay(fixture).unwrap().0.options.net.cell.settings);
+    }
+}
+
 /// A streaming session with the network's time is format 21 and reads back with both; without the time it is format 20,
 /// [`LOG_20`]'s bytes, as before.
 #[test]
@@ -1180,7 +1216,7 @@ fn a_format_10_replay_log_reads_and_writes_byte_for_byte() {
     assert_eq!(log_of(&header, &records)[4..6], 15u16.to_le_bytes());
 }
 
-/// Every other format is refused by its number, naming the file: 0 to 9 (no release wrote them) and any past 20. Only
+/// Every other format is refused by its number, naming the file: 0 to 9 (no release wrote them) and any past 22. Only
 /// the number is judged: the bytes after it are a valid format 10 log.
 #[test]
 fn every_other_format_is_refused_by_its_number() {
@@ -1199,18 +1235,18 @@ fn every_other_format_is_refused_by_its_number() {
     }
 }
 
-/// Refuse a log by its format number, just as a reader of formats 10 to 20 refuses format 21.
+/// Refuse a log by its format number, just as a reader of formats 10 to 21 refuses format 22.
 #[test]
 fn a_refusal_says_why() {
     let say = |s, n| ProtoError::Format(s, n).to_string();
     assert_eq!(
         say(Saved::ReplayLog, 9),
         "the replay log is of format 9, from before the first release; this build reads formats \
-         10 to 21"
+         10 to 22"
     );
     assert_eq!(
-        say(Saved::ReplayLog, 22),
-        "the replay log is of format 22, a newer build's; this build reads formats 10 to 21"
+        say(Saved::ReplayLog, 23),
+        "the replay log is of format 23, a newer build's; this build reads formats 10 to 22"
     );
 }
 

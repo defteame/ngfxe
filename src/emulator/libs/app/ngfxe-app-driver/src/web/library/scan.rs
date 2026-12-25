@@ -36,6 +36,7 @@ pub(in crate::web) async fn put_with(store: &Store, dir: &PhoneDir, with: &[jour
     for (rel, bytes) in with {
         // the journal names the files a kept state has, and no others
         let known = format!("{}/{rel}", dir.path) == dir.rtc()
+            || rel == kept::FILE
             || rel
                 .strip_prefix("media/")
                 .is_some_and(ngfxe_app_model::folder::beside_die);

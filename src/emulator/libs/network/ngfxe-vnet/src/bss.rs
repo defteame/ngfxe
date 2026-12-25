@@ -581,8 +581,14 @@ impl Vnet {
             sub: Subscriber::default(),
             call: Call::NONE,
             gprs: Box::default(),
-            ota: (cell.internet != Internet::Off)
-                .then(|| Box::new(crate::ota::Ota::new(cell.internet, crate::ota::FORMAT, c.handset))),
+            ota: (cell.internet != Internet::Off).then(|| {
+                Box::new(crate::ota::Ota::new(
+                    cell.internet,
+                    crate::ota::FORMAT,
+                    c.handset,
+                    cell.settings,
+                ))
+            }),
             user_plane,
             mt: [HeldSms::default(); SMS_Q],
             mt_n: 0,

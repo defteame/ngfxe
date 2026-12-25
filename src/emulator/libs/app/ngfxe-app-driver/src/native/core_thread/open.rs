@@ -389,7 +389,7 @@ impl Core {
             Ok(p) => {
                 // its kept state is written under its machine's behaviour from now on (the web core's rule)
                 if o.keep_state {
-                    let _ = write_atomic(&dir.path.join(kept::FILE), kept::text(p.behaviour()).as_bytes());
+                    let _ = write_atomic(&dir.path.join(kept::FILE), p.kept_record().as_bytes());
                     self.behaviours.remove(&dir.slug());
                 }
                 // when it was last started: its record, made without a name (named from its firmware) for a phone

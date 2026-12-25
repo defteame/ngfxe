@@ -200,7 +200,8 @@ pub const NET_HOST_MAX: usize = 16;
 /// `InternetWire`): an option set that uses none of them keeps format 6's bytes. [`CellOptions::stream`] follows the
 /// cell in format 8 alone (`CellWire8`); a log without the streaming server keeps format 7 or 6
 /// ([`crate::encode_replay_header`]). [`CellOptions::time`] follows the header in replay format 21; a log of an earlier
-/// format ran with the time off ([`NetTime::BEFORE`]).
+/// format ran with the time off ([`NetTime::BEFORE`]). [`CellOptions::settings`] follows the time in replay format 22,
+/// written only where it is off.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "CellWire8", into = "CellWire8")]
 pub struct CellOptions {
@@ -252,6 +253,10 @@ pub struct CellOptions {
     pub stream: bool,
     /// `time=`, `clock=`, `zone=`, `dst=`: the network's time, which MM INFORMATION carries after each registration.
     pub time: NetTime,
+    /// `settings=on` (the default) or `off`: the operator sends the phone its settings by itself after it first
+    /// registers. Off for a phone that has had them, as the apps start one from its kept memory: they come only when
+    /// asked for. Nothing without the internet.
+    pub settings: bool,
 }
 
 /// The network's time (`--net time= clock= zone= dst=`): whether MM INFORMATION carries it after each registration, when
@@ -376,6 +381,7 @@ impl Default for CellOptions {
             relay: false,
             stream: false,
             time: NetTime::default(),
+            settings: true,
         }
     }
 }

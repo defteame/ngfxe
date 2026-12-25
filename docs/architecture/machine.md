@@ -278,19 +278,20 @@ in the bytes a file holds. A full ring writes the next over its oldest, once the
 
 ### Options and replay logs
 
-The replay log (magic `NGRL`, `REPLAY_FORMAT` 21, formats 10 to 21 are read) opens with a header in
+The replay log (magic `NGRL`, `REPLAY_FORMAT` 22, formats 10 to 22 are read) opens with a header in
 [postcard](https://github.com/jamesmunns/postcard) (a compact binary encoding of Rust data). The header pins the
 options (`SessionOptions`), the SHA-256 of each start medium and host blob, the real-time clock's state and the
 behaviour number.
 
 Commands are keyed by `(epoch, step)`. A snapshot load adds one to the epoch. Log format 10 uses options format
-6, formats 11 to 19 use 7 and formats 20 and 21 use 8 (`OPTIONS_FORMAT`). Format 19 adds records for the dedicated
+6, formats 11 to 19 use 7 and formats 20 to 22 use 8 (`OPTIONS_FORMAT`). Format 19 adds records for the dedicated
 headset jack. Format 20 adds the streaming server option and stores the headset flag after the header, before
 the records. Format 21 adds the network's time after the headset flag (`NetTime`: whether MM INFORMATION carries it,
 the clock it starts from, its zone and daylight saving); a log of an earlier format ran without it. In the apps that is
 the computer's clock and time zone as the phone started, so a replay log, and a phone instance exported with its
-history, tells when and in which time zone each session ran. The writer chooses the oldest format that holds the
-session.
+history, tells when and in which time zone each session ran. Format 22 adds, after the time, that the operator doesn't
+send its settings by itself (`CellOptions::settings`): so the apps start a phone that has had them. The writer chooses
+the oldest format that holds the session.
 
 `ngfxe run --replay LOG` reproduces an interactive session exactly. Its RTC starts from the state the header pins: the
 `--rtc` file the options name, which a kept phone keeps on after the session, is neither read nor written, and `--rtc`

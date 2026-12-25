@@ -552,7 +552,7 @@ pub(in crate::web) async fn power_on(
         refuse(w, vec![GONE.to_owned()]);
         return;
     };
-    // the card and the clock a full storage left in the journal: newer than the folder's
+    // the card, the clock and the state's record a full storage left in the journal: newer than the folder's
     let newer: Vec<(String, Vec<u8>)> = journal
         .iter()
         .flat_map(|j| &j.with)
@@ -569,7 +569,7 @@ pub(in crate::web) async fn power_on(
     // and does not read is no new card (a phone with no card in it never writes the file)
     let newer_card = journal
         .as_ref()
-        .is_some_and(|j| j.with.iter().any(|(rel, _)| rel != "rtc.txt"));
+        .is_some_and(|j| j.with.iter().any(|(rel, _)| rel.starts_with("media/")));
     let sim = (o.sim != SimChoice::None && !newer_card).then_some(&crate::kept::SIM_CARD);
     for own in sim
         .into_iter()
@@ -598,6 +598,11 @@ pub(in crate::web) async fn power_on(
         refuse(w, vec![crate::kept::MEMORY_UNREAD.to_owned()]);
         return;
     }
+    let record = format!("{}/{}", dir.path, kept::FILE);
+    let record = match newer.iter().find(|(p, _)| *p == record) {
+        Some((_, b)) => Some(b.clone()),
+        None => store.read(&record).await.ok().flatten(),
+    };
     let place = plan::Place {
         image: &img_path,
         slug: dir.slug(),
@@ -605,6 +610,7 @@ pub(in crate::web) async fn power_on(
         rtc: &rtc,
         has_die: matches!(kept, KeptDie::Die(_)),
         empty_die: kept == KeptDie::Empty,
+        settings_due: kept::settings_due(record.and_then(|b| String::from_utf8(b).ok()).as_deref()),
     };
     let planned = plan::plan(&img, &o, &place, |p| {
         (p == o.camera_file && camera_ok) || (p == o.mic_file.as_str() && mic_ok)
@@ -938,10 +944,7 @@ pub(in crate::web) async fn power_on(
             // its kept state is written under its machine's behaviour from now on (`crate::kept`)
             if o.keep_state {
                 let _ = store
-                    .write(
-                        &format!("{}/{}", dir.path, kept::FILE),
-                        kept::text(p.behaviour()).as_bytes(),
-                    )
+                    .write(&format!("{}/{}", dir.path, kept::FILE), p.kept_record().as_bytes())
                     .await;
             }
             // when it was last started: its record, made without a name (named from its firmware) for a phone without

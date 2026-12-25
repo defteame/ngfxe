@@ -1434,6 +1434,23 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the operator's settings, which the internet needs, come to a new phone by themselves once, however its first start
+    // ends, and again when asked for (operator_settings): the first phone of each form they go in, four starts each
+    Row::new(
+        "operator-settings",
+        "the operator's settings reach a phone by themselves once, and when asked for (operator_settings)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["operator_settings"],
+            args: &["--ignored"],
+            threads: Threads::Quota,
+            envs: &[],
+            harness: Harness::Mimic,
+            needs: Needs::Die,
+        }),
+    )
+    .of("upp"),
     // the A/B (super::ab): the default tier's, and its long twin with the snapshot plans
     Row::new(
         "parity-ab",
@@ -2389,6 +2406,29 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // operator-settings for the families with a feature of their own: the first phone of each form the settings go in
+    Row::new(
+        "features-operator-settings",
+        "the operator's settings reach a phone of the tiku and wd2 families by themselves once, and when asked for \
+         (operator_settings)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku,wd2",
+                "--test",
+                "operator_settings",
+                "--locked",
+            ],
+            "the operator's settings no longer come to a new phone, come again at a later start, are lost when the phone \
+             is switched off before they arrive, or do not come when they are asked for",
+        ),
+    ),
     // the wd2 family's internet row in its other settings (features-wd2-internet has the first): the content as served,
     // and direct connections off
     Row::new(

@@ -67,6 +67,19 @@ impl Session {
         self.assembled.machine.nodes().iter().find_map(AnyNode::network)
     }
 
+    /// Whether the phone has yet to get the operator's settings, so the network should send them by itself the next time
+    /// it runs (`CellOptions::settings`). With no internet to set up it is what the session started with: nothing was
+    /// sent.
+    #[must_use]
+    pub fn settings_due(&self) -> bool {
+        self.assembled
+            .machine
+            .nodes()
+            .iter()
+            .find_map(AnyNode::settings_due)
+            .unwrap_or(self.options.net.cell.settings)
+    }
+
     /// The phone's sound streams, each with its name and format, in the order the session renders them.
     #[must_use]
     pub fn sounds(&self) -> Vec<SoundStream> {

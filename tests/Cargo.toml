@@ -290,6 +290,10 @@ harness = false             # the 7610 registers on the built-in network
 required-features = ["wd2"]
 
 [[test]]
+name = "operator_settings"
+harness = false            # --ignored: the operator's settings reach a phone by themselves once, and when asked for
+
+[[test]]
 name = "wd2_internet"
 harness = false             # the 7610 and the 6600 open a page through the operator's gateway
 required-features = ["wd2"]

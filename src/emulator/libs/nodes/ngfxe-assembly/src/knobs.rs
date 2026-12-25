@@ -73,6 +73,8 @@ pub struct CellFields<'a> {
     pub zone_q: i8,
     /// `dst`: the hours of daylight saving the zone holds.
     pub dst: u8,
+    /// `settings`: the operator sends its settings by itself after the phone first registers (needs `internet`).
+    pub settings: bool,
 }
 
 /// The default cell with `--net`'s keys applied. Names are copied over the default's bytes as `strcpy` would: a name
@@ -99,6 +101,7 @@ pub fn vnet_cell(f: &CellFields<'_>) -> VnetCell {
         time: f.time,
         zone_q: f.zone_q,
         dst: f.dst,
+        settings: f.settings,
         ..VnetCell::default()
     };
     if let Some(s) = f.start {
@@ -177,6 +180,7 @@ mod air_tests {
                 poc: d.poc,
                 relay: d.relay,
                 stream: d.stream,
+                settings: d.settings,
                 time: d.time,
                 start: None,
                 zone_q: d.zone_q,

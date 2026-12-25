@@ -138,6 +138,7 @@ fn cell(r: &mut Rng) -> CellOptions {
     }
     c.time.zone_q = r.range(0, 104) as i8 - 48;
     c.time.dst = r.below(3) as u8;
+    c.settings = r.chance(70);
     c
 }
 

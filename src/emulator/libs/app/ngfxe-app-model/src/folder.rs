@@ -14,7 +14,7 @@
 //! | `options.toml` | the options it runs with ([`crate::options`]) |
 //! | `image.stamp` | the source image's path, size, SHA-256 and factory stamp ([`ImageStamp`]) |
 //! | `prebuilt.tsv` | the files that came with the phone, made from its flash image as the phone is made ([`PREBUILT_FILE`]) |
-//! | `machine.txt` | the machine behaviour its state was last written under ([`MACHINE_FILE`], `ngfxe_app_shell::kept`) |
+//! | `machine.txt` | the machine behaviour its state was last written under, and whether the operator's settings have yet to reach it ([`MACHINE_FILE`], `ngfxe_app_shell::kept`) |
 //! | `snapshots/` | `snap-YYYYMMDD-HHMMSS.snap`, the window's saves (`--snapshot-in` files); in LLE mode `snap-lle-…` and the rewind ring's `rewind-lle-<step>.snap` (each restores in its own mode) |
 //! | `screenshots/` | `window-….png` (the whole window) and `screen-….png` (the screen alone, exact) |
 //! | `replays/<n>/` | each logged session's replay log (`session.ngrl`, [`REPLAY_LOG`]) and its start media (`start.nor`, [`START_DIE`]: the die it opened from, where it kept a copy, with `start.sim` beside it), each copy a gzip member beside its name (`start.nor.gz`: [`GZ`]) with the die's hash (`start.hash`, [`START_HASH`]); the newest [`REPLAYS_KEPT`] kept, and any older a kept snapshot restores onto |
@@ -169,7 +169,7 @@ pub const RECORD_FILE: &str = "phone.toml";
 /// The files that came with the phone, by path, length and checksum: which of its files are pre-built. Written as the
 /// phone is made, from its flash image, so it lasts when the image goes.
 pub const PREBUILT_FILE: &str = "prebuilt.tsv";
-/// The machine behaviour its kept state was last written under.
+/// The machine behaviour its kept state was last written under, and whether the operator's settings have yet to reach it.
 pub const MACHINE_FILE: &str = "machine.txt";
 /// What follows a snapshot's file name in the name of the file that holds the name the person gave it
 /// (`snapshots/snap-….snap.name`).

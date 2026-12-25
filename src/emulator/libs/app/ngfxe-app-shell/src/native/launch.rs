@@ -62,6 +62,11 @@ pub fn plan(img: &PhoneImage, o: &PhoneOptions, dir: &PhoneDir) -> Result<Launch
             rtc: &rtc.display().to_string(),
             has_die: dir.has_die(),
             empty_die: dir.die_is_empty(),
+            settings_due: crate::kept::settings_due(
+                std::fs::read_to_string(dir.path.join(crate::kept::FILE))
+                    .ok()
+                    .as_deref(),
+            ),
         },
         |p| Path::new(p).is_file(),
     )?;

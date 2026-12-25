@@ -41,6 +41,9 @@ pub struct Place<'a> {
     /// The folder's die is an empty file (from a start or save cut short): no memory, so the phone starts from its
     /// image again, as a phone that never ran, and says so ([`plan`]'s notes).
     pub empty_die: bool,
+    /// The phone was switched off or closed before the operator's settings reached it, as its folder says
+    /// ([`crate::kept::settings_due`]).
+    pub settings_due: bool,
 }
 
 /// What a phone whose kept die was an empty file is told when it starts ([`Place::empty_die`]).
@@ -158,6 +161,10 @@ pub fn plan(
         });
     }
     o.apply(&mut options, traits);
+    // the operator's settings come by themselves once, to a new phone: one that has run before is sent them only while
+    // they have yet to reach it, and when asked for (Send all settings). A snapshot restored over it says for itself
+    // whether they have (the network's section `net.ota`)
+    options.net.cell.settings = !from_kept_die || place.settings_due;
     let plugs = img
         .machine
         .as_ref()
@@ -443,6 +450,7 @@ pub(crate) mod tests {
         rtc: "phones/ab-12-0100-ff/rtc.txt",
         has_die: false,
         empty_die: false,
+        settings_due: false,
     };
 
     #[test]
@@ -476,6 +484,40 @@ pub(crate) mod tests {
             ("images/a.fls", true, false, false)
         );
         assert!(p.options.rtc.file.is_none() && p.options.keep.is_none());
+    }
+
+    /// The operator's settings come by themselves to a new phone, and to one closed before they reached it; not to one that
+    /// has had them, whatever its image and with the network off too.
+    #[test]
+    fn the_operator_s_settings_come_by_themselves_until_a_phone_has_had_them() {
+        let kept = Place { has_die: true, ..PLACE };
+        let sent = |place: &Place<'_>, keep_state: bool, network: bool| {
+            let o = PhoneOptions {
+                keep_state,
+                network,
+                ..PhoneOptions::default()
+            };
+            let p = plan(&image(true), &o, place, |_| false).unwrap();
+            p.options.net.cell.settings
+        };
+        for network in [true, false] {
+            assert!(sent(&PLACE, true, network), "a new phone, and one reset");
+            assert!(
+                !sent(&kept, true, network),
+                "one that has had them, or was kept by an older ngfxe"
+            );
+            let due = Place {
+                settings_due: true,
+                ..kept
+            };
+            assert!(sent(&due, true, network), "closed before they reached it");
+            assert!(sent(&kept, false, network), "nothing kept: new at each start");
+        }
+        let empty = Place {
+            empty_die: true,
+            ..PLACE
+        };
+        assert!(sent(&empty, true, true), "its memory lost: new again");
     }
 
     #[test]

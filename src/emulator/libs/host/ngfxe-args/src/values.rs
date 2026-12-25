@@ -277,6 +277,19 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
                 _ => false,
             };
         }
+        "settings" => {
+            return match v {
+                "on" => {
+                    c.settings = true;
+                    true
+                }
+                "off" => {
+                    c.settings = false;
+                    true
+                }
+                _ => false,
+            };
+        }
         "time" => {
             return match v {
                 "on" => {
@@ -890,6 +903,20 @@ mod tests {
         assert!(net_cell(&mut c, "stream=off"));
         assert!(!c.stream);
         for bad in ["stream=1", "stream=", "stream=On", "stream=yes"] {
+            assert!(!net_cell(&mut c, bad), "{bad}");
+        }
+    }
+
+    /// The operator's settings by themselves: on by default, off for a phone that has them; no other word.
+    #[test]
+    fn net_cell_takes_the_operator_s_settings_off_and_on() {
+        let mut c = CellOptions::default();
+        assert!(c.settings);
+        assert!(net_cell(&mut c, "gprs=1,internet=operator,settings=off"));
+        assert!(!c.settings);
+        assert!(net_cell(&mut c, "settings=on"));
+        assert!(c.settings);
+        for bad in ["settings=", "settings=1", "settings=Off"] {
             assert!(!net_cell(&mut c, bad), "{bad}");
         }
     }

@@ -1227,6 +1227,7 @@ phone-media default upp
 nor-dump default
 internet default upp
 features-wd2-internet default wd2
+operator-settings default upp
 parity-ab default-only
 parity-ab-long long-twin
 replay-trial default upp
@@ -1294,6 +1295,7 @@ lle-ladder long upp
 lle-gprs long upp
 features-wd2-liveness long wd2
 features-wd2-network long wd2
+features-operator-settings long
 features-wd2-internet-long long wd2
 features-wd2-alarm long wd2
 features-wd2-clock long wd2

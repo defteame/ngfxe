@@ -229,8 +229,12 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
   up to 11 characters (letters, digits, spaces and signs such as - & @), as a bank's or an operator's does; a call comes
   from a number.
 
-Browsing and multimedia messages need the operator's settings. The network sends them about 15 seconds after the
-phone first registers. Save them when the phone shows them. To send them again, choose *Send all settings*.
+Browsing and multimedia messages need the operator's settings. The network sends them to a new phone once, about 15
+seconds after it first registers. Save them when the phone shows them. If the phone is switched off before they arrive,
+or its network is off, they come at a later start. Once they have arrived, they don't come by themselves again: to get
+them again, choose *Send all settings* in the *Phone* menu. That is also the way for a phone kept from an earlier
+version. A phone reset to its factory state gets them as a new one does, and so does one started from a snapshot from
+before they arrived.
 
 A text message the phone receives goes to its SIM card first. The card is kept with the phone between starts, with
 its contacts and messages. *Reset to factory state…*, in the phone's ⋯ menu on Home, puts a new one in.

@@ -451,6 +451,9 @@ fn the_native_core_runs_a_phone_from_the_protocol_over_the_desktops_folders() {
         assert!(f.join(file).is_file(), "{file} in {}", f.display());
     }
     assert!(std::fs::read_to_string(f.join("session.log")).unwrap().lines().count() > 1);
+    // closed after six seconds of its time, before the operator's settings reached it: its next start is to send them
+    let record = std::fs::read_to_string(f.join("machine.txt")).unwrap();
+    assert!(ngfxe_app_shell::kept::settings_due(Some(&record)), "{record}");
     let snaps: Vec<_> = std::fs::read_dir(f.join("snapshots"))
         .unwrap()
         .flatten()

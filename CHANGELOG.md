@@ -27,6 +27,8 @@ ngfxe builds its flash image from Nokia's package.
   many could not be read, and *Calendar* ends with "The phone didn't answer".
 - Now and then an answer of the phone over the cable was lost, and *Phone content* said "The phone didn't answer".
 - *Start again* works after the emulator has failed; the page no longer has to be loaded anew.
+- The operator's internet and multimedia settings arrive once, when a phone first starts, and no longer at every start.
+  *Send all settings* in the *Phone* menu sends them again.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.

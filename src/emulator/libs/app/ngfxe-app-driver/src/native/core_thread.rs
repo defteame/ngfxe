@@ -1383,7 +1383,7 @@ mod tests {
         };
         write_atomic(&log.join("session.ngrl"), &encode_replay_header(&header).unwrap()).unwrap();
         assert_eq!(other_behaviour(&dir, 4), Some(kept::UNRECORDED));
-        write_atomic(&dir.path.join(kept::FILE), kept::text(3).as_bytes()).unwrap();
+        write_atomic(&dir.path.join(kept::FILE), kept::text(3, false).as_bytes()).unwrap();
         assert_eq!(other_behaviour(&dir, 4), Some(3), "an older ngfxe's");
         assert_eq!(other_behaviour(&dir, 3), None, "this core's own");
     }

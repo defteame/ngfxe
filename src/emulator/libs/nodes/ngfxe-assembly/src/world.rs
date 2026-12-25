@@ -18,7 +18,8 @@
 //! | the MMSC: messages in and out, the echo | [`World::mms_in`], [`World::mms_sent`], [`World::mms_echo`] |
 //! | a suite offered over the air | [`World::ota_offer`] |
 //!
-//! The network as a person sees it (the cell, the registration, the call) is [`AnyNode::network`].
+//! The network as a person sees it (the cell, the registration, the call) is [`AnyNode::network`]; whether the phone has
+//! yet to get the operator's settings is [`AnyNode::settings_due`].
 //!
 //! The pump prints its lines (`NET …`, `VNET …`) into the node's own stream, through the effects the node lends with
 //! its network.
@@ -289,58 +290,56 @@ impl AnyNode {
         }
     }
 
-    /// The network as a person sees it on this node's radio: the cell, the registration, the signal, the call. `None`
-    /// on a node whose network the assembly did not build.
-    #[must_use]
-    pub fn network(&self) -> Option<Network> {
+    /// The network the assembly built on this node's radio, and whether its cell is on the air; `None` on a node whose
+    /// network it did not build.
+    fn bound(&self) -> Option<(&Vnet, bool)> {
         match self {
             #[cfg(feature = "node-upp")]
             AnyNode::Upp(n) => {
                 let port = n.network();
                 let on = port.on_air();
                 let net: &dyn Any = port;
-                let s = net.downcast_ref::<Vnet>()?.status();
-                Some(Network {
-                    cell: on,
-                    registered: s.registered,
-                    rx_dbm: s.rxlev_dbm,
-                    name: String::from_utf8_lossy(s.name).into_owned(),
-                    call: s.call.into(),
-                    peer: String::from_utf8_lossy(s.peer).into_owned(),
-                })
+                net.downcast_ref::<Vnet>().map(|net| (net, on))
             }
             #[cfg(feature = "node-tiku")]
             AnyNode::Tiku(n) => {
                 let port = n.network();
                 let on = port.on_air();
                 let net: &dyn Any = port;
-                let s = net.downcast_ref::<Vnet>()?.status();
-                Some(Network {
-                    cell: on,
-                    registered: s.registered,
-                    rx_dbm: s.rxlev_dbm,
-                    name: String::from_utf8_lossy(s.name).into_owned(),
-                    call: s.call.into(),
-                    peer: String::from_utf8_lossy(s.peer).into_owned(),
-                })
+                net.downcast_ref::<Vnet>().map(|net| (net, on))
             }
             #[cfg(feature = "node-wd2")]
             AnyNode::Wd2(n) => {
                 let port = n.network();
                 let on = port.on_air();
                 let net: &dyn Any = port;
-                let s = net.downcast_ref::<Vnet>()?.status();
-                Some(Network {
-                    cell: on,
-                    registered: s.registered,
-                    rx_dbm: s.rxlev_dbm,
-                    name: String::from_utf8_lossy(s.name).into_owned(),
-                    call: s.call.into(),
-                    peer: String::from_utf8_lossy(s.peer).into_owned(),
-                })
+                net.downcast_ref::<Vnet>().map(|net| (net, on))
             }
             #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
             AnyNode::None(never) => match *never {},
         }
+    }
+
+    /// The network as a person sees it on this node's radio: the cell, the registration, the signal, the call. `None`
+    /// on a node whose network the assembly did not build.
+    #[must_use]
+    pub fn network(&self) -> Option<Network> {
+        let (net, on) = self.bound()?;
+        let s = net.status();
+        Some(Network {
+            cell: on,
+            registered: s.registered,
+            rx_dbm: s.rxlev_dbm,
+            name: String::from_utf8_lossy(s.name).into_owned(),
+            call: s.call.into(),
+            peer: String::from_utf8_lossy(s.peer).into_owned(),
+        })
+    }
+
+    /// Whether the phone on this node has yet to get the operator's settings (`Vnet::settings_due`); `None` where there
+    /// is no internet to set up.
+    #[must_use]
+    pub fn settings_due(&self) -> Option<bool> {
+        self.bound()?.0.settings_due()
     }
 }

@@ -492,6 +492,9 @@ fn cell_spec(c: &CellOptions) -> Result<Option<String>, Inexpressible> {
     if c.content != d.content {
         kv.push(format!("content={}", c.content.name()));
     }
+    if c.settings != d.settings {
+        kv.push(format!("settings={}", if c.settings { "on" } else { "off" }));
+    }
     let (t, dt) = (&c.time, &d.time);
     if t.on != dt.on {
         kv.push(format!("time={}", if t.on { "on" } else { "off" }));

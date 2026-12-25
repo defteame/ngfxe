@@ -5,8 +5,9 @@
 //! - **the operator's settings**: internet settings (GPRS access point, gateway, home page), MMS settings and the
 //!   push-to-talk client's, as provisioning documents the phone offers to save. With the internet option on
 //!   (`--net internet=`) the operator queues all the settings the phone takes at its first registration and sends
-//!   them [`WELCOME_S`] later, and settings on request ([`Vnet::settings_to_ms`] in a named form,
-//!   [`Vnet::carry_to_ms`] in the form the phone takes);
+//!   them [`WELCOME_S`] later (not to a phone that has had them, [`VnetCell::settings`] off), and settings on request
+//!   ([`Vnet::settings_to_ms`] in a named form, [`Vnet::carry_to_ms`] in the form the phone takes);
+//!   [`Vnet::settings_due`] says whether the phone has had them;
 //! - **the MMSC's notifications** (`m-notification-ind`, [`crate::mms`]), to the client-provisioning push port.
 //!
 //! **The phone's form** ([`Handset`], from the build's descriptor) is what the operator knows of the phone's type, as
@@ -429,7 +430,7 @@ pub struct Ota {
     pub reference: u8,
     /// The next push's transaction id.
     pub tid: u8,
-    /// The settings after the phone first registered are queued.
+    /// The settings after the phone first registered are queued, or the phone has had them ([`VnetCell::settings`] off).
     pub welcomed: bool,
     /// Settings messages queued.
     pub n_sent: u32,
@@ -481,9 +482,10 @@ impl Ota {
         OTA_Q.saturating_sub(self.q_n as usize)
     }
 
-    /// The service of a network with `internet` on, sending `format`, to `handset`.
+    /// The service of a network with `internet` on, sending `format`, to `handset`; `by_itself` after its first
+    /// registration, or only when asked for.
     #[must_use]
-    pub fn new(internet: Internet, format: SettingsFormat, handset: Handset) -> Ota {
+    pub fn new(internet: Internet, format: SettingsFormat, handset: Handset, by_itself: bool) -> Ota {
         Ota {
             internet,
             format,
@@ -493,11 +495,18 @@ impl Ota {
             in_flight: -1,
             reference: 0,
             tid: 0,
-            welcomed: false,
+            welcomed: !by_itself,
             n_sent: 0,
             n_delivered: 0,
             n_refused: 0,
         }
+    }
+
+    /// Whether a part of a settings message is held (an MMS notification is none).
+    fn holds_settings(&self) -> bool {
+        self.q[..(self.q_n as usize).min(OTA_Q)]
+            .iter()
+            .any(|p| !crate::mms::is_notification(&p.ud[..usize::from(p.len)]))
     }
 
     /// Drops the head part and clears the freed slot, so the section saves only what is held.
@@ -620,6 +629,16 @@ impl Vnet {
         if self.page_left == 0 {
             self.page(fx);
         }
+    }
+
+    /// Whether the phone has yet to get the operator's settings: it has not registered a first time, some of what was
+    /// queued for it is still held, or it took none of it. A phone switched off now is sent them the next time it runs.
+    /// Never for a phone that takes none; `None` without the internet option.
+    #[must_use]
+    pub fn settings_due(&self) -> Option<bool> {
+        let o = self.ota.as_deref()?;
+        let queued = o.n_sent != 0 && o.n_delivered == 0;
+        Some(o.handset.takes != Some(Takes::Nothing) && (!o.welcomed || queued || o.holds_settings()))
     }
 
     /// Whether the service centre holds settings for the phone.

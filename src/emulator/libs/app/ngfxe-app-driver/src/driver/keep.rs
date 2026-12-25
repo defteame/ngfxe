@@ -353,11 +353,11 @@ impl Kept {
 }
 
 impl<E: Opens> Phone<E> {
-    /// The machine-behaviour number of the machine this phone runs (its node kind's): what its kept state is written
-    /// under (`ngfxe_app_shell::kept::FILE`).
+    /// What the phone's folder says of its kept state (`ngfxe_app_shell::kept::FILE`): the machine-behaviour number of the
+    /// machine this phone runs (its node kind's), and whether the phone has yet to get the operator's settings.
     #[must_use]
-    pub fn behaviour(&self) -> u32 {
-        self.s.behaviour()
+    pub fn kept_record(&self) -> String {
+        ngfxe_app_shell::kept::text(self.s.behaviour(), self.s.settings_due())
     }
 
     /// The medium the phone's folder keeps, as the session holds it now (its whole die: [`crate::kept::medium`]): what
@@ -399,8 +399,9 @@ impl<E: Opens> Phone<E> {
         self.kept.unkept.as_ref().and_then(|u| u.since_unix)
     }
 
-    /// What is small and kept with the die, as the session holds it now: the SIM card's contents and the clock at the time
-    /// `unix`, each by its path in storage. Nothing where the state is kept nowhere.
+    /// What is small and kept with the die, as the session holds it now: the SIM card's contents, the clock at the time
+    /// `unix` and what the folder says of the state ([`Phone::kept_record`]), each by its path in storage. Nothing where
+    /// the state is kept nowhere.
     #[must_use]
     pub fn kept_with(&self, unix: i64) -> Vec<(String, Vec<u8>)> {
         let Some((die_path, rtc_path)) = self.kept.paths.as_ref().or(self.kept.wanted.as_ref()) else {
@@ -408,7 +409,8 @@ impl<E: Opens> Phone<E> {
         };
         let cell = ngfxe_hostlink::frontend::inputs::backup_cell(&self.s.rtc());
         let rtc = ngfxe_host::rtc::to_native_text(&ngfxe_host::rtc::format(&cell, unix));
-        let mut with = vec![(rtc_path.clone(), rtc)];
+        let record = format!("{}/{}", self.dir, ngfxe_app_shell::kept::FILE);
+        let mut with = vec![(rtc_path.clone(), rtc), (record, self.kept_record().into_bytes())];
         with.extend(crate::kept::card(&self.s, die_path));
         with
     }
