@@ -37,8 +37,13 @@ pub fn line(steps: u64, on: Transport, u: &Update) -> String {
         ),
         Update::Counted { id, done, total } => format!("PC        step {steps} {on} job {id}: {done} of {total}"),
         Update::Asks { id, what } => match what {
-            Ask::Accept => format!("PC        step {steps} {on} job {id}: the phone may ask to let the PC connect"),
-            Ask::Code(code) => format!("PC        step {steps} {on} job {id}: the phone may ask for the code {code}"),
+            Some(Ask::Accept) => {
+                format!("PC        step {steps} {on} job {id}: the phone may ask to let the PC connect")
+            }
+            Some(Ask::Code(code)) => {
+                format!("PC        step {steps} {on} job {id}: the phone may ask for the code {code}")
+            }
+            None => format!("PC        step {steps} {on} job {id}: the phone goes on"),
         },
         Update::Bluetooth(e) => format!("PC        step {steps} {on}: {e}"),
         // a file's bytes are not for the log

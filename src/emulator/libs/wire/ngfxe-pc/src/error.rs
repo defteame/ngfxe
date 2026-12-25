@@ -24,6 +24,42 @@ pub enum Error {
         /// The phone's response code (`0xC3` Forbidden, `0xC4` Not Found …).
         code: u8,
     },
+    /// Over Bluetooth it did not come to a session with the phone.
+    Bluetooth(Trouble),
+}
+
+/// What stands between the PC and the phone over Bluetooth, as far as the PC can tell.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Trouble {
+    /// No phone answered: its Bluetooth is off, or it does not show itself. The PC cannot tell which.
+    NotFound,
+    /// The phone was there and took no connection.
+    NotTaken,
+    /// The person did not let the PC connect, or nobody answered the phone's question.
+    NotAccepted,
+    /// The code entered on the phone is not the PC's.
+    WrongCode,
+    /// The two are not paired: the phone declined, or nobody entered the code.
+    NotPaired,
+    /// The phone does not have the service.
+    NoService,
+}
+
+impl fmt::Display for Trouble {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Trouble::NotFound => {
+                "no phone answered over Bluetooth: it is off on the phone, or the phone does not show itself"
+            }
+            Trouble::NotTaken => "the phone did not take the connection",
+            Trouble::NotAccepted => "the connection was not accepted on the phone",
+            Trouble::WrongCode => "the code entered on the phone is not the PC's",
+            Trouble::NotPaired => {
+                "the phone and the PC were not paired: the phone declined, or nobody entered the code"
+            }
+            Trouble::NoService => "the phone does not have this service",
+        })
+    }
 }
 
 impl fmt::Display for Error {
@@ -31,6 +67,7 @@ impl fmt::Display for Error {
         match self {
             Error::Timeout(s) | Error::Protocol(s) | Error::Keep(s) => f.write_str(s),
             Error::Closed => f.write_str("the emulator closed the air"),
+            Error::Bluetooth(t) => write!(f, "{t}"),
             Error::Refused { what, code } => write!(f, "OBEX {what}: the phone answered {code:#04x}"),
         }
     }

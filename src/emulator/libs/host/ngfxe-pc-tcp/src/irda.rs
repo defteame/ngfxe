@@ -85,6 +85,8 @@ impl From<ngfxe_pc::irda::Error> for Error {
             ngfxe_pc::irda::Error::Timeout(s) => Error::Timeout(s),
             ngfxe_pc::irda::Error::Closed => Error::Closed,
             ngfxe_pc::irda::Error::Protocol(s) => Error::Protocol(s),
+            // no infrared session says so
+            e @ ngfxe_pc::irda::Error::Bluetooth(_) => Error::Protocol(e.to_string()),
             ngfxe_pc::irda::Error::Keep(s) => Error::Io(io::Error::other(s)),
             ngfxe_pc::irda::Error::Refused { what, code } => Error::Refused(what, code),
         }

@@ -39,8 +39,8 @@ struct Port {
     progress: Option<(u64, u64)>,
     /// Entries done, and how many there are.
     counted: Option<(u64, u64)>,
-    /// What the phone wants of its person.
-    asked: Option<Ask>,
+    /// What the phone wants of its person now; `Some(None)`: nothing any more.
+    asked: Option<Option<Ask>>,
 }
 
 /// What a job waits for that only the person can do, on the phone. The PC does not see the phone's screen: it says so
@@ -164,9 +164,9 @@ impl Io {
         self.0.borrow_mut().counted.take()
     }
 
-    /// What the person is asked for, since the last call.
+    /// What the person is asked for, when that changed since the last call; `Some(None)`: nothing any more.
     #[must_use]
-    pub fn take_asked(&self) -> Option<Ask> {
+    pub fn take_asked(&self) -> Option<Option<Ask>> {
         self.0.borrow_mut().asked.take()
     }
 
@@ -212,8 +212,8 @@ impl Io {
         self.0.borrow_mut().counted = Some((done, total));
     }
 
-    /// The phone waits for its person.
-    pub fn ask(&self, what: Ask) {
+    /// The phone waits for its person; `None`: it goes on.
+    pub fn ask(&self, what: Option<Ask>) {
         self.0.borrow_mut().asked = Some(what);
     }
 

@@ -431,12 +431,12 @@ pub enum Update {
         /// Of how many.
         total: u64,
     },
-    /// The phone waits for its person.
+    /// The phone waits for its person, as far as the PC can tell, or it goes on.
     Asks {
         /// The job.
         id: JobId,
-        /// What the person has to do.
-        what: Ask,
+        /// What the person has to do; `None`: nothing any more.
+        what: Option<Ask>,
     },
     /// Something happened between the phone and the PC over Bluetooth, whether a job runs or not: a link, a pairing, a
     /// file from the phone.

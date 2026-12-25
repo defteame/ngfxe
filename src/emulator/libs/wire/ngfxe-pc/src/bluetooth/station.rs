@@ -210,7 +210,7 @@ pub struct Station {
     ends: Vec<End>,
     next_end: u32,
     keys: u64,
-    /// The outcome of a pairing this side asked for: 0, or the reason it failed.
+    /// The outcome of the last pairing on this link: 0, or the reason it failed.
     pub(super) pairing: Option<u8>,
     records: Vec<Record>,
     events: Vec<Event>,
@@ -683,6 +683,7 @@ impl Station {
             return l.phone == phone;
         }
         self.link = Some(self.link(phone, false, true));
+        self.pairing = None;
         self.page(phone);
         true
     }

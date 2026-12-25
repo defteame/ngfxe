@@ -17,7 +17,7 @@ use serde::Serialize;
 use super::sdp::{self, Answer, Query, Record, Uuid, uuid};
 use super::station::State;
 use super::{Radio, written};
-use crate::error::{Error, repr, timed_out};
+use crate::error::{Error, Trouble, repr, timed_out};
 use crate::files::{FileAnswer, FileStep, Service};
 use crate::io::{Ask, Io, Line, secs};
 use crate::irda::SendResult;
@@ -60,7 +60,7 @@ pub struct Offered {
 ///
 /// # Errors
 ///
-/// [`Error::Timeout`] when none answers.
+/// [`Trouble::NotFound`] when none answers.
 pub async fn find(io: &Io, radio: &Radio, timeout: Duration) -> Result<Found, Error> {
     let phone = search(io, radio, timeout).await?;
     let known = |f: fn(&super::station::Known) -> Option<String>| {
@@ -92,9 +92,7 @@ async fn search(io: &Io, radio: &Radio, timeout: Duration) -> Result<Address, Er
             return Ok(a);
         }
         if io.now() >= end {
-            return Err(timed_out(
-                "no phone answered the search: Bluetooth is off on the phone, or it does not show itself",
-            ));
+            return Err(Error::Bluetooth(Trouble::NotFound));
         }
     }
 }
@@ -103,7 +101,7 @@ async fn search(io: &Io, radio: &Radio, timeout: Duration) -> Result<Address, Er
 ///
 /// # Errors
 ///
-/// [`Error::Timeout`] when there is no phone, or it does not take the link.
+/// [`Trouble::NotFound`], or [`Trouble::NotTaken`] when it does not take the link.
 pub async fn connect(io: &Io, radio: &Radio, timeout: Duration) -> Result<Address, Error> {
     if let Some(a) = radio.with(|s| s.linked()) {
         return Ok(a);
@@ -122,7 +120,7 @@ pub async fn connect(io: &Io, radio: &Radio, timeout: Duration) -> Result<Addres
     if page(io, radio, a).await {
         Ok(a)
     } else {
-        Err(timed_out("the phone did not take the connection"))
+        Err(Error::Bluetooth(Trouble::NotTaken))
     }
 }
 
@@ -154,11 +152,22 @@ async fn person<T>(io: &Io, radio: &Radio, mut ready: impl FnMut() -> Option<T> 
     if let Some(v) = io.when(io.now() + secs(MOMENT), &mut ready).await {
         return Some(v);
     }
-    io.ask(radio.with(|s| match s.linked() {
+    io.ask(Some(radio.with(|s| match s.linked() {
         Some(a) if s.paired_with(a) => Ask::Accept,
         _ => Ask::Code(s.device().code.clone()),
-    }));
-    io.when(end, ready).await
+    })));
+    let v = io.when(end, ready).await;
+    io.ask(None);
+    v
+}
+
+/// Why the phone opened nothing for the PC: a pairing it wanted that came to nothing, or its person's no.
+fn why(radio: &Radio) -> Error {
+    Error::Bluetooth(match radio.with(|s| s.pairing) {
+        Some(error::AUTHENTICATION) => Trouble::WrongCode,
+        Some(reason) if reason != error::NONE => Trouble::NotPaired,
+        _ => Trouble::NotAccepted,
+    })
 }
 
 /// Waits until the end `id` is open.
@@ -176,7 +185,7 @@ pub async fn records(io: &Io, radio: &Radio, u: Uuid) -> Result<Vec<Record>, Err
     let id = radio.with(|s| s.open_sdp()).ok_or(Error::Closed)?;
     let end = End { radio, id };
     if !opened(io, radio, id).await {
-        return Err(timed_out("the phone did not open its service discovery"));
+        return Err(why(radio));
     }
     let (mut q, first) = Query::new(u);
     let mut ask = first;
@@ -241,7 +250,7 @@ pub async fn services(io: &Io, radio: &Radio, timeout: Duration) -> Result<Vec<O
 ///
 /// # Errors
 ///
-/// [`Error::Protocol`] when the codes differ or the phone would not; [`Error::Timeout`] when nobody answers.
+/// [`Trouble::WrongCode`]; [`Trouble::NotPaired`] when the phone would not, or nobody answers.
 pub async fn pair(io: &Io, radio: &Radio, timeout: Duration) -> Result<(), Error> {
     connect(io, radio, timeout).await?;
     let code = radio.with(|s| {
@@ -249,19 +258,19 @@ pub async fn pair(io: &Io, radio: &Radio, timeout: Duration) -> Result<(), Error
         s.device().code.clone()
     });
     io.note(&format!("enter the code {code} on the phone"));
-    io.ask(Ask::Code(code.clone()));
+    io.ask(Some(Ask::Code(code)));
     let outcome = || {
         radio.with(|s| match s.linked() {
             None => Some(s.pairing.unwrap_or(error::CONNECTION_TIMEOUT)),
             Some(_) => s.pairing,
         })
     };
-    match io.when(io.now() + secs(PERSON), outcome).await {
+    let paired = io.when(io.now() + secs(PERSON), outcome).await;
+    io.ask(None);
+    match paired {
         Some(error::NONE) => Ok(()),
-        Some(reason) => Err(Error::Protocol(format!(
-            "the phone and the PC are not paired (reason {reason:#04x}): the code on the phone was not {code}, or the phone declined"
-        ))),
-        None => Err(timed_out("nobody entered the code on the phone")),
+        Some(error::AUTHENTICATION) => Err(Error::Bluetooth(Trouble::WrongCode)),
+        _ => Err(Error::Bluetooth(Trouble::NotPaired)),
     }
 }
 
@@ -297,13 +306,14 @@ impl Rfcomm {
     ///
     /// # Errors
     ///
-    /// [`Error::Timeout`] when the phone has no such service or does not open it; as [`records`].
+    /// [`Trouble::NoService`]; the phone's no, or its person's; as [`records`].
     pub async fn open(io: &Io, radio: &Radio, u: Uuid, name: &str) -> Result<Rfcomm, Error> {
         let all = records(io, radio, u).await?;
         // a search finds a UUID anywhere in a record; the service is the one that has it as its class
         let of_class = all.iter().filter(|r| r.classes().contains(&u));
         let Some(server) = of_class.chain(&all).find_map(Record::channel) else {
-            return Err(Error::Protocol(format!("the phone has no service for {name}")));
+            io.note(&format!("the phone has no service for {name}"));
+            return Err(Error::Bluetooth(Trouble::NoService));
         };
         io.note(&format!("{name} is at the phone's RFCOMM server {server}"));
         let id = radio.with(|s| s.open_line(server)).ok_or(Error::Closed)?;
@@ -315,7 +325,7 @@ impl Rfcomm {
         if opened(io, radio, id).await {
             Ok(line)
         } else {
-            Err(timed_out(&format!("the phone did not open {name}")))
+            Err(why(radio))
         }
     }
 }

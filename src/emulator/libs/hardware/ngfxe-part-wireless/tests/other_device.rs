@@ -21,7 +21,7 @@ use ngfxe_pc::obex::ObexStream;
 use ngfxe_pc::obex::client::{Client, Object, OnLine, Progress};
 use ngfxe_pc::obex::files::PC_SUITE;
 use ngfxe_pc::testing;
-use ngfxe_pc::{Error, Job, JobId, Outcome, Pc, Transport, Update};
+use ngfxe_pc::{Error, Job, JobId, Outcome, Pc, Transport, Trouble, Update};
 
 const HZ: u64 = 26_000_000;
 const PHONE: Address = [1, 0, 0, 0xA, 0, 0];
@@ -418,9 +418,9 @@ impl Room {
         notes.collect()
     }
 
-    fn asked(&self) -> Vec<&Ask> {
+    fn asked(&self) -> Vec<Option<&Ask>> {
         let asks = self.ups.iter().filter_map(|u| match u {
-            Update::Asks { what, .. } => Some(what),
+            Update::Asks { what, .. } => Some(what.as_ref()),
             _ => None,
         });
         asks.collect()
@@ -433,6 +433,10 @@ impl Room {
         });
         events.collect()
     }
+}
+
+fn trouble(t: Trouble) -> Result<Outcome, JobError> {
+    Err(JobError::Link(Error::Bluetooth(t)))
 }
 
 const LOOK: Duration = Duration::from_secs(20);
@@ -476,7 +480,7 @@ fn a_phone_is_found_by_its_name_and_not_when_it_hides() {
     let mut r = Room::new();
     r.phone.command(1, op::WRITE_SCAN_ENABLE, &[0]);
     let e = r.job(Job::Find { timeout: LOOK });
-    assert!(matches!(e, Err(JobError::Link(Error::Timeout(_)))), "{e:?}");
+    assert_eq!(e, trouble(Trouble::NotFound));
     assert!(clock(r.now) >= LOOK && clock(r.now) < LOOK * 2);
 }
 
@@ -600,12 +604,7 @@ fn what_the_phone_offers() {
     // a service it does not have
     r.phone.records.pop();
     let e = r.job(files(vec![FileStep::Drives]));
-    assert_eq!(
-        e,
-        Err(JobError::Link(Error::Protocol(String::from(
-            "the phone has no service for PC Suite"
-        ))))
-    );
+    assert_eq!(e, trouble(Trouble::NoService));
 }
 
 #[test]
@@ -629,8 +628,7 @@ fn a_phone_that_wants_a_pairing_first() {
     r.phone.key = None;
     r.phone.code = Some(b"4321");
     assert!(r.run(4_000, |r| r.phone.handle.is_none()));
-    let e = r.job(push("c.vcf", b"3"));
-    assert!(matches!(e, Err(JobError::Link(_))), "{e:?}");
+    assert_eq!(r.job(push("c.vcf", b"3")), trouble(Trouble::WrongCode));
     assert_eq!(r.phone.files.inbox.len(), 2);
 }
 
@@ -638,17 +636,15 @@ fn a_phone_that_wants_a_pairing_first() {
 fn a_pairing_the_pc_asks_for() {
     let mut r = Room::new();
     assert_eq!(r.job(Job::Pair { timeout: LOOK }), Ok(Outcome::Paired));
-    assert_eq!(r.asked(), [&Ask::Code(String::from("1234"))]);
+    assert_eq!(r.asked(), [Some(&Ask::Code(String::from("1234"))), None]);
     assert!(r.phone.key.is_some());
     let mut r = Room::new();
     r.phone.code = Some(b"12345");
-    let e = r.job(Job::Pair { timeout: LOOK });
-    assert!(matches!(e, Err(JobError::Link(Error::Protocol(_)))), "{e:?}");
+    assert_eq!(r.job(Job::Pair { timeout: LOOK }), trouble(Trouble::WrongCode));
     // nobody looks at the phone
     let mut r = Room::new();
     r.phone.code = None;
-    let e = r.job(Job::Pair { timeout: LOOK });
-    assert!(matches!(e, Err(JobError::Link(_))), "{e:?}");
+    assert_eq!(r.job(Job::Pair { timeout: LOOK }), trouble(Trouble::NotPaired));
 }
 
 #[test]
@@ -658,7 +654,7 @@ fn a_person_who_takes_a_while_is_asked() {
     r.phone.code = None;
     let id = r.pc.push(push("a.vcf", b"1")).unwrap();
     assert!(!r.run(8_000, |r| r.end(id).is_some()));
-    assert_eq!(r.asked(), [&Ask::Code(String::from("1234"))]);
+    assert_eq!(r.asked(), [Some(&Ask::Code(String::from("1234")))]);
     // the code at last
     let now = r.now;
     let mut pin = [0; 16];
@@ -667,6 +663,10 @@ fn a_person_who_takes_a_while_is_asked() {
     r.phone.command(now, op::PIN_REPLY, &[&pc[..], &[4], &pin].concat());
     assert!(r.run(5_000, |r| r.end(id).is_some()));
     assert_eq!(r.phone.files.inbox.len(), 1);
+    let on = |u: &Update| matches!(u, Update::Asks { what: None, .. });
+    let sent = |u: &Update| matches!(u, Update::Progress { .. });
+    let first = |f: &dyn Fn(&Update) -> bool| r.ups.iter().position(f).unwrap();
+    assert!(first(&on) < first(&sent), "the phone goes on before the file does");
 }
 
 #[test]

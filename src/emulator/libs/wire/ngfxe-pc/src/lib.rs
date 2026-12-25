@@ -38,7 +38,7 @@ pub mod testing;
 pub mod trace;
 pub mod virtual_pc;
 
-pub use error::Error;
+pub use error::{Error, Trouble};
 pub use io::Io;
 pub use job::{Ask, FolderPut, Job, JobId, Outcome, Pc, Transport, Update};
 
