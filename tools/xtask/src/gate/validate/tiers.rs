@@ -1306,6 +1306,7 @@ features-wd2-flash long wd2
 features-wd2-files long wd2
 features-wd2-recorder long wd2
 features-wd2-camera long wd2
+features-wd2-app-card long wd2
 features-wd2-restart long wd2
 long-sounds-variants long
 long-lle-codecs long upp

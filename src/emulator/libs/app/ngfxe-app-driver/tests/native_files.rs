@@ -5,9 +5,10 @@
 //! exported where the host's dialog says, a picture installed over the cable while the listing is open and saved whole;
 //! a snapshot's flash image exported; the stopped phone's, whole though it was stopped as it wrote one; a flash that is
 //! none, and a helper that dies, while a phone runs; a phone that says when it has written what it was writing; a copy the
-//! person keeps (an outlines drawing, a captured sound) where the save dialog says. The trials skip loudly without a die
-//! (RH-20 04.08's newest in `ngfxe factory`'s cache) and fail instead under `NGFXE_REQUIRE_CORPUS`. A helper that never says
-//! a word needs none: its phone's memory is made here.
+//! person keeps (an outlines drawing, a captured sound) where the save dialog says. With the `wd2` feature: files put on a
+//! running 7610's and 6600's memory card and deleted from it, the phone switched off for it and on again. The trials skip
+//! loudly without a die (RH-20 04.08's newest in `ngfxe factory`'s cache, or the two phones') and fail instead under
+//! `NGFXE_REQUIRE_CORPUS`. A helper that never says a word needs none: its phone's memory is made here.
 
 #![cfg(all(feature = "native", not(target_arch = "wasm32")))]
 #![allow(
@@ -48,7 +49,7 @@ impl Outlet for Tap {
     }
 }
 
-/// The host's dialogs: every one answered with this folder, or a file in it under the name proposed.
+/// The host's dialogs: every one answered with this folder, a file in it under the name proposed, or its files.
 struct Answers(PathBuf, Mutex<Vec<Ask>>);
 
 impl Dialogs for Answers {
@@ -56,6 +57,11 @@ impl Dialogs for Answers {
         self.1.lock().unwrap().push(ask.clone());
         match &ask.pick {
             Pick::Save(name) => vec![self.0.join(name)],
+            Pick::Files => {
+                let mut files: Vec<PathBuf> = std::fs::read_dir(&self.0).unwrap().map(|f| f.unwrap().path()).collect();
+                files.sort();
+                files
+            }
             _ => vec![self.0.clone()],
         }
     }
@@ -167,15 +173,26 @@ impl App {
 
     /// The phone `name` made of the image `key` and started, at full speed.
     fn started(&self, key: &str, name: &str) -> String {
+        let (phone, options) = self.made(key, name, "hle");
+        self.open(&phone, &options, "hle");
+        phone
+    }
+
+    /// The phone `name` made of the image `key`, and its options.
+    fn made(&self, key: &str, name: &str, dsp: &str) -> (String, Value) {
         let (lib, _) = self.next("the library", |e| e["type"] == "library" && e["busy"] == false);
         let options = lib["defaults"].clone();
         let (made, _) =
-            self.ask(json!({ "type": "make_phone", "image": key, "name": name, "options": options, "dsp": "hle" }));
+            self.ask(json!({ "type": "make_phone", "image": key, "name": name, "options": options, "dsp": dsp }));
         let phone = made["key"].as_str().unwrap_or_else(|| panic!("{made}")).to_owned();
-        self.send(json!({ "type": "open", "key": phone, "options": options, "from": "kept", "dsp": "hle" }));
+        (phone, options)
+    }
+
+    /// The phone `phone` started from its kept state, at full speed.
+    fn open(&self, phone: &str, options: &Value, dsp: &str) {
+        self.send(json!({ "type": "open", "key": phone, "options": options, "from": "kept", "dsp": dsp }));
         self.next("running", |e| e["type"] == "state" && e["state"] == "running");
         self.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
-        phone
     }
 
     fn steps(&self, n: u64) {
@@ -638,4 +655,107 @@ fn a_phone_says_when_it_has_written_what_it_was_writing() {
     assert_eq!(done["still"], true, "{done}");
     eprintln!("native_files: answered in {} ms", t.elapsed().as_millis());
     app.stop();
+}
+
+/// *Add files…* and *Delete…* on a 7610 and a 6600 as the page does them: the running phone, once it has written what it was
+/// writing, is switched off, its card changed, and the phone started again from its kept state. The files are where their
+/// kinds go, listed and read from the running phone's card, and the two deleted are gone from it.
+#[cfg(feature = "wd2")]
+#[test]
+#[ignore = "a firmware trial: the long tier's features-wd2-app-card step (cargo xtask validate --tier long)"]
+fn a_running_phones_card_takes_files_and_gives_them_up_with_the_phone_switched_off_for_it() {
+    /// How long a phone runs after a start, milliseconds of its own time: past its card's start.
+    const RUNS_MS: u64 = 40_000;
+    const FILES: [(&str, &[u8]); 4] = [
+        ("Bell.mid", b"MThd\0\0\0\x06\0\0\0\x01\0\x60"),
+        ("Game.jar", b"PK\x03\x04 an app"),
+        ("Lake.jpg", b"\xFF\xD8\xFF\xE0 a picture"),
+        ("Notes.txt", b"a text"),
+    ];
+    let named = |v: &Value, name: &str| -> Option<Value> {
+        let files = v["files"].as_array().expect("files");
+        files.iter().find(|f| f["name"] == name).cloned()
+    };
+    for build in ["rh51-v4.0421.4", "nhl10-v5.53.0"] {
+        let Some(die) = support::die_of(build, "a_running_phones_card_takes_files_and_gives_them_up") else {
+            continue;
+        };
+        let app = App::start("native-files-card", &die);
+        for (name, bytes) in FILES {
+            std::fs::write(app.out.join(name), bytes).unwrap();
+        }
+        let card = |c: Value, key: &str| {
+            app.send(c);
+            let (e, _) = app.next("the memory card's answer", |e| {
+                assert!(e["type"] != "failed", "{build}: {e}");
+                e["type"] == "memory_card" && e["key"] == key
+            });
+            assert_eq!(e["done"], true, "{build}: {e}");
+            e
+        };
+        // on, and the phone's files read again once it has run a while
+        let on = |phone: &str, options: &Value| {
+            app.open(phone, options, "lle");
+            let at = |ms: u64| {
+                let (st, _) = app.next("the phone's time", |e| {
+                    e["type"] == "status" && e["guest_ms"].as_u64().is_some_and(|t| t >= ms)
+                });
+                st
+            };
+            let from = at(0)["guest_ms"].as_u64().expect("its time");
+            let st = at(from + RUNS_MS);
+            assert_eq!(st["powered"], true, "{build}: {st}");
+            app.send(json!({ "type": "open_files", "key": "" }));
+            app.files("the running phone's files", |e| e["state"] == "ready" && e["key"] == "")
+        };
+        let off = || {
+            app.send(json!({ "type": "phone", "cmd": "finish_writing" }));
+            let (done, _) = app.next("written", |e| e["type"] == "finished_writing");
+            assert_eq!(done["still"], true, "{build}: {done}");
+            app.send(json!({ "type": "close_files", "key": "" }));
+            app.send(json!({ "type": "phone", "cmd": "close" }));
+            app.next("closed", |e| e["type"] == "state" && e["state"] == "closed");
+        };
+
+        // a new phone, with its empty card
+        let (phone, options) = app.made(&die.display().to_string(), "Card", "lle");
+        card(json!({ "type": "make_card", "from": "empty", "mb": 32 }), "");
+        card(json!({ "type": "insert_card", "key": phone, "from": "empty" }), &phone);
+        let v = on(&phone, &options);
+        assert!(FILES.iter().all(|(n, _)| named(&v, n).is_none()), "{build}");
+
+        // the files picked while it runs, then put on its card
+        card(json!({ "type": "pick_card_files" }), "");
+        off();
+        let e = card(json!({ "type": "card_add", "key": phone }), &phone);
+        assert_eq!(
+            e["put"],
+            json!(["Sounds/Bell.mid", "Game.jar", "Images/Lake.jpg", "Notes.txt"]),
+            "{build}"
+        );
+        let v = on(&phone, &options);
+        for (name, bytes) in FILES {
+            let f = named(&v, name).unwrap_or_else(|| panic!("{build}: {name} is not listed"));
+            assert_eq!(f["held"]["card"], true, "{build}: {f}");
+            let (b, got) = app.ask(json!({ "type": "file_bytes", "key": "", "id": f["id"] }));
+            assert_eq!((b.get("error"), got.as_slice()), (None, bytes), "{build}: {name}: {b}");
+        }
+
+        // the two at the card's top deleted in one go
+        let gone: Vec<Value> = ["Game.jar", "Notes.txt"]
+            .iter()
+            .map(|n| named(&v, n).expect("listed")["held"].clone())
+            .collect();
+        off();
+        card(json!({ "type": "card_delete", "key": phone, "files": gone }), &phone);
+        let v = on(&phone, &options);
+        let left: Vec<&str> = FILES
+            .iter()
+            .map(|(n, _)| *n)
+            .filter(|n| named(&v, n).is_some())
+            .collect();
+        assert_eq!(left, ["Bell.mid", "Lake.jpg"], "{build}");
+        eprintln!("native_files: {build}: files on its card and off it, the phone on again after each");
+        app.stop();
+    }
 }

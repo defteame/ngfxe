@@ -14,7 +14,12 @@ pub(crate) const BUILD: &str = "rh20-0408";
 /// after printing `SKIP <test>: <why>`. A cache root that is set but missing fails the test, and so does an absent die
 /// when `NGFXE_REQUIRE_CORPUS` is set (the firmware tier).
 pub(crate) fn die_or_skip(test: &str) -> Option<PathBuf> {
-    match corpus::die_or_why(BUILD) {
+    die_of(BUILD, test)
+}
+
+/// [`die_or_skip`] for `build`.
+pub(crate) fn die_of(build: &str, test: &str) -> Option<PathBuf> {
+    match corpus::die_or_why(build) {
         Ok(d) => Some(d),
         Err(CacheError::Usage(why)) => panic!("{test}: {why}"),
         Err(e) => {

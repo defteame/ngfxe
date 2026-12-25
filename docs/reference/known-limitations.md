@@ -97,6 +97,8 @@ What is missing:
   appears, can bring up the note "App. closed". OK closes the note and the phone goes on to its idle screen. It doesn't
   ask for the time and the date then, so its clock runs from 1 January 2004, and the first message shows only an
   envelope. This comes from the phone's own software.
+- *Phone content* puts files on its memory card alone, with the phone switched off for it. Its contacts, messages,
+  calendar and calls are not read.
 
 Its flash image:
 

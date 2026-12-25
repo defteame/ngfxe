@@ -2684,6 +2684,35 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the desktop's core with each phone's die started again: files put on the running phone's memory card and deleted from
+    // it, the phone switched off for it and on again (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; it
+    // skips a phone, and says so, without its die)
+    Row::new(
+        "features-wd2-app-card",
+        "the desktop's core puts files on the wd2 family's memory card and deletes them (native_files)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-app-driver",
+                "--features",
+                "wd2,native",
+                "--test",
+                "native_files",
+                "--locked",
+                "--",
+                "--ignored",
+                "a_running_phones_card_takes_files",
+            ],
+            "files no longer go on the memory card of a running phone of the wd2 family through the desktop's core: the \
+             phone not switched off for it once it had written, not on again after it, or a file added not listed, not \
+             read or not deleted",
+        ),
+    )
+    .of("wd2"),
     // the wd2 family's phones off and on again and restarted by their software, each one's die started again (needs the
     // dies in NGFXE_CACHE, which features-wd2-factory makes; each skips, and says so, without its own)
     Row::new(

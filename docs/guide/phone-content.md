@@ -12,7 +12,8 @@ What a phone holds can be looked at and taken off it:
 
 *Phone content* shows them and saves the ones you choose. *Export all content…* takes them all at once. Files can be
 added to a running phone, and deleted from it. All of this is in the web app and the desktop app, for the 6220, 6610i,
-7250i, 5140, 3220, 6020 and 3100. Builds that include the 6230 also handle its memory card. The 8310 has no files.
+7250i, 5140, 3220, 6020 and 3100. Builds that include the 6230 also handle its memory card, and those that include the
+7610 and the 6600 have [their files too](#the-7610-and-the-6600). The 8310 has no files.
 While it runs, you can look at, save and export its
 [contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls). The 1600, the 2300 and the 1100 have
 no files either, and give their own contacts alone.
@@ -23,6 +24,7 @@ On this page:
 - [Looking and saving](#looking-and-saving)
 - [Adding files, and deleting them](#adding-files-and-deleting-them)
 - [The memory card](#the-memory-card)
+- [The 7610 and the 6600](#the-7610-and-the-6600)
 - [Contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls)
 - [Export all content](#export-all-content)
 - [Without the app](#without-the-app), on the command line
@@ -81,6 +83,7 @@ let you send on.
 ## Adding files, and deleting them
 
 Both need the phone to run, and are done as a PC does them: deleting over its cable, adding by cable or by infrared.
+[The 7610 and the 6600](#the-7610-and-the-6600) take files on their memory card instead.
 
 *Add files…* is at the top of *Phone content*, of its kinds except *Music*, and of a folder of the Gallery. It is the
 same as *Install content…*. The files go through the same queue
@@ -120,10 +123,10 @@ or a text, is a file you can look at and save.
 
 ## The memory card
 
-The 6230 has a slot for a memory card. A new phone instance starts with an empty card of 32 MB, as the phone came; its
-*Configuration* has a *Memory card* row to choose another, or none. A card with files you choose there is the smallest
-of 32, 64 or 128 MB that holds them. *Memory card…*, in the phone's menu on Home, under *Actions* of a running phone and
-as *Change…* in that row, shows the card that is in and puts another in:
+The 6230, the 7610 and the 6600 have a slot for a memory card. A new phone instance starts with an empty card of 32 MB,
+as the phone came; its *Configuration* has a *Memory card* row to choose another, or none. A card with files you choose
+there is the smallest of 32, 64 or 128 MB that holds them. *Memory card…*, in the phone's menu on Home, under *Actions*
+of a running phone and as *Change…* in that row, shows the card that is in and puts another in:
 
 - an empty card, or a new one with files or a folder you choose on it, of 32, 64 or 128 MB;
 - the image of a real card, as a card reader makes one (`.img`);
@@ -144,7 +147,7 @@ snapshot that had no card has none in until it is next started without a snapsho
 What is on the card is in *Phone content*, in the folder *Memory card* beside the phone memory's folders, and goes into an
 export. Its row says how full the card is (*3.1 MB of 32 MB used*), and a file on the card says so in its kind's list.
 *All files* also says how much room the phone's memory has left. The phone opens pictures, plays music and video clips from
-the card, and its own *Move* puts files on it. It does not install Java apps from a card.
+the card, and its own *Move* puts files on it. The 6230 does not install Java apps from a card.
 
 If the phone's own memory can't be read, *Phone content* says why and still lists the card. An export then has the card's
 files alone, and its README says so.
@@ -152,7 +155,25 @@ files alone, and its README says so.
 *Add files…* in a folder of the card puts the files there as a card reader does: a file beside one of its name gets a
 number, and nothing on the card is written over. A phone that does not run gets them at once; a running phone is switched
 off, the files are put on the card, and the phone starts again, and you are asked first. *Delete…* deletes a card's files
-the same way while the phone is off, and over its cable while it runs.
+the same way while the phone is off, and a running 6230's over its cable.
+
+## The 7610 and the 6600
+
+These two take files on their memory card alone.
+
+*Add files…* is at the top of *Phone content*, of every kind and of every folder, and among the phone's *Actions*. It
+takes any file, and so does the page when you drop files on it. The card lies under the phone's battery: a running phone
+is switched off, the files are put on the card, and the phone starts again. You are asked first.
+
+- Pictures go into the card's folder *Images*, sounds into *Sound clips* and videos into *Video clips*. Everything else
+  goes to the top of the card. In a folder of the card, files go into that folder.
+- To install a Java app (`.jar`) or a Symbian app (`.sis`), add it, then open it on the phone:
+  *Menu › Tools › File mngr.*, then press right to reach the memory card. *Phone content* tells you so after you add one.
+- With no card in the phone, *Add files…* says so and offers *Memory card…*.
+- *Delete…* deletes the files of the card, with the phone switched off for it, several in one go. Files in the phone's
+  own memory are deleted on the phone.
+
+The phone's system folders are not listed. Its contacts, messages, calendar and calls are not read yet.
 
 ## Export all content
 

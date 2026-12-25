@@ -80,6 +80,10 @@
 //   export   Export phone: a zip of media/upp.nor (16 MiB) and rtc.txt; the instance deleted, the zip imported by
 //            *Import phone instance…*: listed with its memory and runs; imported again: not overwritten
 //   import, drop  --folder (an ngfxe phone folder) by the folder picker, or dropped: kept, powered on
+//   card-content  (--shots DIR, --card-files PICTURE,TONE,APP,TEXT, --devices desktop,iphone; --die: a 7610's or a
+//            6600's) Phone content of a phone that takes files on its card alone: four files added from the kinds, each in
+//            its folder and in the phone's own File manager, two deleted in one switching off, none taken without a card
+//            (`./card-content.mjs`)
 //   tiku-home  --die a 6230 die (its final.nand beside it) brought in on Home: at `?flag.models.early=on` its two
 //            files picked, its folder picked and its folder dropped, each on a fresh page (the family's module loads,
 //            the image is listed as the 6230's); without the flag its two files picked (left out as the 6230's flash
@@ -185,6 +189,7 @@ import { phoneFilesScene } from "./phone-files.mjs";
 import { ownerScenes } from "./owner.mjs";
 import { ownerDelete } from "./owner-delete.mjs";
 import { exportNames } from "./import-names.mjs";
+import { cardContentScene } from "./card-content.mjs";
 import { cardExport } from "./card-export.mjs";
 import { cardDeleteScene } from "./card-delete.mjs";
 import { cardHandsOn } from "./card-handson.mjs";
@@ -5531,6 +5536,7 @@ const needsDie = new Set([
   "card-export",
   "card-handson",
   "card-delete",
+  "card-content",
   "install-cancel",
   "export-image",
   "import",
@@ -5650,6 +5656,15 @@ const all = {
     cardHandsOn({ page, downloads, die, SOUND_TAP, heard }, { shots: opt("--shots"), mp3: opt("--card-mp3") }),
   "card-delete": () =>
     cardDeleteScene({ page, die }, { shots: opt("--shots", null), mp3s: opt("--card-mp3").split(",") }),
+  "card-content": () =>
+    cardContentScene(
+      { page, importDie, at: withQuery(url, "flag.models.early", "on"), length: statSync(die).size },
+      {
+        shots: opt("--shots", null),
+        files: opt("--card-files")?.split(","),
+        devices: opt("--devices", "desktop,iphone").split(","),
+      },
+    ),
   "install-cancel": () =>
     cardDeleteScene({ page, die }, { shots: opt("--shots", null), mp3s: opt("--card-mp3").split(","), cancel: true }),
   "card-export": () =>

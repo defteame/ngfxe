@@ -8,7 +8,8 @@
 //
 //   node test/desktop-e2e.mjs --exe PATH --data DIR [--port P] [--a BUILD] [--b BUILD] [--steps N] [--shots DIR]
 //        [--image FILE] [--cache DIR] [--picture FILE] [--wav FILE] [--out DIR] [--skin FILE] [--jar FILE]
-//        [--jar2 FILE] [--folder DIR] [--images URL --good ID] [--installer FILE] TEST...
+//        [--jar2 FILE] [--folder DIR] [--images URL --good ID] [--installer FILE] [--d BUILD]
+//        [--card-files PICTURE,TONE,APP,TEXT] TEST...
 //
 // `--data DIR` is the shell's (`data/`, `config/`, `dies/` and the web view's profile): a scratch folder whose `dies/`
 // holds the die cache, so the person's phones are never touched. `--a` and `--b` name a family A build (an RH-20,
@@ -72,6 +73,9 @@
 //            own prompt (Allow, Test card); with OBS Virtual Camera (listed first: never a person's own camera), Allow
 //            makes it live until a few seconds after the red key and live again with no prompt; else the test card.
 //            `--shots DIR` keeps each state's page
+//   card-content  (--card-files, --shots DIR; a 7610's or a 6600's die in the cache, `--d`, default rh51-v4.0421.4; a
+//            shell built with `wd2`) Phone content of a phone that takes files on its card alone, as in the web tier
+//            (`./card-content.mjs`), its files picked in the host's dialog
 //   close    (A, last: it ends the shell) the window's close button while the phone runs: Stop's dialog (four choices),
 //            Cancel keeps it running; closed again and Stop: the phone stops, the window closes and the shell exits,
 //            the clock written
@@ -84,6 +88,7 @@ import { attachPage, sleep, startWebView, until } from "../../../../../tools/bro
 import { windowChecks } from "../../../../../tools/browser/desktop-window.mjs";
 import { pngPixels } from "../../../../../tools/browser/png.mjs";
 import { colourShare, exportCard, linkOn } from "./drive.mjs";
+import { cardContentWalk } from "./card-content.mjs";
 import { deletePhone } from "./import-names.mjs";
 import { DEMO_SCENES, EDITOR_SCENES, TOUCH_SCENES } from "./skin-editor-scenes.mjs";
 import { press, skinLibrary } from "./skin-library.mjs";
@@ -2579,6 +2584,25 @@ async function test_export_image(p) {
   };
 }
 
+/** *Phone content* of a phone that takes files on its card alone, its die in the cache as `--d BUILD` (a shell built
+ *  with `wd2`): the walk of `card-content.mjs`, *Add files…* answered with `--card-files` by the host's dialog. */
+async function test_card_content(p) {
+  const build = opt("d", "rh51-v4.0421.4");
+  if (shots) mkdirSync(shots, { recursive: true });
+  const files = opt("card-files")?.split(",");
+  return cardContentWalk(p, {
+    device: "app",
+    length: statSync(imageOf(await launcher(p), build).key).size,
+    files,
+    shots,
+    start: async () => powerOnRow(p, (await phoneOf(p, build)).name),
+    add: async () => {
+      await p.host({ answer: [files] });
+      await clickSettled(p, "[data-files-head] [data-add-files]", "");
+    },
+  });
+}
+
 const TESTS = {
   launcher: test_launcher,
   window: test_window,
@@ -2639,6 +2663,7 @@ const TESTS = {
   media: test_media,
   sounds: test_sounds,
   "pop-port": test_pop_port,
+  "card-content": test_card_content,
   close: test_close,
 };
 
@@ -2651,10 +2676,10 @@ async function main() {
   }
   const t0 = Date.now();
   // the journeys' checks were written on HLE: they start as a person who kept it does (`dsp.toml`'s `hle`; the phone's
-  // own DSP code is the launcher's default where nothing is kept)
+  // own DSP code is the launcher's default where nothing is kept, and the only one of `card-content`'s phones)
   if (data && !existsSync(join(data, "config", "dsp.toml"))) {
     mkdirSync(join(data, "config"), { recursive: true });
-    writeFileSync(join(data, "config", "dsp.toml"), `dsp = "hle"\n`);
+    writeFileSync(join(data, "config", "dsp.toml"), `dsp = "${tests.includes("card-content") ? "lle" : "hle"}"\n`);
   }
   const shell = startShell();
   shellNow = shell;
