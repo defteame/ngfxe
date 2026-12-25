@@ -148,6 +148,10 @@ const failure = (r: Promise<unknown>): Promise<string> =>
     () => "",
     (e: unknown) => (e instanceof Error ? e.message : String(e)),
   );
+/** Waits until `done`: the core reads every phone's snapshots before an image goes, a minute at most on a slow host. */
+const until = async (done: () => boolean): Promise<void> => {
+  for (let i = 0; i < 600 && !done(); i++) await sleep(100);
+};
 /** The images kept in the phone's folder, by their files' names. */
 const images = (p: Phone): string[] =>
   [...opfsFiles().keys()]
@@ -236,7 +240,7 @@ if (which === "whole") {
 
   // gone with the last snapshot that names it
   core.removeSnapshot(one.key, oneSnap);
-  for (let i = 0; i < 50 && images(one).length > 0; i++) await sleep(100);
+  await until(() => images(one).length === 0);
   same("gone_with_the_snapshot", images(one), []);
 
   // a phone that runs from the image while it is updated, then deleted: kept for the snapshot saved after, or for
@@ -251,7 +255,7 @@ if (which === "whole") {
   const five = await phone("Five");
   await core.open(five.key, options);
   core.remove(key);
-  for (let i = 0; i < 50 && opfsFiles().has(die); i++) await sleep(100);
+  await until(() => !opfsFiles().has(die));
   same("deleted_and_kept", [opfsFiles().has(die), images(five)], [false, image]);
   await closed();
   same("nothing_without_a_snapshot", images(five), []);
@@ -309,7 +313,7 @@ if (which === "whole") {
       ["replays/2/start.hash", "replays/2/start.nor.gz", "replays/2/start.sim.gz"],
     );
     core.remove(from.key);
-    for (let i = 0; i < 50 && files(from).length > 0; i++) await sleep(100);
+    await until(() => files(from).length === 0);
     same(`${name}: exports`, await imagesOf(copy), wanted);
     from = copy;
   }
