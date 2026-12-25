@@ -16,7 +16,9 @@ use ngfxe_app_model::store::layout::ORIGIN_FILE;
 use ngfxe_app_proto::library::{ImageSource, SnapshotInfo};
 use ngfxe_app_proto::protocol::{DspMode, Event};
 use ngfxe_app_shell::native::folders::{PhoneDir, Roots, copy_atomic, walk, write_atomic};
+use ngfxe_app_shell::native::launch;
 use ngfxe_app_shell::native::library::Found;
+use ngfxe_app_shell::startdie;
 use ngfxe_emu_session::snapshot;
 
 use super::{Core, KEEPER_WAIT};
@@ -281,10 +283,14 @@ impl Core {
         }
         let old = record_of(&from).unwrap_or_default();
         let (name, to) = self.place(name, &ops::copy_name(&old, &from.slug()));
-        // the files the web's duplicate takes (one rule, `ngfxe_app_shell::cards::duplicated`), each whole or not at
-        // all (an app closed mid-way leaves no truncated file); its record last
+        // the files the web's duplicate takes (one rule, `ngfxe_app_shell::cards::duplicated`, with the starts its
+        // snapshots need), each whole or not at all (an app closed mid-way leaves no truncated file); its record last
+        let wanted = taken_on(&from).unwrap_or_default();
+        let keys = starts_kept(&from, &wanted);
         let files = walk(&from.path, "", usize::MAX);
-        for rel in files.iter().map(|(rel, _)| rel).filter(|r| cards::duplicated(r)) {
+        let files: Vec<&str> = files.iter().map(|(rel, _)| rel.as_str()).collect();
+        let starts = startdie::starts_duplicated(&files, &keys, &wanted);
+        for rel in files.iter().filter(|r| cards::duplicated(r) || starts.contains(r)) {
             if let Err(e) = copy_atomic(&from.path.join(rel), &to.path.join(rel)) {
                 let _ = std::fs::remove_dir_all(&to.path);
                 return self.failed(format!("The phone was not duplicated: {rel}: {e}"));
@@ -457,6 +463,17 @@ impl Core {
     }
 }
 
+/// Each replay folder's start in the phone folder `dir` (`launch::start_key`), by its number; none looked at where no
+/// snapshot was taken on any (`wanted`).
+fn starts_kept(dir: &PhoneDir, wanted: &[startdie::Start]) -> Vec<(u64, startdie::Start)> {
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    let root = dir.replays();
+    let start = |n: u64| Some((n, launch::start_key(&root.join(n.to_string()))?));
+    launch::replay_numbers_in(&root).into_iter().filter_map(start).collect()
+}
+
 /// The start die a snapshot names (`ngfxe_app_shell::startdie`): among the folder's replays' start dies, newest first,
 /// then the image kept for the folder's snapshots, then the library's, the one whose hash the snapshot's head holds;
 /// `None` when none matches or the snapshot does not read (the launch then falls back as both hosts do:
@@ -470,7 +487,7 @@ pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Optio
         .ok()
         .and_then(|()| snapshot::die_of(&head))?;
     let find = |fits: &dyn Fn(&Path) -> bool| {
-        let found = ngfxe_app_shell::native::launch::start_die(&dir.replays(), image, die, fits);
+        let found = launch::start_die(&dir.replays(), image, die, fits);
         found.map(|(p, _)| p)
     };
     let with_card = || {
@@ -481,7 +498,7 @@ pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Optio
             use ngfxe_emu_session::open::media::{MMC, beside};
             // a replay's card is kept packed beside its name, as its die is
             let at = beside(&die.display().to_string(), MMC);
-            let card = ngfxe_app_shell::native::launch::read_from(Path::new(&at)).ok();
+            let card = launch::read_from(Path::new(&at)).ok();
             snapshot::card_fits(&file, card.as_deref())
         })
     };
@@ -491,12 +508,12 @@ pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Optio
 /// The start the snapshot `snap` was taken on (`ngfxe_app_shell::startdie::Start`): the die its head names
 /// (`ngfxe_emu_session::snapshot::die_of`), and for a phone of several media the memory card it was laid with, which
 /// its `mmc.medium` records (`snapshot::card_of`: the snapshot read whole); `None` where it does not read.
-pub(super) fn start_of(snap: &Path) -> Option<ngfxe_app_shell::startdie::Start> {
+pub(super) fn start_of(snap: &Path) -> Option<startdie::Start> {
     start_in(snap).ok().flatten()
 }
 
 /// [`start_of`], with why a snapshot does not read now; `None` for a file that holds no snapshot, or is gone.
-fn start_in(snap: &Path) -> std::io::Result<Option<ngfxe_app_shell::startdie::Start>> {
+fn start_in(snap: &Path) -> std::io::Result<Option<startdie::Start>> {
     use std::io::{ErrorKind, Read as _};
     let mut head = [0u8; snapshot::HEAD];
     match std::fs::File::open(snap).and_then(|mut f| f.read_exact(&mut head)) {
@@ -512,12 +529,12 @@ fn start_in(snap: &Path) -> std::io::Result<Option<ngfxe_app_shell::startdie::St
     } else {
         None
     };
-    Ok(Some(ngfxe_app_shell::startdie::Start { die, card }))
+    Ok(Some(startdie::Start { die, card }))
 }
 
 /// The starts the snapshots of the phone folder `dir` were taken on ([`start_of`]); `None` where its snapshots do not
 /// all read now: then what they need is not known.
-pub(super) fn taken_on(dir: &PhoneDir) -> Option<Vec<ngfxe_app_shell::startdie::Start>> {
+pub(super) fn taken_on(dir: &PhoneDir) -> Option<Vec<startdie::Start>> {
     let entries = match std::fs::read_dir(dir.snapshots()) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
         r => r.ok()?,

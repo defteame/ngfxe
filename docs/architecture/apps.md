@@ -161,6 +161,8 @@ the copies go again. A kept image counts with the phone in *Storage…*, goes wi
 is removed with the last snapshot that names it. A start looks for a snapshot's die among the replays, then the kept
 images, then the library. A snapshot whose image is nowhere is refused before anything of the phone is written.
 
+A duplicate takes, from the phone's replays, the starts its snapshots need and nothing else of them.
+
 ### The web app
 
 `src/emulator/apps/ngfxe-app-ui` is [React](https://react.dev) and strict TypeScript, built with

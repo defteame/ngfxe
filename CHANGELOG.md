@@ -32,6 +32,8 @@ ngfxe builds its flash image from Nokia's package.
   deleted. Before, ngfxe said that the image was no longer there. Snapshots made with 0.4.0 to 0.4.6 are covered too, as
   long as their image hasn't been replaced yet. If there is no room to keep the old image for them, the update stops,
   changes nothing and says what to do.
+- All snapshots of a phone start in its duplicate too. Before, those taken in the phone's second session or later
+  didn't.
 
 ### Project
 

@@ -24,6 +24,7 @@
 //! Also the die a phone that never ran starts from ([`first_die`]): what *Export phone instance* carries as the memory
 //! of a phone that has none yet, so the zip brings the phone back on a machine without its image.
 
+use ngfxe_app_model::folder::REPLAYS_DIR;
 use ngfxe_digest::fnv::fnv1a64_of;
 use ngfxe_fw_write::lay::{Content, DieBoard, Input as LayInput, Spec};
 use ngfxe_fw_write::layout::Nor;
@@ -110,6 +111,42 @@ pub const SHARED_CARDS: &str = "cards";
 #[must_use]
 pub fn shared_card_name(card: (u32, u64)) -> String {
     format!("{}-{:016x}.mmc", card.0, card.1)
+}
+
+/// The files among `files` (a phone folder's, `/`-separated paths in it) that a duplicate of the phone takes of its
+/// replays, both hosts' rule: for each start its snapshots were taken on (`wanted`), the start media of the newest
+/// replay that holds it (`keys`: each replay folder's start, by its number), so that they start in the duplicate too.
+/// No log, and no start that no snapshot names. A start's memory card is taken once, the shared file where there is
+/// one ([`SHARED_CARDS`]).
+#[must_use]
+pub fn starts_duplicated<'a>(files: &[&'a str], keys: &[(u64, Start)], wanted: &[Start]) -> Vec<&'a str> {
+    let mut taken: Vec<(u64, Start)> = Vec::new();
+    for want in wanted {
+        if !taken.iter().any(|(_, s)| s == want) {
+            taken.extend(keys.iter().filter(|(_, s)| s == want).max_by_key(|(n, _)| *n).copied());
+        }
+    }
+    let starts: Vec<(String, Option<String>)> = taken
+        .into_iter()
+        .map(|(n, start)| {
+            let shared = start
+                .card
+                .map(|c| format!("{REPLAYS_DIR}/{SHARED_CARDS}/{}", shared_card_name(c)));
+            (
+                format!("{REPLAYS_DIR}/{n}/start."),
+                shared.filter(|s| files.contains(&s.as_str())),
+            )
+        })
+        .collect();
+    let goes = |f: &&str| {
+        starts.iter().any(|(start, shared)| {
+            shared.as_deref() == Some(*f)
+                || f.strip_prefix(start.as_str()).is_some_and(|medium| {
+                    !medium.ends_with(".tmp") && !(shared.is_some() && medium.starts_with(ngfxe_desc::media::slot::MMC))
+                })
+        })
+    };
+    files.iter().copied().filter(|f| goes(f)).collect()
 }
 
 /// The folder in a phone's `replays/` that keeps the flash images of the library its snapshots were taken on, once the
@@ -279,6 +316,57 @@ pub fn laid(path: &str, bytes: Vec<u8>) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A duplicate takes, once each, the starts its snapshots need: the newest replay's of two alike, its media beside
+    /// it, its card's shared file, or the copy in the folder where an earlier version left it there; nothing else.
+    #[test]
+    fn a_duplicate_takes_the_starts_its_snapshots_need() {
+        let start = |die, card| Start { die, card };
+        let card = Some((62_720, 0xabc));
+        let shared = "replays/cards/62720-0000000000000abc.mmc";
+        let files = [
+            "snapshots/1.snap",
+            "replays/1/session.ngrl",
+            "replays/2/start.nor.gz",
+            "replays/2/start.hash",
+            "replays/3/session.ngrl",
+            "replays/3/start.hash",
+            "replays/3/start.nor.gz",
+            "replays/3/start.nor.gz.tmp",
+            "replays/3/start.sim.gz",
+            "replays/4/start.hash",
+            "replays/4/start.mmc",
+            "replays/4/start.nor.gz",
+            "replays/30/start.nor.gz",
+            shared,
+            "replays/cards/62720-0000000000000def.mmc",
+        ];
+        let keys = [
+            (2, start(7, None)),
+            (3, start(7, None)),
+            (4, start(7, card)),
+            (30, start(8, None)),
+        ];
+        let taken = |files: &[&'static str], wanted: &[Start]| starts_duplicated(files, &keys, wanted);
+        assert!(taken(&files, &[]).is_empty());
+        // the library's image's alone: no replay holds it
+        assert!(taken(&files, &[start(9, None)]).is_empty());
+        let third = [
+            "replays/3/start.hash",
+            "replays/3/start.nor.gz",
+            "replays/3/start.sim.gz",
+        ];
+        assert_eq!(taken(&files, &[start(7, None), start(9, None), start(7, None)]), third);
+        assert_eq!(
+            taken(&files, &[start(7, card)]),
+            ["replays/4/start.hash", "replays/4/start.nor.gz", shared]
+        );
+        let unshared: Vec<&'static str> = files.into_iter().filter(|f| *f != shared).collect();
+        assert_eq!(
+            taken(&unshared, &[start(7, card)]),
+            ["replays/4/start.hash", "replays/4/start.mmc", "replays/4/start.nor.gz"]
+        );
+    }
 
     #[test]
     fn an_image_is_kept_for_a_snapshot_whose_start_no_replay_holds() {

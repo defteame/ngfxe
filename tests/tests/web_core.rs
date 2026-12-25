@@ -1676,7 +1676,25 @@ fn a_replace_cut_after_emptying_is_finished_at_the_next_start() {
 #[test]
 #[ignore = "gate: the web build (cargo xtask validate --tier default)"]
 fn a_snapshot_outlives_the_flash_image_it_was_taken_on() {
-    let test = "web_core::a_snapshot_outlives_the_flash_image_it_was_taken_on";
+    flash_image_updates(
+        "web_core::a_snapshot_outlives_the_flash_image_it_was_taken_on",
+        &["whole", "full", "cut"],
+    );
+}
+
+/// A duplicate's snapshots start and export as the original's do, whichever session each was taken in
+/// (`opfs-update.ts`, `copied`): it takes the starts they need from the original's replays, and no other.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn a_duplicates_snapshots_start_whichever_session_they_were_taken_in() {
+    flash_image_updates(
+        "web_core::a_duplicates_snapshots_start_whichever_session_they_were_taken_in",
+        &["copied"],
+    );
+}
+
+/// `opfs-update.ts`'s `cases` for `test`, each over two registries with an image each of one build.
+fn flash_image_updates(test: &str, cases: &[&'static str]) {
     let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
         return;
     };
@@ -1693,7 +1711,6 @@ fn a_snapshot_outlives_the_flash_image_it_was_taken_on() {
     };
     let (first, second) = (registry("first", 1), registry("second", 2));
     // one process a case, all at once
-    let cases = ["whole", "full", "cut"];
     let results: Vec<(&str, String)> = std::thread::scope(|s| {
         let runs: Vec<_> = cases
             .iter()

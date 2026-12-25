@@ -150,8 +150,17 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
         Ok(f) => f,
         Err(why) => return not_duplicated(w, &why),
     };
-    // the files a duplicate takes (both hosts' one rule, `ngfxe_app_shell::cards::duplicated`)
-    for rel in files.iter().filter(|r| cards::duplicated(r)) {
+    // the files a duplicate takes (both hosts' one rule, `ngfxe_app_shell::cards::duplicated`, with the starts its
+    // snapshots need)
+    let all: Vec<&str> = files.iter().map(String::as_str).collect();
+    let starts = match within(STAGE_MS, Box::pin(library::starts_duplicated(&store, &from, &all))).await {
+        Some(s) => s,
+        None => return not_duplicated(w, &not_answered("looking at the phone's snapshots")),
+    };
+    for rel in files
+        .iter()
+        .filter(|r| cards::duplicated(r) || starts.contains(&r.as_str()))
+    {
         let src = format!("{}/{rel}", from.path);
         let at = newer.iter().position(|(p, _)| *p == src);
         let newer = at.map(|k| core::mem::take(&mut newer[k].1));

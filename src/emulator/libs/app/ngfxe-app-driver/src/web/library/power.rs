@@ -303,6 +303,20 @@ pub(super) async fn start_key(store: &Store, folder: &str) -> Option<startdie::S
     Some(start)
 }
 
+/// The files among `files` (the phone folder's) a duplicate of the phone in `dir` takes of its replays
+/// ([`startdie::starts_duplicated`]): its replays looked at only where it has snapshots.
+pub(in crate::web) async fn starts_duplicated<'a>(store: &Store, dir: &PhoneDir, files: &[&'a str]) -> Vec<&'a str> {
+    let (wanted, _) = snapshot_starts(store, dir).await;
+    let mut keys = Vec::new();
+    if !wanted.is_empty() {
+        let root = dir.replays();
+        for n in replay_numbers(store, &root).await {
+            keys.extend(start_key(store, &format!("{root}/{n}")).await.map(|s| (n, s)));
+        }
+    }
+    startdie::starts_duplicated(files, &keys, &wanted)
+}
+
 /// The next replay folder's path in a phone folder (the oldest beyond [`ngfxe_app_model::folder::REPLAYS_KEPT`]
 /// pruned, but for those whose start die a kept snapshot was taken on), and the last one's `start.nor` if it keeps
 /// one (packed beside that name, or as it is: [`read_kept`]).

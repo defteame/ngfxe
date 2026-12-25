@@ -1514,6 +1514,103 @@ fn a_first_sessions_snapshot_outlives_its_flash_image() {
     p.core.stop();
 }
 
+/// The phone's own memory in the folder `folder` changed by one byte, the `n`th in its middle, as a session that writes
+/// to its flash leaves it: the next session starts from another die.
+fn written_to(folder: &Path, n: usize) {
+    let memory = folder.join("media").join("upp.nor");
+    let mut own = std::fs::read(&memory).unwrap();
+    let at = own.len() / 2 + n;
+    own[at] = 0;
+    std::fs::write(&memory, &own).unwrap();
+}
+
+/// A duplicate's snapshots start and export as the original's do, whichever session each was taken in: the first, which
+/// started from the library's image, or a later one, whose start only the phone's replays keep. It takes the starts its
+/// snapshots need and no other, and no log; so it holds them once the original is deleted, and is duplicated in its
+/// turn. No firmware: the phone is the synthetic one.
+#[test]
+fn a_duplicates_snapshots_start_whichever_session_they_were_taken_in() {
+    let scratch = TempDir::new("desktop-core-duplicate").expect("a scratch directory");
+    let d = scratch.path();
+    let image = d.join("mine.nor");
+    std::fs::write(&image, ngfxe_tests::premade::running_die(1)).unwrap();
+    let script = Arc::new(Script::default());
+    let mut p = start_with(d, Some(&image), Some(Arc::clone(&script)));
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = identified(&mut p);
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+    p.send(json!({ "type": "make_phone", "image": lib["images"][0]["key"], "name": "Original", "options": options, "dsp": "hle" }));
+    let (original, _) = made(&mut p);
+    let phones = d.join("data").join("phones");
+    let folder = |key: &str| phones.join(key.trim_start_matches("phone:"));
+    // the first session, a later one, and one with no snapshot, each from a die of its own
+    let mut taken = Vec::new();
+    for (n, name) in [Some("First"), Some("Second"), None].into_iter().enumerate() {
+        if n > 0 {
+            written_to(&folder(&original), n);
+        }
+        power_on(&mut p, &original, &options, json!("kept"), "hle");
+        if let Some(name) = name {
+            taken.push(saved_snapshot(&mut p, name));
+        }
+        close(&mut p);
+    }
+    let out = d.join("out.nor");
+    let exported = |p: &mut Page, key: &str, snap: &str| {
+        script.answer(vec![out.clone()]);
+        p.send(json!({ "type": "export_image", "key": key, "name": "out.nor", "snapshot": snap }));
+        let e = p.until("the image written", T, |e| {
+            e["type"] == "saved" || e["type"] == "failed"
+        });
+        assert_eq!(e["type"], "saved", "{e}");
+        std::fs::read(&out).unwrap()
+    };
+    let wanted: Vec<Vec<u8>> = taken.iter().map(|s| exported(&mut p, &original, s)).collect();
+    assert!(wanted[0] != wanted[1], "each session from a die of its own");
+
+    // a duplicate, and one of it once the original is gone
+    let mut from = original;
+    for name in ["Copy", "Copy of it"] {
+        p.send(json!({ "type": "copy_phone", "key": from, "name": name }));
+        let (copy, _) = made(&mut p);
+        let dir = folder(&copy);
+        let replays: Vec<String> = files_of(&dir)
+            .into_iter()
+            .map(|(f, _)| f)
+            .filter(|f| f.starts_with("replays/"))
+            .collect();
+        assert_eq!(
+            replays,
+            [
+                "replays/2/start.hash",
+                "replays/2/start.nor.gz",
+                "replays/2/start.sim.gz"
+            ],
+            "the start of the second session alone"
+        );
+        p.send(json!({ "type": "remove", "key": from }));
+        phones_when(&mut p, "the one it was made from gone", |e| card(e, &from).is_none());
+        for (snap, die) in taken.iter().zip(&wanted) {
+            let own = dir.join("snapshots").join(Path::new(snap).file_name().unwrap());
+            let own = own.display().to_string().replace('\\', "/");
+            assert!(exported(&mut p, &copy, &own) == *die, "{name}: {own}: another die");
+        }
+        from = copy;
+    }
+    // started, too, each onto its own die, and the memory after them
+    let dir = folder(&from);
+    for snap in &taken {
+        let own = dir.join("snapshots").join(Path::new(snap).file_name().unwrap());
+        let own = own.display().to_string().replace('\\', "/");
+        assert_eq!(refusal(&mut p, &from, &options, &own), None, "{own}");
+    }
+    power_on(&mut p, &from, &options, json!("kept"), "hle");
+    close(&mut p);
+    p.core.stop();
+}
+
 /// A phone made from a firmware image, named, started and snapshotted by name; a Live change (screen size) kept at
 /// once and an On-restart one (battery) at the next start; snapshots listed newest first, one restored; renamed,
 /// duplicated with its snapshots, the copy deleted.

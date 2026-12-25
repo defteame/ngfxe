@@ -300,7 +300,8 @@ pub fn persons_snapshot(name: &str) -> bool {
 /// The files a duplicate of a phone takes, both hosts' rule (`rel`: a `/`-separated path in its folder): the memory,
 /// the clock, the configuration, the image record, the list of its pre-built files, the machine behaviour its memory
 /// was written under, the snapshots (and their names) with the flash images kept for them, LLE mode's DSP translator
-/// profile (the duplicate's warm start); not its logs, replays, screenshots or sounds.
+/// profile (the duplicate's warm start); not its logs, replays, screenshots or sounds. Of the replays it takes the
+/// starts its snapshots need too ([`crate::startdie::starts_duplicated`]).
 #[must_use]
 pub fn duplicated(rel: &str) -> bool {
     match rel.split_once('/') {

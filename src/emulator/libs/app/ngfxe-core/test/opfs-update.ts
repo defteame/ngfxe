@@ -13,12 +13,15 @@
 // `--case full`: a storage that is full at the first phone's copy, at the second's, or at the new image: nothing is
 // replaced, no copy stays, the message says what to do, and the phones start as before. With room again the update is
 // done.
+// `--case copied`: a phone with snapshots of its first session and of a later one duplicated: both start in the
+// duplicate, and in one made of that, once the phone they are of is gone.
 // `--case cut`: the page gone once the image was kept, before the new one's file was asked for, and while it was moved
 // over the old: after the next start the library has an image whole, and the snapshots start.
 //
-//   node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut
+//   node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied
 
 import { createHash } from "node:crypto";
+import { basename } from "node:path";
 
 import type { NgfxeCore } from "../src/api.ts";
 import type { PhoneOptions } from "../src/generated/protocol.ts";
@@ -28,9 +31,9 @@ import { installOpfs, opfsFiles } from "./opfs.ts";
 const wasm = opt("--wasm");
 const [first, second, oldId, newId] = [opt("--first"), opt("--second"), opt("--old"), opt("--new")];
 const which = opt("--case") ?? "";
-if (!wasm || !first || !second || !oldId || !newId || !["whole", "full", "cut"].includes(which)) {
+if (!wasm || !first || !second || !oldId || !newId || !["whole", "full", "cut", "copied"].includes(which)) {
   console.error(
-    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut",
+    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied",
   );
   process.exit(2);
 }
@@ -173,6 +176,15 @@ const again = async (edit: (m: Map<string, Uint8Array>) => void = () => undefine
   await core.refresh();
 };
 
+/** The phone's own memory among `m`'s files changed by one byte, the `n`th in its middle, as a session that writes to its
+ *  flash leaves it: the next session starts from another die. */
+const written = (m: Map<string, Uint8Array>, p: Phone, n: number): void => {
+  const memory = `${p.folder}/media/upp.nor`;
+  const own = new Uint8Array(m.get(memory) ?? []);
+  own[own.length / 2 + n] = 0;
+  m.set(memory, own);
+};
+
 /** The two phones the update finds, each with a snapshot of its first session, and one with none. */
 const one = await phone("One");
 const oneSnap = await ran(one, "Before");
@@ -237,10 +249,7 @@ if (which === "whole") {
   // its memory starts
   await again((m) => {
     for (const f of [...m.keys()]) if (f.startsWith(two.folder + KEPT)) m.delete(f);
-    const memory = `${two.folder}/media/upp.nor`;
-    const own = new Uint8Array(m.get(memory) ?? []);
-    own[own.length / 2 + 1] = 0;
-    m.set(memory, own);
+    written(m, two, 1);
   });
   const before = files(two);
   same(
@@ -251,6 +260,49 @@ if (which === "whole") {
   );
   same("nothing_of_it_changed", files(two), before);
   same("its_memory_starts", await failure(ran(two)), "");
+} else if (which === "copied") {
+  // a second session with a snapshot, and a third with none, each from a memory of its own
+  await again((m) => {
+    written(m, one, 1);
+  });
+  const later = await ran(one, "Later");
+  await again((m) => {
+    written(m, one, 2);
+  });
+  await ran(one);
+  const taken = [oneSnap, later].map((f) => basename(f));
+  const itsOwn = async (p: Phone, f: string): Promise<string> =>
+    (await core.snapshots(p.key)).list.find((s) => basename(s.file) === f)?.file ?? "none";
+  const imagesOf = async (p: Phone): Promise<string[]> => {
+    const all: string[] = [];
+    for (const f of taken) all.push(await exported(p, await itsOwn(p, f)));
+    return all;
+  };
+  const wanted = await imagesOf(one);
+  check(
+    "two_images",
+    wanted[0] === sha(old) && /^[0-9a-f]{64}$/.test(wanted[1] ?? "") && wanted[1] !== wanted[0],
+    wanted,
+  );
+  // a duplicate, and one of it once the original is gone: the snapshots of both sessions export and start
+  let from = one;
+  for (const name of ["Copy", "Copy of it"]) {
+    const k = await core.copyPhone(from.key, name);
+    const copy: Phone = { key: k, folder: `ngfxe/phones/${k.slice("phone:".length)}` };
+    same(
+      `${name}: the start it needs alone`,
+      files(copy)
+        .map(([f]) => f.slice(copy.folder.length + 1))
+        .filter((f) => f.startsWith("replays/")),
+      ["replays/2/start.hash", "replays/2/start.nor.gz", "replays/2/start.sim.gz"],
+    );
+    core.remove(from.key);
+    for (let i = 0; i < 50 && files(from).length > 0; i++) await sleep(100);
+    same(`${name}: exports`, await imagesOf(copy), wanted);
+    from = copy;
+  }
+  for (const [i, f] of taken.entries()) same(`starts_${String(i)}`, await refusal(from, await itsOwn(from, f)), "");
+  same("its_memory_starts", await failure(ran(from)), "");
 } else if (which === "full") {
   const before = files(one);
   const said: string[] = [];
