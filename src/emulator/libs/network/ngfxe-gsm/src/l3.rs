@@ -90,19 +90,43 @@ pub mod cc {
     pub const EMERGENCY_SETUP: u8 = 0x0E;
     /// CONNECT ACKNOWLEDGE.
     pub const CONNECT_ACK: u8 = 0x0F;
+    /// HOLD.
+    pub const HOLD: u8 = 0x18;
+    /// HOLD ACKNOWLEDGE.
+    pub const HOLD_ACK: u8 = 0x19;
+    /// HOLD REJECT.
+    pub const HOLD_REJECT: u8 = 0x1A;
+    /// RETRIEVE.
+    pub const RETRIEVE: u8 = 0x1C;
+    /// RETRIEVE ACKNOWLEDGE.
+    pub const RETRIEVE_ACK: u8 = 0x1D;
+    /// RETRIEVE REJECT.
+    pub const RETRIEVE_REJECT: u8 = 0x1E;
     /// DISCONNECT.
     pub const DISCONNECT: u8 = 0x25;
     /// RELEASE COMPLETE.
     pub const RELEASE_COMPLETE: u8 = 0x2A;
     /// RELEASE.
     pub const RELEASE: u8 = 0x2D;
+    /// STOP DTMF.
+    pub const STOP_DTMF: u8 = 0x31;
+    /// STOP DTMF ACKNOWLEDGE.
+    pub const STOP_DTMF_ACK: u8 = 0x32;
     /// STATUS ENQUIRY.
     pub const STATUS_ENQUIRY: u8 = 0x34;
+    /// START DTMF.
+    pub const START_DTMF: u8 = 0x35;
+    /// START DTMF ACKNOWLEDGE.
+    pub const START_DTMF_ACK: u8 = 0x36;
+    /// FACILITY.
+    pub const FACILITY: u8 = 0x3A;
     /// STATUS.
     pub const STATUS: u8 = 0x3D;
 
     /// Cause value: normal clearing (24.008 10.5.4.11 table 10.5.123).
     pub const CAUSE_NORMAL_CLEARING: u8 = 16;
+    /// Cause value: user busy.
+    pub const CAUSE_USER_BUSY: u8 = 17;
 }
 
 /// Supplementary service message types (24.080 table 3.1).

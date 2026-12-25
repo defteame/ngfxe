@@ -33,6 +33,7 @@ use ngfxe_gsm::ss::{self, BasicService, Ber, Component, UssdData, code, error, o
 
 use crate::bss::u32_enum;
 use crate::ota::Carry;
+use crate::second::Beside;
 use crate::{CStr, CallState, DED, Effects, Purpose, Vnet, vlog, vout};
 
 /// The section's leaf.
@@ -286,6 +287,18 @@ pub struct Services {
     next_id: u8,
     /// When the operator calls the phone, as asked from its menu, in machine ticks; 0 = never.
     call_back_at: u64,
+    /// The second call.
+    pub(crate) beside: Beside,
+}
+
+/// A divert that is on, for speech calls.
+pub(crate) struct Diverted {
+    /// The number, NUL-terminated.
+    pub(crate) number: [u8; ADDR_MAX + 2],
+    /// *If not answered*: the wait, in seconds.
+    pub(crate) after_s: u8,
+    /// Its kind in a line's words.
+    pub(crate) what: &'static str,
 }
 
 impl Default for Services {
@@ -308,6 +321,7 @@ impl Default for Services {
             },
             next_id: 0,
             call_back_at: 0,
+            beside: Beside::default(),
         }
     }
 }
@@ -321,6 +335,31 @@ enum Answer {
 }
 
 impl Services {
+    /// The divert of SS code `kind` for speech, if it is on.
+    pub(crate) fn diverted(&self, kind: u8) -> Option<Diverted> {
+        let k = DIVERTS.iter().position(|d| d.0 == kind)?;
+        let d = self.diverts[k][0];
+        let mut number = [0u8; ADDR_MAX + 2];
+        (d.on && ss::address(&d.number[..usize::from(d.len)], &mut number)).then_some(Diverted {
+            number,
+            after_s: d.after_s,
+            what: DIVERTS[k].1,
+        })
+    }
+
+    /// Whether the barring of SS code `kind` is on for speech.
+    pub(crate) fn bars(&self, kind: u8) -> bool {
+        BARRINGS
+            .iter()
+            .zip(self.barred)
+            .any(|(b, on)| b.0 == kind && on & VOICE != 0)
+    }
+
+    /// Whether call waiting is on for speech.
+    pub(crate) const fn call_waiting(&self) -> bool {
+        self.waiting & VOICE != 0
+    }
+
     /// `parameter`'s result for the phone's request.
     fn result(&self, b: Ber) -> Answer {
         Answer::End(Box::new(b.result(self.talk.id, self.talk.op)))
@@ -1050,5 +1089,6 @@ impl Visit for Services {
         v.u8(&mut self.next_id);
         v.field("call_back_at");
         v.u64(&mut self.call_back_at);
+        self.beside.visit(v);
     }
 }

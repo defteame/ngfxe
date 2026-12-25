@@ -32,7 +32,7 @@ use ngfxe_gsm::coding::tch_afs::Mode;
 use ngfxe_gsm::coding::tch_fs::efr;
 use ngfxe_sounds::{Codec as Stored, Item};
 
-use crate::{CallState, Effects, Vnet, vout};
+use crate::{Call, CallState, Effects, Vnet, vout};
 use ngfxe_bts::FarFrame;
 use ngfxe_bts::speech::{
     Codec, ECHO_CUE, ECHO_CUE_FRAMES, ECHO_DELAY, FRAME_BITS, FRAMES_PER_S, FarForm, IDLE, Plan, Speech,
@@ -133,18 +133,19 @@ impl FarSounds {
 
 impl Vnet {
     /// The far end's plan now: the number's while the call is active and the far end goes by the number
-    /// (`--net speech=number`, the default); `None` otherwise.
+    /// (`--net speech=number`, the default); `None` otherwise, and while the phone has the call on hold.
     #[must_use]
     pub fn far_plan(&self) -> Option<Plan> {
-        (self.far.speech == Speech::Number && self.call.state == CallState::Active).then(|| plan(&self.call.peer))
+        (self.far.speech == Speech::Number && self.call.state == CallState::Active && !self.call_held())
+            .then(|| plan(&self.call.peer))
     }
 
     /// The far end's plan for asking its sounds ahead: the number's from the page or the phone's SETUP on, while the
     /// far end goes by the number; `None` with no call, one with no number, or one being cleared.
     #[must_use]
-    fn far_plan_ahead(&self) -> Option<Plan> {
+    fn far_plan_ahead(&self, call: &Call) -> Option<Plan> {
         let set_up = matches!(
-            self.call.state,
+            call.state,
             CallState::MtPaging
                 | CallState::MtPresent
                 | CallState::MtConfirmed
@@ -154,7 +155,7 @@ impl Vnet {
                 | CallState::ConnectInd
                 | CallState::Active
         );
-        (self.far.speech == Speech::Number && set_up).then(|| plan(&self.call.peer))
+        (self.far.speech == Speech::Number && set_up).then(|| plan(&call.peer))
     }
 
     /// The far end's frame index: frames since the call became active, at the network's clock.
@@ -169,15 +170,18 @@ impl Vnet {
     /// host has not given, then those the streaming server's clip lacks once the phone has asked the server anything
     /// (its frames in the mode the PDCH's scheme carries, whatever `form`: `crate::stream`).
     pub fn far_wants(&self, form: FarForm, out: &mut Vec<[u8; 32]>) {
-        let item = match self.far_plan_ahead() {
-            Some(Plan::Item { item, .. }) => Some(item),
-            Some(Plan::Echo) => Some(ECHO_CUE),
-            _ => None,
-        };
-        if let Some(sha) = item.and_then(|i| sha_of(i, form))
-            && self.far.content(&sha).is_none()
-        {
-            out.push(sha);
+        for call in core::iter::once(&self.call).chain(self.other_call()) {
+            let item = match self.far_plan_ahead(call) {
+                Some(Plan::Item { item, .. }) => Some(item),
+                Some(Plan::Echo) => Some(ECHO_CUE),
+                _ => None,
+            };
+            if let Some(sha) = item.and_then(|i| sha_of(i, form))
+                && self.far.content(&sha).is_none()
+                && !out.contains(&sha)
+            {
+                out.push(sha);
+            }
         }
         if let Some(st) = self.user_plane.ip.stream()
             && st.wanted()

@@ -16,30 +16,39 @@ const PR: [u8; 16] = [
     0x06, 0x27, 0x07, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
 ];
 /// +15551234 as an AddressString.
-const NUMBER: [u8; 6] = [0x91, 0x51, 0x55, 0x21, 0x43, 0xFF];
+pub(crate) const NUMBER: [u8; 6] = [0x91, 0x51, 0x55, 0x21, 0x43, 0xFF];
 /// Speech, as a request names it.
 const SPEECH: [u8; 3] = [0x83, 0x01, 0x11];
 
 fn network() -> T {
-    let mut t = T::fresh(Some(&VnetCell {
-        services: true,
-        ..VnetCell::default()
-    }));
+    let mut t = T::with(&NetConfig {
+        lines: Lines {
+            trace: false,
+            host: true,
+        },
+        ..NetConfig::new(
+            VnetCell {
+                services: true,
+                ..VnetCell::default()
+            },
+            26_000_000,
+        )
+    });
     t.register_ms(false, true);
     t
 }
 
 /// A phone's side of the dialogues, with the frame its next access goes in.
-struct Phone {
-    t: T,
-    rach: u32,
-    fn_: u32,
+pub(crate) struct Phone {
+    pub(crate) t: T,
+    pub(crate) rach: u32,
+    pub(crate) fn_: u32,
     /// The phone's flag on the transaction last asked on: 8 on one the network began (24.007 s11.2.3.1.3).
     flag: u8,
 }
 
 impl Phone {
-    fn new() -> Phone {
+    pub(crate) fn new() -> Phone {
         Phone {
             t: network(),
             rach: 51 * 43 + 5,
@@ -49,7 +58,7 @@ impl Phone {
     }
 
     /// `l3` on the main link, in as many segments as it takes.
-    fn say(&mut self, l3: &[u8]) {
+    pub(crate) fn say(&mut self, l3: &[u8]) {
         let last = l3.len().div_ceil(20) - 1;
         for (i, part) in l3.chunks(20).enumerate() {
             let mut f = [0x2Bu8; 23];
@@ -63,12 +72,12 @@ impl Phone {
         }
     }
 
-    fn hear(&mut self) -> Vec<u8> {
+    pub(crate) fn hear(&mut self) -> Vec<u8> {
         self.t.ms_wait(0, &mut self.fn_).unwrap()
     }
 
     /// The access for a service, accepted.
-    fn connect(&mut self) {
+    pub(crate) fn connect(&mut self) {
         self.t.ms_access(0xE0, self.rach, &CSR, &mut self.fn_);
         self.rach += 51 * 40;
         assert_eq!(self.hear(), [0x05, 0x21], "CM SERVICE ACCEPT");
@@ -85,7 +94,7 @@ impl Phone {
     }
 
     /// REGISTER with the invoke 5 of `what`, whose parameter is `arg`.
-    fn register(&mut self, what: u8, arg: &[u8]) {
+    pub(crate) fn register(&mut self, what: u8, arg: &[u8]) {
         let mut b = Ber::default();
         b.raw(arg);
         let b = b.invoke(5, None, what);
@@ -116,7 +125,7 @@ impl Phone {
     }
 
     /// [`Phone::ask`]'s result: what follows the operation's code.
-    fn result(&mut self, what: u8, about: &[u8]) -> Vec<u8> {
+    pub(crate) fn result(&mut self, what: u8, about: &[u8]) -> Vec<u8> {
         let f = self.ask(what, about);
         match ss::component(&f) {
             Some(Component::Result { id: 5, arg }) => arg.to_vec(),
@@ -145,7 +154,7 @@ impl Phone {
     }
 
     /// Answers the network's request for a password.
-    fn password(&mut self, guidance: u8, digits: &[u8; 4]) {
+    pub(crate) fn password(&mut self, guidance: u8, digits: &[u8; 4]) {
         let (ty, id, what, arg) = self.asked();
         assert_eq!((ty, what), (0x3A, op::GET_PASSWORD));
         assert_eq!(arg, [0x0A, 0x01, guidance]);
@@ -153,7 +162,7 @@ impl Phone {
     }
 
     /// RELEASE COMPLETE's component as the end of a dialogue, and the channel released.
-    fn end(&mut self) -> Vec<u8> {
+    pub(crate) fn end(&mut self) -> Vec<u8> {
         let l3 = self.hear();
         assert_eq!(l3[1], 0x2A, "RELEASE COMPLETE");
         let f = ss::facility_of(&l3).unwrap_or_default().to_vec();
@@ -162,12 +171,12 @@ impl Phone {
     }
 }
 
-fn sequence(v: &[u8]) -> Vec<u8> {
+pub(crate) fn sequence(v: &[u8]) -> Vec<u8> {
     [&[0x30, v.len() as u8][..], v].concat()
 }
 
 /// SS-ForBS-Code, or RegisterSS-Arg without a number: the service, then `more`.
-fn about(c: u8, more: &[u8]) -> Vec<u8> {
+pub(crate) fn about(c: u8, more: &[u8]) -> Vec<u8> {
     [&[0x04, 0x01, c][..], more].concat()
 }
 
@@ -185,7 +194,7 @@ fn text_of(arg: &[u8]) -> String {
 }
 
 /// The section saved, loaded into a twin and saved again; and `net` beside it.
-fn both_round_trip(t: &mut T) {
+pub(crate) fn both_round_trip(t: &mut T) {
     let mut twin = Vnet::new(&NetConfig::new(t.n.cell, 26_000_000));
     round_trip_bytes(
         ngfxe_vnet::services::SECTION.name,

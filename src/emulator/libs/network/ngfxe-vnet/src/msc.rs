@@ -10,7 +10,7 @@
 //! | short message to the MS | paged (44.018 s3.3.2), PAGING RESPONSE → \[AUTHENTICATION\] → the network sets SAPI 3 up (44.006 s5.4.1) → CP-DATA (RP-DATA, SMS-DELIVER) → the MS's CP-ACK and CP-DATA (RP-ACK) → CP-ACK → the next message held, if any, the same way on the next transaction (24.011 s5.4) → CHANNEL RELEASE (24.011 s5, s6) |
 //! | short message from the MS | CM SERVICE REQUEST (type 4) → \[AUTHENTICATION\] → CM SERVICE ACCEPT; the MS sets SAPI 3 up and sends CP-DATA (RP-DATA, SMS-SUBMIT) → CP-ACK, CP-DATA (RP-ACK) → its CP-ACK → CHANNEL RELEASE |
 //! | the subscriber's services (24.080; with `services=on`, `services.rs`) | CM SERVICE REQUEST (type 8) → \[AUTHENTICATION\] → CM SERVICE ACCEPT; REGISTER → RELEASE COMPLETE, or the network's question first (FACILITY both ways) → CHANNEL RELEASE |
-//! | a service the network lacks, or a second call | CM SERVICE REJECT, then CHANNEL RELEASE unless a call or a message already runs on the channel (24.008 s4.5.1.1) |
+//! | a service the network lacks, or a second call without `services=on` | CM SERVICE REJECT, then CHANNEL RELEASE unless a call or a message already runs on the channel (24.008 s4.5.1.1) |
 //!
 //! Messages from the mobile carry N(SD) in bits 7..8 of the MM message type (24.007 §11.2.3.2.3), masked off here.
 
@@ -338,6 +338,11 @@ impl Vnet {
             self.say(fx, "CM SERVICE ACCEPT");
             return;
         }
+        if call && self.may_call_beside(di) {
+            self.send0(di, &[PD_MM, mm::CM_SERV_ACCEPT]);
+            self.say(fx, "CM SERVICE ACCEPT (a second call)");
+            return self.call_beside(di);
+        }
         if (ty != mm::CM_SERV_SMS && !call && !service) || (call && self.call.state != CallState::Null) {
             // 24.008 10.5.3.6: cause 32, service option not supported; 34, temporarily out of order (a call is
             // in progress).
@@ -581,7 +586,7 @@ impl Vnet {
                 rr::ASSIGNMENT_FAILURE => return self.on_assignment_failure(fx, di),
                 _ => {}
             },
-            PD_CC => return self.cc_l3(fx, di, l3),
+            PD_CC => return self.calls_l3(fx, di, l3),
             PD_SS if self.services.is_some() => return self.services_l3(fx, di, l3),
             _ => {}
         }

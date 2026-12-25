@@ -55,16 +55,19 @@ impl Vnet {
         vlog!(self, fx, "VNET paging IMSI {}", CStr(&self.sub.imsi));
     }
 
-    /// A call for the subscriber from `from`: paged, set up, rings. False if a call is already in progress or `from`
-    /// is not a number.
+    /// A call for the subscriber from `from`: paged, set up, rings, or as the subscriber's services have it
+    /// (`second.rs`). False if a call is already in progress (without those services) or `from` is not a number.
     pub fn call_to_ms(&mut self, fx: &mut Effects, from: &[u8]) -> bool {
         let from = cstr(from);
         let mut probe = [0u8; 16];
-        if self.call.state != CallState::Null
+        if (self.call.state != CallState::Null && self.services.is_none())
             || from.len() >= self.call.peer.len()
             || ngfxe_gsm::sms::tp_addr(from, &mut probe) == 0
         {
             return false;
+        }
+        if self.services_take(fx, from) {
+            return true;
         }
         self.call = Call {
             mt: true,

@@ -60,6 +60,7 @@ pub mod mms;
 mod msc;
 mod operator;
 pub mod ota;
+mod second;
 mod sections;
 pub mod services;
 mod smsc;

@@ -28,11 +28,17 @@ two modes.
   take the OTA settings format. The 6220, 3220, 5140 and 6230 take OMA client provisioning [C]. The settings go out
   15 s after the phone first registers [S]. A real operator's device detection takes seconds to minutes. A 6230 still
   starting refuses a push. The service centre sends everything it holds on one connection (24.011 s5.4).
+- `services`: with `services=on`, what the subscriber sets by service codes and the phone's Settings (24.080): call
+  divert, call waiting, call barring (its password is 0000 at first), who sees the number, the operator's menu behind
+  `*100#`, and texts and questions of the network's own.
+- `second`: with `services=on`, a second call beside the first (waiting, on hold, exchanged, joined, connected without
+  the phone) and what diverts and barring make of a call.
 - `farend`: what a call's far end plays by its number (the echo test, music on hold), from the built-in sounds.
 - `stream`: with `stream=on`, the operator's streaming server's clip (`ngfxe-ipnet`'s `stream`): the project's test
   patterns from the built-in sounds, in the AMR mode the PDCH's coding scheme carries in real time.
 - `operator`, `sections`, `handset`: the operator's services as the host reaches them; the network's sections (`net`
-  and, with their options, `net.ota`, `net.ip`, `net.inet`, `net.poc`, `net.mms`, `net.relay` and `net.stream`); the
+  and, with their options, `net.ota`, `net.ip`, `net.inet`, `net.poc`, `net.mms`, `net.relay`, `net.stream` and
+  `net.services`); the
   port the node holds.
 
 A change to the `net` section's layout takes a new version and moves the schema goldens (`tests/golden/schema/`). The
@@ -41,6 +47,6 @@ cell has no handover, frequency hopping or ciphering.
 ## Sources
 
 Written from 3GPP's specifications: TS 45.002 (the cell's channel combinations), 44.018 (RR), 24.008 (MM, CC, GMM,
-SM), 24.011 and 23.040 (SMS), 44.060 (RLC/MAC) and 44.064 (LLC); the settings it pushes from Ericsson and Nokia's
-Over The Air Settings Specification 7.0 and the WAP Forum's and OMA's provisioning specifications (WAP-192 WBXML,
-WAP-230 WSP, WAP-259 WDP, OMA client provisioning).
+SM), 24.080 to 24.091 (the subscriber's services), 24.011 and 23.040 (SMS), 44.060 (RLC/MAC) and 44.064 (LLC); the
+settings it pushes from Ericsson and Nokia's Over The Air Settings Specification 7.0 and the WAP Forum's and OMA's
+provisioning specifications (WAP-192 WBXML, WAP-230 WSP, WAP-259 WDP, OMA client provisioning).

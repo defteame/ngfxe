@@ -46,6 +46,8 @@ pub mod op {
     pub const HOLD_MPTY: u8 = 123;
     /// BuildMPTY.
     pub const BUILD_MPTY: u8 = 124;
+    /// ExplicitCT: the two calls connected, without the phone (24.091).
+    pub const EXPLICIT_CT: u8 = 126;
 }
 
 /// The errors (24.080 s4.5).

@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The second call: one waiting beside another, on hold and back, a call from the phone beside its call, the two
+//! joined or connected, and calls the subscriber diverts or bars.
+
+use super::services::{NUMBER, Phone, about, both_round_trip};
+use super::*;
+
+use ngfxe_gsm::ss::{self, Ber, Component, code, op};
+
+/// PAGING RESPONSE.
+const PR: [u8; 16] = [
+    0x06, 0x27, 0x07, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+];
+/// CM SERVICE REQUEST, type 1: a call from the phone.
+const CSR_CALL: [u8; 16] = [
+    0x05, 0x24, 0x71, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+];
+/// DISCONNECT's body for normal clearing.
+const NORMAL: [u8; 3] = [0x02, 0xE0, 0x90];
+
+impl Phone {
+    /// The network tells `from`'s call; the lines it printed.
+    fn called_by(&mut self, from: &[u8]) -> Vec<String> {
+        self.t.lines();
+        assert!(self.t.n.call_to_ms(&mut self.t.fx, from));
+        self.t.lines()
+    }
+
+    /// A call control message `ty` with `body` on the transaction whose first octet the phone writes as `tr`.
+    fn cc(&mut self, tr: u8, ty: u8, body: &[u8]) {
+        self.say(&[&[tr << 4 | 0x03, ty][..], body].concat());
+    }
+
+    /// The phone's first call, from +15551234, answered: active on the TCH/F, on the network's transaction 0.
+    fn in_a_call(&mut self) {
+        self.called_by(b"+15551234");
+        self.t.ms_access(0x80, self.rach, &PR, &mut self.fn_);
+        self.rach += 51 * 40;
+        assert_eq!(self.hear()[..2], [0x03, 0x05], "SETUP");
+        self.cc(8, 0x08, &[]);
+        let mut f = self.fn_;
+        self.t.ms_assignment(&mut f);
+        self.fn_ = f;
+        self.cc(8, 0x01, &[]);
+        self.cc(8, 0x07, &[]);
+        assert_eq!(self.hear(), [0x03, 0x0F], "CONNECT ACKNOWLEDGE");
+    }
+
+    /// A second call, from +15559999, waits beside [`Phone::in_a_call`]'s: the phone sounds the waiting tone.
+    fn one_waits(&mut self) {
+        let lines = self.called_by(b"+15559999");
+        assert!(lines.iter().any(|l| l.contains("+15559999 waits")), "{lines:?}");
+        let setup = self.hear();
+        // the network's transaction 1, speech, call waiting tone on (10.5.4.23), the caller's number
+        assert_eq!(setup[..9], [0x13, 0x05, 0x04, 0x01, 0xA0, 0x34, 0x07, 0x5C, 0x05]);
+        self.cc(9, 0x08, &[0x08, 0x02, 0xE0, 0x91]); // CALL CONFIRMED, user busy
+        self.cc(9, 0x01, &[]);
+        assert_eq!(self.t.n.n_tch_assign, 1, "on the channel the phone has");
+    }
+
+    /// The call waiting is answered and the first put on hold.
+    fn two_calls(&mut self) {
+        self.in_a_call();
+        self.one_waits();
+        self.cc(8, 0x18, &[]);
+        assert_eq!(self.hear(), [0x03, 0x19], "HOLD ACKNOWLEDGE");
+        self.cc(9, 0x07, &[]);
+        assert_eq!(self.hear(), [0x13, 0x0F]);
+        assert_eq!(self.spoken(), "+15559999");
+    }
+
+    /// Whom the phone speaks with.
+    fn spoken(&self) -> String {
+        String::from_utf8(cstr(&self.t.n.call.peer).to_vec()).unwrap()
+    }
+
+    /// The phone hangs up the call on `tr`, which the network writes as `net`.
+    fn hangs_up(&mut self, tr: u8, net: u8) {
+        self.cc(tr, 0x25, &NORMAL);
+        assert_eq!(self.hear(), [net << 4 | 0x03, 0x2D], "RELEASE");
+        self.cc(tr, 0x2A, &[]);
+    }
+
+    /// FACILITY with the operation `what` on `tr`; the answer's component.
+    fn facility(&mut self, tr: u8, what: u8) -> Vec<u8> {
+        let b = Ber::default().invoke(7, None, what);
+        let f = b.done().unwrap();
+        self.cc(tr, 0x3A, &[&[f.len() as u8][..], f].concat());
+        let l3 = self.hear();
+        ss::facility_of(&l3).unwrap_or_else(|| panic!("{l3:02X?}")).to_vec()
+    }
+
+    fn channel_released(&mut self) {
+        assert_eq!(self.hear(), [0x06, 0x0D, 0x00], "CHANNEL RELEASE");
+        assert_eq!(self.t.n.call.state, CallState::Null);
+    }
+
+    fn sets(&mut self, what: u8, c: u8, with: &[u8]) {
+        self.result(what, &about(c, with));
+    }
+}
+
+/// A caller waits, is answered with the first call on hold; the two are exchanged, and end one after the other.
+#[test]
+fn a_waiting_call_is_answered_and_exchanged() {
+    let mut p = Phone::new();
+    p.two_calls();
+    both_round_trip(&mut p.t);
+
+    p.cc(9, 0x18, &[]);
+    assert_eq!(p.hear(), [0x13, 0x19]);
+    p.cc(8, 0x1C, &[]);
+    assert_eq!(p.hear(), [0x03, 0x1D], "RETRIEVE ACKNOWLEDGE");
+    assert_eq!(p.spoken(), "+15551234");
+
+    // the call spoken on ends; the one on hold stays, and with it the channel
+    p.hangs_up(8, 0);
+    assert_eq!(p.spoken(), "+15559999");
+    p.cc(9, 0x34, &[]); // STATUS ENQUIRY: active, on hold
+    assert_eq!(p.hear(), [0x13, 0x3D, 0x02, 0xE0, 0x9E, 0xCA, 0x24, 0x01, 0x88]);
+    p.cc(9, 0x1C, &[]);
+    assert_eq!(p.hear(), [0x13, 0x1D]);
+    p.t.n.call_hangup(&mut p.t.fx);
+    assert_eq!(p.hear(), [0x13, 0x25, 0x02, 0xE0, 0x90], "the far end's DISCONNECT");
+    p.cc(9, 0x2D, &[]);
+    assert_eq!(p.hear(), [0x13, 0x2A]);
+    p.channel_released();
+}
+
+/// The first call is ended to answer the one waiting: no hold, and the channel stays.
+#[test]
+fn a_waiting_call_follows_the_first() {
+    let mut p = Phone::new();
+    p.in_a_call();
+    p.one_waits();
+    p.hangs_up(8, 0);
+    assert_eq!(p.spoken(), "+15559999");
+    p.cc(9, 0x07, &[]);
+    assert_eq!(p.hear(), [0x13, 0x0F]);
+    p.hangs_up(9, 1);
+    p.channel_released();
+}
+
+/// The call waiting is turned away, or gives up; the first goes on. A third caller hears the busy tone.
+#[test]
+fn a_waiting_call_is_turned_away_or_gives_up() {
+    let mut p = Phone::new();
+    p.in_a_call();
+    p.one_waits();
+    let lines = p.called_by(b"+15550000");
+    assert!(
+        lines.iter().any(|l| l.contains("+15550000 hears the busy tone")),
+        "{lines:?}"
+    );
+    p.cc(9, 0x25, &[0x02, 0xE0, 0x91]);
+    assert_eq!(p.hear(), [0x13, 0x2D]);
+    p.cc(9, 0x2A, &[]);
+    assert_eq!(p.spoken(), "+15551234");
+
+    p.one_waits();
+    p.t.n.call_hangup(&mut p.t.fx);
+    assert_eq!(
+        p.hear()[..2],
+        [0x13, 0x25],
+        "the one waiting gives up, not the one spoken with"
+    );
+    p.cc(9, 0x2D, &[]);
+    assert_eq!(p.hear(), [0x13, 0x2A]);
+    p.hangs_up(8, 0);
+    p.channel_released();
+}
+
+/// A call from the phone beside its call on hold: no second channel; then the two joined, one alone again, and the
+/// two connected without the phone.
+#[test]
+fn a_further_call_joined_and_transferred() {
+    let mut p = Phone::new();
+    p.in_a_call();
+    p.cc(8, 0x18, &[]);
+    assert_eq!(p.hear(), [0x03, 0x19]);
+    p.say(&CSR_CALL);
+    assert_eq!(p.hear(), [0x05, 0x21], "CM SERVICE ACCEPT");
+    p.cc(0, 0x05, &[0x04, 0x01, 0xA0, 0x5E, 0x04, 0x81, 0x21, 0x43, 0xF5]);
+    assert_eq!(p.hear(), [0x83, 0x02], "CALL PROCEEDING");
+    assert_eq!(p.hear(), [0x83, 0x01], "ALERTING");
+    assert_eq!(p.t.n.n_tch_assign, 1);
+    p.t.n.now += 60 * 26_000_000;
+    p.t.n.cc_tick(&mut p.t.fx);
+    assert_eq!(p.hear(), [0x83, 0x07], "CONNECT");
+    p.cc(0, 0x0F, &[]);
+    assert_eq!(p.spoken(), "12345");
+
+    let done = |f: &[u8]| matches!(ss::component(f), Some(Component::Result { id: 7, .. }));
+    let f = p.facility(0, op::SPLIT_MPTY);
+    assert!(
+        matches!(ss::component(&f), Some(Component::Error { id: 7, .. })),
+        "not joined yet"
+    );
+    assert!(done(&p.facility(0, op::BUILD_MPTY)));
+    both_round_trip(&mut p.t);
+    assert!(done(&p.facility(0, op::SPLIT_MPTY)));
+    p.cc(8, 0x1C, &[]);
+    assert_eq!(
+        p.hear(),
+        [0x03, 0x1E, 0x02, 0xE0, 0x9D],
+        "RETRIEVE REJECT: the other is spoken on"
+    );
+
+    p.cc(0, 0x3A, &{
+        let b = Ber::default().invoke(7, None, op::EXPLICIT_CT);
+        let f = b.done().unwrap();
+        [&[f.len() as u8][..], f].concat()
+    });
+    let l3 = p.hear();
+    assert_eq!(l3[..2], [0x83, 0x25], "DISCONNECT with the result");
+    assert_eq!(p.hear()[..2], [0x03, 0x25], "and the other call's");
+    p.cc(0, 0x2D, &[]);
+    assert_eq!(p.hear(), [0x83, 0x2A]);
+    p.cc(8, 0x2D, &[]);
+    assert_eq!(p.hear(), [0x03, 0x2A]);
+    p.channel_released();
+}
+
+/// A tone key is answered with the key.
+#[test]
+fn a_tone_key_is_answered() {
+    let mut p = Phone::new();
+    p.in_a_call();
+    p.cc(8, 0x35, &[0x2C, b'5']);
+    assert_eq!(p.hear(), [0x03, 0x36, 0x2C, b'5']);
+    p.cc(8, 0x31, &[]);
+    assert_eq!(p.hear(), [0x03, 0x32]);
+}
+
+/// With *all calls* diverted the phone is not paged; *if busy* takes a call while waiting is off.
+#[test]
+fn diverted_calls_do_not_reach_the_phone() {
+    let mut p = Phone::new();
+    let to = [&[0x83, 0x01, 0x11, 0x84, 0x06][..], &NUMBER].concat();
+    p.sets(op::REGISTER_SS, code::CFU, &to);
+    let lines = p.called_by(b"+15550000");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("+15550000 goes on to +15551234 (call divert")),
+        "{lines:?}"
+    );
+    assert_eq!((p.t.n.page_left, p.t.n.call.state), (0, CallState::Null));
+    p.sets(op::ERASE_SS, code::CFU, &[]);
+
+    p.sets(op::REGISTER_SS, code::CFB, &to);
+    p.sets(op::DEACTIVATE_SS, code::CW, &[]);
+    p.in_a_call();
+    let lines = p.called_by(b"+15550000");
+    assert!(lines.iter().any(|l| l.contains("+15550000 goes on to")), "{lines:?}");
+    assert_eq!(p.spoken(), "+15551234");
+}
+
+/// *If not answered* takes a call that has rung for the seconds set, not before.
+#[test]
+fn an_unanswered_call_goes_on() {
+    let mut p = Phone::new();
+    let to = [&[0x83, 0x01, 0x11, 0x84, 0x06][..], &NUMBER, &[0x85, 0x01, 10]].concat();
+    p.sets(op::REGISTER_SS, code::CFNRY, &to);
+    p.called_by(b"+15550000");
+    p.t.ms_access(0x80, p.rach, &PR, &mut p.fn_);
+    p.hear();
+    p.cc(8, 0x08, &[]);
+    let mut f = p.fn_;
+    p.t.ms_assignment(&mut f);
+    p.fn_ = f;
+    p.cc(8, 0x01, &[]);
+    let rung = p.t.n.now;
+    p.t.n.now = rung + 9 * 26_000_000;
+    p.t.n.cc_tick(&mut p.t.fx);
+    assert_eq!(p.t.n.call.state, CallState::MtReceived);
+    p.t.n.now = rung + 11 * 26_000_000;
+    p.t.n.cc_tick(&mut p.t.fx);
+    assert!(p.t.lines().iter().any(|l| l.contains("goes on to +15551234")));
+    assert_eq!(p.hear(), [0x03, 0x25, 0x02, 0xE0, 0xE6], "DISCONNECT, cause 102");
+}
+
+/// A barred call from the phone is refused with a notice that says why; an incoming one never reaches it.
+#[test]
+fn barred_calls_are_refused() {
+    let mut p = Phone::new();
+    for c in [code::BAOC, code::BAIC] {
+        p.connect();
+        p.register(op::ACTIVATE_SS, &services::sequence(&about(c, &[])));
+        p.password(0, b"0000");
+        p.end();
+    }
+    let lines = p.called_by(b"+15550000");
+    assert!(lines.iter().any(|l| l.contains("the call is refused")), "{lines:?}");
+    assert_eq!(p.t.n.page_left, 0);
+
+    p.t.ms_access(0xE0, p.rach, &CSR_CALL, &mut p.fn_);
+    assert_eq!(p.hear(), [0x05, 0x21]);
+    p.cc(0, 0x05, &[0x04, 0x01, 0xA0, 0x5E, 0x04, 0x81, 0x21, 0x43, 0xF5]);
+    let l3 = p.hear();
+    assert_eq!(
+        l3[..6],
+        [0x83, 0x2A, 0x08, 0x02, 0xE0, 0x95],
+        "RELEASE COMPLETE, call rejected"
+    );
+    assert_eq!(l3[6], 0x1C, "with NotifySS");
+    p.channel_released();
+}
