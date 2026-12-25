@@ -38,6 +38,8 @@ pub mod op {
     pub const USSD_REQUEST: u8 = 60;
     /// UnstructuredSS-Notify (network to MS): a text.
     pub const USSD_NOTIFY: u8 = 61;
+    /// ForwardCUG-Info: the closed user group a call is for (24.085), in its SETUP.
+    pub const FORWARD_CUG_INFO: u8 = 120;
     /// SplitMPTY.
     pub const SPLIT_MPTY: u8 = 121;
     /// RetrieveMPTY.

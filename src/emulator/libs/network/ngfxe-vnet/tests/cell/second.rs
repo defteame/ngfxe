@@ -405,3 +405,43 @@ fn a_diverted_caller_leaves_a_message() {
     p.t.n.pump(&mut p.t.fx, 6);
     assert_eq!(p.t.n.mt_n, 0);
 }
+
+/// A call for a closed user group (24.085) is refused at once with cause 87 (user not member of CUG), as the SIM is in
+/// none; one that only puts aside a group the network would choose goes on.
+#[test]
+fn a_call_for_a_closed_user_group_is_refused() {
+    // ForwardCUG-Info: the group 1; no preferential group and no outgoing access
+    let group: &[u8] = &[0x30, 0x03, 0x80, 0x01, 0x01];
+    let none: &[u8] = &[0x30, 0x04, 0x81, 0x00, 0x82, 0x00];
+    for (arg, answer) in [
+        (group, &[0x83, 0x2A, 0x08, 0x02, 0xE0, 0xD7][..]),
+        (none, &[0x83, 0x02][..]),
+    ] {
+        let mut p = Phone::new();
+        p.t.ms_access(0xE0, p.rach, &CSR_CALL, &mut p.fn_);
+        assert_eq!(p.hear(), [0x05, 0x21]);
+        let invoke = [
+            &[
+                0xA1,
+                6 + arg.len() as u8,
+                0x02,
+                0x01,
+                0x05,
+                0x02,
+                0x01,
+                op::FORWARD_CUG_INFO,
+            ][..],
+            arg,
+        ]
+        .concat();
+        let setup = [
+            &[0x04, 0x01, 0xA0, 0x1C, invoke.len() as u8][..],
+            &invoke[..],
+            &[0x5E, 0x06],
+            &NUMBER,
+        ]
+        .concat();
+        p.cc(0, 0x05, &setup);
+        assert_eq!(p.hear(), answer);
+    }
+}

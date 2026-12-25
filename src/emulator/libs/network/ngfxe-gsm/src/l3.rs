@@ -129,6 +129,8 @@ pub mod cc {
     pub const CAUSE_USER_BUSY: u8 = 17;
     /// Cause value: bearer service not implemented.
     pub const CAUSE_NO_BEARER: u8 = 65;
+    /// Cause value: user not member of CUG.
+    pub const CAUSE_NOT_IN_GROUP: u8 = 87;
 }
 
 /// Supplementary service message types (24.080 table 3.1).

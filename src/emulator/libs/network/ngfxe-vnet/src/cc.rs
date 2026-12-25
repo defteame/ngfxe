@@ -15,6 +15,7 @@
 
 use ngfxe_gsm::ie::{bcd_decode, cstr, strcpy};
 use ngfxe_gsm::l3::{PD_CC, cc};
+use ngfxe_gsm::ss::{self, Component, op};
 
 use crate::{CStr, Call, CallState, DED, Effects, Vnet, inc, vlog, vout};
 
@@ -99,6 +100,21 @@ fn beyond_speech(m: &[u8]) -> Option<&'static str> {
         k += 2 + usize::from(len);
     }
     None
+}
+
+/// The closed user group a SETUP from the phone is for: the index in its ForwardCUG-Info (24.080, 24.085). `None` with
+/// no such request, and with one that only puts aside a group the network would choose.
+fn group_of(m: &[u8]) -> Option<u32> {
+    let Some(Component::Invoke {
+        op: op::FORWARD_CUG_INFO,
+        arg,
+        ..
+    }) = ss::facility_among(m.get(2..)?).and_then(ss::component)
+    else {
+        return None;
+    };
+    let index = ss::find(ss::find(arg, 0x30)?, 0x80)?; // SEQUENCE; cug-Index, 0 to 32767
+    Some(index.iter().fold(0, |n, &b| n << 8 | u32::from(b)))
 }
 
 /// The called party of a SETUP from the phone (24.008 s9.3.23.2): skip the type 1 and 2 IEs, find 0x5E (10.5.4.7)
@@ -276,6 +292,17 @@ impl Vnet {
             }),
             if hides_number(m) { ", its number hidden" } else { "" }
         );
+        if let Some(group) = group_of(m).filter(|_| self.services.is_some() && !emergency) {
+            // the subscriber has no such service (22.085), so is in no group
+            vout!(
+                self,
+                fx,
+                "NET  the call is for closed user group {group}, and the SIM is in none: refused"
+            );
+            self.cc_send(cc::RELEASE_COMPLETE, &[0x08, 0x02, 0xE0, 0x80 | cc::CAUSE_NOT_IN_GROUP]);
+            self.cc_say(fx, "RELEASE COMPLETE");
+            return self.call_done(fx, "refused");
+        }
         if !emergency && self.barred_out() {
             self.refuse_barred(fx);
             return self.call_done(fx, "refused");

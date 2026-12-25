@@ -889,8 +889,11 @@ impl Vnet {
         vout!(
             self,
             fx,
-            "NET  service request from the phone: {name} {what}{to} ({}){}",
-            names_of(t.groups),
+            "NET  service request from the phone: {name} {what}{to}{}{}",
+            match names_of(t.groups) {
+                n if n.is_empty() => n,
+                n => format!(" ({n})"),
+            },
             match a {
                 Answer::Ask(_) => ": the password first",
                 Answer::End(_) if refused => ": refused",
