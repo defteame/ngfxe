@@ -31,9 +31,9 @@
 //! the session's options first ([`OPTIONS_FORMAT`]), then postcard records appended as the session emits them.
 //!
 //! A format changes with a shape, and a log once written stays readable: a new format reads the older ones into its
-//! types. Replay formats before 10 (options formats before 6) predate the first release and are not read. A log of
-//! such a format, of a newer build or of a format no build wrote is refused by its number ([`ProtoError::Format`],
-//! [`Saved`]).
+//! types. An option added since format 21 is held by its name, and needs no new format. Replay formats before 10
+//! (options formats before 6) predate the first release and are not read. A log of such a format, of a newer build or
+//! of a format no build wrote is refused by its number ([`ProtoError::Format`], [`Saved`]).
 //!
 //! `no_std` + `alloc`; nothing here panics on a malformed message.
 
@@ -61,6 +61,7 @@ pub use ngfxe_net_vocab::poc;
 /// A text's alphabets and parts, from `ngfxe-net-vocab`.
 pub use ngfxe_net_vocab::sms;
 
+use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
@@ -80,7 +81,7 @@ pub use saved::{
 };
 
 /// Why a message was refused.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ProtoError {
     /// The data-plane message is empty or starts with another tag.
     WrongTag,
@@ -108,6 +109,8 @@ pub enum ProtoError {
         /// How many values this build knows: 0 to `known` − 1.
         known: u32,
     },
+    /// A replay log's header names an option this build does not know (a newer build's), as format 23 holds options.
+    UnknownOption(String),
 }
 
 impl fmt::Display for ProtoError {
@@ -140,6 +143,10 @@ impl fmt::Display for ProtoError {
                 "the record names value {value} for {option}, which this build does not know (it knows 0 to {}): a \
                  newer build's",
                 known.saturating_sub(1)
+            ),
+            ProtoError::UnknownOption(name) => write!(
+                f,
+                "the replay log has the option {name:?}, which this build does not know: a newer build's"
             ),
         }
     }

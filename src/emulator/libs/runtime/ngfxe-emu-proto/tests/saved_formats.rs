@@ -600,11 +600,11 @@ fn a_log_with_a_kept_sim_card_is_format_18() {
     }
 }
 
-/// The newest formats (options 8, replay 22), and each fixture's format number.
+/// The newest formats (options 8, replay 23), and each fixture's format number.
 #[test]
-fn the_formats_are_options_6_to_8_and_replay_10_to_22() {
-    assert_eq!((OPTIONS_FORMAT, REPLAY_FORMAT), (8, 22));
-    assert_eq!(Saved::ReplayLog.format(), 22);
+fn the_formats_are_options_6_to_8_and_replay_10_to_23() {
+    assert_eq!((OPTIONS_FORMAT, REPLAY_FORMAT), (8, 23));
+    assert_eq!(Saved::ReplayLog.format(), 23);
     assert_eq!(LOG_20[4..6], 20u16.to_le_bytes(), "the fixture is format 20");
     assert_eq!(LOG_17[4..6], 17u16.to_le_bytes(), "the fixture is format 17");
     assert_eq!(LOG_14[4..6], 14u16.to_le_bytes(), "the fixture is format 14");
@@ -990,6 +990,25 @@ fn a_log_of_a_phone_that_has_the_settings_is_format_22() {
     }
 }
 
+/// A format-23 log is format 22's with the options held by name after the settings. One that names an option this build
+/// does not know is refused by that name, and one that names none (a session an earlier format holds) as undecodable.
+#[test]
+fn an_option_this_build_does_not_know_is_refused_by_name() {
+    let (mut header, _) = kept_log();
+    header.options = SessionOptions::default();
+    let mut log = encode_replay_header(&header).unwrap();
+    log[4..6].copy_from_slice(&23u16.to_le_bytes());
+    let with = |list: &[u8]| decode_replay(&[&log[..], list].concat());
+    let refused = with(b"\x01\x01\x09net.newer\x01\x01").unwrap_err();
+    assert_eq!(refused, ProtoError::UnknownOption(String::from("net.newer")));
+    assert_eq!(
+        refused.to_string(),
+        "the replay log has the option \"net.newer\", which this build does not know: a newer build's"
+    );
+    assert_eq!(with(b"\x01\x00"), Err(ProtoError::Decode), "no names");
+    assert_eq!(with(b""), Err(ProtoError::Decode), "cut short");
+}
+
 /// A streaming session with the network's time is format 21 and reads back with both; without the time it is format 20,
 /// [`LOG_20`]'s bytes, as before.
 #[test]
@@ -1177,7 +1196,7 @@ fn a_value_past_the_known_ones_is_refused_by_the_options_name() {
         assert_eq!(LOG_10[at], 2, "the fixture's internet field");
         log.extend_from_slice(octets);
         log.extend_from_slice(&LOG_10[at + 1..]);
-        assert_eq!(decode_replay(&log), Err(refusal), "value {value}");
+        assert_eq!(decode_replay(&log), Err(refusal.clone()), "value {value}");
         assert_eq!(
             refusal.to_string(),
             format!(
@@ -1216,7 +1235,7 @@ fn a_format_10_replay_log_reads_and_writes_byte_for_byte() {
     assert_eq!(log_of(&header, &records)[4..6], 15u16.to_le_bytes());
 }
 
-/// Every other format is refused by its number, naming the file: 0 to 9 (no release wrote them) and any past 22. Only
+/// Every other format is refused by its number, naming the file: 0 to 9 (no release wrote them) and any past 23. Only
 /// the number is judged: the bytes after it are a valid format 10 log.
 #[test]
 fn every_other_format_is_refused_by_its_number() {
@@ -1235,18 +1254,18 @@ fn every_other_format_is_refused_by_its_number() {
     }
 }
 
-/// Refuse a log by its format number, just as a reader of formats 10 to 21 refuses format 22.
+/// Refuse a log by its format number, just as a reader of formats 10 to 22 refuses format 23.
 #[test]
 fn a_refusal_says_why() {
     let say = |s, n| ProtoError::Format(s, n).to_string();
     assert_eq!(
         say(Saved::ReplayLog, 9),
         "the replay log is of format 9, from before the first release; this build reads formats \
-         10 to 22"
+         10 to 23"
     );
     assert_eq!(
-        say(Saved::ReplayLog, 23),
-        "the replay log is of format 23, a newer build's; this build reads formats 10 to 22"
+        say(Saved::ReplayLog, 24),
+        "the replay log is of format 24, a newer build's; this build reads formats 10 to 23"
     );
 }
 

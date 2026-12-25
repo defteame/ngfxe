@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The options a replay log holds by name, in the last field of format 23: a list of names, each with its value in
+//! postcard. An option added after format 21 needs no place in the header and no new format, only a row in [`NAMED`].
+//!
+//! A log names only what differs from the run every log before the option had, so a session that uses none of them
+//! keeps its older format, byte for byte, and a log that does not name an option ran without it. A log with a name this
+//! build does not know is refused by that name ([`ProtoError::UnknownOption`]).
+//!
+//! To add an option:
+//! 1. Give it a field in [`SessionOptions`] that the header's formats leave out: beside the cell's `time` for one of the
+//!    network's (`CellWire`'s conversion then has to say what an earlier log ran with), `#[serde(skip)]` elsewhere, with
+//!    a [`Default`] that is what an earlier log ran with.
+//! 2. Add its row to [`NAMED`]. The name is the option's group and its word (`net.time`), and stays once released.
+//!
+//! A new kind of record ([`crate::api::Command`], [`crate::api::ReplayEntry`]) needs an option of its own here, on in
+//! every session that may write one: a build that does not know the record then refuses the log at its start.
+
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::ProtoError;
+use crate::options::SessionOptions;
+
+/// Format 23's last field: each named option with its value in postcard, in the names' order.
+pub(super) type Entries = Vec<(String, Vec<u8>)>;
+
+/// An option a log holds by name.
+#[allow(dead_code, reason = "used by the first row of NAMED")]
+pub(super) struct Named {
+    /// Its name in the log.
+    name: &'static str,
+    /// Its value in postcard, or `None` where it is what every log before the option ran with.
+    get: fn(&SessionOptions) -> Option<Vec<u8>>,
+    /// Sets it from those bytes. `None`: they are not a value of it.
+    set: fn(&mut SessionOptions, &[u8]) -> Option<()>,
+}
+
+/// The options with a name, in any order.
+pub(super) const NAMED: &[Named] = &[];
+
+/// `value` in postcard, for [`Named::get`].
+#[allow(dead_code, reason = "used by the first row of NAMED")]
+fn put<T: Serialize>(value: &T) -> Option<Vec<u8>> {
+    postcard::to_allocvec(value).ok()
+}
+
+/// All of `bytes` as a value, for [`Named::set`].
+#[allow(dead_code, reason = "used by the first row of NAMED")]
+fn take<T: DeserializeOwned>(bytes: &[u8]) -> Option<T> {
+    crate::whole(bytes).ok()
+}
+
+/// The entries `rows` have for `o`: empty for a session an earlier format holds.
+pub(super) fn entries(rows: &[Named], o: &SessionOptions) -> Entries {
+    let mut out: Entries = rows
+        .iter()
+        .filter_map(|r| Some((String::from(r.name), (r.get)(o)?)))
+        .collect();
+    out.sort_unstable();
+    out
+}
+
+/// Sets the options `read` names in `o`, which holds what an earlier log ran with.
+///
+/// # Errors
+/// [`ProtoError::UnknownOption`] for a name `rows` do not have, [`ProtoError::Decode`] for a value that is not one of
+/// its option's or a list no writer makes (a name twice or out of order, a value that needs no name): written again, it
+/// would not be the same.
+pub(super) fn apply(rows: &[Named], o: &mut SessionOptions, read: &Entries) -> Result<(), ProtoError> {
+    for (name, value) in read {
+        let row = rows
+            .iter()
+            .find(|r| r.name == name)
+            .ok_or_else(|| ProtoError::UnknownOption(name.clone()))?;
+        (row.set)(o, value).ok_or(ProtoError::Decode)?;
+    }
+    if entries(rows, o) == *read {
+        Ok(())
+    } else {
+        Err(ProtoError::Decode)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec;
+
+    use super::*;
+
+    /// Two options that have a field, as rows: the names are not in order.
+    const ROWS: &[Named] = &[
+        Named {
+            name: "test.lcd",
+            get: |o| o.board.lcd.as_ref().and_then(put),
+            set: |o, b| {
+                o.board.lcd = Some(take(b)?);
+                Some(())
+            },
+        },
+        Named {
+            name: "test.gprs",
+            get: |o| o.net.cell.gprs.then(|| put(&true)).flatten(),
+            set: |o, b| {
+                o.net.cell.gprs = take(b)?;
+                Some(())
+            },
+        },
+    ];
+
+    fn entry(name: &str, value: &[u8]) -> (String, Vec<u8>) {
+        (String::from(name), value.to_vec())
+    }
+
+    #[test]
+    fn a_name_is_held_only_once() {
+        for (k, r) in NAMED.iter().enumerate() {
+            assert!(NAMED[..k].iter().all(|q| q.name != r.name), "{}", r.name);
+        }
+    }
+
+    #[test]
+    fn options_are_written_by_name_and_read_back() {
+        let before = SessionOptions::default();
+        assert_eq!(entries(ROWS, &before), vec![]);
+        let mut o = before.clone();
+        apply(ROWS, &mut o, &vec![]).expect("no names");
+        assert_eq!(o, before);
+
+        o.net.cell.gprs = true;
+        o.board.lcd = Some(String::from("ab"));
+        let list = entries(ROWS, &o);
+        assert_eq!(list, vec![entry("test.gprs", &[1]), entry("test.lcd", b"\x02ab")]);
+        let mut back = before;
+        apply(ROWS, &mut back, &list).expect("both names");
+        assert_eq!(back, o);
+    }
+
+    #[test]
+    fn a_name_this_build_does_not_know_is_refused_by_name() {
+        let list = vec![entry("test.gprs", &[1]), entry("test.newer", &[1])];
+        assert_eq!(
+            apply(ROWS, &mut SessionOptions::default(), &list),
+            Err(ProtoError::UnknownOption(String::from("test.newer")))
+        );
+    }
+
+    #[test]
+    fn a_list_no_writer_makes_is_refused() {
+        for (list, what) in [
+            (vec![entry("test.gprs", &[0])], "a value that needs no name"),
+            (vec![entry("test.gprs", &[2])], "not a value"),
+            (vec![entry("test.gprs", &[1, 1])], "bytes left over"),
+            (vec![entry("test.gprs", &[1]), entry("test.gprs", &[1])], "a name twice"),
+            (
+                vec![entry("test.lcd", b"\x01a"), entry("test.gprs", &[1])],
+                "out of order",
+            ),
+        ] {
+            assert_eq!(
+                apply(ROWS, &mut SessionOptions::default(), &list),
+                Err(ProtoError::Decode),
+                "{what}"
+            );
+        }
+    }
+}

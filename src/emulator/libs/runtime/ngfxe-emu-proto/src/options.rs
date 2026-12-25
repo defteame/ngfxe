@@ -201,7 +201,8 @@ pub const NET_HOST_MAX: usize = 16;
 /// cell in format 8 alone (`CellWire8`); a log without the streaming server keeps format 7 or 6
 /// ([`crate::encode_replay_header`]). [`CellOptions::time`] follows the header in replay format 21; a log of an earlier
 /// format ran with the time off ([`NetTime::BEFORE`]). [`CellOptions::settings`] follows the time in replay format 22,
-/// written only where it is off.
+/// written only where it is off, and always in format 23. An option added since goes into format 23's list by name
+/// (`saved::named`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "CellWire8", into = "CellWire8")]
 pub struct CellOptions {
