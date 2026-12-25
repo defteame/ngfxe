@@ -5,9 +5,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { BRIDGE_LINKS, FAMILIES } from "@ngfxe/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { imagesOf, internetOf, linksOf, loadEnv, NGFXE_REGISTRY, parseEnv, siteOf } from "./env";
+import { ENV_KEY, ENV_WAIT_MS, imagesOf, internetOf, linksOf, loadEnv, NGFXE_REGISTRY, parseEnv, siteOf } from "./env";
 import { offeredFamilies } from "./family";
 import { resolveFlags } from "./flags";
 
@@ -20,6 +20,19 @@ const PROD = {
   gate: { cookie: "__Secure-ngfxe_code_prod", domain: "ngfxe.com", days: 90 },
   notice: "an unknown key",
 };
+
+/** A page's storage of its own. */
+function keyStore() {
+  const kept = new Map<string, string>();
+  return {
+    get: (k: string) => kept.get(k) ?? null,
+    set: (k: string, v: string) => void kept.set(k, v),
+    remove: (k: string) => void kept.delete(k),
+  };
+}
+
+const AT = "https://app.ngfxe.com/";
+const answers = (r: () => Response | Promise<Response>) => (() => Promise.resolve().then(r)) as typeof fetch;
 
 describe("the environment file", () => {
   it("reads this build's schema, unknown keys ignored", () => {
@@ -180,6 +193,108 @@ describe("the environment file", () => {
     }) as unknown as typeof fetch;
     expect((await loadEnv(served, "https://app.ngfxe.com/"))?.env).toBe("prod");
     expect(asked).toBe("https://app.ngfxe.com/env.json");
+  });
+
+  it("does not hold the start on a network that takes the request and never answers: the copy last read, else none", async () => {
+    vi.useFakeTimers();
+    try {
+      const never = answers(() => new Promise<Response>(() => undefined));
+      const store = keyStore();
+      const ends = async (ms: number, fetcher = never) => {
+        let got: unknown = "waiting";
+        void loadEnv(fetcher, AT, store).then((env) => {
+          got = env;
+        });
+        await vi.advanceTimersByTimeAsync(ms - 1);
+        expect(got).toBe("waiting");
+        await vi.advanceTimersByTimeAsync(1);
+        return got;
+      };
+      // nothing kept: the longer wait, then the built-in defaults
+      expect(await ends(ENV_WAIT_MS.first)).toBeNull();
+      // read once, it is there for the next start
+      expect(
+        (
+          await loadEnv(
+            answers(() => Response.json(PROD)),
+            AT,
+            store,
+          )
+        )?.env,
+      ).toBe("prod");
+      expect(await ends(ENV_WAIT_MS.kept)).toEqual(parseEnv(PROD));
+      // an answer too late for this start is kept for the next
+      let give: (r: Response) => void = () => undefined;
+      const slow = answers(
+        () =>
+          new Promise<Response>((ok) => {
+            give = ok;
+          }),
+      );
+      expect(await ends(ENV_WAIT_MS.kept, slow)).toMatchObject({ env: "prod" });
+      give(Response.json({ ...PROD, env: "dev" }));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await ends(ENV_WAIT_MS.kept)).toMatchObject({ env: "dev" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts with the copy last read offline and where the server fails, and with the server's word where it answers", async () => {
+    const store = keyStore();
+    await loadEnv(
+      answers(() => Response.json(PROD)),
+      AT,
+      store,
+    );
+    expect(
+      await loadEnv(
+        answers(() => Promise.reject(new TypeError("offline"))),
+        AT,
+        store,
+      ),
+    ).toEqual(parseEnv(PROD));
+    expect(
+      await loadEnv(
+        answers(() => new Response("", { status: 503 })),
+        AT,
+        store,
+      ),
+    ).toEqual(parseEnv(PROD));
+    // the gate's refusal is no file, and the copy stands; a file this build does not read is not kept
+    expect(
+      await loadEnv(
+        answers(() => new Response("", { status: 403 })),
+        AT,
+        store,
+      ),
+    ).toBeNull();
+    expect(
+      await loadEnv(
+        answers(() => Response.json({ ...PROD, schema: "ngfxe.env/2" })),
+        AT,
+        store,
+      ),
+    ).toBeNull();
+    expect(parseEnv(JSON.parse(store.get(ENV_KEY) ?? "null"))).toEqual(parseEnv(PROD));
+    // the server has none: the copy goes
+    expect(
+      await loadEnv(
+        answers(() => new Response("", { status: 404 })),
+        AT,
+        store,
+      ),
+    ).toBeNull();
+    expect(store.get(ENV_KEY)).toBeNull();
+    // a copy that is no such file is none
+    store.set(ENV_KEY, "{");
+    expect(
+      await loadEnv(
+        answers(() => Promise.reject(new TypeError("offline"))),
+        AT,
+        store,
+      ),
+    ).toBeNull();
   });
 
   it("names the relay, and whether the page holds its code", () => {

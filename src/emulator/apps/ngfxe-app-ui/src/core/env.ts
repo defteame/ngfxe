@@ -6,6 +6,10 @@
 // renews and offers to forget, `./gate.ts`). A page without one (a `404`: the dev server's), or with one this build
 // does not read, starts with no internet through this computer (no relay) and the links to `ngfxe bridge` on this
 // computer. The words are the core's (`ngfxe_app_model::internet`); this module only picks the way.
+//
+// The file last read is kept in the page's storage: a network that fails, or takes the request and does not answer it,
+// starts the app with that copy instead of holding it. The copy opens nothing: what the file names is asked of its
+// servers, which hold the access code to be right or not.
 
 import {
   BRIDGE_LINKS,
@@ -27,23 +31,58 @@ export { monitorDpi } from "@ngfxe/core/desktop";
  *  in a browser). */
 export { dataHome, keepData, type DataHome } from "@ngfxe/core/desktop";
 
+import { getJson, pageStorage, setJson, type KeyStore } from "@ngfxe/ui-kit/storage";
+
 import { cookieValue, isGateCookie } from "../pass/code";
 import { flagText, resolveFlags, type Flags } from "./flags";
 
 /** ngfxe's public registry: what a page reads where its environment names none (`ngfxe_app_model::env`'s). */
 export { NGFXE_REGISTRY };
 
-/** The page's `env.json`: the file, or null when there is none or this build does not read it. */
+/** Where the environment file last read is kept (the page's storage). */
+export const ENV_KEY = "ngfxe.env";
+
+/** How long the file's answer is waited for, ms: where a copy of it is kept, as long as the service worker waits for the
+ *  page's (`../sw/sw.ts`); where none is, longer, for the app would start without what the file names. */
+export const ENV_WAIT_MS = { kept: 4000, first: 15000 };
+
+/** The page's `env.json`: the file, or null when there is none or this build does not read it. Where the network does
+ *  not give it, in time or at all, or its server fails (a `5xx`): the copy kept of the one last read, null without
+ *  one. An answer that comes too late is kept for the next start. */
 export async function loadEnv(
   fetcher: typeof fetch = globalThis.fetch.bind(globalThis),
   base: string = globalThis.location.href,
+  store: KeyStore = pageStorage,
 ): Promise<EnvFile | null> {
+  const kept = parseEnv(getJson(ENV_KEY, store));
+  const asked = async (): Promise<EnvFile | null> => {
+    try {
+      const r = await fetcher(new URL("env.json", base), { cache: "no-cache", credentials: "same-origin" });
+      if (r.status >= 500) return kept;
+      // there is none (any more); another refusal, such as the gate's, says nothing of the file
+      if (r.status === 404) store.remove(ENV_KEY);
+      if (!r.ok) return null;
+      const file: unknown = await r.json();
+      const env = parseEnv(file);
+      if (env !== null) setJson(ENV_KEY, file, store);
+      return env;
+    } catch {
+      return kept;
+    }
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<EnvFile | null>((ok) => {
+    timer = setTimeout(
+      () => {
+        ok(kept);
+      },
+      kept === null ? ENV_WAIT_MS.first : ENV_WAIT_MS.kept,
+    );
+  });
   try {
-    const r = await fetcher(new URL("env.json", base), { cache: "no-cache", credentials: "same-origin" });
-    if (!r.ok) return null;
-    return parseEnv(await r.json());
-  } catch {
-    return null;
+    return await Promise.race([asked(), late]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

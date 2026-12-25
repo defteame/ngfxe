@@ -274,7 +274,8 @@ schema to the Rust reader.
   screen's density.
 - Installable: the page installs as a web app (`public/manifest.webmanifest`). Its service worker (`src/sw/sw.ts`)
   keeps the page and the core's modules, so the app opens offline once visited. It never keeps the environment file,
-  the registry's flash images or anything of another origin.
+  the registry's flash images or anything of another origin. The page itself keeps a copy of the environment file it
+  last read (`src/core/env.ts`), and starts with it when the network fails or does not answer within 4 s.
 - The skin editor edits a package's views and shapes on a canvas. It is on by default. The release flag
   `skins.editor` stays as its kill switch until it expires.
 
