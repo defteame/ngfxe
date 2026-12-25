@@ -432,6 +432,7 @@ fn check_app_speed(board: &'static Board) {
         "dsp-xlat",
         "quiet-ports",
         "mcu-lead",
+        "mcu-lead.blocks",
     ]
     .into_iter()
     .map(|s| (String::from(s), true))

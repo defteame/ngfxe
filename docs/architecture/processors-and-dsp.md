@@ -118,8 +118,8 @@ is mapped. They go by virtual address, together with the page tables' words that
 those words the tables are looked at again. No block runs while the core's TLB still holds a page of code otherwise than
 the tables say it. A block's own fetches put nothing into that TLB: software that changes a page's entry and calls the
 page before it empties the TLB may run the new page where the interpreter runs the old one. The processor promises
-neither. While the MCU runs ahead of the DSP (`mcu-lead`) its code is interpreted, or, with `mcu-lead.blocks` on,
-translated too: each store then notes the old value first, so that a set-back can undo it.
+neither. While the MCU runs ahead of the DSP (`mcu-lead`) its code is translated too (`mcu-lead.blocks`):
+each store then notes the old value first, so that a set-back can undo it.
 
 The node binds one for its DSP on desktop and in the browser (`src/dsp_xlat.rs`, the speed switch `dsp-xlat`), in the
 runs the switches `dsp-batch` and `mcu-lead` take across the machine's steps. A block reaches the DSP's internal RAM

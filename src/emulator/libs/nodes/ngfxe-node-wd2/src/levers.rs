@@ -47,7 +47,7 @@ pub const MCU_LEAD_BLOCKS: &str = "mcu-lead.blocks";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
-pub const ALL: [&str; 10] = [
+pub const ALL: [&str; 11] = [
     QUIET_SOURCE,
     MCU_BATCH,
     DSP_SAMPLE,
@@ -58,6 +58,7 @@ pub const ALL: [&str; 10] = [
     DSP_XLAT,
     QUIET_PORTS,
     MCU_LEAD,
+    MCU_LEAD_BLOCKS,
 ];
 /// The same in a build without the translators.
 #[cfg(not(mcu_xlat))]
@@ -130,7 +131,7 @@ mod tests {
         let mut v = Levers::default();
         for (i, key) in ALL
             .into_iter()
-            .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS].contains(k))
+            .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS, MCU_LEAD_BLOCKS].contains(k))
             .chain([MCU_LEAD_BACK, MCU_LEAD_BLOCKS])
             .enumerate()
         {
