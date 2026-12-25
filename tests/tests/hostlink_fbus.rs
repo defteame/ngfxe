@@ -61,6 +61,9 @@ const STILL_MAX: Duration = Duration::from_secs(5 * 60);
 const LATENCY_MAX: f64 = 0.5;
 /// The longest the phone may take to see a tool go, by its own time: it looks at its cable many times a second.
 const GONE_MAX: Duration = Duration::from_secs(10);
+/// How long a session listens before its first request, by the phone's time: more than the half second after which the
+/// phone repeats a frame nobody ACKed (`ngfxe_pc::fbus::link`).
+const LISTEN: Duration = Duration::from_millis(600);
 /// gnokii's IMEI request and its version request (`NK6510_Identify`).
 const GNOKII_IMEI: &[u8] = &[0x00, 0x01, 0x00, 0x00, 0x41];
 const GNOKII_VERSION: &[u8] = &[0x00, 0x01, 0x00, 0x07, 0x01, 0x00];
@@ -194,6 +197,10 @@ impl Cable<'_> {
 /// go. On Unix a program holds a copy of every connection of the one that starts it until it begins to run: a phone
 /// that another trial starts as this connection closes keeps it open for a moment, and the next session would be a
 /// second tool on the cable, which the phone refuses.
+///
+/// Before `f` it listens for [`LISTEN`] and ACKs what comes. A frame of the phone's own that falls between two tools
+/// has nobody to ACK it, and until its repeat is ACKed the phone sends nothing else: a request made at once would have
+/// its ACK half a second late.
 fn session<'a, T>(
     cable: &Cable<'a>,
     dialect: Dialect,
@@ -201,7 +208,12 @@ fn session<'a, T>(
 ) -> Result<T, Error> {
     let before = cable.gone();
     let wire = PhoneWire::new(TcpWire::connect(cable.addr, CONNECT_PATIENCE)?, cable.time);
-    let r = f(&mut Link::new(wire, dialect));
+    let r = {
+        let mut link = Link::new(wire, dialect);
+        let to = link.now() + LISTEN;
+        while link.now() < to && link.pump(to.saturating_sub(link.now()))? {}
+        f(&mut link)
+    };
     if !matches!(r, Err(Error::Io(_))) {
         cable.left(before)?;
     }
