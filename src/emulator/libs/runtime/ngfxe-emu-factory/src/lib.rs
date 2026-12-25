@@ -13,6 +13,8 @@ pub mod inputs;
 pub mod make;
 pub mod personal;
 pub mod procedure;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod profile;
 pub mod recipe;
 pub mod set;
 pub mod stages;

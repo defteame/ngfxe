@@ -728,6 +728,17 @@ pub fn parse_profiles(bytes: &[u8]) -> Option<Vec<ProfileEntry>> {
     Some(out)
 }
 
+/// `profile` ([`parse_profiles`]) written again with plain values for the registers its blocks' translation consulted
+/// ([`crate::front::plain_hints`]): the form a flash image brings one in. `None` for bytes that are not one.
+#[must_use]
+pub fn plain_profile(profile: &[u8]) -> Option<Vec<u8>> {
+    let mut entries = parse_profiles(profile)?;
+    for e in &mut entries {
+        e.hints = crate::front::plain_hints();
+    }
+    Some(profile_bytes(&entries))
+}
+
 /// The fewest bytes a profile's entry takes: its pc (4), its key's five words (40) and the counts of two empty lists
 /// (1 each).
 const ENTRY_MIN: usize = 4 + 40 + 1 + 1;
@@ -775,7 +786,7 @@ fn pairs(r: &mut Cursor<'_>) -> Option<Vec<(Field, i64)>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Cache, Field, Key, ProfileEntry, Ref, parse_profile};
+    use super::{Cache, Field, Key, ProfileEntry, Ref, parse_profile, plain_profile, profile_bytes};
     use crate::field::C55xFields as _;
     use alloc::vec;
 
@@ -786,6 +797,34 @@ mod tests {
         let c: Cache<()> = Cache::default();
         assert!(c.get(Ref::from_bits(0)).is_none());
         assert_eq!(Ref::from_bits(1 << 32).bits(), 1 << 32);
+    }
+
+    /// The plain form keeps what a block is found by and its checks, and nothing of the registers it was made from; it is
+    /// its own plain form.
+    #[test]
+    fn a_plain_profile_says_nothing_of_the_registers() {
+        let e = |sp| ProfileEntry {
+            pc: 0x01_D3E9,
+            key: Key::from_words([1, 2, 3, 4, 5]),
+            checks: vec![(Field::AR[2], 0x1234)],
+            hints: vec![(Field::AR[2], 0x1234), (Field::SP, sp)],
+        };
+        let form = plain_profile(&profile_bytes(&[e(0x0F00)])).expect("a profile");
+        assert_eq!(plain_profile(&profile_bytes(&[e(0x7654)])).as_ref(), Some(&form));
+        assert_eq!(plain_profile(&form).as_ref(), Some(&form));
+        let back = parse_profile(&form).expect("a profile");
+        assert_eq!(
+            (back[0].pc, back[0].key, &back[0].checks),
+            (0x01_D3E9, e(0).key, &e(0).checks)
+        );
+        assert_eq!(back[0].hints, crate::front::plain_hints());
+        assert!(
+            back[0]
+                .hints
+                .iter()
+                .any(|h| h.0 == Field::SP && ![0x0F00, 0x7654].contains(&h.1))
+        );
+        assert_eq!(plain_profile(b"XLP2"), None);
     }
 
     /// A profile goes to bytes and back whole, hints included; `XLP2` bytes (no hints) are refused.
@@ -835,7 +874,7 @@ mod tests {
         };
         let all = [entry(0), entry(3), entry(1)];
         for k in 0..=all.len() {
-            let room = super::profile_bytes(&all[..k]).len();
+            let room = profile_bytes(&all[..k]).len();
             assert_eq!(super::profile_within(&all, room).len(), k);
             assert_eq!(super::profile_within(&all, room - 1).len(), k.saturating_sub(1));
         }
@@ -858,9 +897,9 @@ mod tests {
             entry(0x100, 2, 7),
             entry(0x300, 1, 7),
         );
-        let own = super::profile_bytes(&[a.clone(), b.clone()]);
+        let own = profile_bytes(&[a.clone(), b.clone()]);
         // the program's: `b` again (other hints: the same identity), `c` (the same pc and key, other checks), `d`
-        let program = super::profile_bytes(&[entry(0x200, 1, 9), c.clone(), d.clone()]);
+        let program = profile_bytes(&[entry(0x200, 1, 9), c.clone(), d.clone()]);
         let both = [own.as_slice(), program.as_slice()].concat();
         assert_eq!(
             super::parse_profiles(&both).expect("profiles"),

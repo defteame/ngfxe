@@ -289,6 +289,15 @@ pub fn lists_of<const N: usize>(mut bytes: &[u8]) -> [Vec<Entry>; N] {
     out
 }
 
+/// `part` ([`lists_bytes`]' of `N` lists, once) written again from what its entries say: the form a flash image brings
+/// one in. `None` for bytes that are not one and nothing else.
+#[must_use]
+pub fn plain<const N: usize>(part: &[u8]) -> Option<Vec<u8>> {
+    read::<N>(part).filter(|(_, rest)| rest.is_empty())?;
+    let lists = lists_of::<N>(part);
+    Some(lists_bytes(&lists, lists.iter().map(Vec::len).sum()))
+}
+
 fn entry(b: &[u8]) -> Option<Entry> {
     Some(Entry {
         key: word(b, 0)?,

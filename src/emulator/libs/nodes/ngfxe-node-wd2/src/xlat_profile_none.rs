@@ -6,6 +6,13 @@ use alloc::vec::Vec;
 
 use crate::node::Wd2Node;
 
+/// No translator: it reads none.
+#[must_use]
+pub const fn plain_profile(nor: &[u8], profile: &[u8]) -> Option<Vec<u8>> {
+    let _ = (nor, profile);
+    None
+}
+
 impl Wd2Node {
     /// No translator: no profile.
     #[must_use]

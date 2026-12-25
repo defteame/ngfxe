@@ -11,7 +11,8 @@
 //! <die id>/r<N>/stamp.json    what it was built from (crate::stamp)
 //! <die id>/r<N>/factory.log   the stages' summary lines
 //! <die id>/r<N>/dsp-xlat.xlp  the DSP translator's profile, where a stage booted the DSP's own code translated (the
-//!                             warm start of the phones made from the die; not the die's, never in its key or stamp)
+//!                             warm start of the phones made from the die; not the die's, never in its key or stamp);
+//!                             a WD2 die's is made for its image, by a session of the finished die (crate::profile)
 //! <die id>/r<N>/work/         the stages' media and logs: mcu.bin (when decrypted), ucp.win, ppm.win, pmm.flat (when
 //!                             a store is laid), stageA.nor, laid.nor, stageA.log, final.log, stageC.log — for the
 //!                             image lay content.img in place of ucp.win, and no stage A; for the lay without a

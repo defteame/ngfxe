@@ -418,6 +418,19 @@ pub const HINT_FIELDS: [Field; 20] = [
     Field::BSA[4],
 ];
 
+/// [`HINT_FIELDS`] with plain values, for a profile that says nothing of the session it is from: no repeat, no circular
+/// buffer, its starts and every pointer clear of the memory-mapped registers. A block made from them is the one made
+/// from the session's own: a value that decides something of it is among its checks, which stand above these.
+#[must_use]
+pub fn plain_hints() -> Vec<(Field, i64)> {
+    let plain = |f: Field| match f {
+        f if f == Field::RPTC || Field::BK.contains(&f) => 0,
+        f if Field::BSA.contains(&f) => i64::from(MMR_END),
+        _ => 0x4000,
+    };
+    HINT_FIELDS.iter().map(|&f| (f, plain(f))).collect()
+}
+
 /// The values of [`HINT_FIELDS`] in `r`.
 #[must_use]
 pub fn hints_of(r: &Regs) -> Vec<(Field, i64)> {

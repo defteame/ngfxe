@@ -11,7 +11,7 @@ use ngfxe_xlat::ir::Func;
 
 use super::super::tests::{count_loop, dispatcher};
 use super::super::{Block, DispatchOptions, Dispatcher, PATIENCE, hc_slot};
-use super::{Entry, MOST, lists_bytes, lists_of};
+use super::{Entry, MOST, lists_bytes, lists_of, plain};
 use crate::front::Window;
 use crate::front::tests::{Code, thumb_code};
 use crate::guest::Arm7;
@@ -288,4 +288,27 @@ fn a_lists_blocks_are_made_ahead_in_its_order() {
     for (pc, there) in AT.into_iter().zip([true, true, false, true]) {
         assert_eq!(d.find(pc, true, &all).is_some(), there, "{pc:#x}");
     }
+}
+
+/// The plain form of a part is its entries alone, the count of keys known theirs; bytes behind it, another number of
+/// lists and a cut part have none.
+#[test]
+fn a_part_written_again_is_its_entries_alone() {
+    let e = |key, age| Entry {
+        key,
+        head: key * 3,
+        age,
+    };
+    let lists = [vec![e(1, 0), e(2, 4)], vec![e(5, 9)]];
+    let form = lists_bytes(&lists, 3);
+    assert_eq!(plain::<2>(&lists_bytes(&lists, 700)), Some(form.clone()));
+    assert_eq!(plain::<2>(&form), Some(form.clone()));
+    assert_eq!(plain::<3>(&form), None);
+    assert_eq!(plain::<2>(&form[..form.len() - 1]), None);
+    assert_eq!(
+        plain::<2>(&[&form[..], &form[..]].concat()),
+        None,
+        "a second one behind it"
+    );
+    assert_eq!(plain::<2>(&[&form[..], b"x"].concat()), None);
 }

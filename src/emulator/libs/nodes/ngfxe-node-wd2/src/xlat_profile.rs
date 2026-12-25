@@ -22,6 +22,25 @@ pub(crate) const MCU: usize = 1;
 /// (`ngfxe_fw_mcu::wd2`), and the phone writes far above them.
 const FIRMWARE_BYTES: usize = 0x1_0000;
 
+/// The bytes the firmware in the boot flash `nor` is known by ([`FIRMWARE_BYTES`]).
+fn known_by(nor: &[u8]) -> &[u8] {
+    nor.get(..FIRMWARE_BYTES).unwrap_or(nor)
+}
+
+/// The profile `profile` ([`Wd2Node::xlat_profile`]) of the firmware in the boot flash `nor` in the form a flash image
+/// brings one: written again from what its entries say, the DSP's registers a block does not depend on at plain values.
+/// `None` for bytes that are not one, or another firmware's. The plain form's own is itself.
+#[must_use]
+pub fn plain_profile(nor: &[u8], profile: &[u8]) -> Option<Vec<u8>> {
+    let mut parts = phone_profile_parts::<PARTS>(profile, known_by(nor))?;
+    parts[DSP] = ngfxe_xlat_c55x::cache::plain_profile(&parts[DSP])?;
+    #[cfg(mcu_xlat)]
+    if !parts[MCU].is_empty() {
+        parts[MCU] = ngfxe_xlat_arm::dispatch::listed::plain::<{ crate::mcu_xlat::SIDES }>(&parts[MCU])?;
+    }
+    Some(phone_profile_bytes(known_by(nor), &parts))
+}
+
 impl Wd2Node {
     /// The bytes the running firmware is known by ([`FIRMWARE_BYTES`]).
     fn firmware_bytes(&self) -> &[u8] {
@@ -31,7 +50,7 @@ impl Wd2Node {
             .banks
             .first()
             .map_or(&[][..], |b| self.fab.mem.stores.bytes(b.0));
-        nor.get(..FIRMWARE_BYTES).unwrap_or(nor)
+        known_by(nor)
     }
 
     /// The profile of this session and those it was warmed from, while a translator is on; the part of one that is off is

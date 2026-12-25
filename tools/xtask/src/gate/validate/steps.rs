@@ -2456,6 +2456,33 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the translator's profile the wd2 family's images bring, made by a session of each finished die; then a new phone's
+    // first call with it and without: the same state, most of the call's blocks named (needs the dies in NGFXE_CACHE,
+    // which features-wd2-factory makes; it skips, and says so, without them)
+    Row::new(
+        "features-wd2-profile",
+        "the wd2 family's images bring a translator's profile: a new phone's first call finds its blocks named, in the \
+         same state as without (wd2_profile)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_profile",
+                "--locked",
+            ],
+            "the factory's session of a wd2 die no longer goes from its start through a call, the profile it leaves is \
+             not in its plain form or holds the die's bytes, a new phone with it ends in another state, or its first \
+             call still brings blocks nothing named",
+        ),
+    )
+    .of("wd2"),
     // an alarm set in the Clock of each of the wd2 family's phones, its die started again: it rings at its time, the
     // cellular software asleep until then (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; it skips,
     // and says so, without one)

@@ -331,7 +331,9 @@ fn checked(from: &Folder, img: &Image) -> Result<Checked, String> {
             if !ngfxe_emu_proto::factory::brings_profile(recipe.procedure.0) {
                 return Err("its procedure's images bring none".to_owned());
             }
-            ngfxe_images_publish::publish::add_profile(&mut rebuilt.img, &p.unwrap_or_default())
+            let p = p.unwrap_or_default();
+            ngfxe_emu_factory::profile::check(recipe.board, &die, &p)?;
+            ngfxe_images_publish::publish::add_profile(&mut rebuilt.img, &p)
         }));
     }
     Ok(rebuilt)

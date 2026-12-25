@@ -42,7 +42,7 @@ mod tx;
 mod tx_mem;
 
 pub use block::{Block, ResumeSite};
-pub use key::{HINT_FIELDS, KEY_FIELDS, Key, entry_state, hints_of, key_checks, state_of};
+pub use key::{HINT_FIELDS, KEY_FIELDS, Key, entry_state, hints_of, key_checks, plain_hints, state_of};
 pub use options::{BusRules, FrontOptions, IoMode, Unit};
 pub(crate) use tx::Tx;
 

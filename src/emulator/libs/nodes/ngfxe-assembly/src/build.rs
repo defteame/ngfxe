@@ -258,12 +258,28 @@ pub const BEHAVIOUR_OF_RECORD: u32 = ngfxe_node_upp::BEHAVIOUR;
 /// images. `None` without that line's node crate, or for a board of two lines.
 #[must_use]
 pub fn board_behaviour(board: &Board) -> Option<u32> {
+    line_of(board).and_then(behaviour)
+}
+
+/// The SoC line of `board`'s nodes; `None` for a board of two lines.
+fn line_of(board: &Board) -> Option<SocKind> {
     let mut lines = board.nodes.iter().map(|n| n.silicon.soc);
     let first = lines.next()?;
-    if lines.all(|s| s == first) {
-        behaviour(first)
-    } else {
-        None
+    lines.all(|s| s == first).then_some(first)
+}
+
+/// The translators' `profile` of a phone of `board` in the form a flash image brings one: what it says of the firmware
+/// `die` holds and nothing of the run that left it, so the same from every run that met the same code. `None` for bytes
+/// that are no profile of that firmware, and for a line whose images bring none or whose node crate isn't linked.
+#[must_use]
+pub fn plain_profile(board: &Board, die: &[u8], profile: &[u8]) -> Option<alloc::vec::Vec<u8>> {
+    match line_of(board)? {
+        #[cfg(feature = "node-wd2")]
+        SocKind::Wd2 => ngfxe_node_wd2::plain_profile(die, profile),
+        _ => {
+            let _ = (die, profile);
+            None
+        }
     }
 }
 

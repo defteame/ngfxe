@@ -19,8 +19,9 @@
 //!   folder can be staged through links when its media match the board. Direct publication from cache to the store
 //!   still takes a die judged by the one pair, of one medium, alone.
 //! - The translator's profile beside such a die goes with it where its procedure's images bring one
-//!   (`ngfxe_emu_proto::factory::brings_profile`), as a file its entry marks optional. An image without one is published
-//!   all the same.
+//!   (`ngfxe_emu_proto::factory::brings_profile`), as a file its entry marks optional. Where the cache has none that
+//!   checks, a session of the finished die makes it (`ngfxe_emu_factory::profile`; not with `--no-build`). An image
+//!   without one is published all the same.
 //! - The facts each entry shows come from the machine's own identification of the image (`ngfxe identify`'s: the
 //!   identity block's product, version and date; the catalogue's board, HWID and marketing name), never from a table.
 //! - The folder is added to (one entry per id, replaced when published again) and never inside a git work tree.
@@ -139,7 +140,8 @@ fn cached(r: &Resolved, recipe: &BuildRecipe) -> Result<Die, String> {
     }
     let profile = ngfxe_emu_proto::factory::brings_profile(recipe.procedure.0)
         .then(|| ngfxe_host::files::under(&r.dies, &ngfxe_emu_factory::profile_path(&recipe.build)))
-        .and_then(|at| std::fs::read(at).ok());
+        .and_then(|at| std::fs::read(at).ok())
+        .filter(|p| ngfxe_emu_factory::profile::check(recipe.board, &die, p).is_ok());
     Ok(Die {
         die,
         media,
@@ -166,6 +168,11 @@ fn dies(
         keep_work: false,
     };
     let (mut results, _) = factory::ensure_many(list, r, &opts, jobs, say);
+    for (rec, made) in list.iter().zip(&results) {
+        if matches!(made, Some(Ok(_))) && ngfxe_emu_proto::factory::brings_profile(rec.procedure.0) {
+            factory::bring_profile(rec, r, say);
+        }
+    }
     list.iter()
         .enumerate()
         .map(|(i, rec)| match results.get_mut(i).and_then(Option::take) {

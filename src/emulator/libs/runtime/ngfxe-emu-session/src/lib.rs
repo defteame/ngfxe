@@ -59,8 +59,9 @@ mod xlat;
 pub use api::{Finish, GuestDuration, OpenError, RunStop, Status, TakenBy};
 pub use identity::{IdentityFacts, fold_mode, identity_list, mode_identities};
 /// The machine-behaviour numbers of a SoC line (its node crate's) and of a board: what the factory keys a die by and
-/// the images name one by. Re-exported from `ngfxe-assembly`: hosts reach the machine only through the session.
-pub use ngfxe_assembly::{behaviour, board_behaviour};
+/// the images name one by; and a die's translators' profile in the form its image brings. Re-exported from
+/// `ngfxe-assembly`: hosts reach the machine only through the session.
+pub use ngfxe_assembly::{behaviour, board_behaviour, plain_profile};
 
 /// The machine-behaviour number of the registered board `id` ([`board_behaviour`]): what an app holding only a board's
 /// id judges a kept phone by. `None` for a board this build does not register or links no node crate for.

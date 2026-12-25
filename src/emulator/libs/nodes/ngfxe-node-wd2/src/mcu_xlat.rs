@@ -62,6 +62,9 @@ use crate::mcu_xlat_setup::{McuXlatMode, McuXlatSetup};
 use crate::node::Wd2Node;
 use crate::xlat_profile::MCU;
 
+/// The translator's sides, each with blocks and a list of its own.
+pub(crate) const SIDES: usize = 2;
+
 mod check;
 mod look;
 mod run;
@@ -291,7 +294,7 @@ pub(crate) struct McuXlat {
     /// The arena's owner (the first NOR die).
     owner: StoreId,
     /// The sides: User, the privileged modes.
-    sides: [Side; 2],
+    sides: [Side; SIDES],
     /// The view's generation, its changes but the dies' answers, and the NOR regions the windows rest on.
     view_gen: u64,
     moves: u64,
@@ -513,7 +516,7 @@ impl McuXlat {
 
     /// Keeps such lists from here on, those of `part` on them already.
     pub(crate) fn keep_lists(&mut self, part: &[u8]) {
-        for (s, l) in self.sides.iter_mut().zip(lists_of::<2>(part)) {
+        for (s, l) in self.sides.iter_mut().zip(lists_of::<SIDES>(part)) {
             s.dispatcher.keep_list(&l);
         }
     }

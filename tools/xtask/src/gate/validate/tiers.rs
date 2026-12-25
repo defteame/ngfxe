@@ -1297,6 +1297,7 @@ features-wd2-liveness long wd2
 features-wd2-network long wd2
 features-operator-settings long
 features-wd2-internet-long long wd2
+features-wd2-profile long wd2
 features-wd2-alarm long wd2
 features-wd2-clock long wd2
 features-wd2-panel long wd2
@@ -1639,6 +1640,7 @@ parity-tier-ab parity
         for t in [
             "wd2_liveness",
             "wd2_network",
+            "wd2_profile",
             "wd2_alarm",
             "wd2_clock",
             "wd2_panel",

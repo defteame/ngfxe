@@ -101,6 +101,7 @@ pub use config::Wd2Options;
 pub use lead::LeadStats;
 pub use node::Wd2Node;
 pub use radio::MFI_FSM;
+pub use xlat_profile::plain_profile;
 
 /// The node's id on a WD2 board (the descriptors' `Node::id`): the first part of its media slots' and DSP slot's paths.
 pub const NODE: &str = "wd2";

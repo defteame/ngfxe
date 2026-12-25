@@ -299,6 +299,11 @@ harness = false             # the 7610 and the 6600 open a page through the oper
 required-features = ["wd2"]
 
 [[test]]
+name = "wd2_profile"
+harness = false             # the translator's profile a WD2 image brings, and a new phone's first call with it
+required-features = ["wd2"]
+
+[[test]]
 name = "wd2_alarm"
 harness = false             # an alarm set in the 7610's Clock rings at its time
 required-features = ["wd2"]
