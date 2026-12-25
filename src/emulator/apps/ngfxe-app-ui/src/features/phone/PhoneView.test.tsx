@@ -530,7 +530,7 @@ describe("the install card", () => {
     act(() => {
       store.getState().showContent(true);
     });
-    const card = screen.getByRole("complementary", { name: "Install queue" });
+    const card = await screen.findByRole("complementary", { name: "Install queue" });
     const add = within(card).getByRole("button", { name: "Add files…" });
     await user.click(add);
     expect(document.querySelector("[data-phone-keys]")).toHaveFocus();

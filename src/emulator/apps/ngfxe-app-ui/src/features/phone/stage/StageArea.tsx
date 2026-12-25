@@ -27,6 +27,7 @@
 // larger than the stage; a tap on the ground in the immersive view brings the bars back.
 
 import {
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -76,10 +77,10 @@ import {
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import type { PhoneSession } from "../../../store/store";
+import { chunk } from "../../chrome";
 import { PhonePrivacyCard } from "../../privacy";
 import styles from "../face/Face.module.css";
 import { MediaAccessDialog } from "../dialogs/MediaAccessDialog";
-import { InstallPanel } from "../panels/InstallPanel";
 import { MediaAskBar } from "../panels/MediaAskBar";
 import { RestartBar } from "../panels/RestartBar";
 import type { PhoneUi, useStageTouch } from "../PhoneUi";
@@ -97,6 +98,11 @@ import { stageHitAt } from "./stageHit";
 import { TapArea } from "./TapArea";
 import { BandsContext, boxOf, useBandsVersion } from "./toastBands";
 import { TouchAreas, touchAreasAsked } from "./TouchAreas";
+
+/** The install card, a script of its own: most visits never open it. */
+const card = () => import("../panels/InstallPanel").then((m) => m.InstallPanel);
+const InstallColumn = chunk(() => card().then((Card) => () => <Card />));
+const InstallBand = chunk(() => card().then((Card) => () => <Card band />));
 
 /** A sideways phone's status over its controls as it stands in the corner: as wide as the widest, as tall as the column
  *  (its own box is the stage's width). */
@@ -671,7 +677,11 @@ export function StageArea({
             data-stage-corner=""
             onClick={toPhone}
           >
-            <InstallPanel band />
+            {queueOpen ? (
+              <Suspense fallback={null}>
+                <InstallBand />
+              </Suspense>
+            ) : null}
           </div>
         </>
       ) : (
@@ -705,7 +715,11 @@ export function StageArea({
             </div>
           </div>
           <div className={cn("mt-auto flex min-h-0 flex-col justify-end", queueWaits)} onClick={toPhone}>
-            <InstallPanel />
+            {queueOpen ? (
+              <Suspense fallback={null}>
+                <InstallColumn />
+              </Suspense>
+            ) : null}
           </div>
         </div>
       )}

@@ -116,7 +116,7 @@ describe("the stage", () => {
       h.store.getState().showContent(true);
     });
     const corner = must(document.querySelector<HTMLElement>("[data-stage-corner]"));
-    const queue = screen.getByRole("complementary", { name: "Install queue" });
+    const queue = await screen.findByRole("complementary", { name: "Install queue" });
     expect(corner.contains(queue)).toBe(true);
     expect(queue.className).toContain("pointer-events-auto");
     expect(queue.className).toContain("w-full");

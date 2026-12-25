@@ -480,7 +480,7 @@ describe("the phone's shell", () => {
       h.store.getState().showContent(true);
     });
     const corner = must(document.querySelector<HTMLElement>("[data-stage-corner]"));
-    expect(corner).toContainElement(screen.getByRole("complementary", { name: "Install queue" }));
+    expect(corner).toContainElement(await screen.findByRole("complementary", { name: "Install queue" }));
     expect([corner.style.left, corner.style.right, corner.style.bottom]).toEqual(["8px", "8px", "8px"]);
     // the phone laid out in the room between them, each band's inset above and below it
     await waitFor(() => {
