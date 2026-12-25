@@ -193,24 +193,21 @@ fn a_battery_starts_at_a_given_charge_where_the_family_runs_one() {
     assert!(can >= 4, "the reference phones at least");
 }
 
-/// The phones whose own e-mail program is known, and whether it takes its settings over the air.
+/// The phones whose own e-mail program is known: whether it takes its settings over the air, and whether a person has
+/// to know something at its first opening.
 #[test]
 fn a_face_says_which_e_mail_program_the_phone_has() {
-    for (designator, want) in [
-        ("RH-51", NetProgram::Sent),
-        ("NHL-10", NetProgram::Sent),
-        ("RH-12", NetProgram::Sent),
-        ("RH-18", NetProgram::No),
+    for (designator, sent, first) in [
+        ("RH-51", true, false),
+        ("NHL-10", true, false),
+        ("RH-12", true, true),
+        ("RH-18", false, false),
     ] {
         // a build without its family lists no such phone
         for p in CATALOGUE.products().filter(|p| p.designator == designator) {
             for b in p.boards {
-                assert_eq!(
-                    board_face(&CATALOGUE, b).map(|f| f.abilities.mail),
-                    Ok(want),
-                    "{}",
-                    b.id
-                );
+                let mail = board_face(&CATALOGUE, b).unwrap().abilities.mail;
+                assert_eq!((mail.sent(), mail.first_opening().is_some()), (sent, first), "{}", b.id);
             }
         }
     }

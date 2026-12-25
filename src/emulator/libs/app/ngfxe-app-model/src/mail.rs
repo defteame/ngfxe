@@ -32,19 +32,28 @@ pub const TEXT_FILE: &str = "text.txt";
 pub const NO_SERVICE: &str = "Nothing was sent: turn on Emulate operator network (Configuration › Network and \
                               internet), then restart the phone.";
 
+/// The end of the answer to e-mail settings sent to a phone whose e-mail program needs something at its first opening:
+/// the app's *Quick guide* has the steps (its `model/guide/quickGuide.ts`), and the guide (docs/guide/running-ngfxe.md,
+/// *Calls and messages*).
+pub(crate) const FIRST_OPENING: &str =
+    "The first time, E-mail says \"Invalid file\": the steps are in the Quick guide.";
+
 /// Whether a mail goes to the phone's mailbox, and what the command answers: `service`, the phone's network has the
-/// mail service.
+/// mail service; `first`, what a person has to know at the first opening of its e-mail program, where its description
+/// has it (`ngfxe-desc`'s `NetProgram::first_opening`): said in place of the sender and of when it comes, as a notice
+/// covers the phone's keys on a narrow page.
 #[must_use]
-pub fn mail_in(service: bool, from: &str) -> (bool, Notice) {
+pub fn mail_in(service: bool, first: Option<&str>, from: &str) -> (bool, Notice) {
     if !service {
         return (false, Notice::error(NO_SERVICE));
     }
-    (
-        true,
-        Notice::info(format!(
-            "E-mail from {from} is in the phone's mailbox. The phone shows it when it next fetches its e-mail."
-        )),
-    )
+    let answer = match first {
+        Some(first) => format!("The e-mail is in the phone's mailbox. {first}"),
+        None => {
+            format!("E-mail from {from} is in the phone's mailbox. The phone shows it when it next fetches its e-mail.")
+        }
+    };
+    (true, Notice::info(answer))
 }
 
 /// What a mail the phone sent becomes: the answer that names its recipients.
@@ -160,10 +169,15 @@ mod tests {
 
     #[test]
     fn the_answers_say_what_is_true() {
-        let (send, n) = mail_in(false, DEFAULT_FROM);
+        let (send, n) = mail_in(false, Some("Look."), DEFAULT_FROM);
         assert!(!send && n.error && n.text == NO_SERVICE);
-        let (send, n) = mail_in(true, DEFAULT_FROM);
+        let (send, n) = mail_in(true, None, DEFAULT_FROM);
         assert!(send && !n.error && n.text.contains(DEFAULT_FROM), "{}", n.text);
+        // a program with something to know at its first opening: that is said
+        assert_eq!(
+            mail_in(true, Some("Look."), DEFAULT_FROM).1.text,
+            "The e-mail is in the phone's mailbox. Look."
+        );
         assert_eq!(
             sent_notice(2, &[String::from("friend@example.com")]).text,
             "E-mail 2 sent to friend@example.com"

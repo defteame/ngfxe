@@ -510,6 +510,26 @@ pub enum NetProgram {
     /// One that also takes the operator's settings over the air: client provisioning's applications for its service
     /// (e-mail: `25`, and `110` or `143`).
     Sent,
+    /// As [`Self::Sent`], and what a person has to know at the program's first opening, in whole sentences: an app
+    /// says them.
+    SentWith(&'static str),
+}
+
+impl NetProgram {
+    /// Whether it takes the operator's settings over the air.
+    #[must_use]
+    pub const fn sent(self) -> bool {
+        matches!(self, NetProgram::Sent | NetProgram::SentWith(_))
+    }
+
+    /// What a person has to know at its first opening, where there is something.
+    #[must_use]
+    pub const fn first_opening(self) -> Option<&'static str> {
+        match self {
+            NetProgram::SentWith(what) => Some(what),
+            _ => None,
+        }
+    }
 }
 
 impl FactValue for NetProgram {}

@@ -1112,9 +1112,18 @@ pub static PRODUCT: Product = Product {
             "survey:runs: 05.50's factory die shows one sent before its topic was on too [C:run]",
         ),
         mail: Fact::c(
-            NetProgram::Sent,
-            "survey:firmware: 05.50's preinstalled Java suite E-mail 5.05, by POP3 and IMAP4, sending by SMTP [C:fw]; the \
-             phone shows client provisioning's applications 25 and 143 as E-mail and saves them [C:run]",
+            NetProgram::SentWith(
+                "If E-mail says \"Invalid file\", set the phone's date to 2015, open it once, then set the date back. \
+                 If it says \"incomplete\", switch the phone off and on.",
+            ),
+            "survey:firmware: 05.50's preinstalled Java suite E-mail 5.05, by POP3 and IMAP4, sending by SMTP [C:fw]; \
+             the phone shows client provisioning's applications 25 and 143 as E-mail and saves them [C:run]; the \
+             settings go to the suite's entry in the register of Java programs, and the first start of any Java \
+             program enters the built-in suites anew, without them [C:fw]: E-mail then says its settings are \
+             incomplete, and finds them once the phone has been switched off and on [C:run]; the suite is signed, its \
+             maker's certificate ended on 2 January 2016 [C:fw], and the first opening alone looks at the date: from 3 \
+             January 2016 on it says \"Invalid file\", and opened once with an earlier date it opens with a later one \
+             too, also after a restart [C:run]",
         ),
     },
     legality: &[],

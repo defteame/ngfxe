@@ -234,7 +234,7 @@ fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
         mail: match a.mail {
             ngfxe_desc::NetProgram::No => FaceProgram::No,
             ngfxe_desc::NetProgram::Typed => FaceProgram::Typed,
-            ngfxe_desc::NetProgram::Sent => FaceProgram::Sent,
+            ngfxe_desc::NetProgram::Sent | ngfxe_desc::NetProgram::SentWith(_) => FaceProgram::Sent,
         },
     }
 }

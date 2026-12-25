@@ -265,7 +265,17 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
 
 The 7610, the 6600 and the 6230 have an e-mail program. Their mailbox is inside ngfxe and reaches nobody else.
 *Incoming e-mail…*, under *Network*, puts an e-mail with a file into it, and the phone fetches it when its e-mail
-program connects. What the phone sends is under *Sent e-mail*.
+program connects. What the phone sends is under *Sent e-mail*. The 6230 shows and sends only text.
+
+The 6230's E-mail is Nokia's own Java program, and its certificate ended in January 2016. With a later date it says
+"Invalid file" the first time. Once the operator's settings are saved:
+
+1. Set the phone's date to 2015: *Settings*, then *Time and date settings*.
+2. Open E-mail. It says that its settings are incomplete.
+3. Set the date back.
+4. Switch the phone off and on, and open E-mail again.
+
+After that it opens with any date. A real 6230 most likely does the same (not tried).
 
 Browsing, multimedia messages and e-mail need the operator's settings. The network sends them to a new phone once,
 about 15 seconds after it first registers. Save them when the phone shows them. If the phone is switched off before

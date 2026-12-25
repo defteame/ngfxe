@@ -178,6 +178,10 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
           " sends them again. Save them when the phone shows them.",
         ],
         [
+          'After that, if E-mail says "Invalid file": set the phone\'s date to 2015, open E-mail, set the date back, ' +
+            "then switch the phone off and on. It is needed once.",
+        ],
+        [
           "The operator's own pages work with the network alone. Other sites need ",
           ui(INTERNET),
           ": in the web app they come through ngfxe's gateway, in the desktop app through your own connection. ",

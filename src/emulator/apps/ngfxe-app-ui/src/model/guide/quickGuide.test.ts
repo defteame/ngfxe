@@ -118,6 +118,13 @@ describe("the quick guide", () => {
     expect(ui).toContainEqual({ ui: "Settings › Storage…" });
   });
 
+  it("has the steps for an e-mail program that opens only with an earlier date", () => {
+    // (the notice after the settings sends the person here: `ngfxe_app_model::mail::FIRST_OPENING`)
+    expect(text(quickGuide(facts()), "network")).toContain(
+      'if E-mail says "Invalid file": set the phone\'s date to 2015, open E-mail, set the date back, then switch the phone off and on.',
+    );
+  });
+
   it("gives the keys as the host has them: the key map's own, none where it is the palette's", () => {
     expect(text(quickGuide(facts()), "keys")).toContain("Keyboard map (Alt+Shift+K) shows which key does what");
     expect(text(quickGuide(facts()), "keys")).toContain(

@@ -78,6 +78,8 @@ pub struct Asked {
     pub mail: bool,
     /// The phone's e-mail program takes its settings from the operator.
     pub mail_taken: bool,
+    /// … and needs something from a person at its first opening.
+    pub mail_first: bool,
     /// What its firmware takes.
     pub phone: SettingsForm,
     /// Its note in its own words, where they were read on its build.
@@ -170,11 +172,13 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
         " once the phone is on the network"
     };
     let what = carried(a, ptt && a.poc, mail && a.mail);
+    let mail_sent = mail && a.mail && matches!(a.what, SettingsKind::All | SettingsKind::Mail);
     let say = |how: &str| {
-        (
-            true,
-            Notice::info(format!("The operator sends its {what}{when}: {how}")),
-        )
+        let mut answer = format!("The operator sends its {what}{when}: {how}");
+        if mail_sent && a.mail_first {
+            answer = format!("{answer} {}", crate::mail::FIRST_OPENING);
+        }
+        (true, Notice::info(answer))
     };
     let words = match a.phone {
         SettingsForm::Another => return (false, Notice::error(NOT_YET)),
@@ -223,6 +227,7 @@ mod tests {
         ptt: false,
         mail: false,
         mail_taken: false,
+        mail_first: false,
         phone: SettingsForm::Ota,
         note: Some(OTA),
         what: SettingsKind::Internet,
@@ -289,6 +294,45 @@ mod tests {
             n.text,
             "The operator sends its internet settings: on \"Service settings received\", press Options, then Save."
         );
+    }
+
+    /// That the e-mail program needs something at its first opening ends the answer where e-mail settings go to the
+    /// phone, and nowhere else.
+    #[test]
+    fn the_e_mail_programs_first_opening() {
+        let sent = Asked {
+            mail: true,
+            mail_taken: true,
+            mail_first: true,
+            phone: SettingsForm::ClientProvisioning,
+            note: Some(CP),
+            what: SettingsKind::Mail,
+            ..ON
+        };
+        let then = |a: &Asked| settings(a).1.text.ends_with(crate::mail::FIRST_OPENING);
+        assert_eq!(
+            settings(&sent).1.text,
+            "The operator sends its e-mail settings: on \"Connection settings received\", press Options, then Save. \
+             The first time, E-mail says \"Invalid file\": the steps are in the Quick guide."
+        );
+        let all = Asked {
+            what: SettingsKind::All,
+            ..sent
+        };
+        assert!(then(&all));
+        for no in [
+            Asked {
+                mail_first: false,
+                ..sent
+            },
+            Asked { mail: false, ..all },
+            Asked {
+                what: SettingsKind::Internet,
+                ..sent
+            },
+        ] {
+            assert!(!then(&no), "{no:?}");
+        }
     }
 
     /// One kind asked: its note, the form's.
@@ -489,6 +533,7 @@ mod tests {
                         mms: cell && internet,
                         mail: cell && internet,
                         mail_taken: true,
+                        mail_first: true,
                         poc,
                         ptt: true,
                         phone,

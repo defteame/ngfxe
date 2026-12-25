@@ -391,7 +391,10 @@ pub fn handset(r: &Resolved) -> Handset {
                 })
         },
         poc: r.board.keys.key("ptt").is_some(),
-        mail: r.product.and_then(|p| p.abilities.mail.value()) == Some(ngfxe_desc::NetProgram::Sent),
+        mail: r
+            .product
+            .and_then(|p| p.abilities.mail.value())
+            .is_some_and(ngfxe_desc::NetProgram::sent),
     }
 }
 

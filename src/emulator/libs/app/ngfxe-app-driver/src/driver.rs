@@ -937,6 +937,7 @@ impl<E: Opens> Phone<E> {
                     ptt: self.s.handset().poc,
                     mail: self.has_mail(),
                     mail_taken: self.s.handset().mail,
+                    mail_first: self.s.mail_first_opening().is_some(),
                     phone: self.settings_form(),
                     note: self.s.settings_note().map(|n| NoteWords {
                         received: n.received,
@@ -983,7 +984,8 @@ impl<E: Opens> Phone<E> {
                 text,
                 files,
             } => {
-                let (send, notice) = ngfxe_app_model::mail::mail_in(self.has_mail(), &from);
+                let (send, notice) =
+                    ngfxe_app_model::mail::mail_in(self.has_mail(), self.s.mail_first_opening(), &from);
                 if send {
                     let parts = ngfxe_app_model::mail::parts(&text, files);
                     self.s.command(Command::MailIn { from, subject, parts });

@@ -257,6 +257,14 @@ impl Session {
         product.and_then(|p| p.abilities.files.value()).unwrap_or(true)
     }
 
+    /// What a person has to know at the first opening of the phone's e-mail program, where there is something
+    /// ([`ngfxe_desc::NetProgram::first_opening`]).
+    #[must_use]
+    pub fn mail_first_opening(&self) -> Option<&'static str> {
+        let product = self.assembled.resolved.product;
+        product.and_then(|p| p.abilities.mail.value())?.first_opening()
+    }
+
     /// The phone as the network's operator knows it: the form of settings it takes and whether it has a push-to-talk
     /// client, which decide the settings it is sent.
     #[must_use]
