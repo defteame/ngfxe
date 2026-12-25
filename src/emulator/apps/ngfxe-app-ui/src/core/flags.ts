@@ -118,6 +118,12 @@ export function flagOn(flags: Flags, key: FlagKey): boolean {
   return flags[key].value === true;
 }
 
+/** Whether a person switched the Bool flag `key` on, in the query or in this browser. */
+export function asked(flags: Flags, key: FlagKey): boolean {
+  const { source } = flags[key];
+  return flagOn(flags, key) && (source === "address" || source === "browser");
+}
+
 /** Whether a processor of the phone may run on a second worker: as the flag was set; where nobody set it, in Chromium
  *  alone. In no other engine (Safari and every browser on an iPhone, Firefox) has the phone been run that way, to show
  *  the same state and more speed. There it runs in the core's worker, as before; `?secondcore=on` tries it. */

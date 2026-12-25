@@ -525,6 +525,14 @@ const XLAT_PROFILE: InspectorInfo = InspectorInfo {
     about: "both DSPs' translators: what they translated, for a later session's warm start",
 };
 
+/// The A-DSP on a core of its own, listed once it went out.
+const SECOND_CORE: InspectorInfo = InspectorInfo {
+    at: DSP_AT[1],
+    name: names::SECOND_CORE,
+    kind: InspectorKind::Counters,
+    about: "the A-DSP on a second core of the host's: how long it ran there",
+};
+
 impl Inspect for TikuNode {
     fn inspectors(&self, out: &mut Vec<InspectorInfo>) {
         for (at, a) in DSP_AT.iter().zip(self.dsps.as_deref().into_iter().flatten()) {
@@ -542,6 +550,9 @@ impl Inspect for TikuNode {
         }
         if self.mcu_xlat.is_some() {
             out.push(MCU_XLAT);
+        }
+        if self.two_cores_stats().outs != 0 {
+            out.push(SECOND_CORE);
         }
     }
 
@@ -562,6 +573,13 @@ impl Inspect for TikuNode {
                 })
                 .map(Inspection::Text),
             (at, names::XLAT_PROFILE) if at == XLAT_PROFILE.at => self.dsp_xlat_profile().map(Inspection::Bytes),
+            (at, names::SECOND_CORE) if at == SECOND_CORE.at => {
+                let s = self.two_cores_stats();
+                (s.outs != 0).then(|| {
+                    let ms = s.steps_out * 1000 / crate::TIME_BASE.step_hz();
+                    Inspection::Counters(alloc::vec![(names::SECOND_CORE_MS, ms)])
+                })
+            }
             _ => None,
         }
     }

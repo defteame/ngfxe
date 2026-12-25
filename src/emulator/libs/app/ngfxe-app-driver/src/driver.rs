@@ -1421,6 +1421,7 @@ impl<E: Opens> Phone<E> {
         shown.guest_ms = self.last_status.guest_ms;
         shown.steps = self.last_status.steps;
         shown.speed_pct = self.last_status.speed_pct;
+        shown.second_core_ms = self.last_status.second_core_ms;
         let changed = shown != *self.last_status;
         let now = h.wall_us();
         let due = now.saturating_sub(self.last_status_at) >= STATUS_EVERY_US;

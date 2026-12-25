@@ -177,4 +177,10 @@ pub mod names {
     pub const COMPASS_ACTIVITY: &str = "activity";
     /// [`COMPASS`]'s measurements since the part's last reset.
     pub const COMPASS_MEASUREMENTS: &str = "measurements";
+    /// A processor of the phone that runs on a second core of the host's, as
+    /// [`Inspection::Counters`](super::Inspection::Counters) [`SECOND_CORE_MS`]; listed once it ran there. Not part of
+    /// the user's surface.
+    pub const SECOND_CORE: &str = "second-core";
+    /// [`SECOND_CORE`]'s counter: how long it ran there so far, machine time in milliseconds.
+    pub const SECOND_CORE_MS: &str = "ms";
 }

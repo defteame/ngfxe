@@ -44,7 +44,16 @@ pub(super) fn phone_status(s: &Session) -> PhoneStatus {
         .map(|(_, inside)| inside.map(String::from))
         .collect();
     out.compass = compass_view(compass(s));
+    out.second_core_ms = s.inspect_first(names::SECOND_CORE, second_core_ms);
     out
+}
+
+/// How long a processor of the phone has run on a second core, from its inspector's counters ([`names::SECOND_CORE`]).
+fn second_core_ms(i: Inspection) -> Option<u64> {
+    match i {
+        Inspection::Counters(c) => c.iter().find(|(k, _)| *k == names::SECOND_CORE_MS).map(|(_, v)| *v),
+        _ => None,
+    }
 }
 
 /// The compass part's activity: its inspector's counter ([`names::COMPASS`]), `None` where no node lists one.
@@ -290,6 +299,15 @@ mod tests {
         assert_eq!(call_view(Call::Active), CallView::Active);
         assert_eq!(call_view(Call::Clearing), CallView::Clearing);
         assert_eq!(call_view(Call::None), CallView::None);
+    }
+
+    /// The time on a second core is its inspector's counter of that name, and no other's.
+    #[test]
+    fn the_time_on_a_second_core_is_its_counter() {
+        let counters = vec![("other", 7), (names::SECOND_CORE_MS, 42_000)];
+        assert_eq!(second_core_ms(Inspection::Counters(counters)), Some(42_000));
+        assert_eq!(second_core_ms(Inspection::Counters(vec![("other", 7)])), None);
+        assert_eq!(second_core_ms(Inspection::Text(String::from("42"))), None);
     }
 
     /// The compass as its part's activity says: none where no node has one, else off, calibrating or measuring.

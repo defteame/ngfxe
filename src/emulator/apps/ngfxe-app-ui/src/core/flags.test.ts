@@ -6,6 +6,7 @@ import { FLAGS, type EnvFile } from "@ngfxe/core";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  asked,
   flagOf,
   hostSwitches,
   overridden,
@@ -76,6 +77,15 @@ describe("the flags", () => {
     expect([on("", true), on("", false)]).toEqual([true, false]);
     expect([on("?secondcore=on", true), on("?secondcore=on", false)]).toEqual([true, true]);
     expect([on("?secondcore=off", true), on("?secondcore=off", false)]).toEqual([false, false]);
+  });
+
+  it("are asked for where a person switched them on: in the address or in this browser", () => {
+    const by = (search: string, e: EnvFile | null, stored: Record<string, unknown> | null) =>
+      asked(resolveFlags(search, e, stored), "core.second");
+    // on by default, or by the environment: nobody asked
+    expect([by("", null, null), by("", env("any", { "core.second": true }), null)]).toEqual([false, false]);
+    expect([by("?secondcore=on", null, null), by("", null, { "core.second": true })]).toEqual([true, true]);
+    expect([by("?secondcore=off", null, null), by("", null, { "core.second": false })]).toEqual([false, false]);
   });
 
   it("pass over a value that is not the flag's, and an unknown key", () => {

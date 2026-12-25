@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 
 import { KeyValue, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
 import { cn } from "@ngfxe/ui-kit/utils";
+import { asked, pageFlags } from "../../../core/flags";
 import { OFFERS } from "../../../model/options/dsp";
 import { useApp } from "../../../store/context";
 import { type PhoneSession } from "../../../store/store";
@@ -28,13 +29,14 @@ function dspWords(dsp: string): string {
   return offer.split(":")[0] ?? offer;
 }
 
-/** The phone's readouts: the status card's rows in order, then the DSP. */
+/** The phone's readouts: the status card's rows in order (the second core's where the page was asked for one), then the
+ *  DSP. */
 function StatusRows({ phone }: { phone: PhoneSession }) {
   const relay = useApp((s) => s.gateway?.health ?? null);
   const dsp = useApp((s) => s.dsp);
   return (
     <KeyValueList>
-      {statusRows(phone.status, relay).map((r) => (
+      {statusRows(phone.status, relay, asked(pageFlags(), "core.second")).map((r) => (
         <KeyValue key={r.label} label={r.label} data-tone={r.tone}>
           <span className={cn("inline-flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]", TONE[r.tone])}>
             {r.bars === undefined ? null : <Bars n={r.bars} />}

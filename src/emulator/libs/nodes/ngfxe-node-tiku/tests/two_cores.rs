@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, Spawner};
+use ngfxe_emu_core::inspect::{Inspect, Inspection, names};
 use ngfxe_emu_core::line::{FarLine, Lines, Look, NearLine, Until};
 use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_core::{AgentId, Node, Plain, StepNode, Time};
@@ -1496,6 +1497,51 @@ fn the_steps_of_a_trip_under_way_count() {
         lines[0].contains(&format!("two-cores out 1 time(s), {} steps;", s.steps_out)),
         "{lines:?}"
     );
+}
+
+/// How long the A-DSP was out is read while the phone runs, a trip under way included; listed only once it went out.
+#[test]
+fn the_time_on_the_second_core_is_listed_once_it_went_out() {
+    let mut c = Vec::new();
+    work(&mut c, 40);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let w = Work::of(c, a);
+    let listed = |n: &TikuNode| {
+        let mut all = Vec::new();
+        n.inspectors(&mut all);
+        all.iter()
+            .filter(|i| i.name == names::SECOND_CORE)
+            .map(|i| i.at)
+            .collect::<Vec<_>>()
+    };
+    let mut n = w.build();
+    w.run(&mut n, 60_000, &mut Vec::new());
+    assert_eq!(
+        (listed(&n), n.inspect("tiku.adsp", names::SECOND_CORE)),
+        (vec![], None),
+        "never out"
+    );
+    let mut n = w.build();
+    for name in ["turns", "idle"] {
+        assert!(n.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
+    }
+    assert!(n.set_speed(TWO_CORES, true));
+    w.run(&mut n, 60_000, &mut Vec::new());
+    let s = n.two_cores_stats();
+    assert_eq!((s.outs, s.homes.iter().sum::<u64>()), (1, 0), "still out");
+    assert_eq!(listed(&n), ["tiku.adsp"]);
+    // 26,000 steps are a millisecond, and most of the run's 60,000 were out there
+    let ms = s.steps_out / 26_000;
+    assert!((1..=2).contains(&ms), "{s:?}");
+    assert_eq!(
+        n.inspect("tiku.adsp", names::SECOND_CORE),
+        Some(Inspection::Counters(vec![(names::SECOND_CORE_MS, ms)]))
+    );
+    assert_eq!(n.inspect("tiku.cdsp", names::SECOND_CORE), None, "the A-DSP's alone");
 }
 
 /// While the A-DSP is out, the sections here are of an earlier step: a save that didn't bring it home first is refused.

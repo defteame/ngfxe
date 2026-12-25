@@ -41,8 +41,9 @@ export function stepsText(steps: number): string {
 }
 
 /** The status card's rows in order, and the steps. `relay`: the site's gateway as the web core last reported it (shown
- *  beside the internet's line while a problem lasts). */
-export function statusRows(s: PhoneStatus, relay: RelayHealth | null = null): StatusRow[] {
+ *  beside the internet's line while a problem lasts). `secondCore`: a second core was asked for (`?secondcore=on`), so
+ *  how long the phone has run on it is a row. */
+export function statusRows(s: PhoneStatus, relay: RelayHealth | null = null, secondCore = false): StatusRow[] {
   const rows: StatusRow[] = [];
   rows.push({ label: "Power", value: s.powered ? "On" : "Off", tone: s.powered ? "on" : "dim" });
   const light = (l: number) => (s.powered && l !== 0 ? `${l} %` : "Off");
@@ -112,6 +113,14 @@ export function statusRows(s: PhoneStatus, relay: RelayHealth | null = null): St
     rows.push({ label: speed, value: s.fast ? SPEED.unlimited : SPEED.realtime, tone: "text" });
   }
   rows.push({ label: "Machine time", value: clockText(s.guest_ms), tone: "text" });
+  if (secondCore) {
+    const ms = s.second_core_ms;
+    rows.push(
+      ms === undefined
+        ? { label: "Second core", value: "Not used yet", tone: "dim" }
+        : { label: "Second core", value: `Worked for ${clockText(ms)}`, tone: "text" },
+    );
+  }
   rows.push({ label: "Steps", value: stepsText(s.steps), tone: "text" });
   // a live source is shown while the phone has it: this computer's camera or microphone is in use
   if (s.live_camera !== null) rows.push({ label: "Camera", value: `LIVE: ${s.live_camera}`, tone: "warn" });

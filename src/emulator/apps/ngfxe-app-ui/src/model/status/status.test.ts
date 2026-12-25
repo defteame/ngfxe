@@ -94,6 +94,26 @@ describe("the status card", () => {
     expect(statusRows({ ...s, sound: true, sound_hz: 1000 })[4]?.value).toBe("Tone 1000 Hz");
   });
 
+  it("says how long the phone ran on a second core, where one was asked for", () => {
+    const s = { ...emptyStatus(), guest_ms: 61_000, second_core_ms: 42_900 };
+    const row = (rows: ReturnType<typeof statusRows>) => rows.find((r) => r.label === "Second core");
+    expect(row(statusRows(s))).toBeUndefined();
+    expect(row(statusRows(s, null, true))).toEqual({
+      label: "Second core",
+      value: "Worked for 00:00:42",
+      tone: "text",
+    });
+    expect(row(statusRows(emptyStatus(), null, true))).toEqual({
+      label: "Second core",
+      value: "Not used yet",
+      tone: "dim",
+    });
+    // beside the machine's time, which it is read against
+    expect(statusRows(s, null, true).map((r) => r.label)).toEqual(
+      statusRows(s).flatMap((r) => (r.label === "Machine time" ? [r.label, "Second core"] : [r.label])),
+    );
+  });
+
   it("counts bars as the core does", () => {
     expect([-60, -70, -71, -85, -95, -100, -101].map(barsOf)).toEqual([4, 4, 3, 2, 1, 1, 0]);
   });

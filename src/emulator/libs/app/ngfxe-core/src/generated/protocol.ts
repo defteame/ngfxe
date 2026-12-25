@@ -4974,7 +4974,12 @@ links: LinksView,
 /**
  * The phone's compass, where it has one: whether it is calibrating (the page asks the person to turn the phone).
  */
-compass: CompassView, };
+compass: CompassView,
+/**
+ * How long a processor of the phone has run on a second core of the host's, machine time in milliseconds; omitted
+ * where none has. It sends no status by itself.
+ */
+second_core_ms?: number, };
 
 /**
  * What the host's file dialog is for ([`Command::Pick`]): the page's pickers ([`Capability::Import`], bytes copied
