@@ -11,6 +11,7 @@ use support::asm::Asm;
 use support::mcu::*;
 use support::two;
 
+use ngfxe_emu_core::build::{Accel, Spawner};
 use ngfxe_emu_core::{AgentId, Node, PhoneIo, RunExit, StepNode, Time};
 use ngfxe_ip_wd2::sysctl;
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
@@ -1174,6 +1175,66 @@ fn a_kept_list_makes_a_later_node_s_blocks_at_their_first_meeting() {
     }
 }
 
+/// A kept list's block is made ahead of the first meeting: a routine called once after thousands of another's calls has
+/// its making handed off before its first, and the machine is the same all along.
+#[test]
+#[allow(clippy::disallowed_methods)] // a test's own compiler thread: the host's, in a test only
+fn a_kept_list_s_blocks_are_made_ahead_by_a_later_node() {
+    // more meetings than a count holds
+    const NEVER: u32 = 70_000;
+    let mut m = head(CLIENTS);
+    m.lit(5, DIE1 + 0x1000).lit(9, DIE1 + 0x2000).label("turn");
+    m.op(0xE3A0_A0FA).label("many"); // MOV r10, #250
+    calls(&mut m, 255, "round");
+    m.op(0xE25A_A001).b(0x1A, "many"); // SUBS r10, r10, #1
+    m.op(0xE1A0_E00F) // MOV lr, pc
+        .op(0xE1A0_F009) // MOV pc, r9
+        .op(0xE582_8008)
+        .b(0xEA, "turn");
+    let mut p = Program::new(m.done());
+    p.nor = vec![
+        (DIE1 + 0x1000, 0xE288_8001),
+        (DIE1 + 0x1004, MOV_PC_LR),
+        (DIE1 + 0x2000, 0xE288_8002),
+        (DIE1 + 0x2004, MOV_PC_LR),
+    ];
+    let mut first = warmed(&p, McuXlatMode::On, 1, None);
+    run(&mut first, 100 * POINTS[4]);
+    let kept = first.xlat_profile().unwrap();
+    let mut cold = warmed(&p, McuXlatMode::On, NEVER, None);
+    p.accel = Accel::new(Some(Spawner::new(|job| {
+        std::thread::spawn(job);
+    })));
+    let mut warm = fast(&p, &[]);
+    let away = McuXlatSetup {
+        hot: NEVER,
+        ..McuXlatSetup::default()
+    };
+    warm.set_mcu_xlat(McuXlatMode::On, away).unwrap();
+    assert!(warm.warm_xlat(&kept));
+    let ahead = |n: &Wd2Node| {
+        let said = n.mcu_xlat_report().unwrap();
+        said_count(&said[said.find("privileged").unwrap()..], " of them ahead")
+    };
+    // a turn of the list's comes 256 times a second
+    let mut after = 0;
+    for turn in 1..=100 {
+        for n in [&mut cold, &mut warm] {
+            run(n, turn * POINTS[4]);
+        }
+        alike(&state(&mut cold), &mut warm, &format!("turn {turn}"));
+        after += u32::from(ahead(&warm) > 0);
+        if after > 20 {
+            return;
+        }
+    }
+    panic!(
+        "none made ahead:\n{}\n{}",
+        first.mcu_xlat_report().unwrap(),
+        warm.mcu_xlat_report().unwrap()
+    );
+}
+
 /// Lists that do not fit, taken for the firmware's own: another program's at the same addresses, and one whose code its
 /// run wrote after. Their entries are found unlike the code, every section is the interpreter's at each of several points,
 /// and the lockstep finds nothing.
@@ -1205,10 +1266,7 @@ fn a_list_of_other_code_changes_nothing() {
                 .filter_map(|l| l.split(what).next().filter(|b| b.len() < l.len()));
             lines.filter_map(|b| b.rsplit(' ').next()?.parse::<u32>().ok()).sum()
         };
-        assert!(
-            of(" of its entries unlike") > 0 && of(" made at the first meeting") > 0,
-            "{said}"
-        );
+        assert!(of(" of its entries unlike") > 0 && of(" made by a list") > 0, "{said}");
     }
 }
 

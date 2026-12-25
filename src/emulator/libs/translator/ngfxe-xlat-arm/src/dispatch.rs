@@ -304,6 +304,8 @@ pub struct Stats {
     pub deferred: u64,
     /// Makings at a key's first meeting, for its place on the list ([`listed`]).
     pub listed: u64,
+    /// Of them, those handed off before it ([`Dispatcher::ahead`]).
+    pub ahead: u64,
     /// Entries of the list whose code had changed.
     pub unlike: u64,
     /// Of `made`, those made away from the machine's thread.
@@ -946,12 +948,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         if self.exec.caps().makes_away {
             // with resume points, a key just past one in the making (same state, within its copies' bytes) likely
             // lies in that block: it waits half a hot count, then enters it at a resume point or is made
-            if self.opts.resumes
-                && self
-                    .awaiting
-                    .keys()
-                    .any(|&a| a & 1 == k & 1 && k > a && k - a < crate::copies::COPIED)
-            {
+            if self.behind_one_away(k) {
                 self.stats.deferred += 1;
                 let half = u16::try_from(self.opts.hot / 2).unwrap_or(u16::MAX);
                 let hs = &mut self.hc[hc_slot(k)];
@@ -962,23 +959,39 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                 self.stats.listed -= u64::from(listed);
                 return None;
             }
-            let mut copies = Copies::<G>::take(src, pc);
-            if self.opts.split {
-                // the entries of the blocks whose keys lie in the copied pages
-                let pages: Vec<u32> = copies.pages().collect();
-                let mut keys: Vec<u32> = self
-                    .blocks
-                    .iter()
-                    .map(|b| b.key)
-                    .chain(self.awaiting.keys().copied())
-                    .filter(|&e| pages.contains(&(e & !(crate::copies::CODE_PAGE - 1))))
-                    .collect();
-                keys.dedup();
-                copies.set_entries(keys);
-            }
-            return self.hand_away(k, pc, thumb, copies, 0, src);
+            return self.make_away(k, src);
         }
         self.make_here(k, pc, thumb, src)
+    }
+
+    /// Whether key `k` lies just past one in the making, in the same state and within its copies' bytes: that block may hold
+    /// it.
+    fn behind_one_away(&self, k: u32) -> bool {
+        self.opts.resumes
+            && self
+                .awaiting
+                .keys()
+                .any(|&a| a & 1 == k & 1 && k > a && k - a < crate::copies::COPIED)
+    }
+
+    /// Hands key `k`'s making away with copies of the code it may read.
+    fn make_away(&mut self, k: u32, src: &dyn Copier) -> Option<Ref> {
+        let (pc, thumb) = (k & !1, k & 1 != 0);
+        let mut copies = Copies::<G>::take(src, pc);
+        if self.opts.split {
+            // the entries of the blocks whose keys lie in the copied pages
+            let pages: Vec<u32> = copies.pages().collect();
+            let mut keys: Vec<u32> = self
+                .blocks
+                .iter()
+                .map(|b| b.key)
+                .chain(self.awaiting.keys().copied())
+                .filter(|&e| pages.contains(&(e & !(crate::copies::CODE_PAGE - 1))))
+                .collect();
+            keys.dedup();
+            copies.set_entries(keys);
+        }
+        self.hand_away(k, pc, thumb, copies, 0, src)
     }
 
     /// Makes key `k`'s block on the machine's thread; ready or not.

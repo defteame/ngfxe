@@ -283,6 +283,12 @@ impl Wd2Node {
                 ram: &x.ram,
             };
             d.collect(&src);
+            // the turn of the kept list's next: put off while as many are away, over whether or not one is made
+            let now = self.cpu.count();
+            if now.wrapping_sub(x.ahead_at) >= AHEAD_EVERY && d.in_flight() < AHEAD {
+                x.ahead_at = now;
+                d.ahead(&src, AHEAD);
+            }
             if hot {
                 d.make_hot(pc, thumb, &src).map(|r| (r, 0))
             } else {

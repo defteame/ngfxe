@@ -76,6 +76,13 @@ type Exec = ngfxe_xlat_wasm::exec::WasmExec<Ti915t, ngfxe_xlat_wasm::js::JsHost<
 /// Where the blocks' journal lies in the arena, the lockstep's and a lead run's: its last 64 KiB.
 const JPHYS: usize = ARENA - 0x1_0000;
 
+/// How many blocks may be away for a kept list's next to go ahead of its first meeting, the run's own among them, on
+/// either side: in the browser as few as of the DSP's (`dsp_xlat::AHEAD`), whose makers they share.
+const AHEAD: usize = if cfg!(target_arch = "wasm32") { 2 } else { 8 };
+
+/// The time from one turn of theirs to the next in the core's count, 256 a second, as the DSP's.
+const AHEAD_EVERY: u64 = 8 * crate::MCU_HZ / 256;
+
 /// The pages outside the windows it remembers to have asked the tables for.
 const ASKED: usize = 16;
 
@@ -312,6 +319,8 @@ pub(crate) struct McuXlat {
     /// The sides the checks last let run (a bit each), and what they rested on: a run of theirs asks no more while it
     /// stands.
     passed: (Standing, u8),
+    /// The core's count at the last turn of a list's next block ([`AHEAD`]).
+    ahead_at: u64,
     stats: XStats,
     /// Runs checked and differing, the block entries checked in them, the first differences.
     checks: (u64, u64),
@@ -486,6 +495,7 @@ impl McuXlat {
             stale_at: Default::default(),
             look: 0,
             passed: Default::default(),
+            ahead_at: 0,
             stats: XStats::default(),
             checks: (0, 0),
             hops_checked: 0,
@@ -548,7 +558,7 @@ impl McuXlat {
                 "mcuxlat   {name}: {} window(s) of {} KiB, {} block(s) made ({} away, {} instruction(s)), {} refused, \
                  {} dropped, {} stale; {} run(s) over {} instruction(s), {} hop(s) ({} by the lookup), {} side \
                  exit(s), {} entered at a resume point; {} block(s) checked by content ({} changed), {} carried in; {} \
-                 made at the first meeting by a list, {} of its entries unlike the code\n",
+                 made by a list, {} of them ahead of the first meeting, {} of its entries unlike the code\n",
                 side.windows.len(),
                 side.windows.iter().map(|w| (w.end - w.base) >> 10).sum::<u32>(),
                 s.made,
@@ -567,6 +577,7 @@ impl McuXlat {
                 s.changed,
                 s.carried,
                 s.listed,
+                s.ahead,
                 s.unlike,
             ));
         }

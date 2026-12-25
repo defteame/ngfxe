@@ -52,6 +52,8 @@ pub(crate) struct Program {
     pub(crate) dsp: Vec<u8>,
     /// The MCU's clock, where the board names one; none: the default.
     pub(crate) mcu_hz: Option<u64>,
+    /// The host's threads, for a translator that makes its blocks away; none: made on the node's.
+    pub(crate) accel: Accel,
     four: bool,
     coarse: u32,
 }
@@ -128,7 +130,7 @@ impl Program {
             &Wd2Options::default(),
             Box::new(Quiet),
             media,
-            &Accel::default(),
+            &self.accel,
         )
         .unwrap();
         let f = n.fab_mut();

@@ -12,6 +12,7 @@ use ngfxe_xlat::ir::Func;
 use super::super::tests::{count_loop, dispatcher};
 use super::super::{Block, DispatchOptions, Dispatcher, PATIENCE, hc_slot};
 use super::{Entry, MOST, lists_bytes, lists_of};
+use crate::front::Window;
 use crate::front::tests::{Code, thumb_code};
 use crate::guest::Arm7;
 
@@ -223,4 +224,68 @@ fn a_listed_key_past_one_in_the_making_asks_again() {
     assert_eq!((d.stats.listed, d.in_flight()), (2, 1), "made at once");
     d.collect(&c);
     assert!(d.find(0x2006, true, &c).is_some());
+}
+
+/// A list's blocks made ahead: handed off in the list's order while fewer than so many makings are away, the run's own
+/// among them, and there at their keys' first meetings. One whose code is other than its entry says is not made; one in no
+/// window comes up again once the others had their turn; one the run made itself is passed over.
+#[test]
+fn a_lists_blocks_are_made_ahead_in_its_order() {
+    // four loops, far enough apart that no making away holds two of them
+    const AT: [u32; 4] = [0x2000, 0x4000, 0x6000, 0x8000];
+    let code = |at: &[u32]| {
+        let mut c = thumb_code(AT[0], &[]);
+        for a in AT {
+            let ops = [0x3801, 0xD1FD, 0x4770];
+            c.lay(a, &ops.map(u16::to_be_bytes).concat());
+        }
+        c.windows = at
+            .iter()
+            .map(|&a| Window {
+                base: a,
+                end: a + 0x1000,
+                ..c.windows[0]
+            })
+            .collect();
+        c
+    };
+    let with = |hot| {
+        let opts = DispatchOptions {
+            hot,
+            ..DispatchOptions::default()
+        };
+        Dispatcher::<_, Arm7>::new(Away::default(), opts)
+    };
+    let all = code(&AT);
+    let mut first = with(1);
+    first.keep_list(&[]);
+    for pc in AT {
+        assert!(first.find(pc, true, &all).is_none());
+        first.collect(&all);
+    }
+    let mut list = first.list();
+    assert_eq!(list.iter().map(|e| e.key & !1).collect::<Vec<_>>(), AT);
+    // the third one's code is another by now
+    list[2].head ^= 1;
+    let mut d = with(1_000);
+    d.keep_list(&list);
+    assert!(!d.ahead(&all, 0), "none may be away");
+    // the first window alone: its block goes, the others wait for theirs
+    let one = code(&AT[..1]);
+    assert!(d.ahead(&one, 2) && !d.ahead(&one, 2));
+    assert_eq!((d.stats.ahead, d.in_flight()), (1, 1));
+    // the run meets the last one itself: two are away
+    assert!(d.find(AT[3], true, &all).is_none());
+    assert!(!d.ahead(&all, 2), "two are away");
+    d.collect(&all);
+    assert!(d.ahead(&all, 2), "the second one's turn");
+    d.collect(&all);
+    assert!(
+        !d.ahead(&all, 2),
+        "the third one's code is another, the last one's block is there"
+    );
+    assert_eq!((d.stats.ahead, d.stats.listed, d.stats.unlike), (2, 3, 1));
+    for (pc, there) in AT.into_iter().zip([true, true, false, true]) {
+        assert_eq!(d.find(pc, true, &all).is_some(), there, "{pc:#x}");
+    }
 }

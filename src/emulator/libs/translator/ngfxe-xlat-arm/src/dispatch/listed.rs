@@ -5,6 +5,9 @@
 //! has its block made at its first meeting instead of its [`hot`](super::DispatchOptions::hot)-th, from the code as it
 //! stands and checked like any other, so a list says when a block is made, never what it does.
 //!
+//! **Made ahead** ([`Dispatcher::ahead`]): a machine with time to spare hands the entries' makings away before their first
+//! meetings, in the list's order.
+//!
 //! Code that is gone at the next start, a program loaded into the RAM, is on no list ([`Src::lasts`]): another one can lie
 //! at its address then.
 //!
@@ -16,6 +19,7 @@
 //! **Its bound** ([`MOST`]): where a session leaves more, the keys last made in the latest sessions stay, and of those of
 //! one session the ones it made first, which are the phone's start.
 
+use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 
 use ngfxe_digest::fnv::{FNV1A64_OFFSET, fnv1a64_u32_le};
@@ -23,6 +27,7 @@ use ngfxe_xlat::exec::Executor;
 use ngfxe_xlat::util::FxMap;
 
 use super::Dispatcher;
+use crate::copies::Copier;
 use crate::front::Src;
 use crate::guests::ArmGuest;
 
@@ -30,6 +35,9 @@ use crate::guests::ArmGuest;
 pub const MOST: usize = 12_288;
 /// The halfwords at a block's start its entry's hash covers.
 const HEAD: usize = 8;
+
+/// The entries [`Dispatcher::ahead`] looks at in one go.
+const LOOKS: usize = 16;
 
 const TAG: &[u8; 4] = b"XLM1";
 
@@ -63,6 +71,9 @@ pub(super) struct List {
     next: u32,
     /// The key whose first meeting was just hot ([`List::first`]).
     asked: Option<u32>,
+    /// The keys to make ahead, in the list's order, and those put off to the next time round ([`Dispatcher::ahead`]).
+    ahead: VecDeque<u32>,
+    later: Vec<u32>,
 }
 
 /// The hash of the code at `pc`, as far as its window goes.
@@ -157,6 +168,56 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                 },
             );
         }
+        let mut keys: Vec<(u8, u32, u32)> = list
+            .known
+            .iter()
+            .filter(|(_, e)| e.asks)
+            .map(|(&k, e)| (e.age, e.order, k))
+            .collect();
+        keys.sort_unstable();
+        list.later.clear();
+        list.ahead = keys.into_iter().map(|k| k.2).collect();
+    }
+
+    /// Hands off the making of the list's next block before its key's first meeting, where fewer than `most` makings are
+    /// away and the executor makes blocks away: whether one went. Its code is checked as at a first meeting. One in no
+    /// window as they are now comes up again after all the others, as does one just past a making in flight, whose block
+    /// may hold it.
+    pub fn ahead(&mut self, src: &dyn Copier, most: usize) -> bool {
+        if self.away.len() >= most || !self.exec.caps().makes_away {
+            return false;
+        }
+        for _ in 0..LOOKS {
+            let Some(l) = self.list.as_deref_mut() else {
+                return false;
+            };
+            let Some(k) = l.ahead.pop_front() else {
+                l.ahead.extend(l.later.drain(..));
+                return false;
+            };
+            if self.failed.contains_key(&k)
+                || self.awaiting.contains_key(&k)
+                || self.resume_at.contains_key(&k)
+                || !self.blocks.slots_of(&k).is_empty()
+                || !l.known.get(&k).is_some_and(|e| e.asks)
+            {
+                continue;
+            }
+            if src.window(k & !1).is_none() || self.behind_one_away(k) {
+                if let Some(l) = self.list.as_deref_mut() {
+                    l.later.push(k);
+                }
+                continue;
+            }
+            if self.list.as_deref_mut().is_some_and(|l| l.holds(k, src)) {
+                self.stats.listed += 1;
+                self.stats.ahead += 1;
+                let _ = self.make_away(k, src);
+                return true;
+            }
+            self.stats.unlike += 1;
+        }
+        false
     }
 
     /// The keys the list knows, those too that a full one has no room for ([`MOST`]).
