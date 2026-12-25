@@ -203,6 +203,70 @@ fn a_single_run_written_zero_ends_at_once() {
     assert_eq!(t.t[4].zero_time(), Time(b.t + ticks(1 << 32)));
 }
 
+/// A single run that has ended stays at 0 whatever is written but `COUNT`: `MODE` 1 again (the kernel's helper writes it
+/// six times, `0x5031C250`) starts no new turn and leaves the flag as it was, and `COUNT` written starts it. The same
+/// for a run whose count was never written.
+#[test]
+fn a_single_run_that_has_ended_stays_ended() {
+    let mut b = Bench::new("wd2");
+    for n in 0..TIMERS as u32 {
+        let (mut t, net) = (block(), NET0 + n as u16);
+        let raises = b.fab.raises(net);
+        b.wr32(&mut t, at(n, MODE), 1);
+        assert_eq!(t.next_due(), Time::NEVER, "timer {n}: no count yet");
+        b.wr32(&mut t, at(n, COUNT), 1_000);
+        let due = t.next_due().0;
+        b.advance(&mut t, due);
+        assert_eq!((b.rd32(&mut t, at(n, STATE)), b.fab.raises(net) - raises), (1, 1));
+        for flag in [1, 0] {
+            b.wr32(&mut t, at(n, STATE), flag);
+            for off in [MODE, PRESCALER, PERIOD, MODE] {
+                b.wr32(&mut t, at(n, off), u32::from(off == MODE));
+                b.advance(&mut t, b.t + ticks(500));
+                assert_eq!(t.next_due(), Time::NEVER, "timer {n}: no zero to come");
+                assert_eq!((b.rd32(&mut t, at(n, COUNT)), b.rd32(&mut t, at(n, STATE))), (0, flag));
+            }
+        }
+        assert_eq!((b.fab.raises(net) - raises, t.t[n as usize].zeros), (1, 1));
+        b.wr32(&mut t, at(n, COUNT), 1_000);
+        let due = t.next_due().0;
+        b.advance(&mut t, due);
+        assert_eq!((b.rd32(&mut t, at(n, STATE)), b.fab.raises(net) - raises), (1, 2));
+    }
+}
+
+/// The cellular software's light sleep of one tick (flash `0xA392C` of the 7610's 4.0421.4): `COUNT` the rest of the
+/// tick, `MODE` 1 six times, `STATE` 0, the MCU stopped; on waking `COUNT` tells the ticks slept. The rest runs out
+/// between two of the six: `COUNT` still says one tick, however late another interrupt ends the sleep.
+#[test]
+fn a_tick_that_ends_as_the_light_sleep_starts_is_one_tick_slept() {
+    const TICK: u32 = 0x75C75;
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    b.wr32(&mut t, at(0, MODE), 2);
+    b.wr32(&mut t, at(0, PERIOD), TICK);
+    b.wr32(&mut t, at(0, COUNT), TICK);
+    b.advance(&mut t, ticks(u64::from(TICK) - 40));
+    let rest = b.rd32(&mut t, at(0, COUNT));
+    assert_eq!((rest, b.rd32(&mut t, at(0, STATE))), (40, 0));
+    b.wr32(&mut t, at(0, COUNT), rest);
+    for _ in 0..6 {
+        b.wr32(&mut t, at(0, MODE), 1);
+        b.advance(&mut t, b.t + ticks(12));
+    }
+    b.wr32(&mut t, at(0, STATE), 0);
+    // a block of the radio's wakes it three ticks on
+    b.advance(&mut t, b.t + ticks(3 * u64::from(TICK)));
+    let count = b.rd32(&mut t, at(0, COUNT));
+    assert_eq!(TICK.wrapping_sub(count) / TICK, 1, "the ticks slept, COUNT {count:#x}");
+    // it goes on with the tick, reloaded
+    b.wr32(&mut t, at(0, MODE), 2);
+    b.wr32(&mut t, at(0, COUNT), 0x7FFF_FFFF);
+    b.wr32(&mut t, at(0, STATE), 0);
+    b.wr32(&mut t, at(0, COUNT), TICK);
+    assert_eq!(t.next_due(), Time(b.t + ticks(u64::from(TICK))));
+}
+
 #[test]
 fn state_written_one_raises_a_software_request() {
     let mut b = Bench::new("wd2");
@@ -225,8 +289,8 @@ fn counts_are_32_bits_wide() {
     b.wr32(&mut t, at(1, MODE), 1);
     b.advance(&mut t, ticks(5));
     assert_eq!(b.rd32(&mut t, at(1, COUNT)), 0x7FFF_FFFA);
-    // a running count of 0 reaches its zero a whole turn later
-    b.wr32(&mut t, at(3, MODE), 1);
+    // a reloading count of 0 reaches its zero a whole turn later
+    b.wr32(&mut t, at(3, MODE), 2);
     assert_eq!(t.t[3].zero_time(), Time(b.t + ticks(1 << 32)));
 }
 

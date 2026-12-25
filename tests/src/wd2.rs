@@ -712,16 +712,16 @@ pub const ISA_VERSION_REQ: u8 = 0x01;
 pub const ISA_VERSION: u8 = 0x5B;
 /// STI at the bound: `STICR0`'s reads and the halfwords \[C:run: `wd2_boot`\].
 pub const STI_AT_BOUND: (u64, [u16; 11]) = (1, [2, 0x300, 0x205, 0, 0, 0, 0, 0, 0, 0, 0]);
-/// The kernel's software interrupts, IRQs and FIQs past the switch to that bound \[C:run: `wd2_boot`, behaviour 41\].
-pub const EXCEPTIONS_TO_STOP: (u64, u64, u64) = (773_098, 684, 133);
+/// The kernel's software interrupts, IRQs and FIQs past the switch to that bound \[C:run: `wd2_boot`, behaviour 43\].
+pub const EXCEPTIONS_TO_STOP: (u64, u64, u64) = (773_098, 686, 133);
 /// The register accesses past the switch to the bound, by row, (row, reads, writes) \[C:run: `wd2_boot`,
-/// behaviour 41\]: Symbian's start among them, the display port's driver and the card's; the display driver's DMA
+/// behaviour 43\]: Symbian's start among them, the display port's driver and the card's; the display driver's DMA
 /// transfers (`SDMA`), each completion served, and what its driver does after them (`TESTIF`, `GPIO`); the cellular
 /// software's SIM server (`SIMIF`).
 pub const AFTER_SWITCH_ROWS: [(&str, u64, u64); 17] = [
-    ("CTSI", 251_204, 984),
-    ("ICV", 2_529_226, 440),
-    ("TIMER", 637_135, 832_626),
+    ("CTSI", 251_194, 984),
+    ("ICV", 2_529_234, 440),
+    ("TIMER", 637_131, 832_628),
     ("TRACE", 0, 1889),
     ("TESTIF", 246, 246),
     ("PUP", 2, 4),

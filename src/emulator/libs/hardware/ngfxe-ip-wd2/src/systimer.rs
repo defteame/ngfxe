@@ -17,12 +17,19 @@
 //!   `PRESCALER + 1` clock ticks, as on TIKU \[S: the software writes `PRESCALER` 0 only\]. `DELTA` adds to the count
 //!   \[S: as on TIKU; no code reached writes it\]. A zero is the count's step from 1 to 0 \[S\]; a reload puts `PERIOD`
 //!   there at once, so zeros come `PERIOD` counts apart \[S\], and a `PERIOD` of 0 stops the counter at its zero \[S\]. A
-//!   single run stops at 0. A running count of 0 next reaches zero a whole turn later, as on TIKU \[S\], but for a
-//!   single run whose `COUNT` is written 0: that run has reached its end, and its zero falls at once \[D: the kernel's
-//!   tick queue starts Timer1, a single run, with `MODE` 1, `COUNT` `0x7FFFFFFF` and `STATE` 0, then writes `COUNT` the
-//!   first link's counts (`0x5031A4D4`), 0 for a wait of 0 ms, which the cellular software's start asks (its call at
-//!   `0x5289B2B8`), and spins until the zero's handler (`0x5031A3D8`) has run the link's callback (`0x503249A4`)\]. A
-//!   write to `COUNT`, `PRESCALER`, `DELTA`, `PERIOD` or `MODE` while it runs restarts the prescaler's phase \[S\].
+//!   single run stops at 0 and stays there, `MODE` 1 written again or not, its flag as it was, until `COUNT` is written
+//!   \[S\]. The write raises nothing \[D: the busy-wait writes `MODE` 1 on a count of 0 and polls `STATE` without
+//!   clearing it\]; that it starts no new turn is chosen, no phone was measured. The reason is what a new turn leads to
+//!   \[C:fw\]: the helper that writes `MODE` writes it six times over (`0x5031C250`), and the cellular software's light
+//!   sleep (flash `0xA392C`) calls it once `COUNT` holds the rest of the tick, which may be over between two of the
+//!   six; the sleep takes the ticks slept from `COUNT`, and a count gone on past 0 tells of more ticks than were
+//!   wanted, for which the kernel resets the chip. A phone whose `COUNT` moves on after `MODE` 1 is written on an ended
+//!   run would show the choice wrong \[U\]. `COUNT` written 0 in a single run is its end, and its zero falls at once
+//!   \[D: the kernel's tick queue starts Timer1, a single run, with `MODE` 1, `COUNT` `0x7FFFFFFF` and `STATE` 0, then
+//!   writes `COUNT` the first link's counts (`0x5031A4D4`), 0 for a wait of 0 ms, which the cellular software's start
+//!   asks (its call at `0x5289B2B8`), and spins until the zero's handler (`0x5031A3D8`) has run the link's callback
+//!   (`0x503249A4`)\]. In `MODE` 2 a running count of 0 next reaches zero a whole turn later, as on TIKU \[S\]. A write
+//!   to `COUNT`, `PRESCALER`, `DELTA`, `PERIOD` or `MODE` while it runs restarts the prescaler's phase \[S\].
 //! - `ID` and `PERIOD` read back as written.
 //! - The clock of Timer0 to Timer4: a quarter of the MCU's rate ([`clock_on`]) \[D: the 7610's 4.0421.4 kernel uses
 //!   482,421 counts per 15,625 µs at 123.5 MHz and the 6600's 5.53.0 uses 406,250 at 104 MHz (flash `0x311020`)
@@ -171,6 +178,11 @@ impl SysCounter {
         self.mode & (ONCE | RELOAD) != 0
     }
 
+    /// Whether `MODE` runs it once.
+    const fn once(&self) -> bool {
+        self.mode & (ONCE | RELOAD) == ONCE
+    }
+
     /// Whether a zero reloads it.
     const fn reloads(&self) -> bool {
         self.mode & RELOAD != 0 && self.period != 0
@@ -189,9 +201,14 @@ impl SysCounter {
         self.clock.edges_by(Time(self.epoch), t) / self.per_count()
     }
 
-    /// The counts from a count of `c` to its zero: `c`, or a whole turn from 0.
-    const fn to_zero(c: u32) -> u64 {
-        if c == 0 { TURN } else { c as u64 }
+    /// The counts from the epoch to the first zero: the count there; from 0 a whole turn, and none in a single run,
+    /// which is at its end.
+    const fn first_zero(&self) -> u64 {
+        if self.at_epoch == 0 && !self.once() {
+            TURN
+        } else {
+            self.at_epoch as u64
+        }
     }
 
     /// The count at master time `t`.
@@ -201,7 +218,7 @@ impl SysCounter {
             return self.at_epoch;
         }
         let k = self.counts_by(t);
-        let first = Self::to_zero(self.at_epoch);
+        let first = self.first_zero();
         if k < first {
             return ((u64::from(self.at_epoch) + TURN - k) % TURN) as u32;
         }
@@ -224,11 +241,14 @@ impl SysCounter {
         }
     }
 
-    /// The count `c` at master time `t`, the prescaler's phase restarted there.
+    /// The count `c` at master time `t`, the prescaler's phase restarted there. A single run at 0 has no zero to come.
     fn rebase(&mut self, t: Time, c: u32) {
         self.at_epoch = c;
         self.epoch = t.0;
-        self.next_zero = Self::to_zero(c);
+        self.next_zero = match self.first_zero() {
+            0 => NONE,
+            n => n,
+        };
     }
 
     /// `STATE` set to `v`, its request raised or lowered as it becomes non-zero or zero.
@@ -324,7 +344,7 @@ impl SysCounter {
         if self.running() {
             self.rebase(a.time, count);
             // a single run written 0 has reached its end: its zero at once
-            if count == 0 && self.mode & (ONCE | RELOAD) == ONCE {
+            if count == 0 && self.once() {
                 self.next_zero = 0;
             }
         } else {
