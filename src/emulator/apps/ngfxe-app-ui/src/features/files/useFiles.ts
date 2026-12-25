@@ -20,7 +20,7 @@ import type {
   PhoneFile,
   PhoneFolder,
 } from "../../core/types";
-import { idsOf, withApps, type Listed } from "../../model/files/apps";
+import { filesOf, idsOf, withApps, type Listed } from "../../model/files/apps";
 import {
   addsAt,
   fileMark,
@@ -54,7 +54,7 @@ import {
   type Talk,
   type Text,
 } from "../../model/files/personal";
-import { hostCan, keepsFiles, runningInstalls } from "../../store/can";
+import { addsByCard, hostCan, keepsFiles, runningInstalls } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import type { FilesBusy, ListRead, PersonalSlice } from "../../store/state";
 import { iconsOf, ROW_ICON } from "./icons";
@@ -80,6 +80,9 @@ export interface Files {
   running: boolean;
   /** It keeps files; one without a file system has its lists alone. */
   keeps: boolean;
+  /** Files go on its memory card, wherever they are added, and only its card's files are deleted; its contacts, messages,
+   *  calendar and calls are not read. */
+  byCard: boolean;
   view: FilesView | null;
   /** The files shown: without what came with the phone where that is left out. */
   files: readonly PhoneFile[];
@@ -120,7 +123,7 @@ export interface Files {
   icons: Thumbs;
   /** The host's picture decoder, where it has one. */
   pictures: Core["pictures"];
-  /** The running phone's personal data as it was read; null of a phone that does not run here. */
+  /** The running phone's personal data as it was read; null of a phone that does not run here, or whose is not read. */
   lists: PersonalSlice["personal"] | null;
   /** Its conversations, the multimedia messages among them. */
   talks: readonly Talk[];
@@ -132,7 +135,8 @@ export interface Files {
   deletable: (file: Listed) => boolean;
   asked: readonly Listed[] | null;
   askDelete: (files: readonly Listed[] | null) => void;
-  /** *Add files…* stands here: the phone runs, and takes files, or the folder shown is on its memory card. */
+  /** *Add files…* stands here: the phone runs, and takes files, or the folder shown is on its memory card, or every file
+   *  goes there. */
   adds: boolean;
   /** The folder shown, where files can be put into it: the running phone's, or one on the memory card of any phone; null
    *  elsewhere. */
@@ -237,6 +241,7 @@ export function useFiles(phone: string): Files {
   const state = useApp((s) => s.phoneFiles[phone]);
   const asks = useApp((s) => hostCan(s, "host_dialogs"));
   const keeps = useApp((s) => phone !== "" || keepsFiles(s));
+  const byCard = useApp((s) => addsByCard(s, phone));
   const cardBusy = useApp((s) => s.cardBusy);
   const view = state?.view ?? null;
   const listed = view?.files ?? NO_FILES;
@@ -280,7 +285,7 @@ export function useFiles(phone: string): Files {
   );
   const icons = useMemo(() => iconsOf((f) => store.getState().fileBytes(phone, f.id), ROW_ICON), [store, phone]);
   const personal = useApp((s) => s.personal);
-  const lists = phone === "" && readPersonal !== undefined ? personal : null;
+  const lists = phone === "" && readPersonal !== undefined && !byCard ? personal : null;
   const texts = lists?.messages.found?.found.messages ?? null;
   const messages = view?.messages ?? NO_MESSAGES;
   const talks = useMemo(() => talksOf(texts ?? [], messages), [texts, messages]);
@@ -294,12 +299,18 @@ export function useFiles(phone: string): Files {
   // the running phone's folders take files over its cable, the card's whether the phone runs or not
   const shown = view?.state === "ready" ? folderAt(folders, place) : null;
   const into = shown?.held.card === true ? (cardAdd === undefined ? null : shown) : takes ? shown : null;
+  // whether a row's files are all on the card, where a card reader deletes them
+  const onItsCard = (x: Listed) => {
+    const own = filesOf(x, listed);
+    return own.length > 0 && own.every((f) => f.held?.card === true);
+  };
   const contacts = lists?.contacts.found?.found.contacts ?? null;
   const nameOf = useMemo(() => namesOf(contacts ?? []), [contacts]);
   return {
     phone,
     running: phone === "",
     keeps,
+    byCard,
     view,
     files,
     groups,
@@ -348,15 +359,14 @@ export function useFiles(phone: string): Files {
     lists,
     talks,
     templates,
-    deletes: phone === "" && deleteFiles !== undefined,
+    deletes: phone === "" && deleteFiles !== undefined && !byCard,
     deletable: (x) =>
-      x.held !== undefined &&
-      (phone === ""
-        ? deleteFiles !== undefined
-        : x.held.card === true && x.app === undefined && cardDelete !== undefined),
+      phone === "" && !byCard
+        ? x.held !== undefined && deleteFiles !== undefined
+        : onItsCard(x) && cardDelete !== undefined,
     asked,
     askDelete,
-    adds: (takes && addsAt(place, into)) || into?.held.card === true,
+    adds: (takes && addsAt(place, into)) || into?.held.card === true || (byCard && cardAdd !== undefined),
     into,
     nameOf,
   };

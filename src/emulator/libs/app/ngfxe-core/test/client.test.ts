@@ -802,6 +802,9 @@ describe("the client", () => {
     expect((await fake.next("drop_into")).command).toEqual({ type: "drop_into", folder: held });
     core.dropInto(null);
     expect((await fake.next("drop_into")).command).toEqual({ type: "drop_into" });
+    // a phone that takes its content by its memory card: everything dropped goes there
+    core.dropInto(null, true);
+    expect((await fake.next("drop_into")).command).toEqual({ type: "drop_into", card: true });
   });
 
   it("waits until the phone has written what it is writing, or has stopped", async () => {
@@ -817,6 +820,19 @@ describe("the client", () => {
     const stopped = core.finishWriting();
     fake.send({ type: "state", state: "closed" });
     expect(await stopped).toBe(true);
+  });
+
+  it("puts what the host's dialog gave onto a memory card, and says where it went", async () => {
+    const { fake, core } = await started();
+    const picked = core.pickCardFiles();
+    const asked = await fake.next("pick_card_files");
+    fake.answer(asked, { type: "memory_card", key: "", done: true });
+    expect(await picked).toBe(true);
+    const put = core.cardAdd("phone:a", null);
+    const add = await fake.next("card_add");
+    expect(add.command).toEqual({ type: "card_add", key: "phone:a" });
+    fake.answer(add, { type: "memory_card", key: "phone:a", done: true, put: ["Images/Beach.jpg", "Game.jar"] });
+    expect(await put).toEqual(["Images/Beach.jpg", "Game.jar"]);
   });
 
   it("holds the host's window's close and lets it go, and closes the window", async () => {

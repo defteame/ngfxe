@@ -4,8 +4,8 @@
 //! cache laid in a phone folder of the test's own, the phone not running:
 //!
 //! - *Add files…* into a folder of the card (`pick_card_files`, then `card_add`): the files the host's dialog gave go on the
-//!   card's file as a card reader puts them, beside a file of the same name one with a number; `card_delete` takes one off
-//!   again; each answered with `memory_card`;
+//!   card's file as a card reader puts them, beside a file of the same name one with a number; with no folder named each goes
+//!   into its kind's own; `card_delete` takes one off again; each answered with `memory_card`;
 //! - *Export phone instance* of the phone with that card in its slot, one taken out and a snapshot: the zip holds them as
 //!   the folder keeps them, the one taken out and the snapshot only with the history;
 //! - the zip taken in by another core (dropped on its window), and by the import rule a browser's page takes a zip in by
@@ -243,6 +243,24 @@ fn files_go_on_the_card_and_come_off_it_with_the_phone_off() {
     assert_eq!(
         paths_of(&std::fs::read(&file).unwrap()),
         ["/Music files/Clip.3gp", "/Music files/Song (2).mp3"],
+        "{test}"
+    );
+    // with no folder named each goes where its kind does, and the answer says where
+    assert_eq!(app.card(json!({ "type": "pick_card_files" }), "")["done"], true);
+    let put = app.card(json!({ "type": "card_add", "key": key }), key);
+    assert_eq!(
+        put["put"],
+        json!(["Sounds/Song.mp3", "Videos/Clip.3gp"]),
+        "{test}: {put}"
+    );
+    assert_eq!(
+        paths_of(&std::fs::read(&file).unwrap()),
+        [
+            "/Music files/Clip.3gp",
+            "/Music files/Song (2).mp3",
+            "/Sounds/Song.mp3",
+            "/Videos/Clip.3gp"
+        ],
         "{test}"
     );
     // a file that is no longer there: refused in words, the card as it was

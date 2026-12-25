@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the browser opens on: the kinds of things the phone holds, each with how many and how much; its contacts, messages,
 // calendar and calls, each with how many once they were read from the phone; then *All files* by the phone's own folders.
-// A phone that does not run has its multimedia messages alone of those; one without a file system has those alone, and
-// what else saves what is on it is said under them. Under them too, the filter of what came with the phone, which every
-// figure follows, and where the listing stands where that is to be known.
+// A phone that does not run has its multimedia messages alone of those; one whose links take nothing has none of them;
+// one without a file system has those alone, and what else saves what is on it is said under them. Under them too, the
+// filter of what came with the phone, which every figure follows, and where the listing stands where that is to be known.
 
 import {
   BlocksIcon,
@@ -109,7 +109,7 @@ export function KindList({ f }: { f: Files }) {
             }}
           />
         ))}
-        {(f.lists === null ? (["messages"] as const) : LISTS).map((list) => (
+        {(f.lists !== null ? LISTS : f.byCard ? [] : (["messages"] as const)).map((list) => (
           <Row
             key={list}
             id={list}
@@ -134,7 +134,7 @@ export function KindList({ f }: { f: Files }) {
         ) : null}
       </List>
       <ShowPrebuilt f={f} />
-      {f.lists === null ? <p className="text-note text-muted-foreground">{START_FOR_LISTS}</p> : null}
+      {f.lists === null && !f.byCard ? <p className="text-note text-muted-foreground">{START_FOR_LISTS}</p> : null}
       {f.keeps ? null : (
         <p className="text-note text-muted-foreground" data-no-files="">
           {NO_FILE_SYSTEM}

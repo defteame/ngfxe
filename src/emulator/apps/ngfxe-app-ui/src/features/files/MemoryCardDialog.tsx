@@ -17,7 +17,7 @@ import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 
 import type { CardFrom, CardSlot } from "../../core/types";
 import { CARD_MB, cardFiles, cardSize, losesCard } from "../../model/files/memoryCard";
-import { CARD_TITLE } from "../../model/files/words";
+import { CARD_PLACE, CARD_TITLE } from "../../model/files/words";
 import { hostCan } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { cardOf } from "../../store/phones";
@@ -131,7 +131,7 @@ function MemoryCard({ phone, open, onClose }: { phone: string; open: boolean; on
       title={CARD_TITLE}
       description={
         runs
-          ? "The card is under the phone's battery: the phone is switched off and on again when you change it."
+          ? `${CARD_PLACE} The phone is switched off and on again when you change it.`
           : "The phone has the card when it next starts."
       }
       footer={

@@ -584,7 +584,8 @@ pub const PARAMS: &[Param] = &[
     },
     Param {
         name: "phonefiles",
-        what: "the demo core: the phone's own files in another state (none, being read, not read, one being written)",
+        what: "the demo core: the phone's own files in another state (none, being read, not read, one being written, \
+               the memory card's alone)",
     },
     Param {
         name: "card",
@@ -596,6 +597,11 @@ pub const PARAMS: &[Param] = &[
         name: "cardwait",
         what: "the demo core: how long a change of the memory card takes, in milliseconds (at most 120000), the wait \
                while a running phone is off for it",
+    },
+    Param {
+        name: "cardonly",
+        what: "the demo core: the demo phones take files on their memory card alone (`1`, with `card`), as a phone \
+               whose links take none",
     },
     Param {
         name: "kept",

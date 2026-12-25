@@ -6,13 +6,17 @@
 //!
 //! A file goes on the card under its own name, in its own folders. A name a card cannot have is made one it can, as a saved
 //! file's is on a computer; of two that differ in case alone the second gets a number, and so does a file added beside one of
-//! its name: nothing on a card is written over.
+//! its name: nothing on a card is written over. Files added with no folder named go where their kinds do ([`card_home`]).
 
 use ngfxe_fw_media::PhoneTime;
 use ngfxe_fw_media::card::{self, Card, EditError, MakeError, NewFile, NotChanged, NotMade, Unread};
+use ngfxe_media::kind::extension_of;
 use ngfxe_media::names::Taken;
+use ngfxe_media::{Hint, Kind, sniff};
 
 pub use ngfxe_card::{CardError, Image, MAGIC, SECTORS_32_MB};
+
+use crate::places::card_home;
 
 /// The sizes a new card is offered in: its name in megabytes, as cards are sold, and its sectors.
 pub const SIZES: [(u32, u32); 5] = [
@@ -206,39 +210,52 @@ fn taken_on(image: &Image) -> Taken {
     taken
 }
 
-/// Puts `files` into `folder` of the card `image` (its names from the card's top; a folder not there is made), as a card
-/// reader does: each under its own path below the folder, made one a card can have, and given a number where a file of
-/// that name is there. All of them or none.
+/// Puts `files` into `folder` of the card `image` (its names from the card's top; a folder not there is made; `None`: each
+/// file into its kind's own, [`card_home`]), as a card reader does: each under its own path below the folder, made one a card
+/// can have, and given a number where a file of that name is there. All of them or none: their paths on the card.
 ///
 /// # Errors
 /// In words for a person: they do not fit, or the card can't be read; the card is as it was.
-pub fn add_files(image: &mut Image, folder: &[String], files: &[Given], now: PhoneTime) -> Result<Vec<String>, String> {
+pub fn add_files(
+    image: &mut Image,
+    folder: Option<&[String]>,
+    files: &[Given],
+    now: PhoneTime,
+) -> Result<Vec<String>, String> {
     let mut taken = taken_on(image);
-    // more than the room left: said as before they are read, in the same words, nothing written
-    let picked: Vec<Picked> = files
+    let files: Vec<(Vec<String>, &Given, &[u8])> = files
         .iter()
         .filter_map(|f| {
-            let len = f.data.as_ref()?.len();
-            Some(Picked {
-                path: f.path.clone(),
-                len: u64::try_from(len).unwrap_or(u64::MAX),
-            })
+            let data = f.data.as_deref()?;
+            let base = base_of(folder, || Some(sniff(data, Hint::name(&f.path)).kind));
+            Some((base, f, data))
         })
         .collect();
-    if let Some(why) = needs(image, &taken, folder, &picked) {
+    // more than the room left: said as before they are read, in the same words, nothing written
+    let picked = files.iter().map(|(base, f, data)| {
+        let len = u64::try_from(data.len()).unwrap_or(u64::MAX);
+        (base.clone(), f.path.as_str(), len)
+    });
+    if let Some(why) = needs(image, &taken, picked) {
         return Err(why);
     }
     let mut changed = image.clone();
     let mut put = Vec::new();
-    let base: Vec<String> = folder.iter().map(|f| safe(f)).collect();
-    for f in files {
-        let Some(data) = f.data.as_deref() else { continue };
+    for (base, f, data) in files {
         let (path, parts, name) = placed(&base, &mut taken, &f.path);
         card::add(&mut changed, &parts, &name, data, f.time.unwrap_or(now)).map_err(|e| words(&e))?;
         put.push(path);
     }
     *image = changed;
     Ok(put)
+}
+
+/// The folder a file goes into, its names from the card's top: `folder`, or with none its `kind`'s own.
+fn base_of(folder: Option<&[String]>, kind: impl FnOnce() -> Option<Kind>) -> Vec<String> {
+    match folder {
+        Some(f) => f.iter().map(|f| safe(f)).collect(),
+        None => kind().and_then(card_home).map(str::to_owned).into_iter().collect(),
+    }
 }
 
 /// Where a person's file of `path` goes under the folder `base` of a card whose paths `taken` has: its path, its folders
@@ -264,22 +281,25 @@ const COUNTED: PhoneTime = PhoneTime {
 
 /// Why `files` can't go into `folder` of the card `image`, said before any is read: they take more than the room left, as
 /// the card holds them (their bytes in whole clusters, the folders made for them and their folders' entries, counted as
-/// adding them takes them, `ngfxe_fw_media::card::need`). `None` where they fit, or where something else would stop them
-/// (adding them says what).
+/// adding them takes them, `ngfxe_fw_media::card::need`), with no `folder` each by its name's kind. `None` where they fit, or
+/// where something else would stop them (adding them says what).
 #[must_use]
-pub fn too_much(image: &Image, folder: &[String], files: &[Picked]) -> Option<String> {
-    needs(image, &taken_on(image), folder, files)
+pub fn too_much(image: &Image, folder: Option<&[String]>, files: &[Picked]) -> Option<String> {
+    let named = files.iter().map(|f| {
+        let base = base_of(folder, || Kind::of_extension(extension_of(&f.path)?));
+        (base, f.path.as_str(), f.len)
+    });
+    needs(image, &taken_on(image), named)
 }
 
-/// [`too_much`] of a card whose paths `taken` has, each file named as [`add_files`] names it.
-fn needs(image: &Image, taken: &Taken, folder: &[String], files: &[Picked]) -> Option<String> {
+/// Why `files`, each with the folder it goes into, its path and its length, can't go on a card whose paths `taken` has, each
+/// named as [`add_files`] names it.
+fn needs<'f>(image: &Image, taken: &Taken, files: impl Iterator<Item = (Vec<String>, &'f str, u64)>) -> Option<String> {
     let mut taken = taken.clone();
-    let base: Vec<String> = folder.iter().map(|f| safe(f)).collect();
     let files: Vec<(Vec<String>, String, u64)> = files
-        .iter()
-        .map(|f| {
-            let (_, parts, name) = placed(&base, &mut taken, &f.path);
-            (parts, name, f.len)
+        .map(|(base, path, len)| {
+            let (_, parts, name) = placed(&base, &mut taken, path);
+            (parts, name, len)
         })
         .collect();
     match card::need(image, &files, COUNTED) {
@@ -411,7 +431,7 @@ mod tests {
         let music = [String::from("Music files")];
         let put = add_files(
             &mut card,
-            &music,
+            Some(&music),
             &[
                 given("song.MP3", b"new"),
                 given("Trip/Clip.3gp", b"clip"),
@@ -447,16 +467,62 @@ mod tests {
         let before = card.digest();
         let big = [given("a.mp3", b"1"), given("Film.3gp", &vec![1; 33_000_000])];
         assert_eq!(
-            add_files(&mut card, &[], &big, NOW).unwrap_err(),
+            add_files(&mut card, Some(&[]), &big, NOW).unwrap_err(),
             "The files need 33.1 MB and the memory card has 32.0 MB free."
         );
         assert_eq!(card.digest(), before);
         // told before any is read, in the same words: what the film's clusters take
         assert_eq!(
-            too_much(&card, &[], &[picked("Film.3gp", 33_000_000)]).as_deref(),
+            too_much(&card, Some(&[]), &[picked("Film.3gp", 33_000_000)]).as_deref(),
             Some("The files need 33.1 MB and the memory card has 32.0 MB free.")
         );
-        assert_eq!(too_much(&card, &[], &[picked("a.mp3", 3)]), None);
+        assert_eq!(too_much(&card, None, &[picked("a.mp3", 3)]), None);
+    }
+
+    #[test]
+    fn files_added_with_no_folder_named_go_where_their_kinds_do() {
+        // the phone made one of the folders, in its own letters
+        let mut card = new_card(SECTORS_32_MB, NOW, &[given("images/Old.jpg", b"old")]).unwrap();
+        let put = add_files(
+            &mut card,
+            None,
+            &[
+                given("Beach.jpg", b"\xFF\xD8\xFF\xE0"),
+                given("old.JPG", b"\xFF\xD8\xFF\xE0"),
+                // by what it is, whatever its name
+                given("Clip.jpg", b"\0\0\0\x18ftyp3gp5\0\0\0\0"),
+                given("Tune.mid", b"MThd\0\0\0\x06"),
+                given("Trip/Sea.gif", b"GIF89a"),
+                given("Game.jar", b"PK\x03\x04"),
+                given("Notes.txt", b"hello"),
+            ],
+            NOW,
+        )
+        .unwrap();
+        assert_eq!(
+            put,
+            [
+                "Images/Beach.jpg",
+                "Images/old (2).JPG",
+                "Videos/Clip.jpg",
+                "Sounds/Tune.mid",
+                "Images/Trip/Sea.gif",
+                "Game.jar",
+                "Notes.txt",
+            ]
+        );
+        let c = Card::open(&card).unwrap();
+        let folders: Vec<&str> = c.folders().iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(
+            folders.iter().filter(|f| f.eq_ignore_ascii_case("images")).count(),
+            1,
+            "the phone's own folder is used: {folders:?}"
+        );
+        // a film too long, told by its name before it is read
+        assert_eq!(
+            too_much(&card, None, &[picked("Film.3gp", 33_000_000)]).as_deref(),
+            Some("The files need 33.1 MB and the memory card has 32.0 MB free.")
+        );
     }
 
     #[test]
@@ -467,12 +533,12 @@ mod tests {
         // their bytes are the room left to a byte; in whole clusters of 2 KiB they take one more than there is
         let both = [picked("A.bin", 2049), picked("B.bin", free - 2049)];
         assert_eq!(
-            too_much(&card, &[], &both).as_deref(),
+            too_much(&card, Some(&[]), &both).as_deref(),
             Some("The files need 32.1 MB and the memory card has 32.0 MB free.")
         );
         // a cluster each way: they fit
         let both = [picked("A.bin", 2048), picked("B.bin", free - 2048)];
-        assert_eq!(too_much(&card, &[], &both), None);
+        assert_eq!(too_much(&card, Some(&[]), &both), None);
     }
 
     #[test]

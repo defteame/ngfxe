@@ -162,7 +162,7 @@ fn page_json(c: &Command) -> serde_json::Value {
         Command::Content { cmd } => json!({"type": "content", "cmd": cmd}),
         Command::Pick { what, folder } => json!({"type": "pick", "what": what, "folder": folder}),
         Command::Drop { paths } => json!({"type": "drop", "paths": paths}),
-        Command::DropInto { folder } => json!({"type": "drop_into", "folder": folder}),
+        Command::DropInto { folder, card } => json!({"type": "drop_into", "folder": folder, "card": card}),
         Command::OpenFolder { key } => json!({"type": "open_folder", "key": key}),
         Command::SaveSound { name } => json!({"type": "save_sound", "name": name}),
         Command::SaveText { name, text } => json!({"type": "save_text", "name": name, "text": text}),
@@ -713,12 +713,16 @@ fn every_command() -> Vec<Command> {
         Command::PickCardFiles,
         Command::CardAdd {
             key: "phone:a".into(),
-            folder: FolderHeld {
+            folder: Some(FolderHeld {
                 id: None,
                 path: vec!["Music files".into()],
                 words: "Memory card › Music files".into(),
                 card: true,
-            },
+            }),
+        },
+        Command::CardAdd {
+            key: "phone:a".into(),
+            folder: None,
         },
         Command::CardDelete {
             key: "phone:a".into(),
@@ -1037,7 +1041,14 @@ fn every_command() -> Vec<Command> {
             paths: vec![r"C:\Users\a b\x.nor".into(), "/home/a/skin-folder".into()],
         },
         Command::Drop { paths: Vec::new() },
-        Command::DropInto { folder: None },
+        Command::DropInto {
+            folder: None,
+            card: false,
+        },
+        Command::DropInto {
+            folder: None,
+            card: true,
+        },
         Command::OpenFolder { key: String::new() },
         Command::OpenFolder {
             key: "phone:ab12-0100-x".into(),
@@ -1159,7 +1170,10 @@ fn every_command() -> Vec<Command> {
     });
     all.push(Command::WatchUses { on: true });
     all.push(Command::PreviewCamera { on: false });
-    all.push(Command::DropInto { folder: Some(folder()) });
+    all.push(Command::DropInto {
+        folder: Some(folder()),
+        card: false,
+    });
     all.extend(read::PICKS.iter().map(|&(_, what)| Command::Pick {
         what,
         folder: (what == PickFor::Content).then(folder),
@@ -1960,15 +1974,21 @@ fn events_write_the_json_a_page_reads() {
             guess: Some(DragGuess::Unknown),
         },
         Event::Drag { guess: None },
+        Event::MemoryCard {
+            key: "phone:a".into(),
+            done: true,
+            put: vec!["Images/Beach.jpg".into(), "Game.jar".into()],
+        },
         Event::FinishedWriting { still: true },
         Event::CardFiles {
-            folder: FolderHeld {
+            folder: Some(FolderHeld {
                 id: None,
                 path: vec!["Music files".into()],
                 words: "Memory card › Music files".into(),
                 card: true,
-            },
+            }),
         },
+        Event::CardFiles { folder: None },
         Event::CardRead {
             key: "phone:a".into(),
             digest: "00c0ffee00c0ffee".into(),

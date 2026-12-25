@@ -7,7 +7,9 @@
 // the card beside the phone memory's folders and how full it is (a card with a song and a clip, an empty one, a full one
 // of 128 MB), and a kind's files on it; files put on a running phone's card: the question, the wait while it is off,
 // what was done, and too much for the card; a card's file deleted (the question, and gone); the phone instance's export
-// with its card.
+// with its card; a phone whose files go on its card alone (`cardonly=1`): what it lists, files added from its kinds (the
+// question, the wait until it has written, the wait while it is off, where an app is installed), none where no card is in,
+// one that goes on writing, its own files with no Delete…, and a memory that can't be read beside a card that can.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,12 +35,14 @@ function given() {
       film: join(dir, "Film.3gp"),
       huge: join(dir, "Holiday.3gp"),
       image: join(dir, "Card.img"),
+      game: join(dir, "Game.jar"),
     };
     writeFileSync(made.song, Buffer.alloc(1_200_000, 7));
     writeFileSync(made.tone, Buffer.alloc(300_000, 5));
     writeFileSync(made.film, Buffer.alloc(40_000_000, 3));
     writeFileSync(made.huge, Buffer.alloc(140_000_000, 1));
     writeFileSync(made.image, Buffer.alloc(1_048_576, 0));
+    writeFileSync(made.game, Buffer.alloc(62_000, 9));
   }
   return made;
 }
@@ -386,6 +390,121 @@ export function cardScreens({ start, section }) {
         );
         await sleep(300);
         await d.shot("card-delete-done");
+      });
+    },
+
+    // a phone whose files go on its card alone: what it lists, with no lists it can't read; its own files with no Delete…,
+    // and why; its Actions; its card's file to be deleted; a game added from the kinds, the question, the wait while the
+    // phone is off, and where the game is installed
+    async "card-only"(d) {
+      await d.go({ card: "songs", cardonly: "1", cardwait: "8000" });
+      await start(d);
+      const kinds = async () => {
+        await section(d, "files");
+        if (await d.has("[data-files-back]")) await d.press("[data-files-back]");
+        await d.wait(KINDS, 10000);
+        await d.wait(READ, 10000);
+        await sleep(300);
+      };
+      await d.state("card-only-kinds", async () => {
+        await kinds();
+        if (!(await d.has("[data-files-head] [data-add-files]"))) d.lost("no Add files… at the kinds");
+        await d.shot("card-only-kinds");
+      });
+      await d.state("card-only-kept", async () => {
+        await kinds();
+        await d.press('[data-files-kind="pictures"]');
+        await d.wait("[data-deleted-on-phone]", 5000);
+        await sleep(300);
+        await d.shot("card-only-kept");
+      });
+      await d.state("card-only-all", async () => {
+        await allFiles(d, section);
+        await d.shot("card-only-all");
+      });
+      await d.state("card-only-actions", async () => {
+        await section(d, "actions");
+        await d.ctx.page.eval(
+          `document.querySelector("[data-section-body='actions'] [data-add-files]")?.scrollIntoView({ block: "center" }) ?? true`,
+        );
+        await sleep(200);
+        await d.shot("card-only-actions");
+      });
+      await d.state("card-only-delete", async () => {
+        await kinds();
+        await d.press('[data-files-kind="music"]');
+        await d.wait('li[data-file][aria-label="Song.mp3"]', 5000);
+        await d.press('li[data-file][aria-label="Song.mp3"] button[aria-label="Delete…: Song.mp3"]');
+        await d.wait("[data-delete-ask]", 5000);
+        await sleep(400);
+        await d.shot("card-only-delete");
+        await d.escape();
+      });
+      await d.state("card-only-ask", async () => {
+        await kinds();
+        await setFiles(d.ctx.page, "ngfxe_add", [given().game]);
+        await d.wait("[data-card-add-ask]", 5000);
+        await sleep(300);
+        await d.shot("card-only-ask");
+      });
+      await d.state("card-only-off", async () => {
+        await d.press("[data-card-add-go]");
+        await d.wait("[data-card-doing]", 5000);
+        await sleep(1000);
+        await d.shot("card-only-off");
+      });
+      await d.state("card-only-done", async () => {
+        await d.wait("[data-card-put]", 30000);
+        await until(() => d.has("[data-phone-keys]"), 30000, "the phone running again");
+        await d.wait(READ, 10000);
+        await sleep(300);
+        await d.shot("card-only-done");
+      });
+    },
+
+    // no card in the phone: said before any file is asked for; a phone that is writing: waited for, then left on
+    async "card-only-not"(d) {
+      const add = async () => {
+        await section(d, "files");
+        await d.wait(KINDS, 10000);
+        await d.wait(READ, 10000);
+      };
+      await d.go({ card: "none", cardonly: "1" });
+      await start(d);
+      await d.state("card-only-none", async () => {
+        await add();
+        await d.press("[data-files-head] [data-add-files]");
+        await d.wait("[data-card-none-ask]", 5000);
+        await sleep(300);
+        await d.shot("card-only-none");
+      });
+      await d.go({ card: "songs", cardonly: "1", phonefiles: "writing", cardwait: "8000" });
+      await start(d);
+      await d.state("card-only-writing", async () => {
+        await add();
+        await setFiles(d.ctx.page, "ngfxe_add", [given().game]);
+        await d.wait("[data-card-add-ask]", 5000);
+        await d.press("[data-card-add-go]");
+        await d.wait("[data-card-doing]", 5000);
+        await sleep(1000);
+        await d.shot("card-only-writing");
+      });
+      await d.state("card-only-writes-on", async () => {
+        await until(
+          () => d.ctx.page.eval(`document.body.innerText.includes("The phone is still writing to its memory") || null`),
+          20000,
+          "why it was left on",
+        );
+        await sleep(300);
+        await d.shot("card-only-writes-on");
+      });
+      await d.go({ card: "songs", cardonly: "1", phonefiles: "unread" });
+      await start(d);
+      await d.state("card-only-alone", async () => {
+        await add();
+        await d.wait("[data-files-failed]", 5000);
+        await sleep(300);
+        await d.shot("card-only-alone");
       });
     },
 

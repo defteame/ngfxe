@@ -3,7 +3,7 @@
 // stopped one (`./FilesDialog.tsx`), each with its bar (`./FilesFoot.tsx`) where its own foot is. It opens on the kinds
 // of things the phone holds: its files', and its contacts, messages, calendar and calls.
 
-import { RefreshCwIcon } from "lucide-react";
+import { RefreshCwIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -11,12 +11,19 @@ import { Empty } from "@ngfxe/ui-kit/components/empty";
 import { Callout, Spinner } from "@ngfxe/ui-kit/components/form";
 
 import { listOf } from "../../model/files/listing";
-import { memoryFree } from "../../model/files/memoryCard";
+import { memoryFree, onCard } from "../../model/files/memoryCard";
 import { partsOf, talkAt } from "../../model/files/personal";
-import { ADD_CARD, ADD_RUNNING, listingWords } from "../../model/files/words";
+import {
+  ADD_CARD,
+  ADD_CARD_ALONE,
+  ADD_RUNNING,
+  DELETED_ON_PHONE,
+  listingWords,
+  putWords,
+} from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
+import { faceOf } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
-import { CardAddAsk } from "./CardAddAsk";
 import { DeleteAsk } from "./DeleteAsk";
 import { FileList } from "./FileList";
 import { FilePreview } from "./FilePreview";
@@ -67,6 +74,61 @@ function Failed({ f }: { f: Files }) {
   );
 }
 
+/** What was last put on the phone's memory card, and the way to it on the phone; it stays, over the phone's restart, until it
+ *  is closed or the card is changed again. */
+function CardPut({ f }: { f: Files }) {
+  const store = useAppStore();
+  const put = useApp((s) => (s.cardPut?.key === (f.running ? s.phone?.key : f.phone) ? s.cardPut?.put : undefined));
+  const menu = useApp((s) => faceOf(s, f.phone)?.card_menu);
+  if (put === undefined || menu === undefined) return null;
+  return (
+    <Callout role="status" data-card-put="">
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        {/* the way breaks after a ›, never before it */}
+        {putWords(put, menu, f.running, f.view?.folders).replaceAll(" ›", "\u00a0›")}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        pull="end"
+        aria-label="Close"
+        onClick={() => {
+          store.getState().closeCardPut();
+        }}
+      >
+        <XIcon />
+      </Button>
+    </Callout>
+  );
+}
+
+/** What stands under a list of the phone's files: of one whose card alone takes files, why those of its memory have no
+ *  *Delete…*; of one that does not run, where files can be added. */
+function Notes({ f }: { f: Files }) {
+  const { place } = f;
+  if (f.view?.state !== "ready") return null;
+  const top = place.at === "folder" && place.path.length === 0;
+  const kept = f.byCard && f.listing.files.some((x) => !onCard(x));
+  const adds =
+    !top || (!f.byCard && (f.running || f.unread))
+      ? null
+      : f.byCard
+        ? ADD_CARD_ALONE
+        : f.view.card === undefined
+          ? ADD_RUNNING
+          : ADD_CARD;
+  return (
+    <>
+      {adds === null ? null : <p className="text-note text-muted-foreground">{adds}</p>}
+      {kept ? (
+        <p className="text-note text-muted-foreground" data-deleted-on-phone="">
+          {DELETED_ON_PHONE}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export function FilesBrowser({ f }: { f: Files }) {
   const [shown, setShown] = useState<string | null>(null);
   const doing = useApp((s) => s.cardDoing);
@@ -94,6 +156,7 @@ export function FilesBrowser({ f }: { f: Files }) {
           {doing}
         </Callout>
       )}
+      <CardPut f={f} />
       {f.unread && place.at === "kinds" ? <Failed f={f} /> : null}
       {talk !== null ? (
         <TalkView key={talk.id} f={f} talk={talk} onOpen={setShown} />
@@ -121,9 +184,7 @@ export function FilesBrowser({ f }: { f: Files }) {
           Phone memory: {memoryFree(f.view.memory)}
         </p>
       ) : null}
-      {!f.running && !f.unread && place.at === "folder" && place.path.length === 0 ? (
-        <p className="text-note text-muted-foreground">{f.view?.card === undefined ? ADD_RUNNING : ADD_CARD}</p>
-      ) : null}
+      <Notes f={f} />
       <DeleteAsk
         f={f}
         files={f.asked}
@@ -137,7 +198,6 @@ export function FilesBrowser({ f }: { f: Files }) {
         }}
       />
       <FilePreview f={f} files={previewed} shown={shown} onShow={setShown} />
-      <CardAddAsk />
     </div>
   );
 }

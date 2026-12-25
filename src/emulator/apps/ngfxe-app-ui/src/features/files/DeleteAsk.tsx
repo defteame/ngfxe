@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Delete…*: the files to be deleted from the running phone, asked about first, as the phone itself asks nobody: by their
 // names where they are few, else by how many there are of each kind. An app goes with what it saved. What can't be deleted of them (the phone's own files,
-// one it is still writing) is said and left. A *Delete* ends their choice: what comes in their place was not chosen. The
+// one it is still writing) is said and left. Files on the card of a running phone that takes files there alone are deleted while
+// it is switched off, which the same question says. A *Delete* ends their choice: what comes in their place was not chosen. The
 // keyboard then goes to the row after them (`after`), as theirs go.
 
 import { useRef, useState } from "react";
@@ -19,7 +20,16 @@ import {
 
 import type { Listed } from "../../model/files/apps";
 import { fileMark, rowAfter } from "../../model/files/listing";
-import { deletedKept, deletedKinds, deleteWords, savedGoes, undeletable } from "../../model/files/words";
+import {
+  CARD_DELETE_GO,
+  CARD_DELETE_WHY,
+  DELETED_ON_PHONE,
+  deletedKept,
+  deletedKinds,
+  deleteWords,
+  savedGoes,
+  undeletable,
+} from "../../model/files/words";
 import { useAppStore } from "../../store/context";
 import type { Files } from "./useFiles";
 
@@ -40,11 +50,14 @@ export function DeleteAsk({
   const [last, setLast] = useState<readonly Listed[]>([]);
   if (files !== null && files !== last) setLast(files);
   const held = last.filter(f.deletable);
+  const off = f.byCard && f.running;
+  const left = last.filter((x) => !f.deletable(x));
   const said = [
     deletedKinds(held),
+    off ? CARD_DELETE_WHY : null,
     savedGoes(held),
     deletedKept(held),
-    undeletable(last.filter((x) => !f.deletable(x))),
+    f.byCard && left.length > 0 ? DELETED_ON_PHONE : undeletable(left),
   ];
   // the row after the deleted ones, or before them where they were the last
   const next = useRef<string | null>(null);
@@ -78,7 +91,7 @@ export function DeleteAsk({
               void store.getState().deleteFiles(held, f.phone);
             }}
           >
-            Delete
+            {off ? CARD_DELETE_GO : "Delete"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -23,7 +23,13 @@ import { ModelPage } from "../features/home/ModelPage";
 import { Skins } from "../features/skins";
 import { loadSkinEditor } from "../features/skin-editor";
 import { chunk, HomeBar, onChunkFailed } from "../features/chrome";
-import { loadExportDialog, loadFilesDialog, loadInstanceDialog, loadMemoryCardDialog } from "../features/files";
+import {
+  loadCardAsks,
+  loadExportDialog,
+  loadFilesDialog,
+  loadInstanceDialog,
+  loadMemoryCardDialog,
+} from "../features/files";
 import { PhoneScreen } from "../features/phone/PhoneScreen";
 import { TryIt } from "../features/try/TryIt";
 import { CommandPalette } from "./CommandPalette";
@@ -85,6 +91,7 @@ const FilesDialog = chunk(loadFilesDialog);
 const ExportDialog = chunk(loadExportDialog);
 const InstanceDialog = chunk(loadInstanceDialog);
 const MemoryCardDialog = chunk(loadMemoryCardDialog);
+const CardAsks = chunk(loadCardAsks);
 
 /** The page in its appearance: the theme's provider over the store's mode and hue (the commands, the palette and the
  *  menus read and set them there), with density and theme kept per device. */
@@ -143,6 +150,7 @@ function AppBody() {
   const exportOpen = useOpenedOnce(useApp((s) => s.exportOpen !== null));
   const instanceOpen = useOpenedOnce(useApp((s) => s.instanceOpen !== null));
   const cardOpen = useOpenedOnce(useApp((s) => s.cardOpen !== null));
+  const cardAsks = useOpenedOnce(useApp((s) => s.cardAsk !== null || s.cardMissing !== null));
   const privacyOpen = useOpenedOnce(useApp((s) => s.dialog === "privacy"));
   const [warm, setWarm] = useState(false);
   useEffect(() => {
@@ -293,6 +301,11 @@ function AppBody() {
       {cardOpen ? (
         <Suspense fallback={null}>
           <MemoryCardDialog />
+        </Suspense>
+      ) : null}
+      {cardAsks ? (
+        <Suspense fallback={null}>
+          <CardAsks />
         </Suspense>
       ) : null}
       {sourceOpen ? <ImageSourceDialog /> : null}

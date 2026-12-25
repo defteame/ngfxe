@@ -301,7 +301,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         });
       case "cardFiles":
         return ng.on("card_files", (e) => {
-          emit({ folder: e.folder });
+          emit({ folder: e.folder ?? null });
         });
       case "closeAsked":
         return ng.on("close_asked", () => {
@@ -650,8 +650,8 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     pick: (what, folder) => {
       ng.pick(what, folder);
     },
-    dropInto: (folder) => {
-      ng.dropInto(folder);
+    dropInto: (folder, card) => {
+      ng.dropInto(folder, card);
     },
     openFolder: (key) => {
       ng.openFolder(key);

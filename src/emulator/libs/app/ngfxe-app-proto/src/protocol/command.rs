@@ -516,17 +516,19 @@ pub enum Command {
     /// next [`Command::CardAdd`], a running phone running on meanwhile. [`Event::MemoryCard`] answers (`done`: files were
     /// picked).
     PickCardFiles,
-    /// Puts files into a folder of the memory card of a phone that does not run, as a card reader does: those the host's
-    /// dialog gave last ([`Command::PickCardFiles`]), or those dropped for that folder ([`Event::CardFiles`]). A folder that
-    /// is not there is made, and a file beside one of its name gets a number: nothing on the card is written over. A
-    /// running phone is switched off by the page first and on again after, as for [`Command::InsertCard`].
-    /// [`Event::MemoryCard`] answers, and the phone's files follow. A browser's page changes the card itself
-    /// ([`Command::ReadCard`]).
+    /// Puts files onto the memory card of a phone that does not run, as a card reader does: those the host's dialog gave
+    /// last ([`Command::PickCardFiles`]), or those dropped for it ([`Event::CardFiles`]). A folder that is not there is made,
+    /// and a file beside one of its name gets a number: nothing on the card is written over. A running phone is switched
+    /// off by the page first ([`PhoneCommand::FinishWriting`]) and on again after, as for [`Command::InsertCard`].
+    /// [`Event::MemoryCard`] answers, with where the files went, and the phone's files follow. A browser's page changes the
+    /// card itself ([`Command::ReadCard`]).
     CardAdd {
         /// The phone's key.
         key: String,
-        /// The card's folder ([`super::PhoneFolder::held`], on the card).
-        folder: FolderHeld,
+        /// The card's folder ([`super::PhoneFolder::held`], on the card); null or left out: each file goes into its kind's
+        /// own (pictures into `Images`, sounds into `Sounds`, videos into `Videos`, the rest onto the card's top).
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        folder: Option<FolderHeld>,
     },
     /// Deletes files from the memory card of a phone that does not run, as a card reader does, all of them or none; a
     /// running phone's are deleted over its cable ([`Command::DeleteFiles`]). [`Event::MemoryCard`] answers, and the phone's
@@ -987,13 +989,17 @@ pub enum Command {
         /// Their paths, as the host's window was given them.
         paths: Vec<String>,
     },
-    /// The folder of the phone's that content dropped onto the host's window goes into from now on
-    /// ([`Command::Drop`]; none: where the phone keeps its kind), as the page shows one or no longer does.
+    /// Where content dropped onto the host's window goes from now on ([`Command::Drop`]), as the page shows a folder of the
+    /// phone's or no longer does, and as a phone starts that takes its content by its memory card.
     DropInto {
-        /// The folder.
+        /// The folder; none: where the phone keeps its kind.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional))]
         folder: Option<FolderHeld>,
+        /// Everything dropped but a skin goes onto the running phone's memory card ([`Event::CardFiles`]).
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        card: bool,
     },
     /// Opens a row's phone folder (an empty key: the running phone's), or the host's data folder ([`DATA_FOLDER`]), in
     /// the system's file manager ([`Capability::HostFiles`]).

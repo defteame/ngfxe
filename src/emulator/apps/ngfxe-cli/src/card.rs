@@ -101,7 +101,7 @@ fn add(card: &Path, from: &[PathBuf], into: &str) -> Result<String, String> {
     let given = given(from)?;
     let now = now()?;
     changed(card, |c| {
-        let put = add_files(c, &names(into), &given, now)?;
+        let put = add_files(c, Some(&names(into)), &given, now)?;
         let (used, room) = told(c).space.unwrap_or_default();
         let mut line = format!("card      {} ({} of {} bytes used)", card.display(), used, room);
         for p in put {

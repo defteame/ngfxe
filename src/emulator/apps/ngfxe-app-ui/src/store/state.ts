@@ -512,7 +512,7 @@ export interface ContentState {
 export interface ContentSlice {
   content: ContentState;
   /** Installs files on the running phone (a drop's content, the picker's), into a folder of its Gallery where one is named:
-   *  the panel opens on the queue. */
+   *  the panel opens on the queue. One that takes files on its memory card alone has them there. */
   installFiles(files: File[], folder?: PhoneFolder): void;
   /** A drop, routed by what it holds: content to the running phone's install queue, firmware to the list of phones,
    *  what happened said in words. */
@@ -726,10 +726,11 @@ export interface PersonalSlice {
   forgetPersonal(): void;
 }
 
-/** Files for the memory card of the running phone, and where they go: `files` none where the host's dialog picked them. */
+/** Files for the memory card of the running phone, and where they go: `folder` null, each where the phones keep its kind;
+ *  `files` none where the host's dialog picked them. */
 export interface CardAsk {
   key: string;
-  folder: PhoneFolder;
+  folder: PhoneFolder | null;
   files?: File[];
 }
 
@@ -754,6 +755,11 @@ export interface FilesSlice {
   cardWrong: string | null;
   /** Files for the memory card of the running phone, waiting for the person to have it switched off and on again for them. */
   cardAsk: CardAsk | null;
+  /** The phone (its key) files were to be added to, which has no memory card in for them. */
+  cardMissing: string | null;
+  /** What was last put on the card of a phone (its key), each file from the card's top: said in *Phone content* with the
+   *  way to it on the phone, until it is closed. */
+  cardPut: { key: string; put: readonly string[] } | null;
   /** The end of a save, where nothing else on the page says it (a toast does). */
   filesSaid: { text: string; more?: string; left: boolean } | null;
   /** A copy written where the host's save dialog said (*Export outlines as SVG…*), said as a save is, in a toast. */
@@ -770,10 +776,12 @@ export interface FilesSlice {
   exportFiles(key: string, what: FilesExport, lists?: readonly PersonalList[]): Promise<void>;
   cancelFiles(key: string): void;
   /** Deletes files of the phone `key` (`""`, the default: the running phone's), the person asked: the running phone's over its
-   *  cable, a stopped phone's on its memory card as a card reader deletes them. */
+   *  cable, a stopped phone's on its memory card as a card reader deletes them; so too those of a running phone that takes
+   *  files on its card alone, switched off and on again once for all of them. */
   deleteFiles(files: readonly Listed[], key?: string): Promise<void>;
   /** Adds files to the running phone through its install queue, into a folder of its Gallery or (none) each where the phone
-   *  keeps its kind: those given, or those picked in the host's own dialog. */
+   *  keeps its kind: those given, or those picked in the host's own dialog. On a phone that takes files on its memory card
+   *  alone, there (`addToCard`). */
   addFiles(folder: PhoneFolder | null, files?: File[]): void;
   /** Shows what came with the phone in every list of its files, or leaves it out. */
   showPrebuilt(key: string, on: boolean): void;
@@ -793,13 +801,18 @@ export interface FilesSlice {
   takeOutCard(key: string, replace: boolean): Promise<void>;
   /** Saves its memory card as a raw image. */
   saveCard(key: string): Promise<void>;
-  /** Puts files into a folder of the memory card of the phone `key` (`""`: the running phone): those given, or those picked in the
-   *  host's own dialog, or (`held`) those the host holds already (dropped onto its window). A running phone is switched off and
-   *  on again for it, the person asked first (`cardAsk`). */
-  addToCard(key: string, folder: PhoneFolder, files?: File[], held?: boolean): Promise<void>;
+  /** Puts files into a folder of the memory card of the phone `key` (`""`: the running phone), or (none) each where the phones
+   *  keep its kind: those given, or those picked in the host's own dialog, or (`held`) those the host holds already (dropped
+   *  onto its window). A running phone is switched off and on again for it, the person asked first (`cardAsk`); one with no
+   *  card in says so (`cardMissing`). */
+  addToCard(key: string, folder: PhoneFolder | null, files?: File[], held?: boolean): Promise<void>;
   /** The person's answer to `cardAsk`: the running phone switched off, the files put on its card, and the phone started again;
    *  or nothing done. */
   answerCardAsk(go: boolean): Promise<void>;
+  /** Closes what says that there is no card (`go`: *Memory card…* opens instead). */
+  answerCardMissing(go: boolean): void;
+  /** Closes what says what was put on the card. */
+  closeCardPut(): void;
   /** Forgets the running phone's files: it closed, or another opened. */
   forgetFiles(): void;
 }

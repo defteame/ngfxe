@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Export all content…*: all a phone holds, as one package in open formats: every kind ticked, each with how many and how
 // much, and the one switch for what came with the phone. A running phone's contacts, messages, calendar and calls are
-// read first, over its cable (`./ExportReading.tsx`); a phone that does not run lists them, not to be ticked. Closed while
+// read first, over its cable (`./ExportReading.tsx`); a phone that does not run lists them, not to be ticked, and one whose
+// links take nothing has none of them there. Closed while
 // it runs, it goes on, and opens again at how far it has come.
 
 import { CheckIcon } from "lucide-react";
@@ -27,7 +28,7 @@ import {
 } from "../../model/files/listing";
 import { listingWords, NOT_INCLUDED, OTHERS, START_TO_INCLUDE } from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
-import { hostCan } from "../../store/can";
+import { addsByCard, hostCan } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { cardOf } from "../../store/phones";
 import { ExportReading } from "./ExportReading";
@@ -126,7 +127,9 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
   const folders = useApp((s) => hostCan(s, "host_dialogs"));
   const name = useApp((s) => cardOf(s, phone === "" ? (s.phone?.key ?? null) : phone)?.name ?? "");
   const { readPersonal } = useCore();
-  const reads = phone === "" && readPersonal !== undefined;
+  // a phone whose lists are not read at all has none here
+  const none = useApp((s) => addsByCard(s, phone));
+  const reads = phone === "" && readPersonal !== undefined && !none;
   const unread = useApp((s) => LISTS.map((l) => s.personal[l].row).find((r) => r?.state === "failed") ?? null);
   // the kinds taken out (none as it opens), and whether an export was tried
   const [out, setOut] = useState<ReadonlySet<Ticked>>(() => new Set());
@@ -240,7 +243,7 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                   onChange={setOut}
                 />
               ))}
-              {LISTS.map((l) => (
+              {(none ? [] : LISTS).map((l) => (
                 <Kind
                   key={l}
                   id={`list ${l}`}
@@ -251,7 +254,7 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                   onChange={setOut}
                 />
               ))}
-              {reads ? null : <p className="text-note text-muted-foreground">{START_TO_INCLUDE}</p>}
+              {reads || none ? null : <p className="text-note text-muted-foreground">{START_TO_INCLUDE}</p>}
             </div>
             {rows.length === 0 && !reads ? null : (
               <div className="flex flex-col gap-1 border-t pt-3">

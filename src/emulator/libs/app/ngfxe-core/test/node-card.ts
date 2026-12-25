@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // A memory card's files changed in the browser's core, under Node (tests/tests/web_core.rs runs it): the TIKU family's
 // module holds a phone made of `--die` (the 6230's) on the OPFS stand-in (test/opfs.ts), a new 32 MB card put in. Files
-// go onto the card into a folder, one beside a file of its name numbered, and one is deleted: each change made by a files
+// go onto the card into a folder, one beside a file of its name numbered, and with no folder named each where its kind
+// does, the core saying where; and one is deleted: each change made by a files
 // worker of the page's on the card's file the core read, and put back by the core. *Phone content* lists the card as it
 // then is, each file's bytes and time as given. Too much for the card is turned down before a file is read, and a file no
 // longer there is turned down, the card's file as it was. Prints one JSON line; exits 0 when it passed.
@@ -72,7 +73,8 @@ try {
   await core.insertCard(p.key, made);
   const song = new File([tune], "Song.mp3", { lastModified: when });
   await core.cardAdd(p.key, music, [song]);
-  await core.cardAdd(p.key, music, [song]);
+  seen.put = await core.cardAdd(p.key, music, [song]);
+  checks.says_where = JSON.stringify(seen.put) === '["Music files/Song (2).mp3"]';
   core.openFiles(p.key);
   const first = await listed(0);
   seen.first = { card: first.card, files: onCard(first) };
@@ -104,6 +106,10 @@ try {
       .at(-1) ?? (await listed(n));
   seen.after = onCard(after);
   checks.deleted = JSON.stringify(onCard(after)) === left;
+  // with no folder named each goes where its kind does
+  const suite = new File([new Uint8Array([80, 75, 3, 4])], "Game.jar", { lastModified: when });
+  seen.own = await core.cardAdd(p.key, null, [song, suite]);
+  checks.each_its_own = JSON.stringify(seen.own) === '["Sounds/Song.mp3","Game.jar"]';
   // turned down, the card's file as it was
   const kept = cardSum(p.folder);
   const film = new File([new Uint8Array(40_000_000)], "Film.3gp");
@@ -117,4 +123,4 @@ try {
 } catch (e) {
   seen.error = e instanceof Error ? e.message : String(e);
 }
-finish({ ok: Object.keys(checks).length === 8 && Object.values(checks).every(Boolean), checks, seen }, core);
+finish({ ok: Object.keys(checks).length === 10 && Object.values(checks).every(Boolean), checks, seen }, core);

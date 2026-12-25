@@ -6,6 +6,7 @@
 import type {
   CameraSource,
   CoreEvents,
+  EventOf,
   CoreEventName,
   CoreOptions,
   DeadEvent,
@@ -56,6 +57,7 @@ import { laysOf, withFamilies } from "./families.ts";
 import type { Lay } from "./images/rules.ts";
 import type { Factory } from "./factory/host.ts";
 import { CoreFiles, type FilesExport, type PhoneFilesHost } from "./phone-files/files.ts";
+import type { CardChanged } from "./phone-files/messages.ts";
 import { type FilesWorker, PageFiles } from "./phone-files/page.ts";
 import { importFiles } from "./files.ts";
 import { CameraLink, MicLink, endsWith, isStream } from "./live.ts";
@@ -132,7 +134,7 @@ function afterColon(why: string): string {
 }
 
 /** What a memory card's change in a page's files worker comes to, its failure said as the core says a card's. */
-async function cardSaid(changed: Promise<Blob>): Promise<Blob> {
+async function cardSaid(changed: Promise<CardChanged>): Promise<CardChanged> {
   try {
     return await changed;
   } catch (e) {
@@ -752,7 +754,7 @@ export class Client implements NgfxeCore {
     const { from, mb = 0 } = card;
     const host = this.phoneFiles;
     if (host.newCard !== undefined) return { from, file: new File([await host.newCard(card)], "card") };
-    return (await this.cardMoved({ type: "make_card", from, mb })) ? { from } : null;
+    return (await this.cardMoved({ type: "make_card", from, mb })).done ? { from } : null;
   }
 
   /** Puts a card into the slot of a phone that does not run: the one made, or the one taken out. */
@@ -765,13 +767,13 @@ export class Client implements NgfxeCore {
     await this.cardMoved({ type: "take_out_card", key, replace });
   }
 
-  private cardMoved(command: Command, files: File | readonly File[] = []): Promise<boolean> {
+  private cardMoved(command: Command, files: File | readonly File[] = []): Promise<EventOf<"memory_card">> {
     const beside = files instanceof File ? [files] : [...files];
-    return new Promise<boolean>((ok, fail) => {
+    return new Promise((ok, fail) => {
       this.ask(
         command,
         (e) => {
-          if (e.type === "memory_card") ok(e.done);
+          if (e.type === "memory_card") ok(e);
           else if (e.type === "failed") fail(new Error(e.message));
           else return false;
           return true;
@@ -781,20 +783,22 @@ export class Client implements NgfxeCore {
     });
   }
 
-  pickCardFiles(): Promise<boolean> {
-    return this.cardMoved({ type: "pick_card_files" });
+  async pickCardFiles(): Promise<boolean> {
+    return (await this.cardMoved({ type: "pick_card_files" })).done;
   }
 
-  async cardAdd(key: string, folder: PhoneFolder, files: readonly File[] = []): Promise<void> {
+  async cardAdd(key: string, folder: PhoneFolder | null, files: readonly File[] = []): Promise<readonly string[]> {
     const host = this.phoneFiles;
     if (host.changeCard === undefined) {
-      await this.cardMoved({ type: "card_add", key, folder: folder.held }, files);
-      return;
+      const into = folder === null ? {} : { folder: folder.held };
+      return (await this.cardMoved({ type: "card_add", key, ...into }, files)).put ?? [];
     }
     const read = await this.readCard(key);
     const given = files.map((f) => ({ name: f.name, time: f.lastModified, file: f }));
-    const changed = await cardSaid(host.changeCard(read.card, { add: { folder: folder.held.path, files: given } }));
-    await this.cardMoved({ type: "write_card", key, digest: read.digest }, new File([changed], "card"));
+    const add = { folder: folder === null ? null : folder.held.path, files: given };
+    const changed = await cardSaid(host.changeCard(read.card, { add }));
+    await this.cardMoved({ type: "write_card", key, digest: read.digest }, new File([changed.card], "card"));
+    return changed.put;
   }
 
   async cardDelete(key: string, files: readonly PhoneFile[]): Promise<void> {
@@ -807,7 +811,7 @@ export class Client implements NgfxeCore {
     const gone = held.filter((h) => h.card === true).map((h) => ({ folder: h.folder, name: h.name }));
     const read = await this.readCard(key);
     const changed = await cardSaid(host.changeCard(read.card, { delete: gone }));
-    await this.cardMoved({ type: "write_card", key, digest: read.digest }, new File([changed], "card"));
+    await this.cardMoved({ type: "write_card", key, digest: read.digest }, new File([changed.card], "card"));
   }
 
   finishWriting(): Promise<boolean> {
@@ -857,8 +861,8 @@ export class Client implements NgfxeCore {
     this.send({ type: "pick", what, ...(folder === undefined ? {} : { folder: folder.held }) });
   }
 
-  dropInto(folder: PhoneFolder | null): void {
-    this.send({ type: "drop_into", ...(folder === null ? {} : { folder: folder.held }) });
+  dropInto(folder: PhoneFolder | null, card = false): void {
+    this.send({ type: "drop_into", ...(folder === null ? {} : { folder: folder.held }), ...(card ? { card } : {}) });
   }
 
   openFolder(key: string): void {

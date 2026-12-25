@@ -2,7 +2,8 @@
 // The configuration's *Memory card* row, of a phone with a slot for one. A new phone's: the card it starts with, an empty
 // one of 32 MB as the 6230 came with by default, a bigger one, one with the person's files on it (the smallest size that
 // holds them) or a card's image, or none; the files chosen said under it, how many and how large, or the image's name.
-// A phone that exists: the card in its slot, and *Change…* to put another in or take it out (*Memory card…*).
+// A phone that exists: the card in its slot, and *Change…* to put another in or take it out (*Memory card…*); where the
+// card is, under them.
 
 import { useRef } from "react";
 
@@ -11,6 +12,7 @@ import { NativeSelect, NativeSelectOption } from "@ngfxe/ui-kit/components/nativ
 
 import type { CardSlot } from "../../core/types";
 import { CARD_MB, cardSize, filesSize, type NewCardChoice } from "../../model/files/memoryCard";
+import { CARD_PLACE } from "../../model/files/words";
 
 /** The row's state: a new phone's choice, or an existing phone's slot. */
 export type CardRowState =
@@ -39,13 +41,16 @@ export function CardRow({
   if (state.kind === "kept") {
     const { slot } = state;
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-card-row={slot.card ?? "none"}>
-        <span className="text-body" id={id}>
-          {slot.card === undefined ? "No card in the phone" : `${cardSize(slot.card)} card in the phone`}
-        </span>
-        <Button variant="secondary" size="sm" aria-describedby={describedBy} onClick={state.onChange}>
-          Change…
-        </Button>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-card-row={slot.card ?? "none"}>
+          <span className="text-body" id={id}>
+            {slot.card === undefined ? "No card in the phone" : `${cardSize(slot.card)} card in the phone`}
+          </span>
+          <Button variant="secondary" size="sm" aria-describedby={describedBy} onClick={state.onChange}>
+            Change…
+          </Button>
+        </div>
+        <p className="text-note text-muted-foreground">{CARD_PLACE}</p>
       </div>
     );
   }

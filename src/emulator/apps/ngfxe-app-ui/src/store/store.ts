@@ -38,7 +38,7 @@ import { snapshotName } from "../model/library/words";
 import { isTake } from "../model/options/dsp";
 import { takeAt } from "../model/status/takeWords";
 import { keptSounds, soundsKeptOf } from "../model/options/soundsKept";
-import { hostCan } from "./can";
+import { addsByCard, cardIn, hostCan } from "./can";
 import { AUDIO_QUEUE_KEY, audioQueueOf, PAGE_DEFAULT, queueMsOf, type AudioQueue } from "./audioQueue";
 import { portsFound } from "../model/options/links";
 import { checkOptions, defaultOptions } from "../model/options/options";
@@ -131,8 +131,9 @@ export type {
   Stage,
 } from "./state";
 
-/** Each picker as the host's own dialog asks for it (`host_dialogs`). */
-const PICK_FOR: Record<PickWhat, PickFor> = {
+/** Each picker as the host's own dialog asks for it (`host_dialogs`); a memory card's is the core's own
+ *  (`Core.pickCardFiles`). */
+const PICK_FOR: Record<Exclude<PickWhat, "card">, PickFor> = {
   images: "images",
   folder: "folder",
   instance: "instance",
@@ -881,6 +882,12 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       },
 
       pick(what) {
+        // files for a phone that takes them on its memory card alone: there (no card in said first)
+        if (what === "card" || (what === "content" && addsByCard(get()))) {
+          if (hostCan(get(), "host_dialogs") || !cardIn(get(), "")) void get().addToCard("", null);
+          else deps.pick("card");
+          return;
+        }
         // the host's own dialog where it has them: what is picked is imported by its path (the images it brings noted
         // as an import's are)
         if (hostCan(get(), "host_dialogs") && core.pick) {

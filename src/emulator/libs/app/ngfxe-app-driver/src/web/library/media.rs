@@ -380,6 +380,7 @@ pub(super) async fn move_cards(w: &Shared, key: &str, from: Option<CardFrom>, re
                 Event::MemoryCard {
                     key: key.to_owned(),
                     done: true,
+                    put: Vec::new(),
                 },
             );
         }
@@ -531,6 +532,7 @@ async fn card_changed(w: &Shared, key: &str, changed: Result<(), String>) {
                 Event::MemoryCard {
                     key: key.to_owned(),
                     done: true,
+                    put: Vec::new(),
                 },
             );
         }

@@ -469,11 +469,13 @@ export interface NgfxeCore {
   /** The host's own dialog for files to put on a memory card (`host_dialogs`), a running phone running on: whether files were
    *  picked. They go on with the next `cardAdd`. */
   pickCardFiles(): Promise<boolean>;
-  /** Puts files into a folder of the memory card of a phone that does not run, as a card reader does: `files` in a browser,
-   *  else those the host's dialog gave last (`pickCardFiles`). A file beside one of its name gets a number. Rejects with why,
-   *  the card as it was. A browser's page changes the card's file in a files worker of its own, and the core puts it back
-   *  where the card in the slot is still the one it read. */
-  cardAdd(key: string, folder: PhoneFolder, files?: readonly File[]): Promise<void>;
+  /** Puts files onto the memory card of a phone that does not run, as a card reader does: into `folder`, or with null each
+   *  into its kind's own (pictures into `Images`, sounds into `Sounds`, videos into `Videos`, the rest onto the card's
+   *  top). `files` in a browser, else those the host's dialog gave last (`pickCardFiles`). A file beside one of its name
+   *  gets a number. Resolves with where they went, their paths from the card's top. Rejects with why, the card as it was.
+   *  A browser's page changes the card's file in a files worker of its own, and the core puts it back where the card in the
+   *  slot is still the one it read. */
+  cardAdd(key: string, folder: PhoneFolder | null, files?: readonly File[]): Promise<readonly string[]>;
   /** Deletes files of the memory card of a phone that does not run, as a card reader does, all of them or none (a browser's
    *  page as for `cardAdd`). Rejects with why, the card as it was. */
   cardDelete(key: string, files: readonly PhoneFile[]): Promise<void>;
@@ -484,9 +486,10 @@ export interface NgfxeCore {
   /** Opens the host's own file dialog (`host_dialogs`); what is picked is imported by its path, answered as the page's
    *  own picker's files are. */
   pick(what: PickFor, folder?: PhoneFolder): void;
-  /** The folder of the running phone's Gallery that content dropped onto the host's window goes into from now on
-   *  (`host_dialogs`); null: where the phone keeps its kind. */
-  dropInto(folder: PhoneFolder | null): void;
+  /** The folder of the running phone's that content dropped onto the host's window goes into from now on
+   *  (`host_dialogs`); null: where the phone keeps its kind. `card`: everything dropped goes onto its memory card
+   *  (`card_files`), which a phone takes its content by. */
+  dropInto(folder: PhoneFolder | null, card?: boolean): void;
   /** Opens a phone instance's folder (`""`: the running phone's), or with `"data:"` the host's data folder, in the
    *  system's file manager (`host_files`). */
   openFolder(key: string): void;

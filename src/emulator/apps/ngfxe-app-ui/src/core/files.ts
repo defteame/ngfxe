@@ -24,9 +24,10 @@ export function extOf(name: string): string {
   return i <= 0 ? "" : name.slice(i + 1).toLowerCase();
 }
 
-/** A picker the page opens: images (several), a folder, the camera's picture, a WAV, a snapshot, content to install. */
+/** A picker the page opens: images (several), a folder, the camera's picture, a WAV, a snapshot, content to install, files
+ *  for a phone's memory card (of any kind). */
 export type PickWhat =
-  "images" | "folder" | "instance" | "camera" | "mic" | "snapshot" | "content" | "skin" | "skin-folder";
+  "images" | "folder" | "instance" | "camera" | "mic" | "snapshot" | "content" | "card" | "skin" | "skin-folder";
 
 /** Each picker: its element id, what its files are for, a folder picker, the types it offers. */
 export const PICKERS: readonly {
@@ -59,6 +60,8 @@ export const PICKERS: readonly {
  *  entry). Any file may still be chosen. */
 export const CONTENT_ACCEPT = CONTENT_OFFERED.map((e) => `.${e}`).join(",");
 const CONTENT_PICKER = { id: "ngfxe_install", accept: CONTENT_ACCEPT } as const;
+/** The memory card's: any file goes on it. */
+const CARD_PICKER = { id: "ngfxe_card", accept: "" } as const;
 
 /** A file's path relative to what was picked (a folder picker's `webkitRelativePath`), else its name. */
 export function relPath(f: File): string {
@@ -108,6 +111,7 @@ export function createPickers(
   }
   if (onContent) {
     inputs.set("content", fileInput(doc, CONTENT_PICKER.id, true, CONTENT_PICKER.accept, onContent));
+    inputs.set("card", fileInput(doc, CARD_PICKER.id, true, CARD_PICKER.accept, onContent));
   }
   return {
     pick(what) {

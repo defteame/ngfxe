@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from "vitest";
 
-import type { FilesView, PhoneApp } from "../../core/types";
+import type { FilesView, PhoneApp, PhoneFolder } from "../../core/types";
 import type { Listed } from "./apps";
 import { ALL_FILES } from "./listing";
 import {
@@ -20,6 +20,7 @@ import {
   messagesWords,
   momentWords,
   phoneDate,
+  putWords,
   readingWords,
   recoverable,
   repeatWords,
@@ -277,4 +278,43 @@ it("keeps every number on one line with its unit", () => {
     `The files need 40.0${nb}MB and the memory card has 27.7${nb}MB free.`,
   );
   expect(unitsKept("512 B, 14.3 KB, 1.2 GB; 3 files")).toBe(`512${nb}B, 14.3${nb}KB, 1.2${nb}GB; 3 files`);
+});
+
+describe("what was put on the memory card", () => {
+  const WAY = "Menu › Files";
+  const said = (put: string[], runs = true, folders: PhoneFolder[] = []) => putWords(put, WAY, runs, folders);
+
+  it("is where it lies, by the phone's own name of the folder, and the way to it", () => {
+    expect(said(["Images/Lake.jpg"])).toBe(
+      "Lake.jpg is on the memory card, in Images. To open it on the phone: Menu › Files.",
+    );
+    const clips = { path: ["Sounds"], words: "Memory card › Sound clips", card: true };
+    expect(said(["Sounds/Bell.mp3"], true, [{ folder: ["Memory card", "Sound clips"], held: clips }])).toBe(
+      "Bell.mp3 is on the memory card, in Sound clips. To open it on the phone: Menu › Files.",
+    );
+    expect(said(["Images/Lake.jpg", "Notes.txt"])).toBe(
+      "2 files are on the memory card. To open them on the phone: Menu › Files.",
+    );
+    expect(said(["Notes.txt"], false)).toBe(
+      "Notes.txt is on the memory card. To open it, start the phone: Menu › Files.",
+    );
+  });
+
+  it("says which of it is installed there, a JAD's JAR for it", () => {
+    expect(said(["Chess.SIS"])).toBe(
+      "Chess.SIS is on the memory card. To install it, open it on the phone: Menu › Files.",
+    );
+    expect(said(["Game.jar", "Chess.sis"])).toBe(
+      "2 files are on the memory card. To install them, open them on the phone: Menu › Files.",
+    );
+    expect(said(["Game.jar", "Game.jad"])).toBe(
+      "2 files are on the memory card. To install Game.jar, open it on the phone: Menu › Files.",
+    );
+    expect(said(["a.jar", "b.jar", "c.jar", "d.jar", "Images/e.jpg"])).toBe(
+      "5 files are on the memory card. To install the apps, open them on the phone: Menu › Files.",
+    );
+    expect(said(["Game.jar"], false)).toBe(
+      "Game.jar is on the memory card. To install it, start the phone and open it there: Menu › Files.",
+    );
+  });
 });

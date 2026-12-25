@@ -444,7 +444,7 @@ fn memory_card(f: &Fields<'_>) -> Result<Command, JsonError> {
         return Ok(Command::SaveCard { key, name });
     }
     if f.tag == "card_add" {
-        let folder = f.serde("folder")?;
+        let folder = f.opt_serde("folder")?;
         return Ok(Command::CardAdd { key, folder });
     }
     if f.tag == "card_delete" {
@@ -532,6 +532,7 @@ fn services(f: &Fields<'_>) -> Result<Command, JsonError> {
         },
         "drop_into" => Command::DropInto {
             folder: f.opt_serde("folder")?,
+            card: f.opt_boolean("card")?.unwrap_or_default(),
         },
         "open_folder" => Command::OpenFolder { key: f.string("key")? },
         "save_sound" => Command::SaveSound {

@@ -26,6 +26,12 @@ export function withApps(files: readonly PhoneFile[], apps: readonly PhoneApp[])
 /** The files' ids that a save of `rows` takes. */
 export const idsOf = (rows: readonly Listed[]): string[] => rows.flatMap((x) => x.app?.files ?? [x.id]);
 
+/** The files a row is of: itself, or an app's own among `files`. */
+export const filesOf = (x: Listed, files: readonly PhoneFile[]): PhoneFile[] => {
+  const own = x.app?.files;
+  return own === undefined ? [x] : files.filter((f) => own.includes(f.id));
+};
+
 /** What a search looks in: a file's name, an app's and its maker's. */
 export const searchedIn = (x: Listed): string => [x.name ?? "", x.app?.vendor ?? ""].join(" ");
 

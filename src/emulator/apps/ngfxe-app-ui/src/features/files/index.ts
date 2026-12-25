@@ -10,4 +10,6 @@ export const loadFilesDialog = () => import("./FilesDialog").then((m) => m.Files
 export const loadExportDialog = () => import("./ExportDialog").then((m) => m.ExportDialog);
 /** *Export phone instance…*. */
 export const loadInstanceDialog = () => import("./InstanceDialog").then((m) => m.InstanceDialog);
+/** What is asked before files go on a memory card. */
+export const loadCardAsks = () => import("./CardAsks").then((m) => m.CardAsks);
 export const loadMemoryCardDialog = () => import("./MemoryCardDialog").then((m) => m.MemoryCardDialog);

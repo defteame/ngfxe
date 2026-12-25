@@ -175,6 +175,8 @@ struct Core {
     files: phone_files::PhoneFiles,
     /// The folder of the phone's that dropped content goes into, while the page shows one (`Command::DropInto`).
     drop_into: Option<FolderHeld>,
+    /// What is dropped goes onto the running phone's memory card, by the same command.
+    drop_on_card: bool,
     // the launcher
     recent: Recent,
     found: Found,
@@ -267,6 +269,7 @@ pub(super) fn run(
         builds: build::Builds::default(),
         files: phone_files::PhoneFiles::new(options.files.clone()),
         drop_into: None,
+        drop_on_card: false,
         keymap_path,
         image: options.image.clone(),
         services: Services::new(outlet, keeper),
@@ -718,7 +721,7 @@ impl Core {
             Command::TakeOutCard { key, replace } => self.take_out_card(&key, replace),
             Command::SaveCard { key, name } => self.save_card(&key, &name),
             Command::PickCardFiles => self.pick_card_files(),
-            Command::CardAdd { key, folder } => self.card_add(&key, &folder),
+            Command::CardAdd { key, folder } => self.card_add(&key, folder.as_ref()),
             Command::CardDelete { key, files } => self.card_delete(&key, &files),
             Command::ReadCard { .. } | Command::WriteCard { .. } => {
                 self.failed("Memory card: the desktop's core changes a card itself");
@@ -853,7 +856,7 @@ impl Core {
             Command::StopDelete => self.stop_delete(),
             Command::Pick { what, folder } => self.pick(what, folder),
             Command::Drop { paths } => self.drop_paths(paths.into_iter().map(PathBuf::from).collect()),
-            Command::DropInto { folder } => self.drop_into = folder,
+            Command::DropInto { folder, card } => (self.drop_into, self.drop_on_card) = (folder, card),
             Command::OpenFolder { key } => self.open_folder(&key),
             Command::SaveSound { name } => self.save_sound(name),
             Command::SaveText { name, text } => self.save_text(name, text),

@@ -298,6 +298,11 @@ pub enum Event {
         key: String,
         /// It was; false: the person gave the host's dialog up, and nothing changed.
         done: bool,
+        /// Where [`Command::CardAdd`] put the files: their paths from the card's top (`Images/Beach.jpg`), in the order
+        /// they were given.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+        put: Vec<String>,
     },
     /// The running phone has written what it was writing ([`super::PhoneCommand::FinishWriting`]): its memory and its
     /// card have been still for a while, or it is off.
@@ -323,12 +328,13 @@ pub enum Event {
         /// What the files hold; null: none is over the window any more.
         guess: Option<DragGuess>,
     },
-    /// Files dropped onto the host's window while a folder of the memory card is shown ([`Command::DropInto`],
-    /// [`Capability::HostDialogs`]): kept, as [`Command::PickCardFiles`] keeps what its dialog gave, for the next
-    /// [`Command::CardAdd`] into that folder. The page asks as for its own drop. A page's own core never sends it.
+    /// Files dropped onto the host's window for the memory card ([`Command::DropInto`], [`Capability::HostDialogs`]): kept, as
+    /// [`Command::PickCardFiles`] keeps what its dialog gave, for the next [`Command::CardAdd`]. The page asks as for its own
+    /// drop. A page's own core never sends it.
     CardFiles {
-        /// The folder.
-        folder: FolderHeld,
+        /// The folder; null: each file into its kind's own.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        folder: Option<FolderHeld>,
     },
     /// The memory card of a phone that does not run, as its file beside the message ([`Command::ReadCard`]), for a browser's
     /// page to change and put back ([`Command::WriteCard`]).

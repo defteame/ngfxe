@@ -53,14 +53,15 @@ export class CardChange {
   free(): void;
   /** The card whose file is `card`. Throws where it is none. */
   constructor(card: Uint8Array);
-  /** Why files of these `names` and `lens` can't go into `folder` (its names from the card's top), said before any is
-   *  read: what they take as the card holds them (their bytes in whole clusters, their folders' entries) is more than is
-   *  free. */
-  too_much(folder: string[], names: string[], lens: BigUint64Array): string | undefined;
+  /** Why files of these `names` and `lens` can't go into `folder` (its names from the card's top; none: each into its
+   *  kind's own), said before any is read: what they take as the card holds them (their bytes in whole clusters, their
+   *  folders' entries) is more than is free. */
+  too_much(folder: string[] | undefined, names: string[], lens: BigUint64Array): string | undefined;
   /** A file for the card by its name, with the time it was last changed. */
   give(name: string, bytes: Uint8Array, year: number, time: Uint8Array): void;
-  /** The files given put into `folder` (its names from the card's top), all of them or none: their paths on the card. */
-  add(folder: string[], year: number, time: Uint8Array): string[];
+  /** The files given put into `folder` (its names from the card's top; none: each into its kind's own), all of them or
+   *  none: their paths on the card. */
+  add(folder: string[] | undefined, year: number, time: Uint8Array): string[];
   /** The file `name` of `folder` (its names from the card's top) deleted. */
   delete(folder: string[], name: string): void;
   /** The card's file as it is now. */

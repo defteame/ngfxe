@@ -402,9 +402,9 @@ export interface CoreEvents {
   /** Files dragged over the host's window (the desktop's shell, whose own drop handling hides the page's drag events):
    *  what their drop would do, or null once they left or were dropped. */
   drag: DragGuess | null;
-  /** Files dropped onto the host's window while a folder of the memory card is shown, kept by the host for `cardAdd`: the
-   *  folder. */
-  cardFiles: { folder: FolderHeld };
+  /** Files dropped onto the host's window for the memory card, kept by the host for `cardAdd`: the card's folder shown,
+   *  or null, each where the phones keep its kind. */
+  cardFiles: { folder: FolderHeld | null };
   /** The host's window was asked to close while a phone runs (the desktop's close button): the app asks as Stop asks,
    *  and closes the window (`closeWindow`) once the phone has stopped. */
   closeAsked: null;
@@ -532,9 +532,10 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   takeOutCard?: (key: string, replace: boolean) => Promise<void>;
   saveCard?: (key: string, name: string) => Promise<void>;
   /** `NgfxeCore.pickCardFiles`, `cardAdd`, `cardDelete`: the files on the memory card of a phone that does not run, changed as a
-   *  card reader changes them. */
+   *  card reader changes them. `cardAdd` with no folder puts each where the phones keep its kind, and gives where each
+   *  went, from the card's top (`Images/Lake.jpg`). */
   pickCardFiles?: () => Promise<boolean>;
-  cardAdd?: (key: string, folder: PhoneFolder, files: readonly File[]) => Promise<void>;
+  cardAdd?: (key: string, folder: PhoneFolder | null, files: readonly File[]) => Promise<readonly string[]>;
   cardDelete?: (key: string, files: readonly PhoneFile[]) => Promise<void>;
   /** `NgfxeCore.finishWriting`: waits until the running phone has written what it was writing to its memory, so that it
    *  can be switched off; false where it still writes after a minute of its time. */

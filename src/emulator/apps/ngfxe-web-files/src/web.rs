@@ -110,17 +110,17 @@ impl CardChange {
         })
     }
 
-    /// Why files of these `names` and `lens` can't go into `folder` (its names from the card's top), said before any is
-    /// read: what they take as the card holds them (their bytes in whole clusters, their folders' entries) is more than
-    /// is free.
+    /// Why files of these `names` and `lens` can't go into `folder` (its names from the card's top; none: each into its
+    /// kind's own), said before any is read: what they take as the card holds them (their bytes in whole clusters, their
+    /// folders' entries) is more than is free.
     #[must_use]
-    pub fn too_much(&self, folder: Vec<String>, names: Vec<String>, lens: Vec<u64>) -> Option<String> {
+    pub fn too_much(&self, folder: Option<Vec<String>>, names: Vec<String>, lens: Vec<u64>) -> Option<String> {
         let files: Vec<Picked> = names
             .into_iter()
             .zip(lens)
             .map(|(path, len)| Picked { path, len })
             .collect();
-        too_much(&self.card, &folder, &files)
+        too_much(&self.card, folder.as_deref(), &files)
     }
 
     /// A file for the card by its name, with the time it was last changed.
@@ -132,15 +132,15 @@ impl CardChange {
         });
     }
 
-    /// The files given put into `folder` (its names from the card's top) at the time given, all of them or none: their
-    /// paths on the card, a file beside one of its name given a number.
+    /// The files given put into `folder` (its names from the card's top; none: each into its kind's own) at the time
+    /// given, all of them or none: their paths on the card, a file beside one of its name given a number.
     ///
     /// # Errors
     /// In words for a person: they do not fit; the card is as it was.
-    pub fn add(&mut self, folder: Vec<String>, year: u16, time: &[u8]) -> Result<Vec<String>, JsError> {
+    pub fn add(&mut self, folder: Option<Vec<String>>, year: u16, time: &[u8]) -> Result<Vec<String>, JsError> {
         let now = time_of(year, time).ok_or_else(|| JsError::new("This computer's clock is not set."))?;
         let files = std::mem::take(&mut self.files);
-        add_files(&mut self.card, &folder, &files, now).map_err(|e| JsError::new(&e))
+        add_files(&mut self.card, folder.as_deref(), &files, now).map_err(|e| JsError::new(&e))
     }
 
     /// The file `name` of `folder` (its names from the card's top) deleted.

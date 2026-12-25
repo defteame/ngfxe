@@ -157,7 +157,7 @@ class FakeCardChange {
   free(): void {
     // nothing held
   }
-  too_much(_folder: string[], _names: string[], lens: BigUint64Array): string | undefined {
+  too_much(_folder: string[] | undefined, _names: string[], lens: BigUint64Array): string | undefined {
     const bytes = lens.reduce((n, l) => n + l, 0n);
     return bytes > BigInt(FakeCardChange.room) ? `The files need ${String(bytes)} bytes.` : undefined;
   }
@@ -165,8 +165,9 @@ class FakeCardChange {
     FakeCardChange.given.push({ name, year, time: [...time] });
     this.pending.push(name);
   }
-  add(folder: string[]): string[] {
-    const put = this.pending.map((n) => [...folder, n].join("/"));
+  add(folder: string[] | undefined): string[] {
+    // with no folder named each goes into its kind's own: here all are music
+    const put = this.pending.map((n) => [...(folder ?? ["Sounds"]), n].join("/"));
     this.paths.push(...put);
     this.pending = [];
     return put;
@@ -567,21 +568,26 @@ describe("a memory card changed in the page", () => {
     const added = await p.files.changeCard(new Blob(["Music files/Old.mp3"]), {
       add: { folder: ["Music files"], files: [song] },
     });
-    expect(await added.text()).toBe("Music files/Old.mp3\nMusic files/Song.mp3");
+    expect(await added.card.text()).toBe("Music files/Old.mp3\nMusic files/Song.mp3");
+    expect(added.put).toEqual(["Music files/Song.mp3"]);
     expect(FakeCardChange.given).toEqual([{ name: "Song.mp3", year: 2005, time: [1, 2, 3, 4, 6] }]);
-    const left = await p.files.changeCard(added, { delete: [{ folder: ["Music files"], name: "Old.mp3" }] });
-    expect(await left.text()).toBe("Music files/Song.mp3");
+    const gone = await p.files.changeCard(added.card, { delete: [{ folder: ["Music files"], name: "Old.mp3" }] });
+    expect(await gone.card.text()).toBe("Music files/Song.mp3");
+    expect(gone.put).toEqual([]);
+    const left = gone.card;
     const big = { name: "Big.mp3", time: when, file: new Blob(["x".repeat(11)]) };
     await expect(p.files.changeCard(left, { add: { folder: [], files: [big] } })).rejects.toThrow(
       "The files need 11 bytes.",
     );
     expect(FakeCardChange.given).toHaveLength(1);
+    const own = await p.files.changeCard(left, { add: { folder: null, files: [song] } });
+    expect(own.put).toEqual(["Sounds/Song.mp3"]);
     await expect(p.files.changeCard(left, { delete: [{ folder: ["Music files"], name: "Old.mp3" }] })).rejects.toThrow(
       "A file to delete is no longer on the memory card.",
     );
     // each a worker of its own, ended once it answered
-    expect(p.made()).toBe(4);
-    expect(p.ended).toHaveLength(4);
+    expect(p.made()).toBe(5);
+    expect(p.ended).toHaveLength(5);
   });
 });
 

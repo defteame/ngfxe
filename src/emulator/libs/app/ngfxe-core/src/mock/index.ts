@@ -655,8 +655,9 @@ export class MockCore implements NgfxeCore {
     return false;
   }
 
-  async cardAdd(): Promise<void> {
+  async cardAdd(): Promise<readonly string[]> {
     await this.insertCard();
+    return [];
   }
 
   async finishWriting(): Promise<boolean> {

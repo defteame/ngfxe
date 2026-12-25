@@ -344,6 +344,8 @@ export interface MockOptions {
   card?: CardDemo;
   /** How long a change of the card takes, ms (`cardwait=…`): the wait while a running phone is off for it. */
   cardWait?: number;
+  /** The demo phones take files on that card alone (`cardonly=1`), none over a link, as the 7610 and the 6600. */
+  cardOnly?: boolean;
   /** The demo phones' own files in another state (`phonefiles=…`, `./mockFiles.ts`'s `FILES_STATES`). Without it they are
    *  read, with what came with the phone told apart. */
   phoneFiles?: FilesDemo;
@@ -804,6 +806,15 @@ const withoutFiles = (f: Face): Face => ({
   ...f,
   files: false,
   abilities: { ...f.abilities, files: false, content: false },
+});
+
+/** The face of a phone whose files go on its memory card alone (`cardonly=1`): none of its links takes any, and its menus'
+ *  way to the card's files is known. */
+const withCardOnly = (f: Face): Face => ({
+  ...f,
+  send_ways: [],
+  card_menu: "Menu › Tools › File mngr., then right",
+  abilities: { ...f.abilities, content: false },
 });
 
 /** How far the page turns a calibrating demo compass before it measures, tenths of a degree: a full circle. */
@@ -1436,7 +1447,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   };
   const add = (entry: DemoEntry, baseFace: Face | null, why: string | null, extra: Partial<Row> = {}) => {
     const kept = entry.state.startsWith("kept");
-    const f = baseFace !== null && opts.phoneFiles === "none" ? withoutFiles(baseFace) : baseFace;
+    const own = baseFace !== null && opts.phoneFiles === "none" ? withoutFiles(baseFace) : baseFace;
+    const f = own !== null && opts.cardOnly === true ? withCardOnly(own) : own;
     rows.push({ entry, panel: panelOf(entry, f, why, kept), options: defaults(), ...extra });
   };
   const entry = (
@@ -2276,7 +2288,14 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         return p ? { name: p.name, kept: (p.started === 0 ? p.made : p.started) * 1000, ran: p.memory } : null;
       },
     },
-    { state: opts.phoneFiles, card: opts.card, held: opts.saveHeld, asks: opts.desktop, still: opts.still },
+    {
+      state: opts.phoneFiles,
+      card: opts.card,
+      cardOnly: opts.cardOnly,
+      held: opts.saveHeld,
+      asks: opts.desktop,
+      still: opts.still,
+    },
   );
   /** A change of the card, as long as the demo's card takes (`cardwait=…`). */
   const cardTakes = () => new Promise<void>((ok) => setTimeout(ok, opts.cardWait ?? 0));
@@ -3622,7 +3641,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     pickCardFiles: () => Promise.resolve(false),
     cardAdd: async (key, folder, files) => {
       await cardTakes();
-      ownFiles.cardAdd(key, folder.held.path, files);
+      return ownFiles.cardAdd(key, folder?.held.path ?? null, files);
     },
     cardDelete: async (key, files) => {
       await cardTakes();

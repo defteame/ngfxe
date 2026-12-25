@@ -11,6 +11,7 @@ import {
   ChevronRightIcon,
   CloudDownloadIcon,
   DownloadIcon,
+  FilePlusIcon,
   FolderDownIcon,
   FolderIcon,
   FolderSearchIcon,
@@ -38,11 +39,11 @@ import { RowButton, Rows } from "@ngfxe/ui-kit/components/list";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { StatusDot } from "@ngfxe/ui-kit/components/status";
 import type { Face, PhoneStatus, WindowCommand } from "../../../core/types";
-import { CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
+import { ADD_FILES, CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
 import { MemoryCardIcon } from "../../../shared/picture/cardIcon";
 import { SEND as SEND_SETTINGS, settingsOffered } from "../../../model/options/internet";
 import { contentNotYet } from "../../../model/library/models";
-import { hostCan, runningEarly, runningFiles, runningInstalls } from "../../../store/can";
+import { addsByCard, hostCan, runningEarly, runningFiles, runningInstalls } from "../../../store/can";
 import { useApp, useAppStore, useCan, useCore } from "../../../store/context";
 import { CONTENT_INSTALLABLE } from "../../../store/content";
 import { type PhoneSession } from "../../../store/store";
@@ -197,9 +198,11 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
   const cardKey = useApp((s) => (s.phone?.face.card_slot === true ? s.phone.key : null));
   const hostFiles = useApp((s) => hostCan(s, "host_files"));
   const files = useApp(runningFiles);
+  // its files go on its memory card, from anywhere
+  const byCard = useApp((s) => addsByCard(s));
   // a phone still being brought up: what of its content it has not yet, said where it would be
   const early = useApp(runningEarly);
-  const lacks = early === null ? null : contentNotYet(early, files, installs);
+  const lacks = early === null ? null : contentNotYet(early, files, installs || byCard);
   const mms = useApp((s) => s.mmsSent.length);
   const act = store.getState;
   const run = (c: WindowCommand) => () => {
@@ -346,6 +349,11 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
             ) : null}
             {files ? (
               <Rows>
+                {byCard ? (
+                  <ActionButton icon={<FilePlusIcon />} onClick={() => act().pick("content")} data-add-files="">
+                    {ADD_FILES}
+                  </ActionButton>
+                ) : null}
                 <ActionButton
                   icon={<FolderDownIcon />}
                   onClick={() => {

@@ -46,6 +46,34 @@ export function cardFiles(s: { info: CoreInfo | null }, card: Pick<PhoneCard, "f
   return card.files === true && hostCan(s, "phone_files");
 }
 
+/** What says which phone runs, and what the library knows of the others. */
+interface Phones {
+  library: Pick<Library, "phones" | "panels"> | null;
+  phone: { key: string; face: Face } | null;
+}
+
+/** The board of the phone `key` (`""`: the running one): a stopped phone's by its flash image; null where that is not
+ *  here. */
+export function faceOf(s: Phones, key: string): Face | null {
+  if (key === "" || key === s.phone?.key) return s.phone?.face ?? null;
+  const image = s.library?.phones.find((p) => p.key === key)?.image;
+  return s.library?.panels.find(([k]) => k === image)?.[1].face ?? null;
+}
+
+/** Whether files for the phone `key` (`""`: the running one) go on its memory card, wherever they are added: its files
+ *  can be read, it has a slot for a card, and none of its own links takes content. Its contacts, messages, calendar and
+ *  calls, which are read over such a link, are not read either. */
+export function addsByCard(s: Phones & { info: CoreInfo | null }, key = ""): boolean {
+  const face = faceOf(s, key);
+  return face?.files === true && face.card_slot === true && !face.abilities.content && hostCan(s, "phone_files");
+}
+
+/** Whether a memory card is in the phone `key` (`""`: the running one). */
+export function cardIn(s: Phones, key: string): boolean {
+  const at = key === "" ? s.phone?.key : key;
+  return s.library?.phones.find((p) => p.key === at)?.card_slot?.card !== undefined;
+}
+
 /** What says which phone runs, and what it is. */
 interface Running {
   library?: Library | null;

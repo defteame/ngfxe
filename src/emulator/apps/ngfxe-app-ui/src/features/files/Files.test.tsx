@@ -782,9 +782,9 @@ describe("Add files…", () => {
     await user.click(await screen.findByRole("button", { name: "Add files…" }));
     const tones = expect.objectContaining({ folder: ["Gallery", "Tones"] }) as unknown;
     expect(pick).toHaveBeenLastCalledWith("content", tones);
-    expect(into).toHaveBeenLastCalledWith(tones);
+    expect(into).toHaveBeenLastCalledWith(tones, false);
     await back(user);
-    expect(into).toHaveBeenLastCalledWith(null);
+    expect(into).toHaveBeenLastCalledWith(null, false);
   });
 });
 
@@ -976,7 +976,7 @@ describe("The memory card", () => {
 
   it("asks before a running phone is switched off and on again for files on its card, and does nothing unasked", async () => {
     const { h, user } = await section({ phoneFiles: "card" });
-    const put = vi.fn(() => Promise.resolve());
+    const put = vi.fn(() => Promise.resolve([]));
     h.core.cardAdd = put;
     const restart = vi.spyOn(h.store.getState(), "restart");
     await into(user, "Memory card", "Music files");
@@ -1011,7 +1011,7 @@ describe("The memory card", () => {
           still = ok;
         });
     });
-    const put = vi.fn(() => Promise.resolve());
+    const put = vi.fn(() => Promise.resolve([]));
     h.core.cardAdd = put;
     const restart = vi.spyOn(h.store.getState(), "restart");
     await into(user, "Memory card", "Music files");
@@ -1064,8 +1064,10 @@ describe("The memory card", () => {
     const { h, user } = await section({ phoneFiles: "card" });
     let done: (() => void) | null = null;
     h.core.cardAdd = () =>
-      new Promise<void>((ok) => {
-        done = ok;
+      new Promise((ok) => {
+        done = () => {
+          ok([]);
+        };
       });
     await into(user, "Memory card", "Music files");
     // the card's folder by its whole path: its files never pass for the phone memory's
@@ -1116,8 +1118,10 @@ describe("The memory card", () => {
     });
     let done: (() => void) | null = null;
     h.core.cardAdd = () =>
-      new Promise<void>((ok) => {
-        done = ok;
+      new Promise((ok) => {
+        done = () => {
+          ok([]);
+        };
       });
     const badge = () => screen.getByRole("banner").querySelector("[data-phone-state]");
     await into(user, "Memory card", "Music files");
@@ -1151,7 +1155,7 @@ describe("The memory card", () => {
         return () => said.delete(f);
       }) as Core["on"];
     });
-    const put = vi.fn(() => Promise.resolve());
+    const put = vi.fn(() => Promise.resolve([]));
     const picked = vi.fn(() => Promise.resolve(true));
     h.core.cardAdd = put;
     h.core.pickCardFiles = picked;

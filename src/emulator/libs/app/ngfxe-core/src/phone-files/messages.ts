@@ -75,10 +75,17 @@ export interface CardGiven {
 }
 
 /** A change to a memory card's files, as a card reader makes it: the person's files put into a folder (its names from
- *  the card's top), or files deleted, each by its folders from the card's top and its name. */
+ *  the card's top; null: each into its kind's own), or files deleted, each by its folders from the card's top and its
+ *  name. */
 export type CardChange =
-  | { add: { folder: readonly string[]; files: readonly CardGiven[] } }
+  | { add: { folder: readonly string[] | null; files: readonly CardGiven[] } }
   | { delete: readonly { folder: readonly string[]; name: string }[] };
+
+/** A memory card's file as a change left it, and where the files added went: their paths from the card's top. */
+export interface CardChanged {
+  card: Blob;
+  put: readonly string[];
+}
 
 /** What the page asks. */
 export type FilesIn =
@@ -104,7 +111,8 @@ export type FilesOut =
   | { type: "saving"; id: number; saving: FilesSaving }
   /** A save is over, with the file it made (null: cancelled, or nothing was there to write). */
   | { type: "saved"; id: number; saved: FilesSaved; blob: Blob | null }
-  | { type: "card"; blob: Blob }
+  /** A memory card's file, made or changed; changed, with the paths of the files put on it. */
+  | { type: "card"; blob: Blob; put?: readonly string[] }
   /** No card: why, in words for a person. */
   | { type: "no_card"; why: string }
   | { type: "refused"; id: number; why: string }

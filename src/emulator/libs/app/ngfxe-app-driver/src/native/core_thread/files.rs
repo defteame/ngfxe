@@ -617,13 +617,17 @@ impl Core {
         ))));
     }
 
-    /// On a phone that accepts content, drops go to its install queue, including files in folders.
-    /// Otherwise each file goes by its own type so firmware still reaches the library. Skins always
-    /// go to the skin importer.
+    /// On a phone that accepts content, drops go to its install queue, or onto its memory card where it takes them by it,
+    /// including files in folders. Otherwise each file goes by its own type so firmware still reaches the library. Skins
+    /// always go to the skin importer.
     pub(super) fn drop_paths(&mut self, paths: Vec<PathBuf>) {
         let (mut skins, mut content, mut firmware, mut package, mut archives) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        if self.phone.as_ref().is_some_and(|p| p.face().abilities.content) {
+        if self
+            .phone
+            .as_ref()
+            .is_some_and(|p| self.drop_on_card || p.face().abilities.content)
+        {
             for p in paths {
                 match route(&p) {
                     Routed::Skin => skins.push(p),
@@ -666,15 +670,17 @@ impl Core {
         }
     }
 
-    /// Content dropped onto the window: onto the memory card where a folder of it is shown (kept for the page's
-    /// `Command::CardAdd`, which switches a running phone off and on again for it, the person asked), else installed, into
-    /// the folder shown where there is one.
+    /// Content dropped onto the window: onto the memory card where a folder of it is shown, or where the phone takes content
+    /// by its card (kept for the page's `Command::CardAdd`, which switches a running phone off and on again for it, the
+    /// person asked), else installed, into the folder shown where there is one.
     fn dropped_content(&mut self, content: Vec<PathBuf>) {
         let folder = self.drop_into.clone();
         match folder {
-            Some(f) if f.card => {
+            f if self.drop_on_card || f.as_ref().is_some_and(|f| f.card) => {
                 self.card_files = content;
-                self.post(&Event::CardFiles { folder: f });
+                self.post(&Event::CardFiles {
+                    folder: f.filter(|f| f.card),
+                });
             }
             f => self.install_content(&content, f.as_ref()),
         }

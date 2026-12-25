@@ -312,7 +312,7 @@ fn card_with_the_files() -> Image {
     let music = [String::from("Music files")];
     let put = add_files(
         &mut card,
-        &music,
+        Some(&music),
         &[given("tone660-info.mp3", MP3), given("tone660.aac", AAC)],
         now,
     )
@@ -320,7 +320,7 @@ fn card_with_the_files() -> Image {
     assert_eq!(put, ["Music files/tone660-info.mp3", "Music files/tone660.aac"]);
     add_files(
         &mut card,
-        &[String::from("Video clips")],
+        Some(&[String::from("Video clips")]),
         &[given("clip660.3gp", CLIP)],
         now,
     )
@@ -426,7 +426,7 @@ fn card_with_large_music() -> Image {
         data: Some(MP3.repeat(730)),
         time: None,
     };
-    add_files(&mut card, &[String::from("Music files")], &[large], now).expect("room for the music");
+    add_files(&mut card, Some(&[String::from("Music files")]), &[large], now).expect("room for the music");
     card
 }
 

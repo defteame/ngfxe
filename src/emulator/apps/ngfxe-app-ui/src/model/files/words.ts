@@ -13,6 +13,7 @@ import type {
   PersonalRow,
   PhoneApp,
   PhoneFile,
+  PhoneFolder,
 } from "../../core/types";
 import type { Listed } from "./apps";
 import { appsAt, countIn, listName, type Place } from "./listing";
@@ -27,11 +28,20 @@ export const ADD_FILES = "Add files…";
 export const ADD_RUNNING = "Files can be added while the phone runs.";
 /** The same of a phone with a memory card in: its card takes files now. */
 export const ADD_CARD = "Files can be added to the phone's memory while it runs, and to its memory card now.";
+/** The same of a phone whose files all go on its memory card. */
+export const ADD_CARD_ALONE = "Files are added to the phone's memory card.";
+/** Where a phone's memory card is: why the phone is switched off to change it. */
+export const CARD_PLACE = "The memory card is under the phone's battery.";
 /** The question before the running phone is switched off for files on its memory card. */
 export const CARD_ADD_TITLE = "Switch the phone off to add to its card?";
-export const CARD_ADD_WHY =
-  "The memory card is under the phone's battery. The phone is switched off, the files are put on the card, and the phone starts again.";
+export const CARD_ADD_WHY = `${CARD_PLACE} The phone is switched off, the files are put on the card, and the phone starts again.`;
 export const CARD_ADD_GO = "Switch off and add";
+/** The same where files are deleted from it: said in *Delete…*'s own question. */
+export const CARD_DELETE_WHY = `${CARD_PLACE} The phone is switched off for it, and starts again.`;
+export const CARD_DELETE_GO = "Switch off and delete";
+/** Said where files go on a memory card and none is in. */
+export const NO_CARD_TITLE = "Files go onto a memory card, and there is none in the phone";
+export const NO_CARD_WHY = "Put a card in, then add the files again.";
 /** While the running phone is not switched off for its card yet: it writes to its memory. */
 export const CARD_WAITS = "Waiting for the phone to finish writing. Then it is switched off.";
 /** It went on writing, and was left running: what the person can do. */
@@ -39,6 +49,8 @@ export const CARD_WRITES =
   "The phone is still writing to its memory, so it was left on and its card was not changed. End what it is doing, such as a recording, or switch it off with its power key. Then try again.";
 /** It was stopped while that was waited for. */
 export const CARD_STOPPED = "The phone was stopped, so its memory card was not changed.";
+/** Why a file of a phone's memory has no *Delete…*, where its card's files have one. */
+export const DELETED_ON_PHONE = "Files in the phone's memory are deleted on the phone.";
 export const EXPORT_INSTANCE = "Export phone instance";
 /** Under the lists of a phone without a file system: what else saves what is on it. */
 export const NO_FILE_SYSTEM = `This phone has no file system, so there are no files to save. ${EXPORT_INSTANCE}… saves the whole phone, Screenshot saves its screen, and Captured sounds keeps what it plays.`;
@@ -161,6 +173,35 @@ export function savingWords(p: Pick<FilesSaving, "done" | "of">, doing = "Saving
 /** `a`, `a and b`, `a, b and c`. */
 const andList = (all: readonly string[]): string =>
   all.length < 2 ? (all[0] ?? "") : `${all.slice(0, -1).join(", ")} and ${all.at(-1) ?? ""}`;
+
+/** What was put on a memory card (`put`: each file from the card's top) and where a person opens it on the phone (`menu`,
+ *  the way through its menus): an app is installed there. By the files' names, as the phone's own list shows them, and the
+ *  card's `folders` by the phone's names for them. */
+export function putWords(
+  put: readonly string[],
+  menu: string,
+  runs: boolean,
+  folders: readonly PhoneFolder[] = [],
+): string {
+  const name = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+  const [first = ""] = put;
+  const one = put.length === 1;
+  const path = first.split("/").slice(0, -1);
+  const shown = folders.find((f) => f.held.card === true && f.held.path.join("/") === path.join("/"))?.folder.slice(1);
+  const there = one
+    ? `${name(first)} is on the memory card${path.length === 0 ? "" : `, in ${(shown ?? path).join(" › ")}`}.`
+    : `${put.length} files are on the memory card.`;
+  // a JAD goes beside its JAR, which is what is opened
+  const apps = put.filter((p) => /\.(jar|sis)$/i.test(p)).map(name);
+  const it = (apps.length > 0 ? apps.length === 1 : one) ? "it" : "them";
+  const all = apps.length === put.length;
+  const which = all ? it : apps.length <= NAMED ? andList(apps) : "the apps";
+  const how =
+    apps.length > 0
+      ? `To install ${which}, ${runs ? `open ${it} on the phone` : `start the phone and open ${it} there`}`
+      : `To open ${it}${runs ? " on the phone" : ", start the phone"}`;
+  return `${there} ${how}: ${menu}.`;
+}
 
 /** One and several files of a kind, in a sentence. */
 const NOUNS: Record<FileGroup, readonly [one: string, many: string]> = {

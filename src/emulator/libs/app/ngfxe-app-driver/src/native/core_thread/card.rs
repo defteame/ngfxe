@@ -65,6 +65,7 @@ impl Core {
             self.post(&Event::MemoryCard {
                 key: String::new(),
                 done: false,
+                put: Vec::new(),
             });
             return;
         }
@@ -91,6 +92,7 @@ impl Core {
                 self.post(&Event::MemoryCard {
                     key: String::new(),
                     done: true,
+                    put: Vec::new(),
                 });
             }
             Err(why) => self.failed(why),
@@ -131,6 +133,7 @@ impl Core {
                 self.post(&Event::MemoryCard {
                     key: key.to_owned(),
                     done: true,
+                    put: Vec::new(),
                 });
             }
             Err(why) => self.failed(format!("Memory card: {}", crate::refusals::after_colon(&why))),
@@ -154,19 +157,21 @@ impl Core {
         self.post(&Event::MemoryCard {
             key: String::new(),
             done,
+            put: Vec::new(),
         });
     }
 
-    /// The files picked last put into `folder` of the card of the phone `key`, which does not run (`Command::CardAdd`).
-    pub(super) fn card_add(&mut self, key: &str, folder: &FolderHeld) {
+    /// The files picked last put into `folder` of the card of the phone `key`, which does not run, or with none each into
+    /// its kind's own (`Command::CardAdd`).
+    pub(super) fn card_add(&mut self, key: &str, folder: Option<&FolderHeld>) {
         let paths = std::mem::take(&mut self.card_files);
-        if paths.is_empty() || !folder.card {
+        if paths.is_empty() || folder.is_some_and(|f| !f.card) {
             self.failed("Memory card: no files to put on it");
             return;
         }
         self.change_card(key, |image| {
             let files = given(&paths)?;
-            add_files(image, &folder.path, &files, now()?).map(|_| ())
+            add_files(image, folder.map(|f| f.path.as_slice()), &files, now()?)
         });
     }
 
@@ -177,12 +182,12 @@ impl Core {
             .filter(|f| f.card)
             .map(|f| (f.folder.clone(), f.name.clone()))
             .collect();
-        self.change_card(key, |image| delete_files(image, &named));
+        self.change_card(key, |image| delete_files(image, &named).map(|()| Vec::new()));
     }
 
-    /// The card in the slot of the phone `key`, which does not run, changed by `change` and its file written whole; the phones
-    /// and the phone's files, where they are open, read again.
-    fn change_card(&mut self, key: &str, change: impl FnOnce(&mut Image) -> Result<(), String>) {
+    /// The card in the slot of the phone `key`, which does not run, changed by `change` (the paths it put on the card) and
+    /// its file written whole; the phones and the phone's files, where they are open, read again.
+    fn change_card(&mut self, key: &str, change: impl FnOnce(&mut Image) -> Result<Vec<String>, String>) {
         let Some(dir) = self.card_dir(key) else { return };
         // a phone that was just stopped has its last state, and its card, on the way to its folder
         if let Some(words) = crate::keeper_wait::given_up(self.services.keeper.wait_written()) {
@@ -192,16 +197,18 @@ impl Core {
         let done = dir.finish().and_then(|()| {
             let file = std::fs::read(dir.card()).map_err(|_| NO_CARD.to_owned())?;
             let mut image = Image::open(&file).map_err(|e| e.to_string())?;
-            change(&mut image)?;
-            write_atomic(&dir.card(), &image.to_file()).map_err(|e| e.to_string())
+            let put = change(&mut image)?;
+            write_atomic(&dir.card(), &image.to_file()).map_err(|e| e.to_string())?;
+            Ok(put)
         });
         match done {
-            Ok(()) => {
+            Ok(put) => {
                 self.cards_again(&dir);
                 self.read_files(key);
                 self.post(&Event::MemoryCard {
                     key: key.to_owned(),
                     done: true,
+                    put,
                 });
             }
             Err(why) => self.failed(format!("Memory card: {}", crate::refusals::after_colon(&why))),

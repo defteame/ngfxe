@@ -452,6 +452,9 @@ export interface DemoFilesOptions {
   state?: FilesDemo | undefined;
   /** The memory card in the slot at the start (`card=…`); without it, as `state` has it. */
   card?: CardDemo | undefined;
+  /** Files go on that card alone (`cardonly=1`): the phone's own can't be deleted from here, its folders take none, and its
+   *  messages are not read. */
+  cardOnly?: boolean | undefined;
   /** A save stops half way. */
   held?: boolean | undefined;
   /** The host asks where a save goes and writes it there. */
@@ -468,22 +471,31 @@ export interface DemoFilesHost {
   phone: (key: string) => { name: string; kept: number; ran: boolean } | null;
 }
 
+/** The card's folders of a phone whose files go there alone, by the phone's names for them (Series 60's). */
+const SHOWN_AS: Readonly<Record<string, string>> = { Sounds: "Sound clips", Videos: "Video clips" };
+const shownAs = (folder: readonly string[]) => folder.map((name) => SHOWN_AS[name] ?? name);
+
+/** A file's kind on the card, its group and the folder its kind goes into, by its name (the core goes by its bytes). */
+const CARD_KINDS: readonly (readonly [RegExp, PhoneFile["kind"], FileGroup, folder?: string])[] = [
+  [/\.mp3$/i, "mp3", "music", "Sounds"],
+  [/\.(amr|mid)$/i, "amr", "sounds", "Sounds"],
+  [/\.3gp$/i, "3gp", "photos", "Videos"],
+  [/\.jpe?g$/i, "jpeg", "photos", "Images"],
+  [/\.jar$/i, "jar", "apps"],
+  [/\.sis$/i, "sis", "apps"],
+];
+const cardKind = (name: string) => CARD_KINDS.find(([ends]) => ends.test(name)) ?? ([/$/, "unknown", "other"] as const);
+
 /** A file on the demo's memory card, `n` its number there, `folder` its folders from the card's top. */
-const onCard = (
-  n: number,
-  folder: readonly string[],
-  name: string,
-  size: number,
-  kind: PhoneFile["kind"],
-): PhoneFile => ({
+const onCard = (n: number, folder: readonly string[], name: string, size: number): PhoneFile => ({
   id: `c${String(n)}`,
   name,
-  kind,
+  kind: cardKind(name)[1],
   kind_by: "magic",
   size,
   marks: [],
-  group: kind === "3gp" ? "photos" : kind === "mp3" || kind === "aac" ? "music" : "other",
-  folder: ["Memory card", ...folder],
+  group: cardKind(name)[2],
+  folder: ["Memory card", ...shownAs(folder)],
   crc: (size * 3 + n) & 0xffff,
   held: { folder: [...folder], name, size, card: true },
 });
@@ -504,13 +516,14 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   let cardMade = 0;
   const fill = (files: DemoCardHeld["files"]) => {
     card.splice(0, card.length);
+    const [music, clips] = o.cardOnly === true ? ["Sounds", "Videos"] : ["Music files", "Video clips"];
     if (files === "songs") {
-      card.push(onCard(cardMade++, ["Music files"], "Song.mp3", 3_046_400, "mp3"));
-      card.push(onCard(cardMade++, ["Video clips"], "Trip.3gp", 51_200, "3gp"));
+      card.push(onCard(cardMade++, [music], "Song.mp3", 3_046_400));
+      card.push(onCard(cardMade++, [clips], "Trip.3gp", 51_200));
     } else if (files === "full") {
       // thirty albums' tracks of about 4 MB, filling all but a few hundred kilobytes
       for (let i = 1; i <= 30; i++)
-        card.push(onCard(cardMade++, ["Music files"], `Track ${String(i).padStart(2, "0")}.mp3`, 4_265_000, "mp3"));
+        card.push(onCard(cardMade++, [music], `Track ${String(i).padStart(2, "0")}.mp3`, 4_265_000));
     }
   };
   fill(
@@ -551,22 +564,25 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   };
   const deleted = new Set<string>();
   const filesOf = (): PhoneFile[] => {
-    const all = FILES.map((f, i) => listed(f, i)).filter((f) => !deleted.has(f.id));
+    const all = FILES.map((f, i) => {
+      const { held, ...rest } = listed(f, i);
+      return held === undefined || o.cardOnly === true ? rest : { ...rest, held };
+    }).filter((f) => !deleted.has(f.id));
     if (o.state === "empty" || o.state === "none") return [];
     if (o.state === "unread") return [...card];
     if (o.state === "own") return all.filter((f) => f.marks.includes("prebuilt"));
     if (o.state === "unknown") return all.map((f) => ({ ...f, marks: f.marks.filter((m) => m !== "prebuilt") }));
-    if (o.state === "card" || cardMb !== null) return [...all, ...card];
-    return o.state === "writing" ? [...all, listed(NEW_PHOTO, FILES.length, ["being-written"])] : all;
+    const own = o.state === "writing" ? [...all, listed(NEW_PHOTO, FILES.length, ["being-written"])] : all;
+    return cardMb === null ? own : [...own, ...card];
   };
   /** The card's folders, its top first, as the core lists them; none without a card. */
   const cardFolders = () =>
     cardMb === null
       ? []
-      : [[], ...new Set(card.map((f) => f.folder.slice(1).join("/")))]
-          .map((p) => (typeof p === "string" ? p.split("/").filter((x) => x !== "") : p))
+      : [[], ...new Set(card.map((f) => f.held?.folder.join("/") ?? "").filter((p) => p !== ""))]
+          .map((p) => (typeof p === "string" ? p.split("/") : p))
           .map((path) => {
-            const folder = ["Memory card", ...path];
+            const folder = ["Memory card", ...shownAs(path)];
             return { folder, held: { path, words: folder.join(" › "), card: true } };
           });
   const send = (key: string, state: FilesView["state"], files: PhoneFile[]) => {
@@ -586,8 +602,10 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       source,
       prebuilt: o.state !== "unknown",
       files,
-      ...(files.some((f) => f.group === "apps") ? { apps: appsOf(files, o.state !== "applist") } : {}),
-      folders: (o.state === "none" || o.state === "unread"
+      ...(files.some((f) => f.group === "apps")
+        ? { apps: appsOf(files, o.state !== "applist" && o.cardOnly !== true) }
+        : {}),
+      folders: (o.state === "none" || o.state === "unread" || o.cardOnly === true
         ? []
         : [...new Set(FILES.filter((f) => f.folder[0] === "Gallery").map((f) => f.folder.join("/"))), "Gallery/Music"]
       )
@@ -599,7 +617,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       ...(o.state === "card" || (o.card !== undefined && o.state !== "unread")
         ? { memory: { used: 1_200_000, size: 3_500_000 } }
         : {}),
-      ...(state !== "ready" || o.state === "none" || o.state === "empty" || o.state === "own" || o.state === "unread"
+      ...(o.cardOnly === true || state !== "ready" || ["none", "empty", "own", "unread"].includes(o.state ?? "")
         ? {}
         : { messages: [...MULTIMEDIA] }),
       ...(p === null || source === "image" ? {} : { at: running ? Date.now() : p.kept }),
@@ -792,8 +810,9 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       });
       return { files: files.length };
     },
-    /** Files put on the memory card of a phone that does not run, into `folder` (its names from the card's top). */
-    cardAdd(key: string, folder: readonly string[], files: readonly File[]) {
+    /** Files put on the memory card of a phone that does not run, into `folder` (its names from the card's top; null: each
+     *  where its kind goes): where each went. */
+    cardAdd(key: string, folder: readonly string[] | null, files: readonly File[]): string[] {
       if (cardMb === null) throw new Error("Memory card: there is no memory card.");
       // too much for the room left, as the core counts and says it, before anything is put on: each file in whole
       // clusters of 2 KiB, into a folder there already
@@ -803,11 +822,14 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
         throw new Error(
           `Memory card: the files need ${mbUp(need)} and the memory card has ${mbDown(size - used)} free.`,
         );
-      for (const f of files) {
-        const kind = /\.mp3$/i.test(f.name) ? "mp3" : /\.3gp$/i.test(f.name) ? "3gp" : "unknown";
-        card.push(onCard(cardMade++, folder, f.name, f.size, kind));
-      }
+      const put = files.map((f) => {
+        const own = cardKind(f.name)[3];
+        const path = folder ?? (own === undefined ? [] : [own]);
+        card.push(onCard(cardMade++, path, f.name, f.size));
+        return [...path, f.name].join("/");
+      });
       read(key);
+      return put;
     },
     /** Another card in the slot (its size and what it holds), or none; the phone's files read again. */
     setCard(key: string, held: DemoCardHeld | null) {

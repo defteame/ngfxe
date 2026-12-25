@@ -8,7 +8,8 @@
 // step in words, sending n %, waiting for the phone, installed, or refused in words). The slice only asks and shows;
 // the core checks every byte.
 //
-// A phone that accepts content gets every dropped file except skins. Otherwise the library still
+// A phone that accepts content gets every dropped file except skins; one whose links take none, with a slot for a memory
+// card, gets them on its card (`./files.ts`'s `addToCard`). Otherwise the library still
 // takes firmware and the page explains why content cannot be installed. See `dropWords` for the
 // preview and `../model/input/dropRoute.ts` for the file classification.
 
@@ -18,8 +19,9 @@ import { formatPercent, formatSize } from "@ngfxe/ui-kit/format";
 
 import type { SendWay } from "@ngfxe/core";
 import type { Core, ImportFile, ItemView, PhoneFolder, Via } from "../core/types";
+import { NO_CARD_TITLE } from "../model/files/words";
 import type { DragGuess } from "../model/input/dropRoute";
-import { runningEarly, runningInstalls } from "./can";
+import { addsByCard, cardIn, runningEarly, runningInstalls } from "./can";
 import { folderShown } from "./files";
 import type { AppState, ContentSlice, ContentState } from "./state";
 
@@ -65,15 +67,19 @@ export function percent(i: ItemView): number | null {
   return null;
 }
 
-/** Where a drop's content can go now: the running phone, a phone still starting, none, no install at all (the demo), or
- *  a phone that takes no content or has no way to receive it yet. */
-type ContentTarget = "phone" | "starting" | "none" | "unavailable" | "early" | "never";
+/** Where a drop's content can go now: the running phone, its memory card, a phone still starting, none, no install at all
+ *  (the demo), or a phone that takes no content or has no way to receive it yet. */
+type ContentTarget = "phone" | "card" | "starting" | "none" | "unavailable" | "early" | "never";
 
 /** What says where content goes. */
-type Where = Pick<AppState, "phone" | "content"> & Partial<Pick<AppState, "library">>;
+type Where = Pick<AppState, "phone" | "content"> & Partial<Pick<AppState, "library" | "info">>;
+
+/** Whether the running phone's files go on its memory card. */
+const toCard = (s: Where) => addsByCard({ library: null, info: null, ...s });
 
 /** Where content dropped now would go (`ContentTarget`). */
 function contentTarget(s: Where): ContentTarget {
+  if (toCard(s)) return s.phone?.state === "running" ? "card" : "starting";
   if (!s.content.available) return "unavailable";
   if (!s.phone || typeof s.phone.state === "object" || s.phone.state === "closed") return "none";
   if (!runningInstalls(s)) return runningEarly(s) === null ? "never" : "early";
@@ -109,6 +115,8 @@ export const CONTENT_INSTALLABLE =
 export const ON_THE_PHONE = "Each file goes where the phone keeps it; what it doesn't take is turned down, with why";
 /** What a drop into a folder of Phone content does. */
 export const INTO_THE_FOLDER = "Any file goes there; the phone decides what it opens";
+/** What a drop on a phone whose files go on its memory card does. */
+export const ONTO_THE_CARD = "The phone is switched off for it, and starts again";
 /** Where the firmware of a drop goes, as the overlay says it. */
 const FIRMWARE_ADDED = "Flash images and phone instances: added";
 
@@ -136,7 +144,15 @@ export function dropWords(
       ? { kind: "install", title: `Drop to put into ${folder.held.words}`, lines: [INTO_THE_FOLDER] }
       : { kind: "install", title: "Drop to put on the phone", lines: [ON_THE_PHONE] };
   }
-  if (s.phone?.face.abilities.content && typeof s.phone.state !== "object" && s.phone.state !== "closed") {
+  if (target === "card") {
+    if (folder?.held.card !== true && !cardIn({ library: null, ...s }, ""))
+      return { kind: "power-on", title: "No memory card in the phone", lines: [NO_CARD_TITLE] };
+    return folder?.held.card === true
+      ? { kind: "install", title: `Drop to put into ${folder.held.words}`, lines: [ONTO_THE_CARD] }
+      : { kind: "install", title: "Drop to put on the memory card", lines: [ONTO_THE_CARD] };
+  }
+  const takes = s.phone?.face.abilities.content === true || toCard(s);
+  if (s.phone && takes && typeof s.phone.state !== "object" && s.phone.state !== "closed") {
     if (target === "unavailable") return { kind: "power-on", title: "The demo installs nothing", lines: [] };
     if (target === "early") {
       const why = noneYet(s);
@@ -244,6 +260,10 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
     installFiles(files, folder) {
       if (files.length === 0) return;
       const s = get();
+      if (addsByCard(s)) {
+        void s.addToCard("", folder?.held.card === true ? folder : null, files);
+        return;
+      }
       if (!core.install || !s.content.available) {
         s.say("The demo installs nothing: run the full emulator to install content", true);
         return;
@@ -282,6 +302,11 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
         if (firmware.length > 0 && s.phone) tell(`${fw} added`, false);
         return;
       }
+      const shown = folderShown(get());
+      if (target === "card") {
+        void get().addToCard("", shown?.held.card === true ? shown : null, content);
+        return;
+      }
       if (target !== "phone") {
         const why =
           target === "unavailable"
@@ -297,7 +322,6 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
         return;
       }
       // into a folder of the memory card shown: onto the card, the phone switched off and on again for it
-      const shown = folderShown(get());
       if (shown?.held.card === true) void get().addToCard("", shown, content);
       else get().installFiles(content, shown ?? undefined);
       if (firmware.length > 0) tell(`Queued ${ct}; added ${fw}`, false);

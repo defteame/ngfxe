@@ -94,6 +94,8 @@ export async function createCore(
       // The demo phones with a slot for a memory card, and what is in it; a change of the card taking its time
       ...(isCardDemo(card) ? { card } : {}),
       ...(Number(q.get("cardwait") ?? "0") > 0 ? { cardWait: Math.min(120_000, Number(q.get("cardwait"))) } : {}),
+      // Their files going on that card alone
+      cardOnly: q.get("cardonly") === "1",
       // Its contacts and messages read in another state
       ...(isPersonalDemo(personal) ? { personal } : {}),
       saveHeld: q.get("save") === "held",

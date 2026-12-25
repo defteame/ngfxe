@@ -9,7 +9,7 @@ import type { FilesSaved, FilesSaving, FilesView, PersonalData } from "../genera
 import { errorText } from "../images/rust-str.ts";
 import type { CardChange as Changer, NewCard, PhoneFiles } from "../../wasm/ngfxe_web_files.js";
 import type { Port } from "../worker/layer.ts";
-import type { About, CardChange, Feed, FilesIn, FilesOut, NewMemoryCard } from "./messages.ts";
+import type { About, CardChange, CardChanged, Feed, FilesIn, FilesOut, NewMemoryCard } from "./messages.ts";
 
 /** What the files module's glue exports (`../../wasm/ngfxe_web_files.d.ts`). */
 export interface FilesGlue {
@@ -55,25 +55,27 @@ async function newCard(glue: FilesGlue, { from, mb = 0, files = [] }: NewMemoryC
 
 /** The memory card whose file is `card` changed as a card reader changes it (`ngfxe_app_files::card`): the files put into
  *  the folder, each with the time it was last changed, or deleted; all of them or none. Its file as it is then. */
-async function changeCard(glue: FilesGlue, card: Blob, change: CardChange): Promise<Blob> {
+async function changeCard(glue: FilesGlue, card: Blob, change: CardChange): Promise<CardChanged> {
   await glue.default();
   const c = new glue.CardChange(new Uint8Array(await card.arrayBuffer()));
+  let put: readonly string[] = [];
   try {
     if ("add" in change) {
-      const { folder, files } = change.add;
+      const { files } = change.add;
+      const folder = change.add.folder === null ? undefined : [...change.add.folder];
       // nothing is read that cannot go on the card: what they take as it holds them, counted first
       const too = c.too_much(
-        [...folder],
+        folder,
         files.map((f) => f.name),
         BigUint64Array.from(files, (f) => BigInt(f.file.size)),
       );
       if (too !== undefined) throw new Error(too);
       for (const f of files) c.give(f.name, new Uint8Array(await f.file.arrayBuffer()), ...civil(f.time));
-      c.add([...folder], ...civil(Date.now()));
+      put = c.add(folder, ...civil(Date.now()));
     } else {
       for (const f of change.delete) c.delete([...f.folder], f.name);
     }
-    return new Blob([c.file() as Uint8Array<ArrayBuffer>]);
+    return { card: new Blob([c.file() as Uint8Array<ArrayBuffer>]), put };
   } finally {
     c.free();
   }
@@ -263,10 +265,13 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
     then(() => {
       if (m.type === "start") return start(m.about, m.port);
       if (m.type === "card" || m.type === "card_change") {
-        const made = m.type === "card" ? newCard(glue, m.card) : changeCard(glue, m.card, m.change);
+        const made =
+          m.type === "card"
+            ? newCard(glue, m.card).then((card) => ({ card, put: [] }))
+            : changeCard(glue, m.card, m.change);
         return made.then(
-          (blob) => {
-            post({ type: "card", blob });
+          ({ card: blob, put }) => {
+            post({ type: "card", blob, ...(put.length === 0 ? {} : { put }) });
           },
           (e: unknown) => {
             post({ type: "no_card", why: errorText(e) });

@@ -12,7 +12,7 @@
 import type { CoreEventName, CoreEvents } from "../api.ts";
 import type { Command, FilesSaved, FilesView, PersonalData } from "../generated/protocol.ts";
 import type { FilesExport, PhoneFilesHost } from "./files.ts";
-import type { About, CardChange, FilesIn, FilesOut, NewMemoryCard } from "./messages.ts";
+import type { About, CardChange, CardChanged, FilesIn, FilesOut, NewMemoryCard } from "./messages.ts";
 
 /** How long a worker may read one flash, or answer for a file's bytes, ms. */
 export const READ_MS = 10_000;
@@ -175,17 +175,17 @@ export class PageFiles implements PhoneFilesHost {
     );
   }
 
-  newCard(card: NewMemoryCard): Promise<Blob> {
-    return this.cardBy({ type: "card", card }, "made");
+  async newCard(card: NewMemoryCard): Promise<Blob> {
+    return (await this.cardBy({ type: "card", card }, "made")).card;
   }
 
-  changeCard(card: Blob, change: CardChange): Promise<Blob> {
+  changeCard(card: Blob, change: CardChange): Promise<CardChanged> {
     return this.cardBy({ type: "card_change", card, change }, "changed");
   }
 
   /** A memory card's file from a worker of its own, which `ask` asks for: one `done` (made, or changed). */
-  private cardBy(ask: FilesIn, done: "made" | "changed"): Promise<Blob> {
-    return new Promise<Blob>((ok, fail) => {
+  private cardBy(ask: FilesIn, done: "made" | "changed"): Promise<CardChanged> {
+    return new Promise<CardChanged>((ok, fail) => {
       const w = this.make();
       const over = (f: () => void) => {
         clearTimeout(late);
@@ -201,7 +201,7 @@ export class PageFiles implements PhoneFilesHost {
         const m = ev.data as FilesOut;
         if (m.type === "card") {
           over(() => {
-            ok(m.blob);
+            ok({ card: m.blob, put: m.put ?? [] });
           });
         } else if (m.type === "no_card" || m.type === "broken") {
           over(() => {

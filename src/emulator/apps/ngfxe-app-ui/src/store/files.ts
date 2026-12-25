@@ -8,12 +8,13 @@
 import type { StoreApi } from "zustand/vanilla";
 
 import type { Core, FilesSaved, LeftOut, MadeCard, PhoneFolder } from "../core/types";
-import { idsOf } from "../model/files/apps";
+import { filesOf, idsOf } from "../model/files/apps";
 import { fileMark, folderAt, KINDS } from "../model/files/listing";
 import { DEFAULT_SORT } from "../model/files/order";
 import { partsOf } from "../model/files/personal";
 import { CARD_STOPPED, CARD_WAITS, CARD_WRITES, exportShort, unitsKept } from "../model/files/words";
 import { errorText } from "../shared/lib/text";
+import { addsByCard, cardIn, faceOf } from "./can";
 import { cardOf } from "./phones";
 import type { AppState, CardAsk, FilesBusy, FilesSlice, PhoneFilesState } from "./state";
 import { menuShown } from "./ui";
@@ -33,13 +34,15 @@ const NO_FILES = "This host does not read a phone's files.";
 /** How long a running phone that is not to be switched off yet goes unsaid, ms: one that writes nothing answers at once. */
 const WAIT_SAID_MS = 300;
 
+/** Whether *Phone content* is in the running phone's menu now. */
+const contentShown = (s: Pick<AppState, "menu">) => menuShown(s.menu) && s.menu.section === "files";
+
 /** The folder of the running phone's Gallery that Phone content shows, where files can be put into it: what is dropped on the
  *  page then goes there. */
 export function folderShown(s: Pick<AppState, "menu" | "phoneFiles">): PhoneFolder | null {
   const now = s.phoneFiles[""];
   const place = now?.place;
-  if (!menuShown(s.menu) || s.menu.section !== "files" || now?.view?.state !== "ready" || place?.at !== "folder")
-    return null;
+  if (!contentShown(s) || now?.view?.state !== "ready" || place?.at !== "folder") return null;
   return folderAt(now.view.folders ?? [], place);
 }
 
@@ -140,12 +143,13 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
   /** `change` done to the memory card of the phone `key` while it is off: a running phone is switched off first, once it has
    *  written what it was writing, and on again by itself. Meanwhile what goes on is said (`off` while a running phone is
    *  off for it, else `doing`). Once the card is changed, what was done is said at once, in a toast, where a running phone's
-   *  page says it too (Home's line alone would not), the phone then starting again (its state says so); what went wrong is
-   *  said once it has started, as a start clears what was said before it. Nothing else changes the card meanwhile. */
-  const changeCard = async (key: string, change: () => Promise<string>, doing: string, off = doing) => {
+   *  page says it too (Home's line alone would not; null: *Phone content* says it), the phone then starting again (its
+   *  state says so); what went wrong is said once it has started, as a start clears what was said before it. Nothing else
+   *  changes the card meanwhile. */
+  const changeCard = async (key: string, change: () => Promise<string | null>, doing: string, off = doing) => {
     if (get().cardBusy) return;
     const runs = get().phone?.key === key;
-    set({ cardBusy: true, cardDoing: runs ? null : doing, cardWrong: null });
+    set({ cardBusy: true, cardDoing: runs ? null : doing, cardWrong: null, cardPut: null });
     const why = runs ? await settled(key) : null;
     if (why !== null) {
       set({ cardBusy: false, cardDoing: null });
@@ -157,7 +161,7 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     const changed = async () => {
       try {
         const done = await change();
-        set({ cardDoing: null, filesSaid: { text: done, left: false } });
+        set({ cardDoing: null, ...(done === null ? {} : { filesSaid: { text: done, left: false } }) });
       } catch (e) {
         told.wrong = errorText(e);
         set({ cardDoing: null });
@@ -182,8 +186,13 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     await changeCard(
       key,
       async () => {
-        await add(key, folder, files ?? []);
-        return `Put ${n} on the memory card`;
+        const put = await add(key, folder, files ?? []);
+        // where the way to it on the phone is known, *Phone content* says it, and stays
+        const s = get();
+        const known = faceOf(s, key)?.card_menu !== undefined && put.length > 0;
+        if (known) set({ cardPut: { key, put } });
+        const shown = s.phone?.key === key ? contentShown(s) : s.filesOpen === key;
+        return known && shown ? null : `Put ${n} on the memory card`;
       },
       `Putting ${n} on the memory card…`,
       `Phone off while ${n} ${files?.length === 1 ? "goes" : "go"} on its memory card. It starts again by itself.`,
@@ -200,6 +209,8 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     cardDoing: null,
     cardWrong: null,
     cardAsk: null,
+    cardMissing: null,
+    cardPut: null,
     filesSaid: null,
 
     saidSaved(text) {
@@ -295,19 +306,24 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     },
 
     async deleteFiles(files, key = "") {
-      // a stopped phone's: on its memory card, as a card reader deletes them
-      if (key !== "" && get().phone?.key !== key) {
+      // a stopped phone's, and those of one that takes files on its card alone: on its memory card, as a card reader
+      // deletes them
+      const running = get().phone?.key;
+      const at = key === "" ? (running ?? "") : key;
+      if (at !== running || addsByCard(get())) {
         const work = core.cardDelete;
-        const card = files.filter((f) => f.app === undefined && f.held?.card === true);
+        const listed = get().phoneFiles[key]?.view?.files ?? [];
+        const card = files.flatMap((f) => filesOf(f, listed)).filter((f) => f.held?.card === true);
         if (!work || card.length === 0) return;
-        const n = card.length === 1 ? (card[0]?.name ?? "1 file") : `${String(card.length)} files`;
+        const n = files.length === 1 ? (files[0]?.name ?? "1 file") : `${String(files.length)} files`;
         await changeCard(
-          key,
+          at,
           async () => {
-            await work(key, card);
+            await work(at, card);
             return `Deleted ${n} from the memory card`;
           },
           `Deleting ${n} from the memory card…`,
+          `Phone off while ${n} ${files.length === 1 ? "is" : "are"} deleted from its memory card. It starts again by itself.`,
         );
         return;
       }
@@ -330,7 +346,8 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     },
 
     addFiles(folder, files) {
-      if (files === undefined) core.pick?.("content", folder ?? undefined);
+      if (addsByCard(get())) void get().addToCard("", folder?.held.card === true ? folder : null, files);
+      else if (files === undefined) core.pick?.("content", folder ?? undefined);
       else get().installFiles(files, folder ?? undefined);
     },
 
@@ -343,7 +360,7 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     },
 
     showFiles(key) {
-      set({ filesOpen: key });
+      set({ filesOpen: key, ...(key === null ? { cardPut: null } : {}) });
     },
 
     showExport(key) {
@@ -406,6 +423,11 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       const s = get();
       if (s.cardBusy || !core.cardAdd) return;
       const phone = key === "" ? (s.phone?.key ?? "") : key;
+      if (folder === null && !cardIn(s, phone)) {
+        if (s.phone) core.focusLost();
+        set({ cardMissing: phone });
+        return;
+      }
       // the host's own dialog first, a running phone running on meanwhile; none where the host holds them already
       if (files === undefined && !held) {
         let picked = false;
@@ -425,7 +447,20 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     async answerCardAsk(go) {
       const ask = get().cardAsk;
       set({ cardAsk: null });
-      if (go && ask !== null) await putOnCard(ask);
+      if (!go || ask === null) return;
+      // what goes on, and then where the files are, is said there
+      if (addsByCard(get()) && !contentShown(get())) get().setMenu(true, "files");
+      await putOnCard(ask);
+    },
+
+    answerCardMissing(go) {
+      const key = get().cardMissing;
+      set({ cardMissing: null });
+      if (go && key !== null) get().showCard(key);
+    },
+
+    closeCardPut() {
+      set({ cardPut: null });
     },
 
     async saveCard(key) {
@@ -443,6 +478,7 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     forgetFiles() {
       if (get().exportOpen === "") set({ exportOpen: null });
       if (get().instanceOpen === "") set({ instanceOpen: null });
+      set({ cardAsk: null, cardMissing: null, cardPut: null });
       if (get().phoneFiles[""]) drop("");
     },
   };

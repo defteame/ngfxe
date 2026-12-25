@@ -723,9 +723,10 @@ name: string, } | { "type": "pick_card_files" } | { "type": "card_add",
  */
 key: string,
 /**
- * The card's folder ([`super::PhoneFolder::held`], on the card).
+ * The card's folder ([`super::PhoneFolder::held`], on the card); null or left out: each file goes into its kind's
+ * own (pictures into `Images`, sounds into `Sounds`, videos into `Videos`, the rest onto the card's top).
  */
-folder: FolderHeld, } | { "type": "card_delete",
+folder?: FolderHeld | null, } | { "type": "card_delete",
 /**
  * The phone's key.
  */
@@ -1080,9 +1081,13 @@ folder?: FolderHeld, } | { "type": "drop",
  */
 paths: Array<string>, } | { "type": "drop_into",
 /**
- * The folder.
+ * The folder; none: where the phone keeps its kind.
  */
-folder?: FolderHeld, } | { "type": "open_folder",
+folder?: FolderHeld,
+/**
+ * Everything dropped but a skin goes onto the running phone's memory card ([`Event::CardFiles`]).
+ */
+card?: boolean, } | { "type": "open_folder",
 /**
  * The row's key, empty, or [`DATA_FOLDER`].
  */
@@ -1980,7 +1985,12 @@ key: string,
 /**
  * It was; false: the person gave the host's dialog up, and nothing changed.
  */
-done: boolean, } | { "type": "finished_writing",
+done: boolean,
+/**
+ * Where [`Command::CardAdd`] put the files: their paths from the card's top (`Images/Beach.jpg`), in the order
+ * they were given.
+ */
+put?: Array<string>, } | { "type": "finished_writing",
 /**
  * It has; false: it still writes after a long wait, or was paused meanwhile.
  */
@@ -1998,9 +2008,9 @@ path?: string | null, } | { "type": "drag",
  */
 guess: DragGuess | null, } | { "type": "card_files",
 /**
- * The folder.
+ * The folder; null: each file into its kind's own.
  */
-folder: FolderHeld, } | { "type": "card_read",
+folder?: FolderHeld | null, } | { "type": "card_read",
 /**
  * The phone's key.
  */
@@ -8168,7 +8178,7 @@ export const PARAMS: readonly AddressParam[] = [
   },
   {
     "name": "phonefiles",
-    "what": "the demo core: the phone's own files in another state (none, being read, not read, one being written)"
+    "what": "the demo core: the phone's own files in another state (none, being read, not read, one being written, the memory card's alone)"
   },
   {
     "name": "card",
@@ -8177,6 +8187,10 @@ export const PARAMS: readonly AddressParam[] = [
   {
     "name": "cardwait",
     "what": "the demo core: how long a change of the memory card takes, in milliseconds (at most 120000), the wait while a running phone is off for it"
+  },
+  {
+    "name": "cardonly",
+    "what": "the demo core: the demo phones take files on their memory card alone (`1`, with `card`), as a phone whose links take none"
   },
   {
     "name": "kept",

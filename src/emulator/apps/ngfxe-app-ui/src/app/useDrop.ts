@@ -8,7 +8,7 @@ import type { Core, PhoneFolder } from "../core/types";
 import { dropEntries, walkEntries } from "../core/files";
 import { guessDrag, planDrop } from "../model/input/dropRoute";
 
-import { hostCan } from "../store/can";
+import { addsByCard, hostCan } from "../store/can";
 import { dropWords, type DropWords } from "../store/content";
 import { folderShown } from "../store/files";
 import type { AppStore } from "../store/store";
@@ -27,7 +27,7 @@ function hasFiles(e: DragEvent): boolean {
 }
 
 /** The overlay previews where a file will go. Phones that accept content take the whole drop except
- *  skins. Otherwise firmware can still go to the library. The desktop shell reports what it sees via
+ *  skins, over a link or on their memory card. Otherwise firmware can still go to the library. The desktop shell reports what it sees via
  *  the core's `drag` event and receives the folder currently open in Phone content. */
 export function useDrop(store: AppStore, core: Core): DropWords | null {
   const [over, setOver] = useState<DropWords | null>(null);
@@ -38,11 +38,15 @@ export function useDrop(store: AppStore, core: Core): DropWords | null {
       }),
     [store, core],
   );
-  // what the host's window was given while a folder of the memory card is shown: the host holds it, and the card takes it
+  // what the host's window was given for the memory card: the host holds it, and the card takes it
   useEffect(
     () =>
       core.on("cardFiles", ({ folder }) => {
         const s = store.getState();
+        if (folder === null) {
+          void s.addToCard("", null, undefined, true);
+          return;
+        }
         const shown = folderShown(s);
         const to =
           shown?.held.card === true && shown.held.words === folder.words ? shown : { folder: [], held: folder };
@@ -51,13 +55,16 @@ export function useDrop(store: AppStore, core: Core): DropWords | null {
     [store, core],
   );
   useEffect(() => {
-    let told: PhoneFolder | null = null;
+    let told: { folder: PhoneFolder | null; card: boolean } = { folder: null, card: false };
     const tell = () => {
       const s = store.getState();
-      const folder = hostCan(s, "host_dialogs") ? folderShown(s) : null;
-      if (folder === told) return;
-      told = folder;
-      core.dropInto?.(folder);
+      const host = hostCan(s, "host_dialogs");
+      const card = host && addsByCard(s);
+      const shown = host ? folderShown(s) : null;
+      const folder = card && shown?.held.card !== true ? null : shown;
+      if (folder === told.folder && card === told.card) return;
+      told = { folder, card };
+      core.dropInto?.(folder, card);
     };
     tell();
     return store.subscribe(tell);
@@ -114,9 +121,11 @@ export function useDrop(store: AppStore, core: Core): DropWords | null {
         }
       }
       // on a running phone's view everything is the phone's content: nothing goes to the list of phones
-      void planDrop(entries, loose, { toPhone: s.phone?.face.abilities.content === true }).then((plan) => {
-        store.getState().dropFiles(plan);
-      });
+      void planDrop(entries, loose, { toPhone: s.phone?.face.abilities.content === true || addsByCard(s) }).then(
+        (plan) => {
+          store.getState().dropFiles(plan);
+        },
+      );
     };
     window.addEventListener("dragenter", enter, true);
     window.addEventListener("dragover", overIt, true);
