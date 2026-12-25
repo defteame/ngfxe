@@ -1472,6 +1472,32 @@ fn an_idle_a_dsp_stays_home() {
     assert_eq!(outs(idles, Some("idle")), 1, "and out idle where a test asks for it");
 }
 
+/// A run may end with the A-DSP out: its steps out there count all the same, in the counts and in the report.
+#[test]
+fn the_steps_of_a_trip_under_way_count() {
+    let mut c = Vec::new();
+    work(&mut c, 40);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let w = Work::of(c, a);
+    let mut n = w.build();
+    for name in ["turns", "idle"] {
+        assert!(n.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
+    }
+    assert!(n.set_speed(TWO_CORES, true));
+    w.run(&mut n, 60_000, &mut Vec::new());
+    let (s, lines) = (n.two_cores_stats(), n.two_cores_lines());
+    assert_eq!((s.outs, s.homes.iter().sum::<u64>()), (1, 0), "still out: {lines:?}");
+    assert!((50_000..=60_000).contains(&s.steps_out), "{lines:?}");
+    assert!(
+        lines[0].contains(&format!("two-cores out 1 time(s), {} steps;", s.steps_out)),
+        "{lines:?}"
+    );
+}
+
 /// While the A-DSP is out, the sections here are of an earlier step: a save that didn't bring it home first is refused.
 #[test]
 fn a_save_with_the_a_dsp_out_is_refused() {

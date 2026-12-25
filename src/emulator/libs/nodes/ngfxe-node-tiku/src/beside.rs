@@ -148,7 +148,7 @@ pub struct TwoCoresStats {
     pub slots: u64,
     /// Those accesses.
     pub accesses: u64,
-    /// Steps it was out, those since it last went out not among them.
+    /// Steps it was out.
     pub steps_out: u64,
     /// Times records had to wait for room on the ring from its thread.
     pub full: u64,
@@ -477,9 +477,18 @@ impl Beside {
         self.peer.is_some() || self.turns || self.line.is_some() || self.core.is_some()
     }
 
-    /// The report's line.
-    pub(crate) fn report(&self) -> String {
-        let c = &self.count;
+    /// The counts at step `now`, those of the trip under way among them.
+    fn counted(&self, now: u64) -> TwoCoresStats {
+        let mut c = self.count;
+        if self.out {
+            c.steps_out += now.saturating_sub(self.since);
+        }
+        c
+    }
+
+    /// The report's line at step `now`.
+    pub(crate) fn report(&self, now: u64) -> String {
+        let c = self.counted(now);
         let w = self.peer.as_ref().map(Peer::report).unwrap_or_default();
         format!(
             "two-cores out {} time(s), {} steps; {} slots, {} accesses; heard {}, set back at a word heard {}; \
@@ -695,7 +704,7 @@ impl TikuNode {
         let Some(b) = self.fab.beside.as_deref().filter(|b| b.count.outs != 0) else {
             return Vec::new();
         };
-        alloc::vec![b.report()]
+        alloc::vec![b.report(self.fab.cx.now)]
     }
 
     /// What the A-DSP on a core of its own did so far.
@@ -706,7 +715,7 @@ impl TikuNode {
         };
         TwoCoresStats {
             full: b.peer.as_ref().map_or(0, Peer::full),
-            ..b.count
+            ..b.counted(self.fab.cx.now)
         }
     }
 
