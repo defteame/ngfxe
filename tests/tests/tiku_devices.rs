@@ -10,6 +10,8 @@
 //!   SIM card out of its holder: "Insert SIM card", and back in;
 //! - a SIM card kept from the time its phone book had ten names: its names are there, and the voice key and *Add voice
 //!   tag* find the contacts ready;
+//! - each accessory that names itself: its icon, and nothing else for as long as it is left in; the button of a headset,
+//!   a loopset and a music stand answers a call; out again, the icon gone;
 //! - the radio with a headset in: it opens on 87.5 MHz, heard, and a search up stops on 91.5 MHz, heard;
 //! - the camera: a picture the host gives is in the viewfinder; taken, the phone saves and shows it, and the Gallery
 //!   opens it, its colours where the host's were;
@@ -33,12 +35,12 @@ use std::sync::OnceLock;
 
 use ngfxe_digest::fnv::fnv1a64_of;
 use ngfxe_emu_core::StepNode as _;
-use ngfxe_emu_core::surface::SimHolder;
+use ngfxe_emu_core::surface::{Call, SimHolder};
 use ngfxe_emu_factory::procedure::dct4_tiku;
 use ngfxe_emu_factory::{Host, NoLibrary, Options, die_path, ensure, medium_path};
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{AccessoryId, ConnectorId, HostPath, MediaSlot, PlugAction, PlugAt};
-use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
+use ngfxe_emu_proto::options::{Fitted, ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::FrameFormat;
 use ngfxe_emu_session::open::media::SIM;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
@@ -111,6 +113,37 @@ const ADD_TAG: Words = Words {
 };
 /// The names of [`old_card`], each with its number's last digit after 1555012.
 const OLD_NAMES: [(&str, u8); 3] = [("Ann", 3), ("Bob", 4), ("Zoe", 9)];
+
+const LOOPSET_ICON: Words = Words {
+    what: "the loopset's icon",
+    at: [54, 72, 18, 18],
+    fnv: 0x3832_F501_A972_9C7F,
+};
+const CAR_ICON: Words = Words {
+    what: "the car's icon",
+    at: [54, 72, 18, 18],
+    fnv: 0x5077_D50E_5479_F2FD,
+};
+const LOUDSPEAKER_ICON: Words = Words {
+    what: "the loudspeaker's icon",
+    at: [54, 72, 18, 18],
+    fnv: 0xD5B9_AE96_695B_133C,
+};
+/// The accessories that name themselves: each one's id, its icon at the idle screen, and whether it has a button.
+const NAMED: [(&str, Words, bool); 5] = [
+    ("identified-headset", HEADSET_ICON, true),
+    ("loopset", LOOPSET_ICON, true),
+    ("music-stand", LOUDSPEAKER_ICON, true),
+    ("handsfree", CAR_ICON, false),
+    ("car-kit", CAR_ICON, false),
+];
+/// The glass between the network's bars and the battery's: the operator's name, the icon and the soft keys' words.
+const BETWEEN: [usize; 4] = [10, 20, 100, 104];
+/// How long each accessory is left in: a phone that takes its button for held begins voice dialling within two seconds
+/// \[C:run\].
+const LEFT_IN: u64 = 8 * SECOND;
+/// Who calls the phone.
+const PEER: &str = "+15550123";
 
 const MHZ_87_5: Words = Words {
     what: "87.50 MHz",
@@ -311,26 +344,26 @@ impl Phone {
 
     /// The phone switched on, or going on from the save `from`; with every speed switch off where `plain`.
     fn open(test: &str, media: Media, from: Option<Vec<u8>>, plain: bool) -> Result<Phone, Failed> {
-        Phone::made(test, media, None, from, plain, 0)
+        Phone::made(test, media, None, SessionOptions::default(), from, plain, 0)
     }
 
     /// [`Phone::open`], the run `steps` long (0: until stopped). A run stops at its end to the step; before it, a phone
     /// asleep is left where its sleep's jump lands, past the step asked for, and that is another one with the speed
     /// switches off.
     fn open_for(test: &str, media: Media, from: Option<Vec<u8>>, plain: bool, steps: u64) -> Result<Phone, Failed> {
-        Phone::made(test, media, None, from, plain, steps)
+        Phone::made(test, media, None, SessionOptions::default(), from, plain, steps)
     }
 
-    /// [`Phone::open_for`] with the file of a kept SIM card, `card`, laid on the one in the holder.
+    /// [`Phone::open_for`] with the file of a kept SIM card, `card`, laid on the one in the holder, and the options `o`.
     fn made(
         test: &str,
         (die, nand): Media,
         card: Option<Vec<u8>>,
+        mut o: SessionOptions,
         from: Option<Vec<u8>>,
         plain: bool,
         steps: u64,
     ) -> Result<Phone, Failed> {
-        let mut o = SessionOptions::default();
         o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
         o.run.interactive = true;
         o.run.steps = steps;
@@ -510,6 +543,11 @@ impl Phone {
         Some(fnv1a64_of(&part))
     }
 
+    /// The call, as the network has it.
+    fn call(&self) -> Call {
+        self.f.s.network().map_or(Call::None, |n| n.call)
+    }
+
     /// Whether `w` is on the glass.
     fn shows(&self, w: &Words) -> bool {
         self.part(w.at) == Some(w.fnv)
@@ -672,7 +710,15 @@ fn old_card() -> Vec<u8> {
 /// The phone with [`old_card`] in its holder: the voice key held, then Names, Search, the first name's number and its
 /// Options.
 fn voice_tags(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
-    let mut p = Phone::made("voice tags", media_of(fw)?, Some(old_card()), None, false, 0)?;
+    let mut p = Phone::made(
+        "voice tags",
+        media_of(fw)?,
+        Some(old_card()),
+        SessionOptions::default(),
+        None,
+        false,
+        0,
+    )?;
     p.run_to(IDLE_AT)?;
     p.press("rsk", 60_000_000, 0)?;
     p.expect(c, &NO_TAGS, SECOND)?;
@@ -685,6 +731,44 @@ fn voice_tags(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     p.press("select", HOLD, 2 * SECOND)?;
     p.press("lsk", HOLD, 0)?;
     p.expect(c, &ADD_TAG, 2 * SECOND)?;
+    Ok(())
+}
+
+/// The phone made as the apps make it, with its Pop-Port's accessory line: each accessory that names itself plugged in at
+/// the idle screen, left in, its button pressed when the phone rings, and pulled out.
+fn accessories(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let mut o = SessionOptions::default();
+    o.board.fitted.push(Fitted::new("pop-port", "empty"));
+    let mut p = Phone::made("accessories", media_of(fw)?, None, o, None, false, 0)?;
+    p.run_to(IDLE_AT)?;
+    let idle = p.part(BETWEEN);
+    for (id, icon, button) in &NAMED {
+        trial::say(id);
+        p.plug("pop-port", id, PlugAction::In)?;
+        p.expect(c, icon, 4 * SECOND)?;
+        p.run_to(p.f.s.steps() + HALF)?;
+        let with_icon = p.part(BETWEEN);
+        let other = p.until(LEFT_IN, |p| p.part(BETWEEN) != with_icon)?;
+        c.eq(&format!("{id}: left in, the step of another screen"), other, None)?;
+        if *button {
+            p.f.s.command(Command::CallIn { from: PEER.into() });
+            p.take();
+            let rings = p.until(10 * SECOND, |p| p.call() == Call::Ringing)?;
+            c.ok(&format!("{id}: the phone rings"), rings.is_some())?;
+            p.run_to(p.f.s.steps() + 3 * SECOND)?;
+            p.press("hook", HOLD, 0)?;
+            let answered = p.until(5 * SECOND, |p| p.call() == Call::Active)?;
+            c.ok(&format!("{id}: its button answers"), answered.is_some())?;
+            p.run_to(p.f.s.steps() + 2 * SECOND)?;
+            p.f.s.command(Command::Hangup);
+            p.take();
+            let back = p.until(15 * SECOND, |p| p.part(BETWEEN) == with_icon)?;
+            c.ok(&format!("{id}: the idle screen after the call"), back.is_some())?;
+        }
+        p.plug("pop-port", id, PlugAction::Out)?;
+        let gone = p.until(4 * SECOND, |p| p.part(BETWEEN) == idle)?;
+        c.ok(&format!("{id}: out, its icon gone"), gone.is_some())?;
+    }
     Ok(())
 }
 
@@ -1039,6 +1123,12 @@ fn main() {
             Root::Firmwares,
             &[ZIP],
             voice_tags,
+        ),
+        trial::root_trial(
+            "tiku: the 6230's accessories -- each one's icon alone while it is in, a button that answers a call",
+            Root::Firmwares,
+            &[ZIP],
+            accessories,
         ),
         trial::root_trial(
             "tiku: the 6230's FM radio -- 87.5 MHz heard, a search up to 91.5 MHz heard",
