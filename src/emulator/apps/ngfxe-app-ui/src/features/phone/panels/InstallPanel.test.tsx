@@ -261,7 +261,7 @@ describe("on a phone's window", () => {
       heights.add(card.style.height);
       cleanup();
     }
-    expect([...heights]).toEqual(["312px"]);
+    expect([...heights]).toEqual(["332px"]);
   });
 
   it("opens the file that waits for the person, first, and the others by a press on their line", async () => {

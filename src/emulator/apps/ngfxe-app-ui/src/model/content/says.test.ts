@@ -47,6 +47,7 @@ describe("a file on its way to the phone", () => {
     expect(asked({ what: "code", code: "1234" })).toMatchObject({
       step: "If the phone asks for a code, enter",
       code: "1234",
+      note: "Enter it now: the phone waits only a short time.",
     });
     expect(asked({ what: "install" }).step).toBe("Answer its questions to install it.");
     // nothing for the person to do
@@ -153,7 +154,9 @@ describe("a file on its way to the phone", () => {
   it("is one line where one has to do", () => {
     expect(
       stageWords({ ...APP, stage: { stage: "waiting_phone", words: "", ask: { what: "code", code: "1234" } } }),
-    ).toBe("On the phone: If the phone asks for a code, enter · 1234");
+    ).toBe(
+      "On the phone: If the phone asks for a code, enter · 1234 · Enter it now: the phone waits only a short time.",
+    );
     expect(stageWords({ ...APP, stage: { stage: "cancelled", words: "Bomber.sis is still there" } })).toBe(
       "Cancelled: Bomber.sis is still there",
     );

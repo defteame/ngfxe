@@ -86,6 +86,8 @@ const BUSY: ReadonlySet<ItemView["stage"]["stage"]> = new Set(["connecting", "ca
 /** How an open item stands in the card: by itself with its facts (`whole`); the card's one file on a phone's window,
  *  its buttons at the card's foot (`only`); the open one of several there, its name alone over its state (`first`). */
 type Place = "whole" | "only" | "first";
+/** The file's facts give way to the person's step where the card is low: beside the phone on a turned phone's window. */
+const FACTS: Readonly<Record<Place, string>> = { whole: "phone:hidden", only: "", first: "hidden" };
 
 function Item({ item, chosen, place }: { item: ItemView; chosen: Via | null; place: Place }) {
   const store = useAppStore();
@@ -113,7 +115,7 @@ function Item({ item, chosen, place }: { item: ItemView; chosen: Via | null; pla
         <span
           className={cn(
             "mt-0.5 grid size-control-sm shrink-0 place-items-center rounded-md bg-muted text-muted-foreground",
-            place === "first" && "hidden",
+            FACTS[place],
           )}
         >
           {stage === "installed" ? (
@@ -126,7 +128,7 @@ function Item({ item, chosen, place }: { item: ItemView; chosen: Via | null; pla
           <span className="truncate text-body font-medium" title={item.title}>
             {item.title}
           </span>
-          <span className={cn("text-note text-muted-foreground tabular-nums", place === "first" && "hidden")}>
+          <span className={cn("text-note text-muted-foreground tabular-nums", FACTS[place])}>
             {file}
             {item.kind === "" ? "unsupported" : item.kind}
             {/* a card written into Contacts sends no file */}
@@ -246,7 +248,7 @@ function Line({ item, onOpen }: { item: ItemView; onOpen: () => void }) {
 }
 
 /** The band's height, one for every state: a phone with ways to choose from has the chooser's more. */
-const BAND_HEIGHT = { ways: 376, plain: 312 } as const;
+const BAND_HEIGHT = { ways: 396, plain: 332 } as const;
 
 /** The install queue's panel while open (`content.open`): as wide as its place beside the phone (a column at the
  *  stage's right, or a band at its foot on an upright phone's window, `band`) and never taller; toasts keep clear of

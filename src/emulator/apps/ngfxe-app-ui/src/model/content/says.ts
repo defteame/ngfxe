@@ -88,7 +88,10 @@ function askSays(i: ItemView, ask: PhoneAsk): Says {
     case "accept":
       return step("If the phone asks, accept the message from “ngfxe PC”.");
     case "code":
-      return step("If the phone asks for a code, enter", { code: ask.code });
+      return step("If the phone asks for a code, enter", {
+        code: ask.code,
+        note: "Enter it now: the phone waits only a short time.",
+      });
     case "install":
       return step("Answer its questions to install it.");
     case "inbox":
