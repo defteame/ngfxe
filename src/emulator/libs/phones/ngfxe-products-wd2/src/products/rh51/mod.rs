@@ -18,15 +18,15 @@
 //! - The keys ([`keypad::KEYPAD_RH51`]): the matrix, the five-way key and the power key, as its keyboard driver
 //!   reads them, and the plugs.
 //! - The connectors ([`connectors::CONNECTORS_RH51`]): the charging jack, the Pop-Port and the SIM holder, each on the
-//!   UEME's inputs.
+//!   UEME's inputs, the Pop-Port's USB lines on the USB controller.
 //! - The display module on the display port, and the lights ([`LIGHTS`]): the display's LEDs, lit while the UEME's
 //!   DLIGHT is low, and the keypad's, lit while its CALLED1 is high.
 //!
-//! Not written: the USB device controller (D440 on chip select 3) and the amplifier, for which `Wd2Point` has no point
-//! yet. The RF die sits on the RF control bus, the current gauge on the CBUS beside the UEME, the Bluetooth chip on its
-//! pins and the camera module on the camera port; the node crate has a model of each. The node's links are the nets
-//! the power-up loop tests close between the die and the UEME, and the UEME's setup gives the A/D inputs with nothing
-//! plugged in and with a charger or a headset, the backup cell's bits and the lights' outputs.
+//! Not written: the amplifier, for which `Wd2Point` has no point yet. The USB device controller sits on chip select 3
+//! with its lines on GenIO, the RF die on the RF control bus, the current gauge on the CBUS beside the UEME, the
+//! Bluetooth chip on its pins and the camera module on the camera port; the node crate has a model of each. The node's
+//! links are the nets the power-up loop tests close between the die and the UEME, and the UEME's setup gives the A/D
+//! inputs with nothing plugged in and with a charger or a headset, the backup cell's bits and the lights' outputs.
 //!
 //! Sources: the product catalog's folder dct4/7610-rh51 (the level 3/4 pack, issue 3; the schematics 5.0; the
 //! bulletins), ngfxe's reading of the 7610's builds with the register census of its retail build (`survey:wd2-7610`),
@@ -47,7 +47,7 @@ use ngfxe_desc::{
     Link, LinkKind, MailboxLayout, ModelKey, NetProgram, NetRole, Node, PackageForm, PackageRule, Part, PartRef,
     ProcedureId, Product, RadioSystem, SlotPath, SwVersion, Variant, VariantBy,
 };
-use ngfxe_parts::{camera, nor, panels, power, ram, rf, rx_tuning, uem, wd2, wireless};
+use ngfxe_parts::{camera, nor, panels, power, ram, rf, rx_tuning, uem, usb, wd2, wireless};
 
 pub mod connectors;
 pub mod content;
@@ -122,6 +122,44 @@ static D461: Part = Part {
         base: Fact::c(0x0A00_0000, BANKS),
     })],
     ev: Ev::c("doc:rh51/Iss3/02-rh51-partslist p. 19 (D461 4347179); doc:rh51/Iss3/07-rh51-sysmod p. 7-8"),
+};
+
+/// The USB controller's lines on the die's pins: the schematics' sheet, and the driver's own use of each.
+const USB_LINES: &str = concat!(
+    "doc:rh51/Schematics 5.0 sheets A-3 and A-2 (D440's _INT, _RESET, SUSPEND, WAKEUP and _VBUSON on GenIO16, 27, 13, 28 ",
+    "and 2, its A0 on the address line 16) [C]; ",
+    builds!(
+        "(eusbcc.dll sets GenIO2 and 13 as inputs and 27 and 28 as outputs at 0x503F5190, routes GenIO interrupt line 2 to ",
+        "GenIO16, falling, and line 6 to GenIO2, both edges, and pulses GenIO27 low at 0x503F5B5C) [C:fw]"
+    )
+);
+
+/// D440, the USB device controller "KAEDE", an ISP1182, on chip select 3 at `0x06000000`: its data port there, its
+/// command port with A0 high at `0x06020000`. A 6 MHz resonator clocks it.
+static D440: Part = Part {
+    refdes: Fact::c(
+        "D440",
+        "doc:rh51/Iss3/02-rh51-partslist p. 19 (D440 'KAEDE V1.0 ISP1182 HVQFN32', 4342163)",
+    ),
+    fit: Fitment::One(PartRef::UsbController(&usb::ISP1182_4342163)),
+    attach: &[Attach::Wd2(Wd2Point::FlashUsb {
+        base: Fact::c(
+            0x0600_0000,
+            builds!(
+                "(the boot code's memory map at 0x64C: 256 KiB at 0x06000000, mapped at 0x5A300000, where eusbcc.dll ",
+                "reaches the data port and, 0x20000 on, the command port) [C:fw]"
+            ),
+        ),
+        interrupt: Fact::c(Wd2Pin::genio(16), USB_LINES),
+        reset: Fact::c(Wd2Pin::genio(27), USB_LINES),
+        suspend: Fact::c(Wd2Pin::genio(13), USB_LINES),
+        wakeup: Fact::c(Wd2Pin::genio(28), USB_LINES),
+        vbus: Fact::c(Wd2Pin::genio(2), USB_LINES),
+    })],
+    ev: Ev::c(
+        "doc:rh51/Iss3/02-rh51-partslist p. 19 (D440 4342163); doc:rh51/Iss3/07-rh51-sysmod p. 14 (the USB interface \
+         device on the flash memory interface, its 6 MHz resonator); doc:rh51/Schematics 5.0 sheet A-3",
+    ),
 };
 
 /// Where the RF die's control lines land: the schematics' sheet of the RF die.
@@ -668,7 +706,7 @@ pub static NODE: Node = Node {
     id: "wd2",
     silicon: &wd2::UPP_WD2_V3_2E,
     companions: &[UEME],
-    parts: &[&D460, &D462, &D461, &N500, &N130, &D190, &I005, &I012],
+    parts: &[&D460, &D462, &D461, &N500, &N130, &D190, &I005, &I012, &D440],
     links: &SELFTEST_NETS,
     lights: &LIGHTS,
 };

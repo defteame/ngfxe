@@ -523,7 +523,7 @@ fn the_infrared_passes_while_the_transceiver_is_on() {
         );
     }
     let mut a = on_board("rh51-r1", program(Some(false)), 0, RELEASE);
-    assert_eq!(ports(&mut a), ["fbus", "bt"]);
+    assert_eq!(ports(&mut a), ["fbus", "bt", "usb"]);
     assert_eq!(a.facts.ir, None);
 }
 

@@ -200,6 +200,8 @@ pub struct Devs {
     /// The Bluetooth chip on the accessory interface's third port, where the board fits one there
     /// ([`crate::bluetooth::uart`]).
     pub(crate) bluetooth_uart: Option<Box<crate::bluetooth::uart::UartBluetooth>>,
+    /// The USB controller on the flash bus and its connector, where the board fits one ([`crate::usb`]).
+    pub(crate) usb: Option<Box<crate::usb::Usb>>,
     /// The board's lights on the power chip's outputs (`crate::outputs`): wiring, not state.
     pub(crate) lights: Lights,
     /// The DMA: its eight channels' registers; a channel the request select routes to the display port moves at once
@@ -346,8 +348,9 @@ impl DspSide {
 }
 
 /// The board on PUP's GenIO pins: the self-test wiring's read filter, where the board has its nets, and the camera
-/// module's bus, which follows its two pins after every write (`crate::camera`). No other part on the pins follows them:
-/// the panel's reset, the RF die's lines and the Bluetooth chip's are not wired.
+/// module's bus and the USB controller's inputs, which follow their pins after every write (`crate::camera`,
+/// `crate::usb`). No other part on the pins follows them: the panel's reset, the RF die's lines and the Bluetooth chip's
+/// are not wired.
 struct Genio<'a> {
     /// The loop tests' wiring.
     stwire: Option<&'a mut StWire>,
@@ -355,6 +358,8 @@ struct Genio<'a> {
     uem: &'a Uem,
     /// The camera module, where one is fitted.
     camera: Option<&'a mut crate::camera::CameraPins>,
+    /// The USB controller, where one is fitted.
+    usb: Option<&'a mut crate::usb::Usb>,
 }
 
 /// The power chip's registers for the loops' enables (`stwire::UemPort`): its own file and its second device's.
@@ -380,6 +385,9 @@ impl PupPorts for Genio<'_> {
     fn after_write(&mut self, pup: &mut Pup, fx: &mut Effects) {
         if let Some(c) = self.camera.as_deref_mut() {
             c.follow(pup, fx);
+        }
+        if let Some(u) = self.usb.as_deref_mut() {
+            u.follow(pup, fx);
         }
     }
 }
@@ -542,6 +550,7 @@ impl Devs {
             stwire: self.stwire.as_deref_mut(),
             uem: &self.uem,
             camera: self.camera.as_deref_mut(),
+            usb: self.usb.as_deref_mut(),
         };
         match value {
             Some(v) => {
@@ -552,6 +561,15 @@ impl Devs {
                 0
             }
             None => self.pup.read_with(a, fx, &mut b),
+        }
+    }
+
+    /// The USB controller's access `a` in row `row`: writes `value`, or reads. Returns the value read, 0 for a write; a
+    /// catch-all's on a board without the controller.
+    fn usb_io(&mut self, row: usize, a: &Access, value: Option<u32>, fx: &mut Effects) -> u32 {
+        match self.usb.as_deref_mut() {
+            Some(u) => u.access(a, value, &mut self.pup, fx),
+            None => self.catch.access(row, a, value.unwrap_or(0), fx),
         }
     }
 
@@ -612,6 +630,7 @@ impl Devs {
                 self.camera_line(fx);
                 v
             }
+            Some(Answer::Usb) => self.usb_io(row, a, None, fx),
             Some(Answer::Trace) => match self.osmo.as_mut() {
                 Some(o) => Device::read(o, a, fx),
                 None => self.catch.access(row, a, 0, fx),
@@ -750,6 +769,9 @@ impl Devs {
                     let _ = self.catch.access(row, a, value, fx);
                 }
             },
+            Some(Answer::Usb) => {
+                let _ = self.usb_io(row, a, Some(value), fx);
+            }
             Some(Answer::Trace) => match self.osmo.as_mut() {
                 Some(o) => trace_write(o, a, value, fx),
                 None => {
@@ -794,6 +816,7 @@ impl Devs {
             Answer::Gpio => Device::peek(&*self.gpio, off, w),
             Answer::Mmc => Device::peek(&self.mmc, off, w),
             Answer::Ccp => Device::peek(&self.ccp, off, w),
+            Answer::Usb => self.usb.as_deref().map(|u| u.peek(off)),
             Answer::Trace => self.osmo.as_ref().and_then(|o| Device::peek(o, off, w)),
             Answer::Mfi => self.lle.as_deref().and_then(|l| Device::peek(&l.mfi, off, w)),
             Answer::Scu => self.lle.as_deref().and_then(|l| Device::peek(&l.scu, off, w)),

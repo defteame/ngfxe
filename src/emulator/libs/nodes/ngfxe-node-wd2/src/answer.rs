@@ -10,7 +10,7 @@
 //! GPIO; WD2's system controller, interrupt controllers and timers are its own ([`ngfxe_ip_wd2::sysctl`],
 //! [`ngfxe_ip_wd2::sysicv`], [`ngfxe_ip_wd2::systimer`]). In LLE mode the DSP's side has the UPP's MFI, SCU and CODER
 //! and the megacell's RHEA bridge and DMA ([`crate::devs::DspSide`]). The trace window is the UPP boards' OSMO part at
-//! this die's base ([`crate::wiring::TRACE`]). The DSP's large RAM and the API RAM are stores in the DSP's order, each
+//! this die's base ([`crate::wiring::TRACE`]). The USB controller on the flash bus is the board's part. The DSP's large RAM and the API RAM are stores in the DSP's order, each
 //! behind the MCU's lanes ([`crate::dsp_views`], [`crate::api`]). Every other row is a catch-all
 //! ([`crate::catchall`]).
 
@@ -119,6 +119,9 @@ pub enum Answer {
     /// The trace window: `ngfxe-part-trace`'s OSMO at the row's place ([`crate::wiring::TRACE`]), unless the run leaves
     /// it unmapped (`--no-osmo`), when it is a catch-all.
     Trace,
+    /// The USB device controller on chip select 3 (`ngfxe-part-usb`'s ISP1182), its cable's far end behind it, where the
+    /// board fits one (`crate::usb`); a catch-all on a board without it.
+    Usb,
     /// No model: every access logged and counted as unknown, a read zero.
     CatchAll,
 }
@@ -161,6 +164,7 @@ pub const fn answer(b: &Block) -> Answer {
         b"DSPDMA" => Answer::DspDma,
         b"DSPSIO" => Answer::DspSio,
         b"TRACE" => Answer::Trace,
+        b"USB" => Answer::Usb,
         _ => Answer::CatchAll,
     }
 }

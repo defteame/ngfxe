@@ -89,6 +89,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("lrb5"),
         ModelKey("bluecore2"),
         ModelKey("amplifier"),
+        ModelKey("isp1182"),
         ModelKey("helgo"),
         ModelKey("mjoelner"),
         ModelKey("4850343"),

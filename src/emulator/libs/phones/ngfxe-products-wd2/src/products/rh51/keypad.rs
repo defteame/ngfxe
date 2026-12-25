@@ -17,7 +17,8 @@
 //!   ([`KEYPAD_RH51`]'s `start_hold_ms`): the boot looks at it once, after its first second, and switches the phone
 //!   off where it is up.
 //! - **The plugs**, inputs of the power chip named as keys, so that scripts and the apps can work them: the charger, a
-//!   headset and its button, the SIM card out of its holder ([`super::connectors`]).
+//!   headset and its button, the SIM card out of its holder; and the USB cable, at the USB controller
+//!   ([`super::connectors`]).
 //!
 //! The scan codes are Symbian's (`EStdKeyDevice0` the left soft key, `EStdKeyDevice1` the right, `EStdKeyApplication0`
 //! the Applications key, `EStdKeyYes` Send, `EStdKeyNo` End, `EStdKeyBackspace` Clear, `EStdKeyLeftShift` Edit,
@@ -186,6 +187,15 @@ pub static KEYPAD_RH51: Keypad = Keypad {
                  (0x5290EE88) [C:fw]"
             )
         ),
+        Key {
+            name: "usb",
+            functions: &[KeyFunction::UsbCable],
+            wires: &[(WD2, KeyWire::UsbCable)],
+            ev: Ev::c(
+                "doc:rh51/Schematics 5.0 sheet A-3 (the Pop-Port X132's pins 5 to 7, VBUS, D+ and D-, on the USB \
+                 controller D440 alone)",
+            ),
+        },
     ],
 };
 
@@ -226,11 +236,11 @@ mod tests {
 
     /// Twenty-nine keys, each named and wired once to the board's node: nineteen on the matrix (four on GPIO 18's
     /// column), the five-way key on GPIO 3 to 7, then the power chip's inputs, the only ones with a function: the power
-    /// key, the charger, a headset and its button, the SIM card out of its holder.
+    /// key, the charger, a headset and its button, the SIM card out of its holder, the USB cable.
     #[test]
     fn the_set_s_shape() {
         let keys = KEYPAD_RH51.keys;
-        assert_eq!(keys.len(), 29);
+        assert_eq!(keys.len(), 30);
         for (i, k) in keys.iter().enumerate() {
             assert!(keys[..i].iter().all(|o| o.name != k.name), "{} twice", k.name);
             assert_eq!(k.wires.len(), 1, "{}", k.name);
@@ -260,6 +270,8 @@ mod tests {
             let (i, k) = KEYPAD_RH51.with(function).expect("a key with the function");
             assert_eq!((i, k.name, k.wires[0].1), (at, name, KeyWire::Pmic(input)));
         }
-        assert_eq!(keys.iter().filter(|k| !k.functions.is_empty()).count(), 5);
+        let (i, k) = KEYPAD_RH51.with(KeyFunction::UsbCable).expect("the cable's key");
+        assert_eq!((i, k.name, k.wires[0].1), (29, "usb", KeyWire::UsbCable));
+        assert_eq!(keys.iter().filter(|k| !k.functions.is_empty()).count(), 6);
     }
 }

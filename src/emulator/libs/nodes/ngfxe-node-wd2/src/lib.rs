@@ -91,6 +91,7 @@ mod room;
 mod second;
 pub mod sim;
 mod sounds;
+mod usb;
 mod voice;
 mod wire;
 pub mod wiring;
@@ -112,6 +113,7 @@ pub use ngfxe_subsys_lead3::line::MAKE;
 pub use ngfxe_subsys_lead3::pipe;
 pub use node::Wd2Node;
 pub use radio::MFI_FSM;
+pub use usb::USB_PORT;
 pub use wire::serve;
 pub use xlat_profile::plain_profile;
 

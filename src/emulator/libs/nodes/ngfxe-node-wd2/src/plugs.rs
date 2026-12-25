@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! What a person plugs in: a charger, a headset with its button, the SIM card. Each is an input of the power chip that
-//! a key of the board holds (`crate::keys`), so it moves as that key's edge or as a plug put in, pulled out or turned
-//! about (`Input::Plug`).
+//! What a person plugs in: a charger, a headset with its button, the SIM card, the USB cable. Each is an input of the
+//! power chip or, the cable, of the USB controller that a key of the board holds (`crate::keys`), so it moves as that
+//! key's edge or as a plug put in, pulled out or turned about (`Input::Plug`).
 //!
 //! | Plug | What the node moves |
 //! |---|---|
@@ -10,6 +10,7 @@
 //! | a headset | the accessory line's reading and interrupt, and the button's line |
 //! | its button | the button's reading and interrupt; nothing without a headset |
 //! | the SIM card | the card-detect bit (`UEMStatusR` bit 2) and its interrupt; out of the holder, the card answers nothing |
+//! | the USB cable | its voltage at the USB controller alone (`crate::usb`): nothing of the power chip's, so it charges nothing \[C:doc: Schematics 5.0 sheet A-3: the connector's VBUS leads to D440 and nowhere else\] |
 //!
 //! The readings are the board's levels (`ngfxe_desc::companion::uem`), which the build needs of a board with such a
 //! key. The front panel reads the plugs back from the same parts, beside the rails, the sound, the vibra and the
@@ -100,6 +101,22 @@ impl Plug {
     }
 }
 
+/// The runner's line for the USB cable's move at step count `steps`.
+pub(crate) fn usb_line(held: bool, steps: u64) -> String {
+    format!("USB       step {steps} {}", if held { "in" } else { "out" })
+}
+
+/// Where `how` leaves a cable that is in where `now`; `None` where nothing moves.
+fn cable_level(now: bool, how: PlugHow) -> Option<bool> {
+    let to = match how {
+        PlugHow::Edge(level) => return Some(level),
+        PlugHow::Toggle => !now,
+        PlugHow::In => true,
+        PlugHow::Out => false,
+    };
+    (to != now).then_some(to)
+}
+
 /// The front panel at `now`, the phone `on` or off, its SIM holder at `card`, its mixer `sounding` or silent.
 fn panel(uem: &Uem, pack: &Pack, card: CardSlot, sounding: bool, on: bool, now: u64) -> Panel {
     let v = uem.vibra();
@@ -138,12 +155,18 @@ impl Wd2Node {
     pub(crate) fn panel_now(&self) -> Panel {
         let f = &*self.fab;
         let sounding = f.d.sound.mixer.sounding().0;
-        panel(&f.d.uem, &f.d.pack, f.d.simif.card, sounding, self.powered(), f.cx.now)
+        Panel {
+            usb: f.d.usb.as_deref().map(|u| u.chip.cable()),
+            ..panel(&f.d.uem, &f.d.pack, f.d.simif.card, sounding, self.powered(), f.cx.now)
+        }
     }
 
     /// Plug `id` of the board's set moved as `how` says: unsupported where the key is no plug here, nothing where it
     /// would not move.
     pub(crate) fn plug_input(&mut self, id: u16, how: PlugHow) -> Applied {
+        if self.keys.contains(&(id, KeyLine::UsbCable)) {
+            return self.usb_input(how);
+        }
         let plug = self.keys.iter().find_map(|&(k, l)| match l {
             KeyLine::Plug(p) if k == id && p != Plug::Hook => Some(p),
             _ => None,
@@ -158,6 +181,18 @@ impl Wd2Node {
         self.press(KeyLine::Plug(plug), held);
         Applied::Done {
             line: Some(plug.line(held, self.fab.cx.steps)),
+        }
+    }
+
+    /// The USB cable moved as `how` says.
+    fn usb_input(&mut self, how: PlugHow) -> Applied {
+        let now = self.fab.d.usb.as_deref().is_some_and(|u| u.chip.cable());
+        let Some(held) = cable_level(now, how) else {
+            return Applied::Nothing;
+        };
+        self.press(KeyLine::UsbCable, held);
+        Applied::Done {
+            line: Some(usb_line(held, self.fab.cx.steps)),
         }
     }
 }
@@ -328,6 +363,21 @@ mod tests {
         assert_eq!((panel.powered, panel.tone), (Some(true), Some(Tone { on: true })));
         let off = super::panel(&p.uem, &p.pack, p.simif.card, true, false, p.cx.now);
         assert_eq!((off.powered, off.tone), (Some(false), Some(Tone { on: false })));
+    }
+
+    /// The USB cable put in and taken out against where it is.
+    #[test]
+    fn a_cable_in_is_not_put_in_again() {
+        assert_eq!(cable_level(false, PlugHow::In), Some(true));
+        assert_eq!(cable_level(true, PlugHow::In), None);
+        assert_eq!(cable_level(false, PlugHow::Out), None);
+        assert_eq!(cable_level(true, PlugHow::Toggle), Some(false));
+        assert_eq!(
+            cable_level(true, PlugHow::Edge(true)),
+            Some(true),
+            "a script's edge as given"
+        );
+        assert_eq!(usb_line(true, 7), "USB       step 7 in");
     }
 
     /// The runner's lines, in every node's words.

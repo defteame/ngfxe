@@ -131,6 +131,8 @@ enum Sec {
     BluetoothUart,
     LPort,
     LVoice,
+    Usb,
+    UsbPort,
     Uif,
     Codec,
     Audio,
@@ -327,6 +329,11 @@ impl Wd2Node {
                 &ngfxe_part_wireless::bluecore2::SECTION,
             );
             add(Sec::LPort, Place::ONLY, &ngfxe_ip_upp::accif::lport::LPORT_SECTION);
+        }
+        // the USB controller and its connector where the board has them (crate::usb)
+        if self.fab.d.usb.is_some() {
+            add(Sec::Usb, Place::ONLY, &ngfxe_part_usb::isp1182::SECTION);
+            add(Sec::UsbPort, Place::ONLY, &ngfxe_part_usb::port::SECTION);
         }
         add(Sec::Uif, Place::ONLY, &ngfxe_ip_upp::uif::SECTION);
         // the codec interface in LLE mode, where UIF's latches don't answer its registers (crate::codec)
@@ -863,6 +870,16 @@ impl Node for Wd2Node {
                     b.port.visit(v);
                 }
             }
+            Sec::Usb => {
+                if let Some(u) = f.d.usb.as_deref_mut() {
+                    u.chip.visit(v);
+                }
+            }
+            Sec::UsbPort => {
+                if let Some(u) = f.d.usb.as_deref_mut() {
+                    u.port.visit(v);
+                }
+            }
             Sec::Uif => f.d.uif.visit(v),
             Sec::Codec => f.d.sound.codec.visit(v),
             Sec::Audio => f.d.sound.mixer.visit(v),
@@ -1179,8 +1196,8 @@ const MIC: &str = "mic";
 /// ([`crate::keys`]) and what is plugged in, with the rest of the front panel (`crate::plugs`); its sound, the mixer's
 /// only stream, and the microphone into the codec interface ([`crate::codec`]) with its built-in sample (`crate::sounds`);
 /// the NOR banks end to end, its one medium ([`crate::MEDIA`]), and a card in the slot; what is on the SIM card in the
-/// holder ([`crate::sim`]); the FBUS cable's host port, ACCIF's UART ([`crate::FBUS_PORT`]); the trace window's line in
-/// the report at the build.
+/// holder ([`crate::sim`]); the FBUS cable's host port, ACCIF's UART ([`crate::FBUS_PORT`]), and the USB cable's where
+/// the board has a controller ([`crate::USB_PORT`]); the trace window's line in the report at the build.
 impl PhoneIo for Wd2Node {
     fn app_speed_switches(&self) -> &'static [&'static str] {
         // a node whose DSP can have no core of its own has the others
@@ -1449,12 +1466,17 @@ impl PhoneIo for Wd2Node {
 
     /// The FBUS cable's UART (ACCIF's F-UART, port 0), as the UPP and TIKU nodes declare it: the factory's steps and a
     /// PC's tools talk to the cellular software through it. Then the infrared's, on a board with a transceiver
-    /// ([`crate::IR_PORT`]), and the air of the Bluetooth module where the board fits one ([`crate::BT_PORT`]): the
-    /// frames of `ngfxe_bluetooth::air`.
+    /// ([`crate::IR_PORT`]), the air of the Bluetooth module where the board fits one ([`crate::BT_PORT`]): the
+    /// frames of `ngfxe_bluetooth::air`; and the USB connector's, where the board has a controller
+    /// ([`crate::USB_PORT`]).
     fn host_ports(&self, out: &mut Vec<HostPort>) {
         out.extend((0..).map_while(|k| self.port_name(k)).map(|name| HostPort {
             name,
-            kind: PortKind::Uart,
+            kind: if name == crate::USB_PORT {
+                PortKind::Usb
+            } else {
+                PortKind::Uart
+            },
         }));
     }
 
@@ -1464,6 +1486,7 @@ impl PhoneIo for Wd2Node {
         match name {
             Some(crate::FBUS_PORT) => f.d.accif.host_send(bytes),
             Some(crate::IR_PORT) => f.d.accif.ir_host_send(f.cx.now, bytes),
+            Some(crate::USB_PORT) => f.d.usb.as_deref_mut().map_or(0, |u| u.port.offer(bytes)),
             Some(_) => f.d.controller_mut().map_or(0, |c| c.air_in(bytes)),
             None => 0,
         }
@@ -1475,6 +1498,7 @@ impl PhoneIo for Wd2Node {
         match name {
             Some(crate::FBUS_PORT) => d.accif.host_recv(out),
             Some(crate::IR_PORT) => d.accif.ir_host_recv(out),
+            Some(crate::USB_PORT) => d.usb.as_deref_mut().map_or(0, |u| u.port.collect(out)),
             Some(_) => d.controller_mut().map_or(0, |c| c.air_out(out)),
             None => 0,
         }
@@ -1486,7 +1510,7 @@ impl PhoneIo for Wd2Node {
         match self.port_name(port) {
             Some(crate::FBUS_PORT) => d.accif.host_pending(),
             Some(crate::IR_PORT) => d.accif.ir_host_pending(),
-            Some(_) if d.controller().is_some_and(ngfxe_part_wireless::Controller::air_waits) => AIR_WAITS,
+            Some(crate::BT_PORT) if d.controller().is_some_and(ngfxe_part_wireless::Controller::air_waits) => AIR_WAITS,
             _ => 0,
         }
     }
@@ -1522,6 +1546,16 @@ impl PhoneIo for Wd2Node {
             ReportAsk::Run { .. } => {
                 out.push(ReportSection::of("panel", self.panel_lines()));
                 out.push(ReportSection::of("accif", self.accif_lines()));
+                if let Some(u) = self.fab.d.usb.as_deref()
+                    && u.port.n_transactions != 0
+                {
+                    let line = format!(
+                        "usb       {} transaction(s); {} packet(s) taken, {} sent; {} command(s) with no model, {} \
+                         frame(s) of the PC's refused",
+                        u.port.n_transactions, u.chip.n_in, u.chip.n_out, u.chip.n_unmodelled, u.port.n_refused
+                    );
+                    out.push(ReportSection::of("usb", alloc::vec![line]));
+                }
                 if let Some(card) = self.fab.d.slot.card.as_ref() {
                     let line = format!(
                         "card      {} command(s), {} unanswered; {} sector(s) read, {} written; {} time-out(s)",
@@ -1602,14 +1636,15 @@ impl GuestPeek for CorePeek<'_> {
 }
 
 impl Wd2Node {
-    /// The name of the host port `port`: the FBUS cable's, then the infrared's and the Bluetooth module's air, each where
-    /// the board fits it.
+    /// The name of the host port `port`: the FBUS cable's, then the infrared's, the Bluetooth module's air and the USB
+    /// connector's, each where the board fits it.
     fn port_name(&self, port: usize) -> Option<&'static str> {
         let d = &self.fab.d;
         let fitted = [
             Some(crate::FBUS_PORT),
             d.ir.is_some().then_some(crate::IR_PORT),
             d.controller().is_some().then_some(crate::BT_PORT),
+            d.usb.is_some().then_some(crate::USB_PORT),
         ];
         fitted.into_iter().flatten().nth(port)
     }

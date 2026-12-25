@@ -3881,6 +3881,7 @@ dependencies = [
  "ngfxe-part-rf",
  "ngfxe-part-sim",
  "ngfxe-part-trace",
+ "ngfxe-part-usb",
  "ngfxe-part-wireless",
  "ngfxe-parts",
  "ngfxe-pmic-uem",

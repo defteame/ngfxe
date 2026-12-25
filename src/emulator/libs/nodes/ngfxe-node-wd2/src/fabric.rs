@@ -615,6 +615,10 @@ impl Fab {
         if self.d.bluetooth_uart.is_some() {
             self.bluetooth_uart_tick(now);
         }
+        // the USB controller and its bus, where the board has one (crate::usb)
+        if self.d.usb.is_some() {
+            self.usb_tick(now);
+        }
         self.d
             .uif
             .tick(&mut self.cx.fx, now, None::<&mut ngfxe_ip_upp::uif::NoCamera>);
@@ -717,6 +721,9 @@ impl Fab {
         }
         if let Some(b) = d.bluetooth_uart.as_deref() {
             due = due.min(b.due());
+        }
+        if let Some(u) = d.usb.as_deref() {
+            due = due.min(u.due());
         }
         due.min(self.cx.sched.next())
     }

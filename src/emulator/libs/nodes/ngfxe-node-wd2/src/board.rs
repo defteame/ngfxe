@@ -313,7 +313,7 @@ mod tests {
             assert_eq!(four.slot_offset(base + 8 * MIB), None);
         }
         let cs3 = crate::map::blocks_for(&three).find(|b| b.name == "USB").unwrap();
-        assert_eq!(answer(&cs3), Answer::CatchAll);
+        assert_eq!(answer(&cs3), Answer::Usb);
         assert_eq!(three.slot_offset(0x0600_0000), None);
     }
 

@@ -134,9 +134,9 @@
   {
     "product": "RH-51",
     "title": "Nokia 7610",
-    "names": ["lsk","menu","rsk","edit","*","#","clear","1","2","3","0","4","5","6","send","7","8","9","end","up","right","down","left","select","power","charger","headset","hook","simout"],
-    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
-    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "names": ["lsk","menu","rsk","edit","*","#","clear","1","2","3","0","4","5","6","send","7","8","9","end","up","right","down","left","select","power","charger","headset","hook","simout","usb"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"],["usb_cable"]],
     "nav": "pad",
     "lcd_w": 176,
     "lcd_h": 208

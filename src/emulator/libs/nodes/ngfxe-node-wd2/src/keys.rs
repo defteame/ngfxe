@@ -12,6 +12,7 @@
 //! | `KeyWire::Pin { bank: 1, line }` | a GenIO input on the PUP, also low pressed. The firmware routes its edges through the CTSI |
 //! | `KeyWire::Pmic(Pwronx)` | the power chip's power key |
 //! | `KeyWire::Pmic` of the others | the power chip's inputs for the charger, a headset and its button, and the SIM card (`crate::plugs`) |
+//! | `KeyWire::UsbCable` | the cable's voltage at the USB controller (`crate::usb`), a plug as well |
 //!
 //! The driver's scan \[C:fw\]: at rest it drives every column low (port 0's lines 0–4 and its sixth column, GPIO 18, as
 //! outputs) and senses the rows (port 1's lines 0–5, inputs with the UIF's pull-ups), so a press pulls its row low
@@ -115,6 +116,8 @@ pub(crate) enum KeyLine {
     },
     /// A PUP input with its edge routed by the chip's GenIO selectors.
     Genio { line: u8 },
+    /// The USB cable: in while its key is held.
+    UsbCable,
 }
 
 /// The keys whose column is a GPIO line: their wiring, and which are held (the `keys` section).
@@ -216,12 +219,7 @@ pub(crate) fn keys(n: &ResolvedNode) -> Result<BoardKeys, NodeRefusal> {
             KeyWire::Pmic(PmicInput::Headset) => KeyLine::Plug(Plug::Headset),
             KeyWire::Pmic(PmicInput::Hook) => KeyLine::Plug(Plug::Hook),
             KeyWire::Pmic(PmicInput::SimOut) => KeyLine::Plug(Plug::SimOut),
-            KeyWire::UsbCable => {
-                return Err(refuse(
-                    key,
-                    String::from("is a USB cable, and the node has no USB controller"),
-                ));
-            }
+            KeyWire::UsbCable => KeyLine::UsbCable,
             KeyWire::Line { port, bit } => {
                 return Err(refuse(
                     key,
@@ -317,6 +315,12 @@ impl Wd2Node {
             }
             KeyLine::Pin { line } => f.d.gpio.drive(u32::from(line), Some(!down)),
             KeyLine::Genio { line } => f.d.pup.drive(u32::from(line), !down, &mut f.cx.fx),
+            KeyLine::UsbCable => {
+                let d = &mut *f.d;
+                if let Some(u) = d.usb.as_deref_mut() {
+                    u.cable(down, f.cx.now, &mut d.pup, &mut f.cx.fx);
+                }
+            }
         }
         let d = &mut *f.d;
         join(&d.cols, &d.pins, &mut d.gpio, &mut d.uif, &mut f.cx.fx);
@@ -378,6 +382,7 @@ fn edge_line(line: KeyLine, cols: &[(u8, u8)], down: bool, steps: u64) -> String
         },
         KeyLine::Pin { line } => format!("KEY       step {steps} GPIO{line} {how}"),
         KeyLine::Genio { line } => format!("KEY       step {steps} GenIO{line} {how}"),
+        KeyLine::UsbCable => crate::plugs::usb_line(down, steps),
     }
 }
 
@@ -526,6 +531,7 @@ mod tests {
             key("headset", KeyWire::Pmic(PmicInput::Headset)),
             key("hook", KeyWire::Pmic(PmicInput::Hook)),
             key("simout", KeyWire::Pmic(PmicInput::SimOut)),
+            key("usb", KeyWire::UsbCable),
         ]);
         let BoardKeys { keys, cols } = keys(&n).expect("the wires");
         assert_eq!(
@@ -539,6 +545,7 @@ mod tests {
                 (5, KeyLine::Plug(Plug::Headset)),
                 (6, KeyLine::Plug(Plug::Hook)),
                 (7, KeyLine::Plug(Plug::SimOut)),
+                (8, KeyLine::UsbCable),
             ]
         );
         assert_eq!(cols, [(18, 5)]);

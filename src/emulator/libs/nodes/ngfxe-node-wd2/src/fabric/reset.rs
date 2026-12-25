@@ -12,6 +12,7 @@
 //! | the power chip | runs on, its clock and its watchdog too | its power-up sequence's (`ngfxe_pmic_uem`), its clock running on |
 //! | the panel, the camera module, the current gauge, the Bluetooth module, the RF die | run on; the camera's enable is a GPIO's, so it falls | at power-on |
 //! | the memory card, the SIM card | their supplies follow the lines that switch them | off |
+//! | the USB controller | its reset input is a GenIO's, so it is held in reset | held in reset, the cable's voltage as it is |
 //! | the keys held, what is plugged in, the network | as they are | as they are |
 //!
 //! The boot tells the two apart by `CTSIARR`: with a bit of 3:1 set it goes on at once, without one it looks for what
@@ -206,6 +207,9 @@ impl Fab {
             if let Some(c) = d.camera.as_deref_mut() {
                 c.follow(&mut d.pup, fx);
             }
+            if let Some(u) = d.usb.as_deref_mut() {
+                u.follow(&mut d.pup, fx);
+            }
             d.camera_line(fx);
             crate::keys::join(&d.cols, &d.pins, &mut d.gpio, &mut d.uif, fx);
         }
@@ -230,6 +234,9 @@ impl Fab {
         }
         if let Some(c) = d.slot.card.as_mut() {
             c.supply(false);
+        }
+        if let Some(u) = d.usb.as_deref_mut() {
+            u.chip.set_reset_n(false);
         }
         d.sound.reset(self.cx.now);
     }

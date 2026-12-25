@@ -48,6 +48,9 @@ pub const AMPLIFIER_MODEL: &str = "amplifier";
 /// The Bluetooth chip on the accessory interface's third port (`ngfxe-part-wireless`'s BlueCore2).
 pub const BLUETOOTH_UART_MODEL: &str = ngfxe_part_wireless::bluecore2::MODEL_KEY;
 
+/// The USB device controller on the flash bus (`ngfxe-part-usb`'s ISP1182).
+pub const USB_MODEL: &str = ngfxe_part_usb::isp1182::MODEL_KEY;
+
 /// The RF dies on the serial bus driven by the DSP.
 pub const RF_MODELS: &[&str] = &[ngfxe_part_rf::helgo::MODEL_KEY, ngfxe_part_rf::mjoelner::MODEL_KEY];
 
@@ -57,13 +60,19 @@ pub fn has_revision(id: &str) -> bool {
     REVISIONS.contains(&id)
 }
 
-/// The part models the family's boards name: the power chip's, the gauge's, the Bluetooth modules', the loudspeaker
-/// amplifier's, the RF die's and the display port's panels ([`crate::panel`]).
+/// The part models the family's boards name: the power chip's, the gauge's, the Bluetooth modules', the USB
+/// controller's, the loudspeaker amplifier's, the RF die's and the display port's panels ([`crate::panel`]).
 pub fn model_keys() -> impl Iterator<Item = &'static str> {
     COMPANION_MODELS
         .iter()
         .copied()
-        .chain([GAUGE_MODEL, BLUETOOTH_MODEL, BLUETOOTH_UART_MODEL, AMPLIFIER_MODEL])
+        .chain([
+            GAUGE_MODEL,
+            BLUETOOTH_MODEL,
+            BLUETOOTH_UART_MODEL,
+            USB_MODEL,
+            AMPLIFIER_MODEL,
+        ])
         .chain(RF_MODELS.iter().copied())
         .chain(DCS16_PANELS.iter().map(|p| p.name))
 }
@@ -81,7 +90,7 @@ mod tests {
         for key in RF_MODELS {
             assert_eq!(ngfxe_part_rf::RfDie::of(key, 0).unwrap().model_key(), *key);
         }
-        assert_eq!(model_keys().count(), 10);
+        assert_eq!(model_keys().count(), 11);
         assert!(has_revision("upp-wd2-v3.2e") && !has_revision("upp-wd2-v3.2"));
     }
 

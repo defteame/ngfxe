@@ -2,15 +2,16 @@
 
 //! The 7610's connectors ([`CONNECTORS_RH51`]): the charging jack, the Pop-Port and the SIM holder, each with its lines
 //! on the board's node and what it takes. The ids are the ones every phone's connectors and accessories have
-//! (`charger-jack`, `pop-port`, `sim`; `charger`, `headset`, `sim-card`), so a script, a replay log and the apps name
-//! them alike.
+//! (`charger-jack`, `pop-port`, `sim`; `charger`, `headset`, `sim-card`, `usb-cable`), so a script, a replay log and
+//! the apps name them alike.
 //!
-//! The three accessories are each one input of the UEME, held by the plug key of that function ([`super::keypad`]).
+//! The first three accessories are each one input of the UEME, the USB cable the supply and data lines of the USB
+//! controller, each held by the plug key of its function ([`super::keypad`]). The cable does not charge this phone: its
+//! voltage goes to the USB controller and nowhere else, and the pin a charger feeds is another.
 //!
 //! Not offered: accessories that identify themselves, which this phone cannot talk to (its Pop-Port is the reduced
 //! one, with no ACI module behind its accessory line), and the camera's flash, which shares the headset's button line.
-//! Not written: the Pop-Port's USB lines, which end in the USB device controller, a part with no model. FBUS is on the
-//! board's test pads, not on this Pop-Port.
+//! FBUS is on the board's test pads, not on this Pop-Port.
 
 use ngfxe_desc::companion::uem::UemPin;
 use ngfxe_desc::{
@@ -50,6 +51,33 @@ static HEADSET: Accessory = Accessory {
         "doc:rh51/Iss3/07-rh51-sysmod p. 6 (monaural headsets on the Pop-Port, which cannot communicate with an ACI \
          accessory); survey:boards (an accessory that does not identify itself pulls the line to about 0 V)",
     ),
+};
+
+/// Where the Pop-Port's USB lines go.
+const USB: Ev = Ev::c(
+    "doc:rh51/Schematics 5.0 sheet A-3 (X132's pin 5, VBUS, through L440 and R446, 33 Ohm, to the VBUS pin of the USB \
+     controller D440, with R452, 220 kOhm, to ground, and to nothing else; its pins 6 and 7, D+ and D-, through R451 to \
+     DP and DM); doc:rh51/Iss3/07-rh51-sysmod p. 14 (full speed)",
+);
+
+/// A line to the node's USB controller.
+const fn usb(line: &'static str) -> ConnectorPoint {
+    ConnectorPoint {
+        line,
+        node: "wd2",
+        at: PointAt::Usb,
+        ev: USB,
+    }
+}
+
+/// A USB cable to a PC: its voltage and its two data lines on the USB controller. It pulls no other line of the
+/// Pop-Port, as the phone has no way to ask a cable for its name.
+static USB_CABLE: Accessory = Accessory {
+    id: "usb-cable",
+    title: "USB cable",
+    kind: AccessoryKind::Pin(KeyFunction::UsbCable),
+    drawn_lights: &[],
+    ev: USB,
 };
 
 /// The SIM card in its holder: the `simout` key released.
@@ -108,8 +136,11 @@ pub static CONNECTORS_RH51: [Connector; 3] = [
                     )
                 )),
             ),
+            usb("VBUS"),
+            usb("D+"),
+            usb("D-"),
         ],
-        options: &[&HEADSET],
+        options: &[&HEADSET, &USB_CABLE],
         default: None,
         ev: Ev::c(
             "doc:rh51/Iss3/02-rh51-partslist p. 27 (X132 'SM SYSTEM CONNECTOR 14POL', 5460061); doc:rh51/Schematics 5.0 \

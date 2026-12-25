@@ -608,6 +608,48 @@ fn bluetooth_uart(pins: Pins) -> Box<UartBluetooth> {
     Box::new(UartBluetooth::new(pins, ngfxe_part_wireless::bluecore2::VERSION_TJA4))
 }
 
+/// The USB controller on the flash bus with its pins, where the board fits one ([`crate::usb`]).
+fn usb(n: &ResolvedNode) -> Result<Option<Box<crate::usb::Usb>>, NodeRefusal> {
+    let mut found = None;
+    for part in n.node.parts.iter().copied() {
+        for a in part.attach {
+            let Attach::Wd2(Wd2Point::FlashUsb {
+                base,
+                interrupt,
+                reset,
+                suspend,
+                wakeup,
+                vbus,
+            }) = a
+            else {
+                continue;
+            };
+            if matches!(part.fit, Fitment::NotFitted) {
+                continue;
+            }
+            let Some(PartRef::UsbController(chip)) = part.fit.default_part() else {
+                return Err(err("the USB connection on the flash bus needs a fitted USB controller"));
+            };
+            let model = need(&chip.model, "the USB controller's model")?;
+            if model.0 != crate::capabilities::USB_MODEL {
+                return Err(err(format!("no USB controller model {:?} in this build", model.0)));
+            }
+            let base = need(base, "the USB controller's base")?;
+            let row = BLOCKS.iter().find(|b| answer(b) == Answer::Usb).and_then(|b| b.span());
+            if row.is_none_or(|r| r.base != base) {
+                return Err(err(format!(
+                    "the USB controller at 0x{base:08X}, where the node's table has no place for one"
+                )));
+            }
+            let pins = crate::usb::Pins::of([interrupt, reset, suspend, wakeup, vbus])?;
+            if found.replace(Box::new(crate::usb::Usb::new(pins))).is_some() {
+                return Err(err("two USB controllers attach to the flash bus"));
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// An LP3928 with separate GenIO enables where the board fits one. Otherwise the socket's supply stays on GPIO 1.
 pub(crate) fn card_interface(n: &ResolvedNode) -> Result<Option<crate::card::Lp3928>, NodeRefusal> {
     let mut found = None;
@@ -843,6 +885,17 @@ fn dsp_side(
     ))))
 }
 
+/// The CTSI, with its DSP half (its DSP-side masks and requests) in LLE mode (in a frame of its own: the model is large).
+#[inline(never)]
+fn ctsi(now: u64) -> Result<Box<Ctsi>, NodeRefusal> {
+    let mut c =
+        Box::new(Ctsi::build(&wiring::ctsi(TIME_BASE.step_hz()), now).map_err(|_| err("the CTSI's clock is refused"))?);
+    if lle::DSP_LLE {
+        c.attach_dsp_half(crate::masters::DSP);
+    }
+    Ok(c)
+}
+
 /// The local port's map of the DMA of the die's one DSP, as the descriptor gives it.
 fn dma_map(n: &ResolvedNode) -> Result<LocalMap, NodeRefusal> {
     let d = n
@@ -882,8 +935,7 @@ fn devs(
     let api_ram = stores.add_zeroed("api-ram", api_ram(n)?.bytes as usize);
     let pll = |cfg| Pll::new(cfg).map_err(|_| err("a PLL settles in zero ticks"));
     let accpll = pll(&wiring::ACCPLL)?;
-    // LLE mode: DSPPLL's DSP side, its rate the DSP's clock; DSPMIF's DSP side, its accesses the DSP's own; the CTSI's
-    // DSP half (its DSP-side masks and requests)
+    // LLE mode: DSPPLL's DSP side, its rate the DSP's clock; DSPMIF's DSP side, its accesses the DSP's own
     let dsppll = if lle::DSP_LLE {
         let cfg = PllLleConfig {
             dsp: crate::masters::DSP,
@@ -910,12 +962,7 @@ fn devs(
     } else {
         DspMif::new(&mif)
     };
-    let mut ctsi = Box::new(
-        Ctsi::build(&wiring::ctsi(TIME_BASE.step_hz()), cx.now).map_err(|_| err("the CTSI's clock is refused"))?,
-    );
-    if lle::DSP_LLE {
-        ctsi.attach_dsp_half(crate::masters::DSP);
-    }
+    let ctsi = ctsi(cx.now)?;
     // the microphone: a `--mic` file, else the built-in sample or silence (`crate::codec`)
     let mut mic = ngfxe_part_audio::Mic::default();
     if let Some((pcm, rate)) = &o.mic {
@@ -935,6 +982,11 @@ fn devs(
         pup.wire_lines(wiring::GENIO_LINES);
         pup.wire_low_edges();
         b.power_on(&mut pup);
+    }
+    let usb = usb(n)?;
+    if let Some(u) = usb.as_deref() {
+        pup.wire_lines(wiring::GENIO_LINES);
+        u.rest(&mut pup);
     }
     let mut d = Box::new(Devs {
         nor,
@@ -970,6 +1022,7 @@ fn devs(
         gauge_irq,
         bluetooth,
         bluetooth_uart,
+        usb,
         lights: Lights::of(n)?,
         sdma: Box::default(),
         dif: Dif::new(),
@@ -1344,6 +1397,9 @@ impl Wd2Builder {
         }
         // the board's keys on the node (crate::keys), every one released
         let crate::keys::BoardKeys { keys, cols } = crate::keys::keys(node)?;
+        if n.fab.d.usb.is_none() && keys.iter().any(|&(_, l)| l == crate::keys::KeyLine::UsbCable) {
+            return Err(err("a key holds the USB cable, and the board has no USB controller"));
+        }
         n.fab.d.pins = keys
             .iter()
             .filter_map(|&(_, l)| match l {

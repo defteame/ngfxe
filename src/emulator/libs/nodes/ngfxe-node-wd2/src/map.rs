@@ -277,8 +277,8 @@ pub const BLOCKS: &[Block] = &[
         NameBasis::Wd2,
         W8,
         &[("eusbcc.dll", 145), ("eusbc_ts.ldd", 4)],
-        "the USB device controller on chip select 3 (the parts list's D440): a data port with A0 low at the base and a \
-         command port with A0 high at 0x06020000, byte accesses only; its row maps 256 KiB",
+        "the USB device controller on chip select 3 (the parts list's D440, an ISP1182): its data port at the base and \
+         its command port at 0x06020000, A0 on address line 16, byte accesses only; its row maps 256 KiB",
         BOOT_MAP,
     ),
     row(
@@ -837,30 +837,8 @@ pub struct Unnamed {
     pub name: Fact<&'static str>,
 }
 
-/// The four registers code reaches that neither TIKU's rows nor the UPP's name \[U\].
-pub const UNNAMED: [Unnamed; 4] = [
-    Unnamed {
-        at: 0x0600_0000,
-        block: "USB",
-        widths: W8,
-        reach: &[("eusbcc.dll", 136), ("eusbc_ts.ldd", 2)],
-        used: Fact::c(
-            "read and written with bytes: the data port",
-            census!("(69 reads and 69 writes at the chip's A0-low port) [C:fw]"),
-        ),
-        name: Fact::Unknown("the controller's own port names are not read: no datasheet of the part is read"),
-    },
-    Unnamed {
-        at: 0x0602_0000,
-        block: "USB",
-        widths: W8,
-        reach: &[("eusbcc.dll", 9), ("eusbc_ts.ldd", 2)],
-        used: Fact::c(
-            "written with bytes: the command port",
-            census!("(writes only at the chip's A0-high port, A0 on address line 16) [C:fw]"),
-        ),
-        name: Fact::Unknown("the controller's own port names are not read: no datasheet of the part is read"),
-    },
+/// The two registers code reaches that neither TIKU's rows nor the UPP's name \[U\].
+pub const UNNAMED: [Unnamed; 2] = [
     Unnamed {
         at: 0x0C14_F018,
         block: "TESTIF",

@@ -47,6 +47,8 @@ ngfxe-part-display = { workspace = true }
 ngfxe-part-camera = { workspace = true }
 # the Bluetooth module on the CBUS (`bluetooth`)
 ngfxe-part-wireless = { workspace = true }
+# the USB device controller on the flash bus and the port its cable ends at (`usb`)
+ngfxe-part-usb = { workspace = true }
 # the firmware's trace window on its chip select (`wiring::TRACE`)
 ngfxe-part-trace = { workspace = true }
 # the DSP: a Lead3 agent over the node's bus, its views and the subsystem's generic bus (`dsp_views`, `dsp_bus`, `dsp`)
