@@ -52,7 +52,7 @@ use crate::{GATEWAY, Network, Text, dns, gate, http, tcp, wsp, wtp};
 
 /// The requests and answers, in the framework's types, which a node and the session pass on to the host.
 pub use ngfxe_emu_core::internet::{
-    Answer, Ask, Failure, Method, Outcome, PAGE_MAX, Request, SYMBIAN_FILE_MAX, file_max,
+    Answer, Ask, Failure, Method, Outcome, PAGE_MAX, Request, SYMBIAN_FILE_MAX, file_max, type_of_name,
 };
 
 /// Requests waiting at once, at most \[S\]; past it a new one is refused at once ([`Port::n_busy`]).

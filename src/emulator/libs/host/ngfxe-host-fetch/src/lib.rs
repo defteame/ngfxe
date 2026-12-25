@@ -189,33 +189,10 @@ fn canned_key(url: &str) -> Option<String> {
     Some(format!("{host}{path}"))
 }
 
-/// The content type a canned file's extension names: a Java app's descriptor and archive as a site serves them (MIDP
-/// 2.0's OTA types), a tone's, a film's and a protected message's (OMA DRM 1.0) as a phone takes them for its Gallery.
+/// The content type a canned file is served with: its extension's (`ngfxe_emu_proto::internet::type_of_name`).
 #[must_use]
 pub fn content_type_of(name: &str) -> &'static str {
-    let ext = name.rsplit_once('.').map_or("", |(_, e)| e).to_ascii_lowercase();
-    match ext.as_str() {
-        "wml" => "text/vnd.wap.wml",
-        "wmlc" => "application/vnd.wap.wmlc",
-        "xhtml" => "application/vnd.wap.xhtml+xml",
-        "html" | "htm" => "text/html",
-        "txt" => "text/plain",
-        "vcf" => "text/x-vcard",
-        "vcs" => "text/x-vcalendar",
-        "nth" => "application/vnd.nok-s40theme",
-        "sis" => "application/vnd.symbian.install",
-        "gif" => "image/gif",
-        "jpg" | "jpeg" => "image/jpeg",
-        "png" => "image/png",
-        "wbmp" => "image/vnd.wap.wbmp",
-        "jad" => "text/vnd.sun.j2me.app-descriptor",
-        "jar" => "application/java-archive",
-        "mid" => "audio/midi",
-        "amr" => "audio/amr",
-        "3gp" => "video/3gpp",
-        "dm" => "application/vnd.oma.drm.message",
-        _ => "application/octet-stream",
-    }
+    ngfxe_emu_proto::internet::type_of_name(name).unwrap_or("application/octet-stream")
 }
 
 impl Canned {

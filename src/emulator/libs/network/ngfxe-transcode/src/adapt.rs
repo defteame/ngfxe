@@ -266,7 +266,7 @@ pub fn for_phone(up: &Upstream<'_>, n: u16, p: &Profile) -> Answer {
             let text = charset::decode(&body, cs.as_deref());
             paged(p, text_doc(&text, up.url), up.url, n, up.status)
         }
-        t if !handed_off(t) && (t.starts_with("image/") || image::sniff(&body).is_some()) => {
+        t if !handed_off(t) && (t.starts_with("image/") || is_picture(&body)) => {
             match image::adapt(&body, &p.pictures) {
                 Some(o) => {
                     let what = if o.passed {
@@ -287,6 +287,12 @@ pub fn for_phone(up: &Upstream<'_>, n: u16, p: &Profile) -> Answer {
             notice(p, 415, "Cannot show", &["The phone cannot show this:", &what], None)
         }
     }
+}
+
+/// Whether `body`, of a type that is no picture's, is one all the same. A WBMP begins with two zero octets, as many a
+/// file does (a 3GP film's first box), so it needs its type.
+fn is_picture(body: &[u8]) -> bool {
+    image::sniff(body).is_some_and(|(f, ..)| f != Format::Wbmp)
 }
 
 /// A file for the phone, passed as the site served it, or past [`Profile::file_max`] a page that says so. The page
@@ -648,6 +654,12 @@ mod tests {
         assert_eq!(for_phone(&bmp, 0, &names).what, "passed");
         let broken = up("image/gif", b"no picture");
         assert_eq!(for_phone(&broken, 0, &names).what, "picture refused");
+        // a film's first box, read as a WBMP's head, is no picture
+        let film = up(
+            "application/octet-stream",
+            b"\x00\x00\x00\x18ftyp3gp4\x00\x00\x00\x003gp4isom",
+        );
+        assert_eq!(for_phone(&film, 0, &p).status, 415);
     }
 
     /// A file past what the phone takes is a page that says so, a 200 (an error's page the browser would not show);

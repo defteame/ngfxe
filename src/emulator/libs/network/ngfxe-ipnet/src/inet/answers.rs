@@ -27,6 +27,39 @@ fn over_https(u: &[u8]) -> Option<Vec<u8>> {
     Some(o)
 }
 
+/// The type of the file at `url`, whose site served `body` as `ct`: what its name's extension stands for \[S\], where
+/// the site says nothing of it (no type, `application/octet-stream`). A kind the site does give is kept, whatever the
+/// name says; but a server of the time served all it did not know as `text/plain`, so that one gives way where the name
+/// and the content agree ([`holds`]). The phone chooses its program, its folder and the file's own name by the type
+/// \[C:run: the 6230 05.50 keeps a tone served as `application/octet-stream` as `tune.EXT` and cannot play it\].
+fn told_type<'a>(url: &str, ct: &'a str, body: &[u8]) -> &'a str {
+    let path = url.split(['?', '#']).next().unwrap_or_default();
+    let named = type_of_name(path.rsplit('/').next().unwrap_or_default());
+    let said = ct.split(';').next().unwrap_or_default().trim();
+    match (said.to_ascii_lowercase().as_str(), named) {
+        ("" | "application/octet-stream" | "binary/octet-stream" | "application/x-unknown", Some(t)) => t,
+        ("text/plain", Some(t)) if holds(body, t) => t,
+        _ => ct,
+    }
+}
+
+/// Whether `body`, served as plain text, is a file of type `t` all the same: a Java app's descriptor, a contact card
+/// or a calendar entry by its own words, and any type that isn't text by a control character no text has.
+fn holds(body: &[u8], t: &str) -> bool {
+    let head = &body[..body.len().min(1024)];
+    let head = head.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(head).trim_ascii_start();
+    let line = |of: &[u8]| head.split(|&c| matches!(c, b'\r' | b'\n')).any(|l| l.starts_with(of));
+    match t {
+        "text/vnd.sun.j2me.app-descriptor" => line(b"MIDlet-Name:") || line(b"MIDlet-Jar-URL:"),
+        "text/x-vcard" => head.starts_with(b"BEGIN:VCARD"),
+        "text/x-vcalendar" | "text/calendar" => head.starts_with(b"BEGIN:VCALENDAR"),
+        _ if t.starts_with("text/") => false,
+        _ => head
+            .iter()
+            .any(|&c| c < 0x20 && !matches!(c, b'\t' | b'\n' | b'\r' | 0x0C | 0x1B)),
+    }
+}
+
 /// Whether `a` and `b` name the same resource, ignoring `http`/`https`, the host's case, default ports and an empty
 /// path's `/`.
 pub(super) fn same_resource(a: &[u8], b: &[u8]) -> bool {
@@ -332,12 +365,17 @@ impl Network {
                 }
                 self.inet.learn(asked.as_bytes(), at.as_bytes());
                 let ct = text(content_type);
+                let ct = if profile.is_app() {
+                    &ct
+                } else {
+                    told_type(&at, &ct, body)
+                };
                 let up = if same_resource(asked.as_bytes(), at.as_bytes()) {
                     self.inet.n_pages = self.inet.n_pages.wrapping_add(1);
                     Upstream {
                         url: &at,
                         status: *status,
-                        content_type: &ct,
+                        content_type: ct,
                         encoding: "",
                         location: "",
                         body,

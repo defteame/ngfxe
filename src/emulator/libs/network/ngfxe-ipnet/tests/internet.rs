@@ -115,6 +115,64 @@ Accept-Charset: UTF-8\r\nUser-Agent: {agent}\r\n\r\n"
     assert!(body == long, "the file whole");
 }
 
+/// A file served with a type that says nothing of it reaches the phone with its name's: a film, a tone behind a query. A
+/// type the site gives is kept, whatever the name says; plain text only gives way where the name and the content agree.
+#[test]
+fn a_file_of_no_type_is_told_by_its_name() {
+    const FILM: &[u8] = b"\x00\x00\x00\x18ftyp3gp4";
+    const TONE: &[u8] = b"MThd\x00\x00\x00\x06";
+    const APP: &[u8] = b"MIDlet-1: A, , A\r\nMIDlet-Name: A\r\n";
+    const CARD: &[u8] = b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:A\r\nEND:VCARD\r\n";
+    const ENTRY: &[u8] = b"BEGIN:VCALENDAR\r\nVERSION:1.0\r\nEND:VCALENDAR\r\n";
+    const WORDS: &[u8] = b"About MIDlet-Name: and BEGIN:VCARD";
+    const PAGE: &str = "application/vnd.wap.xhtml+xml";
+    let rows: [(&str, &str, &[u8], &str); 17] = [
+        ("clip.3gp", "application/octet-stream", FILM, "video/3gpp"),
+        ("tune.mid?id=7", "", TONE, "audio/midi"),
+        // plain text: the name and the content agree
+        ("tune.mid", "text/plain", TONE, "audio/midi"),
+        (
+            "a.JAD",
+            "text/plain; charset=utf-8",
+            APP,
+            "text/vnd.sun.j2me.app-descriptor",
+        ),
+        ("a.vcf", "text/plain", CARD, "text/x-vcard"),
+        ("a.vcs", "text/plain", ENTRY, "text/x-vcalendar"),
+        ("a.ics", "text/plain", ENTRY, "text/calendar"),
+        // the name alone
+        ("tune.mid", "text/plain", WORDS, PAGE),
+        ("a.jad", "text/plain", WORDS, PAGE),
+        ("a.vcf", "text/plain", WORDS, PAGE),
+        ("a.vcs", "text/plain", WORDS, PAGE),
+        // the content alone
+        ("a.txt", "text/plain", APP, PAGE),
+        ("b.txt", "text/plain", CARD, PAGE),
+        ("c.txt", "text/plain", ENTRY, PAGE),
+        // a type the site gives
+        ("tune.mid", "audio/x-midi", b"MThd", "audio/x-midi"),
+        ("tune.mid", "video/3gpp", FILM, "video/3gpp"),
+        ("a.jad", "text/html", APP, PAGE),
+    ];
+    for (path, served, body, told) in rows {
+        let (mut n, port) = (net(), 1070);
+        let url = format!("http://example.test/{path}");
+        let get = format!(
+            "GET {url} HTTP/1.1\r\nHost: example.test\r\nAccept: application/vnd.wap.xhtml+xml, text/html\r\n\
+Accept-Charset: UTF-8\r\nUser-Agent: Phone/2.0 Profile/MIDP-1.0\r\n\r\n"
+        );
+        let next = ask_proxy(&mut n, port, get.as_bytes());
+        let _ = segments(&mut n);
+        let id = n.take_requests()[0].id;
+        n.internet_answer(3 * MS, &page(id, &url, served, body));
+        let (head, _) = handset::split(&read_answer(&mut n, port, get.len(), next, 3 * MS));
+        assert!(
+            head.contains(&format!("\r\nContent-Type: {told}")),
+            "{path} served as {served}: {head}"
+        );
+    }
+}
+
 #[test]
 fn a_redirect_to_another_page_is_the_phones_to_follow() {
     let mut n = net();

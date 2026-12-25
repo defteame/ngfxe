@@ -3,7 +3,7 @@
 //! **The internet port's words**: a page's size bound, a request's method, and why the host has no page. A host's fetch
 //! applies the bound (`ngfxe-host-fetch`'s `LIMITS`, which the hosted gateway's client uses too); the machine's gateway
 //! (`ngfxe-ipnet`'s `inet`) applies it where no host does (a canned internet), and its connections' send buffers hold
-//! such a page.
+//! such a page. With them, the content type a file's name stands for ([`type_of_name`]).
 //!
 //! The protocol writes [`Method`] and [`Failure`] by variant index, so a variant is only ever appended.
 
@@ -25,6 +25,49 @@ pub fn file_max(agent: &[u8]) -> Option<usize> {
         .windows(SYMBIAN.len())
         .any(|w| w.eq_ignore_ascii_case(SYMBIAN))
         .then_some(SYMBIAN_FILE_MAX)
+}
+
+/// The content type the extension of the file name (or path) `name` stands for: the pages, the pictures and the files
+/// for a phone's other programs, a Java app's two as MIDP 2.0 says a site serves them.
+#[must_use]
+pub fn type_of_name(name: &str) -> Option<&'static str> {
+    const TYPES: [(&[&str], &str); 30] = [
+        (&["wml"], "text/vnd.wap.wml"),
+        (&["wmlc"], "application/vnd.wap.wmlc"),
+        (&["xhtml"], "application/vnd.wap.xhtml+xml"),
+        (&["html", "htm"], "text/html"),
+        (&["txt"], "text/plain"),
+        (&["gif"], "image/gif"),
+        (&["jpg", "jpeg"], "image/jpeg"),
+        (&["png"], "image/png"),
+        (&["wbmp"], "image/vnd.wap.wbmp"),
+        (&["bmp"], "image/bmp"),
+        (&["mid", "midi"], "audio/midi"),
+        (&["amr"], "audio/amr"),
+        (&["awb"], "audio/amr-wb"),
+        (&["mp3"], "audio/mpeg"),
+        (&["aac"], "audio/aac"),
+        (&["wav"], "audio/wav"),
+        (&["mmf"], "application/vnd.smaf"),
+        (&["3gp"], "video/3gpp"),
+        (&["mp4"], "video/mp4"),
+        (&["rm"], "application/vnd.rn-realmedia"),
+        (&["vcf"], "text/x-vcard"),
+        (&["vcs"], "text/x-vcalendar"),
+        (&["ics"], "text/calendar"),
+        (&["nth"], "application/vnd.nok-s40theme"),
+        (&["dm"], "application/vnd.oma.drm.message"),
+        (&["dcf"], "application/vnd.oma.drm.content"),
+        (&["sis"], "application/vnd.symbian.install"),
+        (&["sisx"], "x-epoc/x-sisx-app"),
+        (&["jad"], "text/vnd.sun.j2me.app-descriptor"),
+        (&["jar"], "application/java-archive"),
+    ];
+    let (_, ext) = name.rsplit_once('.')?;
+    TYPES
+        .iter()
+        .find(|(of, _)| of.iter().any(|e| e.eq_ignore_ascii_case(ext)))
+        .map(|&(_, t)| t)
 }
 
 /// A request's method.

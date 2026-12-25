@@ -6,7 +6,7 @@
 
 use alloc::vec::Vec;
 
-pub use ngfxe_net_vocab::internet::{Failure, Method, PAGE_MAX, SYMBIAN_FILE_MAX, file_max};
+pub use ngfxe_net_vocab::internet::{Failure, Method, PAGE_MAX, SYMBIAN_FILE_MAX, file_max, type_of_name};
 
 /// What the machine asks the host.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
