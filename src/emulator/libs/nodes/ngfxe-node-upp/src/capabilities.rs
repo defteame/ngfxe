@@ -44,6 +44,10 @@ pub const STAND_INS: &[(SocKind, DspInterface)] = &[(SocKind::Upp, DspInterface:
 /// The companion lineage (`ngfxe-pmic-uem`).
 pub const COMPANIONS: &[CompanionLineage] = &[CompanionLineage::Uem];
 
+/// The line whose battery pack it runs as a cell that starts at a given charge (`ngfxe-part-power`'s `Battery`, by
+/// [`UppOptions::battery_permille`](crate::config::UppOptions::battery_permille)).
+pub const BATTERY_CHARGE: &[SocKind] = &[LINE];
+
 /// Whether this crate has a revision row for the die `id`.
 #[must_use]
 pub fn has_revision(id: &str) -> bool {

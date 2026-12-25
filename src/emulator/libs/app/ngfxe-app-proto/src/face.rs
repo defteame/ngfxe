@@ -186,6 +186,9 @@ pub struct FaceAbilities {
     /// It has packet data, so it reaches the internet: its browser, its Java apps, its multimedia messages. One without
     /// has the operator's calls and texts alone, and the app offers no internet for it.
     pub packet_data: bool,
+    /// Its battery can start at a given charge and drain (Configuration's *Charged to*). Otherwise its battery stays
+    /// full.
+    pub battery_charge: bool,
 }
 
 impl Default for FaceAbilities {
@@ -198,6 +201,7 @@ impl Default for FaceAbilities {
             content: true,
             camera: true,
             packet_data: true,
+            battery_charge: true,
         }
     }
 }

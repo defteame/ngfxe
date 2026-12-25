@@ -89,6 +89,13 @@ impl<'r> Union<'r> {
         self.any(|c| c.companions.contains(&l))
     }
 
+    /// Whether a node crate runs the line's battery pack as a cell that starts at a given charge
+    /// ([`Capabilities::battery_charge`]).
+    #[must_use]
+    pub fn battery_charge(&self, s: SocKind) -> bool {
+        self.any(|c| c.battery_charge.contains(&s))
+    }
+
     /// Whether this build has a model for the model key.
     #[must_use]
     pub fn model(&self, key: ModelKey) -> bool {

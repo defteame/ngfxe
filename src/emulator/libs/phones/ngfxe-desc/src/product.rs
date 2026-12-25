@@ -629,6 +629,9 @@ pub struct Capabilities {
     pub stand_ins: &'static [(SocKind, DspInterface)],
     /// The companion lineages its PMIC models cover.
     pub companions: &'static [CompanionLineage],
+    /// The SoC lines whose node crates run the board's battery pack as a cell that starts at a given charge and drains
+    /// (`--battery`). On a line that is missing here the battery stays full.
+    pub battery_charge: &'static [SocKind],
     /// The part models its node crates provide, by key (companion register models, panels, camera accelerators, RF
     /// dies).
     pub models: &'static [ModelKey],
@@ -652,6 +655,7 @@ impl Capabilities {
         dsps: &[],
         stand_ins: &[],
         companions: &[],
+        battery_charge: &[],
         models: &[],
         bands: &[],
         procedures: &[],

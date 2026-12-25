@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the options' short words depend on beyond the options (`SummaryHost`): the host's internet and relay for a new
-// phone (the relay for one with Java apps), the face's push to talk, cover, Pop-Port line, camera, display, buzzer and
-// sensors, and whether this is the desktop app's window.
+// phone (the relay for one with Java apps), the face's push to talk, cover, Pop-Port line, camera, battery, display,
+// buzzer and sensors, and whether this is the desktop app's window.
 
 import { useMemo } from "react";
 
@@ -23,6 +23,7 @@ export function useSummaryHost(face: Face | null): SummaryHost {
   const cover = face?.connectors.some((c) => c.kind === "functional-cover") === true;
   const popPort = face?.connectors.some((c) => c.options.some((a) => a.identified)) === true;
   const camera = face?.abilities.camera !== false;
+  const batteryCharge = face?.abilities.battery_charge !== false;
   const glass = face !== null && glassOf(face) !== null;
   const buzzer = face?.buzzer === true;
   const sensors = face?.sensors;
@@ -34,11 +35,12 @@ export function useSummaryHost(face: Face | null): SummaryHost {
       cover,
       popPort,
       camera,
+      batteryCharge,
       glass,
       buzzer,
       desktop: inDesktop(),
       ...(sensors?.length ? { sensors } : {}),
     }),
-    [internet, relay, ptt, cover, popPort, camera, glass, buzzer, sensors],
+    [internet, relay, ptt, cover, popPort, camera, batteryCharge, glass, buzzer, sensors],
   );
 }

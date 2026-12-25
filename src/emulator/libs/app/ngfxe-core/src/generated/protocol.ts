@@ -2215,7 +2215,12 @@ camera: boolean,
  * It has packet data, so it reaches the internet: its browser, its Java apps, its multimedia messages. One without
  * has the operator's calls and texts alone, and the app offers no internet for it.
  */
-packet_data: boolean, };
+packet_data: boolean,
+/**
+ * Its battery can start at a given charge and drain (Configuration's *Charged to*). Otherwise its battery stays
+ * full.
+ */
+battery_charge: boolean, };
 
 /**
  * An accessory a connector takes: its id, its name, the key that carries it, and the words for it while plugged in.

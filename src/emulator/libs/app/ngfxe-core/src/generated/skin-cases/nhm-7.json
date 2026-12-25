@@ -1338,7 +1338,7 @@
         }
       ],
       "face": {
-        "abilities": {"camera":false,"content":false,"files":false,"html":false,"java":false,"multimedia":false,"packet_data":true},
+        "abilities": {"battery_charge":true,"camera":false,"content":false,"files":false,"html":false,"java":false,"multimedia":false,"packet_data":true},
         "about": "The phone\n  board       nhm7-0801 -- Nokia 8310 (NHM-7), HWID 0801–0802\n  silicon     upp8m-v1.1 -- UPP8M v1.1 (F741987A C05; 4370815)\n  companion   uem-4370805 -- UEM v4.4 TFBGA168 (4370805)\n  firmware    (no identity block)\n  image       synthetic\n",
         "buzzer": true,
         "connectors": [

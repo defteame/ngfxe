@@ -128,6 +128,7 @@ const TOY_CAPABILITIES: Capabilities = Capabilities {
     dsps: &[],
     stand_ins: &[],
     companions: &[CompanionLineage::Uem],
+    battery_charge: &[],
     models: &[ModelKey("uemk-edge")],
     bands: &[],
     procedures: &[],

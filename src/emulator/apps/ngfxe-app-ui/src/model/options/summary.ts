@@ -61,9 +61,10 @@ export function sectionTitle(id: SectionId): string {
 
 /** What the words depend on beyond the options: where the internet goes (null: the host has none), whether the host has
  *  the relay and the phone Java apps to use it, whether the phone has push to talk, which of the cover's and the
- *  Pop-Port's lines it has, whether it has a camera (it does where none says otherwise), whether its display is a
- *  monochrome glass, whether it has a buzzer, the world settings its face lists, and whether it is the desktop app's
- *  window (where a phone that does not say keeps no captured sounds). */
+ *  Pop-Port's lines it has, whether it has a camera (it does where none says otherwise), whether its battery can
+ *  start at a given charge (likewise), whether its display is a monochrome glass, whether it has a buzzer, the world
+ *  settings its face lists, and whether it is the desktop app's window (where a phone that does not say keeps no
+ *  captured sounds). */
 export interface SummaryHost {
   internet: "server" | "computer" | null;
   relay: boolean;
@@ -71,6 +72,7 @@ export interface SummaryHost {
   cover: boolean;
   popPort: boolean;
   camera?: boolean;
+  batteryCharge?: boolean;
   glass: boolean;
   buzzer?: boolean;
   sensors?: readonly FaceSensor[];
@@ -88,6 +90,7 @@ function acting(o: PhoneOptions, host: SummaryHost): PhoneOptions {
   const viaHost = network && o.internet_host && host.internet !== null;
   const sounds = soundsOn(o, host.desktop === true);
   const camera = host.camera === false ? d : o;
+  const battery = host.batteryCharge === false ? d : o;
   return {
     ...o,
     network_name: network ? o.network_name : d.network_name,
@@ -99,7 +102,9 @@ function acting(o: PhoneOptions, host: SummaryHost): PhoneOptions {
     codec: codecValue(o.codec),
     far_end: o.far_end === "number" ? "" : o.far_end,
     pin: o.sim === "pin" ? o.pin : d.pin,
-    battery_percent: o.battery === "cell" ? o.battery_percent : d.battery_percent,
+    // a battery that stays full, whatever was chosen
+    battery: battery.battery,
+    battery_percent: battery.battery === "cell" ? battery.battery_percent : d.battery_percent,
     camera: camera.camera,
     camera_file: camera.camera === "file" ? camera.camera_file : d.camera_file,
     camera_access: camera.camera_access,

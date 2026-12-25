@@ -26,6 +26,9 @@ pub const DSPS: &[DspKind] = &[];
 /// The companion lineage of its PMIC model, `ngfxe-pmic-uem`.
 pub const COMPANIONS: &[CompanionLineage] = &[CompanionLineage::Uem];
 
+/// The lines whose battery pack starts at a given charge: none, its battery stays full.
+pub const BATTERY_CHARGE: &[SocKind] = &[];
+
 /// The UEME v2.0 uses the UEMEK register model. The UEMK v4.4 has no second register bank.
 pub const COMPANION_MODELS: &[&str] = &[
     ngfxe_pmic_uem::Backend::Uemek.model_key(),

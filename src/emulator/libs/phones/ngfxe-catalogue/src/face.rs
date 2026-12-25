@@ -21,6 +21,7 @@ use ngfxe_desc::{
 };
 
 use crate::catalogue::Catalogue;
+use crate::modelled::Union;
 
 /// What a key is for ([`BoardFace::functions`]), re-exported so a face's readers need no other crate.
 pub use ngfxe_desc::KeyFunction;
@@ -87,10 +88,14 @@ pub struct FaceAbilities {
     pub camera: bool,
     /// Packet data: its radio systems name GPRS ([`Product::radio`]; EGPRS counts, as the network serves it as GPRS).
     pub packet_data: bool,
+    /// Its battery can start at a given charge and drain: its board names a pack, and the node that owns its power runs
+    /// one. Any other battery stays full, whatever charge a phone keeps in its options.
+    pub battery_charge: bool,
 }
 
-/// What a phone of `product` on `board` can do; a board no product lists (a test's) is asked for its parts alone.
-fn abilities_of(product: Option<&Product>, board: &Board) -> FaceAbilities {
+/// What a phone of `product` on `board` can do, in a build that models `caps`; a board no product lists (a test's) is
+/// asked for its parts alone.
+fn abilities_of(caps: Union<'_>, product: Option<&Product>, board: &Board) -> FaceAbilities {
     let able = |of: fn(&Abilities) -> Fact<bool>| product.and_then(|p| of(&p.abilities).value()).unwrap_or(true);
     FaceAbilities {
         multimedia: able(|a| a.multimedia),
@@ -100,6 +105,7 @@ fn abilities_of(product: Option<&Product>, board: &Board) -> FaceAbilities {
         content: product.is_none_or(Product::takes_content),
         camera: crate::card::has_camera(board),
         packet_data: product.is_none_or(packet_data),
+        battery_charge: crate::card::has_battery_charge(caps, board),
     }
 }
 
@@ -344,7 +350,7 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         drawn_lights: drawn_lights_of(board),
         sensors: sensors_of(board),
         buzzer: board.buzzer().is_some(),
-        abilities: abilities_of(product, board),
+        abilities: abilities_of(catalogue.capabilities(), product, board),
     })
 }
 

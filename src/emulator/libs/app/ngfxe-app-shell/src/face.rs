@@ -168,6 +168,7 @@ const fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities 
         content: a.content,
         camera: a.camera,
         packet_data: a.packet_data,
+        battery_charge: a.battery_charge,
     }
 }
 

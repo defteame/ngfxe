@@ -207,6 +207,14 @@ describe("the sections changed from a new phone's defaults", () => {
     expect(sectionSummary("network", o, "lle", host)).not.toContain("direct connections");
     expect([changed(o), changed(o, "lle", host)]).toEqual([["media", "network"], []]);
   });
+
+  it("say a battery that stays full is full, whatever charge is kept, and count it as no change", () => {
+    const host = { ...WEB, batteryCharge: false };
+    const o = opts({ battery: "cell", battery_percent: 35 });
+    expect(sectionSummary("sim", o, "lle", WEB)).toBe("Test SIM, no PIN · battery charged to 35 %");
+    expect(sectionSummary("sim", o, "lle", host)).toBe("Test SIM, no PIN · full battery");
+    expect([changed(o), changed(o, "lle", host)]).toEqual([["sim"], []]);
+  });
 });
 
 describe("a change waiting for the restart", () => {

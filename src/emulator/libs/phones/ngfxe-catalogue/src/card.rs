@@ -15,6 +15,7 @@ use alloc::vec::Vec;
 use ngfxe_desc::{Board, Fitment, Node, PartRef, Role};
 
 use crate::face::{DisplayGap, ui_display};
+use crate::modelled::Union;
 use crate::resolve::{FirmwareIdentity, Resolved};
 
 /// What a launcher shows of a board and the machine built for it.
@@ -70,6 +71,12 @@ pub(crate) fn has_camera(board: &Board) -> bool {
         |role| matches!(role, Role::CameraHost | Role::CameraSensor),
         |p| matches!(p, PartRef::CameraHwa(_) | PartRef::CameraModule(_)),
     )
+}
+
+/// Whether the battery of `board` can start at a given charge and drain: the board names its pack, and its step node,
+/// which owns the power, is of a line whose node crate runs one (`caps`). Any other battery stays full.
+pub(crate) fn has_battery_charge(caps: Union<'_>, board: &Board) -> bool {
+    board.battery.is_some() && caps.battery_charge(board.step_node.silicon.soc)
 }
 
 /// The display modules the UI node's main display may be fitted with, by `--lcd` id: the default first, then the others

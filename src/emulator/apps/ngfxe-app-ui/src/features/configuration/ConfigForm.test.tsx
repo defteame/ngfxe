@@ -618,6 +618,44 @@ describe("the configuration form", () => {
     expect(rows()).not.toContain("camera");
   });
 
+  it("offers a battery charge only on a phone whose battery can start at one, and says the other's is always full", async () => {
+    const h = await started();
+    await h.store.getState().powerOn("dies/ab12-0100/r3/final.nor");
+    await running(h);
+    const p = h.store.getState().phone;
+    if (!p) throw new Error("no phone");
+    const full: Face = { ...p.face, abilities: { ...p.face.abilities, battery_charge: false } };
+    const shown = (mode: ConfigMode, face: Face) => (
+      <TooltipProvider>
+        <ConfigForm
+          mode={mode}
+          value={{ ...defaultOptions(), battery: "cell", battery_percent: 35 }}
+          onChange={() => undefined}
+          dsp="lle"
+          onDsp={() => undefined}
+          face={face}
+          status={p.status}
+          fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
+        />
+      </TooltipProvider>
+    );
+    const row = () => document.querySelector('[data-config-row="battery"]');
+    for (const mode of ["stopped", "running"] as const) {
+      renderIn(h, shown(mode, p.face));
+      expect(screen.getByRole("combobox", { name: "Battery" })).toHaveValue("cell");
+      expect(screen.getByRole("spinbutton", { name: "Battery charge, percent" })).toHaveValue(35);
+      expect(row()).not.toHaveTextContent("Always full");
+      cleanup();
+      // the row stays: it says what the battery does, and holds the charger's plug before a start
+      renderIn(h, shown(mode, full));
+      expect(row()).toHaveTextContent("Always full");
+      expect(screen.queryByRole("combobox", { name: "Battery" })).toBeNull();
+      expect(screen.queryByRole("spinbutton", { name: "Battery charge, percent" })).toBeNull();
+      expect(screen.getByRole(mode === "running" ? "switch" : "checkbox", { name: /Charger/ })).toBeInTheDocument();
+      cleanup();
+    }
+  });
+
   it("offers the running phone's sizes as its size control does, and reads the size it shows", async () => {
     await form("running");
     const select = screen.getByRole("combobox", { name: "Screen size" });

@@ -10,7 +10,16 @@ import { settingsOffered } from "./internet";
 const on = { ...DEFAULT_OPTIONS, network: true, poc: true };
 const phone = (names: string[], packet_data: boolean, multimedia = true): Pick<Face, "names" | "abilities"> => ({
   names,
-  abilities: { multimedia, java: true, html: true, files: true, content: true, camera: true, packet_data },
+  abilities: {
+    multimedia,
+    java: true,
+    html: true,
+    files: true,
+    content: true,
+    camera: true,
+    packet_data,
+    battery_charge: true,
+  },
 });
 
 describe("the settings offered", () => {

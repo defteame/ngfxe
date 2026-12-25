@@ -22,6 +22,7 @@ const ALL: FaceAbilities = FaceAbilities {
     content: true,
     camera: true,
     packet_data: true,
+    battery_charge: true,
 };
 
 fn product(designator: &str) -> &'static Product {
@@ -106,6 +107,7 @@ fn a_face_carries_its_model_s_abilities() {
         camera: false,
         // its radio has GPRS
         packet_data: true,
+        battery_charge: true,
     };
     for (designator, want) in [
         ("RH-20", ALL),
@@ -148,6 +150,26 @@ fn a_face_says_whether_the_phone_has_a_buzzer() {
     assert_eq!(with, ["RH-18", "NHM-7"]);
 }
 
+/// A phone's battery can start at a given charge where its family's node crate runs one, and stays full everywhere
+/// else.
+#[test]
+fn a_battery_starts_at_a_given_charge_where_the_family_runs_one() {
+    let mut can = 0;
+    for f in CATALOGUE.families {
+        for b in f.products.iter().flat_map(|p| p.boards.iter().copied()) {
+            let want = b.battery.is_some() && f.capabilities.battery_charge.contains(&b.step_node.silicon.soc);
+            assert_eq!(
+                board_face(&CATALOGUE, b).map(|f| f.abilities.battery_charge),
+                Ok(want),
+                "{}",
+                b.id
+            );
+            can += usize::from(want);
+        }
+    }
+    assert!(can >= 4, "the reference phones at least");
+}
+
 /// What nobody has read of a model counts as able, beside what its board and its builds record.
 #[test]
 fn what_is_not_known_is_offered() {
@@ -172,6 +194,8 @@ fn what_is_not_known_is_offered() {
         FaceAbilities {
             content: false,
             camera: false,
+            // a family that models nothing runs no battery
+            battery_charge: false,
             ..ALL
         }
     );

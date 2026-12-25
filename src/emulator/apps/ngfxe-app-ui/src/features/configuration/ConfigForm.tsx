@@ -233,7 +233,7 @@ interface FormView {
 const FormContext = createContext<FormView | null>(null);
 
 /** A row of option `id`, its caption the kind's in this mode: `help`, its long help behind an ⓘ where no phone runs,
- *  the table's why last. */
+ *  the table's why last. A row with nothing to set on this phone (`settable` false) has no caption. */
 function Row({
   id,
   label,
@@ -241,6 +241,7 @@ function Row({
   labelId,
   waiting = false,
   help = false,
+  settable = true,
   children,
 }: {
   id: string;
@@ -249,6 +250,7 @@ function Row({
   labelId?: string;
   waiting?: boolean;
   help?: boolean;
+  settable?: boolean;
   children: ReactNode | ((row: FormRowIds) => ReactNode);
 }) {
   const view = useContext(FormContext);
@@ -262,7 +264,9 @@ function Row({
       label={label}
       htmlFor={htmlFor}
       labelId={labelId}
-      caption={hasCaption(id, mode, waiting) ? <KindCaption id={id} mode={mode} waiting={waiting} /> : undefined}
+      caption={
+        settable && hasCaption(id, mode, waiting) ? <KindCaption id={id} mode={mode} waiting={waiting} /> : undefined
+      }
       info={(help || whyHelp !== null) && mode !== "running" ? `About ${label}` : undefined}
     >
       {typeof children === "function" ? (
@@ -614,6 +618,7 @@ export function ConfigForm({
   const java = face?.abilities.java !== false;
   const camera = face?.abilities.camera !== false;
   const packetData = face?.abilities.packet_data !== false;
+  const batteryCharge = face?.abilities.battery_charge !== false;
   // the PC tools' links: the desktop listens itself; a site that has none says why, and so does a browser that blocks
   // them
   const linksDirect = useApp((s) => hostCan(s, "tcp_links"));
@@ -1078,41 +1083,51 @@ export function ConfigForm({
             {(row) => <CardRow state={card} id={f("memory-card")} describedBy={row.describedBy} />}
           </Row>
         ) : null}
-        <Row id="battery" label="Battery" htmlFor={f("battery")} waiting={w("battery") || w("battery_percent")}>
+        <Row
+          id="battery"
+          label="Battery"
+          {...(batteryCharge ? { htmlFor: f("battery") } : {})}
+          waiting={w("battery") || w("battery_percent")}
+          settable={batteryCharge}
+        >
           {(row) => (
             <>
-              <div className="flex min-w-0 items-center gap-2">
-                <NativeSelect
-                  name="battery"
-                  id={f("battery")}
-                  width="field"
-                  aria-describedby={row.describedBy}
-                  value={o.battery}
-                  onChange={(e) => {
-                    set({ battery: e.target.value as BatteryChoice });
-                  }}
-                >
-                  <NativeSelectOption value="pinned">Full</NativeSelectOption>
-                  <NativeSelectOption value="cell">Charged to</NativeSelectOption>
-                </NativeSelect>
-                {o.battery === "cell" ? (
-                  <>
-                    <Input
-                      name="battery_percent"
-                      className="w-24 shrink-0 tabular-nums"
-                      type="number"
-                      min={0}
-                      max={100}
-                      aria-label="Battery charge, percent"
-                      value={o.battery_percent}
-                      onChange={(e) => {
-                        set({ battery_percent: Number(e.target.value) });
-                      }}
-                    />
-                    <span className="text-body text-muted-foreground">%</span>
-                  </>
-                ) : null}
-              </div>
+              {batteryCharge ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  <NativeSelect
+                    name="battery"
+                    id={f("battery")}
+                    width="field"
+                    aria-describedby={row.describedBy}
+                    value={o.battery}
+                    onChange={(e) => {
+                      set({ battery: e.target.value as BatteryChoice });
+                    }}
+                  >
+                    <NativeSelectOption value="pinned">Full</NativeSelectOption>
+                    <NativeSelectOption value="cell">Charged to</NativeSelectOption>
+                  </NativeSelect>
+                  {o.battery === "cell" ? (
+                    <>
+                      <Input
+                        name="battery_percent"
+                        className="w-24 shrink-0 tabular-nums"
+                        type="number"
+                        min={0}
+                        max={100}
+                        aria-label="Battery charge, percent"
+                        value={o.battery_percent}
+                        onChange={(e) => {
+                          set({ battery_percent: Number(e.target.value) });
+                        }}
+                      />
+                      <span className="text-body text-muted-foreground">%</span>
+                    </>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="flex min-h-input items-center text-body text-muted-foreground">Always full</p>
+              )}
               {plugCheck("dc-jack")}
             </>
           )}

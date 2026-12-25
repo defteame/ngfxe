@@ -112,6 +112,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     dsps: &[DspKind::Lead3],
     stand_ins: &[(SocKind::Upp, DspInterface::Mdi)],
     companions: &[CompanionLineage::Uem],
+    battery_charge: &[SocKind::Upp],
     models: &[
         ModelKey("uemk-edge"),
         ModelKey("uem-4.4"),

@@ -43,6 +43,11 @@ fn the_upp_family_s_row_is_its_node_crate_s_tables() {
     assert_eq!(c.stand_ins, upp::STAND_INS, "the stand-ins");
     assert_eq!(c.companions, upp::COMPANIONS, "the companion lineages");
     assert_eq!(
+        c.battery_charge,
+        upp::BATTERY_CHARGE,
+        "the lines whose battery starts at a given charge"
+    );
+    assert_eq!(
         set(c.models.iter().map(|k| k.0)),
         set(upp::model_keys()),
         "the part models the builder answers"
@@ -70,6 +75,11 @@ fn the_tiku_family_s_row_is_its_node_crate_s_tables() {
     assert!(c.stand_ins.is_empty(), "no stand-in answers a TIKU DSP");
     assert_eq!(c.companions, tiku::COMPANIONS, "the companion lineages");
     assert_eq!(
+        c.battery_charge,
+        tiku::BATTERY_CHARGE,
+        "the lines whose battery starts at a given charge"
+    );
+    assert_eq!(
         set(c.models.iter().map(|k| k.0)),
         set(tiku::model_keys()),
         "the part models the family's boards name"
@@ -95,6 +105,11 @@ fn the_wd2_family_s_row_is_its_node_crate_s_tables() {
     assert_eq!(c.dsps, wd2::DSPS, "no DSP core: the DSP runs its own code");
     assert!(c.stand_ins.is_empty(), "no stand-in answers a WD2 DSP");
     assert_eq!(c.companions, wd2::COMPANIONS, "the companion lineages");
+    assert_eq!(
+        c.battery_charge,
+        wd2::BATTERY_CHARGE,
+        "the lines whose battery starts at a given charge"
+    );
     assert_eq!(
         set(c.models.iter().map(|k| k.0)),
         set(wd2::model_keys()),
