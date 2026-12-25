@@ -18,6 +18,9 @@ time, natively and in the browser's worker. Both give the same bytes.
   it files, whether a job runs or not (`bluetooth::station`); a job finds the phone, reads its services and uses one
   (`bluetooth::session`). L2CAP, SDP and RFCOMM each have a module. A pairing is its outcome: a code entered on both
   sides, equal or not.
+- `mrouter`: the way a Symbian phone of 2003 (the 6600) reaches its PC Suite over a serial line. The phone
+  calls: it starts PPP (`ppp`), looks the PC up by name and logs in. Over infrared, `irda::serve` offers it
+  the service.
 - `files`: work on a phone's files, one set of words for every link and service.
 - `obex`: OBEX for every link that carries it: packets and headers, one client (`obex::client`), the phone's folders
   with it (`obex::files`), and the PC's inbox (`obex::server`).
@@ -33,7 +36,8 @@ The stacks are written here from the protocols' facts. [gnokii](https://github.c
 [Gammu](https://github.com/gammu/gammu) (GPL-2.0) and the Linux IrDA stack were read for facts only [R], and the
 IrDA layers follow the IrDA Association's specifications ([clean room](src/lib.rs)). The Bluetooth layers follow the
 Bluetooth core specification 1.1 and its profiles, RFCOMM's frames GSM TS 07.10. PC Suite's folder browsing was
-measured on the 6220's and the 6610i's six builds [C].
+measured on the 6220's and the 6610i's six builds [C]. PPP follows RFC 1661, 1662, 1332, 1334 and 1877; what goes over
+it was read in the 6600's own software [C:fw] and tried on it.
 
 Design: [content install](../../../../../docs/architecture/apps.md#content-install) and
 [host links](../../../../../docs/architecture/apps.md#host-links).

@@ -398,7 +398,8 @@ pub fn ipnet(data: &[u8]) {
 /// message's payload and the input itself through the answer decoders; the IrDA layers' readers — SIR unwrapped, each
 /// frame's name and QoS, IrOBEX's stream and headers (2); a listening PC's receive flow (3) and a PC finding the
 /// phone and opening OBEX with it (4) over SIR frames of the input's own bytes, each a byte's length of it, on the
-/// guest clock until the flow ends.
+/// guest clock until the flow ends; a Symbian phone's login (`ngfxe_pc::mrouter`), from PPP frames whose protocol's
+/// number and body are the input's, each a byte's length of it (5), and from the input as the line's bytes (6).
 pub fn pc_link(data: &[u8]) {
     use core::time::Duration;
     use ngfxe_pc::Io;
@@ -407,7 +408,9 @@ pub fn pc_link(data: &[u8]) {
     use ngfxe_pc::fbus::frame::Scan;
     use ngfxe_pc::io::Task;
     use ngfxe_pc::irda::{self, Options, Peer, lap, sir};
+    use ngfxe_pc::mrouter::Router;
     use ngfxe_pc::obex;
+    use ngfxe_pc::ppp::frame::{self as ppp, Unwrap};
     let (sel, rest) = pick(data);
     let decoders = |payload: &[u8]| {
         let _ = decode::parse_sms(payload);
@@ -418,7 +421,7 @@ pub fn pc_link(data: &[u8]) {
         let _ = decode::gsm_number(payload);
         let _ = decode::unpack_gsm7(payload, payload.len() * 8 / 7);
     };
-    match sel % 5 {
+    match sel % 7 {
         0 | 1 => {
             let mut scan = Scan::default();
             scan.push(rest);
@@ -426,7 +429,7 @@ pub fn pc_link(data: &[u8]) {
                 decoders(&f.block);
             }
             let io = Io::new(Duration::ZERO);
-            let dialect = if sel % 5 == 0 { Dialect::Gnokii } else { Dialect::Gammu };
+            let dialect = if sel % 7 == 0 { Dialect::Gnokii } else { Dialect::Gammu };
             let mut link = Link::new(io.clone(), dialect);
             for (k, chunk) in rest.chunks(37).enumerate() {
                 io.input(Duration::from_millis(k as u64), chunk);
@@ -451,6 +454,42 @@ pub fn pc_link(data: &[u8]) {
                 let _ = obex::headers(p.get(3..).unwrap_or(&[]));
             }
             let _ = obex::headers(rest);
+        }
+        k @ (5 | 6) => {
+            let mut t = Duration::ZERO;
+            let mut router = Router::new(1, t);
+            let mut heard = Unwrap::default();
+            let mut at = rest;
+            while !at.is_empty() {
+                let (len, r) = take_u64(at, 1);
+                let len = usize::try_from(len).unwrap_or(0).min(r.len());
+                let (piece, r) = r.split_at(len);
+                at = r;
+                let mut line = Vec::new();
+                match piece.split_first_chunk::<2>() {
+                    Some((protocol, body)) if k == 5 => {
+                        ppp::wrap(&mut line, u16::from_be_bytes(*protocol), body, ppp::Style::PLAIN);
+                    }
+                    _ => line.extend_from_slice(piece),
+                }
+                t += Duration::from_millis(20);
+                router.input(t, &line);
+                // what goes out is whole frames
+                let out = router.output();
+                assert_eq!(out.last(), out.first(), "a frame begins and ends with a flag");
+                let _ = heard.feed(&out);
+                let _ = router.notes();
+            }
+            // what is owed goes out, again and again, and comes to an end
+            let mut turns = 0;
+            while let Some(due) = router.next_due() {
+                t = due.max(t);
+                router.input(t, &[]);
+                let _ = heard.feed(&router.output());
+                turns += 1;
+                assert!(turns < 1_000, "a line that went quiet is given up");
+            }
+            assert_eq!(heard.bad, 0, "this end's own frames are good");
         }
         k => {
             let io = Io::new(Duration::ZERO);

@@ -1491,11 +1491,13 @@ pub fn ipnet() -> Vec<Vec<u8>> {
 
 /// The PC's inputs, by [`crate::net::pc_link`]'s selector: an FBUS stream from the phone (a common message, an SMS
 /// and a phonebook answer) in both dialects; SIR frames and an OBEX packet; the phone's side of a discovery and a
-/// connection as IrLAP frames, for a listening PC and for one that looks.
+/// connection as IrLAP frames, for a listening PC and for one that looks; a phone's login over PPP (`login`), as
+/// frames and as the line's bytes.
 pub fn pc_link() -> Vec<Vec<u8>> {
     use ngfxe_pc::fbus::frame::build_frame_to;
     use ngfxe_pc::irda::{lap, sir};
     use ngfxe_pc::obex;
+    use ngfxe_pc::ppp::frame as ppp;
     let msg = |payload: &[u8], seq: u8| {
         let mut b = payload.to_vec();
         b.extend_from_slice(&[0x01, 0x40 | seq]);
@@ -1554,13 +1556,73 @@ pub fn pc_link() -> Vec<Vec<u8>> {
     let mut air = sir::sir_wrap(&xid, 10);
     air.extend(sir::sir_wrap(&snrm, 0));
     air.extend(obex::packet(0x80, &[0x10, 0x00, 0x20, 0x00]));
+    let login = login();
+    let login: Vec<&[u8]> = login.iter().map(Vec::as_slice).collect();
+    let line: Vec<Vec<u8>> = login
+        .iter()
+        .map(|f| {
+            let mut b = Vec::new();
+            ppp::wrap(&mut b, u16::from_be_bytes([f[0], f[1]]), &f[2..], ppp::Style::PLAIN);
+            b
+        })
+        .collect();
+    let line: Vec<&[u8]> = line.iter().flat_map(|b| b.chunks(200)).collect();
     vec![
         with(0, &fbus),
         with(1, &fbus),
         with(2, &air),
         framed(3, &[&xid, &xid_end, &snrm]),
         framed(4, &[&rsp, &ua]),
+        framed(5, &login),
+        framed(6, &line),
     ]
+}
+
+/// A Symbian phone's login as PPP frames, each its protocol's number and its body: the link and the address agreed on,
+/// the PC's name asked for, the connection to port 3004, its first octets, and its details.
+fn login() -> Vec<Vec<u8>> {
+    use ngfxe_tcpip::wire::{Ends, SegHead, flag, tcp_packet, udp_packet};
+    const LCP: [u8; 2] = [0xC0, 0x21];
+    const IPCP: [u8; 2] = [0x80, 0x21];
+    const IP: [u8; 2] = [0x00, 0x21];
+    let ends = |src_port, dst_port| Ends {
+        src: [10, 65, 0, 2],
+        dst: [10, 65, 0, 1],
+        src_port,
+        dst_port,
+    };
+    let mut query = vec![0, 9, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+    query.extend_from_slice(b"\x09wsockhost\x07mrouter\x00\x00\x01\x00\x01");
+    let said = |seq, ack, flags, data: &[u8]| {
+        let head = SegHead {
+            seq,
+            ack,
+            flags,
+            window: 8_192,
+            mss: None,
+        };
+        tcp_packet(&ends(1_026, 3_004), 1, head, data)
+    };
+    let mut details = Vec::new();
+    for (tag, value) in [(0x11u32, "Phone"), (0x10, "Infrared"), (0x22, "FILES:3000"), (0, "")] {
+        details.extend_from_slice(&tag.to_le_bytes());
+        details.extend_from_slice(&(value.len() as u32 * 2).to_le_bytes());
+        details.extend(value.encode_utf16().flat_map(u16::to_le_bytes));
+    }
+    let pc = 0x0001_0001; // the PC's first number, and one for its SYN
+    [
+        (LCP, vec![1, 1, 0, 10, 5, 6, 9, 8, 7, 6]),
+        (LCP, vec![2, 1, 0, 20, 2, 6, 0, 0, 0, 0, 5, 6, 0, 0, 0, 1, 7, 2, 8, 2]),
+        (IPCP, vec![1, 1, 0, 10, 3, 6, 10, 65, 0, 2]),
+        (IPCP, vec![2, 2, 0, 10, 3, 6, 10, 65, 0, 1]),
+        (IP, udp_packet(&ends(1_025, 53), 1, &query)),
+        (IP, said(100, 0, flag::SYN, &[])),
+        (IP, said(101, pc, flag::ACK, &[0x20, 0x00, 0x02, 0x00])),
+        (IP, said(105, pc + 4, flag::ACK | flag::PSH, &details)),
+    ]
+    .into_iter()
+    .map(|(protocol, body)| [&protocol[..], &body].concat())
+    .collect()
 }
 
 /// The skin harness's package ([`crate::skin`]): a picture look of two views, one a PNG and one an SVG picture, its

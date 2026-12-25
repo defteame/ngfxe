@@ -19,7 +19,8 @@
 //! read for the wire's facts only (frame layouts, message ids, the order of requests, timeouts); nothing is copied
 //! from them. The IrDA layers follow the IrDA Association's published specifications (IrPHY 1.4, IrLAP 1.1, IrLMP 1.1,
 //! Tiny TP 1.1, IrOBEX 1.2), the Bluetooth layers the core specification 1.1 and its profiles; pairing is its outcome
-//! alone, with no key computed and nothing ciphered. PPP follows its RFCs.
+//! alone, with no key computed and nothing ciphered. PPP follows its RFCs. What a Symbian phone says over it was read
+//! in the phone's own software, and plptools (GPL) for the numbers and layouts of the older protocol it grew from.
 
 #![no_std]
 
@@ -32,6 +33,7 @@ pub mod files;
 pub mod io;
 pub mod irda;
 pub mod job;
+pub mod mrouter;
 pub mod obex;
 pub mod ppp;
 #[cfg(any(test, feature = "testing"))]

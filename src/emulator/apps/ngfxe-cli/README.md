@@ -19,6 +19,7 @@ the rest.
 | `ngfxe fbus identify\|phonebook\|write-phonebook\|sms\|conformance\|send --tcp ADDR` | a PC on the phone's FBUS cable (`--fbus-tcp`): gnokii's and Gammu's requests byte for byte (`--as gammu`), the Level 0-1 probes, one request of your own. Each leaves the phone ready for another tool |
 | `ngfxe fbus reset --tcp ADDR` | makes the phone ready when a tool gets no answer: Gammu after gnokii, gnokii after Gammu, either after Nokia PC Suite left the cable a serial port |
 | `ngfxe irda receive\|send --tcp ADDR` | a PC with infrared (`--ir-tcp`): keep what the phone pushes (`--out`, never inside a git work tree), or push a vCard or a picture to it |
+| `ngfxe irda login --tcp ADDR` | the PC a 6600 looks for when its infrared is on: it logs in and says its services (`--hold S` keeps the line) |
 | `ngfxe irda gateway --tcp ADDR [--phonet PORT] [--obex PORT] [--modem PORT]` | the phone's infrared for PC tools that have none, on ports of their own: Gammu (`connection = proxyphonet`), obexftp (`-n`), and a phone's modem for a terminal or a dialler |
 | `ngfxe factory build [BUILD…]` | flash images into the cache (`NGFXE_CACHE`'s `dies/`) from this computer's library; `--no-product-file` from the installer alone; `--installer FILE [--pm FILE]` from your own files (`--installer` twice for a version of two installers); `--variant` or `--language` another variant |
 | `ngfxe factory variants\|list\|verify [BUILD…]` | a build's variants; what the cache holds and how it was made; each image against its pinned digest |

@@ -4031,6 +4031,7 @@ dependencies = [
  "ngfxe-digest",
  "ngfxe-media",
  "ngfxe-phonet",
+ "ngfxe-tcpip",
  "serde",
  "serde_json",
 ]

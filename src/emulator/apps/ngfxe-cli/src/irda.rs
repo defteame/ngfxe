@@ -7,6 +7,8 @@
 //! - `send FILE`: push FILE (a vCard, a picture) to the phone — discover it, connect, ask its IAS where its OBEX server
 //!   is, OBEX PUT. `--name` is the name it goes under: RM-37 takes a picture only named as PC Suite names it,
 //!   `predefgallery/predefgraphics/NAME`.
+//! - `login`: a Symbian phone connects to a computer by itself while its infrared is on, the way it reached the maker's
+//!   PC software (mRouter): take that connection, and say what the phone tells of itself.
 //! - `gateway`: the phone's infrared for PC tools that have none ([`gateway`]).
 //!
 //! The protocol log goes to stderr (`--quiet` silences it, `--raw` adds every byte heard); the result goes to
@@ -57,6 +59,14 @@ pub(crate) enum Cmd {
         #[arg(long, value_name = "DIR", default_value = ".")]
         out: PathBuf,
     },
+    /// Take the connection a Symbian phone makes to a computer, and say what it tells of itself
+    Login {
+        #[command(flatten)]
+        air: Air,
+        /// Wall seconds to keep the phone logged in
+        #[arg(long, value_name = "S", default_value_t = 0.0)]
+        hold: f64,
+    },
     /// Give PC tools that have no infrared the phone's: Gammu (proxyphonet), obexftp (-n)
     Gateway(gateway::GatewayArgs),
     /// Push FILE (a vCard, a picture) to the phone
@@ -77,6 +87,8 @@ pub(crate) enum Cmd {
 
 /// How long `receive` waits for the whole exchange, wall seconds.
 const RECEIVE_S: f64 = 600.0;
+/// How long `login` waits for the phone to log in, wall seconds.
+const LOGIN_S: f64 = 600.0;
 /// How long `send` looks for the phone, wall seconds: a phone's infrared switches itself off after about two minutes
 /// with no connection (119 to 187 s by build), so a phone not found by then has it off.
 const SEND_S: f64 = 150.0;
@@ -101,23 +113,22 @@ fn seed(given: Option<u64>) -> u64 {
     })
 }
 
+/// A line of a protocol log.
+fn stderr_line(l: &str) {
+    let _ = writeln!(std::io::stderr().lock(), "{l}");
+}
+
 /// The command.
 pub(crate) fn main(cmd: Cmd, con: &mut Console) -> u8 {
     let air = match &cmd {
-        Cmd::Receive { air, .. } | Cmd::Send { air, .. } => air,
+        Cmd::Receive { air, .. } | Cmd::Login { air, .. } | Cmd::Send { air, .. } => air,
         Cmd::Gateway(g) => return gateway::main(g, con),
     };
     if ngfxe_pc_tcp::wire::split_addr(&air.tcp).is_none() {
         con.line(To::Err, &format!("ngfxe irda: {}: want [HOST:]PORT", air.tcp));
         return exit::USAGE;
     }
-    let log: Option<irda::Log> = if air.quiet {
-        None
-    } else {
-        Some(Box::new(|l: &str| {
-            let _ = writeln!(std::io::stderr().lock(), "{l}");
-        }))
-    };
+    let log: Option<irda::Log> = if air.quiet { None } else { Some(Box::new(stderr_line)) };
     let opts = Options {
         seed: seed(air.seed),
         log,
@@ -125,6 +136,7 @@ pub(crate) fn main(cmd: Cmd, con: &mut Console) -> u8 {
     };
     let timeout = ngfxe_pc_tcp::wire::secs(air.timeout.unwrap_or(match &cmd {
         Cmd::Receive { .. } | Cmd::Gateway(_) => RECEIVE_S,
+        Cmd::Login { .. } => LOGIN_S,
         Cmd::Send { .. } => SEND_S,
     }));
     let json = air.json;
@@ -154,6 +166,16 @@ pub(crate) fn main(cmd: Cmd, con: &mut Console) -> u8 {
                     let ok = !res.received.is_empty();
                     out_result(con, &res, json);
                     ok
+                })
+        }
+        Cmd::Login { air, hold } => {
+            let log: Option<irda::Log> = if air.quiet { None } else { Some(Box::new(stderr_line)) };
+            irda::connect(&air.tcp)
+                .map_err(Error::Io)
+                .and_then(|w| irda::login(w, timeout, ngfxe_pc_tcp::wire::secs(*hold), opts, log))
+                .map(|d| {
+                    out_result(con, &d, json);
+                    true
                 })
         }
         Cmd::Send {

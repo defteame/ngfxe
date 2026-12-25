@@ -17,8 +17,11 @@ use std::io;
 use std::time::Duration;
 
 use ngfxe_pc::io::Io;
+use ngfxe_pc::irda::serve::{MROUTER, serve};
 pub use ngfxe_pc::irda::{Event, Log, NICKNAME, Options, ReceiveResult, Received, SendResult, Sent, lap, lmp, sir};
 use ngfxe_pc::irda::{Peer, session};
+use ngfxe_pc::mrouter;
+pub use ngfxe_pc::mrouter::Details;
 pub use ngfxe_pc::obex;
 
 use crate::drive::drive;
@@ -126,6 +129,39 @@ pub fn receive<W: Wire>(
         Err(ngfxe_pc::irda::Error::Keep(why)) => Err(Error::Io(failed.unwrap_or_else(|| io::Error::other(why)))),
         Err(e) => Err(e.into()),
     }
+}
+
+/// A PC that a Symbian phone connects to by itself while its infrared is on (mRouter): waits for the phone to log in,
+/// keeps the line for `hold`, and logs it out. `timeout` bounds the login; `log` gets the login's lines, `opts` has the
+/// air's.
+///
+/// # Errors
+///
+/// [`Error::Timeout`] when the phone never looked for a computer, or did not log in: the message says how far it came;
+/// the air's.
+pub fn login<W: Wire>(
+    mut wire: W,
+    timeout: Duration,
+    hold: Duration,
+    opts: Options,
+    log: Option<Log>,
+) -> Result<Details, Error> {
+    let io = Io::new(wire.now());
+    let seed = opts.seed as u32;
+    let p = Peer::new(io.clone(), opts);
+    let mut rx = vec![0u8; READ];
+    let flow = async {
+        let deadline = io.now() + timeout;
+        let line = Box::pin(serve(p, MROUTER, timeout)).await?;
+        let left = deadline.saturating_sub(io.now());
+        mrouter::visit(line, mrouter::Options { log, seed }, left, async |s| {
+            let d = s.details().cloned().unwrap_or_default();
+            s.hold(hold).await?;
+            Ok(d)
+        })
+        .await
+    };
+    Ok(drive(&mut wire, &io, &mut rx, flow)??)
 }
 
 /// Pushes `data` to the phone under the OBEX Name `name` (its Type by the name's extension), in packets of at most

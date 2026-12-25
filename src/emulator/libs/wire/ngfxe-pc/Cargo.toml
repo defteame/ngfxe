@@ -27,6 +27,8 @@ ngfxe-digest = { workspace = true }
 ngfxe-media = { workspace = true, features = ["serde"] }
 # the FBUS v2 codec: the wire's constants, the checksums, a frame around its block
 ngfxe-phonet = { workspace = true }
+# the packets, TCP and the DNS answer of the PC at the end of a phone's PPP line (`mrouter`)
+ngfxe-tcpip = { workspace = true }
 # job results as `ngfxe fbus --json` and `ngfxe irda --json` print them
 serde = { workspace = true }
 
