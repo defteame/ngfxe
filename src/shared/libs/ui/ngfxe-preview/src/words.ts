@@ -13,6 +13,7 @@ const KINDS: Record<FileKind, { words: string; medium: Medium }> = {
   png: { words: "PNG picture", medium: "picture" },
   bmp: { words: "BMP picture", medium: "picture" },
   wbmp: { words: "WBMP picture", medium: "picture" },
+  "nokia-picture": { words: "Nokia picture", medium: "picture" },
   midi: { words: "MIDI tone", medium: "sound" },
   "nokia-tone": { words: "Nokia ringing tone", medium: "sound" },
   amr: { words: "AMR recording", medium: "sound" },

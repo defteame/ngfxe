@@ -30,7 +30,8 @@ pub fn sniff(bytes: &[u8], name: &str) -> Kind {
         | Kind::Theme) => k,
         // an MP3 with a tag before its frames, or one whose name says so
         Kind::Mp3 => Kind::Mp3,
-        Kind::JavaData
+        Kind::NokiaPicture
+        | Kind::JavaData
         | Kind::Sis
         | Kind::Mms
         | Kind::Settings

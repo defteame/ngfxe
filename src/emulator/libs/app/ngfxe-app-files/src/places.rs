@@ -294,6 +294,7 @@ mod tests {
         for (kind, want) in [
             (Kind::Jpeg, Some("Images")),
             (Kind::Wbmp, Some("Images")),
+            (Kind::NokiaPicture, Some("Images")),
             (Kind::Midi, Some("Sounds")),
             (Kind::Aac, Some("Sounds")),
             (Kind::ThreeGp, Some("Videos")),

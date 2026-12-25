@@ -181,7 +181,7 @@ pub fn time_text(t: &PhoneTime) -> Option<String> {
 pub const fn group_of(kind: Kind) -> FileGroup {
     match kind {
         Kind::Jpeg | Kind::ThreeGp | Kind::Mp4 => FileGroup::Photos,
-        Kind::Gif | Kind::Png | Kind::Bmp | Kind::Wbmp => FileGroup::Pictures,
+        Kind::Gif | Kind::Png | Kind::Bmp | Kind::Wbmp | Kind::NokiaPicture => FileGroup::Pictures,
         Kind::Midi | Kind::NokiaTone | Kind::Amr | Kind::AmrWb | Kind::Wav => FileGroup::Sounds,
         Kind::Mp3 | Kind::Aac => FileGroup::Music,
         Kind::Jar | Kind::Jad | Kind::JavaData | Kind::Sis => FileGroup::Apps,

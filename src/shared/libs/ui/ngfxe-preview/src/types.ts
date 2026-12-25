@@ -10,6 +10,7 @@ export type FileKind =
   | "png"
   | "bmp"
   | "wbmp"
+  | "nokia-picture"
   | "midi"
   | "nokia-tone"
   | "amr"

@@ -33,6 +33,8 @@ pub enum Kind {
     Bmp,
     /// A wireless bitmap, type 0.
     Wbmp,
+    /// A picture of a picture message (Smart Messaging's bitmap).
+    NokiaPicture,
     /// A standard MIDI file.
     Midi,
     /// A Nokia ringing tone (Smart Messaging binary).
@@ -113,12 +115,13 @@ pub enum Class {
 
 impl Kind {
     /// Every kind, in the order declared.
-    pub const ALL: [Kind; 30] = [
+    pub const ALL: [Kind; 31] = [
         Kind::Jpeg,
         Kind::Gif,
         Kind::Png,
         Kind::Bmp,
         Kind::Wbmp,
+        Kind::NokiaPicture,
         Kind::Midi,
         Kind::NokiaTone,
         Kind::Amr,
@@ -155,6 +158,7 @@ impl Kind {
             Kind::Png => "png",
             Kind::Bmp => "bmp",
             Kind::Wbmp => "wbmp",
+            Kind::NokiaPicture => "nokia-picture",
             Kind::Midi => "midi",
             Kind::NokiaTone => "nokia-tone",
             Kind::Amr => "amr",
@@ -192,6 +196,7 @@ impl Kind {
             Kind::Png => "PNG picture",
             Kind::Bmp => "BMP picture",
             Kind::Wbmp => "WBMP picture",
+            Kind::NokiaPicture => "Nokia picture",
             Kind::Midi => "MIDI tone",
             Kind::NokiaTone => "Nokia ringing tone",
             Kind::Amr => "AMR recording",
@@ -224,7 +229,7 @@ impl Kind {
     #[must_use]
     pub const fn class(self) -> Class {
         match self {
-            Kind::Jpeg | Kind::Gif | Kind::Png | Kind::Bmp | Kind::Wbmp => Class::Picture,
+            Kind::Jpeg | Kind::Gif | Kind::Png | Kind::Bmp | Kind::Wbmp | Kind::NokiaPicture => Class::Picture,
             Kind::Midi | Kind::NokiaTone | Kind::Amr | Kind::AmrWb | Kind::Mp3 | Kind::Aac | Kind::Wav => Class::Sound,
             Kind::ThreeGp | Kind::Mp4 => Class::Video,
             Kind::Jar | Kind::Jad | Kind::JavaData | Kind::Sis => Class::App,
@@ -246,6 +251,7 @@ impl Kind {
             Kind::Png => &["png"],
             Kind::Bmp => &["bmp", "dib"],
             Kind::Wbmp => &["wbmp", "wbm"],
+            Kind::NokiaPicture => &["ota", "otb"],
             Kind::Midi => &["mid", "midi", "smf"],
             Kind::NokiaTone => &["ott", "rng"],
             Kind::Amr => &["amr"],
@@ -312,7 +318,7 @@ impl Kind {
             Kind::VCard => "text/vcard",
             Kind::VCalendar => "text/calendar",
             Kind::Html | Kind::Wml | Kind::Smil | Kind::Xml | Kind::Text => "text/plain",
-            Kind::JavaData | Kind::Unknown => "application/octet-stream",
+            Kind::NokiaPicture | Kind::JavaData | Kind::Unknown => "application/octet-stream",
         }
     }
 
@@ -415,10 +421,14 @@ pub fn sniff(bytes: &[u8], hint: Hint<'_>) -> Sniffed {
     if bytes.is_empty() {
         return stored.or(named).unwrap_or(unknown);
     }
-    // a WBMP has no mark: its type and fixed header are two zeros
+    // two pictures have no mark: a WBMP's type and fixed header are two zeros; a Nokia picture has a zero, its width, its
+    // height and one bit a pixel
     if let Some(n) = named
-        && n.kind == Kind::Wbmp
-        && bytes.starts_with(&[0, 0])
+        && match n.kind {
+            Kind::Wbmp => bytes.starts_with(&[0, 0]),
+            Kind::NokiaPicture => matches!(bytes, [0, 1..=u8::MAX, 1..=u8::MAX, 1, ..]),
+            _ => false,
+        }
     {
         return n;
     }
@@ -670,6 +680,9 @@ mod tests {
         );
         assert_eq!(kind(&[0, 0, 8, 1, 0xFF], "a.wbmp"), Kind::Wbmp);
         assert_eq!(kind(&[0, 0, 8, 1, 0xFF], "a.bin"), Kind::Unknown);
+        assert_eq!(kind(&[0, 8, 1, 1, 0xFF], "1.ota"), Kind::NokiaPicture);
+        assert_eq!(kind(&[0, 8, 1, 1, 0xFF], "a.bin"), Kind::Unknown);
+        assert_eq!(kind(&[0, 0, 1, 1, 0xFF], "1.ota"), Kind::Unknown, "no width");
         assert_eq!(kind(b"", ""), Kind::Unknown);
     }
 

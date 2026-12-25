@@ -41,6 +41,13 @@ pub fn whole(b: &[u8], kind: Kind) -> Whole {
             None => Whole::No,
         },
         Kind::Wbmp => header::picture(b, "a.wbmp").is_ok().into(),
+        // its width, its height, one bit a pixel, and its rows, each padded to a byte
+        Kind::NokiaPicture => match *b {
+            [_, w, h, 1, ref rows @ ..] => {
+                (rows.len() >= usize::from(w.div_ceil(8)).saturating_mul(usize::from(h))).into()
+            }
+            _ => Whole::No,
+        },
         Kind::Midi => header::midi(b).is_ok().into(),
         Kind::Amr => amr(b),
         Kind::Wav => match le_u32(b, 4) {
@@ -241,6 +248,19 @@ mod tests {
         midi.extend_from_slice(&[0, 0xFF, 0x2F, 0]);
         assert_eq!(whole(&midi, Kind::Midi), Whole::Yes);
         assert_eq!(whole(&midi[..20], Kind::Midi), Whole::No);
+    }
+
+    #[test]
+    fn a_nokia_picture_is_whole_with_its_last_row() {
+        // nine pixels are two bytes a row
+        let picture = [0, 9, 2, 1, 0xFF, 0x80, 0xFF, 0x80];
+        for n in 0..=picture.len() {
+            assert_eq!(
+                whole(&picture[..n], Kind::NokiaPicture),
+                (n == picture.len()).into(),
+                "{n}"
+            );
+        }
     }
 
     #[test]

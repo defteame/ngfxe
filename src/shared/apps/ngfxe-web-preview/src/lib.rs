@@ -3,8 +3,8 @@
 //! The pages' preview module: the decoders of the pictures a browser has none for, in a wasm module and worker of their
 //! own.
 //!
-//! The browser's own decoders show a JPEG, a PNG, a BMP and a still GIF; this module an animated GIF's frames and a
-//! wireless bitmap. The worker that runs it (`@ngfxe/preview`'s `src/worker.ts`) is the boundary: it has no way to the
+//! The browser's own decoders show a JPEG, a PNG, a BMP and a still GIF; this module an animated GIF's frames, a wireless
+//! bitmap and a picture message's picture. The worker that runs it (`@ngfxe/preview`'s `src/worker.ts`) is the boundary: it has no way to the
 //! network, and is ended when a file takes too long. [`decode`] runs natively too, where its tests are.
 
 use ngfxe_media::Kind;
@@ -30,6 +30,10 @@ mod tests {
     fn a_file_is_decoded_by_its_kinds_name_or_refused_by_a_word() {
         let p = decode("wbmp", &[0, 0, 8, 1, 0xF0]).unwrap();
         assert_eq!((p.width, p.height, p.frames.len(), p.mono), (8, 1, 1, true));
+        assert_eq!(
+            decode("nokia-picture", &[0, 8, 1, 1, 0xF0]),
+            decode("wbmp", &[0, 0, 8, 1, 0x0F])
+        );
         assert_eq!(decode("gif", b"GIF89a"), Err(Refusal::Damaged));
         assert_eq!(decode("no-such", &[]), Err(Refusal::Kind));
     }

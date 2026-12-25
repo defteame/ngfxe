@@ -3607,7 +3607,7 @@ send: Array<PhoneCommand>, };
  * What a file is. Its name in the protocols is [`Kind::name`]; its extension on a person's computer
  * [`Kind::extension`].
  */
-export type Kind = "jpeg" | "gif" | "png" | "bmp" | "wbmp" | "midi" | "nokia-tone" | "amr" | "amr-wb" | "mp3" | "aac" | "wav" | "3gp" | "mp4" | "jar" | "jad" | "java-data" | "sis" | "theme" | "zip" | "mms" | "settings" | "vcard" | "vcalendar" | "html" | "wml" | "smil" | "xml" | "text" | "unknown";
+export type Kind = "jpeg" | "gif" | "png" | "bmp" | "wbmp" | "nokia-picture" | "midi" | "nokia-tone" | "amr" | "amr-wb" | "mp3" | "aac" | "wav" | "3gp" | "mp4" | "jar" | "jad" | "java-data" | "sis" | "theme" | "zip" | "mms" | "settings" | "vcard" | "vcalendar" | "html" | "wml" | "smil" | "xml" | "text" | "unknown";
 
 /**
  * A file that was left out of something, and why.

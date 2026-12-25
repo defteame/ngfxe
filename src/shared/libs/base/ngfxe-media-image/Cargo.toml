@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-media-image"
-description = "The pictures of old phones that a browser does not decode, or not whole: GIF's frames and WBMP"
+description = "The pictures of old phones that a browser does not decode, or not whole: GIF's frames, WBMP and the pictures of picture messages"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

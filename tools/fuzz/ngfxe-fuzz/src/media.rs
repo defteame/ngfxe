@@ -95,7 +95,7 @@ pub fn mms(data: &[u8]) {
     assert_eq!(mms::in_order(leaves).len(), n);
 }
 
-/// A picture's decoders (`ngfxe_media_image`), the selector's low bit the kind: within the limits whatever the file says,
+/// A picture's decoders (`ngfxe_media_image`), the kind by the selector: within the limits whatever the file says,
 /// every frame the picture's size, and a GIF's first frame alone the same as its animation's.
 pub fn frames(data: &[u8]) {
     let limits = Limits {
@@ -104,7 +104,7 @@ pub fn frames(data: &[u8]) {
         frames: 64,
     };
     let (sel, bytes) = pick(data);
-    let kind = if sel & 1 == 0 { Kind::Gif } else { Kind::Wbmp };
+    let kind = ngfxe_media_image::KINDS[usize::from(sel) % ngfxe_media_image::KINDS.len()];
     let Some(Ok(p)) = ngfxe_media_image::picture(kind, bytes, &limits) else {
         return;
     };

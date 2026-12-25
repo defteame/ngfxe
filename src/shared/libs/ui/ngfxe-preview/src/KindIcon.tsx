@@ -28,6 +28,7 @@ const ICONS: Record<FileKind, LucideIcon> = {
   png: ImageIcon,
   bmp: ImageIcon,
   wbmp: ImageIcon,
+  "nokia-picture": ImageIcon,
   midi: MusicIcon,
   "nokia-tone": MusicIcon,
   amr: MicIcon,

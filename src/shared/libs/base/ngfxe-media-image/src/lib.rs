@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The pictures of old phones that a browser does not decode, or not whole: GIF's frames and WBMP.
+//! The pictures of old phones that a browser does not decode, or not whole: GIF's frames, WBMP and the pictures of picture
+//! messages.
 //!
 //! [`gif`] gives a GIF's first frame ([`gif::decode`]) or every one composed as a viewer shows it ([`gif::frames`]);
-//! [`wbmp`] a wireless bitmap. [`picture`] decodes a file of either kind within its [`Limits`], [`preview`] within a
-//! preview's, and [`Picture::pack`] gives a picture as bytes to a page that draws it.
+//! [`wbmp`] a wireless bitmap, [`nokia`] a picture message's picture. [`picture`] decodes a file of these kinds within its
+//! [`Limits`], [`preview`] within a preview's, and [`Picture::pack`] gives a picture as bytes to a page that draws it.
 //!
 //! `no_std` + `alloc`; nothing here panics, and every decoder is fuzzed (`ngfxe-fuzz`'s `frames` harness).
 
@@ -24,6 +25,7 @@ use alloc::vec::Vec;
 use ngfxe_media::{Kind, Limits};
 
 pub mod gif;
+pub mod nokia;
 pub mod wbmp;
 
 /// Why a picture could not be read.
@@ -157,22 +159,24 @@ pub fn preview(kind: Kind, file: &[u8]) -> Result<Picture, Refusal> {
 /// The picture `b` holds, for a file of `kind`; `None` for a kind this crate does not decode.
 #[must_use]
 pub fn picture(kind: Kind, b: &[u8], limits: &Limits) -> Option<Result<Picture, Error>> {
-    match kind {
-        Kind::Gif => Some(gif::frames(b, limits)),
-        Kind::Wbmp => Some(wbmp::decode(b, limits.frame_pixels).map(|still| Picture {
-            width: still.w,
-            height: still.h,
-            frames: vec![Frame { image: still, ms: 0 }],
-            loops: 0,
-            cut: false,
-            mono: true,
-        })),
-        _ => None,
-    }
+    let mono = match kind {
+        Kind::Gif => return Some(gif::frames(b, limits)),
+        Kind::Wbmp => wbmp::decode(b, limits.frame_pixels),
+        Kind::NokiaPicture => nokia::decode(b, limits.frame_pixels),
+        _ => return None,
+    };
+    Some(mono.map(|still| Picture {
+        width: still.w,
+        height: still.h,
+        frames: vec![Frame { image: still, ms: 0 }],
+        loops: 0,
+        cut: false,
+        mono: true,
+    }))
 }
 
 /// The kinds [`picture`] decodes.
-pub const KINDS: [Kind; 2] = [Kind::Gif, Kind::Wbmp];
+pub const KINDS: [Kind; 3] = [Kind::Gif, Kind::Wbmp, Kind::NokiaPicture];
 
 #[cfg(test)]
 mod tests {

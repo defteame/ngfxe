@@ -1024,6 +1024,7 @@ pub fn frames() -> Vec<Vec<u8>> {
         [&[0][..], &still].concat(),
         [&[0][..], &moving].concat(),
         [&[1][..], &wbmp::encode(&img)].concat(),
+        [&[2, 0, 16, 2, 1][..], &[0xAA, 0x55, 0xF0, 0x0F]].concat(),
     ]
 }
 
