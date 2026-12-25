@@ -2315,6 +2315,11 @@ browser_home?: string,
  */
 send_ways?: Array<SendWay>,
 /**
+ * Its person sends files from it to a computer that is there for it (its build's content caps): this app's is, from
+ * the phone's start, and lists them (`received`).
+ */
+sends?: boolean,
+/**
  * Its own files can be read from its flash (*Phone content*, *Export all content…*).
  */
 files?: boolean,

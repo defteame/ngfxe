@@ -48,7 +48,9 @@ fn nothing_queued_nothing_wanted() {
     let mut m = PcModule::new(&phone());
     let x = m.exchange(MS, 26_000, &idle(), true);
     assert_eq!((x.want, x.out.clone()), ([false, false], [Vec::new(), Vec::new()]));
+    assert_eq!(x.there, [false, false], "no file was seen to come from this build");
     assert!(x.lines.is_empty() && !m.busy());
+    assert!(m.received_changed().is_none());
     assert!(m.view_changed().is_none(), "no view before anything was added");
 }
 
@@ -154,6 +156,137 @@ fn a_phone_whose_caps_are_not_known_is_refused_in_words() {
     // the page's commands reach the flow: the finished cleared
     m.command(QueueCmd::Clear);
     assert!(m.view().items.is_empty());
+}
+
+/// A phone whose software sends files, and the PC that is there for it from its start.
+#[cfg(feature = "wd2")]
+mod sent {
+    use super::*;
+    use ngfxe_app_model::content::cable::Exchanged;
+    use ngfxe_app_model::content::received::Arriving;
+    use ngfxe_pc::io::{Io, Task};
+    use ngfxe_pc::irda::{Options, Peer, send};
+
+    /// The 6600's V 5.53.0, as its image's identity spells it.
+    fn sender() -> PcIdent {
+        PcIdent {
+            product: String::from("NHL-10"),
+            version: String::from("5.53.0"),
+            links: [true, true],
+        }
+    }
+
+    /// The phone at the infrared's other end, in slices of a millisecond.
+    struct Phone {
+        io: Io,
+        at: u64,
+        heard: Vec<u8>,
+        lines: Vec<String>,
+        busy: u32,
+    }
+
+    impl Phone {
+        fn sends(&self, name: &'static str, bytes: &[u8]) -> Task<bool> {
+            let opts = Options {
+                seed: 99,
+                log: None,
+                raw: false,
+            };
+            let (mut p, bytes) = (Peer::new(self.io.clone(), opts), bytes.to_vec());
+            let within = Duration::from_secs(30);
+            Task::new(async move { send(&mut p, &bytes, name, None, within, 65_535).await.is_ok() })
+        }
+
+        /// One slice, with the phone's side of it; what the PC answered.
+        fn slice(&mut self, m: &mut PcModule, sending: &mut Task<bool>, done: &mut Option<bool>) -> Exchanged {
+            self.at += 1;
+            let now = MS * u32::try_from(self.at).unwrap_or(u32::MAX);
+            self.io.tick(now);
+            if !self.heard.is_empty() {
+                self.io.input(now, &self.heard);
+            }
+            if done.is_none() {
+                *done = sending.poll(&self.io);
+            }
+            let ir = Seen {
+                held: true,
+                bytes: self.io.output(),
+                ..Seen::default()
+            };
+            let x = m.exchange(now, self.at * 13_000, &[Seen::default(), ir], true);
+            assert_eq!(x.there, [false, true], "it stays there for the phone");
+            self.heard.clone_from(&x.out[1]);
+            self.lines.extend_from_slice(&x.lines);
+            self.busy += u32::from(m.busy());
+            x
+        }
+    }
+
+    #[test]
+    fn a_phone_that_sends_files_finds_the_pc() {
+        let mut m = PcModule::new(&sender());
+        let v = m.received_changed().expect("the PC says that it listens");
+        assert_eq!((v.pc.as_str(), v.files.len()), ("ngfxe PC", 0));
+        let x = m.exchange(MS, 100, &idle(), true);
+        assert_eq!((x.want, x.there), ([false, false], [false, true]));
+        assert!(!m.busy() && x.lines.is_empty(), "nothing is under way");
+
+        // its person sends a business card
+        let card = b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Tester;Iris\r\nEND:VCARD\r\n";
+        let mut phone = Phone {
+            io: Io::new(Duration::ZERO),
+            at: 1,
+            heard: Vec::new(),
+            lines: Vec::new(),
+            busy: 0,
+        };
+        let (mut sending, mut done) = (phone.sends("Tester Iris.vcf", card), None);
+        while (done.is_none() || m.busy()) && phone.at < 60_000 {
+            phone.slice(&mut m, &mut sending, &mut done);
+        }
+        assert_eq!(done, Some(true), "{:#?}", phone.lines);
+        assert!(
+            phone.busy > 0 && !m.busy(),
+            "work while the phone talked with it, none after"
+        );
+        let v = m.received_changed().expect("a file came");
+        assert_eq!(v.files.len(), 1);
+        assert_eq!(
+            (v.files[0].name.as_deref(), &v.files[0].stage),
+            (Some("Tester Iris.vcf"), &Arriving::Here)
+        );
+        assert_eq!(m.received().file("received/1").map(|f| f.bytes), Some(&card[..]));
+        let said: Vec<&str> = phone
+            .lines
+            .iter()
+            .filter_map(|l| l.split_once(" IrDA: "))
+            .map(|l| l.1)
+            .collect();
+        assert_eq!(
+            said,
+            [format!("a file from the phone: {} bytes", card.len())],
+            "and not whose card it is"
+        );
+
+        // a picture, and the phone goes back to a snapshot half-way
+        let (mut sending, mut done) = (phone.sends("Image001.jpg", &[7].repeat(60_000)), None);
+        while !m.received().coming_now() && phone.at < 120_000 {
+            phone.slice(&mut m, &mut sending, &mut done);
+        }
+        let restored = Seen {
+            held: true,
+            replugged: true,
+            ..Seen::default()
+        };
+        let now = MS * u32::try_from(phone.at + 1).unwrap_or(u32::MAX);
+        let x = m.exchange(now, 9, &[Seen::default(), restored], true);
+        let v = m.received_changed().expect("it broke off");
+        assert_eq!(
+            v.files.iter().map(|f| f.stage.clone()).collect::<Vec<_>>(),
+            [Arriving::Here, Arriving::Broken]
+        );
+        assert_eq!((x.want, x.there, m.busy()), ([false, false], [false, true], false));
+    }
 }
 
 /// A job given outside the flow (as the driver's test does): refused on a link the board lacks; on one it has, it wants

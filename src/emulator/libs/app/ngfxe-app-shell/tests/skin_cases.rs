@@ -276,6 +276,7 @@ fn fold_face() -> Face {
         broadcast_menu: None,
         broadcast_topic_first: false,
         send_ways: Vec::new(),
+        sends: false,
         files: false,
         card_slot: false,
         card_menu: None,

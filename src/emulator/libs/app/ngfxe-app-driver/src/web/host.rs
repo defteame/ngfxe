@@ -615,6 +615,7 @@ impl Host for Services {
             exchanged: Exchanged {
                 out: [bytes(field("fbus")), bytes(field("ir"))],
                 want: [want & 1 != 0, want & 2 != 0],
+                there: [want & 4 != 0, want & 8 != 0],
                 lines,
             },
             busy: field("busy").as_bool().unwrap_or(false),

@@ -106,8 +106,8 @@ impl VirtualPc {
     /// (nanoseconds) and step; the links whose cable the PC holds (`held`: bit 0 FBUS, bit 1 IrDA); the phone's bytes
     /// and the notes on waiting work (string arrays) on each link; the links a restore re-plugged (`replugged`, the
     /// same bits); whether there is a SIM `card` in the phone. Returns `{ fbus, ir, want, lines, busy }`: the PC's bytes for
-    /// each link, the links it wants (bits), lines for the phone's log, and whether it has work left (then the machine
-    /// module calls it again next slice).
+    /// each link, the links it wants (the same bits, and bit 2 FBUS, bit 3 IrDA where it is there for the phone with no
+    /// work), lines for the phone's log, and whether it has work left (then the machine module calls it again next slice).
     ///
     /// # Errors
     /// Only if the result object cannot be written.
@@ -142,11 +142,8 @@ impl VirtualPc {
         let o = Object::new();
         Reflect::set(&o, &"fbus".into(), &Uint8Array::from(x.out[0].as_slice()))?;
         Reflect::set(&o, &"ir".into(), &Uint8Array::from(x.out[1].as_slice()))?;
-        Reflect::set(
-            &o,
-            &"want".into(),
-            &JsValue::from(u8::from(x.want[0]) | (u8::from(x.want[1]) << 1)),
-        )?;
+        let bits = |l: [bool; 2]| u8::from(l[0]) | (u8::from(l[1]) << 1);
+        Reflect::set(&o, &"want".into(), &JsValue::from(bits(x.want) | (bits(x.there) << 2)))?;
         let lines: Array = x.lines.iter().map(|l| JsValue::from_str(l)).collect();
         Reflect::set(&o, &"lines".into(), &lines)?;
         Reflect::set(&o, &"busy".into(), &JsValue::from_bool(self.m.busy()))?;

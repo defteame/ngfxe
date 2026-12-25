@@ -240,7 +240,8 @@ function started(load: LoadPc, loadMs?: number) {
     page.onmessage?.({ data: { protocol: PROTOCOL, command, ...(files ? { files } : {}) } } as MessageEvent);
   const ask = (req: number, command: object) =>
     page.onmessage?.({ data: { protocol: PROTOCOL, command, req } } as MessageEvent);
-  return { state, seen, answers, say, ask };
+  const event = (e: object) => state.port?.postMessage({ protocol: PROTOCOL, event: e });
+  return { state, seen, answers, say, ask, event };
 }
 
 const settle = () => new Promise((ok) => setTimeout(ok, 0));
@@ -288,6 +289,54 @@ describe("the content layer", () => {
     expect(content[0]).toMatchObject({ type: "content", phone: "XX-1 v1.00" });
     // the core never saw the install
     expect(state.got).toEqual([]);
+  });
+
+  it("makes the PC as a phone that sends files starts, and for no other", async () => {
+    FakePc.made = [];
+    const { load, loads } = loader();
+    const { state, seen, event } = started(load);
+    const opened = (face: object) => {
+      event({ type: "opened", face, folder: "" });
+      event({ type: "state", state: "running" });
+    };
+    opened({});
+    await settle();
+    await settle();
+    expect([loads(), state.hook]).toEqual([0, null]);
+    // the phone says that it runs before the core has it
+    state.phone = null;
+    opened({ sends: true });
+    await settle();
+    await settle();
+    expect(loads()).toBe(0);
+    state.phone = 2;
+    event({ type: "status" });
+    // the core is in hand until its message is out
+    expect(loads()).toBe(0);
+    await settle();
+    await settle();
+    expect([loads(), FakePc.made.length, state.wakes]).toEqual([1, 1, 1]);
+    expect(state.hook).not.toBeNull();
+    // it runs on after a pause: the same PC
+    event({ type: "state", state: "running" });
+    await settle();
+    expect([FakePc.made.length, state.wakes]).toEqual([1, 1]);
+    // the page had every event
+    const all = ["opened", "state", "opened", "state", "status", "state"];
+    expect(seen.map((e) => e.type)).toEqual(all);
+  });
+
+  it("says that files from the phone don't arrive where the PC's module does not load", async () => {
+    const { seen, event } = started(() => Promise.reject(new Error("offline")));
+    event({ type: "opened", face: { sends: true }, folder: "" });
+    event({ type: "state", state: "running" });
+    await settle();
+    await settle();
+    expect(seen.at(-1)).toEqual({
+      type: "notice",
+      text: "The virtual PC did not load: offline. Files sent from the phone don't arrive here.",
+      error: true,
+    });
   });
 
   it("exchanges within the slice through the hook, and says the queue after", async () => {

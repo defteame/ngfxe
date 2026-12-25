@@ -9,6 +9,7 @@
 use std::path::PathBuf;
 
 use ngfxe_app_files::native::disk::{Given, To, save_given};
+use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::received::{ID, Whole};
 use ngfxe_app_proto::protocol::envelope::event_json;
 use ngfxe_app_proto::protocol::{Event, FilesSaved};
@@ -33,6 +34,16 @@ pub(super) fn is(id: &str) -> bool {
 impl Core {
     fn received(&self, id: &str) -> Option<Whole<'_>> {
         self.services.pc.as_ref()?.received().file(id)
+    }
+
+    /// The virtual PC made for a phone that sends files, as it starts: the phone finds it whenever its person looks for a
+    /// computer. The next slice lends it the link.
+    pub(super) fn pc_there(&mut self) {
+        let Some(p) = self.phone.as_mut().filter(|p| p.face().sends) else {
+            return;
+        };
+        self.services.pc = Some(PcModule::new(&p.pc_ident()));
+        p.pc_wake();
     }
 
     fn running_slug(&self) -> Option<String> {

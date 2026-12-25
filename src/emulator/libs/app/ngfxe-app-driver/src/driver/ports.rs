@@ -97,6 +97,8 @@ impl<E: Opens> Phone<E> {
             self.ports.opening[k] = None;
             self.links.set_tool(id, None, || PcCable::new(LINKS[k].2));
             self.ports.state[k] = LinkState::Off;
+            // a PC that is there for the phone has the link back
+            self.pc_awake = true;
             if !want.is_empty() && self.s.link_available(id) {
                 self.ports.state[k] = LinkState::Looking;
                 self.ports.opening[k] = Some(E::begin(&self.ports.want.bridge, name, &want, h.wall_us()));
@@ -130,6 +132,8 @@ impl<E: Opens> Phone<E> {
                     if let Some(c) = self.links.set_tool(id, Some(ep), || PcCable::new(cable)) {
                         self.s.command(c);
                     }
+                    // a PC that is only there for the phone leaves the link to the tools
+                    self.pc_awake = true;
                     self.ports.opening[k] = None;
                 }
                 Err(state) => {

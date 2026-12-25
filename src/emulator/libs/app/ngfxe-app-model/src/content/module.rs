@@ -8,12 +8,16 @@
 //! Once a slice the worker's glue hands it what the machine module's far ends saw ([`Seen`]: whether the PC holds each
 //! link's cable, the phone's bytes there, the notes on its waiting work, a restore) with the guest time, and takes back
 //! its bytes for the phone and the links it wants ([`PcModule::exchange`]). The engines run as the native virtual PC's
-//! do (`ngfxe_hostlink::virtual_pc`; shared code in `ngfxe_pc::virtual_pc`): made when a job first needs one, with the
-//! same seed; ticked with guest time and given the phone's bytes only while holding the cable; a job interrupted by a
-//! restore stopped with the same reason; its steps in the same words.
+//! do (`ngfxe_hostlink::virtual_pc`; shared code in `ngfxe_pc::virtual_pc`): made when a job first needs one, or at once
+//! on a link the phone sends files by, with the same seed; ticked with guest time and given the phone's bytes only while
+//! holding the cable; a job interrupted by a restore stopped with the same reason; its steps in the same words.
 //!
 //! What else a person asks of the phone's cable ([`Tasks`]: its personal data read, files deleted) shares it with the
 //! installs that go over it, a task and an item in turn. An item by infrared holds neither up.
+//!
+//! On a link the build sends files by (`ContentCaps::sends`) the PC is there for the phone from its start: it answers when
+//! the phone looks for one and takes what it sends ([`Received`]). That costs the machine nothing while the phone is
+//! quiet: the PC keeps the cable without work ([`Exchanged::there`]).
 
 use std::time::Duration;
 
@@ -21,12 +25,12 @@ use crate::content::cable::{Exchanged, PcIdent, Seen};
 use crate::content::flow::{CANCELLED, Flow, FlowOptions, OnCable, PcPort};
 use crate::content::received::{Received, ReceivedView};
 use crate::content::tasks::Tasks;
-use crate::content::{ContentFile, ContentView, QueueCmd};
+use crate::content::{ContentFile, ContentView, QueueCmd, Via};
 use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld};
 use crate::personal::{PersonalFound, PersonalList, PersonalView, words};
 use ngfxe_desc::content::Transport as Link;
 use ngfxe_pc::virtual_pc::{RESTORED, SEED};
-use ngfxe_pc::{Job, JobId, Pc, Transport, Update};
+use ngfxe_pc::{Arrival, Job, JobId, Pc, Transport, Update};
 
 /// The links in the machine module's order: FBUS 0, IrDA 1.
 pub const LINKS: [Transport; 2] = [Transport::Fbus, Transport::Irda];
@@ -37,6 +41,15 @@ const CABLE: usize = 0;
 /// A link's index here (the machine module's order); `None` for one the module does not have yet.
 fn index(t: Transport) -> Option<usize> {
     LINKS.iter().position(|l| *l == t)
+}
+
+/// A link as the page names it.
+const fn via(t: Transport) -> Option<Via> {
+    match t {
+        Transport::Fbus => Some(Via::Cable),
+        Transport::Irda => Some(Via::Infrared),
+        _ => None,
+    }
 }
 
 /// The engines, one per link, made when a job first needs one; the links the board has.
@@ -95,6 +108,15 @@ impl PcModule {
             .zip(phone.links)
             .filter_map(|(l, has)| has.then_some(l))
             .collect();
+        let mut pcs = [None, None];
+        let mut received = Received::default();
+        let there = caps.is_some_and(|c| c.sends_by(Link::Irda));
+        if let Some(k) = index(Transport::Irda).filter(|&k| there && phone.links[k]) {
+            pcs[k]
+                .insert(Pc::new(Transport::Irda, Duration::ZERO, SEED))
+                .listen(true);
+            received.listens();
+        }
         PcModule {
             flow: Flow::with(
                 caps,
@@ -104,10 +126,10 @@ impl PcModule {
                 },
             ),
             tasks: Tasks::default(),
-            received: Received::default(),
+            received,
             task_last: false,
             engines: Engines {
-                pcs: [None, None],
+                pcs,
                 now: Duration::ZERO,
                 links: phone.links,
             },
@@ -245,8 +267,8 @@ impl PcModule {
             for n in &s.notes {
                 pc.note_waiting(n);
             }
-            if (s.replugged || back) && pc.running().is_some() {
-                pc.stop_running(RESTORED);
+            if s.replugged || back {
+                pc.restored(RESTORED);
             }
             if s.held {
                 // the native order: the clock first, then the phone's bytes of the slice
@@ -259,14 +281,13 @@ impl PcModule {
             pc.drain(&mut u);
             ups.extend(u.into_iter().map(|u| (LINKS[k], u)));
         }
-        self.updates(&ups);
+        self.updates(core::mem::take(&mut ups));
         if back || seen[CABLE].replugged {
             self.tasks.restored();
             self.flow.restored(RESTORED);
         }
         self.turns(card);
         let mut x = Exchanged::default();
-        ups.clear();
         for (k, s) in seen.iter().enumerate() {
             let Some(pc) = self.engines.pcs[k].as_mut() else {
                 continue;
@@ -274,25 +295,50 @@ impl PcModule {
             if s.held {
                 x.out[k] = pc.output(guest);
             }
-            x.want[k] = pc.busy() || pc.has_output();
+            x.want[k] = pc.active() || pc.has_output();
+            x.there[k] = pc.present();
             // what a job just started said (queued, started) goes with the slice it started in
             let mut u = Vec::new();
             pc.drain(&mut u);
             ups.extend(u.into_iter().map(|u| (LINKS[k], u)));
         }
-        self.updates(&ups);
+        self.updates(ups);
         self.take_flow_lines();
         x.lines = core::mem::take(&mut self.lines);
         x
     }
 
-    /// The jobs' updates to the log's lines and to the flow.
-    fn updates(&mut self, ups: &[(Transport, Update)]) {
+    /// The jobs' updates to the log's lines and to the flow; what the phone sends by itself to the files it sent.
+    fn updates(&mut self, ups: Vec<(Transport, Update)>) {
         for (t, u) in ups {
-            self.note(*t, u);
-            self.flow.update(*t, u);
-            self.tasks.update(*t, u, self.engines.now);
+            if let Update::Arrival(a) = u {
+                self.arrival(t, a);
+                continue;
+            }
+            self.note(t, &u);
+            self.flow.update(t, &u);
+            self.tasks.update(t, &u, self.engines.now);
         }
+    }
+
+    /// A file the phone sends by itself, coming, here or broken off. The log has its length and not its name: a business
+    /// card's is a person's.
+    fn arrival(&mut self, t: Transport, a: Arrival) {
+        let Some(by) = via(t) else { return };
+        let said = match a {
+            Arrival::Coming { name, done, total } => return self.received.coming(by, &name, done, total),
+            Arrival::Arrived { name, bytes, .. } => {
+                let n = bytes.len();
+                self.received.arrived(by, &name, bytes);
+                format!("a file from the phone: {n} bytes")
+            }
+            Arrival::Broken { why, .. } => {
+                self.received.broken(by);
+                format!("a file from the phone did not come whole: {why}")
+            }
+        };
+        self.lines
+            .push(format!("PC        step {} {}: {said}", self.steps, t.name()));
     }
 
     /// A job's step as the native session thread logs it (`PC        step N FBUS job #1: …`,
@@ -339,11 +385,16 @@ impl PcModule {
         self.flow.view()
     }
 
-    /// Whether an item waits or is being installed: the PC wants its exchanges.
+    /// Whether an item waits or is being installed, or the phone has business with the PC: the PC wants its exchanges.
     #[must_use]
     pub fn busy(&self) -> bool {
         self.flow.busy()
             || self.tasks.busy()
-            || self.engines.pcs.iter().flatten().any(|pc| pc.busy() || pc.has_output())
+            || self
+                .engines
+                .pcs
+                .iter()
+                .flatten()
+                .any(|pc| pc.active() || pc.has_output())
     }
 }

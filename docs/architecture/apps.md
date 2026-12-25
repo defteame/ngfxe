@@ -486,6 +486,8 @@ asks* (`model/content/says.ts`).
 The phone may also send the PC a file by itself. Over Bluetooth the PC is always there for it, over infrared while it
 listens (`Pc::listen`). A job then begins at once while the phone does nothing with the PC, and otherwise after it. The
 file comes with the engine's updates (`Update::Arrival`), and nothing writes it anywhere until a person saves it.
+The app has its PC there from the start of a phone whose build sends files (`ContentCaps::sends`); for any other phone it
+comes with the first install. It isn't asked before the phone's first byte, so it doesn't shorten the machine's slices.
 
 A Symbian app's installation file (`.sis`) is a kind of its own. It is called by the name the file gives, and nothing
 else of it is read: the phone's own installer says whether the file is for it, and asks before it installs. A phone that

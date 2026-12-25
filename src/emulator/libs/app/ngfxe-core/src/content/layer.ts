@@ -19,6 +19,8 @@
 //   phone's words); the PC's steps go into the phone's log through the core, as the desktop's do.
 // - **Personal data** goes to the page as `personal` (how far each list is) and `personal_found` (a list, read). This
 //   layer keeps none of it, and none of it is logged.
+// - **A phone that sends files** (its face's `sends`) finds the PC from its start: the PC's module is loaded and the PC
+//   made as the phone runs, and the hook is called only while the two have business.
 // - **What the phone sends to the PC** (over infrared) stays in the PC's module and goes to the page as `received`: which
 //   files, how far each is. Their bytes go out only when the page asks for one's (`file_bytes`) or the person saves them
 //   (`save_files`, answered by a download), by ids that no file of the phone's own has (`isReceived`); `clear_received`
@@ -142,6 +144,8 @@ export class Content {
   private broken: string | null = null;
   /** The reads of personal data as the page was last told them. */
   private rows: PersonalRow[] = [];
+  /** The phone that opened last sends files, and waits for the PC that is there for it: none, or being made. */
+  private awaited: "no" | "yes" | "made" = "no";
   /** A delete was asked for, and its end not said yet. */
   private deletes = false;
   /** The page's requests, one after another (a drop reads its files before the next is queued). */
@@ -214,6 +218,30 @@ export class Content {
       return true;
     }
     return false;
+  }
+
+  /** A message from the core: all of them are the page's. A phone that sends files is given its PC as it runs. */
+  fromCore(data: unknown): boolean {
+    const e = (data as { event?: Event } | null)?.event;
+    if (e?.type === "opened") this.awaited = e.face.sends === true ? "yes" : "no";
+    // the core has its phone in hand some time after the phone says that it runs: each status asks again
+    const runs = e?.type === "status" || (e?.type === "state" && e.state === "running");
+    if (runs && this.awaited === "yes") {
+      this.awaited = "made";
+      this.queue(() => this.beThere());
+    }
+    return false;
+  }
+
+  /** The running phone's PC, there for the files its person sends. */
+  private async beThere(): Promise<void> {
+    const pc = await this.virtualPc((why, noPhone) => {
+      if (noPhone === true) this.awaited = "yes";
+      else this.say(`${why}. Files sent from the phone don't arrive here.`, true);
+    });
+    if (!pc) return;
+    this.flush();
+    this.core.pc_wake();
   }
 
   /** A file the phone sent, to the page. */

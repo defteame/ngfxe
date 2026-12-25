@@ -88,11 +88,17 @@ impl<E: Opens> Phone<E> {
         let Exchanged {
             out: bytes,
             want,
+            there,
             mut lines,
         } = out.exchanged;
         for (k, id) in IDS.into_iter().enumerate() {
-            if want[k] && self.s.link_available(id) {
-                if let Some(c) = self.links.cable_attach(id) {
+            if (want[k] || there[k]) && self.s.link_available(id) {
+                let open = if want[k] {
+                    self.links.cable_attach(id)
+                } else {
+                    self.links.cable_there(id)
+                };
+                if let Some(c) = open {
                     self.s.command(c);
                     lines.push(format!(
                         "PC        step {steps} the {} link opened for the virtual PC",

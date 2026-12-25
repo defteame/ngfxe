@@ -16,7 +16,7 @@ saw and takes back what the PC writes, on the machine's guest time.
   phone sent, kept here until they are cleared), `received_file`, `received_download` and `clear_received`.
 
 `@ngfxe/core`'s content layer (`src/content/`) loads the module the first time a page installs something or reads
-personal data, so a page that does neither never downloads it. Its graph holds no session and no machine; `cargo xtask web` builds it against its
-own budget.
+personal data, and at the start of a phone that sends files to a PC; any other page never downloads it. Its graph holds
+no session and no machine; `cargo xtask web` builds it against its own budget.
 
 Design: [content install](../../../../docs/architecture/apps.md#content-install).

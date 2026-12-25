@@ -411,6 +411,7 @@ impl Core {
                 self.phone = Some(Box::new(p));
                 *from_image = from_library;
                 self.services.pc = None;
+                self.pc_there();
                 // the way its install queue sends new items: its kept Send by
                 self.services.send_by = Via::named(&o.send_by);
                 // the host's camera and microphone chosen before start: the phone sees and hears them from the

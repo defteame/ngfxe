@@ -381,6 +381,8 @@ impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
 pub struct PcCable {
     name: &'static str,
     wanted: bool,
+    /// The PC module has the cable to be there for the phone, with no work on it.
+    there: bool,
     connected: bool,
     to_phone: VecDeque<u8>,
     from_phone: Vec<u8>,
@@ -403,6 +405,14 @@ impl PcCable {
     /// are out).
     pub fn want(&mut self, on: bool) {
         self.wanted = on;
+        self.there = false;
+    }
+
+    /// The PC module wants the cable to be there for the phone, with no work on it: nothing is under way until the phone
+    /// sends something.
+    pub fn be_there(&mut self) {
+        self.wanted = true;
+        self.there = true;
     }
 
     /// Bytes the PC module wrote, for the phone.
@@ -506,6 +516,11 @@ impl PcSide for PcCable {
         self.wanted || !self.to_phone.is_empty()
     }
 
+    /// The cable has no news for the PC module that is only there.
+    fn idle(&self) -> bool {
+        self.there && self.connected && !self.replugged && self.to_phone.is_empty() && self.from_phone.is_empty()
+    }
+
     fn note_waiting(&mut self, text: &str) {
         self.notes.push(String::from(text));
     }
@@ -533,6 +548,21 @@ impl<E: Endpoint> Links<Far<E, PcCable>> {
         let open = self.open_for_pc(link, || PcCable::new(name));
         if let Some(c) = self.cable(link) {
             c.want(true);
+        }
+        open
+    }
+
+    /// The PC module is there for the phone on `link`, with no work there: it has the cable while no tool may use it
+    /// ([`Far::tool`]), and the slices stay as long as they are until the phone sends something. Returns the command that
+    /// opens the link, as [`Links::cable_attach`] does.
+    pub fn cable_there(&mut self, link: LinkId) -> Option<Command> {
+        if self.link_ref(link).is_some_and(|l| l.endpoint().tool().is_some()) {
+            self.cable_detach(link);
+            return None;
+        }
+        let open = self.cable_attach(link);
+        if let Some(c) = self.cable(link) {
+            c.be_there();
         }
         open
     }
@@ -689,6 +719,54 @@ mod tests {
         assert!(!links.pc_active() && !links.pc_busy());
         let r = links.reports();
         assert!(r[0].contains("the virtual PC: 1 client(s)"), "{r:?}");
+    }
+
+    /// The PC module only there for the phone: it has the cable, and the slices are as long as with nobody on it until
+    /// the phone sends something, or goes back to a snapshot; a port open for tools is the tools'.
+    #[test]
+    fn a_pc_that_is_only_there_costs_no_short_slices() {
+        let mut links: Links<Far<Tool, PcCable>> = Links::with([None, None], false, true, 26_000_000);
+        let pump = |l: &Links<Far<Tool, PcCable>>| l.plan(SliceAsk::default()).pump;
+        let mut out = Vec::new();
+        assert_eq!(
+            links.cable_there(LinkId::IR),
+            Some(Command::OpenLink { link: LinkId::IR })
+        );
+        let _ = links.after_slice(1, 1, 0, &mut out);
+        let holds = |l: &Links<Far<Tool, PcCable>>| l.link_ref(LinkId::IR).is_some_and(|l| l.endpoint().pc_holds());
+        assert!(holds(&links) && !links.pc_busy() && !links.pc_active() && !pump(&links));
+        // the phone looks for a PC
+        if let Some(l) = links.link(LinkId::IR) {
+            l.from_phone(&[0xC0, 0xFF], 2, 2, &mut out);
+        }
+        assert!(links.pc_busy() && pump(&links), "the PC module is asked");
+        assert_eq!(links.cable_take(LinkId::IR).0, [0xC0, 0xFF]);
+        assert!(!links.pc_busy());
+        // work under way, and over
+        assert_eq!(links.cable_attach(LinkId::IR), None);
+        assert!(links.pc_active() && pump(&links));
+        assert_eq!(links.cable_there(LinkId::IR), None);
+        assert!(!links.pc_active() && !pump(&links));
+        let restored = ngfxe_emu_proto::api::Event::Restored { epoch: 1 };
+        let _ = links.event(&restored, &mut out);
+        assert!(links.pc_busy(), "the PC module hears of the snapshot");
+        assert!(links.cable_take(LinkId::IR).2);
+        // a tool may use the link from now on: it is the tool's
+        let tool = Tool {
+            waiting: true,
+            ..Tool::default()
+        };
+        let _ = links.set_tool(LinkId::IR, Some(tool), || PcCable::new("IrDA"));
+        assert_eq!(links.cable_there(LinkId::IR), None);
+        let _ = links.after_slice(3, 3, 0, &mut out);
+        let _ = links.after_slice(4, 4, 0, &mut out);
+        assert!(!holds(&links) && links.pacing(), "{out:?}");
+        // and the PC's again once none may
+        let _ = links.set_tool(LinkId::IR, None, || PcCable::new("IrDA"));
+        assert_eq!(links.cable_there(LinkId::IR), None);
+        let _ = links.after_slice(5, 5, 0, &mut out);
+        let _ = links.after_slice(6, 6, 0, &mut out);
+        assert!(holds(&links) && !pump(&links));
     }
 
     /// A link turned on and off while the phone runs: the first time it opens the session's, a tool on it is cut off

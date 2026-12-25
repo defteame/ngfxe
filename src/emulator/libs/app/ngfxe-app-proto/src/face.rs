@@ -262,6 +262,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<SendWay>>", optional))]
     pub send_ways: Vec<SendWay>,
+    /// Its person sends files from it to a computer that is there for it (its build's content caps): this app's is, from
+    /// the phone's start, and lists them (`received`).
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub sends: bool,
     /// Its own files can be read from its flash (*Phone content*, *Export all content…*).
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]

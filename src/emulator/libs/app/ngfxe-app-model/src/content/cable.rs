@@ -36,8 +36,12 @@ pub struct Exchanged {
     /// The bytes for the phone, FBUS then IrDA (only on a link whose cable the PC holds): the far end's client's bytes
     /// at the next pump.
     pub out: [Vec<u8>; 2],
-    /// Whether the PC wants each link's cable: a job running or queued there, or bytes still to go.
+    /// Whether the PC wants each link's cable: a job running or queued there, the phone's own business with the PC under
+    /// way, or bytes still to go.
     pub want: [bool; 2],
+    /// Whether the PC is there for the phone on each link though it has nothing to do there: it takes a cable no tool
+    /// may use, and is asked again once the phone sends something.
+    pub there: [bool; 2],
     /// The steps, for the phone's log.
     pub lines: Vec<String>,
 }

@@ -29,12 +29,16 @@ use ngfxe_app_driver::native::files_helper::Program;
 use ngfxe_app_driver::native::{Ask, Dialogs, NativeCore, Options, Outlet, Pick, Roots, blob_parts};
 use ngfxe_app_files::{Head, Reader};
 use ngfxe_app_proto::protocol::PROTOCOL;
+#[cfg(feature = "wd2")]
+use ngfxe_app_proto::protocol::envelope::desktop::FRAME_HEADER;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::synth::mcu;
 use serde_json::{Value, json};
 
-/// What the core says: each envelope, and the bytes beside it.
-struct Tap(Mutex<Sender<(Value, Vec<u8>)>>);
+/// What the core says: each envelope, and the bytes beside it; the phone's screen, the last frame message.
+struct Tap(Mutex<Sender<(Value, Vec<u8>)>>, Screen);
+
+type Screen = Arc<Mutex<Vec<u8>>>;
 
 impl Outlet for Tap {
     fn event(&self, envelope: String) {
@@ -45,6 +49,8 @@ impl Outlet for Tap {
         if let Some((envelope, bytes)) = blob_parts(&message) {
             let v: Value = serde_json::from_str(envelope).expect("an envelope is JSON");
             let _ = self.0.lock().unwrap().send((v, bytes.to_vec()));
+        } else {
+            *self.1.lock().unwrap() = message;
         }
     }
 }
@@ -71,6 +77,11 @@ impl Dialogs for Answers {
 struct App {
     core: Option<NativeCore>,
     rx: Receiver<(Value, Vec<u8>)>,
+    #[cfg_attr(
+        not(feature = "wd2"),
+        expect(dead_code, reason = "the walks on a phone's keys are wd2's")
+    )]
+    screen: Screen,
     dialogs: Arc<Answers>,
     out: PathBuf,
     data: PathBuf,
@@ -103,14 +114,16 @@ impl App {
         std::fs::create_dir_all(&out).unwrap();
         let dialogs = Arc::new(Answers(out.clone(), Mutex::default()));
         let (tx, rx) = channel();
+        let screen = Screen::default();
         let mut options = Options::new(roots, false);
         options.image = image.map(Path::to_owned);
         options.dialogs = Arc::<Answers>::clone(&dialogs);
         options.files = Some(program);
-        let core = NativeCore::start(options, Arc::new(Tap(Mutex::new(tx)))).unwrap();
+        let core = NativeCore::start(options, Arc::new(Tap(Mutex::new(tx), Arc::clone(&screen)))).unwrap();
         let app = App {
             core: Some(core),
             rx,
+            screen,
             dialogs,
             out,
             data,
@@ -758,6 +771,134 @@ fn a_running_phones_card_takes_files_and_gives_them_up_with_the_phone_switched_o
         eprintln!("native_files: {build}: files on its card and off it, the phone on again after each");
         app.stop();
     }
+}
+
+/// Keys pressed on the app's phone one after the other, each when the screen has taken the one before. Every step's screen
+/// is a picture beside the app's folder: a trial that fails keeps them, and says where.
+#[cfg(feature = "wd2")]
+struct Walk<'a> {
+    app: &'a App,
+    names: &'a [Value],
+    step: usize,
+}
+
+#[cfg(feature = "wd2")]
+impl<'a> Walk<'a> {
+    /// A walk on the phone of `face`, its screen drawn from now on: the core draws none before the page has a place for it.
+    fn on(app: &'a App, face: &'a Value) -> Walk<'a> {
+        app.send(json!({ "type": "display", "scale": 1, "dim": false }));
+        let names = face["names"].as_array().expect("its keys");
+        Walk { app, names, step: 0 }
+    }
+
+    /// The phone's own time, by the next status from `ms` on.
+    fn at(&self, ms: u64) -> u64 {
+        let (st, _) = self.app.next("the phone's time", |e| {
+            e["type"] == "status" && e["guest_ms"].as_u64().is_some_and(|t| t >= ms)
+        });
+        st["guest_ms"].as_u64().expect("its time")
+    }
+
+    /// `ms` of the phone's time, then its screen kept.
+    fn wait(&mut self, ms: u64) {
+        self.at(self.at(0) + ms);
+        self.keep("wait");
+    }
+
+    /// Each of `names` pressed for 100 ms, and on once the screen has stood still for 600 ms, after 5 s at the latest: a
+    /// cursor blinks for ever.
+    fn keys(&mut self, names: &str) {
+        for name in names.split_whitespace() {
+            let key = self.names.iter().position(|n| n == name);
+            let key = key.unwrap_or_else(|| panic!("no {name}"));
+            self.app
+                .send(json!({ "type": "phone", "cmd": "hold", "key": key, "ms": 100 }));
+            let from = self.at(0);
+            let (mut seen, mut since, mut now) = (self.screen(), from, from);
+            while now < since + 600 && now < from + 5_000 {
+                now = self.at(now + 1);
+                let screen = self.screen();
+                if screen != seen {
+                    (seen, since) = (screen, now);
+                }
+            }
+            self.keep(name);
+        }
+    }
+
+    fn screen(&self) -> Vec<u8> {
+        self.app.screen.lock().unwrap().clone()
+    }
+
+    fn keep(&mut self, what: &str) {
+        self.step += 1;
+        let m = self.screen();
+        let side = |at: usize| u16::from_le_bytes([m[at], m[at + 1]]);
+        let mut picture = format!("P6 {} {} 255\n", side(2), side(4)).into_bytes();
+        picture.extend(m[FRAME_HEADER..].chunks_exact(4).flat_map(|p| &p[..3]));
+        let name = format!("step-{:02}-{what}.ppm", self.step);
+        std::fs::write(self.app.out.with_file_name(name), picture).unwrap();
+    }
+}
+
+/// A picture the 6600's person takes with its camera and sends over infrared (Options, Send, Via infrared): this computer
+/// is there for the phone from its start, the page is told the file with its name and length, nothing is written before
+/// it is saved, and it is saved as it came.
+#[cfg(feature = "wd2")]
+#[test]
+#[ignore = "a firmware trial: the long tier's features-wd2-app-card step (cargo xtask validate --tier long)"]
+fn a_picture_sent_from_the_phone_comes_to_the_page_and_is_saved() {
+    let Some(die) = support::die_of("nhl10-v5.53.0", "a_picture_sent_from_the_phone") else {
+        return;
+    };
+    let app = App::start("native-files-sent", &die);
+    let (phone, options) = app.made(&die.display().to_string(), "Sends", "lle");
+    app.send(json!({ "type": "open", "key": phone, "options": options, "from": "kept", "dsp": "lle" }));
+    let face = app.next("opened", |e| e["type"] == "opened").0["face"].clone();
+    assert_eq!(face["sends"], true);
+    let (none, _) = app.next("the PC is there", |e| e["type"] == "received");
+    assert_eq!((&none["pc"], &none["files"]), (&json!("ngfxe PC"), &json!([])));
+    app.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+
+    let mut walk = Walk::on(&app, &face);
+    // the first start's two questions, the time and the date, and the network
+    walk.at(45_000);
+    walk.keys("lsk lsk");
+    walk.wait(25_000);
+    // the operator's settings came as a message, whose note takes the keys: Exit
+    walk.keys("rsk");
+    // Menu, Connect., Infrared
+    walk.keys("menu down down down down right right select right select end");
+    // the camera, which the left soft key opens: a picture, then Options, Send, Via infrared
+    walk.keys("lsk");
+    walk.wait(3_000);
+    walk.keys("select");
+    walk.wait(3_000);
+    walk.keys("lsk down down select down down select");
+
+    let (v, _) = app.next("the picture", |e| {
+        e["type"] == "received" && e["files"][0]["stage"]["stage"] == "here"
+    });
+    let f = &v["files"][0];
+    assert_eq!((&f["name"], &f["kind"]), (&json!("Image.jpg"), &json!("jpeg")), "{v}");
+    let size = f["size"].as_u64().expect("its length");
+    let (b, bytes) = app.ask(json!({ "type": "file_bytes", "key": "", "id": f["id"] }));
+    assert_eq!(b.get("error"), None, "{b}");
+    assert_eq!((bytes.len() as u64, &bytes[..2]), (size, &[0xFF, 0xD8][..]));
+    let to = app.out.join("Image.jpg");
+    assert!(!to.exists(), "nothing is written before it is saved");
+    let (saved, _) = app.ask(json!({ "type": "save_files", "key": "", "ids": [f["id"]] }));
+    assert_eq!(
+        (&saved["type"], &saved["files"]),
+        (&json!("files_saved"), &json!(1)),
+        "{saved}"
+    );
+    assert!(std::fs::read(&to).unwrap() == bytes, "the picture as it came");
+    app.send(json!({ "type": "clear_received", "ids": [f["id"]] }));
+    let (none, _) = app.next("the list without it", |e| e["type"] == "received");
+    assert_eq!(none["files"], json!([]));
+    eprintln!("native_files: Image.jpg, {size} bytes, sent from the phone and saved");
+    app.stop();
 }
 
 /// The files below `at`, each by its path in small letters.

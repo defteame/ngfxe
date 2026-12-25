@@ -3086,7 +3086,8 @@ pub(super) static STEPS: &[Row] = &[
     // NGFXE_CACHE, which features-wd2-factory makes; it skips a phone, and says so, without its die)
     Row::new(
         "features-wd2-app-card",
-        "the desktop's core puts files on the wd2 family's memory card, deletes them, and saves its drives (native_files)",
+        "the desktop's core puts files on the wd2 family's memory card, deletes them, saves its drives, and has what the \
+         phone sends (native_files)",
         In::Long,
         Run::Feature(
             &[
@@ -3104,10 +3105,12 @@ pub(super) static STEPS: &[Row] = &[
                 "--ignored",
                 "a_running_phones_card_takes_files",
                 "every_file_of_a_phones_drives",
+                "a_picture_sent_from_the_phone",
             ],
             "files no longer go on the memory card of a running phone of the wd2 family through the desktop's core: the \
              phone not switched off for it once it had written, not on again after it, or a file added not listed, not \
-             read or not deleted, or a file of the phone's drives is not saved as its flash image has it",
+             read or not deleted, a file of the phone's drives is not saved as its flash image has it, or a picture the \
+             phone sends over infrared does not come to the page whole",
         ),
     )
     .of("wd2"),

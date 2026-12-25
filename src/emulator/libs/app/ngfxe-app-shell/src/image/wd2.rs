@@ -187,6 +187,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
             .collect(),
         browser_home: content.and_then(|c| c.browser_home.value()),
         send_ways: content.map(send_ways).unwrap_or_default(),
+        sends: content.is_some_and(|c| !c.sends.is_empty()),
         // the drive in its flash and its memory card, whatever a build's links take
         files: true,
         // every board of the family has the slot (each product's `MMC` in `ngfxe-products-wd2`)
