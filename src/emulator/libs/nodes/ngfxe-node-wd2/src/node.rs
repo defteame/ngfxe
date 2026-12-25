@@ -31,7 +31,7 @@ use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, TraceCounts, TraceStart, names};
 use ngfxe_emu_core::surface::{
     Applied, Camera, CameraScene, FrameSource, HostPort, Input, Light, MediaView, Microphone, Panel, PhoneIo, PortKind,
-    ReportAsk, ReportSection, SoundStream, SurfaceParts,
+    ReportAsk, ReportSection, RtcBackup, SoundStream, SurfaceParts,
 };
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, Jump, Node, NodeClock, Place, PowerMode, PowerNote, PowerWake, Processor, ResetNote,
@@ -1150,6 +1150,11 @@ impl PhoneIo for Wd2Node {
 
     fn memory_card(&self) -> Option<ngfxe_card::Image> {
         self.fab.d.slot.as_deref().map(|s| s.card.image().clone())
+    }
+
+    /// The power chip's clock, with its alarm and calibration registers.
+    fn rtc(&self) -> Option<RtcBackup> {
+        Some(self.fab.d.uem.rtc_save(self.fab.cx.now).into())
     }
 
     fn sim_card(&self) -> Option<Vec<u8>> {

@@ -1060,6 +1060,10 @@ impl Wd2Builder {
             }
             f.d.uem.reset(ResetKind::PowerOn, &mut f.cx);
             f.drain();
+            // a kept phone's clock goes on
+            if let Some(kept) = &knobs.rtc {
+                f.d.uem.rtc_restore(f.cx.now, kept);
+            }
             f.d.uif.reset_with(&mut f.cx);
             f.drain();
             // the card port's sources as its STATUS stands, nothing running, and the card's supply as its line leaves it

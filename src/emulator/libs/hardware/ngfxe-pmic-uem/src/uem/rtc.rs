@@ -3,7 +3,21 @@
 //! The RTC: its counter, derived from virtual time and the backup domain's anchor, and its outside view (setting the
 //! time, saving and restoring the backup cell, the alarm).
 
+use ngfxe_emu_core::surface::RtcBackup;
+
 use super::*;
+
+/// The backup cell as a node hands it to its host.
+impl From<RtcState> for RtcBackup {
+    fn from(r: RtcState) -> Self {
+        RtcBackup {
+            seconds: r.seconds,
+            mar: r.mar,
+            har: r.har,
+            cal: r.cal,
+        }
+    }
+}
 
 impl Uem {
     // --- the RTC's counter ------------------------------------------------------------------------------------

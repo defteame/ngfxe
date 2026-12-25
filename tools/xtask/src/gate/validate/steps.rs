@@ -2371,6 +2371,31 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the clock of a kept phone of the wd2 family, each one's die started, switched off and started again a day later, and
+    // the second session's log replayed (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; each skips, and
+    // says so, without its own)
+    Row::new(
+        "features-wd2-clock",
+        "a kept phone's clock of the wd2 family goes on from one session to the next (wd2_clock)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_clock",
+                "--locked",
+            ],
+            "a kept phone of the wd2 family no longer has the right time in its next session, asks for it again, or \
+             the session's log does not replay to its end",
+        ),
+    )
+    .of("wd2"),
     // the wd2 family's memory card, the first build's die started again with a blank card in its slot: its driver powers
     // and starts the card and reads its first sector through the DMA, writing nothing (needs the die in NGFXE_CACHE, which
     // features-wd2-factory makes; it skips, and says so, without it)

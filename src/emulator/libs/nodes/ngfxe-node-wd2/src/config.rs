@@ -6,6 +6,7 @@
 
 use ngfxe_emu_instruments::knobs::RunKnobs;
 use ngfxe_emu_instruments::landmarks::Landmarks;
+use ngfxe_pmic_uem::RtcState;
 
 /// The WD2 node's knobs.
 #[derive(Clone, Debug)]
@@ -35,6 +36,9 @@ pub struct Wd2Options {
     /// An earlier session's profile of the translators ([`crate::Wd2Node::xlat_profile`]'s bytes) for a warm start: its
     /// blocks are made at first meeting. Not state.
     pub xlat_profile: Option<alloc::vec::Vec<u8>>,
+    /// `--rtc`'s backup cell, when the file held one: the clock of a kept phone, as its last session left it and the time
+    /// since.
+    pub rtc: Option<RtcState>,
 }
 
 impl Default for Wd2Options {
@@ -56,6 +60,7 @@ impl Default for Wd2Options {
             mic_sample: false,
             camera: Some(ngfxe_part_camera::Scene::Pattern),
             xlat_profile: None,
+            rtc: None,
         }
     }
 }

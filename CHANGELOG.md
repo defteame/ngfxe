@@ -31,6 +31,11 @@ ngfxe builds its flash image from Nokia's package.
   long as their image hasn't been replaced yet. If there is no room to keep the old image for them, the update stops,
   changes nothing and says what to do.
 
+### Project
+
+- The Nokia 7610 and the Nokia 6600 are being worked on; ngfxe.com and the Windows download do not offer them yet. In a
+  developer build a kept phone's clock now goes on while the app is closed.
+
 ## 0.4.6 — 2026-12-19
 
 Three more phones, the Nokia 6020, the Nokia 1600 and the Nokia 2300, in the web app, the desktop app and on the

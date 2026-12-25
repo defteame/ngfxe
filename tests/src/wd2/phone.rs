@@ -1,0 +1,332 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A WD2 phone in a session, as an app holds it: the firmware trials' hand on its keys and eye on its screen
+//! (`wd2_clock`, `wd2_restart`).
+
+use std::ops::Range;
+
+use ngfxe_assembly::any::AnyNode;
+use ngfxe_digest::sha256_hex;
+use ngfxe_emu_factory::procedure::dct4_wd2;
+use ngfxe_emu_proto::api::{Command, Event};
+use ngfxe_emu_proto::common::{HostPath, RtcState};
+use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
+use ngfxe_emu_proto::payload::PowerKind;
+use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_testkit::trial::Failed;
+
+use super::{ASKED_SHA256, PHONES};
+use crate::fail;
+use crate::session::Frontend;
+use crate::soak::{SECOND, secs};
+
+/// Steps a slice runs at most before the trial looks at the session's events.
+const SLICE: u64 = 4_000_000;
+/// Steps between two looks at the screen while the trial waits for one.
+const LOOK: u64 = SECOND / 20;
+/// How long a screen stands unchanged before the trial takes it as drawn.
+const STILL: u64 = SECOND / 2;
+/// How long a key is held.
+pub const HOLD: u64 = SECOND / 10;
+/// How long the trial waits for each of S60's questions, and for the network to have the phone \[C:run: 16 s after
+/// power-on\].
+pub const ASKED_BY: u64 = 60 * SECOND;
+/// How long the power key is held at most to switch the phone off \[C:run: about 2.4 s\].
+const OFF_BY: u64 = 6 * SECOND;
+/// The soft keys' rows of the display.
+pub const SOFT_KEYS: Range<usize> = 190..208;
+
+/// What a phone starts with, beside its die.
+#[derive(Clone, Debug, Default)]
+pub struct Start {
+    /// The machine to go on from.
+    pub snapshot: Option<Vec<u8>>,
+    /// Every speed switch off; otherwise on, as in an app.
+    pub plain: bool,
+    /// A kept phone's clock (`--rtc`), as an app gives it.
+    pub clock: Option<RtcState>,
+}
+
+/// A line the trials follow.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
+    /// The machine's `power` and `reset` lines.
+    Power(PowerKind, String),
+    /// The cellular software's own words, its `MTC:` messages.
+    Software(String),
+    /// The network's.
+    Net(String),
+}
+
+/// A phone in a session, with what it said of its power and its start.
+pub struct Phone {
+    /// The session.
+    pub f: Frontend,
+    /// What was said, each with its step.
+    pub said: Vec<(u64, Said)>,
+}
+
+/// `build`'s place in [`PHONES`].
+///
+/// # Errors
+///
+/// It is none of them.
+pub fn place(build: &str) -> Result<usize, Failed> {
+    PHONES
+        .iter()
+        .position(|&(b, _)| b == build)
+        .ok_or_else(|| fail("no such phone"))
+}
+
+impl Phone {
+    /// The session `what` on `die`, the built-in SIM card in and the default cell on the air.
+    ///
+    /// # Errors
+    ///
+    /// It does not open.
+    pub fn open(what: &str, die: Vec<u8>, start: Start) -> Result<Phone, Failed> {
+        let mut o = SessionOptions::default();
+        o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
+        // off, it waits for its keys as in an app
+        o.run.interactive = true;
+        o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
+        o.sim.spec = String::from(dct4_wd2::SIM);
+        o.snapshots.restore = start.snapshot.is_some().then(|| HostPath(String::from("idle.snap")));
+        o.rtc.file = start.clock.is_some().then(|| HostPath(String::from("rtc.txt")));
+        let inputs = SessionInputs {
+            image: Some(Ok(die)),
+            restore: start.snapshot.map(Ok),
+            rtc: start.clock.map(|c| Ok(Some(c))),
+            ..SessionInputs::default()
+        };
+        // the speed switches as an app sets them, or none: the node starts with them off
+        let opened = if start.plain {
+            Session::open(o, inputs)
+        } else {
+            Session::open_app(o, inputs)
+        };
+        let s = opened.map_err(|e| fail(format!("{what}: the session: {:?}", e.lines)))?;
+        let mut p = Phone {
+            f: Frontend::new(what, s),
+            said: Vec::new(),
+        };
+        p.take();
+        Ok(p)
+    }
+
+    /// `build`'s `die` started for the first time, as [`Phone::answers`] leaves it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Phone::answers`]'s.
+    pub fn first_start(what: &str, build: &str, die: Vec<u8>) -> Result<Phone, Failed> {
+        let mut p = Phone::open(what, die, Start::default())?;
+        p.answers(build)?;
+        Ok(p)
+    }
+
+    /// The phone, `build`'s, answers S60's two questions of a first start as they stand (09:00 on 1 January 2004), the
+    /// network has it, and it stands five seconds at its idle screen.
+    ///
+    /// # Errors
+    ///
+    /// One of these does not come.
+    pub fn answers(&mut self, build: &str) -> Result<(), Failed> {
+        for asked in ASKED_SHA256[place(build)?] {
+            self.until_drawn("the first start's question", ASKED_BY, 0..208, asked)?;
+            self.press("lsk", HOLD)?;
+        }
+        self.registers()?;
+        self.on(5 * SECOND)
+    }
+
+    /// The step.
+    #[must_use]
+    pub fn at(&self) -> u64 {
+        self.f.s.steps()
+    }
+
+    /// Takes the session's events.
+    fn take(&mut self) {
+        let said = &mut self.said;
+        self.f.drain_with(|e| match e {
+            Event::Power(p) => said.push((p.step, Said::Power(p.kind, p.line.text.clone()))),
+            Event::Osmo(o) if o.line.text.contains("\"MTC:") => {
+                said.push((o.step, Said::Software(o.line.text.clone())));
+            }
+            Event::Net(n) => said.push((n.step, Said::Net(n.line.text.clone()))),
+            _ => {}
+        });
+    }
+
+    /// Gives the session `c`.
+    pub fn give(&mut self, c: Command) {
+        self.f.s.command(c);
+        self.take();
+    }
+
+    /// Runs to step `to`, on or off.
+    ///
+    /// # Errors
+    ///
+    /// The session stops for anything else.
+    pub fn run_to(&mut self, to: u64) -> Result<(), Failed> {
+        while self.at() < to {
+            let n = (to - self.at()).min(SLICE);
+            let stop = self.f.s.run(GuestDuration::Steps(n));
+            self.take();
+            if !matches!(stop, RunStop::Budget | RunStop::Off) {
+                return Err(fail(format!(
+                    "{}: step {}: the session stopped: {stop:?}",
+                    self.f.test,
+                    self.at()
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Runs `steps` on.
+    ///
+    /// # Errors
+    ///
+    /// As [`Phone::run_to`]'s.
+    pub fn on(&mut self, steps: u64) -> Result<(), Failed> {
+        self.run_to(self.at() + steps)
+    }
+
+    /// The key `name`, down or up.
+    pub fn key(&mut self, name: &str, down: bool) {
+        let key = self.f.key(name);
+        self.give(Command::Key { key, down });
+    }
+
+    /// Presses `name` for `hold` steps.
+    ///
+    /// # Errors
+    ///
+    /// As [`Phone::run_to`]'s.
+    pub fn press(&mut self, name: &str, hold: u64) -> Result<(), Failed> {
+        self.key(name, true);
+        self.on(hold)?;
+        self.key(name, false);
+        Ok(())
+    }
+
+    /// The SHA-256 of the display's `rows`.
+    #[must_use]
+    pub fn rows(&self, rows: Range<usize>) -> String {
+        self.f.s.frames().first().map_or_else(String::new, |f| {
+            let row = f.rgb.len() / f.height as usize;
+            sha256_hex(&f.rgb[rows.start * row..rows.end * row]).to_string()
+        })
+    }
+
+    /// Runs until `is` holds, for at most `within` steps from now, a look every 50 ms; `what` names what is awaited.
+    ///
+    /// # Errors
+    ///
+    /// It does not come, and what stands there.
+    pub fn until(&mut self, what: &str, within: u64, mut is: impl FnMut(&Phone) -> bool) -> Result<(), Failed> {
+        let by = self.at() + within;
+        while !is(self) {
+            if self.at() >= by {
+                return Err(fail(format!(
+                    "{}: by step {by} ({}), not {what}: the display's sha256 is {}, its last 18 rows' {}, the last \
+                     lines {:?}",
+                    self.f.test,
+                    secs(by),
+                    self.rows(0..208),
+                    self.rows(SOFT_KEYS),
+                    self.said.iter().rev().take(4).collect::<Vec<_>>()
+                )));
+            }
+            self.on(LOOK)?;
+        }
+        Ok(())
+    }
+
+    /// Runs until `rows` of the display are the picture `sha256` and have stood for half a second.
+    ///
+    /// # Errors
+    ///
+    /// As [`Phone::until`]'s.
+    pub fn until_drawn(&mut self, what: &str, within: u64, rows: Range<usize>, sha256: &str) -> Result<(), Failed> {
+        let mut stood = 0;
+        self.until(what, within, |p| {
+            stood = if p.rows(rows.clone()) == sha256 {
+                stood + LOOK
+            } else {
+                0
+            };
+            stood > STILL
+        })
+    }
+
+    /// Runs until the network has the phone.
+    ///
+    /// # Errors
+    ///
+    /// As [`Phone::until`]'s.
+    pub fn registers(&mut self) -> Result<(), Failed> {
+        self.until("the network's", ASKED_BY, |p| p.f.s.status().network.registered)
+    }
+
+    /// Whether a line `is` was said from step `from` on.
+    pub fn heard(&self, from: u64, is: impl Fn(&Said) -> bool) -> bool {
+        self.said.iter().any(|(step, s)| *step >= from && is(s))
+    }
+
+    /// The power and reset lines from step `from` on.
+    #[must_use]
+    pub fn power(&self, from: u64) -> Vec<(PowerKind, &str)> {
+        let all = self.said.iter().filter(|(step, _)| *step >= from);
+        all.filter_map(|(_, s)| match s {
+            Said::Power(kind, line) => Some((*kind, line.as_str())),
+            _ => None,
+        })
+        .collect()
+    }
+
+    /// Holds the power key until the phone falls: it switches itself off, or its software resets the chip.
+    ///
+    /// # Errors
+    ///
+    /// It does neither.
+    pub fn falls(&mut self) -> Result<(), Failed> {
+        let from = self.at();
+        self.key("power", true);
+        self.until("off or reset", OFF_BY, |p| !p.power(from).is_empty())?;
+        self.key("power", false);
+        Ok(())
+    }
+
+    /// Whether the phone is on.
+    #[must_use]
+    pub fn powered(&self) -> bool {
+        use ngfxe_emu_core::StepNode as _;
+        self.f.s.assembled().machine.nodes()[0].powered()
+    }
+
+    /// The word at the MCU's virtual address `at`, through its tables as they stand.
+    #[must_use]
+    pub fn word(&self, at: u32) -> Option<u32> {
+        let AnyNode::Wd2(n) = self.f.s.assembled().machine.nodes().first()? else {
+            return None;
+        };
+        let pa = n.core().mmu().peek_pa(at, |pa| n.fab().word(pa))?;
+        n.fab().word(pa)
+    }
+
+    /// The whole machine now.
+    ///
+    /// # Errors
+    ///
+    /// No snapshot came.
+    pub fn save(&mut self) -> Result<Vec<u8>, Failed> {
+        self.f.saves.clear();
+        self.give(Command::SaveSnapshot);
+        let saved = self.f.saves.pop();
+        saved.map(|(_, b)| b).ok_or_else(|| fail("no snapshot"))
+    }
+}

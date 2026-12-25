@@ -43,6 +43,7 @@ of the power chip at the board's levels, and the front panel answers them with t
 voltage.
 Its accessory interface's F-UART is the FBUS cable's host port (`fbus`, on the board's test pads), so `--fbus-send`,
 `--fbus-tcp` and the factory's steps reach the cellular software's servers.
+The power chip's clock starts from what a kept phone's last session left of it (`--rtc`) and is handed back at the end.
 The SIM card in its holder (`sim`; `--sim`: the built-in test card, one with a PIN, or none) talks to the cellular
 software through the UPP's SIM UART, its clock from the CTSI, its supply and its card-detect input at the power chip.
 The camera module (`camera`) is the 7610's M-X or the 6600's TCM8100MD. Each answers its driver on two GenIO

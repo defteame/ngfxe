@@ -6,13 +6,15 @@
 #![cfg(all(feature = "wd2", feature = "node-upp"))]
 
 use ngfxe_assembly::runner::BasicRunner;
-use ngfxe_assembly::{AnyNode, Assembled, LaidImage, Request, assemble};
+use ngfxe_assembly::{AnyNode, Assembled, LaidImage, NodeKnobs, Request, assemble};
 use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::LaidMedia;
-use ngfxe_emu_core::surface::{Applied, Input, PhoneIo};
+use ngfxe_emu_core::surface::{Applied, Input, PhoneIo, RtcBackup};
 use ngfxe_emu_machine::RunStop;
+use ngfxe_node_upp::config::UppOptions;
 use ngfxe_node_wd2::{BoardFacts, NOR_SLOT, Wd2Node, board_facts};
+use ngfxe_pmic_uem::RtcState;
 
 // Device addresses and widths from the v3.2E register map [C:fw]. Use independent bus transactions here
 // to catch an offset or access-width mistake in the wiring.
@@ -137,7 +139,7 @@ fn on_media(id: &str, program: Program, code_bank: usize, release: u64, card: Op
     let mut req = Request::new(resolved, media, LaidImage::default());
     req.power_hold = Some(release);
     req.world.cell = None;
-    let ngfxe_assembly::NodeKnobs::Wd2(k) = &mut req.knobs else {
+    let NodeKnobs::Wd2(k) = &mut req.knobs else {
         panic!("WD2")
     };
     k.osmo = false;
@@ -291,6 +293,47 @@ fn two_guest_seconds_of_synthetic_power_hold() {
         assert!(!board(&a).fab().devs().uem.power_key_down, "{id}: released");
         run(&mut a, AT + 1);
         assert!(!board(&a).fab().devs().uem.power_key_down, "{id}: stays up");
+    }
+}
+
+/// A kept phone's clock goes on from what the session gives of it, days and alarm included, and is what the next
+/// session is given; a phone with none starts at 0. The run's options reach the node as a frontend's do.
+#[test]
+fn a_kept_phone_s_clock_goes_on() {
+    const SECOND: u64 = 26_000_000;
+    let kept = RtcState {
+        seconds: 3 * 86_400 + 9 * 3_600 + 59,
+        mar: 30,
+        har: 7,
+        cal: 5,
+    };
+    for id in ["nhl10-8414", "rh51-r1"] {
+        for (rtc, was) in [(Some(kept), RtcBackup::from(kept)), (None, RtcBackup::default())] {
+            let mut p = set_up(0x69F0);
+            p.wait();
+            let resolved = ngfxe_catalogue::resolve(&FirmwareIdentity::default(), Some(id)).unwrap();
+            let node = ResolvedNode::of(resolved.board, resolved.board.step_node.id).unwrap();
+            let media = p.lay(&board_facts(&node).unwrap(), 0);
+            let soc = resolved.node.silicon.soc;
+            let mut req = Request::new(resolved, media, LaidImage::default());
+            req.world.cell = None;
+            let mut o = UppOptions {
+                rtc,
+                ..UppOptions::default()
+            };
+            o.run.quiet = true;
+            o.run.wdt_strict = false;
+            req.knobs = NodeKnobs::of_line(soc, o);
+            let mut a = assemble(req).unwrap_or_else(|e| panic!("{id}: {e}"));
+            let seconds = |a: &Assembled| board(a).rtc().expect("a clock").seconds;
+            assert_eq!(seconds(&a), was.seconds, "{id}: at the start");
+            run(&mut a, 2 * SECOND + SECOND / 2);
+            assert_eq!(seconds(&a), was.seconds + 2, "{id}: two seconds and a half on");
+            let now = board(&a).rtc().unwrap();
+            if rtc.is_some() {
+                assert_eq!((now.mar, now.har, now.cal), (was.mar, was.har, was.cal), "{id}");
+            }
+        }
     }
 }
 

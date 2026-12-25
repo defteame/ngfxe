@@ -637,14 +637,7 @@ impl PhoneIo for UppNode {
 
     /// The UEM's RTC: the counter and its alarm and calibration registers.
     fn rtc(&self) -> Option<RtcBackup> {
-        let f = &*self.fab;
-        let r = f.d.uem.rtc_save(f.cx.now);
-        Some(RtcBackup {
-            seconds: r.seconds,
-            mar: r.mar,
-            har: r.har,
-            cal: r.cal,
-        })
+        Some(self.fab.d.uem.rtc_save(self.fab.cx.now).into())
     }
 
     fn sim_card(&self) -> Option<Vec<u8>> {

@@ -297,6 +297,11 @@ harness = false             # an alarm set in the 7610's Clock rings at its time
 required-features = ["wd2"]
 
 [[test]]
+name = "wd2_clock"
+harness = false             # a kept WD2 phone's clock goes on from one session to the next
+required-features = ["wd2"]
+
+[[test]]
 name = "wd2_card"
 harness = false             # the 7610 starts a blank card in its slot and reads it
 required-features = ["wd2"]

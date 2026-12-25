@@ -5,6 +5,9 @@
 //!
 //! Addresses are the boot code's (flash 0 of the first build's core, 4.0421.4, read with the MMU off) \[C:fw\].
 
+#[cfg(feature = "wd2")]
+pub mod phone;
+
 /// The first build.
 pub const BUILD: &str = "rh51-v4.0421.4";
 /// The family's phones that the trials start again from a finished die: each one's build and its marketing name.
