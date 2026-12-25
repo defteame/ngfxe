@@ -1258,7 +1258,7 @@ async function test_persist() {
   try {
     const row = await importDie(p);
     await powerOn(p, 1);
-    await until(
+    const first = await until(
       async () => {
         const s = await state(p);
         return (s?.core.stats?.persists ?? 0) >= 1 ? s : null;
@@ -1270,17 +1270,21 @@ async function test_persist() {
     const paused = await until(
       async () => {
         const s = await state(p);
-        return s?.phone.paused && (s.core.stats?.persists ?? 0) >= 2 ? s : null;
+        const wrote = (s?.core.stats?.persists ?? 0) > first.core.stats.persists;
+        // the core says it once the pause's write is done; a paused phone is written every 10 s too
+        return s?.phone.paused && (wrote || s.notice?.text === "Paused") ? s : null;
       },
       30000,
-      "the write at the pause",
+      "the pause",
     );
     // the kept die as the browser's storage holds it, and the image it began as
     const die = `${paused.phone.folder.replace(/^this browser's /, "")}/media/upp.nor`;
-    const before = await stored(p, die);
+    const atPause = await stored(p, die);
     const image = await stored(p, row.image.key);
     await stop(p);
     await until(async () => (await state(p))?.closing === false, 150000, "the stopped phone's files written");
+    // read once the phone is closed: one that was writing as it was paused may finish that first
+    const before = await stored(p, die);
     await p.reload();
     const again = await until(
       async () => {
@@ -1295,15 +1299,19 @@ async function test_persist() {
     const run = await powerOn(p, 1, kept.name);
     return {
       ok:
+        paused.core.stats.persists > first.core.stats.persists &&
+        !atPause.error &&
+        atPause.sha256 !== image.sha256 &&
         !before.error &&
         before.sha256 === after.sha256 &&
         before.sha256 !== image.sha256 &&
         kept?.memory === true &&
         run.phone.state === "running" &&
         errors.length === 0,
-      persists: paused.core.stats.persists,
+      persists: [first.core.stats.persists, paused.core.stats.persists],
       blocks: paused.core.stats.blocks,
       persist_max_us: paused.core.stats.persist_max_us,
+      die_at_pause: atPause,
       die_before_reload: before,
       die_after_reload: after,
       image,
