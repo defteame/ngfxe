@@ -221,7 +221,9 @@ impl Peer {
             let mut sdu_done = None;
             if let Some(c) = self.conns.get_mut(&dlsap) {
                 c.send_credit += i64::from(d[2] & 0x7F);
-                c.recv_credit = (c.recv_credit - 1).max(0);
+                if d.len() > 3 {
+                    c.recv_credit = (c.recv_credit - 1).max(0); // one without data spends none (Tiny TP §2.2.3)
+                }
                 c.sdu.extend_from_slice(&d[3..]);
                 if d[2] & 0x80 == 0 && (d.len() > 3 || !c.sdu.is_empty()) {
                     sdu_done = Some(core::mem::take(&mut c.sdu));
@@ -311,7 +313,9 @@ impl Peer {
 
 #[cfg(test)]
 mod tests {
+    use super::super::Options;
     use super::*;
+    use crate::io::Io;
 
     #[test]
     fn the_ias_table_answers_obex_and_the_device_name() {
@@ -335,5 +339,27 @@ mod tests {
         assert_eq!(repr("OBEX"), "'OBEX'");
         assert_eq!(repr("it's"), "\"it's\"");
         assert_eq!(repr("a\nb"), "'a\\nb'");
+    }
+
+    #[test]
+    fn a_packet_that_only_grants_credit_spends_none() {
+        let opts = Options {
+            seed: 1,
+            log: None,
+            raw: false,
+        };
+        let mut p = Peer::new(Io::new(core::time::Duration::ZERO), opts);
+        let c = p.new_conn(OBEX_LSAP, 0x12, true);
+        (c.up, c.send_credit, c.recv_credit) = (true, 1, CREDIT);
+        for _ in 0..200 {
+            p.rxq.push_back(pdu(OBEX_LSAP, 0x12, &[1], false));
+        }
+        p.rxq.push_back(pdu(OBEX_LSAP, 0x12, b"\x00data", false));
+        p.lmp_take().expect("taken");
+        assert_eq!(p.events, [Event::Data(OBEX_LSAP, b"data".to_vec())]);
+        p.ttp_send(OBEX_LSAP, b"ours").expect("sent");
+        // the one packet with data is all there is to give back
+        assert_eq!(p.txq, [pdu(0x12, OBEX_LSAP, b"\x01ours", false)]);
+        assert_eq!(p.conn(OBEX_LSAP).map(|c| c.recv_credit), Some(CREDIT));
     }
 }
