@@ -992,6 +992,54 @@ fn a_channel_request_is_answered_a_reaction_time_later() {
     );
 }
 
+/// The handset asks for an uplink TBF in its answer to a poll, and misses the first `missed` assignments (the 6600 does
+/// now and then as it reads a neighbour cell). In CS-4 the same goes again every 12 blocks, three times; then the
+/// TBF ends, and the handset's next request, 65 blocks (1.2 s) after the first, gets another. In CS-1 it goes once, as in
+/// the runs recorded in it.
+#[test]
+fn an_uplink_assignment_not_used_goes_again() {
+    use ngfxe_vnet::gprs::{UL_UNUSED_TRIES, UL_UNUSED_WAIT};
+    // the blocks between the assignments, and the handset's frames the network took
+    let run = |cs: Cs, missed: usize| {
+        let mut ms = Ms::new();
+        ms.n.pdch_cs = cs;
+        let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+        ms.send_one_phase(&f);
+        ms.listen(12);
+        let before = ms.n.gprs.n_llc_ul;
+        let f = ms.llc(llc::SAPI_GMM, &[0x08, 0x20, 0x6F]); // a GMM STATUS: one block
+        let block = Ms::ul_blocks(&f, None)[0];
+        let (mut up, mut ask, mut at) = (None, 0, Vec::new());
+        for k in 0..100u32 {
+            let d = ms.pdch(up.take().as_ref());
+            match control(&d) {
+                Some(("PUAN", _)) if d[0] & 0x08 != 0 => up = Some(PCA),
+                Some(_) if d[1] >> 2 == 0x0A => {
+                    at.push(k);
+                    up = (at.len() > missed).then_some(block);
+                }
+                None if d[0] & 0x08 != 0 && k >= ask && at.len() <= missed => {
+                    up = Some(PDAN_CHREQ);
+                    ask = k + 65;
+                }
+                _ => ms.take(&d, &mut up),
+            }
+        }
+        let gaps: Vec<u32> = at.windows(2).map(|w| w[1] - w[0]).collect();
+        (at.len(), gaps, ms.n.gprs.n_llc_ul - before)
+    };
+    for missed in 0..=UL_UNUSED_TRIES as usize {
+        assert_eq!(
+            run(Cs::Cs4, missed),
+            (missed + 1, vec![UL_UNUSED_WAIT; missed], 1),
+            "CS-4"
+        );
+    }
+    let (n, gaps, taken) = run(Cs::Cs4, 4);
+    assert_eq!((n, taken), (5, 1), "CS-4, the next request: {gaps:?}");
+    assert_eq!(run(Cs::Cs1, 1), (1, vec![], 0), "CS-1");
+}
+
 /// A downlink block the handset misses is reported in the next PACKET DOWNLINK ACK/NACK and resent before any new
 /// block, unchanged but for its MAC header, polled (44.060 §9.1); the frames arrive whole, the TBF ends acknowledged,
 /// and `net` round-trips with the block waiting.

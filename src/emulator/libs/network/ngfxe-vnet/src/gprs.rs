@@ -73,6 +73,11 @@ pub const DL_FINAL_TRIES: u8 = 3;
 const UL_FINAL_WAIT: u32 = 6;
 /// **\[S\]** How often it goes again before the TBF ends (the network's N3103).
 pub const UL_FINAL_TRIES: u32 = 3;
+/// **\[S\]** Downlink blocks from an uplink TBF's assignment on the PACCH to the same again when the MS sends nothing on
+/// it. (Its first block comes within 4.) In CS-1 it does not go again, as in the runs recorded in it.
+pub const UL_UNUSED_WAIT: u32 = 12;
+/// **\[S\]** How often it goes again before the TBF ends unused (the network's N3101 and T3169, 44.060 §8.1.1.1).
+pub const UL_UNUSED_TRIES: u32 = 3;
 /// Downlink blocks kept for resending: the window's, by BSN modulo [`WS`].
 pub(crate) const SENT: usize = WS as usize;
 /// … each at most CS-4's whole octets.
@@ -138,7 +143,7 @@ pub struct UlTbf {
     pub fin: bool,
     /// Blocks taken since the last ack; after the final one, how often that went again.
     pub unacked: u32,
-    /// Downlink blocks since the final ack.
+    /// Downlink blocks since the final ack; before the first data block, since the assignment on the PACCH.
     pub wait: u32,
     /// Octets so far of the LLC frame being assembled.
     pub llc_n: u32,
@@ -572,23 +577,10 @@ impl Vnet {
     /// Assigns an uplink TBF on the downlink TBF's PACCH for a PACKET DOWNLINK ACK/NACK's channel request (§8.1.2.5),
     /// addressed by the downlink TFI. The MS sends no TLLI in it, so its frames belong to the downlink TBF's MS.
     fn assign_ul_pacch(&mut self, fx: &mut Effects) {
+        if self.gprs.ul.active || !self.pua_push() {
+            return;
+        }
         let g = &mut self.gprs;
-        if g.ul.active {
-            return;
-        }
-        let mut blk = [0u8; BLOCK_BYTES];
-        rlcmac::pua(
-            &mut blk,
-            0,
-            g.dl.tfi,
-            self.cell.pdch_tn,
-            GPRS_TFI,
-            GPRS_USF,
-            cs_command(self.pdch_cs),
-        );
-        if !g.ctl_push(&blk) {
-            return;
-        }
         g.ul = UlTbf {
             active: true,
             tfi: GPRS_TFI,
@@ -606,6 +598,46 @@ impl Vnet {
             self.gprs.ul.tfi,
             self.gprs.dl.tfi
         );
+    }
+
+    /// Queues the uplink TBF's PACKET UPLINK ASSIGNMENT, addressed by the downlink TFI (false: queue full).
+    fn pua_push(&mut self) -> bool {
+        let mut blk = [0u8; BLOCK_BYTES];
+        rlcmac::pua(
+            &mut blk,
+            0,
+            self.gprs.dl.tfi,
+            self.cell.pdch_tn,
+            GPRS_TFI,
+            GPRS_USF,
+            cs_command(self.pdch_cs),
+        );
+        self.gprs.ctl_push(&blk)
+    }
+
+    /// An uplink TBF assigned on the PACCH on which the MS sends nothing: it missed the assignment (the 6600 now and
+    /// then, as it reads a neighbour cell \[C\]), which goes again; then the TBF ends, and the MS's next request gets
+    /// another.
+    fn gprs_unused_tick(&mut self, fx: &mut Effects) {
+        let t = &mut self.gprs.ul;
+        if self.pdch_cs == Cs::Cs1 || !t.active || t.ra != 0 || t.v_r != 0 || t.last {
+            return;
+        }
+        t.wait += 1;
+        if !t.wait.is_multiple_of(UL_UNUSED_WAIT) {
+            return;
+        }
+        if t.wait > UL_UNUSED_WAIT * UL_UNUSED_TRIES {
+            self.release_ul(fx, "not used");
+        } else if self.gprs.dl.state != DlState::None && self.pua_push() {
+            inc(&mut self.gprs.n_pua);
+            vlog!(
+                self,
+                fx,
+                "VNET gprs: uplink TBF {} not used: assigned again",
+                self.gprs.ul.tfi
+            );
+        }
     }
 
     /// Sends the PACKET UPLINK ASSIGNMENT a channel request waits for when its delay runs out. \[C\] Sent in the
@@ -678,6 +710,7 @@ impl Vnet {
             return false;
         }
         self.gprs_tick(fx);
+        self.gprs_unused_tick(fx);
         self.gprs_pua_tick(fx);
         self.gprs_chreq_tick(fx);
         self.sndcp_pump(fx);
@@ -907,6 +940,7 @@ impl Vnet {
         }
         let t = &mut self.gprs.ul;
         t.v_r = ((u32::from(t.v_r) + 1) % SNS) as u8;
+        t.wait = 0; // used
         if d.cv == 0 {
             t.last = true;
         }
