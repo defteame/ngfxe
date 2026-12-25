@@ -8,6 +8,9 @@
 //! a text goes in as a whole as soon as one of its characters is not in the default alphabet. A longer text goes in
 //! several messages, its parts. Each carries a header of six octets that the phone joins them by (concatenated short
 //! messages, 23.040 s9.2.3.24.1), so a part holds 153 characters, or 67.
+//!
+//! A text may be for a program in the phone that waits at a port, a Java program's `sms://:5000`, and not for its user
+//! ([`port_parts`]). The ports stand in the same header, so each message holds a little less.
 
 /// 23.038's default alphabet (s6.2.1), its 128 septets in order; [`ESCAPE`] announces one of [`GSM7_MORE`].
 pub const GSM7: &str = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\x1bÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
@@ -33,6 +36,13 @@ pub const ESCAPE: u8 = 0x1B;
 /// build, with the DSP's own code and the stand-in: six at most; the others join three or four, one none). A longer
 /// text would never be read whole, so the network takes none.
 pub const PARTS_MAX: usize = 6;
+
+/// The octets of the header's element that names a text's ports (23.040 s9.2.3.24.4): its number, its length and two
+/// ports of two octets.
+const PORTS_OCTETS: usize = 6;
+
+/// The octets of the element that a part's place in its text goes in (23.040 s9.2.3.24.1).
+const CONCAT_OCTETS: usize = 5;
 
 /// The most digits of a number a text comes from (23.040 s9.1.2.5: ten octets of two digits each).
 pub const NUMBER_MAX: usize = 20;
@@ -136,6 +146,18 @@ impl Alphabet {
         }
     }
 
+    /// The room of a message under a header whose elements take `octets`, in the alphabet's characters: of its 140
+    /// octets the header takes one more, its length, and in the default alphabet the text starts at the next whole
+    /// septet. No element is no header.
+    #[must_use]
+    const fn under(self, octets: usize) -> usize {
+        let header = if octets == 0 { 0 } else { octets.saturating_add(1) };
+        match self {
+            Alphabet::Gsm7 => 160usize.saturating_sub(header.saturating_mul(8).div_ceil(7)),
+            Alphabet::Ucs2 => 140usize.saturating_sub(header) / 2,
+        }
+    }
+
     /// What `c` takes of that room: two for one of the second table, which its [`ESCAPE`] announces, and two in UCS-2
     /// for one past U+FFFF (an emoji), which goes as a surrogate pair.
     #[must_use]
@@ -176,12 +198,26 @@ pub fn septets(c: char) -> Option<(Option<u8>, u8)> {
 /// character is cut in two. An empty text is one empty message.
 #[must_use]
 pub fn parts(text: &str) -> Parts<'_> {
+    cut(text, 0)
+}
+
+/// Cuts a `text` for a port as [`parts`] does one for the user: a message holds 152 characters of it, or 66 in UCS-2,
+/// and one part of several 146, or 64.
+#[must_use]
+pub fn port_parts(text: &str) -> Parts<'_> {
+    cut(text, PORTS_OCTETS)
+}
+
+/// Cuts `text`, whose every message has elements of `octets` in its header: whole where one message holds it, else in
+/// parts, which have their place in the header too.
+fn cut(text: &str, octets: usize) -> Parts<'_> {
     let alphabet = Alphabet::of(text);
     let all = text.chars().fold(0usize, |n, c| n.saturating_add(alphabet.takes(c)));
-    let room = if all <= alphabet.alone() {
-        alphabet.alone()
+    let alone = alphabet.under(octets);
+    let room = if all <= alone {
+        alone
     } else {
-        alphabet.part()
+        alphabet.under(octets.saturating_add(CONCAT_OCTETS))
     };
     parts_of(text, alphabet, room)
 }
@@ -246,6 +282,25 @@ mod tests {
     /// The characters in each part of `text`.
     fn lengths(text: &str) -> Vec<usize> {
         parts(text).map(|p| p.chars().count()).collect()
+    }
+
+    /// The rooms the module's head names: 140 octets less the header. A text for a port has less than one for the user.
+    #[test]
+    fn a_header_takes_its_room() {
+        for (alphabet, alone, part, port, port_part) in
+            [(Alphabet::Gsm7, 160, 153, 152, 146), (Alphabet::Ucs2, 70, 67, 66, 64)]
+        {
+            assert_eq!((alphabet.alone(), alphabet.part()), (alone, part));
+            assert_eq!((alphabet.under(0), alphabet.under(CONCAT_OCTETS)), (alone, part));
+            assert_eq!(alphabet.under(PORTS_OCTETS), port);
+            assert_eq!(alphabet.under(PORTS_OCTETS + CONCAT_OCTETS), port_part);
+        }
+        let lengths = |text: &str| port_parts(text).map(|p| p.chars().count()).collect::<Vec<_>>();
+        assert_eq!(lengths(""), [0]);
+        assert_eq!(lengths(&run('a', 152)), [152]);
+        assert_eq!(lengths(&run('a', 153)), [146, 7]);
+        assert_eq!(lengths(&run('ї', 66)), [66]);
+        assert_eq!(lengths(&run('ї', 130)), [64, 64, 2]);
     }
 
     /// The standard's tables: 128 septets, the escape in its place, the second table's characters in neither's way.

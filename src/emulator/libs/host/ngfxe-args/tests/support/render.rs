@@ -9,7 +9,7 @@
 use std::fmt;
 
 use ngfxe_emu_proto::options::{
-    CellOptions, FBUS_PAYLOAD_MAX, FBUS_SEND_MAX, ImageSource, MMIO_WINDOWS_MAX, NET_HOST_MAX, NetHost,
+    CellOptions, FBUS_PAYLOAD_MAX, FBUS_SEND_MAX, ImageSource, MMIO_WINDOWS_MAX, NET_HOST_MAX, NetHost, NetHostEvent,
     PMM_BASE_DEFAULT, POLL_K_DEFAULT, REWIND_OUT_DEFAULT, SNAPSHOT_AT_MAX, SessionOptions, WATCH_MAX, Watchdog,
 };
 
@@ -128,14 +128,18 @@ pub fn to_run_args(o: &SessionOptions) -> Result<Vec<String>, Inexpressible> {
                 let spec = format!("{}:{topic}{on}{language}:{text}", e.at);
                 ("--broadcast-in", HostKind::Broadcast, spec)
             }
+            NetHost::Port { from, port, text } => {
+                ("--port-in", HostKind::Port, format!("{}:{from}:{port}:{text}", e.at))
+            }
         };
         if values::net_host(kind, &spec).as_ref() != Some(e) {
             return Err(no(format!("{flag} {spec}: not a host event that reads back")));
         }
         put(flag, Some(spec));
     }
-    if !o.net.cell.push && o.net.host.iter().any(|e| matches!(e.what, NetHost::Service { .. })) {
-        return Err(no("a service message without the push server"));
+    let pushed = |e: &NetHostEvent| matches!(e.what, NetHost::Service { .. } | NetHost::Port { .. });
+    if !o.net.cell.push && o.net.host.iter().any(pushed) {
+        return Err(no("a service message or a text for a port without the push server"));
     }
     if !o.net.cell.broadcast && o.net.host.iter().any(|e| matches!(e.what, NetHost::Broadcast { .. })) {
         return Err(no("a broadcast text without cell broadcast"));

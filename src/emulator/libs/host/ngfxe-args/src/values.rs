@@ -10,7 +10,7 @@ use ngfxe_emu_proto::options::{
     MMIO_WINDOWS_MAX, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding, REWIND_SLOTS_MAX, Rewind,
     SNAPSHOT_AT_MAX, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, WATCH_MAX,
 };
-use ngfxe_emu_proto::sms::{PARTS_MAX, Sender, parts, sender};
+use ngfxe_emu_proto::sms::{PARTS_MAX, Sender, parts, port_parts, sender};
 use ngfxe_emu_proto::{broadcast, push};
 use ngfxe_emu_spec::cnum;
 use ngfxe_emu_spec::count::{parse_count, parse_count_all};
@@ -441,7 +441,7 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
 }
 
 /// What a host event is (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`,
-/// `--broadcast-in`).
+/// `--broadcast-in`, `--port-in`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum HostKind {
     /// `--sms-in STEP:FROM:TEXT`.
@@ -456,6 +456,8 @@ pub enum HostKind {
     Service,
     /// `--broadcast-in STEP:TOPIC[/LANGUAGE]:TEXT` (not a classic flag).
     Broadcast,
+    /// `--port-in STEP:FROM:PORT:TEXT` (not a classic flag).
+    Port,
 }
 
 impl HostKind {
@@ -476,6 +478,7 @@ impl HostKind {
             HostKind::Broadcast => {
                 "STEP:TOPIC[/LANGUAGE]:TEXT, TOPIC 0 to 999, LANGUAGE two small letters (en), TEXT of at most 15 pages"
             }
+            HostKind::Port => "STEP:FROM:PORT:TEXT, PORT 1 to 65535",
         }
     }
 }
@@ -620,6 +623,26 @@ pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
                 what: NetHost::Broadcast {
                     topic,
                     language: String::from(language),
+                    text: String::from(text),
+                },
+            })
+        }
+        HostKind::Port => {
+            let (c1, c2) = (c1?, c2?);
+            let at = net_steps(&b[..c1])?;
+            let from = &spec[c1 + 1..c2];
+            let (port, text) = spec[c2 + 1..].split_once(':')?;
+            if sender(from).is_none()
+                || !port.bytes().all(|c| c.is_ascii_digit())
+                || port_parts(text).count() > PARTS_MAX
+            {
+                return None;
+            }
+            Some(NetHostEvent {
+                at,
+                what: NetHost::Port {
+                    from: String::from(from),
+                    port: port.parse().ok().filter(|&p| p != 0)?,
                     text: String::from(text),
                 },
             })
@@ -1243,6 +1266,17 @@ mod tests {
         );
         for bad in ["5:50", "5:1000:x", "5::x", "5:+5:x", "5:40/:x", "5:40/eng:x", "5:40: "] {
             assert_eq!(broadcast(bad), None, "{bad}");
+        }
+        let port = |spec| match net_host(HostKind::Port, spec).map(|e| (e.at, e.what)) {
+            Some((at, NetHost::Port { from, port, text })) => Some((at, from, port, text)),
+            _ => None,
+        };
+        assert_eq!(
+            port("5M:+15550100:5001:At 10: chess"),
+            Some((5_000_000, s("+15550100"), 5001, s("At 10: chess")))
+        );
+        for bad in ["5:1:5001", "5::5001:x", "5:1:0:x", "5:1:65536:x", "5:1::x", "5:1:+5:x"] {
+            assert_eq!(port(bad), None, "{bad}");
         }
         let service = |spec| match net_host(HostKind::Service, spec).map(|e| (e.at, e.what)) {
             Some((at, NetHost::Service { opens, url, text })) => Some((at, opens, url, text)),

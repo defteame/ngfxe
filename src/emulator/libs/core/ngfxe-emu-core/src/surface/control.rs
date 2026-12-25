@@ -45,6 +45,11 @@ pub enum HostKind {
         /// The topic.
         topic: u16,
     },
+    /// The network has a text for a program in the phone that waits at a port.
+    Port {
+        /// The port.
+        port: u16,
+    },
 }
 
 /// An event of the network's host script (`--sms-in`, `--call-in`, `--hangup`, a session's command), done by the

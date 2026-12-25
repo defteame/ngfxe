@@ -258,6 +258,35 @@ fn a_long_text_goes_in_parts() {
     roundtrip(&mut t);
 }
 
+/// A text for a port (23.040 s9.2.3.24.4): each of its messages names the port, a text of one message by itself and a
+/// longer one's parts before their place in it. It comes from the same port. Port 0 is none.
+#[test]
+fn a_text_for_a_port_names_it() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    let long: String = ('a'..='z').cycle().take(153).collect();
+    assert!(t.n.port_to_ms(&mut t.fx, b"+15551234", 5000, "Hi"));
+    assert!(t.n.port_to_ms(&mut t.fx, b"+15551234", 5001, &long));
+    assert_eq!(t.n.mt_n, 3, "one, and 146 characters and the rest");
+    assert!(!t.n.port_to_ms(&mut t.fx, b"+15551234", 0, "Hi"));
+    assert_eq!(t.n.mt_n, 3);
+    let tpdus = t.ms_take_batch(51 * 43 + 5, 3);
+    // TP-UDL and TP-UD after TP-OA (one octet, eight for the number), TP-PID, TP-DCS and TP-SCTS
+    let ud = |i: usize| {
+        assert_eq!(tpdus[i][0] & 0x40, 0x40, "TP-UDHI");
+        &tpdus[i][17..]
+    };
+    assert_eq!(ud(0)[..9], [0x06, 0x05, 0x04, 0x13, 0x88, 0x13, 0x88, 0xC8, 0x34]);
+    for (i, seq) in [(1, 1), (2, 2)] {
+        assert_eq!(
+            ud(i)[..10],
+            [0x0B, 0x05, 0x04, 0x13, 0x89, 0x13, 0x89, 0x00, 0x03, ud(1)[9]]
+        );
+        assert_eq!(ud(i)[10..12], [2, seq]);
+    }
+    roundtrip(&mut t);
+}
+
 /// A text from a name: the phone is told the name as the text's originator (23.040 s9.1.2.5, alphanumeric).
 #[test]
 fn a_text_may_come_from_a_name() {

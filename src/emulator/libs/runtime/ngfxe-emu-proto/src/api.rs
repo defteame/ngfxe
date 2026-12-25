@@ -250,6 +250,17 @@ pub enum Command {
         /// The text.
         text: String,
     },
+    /// A text for a program in the phone that waits at a port, as a Java program does at `sms://:5000`. Slot: item 17g,
+    /// as `--port-in`; a session without the push server (`--net push=on`) drops it with a line, and the network one it
+    /// cannot send ([`crate::sms::port_parts`]).
+    PortIn {
+        /// The sender: a number or a name ([`crate::sms::sender`]).
+        from: String,
+        /// The port, not 0.
+        port: u16,
+        /// The text.
+        text: String,
+    },
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact

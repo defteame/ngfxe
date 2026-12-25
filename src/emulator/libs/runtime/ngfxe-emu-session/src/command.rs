@@ -7,7 +7,7 @@
 //! | `keys` | `Key`, `Hold`, `Plug`, `Sensor`: queued for the next step, logged when they land ([`Keys`]) |
 //! | `links` | `LinkBytes`, `OpenLink` |
 //! | `live` | `CameraFrame`, `MicPcm`, `Supply`: logged as what the machine takes in |
-//! | `network` | `SmsIn`, `CallIn`, `Hangup`, `SettingsIn`, `ServiceIn`, `BroadcastIn` into the network's script; the other host answers |
+//! | `network` | `SmsIn`, `CallIn`, `Hangup`, `SettingsIn`, `ServiceIn`, `BroadcastIn`, `PortIn` into the network's script; the other host answers |
 //! | `snapshot` | `Screenshot`, `SaveSnapshot`, `LoadSnapshot` |
 //!
 //! `Pause` and `Resume` are the session's; no machine of this build takes `Pointer` or `Battery`.
@@ -98,6 +98,25 @@ impl Session {
                 };
                 let on = self.options.net.cell.broadcast;
                 self.net_command_if(on, "a cell broadcast (none here: --net broadcast=on)", &c, &what, steps);
+            }
+            Command::PortIn {
+                ref from,
+                port,
+                ref text,
+            } => {
+                let what = NetHost::Port {
+                    from: from.clone(),
+                    port,
+                    text: text.clone(),
+                };
+                let on = self.options.net.cell.push;
+                self.net_command_if(
+                    on,
+                    "a text for a port (no push server: --net push=on)",
+                    &c,
+                    &what,
+                    steps,
+                );
             }
             Command::Pointer { .. } => self
                 .drivers

@@ -204,7 +204,7 @@ impl Vnet {
         if n != 0 {
             words += &format!(". Call {MAILBOX_NUMBER} to listen.");
         }
-        let Some(mut data) = text_data(&words, Alphabet::Gsm7, None) else {
+        let Some(mut data) = text_data(&words, Alphabet::Gsm7, &[]) else {
             return;
         };
         data.dcs = DCS_VOICEMAIL | if n == 0 { 0 } else { WAITING };

@@ -49,7 +49,7 @@ pub(super) const NAMED: &[Named] = &[
             Some(())
         },
     },
-    // the operator's push server: its session may hold `Command::ServiceIn`
+    // the operator's push server: its session may hold `Command::ServiceIn` and `Command::PortIn`
     Named {
         name: "net.push",
         get: |o| o.net.cell.push.then(|| put(&true)).flatten(),

@@ -348,16 +348,17 @@ pub struct TextData {
     pub ud: [u8; UD_MAX],
 }
 
-/// The user data of `part`, one of a text's [`parts`](ngfxe_emu_core::sms::parts), in `alphabet`; `concat` is its
-/// [`ie_concat8`] where the text goes in several. `None` when one message does not hold it.
+/// The user data of `part`, one of a text's [`parts`](ngfxe_emu_core::sms::parts), in `alphabet`, under a header of the
+/// elements `ies` one after the other: [`ie_ports16`] for a text to a port, [`ie_concat8`] where the text goes in
+/// several; none, no header. `None` when one message does not hold it.
 #[must_use]
-pub fn text_data(part: &str, alphabet: Alphabet, concat: Option<[u8; 5]>) -> Option<TextData> {
+pub fn text_data(part: &str, alphabet: Alphabet, ies: &[u8]) -> Option<TextData> {
     let mut ud = [0u8; UD_MAX];
-    // the header: its length, then the element
-    let header = concat.map_or(0, |ie| 1 + ie.len());
-    if let Some(ie) = concat {
-        ud[0] = ie.len() as u8;
-        ud[1..header].copy_from_slice(&ie);
+    // the header: its length, then the elements
+    let header = if ies.is_empty() { 0 } else { 1 + ies.len() };
+    if header != 0 {
+        ud[0] = ies.len() as u8;
+        ud.get_mut(1..header)?.copy_from_slice(ies);
     }
     let (dcs, udl, len) = match alphabet {
         Alphabet::Gsm7 => {
@@ -387,7 +388,7 @@ pub fn text_data(part: &str, alphabet: Alphabet, concat: Option<[u8; 5]>) -> Opt
     };
     Some(TextData {
         dcs,
-        udhi: concat.is_some(),
+        udhi: header != 0,
         udl: udl as u8,
         len: len as u8,
         ud,
@@ -634,19 +635,19 @@ mod tests {
     /// A text of one message in each alphabet: no header, TP-UDL in septets and in octets.
     #[test]
     fn one_message_of_a_text() {
-        let d = text_data("Hi", Alphabet::Gsm7, None).unwrap();
+        let d = text_data("Hi", Alphabet::Gsm7, &[]).unwrap();
         assert_eq!((d.dcs, d.udhi, d.udl, d.len), (0x00, false, 2, 2));
         assert_eq!(d.ud[..2], [0xC8, 0x34]);
         // the second table: an escape before the sign
-        let d = text_data("1€", Alphabet::Gsm7, None).unwrap();
+        let d = text_data("1€", Alphabet::Gsm7, &[]).unwrap();
         assert_eq!((d.udl, d.len), (3, 3));
         assert_eq!(d.ud[..3], [0x31 | 0x80, 0x0D | 0x40, 0x19]);
         assert_eq!(cstr(&read_back(&d).text), "1€".as_bytes());
-        let d = text_data("Їж 😀", Alphabet::Ucs2, None).unwrap();
+        let d = text_data("Їж 😀", Alphabet::Ucs2, &[]).unwrap();
         assert_eq!((d.dcs, d.udhi, d.udl, d.len), (DCS_UCS2, false, 10, 10));
         assert_eq!(d.ud[..10], [0x04, 0x07, 0x04, 0x36, 0x00, 0x20, 0xD8, 0x3D, 0xDE, 0x00]);
         assert_eq!(cstr(&read_back(&d).text), "Їж 😀".as_bytes());
-        assert_eq!(text_data("Ї", Alphabet::Gsm7, None), None, "not in the alphabet");
+        assert_eq!(text_data("Ї", Alphabet::Gsm7, &[]), None, "not in the alphabet");
     }
 
     /// A part under its header (23.040 s9.2.3.24): the text starts at the next whole septet, a part of 153 characters
@@ -654,7 +655,7 @@ mod tests {
     #[test]
     fn a_part_under_its_header() {
         let ie = ie_concat8(0x2A, 3, 2);
-        let d = text_data("AB", Alphabet::Gsm7, Some(ie)).unwrap();
+        let d = text_data("AB", Alphabet::Gsm7, &ie).unwrap();
         // six octets are 48 bits: one fill bit, then 'A' and 'B' from bit 49
         assert_eq!(d.ud[..8], [0x05, 0x00, 0x03, 0x2A, 0x03, 0x02, 0x82, 0x42]);
         assert_eq!((d.udhi, d.udl, d.len), (true, 9, 8));
@@ -668,20 +669,48 @@ mod tests {
         assert_eq!(s.concat, Some(place));
         for (alphabet, c) in [(Alphabet::Gsm7, 'a'), (Alphabet::Ucs2, 'ї')] {
             let text = |n| core::iter::repeat_n(c, n).collect::<alloc::string::String>();
-            let full = text_data(&text(alphabet.part()), alphabet, Some(ie)).unwrap();
+            let full = text_data(&text(alphabet.part()), alphabet, &ie).unwrap();
             assert_eq!(usize::from(full.len), UD_MAX, "{alphabet:?}");
             assert_eq!(cstr(&read_back(&full).text), text(alphabet.part()).as_bytes());
-            assert_eq!(text_data(&text(alphabet.part() + 1), alphabet, Some(ie)), None);
-            assert!(text_data(&text(alphabet.alone()), alphabet, None).is_some());
-            assert_eq!(text_data(&text(alphabet.alone() + 1), alphabet, None), None);
+            assert_eq!(text_data(&text(alphabet.part() + 1), alphabet, &ie), None);
+            assert!(text_data(&text(alphabet.alone()), alphabet, &[]).is_some());
+            assert_eq!(text_data(&text(alphabet.alone() + 1), alphabet, &[]), None);
         }
+    }
+
+    /// A text for a port under both elements: the ports first, then the part's place. The text starts at the next whole
+    /// septet, and what the cut leaves for it fills the message.
+    #[test]
+    fn a_text_for_a_port_under_its_header() {
+        let ports = ie_ports16(5000, 5000);
+        let d = text_data("AB", Alphabet::Gsm7, &ports).unwrap();
+        // seven octets are eight septets: no fill bit
+        assert_eq!(d.ud[..9], [0x06, 0x05, 0x04, 0x13, 0x88, 0x13, 0x88, 0x41, 0x21]);
+        assert_eq!((d.udhi, d.udl, d.len), (true, 10, 9));
+        assert_eq!(cstr(&read_back(&d).text), b"AB");
+        let mut both = ports.to_vec();
+        both.extend_from_slice(&ie_concat8(0x2A, 2, 1));
+        for (alphabet, c, part) in [(Alphabet::Gsm7, 'a', 146), (Alphabet::Ucs2, 'ї', 64)] {
+            let text = |n| core::iter::repeat_n(c, n).collect::<alloc::string::String>();
+            let full = text_data(&text(part), alphabet, &both).unwrap();
+            assert_eq!(full.ud[0], 11, "{alphabet:?}");
+            let s = read_back(&full);
+            assert_eq!(cstr(&s.text), text(part).as_bytes());
+            assert_eq!(s.concat.map(|c| (c.reference, c.of, c.seq)), Some((0x2A, 2, 1)));
+            assert_eq!(text_data(&text(part + 1), alphabet, &both), None);
+        }
+        assert_eq!(
+            text_data("", Alphabet::Gsm7, &[0; UD_MAX]),
+            None,
+            "no room for the header"
+        );
     }
 
     /// The SMS-DELIVER of a part: TP-UDHI set, TP-UDL as the part has it.
     #[test]
     fn a_part_is_delivered() {
         let st = [0x62u8, 0x10, 0x10, 0, 0, 0, 0];
-        let d = text_data("AB", Alphabet::Gsm7, Some(ie_concat8(1, 2, 1))).unwrap();
+        let d = text_data("AB", Alphabet::Gsm7, &ie_concat8(1, 2, 1)).unwrap();
         let mut o = [0u8; 64];
         let n = deliver_text(b"+15551234", &st, &d, &mut o) as usize;
         assert_eq!(n, 1 + 6 + 2 + 7 + 1 + 8);

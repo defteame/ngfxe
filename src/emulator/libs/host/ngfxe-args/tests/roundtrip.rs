@@ -149,7 +149,7 @@ fn host_event(r: &mut Rng) -> NetHostEvent {
         let n = r.range(1, 20);
         format!("{plus}{}", digits(r, n))
     };
-    let what = match r.below(7) {
+    let what = match r.below(8) {
         4 => NetHost::HangupOf { peer: from(r) },
         5 => {
             let opens = r.chance(30);
@@ -171,6 +171,11 @@ fn host_event(r: &mut Rng) -> NetHostEvent {
             topic: r.below(1000) as u16,
             language: String::from(["", "en", "uk"][r.below(3) as usize]),
             text: String::from("Rain: noon"),
+        },
+        7 => NetHost::Port {
+            from: from(r),
+            port: r.range(1, 0xFFFF) as u16,
+            text: String::from("Your move: e4"),
         },
         3 => NetHost::Settings {
             format: if r.chance(50) {
@@ -220,7 +225,7 @@ fn options(r: &mut Rng, valid_late: bool) -> SessionOptions {
     for _ in 0..r.below(17) {
         let e = host_event(r);
         // the flag switches the push server on
-        o.net.cell.push |= matches!(e.what, NetHost::Service { .. });
+        o.net.cell.push |= matches!(e.what, NetHost::Service { .. } | NetHost::Port { .. });
         o.net.cell.broadcast |= matches!(e.what, NetHost::Broadcast { .. });
         o.net.host.push(e);
     }

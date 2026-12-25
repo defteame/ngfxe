@@ -538,15 +538,22 @@ fn the_power_press_reads_the_boards_start_and_the_starts_own_hold() {
     assert_eq!((s.start_hold_ms(), s.start_held_until_ms()), (8_000, None));
 }
 
-/// A log says at its start whether it may hold a service message (`net.push`), so a session without the push server takes
-/// none: a line says so, and nothing is logged.
+/// A log says at its start whether it may hold a service message or a text for a port (`net.push`), so a session without
+/// the push server takes none: a line says so for each, and nothing is logged.
 #[test]
-fn a_service_message_needs_the_operators_push_server() {
-    let page = Command::ServiceIn {
-        opens: false,
-        url: String::from("http://wap.operator/"),
-        text: String::from("News"),
-    };
+fn a_service_message_and_a_text_for_a_port_need_the_push_server() {
+    let both = [
+        Command::ServiceIn {
+            opens: false,
+            url: String::from("http://wap.operator/"),
+            text: String::from("News"),
+        },
+        Command::PortIn {
+            from: String::from("+15550100"),
+            port: 5000,
+            text: String::from("Your move"),
+        },
+    ];
     let given = |push: bool| {
         let mut o = SessionOptions::default();
         o.media.image = Some(ImageSource::Firmware(HostPath(String::from("synthetic.img"))));
@@ -560,19 +567,16 @@ fn a_service_message_needs_the_operators_push_server() {
         };
         let mut s = Session::open(o, inputs).expect("the synthetic program opens");
         let _ = said(&mut s);
-        s.command(page.clone());
+        both.iter().for_each(|c| s.command(c.clone()));
         said(&mut s)
     };
     let (lines, log) = given(true);
     assert!(lines.is_empty(), "{lines:?}");
-    assert_eq!(
-        log.into_iter().map(|(_, c)| c).collect::<Vec<_>>(),
-        std::slice::from_ref(&page)
-    );
+    assert_eq!(log.into_iter().map(|(_, c)| c).collect::<Vec<_>>(), both);
     let (lines, log) = given(false);
     assert!(log.is_empty(), "{log:?}");
     assert!(
-        matches!(&lines[..], [(_, l)] if l.contains("no push server: --net push=on")),
+        lines.len() == 2 && lines.iter().all(|(_, l)| l.contains("no push server: --net push=on")),
         "{lines:?}"
     );
 }

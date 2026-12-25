@@ -180,7 +180,7 @@ pub fn options(g: &mut G) -> SessionOptions {
     o.net.cell.stream = o.net.cell.mms_on() && g.b();
     o.net.host = g.vec(16, |g| NetHostEvent {
         at: g.u(),
-        what: match g.n(7) {
+        what: match g.n(8) {
             0 => NetHost::Sms {
                 from: g.s(),
                 text: g.s(),
@@ -198,6 +198,11 @@ pub fn options(g: &mut G) -> SessionOptions {
             5 => NetHost::Broadcast {
                 topic: g.u() as u16,
                 language: g.s(),
+                text: g.s(),
+            },
+            6 => NetHost::Port {
+                from: g.s(),
+                port: g.u() as u16,
                 text: g.s(),
             },
             _ => NetHost::Hangup,
@@ -423,7 +428,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 30;
+pub const COMMAND_VARIANTS: u64 = 31;
 
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
@@ -522,9 +527,14 @@ pub fn command(g: &mut G) -> Command {
             url: g.s(),
             text: g.s(),
         },
-        _ => Command::BroadcastIn {
+        29 => Command::BroadcastIn {
             topic: g.u() as u16,
             language: g.s(),
+            text: g.s(),
+        },
+        _ => Command::PortIn {
+            from: g.s(),
+            port: g.u() as u16,
             text: g.s(),
         },
     }
@@ -574,6 +584,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::HangupOf { .. } => 27,
         Command::ServiceIn { .. } => 28,
         Command::BroadcastIn { .. } => 29,
+        Command::PortIn { .. } => 30,
     }
 }
 

@@ -261,8 +261,9 @@ pub struct CellOptions {
     /// registers. Off for a phone that has had them, as the apps start one from its kept memory: they come only when
     /// asked for. Nothing without the internet.
     pub settings: bool,
-    /// `push=on` or `off` (the default): the operator's push server, whose service messages the phone gets
-    /// ([`NetHost::Service`], [`crate::api::Command::ServiceIn`]). Nothing without the internet.
+    /// `push=on` or `off` (the default): the operator's push server. The phone gets its service messages
+    /// ([`NetHost::Service`], [`crate::api::Command::ServiceIn`]), with the internet, and a program in the phone the
+    /// texts for its port ([`NetHost::Port`], [`crate::api::Command::PortIn`]).
     pub push: bool,
     /// `broadcast=on`: cell broadcast; off by default. The cell sends its texts to every phone in it, the area's name
     /// first ([`NetHost::Broadcast`], [`crate::api::Command::BroadcastIn`]).
@@ -479,6 +480,16 @@ pub enum NetHost {
         /// The language, two small letters (ISO 639); empty where none is said.
         language: String,
         /// The text ([`crate::broadcast::broadcast`]).
+        text: String,
+    },
+    /// `--port-in STEP:FROM:PORT:TEXT`: the service centre has a text for a program in the phone that waits at a port
+    /// (the network needs `push=on`, which the flag switches on).
+    Port {
+        /// The originator: a number or a name ([`crate::sms::sender`]).
+        from: String,
+        /// The port, not 0.
+        port: u16,
+        /// The text, of at most [`crate::sms::PARTS_MAX`] messages ([`crate::sms::port_parts`]).
         text: String,
     },
 }

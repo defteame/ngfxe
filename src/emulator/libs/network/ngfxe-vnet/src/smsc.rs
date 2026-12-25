@@ -10,13 +10,14 @@
 //! number takes its texts at once. The report is held and goes like a text for the phone.
 //!
 //! A text longer than one message is held, and goes, as its parts ([`ngfxe_emu_core::sms::parts`]), each a short
-//! message of its own under a concatenation header. The phone puts them together.
+//! message of its own under a concatenation header. The phone puts them together. A text for a program in the phone that
+//! waits at a port ([`Vnet::port_to_ms`]) has the port in that header, and the phone gives it to the program.
 
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
-use ngfxe_emu_core::sms::{PARTS_MAX, parts, septets};
+use ngfxe_emu_core::sms::{PARTS_MAX, parts, port_parts, septets};
 use ngfxe_gsm::ie::{self, cstr};
 use ngfxe_gsm::sms::{self, ADDR_MAX, Concat, SmsSubmit, TEXT_MAX, TextData, UD_MAX};
 
@@ -267,13 +268,30 @@ impl Vnet {
     /// with a line and nothing queued, when `from` is neither a number nor a name ([`ngfxe_emu_core::sms::sender`]),
     /// `text` takes more than [`PARTS_MAX`] or the queue has no room for all of them.
     pub fn sms_to_ms(&mut self, fx: &mut Effects, from: &[u8], text: &str) -> bool {
+        self.text_to_ms(fx, from, None, text)
+    }
+
+    /// Queues a text for the program in the phone that waits at `port`, as [`Vnet::sms_to_ms`] one for its user. It
+    /// comes from the same port, as from the same program in another phone. False too for port 0, which is none.
+    pub fn port_to_ms(&mut self, fx: &mut Effects, from: &[u8], port: u16, text: &str) -> bool {
+        self.text_to_ms(fx, from, Some(port), text)
+    }
+
+    /// [`Vnet::sms_to_ms`], or [`Vnet::port_to_ms`] with a port.
+    fn text_to_ms(&mut self, fx: &mut Effects, from: &[u8], port: Option<u16>, text: &str) -> bool {
         let from = cstr(from);
-        let cut = parts(text);
+        let cut = if port.is_some() { port_parts(text) } else { parts(text) };
+        let whom = fmt::from_fn(|f| match port {
+            Some(port) => write!(f, "the phone's port {port}"),
+            None => f.write_str("the phone"),
+        });
         let alphabet = cut.alphabet();
         let of = cut.clone().count();
         let held = self.mt_n as usize;
         let why_not = if from.len() >= ADDR_MAX + 2 || sms::tp_sender(from, &mut [0; 16]) == 0 {
             Some("that is neither a number nor a name")
+        } else if port == Some(0) {
+            Some("there is no such port")
         } else if of > PARTS_MAX {
             Some("the text is too long")
         } else if held.saturating_add(of) > SMS_Q {
@@ -282,10 +300,10 @@ impl Vnet {
             None
         };
         if let Some(why) = why_not {
-            vout!(self, fx, "NET  sms for the phone from {}: {why}", CStr(from));
+            vout!(self, fx, "NET  sms for {whom} from {}: {why}", CStr(from));
             return false;
         }
-        if of == 1 && is_plain(text) {
+        if port.is_none() && of == 1 && is_plain(text) {
             let s = &mut self.mt[held];
             ie::strcpy(&mut s.from, from);
             ie::strcpy(&mut s.text, text.as_bytes());
@@ -294,8 +312,14 @@ impl Vnet {
             let reference = self.rp_ref.wrapping_add(self.mt_n as u8);
             for (i, part) in cut.enumerate() {
                 let seq = i as u8 + 1;
-                let concat = (of > 1).then(|| sms::ie_concat8(reference, of as u8, seq));
-                let Some(data) = sms::text_data(part, alphabet, concat) else {
+                let mut ies = Vec::new();
+                if let Some(port) = port {
+                    ies.extend_from_slice(&sms::ie_ports16(port, port));
+                }
+                if of > 1 {
+                    ies.extend_from_slice(&sms::ie_concat8(reference, of as u8, seq));
+                }
+                let Some(data) = sms::text_data(part, alphabet, &ies) else {
                     return false;
                 };
                 let r = Ready {
@@ -308,12 +332,12 @@ impl Vnet {
         }
         self.mt_n += of as u32;
         if of == 1 {
-            vout!(self, fx, "NET  sms for the phone from {}: \"{text}\"", CStr(from));
+            vout!(self, fx, "NET  sms for {whom} from {}: \"{text}\"", CStr(from));
         } else {
             vout!(
                 self,
                 fx,
-                "NET  sms for the phone from {} in {of} parts: \"{text}\"",
+                "NET  sms for {whom} from {} in {of} parts: \"{text}\"",
                 CStr(from)
             );
         }

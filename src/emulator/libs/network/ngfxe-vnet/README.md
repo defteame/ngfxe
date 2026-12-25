@@ -14,7 +14,7 @@ two modes.
 - `Vnet`: the network, behind `ngfxe_um::AirL2` (`--net` sets the cell's fields; `--net off` takes it off the air).
   Its clock advances only through `AirL2::clock`, and the session's network pump (`Vnet::pump`) fires the host
   script's events (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`,
-  `--broadcast-in`).
+  `--broadcast-in`, `--port-in`).
 - `msc`: after each registration, MM INFORMATION with the network's names and, unless `time=off`, its time: the local
   time zone, the universal time with it and the daylight saving (24.008 10.5.3.8, 10.5.3.9, 10.5.3.12). The network's
   clock is a start (`clock=`; 2026-01-01 00:00 UTC by default, the computer's clock in the apps) plus the machine's
@@ -30,6 +30,7 @@ two modes.
   15 s after the phone first registers [S]. A real operator's device detection takes seconds to minutes. A 6230 still
   starting refuses a push. The service centre sends everything it holds on one connection (24.011 s5.4). With
   `push=on`, service messages go the same way (`ota::service`: WAP-167 service indication, WAP-168 service loading).
+  A text for a program that waits at a port (`--port-in`) is a short message with the port in its header.
 - `services`: with `services=on`, what the subscriber sets by service codes and the phone's Settings (24.080): call
   divert, call waiting, call barring (its password is 0000 at first), who sees the number, the operator's menu behind
   `*100#`, and texts and questions of the network's own.

@@ -65,6 +65,7 @@ const CASES: &[(&str, &[Case])] = &[
     ),
     ("sms-in", &[(&["img", "--sms-in", "100M:+15551234:hi"], Takes)]),
     ("broadcast-in", &[(&["img", "--broadcast-in", "100M:40:hi"], Takes)]),
+    ("port-in", &[(&["img", "--port-in", "100M:+15551234:5000:hi"], Takes)]),
     ("call-in", &[(&["img", "--call-in", "100M:+15551234"], Takes)]),
     ("hangup", &[(&["img", "--hangup", "100M"], Takes)]),
     ("settings-in", &[(&["img", "--settings-in", "100M"], Takes)]),
