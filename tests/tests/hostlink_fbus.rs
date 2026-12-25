@@ -34,6 +34,7 @@
 
 use ngfxe_tests::hostlink;
 
+use std::io::{self, ErrorKind};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -58,6 +59,8 @@ const HZ: u64 = 26_000_000;
 const STILL_MAX: Duration = Duration::from_secs(5 * 60);
 /// Seconds of guest time.
 const LATENCY_MAX: f64 = 0.5;
+/// The longest the phone may take to see a tool go, by its own time: it looks at its cable many times a second.
+const GONE_MAX: Duration = Duration::from_secs(10);
 /// gnokii's IMEI request and its version request (`NK6510_Identify`).
 const GNOKII_IMEI: &[u8] = &[0x00, 0x01, 0x00, 0x00, 0x41];
 const GNOKII_VERSION: &[u8] = &[0x00, 0x01, 0x00, 0x07, 0x01, 0x00];
@@ -153,20 +156,56 @@ fn names(said: &str, product: &str) -> bool {
             .is_some_and(|(of, _)| of == product.replace('-', ""))
 }
 
-/// The phone's port and the time its answers are waited for by.
+/// The phone's port, the time its answers are waited for by, and its output.
 struct Cable<'a> {
     addr: &'a str,
     time: &'a PhoneTime,
+    log: &'a Path,
 }
 
-/// One `dialect` session on a new connection to the phone, closed after `f`.
+impl Cable<'_> {
+    /// How many tools the phone has seen go.
+    fn gone(&self) -> usize {
+        let log = std::fs::read(self.log).unwrap_or_default();
+        String::from_utf8_lossy(&log)
+            .lines()
+            .filter(|l| l.starts_with("FBUS client gone"))
+            .count()
+    }
+
+    /// Waits until the phone has seen more than `before` tools go, for [`GONE_MAX`].
+    fn left(&self, before: usize) -> Result<(), Error> {
+        let to = self.time.now() + GONE_MAX;
+        while self.gone() <= before {
+            if self.time.now() >= to {
+                return Err(Error::Io(io::Error::new(
+                    ErrorKind::TimedOut,
+                    "the connection is closed, and the phone does not see the tool go",
+                )));
+            }
+            self.time.in_time()?;
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Ok(())
+    }
+}
+
+/// One `dialect` session on a new connection to the phone, closed after `f`; it ends when the phone has seen the tool
+/// go. On Unix a program holds a copy of every connection of the one that starts it until it begins to run: a phone
+/// that another trial starts as this connection closes keeps it open for a moment, and the next session would be a
+/// second tool on the cable, which the phone refuses.
 fn session<'a, T>(
     cable: &Cable<'a>,
     dialect: Dialect,
     f: impl FnOnce(&mut Link<PhoneWire<'a>>) -> Result<T, Error>,
 ) -> Result<T, Error> {
+    let before = cable.gone();
     let wire = PhoneWire::new(TcpWire::connect(cable.addr, CONNECT_PATIENCE)?, cable.time);
-    f(&mut Link::new(wire, dialect))
+    let r = f(&mut Link::new(wire, dialect));
+    if !matches!(r, Err(Error::Io(_))) {
+        cable.left(before)?;
+    }
+    r
 }
 
 /// Python's `str()` of an optional string: `None`, or its `repr`.
@@ -284,9 +323,11 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
         res.check("listen", false, "ngfxe run printed no fbus-tcp address");
         return Ok(res);
     };
+    let output = emu.log.clone();
     let cable = Cable {
         addr: &port,
         time: &time,
+        log: &output,
     };
     let run = (|| -> Result<(), Error> {
         // Plug the PC in once the phone is at rest. During start-up Gammu's identify can reach a server that is not
