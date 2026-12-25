@@ -1111,6 +1111,7 @@ features-tiku-alike fast
 features-model-names-with-tiku fast
 features-chip-names-with-tiku fast
 features-skins-with-tiku fast
+features-catalogue-with-tiku fast
 features-assembly-with-wd2 fast
 features-assembly-wd2-lle fast
 features-factory-with-wd2 fast
