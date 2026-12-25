@@ -157,6 +157,10 @@ number, and nothing on the card is written over. A phone that does not run gets 
 off, the files are put on the card, and the phone starts again, and you are asked first. *Delete…* deletes a card's files
 the same way while the phone is off, and a running 6230's over its cable.
 
+*New folder…* in a folder of the card makes one there, and *Delete…* beside a folder of the card deletes it with all
+there is in it. A running phone is switched off for either and starts again, and you are asked first. The folders the
+phones keep their own system files in on the card have no *Delete…*.
+
 ## The 7610 and the 6600
 
 These two take files on their memory card alone.

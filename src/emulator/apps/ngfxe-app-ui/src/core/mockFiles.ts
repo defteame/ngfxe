@@ -22,6 +22,7 @@ import type {
   PersonalData,
   PhoneApp,
   PhoneFile,
+  PhoneFolder,
 } from "./types";
 
 /** A mark as the core lists it. */
@@ -524,9 +525,12 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
     o.card === undefined ? (cardIn ? 32 : null) : o.card === "none" ? null : o.card === "full" ? 128 : 32;
   /** The memory card's files. */
   const card: PhoneFile[] = [];
+  /** The folders made on it, their paths from its top. */
+  const made = new Set<string>();
   let cardMade = 0;
   const fill = (files: DemoCardHeld["files"]) => {
     card.splice(0, card.length);
+    made.clear();
     const [music, clips] = o.cardOnly === true ? ["Sounds", "Videos"] : ["Music files", "Video clips"];
     if (files === "songs") {
       card.push(onCard(cardMade++, [music], "Song.mp3", 3_046_400));
@@ -553,7 +557,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
    *  none used). */
   const cardSpace = () => {
     const room = CARD_ROOMS[cardMb ?? 32] ?? 32_030_720;
-    const folders = new Set<string>();
+    const folders = new Set<string>(made);
     for (const f of card) {
       const path = f.folder.slice(1);
       for (let i = 1; i <= path.length; i++) folders.add(path.slice(0, i).join("/"));
@@ -590,7 +594,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   const cardFolders = () =>
     cardMb === null
       ? []
-      : [[], ...new Set(card.map((f) => f.held?.folder.join("/") ?? "").filter((p) => p !== ""))]
+      : [[], ...new Set([...card.map((f) => f.held?.folder.join("/") ?? ""), ...made].filter((p) => p !== ""))]
           .map((p) => (typeof p === "string" ? p.split("/") : p))
           .map((path) => {
             const folder = ["Memory card", ...shownAs(path)];
@@ -601,7 +605,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   const send = (key: string, state: FilesView["state"], files: PhoneFile[]) => {
     drives =
       o.cardOnly === true && state === "ready"
-        ? demoDrives(files, { card: cardMb !== null, phone: o.state !== "unread" })
+        ? demoDrives(files, { card: cardMb !== null, phone: o.state !== "unread", folders: [...made] })
         : null;
     const p = host.phone(key);
     const running = key === "";
@@ -867,11 +871,18 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       fill(held === null ? "none" : held.files);
       read(key);
     },
-    /** Files deleted from the memory card of a phone that does not run. */
-    cardDelete(key: string, files: readonly PhoneFile[]) {
+    /** A folder made on the memory card of a phone that does not run, in the one of `path`. */
+    cardFolder(key: string, path: readonly string[], name: string) {
+      made.add([...path, name].join("/"));
+      read(key);
+    },
+    /** Files, and folders with all in them, deleted from the memory card of a phone that does not run. */
+    cardDelete(key: string, files: readonly PhoneFile[], folders: readonly PhoneFolder[] = []) {
       const gone = new Set(files.map((f) => f.id.replace(/^@/, "")));
-      const left = card.filter((f) => !gone.has(f.id));
+      const under = (path: string) => folders.some((d) => `${path}/`.startsWith(`${d.held.path.join("/")}/`));
+      const left = card.filter((f) => !gone.has(f.id) && !under(f.held?.folder.join("/") ?? ""));
       card.splice(0, card.length, ...left);
+      for (const path of made) if (under(path)) made.delete(path);
       read(key);
     },
     dispose() {

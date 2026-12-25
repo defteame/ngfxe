@@ -4,7 +4,9 @@
 //! (`src/emulator/libs/app/ngfxe-core/src/phone-files/run.ts`): one phone's files each.
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
-use ngfxe_app_files::card::{Given, Image, Picked, add_files, delete_files, new_card_of, too_much};
+use ngfxe_app_files::card::{
+    Given, Image, Picked, add_files, add_folder, delete_files, delete_folders, new_card_of, too_much,
+};
 use ngfxe_app_files::{About, Batch, Head, MadeFrom, Next, PhoneTime, Reader, ZipOut};
 use ngfxe_app_proto::protocol::{FileGroup, FilesSource, FilesState, PersonalData};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -88,7 +90,7 @@ pub fn card_of_image(image: &[u8]) -> Result<Vec<u8>, JsError> {
 
 /// A memory card's files changed as a card reader changes them (`ngfxe_app_files::card`), on the card's file the core read
 /// for the page (`Command::ReadCard`), which takes it back (`Command::WriteCard`): the person's files given one by one and
-/// put into a folder, or files deleted. The core's module links no reader of a card's files.
+/// put into a folder, a folder made, or files and folders deleted. The core's module links no reader of a card's files.
 #[wasm_bindgen]
 pub struct CardChange {
     card: Image,
@@ -149,6 +151,24 @@ impl CardChange {
     /// In words for a person: it is no longer there; the card is as it was.
     pub fn delete(&mut self, folder: Vec<String>, name: String) -> Result<(), JsError> {
         delete_files(&mut self.card, &[(folder, name)]).map_err(|e| JsError::new(&e))
+    }
+
+    /// A folder `name` made in `folder` (its names from the card's top) at the time given, with nothing in it: its path on
+    /// the card.
+    ///
+    /// # Errors
+    /// In words for a person: something of that name is there; the card is as it was.
+    pub fn add_folder(&mut self, folder: Vec<String>, name: &str, year: u16, time: &[u8]) -> Result<String, JsError> {
+        let now = time_of(year, time).ok_or_else(|| JsError::new("This computer's clock is not set."))?;
+        add_folder(&mut self.card, &folder, name, now).map_err(|e| JsError::new(&e))
+    }
+
+    /// The folder `folder` (its names from the card's top) deleted with all there is in it.
+    ///
+    /// # Errors
+    /// In words for a person: it is no longer there; the card is as it was.
+    pub fn delete_folder(&mut self, folder: Vec<String>) -> Result<(), JsError> {
+        delete_folders(&mut self.card, &[folder]).map_err(|e| JsError::new(&e))
     }
 
     /// The card's file as it is now.

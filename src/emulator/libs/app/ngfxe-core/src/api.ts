@@ -477,9 +477,12 @@ export interface NgfxeCore {
    *  A browser's page changes the card's file in a files worker of its own, and the core puts it back where the card in the
    *  slot is still the one it read. */
   cardAdd(key: string, folder: PhoneFolder | null, files?: readonly File[]): Promise<readonly string[]>;
-  /** Deletes files of the memory card of a phone that does not run, as a card reader does, all of them or none (a browser's
-   *  page as for `cardAdd`). Rejects with why, the card as it was. */
-  cardDelete(key: string, files: readonly PhoneFile[]): Promise<void>;
+  /** Makes a folder `name` in `folder` of the memory card of a phone that does not run, as a card reader does (a browser's page
+   *  as for `cardAdd`). Rejects with why, the card as it was. */
+  cardFolder(key: string, folder: PhoneFolder, name: string): Promise<void>;
+  /** Deletes files, and folders with all there is in them, of the memory card of a phone that does not run, as a card reader
+   *  does, all of them or none (a browser's page as for `cardAdd`). Rejects with why, the card as it was. */
+  cardDelete(key: string, files: readonly PhoneFile[], folders?: readonly PhoneFolder[]): Promise<void>;
   /** Waits until the running phone has written what it is writing to its memory and its card, so that it can be switched
    *  off with nothing cut short; a paused phone runs on for it. False: it still writes after a minute, or was paused
    *  meanwhile. */

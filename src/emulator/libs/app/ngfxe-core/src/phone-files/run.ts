@@ -54,7 +54,8 @@ async function newCard(glue: FilesGlue, { from, mb = 0, files = [] }: NewMemoryC
 }
 
 /** The memory card whose file is `card` changed as a card reader changes it (`ngfxe_app_files::card`): the files put into
- *  the folder, each with the time it was last changed, or deleted; all of them or none. Its file as it is then. */
+ *  the folder, each with the time it was last changed, a folder made, or files and folders deleted; all of them or none.
+ *  Its file as it is then. */
 async function changeCard(glue: FilesGlue, card: Blob, change: CardChange): Promise<CardChanged> {
   await glue.default();
   const c = new glue.CardChange(new Uint8Array(await card.arrayBuffer()));
@@ -72,8 +73,11 @@ async function changeCard(glue: FilesGlue, card: Blob, change: CardChange): Prom
       if (too !== undefined) throw new Error(too);
       for (const f of files) c.give(f.name, new Uint8Array(await f.file.arrayBuffer()), ...civil(f.time));
       put = c.add(folder, ...civil(Date.now()));
+    } else if ("make" in change) {
+      put = [c.add_folder([...change.make.folder], change.make.name, ...civil(Date.now()))];
     } else {
       for (const f of change.delete) c.delete([...f.folder], f.name);
+      for (const f of change.folders ?? []) c.delete_folder([...f]);
     }
     return { card: new Blob([c.file() as Uint8Array<ArrayBuffer>]), put };
   } finally {

@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A volume changed in place, as a card reader changes a card: a file added into a folder, the folders on its way made,
-//! and a file deleted.
+//! a folder made with nothing in it, a file deleted, and a folder with all there is in it.
 //!
-//! [`Volume::add`] and [`Volume::delete`] read the volume and give the [`Write`]s that make the change; the caller makes
-//! them. [`Volume::need`] counts what files would take before their bytes are read, as adding them would take it. The
-//! volume's bytes may end before the volume does, as a card's image ends with its last piece written: what is past them
-//! is empty. A new file's clusters are the first run of free ones that holds it, else the first free ones; its entries
-//! the first run of free ones in its folder, a folder other than the top grown by a cluster where it has none (§6). A
-//! name that is no plain short name, or whose short name another entry has, gets a long one beside a made-up short one
-//! (§7), as [`make()`](crate::make) gives it. Every table gets the same chains. A deleted file's entries are marked
-//! (§6.1) and its chain is freed in every table; its bytes stay where they were, as a card reader leaves them.
+//! [`Volume::add`], [`Volume::add_folder`], [`Volume::delete`] and [`Volume::delete_folder`] read the volume and give
+//! the [`Write`]s that make the change; the caller makes them. [`Volume::need`] counts what files would take before
+//! their bytes are read, as adding them would take it. The volume's bytes may end before the volume does, as a card's
+//! image ends with its last piece written: what is past them is empty. A new file's clusters are the first run of free
+//! ones that holds it, else the first free ones; its entries the first run of free ones in its folder, a folder other
+//! than the top grown by a cluster where it has none (§6). A name that is no plain short name, or whose short name
+//! another entry has, gets a long one beside a made-up short one (§7), as [`make()`](crate::make) gives it. Every table
+//! gets the same chains. A deleted file's entries are marked (§6.1) and its chain is freed in every table; its bytes
+//! stay where they were, as a card reader leaves them. A deleted folder's files and folders go the same way, each
+//! marked in its own.
 
 use alloc::borrow::ToOwned;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -156,23 +158,12 @@ impl Volume<'_> {
     /// # Errors
     /// [`EditError`]; nothing is to be written.
     pub fn add(&self, folder: &[String], name: &str, data: &[u8], time: Dos) -> Result<Vec<Write>, EditError> {
-        let named = |n: &str| make::named(n).map_err(|_| EditError::Name(n.to_owned()));
-        named(name)?;
+        make::named(name).map_err(|_| EditError::Name(name.to_owned()))?;
         if u32::try_from(data.len()).is_err() {
             return Err(EditError::Name(name.to_owned()));
         }
         let mut ch = Changes::new(self.bytes);
-        let mut at = Folder::Top;
-        for f in folder {
-            at = match self.find(&ch, at, f) {
-                Some(e) if e.is_folder() => self.folder_of(&e).ok_or_else(|| EditError::NoFolder(f.clone()))?,
-                Some(_) => return Err(EditError::There(f.clone())),
-                None => {
-                    named(f)?;
-                    self.make_folder(&mut ch, at, f, time)?
-                }
-            };
-        }
+        let at = self.way(&mut ch, folder, time)?;
         if self.find(&ch, at, name).is_some() {
             return Err(EditError::There(name.to_owned()));
         }
@@ -192,6 +183,38 @@ impl Volume<'_> {
         let first = clusters.first().copied().unwrap_or(0);
         self.put_entries(&mut ch, at, name, attr::ARCHIVE, time, first, data.len())?;
         Ok(ch.writes(data_writes))
+    }
+
+    /// The writes that make a folder `name` in `folder` (its names from the top; one that is not there is made), with nothing
+    /// in it, at `time`.
+    ///
+    /// # Errors
+    /// [`EditError`]; nothing is to be written.
+    pub fn add_folder(&self, folder: &[String], name: &str, time: Dos) -> Result<Vec<Write>, EditError> {
+        make::named(name).map_err(|_| EditError::Name(name.to_owned()))?;
+        let mut ch = Changes::new(self.bytes);
+        let at = self.way(&mut ch, folder, time)?;
+        if self.find(&ch, at, name).is_some() {
+            return Err(EditError::There(name.to_owned()));
+        }
+        self.make_folder(&mut ch, at, name, time)?;
+        Ok(ch.writes(Vec::new()))
+    }
+
+    /// The folder of `folder`'s names from the top, each that is not there made at `time`.
+    fn way(&self, ch: &mut Changes<'_>, folder: &[String], time: Dos) -> Result<Folder, EditError> {
+        let mut at = Folder::Top;
+        for f in folder {
+            at = match self.find(ch, at, f) {
+                Some(e) if e.is_folder() => self.folder_of(&e).ok_or_else(|| EditError::NoFolder(f.clone()))?,
+                Some(_) => return Err(EditError::There(f.clone())),
+                None => {
+                    make::named(f).map_err(|_| EditError::Name(f.clone()))?;
+                    self.make_folder(ch, at, f, time)?
+                }
+            };
+        }
+        Ok(at)
     }
 
     /// The bytes of the clusters `files` take added in order as [`Volume::add`] adds them, each its folder from the top, its
@@ -225,17 +248,7 @@ impl Volume<'_> {
             let Some(size) = size else {
                 return Err(EditError::Name((*name).to_owned()));
             };
-            let mut at = Folder::Top;
-            for f in *folder {
-                at = match self.find(&ch, at, f) {
-                    Some(e) if e.is_folder() => self.folder_of(&e).ok_or_else(|| EditError::NoFolder(f.clone()))?,
-                    Some(_) => return Err(EditError::There(f.clone())),
-                    None => {
-                        named(f)?;
-                        self.make_folder(&mut ch, at, f, time).map_err(full)?
-                    }
-                };
-            }
+            let at = self.way(&mut ch, folder, time).map_err(full)?;
             if self.find(&ch, at, name).is_some() {
                 return Err(EditError::There((*name).to_owned()));
             }
@@ -261,21 +274,78 @@ impl Volume<'_> {
     /// [`EditError`]; nothing is to be written.
     pub fn delete(&self, folder: &[String], name: &str) -> Result<Vec<Write>, EditError> {
         let mut ch = Changes::new(self.bytes);
-        let mut at = Folder::Top;
-        for f in folder {
-            let e = self.find(&ch, at, f).filter(directory::Named::is_folder);
-            at = e
-                .and_then(|e| self.folder_of(&e))
-                .ok_or_else(|| EditError::NoFolder(f.clone()))?;
-        }
+        let at = self.there(&ch, folder)?;
         let file = self
             .find(&ch, at, name)
             .ok_or_else(|| EditError::NoFile(name.to_owned()))?;
         if file.is_folder() {
             return Err(EditError::Folder(name.to_owned()));
         }
+        self.drop_entry(&mut ch, at, &file);
+        Ok(ch.writes(Vec::new()))
+    }
+
+    /// The writes that delete the folder `folder` (its names from the top) and all there is in it, at any depth.
+    ///
+    /// # Errors
+    /// [`EditError::NoFolder`]: it is not there, or `folder` names the top; nothing is to be written.
+    pub fn delete_folder(&self, folder: &[String]) -> Result<Vec<Write>, EditError> {
+        let mut ch = Changes::new(self.bytes);
+        let (name, up) = folder.split_last().ok_or_else(|| EditError::NoFolder(String::new()))?;
+        // the folders met, those over it among them: a damaged volume's folder may lead back to one, which then stays
+        let mut met = BTreeSet::new();
+        let mut at = Folder::Top;
+        for n in 1..=up.len() {
+            at = self.there(&ch, up.get(..n).unwrap_or_default())?;
+            met.extend(match at {
+                Folder::Chain(c) => Some(c),
+                Folder::Top => None,
+            });
+        }
+        let gone = self
+            .find(&ch, at, name)
+            .filter(directory::Named::is_folder)
+            .ok_or_else(|| EditError::NoFolder(name.clone()))?;
+        // all there is in it, each with the folder it is in
+        let mut found = Vec::from([(at, gone)]);
+        let mut next = 0usize;
+        while let Some((_, e)) = found.get_mut(next) {
+            next = next.saturating_add(1);
+            if !e.is_folder() {
+                continue;
+            }
+            match self.folder_of(e) {
+                Some(f @ Folder::Chain(c)) if met.insert(c) => {
+                    let inside = self.entries(&ch, f);
+                    found.extend(inside.into_iter().map(|e| (f, e)));
+                }
+                // its chain is another's
+                _ => e.cluster = 0,
+            }
+        }
+        // the deepest first: a folder's entries are found by its chain
+        for (up, e) in found.iter().rev() {
+            self.drop_entry(&mut ch, *up, e);
+        }
+        Ok(ch.writes(Vec::new()))
+    }
+
+    /// The folder of `folder`'s names from the top, where it is there.
+    fn there(&self, ch: &Changes<'_>, folder: &[String]) -> Result<Folder, EditError> {
+        let mut at = Folder::Top;
+        for f in folder {
+            let e = self.find(ch, at, f).filter(directory::Named::is_folder);
+            at = e
+                .and_then(|e| self.folder_of(&e))
+                .ok_or_else(|| EditError::NoFolder(f.clone()))?;
+        }
+        Ok(at)
+    }
+
+    /// Marks the entries of `file`, which is in folder `at`, and frees its chain.
+    fn drop_entry(&self, ch: &mut Changes<'_>, at: Folder, file: &directory::Named) {
         // its own entry, and its long name's before it
-        let slots = self.slots(&ch, at);
+        let slots = self.slots(ch, at);
         let own = slots.iter().position(|s| *s == file.at).unwrap_or(0);
         ch.put(file.at, &[DELETED]);
         let sum = checksum(&file.short);
@@ -287,13 +357,16 @@ impl Volume<'_> {
             }
             ch.put(*s, &[DELETED]);
         }
-        // its chain, as long as its bytes need
+        // its chain, a file's as long as its bytes need
         let size = usize::try_from(file.size).unwrap_or(usize::MAX);
-        let most = size.div_ceil(self.cluster).max(1);
-        for c in self.chain(&ch, file.cluster).into_iter().take(most) {
-            self.set(&mut ch, c, 0);
+        let most = if file.is_folder() {
+            usize::MAX
+        } else {
+            size.div_ceil(self.cluster).max(1)
+        };
+        for c in self.chain(ch, file.cluster).into_iter().take(most) {
+            self.set(ch, c, 0);
         }
-        Ok(ch.writes(Vec::new()))
     }
 
     /// The folder a folder's entry is: its chain's start, where that is a cluster of the volume. A link to the top names 0.
@@ -393,10 +466,15 @@ impl Volume<'_> {
     /// The live entry of folder `f` named `name`, by its long name or its short one, whatever their case.
     fn find(&self, ch: &Changes<'_>, f: Folder, name: &str) -> Option<directory::Named> {
         let want = name.to_uppercase();
-        let entries: Vec<(usize, [u8; ENTRY])> = self.slots(ch, f).into_iter().map(|at| (at, ch.entry(at))).collect();
-        directory::named(entries.iter().map(|(at, e)| (*at, e.as_slice())), usize::MAX)
+        self.entries(ch, f)
             .into_iter()
             .find(|e| e.name.to_uppercase() == want || directory::short_name(&e.short) == want)
+    }
+
+    /// The live entries of folder `f`.
+    fn entries(&self, ch: &Changes<'_>, f: Folder) -> Vec<directory::Named> {
+        let entries: Vec<(usize, [u8; ENTRY])> = self.slots(ch, f).into_iter().map(|at| (at, ch.entry(at))).collect();
+        directory::named(entries.iter().map(|(at, e)| (*at, e.as_slice())), usize::MAX)
     }
 
     /// A new folder `name` in folder `up`, made at `time`: a cluster with its links to itself and to `up`.

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-// The files of a place: its folders first (in *All files*), then a row a file: its check box, its thumbnail and its words,
-// its name over its facts (a memory card's file in a kind with where it is between them; the row opens its preview), its
-// Delete… where the phone deletes it, and its Save. The rows are one stop for the keyboard's Tab, as a list is: the
-// arrows, Home and End move between them, Enter opens, Space chooses, Ctrl+A (⌘A) chooses them all. In *Apps and games*
-// a row is an app, with its own icon, its maker and its version.
+// The files of a place: its folders first (in *All files*; a memory card's with its Delete…), then a row a file: its
+// check box, its thumbnail and its words, its name over its facts (a memory card's file in a kind with where it is
+// between them; the row opens its preview), its Delete… where the phone deletes it, and its Save. The rows are one stop
+// for the keyboard's Tab, as a list is: the arrows, Home and End move between them, Enter opens, Space chooses, Ctrl+A
+// (⌘A) chooses them all. In *Apps and games* a row is an app, with its own icon, its maker and its version.
 
 import { CheckIcon, ChevronRightIcon, FolderIcon, SaveIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
@@ -108,13 +108,22 @@ function Folder({
   folder,
   card,
   tabbable,
+  busy,
   onOpen,
+  onDelete,
+  beside,
 }: {
   folder: FolderRow;
   /** How full the memory card is, where this is its folder. */
   card?: Space | undefined;
   tabbable: boolean;
+  /** Something is under way that nothing is deleted beside. */
+  busy: boolean;
   onOpen: () => void;
+  /** Asks about its delete; none where it can't be deleted. */
+  onDelete: (() => void) | undefined;
+  /** Another folder here can be: the arrows stand one under the other. */
+  beside: boolean;
 }) {
   return (
     <li className={cn("flex items-center gap-1 py-1 pr-1.5 pl-1", CLEAR, LIST_ROW_LINE)} data-folder={folder.name}>
@@ -132,6 +141,23 @@ function Folder({
         />
         <ChevronRightIcon aria-hidden="true" className="size-icon-xs shrink-0 text-muted-foreground" />
       </button>
+      {onDelete === undefined ? (
+        beside && <span aria-hidden="true" className="size-control-sm shrink-0" />
+      ) : (
+        <Tip tip="Delete…">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            tabIndex={tabbable ? 0 : -1}
+            aria-label={`Delete…: ${folder.name}`}
+            disabled={busy}
+            data-delete-folder=""
+            onClick={onDelete}
+          >
+            <Trash2Icon />
+          </Button>
+        </Tip>
+      )}
     </li>
   );
 }
@@ -298,7 +324,15 @@ function Waiting({ f }: { f: Files }) {
   );
 }
 
-export function FileList({ f, onOpen }: { f: Files; onOpen: (file: PhoneFile) => void }) {
+export function FileList({
+  f,
+  onOpen,
+  onDeleteFolder,
+}: {
+  f: Files;
+  onOpen: (file: PhoneFile) => void;
+  onDeleteFolder: (folder: FolderRow) => void;
+}) {
   const box = useRef<HTMLUListElement>(null);
   // the row the keyboard stops at: the last it was on, wherever that is now
   const [stop, setStop] = useState<string | null>(null);
@@ -356,9 +390,18 @@ export function FileList({ f, onOpen }: { f: Files; onOpen: (file: PhoneFile) =>
               x.path.length === 1 && (x.path[0] === CARD_FOLDER || x.path[0] === DRIVES.card) ? f.view?.card : undefined
             }
             tabbable={i === at}
+            busy={f.busy !== null || f.cardBusy}
             onOpen={() => {
               f.go({ at: "folder", path: x.path });
             }}
+            onDelete={
+              f.folderHeld(x) === null
+                ? undefined
+                : () => {
+                    onDeleteFolder(x);
+                  }
+            }
+            beside={folders.some((y) => f.folderHeld(y) !== null)}
           />
         ))}
         {files.map((x, i) => (

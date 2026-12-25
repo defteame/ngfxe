@@ -80,7 +80,10 @@ const mark = (text: string) => {
 
 /** What `files` (a person's) and the made-up system are on the drives; without a card no E:, and no C: where the phone's
  *  memory can't be read. */
-export function demoDrives(files: readonly PhoneFile[], has: { card: boolean; phone: boolean }) {
+export function demoDrives(
+  files: readonly PhoneFile[],
+  has: { card: boolean; phone: boolean; folders?: readonly string[] },
+) {
   const names: DriveName[] = [
     ...(has.phone ? ["phone" as const] : []),
     ...(has.card ? ["card" as const] : []),
@@ -112,6 +115,7 @@ export function demoDrives(files: readonly PhoneFile[], has: { card: boolean; ph
       const { id, name = "", size, kind, crc, time } = f;
       into(path).push({ id: `@${id}`, name, size, kind, crc, ...(time === undefined ? {} : { time }) });
     }
+    if (drive === "card") for (const path of has.folders ?? []) into(path);
     const folders = [...at]
       .sort(([a], [b]) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1))
       .map(([path, own]) => ({ path: path === "" ? [] : path.split("/"), files: own }));

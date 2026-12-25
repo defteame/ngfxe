@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A memory card for a phone: a new one with a person's files on it ([`new_card`], [`new_card_of`] by its size or by what
-//! they need), files added to one and deleted from it as a card reader does ([`add_files`], [`delete_files`]), and what is
-//! told of one ([`told`]).
+//! they need), files and folders added to one and deleted from it as a card reader does ([`add_files`], [`add_folder`],
+//! [`delete_files`], [`delete_folders`]), and what is told of one ([`told`]).
 //!
 //! A file goes on the card under its own name, in its own folders. A name a card cannot have is made one it can, as a saved
 //! file's is on a computer; of two that differ in case alone the second gets a number, and so does a file added beside one of
@@ -327,6 +327,44 @@ pub fn delete_files(image: &mut Image, files: &[(Vec<String>, String)]) -> Resul
     Ok(())
 }
 
+/// Makes a folder `name` in `folder` of the card `image` (its names from the card's top; none: at the top), with nothing in
+/// it, as a card reader does: its path on the card, under a name a card can have.
+///
+/// # Errors
+/// In words for a person: something of that name is there, or the card is full or can't be read; the card is as it was.
+pub fn add_folder(image: &mut Image, folder: &[String], name: &str, now: PhoneTime) -> Result<String, String> {
+    let name = safe(name);
+    card::add_folder(image, folder, &name, now).map_err(|e| match e {
+        NotChanged::Edit(EditError::There(n)) if n == name => {
+            format!("There is a file or folder named {n} already.")
+        }
+        NotChanged::Edit(EditError::NoFolder(_)) => String::from("This folder is no longer on the memory card."),
+        NotChanged::Edit(EditError::Full { .. }) => String::from("The memory card is full."),
+        e => words(&e),
+    })?;
+    let path: Vec<&str> = folder.iter().map(String::as_str).chain([name.as_str()]).collect();
+    Ok(path.join("/"))
+}
+
+/// Deletes `folders`, each its names from the card's top, with all there is in them from the card `image`, as a card reader
+/// does. All of them or none.
+///
+/// # Errors
+/// In words for a person: one is not there, or the card can't be read; the card is as it was.
+pub fn delete_folders(image: &mut Image, folders: &[Vec<String>]) -> Result<(), String> {
+    let mut changed = image.clone();
+    for folder in folders {
+        card::delete_folder(&mut changed, folder).map_err(|e| match e {
+            NotChanged::Edit(EditError::NoFolder(_)) => {
+                String::from("A folder to delete is no longer on the memory card.")
+            }
+            e => words(&e),
+        })?;
+    }
+    *image = changed;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -559,6 +597,39 @@ mod tests {
         assert_eq!(e, "A file to delete is no longer on the memory card.");
         assert_eq!(card.digest(), before);
         delete_files(&mut card, &[(music.clone(), "A.MP3".into()), (music, "b.mp3".into())]).unwrap();
+        assert!(Card::open(&card).unwrap().entries().is_empty());
+        assert_eq!(told(&card).space, Some((2048, 32_030_720)));
+    }
+
+    #[test]
+    fn a_folder_made_has_nothing_in_it_and_one_deleted_goes_with_all_in_it() {
+        let folders = |card: &Image| -> Vec<String> {
+            let c = Card::open(card).unwrap();
+            c.folders()
+                .iter()
+                .map(|f| [f.folder.as_slice(), std::slice::from_ref(&f.name)].concat().join("/"))
+                .collect()
+        };
+        let names = |path: &str| -> Vec<String> { path.split('/').map(str::to_owned).collect() };
+        let mut card = new_card(SECTORS_32_MB, NOW, &[given("Holiday/Beach.jpg", b"1")]).unwrap();
+        // under a name a card can have
+        assert_eq!(add_folder(&mut card, &[], "Songs: old", NOW).unwrap(), "Songs_ old");
+        let day = add_folder(&mut card, &names("Holiday"), " Day 1 ", NOW).unwrap();
+        assert_eq!(day, "Holiday/Day 1");
+        assert_eq!(folders(&card), ["Holiday", "Songs_ old", "Holiday/Day 1"]);
+        // a name taken, whatever its case: said, the card as it was
+        let before = card.digest();
+        let e = add_folder(&mut card, &names("Holiday"), "beach.JPG", NOW).unwrap_err();
+        assert_eq!(e, "There is a file or folder named beach.JPG already.");
+        assert_eq!(card.digest(), before);
+
+        add_files(&mut card, Some(&names(&day)), &[given("Sea.jpg", b"2")], NOW).unwrap();
+        let before = card.digest();
+        let e = delete_folders(&mut card, &[names("Holiday"), names("Nowhere")]).unwrap_err();
+        assert_eq!(e, "A folder to delete is no longer on the memory card.");
+        assert_eq!(card.digest(), before);
+        delete_folders(&mut card, &[names("Holiday")]).unwrap();
+        assert_eq!(folders(&card), ["Songs_ old"]);
         assert!(Card::open(&card).unwrap().entries().is_empty());
         assert_eq!(told(&card).space, Some((2048, 32_030_720)));
     }

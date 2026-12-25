@@ -2,8 +2,8 @@
 // A memory card's files changed in the browser's core, under Node (tests/tests/web_core.rs runs it): the TIKU family's
 // module holds a phone made of `--die` (the 6230's) on the OPFS stand-in (test/opfs.ts), a new 32 MB card put in. Files
 // go onto the card into a folder, one beside a file of its name numbered, and with no folder named each where its kind
-// does, the core saying where; and one is deleted: each change made by a files
-// worker of the page's on the card's file the core read, and put back by the core. *Phone content* lists the card as it
+// does, the core saying where; one is deleted, a folder is made, and one is deleted with all in it: each change made by a
+// files worker of the page's on the card's file the core read, and put back by the core. *Phone content* lists the card as it
 // then is, each file's bytes and time as given. Too much for the card is turned down before a file is read, and a file no
 // longer there is turned down, the card's file as it was. Prints one JSON line; exits 0 when it passed.
 //
@@ -112,6 +112,21 @@ try {
   const suite = new File([new Uint8Array([80, 75, 3, 4])], "Game.jar", { lastModified: when });
   seen.own = await core.cardAdd(p.key, null, [song, suite]);
   checks.each_its_own = JSON.stringify(seen.own) === '["Sounds/Song.mp3","Game.jar"]';
+  // a folder made in another, and that one deleted with all in it
+  await core.cardFolder(p.key, music, "New ones");
+  const folders = (v: FilesView | undefined) =>
+    JSON.stringify((v?.folders ?? []).filter((f) => f.held.card === true).map((f) => f.held.path.join("/")));
+  const last = async (want: string) => {
+    for (let i = 0; i < 600 && folders(views.at(-1)) !== want; i++) await new Promise((ok) => setTimeout(ok, 50));
+    return folders(views.at(-1));
+  };
+  const with_new = '["","Music files","Music files/New ones","Sounds"]';
+  seen.made = await last(with_new);
+  checks.folder_made = seen.made === with_new;
+  await core.cardDelete(p.key, [], [music]);
+  seen.left = await last('["","Sounds"]');
+  checks.folder_deleted =
+    seen.left === '["","Sounds"]' && JSON.stringify(onCard(views.at(-1) ?? after)) === '["Game.jar","Sounds/Song.mp3"]';
   // turned down, the card's file as it was
   const kept = cardSum(p.folder);
   const film = new File([new Uint8Array(40_000_000)], "Film.3gp");
@@ -125,4 +140,4 @@ try {
 } catch (e) {
   seen.error = e instanceof Error ? e.message : String(e);
 }
-finish({ ok: Object.keys(checks).length === 10 && Object.values(checks).every(Boolean), checks, seen }, core);
+finish({ ok: Object.keys(checks).length === 12 && Object.values(checks).every(Boolean), checks, seen }, core);

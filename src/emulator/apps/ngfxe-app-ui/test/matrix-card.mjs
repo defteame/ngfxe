@@ -395,6 +395,45 @@ export function cardScreens({ start, section }) {
       });
     },
 
+    // the card's folders: a new one's name asked, one that is taken, the new one there; and one to be deleted with all in it
+    async "card-folders"(d) {
+      const type = async (text) => {
+        await d.ctx.page.eval(`document.querySelector("[data-new-folder-name]").select()`);
+        await d.type(text);
+      };
+      await d.go({ card: "songs", cardonly: "1" });
+      await start(d);
+      const card = async () => {
+        await allFiles(d, section);
+        await d.press('li[data-folder="Memory card (E:)"] button');
+        await d.wait("[data-new-folder]", 10000);
+      };
+      await d.state("card-folder-new", async () => {
+        await card();
+        await d.press("[data-new-folder]");
+        await d.wait("[data-new-folder-go]", 5000);
+        await type("Holiday 2004");
+        await d.shot("card-folder-new");
+      });
+      await d.state("card-folder-taken", async () => {
+        await type("sounds");
+        await d.shot("card-folder-taken");
+      });
+      await d.state("card-folder-made", async () => {
+        await type("Holiday 2004");
+        await d.press("[data-new-folder-go]");
+        await d.wait('li[data-folder="Holiday 2004"]', 30000);
+        await sleep(400);
+        await d.shot("card-folder-made");
+      });
+      await d.state("card-folder-delete", async () => {
+        await d.press('li[data-folder="Sounds"] [data-delete-folder]');
+        await d.wait("[data-delete-folder-ask]", 5000);
+        await sleep(400);
+        await d.shot("card-folder-delete");
+      });
+    },
+
     // a phone whose files go on its card alone: what it lists, with no lists it can't read; its own files with no Delete…,
     // and why; its Actions; its card's file to be deleted; a game added from the kinds, the question, the wait while the
     // phone is off, and where the game is installed

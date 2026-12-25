@@ -401,6 +401,37 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       if (left.length > 0) sayLeft(left, "deleted");
     },
 
+    async makeFolder(into, name, key = "") {
+      const work = core.cardFolder;
+      const at = key === "" ? (get().phone?.key ?? "") : key;
+      if (!work) return;
+      await changeCard(
+        at,
+        async () => {
+          await work(at, into, name);
+          return `Created the folder ${name} on the memory card`;
+        },
+        `Creating the folder ${name} on the memory card…`,
+        `Phone off while the folder ${name} is created on its memory card. It starts again by itself.`,
+      );
+    },
+
+    async deleteFolder(folder, key = "") {
+      const work = core.cardDelete;
+      const at = key === "" ? (get().phone?.key ?? "") : key;
+      if (!work) return;
+      const name = folder.folder.at(-1) ?? "";
+      await changeCard(
+        at,
+        async () => {
+          await work(at, [], [folder]);
+          return `Deleted the folder ${name} from the memory card`;
+        },
+        `Deleting the folder ${name} from the memory card…`,
+        `Phone off while the folder ${name} is deleted from its memory card. It starts again by itself.`,
+      );
+    },
+
     addFiles(folder, files) {
       if (addsByCard(get())) void get().addToCard("", folder?.held.card === true ? folder : null, files);
       else if (files === undefined) core.pick?.("content", folder ?? undefined);

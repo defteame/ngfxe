@@ -3689,9 +3689,13 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       await cardTakes();
       return ownFiles.cardAdd(key, folder?.held.path ?? null, files);
     },
-    cardDelete: async (key, files) => {
+    cardFolder: async (key, into, name) => {
       await cardTakes();
-      ownFiles.cardDelete(key, files);
+      ownFiles.cardFolder(key, into.held.path, name);
+    },
+    cardDelete: async (key, files, folders) => {
+      await cardTakes();
+      ownFiles.cardDelete(key, files, folders);
     },
     // one that goes on writing (`phonefiles=writing`) is given up after as long as a change of the card takes
     finishWriting: async () => {

@@ -64,6 +64,10 @@ export class CardChange {
   add(folder: string[] | undefined, year: number, time: Uint8Array): string[];
   /** The file `name` of `folder` (its names from the card's top) deleted. */
   delete(folder: string[], name: string): void;
+  /** A folder `name` made in `folder` (its names from the card's top), with nothing in it: its path on the card. */
+  add_folder(folder: string[], name: string, year: number, time: Uint8Array): string;
+  /** The folder `folder` (its names from the card's top) deleted with all there is in it. */
+  delete_folder(folder: string[]): void;
   /** The card's file as it is now. */
   file(): Uint8Array;
 }

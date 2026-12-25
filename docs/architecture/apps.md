@@ -538,7 +538,7 @@ phone out of its lists, and an export has its own switch.
   short.
 - A snapshot loaded, or a restart, drops what was read, and it is read again. An idle phone's writes elsewhere in its
   flash cost no reading.
-- With the phone off, `ngfxe_app_files::card` adds and deletes files as a card reader would. The desktop core
+- With the phone off, `ngfxe_app_files::card` adds and deletes files and folders as a card reader would. The desktop core
   does this directly. A browser uses a separate files worker. The core reads the card (`Command::ReadCard`)
   and writes the result back only if the same card is still in the slot (`Command::WriteCard`). The browser's
   core modules need no card file reader.

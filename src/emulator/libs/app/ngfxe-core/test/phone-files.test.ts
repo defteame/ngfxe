@@ -182,6 +182,15 @@ class FakeCardChange {
     if (!this.paths.includes(path)) throw new Error("A file to delete is no longer on the memory card.");
     this.paths = this.paths.filter((x) => x !== path);
   }
+  add_folder(folder: string[], name: string, year: number): string {
+    if (year < 2004) throw new Error("no time");
+    const path = [...folder, name].join("/");
+    this.paths.push(`${path}/`);
+    return path;
+  }
+  delete_folder(folder: string[]): void {
+    this.paths = this.paths.filter((x) => !x.startsWith(`${folder.join("/")}/`));
+  }
   file(): Uint8Array {
     return new TextEncoder().encode(this.paths.join("\n"));
   }
@@ -602,9 +611,15 @@ describe("a memory card changed in the page", () => {
     await expect(p.files.changeCard(left, { delete: [{ folder: ["Music files"], name: "Old.mp3" }] })).rejects.toThrow(
       "A file to delete is no longer on the memory card.",
     );
+    // a folder made, and one deleted with what is in it
+    const made = await p.files.changeCard(left, { make: { folder: ["Music files"], name: "New ones" } });
+    expect(await made.card.text()).toBe("Music files/Song.mp3\nMusic files/New ones/");
+    expect(made.put).toEqual(["Music files/New ones"]);
+    const none = await p.files.changeCard(made.card, { delete: [], folders: [["Music files"]] });
+    expect(await none.card.text()).toBe("");
     // each a worker of its own, ended once it answered
-    expect(p.made()).toBe(5);
-    expect(p.ended).toHaveLength(5);
+    expect(p.made()).toBe(7);
+    expect(p.ended).toHaveLength(7);
   });
 });
 

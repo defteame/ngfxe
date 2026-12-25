@@ -414,13 +414,14 @@ fn options(f: &Fields<'_>) -> Result<Command, JsonError> {
 }
 
 /// The tags of a memory card's commands ([`memory_card`]).
-const MEMORY_CARD: [&str; 9] = [
+const MEMORY_CARD: [&str; 10] = [
     "make_card",
     "insert_card",
     "take_out_card",
     "save_card",
     "pick_card_files",
     "card_add",
+    "card_folder",
     "card_delete",
     "read_card",
     "write_card",
@@ -447,9 +448,15 @@ fn memory_card(f: &Fields<'_>) -> Result<Command, JsonError> {
         let folder = f.opt_serde("folder")?;
         return Ok(Command::CardAdd { key, folder });
     }
+    if f.tag == "card_folder" {
+        let folder = f.serde("folder")?;
+        let name = f.string("name")?;
+        return Ok(Command::CardFolder { key, folder, name });
+    }
     if f.tag == "card_delete" {
         let files = f.serde("files")?;
-        return Ok(Command::CardDelete { key, files });
+        let folders = f.opt_serde("folders")?.unwrap_or_default();
+        return Ok(Command::CardDelete { key, files, folders });
     }
     if f.tag == "read_card" {
         return Ok(Command::ReadCard { key });

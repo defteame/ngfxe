@@ -578,14 +578,28 @@ pub enum Command {
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         folder: Option<FolderHeld>,
     },
-    /// Deletes files from the memory card of a phone that does not run, as a card reader does, all of them or none; a
-    /// running phone's are deleted over its cable ([`Command::DeleteFiles`]). [`Event::MemoryCard`] answers, and the phone's
-    /// files follow. A browser's page changes the card itself ([`Command::ReadCard`]).
+    /// Makes a folder on the memory card of a phone that does not run, as a card reader does, with nothing in it.
+    /// [`Event::MemoryCard`] answers, with the folder's path, and the phone's files follow. A browser's page changes the card
+    /// itself ([`Command::ReadCard`]).
+    CardFolder {
+        /// The phone's key.
+        key: String,
+        /// The card's folder it goes into ([`super::PhoneFolder::held`], on the card).
+        folder: FolderHeld,
+        /// Its name.
+        name: String,
+    },
+    /// Deletes files and folders from the memory card of a phone that does not run, as a card reader does, all of them or
+    /// none; a running phone's files are deleted over its cable ([`Command::DeleteFiles`]). [`Event::MemoryCard`] answers,
+    /// and the phone's files follow. A browser's page changes the card itself ([`Command::ReadCard`]).
     CardDelete {
         /// The phone's key.
         key: String,
         /// The files ([`super::PhoneFile::held`], on the card).
         files: Vec<FileHeld>,
+        /// The folders ([`super::PhoneFolder::held`], on the card), each with all there is in it.
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<FolderHeld>>", optional))]
+        folders: Vec<FolderHeld>,
     },
     /// The memory card of a phone that does not run, as its file, for a browser's page to change as a card reader does, in a
     /// files worker of its own, and put back ([`Command::WriteCard`]): the page's core links no reader of a card's files.

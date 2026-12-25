@@ -726,7 +726,19 @@ key: string,
  * The card's folder ([`super::PhoneFolder::held`], on the card); null or left out: each file goes into its kind's
  * own (pictures into `Images`, sounds into `Sounds`, videos into `Videos`, the rest onto the card's top).
  */
-folder?: FolderHeld | null, } | { "type": "card_delete",
+folder?: FolderHeld | null, } | { "type": "card_folder",
+/**
+ * The phone's key.
+ */
+key: string,
+/**
+ * The card's folder it goes into ([`super::PhoneFolder::held`], on the card).
+ */
+folder: FolderHeld,
+/**
+ * Its name.
+ */
+name: string, } | { "type": "card_delete",
 /**
  * The phone's key.
  */
@@ -734,7 +746,11 @@ key: string,
 /**
  * The files ([`super::PhoneFile::held`], on the card).
  */
-files: Array<FileHeld>, } | { "type": "read_card",
+files: Array<FileHeld>,
+/**
+ * The folders ([`super::PhoneFolder::held`], on the card), each with all there is in it.
+ */
+folders?: Array<FolderHeld>, } | { "type": "read_card",
 /**
  * The phone's key.
  */

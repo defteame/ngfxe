@@ -130,7 +130,7 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         }
         Command::TakeOutCard { key, replace } => Box::pin(media::move_cards(w, &key, None, replace, None)).await,
         Command::SaveCard { key, name } => Box::pin(media::save_card(w, &key, &name)).await,
-        Command::CardAdd { .. } | Command::CardDelete { .. } => {
+        Command::CardAdd { .. } | Command::CardFolder { .. } | Command::CardDelete { .. } => {
             super::failed(w, "Memory card: a browser's page changes the card itself");
         }
         Command::ReadCard { key } => Box::pin(media::read_card(w, &key)).await,

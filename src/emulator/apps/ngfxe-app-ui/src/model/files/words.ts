@@ -41,6 +41,10 @@ export const CARD_ADD_GO = "Switch off and add";
 /** The same where files are deleted from it: said in *Delete…*'s own question. */
 export const CARD_DELETE_WHY = `${CARD_PLACE} The phone is switched off for it, and starts again.`;
 export const CARD_DELETE_GO = "Switch off and delete";
+/** A folder made on it. */
+export const NEW_FOLDER = "New folder…";
+export const CARD_FOLDER_WHY = `${CARD_PLACE} The phone is switched off, the folder is made, and the phone starts again.`;
+export const CARD_FOLDER_GO = "Switch off and create";
 /** Said where files go on a memory card and none is in. */
 export const NO_CARD_TITLE = "Files go onto a memory card, and there is none in the phone";
 export const NO_CARD_WHY = "Put a card in, then add the files again.";
@@ -271,6 +275,12 @@ export function deletedKinds(all: readonly Asked[]): string | null {
   const kinds = all.length <= NAMED ? [] : ofEachKind(all);
   return kinds.length < 2 ? null : `${andList(kinds)}.`;
 }
+
+/** What goes with a folder of the memory card, and that it can still be recovered. */
+export const folderHolds = ({ files }: { files: number }): string =>
+  files === 0
+    ? "There are no files in it."
+    : `${count(files, "file")} in it ${files === 1 ? "goes" : "go"} too. Snapshots taken before keep ${files === 1 ? "it, and it" : "them, and they"} can still be recovered from the memory card.`;
 
 /** What keeps them after: the snapshots, and where they lie. */
 export const deletedKept = (all: readonly Asked[]): string =>

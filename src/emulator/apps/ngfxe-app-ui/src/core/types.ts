@@ -538,12 +538,13 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   insertCard?: (key: string, card: MadeCard, replace: boolean) => Promise<void>;
   takeOutCard?: (key: string, replace: boolean) => Promise<void>;
   saveCard?: (key: string, name: string) => Promise<void>;
-  /** `NgfxeCore.pickCardFiles`, `cardAdd`, `cardDelete`: the files on the memory card of a phone that does not run, changed as a
-   *  card reader changes them. `cardAdd` with no folder puts each where the phones keep its kind, and gives where each
-   *  went, from the card's top (`Images/Lake.jpg`). */
+  /** `NgfxeCore.pickCardFiles`, `cardAdd`, `cardFolder`, `cardDelete`: the files and folders on the memory card of a phone
+   *  that does not run, changed as a card reader changes them. `cardAdd` with no folder puts each where the phones keep its
+   *  kind, and gives where each went, from the card's top (`Images/Lake.jpg`). */
   pickCardFiles?: () => Promise<boolean>;
   cardAdd?: (key: string, folder: PhoneFolder | null, files: readonly File[]) => Promise<readonly string[]>;
-  cardDelete?: (key: string, files: readonly PhoneFile[]) => Promise<void>;
+  cardFolder?: (key: string, into: PhoneFolder, name: string) => Promise<void>;
+  cardDelete?: (key: string, files: readonly PhoneFile[], folders?: readonly PhoneFolder[]) => Promise<void>;
   /** `NgfxeCore.finishWriting`: waits until the running phone has written what it was writing to its memory, so that it
    *  can be switched off; false where it still writes after a minute of its time. */
   finishWriting?: () => Promise<boolean>;

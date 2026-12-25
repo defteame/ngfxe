@@ -77,13 +77,15 @@ export interface CardGiven {
 }
 
 /** A change to a memory card's files, as a card reader makes it: the person's files put into a folder (its names from
- *  the card's top; null: each into its kind's own), or files deleted, each by its folders from the card's top and its
- *  name. */
+ *  the card's top; null: each into its kind's own), a folder made in another (`folder`), or files deleted, each by its
+ *  folders from the card's top and its name, and folders with all there is in them, each by its names from there. */
 export type CardChange =
   | { add: { folder: readonly string[] | null; files: readonly CardGiven[] } }
-  | { delete: readonly { folder: readonly string[]; name: string }[] };
+  | { make: { folder: readonly string[]; name: string } }
+  | { delete: readonly { folder: readonly string[]; name: string }[]; folders?: readonly (readonly string[])[] };
 
-/** A memory card's file as a change left it, and where the files added went: their paths from the card's top. */
+/** A memory card's file as a change left it, and where the files added went, or the folder made is: their
+ *  paths from the card's top. */
 export interface CardChanged {
   card: Blob;
   put: readonly string[];

@@ -720,7 +720,8 @@ impl Core {
             Command::SaveCard { key, name } => self.save_card(&key, &name),
             Command::PickCardFiles => self.pick_card_files(),
             Command::CardAdd { key, folder } => self.card_add(&key, folder.as_ref()),
-            Command::CardDelete { key, files } => self.card_delete(&key, &files),
+            Command::CardFolder { key, folder, name } => self.card_folder(&key, &folder, &name),
+            Command::CardDelete { key, files, folders } => self.card_delete(&key, &files, &folders),
             Command::ReadCard { .. } | Command::WriteCard { .. } => {
                 self.failed("Memory card: the desktop's core changes a card itself");
             }

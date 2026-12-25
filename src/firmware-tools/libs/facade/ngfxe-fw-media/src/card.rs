@@ -305,6 +305,24 @@ pub fn delete(image: &mut Image, folder: &[String], name: &str) -> Result<(), No
     change(image, |v| v.delete(folder, name))
 }
 
+/// Makes a folder `name` in `folder` of the card `image` (its names from the top), with nothing in it, at `now`, as a card
+/// reader makes one.
+///
+/// # Errors
+/// [`NotChanged`]; the card is as it was.
+pub fn add_folder(image: &mut Image, folder: &[String], name: &str, now: PhoneTime) -> Result<(), NotChanged> {
+    change(image, |v| v.add_folder(folder, name, dos(now)))
+}
+
+/// Deletes the folder `folder` (its names from the top) and all there is in it from the card `image`, as a card reader deletes
+/// one.
+///
+/// # Errors
+/// [`NotChanged`]; the card is as it was.
+pub fn delete_folder(image: &mut Image, folder: &[String]) -> Result<(), NotChanged> {
+    change(image, |v| v.delete_folder(folder))
+}
+
 /// Makes the change `edit` gives on the card's volume.
 fn change(
     image: &mut Image,

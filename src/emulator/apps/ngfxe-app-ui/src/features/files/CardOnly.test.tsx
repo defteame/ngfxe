@@ -517,7 +517,10 @@ describe("All files of a phone with drives", () => {
       });
       const row = rows().find((r) => r.getAttribute("data-folder") === name);
       if (row === undefined) throw new Error(`no ${name}`);
-      await user.click(within(row).getByRole("button"));
+      // the row, not its Delete… beside it
+      const open = within(row).getAllByRole("button")[0];
+      if (open === undefined) throw new Error(`${name} doesn't open`);
+      await user.click(open);
     }
   };
 

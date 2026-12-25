@@ -87,8 +87,8 @@
 //   import, drop  --folder (an ngfxe phone folder) by the folder picker, or dropped: kept, powered on
 //   card-content  (--shots DIR, --card-files PICTURE,TONE,APP,TEXT, --devices desktop,iphone; --die: a 7610's or a
 //            6600's) Phone content of a phone that takes files on its card alone: four files added from the kinds, each in
-//            its folder and in the phone's own File manager, two deleted in one switching off, none taken without a card
-//            (`./card-content.mjs`)
+//            its folder and in the phone's own File manager, two deleted in one switching off, a folder made, filled and
+//            deleted, none taken without a card (`./card-content.mjs`)
 //   tiku-home  --die a 6230 die (its final.nand beside it) brought in on Home: at `?flag.models.early=on` its two
 //            files picked, its folder picked and its folder dropped, each on a fresh page (the family's module loads,
 //            the image is listed as the 6230's); without the flag its two files picked (left out as the 6230's flash

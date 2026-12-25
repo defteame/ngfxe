@@ -11,7 +11,7 @@ import { Empty } from "@ngfxe/ui-kit/components/empty";
 import { Callout, Spinner } from "@ngfxe/ui-kit/components/form";
 
 import { bare, driveAt } from "../../model/files/drives";
-import { listOf } from "../../model/files/listing";
+import { listOf, type FolderRow } from "../../model/files/listing";
 import { memoryFree, onCard } from "../../model/files/memoryCard";
 import { partsOf, talkAt } from "../../model/files/personal";
 import {
@@ -27,6 +27,7 @@ import { sentence } from "../../shared/lib/text";
 import { faceOf } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { DeleteAsk } from "./DeleteAsk";
+import { DeleteFolder } from "./DeleteFolder";
 import { FileList } from "./FileList";
 import { FilePreview } from "./FilePreview";
 import { FilesHead } from "./FilesHead";
@@ -139,6 +140,7 @@ function Notes({ f }: { f: Files }) {
 
 export function FilesBrowser({ f }: { f: Files }) {
   const [shown, setShown] = useState<string | null>(null);
+  const [folder, setFolder] = useState<FolderRow | null>(null);
   const doing = useApp((s) => s.cardDoing);
   const { place } = f;
   const box = useRef<HTMLDivElement>(null);
@@ -183,6 +185,7 @@ export function FilesBrowser({ f }: { f: Files }) {
           onOpen={(x) => {
             setShown(x.id);
           }}
+          onDeleteFolder={setFolder}
         />
       )}
       {/* under a list, where the phone's own files would follow: a card's stay in sight on a small screen */}
@@ -203,6 +206,13 @@ export function FilesBrowser({ f }: { f: Files }) {
           const row = box.current?.querySelector<HTMLElement>(`li[data-file="${CSS.escape(id)}"] [data-row]`);
           row?.focus({ preventScroll: true });
           return row != null;
+        }}
+      />
+      <DeleteFolder
+        f={f}
+        folder={folder}
+        onClose={() => {
+          setFolder(null);
         }}
       />
       <FilePreview f={f} files={previewed} shown={shown} onShow={setShown} />

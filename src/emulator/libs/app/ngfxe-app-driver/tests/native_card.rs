@@ -5,7 +5,8 @@
 //!
 //! - *Add files…* into a folder of the card (`pick_card_files`, then `card_add`): the files the host's dialog gave go on the
 //!   card's file as a card reader puts them, beside a file of the same name one with a number; with no folder named each goes
-//!   into its kind's own; `card_delete` takes one off again; each answered with `memory_card`;
+//!   into its kind's own; `card_folder` makes a folder and `card_delete` takes files and folders off again; each answered
+//!   with `memory_card`;
 //! - *Export phone instance* of the phone with that card in its slot, one taken out and a snapshot: the zip holds them as
 //!   the folder keeps them, the one taken out and the snapshot only with the history;
 //! - the zip taken in by another core (dropped on its window), and by the import rule a browser's page takes a zip in by
@@ -261,6 +262,16 @@ fn files_go_on_the_card_and_come_off_it_with_the_phone_off() {
             "/Sounds/Song.mp3",
             "/Videos/Clip.3gp"
         ],
+        "{test}"
+    );
+    // a folder made in another, then that one deleted with all in it
+    let made = json!({ "type": "card_folder", "key": key, "folder": folder, "name": "New ones" });
+    assert_eq!(app.card(made, key)["put"], json!(["Music files/New ones"]), "{test}");
+    let whole = json!({ "type": "card_delete", "key": key, "files": [], "folders": [folder] });
+    assert_eq!(app.card(whole, key)["done"], true);
+    assert_eq!(
+        paths_of(&std::fs::read(&file).unwrap()),
+        ["/Sounds/Song.mp3", "/Videos/Clip.3gp"],
         "{test}"
     );
     // a file that is no longer there: refused in words, the card as it was

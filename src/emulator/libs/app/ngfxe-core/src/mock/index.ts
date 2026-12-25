@@ -665,6 +665,10 @@ export class MockCore implements NgfxeCore {
     return true;
   }
 
+  async cardFolder(): Promise<void> {
+    await this.insertCard();
+  }
+
   async cardDelete(): Promise<void> {
     await this.insertCard();
   }

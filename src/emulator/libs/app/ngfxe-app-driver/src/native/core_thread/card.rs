@@ -4,12 +4,12 @@
 //! taken out), taken out, and saved as a raw image. The phone's folder keeps both cards
 //! (`ngfxe_app_shell::native::folders::PhoneDir::move_cards`), by the rule both hosts have
 //! (`ngfxe_app_model::folder::card_steps`). A card is read and made off the core's thread. The files on the card in the slot
-//! change as a card reader changes them, the phone switched off: files put into one of its folders, files deleted
-//! (`ngfxe_app_files::card`).
+//! change as a card reader changes them, the phone switched off: files put into one of its folders, a folder made, files
+//! and folders deleted (`ngfxe_app_files::card`).
 
 use std::path::PathBuf;
 
-use ngfxe_app_files::card::{Image, add_files, delete_files};
+use ngfxe_app_files::card::{Image, add_files, add_folder, delete_files, delete_folders};
 use ngfxe_app_files::native::card::{from_files, from_image, given, now};
 use ngfxe_app_model::files::{FileHeld, FolderHeld};
 use ngfxe_app_model::folder::{CardFrom, NO_CARD, card_steps};
@@ -175,14 +175,29 @@ impl Core {
         });
     }
 
-    /// `files` deleted from the card of the phone `key`, which does not run (`Command::CardDelete`).
-    pub(super) fn card_delete(&mut self, key: &str, files: &[FileHeld]) {
+    /// A folder `name` made in `folder` of the card of the phone `key`, which does not run (`Command::CardFolder`).
+    pub(super) fn card_folder(&mut self, key: &str, folder: &FolderHeld, name: &str) {
+        if !folder.card {
+            self.failed("Memory card: that folder is not on it");
+            return;
+        }
+        self.change_card(key, |image| Ok(vec![add_folder(image, &folder.path, name, now()?)?]));
+    }
+
+    /// `files`, and `folders` with all there is in them, deleted from the card of the phone `key`, which does not run
+    /// (`Command::CardDelete`).
+    pub(super) fn card_delete(&mut self, key: &str, files: &[FileHeld], folders: &[FolderHeld]) {
         let named: Vec<(Vec<String>, String)> = files
             .iter()
             .filter(|f| f.card)
             .map(|f| (f.folder.clone(), f.name.clone()))
             .collect();
-        self.change_card(key, |image| delete_files(image, &named).map(|()| Vec::new()));
+        let folders: Vec<Vec<String>> = folders.iter().filter(|f| f.card).map(|f| f.path.clone()).collect();
+        self.change_card(key, |image| {
+            delete_files(image, &named)?;
+            delete_folders(image, &folders)?;
+            Ok(Vec::new())
+        });
     }
 
     /// The card in the slot of the phone `key`, which does not run, changed by `change` (the paths it put on the card) and

@@ -824,6 +824,22 @@ describe("the client", () => {
     expect(await stopped).toBe(true);
   });
 
+  it("has a folder made on a memory card, and one deleted with what is in it", async () => {
+    const { core, fake } = await started();
+    const held = { path: ["Holiday"], words: "Memory card › Holiday", card: true };
+    const folder = { folder: ["Memory card", "Holiday"], held };
+    const made = core.cardFolder("phone:a", folder, "Day 1");
+    const make = await fake.next("card_folder");
+    expect(make.command).toEqual({ type: "card_folder", key: "phone:a", folder: held, name: "Day 1" });
+    fake.answer(make, { type: "memory_card", key: "phone:a", done: true, put: ["Holiday/Day 1"] });
+    await made;
+    const gone = core.cardDelete("phone:a", [], [folder]);
+    const del = await fake.next("card_delete");
+    expect(del.command).toEqual({ type: "card_delete", key: "phone:a", files: [], folders: [held] });
+    fake.answer(del, { type: "memory_card", key: "phone:a", done: true });
+    await gone;
+  });
+
   it("puts what the host's dialog gave onto a memory card, and says where it went", async () => {
     const { fake, core } = await started();
     const picked = core.pickCardFiles();

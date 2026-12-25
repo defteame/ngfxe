@@ -794,6 +794,11 @@ export interface FilesSlice {
    *  cable, a stopped phone's on its memory card as a card reader deletes them; so too those of a running phone that takes
    *  files on its card alone, switched off and on again once for all of them. */
   deleteFiles(files: readonly Listed[], key?: string): Promise<void>;
+  /** Makes a folder `name` in the folder `into` of the memory card of the phone `key` (`""`, the default: the running phone's,
+   *  switched off and on again for it), the person asked. */
+  makeFolder(into: PhoneFolder, name: string, key?: string): Promise<void>;
+  /** Deletes the folder of that card with all there is in it, in the same way. */
+  deleteFolder(folder: PhoneFolder, key?: string): Promise<void>;
   /** Adds files to the running phone through its install queue, into a folder of its Gallery or (none) each where the phone
    *  keeps its kind: those given, or those picked in the host's own dialog. On a phone that takes files on its memory card
    *  alone, there (`addToCard`). */

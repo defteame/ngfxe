@@ -62,7 +62,12 @@ fn page_json(c: &Command) -> serde_json::Value {
         Command::SaveCard { key, name } => json!({"type": "save_card", "key": key, "name": name}),
         Command::PickCardFiles => json!({"type": "pick_card_files"}),
         Command::CardAdd { key, folder } => json!({"type": "card_add", "key": key, "folder": folder}),
-        Command::CardDelete { key, files } => json!({"type": "card_delete", "key": key, "files": files}),
+        Command::CardFolder { key, folder, name } => {
+            json!({"type": "card_folder", "key": key, "folder": folder, "name": name})
+        }
+        Command::CardDelete { key, files, folders } => {
+            json!({"type": "card_delete", "key": key, "files": files, "folders": folders})
+        }
         Command::ReadCard { key } => json!({"type": "read_card", "key": key}),
         Command::WriteCard { key, digest } => json!({"type": "write_card", "key": key, "digest": digest}),
         Command::Open {
@@ -593,6 +598,16 @@ fn folder() -> FolderHeld {
     }
 }
 
+/// A folder of a phone's memory card, `path` its names from the card's top.
+fn card_folder(path: &[&str]) -> FolderHeld {
+    FolderHeld {
+        id: None,
+        path: path.iter().map(|p| (*p).to_owned()).collect(),
+        words: format!("Memory card › {}", path.join(" › ")),
+        card: true,
+    }
+}
+
 /// A phone's personal data of invented people.
 fn personal() -> PersonalData {
     use ngfxe_media::personal::{Bitmap, Contact, Keeper, Personal, TextMessage, When};
@@ -725,16 +740,16 @@ fn every_command() -> Vec<Command> {
         Command::PickCardFiles,
         Command::CardAdd {
             key: "phone:a".into(),
-            folder: Some(FolderHeld {
-                id: None,
-                path: vec!["Music files".into()],
-                words: "Memory card › Music files".into(),
-                card: true,
-            }),
+            folder: Some(card_folder(&["Music files"])),
         },
         Command::CardAdd {
             key: "phone:a".into(),
             folder: None,
+        },
+        Command::CardFolder {
+            key: "phone:a".into(),
+            folder: card_folder(&["Music files"]),
+            name: "New ones".into(),
         },
         Command::CardDelete {
             key: "phone:a".into(),
@@ -744,6 +759,7 @@ fn every_command() -> Vec<Command> {
                 card: true,
                 ..held()
             }],
+            folders: vec![card_folder(&["Music files", "New ones"])],
         },
         Command::ReadCard { key: "phone:a".into() },
         Command::WriteCard {
@@ -1230,6 +1246,7 @@ fn every_command() -> Vec<Command> {
             | Command::SaveCard { .. }
             | Command::PickCardFiles
             | Command::CardAdd { .. }
+            | Command::CardFolder { .. }
             | Command::CardDelete { .. }
             | Command::ReadCard { .. }
             | Command::WriteCard { .. }
@@ -2000,12 +2017,7 @@ fn events_write_the_json_a_page_reads() {
         },
         Event::FinishedWriting { still: true },
         Event::CardFiles {
-            folder: Some(FolderHeld {
-                id: None,
-                path: vec!["Music files".into()],
-                words: "Memory card › Music files".into(),
-                card: true,
-            }),
+            folder: Some(card_folder(&["Music files"])),
         },
         Event::CardFiles { folder: None },
         Event::CardRead {

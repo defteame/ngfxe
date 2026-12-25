@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A volume changed in place, as a card reader changes it, and read back by the reader: files added beside those there,
-//! folders made and grown, short names that would clash, files deleted, a full volume, a FAT12 volume and one whose bytes
-//! end early.
+//! folders made and grown, short names that would clash, files deleted, a folder made empty and one deleted with all in it, a
+//! full volume, a FAT12 volume and one whose bytes end early.
 
 use ngfxe_fmt_fat::{Dos, EditError, Format, Limits, New, SECTOR, Volume, Write, attr, make};
 
@@ -357,6 +357,81 @@ fn a_file_deleted_leaves_its_neighbours_and_frees_its_clusters_in_both_tables() 
         v.delete(&s(&["Nowhere"]), "c.mp3"),
         Err(EditError::NoFolder("Nowhere".to_string()))
     );
+}
+
+#[test]
+fn a_folder_is_made_with_nothing_in_it_and_deleted_with_all_there_is_in_it() {
+    let mut bytes = volume(62_720, &[]);
+    let v = Volume::open(&bytes).unwrap();
+    let (none, _) = v.space();
+    for (folder, name) in [(&[][..], "Holiday"), (&["Holiday"][..], "Day one, by the sea")] {
+        let v = Volume::open(&bytes).unwrap();
+        let w = v.add_folder(&s(folder), name, LATER).unwrap();
+        apply(&mut bytes, &w);
+    }
+    assert_eq!(names(&bytes), s(&["Holiday", "Holiday/Day one, by the sea"]));
+    let v = Volume::open(&bytes).unwrap();
+    assert_eq!(v.space().0, none + 2 * 2048, "a cluster each");
+    // a name taken, by a folder or a file, whatever its case, and one no entry holds
+    let there = |n: &str| Err(EditError::There(n.to_string()));
+    assert_eq!(v.add_folder(&[], "HOLIDAY", LATER), there("HOLIDAY"));
+    assert_eq!(v.add_folder(&[], "a/b", LATER), Err(EditError::Name("a/b".to_string())));
+
+    // files in both, enough in the inner one for a second cluster of entries, and one beside them
+    let beach = noise(5000, 9);
+    let deep = s(&["Holiday", "Day one, by the sea"]);
+    let mut put = |folder: &[String], name: &str, data: &[u8]| {
+        let w = Volume::open(&bytes).unwrap().add(folder, name, data, LATER).unwrap();
+        apply(&mut bytes, &w);
+    };
+    put(&deep[..1], "Beach.jpg", &beach);
+    (0..40).for_each(|n| put(&deep, &format!("A picture of day one {n}.jpg"), &beach[..n * 100]));
+    put(&[], "Holidays.txt", b"stays");
+    let v = Volume::open(&bytes).unwrap();
+    assert_eq!(v.add_folder(&[], "Holidays.txt", LATER), there("Holidays.txt"));
+
+    let w = v.delete_folder(&deep[..1]).unwrap();
+    apply(&mut bytes, &w);
+    assert_eq!(names(&bytes), s(&["Holidays.txt"]));
+    assert_eq!(read(&bytes, "Holidays.txt"), b"stays");
+    let v = Volume::open(&bytes).unwrap();
+    assert_eq!(v.space().0, none + 2048, "every cluster of it is free");
+    let t = v.table();
+    let len = t.len();
+    assert_eq!(bytes[t.clone()], bytes[t.end..t.end + len]);
+
+    // what is no folder there, and the top
+    let no = |n: &str| Err(EditError::NoFolder(n.to_string()));
+    assert_eq!(v.delete_folder(&s(&["Holiday"])), no("Holiday"));
+    assert_eq!(v.delete_folder(&s(&["Holidays.txt"])), no("Holidays.txt"));
+    assert_eq!(v.delete_folder(&[]), no(""));
+}
+
+#[test]
+fn a_damaged_folder_that_leads_back_to_one_over_it_takes_only_itself_with_it() {
+    let mut bytes = volume(62_720, &[]);
+    for (folder, name) in [
+        (&[][..], "Outer"),
+        (&["Outer"][..], "Inner"),
+        (&["Outer", "Inner"][..], "Back"),
+    ] {
+        let w = Volume::open(&bytes).unwrap();
+        let w = w.add_folder(&s(folder), name, LATER).unwrap();
+        apply(&mut bytes, &w);
+    }
+    let w = Volume::open(&bytes).unwrap();
+    let w = w.add(&s(&["Outer"]), "keep.txt", b"kept", LATER).unwrap();
+    apply(&mut bytes, &w);
+    let v = Volume::open(&bytes).unwrap();
+    let at = |name: &str| v.files(&all()).into_iter().find(|f| f.name == name).unwrap().at;
+    let (outer, back) = (at("Outer"), at("Back"));
+    let cluster = [bytes[outer + 26], bytes[outer + 27]];
+    bytes[back + 26..back + 28].copy_from_slice(&cluster);
+    let v = Volume::open(&bytes).unwrap();
+    let w = v.delete_folder(&s(&["Outer", "Inner"])).unwrap();
+    apply(&mut bytes, &w);
+    assert_eq!(names(&bytes), s(&["Outer", "Outer/keep.txt"]));
+    assert_eq!(read(&bytes, "Outer/keep.txt"), b"kept");
 }
 
 #[test]

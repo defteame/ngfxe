@@ -155,6 +155,13 @@ export interface Files {
   deletable: (file: Listed) => boolean;
   asked: readonly Listed[] | null;
   askDelete: (files: readonly Listed[] | null) => void;
+  /** A folder shown as what a change of the card names it by, where it can be deleted: one of the memory card's that takes
+   *  files (none of a phone's own system folders on it); null for any other. */
+  folderHeld: (folder: FolderRow) => PhoneFolder | null;
+  /** The folder shown, where a folder can be made in it: one of the memory card's; null elsewhere. */
+  makes: PhoneFolder | null;
+  /** The names in the folder shown, whatever a search leaves of them. */
+  taken: readonly string[];
   /** *Add files…* stands here: the phone runs, and takes files, or the folder shown is on its memory card, or every file
    *  goes there. */
   adds: boolean;
@@ -310,11 +317,15 @@ export function useFiles(phone: string): Files {
   );
   // everything there, whatever is left out of it
   const whole = useMemo(() => listAt(everyHere, place, null, folders).within, [everyHere, folders, at]); // eslint-disable-line react-hooks/exhaustive-deps -- `at` is the place
+  const names = useMemo(() => {
+    const at = listAt(tree, place, null, folders);
+    return place.at === "folder" ? [...at.folders, ...at.files].map((x) => x.name ?? "") : [];
+  }, [tree, folders, at]); // eslint-disable-line react-hooks/exhaustive-deps -- `at` is the place
   const ready = read;
   const chosen = useMemo(() => stillThere(here.chosen, listing.files), [here.chosen, listing]);
 
   const [asked, askDelete] = useState<readonly Listed[] | null>(null);
-  const { pictures, readPersonal, deleteFiles, cardAdd, cardDelete } = useCore();
+  const { pictures, readPersonal, deleteFiles, cardAdd, cardFolder, cardDelete } = useCore();
   const installs = useApp(runningInstalls);
   const thumbs = useMemo(
     () => new Thumbs({ bytes: (f) => store.getState().fileBytes(phone, f.id), decoder: pictures?.decode ?? null }),
@@ -415,6 +426,12 @@ export function useFiles(phone: string): Files {
         : onItsCard(x) && cardDelete !== undefined,
     asked,
     askDelete,
+    folderHeld: (folder) => {
+      const held = read ? takesFiles(folderAt(folders, { at: "folder", path: folder.path })) : null;
+      return held?.held.card === true && held.held.path.length > 0 && cardDelete !== undefined ? held : null;
+    },
+    makes: shown?.held.card === true && cardFolder !== undefined ? shown : null,
+    taken: names,
     adds:
       (takes && addsAt(place, into)) || into?.held.card === true || (byCard && cardAdd !== undefined && !onOwnDrive),
     into,

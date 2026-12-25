@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-// The browser's head. At the kinds: *Add files…* of a running phone, *Export all content…* and Refresh. In a kind, a folder, a
-// list of personal data, a conversation or the templates: the way back, its name, *Add files…* where files go in, and Refresh;
-// under them the list's tools (`./ListTools.tsx`). When what is shown was last read stands in Refresh's tooltip.
+// The browser's head. At the kinds: *Add files…* of a running phone, *Export all content…* and Refresh. In a kind, a
+// folder, a list of personal data, a conversation or the templates: the way back, its name, *Add files…* where files go
+// in, and Refresh; under them, in a folder of a memory card, *Add files…* and *New folder…*, then the list's tools
+// (`./ListTools.tsx`). When what is shown was last read stands in Refresh's tooltip.
 
 import { ChevronLeftIcon, FolderDownIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
@@ -19,6 +20,7 @@ import { EXPORT_ALL, lastReadWords, listedWords } from "../../model/files/words"
 import { useAppStore } from "../../store/context";
 import { AddFiles } from "./AddFiles";
 import { ListTools } from "./ListTools";
+import { NewFolder } from "./NewFolder";
 import { readsFor, type Files } from "./useFiles";
 import { ViewMenu } from "./ViewMenu";
 
@@ -152,7 +154,7 @@ export function FilesHead({ f }: { f: Files }) {
           </span>
         ) : null}
         <span className="ml-auto flex shrink-0 items-center gap-1 pl-1 @max-[19.5rem]:gap-0">
-          {f.adds ? (
+          {f.adds && f.makes === null ? (
             <span className={cn("flex", WORDS)}>
               <AddFiles f={f} />
             </span>
@@ -166,6 +168,12 @@ export function FilesHead({ f }: { f: Files }) {
         <p className="text-note wrap-break-word text-muted-foreground" data-files-over="">
           {over}
         </p>
+      )}
+      {f.makes === null ? null : (
+        <div className="flex flex-wrap gap-2" data-card-folder-tools="">
+          <AddFiles f={f} />
+          <NewFolder f={f} into={f.makes} />
+        </div>
       )}
       {number === "" ? null : <p className="text-note text-muted-foreground tabular-nums">{number}</p>}
       {f.tools ? <ListTools f={f} /> : null}

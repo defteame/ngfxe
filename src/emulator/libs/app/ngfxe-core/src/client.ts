@@ -801,16 +801,30 @@ export class Client implements NgfxeCore {
     return changed.put;
   }
 
-  async cardDelete(key: string, files: readonly PhoneFile[]): Promise<void> {
-    const held = files.flatMap((f) => (f.held === undefined ? [] : [f.held]));
+  async cardFolder(key: string, folder: PhoneFolder, name: string): Promise<void> {
     const host = this.phoneFiles;
     if (host.changeCard === undefined) {
-      await this.cardMoved({ type: "card_delete", key, files: held });
+      await this.cardMoved({ type: "card_folder", key, folder: folder.held, name });
+      return;
+    }
+    const read = await this.readCard(key);
+    const changed = await cardSaid(host.changeCard(read.card, { make: { folder: folder.held.path, name } }));
+    await this.cardMoved({ type: "write_card", key, digest: read.digest }, new File([changed.card], "card"));
+  }
+
+  async cardDelete(key: string, files: readonly PhoneFile[], folders: readonly PhoneFolder[] = []): Promise<void> {
+    const held = files.flatMap((f) => (f.held === undefined ? [] : [f.held]));
+    const whole = folders.map((f) => f.held);
+    const host = this.phoneFiles;
+    if (host.changeCard === undefined) {
+      const beside = whole.length === 0 ? {} : { folders: whole };
+      await this.cardMoved({ type: "card_delete", key, files: held, ...beside });
       return;
     }
     const gone = held.filter((h) => h.card === true).map((h) => ({ folder: h.folder, name: h.name }));
+    const paths = whole.filter((h) => h.card === true).map((h) => h.path);
     const read = await this.readCard(key);
-    const changed = await cardSaid(host.changeCard(read.card, { delete: gone }));
+    const changed = await cardSaid(host.changeCard(read.card, { delete: gone, folders: paths }));
     await this.cardMoved({ type: "write_card", key, digest: read.digest }, new File([changed.card], "card"));
   }
 
