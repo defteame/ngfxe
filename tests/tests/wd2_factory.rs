@@ -107,9 +107,9 @@ const FACTORY_STATE_DIE: &str = "78219971a2a4bbc4ec5f3bb72f29f2a9993eef99ddf75d3
 /// power-off) by their steps, then the phone off and the power chip's reason \[C:run: behaviour 43\].
 const FIRST_BOOT: (u64, u64, [u64; 2], u64, &str) = (
     100_666_323,
-    364_198,
+    364_185,
     [5_600_194_560, 5_700_133_888],
-    5_721_275_673,
+    5_721_275_672,
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
 );
 /// The next boot's budget: past S60's start to its first question, the time, which stands from about 500 M \[C:run\].
@@ -120,7 +120,7 @@ const NEXT_TICKS: u64 = 1_000_000_000;
 const NEXT_ESTART: u64 = 110_000_000;
 /// The next boot's questions of the start-up reason, all past EStart's point: the first the start's later read, which
 /// finds the phone's own 100, so no restore of factory settings follows, and how many in all \[C:run: behaviour 43\].
-const NEXT_REASONS: (u64, usize) = (133_092_746, 6);
+const NEXT_REASONS: (u64, usize) = (133_087_915, 6);
 /// The start-up note's screen, "Phone start-up failed. Contact the retailer.", by its digest (`tests/src/wd2.rs`'s
 /// `SCREEN_SHA256`).
 const START_UP_NOTE: &str = ngfxe_tests::wd2::SCREEN_SHA256;
@@ -145,7 +145,7 @@ const FACTORY_STATE_6600: (u64, &str) = (
 /// Its first boot: the step the kernel side asked the start-up reason, the bytes the phone wrote on its C: drive, the
 /// steps of the read-back of its own reason and of the power-off's answer, and the phone off \[C:run: behaviour 43\].
 const FIRST_BOOT_6600: (u64, u64, [u64; 2], u64) =
-    (106_178_475, 477_391, [5_600_195_328, 5_700_134_400], 5_719_625_686);
+    (106_178_475, 476_943, [5_600_195_328, 5_700_134_400], 5_719_625_688);
 /// Its C: drive in the boot slot: from the first whole block past the variant's extension ROM to the second die's end.
 const C_DRIVE_6600: std::ops::Range<usize> = 0x0094_0000..0x0100_0000;
 

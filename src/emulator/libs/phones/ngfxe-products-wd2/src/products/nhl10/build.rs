@@ -120,7 +120,7 @@ pub static V5_53_0: Build = Build {
     }],
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("56e666547a82334d7caefec0cfcad8e6740baf547b074f34ed02365dbebae0bc"),
+        die: Some("34658af67cbdcb0b601bb60f23cae593d4667f3f1fc0c5953263cb2f959b8ab3"),
         bare_die: None,
     },
     ev: Ev::c(BUILD),
