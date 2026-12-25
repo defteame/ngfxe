@@ -3855,7 +3855,7 @@ export type KeyEdge = "left" | "right" | "top";
  * What a key is for, apart from its name (the board's key set's `ngfxe_desc::KeyFunction`, as data): what the phone's
  * commands find a key by.
  */
-export type KeyFunction = "power" | "hook" | "charger" | "headset" | "sim_out";
+export type KeyFunction = "power" | "hook" | "charger" | "headset" | "usb_cable" | "sim_out";
 
 /**
  * Over or under the navigation key's middle.

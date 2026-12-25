@@ -727,7 +727,7 @@ mod tests {
 
     /// The face the windows show is the catalogue's (the one face `ngfxe skin check` and `xtask skins check` fit a
     /// package to): the screen of the catalogue's face of the board, its keypad's keys in order and their kinds (the
-    /// plugs: the charger, a headset, the SIM out). That the card is the machine's, and the plugs the ones the
+    /// plugs: the charger, a headset, a USB cable, the SIM out). That the card is the machine's, and the plugs the ones the
     /// session's scripts press, is tested elsewhere (`tests/tests/app_shell_card.rs`: the shell links no machine).
     #[test]
     fn the_catalogues_board_face_is_the_nodes() {
@@ -767,6 +767,7 @@ mod tests {
                 (KeyFunction::Hook, "hook"),
                 (KeyFunction::Charger, "charger"),
                 (KeyFunction::Headset, "headset"),
+                (KeyFunction::UsbCable, "usb"),
                 (KeyFunction::SimOut, "simout"),
             ] {
                 assert_eq!(face.key_with(function), face.key(name), "{}: {name}", b.id);

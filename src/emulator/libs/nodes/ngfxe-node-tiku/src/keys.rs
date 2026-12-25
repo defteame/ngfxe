@@ -103,6 +103,12 @@ pub(crate) fn keys(n: &ResolvedNode) -> Result<Vec<(u16, KeyLine)>, NodeRefusal>
                         ),
                     ));
                 }
+                KeyWire::UsbCable => {
+                    return Err(refuse(
+                        key,
+                        String::from("is a USB cable, and the node has no USB controller"),
+                    ));
+                }
                 KeyWire::Line { port, bit } if port <= 1 && bit <= 7 => KeyLine::Line { port, bit },
                 KeyWire::Line { port, bit } => {
                     return Err(refuse(

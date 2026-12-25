@@ -55,6 +55,8 @@ pub enum KeyFunction {
     Charger,
     /// A headset's plug.
     Headset,
+    /// The plug of a USB cable.
+    UsbCable,
     /// The SIM card out of its holder.
     SimOut,
 }
@@ -68,6 +70,7 @@ impl KeyFunction {
             KeyFunction::Hook => "headset button",
             KeyFunction::Charger => "charger connector",
             KeyFunction::Headset => "headset connector",
+            KeyFunction::UsbCable => "USB connector",
             KeyFunction::SimOut => "SIM holder",
         }
     }

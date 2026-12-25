@@ -153,6 +153,7 @@ pub(crate) fn part_models(node: &Node) -> Vec<(&'static str, &'static str, &'sta
                 PartRef::Bluetooth(x) => out.push(("Bluetooth chip", x.name, &x.model)),
                 PartRef::CurrentGauge(x) => out.push(("current gauge", x.name, &x.model)),
                 PartRef::UsbTransceiver(x) => out.push(("USB transceiver", x.name, &x.model)),
+                PartRef::UsbController(x) => out.push(("USB controller", x.name, &x.model)),
                 PartRef::Amplifier(x) => out.push(("loudspeaker amplifier", x.name, &x.model)),
                 PartRef::Mem(_)
                 | PartRef::CameraModule(_)

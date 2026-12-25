@@ -24,7 +24,7 @@ pub use display::{CellSize, GlassColours, GlassDetail, GlassGrain, GlassLook, Gl
 pub use eeprom::EepromPart;
 pub use mem::{JedecId, MemPackage, NorDie, NorGeometry, NorRegion, NorTiming, RamDie, RamKind};
 pub use nand::{NandKind, NandPart};
-pub use peripheral::{BluetoothPart, CompassPart, FmPart, IrPart, UsbTransceiverPart};
+pub use peripheral::{BluetoothPart, CompassPart, FmPart, IrPart, UsbControllerPart, UsbTransceiverPart};
 pub use power::{BatteryPack, ChargerPart, CurrentGaugePart, MmcInterfacePart};
 pub use rf::RfPart;
 pub use role::Role;
@@ -83,6 +83,8 @@ pub enum PartRef {
     MmcInterface(&'static MmcInterfacePart),
     /// A USB transceiver.
     UsbTransceiver(&'static UsbTransceiverPart),
+    /// A USB device controller.
+    UsbController(&'static UsbControllerPart),
     /// A loudspeaker amplifier.
     Amplifier(&'static AmplifierPart),
 }
@@ -301,6 +303,10 @@ impl DigestRecord for PartRef {
             }
             PartRef::UsbTransceiver(p) => {
                 w.variant("usb-transceiver");
+                p.entries(w);
+            }
+            PartRef::UsbController(p) => {
+                w.variant("usb-controller");
                 p.entries(w);
             }
             PartRef::Amplifier(p) => {

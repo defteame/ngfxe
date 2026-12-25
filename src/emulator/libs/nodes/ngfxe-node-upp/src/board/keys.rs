@@ -48,6 +48,15 @@ pub(super) fn keys(board: &'static Board, node: &'static Node) -> Result<Vec<(u1
                         ),
                     ));
                 }
+                KeyWire::UsbCable => {
+                    return Err(missing(
+                        "the keys",
+                        format!(
+                            "key '{}' is a USB cable, and the UPP node has no USB controller",
+                            name(key)
+                        ),
+                    ));
+                }
                 KeyWire::Line { port, bit } if port < 2 && bit < 8 => KeyLine::Line { port, bit },
                 KeyWire::Line { port, bit } => {
                     return Err(missing(

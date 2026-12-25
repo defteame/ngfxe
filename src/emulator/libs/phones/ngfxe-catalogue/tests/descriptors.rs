@@ -49,7 +49,9 @@ use ngfxe_desc::{
     NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, PackageRule, PanelPart, Part, PartRef, Product, RamDie,
     RfPart, SiliconRev, SocFacts, Tag, Variant,
 };
-use ngfxe_desc::{AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, MmcInterfacePart, UsbTransceiverPart};
+use ngfxe_desc::{
+    AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, MmcInterfacePart, UsbControllerPart, UsbTransceiverPart,
+};
 
 #[derive(Default)]
 struct Walker {
@@ -1029,6 +1031,21 @@ impl Walker {
                     self.fact(&format!("{what}.cbus.device"), device);
                     self.fact(&format!("{what}.cbus.interrupt"), interrupt);
                 }
+                Wd2Point::FlashUsb {
+                    base,
+                    interrupt,
+                    reset,
+                    suspend,
+                    wakeup,
+                    vbus,
+                } => {
+                    self.fact(&format!("{what}.flash_usb.base"), base);
+                    self.fact(&format!("{what}.flash_usb.interrupt"), interrupt);
+                    self.fact(&format!("{what}.flash_usb.reset"), reset);
+                    self.fact(&format!("{what}.flash_usb.suspend"), suspend);
+                    self.fact(&format!("{what}.flash_usb.wakeup"), wakeup);
+                    self.fact(&format!("{what}.flash_usb.vbus"), vbus);
+                }
                 Wd2Point::Pins { carries: _, pins } => self.fact(&format!("{what}.pins"), pins),
             },
             Attach::Tiku(point) => match point {
@@ -1081,6 +1098,16 @@ impl Walker {
                 RapPoint::MemNor | RapPoint::MemDram | RapPoint::MemNand | RapPoint::Card | RapPoint::Vissi => {}
             },
         }
+    }
+
+    fn usb_controller(&mut self, what: &str, x: &UsbControllerPart) {
+        let UsbControllerPart {
+            name: _,
+            nokia_code,
+            model,
+        } = x;
+        self.fact(&format!("{what}.usb_controller.nokia_code"), nokia_code);
+        self.fact(&format!("{what}.usb_controller.model"), model);
     }
 
     fn part_ref(&mut self, what: &str, p: &PartRef) {
@@ -1319,6 +1346,7 @@ impl Walker {
                 self.fact(&format!("{what}.usb_transceiver.nokia_code"), nokia_code);
                 self.fact(&format!("{what}.usb_transceiver.model"), model);
             }
+            PartRef::UsbController(x) => self.usb_controller(what, x),
             PartRef::Amplifier(x) => {
                 let AmplifierPart {
                     name: _,

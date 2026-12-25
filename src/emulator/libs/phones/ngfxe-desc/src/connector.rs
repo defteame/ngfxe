@@ -4,18 +4,19 @@
 //! A single physical assembly can contain several independently used sockets.
 //!
 //! **Ids are final once given**: replay logs, scenarios and the app name them. Connectors are `pop-port`,
-//! `charger-jack`, `headset-jack`, `sim` and `cover`. Accessories include `charger`, `headset` and `sim-card`,
-//! literals in a family's products crate (`shared::accessories`). Both are kebab-case ([`is_id`]).
+//! `charger-jack`, `headset-jack`, `sim` and `cover`. Accessories include `charger`, `headset`, `sim-card` and
+//! `usb-cable`, literals in a family's products crate (`shared::accessories`). Both are kebab-case ([`is_id`]).
 //!
 //! **A connector's points** ([`ConnectorPoint`]) are the lines behind it: a companion pin ([`PointAt::Companion`], a
-//! [`CompanionPin`]; [`UemPin`] on UEM boards) or a host port ([`PointAt::Port`], the FBUS UART). The catalogue checks
-//! that a pin accessory's plug key is wired to a companion pin among its connector's points.
+//! [`CompanionPin`]; [`UemPin`] on UEM boards), a host port ([`PointAt::Port`], the FBUS UART) or the node's USB device
+//! controller ([`PointAt::Usb`]). The catalogue checks that a pin accessory's plug key is wired to a companion pin or
+//! the USB controller among its connector's points.
 //!
 //! **Accessory kinds:**
 //! - A **pin accessory** ([`AccessoryKind::Pin`]) reaches the machine as the board's plug key of its function (in
 //!   [`Board::keys`]). Its whole state is the level of the power-chip input that key holds (the charger's VCHAR, a
-//!   basic headset's pull on HEADINT, the SIM card's detect), kept in the machine's own state, so nothing more is
-//!   saved.
+//!   basic headset's pull on HEADINT, the SIM card's detect) or the USB controller's supply from the cable, kept in the
+//!   machine's own state, so nothing more is saved.
 //! - A **SIM card whose phone book is not the built-in card's** ([`AccessoryKind::SimCard`]) is a pin accessory too, in
 //!   its holder as any card; the holder's card is made with that many names.
 //! - An accessory **with its own model** ([`AccessoryKind::Model`], the 3220's functional cover) is fitted when the
@@ -133,6 +134,8 @@ pub enum PointAt {
         /// The pin's number.
         pin: u8,
     },
+    /// The node's USB device controller: the cable's voltage and data lines.
+    Usb,
 }
 
 impl FactValue for PointAt {}

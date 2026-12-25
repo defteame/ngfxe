@@ -241,8 +241,8 @@ fn each_rule_refuses_in_words() {
         vec![&accessory::CHARGER],
     );
     assert!(finds(vec![wrong, port(), sim()]).contains(&format!(
-        "board {id}: connector charger-jack: accessory charger: its key charger is wired to no power-chip pin among \
-         the connector's lines"
+        "board {id}: connector charger-jack: accessory charger: its key charger is wired to no power-chip pin or USB \
+         controller among the connector's lines"
     )));
     // the charger at two connectors (the Pop-Port's charging pads wired, too)
     let cradle = connector(

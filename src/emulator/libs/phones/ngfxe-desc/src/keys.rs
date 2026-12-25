@@ -61,6 +61,8 @@ pub enum KeyWire {
         /// The row: a port 1 bit.
         row: u8,
     },
+    /// The cable at the node's USB device controller; held = plugged in.
+    UsbCable,
 }
 
 impl KeyWire {
@@ -117,6 +119,8 @@ pub enum KeyFunction {
     Headset,
     /// A plug: the SIM out of its holder, held = out.
     SimOut,
+    /// A plug: a USB cable, held = in.
+    UsbCable,
 }
 
 impl FactValue for KeyFunction {}
@@ -124,11 +128,14 @@ impl FactValue for KeyFunction {}
 impl KeyFunction {
     /// Whether this is a plug's function: left in or out, not pressed and released.
     pub const fn is_plug(self) -> bool {
-        matches!(self, KeyFunction::Charger | KeyFunction::Headset | KeyFunction::SimOut)
+        matches!(
+            self,
+            KeyFunction::Charger | KeyFunction::Headset | KeyFunction::SimOut | KeyFunction::UsbCable
+        )
     }
 
-    /// The apps' word for the function (`power`, `hook`, `charger`, `headset`, `sim_out`), which a board's face gives
-    /// the app. The machine digest spells it apart (`sim-out`), so changing these moves no board.
+    /// The apps' word for the function (`power`, `hook`, `charger`, `headset`, `sim_out`, `usb_cable`), which a board's face
+    /// gives the app. The machine digest spells it apart (`sim-out`), so changing these moves no board.
     pub const fn word(self) -> &'static str {
         match self {
             KeyFunction::Power => "power",
@@ -136,6 +143,7 @@ impl KeyFunction {
             KeyFunction::Charger => "charger",
             KeyFunction::Headset => "headset",
             KeyFunction::SimOut => "sim_out",
+            KeyFunction::UsbCable => "usb_cable",
         }
     }
 }
@@ -505,6 +513,7 @@ mod tests {
             (KeyFunction::Headset, true),
             (KeyFunction::Hook, false),
             (KeyFunction::SimOut, true),
+            (KeyFunction::UsbCable, true),
         ];
         for (function, plug) in plugs {
             let k = Key {
@@ -531,6 +540,7 @@ mod tests {
             (KeyFunction::Charger, "charger"),
             (KeyFunction::Headset, "headset"),
             (KeyFunction::SimOut, "sim_out"),
+            (KeyFunction::UsbCable, "usb_cable"),
         ];
         for (function, word) in words {
             assert_eq!(function.word(), word, "{function:?}");
@@ -703,6 +713,7 @@ impl DigestRecord for KeyWire {
                 w.field("line", line);
                 w.field("row", row);
             }
+            KeyWire::UsbCable => w.variant("usb-cable"),
         }
     }
 }
@@ -721,6 +732,7 @@ digest_keys!(KeyFunction {
     Charger => "charger",
     Headset => "headset",
     SimOut => "sim-out",
+    UsbCable => "usb-cable",
 });
 
 /// A key: name, functions and wires; each wire records its node's id (a reference, like a link's far node) and its

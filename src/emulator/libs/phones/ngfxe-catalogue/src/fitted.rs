@@ -47,6 +47,7 @@ pub const fn part_id(p: &PartRef) -> Option<&'static str> {
         | PartRef::CurrentGauge(_)
         | PartRef::MmcInterface(_)
         | PartRef::UsbTransceiver(_)
+        | PartRef::UsbController(_)
         | PartRef::Amplifier(_) => None,
     }
 }

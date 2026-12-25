@@ -216,6 +216,12 @@ pub(crate) fn keys(n: &ResolvedNode) -> Result<BoardKeys, NodeRefusal> {
             KeyWire::Pmic(PmicInput::Headset) => KeyLine::Plug(Plug::Headset),
             KeyWire::Pmic(PmicInput::Hook) => KeyLine::Plug(Plug::Hook),
             KeyWire::Pmic(PmicInput::SimOut) => KeyLine::Plug(Plug::SimOut),
+            KeyWire::UsbCable => {
+                return Err(refuse(
+                    key,
+                    String::from("is a USB cable, and the node has no USB controller"),
+                ));
+            }
             KeyWire::Line { port, bit } => {
                 return Err(refuse(
                     key,

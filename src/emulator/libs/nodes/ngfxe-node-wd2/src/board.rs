@@ -148,6 +148,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                 | Wd2Point::RfBus { .. }
                 | Wd2Point::Cbus { .. }
                 | Wd2Point::CbusBluetooth { .. }
+                | Wd2Point::FlashUsb { .. }
                 | Wd2Point::Pins { .. }
                 | Wd2Point::Ccp { .. } => {}
             }

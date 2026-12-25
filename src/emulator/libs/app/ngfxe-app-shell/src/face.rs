@@ -25,6 +25,7 @@ const fn function_of(f: ngfxe_catalogue::face::KeyFunction) -> KeyFunction {
         ngfxe_catalogue::face::KeyFunction::Hook => KeyFunction::Hook,
         ngfxe_catalogue::face::KeyFunction::Charger => KeyFunction::Charger,
         ngfxe_catalogue::face::KeyFunction::Headset => KeyFunction::Headset,
+        ngfxe_catalogue::face::KeyFunction::UsbCable => KeyFunction::UsbCable,
         ngfxe_catalogue::face::KeyFunction::SimOut => KeyFunction::SimOut,
     }
 }
@@ -340,6 +341,7 @@ mod tests {
             KeyFunction::Hook,
             KeyFunction::Charger,
             KeyFunction::Headset,
+            KeyFunction::UsbCable,
             KeyFunction::SimOut,
         ] {
             let carried = super::function_of(f);

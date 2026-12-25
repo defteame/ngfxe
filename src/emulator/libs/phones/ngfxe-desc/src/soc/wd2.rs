@@ -138,6 +138,21 @@ pub enum Wd2Point {
         /// The pin its interrupt output drives.
         interrupt: Fact<Wd2Pin>,
     },
+    /// A USB device controller on a chip select of the flash interface, with its control lines on pins.
+    FlashUsb {
+        /// Where its chip select decodes.
+        base: Fact<u32>,
+        /// The pin its interrupt output drives, active low.
+        interrupt: Fact<Wd2Pin>,
+        /// The pin on its reset input, active low.
+        reset: Fact<Wd2Pin>,
+        /// The pin its suspend output drives.
+        suspend: Fact<Wd2Pin>,
+        /// The pin on its wake-up input.
+        wakeup: Fact<Wd2Pin>,
+        /// The pin its cable detection drives, low with a cable in.
+        vbus: Fact<Wd2Pin>,
+    },
     /// The pins on a part, with what they carry ([`PinUse`], TIKU's list).
     Pins {
         /// What the pins carry.
@@ -171,6 +186,7 @@ impl Wd2Point {
             Wd2Point::Dif { view, .. } => Role::Display { view: Some(*view) },
             Wd2Point::RfBus { .. } => Role::RfBus,
             Wd2Point::Cbus { .. } | Wd2Point::CbusBluetooth { .. } => Role::CbusSlave,
+            Wd2Point::FlashUsb { .. } => Role::UsbDevice,
             Wd2Point::Pins { carries, .. } => carries.role(),
         }
     }
@@ -235,6 +251,22 @@ impl DigestRecord for Wd2Point {
                 w.variant("cbus-bluetooth");
                 w.field("device", device);
                 w.field("interrupt", interrupt);
+            }
+            Wd2Point::FlashUsb {
+                base,
+                interrupt,
+                reset,
+                suspend,
+                wakeup,
+                vbus,
+            } => {
+                w.variant("flash-usb");
+                w.field("base", base);
+                w.field("interrupt", interrupt);
+                w.field("reset", reset);
+                w.field("suspend", suspend);
+                w.field("wakeup", wakeup);
+                w.field("vbus", vbus);
             }
             Wd2Point::Pins { carries, pins } => {
                 w.variant("pins");

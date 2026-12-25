@@ -1245,6 +1245,7 @@ items:
     code:
       - "ngfxe-part-usb::isp1182::Isp1182"
       - "ngfxe-part-usb::port::Port"
+      - "ngfxe-parts::usb::ISP1182_4342163"
   - id: "usb-w2fc"
     status: "family"
     model: null

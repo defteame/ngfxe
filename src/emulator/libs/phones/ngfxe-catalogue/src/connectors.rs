@@ -130,8 +130,8 @@ fn lines(board: &Board, c: &Connector, at: &str, out: &mut Vec<String>) {
     }
 }
 
-/// Checks pin accessory `a` at `c`: a plug key of the board holds its function, wired to a companion pin among the
-/// connector's lines on the same node.
+/// Checks pin accessory `a` at `c`: a plug key of the board holds its function, wired to a companion pin or the USB
+/// controller among the connector's lines on the same node.
 fn pin_accessory(board: &Board, c: &Connector, a: &Accessory, at: &str, out: &mut Vec<String>) {
     let Some(f) = a.kind.function() else {
         return; // not a pin accessory: no plug key carries it
@@ -149,13 +149,14 @@ fn pin_accessory(board: &Board, c: &Connector, a: &Accessory, at: &str, out: &mu
     let behind = key.wires.iter().any(|(node, w)| match w {
         KeyWire::Pmic(input) => c.points.iter().any(|p| match p.at {
             PointAt::Companion { pin, .. } => p.node == *node && pin.key_input() == Some(*input),
-            PointAt::Port { .. } | PointAt::Pin { .. } => false,
+            PointAt::Port { .. } | PointAt::Pin { .. } | PointAt::Usb => false,
         }),
+        KeyWire::UsbCable => c.points.iter().any(|p| p.at == PointAt::Usb && p.node == *node),
         _ => false,
     });
     if !behind {
         out.push(format!(
-            "{at}: accessory {}: its key {} is wired to no power-chip pin among the connector's lines",
+            "{at}: accessory {}: its key {} is wired to no power-chip pin or USB controller among the connector's lines",
             a.id, key.name
         ));
     }

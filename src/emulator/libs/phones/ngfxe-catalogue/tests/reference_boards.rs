@@ -442,7 +442,7 @@ fn reassemble(board: &Board) -> RefBoard {
                         PmicInput::SimOut => 5,
                     },
                 ),
-                KeyWire::Pin { .. } | KeyWire::PinMatrix { .. } | KeyWire::Line { .. } => {
+                KeyWire::Pin { .. } | KeyWire::PinMatrix { .. } | KeyWire::Line { .. } | KeyWire::UsbCable => {
                     panic!("{}: a wire no reference board has", key.name)
                 }
             }

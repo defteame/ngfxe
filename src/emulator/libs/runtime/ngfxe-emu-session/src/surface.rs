@@ -165,12 +165,13 @@ impl Session {
 }
 
 /// Whether the plug key of `function` is in on `panel`, as the part its level shows (the supply's charger, the
-/// headset's presence, the SIM holder's card). `false` for a function no part shows.
+/// headset's presence, the SIM holder's card, the USB connector's cable). `false` for a function no part shows.
 fn plugged(function: KeyFunction, panel: &Panel) -> bool {
     match function {
         KeyFunction::Charger => panel.supply.is_some_and(|s| s.charger),
         KeyFunction::Headset => panel.headset.is_some_and(|h| h.present),
         KeyFunction::SimOut => panel.sim == Some(SimHolder::In),
+        KeyFunction::UsbCable => panel.usb == Some(true),
         _ => false,
     }
 }
