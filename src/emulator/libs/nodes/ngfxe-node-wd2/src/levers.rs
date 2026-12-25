@@ -45,6 +45,10 @@ pub const MCU_LEAD_BACK: &str = "mcu-lead.always-back";
 /// With [`MCU_LEAD`] and [`MCU_XLAT`], the MCU's code translated in a lead too, its blocks noting what they write.
 pub const MCU_LEAD_BLOCKS: &str = "mcu-lead.blocks";
 
+/// A DSP's write of the value its API RAM has already is no event and touches nothing: neither the MCU nor the step's end
+/// can tell it was made (`Fab::api_holds`).
+pub const QUIET_WRITES: &str = "quiet-writes";
+
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
 pub const ALL: [&str; 11] = [
@@ -84,6 +88,7 @@ pub(crate) struct Levers {
     pub(crate) mcu_lead: bool,
     pub(crate) lead_back: bool,
     pub(crate) lead_blocks: bool,
+    pub(crate) quiet_writes: bool,
     /// [`QUIET_PORTS`]'s rows that are on (`ngfxe_ip_upp::quiet::Port::bit`); none: off.
     pub(crate) quiet_rows: u8,
 }
@@ -115,6 +120,7 @@ impl Levers {
             MCU_LEAD => &mut self.mcu_lead,
             MCU_LEAD_BACK => &mut self.lead_back,
             MCU_LEAD_BLOCKS => &mut self.lead_blocks,
+            QUIET_WRITES => &mut self.quiet_writes,
             _ => return false,
         };
         *slot = on;
@@ -132,7 +138,7 @@ mod tests {
         for (i, key) in ALL
             .into_iter()
             .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS, MCU_LEAD_BLOCKS].contains(k))
-            .chain([MCU_LEAD_BACK, MCU_LEAD_BLOCKS])
+            .chain([MCU_LEAD_BACK, MCU_LEAD_BLOCKS, QUIET_WRITES])
             .enumerate()
         {
             assert_eq!(v, Levers::default());
@@ -147,7 +153,8 @@ mod tests {
                     v.dsp_batch,
                     v.mcu_lead,
                     v.lead_back,
-                    v.lead_blocks
+                    v.lead_blocks,
+                    v.quiet_writes
                 ],
                 core::array::from_fn(|k| k == i)
             );

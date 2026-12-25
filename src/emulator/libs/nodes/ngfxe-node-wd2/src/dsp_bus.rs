@@ -48,6 +48,21 @@ impl Fab {
         Some((k.store, k.offset.wrapping_add(b - r.base)))
     }
 
+    /// Whether the DSP's API RAM, the one memory here whose writes are events, holds `value` at program byte `b` already
+    /// ([`crate::levers::QUIET_WRITES`]): then the DSP's event count and the step's touched mark, to put back after the
+    /// write.
+    fn api_holds(&self, b: u32, value: u16) -> Option<(u64, bool)> {
+        let d = self.dsp.as_deref()?;
+        let i = d.mem_region_peek(b)?;
+        if d.role(i) != Some(Role::Api) {
+            return None;
+        }
+        let (store, at) = self.dsp_place(b)?;
+        let at = at as usize;
+        let held = self.mem.stores.bytes(store).get(at..at + 2)?;
+        (*held == value.to_be_bytes()).then(|| (d.events, self.cx.fx.touched()))
+    }
+
     /// Whether the DSP's read of data word `word` would be refused, stall, or be counted and printed about: such a read
     /// is the interpreter's in a block (`crate::dsp_xlat`). What this node's [`C55xBus::read`] would answer, with nothing
     /// counted. After the MCU's lead, what waits for the MCU too (`crate::lead`).
@@ -312,7 +327,21 @@ impl C55xBus for Fab {
             }
             return Ok(());
         }
-        lead3::write(self, word, value, at)
+        let held = if self.levers.quiet_writes {
+            self.api_holds(b, value)
+        } else {
+            None
+        };
+        lead3::write(self, word, value, at)?;
+        if let Some((events, touched)) = held
+            && let Some(d) = self.dsp.as_deref_mut()
+        {
+            d.events = events;
+            if !touched {
+                let _ = self.cx.fx.take_touched();
+            }
+        }
+        Ok(())
     }
 
     fn io_read(&mut self, port: u16, at: Origin) -> Result<u16, BusFault> {
