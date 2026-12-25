@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-pc"
-description = "The PC's sans-IO protocol engines: FBUS v2 and Phonet, the IrDA stack with IrOBEX, PC operations as jobs"
+description = "The PC's sans-IO protocol engines: FBUS v2 and Phonet, the IrDA and Bluetooth stacks with OBEX, PC operations as jobs"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,6 +17,8 @@ workspace = true
 testing = []
 
 [dependencies]
+# the frames on the air between the phone's Bluetooth controller and the PC's
+ngfxe-bluetooth = { workspace = true }
 # a frame's bytes in hex in the traces and job results
 ngfxe-bytes = { workspace = true }
 # SIR's frame check sequence (CRC-16/X.25) and the peer addresses' SplitMix64

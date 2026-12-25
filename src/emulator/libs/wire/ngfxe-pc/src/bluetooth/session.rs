@@ -1,0 +1,420 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What a PC's job does over Bluetooth: find the phone, pair, ask for its services, and use one.
+//!
+//! A service is always looked up in the phone's own records ([`services`]): the RFCOMM server it is at differs from
+//! phone to phone and from build to build. [`Rfcomm`] is the way to one, a [`Line`], and carries OBEX.
+
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::time::Duration;
+
+use ngfxe_bluetooth::air::{Address, INQUIRY_AGAIN_US};
+use ngfxe_bluetooth::hci::error;
+use serde::Serialize;
+
+use super::sdp::{self, Answer, Query, Record, Uuid, uuid};
+use super::station::State;
+use super::{Radio, written};
+use crate::error::{Error, repr, timed_out};
+use crate::files::{FileAnswer, FileStep, Service};
+use crate::io::{Ask, Io, Line, secs};
+use crate::irda::SendResult;
+use crate::obex::client::{Client, Object, OnLine, Progress};
+use crate::obex::files::{PC_SUITE, run, target};
+use crate::obex::guess_type;
+
+/// How long a person has to answer the phone's question: whether the PC may connect, and the code.
+const PERSON: f64 = 120.0;
+/// How long a phone may take over what it does without asking its person.
+const MOMENT: f64 = 2.5;
+/// How long the phone may take over a name or a record.
+const REPLY: f64 = 20.0;
+
+/// A phone found.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Found {
+    /// Its address, `02:00:00:00:C1:0A`.
+    pub address: String,
+    /// Its name.
+    pub name: String,
+    /// Its class of device.
+    pub class: u32,
+    /// It and the PC are paired.
+    pub paired: bool,
+}
+
+/// A service in the phone's records.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Offered {
+    /// Its name.
+    pub name: String,
+    /// Its classes' UUIDs.
+    pub classes: Vec<String>,
+    /// The RFCOMM server it is at.
+    pub server: Option<u8>,
+}
+
+/// Looks for a phone that shows itself for up to `timeout`, and asks for its name.
+///
+/// # Errors
+///
+/// [`Error::Timeout`] when none answers.
+pub async fn find(io: &Io, radio: &Radio, timeout: Duration) -> Result<Found, Error> {
+    let phone = search(io, radio, timeout).await?;
+    let known = |f: fn(&super::station::Known) -> Option<String>| {
+        radio.with(|s| s.known().find(|(a, _)| *a == phone).and_then(|(_, k)| f(k)))
+    };
+    radio.with(|s| s.ask_name(phone));
+    let name = io.when(io.now() + secs(REPLY), || known(|k| k.name.clone())).await;
+    let class = radio.with(|s| s.known().find(|(a, _)| *a == phone).and_then(|(_, k)| k.class));
+    let [a, b, c] = class.unwrap_or_default();
+    let found = Found {
+        address: written(phone),
+        name: name.unwrap_or_default(),
+        class: u32::from_le_bytes([a, b, c, 0]),
+        paired: radio.with(|s| s.paired_with(phone)),
+    };
+    io.note(&format!("found {} at {}", repr(&found.name), found.address));
+    Ok(found)
+}
+
+/// Searches until a phone answers.
+async fn search(io: &Io, radio: &Radio, timeout: Duration) -> Result<Address, Error> {
+    let (from, end) = (io.now(), io.now() + timeout);
+    io.note("searching for the phone");
+    loop {
+        radio.with(super::station::Station::search);
+        let next = (io.now() + Duration::from_micros(INQUIRY_AGAIN_US)).min(end);
+        let found = || radio.with(|s| s.known().find(|(_, k)| k.found >= Some(from)).map(|(a, _)| a));
+        if let Some(a) = io.when(next, found).await {
+            return Ok(a);
+        }
+        if io.now() >= end {
+            return Err(timed_out(
+                "no phone answered the search: Bluetooth is off on the phone, or it does not show itself",
+            ));
+        }
+    }
+}
+
+/// A link with the phone: the one there is, one to a phone met before, or one to a phone the search finds.
+///
+/// # Errors
+///
+/// [`Error::Timeout`] when there is no phone, or it does not take the link.
+pub async fn connect(io: &Io, radio: &Radio, timeout: Duration) -> Result<Address, Error> {
+    if let Some(a) = radio.with(|s| s.linked()) {
+        return Ok(a);
+    }
+    let met = radio.with(|s| {
+        let all = s.known().filter(|(_, k)| k.met()).map(|(a, _)| a);
+        all.last()
+    });
+    let end = io.now() + timeout;
+    if let Some(a) = met
+        && page(io, radio, a).await
+    {
+        return Ok(a);
+    }
+    let a = search(io, radio, end.saturating_sub(io.now()).max(secs(5.0))).await?;
+    if page(io, radio, a).await {
+        Ok(a)
+    } else {
+        Err(timed_out("the phone did not take the connection"))
+    }
+}
+
+/// Calls `phone`; whether it took the link.
+async fn page(io: &Io, radio: &Radio, phone: Address) -> bool {
+    if !radio.with(|s| s.call(phone)) {
+        return false;
+    }
+    let up = || {
+        radio.with(|s| {
+            if s.busy() {
+                s.linked().map(|_| true)
+            } else {
+                Some(false)
+            }
+        })
+    };
+    let up = io.when(io.now() + secs(PERSON), up).await == Some(true);
+    if up {
+        io.note(&format!("connected to {}", written(phone)));
+    }
+    up
+}
+
+/// Waits until `ready` gives something, for as long as a person may take. A phone that takes longer than a moment asks
+/// its person: whether the PC may connect, and for the code when the two are not paired.
+async fn person<T>(io: &Io, radio: &Radio, mut ready: impl FnMut() -> Option<T> + Unpin) -> Option<T> {
+    let end = io.now() + secs(PERSON);
+    if let Some(v) = io.when(io.now() + secs(MOMENT), &mut ready).await {
+        return Some(v);
+    }
+    io.ask(radio.with(|s| match s.linked() {
+        Some(a) if s.paired_with(a) => Ask::Accept,
+        _ => Ask::Code(s.device().code.clone()),
+    }));
+    io.when(end, ready).await
+}
+
+/// Waits until the end `id` is open.
+async fn opened(io: &Io, radio: &Radio, id: u32) -> bool {
+    let state = || radio.with(|s| Some(s.state(id)).filter(|s| *s != State::Opening));
+    person(io, radio, state).await == Some(State::Open)
+}
+
+/// The phone's records that name `u`, over the link there is.
+///
+/// # Errors
+///
+/// The phone's refusal, its silence, or the link's end.
+pub async fn records(io: &Io, radio: &Radio, u: Uuid) -> Result<Vec<Record>, Error> {
+    let id = radio.with(|s| s.open_sdp()).ok_or(Error::Closed)?;
+    let end = End { radio, id };
+    if !opened(io, radio, id).await {
+        return Err(timed_out("the phone did not open its service discovery"));
+    }
+    let (mut q, first) = Query::new(u);
+    let mut ask = first;
+    loop {
+        radio.with(|s| s.send(end.id, &ask));
+        let heard = || {
+            radio.with(|s| match s.take(id) {
+                None if s.state(id) == State::Closed => Some(None),
+                p => p.map(Some),
+            })
+        };
+        let p = io.when(io.now() + secs(REPLY), heard).await;
+        let p = p.ok_or_else(|| timed_out("the phone did not answer for its services"))?;
+        match q.hears(&p.ok_or(Error::Closed)?) {
+            Answer::More(next) => ask = next,
+            Answer::Records(r) => return Ok(r),
+            Answer::Failed(code) => {
+                return Err(Error::Protocol(format!(
+                    "the phone's service discovery answered error {code:#06x}"
+                )));
+            }
+        }
+    }
+}
+
+/// What the phone offers, looked for up to `timeout`: every record under its public browse root, and those of the services a PC uses.
+///
+/// # Errors
+///
+/// As [`records`].
+pub async fn services(io: &Io, radio: &Radio, timeout: Duration) -> Result<Vec<Offered>, Error> {
+    connect(io, radio, timeout).await?;
+    let mut all: Vec<Record> = Vec::new();
+    // a phone need not list every service under the root: whatever is at an L2CAP channel is one too
+    for u in [uuid::BROWSE_ROOT, uuid::L2CAP] {
+        for r in records(io, radio, sdp::short(u)).await? {
+            if !all.contains(&r) {
+                all.push(r);
+            }
+        }
+    }
+    let offered: Vec<Offered> = all
+        .iter()
+        .map(|r| Offered {
+            name: r.name(),
+            classes: r.classes().iter().map(sdp::text).collect(),
+            server: r.channel(),
+        })
+        .collect();
+    for o in &offered {
+        io.note(&format!(
+            "service {} ({}) at RFCOMM {}",
+            repr(&o.name),
+            o.classes.join(", "),
+            o.server.map_or_else(|| String::from("none"), |c| c.to_string())
+        ));
+    }
+    Ok(offered)
+}
+
+/// Pairs with the phone, looked for up to `timeout`, by the PC's code: the phone asks its person for it.
+///
+/// # Errors
+///
+/// [`Error::Protocol`] when the codes differ or the phone would not; [`Error::Timeout`] when nobody answers.
+pub async fn pair(io: &Io, radio: &Radio, timeout: Duration) -> Result<(), Error> {
+    connect(io, radio, timeout).await?;
+    let code = radio.with(|s| {
+        s.pair();
+        s.device().code.clone()
+    });
+    io.note(&format!("enter the code {code} on the phone"));
+    io.ask(Ask::Code(code.clone()));
+    let outcome = || {
+        radio.with(|s| match s.linked() {
+            None => Some(s.pairing.unwrap_or(error::CONNECTION_TIMEOUT)),
+            Some(_) => s.pairing,
+        })
+    };
+    match io.when(io.now() + secs(PERSON), outcome).await {
+        Some(error::NONE) => Ok(()),
+        Some(reason) => Err(Error::Protocol(format!(
+            "the phone and the PC are not paired (reason {reason:#04x}): the code on the phone was not {code}, or the phone declined"
+        ))),
+        None => Err(timed_out("nobody entered the code on the phone")),
+    }
+}
+
+/// A job's end of a channel or a line, closed when it is dropped.
+#[derive(Debug)]
+struct End<'a> {
+    radio: &'a Radio,
+    id: u32,
+}
+
+impl Drop for End<'_> {
+    fn drop(&mut self) {
+        self.radio.with(|s| s.close(self.id));
+    }
+}
+
+/// A line to a server of the phone's: bytes each way, closed when it is dropped.
+#[derive(Debug)]
+pub struct Rfcomm {
+    io: Io,
+    radio: Radio,
+    id: u32,
+}
+
+impl Drop for Rfcomm {
+    fn drop(&mut self) {
+        self.radio.with(|s| s.close(self.id));
+    }
+}
+
+impl Rfcomm {
+    /// Opens the service of the class `u`, over the link there is.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Timeout`] when the phone has no such service or does not open it; as [`records`].
+    pub async fn open(io: &Io, radio: &Radio, u: Uuid, name: &str) -> Result<Rfcomm, Error> {
+        let all = records(io, radio, u).await?;
+        // a search finds a UUID anywhere in a record; the service is the one that has it as its class
+        let of_class = all.iter().filter(|r| r.classes().contains(&u));
+        let Some(server) = of_class.chain(&all).find_map(Record::channel) else {
+            return Err(Error::Protocol(format!("the phone has no service for {name}")));
+        };
+        io.note(&format!("{name} is at the phone's RFCOMM server {server}"));
+        let id = radio.with(|s| s.open_line(server)).ok_or(Error::Closed)?;
+        let line = Rfcomm {
+            io: io.clone(),
+            radio: radio.clone(),
+            id,
+        };
+        if opened(io, radio, id).await {
+            Ok(line)
+        } else {
+            Err(timed_out(&format!("the phone did not open {name}")))
+        }
+    }
+}
+
+impl Line for Rfcomm {
+    fn io(&self) -> &Io {
+        &self.io
+    }
+
+    fn send(&mut self, bytes: &[u8]) -> Result<(), Error> {
+        self.radio.with(|s| {
+            if s.state(self.id) == State::Closed {
+                return Err(Error::Closed);
+            }
+            s.send(self.id, bytes);
+            Ok(())
+        })
+    }
+
+    async fn receive(&mut self, until: Duration) -> Result<Vec<u8>, Error> {
+        let next = || {
+            self.radio.with(|s| match s.take(self.id) {
+                None if s.state(self.id) == State::Closed => Some(Err(Error::Closed)),
+                b => b.map(Ok),
+            })
+        };
+        self.io.when(until, next).await.unwrap_or_else(|| Ok(Vec::new()))
+    }
+
+    fn waiting(&self) -> usize {
+        self.radio.with(|s| s.waiting(self.id))
+    }
+}
+
+/// Opens an OBEX session with the phone's `service`, offering packets of `max` bytes.
+///
+/// # Errors
+///
+/// The phone has no such service, or refused it; the link's.
+pub async fn obex(io: &Io, radio: &Radio, service: &Service, max: u16) -> Result<(OnLine<Rfcomm>, Client), Error> {
+    let u = match service {
+        Service::PcSuite => PC_SUITE,
+        Service::FileTransfer => sdp::short(uuid::FILE_TRANSFER),
+        Service::ObjectPush => sdp::short(uuid::OBJECT_PUSH),
+        Service::Other { uuid, .. } => *uuid,
+    };
+    let mut line = OnLine::new(Rfcomm::open(io, radio, u, service.name()).await?);
+    let client = Client::connect(&mut line, target(service), max).await?;
+    Ok((line, client))
+}
+
+/// Pushes `data` as `name` to the phone's Inbox, the phone looked for up to `timeout`.
+///
+/// # Errors
+///
+/// The phone is not there, or did not take it.
+pub async fn push(
+    io: &Io,
+    radio: &Radio,
+    data: &[u8],
+    name: &str,
+    mime: Option<&str>,
+    timeout: Duration,
+    obex_max: usize,
+) -> Result<SendResult, Error> {
+    let phone = connect(io, radio, timeout).await?;
+    let max = u16::try_from(obex_max).unwrap_or(u16::MAX);
+    let (mut line, client) = obex(io, radio, &Service::ObjectPush, max).await?;
+    let o = Object {
+        mime: Some(mime.unwrap_or_else(|| guess_type(name))),
+        ..Object::file(name, data)
+    };
+    let sent = client.put(&mut line, &o, obex_max, Progress::one(data.len())).await?;
+    client.disconnect(&mut line).await?;
+    let known = radio.with(|s| s.known().find(|(a, _)| *a == phone).and_then(|(_, k)| k.name.clone()));
+    Ok(SendResult {
+        sent: Some(sent),
+        phone_nickname: known.unwrap_or_else(|| written(phone)),
+    })
+}
+
+/// Does `steps` with the phone's `service` in one session, the phone looked for up to `timeout`.
+///
+/// # Errors
+///
+/// The phone is not there, has no such service, or the link ended on the way.
+pub async fn files(
+    io: &Io,
+    radio: &Radio,
+    service: &Service,
+    steps: &[FileStep],
+    timeout: Duration,
+    obex_max: usize,
+) -> Result<Vec<FileAnswer>, Error> {
+    connect(io, radio, timeout).await?;
+    let max = u16::try_from(obex_max).unwrap_or(u16::MAX);
+    let (mut line, client) = obex(io, radio, service, max).await?;
+    let done = run(&mut line, &client, service, steps, obex_max).await?;
+    // the phone writes a file out when the session ends
+    client.disconnect(&mut line).await?;
+    Ok(done)
+}

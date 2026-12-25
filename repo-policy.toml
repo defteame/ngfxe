@@ -232,6 +232,7 @@ edges = [
   "ngfxe-bts -> ngfxe-gsm",
   "ngfxe-bts -> ngfxe-um",
   # the PC's engines over the FBUS codec
+  "ngfxe-pc -> ngfxe-bluetooth",
   "ngfxe-pc -> ngfxe-phonet",
   # The GGSN hands the operator's IP network the handset's packets
   "ngfxe-vnet -> ngfxe-ipnet",

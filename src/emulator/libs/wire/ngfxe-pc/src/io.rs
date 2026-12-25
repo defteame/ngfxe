@@ -39,6 +39,18 @@ struct Port {
     progress: Option<(u64, u64)>,
     /// Entries done, and how many there are.
     counted: Option<(u64, u64)>,
+    /// What the phone wants of its person.
+    asked: Option<Ask>,
+}
+
+/// What a job waits for that only the person can do, on the phone. The PC does not see the phone's screen: it says so
+/// when the phone takes its time at a place where it asks.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Ask {
+    /// Let the PC connect.
+    Accept,
+    /// Let it connect, and enter this code.
+    Code(String),
 }
 
 /// A handle to the port the caller and the engine share.
@@ -152,6 +164,12 @@ impl Io {
         self.0.borrow_mut().counted.take()
     }
 
+    /// What the person is asked for, since the last call.
+    #[must_use]
+    pub fn take_asked(&self) -> Option<Ask> {
+        self.0.borrow_mut().asked.take()
+    }
+
     // --- the engine's side ------------------------------------------------------------------------------------------
 
     /// The clock.
@@ -192,6 +210,11 @@ impl Io {
     /// `done` of `total` entries are read, or files dealt with.
     pub fn counted(&self, done: u64, total: u64) {
         self.0.borrow_mut().counted = Some((done, total));
+    }
+
+    /// The phone waits for its person.
+    pub fn ask(&self, what: Ask) {
+        self.0.borrow_mut().asked = Some(what);
     }
 
     /// Waits for bytes, the far end's close, or `deadline`.

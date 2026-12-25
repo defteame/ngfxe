@@ -2,8 +2,8 @@
 
 # ngfxe-pc
 
-The PC at the far end of the phone's cable and air: FBUS v2 with the Phonet session, the IrDA stack with IrOBEX, and
-PC operations as jobs. The engines are sans-IO and `no_std`. `ngfxe-pc-tcp` runs them behind a TCP socket on the wall
+The PC at the far end of the phone's cable and air: FBUS v2 with the Phonet session, the IrDA and Bluetooth stacks with
+OBEX, and PC operations as jobs. The engines are sans-IO and `no_std`. `ngfxe-pc-tcp` runs them behind a TCP socket on the wall
 clock (`ngfxe fbus`, `ngfxe irda`); the virtual PC (`ngfxe-hostlink`, the apps' model) runs them in process on guest
 time, natively and in the browser's worker. Both give the same bytes.
 
@@ -14,6 +14,10 @@ time, natively and in the browser's worker. Both give the same bytes.
   deleted (`fbus::files`).
 - `irda`: SIR framing, IrLAP, IrLMP with IAS, Tiny TP and OBEX over them: receiving what the phone pushes, pushing to
   it, and PC Suite's folder browsing.
+- `bluetooth`: a PC with Bluetooth on the air around the phone's controller. The phone finds it, pairs with it and sends
+  it files, whether a job runs or not (`bluetooth::station`); a job finds the phone, reads its services and uses one
+  (`bluetooth::session`). L2CAP, SDP and RFCOMM each have a module. A pairing is its outcome: a code entered on both
+  sides, equal or not.
 - `files`: work on a phone's files, one set of words for every link and service.
 - `obex`: OBEX for every link that carries it: packets and headers, one client (`obex::client`), the phone's folders
   with it (`obex::files`), and the PC's inbox (`obex::server`).
@@ -26,7 +30,8 @@ The tests run the jobs against scripted phones on a test clock.
 
 The stacks are written here from the protocols' facts. [gnokii](https://github.com/pkot/gnokii) and
 [Gammu](https://github.com/gammu/gammu) (GPL-2.0) and the Linux IrDA stack were read for facts only [R], and the
-IrDA layers follow the IrDA Association's specifications ([clean room](src/lib.rs)). PC Suite's folder browsing was
+IrDA layers follow the IrDA Association's specifications ([clean room](src/lib.rs)). The Bluetooth layers follow the
+Bluetooth core specification 1.1 and its profiles, RFCOMM's frames GSM TS 07.10. PC Suite's folder browsing was
 measured on the 6220's and the 6610i's six builds [C].
 
 Design: [content install](../../../../../docs/architecture/apps.md#content-install) and

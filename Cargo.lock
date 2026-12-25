@@ -4023,6 +4023,7 @@ dependencies = [
 name = "ngfxe-pc"
 version = "0.4.6"
 dependencies = [
+ "ngfxe-bluetooth",
  "ngfxe-bytes",
  "ngfxe-digest",
  "ngfxe-media",
