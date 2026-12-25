@@ -13,6 +13,9 @@ pub enum PortKind {
     /// A serial line with no flow control: the host puts bytes on the phone's receive line, a few ahead of its
     /// receiver, and takes whatever left its transmit pin (the FBUS cable, the air in front of an IrDA transceiver).
     Uart,
+    /// A USB connector with a PC's port at the far end of its cable: the bytes are frames, the PC's requests one way and
+    /// the bus's reports the other (`ngfxe-usb`'s `cable`). The phone takes every byte at once.
+    Usb,
 }
 
 /// One of a node's host ports, where a host link plugs in (each board `LinkId` names one).

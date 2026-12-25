@@ -187,6 +187,7 @@ impl TikuNode {
                 CardSlot::Empty => SimHolder::Empty,
             }),
             accessory: d.accline.as_deref().and_then(crate::accline::AccLineFit::on_line),
+            usb: None,
         }
     }
 

@@ -129,6 +129,7 @@ fn panel(uem: &Uem, pack: &Pack, card: CardSlot, sounding: bool, on: bool, now: 
             CardSlot::Empty => SimHolder::Empty,
         }),
         accessory: None,
+        usb: None,
     }
 }
 

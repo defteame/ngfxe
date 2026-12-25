@@ -104,6 +104,7 @@ impl PhoneIo for ToyPhone {
             headset: None,
             sim: None,
             accessory: None,
+            usb: None,
         }
     }
 

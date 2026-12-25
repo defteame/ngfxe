@@ -290,6 +290,8 @@ pub struct Panel {
     /// The identified accessory on the Pop-Port's accessory line, by its identity word (class << 10, type << 5,
     /// version); `None`: nothing on it, or no such line (a phone made without its Pop-Port fitted).
     pub accessory: Option<u16>,
+    /// Whether the USB cable is in; `None`: the phone has no USB connector.
+    pub usb: Option<bool>,
 }
 
 impl Panel {
@@ -305,6 +307,7 @@ impl Panel {
             headset: self.headset.or(other.headset),
             sim: self.sim.or(other.sim),
             accessory: self.accessory.or(other.accessory),
+            usb: self.usb.or(other.usb),
         }
     }
 }
@@ -873,6 +876,7 @@ mod tests {
                 }),
                 sim: has(SurfaceParts::SIM).then_some(if n == 0 { SimHolder::In } else { SimHolder::Out }),
                 accessory: None,
+                usb: None,
             }
         }
     }
