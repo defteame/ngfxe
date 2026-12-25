@@ -225,6 +225,7 @@ impl Session {
             sound: SoundKeep {
                 keep: o.outputs.audio_out.is_some() || o.run.interactive,
                 pcm: VecDeque::new(),
+                side: VecDeque::new(),
                 dropped: 0,
             },
             links: Links {

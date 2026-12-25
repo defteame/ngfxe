@@ -511,6 +511,94 @@ describe("the vibra on the sound's way", () => {
   });
 });
 
+describe("two channels", () => {
+  /** A chunk of `n` samples a side, `l` on the left and `r` on the right (the header's channels: 2). */
+  const pair = (p: Processor, n: number, l: number, r: number) => {
+    const buf = new ArrayBuffer(16 + n * 4);
+    new Uint8Array(buf)[1] = 2;
+    const at = new Int16Array(buf, 16);
+    for (let i = 0; i < n; i++) {
+      at[2 * i] = l;
+      at[2 * i + 1] = r;
+    }
+    send(p, buf);
+  };
+  /** One quantum on `channels` outputs. */
+  const quantum = (p: Processor, channels: number): Float32Array[] => {
+    const out = Array.from({ length: channels }, () => new Float32Array(QUANTUM));
+    scope.currentTime = (quanta * QUANTUM) / RATE;
+    p.process([], [out], { queue: new Float32Array([0]) });
+    quanta++;
+    wall += (QUANTUM * 1000) / RATE;
+    return out;
+  };
+
+  it("each is heard on its own side, and one channel is their mean", () => {
+    for (const channels of [2, 1]) {
+      const { p } = sink();
+      pair(p, 2 * TARGET, 16384, -8192);
+      const out = quantum(p, channels);
+      const want = channels === 2 ? [0.5, -0.25] : [0.125];
+      expect(out.map((o) => o[QUANTUM - 1])).toEqual(want);
+    }
+  });
+
+  it("a chunk of one channel is the same on both sides, after two as before", () => {
+    const { p } = sink();
+    // no more than twice the target, or the ring trims it
+    pcm(p, TARGET / 2, 8192);
+    pair(p, TARGET / 2, 0, 16384);
+    pcm(p, TARGET, 8192);
+    const heard: string[] = [];
+    for (let k = 0; k < (1.5 * TARGET * RATE) / IN_RATE / QUANTUM; k++) {
+      const [l, r] = quantum(p, 2);
+      const at = `${String(l?.[QUANTUM - 1])} ${String(r?.[QUANTUM - 1])}`;
+      if (heard.at(-1) !== at) heard.push(at);
+    }
+    expect(heard).toEqual(["0.25 0.25", "0 0.5", "0.25 0.25"]);
+  });
+
+  // The digest is of what the player of one channel gave over the same calls: a chunk each 10 ms, a pause in which the
+  // ring runs dry, and the start after it.
+  it("a phone of one channel sounds as it did, sample for sample, on one side and on two", () => {
+    for (const channels of [1, 2]) {
+      const { p } = sink();
+      let noise = 1;
+      let digest = 0x811c9dc5;
+      let sent = 0;
+      for (let k = 0; k < 600; k++) {
+        const ms = (k * QUANTUM * 1000) / RATE;
+        for (; sent * 10 <= ms; sent++) {
+          if (sent >= 70 && sent < 90) continue;
+          const buf = new ArrayBuffer(16 + 320);
+          const at = new Int16Array(buf, 16);
+          for (let i = 0; i < 160; i++) {
+            noise = (Math.imul(noise, 1103515245) + 12345) | 0;
+            at[i] = noise >> 16;
+          }
+          send(p, buf);
+        }
+        const out = quantum(p, channels);
+        expect(out[1] ?? out[0]).toEqual(out[0]);
+        for (const b of new Uint8Array(out[0]?.buffer ?? new ArrayBuffer(0)))
+          digest = Math.imul(digest ^ b, 0x01000193);
+      }
+      expect(digest >>> 0).toBe(0xa1909742);
+    }
+  });
+
+  it("two channels count as many samples as one, and one side alone is sound", () => {
+    const { p, render } = sink();
+    pair(p, 2 * TARGET, 0, 8000);
+    render(100);
+    const { p: q, render: other } = sink();
+    pcm(q, 2 * TARGET, 8000);
+    other(100);
+    const last = (x: Processor) => x.port.posted.filter((m) => m instanceof ArrayBuffer || Array.isArray(m)).at(-1);
+    expect(last(p)).toEqual(last(q));
+  });
+});
+
 describe("the page's port", () => {
   it("is taken when the page's message comes after the core's, and hears the state as it stands", () => {
     const { p, render } = sink();

@@ -219,9 +219,9 @@ impl Host for Services {
         self.redraw();
     }
 
-    fn pcm(&mut self, _first: u64, samples: &[i16]) {
+    fn pcm(&mut self, _first: u64, samples: &[i16], side: &[i16]) {
         if let Some(k) = self.sink() {
-            k.push(samples);
+            k.push(samples, side);
         }
     }
 

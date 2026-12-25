@@ -234,11 +234,13 @@ pub struct Devs {
     /// (ports `0x421B`–`0x421D`); its vector 4 handler acknowledges `CTSIIIDR5` bit 5 and reads `UIFCSTR` (`0x421F`),
     /// as on the UPP\].
     pub codec: ngfxe_ip_upp::uif::codec::UifCodec,
-    /// The A-DSP's stereo pairs folded into the codec interface's words (`crate::codec`).
+    /// The A-DSP's stereo pairs, their mean the codec interface's words (`crate::codec`).
     pub stereo: crate::codec::Stereo,
-    /// The mixer the host hears (`ngfxe_part_audio::Audio`): the codec interface (`crate::codec`) and the FM radio
-    /// (`crate::fm`).
+    /// The mixer the host hears (`ngfxe_part_audio::Audio`), the mean of the two channels: the codec interface
+    /// (`crate::codec`) and the FM radio (`crate::fm`).
     pub audio: Box<ngfxe_part_audio::Audio>,
+    /// Half the two channels' difference, on a mixer with the same sources (`crate::codec::render`).
+    pub side: Box<ngfxe_part_audio::Audio>,
     /// The microphone (`crate::codec`): a `--mic` file, the built-in sample, the host's live sound, or silence. Not
     /// state: a file or the sample is heard by the codec's frame count, a live sound as it comes.
     pub mic: ngfxe_part_audio::Mic,

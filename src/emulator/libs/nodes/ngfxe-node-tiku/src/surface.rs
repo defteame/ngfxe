@@ -193,7 +193,7 @@ impl PhoneIo for TikuNode {
         }
     }
 
-    /// One: the mixer's, at `ngfxe-part-audio`'s rate, mono.
+    /// One: the mixers', at `ngfxe-part-audio`'s rate, in stereo (`crate::codec::render`).
     fn sounds(&self) -> usize {
         1
     }
@@ -202,16 +202,16 @@ impl PhoneIo for TikuNode {
         (i == 0).then_some(SoundStream {
             name: SOUND,
             rate: ngfxe_part_audio::AUDIO_RATE,
-            channels: 1,
+            channels: 2,
         })
     }
 
-    /// Renders the mixer up to the node's time.
+    /// Renders the mixers up to the node's time.
     fn render_sound(&mut self, stream: usize, sink: &mut dyn FnMut(&[i16])) {
         if stream == 0 {
             let f = self.fab_mut();
             let now = f.cx.now;
-            f.d.audio.render(now, |b| sink(b));
+            crate::codec::render(&mut f.d.audio, &mut f.d.side, now, sink);
         }
     }
 
@@ -463,8 +463,8 @@ impl PhoneIo for TikuNode {
                 let _ = core::fmt::Write::write_fmt(
                     &mut text,
                     format_args!(
-                        "stereo    {} pair(s) folded, {} lone word(s) dropped\n",
-                        d.stereo.n_pairs, d.stereo.n_lone
+                        "stereo    {} pair(s), {} of them with two different words, {} lone word(s) dropped\n",
+                        d.stereo.n_pairs, d.stereo.n_apart, d.stereo.n_lone
                     ),
                 );
                 let mut lines: Vec<String> = text.lines().map(String::from).collect();

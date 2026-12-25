@@ -306,8 +306,11 @@ pub struct Phone<E: Opens> {
     rewind_written: ngfxe_host::outputs::RewindFiles,
     events: Vec<Event>,
     pcm: Vec<i16>,
-    /// Sound not sent yet, and the index of its first sample in the session's stream.
+    /// The slice's half difference of a phone in stereo ([`Session::drain_sound`]); empty of a mono one.
+    side: Vec<i16>,
+    /// Sound not sent yet, its half difference, and the index of its first sample in the session's stream.
     pcm_out: Vec<i16>,
+    side_out: Vec<i16>,
     pcm_first: u64,
     /// What the sink was last told of the motor (`vibra`'s module docs).
     vibra_said: vibra::VibraSaid,
@@ -492,7 +495,9 @@ impl<E: Opens> Phone<E> {
             rewind_written: ngfxe_host::outputs::RewindFiles::default(),
             events: Vec::new(),
             pcm: Vec::with_capacity(4_096),
+            side: Vec::new(),
             pcm_out: Vec::with_capacity(4_096),
+            side_out: Vec::new(),
             pcm_first: 0,
             vibra_said: vibra::VibraSaid::default(),
             kept: Kept::new(
@@ -1305,7 +1310,8 @@ impl<E: Opens> Phone<E> {
         self.give_edges();
         let t = h.wall_us();
         self.pcm.clear();
-        self.s.drain_audio(&mut self.pcm);
+        self.side.clear();
+        self.s.drain_sound(&mut self.pcm, &mut self.side);
         self.stats.driver.audio.produced += self.pcm.len() as u64;
         // the model ring hears every slice's sound as made, sound on or off, never at full speed
         if !self.fast {
@@ -1326,12 +1332,14 @@ impl<E: Opens> Phone<E> {
         }
         if self.sound && !self.fast {
             self.pcm_out.extend_from_slice(&self.pcm);
+            self.side_out.extend_from_slice(&self.side);
             if self.pcm_out.len() >= PCM_CHUNK {
                 self.post_pcm(h);
             }
         } else {
             self.pcm_first += (self.pcm_out.len() + self.pcm.len()) as u64;
             self.pcm_out.clear();
+            self.side_out.clear();
         }
         let audio = h.wall_us();
         self.stats.parts.audio_us += audio.saturating_sub(t);

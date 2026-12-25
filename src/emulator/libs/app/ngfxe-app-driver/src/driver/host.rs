@@ -50,8 +50,10 @@ pub trait Host {
     /// A frame of the LCD, for the page's canvas (drawn into it in the browser, sent to the page's transport natively).
     fn frame(&mut self, header: &FrameHeader, rgb: &[u8]);
     /// PCM for the sound's output (the browser's audio worklet, the desktop's device): the index of the first sample in
-    /// the session's stream, the samples (16 kHz mono).
-    fn pcm(&mut self, first: u64, samples: &[i16]);
+    /// the session's stream, the samples (16 kHz) and, where the phone's two channels differ in them, half its left
+    /// channel less its right for each: the left is the sample and that half added, the right the sample less it.
+    /// Otherwise `side` is empty and the sound is one channel.
+    fn pcm(&mut self, first: u64, samples: &[i16], side: &[i16]);
     /// The output's queued sound dropped (a pause, a restore: stale sound is latency).
     fn audio_flush(&mut self);
     /// The kept state now, all of it or none: the die (its changed blocks, 64 KiB each, or whole) with the SIM card's

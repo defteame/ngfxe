@@ -5,6 +5,9 @@
 // src/emulator/libs/app/ngfxe-app-driver/src/native/resample.rs), and reports its counters on the same port every
 // quarter second.
 //
+// A chunk is one channel, or two (left first) while the phone plays in stereo. The ring holds the two's mean, which is
+// the sound of one channel, and beside it half their difference, and the output is always left and right.
+//
 // The target fill is 50 ms in a 4.1 s ring (./audio-ring.ts). After a stall the fill is resynchronised, not steered:
 // past twice the target (the burst after a stall) it is trimmed to the target, counted apart from overflow. The core
 // sends "flush" on a pause, a restore and the end of full speed: the ring empties and nothing counts as an underrun
@@ -101,13 +104,17 @@ const GAIN = 0.01;
 const SMOOTHING = 0.05;
 
 class NgfxePcm extends AudioWorkletProcessor {
-  private readonly ring = new Float32Array(CAPACITY);
+  private readonly ring = new Float32Array(CAPACITY); // the mean of the channels
+  private readonly sides = new Float32Array(CAPACITY); // half the left less the right, at the same places
   private head = 0;
   private count = 0;
   private readonly step = IN_RATE / sampleRate;
   private pos = 0;
   private cur = 0;
   private next = 0;
+  private curSide = 0;
+  private nextSide = 0;
+  private side = 0; // the half difference of the sample `pop` gave last
   private fillAvg = 0;
   private steer = 0;
   private primed = false;
@@ -310,11 +317,14 @@ class NgfxePcm extends AudioWorkletProcessor {
       return;
     }
     const samples = new Int16Array(buffer, PCM_HEADER);
+    const two = new Uint8Array(buffer)[1] === 2; // the header's channels (./pcm.ts)
+    const n = two ? samples.length >> 1 : samples.length;
     // the cushion's drain (module head): a queued sound's cushion held, the machine keeping up
     const steady = this.goal > TARGET && Date.now() - this.steadyFrom >= DRAIN_CALM_MS;
-    for (let i = 0; i < samples.length; i++) {
-      const v = (samples[i] ?? 0) / 32768;
-      if (Math.abs(v) >= QUIET) {
+    for (let i = 0; i < n; i++) {
+      const l = (samples[two ? 2 * i : i] ?? 0) / 32768;
+      const r = two ? (samples[2 * i + 1] ?? 0) / 32768 : l;
+      if (Math.max(Math.abs(l), Math.abs(r)) >= QUIET) {
         this.loud(i);
       } else {
         this.sinceLoud++;
@@ -329,12 +339,14 @@ class NgfxePcm extends AudioWorkletProcessor {
         this.overflow++;
         continue;
       }
-      this.ring[(this.head + this.count) % CAPACITY] = v;
+      const at = (this.head + this.count) % CAPACITY;
+      this.ring[at] = (l + r) / 2;
+      this.sides[at] = (l - r) / 2;
       this.count++;
       this.marks.written++;
     }
-    this.keyLeft = Math.max(0, this.keyLeft - samples.length);
-    this.received += samples.length;
+    this.keyLeft = Math.max(0, this.keyLeft - n);
+    this.received += n;
     if (this.lastRender === 0) {
       // not rendering yet (suspended until a click): only the newest samples, the target's worth or a carried ring's goal
       this.keepNewest(this.goal, false);
@@ -364,6 +376,7 @@ class NgfxePcm extends AudioWorkletProcessor {
       return undefined;
     }
     const v = this.ring[this.head];
+    this.side = this.sides[this.head] ?? 0;
     this.head = (this.head + 1) % CAPACITY;
     this.count--;
     this.marks.read++;
@@ -383,6 +396,7 @@ class NgfxePcm extends AudioWorkletProcessor {
     if (!out) {
       return true;
     }
+    const right = outputs[0]?.[1]; // the node gives two (./audio.ts); with one channel it is the mean
     const now = Date.now();
     if (this.lastRender !== 0 && now - this.lastRender > 100 && this.primed) {
       this.logGap(this.lastRender, (now - this.lastRender) * 1000, GAP_KINDS.stalled); // the worklet's rendering stopped
@@ -419,6 +433,7 @@ class NgfxePcm extends AudioWorkletProcessor {
     if (!this.primed) {
       if (fill < this.goal) {
         out.fill(0);
+        right?.fill(0);
         if (this.gapStart !== 0) this.gapSamples += out.length;
         this.renderMotor(outputs[1]);
         this.report(fill);
@@ -433,7 +448,9 @@ class NgfxePcm extends AudioWorkletProcessor {
       this.fillAvg = fill;
       this.pos = 0;
       this.cur = this.pop() ?? 0;
+      this.curSide = this.side;
       this.next = this.pop() ?? this.cur;
+      this.nextSide = this.side;
       if (this.marks.read >= this.marks.next) this.take(this.marks.pass(), 0);
     }
     this.fillAvg += (fill - this.fillAvg) * SMOOTHING;
@@ -445,20 +462,30 @@ class NgfxePcm extends AudioWorkletProcessor {
     for (let i = 0; i < out.length; i++) {
       if (starved) {
         out[i] = 0;
+        if (right) right[i] = 0;
         missing++;
         continue;
       }
-      out[i] = this.cur + (this.next - this.cur) * this.pos;
+      const mean = this.cur + (this.next - this.cur) * this.pos;
+      if (right) {
+        const half = this.curSide + (this.nextSide - this.curSide) * this.pos;
+        out[i] = mean + half;
+        right[i] = mean - half;
+      } else {
+        out[i] = mean;
+      }
       this.pos += step;
       while (this.pos >= 1) {
         this.pos -= 1;
         this.cur = this.next;
+        this.curSide = this.nextSide;
         const v = this.pop();
         if (v === undefined) {
           starved = true;
           break;
         }
         this.next = v;
+        this.nextSide = this.side;
         // a state whose sound has played: taken at this output sample (checked once per pop)
         if (this.marks.read >= this.marks.next) this.take(this.marks.pass(), i);
       }

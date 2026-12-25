@@ -771,16 +771,21 @@ fn models(
     });
     let mfi = Mfi::with_clocks(kd, ctsi.ctsi.machine_hz, u64::from(ctsi.ctsi.sys_hz), tx_lead)
         .with_fsm_facts(crate::radio::MFI_FSM);
-    let mut audio = Box::new(
-        ngfxe_part_audio::Audio::new(u32::try_from(hz).unwrap_or(u32::MAX))
-            .map_err(|e| err(format!("the mixer: {e:?}")))?,
-    );
-    if audio.source(crate::codec::SOURCE_NAME) != Some(crate::codec::SOURCE) {
-        return Err(err("the mixer's source for the codec interface"));
-    }
-    if audio.source(crate::fm::SOURCE_NAME) != Some(crate::fm::SOURCE) {
-        return Err(err("the mixer's source for the FM radio"));
-    }
+    // the two mixers of the phone's two channels (`crate::codec`), with the same sources
+    let mixer = || {
+        let mut m = Box::new(
+            ngfxe_part_audio::Audio::new(u32::try_from(hz).unwrap_or(u32::MAX))
+                .map_err(|e| err(format!("the mixer: {e:?}")))?,
+        );
+        if m.source(crate::codec::SOURCE_NAME) != Some(crate::codec::SOURCE) {
+            return Err(err("the mixer's source for the codec interface"));
+        }
+        if m.source(crate::fm::SOURCE_NAME) != Some(crate::fm::SOURCE) {
+            return Err(err("the mixer's source for the FM radio"));
+        }
+        Ok(m)
+    };
+    let (audio, side) = (mixer()?, mixer()?);
     // the microphone: a `--mic` file, else the built-in sample or silence (`crate::codec`)
     let mut mic = ngfxe_part_audio::Mic::default();
     if let Some((pcm, rate)) = &o.mic {
@@ -849,6 +854,7 @@ fn models(
         codec: ngfxe_ip_upp::uif::codec::UifCodec::new(hz),
         stereo: crate::codec::Stereo::default(),
         audio,
+        side,
         mic,
         mic_default: o.mic_sample,
         card: o.sim.card().map_err(err)?,

@@ -69,7 +69,7 @@ impl Host for Kept {
         }
     }
     fn frame(&mut self, _header: &FrameHeader, _rgb: &[u8]) {}
-    fn pcm(&mut self, _first: u64, _samples: &[i16]) {}
+    fn pcm(&mut self, _first: u64, _samples: &[i16], _side: &[i16]) {}
     fn audio_flush(&mut self) {}
     fn persist(&mut self, _p: &Persist<'_>) -> Result<Given, String> {
         Ok(Given::Kept)

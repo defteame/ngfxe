@@ -36,7 +36,7 @@ pub struct BasicRunner {
     pub samples: u64,
     /// Keep the rendered PCM, for a WAV.
     pub keep_pcm: bool,
-    /// The PCM, when kept.
+    /// The PCM, when kept: mono, a stream in stereo as the mean of its channels.
     pub pcm: Vec<i16>,
 }
 
@@ -93,9 +93,13 @@ impl Runner<AnyNode> for BasicRunner {
                 let pcm = &mut self.pcm;
                 for n in nodes.iter_mut() {
                     for s in 0..n.sounds() {
+                        let stereo = n.sound(s).is_some_and(|f| f.channels == 2);
                         n.render_sound(s, &mut |b| {
-                            got += b.len() as u64;
-                            if keep {
+                            got += b.len() as u64 / if stereo { 2 } else { 1 };
+                            if keep && stereo {
+                                let mean = |p: &[i16]| ((i32::from(p[0]) + i32::from(p[1])) >> 1) as i16;
+                                pcm.extend(b.chunks_exact(2).map(mean));
+                            } else if keep {
                                 pcm.extend_from_slice(b);
                             }
                         });

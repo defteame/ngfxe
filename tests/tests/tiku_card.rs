@@ -225,7 +225,7 @@ impl Host for Keeps {
     }
     fn post(&mut self, _e: PageEvent) {}
     fn frame(&mut self, _header: &FrameHeader, _rgb: &[u8]) {}
-    fn pcm(&mut self, _first: u64, _samples: &[i16]) {}
+    fn pcm(&mut self, _first: u64, _samples: &[i16], _side: &[i16]) {}
     fn audio_flush(&mut self) {}
     fn persist(&mut self, p: &Persist<'_>) -> Result<ngfxe_app_driver::driver::Given, String> {
         self.media.extend(p.media.iter().map(|(path, _)| path.clone()));

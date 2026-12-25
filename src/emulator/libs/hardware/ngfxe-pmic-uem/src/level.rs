@@ -90,6 +90,8 @@ const EK_OUT_SHIFT: u32 = 10;
 const EK_LEFT: u16 = 0x001F;
 /// The UEMEK's amplifier register, `0x17`.
 const EK_PA_REG: usize = uemek::CAL_REG;
+/// The UEMEK's output select that drives HF and HFR, a stereo headset's two sides.
+const EK_HF_HFR: u16 = 6;
 /// `0x17` bit 0: the amplifier on.
 const EK_PA_ON: u16 = 0x0001;
 
@@ -170,6 +172,15 @@ impl Uem {
 }
 
 impl Uem {
+    /// Whether the codec's sound leaves in two channels: on a UEMEK with both its converters on and HF and HFR selected,
+    /// a stereo headset's left and right, while the loudspeaker's amplifier is off. Every other way out carries one,
+    /// and the UEM family has one converter.
+    #[must_use]
+    pub fn stereo_out(&self) -> bool {
+        const BOTH: u16 = uemek::CODEC_SOUND | uemek::CODEC_RIGHT;
+        self.two_outputs() && self.uemek().is_some_and(|ek| ek.reg[uemek::CODEC_REG] & BOTH == BOTH)
+    }
+
     /// Whether a UEMEK plays its third microphone pair from the loudspeaker: the pair selected as the input (4 or 5),
     /// both converters on and the loudspeaker's amplifier on. The 6230's 05.50 sets this when its radio goes to the
     /// loudspeaker (`0x15` 0x00D5, `0x16` 0x816B, `0x17` 0x0FEB), and its DSP reads and writes no sound meanwhile, so
@@ -181,6 +192,13 @@ impl Uem {
             matches!(ek.reg[uemek::INPUT_REG] >> uemek::INPUT_SHIFT, 4 | 5)
                 && ek.reg[uemek::CODEC_REG] & BOTH == BOTH
                 && ek.reg[EK_PA_REG] & EK_PA_ON != 0
+        })
+    }
+
+    /// A UEMEK's HF and HFR selected together, its loudspeaker amplifier off.
+    fn two_outputs(&self) -> bool {
+        self.uemek().is_some_and(|ek| {
+            ek.reg[EK_PA_REG] & EK_PA_ON == 0 && (ek.reg[uemek::INPUT_REG] >> EK_OUT_SHIFT) & 7 == EK_HF_HFR
         })
     }
 }
@@ -400,6 +418,26 @@ mod tests {
         ek.reg[EK_PA_REG] = 0;
         ek.reg[uemek::INPUT_REG] = 25;
         assert_eq!(u.sound_out(), None, "no output selected");
+    }
+
+    #[test]
+    fn two_channels_take_both_converters_and_both_outputs() {
+        let mut u = uem(Backend::Uemek);
+        let both = uemek::CODEC_SOUND | uemek::CODEC_RIGHT;
+        for (converters, sel, pa, want) in [
+            (both, 6, 0, true),
+            (uemek::CODEC_SOUND, 6, 0, false),
+            (both, 2, 0, false),
+            (both, 1, 0, false),
+            (both, 6, EK_PA_ON, false),
+        ] {
+            let ek = u.uemek_mut().expect("its second device");
+            ek.reg[uemek::CODEC_REG] = converters;
+            ek.reg[uemek::INPUT_REG] = sel << EK_OUT_SHIFT;
+            ek.reg[EK_PA_REG] = pa;
+            assert_eq!(u.stereo_out(), want, "{converters:#x} {sel} {pa}");
+        }
+        assert!(!uem(Backend::Uem44).stereo_out());
     }
 
     const fn at(output: Output, mic: bool, code: u8) -> SoundOut {

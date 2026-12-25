@@ -123,7 +123,7 @@ impl Host for Slow {
         self.shown += 1;
         self.screen = rgb.to_vec();
     }
-    fn pcm(&mut self, _: u64, samples: &[i16]) {
+    fn pcm(&mut self, _: u64, samples: &[i16], _: &[i16]) {
         self.sound += samples.len();
     }
     fn audio_flush(&mut self) {}

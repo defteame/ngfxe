@@ -45,10 +45,13 @@ impl<E: Opens> Phone<E> {
         if self.pcm_out.is_empty() {
             return;
         }
-        h.pcm(self.pcm_first, &self.pcm_out);
+        // one channel, unless the phone's two differ in it
+        let apart = self.side_out.iter().any(|&s| s != 0);
+        h.pcm(self.pcm_first, &self.pcm_out, if apart { &self.side_out } else { &[] });
         self.stats.parts.audio_posts += 1;
         self.pcm_first += self.pcm_out.len() as u64;
         self.pcm_out.clear();
+        self.side_out.clear();
     }
 
     /// At a slice's end: the motor's state sent where it changed, or to a new sink, while the sound flows; the stream's

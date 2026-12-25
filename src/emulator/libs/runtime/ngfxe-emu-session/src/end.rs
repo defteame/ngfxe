@@ -84,7 +84,8 @@ impl Session {
             for n in self.assembled.machine.nodes_mut() {
                 n.tick_outputs();
                 for s in 0..n.sounds() {
-                    n.render_sound(s, &mut |b| sound.take(b));
+                    let channels = n.sound(s).map_or(1, |f| f.channels);
+                    n.render_sound(s, &mut |b| sound.take(b, channels));
                 }
             }
         }

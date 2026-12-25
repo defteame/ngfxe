@@ -627,7 +627,8 @@ impl TikuNode {
         f.drain();
         let audio = f.second.as_deref().map_or(0, |s| s.audio);
         while f.d.codec.due() <= now {
-            f.d.stereo.end_frame();
+            // the second node plays nothing: the clip is the phone's to make
+            let _ = f.d.stereo.end_frame(f.d.codec.clip_frames);
             let (at, k) = (f.d.codec.due(), f.d.codec.mic_sample());
             let heard = f.second.as_deref().map_or(0, |s| s.ears.heard(at, k));
             let word = ngfxe_ip_upp::uif::codec::mic_word(heard, audio);

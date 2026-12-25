@@ -173,15 +173,24 @@ impl Services {
 }
 
 impl Services {
-    /// The sound posted to the worklet: `samples`, the first of them sample `first` of the phone's stream.
-    fn post_sound(&self, first: u64, samples: &[i16]) {
+    /// The sound posted to the worklet: `samples`, the first of them sample `first` of the phone's stream, and half the
+    /// two channels' difference in `side`, empty where they are the same.
+    fn post_sound(&self, first: u64, samples: &[i16], side: &[i16]) {
         let Some(port) = &self.audio else { return };
-        let msg = PcmHeader {
-            channels: 1,
+        let header = |channels| PcmHeader {
+            channels,
             rate: ngfxe_emu_session::AUDIO_RATE,
             first,
-        }
-        .message(samples);
+        };
+        let msg = if side.is_empty() {
+            header(1).message(samples)
+        } else {
+            let pairs = samples.iter().zip(side);
+            let both: Vec<i16> = pairs
+                .flat_map(|(m, s)| [m.saturating_add(*s), m.saturating_sub(*s)])
+                .collect();
+            header(2).message(&both)
+        };
         let buf = Uint8Array::from(msg.as_slice()).buffer();
         let _ = port.post_message_with_transferable(&buf, &Array::of1(&buf));
     }
@@ -196,8 +205,8 @@ impl Services {
         v[carry::CALM] = f64::from(u8::from(c.calm));
         v[carry::ADAPTIVE] = f64::from(u8::from(c.adaptive));
         let _ = port.post_message(&Float64Array::from(v.as_slice()));
-        let (first, samples) = self.posted.last(c.queued);
-        self.post_sound(first, &samples);
+        let (first, samples, side) = self.posted.last(c.queued);
+        self.post_sound(first, &samples, &side);
     }
 }
 
@@ -284,10 +293,10 @@ impl Host for Services {
         }
     }
 
-    fn pcm(&mut self, first: u64, samples: &[i16]) {
+    fn pcm(&mut self, first: u64, samples: &[i16], side: &[i16]) {
         if self.audio.is_some() {
-            self.post_sound(first, samples);
-            self.posted.push(first, samples);
+            self.post_sound(first, samples, side);
+            self.posted.push(first, samples, side);
         }
     }
 

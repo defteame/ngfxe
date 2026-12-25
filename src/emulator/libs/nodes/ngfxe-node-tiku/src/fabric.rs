@@ -981,10 +981,13 @@ impl Fab {
     fn codec_tick(&mut self, now: u64) {
         let audio = self.d.uem.codec_control();
         // the volume the phone's writes set, against its defaults
-        let gain = self.d.volume.gain(self.d.uem.sound_out());
+        let out = self.d.uem.sound_out();
+        let gain = self.d.volume.gain(out);
+        let two = self.d.uem.stereo_out();
         while self.d.codec.due() <= now {
             let at = self.d.codec.due();
-            self.d.stereo.end_frame();
+            let slot = self.d.codec.clip_frames;
+            let side = self.d.stereo.end_frame(slot);
             let d = &*self.d;
             let mut heard = [0i16];
             if d.mic.is_live() {
@@ -1000,6 +1003,13 @@ impl Fab {
                 let _ = self
                     .d
                     .audio
+                    .pcm(crate::codec::SOURCE, at, ngfxe_ip_upp::uif::codec::OUT_RATE_HZ, &clip);
+            }
+            if let Some(mut clip) = side.filter(|_| two) {
+                ngfxe_pmic_uem::level::scale(&mut clip, gain);
+                let _ = self
+                    .d
+                    .side
                     .pcm(crate::codec::SOURCE, at, ngfxe_ip_upp::uif::codec::OUT_RATE_HZ, &clip);
             }
             self.d.raise(wiring::UIF_CODEC);
@@ -1149,6 +1159,7 @@ impl Fab {
         d.codec.reset();
         d.stereo.reset();
         d.audio.stop_all(self.cx.now);
+        d.side.stop_all(self.cx.now);
         Device::reset(&mut *d.mfi, kind, &mut self.cx);
         Device::reset(&mut d.scu, kind, &mut self.cx);
         Device::reset(&mut d.coder, kind, &mut self.cx);

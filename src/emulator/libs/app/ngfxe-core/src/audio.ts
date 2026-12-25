@@ -12,7 +12,7 @@ import type { MotorModel } from "./motor.ts";
  *  imported here). */
 const WORKLET_NAME = "ngfxe-pcm";
 
-/** A PCM sink node on `context` (the worklet loaded first), its sound (output 0) connected to `destination` (default:
+/** A PCM sink node on `context` (the worklet loaded first), its sound (output 0, left and right) connected to `destination` (default:
  *  the context's). `queueMs`: the sound queued after a silence (0 off); `motor`: the model its second output follows
  *  (./motor.ts's `MOTOR_OUTPUT`; none: zeros), which is connected to nothing here; `floorMs`: what a key leaves queued
  *  of a held cushion (left out: the target, the key's sound at once). */
@@ -28,7 +28,7 @@ export async function sinkNode(
   const node = new AudioWorkletNode(context, WORKLET_NAME, {
     numberOfInputs: 0,
     numberOfOutputs: 2,
-    outputChannelCount: [1, 2],
+    outputChannelCount: [2, 2],
     parameterData: {
       queue: queueMs / 1000,
       ...(floorMs === undefined ? {} : { floor: floorMs / 1000 }),

@@ -766,9 +766,18 @@ impl Session {
     }
 
     /// The phone's sound since the last drain (kept for a frontend that plays or writes it: an interactive session,
-    /// `--audio-out`), mono at [`AUDIO_RATE`].
+    /// `--audio-out`), mono at [`AUDIO_RATE`]: a phone in stereo gives the mean of its channels.
     pub fn drain_audio(&mut self, out: &mut Vec<i16>) {
         out.extend(self.drivers.sound.pcm.drain(..));
+        self.drivers.sound.side.clear();
+    }
+
+    /// The phone's sound since the last drain, as [`Session::drain_audio`] gives it, and into `side` half its left
+    /// channel less the right, sample for sample: `mean + side` is the left, `mean - side` the right. A mono phone
+    /// adds nothing to `side`.
+    pub fn drain_sound(&mut self, mean: &mut Vec<i16>, side: &mut Vec<i16>) {
+        mean.extend(self.drivers.sound.pcm.drain(..));
+        side.extend(self.drivers.sound.side.drain(..));
     }
 
     /// The session at a glance: the step node's clock and power mode, and the user's surface as the nodes report it

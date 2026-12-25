@@ -93,6 +93,7 @@ enum Sec {
     UifLines,
     Stereo,
     Audio,
+    Side,
     StWire,
     Latches,
     Nor,
@@ -236,6 +237,7 @@ impl TikuNode {
         add(Sec::UifCodec, Place::ONLY, &ngfxe_ip_upp::uif::codec::SECTION);
         add(Sec::Stereo, Place::ONLY, &crate::codec::SECTION);
         add(Sec::Audio, Place::ONLY, &ngfxe_part_audio::mixer::SECTION);
+        add(Sec::Side, Place::ONLY, &crate::codec::SIDE_SECTION);
         add(Sec::Pup, Place::ONLY, &ngfxe_ip_upp::pup::SECTION);
         add(Sec::Simif, Place::ONLY, &ngfxe_ip_upp::simif::SECTION);
         add(Sec::Accif, Place::ONLY, &ngfxe_ip_upp::accif::SECTION);
@@ -670,6 +672,7 @@ impl Node for TikuNode {
             Sec::UifCodec => f.d.codec.visit(v),
             Sec::Stereo => f.d.stereo.visit(v),
             Sec::Audio => f.d.audio.visit(v),
+            Sec::Side => f.d.side.visit(v),
             Sec::StWire => {
                 if let Some(w) = f.d.stwire.as_deref_mut() {
                     w.visit(v);

@@ -45,7 +45,7 @@ impl Host for Window {
     }
     fn post(&mut self, _e: PageEvent) {}
     fn frame(&mut self, _header: &FrameHeader, _rgb: &[u8]) {}
-    fn pcm(&mut self, _first: u64, _samples: &[i16]) {}
+    fn pcm(&mut self, _first: u64, _samples: &[i16], _side: &[i16]) {}
     fn audio_flush(&mut self) {}
     fn audio_key(&mut self) {
         self.cuts += 1;

@@ -99,7 +99,7 @@ impl Host for Clock {
     fn frame(&mut self, _header: &FrameHeader, _rgb: &[u8]) {
         self.frames += 1;
     }
-    fn pcm(&mut self, _first: u64, samples: &[i16]) {
+    fn pcm(&mut self, _first: u64, samples: &[i16], _side: &[i16]) {
         self.pcm.extend_from_slice(samples);
     }
     fn audio_flush(&mut self) {}

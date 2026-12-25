@@ -404,7 +404,7 @@ mod scene {
             let t = self.wall_us();
             self.frame_at.push(t);
         }
-        fn pcm(&mut self, _first: u64, samples: &[i16]) {
+        fn pcm(&mut self, _first: u64, samples: &[i16], _side: &[i16]) {
             self.pcm += samples.len() as u64;
             // a sound's onset: a loud sample after at least 100 ms of quiet ones
             for &x in samples {

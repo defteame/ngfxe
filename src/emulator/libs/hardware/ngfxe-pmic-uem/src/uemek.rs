@@ -114,6 +114,11 @@ pub const CODEC_MIC: u16 = 0x0080;
 /// the 6230 (`0x3C55`).
 pub const MIC_GAIN_SHIFT: u32 = 10;
 
+/// `0x15` bit 5: the sound's second converter, the right channel's, powered \[C:fw: Phoenix's BB4.5 audio routing for
+/// the UEME, the FN's setter of the field, read for facts\]; [`CODEC_SOUND`] is the left's. A key tone and a call leave
+/// it off \[C:run: the 6230's `0x3C55`\].
+pub const CODEC_RIGHT: u16 = 0x0020;
+
 /// Device 2's register whose bits 15–13 select the analog input, the UEM's `MicSel`: `0x16` \[C:fw: Phoenix's BB4.5
 /// audio routing for the UEME, the FN's setter of the field, read for facts\]. 1 is MIC2 at 0 dB, 2 MIC2 at 20 dB, 3
 /// MIC1 at 20 dB, 4 MIC3 at 0 dB, 5 MIC3 at 20 dB, 0 none, and 7 the FM receiver's ([`INPUT_FM`]).

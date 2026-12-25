@@ -152,8 +152,9 @@ impl Drivers {
         let mut rendered = false;
         for node in nodes.iter_mut() {
             for s in 0..node.sounds() {
+                let channels = node.sound(s).map_or(1, |f| f.channels);
                 node.render_sound(s, &mut |b| {
-                    sound.take(b);
+                    sound.take(b, channels);
                     rendered |= !b.is_empty();
                 });
             }

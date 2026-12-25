@@ -255,7 +255,7 @@ impl ngfxe_app_driver::driver::Host for PageHost {
         }
     }
     fn frame(&mut self, _: &ngfxe_app_driver::driver::FrameHeader, _: &[u8]) {}
-    fn pcm(&mut self, _: u64, _: &[i16]) {}
+    fn pcm(&mut self, _: u64, _: &[i16], _: &[i16]) {}
     fn audio_flush(&mut self) {}
     fn persist(
         &mut self,

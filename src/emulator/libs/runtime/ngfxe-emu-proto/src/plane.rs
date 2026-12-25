@@ -48,7 +48,7 @@ fn put(out: &mut [u8], at: usize, bytes: &[u8]) {
 /// platforms that run a browser are little-endian).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct PcmHeader {
-    /// Interleaved channels (1 for the session's sound).
+    /// Interleaved channels, the left first (the session's sound: 2 while the phone plays its channels apart, else 1).
     pub channels: u8,
     /// Samples per second per channel (16,000 for the session's sound).
     pub rate: u32,

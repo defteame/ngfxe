@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Native audio: the session thread pushes the phone's 16 kHz PCM into a lock-free SPSC ring ([`AudioSink`]); a `cpal`
+//! Native audio: the session thread pushes the phone's 16 kHz PCM into a lock-free SPSC ring ([`AudioSink`]), a frame of
+//! left and right a sample (the same twice while the phone plays one channel); a `cpal`
 //! output callback pulls it through the steered resampler at the device's own rate ([`Speakers`]), its stream kept
 //! playing by [`crate::native::output`].
 //!
@@ -22,7 +23,7 @@ use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
 use cpal::{FromSample, SampleFormat, SizedSample};
 
 use crate::native::output::{Output, Outputs};
-use crate::native::resample::{RING_MS, Steered, resync_excess};
+use crate::native::resample::{Heard, RING_MS, Steered, resync_excess};
 use ngfxe_app_proto::protocol::AudioGap;
 use ngfxe_app_proto::protocol::sound_ring::{
     DRAIN_CALM_US, DRAIN_SILENCE, KEY_HOLDOFF_SAMPLES, KEY_HOLDOFF_US, ONSET_QUIET, QUIET, STEADY_BAND_PCT, TARGET_MS,
@@ -256,10 +257,10 @@ const STOOD: Duration = Duration::from_millis(100);
 
 /// The producer's end: the session thread pushes the phone's PCM here.
 pub(crate) struct AudioSink {
-    producer: rtrb::Producer<i16>,
+    producer: rtrb::Producer<[i16; 2]>,
     shared: Arc<AudioShared>,
-    /// The samples of a push kept (all but a long silence's let go), reused.
-    kept: Vec<i16>,
+    /// The frames of a push kept (all but a long silence's let go), reused.
+    kept: Vec<[i16; 2]>,
     /// Count incoming samples even when the drain lets them go or the ring is full.
     key_left: usize,
 }
@@ -277,8 +278,9 @@ impl AudioSink {
         self.key_left = 0;
     }
 
-    /// Pushes samples; what does not fit is dropped and counted (overflow).
-    pub(crate) fn push(&mut self, pcm: &[i16]) {
+    /// Pushes samples: `pcm` the mean of the two channels, `side` half the left less the right for each, or empty for
+    /// one channel ([`crate::driver::host::Host::pcm`]). What does not fit is dropped and counted (overflow).
+    pub(crate) fn push(&mut self, pcm: &[i16], side: &[i16]) {
         if pcm.is_empty() {
             return;
         }
@@ -305,7 +307,8 @@ impl AudioSink {
         self.kept.clear();
         for (i, &v) in pcm[..room].iter().enumerate() {
             let at = self.kept.len() as u64;
-            if v.unsigned_abs() >= QUIET {
+            let half = side.get(i).copied().unwrap_or(0);
+            if v.unsigned_abs().max(half.unsigned_abs()) >= QUIET {
                 if since >= ONSET_QUIET && since >= unread + at && !keyed && i >= key_left && !calm {
                     s.onset_at.store(written + at, Relaxed);
                 }
@@ -319,7 +322,7 @@ impl AudioSink {
                     continue;
                 }
             }
-            self.kept.push(v);
+            self.kept.push([v.saturating_add(half), v.saturating_sub(half)]);
         }
         s.since_loud.store(since, Relaxed);
         s.draining.store(draining, Relaxed);
@@ -347,14 +350,14 @@ impl AudioSink {
 
 /// The computer's audio: a `cpal` stream on the default device pulling from the ring.
 struct Speakers {
-    consumer: Arc<Mutex<rtrb::Consumer<i16>>>,
+    consumer: Arc<Mutex<rtrb::Consumer<[i16; 2]>>>,
     shared: Arc<AudioShared>,
 }
 
 /// A ring, its producer's end and its output's end, the default device's stream being opened. A computer without a
 /// device runs silent until it has one ([`crate::native::output`]).
 pub(crate) fn start() -> (AudioSink, Output) {
-    let (producer, consumer) = rtrb::RingBuffer::<i16>::new(RING_LEN);
+    let (producer, consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
     let shared = Arc::new(AudioShared::default());
     let speakers = Speakers {
         consumer: Arc::new(Mutex::new(consumer)),
@@ -395,12 +398,12 @@ fn build<T: SizedSample + FromSample<f32>>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
     number: u32,
-    consumer: &Arc<Mutex<rtrb::Consumer<i16>>>,
+    consumer: &Arc<Mutex<rtrb::Consumer<[i16; 2]>>>,
     shared: &Arc<AudioShared>,
 ) -> Result<cpal::Stream, String> {
     let channels = usize::from(config.channels.max(1));
     let mut fill = filler(number, config.sample_rate, Arc::clone(consumer), Arc::clone(shared));
-    let mut mono = vec![0.0f32; 16_384];
+    let mut heard = vec![[0.0f32; 2]; 16_384];
     let errors = Arc::clone(shared);
     // the callback's thread raised by its first callback, unless the placement is off
     let mut raised = !crate::native::inputs::placement().audio;
@@ -413,11 +416,11 @@ fn build<T: SizedSample + FromSample<f32>>(
                     let _ = ngfxe_host::placement::audio_thread();
                 }
                 let frames = data.len() / channels;
-                if mono.len() < frames {
-                    mono.resize(frames, 0.0);
+                if heard.len() < frames {
+                    heard.resize(frames, [0.0; 2]);
                 }
-                fill(&mut mono[..frames], Instant::now());
-                write(data, channels, &mono[..frames]);
+                fill(&mut heard[..frames], Instant::now());
+                write(data, channels, &heard[..frames]);
             },
             move |err| errors.reported(number, err.kind(), &err.to_string()),
             None,
@@ -425,14 +428,14 @@ fn build<T: SizedSample + FromSample<f32>>(
         .map_err(|e| format!("cannot build the output stream: {e}"))
 }
 
-/// What stream `number`'s callback does, a buffer of one channel at the device's `rate` at a time and when: the ring
+/// What stream `number`'s callback does, a buffer of frames at the device's `rate` at a time and when: the ring
 /// pulled through a resampler of its own.
 fn filler(
     number: u32,
     rate: u32,
-    consumer: Arc<Mutex<rtrb::Consumer<i16>>>,
+    consumer: Arc<Mutex<rtrb::Consumer<[i16; 2]>>>,
     counters: Arc<AudioShared>,
-) -> impl FnMut(&mut [f32], Instant) + Send + 'static {
+) -> impl FnMut(&mut [Heard], Instant) + Send + 'static {
     let mut resampler = Steered::new(PCM_RATE, rate, TARGET);
     let mut last: Option<Instant> = None;
     // a run dry not yet over: its first silent sample and its output frames of silence so far
@@ -444,10 +447,10 @@ fn filler(
     let mut onset_wait: Option<Instant> = None;
     // the last key this callback acted on (`AudioShared::key_at_us`'s)
     let mut key_seen = 0u64;
-    move |out: &mut [f32], now: Instant| {
+    move |out: &mut [Heard], now: Instant| {
         if counters.stream.load(Relaxed) != number {
             // given up, and another in use
-            out.fill(0.0);
+            out.fill([0.0; 2]);
             return;
         }
         // the output stood still since its last callback, as one slow to start does after its first
@@ -467,7 +470,7 @@ fn filler(
         counters.callbacks.fetch_add(1, Relaxed);
         // the ring is shared with a rebuilt stream only while this one is being dropped: never wait for it
         let Ok(mut ring) = consumer.try_lock() else {
-            out.fill(0.0);
+            out.fill([0.0; 2]);
             return;
         };
         // what the callbacks have read so far and the onset they last acted on (a rebuilt stream's go on)
@@ -498,7 +501,7 @@ fn filler(
             if let Some((at, frames)) = gap.take() {
                 counters.gap(at, frames * 1_000_000 / out_rate, AudioGap::RAN_DRY);
             }
-            out.fill(0.0);
+            out.fill([0.0; 2]);
             resampler.unprime();
             return;
         }
@@ -644,10 +647,17 @@ fn key_cut(fill: usize, goal: usize, floor: usize) -> (usize, usize) {
     (fill.saturating_sub(keep), keep)
 }
 
-fn write<T: SizedSample + FromSample<f32>>(data: &mut [T], channels: usize, mono: &[f32]) {
-    for (frame, &m) in data.chunks_mut(channels).zip(mono.iter()) {
-        for s in frame {
-            *s = T::from_sample(m);
+/// The frames on the device's channels: the first two are left and right, any other their mean, as is the one of a
+/// device with one.
+fn write<T: SizedSample + FromSample<f32>>(data: &mut [T], channels: usize, heard: &[Heard]) {
+    for (frame, &[l, r]) in data.chunks_mut(channels).zip(heard) {
+        let mean = f32::midpoint(l, r);
+        for (c, s) in frame.iter_mut().enumerate() {
+            *s = T::from_sample(match c {
+                0 if channels > 1 => l,
+                1 => r,
+                _ => mean,
+            });
         }
     }
 }
@@ -665,7 +675,7 @@ mod tests {
             (4_800, 4_800, false, true),
             (1_600, 800, true, true),
         ] {
-            let (producer, _consumer) = rtrb::RingBuffer::<i16>::new(RING_LEN);
+            let (producer, _consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
             let shared = Arc::new(AudioShared {
                 origin: Instant::now().checked_sub(Duration::from_secs(2)).unwrap(),
                 ..AudioShared::default()
@@ -678,35 +688,69 @@ mod tests {
             };
             // The wall clock has crossed the key interval before the phone hands over the sound.
             sink.key(1);
-            sink.push(&vec![0; split]);
+            sink.push(&vec![0; split], &[]);
             if flush {
                 sink.flush();
             }
             let mut tail = vec![0; quiet - split];
             tail.push(900);
-            sink.push(&tail);
+            sink.push(&tail, &[]);
             assert_eq!(shared.written.load(Relaxed), quiet as u64 + 1);
             let position = if queued { quiet as u64 } else { 0 };
             assert_eq!(shared.onset_at.load(Relaxed), position, "late key sound at {quiet}");
         }
     }
 
+    /// The two channels go to the device's first two apart, their mean to any other and to a device with one; the same
+    /// sample twice is every channel's.
+    #[test]
+    fn the_two_channels_reach_the_devices_own() {
+        let heard = [[0.5f32, -0.25], [0.125, 0.125]];
+        for (channels, want) in [
+            (1, vec![0.125, 0.125]),
+            (2, vec![0.5, -0.25, 0.125, 0.125]),
+            (3, vec![0.5, -0.25, 0.125, 0.125, 0.125, 0.125]),
+        ] {
+            let mut data = vec![9.0f32; 2 * channels];
+            write(&mut data, channels, &heard);
+            assert_eq!(data, want, "{channels} channel(s)");
+        }
+    }
+
+    /// A push of two channels is queued as left and right, and a sound in their difference alone is a sound.
+    #[test]
+    fn a_push_in_stereo_is_queued_as_left_and_right() {
+        let (producer, mut consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
+        let shared = Arc::new(AudioShared::default());
+        let mut sink = AudioSink {
+            producer,
+            shared: Arc::clone(&shared),
+            kept: Vec::new(),
+            key_left: 0,
+        };
+        sink.push(&[100, 0, 32_000, 7], &[20, 900, 32_000, 0]);
+        sink.push(&[-5], &[]);
+        let queued: Vec<[i16; 2]> = std::iter::from_fn(|| consumer.pop().ok()).collect();
+        assert_eq!(queued, [[120, 80], [900, -900], [i16::MAX, 0], [7, 7], [-5, -5]]);
+        assert_eq!(shared.since_loud.load(Relaxed), 2, "the third the last loud one");
+    }
+
     /// A stream's callback: what it fills, and when it is called.
-    type Callback = Box<dyn FnMut(&mut [f32], Instant)>;
+    type Callback = Box<dyn FnMut(&mut [Heard], Instant)>;
 
     /// A phone that makes sound without a pause and what an output does with it, 10 ms at a time on the test's own clock,
     /// through the ring and the callback.
     struct Rig {
         sink: AudioSink,
-        consumer: Arc<Mutex<rtrb::Consumer<i16>>>,
+        consumer: Arc<Mutex<rtrb::Consumer<[i16; 2]>>>,
         /// The stream open now: its callback and the frames of 10 ms.
-        stream: Option<(Callback, Vec<f32>)>,
+        stream: Option<(Callback, Vec<Heard>)>,
         now: Instant,
     }
     impl Rig {
         /// The queue before sound plays, milliseconds, and whether only a slowdown arms it. The phone is quiet at first.
         fn new(queue_ms: u32, adaptive: bool) -> Rig {
-            let (producer, consumer) = rtrb::RingBuffer::<i16>::new(RING_LEN);
+            let (producer, consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
             let shared = Arc::new(AudioShared::default());
             shared.queue.store(queue_ms * PCM_RATE / 1_000, Relaxed);
             shared.adaptive.store(adaptive, Relaxed);
@@ -718,7 +762,7 @@ mod tests {
                 kept: Vec::new(),
                 key_left: 0,
             };
-            sink.push(&[0; 6_400]);
+            sink.push(&[0; 6_400], &[]);
             Rig {
                 sink,
                 consumer: Arc::new(Mutex::new(consumer)),
@@ -732,16 +776,16 @@ mod tests {
             let number = shared.stream.fetch_add(1, Relaxed) + 1;
             shared.flush.store(true, Relaxed);
             let fill = filler(number, rate, Arc::clone(&self.consumer), Arc::clone(shared));
-            self.stream = Some((Box::new(fill), vec![0.0; rate as usize / 100]));
+            self.stream = Some((Box::new(fill), vec![[0.0; 2]; rate as usize / 100]));
         }
         /// 10 ms of the phone's sound at this level, which the output takes or not: the loudest it plays.
         fn step(&mut self, level: i16, takes: bool) -> f32 {
             self.now += Duration::from_millis(10);
-            self.sink.push(&[level; 160]);
+            self.sink.push(&[level; 160], &[]);
             match self.stream.as_mut() {
                 Some((fill, out)) if takes => {
                     fill(out, self.now);
-                    out.iter().copied().fold(0.0, f32::max)
+                    out.iter().flatten().copied().fold(0.0, f32::max)
                 }
                 _ => 0.0,
             }
@@ -898,7 +942,7 @@ mod tests {
     /// (a key's own sound plays at once); what did not fit is no onset, and the written count is what fit.
     #[test]
     fn an_onset_is_a_loud_sample_after_a_silence_never_just_after_a_key_or_inside_a_sound() {
-        let (producer, _consumer) = rtrb::RingBuffer::<i16>::new(RING_LEN);
+        let (producer, _consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
         let shared = Arc::new(AudioShared::default());
         let mut sink = AudioSink {
             producer,
@@ -906,33 +950,33 @@ mod tests {
             kept: Vec::new(),
             key_left: 0,
         };
-        sink.push(&[0; 5_000]);
-        sink.push(&[0, 0, 900, 900]);
+        sink.push(&[0; 5_000], &[]);
+        sink.push(&[0, 0, 900, 900], &[]);
         assert_eq!(shared.onset_at.load(Relaxed), 5_002, "the loud sample's place");
         assert_eq!(shared.written.load(Relaxed), 5_004);
         // a loud stretch is one onset; a short silence makes none
-        sink.push(&[0; 1_000]);
-        sink.push(&[900]);
+        sink.push(&[0; 1_000], &[]);
+        sink.push(&[900], &[]);
         assert_eq!(shared.onset_at.load(Relaxed), 5_002);
         // after a silence again, but a key just now: none
-        sink.push(&[0; 5_000]);
+        sink.push(&[0; 5_000], &[]);
         let now = u64::try_from(shared.origin.elapsed().as_micros()).unwrap_or(0);
         shared.key_at_us.store(now.max(1), Relaxed);
-        sink.push(&[900]);
+        sink.push(&[900], &[]);
         assert_eq!(shared.onset_at.load(Relaxed), 5_002, "a key's own sound");
         // a rest inside a sound not yet played (loud samples still queued): none
         shared.key_at_us.store(0, Relaxed);
-        sink.push(&[0; 5_000]);
-        sink.push(&[900]);
+        sink.push(&[0; 5_000], &[]);
+        sink.push(&[900], &[]);
         assert_eq!(shared.onset_at.load(Relaxed), 5_002, "a rest inside a sound");
         // once all of it has played, a sound after a silence is one
         shared.read.store(shared.written.load(Relaxed), Relaxed);
-        sink.push(&[0; 5_000]);
-        sink.push(&[900]);
+        sink.push(&[0; 5_000], &[]);
+        sink.push(&[900], &[]);
         assert_eq!(shared.onset_at.load(Relaxed), shared.written.load(Relaxed) - 1);
         // a ring that cannot take it all: what fit counted, the rest overflow
         let room = RING_LEN as u64 - shared.written.load(Relaxed);
-        sink.push(&vec![0; usize::try_from(room).unwrap_or(0) + 10]);
+        sink.push(&vec![0; usize::try_from(room).unwrap_or(0) + 10], &[]);
         assert_eq!(shared.written.load(Relaxed), RING_LEN as u64);
         assert_eq!(shared.overflow.load(Relaxed), 10);
     }
@@ -942,7 +986,7 @@ mod tests {
     /// until the callback's next run dry or trim arms the queue again.
     #[test]
     fn a_long_silence_lets_the_cushion_go_once_the_machine_keeps_up() {
-        let (producer, _consumer) = rtrb::RingBuffer::<i16>::new(RING_LEN);
+        let (producer, _consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
         // the machine kept up since the origin, twenty seconds back
         let origin = Instant::now()
             .checked_sub(Duration::from_secs(20))
@@ -957,12 +1001,12 @@ mod tests {
             kept: Vec::new(),
             key_left: 0,
         };
-        sink.push(&[0; 5_000]);
-        sink.push(&[900; 100]);
+        sink.push(&[0; 5_000], &[]);
+        sink.push(&[900; 100], &[]);
         assert_eq!(shared.onset_at.load(Relaxed), 5_000, "a queued sound");
         // the callback holds its cushion: two seconds of silence, its first second written, the rest not
         shared.held.store(true, Relaxed);
-        sink.push(&vec![0; 32_000]);
+        sink.push(&vec![0; 32_000], &[]);
         assert_eq!(
             shared.written.load(Relaxed),
             5_100 + 15_999,
@@ -976,19 +1020,19 @@ mod tests {
         // The next input interval falls entirely inside silence let go by the producer.
         sink.key(1);
         let written = shared.written.load(Relaxed);
-        sink.push(&vec![0; KEY_HOLDOFF_SAMPLES]);
+        sink.push(&vec![0; KEY_HOLDOFF_SAMPLES], &[]);
         assert_eq!(shared.written.load(Relaxed), written);
         assert_eq!(sink.key_left, 0, "the key interval expires in drained silence");
         // calm: a sound after the silence plays at once, no onset; the drain over
-        sink.push(&[900]);
+        sink.push(&[900], &[]);
         assert_eq!(shared.onset_at.load(Relaxed), 5_000, "no queue while calm");
         assert!(!shared.draining.load(Relaxed), "a sound ends the drain");
         // a run dry (the callback's) arms the queue again: the next sound after a silence is an onset
         shared.unsteady(Instant::now());
         assert!(!shared.calm.load(Relaxed));
         shared.read.store(shared.written.load(Relaxed), Relaxed);
-        sink.push(&[0; 5_000]);
-        sink.push(&[900]);
+        sink.push(&[0; 5_000], &[]);
+        sink.push(&[900], &[]);
         assert_eq!(
             shared.onset_at.load(Relaxed),
             shared.written.load(Relaxed) - 1,
@@ -1000,7 +1044,7 @@ mod tests {
     /// callback's first run dry, trim or stall arms the queue.
     #[test]
     fn an_adaptive_queue_makes_no_onset_until_a_slowdown_arms_it() {
-        let (producer, _consumer) = rtrb::RingBuffer::<i16>::new(RING_LEN);
+        let (producer, _consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
         let shared = Arc::new(AudioShared::default());
         shared.adaptive.store(true, Relaxed);
         shared.calm.store(true, Relaxed);
@@ -1010,14 +1054,14 @@ mod tests {
             kept: Vec::new(),
             key_left: 0,
         };
-        sink.push(&[0; 5_000]);
-        sink.push(&[900]);
+        sink.push(&[0; 5_000], &[]);
+        sink.push(&[900], &[]);
         assert_eq!(shared.onset_at.load(Relaxed), 0, "in step: no onset");
         // a run dry (the callback's) arms the queue: the next sound after a silence is an onset
         shared.unsteady(Instant::now());
         shared.read.store(shared.written.load(Relaxed), Relaxed);
-        sink.push(&[0; 5_000]);
-        sink.push(&[900]);
+        sink.push(&[0; 5_000], &[]);
+        sink.push(&[900], &[]);
         assert_eq!(
             shared.onset_at.load(Relaxed),
             shared.written.load(Relaxed) - 1,
@@ -1028,7 +1072,7 @@ mod tests {
     /// Even with the queue armed by a slowdown, a response in the key's input interval plays in step.
     #[test]
     fn a_late_key_response_stays_immediate_when_the_queue_arms() {
-        let (producer, _consumer) = rtrb::RingBuffer::<i16>::new(RING_LEN);
+        let (producer, _consumer) = rtrb::RingBuffer::<[i16; 2]>::new(RING_LEN);
         let shared = Arc::new(AudioShared {
             origin: Instant::now().checked_sub(Duration::from_secs(2)).unwrap(),
             ..AudioShared::default()
@@ -1042,15 +1086,15 @@ mod tests {
             key_left: 0,
         };
         sink.key(1);
-        sink.push(&[0; 1_600]);
+        sink.push(&[0; 1_600], &[]);
         shared.unsteady(Instant::now());
         shared.read.store(shared.written.load(Relaxed), Relaxed);
-        sink.push(&[900]);
+        sink.push(&[900], &[]);
         assert!(!shared.calm.load(Relaxed));
         assert_eq!(shared.onset_at.load(Relaxed), 0);
         shared.read.store(shared.written.load(Relaxed), Relaxed);
-        sink.push(&[0; 5_000]);
-        sink.push(&[900]);
+        sink.push(&[0; 5_000], &[]);
+        sink.push(&[900], &[]);
         assert_eq!(shared.onset_at.load(Relaxed), shared.written.load(Relaxed) - 1);
     }
 

@@ -6,8 +6,8 @@ What the host hears of a phone, and how loud. The machine's other parts are on [
 
 ## One stream
 
-A node gives the host one mono 16 kHz stream in guest time, its mixer (`ngfxe-part-audio`'s `Audio`, with its
-`audio` section). The guest never reads it. The runner renders it every 10 ms and at a run's end, and `--audio-out`
+A node gives the host one 16 kHz stream in guest time, its mixer (`ngfxe-part-audio`'s `Audio`, with its
+`audio` section), mono on every node but TIKU's. The guest never reads it. The runner renders it every 10 ms and at a run's end, and `--audio-out`
 writes it to a WAV file.
 
 Its sources on a UPP phone:
@@ -18,7 +18,19 @@ Its sources on a UPP phone:
 | `dsp-midi` | The stand-in's MIDI synthesiser. |
 | `buzzer` | The UEM's buzzer driver (the 8310), and the FM station. |
 
-The TIKU node has one source, its codec interface.
+The WD2 node has one source, its codec interface. The TIKU node has two, its codec interface and the FM station.
+
+## Two channels
+
+The 6230's DSP writes pairs, and its UEMEK has two converters and two headset outputs, HF and HFR. Its node keeps two
+mixers: one of the channels' mean, one of half their difference. It gives the host left and right, the mean more and
+less that half. The difference plays only while the companion sends two channels out: both converters on, both
+headset outputs selected, the loudspeaker's amplifier off (`Uem::stereo_out`; `Uem::fm_stereo` for the station, which
+needs no converter). On any other way out left and right are the same, sample for sample.
+
+The session keeps the mean and the difference apart. The mean alone is what a frontend with one channel plays and what
+`--audio-out` writes. An app gets the difference beside it only while there is one, so a phone in mono costs what it
+did. In the browser such a chunk has two channels in its header, and the desktop app's ring always holds both.
 
 ## The way out on the phone
 
