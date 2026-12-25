@@ -981,6 +981,31 @@ mod tests {
         assert!(t.carry(now).is_some(), "a hiccup in the wait");
     }
 
+    /// Where a held cushion's fill left its band the machine didn't keep up, though nothing was heard of it and no gap is
+    /// reported: at a queue of 400 ms, 120 ms late are enough and 60 ms are not.
+    #[test]
+    fn a_new_output_starts_afresh_where_a_held_cushion_left_its_band() {
+        for (late, carried) in [(60_000, true), (120_000, false)] {
+            let mut t = Timeline::default();
+            t.queue(400);
+            let mut now = 0;
+            posts(&mut t, &mut now, 20, 640, 0);
+            posts(&mut t, &mut now, 300, 640, 1_000);
+            let reported = t.latest().1.len();
+            now += late;
+            // then the rest of it at once
+            t.pcm(now, &[1_000; 640]);
+            posts(&mut t, &mut now, 1, late as usize * 16 / 1_000, 1_000);
+            assert_eq!(t.latest().1.len(), reported, "{late} us late is no gap");
+            posts(&mut t, &mut now, 100, 640, 1_000);
+            assert_eq!(t.carry(now).is_some(), carried, "{late} us late, 4 s ago");
+            assert_eq!(t.latest().1.len(), reported);
+            // and kept up with for ten seconds since
+            posts(&mut t, &mut now, 270, 640, 1_000);
+            assert!(t.carry(now).is_some(), "{late} us late, 15 s ago");
+        }
+    }
+
     /// A new output that played at once, its first sound there before it rendered, holds no cushion, whatever this model
     /// says: the one after it is given none, so nothing heard before is played again. A cushion the output did hold is
     /// handed over whole.
