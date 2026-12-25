@@ -104,6 +104,12 @@ impl ContentKind {
         ContentKind::File,
     ];
 
+    /// Whether the phone installs it as a program, which its list of programs then has.
+    #[must_use]
+    pub const fn is_app(self) -> bool {
+        matches!(self, ContentKind::MidletSuite | ContentKind::SymbianApp)
+    }
+
     /// The kind, for a person.
     pub const fn words(self) -> &'static str {
         match self {
@@ -272,6 +278,15 @@ pub struct Route {
     pub after: &'static [UserStep],
     /// How the route is known: measured on the build, or chosen.
     pub ev: Ev,
+}
+
+impl Route {
+    /// Whether the phone is given a program that its person then installs there: the PC sees it taken, and only the
+    /// phone's own list tells that it was installed.
+    #[must_use]
+    pub const fn listed(&self) -> bool {
+        self.kind.is_app() && matches!(self.recipe, InstallRecipe::ObexInbox { .. })
+    }
 }
 
 /// A predefined folder of the build.

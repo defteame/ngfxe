@@ -675,6 +675,10 @@ fn queue_cmd(v: &Value) -> Result<QueueCmd, JsonError> {
             item: f.uint("item")?,
             replace: f.boolean("replace")?,
         },
+        "listed" => QueueCmd::Listed {
+            item: f.uint("item")?,
+            there: f.boolean("there")?,
+        },
         other => return Err(JsonError(format!("unknown variant `{other}` of `op`"))),
     })
 }

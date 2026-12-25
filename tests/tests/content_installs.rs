@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use ngfxe_bytes::endian::be_u32;
 use ngfxe_catalogue::caps;
-use ngfxe_content::{FolderPut, Install, InstallPlan, Item, JobOptions, Next, Options, PutInto, plan_all};
+use ngfxe_content::{FolderPut, Install, InstallPlan, Item, JobOptions, Next, Options, PutInto, Why, plan_all};
 use ngfxe_desc::Ev;
 use ngfxe_desc::content::{ContentCaps, ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport};
 use ngfxe_pc::fbus::decode::PhonebookEntry;
@@ -487,9 +487,11 @@ fn what_the_phone_refuses_is_said_in_words_and_ends_the_install() {
         let o = fs.objects.get_mut(&id).unwrap();
         o.bytes = b"a photo".to_vec();
     };
-    let (_, end) = drive_with(&mut Install::new(plan(), JobOptions::default()), &mut fs, photo);
+    let mut inst = Install::new(plan(), JobOptions::default());
+    let (_, end) = drive_with(&mut inst, &mut fs, photo);
     assert!(matches!(end, Next::Stopped(_)), "{end:?}");
     assert!(fs.objects.values().any(|o| o.bytes == b"a photo"), "the photo is there");
+    assert!(inst.left(), "and its folder");
     // a phone that stops answering is asked for nothing more
     let mut fs = Fs::of(c);
     let mut inst = Install::new(plan(), JobOptions::default());
@@ -500,10 +502,14 @@ fn what_the_phone_refuses_is_said_in_words_and_ends_the_install() {
     }
     let silent = FbusError::NoAnswer(String::from("no answer of type 6D"));
     assert!(matches!(inst.next(&Err(JobError::Fbus(silent))), Next::Stopped(_)));
+    assert_eq!((inst.why(), inst.left()), (Why::NoAnswer, true));
     let mut fs = Fs::of(c);
     fs.free = 100;
     let why = stopped(&mut fs);
     assert!(why.contains("the phone's memory is full: 100 bytes free"), "{why}");
+    let mut inst = Install::new(plan(), JobOptions::default());
+    let _ = drive(&mut inst, &mut fs);
+    assert_eq!((inst.why(), inst.left()), (Why::NoRoom, false));
     // the folder the caps name is something else on this phone
     let mut fs = Fs::of(c);
     fs.objects.get_mut(&0x0001_000C).unwrap().name = String::from("Other");

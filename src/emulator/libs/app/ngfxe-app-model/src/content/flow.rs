@@ -20,20 +20,23 @@
 //! An item over the cable first asks the phone who it is (gnokii's identify, `ngfxe-pc`'s `Job::Identify`), as a PC tool
 //! connects before it writes. A phone that is still starting is asked again every few seconds, up to
 //! [`FlowOptions::boot`] \[S\], with the cable let go between, so a PC tool can have it.
+//!
+//! What goes into a phone's Inbox is sent, not installed ([`Stage::Sent`]): the phone's person does the rest. A program is
+//! installed once the phone's own list has it, which whoever reads the list says ([`QueueCmd::Listed`]).
 
 use std::time::Duration;
 
 use ngfxe_content::{
-    Content, Install, InstallPlan, Item, JobOptions, Next, Options, PutInto, Refusal, gather_from, goes_into, no_route,
-    plan_route, routes_for,
+    Content, Install, InstallPlan, Item, JobOptions, Next, Options, PutInto, Refusal, Why, gather_from, goes_into,
+    no_route, plan_route, routes_for,
 };
-use ngfxe_desc::content::{ContentCaps, Route, Transport as Link};
+use ngfxe_desc::content::{ContentCaps, InstallRecipe, Route, Transport as Link};
 use ngfxe_pc::fbus::Dialect;
 use ngfxe_pc::job::{Job, JobError, Outcome};
 use ngfxe_pc::{JobId, Transport, Update, irda};
 
 use super::tasks::BETWEEN;
-use super::{ContentFile, ContentView, ItemView, QueueCmd, RefusedBy, RouteView, Stage, Via};
+use super::{ContentFile, ContentView, ItemView, PhoneAsk, QueueCmd, RefusedBy, RefusedWhy, RouteView, Stage, Via};
 use crate::files::FolderHeld;
 
 /// The virtual PC as the flow sees it: natively the frontend's host links and the session (`ngfxe_hostlink`'s
@@ -127,6 +130,8 @@ struct Current {
     started: bool,
     /// The job's result once it finished: the next job is made from it at the next pump.
     result: Option<Result<Outcome, JobError>>,
+    /// Why the phone never came to answer who it is; else the install says why it stopped ([`Install::why`]).
+    why: Option<Why>,
     /// The person cancelled it, and since when the install takes back what it wrote ([`Install::cancel`]).
     cancel: bool,
     cancelled: bool,
@@ -225,6 +230,19 @@ fn route_words(r: &Route, into: Option<&PutInto>) -> String {
     format!("{lands} ({via})")
 }
 
+/// Why an install stopped, for the frontends.
+const fn why_of(w: Why) -> RefusedWhy {
+    match w {
+        Why::NoAnswer => RefusedWhy::NoAnswer,
+        Why::NoRoom => RefusedWhy::NoRoom,
+        Why::NotTaken => RefusedWhy::NotTaken,
+        Why::InstallerOpen => RefusedWhy::InstallerOpen,
+        Why::Declined => RefusedWhy::Declined,
+        Why::Stopped => RefusedWhy::Stopped,
+        Why::Other => RefusedWhy::Other,
+    }
+}
+
 /// Who said no, from the result of the job an install stopped after.
 fn refused_by(r: &Result<Outcome, JobError>) -> RefusedBy {
     match r {
@@ -290,6 +308,35 @@ impl Flow {
             }
             // no link of this flow asks about a name
             QueueCmd::Name { .. } => {}
+            QueueCmd::Listed { item, there } => self.listed(item, there),
+        }
+    }
+
+    /// The phone's list has the program that `item` sent, or was left alone and has it not.
+    fn listed(&mut self, item: u32, there: bool) {
+        let Some(e) = self.items.iter_mut().find(|e| e.id == item) else {
+            return;
+        };
+        let (Stage::Sent { ask, .. }, Some(plan)) = (&e.stage, &e.plan) else {
+            return;
+        };
+        if !e.route.and_then(|r| e.routes.get(r)).is_some_and(|r| r.listed()) {
+            return;
+        }
+        let stage = if there {
+            Stage::Installed {
+                words: format!("{}: in {}", e.title, plan.lands),
+            }
+        } else {
+            Stage::Sent {
+                ask: ask.clone(),
+                late: true,
+            }
+        };
+        if e.stage != stage {
+            e.stage = stage;
+            self.lines.push(format!("{} {}: {}", e.id, e.title, e.stage.words()));
+            self.changed = true;
         }
     }
 
@@ -391,7 +438,7 @@ impl Flow {
                 }
                 Err(refusal) => {
                     e.title = refusal.what.clone();
-                    e.stage = Stage::refused(refusal.why, RefusedBy::Check);
+                    e.stage = Stage::not_taken(refusal.why);
                 }
             }
             let line = match &e.stage {
@@ -420,16 +467,14 @@ impl Flow {
 
     /// Plans an item by its route: [`Stage::Checked`] with its plan, or refused by the check.
     fn plan(&mut self, e: &mut Entry) {
-        let refuse = |why: String| Stage::refused(why, RefusedBy::Check);
         let Some(content) = &e.content else { return };
         let Some(caps) = self.caps else {
-            e.stage = refuse(String::from(
-                "this phone's content caps are not known: nothing here knows what it takes",
-            ));
+            let words = String::from("this phone's content caps are not known: nothing here knows what it takes");
+            e.stage = Stage::refused(words, RefusedBy::Check);
             return;
         };
         let Some(route) = e.route.and_then(|k| e.routes.get(k)) else {
-            e.stage = refuse(no_route(caps, content.kind(), "which this phone has not"));
+            e.stage = Stage::not_taken(no_route(caps, content.kind(), "which this phone has not"));
             return;
         };
         let opts = Options {
@@ -445,7 +490,7 @@ impl Flow {
             }
             Err(Refusal { why, .. }) => {
                 e.plan = None;
-                e.stage = refuse(why);
+                e.stage = Stage::not_taken(why);
             }
         }
     }
@@ -664,7 +709,10 @@ impl Flow {
                     self.waits(item, STARTING);
                     return false;
                 }
-                Err(e) => Next::Stopped(format!("the phone did not answer on the cable: {e}")),
+                Err(e) => {
+                    cur.why = Some(Why::of(e));
+                    Next::Stopped(format!("the phone did not answer on the cable: {e}"))
+                }
             };
             self.follow(link, next, port, RefusedBy::Link);
             return true;
@@ -699,6 +747,7 @@ impl Flow {
             job: None,
             started: false,
             result: None,
+            why: None,
             cancel: false,
             cancelled: false,
             sent_before: 0,
@@ -780,9 +829,25 @@ impl Flow {
                     Err(why) => Stage::refused(why, RefusedBy::Link),
                 }
             }
-            Next::Done(words) => Stage::Installed { words },
+            Next::Done(words) => match cur.install.plan() {
+                // into the Inbox: the phone's person does the rest, and installs a program from there
+                p if matches!(p.recipe, InstallRecipe::ObexInbox { .. }) => Stage::Sent {
+                    ask: p.kind.is_app().then_some(PhoneAsk::Inbox),
+                    late: false,
+                },
+                _ => Stage::Installed { words },
+            },
             Next::Stopped(words) if cur.cancelled => Stage::Cancelled { words },
-            Next::Stopped(words) => Stage::refused(words, by),
+            Next::Stopped(words) => Stage::Refused {
+                words,
+                by,
+                why: match why_of(cur.why.unwrap_or(cur.install.why())) {
+                    // the phone answered until then
+                    RefusedWhy::NoAnswer if sent(&self.items[k].stage) => RefusedWhy::Stopped,
+                    why => why,
+                },
+                left: cur.install.left(),
+            },
         };
         let e = &mut self.items[k];
         e.stage = end;
@@ -818,6 +883,7 @@ impl Flow {
                                 .map(|t| t.before.iter().map(|s| s.text.to_owned()).collect())
                                 .unwrap_or_default(),
                             after: r.after.iter().map(|s| s.text.to_owned()).collect(),
+                            listed: r.listed(),
                         })
                         .collect(),
                     route: e.route,
@@ -868,15 +934,20 @@ impl Flow {
         self.current.iter().any(Option::is_some) || self.items.iter().any(|e| e.stage == Stage::Checked)
     }
 
-    /// The items installed and refused so far.
+    /// The items installed or sent, and refused, so far.
     #[must_use]
     pub fn counts(&self) -> (usize, usize) {
         let n = |f: fn(&Stage) -> bool| self.items.iter().filter(|e| f(&e.stage)).count();
         (
-            n(|s| matches!(s, Stage::Installed { .. })),
+            n(|s| matches!(s, Stage::Installed { .. } | Stage::Sent { .. })),
             n(|s| matches!(s, Stage::Refused { .. })),
         )
     }
+}
+
+/// Whether the phone has taken a part of the item.
+const fn sent(s: &Stage) -> bool {
+    matches!(s, Stage::Sending { done, .. } if *done > 0)
 }
 
 /// What an infrared route waits for: the person's step (turning the phone's infrared on), else the PC looking for the

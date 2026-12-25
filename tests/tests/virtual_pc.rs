@@ -696,7 +696,8 @@ fn both_links(page: &mut Page, build: &str) {
             assert!(page.now() - began < Duration::from_secs(90), "{test}: {s:?}");
         }
         assert!(
-            s.iter().all(|(_, s)| matches!(s, Stage::Installed { .. })),
+            s.iter()
+                .all(|(_, s)| matches!(s, Stage::Installed { .. } | Stage::Sent { .. })),
             "{test}: {s:?}"
         );
         page.pc().command(QueueCmd::Clear);
@@ -744,7 +745,8 @@ fn both_links(page: &mut Page, build: &str) {
             assert!(page.now() - began < Duration::from_secs(120), "{test}: {s:?}");
         }
         assert!(
-            s.iter().all(|(_, s)| matches!(s, Stage::Installed { .. })),
+            s.iter()
+                .all(|(_, s)| matches!(s, Stage::Installed { .. } | Stage::Sent { .. })),
             "{test}: {s:?}"
         );
         assert_eq!(overlap, [true; 2], "{test}: at the same time, the app and the messages");

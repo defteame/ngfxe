@@ -5583,7 +5583,16 @@ item: number,
 /**
  * Whether the phone's file is replaced.
  */
-replace: boolean, };
+replace: boolean, } | { "op": "listed",
+/**
+ * The item.
+ */
+item: number,
+/**
+ * The list has it: the item is [`Stage::Installed`]. Else the phone was left alone for a while and has it not: the
+ * item is `late`, until the list has it after all.
+ */
+there: boolean, };
 
 /**
  * A file the phone sent.
@@ -5807,7 +5816,12 @@ before: Array<string>,
 /**
  * What the phone asks of the person once it arrived (an inbox push: show, save).
  */
-after: Array<string>, };
+after: Array<string>,
+/**
+ * Whether it ends in [`Stage::Sent`] until the phone's own list has the program ([`QueueCmd::Listed`]): its person
+ * installs it there. Left out where it does not.
+ */
+listed?: boolean, };
 
 /**
  * A way the phone takes content by, as its face says it before anything is queued: the link, and what the person
@@ -6799,8 +6813,8 @@ words: string,
  */
 ask: PhoneAsk | null, } | { "stage": "sent",
 /**
- * What is left to the person, whenever they like (the message in the Inbox); `None` when nothing is known of
- * it.
+ * How a program is installed from here (the message in the Inbox opened); `None` for any other file, of which the
+ * route's `after` says the rest.
  */
 ask: PhoneAsk | null,
 /**

@@ -472,7 +472,7 @@ Nothing writes the flash or patches the firmware, so whatever the firmware refus
 | content | `ngfxe-content` | recognises a file from its bytes, checks it with bounded parsers, matches it to the build's content caps, and plans the install's route and PC operations |
 | the PC's engines | `ngfxe-pc` | FBUS carrying Phonet, the infrared (IrDA) and Bluetooth stacks with OBEX, and the network a Symbian phone builds to its PC over either (PPP, TCP); each engine takes bytes and the time and answers bytes, with no socket or clock |
 | the virtual PC | `ngfxe_app_model::content::module` (in the browser, the `ngfxe-web-pc` module); for `ngfxe run`, `ngfxe-hostlink`'s `virtual_pc` | the far end of the phone's link, in process, ticked with the machine's time |
-| the flow | `ngfxe_app_model::content` | the queue: checked, waiting for the link, sending, waiting for the phone, installed or refused |
+| the flow | `ngfxe_app_model::content` | the queue: checked, waiting for the link, sending, waiting for the phone, installed, sent or refused |
 | the files the phone sent | `ngfxe_app_model::content::received` | what came, held in memory until the person clears it or the phone is closed |
 
 The queue sends one item at a time over each link. What goes by infrared, and waits for the person to turn it on, does
@@ -490,6 +490,11 @@ file comes with the engine's updates (`Update::Arrival`), and nothing writes it 
 A Symbian app's installation file (`.sis`) is a kind of its own. It is called by the name the file gives, and nothing
 else of it is read: the phone's own installer says whether the file is for it, and asks before it installs. A phone that
 takes no such file says so before anything is sent.
+
+What goes into a phone's Inbox ends as `sent`: its person does the rest there, whenever they like. A program is
+`installed` once the phone's own list has it: whoever reads that list says so (`content` with `listed`). The item's
+route says beforehand that it ends this way (`listed`). A refusal says of what kind it is (`why`: no answer, no
+room, not a file for this phone) and whether something written is still on the phone (`left`).
 
 What each build accepts is data: its content caps, read through the catalogue. The engines run on the machine's time,
 so an install is reproducible, and the PC's bytes are in the session's replay log. The desktop runs the flow natively,

@@ -193,6 +193,12 @@ export function sendQueue(demo: SendDemo, still: boolean, post: (view: ContentVi
             go(i.id, WAYS.installed.slice(2));
           });
           return;
+        case "listed":
+          find(cmd.item).forEach((i) => {
+            if (i.stage.stage !== "sent") return;
+            put(i.id, cmd.there ? { stage: "installed", words: INSTALLED_WORDS } : { ...i.stage, late: true });
+          });
+          return;
         case "prefer":
         case "route":
           return;

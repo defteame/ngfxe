@@ -231,6 +231,15 @@ pub enum QueueCmd {
         /// Whether the phone's file is replaced.
         replace: bool,
     },
+    /// What the phone's own list of programs says of an item that was sent and that its person installs there
+    /// ([`Stage::Sent`], [`RouteView::listed`]). Whoever reads the list says it; any other item stays as it is.
+    Listed {
+        /// The item.
+        item: u32,
+        /// The list has it: the item is [`Stage::Installed`]. Else the phone was left alone for a while and has it not: the
+        /// item is `late`, until the list has it after all.
+        there: bool,
+    },
 }
 
 /// One of the routes the build offers for an item's kind.
@@ -245,6 +254,11 @@ pub struct RouteView {
     pub before: Vec<String>,
     /// What the phone asks of the person once it arrived (an inbox push: show, save).
     pub after: Vec<String>,
+    /// Whether it ends in [`Stage::Sent`] until the phone's own list has the program ([`QueueCmd::Listed`]): its person
+    /// installs it there. Left out where it does not.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub listed: bool,
 }
 
 /// Who said no.
@@ -342,10 +356,11 @@ pub enum Stage {
         /// What it may be asking; `None` while it works by itself.
         ask: Option<PhoneAsk>,
     },
-    /// The phone has the file. A program is not in the phone's list yet: the item is [`Stage::Installed`] once it is.
+    /// The phone has the file, and its person does the rest there, whenever they like. A program is not in the phone's list
+    /// yet: the item is [`Stage::Installed`] once it is ([`QueueCmd::Listed`]).
     Sent {
-        /// What is left to the person, whenever they like (the message in the Inbox); `None` when nothing is known of
-        /// it.
+        /// How a program is installed from here (the message in the Inbox opened); `None` for any other file, of which the
+        /// route's `after` says the rest.
         ask: Option<PhoneAsk>,
         /// Whether the phone was left alone since (no key pressed for a while) and its list still has no such program:
         /// not while the person may still be answering it.
@@ -384,6 +399,17 @@ impl Stage {
             words,
             by,
             why: RefusedWhy::Other,
+            left: false,
+        }
+    }
+
+    /// An item this phone does not take ([`RefusedWhy::NotTaken`]), by the flow's own check.
+    #[must_use]
+    pub const fn not_taken(words: String) -> Stage {
+        Stage::Refused {
+            words,
+            by: RefusedBy::Check,
+            why: RefusedWhy::NotTaken,
             left: false,
         }
     }

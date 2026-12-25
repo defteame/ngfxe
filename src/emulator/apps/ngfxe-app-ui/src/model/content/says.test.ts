@@ -89,16 +89,15 @@ describe("a file on its way to the phone", () => {
       ...PICTURE,
       routes,
       route: 0,
-      stage: { stage: "installed", words: "Harbour.jpg: sent to the phone" },
+      stage: { stage: "sent", ask: null, late: false },
     });
     expect(s).toEqual({ tone: "good", line: "Sent", note: "On the phone: Show then Save." });
   });
 
   it("doesn't speak of installing what is no program", () => {
-    const sent = (ask: Asked | null): Stage => ({ stage: "sent", ask, late: false });
-    expect(at(sent({ what: "inbox" }), PICTURE)).toEqual({ tone: "good", line: "Sent: in the phone's Inbox" });
-    expect(at(sent(null), PICTURE)).toEqual({ tone: "good", line: "Sent" });
-    expect(brief({ ...PICTURE, stage: sent({ what: "inbox" }) })).toBe("Sent");
+    const sent: Stage = { stage: "sent", ask: null, late: false };
+    expect(at(sent, PICTURE)).toEqual({ tone: "good", line: "Sent" });
+    expect(brief({ ...PICTURE, stage: sent })).toBe("Sent");
     expect(brief({ ...PICTURE, stage: { stage: "installed", words: "" } })).toBe("Saved");
   });
 

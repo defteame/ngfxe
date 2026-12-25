@@ -10,13 +10,14 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use ngfxe_app_model::content::flow::{CANCELLED, Flow, FlowOptions, PcPort};
-use ngfxe_app_model::content::{ContentFile, QueueCmd, RefusedBy, Stage, Via};
+use ngfxe_app_model::content::{ContentFile, PhoneAsk, QueueCmd, RefusedBy, RefusedWhy, Stage, Via};
 use ngfxe_bytes::endian::be_u32;
 use ngfxe_catalogue::caps;
-use ngfxe_desc::content::{ContentCaps, FsFolder, Transport as Link};
+use ngfxe_desc::Ev;
+use ngfxe_desc::content::{ContentCaps, ContentKind, FsFolder, InstallRecipe, Route, Transport as Link};
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Exchange, GnokiiIdentity, Script, ScriptResult};
-use ngfxe_pc::irda::session::{FolderPutResult, Sent};
+use ngfxe_pc::irda::session::{FolderPutResult, SendResult, Sent};
 use ngfxe_pc::job::{Job, JobError, Outcome};
 use ngfxe_pc::{JobId, Transport, Update, irda};
 use ngfxe_phonet::fs as phonet;
@@ -416,10 +417,12 @@ fn infrared_waits_for_the_person_s_step_and_a_retry_goes_again() {
     );
     assert_eq!(
         seen[&1].last(),
-        Some(&Stage::refused(
-            String::from("putting 1 file(s) over infrared: no device answered the discovery (is infrared on?)"),
-            RefusedBy::Link
-        ))
+        Some(&Stage::Refused {
+            words: String::from("putting 1 file(s) over infrared: no device answered the discovery (is infrared on?)"),
+            by: RefusedBy::Link,
+            why: RefusedWhy::NoAnswer,
+            left: false
+        })
     );
     let Job::FolderPut(put) = &port.jobs[0].2 else {
         panic!("{:?}", port.jobs)
@@ -495,6 +498,17 @@ fn refusals_are_said_in_words_and_send_nothing() {
         .collect();
     assert_eq!(words.len(), 4, "{words:#?}");
     assert!(words.iter().all(|(_, by)| *by == RefusedBy::Check));
+    let not_taken = |s: &Stage| {
+        matches!(
+            s,
+            Stage::Refused {
+                why: RefusedWhy::NotTaken,
+                left: false,
+                ..
+            }
+        )
+    };
+    assert!(flow.view().items.iter().all(|i| not_taken(&i.stage)));
     assert_eq!(
         words[0].0,
         format!("voice.amr: {} does not take an AMR recording", c.title)
@@ -571,10 +585,12 @@ fn the_phone_s_refusal_the_link_s_and_a_snapshot_s_stop() {
             true,
             Err(JobError::Stopped(String::from("the phone went back to a snapshot")))
         ),
-        Stage::refused(
-            String::from("putting 1 file(s) over infrared: the phone went back to a snapshot"),
-            RefusedBy::Stopped
-        )
+        Stage::Refused {
+            words: String::from("putting 1 file(s) over infrared: the phone went back to a snapshot"),
+            by: RefusedBy::Stopped,
+            why: RefusedWhy::Stopped,
+            left: false
+        }
     );
     // a phone without the link: the port says so
     let mut flow = Flow::new(Some(c));
@@ -639,6 +655,133 @@ fn the_person_chooses_a_route_and_the_list_is_kept_tidy() {
             .filter(|(_, b)| b.content.is_some())
             .count()
     );
+}
+
+/// The infrared session that hands one file over: it began, and the phone took all of it.
+fn pushed(id: JobId, j: &Job) -> Vec<Update> {
+    let Job::ObexPush { name, data, .. } = j else {
+        panic!("{j:?}")
+    };
+    let sent = SendResult {
+        sent: Some(Sent {
+            name: name.clone(),
+            bytes: data.len(),
+            packets: 2,
+        }),
+        phone_nickname: String::from("phone"),
+    };
+    vec![
+        Update::Started {
+            id,
+            what: String::new(),
+        },
+        Update::Finished {
+            id,
+            result: Ok(Outcome::Pushed(sent)),
+        },
+    ]
+}
+
+/// What goes into a phone's Inbox is sent, not installed. A program is installed once the phone's own list has it, and that
+/// is said of nothing else.
+#[test]
+fn a_program_in_the_inbox_is_installed_once_the_phone_lists_it() {
+    const fn to_inbox(kind: ContentKind, mime: &'static str, lands: &'static str) -> Route {
+        Route {
+            kind,
+            transport: Link::Irda,
+            recipe: InstallRecipe::ObexInbox { mime },
+            lands,
+            after: &[],
+            ev: Ev::d("made for this test"),
+        }
+    }
+    static ROUTES: [Route; 2] = [
+        to_inbox(ContentKind::MidletSuite, "application/java-archive", "Menu"),
+        to_inbox(ContentKind::Gif, "image/gif", "Messaging › Inbox"),
+    ];
+    let caps: &'static ContentCaps = Box::leak(Box::new(ContentCaps {
+        routes: &ROUTES,
+        ..*caps::by_id("rh20-0408").unwrap()
+    }));
+    let mut flow = Flow::new(Some(caps));
+    flow.add(vec![
+        file("NgApp.jar", synth::jar("NgApp", 0x00FF00, "")),
+        file("p.gif", synth::gif()),
+    ]);
+    // said before anything goes: the phone's list has to be read before the phone installs
+    let listed: Vec<bool> = flow.view().items.iter().map(|i| i.routes[0].listed).collect();
+    assert_eq!(listed, [true, false]);
+    let (mut port, mut phone) = (Port::default(), Phone::new(caps));
+    let seen = drive(&mut flow, &mut port, &mut phone, &mut pushed);
+    let sent = |ask, late| Stage::Sent { ask, late };
+    assert_eq!(seen[&1].last(), Some(&sent(Some(PhoneAsk::Inbox), false)));
+    assert_eq!(seen[&2].last(), Some(&sent(None, false)));
+    assert_eq!(flow.counts(), (2, 0));
+    let say = |flow: &mut Flow, item, there| {
+        flow.command(QueueCmd::Listed { item, there });
+        flow.view().items[item as usize - 1].stage.clone()
+    };
+    assert_eq!(say(&mut flow, 2, true), sent(None, false), "no program");
+    assert_eq!(say(&mut flow, 1, false), sent(Some(PhoneAsk::Inbox), true));
+    // its person took their time
+    let installed = Stage::Installed {
+        words: String::from("NgApp: in Menu"),
+    };
+    assert_eq!(say(&mut flow, 1, true), installed);
+    assert_eq!(say(&mut flow, 1, false), installed, "it stays");
+}
+
+/// A file the phone's person did not let in is told from one the phone has no room for; a phone that is gone after a part of
+/// the file has stopped, and one that never answered did not answer.
+#[test]
+fn a_refusal_says_of_what_kind_it_is() {
+    let c = caps::by_id("rh20-0408").unwrap();
+    let card = synth::vcard("Iris", "Tester", "+15550099");
+    let refused = |code| {
+        Err(JobError::Irda(irda::Error::Refused {
+            what: String::from("PUT 'iris.vcf'"),
+            code,
+        }))
+    };
+    let gone = || Err(JobError::Irda(irda::Error::Timeout(String::from("silence"))));
+    let half = card.len() as u64 / 2;
+    for (done, result, want) in [
+        (0, refused(0xC3), RefusedWhy::Declined),
+        (half, refused(0xCD), RefusedWhy::NoRoom),
+        (0, gone(), RefusedWhy::NoAnswer),
+        (half, gone(), RefusedWhy::Stopped),
+    ] {
+        let mut flow = Flow::with(
+            Some(c),
+            FlowOptions {
+                prefer: Some(Link::Irda),
+                ..FlowOptions::default()
+            },
+        );
+        flow.add(vec![file("iris.vcf", card.clone())]);
+        let (mut port, mut phone) = (Port::default(), Phone::new(c));
+        let total = card.len() as u64;
+        let mut answer = |id: JobId, _: &Job| {
+            vec![
+                Update::Started {
+                    id,
+                    what: String::new(),
+                },
+                Update::Progress { id, done, total },
+                Update::Finished {
+                    id,
+                    result: result.clone(),
+                },
+            ]
+        };
+        let seen = drive(&mut flow, &mut port, &mut phone, &mut answer);
+        let end = seen[&1].last();
+        assert!(
+            matches!(end, Some(Stage::Refused { why, left: false, .. }) if *why == want),
+            "{want:?}: {end:?}"
+        );
+    }
 }
 
 /// A person cancels: an item waiting its turn at once; the one being sent has its job stopped, the part the phone took

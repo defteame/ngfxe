@@ -102,8 +102,8 @@ fn send(c: &mut Checks, p: &mut Phone, file: ContentFile) -> Result<(), Failed> 
         vec![Some((name, bytes))],
     )?;
     c.ok(
-        "the row says that it is there",
-        matches!(stage, Some(Stage::Installed { .. })),
+        "the row says that the phone has it, not that it is installed",
+        matches!(stage, Some(Stage::Sent { late: false, .. })),
     )?;
     p.until_drawn("\"1 new message\"", SENT_BY, SOFT_KEYS, SHOW_SHA256)
 }

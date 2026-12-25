@@ -546,10 +546,7 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
         ),
         None => assert_eq!(
             words[2].1,
-            &Stage::refused(
-                format!("{} does not take an AMR recording", caps.title),
-                RefusedBy::Check
-            ),
+            &Stage::not_taken(format!("{} does not take an AMR recording", caps.title)),
             "{test}: {}",
             stage_words(&items)
         ),

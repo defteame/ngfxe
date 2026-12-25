@@ -118,7 +118,7 @@ function Item({ item, chosen, place }: { item: ItemView; chosen: Via | null; pla
             FACTS[place],
           )}
         >
-          {stage === "installed" ? (
+          {said.tone === "good" ? (
             <CheckCircle2Icon className="size-icon-sm text-success" aria-hidden="true" />
           ) : (
             <PackageIcon className="size-icon-sm" aria-hidden="true" />
@@ -220,7 +220,7 @@ function Item({ item, chosen, place }: { item: ItemView; chosen: Via | null; pla
           ) : null}
           {done ? (
             <Button
-              variant={stage === "installed" ? "ghost" : "outline"}
+              variant={said.tone === "good" ? "ghost" : "outline"}
               size="xs"
               onClick={command({ op: "retry", item: item.id })}
             >

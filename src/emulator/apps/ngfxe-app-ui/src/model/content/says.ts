@@ -28,8 +28,7 @@ export interface Says {
 /** Whether the item is a program the phone installs, by its files' names: the phone asks about those alone. */
 export const isApp = (i: ItemView) => i.files.some((f) => /\.(?:sisx?|jar|jad)$/i.test(f));
 
-/** What the phone asks of its person after the item's route put it into the inbox; empty where the route's end is the
- *  file's place. */
+/** What the phone's person does with a file that went into its Inbox (a card saved), in the phone's words. */
 const after = (i: ItemView) => i.routes[i.route ?? 0]?.after ?? [];
 
 /** Whose turn it is, over the step. */
@@ -130,8 +129,11 @@ export function says(i: ItemView): Says {
     case "waiting_phone":
       return s.ask ? askSays(i, s.ask) : { tone: "quiet", line: "Sent. The phone is saving it…" };
     case "sent":
-      // what isn't a program is not installed: sent is its good end
-      if (!isApp(i)) return { tone: "good", line: s.ask?.what === "inbox" ? "Sent: in the phone's Inbox" : "Sent" };
+      // what isn't a program is not installed: sent is its good end, and the phone asks its person the rest
+      if (!isApp(i)) {
+        const rest = after(i).join(" ");
+        return { tone: "good", line: "Sent", ...(rest === "" ? {} : { note: `On the phone: ${rest}` }) };
+      }
       if (s.ask && !s.late) return { ...askSays(i, s.ask), line: SENT_NOW };
       return {
         tone: "warn",
@@ -142,8 +144,6 @@ export function says(i: ItemView): Says {
             : "If the phone still asks something, answer it.",
       };
     case "installed": {
-      // what went into an inbox is there, and the phone asks its person the rest
-      if (after(i).length > 0) return { tone: "good", line: "Sent", note: `On the phone: ${after(i).join(" ")}` };
       const done = isApp(i) ? "Installed" : "Saved";
       return { tone: "good", line: s.words === "" ? done : `${done}: ${wayWords(s.words)}` };
     }
@@ -192,7 +192,7 @@ export function brief(i: ItemView): string {
     case "sent":
       return !isApp(i) ? "Sent" : s.late ? "Not listed yet" : "On the phone";
     case "installed":
-      return after(i).length > 0 ? "Sent" : isApp(i) ? "Installed" : "Saved";
+      return isApp(i) ? "Installed" : "Saved";
     case "refused":
       return isApp(i) ? "Not installed" : "Not sent";
     case "cancelling":

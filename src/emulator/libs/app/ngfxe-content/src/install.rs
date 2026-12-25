@@ -52,6 +52,7 @@ use ngfxe_bytes::hex::HexSpaced;
 use ngfxe_desc::content::InstallRecipe;
 
 use crate::plan::{FsRef, InstallPlan, ObexTarget, PcOp, PlanFile};
+use crate::why::Why;
 use ngfxe_phonet::fs::{self as phonet, Answer, FsTime};
 
 /// What to do next.
@@ -61,8 +62,8 @@ pub enum Next {
     Run(Job),
     /// Done: where the content is, and what the person does on the phone now.
     Done(String),
-    /// Stopped: why, in the phone's words. What was written of it was taken off the phone again, where the phone still
-    /// answered and has it as it was written.
+    /// Stopped: why, in the phone's words ([`Install::why`] is the kind of it). What was written of it was taken off the
+    /// phone again, where the phone still answered and has it as it was written ([`Install::left`]).
     Stopped(String),
 }
 
@@ -149,7 +150,10 @@ pub struct Install {
     /// What was made on the phone, in order, as the phone has it: deleted again when the install stops half way.
     wrote: Vec<FileRef>,
     /// Why it stops, while what it wrote is being deleted.
-    why: Option<String>,
+    stops: Option<String>,
+    /// The kind of it, and whether something written is still on the phone.
+    why: Why,
+    left: bool,
     /// The person cancelled it ([`Install::cancel`]).
     cancelled: bool,
     /// What the clean-up asked the phone to delete, in its order.
@@ -179,7 +183,9 @@ impl Install {
             file: None,
             handle: None,
             wrote: Vec::new(),
-            why: None,
+            stops: None,
+            why: Why::Other,
+            left: false,
             cancelled: false,
             cleaning: Vec::new(),
             short: None,
@@ -203,6 +209,18 @@ impl Install {
         self.end.is_some()
     }
 
+    /// Why it stopped, once it has ([`Next::Stopped`]).
+    #[must_use]
+    pub fn why(&self) -> Why {
+        self.why
+    }
+
+    /// Whether something it wrote is known to be on the phone still, once it stopped.
+    #[must_use]
+    pub fn left(&self) -> bool {
+        self.left
+    }
+
     /// The first job (once; again, the end if it ended, else a refusal to start twice, nothing changed).
     pub fn start(&mut self) -> Next {
         if let Some(end) = &self.end {
@@ -224,8 +242,9 @@ impl Install {
         }
         if self.wait == Some(Wait::Cleaned) {
             // deleted or not: the install stops for what stopped it; a cancelled one says what the phone keeps
-            let why = self.why.take().unwrap_or_default();
+            let why = self.stops.take().unwrap_or_default();
             let why = if self.cancelled { self.kept(result) } else { why };
+            self.left = !self.still(result).is_empty();
             return self.finish(Next::Stopped(why));
         }
         if let Some(Wait::Measured(file)) = self.wait {
@@ -238,10 +257,13 @@ impl Install {
             // a phone that answered takes back what was written: a file cut short would stand in the Gallery, and a
             // suite's folder in the way of the next try
             Err(why) if result.is_ok() && !self.wrote.is_empty() => {
-                self.why = Some(why);
+                self.stops = Some(why);
                 Next::Run(self.clean_up())
             }
-            Err(why) => self.finish(Next::Stopped(why)),
+            Err(why) => {
+                self.left = !self.wrote.is_empty();
+                self.finish(Next::Stopped(why))
+            }
         }
     }
 
@@ -266,7 +288,7 @@ impl Install {
             return end.clone();
         }
         self.cancelled = true;
-        self.why = Some(String::new());
+        self.stops = Some(String::new());
         let wait = self.wait.take();
         self.maybe = match (wait, self.plan.ops.get(self.k)) {
             (Some(Wait::File), Some(PcOp::FsWriteFile { file, .. })) => {
@@ -348,9 +370,9 @@ impl Install {
         }
     }
 
-    /// What the phone keeps of a cancelled install after the clean-up's `result`, in words; empty where nothing.
-    fn kept(&self, result: &Result<Outcome, JobError>) -> String {
-        let left: Vec<&FileRef> = match result {
+    /// What the clean-up's `result` leaves on the phone.
+    fn still(&self, result: &Result<Outcome, JobError>) -> Vec<&FileRef> {
+        match result {
             Ok(Outcome::Deleted(d)) => self
                 .cleaning
                 .iter()
@@ -359,7 +381,12 @@ impl Install {
                 .map(|(f, _)| f)
                 .collect(),
             _ => self.cleaning.iter().collect(),
-        };
+        }
+    }
+
+    /// What the phone keeps of a cancelled install after the clean-up's `result`, in words; empty where nothing.
+    fn kept(&self, result: &Result<Outcome, JobError>) -> String {
+        let left = self.still(result);
         let mut said = Vec::new();
         match left.as_slice() {
             [] => {}
@@ -708,7 +735,15 @@ impl Install {
     }
 
     /// The phone's refusal.
-    fn refused(&self, a: &Answer) -> String {
+    fn refused(&mut self, a: &Answer) -> String {
+        // memory full, by number and by path
+        if let Answer::Made { result: 0x15, .. }
+        | Answer::Written { result: 0x15 }
+        | Answer::Opened { result: 0x08, .. }
+        | Answer::Path { result: 0x08, .. } = a
+        {
+            self.why = Why::NoRoom;
+        }
         match a {
             Answer::Made { result, .. }
             | Answer::Written { result }
@@ -737,6 +772,18 @@ impl Install {
             .wait
             .take()
             .ok_or_else(|| format!("{}: a result, and no job was running", self.plan.title))?;
+        if let Err(e) = r {
+            self.why = match e {
+                // into its Inbox a phone lets a file by its person's word
+                JobError::Irda(irda::Error::Refused { code: 0xC1 | 0xC3, .. })
+                | JobError::Link(irda::Error::Refused { code: 0xC1 | 0xC3, .. })
+                    if matches!(self.plan.recipe, InstallRecipe::ObexInbox { .. }) =>
+                {
+                    Why::Declined
+                }
+                e => Why::of(e),
+            };
+        }
         let o = r.as_ref().map_err(|e| match e {
             // folder browsing's refusal: the phone's response code in words
             JobError::Irda(irda::Error::Refused { what, code }) => format!(
@@ -769,7 +816,9 @@ impl Install {
                         }
                         (PcOp::FsNeedSpace { bytes }, Answer::Free { result: 1, bytes: free }) => {
                             if u64::from(*free) < *bytes {
-                                return Err(format!("the phone's memory is full: {free} bytes free, {bytes} needed"));
+                                let full = format!("the phone's memory is full: {free} bytes free, {bytes} needed");
+                                self.why = Why::NoRoom;
+                                return Err(full);
                             }
                         }
                         (
@@ -927,6 +976,7 @@ impl Install {
                 if let Some(e) = entries.iter().find(|e| error(e) == "empty") {
                     self.location = Some(e.location);
                 } else if entries.is_empty() || entries.iter().any(|e| error(e) == "invalid location") {
+                    self.why = Why::NoRoom;
                     return Err(String::from("the phone's phonebook is full"));
                 } else if let Some(e) = entries.iter().find(|e| e.error.is_some()) {
                     return Err(format!(
@@ -936,6 +986,7 @@ impl Install {
                         error(e)
                     ));
                 } else if last == u16::MAX {
+                    self.why = Why::NoRoom;
                     return Err(String::from("the phone's phonebook is full"));
                 } else {
                     self.read_from = last + 1;

@@ -1077,6 +1077,9 @@ fn every_command() -> Vec<Command> {
         Command::Content {
             cmd: QueueCmd::Name { item: 4, replace: true },
         },
+        Command::Content {
+            cmd: QueueCmd::Listed { item: 4, there: false },
+        },
         Command::Drop {
             paths: vec![r"C:\Users\a b\x.nor".into(), "/home/a/skin-folder".into()],
         },
@@ -1373,6 +1376,7 @@ fn every_command() -> Vec<Command> {
         QueueCmd::Cancel { item: 1 },
         QueueCmd::CancelAll,
         QueueCmd::Name { item: 1, replace: true },
+        QueueCmd::Listed { item: 1, there: true },
     ] {
         // a queue command added fails to compile here until it is listed above (and read by `read`)
         match q {
@@ -1383,7 +1387,8 @@ fn every_command() -> Vec<Command> {
             | QueueCmd::Clear
             | QueueCmd::Cancel { .. }
             | QueueCmd::CancelAll
-            | QueueCmd::Name { .. } => {}
+            | QueueCmd::Name { .. }
+            | QueueCmd::Listed { .. } => {}
         }
     }
     for s in [
