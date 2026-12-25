@@ -121,6 +121,15 @@ pub struct Fab {
     pub obs: Observer,
     /// The quiet window's end: before this tick a device phase does nothing unless a model was touched.
     pub quiet_until: u64,
+    /// Where the DSP's due ([`crate::beside`]) ends the quiet window early: that due, and the window's end without it.
+    /// Not state.
+    pub(crate) cut: (u64, u64),
+    /// The DSP on a processor core of its own ([`crate::beside`]). Not state.
+    pub(crate) beside: Option<Box<crate::beside::Beside>>,
+    /// ... and it is out there.
+    pub(crate) away: bool,
+    /// On the DSP's own node, its record ([`crate::second`]). Not state.
+    pub(crate) second: Option<Box<crate::second::Side>>,
     pub(crate) levers: crate::levers::Levers,
     /// The DSP's accesses to quiet ports (`crate::quiet`), and whether its last port access was one. Not state.
     pub(crate) ports: (u64, bool),
@@ -198,6 +207,10 @@ impl Fab {
             d,
             obs: Observer::new(),
             quiet_until: 0,
+            cut: (u64::MAX, u64::MAX),
+            beside: None,
+            away: false,
+            second: None,
             levers: crate::levers::Levers::default(),
             ports: (0, false),
             poll: crate::node::wait::Log::default(),
@@ -327,6 +340,9 @@ impl Fab {
     /// A CPU load through the bus's full path.
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
+        if self.away {
+            self.beside_meets(pa, w.bytes().into(), false);
+        }
         // ahead of the DSP an empty source answers, any other access waits for the steps before it ([`crate::lead`])
         if self.lead.busy
             && let Some(d) = self.lead_read(pa, w, ctx)
@@ -377,6 +393,9 @@ impl Fab {
     /// A CPU store through the bus's full path.
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
+        if self.away {
+            self.beside_meets(pa, w.bytes().into(), true);
+        }
         if self.lead.busy && !self.lead_access() {
             return Ack { abort: false };
         }
@@ -435,6 +454,11 @@ impl Fab {
         let Some(mut t) = self.d.sdma.transfer(ch) else {
             return;
         };
+        if self.away {
+            use ngfxe_ip_wd2::sdma::Sdma;
+            self.beside_dma(Sdma::mcu_address(t.src), t.src_step, t.count);
+            self.beside_dma(Sdma::mcu_address(t.dst), t.dst_step, t.count);
+        }
         let ac = AccessCtx {
             master: crate::masters::SDMA,
             origin: Origin { pc, lr: 0, mode: 0 },
@@ -821,7 +845,7 @@ impl ArmBus for Fab {
 
     #[inline(always)]
     fn read_plain(&mut self, pa: u32, size: u8) -> Option<u32> {
-        if !self.plain_access() {
+        if !self.plain_access() || self.window_away(pa) {
             return None;
         }
         let w = match size {
@@ -842,6 +866,9 @@ impl ArmBus for Fab {
             2 => Width::W16,
             _ => Width::W32,
         };
+        if self.window_away(pa) {
+            return false;
+        }
         // ahead of the DSP what it replaces is noted first ([`crate::lead`])
         if self.lead.busy && !self.lead_write(pa, w.bytes()) {
             return false;

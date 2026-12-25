@@ -240,6 +240,7 @@ impl Fab {
             return;
         };
         block[..len].copy_from_slice(s.run.block(&d.mmc));
+        self.beside_dma(Sdma::mcu_address(at), step, len as u64 / u64::from(w.bytes()));
         let ac = AccessCtx {
             master: crate::masters::SDMA,
             origin: Origin::default(),

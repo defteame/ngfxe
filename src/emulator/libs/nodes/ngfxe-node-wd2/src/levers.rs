@@ -52,6 +52,12 @@ pub const QUIET_WRITES: &str = "quiet-writes";
 /// of its sleep clock. The next phase, and a save, take the edges passed over as their own ticks would have.
 pub const CTSI_EDGES: &str = "ctsi-edges";
 
+/// The DSP on a processor core of its own (`crate::beside`): off as built. `two-cores.PART` turns a part of it for the
+/// tests: `back.N`, `random.SEED` and `home.N` set it back or take it home where nothing asks for it, `idle` keeps it
+/// out wherever it can be, `lead.N` and `every.N` are its reach and its kept points' distance in steps. The node holds
+/// it: it is no `Levers` field.
+pub const TWO_CORES: &str = "two-cores";
+
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
 pub const ALL: [&str; 13] = [
@@ -102,6 +108,26 @@ pub(crate) struct Levers {
 }
 
 impl Levers {
+    /// The switches as bytes, or from them, for the DSP's own node ([`TWO_CORES`]).
+    pub(crate) fn visit(&mut self, v: &mut dyn ngfxe_emu_state::Visitor) {
+        for on in [
+            &mut self.quiet_source,
+            &mut self.mcu_batch,
+            &mut self.dsp_sample,
+            &mut self.mcu_wait,
+            &mut self.mcu_stretch,
+            &mut self.dsp_batch,
+            &mut self.mcu_lead,
+            &mut self.lead_back,
+            &mut self.lead_blocks,
+            &mut self.quiet_writes,
+            &mut self.ctsi_edges,
+        ] {
+            v.bool(on);
+        }
+        v.u8(&mut self.quiet_rows);
+    }
+
     pub(crate) fn set(&mut self, name: &str, on: bool) -> bool {
         if let Some(rest) = name.strip_prefix(QUIET_PORTS) {
             let row = rest

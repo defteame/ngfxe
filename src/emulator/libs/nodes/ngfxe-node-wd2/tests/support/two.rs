@@ -5,7 +5,8 @@
 
 #![allow(dead_code, reason = "not every test binary meets the cores in every way")]
 
-use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
+use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, Spawner};
+use ngfxe_emu_core::line::Lines;
 use ngfxe_emu_core::{AgentId, IrqInputs, Node, PhoneIo, Plain, RunExit, StepNode, Time};
 use ngfxe_emu_state::{Visitor, save};
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
@@ -14,12 +15,22 @@ use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_wd2::dsp_views::{FLASH_WINDOW, LARGE_RAM, MCU_WINDOW_AT, RESET_IN_RAM, SDRAM_WINDOW, SDRAM_WINDOW_AT};
 use ngfxe_node_wd2::levers;
 use ngfxe_node_wd2::{ENTRY, MMC_SLOT, NOR_SLOT, TIME_BASE, Wd2Builder, Wd2Node, Wd2Options, board_facts};
+use ngfxe_node_wd2::{pipe, serve};
 use ngfxe_pmic_uem::uemek;
 use ngfxe_subsys_lead3::instance::MEM;
 use ngfxe_xlat::exec::Safe;
 
 use super::Quiet;
 use super::asm::Asm;
+
+/// A thread for a part of the machine that asks for a processor core of its own.
+#[allow(clippy::disallowed_methods, reason = "the test is the host here")]
+fn core() -> Spawner {
+    Spawner::new(|job| {
+        let b = std::thread::Builder::new().stack_size(8 << 20);
+        b.spawn(job).expect("a thread");
+    })
+}
 
 pub(crate) const TPS: u64 = TIME_BASE.master_hz() / TIME_BASE.step_hz();
 /// Where the DSP's program lies in its large RAM, and the program byte it is there.
@@ -130,17 +141,50 @@ pub(crate) fn port16(p: &mut Vec<u8>, port: u32, v: u32) {
 
 /// `MOV port(#port), AR1`, then AR1 to `*(#to)`.
 pub(crate) fn from_port(p: &mut Vec<u8>, port: u32, to: u32) {
-    ins(p, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', PORT16)], Some(port));
+    port_read(p, port);
     ins(p, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', ABS23)], Some(to));
+}
+
+/// `MOV port(#port), AR1`.
+pub(crate) fn port_read(p: &mut Vec<u8>, port: u32) {
+    ins(p, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', PORT16)], Some(port));
+}
+
+/// The word of port `now` and `k` more to port `to`, through AR1.
+pub(crate) fn time_from(p: &mut Vec<u8>, now: u32, k: u32, to: u32) {
+    port_read(p, now);
+    ins(
+        p,
+        "01111011 KKKKKKKK KKKKKKKK DDDDSSSS",
+        &[(b'K', k), (b'D', 9), (b'S', 9)],
+        None,
+    );
+    ins(p, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', PORT16)], Some(to));
 }
 
 /// A loop of `n` + 1 times 16 `NOP`s: some hundred steps with nothing anyone sees.
 pub(crate) fn work(p: &mut Vec<u8>, n: u32) {
+    over(p, n, |p| {
+        for _ in 0..15 {
+            ins(p, "0010000E", &[], None);
+        }
+    });
+}
+
+/// `n` + 1 `NOP`s as one repeat, some six a step: time the core passes without a look at each.
+pub(crate) fn rest(p: &mut Vec<u8>, n: u32) {
+    ins(p, "0000110E kkkkkkkk kkkkkkkk", &[(b'k', n)], None);
+    ins(p, "0010000E", &[], None);
+}
+
+/// `n` + 1 times what `body` puts, and a `NOP` after it.
+pub(crate) fn over(p: &mut Vec<u8>, n: u32, body: impl FnOnce(&mut Vec<u8>)) {
+    let mut b = Vec::new();
+    body(&mut b);
     ins(p, "0001011E kkkkkkkk kkkk1001", &[(b'k', n)], None);
-    ins(p, "0000111E llllllll llllllll", &[(b'l', 15)], None);
-    for _ in 0..16 {
-        ins(p, "0010000E", &[], None);
-    }
+    ins(p, "0000111E llllllll llllllll", &[(b'l', b.len() as u32)], None);
+    p.append(&mut b);
+    ins(p, "0010000E", &[], None);
 }
 
 /// `B` to program byte `to`.
@@ -491,7 +535,7 @@ pub(crate) fn build_set(code: &[u32], program: &[u8], card: Option<&ngfxe_card::
         o,
         Box::new(Quiet),
         media,
-        &Accel::default(),
+        &Accel::default().with_core(Some(core())),
     )
     .unwrap();
     let f = n.fab_mut();
@@ -638,6 +682,27 @@ pub(crate) fn stacked(mut n: Wd2Node, at: u32) -> Wd2Node {
     n
 }
 
+/// In [`same`]'s switches: the host lends the DSP a line to memory of its own (`ngfxe_node_wd2::pipe`) in place of a thread
+/// beside this one's.
+pub(crate) const LINE: &str = "line";
+
+fn line() -> Lines {
+    Lines::new(|| {
+        // a ring of a few items, so that it fills
+        Some(pipe::line(&core(), 64, |l| {
+            let mut order = Vec::new();
+            l.order(&mut order);
+            let r = super::board::node(None, false);
+            serve(
+                l,
+                &order,
+                |id| (id == r.board.id).then_some(r),
+                |_| Some(Box::new(Quiet)),
+            )
+        }))
+    })
+}
+
 /// In [`same`]'s switches: the DSP's translator over the safe executor, a block made at an address's first meeting.
 pub(crate) const BLOCKS: &str = "blocks";
 
@@ -645,6 +710,28 @@ pub(crate) const BLOCKS: &str = "blocks";
 /// at each of `points`; the others at the last. A switch of the app's of which `more` names a row is left to that row, and
 /// the DSP is interpreted but where `more` has [`BLOCKS`].
 pub(crate) fn same<const N: usize>(make: &dyn Fn() -> Wd2Node, more: [&[&str]; N], points: &[u64]) -> [Wd2Node; N] {
+    same_doing(make, more, points, &[])
+}
+
+/// What the host does to a node, and at which step.
+pub(crate) type Deed<'a> = (u64, &'a dyn Fn(&mut Wd2Node));
+
+/// ... the host doing `deeds` to each, whose steps come one after another; nothing is compared there, so what runs apart
+/// stays there.
+pub(crate) fn same_doing<const N: usize>(
+    make: &dyn Fn() -> Wd2Node,
+    more: [&[&str]; N],
+    points: &[u64],
+    deeds: &[Deed<'_>],
+) -> [Wd2Node; N] {
+    let run = |n: &mut Wd2Node, until: u64| {
+        let from = n.clock().steps;
+        for &(at, deed) in deeds.iter().filter(|d| (from..until).contains(&d.0)) {
+            run(n, at);
+            deed(n);
+        }
+        run(n, until);
+    };
     let mut slow = make();
     let mut fast = more.map(|more| {
         let mut n = make();
@@ -656,6 +743,7 @@ pub(crate) fn same<const N: usize>(make: &dyn Fn() -> Wd2Node, more: [&[&str]; N
         };
         for &name in levers::ALL.iter().filter(|all| !left_out(all)).chain(more) {
             let set = match name {
+                LINE => n.lend_line(line()),
                 BLOCKS => n.use_dsp_executor(Safe::new(), 1),
                 _ => n.set_speed(name, true),
             };
@@ -669,12 +757,13 @@ pub(crate) fn same<const N: usize>(make: &dyn Fn() -> Wd2Node, more: [&[&str]; N
         for (i, n) in fast.iter_mut().enumerate() {
             run(n, p);
             for (w, g) in want.iter().zip(state(n)) {
-                assert!(*w == g, "section {} differs at step {p}, run {i}", w.0);
+                assert!(*w == g, "section {} differs at step {p}, run {i} {:?}", w.0, more[i]);
             }
             let [a, b] = [&slow, &*n].map(|n| &n.fab().obs.poll);
             assert!(
                 a.seq == b.seq && a.sites() == b.sites(),
-                "the polls counted differ at step {p}, run {i}"
+                "the polls counted differ at step {p}, run {i} {:?}",
+                more[i]
             );
         }
     }

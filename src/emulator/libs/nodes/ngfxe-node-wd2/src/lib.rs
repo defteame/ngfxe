@@ -42,6 +42,7 @@ use ngfxe_emu_core::TimeBase;
 
 pub mod answer;
 pub mod api;
+mod beside;
 mod bluetooth;
 mod board;
 mod builder;
@@ -84,8 +85,10 @@ mod plugs;
 pub mod quiet;
 mod radio;
 pub mod rom;
+mod second;
 pub mod sim;
 mod sounds;
+mod wire;
 pub mod wiring;
 #[cfg(all(feature = "xlat-wasm", any(test, all(target_arch = "wasm32", target_os = "unknown"))))]
 pub mod xlat_maker;
@@ -95,12 +98,17 @@ mod xlat_profile;
 #[path = "xlat_profile_none.rs"]
 mod xlat_profile;
 
+pub use beside::TwoCoresStats;
 pub use board::{BoardFacts, NorBank, RamWindow, board_facts};
 pub use builder::Wd2Builder;
 pub use config::Wd2Options;
 pub use lead::LeadStats;
+pub use ngfxe_subsys_lead3::line::MAKE;
+#[cfg(not(target_arch = "wasm32"))]
+pub use ngfxe_subsys_lead3::pipe;
 pub use node::Wd2Node;
 pub use radio::MFI_FSM;
+pub use wire::serve;
 pub use xlat_profile::plain_profile;
 
 /// The node's id on a WD2 board (the descriptors' `Node::id`): the first part of its media slots' and DSP slot's paths.

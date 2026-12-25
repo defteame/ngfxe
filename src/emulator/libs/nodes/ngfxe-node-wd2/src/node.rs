@@ -433,6 +433,15 @@ impl Wd2Node {
             self.agents[1].local = t;
             return;
         }
+        // on a processor core of its own it is sampled there ([`crate::beside`])
+        self.beside_in();
+        if self.fab.away {
+            self.beside_sample();
+        }
+        if self.fab.away {
+            self.agents[1].local = t;
+            return;
+        }
         if !self.dsp.held(&self.fab) {
             self.dsp.sample(&self.fab);
         }
@@ -653,9 +662,10 @@ impl Node for Wd2Node {
 
     fn run_agent(&mut self, a: AgentId, limit: Time) -> RunExit {
         self.fab.note_code();
-        // the DSP: item 16b on the fabric (crate::dsp); nothing for the rest of a step in which the chip was reset
+        // the DSP: item 16b on the fabric (crate::dsp); nothing for the rest of a step in which the chip was reset,
+        // nor on a processor core of its own
         if a.0 != 0 {
-            if self.fab.d.chip_reset.asked {
+            if self.fab.away || self.fab.d.chip_reset.asked {
                 return RunExit::Gated;
             }
             let exit = self.dsp.run(&mut self.fab, limit);
@@ -702,7 +712,7 @@ impl Node for Wd2Node {
 
     fn device_phase(&mut self, now: Time) {
         self.fab.cx.now = now.0 / TPS;
-        self.fab.device_phase(false);
+        self.beside_phase();
         self.sync();
         self.refresh_agents();
     }
@@ -731,6 +741,9 @@ impl Node for Wd2Node {
             v.fail(ResultCode::ErrInval, format!("no section {index}"));
             return;
         };
+        if !v.loading() && self.fab.away {
+            self.beside_home();
+        }
         // a save holds the CTSI as a tick at every input edge leaves it ([`crate::levers::CTSI_EDGES`])
         if !v.loading() && self.fab.levers.ctsi_edges {
             self.fab.settle_ctsi();
@@ -956,6 +969,7 @@ impl Node for Wd2Node {
     fn loaded(&mut self) {
         self.fab.on = self.fab.d.uem.power_mode() == ngfxe_pmic_uem::mode::PWR_ON;
         self.fab.quiet_until = 0;
+        self.beside_forget();
         self.dsp.loaded();
         self.mcu_xlat_loaded();
         self.cpu.drop_window();
@@ -981,6 +995,7 @@ impl StepNode for Wd2Node {
 
     fn end_quiet(&mut self, _: bool) {
         self.fab.quiet_until = 0;
+        self.fab.cut = (u64::MAX, u64::MAX);
     }
 
     fn run_plain(&mut self, a: AgentId, until_step: u64, events: &[u16]) -> ngfxe_emu_core::Plain {
@@ -1107,6 +1122,11 @@ impl PhoneIo for Wd2Node {
         if let Some(rest) = name.strip_prefix(crate::levers::DSP_XLAT) {
             return self.set_dsp_xlat_switch(rest, on);
         }
+        if let Some(rest) = name.strip_prefix(crate::levers::TWO_CORES) {
+            return self.set_beside(rest, on);
+        }
+        // the second node has the switches it was made with
+        self.beside_anew();
         if name == crate::levers::CTSI_EDGES {
             // the edges passed over are taken first, and the next phase weighs the CTSI's due by the new rule
             self.fab.settle_ctsi();
@@ -1398,7 +1418,9 @@ impl PhoneIo for Wd2Node {
                 if let Some(t) = self.fab.isa.as_ref() {
                     out.push(ReportSection::of("isa", alloc::vec![t.line()]));
                 }
-                let dsp = self.dsp_lines();
+                let mut dsp = self.dsp_lines();
+                // on a processor core of its own (`crate::beside`), where it was
+                dsp.extend(self.two_cores_lines());
                 if !dsp.is_empty() {
                     out.push(ReportSection::of("dsp", dsp));
                 }
@@ -1625,7 +1647,17 @@ impl Inspect for Wd2Node {
         match (at, name) {
             (MCU_AT, names::MCU_XLAT_REPORT) => self.mcu_xlat_report().map(Inspection::Text),
             (MCU_AT, names::XLAT_REFUSED) => self.xlat_refused.clone().map(Inspection::Text),
-            (DSP_AT, names::XLAT_REPORT) => self.dsp_xlat_report().map(Inspection::Text),
+            (DSP_AT, names::XLAT_REPORT) => self
+                .dsp_xlat_report()
+                .map(|mut text| {
+                    // its core of its own: what it did
+                    for l in self.two_cores_lines() {
+                        text.push('\n');
+                        text.push_str(&l);
+                    }
+                    text
+                })
+                .map(Inspection::Text),
             (DSP_AT, names::XLAT_PROFILE) => self.xlat_profile().map(Inspection::Bytes),
             _ => None,
         }

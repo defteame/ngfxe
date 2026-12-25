@@ -33,6 +33,10 @@ own two modules, `ngfxe_web_machine_wd2` and `ngfxe_web_factory_wd2`, only on a 
 `models.early`) and holds or makes one of its phones. The desktop app has it when built with `--features wd2`
 ([the apps](../apps.md#the-web-app)).
 
+The DSP can have a processor core of its own: a second worker on a page that can share memory, a thread on the
+desktop. The node's switch `two-cores` turns that on; it is off as built and in the apps
+([a processor that runs ahead](../machine.md#the-rule)).
+
 A die is one file: its board's boot slot, the NOR dies end to end (the 7610's 40 MiB, the 6600's 32). A page without
 the family's modules tells the two apart by that length. The factory lays a die from the installer and boots it for
 its factory state and its first boot; `ngfxe factory publish` publishes it, its stamp naming what the lay leaves out,

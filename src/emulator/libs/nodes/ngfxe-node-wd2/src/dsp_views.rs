@@ -370,7 +370,7 @@ pub(crate) fn owe_write(d: &mut Lead3Instance, b: u32) {
 }
 
 /// The MCU's window onto the large RAM: the SoC table's `DSP.MEM` row.
-const MCU_RAM_WINDOW: u32 = 0x0C03_0000;
+pub(crate) const MCU_RAM_WINDOW: u32 = 0x0C03_0000;
 
 /// The RHEA dual view: each row of the SoC table inside the bus's span at `o = 2p` (port `p` at MCU byte
 /// `rhea.mcu_base + 2p`), its device the row's, so both masters reach one model at one offset; the rows no model answers

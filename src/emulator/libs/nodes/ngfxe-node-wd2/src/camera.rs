@@ -382,6 +382,7 @@ impl Fab {
             return;
         };
         let n = (words.len() as u64).min(asked);
+        self.beside_dma(Sdma::mcu_address(dst), step, n);
         let ac = AccessCtx {
             master: crate::masters::SDMA,
             origin: Origin::default(),

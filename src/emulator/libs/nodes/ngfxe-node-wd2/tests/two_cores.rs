@@ -1,0 +1,439 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The DSP on a processor core of its own (`ngfxe_node_wd2`'s `beside`) against the machine's own steps, on programs made
+//! here ([`support::two`]): every section's bytes are the same at each of several points, wherever the second node is set
+//! back and however far it runs ahead. The programs do what a first guess gets wrong: words of the API RAM and of the
+//! SDRAM the MCU moves under the DSP, a register both write, mail, an interrupt.
+
+mod support;
+
+use std::cell::Cell;
+
+use support::mcu;
+use support::two::*;
+
+use ngfxe_ip_upp::ctsi::{self, dsp, iidr_off, tdma};
+use ngfxe_ip_upp::{coder, mfi};
+use ngfxe_ip_wd2::{sdma, sysctl};
+use ngfxe_node_wd2::dsp_views::{LARGE_RAM, MCU_WINDOW_AT};
+use ngfxe_node_wd2::levers::TWO_CORES;
+use ngfxe_node_wd2::map::SDMA_BASE;
+use ngfxe_node_wd2::{TwoCoresStats, Wd2Node, wiring};
+use ngfxe_pmic_uem::uemek;
+
+/// The blocks' first ports: the 2G body's CTSI, coder and MFI.
+const CTSI0: u32 = 0x8000;
+const CODER: u32 = 0x8180;
+const MFI: u32 = 0x8480;
+/// The codec interface's microphone words (`UIFCTDB`), as the DSP's port.
+const MIC: u32 = 0x821B;
+/// A CTSI register both cores have (`CTSIGUBRSR`), its byte offset.
+const BOTH: u32 = 0x44;
+/// The API RAM's words the MCU writes and the DSP writes: as the MCU's bytes and as the DSP's words.
+const API_MCU: u32 = 0x0C10_0700;
+const API: u32 = 0x6380;
+const API_DSP: u32 = API + 4;
+/// Two words of the SDRAM: the MCU's, which the DSP reads, and the DSP's.
+const SDRAM: u32 = 0x0A10_0100;
+
+/// It is out wherever it can be, idle or not; by turns on the machine's own thread; on a core of its own, whatever that
+/// costs here.
+const OUT: &str = "two-cores.idle";
+const TURNS: &str = "two-cores.turns";
+const STAY: &str = "two-cores.stay";
+/// Set back wherever it can be: after each read, at each step's top and after its run there.
+const EVERY_PLACE: &str = "two-cores.back.1";
+
+/// A reach and kept points so short that a set-back costs little: what the second node ran ahead is run again.
+const SHORT: [&str; 2] = ["two-cores.lead.100", "two-cores.every.30"];
+const NEAR: [&str; 2] = ["two-cores.lead.3000", "two-cores.every.500"];
+const NEARER: [&str; 2] = ["two-cores.lead.3000", "two-cores.every.300"];
+
+/// The ways in groups, each a test of its own ([`in_every_group`]), for a way is two nodes with a die each: by turns; the
+/// second node set back at every place; at places chosen by chance, taken home again and again, and with a short reach;
+/// on a thread of its own; and there with memory of its own, over a line. The first by turns, on a thread and over a line
+/// runs as far ahead as the apps let it; where the DSP runs in blocks, which it makes again after each set-back, fewer.
+const GROUPS: [&[&[&str]]; 5] = [
+    &[&[TWO_CORES, OUT, TURNS]],
+    &[&[TWO_CORES, OUT, TURNS, EVERY_PLACE, SHORT[0], SHORT[1]]],
+    &[
+        &[TWO_CORES, OUT, TURNS, "two-cores.random.7", NEAR[0], NEAR[1]],
+        &[TWO_CORES, OUT, TURNS, "two-cores.home.5", NEAR[0], NEAR[1]],
+        &[TWO_CORES, OUT, TURNS, SHORT[0], SHORT[1]],
+        &[TWO_CORES, OUT, TURNS, "two-cores.random.41", NEAR[0], NEAR[1], BLOCKS],
+    ],
+    &[
+        &[TWO_CORES, OUT, STAY],
+        &[TWO_CORES, OUT, STAY, "two-cores.random.5", NEAR[0], NEAR[1]],
+        &[TWO_CORES, OUT, STAY, "two-cores.home.29", NEAR[0], NEAR[1], BLOCKS],
+        &[TWO_CORES, OUT, STAY, "two-cores.back.31", NEAR[0], NEAR[1], BLOCKS],
+    ],
+    &[
+        &[LINE, TWO_CORES, OUT, STAY],
+        &[LINE, TWO_CORES, OUT, STAY, "two-cores.random.5", NEAR[0], NEAR[1]],
+        &[
+            LINE,
+            TWO_CORES,
+            OUT,
+            STAY,
+            "two-cores.home.29",
+            NEAR[0],
+            NEAR[1],
+            BLOCKS,
+        ],
+    ],
+];
+
+/// `$test` over each of [`GROUPS`], in a module of its name.
+macro_rules! in_every_group {
+    ($($test:ident)*) => { $(
+        mod $test {
+            #[test]
+            fn by_turns() {
+                super::$test(super::GROUPS[0]);
+            }
+            #[test]
+            fn set_back_at_every_place() {
+                super::$test(super::GROUPS[1]);
+            }
+            #[test]
+            fn set_back_now_and_then() {
+                super::$test(super::GROUPS[2]);
+            }
+            #[test]
+            fn on_a_thread() {
+                super::$test(super::GROUPS[3]);
+            }
+            #[test]
+            fn on_a_line() {
+                super::$test(super::GROUPS[4]);
+            }
+        }
+    )* };
+}
+
+in_every_group! {
+    both_find_what_the_steps_give_them
+    both_find_it_beside_a_waiting_mcu
+    a_frame_wakes_it_there
+    a_sound_the_host_gives_late_is_heard
+    a_copy_finds_what_the_dsp_wrote
+    its_mail_finds_the_mcu
+    a_time_it_sets_is_met
+}
+
+/// The MCU with Timer1 every `period` counts, met as `how`; each turn it writes a word of the SDRAM and one of the API
+/// RAM, reads and sums one the DSP writes, and where `both` it writes the register both have, some turns of the DSP's
+/// later: that write has the second node take all as it stands.
+fn mcu_meets(period: u32, turns: u32, how: Meets, both: bool) -> Vec<u32> {
+    at_the_timer_and(period, turns, how, |m| {
+        m.op(0xE285_5001) // ADD r5, r5, #1
+            .lit(4, SDRAM)
+            .op(0xE584_5000) // STR r5, [r4]
+            .lit(4, API_MCU)
+            .op(0xE1C4_50B0) // STRH r5, [r4]
+            .op(0xE1D4_60B8) // LDRH r6, [r4, #8]
+            .op(0xE088_8006) // ADD r8, r8, r6
+            .op(0xE582_8008); // STR r8, [r2, #8]
+        if both {
+            m.op(0xE3A0_30FF) // MOV r3, #255
+                .label("later")
+                .op(0xE253_3001) // SUBS r3, r3, #1
+                .b(0x1A, "later")
+                .lit(4, CTSI + BOTH)
+                .op(0xE1C4_50B0); // STRH r5, [r4]
+        }
+    })
+}
+
+/// A turn of the DSP's: its own work, then what the MCU writes copied into its memory from `0x3020` on, counts the MCU
+/// reads, and quiet ports.
+fn turn(p: &mut Vec<u8>) {
+    work(p, 21);
+    add_one(p, 0x3000);
+    copy(p, API, 0x3020);
+    add_one(p, API_DSP);
+    work(p, 3);
+    copy(p, dsp_word(SDRAM), 0x3021);
+    add_one(p, dsp_word(SDRAM + 0x40));
+    from_port(p, CTSI0 + BOTH / 2, 0x3022);
+    for (k, port) in (0u32..).zip([
+        MFI + mfi::RXSR / 2,
+        CODER + coder::CR / 2,
+        CTSI0 + dsp::dsp_imcr(4) / 2,
+        CTSI0 + iidr_off(4) / 2,
+        CTSI0 + tdma::FTC / 2,
+    ]) {
+        from_port(p, port, 0x3030 + k);
+        work(p, 1);
+    }
+    port16(p, MFI + mfi::tx::TXSR / 2, 0x1234);
+    port16(p, CTSI0 + dsp::DSTR / 2, 0x0055);
+}
+
+/// The node of `make` against its steps in each of `ways`, one after another: the same at each of `points`, the host doing
+/// `deeds`. Nothing that had waited came out otherwise, and `see` takes the node and what the DSP did on its own core.
+fn in_each_way(
+    ways: &[&[&str]],
+    make: &dyn Fn() -> Wd2Node,
+    points: &[u64],
+    deeds: &[Deed<'_>],
+    see: &dyn Fn(&Wd2Node, &TwoCoresStats),
+) {
+    for &way in ways {
+        let [n] = same_doing(make, [way], points, deeds);
+        let s = n.two_cores_stats();
+        assert_eq!(s.late, 0, "{way:?}: {:?}", n.two_cores_lines());
+        see(&n, &s);
+    }
+}
+
+/// The DSP was out for a quarter of the first `steps` steps at least, also where it is taken home again and again.
+fn out(s: &TwoCoresStats, steps: u64) {
+    assert!(s.steps_out * 4 > steps, "{s:?}");
+}
+
+/// The two meeting in every way, beside an MCU at work.
+fn both_find_what_the_steps_give_them(ways: &[&[&str]]) {
+    both_find(ways, &mcu_meets(4_001, 30, Meets::Taken, false), false);
+}
+
+/// ... and beside one that waits for its timer; here both write the register both have.
+fn both_find_it_beside_a_waiting_mcu(ways: &[&[&str]]) {
+    both_find(ways, &mcu_meets(3_001, 57, Meets::Waited, true), true);
+}
+
+fn both_find(ways: &[&[&str]], code: &[u32], both: bool) {
+    let make = || interrupted_at(code, 0x1000, 0x1100, &turn);
+    for way in ways {
+        // hardly a turn of the DSP's without a set-back; on a core of its own that hangs on who is first
+        let near = [&NEARER, *way].concat();
+        let sure = way.contains(&TURNS);
+        // set back at each step's top it takes the API RAM as it stands there: no write of the MCU's falls into a step it
+        // has begun (0 of 23, where by turns each one does), so none sets it back; the forced ones are counted instead
+        let each = way.contains(&EVERY_PLACE);
+        in_each_way(&[&near], &make, &[2_001, 20_003, 60_009], &[], &|_, s| {
+            out(s, 60_009);
+            assert!(s.batches > 40 && s.accesses > s.eager.iter().sum::<u64>(), "{s:?}");
+            assert!(!sure || s.backs[2] > 0, "the SDRAM: {s:?}");
+            assert!(!sure || each || s.backs[1] > 0, "the API RAM: {s:?}");
+            assert!(!each || s.backs[6] * 10 > s.steps_out * 9, "at every place: {s:?}");
+            let met = s.backs[10] > 0;
+            assert!(met == both || both && !sure, "the register both have: {s:?}");
+        });
+    }
+}
+
+/// The DSP waiting for the codec's frames in its `IDLE`.
+fn a_frame_wakes_it_there(ways: &[&[&str]]) {
+    let code = mcu_meets(4_001, 30, Meets::Waited, false);
+    let make = || sounding(&code, &at_the_codec_with(CODE, 300, &turn));
+    in_each_way(ways, &make, &[2_001, 40 * FRAME_STEPS + 7], &[], &|n, s| {
+        out(s, 40 * FRAME_STEPS);
+        assert!(own(n, FRAMES) > 30, "{}", own(n, FRAMES));
+    });
+}
+
+/// The word the DSP leaves the first of the microphone's words it reads in.
+const HEARD: u32 = 0x3040;
+
+/// A DSP that reads five of the microphone's words at each frame.
+fn hears() -> Wd2Node {
+    let code = mcu_meets(4_001, 30, Meets::Waited, false);
+    let reads = |p: &mut Vec<u8>| {
+        for k in 0..5 {
+            from_port(p, MIC, HEARD + k);
+            add_one(p, 0x3000);
+        }
+    };
+    let mut n = sounding(&code, &at_the_codec_with(CODE, 300, &reads));
+    n.fab_mut().d.uem.uemek_mut().unwrap().reg[uemek::CODEC_REG] |= uemek::CODEC_MIC;
+    n
+}
+
+/// The host gives the microphone its sound.
+fn gives(n: &mut Wd2Node) {
+    let sound: Vec<i16> = (1..900).map(|k| k * 31).collect();
+    n.fab_mut().d.mic.load_looped(&sound, 7);
+}
+
+const HEARD_AT: [u64; 2] = [2_001, 60 * FRAME_STEPS + 7];
+const GIVEN: [Deed<'_>; 1] = [(20 * FRAME_STEPS + 1_234, &gives)];
+
+/// ... while the DSP is out there: it hears that sound from the frame on in which the machine's steps do.
+fn a_sound_the_host_gives_late_is_heard(ways: &[&[&str]]) {
+    let met = Cell::new(0);
+    for way in ways {
+        // only one taken home again and again may be there when the sound is given
+        let there = !way.iter().any(|x| x.starts_with("two-cores.home"));
+        in_each_way(&[way], &hears, &HEARD_AT, &GIVEN, &|n, s| {
+            out(s, HEARD_AT[1]);
+            assert!(s.backs[11] > 0 || !there, "{way:?}: {s:?}");
+            assert!(own(n, HEARD) != 0);
+            met.set(met.get() + s.backs[11]);
+        });
+    }
+    assert!(
+        met.get() > 0,
+        "the sound came while the DSP was out in none of the ways"
+    );
+}
+
+/// Not told of it, it hears nothing, and the comparison sees that.
+#[test]
+#[should_panic(expected = "differs at step")]
+fn a_sound_kept_from_it_is_seen() {
+    let way: [&[&str]; 1] = [&[TWO_CORES, OUT, TURNS, "two-cores.deaf"]];
+    let _ = same_doing(&hears, way, &HEARD_AT, &GIVEN);
+}
+
+/// The counts of its instructions there and at home are its core's own: taken home now and then it does nearly all there,
+/// and one then kept at home for nothing shows.
+#[test]
+fn one_kept_at_home_for_nothing_shows() {
+    let code = mcu_meets(4_001, 30, Meets::Waited, false);
+    let make = || sounding(&code, &at_the_codec_with(CODE, 300, &turn));
+    let share = |way: &[&str]| {
+        let [n] = same_doing(&make, [way], &[40 * FRAME_STEPS + 7], &[]);
+        let s = n.two_cores_stats();
+        assert!(s.outs > 4, "taken home and out again: {way:?}: {s:?}");
+        let [there, here] = s.insns;
+        100 * there / (there + here)
+    };
+    let free = share(&[TWO_CORES, OUT, TURNS, "two-cores.home.50"]);
+    let kept = share(&[TWO_CORES, OUT, TURNS, "two-cores.home.50", "two-cores.park.9000"]);
+    assert!(free >= 90 && kept < 80, "{free} % free, {kept} % kept");
+}
+
+/// The copy engine takes words the DSP counts in, of the API RAM and of its large RAM, into the SDRAM: each as it stands
+/// in that step.
+fn a_copy_finds_what_the_dsp_wrote(ways: &[&[&str]]) {
+    /// Counted in, from the start of the large RAM's part the MCU has too.
+    const COUNTED: u32 = 0x4000;
+    const TAKEN: u32 = 0x0A00_3000;
+    let code = at_the_timer_and(9_001, 57, Meets::Waited, |m| {
+        m.lit(0, sysctl::BASE)
+            .lit(1, wiring::SDMA_DIF_REQUEST) // the request that is always there
+            .op(0xE580_1060) // STR r1, [r0, #MCR.OUTPUT]
+            .lit(10, SDMA_BASE);
+        for (from, to) in [(API_MCU, TAKEN), (0x0C03_0000 + COUNTED, TAKEN + 0x10)] {
+            for (reg, v) in [
+                (sdma::reg::SRCP, from + sdma::VIEW_OFFSET),
+                (sdma::reg::SRCI, 2),
+                (sdma::reg::SRCS, 0x10),
+                (sdma::reg::DSTP, to),
+                (sdma::reg::DSTI, 2),
+                (sdma::reg::DSTS, 0x10),
+                (sdma::reg::COUNT, 7),
+                (sdma::reg::COMMAND, sdma::START),
+            ] {
+                m.lit(1, v).op(0xE58A_1000 | reg); // STR r1, [r10, #reg]
+            }
+        }
+    });
+    let counts = |p: &mut Vec<u8>| {
+        work(p, 9);
+        add_one(p, API_DSP);
+        add_one(p, (LARGE_RAM + MCU_WINDOW_AT + COUNTED) / 2);
+    };
+    let make = || interrupted_at(&code, 0x1000, 0x1100, &counts);
+    in_each_way(ways, &make, &[2_001, 40_003, 90_009], &[], &|n, s| {
+        // each copy of the large RAM's has it home first, and there it stays for a pause
+        assert!(s.homes[6] > 3 && s.outs > s.homes[6], "{s:?}");
+        assert!(mcu::word(n, TAKEN + 8) != 0 && mcu::word(n, TAKEN + 0x10) != 0);
+    });
+}
+
+/// A DSP that does nothing but read a port makes more records than the ring to its core holds while they wait for the
+/// quiet window's end: the machine that waits for its next step makes room.
+#[test]
+fn more_reads_than_the_ring_holds() {
+    let code = mcu_meets(10_001, 1, Meets::Waited, false);
+    let mut p = Vec::new();
+    over(&mut p, 4_000, |p| {
+        for _ in 0..32 {
+            port_read(p, CTSI0 + dsp::dsp_imcr(4) / 2);
+        }
+    });
+    p.extend_from_slice(&far(CODE));
+    let ways: [&[&str]; 2] = [&[TWO_CORES, OUT, STAY], &[LINE, TWO_CORES, OUT, STAY]];
+    in_each_way(&ways, &|| build(&code, &p), &[2_001, 25_001], &[], &|_, s| {
+        out(s, 25_001);
+        assert!(s.accesses > 50_000, "{s:?}");
+    });
+}
+
+/// Mail to the MCU, met in each way: its interrupt comes in its step.
+fn its_mail_finds_the_mcu(ways: &[&[&str]]) {
+    for how in [Some(Meets::Taken), Some(Meets::Polled), Some(Meets::Waited), None] {
+        let code = at_the_mail(20, how);
+        in_each_way(ways, &|| build(&code, &posts(30)), &[2_001, 30_001], &[], &|_, s| {
+            out(s, 30_001);
+            assert!(s.eager[3] > 16, "{how:?}: {s:?}");
+        });
+    }
+}
+
+/// The MCU's own timer in the CTSI goes out with the DSP as it stands then. Each round the MCU sets its match near, gives
+/// the DSP a word that sets it back, sets the match far off a while later and leaves the blocks alone until Timer1's next
+/// zero. The DSP sets times in the timing engine, each a while from now, and looks whether they came. The machine's quiet
+/// window must end at one of them, though a match long moved away is nearer on the DSP's own node.
+fn a_time_it_sets_is_met(ways: &[&[&str]]) {
+    /// Counts of the MCU's timer to its near match, and until it moves it: 12,000 and 6,000 steps.
+    const NEAR: u32 = 15;
+    const MOVED: u32 = 8;
+    /// Quarter bits from now, 4,800 steps, and where the DSP leaves the sources it finds and counts its rounds.
+    const AHEAD: u32 = 200;
+    const CAME: u32 = 0x3050;
+    const ROUNDS: u32 = 0x3060;
+    let code = at_the_timer_and(20_001, 1, Meets::Waited, |m| {
+        m.lit(4, CTSI + ctsi::MTCR)
+            .lit(10, API_MCU)
+            .op(0xE3A0_6000) // MOV r6, #0
+            .op(0xE144_60B2) // STRH r6, [r4, #MTPLR - MTCR]
+            .op(0xE1D4_50B0) // LDRH r5, [r4]
+            .op(0xE285_6000 | NEAR) // ADD r6, r5, #NEAR
+            .op(0xE1C4_60B2) // STRH r6, [r4, #MTITR - MTCR]
+            .op(0xE1CA_60B0) // STRH r6, [r10]
+            .label("near")
+            .op(0xE1D4_60B0) // LDRH r6, [r4]
+            .op(0xE046_6005) // SUB r6, r6, r5
+            .op(0xE356_0000 | MOVED) // CMP r6, #MOVED
+            .b(0xBA, "near") // BLT
+            .op(0xE285_6901) // ADD r6, r5, #0x4000
+            .op(0xE1C4_60B2)
+            .op(0xE592_6024) // LDR r6, [r2, #0x24]
+            .op(0xE286_6001) // ADD r6, r6, #1
+            .op(0xE582_6024); // STR r6, [r2, #0x24]
+    });
+    let mut p = Vec::new();
+    // no compare but the one, and frames of 5,000 quarter bits
+    let compares = tdma::CHANNELS.iter().map(|c| u32::from(c.off));
+    for off in compares.chain([tdma::FCITR, tdma::FC2ITR]) {
+        port16(&mut p, CTSI0 + off / 2, 0xEA60);
+    }
+    port16(&mut p, CTSI0 + tdma::FTCLR / 2, 4_999);
+    let top = CODE + p.len() as u32;
+    copy(&mut p, API, 0x3020);
+    time_from(&mut p, CTSI0 + tdma::FTC / 2, AHEAD, CTSI0 + tdma::FTCITR / 2);
+    // 6,000 steps
+    rest(&mut p, 36_000);
+    from_port(&mut p, CTSI0 + iidr_off(6) / 2, CAME);
+    port16(&mut p, CTSI0 + iidr_off(6) / 2, 1 << 10);
+    add_one(&mut p, ROUNDS);
+    p.extend_from_slice(&far(top));
+    let make = || {
+        let mut n = build(&code, &p);
+        // the timer's first count comes with its first edge, not at the end of the divider's reset value
+        let c = &mut n.fab_mut().d.ctsi;
+        (c.mtplr, c.mtpcr) = (0, 0);
+        n
+    };
+    in_each_way(ways, &make, &[2_001, 90_001], &[], &|n, s| {
+        out(s, 90_001);
+        // that time's source and no other, in more rounds than the MCU has matches to leave behind
+        assert_eq!(own(n, CAME), 1 << 10);
+        let (rounds, moved) = (own(n, ROUNDS), mcu::word(n, 0x0A00_1024));
+        assert!(rounds > 10 && moved > 3, "{rounds} rounds, {moved} matches moved");
+    });
+}

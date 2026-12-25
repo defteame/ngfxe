@@ -253,6 +253,7 @@ pub struct Devs {
 /// - the megacell's DMA (`ngfxe-ip-lead3`'s at the UPP's ports), its words moved by the node (`crate::dma`) \[C:run:
 ///   with a catch-all there no transfer ends, so the DSP never idles again once it has started one: 4.0421.4 as the
 ///   phone first sends or receives packet data\].
+#[derive(Clone)]
 pub struct DspSide {
     /// MFI.
     pub mfi: Mfi,

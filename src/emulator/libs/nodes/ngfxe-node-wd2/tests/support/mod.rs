@@ -87,6 +87,12 @@ impl Network for Quiet {
         out.push((0, leaf!("net", 4)));
     }
     fn visit_section(&mut self, _: u8, _: &mut dyn Visitor) {}
+    fn twin(&self) -> Option<Box<dyn Network>> {
+        Some(Box::new(Quiet))
+    }
+    fn facts(&self) -> Option<Vec<u8>> {
+        Some(Vec::new())
+    }
     fn report(&self, _: &mut dyn core::fmt::Write) -> core::fmt::Result {
         Ok(())
     }

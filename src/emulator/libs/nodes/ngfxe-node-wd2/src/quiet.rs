@@ -104,12 +104,15 @@ pub fn marks(m: Moves, d: &Devs) -> Marks {
 }
 
 /// The due an access that can move `m` may have brought nearer, as the node's blocks stand: the radio's or the CTSI's;
-/// none for the others. The CTSI's is its next acting tick with `edges` ([`crate::levers::CTSI_EDGES`]).
+/// none for the others. The CTSI's is its next acting tick with `edges` ([`crate::levers::CTSI_EDGES`]); on the DSP's
+/// own node (`own`, `crate::second`) of that the timing engine's alone, for the MCU's timer stands there as it was when
+/// the DSP went out: a match of it long moved away would hide a time the DSP sets.
 #[must_use]
 #[inline]
-pub fn due(m: Moves, d: &Devs, edges: bool) -> u64 {
+pub fn due(m: Moves, d: &Devs, edges: bool, own: bool) -> u64 {
     match m {
         Moves::Radio => d.lle.as_deref().map_or(u64::MAX, crate::devs::DspSide::radio_due),
+        Moves::Ctsi if edges && own => d.ctsi.engine_due(),
         Moves::Ctsi if edges => d.ctsi.acting_due(),
         Moves::Ctsi => d.ctsi.tick_due(),
         Moves::Nothing | Moves::RxRequest | Moves::Lines => u64::MAX,

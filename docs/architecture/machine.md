@@ -581,6 +581,15 @@ whole machine, a saved state for one, brings it home first. Where the split gain
 stays home for some seconds of the phone's time. Its translator there begins anew once its tables are full, for they
 keep a place for every link of every block it ever made.
 
+The WD2 node's DSP can do the same (`two-cores`, off as built and in the apps). It goes out whenever it has work and
+stays until it has had none for ten milliseconds of the phone's time. With it goes a copy of the network, so its
+receiver hears what the phone's will hear; a sum of each frame's bursts is compared. Most of its accesses change nothing
+anyone else looks at. Those wait, and the machine's node makes them together, in their order and each as of its own
+step, before anything could see them: a device phase, the MCU's access to a block or to the shared memory, the DSP's
+way home. An access that moves a line, a due or a cell the MCU reads is made in its step. So is a read of a word the MCU
+wrote since the DSP last read it, and each access to the SDRAM. The MCU's access to the DSP's own RAM brings the DSP
+home first, as does a reset of the chip. So does the DSP's own DMA, and the DSP stays home while a transfer runs.
+
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two
 DSPs to the rule.
@@ -599,6 +608,7 @@ DSPs to the rule.
 | the MCU lead: the MCU first over its pure stretch, then the DSP | `ngfxe-node-upp`'s `src/mcu_lead.rs`; the TIKU node's `src/mcu_lead.rs`, its translated runs `src/mcu_xlat/lead.rs`; `ngfxe-node-wd2`'s `src/lead.rs`, over the device phases too, its translated runs (`mcu-lead.blocks`) `src/mcu_xlat/run.rs` |
 | the two DSPs apart: a window of pure steps, the C-DSP through it first, then the A-DSP | the TIKU node's `src/dsps_apart.rs` |
 | the A-DSP on a processor core of its own, ahead of the phone on copies, each access made and compared here in its step | the TIKU node's `src/beside.rs`, `src/second.rs`; a thread the host lends (`src/link.rs`), a page's second worker (`src/line.rs`, `@ngfxe/core`'s `src/second.ts`) |
+| the WD2 node's DSP on a processor core of its own, the same way, its quiet accesses made together | `ngfxe-subsys-lead3`'s `src/ahead.rs` (the DSP that runs ahead, over any node), `src/link.rs` (a thread), `src/line.rs` (a page's second worker); `ngfxe-node-wd2`'s `src/beside.rs`, `src/second.rs`, `src/wire.rs` |
 | the WD2 node's MCU: its steps together while the DSP is gated and nothing is due, the DSP's inputs sampled once, a loop that only polls passed whole, an interrupt controller's empty `SOURCE` read kept quiet; its instructions through many steps in one run of the core | `ngfxe-node-wd2`'s `src/node/plain.rs`, `src/node/wait.rs`, `src/node/stretch.rs`, `src/levers.rs` |
 | an MCU delay loop in closed form | `ngfxe-cpu-arm`'s `src/mgba/count.rs`, and `src/arch/count.rs` for the TI925T |
 | translated blocks inside these runs | [the code translator](processors-and-dsp.md#the-code-translator) |
@@ -613,9 +623,9 @@ HLE mode does not run ahead. Its DSP is a model in the device phase, not a core.
     `SessionInputs::speed`;
   - the WD2 node's, by the same switches: off as built, on in the apps (`PhoneIo::app_speed_switches`), where a
     setting given explicitly wins;
-  - the A-DSP's own core, by a switch of the TIKU node's: on in the apps, and used where the host lends a core: a
-    computer with four logical processors at the least and, in a browser, a page that can share memory, in
-    Chromium alone so far;
+  - a DSP's own core, by a switch of the TIKU node's, on in the apps, and one of the WD2 node's, off there: used
+    where the host lends a core: a computer with four logical processors at the least and, in a browser, a page
+    that can share memory, in Chromium alone so far;
   - the repeated-`NOP` and poll waits by the trials' knob (`UppNode::nop_wait_knob`);
   - the DSP's translator by `SessionInputs::dsp_interpret`.
 - The trials compare machines. `tests/tests/lle_batch.rs`, `tests/tests/lle_interleave.rs` and `ngfxe-node-upp`'s

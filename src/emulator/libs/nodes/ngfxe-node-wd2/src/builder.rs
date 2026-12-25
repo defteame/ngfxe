@@ -997,6 +997,19 @@ fn dsp_views(
     Ok(())
 }
 
+/// The fabric over its memories, boxed (in a frame of its own: it is large).
+#[inline(never)]
+fn fabric(
+    mem: Memory,
+    cx: Ctx,
+    d: Box<Devs>,
+    rom_code: ngfxe_emu_core::StoreId,
+    dsp_ram: ngfxe_emu_core::StoreId,
+) -> Box<Fab> {
+    let view = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, VIEW_GEOMETRY);
+    Box::new(Fab::new(view, mem, cx, d, rom_code, dsp_ram))
+}
+
 /// The WD2 node's builder, in the shape every node crate's builder has ([`ngfxe_emu_core::build`]): the resolved node,
 /// the machine's options, the node's knobs ([`Wd2Options`]) and the laid media (the boot slot at [`crate::NOR_SLOT`]).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
@@ -1059,13 +1072,12 @@ impl Wd2Builder {
         crate::rom::lay(stores.bytes_mut(rom_code));
         // the DSP's large RAM, in its order (crate::dsp_views)
         let dsp_ram = stores.add_zeroed("dsp-ram", crate::dsp_views::LARGE_RAM_BYTES as usize);
-        let view = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, VIEW_GEOMETRY);
         let mem = Memory {
             stores,
             banks,
             rams: [sdram_store, sram_store],
         };
-        let mut fab = Box::new(Fab::new(view, mem, cx, d, rom_code, dsp_ram));
+        let mut fab = fabric(mem, cx, d, rom_code, dsp_ram);
         map_view(&mut fab, &facts, sdram_store, sram_store)?;
         // the DSP's views over the stores (crate::dsp_views), in every build; LLE mode runs them
         dsp_views(node, &mut fab, sdram_store, facts.sdram)?;
@@ -1162,6 +1174,7 @@ impl Wd2Builder {
             n.fab.d.gpio.drive(u32::from(line), Some(false));
         }
         n.spawn.clone_from(&accel.spawn);
+        n.fab.beside = Some(crate::beside::Beside::boxed((node, machine, knobs), accel));
         // an earlier session's profile: its blocks made at first meeting once a switch turns their translator on; one not
         // this firmware's leaves the start cold
         if let Some(p) = &knobs.xlat_profile {

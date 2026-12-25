@@ -327,6 +327,13 @@ impl Ctsi {
         due
     }
 
+    /// The next tick at which the timing engine acts, the part of [`Ctsi::acting_due`] a write of the DSP's can move:
+    /// `u64::MAX` for none, and in HLE mode.
+    #[must_use]
+    pub fn engine_due(&self) -> u64 {
+        self.lle.as_deref().map_or(u64::MAX, |h| h.tdma.due(&h.latch))
+    }
+
     /// The first input edge after tick `now`, whether or not the edges by then are taken: where the sleep of a machine
     /// ends that takes a tick at every edge, for a node whose quiet window passes over them ([`Ctsi::acting_due`]).
     #[must_use]

@@ -13,6 +13,7 @@ use ngfxe_emu_core::{Node, Origin, StepNode};
 use ngfxe_ip_lead3::dma::Dma;
 use ngfxe_node_wd2::Wd2Node;
 use ngfxe_node_wd2::dsp_views::{FLASH_WINDOW, LARGE_RAM, MCU_WINDOW_AT, RAM40, RESET_PAGE};
+use ngfxe_node_wd2::levers::TWO_CORES;
 
 const AT: Origin = Origin {
     pc: 0x80_0100,
@@ -38,7 +39,9 @@ fn requested(n: &Wd2Node) -> bool {
 
 /// Words no memory holds by itself, in the DSP's order.
 fn pattern(count: u32) -> Vec<u8> {
-    (0..count).flat_map(|k| (0x5A01 + 3 * k as u16).to_be_bytes()).collect()
+    (0..count)
+        .flat_map(|k| 0x5A01_u16.wrapping_add(3 * k as u16).to_be_bytes())
+        .collect()
 }
 
 /// Steps the node until `there`.
@@ -251,4 +254,29 @@ fn a_transfer_ends_in_its_step_while_both_cores_rest() {
         assert_eq!(own(&n, HERE + COUNT - 1), 0x5A01 + 3 * (COUNT as u16 - 1), "{how:?}");
         assert!(n.fab().word(0x0A00_1020).unwrap() > 50, "{how:?}: the MCU's timer");
     }
+}
+
+/// A port of the DMA's brings a DSP on a processor core of its own home, and there it stays until the words have come.
+#[test]
+fn a_transfer_is_made_with_the_dsp_at_home() {
+    // longer than the pause after it came home twice, for the DMA's setup and for the first transfer: past that only the
+    // transfer keeps it there. Each one brings the same words, so the first is looked at before the second ends.
+    const COUNT: u32 = 20_001;
+    let program = at_its_dma(&|p| {
+        for _ in 0..3 {
+            work(p, 3_000);
+        }
+        transfer(p, 2, COUNT, LOCAL, FLASH_WORDS, 0x0201);
+    });
+    let make = || {
+        // an MCU at the large RAM would have it home before the port does
+        let mut n = build(&at_the_timer(4_001, 57, Meets::Taken), &program);
+        in_the_flash(&mut n, IN_THE_DIE, &pattern(COUNT));
+        n
+    };
+    let apart = [TWO_CORES, "two-cores.idle", "two-cores.turns"];
+    let [n] = same(&make, [&apart], &[2_001, 33_331, 80_003, 400_009]);
+    let s = n.two_cores_stats();
+    assert!(dma(&n).n_done > 5, "{:?}", dma(&n));
+    assert!(s.outs > 3 && s.homes[3] > 3 && s.late == 0, "{s:?}");
 }

@@ -10,7 +10,7 @@ use support::two::*;
 
 use ngfxe_emu_core::{Node, StepNode};
 use ngfxe_node_wd2::Wd2Node;
-use ngfxe_node_wd2::levers::{DSP_BATCH, MCU_LEAD, MCU_LEAD_BACK, MCU_STRETCH, QUIET_PORTS};
+use ngfxe_node_wd2::levers::{DSP_BATCH, MCU_LEAD, MCU_LEAD_BACK, MCU_STRETCH, QUIET_PORTS, TWO_CORES};
 
 const POINTS: [u64; 4] = [9_001, 33_331, 80_003, 200_009];
 
@@ -18,15 +18,15 @@ const POINTS: [u64; 4] = [9_001, 33_331, 80_003, 200_009];
 const STARTS: u32 = 0x0A00_1040;
 
 /// The MCU at the memory it shares with the DSP, which it releases at each start: `turns` turns of `rounds` rounds of a
-/// count, then a reset of the chip, `CTSIARR` ← `value`.
-fn restarts(turns: u32, rounds: u32, value: u32) -> Vec<u32> {
+/// count, then a reset of the chip, `CTSIARR` ← `value`. `memory` is where the two meet at each turn.
+fn restarts(turns: u32, rounds: u32, value: u32, memory: u32) -> Vec<u32> {
     let mut m = Asm::default();
     m.lit(2, 0x0A00_1000)
         .op(0xE592_7040) // LDR r7, [r2, #0x40]
         .op(0xE287_7001) // ADD r7, r7, #1
         .op(0xE582_7040); // STR r7, [r2, #0x40]
     release(&mut m);
-    m.lit(11, SHARED_MCU)
+    m.lit(11, memory)
         .op(0xE3A0_4000 | turns) // MOV r4, #turns
         .label("turn")
         .op(0xE3A0_3000 | rounds) // MOV r3, #rounds
@@ -52,22 +52,32 @@ fn restarts(turns: u32, rounds: u32, value: u32) -> Vec<u32> {
     m.done()
 }
 
-/// Resets again and again beside a DSP at work: step by step, in batches and with the MCU ahead of the DSP, its code
-/// interpreted and in blocks, the same bytes at each point. No instruction after the store runs, the DSP starts again
-/// each time and its memory is kept.
+/// Resets again and again beside a DSP at work: step by step, in batches, with the MCU ahead of the DSP and the DSP on a
+/// processor core of its own, its code interpreted and in blocks, the same bytes at each point. No instruction after the
+/// store runs, the DSP starts again each time and its memory is kept.
 #[test]
 fn a_reset_beside_the_dsp_is_the_machine_s_own() {
+    /// The API RAM: the MCU at the large RAM has the DSP home before the reset does.
+    const API_RAM: u32 = 0x0C10_0700;
     let all = [MCU_LEAD_BACK, MCU_LEAD, MCU_STRETCH, DSP_BATCH, QUIET_PORTS];
+    let apart = [TWO_CORES, "two-cores.idle", "two-cores.turns"];
     let p = dsp();
     for (turns, rounds, value) in [(90, 23, 4), (17, 170, 8)] {
-        let make = || build(&restarts(turns, rounds, value), &p);
-        let [n, ..] = same(&make, [&[MCU_LEAD], &all[1..], &all], &POINTS);
+        let make = || build(&restarts(turns, rounds, value, SHARED_MCU), &p);
+        let [n, ..] = same(&make, [&[MCU_LEAD], &all[1..], &all, &apart], &POINTS);
         let starts = n.fab().word(STARTS).unwrap();
         assert!(starts > 8, "{starts} starts");
         assert_eq!(n.fab().word(STARTS + 4), Some(0), "an instruction after the reset ran");
         assert_eq!(n.fab().d.ctsi.arr, value as u16, "what the start reads");
         assert!(own(&n, 0x3000) > 2 * starts as u16, "the DSP ran at each start");
         assert!(n.lead_stats().leads > 50, "{:?}", n.lead_stats());
+        let [two] = same(
+            &|| build(&restarts(turns, rounds, value, API_RAM), &p),
+            [&apart],
+            &POINTS,
+        );
+        let s = two.two_cores_stats();
+        assert!(s.outs > 2 && s.homes[5] > 2 && s.late == 0, "out at a reset: {s:?}");
         let blocks = [MCU_LEAD_BACK, MCU_LEAD, DSP_BATCH, QUIET_PORTS, BLOCKS];
         for n in same(&|| stacked(make(), CODE), [&blocks[1..], &blocks], &POINTS) {
             let (instrs, _, made) = ran(&n);
@@ -119,7 +129,7 @@ fn a_reset_holds_the_dsp() {
 fn a_reset_drops_a_transfer_of_the_dsp_s_own_dma() {
     // one transfer ends between two resets, and the reset meets the next
     let program = at_its_dma(&|p| transfer(p, 1, 2_500, 0, dsp_word(0x0A10_0000), 0x0201));
-    let make = || build(&restarts(90, 23, 4), &program);
+    let make = || build(&restarts(90, 23, 4, SHARED_MCU), &program);
     let dma = |n: &Wd2Node| n.fab().d.lle.as_deref().unwrap().dma.clone();
     let until = |n: &mut Wd2Node, there: &dyn Fn(&Wd2Node) -> bool| {
         while !there(n) {

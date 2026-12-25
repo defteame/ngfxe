@@ -24,11 +24,12 @@ use ngfxe_subsys_lead3::instance::{IO, MEM, Role};
 use crate::devs::Devs;
 use crate::dsp_views::{fetched, in_sdram};
 use crate::fabric::{Fab, TPS, ticks};
+use crate::quiet::Moves;
 
 impl Fab {
     /// Whether program byte `b` lies in the DSP's flash window.
     #[inline(always)]
-    fn in_flash(&self, b: u32) -> bool {
+    pub(crate) fn in_flash(&self, b: u32) -> bool {
         self.dsp
             .as_deref()
             .is_some_and(|d| b.wrapping_sub(d.flash.0) < d.flash.2)
@@ -51,7 +52,7 @@ impl Fab {
     /// Whether the DSP's API RAM, the one memory here whose writes are events, holds `value` at program byte `b` already
     /// ([`crate::levers::QUIET_WRITES`]): then the DSP's event count and the step's touched mark, to put back after the
     /// write.
-    fn api_holds(&self, b: u32, value: u16) -> Option<(u64, bool)> {
+    pub(crate) fn api_holds(&self, b: u32, value: u16) -> Option<(u64, bool)> {
         let d = self.dsp.as_deref()?;
         let i = d.mem_region_peek(b)?;
         if d.role(i) != Some(Role::Api) {
@@ -119,7 +120,7 @@ impl Fab {
 
     /// One word of the DSP's I/O at `port` (`value` `None` reads): through its RHEA view to the node's blocks. Every
     /// access is an event, unless quiet (`crate::quiet`); a port no row of the view holds is unmapped.
-    fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<u16> {
+    pub(crate) fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<u16> {
         let ac = AccessCtx {
             master: crate::masters::DSP,
             origin: Origin { pc, lr: 0, mode: 0 },
@@ -141,7 +142,16 @@ impl Fab {
                 .region(region)
                 .and_then(|r| crate::quiet::port(r.dev?, b.wrapping_sub(r.base), value.is_some()))
                 .filter(|(p, _)| self.levers.quiet_rows & p.bit() != 0)
-                .map(|(_, m)| (m, crate::quiet::marks(m, &self.d)))
+                .map(|(_, m)| m)
+        };
+        // on the DSP's own node the sources that wait are the machine's to know: none is seen to, so one raised tells
+        let own = self.second.is_some() && matches!(quiet, Some(Moves::Radio | Moves::Ctsi));
+        let waits = own.then(|| (core::mem::take(&mut self.d.ctsi.pending), self.d.ctsi.n_lower));
+        let quiet = quiet.map(|m| (m, crate::quiet::marks(m, &self.d)));
+        // ... and the due it finds
+        let found = match quiet {
+            Some((m, _)) if own => crate::quiet::due(m, &self.d, self.levers.ctsi_edges, own),
+            _ => 0,
         };
         // a write the MCU sees, for the MDI transcript while one is written
         if let (Some(v), Some(log)) = (value, d.reg_log.as_mut()) {
@@ -165,18 +175,45 @@ impl Fab {
                 None => bus.read16(&ac, b),
             }
         };
+        let same = quiet.is_some_and(|(m, marks)| crate::quiet::marks(m, &self.d) == marks);
+        let mut lowered = false;
+        if let Some((words, n)) = waits {
+            let c = &mut *self.d.ctsi;
+            lowered = c.n_lower != n;
+            for (w, was) in c.pending.iter_mut().zip(words) {
+                *w |= was;
+            }
+        }
         // quiet: no event, the step's touched mark as it was
-        if let Some((m, marks)) = quiet
-            && crate::quiet::marks(m, &self.d) == marks
-            && crate::quiet::due(m, &self.d, self.levers.ctsi_edges) >= self.quiet_until
+        if let Some((m, _)) = quiet
+            && same
+            && !lowered
+            && let due = crate::quiet::due(m, &self.d, self.levers.ctsi_edges, own)
+            && due >= self.quiet_until
             && self.nothing_pending()
         {
+            if let Some(s) = self.second.as_deref_mut() {
+                s.nearer = due < found;
+            }
             self.dsp.as_deref_mut()?.events = before;
             if !touched {
                 let _ = self.cx.fx.take_touched();
             }
             self.ports = (self.ports.0.wrapping_add(1), true);
             return Some(v);
+        }
+        if let Some((m, _)) = quiet
+            && self.away
+        {
+            let loud = crate::beside::Loud {
+                moved: !same,
+                due: crate::quiet::due(m, &self.d, self.levers.ctsi_edges, own),
+                until: self.quiet_until,
+                pending: !self.nothing_pending(),
+            };
+            if let Some(b) = self.beside.as_deref_mut() {
+                b.loud = Some(loud);
+            }
         }
         self.drain();
         Some(v)
@@ -299,10 +336,17 @@ impl C55xBus for Fab {
                 }
             }
         }
+        if self.second.is_some() {
+            self.second_fetched(a, n as u32);
+        }
         n
     }
 
     fn read(&mut self, word: u32, at: Origin) -> Result<u16, BusFault> {
+        // in the DSP's own node beside the machine's, what others see is recorded ([`crate::second`]); the same below
+        if self.second.is_some() {
+            return self.second_read(word, at);
+        }
         // after the MCU's lead, what waits for the MCU ([`crate::lead`]); the same below
         if self.lead.live {
             self.lead_dsp_read(word)?;
@@ -314,6 +358,9 @@ impl C55xBus for Fab {
     }
 
     fn write(&mut self, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
+        if self.second.is_some() {
+            return self.second_write(word, value, at);
+        }
         if self.lead.live {
             self.lead_dsp_write(word)?;
         }
@@ -345,6 +392,9 @@ impl C55xBus for Fab {
     }
 
     fn io_read(&mut self, port: u16, at: Origin) -> Result<u16, BusFault> {
+        if self.second.is_some() {
+            return Ok(self.second_port(port, None, at.pc));
+        }
         let live = self.lead.live;
         if live && let Some(v) = self.lead_port()? {
             return Ok(v);
@@ -359,6 +409,10 @@ impl C55xBus for Fab {
     }
 
     fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault> {
+        if self.second.is_some() {
+            self.second_port(port, Some(value), at.pc);
+            return Ok(());
+        }
         let live = self.lead.live;
         if live && self.lead_port()?.is_some() {
             return Ok(());
