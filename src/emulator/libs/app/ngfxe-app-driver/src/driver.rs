@@ -4,9 +4,9 @@
 //! (`docs/architecture/apps.md#the-apps-crates`; the desktop runs this driver natively): the session, the key
 //! translator beside it, the Pacer, the host links and the kept state.
 //!
-//! - Slices ([`Phone::step`]): 4 ms of guest time (more than two slices behind the window's line, the lag, as far as a
-//!   full-speed slice runs; 1 ms while a PC tool's client is connected; [`SLICE_MAX`] steps at full speed, [`SLICE_IO`]
-//!   while a request works through storage), never more than 1 M steps (V8 tiers a function up only between calls).
+//! - Slices ([`Phone::step`]): 4 ms of guest time, however far behind real time the phone is (1 ms while a PC tool's
+//!   client is connected; [`SLICE_MAX`] steps at full speed, [`SLICE_IO`] while a request works through storage), never
+//!   more than 1 M steps (V8 tiers a function up only between calls).
 //!   After each the worker yields through a `MessageChannel` ([`Next::Yield`]) or sleeps with `setTimeout`
 //!   ([`Next::Sleep`]); commands are taken between slices. Behind real time a turn of the loop runs slices back to back
 //!   for a while before it yields ([`Phone::may_run_on`], [`Phone::turn_us`]).
@@ -119,7 +119,9 @@ use ngfxe_hostlink::{Links, Opens, SliceAsk};
 
 use crate::dsp;
 
-/// A slice of guest time, microseconds: a command waits at most this long for its step.
+/// A slice of guest time, microseconds: a command waits at most this long for its step. As long for a phone behind real
+/// time: a picture, a key and a block made on a second worker are handed over between slices, so longer slices show a
+/// late phone's pictures seldom and take its keys late.
 pub const SLICE_US: u64 = 4_000;
 /// A slice at full speed, steps (at most 1 M: V8 tiers a function up only between calls).
 pub const SLICE_MAX: u64 = 1_000_000;
@@ -1138,7 +1140,7 @@ impl<E: Opens> Phone<E> {
         } else if makings == Makings::Waiting {
             GuestDuration::Micros(SLICE_MAKING_US)
         } else {
-            self.paced_slice(makings, h.wall_us())
+            GuestDuration::Micros(SLICE_US)
         };
         // a run for a set time: no slice past its end, however fast the phone runs
         let budget = match self.pause_at {
@@ -1208,28 +1210,6 @@ impl<E: Opens> Phone<E> {
             },
         ));
         next
-    }
-
-    /// A paced slice: [`SLICE_US`] of guest time; more than two slices behind the window's line, the lag itself, as far
-    /// as a full-speed slice runs with the makings where they are ([`SLICE_MAX`] steps, [`SLICE_MAKER`] while blocks
-    /// are made on a second worker): the machine pays less for each slice while it catches up, and a key waits at most
-    /// one such slice, inside the lag the person already sees. Back on the line, 4 ms again.
-    fn paced_slice(&self, makings: Makings, wall_us: u64) -> GuestDuration {
-        let behind = self
-            .pacer
-            .lag_us(self.s.status().guest_us, wall_us)
-            .and_then(|lag| u64::try_from(lag).ok())
-            .filter(|&lag| lag > 2 * SLICE_US);
-        let Some(lag) = behind else {
-            return GuestDuration::Micros(SLICE_US);
-        };
-        let steps = if makings == Makings::Here {
-            SLICE_MAX
-        } else {
-            SLICE_MAKER
-        };
-        let most = steps.saturating_mul(1_000_000) / self.s.machine_hz().max(1);
-        GuestDuration::Micros(lag.min(most).max(SLICE_US))
     }
 
     /// Whether the host may run the next slice at once, in the same turn of its loop, after a step that asked for a

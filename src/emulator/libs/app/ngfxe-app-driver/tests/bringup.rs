@@ -204,9 +204,9 @@ fn the_driver_runs_the_6230() {
     );
 }
 
-/// A stall the sound queue covers is a debt the paced phone pays back at full speed (its slices longer than 4 ms of
-/// guest time until it is back on the line); a load or a resume during one starts from the wall instead (the pacer
-/// anchored afresh at the restore's event, at the resume): the slice after either is 4 ms, no burst.
+/// A stall the sound queue covers is a debt the paced phone pays back at full speed (no sleep until it is back on the
+/// line); a load or a resume during one starts from the wall instead (the pacer anchored afresh at the restore's event,
+/// at the resume): the phone sleeps after a slice or two, no burst.
 #[test]
 fn a_load_or_a_resume_during_a_debt_starts_no_burst() {
     let Some(die) = die_or_skip("no burst after a load or a resume") else {
@@ -230,17 +230,12 @@ fn a_load_or_a_resume_during_a_debt_starts_no_burst() {
     h.now += 4_000;
     let _ = p.step(&mut h);
     let held = h.snaps.last().cloned().expect("a snapshot handed");
-    // one step's guest time, steps (4 ms: 104,000)
-    let slice = |p: &mut Phone<TcpEndpoint>, h: &mut Counting| {
-        let s0 = p.session().steps();
-        let _ = p.step(h);
-        p.session().steps() - s0
-    };
-    // back on the line: the wall stands while slices run until the pacer sleeps the lead
+    // back on the line: the wall stands while slices run until the pacer sleeps the lead; the steps that took
     let settle = |p: &mut Phone<TcpEndpoint>, h: &mut Counting| {
-        for _ in 0..200 {
+        let s0 = p.session().steps();
+        for _ in 0..400 {
             if matches!(p.step(h), Next::Sleep(_)) {
-                return;
+                return p.session().steps() - s0;
             }
         }
         panic!("never back on the line");
@@ -249,21 +244,19 @@ fn a_load_or_a_resume_during_a_debt_starts_no_burst() {
     // next sound tick, 10 ms)
     const FOUR_MS: u64 = 104_000;
     const SKIP: u64 = 260_000;
-    // a 800 ms stall, kept as a debt: the next slice runs long
+    // a 800 ms stall, kept as a debt: as much of the phone's time without a sleep
     h.now += 800_000;
-    let paid = slice(&mut p, &mut h);
-    assert!(paid > FOUR_MS + SKIP, "a debt is paid back at full speed: {paid} steps");
-    settle(&mut p, &mut h);
+    let paid = settle(&mut p, &mut h);
+    assert!(paid >= 190 * FOUR_MS, "a debt is paid back at full speed: {paid} steps");
     // the same stall, then a load: from the wall, 4 ms
     h.now += 800_000;
     p.load("held", held.clone(), &mut h);
-    let after = slice(&mut p, &mut h);
-    assert!(after <= FOUR_MS + SKIP, "a slice after a load: {after} steps");
-    settle(&mut p, &mut h);
+    let after = settle(&mut p, &mut h);
+    assert!(after <= 2 * (FOUR_MS + SKIP), "a burst after a load: {after} steps");
     // the same stall, then a pause and a resume: from the wall, 4 ms
     h.now += 800_000;
     p.command(PhoneCmd::Pause(true), &mut h);
     p.command(PhoneCmd::Pause(false), &mut h);
-    let after = slice(&mut p, &mut h);
-    assert!(after <= FOUR_MS + SKIP, "a slice after a resume: {after} steps");
+    let after = settle(&mut p, &mut h);
+    assert!(after <= 2 * (FOUR_MS + SKIP), "a burst after a resume: {after} steps");
 }

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The paced app's work between slices touches nothing of the machine: the frames handed on at the display's rate
-//! rather than every slice, the status, the sound's hand-ons, the slices run back to back in one turn while behind real
-//! time, each as long as the lag once more than two slices behind. However the host's clock makes the slices fall and
-//! however long it makes them, the machine at a step is the one a bare session comes to there. The driver's phone runs
-//! over the RH-20 04.08 die's first guest seconds, the start-up tune among them (HLE mode: the work between slices is
-//! the same in either mode), on three hosts (a racing clock with every frame and status due and the pacer far behind,
-//! every slice as long as a full-speed one; one a little behind real time, a frame held back for the slices after it;
+//! rather than every slice, the status, the sound's hand-ons, the slices run back to back in one turn while behind
+//! real time. However the host's clock makes the slices fall, the machine at a step is the one a bare session comes
+//! to there. The driver's phone runs over the RH-20 04.08 die's first guest seconds, the start-up tune among them
+//! (HLE mode: the work between slices is the same in either mode), on three hosts (a racing clock with every frame
+//! and status due and the pacer far behind; one a little behind real time, a frame held back for the slices after it;
 //! one whose clock barely moves, every step a sleep), against the bare session in 4 ms slices with the driver's
 //! options. Each machine's snapshot at the same step (the whole machine, its die's written chunks among it) and the
 //! sound every run handed on are the same bytes. Skips loudly without the die (RH-20 04.08's newest in the cache of
@@ -276,6 +275,31 @@ fn the_app_s_work_between_slices_leaves_the_machine_as_a_bare_session_runs_it() 
     assert_eq!(racing.of(heard), behind.of(heard), "the host's clock moved the machine");
     assert_eq!(racing.of(heard), ahead.of(heard), "the host's clock moved the machine");
     assert_eq!(racing.of(heard), alone.of(heard), "the driver's work moved the machine");
+}
+
+/// A phone far behind real time runs its slices as short as one on time: a picture, a key and a block made on a second
+/// worker are handed over between slices, so longer ones showed a late phone's pictures seldom and took its keys late.
+#[test]
+fn a_phone_behind_real_time_runs_slices_as_short_as_ever() {
+    let Some((path, bytes)) = die() else {
+        return;
+    };
+    // a clock that races: the pacer far behind from the first slice on
+    let mut h = Clock::new(20_000);
+    let dir = TempDir::new("app-late-slices").unwrap();
+    let launch = launch_for(&path, &bytes, dir.path(), None);
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, &mut h).unwrap());
+    let mut longest = 0;
+    for _ in 0..200 {
+        let from = p.session().status().guest_us;
+        assert_eq!(p.step(&mut h), Next::Yield, "behind real time: no sleep");
+        longest = longest.max(p.session().status().guest_us - from);
+    }
+    // the instruction a slice ends in may run a little past it
+    assert!(
+        (SLICE_US..SLICE_US + 500).contains(&longest),
+        "the longest slice behind real time: {longest} us of guest time"
+    );
 }
 
 /// A phone that falls behind before its tune begins doesn't make the lost time up under it: the tune, queued as a sound
