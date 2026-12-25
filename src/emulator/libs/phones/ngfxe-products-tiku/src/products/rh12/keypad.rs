@@ -22,7 +22,7 @@
 //!
 //! Every key is wired to the board's node, `tiku`; the three boards share the set.
 
-use ngfxe_desc::{Ev, Key, KeyFunction, KeyWire, Keypad, PmicInput};
+use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, NavKey, PmicInput};
 
 /// The node every key is wired to.
 const TIKU: &str = "tiku";
@@ -142,6 +142,11 @@ pub static KEYPAD_RH12: Keypad = Keypad {
     ],
     titles: &[],
     places: &[],
+    nav: Fact::c(
+        NavKey::Pad,
+        "the product catalog, its folder dct4/6230-rh12, lead.webp (one square key, its middle the third \
+         selection key)",
+    ),
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 

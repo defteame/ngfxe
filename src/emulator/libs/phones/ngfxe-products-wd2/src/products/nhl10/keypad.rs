@@ -8,7 +8,7 @@
 //! of the skin `nhl-10` has the power key on the top edge. Nokia's service manual calls `menu` the application (menu)
 //! key and `edit` the edit key (`doc:nhl10/Iss4/01-nhl10-gen`), as the apps do.
 
-use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, PmicInput};
+use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, NavKey, PmicInput};
 
 const MATRIX: Ev = Ev::c(
     "doc:nhl10/SB/Keypad_functionality_repair_hint (the six rows and six columns), 5.53.0 ekeyb.dll at \
@@ -77,6 +77,10 @@ pub(super) static KEYPAD: Keypad = Keypad {
     start_hold_ms: Fact::s(2_000, START_HOLD),
     titles: &[],
     places: &[],
+    nav: Fact::c(
+        NavKey::Stick,
+        "the product catalog, its folder dct4/6600-nhl10, parts.keypad (\"5-way joystick\") and lead.webp",
+    ),
     keys: &[
         matrix!("lsk", 0, 0),
         matrix!("menu", 1, 0),

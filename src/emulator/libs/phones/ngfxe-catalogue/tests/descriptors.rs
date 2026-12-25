@@ -46,8 +46,8 @@ use ngfxe_desc::{
     CompassPart, Component, Connector, ConnectorPoint, CoreFacts, CoreIds, DspBody, DspFacts, DspProgram, EepromPart,
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
     ImageRole, IrPart, Key, KeySeat, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage,
-    NandPart, Node, NorDie, NorGeometry, NorTiming, PackageRule, PanelPart, Part, PartRef, Product, RamDie, RfPart,
-    SiliconRev, SocFacts, Tag, Variant,
+    NandPart, NavKey, Node, NorDie, NorGeometry, NorTiming, PackageRule, PanelPart, Part, PartRef, Product, RamDie,
+    RfPart, SiliconRev, SocFacts, Tag, Variant,
 };
 use ngfxe_desc::{AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, MmcInterfacePart, UsbTransceiverPart};
 
@@ -390,11 +390,22 @@ impl Walker {
             keys,
             titles,
             places,
+            nav,
             start_hold_ms,
         } = keys;
         // a board without a key set has no power key to hold
         if !keys.is_empty() {
             self.fact(&format!("{id}.keys.start_hold_ms"), start_hold_ms);
+            self.fact(&format!("{id}.keys.nav"), nav);
+        }
+        // a navigation key for four directions: the set has the four
+        if nav.value() != Some(NavKey::Apart) {
+            for name in ["up", "down", "left", "right"] {
+                assert!(
+                    keys.iter().any(|k| k.name == name),
+                    "{id}: a navigation key for four directions without '{name}'"
+                );
+            }
         }
         // a guide's words for a key: a key of the set, once, in words, with the guide and its page
         for (i, t) in titles.iter().enumerate() {

@@ -1729,6 +1729,7 @@
           {"edge":"top","from":40,"group":"torch","id":"torch","kind":"torch","leds":1,"rgb":null,"signals":false,"to":60}
         ],
         "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","ptt","power","charger","headset","hook","simout"],
+        "nav": "pad",
         "poses": [],
         "sensors": [
           {"default":0,"id":256,"max":3599,"min":0,"name":"heading","step":10,"unit":"0.1 degree"},

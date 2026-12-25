@@ -38,7 +38,7 @@
 //! sit at the 22's positions, and its builds' key-code table is the 6610i's: 03.10's equals 6610i 03.10's entry for entry, and
 //! 06.31's differs in its last entry only. There are no volume keys.
 
-use ngfxe_desc::{Ev, Key, KeyFunction, KeyWire, Keypad, PmicInput};
+use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, NavKey, PmicInput};
 
 /// The node every key is wired to: each board's UPP node.
 const UPP: &str = "upp";
@@ -135,6 +135,11 @@ pub static KEYPAD_22: Keypad = Keypad {
     ],
     titles: &[],
     places: &[],
+    nav: Fact::c(
+        NavKey::Pad,
+        "the product catalog, its folders dct4/6220-rh20, dct4/6610i-rm37 and dct4/7250i-nhl4jx, lead.webp of \
+         each (one key with four arrows)",
+    ),
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 
@@ -214,6 +219,11 @@ pub static KEYPAD_RH37: Keypad = Keypad {
     ],
     titles: &[],
     places: &[],
+    nav: Fact::c(
+        NavKey::Pad,
+        "the product catalog, its folder dct4/3220-rh37, lead.webp (one square key, its middle the third \
+         selection key)",
+    ),
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 
@@ -299,6 +309,10 @@ pub static KEYPAD_RM30: Keypad = Keypad {
     ],
     titles: &[],
     places: &[],
+    nav: Fact::c(
+        NavKey::Stick,
+        "the product catalog, its folder dct4/6020-rm30, parts.keypad (\"5-way joystick\") and lead.webp",
+    ),
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 
@@ -359,6 +373,10 @@ pub static KEYPAD_NPL5: Keypad = Keypad {
     ],
     titles: &[],
     places: &[],
+    nav: Fact::c(
+        NavKey::Pad,
+        "the product catalog, its folder dct4/5140-npl5, lead.webp (one key with four arrows and a middle)",
+    ),
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 
@@ -434,6 +452,10 @@ pub static KEYPAD_RH19: Keypad = Keypad {
     ],
     titles: &[],
     places: &[],
+    nav: Fact::c(
+        NavKey::Pad,
+        "the product catalog, its folder dct4/3100-rh19, lead.webp (one key with four arrows)",
+    ),
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 

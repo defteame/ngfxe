@@ -15,8 +15,8 @@ use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionPin,
     CompanionSetup, Connector, ConnectorKind, ConnectorPoint, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
     FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyWire, Keypad,
-    LcdView, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt, ProcedureId,
-    Product, RadioSystem, SetKey, Variant, VariantBy,
+    LcdView, NavKey, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt,
+    ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, fm, ir, nor, panels, power, rf, uem, upp};
 
@@ -271,6 +271,7 @@ static KEYS: Keypad = Keypad {
     ],
     titles: &[],
     places: &[],
+    nav: Fact::c(NavKey::Apart, folder!("lead.webp (one key with two ends, up and down)")),
     start_hold_ms: Fact::d(8_000, START_HOLD),
 };
 

@@ -44,7 +44,9 @@
 use std::collections::BTreeMap;
 
 use ngfxe_app_model::input::KeyKind;
-use ngfxe_app_proto::face::{Face, FaceAbilities, FaceForm, FacePose, KeyFunction, SkinKind, SkinOutline, SkinView};
+use ngfxe_app_proto::face::{
+    Face, FaceAbilities, FaceForm, FacePose, KeyFunction, NavKey, SkinKind, SkinOutline, SkinView,
+};
 use ngfxe_app_shell::face::face_of;
 use ngfxe_app_shell::skin::{Listed, PictureFile, displays_of, generic, skin_of};
 use ngfxe_catalogue::card::board_card;
@@ -240,6 +242,7 @@ fn fold_face() -> Face {
             .collect(),
         titles: Vec::new(),
         places: Vec::new(),
+        nav: NavKey::Pad,
         lcd_w: 128,
         lcd_h: 160,
         title: "ngfxe -- a test phone that opens".into(),

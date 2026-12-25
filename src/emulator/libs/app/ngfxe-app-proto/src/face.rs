@@ -158,6 +158,30 @@ pub enum KeyEdge {
     Top,
 }
 
+/// How a phone's navigation key moves (the board's key set's `ngfxe_desc::NavKey`, as data): whether its directions are
+/// one key, which a finger can push from one of them to the next without lifting.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum NavKey {
+    /// Its directions aren't one key for four: up and down alone, as two keys or as one key's two ends, or none.
+    #[default]
+    Apart,
+    /// One pad for the four directions, with a key in its middle or without.
+    Pad,
+    /// A joystick: a small stick, pushed towards a direction and pressed down.
+    Stick,
+}
+
+impl NavKey {
+    /// Whether a face leaves it out: it says only what a page can use.
+    #[must_use]
+    #[allow(clippy::trivially_copy_pass_by_ref, reason = "serde passes a field by reference")]
+    pub const fn is_apart(&self) -> bool {
+        matches!(self, NavKey::Apart)
+    }
+}
+
 /// The phone as the window draws it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -179,6 +203,10 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Option<KeyPlace>>>", optional))]
     pub places: Vec<Option<KeyPlace>>,
+    /// How its navigation key moves: one pad or one stick for the four directions. Omitted for a phone with neither.
+    #[serde(default, skip_serializing_if = "NavKey::is_apart")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<NavKey>", optional))]
+    pub nav: NavKey,
     /// The screen's visible columns (the main display's: [`Face::displays`]' first).
     pub lcd_w: u16,
     /// Its visible rows.

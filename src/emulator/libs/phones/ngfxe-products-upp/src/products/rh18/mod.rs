@@ -34,8 +34,8 @@ use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionPin,
     CompanionSetup, Connector, ConnectorKind, ConnectorPoint, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
     FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyHalf, KeyPlace,
-    KeySeat, KeySide, KeyTitle, KeyWire, Keypad, LcdView, Node, PackageForm, PackageRule, Part, PartRef, PmSource,
-    PmSourceUse, PmicInput, PointAt, ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
+    KeySeat, KeySide, KeyTitle, KeyWire, Keypad, LcdView, NavKey, Node, PackageForm, PackageRule, Part, PartRef,
+    PmSource, PmSourceUse, PmicInput, PointAt, ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, nor, panels, power, rf, uem, upp};
 
@@ -315,6 +315,10 @@ static KEYS: Keypad = Keypad {
             ev: Ev::c(FRONT),
         },
     ],
+    nav: Fact::c(
+        NavKey::Apart,
+        folder!("lead.webp (up and down are two keys, right of the Menu key)"),
+    ),
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 

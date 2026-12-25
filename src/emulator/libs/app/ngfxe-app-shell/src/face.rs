@@ -5,7 +5,8 @@
 //! headset and the SIM out of its holder, a plug (the descriptors' `Key::is_plug`), each with what it is for (the
 //! descriptors' `KeyFunction`s, by which the power button and plugs find their key), the user guide's own words for it
 //! where they differ from the apps' (`Keypad::titles`) and its place on the phone where it is not the usual one
-//! (`Keypad::places`); its main display's visible size; the title and the about text.
+//! (`Keypad::places`); how its navigation key moves (`Keypad::nav`); its main display's visible size; the title and the
+//! about text.
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::card::BoardCard;
@@ -14,7 +15,7 @@ use ngfxe_catalogue::face::{BoardFace, board_face};
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_app_proto::face::{
     DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind, KeyEdge,
-    KeyFunction, KeyHalf, KeyPlace, KeySide, NavPart,
+    KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart,
 };
 
 /// A key function of the descriptors as the protocol carries it: the protocol has a word for each.
@@ -63,6 +64,15 @@ const fn place_of(p: ngfxe_catalogue::face::KeyPlace) -> KeyPlace {
             },
             slot: slot.number(),
         },
+    }
+}
+
+/// How a navigation key moves in the descriptors as the protocol carries it: the protocol has a word for each.
+const fn nav_of(n: ngfxe_catalogue::face::NavKey) -> NavKey {
+    match n {
+        ngfxe_catalogue::face::NavKey::Apart => NavKey::Apart,
+        ngfxe_catalogue::face::NavKey::Pad => NavKey::Pad,
+        ngfxe_catalogue::face::NavKey::Stick => NavKey::Stick,
     }
 }
 
@@ -136,6 +146,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
             .collect(),
         titles: titles_of(&f.titles),
         places: places_of(&f.places),
+        nav: nav_of(f.nav),
         names,
         lcd_w: f.lcd[0],
         lcd_h: f.lcd[1],
@@ -357,5 +368,18 @@ mod tests {
         }
         assert!(super::places_of(&[None, None]).is_empty());
         assert!(super::places_of(&[]).is_empty());
+    }
+
+    /// Every way a navigation key moves is carried in the protocol's word for it.
+    #[test]
+    fn how_a_navigation_key_moves_is_carried() {
+        use ngfxe_catalogue::face::NavKey;
+        for (nav, word) in [
+            (NavKey::Apart, r#""apart""#),
+            (NavKey::Pad, r#""pad""#),
+            (NavKey::Stick, r#""stick""#),
+        ] {
+            assert_eq!(serde_json::to_string(&super::nav_of(nav)).expect("a word"), word);
+        }
     }
 }

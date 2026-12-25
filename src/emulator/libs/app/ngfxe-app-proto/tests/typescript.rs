@@ -80,7 +80,9 @@ fn the_key_faces_read_as_the_protocols_face() {
         .expect("the generated faces");
     let rows: Vec<serde_json::Map<String, serde_json::Value>> =
         serde_json::from_slice(&text).expect("a list of phones");
-    assert!(rows.iter().any(|r| r.contains_key("titles")) && rows.iter().any(|r| r.contains_key("places")));
+    for field in ["titles", "places", "nav"] {
+        assert!(rows.iter().any(|r| r.contains_key(field)), "no phone with {field}");
+    }
     for mut row in rows {
         let product = row.remove("product").expect("its product");
         row.insert("about".to_owned(), "".into());

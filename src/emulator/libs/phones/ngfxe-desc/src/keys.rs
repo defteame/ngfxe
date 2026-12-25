@@ -408,6 +408,21 @@ pub struct KeySeat {
     pub ev: Ev,
 }
 
+/// How a phone's navigation key moves ([`Keypad::nav`]): whether its directions are one key, which a finger can push
+/// from one of them to the next without lifting.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(rename_all = "snake_case"))]
+pub enum NavKey {
+    /// Its directions aren't one key for four: up and down alone, as two keys or as one key's two ends, or none.
+    Apart,
+    /// One pad for the four directions, with a key in its middle or without.
+    Pad,
+    /// A joystick: a small stick, pushed towards a direction and pressed down.
+    Stick,
+}
+
+impl FactValue for NavKey {}
+
 /// A key set, in script order. A key's index is its session id (`KeyId`), frozen in replay logs.
 #[derive(Clone, Copy, Debug)]
 pub struct Keypad {
@@ -419,6 +434,8 @@ pub struct Keypad {
     /// The keys whose place on the phone is not the usual one of their name ([`KeySeat`]), at most one each; empty for
     /// most phones.
     pub places: &'static [KeySeat],
+    /// How its navigation key moves: an app lets a finger rock a pad or a stick.
+    pub nav: Fact<NavKey>,
     /// How long a person holds the power key to switch the phone on, milliseconds: a start told nothing else
     /// (`--power-hold`). A phone's software looks at the key once it has come up and switches itself off where it is
     /// up by then, as for a key touched by accident.
@@ -431,6 +448,7 @@ impl Keypad {
         keys: &[],
         titles: &[],
         places: &[],
+        nav: Fact::c(NavKey::Apart, "a set of no keys"),
         start_hold_ms: Keypad::START_HOLD_MS,
     };
 
@@ -728,6 +746,6 @@ impl DigestRecord for Key {
     }
 }
 
-digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, titles, places });
+digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, titles, places, nav });
 
 digest_record!(KeyWire, Key);

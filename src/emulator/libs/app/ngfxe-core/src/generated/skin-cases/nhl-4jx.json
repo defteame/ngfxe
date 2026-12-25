@@ -760,6 +760,7 @@
           {"edge":"front","from":0,"group":"keypad","id":"keypad","kind":"keypad","leds":0,"rgb":null,"signals":false,"to":100}
         ],
         "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","power","charger","headset","hook","simout"],
+        "nav": "pad",
         "poses": [],
         "skins": [
           {

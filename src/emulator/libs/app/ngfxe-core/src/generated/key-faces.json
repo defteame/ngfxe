@@ -5,6 +5,7 @@
     "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "pad",
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -23,6 +24,7 @@
     "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","ptt","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "pad",
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -43,6 +45,7 @@
     "names": ["left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "pad",
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -52,6 +55,7 @@
     "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "pad",
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -61,6 +65,7 @@
     "names": ["left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "pad",
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -70,6 +75,7 @@
     "names": ["rsk","lsk","up","down","left","right","send","end","1","2","3","4","5","6","7","8","9","*","0","#","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],["power"],[],[],[],[],[],[],[],[],[],[],[],[],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "pad",
     "lcd_w": 98,
     "lcd_h": 70
   },
@@ -79,6 +85,7 @@
     "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","ptt","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "stick",
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -88,6 +95,7 @@
     "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "pad",
     "lcd_w": 130,
     "lcd_h": 130
   },
@@ -99,6 +107,7 @@
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "titles": ["Navi key",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
     "places": [null,{"half":"upper","on":"beside","side":"left"},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,{"half":"upper","on":"beside","side":"right"},null,null,null,null],
+    "nav": "pad",
     "lcd_w": 96,
     "lcd_h": 65
   },
@@ -108,6 +117,7 @@
     "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "pad",
     "lcd_w": 128,
     "lcd_h": 128
   },
@@ -117,6 +127,7 @@
     "names": ["lsk","menu","rsk","edit","*","#","clear","1","2","3","0","4","5","6","send","7","8","9","end","up","right","down","left","select","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "stick",
     "lcd_w": 176,
     "lcd_h": 208
   },
@@ -126,6 +137,7 @@
     "names": ["lsk","menu","rsk","edit","*","#","clear","1","2","3","0","4","5","6","send","7","8","9","end","up","right","down","left","select","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "nav": "pad",
     "lcd_w": 176,
     "lcd_h": 208
   }

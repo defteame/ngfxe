@@ -7,13 +7,14 @@
 //! a PC key for each. A new phone is in both by being in its family.
 //!
 //! A row is a phone, or a board of one whose keys or screen differ from the rows before it: its product's designator and
-//! first name, then its keys' names, kinds, functions, titles and places and its screen's size, spelled as the protocol's
-//! `Face` spells them, which the protocol crate's test checks. `the_key_faces_are_current` runs with the crate's tests
-//! and writes nothing; `write_the_key_faces`, ignored, writes the file. `cargo xtask gen ts [--check]` runs the pair
+//! first name, then its keys' names, kinds, functions, titles and places, how its navigation key moves and its screen's
+//! size, spelled as the protocol's `Face` spells them, which the protocol crate's test checks.
+//! `the_key_faces_are_current` runs with the crate's tests and writes nothing; `write_the_key_faces`, ignored, writes
+//! the file. `cargo xtask gen ts [--check]` runs the pair
 //! with the rest of `gen ts`.
 
 use ngfxe_catalogue::Catalogue;
-use ngfxe_catalogue::face::board_face;
+use ngfxe_catalogue::face::{NavKey, board_face};
 use ngfxe_desc::Family;
 use ngfxe_testkit::generated::Generator;
 use serde_json::{Value, json};
@@ -29,7 +30,8 @@ const EVERY_FAMILY: [&Family; 3] = [
     &ngfxe_products_wd2::FAMILY,
 ];
 
-/// A phone's row, its fields in the file's order: `titles` and `places` only where a key has one.
+/// A phone's row, its fields in the file's order: `titles` and `places` only where a key has one, `nav` only for a pad
+/// or a stick.
 fn rows() -> Vec<Vec<(&'static str, Value)>> {
     let catalogue = Catalogue {
         families: &EVERY_FAMILY,
@@ -56,6 +58,9 @@ fn rows() -> Vec<Vec<(&'static str, Value)>> {
             }
             if f.places.iter().any(Option::is_some) {
                 row.push(("places", json!(f.places)));
+            }
+            if f.nav != NavKey::Apart {
+                row.push(("nav", json!(f.nav)));
             }
             row.extend([("lcd_w", json!(f.lcd[0])), ("lcd_h", json!(f.lcd[1]))]);
             if !out.contains(&row) {

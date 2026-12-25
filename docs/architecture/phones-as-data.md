@@ -66,8 +66,8 @@ A connector (the Pop-Port, a charger jack, the SIM holder) and the accessories i
 [MAME](https://www.mamedev.org)'s slot devices.
 
 A key set names its keys. It says what the phone's user guide calls a key (`titles`) and where a key is on the phone
-(`places`) only where that is not the usual, which [the page knows](apps.md#the-drawn-phone). Neither is part of the
-machine: they are in no board's digest.
+(`places`) only where that is not the usual, which [the page knows](apps.md#the-drawn-phone). It says whether the
+navigation key is one pad or one stick (`nav`). None of the three is part of the machine: they are in no board's digest.
 
 Readers ask by role (`Attach::role()`), and ask a companion chip what its setup and pins answer
 (`CompanionSetup::light_routing`, `CompanionPin::is_accessory_line`), never by a family's types. A family's own facts

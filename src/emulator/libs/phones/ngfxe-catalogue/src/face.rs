@@ -25,6 +25,8 @@ use crate::modelled::Union;
 
 /// What a key is for ([`BoardFace::functions`]), re-exported so a face's readers need no other crate.
 pub use ngfxe_desc::KeyFunction;
+/// How the navigation key moves ([`BoardFace::nav`]), re-exported likewise.
+pub use ngfxe_desc::NavKey;
 pub use ngfxe_desc::SensorSetting;
 /// A board light ([`BoardFace::lights`]): what it is for and where it shines; re-exported likewise.
 pub use ngfxe_desc::light::{DrawnLight, Edge, Light, LightKind};
@@ -49,6 +51,8 @@ pub struct BoardFace {
     /// Each key's place on the phone where it is not the usual one of its name ([`Keypad::places`]: a power key on the
     /// front), in the same order; `None` for a key in its usual place.
     pub places: Vec<Option<KeyPlace>>,
+    /// How its navigation key moves ([`Keypad::nav`]): one pad or stick for the four directions, or neither.
+    pub nav: NavKey,
     /// Whether each key is a plug ([`Key::is_plug`]: the charger, a headset, the SIM out of its holder), in the same
     /// order.
     pub plugs: Vec<bool>,
@@ -348,6 +352,7 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         functions: keys.iter().map(|k| k.functions).collect(),
         titles: keys.iter().map(|k| pad.title(k.name)).collect(),
         places: keys.iter().map(|k| pad.place(k.name)).collect(),
+        nav: pad.nav.value().unwrap_or(NavKey::Apart),
         plugs: keys.iter().map(Key::is_plug).collect(),
         lcd,
         glass,

@@ -3112,6 +3112,7 @@
           {"edge":"right","from":62,"group":"grip.lower-right","id":"grip.lower-right.green","kind":"signal","leds":1,"rgb":[150,255,0],"signals":true,"to":92}
         ],
         "names": ["left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","power","charger","headset","hook","simout"],
+        "nav": "pad",
         "poses": [],
         "skins": [
           {

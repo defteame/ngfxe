@@ -73,8 +73,8 @@ pub use connector::{
 pub use digest::{DigestRecord, MachineDigest};
 pub use fact::{Cite, Ev, Fact, FactValue, Missing, Tag};
 pub use keys::{
-    EdgeSlot, Key, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, NavPart,
-    PadColumn, PadRow, PmicInput,
+    EdgeSlot, Key, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, NavKey,
+    NavPart, PadColumn, PadRow, PmicInput,
 };
 pub use light::{DrawnLight, Edge, Light, LightPin, LightPlace, LightSource, PmicLight};
 pub use link::{Endpoint, Link, LinkKind, NetRole};

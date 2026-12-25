@@ -27,9 +27,9 @@ use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionPin,
     CompanionSetup, Connector, ConnectorKind, ConnectorPoint, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyWire, Keypad, LcdView, Node,
-    PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt, ProcedureId, Product,
-    RadioSystem, SetKey, Variant, VariantBy,
+    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyWire, Keypad, LcdView,
+    NavKey, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt, ProcedureId,
+    Product, RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, nor, panels, power, rf, uem, upp};
 
@@ -258,6 +258,7 @@ static KEYS: Keypad = Keypad {
     ],
     titles: &[],
     places: &[],
+    nav: Fact::c(NavKey::Pad, folder!("lead.webp (one key with four arrows)")),
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 

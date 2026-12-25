@@ -9,7 +9,7 @@ import type { Face } from "./generated/protocol.ts";
 /** What a phone's face says of its keys, and its main display's size, which the drawn phone is built round. */
 export interface KeyFaceCase extends Pick<
   Face,
-  "names" | "kinds" | "functions" | "titles" | "places" | "lcd_w" | "lcd_h"
+  "names" | "kinds" | "functions" | "titles" | "places" | "nav" | "lcd_w" | "lcd_h"
 > {
   /** The product (`rh-20`), and the phone's name. */
   readonly product: string;

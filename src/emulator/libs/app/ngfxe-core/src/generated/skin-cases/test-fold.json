@@ -233,6 +233,7 @@
         "lcd_w": 128,
         "lights": [],
         "names": ["1","2","3","4","5","6","7","8","9","*","0","#","lsk","rsk","up","down","left","right","send","end","volup","voldown","power"],
+        "nav": "pad",
         "poses": [
           {"displays":[1],"id":"closed","keys":[20,21,22],"next":[1],"sensed":true,"title":"Closed"},
           {"displays":[0,1],"id":"open","keys":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22],"next":[0],"sensed":true,"title":"Open"}

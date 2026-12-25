@@ -27,7 +27,7 @@
 //!
 //! Every key is wired to the board's node, `wd2`.
 
-use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, PmicInput};
+use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, NavKey, PmicInput};
 
 /// The node every key is wired to.
 const WD2: &str = "wd2";
@@ -119,6 +119,11 @@ pub static KEYPAD_RH51: Keypad = Keypad {
     start_hold_ms: Fact::s(2_000, START_HOLD),
     titles: &[],
     places: &[],
+    nav: Fact::c(
+        NavKey::Pad,
+        "doc:rh51/Iss3/01-rh51-gen p. 6 ('5-way navigation key'); the product catalog, its folder \
+         dct4/7610-rh51, lead.webp (a ring round its middle key)",
+    ),
     keys: &[
         matrix!("lsk", 0, 0),
         matrix!("menu", 1, 0),

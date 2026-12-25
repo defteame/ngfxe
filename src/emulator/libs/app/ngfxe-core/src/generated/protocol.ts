@@ -2199,6 +2199,10 @@ titles?: Array<string | null>,
  */
 places?: Array<KeyPlace | null>,
 /**
+ * How its navigation key moves: one pad or one stick for the four directions. Omitted for a phone with neither.
+ */
+nav?: NavKey,
+/**
  * The screen's visible columns (the main display's: [`Face::displays`]' first).
  */
 lcd_w: number,
@@ -4111,6 +4115,12 @@ stored_as?: Kind,
  * Its marks.
  */
 marks: Array<FileMark>, };
+
+/**
+ * How a phone's navigation key moves (the board's key set's `ngfxe_desc::NavKey`, as data): whether its directions are
+ * one key, which a finger can push from one of them to the next without lifting.
+ */
+export type NavKey = "apart" | "pad" | "stick";
 
 /**
  * A part of the navigation key.
