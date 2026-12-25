@@ -32,6 +32,9 @@ const isAbort = (e: unknown): boolean => e instanceof Error && e.name === "Abort
 /** The most a new image waits to be listed by the library after its download ends, ms (it is, a moment after). */
 const LISTED_MS = 15_000;
 
+/** The most a download waits for the registry's list that is being read, ms. */
+const LISTING_MS = 30_000;
+
 export function premadeSlice(core: Core, set: StoreApi<AppState>["setState"], get: () => AppState): PremadeSlice {
   const patch = (p: Partial<ImagesState>) => {
     set({ images: { ...get().images, ...p } });
@@ -86,6 +89,11 @@ export function premadeSlice(core: Core, set: StoreApi<AppState>["setState"], ge
         if (e.id === id) note(id, e.transfer);
       });
       note(id, { kind: "running", done: 0, total: row?.download ?? 0, resumed: 0 });
+      // the core just changed for its other module (a family's model page opened) knows no image before it has read the
+      // registry itself: the rows shown meanwhile are the other's
+      const until = Date.now() + LISTING_MS;
+      while ((get().dspBusy || get().images.loading) && Date.now() < until)
+        await new Promise((ok) => setTimeout(ok, 25));
       try {
         note(id, { kind: "done", key: await core.fetchImage(id, replace) });
       } catch (e) {

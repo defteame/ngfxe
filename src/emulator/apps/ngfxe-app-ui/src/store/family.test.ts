@@ -15,6 +15,7 @@ import { createMockCore } from "../core/mock";
 import type { Core, CoreEventName, ImportFile, Library } from "../core/types";
 import { planDrop } from "../model/input/dropRoute";
 import { running, started, until, wait } from "../test/harness";
+import { catalogRows } from "./premade";
 
 const FAMILY = FAMILIES[0]?.name ?? "";
 const PRODUCT = FAMILIES[0]?.table.models[0]?.product ?? "";
@@ -149,6 +150,40 @@ describe("a family of models still being brought up", () => {
     expect(cut).toBe(1);
     expect(h.store.getState().images.shown).toBe(true);
     expect(errors).toEqual([]);
+  });
+
+  it("a download asked for while the family's module still reads the registry waits for its list", async () => {
+    const { core } = withFamilies([FAMILY]);
+    const h = await started({ tickMs: 20 }, core);
+    await h.store.getState().listImages();
+    const offered = catalogRows(h.store.getState().images.catalog);
+    const row = offered.find((r) => r.key === null && r.action !== "replace")?.id ?? "";
+    const catalog = core.catalog?.bind(core);
+    const fetchImage = core.fetchImage?.bind(core);
+    if (!catalog || !fetchImage) throw new Error("the demo core has no registry");
+    // the family's core knows no image until it has read the registry, as the real one's
+    let answer = (): void => undefined;
+    const read = new Promise<void>((ok) => {
+      answer = ok;
+    });
+    let asked = false;
+    let known = false;
+    core.catalog = async (server) => {
+      asked = true;
+      await read;
+      known = true;
+      return catalog(server);
+    };
+    core.fetchImage = (id, replace) =>
+      known ? fetchImage(id, replace) : Promise.reject(new Error(`\`${id}\` is not in the registry index`));
+    h.store.getState().openModel(PRODUCT);
+    await until(() => asked);
+    const done = h.store.getState().fetchImage(row, false);
+    await wait(60);
+    expect(h.store.getState().images.transfers[row]).toMatchObject({ kind: "running", done: 0 });
+    answer();
+    await done;
+    expect(h.store.getState().images.transfers[row]?.kind).toBe("done");
   });
 
   it("is switched to for a phone brought in, by the board it was made as, its model unknown to today's module", async () => {
