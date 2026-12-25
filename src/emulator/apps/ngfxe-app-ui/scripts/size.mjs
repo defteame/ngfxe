@@ -4,7 +4,7 @@
 // `@ngfxe/core`'s client, which the app's chunks carry, counts as the app's. The firmware studio has its own script
 // (`src/firmware-tools/apps/ngfxe-fw-studio-ui/scripts/size.mjs`). The budget is a release build's: a development
 // build's other themes (`themes/`, `NGFXE_UI_THEMES=all`) are reported apart and not counted. Writes `sizes.json`
-// beside the build; exits 1 over the budget.
+// beside the build; exits 1 over the budget, and when a worker of the core's is counted as the app's.
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -73,7 +73,7 @@ for (const p of files(dist)) {
   // the manifest does not list it
   const glue = /(^|\/)ngfxe_web_[a-z]+-[\w-]{8}\.js$/.test(name);
   // and a worker the core's worker starts (LLE's maker, `worker-maker-lle.ts`), also unlisted
-  const worker = /(^|\/)(worker(-[a-z]+)*)-[\w-]{8}\.js$/.exec(name);
+  const worker = /(^|\/)(worker(-[a-z0-9]+)*)-[\w-]{8}\.js$/.exec(name);
   const coreWorker = worker !== null && coreSources.has(worker[2]);
   // the skin packages `cargo xtask web` puts beside the app (`skins/<id>/`)
   const kind = name.startsWith("skins/")
@@ -103,6 +103,12 @@ for (const r of rows) {
     `size: ${r.file.padEnd(40)} ${r.kind.padEnd(8)} ${String(r.raw).padStart(9)} ${String(r.gzip9).padStart(9)} ${String(r.brotli11).padStart(9)}`,
   );
 }
+// a file counted as the app's that is named, its hash apart, after a worker of the core's sources: the count above missed it
+const missed = rows.filter((r) => {
+  const source = r.file.slice(r.file.lastIndexOf("/") + 1).replace(/-[\w-]{8}\.js$/, "");
+  return r.kind === "app-js" && source.includes("worker") && coreSources.has(source);
+});
+for (const r of missed) console.log(`size: ${r.file}: a worker of the core's, counted as the app's`);
 const within = appJs <= BUDGET_BR;
 console.log(
   `size: the app's JavaScript ${appJs} B brotli: ${within ? "within" : "OVER"} the ${BUDGET_BR} B budget; ` +
@@ -125,4 +131,4 @@ writeFileSync(
     2,
   ) + "\n",
 );
-process.exit(within ? 0 : 1);
+process.exit(within && missed.length === 0 ? 0 : 1);
