@@ -135,10 +135,12 @@ impl PhoneTime {
     }
 
     /// The time `micros` microseconds after the year 0 began, as Symbian OS counts it: in the years [`PhoneTime::new`] takes.
+    /// Its calendar has a leap day in every fourth year before 1600, twelve more than ours \[C:run: a 7610 and a 6600 that show
+    /// 1 January 2004\].
     #[must_use]
     pub fn of_symbian(micros: u64) -> Option<PhoneTime> {
         /// The days from the year 0 to 1980.
-        const TO_1980: u64 = 723_180;
+        const TO_1980: u64 = 723_192;
         let seconds = micros.checked_div(1_000_000)?;
         let (mut day, of_day) = (seconds.checked_div(86_400)?, seconds.checked_rem(86_400)?);
         day = day.checked_sub(TO_1980)?;
@@ -471,9 +473,9 @@ mod tests {
     fn a_symbian_time_counts_from_the_year_0() {
         let at = |micros| PhoneTime::of_symbian(micros).map(|t| t.to_string());
         let day = 86_400_000_000;
-        // 13 January 2004, 9:00:28.3125, as a 7610 kept it
-        assert_eq!(at(63_241_203_628_312_500).unwrap(), "2004-01-13 09:00:28");
-        let of_1980 = 723_180 * day;
+        // 9:00:28.3125 on the day a 7610 shows as Thursday, 1 January 2004
+        assert_eq!(at(63_241_203_628_312_500).unwrap(), "2004-01-01 09:00:28");
+        let of_1980 = 723_192 * day;
         assert_eq!(at(of_1980).unwrap(), "1980-01-01 00:00:00");
         assert_eq!(at(of_1980 - 1), None);
         assert_eq!(at(of_1980 + 59 * day).unwrap(), "1980-02-29 00:00:00");

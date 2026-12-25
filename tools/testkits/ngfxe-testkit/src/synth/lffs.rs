@@ -37,7 +37,7 @@ const OWN: u16 = 3;
 const FOLDER: u16 = 2;
 /// The file that lists the records.
 pub const LIST: u32 = 1;
-/// Microseconds since the year 0: 13 January 2004, 9:00.
+/// Microseconds since the year 0: 1 January 2004, 9:00.
 const TIME: u64 = 63_241_203_600_000_000;
 
 /// The format's checksum of `data`.

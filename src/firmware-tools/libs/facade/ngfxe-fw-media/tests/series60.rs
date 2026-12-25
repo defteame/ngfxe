@@ -88,7 +88,7 @@ fn a_person_s_files_and_the_phone_s_tones_are_listed() {
     ];
     assert_eq!(folders, want.map(|f| format!("/Nokia{f}")));
     let e = m.entries();
-    assert_eq!(e[0].time.unwrap().to_string(), "2004-01-13 09:00:00");
+    assert_eq!(e[0].time.unwrap().to_string(), "2004-01-01 09:00:00");
     assert_eq!((e[0].recorded_size, e[3].time), (Some(JPEG.len() as u32), None));
     // an installed app's JAR is saved as one, another as an archive
     assert_eq!((e[1].saved_as(), e[5].saved_as()), (Kind::Zip, Kind::Jar));
