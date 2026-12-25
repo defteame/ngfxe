@@ -834,6 +834,36 @@ fn the_builds() {
     }
 }
 
+/// A family's own definitions run on its builds alone, none of them a build of `tests/scenarios/builds.toml`; the
+/// folder has the family's name. What the catalogue says of a build is checked where this program has the family.
+#[test]
+fn the_own_builds_of_a_family() {
+    let (main, _) = loaded();
+    let own = ngfxe_tests::scn::families().unwrap();
+    assert!(own.iter().any(|(f, _)| f == "tiku"), "tests/scenarios/tiku/");
+    for (family, d) in &own {
+        for b in &d.builds {
+            assert!(main.build(&b.name).is_none(), "{}: in both", b.name);
+            assert!(!b.menus.is_empty(), "{}: menus", b.name);
+        }
+        if let Some(f) = ngfxe_catalogue::CATALOGUE.families.iter().find(|f| f.name == family) {
+            for b in &d.builds {
+                assert!(
+                    f.products.iter().flat_map(|p| p.builds).any(|x| x.id == b.name),
+                    "{}: no build of the family {family}",
+                    b.name
+                );
+            }
+        } else {
+            assert!(cfg!(not(feature = "tiku")) || family != "tiku", "{family}: no family");
+        }
+        for s in &d.scenarios {
+            assert!(!s.title.is_empty(), "{family}/{}: no title", s.name);
+            assert_eq!(s.row, None, "{family}/{}: no gate row runs it alone", s.name);
+        }
+    }
+}
+
 /// The keys and connectors a script is parsed against (`scenario::Board`), from the board the build's die is laid on,
 /// so a build with other keys than the 6220 (the 3220's `select`) parses with its own; and the view it is read
 /// against, as a session reads it: the board's screen, with the firmware's frame in it (its regions' origin).

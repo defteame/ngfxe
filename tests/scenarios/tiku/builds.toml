@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# The builds of the TIKU family its own scenarios run on (scenarios.toml beside this file), read as
+# tests/scenarios/builds.toml is: `menus` is the menu set. A program built without the feature `tiku` does not know
+# them, so they are not in that file.
+
+# 6230 RH-12, MCU 05.50
+[rh12-v0550]
+menus      = "rh12"

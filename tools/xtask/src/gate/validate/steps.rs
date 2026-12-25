@@ -19,7 +19,7 @@ use anyhow::Result;
 
 use super::ab::ab_gate;
 use super::desktop::{DESKTOP_APP, DESKTOP_STUDIO, TierProgram};
-use super::runner::{Outcome, chip_names_step, fmt_step, midlets_step, scenario_step};
+use super::runner::{Outcome, chip_names_step, family_scenario_step, fmt_step, midlets_step, scenario_step};
 use super::tiers::{
     DESKTOP_FACTORY_BUILD, DESKTOP_FOLDER_BUILD, DESKTOP_UNLISTED_BUILD, WEB_UNLISTED_BUILD, archive_step,
     bench_browser_step, bench_step, clippy_alone_step, clippy_step, deny_step, doctests_step, firmware_trials_step,
@@ -412,6 +412,25 @@ pub(super) static STEPS: &[Row] = &[
             &["test", "-p", "ngfxe-app-shell", "--features", "tiku", "--locked"],
             "the app shell's tests fail with the tiku family on (its feature tiku): a flash image of its phone is not \
              taken as its own, or another test takes the family for one this version leaves out",
+        ),
+    ),
+    // the committed scenarios with the family's own (tests/scenarios/tiku/) parsed with its board's keys
+    Row::new(
+        "features-tiku-scenarios",
+        "check-features: the tiku family's scenarios read, and each golden names a checkpoint",
+        In::Fast,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "scenarios",
+                "--locked",
+            ],
+            "a scenario of the tiku family's does not parse, or its goldens and scripts differ in their checkpoints",
         ),
     ),
     // the programs built with the tiku family take it in every crate they share (each one's features as cargo resolves
@@ -1515,6 +1534,14 @@ pub(super) static STEPS: &[Row] = &[
         Run::Step(|root| scenario_step(root, "scenarios-default", &[])),
     )
     .on_builds("upp"),
+    // the tiku family's own scenarios (tests/scenarios/tiku/), by the command line with its feature
+    Row::new(
+        "scenarios-tiku",
+        "scenario tier (default) on the tiku family's phone",
+        In::Default,
+        Run::Step(|root| family_scenario_step(root, "scenarios-tiku", "tiku", &[])),
+    )
+    .on_builds("tiku"),
     // the test MIDlets (tests/midlets) for the trials that offer them, ahead of those rows: the internet row's Java
     // cells and the web app's own connections
     Row::new(
@@ -2222,6 +2249,13 @@ pub(super) static STEPS: &[Row] = &[
         Run::Step(|root| scenario_step(root, "scenarios-long", &["--only-long"])),
     )
     .on_builds("upp"),
+    Row::new(
+        "scenarios-tiku-long",
+        "scenario tier (long) on the tiku family's phone",
+        In::Long,
+        Run::Step(|root| family_scenario_step(root, "scenarios-tiku-long", "tiku", &["--only-long"])),
+    )
+    .on_builds("tiku"),
     // the same scripts and goldens on each build's die laid from its installer alone (`<build>-bare`), so such a build
     // stays one the tests run; about 7 and 19 minutes at two runs at once
     Row::new(

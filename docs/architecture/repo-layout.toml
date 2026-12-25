@@ -156,7 +156,7 @@ device content's records of a cover and of an application (`ngfxe.device-content
 "midlets/" = """
 the project's test MIDlet suites (`suite.toml` and Java sources each, built by `cargo xtask midlets`) and `stubs/`, \
 CLDC 1.1, MIDP 2.0 and Mobile Media API declarations from the published specifications, never packaged"""
-"scenarios/" = "the scenario tiers (`scenarios.toml`, `menus/`), the builds they walk (`builds.toml`), the internet's canned pages"
+"scenarios/" = "the scenario tiers (`scenarios.toml`, `menus/`), the builds they walk (`builds.toml`), a family's own where it is in no default bundle (`tiku/`), the internet's canned pages"
 "src/" = "the trials' shared library (`ngfxe_tests`): the build table re-exported (`ngfxe-trial-builds`), a build's die, the loud skips, the shared support"
 "tests/" = "the trial binaries, one a file, a trial's modules in its folder"
 

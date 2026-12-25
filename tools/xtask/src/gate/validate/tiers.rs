@@ -1143,6 +1143,7 @@ features-factory-with-tiku fast
 features-tiku-trials fast
 features-tiku-tables fast
 features-shell-with-tiku fast
+features-tiku-scenarios fast
 features-tiku-alike fast
 features-model-names-with-tiku fast
 features-chip-names-with-tiku fast
@@ -1261,6 +1262,7 @@ features-driver-alone default
 firmware-trials default
 golden-trials default upp
 scenarios-default default upp
+scenarios-tiku default tiku
 midlets default
 features-tiku-load default tiku
 phone-media default upp
@@ -1309,6 +1311,7 @@ features-tiku-radio-long long tiku
 features-tiku-devices-long long tiku
 bench-same long tiku
 scenarios-long long upp
+scenarios-tiku-long long tiku
 scenarios-bare long upp
 scenarios-bare-long long upp
 internet-replay long upp

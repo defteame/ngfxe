@@ -1135,7 +1135,16 @@ pub(super) fn midlets_step(root: &Path) -> (Outcome, String) {
 /// `ngfxe scenario run ARGS` (the gate profile's binary): its summary line as the step's note; exit 77 (no die could be
 /// had) a skip, and so is a pass that left a build or a scenario out ([`scenarios_counted`]).
 pub(super) fn scenario_step(root: &Path, log: &str, args: &[&str]) -> (Outcome, String) {
-    scenarios_counted(scenario_run(root, log, args), &allowed_skips())
+    scenarios_counted(scenario_run(root, log, &[], args), &allowed_skips())
+}
+
+/// [`scenario_step`] over `family`'s own scenarios (`tests/scenarios/<family>/`), by the command line with that feature:
+/// a family in no default bundle.
+pub(super) fn family_scenario_step(root: &Path, log: &str, family: &str, args: &[&str]) -> (Outcome, String) {
+    let defs = root.join("tests").join("scenarios").join(family).display().to_string();
+    let mut a = vec!["--defs", defs.as_str()];
+    a.extend(args);
+    scenarios_counted(scenario_run(root, log, &["--features", family], &a), &allowed_skips())
 }
 
 /// A scenario tier's outcome with the builds and scenarios it left out counted, as [`left_out_counted`] counts a row's
@@ -1157,8 +1166,8 @@ fn scenarios_counted(res: (Outcome, String), allowed: &[String]) -> (Outcome, St
     }
 }
 
-/// [`scenario_step`]'s run.
-fn scenario_run(root: &Path, log: &str, args: &[&str]) -> (Outcome, String) {
+/// [`scenario_step`]'s run, the command line built with cargo's options `with` (a family's feature).
+fn scenario_run(root: &Path, log: &str, with: &[&str], args: &[&str]) -> (Outcome, String) {
     let mut a = s(&[
         "run",
         "--quiet",
@@ -1169,10 +1178,9 @@ fn scenario_run(root: &Path, log: &str, args: &[&str]) -> (Outcome, String) {
         "ngfxe-cli",
         "--bin",
         "ngfxe",
-        "--",
-        "scenario",
-        "run",
     ]);
+    a.extend(s(with));
+    a.extend(s(&["--", "scenario", "run"]));
     a.extend(args.iter().map(|x| (*x).to_owned()));
     let path = log_file(root, log);
     let out = cargo().args(with_timings(&a)).current_dir(root).output();
