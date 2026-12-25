@@ -6,6 +6,9 @@
 //! `mnrf`, `sc_retry_at`, `sc_tries`). Delivery on a dedicated channel (CP and RP, 24.011) is in `msc.rs`, the page in
 //! `bss/paging.rs`.
 //!
+//! With the subscriber's services (`services=on`) a text from the phone that asks for a delivery report gets one: every
+//! number takes its texts at once. The report is held and goes like a text for the phone.
+//!
 //! A text longer than one message is held, and goes, as its parts ([`ngfxe_emu_core::sms::parts`]), each a short
 //! message of its own under a concatenation header. The phone puts them together.
 
@@ -43,6 +46,10 @@ pub struct HeldSms {
 
 /// A held message's first octet where its user data is ready made. No text begins so: a control character goes as `?`.
 const READY: u8 = 0x01;
+
+/// A held message's first octet where it is a delivery report: then the text's reference (TP-MR) and when it was taken
+/// and received (TP-SCTS). No text begins so either.
+const REPORT: u8 = 0x02;
 
 /// A held message whose user data is ready made: one part of a longer text, or a text of one message that ASCII does
 /// not hold. After [`READY`]: the part's number and the parts (1 of 1 for a text of one message), TP-DCS, TP-UDHI,
@@ -88,14 +95,44 @@ impl HeldSms {
         })
     }
 
-    /// The SMS-DELIVER that brings it, time stamp `scts`, into `o`; returns its octets.
+    /// Holds the delivery report on the text `mr` to `to`, taken and received at `at`.
+    fn report(to: &[u8], mr: u8, at: &[u8; 7]) -> HeldSms {
+        let mut s = HeldSms::default();
+        ie::strcpy(&mut s.from, to);
+        s.text[..2].copy_from_slice(&[REPORT, mr]);
+        s.text[2..9].copy_from_slice(at);
+        s
+    }
+
+    /// The delivery report held: the text's reference and its time; `None` for a message.
+    fn as_report(&self) -> Option<(u8, [u8; 7])> {
+        let [REPORT, mr, rest @ ..] = &self.text else {
+            return None;
+        };
+        rest.first_chunk().map(|at| (*mr, *at))
+    }
+
+    /// The SMS-DELIVER that brings it, time stamp `scts`, or a delivery report's SMS-STATUS-REPORT, into `o`; returns its
+    /// octets.
     pub(crate) fn deliver(&self, scts: &[u8; 7], o: &mut [u8]) -> usize {
         let from = cstr(&self.from);
+        if let Some((mr, at)) = self.as_report() {
+            return sms::status_report(mr, from, &at, &at, 0, o) as usize;
+        }
         let n = match self.as_ready() {
             Some(r) => sms::deliver_text(from, scts, &r.data, o),
             None => sms::deliver(from, cstr(&self.text), scts, o),
         };
         n as usize
+    }
+
+    /// What it is, for a line: a short message, or a delivery report on one.
+    pub(crate) fn what(&self) -> &'static str {
+        if self.as_report().is_some() {
+            "delivery report"
+        } else {
+            "sms"
+        }
     }
 
     /// Which part of a longer text it is, for a line: `, part 2 of 3`, or nothing.
@@ -341,6 +378,27 @@ impl Vnet {
                 c.of,
                 whole.text()
             );
+        }
+    }
+
+    /// Holds the delivery report the phone asked for with `sub`, if it did (23.040 s3.2.9), and pages it.
+    pub(crate) fn sms_report(&mut self, fx: &mut Effects, sub: &SmsSubmit) {
+        if !sub.srr || self.services.is_none() {
+            return;
+        }
+        let at = sms::scts_in(self.seconds(), self.cell.zone_q);
+        let Some(slot) = self.mt.get_mut(self.mt_n as usize) else {
+            vout!(
+                self,
+                fx,
+                "NET  no delivery report for the phone: the service centre is full"
+            );
+            return;
+        };
+        *slot = HeldSms::report(cstr(&sub.to), sub.mr, &at);
+        self.mt_n += 1;
+        if self.page_left == 0 {
+            self.page(fx);
         }
     }
 

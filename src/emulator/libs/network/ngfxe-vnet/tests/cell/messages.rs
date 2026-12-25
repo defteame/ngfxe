@@ -352,6 +352,41 @@ fn part_from_the_phone(place: [u8; 3], part: &str) -> Vec<u8> {
     tpdu
 }
 
+/// A text the phone sends with a delivery report asked for (TP-SRR) gets one on the next connection: an
+/// SMS-STATUS-REPORT with the text's reference and number, its time twice (taken and received) and the status 0. A text
+/// that asks for none gets none, and neither does any text without the subscriber's services.
+#[test]
+fn a_delivery_report_follows_the_text_that_asks_for_one() {
+    let submit = |srr: u8| {
+        let mut m = vec![0x11 | srr, 0x07, 0x05, 0x81, 0x21, 0x43, 0xF5];
+        m.extend_from_slice(&[0x00, 0x00, 0xA7, 0x04, 0xD4, 0xF2, 0x9C, 0x0E]);
+        m
+    };
+    let mut t = T::telling();
+    t.register_ms(false, true);
+    t.ms_send_sms(51 * 43 + 5, &submit(0x20));
+    assert_eq!(t.n.mt_n, 0, "no report without the services");
+
+    t.n.services = Some(Box::default());
+    t.ms_send_sms(51 * 83 + 5, &submit(0));
+    assert_eq!(t.n.mt_n, 0, "none asked for");
+    t.ms_send_sms(51 * 123 + 5, &submit(0x20));
+    assert_eq!(t.n.mt_n, 1);
+    roundtrip(&mut t);
+    t.lines();
+    let report = t.ms_take_sms(51 * 170 + 5);
+    assert_eq!(report[..7], [0x06, 0x07, 0x05, 0x81, 0x21, 0x43, 0xF5]);
+    assert_eq!(report.len(), 7 + 7 + 7 + 1);
+    assert_eq!(report[7..14], report[14..21], "taken and received at once");
+    assert_eq!(report[21], 0x00, "received");
+    assert_eq!(t.n.mt_n, 0);
+    assert!(
+        t.lines()
+            .iter()
+            .any(|l| l == "NET  delivery report delivered to the phone (from 12345)")
+    );
+}
+
 /// A longer text from the phone comes in parts, each on its own connection, and one line tells it whole. A text that
 /// another follows before its last part is told with what is here of it.
 #[test]

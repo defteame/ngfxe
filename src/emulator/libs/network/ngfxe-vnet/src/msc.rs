@@ -414,7 +414,8 @@ impl Vnet {
                 vout!(
                     self,
                     fx,
-                    "NET  sms delivered to the phone (from {}{})",
+                    "NET  {} delivered to the phone (from {}{})",
+                    self.mt[0].what(),
                     CStr(&self.mt[0].from),
                     self.mt[0].which()
                 );
@@ -429,7 +430,8 @@ impl Vnet {
             self.send3(di, &m[..k]);
             let cause = if len >= 4 { rp[3] & 0x7F } else { 0 };
             if !self.ota_answered(fx, di, false, cause) {
-                vout!(self, fx, "NET  sms refused by the phone (RP cause {cause}); dropped");
+                let what = self.mt[0].what();
+                vout!(self, fx, "NET  {what} refused by the phone (RP cause {cause}); dropped");
                 self.mt_drop();
             }
             self.ded[di].sms = SmsState::Idle;
@@ -457,6 +459,7 @@ impl Vnet {
             inc(&mut self.n_sms_mo);
             if let Some(sub) = sub {
                 self.sms_from_ms(fx, &smsc, &sub);
+                self.sms_report(fx, &sub);
             } else {
                 vout!(
                     self,

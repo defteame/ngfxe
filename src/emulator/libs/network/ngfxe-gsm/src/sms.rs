@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The short-message layers on a dedicated channel: the connection (CP) and relay (RP) protocols of 3GPP TS 24.011,
-//! and the TS 23.040 transfer-layer PDUs SMS-DELIVER (to the handset) and SMS-SUBMIT (from it).
+//! and the TS 23.040 transfer-layer PDUs SMS-DELIVER and SMS-STATUS-REPORT (to the handset) and SMS-SUBMIT (from it).
 //!
 //! A host address is digits with a leading `'+'` for an international number (type of number 1), otherwise unknown
 //! (0); the numbering plan is ISDN/E.164 (1) either way. A text may also come from a name ([`tp_sender`]).
@@ -313,6 +313,26 @@ fn deliver_ud(from: &[u8], how: [u8; 2], scts: &[u8; 7], udhi: bool, udl: u8, ud
     n as u32
 }
 
+/// SMS-STATUS-REPORT (23.040 s9.2.2.3) on the text `mr` (its TP-MR) to `to`: taken by the service centre at `scts`, and
+/// at `dt` its status became `st` (0: the recipient has it). No more messages waiting. Returns the octets written into
+/// `o`, 0 when `to` is not a number or it does not fit.
+pub fn status_report(mr: u8, to: &[u8], scts: &[u8; 7], dt: &[u8; 7], st: u8, o: &mut [u8]) -> u32 {
+    if o.len() < 2 {
+        return 0;
+    }
+    o[0] = 0x02 | TP_MMS;
+    o[1] = mr;
+    let a = tp_addr(to, &mut o[2..]) as usize;
+    let k = 2 + a;
+    if a == 0 || o.len() < k + 15 {
+        return 0;
+    }
+    o[k..k + 7].copy_from_slice(scts);
+    o[k + 7..k + 14].copy_from_slice(dt);
+    o[k + 14] = st;
+    (k + 15) as u32
+}
+
 /// One message of a text as it lies in the TPDU: how its user data reads, and the octets.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct TextData {
@@ -414,6 +434,8 @@ fn concat_of(mut ies: &[u8]) -> Option<Concat> {
 pub struct SmsSubmit {
     /// TP-MR.
     pub mr: u8,
+    /// TP-SRR: the phone wants a delivery report.
+    pub srr: bool,
     /// TP-DCS.
     pub dcs: u8,
     /// TP-DA, NUL-terminated.
@@ -432,6 +454,7 @@ impl Default for SmsSubmit {
     fn default() -> Self {
         SmsSubmit {
             mr: 0,
+            srr: false,
             dcs: 0,
             to: [0; ADDR_MAX + 2],
             concat: None,
@@ -451,6 +474,7 @@ pub fn submit_decode(t: &[u8]) -> Option<SmsSubmit> {
     let udhi = t[0] & 0x40 != 0;
     let vpf = (t[0] >> 3) & 3;
     let mut k = 1usize;
+    s.srr = t[0] & 0x20 != 0;
     s.mr = t[k];
     k += 1;
     let a = addr_decode(&t[k..], true, &mut s.to);
