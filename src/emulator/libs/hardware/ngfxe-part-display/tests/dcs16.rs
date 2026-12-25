@@ -137,12 +137,13 @@ impl Port {
     }
 }
 
-/// The table: eighteen commands modelled, two declared and doing nothing (`0x24` with one operand, `0xD0` with none),
-/// `CASET` and `PASET` with four operands, `RAMWR` streaming; every opcode once.
+/// The table: twenty-one commands modelled, four declared and doing nothing (`0x24`, the contrast and the gamma curve
+/// with one operand, `0xD0` with none), `CASET`, `PASET` and `PTLAR` with four operands, `RAMWR` streaming; every
+/// opcode once.
 #[test]
 fn the_table_has_its_shape() {
     let l1 = COMMANDS.iter().filter(|c| c.rung == Rung::L1).count();
-    assert_eq!((l1, COMMANDS.len() - l1), (18, 2));
+    assert_eq!((l1, COMMANDS.len() - l1), (21, 4));
     assert_eq!(
         command(op::RDDST).map(|c| (c.name, c.nargs, c.rung)),
         Some(("RDDST", 0, Rung::L1))
@@ -152,16 +153,17 @@ fn the_table_has_its_shape() {
         .filter(|c| c.rung == Rung::L0)
         .map(|c| (c.op, c.nargs))
         .collect();
-    assert_eq!(declared, [(0x24, 1), (0xD0, 0)]);
-    assert_eq!(command(op::CASET).map(|c| c.nargs), Some(4));
-    assert_eq!(command(op::PASET).map(|c| c.nargs), Some(4));
+    assert_eq!(declared, [(0x24, 1), (0x25, 1), (0x26, 1), (0xD0, 0)]);
+    for window in [op::CASET, op::PASET, op::PTLAR] {
+        assert_eq!(command(window).map(|c| c.nargs), Some(4));
+    }
     assert_eq!(command(op::RAMWR).map(|c| c.nargs), Some(NARGS_STREAM));
     assert_eq!(command(op::RGBSET).map(|c| usize::from(c.nargs)), Some(LEVELS));
     let mut ops: Vec<u8> = COMMANDS.iter().map(|c| c.op).collect();
     ops.sort_unstable();
     ops.dedup();
     assert_eq!(ops.len(), COMMANDS.len(), "an opcode twice");
-    assert!(command(0x2E).is_none(), "RAMRD is not taken");
+    assert!(command(0xB0).is_none(), "a vendor's set-up is not taken");
 }
 
 /// The 7610's panel: 176 by 208, its id zero; a panel of no cell is refused.
@@ -485,9 +487,9 @@ fn the_modes_and_the_reset_line() {
     assert!(p.d.te_on);
     p.cmd(op::TEOFF, &[]);
     assert!(!p.d.te_on);
-    // unknown: RAMRD, its operands absorbed
+    // unknown: a vendor's set-up, its operands absorbed
     let unknown = p.d.n_unknown_cmds;
-    p.cmd(0x2E, &[1, 2, 3]);
+    p.cmd(0xB0, &[1, 2, 3]);
     assert_eq!(p.d.n_unknown_cmds, unknown + 1);
     assert_eq!(p.d.ram_cell(0, 0), 0x8410);
     let starved = p.d.n_starved_reads;
@@ -501,6 +503,99 @@ fn the_modes_and_the_reset_line() {
     p.d.reset(ResetKind::Software);
     p.d.reset(ResetKind::PowerOn);
     assert_eq!(p.d.ram_cell(5, 5), 0);
+}
+
+/// Partial mode as the 6600's driver sets it (`0x503F3020`): `PTLAR` with the first and the last row, then `PTLON`. The
+/// area's rows alone show the RAM, in idle mode too, the others are black; an area whose last row comes before its
+/// first goes round the end; `NORON` shows every row again, and the RAM was never touched. The status follows.
+#[test]
+fn partial_mode_shows_its_area_alone() {
+    let mut p = Port::new();
+    p.boot();
+    let rows = |p: &Port| -> Vec<u16> { (0..208).filter(|&r| p.d.glass_pixel(r, 9) == 0xFFFF).collect() };
+    let every: Vec<u16> = (0..208).collect();
+    let g = p.d.generation();
+    p.bus.write_word(&mut p.d, SETUP_CMD, u32::from(op::PTLAR));
+    p.bus.write_word(&mut p.d, SETUP_DATA | 3, 0x7700_6400);
+    assert_eq!((p.d.ptl_start, p.d.ptl_end), (100, 119));
+    assert_eq!(rows(&p), every, "an area alone changes nothing");
+    p.cmd(op::PTLON, &[]);
+    assert!(p.d.generation() > g);
+    assert_eq!(rows(&p), (100..120).collect::<Vec<u16>>());
+    assert_eq!(p.status() & (status::PTLON | status::NORON), status::PTLON);
+    p.cmd(op::IDMON, &[]);
+    assert_eq!(rows(&p), (100..120).collect::<Vec<u16>>());
+    p.cmd(op::PTLAR, &[0, 200, 0, 3]);
+    assert_eq!(rows(&p), (0..4).chain(200..208).collect::<Vec<u16>>());
+    p.cmd(op::PTLAR, &[0, 7, 0, 7]);
+    assert_eq!(rows(&p), [7]);
+    p.cmd(op::NORON, &[]);
+    assert_eq!(rows(&p), every);
+    assert_eq!(p.status() & (status::PTLON | status::NORON), status::NORON);
+    assert!(p.d.ram().iter().all(|&c| c == 0xFFFF));
+    assert_eq!((p.d.n_unknown_cmds, p.d.n_param_overrun), (0, 0));
+    p.cmd(op::PTLON, &[]);
+    p.d.reset_pin(false);
+    p.d.reset_pin(true);
+    assert_eq!((p.d.partial_mode, p.d.ptl_start, p.d.ptl_end), (false, 0, 207));
+}
+
+/// The drivers check their panel by a row: they write the first, a pattern of their own, read it back with `RAMRD` and
+/// compare each pixel (5.53.0 `0x503F372C`, 4.0421.4 `0x504076D4`). After one byte that says nothing the panel answers
+/// two bytes a pixel: at 16 bits RGB565, at 12 the 7610's panel the same and the 6600's red and green, then blue. The
+/// cursor goes on over the window, and the next command ends the read. A read of a window outside the RAM is starved.
+#[test]
+fn a_row_reads_back_as_it_was_written() {
+    for panel in &DCS16_PANELS {
+        let mut p = Port::new();
+        p.d = Dcs16::new(panel).unwrap();
+        p.boot();
+        p.cmd(op::PASET, &[0, 0, 0, 1]);
+        p.cmd(op::RAMWR, &[]);
+        let row: Vec<u8> = (0..176u16)
+            .flat_map(|k| [(k % 255) as u8, ((k + 1) % 255) as u8])
+            .collect();
+        p.bytes(&row);
+        p.cmd(op::RAMRD, &[]);
+        let _ = p.read();
+        let back: Vec<u8> = (0..352).map(|_| p.read()).collect();
+        assert_eq!(back, row);
+        assert_eq!([p.read(), p.read()], [0xFF; 2], "the second row");
+        assert_eq!(p.d.n_starved_reads, 0);
+        // at 12 bits, through the 6600's driver's table or the one the panel starts with
+        if !panel.reads_565 {
+            p.cmd(op::RGBSET, &table_of_the_6600());
+        }
+        p.cmd(op::COLMOD, &[3]);
+        p.cmd(op::PASET, &[0, 0, 0, 0]);
+        p.cmd(op::RAMWR, &[]);
+        let row: Vec<u16> = (0..176u16).map(|k| k.wrapping_mul(0x9E37) & 0xFFF).collect();
+        p.pixels_12(SETUPS_12[2], &row);
+        p.cmd(op::RAMRD, &[]);
+        let _ = p.read();
+        // the drivers' own arithmetic: 0x504077A0 for the 7610's panel, 0x503F3874 for the 6600's
+        let back: Vec<u16> = (0..176)
+            .map(|_| {
+                let (a, b) = (u16::from(p.read()), u16::from(p.read()));
+                if panel.reads_565 {
+                    let v = a << 8 | b;
+                    (v & 0xF000) >> 4 | (v & 0x0700) >> 3 | (v & 0x0080) >> 3 | (v & 0x001E) >> 1
+                } else {
+                    a << 4 | (b & 0xF0) >> 4
+                }
+            })
+            .collect();
+        assert_eq!(back, row, "{}", panel.name);
+        p.cmd(op::NOP, &[]);
+        assert_eq!(p.d.n_starved_reads, 0);
+        let _ = p.read();
+        assert_eq!(p.d.n_starved_reads, 1, "ended by the command");
+        p.cmd(op::PASET, &[0, 208, 0, 209]);
+        p.cmd(op::RAMRD, &[]);
+        let _ = (p.read(), p.read());
+        assert_eq!(p.d.n_starved_reads, 2, "no such row");
+        assert_eq!((p.d.n_unknown_cmds, p.d.n_pixels_dropped), (0, 0));
+    }
 }
 
 /// `RDDST` answers the controller's own state, as `lcd.ldd` reads it: after the boot's start (out of sleep, the
@@ -570,10 +665,11 @@ fn the_section_round_trips() {
     p.cmd(op::RAMWR, &[0xAB]);
     let bytes = save(dcs16::SECTION.name, &mut p.d).unwrap();
     // the facts, the RAM, fb_generation, cur_op, have_cmd, param_ix, args, six u16s, pix_hi and pix_n, rd_q, its head
-    // and tail, colmod, the colour table and madctl, four modes and te_mode, reset_pin, nine counters
+    // and tail, colmod, the colour table, the partial mode and its two rows, madctl, four modes and te_mode,
+    // reset_pin, nine counters
     assert_eq!(
         bytes.len(),
-        2 * 8 + 176 * 208 * 2 + 8 + 1 + 1 + 2 + 4 + 6 * 2 + 2 + READ_QUEUE + 2 + 2 + LEVELS + 5 + 1 + 9 * 8
+        2 * 8 + 176 * 208 * 2 + 8 + 1 + 1 + 2 + 4 + 6 * 2 + 2 + READ_QUEUE + 2 + 2 + LEVELS + 5 + 5 + 1 + 9 * 8
     );
     let mut twin = Dcs16::new(&DCS16_PANELS[0]).unwrap();
     load(dcs16::SECTION.name, &mut twin, &bytes).unwrap();
@@ -594,6 +690,7 @@ fn the_section_round_trips() {
         cols: 4,
         rows: 4,
         id: [0; 3],
+        reads_565: true,
     };
     let mut other = Dcs16::new(&SMALL).unwrap();
     assert!(

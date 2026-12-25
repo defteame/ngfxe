@@ -108,9 +108,9 @@ pub fn panel(s: &Session) -> Result<&PanelOnDif, Failed> {
     Ok(&node(s)?.fab().devs().panel)
 }
 
-/// The panel of `s`'s phone took all it was sent: every pixel drawn, every operand in its place, no chunk cut short. A
-/// part the panel leaves out shows on the screen or not; its counts show it always, so every trial that looks at the
-/// screen ends with this.
+/// The panel of `s`'s phone took all it was sent: every command known, every pixel drawn, every operand in its place,
+/// no read without an answer, no chunk cut short. A part the panel leaves out shows on the screen or not; its counts
+/// show it always, so every trial that looks at the screen ends with this.
 ///
 /// # Errors
 ///
@@ -120,14 +120,23 @@ pub fn panel_took_all(c: &mut Checks, s: &Session) -> Result<(), Failed> {
     let l = &p.lcd;
     c.ok(
         &format!(
-            "the panel took all it was sent: {} pixels drawn, {} dropped; {} operands past their command's count or \
-             before any; {} chunks cut",
+            "the panel took all it was sent: {} pixels drawn, {} dropped; {} commands unknown; {} operands past their \
+             command's count or before any; {} reads without an answer; {} chunks cut",
             l.n_pixels,
             l.n_pixels_dropped,
+            l.n_unknown_cmds,
             l.n_param_overrun + l.n_orphan_params,
+            l.n_starved_reads,
             p.bus.n_cut
         ),
-        l.n_pixels != 0 && (l.n_pixels_dropped, l.n_param_overrun, l.n_orphan_params, p.bus.n_cut) == (0, 0, 0, 0),
+        l.n_pixels != 0
+            && (
+                l.n_pixels_dropped,
+                l.n_unknown_cmds,
+                l.n_param_overrun,
+                l.n_orphan_params,
+            ) == (0, 0, 0, 0)
+            && (l.n_starved_reads, p.bus.n_cut) == (0, 0),
     )
 }
 

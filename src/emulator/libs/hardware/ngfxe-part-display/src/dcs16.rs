@@ -30,15 +30,24 @@
 //!   48 operands from `0x503FB0DC`, 4.0421.4 has 48 at `0x50411AB0`; the greens are the sixteen that reach past five
 //!   bits\]. It widens the pixels written after it and leaves the RAM as it is \[R: ST7735S V1.1 §10.1.23\];
 //! - `SLPIN`/`SLPOUT`, `DISPOFF`/`DISPON`, `IDMOFF`/`IDMON` (eight colours, the top bit of each channel), `TEOFF`/`TEON`
-//!   (stored); `NORON` (the only mode drawn); `MADCTL` stored and not applied;
+//!   (stored); `MADCTL` stored and not applied;
+//! - `PTLAR` (`0x30`), `PTLON` (`0x12`) and `NORON`: the partial area's first and last row, sixteen bits each, the high
+//!   byte first, and the mode that shows those rows alone \[C:fw: 5.53.0 `0x503F3020`; R: ST7735S V1.1 §10.1.25\]; the
+//!   others are off as an unlit glass is \[S\], the RAM as it was;
+//! - `RAMRD` (`0x2E`): a dummy byte, then the window's pixels from its first, two bytes each: RGB565, the high byte
+//!   first, or at 12 bits as the panel does it ([`Dcs16Panel::reads_565`]) \[C:fw: `lcd.ldd` writes a row, reads it
+//!   back and compares, 5.53.0 `0x503F372C`, 4.0421.4 `0x504076D4`; `0x503F332C` and `0x504072E8` read one pixel so\];
 //! - `NOP` (`0x00`), which ends a memory write as any command does \[C:run: `lcd.ldd` sends it after each of its
 //!   transfers to the panel; C:fw: its routine at `0x5040BB24` writes the port's set-up word `0x42200000`, then a
 //!   `FIFO` word of 0\].
 //!
-//! Two commands of the 7610's panel are declared and do nothing: `0x24` with one operand and `0xD0` with none. Its
-//! drivers send them only for the panel classes 1, 2 and 4 (Sharp's id byte `0x83` and an unknown panel), `0x24` with
-//! `0x1E` beside `NORON`, `0x0F` in a second mode and `0x05` beside `IDMON` \[C:fw: `lcd.ldd` `0x50406AF0`–`0x50406B40`,
-//! `0x5040A70C`, `0x5040B7F4`\]; what they set is not read \[U\] (known-limitations row `ngfxe-part-display::lcd.dcs16`).
+//! Four commands are declared and do nothing. The contrast, `0x25`, and the gamma curve, `0x26`, change the panel's
+//! voltages and no pixel: the 6600's `lcd.ldd` sends `0x25` with `0x3F` behind its colour table, and `0x26` with 1 or 2
+//! beside `NORON` \[C:fw: 5.53.0 `0x503F3088`, `0x503F3108`, `0x503F3124`\]. The two others are the 7610's panel's,
+//! `0x24` with one operand and `0xD0` with none. Its drivers send them only for the panel classes 1, 2 and 4 (Sharp's
+//! id byte `0x83` and an unknown panel), `0x24` with `0x1E` beside `NORON`, `0x0F` in a second mode and `0x05` beside
+//! `IDMON` \[C:fw: `lcd.ldd` `0x50406AF0`–`0x50406B40`, `0x5040A70C`, `0x5040B7F4`\]; what they set is not read \[U\]
+//! (known-limitations row `ngfxe-part-display::lcd.dcs16`).
 //! Any other command is unknown: counted, its operands absorbed.
 
 use alloc::boxed::Box;
@@ -63,6 +72,8 @@ pub struct Dcs16Panel {
     pub rows: u16,
     /// What `RDDID` answers after its dummy byte: ID1, ID2, ID3.
     pub id: [u8; 3],
+    /// `RAMRD` answers RGB565 at 12 bits a pixel as at 16; where false, red and green, then blue.
+    pub reads_565: bool,
 }
 
 /// The panels of this controller.
@@ -72,21 +83,26 @@ pub static DCS16_PANELS: [Dcs16Panel; 2] = [
     // zero [S], which the boot and lcd.ldd sort as an unknown panel, their class 1 (lcd.ldd's table, 0x5040DA18, names
     // classes by ID1 0x29, 0x45 and 0x83 and ID3 0x01, 0x10, 0x11 and 0x14; class 1 is also Sharp's ID3 0x01). A unit
     // runs with class 1 too [C:hw: its variant object's word at +0x7C, where the kernel keeps the boot's class], so the
-    // zero gives the unit's class, though not its id.
+    // zero gives the unit's class, though not its id. With ID2 zero lcd.ldd takes RAMRD's answer for RGB565 at 12 bits
+    // too [C:fw: 0x504077A0, 0x50407310].
     Dcs16Panel {
         name: "4850831",
         cols: 176,
         rows: 208,
         id: [0; 3],
+        reads_565: true,
     },
     // The 6600's module also uses four-byte CASET and PASET, RAMWR and RDDST [C:fw: lcd.ldd in 5.53.0,
     // command helper at 0x503F8978]. The controller id is unknown. Return zero [S], selecting the driver's
-    // fallback class (3.42.1 at 0x503F0B58 tests ID1 against 0x83). The vendor setup commands remain unknown.
+    // fallback class (3.42.1 at 0x503F0B58 tests ID1 against 0x83), its class 8 in 5.53.0 [C:run], whose set-up is
+    // RGBSET and SETCON (0x503F3088). For any class but 4 the driver takes RAMRD's answer at 12 bits for red and
+    // green, then blue [C:fw: 0x503F3874].
     Dcs16Panel {
         name: "4850343",
         cols: 176,
         rows: 208,
         id: [0; 3],
+        reads_565: false,
     },
 ];
 
@@ -118,11 +134,11 @@ pub mod status {
     pub const IFPF_SHIFT: u32 = 20;
     /// `IDMON`: idle mode.
     pub const IDMON: u32 = 1 << 19;
-    /// `PTLON`: partial mode \[C:fw: `lcd.ldd` reads it (`0x50407894`)\]; never set, the model having no partial mode.
+    /// `PTLON`: partial mode \[C:fw: `lcd.ldd` reads it (`0x50407894`; 5.53.0 `0x503F395C`)\].
     pub const PTLON: u32 = 1 << 18;
     /// `SLPOUT`: out of sleep \[C:fw: `lcd.ldd` reads it (`0x50407894`, `0x5040AEC4`)\].
     pub const SLPOUT: u32 = 1 << 17;
-    /// `NORON`: normal mode, the only one the model draws.
+    /// `NORON`: normal mode, clear in partial mode \[R: ST7735S V1.1 §10.1.4\].
     pub const NORON: u32 = 1 << 16;
     /// `DISON`: the display on \[C:fw: `lcd.ldd` reads it (`0x50407894`, `0x5040AEC4`)\].
     pub const DISON: u32 = 1 << 10;
@@ -144,10 +160,16 @@ pub mod op {
     pub const SLPIN: u8 = 0x10;
     /// `SLPOUT`.
     pub const SLPOUT: u8 = 0x11;
-    /// `NORON`: normal mode, the only one drawn.
+    /// `PTLON`: partial mode, the partial area's rows alone.
+    pub const PTLON: u8 = 0x12;
+    /// `NORON`: normal mode, every row.
     pub const NORON: u8 = 0x13;
     /// The 7610's panel's first vendor command, one operand \[U\].
     pub const VND_24: u8 = 0x24;
+    /// `SETCON`: the contrast, one operand \[R: the PCF8833's, as [`crate::cmds::op::SETCON`]\].
+    pub const SETCON: u8 = 0x25;
+    /// `GAMSET`: the gamma curve, one operand, a bit a curve.
+    pub const GAMSET: u8 = 0x26;
     /// `DISPOFF`.
     pub const DISPOFF: u8 = 0x28;
     /// `DISPON`.
@@ -160,6 +182,10 @@ pub mod op {
     pub const RAMWR: u8 = 0x2C;
     /// `RGBSET`: the colour table of the 12-bit pixels, 48 operands.
     pub const RGBSET: u8 = 0x2D;
+    /// `RAMRD`: the pixels of the window read back.
+    pub const RAMRD: u8 = 0x2E;
+    /// `PTLAR`: the partial area, its first and last row.
+    pub const PTLAR: u8 = 0x30;
     /// `TEOFF`.
     pub const TEOFF: u8 = 0x34;
     /// `TEON`: one operand, the line's mode.
@@ -203,14 +229,19 @@ pub const COMMANDS: &[Dcs16Cmd] = &[
     cmd(op::RDDST, "RDDST", 0, Rung::L1),
     cmd(op::SLPIN, "SLPIN", 0, Rung::L1),
     cmd(op::SLPOUT, "SLPOUT", 0, Rung::L1),
+    cmd(op::PTLON, "PTLON", 0, Rung::L1),
     cmd(op::NORON, "NORON", 0, Rung::L1),
     cmd(op::VND_24, "VND_24", 1, Rung::L0),
+    cmd(op::SETCON, "SETCON", 1, Rung::L0),
+    cmd(op::GAMSET, "GAMSET", 1, Rung::L0),
     cmd(op::DISPOFF, "DISPOFF", 0, Rung::L1),
     cmd(op::DISPON, "DISPON", 0, Rung::L1),
     cmd(op::CASET, "CASET", 4, Rung::L1),
     cmd(op::PASET, "PASET", 4, Rung::L1),
     cmd(op::RAMWR, "RAMWR", NARGS_STREAM, Rung::L1),
     cmd(op::RGBSET, "RGBSET", LEVELS as u8, Rung::L1),
+    cmd(op::RAMRD, "RAMRD", 0, Rung::L1),
+    cmd(op::PTLAR, "PTLAR", 4, Rung::L1),
     cmd(op::TEOFF, "TEOFF", 0, Rung::L1),
     cmd(op::TEON, "TEON", 1, Rung::L1),
     cmd(op::MADCTL, "MADCTL", 1, Rung::L1),
@@ -257,7 +288,7 @@ const POWER_ON_LEVELS: [u8; LEVELS] = {
     t
 };
 
-/// The section's version: 3 since it holds the colour table and a 12-bit pixel's second byte.
+/// The section's version: 3 since it holds the colour table, the partial area and a 12-bit pixel's second byte.
 pub const STATE_VERSION: u32 = 3;
 /// The controller's section leaf.
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("lcd.dcs16", STATE_VERSION);
@@ -305,6 +336,12 @@ pub struct Dcs16 {
     pub colmod: u8,
     /// The colour table (`RGBSET`): what each level of a 12-bit pixel's red, green and blue is stored as.
     pub levels: [u8; LEVELS],
+    /// Partial mode: only the partial area is lit.
+    pub partial_mode: bool,
+    /// `PTLAR`'s first row.
+    pub ptl_start: u16,
+    /// `PTLAR`'s last row.
+    pub ptl_end: u16,
     /// `MADCTL` (stored, not applied).
     pub madctl: u8,
     /// Out of sleep.
@@ -340,8 +377,8 @@ pub struct Dcs16 {
 }
 
 impl Dcs16 {
-    /// The controller's fidelity: the commands its panel's drivers send, decoded into its RAM; two declared, their
-    /// meaning unread (row `ngfxe-part-display::lcd.dcs16`).
+    /// The controller's fidelity: the commands its panel's drivers send, decoded into its RAM; four declared, doing
+    /// nothing (row `ngfxe-part-display::lcd.dcs16`).
     pub const FIDELITY: Fidelity = Fidelity {
         device: "lcd.dcs16",
         rung: Rung::L1,
@@ -382,6 +419,9 @@ impl Dcs16 {
             rd_tail: 0,
             colmod: COLMOD_16BPP,
             levels: POWER_ON_LEVELS,
+            partial_mode: false,
+            ptl_start: 0,
+            ptl_end: 0,
             madctl: 0,
             sleep_out: false,
             display_on: false,
@@ -446,6 +486,10 @@ impl Dcs16 {
         self.rd_tail = 0;
         self.colmod = COLMOD_16BPP;
         self.levels = POWER_ON_LEVELS;
+        // the partial area every row [R: ST7735S V1.1 §10.1.25]
+        self.partial_mode = false;
+        self.ptl_start = 0;
+        self.ptl_end = self.panel.rows - 1;
         self.madctl = 0;
         self.sleep_out = false;
         self.display_on = false;
@@ -527,6 +571,9 @@ impl Dcs16 {
     /// The next read-back byte: `(true, byte)` when one is queued; otherwise the read is starved, counted, and the byte
     /// is the machine's fault value.
     pub fn read(&mut self, fx: &Effects) -> (bool, u8) {
+        if self.rd_head >= self.rd_tail && self.have_cmd && self.cur_op == op::RAMRD {
+            self.queue_pixel();
+        }
         if self.rd_head < self.rd_tail {
             let b = self.rd_q.get(usize::from(self.rd_head)).copied().unwrap_or(0);
             self.rd_head += 1;
@@ -553,6 +600,8 @@ impl Dcs16 {
             op::SLPOUT => self.set_glass(|d| d.sleep_out = true),
             op::DISPOFF => self.set_glass(|d| d.display_on = false),
             op::DISPON => self.set_glass(|d| d.display_on = true),
+            op::PTLON => self.set_glass(|d| d.partial_mode = true),
+            op::NORON => self.set_glass(|d| d.partial_mode = false),
             op::IDMOFF => self.set_glass(|d| d.idle_mode = false),
             op::IDMON => self.set_glass(|d| d.idle_mode = true),
             op::TEOFF => self.te_on = false,
@@ -561,8 +610,14 @@ impl Dcs16 {
                 self.wr_col = self.col_start;
                 self.wr_page = self.page_start;
             }
-            // NOP: the memory write ended above, as by any command; NORON: the normal mode, the only one drawn;
-            // CASET, PASET, MADCTL, COLMOD act on their operands
+            op::RAMRD => {
+                self.wr_col = self.col_start;
+                self.wr_page = self.page_start;
+                self.rd_q = [DUMMY_BYTE, 0, 0, 0, 0];
+                self.rd_tail = 1;
+            }
+            // NOP: the memory write ended above, as by any command; CASET, PASET, MADCTL, COLMOD, RGBSET, PTLAR act on
+            // their operands
             _ => {}
         }
     }
@@ -581,6 +636,12 @@ impl Dcs16 {
             (op::PASET, 1) => self.page_start = pair(self.args, 0),
             (op::PASET, 3) => self.page_end = pair(self.args, 2),
             (op::RAMWR, _) => self.ramwr_byte(byte),
+            (op::PTLAR, 3) => {
+                let [a, b, c, d] = self.args;
+                self.ptl_start = u16::from_be_bytes([a, b]);
+                self.ptl_end = u16::from_be_bytes([c, d]);
+                self.glass_changed();
+            }
             (op::TEON, 0) => self.te_mode = byte,
             (op::MADCTL, 0) => self.madctl = byte,
             (op::COLMOD, 0) => self.colmod = byte,
@@ -637,8 +698,33 @@ impl Dcs16 {
         (level(0, 8) & 0x1F) << 11 | (level(16, 4) & 0x3F) << 5 | level(32, 0) & 0x1F
     }
 
-    /// Stores a pixel at the cursor and moves it on: columns fastest, then the next row, past the window's last row
-    /// back to its first \[S\]. A pixel outside the RAM or under an empty window is dropped.
+    /// Queues the two bytes `RAMRD` answers for the pixel at the cursor, and moves the cursor on: at 16 bits RGB565,
+    /// the high byte first; at 12, the same or red and green, then blue in the high half, each the top four bits of its
+    /// cell's ([`Dcs16Panel::reads_565`]). Outside the RAM, under an empty window or at another `COLMOD` nothing is
+    /// queued, and the read is starved.
+    fn queue_pixel(&mut self) {
+        if self.page_start > self.page_end
+            || self.col_start > self.col_end
+            || self.wr_page >= self.panel.rows
+            || self.wr_col >= self.panel.cols
+        {
+            return;
+        }
+        let v = self.ram_cell(self.wr_page, self.wr_col);
+        let bytes = match self.colmod {
+            COLMOD_16BPP => v,
+            COLMOD_12BPP if self.panel.reads_565 => v,
+            COLMOD_12BPP => v & 0xF000 | (v & 0x0780) << 1 | (v & 0x001E) << 3,
+            _ => return,
+        };
+        let [a, b] = bytes.to_be_bytes();
+        self.rd_q = [a, b, 0, 0, 0];
+        self.rd_head = 0;
+        self.rd_tail = 2;
+        self.advance();
+    }
+
+    /// Stores a pixel at the cursor and moves it on. A pixel outside the RAM or under an empty window is dropped.
     fn store_pixel(&mut self, v: u16) {
         let (cols, rows) = (self.panel.cols, self.panel.rows);
         if self.page_start > self.page_end || self.col_start > self.col_end {
@@ -654,6 +740,12 @@ impl Dcs16 {
             }
             _ => self.n_pixels_dropped = self.n_pixels_dropped.wrapping_add(1),
         }
+        self.advance();
+    }
+
+    /// Moves the cursor on: columns fastest, then the next row, past the window's last row back to its first \[S\].
+    #[inline]
+    fn advance(&mut self) {
         if self.wr_col >= self.col_end {
             self.wr_col = self.col_start;
             self.wr_page = if self.wr_page >= self.page_end {
@@ -674,18 +766,34 @@ impl Dcs16 {
         self.reset_pin && self.sleep_out && self.display_on
     }
 
+    /// Whether `row` is lit in the display mode: every row in normal mode; in partial mode the partial area's, which
+    /// goes round the RAM's end where its last row is before its first \[R: ST7735S V1.1 §10.1.25\].
+    const fn row_lit(&self, row: u16) -> bool {
+        let (from, to) = (self.ptl_start <= row, row <= self.ptl_end);
+        !self.partial_mode
+            || if self.ptl_start <= self.ptl_end {
+                from && to
+            } else {
+                from || to
+            }
+    }
+
     /// What `RDDST` answers: the controller's state in the status's bits ([`status`]): the booster and `SLPOUT` out of
-    /// sleep, `MADCTL`'s bits 7–2, `COLMOD`'s pixel format, idle mode, normal mode (the only one), the display on, the
-    /// tearing line and its mode. Partial mode, scrolling, inversion and the all-pixels modes are not modelled, and
-    /// the gamma curve reads its first, so their bits are clear.
+    /// sleep, `MADCTL`'s bits 7–2, `COLMOD`'s pixel format, idle mode, partial or normal mode, the display on, the
+    /// tearing line and its mode. Scrolling, inversion and the all-pixels modes are not modelled, and the gamma curve
+    /// reads its first, so their bits are clear.
     #[must_use]
     pub const fn status(&self) -> u32 {
-        let mut s = status::NORON
-            | ((self.madctl & status::MADCTL_BITS) as u32) << status::MADCTL_SHIFT
+        let mut s = ((self.madctl & status::MADCTL_BITS) as u32) << status::MADCTL_SHIFT
             | ((self.colmod & 0x07) as u32) << status::IFPF_SHIFT;
         if self.sleep_out {
             s |= status::BSTON | status::SLPOUT;
         }
+        s |= if self.partial_mode {
+            status::PTLON
+        } else {
+            status::NORON
+        };
         if self.idle_mode {
             s |= status::IDMON;
         }
@@ -701,10 +809,12 @@ impl Dcs16 {
         s
     }
 
-    /// One pixel as the glass shows it: the RAM's cell, reduced to eight colours in idle mode; black when unlit.
+    /// One pixel as the glass shows it: the RAM's cell, reduced to eight colours in idle mode; black when unlit, and in
+    /// partial mode outside the partial area \[S: as an unlit glass; R: the area is not displayed, its colour the
+    /// panel's\].
     #[must_use]
     pub fn glass_pixel(&self, row: u16, col: u16) -> u16 {
-        if !self.lit() {
+        if !self.lit() || !self.row_lit(row) {
             return PIXEL_OFF;
         }
         let px = self.ram_cell(row, col);
@@ -810,6 +920,12 @@ impl Visit for Dcs16 {
         v.u8(&mut self.colmod);
         v.field("d->levels");
         v.bytes(&mut self.levels);
+        v.field("d->partial_mode");
+        v.bool(&mut self.partial_mode);
+        v.field("d->ptl_start");
+        v.u16(&mut self.ptl_start);
+        v.field("d->ptl_end");
+        v.u16(&mut self.ptl_end);
         v.field("d->madctl");
         v.u8(&mut self.madctl);
         v.field("d->sleep_out");
