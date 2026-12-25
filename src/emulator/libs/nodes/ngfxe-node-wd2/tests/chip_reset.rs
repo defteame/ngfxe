@@ -123,6 +123,29 @@ fn a_reset_holds_the_dsp() {
     assert!(n.powered(), "the phone is on");
 }
 
+/// The DSP does nothing after the MCU's store in the step a reset is asked in. It counts without a pause here, so that one
+/// step more shows in its count, and the reset meets it at several places of its loop.
+#[test]
+fn a_reset_ends_the_dsp_s_step() {
+    let mut p = Vec::new();
+    for _ in 0..64 {
+        add_one(&mut p, TURNS);
+    }
+    p.extend_from_slice(&far(CODE));
+    for rounds in 20..28 {
+        let mut n = build(&restarts(90, rounds, 8, SHARED_MCU), &p);
+        let (mut before, mut last) = (0, 0);
+        while !n.fab().d.chip_reset.asked && n.fab().d.ctsi.arr != 8 {
+            (before, last) = (last, own(&n, TURNS));
+            let next = n.clock().steps + 1;
+            assert!(next < 40_000, "no reset");
+            run(&mut n, next);
+        }
+        assert_ne!(last, before, "{rounds}: it counts in the step before");
+        assert_eq!(own(&n, TURNS), last, "{rounds}: it ran on after the store");
+    }
+}
+
 /// A transfer of the DSP's own DMA under way at a reset of the chip goes with it, and its end is not asked for. The DSP's
 /// next start finds the DMA as at power-on, and the transfer it starts ends in its own time.
 #[test]
