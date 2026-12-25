@@ -19,18 +19,24 @@ const SENT: MmsSent = {
     { content_type: "image/gif", name: "a.gif", size: 3, data_url: "data:image/gif;base64,R0lG" },
     { content_type: "image/png", name: "b.png", size: 3, data_url: "data:image/png;base64,iVBO" },
     { content_type: "text/plain", name: "2-text.txt", size: 6, text: "second" },
+    { content_type: "audio/amr", name: "voice.amr", size: 6, data_url: "data:audio/amr;base64,IyFBTVIK" },
+    { content_type: "video/3gpp", name: "clip.3gp", size: 3, data_url: "data:video/3gpp;base64,AAAA" },
     { content_type: "application/smil", name: "smil.xml", size: 99 },
   ],
 };
 
 describe("a message the phone sent", () => {
-  it("is sent back from its first recipient: its subject, its texts, its first picture", () => {
+  it("is sent back from its first recipient: its subject, its texts, its first picture, its sound and video", () => {
     expect(backOf(SENT)).toEqual({
       cmd: "mms_in",
       from: "+15550123",
       subject: "Hi",
       text: "first\nsecond",
       picture: "data:image/gif;base64,R0lG",
+      clips: [
+        { name: "voice.amr", url: "data:audio/amr;base64,IyFBTVIK" },
+        { name: "clip.3gp", url: "data:video/3gpp;base64,AAAA" },
+      ],
     });
     // no recipient: the core's default sender; no picture, no text: none
     expect(backOf({ ...SENT, to: [], parts: [] })).toEqual({
@@ -39,16 +45,19 @@ describe("a message the phone sent", () => {
       subject: "Hi",
       text: "",
       picture: null,
+      clips: [],
     });
   });
 
-  it("is saved as its pictures and texts, each named for the message; a part with neither stays in the folder", async () => {
+  it("is saved as its files and texts, each named for the message; a part with neither stays in the folder", async () => {
     const files = mmsDownloads(SENT);
     expect(files.map((f) => [f.name, f.blob.type, f.blob.size])).toEqual([
       ["mms-3-text.txt", "text/plain;charset=utf-8", 5],
       ["mms-3-a.gif", "image/gif", 3],
       ["mms-3-b.png", "image/png", 3],
       ["mms-3-2-text.txt", "text/plain;charset=utf-8", 6],
+      ["mms-3-voice.amr", "audio/amr", 6],
+      ["mms-3-clip.3gp", "video/3gpp", 3],
     ]);
     expect([...new Uint8Array(await (files[1]?.blob ?? new Blob()).arrayBuffer())]).toEqual([0x47, 0x49, 0x46]);
     expect(await files[3]?.blob.text()).toBe("second");
@@ -80,6 +89,8 @@ describe("a message the phone sent", () => {
       "mms-3-a.gif",
       "mms-3-b.png",
       "mms-3-2-text.txt",
+      "mms-3-voice.amr",
+      "mms-3-clip.3gp",
     ]);
     expect(h.store.getState().mmsSent[0]?.saved).toBe(true);
     h.store.getState().closePhone();

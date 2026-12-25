@@ -713,6 +713,7 @@ impl PhoneCommand {
                 subject: f.string("subject")?,
                 text: f.string("text")?,
                 picture: f.opt_string("picture")?,
+                clips: f.opt_serde("clips")?.unwrap_or_default(),
             },
             "ota_offer" => PhoneCommand::OtaOffer {
                 jad: f.string("jad")?,

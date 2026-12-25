@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The operator's multimedia messages on the demo core: *Incoming multimedia message…* sends the phone's command, with a
-// text alone or a picture fitted in the page (the browser's decoding and canvas stood in for); the sent messages show,
-// save and send back a message the phone sent; the toast's *Show* opens them; the messages go with the phone.
+// text alone, a sound as it is, or a picture fitted in the page (the browser's decoding and canvas stood in for); the
+// sent messages show, save and send back a message the phone sent; the toast's *Show* opens them; the messages go with
+// the phone.
 
 import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -134,14 +135,14 @@ describe("Incoming multimedia message", () => {
     // what the phone needs to fetch it, under the title
     expect(dialog).toHaveAccessibleDescription(MMS_SETTINGS_NOTE);
     const send = within(dialog).getByRole("button", { name: "Send" });
-    // neither a text nor a picture: nothing to send, and the foot says why
+    // nothing to send, and the foot says why
     expect(send).toBeDisabled();
-    expect(within(dialog).getByText("Add a text or a picture")).toBeInTheDocument();
+    expect(within(dialog).getByText("Add a text, a picture, a sound or a video")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("From")).toHaveValue("+15551234");
     await user.type(within(dialog).getByLabelText("Subject"), "Hi");
     await user.type(within(dialog).getByLabelText("Text"), "hello");
     expect(send).toBeEnabled();
-    expect(within(dialog).queryByText("Add a text or a picture")).toBeNull();
+    expect(within(dialog).queryByText("Add a text, a picture, a sound or a video")).toBeNull();
     await user.click(send);
     expect(cmd).toHaveBeenCalledWith({
       cmd: "mms_in",
@@ -149,6 +150,7 @@ describe("Incoming multimedia message", () => {
       subject: "Hi",
       text: "hello",
       picture: null,
+      clips: [],
     });
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -250,6 +252,37 @@ describe("Incoming multimedia message", () => {
       subject: "",
       text: "",
       picture: preview?.getAttribute("src"),
+      clips: [],
+    });
+  });
+
+  it("sends a sound or a video as it is, and refuses one larger than a message", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    const cmd = vi.spyOn(h.core, "command");
+    act(() => {
+      h.store.getState().openDialog("mms");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming multimedia message" });
+    const input = dialog.querySelector<HTMLInputElement>('input[name="clip"]');
+    const send = within(dialog).getByRole("button", { name: "Send" });
+    const large = new File([new Uint8Array(PICTURE_MAX + 1)], "film.3gp", { type: "video/3gpp" });
+    if (input) fireEvent.change(input, { target: { files: [large] } });
+    expect(await within(dialog).findByText(/^The file is larger than /)).toBeInTheDocument();
+    expect(send).toBeDisabled();
+    const voice = new File(["#!AMR\n"], "voice.amr", { type: "audio/amr" });
+    if (input) fireEvent.change(input, { target: { files: [voice] } });
+    await waitFor(() => {
+      expect(send).toBeEnabled();
+    });
+    await user.click(send);
+    expect(cmd).toHaveBeenCalledWith({
+      cmd: "mms_in",
+      from: "+15551234",
+      subject: "",
+      text: "",
+      picture: null,
+      clips: [{ name: "voice.amr", url: "data:audio/amr;base64,IyFBTVIK" }],
     });
   });
 
@@ -324,6 +357,7 @@ describe("Sent multimedia messages", () => {
       subject: "Holiday",
       text: "Hello back",
       picture: "data:image/jpeg;base64,/9j/2w==",
+      clips: [],
     });
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();

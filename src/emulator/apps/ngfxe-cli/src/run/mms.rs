@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The operator's multimedia messages from the command line: `--mms-in STEP:FROM:TEXT[:PICTURE]` gives the MMSC a
-//! message for the phone at STEP (a slice ends there exactly, so a test is deterministic) as `Command::MmsIn`, logged
-//! whole so a replay needs no file; `--mms-echo` turns the MMSC's echo on before the first slice
+//! The operator's multimedia messages from the command line: `--mms-in STEP:FROM:TEXT[:FILE[|FILE]...]` gives the MMSC
+//! a message for the phone at STEP (a slice ends there exactly, so a test is deterministic) as `Command::MmsIn`, its
+//! files a picture, sounds and videos in the order they are shown, logged whole so a replay needs none of them; `--mms-echo` turns the MMSC's echo on before the first slice
 //! (`Command::MmsEcho`); `--mms-out DIR` saves each message the phone sends (`Event::MmsSent`) as
-//! `DIR/<number>/<part>`. The picture is passed as it is: the MMSC fits it to the phone.
+//! `DIR/<number>/<part>`. The files are passed as they are: the MMSC fits a picture to the phone.
 
 use ngfxe_app_model::mms;
 use ngfxe_emu_proto::api::Command;
@@ -42,16 +42,16 @@ fn picture_type(path: &str) -> &'static str {
 fn one(v: &str) -> Result<(u64, Command), String> {
     let mut f = v.splitn(4, ':');
     let (Some(step), Some(from), Some(text)) = (f.next(), f.next(), f.next()) else {
-        return Err(format!("--mms-in {v}: want STEP:FROM:TEXT[:PICTURE]"));
+        return Err(format!("--mms-in {v}: want STEP:FROM:TEXT[:FILE[|FILE]...]"));
     };
     let at = ngfxe_args::values::step_count(step)
         .ok_or_else(|| format!("--mms-in {v}: {step} is no step count (421080000, 250M, 1.5G)"))?;
     if from.is_empty() {
         return Err(format!("--mms-in {v}: no sender"));
     }
-    let mut picture = None;
-    if let Some(path) = f.next().filter(|p| !p.is_empty()) {
-        // a larger picture than the MMSC takes is refused by its name before anything runs
+    let mut files = Vec::new();
+    for path in f.next().unwrap_or("").split('|').filter(|p| !p.is_empty()) {
+        // a larger file than the MMSC takes is refused by its name before anything runs
         let max = mms::PICTURE_MAX as u64;
         let data = files::read(path, Some(max)).map_err(|e| match e {
             ReadError::Unread(n) => format!("--mms-in {path}: {n} bytes, more than the {max} a message takes"),
@@ -60,11 +60,16 @@ fn one(v: &str) -> Result<(u64, Command), String> {
         let name = std::path::Path::new(path)
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        picture = Some((String::from(picture_type(path)), name, data));
+        files.push(mms::clip(&name, data).unwrap_or_else(|data| MmsPart {
+            content_type: String::from(picture_type(path)),
+            name,
+            data,
+        }));
     }
-    let parts = mms::parts(text, picture);
+    mms::files_fit(&files).map_err(|e| format!("--mms-in {v}: {e}"))?;
+    let parts = mms::parts(text, files);
     if parts.is_empty() {
-        return Err(format!("--mms-in {v}: neither a text nor a picture"));
+        return Err(format!("--mms-in {v}: neither a text nor a file"));
     }
     Ok((
         at,

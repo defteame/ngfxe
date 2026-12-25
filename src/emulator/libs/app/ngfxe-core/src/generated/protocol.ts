@@ -3913,6 +3913,19 @@ height: number,
 rows: string, };
 
 /**
+ * A sound or a video for a multimedia message ([`PhoneCommand::MmsIn`]): what it is, its octets say.
+ */
+export type MmsFile = {
+/**
+ * Its file's name, which the phone may show.
+ */
+name: string,
+/**
+ * Its octets as a `data:` URL.
+ */
+url: string, };
+
+/**
  * A part of a multimedia message as a page shows it ([`Event::MmsSent`]).
  */
 export type MmsPartView = {
@@ -3933,7 +3946,7 @@ size: number,
  */
 text?: string | null,
 /**
- * A picture as a `data:` URL (an `image/…` part's).
+ * A picture, a sound or a video as a `data:` URL (an `image/…`, `audio/…` or `video/…` part's).
  */
 data_url?: string | null, };
 
@@ -4641,7 +4654,11 @@ text: string,
 /**
  * The picture as a `data:` URL; null or left out: none.
  */
-picture?: string | null, } | { "cmd": "ota_offer",
+picture?: string | null,
+/**
+ * The sounds and videos, in the order they play; left out: none.
+ */
+clips?: Array<MmsFile>, } | { "cmd": "ota_offer",
 /**
  * The descriptor (the `.jad` file) as a `data:` URL.
  */
@@ -8537,7 +8554,7 @@ export const OTA_JAR_MAX = 307200;
 export const OTA_APPEARS_AT = "The app appears on the operator's home page: on the phone, save the internet settings, then open {home}.";
 export const OTA_APPEARS = "The app appears on the operator's home page: on the phone, save the internet settings, then open the browser's home page.";
 
-/** A multimedia message to the phone: who it is from unless the person says (`ngfxe_app_model::mms::DEFAULT_FROM`), and a picture's octets at most (`mms::PICTURE_MAX`). */
+/** A multimedia message to the phone: who it is from unless the person says (`ngfxe_app_model::mms::DEFAULT_FROM`), and its files' octets at most, a picture's or all together (`mms::PICTURE_MAX`). */
 export const MMS_DEFAULT_FROM = "+15551234";
 export const MMS_PICTURE_MAX = 296960;
 

@@ -915,7 +915,7 @@ impl<E: Opens> Phone<E> {
                 from,
                 subject,
                 text,
-                picture,
+                files,
             } => {
                 let (send, notice) = ngfxe_app_model::mms::message_in(
                     &ngfxe_app_model::mms::Asked {
@@ -925,7 +925,7 @@ impl<E: Opens> Phone<E> {
                     &from,
                 );
                 if send {
-                    let parts = ngfxe_app_model::mms::parts(&text, picture);
+                    let parts = ngfxe_app_model::mms::parts(&text, files);
                     self.s.command(Command::MmsIn { from, subject, parts });
                 }
                 Self::notice(h, notice);

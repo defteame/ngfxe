@@ -22,7 +22,7 @@ fn trace_left_out(e: &Event, keep_ports: bool) -> bool {
 
 impl<E: Opens> Phone<E> {
     /// A multimedia message the phone sent: its parts kept in the phone's folder (`mms/<time>-<number>/`), the message
-    /// shown to the page (texts, pictures as `data:` URLs), and the answer naming where it went.
+    /// shown to the page (texts; pictures, sounds and videos as `data:` URLs), and the answer naming where it went.
     fn mms_sent<H: Host>(
         &mut self,
         h: &mut H,
@@ -50,8 +50,9 @@ impl<E: Opens> Phone<E> {
                 text: media
                     .starts_with("text/")
                     .then(|| String::from_utf8_lossy(&p.data).into_owned()),
-                data_url: media
-                    .starts_with("image/")
+                data_url: ["image/", "audio/", "video/"]
+                    .iter()
+                    .any(|kind| media.starts_with(kind))
                     .then(|| ngfxe_app_model::data_url::encode(&media, &p.data)),
             });
             h.job(Job::Write {

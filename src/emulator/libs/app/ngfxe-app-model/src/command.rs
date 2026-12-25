@@ -11,6 +11,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use ngfxe_emu_proto::payload::MmsPart;
+
 use crate::keycode::{Code, Mods};
 use crate::keymap::KeyMap;
 use crate::options::BuzzerChoice;
@@ -95,8 +97,8 @@ pub enum PhoneCmd {
     Buzzer(BuzzerChoice),
     /// The operator sends its settings: every settings the phone takes, or one kind.
     Settings(crate::settings::SettingsKind),
-    /// A multimedia message for the phone into the operator's MMSC: from, subject, text, and a picture with its media
-    /// type, name and octets (the MMSC fits it to the phone).
+    /// A multimedia message for the phone into the operator's MMSC: from, subject, text, and its files (the MMSC fits a
+    /// picture to the phone).
     Mms {
         /// The sender's number (or e-mail address).
         from: String,
@@ -104,8 +106,8 @@ pub enum PhoneCmd {
         subject: String,
         /// The text (empty: none).
         text: String,
-        /// The picture: its media type, its name, its octets.
-        picture: Option<(String, String, Vec<u8>)>,
+        /// The picture, the sounds and the videos, in the order they are shown.
+        files: Vec<MmsPart>,
     },
     /// An identified accessory put on the Pop-Port's accessory line or pulled from it, as the machine has it when
     /// applied: both by id.

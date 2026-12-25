@@ -33,6 +33,8 @@ ngfxe builds its flash image from Nokia's package.
   such a phone showed far fewer pictures.
 - If the phone had fallen behind real time before a sound began, the sound was heard up to 1.5 seconds later than *Sound
   buffer* says. It now keeps to it.
+- *Incoming multimedia message…* takes a sound or a video beside the picture and the text, and *Sent multimedia messages*
+  saves and sends back the sounds and videos of the messages the phone sent.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.

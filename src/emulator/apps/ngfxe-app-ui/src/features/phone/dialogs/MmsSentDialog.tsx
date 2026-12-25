@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Sent multimedia messages*: each message the running phone sent (`../../../store/mms.ts`), newest first, with its
-// recipients, subject, pictures, texts and parts, to save or send back to the phone.
+// recipients, subject, pictures, texts and parts (a sound or a video by its name), to save or send back to the phone.
 
 import { CheckIcon, ReplyIcon, SaveIcon } from "lucide-react";
 import { useId } from "react";
@@ -20,7 +20,7 @@ import { usePhoneUi } from "../PhoneUi";
 /** A message the phone sent: what it says, its parts, and Save and Send back. */
 function SentCard({ m, onBack }: { m: SentMms; onBack: () => void }) {
   const store = useAppStore();
-  const pictures = m.parts.filter((p) => typeof p.data_url === "string");
+  const pictures = m.parts.filter((p) => p.content_type.startsWith("image/") && typeof p.data_url === "string");
   const texts = m.parts.filter((p) => typeof p.text === "string");
   const saved = mmsDownloads(m).length;
   const labelled = useId();
@@ -111,7 +111,7 @@ export function MmsSentDialog() {
       onCloseFocus={ui2.focusStage}
       wide
       title="Sent multimedia messages"
-      description="Newest first. Save downloads the pictures and texts."
+      description="Newest first. Save downloads the pictures, sounds, videos and texts."
     >
       {sent.length === 0 ? (
         <p className="text-body text-muted-foreground">None yet.</p>

@@ -22,8 +22,8 @@ export function blobOfDataUrl(url: string): Blob | null {
   return parts === null || bytes === null ? null : new Blob([bytes], { type: parts.type });
 }
 
-/** A message's parts as the page saves them, each named for its message (`mms-<number>-<its name>`): a picture from its
- *  `data:` URL, a text as plain text. A part with neither is in the phone's folder only. */
+/** A message's parts as the page saves them, each named for its message (`mms-<number>-<its name>`): a picture, a sound
+ *  and a video from its `data:` URL, a text as plain text. A part with neither is in the phone's folder only. */
 export function mmsDownloads(m: MmsSent): Download[] {
   return m.parts.flatMap((p): Download[] => {
     const name = `mms-${m.id}-${p.name}`;
@@ -37,11 +37,16 @@ export function mmsDownloads(m: MmsSent): Download[] {
 }
 
 /** A message the phone sent, sent back to it: from its first recipient (none: the core's default sender), its subject,
- *  its texts as the text, its first picture. */
+ *  its texts as the text, its first picture, its sounds and videos. */
 export function backOf(m: MmsSent): MmsIn {
   const texts = m.parts.flatMap((p) => (typeof p.text === "string" ? [p.text] : []));
-  const picture = m.parts.find((p) => typeof p.data_url === "string")?.data_url ?? null;
-  return { cmd: "mms_in", from: m.to[0] ?? "", subject: m.subject, text: texts.join("\n"), picture };
+  const picture = m.parts.find((p) => p.content_type.startsWith("image/"))?.data_url ?? null;
+  const clips = m.parts.flatMap((p) =>
+    /^(audio|video)\//.test(p.content_type) && typeof p.data_url === "string"
+      ? [{ name: p.name, url: p.data_url }]
+      : [],
+  );
+  return { cmd: "mms_in", from: m.to[0] ?? "", subject: m.subject, text: texts.join("\n"), picture, clips };
 }
 
 export function mmsSlice(

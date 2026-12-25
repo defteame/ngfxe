@@ -25,6 +25,17 @@ use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
 use ngfxe_app_model::personal::{PersonalData, PersonalList};
 use ngfxe_app_model::settings::SettingsKind;
+use ngfxe_emu_proto::payload::MmsPart;
+
+/// A sound or a video for a multimedia message ([`PhoneCommand::MmsIn`]): what it is, its octets say.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MmsFile {
+    /// Its file's name, which the phone may show.
+    pub name: String,
+    /// Its octets as a `data:` URL.
+    pub url: String,
+}
 
 /// A command for the running phone (`{ type: "phone", cmd: … }`), applied between slices.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,8 +106,8 @@ pub enum PhoneCommand {
         what: SettingsKind,
     },
     /// A multimedia message for the phone: the emulated operator's MMSC keeps it and notifies the phone, which fetches
-    /// it over GPRS. A picture travels as a `data:` URL (at most `ngfxe_app_model::mms::PICTURE_MAX` octets); the MMSC
-    /// fits it to the phone.
+    /// it over GPRS. Its files travel as `data:` URLs, at most `ngfxe_app_model::mms::PICTURE_MAX` octets together; the
+    /// MMSC fits a picture to the phone, a sound and a video go as they are.
     MmsIn {
         /// The sender's number (or e-mail address); empty: `ngfxe_app_model::mms::DEFAULT_FROM`.
         from: String,
@@ -108,6 +119,10 @@ pub enum PhoneCommand {
         #[serde(default)]
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         picture: Option<String>,
+        /// The sounds and videos, in the order they play; left out: none.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<Vec<MmsFile>>", optional))]
+        clips: Vec<MmsFile>,
     },
     /// A Java app offered over the air: the emulated operator's home page lists it, and the phone's browser and
     /// installer take it. Both files travel as `data:` URLs (at most `ngfxe_app_model::ota::JAD_MAX` and `JAR_MAX`
@@ -272,18 +287,32 @@ impl PhoneCommand {
                 subject,
                 text,
                 picture,
+                clips,
             } => {
-                let picture = match picture {
+                use ngfxe_app_model::mms::{PICTURE_MAX, clip, files_fit};
+                let mut files = Vec::new();
+                files.extend(match picture {
                     Some(url) => {
-                        let (content_type, data) =
-                            ngfxe_app_model::data_url::decode(url, "picture", ngfxe_app_model::mms::PICTURE_MAX)?;
+                        let (content_type, data) = ngfxe_app_model::data_url::decode(url, "picture", PICTURE_MAX)?;
                         let ext = content_type.rsplit('/').next().unwrap_or("bin");
-                        Some((content_type.clone(), format!("picture.{ext}"), data))
+                        let name = format!("picture.{ext}");
+                        Some(MmsPart {
+                            content_type,
+                            name,
+                            data,
+                        })
                     }
                     None => None,
-                };
-                if picture.is_none() && text.is_empty() {
-                    return Err(String::from("A multimedia message needs a picture or a text"));
+                });
+                for c in clips {
+                    let (_, data) = ngfxe_app_model::data_url::decode(&c.url, &c.name, PICTURE_MAX)?;
+                    files.push(clip(&c.name, data).map_err(|_| format!("{} is not a sound or a video", c.name))?);
+                }
+                files_fit(&files)?;
+                if files.is_empty() && text.is_empty() {
+                    return Err(String::from(
+                        "A multimedia message needs a picture, a sound, a video or a text",
+                    ));
                 }
                 PhoneCmd::Mms {
                     from: if from.trim().is_empty() {
@@ -293,7 +322,7 @@ impl PhoneCommand {
                     },
                     subject: subject.clone(),
                     text: text.clone(),
-                    picture,
+                    files,
                 }
             }
             PhoneCommand::OtaOffer { jad, jar } => {

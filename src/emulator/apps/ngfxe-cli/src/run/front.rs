@@ -58,12 +58,12 @@ pub(crate) struct Front {
     /// internet=host
     #[arg(long, value_name = "STEPS", value_parser = p_step, conflicts_with = "replay", help_heading = "ngfxe")]
     pub(super) internet_late: Option<u64>,
-    /// A multimedia message to the phone at STEP from FROM: TEXT (no colon) and an optional PICTURE file (GIF, PNG,
-    /// JPEG, WBMP or binary PPM; the operator's MMSC fits it to the phone); repeatable; needs --net
-    /// gprs=1,internet=operator (or host)
+    /// A multimedia message to the phone at STEP from FROM: TEXT (no colon) and its files, if any: pictures (GIF, PNG,
+    /// JPEG, WBMP or binary PPM; the operator's MMSC fits them to the phone), sounds and videos (as they are);
+    /// repeatable; needs --net gprs=1,internet=operator (or host)
     #[arg(
         long,
-        value_name = "STEP:FROM:TEXT[:PICTURE]",
+        value_name = "STEP:FROM:TEXT[:FILE[|FILE]...]",
         conflicts_with = "replay",
         help_heading = "ngfxe"
     )]

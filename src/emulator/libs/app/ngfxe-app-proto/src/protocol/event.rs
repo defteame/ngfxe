@@ -485,7 +485,7 @@ pub struct MmsPartView {
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub text: Option<String>,
-    /// A picture as a `data:` URL (an `image/…` part's).
+    /// A picture, a sound or a video as a `data:` URL (an `image/…`, `audio/…` or `video/…` part's).
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub data_url: Option<String>,

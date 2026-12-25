@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The operator's multimedia messages as the apps report them: what *Incoming multimedia message…* sends and answers,
-//! what a message the phone sent becomes (shown, and kept in the phone's folder), and a picture's bound on the page's
+//! what a message the phone sent becomes (shown, and kept in the phone's folder), and a file's bound on the page's
 //! protocol, which carries it as a `data:` URL ([`crate::data_url`]). A page shows the core's text as given.
 //!
 //! The emulated operator's MMSC keeps the message and notifies the phone by short message; the phone fetches it over
@@ -10,6 +10,8 @@
 //! Configuration).
 
 use ngfxe_emu_proto::payload::MmsPart;
+use ngfxe_media::kind::Class;
+use ngfxe_media::{Hint, sniff};
 
 use crate::command::Notice;
 
@@ -19,7 +21,9 @@ pub const DEFAULT_FROM: &str = "+15551234";
 /// A picture's octets at most: the MMSC's bound for a message less room for its text (`ngfxe-ipnet`'s
 /// `mms::MESSAGE_MAX`, which this layer does not reach; `tests/tests/operator_bounds.rs` holds it within). The MMSC
 /// fits a picture to the phone (160 × 120, 30 KB) whatever its size within this. The page's protocol holds a picture to
-/// it before decoding, to within a group of four letters ([`crate::data_url::decode`]).
+/// it before decoding, to within a group of four letters ([`crate::data_url::decode`]). A message's files hold to it all
+/// together, as the MMSC counts them before it fits a picture; sounds and videos go to the phone as they are, and each
+/// phone takes what its own software says.
 pub const PICTURE_MAX: usize = 290 * 1024;
 
 /// The folder of the messages the phone sent, under the phone's own: `mms/<time>-<number>/<part>`.
@@ -71,18 +75,45 @@ pub fn sent_notice(id: u32, to: &[String]) -> Notice {
     Notice::info(format!("Multimedia message {id} sent to {to}"))
 }
 
-/// A message's parts as the person gives them: the picture (media type, name, octets), then the text as a
+/// A sound or a video as a message's part, its media type by its octets.
+///
+/// # Errors
+///
+/// It is neither: its octets back.
+pub fn clip(name: &str, data: Vec<u8>) -> Result<MmsPart, Vec<u8>> {
+    let kind = sniff(&data, Hint::name(name)).kind;
+    if !matches!(kind.class(), Class::Sound | Class::Video) {
+        return Err(data);
+    }
+    Ok(MmsPart {
+        content_type: String::from(kind.mime()),
+        name: String::from(name),
+        data,
+    })
+}
+
+/// Whether a message's files are within [`PICTURE_MAX`], or why not.
+///
+/// # Errors
+///
+/// They are larger together.
+pub fn files_fit(files: &[MmsPart]) -> Result<(), String> {
+    let octets: usize = files.iter().map(|p| p.data.len()).sum();
+    if octets > PICTURE_MAX {
+        return Err(format!(
+            "A multimedia message takes files of {} KB at most, and these are {} KB",
+            PICTURE_MAX / 1024,
+            octets.div_ceil(1024)
+        ));
+    }
+    Ok(())
+}
+
+/// A message's parts as the person gives them: its files (a picture, sounds, videos), then the text as a
 /// `text/plain; charset=utf-8` part named `text.txt`, where there is one; none for neither.
 #[must_use]
-pub fn parts(text: &str, picture: Option<(String, String, Vec<u8>)>) -> Vec<MmsPart> {
-    let mut parts = Vec::new();
-    if let Some((content_type, name, data)) = picture {
-        parts.push(MmsPart {
-            content_type,
-            name,
-            data,
-        });
-    }
+pub fn parts(text: &str, files: Vec<MmsPart>) -> Vec<MmsPart> {
+    let mut parts = files;
     if !text.is_empty() {
         parts.push(MmsPart {
             content_type: String::from("text/plain; charset=utf-8"),
@@ -171,9 +202,13 @@ mod tests {
     }
 
     #[test]
-    fn a_messages_parts_are_the_picture_then_the_text() {
-        let picture = (String::from("image/jpeg"), String::from("Sky.jpg"), vec![0xFF, 0xD8]);
-        let p = parts("Hi", Some(picture.clone()));
+    fn a_messages_parts_are_its_files_then_the_text() {
+        let picture = MmsPart {
+            content_type: String::from("image/jpeg"),
+            name: String::from("Sky.jpg"),
+            data: vec![0xFF, 0xD8],
+        };
+        let p = parts("Hi", vec![picture.clone()]);
         assert_eq!(p.len(), 2);
         assert_eq!(
             (p[0].content_type.as_str(), p[0].name.as_str(), p[0].data.as_slice()),
@@ -183,9 +218,33 @@ mod tests {
             (p[1].content_type.as_str(), p[1].name.as_str(), p[1].data.as_slice()),
             ("text/plain; charset=utf-8", "text.txt", &b"Hi"[..])
         );
-        assert_eq!(parts("", Some(picture)).len(), 1, "no text, no text part");
-        assert_eq!(parts("Hi", None).len(), 1);
-        assert!(parts("", None).is_empty());
+        assert_eq!(parts("", vec![picture]).len(), 1, "no text, no text part");
+        assert_eq!(parts("Hi", Vec::new()).len(), 1);
+        assert!(parts("", Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn a_sound_and_a_video_are_told_by_their_octets() {
+        let voice = clip("note", b"#!AMR\n\x3c".to_vec()).unwrap();
+        assert_eq!(
+            (voice.content_type.as_str(), voice.name.as_str()),
+            ("audio/amr", "note")
+        );
+        let video = clip("clip.amr", b"\0\0\0\x0cftyp3gp4".to_vec()).unwrap();
+        assert_eq!(video.content_type, "video/3gpp", "whatever it is called");
+        assert_eq!(
+            clip("a.amr", vec![0xFF, 0xD8, 0xFF, 0xE0]),
+            Err(vec![0xFF, 0xD8, 0xFF, 0xE0])
+        );
+        let of = |n: usize| MmsPart {
+            data: vec![0; n],
+            ..MmsPart::default()
+        };
+        assert_eq!(files_fit(&[of(PICTURE_MAX - 1), of(1)]), Ok(()));
+        assert_eq!(
+            files_fit(&[of(PICTURE_MAX), of(1)]).unwrap_err(),
+            "A multimedia message takes files of 290 KB at most, and these are 291 KB"
+        );
     }
 
     #[test]

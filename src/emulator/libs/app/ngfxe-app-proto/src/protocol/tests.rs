@@ -375,12 +375,17 @@ fn every_phone_command() -> Vec<PhoneCommand> {
 "
             .into(),
             picture: None,
+            clips: vec![MmsFile {
+                name: "voice.amr".into(),
+                url: "data:audio/amr;base64,IyFBTVIK".into(),
+            }],
         },
         PhoneCommand::MmsIn {
             from: "+15551234".into(),
             subject: String::new(),
             text: String::new(),
             picture: Some("data:image/png;base64,iVBORw0KGgo=".into()),
+            clips: Vec::new(),
         },
         PhoneCommand::OtaOffer {
             jad: "data:text/vnd.sun.j2me.app-descriptor;base64,TUlEbGV0LU5hbWU6IEE=".into(),

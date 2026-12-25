@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { canSendMms, MMS_SENT, sentWords } from "./mms";
+import { canSendMms, filesOver, MMS_SENT, PICTURE_MAX, sentWords } from "./mms";
 
 describe("the multimedia messages' words", () => {
   it("count the messages the phone sent once there is one", () => {
@@ -11,11 +11,20 @@ describe("the multimedia messages' words", () => {
     expect(sentWords(2)).toBe(`${MMS_SENT} (2)`);
   });
 
-  it("let a message go with a picture fitted, or a text with no picture waiting or refused", () => {
-    expect(canSendMms("", "ready")).toBe(true);
-    expect(canSendMms("hello", "none")).toBe(true);
-    expect(canSendMms("  ", "none")).toBe(false);
-    expect(canSendMms("hello", "reading")).toBe(false);
-    expect(canSendMms("hello", "failed")).toBe(false);
+  it("let a message go with a file ready or a text, and none waiting or refused", () => {
+    expect(canSendMms("", "ready", "none")).toBe(true);
+    expect(canSendMms("hello", "none", "none")).toBe(true);
+    expect(canSendMms("  ", "none", "none")).toBe(false);
+    expect(canSendMms("hello", "reading", "none")).toBe(false);
+    expect(canSendMms("hello", "failed", "none")).toBe(false);
+    expect(canSendMms("", "none", "ready")).toBe(true);
+    expect(canSendMms("", "ready", "reading")).toBe(false);
+    expect(canSendMms("hello", "none", "failed")).toBe(false);
+  });
+
+  it("say when a picture and a sound or a video are too large together", () => {
+    expect(filesOver(1000, PICTURE_MAX - 1000)).toBeUndefined();
+    expect(filesOver(PICTURE_MAX, 0)).toBeUndefined();
+    expect(filesOver(1000, PICTURE_MAX - 999)).toMatch(/^Too large with the picture: a message takes /);
   });
 });

@@ -376,7 +376,8 @@ pub fn protocol_ts() -> String {
         ));
         out.push_str(&format!(
             "\n/** A multimedia message to the phone: who it is from unless the person says \
-             (`ngfxe_app_model::mms::DEFAULT_FROM`), and a picture's octets at most (`mms::PICTURE_MAX`). */\nexport \
+             (`ngfxe_app_model::mms::DEFAULT_FROM`), and its files' octets at most, a picture's or all together \
+             (`mms::PICTURE_MAX`). */\nexport \
              const MMS_DEFAULT_FROM = {};\nexport const MMS_PICTURE_MAX = {};\n",
             serde_json::Value::from(mms::DEFAULT_FROM),
             mms::PICTURE_MAX

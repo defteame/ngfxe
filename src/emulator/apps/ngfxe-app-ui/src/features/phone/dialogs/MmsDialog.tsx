@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-// *Incoming multimedia message…*: a sender, subject, text and picture, sent through the emulated operator's MMSC
-// (`mms_in`; the core answers in a notice). The picture is fitted in the page as it is chosen (`./mmsPicture.ts`), so
-// the preview is what goes. Send waits for a text or a picture. With the network on, the line under the title says what
-// the phone needs to fetch it (`MMS_SETTINGS_NOTE`).
+// *Incoming multimedia message…*: a sender, subject, text, picture, and a sound or a video, sent through the emulated
+// operator's MMSC (`mms_in`; the core answers in a notice). The picture is fitted in the page as it is chosen
+// (`./mmsPicture.ts`), so the preview is what goes; a sound or a video goes as it is. Send waits for one of them. With
+// the network on, the line under the title says what the phone needs to fetch it (`MMS_SETTINGS_NOTE`).
 
 import { useId, useRef, useState } from "react";
 
@@ -15,7 +15,15 @@ import { errorText } from "../../../shared/lib/text";
 import { useApp, useAppStore } from "../../../store/context";
 import { pictureOf, type Fitted } from "./mmsPicture";
 import { usePhoneUi } from "../PhoneUi";
-import { MMS_FROM, MMS_SETTINGS_NOTE, canSendMms } from "../../../model/messages/mms";
+import {
+  CLIP_ACCEPT,
+  MMS_FROM,
+  MMS_SETTINGS_NOTE,
+  PICTURE_MAX,
+  canSendMms,
+  filesOver,
+} from "../../../model/messages/mms";
+import { FileField, useChosen } from "./ChosenFile";
 import { NetworkNeeded } from "./NetworkNeeded";
 
 /** The picture chosen: none, being fitted, fitted (what goes), or not to be had (why, in words). */
@@ -38,6 +46,7 @@ export function MmsDialog() {
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
   const [picture, setPicture] = useState<Picture>({ kind: "none" });
+  const [clip, chooseClip] = useChosen(PICTURE_MAX, "file");
   // the last choice's number: a picture fitted after another was chosen is let go
   const turn = useRef(0);
   // the form's first field, where the focus starts (a notice of the network above it holds a link)
@@ -59,7 +68,8 @@ export function MmsDialog() {
       },
     );
   };
-  const can = canSendMms(text, picture.kind);
+  const over = filesOver(picture.kind === "ready" ? picture.fitted.octets : 0, clip.kind === "ready" ? clip.size : 0);
+  const can = canSendMms(text, picture.kind, clip.kind) && over === undefined;
   return (
     <Dialog
       open={open}
@@ -72,7 +82,9 @@ export function MmsDialog() {
       }}
       title="Incoming multimedia message"
       {...(network ? { description: MMS_SETTINGS_NOTE } : {})}
-      footerStart={can || picture.kind !== "none" ? undefined : "Add a text or a picture"}
+      footerStart={
+        can || picture.kind !== "none" || clip.kind !== "none" ? undefined : "Add a text, a picture, a sound or a video"
+      }
       footer={
         <>
           <Button variant="outline" onClick={close}>
@@ -97,6 +109,7 @@ export function MmsDialog() {
               subject,
               text,
               picture: picture.kind === "ready" ? picture.fitted.url : null,
+              clips: clip.kind === "ready" ? [{ name: clip.name, url: clip.url }] : [],
             });
             close();
           }}
@@ -150,6 +163,16 @@ export function MmsDialog() {
                 }}
               />
             </FormField>
+            <FileField
+              id={`${id}-clip`}
+              label="Sound or video"
+              name="clip"
+              accept={CLIP_ACCEPT}
+              optional
+              chosen={clip}
+              problem={over}
+              onChoose={chooseClip}
+            />
           </FormFields>
         </form>
       </div>

@@ -4,6 +4,8 @@
 
 import { MMS_DEFAULT_FROM as MMS_FROM, MMS_PICTURE_MAX as PICTURE_MAX } from "@ngfxe/core";
 
+import { formatSize } from "@ngfxe/ui-kit/format";
+
 import { SEND } from "../options/internet";
 
 export { MMS_FROM, PICTURE_MAX };
@@ -23,10 +25,22 @@ export function sentWords(n: number): string {
   return n === 0 ? MMS_SENT : `${MMS_SENT} (${n})`;
 }
 
-/** Where the picture chosen stands: none, being fitted, fitted (what goes), or not to be had. */
-type PictureKind = "none" | "reading" | "ready" | "failed";
+/** The sounds and videos the picker offers; the core tells what a file is by its octets. */
+export const CLIP_ACCEPT = "audio/*,video/*,.amr,.awb,.mid,.midi,.mp3,.aac,.wav,.3gp,.mp4";
 
-/** Whether the message can go: a picture fitted, or a text with no picture waiting or refused. */
-export function canSendMms(text: string, picture: PictureKind): boolean {
-  return picture === "ready" || (picture === "none" && text.trim() !== "");
+/** Where a file chosen stands: none, being read, what goes, or not to be had. */
+type FileState = "none" | "reading" | "ready" | "failed";
+
+/** Whether the message can go: something in it, and no file waiting or refused. */
+export function canSendMms(text: string, picture: FileState, clip: FileState): boolean {
+  const files = [picture, clip];
+  if (files.includes("reading") || files.includes("failed")) return false;
+  return files.includes("ready") || text.trim() !== "";
+}
+
+/** Why the picture and the sound or video cannot go together, by their octets; undefined where they can. */
+export function filesOver(picture: number, clip: number): string | undefined {
+  return clip > 0 && picture + clip > PICTURE_MAX
+    ? `Too large with the picture: a message takes ${formatSize(PICTURE_MAX)}`
+    : undefined;
 }
