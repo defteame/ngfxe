@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-25): night mode of the camera accelerator (6220, 6610i, 7250i, 3220, 5140, 6020). The behaviour
+# number is raised.
+#
+# In night mode the phone writes another list of registers before the viewfinder and before the photo (06.34
+# 0x017037BC) [C:fw]. C100 in it is the sensor's picture rate, 0B where the usual one is 03 (or 00) [C:fw]; the
+# driver's own waiting times give it four of the usual periods [D]. The model only stored it. A picture now takes four
+# periods and gathers four times the light, up to a mean that is chosen [S].
+#
+# Fails without it: ngfxe-part-camera's `night_mode_exposes_four_times_as_long` (tests/camhwa.rs).
+#
+# One screen moves: the 6610i 03.10 in sweep-camera, whose second mode is night mode there. It is in the long tier,
+# which only an A/B with --long-scenarios runs.
+#
+# Moved, old -> new (a line a screen; builds with the same screen together):
+#   sweep-camera:open-02 A1B4E7BB66A0EA0D -> 1BE4F15B7C251823 rm37-0310
+
+allow checkpoint:sweep-camera:open-02
+allow scenarios/sweep-camera/**/run.out

@@ -6,7 +6,7 @@ The camera: the STV0900-class accelerator emulated at its host boundary, the sen
 encoder. Layer `models-part`, `no_std`; the UPP node wires it to the UIF's camera link.
 
 - `CamHwa` (`camhwa`): the accelerator as the phone's software sees it over the UIF camera link (commands, registers,
-  viewfinder, the still in 4,096-byte blocks, interrupt), with its `camera` section.
+  viewfinder, night mode's longer exposure, the still in 4,096-byte blocks, interrupt), with its `camera` section.
 - `jpeg::encode`: the still's baseline JPEG; the accelerator compresses a photo, not the phone [C].
 - `Tcm8100` (`tcm8100`): the TCM8100MD, the 6230's and the 6600's VGA sensor, whose registers are on an I²C bus and whose
   pictures go to the chip's camera port, with no accelerator between.

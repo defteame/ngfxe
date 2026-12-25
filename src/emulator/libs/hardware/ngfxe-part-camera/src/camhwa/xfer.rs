@@ -96,7 +96,7 @@ impl CamHwa {
             self.n_vf_frames = self.n_vf_frames.wrapping_add(1);
             self.vf_ready = true;
             self.xfer_data = XferData::Out(0);
-            self.next_frame_at = now.wrapping_add(u64::from(self.frame_ticks));
+            self.next_frame_at = now.wrapping_add(self.picture_ticks());
         }
         let byte = if self.xfer_pos == 0 {
             self.part.status

@@ -7,10 +7,25 @@ use super::*;
 impl CamHwa {
     // --- pictures -------------------------------------------------------------------------------------------------
 
-    /// The scene at the sensor's size, then cut and scaled to `w × h` into `which`.
+    /// How long the sensor exposes a picture, by the rate the host last wrote.
+    #[must_use]
+    pub fn exposure(&self) -> Exposure {
+        match self.reg[REG_RATE] {
+            RATE_NIGHT => Exposure::Long(4),
+            _ => Exposure::Usual,
+        }
+    }
+
+    /// The time of one picture of the sensor, in ticks.
+    pub(super) fn picture_ticks(&self) -> u64 {
+        u64::from(self.frame_ticks) * u64::from(self.exposure().periods())
+    }
+
+    /// The scene at the sensor's size, exposed, then cut and scaled to `w × h` into `which`.
     pub(super) fn render_into(&mut self, w: u32, h: u32, which: Buf) {
         let (sw, sh) = (u32::from(self.sensor_w), u32::from(self.sensor_h));
         self.scene.render(self.frames, sw, sh, &mut self.rgb);
+        self.exposure().expose(&mut self.rgb[..sw as usize * sh as usize * 3]);
         self.scene_reads = self.scene_reads.wrapping_add(1);
         let dst = match which {
             Buf::Out => &mut self.out,
@@ -51,9 +66,9 @@ impl CamHwa {
         self.end_xfer();
     }
 
-    /// `1A`: the scene is taken now and the still is ready `still_ticks` later. A JPEG gets fill bytes before its EOI
-    /// so its last block is never 0 or 1 byte: the host finds the end by looking for `FF D9` in the last block (04.08
-    /// `0x0139416C`; T.81 B.1.1.2 allows fill bytes).
+    /// `1A`: the scene is taken now and the still is ready `still_ticks` later, a longer exposure's extra time after
+    /// that \[S\]. A JPEG gets fill bytes before its EOI so its last block is never 0 or 1 byte: the host finds the end
+    /// by looking for `FF D9` in the last block (04.08 `0x0139416C`; T.81 B.1.1.2 allows fill bytes).
     fn take_still(&mut self, now: u64) {
         let bpp = fmt_bpp(self.st_fmt);
         let (w, h) = (u32::from(self.st_w), u32::from(self.st_h));
@@ -86,7 +101,8 @@ impl CamHwa {
         self.st_pos = 0;
         self.st_have = false;
         self.st_taking = self.st_len != 0;
-        self.st_ready_at = now.wrapping_add(u64::from(self.still_ticks));
+        let longer = self.picture_ticks() - u64::from(self.frame_ticks);
+        self.st_ready_at = now.wrapping_add(u64::from(self.still_ticks) + longer);
         self.n_stills = self.n_stills.wrapping_add(1);
     }
 
@@ -119,7 +135,7 @@ impl CamHwa {
                 match self.block_params(0xB5).filter(|&(_, _, f)| fmt_bpp(f) != 0) {
                     Some((w, h, f)) => {
                         if !self.vf_on {
-                            self.next_frame_at = now.wrapping_add(u64::from(self.frame_ticks)); // the sensor starts
+                            self.next_frame_at = now.wrapping_add(self.picture_ticks()); // the sensor starts
                         }
                         self.vf_on = true;
                         self.vf_w = w;

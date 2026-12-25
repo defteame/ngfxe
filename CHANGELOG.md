@@ -49,6 +49,9 @@ ngfxe builds its flash image from Nokia's package.
   once its own menu has the topic turned on.
 - On the command line, `--port-in STEP:FROM:PORT:TEXT` sends a text to a Java program that waits for one (at
   `sms://:PORT`).
+- *Night mode* in the Camera of the 6220, 6610i, 7250i, 3220, 5140 and 6020 makes a dark scene brighter, with a slower
+  viewfinder. Before, it changed nothing. On the 5140 only the viewfinder gets brighter: its software takes the photo as
+  by day.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.

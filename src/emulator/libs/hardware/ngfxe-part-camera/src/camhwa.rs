@@ -23,6 +23,12 @@
 //! end-of-image interrupt 1 ms after the last byte. One frame per `17` \[D\]. A transfer started again before its frame
 //! was read whole sends the frame again from its status byte \[S\].
 //!
+//! Night mode is a list of registers the phone writes in place of the usual one, before the viewfinder and before the
+//! still (06.34 `0x017037BC`) \[C:fw\]. `C100` in it is the sensor's picture rate \[D: it picks the driver's own
+//! waiting time from the table at 06.34 `0x01703600`: two pictures at 15 a second for a CIF module's usual 3, 534 ms
+//! for night's `0B`\]. So night is a quarter of the usual rate, and a picture is exposed four times as long
+//! ([`crate::exposure`]). The lists' other registers are stored, with no effect \[U\].
+//!
 //! The four picture buffers are allocated at construction; no command, transfer byte or poll allocates.
 //!
 //! The sensor is a size, up to VGA 640 × 480 (the 3220's module behind its accelerator \[C:fw\]). Every picture is
@@ -44,6 +50,7 @@ use core::fmt;
 use ngfxe_emu_core::{Fidelity, ResultCode, Rung};
 use ngfxe_emu_state::{Visit, Visitor};
 
+use crate::exposure::Exposure;
 use crate::jpeg;
 use crate::scene::{Scene, fit};
 
@@ -82,6 +89,10 @@ const FMT_JPEG: u8 = 0x36;
 const FMT_YUV: u8 = 0x34;
 /// The HWA's output format register \[D\].
 const REG_OUT_FORMAT: usize = 0xC105;
+/// The sensor's picture rate \[D\].
+const REG_RATE: usize = 0xC100;
+/// Night mode's rate: a quarter of the usual one \[D\].
+const RATE_NIGHT: u8 = 0x0B;
 
 /// An accelerator part: what the model answers for the part a board names by its model key
 /// (`ngfxe-parts`' `ModelKey("stv0900-3")`).

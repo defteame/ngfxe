@@ -221,7 +221,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Multimedia messages | works | a picture message received and sent |
 | The browser and GPRS | works | the operator's pages and pages from the web, with page conversion on and off. The operator's home page takes about 4.2 s of the phone's time. The operator's settings arrive over the air. No EDGE ([Data](known-limitations.md#by-feature), [Data connections](known-limitations.md#by-feature)) |
 | Java apps | works | the built-in games; apps installed over the cable and by infrared; and over the air, from the operator and from a site with page conversion on and off |
-| Camera | works | photos, and video clips recorded; playing one back is untested ([Camera](known-limitations.md#by-feature)) |
+| Camera | works | photos, and video clips recorded; playing one back is untested; *Night mode* lights only the viewfinder, as the phone's software has it ([Camera](known-limitations.md#by-feature)) |
 | FM radio | works | a station found by search, heard with a headset plugged in ([FM radio](known-limitations.md#by-feature)) |
 | Infrared | works | a picture sent from Gallery; a card and a picture received; content installed ([Infrared](known-limitations.md#by-feature)) |
 | The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed ([FBUS cable](known-limitations.md#by-feature)) |

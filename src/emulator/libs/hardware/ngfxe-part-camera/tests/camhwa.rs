@@ -219,6 +219,49 @@ fn test_viewfinder() {
     assert!(!g.cam.attention(g.now + u64::from(HZ)));
 }
 
+/// Night mode's rate (`C100 = 0B`): the viewfinder's pictures are four periods apart and twice as bright for a dark
+/// scene, and a still is ready three periods later than the usual one. The usual rate, or none written, leaves both.
+#[test]
+fn night_mode_exposes_four_times_as_long() {
+    for (rate, periods, light) in [(None, 1, 40u8), (Some(0x03), 1, 40), (Some(0x0B), 4, 80)] {
+        let mut g = Rig::setup();
+        let dark = ImageScene::new("dark", 1, 1, vec![40; 3].into_boxed_slice()).expect("a picture");
+        g.cam.set_scene(Scene::Image(dark));
+        g.cam.ce(true);
+        if let Some(r) = rate {
+            g.send(&[0xD0, 0xC1, 0x00, r]);
+        }
+        let p = g.cam.probe();
+        let (frame, still) = (u64::from(p.frame_ticks), u64::from(p.still_ticks));
+        let mut buf = vec![0u8; 128 * 96 * 3 + 1];
+        let mut ends = 0;
+        // the viewfinder in 24 bits: its first picture and the next
+        for ask in [&[0xA0, 0xB5, 0x2E, 0x35, 0x17][..], &[0x17]] {
+            let from = g.now;
+            g.send(ask);
+            g.cam.xfer_start(g.now);
+            let due = g.cam.next_frame_at();
+            assert!(g.cam.tx(due - 1).is_none());
+            if ask.len() > 1 {
+                assert_eq!(due - from, periods * frame, "rate {rate:?}");
+            }
+            g.now = due;
+            assert_eq!(g.drain(&mut buf, &mut ends, 0), buf.len());
+            assert!(buf[1..].iter().all(|&v| v == light), "rate {rate:?}");
+            assert_eq!(g.cam.next_frame_at(), due + periods * frame, "rate {rate:?}");
+        }
+        // a raw still
+        g.send(&[0xA0, 0xB4, 0x35, 0x2E, 0x14, 0x1A]);
+        g.cam.xfer_start(g.now);
+        let ready = g.now + still + (periods - 1) * frame;
+        assert_eq!(g.cam.tx_due(), ready, "rate {rate:?}");
+        assert!(g.cam.tx(ready - 1).is_none());
+        g.now = ready;
+        assert_eq!(g.drain(&mut buf, &mut ends, 0), buf.len());
+        assert!(buf[1..].iter().all(|&v| v == light), "rate {rate:?}");
+    }
+}
+
 /// A parameter block reads its size and format codes in either order.
 #[test]
 fn test_parameter_order() {
