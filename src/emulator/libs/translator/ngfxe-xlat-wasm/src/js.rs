@@ -50,6 +50,15 @@ use crate::exec::{Host, Submit};
 use crate::lower::{IMPORT_MODULE, IMPORTED_FUNCS, export_name};
 use crate::maker_hook::MakerHook;
 
+/// A module whose one function calls itself by a tail call: an engine without them (Safari before 18.2, Chrome before
+/// 112, Firefox before 121) does not validate it.
+const TAIL_CALL: [u8; 26] = [
+    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // the header
+    0x01, 0x04, 0x01, 0x60, 0x00, 0x00, // the type: () -> ()
+    0x03, 0x02, 0x01, 0x00, // one function of it
+    0x0a, 0x06, 0x01, 0x04, 0x00, 0x12, 0x00, 0x0b, // its body: return_call 0
+];
+
 /// A generated function as this module calls it: `(regs, mem, frame, cb, entry) -> exit site`.
 type BlockFn = extern "C" fn(*mut u8, *mut u8, *mut u8, *mut u8, u32) -> i64;
 
@@ -134,6 +143,8 @@ pub struct JsHost<G: Guest> {
     imports: Object,
     /// `performance.now`, when the global scope has it.
     now: Option<(JsValue, Function)>,
+    /// Whether the engine has tail calls ([`TAIL_CALL`]).
+    tail_calls: bool,
     /// The table's ranges this host filled: emptied when it goes, so the engine can free their modules (a table entry
     /// keeps its instance alive).
     filled: Vec<(u32, u32)>,
@@ -231,6 +242,7 @@ impl<G: Guest> JsHost<G> {
             table,
             imports,
             now,
+            tail_calls: WebAssembly::validate(&Uint8Array::from(&TAIL_CALL[..])).unwrap_or(false),
             filled: Vec::new(),
             maker: MakerHook::find(G::TAG.id),
             warming: Vec::new(),
@@ -345,6 +357,10 @@ impl<G: Guest> Host<G> for JsHost<G> {
             core::ptr::from_mut(&mut cb).cast::<u8>(),
             entry,
         )
+    }
+
+    fn tail_calls(&self) -> bool {
+        self.tail_calls
     }
 
     fn now(&self) -> f64 {

@@ -110,6 +110,12 @@ pub trait Host<G: Guest> {
     /// one (links followed in the function's code may have moved the run on).
     fn call(&mut self, index: u32, entry: u32, ctx: &mut Ctx<'_, G>) -> i64;
 
+    /// Whether the engine has WebAssembly's tail calls, by which a function's code follows links
+    /// ([`WasmOptions::in_function`]): an engine without them refuses every module that has one. True by default.
+    fn tail_calls(&self) -> bool {
+        true
+    }
+
     /// Seconds by the host's clock (the statistics' times; 0 without one).
     fn now(&self) -> f64 {
         0.0
@@ -180,7 +186,8 @@ pub struct WasmOptions {
     pub names: bool,
     /// Links between blocks of one function followed in its code, reading each link's [`Cell`] (no call and no return
     /// to the run); a batch's blocks are grouped by the links among them. With
-    /// [`Lowering::chain`](crate::lower::Lowering::chain).
+    /// [`Lowering::chain`](crate::lower::Lowering::chain), and off where the engine has no tail calls
+    /// ([`Host::tail_calls`]): the executor's run follows every link then.
     pub in_function: bool,
     /// How many of a warm start's makings may be in flight ahead of their first meeting (`Caps::warm_ahead`), unless
     /// the host names a count ([`Host::maker_warm_ahead`]). `Some(0)`: none (they would queue before the run's own);
@@ -464,12 +471,14 @@ enum Lowered {
 impl<G: Guest, H: Host<G>> WasmExec<G, H> {
     /// An executor over `host`.
     pub fn new(host: H, opts: WasmOptions) -> WasmExec<G, H> {
+        let opts = WasmOptions {
+            batch: opts.batch.max(1),
+            in_function: opts.in_function && host.tail_calls(),
+            ..opts
+        };
         WasmExec {
             host,
-            opts: WasmOptions {
-                batch: opts.batch.max(1),
-                ..opts
-            },
+            opts,
             stats: Stats::default(),
             slots: Vec::new(),
             queue: Vec::new(),
@@ -1477,6 +1486,12 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
                 s.jobs, s.job_bytes, s.away_blocks, s.away_other, s.away_lost, s.answer_bytes, s.wire_s
             )?;
         }
+        if !self.host.tail_calls() {
+            writeln!(
+                out,
+                "xlat      wasm: no tail calls in this browser: the run follows every link"
+            )?;
+        }
         Ok(())
     }
 }
@@ -2071,6 +2086,44 @@ mod tests {
         assert!(matches!(x.slots[0], Slot::Ready(0, 0)));
         assert_eq!(x.stats.failed, 1);
         assert!(!x.regrouping());
+    }
+
+    /// An engine without tail calls gets modules without one, the same as with the links left to the run; the blocks
+    /// are in the table and none is placed again.
+    #[test]
+    fn an_engine_without_tail_calls_gets_modules_without_them() {
+        /// The table's host, its modules kept, with tail calls or without.
+        struct Kept(Table, Vec<Vec<u8>>, bool);
+        impl Host<Toy> for Kept {
+            fn instantiate(&mut self, m: &[u8], n: u32) -> Result<u32, &'static str> {
+                self.1.push(m.to_vec());
+                self.0.instantiate(m, n)
+            }
+
+            fn tail_calls(&self) -> bool {
+                self.2
+            }
+
+            fn call(&mut self, _: u32, _: u32, _: &mut Ctx<'_, Toy>) -> i64 {
+                0
+            }
+        }
+        let made = |tail_calls: bool, in_function: bool| {
+            let mut x = WasmExec::<Toy, Kept>::new(
+                Kept(Table::default(), Vec::new(), tail_calls),
+                WasmOptions {
+                    in_function,
+                    ..WasmOptions::default()
+                },
+            );
+            let codes: Vec<Code> = (0..3).map(|k| x.compile(&block(k))).collect();
+            x.flush();
+            assert!(codes.iter().all(|c| matches!(x.slots[c.0 as usize], Slot::Ready(..))));
+            assert_eq!(x.regrouping(), tail_calls && in_function);
+            x.host.1
+        };
+        assert_eq!(made(false, true), made(true, false));
+        assert_ne!(made(false, true), made(true, true));
     }
 
     #[test]
