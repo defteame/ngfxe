@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: MPL-2.0
+// Every phone's keys, for the tests that hold the drawn phone and the key map to all of them: written by
+// `cargo xtask gen ts` from the phones' key sets (`ngfxe-catalogue/tests/key_faces.rs`), those of a family this build
+// leaves out too, so a new phone is held by being there. No page imports this: a page has its phone's face.
+
+import faces from "./generated/key-faces.json" with { type: "json" };
+import type { Face } from "./generated/protocol.ts";
+
+/** What a phone's face says of its keys, and its main display's size, which the drawn phone is built round. */
+export interface KeyFaceCase extends Pick<
+  Face,
+  "names" | "kinds" | "functions" | "titles" | "places" | "lcd_w" | "lcd_h"
+> {
+  /** The product (`rh-20`), and the phone's name. */
+  readonly product: string;
+  readonly title: string;
+}
+
+export const KEY_FACES = faces as unknown as readonly KeyFaceCase[];

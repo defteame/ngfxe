@@ -133,6 +133,7 @@ pub static KEYPAD_RH51: Keypad = Keypad {
             ev: TITLES_EV,
         },
     ],
+    places: &[],
     keys: &[
         matrix!("lsk", 0, 0),
         matrix!("menu", 1, 0),

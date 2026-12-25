@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The 6600's matrix, rocker and power chip inputs. The index of each key is its replay id.
+//!
+//! Each key is where a key of its name usually is, so the set names no place (`Keypad::places`). The product catalog's
+//! picture (its folder dct4/6600-nhl10, lead.webp) shows the joystick under the display between the soft keys, Send
+//! with Menu and Edit under it down the left rim, End with C under it on the right rim, and the digits. The press photo
+//! of the skin `nhl-10` has the power key on the top edge.
 
 use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyTitle, KeyWire, Keypad, PmicInput};
 
@@ -84,6 +89,7 @@ pub(super) static KEYPAD: Keypad = Keypad {
             ev: TITLES_EV,
         },
     ],
+    places: &[],
     keys: &[
         matrix!("lsk", 0, 0),
         matrix!("menu", 1, 0),

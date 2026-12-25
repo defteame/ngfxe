@@ -1,0 +1,134 @@
+[
+  {
+    "product": "NHL-4JX",
+    "title": "Nokia 7250i",
+    "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "lcd_w": 130,
+    "lcd_h": 130
+  },
+  {
+    "product": "NHM-7",
+    "title": "Nokia 8310",
+    "names": ["volup","voldown","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","rsk","*","0","#","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "lcd_w": 84,
+    "lcd_h": 48
+  },
+  {
+    "product": "NPL-5",
+    "title": "Nokia 5140",
+    "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","ptt","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "lcd_w": 130,
+    "lcd_h": 130
+  },
+  {
+    "product": "RH-18",
+    "title": "Nokia 1100",
+    "names": ["select","clear","up","down","1","2","3","4","5","6","7","8","9","*","0","#","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "titles": ["Menu",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+    "places": [null,{"half":"lower","on":"beside","side":"left"},null,null,null,null,null,null,null,null,null,null,null,null,null,null,{"half":"upper","on":"beside","side":"left"},null,null,null,null],
+    "lcd_w": 96,
+    "lcd_h": 65
+  },
+  {
+    "product": "RH-19",
+    "title": "Nokia 3100",
+    "names": ["left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "lcd_w": 130,
+    "lcd_h": 130
+  },
+  {
+    "product": "RH-20",
+    "title": "Nokia 6220",
+    "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "lcd_w": 130,
+    "lcd_h": 130
+  },
+  {
+    "product": "RH-37",
+    "title": "Nokia 3220",
+    "names": ["left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "lcd_w": 130,
+    "lcd_h": 130
+  },
+  {
+    "product": "RH-64",
+    "title": "Nokia 1600",
+    "names": ["rsk","lsk","up","down","left","right","send","end","1","2","3","4","5","6","7","8","9","*","0","#","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],["power"],[],[],[],[],[],[],[],[],[],[],[],[],["charger"],["headset"],["hook"],["sim_out"]],
+    "lcd_w": 98,
+    "lcd_h": 70
+  },
+  {
+    "product": "RM-30",
+    "title": "Nokia 6020",
+    "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","ptt","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "lcd_w": 130,
+    "lcd_h": 130
+  },
+  {
+    "product": "RM-37",
+    "title": "Nokia 6610i",
+    "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "lcd_w": 130,
+    "lcd_h": 130
+  },
+  {
+    "product": "RM-4",
+    "title": "Nokia 2300",
+    "names": ["select","clear","up","down","left","right","1","2","3","4","5","6","7","8","9","*","0","#","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "titles": ["Navi key",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+    "places": [null,{"half":"upper","on":"beside","side":"left"},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,{"half":"upper","on":"beside","side":"right"},null,null,null,null],
+    "lcd_w": 96,
+    "lcd_h": 65
+  },
+  {
+    "product": "RH-12",
+    "title": "Nokia 6230",
+    "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "lcd_w": 128,
+    "lcd_h": 128
+  },
+  {
+    "product": "NHL-10",
+    "title": "Nokia 6600",
+    "names": ["lsk","menu","rsk","edit","*","#","clear","1","2","3","0","4","5","6","send","7","8","9","end","up","right","down","left","select","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "titles": [null,"Menu key",null,"Edit key",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+    "lcd_w": 176,
+    "lcd_h": 208
+  },
+  {
+    "product": "RH-51",
+    "title": "Nokia 7610",
+    "names": ["lsk","menu","rsk","edit","*","#","clear","1","2","3","0","4","5","6","send","7","8","9","end","up","right","down","left","select","power","charger","headset","hook","simout"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "titles": [null,"Menu key",null,"Edit key",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+    "lcd_w": 176,
+    "lcd_h": 208
+  }
+]

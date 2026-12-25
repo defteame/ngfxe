@@ -20,7 +20,8 @@
 //!
 //! **Its keys have no matrix.** Each grounds a line of its own: twelve on the keypad's two ports and six on GenIO pins,
 //! each pin with an interrupt line (`KEYS`). The key under the display is Nokia's Navi key, here `select`; the 4-way
-//! pad's left and right are what the manual calls the soft keys; C is `clear`.
+//! pad's left and right are what the manual calls the soft keys; C is `clear`. The power key is on the front, right of
+//! the pad, C left of it.
 //!
 //! **One board**: HWID 0532 to 0572, the FM receiver TEA5767HN's. The boards before 0532 fit another receiver, the
 //! TEA5777, which nothing here models. Later boards fit the UPP2M v2, which needs version 6.64 or later; no document
@@ -33,9 +34,9 @@ use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionPin,
     CompanionSetup, Connector, ConnectorKind, ConnectorPoint, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyTitle, KeyWire,
-    Keypad, LcdView, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt,
-    ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
+    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyHalf, KeyPlace,
+    KeySeat, KeySide, KeyTitle, KeyWire, Keypad, LcdView, Node, PackageForm, PackageRule, Part, PartRef, PmSource,
+    PmSourceUse, PmicInput, PointAt, ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, fm, nor, panels, power, rf, uem, upp};
 
@@ -223,6 +224,9 @@ static HEADSET_JACK: Connector = Connector {
 /// The engine chapter's table of the keys, and the lines 8.11 sets up for them.
 const KEY_TABLE: &str = manual!("08-rm4-engine p.27 (table 18); 09-rm4-Schematics p.7");
 
+/// Nokia's picture of its front.
+const FRONT: &str = folder!("lead.webp (the front: C upper left of the pad, the power key upper right)");
+
 /// A key on a line of the keypad's ports.
 macro_rules! line {
     ($name:literal, $port:literal, $bit:literal) => {
@@ -309,6 +313,24 @@ static KEYS: Keypad = Keypad {
         title: "Navi key",
         ev: Ev::c("web: the User Guide for Nokia 2300, 9310750 Issue 1, p.12 (the keys: 2. Navi key)"),
     }],
+    places: &[
+        KeySeat {
+            name: "clear",
+            place: KeyPlace::Beside {
+                side: KeySide::Left,
+                half: KeyHalf::Upper,
+            },
+            ev: Ev::c(FRONT),
+        },
+        KeySeat {
+            name: "power",
+            place: KeyPlace::Beside {
+                side: KeySide::Right,
+                half: KeyHalf::Upper,
+            },
+            ev: Ev::c(FRONT),
+        },
+    ],
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 

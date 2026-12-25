@@ -20,6 +20,7 @@
 //!
 //! **Its keys** are the 2300's lines, each grounding a line of its own, less the 2300's left and right: ten on the
 //! keypad's two ports and five on GenIO pins (`KEYS`). The key under the display is Menu, here `select`; C is `clear`.
+//! The power key is on the front, over C.
 //!
 //! **One board**: HWID 0881 and 0882, the PWB 1aw_15, one HWID for each of the two engine modules. Later boards fit the
 //! UPP2M v2, which needs version 6.64 or later; no document says from which HWID on.
@@ -32,9 +33,9 @@ use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionPin,
     CompanionSetup, Connector, ConnectorKind, ConnectorPoint, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyTitle, KeyWire,
-    Keypad, LcdView, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt,
-    ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
+    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyHalf, KeyPlace,
+    KeySeat, KeySide, KeyTitle, KeyWire, Keypad, LcdView, Node, PackageForm, PackageRule, Part, PartRef, PmSource,
+    PmSourceUse, PmicInput, PointAt, ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, nor, panels, power, rf, uem, upp};
 
@@ -191,6 +192,9 @@ static HEADSET_JACK: Connector = Connector {
 /// The engine chapter's table of the keys.
 const KEY_TABLE: &str = manual!("07-rh18-engine p.23 (table 16)");
 
+/// Nokia's picture of its front.
+const FRONT: &str = folder!("lead.webp (the front: the power key and C left of the Menu key, one over the other)");
+
 /// A key on a line of the keypad's ports.
 macro_rules! line {
     ($name:literal, $port:literal, $bit:literal) => {
@@ -275,6 +279,24 @@ static KEYS: Keypad = Keypad {
         title: "Menu",
         ev: Ev::c(KEY_TABLE),
     }],
+    places: &[
+        KeySeat {
+            name: "power",
+            place: KeyPlace::Beside {
+                side: KeySide::Left,
+                half: KeyHalf::Upper,
+            },
+            ev: Ev::c(FRONT),
+        },
+        KeySeat {
+            name: "clear",
+            place: KeyPlace::Beside {
+                side: KeySide::Left,
+                half: KeyHalf::Lower,
+            },
+            ev: Ev::c(FRONT),
+        },
+    ],
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 

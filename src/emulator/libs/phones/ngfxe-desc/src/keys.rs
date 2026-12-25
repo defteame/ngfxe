@@ -212,6 +212,102 @@ pub struct KeyTitle {
     pub ev: Ev,
 }
 
+/// Where a key is on a phone that an app draws without a picture of it. The app knows the usual place of a key by its
+/// name; a key set gives only the places that differ from it ([`Keypad::places`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize),
+    serde(tag = "on", rename_all = "snake_case")
+)]
+pub enum KeyPlace {
+    /// On the navigation key.
+    Nav {
+        /// Which part of it.
+        at: NavPart,
+    },
+    /// Beside the navigation key.
+    Beside {
+        /// The side of it.
+        side: KeySide,
+        /// Over or under its middle.
+        half: KeyHalf,
+    },
+    /// On the keypad.
+    Pad {
+        /// The row: 1 to 4 the digits', 0 the row over them, 5 and on under them.
+        row: u8,
+        /// The column, 0 to 2 from the left.
+        col: u8,
+    },
+    /// On an edge of the body.
+    Edge {
+        /// The edge.
+        side: KeyEdge,
+        /// Its order along it, from the top (on the top edge, from the left).
+        slot: u8,
+    },
+}
+
+/// A part of the navigation key ([`KeyPlace::Nav`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(rename_all = "snake_case"))]
+pub enum NavPart {
+    /// Its upper arm.
+    Up,
+    /// Its right arm.
+    Right,
+    /// Its lower arm.
+    Down,
+    /// Its left arm.
+    Left,
+    /// Its middle.
+    Centre,
+}
+
+/// A side of the navigation key ([`KeyPlace::Beside`]), as a person holding the phone sees it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(rename_all = "snake_case"))]
+pub enum KeySide {
+    /// The left.
+    Left,
+    /// The right.
+    Right,
+}
+
+/// Over or under the navigation key's middle ([`KeyPlace::Beside`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(rename_all = "snake_case"))]
+pub enum KeyHalf {
+    /// Over it.
+    Upper,
+    /// Under it.
+    Lower,
+}
+
+/// An edge of the body that a key can be on ([`KeyPlace::Edge`]), as a person holding the phone sees it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(rename_all = "snake_case"))]
+pub enum KeyEdge {
+    /// The left edge.
+    Left,
+    /// The right edge.
+    Right,
+    /// The top edge.
+    Top,
+}
+
+/// A key's place on its phone, where it is not the usual one of a key of its name.
+#[derive(Clone, Copy, Debug)]
+pub struct KeySeat {
+    /// The key's name in its set ([`Key::name`]).
+    pub name: &'static str,
+    /// Its place.
+    pub place: KeyPlace,
+    /// The picture or the page that shows it.
+    pub ev: Ev,
+}
+
 /// A key set, in script order. A key's index is its session id (`KeyId`), frozen in replay logs.
 #[derive(Clone, Copy, Debug)]
 pub struct Keypad {
@@ -220,6 +316,9 @@ pub struct Keypad {
     /// The keys its phone's user guide names in words of its own ([`KeyTitle`]), at most one each; empty where the
     /// guide reads as the apps do.
     pub titles: &'static [KeyTitle],
+    /// The keys whose place on the phone is not the usual one of their name ([`KeySeat`]), at most one each; empty for
+    /// most phones.
+    pub places: &'static [KeySeat],
     /// How long a person holds the power key to switch the phone on, milliseconds: a start told nothing else
     /// (`--power-hold`). A phone's software looks at the key once it has come up and switches itself off where it is
     /// up by then, as for a key touched by accident.
@@ -231,6 +330,7 @@ impl Keypad {
     pub const NONE: Keypad = Keypad {
         keys: &[],
         titles: &[],
+        places: &[],
         start_hold_ms: Keypad::START_HOLD_MS,
     };
 
@@ -254,6 +354,11 @@ impl Keypad {
     pub fn title(&self, name: &str) -> Option<&'static str> {
         self.titles.iter().find(|t| t.name == name).map(|t| t.title)
     }
+
+    /// The place of the key `name` where it is not the usual one ([`Keypad::places`]), or `None`.
+    pub fn place(&self, name: &str) -> Option<KeyPlace> {
+        self.places.iter().find(|s| s.name == name).map(|s| s.place)
+    }
 }
 
 #[cfg(test)]
@@ -261,7 +366,7 @@ mod tests {
     extern crate alloc;
     use alloc::vec::Vec;
 
-    use super::{Key, KeyFunction, KeyTitle, KeyWire, Keypad, PmicInput};
+    use super::{Key, KeyFunction, KeyHalf, KeyPlace, KeySeat, KeySide, KeyTitle, KeyWire, Keypad, PmicInput};
     use crate::fact::Ev;
 
     const fn key(name: &'static str, functions: &'static [KeyFunction]) -> Key {
@@ -379,6 +484,29 @@ mod tests {
         assert_eq!(pad.title("select"), Some("Navi key"));
         assert_eq!(pad.title("1"), None);
         assert_eq!(Keypad::NONE.title("select"), None);
+    }
+
+    /// A key's place is given where the set gives one; every other key has its usual one, which the set leaves out.
+    #[test]
+    fn a_keys_place_is_given_where_it_is_not_the_usual_one() {
+        static KEYS: [Key; 2] = [key("clear", &[]), key("1", &[])];
+        const AT: KeyPlace = KeyPlace::Beside {
+            side: KeySide::Left,
+            half: KeyHalf::Lower,
+        };
+        static PLACES: [KeySeat; 1] = [KeySeat {
+            name: "clear",
+            place: AT,
+            ev: Ev::c("a test"),
+        }];
+        let pad = Keypad {
+            keys: &KEYS,
+            places: &PLACES,
+            ..Keypad::NONE
+        };
+        assert_eq!(pad.place("clear"), Some(AT));
+        assert_eq!(pad.place("1"), None);
+        assert_eq!(Keypad::NONE.place("clear"), None);
     }
 
     /// A key's wires by node: one on one node, two on one node (a power key on the matrix and the power chip), one on
@@ -500,6 +628,6 @@ impl DigestRecord for Key {
     }
 }
 
-digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, titles });
+digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, titles, places });
 
 digest_record!(KeyWire, Key);

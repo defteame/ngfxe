@@ -134,6 +134,7 @@ pub static KEYPAD_22: Keypad = Keypad {
         SIMOUT,
     ],
     titles: &[],
+    places: &[],
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 
@@ -212,6 +213,7 @@ pub static KEYPAD_RH37: Keypad = Keypad {
         SIMOUT,
     ],
     titles: &[],
+    places: &[],
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 
@@ -296,6 +298,7 @@ pub static KEYPAD_RM30: Keypad = Keypad {
         SIMOUT,
     ],
     titles: &[],
+    places: &[],
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 
@@ -355,6 +358,7 @@ pub static KEYPAD_NPL5: Keypad = Keypad {
         SIMOUT,
     ],
     titles: &[],
+    places: &[],
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 
@@ -429,6 +433,7 @@ pub static KEYPAD_RH19: Keypad = Keypad {
         SIMOUT,
     ],
     titles: &[],
+    places: &[],
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 

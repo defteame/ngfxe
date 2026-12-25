@@ -3,9 +3,9 @@
 //! The phone's [`Face`], which the core sends the page with the phone: the catalogue's face of the board
 //! ([`board_face`]), its keys in the key set's order (the session's `KeyId` order), each a press or, for the charger, a
 //! headset and the SIM out of its holder, a plug (the descriptors' `Key::is_plug`), each with what it is for (the
-//! descriptors' `KeyFunction`s, by which the power button and plugs find their key) and the user guide's own words for
-//! it where they differ from the apps' (`Keypad::titles`); its main display's visible size; the title and the about
-//! text.
+//! descriptors' `KeyFunction`s, by which the power button and plugs find their key), the user guide's own words for it
+//! where they differ from the apps' (`Keypad::titles`) and its place on the phone where it is not the usual one
+//! (`Keypad::places`); its main display's visible size; the title and the about text.
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::card::BoardCard;
@@ -13,7 +13,8 @@ use ngfxe_catalogue::face::{BoardFace, board_face};
 
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_app_proto::face::{
-    DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind, KeyFunction,
+    DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind, KeyEdge,
+    KeyFunction, KeyHalf, KeyPlace, KeySide, NavPart,
 };
 
 /// A key function of the descriptors as the protocol carries it: the protocol has a word for each.
@@ -24,6 +25,41 @@ const fn function_of(f: ngfxe_catalogue::face::KeyFunction) -> KeyFunction {
         ngfxe_catalogue::face::KeyFunction::Charger => KeyFunction::Charger,
         ngfxe_catalogue::face::KeyFunction::Headset => KeyFunction::Headset,
         ngfxe_catalogue::face::KeyFunction::SimOut => KeyFunction::SimOut,
+    }
+}
+
+/// A key's place in the descriptors as the protocol carries it: the protocol has a word for each.
+const fn place_of(p: ngfxe_catalogue::face::KeyPlace) -> KeyPlace {
+    use ngfxe_catalogue::face;
+    match p {
+        face::KeyPlace::Nav { at } => KeyPlace::Nav {
+            at: match at {
+                face::NavPart::Up => NavPart::Up,
+                face::NavPart::Right => NavPart::Right,
+                face::NavPart::Down => NavPart::Down,
+                face::NavPart::Left => NavPart::Left,
+                face::NavPart::Centre => NavPart::Centre,
+            },
+        },
+        face::KeyPlace::Beside { side, half } => KeyPlace::Beside {
+            side: match side {
+                face::KeySide::Left => KeySide::Left,
+                face::KeySide::Right => KeySide::Right,
+            },
+            half: match half {
+                face::KeyHalf::Upper => KeyHalf::Upper,
+                face::KeyHalf::Lower => KeyHalf::Lower,
+            },
+        },
+        face::KeyPlace::Pad { row, col } => KeyPlace::Pad { row, col },
+        face::KeyPlace::Edge { side, slot } => KeyPlace::Edge {
+            side: match side {
+                face::KeyEdge::Left => KeyEdge::Left,
+                face::KeyEdge::Right => KeyEdge::Right,
+                face::KeyEdge::Top => KeyEdge::Top,
+            },
+            slot,
+        },
     }
 }
 
@@ -96,6 +132,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
             .map(|fs| fs.iter().copied().map(function_of).collect())
             .collect(),
         titles: titles_of(&f.titles),
+        places: places_of(&f.places),
         names,
         lcd_w: f.lcd[0],
         lcd_h: f.lcd[1],
@@ -120,6 +157,15 @@ fn titles_of(titles: &[Option<&'static str>]) -> Vec<Option<String>> {
         return Vec::new();
     }
     titles.iter().map(|t| t.map(str::to_owned)).collect()
+}
+
+/// The places of a phone's keys where they are not the usual ones, as the app's face carries them: a key's or `None`,
+/// in key order; nothing at all where every key is in its usual place.
+fn places_of(places: &[Option<ngfxe_catalogue::face::KeyPlace>]) -> Vec<Option<KeyPlace>> {
+    if places.iter().all(Option::is_none) {
+        return Vec::new();
+    }
+    places.iter().map(|p| p.map(place_of)).collect()
 }
 
 /// The main display's glass, as the app's face carries it.
@@ -241,7 +287,7 @@ fn connector_of(c: &ngfxe_catalogue::face::FaceConnector) -> FaceConnector {
 
 #[cfg(test)]
 mod tests {
-    use ngfxe_catalogue::face::KeyFunction;
+    use ngfxe_catalogue::face::{KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavPart};
 
     /// The protocol carries each key function the descriptors name by the descriptors' own word (`KeyFunction::word`):
     /// the two spellings are one.
@@ -269,5 +315,36 @@ mod tests {
         );
         assert!(super::titles_of(&[None, None]).is_empty());
         assert!(super::titles_of(&[]).is_empty());
+    }
+
+    /// A key with a place of its own carries it, in key order beside the others' `None`, each kind in the protocol's
+    /// words; a phone whose keys are all in their usual places carries none.
+    #[test]
+    fn a_keys_own_place_is_carried() {
+        let words = [
+            (KeyPlace::Nav { at: NavPart::Centre }, r#"{"on":"nav","at":"centre"}"#),
+            (
+                KeyPlace::Beside {
+                    side: KeySide::Left,
+                    half: KeyHalf::Lower,
+                },
+                r#"{"on":"beside","side":"left","half":"lower"}"#,
+            ),
+            (KeyPlace::Pad { row: 0, col: 2 }, r#"{"on":"pad","row":0,"col":2}"#),
+            (
+                KeyPlace::Edge {
+                    side: KeyEdge::Top,
+                    slot: 1,
+                },
+                r#"{"on":"edge","side":"top","slot":1}"#,
+            ),
+        ];
+        for (place, text) in words {
+            let carried = super::places_of(&[None, Some(place)]);
+            assert_eq!(carried[0], None);
+            assert_eq!(serde_json::to_string(&carried[1]).expect("a place"), text, "{place:?}");
+        }
+        assert!(super::places_of(&[None, None]).is_empty());
+        assert!(super::places_of(&[]).is_empty());
     }
 }

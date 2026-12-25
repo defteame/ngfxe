@@ -8,8 +8,10 @@
 //!
 //! The folder's `firmware.json` is the catalogue's table and `firmware-tiku.json` and `firmware-wd2.json` the rows of
 //! the families being brought up, written by the catalogue's pair: [`the_support_table_reads_as_the_protocols_type`]
-//! holds the types equal field for field.
+//! holds the types equal field for field. `key-faces.json`, every phone's keys, is the catalogue's too:
+//! [`the_key_faces_read_as_the_protocols_face`].
 
+use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::support::Support;
 use ngfxe_app_proto::typescript::{
     FLAGS_REGISTER, GLASS_CASES, OPTIONS_CASES, PROTOCOL_TS, SMS_CASES, TAP_CASES, glass_cases, options_cases,
@@ -67,5 +69,25 @@ fn the_support_table_reads_as_the_protocols_type() {
             "{file}: the catalogue's table (ngfxe_catalogue::support) and the protocol's (ngfxe_app_proto::support) \
              differ in a field"
         );
+    }
+}
+
+/// The catalogue's file of every phone's keys spells them as the protocol does: read as a [`Face`] and written again,
+/// each of a phone's fields is the same.
+#[test]
+fn the_key_faces_read_as_the_protocols_face() {
+    let text = ngfxe_testkit::golden::repo_file("src/emulator/libs/app/ngfxe-core/src/generated/key-faces.json")
+        .expect("the generated faces");
+    let rows: Vec<serde_json::Map<String, serde_json::Value>> =
+        serde_json::from_slice(&text).expect("a list of phones");
+    assert!(rows.iter().any(|r| r.contains_key("titles")) && rows.iter().any(|r| r.contains_key("places")));
+    for mut row in rows {
+        let product = row.remove("product").expect("its product");
+        row.insert("about".to_owned(), "".into());
+        let face: Face = serde_json::from_value(row.clone().into()).unwrap_or_else(|e| panic!("{product}: {e}"));
+        let again = serde_json::to_value(&face).expect("the protocol's Face serialises");
+        for (field, v) in &row {
+            assert_eq!(&again[field], v, "{product}: {field}");
+        }
     }
 }

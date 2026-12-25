@@ -671,6 +671,8 @@ pub(super) static STEPS: &[Row] = &[
                 "--test",
                 "ids",
                 "--test",
+                "key_faces",
+                "--test",
                 "lights",
                 "--test",
                 "machine_digest",

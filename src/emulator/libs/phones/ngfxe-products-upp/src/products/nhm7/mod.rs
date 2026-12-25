@@ -270,6 +270,7 @@ static KEYS: Keypad = Keypad {
         },
     ],
     titles: &[],
+    places: &[],
     start_hold_ms: Fact::d(8_000, START_HOLD),
 };
 

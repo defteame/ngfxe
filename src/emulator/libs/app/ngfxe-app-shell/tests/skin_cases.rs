@@ -239,6 +239,7 @@ fn fold_face() -> Face {
             })
             .collect(),
         titles: Vec::new(),
+        places: Vec::new(),
         lcd_w: 128,
         lcd_h: 160,
         title: "ngfxe -- a test phone that opens".into(),

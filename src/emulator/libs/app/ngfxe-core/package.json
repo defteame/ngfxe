@@ -13,6 +13,7 @@
     "./sound-credits.json": "./src/generated/sound-credits.json",
     "./thanks.json": "./src/generated/thanks.json",
     "./skin-cases": "./src/skin-cases.ts",
+    "./key-faces": "./src/key-faces.ts",
     "./intake-cases.json": "./src/generated/intake-cases.json",
     "./ring-cases.json": "./src/generated/ring-cases.json",
     "./counts.json": "./src/generated/counts.json",

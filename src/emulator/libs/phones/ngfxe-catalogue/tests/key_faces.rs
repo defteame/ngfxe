@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! `gen ts`, the key faces: the keys of every phone this repository holds, whatever the build's features and whether
+//! its family is offered or being brought up, as the app's face gives them to a page
+//! (`src/emulator/libs/app/ngfxe-core/src/generated/key-faces.json`). The page's tests draw each phone from it and find
+//! every key once (`src/emulator/apps/ngfxe-app-ui/src/model/skin/keys.test.ts`), and `tests/tests/ui_keymap.rs` finds
+//! a PC key for each. A new phone is in both by being in its family.
+//!
+//! A row is a phone, or a board of one whose keys or screen differ from the rows before it: its product's designator and
+//! first name, then its keys' names, kinds, functions, titles and places and its screen's size, spelled as the protocol's
+//! `Face` spells them, which the protocol crate's test checks. `the_key_faces_are_current` runs with the crate's tests
+//! and writes nothing; `write_the_key_faces`, ignored, writes the file. `cargo xtask gen ts [--check]` runs the pair
+//! with the rest of `gen ts`.
+
+use ngfxe_catalogue::Catalogue;
+use ngfxe_catalogue::face::board_face;
+use ngfxe_desc::Family;
+use ngfxe_testkit::generated::Generator;
+use serde_json::{Value, json};
+
+/// Where the faces are written.
+const FILE: &str = "src/emulator/libs/app/ngfxe-core/src/generated/key-faces.json";
+
+/// Every family this repository holds, those a build leaves out by its features too: the file is the same whichever
+/// features the test is built with.
+const EVERY_FAMILY: [&Family; 3] = [
+    &ngfxe_products_upp::FAMILY,
+    &ngfxe_products_tiku::FAMILY,
+    &ngfxe_products_wd2::FAMILY,
+];
+
+/// A phone's row, its fields in the file's order: `titles` and `places` only where a key has one.
+fn rows() -> Vec<Vec<(&'static str, Value)>> {
+    let catalogue = Catalogue {
+        families: &EVERY_FAMILY,
+    };
+    let mut out: Vec<Vec<(&'static str, Value)>> = Vec::new();
+    for p in EVERY_FAMILY.iter().flat_map(|f| f.products) {
+        for b in p.boards {
+            let f = board_face(&catalogue, b).unwrap_or_else(|why| panic!("{}: {why}", p.designator));
+            let kinds: Vec<&str> = f.plugs.iter().map(|p| if *p { "plug" } else { "press" }).collect();
+            let functions: Vec<Vec<&str>> = f
+                .functions
+                .iter()
+                .map(|fs| fs.iter().map(|f| f.word()).collect())
+                .collect();
+            let mut row = vec![
+                ("product", json!(p.designator)),
+                ("title", json!(p.names.first())),
+                ("names", json!(f.keys)),
+                ("kinds", json!(kinds)),
+                ("functions", json!(functions)),
+            ];
+            if f.titles.iter().any(Option::is_some) {
+                row.push(("titles", json!(f.titles)));
+            }
+            if f.places.iter().any(Option::is_some) {
+                row.push(("places", json!(f.places)));
+            }
+            row.extend([("lcd_w", json!(f.lcd[0])), ("lcd_h", json!(f.lcd[1]))]);
+            if !out.contains(&row) {
+                out.push(row);
+            }
+        }
+    }
+    out
+}
+
+/// The file's text: a list, a phone's fields one a line.
+fn text() -> String {
+    let phones: Vec<String> = rows()
+        .iter()
+        .map(|row| {
+            let fields: Vec<String> = row.iter().map(|(name, v)| format!("    \"{name}\": {v}")).collect();
+            format!("  {{\n{}\n  }}", fields.join(",\n"))
+        })
+        .collect();
+    format!("[\n{}\n]\n", phones.join(",\n"))
+}
+
+/// One run of the pair: the file held to what the catalogue makes.
+fn run(mut g: Generator) {
+    g.keep(FILE, &text(), "the catalogue makes");
+    g.finish();
+}
+
+#[test]
+fn the_key_faces_are_current() {
+    run(Generator::check("ts"));
+}
+
+#[test]
+#[ignore = "writes src/emulator/libs/app/ngfxe-core/src/generated/key-faces.json"]
+fn write_the_key_faces() {
+    run(Generator::write("ts"));
+}
+
+/// Every product of every family has a row, a phone being brought up like the others.
+#[test]
+fn every_phone_has_its_keys_in_the_file() {
+    let all = rows();
+    for p in EVERY_FAMILY.iter().flat_map(|f| f.products) {
+        assert!(
+            all.iter().any(|r| r[0].1 == p.designator),
+            "{}: no row, for it has no board",
+            p.designator
+        );
+    }
+}

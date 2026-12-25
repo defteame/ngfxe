@@ -45,9 +45,9 @@ use ngfxe_desc::{
     ChargerPart, Clock, ClockGraph, ClockSource, CodecPart, Companion, CompanionFacts, CompanionPart, CompanionSetup,
     CompassPart, Component, Connector, ConnectorPoint, CoreFacts, CoreIds, DspBody, DspFacts, DspProgram, EepromPart,
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
-    ImageRole, IrPart, Key, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage, NandPart, Node,
-    NorDie, NorGeometry, NorTiming, PackageRule, PanelPart, Part, PartRef, Product, RamDie, RfPart, SiliconRev,
-    SocFacts, Tag, Variant,
+    ImageRole, IrPart, Key, KeySeat, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage,
+    NandPart, Node, NorDie, NorGeometry, NorTiming, PackageRule, PanelPart, Part, PartRef, Product, RamDie, RfPart,
+    SiliconRev, SocFacts, Tag, Variant,
 };
 use ngfxe_desc::{AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, MmcInterfacePart, UsbTransceiverPart};
 
@@ -389,6 +389,7 @@ impl Walker {
         let Keypad {
             keys,
             titles,
+            places,
             start_hold_ms,
         } = keys;
         // a board without a key set has no power key to hold
@@ -409,6 +410,19 @@ impl Walker {
                 "{id}: key '{name}' titled twice"
             );
             assert!(!title.trim().is_empty(), "{id}: key '{name}' titled with no words");
+        }
+        // a key's place on the phone: a key of the set, once, no other key's place, with the picture that shows it
+        for (i, s) in places.iter().enumerate() {
+            let KeySeat { name, place, ev } = s;
+            self.ev(&format!("{id}.keys.places.{name}"), ev);
+            assert!(
+                keys.iter().any(|k| k.name == *name),
+                "{id}: a place for key '{name}', which the set has not"
+            );
+            for u in &places[..i] {
+                assert!(u.name != *name, "{id}: key '{name}' placed twice");
+                assert!(u.place != *place, "{id}: keys '{}' and '{name}' in one place", u.name);
+            }
         }
         for key in *keys {
             let Key {

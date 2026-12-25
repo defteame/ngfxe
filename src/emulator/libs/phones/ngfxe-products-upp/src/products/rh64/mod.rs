@@ -257,6 +257,7 @@ static KEYS: Keypad = Keypad {
         ),
     ],
     titles: &[],
+    places: &[],
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 

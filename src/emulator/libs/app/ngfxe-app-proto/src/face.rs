@@ -72,6 +72,92 @@ impl KeyFunction {
     }
 }
 
+/// Where a key is on the phone: what a page that draws the phone without a picture lays the key out by (the board's key
+/// set's `ngfxe_desc::KeyPlace`, as data).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "on", rename_all = "snake_case")]
+pub enum KeyPlace {
+    /// On the navigation key.
+    Nav {
+        /// Which part of it.
+        at: NavPart,
+    },
+    /// Beside the navigation key.
+    Beside {
+        /// The side of it.
+        side: KeySide,
+        /// Over or under its middle.
+        half: KeyHalf,
+    },
+    /// On the keypad.
+    Pad {
+        /// The row: 1 to 4 the digits', 0 the row over them, 5 and on under them.
+        row: u8,
+        /// The column, 0 to 2 from the left.
+        col: u8,
+    },
+    /// On an edge of the body.
+    Edge {
+        /// The edge.
+        side: KeyEdge,
+        /// Its order along it, from the top (on the top edge, from the left).
+        slot: u8,
+    },
+}
+
+/// A part of the navigation key.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum NavPart {
+    /// Its upper arm.
+    Up,
+    /// Its right arm.
+    Right,
+    /// Its lower arm.
+    Down,
+    /// Its left arm.
+    Left,
+    /// Its middle.
+    Centre,
+}
+
+/// A side of the navigation key, as a person holding the phone sees it.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum KeySide {
+    /// The left.
+    Left,
+    /// The right.
+    Right,
+}
+
+/// Over or under the navigation key's middle.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum KeyHalf {
+    /// Over it.
+    Upper,
+    /// Under it.
+    Lower,
+}
+
+/// An edge of the body that a key can be on, as a person holding the phone sees it.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum KeyEdge {
+    /// The left edge.
+    Left,
+    /// The right edge.
+    Right,
+    /// The top edge.
+    Top,
+}
+
 /// The phone as the window draws it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -88,6 +174,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Option<String>>>", optional))]
     pub titles: Vec<Option<String>>,
+    /// Each key's place on the phone where it is not the usual one of its name (a power key on the front), in the same
+    /// order; `null` for a key in its usual place, which the page knows. Omitted when every key is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Option<KeyPlace>>>", optional))]
+    pub places: Vec<Option<KeyPlace>>,
     /// The screen's visible columns (the main display's: [`Face::displays`]' first).
     pub lcd_w: u16,
     /// Its visible rows.

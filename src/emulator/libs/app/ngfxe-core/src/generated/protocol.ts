@@ -2194,6 +2194,11 @@ functions: Array<Array<KeyFunction>>,
  */
 titles?: Array<string | null>,
 /**
+ * Each key's place on the phone where it is not the usual one of its name (a power key on the front), in the same
+ * order; `null` for a key in its usual place, which the page knows. Omitted when every key is.
+ */
+places?: Array<KeyPlace | null>,
+/**
  * The screen's visible columns (the main display's: [`Face::displays`]' first).
  */
 lcd_w: number,
@@ -3667,15 +3672,64 @@ target: string,
 text: string, };
 
 /**
+ * An edge of the body that a key can be on, as a person holding the phone sees it.
+ */
+export type KeyEdge = "left" | "right" | "top";
+
+/**
  * What a key is for, apart from its name (the board's key set's `ngfxe_desc::KeyFunction`, as data): what the phone's
  * commands find a key by.
  */
 export type KeyFunction = "power" | "hook" | "charger" | "headset" | "sim_out";
 
 /**
+ * Over or under the navigation key's middle.
+ */
+export type KeyHalf = "upper" | "lower";
+
+/**
  * How a phone key is pressed.
  */
 export type KeyKind = "press" | "plug";
+
+/**
+ * Where a key is on the phone: what a page that draws the phone without a picture lays the key out by (the board's key
+ * set's `ngfxe_desc::KeyPlace`, as data).
+ */
+export type KeyPlace = { "on": "nav",
+/**
+ * Which part of it.
+ */
+at: NavPart, } | { "on": "beside",
+/**
+ * The side of it.
+ */
+side: KeySide,
+/**
+ * Over or under its middle.
+ */
+half: KeyHalf, } | { "on": "pad",
+/**
+ * The row: 1 to 4 the digits', 0 the row over them, 5 and on under them.
+ */
+row: number,
+/**
+ * The column, 0 to 2 from the left.
+ */
+col: number, } | { "on": "edge",
+/**
+ * The edge.
+ */
+side: KeyEdge,
+/**
+ * Its order along it, from the top (on the top edge, from the left).
+ */
+slot: number, };
+
+/**
+ * A side of the navigation key, as a person holding the phone sees it.
+ */
+export type KeySide = "left" | "right";
 
 /**
  * The key tap's rule as a page applies it over [`KeyBindings`] (the twin of `@ngfxe/core`'s `keyboard`): what one key
@@ -4057,6 +4111,11 @@ stored_as?: Kind,
  * Its marks.
  */
 marks: Array<FileMark>, };
+
+/**
+ * A part of the navigation key.
+ */
+export type NavPart = "up" | "right" | "down" | "left" | "centre";
 
 /**
  * The network as the status shows it.

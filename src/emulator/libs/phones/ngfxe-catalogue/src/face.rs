@@ -28,6 +28,8 @@ pub use ngfxe_desc::KeyFunction;
 pub use ngfxe_desc::SensorSetting;
 /// A board light ([`BoardFace::lights`]): what it is for and where it shines; re-exported likewise.
 pub use ngfxe_desc::light::{DrawnLight, Edge, Light, LightKind};
+/// Where a key is on the phone ([`BoardFace::places`]), re-exported likewise.
+pub use ngfxe_desc::{KeyEdge, KeyHalf, KeyPlace, KeySide, NavPart};
 
 /// A board's face: what a skin is fitted to and the apps show.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,6 +46,9 @@ pub struct BoardFace {
     /// The words its phone's user guide has for each key where they are the guide's own ([`Keypad::titles`]: a Navi
     /// key), in the same order; `None` for a key the guide names as the apps do.
     pub titles: Vec<Option<&'static str>>,
+    /// Each key's place on the phone where it is not the usual one of its name ([`Keypad::places`]: a power key on the
+    /// front), in the same order; `None` for a key in its usual place.
+    pub places: Vec<Option<KeyPlace>>,
     /// Whether each key is a plug ([`Key::is_plug`]: the charger, a headset, the SIM out of its holder), in the same
     /// order.
     pub plugs: Vec<bool>,
@@ -342,6 +347,7 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         keys: keys.iter().map(|k| k.name).collect(),
         functions: keys.iter().map(|k| k.functions).collect(),
         titles: keys.iter().map(|k| pad.title(k.name)).collect(),
+        places: keys.iter().map(|k| pad.place(k.name)).collect(),
         plugs: keys.iter().map(Key::is_plug).collect(),
         lcd,
         glass,
@@ -400,6 +406,12 @@ mod tests {
             assert_eq!(
                 f.titles,
                 pad.keys.iter().map(|k| pad.title(k.name)).collect::<Vec<_>>(),
+                "{}",
+                b.id
+            );
+            assert_eq!(
+                f.places,
+                pad.keys.iter().map(|k| pad.place(k.name)).collect::<Vec<_>>(),
                 "{}",
                 b.id
             );

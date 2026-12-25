@@ -141,6 +141,7 @@ pub static KEYPAD_RH12: Keypad = Keypad {
         ),
     ],
     titles: &[],
+    places: &[],
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 
