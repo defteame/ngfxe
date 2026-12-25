@@ -549,6 +549,7 @@ pub fn judge_phase(cx: &Context<'_>, job: &Job, i: usize, start: Option<&Start>,
     pr.rc = ran.code;
     pr.dir = pw.display().to_string();
     pr.stdout_lines = ran.out.lines().count();
+    pr.other_chip = report::of_another_chip(&job.build);
     let logs: Vec<regex::Regex> = phase_log(cx.defs, job, ph)
         .iter()
         .filter_map(|rx| defs::log_regex(rx).ok())

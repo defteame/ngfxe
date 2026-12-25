@@ -281,6 +281,7 @@ fn make_inner(st: &mut Start, rules: &Rules, exe: &Path, die: &Path) -> Result<(
     )?;
     let mut pr = report::parse_run(rules, &p.out);
     pr.rc = p.code;
+    pr.other_chip = report::of_another_chip(&st.build);
     let why = report::run_problems(
         rules,
         &format!("start {}", st.build),

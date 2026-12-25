@@ -49,6 +49,11 @@
 #   [[scenario.X.phase]]      several runs in order, each with its script(s) (kept here), args, flash (default {die}),
 #                             steps, rtc-offset (seconds the phone was off before the phase: the --rtc file's
 #                             saved_unix moved back) and log (regexes the output must match, such as the NET lines)
+#   shared                    at the top of a family's own scenarios.toml (a family in no default bundle has a folder,
+#                             <family>/, with its builds.toml): the definitions it stands on, this file. A scenario it
+#                             names as one here is that scenario on its phones: it takes the title, the script, the
+#                             options, the patterns, the tier and the budget it does not give itself, never the
+#                             builds, a status, a gate row or a menu set's variant; the regions and macros come along
 #   args-<menus>, log-<menus> a menu set's (or args-<build>, log-<build>: a build's) options and patterns, in place of
 #                             args and log; here or in the set's file
 # args may use {work} (the job's scratch directory), {die}, {defs} (this folder), {scene} and {word} (a camera picture

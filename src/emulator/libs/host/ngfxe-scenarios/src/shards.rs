@@ -410,13 +410,19 @@ pub fn load_repo(repo: &Path) -> Result<Golden, String> {
 }
 
 /// Writes `g` into the shard tree `dir`, each build's rows into the shard `shard` names for it, each file whole;
-/// returns the shards written, in order. A shard holding none of the golden's builds is left as it is.
+/// returns the shards written, in order. A shard holding none of the golden's builds is left as it is, and so is that
+/// of a build in `left`.
 ///
 /// # Errors
 /// A build `shard` has no shard for, or a file that does not write.
-fn save_tree(dir: &Path, g: &Golden, shard: &dyn Fn(&str) -> Result<PathBuf, String>) -> Result<Vec<PathBuf>, String> {
+fn save_tree(
+    dir: &Path,
+    g: &Golden,
+    left: &BTreeSet<String>,
+    shard: &dyn Fn(&str) -> Result<PathBuf, String>,
+) -> Result<Vec<PathBuf>, String> {
     let mut by_shard: BTreeMap<PathBuf, BTreeSet<String>> = BTreeMap::new();
-    for b in builds_of(g) {
+    for b in builds_of(g).difference(left).cloned() {
         by_shard.entry(shard(&b)?).or_default().insert(b);
     }
     let mut wrote = Vec::new();
@@ -462,7 +468,8 @@ impl Place {
     }
 
     /// Writes `g` here: the whole file in the flat form, or every shard of the tree, each build's by [`shard_of`];
-    /// progress lines go to `say`.
+    /// progress lines go to `say`. A tree's build this program does not know (a family it was built without) keeps
+    /// its shard as it is: no run of this program can have recorded it.
     ///
     /// # Errors
     /// A build with no shard, or a file that does not write.
@@ -476,7 +483,16 @@ impl Place {
                 ));
             }
             Place::Tree(dir) => {
-                let wrote = save_tree(dir, g, &shard_of)?;
+                let left: BTreeSet<String> = builds_of(g)
+                    .into_iter()
+                    .filter(|b| ngfxe_catalogue::CATALOGUE.build(b).is_none())
+                    .collect();
+                let wrote = save_tree(dir, g, &left, &shard_of)?;
+                for b in &left {
+                    say(&format!(
+                        "left {b}'s shard as it is: this program does not know the build"
+                    ));
+                }
                 for p in &wrote {
                     say(&format!("wrote {}", p.display()));
                 }
@@ -678,7 +694,7 @@ mod tests {
                 _ => Path::new("toy").join("set1.json"),
             })
         };
-        let wrote = save_tree(&dir, &g, &shard).unwrap();
+        let wrote = save_tree(&dir, &g, &BTreeSet::new(), &shard).unwrap();
         assert_eq!(
             wrote,
             [
@@ -686,12 +702,12 @@ mod tests {
                 dir.join("toy").join("set1.json")
             ]
         );
-        let set = std::fs::read_to_string(dir.join("toy").join("set1.json")).unwrap();
+        let sets = std::fs::read_to_string(dir.join("toy").join("set1.json")).unwrap();
         assert!(
-            set.contains("\"_builds\": [\n  \"v1\",\n  \"v2\"\n ]") && set.contains("\"*\""),
-            "{set}"
+            sets.contains("\"_builds\": [\n  \"v1\",\n  \"v2\"\n ]") && sets.contains("\"*\""),
+            "{sets}"
         );
-        assert!(!set.contains("\"new\""), "{set}");
+        assert!(!sets.contains("\"new\""), "{sets}");
         let own = std::fs::read_to_string(dir.join("toy").join("bringup").join("new.json")).unwrap();
         assert!(own.contains("\"_builds\": [\n  \"new\"\n ]"), "{own}");
         // read back, the tree is the golden; a second shard holding the same row is refused
@@ -700,6 +716,20 @@ mod tests {
         assert_eq!(back.dies, g.dies);
         let mut twice = back.clone();
         assert!(merge(&mut twice, back, "test").is_err());
+        // a build the program does not know keeps its shard, though its rows are in the golden written
+        let mut moved = g.clone();
+        moved.hashes.get_mut("s").unwrap().get_mut("new").unwrap().clear();
+        let known = |b: &str| {
+            if b == "new" {
+                Err(String::from("unknown"))
+            } else {
+                shard(b)
+            }
+        };
+        assert!(save_tree(&dir, &moved, &BTreeSet::new(), &known).is_err());
+        let wrote = save_tree(&dir, &moved, &set(&["new"]), &known).unwrap();
+        assert_eq!(wrote, [dir.join("toy").join("set1.json")]);
+        assert_eq!(load_tree(&dir).unwrap().hashes, g.hashes);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

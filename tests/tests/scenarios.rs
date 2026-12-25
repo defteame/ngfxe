@@ -33,6 +33,12 @@ fn loaded() -> (Defs, Golden) {
     (ngfxe_tests::scn::definitions().unwrap(), golden())
 }
 
+/// Every committed definition: `tests/scenarios/`'s and each family's own (`tests/scenarios/<family>/`).
+fn every_defs() -> Vec<Defs> {
+    let own = ngfxe_tests::scn::families().unwrap().into_iter().map(|(_, d)| d);
+    std::iter::once(loaded().0).chain(own).collect()
+}
+
 fn regions(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
     pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
 }
@@ -847,10 +853,13 @@ fn board(id: &str) -> (Board<'static>, ScnView) {
 
 #[test]
 fn every_script_parses_with_the_boards_keys() {
-    let (d, _) = loaded();
     let mut n = 0;
-    for s in &d.scenarios {
-        for b in &s.builds {
+    for (k, d) in every_defs().iter().enumerate() {
+        for (s, b) in d.scenarios.iter().flat_map(|s| s.builds.iter().map(move |b| (s, b))) {
+            // a family's own build this program does not know: the tests with the family's feature parse it
+            if k > 0 && ngfxe_catalogue::CATALOGUE.build(b).is_none() {
+                continue;
+            }
             let menus = &d.build(b).unwrap().menus;
             let mut names = Vec::new();
             for (i, ph) in s.phases.iter().enumerate() {
@@ -891,8 +900,7 @@ fn every_script_parses_with_the_boards_keys() {
 
 #[test]
 fn the_statuses() {
-    let (d, _) = loaded();
-    for s in &d.scenarios {
+    for s in every_defs().iter().flat_map(|d| &d.scenarios) {
         for b in &s.builds {
             let (st, why) = s.status_for(b);
             if st != Status::Passing {
@@ -900,6 +908,7 @@ fn the_statuses() {
             }
         }
     }
+    let (d, _) = loaded();
     assert!(d.scenario("boot-idle").unwrap().plain);
     assert!(d.scenarios.iter().filter(|s| s.name != "boot-idle").all(|s| !s.plain));
     assert!(d.scenario("soak").unwrap().long, "the long tier");
@@ -924,14 +933,18 @@ fn the_statuses() {
 
 #[test]
 fn every_golden_names_a_reachable_checkpoint() {
-    let (d, g) = loaded();
+    let (all, g) = (every_defs(), golden());
     let reference = reference();
     let mut n = 0;
     for (sc, per) in &g.hashes {
-        let s = d
-            .scenario(sc)
-            .unwrap_or_else(|| panic!("golden for unknown scenario {sc}"));
         for (b, cps) in per {
+            let d = all
+                .iter()
+                .find(|d| d.build(b).is_some())
+                .unwrap_or_else(|| panic!("{sc}: golden for unknown build {b}"));
+            let s = d
+                .scenario(sc)
+                .unwrap_or_else(|| panic!("golden for unknown scenario {sc} of {b}"));
             assert!(s.builds.contains(b), "{sc}: golden for a build it does not run");
             let menus = &d.build(b).unwrap().menus;
             let mut names = Vec::new();
@@ -970,9 +983,12 @@ fn every_golden_names_a_reachable_checkpoint() {
 
 #[test]
 fn every_run_scenario_has_its_goldens() {
-    let (d, g) = loaded();
+    let (all, g) = (every_defs(), golden());
     // a gate row's own scenario has its goldens on the builds its row picks (internet_row holds them)
-    for s in d.scenarios.iter().filter(|s| s.row.is_none()) {
+    let run = all
+        .iter()
+        .flat_map(|d| d.scenarios.iter().filter(|s| s.row.is_none()).map(move |s| (d, s)));
+    for (d, s) in run {
         for b in &s.builds {
             if s.status_for(b).0 == Status::Pending {
                 continue;

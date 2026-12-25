@@ -39,6 +39,31 @@ pub fn definitions() -> Result<Defs, String> {
     defs::load_dir(&repo_root().join("tests").join("scenarios"))
 }
 
+/// The families' own definitions, each in its folder `tests/scenarios/<family>/` with a `scenarios.toml` of its own (a
+/// family in no default bundle: its builds are no builds of [`definitions`]), by the family's name.
+///
+/// # Errors
+///
+/// A folder or file that does not read, or the first definition error.
+pub fn families() -> Result<Vec<(String, Defs)>, String> {
+    let at = repo_root().join("tests").join("scenarios");
+    let mut names: Vec<String> = std::fs::read_dir(&at)
+        .and_then(Iterator::collect::<Result<Vec<_>, _>>)
+        .map_err(|e| format!("{}: {e}", at.display()))?
+        .iter()
+        .filter(|e| e.path().join("scenarios.toml").is_file())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+        .into_iter()
+        .map(|n| {
+            let d = defs::load_dir(&at.join(&n)).map_err(|e| format!("{n}: {e}"))?;
+            Ok((n, d))
+        })
+        .collect()
+}
+
 /// `script` expanded for `build` (`defs::expand`: `use NAME` becomes the macro's variant for the build or its menu
 /// set).
 ///

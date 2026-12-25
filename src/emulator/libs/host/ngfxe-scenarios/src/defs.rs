@@ -4,7 +4,8 @@
 //!
 //! The definitions are `tests/scenarios/scenarios.toml` (the scripts, their regions and macros, the statuses), each
 //! menu set's scripts (`tests/scenarios/menus/<set>.toml`) and `tests/scenarios/builds.toml` (each build's menu set
-//! and whether it names a landmark set). A definition error is a usage error, never a failing phone.
+//! and whether it names a landmark set). A family in no default bundle has its own in `tests/scenarios/<family>/`, which
+//! may stand on the first ([`load_dir`]). A definition error is a usage error, never a failing phone.
 
 use std::collections::BTreeMap;
 
@@ -271,7 +272,13 @@ pub fn load_builds(text: &str) -> Result<Vec<Build>, String> {
 /// The directory, under the definitions', of the scripts per menu set: `menus/<set>.toml`.
 const MENUS_DIR: &str = "menus";
 
+/// The key of a family's `scenarios.toml` that names the definitions it stands on, relative to its folder
+/// (`stand_on`).
+const SHARED: &str = "shared";
+
 /// Reads the definitions in `dir`: `builds.toml`, `scenarios.toml` and the scripts per menu set, `menus/<set>.toml`.
+/// A `scenarios.toml` that names others (`shared = "../scenarios.toml"`) stands on them (`stand_on`), and a phase's
+/// `{defs}` is then their folder, where the canned internet lies.
 ///
 /// # Errors
 /// A file that does not read, or the first definition error.
@@ -294,25 +301,107 @@ pub fn load_dir(dir: &std::path::Path) -> Result<Defs, String> {
         }
     }
     let set_texts: Vec<(&str, &str)> = sets.iter().map(|(u, t)| (u.as_str(), t.as_str())).collect();
-    let mut d = load_dir_texts(
-        &read(dir.join("builds.toml"))?,
-        &read(dir.join("scenarios.toml"))?,
-        &set_texts,
-    )?;
-    d.dir = dir.to_path_buf();
+    let own = read(dir.join("scenarios.toml"))?;
+    let shared = shared_of(&own)?.map(|p| dir.join(p));
+    let base = shared.as_ref().map(|p| read(p.clone())).transpose()?;
+    let mut d = load_dir_texts(&read(dir.join("builds.toml"))?, &own, base.as_deref(), &set_texts)?;
+    d.dir = shared.as_ref().and_then(|p| p.parent()).unwrap_or(dir).to_path_buf();
     Ok(d)
+}
+
+/// The definitions a `scenarios.toml` names to stand on (`shared`), if any.
+///
+/// # Errors
+/// A TOML error, or a `shared` that is not a string.
+fn shared_of(scenarios: &str) -> Result<Option<String>, String> {
+    let doc: toml::Table = toml::from_str(scenarios).map_err(|e| format!("scenarios.toml: {e}"))?;
+    doc.get(SHARED)
+        .map(|v| {
+            v.as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| format!("scenarios.toml: `{SHARED}` is not a string"))
+        })
+        .transpose()
+}
+
+/// A field of a shared scenario or phase that says which builds run it, or how it stands on them: not its family's.
+fn of_builds(k: &str) -> bool {
+    matches!(
+        k,
+        "builds" | "without" | "failing" | "pending" | "status" | "why" | "row"
+    ) || ["script-", "args-", "log-"].iter().any(|p| k.starts_with(p))
+}
+
+/// The fields of `from` that `into` does not give itself, but those of its builds ([`of_builds`]). Phases are taken one
+/// by one, where both have as many.
+fn take_fields(into: &mut toml::Table, from: &toml::Table) {
+    for (k, v) in from {
+        if of_builds(k) {
+            continue;
+        }
+        match (into.get_mut(k).and_then(toml::Value::as_array_mut), v.as_array()) {
+            (Some(mine), Some(theirs)) if k == "phase" && mine.len() == theirs.len() => {
+                for (m, t) in mine.iter_mut().zip(theirs) {
+                    if let (Some(m), Some(t)) = (m.as_table_mut(), t.as_table()) {
+                        take_fields(m, t);
+                    }
+                }
+            }
+            _ => {
+                if !into.contains_key(k) {
+                    into.insert(k.clone(), v.clone());
+                }
+            }
+        }
+    }
+}
+
+/// `doc`, a family's definitions, standing on the shared ones in `base`: a scenario of the same name is the same
+/// scenario on the family's phones, so it takes the title, the script, the options, the patterns and the budget it does
+/// not give itself ([`take_fields`]), and `doc` has the shared regions and macros but those it gives itself. A shared
+/// scenario `doc` does not name is none of the family's.
+///
+/// # Errors
+/// A TOML error.
+fn stand_on(doc: &mut toml::Table, base: &str) -> Result<(), String> {
+    let base: toml::Table = toml::from_str(base).map_err(|e| format!("the shared scenarios.toml: {e}"))?;
+    for top in ["regions", "macros"] {
+        let Some(from) = base.get(top).and_then(toml::Value::as_table) else {
+            continue;
+        };
+        let into = doc
+            .entry(top)
+            .or_insert_with(|| toml::Value::Table(toml::Table::new()))
+            .as_table_mut()
+            .ok_or_else(|| format!("{top}: not a table"))?;
+        for (k, v) in from {
+            if !into.contains_key(k) {
+                into.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    let shared = base.get("scenario").and_then(toml::Value::as_table);
+    let mine = doc.get_mut("scenario").and_then(toml::Value::as_table_mut);
+    if let (Some(shared), Some(mine)) = (shared, mine) {
+        for (name, v) in mine {
+            if let (Some(into), Some(from)) = (v.as_table_mut(), shared.get(name).and_then(toml::Value::as_table)) {
+                take_fields(into, from);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Reads the definitions from their texts: `builds.toml`, `scenarios.toml` and, per menu set, `(set, its text)`. A
 /// variant for a menu set or a build (`script-`, `args-` and `log-<menus|build>`, the macro or region
 /// `NAME-<menus|build>`) may be in `scenarios.toml` or in the set's file, under the same `[scenario.X]`, `[macros]` and
-/// `[regions]` names. A set's file holds only variants for that set and its builds, of scenarios `scenarios.toml`
-/// defines; a key both files hold is refused.
+/// `[regions]` names. `shared` is the text of the definitions these stand on (`stand_on`). A set's file holds only
+/// variants for that set and its builds, of scenarios `scenarios.toml` defines; a key both files hold is refused.
 /// A phase of several (`[[scenario.X.phase]]`) keeps its scripts in `scenarios.toml`.
 ///
 /// # Errors
 /// A TOML error, a set's file's key that is not its set's, a key both hold, or the first definition error.
-fn load_dir_texts(builds: &str, scenarios: &str, sets: &[(&str, &str)]) -> Result<Defs, String> {
+fn load_dir_texts(builds: &str, scenarios: &str, shared: Option<&str>, sets: &[(&str, &str)]) -> Result<Defs, String> {
     let builds = load_builds(builds)?;
     let mut doc: toml::Table = toml::from_str(scenarios).map_err(|e| format!("scenarios.toml: {e}"))?;
     for (set, text) in sets {
@@ -387,6 +476,9 @@ fn load_dir_texts(builds: &str, scenarios: &str, sets: &[(&str, &str)]) -> Resul
                 }
             }
         }
+    }
+    if let Some(base) = shared {
+        stand_on(&mut doc, base)?;
     }
     load_scenarios_table(scenarios, doc, builds)
 }
@@ -965,12 +1057,12 @@ mod tests {
         let main = "[regions]\nbox = \"0,0,9,9\"\n[scenario.s]\ntitle = \"t\"\nscript = \"end\"\n";
         let set = "[regions]\nbox-u = \"0,0,5,5\"\n";
         let inline = main.replace("[scenario.s]", "box-u = \"0,0,5,5\"\n[scenario.s]");
-        let one = load_dir_texts(builds, &inline, &[]).unwrap();
-        let two = load_dir_texts(builds, main, &[("u", set)]).unwrap();
+        let one = load_dir_texts(builds, &inline, None, &[]).unwrap();
+        let two = load_dir_texts(builds, main, None, &[("u", set)]).unwrap();
         assert_eq!(one.regions, two.regions);
-        let e = load_dir_texts(builds, main, &[("u", "[regions]\nbox-v = \"0,0,5,5\"\n")]).unwrap_err();
+        let e = load_dir_texts(builds, main, None, &[("u", "[regions]\nbox-v = \"0,0,5,5\"\n")]).unwrap_err();
         assert!(e.contains("the region box-v is not a variant of 'u'"), "{e}");
-        let e = load_dir_texts(builds, &inline, &[("u", set)]).unwrap_err();
+        let e = load_dir_texts(builds, &inline, None, &[("u", set)]).unwrap_err();
         assert!(e.contains("the region box-u is in scenarios.toml too"), "{e}");
     }
 
@@ -1006,8 +1098,8 @@ mod tests {
                       script-b2 = \"key 3\\nend\"\n";
         let main = "[macros]\n[scenario.s]\ntitle = \"t\"\nscript = \"end\"\n";
         let set = "[macros]\nm-u = \"key 1\"\n[scenario.s]\nscript-u = \"key 2\\nend\"\nscript-b2 = \"key 3\\nend\"\n";
-        let one = load_dir_texts(builds, inline, &[]).unwrap();
-        let two = load_dir_texts(builds, main, &[("u", set)]).unwrap();
+        let one = load_dir_texts(builds, inline, None, &[]).unwrap();
+        let two = load_dir_texts(builds, main, None, &[("u", set)]).unwrap();
         assert_eq!(one.scenarios, two.scenarios);
         assert_eq!(one.regions, two.regions);
         assert_eq!(
@@ -1020,8 +1112,8 @@ mod tests {
                       args-u = [\"--net\", \"gprs=1\", \"--sim\", \"none\"]\nargs-b2 = [\"--sim\", \"pin:1234\"]\n";
         let main_args = "[scenario.s]\ntitle = \"t\"\nscript = \"end\"\nargs = [\"--net\", \"gprs=1\"]\n";
         let set_args = "[scenario.s]\nargs-u = [\"--net\", \"gprs=1\", \"--sim\", \"none\"]\nargs-b2 = [\"--sim\", \"pin:1234\"]\n";
-        let one = load_dir_texts(builds, inline_args, &[]).unwrap();
-        let two = load_dir_texts(builds, main_args, &[("u", set_args)]).unwrap();
+        let one = load_dir_texts(builds, inline_args, None, &[]).unwrap();
+        let two = load_dir_texts(builds, main_args, None, &[("u", set_args)]).unwrap();
         assert_eq!(one.scenarios, two.scenarios);
         let ph = &two.scenarios[0].phases[0];
         assert_eq!(args_for(ph, "u", "b2"), ["--sim", "pin:1234"]);
@@ -1029,7 +1121,7 @@ mod tests {
         assert_eq!(args_for(ph, "v", "b3"), ["--net", "gprs=1"]);
         assert_eq!(args_for(ph, "", ""), ["--net", "gprs=1"]);
         let other = "[scenario.s]\nargs-v = [\"--sim\", \"none\"]\n";
-        let e = load_dir_texts(builds, main_args, &[("u", other)]).unwrap_err();
+        let e = load_dir_texts(builds, main_args, None, &[("u", other)]).unwrap_err();
         assert!(e.contains("args-v is not a script, options or log of 'u'"), "{e}");
         // the patterns: a build's, else its menu set's, else the phase's own -- inline or in the set's file alike; each
         // compiled as the phase's are
@@ -1037,8 +1129,8 @@ mod tests {
                       log-u = ['^camera ']\nlog-b2 = []\n";
         let main_log = "[scenario.s]\ntitle = \"t\"\nscript = \"end\"\nlog = ['^dsp-l1: ']\n";
         let set_log = "[scenario.s]\nlog-u = ['^camera ']\nlog-b2 = []\n";
-        let one = load_dir_texts(builds, inline_log, &[]).unwrap();
-        let two = load_dir_texts(builds, main_log, &[("u", set_log)]).unwrap();
+        let one = load_dir_texts(builds, inline_log, None, &[]).unwrap();
+        let two = load_dir_texts(builds, main_log, None, &[("u", set_log)]).unwrap();
         assert_eq!(one.scenarios, two.scenarios);
         let ph = &two.scenarios[0].phases[0];
         assert!(log_for(ph, "u", "b2").is_empty());
@@ -1046,10 +1138,10 @@ mod tests {
         assert_eq!(log_for(ph, "v", "b3"), ["^dsp-l1: "]);
         assert_eq!(log_for(ph, "", ""), ["^dsp-l1: "]);
         let other = "[scenario.s]\nlog-v = ['^x']\n";
-        let e = load_dir_texts(builds, main_log, &[("u", other)]).unwrap_err();
+        let e = load_dir_texts(builds, main_log, None, &[("u", other)]).unwrap_err();
         assert!(e.contains("log-v is not a script, options or log of 'u'"), "{e}");
         let bad = "[scenario.s]\nlog-u = ['(']\n";
-        let e = load_dir_texts(builds, main_log, &[("u", bad)]).unwrap_err();
+        let e = load_dir_texts(builds, main_log, None, &[("u", bad)]).unwrap_err();
         assert!(e.contains("bad log regex '('"), "{e}");
         // a key both hold, the shared script, another set's, a scenario scenarios.toml does not define, a set no
         // build has: refused
@@ -1103,8 +1195,54 @@ script-w = \"end\"
                 "no build of builds.toml has the menus 'w'",
             ),
         ] {
-            let e = load_dir_texts(builds, top, &[(u, text)]).unwrap_err();
+            let e = load_dir_texts(builds, top, None, &[(u, text)]).unwrap_err();
             assert!(e.contains(says), "{e}");
         }
+    }
+
+    #[test]
+    fn the_scenarios_of_a_family_stand_on_the_shared_ones() {
+        let shared = "[regions]\nkeys = \"0,0,1,1\"\nbar = \"0,0,2,2\"\n[macros]\nm = \"key 1\"\n\
+                      [scenario.s]\ntitle = \"t\"\nbuilds = [\"other\"]\nstatus = \"failing\"\nwhy = \"w\"\nlong = true\n\
+                      steps = 7\nargs = [\"--sim\", \"none\"]\nargs-x = []\nlog = ['^a']\nscript = \"end\"\nscript-x = \"key 9\\nend\"\n\
+                      [scenario.p]\ntitle = \"p\"\n[[scenario.p.phase]]\nargs = [\"--nor-out\", \"a\"]\nscript = \"off\"\n\
+                      [[scenario.p.phase]]\nflash = \"a\"\nscript = \"end\"\n\
+                      [scenario.unnamed]\ntitle = \"u\"\nscript = \"end\"\n";
+        let own = "shared = \"../scenarios.toml\"\n[regions]\nkeys = \"0,0,3,3\"\n\
+                   [scenario.s]\nlog = ['^b']\nscript-f = \"use m\\nend\"\n\
+                   [scenario.p]\n[[scenario.p.phase]]\nscript = \"key 2\\noff\"\n[[scenario.p.phase]]\n\
+                   [scenario.own]\ntitle = \"o\"\nscript = \"end\"\n";
+        assert_eq!(shared_of(own).unwrap().as_deref(), Some("../scenarios.toml"));
+        assert_eq!(shared_of(shared).unwrap(), None);
+        assert!(shared_of("shared = 1\n").is_err());
+        let d = load_dir_texts("[f1]\nmenus = \"f\"\n", own, Some(shared), &[]).unwrap();
+        let names: Vec<&str> = d.scenarios.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["s", "p", "own"],
+            "only the scenarios the family names, in its order"
+        );
+        let s = d.scenario("s").unwrap();
+        // what the shared one is, on the family's own builds and with their own standing
+        assert_eq!((s.title.as_str(), s.long, s.phases[0].steps), ("t", true, 7));
+        assert_eq!(
+            (s.builds.as_slice(), s.status),
+            ([String::from("f1")].as_slice(), Status::Passing)
+        );
+        assert_eq!(s.phases[0].args, ["--sim", "none"]);
+        assert_eq!(s.phases[0].log, ["^b"], "the family's own field wins");
+        assert!(s.phases[0].args_by.is_empty(), "no other phone's options");
+        assert_eq!(s.phases[0].scripts.keys().collect::<Vec<_>>(), ["", "f"]);
+        assert_eq!(script_for(&s.phases[0], "f", "f1").unwrap(), "use m\nend");
+        // several phases, each standing on its own
+        let p = &d.scenario("p").unwrap().phases;
+        assert_eq!((p[0].args.len(), p[1].flash.as_str()), (2, "a"));
+        assert_eq!(script_for(&p[0], "f", "f1").unwrap(), "key 2\noff");
+        assert_eq!(script_for(&p[1], "f", "f1").unwrap(), "end");
+        // the regions and macros, the family's own first
+        assert_eq!(
+            expand("use m\nscreen a region={keys} still={bar}", &d.regions, "f", "f1").unwrap(),
+            ["key 1", "screen a region=0,0,3,3 still=0,0,2,2"]
+        );
     }
 }

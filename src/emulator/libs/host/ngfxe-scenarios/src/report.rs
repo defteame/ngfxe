@@ -5,7 +5,8 @@
 //!
 //! What no screen shows is checked on every run: a watchdog starvation, an ASSERT or an unplanned RESET the landmarks
 //! intercept, a boot the power log does not account for, the phase's `log` patterns, the scratch census (touching a UPP
-//! block [`ALLOWED`] does not name fails the run), an abort the CPU took, and the tripwire.
+//! block [`ALLOWED`] does not name fails the run), an abort the CPU took, and the tripwire. A phone on another chip
+//! ([`of_another_chip`]) prints no watchdog line, boot line or scratch census, so its runs are held to the rest.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -38,7 +39,7 @@ pub struct Rules {
     header: Regex,
     row: Regex,
     untouched: Regex,
-    ctsi: Regex,
+    unmasked: Regex,
     /// `restored  … at step N`: where a run from a snapshot started.
     pub restored: Regex,
     /// `snapshot  step N -> PATH (step)`: a `--snapshot-at` point written.
@@ -78,7 +79,7 @@ impl Rules {
                 r"(?m)^\s+(\S+)\s+0x([0-9A-Fa-f]{8})\s+r=(\d+)\s+w=(\d+)\s+offsets 0x([0-9A-Fa-f]+)\.\.0x([0-9A-Fa-f]+)\s+first ([RW]) \+0x([0-9A-Fa-f]+) pc=0x([0-9A-Fa-f]{8})",
             ),
             untouched: r(r"(?m)^\s+untouched: (.*)$"),
-            ctsi: r(r"(?m)^ctsi: unmasked (.*)$"),
+            unmasked: r(r"(?m)^ctsi: unmasked (.*)$"),
             restored: r(r"(?m)^restored\s+\S.* at step (\d+)"),
             snap_point: r(r"(?m)^snapshot\s+step (\d+) -> (.+?) \(step\)"),
         }
@@ -87,6 +88,20 @@ impl Rules {
 
 fn num(s: &str) -> u64 {
     s.parse().unwrap_or(u64::MAX)
+}
+
+/// The catalogue's family of the builds on the UPP, whose runs print the chip's own report.
+const REPORTING_FAMILY: &str = "upp";
+
+/// `build` is on another chip than the UPP: its runs print no watchdog line, no boot line and no scratch census
+/// ([`Parsed::other_chip`]). A build the catalogue does not hold is held to every check.
+#[must_use]
+pub fn of_another_chip(build: &str) -> bool {
+    ngfxe_catalogue::CATALOGUE
+        .families
+        .iter()
+        .find(|f| f.products.iter().flat_map(|p| p.builds.iter()).any(|b| b.id == build))
+        .is_some_and(|f| f.name != REPORTING_FAMILY)
 }
 
 /// One `SCN ok` or `SCN mark` line.
@@ -253,7 +268,7 @@ pub fn judge(name: &str, c: Option<&Census>, allowed: &[(&str, &str)]) -> Vec<St
 /// interrupt), in the line's order; `None` when the line is absent.
 #[must_use]
 pub fn ctsi_census(rules: &Rules, out: &str) -> Option<Vec<(String, bool)>> {
-    let m = rules.ctsi.captures(out)?;
+    let m = rules.unmasked.captures(out)?;
     Some(
         m[1].split_whitespace()
             .map(|t| (t.trim_end_matches(['*', '~']).to_owned(), !t.ends_with('*')))
@@ -300,6 +315,9 @@ pub struct Parsed {
     pub dir: String,
     /// stdout's lines in `run.txt` (the rest is stderr).
     pub stdout_lines: usize,
+    /// The run is a phone's on another chip than the UPP ([`of_another_chip`], set by who knows the build): no
+    /// watchdog line, boot line or scratch census is asked for.
+    pub other_chip: bool,
 }
 
 /// Reads a run's stdout.
@@ -413,6 +431,7 @@ pub fn run_problems(
         }
     }
     match pr.starvations {
+        None if pr.other_chip => {}
         None => why.push(String::from("no watchdog report")),
         Some(0) => {}
         Some(n) => why.push(format!("{n} watchdog starvation(s)")),
@@ -421,7 +440,7 @@ pub fn run_problems(
         why.push(pr.panics.iter().take(3).cloned().collect::<Vec<_>>().join("; "));
     }
     let want = expected_boots(pr, restored);
-    if pr.boots != want {
+    if pr.boots != want && !pr.other_chip {
         why.push(format!(
             "{} boots where the power log accounts for {want} (an unplanned reset?)",
             pr.boots
@@ -435,7 +454,9 @@ pub fn run_problems(
     }
     let both = format!("{out}{err}");
     let c = census(rules, &both);
-    why.extend(judge(label, c.as_ref(), ALLOWED));
+    if c.is_some() || !pr.other_chip {
+        why.extend(judge(label, c.as_ref(), ALLOWED));
+    }
     pr.scratch = c;
     pr.ctsi = ctsi_census(rules, &both);
     if let Some(a) = &pr.aborts {
@@ -523,4 +544,37 @@ pub fn census_summary<'a>(runs: impl IntoIterator<Item = (JobKey, &'a [Parsed])>
             }
         ),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A run that passes and prints none of the UPP's own lines is at fault on a UPP phone and clean on another chip's;
+    /// what any run shows is asked of both. No build of the UPP, and none the catalogue does not hold, is on another.
+    #[test]
+    fn a_run_on_another_chip_owes_none_of_the_upps_lines() {
+        let rules = Rules::new();
+        let problems = |other_chip: bool, out: &str| {
+            let mut pr = parse_run(&rules, out);
+            pr.other_chip = other_chip;
+            run_problems(&rules, "r", out, "", &mut pr, &[], Path::new("W"), false)
+        };
+        let passed = "SCN result PASS step=1 checkpoints=0\n";
+        let held = problems(false, passed);
+        assert!(held.iter().any(|w| w == "no watchdog report"), "{held:?}");
+        assert!(held.iter().any(|w| w.starts_with("0 boots")), "{held:?}");
+        assert_eq!(problems(true, passed), Vec::<String>::new());
+        assert_eq!(problems(true, ""), ["no scenario result"]);
+        let starved = format!("{passed}uem-wdog  armed=yes timeout=32s reloads=4 starvations=2  (strict)\n");
+        assert_eq!(problems(true, &starved), ["2 watchdog starvation(s)"]);
+        let families = ngfxe_catalogue::CATALOGUE.families.iter();
+        let mut builds = families
+            .filter(|f| f.name == REPORTING_FAMILY)
+            .flat_map(|f| f.products.iter())
+            .flat_map(|p| p.builds.iter())
+            .peekable();
+        assert!(builds.peek().is_some() && !builds.any(|b| of_another_chip(b.id)));
+        assert!(!of_another_chip("no-such-build"));
+    }
 }
