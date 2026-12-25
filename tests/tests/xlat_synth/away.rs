@@ -469,11 +469,11 @@ type HookTranslator = Dispatcher<WasmExec<C55x, HookHost>>;
 /// A translator over the browser's executor whose makings go to `hook`, on a channel opened for it, made at a block's
 /// first meeting.
 fn hook_translator(hook: &Rc<RefCell<Hook>>) -> HookTranslator {
-    hook_translator_of(hook, WasmOptions::default())
+    hook_translator_of(hook, WasmOptions::default(), 0)
 }
 
-/// ... with the executor's options `wasm`.
-fn hook_translator_of(hook: &Rc<RefCell<Hook>>, wasm: WasmOptions) -> HookTranslator {
+/// ... with the executor's options `wasm`, a warm start's blocks ahead `every` ticks apart.
+fn hook_translator_of(hook: &Rc<RefCell<Hook>>, wasm: WasmOptions, every: u64) -> HookTranslator {
     let channel = hook.borrow_mut().open(<C55x>::TAG.id);
     let host = HookHost {
         hook: Rc::clone(hook),
@@ -484,6 +484,7 @@ fn hook_translator_of(hook: &Rc<RefCell<Hook>>, wasm: WasmOptions) -> HookTransl
         DispatchOptions {
             hot: 1,
             away: true,
+            warm_every: every,
             ..DispatchOptions::default()
         },
     )
@@ -614,24 +615,28 @@ fn an_entry_never_met_keeps_no_one_asking() {
     assert_eq!(hook.borrow().asked, asked, "and none is asked for");
 }
 
+/// The profile of a warm start's `n` entries the loop of [`loop_case`] never meets.
+fn never_met(n: u32) -> Vec<u8> {
+    use ngfxe_xlat_c55x::cache::{parse_profile, profile_bytes};
+    let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+    let mut cold = Dispatcher::new(Safe::new(), DispatchOptions::default());
+    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut cold, 200).unwrap();
+    let met = parse_profile(&cold.cache.profile_bytes()).expect("a profile");
+    let far = (1..=n).map(|k| {
+        let mut e = met[0].clone();
+        e.pc += 0x100 * k;
+        e
+    });
+    profile_bytes(&far.collect::<Vec<_>>())
+}
+
 /// The browser's executor told to make some of a warm start's blocks ahead ([`WasmOptions::warm_ahead`]): one is handed
 /// off only while fewer than that many blocks are away, the run's own among them, and every entry's turn comes. Told
 /// none, it makes those the run meets.
 #[test]
 fn no_more_of_a_warm_start_is_handed_off_ahead_than_the_executor_says() {
-    use ngfxe_xlat_c55x::cache::{parse_profile, profile_bytes};
     const FAR: usize = 12;
-    let (mut a, mut b, mut ba, mut bb) = loop_case(1);
-    let mut cold = Dispatcher::new(Safe::new(), DispatchOptions::default());
-    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut cold, 200).unwrap();
-    let met = parse_profile(&cold.cache.profile_bytes()).expect("a profile");
-    // entries the run never meets
-    let far = (1..=FAR as u32).map(|k| {
-        let mut e = met[0].clone();
-        e.pc += 0x100 * k;
-        e
-    });
-    let bytes = profile_bytes(&far.collect::<Vec<_>>());
+    let bytes = never_met(FAR as u32);
     for ahead in [0, 1, 2, 5] {
         let hook = Hook::new(true);
         let (mut a, mut b, mut ba, mut bb) = loop_case(1);
@@ -641,6 +646,7 @@ fn no_more_of_a_warm_start_is_handed_off_ahead_than_the_executor_says() {
                 warm_ahead: Some(ahead),
                 ..WasmOptions::default()
             },
+            0,
         );
         assert!(Blocks::<SynthBus>::warm_from(&mut warm, &bytes));
         // no answer comes: the run's own blocks are away
@@ -668,4 +674,45 @@ fn no_more_of_a_warm_start_is_handed_off_ahead_than_the_executor_says() {
             assert_eq!((handed, after), (FAR, Some(ahead as usize)), "{ahead} ahead");
         }
     }
+}
+
+/// A warm start's blocks ahead told to come apart ([`DispatchOptions::warm_every`]): one at a time, at least that much of
+/// the machine's time from one to the next, and every entry's turn comes. A clock set back, as a restored machine's is,
+/// holds none back.
+#[test]
+fn a_warm_start_s_blocks_ahead_come_apart_in_the_machine_s_time() {
+    const FAR: u64 = 12;
+    // over two polls of the offers apart, so that the polls alone don't keep them apart
+    const EVERY: u64 = 50_000;
+    let hook = Hook::new(true);
+    let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+    let options = WasmOptions {
+        warm_ahead: Some(2),
+        ..WasmOptions::default()
+    };
+    let mut warm = hook_translator_of(&hook, options, EVERY);
+    assert!(Blocks::<SynthBus>::warm_from(&mut warm, &never_met(FAR as u32)));
+    // the time before and after each run that handed one off
+    let mut at: Vec<(u64, u64)> = Vec::new();
+    for _ in 0..4_000 {
+        if at.len() == 6 {
+            a.set_local(ngfxe_emu_core::Time(1));
+            b.set_local(ngfxe_emu_core::Time(1));
+            at.push((0, 0));
+        }
+        let (before, handed) = (b.local().0, warm.stats.warm_ahead);
+        hook.borrow_mut().tick();
+        lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut warm, 6).unwrap();
+        match warm.stats.warm_ahead - handed {
+            0 => {}
+            1 => at.push((before, b.local().0)),
+            n => panic!("{n} at once"),
+        }
+    }
+    println!("xlat_synth a warm start's blocks ahead {EVERY} ticks apart: {at:?}");
+    assert_eq!(at.len() as u64, FAR + 1, "every entry's turn, and the clock set back");
+    for (k, w) in at.windows(2).enumerate().filter(|(k, _)| ![5, 6].contains(k)) {
+        assert!(w[1].1 - w[0].0 >= EVERY, "{k}: {w:?}");
+    }
+    assert!(at[7].0 < EVERY, "none held back by the clock set back: {:?}", at[7]);
 }

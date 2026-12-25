@@ -61,6 +61,15 @@ fn dsp_executor(
 #[cfg(target_arch = "wasm32")]
 const AHEAD: u32 = 2;
 
+/// The phone's time from one of them to the next, in master ticks: 256 a second, so that a profile of some thousands is
+/// made over some twenty seconds and not all in the start's busiest ones. The desktop's executor has threads for it: as
+/// they come back.
+const AHEAD_EVERY: u64 = if cfg!(target_arch = "wasm32") {
+    crate::TIME_BASE.master_hz() / 256
+} else {
+    0
+};
+
 /// The browser's executor: the run-time wasm executor, blocks made on the second worker when the worker's script started
 /// one, else in the core's worker.
 #[cfg(target_arch = "wasm32")]
@@ -130,6 +139,7 @@ fn translator<E: Executor<C55x<DspRam>>>(
                 ..FrontOptions::default()
             },
             hot,
+            warm_every: AHEAD_EVERY,
             ..DispatchOptions::default()
         },
     );

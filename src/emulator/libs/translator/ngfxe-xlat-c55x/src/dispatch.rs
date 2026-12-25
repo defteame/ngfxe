@@ -127,6 +127,9 @@ pub struct DispatchOptions {
     /// A warm start's blocks made ahead, after the run's first making, where the executor makes blocks away: at most
     /// this many in flight, so the run's own makings wait behind few; 0: none.
     pub warm_ahead: u32,
+    /// The least of the core's time, in its clock's ticks, from one of those makings to the next, so that a long profile
+    /// is made over seconds of the machine's time and not at once beside its start; 0: as they come back.
+    pub warm_every: u64,
     /// Offers with fewer cycles than this left before the run's limit are refused at once (a chain start costs about
     /// ten interpreted bundles); 0: none.
     pub min_start: u32,
@@ -193,6 +196,7 @@ impl Default for DispatchOptions {
             away: true,
             dump_hot: 0,
             warm_ahead: 32,
+            warm_every: 0,
             min_start: 8,
             relink_closed: true,
             close_trial: false,
@@ -317,9 +321,10 @@ pub struct Dispatcher<E: Executor<C55x<R>>, R: Geometry = Ram64K> {
     /// report.
     warm_profile: Vec<crate::cache::ProfileEntry>,
     /// The next warm-start entry to hand off ahead ([`DispatchOptions::warm_ahead`]), and whether the run has handed
-    /// off a making yet.
+    /// off a making yet; the core's time at the last one ([`DispatchOptions::warm_every`]).
     warm_next: usize,
     warm_go: bool,
+    warm_at: u64,
     /// The cold filter ([`OfferFilter`]): a meeting count or mark per pc, read first by every offer so cold code is
     /// refused at once. Lent to the core's runs ([`ngfxe_cpu_c55x::xlat::Blocks::lend_filter`]); `spare` holds its
     /// place.
@@ -593,6 +598,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             warm_profile: Vec::new(),
             warm_next: 0,
             warm_go: false,
+            warm_at: 0,
             filter,
             spare: Some(Box::default()),
             link_gen: 1,
