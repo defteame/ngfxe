@@ -75,10 +75,11 @@ pub fn check(board: &Board, die: &[u8], profile: &[u8]) -> Result<(), String> {
 }
 
 /// The length of a run of bytes that would be the firmware's own, and the different values it must have to count: the
-/// entries' small numbers and zeros are in every image too.
+/// entries' zeros with a small number or two between them are in every image too. The two phones' profiles share no run
+/// with their dies that has more than three \[C:run\].
 const RUN: usize = 16;
 /// See [`RUN`].
-const VALUES: usize = 9;
+const VALUES: usize = 4;
 
 /// The first run of [`RUN`] bytes with [`VALUES`] different values that `die` has and `profile` too: where it stands in
 /// each.
@@ -221,10 +222,12 @@ mod tests {
         assert_eq!(shared_run(&profile, &die), Some((100, 1000)));
         profile[100] ^= 1;
         assert_eq!(shared_run(&profile, &die), None, "a byte short");
-        // the die has the entries' own small numbers as well
-        let small = [0u8, 0, 0, 7, 0, 0, 0, 8, 0, 0, 0, 9, 0, 0, 0, 10];
-        let with = [&die[..], &small[..]].concat();
-        assert_eq!(shared_run(&small, &with), None);
+        // the die has the entries' own small numbers as well: three different values are none, four are a run
+        for (last, found) in [(8, None), (9, Some((0, die.len())))] {
+            let small = [0u8, 0, 0, 7, 0, 0, 0, 8, 0, 0, 0, 7, 0, 0, 0, last];
+            let with = [&die[..], &small[..]].concat();
+            assert_eq!(shared_run(&small, &with), found, "the last number {last}");
+        }
     }
 
     /// Bytes that are no profile of the firmware are refused, whatever else they are and whatever the board.

@@ -5,9 +5,9 @@
 //! nhl10-v5.53.0` makes them): a loud skip of the phone without it.
 //!
 //! The factory runs its session of the finished die and writes the profile, in its plain form and without a run of the
-//! die's bytes. Then a phone just made from the die starts twice as the apps open one, without the profile and with it,
-//! other than the factory's session did: its questions answered at other times, no text, another caller, who calls
-//! sooner. It holds:
+//! die's bytes; beside a die that has sixteen of its bytes with four different values it is refused. Then a phone just
+//! made from the die starts twice as the apps open one, without the profile and with it, other than the factory's
+//! session did: its questions answered at other times, no text, another caller, who calls sooner. It holds:
 //!
 //! - both end in the same state, byte for byte: a profile says when a block is made, never what the phone does;
 //! - what the call brings that no translator had met is, with the profile, at most a quarter of what it is without.
@@ -116,6 +116,14 @@ fn first_call(die: &[u8], profile: Option<Vec<u8>>) -> Result<(u32, String), Fai
     Ok((new, saved.ok_or_else(|| fail("no snapshot"))?))
 }
 
+/// `die` with sixteen bytes of `profile` that have four different values at its end, far above what the firmware is known
+/// by.
+fn sharing(die: &[u8], profile: &[u8]) -> Option<Vec<u8>> {
+    let values = |run: &[u8]| run.iter().collect::<std::collections::BTreeSet<_>>().len();
+    let run = profile.windows(16).find(|run| values(run) == 4)?;
+    Some([die.get(..die.len() - 16)?, run].concat())
+}
+
 /// The profile of `build`'s image made, and a new phone's first call with it (the module's text).
 fn brings(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     let die = read_image(build)?;
@@ -133,6 +141,11 @@ fn brings(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     c.ok(
         "the profile lies beside the die, in its plain form and without a run of the die's bytes",
         host.read(&profile_path(build)).as_deref() == Some(&made[..]) && profile::check(r.board, &die, &made).is_ok(),
+    )?;
+    let shares = sharing(&die, &made).ok_or_else(|| fail("no sixteen bytes with four different values"))?;
+    c.ok(
+        "a profile with sixteen bytes of the die's, four of them different, is refused",
+        profile::check(r.board, &shares, &made).is_err_and(|e| e.ends_with("are the die's too")),
     )?;
     let (without, state) = first_call(&die, None)?;
     let (with, same) = first_call(&die, Some(made))?;
