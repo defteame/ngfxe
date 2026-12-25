@@ -329,7 +329,7 @@ mod tests {
         );
         assert_eq!(
             ias_value("Device", "DeviceName"),
-            Some(b"\x03\x00\x0angfxe-peer".to_vec())
+            Some(b"\x03\x00\x08ngfxe PC".to_vec())
         );
         assert_eq!(ias_value("IrLPT", "IrDA:IrLMP:LsapSel"), None);
     }

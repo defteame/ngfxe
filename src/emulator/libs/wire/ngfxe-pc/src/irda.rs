@@ -61,8 +61,8 @@ impl fmt::Debug for Options {
     }
 }
 
-/// Our station's name in discovery and in IAS.
-pub const NICKNAME: &str = "ngfxe-peer";
+/// Our station's name in discovery and in IAS: what the PC is called over Bluetooth too.
+pub const NICKNAME: &str = "ngfxe PC";
 
 /// One IrDA station and the stack behind it.
 pub struct Peer {
