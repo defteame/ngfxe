@@ -140,6 +140,11 @@ pub struct NorConfig {
     pub t_erase_small: u64,
     /// Erase-suspend latency: from the command until the die answers as suspended.
     pub t_suspend: u64,
+    /// The AMD set: whether a word may be programmed into another sector while an erase is suspended, after which the
+    /// die is back in the suspended erase, as the parts' sheets have it (`doc:Samsung K8S6415ET(B)B, Rev 1.1, January
+    /// 2006`, p.10 note 10, p.16 and p.17 table 10). `false`, the default: the program takes the erase's place, whose
+    /// rest is dropped (its cells are erased already). A part fact the section does not save.
+    pub suspended_program: bool,
     /// Master ticks per machine tick: an access's [`Time`] divided by this is the die's tick (90 on UPP boards: 2.34
     /// GHz over the 26 MHz system clock). Wiring, not state; 0 is taken as 1.
     pub master_per_tick: u64,
@@ -160,6 +165,7 @@ impl Default for NorConfig {
             t_erase: 0,
             t_erase_small: 0,
             t_suspend: 0,
+            suspended_program: false,
             master_per_tick: 1,
             order: CellOrder::Be,
         }
@@ -316,7 +322,8 @@ pub struct Nor {
     pub buf_left: u16,
     /// A running (not suspended) operation completes here.
     pub busy_until: u64,
-    /// An erase suspend was commanded; it takes effect at `suspend_at`.
+    /// An erase suspend was commanded; it takes effect at `suspend_at`. With a program as the operation, the erase of
+    /// `op_sector_base` waits behind it ([`NorConfig::suspended_program`]).
     pub suspended: bool,
     /// When the suspend takes effect (the part's latency after the command).
     pub suspend_at: u64,
@@ -510,16 +517,25 @@ impl Nor {
     /// Starts an operation: its sector (the last one's when `off` is outside the map), its time, and on Intel the
     /// status register on the bus at once.
     fn start_op(&mut self, op: u32, off: u32, expect: u16, now: u64) {
+        // A program into another sector leaves a suspended erase waiting, its sector and the time it is owed kept.
+        let waits = self.cfg.suspended_program
+            && self.cfg.cmdset == Cmdset::Amd
+            && op == op::PROGRAM
+            && self.op == op::ERASE
+            && self.suspended
+            && !self.in_op_sector(off);
         self.op = op;
         self.op_off = off;
         self.op_expect = expect;
-        self.suspended = false;
-        self.suspend_at = 0;
-        self.erase_left = 0;
         self.op_failed = false;
-        if let Some((base, bytes)) = sector_of(&self.cfg.geom, off) {
-            self.op_sector_base = base;
-            self.op_sector_bytes = bytes;
+        if !waits {
+            self.suspended = false;
+            self.suspend_at = 0;
+            self.erase_left = 0;
+            if let Some((base, bytes)) = sector_of(&self.cfg.geom, off) {
+                self.op_sector_base = base;
+                self.op_sector_bytes = bytes;
+            }
         }
         let mut t = self.cfg.t_program;
         if op == op::ERASE {
@@ -540,12 +556,28 @@ impl Nor {
         }
     }
 
+    /// Whether the operation is a program with a suspended erase waiting behind it.
+    const fn erase_waits(&self) -> bool {
+        self.op == op::PROGRAM && self.suspended
+    }
+
+    /// Ends the operation: the die is idle, or back in the suspended erase that waited behind a program.
+    fn end_op(&mut self) {
+        if self.erase_waits() {
+            self.op = op::ERASE;
+            self.op_off = self.op_sector_base;
+            self.op_expect = 0xFFFF;
+        } else {
+            self.op = op::NONE;
+        }
+    }
+
     /// Retires a finished operation, at the top of every access.
     fn settle(&mut self, now: u64) {
         if self.op == op::NONE || self.op_failed {
             return;
         }
-        if self.suspended {
+        if self.suspended && self.op == op::ERASE {
             // Intel reports a suspend that has taken effect in the status register: SR.7 ready with SR.6
             // erase-suspended, the pair RH-20 tests at RAM 0x0E1E / 0x0E22 [C].
             if self.cfg.cmdset == Cmdset::Intel && now >= self.suspend_at {
@@ -575,9 +607,9 @@ impl Nor {
             self.op_failed = true;
             return;
         }
-        // On success an AMD part returns to read mode by itself.
+        // On success an AMD part returns to read mode by itself, or to the suspended erase.
         self.mode = mode::ARRAY;
-        self.op = op::NONE;
+        self.end_op();
     }
 
     /// A suspend has taken effect.
@@ -639,7 +671,8 @@ impl Nor {
     fn amd_status(&mut self, off: u32, now: u64) -> u16 {
         let mut st = 0u16;
         let erase = self.op == op::ERASE;
-        if erase && self.is_suspended(now) {
+        // the suspended sector in another bank than the one a program works in answers as suspended, too
+        if (erase && self.is_suspended(now)) || (self.erase_waits() && self.other_bank(off)) {
             st |= DQ7;
             if self.dq6 != 0 {
                 st |= DQ6; // held, not toggled
@@ -679,7 +712,7 @@ impl Nor {
         if self.op == op::NONE || self.op_failed {
             return None;
         }
-        if self.suspended {
+        if self.suspended && self.op == op::ERASE {
             return if now < self.suspend_at {
                 Some(self.suspend_at)
             } else {
@@ -713,13 +746,16 @@ impl Nor {
     #[must_use]
     pub fn reads_array(&self, off: u32, now: u64) -> bool {
         if self.other_bank(off) {
+            if self.erase_waits() && self.in_op_sector(off) {
+                return false; // the sector whose erase is suspended
+            }
             return !self.has_bank_modes() || self.mode_at(off) == mode::ARRAY;
         }
         if self.op_failed {
             return false;
         }
         if self.op != op::NONE {
-            if self.suspended {
+            if self.suspended && self.op == op::ERASE {
                 // Erase-suspend read: the other sectors are the array (AMD by itself, Intel once read-array is written).
                 if !self.is_suspended(now) || self.in_op_sector(off) {
                     return false;
@@ -738,16 +774,16 @@ impl Nor {
         let now = self.now_of(a.time);
         self.settle(now);
         let other = self.other_bank(off);
-        if other && !self.has_bank_modes() {
+        let in_op_sector = self.in_op_sector(off);
+        if other && !self.has_bank_modes() && !(self.erase_waits() && in_op_sector) {
             return self.arr_rd16(stores, off);
         }
         let read_mode = self.mode_at(off);
-        let in_op_sector = self.in_op_sector(off);
         if self.cfg.cmdset == Cmdset::Amd {
             if self.op != op::NONE {
                 // Erase-suspend read: sectors other than the suspended one read as the array with no further
                 // command; RH-20 relies on it when it suspends to service an interrupt (RAM 0x09DC..0x09FC).
-                if self.is_suspended(now) && !in_op_sector {
+                if self.op == op::ERASE && self.is_suspended(now) && !in_op_sector {
                     return self.arr_rd16(stores, off);
                 }
                 return self.amd_status(off, now);
@@ -848,9 +884,11 @@ impl Nor {
             self.pending = pend::NONE;
             self.n_reset = self.n_reset.wrapping_add(1);
             if self.op_failed || (self.op != op::NONE && now >= self.busy_until && !self.suspended) {
-                self.op = op::NONE;
+                self.end_op();
                 self.op_failed = false;
-                self.op_sector_bytes = 0;
+                if self.op == op::NONE {
+                    self.op_sector_bytes = 0;
+                }
             }
             return;
         }

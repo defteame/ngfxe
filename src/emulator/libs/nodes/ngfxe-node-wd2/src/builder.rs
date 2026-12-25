@@ -161,6 +161,9 @@ fn nor_config(base: u32, die: &NorDie) -> Result<NorAttachConfig, NodeRefusal> {
             (0x0001, 0x277E) => Some([0x2702, 0x2700]),
             _ => None,
         },
+        // the sheets of the boards' dies let a word be programmed while an erase is suspended [D:doc: Samsung
+        // K8S6415ET(B)B, Rev 1.1, p. 16; S29NS064J, S29NS-J revision A11]
+        suspended_program: true,
         master_per_tick: TPS,
         order: CellOrder::Le,
         ..NorConfig::default()

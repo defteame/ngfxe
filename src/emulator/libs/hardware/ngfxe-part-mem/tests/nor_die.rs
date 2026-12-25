@@ -69,6 +69,7 @@ impl Fx {
             t_erase: 0,
             t_erase_small: 0,
             t_suspend: 0,
+            suspended_program: false,
             master_per_tick: MASTER_PER_TICK,
             order,
         };
@@ -1204,6 +1205,298 @@ fn test_nor_next_edge() {
     f.tick(left - f.ctx.now);
     assert_eq!(f.amd_poll(MAIN_SECTOR, 0xFFFF), 0, "the read at the edge retires it");
     assert_eq!(f.nor.next_edge(f.ctx.now), None);
+}
+
+/// A word programmed into another sector while an erase is suspended: the die answers the program's status, then is back
+/// in the suspended erase, which goes on by its command with the rest of its time (Samsung K8S6415ET(B)B, Rev 1.1, p.16
+/// and table 10). A die without the fact takes the program in the erase's place.
+#[test]
+fn a_word_programmed_in_a_suspended_erase_leaves_the_erase_waiting() {
+    let mut f = Fx::new("nor-suspend-program", Cmdset::Amd, MFR_SAMSUNG, 0x22FA, 0);
+    let mut g = Fx::new("nor-suspend-program-b", Cmdset::Amd, MFR_SAMSUNG, 0x22FA, 0);
+    for d in [&mut f, &mut g] {
+        d.nor.cfg.suspended_program = true;
+        d.nor.cfg.t_program = 50;
+        d.nor.cfg.t_erase = 1000;
+        d.nor.cfg.t_suspend = 20;
+    }
+    let bank = f.nor.cfg.geom.bank_bytes;
+    let (near, far) = (MAIN_SECTOR ^ 0x1_0000, MAIN_SECTOR ^ bank);
+    assert_eq!(near / bank, MAIN_SECTOR / bank, "another sector of the erase's bank");
+    f.amd_erase(MAIN_SECTOR);
+    f.tick(100);
+    f.wr(MAIN_SECTOR, AMD_SUSPEND);
+    f.tick(20); // 880 owed
+    for (k, at) in [near + 0x40, far + 0x40].into_iter().enumerate() {
+        f.amd_unlock(CMD_OFF, AMD_PROGRAM, CMD_OFF + 0x0AAA);
+        f.wr(at, 0x1234);
+        let (s0, s1) = (f.rd(at), f.rd(at));
+        assert_eq!(
+            s0 & (DQ7 | DQ5 | DQ3),
+            DQ7,
+            "the word's DQ7 complemented, no DQ5, no DQ3"
+        );
+        assert_eq!(s0 ^ s1, DQ6, "DQ6 toggles");
+        assert_eq!(f.nor.next_edge(f.ctx.now), Some(f.ctx.now + 50), "the program's end");
+        assert!(!f.nor.reads_array(MAIN_SECTOR, f.ctx.now), "the suspended sector");
+        if k == 1 {
+            // the program works in another bank than the suspended sector's
+            assert_eq!(f.rd(MAIN_SECTOR) & DQ7, DQ7, "it answers as suspended");
+            assert_eq!(f.rd(near + 0x40), 0x1234, "its bank's other sectors answer the array");
+        }
+        // saved with the word half programmed
+        f.tick(25);
+        g.ctx.now = f.ctx.now;
+        state_roundtrip(&mut f, &mut g);
+        f.tick(25);
+        assert_eq!(f.rd(at), 0x1234, "the array again, with no command");
+        assert!(f.nor.op == op::ERASE && f.nor.suspended, "back in the suspended erase");
+        assert_eq!(f.nor.erase_left, 880, "what it was owed");
+        let (s0, s1) = (f.rd(MAIN_SECTOR), f.rd(MAIN_SECTOR));
+        assert_eq!((s0 & DQ7, s0 ^ s1), (DQ7, DQ2), "the suspended sector's status");
+        assert_eq!(f.nor.next_edge(f.ctx.now), None, "only a command moves the die");
+    }
+    // the copy taken in the middle of the second word goes the same way
+    g.tick(25);
+    assert_eq!(g.rd(far + 0x40), 0x1234);
+    for d in [&mut f, &mut g] {
+        d.wr(MAIN_SECTOR, AMD_ERASE_SECTOR); // resume
+        assert_eq!(d.nor.n_resume, 1);
+        d.tick(879);
+        assert_eq!(d.amd_poll(MAIN_SECTOR, 0xFFFF), 0xFF);
+        d.tick(1);
+        assert_eq!(d.amd_poll(MAIN_SECTOR, 0xFFFF), 0);
+        assert_eq!(d.nor.op, op::NONE);
+        assert_eq!(d.rd(MAIN_SECTOR), 0xFFFF);
+    }
+    // without the fact the program ends the erase, and the resume is no command
+    f.nor.cfg.suspended_program = false;
+    f.amd_erase(MAIN_SECTOR);
+    f.tick(100);
+    f.wr(MAIN_SECTOR, AMD_SUSPEND);
+    f.tick(20);
+    f.amd_unlock(CMD_OFF, AMD_PROGRAM, CMD_OFF + 0x0AAA);
+    f.wr(near + 0x42, 0x4321);
+    f.tick(50);
+    assert_eq!(f.rd(near + 0x42), 0x4321);
+    assert_eq!(f.nor.op, op::NONE);
+    let ignored = f.nor.n_ignored_cmd;
+    f.wr(MAIN_SECTOR, AMD_ERASE_SECTOR);
+    assert_eq!(f.nor.n_ignored_cmd, ignored + 1);
+}
+
+/// A reset of the die ends what it was doing and leaves every bank in read mode (Samsung K8S6415ET(B)B, Rev 1.1, p.14):
+/// with an erase at work, with one suspended, and with one that waits behind a word being programmed. Nothing of the
+/// erase is left to resume, and a new one takes its whole time. The part promises nothing of a cut sector's cells; here
+/// they read erased.
+#[test]
+fn a_reset_leaves_no_erase_at_work_or_waiting() {
+    for stage in ["at work", "suspended", "behind a word"] {
+        let mut f = Fx::new("nor-reset-erase", Cmdset::Amd, MFR_SAMSUNG, 0x22FA, 0);
+        f.nor.cfg.suspended_program = true;
+        f.nor.cfg.t_program = 50;
+        f.nor.cfg.t_erase = 1000;
+        f.nor.cfg.t_suspend = 20;
+        let bank = f.nor.cfg.geom.bank_bytes;
+        let banks = f.nor.cfg.geom.total_bytes / bank;
+        let near = MAIN_SECTOR ^ 0x1_0000;
+        for b in 0..banks {
+            let at = (b * bank + near % bank) as usize;
+            f.die_mut()[at..at + 2].copy_from_slice(&0x5AA5u16.to_be_bytes());
+        }
+        f.amd_erase(MAIN_SECTOR);
+        f.tick(100);
+        if stage != "at work" {
+            f.wr(MAIN_SECTOR, AMD_SUSPEND);
+            f.tick(20);
+        }
+        if stage == "behind a word" {
+            f.amd_unlock(CMD_OFF, AMD_PROGRAM, CMD_OFF + 0x0AAA);
+            f.wr(near + 0x40, 0x1234);
+            f.tick(25);
+            assert!(f.nor.op == op::PROGRAM && f.nor.suspended, "the erase waits");
+        }
+        f.nor.reset();
+        assert_eq!(
+            (f.nor.op, f.nor.suspended, f.nor.erase_left),
+            (op::NONE, false, 0),
+            "{stage}"
+        );
+        assert_eq!(f.nor.next_edge(f.ctx.now), None, "{stage}: nothing due");
+        for b in 0..banks {
+            let at = b * bank + near % bank;
+            assert!(f.nor.reads_array(at, f.ctx.now), "{stage}: 0x{at:X}");
+            assert_eq!(f.rd(at), 0x5AA5, "{stage}: 0x{at:X}");
+        }
+        assert_eq!(f.rd(MAIN_SECTOR), 0xFFFF, "{stage}: the cut sector answers its cells");
+        let ignored = f.nor.n_ignored_cmd;
+        f.wr(MAIN_SECTOR, AMD_ERASE_SECTOR);
+        assert_eq!(f.nor.n_ignored_cmd, ignored + 1, "{stage}: nothing to resume");
+        f.tick(2000);
+        f.amd_erase(MAIN_SECTOR);
+        f.tick(999);
+        assert_eq!(f.amd_poll(MAIN_SECTOR, 0xFFFF), 0xFF, "{stage}: a new erase, whole");
+        f.tick(1);
+        assert_eq!(f.amd_poll(MAIN_SECTOR, 0xFFFF), 0, "{stage}");
+        assert_eq!(f.nor.op, op::NONE, "{stage}");
+    }
+}
+
+/// A die without [`NorConfig::suspended_program`], as every family's but WD2's is: an erase, a suspend, a word programmed
+/// into another sector then, and the resume, which finds no erase; after it an erase suspended and resumed with nothing
+/// between. Each answer and each edge is written down here, for both command sets, on a part with banks and on one
+/// without.
+#[test]
+fn a_die_without_the_suspended_program_keeps_its_answers() {
+    /// What the erased sector, a word of its neighbour and a word of another bank answer, read in this order, and the
+    /// die's next edge.
+    type Look = ([u16; 3], Option<u64>);
+    /// The neighbour's word before the program and after it, and the other bank's.
+    const WORDS: [u16; 3] = [0x5A5A, 0x1210, 0x3C3C];
+    const AFTER: Look = ([0xFFFF, WORDS[1], WORDS[2]], None);
+    let amd_banks: &[Look] = &[
+        ([0x0008, 0x0048, WORDS[2]], Some(1000)), // erasing
+        ([0x000C, 0x0048, WORDS[2]], Some(120)),  // the suspend's latency
+        ([0x0080, WORDS[0], WORDS[2]], None),     // suspended
+        ([0x0080, 0x00C0, WORDS[2]], Some(170)),  // the program, in the erase's place
+        AFTER,                                    // its end
+        AFTER,                                    // the resume: no command
+        AFTER,                                    // the time the erase was owed, and more
+        ([0x000C, 0x0048, WORDS[2]], Some(2170)), // the second erase, resumed
+        ([0x0008, 0x0048, WORDS[2]], Some(2170)), // a tick before its end
+        AFTER,
+    ];
+    let amd_one: &[Look] = &[
+        ([0x0008, 0x0048, 0x0008], Some(1000)),
+        ([0x004C, 0x0008, 0x0048], Some(120)),
+        ([0x0080, WORDS[0], WORDS[2]], None),
+        ([0x0080, 0x00C0, 0x0080], Some(170)),
+        AFTER,
+        AFTER,
+        AFTER,
+        ([0x004C, 0x0008, 0x0048], Some(2170)),
+        ([0x0008, 0x0048, 0x0008], Some(2170)),
+        AFTER,
+    ];
+    // the Intel set answers its status until the array is asked for again
+    let intel_banks: &[Look] = &[
+        ([0x0000, 0x0000, WORDS[2]], Some(1000)),
+        ([0x0000, 0x0000, WORDS[2]], Some(120)),
+        ([0x00C0, 0x00C0, WORDS[2]], None),
+        ([0x00C0, WORDS[0], WORDS[2]], None), // the array asked for
+        ([0x0040, 0x0040, WORDS[2]], Some(170)),
+        ([0x0080, 0x0080, WORDS[2]], None),
+        AFTER, // the array asked for
+        AFTER,
+        AFTER,
+        ([0x0000, 0x0000, WORDS[2]], Some(2170)),
+        ([0x0000, 0x0000, WORDS[2]], Some(2170)),
+        ([0x0080, 0x0080, WORDS[2]], None),
+        AFTER, // the array asked for
+    ];
+    let intel_one: &[Look] = &[
+        ([0x0000; 3], Some(1000)),
+        ([0x0000; 3], Some(120)),
+        ([0x00C0; 3], None),
+        ([0x00C0, WORDS[0], WORDS[2]], None),
+        ([0x0040; 3], Some(170)),
+        ([0x0080; 3], None),
+        AFTER,
+        AFTER,
+        AFTER,
+        ([0x0000; 3], Some(2170)),
+        ([0x0000; 3], Some(2170)),
+        ([0x0080; 3], None),
+        AFTER,
+    ];
+    for (name, set, banks, want) in [
+        ("nor-amd-banks", Cmdset::Amd, true, amd_banks),
+        ("nor-amd-one-bank", Cmdset::Amd, false, amd_one),
+        ("nor-intel-banks", Cmdset::Intel, true, intel_banks),
+        ("nor-intel-one-bank", Cmdset::Intel, false, intel_one),
+    ] {
+        let mut f = Fx::new(name, set, MFR_SAMSUNG, 0x22FA, 0);
+        let (near, far) = (
+            (MAIN_SECTOR ^ 0x1_0000) + 0x40,
+            (MAIN_SECTOR ^ f.nor.cfg.geom.bank_bytes) + 0x40,
+        );
+        if !banks {
+            f.nor.cfg.geom.bank_bytes = 0;
+        }
+        f.nor.cfg.t_program = 50;
+        f.nor.cfg.t_erase = 1000;
+        f.nor.cfg.t_suspend = 20;
+        for (at, w) in [(near, WORDS[0]), (far, WORDS[2])] {
+            f.die_mut()[at as usize..at as usize + 2].copy_from_slice(&w.to_be_bytes());
+        }
+        let t0 = f.ctx.now;
+        let mut seen: Vec<Look> = Vec::new();
+        let look = |f: &mut Fx, seen: &mut Vec<Look>| {
+            let words = [MAIN_SECTOR, near, far].map(|at| f.rd(at));
+            seen.push((words, f.nor.next_edge(f.ctx.now).map(|t| t - t0)));
+        };
+        // the array asked for again, which only the Intel set needs
+        let array = |f: &mut Fx, seen: &mut Vec<Look>| {
+            if set == Cmdset::Intel {
+                f.wr(near, INTEL_READ_ARRAY);
+                look(f, seen);
+            }
+        };
+        let erase = |f: &mut Fx| {
+            if set == Cmdset::Amd {
+                f.amd_erase(MAIN_SECTOR);
+            } else {
+                f.wr(MAIN_SECTOR, INTEL_ERASE_SETUP);
+                f.wr(MAIN_SECTOR, INTEL_CONFIRM);
+            }
+        };
+        let (suspend, resume) = if set == Cmdset::Amd {
+            (AMD_SUSPEND, AMD_ERASE_SECTOR)
+        } else {
+            (INTEL_SUSPEND, INTEL_CONFIRM)
+        };
+        erase(&mut f);
+        look(&mut f, &mut seen);
+        f.tick(100);
+        f.wr(MAIN_SECTOR, suspend);
+        look(&mut f, &mut seen);
+        f.tick(20);
+        look(&mut f, &mut seen);
+        array(&mut f, &mut seen);
+        if set == Cmdset::Amd {
+            f.amd_unlock(CMD_OFF, AMD_PROGRAM, CMD_OFF + 0x0AAA);
+        } else {
+            f.wr(near, INTEL_PROGRAM1);
+        }
+        f.wr(near, 0x1234);
+        look(&mut f, &mut seen);
+        f.tick(50);
+        look(&mut f, &mut seen);
+        array(&mut f, &mut seen);
+        f.wr(MAIN_SECTOR, resume);
+        look(&mut f, &mut seen);
+        f.tick(1000);
+        look(&mut f, &mut seen);
+        erase(&mut f);
+        f.tick(100);
+        f.wr(MAIN_SECTOR, suspend);
+        f.tick(20);
+        f.wr(MAIN_SECTOR, resume);
+        look(&mut f, &mut seen);
+        f.tick(879);
+        look(&mut f, &mut seen);
+        f.tick(1);
+        look(&mut f, &mut seen);
+        array(&mut f, &mut seen);
+        assert_eq!(seen, want, "{name}");
+        let n = &f.nor;
+        assert_eq!(
+            (n.n_erase, n.n_program, n.n_suspend, n.n_resume, n.n_ignored_cmd),
+            (2, 1, 2, 1, 1),
+            "{name}: its commands, the first resume not one of them"
+        );
+        assert_eq!((n.t_busy_erase, n.t_busy_program), (2000, 50), "{name}: its busy times");
+    }
 }
 
 /// A die restored half-way through an erase finishes it at the same tick, and holds what the original holds.

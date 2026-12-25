@@ -118,6 +118,7 @@ fn attach_config(row: &Row, with_alias: bool, burst_at_reset: bool) -> NorAttach
             t_erase: T_ERASE,
             t_erase_small: 0,
             t_suspend: 0,
+            suspended_program: false,
             master_per_tick: MASTER_PER_TICK,
             order: CellOrder::Be,
         },
