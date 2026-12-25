@@ -307,6 +307,11 @@ harness = false             # the 7610 starts a blank card in its slot and reads
 required-features = ["wd2"]
 
 [[test]]
+name = "wd2_flash"
+harness = false             # the 7610 and the 6600 erase their drive's blocks and use them again
+required-features = ["wd2"]
+
+[[test]]
 name = "wd2_recorder"
 harness = false             # the 7610's voice recorder records the microphone and plays it back
 required-features = ["wd2"]

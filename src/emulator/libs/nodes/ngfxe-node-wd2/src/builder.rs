@@ -1248,6 +1248,124 @@ mod tests {
         assert_eq!(samsung.nor.device_words, None);
     }
 
+    /// The dies the media drivers keep the user's drive on, by the commands those drivers give \[C:fw: medint.pdd of both
+    /// phones\]: while a sector is erased, a read in another bank answers the array and one in the same bank the status;
+    /// the erase is suspended for a read there, and resumed; a word goes in after it.
+    #[test]
+    fn a_drive_is_read_while_a_sector_of_another_bank_is_erased() {
+        use ngfxe_emu_bus::Stores;
+        use ngfxe_emu_core::{Access, AccessCtx, AccessKind, AddrSpace, Time, Width};
+        use ngfxe_part_mem::nor::Nor;
+        use ngfxe_part_mem::nor::cmd::{DQ3, DQ7};
+        use ngfxe_parts::nor;
+
+        /// The erased sector: the drive's second block.
+        const SECTOR: u32 = 0x0001_0000;
+        /// The unlock cycles' addresses, in the sector's bank.
+        const UNLOCK: (u32, u32) = (0x0AAA, 0x0554);
+
+        // the 7610's C: die, and the 6600's four: their banks, and how far the driver takes a bank to reach
+        for (die, bank, reach) in [
+            (&nor::NOR_WD2_64M, 0x0008_0000, 0x0010_0000),
+            (nor::NOR_4347287.nor.unwrap(), 0x0020_0000, 0x0020_0000),
+        ] {
+            let cfg = nor_config(0, die).unwrap().nor;
+            assert_eq!(cfg.geom.bank_bytes, bank, "{}", die.title);
+            let (erase, latency, word) = (cfg.t_erase, cfg.t_suspend, cfg.t_program);
+            let mut stores = Stores::new();
+            let store = stores.add_zeroed("nor", cfg.geom.total_bytes as usize);
+            let mut n = Nor::new(cfg, &mut stores, store).unwrap();
+            for at in [bank - 2, bank, reach, reach + 0x1234] {
+                stores.bytes_mut(store)[at as usize..at as usize + 2].copy_from_slice(&0x5AA5u16.to_le_bytes());
+            }
+            let mut cx = Ctx::new("a drive's die");
+            let mut now = 0u64;
+            let mut cycle = |n: &mut Nor, stores: &mut Stores, now: u64, off: u32, v: Option<u16>| {
+                let kind = if v.is_some() {
+                    AccessKind::Write
+                } else {
+                    AccessKind::Read
+                };
+                let ac = AccessCtx::harness(Time(now * TPS));
+                let a = Access::new(&ac, AddrSpace::Data, off, Width::W16, kind);
+                match v {
+                    Some(v) => {
+                        n.write(&a, u32::from(v), stores, &mut cx.fx);
+                        0
+                    }
+                    None => n.read(&a, stores, &mut cx.fx) as u16,
+                }
+            };
+            for (off, v) in [
+                (UNLOCK.0, 0xAA),
+                (UNLOCK.1, 0x55),
+                (UNLOCK.0, 0x80),
+                (UNLOCK.0, 0xAA),
+                (UNLOCK.1, 0x55),
+                (SECTOR, 0x30),
+            ] {
+                cycle(&mut n, &mut stores, now, off, Some(v));
+            }
+            let s = cycle(&mut n, &mut stores, now, SECTOR, None);
+            assert_eq!(s & (DQ7 | DQ3), DQ3, "the erase has begun");
+            // read on, the erase running
+            for at in [bank, reach, reach + 0x1234] {
+                assert_eq!(
+                    cycle(&mut n, &mut stores, now, at, None),
+                    0x5AA5,
+                    "{}: 0x{at:X}",
+                    die.title
+                );
+            }
+            assert_eq!(
+                cycle(&mut n, &mut stores, now, bank - 2, None) & DQ7,
+                0,
+                "its own bank: the status"
+            );
+            // suspended for a read in the bank
+            now += erase / 2;
+            cycle(&mut n, &mut stores, now, SECTOR, Some(0xB0));
+            assert_eq!(
+                cycle(&mut n, &mut stores, now, SECTOR, None) & DQ7,
+                0,
+                "within the latency"
+            );
+            now += latency;
+            assert_eq!(cycle(&mut n, &mut stores, now, SECTOR, None) & DQ7, DQ7, "suspended");
+            assert_eq!(cycle(&mut n, &mut stores, now, bank - 2, None), 0x5AA5);
+            now += erase;
+            cycle(&mut n, &mut stores, now, SECTOR, Some(0x30));
+            now += erase / 2 - latency - 1;
+            assert_eq!(
+                cycle(&mut n, &mut stores, now, SECTOR, None) & DQ7,
+                0,
+                "the rest of its time"
+            );
+            now += 1;
+            assert_eq!(cycle(&mut n, &mut stores, now, SECTOR, None), 0xFFFF, "erased");
+            for (off, v) in [
+                (UNLOCK.0, 0xAA),
+                (UNLOCK.1, 0x55),
+                (UNLOCK.0, 0xA0),
+                (SECTOR + 0x20, 0x1234),
+            ] {
+                cycle(&mut n, &mut stores, now, off, Some(v));
+            }
+            assert_eq!(
+                cycle(&mut n, &mut stores, now, SECTOR + 0x20, None) & DQ7,
+                DQ7,
+                "the word's complement"
+            );
+            now += word;
+            assert_eq!(cycle(&mut n, &mut stores, now, SECTOR + 0x20, None), 0x1234);
+        }
+        // the stack's dies: sixteen banks each
+        assert_eq!(
+            nor_config(0, &nor::NOR_WD2_128M).unwrap().nor.geom.bank_bytes,
+            0x0010_0000
+        );
+    }
+
     static SETUP: UemSetup = UemSetup {
         adc: &[],
         charger: ChargerLevels {

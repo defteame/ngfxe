@@ -2440,6 +2440,31 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the wd2 family's own drive, each phone's die started again with the drive used up but for its last blocks: its
+    // flash driver erases blocks and uses them again, and the drive stays whole (needs the die in NGFXE_CACHE, which
+    // features-wd2-factory makes; it skips, and says so, without it)
+    Row::new(
+        "features-wd2-flash",
+        "the wd2 family uses its drive's flash blocks again (wd2_flash)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_flash",
+                "--locked",
+            ],
+            "the wd2 family's drive does not outlive its blocks' reuse: no block erased, an entry or its data written \
+             wrong, the first question not asked, or the run stopped",
+        ),
+    )
+    .of("wd2"),
     // the wd2 family's microphone, the first build's die started again with a tone in the microphone: the voice recorder
     // records it and plays it back (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says
     // so, without it)

@@ -539,12 +539,26 @@ const WD2_MAP_STACK: &str = concat!(
     ") [D]"
 );
 
-/// Why a WD2 die is taken as one bank.
-const WD2_ONE_BANK: &str = concat!(
-    "no datasheet of the die is read (",
-    wd2_manual!("02", "partslist p. 19"),
-    " names the part, not its banks): one bank stands in [S]"
+/// Cites the data sheet of the C: die's part, of its next generation: the fitted part is the A-die, the sheet the
+/// B-die's.
+macro_rules! k8s6415e {
+    ($rest:literal) => {
+        concat!("doc:Samsung K8S6415ET(B)B, Rev 1.1, January 2006, ", $rest)
+    };
+}
+
+/// The banks of the C: die: sixteen of 4 Mbit, which its media driver relies on.
+const WD2_64M_BANKS: &str = concat!(
+    k8s6415e!("p.2 (\"16 Banks (4Mb Partition)\") and p.4, table 2, the B-die's sheet for the A-die fitted [D]; "),
+    wd2_builds!(
+        "(the media driver medint.pdd reads on while a sector is erased, and suspends the erase only for a read in the ",
+        "same 1 MiB, 0x5036CAFC, asked at 0x5036E074: its parts have banks of at most 1 MiB) [C:fw]"
+    )
 );
+
+/// The banks of each die of the stack: sixteen of 8 Mbit.
+const WD2_128M_BANKS: &str = "doc:Samsung K8S2815ET(B)B, Rev 1.2, September 2006, p.3 (\"16 Banks (8Mb Partition)\") and \
+                              p.5: the family's 128 Mbit part, taken for the stack's dies [D]";
 
 /// The 128 Mbit die's sectors: 255 of 64 KiB, then eight of 8 KiB at its top (see [`WD2_MAP_STACK`]).
 const WD2_128M_SECTORS: [NorRegion; 2] = [
@@ -574,17 +588,13 @@ const WD2_64M_SECTORS: [NorRegion; 2] = [
     },
 ];
 
-/// Why the WD2 dies take the family's times.
-const WD2_TIMES: &str = "no datasheet of the dies is read: the typical column of the family's 128 Mbit sheet stands in \
-                         (survey:boards: K8S2815E Rev 1.2 §11.0 and §5.22), as for the other boards' dies [S]";
-
-/// The program and erase times of the WD2 board's NOR dies: no sheet of theirs is read, so the 1.8 V burst family's
-/// 128 Mbit figures ([`TIMING_1V8_BURST_128M`]'s) stand in \[S\].
+/// The program and erase times of the WD2 board's NOR dies: the typical column of the C: die's sheet and its longest
+/// suspend, the same figures as the family's 128 Mbit sheet's ([`TIMING_1V8_BURST_128M`]).
 pub static TIMING_WD2: NorTiming = NorTiming {
-    program_ns: Fact::s(11_500, WD2_TIMES),
-    erase_us: Fact::s(700_000, WD2_TIMES),
-    erase_small_us: Fact::s(200_000, WD2_TIMES),
-    suspend_ns: Fact::s(20_000, WD2_TIMES),
+    program_ns: Fact::d(11_500, k8s6415e!("p.29 (word, typ; max 210 us)")),
+    erase_us: Fact::d(700_000, k8s6415e!("p.29 (32 Kword block, typ; max 14 s)")),
+    erase_small_us: Fact::d(200_000, k8s6415e!("p.29 (4 Kword block, typ; max 4 s)")),
+    suspend_ns: Fact::d(20_000, k8s6415e!("p.16 (\"a maximum of 20 us\" to suspend)")),
 };
 
 /// The geometry of each die of [`NOR_4347173`]'s stack: its size read, top boot by the cellular software's permanent
@@ -599,14 +609,14 @@ pub static GEOM_WD2_128M: NorGeometry = NorGeometry {
             "partslist p. 19: D460 'NOR 128M+128M 1.8/1.8V FBGA44', two dies of 128 Mbit"
         ),
     ),
-    bank_bytes: Fact::s(0, WD2_ONE_BANK),
+    bank_bytes: Fact::d(0x0010_0000, WD2_128M_BANKS),
 };
 
 /// One die of the 2 x 128 Mbit burst NOR stack [`NOR_4347173`]: each answers its own chip select.
 ///
 /// Its ids are 00EC/22F8 \[S\]: Samsung's by the stack's marking, with which the unit's flash timing agrees, and the
 /// family's 128 Mbit A-die's ([`NOR_K8S2815ETA`]'s), a row of the boot code's parts list. Its times are the family's
-/// \[S\].
+/// \[D\].
 pub static NOR_WD2_128M: NorDie = NorDie {
     title: "128 Mbit 1.8 V burst NOR die, multiplexed address and data (one of a stack's two)",
     jedec: Fact::s(
@@ -658,13 +668,14 @@ pub static GEOM_WD2_64M: NorGeometry = NorGeometry {
         0x0080_0000,
         wd2_manual!("02", "partslist p. 19: D462 'FLASH 4MX16 1.8/1.8V FBGA44'"),
     ),
-    bank_bytes: Fact::s(0, WD2_ONE_BANK),
+    bank_bytes: Fact::d(0x0008_0000, WD2_64M_BANKS),
 };
 
 /// The 64 Mbit burst NOR die of [`NOR_4347113`], on chip select 2: the user's C: drive, which no package writes.
 ///
 /// Its ids are 00EC/22FA \[S\]: Samsung's, as the stack's, and the device id the service manuals of boards fitting the
-/// same package quote, a row of the boot code's parts list. Its times are the family's \[S\].
+/// same package quote, a row of the boot code's parts list. Its banks and times are its next generation's, by the data
+/// sheet \[D\].
 pub static NOR_WD2_64M: NorDie = NorDie {
     title: "64 Mbit 1.8 V burst NOR die (4M x 16), multiplexed address and data",
     jedec: Fact::s(
