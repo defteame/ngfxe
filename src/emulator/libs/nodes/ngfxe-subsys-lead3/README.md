@@ -14,6 +14,10 @@ TI's name for the megacell and what serves it on the die.
 - `bus`: the DSP's bus as functions a node calls from its own `C55xBus` (the TIKU node and the test kit's run-ahead
   node use it).
 - `run`: the agent with what a node keeps beside it (a step observer, the translator, the waits' parks, the report).
+- `ahead`: a DSP that runs ahead of its machine in a node of its own, on copies, its accesses recorded for the machine's
+  node to make and compare; `peer` holds it for that node by turns on one thread, on a thread the host lends (`link`)
+  or over a line to a page's second worker (`line`; `wire` packs the records, `pipe` is a line between two threads for
+  the tests); `gain` tells whether it pays.
 - `code`, `routes`, `rx`: the code ranges a processor must drop, the DSP's interrupt routes, and what the receive path
   hears with no network (the noise floor [S]).
 

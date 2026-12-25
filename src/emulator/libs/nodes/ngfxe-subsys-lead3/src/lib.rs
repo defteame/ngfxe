@@ -28,11 +28,20 @@ pub mod agent;
 #[path = "agent_absent.rs"]
 pub mod agent;
 mod agent_types;
+pub mod ahead;
 pub mod bus;
 pub mod code;
 pub mod dma;
 pub mod fabric;
+pub mod gain;
 pub mod instance;
+pub mod line;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod link;
+pub mod peer;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod pipe;
 pub mod routes;
 pub mod run;
 pub mod rx;
+pub mod wire;
