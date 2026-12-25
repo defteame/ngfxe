@@ -10,8 +10,8 @@
 //! |---|---|
 //! | `HW_AudioInt` ([`wiring::UIF_CODEC`]) announces each frame | \[C:fw\] the DSP's vector 4 handler (`0x019EAC`) serves it and acknowledges its bit (`0x01A288`) |
 //! | five words a frame each way | \[C:fw\] the handler reads five of `UIFCTDB` (`0x019F28`) and writes five to `UIFCRDB` (`0x01A27C`); the program names no other register of the interface |
-//! | the MCU starts it: `UIFCRCR` ← `0x3C00` | \[C:fw\] the cellular software's `0x52A29DAC`, the one routine that names the register |
-//! | it is started from reset | \[D\] concluded from the software's own mark, no document: the cellular software keeps a byte that says whether it stopped the interface (`0x800CC638`; the 6600's `0x800C6DC0`), 0 at power-on, and starts it only after it has stopped it (`0x52A2E230`; `0x52A2B078`). A 6600 that an alarm switches on plays the alarm with no write to `UIFCRCR` before it \[C:run\]. The early UPP's is started from reset too (`ngfxe_desc::soc::upp`, `codec_enabled_at_reset`) |
+//! | the MCU writes `UIFCRCR` ← `0x3C00` | \[C:fw\] the cellular software's `0x52A29DAC`, the one routine that names the register, once it has switched the interface's clock off |
+//! | it is taken as started from reset | \[S\] in place of its clock, `CTSIMCUCCSR2` bit 4, which the node latches and does not follow. \[C:fw\] the cellular software sets the bit (`0x52A29DA0`, by `0x52A2E230`; the 6600's `0x52A2B078`) before it powers a converter for a sound or for its check of the accessories, clears it (`0x52A29DAC`) some time after the last sound, and keeps a byte that says whether it is set (`0x800CC638`; the 6600's `0x800C6DC0`), 0 at power-on. \[D\] that the bit is the interface's clock: from that order, and from the GPRS cipher's bit 7, set only while the cipher works (`0x52A7BB7A` to `0x52A7BC1E`). So a phone's first sound needs no write to `UIFCRCR`: a 6600 that an alarm switches on plays the alarm before there is one \[C:run\] |
 //! | it runs while a converter of the power chip is powered | \[S\] the UPP's rule; C:run: as S60's first sound begins, `UIFCRCR` holds `0x3C00` and the power chip's second device `0x3440` at `0x15`, the sound's converter (bit 6) on (`ngfxe_pmic_uem::Uem::codec_control`) |
 //!
 //! The host hears what the DSP writes, whichever output the phone plays it on: the mixer models no routing, as on the
@@ -75,8 +75,8 @@ impl Sound {
         Ok(Sound { codec, mixer, source })
     }
 
-    /// The chip's reset, or its supplies gone, at node tick `now`: the interface started, as it comes out of reset (the
-    /// module's table), and nothing sounding.
+    /// The chip's reset, or its supplies gone, at node tick `now`: the interface taken as started (the module's table),
+    /// and nothing sounding.
     pub(crate) fn reset(&mut self, now: u64) {
         self.codec.reset();
         self.codec.enabled = true;

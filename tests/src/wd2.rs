@@ -871,12 +871,14 @@ pub const DSP_CATCH: [(&str, u64, u64); 2] = [("RHEA..LEAD3MMI", 0, 1), ("DSPDMA
 /// in its second word's high byte, the resource `0xD0` in its low byte, the length 1 \[C: the UPP's Lead3 announces
 /// itself so, `ngfxe-dsp-hle-mdi`'s evidence\].
 pub const DSP_FIRST_D2M: [u16; 4] = [0x1200, 0x7CD0, 0x0001, 0x0400];
-/// The DSP's instructions from its reset to its idle at the kernel's first switch \[C:run: `wd2_boot`\].
-pub const DSP_TO_IDLE: u64 = 499_404;
-/// Its `IDLE`s to then: its first, and one after each of the interrupts it takes \[C:run: `wd2_boot`\].
-pub const DSP_IDLES: u64 = 16;
+/// The DSP's instructions from its reset to its idle at the kernel's first switch \[C:run: `wd2_boot`, behaviour 42\].
+pub const DSP_TO_IDLE: u64 = 500_278;
+/// Its `IDLE`s to then: its first, and one after each of the interrupts it takes \[C:run: `wd2_boot`, behaviour 42\].
+pub const DSP_IDLES: u64 = 17;
 /// The interrupts it takes to then, through the routes its handlers serve: the step the trial's watch counts and the
-/// vector, the frame timing's (10, group 6) and the MCU's mail's (14, the MDI's m2d source) \[C:run: `wd2_boot`\].
+/// vector, the frame timing's (10, group 6), the MCU's mail's (14, the MDI's m2d source) and the codec interface's (4)
+/// \[C:run: `wd2_boot`, behaviour 42\]. The codec's frame comes as the cellular software powers the sound's converter
+/// to check for accessories; it has switched the interface's clock on right before (`ngfxe_node_wd2`'s `codec`).
 pub const DSP_TAKEN: &[(u64, u8)] = &[
     (464_043, 10),
     (471_049, 14),
@@ -892,7 +894,8 @@ pub const DSP_TAKEN: &[(u64, u8)] = &[
     (485_533, 10),
     (486_141, 10),
     (493_147, 14),
-    (494_275, 10),
+    (494_275, 4),
+    (495_009, 10),
 ];
 /// The API RAM, the SoC table's `API` row: its base and size, the MDI's memory in the DSP's order
 /// (`ngfxe_node_wd2::api`).
