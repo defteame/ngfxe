@@ -1337,6 +1337,33 @@ pub(super) static STEPS: &[Row] = &[
         }),
     )
     .on_builds("upp"),
+    // the same for the wd2 family (wd2_internet): each of its phones, the die started again, saves the settings the
+    // operator sends it by itself and opens the canned internet's pages, set as an app starts a new phone: the content
+    // adapted, direct connections on (needs the dies in NGFXE_CACHE; it skips a phone, and says so, without its own).
+    // The other settings are features-wd2-internet-long's
+    Row::new(
+        "features-wd2-internet",
+        "the wd2 family's internet row (each phone's pages as an app starts a new phone) (wd2_internet)",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_internet",
+                "--locked",
+            ],
+            "a phone of the wd2 family no longer opens a page of the internet: the operator's settings did not come or \
+             were not saved, the gateway did not hand the page and its picture over as the content setting says, or \
+             the page is not on the screen",
+        ),
+    )
+    .of("wd2"),
     // the A/B (super::ab): the default tier's, and its long twin with the snapshot plans
     Row::new(
         "parity-ab",
@@ -2289,6 +2316,33 @@ pub(super) static STEPS: &[Row] = &[
              bursts unheard, a block of its own failing its check, or a block the burst coder refused; or its clock \
              does not keep the machine's time while it idles, its MCU does not stop, a key, a text or a call does not \
              wake it, a call it answers does not hold, or a call's far end is not heard",
+        ),
+    )
+    .of("wd2"),
+    // the wd2 family's internet row in its other settings (features-wd2-internet has the first): the content as served,
+    // and direct connections off
+    Row::new(
+        "features-wd2-internet-long",
+        "the wd2 family's internet row in its other settings (wd2_internet, the long trials)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_internet",
+                "--locked",
+                "--",
+                "--ignored",
+            ],
+            "a phone of the wd2 family no longer opens a page of the internet with its content as served or its direct \
+             connections off: the gateway did not hand the pages over as the setting says, or they are not on the \
+             screen",
         ),
     )
     .of("wd2"),

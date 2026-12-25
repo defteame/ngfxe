@@ -67,5 +67,5 @@ pub fn resolve(identity: &FirmwareIdentity<'_>, board: Option<&str>) -> Result<R
 /// catalogue. [`Catalogue::content_caps`] is the same lookup over a catalogue.
 #[must_use]
 pub fn content_caps(designator: &str, version: &str) -> Option<&'static ngfxe_desc::content::ContentCaps> {
-    caps::for_build(designator, ngfxe_desc::SwVersion::parse_major_minor(version)?)
+    caps::for_build(designator, catalogue::version_spelled(version)?)
 }

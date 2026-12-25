@@ -47,6 +47,7 @@ use ngfxe_desc::{
 use ngfxe_parts::{camera, nor, panels, power, ram, rf, rx_tuning, uem, wd2, wireless};
 
 pub mod connectors;
+pub mod content;
 pub mod keypad;
 
 /// A citation of this product's catalog folder at the cell `$cell`.
@@ -771,7 +772,7 @@ pub static V4_0421_4: Build = Build {
         },
     }]),
     variants: &[&RUSSIA],
-    content: None,
+    content: Some(&content::RH51_4_0421_4),
     pins: Some(&PINS_V4_0421_4),
     landmarks: None,
     dsp: None,

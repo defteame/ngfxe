@@ -20,6 +20,7 @@ use ngfxe_parts::{camera, ir, nor, panels, ram, rf, wd2, wireless};
 
 mod build;
 mod connectors;
+mod content;
 mod keypad;
 mod power;
 

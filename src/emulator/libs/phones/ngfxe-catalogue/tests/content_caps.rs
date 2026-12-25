@@ -35,6 +35,28 @@ fn a_build_is_found_by_its_identity_s_spelling() {
     );
 }
 
+/// The wd2 family's two (its feature `wd2`): the form of the operator's settings each takes is known, and no way to put
+/// a file on the phone or to read its own.
+#[cfg(feature = "wd2")]
+#[test]
+fn the_wd2_builds_take_the_operator_s_settings_and_no_files() {
+    use ngfxe_desc::content::SettingsOta;
+    for (designator, version, id) in [
+        ("RH-51", "4.0421.4", "rh51-v4.0421.4"),
+        ("NHL-10", "5.53.0", "nhl10-v5.53.0"),
+    ] {
+        let c = ngfxe_catalogue::content_caps(designator, version)
+            .unwrap_or_else(|| panic!("{designator} {version}: no content caps"));
+        assert_eq!(c.id, id);
+        // the OTA settings format names no HTTP proxy: their browsers would open each site themselves, past the gateway
+        assert_eq!(c.settings_ota.value(), Some(SettingsOta::ClientProvisioning), "{id}");
+        assert!(
+            c.transports.is_empty() && c.routes.is_empty() && c.folders.is_empty(),
+            "{id}"
+        );
+    }
+}
+
 /// The caps serialise (`ngfxe-desc`'s `serde` feature), so a family's caps can be shipped as data: each build's id,
 /// designator, version, routes and limits, each fact with its tag and citation (a survey's, or the build's own record).
 #[test]

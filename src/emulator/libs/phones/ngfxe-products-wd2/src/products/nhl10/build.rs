@@ -81,7 +81,7 @@ pub static V5_53_0: Build = Build {
         },
     }]),
     variants: &[&A3],
-    content: None,
+    content: Some(&super::content::NHL10_5_53_0),
     pins: Some(&PINS),
     landmarks: None,
     dsp: None,

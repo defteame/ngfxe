@@ -187,7 +187,8 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
             .collect(),
         browser_home: content.and_then(|c| c.browser_home.value()),
         send_ways: content.map(send_ways).unwrap_or_default(),
-        files: content.is_some(),
+        // its file systems are not read, whatever its build's description says
+        files: false,
         // every board of the family has the slot (each product's `MMC` in `ngfxe-products-wd2`)
         card_slot: true,
     })

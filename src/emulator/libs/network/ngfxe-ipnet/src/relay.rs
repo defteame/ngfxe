@@ -15,8 +15,10 @@
 //! - **UDP**: a datagram to an outside address opens a flow (the phone's port, the far address and port); datagrams go
 //!   whole each way ([`Ask::Datagram`], [`Answer::Datagram`]).
 //! - **DNS**: the host resolves a name outside the operator's zone ([`crate::inet`]'s `Ask::Lookup`), so the phone
-//!   connects to the site itself. A browser using the operator's proxy or WAP gateway (every settings form here) looks
-//!   up no name.
+//!   connects to the site itself. A browser that uses the operator's proxy or WAP gateway looks up no name. One whose
+//!   access point names neither, or a WAP gateway it does not use, looks the name up and opens the site itself, past
+//!   the gateway and its content rules: a WD2 phone's with the OTA settings format's settings, which name no HTTP proxy
+//!   \[C:run\].
 //! - **Limits**: [`OCTETS_MAX`] each way, [`IDLE_MS`] idle, [`LIFE_MS`] in all; past one the link is reset and closed.
 //!   The host applies the same limits and refusals again.
 //!

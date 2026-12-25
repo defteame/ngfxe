@@ -558,7 +558,7 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 | Calls with voice | works | in and out on the built-in network; a call held for a minute, the far end heard throughout |
 | Text messages | untested | received and sent on the built-in network, outside the gate |
 | Multimedia messages | untested | |
-| The browser and GPRS | untested | pages from the web load on the built-in network, outside the gate |
+| The browser and GPRS | works | the operator's home page and a page from the web, with page conversion on and off, and with direct connections on and off. The operator's settings arrive over the air |
 | Java apps | untested | |
 | Camera | works | the viewfinder shows the built-in test card, and a picture taken keeps it. Its settings change nothing in the picture ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
 | FM radio | not on this phone | |
@@ -595,7 +595,7 @@ The 6600 is still being brought up. The apps offer it marked *Early* only where 
 | Calls with voice | works | in and out on the built-in network; a call held for a minute, the far end heard throughout |
 | Text messages | partial | one received; sending is untested |
 | Multimedia messages | untested | |
-| The browser and GPRS | untested | |
+| The browser and GPRS | works | the operator's home page and a page from the web, with page conversion on and off, and with direct connections on and off. The operator's settings arrive over the air |
 | Java apps | untested | |
 | Camera | untested | the viewfinder runs, and a photo is taken and saved, outside the gate |
 | FM radio | not on this phone | |

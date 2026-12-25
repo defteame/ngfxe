@@ -1224,6 +1224,7 @@ features-tiku-load default tiku
 phone-media default upp
 nor-dump default
 internet default upp
+features-wd2-internet default wd2
 parity-ab default-only
 parity-ab-long long-twin
 replay-trial default upp
@@ -1291,6 +1292,7 @@ lle-ladder long upp
 lle-gprs long upp
 features-wd2-liveness long wd2
 features-wd2-network long wd2
+features-wd2-internet-long long wd2
 features-wd2-alarm long wd2
 features-wd2-card long wd2
 features-wd2-recorder long wd2
@@ -1623,6 +1625,7 @@ parity-tier-ab parity
         // a libtest-mimic target, judged whole: its trials are named at run time
         assert!(covers("ngfxe-tests", "wd2_mcu_boot", None));
         assert!(covers("ngfxe-tests", "wd2_boot", None));
+        assert!(covers("ngfxe-tests", "wd2_internet", None));
         // the long tier's rows run their trials unignored: none asks for ignored tests
         for t in [
             "wd2_liveness",
