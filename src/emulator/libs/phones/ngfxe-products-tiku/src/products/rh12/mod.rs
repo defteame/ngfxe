@@ -311,12 +311,14 @@ static N130_ST: Part = Part {
 
 // --- the nodes ----------------------------------------------------------------------------------------------------------
 
-/// 05.50's A/D scales \[C:fw\]: with no calibration record (none is laid) the firmware takes its own defaults, 2.8283
-/// mV a count and, by channel, an offset and a gain on that: VBAT 2500 mV + 1.0163 x (2.8744 mV a count), VCHAR 5.8 x
+/// The ACP-12's readings, 5,692 mV and 800 mA, by 05.50's A/D scales \[C:fw\]: with no calibration record (none is laid)
+/// the firmware takes its own defaults, 2.8283 mV a count and, by channel, an offset and a gain on that: VCHAR 5.8 x
 /// (16.404 mV a count), ICHAR 0.47 mA a mV (1.3293 mA a count).
-const SCALES: &str = "survey:firmware: 05.50's default calibration (0x74A898: the converter, 28283 / 10000 mV a count; \
-                      0x74A8C0, 0x74A8C8, 0x74A8D0: VBAT 2500 mV and 10163 / 10000, VCHAR 58000 / 10000, ICHAR 4700 / \
-                      10000), taken where its calibration records are absent (0xBEED4), applied at 0xBE9AA";
+const CHARGER: &str = "doc:rh12/system module p. 9 (the ACP-12 among the board's chargers), its plate 5.7 V and 800 mA \
+                       [W], which charges a BL-5C in an hour and a half by Nokia's user guides [W]; survey:firmware: \
+                       05.50's default calibration (0x74A898: the converter, 28283 / 10000 mV a count; 0x74A8C8, \
+                       0x74A8D0: VCHAR 58000 / 10000, ICHAR 4700 / 10000), taken where its calibration records are \
+                       absent (0xBEED4), applied at 0xBE9AA";
 
 /// The board's A/D inputs. BSI (channel 6) is the battery's identification resistor: 75 kOhm for a normal battery; the
 /// service battery's 3.3 kOhm and the test battery's 6.8 kOhm read 0x0021 and 0x0041 \[C: doc:rh12/system module p.
@@ -357,15 +359,14 @@ static UEM_ADC: [AdcReading; 4] = [
 /// its lights.
 static UEM_SETUP: UemSetup = UemSetup {
     adc: &UEM_ADC,
-    // the UEM boards' charger by this phone's scales: 5.82 V and 544 mA, inside the windows 05.50's charger
-    // identification takes, 5250..9550 mV (0x9DE80) and 170..930 mA (0x9DEB4)
+    // inside the windows 05.50's charger identification takes, 5250..9550 mV (0x9DE80) and 170..930 mA (0x9DEB4)
     charger: ChargerLevels {
-        vchar_in: Fact::d(0x0163, SCALES),
+        vchar_in: Fact::d(0x015B, CHARGER),
         vchar_out: Fact::d(
             0x0002,
             "survey:boards (the UEM family's boards: the input with no charger)",
         ),
-        ichar_on: Fact::s(0x0199, SCALES),
+        ichar_on: Fact::d(0x025A, CHARGER),
         ichar_off: Fact::d(
             0x0004,
             "survey:boards (the UEM family's boards: the charge switch open)",
