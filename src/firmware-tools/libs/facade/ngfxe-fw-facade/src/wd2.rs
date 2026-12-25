@@ -414,7 +414,7 @@ pub fn extension(v: &FlashFile) -> Result<Option<Extension>, Error> {
 pub struct VariantFacts {
     /// Its id, as its `lang.txt` states it (`26`).
     pub id: Option<String>,
-    /// Its languages: its resources' `.rNN` suffixes, Symbian's `TLanguage` codes, ascending
+    /// Its languages: the `.rNN` suffixes of the resources its tree names, Symbian's `TLanguage` codes, ascending
     /// ([`ngfxe_fmt_symbian::resource_language`]).
     pub languages: Vec<u16>,
 }

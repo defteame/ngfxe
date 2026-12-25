@@ -280,7 +280,8 @@ pub struct Summary {
     pub stop: Option<String>,
     /// The version files' text (`sw.txt`, `model.txt`, `lang.txt`), when present and readable.
     pub versions: Vec<(String, String)>,
-    /// The languages of the resource files whose bytes lie in the image ([`resource_language`]), ascending.
+    /// The languages of its resource files ([`resource_language`]), ascending: of an extension ROM every file its tree
+    /// names, of any other image those whose bytes lie in it.
     pub languages: Vec<u16>,
 }
 
@@ -327,11 +328,14 @@ pub fn resource_language(name: &str) -> Option<u16> {
     digits.parse().ok()
 }
 
-/// The languages of `items`' resource files whose bytes lie in the image, ascending.
-fn languages(items: &[Item]) -> Vec<u16> {
+/// The languages of the resource files of `items`, a `kind` image's, ascending. An extension ROM's tree names the core's
+/// files too, and the phone finds them there: the 6600's packs have their English resources in the core alone
+/// \[C:fw\]. Of any other image the files whose bytes lie in it.
+fn languages(items: &[Item], kind: ImageKind) -> Vec<u16> {
+    let of_core = matches!(kind, ImageKind::ExtRom(_));
     let mut out: Vec<u16> = items
         .iter()
-        .filter(|i| !i.dir && i.place != Place::Outside)
+        .filter(|i| !i.dir && (of_core || i.place != Place::Outside))
         .filter_map(|i| resource_language(&i.path))
         .collect();
     out.sort_unstable();
@@ -465,7 +469,7 @@ pub fn summarise(bytes: &[u8]) -> Option<Summary> {
         readable: items.iter().filter(|i| !i.dir && i.place != Place::Outside).count(),
         stop,
         versions: versions(&items, bytes),
-        languages: languages(&items),
+        languages: languages(&items, kind),
     })
 }
 

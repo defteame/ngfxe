@@ -292,6 +292,18 @@ fn an_extension_rom_inside_a_flash_space_is_claimed_there() {
     assert_eq!(s.kind, ImageKind::ExtRom(Kernel::Eka1));
     assert_eq!(s.versions, [("lang.txt".to_owned(), "26".to_owned())]);
     assert_eq!(s.languages, [1, 157]);
+    // a resource the tree names in the core, below the extension (the 6600's English), is one of its languages too
+    let name: Vec<u8> = "A.r01".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let at = ext.windows(name.len()).position(|w| w == name).unwrap() - 6;
+    let mut in_core = ext.clone();
+    in_core[at..at + 4].copy_from_slice(&PLACED_BASE.to_le_bytes());
+    let t = summarise(&in_core).unwrap();
+    assert_eq!(
+        (t.readable, t.files),
+        (s.readable - 1, s.files),
+        "its bytes are not in the extension"
+    );
+    assert_eq!(t.languages, [1, 157]);
     for (name, lang) in [
         ("A.r01", Some(1)),
         ("Z/b.R157", Some(157)),

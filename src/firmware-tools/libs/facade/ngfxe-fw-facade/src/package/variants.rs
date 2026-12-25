@@ -24,8 +24,8 @@
 //!   variant by the variant's whole file name (`[ProductInfo] PpmId`; the type file's `PPMFile=?`, its `ImageFile`
 //!   empty), and there is no content pack (the type file names no `ContentFile`) \[C:fw: the RH-51 packages' INI
 //!   files\]. The variant is no language pack but an EKA1 extension ROM ([`crate::wd2`]): its id is its `lang.txt`'s
-//!   ([`PackageVariant::pack_id`]), its languages its resources' `.rNN` suffixes (Symbian's `TLanguage` codes, named by
-//!   their number), and it has no letter. Such an entry is complete when the package holds its core and its variant
+//!   ([`PackageVariant::pack_id`]), its languages its resources' `.rNN` suffixes (Symbian's `TLanguage` codes, a language's
+//!   name here its number), and it has no letter. Such an entry is complete when the package holds its core and its variant
 //!   reads as an extension ROM, with no content named. One package may hold several cores, each under its own codes
 //!   ([`main_images`]).
 //!
@@ -43,6 +43,7 @@ use ngfxe_fmt_phoenix::FlashContent;
 use ngfxe_fmt_ppm::fman;
 use ngfxe_fmt_ppm::model::Ppm;
 use ngfxe_fw_core::{Error, Limits, NodeId, OpCtx};
+use ngfxe_fw_kb::languages::pack_language;
 use ngfxe_fw_proto::identify::LanguageFacts;
 
 use super::{WithoutTypeFile, beside, bytes, last_segment, top_level};
@@ -207,14 +208,17 @@ fn data_cipher(s: &Session, files: &Files, name: &str, limits: &Limits) -> Optio
     checksum_closes(&d.report).then(|| d.data_cipher()).flatten()
 }
 
-/// A language as a WD2 variant's resources name it: its `TLanguage` code, two digits at least (`01`, `157`).
+/// A language as a WD2 variant's resources name it: its `TLanguage` code, two digits at least (`01`, `157`), with the
+/// kb's names for it.
 fn symbian_language(code: u16) -> LanguageFacts {
+    let name = format!("{code:02}");
+    let row = pack_language(&name);
     LanguageFacts {
-        name: format!("{code:02}"),
         id: u32::from(code),
-        tag: None,
-        english: None,
-        own: None,
+        tag: row.map(|r| r.tag.to_owned()),
+        english: row.map(|r| r.english.to_owned()),
+        own: row.map(|r| r.own.to_owned()),
+        name,
     }
 }
 

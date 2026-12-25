@@ -7,9 +7,12 @@
 //!   lays, and a SHA-256 of the listing, so no group or file name is in git), every entry complete. A package without a
 //!   product-type file has the row `no-type-file` (the 3220's 06.22 package, whose type file is in no member
 //!   \[C:run\]). An early package's table (one laid without a content, the 8310's first) is read in its product's own
-//!   folder, as the factory reads it;
+//!   folder, as the factory reads it. Of a build of two installers (the 6600's) both are read, the second one's entries
+//!   after the first one's, as the apps list them;
 //! - the names table (`ngfxe-fw-kb`'s `languages`) against every language pack in those packages and the corpus. A pack
 //!   its build keeps enciphered is read with the build's main image, through the table of variants.
+//!
+//! A trial's name has its build's family, by which the gate runs the families behind a feature of their own.
 //!
 //! `NGFXE_TRIAL_RECORD`: a directory to re-record the golden into.
 
@@ -17,7 +20,7 @@ use std::collections::{BTreeSet, VecDeque};
 
 use ngfxe_bytes::Memory;
 use ngfxe_catalogue::CATALOGUE;
-use ngfxe_desc::ImageRole;
+use ngfxe_desc::{FilePin, ImageRole};
 use ngfxe_digest::sha256_hex;
 use ngfxe_fmt_phoenix::FlashContent;
 use ngfxe_fmt_ppm::model::{Ppm, magic};
@@ -188,8 +191,22 @@ fn golden_row(build: &str) -> Option<&'static str> {
         .find(|l| l.split('\t').next() == Some(build))
 }
 
-/// One registered build's package: its variants against the golden, its packs against the table.
-fn package_trial(build: &'static str, rel: &str, c: &mut Checks) -> Result<(), Failed> {
+/// The package `pin` at `rel` in the library, held to its pin, and its file name.
+fn pinned(fw: &Corpus, build: &str, pin: &FilePin, rel: &str, c: &mut Checks) -> Result<(Vec<u8>, String), Failed> {
+    let bytes = fw.read(rel).map_err(fail)?;
+    let what = |x: &str| format!("{build}: {}: {x}", pin.name);
+    c.eq(&what("its size"), bytes.len() as u64, pin.digest.size)?;
+    c.eq(
+        &what("its SHA-256"),
+        sha256_hex(&bytes).to_string(),
+        pin.digest.sha256.to_owned(),
+    )?;
+    Ok((bytes, rel.rsplit('/').next().unwrap_or(rel).to_owned()))
+}
+
+/// One registered build's package (`rel`, and `second`: its variants' own, where it has one): its variants against the
+/// golden, its packs against the table.
+fn package_trial(build: &'static str, rel: &str, second: Option<&str>, c: &mut Checks) -> Result<(), Failed> {
     let (product, b) = CATALOGUE
         .build(build)
         .ok_or_else(|| fail(format!("{build}: not registered")))?;
@@ -197,18 +214,11 @@ fn package_trial(build: &'static str, rel: &str, c: &mut Checks) -> Result<(), F
     let fw = Corpus::open(Root::Firmwares)
         .map_err(fail)?
         .ok_or_else(|| fail("the firmware library vanished"))?;
-    let bytes = fw.read(rel).map_err(fail)?;
-    c.eq(
-        &format!("{build}: the package's size"),
-        bytes.len() as u64,
-        pins.package.digest.size,
-    )?;
-    c.eq(
-        &format!("{build}: the package's SHA-256"),
-        sha256_hex(&bytes).to_string(),
-        pins.package.digest.sha256.to_owned(),
-    )?;
-    let name = rel.rsplit('/').next().unwrap_or(rel).to_owned();
+    let (bytes, name) = pinned(&fw, build, &pins.package, rel, c)?;
+    let second = match (&pins.variant_package, second) {
+        (Some(pin), Some(rel)) => Some(pinned(&fw, build, pin, rel, c)?),
+        _ => None,
+    };
 
     // the variants
     let s = Session::new(Config::default(), HostServices::default()).map_err(fail)?;
@@ -227,13 +237,32 @@ fn package_trial(build: &'static str, rel: &str, c: &mut Checks) -> Result<(), F
     };
     // the packs the table reads, with their build's main image where they are enciphered
     let mut packs: Vec<(String, Languages)> = Vec::new();
-    let row = match package::variants(&s, at.unwrap_or(root), product.designator, &ctx) {
+    let table = package::variants(&s, at.unwrap_or(root), product.designator, &ctx).and_then(|mut v| {
+        let own = v.len();
+        if let Some((bytes, name)) = &second {
+            let beside = s.open_source(Memory::source(bytes.clone()), name, &ctx)?;
+            let member = pins.member(ImageRole::Ppm).ok_or(Error::NotFound)?;
+            let at = at.unwrap_or(root);
+            v.extend(package::variants_beside(
+                &s,
+                beside,
+                member,
+                at,
+                product.designator,
+                &ctx,
+            )?);
+        }
+        Ok((v, own))
+    });
+    let row = match table {
         Err(Error::NotFound) => format!("{build}\tno-type-file\t-\t-\t-\t-\t-\t-"),
         Err(e) => return Err(fail(format!("{build}: {e}"))),
-        Ok(v) => {
-            packs.extend(v.iter().map(|e| {
+        Ok((v, own)) => {
+            packs.extend(v.iter().enumerate().map(|(i, e)| {
+                // the installer whose table the variant is of
+                let of = second.as_ref().filter(|_| i >= own).map_or(&name, |(_, n)| n);
                 let languages = e.languages.iter().map(|l| (l.name.clone(), l.id)).collect();
-                (format!("{name}!{}", e.ppm.as_deref().unwrap_or("-")), languages)
+                (format!("{of}!{}", e.ppm.as_deref().unwrap_or("-")), languages)
             }));
             let member = |role: ImageRole| pins.members.iter().find(|(r, _)| *r == role).map(|(_, m)| *m);
             let same = |a: &Option<String>, b: Option<&str>| match (a.as_deref(), b) {
@@ -289,6 +318,7 @@ fn package_trial(build: &'static str, rel: &str, c: &mut Checks) -> Result<(), F
 
     // its packs' languages
     packs.extend(packs_of(bytes, &name));
+    packs.extend(second.into_iter().flat_map(|(bytes, name)| packs_of(bytes, &name)));
     names_held(c, build, &packs)
 }
 
@@ -325,26 +355,28 @@ fn main() {
     let mut trials = Vec::new();
     let on_library = ngfxe_tests::library::on_library;
     let index = ngfxe_tests::library::held();
-    for (_, b) in CATALOGUE.builds() {
-        let Some(pins) = b.pins else { continue };
-        let name = format!("package variants: {} ({})", b.id, pins.package.name);
-        let rel = index
-            .as_ref()
-            .ok()
-            .and_then(|i| i.locate(pins.package.digest.sha256))
-            .map(|e| e.path.clone());
-        let t = match rel {
-            Some(rel) => {
-                let build = b.id;
-                let r2 = rel.clone();
-                trial::root_trial(&name, Root::Firmwares, &[rel.as_str()], move |_, c| {
-                    package_trial(build, &r2, c)
+    for t in ngfxe_tests::builds() {
+        let Some(pins) = t.build.pins else { continue };
+        let name = format!("package variants, {}: {} ({})", t.family, t.id, pins.package.name);
+        // the package, and the variants' own where the build has one: both, or neither
+        let rels: Option<Vec<String>> = index.as_ref().ok().and_then(|i| {
+            pins.packages()
+                .map(|p| i.locate(p.digest.sha256).map(|e| e.path.clone()))
+                .collect()
+        });
+        let trial = match rels {
+            Some(rels) => {
+                let build = t.id;
+                let needs: Vec<&str> = rels.iter().map(String::as_str).collect();
+                trial::root_trial(&name, Root::Firmwares, &needs, {
+                    let rels = rels.clone();
+                    move |_, c| package_trial(build, &rels[0], rels.get(1).map(String::as_str), c)
                 })
             }
             None if index.is_ok() => trial::absent(&name, "the library index lacks the package"),
             None => Trial::test(name.clone(), || Ok(())),
         };
-        trials.push(on_library(&name, t));
+        trials.push(on_library(&name, trial));
     }
     trials.push(trial::root_trial(
         "package variants: the corpus's language packs are named by the table",

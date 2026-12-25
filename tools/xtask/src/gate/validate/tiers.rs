@@ -1212,6 +1212,8 @@ features-tiku-radio default tiku
 features-wd2-alone default wd2
 features-wd2-factory default wd2
 features-wd2-identify default wd2
+features-tiku-variants default tiku
+features-wd2-variants default wd2
 features-wd2-mcu-boot default wd2
 features-wd2-boot default wd2
 fw-wd2-trials default

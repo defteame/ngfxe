@@ -35,7 +35,7 @@ use crate::bb5::{ASICS, DEVICE_TYPES};
 use crate::census;
 use crate::ciphers::{CIPHER_PROFILES, KeySource, Oracle, ProfileStatus, RegionRole};
 use crate::designator::GRAMMARS;
-use crate::languages::{PACK_LANGUAGES, S30_PACK_LANGUAGES};
+use crate::languages::{PACK_LANGUAGES, S30_PACK_LANGUAGES, SYMBIAN_LANGUAGES};
 use crate::nfp::{KEY_LEN, KEY_SHA256};
 use crate::products::{OutOfScope, PRODUCTS, Scope};
 use crate::tokens::{C2, C3, CONTAINERS, E7, E8, Payload, WIDE_TOKENS};
@@ -265,6 +265,15 @@ pub(crate) fn digest() -> [u8; 32] {
     });
     // the Series 30 packs' own numbers
     c.table("s30_pack_languages", S30_PACK_LANGUAGES, |c, l| {
+        c.str(l.name);
+        c.u32(l.id);
+        c.str(l.tag);
+        c.str(l.english);
+        c.str(l.own);
+        c.str(l.src);
+    });
+    // the Symbian packs' numbers
+    c.table("symbian_languages", SYMBIAN_LANGUAGES, |c, l| {
         c.str(l.name);
         c.u32(l.id);
         c.str(l.tag);

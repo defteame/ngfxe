@@ -20,6 +20,9 @@
 //!   their own: [`S30_PACK_LANGUAGES`] holds those numbers, and the names the main table lacks \[C:fw\]. Every other
 //!   name of theirs has the main table's number.
 //!
+//! - The Symbian phones' packs (the 7610's, the 6600's) name no language: they number it, Symbian's `TLanguage`
+//!   ([`SYMBIAN_LANGUAGES`]).
+//!
 //! The trial `tests/tests/package_variants.rs` reads every language pack of the registered builds' packages and of the
 //! corpus, and fails on a name not here or an id other than its row's (in either numbering). The tools show a name the table lacks by its
 //! pack name alone.
@@ -210,6 +213,113 @@ pub const S30_PACK_LANGUAGES: &[PackLanguage] = &[
     PackLanguage { name: "ZU00", id: 0x2C, tag: "zu", english: "Zulu", own: "IsiZulu", src: S30 },
 ];
 
+/// The Symbian packs' numbers: from the header, the names [D].
+const SYMBIAN: &str =
+    "[R: the S60 2.1 SDK's E32STD.H (1994-2003), TLanguage: the number and its language]; the tag and both names [D]";
+
+/// The Symbian phones' packs (the 7610's, the 6600's) name no language: their resource files' suffixes number it
+/// (`.r01`), Symbian's `TLanguage`. A row's name is that number as the suffix spells it. Every number of the header of
+/// these phones' own SDK, but its test, other, none and reserved ones. A later phone's numbers (`157`) are not here.
+#[rustfmt::skip]
+pub const SYMBIAN_LANGUAGES: &[PackLanguage] = &[
+    PackLanguage { name: "01", id: 1, tag: "en", english: "English", own: "English", src: SYMBIAN },
+    PackLanguage { name: "02", id: 2, tag: "fr", english: "French", own: "Français", src: SYMBIAN },
+    PackLanguage { name: "03", id: 3, tag: "de", english: "German", own: "Deutsch", src: SYMBIAN },
+    PackLanguage { name: "04", id: 4, tag: "es", english: "Spanish", own: "Español", src: SYMBIAN },
+    PackLanguage { name: "05", id: 5, tag: "it", english: "Italian", own: "Italiano", src: SYMBIAN },
+    PackLanguage { name: "06", id: 6, tag: "sv", english: "Swedish", own: "Svenska", src: SYMBIAN },
+    PackLanguage { name: "07", id: 7, tag: "da", english: "Danish", own: "Dansk", src: SYMBIAN },
+    PackLanguage { name: "08", id: 8, tag: "no", english: "Norwegian", own: "Norsk", src: SYMBIAN },
+    PackLanguage { name: "09", id: 9, tag: "fi", english: "Finnish", own: "Suomi", src: SYMBIAN },
+    PackLanguage { name: "10", id: 10, tag: "en-US", english: "English (US)", own: "English", src: SYMBIAN },
+    PackLanguage { name: "11", id: 11, tag: "fr-CH", english: "French (Switzerland)", own: "Français", src: SYMBIAN },
+    PackLanguage { name: "12", id: 12, tag: "de-CH", english: "German (Switzerland)", own: "Deutsch", src: SYMBIAN },
+    PackLanguage { name: "13", id: 13, tag: "pt", english: "Portuguese", own: "Português", src: SYMBIAN },
+    PackLanguage { name: "14", id: 14, tag: "tr", english: "Turkish", own: "Türkçe", src: SYMBIAN },
+    PackLanguage { name: "15", id: 15, tag: "is", english: "Icelandic", own: "Íslenska", src: SYMBIAN },
+    PackLanguage { name: "16", id: 16, tag: "ru", english: "Russian", own: "Русский", src: SYMBIAN },
+    PackLanguage { name: "17", id: 17, tag: "hu", english: "Hungarian", own: "Magyar", src: SYMBIAN },
+    PackLanguage { name: "18", id: 18, tag: "nl", english: "Dutch", own: "Nederlands", src: SYMBIAN },
+    PackLanguage { name: "19", id: 19, tag: "nl-BE", english: "Dutch (Belgium)", own: "Nederlands", src: SYMBIAN },
+    PackLanguage { name: "20", id: 20, tag: "en-AU", english: "English (Australia)", own: "English", src: SYMBIAN },
+    PackLanguage { name: "21", id: 21, tag: "fr-BE", english: "French (Belgium)", own: "Français", src: SYMBIAN },
+    PackLanguage { name: "22", id: 22, tag: "de-AT", english: "German (Austria)", own: "Deutsch", src: SYMBIAN },
+    PackLanguage { name: "23", id: 23, tag: "en-NZ", english: "English (New Zealand)", own: "English", src: SYMBIAN },
+    PackLanguage { name: "24", id: 24, tag: "fr-001", english: "French (International)", own: "Français", src: SYMBIAN },
+    PackLanguage { name: "25", id: 25, tag: "cs", english: "Czech", own: "Čeština", src: SYMBIAN },
+    PackLanguage { name: "26", id: 26, tag: "sk", english: "Slovak", own: "Slovenčina", src: SYMBIAN },
+    PackLanguage { name: "27", id: 27, tag: "pl", english: "Polish", own: "Polski", src: SYMBIAN },
+    PackLanguage { name: "28", id: 28, tag: "sl", english: "Slovenian", own: "Slovenščina", src: SYMBIAN },
+    PackLanguage { name: "29", id: 29, tag: "zh-Hant", english: "Chinese (Traditional)", own: "繁體中文", src: SYMBIAN },
+    PackLanguage { name: "30", id: 30, tag: "zh-Hant-HK", english: "Chinese (Traditional, Hong Kong)", own: "繁體中文", src: SYMBIAN },
+    PackLanguage { name: "31", id: 31, tag: "zh-Hans", english: "Chinese (Simplified)", own: "简体中文", src: SYMBIAN },
+    PackLanguage { name: "32", id: 32, tag: "ja", english: "Japanese", own: "日本語", src: SYMBIAN },
+    PackLanguage { name: "33", id: 33, tag: "th", english: "Thai", own: "ภาษาไทย", src: SYMBIAN },
+    PackLanguage { name: "34", id: 34, tag: "af", english: "Afrikaans", own: "Afrikaans", src: SYMBIAN },
+    PackLanguage { name: "35", id: 35, tag: "sq", english: "Albanian", own: "Shqip", src: SYMBIAN },
+    PackLanguage { name: "36", id: 36, tag: "am", english: "Amharic", own: "አማርኛ", src: SYMBIAN },
+    PackLanguage { name: "37", id: 37, tag: "ar", english: "Arabic", own: "العربية", src: SYMBIAN },
+    PackLanguage { name: "38", id: 38, tag: "hy", english: "Armenian", own: "Հայերեն", src: SYMBIAN },
+    PackLanguage { name: "39", id: 39, tag: "tl", english: "Tagalog", own: "Pilipino", src: SYMBIAN },
+    PackLanguage { name: "40", id: 40, tag: "be", english: "Belarusian", own: "Беларуская", src: SYMBIAN },
+    PackLanguage { name: "41", id: 41, tag: "bn", english: "Bengali", own: "বাংলা", src: SYMBIAN },
+    PackLanguage { name: "42", id: 42, tag: "bg", english: "Bulgarian", own: "Български", src: SYMBIAN },
+    PackLanguage { name: "43", id: 43, tag: "my", english: "Burmese", own: "မြန်မာ", src: SYMBIAN },
+    PackLanguage { name: "44", id: 44, tag: "ca", english: "Catalan", own: "Català", src: SYMBIAN },
+    PackLanguage { name: "45", id: 45, tag: "hr", english: "Croatian", own: "Hrvatski", src: SYMBIAN },
+    PackLanguage { name: "46", id: 46, tag: "en-CA", english: "English (Canada)", own: "English", src: SYMBIAN },
+    PackLanguage { name: "47", id: 47, tag: "en-001", english: "English (International)", own: "English", src: SYMBIAN },
+    PackLanguage { name: "48", id: 48, tag: "en-ZA", english: "English (South Africa)", own: "English", src: SYMBIAN },
+    PackLanguage { name: "49", id: 49, tag: "et", english: "Estonian", own: "Eesti", src: SYMBIAN },
+    PackLanguage { name: "50", id: 50, tag: "fa", english: "Persian", own: "فارسی", src: SYMBIAN },
+    PackLanguage { name: "51", id: 51, tag: "fr-CA", english: "French (Canada)", own: "Français", src: SYMBIAN },
+    PackLanguage { name: "52", id: 52, tag: "gd", english: "Scottish Gaelic", own: "Gàidhlig", src: SYMBIAN },
+    PackLanguage { name: "53", id: 53, tag: "ka", english: "Georgian", own: "ქართული", src: SYMBIAN },
+    PackLanguage { name: "54", id: 54, tag: "el", english: "Greek", own: "Ελληνικά", src: SYMBIAN },
+    PackLanguage { name: "55", id: 55, tag: "el-CY", english: "Greek (Cyprus)", own: "Ελληνικά", src: SYMBIAN },
+    PackLanguage { name: "56", id: 56, tag: "gu", english: "Gujarati", own: "ગુજરાતી", src: SYMBIAN },
+    PackLanguage { name: "57", id: 57, tag: "he", english: "Hebrew", own: "עברית", src: SYMBIAN },
+    PackLanguage { name: "58", id: 58, tag: "hi", english: "Hindi", own: "हिन्दी", src: SYMBIAN },
+    PackLanguage { name: "59", id: 59, tag: "id", english: "Indonesian", own: "Indonesia", src: SYMBIAN },
+    PackLanguage { name: "60", id: 60, tag: "ga", english: "Irish", own: "Gaeilge", src: SYMBIAN },
+    PackLanguage { name: "61", id: 61, tag: "it-CH", english: "Italian (Switzerland)", own: "Italiano", src: SYMBIAN },
+    PackLanguage { name: "62", id: 62, tag: "kn", english: "Kannada", own: "ಕನ್ನಡ", src: SYMBIAN },
+    PackLanguage { name: "63", id: 63, tag: "kk", english: "Kazakh", own: "Қазақ тілі", src: SYMBIAN },
+    PackLanguage { name: "64", id: 64, tag: "km", english: "Khmer", own: "ខ្មែរ", src: SYMBIAN },
+    PackLanguage { name: "65", id: 65, tag: "ko", english: "Korean", own: "한국어", src: SYMBIAN },
+    PackLanguage { name: "66", id: 66, tag: "lo", english: "Lao", own: "ລາວ", src: SYMBIAN },
+    PackLanguage { name: "67", id: 67, tag: "lv", english: "Latvian", own: "Latviešu", src: SYMBIAN },
+    PackLanguage { name: "68", id: 68, tag: "lt", english: "Lithuanian", own: "Lietuvių", src: SYMBIAN },
+    PackLanguage { name: "69", id: 69, tag: "mk", english: "Macedonian", own: "Македонски", src: SYMBIAN },
+    PackLanguage { name: "70", id: 70, tag: "ms", english: "Malay", own: "Melayu", src: SYMBIAN },
+    PackLanguage { name: "71", id: 71, tag: "ml", english: "Malayalam", own: "മലയാളം", src: SYMBIAN },
+    PackLanguage { name: "72", id: 72, tag: "mr", english: "Marathi", own: "मराठी", src: SYMBIAN },
+    PackLanguage { name: "73", id: 73, tag: "ro-MD", english: "Romanian (Moldova)", own: "Română", src: SYMBIAN },
+    PackLanguage { name: "74", id: 74, tag: "mn", english: "Mongolian", own: "Монгол", src: SYMBIAN },
+    PackLanguage { name: "75", id: 75, tag: "nn", english: "Norwegian (Nynorsk)", own: "Nynorsk", src: SYMBIAN },
+    PackLanguage { name: "76", id: 76, tag: "pt-BR", english: "Portuguese (Brazil)", own: "Português", src: SYMBIAN },
+    PackLanguage { name: "77", id: 77, tag: "pa", english: "Punjabi", own: "ਪੰਜਾਬੀ", src: SYMBIAN },
+    PackLanguage { name: "78", id: 78, tag: "ro", english: "Romanian", own: "Română", src: SYMBIAN },
+    PackLanguage { name: "79", id: 79, tag: "sr", english: "Serbian", own: "Srpski", src: SYMBIAN },
+    PackLanguage { name: "80", id: 80, tag: "si", english: "Sinhala", own: "සිංහල", src: SYMBIAN },
+    PackLanguage { name: "81", id: 81, tag: "so", english: "Somali", own: "Soomaali", src: SYMBIAN },
+    PackLanguage { name: "82", id: 82, tag: "es-001", english: "Spanish (International)", own: "Español", src: SYMBIAN },
+    PackLanguage { name: "83", id: 83, tag: "es-419", english: "Spanish (Latin America)", own: "Español", src: SYMBIAN },
+    PackLanguage { name: "84", id: 84, tag: "sw", english: "Swahili", own: "Kiswahili", src: SYMBIAN },
+    PackLanguage { name: "85", id: 85, tag: "sv-FI", english: "Swedish (Finland)", own: "Svenska", src: SYMBIAN },
+    PackLanguage { name: "87", id: 87, tag: "ta", english: "Tamil", own: "தமிழ்", src: SYMBIAN },
+    PackLanguage { name: "88", id: 88, tag: "te", english: "Telugu", own: "తెలుగు", src: SYMBIAN },
+    PackLanguage { name: "89", id: 89, tag: "bo", english: "Tibetan", own: "བོད་ཡིག", src: SYMBIAN },
+    PackLanguage { name: "90", id: 90, tag: "ti", english: "Tigrinya", own: "ትግርኛ", src: SYMBIAN },
+    PackLanguage { name: "91", id: 91, tag: "tr-CY", english: "Turkish (Cyprus)", own: "Türkçe", src: SYMBIAN },
+    PackLanguage { name: "92", id: 92, tag: "tk", english: "Turkmen", own: "Türkmençe", src: SYMBIAN },
+    PackLanguage { name: "93", id: 93, tag: "uk", english: "Ukrainian", own: "Українська", src: SYMBIAN },
+    PackLanguage { name: "94", id: 94, tag: "ur", english: "Urdu", own: "اردو", src: SYMBIAN },
+    PackLanguage { name: "96", id: 96, tag: "vi", english: "Vietnamese", own: "Tiếng Việt", src: SYMBIAN },
+    PackLanguage { name: "97", id: 97, tag: "cy", english: "Welsh", own: "Cymraeg", src: SYMBIAN },
+    PackLanguage { name: "98", id: 98, tag: "zu", english: "Zulu", own: "IsiZulu", src: SYMBIAN },
+];
+
 /// The row of `name` in `rows`, sorted by name.
 fn row_of(rows: &'static [PackLanguage], name: &str) -> Option<&'static PackLanguage> {
     rows.binary_search_by(|r| r.name.cmp(name))
@@ -217,16 +327,19 @@ fn row_of(rows: &'static [PackLanguage], name: &str) -> Option<&'static PackLang
         .and_then(|i| rows.get(i))
 }
 
-/// The row of `name` (exactly as the pack spells it): the main table's, else the Series 30 packs'.
+/// The row of `name` (exactly as the pack spells it): the main table's, else the Series 30 packs', else, a number, the
+/// Symbian packs'.
 #[must_use]
 pub fn pack_language(name: &str) -> Option<&'static PackLanguage> {
-    row_of(PACK_LANGUAGES, name).or_else(|| row_of(S30_PACK_LANGUAGES, name))
+    row_of(PACK_LANGUAGES, name)
+        .or_else(|| row_of(S30_PACK_LANGUAGES, name))
+        .or_else(|| row_of(SYMBIAN_LANGUAGES, name))
 }
 
-/// The row of `name` numbered `id`, in either numbering: the main table's, or the Series 30 packs'.
+/// The row of `name` numbered `id`, in any numbering: the main table's, the Series 30 packs' or the Symbian packs'.
 #[must_use]
 pub fn pack_language_numbered(name: &str, id: u32) -> Option<&'static PackLanguage> {
-    [PACK_LANGUAGES, S30_PACK_LANGUAGES]
+    [PACK_LANGUAGES, S30_PACK_LANGUAGES, SYMBIAN_LANGUAGES]
         .into_iter()
         .filter_map(|rows| row_of(rows, name))
         .find(|r| r.id == id)

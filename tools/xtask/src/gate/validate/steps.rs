@@ -1118,6 +1118,57 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the packages' variants of the families behind a feature of their own, each with its family's build of the tests
+    // (firmware-trials runs those of every other build): the list a person chooses from, held to its golden, and every
+    // language named by the kb's table (needs NGFXE_FIRMWARES; each trial skips, and says so, without it)
+    Row::new(
+        "features-tiku-variants",
+        "check-features: the tiku family's packages list their variants, each language named",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "package_variants",
+                "--locked",
+                "--",
+                "package variants, tiku: ",
+            ],
+            "a package of the tiku family lists other variants than its golden holds, or a language pack of it names a \
+             language the kb's table lacks",
+        ),
+    )
+    .of("tiku"),
+    Row::new(
+        "features-wd2-variants",
+        "check-features: the wd2 family's packages list their variants, each language named",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "package_variants",
+                "--locked",
+                "--",
+                "package variants, wd2: ",
+            ],
+            "a package of the wd2 family lists other variants than its golden holds (of a build of two installers, both \
+             tables), or a variant of it numbers a language the kb's table lacks",
+        ),
+    )
+    .of("wd2"),
     // the wd2 family's boot code trials: that build's boot code from reset past its MMU on to its power-on check's CBUS
     // transfer, on the architecture core alone, its NOR dies on the NOR model, at virtual addresses on its own tables
     // once the MMU is on, in step with the ARM reference where NGFXE_ARM_REF names it; and each part of its NOR parts

@@ -184,6 +184,14 @@ fn check_listing(v: &[PackageVariant]) {
     let b = &v[1];
     assert_eq!(files_of(b)[2..], [Some("XW01PE10001.27"), None, None, Some("27")]);
     assert_eq!(languages(b), [("03", 3), ("157", 157)]);
+    let english =
+        |e: &PackageVariant| -> Vec<Option<String>> { e.languages.iter().map(|l| l.english.clone()).collect() };
+    assert_eq!(english(a), [Some("English".to_owned()), Some("French".to_owned())]);
+    assert_eq!(
+        english(b),
+        [Some("German".to_owned()), None],
+        "a number the table lacks keeps its number"
+    );
     assert!(b.complete);
 }
 
