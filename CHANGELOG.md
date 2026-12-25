@@ -63,6 +63,8 @@ ngfxe builds its flash image from Nokia's package.
 - After a page was in the background, the browser sometimes needs a new output for the sound. The phone's sound now goes
   on at once there if the emulator kept up for the last ten seconds. Before, it stopped for as long as *Sound buffer*
   says, 1.5 seconds unless changed, and then played that much behind the picture.
+- The install queue says what to do on the phone when it is your turn, and why a file did not go. In a phone's browser the
+  emulated phone keeps its size while the queue is open.
 
 ### Project
 
@@ -71,7 +73,8 @@ ngfxe builds its flash image from Nokia's package.
   again by the power key or a charger, and a restart its software asks for goes on instead of ending the run. One that
   is off over midnight has the right date when it is next switched on. An alarm rings on a phone that is switched
   off. The 6600 plays its start-up tune. A program that draws in 4,096 colours, such as the 6600's game Mix Pix, no
-  longer stands still.
+  longer stands still. A file the 6600 sends over infrared comes to the page, which offers to save
+  it.
 
 ## 0.4.6 — 2026-12-19
 

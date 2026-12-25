@@ -186,6 +186,16 @@ On the command line, run `ngfxe run --install FILE…`.
 
 The phone's own firmware installs it, as from a PC ([content install](../architecture/apps.md#content-install)).
 
+The install queue opens beside the phone. It says where each file stands, and what to do on the phone when it is your
+turn:
+
+- *On the phone* marks a step of yours, such as turning infrared on, accepting a message or entering a code. ngfxe
+  doesn't see the phone's questions, so it says *if the phone asks* where it may ask nothing.
+- If the phone has a file of that name already, choose *Replace* or *Keep both*. Nothing is written until you do.
+- A file that did not go says why, and *Send again* tries once more.
+- With several files, the one that is being sent or waits for you is open on a small window. Press another's line to
+  open it.
+
 Where the phone takes content by cable and by infrared, *Send by* at the top of the install queue chooses the way
 before anything is sent: *Cable*, *Infrared*, or *Best for each file* (each kind's own first way).
 
@@ -207,6 +217,17 @@ operator offered apps in 2004. To install the app from there:
 
 The phone keeps what it was offered (at most 8 apps, 316 KB each). It is offered again each time the phone starts, and
 *Export phone instance…* takes it along.
+
+#### Files from the phone
+
+A phone that sends files over infrared finds *ngfxe PC*. Choose *Send* in the phone, as you would beside a real PC. The
+card beside the phone opens with the file's name and size, and a small picture if it is one.
+
+- *Save* writes it where the browser puts downloads, or where you say in the desktop app. *Save all* saves several at
+  once. Nothing is written before you press it.
+- A contact or a calendar entry is saved as the file the phone sent (`.vcf`, `.vcs`).
+- Files you have not saved are kept until the phone is closed.
+- On these phones the menu's entry is *Send and receive files*, for both ways. Today it is the 6600 alone.
 
 ### The phone's content
 
