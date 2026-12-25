@@ -51,14 +51,17 @@ const fn place_of(p: ngfxe_catalogue::face::KeyPlace) -> KeyPlace {
                 face::KeyHalf::Lower => KeyHalf::Lower,
             },
         },
-        face::KeyPlace::Pad { row, col } => KeyPlace::Pad { row, col },
+        face::KeyPlace::Pad { row, col } => KeyPlace::Pad {
+            row: row.number(),
+            col: col.number(),
+        },
         face::KeyPlace::Edge { side, slot } => KeyPlace::Edge {
             side: match side {
                 face::KeyEdge::Left => KeyEdge::Left,
                 face::KeyEdge::Right => KeyEdge::Right,
                 face::KeyEdge::Top => KeyEdge::Top,
             },
-            slot,
+            slot: slot.number(),
         },
     }
 }
@@ -287,7 +290,9 @@ fn connector_of(c: &ngfxe_catalogue::face::FaceConnector) -> FaceConnector {
 
 #[cfg(test)]
 mod tests {
-    use ngfxe_catalogue::face::{KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavPart};
+    use ngfxe_catalogue::face::{
+        EdgeSlot, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavPart, PadColumn, PadRow,
+    };
 
     /// The protocol carries each key function the descriptors name by the descriptors' own word (`KeyFunction::word`):
     /// the two spellings are one.
@@ -330,11 +335,17 @@ mod tests {
                 },
                 r#"{"on":"beside","side":"left","half":"lower"}"#,
             ),
-            (KeyPlace::Pad { row: 0, col: 2 }, r#"{"on":"pad","row":0,"col":2}"#),
+            (
+                KeyPlace::Pad {
+                    row: PadRow::Over,
+                    col: PadColumn::Right,
+                },
+                r#"{"on":"pad","row":0,"col":2}"#,
+            ),
             (
                 KeyPlace::Edge {
                     side: KeyEdge::Top,
-                    slot: 1,
+                    slot: EdgeSlot::Second,
                 },
                 r#"{"on":"edge","side":"top","slot":1}"#,
             ),

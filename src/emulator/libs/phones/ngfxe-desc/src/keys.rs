@@ -235,17 +235,17 @@ pub enum KeyPlace {
     },
     /// On the keypad.
     Pad {
-        /// The row: 1 to 4 the digits', 0 the row over them, 5 and on under them.
-        row: u8,
-        /// The column, 0 to 2 from the left.
-        col: u8,
+        /// Its row.
+        row: PadRow,
+        /// Its column.
+        col: PadColumn,
     },
     /// On an edge of the body.
     Edge {
         /// The edge.
         side: KeyEdge,
-        /// Its order along it, from the top (on the top edge, from the left).
-        slot: u8,
+        /// Its order along it.
+        slot: EdgeSlot,
     },
 }
 
@@ -283,6 +283,106 @@ pub enum KeyHalf {
     Upper,
     /// Under it.
     Lower,
+}
+
+/// A row of the keypad ([`KeyPlace::Pad`]), from the top. As data it is its number.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(into = "u8"))]
+pub enum PadRow {
+    /// Over the digits.
+    Over,
+    /// The digits' first: 1, 2, 3.
+    First,
+    /// Their second: 4, 5, 6.
+    Second,
+    /// Their third: 7, 8, 9.
+    Third,
+    /// Their fourth: star, 0, hash.
+    Fourth,
+    /// Under the digits.
+    Under,
+}
+
+impl PadRow {
+    /// Its number: 1 to 4 the digits' rows, 0 the row over them, 5 the row under them.
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        match self {
+            PadRow::Over => 0,
+            PadRow::First => 1,
+            PadRow::Second => 2,
+            PadRow::Third => 3,
+            PadRow::Fourth => 4,
+            PadRow::Under => 5,
+        }
+    }
+}
+
+impl From<PadRow> for u8 {
+    fn from(row: PadRow) -> u8 {
+        row.number()
+    }
+}
+
+/// A column of the keypad ([`KeyPlace::Pad`]). As data it is its number.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(into = "u8"))]
+pub enum PadColumn {
+    /// The left.
+    Left,
+    /// The middle.
+    Middle,
+    /// The right.
+    Right,
+}
+
+impl PadColumn {
+    /// Its number, 0 to 2 from the left.
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        match self {
+            PadColumn::Left => 0,
+            PadColumn::Middle => 1,
+            PadColumn::Right => 2,
+        }
+    }
+}
+
+impl From<PadColumn> for u8 {
+    fn from(col: PadColumn) -> u8 {
+        col.number()
+    }
+}
+
+/// A key's order along an edge of the body ([`KeyPlace::Edge`]), from the top (on the top edge, from the left). As data
+/// it is its number.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize), serde(into = "u8"))]
+pub enum EdgeSlot {
+    /// The first.
+    First,
+    /// The second.
+    Second,
+    /// The third.
+    Third,
+}
+
+impl EdgeSlot {
+    /// Its number, from 0.
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        match self {
+            EdgeSlot::First => 0,
+            EdgeSlot::Second => 1,
+            EdgeSlot::Third => 2,
+        }
+    }
+}
+
+impl From<EdgeSlot> for u8 {
+    fn from(slot: EdgeSlot) -> u8 {
+        slot.number()
+    }
 }
 
 /// An edge of the body that a key can be on ([`KeyPlace::Edge`]), as a person holding the phone sees it.

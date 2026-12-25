@@ -29,7 +29,7 @@ pub use ngfxe_desc::SensorSetting;
 /// A board light ([`BoardFace::lights`]): what it is for and where it shines; re-exported likewise.
 pub use ngfxe_desc::light::{DrawnLight, Edge, Light, LightKind};
 /// Where a key is on the phone ([`BoardFace::places`]), re-exported likewise.
-pub use ngfxe_desc::{KeyEdge, KeyHalf, KeyPlace, KeySide, NavPart};
+pub use ngfxe_desc::{EdgeSlot, KeyEdge, KeyHalf, KeyPlace, KeySide, NavPart, PadColumn, PadRow};
 
 /// A board's face: what a skin is fitted to and the apps show.
 #[derive(Clone, Debug, PartialEq, Eq)]
