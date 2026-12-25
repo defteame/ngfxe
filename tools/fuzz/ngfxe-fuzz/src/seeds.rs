@@ -723,7 +723,7 @@ fn few_calls() -> Vec<u8> {
 }
 
 /// A text to two people as a Series 60 phone keeps it: its file, and the index of its messages.
-fn a_text() -> Vec<(String, Vec<u8>)> {
+pub(crate) fn a_text() -> Vec<(String, Vec<u8>)> {
     use ngfxe_testkit::synth::series60::{Mail, SENT, With, mail};
     let text = Mail {
         folder: SENT,
@@ -736,7 +736,7 @@ fn a_text() -> Vec<(String, Vec<u8>)> {
 }
 
 /// A multimedia message with a text, as a Series 60 phone keeps it: its file, its part's, the part, and the index.
-fn a_multimedia_message() -> Vec<(String, Vec<u8>)> {
+pub(crate) fn a_multimedia_message() -> Vec<(String, Vec<u8>)> {
     use ngfxe_testkit::synth::series60::{INBOX, Multimedia, mailbox};
     let message = Multimedia {
         folder: INBOX,
@@ -1161,7 +1161,7 @@ pub fn phone_media() -> Vec<Vec<u8>> {
     };
     let sectors = ngfxe_testkit::synth::cnt::store(&ngfxe_testkit::synth::cnt::slots_of(&small_volume()));
     let of = |sel: u8, b: &[u8]| [&[sel], b].concat();
-    vec![
+    let mut seeds = vec![
         of(0, &pages(&files, 0x1000)),
         of(0, &pages(&files, PAGE as usize - 1)),
         of(0, &pages(&cyclic, 0x800)),
@@ -1173,16 +1173,21 @@ pub fn phone_media() -> Vec<Vec<u8>> {
         of(2, &[0x50, 6, 0, 0xFF]),
         of(2, &rom_edit("d.dll", 3, 0x70)),
         of(2, &rom_edit("Libs", 7, 0x60)),
-        of(3, &few_contacts()),
-        of(3, &few_calls()),
-        of(3, &a_calendar()),
-        of(3, &ngfxe_testkit::synth::series60::notes(&["The key", "Two lines"])),
-        of(3, &a_text()[0].1),
-        of(3, &a_text()[1].1),
-        of(3, &a_multimedia_message()[0].1),
-        of(3, &a_multimedia_message()[1].1),
-        of(3, &a_multimedia_message()[3].1),
-    ]
+    ];
+    // a Series 60 phone's databases and the files of its messages, each in its place
+    let databases = [
+        few_contacts(),
+        few_calls(),
+        a_calendar(),
+        ngfxe_testkit::synth::series60::notes(&["The key", "Two lines"]),
+    ];
+    let messages = a_text().into_iter().chain(a_multimedia_message()).map(|(_, b)| b);
+    seeds.extend(
+        (0..)
+            .zip(databases.into_iter().chain(messages))
+            .map(|(n, b)| of(3, &of(n, &b))),
+    );
+    seeds
 }
 
 /// A phone's permanent memory twice for [`crate::media::files_followed`], as it was and as it became: a file written, its

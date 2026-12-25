@@ -203,15 +203,17 @@ pub const PAGES: usize = (phone::PAGES_BASE - 0x0100_0000) as usize;
 
 /// A phone's flash image whose permanent memory is the input's, or, after a first byte with its low bit set, whose
 /// sector store is: hostile pages or blocks, as many as it fills, under a real firmware's tables; after a first byte 2, a
-/// Series 60 phone's image whose ROM the input edits; after a first byte 3, one whose databases are the input. Every file is listed, read and placed; the files, their folders and
-/// the bytes they give are within what the image holds.
+/// Series 60 phone's image whose ROM the input edits; after a first byte 3, one with a database or a message that is the
+/// input. Every file is listed, read and placed; the files, their folders and the bytes they give are within what the
+/// image holds.
 pub fn phone_media(data: &[u8]) {
     let (sel, rest) = pick(data);
     if sel == 2 {
         return series60(rest);
     }
     if sel == 3 {
-        return lists(rest);
+        lists(rest);
+        return;
     }
     if sel & 1 == 1 {
         const SECTORS: usize = (phone::SECTORS_BASE - 0x0100_0000) as usize;
@@ -236,43 +238,57 @@ pub(crate) fn series60_image() -> &'static [u8] {
     })
 }
 
-/// A Series 60 phone whose contacts, log and messages are each in `file`: no more are read than it has bytes.
-fn lists(file: &[u8]) {
+/// The files of a Series 60 phone that [`lists`] can replace, by the input's first byte: its contacts, log, calendar and
+/// notes, then those of a text message and of a multimedia message, each beside the message's others as the phone writes
+/// them.
+fn listed(kind: usize) -> (usize, Vec<(String, Vec<u8>)>) {
+    use crate::seeds::{a_multimedia_message, a_text};
+    const ALONE: [&str; 4] = ["Contacts.cdb", "Logdbu.dat", "Calendar", "Notepad.dat"];
+    let (text, multimedia) = (a_text(), a_multimedia_message());
+    let kind = kind % (ALONE.len() + text.len() + multimedia.len());
+    if let Some(name) = ALONE.get(kind) {
+        return (0, vec![(format!("System/Data/{name}"), Vec::new())]);
+    }
+    match kind - ALONE.len() {
+        n if n < text.len() => (n, text),
+        n => (n - text.len(), multimedia),
+    }
+}
+
+/// A Series 60 phone one of whose files is the input's, which of them its first byte says. No more is read than the file
+/// has bytes. Gives how many records were read.
+fn lists(data: &[u8]) -> usize {
     use ngfxe_testkit::synth::{lffs::Drive, wd2};
+    static ROM: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let (kind, file) = pick(data);
     let file = &file[..file.len().min(0x1_0000)];
-    let mut d = Drive::new(12);
-    d.file_at("System/Data/Contacts.cdb", file);
-    d.file_at("System/Data/Logdbu.dat", file);
-    d.file_at("System/Data/Calendar", file);
-    d.file_at("System/Data/Notepad.dat", file);
-    d.file_at("System/Mail/Index", file);
-    d.file_at("System/Mail/00001001_S/4/00100004", file);
-    // a multimedia message, its part's facts and the part
-    d.file_at("System/Mail/00001001_S/0/00100100", file);
-    d.file_at("System/Mail/00001001_S/1/00100101", file);
-    d.file_at("System/Mail/00001001_S/1/00100101_F/a.txt", file);
+    let (which, mut files) = listed(kind.into());
+    files[which].1 = file.to_vec();
+    let mut d = Drive::new(4);
+    for (path, bytes) in &files {
+        d.file_at(path, bytes);
+    }
     d.list();
-    let image = wd2::phone(&wd2::core(7), &[], &d.bytes);
+    let rom = ROM.get_or_init(|| wd2::phone(&wd2::core(7), &[], &[]));
+    let image = [rom.as_slice(), &d.bytes].concat();
     let m = Media::open(&image).expect("a drive that reads");
-    if let Ok(k) = m.contacts() {
-        assert!(k.records.len() <= file.len());
-    }
-    if let Ok(k) = m.calls() {
-        assert!(k.records.len() <= file.len());
-    }
+    let bytes: usize = files.iter().map(|(_, b)| b.len()).sum();
+    let mut read = m.contacts().map_or(0, |k| k.records.len());
+    read += m.calls().map_or(0, |k| k.records.len());
+    read += m.messages().map_or(0, |k| k.records.len());
     if let Ok((c, _)) = m.calendar() {
-        assert!(c.events.len() + c.todos.len() + c.notes.len() <= file.len());
+        read += c.events.len() + c.todos.len() + c.notes.len();
         // what is read can be written
         let made = When::new(2026, 1, 1, 0, 0, 0).expect("a day");
         assert!(ical::write(&c, made).ends_with("END:VCALENDAR\r\n"));
     }
-    if let Ok(k) = m.messages() {
-        assert!(k.records.len() <= file.len());
-    }
     if let Ok(k) = m.multimedia() {
+        read += k.records.len();
         let parts = k.records.iter().flat_map(|m| &m.pdu.parts);
         assert!(parts.map(|p| p.data.len()).sum::<usize>() <= image.len());
     }
+    assert!(read <= bytes, "{read} records of {bytes} bytes");
+    read
 }
 
 /// A Series 60 phone's image, the bytes of its ROM changed as `edits` say (where, then a byte), read whole: the maps its
@@ -512,4 +528,19 @@ fn exported(r: &Reader) {
     let read = ngfxe_zip::members(&out, &READ).expect("its own zip");
     let names: std::collections::BTreeSet<String> = read.iter().map(|(n, _)| n.to_lowercase()).collect();
     assert_eq!((read.len(), names.len()), (files, files), "each path once");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{listed, lists};
+
+    /// Every reader of a Series 60 phone's databases and messages is reached: each seed gives what it holds.
+    #[test]
+    fn each_series_60_seed_is_read() {
+        let seeds = crate::seeds::phone_media();
+        let read: Vec<usize> = seeds.iter().filter(|s| s[0] == 3).map(|s| lists(&s[1..])).collect();
+        assert_eq!(read, [2, 3, 3, 2, 2, 2, 1, 1, 1, 1]);
+        let (first, again) = (listed(0), listed(read.len()));
+        assert_eq!(first.1[0].0, again.1[0].0, "a seed for each file");
+    }
 }
