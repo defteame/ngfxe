@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A phone's media as a snapshot holds them, read without a machine: the NOR as the pieces that differ from the die the run
-//! laid (`ngfxe_part_mem::nor::state::die_of`), a medium behind an adapter whole (the `medium` section).
+//! laid (`ngfxe_part_mem::nor::state::die_of`), a medium behind an adapter whole (the `medium` section). A NOR of several
+//! dies has a section for each, in the image's order (`nor.nor.0`, `nor.nor.1`), and is one medium.
 
 use alloc::format;
 use alloc::string::{String, ToString as _};
@@ -30,6 +31,7 @@ pub struct Medium {
 /// In words: no NOR in it, `laid` another die than the run's, a section another version wrote or cut short.
 pub fn of(file: &d4sn::File<'_>, laid: &[u8]) -> Result<Vec<Medium>, String> {
     let mut out: Vec<Medium> = Vec::new();
+    let mut flash: Option<Medium> = None;
     for s in &file.sections {
         let (node, leaf) = match s.name.split_once('.') {
             Some(x) => x,
@@ -38,7 +40,7 @@ pub fn of(file: &d4sn::File<'_>, laid: &[u8]) -> Result<Vec<Medium>, String> {
         let behind = leaf.strip_prefix(MEDIUM_SECTION.name).and_then(|l| l.strip_prefix('.'));
         let (slot, version) = match behind {
             Some(slot) => (slot, MEDIUM_STATE_VERSION),
-            None if leaf == nor::SECTION.name => (leaf, nor::STATE_VERSION),
+            None if is_nor(leaf) => (nor::SECTION.name, nor::STATE_VERSION),
             None => continue,
         };
         if s.version != version {
@@ -52,14 +54,23 @@ pub fn of(file: &d4sn::File<'_>, laid: &[u8]) -> Result<Vec<Medium>, String> {
             let bytes = whole.ok_or_else(|| format!("its {} is cut short", s.name))?.1.to_vec();
             out.push(Medium { slot, bytes });
         } else {
-            let bytes = nor::die_of(payload, laid)?;
-            out.insert(0, Medium { slot, bytes });
+            let whole = flash.get_or_insert_with(|| Medium {
+                slot,
+                bytes: Vec::new(),
+            });
+            // the image's part this die was laid from: what the dies before it left
+            let part = laid.get(whole.bytes.len()..).unwrap_or_default();
+            whole.bytes.extend(nor::die_of(payload, part)?);
         }
     }
-    if out.iter().any(|m| m.slot.ends_with(nor::SECTION.name)) {
-        return Ok(out);
-    }
-    Err("there is no flash in it".to_string())
+    out.insert(0, flash.ok_or_else(|| "there is no flash in it".to_string())?);
+    Ok(out)
+}
+
+/// Whether `leaf` is a NOR die's section: the part's name, alone or with the die's place behind it.
+fn is_nor(leaf: &str) -> bool {
+    let place = leaf.strip_prefix(nor::SECTION.name);
+    place.is_some_and(|p| p.is_empty() || p.starts_with('.'))
 }
 
 /// The `mmc.medium` section of a snapshot taken with a memory card in.
@@ -126,5 +137,10 @@ mod tests {
             Err("its nor is another ngfxe's (version 9)".into())
         );
         assert_eq!(read(&[("nor", 1, vec![])]), Err("the flash in it is cut short".into()));
+        assert_eq!(
+            read(&[("wd2.nor.nor.0", 1, vec![])]),
+            Err("the flash in it is cut short".into())
+        );
+        assert_eq!(read(&[("wd2.north", 1, vec![])]), Err("there is no flash in it".into()));
     }
 }

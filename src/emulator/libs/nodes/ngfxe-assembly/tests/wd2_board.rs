@@ -27,7 +27,7 @@ const RAM: u32 = 0x0A00_0000;
 const PROGRAM: usize = 0x2000;
 const RELEASE: u64 = 2_000;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Program(Vec<u32>);
 
 impl Program {
@@ -421,6 +421,44 @@ fn an_empty_slot_answers_nothing_and_a_command_without_a_response_is_no_error() 
             run(&mut a, 100_000);
             assert_eq!(port(&a), (1, status, timeouts), "{case}");
         }
+    }
+}
+
+/// The flash of a snapshot, read without a machine: every die of the board, each over its part of the image, as the
+/// machine has them, a word the program has written into the last die included.
+#[test]
+fn a_snapshot_gives_the_flash_of_every_die() {
+    for id in ["rh51-r1", "nhl10-8414"] {
+        let resolved = ngfxe_catalogue::resolve(&FirmwareIdentity::default(), Some(id)).unwrap();
+        let node = ResolvedNode::of(resolved.board, resolved.board.step_node.id).unwrap();
+        let banks = board_facts(&node).unwrap().banks;
+        assert!(banks.len() > 1, "{id}: {} banks", banks.len());
+        let last = banks[banks.len() - 1].base;
+        let mut p = Program::default();
+        for (at, v) in [(0xAAA, 0xAA), (0x554, 0x55), (0xAAA, 0xA0), (0x2_0000, 0x1234)] {
+            p.write_half(last + at, v); // unlock, unlock, program, the word
+        }
+        p.0.push(0xEAFF_FFFE);
+        let image = p.clone().lay(&board_facts(&node).unwrap(), 0).media[0].bytes.clone();
+        let mut a = on_board(id, p, 0, RELEASE);
+        run(&mut a, 32_000);
+        let has = a
+            .machine
+            .step_node()
+            .medium(0)
+            .expect("the NOR")
+            .whole()
+            .expect("its bytes")
+            .into_owned();
+        assert!(has[..] != image[..], "{id}: the word is not in the die");
+        let snap = a.machine.snapshot(ngfxe_emu_state::d4sn::SnapId::default()).unwrap();
+        let file = ngfxe_emu_state::d4sn::File::parse(&snap, "a.snap").expect("a snapshot");
+        let read = ngfxe_assembly::media::of(&file, &image).expect("its media");
+        assert_eq!(read.len(), 1, "{id}");
+        assert_eq!(read[0].slot, format!("{}.{NOR_SLOT}", ngfxe_node_wd2::NODE), "{id}");
+        assert!(read[0].bytes == has, "{id}: another flash than the machine's");
+        let other = ngfxe_assembly::media::of(&file, &image[2..]);
+        assert_eq!(other.unwrap_err(), "it was not taken on this flash image", "{id}");
     }
 }
 
