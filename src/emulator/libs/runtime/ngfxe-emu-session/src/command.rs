@@ -7,7 +7,7 @@
 //! | `keys` | `Key`, `Hold`, `Plug`, `Sensor`: queued for the next step, logged when they land ([`Keys`]) |
 //! | `links` | `LinkBytes`, `OpenLink` |
 //! | `live` | `CameraFrame`, `MicPcm`, `Supply`: logged as what the machine takes in |
-//! | `network` | `SmsIn`, `CallIn`, `Hangup`, `SettingsIn` into the network's script; the other host answers |
+//! | `network` | `SmsIn`, `CallIn`, `Hangup`, `SettingsIn`, `ServiceIn` into the network's script; the other host answers |
 //! | `snapshot` | `Screenshot`, `SaveSnapshot`, `LoadSnapshot` |
 //!
 //! `Pause` and `Resume` are the session's; no machine of this build takes `Pointer` or `Battery`.
@@ -67,6 +67,18 @@ impl Session {
                 self.net_command(&c, &what, steps);
             }
             Command::SettingsIn { format } => self.net_command(&c, &NetHost::Settings { format }, steps),
+            Command::ServiceIn {
+                opens,
+                ref url,
+                ref text,
+            } => {
+                let what = NetHost::Service {
+                    opens,
+                    url: url.clone(),
+                    text: text.clone(),
+                };
+                self.service_in(&c, &what, steps);
+            }
             Command::Pointer { .. } => self
                 .drivers
                 .events

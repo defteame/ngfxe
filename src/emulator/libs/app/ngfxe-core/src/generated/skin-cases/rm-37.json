@@ -889,7 +889,7 @@
         }
       ],
       "face": {
-        "abilities": {"battery_charge":true,"camera":true,"content":true,"files":true,"html":true,"java":true,"multimedia":true,"packet_data":true,"services":false},
+        "abilities": {"battery_charge":true,"browser":true,"camera":true,"content":true,"files":true,"html":true,"java":true,"multimedia":true,"packet_data":true,"services":false},
         "about": "The phone\n  board       rm37 -- Nokia 6610i (RM-37), TB3\n  silicon     upp8m-v2.2 -- UPP8M v2.2 (F751986B, C035; 4370873)\n  companion   uemk-4.4 -- UEMK 4.4 (4370825)\n  firmware    (no identity block)\n  image       synthetic\n",
         "connectors": [
           {

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import generated from "../src/generated/sms-cases.json" with { type: "json" };
-import { smsCount, smsNoSender, smsSender } from "../src/sms.ts";
+import { noService, smsCount, smsNoSender, smsSender } from "../src/sms.ts";
 
 describe("a text's messages", () => {
   it.each(generated.cases)("are counted as the network sends them: $name", (c) => {
@@ -18,5 +18,11 @@ describe("a text's sender", () => {
     const why = smsNoSender(c.from);
     const said = why === null ? null : "blank" in why ? "blank" : "long" in why ? "long" : why.char;
     expect(said).toBe(c.why);
+  });
+});
+
+describe("a service message", () => {
+  it.each(generated.services)("is what the network takes: $url, $times characters", (c) => {
+    expect(noService(c.url, c.of.repeat(c.times))).toBe(c.why);
   });
 });

@@ -1649,7 +1649,7 @@
         }
       ],
       "face": {
-        "abilities": {"battery_charge":true,"camera":true,"content":true,"files":true,"html":true,"java":true,"multimedia":true,"packet_data":true,"services":false},
+        "abilities": {"battery_charge":true,"browser":true,"camera":true,"content":true,"files":true,"html":true,"java":true,"multimedia":true,"packet_data":true,"services":false},
         "about": "The phone\n  board       rh20-0901 -- Nokia 6220 (RH-20), HWID 0901\n  silicon     upp8m-v3.01b2 -- UPP8M v3.01B2 (F751542A, C035; 4375017)\n  companion   uemk-edge -- UEMK_EDGE (4370959)\n  firmware    (no identity block)\n  image       synthetic\n",
         "connectors": [
           {

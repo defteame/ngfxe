@@ -13,6 +13,7 @@ const phone = (names: string[], packet_data: boolean, multimedia = true): Pick<F
   abilities: {
     multimedia,
     java: true,
+    browser: true,
     html: true,
     files: true,
     content: true,

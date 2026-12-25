@@ -1876,6 +1876,14 @@ const SCREENS = {
         await d.escape();
         await sleep(200);
       });
+    // the text message's window for a service message
+    await d.state("dialog-sms-service", async () => {
+      await d.command("Incoming text message");
+      await d.press('[role="dialog"] [role="radio"]', "Service message");
+      await d.shot("dialog-sms-service");
+      await d.escape();
+      await sleep(200);
+    });
   },
 
   // — what the screens above leave out: Home's banner and asks, a failure's toast, the model page's failures and asks,

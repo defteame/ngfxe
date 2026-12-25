@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The network's host script (item 17's network cadence): `--sms-in`, `--call-in`, `--hangup`, `--settings-in`, and
-//! the session's commands of the same kinds, which enter the same script at the pump's next point.
+//! The network's host script (item 17's network cadence): `--sms-in`, `--call-in`, `--hangup`, `--settings-in`,
+//! `--service-in`, and the session's commands of the same kinds, which enter the same script at the pump's next point.
 //!
 //! The events come parsed (`SessionOptions.net.host`; `ngfxe-args` checks the grammar and the cap of 16) and live in
 //! the network model once added (its state section carries `host_through`, the step the script was last pumped at).
@@ -13,7 +13,7 @@
 //! |---|---|
 //! | the build: `SessionOptions.net.host` | none: the assembly adds the events as it builds the network |
 //! | item 17's network cadence: every 4,096 steps, never while off | none: the session pumps the world on each node whose radio camps on one |
-//! | a session command (`SmsIn`, `CallIn`, `Hangup`, `SettingsIn`) | [`command`]: the event at [`next_pump`], the step its replay record is keyed by |
+//! | a session command (`SmsIn`, `CallIn`, `Hangup`, `SettingsIn`, `ServiceIn`) | [`command`]: the event at [`next_pump`], the step its replay record is keyed by |
 
 use ngfxe_emu_proto::options::{NetHost, NetHostEvent};
 

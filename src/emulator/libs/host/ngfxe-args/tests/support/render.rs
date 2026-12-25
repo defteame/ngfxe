@@ -113,11 +113,24 @@ pub fn to_run_args(o: &SessionOptions) -> Result<Vec<String>, Inexpressible> {
                     format!("{}:{}", e.at, format.name())
                 },
             ),
+            NetHost::Service { opens, url, text } => {
+                let how = if *opens { "open" } else { "show" };
+                let text = if text.is_empty() {
+                    String::new()
+                } else {
+                    format!(" {text}")
+                };
+                let spec = format!("{}:{how}:{url}{text}", e.at);
+                ("--service-in", HostKind::Service, spec)
+            }
         };
         if values::net_host(kind, &spec).as_ref() != Some(e) {
             return Err(no(format!("{flag} {spec}: not a host event that reads back")));
         }
         put(flag, Some(spec));
+    }
+    if !o.net.cell.push && o.net.host.iter().any(|e| matches!(e.what, NetHost::Service { .. })) {
+        return Err(no("a service message without the push server"));
     }
     // the world
     if o.sim.spec != "mini" {
@@ -495,6 +508,9 @@ fn cell_spec(c: &CellOptions) -> Result<Option<String>, Inexpressible> {
     }
     if c.settings != d.settings {
         kv.push(format!("settings={}", if c.settings { "on" } else { "off" }));
+    }
+    if c.push != d.push {
+        kv.push(format!("push={}", if c.push { "on" } else { "off" }));
     }
     let (t, dt) = (&c.time, &d.time);
     if t.on != dt.on {

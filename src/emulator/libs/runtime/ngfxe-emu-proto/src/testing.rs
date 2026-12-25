@@ -169,6 +169,7 @@ pub fn options(g: &mut G) -> SessionOptions {
             dst: g.u() as u8,
         },
         settings: g.b(),
+        push: g.b(),
     };
     // the push-to-talk service: only with the internet (written as off without it)
     o.net.cell.poc = o.net.cell.internet != Internet::Off && g.b();
@@ -178,7 +179,7 @@ pub fn options(g: &mut G) -> SessionOptions {
     o.net.cell.stream = o.net.cell.mms_on() && g.b();
     o.net.host = g.vec(16, |g| NetHostEvent {
         at: g.u(),
-        what: match g.n(5) {
+        what: match g.n(6) {
             0 => NetHost::Sms {
                 from: g.s(),
                 text: g.s(),
@@ -188,6 +189,11 @@ pub fn options(g: &mut G) -> SessionOptions {
                 format: g.pick(&SettingsFormat::NAMED),
             },
             3 => NetHost::HangupOf { peer: g.s() },
+            4 => NetHost::Service {
+                opens: g.b(),
+                url: g.s(),
+                text: g.s(),
+            },
             _ => NetHost::Hangup,
         },
     });
@@ -411,7 +417,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 28;
+pub const COMMAND_VARIANTS: u64 = 29;
 
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
@@ -504,7 +510,12 @@ pub fn command(g: &mut G) -> Command {
             jad: g.bytes(64),
             jar: g.bytes(64),
         },
-        _ => Command::HangupOf { peer: g.s() },
+        27 => Command::HangupOf { peer: g.s() },
+        _ => Command::ServiceIn {
+            opens: g.b(),
+            url: g.s(),
+            text: g.s(),
+        },
     }
 }
 
@@ -550,6 +561,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::RelayAnswer(_) => 25,
         Command::OtaOffer { .. } => 26,
         Command::HangupOf { .. } => 27,
+        Command::ServiceIn { .. } => 28,
     }
 }
 

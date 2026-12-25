@@ -62,7 +62,8 @@ pub fn entry_of(command: &Command) -> Option<ReplayEntry> {
         | Command::MmsIn { .. }
         | Command::MmsEcho(_)
         | Command::RelayAnswer(_)
-        | Command::OtaOffer { .. } => Some(ReplayEntry::Command(command.clone())),
+        | Command::OtaOffer { .. }
+        | Command::ServiceIn { .. } => Some(ReplayEntry::Command(command.clone())),
     }
 }
 

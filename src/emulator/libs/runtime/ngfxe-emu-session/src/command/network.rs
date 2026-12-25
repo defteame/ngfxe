@@ -47,6 +47,17 @@ impl Session {
         }
     }
 
+    /// A service message, where this session has the push server: its log says at its start that it may hold one.
+    pub(super) fn service_in(&mut self, c: &Command, what: &NetHost, steps: u64) {
+        if self.options.net.cell.push {
+            self.net_command(c, what, steps);
+        } else {
+            self.drivers
+                .events
+                .push(unsupported(steps, "a service message (no push server: --net push=on)"));
+        }
+    }
+
     /// The internet port: the host's answer applied at this stop, logged only when a request waited for it.
     pub(super) fn internet_answer(&mut self, c: &Command, a: &NetAnswer, steps: u64) {
         let answer = crate::internet::answer(a);

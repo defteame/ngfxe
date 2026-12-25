@@ -17,6 +17,7 @@ use ngfxe_desc::{Abilities, Capabilities, Family, FamilyStatus, Product};
 const ALL: FaceAbilities = FaceAbilities {
     multimedia: true,
     java: true,
+    browser: true,
     html: true,
     files: true,
     content: true,
@@ -93,14 +94,16 @@ fn a_model_with_folders_keeps_files() {
     assert!(n >= 4, "the reference phones at least");
 }
 
-/// Each model's, on every board of it: the five with all of them, one with no camera, one with none but packet data,
-/// and one with none.
+/// Each model's, on every board of it: the five with all of them, one with no camera, one with none but a browser for
+/// WAP pages and packet data, and one with none.
 #[test]
 fn a_face_carries_its_model_s_abilities() {
     let no_camera = FaceAbilities { camera: false, ..ALL };
     let none = FaceAbilities {
         multimedia: false,
         java: false,
+        // WAP pages alone
+        browser: true,
         html: false,
         files: false,
         content: false,
@@ -117,10 +120,11 @@ fn a_face_carries_its_model_s_abilities() {
         ("NPL-5", ALL),
         ("RH-19", no_camera),
         ("NHM-7", none),
-        // nor packet data
+        // nor a browser, nor packet data
         (
             "RH-64",
             FaceAbilities {
+                browser: false,
                 packet_data: false,
                 ..none
             },

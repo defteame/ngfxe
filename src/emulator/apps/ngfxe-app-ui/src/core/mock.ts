@@ -505,6 +505,7 @@ function face(
     poses: [],
     skins: skin === null ? [] : [skin],
     connectors: connectorsOf(names),
+    browser_home: "Services › Home",
     lights: lights === undefined ? PLAIN_LIGHTS : DEMO_LIGHTS,
     send_ways: DEMO_WAYS,
     // a board with keys of its own has files no reader knows
@@ -512,6 +513,7 @@ function face(
     abilities: {
       multimedia: true,
       java: true,
+      browser: true,
       html: true,
       files: true,
       content: true,
@@ -2842,6 +2844,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
             p.status.vibra = false;
             emitStatus();
           }, 800);
+          break;
+        case "service":
+          notice(`Service message with ${c.url} on its way (the demo machine shows nothing of it)`);
           break;
         case "mms_in":
           notice(

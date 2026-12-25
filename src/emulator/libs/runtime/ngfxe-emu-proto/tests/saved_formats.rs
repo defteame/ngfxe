@@ -1041,6 +1041,35 @@ fn an_option_this_build_does_not_know_is_refused_by_name() {
     assert_eq!(with(b""), Err(ProtoError::Decode), "cut short");
 }
 
+/// A session with the operator's push server is format 23, naming `net.push`, and reads back with its service messages;
+/// without the server its log is the earlier format's.
+#[test]
+fn a_log_with_the_push_server_names_it() {
+    let (mut header, mut records) = kept_log();
+    header.options = SessionOptions::default();
+    records.push(ReplayRecord {
+        epoch: 0,
+        step: 9_000_000,
+        entry: ReplayEntry::Command(Command::ServiceIn {
+            opens: false,
+            url: String::from("http://wap.operator/"),
+            text: String::from("News"),
+        }),
+    });
+    assert_eq!(encode_replay_header(&header).unwrap()[4..6], 21u16.to_le_bytes());
+    header.options.net.cell.push = true;
+    let head = encode_replay_header(&header).unwrap();
+    assert_eq!(head[4..6], 23u16.to_le_bytes());
+    assert!(
+        head.ends_with(b"\x01\x01\x08net.push\x01\x01"),
+        "the settings sent, one name, on"
+    );
+    assert_eq!(
+        decode_replay(&log_of(&header, &records)).expect("format 23 reads"),
+        (header, records)
+    );
+}
+
 /// A streaming session with the network's time is format 21 and reads back with both; without the time it is format 20,
 /// [`LOG_20`]'s bytes, as before.
 #[test]

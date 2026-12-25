@@ -57,7 +57,7 @@ const NO_NETWORK: &str = "this phone has no network";
 pub struct WorldOptions {
     /// The cell; `None` is `--net off`: the network is still built and saves its sections, but no cell is on the air.
     pub cell: Option<VnetCell>,
-    /// The host's script (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`), in the order given.
+    /// The host's script (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`), in the order given.
     pub host_events: Vec<HostEv>,
     /// What the operator knows of the phone: the settings it is sent over the air.
     pub handset: Handset,
@@ -100,8 +100,11 @@ pub fn upp_network(w: &WorldOptions, o: &UppOptions, hz: u64) -> Result<Box<Vnet
         ..NetConfig::new(w.cell.unwrap_or_default(), hz)
     }));
     for e in &w.host_events {
-        net.host_add(e)
-            .map_err(|_| NodeRefusal(String::from("too many --sms-in/--call-in/--hangup/--settings-in")))?;
+        net.host_add(e).map_err(|_| {
+            NodeRefusal(String::from(
+                "too many --sms-in/--call-in/--hangup/--settings-in/--service-in",
+            ))
+        })?;
     }
     Ok(net)
 }
@@ -148,8 +151,11 @@ fn own_code_network(
         ..NetConfig::new(w.cell.unwrap_or_default(), hz)
     }));
     for e in &w.host_events {
-        net.host_add(e)
-            .map_err(|_| NodeRefusal(String::from("too many --sms-in/--call-in/--hangup/--settings-in")))?;
+        net.host_add(e).map_err(|_| {
+            NodeRefusal(String::from(
+                "too many --sms-in/--call-in/--hangup/--settings-in/--service-in",
+            ))
+        })?;
     }
     Ok(net)
 }

@@ -67,6 +67,10 @@ const CASES: &[(&str, &[Case])] = &[
     ("call-in", &[(&["img", "--call-in", "100M:+15551234"], Takes)]),
     ("hangup", &[(&["img", "--hangup", "100M"], Takes)]),
     ("settings-in", &[(&["img", "--settings-in", "100M"], Takes)]),
+    (
+        "service-in",
+        &[(&["img", "--service-in", "100M:open:http://a.example/"], Takes)],
+    ),
     ("net", &[(&["img", "--net", "arfcn=5"], Takes)]),
     ("sim", &[(&["img", "--sim", "none"], Takes)]),
     ("battery", &[(&["img", "--battery", "50"], Refuses)]),

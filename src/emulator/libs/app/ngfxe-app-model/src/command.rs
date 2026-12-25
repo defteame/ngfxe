@@ -74,6 +74,15 @@ pub enum PhoneCmd {
         /// The text.
         text: String,
     },
+    /// The operator's push server has a service message for the phone.
+    Service {
+        /// The phone opens the page by itself; else it shows the text, and the page when its user asks for it.
+        opens: bool,
+        /// The page's address.
+        url: String,
+        /// The text.
+        text: String,
+    },
     /// A call for the phone.
     Call {
         /// The caller's number.

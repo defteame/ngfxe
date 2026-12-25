@@ -8,7 +8,8 @@
 //!   them [`WELCOME_S`] later (not to a phone that has had them, [`VnetCell::settings`] off), and settings on request
 //!   ([`Vnet::settings_to_ms`] in a named form, [`Vnet::carry_to_ms`] in the form the phone takes);
 //!   [`Vnet::settings_due`] says whether the phone has had them;
-//! - **the MMSC's notifications** (`m-notification-ind`, [`crate::mms`]), to the client-provisioning push port.
+//! - **the MMSC's notifications** (`m-notification-ind`, [`crate::mms`]), to the client-provisioning push port;
+//! - **service messages** ([`service`]): a page's address, which the phone shows with a text or opens by itself.
 //!
 //! **The phone's form** ([`Handset`], from the build's descriptor) is what the operator knows of the phone's type, as
 //! an operator's device database does.
@@ -25,6 +26,7 @@
 
 pub mod browser;
 pub mod prov;
+pub mod service;
 pub mod state;
 pub mod wbxml;
 pub mod wdp;
@@ -40,6 +42,7 @@ use ngfxe_gsm::sms::{self, UD_MAX};
 use ngfxe_ipnet::GATEWAY;
 
 use ngfxe_emu_core::net_options;
+use ngfxe_emu_core::push::NoService;
 
 use crate::{CStr, Effects, SC_RETRY_S, Vnet, inc, vlog, vout};
 use crate::{Internet, VnetCell};
@@ -449,10 +452,46 @@ pub const FORMAT: SettingsFormat = SettingsFormat::Browser;
 /// **\[C\]**.
 pub const DCS: u8 = sms::DCS_8BIT_CLASS1;
 
+/// What a held part is of.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+enum Carries {
+    /// The operator's settings.
+    Settings,
+    /// The MMSC's notification.
+    Notification,
+    /// A service message.
+    Service,
+}
+
+impl Carries {
+    /// Its name in the network's lines.
+    const fn name(self) -> &'static str {
+        match self {
+            Carries::Settings => "settings",
+            Carries::Notification => "MMS notification",
+            Carries::Service => "service message",
+        }
+    }
+}
+
+impl OtaPart {
+    /// What it is of: a service message by its TP-DCS ([`service::DCS`], the other two have [`DCS`]), a notification by
+    /// its push.
+    fn what(&self) -> Carries {
+        if self.dcs == service::DCS {
+            Carries::Service
+        } else if crate::mms::is_notification(&self.ud[..usize::from(self.len)]) {
+            Carries::Notification
+        } else {
+            Carries::Settings
+        }
+    }
+}
+
 impl Ota {
-    /// Cuts `m` into short messages and queues them, using the next transaction id and reference; returns their count,
-    /// or `None` (nothing queued) when they do not fit.
-    pub(crate) fn queue(&mut self, m: &Message) -> Option<u8> {
+    /// Cuts `m` into short messages of TP-DCS `dcs` and queues them, using the next transaction id and reference;
+    /// returns their count, or `None` (nothing queued) when they do not fit.
+    pub(crate) fn queue(&mut self, m: &Message, dcs: u8) -> Option<u8> {
         let parts = wdp::parts(&m.pdu, m.dst, m.src, self.reference).unwrap_or_default();
         if parts.is_empty() || self.q_n as usize + parts.len() > OTA_Q {
             return None;
@@ -461,7 +500,7 @@ impl Ota {
         for (i, p) in parts.iter().enumerate() {
             let q = &mut self.q[self.q_n as usize];
             *q = OtaPart {
-                dcs: DCS,
+                dcs,
                 seq: i as u8 + 1,
                 of,
                 len: p.len() as u8,
@@ -502,11 +541,11 @@ impl Ota {
         }
     }
 
-    /// Whether a part of a settings message is held (an MMS notification is none).
+    /// Whether a part of a settings message is held.
     fn holds_settings(&self) -> bool {
         self.q[..(self.q_n as usize).min(OTA_Q)]
             .iter()
-            .any(|p| !crate::mms::is_notification(&p.ud[..usize::from(p.len)]))
+            .any(|p| p.what() == Carries::Settings)
     }
 
     /// Drops the head part and clears the freed slot, so the section saves only what is held.
@@ -604,7 +643,7 @@ impl Vnet {
             return false;
         };
         let m = message(s, format, o.tid, cstr(&imsi));
-        let Some(of) = o.queue(&m) else {
+        let Some(of) = o.queue(&m, DCS) else {
             vout!(self, fx, "NET  settings for the phone: the service centre is full");
             return false;
         };
@@ -618,6 +657,41 @@ impl Vnet {
             of
         );
         true
+    }
+
+    /// The operator's push server sends the phone a service message with the page `url` and `text` ([`service`]; `opens`:
+    /// the phone opens the page by itself, and shows no text): queues its parts at the service centre and pages the
+    /// phone. False, with a line, without the internet option, for an address or a text the network does not take
+    /// ([`ngfxe_emu_core::push`]), or when the parts do not fit.
+    pub fn service_to_ms(&mut self, fx: &mut Effects, opens: bool, url: &str, text: &str) -> bool {
+        let why = match ngfxe_emu_core::push::service(url, text) {
+            Err(NoService::Address) => Some("its address is not a page's"),
+            Err(NoService::Long) => Some("its address and text are too long"),
+            Ok(()) => None,
+        };
+        let queued = match (why, self.ota.as_deref_mut()) {
+            (Some(why), _) => Err(why),
+            (None, None) => Err("this network has no internet (--net internet=operator|host)"),
+            (None, Some(o)) => {
+                let m = service::message(o.tid, opens, url, text);
+                o.queue(&m, service::DCS)
+                    .map(|of| (m.pdu.len(), of))
+                    .ok_or("the service centre is full")
+            }
+        };
+        match queued {
+            Ok((octets, of)) => vout!(
+                self,
+                fx,
+                "NET  service message for the phone from {} ({url}): {octets} octets in {of} message(s)",
+                CStr(SENDER)
+            ),
+            Err(why) => vout!(self, fx, "NET  service message for the phone: {why}"),
+        }
+        if queued.is_ok() {
+            self.page_for_settings(fx);
+        }
+        queued.is_ok()
     }
 
     /// Pages the phone for the queued settings unless a page is under way. Settings asked for now end the service
@@ -707,11 +781,7 @@ impl Vnet {
             self,
             fx,
             "VNET msc: CP-DATA (RP-DATA, SMS-DELIVER, {} part {} of {})",
-            if crate::mms::is_notification(&p.ud[..usize::from(p.len)]) {
-                "MMS notification"
-            } else {
-                "settings"
-            },
+            p.what().name(),
             p.seq,
             p.of
         );
@@ -734,11 +804,7 @@ impl Vnet {
         } else {
             None
         };
-        let what = if crate::mms::is_notification(&p.ud[..usize::from(p.len)]) {
-            "MMS notification"
-        } else {
-            "settings"
-        };
+        let what = p.what().name();
         if let Some(&s) = again {
             inc(&mut o.n_refused);
             self.sc_retry_at = self.now.wrapping_add(s.wrapping_mul(self.machine_hz));

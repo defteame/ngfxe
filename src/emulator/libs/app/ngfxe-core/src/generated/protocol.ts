@@ -2310,6 +2310,10 @@ multimedia: boolean,
  */
 java: boolean,
 /**
+ * It has a browser, which opens WAP pages at least: a service message's page.
+ */
+browser: boolean,
+/**
  * Its browser reads HTML pages. One that reads WML alone opens hardly a site of today's web as served, so a new
  * phone with it starts with pages converted.
  */
@@ -4644,6 +4648,18 @@ accessory: string, } | { "cmd": "sms",
 from: string,
 /**
  * The text.
+ */
+text: string, } | { "cmd": "service",
+/**
+ * The phone opens the page by itself; else it shows the text, and the page when its user asks for it.
+ */
+opens: boolean,
+/**
+ * The page's address (`ngfxe_emu_proto::push::service`).
+ */
+url: string,
+/**
+ * The text (empty: the phone shows the address).
  */
 text: string, } | { "cmd": "call",
 /**
@@ -8638,6 +8654,9 @@ export const SMS_ROOM = { gsm7: [160, 153], ucs2: [70, 67] } as const;
 export const SMS_PARTS_MAX = 6;
 export const SMS_NUMBER_MAX = 20;
 export const SMS_NAME_MAX = 11;
+
+/** The most bytes of UTF-8 a service message's address and text take together (`ngfxe_net_vocab::push`). */
+export const SERVICE_MAX = 480;
 
 /** The speech codecs the network can assign a call, by their names in `PhoneOptions.codec` (`--net codec=`'s; `SpeechCodec::ALL`): the first is the default, which an empty `codec` means too. */
 export const SPEECH_CODECS = ["fr", "efr", "amr12.2", "amr10.2", "amr7.95", "amr7.4", "amr6.7", "amr5.9", "amr5.15", "amr4.75"] as const;

@@ -1671,8 +1671,8 @@ export async function saveConfig(p) {
 }
 
 /** Phone `name` (Home shown) set to start without the operator network: a registered phone shows the operator's settings
- *  note on its idle screen 15 s after it registers, at each start, and a menu walk begun then, or once it is back there,
- *  would open the note's Options for the Menu. A scene that needs the network (a call) answers the note first instead
+ *  note on its idle screen 15 s after it first registers, and a menu walk begun then, or once it is back there, would
+ *  open the note's Options for the Menu. A scene that needs the network (a call) answers the note first instead
  *  (e2e.mjs's `answerSettings`). */
 export async function withoutNetwork(p, name = current) {
   await configure(p, name);

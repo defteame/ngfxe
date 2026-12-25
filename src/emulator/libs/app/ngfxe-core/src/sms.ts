@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-// How many short messages a text to the phone takes, and who it may come from. The twin of the network's rules
-// (`ngfxe_net_vocab::sms`, which says them), its tables and numbers the Rust's own (`./generated/protocol.ts`), held to
+// How many short messages a text to the phone takes, who it may come from, and what a service message holds. The twin of
+// the network's rules (`ngfxe_net_vocab::sms` and `push`, which say them), its tables and numbers the Rust's own (`./generated/protocol.ts`), held to
 // them by the cases the Rust writes (`./generated/sms-cases.json`, `cargo xtask gen ts`).
 
-import { SMS_GSM7, SMS_GSM7_MORE, SMS_NAME_MAX, SMS_NUMBER_MAX, SMS_ROOM } from "./generated/protocol.ts";
+import { SERVICE_MAX, SMS_GSM7, SMS_GSM7_MORE, SMS_NAME_MAX, SMS_NUMBER_MAX, SMS_ROOM } from "./generated/protocol.ts";
 
 /** `c` as it is sent: a control character goes as `?`, but for a new line and a new page. */
 function sent(c: string): string {
@@ -65,4 +65,12 @@ export function smsSender(from: string): "number" | "name" | null {
   const digits = from.startsWith("+") ? from.slice(1) : from;
   if (digits.length > 0 && digits.length <= SMS_NUMBER_MAX && /^[0-9]+$/.test(digits)) return "number";
   return smsNoSender(from) === null ? "name" : null;
+}
+
+/** Why the network doesn't take a service message with the page `url` and `text`: `address` (it starts with neither
+ *  `http://` nor `https://`, names no host, or holds a space or a character outside ASCII), or `long` (the two take more
+ *  than `SERVICE_MAX` bytes); null where it does. */
+export function noService(url: string, text: string): "address" | "long" | null {
+  if (!/^https?:\/\/[A-Za-z0-9][!-~]*$/.test(url)) return "address";
+  return new TextEncoder().encode(url + text).length > SERVICE_MAX ? "long" : null;
 }

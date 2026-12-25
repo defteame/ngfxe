@@ -161,7 +161,7 @@ try {
     return out;
   })()`);
   /** The phone powered on with its camera and microphone live and their media kept, run to its idle screen. No operator
-   *  network: 15 s after the phone registers its settings come ("Connection settings received"), at each start again, and
+   *  network: 15 s after the phone first registers its settings come ("Connection settings received"), and
    *  that note over the idle screen would take the walk's keys (a host that polls late lets the boot run past it). */
   const patch = {
     camera: "live",

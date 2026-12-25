@@ -401,6 +401,11 @@ pub fn protocol_ts() -> String {
             room(Alphabet::Ucs2),
         ));
     }
+    out.push_str(&format!(
+        "\n/** The most bytes of UTF-8 a service message's address and text take together (`ngfxe_net_vocab::push`). \
+         */\nexport const SERVICE_MAX = {};\n",
+        ngfxe_emu_proto::push::SERVICE_MAX
+    ));
     // the default first, then the rest in their order
     let codecs: Vec<String> = std::iter::once(SpeechCodec::default())
         .chain(SpeechCodec::ALL.into_iter().filter(|c| *c != SpeechCodec::default()))
@@ -700,11 +705,22 @@ struct SenderCase {
     why: Option<String>,
 }
 
+/// A service message's page and text (what it repeats, and how often), and why the network doesn't take it: `address`,
+/// `long`, or nothing.
+#[derive(Serialize)]
+struct ServiceCase {
+    url: &'static str,
+    of: &'static str,
+    times: usize,
+    why: Option<&'static str>,
+}
+
 #[derive(Serialize)]
 struct SmsCases {
     note: &'static str,
     cases: Vec<SmsCase>,
     senders: Vec<SenderCase>,
+    services: Vec<ServiceCase>,
 }
 
 /// The file [`SMS_CASES`] names.
@@ -713,6 +729,7 @@ struct SmsCases {
 /// Never: the cases are plain data.
 #[must_use]
 pub fn sms_cases() -> String {
+    use ngfxe_emu_proto::push::{NoService, SERVICE_MAX, service};
     let case = |name, of: &'static str, times, then: &'static str| {
         let text = format!("{}{then}", of.repeat(times));
         SmsCase {
@@ -724,7 +741,8 @@ pub fn sms_cases() -> String {
         }
     };
     let cases = SmsCases {
-        note: "cargo xtask gen ts: texts and the short messages each takes; senders and what each is",
+        note: "cargo xtask gen ts: texts and the short messages each takes; senders and what each is; service messages \
+               and why one is none",
         cases: vec![
             case("nothing", "", 0, ""),
             case("a full message", "a", 160, ""),
@@ -784,6 +802,32 @@ pub fn sms_cases() -> String {
                     NoSender::Char(c) => String::from(c),
                 }),
             }
+        })
+        .collect(),
+        services: [
+            ("http://wap.operator/", "News", 1),
+            ("https://example.com/a?b=c#d", "", 0),
+            ("", "News", 1),
+            ("wap.operator", "News", 1),
+            ("http://", "News", 1),
+            ("https:///x", "News", 1),
+            ("ftp://example.com/", "News", 1),
+            ("http://a b/", "News", 1),
+            ("http://пошта/", "News", 1),
+            ("http://a/", "x", SERVICE_MAX - 9),
+            ("http://a/", "x", SERVICE_MAX - 8),
+            ("http://a/", "ї", (SERVICE_MAX - 9) / 2),
+            ("http://a/", "ї", (SERVICE_MAX - 9) / 2 + 1),
+        ]
+        .into_iter()
+        .map(|(url, of, times)| ServiceCase {
+            url,
+            of,
+            times,
+            why: service(url, &of.repeat(times)).err().map(|no| match no {
+                NoService::Address => "address",
+                NoService::Long => "long",
+            }),
         })
         .collect(),
     };

@@ -10,6 +10,7 @@ use ngfxe_emu_proto::options::{
     MMIO_WINDOWS_MAX, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding, REWIND_SLOTS_MAX, Rewind,
     SNAPSHOT_AT_MAX, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, WATCH_MAX,
 };
+use ngfxe_emu_proto::push;
 use ngfxe_emu_proto::sms::{PARTS_MAX, Sender, parts, sender};
 use ngfxe_emu_spec::cnum;
 use ngfxe_emu_spec::count::{parse_count, parse_count_all};
@@ -304,6 +305,19 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
                 _ => false,
             };
         }
+        "push" => {
+            return match v {
+                "on" => {
+                    c.push = true;
+                    true
+                }
+                "off" => {
+                    c.push = false;
+                    true
+                }
+                _ => false,
+            };
+        }
         "time" => {
             return match v {
                 "on" => {
@@ -412,7 +426,7 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
     true
 }
 
-/// What a host event is (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`).
+/// What a host event is (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum HostKind {
     /// `--sms-in STEP:FROM:TEXT`.
@@ -423,6 +437,8 @@ pub enum HostKind {
     Hangup,
     /// `--settings-in STEP[:FORMAT]` (not a classic flag).
     Settings,
+    /// `--service-in STEP:show|open:URL[ TEXT]` (not a classic flag).
+    Service,
 }
 
 impl HostKind {
@@ -436,6 +452,9 @@ impl HostKind {
             HostKind::Settings => {
                 "STEP[:FORMAT], FORMAT ota, oma, oma-netwpin, oma-userpin, cp-netwpin, cp-userpin, cp-mms, ota-mms, \
                  internet, mms, ptt or all"
+            }
+            HostKind::Service => {
+                "STEP:show:URL[ TEXT] or STEP:open:URL, URL a page's (http:// or https://), at most 480 octets"
             }
         }
     }
@@ -469,7 +488,8 @@ fn net_steps(s: &[u8]) -> Option<u64> {
 }
 
 /// A host event of `kind`. A text comes from a number or a name and takes up to [`PARTS_MAX`] messages, a call from a
-/// number ([`ngfxe_emu_proto::sms`]).
+/// number ([`ngfxe_emu_proto::sms`]), a service message holds a page's address and a text
+/// ([`ngfxe_emu_proto::push::service`]).
 #[must_use]
 pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
     let b = spec.as_bytes();
@@ -537,6 +557,28 @@ pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
             Some(NetHostEvent {
                 at,
                 what: NetHost::Settings { format },
+            })
+        }
+        HostKind::Service => {
+            let (c1, c2) = (c1?, c2?);
+            let at = net_steps(&b[..c1])?;
+            let opens = match &spec[c1 + 1..c2] {
+                "show" => false,
+                "open" => true,
+                _ => return None,
+            };
+            let page = &spec[c2 + 1..];
+            let (url, text) = page.split_once(' ').unwrap_or((page, ""));
+            if push::service(url, text).is_err() || (opens && !text.is_empty()) {
+                return None;
+            }
+            Some(NetHostEvent {
+                at,
+                what: NetHost::Service {
+                    opens,
+                    url: String::from(url),
+                    text: String::from(text),
+                },
             })
         }
     }
@@ -958,6 +1000,20 @@ mod tests {
         }
     }
 
+    /// The operator's push server: off by default, on for `--service-in`; no other word.
+    #[test]
+    fn net_cell_takes_the_push_server() {
+        let mut c = CellOptions::default();
+        assert!(!c.push);
+        assert!(net_cell(&mut c, "gprs=1,internet=operator,push=on"));
+        assert!(c.push);
+        assert!(net_cell(&mut c, "push=off"));
+        assert!(!c.push);
+        for bad in ["push=", "push=1", "push=On"] {
+            assert!(!net_cell(&mut c, bad), "{bad}");
+        }
+    }
+
     /// The network's time: on by default and off; a clock in seconds since 1970 between 2000 and 2099; a zone in
     /// quarter hours from −12:00 to +14:00 with its sign; daylight saving of 0 to 2 hours.
     #[test]
@@ -1118,6 +1174,26 @@ mod tests {
                 }
             )
         );
+        let service = |spec| match net_host(HostKind::Service, spec).map(|e| (e.at, e.what)) {
+            Some((at, NetHost::Service { opens, url, text })) => Some((at, opens, url, text)),
+            _ => None,
+        };
+        let s = String::from;
+        assert_eq!(
+            service("5M:show:http://a:80/b News: two"),
+            Some((5_000_000, false, s("http://a:80/b"), s("News: two")))
+        );
+        assert_eq!(service("5:open:https://a/"), Some((5, true, s("https://a/"), s(""))));
+        for bad in [
+            "5:http://a/",
+            "5:load:http://a/",
+            "5:show:",
+            "5:show:a.example",
+            "5:open:http://a/ a text",
+            "show:http://a/",
+        ] {
+            assert_eq!(service(bad), None, "{bad}");
+        }
     }
 
     #[test]

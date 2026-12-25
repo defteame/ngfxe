@@ -56,16 +56,22 @@ describe("Java app over the air", () => {
 
   it("says before Offer where the app appears: the running phone's way to the home page, else the browser's", async () => {
     const h = await phone();
+    const home = (way: string | undefined) => {
+      const p = h.store.getState().phone;
+      if (!p) return;
+      const { browser_home: _, ...face } = p.face;
+      h.store.setState({ phone: { ...p, face: way === undefined ? face : { ...face, browser_home: way } } });
+    };
     act(() => {
+      home(undefined);
       h.store.getState().openDialog("ota");
     });
     let dialog = await screen.findByRole("dialog", { name: "Java app over the air" });
-    // the demo phone's build names no way: the browser's home page
+    // a build that names no way: the browser's home page
     expect(within(dialog).getByText(otaAppears(undefined), { exact: false })).toBeVisible();
     act(() => {
       h.store.getState().closeDialog();
-      const p = h.store.getState().phone;
-      if (p) h.store.setState({ phone: { ...p, face: { ...p.face, browser_home: "Services › Home" } } });
+      home("Services › Home");
       h.store.getState().openDialog("ota");
     });
     dialog = await screen.findByRole("dialog", { name: "Java app over the air" });

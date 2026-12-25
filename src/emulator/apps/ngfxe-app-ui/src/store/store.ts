@@ -245,11 +245,12 @@ export function isLinkLine(l: string): boolean {
 /** How long a notice stays on the hint line, milliseconds. */
 export const NOTICE_MS = 6000;
 /** The phone's commands whose answer is a core notice saying what will happen: the network's (a text message, a
- *  multimedia message, a call, a hang-up, the operator's settings, a suite offered over the air, answered once the
- *  network has it at the machine's next stop). Their answer is a toast as well as the hint line's, since the person
+ *  service message, a multimedia message, a call, a hang-up, the operator's settings, a suite offered over the air,
+ *  answered once the network has it at the machine's next stop). Their answer is a toast as well as the hint line's, since the person
  *  who just gave the command looks for it (`../app/Toasts.tsx`). */
 const ANSWERED: ReadonlySet<PhoneCommand["cmd"]> = new Set([
   "sms",
+  "service",
   "mms_in",
   "call",
   "hangup",

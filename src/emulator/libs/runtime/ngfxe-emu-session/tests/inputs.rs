@@ -11,13 +11,14 @@
 //!   hold releases itself; a key the board lacks is refused with a line and not logged;
 //! * a load drops the session's pending inputs, which the loaded machine never saw, and keeps the script's
 //!   (`--keys`), whose history the loaded `keys_through` re-derives;
-//! * the power key of a start is held as long as the board says, or the options where they do.
+//! * the power key of a start is held as long as the board says, or the options where they do;
+//! * a service message goes to the network, and into the log, only in a session with the operator's push server.
 
 use ngfxe_emu_testkit::synthetic;
 
 use ngfxe_emu_proto::api::{Command, Event, ReplayEntry};
 use ngfxe_emu_proto::common::{HostPath, KeyId, MediaSlot, PlugAction, PlugAt, SensorId};
-use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
+use ngfxe_emu_proto::options::{ImageSource, Internet, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, Session, SessionInputs};
 
 /// `ngfxe run synthetic.img --board rm37 [--keys KEYS]`, interactive, the key lines printed.
@@ -535,4 +536,43 @@ fn the_power_press_reads_the_boards_start_and_the_starts_own_hold() {
     assert_eq!((s.start_hold_ms(), s.start_held_until_ms()), (1_000, Some(1_000)));
     let s = open("nhm7-0801", Some(0));
     assert_eq!((s.start_hold_ms(), s.start_held_until_ms()), (8_000, None));
+}
+
+/// A log says at its start whether it may hold a service message (`net.push`), so a session without the push server takes
+/// none: a line says so, and nothing is logged.
+#[test]
+fn a_service_message_needs_the_operators_push_server() {
+    let page = Command::ServiceIn {
+        opens: false,
+        url: String::from("http://wap.operator/"),
+        text: String::from("News"),
+    };
+    let given = |push: bool| {
+        let mut o = SessionOptions::default();
+        o.media.image = Some(ImageSource::Firmware(HostPath(String::from("synthetic.img"))));
+        o.board.id = Some(String::from("rm37"));
+        o.run.interactive = true;
+        let cell = &mut o.net.cell;
+        (cell.gprs, cell.internet, cell.push) = (true, Internet::Operator, push);
+        let inputs = SessionInputs {
+            image: Some(Ok(synthetic::synthetic_image())),
+            ..SessionInputs::default()
+        };
+        let mut s = Session::open(o, inputs).expect("the synthetic program opens");
+        let _ = said(&mut s);
+        s.command(page.clone());
+        said(&mut s)
+    };
+    let (lines, log) = given(true);
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(
+        log.into_iter().map(|(_, c)| c).collect::<Vec<_>>(),
+        std::slice::from_ref(&page)
+    );
+    let (lines, log) = given(false);
+    assert!(log.is_empty(), "{log:?}");
+    assert!(
+        matches!(&lines[..], [(_, l)] if l.contains("no push server: --net push=on")),
+        "{lines:?}"
+    );
 }

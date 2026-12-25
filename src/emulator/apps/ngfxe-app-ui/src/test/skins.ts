@@ -51,6 +51,7 @@ export function barFace(w = 128, h = 128, skins: Skin[] = [], names: string[] = 
     abilities: {
       multimedia: true,
       java: true,
+      browser: true,
       html: true,
       files: true,
       content: true,

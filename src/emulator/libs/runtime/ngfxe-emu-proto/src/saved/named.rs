@@ -39,14 +39,26 @@ pub(super) struct Named {
 }
 
 /// The options with a name, in any order.
-pub(super) const NAMED: &[Named] = &[Named {
-    name: "net.services",
-    get: |o| o.net.cell.services.then(|| put(&true)).flatten(),
-    set: |o, value| {
-        o.net.cell.services = take(value)?;
-        Some(())
+pub(super) const NAMED: &[Named] = &[
+    // the subscriber's services: its session may hold `Command::HangupOf`
+    Named {
+        name: "net.services",
+        get: |o| o.net.cell.services.then(|| put(&true)).flatten(),
+        set: |o, value| {
+            o.net.cell.services = take(value)?;
+            Some(())
+        },
     },
-}];
+    // the operator's push server: its session may hold `Command::ServiceIn`
+    Named {
+        name: "net.push",
+        get: |o| o.net.cell.push.then(|| put(&true)).flatten(),
+        set: |o, b| {
+            o.net.cell.push = take(b)?;
+            Some(())
+        },
+    },
+];
 
 /// `value` in postcard, for [`Named::get`].
 fn put<T: Serialize>(value: &T) -> Option<Vec<u8>> {

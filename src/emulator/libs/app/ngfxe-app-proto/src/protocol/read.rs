@@ -705,6 +705,11 @@ impl PhoneCommand {
                 from: f.string("from")?,
                 text: f.string("text")?,
             },
+            "service" => PhoneCommand::Service {
+                opens: f.boolean("opens")?,
+                url: f.string("url")?,
+                text: f.string("text")?,
+            },
             "call" => PhoneCommand::Call {
                 from: f.string("from")?,
             },

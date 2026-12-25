@@ -297,6 +297,8 @@ pub struct FaceAbilities {
     pub multimedia: bool,
     /// It installs and runs Java apps.
     pub java: bool,
+    /// It has a browser, which opens WAP pages at least: a service message's page.
+    pub browser: bool,
     /// Its browser reads HTML pages. One that reads WML alone opens hardly a site of today's web as served, so a new
     /// phone with it starts with pages converted.
     pub html: bool,
@@ -324,6 +326,7 @@ impl Default for FaceAbilities {
         FaceAbilities {
             multimedia: true,
             java: true,
+            browser: true,
             html: true,
             files: true,
             content: true,
@@ -874,7 +877,7 @@ mod tests {
             serde_json::from_str::<Face>(&face).expect("a face").abilities
         };
         let all = FaceAbilities::default();
-        assert!(all.multimedia && all.java && all.html && all.files && all.content && all.camera);
+        assert!(all.multimedia && all.java && all.browser && all.html && all.files && all.content && all.camera);
         assert_eq!(read(""), all);
         assert_eq!(
             read(r#","abilities":{"java":false}"#),

@@ -92,6 +92,15 @@ pub enum PhoneCommand {
         /// The text.
         text: String,
     },
+    /// The operator's push server has a service message for the phone: a page, and the text the phone shows for it.
+    Service {
+        /// The phone opens the page by itself; else it shows the text, and the page when its user asks for it.
+        opens: bool,
+        /// The page's address (`ngfxe_emu_proto::push::service`).
+        url: String,
+        /// The text (empty: the phone shows the address).
+        text: String,
+    },
     /// A call for the phone.
     Call {
         /// The caller's number.
@@ -282,6 +291,11 @@ impl PhoneCommand {
             },
             PhoneCommand::Sms { from, text } => PhoneCmd::Sms {
                 from: from.clone(),
+                text: text.clone(),
+            },
+            PhoneCommand::Service { opens, url, text } => PhoneCmd::Service {
+                opens: *opens,
+                url: url.clone(),
                 text: text.clone(),
             },
             PhoneCommand::Call { from } => PhoneCmd::Call { from: from.clone() },

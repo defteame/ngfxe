@@ -87,6 +87,8 @@ pub struct FaceAbilities {
     pub multimedia: bool,
     /// Java apps ([`Abilities::java`]).
     pub java: bool,
+    /// A browser, which opens WAP pages at least ([`Abilities::browser`]).
+    pub browser: bool,
     /// HTML pages in its browser ([`Abilities::html`]).
     pub html: bool,
     /// Files ([`Abilities::files`]).
@@ -109,6 +111,7 @@ fn abilities_of(caps: Union<'_>, product: Option<&Product>, board: &Board) -> Fa
     FaceAbilities {
         multimedia: able(|a| a.multimedia),
         java: able(|a| a.java),
+        browser: able(|a| a.browser),
         html: able(|a| a.html),
         files: able(|a| a.files),
         content: product.is_none_or(Product::takes_content),

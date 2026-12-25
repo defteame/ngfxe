@@ -158,6 +158,7 @@ export const MOCK_FACE: Face = {
   abilities: {
     multimedia: true,
     java: true,
+    browser: true,
     html: true,
     files: true,
     content: true,

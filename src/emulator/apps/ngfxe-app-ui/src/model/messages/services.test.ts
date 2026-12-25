@@ -15,6 +15,7 @@ const phone = (names: string[], multimedia = true, services = false): Pick<Face,
   abilities: {
     multimedia,
     java: true,
+    browser: true,
     html: true,
     files: true,
     content: true,

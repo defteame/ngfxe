@@ -83,27 +83,32 @@ impl KeyPort for NodeKeys<'_> {
     }
 }
 
-/// An options host event as the framework's [`HostEvent`].
-pub(crate) fn host_of(e: &NetHostEvent) -> HostEvent<'_> {
+/// An options host event as the framework's [`HostEvent`], given to `f`.
+pub(crate) fn with_host<R>(e: &NetHostEvent, f: impl FnOnce(&HostEvent<'_>) -> R) -> R {
+    let page;
     let (kind, from, text) = match &e.what {
         NetHost::Sms { from, text } => (HostKind::Sms, from.as_str(), text.as_str()),
         NetHost::Call { from } => (HostKind::Call, from.as_str(), ""),
         NetHost::Hangup => (HostKind::Hangup, "", ""),
         NetHost::HangupOf { peer } => (HostKind::Hangup, peer.as_str(), ""),
         NetHost::Settings { format } => (HostKind::Settings, "", format.name()),
+        NetHost::Service { opens, url, text } => {
+            page = alloc::format!("{url} {text}");
+            (HostKind::Service { opens: *opens }, "", page.as_str())
+        }
     };
-    HostEvent {
+    f(&HostEvent {
         at: e.at,
         kind,
         from,
         text,
-    }
+    })
 }
 
 /// An options host event as the network model takes it, for the world options' `host_events`, which the assembly adds
 /// to the network it builds.
 pub(crate) fn net_event(e: &NetHostEvent) -> HostEv {
-    HostEv::from(&host_of(e))
+    with_host(e, |e| HostEv::from(e))
 }
 
 /// The network's host side, on the node whose radio it is.
@@ -111,7 +116,7 @@ pub(crate) struct Net<'a>(pub(crate) &'a mut AnyNode);
 
 impl NetworkHost for Net<'_> {
     fn add(&mut self, event: &NetHostEvent) -> bool {
-        self.0.world().host_event(&host_of(event))
+        with_host(event, |e| self.0.world().host_event(e))
     }
 }
 

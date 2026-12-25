@@ -226,6 +226,7 @@ const fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities 
     FaceAbilities {
         multimedia: a.multimedia,
         java: a.java,
+        browser: a.browser,
         html: a.html,
         files: a.files,
         content: a.content,

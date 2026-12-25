@@ -261,6 +261,9 @@ pub struct CellOptions {
     /// registers. Off for a phone that has had them, as the apps start one from its kept memory: they come only when
     /// asked for. Nothing without the internet.
     pub settings: bool,
+    /// `push=on` or `off` (the default): the operator's push server, whose service messages the phone gets
+    /// ([`NetHost::Service`], [`crate::api::Command::ServiceIn`]). Nothing without the internet.
+    pub push: bool,
 }
 
 /// The network's time (`--net time= clock= zone= dst=`): whether MM INFORMATION carries it after each registration, when
@@ -387,6 +390,7 @@ impl Default for CellOptions {
             services: false,
             time: NetTime::default(),
             settings: true,
+            push: false,
         }
     }
 }
@@ -452,6 +456,16 @@ pub enum NetHost {
     HangupOf {
         /// The far end's number, as it called or was called.
         peer: String,
+    },
+    /// `--service-in STEP:show|open:URL[ TEXT]`: the operator's push server sends the phone a service message (the
+    /// network needs `push=on`, which the flag switches on).
+    Service {
+        /// The phone opens the page by itself; else it shows the text, and the page when its user asks for it.
+        opens: bool,
+        /// The page's address ([`crate::push::service`]).
+        url: String,
+        /// The text (none is shown where the phone opens the page).
+        text: String,
     },
 }
 

@@ -41,6 +41,8 @@ ngfxe builds its flash image from Nokia's package.
   files in it can be brought in, and an instance with such files can be duplicated. All three ended with an error.
 - During a call, *Incoming call…* says that the caller hears the busy tone, and the item that ends a call from the other
   side names the caller, such as *+15550123 hangs up*.
+- *Incoming text message…* also sends a service message: a page's address with a text, which the phone shows and whose
+  page it opens when asked, or a page it opens by itself if its settings allow it.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.

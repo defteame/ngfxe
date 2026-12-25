@@ -1,5 +1,5 @@
 {
-  "note": "cargo xtask gen ts: texts and the short messages each takes; senders and what each is",
+  "note": "cargo xtask gen ts: texts and the short messages each takes; senders and what each is; service messages and why one is none",
   "cases": [
     {
       "name": "nothing",
@@ -271,6 +271,86 @@
       "from": "   ",
       "is": null,
       "why": "blank"
+    }
+  ],
+  "services": [
+    {
+      "url": "http://wap.operator/",
+      "of": "News",
+      "times": 1,
+      "why": null
+    },
+    {
+      "url": "https://example.com/a?b=c#d",
+      "of": "",
+      "times": 0,
+      "why": null
+    },
+    {
+      "url": "",
+      "of": "News",
+      "times": 1,
+      "why": "address"
+    },
+    {
+      "url": "wap.operator",
+      "of": "News",
+      "times": 1,
+      "why": "address"
+    },
+    {
+      "url": "http://",
+      "of": "News",
+      "times": 1,
+      "why": "address"
+    },
+    {
+      "url": "https:///x",
+      "of": "News",
+      "times": 1,
+      "why": "address"
+    },
+    {
+      "url": "ftp://example.com/",
+      "of": "News",
+      "times": 1,
+      "why": "address"
+    },
+    {
+      "url": "http://a b/",
+      "of": "News",
+      "times": 1,
+      "why": "address"
+    },
+    {
+      "url": "http://пошта/",
+      "of": "News",
+      "times": 1,
+      "why": "address"
+    },
+    {
+      "url": "http://a/",
+      "of": "x",
+      "times": 471,
+      "why": null
+    },
+    {
+      "url": "http://a/",
+      "of": "x",
+      "times": 472,
+      "why": "long"
+    },
+    {
+      "url": "http://a/",
+      "of": "ї",
+      "times": 235,
+      "why": null
+    },
+    {
+      "url": "http://a/",
+      "of": "ї",
+      "times": 236,
+      "why": "long"
     }
   ]
 }

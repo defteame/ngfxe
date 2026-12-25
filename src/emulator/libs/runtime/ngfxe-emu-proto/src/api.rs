@@ -228,6 +228,17 @@ pub enum Command {
         /// The far end's number, as it called or was called.
         peer: String,
     },
+    /// The operator's push server sends the phone a service message. Slot: item 17g, as `--service-in`; a session
+    /// without the push server (`--net push=on`) drops it with a line, and the network one whose address or length it
+    /// does not take ([`crate::push::service`]).
+    ServiceIn {
+        /// The phone opens the page by itself; else it shows the text, and the page when its user asks for it.
+        opens: bool,
+        /// The page's address.
+        url: String,
+        /// The text (none is shown where the phone opens the page).
+        text: String,
+    },
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact

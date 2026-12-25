@@ -234,6 +234,10 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
 - On these three phones calls can be diverted to the voice mailbox, 555 0103, in the phone's own call settings. The
   caller leaves a message there, the phone shows that one is waiting, and a call to 555 0103 plays it. The number
   555 0104 is always busy, so the phone's automatic redial has something to try.
+- *Incoming text message…* also sends a service message to a phone with a browser: the operator's word of a page, with a
+  text. The phone shows it, and opens the page when you ask it to. With *Open the page* it has no text, and the phone
+  opens the page by itself if its settings allow it: the 6230 does once *Message filter* is off (in *Web*, *Settings*,
+  *Service inbox settings*). Some phones show it like any other, and some show nothing.
 
 Browsing and multimedia messages need the operator's settings. The network sends them to a new phone once, about 15
 seconds after it first registers. Save them when the phone shows them. If the phone is switched off before they arrive,

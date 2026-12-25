@@ -35,6 +35,11 @@ pub enum HostKind {
     Hangup,
     /// The operator sends the phone its internet settings.
     Settings,
+    /// The operator's push server sends the phone a service message.
+    Service {
+        /// The phone opens the page by itself; else it shows the text, and the page when its user asks for it.
+        opens: bool,
+    },
 }
 
 /// An event of the network's host script (`--sms-in`, `--call-in`, `--hangup`, a session's command), done by the
@@ -47,7 +52,7 @@ pub struct HostEvent<'a> {
     pub kind: HostKind,
     /// The sender's or caller's number.
     pub from: &'a str,
-    /// The message's text, or the settings format's name.
+    /// The message's text, the settings format's name, or a service message's page and, after a space, its text.
     pub text: &'a str,
 }
 

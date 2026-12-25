@@ -41,6 +41,7 @@ pub fn is_network(r: &ReplayRecord) -> bool {
                 | Command::Hangup
                 | Command::HangupOf { .. }
                 | Command::SettingsIn { .. }
+                | Command::ServiceIn { .. }
         )
     )
 }

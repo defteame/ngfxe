@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The host's script: the rest of the world, as the network sees it. `--sms-in`, `--call-in`, `--hangup` and
-//! `--settings-in` become events at a machine step, fired when due by the network pump ([`Vnet::pump`]).
+//! The host's script: the rest of the world, as the network sees it. `--sms-in`, `--call-in`, `--hangup`,
+//! `--settings-in` and `--service-in` become events at a machine step, fired when due by the network pump ([`Vnet::pump`]).
 //!
 //! The script is the run's input, never state: a restore keeps the restored run's list and treats every event before
 //! `host_through` as fired ([`crate::state`]).
@@ -24,7 +24,7 @@ pub struct HostEv {
     pub kind: HostKind,
     /// The originator, NUL-terminated.
     pub from: [u8; ADDR_MAX + 2],
-    /// The text, or the name of the settings' format.
+    /// The text, the name of the settings' format, or a service message's page and, after a space, its text.
     pub text: String,
 }
 
@@ -111,6 +111,10 @@ impl Vnet {
                         Some(c) => self.carry_to_ms(fx, c),
                         None => self.settings_to_ms(fx, named.and_then(crate::SettingsFormat::of)),
                     };
+                }
+                HostKind::Service { opens } => {
+                    let (url, text) = e.text.split_once(' ').unwrap_or((&e.text, ""));
+                    self.service_to_ms(fx, opens, url, text);
                 }
             }
         }

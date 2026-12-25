@@ -139,6 +139,7 @@ fn cell(r: &mut Rng) -> CellOptions {
     c.time.zone_q = r.range(0, 104) as i8 - 48;
     c.time.dst = r.below(3) as u8;
     c.settings = r.chance(70);
+    c.push = r.chance(20);
     c
 }
 
@@ -148,8 +149,24 @@ fn host_event(r: &mut Rng) -> NetHostEvent {
         let n = r.range(1, 20);
         format!("{plus}{}", digits(r, n))
     };
-    let what = match r.below(5) {
+    let what = match r.below(6) {
         4 => NetHost::HangupOf { peer: from(r) },
+        5 => {
+            let opens = r.chance(30);
+            NetHost::Service {
+                opens,
+                url: format!(
+                    "http{}://a.example/{}",
+                    if r.chance(30) { "s" } else { "" },
+                    digits(r, 3)
+                ),
+                text: if opens {
+                    String::new()
+                } else {
+                    String::from("News: two")
+                },
+            }
+        }
         3 => NetHost::Settings {
             format: if r.chance(50) {
                 SettingsFormat::Network
@@ -197,6 +214,8 @@ fn options(r: &mut Rng, valid_late: bool) -> SessionOptions {
     o.net.cell = cell(r);
     for _ in 0..r.below(17) {
         let e = host_event(r);
+        // the flag switches the push server on
+        o.net.cell.push |= matches!(e.what, NetHost::Service { .. });
         o.net.host.push(e);
     }
     if r.chance(40) {

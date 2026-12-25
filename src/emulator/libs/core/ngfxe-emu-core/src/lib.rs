@@ -63,6 +63,8 @@ pub use ngfxe_net_vocab::band;
 pub use ngfxe_net_vocab::net_options;
 /// The push-to-talk link's wire facts (`ngfxe-net-vocab`'s): the machine's path to them.
 pub use ngfxe_net_vocab::poc;
+/// What a service message holds (`ngfxe-net-vocab`'s): the machine's path to it.
+pub use ngfxe_net_vocab::push;
 /// A text's alphabets and parts (`ngfxe-net-vocab`'s): the machine's path to them.
 pub use ngfxe_net_vocab::sms;
 pub use node::{

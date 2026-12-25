@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The network's text messages and calls as the apps report them: what *Incoming text message…* and *Incoming call…*
-//! send and answer. The network takes a text from a number or a name, in at most [`PARTS_MAX`] messages, and a call
-//! from a number ([`ngfxe_emu_proto::sms`]). The page checks the same before it sends (`@ngfxe/core`'s `sms.ts`, the
+//! send and answer. The network takes a text from a number or a name, in at most [`PARTS_MAX`] messages, a service
+//! message with a page's address ([`ngfxe_emu_proto::push`]), and a call from a number ([`ngfxe_emu_proto::sms`]). The page checks the same before it sends (`@ngfxe/core`'s `sms.ts`, the
 //! twin of the rules); the core checks again for anything else that asks, so it never says a text is on its way that the
 //! network will not take.
 
+use ngfxe_emu_proto::push::{NoService, SERVICE_MAX, service};
 use ngfxe_emu_proto::sms::{NAME_MAX, NoSender, PARTS_MAX, Sender, parts, sender, sender_of};
 
 use crate::command::Notice;
@@ -21,6 +22,8 @@ pub const NO_NETWORK_CALL: &str = "No network: turn on Emulate operator network,
 pub struct Asked {
     /// The phone's options have the operator network.
     pub cell: bool,
+    /// … with the operator's push server, which every operator network the app emulates has.
+    pub push: bool,
     /// The phone is registered with the network now.
     pub registered: bool,
     /// The calls the phone has now.
@@ -71,6 +74,30 @@ pub fn text_in(a: &Asked, from: &str, text: &str) -> (bool, Notice) {
     )
 }
 
+/// Whether a service message with the page `url` and `text` goes to the network, and what the command answers.
+#[must_use]
+pub fn service_in(a: &Asked, url: &str, text: &str) -> (bool, Notice) {
+    if !a.cell || !a.push {
+        return (false, Notice::error(NO_NETWORK_TEXT));
+    }
+    match service(url, text) {
+        Ok(()) => (
+            true,
+            Notice::info(format!("Service message with {url} on its way{}", once(a))),
+        ),
+        Err(NoService::Address) => (
+            false,
+            Notice::error("Not sent: a page's address starts with http:// or https:// and has no spaces"),
+        ),
+        Err(NoService::Long) => (
+            false,
+            Notice::error(format!(
+                "Not sent: the page's address and the text take {SERVICE_MAX} bytes at most"
+            )),
+        ),
+    }
+}
+
 /// Whether a call from `from` goes to the network, and what the command answers.
 #[must_use]
 pub fn call_in(a: &Asked, from: &str) -> (bool, Notice) {
@@ -107,6 +134,7 @@ mod tests {
 
     const ON: Asked = Asked {
         cell: true,
+        push: true,
         registered: true,
         calls: 0,
         second: false,
@@ -152,6 +180,30 @@ mod tests {
         assert!(text_in(&ON, "123", &longest).0);
         let (sent, words) = said(text_in(&ON, "123", &format!("{longest}a")));
         assert!(!sent && words.starts_with("Not sent: a text takes"), "{words}");
+    }
+
+    #[test]
+    fn a_service_message_has_a_page() {
+        assert_eq!(
+            said(service_in(&ON, "http://wap.operator/", "News")),
+            (
+                true,
+                String::from("Service message with http://wap.operator/ on its way")
+            )
+        );
+        let (sent, words) = said(service_in(&ON, "wap.operator", "News"));
+        assert!(!sent && words.starts_with("Not sent: a page's address"), "{words}");
+        let (sent, words) = said(service_in(&ON, "http://wap.operator/", &"x".repeat(SERVICE_MAX)));
+        assert!(
+            !sent && words.contains(&format!("{SERVICE_MAX} bytes at most")),
+            "{words}"
+        );
+        for off in [Asked { cell: false, ..ON }, Asked { push: false, ..ON }] {
+            assert_eq!(
+                said(service_in(&off, "http://a/", "")),
+                (false, String::from(NO_NETWORK_TEXT))
+            );
+        }
     }
 
     #[test]

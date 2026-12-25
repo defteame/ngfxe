@@ -209,6 +209,8 @@ impl From<CellWire<InternetWire>> for CellOptions {
             time: crate::options::NetTime::BEFORE,
             // format 22 says so after the time where they were off
             settings: true,
+            // an earlier log ran without the push server
+            push: false,
         }
     }
 }
