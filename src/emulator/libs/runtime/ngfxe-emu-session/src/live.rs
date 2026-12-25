@@ -116,8 +116,13 @@ pub struct LiveStatus {
     pub camera_skipped: u64,
     /// Pictures the phone's camera has taken since the machine was built (viewfinder frames and stills;
     /// `PhoneIo::camera_reads`): nonzero once the phone uses its camera, never from the power-up probe \[C: RH-20 04.08
-    /// and 06.34, RM-37, NHL-4JX, RH-37, NPL-5: none at boot and idle, about 15 a second in the viewfinder\].
+    /// and 06.34, RM-37, NHL-4JX, RH-37, NPL-5: none at boot and idle, about 15 a second in the viewfinder\]. The 7610
+    /// is the exception: in the first quarter of a minute of each start its own software takes 30 of a photo's size
+    /// ([`LiveStatus::camera_large`]) \[C:run\].
     pub camera_reads: u64,
+    /// The pictures the camera gives now have a photo's size, so they are no viewfinder's
+    /// (`PhoneIo::camera_large`).
+    pub camera_large: bool,
     /// The microphone is live.
     pub mic_live: bool,
     /// The phone listens now.
@@ -214,6 +219,7 @@ impl Live {
             camera_taken: self.cam_taken,
             camera_skipped: self.cam_skipped,
             camera_reads: camera.map_or(0, |(n, i)| PhoneIo::camera_reads(n, i)),
+            camera_large: camera.is_some_and(|(n, i)| PhoneIo::camera_large(n, i)),
             mic_live: m.live,
             mic_listening: m.listening,
             mic_taken: self.mic_taken,

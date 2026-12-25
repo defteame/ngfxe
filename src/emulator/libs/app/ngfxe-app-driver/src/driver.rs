@@ -1390,7 +1390,7 @@ impl<E: Opens> Phone<E> {
         let live = self.s.live_status();
         if let Some(u) = self.uses.as_mut() {
             let now = u64::try_from(guest_of(&self.s).as_micros()).unwrap_or(u64::MAX);
-            (st.camera_in_use, st.mic_in_use) = u.look(now, live.camera_reads, live.mic_listening);
+            (st.camera_in_use, st.mic_in_use) = u.look(now, &live);
         }
         // the microphone's level: the loudest since the last status that went out (no change of its own)
         self.mic_peak = self.mic_peak.max(live.mic_level);

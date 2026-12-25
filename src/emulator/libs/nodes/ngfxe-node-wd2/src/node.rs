@@ -1235,6 +1235,11 @@ impl PhoneIo for Wd2Node {
         c.map_or(0, |c| c.sensor.scene_reads())
     }
 
+    fn camera_large(&self, camera: usize) -> bool {
+        let c = self.fab.d.camera.as_deref().filter(|_| camera == 0);
+        c.is_some_and(|c| c.sensor.large())
+    }
+
     fn camera_preview(&self, camera: usize, width: u32, height: u32, rgb: &mut [u8]) -> bool {
         let fits = u64::from(width) * u64::from(height) * 3 == rgb.len() as u64 && width > 0 && height > 0;
         match self.fab.d.camera.as_deref().filter(|_| camera == 0 && fits) {

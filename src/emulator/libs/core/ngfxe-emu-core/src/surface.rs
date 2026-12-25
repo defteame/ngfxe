@@ -705,6 +705,13 @@ pub trait PhoneIo {
         0
     }
 
+    /// Whether the pictures camera `camera` gives now have a photo's size. A viewfinder's and a film's are smaller, so
+    /// a run of large ones is no program showing what the camera sees. `false` where a node doesn't tell them apart.
+    fn camera_large(&self, camera: usize) -> bool {
+        let _ = camera;
+        false
+    }
+
     /// Renders what is in front of camera `camera`'s lens as its next picture would show it, at `width × height` into
     /// `rgb` (RGB888): a host's preview, read only. False for a buffer of another size.
     fn camera_preview(&self, camera: usize, width: u32, height: u32, rgb: &mut [u8]) -> bool {

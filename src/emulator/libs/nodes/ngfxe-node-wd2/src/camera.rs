@@ -62,6 +62,10 @@ const GAP_PARTS: u64 = 10;
 /// No picture due.
 const NEVER: u64 = u64::MAX;
 
+/// The smallest photo either phone's Camera takes \[C:run: the 7610's pictures are 1152 × 864 and the 6600's 640 × 480,
+/// both viewfinders' 160 × 120\].
+const PHOTO: (u32, u32) = (640, 480);
+
 /// When the next picture starts or ends.
 #[derive(Clone, PartialEq, Eq, Debug, Visit)]
 pub(crate) struct Turn {
@@ -115,6 +119,11 @@ impl Sensor {
             Self::Mx(s) => s.picture().map(|(size, format)| (size, format as u8)),
             Self::Vga(s) => s.picture().map(|(size, format)| (size, format as u8)),
         }
+    }
+
+    /// Whether it gives pictures of [`PHOTO`]'s size or larger.
+    pub(crate) fn large(&self) -> bool {
+        self.picture().is_some_and(|((w, h), _)| w >= PHOTO.0 && h >= PHOTO.1)
     }
 
     pub(crate) fn scene_reads(&self) -> u64 {
@@ -488,6 +497,21 @@ mod tests {
         assert!(c.sensor.picture().is_none());
         ngfxe_emu_state::load(tcm8100::SECTION.name, &mut c.sensor, &bytes).unwrap();
         assert_eq!(c.sensor.picture().unwrap().0, (640, 480));
+    }
+
+    #[test]
+    fn a_photo_s_picture_is_large_and_a_viewfinder_s_is_not() {
+        let (mut c, _) = giving();
+        assert!(!c.sensor.large(), "160 × 120");
+        for (code, large) in [(0, true), (1, true), (2, false), (5, false)] {
+            let fx = &mut Effects::default();
+            let bus = c.sensor.target();
+            assert!(bus.addressed(ADDRESS, false, fx));
+            assert!(bus.written(reg::PICTURE as u8, fx) && bus.written(0x20 | code, fx));
+            assert_eq!(c.sensor.large(), large, "{:?}", c.sensor.picture());
+        }
+        c.sensor.enable(false);
+        assert!(!c.sensor.large(), "it gives none");
     }
 
     #[test]

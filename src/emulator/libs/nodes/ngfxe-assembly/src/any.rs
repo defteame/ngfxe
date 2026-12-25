@@ -261,6 +261,9 @@ impl PhoneIo for AnyNode {
     fn camera_reads(&self, camera: usize) -> u64 {
         each!(self, n => PhoneIo::camera_reads(&**n, camera))
     }
+    fn camera_large(&self, camera: usize) -> bool {
+        each!(self, n => PhoneIo::camera_large(&**n, camera))
+    }
     fn camera_preview(&self, camera: usize, width: u32, height: u32, rgb: &mut [u8]) -> bool {
         each!(self, n => PhoneIo::camera_preview(&**n, camera, width, height, rgb))
     }

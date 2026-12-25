@@ -11,6 +11,8 @@
 //! is meant for, never for a count of steps: a view S60 has not drawn whole drops keys. The trial holds:
 //!
 //! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer;
+//! - the camera is in use, as the app's page is told, while the viewfinder stands and never before Camera opens: the
+//!   7610's own software takes pictures at each start, and no page may ask for a camera then;
 //! - pictures came in at the camera port while Camera stood open;
 //! - the viewfinder: the test card's eight bars in order (white, yellow, cyan, green, magenta, red, blue, black) on
 //!   over [`BAR_ROWS`] rows of the panel, and the picture moving (the card's square crosses it);
@@ -121,6 +123,11 @@ fn bars_on_row(rgb: &[u8], width: usize, y: usize) -> bool {
 /// The phone in a session.
 struct Phone {
     f: Frontend,
+    /// The use of its camera as the app's driver reads it.
+    uses: ngfxe_app_driver::driver::Uses,
+    /// Whether the camera is in use now, and the steps at which that changed.
+    in_use: bool,
+    changes: Vec<u64>,
 }
 
 impl Phone {
@@ -138,6 +145,9 @@ impl Phone {
         let s = Session::open(o, inputs).map_err(|e| fail(format!("the session does not open: {:?}", e.lines)))?;
         let mut p = Phone {
             f: Frontend::new(test, s),
+            uses: ngfxe_app_driver::driver::Uses::new(),
+            in_use: false,
+            changes: Vec::new(),
         };
         p.f.drain();
         Ok(p)
@@ -149,6 +159,12 @@ impl Phone {
             let n = (to - self.f.s.steps()).min(SLICE);
             let stop = self.f.s.run(GuestDuration::Steps(n));
             self.f.drain();
+            let (us, live) = (self.f.s.status().guest_us, self.f.s.live_status());
+            let (camera, _) = self.uses.look(us, &live);
+            if camera != self.in_use {
+                self.in_use = camera;
+                self.changes.push(self.f.s.steps());
+            }
             match stop {
                 RunStop::Budget => {}
                 other => {
@@ -277,7 +293,7 @@ fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
     p.until("the idle screen", DRAWN_BY, |_, now, still| {
         Ok(now != date && still >= DRAWN)
     })?;
-    let before = p.pictures();
+    let (before, early) = (p.pictures(), p.changes.clone());
     p.press("lsk", 0)?;
     p.until(
         &format!("Camera's viewfinder, the card's bars on over {BAR_ROWS} rows"),
@@ -290,6 +306,7 @@ fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
     p.run_to(finder_at + SECOND / 2)?;
     let (_, b) = p.picture()?;
     let came = p.pictures() - before;
+    let in_use = p.in_use;
     p.press("select", 0)?;
     p.until("the picture taken's view", DRAWN_BY, |p, _, still| {
         Ok(p.top() == TAKEN_TOP[at] && still >= STILL)
@@ -300,9 +317,9 @@ fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
     p.run_to(taken_at + SECOND)?;
     let (_, later) = p.picture()?;
     say(&format!(
-        "wd2_camera {build}: {came} picture(s) came in at the camera port while Camera stood open; the viewfinder's \
-         bars at {} on rows {}, half a second later the picture {}; the picture taken at {} on rows {}, a second \
-         later {}; {:.0} s of host time",
+        "wd2_camera {build}: {before} picture(s) came in at the camera port before Camera opened and {came} while it \
+         stood open; the viewfinder's bars at {} on rows {}, half a second later the picture {}; the picture taken at \
+         {} on rows {}, a second later {}; {:.0} s of host time",
         secs(finder_at),
         rows(&finder),
         if a == b { "the same" } else { "moved" },
@@ -312,6 +329,11 @@ fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
         t0.elapsed().as_secs_f64()
     ));
     c.ok(&format!("pictures came in at the camera port ({came})"), came > 0)?;
+    c.ok(
+        &format!("the camera isn't in use before Camera opens (changes at steps {early:?})"),
+        early.is_empty(),
+    )?;
+    c.ok("the camera is in use while the viewfinder stands", in_use)?;
     c.ok(
         &format!("the viewfinder shows the test card's bars in order on over {BAR_ROWS} rows"),
         finder.len() > BAR_ROWS,

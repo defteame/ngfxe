@@ -591,7 +591,7 @@ impl InUse {
             self.d.drain();
             let live = self.d.s.live_status();
             let us = self.d.s.status().guest_us;
-            let now = self.uses.look(us, live.camera_reads, live.mic_listening);
+            let now = self.uses.look(us, &live);
             if now != self.now {
                 self.now = now;
                 self.edges.push((self.phase, us / 1_000, now.0, now.1));
