@@ -28,6 +28,8 @@ const PHONE: Address = [1, 0, 0, 0xA, 0, 0];
 const CODE: &[u8] = b"1234";
 /// The phone's packet buffers for data.
 const BUFFERS: u16 = 8;
+/// The server of a serial port that is only a bell.
+const BELL: u8 = 2;
 
 /// The phone's push of a file: where it is with it.
 enum Push {
@@ -37,6 +39,8 @@ enum Push {
     Opening(u8),
     /// The line, and the session on it.
     Line(u16, u8, Io, Task<Result<(), Error>>),
+    /// The line to the PC's serial port, and what the PC said on it.
+    Called(Vec<u8>),
 }
 
 /// The phone: its controller and its host.
@@ -64,6 +68,13 @@ struct Phone {
     /// The file to send, and how far that is.
     send: Option<(&'static str, Vec<u8>)>,
     push: Option<Push>,
+    /// What it wants of the PC.
+    wants: u16,
+    /// The servers it lets the PC use.
+    servers: Vec<u8>,
+    /// How long after its bell it calls the PC back, in steps, and when that is.
+    calls_back: Option<u64>,
+    calls_at: Option<u64>,
     /// The search's answers.
     found: Vec<Address>,
     /// Links it has had.
@@ -105,6 +116,10 @@ impl Phone {
             key: None,
             send: None,
             push: None,
+            wants: uuid::OBJECT_PUSH,
+            servers: vec![9, 12],
+            calls_back: None,
+            calls_at: None,
             found: Vec::new(),
             links: 0,
         };
@@ -203,18 +218,23 @@ impl Phone {
     /// The layers above the controller.
     fn layers(&mut self, now: u64) -> bool {
         let mut moved = false;
+        if self.calls_at.is_some_and(|t| t <= now) {
+            self.calls_at = None;
+            self.wants = uuid::SERIAL_PORT;
+            self.channels.open(PSM_SDP);
+        }
         while let Some(e) = self.channels.next_event() {
             moved = true;
             match e {
                 l2cap::Event::Opened { channel, psm, theirs } => match (psm, theirs) {
                     (PSM_SDP, true) => self.asked.push(channel),
                     (PSM_SDP, false) => {
-                        let (q, first) = Query::new(sdp::short(uuid::OBJECT_PUSH));
+                        let (q, first) = Query::new(sdp::short(self.wants));
                         self.push = Some(Push::Asking(q));
                         self.channels.send(channel, &first);
                     }
                     _ => {
-                        let mut m = Mux::new(!theirs, self.channels.mtu(channel), &[9, 12]);
+                        let mut m = Mux::new(!theirs, self.channels.mtu(channel), &self.servers);
                         if let Some(Push::Opening(server)) = self.push {
                             m.open(server);
                         }
@@ -288,6 +308,13 @@ impl Phone {
 
     fn line(&mut self, now: u64, channel: u16, e: rfcomm::Event) {
         match e {
+            rfcomm::Event::Opened { dlci, theirs: true } if Mux::server(dlci) == BELL => {
+                self.muxes.get_mut(&channel).unwrap().close(dlci);
+                self.calls_at = self.calls_back.map(|t| now + t);
+            }
+            rfcomm::Event::Opened { theirs: false, .. } if self.wants == uuid::SERIAL_PORT => {
+                self.push = Some(Push::Called(Vec::new()));
+            }
             rfcomm::Event::Opened { dlci, theirs: true } => {
                 self.lines.insert((channel, dlci), ObexStream::new());
             }
@@ -309,11 +336,13 @@ impl Phone {
                         let a = self.files.answer(&p);
                         self.muxes.get_mut(&channel).unwrap().send(dlci, &a);
                     }
+                } else if let Some(Push::Called(said)) = &mut self.push {
+                    said.extend(bytes);
                 } else if let Some(Push::Line(_, _, io, _)) = &self.push {
                     io.input(clock(now), &bytes);
                 }
             }
-            rfcomm::Event::Closed { dlci } => {
+            rfcomm::Event::Closed { dlci, .. } => {
                 self.lines.remove(&(channel, dlci));
                 let m = self.muxes.get(&channel).unwrap();
                 if m.opened_here() && m.is_empty() {
@@ -388,6 +417,7 @@ impl Room {
                 (d.as_nanos() * u128::from(HZ)).div_ceil(1_000_000_000) as u64
             });
             let next = self.phone.c.due().min(due.max(self.now + 1));
+            let next = next.min(self.phone.calls_at.unwrap_or(u64::MAX));
             if next > end {
                 self.now = end;
                 return false;
@@ -605,6 +635,44 @@ fn what_the_phone_offers() {
     r.phone.records.pop();
     let e = r.job(files(vec![FileStep::Drives]));
     assert_eq!(e, trouble(Trouble::NoService));
+}
+
+/// The serial port of a phone with mRouter is a bell: the phone lets go of the PC's line and connects to the PC's own
+/// serial port, over the same link.
+#[test]
+fn a_phone_that_calls_back() {
+    let look = || Job::Files {
+        on: Transport::Bluetooth,
+        service: Service::MRouter,
+        steps: vec![FileStep::Drives],
+        obex_max: 0,
+        timeout: LOOK,
+    };
+    let mut r = Room::new();
+    r.phone.records.push(Record::serial_port(BELL, "Bluetooth Serial Port"));
+    // its person says no: that is told at once
+    let from = r.now;
+    assert_eq!(r.job(look()), trouble(Trouble::NotAccepted));
+    assert!(r.now - from < 5 * HZ);
+    // it takes the call, and that is all
+    r.phone.servers.push(BELL);
+    let late = r.job(look());
+    assert!(matches!(late, Err(JobError::Link(Error::Timeout(_)))), "{late:?}");
+    // later than an idle link would last
+    assert!(r.run(4_000, |r| r.phone.handle.is_none()));
+    let links = r.phone.links;
+    r.phone.calls_back = Some(3 * HZ);
+    let id = r.pc.push(look()).unwrap();
+    let said = |r: &Room| match &r.phone.push {
+        Some(Push::Called(said)) => said.first().copied(),
+        _ => None,
+    };
+    assert!(r.run(20_000, |r| said(r).is_some()), "{:?}", r.ups);
+    assert_eq!(said(&r), Some(0x7E), "PPP on the phone's line");
+    assert_eq!(r.phone.links, links + 1);
+    // the port was there for this one line
+    r.pc.stop(id, "stopped");
+    assert!(r.run(5_000, |r| r.phone.muxes.is_empty()));
 }
 
 #[test]

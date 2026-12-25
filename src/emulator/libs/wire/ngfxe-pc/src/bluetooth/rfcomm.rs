@@ -123,6 +123,8 @@ pub enum Event {
     Closed {
         /// The line.
         dlci: u8,
+        /// The other side had taken it: this is no refusal.
+        taken: bool,
     },
 }
 
@@ -313,10 +315,10 @@ impl Mux {
 
     /// The line `dlci` is no more.
     fn gone(&mut self, dlci: u8) {
-        let n = self.lines.len();
-        self.lines.retain(|l| l.dlci != dlci);
-        if self.lines.len() < n {
-            self.events.push_back(Event::Closed { dlci });
+        if let Some(i) = self.lines.iter().position(|l| l.dlci == dlci) {
+            let stage = self.lines.remove(i).stage;
+            let taken = matches!(stage, Stage::Up | Stage::Open | Stage::Closing);
+            self.events.push_back(Event::Closed { dlci, taken });
         }
     }
 
@@ -656,8 +658,8 @@ mod tests {
             events(&mut b);
             a.close(dlci);
             cross(&mut a, &mut b);
-            assert_eq!(events(&mut a), [Event::Closed { dlci }]);
-            assert_eq!(events(&mut b), [Event::Closed { dlci }]);
+            assert_eq!(events(&mut a), [Event::Closed { dlci, taken: true }]);
+            assert_eq!(events(&mut b), [Event::Closed { dlci, taken: true }]);
             assert!(!a.is_empty());
             a.end();
             assert!(a.is_empty());
@@ -669,11 +671,27 @@ mod tests {
         let (mut a, mut b) = (Mux::new(true, 1000, &[]), Mux::new(false, 1000, &[9]));
         let dlci = a.open(10);
         cross(&mut a, &mut b);
-        assert_eq!(events(&mut a), [Event::Closed { dlci }]);
+        assert_eq!(events(&mut a), [Event::Closed { dlci, taken: false }]);
         assert!(events(&mut b).is_empty() && b.is_empty());
     }
 
     /// A phone without credits, which stops the line by its signals and then all lines.
+    #[test]
+    fn a_line_let_go_before_its_signals_was_taken() {
+        let (mut a, mut b) = (Mux::new(true, 1000, &[]), Mux::new(false, 1000, &[9]));
+        let dlci = a.open(9);
+        // up to the other side's yes, and then its end
+        while b.line(dlci).is_none_or(|l| l.stage != Stage::Up) {
+            a.next_out().into_iter().for_each(|f| b.hears(&f));
+            while let Some(f) = b.next_out() {
+                a.hears(&f);
+            }
+        }
+        b.close(dlci);
+        cross(&mut a, &mut b);
+        assert_eq!(events(&mut a), [Event::Closed { dlci, taken: true }]);
+    }
+
     #[test]
     fn without_credits_the_signals_stop_a_line() {
         let mut a = Mux::new(true, 1000, &[]);

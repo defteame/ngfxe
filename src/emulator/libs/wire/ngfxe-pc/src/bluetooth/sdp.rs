@@ -356,6 +356,29 @@ impl Record {
             (attribute::FORMATS, seq(formats.to_vec())),
         ]))
     }
+
+    /// Serial Port at the RFCOMM server `channel` (part K:5, 6.1).
+    #[must_use]
+    pub fn serial_port(channel: u8, name: &str) -> Record {
+        let seq = Element::Sequence;
+        Record(BTreeMap::from([
+            (attribute::HANDLE, Element::Uint(0x0001_0002, 4)),
+            (attribute::CLASSES, seq(vec![Element::uuid(uuid::SERIAL_PORT)])),
+            (
+                attribute::PROTOCOLS,
+                seq(vec![
+                    seq(vec![Element::uuid(uuid::L2CAP)]),
+                    seq(vec![Element::uuid(uuid::RFCOMM), Element::byte(channel)]),
+                ]),
+            ),
+            (attribute::GROUPS, seq(vec![Element::uuid(uuid::BROWSE_ROOT)])),
+            (
+                attribute::LANGUAGES,
+                seq(vec![Element::word(0x656E), Element::word(106), Element::word(0x0100)]),
+            ),
+            (attribute::NAME, Element::Text(name.as_bytes().to_vec())),
+        ]))
+    }
 }
 
 /// An answer's or a request's head: what it is, the number that joins the two, the length of the rest.

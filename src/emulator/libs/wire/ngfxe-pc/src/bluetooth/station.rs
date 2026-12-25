@@ -32,6 +32,8 @@ use crate::obex::server::{Happened, Inbox, Received};
 const GENERAL: [u8; 3] = [0x33, 0x8B, 0x9E];
 /// The RFCOMM server the inbox is at.
 const INBOX: u8 = 9;
+/// The RFCOMM server the serial port is at, while a job waits there for the phone.
+const SERIAL: u8 = 3;
 /// This side's link manager: version 1.1, the maker number for internal use, revision 0.
 const VERSION: air::Version = [1, 0xFF, 0xFF, 0, 0];
 /// Its features: long packets, encryption, the roles changed, hold, sniff and park; no voice.
@@ -158,6 +160,8 @@ enum At {
     Server { channel: u16, server: u8 },
     /// A line of the multiplexer on `channel`.
     Line { channel: u16, dlci: u8 },
+    /// A server of this device's, offered to the phone: a line once it has connected.
+    Offered(u8),
 }
 
 /// How an end is.
@@ -174,6 +178,8 @@ struct End {
     id: u32,
     at: At,
     state: State,
+    /// The phone had taken the line before it closed.
+    taken: bool,
     /// What the phone sent, not taken yet: packets of a channel, bytes of a line.
     got: VecDeque<Vec<u8>>,
 }
@@ -381,7 +387,8 @@ impl Station {
 
     /// The link is no more, and what was on it.
     fn lose(&mut self) {
-        for e in &mut self.ends {
+        // a phone may let go of the link before it calls back
+        for e in self.ends.iter_mut().filter(|e| !matches!(e.at, At::Offered(_))) {
             e.state = State::Closed;
         }
         if let Some(mut l) = self.link.take().filter(|l| l.up) {
@@ -585,7 +592,9 @@ impl Station {
                 match (psm, theirs) {
                     (PSM_SDP, true) => l.asked.push(channel),
                     (PSM_RFCOMM, _) => {
-                        let m = Mux::new(!theirs, l.channels.mtu(channel), &[INBOX]);
+                        let offered = self.end_at(At::Offered(SERIAL)).is_some();
+                        let servers: &[u8] = if offered { &[INBOX, SERIAL] } else { &[INBOX] };
+                        let m = Mux::new(!theirs, l.channels.mtu(channel), servers);
                         let m = l.muxes.entry(channel).or_insert(m);
                         for e in &mut self.ends {
                             if let At::Server { channel: c, server } = e.at
@@ -637,7 +646,12 @@ impl Station {
     fn line(&mut self, l: &mut Link, channel: u16, e: rfcomm::Event) {
         match e {
             rfcomm::Event::Opened { dlci, theirs } => {
-                if theirs {
+                if theirs && Mux::server(dlci) == SERIAL {
+                    if let Some(e) = self.end_at(At::Offered(SERIAL)) {
+                        (e.at, e.state) = (At::Line { channel, dlci }, State::Open);
+                    }
+                    self.withdraw();
+                } else if theirs {
                     l.inboxes.insert((channel, dlci), Inbox::new());
                 } else if let Some(e) = self.end_at(At::Line { channel, dlci }) {
                     e.state = State::Open;
@@ -662,11 +676,11 @@ impl Station {
                     e.got.push_back(bytes);
                 }
             }
-            rfcomm::Event::Closed { dlci } => {
+            rfcomm::Event::Closed { dlci, taken } => {
                 let broken = l.inboxes.remove(&(channel, dlci)).and_then(|mut inbox| inbox.give_up());
                 self.events.extend(broken.map(|name| Event::Broken { name }));
                 if let Some(e) = self.end_at(At::Line { channel, dlci }) {
-                    e.state = State::Closed;
+                    (e.state, e.taken) = (State::Closed, taken);
                 }
                 // who opened the multiplexer ends it with its last line
                 if let Some(m) = l.muxes.get(&channel).filter(|m| m.is_empty()) {
@@ -723,6 +737,7 @@ impl Station {
             id: self.next_end,
             at,
             state,
+            taken: false,
             got: VecDeque::new(),
         });
         self.next_end
@@ -755,9 +770,28 @@ impl Station {
         Some(id)
     }
 
+    /// Offers the phone a serial port: the end is open once the phone has connected to it, and the port is there for
+    /// that one line.
+    pub(super) fn offer_serial(&mut self) -> u32 {
+        self.withdraw();
+        self.records.push(Record::serial_port(SERIAL, "Serial Port"));
+        self.add_end(At::Offered(SERIAL), State::Opening)
+    }
+
+    /// The serial port is offered no more.
+    fn withdraw(&mut self) {
+        let serial = sdp::short(sdp::uuid::SERIAL_PORT);
+        self.records.retain(|r| !r.classes().contains(&serial));
+    }
+
     /// How the end `id` is.
     pub(super) fn state(&self, id: u32) -> State {
         self.ends.iter().find(|e| e.id == id).map_or(State::Closed, |e| e.state)
+    }
+
+    /// Whether the phone took the line `id` and let go of it again.
+    pub(super) fn let_go(&self, id: u32) -> bool {
+        self.ends.iter().any(|e| e.id == id && e.taken)
     }
 
     /// The next the phone sent to the end `id`: a channel's packet, a line's bytes.
@@ -777,7 +811,7 @@ impl Station {
                     m.send(dlci, bytes);
                 }
             }
-            At::Server { .. } => {}
+            At::Server { .. } | At::Offered(_) => {}
         }
         self.settle();
     }
@@ -798,6 +832,9 @@ impl Station {
             return;
         };
         let e = self.ends.remove(i);
+        if e.at == At::Offered(SERIAL) {
+            self.withdraw();
+        }
         if e.state != State::Closed
             && let Some(l) = self.link.as_mut()
         {
@@ -808,6 +845,7 @@ impl Station {
                         m.close(dlci);
                     }
                 }
+                At::Offered(_) => {}
             }
         }
         self.settle();

@@ -34,6 +34,8 @@ const PERSON: f64 = 120.0;
 const MOMENT: f64 = 2.5;
 /// How long the phone may take over a name or a record.
 const REPLY: f64 = 20.0;
+/// How long a phone may take to call back.
+const CALL_BACK: f64 = 30.0;
 
 /// A phone found.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -309,7 +311,8 @@ impl Rfcomm {
     ///
     /// # Errors
     ///
-    /// [`Trouble::NoService`]; the phone's no, or its person's; as [`records`].
+    /// [`Trouble::NoService`]; the phone's no, or its person's; [`Error::Closed`] when it takes the line and lets go of
+    /// it at once; as [`records`].
     pub async fn open(io: &Io, radio: &Radio, u: Uuid, name: &str) -> Result<Rfcomm, Error> {
         let all = records(io, radio, u).await?;
         // a search finds a UUID anywhere in a record; the service is the one that has it as its class
@@ -327,6 +330,8 @@ impl Rfcomm {
         };
         if opened(io, radio, id).await {
             Ok(line)
+        } else if radio.with(|s| s.let_go(id)) {
+            Err(Error::Closed)
         } else {
             Err(why(radio))
         }
@@ -411,9 +416,25 @@ pub async fn calendar(
     mrouter::calendar::on(serial(io, radio).await?, 1, steps, timeout).await
 }
 
-/// The phone's serial port, which its PC Suite service is behind.
+/// The line to the phone's PC Suite service. The phone makes it: a line to its serial port only tells it who wants the
+/// service, it lets go of that one at once and connects to the serial port of the PC \[C:fw: the 6600's 5.53.0\].
 async fn serial(io: &Io, radio: &Radio) -> Result<Rfcomm, Error> {
-    Rfcomm::open(io, radio, sdp::short(uuid::SERIAL_PORT), Service::MRouter.name()).await
+    let port = Rfcomm {
+        io: io.clone(),
+        radio: radio.clone(),
+        id: radio.with(super::station::Station::offer_serial),
+    };
+    let asked = Rfcomm::open(io, radio, sdp::short(uuid::SERIAL_PORT), Service::MRouter.name()).await;
+    match asked {
+        Ok(_) | Err(Error::Closed) => {}
+        Err(e) => return Err(e),
+    }
+    io.note("waiting for the phone to call back");
+    let called = || radio.with(|s| (s.state(port.id) == State::Open).then_some(()));
+    let called = io.when(io.now() + secs(CALL_BACK), called).await;
+    called.ok_or_else(|| timed_out("the phone took the PC's call and did not call back"))?;
+    io.note("the phone is at the PC's serial port");
+    Ok(port)
 }
 
 /// Pushes `data` as `name` to the phone's Inbox, the phone looked for up to `timeout`.

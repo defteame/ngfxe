@@ -21,7 +21,7 @@ time, natively and in the browser's worker. Both give the same bytes.
 - `mrouter`: the way a Symbian phone of 2003 (the 6600) reaches its PC Suite over infrared or Bluetooth. The phone
   calls: it starts PPP (`ppp`), looks the PC up by name, logs in and serves its files (`mrouter::files`), its contacts
   (`mrouter::contacts`) and its calendar (`mrouter::calendar`) at TCP ports of its own. Over infrared, `irda::serve`
-  offers it the service.
+  offers it the service; over Bluetooth a job rings at the phone's serial port, and the phone connects to the PC's.
 - `files`: work on a phone's files, one set of words for every link and service.
 - `obex`: OBEX for every link that carries it: packets and headers, one client (`obex::client`), the phone's folders
   with it (`obex::files`), and the PC's inbox (`obex::server`).
