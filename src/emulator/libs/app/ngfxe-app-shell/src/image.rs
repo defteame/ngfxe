@@ -33,7 +33,7 @@ use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::library::ImageRefusal;
 use ngfxe_catalogue::held::{HeldBack, held_back};
 use ngfxe_emu_proto::factory::{self, rev_number};
-use ngfxe_emu_proto::options::PdchCoding;
+use ngfxe_emu_proto::options::{PdchCoding, PdchSlots};
 
 /// The largest file the machine stages (the laying's, [`ngfxe_fw_write::lay::STAGE_MAX`]).
 pub const STAGE_MAX: u64 = ngfxe_fw_write::lay::STAGE_MAX as u64;
@@ -328,6 +328,9 @@ fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &s
                 .and_then(|n| PdchCoding::from_number(i64::from(n.coding)))
                 .unwrap_or_default(),
             mail: face.abilities.mail != ngfxe_app_proto::face::FaceProgram::No,
+            packet_slots: own
+                .and_then(|n| PdchSlots::from_number(i64::from(n.slots)))
+                .unwrap_or_default(),
         },
         face,
     }
@@ -696,6 +699,8 @@ mod tests {
             let own = network_of(phone);
             let coding = own.map_or(PdchCoding::default().number(), |n| n.coding);
             assert_eq!(traits.packet_coding.number(), coding, "{}", b.id);
+            let slots = own.map_or(PdchSlots::default().number(), |n| n.slots);
+            assert_eq!(traits.packet_slots.number(), slots, "{}", b.id);
             named.extend(own.map(|_| phone));
         }
         for n in ngfxe_catalogue::network::NETWORKS {
