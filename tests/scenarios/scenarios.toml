@@ -56,9 +56,11 @@
 #                             builds, a status, a gate row or a menu set's variant; the regions and macros come along
 #   args-<menus>, log-<menus> a menu set's (or args-<build>, log-<build>: a build's) options and patterns, in place of
 #                             args and log; here or in the set's file
-# args may use {work} (the job's scratch directory), {die}, {defs} (this folder), {scene} and {word} (a camera picture
-# and a spoken word the runner writes) and {device-content} (the assets' device content; a job naming it is skipped
-# where it is absent). Every run also fails if it touches a UPP block no model covers (the scratch rule).
+# args may use {work} (the job's scratch directory), {die}, {defs} (this folder), {scene}, {word} and {late-word} (a
+# camera picture, a spoken word and that word after five seconds, which the runner writes), {device-content} (the
+# assets' device content), {midlets} (the folder of the test apps `cargo xtask midlets` builds) and {internet} (a copy
+# of this folder's internet/ with those apps on their sites, ota.test and jnet.test); a job naming one of the last three
+# is skipped where it is absent. Every run also fails if it touches a UPP block no model covers (the scratch rule).
 
 [regions]
 softkeys = "0,112,128,16"     # the soft-key labels: idle is "Menu ... Contacts"

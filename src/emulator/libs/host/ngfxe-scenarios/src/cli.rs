@@ -95,6 +95,10 @@ pub struct Common {
     /// modules/ngfxe-assets/device-content/); a job whose file is missing is skipped, with a line saying so
     #[arg(long, value_name = "DIR")]
     device_content: Option<PathBuf>,
+    /// The built test apps' folder, of `cargo xtask midlets`, for the scenarios that fetch one (default: midlets/ in the
+    /// target folder this program was built into); a job whose app is missing is skipped, with a line saying so
+    #[arg(long, value_name = "DIR")]
+    pub(crate) midlets: Option<PathBuf>,
 }
 
 impl Common {

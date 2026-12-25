@@ -17,7 +17,7 @@ use crate::dies::{DieSource, DieState};
 use crate::golden::Golden;
 use crate::job::{self, Job};
 use crate::start::{self, Ident, Start};
-use crate::{complain, say};
+use crate::{complain, midlets, say};
 
 /// What a running command has once its selection, dies and starts are settled.
 pub(crate) struct Setup {
@@ -42,6 +42,8 @@ pub(crate) struct Setup {
     pub(crate) starts: BTreeMap<usize, String>,
     /// The device content folder, when found (a phase's `{device-content}`).
     pub(crate) content: Option<PathBuf>,
+    /// The built test apps' folder, when found ([`midlets::folder`]).
+    pub(crate) midlets: Option<PathBuf>,
 }
 
 /// The dies a command runs on: where they come from, and what each build's die is laid from.
@@ -103,6 +105,15 @@ pub(crate) fn setup(
         say(
             con,
             "ngfxe scenario: every job needs the device content, which is not here -- SKIP",
+        );
+        return Err(exit::SKIPPED);
+    }
+    let midlets = midlets::folder(common.midlets.as_deref(), &exe);
+    let todo = with_midlets(&d, todo, midlets.as_deref(), con);
+    if todo.is_empty() {
+        say(
+            con,
+            "ngfxe scenario: every job needs a test app, and none is built -- SKIP",
         );
         return Err(exit::SKIPPED);
     }
@@ -181,6 +192,7 @@ pub(crate) fn setup(
         all_starts: BTreeMap::new(),
         starts: BTreeMap::new(),
         content,
+        midlets,
     });
     if !no_snapshot {
         starts_for(&mut s).map_err(|e| complain(con, &e, exit::FAILURE))?;
@@ -244,6 +256,26 @@ fn with_device_content(d: &Defs, todo: Vec<Job>, here: Option<&Path>, con: &mut 
                     &format!(
                         "  SKIP {} on {}: `{a}` is not here (the device content: --device-content, \
                          NGFXE_DEVICE_CONTENT, or ngfxe-assets' device-content/)",
+                        d.scenarios[j.scenario].name, j.build
+                    ),
+                );
+            }
+            missing.is_none()
+        })
+        .collect()
+}
+
+/// The jobs whose test apps ([`midlets`]) are all here; each job left out is reported as a SKIP.
+#[inline(never)]
+fn with_midlets(d: &Defs, todo: Vec<Job>, here: Option<&Path>, con: &mut Console) -> Vec<Job> {
+    todo.into_iter()
+        .filter(|j| {
+            let missing = midlets::absent(d, j, here);
+            if let Some(a) = &missing {
+                say(
+                    con,
+                    &format!(
+                        "  SKIP {} on {}: `{a}` is not here (the test apps: `cargo xtask midlets`, or --midlets)",
                         d.scenarios[j.scenario].name, j.build
                     ),
                 );

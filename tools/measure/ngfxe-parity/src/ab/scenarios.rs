@@ -162,6 +162,8 @@ pub fn run(exe: Prog<'_>, d: &Defs, rules: &Rules, sj: &ScnJob, start: Option<&S
         rules,
         exe: exe.exe,
         device_content: sj.device_content.as_deref(),
+        // the scenarios that need one are a family's own, in no A/B run
+        midlets: None,
     };
     for i in 0..d.scenarios[job.scenario].phases.len() {
         let n = i + 1;

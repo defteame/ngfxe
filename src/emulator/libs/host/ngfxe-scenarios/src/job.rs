@@ -14,6 +14,7 @@ use std::time::Instant;
 use ngfxe_host::wav;
 
 use super::defs::{self, Defs, Scenario, Status};
+use super::midlets;
 use super::report::{self, Parsed, Rules};
 use super::start::{self, Start};
 
@@ -174,13 +175,31 @@ fn sin_series(x: f64) -> f64 {
     sum
 }
 
-/// Writes [`word_wav`] to `path`.
+/// Writes `wav` ([`word_wav`] or [`late_word_wav`]) to `path`.
 ///
 /// # Errors
 /// The file cannot be written.
-pub fn write_word(path: &Path) -> Result<PathBuf, String> {
-    std::fs::write(path, word_wav()).map_err(|e| format!("{}: {e}", path.display()))?;
+pub fn write_word(path: &Path, wav: &[u8]) -> Result<PathBuf, String> {
+    std::fs::write(path, wav).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path.to_path_buf())
+}
+
+/// `{late-word}`: five seconds of quiet, then [`word_wav`]'s word twice with 60 ms between, for a phone that hears the
+/// file from an earlier moment than the one it asks to speak at, and that takes no command as short as one word (the
+/// 6230 listens from "Press Start, then speak after tone" on, about four seconds before its "Speak now").
+#[must_use]
+pub fn late_word_wav() -> Vec<u8> {
+    const MS: usize = 2 * 8;
+    let one = word_wav();
+    let word = &one[wav::HEADER_LEN + 500 * MS..][..700 * MS];
+    let mut said = vec![0; 5000 * MS];
+    said.extend_from_slice(word);
+    said.resize(said.len() + 60 * MS, 0);
+    said.extend_from_slice(word);
+    said.resize(said.len() + 1000 * MS, 0);
+    let mut out = wav::header(8000, said.len() as u64 / 2).to_vec();
+    out.extend(said);
+    out
 }
 
 /// Makes the phone seem off for `seconds`: the `--rtc` file's `saved_unix` set that far before `now`, the rest of the
@@ -272,6 +291,8 @@ pub struct Context<'a> {
     pub exe: &'a Path,
     /// The device content folder that fills a phase's [`DEVICE_CONTENT`], when it is here.
     pub device_content: Option<&'a Path>,
+    /// The built test apps' folder, for a phase naming one ([`midlets`]), when it is here.
+    pub midlets: Option<&'a Path>,
 }
 
 /// A phase's placeholder for the device content folder ([`device_content`]), as in a cover's application offered over
@@ -430,7 +451,8 @@ pub struct PhasePlan<'s> {
 /// Makes phase `i` of `job` ready to run on `die` in its folder ([`phase_dir`], made by the caller): writes its script
 /// (`script.scn`, as [`phase_lines`] gives it, the first line resumed when it starts from `start`), moves the `--rtc`
 /// file into the past (`rtc-offset`), writes the camera's scene and the microphone's word where its options name them,
-/// and fills its command line's placeholders: `{work}`, `{die}`, `{defs}`, `{scene}`, [`DEVICE_CONTENT`], `{word}`.
+/// and fills its command line's placeholders: `{work}`, `{die}`, `{defs}`, `{scene}`, [`DEVICE_CONTENT`], `{word}`,
+/// `{late-word}`, [`midlets::MIDLETS`] and [`midlets::INTERNET`].
 #[must_use]
 pub fn plan_phase<'s>(cx: &Context<'_>, job: &Job, die: &Path, i: usize, start: Option<&'s Start>) -> PhasePlan<'s> {
     let s = &cx.defs.scenarios[job.scenario];
@@ -506,9 +528,29 @@ fn phase_cmd(
             .ok_or_else(|| Unplanned::Refused(format!("{DEVICE_CONTENT}, but the device content is not here")))?;
         sub.push((DEVICE_CONTENT, p.display().to_string()));
     }
+    if args
+        .iter()
+        .any(|a| a.contains(midlets::MIDLETS) || a.contains(midlets::INTERNET))
+    {
+        let p = cx
+            .midlets
+            .ok_or_else(|| Unplanned::Refused(String::from("a test app, but the test apps are not here")))?;
+        sub.push((midlets::MIDLETS, p.display().to_string()));
+        if args.iter().any(|a| a.contains(midlets::INTERNET)) {
+            let to = job.work.join("internet");
+            let suites = midlets::SITES.map(|(name, site)| (midlets::descriptor(p, name), site));
+            midlets::internet_with(&cx.defs.dir.join("internet"), &to, &suites)
+                .map_err(|e| Unplanned::Unwritten(format!("{}: {e}", to.display())))?;
+            sub.push((midlets::INTERNET, to.display().to_string()));
+        }
+    }
     if args.iter().any(|a| a.contains("{word}")) {
-        let w = write_word(&job.work.join("word.wav")).map_err(Unplanned::Unwritten)?;
+        let w = write_word(&job.work.join("word.wav"), &word_wav()).map_err(Unplanned::Unwritten)?;
         sub.push(("{word}", w.display().to_string()));
+    }
+    if args.iter().any(|a| a.contains("{late-word}")) {
+        let w = write_word(&job.work.join("late-word.wav"), &late_word_wav()).map_err(Unplanned::Unwritten)?;
+        sub.push(("{late-word}", w.display().to_string()));
     }
     let mut cmd: Vec<String> = vec![String::from("run"), String::from("--flash"), fill(&ph.flash, &sub)];
     match (st, st.and_then(|st| st.snap.as_ref())) {
@@ -764,6 +806,7 @@ end
             rules: &rules,
             exe: Path::new("ngfxe"),
             device_content: Some(&content),
+            midlets: None,
         };
         let j = job(&d, "every", &work, true);
         let pw = phase_dir(&j, 0);
@@ -839,6 +882,7 @@ end
             rules: &rules,
             exe: Path::new("ngfxe"),
             device_content: None,
+            midlets: None,
         };
         let j = job(&d, "started", &work, true);
         let pw = phase_dir(&j, 0);
@@ -898,6 +942,7 @@ end
             rules: &rules,
             exe: Path::new("ngfxe"),
             device_content: None,
+            midlets: None,
         };
         let j = job(&d, "started", Path::new("W"), true);
         let ran = Ran {

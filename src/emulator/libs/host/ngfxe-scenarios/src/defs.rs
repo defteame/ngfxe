@@ -66,8 +66,8 @@ pub struct Build {
 pub struct Phase {
     /// The scripts by variant: `""` (`script`), a build's or a menu set's name (`script-<variant>`).
     pub scripts: BTreeMap<String, String>,
-    /// Its `ngfxe run` options; `{work}`, `{die}`, `{defs}`, `{scene}`, `{word}` and `{device-content}` are filled in
-    /// (`job::plan_phase`).
+    /// Its `ngfxe run` options; `{work}`, `{die}`, `{defs}`, `{scene}`, `{word}`, `{late-word}`, `{device-content}`,
+    /// `{midlets}` and `{internet}` are filled in (`job::plan_phase`).
     pub args: Vec<String>,
     /// Its options for a build or a menu set (`args-<variant>`), in place of [`Phase::args`] there (`args_for`).
     pub args_by: BTreeMap<String, Vec<String>>,

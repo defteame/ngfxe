@@ -28,6 +28,7 @@ pub mod defs;
 pub mod dies;
 pub mod golden;
 pub mod job;
+pub mod midlets;
 mod pool;
 mod record;
 pub mod report;

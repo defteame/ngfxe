@@ -27,6 +27,7 @@ pub(crate) fn verify_mode(s: &Setup, rules: &Rules, snapshot_check: bool, keep: 
         rules,
         exe: &s.exe,
         device_content: s.content.as_deref(),
+        midlets: s.midlets.as_deref(),
     };
     let durations = load_durations(&s.dies_root);
     let t0 = Instant::now();

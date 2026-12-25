@@ -44,6 +44,7 @@ pub(crate) fn record_mode(
         rules,
         exe: &s.exe,
         device_content: s.content.as_deref(),
+        midlets: s.midlets.as_deref(),
     };
     let durations = load_durations(&s.dies_root);
     let pool_from = |jobs: &[Job], starts: &BTreeMap<usize, String>, con: &mut Console| {

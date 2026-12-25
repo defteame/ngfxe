@@ -37,7 +37,7 @@ use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::FamilyStatus;
 use ngfxe_scenarios::defs::Status;
 use ngfxe_scenarios::job::decode;
-use ngfxe_scenarios::{defs, report, shards};
+use ngfxe_scenarios::{defs, midlets, report, shards};
 use ngfxe_testkit::corpus::repo_root;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
@@ -246,31 +246,6 @@ fn suite(name: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// A copy of the canned internet in `dst`, with the suite whose descriptor is `jad` (and its archive beside it) on the
-/// canned `site`.
-fn site_with(dst: &Path, site: &str, jad: &Path) -> std::io::Result<()> {
-    fn copy(src: &Path, dst: &Path) -> std::io::Result<()> {
-        std::fs::create_dir_all(dst)?;
-        for e in std::fs::read_dir(src)? {
-            let e = e?;
-            let to = dst.join(e.file_name());
-            if e.file_type()?.is_dir() {
-                copy(&e.path(), &to)?;
-            } else {
-                std::fs::copy(e.path(), to)?;
-            }
-        }
-        Ok(())
-    }
-    copy(&repo_root().join("tests").join("scenarios").join("internet"), dst)?;
-    let site = dst.join(site);
-    let jar = jad.with_extension("jar");
-    for f in [jad, jar.as_path()] {
-        std::fs::copy(f, site.join(f.file_name().unwrap_or_default()))?;
-    }
-    Ok(())
-}
-
 /// One cell: `scenario` on `build` under `dsp`, ending by `budget`; a Java cell's suite is `suite` (its descriptor).
 fn cell(
     name: &str,
@@ -307,7 +282,8 @@ fn cell(
         Some(jad) if scenario == OTA => extra = vec![String::from("--ota-offer"), jad.display().to_string()],
         Some(jad) => {
             internet = dir.path().join("internet");
-            site_with(&internet, suite_of(scenario).1, jad).map_err(fail)?;
+            let suites = [(jad.to_path_buf(), suite_of(scenario).1)];
+            midlets::internet_with(&repo_root().join("tests/scenarios/internet"), &internet, &suites).map_err(fail)?;
         }
         None => {}
     }
