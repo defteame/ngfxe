@@ -232,6 +232,7 @@ mod tests {
                 charger: true,
                 headset: true,
                 sim: true,
+                usb: false,
             },
             ..Status::default()
         }

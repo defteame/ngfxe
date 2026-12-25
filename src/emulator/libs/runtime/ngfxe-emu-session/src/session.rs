@@ -848,6 +848,7 @@ impl Session {
             plugs: Plugs {
                 charger: supply.charger,
                 headset: panel.headset.is_some_and(|h| h.present),
+                usb: panel.usb == Some(true),
                 sim: panel.sim == Some(crate::surface::SimHolder::In),
             },
             network: NetworkStatus {

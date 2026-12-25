@@ -410,6 +410,8 @@ pub struct Plugs {
     pub charger: bool,
     /// A headset.
     pub headset: bool,
+    /// The USB cable.
+    pub usb: bool,
     /// A SIM card is in the holder.
     pub sim: bool,
 }
