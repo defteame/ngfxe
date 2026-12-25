@@ -17,10 +17,12 @@ workspace = true
 [features]
 # The `tiku` family, in bring-up, in no default bundle: the TIKU node crate and the catalogue's family. Selects crates,
 # never behaviour.
-tiku = ["ngfxe-assembly/tiku"]
+tiku = ["ngfxe-assembly/tiku", "second-core"]
 # The `wd2` family, in bring-up, in no default bundle: the WD2 node crate, the catalogue's family, and the tools'
 # facade the WD2 opener reads a core, an installer or a die through (`open::wd2`). Selects crates, never behaviour.
-wd2 = ["ngfxe-assembly/wd2", "dep:ngfxe-fw-facade"]
+wd2 = ["ngfxe-assembly/wd2", "dep:ngfxe-fw-facade", "second-core"]
+# The service of a processor core the host lends (`second`), for a family whose phones can use one: it turns this on.
+second-core = ["ngfxe-assembly/second-core"]
 dsp-lle = ["ngfxe-assembly/dsp-lle"]
 xlat-wasm = ["dsp-lle", "ngfxe-assembly/xlat-wasm"]
 # The MCU's translator in the browser executor, through the web core's LLE module (the page's `?mcuxlat=off` turns it

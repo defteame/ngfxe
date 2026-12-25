@@ -77,7 +77,7 @@ pub use soc::{RowKind, SocRow, soc_table};
 pub use surface::{BoardSurface, Connector, HostLink, Plug, TwoAnswers};
 pub use world::{World, WorldOptions};
 
-#[cfg(all(feature = "node-tiku", target_arch = "wasm32", target_os = "unknown"))]
+#[cfg(feature = "second-core")]
 pub mod second;
 
 /// The SoC's OSMO trace window, decoded but silent on an LST1 replay bus.

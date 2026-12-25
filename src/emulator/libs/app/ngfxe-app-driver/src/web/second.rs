@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The page's second worker for a phone whose node runs one of its processors ahead (`ngfxe_node_tiku::line`): the hook
+//! The page's second worker for a phone whose node runs one of its processors ahead (`ngfxe_node_tiku::line`,
+//! `ngfxe_subsys_lead3::line`): the hook
 //! `@ngfxe/core`'s worker script leaves (`ngfxeSecondCore`, `src/second.ts`) lent to the node, and the service that
 //! worker runs in this module instantiated again ([`second_serve`]).
 

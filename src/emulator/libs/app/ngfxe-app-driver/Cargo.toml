@@ -45,12 +45,15 @@ dsp-lle = ["ngfxe-emu-session/dsp-lle", "ngfxe-emu-session/xlat-wasm", "ngfxe-em
 # shell, its models offered marked as early (the desktop's table, the shell's intake) and a die's NAND read beside its
 # NOR and kept beside the phone's. `cargo xtask web` builds the TIKU machine module (`ngfxe_web_machine_tiku`) with it
 # and `dsp-lle`; `ngfxe-desktop`'s `tiku` turns it on. Selects crates and code, never what a UPP phone does.
-tiku = ["ngfxe-emu-session/tiku", "ngfxe-app-shell/tiku", "ngfxe-emu-factory?/tiku"]
+tiku = ["ngfxe-emu-session/tiku", "ngfxe-app-shell/tiku", "ngfxe-emu-factory?/tiku", "second-core"]
 # The `wd2` family, in bring-up, in no default bundle: its node crate through the session, its dies identified by the
 # shell and its models offered marked as early (the desktop's table, the shell's intake). `cargo xtask web` builds the
 # WD2 machine module (`ngfxe_web_machine_wd2`) with it and `dsp-lle`; `ngfxe-desktop`'s `wd2` turns it on. Selects
 # crates and code, never what a UPP phone does.
-wd2 = ["ngfxe-emu-session/wd2", "ngfxe-app-shell/wd2", "ngfxe-emu-factory?/wd2"]
+wd2 = ["ngfxe-emu-session/wd2", "ngfxe-app-shell/wd2", "ngfxe-emu-factory?/wd2", "second-core"]
+# The page's second worker for a processor of the phone (`src/web/second.rs`): a family whose phones can use one turns it
+# on.
+second-core = ["ngfxe-emu-session/second-core"]
 # The native layer (`docs/architecture/apps.md#the-desktop-app`): the same core on the desktop thread, paced by its
 # `Pacer`, over the shell's folders, with cpal's sound and microphone. The desktop app turns it on; with it come
 # cameras, built-in sounds decoded from files, content installs, a phone's own files, drops routed by content, the internet through this

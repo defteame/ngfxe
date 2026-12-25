@@ -74,8 +74,8 @@ pub use live::LiveStatus;
 /// Makes LLE mode's DSP translator on a second worker in the browser (feature `xlat-wasm`).
 #[cfg(all(feature = "xlat-wasm", target_arch = "wasm32", target_os = "unknown"))]
 pub use ngfxe_assembly::XlatMaker;
-/// The service of the browser's second worker that runs a phone's audio DSP (feature `tiku`).
-#[cfg(all(feature = "tiku", target_arch = "wasm32", target_os = "unknown"))]
+/// The service of the browser's second worker that runs a phone's DSP (feature `second-core`).
+#[cfg(feature = "second-core")]
 pub use ngfxe_assembly::second;
 /// How a build takes the operator's settings over the air ([`Session::settings_ota`]), and the note it shows for them
 /// ([`Session::settings_note`]).

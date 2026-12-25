@@ -1166,10 +1166,6 @@ allow = [
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/image/wd2.rs", hits = 5, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs", hits = 19, until = "the tiku family joins the bundles" },
   { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/core_thread/build.rs", hits = 6, until = "the tiku family joins the bundles" },
-  # the second worker that runs the family's audio DSP, behind its feature: the driver's module, its export and the
-  # line a phone is opened with, the session's way to its service
-  { path = "src/emulator/libs/app/ngfxe-app-driver/src/web/mod.rs", hits = 4, until = "the tiku family joins the bundles" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/lib.rs", hits = 1, until = "the tiku family joins the bundles" },
   # the tiku family's die of two media (its NAND returned by the factory module, kept with the image and beside each
   # phone's die, forgotten with it at Reset) and its first boot told by the phone's steps (the factory's watch, its
   # hosts), behind the feature
@@ -1187,7 +1183,8 @@ allow = [
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-second-tiku.ts", hits = 2, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-maker-tiku.ts", hits = 1, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/factory/worker-tiku.ts", hits = 1, until = "the web modules named by data, not by family" },
-  { path = "src/emulator/libs/app/ngfxe-core/src/worker-wd2.ts", hits = 2, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/worker-wd2.ts", hits = 3, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/worker-second-wd2.ts", hits = 2, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-maker-wd2.ts", hits = 1, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/factory/worker-wd2.ts", hits = 1, until = "the web modules named by data, not by family" },
 ]

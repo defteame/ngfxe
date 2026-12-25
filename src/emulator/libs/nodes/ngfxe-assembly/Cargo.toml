@@ -26,12 +26,15 @@ node-upp = ["dep:ngfxe-node-upp", "dep:ngfxe-pmic-uem", "dep:ngfxe-part-sim"]
 #
 # The `tiku` family, in bring-up, in no default bundle.
 tiku = ["node-tiku", "ngfxe-catalogue/tiku"]
-node-tiku = ["dep:ngfxe-node-tiku"]
+node-tiku = ["dep:ngfxe-node-tiku", "second-core"]
 #
 # The `wd2` family, in bring-up, in no default bundle: its node crate builds the MCU side's machine and, in LLE mode, its
 # DSP's.
 wd2 = ["node-wd2", "ngfxe-catalogue/wd2"]
-node-wd2 = ["dep:ngfxe-node-wd2"]
+node-wd2 = ["dep:ngfxe-node-wd2", "second-core"]
+# The service of a processor core the host lends (`src/second.rs`), of the node crates that can run one of a phone's
+# processors on it: they turn it on.
+second-core = []
 # LLE mode: each enabled node crate's `dsp-lle` (UPP: agent 1, LLE parts in the models, the megacell's blocks; TIKU: its
 # two DSP cores; WD2: its DSP's core). `ngfxe-emu-session` turns it on natively; the web has it in its LLE module only.
 dsp-lle = ["ngfxe-node-upp?/dsp-lle", "ngfxe-node-tiku?/dsp-lle", "ngfxe-node-wd2?/dsp-lle"]

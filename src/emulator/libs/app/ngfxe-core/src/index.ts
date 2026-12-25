@@ -106,9 +106,10 @@ export {
   type SkinRect,
 } from "./skins.ts";
 
-/** What a core says as it stops because its second worker was gone in the middle of a run (`ngfxe-node-tiku`'s
- *  `src/line.rs`). */
-export const SECOND_GONE = "the A-DSP's processor core is gone";
+/** What a core says as it stops because its second worker was gone in the middle of a run, as far as the 6230 (`the
+ *  A-DSP's …`, `ngfxe-node-tiku`'s `src/line.rs`) and the 7610 and 6600 (`the DSP's …`, `ngfxe-subsys-lead3`'s) say
+ *  the same. */
+export const SECOND_GONE = "DSP's processor core is gone";
 
 /** That happened on this page: the cores made after it run every processor of the phone in their one worker. */
 let secondGone = false;

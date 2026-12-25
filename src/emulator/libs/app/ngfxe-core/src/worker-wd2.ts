@@ -4,11 +4,14 @@
 // (`createCore({ family: "wd2" })`, ./families.ts). It holds the whole library and runs every phone of today's
 // family and this one, so the page needs no other core meanwhile. Its glue and .wasm are fetched only then, so a visitor
 // who never meets the family never downloads them. The translator's makers (for a phone of today's families run in it)
-// are this module's own (./worker-maker-wd2.ts), as ./worker-lle.ts starts the LLE module's.
+// are this module's own (./worker-maker-wd2.ts), as ./worker-lle.ts starts the LLE module's. The phone's DSP has a
+// second worker (./worker-second-wd2.ts), started when such a phone first asks for it.
 
 import * as glue from "../wasm/ngfxe_web_machine_wd2.js";
 import { startMakers } from "./maker-start.ts";
+import { secondCore } from "./second.ts";
 import { runCoreWorker } from "./worker-run.ts";
+import { workerConfig } from "./worker/config.ts";
 
 startMakers(
   (i) =>
@@ -17,4 +20,9 @@ startMakers(
       name: `ngfxe-xlat-maker-${i}`,
     }),
 );
+if (workerConfig((self as unknown as { name?: string }).name).second) {
+  secondCore(
+    () => new Worker(new URL("./worker-second-wd2.ts", import.meta.url), { type: "module", name: "ngfxe-second" }),
+  );
+}
 await runCoreWorker(glue, true);
