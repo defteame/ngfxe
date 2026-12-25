@@ -456,6 +456,21 @@ pub struct NetStatus<'a> {
     pub peer: &'a [u8],
     /// The tick the call became active (with no call, the last call's; 0 before any).
     pub active_at: u64,
+    /// Whether the phone has that call on hold.
+    pub held: bool,
+    /// The other call beside it, with the subscriber's services.
+    pub other: Option<OtherCall<'a>>,
+}
+
+/// The other of two calls, in [`NetStatus`].
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct OtherCall<'a> {
+    /// Its network state.
+    pub call: CallState,
+    /// The caller's or called number, up to the NUL.
+    pub peer: &'a [u8],
+    /// Whether the phone has it on hold.
+    pub held: bool,
 }
 
 /// What a network is built from ([`Vnet::new`]). The far end's speech (`--net speech=`) applies in both modes; the
@@ -671,6 +686,8 @@ impl Vnet {
             call: self.call.state,
             peer: cstr(&self.call.peer),
             active_at: self.call.active_at,
+            held: self.call_held(),
+            other: self.other_status(),
         }
     }
 

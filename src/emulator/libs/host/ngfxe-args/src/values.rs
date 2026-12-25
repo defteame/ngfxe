@@ -432,7 +432,7 @@ impl HostKind {
         match self {
             HostKind::Sms => "STEP:FROM:TEXT",
             HostKind::Call => "STEP:FROM",
-            HostKind::Hangup => "STEP",
+            HostKind::Hangup => "STEP[:NUMBER]",
             HostKind::Settings => {
                 "STEP[:FORMAT], FORMAT ota, oma, oma-netwpin, oma-userpin, cp-netwpin, cp-userpin, cp-mms, ota-mms, \
                  internet, mms, ptt or all"
@@ -509,12 +509,21 @@ pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
             })
         }
         HostKind::Hangup => {
-            if c1.is_some() {
+            let Some(c1) = c1 else {
+                return Some(NetHostEvent {
+                    at: net_steps(b)?,
+                    what: NetHost::Hangup,
+                });
+            };
+            let peer = &spec[c1 + 1..];
+            if sender(peer) != Some(Sender::Number) {
                 return None;
             }
             Some(NetHostEvent {
-                at: net_steps(b)?,
-                what: NetHost::Hangup,
+                at: net_steps(&b[..c1])?,
+                what: NetHost::HangupOf {
+                    peer: String::from(peer),
+                },
             })
         }
         HostKind::Settings => {
@@ -1098,6 +1107,17 @@ mod tests {
         );
         assert!(net_host(HostKind::Hangup, "0").is_some());
         assert!(net_host(HostKind::Hangup, "5:").is_none());
+        assert!(net_host(HostKind::Hangup, "5:MyBank").is_none());
+        let of = net_host(HostKind::Hangup, "5:+15551234").unwrap();
+        assert_eq!(
+            (of.at, of.what),
+            (
+                5,
+                NetHost::HangupOf {
+                    peer: "+15551234".into()
+                }
+            )
+        );
     }
 
     #[test]

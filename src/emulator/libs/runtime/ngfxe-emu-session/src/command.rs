@@ -62,6 +62,10 @@ impl Session {
                 self.net_command(&c, &what, steps);
             }
             Command::Hangup => self.net_command(&c, &NetHost::Hangup, steps),
+            Command::HangupOf { ref peer } => {
+                let what = NetHost::HangupOf { peer: peer.clone() };
+                self.net_command(&c, &what, steps);
+            }
             Command::SettingsIn { format } => self.net_command(&c, &NetHost::Settings { format }, steps),
             Command::Pointer { .. } => self
                 .drivers

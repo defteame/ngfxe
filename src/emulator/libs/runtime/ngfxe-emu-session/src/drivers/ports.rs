@@ -89,6 +89,7 @@ pub(crate) fn host_of(e: &NetHostEvent) -> HostEvent<'_> {
         NetHost::Sms { from, text } => (HostKind::Sms, from.as_str(), text.as_str()),
         NetHost::Call { from } => (HostKind::Call, from.as_str(), ""),
         NetHost::Hangup => (HostKind::Hangup, "", ""),
+        NetHost::HangupOf { peer } => (HostKind::Hangup, peer.as_str(), ""),
         NetHost::Settings { format } => (HostKind::Settings, "", format.name()),
     };
     HostEvent {

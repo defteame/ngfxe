@@ -148,7 +148,8 @@ fn host_event(r: &mut Rng) -> NetHostEvent {
         let n = r.range(1, 20);
         format!("{plus}{}", digits(r, n))
     };
-    let what = match r.below(4) {
+    let what = match r.below(5) {
+        4 => NetHost::HangupOf { peer: from(r) },
         3 => NetHost::Settings {
             format: if r.chance(50) {
                 SettingsFormat::Network

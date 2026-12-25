@@ -448,6 +448,11 @@ pub enum NetHost {
         /// The provisioning format.
         format: SettingsFormat,
     },
+    /// `--hangup STEP:NUMBER`: of two calls (`--net services=on`), the far end with this number clears its own.
+    HangupOf {
+        /// The far end's number, as it called or was called.
+        peer: String,
+    },
 }
 
 // ---------------------------------------------------------------------------------------------------------------

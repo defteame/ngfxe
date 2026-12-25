@@ -10,7 +10,7 @@ use alloc::string::String;
 
 use ngfxe_emu_core::net_options::SettingsFormat;
 use ngfxe_emu_core::surface::{HostEvent, HostKind};
-use ngfxe_gsm::ie::strcpy_cut;
+use ngfxe_gsm::ie::{cstr, strcpy_cut};
 use ngfxe_gsm::sms::ADDR_MAX;
 
 use crate::{CStr, Effects, Vnet, vout};
@@ -104,7 +104,7 @@ impl Vnet {
                         );
                     }
                 }
-                HostKind::Hangup => self.call_hangup(fx),
+                HostKind::Hangup => self.call_hangup_of(fx, cstr(&e.from)),
                 HostKind::Settings => {
                     let named = SettingsFormat::from_name(&e.text);
                     match named.and_then(crate::ota::Carry::of) {

@@ -222,6 +222,12 @@ pub enum Command {
         /// Its archive (the JAR).
         jar: Vec<u8>,
     },
+    /// Of two calls (`--net services=on`), the far end with this number clears its own. Slot: item 17g, as `--hangup
+    /// STEP:NUMBER`. With no call of that number a line says so.
+    HangupOf {
+        /// The far end's number, as it called or was called.
+        peer: String,
+    },
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact

@@ -128,6 +128,38 @@ fn a_waiting_call_is_answered_and_exchanged() {
     p.channel_released();
 }
 
+/// The host names whose far end hangs up: of two calls the one on hold too, which the network's own choice is not. The
+/// status tells both calls and which is on hold; a number no call has is said.
+#[test]
+fn the_far_end_of_a_number_hangs_up() {
+    let mut p = Phone::new();
+    p.two_calls();
+    let s = p.t.n.status();
+    assert_eq!((s.peer, s.held), (&b"+15559999"[..], false));
+    let other = s.other.expect("the first call beside it");
+    assert_eq!((other.peer, other.held), (&b"+15551234"[..], true));
+
+    p.t.lines();
+    p.t.n.call_hangup_of(&mut p.t.fx, b"+15550000");
+    assert!(
+        p.t.lines()
+            .iter()
+            .any(|l| l == "NET  no call with +15550000 to hang up")
+    );
+    p.t.n.call_hangup_of(&mut p.t.fx, b"+15551234");
+    assert_eq!(p.hear()[..2], [0x03, 0x25], "DISCONNECT of the call on hold");
+    p.cc(8, 0x2D, &[]);
+    assert_eq!(p.hear(), [0x03, 0x2A]);
+    assert_eq!(p.spoken(), "+15559999");
+    assert_eq!(p.t.n.status().other, None);
+
+    p.t.n.call_hangup_of(&mut p.t.fx, b"+15559999");
+    assert_eq!(p.hear()[..2], [0x13, 0x25]);
+    p.cc(9, 0x2D, &[]);
+    assert_eq!(p.hear(), [0x13, 0x2A]);
+    p.channel_released();
+}
+
 /// The first call is ended to answer the one waiting: no hold, and the channel stays.
 #[test]
 fn a_waiting_call_follows_the_first() {

@@ -103,6 +103,7 @@ pub fn to_run_args(o: &SessionOptions) -> Result<Vec<String>, Inexpressible> {
             NetHost::Sms { from, text } => ("--sms-in", HostKind::Sms, format!("{}:{from}:{text}", e.at)),
             NetHost::Call { from } => ("--call-in", HostKind::Call, format!("{}:{from}", e.at)),
             NetHost::Hangup => ("--hangup", HostKind::Hangup, format!("{}", e.at)),
+            NetHost::HangupOf { peer } => ("--hangup", HostKind::Hangup, format!("{}:{peer}", e.at)),
             NetHost::Settings { format } => (
                 "--settings-in",
                 HostKind::Settings,

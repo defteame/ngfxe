@@ -72,8 +72,8 @@ mod twin;
 // through the network.
 use bss::AGCH_Q;
 pub use bss::{
-    CHAN_SDCCH8, CHAN_TCHF, Call, CallState, DED, Dedicated, HOST_MAX, Lines, NetConfig, NetStatus, PAGE_TRIES,
-    Purpose, SUBCH, SmsState, Subscriber, Vnet, Wait,
+    CHAN_SDCCH8, CHAN_TCHF, Call, CallState, DED, Dedicated, HOST_MAX, Lines, NetConfig, NetStatus, OtherCall,
+    PAGE_TRIES, Purpose, SUBCH, SmsState, Subscriber, Vnet, Wait,
 };
 pub use cell::{A3A8, Auc, VnetCell};
 pub use gprs::sgsn::{GmmState, Sgsn};

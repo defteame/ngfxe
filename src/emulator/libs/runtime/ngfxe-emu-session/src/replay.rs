@@ -50,6 +50,7 @@ pub fn entry_of(command: &Command) -> Option<ReplayEntry> {
         | Command::SmsIn { .. }
         | Command::CallIn { .. }
         | Command::Hangup
+        | Command::HangupOf { .. }
         | Command::SettingsIn { .. }
         | Command::Battery(_)
         | Command::Screenshot

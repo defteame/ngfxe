@@ -178,7 +178,7 @@ pub fn options(g: &mut G) -> SessionOptions {
     o.net.cell.stream = o.net.cell.mms_on() && g.b();
     o.net.host = g.vec(16, |g| NetHostEvent {
         at: g.u(),
-        what: match g.n(4) {
+        what: match g.n(5) {
             0 => NetHost::Sms {
                 from: g.s(),
                 text: g.s(),
@@ -187,6 +187,7 @@ pub fn options(g: &mut G) -> SessionOptions {
             2 => NetHost::Settings {
                 format: g.pick(&SettingsFormat::NAMED),
             },
+            3 => NetHost::HangupOf { peer: g.s() },
             _ => NetHost::Hangup,
         },
     });
@@ -410,7 +411,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 27;
+pub const COMMAND_VARIANTS: u64 = 28;
 
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
@@ -499,10 +500,11 @@ pub fn command(g: &mut G) -> Command {
             },
         })),
         25 => Command::RelayAnswer(Box::new(relay_answer(g))),
-        _ => Command::OtaOffer {
+        26 => Command::OtaOffer {
             jad: g.bytes(64),
             jar: g.bytes(64),
         },
+        _ => Command::HangupOf { peer: g.s() },
     }
 }
 
@@ -547,6 +549,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::SoundAnswer(_) => 24,
         Command::RelayAnswer(_) => 25,
         Command::OtaOffer { .. } => 26,
+        Command::HangupOf { .. } => 27,
     }
 }
 

@@ -25,7 +25,7 @@ use ngfxe_gsm::l3::cc;
 use ngfxe_gsm::ss::{self, Ber, Component, code, error, op, tag};
 
 use crate::services::Diverted;
-use crate::{CHAN_TCHF, CStr, Call, CallState, DED, Effects, Vnet, vlog, vout};
+use crate::{CHAN_TCHF, CStr, Call, CallState, DED, Effects, OtherCall, Vnet, vlog, vout};
 
 /// What the network keeps of a call beside [`Call`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -80,6 +80,16 @@ impl Vnet {
     /// Whether the phone has [`Vnet::call`] on hold.
     pub(crate) fn call_held(&self) -> bool {
         self.beside().is_some_and(|b| b.aux[0].held)
+    }
+
+    /// The other call as [`Vnet::status`] gives it.
+    pub(crate) fn other_status(&self) -> Option<OtherCall<'_>> {
+        let held = self.beside().is_some_and(|b| b.aux[1].held);
+        self.other_call().map(|c| OtherCall {
+            call: c.state,
+            peer: cstr(&c.peer),
+            held,
+        })
     }
 
     fn call_aux(&mut self) -> Option<&mut Aux> {
@@ -329,6 +339,21 @@ impl Vnet {
             self.far_hangs_up(fx);
         }
         self.calls_settle();
+    }
+
+    /// The far end `who` clears its call; with no number, as [`Vnet::call_hangup`].
+    pub fn call_hangup_of(&mut self, fx: &mut Effects, who: &[u8]) {
+        if who.is_empty() {
+            self.call_hangup(fx);
+        } else if self.call.state != CallState::Null && cstr(&self.call.peer) == who {
+            self.far_hangs_up(fx);
+            self.calls_settle();
+        } else if self.other_call().is_some_and(|c| cstr(&c.peer) == who) {
+            self.on_other(|n| n.far_hangs_up(fx));
+            self.calls_settle();
+        } else {
+            vout!(self, fx, "NET  no call with {} to hang up", CStr(who));
+        }
     }
 
     /// The far ends' timed actions: answering, and a call nobody answers going on to the number it is diverted to.

@@ -36,7 +36,11 @@ pub fn is_network(r: &ReplayRecord) -> bool {
     matches!(
         r.entry,
         ReplayEntry::Command(
-            Command::SmsIn { .. } | Command::CallIn { .. } | Command::Hangup | Command::SettingsIn { .. }
+            Command::SmsIn { .. }
+                | Command::CallIn { .. }
+                | Command::Hangup
+                | Command::HangupOf { .. }
+                | Command::SettingsIn { .. }
         )
     )
 }

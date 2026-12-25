@@ -238,8 +238,8 @@ pub struct SessionArgs {
     /// A call for the phone at STEP (repeatable)
     #[arg(long, value_name = "STEP:FROM", help_heading = "The user and the world")]
     pub call_in: Vec<String>,
-    /// The far end clears the call at STEP (repeatable)
-    #[arg(long, value_name = "STEP", help_heading = "The user and the world")]
+    /// The far end clears the call at STEP; of two calls the one with NUMBER, if given (repeatable)
+    #[arg(long, value_name = "STEP[:NUMBER]", help_heading = "The user and the world")]
     pub hangup: Vec<String>,
     /// The operator sends the phone its internet settings at STEP, in FORMAT if given (ota, oma, oma-netwpin,
     /// oma-userpin; cp-netwpin, cp-userpin: client provisioning; cp-mms, ota-mms: the multimedia message settings;
@@ -250,16 +250,15 @@ pub struct SessionArgs {
     /// operator or host: the phone's internet through the emulated operator, its own network alone or what this
     /// computer fetches; content=adapted or served: the operator's gateway adapts a page for the phone (HTML rebuilt,
     /// long pages split, pictures converted) or hands it over as served; poc=on or off: the operator's push-to-talk
-    /// service, with its internet; relay=on or off: a phone's own connections (a Java app's socket:// and
-    /// datagram://) to the internet through this computer, with
-    /// gprs=1 and internet=host -- the public internet only, never mail; stream=on or off: the operator's streaming
-    /// server (rtsp://operator), its own clip only, with gprs=1 and the internet; settings=on or off: with the
-    /// internet, the operator sends its settings by itself after the phone first registers, or only when asked;
-    /// services=on or off: call divert, call waiting, call barring and service codes such as *100#; time=on or off: the
-    /// network sends its
-    /// time after each registration, from clock=SECONDS since 1970 (2026-01-01 00:00 UTC by default) in zone=+HH:MM or
-    /// -HH:MM with dst=0, 1 or 2 hours of daylight saving; for --dsp lle's burst-level network ber seed speech codec
-    /// cs); repeatable
+    /// service, with its internet; relay=on or off: a phone's own connections (a Java app's socket:// and datagram://)
+    /// to the internet through this computer, with gprs=1 and internet=host -- the public internet only, never mail;
+    /// stream=on or off: the operator's streaming server (rtsp://operator), its own clip only, with gprs=1 and the
+    /// internet; settings=on or off: with the internet, the operator sends its settings by itself after the phone first
+    /// registers, or only when asked; services=on or off: call divert, call waiting with a second call, call barring,
+    /// delivery reports and service codes such as *100#; time=on or off: the network sends its time after each
+    /// registration, from clock=SECONDS since 1970 (2026-01-01 00:00 UTC by default) in zone=+HH:MM or -HH:MM with
+    /// dst=0, 1 or 2 hours of daylight saving; for --dsp lle's burst-level network ber seed speech codec cs);
+    /// repeatable
     #[arg(long, value_name = "SPEC", help_heading = "The user and the world")]
     pub net: Vec<String>,
     /// The SIM: mini, none or pin:NNNN
