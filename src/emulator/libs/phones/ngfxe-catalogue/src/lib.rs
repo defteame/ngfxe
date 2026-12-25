@@ -15,6 +15,7 @@
 //! - [`ids`]: product slugs, build ids and die ids.
 //! - [`held`]: the models of the families a build may leave out, named for a build without them, and the models the
 //!   apps hold back until they run at real time.
+//! - [`network`]: what the apps' operator network gives a phone beyond its defaults.
 //! - [`lights`], [`connectors`], [`composition()`]: a board's lights, connectors and paired components held to their
 //!   rules.
 //! - [`caps`]: the content caps indexes, which link no catalogue.
@@ -44,6 +45,7 @@ pub mod lights;
 mod list;
 pub mod media;
 pub mod modelled;
+pub mod network;
 pub mod resolve;
 pub mod support;
 

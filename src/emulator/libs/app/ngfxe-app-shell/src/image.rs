@@ -18,6 +18,7 @@
 use std::path::{Path, PathBuf};
 
 use ngfxe_catalogue::card::BoardCard;
+use ngfxe_catalogue::network::{PhoneNetwork, network_of};
 use ngfxe_catalogue::{FirmwareIdentity, Refusal, RefusalKind};
 use ngfxe_desc::content::{ContentCaps, Transport};
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
@@ -249,6 +250,13 @@ pub fn factory_variant_of(bytes: &[u8]) -> Option<String> {
         .or_else(|| Some(String::from("another variant")))
 }
 
+/// What the operator network gives the phone on `board_id` beyond its defaults ([`ngfxe_catalogue::network`]); `None`:
+/// nothing.
+fn network_of_board(board_id: &str) -> Option<PhoneNetwork> {
+    let phone = ngfxe_catalogue::CATALOGUE.product_of(board_id)?;
+    network_of(phone.designator)
+}
+
 /// The machine panel's facts of a board.
 #[must_use]
 fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &str)>, image: &str) -> MachineInfo {
@@ -291,6 +299,7 @@ fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &s
             cover: facts.cover,
             cover_shell: facts.cover_shell,
             pop_port: facts.pop_port,
+            services: network_of_board(facts.board_id).is_some_and(|n| n.services),
         },
         face,
     }
@@ -626,6 +635,26 @@ mod tests {
             }
         }
         assert!(lit > 0, "no registered board has lights that signal");
+    }
+
+    /// Every registered board gets from the network what the catalogue's table names for its phone, each phone of the
+    /// table on a board of its own where this build registers it.
+    #[test]
+    fn a_board_gets_its_phone_s_network() {
+        let mut named = std::collections::BTreeSet::new();
+        for b in ngfxe_catalogue::CATALOGUE.boards() {
+            let card = ngfxe_catalogue::card::board_card(b.id).unwrap();
+            let traits = machine_info(&card, String::new(), None, "synthetic").traits;
+            let phone = ngfxe_catalogue::CATALOGUE.product_of(b.id).unwrap().designator;
+            let own = network_of(phone);
+            assert_eq!(traits.services, own.is_some_and(|n| n.services), "{}", b.id);
+            named.extend(own.map(|_| phone));
+        }
+        for n in ngfxe_catalogue::network::NETWORKS {
+            let here = ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == n.product);
+            assert_eq!(named.contains(n.product), here, "{}", n.product);
+        }
+        assert_eq!(network_of_board("nope"), None);
     }
 
     #[test]

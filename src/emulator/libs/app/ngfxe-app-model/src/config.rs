@@ -381,6 +381,7 @@ mod tests {
                 cover: true,
                 pop_port: true,
                 cover_shell: "fun-shell",
+                services: true,
             },
         );
         s

@@ -451,6 +451,9 @@ pub struct BoardTraits {
     pub cover_shell: &'static str,
     /// The board's Pop-Port takes identified accessories on its accessory line.
     pub pop_port: bool,
+    /// The operator network answers the phone's services: call divert, call waiting with a second call, call barring,
+    /// service codes and delivery reports (`--net services=on`).
+    pub services: bool,
 }
 
 impl PhoneOptions {
@@ -568,6 +571,7 @@ impl PhoneOptions {
         // the operator network: its GPRS and its own internet, the internet beyond it with *Enable internet*
         if self.network {
             o.net.cell.gprs = true;
+            o.net.cell.services = board.services;
             o.net.cell.internet = if self.internet_host {
                 ngfxe_emu_proto::options::Internet::Host
             } else {
@@ -952,6 +956,30 @@ mod tests {
         assert!(!none.net.cell.on && !none.net.cell.gprs, "no network, no GPRS");
         assert_eq!(none.net.cell.internet, Internet::Off, "no network, no internet");
         assert!(!none.net.cell.poc && !none.net.cell.relay);
+    }
+
+    /// The network answers the services of a phone whose traits say so (`--net services=on`), of no other, and of none
+    /// with the network off.
+    #[test]
+    fn the_network_answers_the_services_of_the_phones_that_have_them() {
+        let services = |network: bool, services: bool| {
+            let mut o = SessionOptions::default();
+            PhoneOptions {
+                network,
+                ..PhoneOptions::default()
+            }
+            .apply(
+                &mut o,
+                BoardTraits {
+                    services,
+                    ..BoardTraits::default()
+                },
+            );
+            o.net.cell.services
+        };
+        assert!(services(true, true));
+        assert!(!services(true, false));
+        assert!(!services(false, true));
     }
 
     /// The gateway's content setting is `--net content=served` with the operator network (with or without the internet
@@ -1426,6 +1454,7 @@ mod tests {
                 cover: true,
                 pop_port: true,
                 cover_shell: "fun-shell",
+                services: true,
             },
         );
         assert_eq!(o.machine.dsp, ngfxe_emu_proto::options::DspChoice::Hle);
@@ -1462,6 +1491,7 @@ mod tests {
             cover: true,
             pop_port: true,
             cover_shell: "fun-shell",
+            services: true,
         };
         assert_eq!(o.fitted(whole), (o.clone(), Vec::new()), "a board with the parts");
         // a board with none of them: each left out and reported; the rest unchanged
