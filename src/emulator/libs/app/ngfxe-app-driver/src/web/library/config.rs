@@ -169,10 +169,10 @@ pub(super) async fn hello(
     for line in hidden {
         notice(w, Notice::info(line));
     }
-    // the key map: the web's built-in text the first time
+    // the key map: the web's built-in text the first time, and today's for an earlier version's nobody edited
     let keymap_file = layout::config_file(KEYMAP_FILE);
     let text = match store.read(&keymap_file).await {
-        Ok(Some(b)) => String::from_utf8_lossy(&b).into_owned(),
+        Ok(Some(b)) => keymap::kept(String::from_utf8_lossy(&b).into_owned()),
         _ => {
             let t = keymap::web_default_text();
             let _ = store.write(&keymap_file, t.as_bytes()).await;

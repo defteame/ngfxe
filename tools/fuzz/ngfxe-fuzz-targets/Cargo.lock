@@ -796,6 +796,7 @@ version = "0.4.6"
 dependencies = [
  "keyboard-types",
  "ngfxe-bytes",
+ "ngfxe-digest",
  "ngfxe-emu-proto",
  "ngfxe-host",
  "ngfxe-media",

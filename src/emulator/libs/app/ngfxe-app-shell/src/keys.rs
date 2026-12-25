@@ -5,10 +5,11 @@
 //! new map to its running phone).
 //!
 //! A text is read as the web reads it (`ngfxe_app_model::keymap::parse`), against the running phone's keys when one
-//! runs and among the key vocabulary ([`vocabulary`]: every key of every registered board), so a line for a key this
-//! phone lacks but another has is left out, never an error (one key map serves phones with different key sets; a name
-//! no board uses stays an error), and with a note only where the line is the person's own, not the built-in map's. A
-//! text with an error is not used: the previous map stays, and the bindings carry the errors.
+//! runs and among the key vocabulary ([`vocabulary`]: every key of every registered board) with the names the built-in
+//! map has besides (keys of phones this build leaves out), so a line for a key this phone lacks but another has is left
+//! out, never an error (one key map serves phones with different key sets; a name no phone uses stays an error), and
+//! with a note only where the line is the person's own, not the built-in map's. A text with an error is not used: the
+//! previous map stays, and the bindings carry the errors.
 
 use ngfxe_app_model::keymap::{self, KeyMap, PhoneKeys};
 use ngfxe_app_proto::protocol::KeyBindings;
@@ -88,9 +89,12 @@ impl Keys {
         }
     }
 
-    /// The phone's keys a text is judged against, among the vocabulary.
+    /// The phone's keys a text is judged against, among the vocabulary and the built-in map's names: the map is one for
+    /// every phone ngfxe has, those of a family this build leaves out too.
     fn parse(&self, text: &str, phone: Option<&[&str]>) -> keymap::Parsed {
-        let known = vocabulary();
+        let built_in = KeyMap::builtin();
+        let mut known: Vec<&str> = vocabulary();
+        known.extend(built_in.entries.iter().map(|e| e.target.as_str()));
         keymap::parse(text, phone.map(|p| PhoneKeys::among(p, &known)), self.macos)
     }
 
@@ -250,6 +254,27 @@ mod tests {
         assert!(r.bindings.errors[0].contains("'warp' is not a key of this phone"));
         assert!(r.map.is_none());
         assert_eq!(keys.map(), map, "the map before it stays in use");
+    }
+
+    /// A key of the built-in map that no registered board has (a phone's of a family the build leaves out) is no error
+    /// in it: the map is used, and a person's own line for that key is left out with a note.
+    #[test]
+    fn a_built_in_line_for_a_key_no_registered_board_has_is_no_error() {
+        let phone = ["1", "lsk"];
+        let mut keys = Keys::new();
+        let own = KeyMap::builtin();
+        let theirs = own
+            .entries
+            .iter()
+            .find(|e| e.target == "menu")
+            .expect("the Menu key's line");
+        assert_eq!(theirs.key.to_string(), "KeyM");
+        let text = format!("{}\n[keys]\nKeyV = menu\n", keymap::web_default_text());
+        let r = keys.read(text, Some(&phone), "the test");
+        assert!(r.bindings.errors.is_empty(), "{:?}", r.bindings.errors);
+        assert_eq!(r.bindings.notes.len(), 1, "{:?}", r.bindings.notes);
+        assert!(r.bindings.notes[0].contains("'menu' is not a key of this phone"));
+        assert!(r.map.is_some());
     }
 
     #[test]

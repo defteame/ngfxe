@@ -6,7 +6,8 @@
 //!
 //! The built-in map is `keymaps/keymap.ini` followed by `keymaps/keymap-web.ini` ([`DEFAULT_TEXT`], [`WEB_TEXT`]:
 //! [`web_default_text`], byte for byte but the line ends): what the app writes as `keymap.ini` the first time and reads
-//! after, and what a phone opens with before any text is read ([`KeyMap::builtin`]).
+//! after, and what a phone opens with before any text is read ([`KeyMap::builtin`]). A kept `keymap.ini` that is an
+//! earlier version's built-in map, not edited since, stands for today's ([`kept`]).
 //!
 //! Errors are collected, one line each (`line 12: …`), and a text with any is not used at all: the core keeps the map
 //! it had and the page shows them. Notes are not errors: a Win32 virtual-key number is read through a US layout, with a
@@ -45,6 +46,29 @@ pub fn web_default_text() -> String {
     t.push('\n');
     t.push_str(&WEB_TEXT.replace("\r\n", "\n"));
     t
+}
+
+/// The SHA-256 of each earlier version's built-in map ([`web_default_text`]) that differs from today's. When the
+/// built-in map changes, the hash of the last release's joins them (`the_builtin_text_is_the_shipped_file…` pins
+/// today's).
+const EARLIER: [&str; 2] = [
+    // 0.3.1 to 0.4.5
+    "73aa6924d1c1ef163161eefafdc486293e185216417e58bc139638f3aa614cf1",
+    // 0.4.6
+    "077044947d4fdf21ea8f20626086d6f0161bb71866632c9abdb109688cde3b12",
+];
+
+/// The key map a host reads from its kept `keymap.ini`, whose text is `text`: today's built-in map where the text is an
+/// earlier version's, never edited (its line ends aside), so a key added to the built-in map reaches a person who took
+/// the map as it came; otherwise the text itself, as the person left it.
+#[must_use]
+pub fn kept(text: String) -> String {
+    let hash = ngfxe_digest::sha256_hex(text.replace("\r\n", "\n").as_bytes());
+    if EARLIER.contains(&hash.as_str()) {
+        web_default_text()
+    } else {
+        text
+    }
 }
 
 /// The keys a browser keeps from a page (the web refuses a map that binds one, with the reason): those Chrome never
@@ -509,11 +533,15 @@ mod tests {
 
     #[test]
     fn the_builtin_text_is_the_shipped_file_but_the_line_ends() {
-        // `keymaps/keymap.ini` with LF line ends: the SHA-256 of that text, pinned, so the map a new user gets
-        // changes only on purpose
+        // the text a page writes as its `keymap.ini`, LF line ends: its SHA-256, pinned, so the map a new user gets
+        // changes only on purpose, and the hash a release had goes to `EARLIER` as it leaves here
+        let hex = ngfxe_digest::sha256_hex(web_default_text().as_bytes());
+        assert_eq!(hex, "b9a33f779b6ec94e1348c0e78b2b6d6c6ab15f387f1f1aee505b7fd0ff182948");
+        assert!(
+            !EARLIER.contains(&hex.as_str()),
+            "today's map is among the earlier ones"
+        );
         let lf = DEFAULT_TEXT.replace("\r\n", "\n");
-        let hex = ngfxe_digest::sha256_hex(lf.as_bytes());
-        assert_eq!(hex, "094168669bcc9b8898ac8e183c97f49f919f2b9bfe17874413f3790734be91ee");
         let p = parse(&web_default_text(), None, false);
         assert!(p.is_ok() && p.notes.is_empty(), "{:?}", p.errors);
         // the words a person reads at the top of their first keymap.ini: the app's, on both hosts, and where the text is
@@ -531,6 +559,33 @@ mod tests {
         );
         assert!(head.iter().all(|l| l.chars().count() <= 80), "{head:?}");
         assert!(p.map.len() >= 40);
+    }
+
+    /// A kept map that is an earlier version's built-in one stands for today's, whatever its line ends; one a person
+    /// edited, by a line or by a word of a comment, is theirs and is read as they left it, as today's own is.
+    #[test]
+    fn an_earlier_built_in_map_nobody_edited_stands_for_todays() {
+        let earlier = [
+            include_str!("../tests/fixtures/keymap-0.4.5.ini"),
+            include_str!("../tests/fixtures/keymap-0.4.6.ini"),
+        ];
+        let today = web_default_text();
+        for (text, hash) in earlier.into_iter().zip(EARLIER) {
+            let lf = text.replace("\r\n", "\n");
+            assert_eq!(ngfxe_digest::sha256_hex(lf.as_bytes()), hash);
+            assert_eq!(kept(lf.clone()), today);
+            assert_eq!(kept(lf.replace('\n', "\r\n")), today);
+            for edited in [
+                format!("{lf}\n[keys]\nKeyV = lsk\n"),
+                lf.replacen("P = power", "O = power", 1),
+                lf.replacen("the digits", "my digits", 1),
+            ] {
+                assert_ne!(edited, lf);
+                assert_eq!(kept(edited.clone()), edited);
+            }
+        }
+        assert_eq!(kept(today.clone()), today);
+        assert_eq!(kept(String::new()), "");
     }
 
     /// On a phone without soft keys a line for one presses the key that does its work, with no note; on a phone that

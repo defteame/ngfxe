@@ -958,10 +958,11 @@ impl Core {
             self.recent.add(&super::image_key(&img), self.windows);
             self.save_recent();
         }
-        // the key map: the configuration folder's, as the web reads it; the web's built-in one where there is none
+        // the key map: the configuration folder's, as the web reads it; the web's built-in one where there is none, and
+        // for an earlier version's nobody edited
         let text = std::fs::read(&self.keymap_path).map_or_else(
             |_| keymap::web_default_text(),
-            |b| String::from_utf8_lossy(&b).into_owned(),
+            |b| keymap::kept(String::from_utf8_lossy(&b).into_owned()),
         );
         self.use_keymap(text, None);
         self.start_scan();

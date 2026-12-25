@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-22): the built-in key map has a PC key for the keys of the phones that came after it: M the Menu
+# key, E the Edit key, Delete the C key, T the push-to-talk key. No line it had changes, and none of the four keys was
+# bound before. A phone without the key takes no notice of its line.
+#
+# src/emulator/libs/app/ngfxe-app-model/src/keymap.rs, the pinned SHA-256 of what a page writes as its first
+# `keymap.ini` (`web_default_text`; before, `keymap.ini` alone was pinned):
+#   077044947d4fdf21ea8f20626086d6f0161bb71866632c9abdb109688cde3b12 ->
+#   b9a33f779b6ec94e1348c0e78b2b6d6c6ab15f387f1f1aee505b7fd0ff182948
+# (`keymap.ini` alone was 094168669bcc9b8898ac8e183c97f49f919f2b9bfe17874413f3790734be91ee.)
+# With it @ngfxe/core's generated `WEB_DEFAULT_KEYS` and tap cases (`cargo xtask gen ts`): four bindings more.
+#
+# A stored `keymap.ini` that is 0.3.1's to 0.4.6's built-in map, not edited, is read as today's; an edited one as it is.
+#
+# Fails without it: ngfxe-tests' `every_key_of_every_phone_has_a_pc_key`. No machine or A/B output moves.

@@ -36,20 +36,40 @@ fn the_builtin_map_is_the_shipped_file() {
     );
 }
 
-/// The built-in map parses clean against each board's keys, every key of the board reachable from the keyboard. A line
-/// for a key the board lacks but another board has (`select` here) is a note, not an error (`ngfxe_app_shell::keys`).
+/// The keys of every phone ngfxe has, those of a family this build leaves out too: the file `cargo xtask gen ts` writes
+/// for the page's tests (`ngfxe-catalogue`'s `tests/key_faces.rs`).
+fn every_phone() -> Vec<(String, Vec<String>)> {
+    let text = ngfxe_testkit::golden::repo_file("src/emulator/libs/app/ngfxe-core/src/generated/key-faces.json");
+    let rows: Vec<serde_json::Value> = serde_json::from_slice(&text.expect("the key faces")).expect("a list");
+    rows.iter()
+        .map(|r| {
+            let names = r["names"].as_array().expect("its keys");
+            let name = |v: &serde_json::Value| v.as_str().expect("a name").to_owned();
+            (name(&r["product"]), names.iter().map(name).collect())
+        })
+        .collect()
+}
+
+/// The built-in map reads clean on every phone, with nothing to say, and every key of the phone has a PC key: a key that
+/// a new phone brings needs its line in `keymap.ini`.
 #[test]
-fn the_default_parses_for_every_board() {
-    let known = ngfxe_app_shell::keys::vocabulary();
-    for id in ["rh20-0901", "rh20-0913", "rm37"] {
-        let n = names(id);
-        assert!(n.len() >= 20, "{id}: {} keys", n.len());
-        let p = parse(&web_default_text(), Some(PhoneKeys::among(&n, &known)), false);
-        assert!(p.is_ok(), "{id}: {:?}", p.errors);
-        assert!(p.map.len() >= 40);
-        // every phone key the board has is reachable from the keyboard
+fn every_key_of_every_phone_has_a_pc_key() {
+    let phones = every_phone();
+    assert!(phones.len() >= 13, "{} phones", phones.len());
+    for (phone, names) in &phones {
+        let n: Vec<&str> = names.iter().map(String::as_str).collect();
+        let b = ngfxe_app_shell::keys::Keys::new().check(&web_default_text(), Some(&n), "the test");
+        assert!(
+            b.errors.is_empty() && b.notes.is_empty(),
+            "{phone}: {:?} {:?}",
+            b.errors,
+            b.notes
+        );
         for name in &n {
-            assert!(p.map.entries.iter().any(|e| e.target == *name), "{id}: {name}");
+            assert!(
+                b.keys.iter().any(|k| k.target == *name),
+                "{phone}: no PC key presses '{name}': give it a line in keymaps/keymap.ini"
+            );
         }
     }
 }
@@ -93,11 +113,20 @@ fn the_default_keeps_the_old_table() {
     for (code, key) in old {
         assert_eq!(m.lookup(k(code)), Some(key), "{code}");
     }
-    // and the lines beyond it: the SIM holder, the keypad's Enter, + and -
+    // and the lines beyond it: the SIM holder, the keypad's Enter, + and -, the keys some phones have
     assert_eq!(m.lookup(k(Code::KeyI)), Some("simout"));
     assert_eq!(m.lookup(k(Code::NumpadEnter)), Some("lsk"));
     assert_eq!(m.lookup(k(Code::NumpadAdd)), Some("send"));
     assert_eq!(m.lookup(k(Code::NumpadSubtract)), Some("end"));
+    for (code, key) in [
+        (Code::Space, "select"),
+        (Code::KeyM, "menu"),
+        (Code::KeyE, "edit"),
+        (Code::Delete, "clear"),
+        (Code::KeyT, "ptt"),
+    ] {
+        assert_eq!(m.lookup(k(code)), Some(key), "{code}");
+    }
 }
 
 /// Lookups take exact modifiers first; Shift alone falls back to the key's own line, Ctrl or Alt never do.

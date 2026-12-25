@@ -7155,6 +7155,24 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "text": "NumpadSubtract"
     },
     {
+      "code": "KeyM",
+      "mods": 0,
+      "target": "menu",
+      "text": "M"
+    },
+    {
+      "code": "KeyE",
+      "mods": 0,
+      "target": "edit",
+      "text": "E"
+    },
+    {
+      "code": "Delete",
+      "mods": 0,
+      "target": "clear",
+      "text": "Delete"
+    },
+    {
       "code": "PageUp",
       "mods": 0,
       "target": "volup",
@@ -7165,6 +7183,12 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "mods": 0,
       "target": "voldown",
       "text": "PageDown"
+    },
+    {
+      "code": "KeyT",
+      "mods": 0,
+      "target": "ptt",
+      "text": "T"
     },
     {
       "code": "KeyP",

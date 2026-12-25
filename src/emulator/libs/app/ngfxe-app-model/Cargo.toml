@@ -32,6 +32,8 @@ wd2 = ["ngfxe-catalogue?/wd2"]
 [dependencies]
 # Base64 for files carried on the page's protocol (`data_url`)
 ngfxe-bytes = { workspace = true }
+# the built-in key maps of earlier versions, by their SHA-256 (`keymap::kept`)
+ngfxe-digest = { workspace = true }
 ngfxe-emu-proto = { workspace = true }
 # a phone's personal data, as the page is given it (`personal`)
 ngfxe-media = { workspace = true, features = ["serde"] }
@@ -62,7 +64,5 @@ name = "cable_tasks"
 required-features = ["content"]
 
 [dev-dependencies]
-# the shipped key map's SHA-256 pin
-ngfxe-digest = { workspace = true }
 # synthetic content for the PC module's tests
 ngfxe-content = { workspace = true, features = ["fixture"] }
