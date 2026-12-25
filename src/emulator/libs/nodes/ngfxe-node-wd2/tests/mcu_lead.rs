@@ -7,7 +7,7 @@
 mod support;
 
 use support::asm::Asm;
-use support::mcu;
+use support::mcu::{self, CLIENTS, COUNTS, DIE2, Program, SPARE};
 use support::two::{self, *};
 
 use ngfxe_card::{Image, SECTOR, SECTORS_32_MB};
@@ -15,9 +15,10 @@ use ngfxe_emu_core::PhoneIo;
 use ngfxe_emu_instruments::polldet::{DEFAULT_K, SLOTS};
 use ngfxe_ip_upp::coder;
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
-use ngfxe_ip_wd2::{mmc, sdma, sysctl, systimer};
+use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STRIDE};
+use ngfxe_ip_wd2::{mmc, sdma, sysctl};
 use ngfxe_node_wd2::dsp_views::{SDRAM_WINDOW, SDRAM_WINDOW_AT};
-use ngfxe_node_wd2::levers::{self, DSP_BATCH, MCU_LEAD, MCU_LEAD_BACK, MCU_STRETCH, QUIET_PORTS};
+use ngfxe_node_wd2::levers::{self, DSP_BATCH, MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BLOCKS, MCU_STRETCH, QUIET_PORTS};
 use ngfxe_node_wd2::map::{MMC_BASE, SDMA_BASE};
 use ngfxe_node_wd2::{LeadStats, Wd2Node, rom, wiring};
 
@@ -497,10 +498,10 @@ fn a_breakpoint_in_a_lead_stops_the_mcu_as_in_the_steps() {
 /// nothing there, so they end no lead.
 #[test]
 fn a_write_beside_a_table_of_the_code_s_ends_no_lead() {
-    const AT: u32 = mcu::DIE2 + 0x1000;
-    let mut p = mcu::Program::new(Vec::new());
-    let table = p.pages(mcu::DIE2, 0, &[0, mcu::page(AT, mcu::ALL)]);
-    let mut m = mcu::head(mcu::CLIENTS);
+    const AT: u32 = DIE2 + 0x1000;
+    let mut p = Program::new(Vec::new());
+    let table = p.pages(DIE2, 0, &[0, mcu::page(AT, mcu::ALL)]);
+    let mut m = mcu::head(CLIENTS);
     let calls = |m: &mut Asm, name: &'static str| {
         m.op(0xE3A0_3000 | 200) // MOV r3, #200
             .label(name)
@@ -633,4 +634,298 @@ fn an_interrupt_s_entry_the_dsp_stops_in_is_made_once() {
 fn a_dsp_that_idles_and_wakes_does_so_in_the_steps() {
     let ([on, _], n) = same(&|| codec(400), &[2_001, 40 * FRAME_STEPS + 7, 90 * FRAME_STEPS + 7]);
     assert!(own(&n, FRAMES) > 40, "{on:?}");
+}
+
+/// The MCU's code in blocks from its fourth meeting on, each made where it runs, in the leads too.
+const IN_BLOCKS: [&str; 5] = ["mcu-xlat.here", "mcu-xlat.hot-4", "mcu-xlat", MCU_LEAD, MCU_LEAD_BLOCKS];
+
+/// The MCU's `code` behind page tables, as its blocks need it, beside the DSP's `program`.
+fn paged(code: &dyn Fn(&mut Asm), program: &[u8]) -> Program {
+    let mut m = mcu::head(CLIENTS);
+    release(&mut m);
+    code(&mut m);
+    let mut p = Program::new(m.done());
+    p.dsp = program.to_vec();
+    p
+}
+
+/// The program step by step, against the MCU's blocks in its leads: alone, set back in every lead, that with the DSP's
+/// code in blocks too, and the blocks' lockstep; the same at each point. The first two's counts and the second node.
+fn same_in_blocks(p: &Program) -> ([LeadStats; 2], Wd2Node) {
+    let [here, hot, xlat, lead, blocks] = IN_BLOCKS;
+    let back = [here, hot, xlat, lead, blocks, MCU_LEAD_BACK];
+    let dsp = [here, hot, xlat, lead, blocks, MCU_LEAD_BACK, BLOCKS];
+    let check = [here, hot, "mcu-xlat.check", lead, blocks];
+    let make = || stacked(p.build(), CODE);
+    let [a, b, c, d] = two::same(&make, [&IN_BLOCKS, &back, &dsp, &check], &POINTS);
+    let [on, set, both] = [&a, &b, &c].map(Wd2Node::lead_stats);
+    for s in [on, set, both] {
+        assert!(s.insns > 10_000 && s.noted > 1_000, "{s:?}");
+    }
+    assert!(set.back[6] > 50 && both.back[6] > 50, "{set:?} {both:?}");
+    let (runs, differ) = d.mcu_xlat_checks().unwrap();
+    assert!(
+        runs > 1_000 && differ == 0,
+        "{runs} run(s)\n{}",
+        d.mcu_xlat_report().unwrap()
+    );
+    ([on, set], b)
+}
+
+/// `turns` rounds of a count at r2 with stores of every width beside it, some at r1, the count in r3.
+fn rounds(m: &mut Asm, turns: u32) {
+    m.op(0xE3A0_3000 | turns) // MOV r3, #turns
+        .label("round")
+        .op(0xE592_6000) // LDR r6, [r2]
+        .op(0xE286_6001) // ADD r6, r6, #1
+        .op(0xE582_6000) // STR r6, [r2]
+        .op(0xE5C2_6041) // STRB r6, [r2, #0x41]
+        .op(0xE1C2_64B6) // STRH r6, [r2, #0x46]
+        .op(0xE881_01F8) // STMIA r1, {r3-r8}
+        .op(0xE253_3001) // SUBS r3, r3, #1
+        .b(0x1A, "round");
+}
+
+/// 30 calls of the code at r5, counted in r3.
+fn calls(m: &mut Asm, name: &'static str) {
+    m.op(0xE3A0_301E) // MOV r3, #30
+        .label(name)
+        .op(0xE1A0_E00F) // MOV lr, pc
+        .op(0xE1A0_F005) // MOV pc, r5
+        .op(0xE253_3001) // SUBS r3, r3, #1
+        .b(0x1A, name);
+}
+
+/// Adds the word after it to r8.
+const ADDS_ITS_WORD: [u32; 3] = [
+    0xE59F_0004, // LDR r0, [pc, #4]
+    0xE088_8000, // ADD r8, r8, r0
+    0xE1A0_F00E, // MOV pc, lr
+];
+
+/// The MCU's blocks ahead of the DSP at the SDRAM the two share: what a block wrote is put back where the MCU is set
+/// back, a word it wrote waits for the MCU before the DSP reads it, and a run whose journal is full goes on.
+#[test]
+fn a_block_ahead_of_the_dsp_notes_what_it_writes() {
+    let code = |turns: u32| {
+        move |m: &mut Asm| {
+            m.lit(2, COUNTS)
+                .lit(4, TO_DSP.1)
+                .lit(1, COUNTS + 0x100)
+                .lit(11, TO_MCU.1)
+                .label("turn");
+            rounds(m, turns);
+            m.op(0xE1DB_A0B0) // LDRH r10, [r11]
+                .op(0xE088_800A) // ADD r8, r8, r10
+                .op(0xE582_8008) // STR r8, [r2, #8]
+                .op(0xE285_5001) // ADD r5, r5, #1
+                .op(0xE1C4_50B0) // STRH r5, [r4]
+                .b(0xEA, "turn");
+        }
+    };
+    for (turns, reads, writes) in [(23, true, false), (23, true, true), (255, false, false)] {
+        let mut p = Vec::new();
+        work(&mut p, 11);
+        add_one(&mut p, 0x3000);
+        if reads {
+            copy(&mut p, TO_DSP.0, 0x3008);
+        }
+        work(&mut p, 17);
+        if writes {
+            add_one(&mut p, TO_MCU.0);
+        }
+        p.extend_from_slice(&far(CODE));
+        let ([on, _], n) = same_in_blocks(&paged(&code(turns), &p));
+        let [.., read, write, _] = on.back;
+        assert!((read > 100) == reads && (write > 100) == writes, "{on:?}");
+        assert!(own(&n, 0x3000) > 50 && (own(&n, 0x3008) != 0) == reads);
+    }
+}
+
+/// A page read after the block's write to another, at that one's place in the blocks' TLB or at one of the journal's own:
+/// the write is noted all the same, and put back where the MCU is set back.
+#[test]
+fn a_page_at_another_s_place_in_the_tlb_hides_no_write() {
+    // 1024 pages on; the journal's first page is at 0xFFF0_0000
+    for other in [COUNTS + 0x40_0000, 0x0A30_0000] {
+        let code = |m: &mut Asm| {
+            m.lit(2, COUNTS)
+                .lit(4, other)
+                .label("turn")
+                .op(0xE592_6000) // LDR r6, [r2]
+                .op(0xE286_6001) // ADD r6, r6, #1
+                .op(0xE582_6000) // STR r6, [r2]
+                .op(0xE594_0000) // LDR r0, [r4]
+                .b(0xEA, "turn");
+        };
+        let ([on, _], n) = same_in_blocks(&paged(&code, &dsp()));
+        let turns = u64::from(mcu::word(&n, COUNTS));
+        assert!(on.noted > turns / 2, "{other:#x}: {turns} turns, {on:?}");
+    }
+}
+
+/// Timer1's interrupt while the MCU is ahead in blocks: it finds the MCU at the instruction the steps have it at.
+#[test]
+fn an_interrupt_finds_the_mcu_in_blocks_where_the_steps_have_it() {
+    for (period, turns) in [(4_001, 30), (1_607, 5)] {
+        let code = |m: &mut Asm| {
+            m.lit(11, IRQ_BASE)
+                .lit(12, systimer::BASE)
+                .lit(1, period)
+                .op(0xE58C_1000 | (STRIDE + PERIOD))
+                .op(0xE58C_1000 | (STRIDE + COUNT))
+                .op(0xE3A0_1000 | RELOAD)
+                .op(0xE58C_1000 | (STRIDE + MODE))
+                .op(0xE3A0_1002) // Timer1's source, bit 1
+                .op(0xE58B_1000 | reg::ENABLE)
+                .op(0xE3A0_9000) // MOV r9, #0: the acknowledge
+                .lit(1, COUNTS + 0x100)
+                .op(0xE321_F013) // MSR CPSR_c, #0x13
+                .label("turn");
+            rounds(m, turns);
+            m.b(0xEA, "turn");
+        };
+        let ([on, _], n) = same_in_blocks(&paged(&code, &dsp()));
+        assert!(on.back[0] > 20, "{period}: {on:?}");
+        let (zeros, met) = (n.fab().d.timers.t[1].zeros, mcu::word(&n, COUNTS + 0x20));
+        assert!(u64::from(met) + 2 >= zeros && met > 20, "{period}: {met} of {zeros}");
+    }
+}
+
+/// A block's store to the flash where another block's code lies, the MCU set back before it: the write was not made, and
+/// what is put back does not count as one there.
+#[test]
+fn a_block_s_store_to_the_flash_is_not_put_back() {
+    let at = DIE2 + 0x2000;
+    let code = |m: &mut Asm| {
+        m.lit(2, COUNTS)
+            .lit(5, at)
+            .lit(1, COUNTS + 0x100)
+            .op(0xE3A0_00F0) // MOV r0, #0xF0: the die's reset
+            .label("turn");
+        rounds(m, 19);
+        m.op(0xE1A0_E00F) // MOV lr, pc
+            .op(0xE1A0_F005) // MOV pc, r5
+            .op(0xE1C5_00B0) // STRH r0, [r5]
+            .b(0xEA, "turn");
+    };
+    let mut p = paged(&code, &dsp());
+    // ADD r8, r8, #3; MOV pc, lr
+    p.nor = vec![(at, 0xE288_8003), (at + 4, 0xE1A0_F00E)];
+    let (_, n) = same_in_blocks(&p);
+    let said = n.mcu_xlat_report().unwrap();
+    assert!(said.contains("; 0 code write(s)"), "{said}");
+}
+
+/// A page of code the MCU maps elsewhere ahead of the DSP and runs there in blocks: set back before that, it runs the old
+/// page again, whose entry is as it was.
+#[test]
+fn a_page_of_blocks_mapped_elsewhere_in_a_lead_is_the_old_one_after_a_set_back() {
+    let va = 0x2020_0000;
+    let entries = [mcu::page(DIE2 + 0x2000, mcu::ALL), mcu::page(DIE2 + 0x3000, mcu::ALL)];
+    let mut p = Program::new(Vec::new());
+    let table = p.pages(va, 1, &entries[..1]);
+    let moved = |m: &mut Asm, name: &'static str| {
+        calls(m, name);
+        // the other page's entry written, and the TLB emptied twice: the blocks go on after the second
+        m.op(0xE02A_A00B) // EOR r10, r10, r11
+            .op(0xE589_A000) // STR r10, [r9]
+            .op(0xEE08_0F17)
+            .op(0xEE08_0F17);
+    };
+    let mut m = mcu::head(CLIENTS);
+    release(&mut m);
+    m.lit(2, COUNTS)
+        .lit(5, va)
+        .lit(9, table)
+        .lit(10, entries[0])
+        .lit(11, entries[0] ^ entries[1])
+        .lit(1, COUNTS + 0x100)
+        .label("turn");
+    rounds(&mut m, 60);
+    moved(&mut m, "old");
+    moved(&mut m, "new");
+    m.op(0xE582_8008) // STR r8, [r2, #8]
+        .op(0xE582_7020) // STR r7, [r2, #0x20]
+        .b(0xEA, "turn");
+    p.code = m.done();
+    p.dsp = dsp();
+    // ADD r8, r8, #1 and ADD r7, r7, #1; MOV pc, lr
+    for (at, add) in [(DIE2 + 0x2000, 0xE288_8001), (DIE2 + 0x3000, 0xE287_7001)] {
+        p.nor.extend([(at, add), (at + 4, 0xE1A0_F00E)]);
+    }
+    let (_, n) = same_in_blocks(&p);
+    let (old, new) = (mcu::word(&n, COUNTS + 8), mcu::word(&n, COUNTS + 0x20));
+    assert!(old > 200 && old == new && old.is_multiple_of(30), "{old} {new}");
+}
+
+/// Words from `at` on.
+fn words(at: u32, code: &[u32]) -> impl Iterator<Item = (u32, u32)> {
+    code.iter().enumerate().map(move |(k, &w)| (at + 4 * k as u32, w))
+}
+
+/// Code in the RAM that the MCU writes ahead of the DSP and runs there in blocks: set back before the write, it runs the
+/// code that was there.
+#[test]
+fn code_written_in_a_lead_is_the_old_code_after_a_set_back() {
+    // an instruction's constant; the word another loads
+    let [load, add, back] = ADDS_ITS_WORD;
+    for (code, at) in [
+        ([0xE288_8001, back, 0, 0], SPARE), // ADD r8, r8, #1
+        ([load, add, back, 1], SPARE + 12),
+    ] {
+        let va = 0x2050_0000;
+        let turn = |m: &mut Asm| {
+            m.lit(1, COUNTS + 0x100)
+                .lit(2, COUNTS)
+                .lit(4, at)
+                .lit(5, va)
+                .lit(10, code[(at - SPARE) as usize / 4])
+                .label("turn");
+            for name in ["one", "seven"] {
+                calls(m, name);
+                m.op(0xE22A_A006) // EOR r10, r10, #6
+                    .op(0xE584_A000); // STR r10, [r4]
+            }
+            m.op(0xE287_7001) // ADD r7, r7, #1
+                .op(0xE582_8008) // STR r8, [r2, #8]
+                .op(0xE582_7020); // STR r7, [r2, #0x20]
+            rounds(m, 40);
+            m.b(0xEA, "turn");
+        };
+        let mut p = paged(&turn, &dsp());
+        p.pages(va, 0, &[mcu::page(SPARE, mcu::USER_READS)]);
+        p.sdram.extend(words(SPARE, &code));
+        let (_, n) = same_in_blocks(&p);
+        let (sum, turns) = (mcu::word(&n, COUNTS + 8), mcu::word(&n, COUNTS + 0x20));
+        assert!(turns > 40 && sum.abs_diff(240 * turns) <= 240, "{sum} in {turns}");
+    }
+}
+
+/// Code in the RAM that the DSP writes while the MCU is ahead in its blocks: the MCU runs it as the steps have it.
+#[test]
+fn code_the_dsp_writes_is_run_as_the_steps_have_it() {
+    let (at, va) = (TO_MCU.1 - 12, 0x2050_0000);
+    let turn = |m: &mut Asm| {
+        m.lit(1, COUNTS + 0x100)
+            .lit(2, COUNTS)
+            .lit(5, va + at % 0x1000)
+            .label("turn");
+        calls(m, "round of calls");
+        m.op(0xE582_8008); // STR r8, [r2, #8]
+        rounds(m, 9);
+        m.b(0xEA, "turn");
+    };
+    let mut program = Vec::new();
+    work(&mut program, 90);
+    add_one(&mut program, TO_MCU.0);
+    add_one(&mut program, 0x3000);
+    program.extend_from_slice(&far(CODE));
+    let mut p = paged(&turn, &program);
+    p.pages(va, 0, &[mcu::page(at & !0xFFF, mcu::USER_READS)]);
+    p.sdram.extend(words(at, &ADDS_ITS_WORD));
+    let ([on, _], n) = same_in_blocks(&p);
+    let [.., write, _] = on.back;
+    assert!(write > 50 && own(&n, 0x3000) > 50, "{on:?}");
+    assert!(mcu::word(&n, COUNTS + 8) > 1_000);
 }

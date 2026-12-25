@@ -297,7 +297,8 @@ impl Ix<'_, '_> {
     /// Writes `vals` from `first` on, in order. In a journaled block, and in a lead run ([`LEAD`] not 0), every old value
     /// is read and its entry written ahead of the first store, and the index moved after the last, so that a miss
     /// anywhere leaves with the memory and the journal as the instruction found them (a transfer's words lie in one
-    /// page: where the first hits, all do).
+    /// page: where the first hits, all do). A lead run of the TI915T's alone moves it ahead of them
+    /// ([`Ix::lead_entries`]).
     fn store(&mut self, first: Val, vals: &[Val], w: W) -> Translated<()> {
         self.touch(first, w)?;
         let n = vals.len() as u32;
@@ -313,7 +314,10 @@ impl Ix<'_, '_> {
             }
         }
         // a lead run's: the switch read at run time, the room checked first
-        let lead = if journal || self.at.status {
+        let lead = if journal {
+            None
+        } else if self.at.status {
+            self.lead_entries(&at, w);
             None
         } else {
             let lead = self.b.ld(LEAD);
@@ -351,6 +355,30 @@ impl Ix<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// The TI915T's entries of a lead run for the stores at `at`, with one test outside such a run: the index is past them
+    /// before the stores, so a store that misses where its read hit (a page that reads alone) leaves entries of writes
+    /// not made, which the node knows by that page.
+    fn lead_entries(&mut self, at: &[Val], w: W) {
+        let (side, acc, acc32) = (self.at.side, self.acc(w), self.acc(W::B32));
+        let lead = self.b.ld(LEAD);
+        let on = self.b.bin(Bin::Ne, lead, Val::C(0));
+        self.b.if_(
+            on,
+            |b| {
+                let j = b.ld(JIDX);
+                let end = b.add(j, c32(at.len() as u32));
+                let over = b.bin(Bin::GtU, end, c32(JCAP));
+                b.if_(over, |b| b.emit(Inst::Exit(side)), |_| {});
+                for (k, &a) in at.iter().enumerate() {
+                    let old = b.read(a, acc);
+                    journal_in(b, acc32, k as u32, &[a, old, c32(w.bytes())]);
+                }
+                b.st(JIDX, end);
+            },
+            |_| {},
+        );
     }
 
     /// The words from `first` on, `n` of them, lie in one page, else the side exit.
@@ -609,7 +637,7 @@ pub fn make_with(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Re
 }
 
 /// [`make_with`] for the TI915T ([`crate::ti915t`]): `MRS` and `MSR` of the CPSR in the mode as it is and the cache
-/// operations translated too, N and Z both set held ([`FNZX`]), and no lead run's journal.
+/// operations translated too, N and Z both set held ([`FNZX`]), and a lead run's journal of its own form.
 ///
 /// # Errors
 ///

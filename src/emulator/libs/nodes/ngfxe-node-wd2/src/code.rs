@@ -60,6 +60,19 @@ fn clear(bits: &mut [u64], i: u32) {
     }
 }
 
+/// Keeps the write of `[lo, hi)` in `written` where it meets a block's code (`held`); `all` once there is no room.
+fn keep(held: &[u64], written: &mut Vec<(u32, u32)>, all: &mut bool, lo: u32, hi: u32) {
+    if *all || !(lo / 2..hi.div_ceil(2)).any(|h| bit(held, h)) {
+        return;
+    }
+    let kept = written.len();
+    match written.last_mut() {
+        Some(w) if w.0 <= hi && lo <= w.1 => *w = (w.0.min(lo), w.1.max(hi)),
+        _ if kept < KEPT => written.push((lo, hi)),
+        _ => *all = true,
+    }
+}
+
 impl CodePages {
     /// On over the arena `owner` owns, nothing marked; off where it owns none.
     pub(crate) fn on(&mut self, stores: &mut Stores, owner: StoreId) {
@@ -164,17 +177,13 @@ impl CodePages {
                 other(id, off, len);
                 return;
             };
-            let (lo, hi) = (p.1 + off, p.1 + off + len);
-            if *all || !(lo / 2..hi.div_ceil(2)).any(|h| bit(held, h)) {
-                return;
-            }
-            let kept = written.len();
-            match written.last_mut() {
-                Some(w) if w.0 <= hi && lo <= w.1 => *w = (w.0.min(lo), w.1.max(hi)),
-                _ if kept < KEPT => written.push((lo, hi)),
-                _ => *all = true,
-            }
+            keep(held, written, all, p.1 + off, p.1 + off + len);
         });
+    }
+
+    /// A write of the arena's `[lo, hi)` that no store noted, taken in as [`CodePages::note`] does the others.
+    pub(crate) fn wrote(&mut self, lo: u32, hi: u32) {
+        keep(&self.held, &mut self.written, &mut self.all, lo, hi);
     }
 
     /// The whole code counts as written: the memories changed with no write (a load, a power-on).
@@ -246,6 +255,10 @@ mod tests {
             (false, vec![(0x2_1012, 0x2_1014), (0x1000, 0x2000)])
         );
         assert_eq!(written(&mut c, &mut s), (false, vec![]), "taken once");
+        // one that no store noted, by its place in the arena
+        c.wrote(0x2_100C, 0x2_1010);
+        c.wrote(0x2_101E, 0x2_1022);
+        assert_eq!(written(&mut c, &mut s), (false, vec![(0x2_101E, 0x2_1022)]));
     }
 
     /// Pages watched whole tell of a write only where a block has its code by then, and once let go of none.

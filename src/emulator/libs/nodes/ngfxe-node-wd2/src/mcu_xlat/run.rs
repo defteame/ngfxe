@@ -50,8 +50,7 @@ impl Wd2Node {
             x.stats.no[5] += u64::from(!answers);
             answers
         };
-        // a block notes nothing of what it writes: ahead of the DSP the interpreter runs ([`crate::lead`])
-        if fab.lead.busy {
+        if fab.lead.busy && !fab.levers.lead_blocks {
             return self.run_long(last, false);
         }
         let Some(mut x) = self.mcu_xlat.take_if(take) else {
@@ -324,7 +323,8 @@ impl Wd2Node {
                 Err(t) => return t,
             },
         };
-        let d = &mut x.sides[i].dispatcher;
+        let side = &mut x.sides[i];
+        let d = &mut side.dispatcher;
         let lines = self.cpu.irq_lines();
         let held = if lines.any(ngfxe_cpu_arm::IRQ_LINE) { psr::I } else { 0 }
             | if lines.any(ngfxe_cpu_arm::FIQ_LINE) { psr::F } else { 0 };
@@ -334,6 +334,13 @@ impl Wd2Node {
             x.stats.no[2] += 1;
             return Tried::No;
         }
+        // ahead of the DSP the blocks note what they write; the lockstep's runs are undone, and the interpreter notes it
+        // ([`crate::lead`])
+        debug_assert!(!self.fab.lead.dead, "nothing runs once the MCU has to be set back");
+        let check = x.mode == McuXlatMode::Check;
+        let led = self.fab.lead.on && !check;
+        side.journal(led || check);
+        let d = &mut side.dispatcher;
         {
             let c = self.cpu.regs();
             let g = &mut *d.regs;
@@ -345,9 +352,14 @@ impl Wd2Node {
             g.pc = pc;
             g.thumb = thumb;
             g.jidx = 0;
+            g.lead = u32::from(led);
         }
         let ran = d.run_at(r, entry, self.fab.mem.stores.arena_mut(x.owner), k);
         let n = ran.counters[0];
+        if led {
+            x.noted(&mut self.fab, i, n);
+        }
+        let d = &x.sides[i].dispatcher;
         let land = Landing {
             r: core::array::from_fn(|i| d.regs.r[i]),
             pc: ran.pc,
@@ -393,7 +405,6 @@ impl Wd2Node {
     /// device's) is kept as such while the context stands.
     fn xlat_fill(&mut self, x: &mut McuXlat, va: u32) -> Fill {
         let i = self.xlat_side();
-        let check = x.mode == McuXlatMode::Check;
         let mmu = self.cpu.mmu();
         let side = &mut x.sides[i];
         let Some(c) = side.contexts.get_mut(side.at) else {
@@ -403,7 +414,7 @@ impl Wd2Node {
         let tag = va & !0xFFF;
         let none = &mut c.none[k & 63];
         // the interpreter's instruction between may have moved the regime: the next run takes up its context first
-        if c.dacr != mmu.dacr() || (check && journal_index(k)) {
+        if c.dacr != mmu.dacr() || (c.journal && journal_index(k)) {
             return Fill::No;
         }
         if *none == (tag, c.clears) {
@@ -436,6 +447,35 @@ impl Wd2Node {
         }
         x.stats.fills += 1;
         Fill::Made
+    }
+}
+
+impl McuXlat {
+    /// What side `i`'s run of `insns` instructions wrote ahead of the DSP, oldest first, into the lead's journal
+    /// ([`crate::lead`]). A write's place is its TLB entry's, which no run changes; the one it left at is filled after this.
+    /// One to a page that reads alone was not made.
+    fn noted(&mut self, f: &mut Fab, i: usize, insns: u64) {
+        let regs = &mut *self.sides[i].dispatcher.regs;
+        let n = core::mem::take(&mut regs.jidx) as usize * JENTRY as usize;
+        let l = &mut *f.lead;
+        l.stats.blocks += 1;
+        l.stats.insns += insns;
+        debug_assert_eq!(self.owner, f.mem.owner(), "the lead's journal is of the MCU's arena");
+        let Some(entries) = f.mem.stores.arena(self.owner).get(JPHYS..JPHYS + n) else {
+            return;
+        };
+        for e in entries.chunks_exact(JENTRY as usize) {
+            let &[a, b, c, d, o0, o1, o2, o3, w, ..] = e else {
+                return;
+            };
+            let va = u32::from_le_bytes([a, b, c, d]);
+            let t = &regs.tlb[tlb_index(va)];
+            if t.write == u64::from(va & !0xFFF) {
+                l.journal
+                    .made(t.addend.wrapping_add(u64::from(va)) as u32, w, [o0, o1, o2, o3]);
+                l.stats.noted += 1;
+            }
+        }
     }
 }
 

@@ -26,6 +26,11 @@
 //! replaced ([`Journal`]), its bus counts, and the same instructions again up to the step.
 //! Nothing it reads there differs: its memory is as it was, and an empty source answers empty again.
 //!
+//! The interpreter notes each write before it ([`Fab::lead_write`]). With `mcu-lead.blocks` translated code runs in a lead
+//! too ([`crate::mcu_xlat`]): each run's writes are noted when it ends, before anything else happens. No rule above ends a
+//! lead inside a block: they are looked at in the DSP's half, which runs in an access of the interpreter's or after the
+//! MCU's last instruction.
+//!
 //! Beside a DSP that idles no lead starts: the MCU has the steps to the devices' next due to itself there, with nothing to
 //! undo. One in which the DSP goes idle runs on to its end, and the next is no longer than twice what the DSP was awake.
 //!
@@ -118,6 +123,12 @@ impl Journal {
         true
     }
 
+    /// Notes a block's write at place `at` of the arena, `n` bytes that were the first of `old` (`crate::mcu_xlat`).
+    #[cfg(mcu_xlat)]
+    pub(crate) fn made(&mut self, at: u32, n: u8, old: [u8; 4]) {
+        self.writes.push((at, n, old));
+    }
+
     fn clear(&mut self) {
         self.writes.clear();
     }
@@ -182,6 +193,12 @@ pub struct LeadStats {
     pub entries: u64,
     /// Step tops with both running where no lead was taken.
     pub no: u64,
+    /// The MCU's translated runs in the leads, their instructions and the writes they noted.
+    pub blocks: u64,
+    /// ... the instructions.
+    pub insns: u64,
+    /// ... the writes.
+    pub noted: u64,
 }
 
 /// The MCU's lead. Not state.
@@ -392,10 +409,11 @@ impl Fab {
     }
 
     /// The region that holds `pa` taken up for the journal. `Err` where it is no memory of the MCU's stores' arena:
-    /// `true` for one with nothing behind it, whose write is not plain in any case.
+    /// `true` for one with nothing behind it or that reads alone, as a die's does, whose write is not plain in any case.
     #[cold]
     fn lead_region(&mut self, pa: u32) -> Result<(), bool> {
-        let r = self.view.region_at(pa).and_then(|i| self.view.region(i)).ok_or(true)?;
+        let r = self.view.region_at(pa).and_then(|i| self.view.region(i));
+        let r = r.filter(|r| r.writable).ok_or(true)?;
         let (base, size, b) = (r.base, r.size, r.backing.ok_or(true)?);
         let (o, at) = self.mem.stores.locate(b.store).ok_or(false)?;
         if o != self.mem.owner() {
@@ -733,13 +751,11 @@ impl Fab {
     pub(crate) fn lead_undo(&mut self) -> (Stage, Option<Ti915tSave>) {
         let owner = self.mem.owner();
         self.lead.stats.undone += self.lead.journal.writes.len() as u64;
-        // what goes back is a write too: code there is written again ([`crate::code`]). Needed as soon as a block may run
-        // inside a lead; until then the first notes are still kept here
+        // the stores note nothing of what goes back, and a block may hold code there ([`crate::code`])
         for &(at, n, _) in &self.lead.journal.writes {
-            self.mem.stores.mark_dirty(owner, at, u32::from(n));
+            self.code.wrote(at, at + u32::from(n));
         }
         self.lead.journal.put_back(self.mem.stores.arena_mut(owner));
-        self.note_code();
         let c = self.view.counters_mut();
         (c.n_reads, c.n_writes) = self.lead.counts;
         self.rom_calls = self.lead.rom_calls;
@@ -793,6 +809,10 @@ impl McuLead {
             format!(
                 "mcu-lead  after it: {} run(s) of the DSP, {} device phase(s), {} step(s) with the DSP idle",
                 s.runs, s.phases, s.passed
+            ),
+            format!(
+                "mcu-lead  in blocks: {} run(s) over {} instruction(s), {} write(s) noted",
+                s.blocks, s.insns, s.noted
             ),
         ]
     }

@@ -42,6 +42,8 @@ pub const DSP_XLAT: &str = "dsp-xlat";
 pub const MCU_LEAD: &str = "mcu-lead";
 /// With [`MCU_LEAD`], the MCU set back in every lead (for the tests).
 pub const MCU_LEAD_BACK: &str = "mcu-lead.always-back";
+/// With [`MCU_LEAD`] and [`MCU_XLAT`], the MCU's code translated in a lead too, its blocks noting what they write.
+pub const MCU_LEAD_BLOCKS: &str = "mcu-lead.blocks";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
@@ -80,6 +82,7 @@ pub(crate) struct Levers {
     pub(crate) dsp_batch: bool,
     pub(crate) mcu_lead: bool,
     pub(crate) lead_back: bool,
+    pub(crate) lead_blocks: bool,
     /// [`QUIET_PORTS`]'s rows that are on (`ngfxe_ip_upp::quiet::Port::bit`); none: off.
     pub(crate) quiet_rows: u8,
 }
@@ -110,6 +113,7 @@ impl Levers {
             DSP_BATCH => &mut self.dsp_batch,
             MCU_LEAD => &mut self.mcu_lead,
             MCU_LEAD_BACK => &mut self.lead_back,
+            MCU_LEAD_BLOCKS => &mut self.lead_blocks,
             _ => return false,
         };
         *slot = on;
@@ -127,7 +131,7 @@ mod tests {
         for (i, key) in ALL
             .into_iter()
             .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS].contains(k))
-            .chain([MCU_LEAD_BACK])
+            .chain([MCU_LEAD_BACK, MCU_LEAD_BLOCKS])
             .enumerate()
         {
             assert_eq!(v, Levers::default());
@@ -141,7 +145,8 @@ mod tests {
                     v.mcu_stretch,
                     v.dsp_batch,
                     v.mcu_lead,
-                    v.lead_back
+                    v.lead_back,
+                    v.lead_blocks
                 ],
                 core::array::from_fn(|k| k == i)
             );

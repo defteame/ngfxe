@@ -128,7 +128,8 @@ impl Wd2Node {
     }
 
     /// Sets the MCU back to the end of its part of the step in which the DSP and the devices stopped, and takes that step
-    /// to its end by turns; how the DSP's run ended, where the machine has to know.
+    /// to its end by turns; how the DSP's run ended, where the machine has to know. What the stores noted on the way is taken
+    /// in before the MCU runs again: a lead does not go on over it ([`Wd2Node::lead_batch`]).
     #[cold]
     fn lead_set_back(&mut self) -> Option<(AgentId, RunExit)> {
         self.fab.poll.clear();
@@ -150,7 +151,6 @@ impl Wd2Node {
             // the loop does not pass a breakpoint reported just before the lead: the core's own run does, to the same end. No
             // core waits here: a wait ends the lead in its step, and these are the steps before it
             let _ = RunOn::run(&mut *self.cpu, &mut *self.fab, end);
-            self.fab.note_code();
         }
         self.fab.lead_over();
         let mut halt = None;
@@ -170,7 +170,6 @@ impl Wd2Node {
         } else {
             self.device_phase(Time(ticks(to)));
         }
-        self.fab.note_code();
         halt
     }
 

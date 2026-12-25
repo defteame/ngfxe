@@ -14,7 +14,7 @@ use ngfxe_xlat::exec::{Ctx, Executor, Safe};
 use ngfxe_xlat::frame::{CYCLES, Frame, INSTR, NCTR, STEPS};
 use ngfxe_xlat::mem::TlbEntry;
 
-use super::{Block, FrontOptions, MAX_INSNS, ResumeSite, Src, Window, make_with};
+use super::{Block, FrontOptions, MAX_INSNS, ResumeSite, Src, Window, make_status, make_with};
 use crate::ti925t::guest::{
     ARENA, FOLDS, JCAP, JENTRY, JHOP, JPAGES, JVA, PAGE, READS, Regs, TLB_BITS, Ti925t, WRITES,
 };
@@ -688,16 +688,22 @@ const LEAD_OPS: [u32; 9] = [
     0xE12F_FF1E,
 ];
 
-/// A run of [`LEAD_OPS`] over a page of 0xA5 bytes at 0x3_0000 (r1), the journal's pages mapped, its index at `jidx`;
-/// a lead run (`Regs::lead`) where `lead`.
-fn lead_run(lead: bool, jidx: u32) -> (Run, ExitSite, [u64; NCTR]) {
-    let b = make(&arm_code(0x4000, &LEAD_OPS), 0x4000, false);
+/// The two forms of a lead run's journal: the TI925T's, the TI915T's.
+const FORMS: [bool; 2] = [false, true];
+
+/// A run of [`LEAD_OPS`] over a page of 0xA5 bytes at 0x3_0000 (r1), written too where `write`, the journal's pages
+/// mapped and one of the machine's after them, its index at `jidx`; a lead run (`Regs::lead`) where `lead`, the block of the TI915T's form where `status`.
+fn lead_run(status: bool, lead: bool, jidx: u32, write: bool) -> (Run, ExitSite, [u64; NCTR]) {
+    let code = arm_code(0x4000, &LEAD_OPS);
+    let made = if status { make_status } else { make_with };
+    let b = made(&code, 0x4000, false, &FrontOptions::default()).expect("a block");
     let jphys = ARENA - 0x1_0000;
     let mut r = Run::new(&[(1, 0x3_0000), (3, 3), (14, 0x4100)]);
-    r.map(0x3_0000, 0x10_0000, true);
+    r.map(0x3_0000, 0x10_0000, write);
     for p in 0..JPAGES {
         r.map(JVA + (p << PAGE), jphys + (p << PAGE) as usize, true);
     }
+    r.map(JVA + (JPAGES << PAGE), 0x12_0000, true);
     r.mem[0x10_0000..0x10_0040].fill(0xA5);
     r.regs.jidx = jidx;
     r.regs.lead = u32::from(lead);
@@ -711,9 +717,15 @@ fn lead_run(lead: bool, jidx: u32) -> (Run, ExitSite, [u64; NCTR]) {
 /// memory back.
 #[test]
 fn a_lead_run_journals_its_stores() {
-    let (plain, pex, pn) = lead_run(false, 0);
+    for status in FORMS {
+        journals_its_stores(status);
+    }
+}
+
+fn journals_its_stores(status: bool) {
+    let (plain, pex, pn) = lead_run(status, false, 0, true);
     assert_eq!(plain.regs.jidx, 0, "outside a lead: nothing journaled");
-    let (lead, lex, ln) = lead_run(true, 0);
+    let (lead, lex, ln) = lead_run(status, true, 0, true);
     assert_eq!((lex.kind, lex.pc, ln), (pex.kind, pex.pc, pn));
     assert_eq!(lead.regs.r, plain.regs.r);
     assert_eq!(&lead.mem[0x10_0000..0x10_0040], &plain.mem[0x10_0000..0x10_0040]);
@@ -747,12 +759,25 @@ fn a_lead_run_journals_its_stores() {
 /// they were.
 #[test]
 fn a_lead_run_leaves_where_its_journal_is_full() {
-    // room for the first store's entry alone: the second leaves
-    let (r, ex, n) = lead_run(true, JCAP - 1);
-    assert_eq!((ex.kind, ex.pc, n[STEPS]), (ExitKind::Side, Some(0x400C), 3));
-    assert_eq!((r.regs.jidx, r.word(0x10_0004)), (JCAP, 0xA5A5_A5A5));
-    // no room at all: the first store leaves, nothing written
-    let (r, ex, n) = lead_run(true, JCAP);
-    assert_eq!((ex.kind, ex.pc, n[STEPS]), (ExitKind::Side, Some(0x4004), 1));
-    assert_eq!((r.regs.jidx, r.word(0x10_0000)), (JCAP, 0xA5A5_A5A5));
+    for status in FORMS {
+        // room for the first store's entry alone: the second leaves
+        let (r, ex, n) = lead_run(status, true, JCAP - 1, true);
+        assert_eq!((ex.kind, ex.pc, n[STEPS]), (ExitKind::Side, Some(0x400C), 3));
+        assert_eq!((r.regs.jidx, r.word(0x10_0004)), (JCAP, 0xA5A5_A5A5));
+        // no room at all: the first store leaves, nothing written
+        let (r, ex, n) = lead_run(status, true, JCAP, true);
+        assert_eq!((ex.kind, ex.pc, n[STEPS]), (ExitKind::Side, Some(0x4004), 1));
+        assert_eq!((r.regs.jidx, r.word(0x10_0000)), (JCAP, 0xA5A5_A5A5));
+    }
+}
+
+/// A lead run's store to a page that reads alone leaves before it: the TI925T's with no entry, the TI915T's with one for
+/// the write it did not make.
+#[test]
+fn a_lead_run_s_store_to_a_page_that_reads_alone_leaves() {
+    for status in FORMS {
+        let (r, ex, n) = lead_run(status, true, 0, false);
+        assert_eq!((ex.kind, ex.pc, n[STEPS]), (ExitKind::Side, Some(0x4004), 1));
+        assert_eq!((r.regs.jidx, r.word(0x10_0000)), (u32::from(status), 0xA5A5_A5A5));
+    }
 }

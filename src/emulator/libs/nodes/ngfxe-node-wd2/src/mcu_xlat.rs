@@ -31,6 +31,11 @@
 //! software changes the domains' register thousands of times a second and comes back to the same few values, so each
 //! value keeps a TLB of its own ([`Context`]); all of them empty when the core's does.
 //!
+//! **Ahead of the DSP** ([`crate::lead`]) the blocks run with the switch [`crate::levers::MCU_LEAD_BLOCKS`]: each store's
+//! place, old value and width goes to a journal in the arena's tail before the store, and from there to the lead's when
+//! the run ends. The journal's pages lie in the TLB for these runs alone. The instructions run once more after a
+//! set-back note nothing.
+//!
 //! The lockstep ([`McuXlatMode::Check`]): a run's blocks journal each write in the arena's tail and each block's entry;
 //! the run is undone, the interpreter runs the same instructions, and the core at every entry and at the end, the
 //! counts and the memory written are compared. The interpreter's result stands.
@@ -51,7 +56,7 @@ use ngfxe_xlat_arm::dispatch::listed::{lists_bytes, lists_of};
 use ngfxe_xlat_arm::dispatch::{DispatchOptions, Dispatcher};
 use ngfxe_xlat_arm::front::Window;
 use ngfxe_xlat_arm::ti915t::{ARENA, Ti915t};
-use ngfxe_xlat_arm::ti925t::guest::{JPAGES, JVA, PAGE, Regs, TLB_N};
+use ngfxe_xlat_arm::ti925t::guest::{JENTRY, JPAGES, JVA, PAGE, Regs, TLB_N};
 
 use crate::fabric::Fab;
 use crate::mcu_xlat_setup::{McuXlatMode, McuXlatSetup};
@@ -69,7 +74,7 @@ type Exec = ngfxe_xlat_native::Native<Ti915t>;
 #[cfg(target_arch = "wasm32")]
 type Exec = ngfxe_xlat_wasm::exec::WasmExec<Ti915t, ngfxe_xlat_wasm::js::JsHost<Ti915t>>;
 
-/// Where the lockstep's journal lies in the arena: its last 64 KiB.
+/// Where the blocks' journal lies in the arena, the lockstep's and a lead run's: its last 64 KiB.
 const JPHYS: usize = ARENA - 0x1_0000;
 
 /// The pages outside the windows it remembers to have asked the tables for.
@@ -224,6 +229,8 @@ struct Context {
     /// taken up: no other die has an entry.
     nor: [u64; TLB_N / 64],
     direct: u8,
+    /// Whether the TLB has the journal's pages: with the lockstep, and for the runs of a lead.
+    journal: bool,
 }
 
 impl Context {
@@ -338,14 +345,23 @@ const fn journal_index(i: usize) -> bool {
 fn clear_tlb(regs: &mut Regs, check: bool) {
     regs.tlb.fill(TlbEntry::EMPTY);
     if check {
-        for p in 0..JPAGES {
-            let va = JVA + (p << PAGE);
-            regs.tlb[tlb_index(va)] = TlbEntry {
+        journal_pages(regs, true);
+    }
+}
+
+/// The journal's pages put into a register file's TLB, in place of the phone's there, or taken out of it.
+fn journal_pages(regs: &mut Regs, on: bool) {
+    for p in 0..JPAGES {
+        let va = JVA + (p << PAGE);
+        regs.tlb[tlb_index(va)] = if on {
+            TlbEntry {
                 read: u64::from(va),
                 write: u64::from(va),
                 addend: (JPHYS as u64 + (u64::from(p) << PAGE)).wrapping_sub(u64::from(va)),
-            };
-        }
+            }
+        } else {
+            TlbEntry::EMPTY
+        };
     }
 }
 
@@ -387,6 +403,7 @@ impl Side {
                         clears: 0,
                         nor: [0; TLB_N / 64],
                         direct: dies.direct,
+                        journal: check,
                     };
                     if self.contexts.is_empty() {
                         // the dispatcher's own register file is the first context's
@@ -419,12 +436,24 @@ impl Side {
             c.clears = c.clears.wrapping_add(1);
             c.nor = [0; TLB_N / 64];
             c.direct = dies.direct;
+            c.journal = check;
             st.emptied += 1;
             clear_tlb(&mut self.dispatcher.regs, check);
         } else if c.direct != dies.direct {
             st.die_entries += c.follow(&mut self.dispatcher.regs, dies);
         }
         c.ok
+    }
+
+    /// The journal's pages in the TLB of the context taken up, or out of it.
+    #[inline]
+    fn journal(&mut self, on: bool) {
+        if let Some(c) = self.contexts.get_mut(self.at)
+            && c.journal != on
+        {
+            c.journal = on;
+            journal_pages(&mut self.dispatcher.regs, on);
+        }
     }
 
     /// Forgets every context (their domains' answers with them); the dispatcher keeps its register file.
