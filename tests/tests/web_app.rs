@@ -1082,9 +1082,9 @@ fn a_finger_presses_the_key_it_reaches_on_every_phone() {
 }
 
 /// The phone drawn without a picture (`test/drawn-keys.mjs`) has every key of the phone, once: on the 5140 (a middle key,
-/// push-to-talk at the edge), the 2300 (C and the power key on its front), the 7610 and the 6600 (the Menu, Edit and C
-/// keys, on a page that offers their family), each key pressed by the mouse, by a finger and by its PC keys has the
-/// machine hold that key alone.
+/// push-to-talk at the edge), the 2300 (C and the power key on its front), the 1100 (no arrow on its Menu key, up and
+/// down beside it), the 7610 and the 6600 (the Menu, Edit and C keys, on a page that offers their family), each key
+/// pressed by the mouse, by a finger and by its PC keys has the machine hold that key alone.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn the_drawn_phone_has_every_key_and_each_presses_its_own() {
@@ -1101,6 +1101,7 @@ fn the_drawn_phone_has_every_key_and_each_presses_its_own() {
     for (build, query) in [
         ("npl5-v0317", ""),
         ("rm4-v0811", ""),
+        ("rh18-v0811", ""),
         ("rh51-v4.0421.4", "?flag.models.early=on"),
         ("nhl10-v5.53.0", "?flag.models.early=on"),
     ] {

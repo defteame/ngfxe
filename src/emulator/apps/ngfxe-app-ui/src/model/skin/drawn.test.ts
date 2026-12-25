@@ -266,10 +266,48 @@ describe.each(KEY_FACES)("the keys of the $title", (face) => {
           d.keys.filter((o) => contains(o.shape, x, y)).map((o) => o.key),
           name,
         ).toEqual([k.key]);
-        // room for a finger: no key of the front smaller than the digits are
-        if (k.place.on !== "edge" && k.place.on !== "nav") expect(b.h, name).toBeGreaterThanOrEqual(10.6 * d.u - 1e-6);
+        // room for a finger: no key of the front smaller than the digits are, but the parts of a navigation key's disc
+        if (k.place.on !== "edge" && (k.place.on !== "nav" || d.nav === null))
+          expect(b.h, name).toBeGreaterThanOrEqual(10.6 * d.u - 1e-6);
       }
     }
+  });
+});
+
+describe("a navigation key without arrows", () => {
+  // the Nokia 1100's: the power key over C left of its Menu key, the up key over the down key right of it
+  const face = KEY_FACES.find((f) => f.title === "Nokia 1100");
+  if (!face) throw new Error("no Nokia 1100");
+  const [w, h] = [3 * face.lcd_w, 3 * face.lcd_h];
+  const d = drawnLayout(placed(face), w, { w, h });
+  const at = (name: string) => boundsOf(d.keys.find((k) => face.names[k.key] === name)?.shape ?? { ellipse: d.box });
+
+  it("has no disc: the keys beside it stand over the digits' columns, as large and as far apart as they are", () => {
+    expect(d.nav).toBeNull();
+    const step = at("4").y - at("1").y;
+    for (const [name, digit, rows] of [
+      ["power", "1", 2],
+      ["clear", "1", 1],
+      ["up", "3", 2],
+      ["down", "3", 1],
+    ] as const) {
+      const [k, of] = [at(name), at(digit)];
+      expect([k.x, k.w, k.h], name).toEqual([of.x, of.w, of.h]);
+      expect(of.y - k.y, name).toBeCloseTo(rows * step, 9);
+    }
+  });
+
+  it("is a key of both rows between them, in the middle column", () => {
+    const [middle, two, up, down] = [at("select"), at("2"), at("up"), at("down")];
+    expect([middle.x, middle.w]).toEqual([two.x, two.w]);
+    expect(middle.y).toBeCloseTo(up.y, 9);
+    expect(middle.y + middle.h).toBeCloseTo(down.y + down.h, 9);
+  });
+
+  it("gets its disc with its first arrow", () => {
+    const names = ["1", "2", "3", "select", "up"];
+    expect(lay(names, 256).nav).not.toBeNull();
+    expect(lay(names.slice(0, 4), 256).nav).toBeNull();
   });
 });
 

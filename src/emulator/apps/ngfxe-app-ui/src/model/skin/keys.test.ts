@@ -32,8 +32,8 @@ describe("the list of keys", () => {
     expect(new Set(places).size).toBe(places.length);
     for (const k of KEYS) {
       expect(k.title, k.name).not.toBe("");
-      // nothing is printed on the navigation key's middle, a chevron on its arms; every other key has a sign or a label
-      if (k.place?.on !== "nav") expect(k.mark ?? k.label, k.name).not.toBe("");
+      // a sign or a label
+      expect(k.mark ?? k.label, k.name).not.toBe("");
     }
   });
 });

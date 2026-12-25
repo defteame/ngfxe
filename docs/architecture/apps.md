@@ -367,7 +367,8 @@ one shape that is both drawn and pressed. No phone has a drawing of its own.
 The page has one list of keys (`src/model/skin/keys.ts`): what a key is called, its usual place, its sign or its label.
 Places are few: the parts of the navigation key, the four beside it, the rows of the keypad (the Menu, Edit and C keys
 have the row over the digits) and the edges. The drawing (`src/model/skin/drawn.ts`) knows places, never keys, and a row
-is there where a key is on it.
+is there where a key is on it. A navigation key without arrows, as the 1100's Menu key, has no round key: it stands
+between the keys beside it, which are as large and as far apart as the digits.
 
 A phone's key set names a place only where it is not the usual one, such as the 2300's power key on its front
 (`Keypad.places`). A key the list does not know stands under the digits by its name, so it can always be pressed; the

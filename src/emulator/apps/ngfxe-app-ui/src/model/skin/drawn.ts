@@ -9,7 +9,8 @@
 //
 // It knows places, never keys (`./keys.ts`'s `keyPlaces`): what is drawn comes from the places given. A keypad row is
 // there where a key is on it and the body grows by it; the navigation key, the wings beside it and the keypad are each
-// there where a key is.
+// there where a key is. A navigation key of a middle alone (the Nokia 1100's Menu key) has no disc: the keys beside it
+// are two rows of the digits' caps, as far apart as they are, and it stands between them, both rows high.
 
 import type { KeyPlace } from "../../core/types";
 import type { Box, Shape } from "./scene";
@@ -86,7 +87,7 @@ export interface DrawnLayout {
   earpiece: { cx: number; cy: number; w: number; h: number };
   mic: { cx: number; cy: number; r: number };
   /** The navigation key's disc (its middle, its radius, its centre's, and whether that is a key: else a boss); null
-   *  where no key is on it. */
+   *  where none of its arms is a key. */
   nav: { cx: number; cy: number; r: number; centre: number; select: boolean } | null;
   /** The keypad's block (for its light's glow); null where no key is on it. */
   keypad: Box | null;
@@ -201,35 +202,50 @@ export function drawnLayout(
   const pane = own ? { ...inner, r: Math.max(0, glass.r - edge) } : null;
   const earpiece = { cx: x0 + W / 2, cy: y0 + 6.8 * u, w: 15 * u, h: Math.max(3, 2.2 * u) };
   const on = <K extends KeyPlace["on"]>(part: K) => placed.map((k) => k.place).filter((p): p is On<K> => p.on === part);
+  // a cap: one of three across, `rows` of the keypad's rows high
+  const left = x0 + 7 * u;
+  const width = W - 14 * u;
+  const [gx, gy, rh] = [2.8 * u, 2.4 * u, 10.6 * u];
+  const step = rh + gy;
+  const cw = (width - 2 * gx) / 3;
+  const capAt = (col: number, top: number, rows = 1): Shape => {
+    const r = Math.min(CORNER.cap * u * c, rh / 2, cw / 2);
+    return { rect: { x: left + col * (cw + gx), y: top, w: cw, h: rows * step - gy }, r: [r, r, r, r] };
+  };
   let y = glass.y + glass.h;
-  // the cluster: the navigation key's disc, and two wings either side of it
+  // the cluster: the navigation key's disc, and two wings either side of it; with no arm on the navigation key, two rows
+  // of caps, the middle key between them
   const arms = on("nav");
   const select = arms.some((p) => p.at === "centre");
+  const disc = arms.some((p) => p.at !== "centre");
   const R = 15 * u;
   const cx = x0 + W / 2;
-  const cy = y + 5 * u + R;
+  const top = y + 5 * u;
+  const cy = top + R;
   const centre = select ? 6.6 * u : 4.6 * u;
   const cluster = arms.length + on("beside").length > 0;
-  const nav = arms.length > 0 ? { cx, cy, r: R, centre, select } : null;
-  if (cluster) y = cy + R;
+  const nav = disc ? { cx, cy, r: R, centre, select } : null;
+  if (cluster) y = top + (disc ? 2 * R : 2 * step - gy);
+  const besideCap = ({ side, half }: On<"beside">): Shape =>
+    capAt(side === "left" ? 0 : 2, half === "upper" ? top : top + step);
   // a wing: between the body's side (6u in) and the disc's clearance, above or below the middle
   const wing = ({ side, half }: On<"beside">): Shape => {
     const s = side === "left" ? -1 : 1;
     const clear = R + 2 * u;
     const gap = 1.1 * u;
-    const top = half === "upper" ? cy - R : cy + gap;
-    const bottom = half === "upper" ? cy - gap : cy + R;
+    const from = half === "upper" ? cy - R : cy + gap;
+    const to = half === "upper" ? cy - gap : cy + R;
     const outer = s < 0 ? x0 + 6 * u : x0 + W - 6 * u;
     const inner = (yy: number) => cx + s * Math.sqrt(Math.max(0, clear * clear - (yy - cy) * (yy - cy)));
     const angle = (yy: number) => Math.atan2(yy - cy, inner(yy) - cx);
-    let a0 = angle(top);
-    let a1 = angle(bottom);
+    let a0 = angle(from);
+    let a1 = angle(to);
     // the left side's angles straddle ±π: walk the short way round
     if (s < 0) {
       if (a0 < 0) a0 += 2 * Math.PI;
       if (a1 < 0) a1 += 2 * Math.PI;
     }
-    const pts: [number, number][] = [[outer, top], ...arc(cx, cy, clear, a0, a1), [outer, bottom]];
+    const pts: [number, number][] = [[outer, from], ...arc(cx, cy, clear, a0, a1), [outer, to]];
     const rOut = CORNER.wingOuter * u * c;
     const rIn = CORNER.wingInner * u * c;
     return { polygon: filleted(pts, [0, 1, pts.length - 2, pts.length - 1], [rOut, rIn, rIn, rOut]) };
@@ -245,19 +261,9 @@ export function drawnLayout(
   };
   // the keypad: rows of three caps, a row for each the phone has a key on
   const rows = [...new Set(on("pad").map((p) => p.row))].sort((a, b) => a - b);
-  const left = x0 + 7 * u;
-  const width = W - 14 * u;
-  const [gx, gy, rh] = [2.8 * u, 2.4 * u, 10.6 * u];
-  const cw = (width - 2 * gx) / 3;
-  const padTop = y + (cluster ? 4.6 : 5) * u;
-  const cap = ({ row, col }: On<"pad">): Shape => {
-    const r = Math.min(CORNER.cap * u * c, rh / 2, cw / 2);
-    return {
-      rect: { x: left + col * (cw + gx), y: padTop + rows.indexOf(row) * (rh + gy), w: cw, h: rh },
-      r: [r, r, r, r],
-    };
-  };
-  const keypad = rows.length > 0 ? { x: left, y: padTop, w: width, h: rows.length * (rh + gy) - gy } : null;
+  const padTop = y + (disc ? 4.6 * u : cluster ? gy : 5 * u);
+  const cap = ({ row, col }: On<"pad">): Shape => capAt(col, padTop + rows.indexOf(row) * step);
+  const keypad = rows.length > 0 ? { x: left, y: padTop, w: width, h: rows.length * step - gy } : null;
   if (keypad) y = padTop + keypad.h;
   const H = y + (keypad ? 7 : 11) * u - y0;
   const mic = { cx: x0 + W / 2, cy: y0 + H - (keypad ? 3.4 : 5) * u, r: Math.max(1.5, 0.75 * u) };
@@ -280,8 +286,11 @@ export function drawnLayout(
     const rect = { x: p.side === "left" ? x0 - b : x0 + W, y: y0 + from, w: b, h: to - from };
     return { rect, r: p.side === "left" ? [round, 0, 0, round] : [0, round, round, 0] };
   };
-  const shapeOf = (p: KeyPlace): Shape =>
-    p.on === "beside" ? wing(p) : p.on === "nav" ? arm(p) : p.on === "pad" ? cap(p) : bumpAt(p);
+  const shapeOf = (p: KeyPlace): Shape => {
+    if (p.on === "beside") return disc ? wing(p) : besideCap(p);
+    if (p.on === "nav") return disc ? arm(p) : capAt(1, top, 2);
+    return p.on === "pad" ? cap(p) : bumpAt(p);
+  };
   return {
     box: { x: 0, y: 0, w: W + 2 * b, h: H + b },
     body: { x: x0, y: y0, w: W, h: H },

@@ -635,8 +635,8 @@
         "places": [
           null,
           {"half":"lower","on":"beside","side":"left"},
-          null,
-          null,
+          {"half":"upper","on":"beside","side":"right"},
+          {"half":"lower","on":"beside","side":"right"},
           null,
           null,
           null,

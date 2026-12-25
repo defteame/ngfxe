@@ -14,9 +14,12 @@ import type { Face, KeyPlace } from "../../core/types";
 
 export type { KeyPlace };
 
-/** A sign drawn on a key: a soft key's bar, the handset lifted and in its cradle (`./handset.ts`), and the line drawings
+/** A sign drawn on a key: a bar, an arrow, the handset lifted and in its cradle (`./handset.ts`), and the line drawings
  *  of `./marks.ts`. */
-export type Mark = "bar" | "call" | "end" | LineMark;
+export type Mark = "bar" | Arrow | "call" | "end" | LineMark;
+
+/** The way an arrow points. */
+export type Arrow = "up" | "right" | "down" | "left";
 
 /** A sign drawn in lines (`./marks.ts`). */
 export type LineMark = "menu" | "edit" | "power";
@@ -60,11 +63,11 @@ const edge = (side: Edge["side"], slot: number): KeyPlace => ({ on: "edge", side
 
 /** The keys, in the order the lists for people give them. */
 export const KEYS: readonly KeyInfo[] = [
-  key("up", "Navigation key: up", nav("up"), "", { line: "Navigate up" }),
-  key("down", "Navigation key: down", nav("down"), "", { line: "Navigate down" }),
-  key("left", "Navigation key: left", nav("left"), "", { line: "Navigate left" }),
-  key("right", "Navigation key: right", nav("right"), "", { line: "Navigate right" }),
-  key("select", "Middle selection key", nav("centre"), "", { line: "Select" }),
+  key("up", "Navigation key: up", nav("up"), "", { mark: "up", line: "Navigate up" }),
+  key("down", "Navigation key: down", nav("down"), "", { mark: "down", line: "Navigate down" }),
+  key("left", "Navigation key: left", nav("left"), "", { mark: "left", line: "Navigate left" }),
+  key("right", "Navigation key: right", nav("right"), "", { mark: "right", line: "Navigate right" }),
+  key("select", "Middle selection key", nav("centre"), "", { mark: "bar", line: "Select" }),
   key("lsk", "Left soft key", beside("left", "upper"), "", { mark: "bar" }),
   key("rsk", "Right soft key", beside("right", "upper"), "", { mark: "bar" }),
   key("send", "Call key", beside("left", "lower"), "Send", { mark: "call", line: "Call" }),

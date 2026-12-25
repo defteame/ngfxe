@@ -131,8 +131,10 @@ describe.each(KEY_FACES)("the drawn $title", ({ product: _, title: __, ...of }) 
       expect(k.getAttribute("role")).toBe("button");
       const name = k.dataset.key ?? "";
       const print = k.querySelector(".print");
-      // the middle of the navigation key and the keys on an edge are told by where they are: an edge's by a tooltip too
-      const plain = k.dataset.on === "nav" || k.dataset.on === "edge";
+      // the middle of the navigation key's disc and the keys on an edge are told by where they are: an edge's by a
+      // tooltip too
+      const disc = root.querySelector('[data-on="arm"]') !== null;
+      const plain = (k.dataset.on === "nav" && disc) || k.dataset.on === "edge";
       expect(print?.childElementCount, name).toBe(plain ? 0 : name === "*" ? 2 : 1);
     }
     view.unmount();
@@ -169,6 +171,31 @@ describe("the drawn phone's Menu, Edit and C keys", () => {
     expect(["clear", "power"].map((n) => key(n)?.dataset.on)).toEqual(["beside", "beside"]);
     expect(key("clear")?.textContent).toBe("C");
     expect(key("power")?.querySelectorAll(".chevron")).toHaveLength(1);
+    view.unmount();
+  });
+});
+
+describe("the drawn phone's navigation key without arrows", () => {
+  it("is a key like the others, with a line on it, an arrow on each of the two right of it", async () => {
+    const of = KEY_FACES.find((f) => f.title === "Nokia 1100");
+    if (!of) throw new Error("no Nokia 1100");
+    const { product: _, title: __, ...keys } = of;
+    const { root, view } = await drawn(
+      { ...barFace(of.lcd_w, of.lcd_h), ...keys },
+      { ...emptyStatus(), powered: true },
+    );
+    const key = (name: string) => root.querySelector<SVGGElement>(`[data-key="${name}"]`);
+    expect(root.querySelector(".disc")).toBeNull();
+    expect(key("select")?.getAttribute("aria-label")).toBe("Menu");
+    expect(key("select")?.querySelectorAll(".print rect")).toHaveLength(1);
+    const points = (name: string) =>
+      (key(name)?.querySelector(".print polyline")?.getAttribute("points") ?? "")
+        .split(" ")
+        .map((p) => p.split(",").map(Number));
+    // the tip over its ends, and under them
+    const [up, down] = [points("up"), points("down")];
+    expect(up[1]?.[1]).toBeLessThan(up[0]?.[1] ?? 0);
+    expect(down[1]?.[1]).toBeGreaterThan(down[0]?.[1] ?? 0);
     view.unmount();
   });
 });

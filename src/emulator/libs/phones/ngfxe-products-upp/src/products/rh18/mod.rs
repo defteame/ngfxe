@@ -193,7 +193,9 @@ static HEADSET_JACK: Connector = Connector {
 const KEY_TABLE: &str = manual!("07-rh18-engine p.23 (table 16)");
 
 /// Nokia's picture of its front.
-const FRONT: &str = folder!("lead.webp (the front: the power key and C left of the Menu key, one over the other)");
+const FRONT: &str = folder!(
+    "lead.webp (the front: the power key over C left of the Menu key, the up key over the down key right of it)"
+);
 
 /// A key on a line of the keypad's ports.
 macro_rules! line {
@@ -292,6 +294,22 @@ static KEYS: Keypad = Keypad {
             name: "clear",
             place: KeyPlace::Beside {
                 side: KeySide::Left,
+                half: KeyHalf::Lower,
+            },
+            ev: Ev::c(FRONT),
+        },
+        KeySeat {
+            name: "up",
+            place: KeyPlace::Beside {
+                side: KeySide::Right,
+                half: KeyHalf::Upper,
+            },
+            ev: Ev::c(FRONT),
+        },
+        KeySeat {
+            name: "down",
+            place: KeyPlace::Beside {
+                side: KeySide::Right,
                 half: KeyHalf::Lower,
             },
             ev: Ev::c(FRONT),

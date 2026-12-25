@@ -5,8 +5,8 @@
 // (`keys_down`), the page draws it pressed, and nothing is down once let go. The power key comes last, tapped.
 //
 // `--shots DIR`: the drawn phone in a phone's, a tablet's and a desktop's window, dark, light and in forced colours; on
-// the desktop, dark and light, also with the pointer on its Menu, Edit and C keys, and with each held. The pictures show
-// the phone's screen: they stay outside the repository.
+// the desktop, dark and light, also with the pointer on its middle, Menu, Edit and C keys, and with each held. The
+// pictures show the phone's screen: they stay outside the repository.
 //
 // The page, the die's import and the options are the harness's (e2e.mjs's `page`, `importDie`, `steps`, `opt`); the
 // driving is drive.mjs's.
@@ -94,7 +94,7 @@ async function pictures({ page, importDie, steps }, dir) {
         await sleep(500);
         await shot(p, join(dir, `${id}-${mode}.png`));
         if (viewport.mobile || mode === "forced") continue;
-        const names = (await state(p)).phone.names.filter((n) => ["menu", "edit", "clear"].includes(n));
+        const names = (await state(p)).phone.names.filter((n) => ["select", "menu", "edit", "clear"].includes(n));
         for (const name of names) {
           const at = await settledCentre(p, `[data-phone-keys] [data-key="${name}"]`);
           const mouse = { x: at.x, y: at.y, button: "left", clickCount: 1 };

@@ -33,7 +33,7 @@
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
     "titles": ["Menu",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
-    "places": [null,{"half":"lower","on":"beside","side":"left"},null,null,null,null,null,null,null,null,null,null,null,null,null,null,{"half":"upper","on":"beside","side":"left"},null,null,null,null],
+    "places": [null,{"half":"lower","on":"beside","side":"left"},{"half":"upper","on":"beside","side":"right"},{"half":"lower","on":"beside","side":"right"},null,null,null,null,null,null,null,null,null,null,null,null,{"half":"upper","on":"beside","side":"left"},null,null,null,null],
     "lcd_w": 96,
     "lcd_h": 65
   },

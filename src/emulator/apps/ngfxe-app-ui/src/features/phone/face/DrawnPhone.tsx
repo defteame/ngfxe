@@ -60,8 +60,8 @@ const TURN = { up: -Math.PI / 2, right: 0, down: Math.PI / 2, left: Math.PI } as
 /** A keypad cap's height, in the drawn phone's unit: a taller key's print is no larger. */
 const CAP = 10.6;
 
-/** What is printed on a key: an arm's chevron; the key's sign; else its figure and letters. Nothing on the navigation
- *  key's middle and on an edge. */
+/** What is printed on a key: an arm's chevron; the key's sign; else its figure and letters. Nothing on the middle of the
+ *  navigation key's disc and on an edge. */
 function Glyph({
   k,
   name,
@@ -78,8 +78,8 @@ function Glyph({
 }) {
   const { place } = k;
   if (place.on === "edge") return null;
-  if (place.on === "nav") {
-    if (place.at === "centre" || !nav) return null;
+  if (place.on === "nav" && nav) {
+    if (place.at === "centre") return null;
     // a chevron two thirds of the way out
     const a = TURN[place.at];
     return (
@@ -94,7 +94,7 @@ function Glyph({
   }
   const b = boundsOf(k.shape);
   // the wings' prints sit towards the body's side, clear of the disc
-  const out = place.on === "beside" ? (place.side === "left" ? -1.6 : 1.6) : 0;
+  const out = place.on === "beside" && nav ? (place.side === "left" ? -1.6 : 1.6) : 0;
   const cx = b.x + b.w / 2 + out * u;
   const cy = b.y + b.h / 2;
   const info = keyInfo(name);
@@ -105,6 +105,9 @@ function Glyph({
     const h = Math.max(1, Math.round(0.35 * u));
     return <rect className={styles.mark} x={Math.round(cx - w / 2)} y={Math.round(cy - h / 2)} width={w} height={h} />;
   }
+  // an arrow with a cap to itself: larger than on an arm
+  if (mark === "up" || mark === "right" || mark === "down" || mark === "left")
+    return <Chevron x={cx} y={cy} dir={mark} s={2 * u} w={Math.max(1, 0.4 * u)} />;
   if (mark === "call" || mark === "end") {
     // the receiver (`../../../model/skin/handset.ts`): lifted on Send, in its cradle on End
     const lifted = mark === "call";
