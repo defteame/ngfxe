@@ -14,8 +14,12 @@ pub mod program;
 pub const BUILD: &str = "rh51-v4.0421.4";
 /// The family's phones that the trials start again from a finished die: each one's build and its marketing name.
 pub const PHONES: [(&str, &str); 2] = [(BUILD, "7610"), ("nhl10-v5.53.0", "6600")];
+/// The variant the measured unit runs, Russia's, which the trials from reset lay beside the core, so that what they
+/// count holds against the unit's tables and trace \[C:hw: run E0006\].
+pub const UNIT_VARIANT: &str = "RH51PE404214.26";
 /// The die the trials run the node on from reset: the WD2 procedure's lay alone (`dct4_wd2::lay`), the core and the
-/// variant `.26` laid into the boot slot, both of Nokia's ROM digests matching \[C:run: `dct4-wd2` r1's die\].
+/// unit's variant ([`UNIT_VARIANT`]) laid into the boot slot, both of Nokia's ROM digests matching \[C:run: `dct4-wd2`
+/// r1's die\].
 pub const LAID_DIE: &str = "686185555ec1d8c9a2a76f97e7337da80794a5d54cf4e949c0d136d5e69e32cd";
 /// Its EA 1.0 installer, under the firmware root.
 pub const INSTALLER: &str = "7610 RH-51/RH-51_dp_EA_v_1_0_MCU4_0421_4-Jun03-115058.exe";

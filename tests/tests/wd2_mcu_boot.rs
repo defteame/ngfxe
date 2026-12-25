@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The 7610's (WD2, `RH-51`) boot code from reset past the write that turns its MMU on to its power-on check's first
-//! CBUS transfer, on the architecture core alone. Needs `--features wd2`. The first build's installer
-//! (`NGFXE_FIRMWARES`) is laid as the session lays it (`open::wd2`: the core 4.0421.4 with its variant `.26`), and each
-//! NOR bank of the board's facts (`ngfxe-node-wd2`) is a die of `ngfxe-part-mem`'s NOR model on a test bus, beside the
-//! SDRAM (16 MiB at `0x0A000000`) and the on-chip RAM the boot copies its flash routines to. Every other address is a
-//! register that logs its accesses and reads zero, but for the six the boot polls, each a declared stand-in
-//! ([`stand_in`]). The core (`Ti915tLe`, the die's identity, its two-level MMU) starts at the reset vector in
-//! Supervisor mode, interrupts masked, the MMU off.
+//! CBUS transfer, on the architecture core alone. Needs `--features wd2`. The core of the first build's installer
+//! (`NGFXE_FIRMWARES`), 4.0421.4, is laid as the session lays it (`open::wd2`) with the variant the measured unit runs
+//! ([`UNIT_VARIANT`]), and each NOR bank of the board's facts (`ngfxe-node-wd2`) is a die of `ngfxe-part-mem`'s NOR
+//! model on a test bus, beside the SDRAM (16 MiB at `0x0A000000`) and the on-chip RAM the boot copies its flash
+//! routines to. Every other address is a register that logs its accesses and reads zero, but for the six the boot
+//! polls, each a declared stand-in ([`stand_in`]). The core (`Ti915tLe`, the die's identity, its two-level MMU) starts
+//! at the reset vector in Supervisor mode, interrupts masked, the MMU off.
 //!
 //! - The boot: the NOR dies identified as the board's parts and set to burst, the SDRAM probed, the PLL set and
 //!   locked, the clock switch's waits passed, the display started, the page directory written, then the MMU on; the
@@ -44,13 +44,14 @@ use ngfxe_part_mem::nor::{CellOrder, Nor, NorConfig, NorGeometry, NorJedec, NorR
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_testkit::{Corpus, Root};
 use ngfxe_tests::fail;
+use ngfxe_tests::loose::members;
 use ngfxe_tests::tiku::Reference;
 use ngfxe_tests::wd2::{
     BOOT_DIF, BOOT_FRAME, BOOT_WRITES, BUILD, CBUS_ADC, CBUS_CBAR, CBUS_CBDLR, CBUS_READY, CBUS_START, CBUS_START_BITS,
     CLOCK_STATUS, CLOCK_STATUS_READY, CP15_AFTER_MMU, CPSR_AT_RESET, CTR, DIE_ID, DIF, DIF_DRAINED, DIF_INIT2,
     DSPMIF_ID, ENTRY, FIRST_LEVEL, IDENTIFIED, INSTALLER, MCUPLL, MCUPLL_LOCK, MIDR, MMU_ON, NO_PART, NorPart, PARTS,
-    PARTS_AT, S29NS064J, SDRAM_PROBED, SECOND_LEVEL, SRAM, TC_CTRL, TIMED, TLB_TO_CBUS, TTB, UNKNOWN_PART,
-    UNTIMED_PART, WALKS_TO_CBUS, WRITES_AFTER_MMU,
+    PARTS_AT, S29NS064J, SDRAM_PROBED, SECOND_LEVEL, SRAM, TC_CTRL, TIMED, TLB_TO_CBUS, TTB, UNIT_VARIANT,
+    UNKNOWN_PART, UNTIMED_PART, WALKS_TO_CBUS, WRITES_AFTER_MMU,
 };
 use serde_json::{Value, json};
 
@@ -513,21 +514,19 @@ fn installer(fw: &Corpus) -> Result<Vec<u8>, Failed> {
     Ok(bytes)
 }
 
-/// The installer named and laid as the session lays it: its pair in the board's boot slot.
+/// The installer's core and the unit's variant named and laid as the session lays them, in the board's boot slot.
 fn laid(fw: &Corpus, c: &mut Checks) -> Result<(Box<Named>, Vec<NorBank>, RamWindow), Failed> {
-    let n = named("RH-51_dp_EA_v_1_0.exe", &installer(fw)?, None, None).map_err(|e| fail(format!("{:?}", e.lines)))?;
-    let pins = ngfxe_catalogue::CATALOGUE
+    let core = ngfxe_catalogue::CATALOGUE
         .build(BUILD)
         .and_then(|(_, b)| b.pins)
-        .expect("its pins");
-    let pair = (pins.member(ImageRole::Mcu), pins.member(ImageRole::Ppm));
+        .and_then(|p| p.member(ImageRole::Mcu))
+        .expect("its core's file");
+    let files = members(&installer(fw)?, None, &[core, UNIT_VARIANT]).map_err(fail)?;
+    let n = named(core, &files[0].1, Some((UNIT_VARIANT, &files[1].1)), None)
+        .map_err(|e| fail(format!("{:?}", e.lines)))?;
     c.ok(
-        &format!(
-            "the installer's pair, {:?} with {:?}, laid as the session lays it",
-            pair.0, pair.1
-        ),
-        matches!(&n.read.form, Form::Installer { build, core, variant }
-            if *build == BUILD && Some(core.as_str()) == pair.0 && Some(variant.as_str()) == pair.1),
+        &format!("the installer's core {core} with {UNIT_VARIANT}, laid as the session lays them"),
+        matches!(&n.read.form, Form::Core { variant: Some(v) } if v == UNIT_VARIANT),
     )?;
     let board = n.resolution.resolved.board;
     let node = ResolvedNode::of(board, ngfxe_node_wd2::NODE).ok_or_else(|| fail("no wd2 node"))?;

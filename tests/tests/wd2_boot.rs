@@ -3,12 +3,12 @@
 //! The 7610's (WD2, `RH-51`) boot code from reset past the write that turns its MMU on, its power-on check and its ROM
 //! digests to its hand-off to the kernel, the kernel's start to its first thread switch, its DSP's boot to its idle, and
 //! on past the cellular software's wait for its DSP, on its node; and the on-chip ROM's entry table. Needs `--features
-//! wd2`. The die the first build pins, laid by the factory from the EA 1.0 installer under `NGFXE_FIRMWARES`, on the
-//! 7610's first board, built by the node crate (`ngfxe-node-wd2`) in LLE mode: the TI915T core with the die's identity
-//! and its two-level MMU, the NOR banks as dies of the NOR model, the SDRAM and on-chip RAM, the blocks the boot and the
-//! kernel's start reach as models, the on-chip ROM's entries the cellular software reaches as declared stand-ins, the
-//! DSP a Lead3 on its own views of the stores, every other register a catch-all; the power key held from power-on, as
-//! the assembly's run holds it.
+//! wd2`. The die is laid by the factory from the EA 1.0 installer the first build pins, under `NGFXE_FIRMWARES`, with
+//! the variant the measured unit runs, on the 7610's first board, built by the node crate (`ngfxe-node-wd2`) in LLE
+//! mode: the TI915T core with the die's identity and its two-level MMU, the NOR banks as dies of the NOR model, the
+//! SDRAM and on-chip RAM, the blocks the boot and the kernel's start reach as models, the on-chip ROM's entries the
+//! cellular software reaches as declared stand-ins, the DSP a Lead3 on its own views of the stores, every other
+//! register a catch-all; the power key held from power-on, as the assembly's run holds it.
 //!
 //! - The boot, the core driven over the node's fabric one instruction at a time, the node's device phase run at each of
 //!   its ticks and the core's interrupts delivered from the node's lines: the register writes on the way, in order,
@@ -111,7 +111,7 @@ use ngfxe_tests::wd2::{
     KMEM_TABLES, KMEM_VAR, Kmem, LAID_DIE, LIVE_TABLES, MCUPLL, MCUPLL_LOCK, MIDR, MMU_ON, NODE_DIF, NODE_DIGESTS,
     NODE_IRQ, NODE_STEPS, NODE_STEPS_TO_CBUS, NODE_STEPS_TO_KERNEL, NODE_STEPS_TO_STOP, NODE_WRITES, NOS_VIEW, OUTCOME,
     PARTS, SDRAM_PROBED, SECOND_LEVEL, SECOND_LEVEL_AT_KERNEL, SRAM, TICK_PERIOD, TLB_TO_CBUS, TLB_TO_KERNEL, TTB,
-    UNIT_TC, WALKS_TO_CBUS, WRITES_AFTER_MMU, first_level_base, second_level_base,
+    UNIT_TC, UNIT_VARIANT, WALKS_TO_CBUS, WRITES_AFTER_MMU, first_level_base, second_level_base,
 };
 use ngfxe_tests::wd2::{
     DEVSYNC_PENDING, ISA_FRAMES, ISA_VERSION, ISA_VERSION_REQ, PRESENCE_7C, STI_AT_BOUND, VARIANT_STATE,
@@ -372,7 +372,8 @@ impl ArmBus for OnFabric<'_> {
 
 impl ngfxe_emu_core::StepCrossing for OnFabric<'_> {}
 
-/// The die the first build pins, laid by the factory from the installer under the firmware root.
+/// The first build's core with the measured unit's variant, laid by the factory from the installer under the firmware
+/// root.
 fn die(fw: &Corpus) -> Result<Vec<u8>, Failed> {
     let installer = fw.read(INSTALLER).map_err(fail)?;
     let (_, build) = ngfxe_catalogue::CATALOGUE
@@ -384,7 +385,8 @@ fn die(fw: &Corpus) -> Result<Vec<u8>, Failed> {
     {
         return Err(fail(format!("{INSTALLER}: not the installer {BUILD}'s pins name")));
     }
-    let r = ngfxe_emu_factory::recipe(BUILD, &NoLibrary).ok_or_else(|| fail(format!("{BUILD}: no recipe")))?;
+    let mut r = ngfxe_emu_factory::recipe(BUILD, &NoLibrary).ok_or_else(|| fail(format!("{BUILD}: no recipe")))?;
+    r.ppm = String::from(UNIT_VARIANT);
     let mut host = MemHost::default();
     host.firmwares.insert(r.installer.clone(), installer);
     let files = Files::read(&r, &host).map_err(|e| fail(format!("its files: {e}")))?;
@@ -1146,7 +1148,7 @@ fn directory(fab: &Fab, ttb: u32) -> Result<([u32; 4], [u32; 4]), Failed> {
 fn boot(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let die = die(fw)?;
     c.ok(
-        "the die the first build pins, laid by the factory from its installer",
+        "the first build's core with the unit's variant, laid by the factory from its installer",
         true,
     )?;
     let kernel = kernel_entry(&die)?;
