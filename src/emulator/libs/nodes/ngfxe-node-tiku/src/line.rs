@@ -226,6 +226,7 @@ impl Lined {
         if let Some(l) = self.line.as_deref_mut() {
             l.body(&mut self.bytes);
         }
+        assert!(!self.bytes.is_empty(), "the A-DSP's processor core is gone");
         self.waited_from(from);
         self.wire.body_of(f, &self.bytes)
     }

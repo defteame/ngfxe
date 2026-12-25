@@ -26,17 +26,18 @@ function scope(cores: number, isolated = true): { sent: SharedArrayBuffer[]; spa
   return { sent, spawn: () => new Fake() as unknown as Worker };
 }
 
-/** The header's word that says the second worker runs. */
+/** The header's words that say the second worker runs no more, and that it runs. */
+const GONE = 12;
 const READY = 13;
 
-/** Both ends of a line whose second worker runs. */
-function line(): { near: NearEnd; far: FarEnd } {
+/** Both ends of a line whose second worker runs, and what makes it be gone. */
+function line(): { near: NearEnd; far: FarEnd; end: () => void } {
   const { sent, spawn } = scope(8);
   const hook = secondCore(spawn);
   expect(hook?.near()).toBeUndefined();
   const sab = must(sent[0]);
   new Int32Array(sab)[READY] = 1;
-  return { near: must(hook?.near()), far: new FarEnd(sab) };
+  return { near: must(hook?.near()), far: new FarEnd(sab), end: () => (new Int32Array(sab)[GONE] = 1) };
 }
 
 afterEach(() => {
@@ -125,6 +126,20 @@ describe("the line", () => {
     expect([...far.order()]).toEqual([1, 2, 3]);
     far.body(Uint8Array.of(9, 8));
     expect([...near.body()]).toEqual([9, 8]);
+  });
+
+  it("brings what a second worker left before it was gone, then nothing, and waits for no more", () => {
+    const { near, far, end } = line();
+    far.body(Uint8Array.of(9, 8));
+    far.put(Uint32Array.of(1, 2, 3, 4, 5, 6));
+    end();
+    expect([...near.body()]).toEqual([9, 8]);
+    expect(near.body().length).toBe(0);
+    const out = new Uint32Array(6);
+    expect(near.take(out, true)).toBe(6);
+    expect(near.take(out, true)).toBe(0);
+    near.order(Uint8Array.of(1));
+    near.order(Uint8Array.of(2));
   });
 
   it("carries words in order past the ring's end, and takes no more than there is room for", () => {

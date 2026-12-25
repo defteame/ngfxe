@@ -11,7 +11,8 @@
 mod support;
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::mpsc::RecvTimeoutError;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use ngfxe_desc::ResolvedNode;
@@ -465,13 +466,15 @@ impl End {
     /// `f` on what is held, again and again until it gives something.
     fn until<R>(&self, mut f: impl FnMut(&mut Held) -> Option<R>) -> R {
         let (m, bell) = &*self.0;
-        let mut h = m.lock().unwrap();
+        // an end that failed over it is said to be gone, by the other one
+        let mut h = m.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
             if let Some(r) = f(&mut h) {
                 bell.notify_all();
                 return r;
             }
-            h = bell.wait_timeout(h, Duration::from_millis(100)).unwrap().0;
+            let slept = bell.wait_timeout(h, Duration::from_millis(100));
+            h = slept.unwrap_or_else(PoisonError::into_inner).0;
         }
     }
 }
@@ -524,7 +527,24 @@ impl NearLine for Near {
     }
 }
 
-struct Far(End);
+/// When the far end's core is gone.
+#[derive(Copy, Clone, Debug)]
+enum Gone {
+    Never,
+    /// At its first look with the machine at this step or past it.
+    At(u32),
+    /// With the A-DSP on its way home.
+    OnTheWayHome,
+}
+
+/// The far end, and when its core is gone.
+struct Far(End, Gone);
+
+impl Far {
+    fn is_gone() -> ! {
+        std::panic::resume_unwind(Box::new("gone"));
+    }
+}
 
 impl Drop for Far {
     fn drop(&mut self) {
@@ -537,14 +557,18 @@ impl Drop for Far {
 
 impl FarLine for Far {
     fn look(&mut self) -> Look {
-        self.0.until(|h| {
+        let look = self.0.until(|h| {
             Some(Look {
                 taken: h.taken,
                 step: h.step,
                 waits: h.waits,
                 order: h.order.is_some() || h.closed,
             })
-        })
+        });
+        if matches!(self.1, Gone::At(step) if look.step >= step) {
+            Far::is_gone();
+        }
+        look
     }
     fn order(&mut self, out: &mut Vec<u8>) {
         *out = self.0.until(|h| h.order.take().or(h.closed.then(Vec::new)));
@@ -557,6 +581,9 @@ impl FarLine for Far {
         })
     }
     fn body(&mut self, body: &[u8]) {
+        if matches!(self.1, Gone::OnTheWayHome) {
+            Far::is_gone();
+        }
         self.0.until(|h| {
             h.body = Some(body.to_vec());
             Some(())
@@ -582,11 +609,11 @@ impl FarLine for Far {
 
 /// A line's near end, its far end served on a thread; the first `lost` words of how far it is go lost.
 fn line(lost: u32) -> Box<dyn NearLine> {
-    line_with(lost, 64)
+    line_with(lost, 64, Gone::Never)
 }
 
-/// The same with room for `room` items.
-fn line_with(lost: u32, room: usize) -> Box<dyn NearLine> {
+/// The same with room for `room` items, its far end gone at `gone`.
+fn line_with(lost: u32, room: usize, gone: Gone) -> Box<dyn NearLine> {
     let held = Held {
         order: None,
         words: VecDeque::new(),
@@ -600,7 +627,7 @@ fn line_with(lost: u32, room: usize) -> Box<dyn NearLine> {
         lost,
     };
     let held = Arc::new((Mutex::new(held), Condvar::new()));
-    let mut far = Far(End(Arc::clone(&held), Instant::now()));
+    let mut far = Far(End(Arc::clone(&held), Instant::now()), gone);
     std::thread::spawn(move || {
         while serve(&mut far, |id| {
             (id == RH12_0660.id).then(|| ResolvedNode::of(&RH12_0660, NODE))?
@@ -697,7 +724,7 @@ fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
                 "line that loses all" => Some((u32::MAX, 64)),
                 _ => None,
             } {
-                two.lend_line(line_with(lost, room));
+                two.lend_line(line_with(lost, room, Gone::Never));
                 continue;
             }
             assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
@@ -805,6 +832,58 @@ fn a_full_line_brings_every_record() {
         ],
     );
     assert!(s[0].backs[0] > 0, "set back: {:?}", s[0]);
+}
+
+/// A core that is gone, while it runs ahead or as the A-DSP is to come home from it: the run ends, and says why. It
+/// would wait for ever.
+#[test]
+fn a_core_that_is_gone_ends_the_run() {
+    let mut c = Vec::new();
+    work(&mut c, 3);
+    count(&mut c, SHARED + 0x1000);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 10);
+    copy(&mut a, SHARED + 0x1000, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let w = Arc::new(Work::of(c, a));
+    for (gone, home) in [
+        (Gone::At(0), 0),
+        (Gone::At(1_000), 0),
+        (Gone::At(4_000), 0),
+        (Gone::At(4_000), 3),
+        (Gone::OnTheWayHome, 3),
+    ] {
+        let (done, came) = std::sync::mpsc::channel::<()>();
+        let w = Arc::clone(&w);
+        let run = std::thread::spawn(move || {
+            let _done = done;
+            let mut n = w.build();
+            n.lend_line(line_with(0, 64, gone));
+            for name in [
+                "stay",
+                "idle",
+                "silent",
+                "lead.400",
+                "every.1000",
+                &format!("home.{home}"),
+            ] {
+                assert!(n.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
+            }
+            assert!(n.set_speed(TWO_CORES, true));
+            w.run(&mut n, 20_011, &mut Vec::new());
+            // the A-DSP home at the end, where nothing was asked of the far end since
+            n.settle();
+        });
+        let ended = came.recv_timeout(Duration::from_secs(60));
+        assert_eq!(ended, Err(RecvTimeoutError::Disconnected), "{gone:?}: it waits");
+        let why = run.join().expect_err("the core is gone");
+        let why = why
+            .downcast_ref::<&str>()
+            .map(|s| (*s).to_owned())
+            .or(why.downcast_ref().cloned());
+        assert_eq!(why.as_deref(), Some("the A-DSP's processor core is gone"), "{gone:?}");
+    }
 }
 
 /// No lead at all: the second node has nothing to do before the machine's node goes on, which waits for its step. On a

@@ -149,9 +149,11 @@ export class NearEnd {
     return n;
   }
 
+  /** The state that comes home; nothing from a second worker that is gone, never the one before. */
   body(): Uint8Array {
     const { h, bodies } = this.#l;
     while (Atomics.load(h, CAME) === this.#bodies && Atomics.load(h, GONE) === 0) this.#l.hold(CAME, this.#bodies, 50);
+    if (Atomics.load(h, CAME) === this.#bodies) return new Uint8Array(0);
     this.#bodies = Atomics.load(h, CAME);
     return bodies.slice(0, h[BODY_LEN]);
   }

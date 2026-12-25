@@ -32,7 +32,7 @@ pub trait NearLine: LineSend {
     /// Moves the words that have come into `out`, as many as it holds, and says how many. Where there are none and
     /// `wait` is set, waits for some.
     fn take(&mut self, out: &mut [u32], wait: bool) -> usize;
-    /// Waits for the part's own bytes, as it comes home.
+    /// Waits for the part's own bytes, as it comes home: none from a far end that is gone.
     fn body(&mut self, out: &mut Vec<u8>);
     /// The host's time in nanoseconds, from any start: whether the split pays is told by it, and nothing else.
     fn clock(&mut self) -> u64;
