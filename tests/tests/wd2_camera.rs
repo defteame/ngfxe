@@ -18,6 +18,10 @@
 //!   over [`BAR_ROWS`] rows of the panel, and the picture moving (the card's square crosses it);
 //! - the picture taken: the bars on over [`BAR_ROWS`] rows, and the picture still.
 //!
+//! A second trial of each phone tries what Camera sets at the module. The joystick up: the viewfinder shows the card's
+//! middle bars alone, larger, and the picture taken shows as many. With an even dark picture before the lens, night
+//! mode (the 7610's menu entry, the 6600's third tab): the viewfinder is brighter, and so is the picture taken.
+//!
 //! It prints the counts and the rows, never a pixel. No firmware byte is kept.
 
 use ngfxe_assembly::any::AnyNode;
@@ -26,6 +30,7 @@ use ngfxe_emu_factory::procedure::dct4_wd2;
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
+use ngfxe_emu_proto::payload::FrameFormat;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, steady};
@@ -78,6 +83,15 @@ const BARS: [[bool; 3]; 8] = [
     [false, false, false],
 ];
 
+/// The value of the dark picture put before the lens for night mode.
+const DARK: u8 = 40;
+/// How much brighter night mode has to make it, in quarters \[C: both modules' longer exposure takes three or four
+/// pictures' times; S: four times the light is twice the value\].
+const BRIGHTER: u32 = 6;
+/// The rows and columns of the panel that hold nothing but the picture, in the viewfinder and in the picture taken's
+/// view, on both phones \[C:run\].
+const MIDDLE: [std::ops::Range<usize>; 2] = [80..120, 60..110];
+
 /// A channel's level read as high or low, `None` between \[S\].
 const fn level(v: u8) -> Option<bool> {
     if v >= 160 {
@@ -99,9 +113,9 @@ fn close_run(cur: Option<[bool; 3]>, len: usize, runs: &mut Vec<[bool; 3]>) {
     }
 }
 
-/// Whether row `y` of the `width`-wide RGB picture `rgb` crosses the eight bars in order: its runs of one colour at
-/// least [`BAR_MIN`] long, the same colour's runs joined, hold them one after another.
-fn bars_on_row(rgb: &[u8], width: usize, y: usize) -> bool {
+/// Row `y` of the `width`-wide RGB picture `rgb`: its runs of one colour at least [`BAR_MIN`] long, the same colour's
+/// runs joined.
+fn runs_on_row(rgb: &[u8], width: usize, y: usize) -> Vec<[bool; 3]> {
     let row = &rgb[y * width * 3..(y + 1) * width * 3];
     let mut runs: Vec<[bool; 3]> = Vec::new();
     let (mut cur, mut len) = (None, 0usize);
@@ -118,7 +132,26 @@ fn bars_on_row(rgb: &[u8], width: usize, y: usize) -> bool {
         }
     }
     close_run(cur, len, &mut runs);
-    runs.windows(BARS.len()).any(|w| w == BARS)
+    runs
+}
+
+/// Whether row `y` crosses the eight bars in order.
+fn bars_on_row(rgb: &[u8], width: usize, y: usize) -> bool {
+    runs_on_row(rgb, width, y).windows(BARS.len()).any(|w| w == BARS)
+}
+
+/// The card's bars that row `y` crosses in order, the middle two (green, magenta) among them, and none beside: how
+/// many. The panel's own colours at both ends don't count.
+fn middle_bars_on_row(rgb: &[u8], width: usize, y: usize) -> Option<usize> {
+    let runs = runs_on_row(rgb, width, y);
+    let green = runs.windows(2).position(|w| w == &BARS[3..5])?;
+    let before = (0..=green.min(3))
+        .take_while(|i| runs[green - i] == BARS[3 - i])
+        .count();
+    let after = (0..4)
+        .take_while(|i| runs.get(green + 1 + i) == Some(&BARS[4 + i]))
+        .count();
+    Some(before + after)
 }
 
 /// The phone in a session.
@@ -255,6 +288,42 @@ impl Phone {
         Ok((0..height).filter(|&y| bars_on_row(&rgb, width, y)).collect())
     }
 
+    /// The most of the card's bars about its middle that [`BAR_ROWS`] rows and more cross.
+    fn middle_bars(&self) -> Result<usize, Failed> {
+        let (width, rgb) = self.picture()?;
+        let height = rgb.len() / (width * 3).max(1);
+        let mut rows = [0usize; 9];
+        for n in (0..height).filter_map(|y| middle_bars_on_row(&rgb, width, y)) {
+            rows[n] += 1;
+        }
+        Ok((0..rows.len()).rev().find(|&n| rows[n] > BAR_ROWS).unwrap_or(0))
+    }
+
+    /// The mean value of [`MIDDLE`].
+    fn middle_value(&self) -> Result<u32, Failed> {
+        let (width, rgb) = self.picture()?;
+        let [rows, columns] = MIDDLE;
+        let (mut sum, mut n) = (0u32, 0u32);
+        for y in rows {
+            for v in &rgb[(y * width + columns.start) * 3..(y * width + columns.end) * 3] {
+                sum += u32::from(*v);
+                n += 1;
+            }
+        }
+        Ok(sum / n.max(1))
+    }
+
+    /// Puts an even picture of `value` before the lens, as a frame of the host's camera.
+    fn show_even(&mut self, value: u8) {
+        self.f.s.command(Command::CameraFrame {
+            width: 64,
+            height: 48,
+            format: FrameFormat::Rgb888,
+            data: vec![value; 64 * 48 * 3],
+        });
+        self.f.drain();
+    }
+
     /// The pictures that came in at the camera port so far.
     fn pictures(&self) -> u64 {
         match self.f.s.assembled().machine.nodes().first() {
@@ -272,9 +341,8 @@ fn rows(r: &[usize]) -> String {
     }
 }
 
-/// The camera (the module's text).
-fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
-    let (build, _) = PHONES[at];
+/// The die `build` pins.
+fn pinned(c: &mut Checks, build: &str) -> Result<Vec<u8>, Failed> {
     let die = read_image(build)?;
     let (_, b) = ngfxe_catalogue::CATALOGUE
         .build(build)
@@ -284,8 +352,11 @@ fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
         Some(sha256_hex(&die).to_string().as_str()),
         b.reference_die(),
     )?;
-    let t0 = std::time::Instant::now();
-    let mut p = Phone::open("camera", die)?;
+    Ok(die)
+}
+
+/// Answers S60's two questions and waits for the idle screen.
+fn to_idle(p: &mut Phone, at: usize) -> Result<(), Failed> {
     for (question, asked) in ["the time", "the date"].into_iter().zip(ASKED_SHA256[at]) {
         p.until_screen(&format!("S60's question for {question}"), asked, ASKED_BY)?;
         p.press("lsk", 0)?;
@@ -293,7 +364,75 @@ fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
     let date = ASKED_SHA256[at][1];
     p.until("the idle screen", DRAWN_BY, |_, now, still| {
         Ok(now != date && still >= DRAWN)
+    })
+}
+
+/// The zoom and night mode (the module's text).
+fn settings(c: &mut Checks, at: usize) -> Result<(), Failed> {
+    let (build, phone) = PHONES[at];
+    let mut p = Phone::open("camera settings", pinned(c, build)?)?;
+    to_idle(&mut p, at)?;
+    p.press("lsk", 0)?;
+    p.until("Camera's viewfinder with the card's eight bars", DRAWN_BY, |p, _, _| {
+        Ok(p.middle_bars()? == BARS.len())
     })?;
+    // past the empty slot's note, which eats a key
+    p.run_to(p.f.s.steps() + 7 * SECOND)?;
+    p.press("up", SECOND)?;
+    let finder = p.middle_bars()?;
+    p.press("select", 0)?;
+    p.until("the picture taken's view", DRAWN_BY, |p, _, still| {
+        Ok(p.top() == TAKEN_TOP[at] && still >= STILL)
+    })?;
+    let taken = p.middle_bars()?;
+    say(&format!(
+        "wd2_camera {build}: zoomed in, the viewfinder shows {finder} bar(s), the picture taken {taken}"
+    ));
+    c.ok(
+        "zoomed in, the viewfinder shows the card's middle alone",
+        (2..8).contains(&finder),
+    )?;
+    c.eq("the picture taken shows the same part", taken, finder)?;
+
+    p.press("rsk", 2 * SECOND)?;
+    p.press("down", SECOND)?;
+    p.show_even(DARK);
+    p.run_to(p.f.s.steps() + SECOND)?;
+    let usual = p.middle_value()?;
+    if phone.contains("7610") {
+        for key in ["lsk", "down", "down", "select"] {
+            p.press(key, SECOND)?;
+        }
+    } else {
+        p.press("right", 2 * SECOND)?;
+        p.press("right", 2 * SECOND)?;
+    }
+    p.run_to(p.f.s.steps() + 2 * SECOND)?;
+    let night = p.middle_value()?;
+    let top = p.top();
+    p.press("select", 0)?;
+    p.until("the picture taken's view", DRAWN_BY, |p, _, still| {
+        Ok(p.top() != top && still >= 3 * SECOND)
+    })?;
+    let taken = p.middle_value()?;
+    say(&format!(
+        "wd2_camera {build}: a picture of {DARK} is {usual} in the viewfinder, {night} at night, {taken} taken"
+    ));
+    c.ok(
+        "the dark picture stands in the viewfinder",
+        usual.abs_diff(u32::from(DARK)) <= 12,
+    )?;
+    c.ok("night mode brightens the viewfinder", 4 * night >= BRIGHTER * usual)?;
+    c.ok("night mode brightens the picture taken", 4 * taken >= BRIGHTER * usual)
+}
+
+/// The camera (the module's text).
+fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
+    let (build, _) = PHONES[at];
+    let die = pinned(c, build)?;
+    let t0 = std::time::Instant::now();
+    let mut p = Phone::open("camera", die)?;
+    to_idle(&mut p, at)?;
     let (before, early) = (p.pictures(), p.changes.clone());
     p.press("lsk", 0)?;
     p.until(
@@ -348,12 +487,30 @@ fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
     panel_took_all(c, &p.f.s)
 }
 
+/// A trial's body, of the phone at that place in [`PHONES`].
+type Body = fn(&mut Checks, usize) -> Result<(), Failed>;
+
 fn main() {
+    let what: [(&str, Body); 2] = [
+        (
+            "the viewfinder shows the module's picture, and one taken stands",
+            camera,
+        ),
+        (
+            "zoomed in and in night mode, the viewfinder and a picture taken follow",
+            settings,
+        ),
+    ];
     let phones = PHONES.into_iter().enumerate();
-    let trials = phones.map(|(at, (build, phone))| {
-        let name =
-            format!("wd2: the {phone}'s camera -- the viewfinder shows the module's picture, and one taken stands");
-        trial::on_die(&name, build, false, move |c| camera(c, at))
+    let trials = phones.flat_map(|(at, (build, phone))| {
+        what.map(|(what, body)| {
+            trial::on_die(
+                &format!("wd2: the {phone}'s camera -- {what}"),
+                build,
+                false,
+                move |c| body(c, at),
+            )
+        })
     });
     trial::run(trials.collect());
 }
