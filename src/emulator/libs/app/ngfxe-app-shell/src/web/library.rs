@@ -101,6 +101,14 @@ pub async fn phone_options(store: &Store, dir: &PhoneDir, base: &PhoneOptions) -
     }
 }
 
+/// The stamp of the image a phone was made from, where its folder has one that reads.
+pub async fn stamp_of(store: &Store, dir: &PhoneDir) -> Option<ImageStamp> {
+    match store.read(&dir.stamp_path()).await {
+        Ok(Some(b)) => ImageStamp::from_toml(&String::from_utf8_lossy(&b)),
+        _ => None,
+    }
+}
+
 /// A phone folder as the cards need it: `None` for a folder that is no phone (neither a memory of its own nor a
 /// record). Its die, where it has one, is the image `identify` makes of the die's path (the web core's, which keeps
 /// what it identified), named by the folder.
@@ -116,10 +124,7 @@ pub async fn folder_facts(
     if !has_die && record.is_none() {
         return None;
     }
-    let stamp = match store.read(&d.stamp_path()).await {
-        Ok(Some(b)) => ImageStamp::from_toml(&String::from_utf8_lossy(&b)),
-        _ => None,
-    };
+    let stamp = stamp_of(store, &d).await;
     let die = if has_die {
         let mut img = identify(&d.die()).await;
         slug.clone_into(&mut img.name);

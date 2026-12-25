@@ -12,8 +12,8 @@
 //!   folder has none, the flash image the phone was made from, and the worker sends the text back to be kept.
 //!
 //! Each file read for it has its time ([`library::FILE_MS`]). Where the storage does not answer, the request ends in
-//! words, and the page's next one is served. Finding the phone's flash image has no such limit: it goes through the
-//! library's listing, which finishes a write cut short, and that is never cut.
+//! words, and the page's next one is served. Finding the phone's flash image has no such limit: an image the library has
+//! not identified yet is read for it, however long that takes.
 //!
 //! The worker's messages are plain objects (`@ngfxe/core`'s `src/phone-files/messages.ts` types them).
 

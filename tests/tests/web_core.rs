@@ -989,6 +989,45 @@ fn a_phones_files_never_hold_the_requests_after_them() {
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 
+/// The list of the files a new phone came with, made while the phone runs for the first time (`opfs-first-list.ts`, over
+/// the browser's storage as `opfs.ts` keeps it): the core works on the phone's own thread, so it reads the flash image
+/// once at most for it and nothing of the phone's own memory.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_new_phones_files_are_listed_without_reading_its_memory() {
+    let test = "web_core::a_new_phones_files_are_listed_without_reading_its_memory";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let modules = ["app/index.html", "ngfxe_web_core_bg.wasm", "ngfxe_web_files_bg.wasm"];
+    let Some(dist) = dist_or_skip(test, &modules, "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-first-list.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--image")
+        .arg(&die)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from opfs-first-list.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
+    assert_eq!(
+        r["storage"], "OPFS (synchronous access handles)",
+        "{test}: the stand-in in use: {r}"
+    );
+    assert_eq!(r["ok"], true, "{test}: {r}");
+}
+
 /// A phone taken in to the browser's storage (`opfs-import.ts`), as a zip whose options are spelled another way and as a
 /// folder with none, over defaults with the links to PC tools, the camera and the microphone on: its links are off and it
 /// asks for the camera and the microphone again. One whose flash image the storage refuses leaves nothing, and can be tried

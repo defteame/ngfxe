@@ -23,7 +23,9 @@ use ngfxe_app_shell::cards::{self, FolderFacts, ImageFacts, RowKey};
 use ngfxe_app_shell::journal::{self, Recovered};
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::library;
-use ngfxe_app_shell::web::library::{KeptDie, current_die, folder_facts, kept_die, phone_options, size_of, source_of};
+use ngfxe_app_shell::web::library::{
+    KeptDie, current_die, folder_facts, kept_die, phone_options, size_of, source_of, stamp_of,
+};
 use ngfxe_app_shell::web::phones::record_of;
 use ngfxe_app_shell::web::store::Store;
 use ngfxe_emu_proto::factory::STAMP;
@@ -504,11 +506,26 @@ pub(in crate::web) fn phone_dir(key: &str) -> Option<PhoneDir> {
 }
 
 /// The key of the flash image the phone in `dir` was made from, where this browser has it, and whether it is a die the
-/// factory made (one of the die cache's): then every file on it came with the phone.
+/// factory made (one of the die cache's): then every file on it came with the phone. The phone's record and stamp and the
+/// images say so: no phone's own memory is read (the page asks while a new phone runs, whose memory nothing has
+/// identified yet).
 pub(in crate::web) async fn image_key(w: &Shared, store: &Store, dir: &PhoneDir) -> Option<(String, bool)> {
-    let s = Box::pin(scan(w, store)).await;
-    let f = s.folders.iter().find(|f| f.slug == dir.slug())?;
-    f.image(&s.facts).map(|i| (i.key.clone(), i.img.from_cache))
+    let f = FolderFacts {
+        slug: dir.slug().to_owned(),
+        record: Some(record_of(store, dir).await?),
+        stamp: stamp_of(store, dir).await,
+        ..FolderFacts::default()
+    };
+    let images: Vec<ImageFacts> = Box::pin(scan_images(w, store))
+        .await
+        .into_iter()
+        .map(|img| ImageFacts {
+            key: img.path.display().to_string(),
+            img,
+            ..ImageFacts::default()
+        })
+        .collect();
+    f.image(&images).map(|i| (i.key.clone(), i.img.from_cache))
 }
 
 /// The folder of a row: a phone's by its key alone, before anything in it is opened, whether it is still there or not

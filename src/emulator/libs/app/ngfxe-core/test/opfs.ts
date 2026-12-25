@@ -39,7 +39,8 @@
 // and gives neither an access handle nor its bytes, and with `"lookup"` is not even looked up (`NotReadableError`,
 // `UnknownError`: a storage that fails for a moment).
 // Two cores on one stand-in are two tabs of one browser: what `getDirectory()` gives belongs to the tab named last
-// (`asTab`), every request says whose it is, and `changed` is told of each change and its tab.
+// (`asTab`), every request says whose it is, and `changed` is told of each change and its tab. `bytesRead` is told of
+// each read through an access handle.
 
 /** What the stand-in saw. */
 export interface OpfsTally {
@@ -80,6 +81,9 @@ let nextTab = "";
 
 /** Told of every change of a file or a folder, once it is made (`installOpfs`'s `changed`). */
 let changed: (tab: string, what: OpfsChange, path: string) => void = () => undefined;
+
+/** Told of every read through an access handle, by the path and how many bytes (`installOpfs`'s `bytesRead`). */
+let bytesRead: (path: string, bytes: number) => void = () => undefined;
 
 /** The requests the stand-in never answers (`installOpfs`): by the path from the root and what is asked. */
 let holdRequest: (path: string, what: OpfsRequest, tab: string) => boolean = () => false;
@@ -210,6 +214,7 @@ export class FileSystemSyncAccessHandle {
     const at = options.at ?? 0;
     const len = Math.max(0, Math.min(buffer.length, n.size - at));
     buffer.set(n.data.subarray(at, at + len));
+    bytesRead(this.#path, len);
     return len;
   }
 
@@ -608,6 +613,7 @@ export function installOpfs(
     slow = () => 0,
     unreadable = () => false,
     changed: told = () => undefined,
+    bytesRead: toldOfRead = () => undefined,
     aged = false,
   }: {
     unreadable?: (path: string, lookup: boolean, tab: string) => boolean;
@@ -615,6 +621,8 @@ export function installOpfs(
     hold?: (path: string, what: OpfsRequest, tab: string) => boolean;
     /** Told of every change, once it is made, and the tab that made it. */
     changed?: (tab: string, what: OpfsChange, path: string) => void;
+    /** Told of every read through an access handle: the file's path and how many bytes were read. */
+    bytesRead?: (path: string, bytes: number) => void;
     /** How long a move to the path given, or an access handle of the file there, waits for its answer, ms, or what it
      *  waits for (a storage slow to answer). */
     slow?: (path: string, what: "move" | "handle", tab: string) => Late;
@@ -627,6 +635,7 @@ export function installOpfs(
   slowRequest = slow;
   unread = unreadable;
   changed = told;
+  bytesRead = toldOfRead;
   const tally: OpfsTally = {
     opened: 0,
     refused: [],
