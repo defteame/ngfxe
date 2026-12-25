@@ -20,9 +20,12 @@
 //! true value. A wrong guess costs time only.
 //!
 //! What the second node cannot carry (a hold, the DSP's clock, a port of a block that is not with it, a read of the
-//! flash, a live microphone, a save) brings the DSP home at a step's top ([`Wd2Node::beside_home`]), and it runs here by
-//! turns until it goes out again. So does the MCU's access to the window onto the DSP's large RAM, before it acts
+//! flash, a save) brings the DSP home at a step's top ([`Wd2Node::beside_home`]), and it runs here by turns until it
+//! goes out again. So does the MCU's access to the window onto the DSP's large RAM, before it acts
 //! ([`Fab::beside_meets`]).
+//!
+//! The microphone's sound goes with the DSP. A live one's comes from the host while the DSP is out: the second node is
+//! told each push ([`Wd2Node::beside_hears`]).
 
 use alloc::boxed::Box;
 use alloc::format;
@@ -35,6 +38,7 @@ use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{Accel, NodeBuildOptions, Spawner};
 use ngfxe_emu_core::line::{Lines, NearLine};
 use ngfxe_emu_core::{GateReasons, IrqInputs, Origin, PowerMode, Time};
+use ngfxe_part_audio::{MIC_RATE, Mic};
 use ngfxe_subsys_lead3::agent::AgentSave;
 use ngfxe_subsys_lead3::ahead::{self, Kind, Pace, Place, Rec, Second};
 use ngfxe_subsys_lead3::instance::RINGS_READY;
@@ -46,7 +50,7 @@ use crate::dsp_views::{LARGE_RAM_BYTES, MCU_RAM_WINDOW, MCU_WINDOW_AT, SDRAM_WIN
 use crate::fabric::{Fab, ticks};
 use crate::node::Wd2Node;
 use crate::room::{PLACES, Room};
-use crate::second::{Body, Start, Truth, Twin, goes_along, is_dma, mcu_alone, seen_at};
+use crate::second::{Body, Ears, Start, Truth, Twin, goes_along, is_dma, mcu_alone, seen_at};
 use crate::wire::{Make, Wire};
 
 /// How far the second node runs ahead, in steps: 20 codec frames.
@@ -141,6 +145,8 @@ pub struct TwoCoresStats {
     pub slots: u64,
     /// The accesses performed, late ones among them.
     pub accesses: u64,
+    /// Times the second node was told what a live microphone has queued while the DSP was out.
+    pub ears: u64,
     /// Those that needed their step: ports read, ports written, source words read and masks written, the MDI's cursors
     /// written, the API RAM read where the MCU wrote, the SDRAM read, the SDRAM written.
     pub eager: [u64; 7],
@@ -275,9 +281,9 @@ pub(crate) struct Beside {
     audio: u16,
     /// The samples of the microphone's sound there: the host gives one once, whenever it has it.
     mic: usize,
-    /// ... and it is another now: the next set-back takes it along.
+    /// ... and it is another now, or a live one's next samples are: the next set-back takes it along.
     hears: bool,
-    /// ... which is not looked at: a fault, for the tests to see.
+    /// ... which is not looked at, and of a live one's nothing is told: a fault, for the tests to see.
     deaf: bool,
     /// The DSP stays home ([`Wd2Node::beside_stays`]).
     whole: bool,
@@ -422,7 +428,8 @@ impl Beside {
             })
             .collect();
         format!(
-            "two-cores out {} time(s), {} steps; instructions there {}, at home {}; at home asleep {}, held {}; {} slots, {} accesses, {} batches, late {}; in their step: port {} {} \
+            "two-cores out {} time(s), {} steps; instructions there {}, at home {}; at home asleep {}, held {}; {} slots, \
+             {} accesses, {} batches, late {}, live sound {}; in their step: port {} {} \
              pending {} cursor {} api {} sdram {} {}; homes: asked {} fetch {} flash {} port {} access {} input {} window \
              {} stop {} idle {} still {} busy {}; backs: port {} api {} sdram {} line {} no line {}, forced: read {} top {} tail {}, air {} \
              audio {} block {} microphone {}; its translator {} place(s) at most, anew {} time(s); {w}{late}",
@@ -436,6 +443,7 @@ impl Beside {
             c.accesses,
             c.batches,
             c.late,
+            c.ears,
             c.eager[0],
             c.eager[1],
             c.eager[2],
@@ -957,14 +965,13 @@ impl Wd2Node {
     }
 
     /// Whether the DSP can run on a core of its own as the machine's blocks are: with power, its rings on, not held, no
-    /// reset of the chip asked, no live microphone.
+    /// reset of the chip asked.
     fn beside_fits(&self) -> bool {
         let d = &self.fab.d;
         d.uem.power_state() == PowerMode::On
             && !d.chip_reset.asked
             && d.ctsi.system_select() & RINGS_READY != 0
             && !d.dsp_hold.held()
-            && !d.mic.is_live()
     }
 
     /// Whether the DSP has work enough to go out for, at home: by its instructions over the last [`LOOK`] steps.
@@ -1115,6 +1122,7 @@ impl Wd2Node {
             b.air = f.air();
             b.audio = f.d.uem.codec_control();
             b.mic = f.d.mic.samples().len();
+            b.hears = false;
             b.after = false;
             b.since = f.cx.now;
             b.count.outs += 1;
@@ -1266,7 +1274,7 @@ impl Wd2Node {
         let f = &*self.fab;
         let (air, audio, mic) = (f.air(), f.d.uem.codec_control(), f.d.mic.samples().len());
         let Some(b) = f.beside.as_deref() else { return };
-        let sound = mic != b.mic && !b.deaf;
+        let sound = (mic != b.mic || b.hears) && !b.deaf;
         let why = if b.moved {
             10
         } else if sound {
@@ -1394,6 +1402,37 @@ impl Wd2Node {
             let from = b.did.replace(n).unwrap_or(n);
             b.count.insns[usize::from(!there)] += n.saturating_sub(from);
         }
+    }
+
+    /// The host does `deed` to a live microphone at the context's step: where the DSP is out, the second node hears the
+    /// same from here on. It has ended some of the next frames already: where the deed changes a sample of those, the
+    /// next look at the blocks sets it back ([`Wd2Node::beside_blocks`]). A host pushes further ahead than that, so in a
+    /// call that runs well none does.
+    pub(crate) fn beside_hears<R>(&mut self, deed: impl FnOnce(&mut Mic, u64) -> R) -> R {
+        let f = &mut *self.fab;
+        let now = f.cx.now;
+        let was = f.away.then(|| f.d.mic.live_queued(now));
+        let done = deed(&mut f.d.mic, now);
+        if let Some(was) = was
+            && let Some(b) = f.beside.as_deref_mut().filter(|b| !b.deaf)
+        {
+            let ears = f.d.mic.live_queued(now);
+            // the samples of its lead, twice: no frame it has ended is past them
+            let n = (2 * b.lead * u64::from(MIC_RATE)).div_ceil(crate::TIME_BASE.step_hz()) as usize;
+            let next = |e: &Ears| {
+                e.as_ref().map(|(from, pcm)| {
+                    let mut pcm = pcm[..n.min(pcm.len())].to_vec();
+                    pcm.resize(n, 0);
+                    (*from, pcm)
+                })
+            };
+            b.hears |= next(&was) != next(&ears);
+            b.count.ears += 1;
+            if let Some(p) = b.peer.as_mut() {
+                p.hear(ears);
+            }
+        }
+        done
     }
 
     /// The DSP home, and its second node made again when it next goes out: a switch both have is turned.

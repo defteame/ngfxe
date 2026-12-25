@@ -90,6 +90,9 @@ pub(crate) struct Body {
     pub(crate) taken: Taken,
 }
 
+/// What a live microphone has queued ([`ngfxe_part_audio::Mic::live_queued`]); `None` where none is live.
+pub(crate) type Ears = Option<(u64, Vec<i16>)>;
+
 /// What it starts out with.
 pub(crate) struct Start {
     pub(crate) body: Body,
@@ -522,6 +525,7 @@ impl Runner for Twin {
     type Kept = Kept;
     type Start = Start;
     type Body = Body;
+    type Ears = Ears;
 
     fn log(&mut self) -> &mut Log<Truth> {
         &mut self.0.fab.second.as_deref_mut().expect("the second node's record").log
@@ -677,6 +681,10 @@ impl Runner for Twin {
 
     fn tidy(&mut self) {
         self.0.tidy_room();
+    }
+
+    fn hear(&mut self, ears: Ears) {
+        self.0.fab.d.mic.live_take(crate::TIME_BASE.step_hz(), ears);
     }
 }
 

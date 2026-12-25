@@ -1334,7 +1334,7 @@ impl PhoneIo for Wd2Node {
             return false;
         }
         let hz = crate::TIME_BASE.step_hz();
-        self.fab.d.mic.set_live(live.then_some(hz));
+        self.beside_hears(|m, _| m.set_live(live.then_some(hz)));
         true
     }
 
@@ -1342,14 +1342,12 @@ impl PhoneIo for Wd2Node {
         if mic != 0 {
             return false;
         }
-        let f = &mut *self.fab;
-        let now = f.cx.now;
-        f.d.mic.live_push(now, samples, target).is_some()
+        self.beside_hears(|m, now| m.live_push(now, samples, target).is_some())
     }
 
     fn mic_restart(&mut self, mic: usize) {
         if mic == 0 {
-            self.fab.d.mic.live_reset();
+            self.beside_hears(|m, _| m.live_reset());
         }
     }
 

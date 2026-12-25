@@ -64,6 +64,7 @@ enum Order<N: Runner> {
         at: u64,
         step: u64,
     },
+    Hear(N::Ears),
     End,
 }
 
@@ -202,6 +203,8 @@ fn serve<N: Runner>(mut s: Second<N>, l: &Line<N>) {
                     l.came.fetch_add(1, Ordering::SeqCst);
                     l.rouse();
                 }
+                // no other epoch: what it made ahead stands until it is set back
+                Some(Order::Hear(e)) => s.node.hear(e),
                 Some(Order::End) | None => return,
             }
             continue;
@@ -298,6 +301,7 @@ where
     N::Start: Send,
     N::Truth: Send,
     N::Body: Send,
+    N::Ears: Send,
 {
     /// A thread of `core`'s, which first has `make` make the second node. The machine makes `mhz` steps a microsecond.
     pub fn new(make: impl FnOnce() -> Option<Second<N>> + Send + 'static, core: &Spawner, mhz: u64) -> Threaded<N> {
@@ -403,6 +407,11 @@ where
             step,
             truth,
         });
+    }
+
+    /// The phone hears `ears` from now on ([`Runner::hear`]).
+    pub fn hear(&mut self, ears: N::Ears) {
+        self.ask(Order::Hear(ears));
     }
 
     /// The steps the DSP stays home where the split does not pay ([`Gain::lost`]).

@@ -154,6 +154,7 @@ in_every_group! {
     both_find_it_beside_a_waiting_mcu
     a_frame_wakes_it_there
     a_sound_the_host_gives_late_is_heard
+    a_live_microphone_is_heard
     a_copy_finds_what_the_dsp_wrote
     its_mail_finds_the_mcu
     a_time_it_sets_is_met
@@ -322,6 +323,89 @@ fn a_sound_the_host_gives_late_is_heard(ways: &[&[&str]]) {
 fn a_sound_kept_from_it_is_seen() {
     let way: [&[&str]; 1] = [&[TWO_CORES, OUT, TURNS, "two-cores.deaf"]];
     let _ = same_doing(&hears, way, &HEARD_AT, &GIVEN);
+}
+
+/// Pushes `n` samples of a live microphone, from `from` on, each `64` more, where `target` are to be queued.
+fn push(from: i16, n: i16, target: u64) -> impl Fn(&mut Wd2Node) {
+    move |node| {
+        let samples: Vec<i16> = (from..from + n).map(|s| s * 64).collect();
+        assert!(node.mic_push(0, &samples, target));
+    }
+}
+
+/// Turns a live microphone on or off.
+fn live(on: bool) -> impl Fn(&mut Wd2Node) {
+    move |node| assert!(node.set_mic_live(0, on))
+}
+
+const CALLED_AT: [u64; 4] = [
+    2_001,
+    18 * FRAME_STEPS + 1_513,
+    33 * FRAME_STEPS + 2_757,
+    60 * FRAME_STEPS + 7,
+];
+
+/// A live microphone in a call: allowed in the middle of it and taken away before its end, pushed unevenly and in the
+/// middle of a frame, once so late that its queue ran dry, once so much that the oldest samples go; the host gives the
+/// built-in sound meanwhile, which is heard once the live one is gone.
+fn call(see: &dyn Fn(&[Deed<'_>])) {
+    see(&[
+        (15_000, &live(true)),
+        (15_000, &push(300, 12, 12)),
+        (24_111, &push(312, 3, 12)),
+        (24_500, &push(315, 1, 12)),
+        (37_003, &push(316, 9, 12)),
+        // dry from about step 96,000 on
+        (101_009, &gives),
+        (126_007, &push(330, 5, 12)),
+        (131_000, &push(335, 40, 12)),
+        (166_001, &live(false)),
+    ]);
+}
+
+/// ... is heard in every frame as the machine's steps hear it, and the DSP is out all the while.
+fn a_live_microphone_is_heard(ways: &[&[&str]]) {
+    call(&|deeds| {
+        for way in ways {
+            let taken_home = way.iter().any(|x| x.starts_with("two-cores.home"));
+            in_each_way(&[way], &hears, &CALLED_AT, deeds, &|n, s| {
+                assert!(own(n, HEARD) != 0);
+                assert!(taken_home || s.ears == 8, "each change is told: {way:?}: {s:?}");
+                // live for 151,001 of its 195,007 steps
+                assert!(taken_home || s.steps_out > 180_000, "{way:?}: {s:?}");
+                assert!(s.steps_out > 60_000, "{way:?}: {s:?}");
+            });
+        }
+    });
+}
+
+/// A push that comes while more is queued than the second node may have taken changes nothing for it: it is told and not
+/// set back. Its lead is 65,000 steps, 20 samples; a host queues 480.
+#[test]
+fn a_push_in_time_sets_nothing_back() {
+    let deeds: [Deed<'_>; 6] = [
+        (15_000, &live(true)),
+        (15_000, &push(300, 60, 60)),
+        (24_111, &push(360, 3, 60)),
+        (24_500, &push(363, 1, 60)),
+        (57_003, &push(364, 9, 60)),
+        (81_001, &push(373, 30, 60)),
+    ];
+    for way in [&[TWO_CORES, OUT, TURNS][..], &[LINE, TWO_CORES, OUT, STAY]] {
+        in_each_way(&[way], &hears, &[2_001, 30 * FRAME_STEPS + 7], &deeds, &|_, s| {
+            assert!(s.ears == 6 && s.backs[11] == 1, "{way:?}: {s:?}");
+        });
+    }
+}
+
+/// Not told of it, it goes on with the sound it had, and the comparison sees that.
+#[test]
+#[should_panic(expected = "differs at step")]
+fn a_live_microphone_kept_from_it_is_seen() {
+    call(&|deeds| {
+        let way: [&[&str]; 1] = [&[TWO_CORES, OUT, TURNS, "two-cores.deaf"]];
+        let _ = same_doing(&hears, way, &CALLED_AT, deeds);
+    });
 }
 
 /// The counts of its instructions there and at home are its core's own: taken home now and then it does nearly all there,

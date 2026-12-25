@@ -252,6 +252,18 @@ impl Mic {
         Some((from, l.buf.range(at..).copied().collect()))
     }
 
+    /// Hears what another copy of the phone has queued ([`Mic::live_queued`]) and silence after it; `None`: the loaded
+    /// sound.
+    pub fn live_take(&mut self, machine_hz: u64, queued: Option<(u64, Vec<i16>)>) {
+        self.live = queued.map(|(base, buf)| Live {
+            machine_hz: machine_hz.max(1),
+            base,
+            buf: buf.into(),
+            started: true,
+            ..Live::default()
+        });
+    }
+
     /// Queues `samples` the host heard (at [`MIC_RATE`]) after what is queued at tick `now`: a dry queue starts
     /// `target` samples ahead of the machine, silence first, and one past twice `target` drops its oldest samples back
     /// to it. What is older than [`LIVE_HISTORY`] before the machine's time is forgotten. `None` when not live.
@@ -430,6 +442,16 @@ mod tests {
             (sample_time(104, HZ), &heard[..]),
             "what it will hear"
         );
+        let mut copy = Mic::default();
+        copy.live_take(HZ, Some((from, queued)));
+        for ahead in 0..9 {
+            let mut both = [[0i16]; 2];
+            m.read_heard(104 + ahead, 0, &mut both[0]);
+            copy.read_heard(104 + ahead, 0, &mut both[1]);
+            assert_eq!(both[0], both[1], "{ahead} ticks ahead");
+        }
+        copy.live_take(HZ, None);
+        assert!(!copy.is_live());
         m.set_live(None);
         let mut out = [9i16; 2];
         m.read_heard(0, 1, &mut out);

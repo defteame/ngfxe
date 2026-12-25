@@ -19,7 +19,7 @@ use crate::gain::{Gain, Meter};
 use crate::wire::{Item, WORDS, pack, unpack};
 
 /// A node whose DSP may go out over a line.
-pub trait Wired: Runner {
+pub trait Wired: Runner<Ears: Default> {
     /// The node's blocks: what comes is loaded over copies of its own.
     type Side;
     /// What one end needs for it.
@@ -39,6 +39,8 @@ pub trait Wired: Runner {
     fn body_bytes(w: &mut Self::Wire, v: &mut dyn Visitor, b: &mut Self::Body);
     /// One to load into.
     fn blank_body(w: &Self::Wire, side: &Self::Side) -> Self::Body;
+    /// What the phone hears from now on, as bytes or from them.
+    fn ears_bytes(v: &mut dyn Visitor, e: &mut Self::Ears);
 }
 
 /// A vector's length and its bytes.
@@ -56,6 +58,7 @@ const START: u8 = 1;
 const BACK: u8 = 2;
 const HOME: u8 = 3;
 const END: u8 = 5;
+const HEAR: u8 = 6;
 /// The first byte of the order that has a second node made; what follows is the node's own.
 pub const MAKE: u8 = 7;
 /// The section's name in a refusal.
@@ -69,6 +72,8 @@ enum Order<N: Runner> {
     Back(u64, Option<Rec>, Place, u64, Box<N::Truth>),
     /// Home at record `at` and step `step`.
     Home(u64, u64),
+    /// What the phone hears from now on.
+    Hear(N::Ears),
     /// The service ends.
     End,
 }
@@ -108,6 +113,10 @@ impl<N: Wired> Order<N> {
                 v.u8(&mut { HOME });
                 v.u64(at);
                 v.u64(step);
+            }
+            Order::Hear(e) => {
+                v.u8(&mut { HEAR });
+                N::ears_bytes(&mut v, e);
             }
             Order::End => v.u8(&mut { END }),
         }
@@ -157,6 +166,11 @@ impl<N: Wired> Order<N> {
                 v.u64(&mut at);
                 v.u64(&mut step);
                 Order::Home(at, step)
+            }
+            HEAR => {
+                let mut e = N::Ears::default();
+                N::ears_bytes(&mut v, &mut e);
+                Order::Hear(e)
             }
             // no other is asked for in a service
             _ => return Order::End,
@@ -343,6 +357,11 @@ impl<N: Wired> Lined<N> {
         b
     }
 
+    /// The phone hears `ears` from now on ([`Runner::hear`]).
+    pub fn hear(&mut self, ears: N::Ears) {
+        self.ask(Order::Hear(ears));
+    }
+
     fn clock(&mut self) -> u64 {
         self.line.as_deref_mut().map_or(0, NearLine::clock)
     }
@@ -479,6 +498,16 @@ pub fn serve<N: Wired>(mut s: Second<N>, mut wire: N::Wire, l: &mut dyn FarLine)
                     bytes = v.finish().expect("the DSP as bytes");
                     l.body(&bytes);
                     out = false;
+                }
+                Order::Hear(e) => {
+                    s.node.hear(e);
+                    // no other epoch: what it made ahead stands. The run it cut short is told, for the machine's node may
+                    // wait for a step of it
+                    if out {
+                        gather(&s, &mut made, &mut words, core::mem::take(&mut spent));
+                        put(&mut words, l);
+                    }
+                    continue;
                 }
                 Order::End => return,
             }

@@ -33,7 +33,7 @@ use crate::fabric::Fab;
 use crate::levers::Levers;
 use crate::node::Wd2Node;
 use crate::room::Taken;
-use crate::second::{Body, Counts, Start, Truth, Twin};
+use crate::second::{Body, Counts, Ears, Start, Truth, Twin};
 
 /// The name in a refusal.
 const NAME: &str = "two-cores";
@@ -125,7 +125,10 @@ impl Wire {
         }
     }
 
-    fn heard(&mut self, v: &mut dyn Visitor, mic: &mut Mic) {
+    /// The microphone at step `now`: its sound, where that is another than before, and what a live one has queued.
+    fn heard(&mut self, v: &mut dyn Visitor, mic: &mut Mic, now: u64) {
+        let mut queued = mic.live_queued(now);
+        mic.set_live(None);
         let mut new = !v.loading() && *mic != self.mic;
         v.bool(&mut new);
         if new {
@@ -145,6 +148,20 @@ impl Wire {
         if v.loading() {
             *mic = self.mic.clone();
         }
+        ears(v, &mut queued);
+        mic.live_take(crate::TIME_BASE.step_hz(), queued);
+    }
+}
+
+fn ears(v: &mut dyn Visitor, e: &mut Ears) {
+    let mut some = e.is_some();
+    v.bool(&mut some);
+    if some {
+        let (from, pcm) = e.get_or_insert_default();
+        v.u64(from);
+        let mut b = pcm_bytes(pcm);
+        vec_bytes(v, &mut b);
+        *pcm = samples(&b);
     }
 }
 
@@ -268,7 +285,7 @@ impl Wired for Twin {
         let mut some = t.mic.is_some();
         v.bool(&mut some);
         if some {
-            w.heard(v, t.mic.get_or_insert_default());
+            w.heard(v, t.mic.get_or_insert_default(), t.step);
         }
     }
 
@@ -285,6 +302,10 @@ impl Wired for Twin {
         counts(v, &mut b.counts);
         v.u32(&mut b.taken.most);
         v.u32(&mut b.taken.anew);
+    }
+
+    fn ears_bytes(v: &mut dyn Visitor, e: &mut Ears) {
+        ears(v, e);
     }
 
     fn blank_body(w: &Wire, side: &Fab) -> Body {

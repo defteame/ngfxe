@@ -280,6 +280,8 @@ pub trait Runner {
     type Start;
     /// The DSP itself, as it comes home.
     type Body;
+    /// What the host has given the phone to hear while the DSP is out ([`Runner::hear`]).
+    type Ears;
 
     /// Its record.
     fn log(&mut self) -> &mut Log<Self::Truth>;
@@ -329,6 +331,8 @@ pub trait Runner {
     fn start(&mut self, start: Box<Self::Start>);
     /// The DSP as it stands.
     fn body(&self) -> Self::Body;
+    /// The phone hears `ears` from now on. What the node has taken ahead stands until it is set back.
+    fn hear(&mut self, ears: Self::Ears);
     /// Between two runs of the core, as it goes out and before each kept point: the time to give memory back.
     fn tidy(&mut self) {}
 }

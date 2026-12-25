@@ -27,6 +27,7 @@ where
     N::Start: Send,
     N::Truth: Send,
     N::Body: Send,
+    N::Ears: Send,
 {
     /// Whether the second node is made; `None` where none will be.
     #[must_use]
@@ -82,6 +83,16 @@ where
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => p.home(at, step),
             Peer::Line(p) => p.home(side, at, step),
+        }
+    }
+
+    /// The phone hears `ears` from now on ([`crate::ahead::Runner::hear`]).
+    pub fn hear(&mut self, ears: N::Ears) {
+        match self {
+            Peer::Turns(p) => p.node.hear(ears),
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.hear(ears),
+            Peer::Line(p) => p.hear(ears),
         }
     }
 
