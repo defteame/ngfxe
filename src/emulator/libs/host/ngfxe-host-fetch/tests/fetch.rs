@@ -54,12 +54,13 @@ fn pages_redirects_and_bounds() {
         Route::new("/form", 303, "Location: /\r\n", Vec::new()),
         Route::hanging("/slow"),
     ]);
-    let limits = Limits {
-        body: 4096,
-        time: Duration::from_secs(2),
-        ..LIMITS
-    };
+    // the whole time of [`LIMITS`], which a busy computer keeps; only the answer that never comes gets a short one
+    let limits = Limits { body: 4096, ..LIMITS };
     let f = Fetcher::new(limits);
+    let hurried = Fetcher::new(Limits {
+        time: Duration::from_secs(2),
+        ..limits
+    });
     let base = format!("http://127.0.0.1:{port}");
     let ua = (String::from("User-Agent"), String::from("Phone/2.0 Profile/MIDP-1.0"));
     let a = f.answer(&get(1, format!("{base}/"), vec![ua.clone()]));
@@ -93,7 +94,7 @@ fn pages_redirects_and_bounds() {
         NetFailure::TooLarge
     );
     assert_eq!(
-        why(&f.answer(&get(5, format!("{base}/slow"), Vec::new()))),
+        why(&hurried.answer(&get(5, format!("{base}/slow"), Vec::new()))),
         NetFailure::Timeout
     );
     assert_eq!(
