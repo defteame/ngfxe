@@ -23,12 +23,17 @@
 //!   their access point names no proxy, and direct connections would carry them there, the page unadapted;
 //! - the deck and the page stand on the screen ([`DECK`], [`PAGE`]), and the phone has not stopped on the way.
 //!
-//! Each key waits for a screen that stands, never for a count of steps: a view S60 has not drawn whole drops keys.
+//! Each key waits for a screen that stands, never for a count of steps: a view S60 has not drawn whole drops keys. On
+//! the way through the settings it waits for the very view ([`Phone::shows`]): a note or a bar may stand there too, and
+//! it drops the key meant for what comes next.
 //! The cell with a new phone's settings in an app (the content adapted, direct connections on) is the default tier's,
 //! the rest the long tier's (ignored here).
 //!
-//! `NGFXE_INTERNET_ROW_KEEP` keeps each cell's two screens, each a PPM. It prints the network's lines for the pages,
+//! A view that never comes ends its cell with the view's name, and the cell's last screen is left as a PPM, its path
+//! printed. `NGFXE_INTERNET_ROW_KEEP` keeps each cell's two screens too, each a PPM. It prints the network's lines for the pages,
 //! never a firmware byte.
+
+use std::ops::Range;
 
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::procedure::dct4_wd2;
@@ -69,6 +74,43 @@ const SETTINGS_BY: u64 = 60 * SECOND;
 const DRAWN_BY: u64 = 15 * SECOND;
 /// How long a page may take, the connection's start included.
 const PAGE_BY: u64 = 40 * SECOND;
+
+/// How long the phone may take to save the settings.
+const SAVED_BY: u64 = 60 * SECOND;
+
+/// The rows of the panel from the note "1 new message" down, its keys included, and their RGB888 SHA-256 on each of
+/// [`PHONES`].
+const NOTE: (Range<usize>, [&str; 2]) = (
+    150..208,
+    [
+        "4aa0d85dad15476ab4d74a9cecdcbef8cc5f0a1cf53599421ce588eb593f7839",
+        "395404ff4c07101f32d14199792b68c1784b6bbfbbb6eb59126ff3658c945149",
+    ],
+);
+/// The settings' message opened, likewise: its title and the first line of its text, above the settings' names.
+const MESSAGE: (Range<usize>, [&str; 2]) = (
+    0..96,
+    [
+        "33ead8912baf962cdd474602fe86526220d637ee6eab2d1f426e1435f320b92d",
+        "7c242019cf7e3f9d072caed566f4b91573c3e89233332c381a66baab3c5ac1b0",
+    ],
+);
+/// "Set as default settings?" over it, the whole panel.
+const DEFAULTS_ASKED: (Range<usize>, [&str; 2]) = (
+    0..208,
+    [
+        "7f074f1664d31c78ad1c6d5e76bf49855c4af5218647cc3001a361510866dc0c",
+        "75e8b48b384ddcd744a6a4957328605dcfa9586f142fbce854b42ebe6490f6ef",
+    ],
+);
+/// The operator's page in the browser.
+const HOME: (Range<usize>, [&str; 2]) = (
+    0..208,
+    [
+        "263d1b54d0510ffe9c98f2d18e2aa0b80e4c10cc2ec37c4b34944d99dda97637",
+        "0b4ff3f9035b0db105c340c8ac7db0c3a98e6a6d152d59c11541064b5f202b3d",
+    ],
+);
 
 /// The relay's lines: a connection that goes past the operator's gateway.
 const PAST: &str = "the relay: ";
@@ -201,6 +243,14 @@ impl Phone {
             .map_or_else(String::new, |f| sha256_hex(f.rgb).to_string())
     }
 
+    /// The RGB888 SHA-256 of the screen's `rows`.
+    fn rows(&self, rows: &Range<usize>) -> String {
+        self.s.frames().first().map_or_else(String::new, |f| {
+            let row = 3 * f.width as usize;
+            sha256_hex(&f.rgb[rows.start * row..rows.end * row]).to_string()
+        })
+    }
+
     /// The screen: a PPM and its RGB888 SHA-256.
     fn kept(&self) -> (Vec<u8>, String) {
         let mut ppm = Vec::new();
@@ -231,6 +281,35 @@ impl Phone {
                 )));
             }
         }
+    }
+
+    /// Runs until the rows of `pin` are the phone's at `at` and the screen stands, for at most `within` steps: `what`
+    /// names the view awaited. Where a note or a bar may stand in between, a screen that stands is not enough.
+    fn shows(
+        &mut self,
+        what: &str,
+        (rows, pins): &(Range<usize>, [&str; 2]),
+        at: usize,
+        within: u64,
+    ) -> Result<(), Failed> {
+        let by = self.s.steps() + within;
+        while self.rows(rows) != pins[at] {
+            if self.s.steps() >= by {
+                return Err(fail(format!(
+                    "by step {by} the screen is not {what}: its rows {rows:?} have the sha256 {}",
+                    self.rows(rows)
+                )));
+            }
+            self.on(LOOK)?;
+        }
+        self.stands(what, STILL, DRAWN_BY, |_| true)?;
+        if self.rows(rows) != pins[at] {
+            return Err(fail(format!(
+                "step {}: {what} did not stay on the screen",
+                self.s.steps()
+            )));
+        }
+        Ok(())
     }
 
     /// Presses each of `keys`, the screen standing after each.
@@ -288,27 +367,49 @@ fn last_message(line: &str) -> bool {
 }
 
 /// One cell: the phone at `at` in [`PHONES`], [`CONTENTS`]' `cell`, its direct connections on or off (the module's
-/// text).
+/// text). A cell that fails leaves its last screen, a PPM, and says where.
 fn page(c: &mut Checks, at: usize, cell: usize, direct: bool) -> Result<(), Failed> {
     let (build, _) = PHONES[at];
-    let (content, name, words) = CONTENTS[cell];
+    let mut p = Phone::open(read_image(build)?, CONTENTS[cell].0, direct)?;
+    let dir = TempDir::new("wd2-internet")
+        .map_err(fail)?
+        .keep_if("NGFXE_INTERNET_ROW_KEEP");
+    let r = walk(c, &mut p, &dir, at, cell, direct);
+    if r.is_err() {
+        let last = dir.write(&format!("{build}-{cell}-last.ppm"), &p.kept().0);
+        say(&format!("wd2_internet {build}: the last screen: {last:?}"));
+    }
+    dir.finish(r)
+}
+
+/// The walk of a cell on `p`, its two screens written to `dir`.
+fn walk(c: &mut Checks, p: &mut Phone, dir: &TempDir, at: usize, cell: usize, direct: bool) -> Result<(), Failed> {
+    let (build, _) = PHONES[at];
+    let (_, name, words) = CONTENTS[cell];
     let t0 = std::time::Instant::now();
-    let mut p = Phone::open(read_image(build)?, content, direct)?;
     for asked in ASKED_SHA256[at] {
         p.stands(&format!("the question {asked}"), STILL, ASKED_BY, |now| now == asked)?;
         p.hold("lsk", HOLD)?;
     }
     // the operator's settings, unasked: Show, Options, Save, as the default ones
     p.says(&["NET  settings delivered to the phone"], SETTINGS_BY, last_message)?;
-    p.stands("standing after the settings", STILL, DRAWN_BY, |_| true)?;
-    p.press(&["lsk", "lsk", "select", "lsk", "end"])?;
+    p.shows("the note of a new message", &NOTE, at, DRAWN_BY)?;
+    p.hold("lsk", HOLD)?;
+    p.shows("the settings' message", &MESSAGE, at, DRAWN_BY)?;
+    p.press(&["lsk"])?;
+    // "Saving settings" may stand before the question, and "Saved" may after it
+    p.hold("select", HOLD)?;
+    p.shows("the question for the default settings", &DEFAULTS_ASKED, at, SAVED_BY)?;
+    p.hold("lsk", HOLD)?;
+    p.shows("the message again, its settings saved", &MESSAGE, at, SAVED_BY)?;
+    p.press(&["end"])?;
     p.hold("0", HELD)?;
     p.says(
         &["the operator's gateway", "GET http://10.64.0.1/ -> 200 OK"],
         PAGE_BY,
         |_| true,
     )?;
-    p.stands("the operator's page", STILL, DRAWN_BY, |_| true)?;
+    p.shows("the operator's page", &HOME, at, DRAWN_BY)?;
     // Options, Bookmarks, where a letter opens the address field
     p.press(&["lsk", "down", "select"])?;
     p.write(SITE)?;
@@ -319,21 +420,18 @@ fn page(c: &mut Checks, at: usize, cell: usize, direct: bool) -> Result<(), Fail
         said.push(p.says(&["the operator's gateway", &got, words[n]], PAGE_BY, |_| true)?);
         Ok::<(), Failed>(())
     };
-    asked(&mut p, 0)?;
-    asked(&mut p, 1)?;
+    asked(p, 0)?;
+    asked(p, 1)?;
     p.stands("the deck", WHOLE, PAGE_BY, |_| true)?;
     let deck = p.kept();
     // the deck's second link
     p.press(&["down"])?;
     p.hold("select", HOLD)?;
-    asked(&mut p, 2)?;
+    asked(p, 2)?;
     p.stands("the page", WHOLE, PAGE_BY, |_| true)?;
     let screens = [deck, p.kept()];
-    let dir = TempDir::new("wd2-internet")
-        .map_err(fail)?
-        .keep_if("NGFXE_INTERNET_ROW_KEEP");
     for ((ppm, _), what) in screens.iter().zip(["deck", "page"]) {
-        std::fs::write(dir.path().join(format!("{build}-{cell}-{what}.ppm")), ppm).map_err(fail)?;
+        dir.write(&format!("{build}-{cell}-{what}.ppm"), ppm).map_err(fail)?;
     }
     let screens = screens.each_ref().map(|(_, sha256)| sha256.as_str());
     say(&format!(
@@ -346,12 +444,11 @@ fn page(c: &mut Checks, at: usize, cell: usize, direct: bool) -> Result<(), Fail
     ));
     let past = p.lines.iter().filter(|l| l.contains(PAST)).count();
     c.eq("connections past the operator's gateway", past, 0)?;
-    let r = c.eq(
+    c.eq(
         "the deck and the page on the screen",
         screens,
         [DECK[at], PAGE[at][cell]],
-    );
-    dir.finish(r)
+    )
 }
 
 fn main() {
