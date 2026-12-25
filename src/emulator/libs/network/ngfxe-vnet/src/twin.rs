@@ -87,7 +87,13 @@ fn config(v: &mut dyn Visitor, c: &mut NetConfig) {
     v.bool(&mut c.on_air);
     one_of(
         v,
-        &[None, Some(Takes::Ota), Some(Takes::Cp), Some(Takes::Nothing)],
+        &[
+            None,
+            Some(Takes::Ota),
+            Some(Takes::Cp),
+            Some(Takes::CpByName),
+            Some(Takes::Nothing),
+        ],
         &mut c.handset.takes,
     );
     v.bool(&mut c.handset.poc);
@@ -179,7 +185,7 @@ mod tests {
             cs: Cs::Cs3,
             on_air: false,
             handset: Handset {
-                takes: Some(Takes::Cp),
+                takes: Some(Takes::CpByName),
                 poc: true,
             },
             ..NetConfig::new(VnetCell::default(), 13_000_000)
