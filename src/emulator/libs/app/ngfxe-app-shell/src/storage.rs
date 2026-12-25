@@ -10,7 +10,7 @@
 //! with no other (Node, the tests) and the reference the others are held to. [`Owners`] tracks the browser storage's
 //! open files, one handle per file. Nothing here needs the browser: it is built and tested everywhere.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// How many seconds a storage answers nothing, while it is asked, before it counts as silent ([`Silence`]).
@@ -60,6 +60,43 @@ impl Silence {
     #[must_use]
     pub const fn waits(&self) -> bool {
         self.waiting > 0
+    }
+}
+
+/// One after another: what is asked for begins at once where nothing is under way, else in the order it was asked in, each
+/// once the one before is over ([`Turns::over`]).
+#[derive(Debug)]
+pub struct Turns<T> {
+    /// One is under way.
+    busy: bool,
+    waiting: VecDeque<T>,
+}
+
+impl<T> Default for Turns<T> {
+    fn default() -> Self {
+        Self {
+            busy: false,
+            waiting: VecDeque::new(),
+        }
+    }
+}
+
+impl<T> Turns<T> {
+    /// `what` is asked for: given back where it begins now.
+    pub fn ask(&mut self, what: T) -> Option<T> {
+        if self.busy {
+            self.waiting.push_back(what);
+            return None;
+        }
+        self.busy = true;
+        Some(what)
+    }
+
+    /// The one under way is over: the next, which begins now.
+    pub fn over(&mut self) -> Option<T> {
+        let next = self.waiting.pop_front();
+        self.busy = next.is_some();
+        next
     }
 }
 
@@ -529,6 +566,20 @@ mod tests {
         assert!(s.answered());
         assert!(s.waits(), "the other still waits");
         assert_eq!(seconds(&mut s, SILENT_S + 1), 1, "and may fall silent again");
+    }
+
+    #[test]
+    fn what_is_asked_for_has_its_turn_in_order_and_alone() {
+        let mut t = Turns::default();
+        assert_eq!(t.ask(1), Some(1), "nothing under way: now");
+        assert_eq!(t.ask(2), None);
+        assert_eq!(t.ask(3), None);
+        assert_eq!(t.over(), Some(2));
+        assert_eq!(t.ask(4), None, "the second is under way");
+        assert_eq!(t.over(), Some(3));
+        assert_eq!(t.over(), Some(4));
+        assert_eq!(t.over(), None);
+        assert_eq!(t.ask(5), Some(5), "all over: now again");
     }
 
     #[test]

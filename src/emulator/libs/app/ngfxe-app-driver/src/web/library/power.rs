@@ -1407,6 +1407,9 @@ fn closed_as(w: &Shared, taken: bool) {
     // an image that went while the phone ran from it stays kept for the snapshots it has, and for those alone
     let swept = from.filter(|f| f.gone && !taken).and_then(|_| dir.clone());
     if let Some(k) = &keep {
+        if taken {
+            k.die.keep_off();
+        }
         k.close();
     }
     // taken over: nothing more is written into the folder, its journal the new owner's

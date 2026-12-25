@@ -103,7 +103,7 @@ pub async fn copy_into(v: &JsValue, dst: &SyncFile) -> Result<u64, String> {
         let bytes = read(v).await?;
         dst.truncate(0)?;
         dst.write_at(0, &bytes)?;
-        dst.flush()?;
+        dst.flush_begun().await?;
         return Ok(bytes.len() as u64);
     };
     let r = reader();
@@ -117,6 +117,6 @@ pub async fn copy_into(v: &JsValue, dst: &SyncFile) -> Result<u64, String> {
         dst.write_at(at as u64, &bytes)?;
         at = end;
     }
-    dst.flush()?;
+    dst.flush_begun().await?;
     Ok(size as u64)
 }

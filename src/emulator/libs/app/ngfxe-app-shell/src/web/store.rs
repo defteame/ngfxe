@@ -42,7 +42,7 @@ use web_sys::{
 };
 
 use crate::storage::{
-    MemoryStorage, Owners, Recovery, Share, Silence, Storage, bound_name, bound_to, normal, parts, recovery,
+    MemoryStorage, Owners, Recovery, Share, Silence, Storage, Turns, bound_name, bound_to, normal, parts, recovery,
 };
 
 /// The root folder in the origin's storage.
@@ -604,11 +604,163 @@ async fn answer_within(promise: &Promise, ms: i32) -> Option<Result<JsValue, JsV
     }
 }
 
-/// IndexedDB, as a store holds it: the database, and what waits for its answers.
+/// IndexedDB, as a store holds it: the database, whose transactions it runs one after another ([`Turns`]).
+///
+/// WebKit's lies still for good when a worker ends with a reading and a writing transaction of one connection under way:
+/// the writing one is never ended, and whatever the origin asks of the database after it waits, in every tab, until the
+/// first tab's process has ended (WebKit bug 324094: `[C]` WebKitGTK 2.52.6; that Safari has it is read in WebKit's
+/// sources, whose release branches had no repair in December 2026). A page that goes ends its worker at any moment,
+/// so two are never under way here. Little is lost: the files are in one object store, where a writing transaction has
+/// the others wait anyway.
 #[derive(Clone)]
 pub struct Idb {
     db: IdbDatabase,
     heard: Heard,
+    turns: Rc<RefCell<Turns<Waiting>>>,
+}
+
+/// What waits for its turn: its place among the unanswered, and what begins it.
+type Waiting = (Asked, Box<dyn FnOnce(Turn)>);
+
+/// A turn at the database ([`Idb`]): the next one's begins as it is dropped.
+struct Turn {
+    turns: Rc<RefCell<Turns<Waiting>>>,
+    /// Unanswered from the asking for the turn to its end, so a transaction that never ends is heard of
+    /// ([`Silence`]) by what waits behind it.
+    _asked: Asked,
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let next = self.turns.borrow_mut().over();
+        if let Some(next) = next {
+            Turn::begin(&self.turns, next);
+        }
+    }
+}
+
+impl Turn {
+    fn begin(turns: &Rc<RefCell<Turns<Waiting>>>, (asked, begin): Waiting) {
+        begin(Turn {
+            turns: Rc::clone(turns),
+            _asked: asked,
+        });
+    }
+}
+
+impl Idb {
+    /// Has `begin` called with its turn: now where no transaction is under way, else once those asked before have ended.
+    fn ask(&self, begin: impl FnOnce(Turn) + 'static) {
+        let now = self
+            .turns
+            .borrow_mut()
+            .ask((self.heard.asked(), Box::new(begin) as Box<dyn FnOnce(Turn)>));
+        if let Some(now) = now {
+            Turn::begin(&self.turns, now);
+        }
+    }
+
+    /// The next turn.
+    async fn turn(&self) -> Result<Turn, String> {
+        let got = Rc::new(Cell::new(None));
+        let mut begun = None;
+        let waits = Promise::new(&mut |ok, _| begun = Some(ok));
+        let into = Rc::clone(&got);
+        self.ask(move |turn| {
+            into.set(Some(turn));
+            if let Some(ok) = begun {
+                let _ = ok.call0(&JsValue::NULL);
+            }
+        });
+        if let Some(turn) = got.take() {
+            return Ok(turn);
+        }
+        JsFuture::from(waits).await.map_err(|e| js_err(&e))?;
+        got.take().ok_or_else(|| "no turn at the database".to_owned())
+    }
+
+    /// The files in a transaction of their own, which has `turn` until the browser has ended it; `ended` is told then,
+    /// with why where it was aborted (as one that fails is).
+    fn begin(
+        &self,
+        write: bool,
+        turn: Turn,
+        ended: impl FnOnce(Result<(), String>) + 'static,
+    ) -> Result<IdbObjectStore, String> {
+        let mode = if write {
+            IdbTransactionMode::Readwrite
+        } else {
+            IdbTransactionMode::Readonly
+        };
+        let t = self
+            .db
+            .transaction_with_str_and_mode(IDB_STORE, mode)
+            .map_err(|e| js_err(&e))?;
+        let files = t.object_store(IDB_STORE).map_err(|e| js_err(&e))?;
+        // one of the two comes, once: a listener of its own for each would leave the other one's behind every time
+        let over = wasm_bindgen::closure::Closure::once_into_js(move |e: JsValue| {
+            let of = |v: &JsValue, name: &str| Reflect::get(v, &JsValue::from_str(name)).unwrap_or_default();
+            ended(if of(&e, "type") == "abort" {
+                Err(abort_words(&of(&e, "target")))
+            } else {
+                Ok(())
+            });
+            drop(turn);
+        });
+        t.set_oncomplete(Some(over.unchecked_ref()));
+        t.set_onabort(Some(over.unchecked_ref()));
+        Ok(files)
+    }
+
+    /// The files in a transaction of their own, begun once those asked before have ended.
+    async fn files(&self, write: bool) -> Result<IdbObjectStore, String> {
+        let turn = self.turn().await?;
+        self.begin(write, turn, |_| ())
+    }
+
+    /// Puts `files` in `turn`, all of them or none; `told` hears what became of them, unless this is refused at once.
+    fn put<F: FnOnce(Result<(), String>) + 'static>(
+        &self,
+        turn: Turn,
+        files: &[(String, Uint8Array)],
+        told: F,
+    ) -> Result<(), String> {
+        let hears: Rc<Cell<Option<F>>> = Rc::default();
+        let hearer = Rc::clone(&hears);
+        let st = self.begin(true, turn, move |r| {
+            if let Some(told) = hearer.take() {
+                told(r);
+            }
+        })?;
+        for (path, bytes) in files {
+            if let Err(e) = st.put_with_key(bytes, &JsValue::from_str(path)) {
+                let _ = st.transaction().abort();
+                return Err(js_err(&e));
+            }
+        }
+        hears.set(Some(told));
+        Ok(())
+    }
+}
+
+/// Why the browser aborted the transaction `t`: the error's words, else its name (a quota's `QuotaExceededError` may come with none).
+fn abort_words(t: &JsValue) -> String {
+    Reflect::get(t, &JsValue::from_str("error"))
+        .ok()
+        .filter(|e| !e.is_null() && !e.is_undefined())
+        .map(|e| {
+            let m = js_err(&e);
+            if m.trim().is_empty() || m.starts_with("JsValue(") {
+                Reflect::get(&e, &JsValue::from_str("name"))
+                    .ok()
+                    .and_then(|n| n.as_string())
+                    .unwrap_or_default()
+            } else {
+                m
+            }
+        })
+        .filter(|w| !w.trim().is_empty())
+        .unwrap_or_else(|| "the browser's storage refused the write".to_owned())
 }
 
 /// IndexedDB's requests that wait for an answer: told to [`Store::connect`]'s `silent` as it falls silent
@@ -683,7 +835,7 @@ impl Drop for Asked {
 }
 
 /// An IndexedDB request's result.
-async fn idb_wait(heard: &Heard, r: &IdbRequest) -> Result<JsValue, String> {
+async fn idb_wait(r: &IdbRequest) -> Result<JsValue, String> {
     let r2 = r.clone();
     let p = Promise::new(&mut |ok, fail| {
         let ok2 = ok.clone();
@@ -697,7 +849,6 @@ async fn idb_wait(heard: &Heard, r: &IdbRequest) -> Result<JsValue, String> {
         r2.set_onsuccess(Some(on_ok.unchecked_ref()));
         r2.set_onerror(Some(on_err.unchecked_ref()));
     });
-    let _asked = heard.asked();
     JsFuture::from(p).await.map_err(|e| js_err(&e))
 }
 
@@ -706,9 +857,8 @@ impl Store {
     /// scratch file), else IndexedDB, else memory; `idb` forces IndexedDB (a page's `?store=idb`, a test's).
     ///
     /// `silent` is told when IndexedDB falls silent (true: [`Silence`]) and when it answers again (false), from its
-    /// opening on; the other storages never call it. WebKit's can stay silent for good: a page that went while its
-    /// requests were under way leaves them open, and every later page of the tab waits behind them (`[C]` WebKitGTK
-    /// 2.52.6; a page in another tab too, until the first tab's process ends).
+    /// opening on; the other storages never call it. A page of an older version can still have left a transaction that
+    /// never ends ([`Idb`]).
     ///
     /// # Errors
     /// The requested storage is not available.
@@ -812,11 +962,17 @@ impl Store {
             }
         });
         req.set_onupgradeneeded(Some(on_upgrade.unchecked_ref()));
-        let db: IdbDatabase = idb_wait(&heard, &req)
+        let opens = heard.asked();
+        let db: IdbDatabase = idb_wait(&req)
             .await?
             .dyn_into()
             .map_err(|_| "not a database".to_owned())?;
-        Ok(Store::Idb(Idb { db, heard }))
+        drop(opens);
+        Ok(Store::Idb(Idb {
+            db,
+            heard,
+            turns: Rc::default(),
+        }))
     }
 
     /// Which storage, for people.
@@ -827,18 +983,6 @@ impl Store {
             Store::Idb(_) => "IndexedDB",
             Store::Memory(m) => m.kind(),
         }
-    }
-
-    fn idb_store(idb: &Idb, write: bool) -> Result<IdbObjectStore, String> {
-        let mode = if write {
-            IdbTransactionMode::Readwrite
-        } else {
-            IdbTransactionMode::Readonly
-        };
-        idb.db
-            .transaction_with_str_and_mode(IDB_STORE, mode)
-            .and_then(|t| t.object_store(IDB_STORE))
-            .map_err(|e| js_err(&e))
     }
 
     async fn dir(
@@ -892,8 +1036,8 @@ impl Store {
                 }
             }
             Store::Idb(db) => {
-                let st = Store::idb_store(db, false)?;
-                let v = idb_wait(&db.heard, &st.get(&JsValue::from_str(path)).map_err(|e| js_err(&e))?).await?;
+                let st = db.files(false).await?;
+                let v = idb_wait(&st.get(&JsValue::from_str(path)).map_err(|e| js_err(&e))?).await?;
                 Ok(v.dyn_ref::<Uint8Array>().map(Uint8Array::to_vec))
             }
             Store::Memory(m) => Ok(m.get(path)),
@@ -963,15 +1107,17 @@ impl Store {
         let Some(((path, bytes), rest)) = files.split_first() else {
             return Ok(());
         };
-        let f = SyncFile::Idb(Rc::new(IdbFile {
-            db: db.clone(),
-            path: (*path).to_owned(),
-            data: RefCell::new(bytes.to_vec()),
-            answers: Rc::default(),
-        }));
-        let (mut kept, mut refused) = (None, None);
-        let answered = Promise::new(&mut |ok, fail| (kept, refused) = (Some(ok), Some(fail)));
-        f.put_heard(rest, kept, refused)?;
+        let f = IdbFile::new(db, path, bytes.to_vec());
+        let mut told = None;
+        let answered = Promise::new(&mut |ok, fail| told = Some((ok, fail)));
+        f.put_later(rest, move |r| {
+            if let Some((ok, fail)) = told {
+                let _ = match r {
+                    Ok(()) => ok.call0(&JsValue::NULL),
+                    Err(why) => fail.call1(&JsValue::NULL, &JsValue::from_str(&why)),
+                };
+            }
+        });
         JsFuture::from(answered).await.map(|_| ()).map_err(|e| js_err(&e))
     }
 
@@ -999,12 +1145,7 @@ impl Store {
         let file = match self {
             // written whole, so what it held is not read: the read would wait for every write before it, and a phone taken
             // over by another tab meanwhile would still be written to
-            Store::Idb(db) => SyncFile::Idb(Rc::new(IdbFile {
-                db: db.clone(),
-                path: path.to_owned(),
-                data: RefCell::default(),
-                answers: Rc::default(),
-            })),
+            Store::Idb(db) => SyncFile::Idb(Rc::new(IdbFile::new(db, path, Vec::new()))),
             _ => self.open(path).await?,
         };
         if let Err(e) = file.truncate(0) {
@@ -1031,10 +1172,10 @@ impl Store {
             .ok_or_else(|| format!("{path}: not there"))?;
         let before = f.read_at(at.saturating_sub(8), 8).map(|b| b == after.to_le_bytes());
         let r = match before {
-            Ok(true) => f
-                .truncate(at)
-                .and_then(|()| f.write_at(at, bytes))
-                .and_then(|()| f.flush()),
+            Ok(true) => match f.truncate(at).and_then(|()| f.write_at(at, bytes)) {
+                Ok(()) => f.flush_begun().await,
+                Err(e) => Err(e),
+            },
             Ok(false) => Err(format!("{path}: another file than it was")),
             Err(e) => Err(e),
         };
@@ -1053,7 +1194,10 @@ impl Store {
             return Ok(());
         }
         let f = self.open(path).await?;
-        let r = f.size().and_then(|n| f.write_at(n, bytes)).and_then(|()| f.flush());
+        let r = match f.size().and_then(|n| f.write_at(n, bytes)) {
+            Ok(()) => f.flush_begun().await,
+            Err(e) => Err(e),
+        };
         f.close();
         r
     }
@@ -1068,12 +1212,7 @@ impl Store {
             Store::Opfs(o) => o.handle(path, true).await?.ok_or_else(|| format!("{path}: not made")),
             Store::Idb(db) => {
                 let data = self.read(path).await?.unwrap_or_default();
-                Ok(SyncFile::Idb(Rc::new(IdbFile {
-                    db: db.clone(),
-                    path: path.to_owned(),
-                    data: RefCell::new(data),
-                    answers: Rc::default(),
-                })))
+                Ok(SyncFile::Idb(Rc::new(IdbFile::new(db, path, data))))
             }
             Store::Memory(m) => {
                 if parts(path).is_empty() {
@@ -1182,12 +1321,7 @@ impl Store {
             Store::Opfs(o) => o.handle(path, false).await.ok().flatten(),
             Store::Idb(db) => {
                 let data = self.read(path).await.ok()??;
-                Some(SyncFile::Idb(Rc::new(IdbFile {
-                    db: db.clone(),
-                    path: path.to_owned(),
-                    data: RefCell::new(data),
-                    answers: Rc::default(),
-                })))
+                Some(SyncFile::Idb(Rc::new(IdbFile::new(db, path, data))))
             }
             Store::Memory(m) => m.get(path).map(|_| SyncFile::Memory {
                 store: m.clone(),
@@ -1237,8 +1371,8 @@ impl Store {
                 } else {
                     format!("{dir}/")
                 };
-                let st = Store::idb_store(db, false)?;
-                let keys = idb_wait(&db.heard, &st.get_all_keys().map_err(|e| js_err(&e))?).await?;
+                let st = db.files(false).await?;
+                let keys = idb_wait(&st.get_all_keys().map_err(|e| js_err(&e))?).await?;
                 let mut out: Vec<(String, bool)> = Vec::new();
                 for k in Array::from(&keys).iter() {
                     let Some(k) = k.as_string() else { continue };
@@ -1330,8 +1464,8 @@ impl Store {
             }
             Store::Idb(db) => {
                 let prefix = format!("{path}/");
-                let st = Store::idb_store(db, true)?;
-                let keys = idb_wait(&db.heard, &st.get_all_keys().map_err(|e| js_err(&e))?).await?;
+                let st = db.files(true).await?;
+                let keys = idb_wait(&st.get_all_keys().map_err(|e| js_err(&e))?).await?;
                 for k in Array::from(&keys).iter() {
                     if let Some(s) = k.as_string()
                         && (s == path || s.starts_with(&prefix))
@@ -1361,16 +1495,14 @@ impl Store {
                 Box::pin(o.move_into(from, to)).await
             }
             Store::Idb(db) => {
-                let st = Store::idb_store(db, true)?;
+                let st = db.files(true).await?;
                 let key = JsValue::from_str(from);
-                let v = idb_wait(&db.heard, &st.get(&key).map_err(|e| js_err(&e))?).await?;
+                let v = idb_wait(&st.get(&key).map_err(|e| js_err(&e))?).await?;
                 if v.is_undefined() || v.is_null() {
                     return Err(format!("{from}: no such file"));
                 }
                 st.put_with_key(&v, &JsValue::from_str(to)).map_err(|e| js_err(&e))?;
-                idb_wait(&db.heard, &st.delete(&key).map_err(|e| js_err(&e))?)
-                    .await
-                    .map(|_| ())
+                idb_wait(&st.delete(&key).map_err(|e| js_err(&e))?).await.map(|_| ())
             }
             Store::Memory(m) => m.rename(from, to).await,
             Store::Opfs(_) => {
@@ -1476,7 +1608,7 @@ impl Whole {
     /// step, the old bytes back included (always so above [`KEEP_MAX`]): lost, its new bytes kept for the next start
     /// (`Opfs::move_into`).
     pub async fn commit(self) -> Result<(), String> {
-        let flushed = self.file.flush();
+        let flushed = self.file.flush_begun().await;
         self.file.close();
         let Some(tmp) = self.tmp.as_deref() else {
             return flushed;
@@ -1508,6 +1640,49 @@ pub struct IdbFile {
     data: RefCell<Vec<u8>>,
     /// What became of the puts the browser has answered, in order, until asked ([`SyncFile::answered`]).
     answers: Rc<RefCell<VecDeque<Result<(), String>>>>,
+    /// Its puts that wait for their turn are not begun any more ([`SyncFile::keep_off`]).
+    off: Rc<Cell<bool>>,
+}
+
+impl IdbFile {
+    fn new(db: &Idb, path: &str, data: Vec<u8>) -> IdbFile {
+        IdbFile {
+            db: db.clone(),
+            path: path.to_owned(),
+            data: RefCell::new(data),
+            answers: Rc::default(),
+            off: Rc::default(),
+        }
+    }
+
+    /// Its record as it is now, to be put.
+    fn record(&self) -> (String, Uint8Array) {
+        (self.path.clone(), Uint8Array::from(self.data.borrow().as_slice()))
+    }
+
+    /// Puts its record as it is now with `also` in one transaction, once its turn comes; `told` hears what became of it.
+    fn put_later(&self, also: &[(&str, &[u8])], told: impl FnOnce(Result<(), String>) + 'static) {
+        let mut files = vec![self.record()];
+        files.extend(also.iter().map(|(p, b)| ((*p).to_owned(), Uint8Array::from(*b))));
+        let (db, off) = (self.db.clone(), Rc::clone(&self.off));
+        self.db.ask(move |turn| {
+            if off.get() {
+                return;
+            }
+            let told = Rc::new(Cell::new(Some(told)));
+            let hears = Rc::clone(&told);
+            let tell = move |r| {
+                if let Some(told) = hears.take() {
+                    told(r);
+                }
+            };
+            if let Err(why) = db.put(turn, &files, tell)
+                && let Some(told) = told.take()
+            {
+                told(Err(why));
+            }
+        });
+    }
 }
 
 /// An open file. A clone is the same open file: closing either closes it.
@@ -1609,13 +1784,30 @@ impl SyncFile {
         match self {
             SyncFile::Opfs(f) => f.handle.flush().map_err(|e| js_err(&e)),
             SyncFile::Idb(f) => {
-                let st = Store::idb_store(&f.db, true)?;
-                let v = Uint8Array::from(f.data.borrow().as_slice());
-                st.put_with_key(&v, &JsValue::from_str(&f.path))
-                    .map(|_| ())
-                    .map_err(|e| js_err(&e))
+                f.put_later(&[], |_| ());
+                Ok(())
             }
             SyncFile::Memory { .. } => Ok(()),
+        }
+    }
+
+    /// [`SyncFile::flush`], begun by the time this returns: in IndexedDB the put has had its turn, so what another tab asks
+    /// for from then on finds it.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub async fn flush_begun(&self) -> Result<(), String> {
+        let SyncFile::Idb(f) = self else {
+            return self.flush();
+        };
+        let turn = f.db.turn().await?;
+        f.db.put(turn, &[f.record()], |_| ())
+    }
+
+    /// The file is another tab's from now on: what this one gave IndexedDB and has had no turn yet is not written.
+    pub fn keep_off(&self) {
+        if let SyncFile::Idb(f) = self {
+            f.off.set(true);
         }
     }
 
@@ -1679,70 +1871,11 @@ impl SyncFile {
     /// # Errors
     /// The storage's, for one it does not begin.
     pub fn put_with(&self, also: &[(&str, &[u8])]) -> Result<(), String> {
-        self.put_heard(also, None, None)
-    }
-
-    /// [`SyncFile::put_with`], and `kept` or `refused` (with why) called with its answer too.
-    fn put_heard(
-        &self,
-        also: &[(&str, &[u8])],
-        on_kept: Option<Function>,
-        on_refused: Option<Function>,
-    ) -> Result<(), String> {
         let SyncFile::Idb(f) = self else {
             return self.flush();
         };
-        let t =
-            f.db.db
-                .transaction_with_str_and_mode(IDB_STORE, IdbTransactionMode::Readwrite)
-                .map_err(|e| js_err(&e))?;
-        let st = t.object_store(IDB_STORE).map_err(|e| js_err(&e))?;
-        let v = Uint8Array::from(f.data.borrow().as_slice());
-        st.put_with_key(&v, &JsValue::from_str(&f.path))
-            .map_err(|e| js_err(&e))?;
-        for (path, bytes) in also {
-            st.put_with_key(&Uint8Array::from(*bytes), &JsValue::from_str(path))
-                .map_err(|e| js_err(&e))?;
-        }
-        let asked = Rc::new(Cell::new(Some(f.db.heard.asked())));
-        let answered = Rc::clone(&asked);
-        let kept = Rc::clone(&f.answers);
-        let on_complete = wasm_bindgen::closure::Closure::once_into_js(move || {
-            drop(answered.take());
-            kept.borrow_mut().push_back(Ok(()));
-            if let Some(f) = on_kept {
-                let _ = f.call0(&JsValue::NULL);
-            }
-        });
-        t.set_oncomplete(Some(on_complete.unchecked_ref()));
-        // a transaction that fails is aborted (its error first)
-        let refused = Rc::clone(&f.answers);
-        let t2 = t.clone();
-        let on_abort = wasm_bindgen::closure::Closure::once_into_js(move || {
-            drop(asked.take());
-            // the error's words, else its name (a quota's `QuotaExceededError` may come with none)
-            let why = Reflect::get(&t2, &JsValue::from_str("error"))
-                .ok()
-                .filter(|e| !e.is_null() && !e.is_undefined())
-                .map(|e| {
-                    let m = js_err(&e);
-                    if m.trim().is_empty() || m.starts_with("JsValue(") {
-                        Reflect::get(&e, &JsValue::from_str("name"))
-                            .ok()
-                            .and_then(|n| n.as_string())
-                            .unwrap_or_default()
-                    } else {
-                        m
-                    }
-                })
-                .filter(|w| !w.trim().is_empty())
-                .unwrap_or_else(|| "the browser's storage refused the write".to_owned());
-            if let Some(f) = on_refused {
-                let _ = f.call1(&JsValue::NULL, &JsValue::from_str(&why));
-            }
-            refused.borrow_mut().push_back(Err(why));
-        });
-        t.set_onabort(Some(on_abort.unchecked_ref()));
+        let answers = Rc::clone(&f.answers);
+        f.put_later(also, move |r| answers.borrow_mut().push_back(r));
         Ok(())
     }
 

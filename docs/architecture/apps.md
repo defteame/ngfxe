@@ -124,6 +124,9 @@ A storage that refuses a write of the state, or of any other file of the phone's
 once more when it takes them again. The log marks any missing lines. A failed write to a
 cache, such as the translators' store or the DSP translator profile, is recorded only in the log.
 
+The transactions of a tab's core run one after another in IndexedDB (`ngfxe_app_shell::storage::Turns`). WebKit's
+database lies still for good when a worker ends with a reading and a writing one under way (WebKit bug 324094).
+
 IndexedDB can also give no answer at all, neither a value nor an error: a page before this one can leave a transaction
 that never ends, and each later one of the tab then waits behind it. When a request has waited 15 s and none was
 answered in that time (`ngfxe_app_shell::storage::Silence`), the core posts `storage_silent`. The page then says that
