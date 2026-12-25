@@ -47,6 +47,11 @@ async function linksReach({ page, importDie, opt }) {
   const quiet = {};
   const line = () => p.eval(`document.querySelector('[data-link-line="fbus"]')?.innerText ?? null`);
   try {
+    // Chrome asks nobody here, but calls the permission "prompt": the page then takes a port that holds on for 0.3 s,
+    // as on a full PC, for a question not answered, and stops. With the permission given it goes on to the next port
+    const permission = { name: "loopback-network" };
+    const origin = await p.eval("location.origin");
+    await b.cdp.send("Browser.setPermission", { permission, setting: "granted", origin });
     await importDie(p);
     quiet.made = count();
     await configure(p);
