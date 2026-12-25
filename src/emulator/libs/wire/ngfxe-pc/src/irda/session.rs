@@ -229,7 +229,10 @@ impl Carrier for Tp<'_> {
                                     answers.extend(stream.feed(&d));
                                 }
                             }
-                            Event::Disconnected(_) => return Err(timed_out("the phone closed the OBEX connection")),
+                            Event::Disconnected(l) if *l == lsap => {
+                                return Err(timed_out("the phone closed the OBEX connection"));
+                            }
+                            // what else the phone does on the link is not this session's
                             _ => i += 1,
                         }
                     }

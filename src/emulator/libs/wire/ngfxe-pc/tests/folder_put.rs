@@ -16,13 +16,15 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use ngfxe_pc::io::{Io, Task};
-use ngfxe_pc::irda::lmp::OBEX_LSAP;
+use ngfxe_pc::irda::lmp::{IAS_LSAP, LM_CONNECT, LM_DISC, OBEX_LSAP};
 use ngfxe_pc::irda::{Error, Event, FolderPutResult, Options, Peer};
 use ngfxe_pc::job::JobError;
 use ngfxe_pc::obex::{self, ObexStream, Value};
 use ngfxe_pc::{FolderPut, Job, Outcome, Pc, Transport, Update};
 use updates::finished;
 
+/// Where a phone that looks at the PC's services asks from: the 6600's own port for it.
+const LOOKS_AT: u8 = 0x54;
 /// The Connection-Id the scripted service gives.
 const CID: u32 = 1;
 
@@ -161,22 +163,32 @@ impl Service {
 }
 
 /// The phone's side: its station answers the discovery, takes the connection and hands each OBEX packet to the
-/// service, sending back its answer, until the DISCONNECT and the PC closes the link.
-async fn phone(mut p: Peer, service: Rc<RefCell<Service>>) -> Result<(), Error> {
+/// service, sending back its answer, until the DISCONNECT and the PC closes the link. One that `looks` connects to the
+/// PC's own list of services at the first request and lets go of it at once.
+async fn phone(mut p: Peer, service: Rc<RefCell<Service>>, looks: bool) -> Result<(), Error> {
     let deadline = p.now() + Duration::from_secs(120);
     while !p.answer_discovery(deadline.saturating_sub(p.now())).await? {
         assert!(p.now() < deadline, "the PC never looked for the phone");
     }
     assert!(p.accept_connection(Duration::from_secs(60)).await?, "no SNRM");
     let mut stream = ObexStream::new();
-    let mut done = false;
+    let (mut done, mut looked) = (false, !looks);
     p.pump(
         &mut |p: &mut Peer| {
             p.lmp_take()?;
             while !p.events.is_empty() {
-                let Event::Data(OBEX_LSAP, d) = p.events.remove(0) else {
-                    continue;
+                let d = match p.events.remove(0) {
+                    Event::Data(OBEX_LSAP, d) => d,
+                    Event::Connected(LOOKS_AT) => {
+                        p.send_ctrl(IAS_LSAP, LOOKS_AT, LM_DISC, 0x01, &[]);
+                        continue;
+                    }
+                    _ => continue,
                 };
+                if !core::mem::replace(&mut looked, true) {
+                    p.new_conn(LOOKS_AT, IAS_LSAP, false);
+                    p.send_ctrl(IAS_LSAP, LOOKS_AT, LM_CONNECT, 0, &[]);
+                }
                 for pkt in stream.feed(&d) {
                     done |= pkt[0] == obex::DISCONNECT;
                     let a = service.borrow_mut().answer(&pkt);
@@ -204,6 +216,11 @@ async fn phone(mut p: Peer, service: Rc<RefCell<Service>>) -> Result<(), Error> 
 /// One simulated air between the PC's engine and the phone: bytes cross at once, and the clock steps to the earlier
 /// deadline. Returns the PC's updates.
 fn run(pc: &mut Pc, service: &Rc<RefCell<Service>>) -> Vec<Update> {
+    run_with(pc, service, false)
+}
+
+/// [`run`] with a phone that `looks` at the PC's services meanwhile.
+fn run_with(pc: &mut Pc, service: &Rc<RefCell<Service>>, looks: bool) -> Vec<Update> {
     let io = Io::new(Duration::ZERO);
     let station = Peer::new(
         io.clone(),
@@ -213,7 +230,7 @@ fn run(pc: &mut Pc, service: &Rc<RefCell<Service>>) -> Vec<Update> {
             raw: false,
         },
     );
-    let mut task = Task::new(phone(station, Rc::clone(service)));
+    let mut task = Task::new(phone(station, Rc::clone(service), looks));
     let mut ended = None;
     let mut now = Duration::ZERO;
     let mut ups = Vec::new();
@@ -263,6 +280,22 @@ fn job(path: &[&str], make: Option<&str>, objects: &[(&str, &[u8])]) -> Job {
         obex_max: 65_535,
         timeout: Duration::from_secs(30),
     })
+}
+
+/// The 6600 looks for a computer's PC Suite whenever it has a link, asks our list of services and lets go of it, all
+/// while a file is on its way \[C:run\].
+#[test]
+fn a_phone_that_looks_at_our_services_meanwhile_still_gets_its_file() {
+    let service = Rc::new(RefCell::new(Service::new()));
+    let mut pc = Pc::new(Transport::Irda, Duration::ZERO, 5);
+    let jar: Vec<u8> = (0..3000u32).map(|i| (i * 7 + i / 256) as u8).collect();
+    let id = pc
+        .push(job(&["predefjava", "predefgames"], None, &[("Game.jar", &jar)]))
+        .unwrap();
+    let ups = run_with(&mut pc, &service, true);
+    assert!(matches!(finished(&ups, id), Ok(Outcome::FolderPut(_))), "{ups:?}");
+    let at = (names(&["predefjava", "predefgames"]), "Game.jar".to_owned());
+    assert_eq!(service.borrow().files.get(&at), Some(&jar));
 }
 
 #[test]
