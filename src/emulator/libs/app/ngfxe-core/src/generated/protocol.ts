@@ -7249,6 +7249,14 @@ export const WORKLET_COUNTER = {
   trimmed: 11,
 } as const;
 
+/** The numbers a worklet put in place of another is given first, by their places (`sound_ring::carry`): where the ring it goes on from stands. */
+export const WORKLET_CARRY = {
+  goal: 0,
+  since_loud: 1,
+  calm: 2,
+  adaptive: 3,
+} as const;
+
 /** The content kinds' names (`ngfxe_app_model::content::KINDS`: `ngfxe_content::sniff`'s kinds): what a drop is routed by on both hosts. */
 export const CONTENT_EXTS: readonly string[] = [
   "jar",

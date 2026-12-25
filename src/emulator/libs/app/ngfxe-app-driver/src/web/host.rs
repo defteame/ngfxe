@@ -8,8 +8,9 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use js_sys::{Array, Function, Reflect, Uint8Array};
+use js_sys::{Array, Float64Array, Function, Reflect, Uint8Array};
 use ngfxe_app_model::content::cable::{Exchanged, Seen};
+use ngfxe_app_proto::protocol::sound_ring::carry;
 use ngfxe_app_proto::protocol::{Event, SoundAsk};
 use ngfxe_emu_proto::PcmHeader;
 use ngfxe_hostlink::web::WsEndpoint;
@@ -21,7 +22,8 @@ use super::makers::{compile_us, makings, makings_done};
 use super::run::{kick_keeper, media_type, post_download};
 use super::{Port, Shared, console_error, internet, post_on, relay};
 use crate::display::Screen;
-use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, PcIn, PcOut, Persist, Phone};
+use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, PcIn, PcOut, Persist, Phone, RingCarry};
+use crate::posted::Posted;
 use crate::refusals::{self, Refusals};
 use ngfxe_app_shell::journal::{Commit, Journal, State, With};
 use ngfxe_app_shell::web::store::{SyncFile, js_err};
@@ -85,6 +87,8 @@ pub(super) struct Services {
     pub(super) audio: Option<MessagePort>,
     /// The sink's number: one more at each port the page attaches (the driver's `Host::audio_sink`; 0 before any).
     pub(super) audio_sink: u32,
+    /// The sound posted to it last.
+    posted: Posted,
     /// The running phone's kept die and its journal, open (`library::power`'s `open_kept`).
     pub(super) keep: Option<Kept>,
     /// What the storage refuses of the running phone's other files (its log, a sound): the phone says it.
@@ -130,6 +134,7 @@ impl Services {
             perf,
             audio: None,
             audio_sink: 0,
+            posted: Posted::default(),
             keep: None,
             refusals: Refusals::default(),
             beside_lost: false,
@@ -150,6 +155,35 @@ impl Services {
                 gateway,
             ),
         }
+    }
+}
+
+impl Services {
+    /// The sound posted to the worklet: `samples`, the first of them sample `first` of the phone's stream.
+    fn post_sound(&self, first: u64, samples: &[i16]) {
+        let Some(port) = &self.audio else { return };
+        let msg = PcmHeader {
+            channels: 1,
+            rate: ngfxe_emu_session::AUDIO_RATE,
+            first,
+        }
+        .message(samples);
+        let buf = Uint8Array::from(msg.as_slice()).buffer();
+        let _ = port.post_message_with_transferable(&buf, &Array::of1(&buf));
+    }
+
+    /// The worklet put in place of another goes on from that one's ring: how it stands
+    /// (`ngfxe_app_proto::protocol::sound_ring::carry`), then the sound still to play.
+    pub(super) fn carry_on(&self, c: &RingCarry) {
+        let Some(port) = &self.audio else { return };
+        let mut v = [0.0; carry::LEN];
+        v[carry::GOAL] = c.goal as f64;
+        v[carry::SINCE_LOUD] = c.since_loud as f64;
+        v[carry::CALM] = f64::from(u8::from(c.calm));
+        v[carry::ADAPTIVE] = f64::from(u8::from(c.adaptive));
+        let _ = port.post_message(&Float64Array::from(v.as_slice()));
+        let (first, samples) = self.posted.last(c.queued);
+        self.post_sound(first, &samples);
     }
 }
 
@@ -237,15 +271,10 @@ impl Host for Services {
     }
 
     fn pcm(&mut self, first: u64, samples: &[i16]) {
-        let Some(port) = &self.audio else { return };
-        let msg = PcmHeader {
-            channels: 1,
-            rate: ngfxe_emu_session::AUDIO_RATE,
-            first,
+        if self.audio.is_some() {
+            self.post_sound(first, samples);
+            self.posted.push(first, samples);
         }
-        .message(samples);
-        let buf = Uint8Array::from(msg.as_slice()).buffer();
-        let _ = port.post_message_with_transferable(&buf, &Array::of1(&buf));
     }
 
     fn audio_key(&mut self) {

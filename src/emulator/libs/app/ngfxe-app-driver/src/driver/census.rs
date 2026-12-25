@@ -80,6 +80,21 @@ pub struct KeyStats {
     pub trims_after: u64,
 }
 
+/// The ring as an output put in place of another goes on from it (`Timeline::carry`), 16 kHz samples.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct RingCarry {
+    /// The newest samples handed out that are still to play.
+    pub queued: usize,
+    /// The fill the ring primes to: the target, or a held queue's.
+    pub goal: usize,
+    /// The input samples between the last loud one and those queued.
+    pub since_loud: u64,
+    /// The cushion let go: no sound after a silence queues until the machine stops keeping up.
+    pub calm: bool,
+    /// The queue is adaptive.
+    pub adaptive: bool,
+}
+
 /// The worklet's ring as a model, 16 kHz samples and wall microseconds.
 #[derive(Debug)]
 struct ModelRing {
@@ -108,6 +123,9 @@ struct ModelRing {
     /// Since when the machine has kept up: the first sound, a flush, the last run dry or resync's trim, a held
     /// cushion's fill out of [`STEADY_BAND_PCT`].
     steady_from: Option<u64>,
+    /// The end of the last wait the machine was behind in ([`ModelRing::late`]): nothing runs dry in one, so
+    /// `steady_from` doesn't know. Read where an output is put in place of another ([`ModelRing::carry`]), nowhere else.
+    late_at: Option<u64>,
     /// The cushion let go in a long silence ([`DRAIN_CALM_US`]): no sound after a silence queues until the machine stops
     /// keeping up.
     calm: bool,
@@ -132,6 +150,7 @@ impl Default for ModelRing {
             key_left: 0,
             onset_at: None,
             steady_from: None,
+            late_at: None,
             calm: false,
             draining: false,
         }
@@ -214,6 +233,9 @@ impl ModelRing {
             self.fill += 1.0;
         }
         if !self.primed && self.fill >= self.goal {
+            if self.late(now) {
+                self.late_at = Some(now);
+            }
             self.primed = true;
             if let Some(at) = self.dry.take() {
                 gaps.push(AudioGap {
@@ -275,6 +297,61 @@ impl ModelRing {
             }
             self.goal = keep;
         }
+    }
+
+    /// Whether the machine is behind in the wait open at `now`: a run dry isn't over, or less of a queued sound has come
+    /// in than the wait took, by more than a held cushion may lack ([`STEADY_BAND_PCT`]).
+    fn late(&self, now: u64) -> bool {
+        let lacks = self
+            .onset_at
+            .map_or(0.0, |at| now.saturating_sub(at) as f64 * 0.016 - self.fill);
+        self.dry.is_some() || lacks * 100.0 > self.goal * f64::from(100 - STEADY_BAND_PCT.0)
+    }
+
+    /// The output about to be replaced at `now` said last that it held `fill`: no cushion, where that is no more than a
+    /// ring at its target may hold. This model can't see that. A new output whose first sound came before it rendered
+    /// didn't know its queue yet and played at once, where the model has the queue filled.
+    fn held(&mut self, now: u64, fill: u32) {
+        self.drain(now);
+        if self.primed && self.goal > MODEL_TARGET && f64::from(fill) <= 2.0 * MODEL_TARGET {
+            self.goal = MODEL_TARGET;
+            self.fill = self.fill.min(MODEL_TARGET);
+        }
+    }
+
+    /// An output is put in place of another at `now`: what it goes on from, where the machine keeps up (the cushion let
+    /// go, or [`DRAIN_CALM_US`] without a run dry, a trim, a held cushion's fill out of its band or a wait it was behind
+    /// in). `None` otherwise: it starts afresh and takes the sound that goes on for one after a silence, and so does the
+    /// model.
+    fn carry(&mut self, now: u64) -> Option<RingCarry> {
+        self.drain(now);
+        if self.late(now) {
+            self.late_at = Some(now);
+        }
+        let past = |at: u64| now.saturating_sub(at) >= DRAIN_CALM_US;
+        let steady = self.steady_from.is_some_and(past) && self.late_at.is_none_or(past);
+        if !self.calm && !steady {
+            // since when the machine has kept up is the machine's, whatever plays its sound
+            let (steady_from, late_at) = (self.steady_from, self.late_at);
+            self.flush();
+            (self.steady_from, self.late_at) = (steady_from, late_at);
+            return None;
+        }
+        // no more than the goal, so the sound is no further behind the picture than it was; a cushion a little under
+        // its goal goes on as it is, one still filling goes on filling
+        let queued = self.fill.min(self.goal);
+        let goal = if self.primed {
+            queued.max(MODEL_TARGET)
+        } else {
+            self.goal
+        };
+        Some(RingCarry {
+            queued: queued as usize,
+            goal: goal as usize,
+            since_loud: self.since_loud.saturating_sub(queued as u64),
+            calm: self.calm,
+            adaptive: self.adaptive,
+        })
     }
 
     /// How far behind the machine a listener hears its sound at `now`: the fill left, while a sound plays (primed, and
@@ -382,6 +459,17 @@ impl Timeline {
     /// How far behind the picture a listener hears the sound at `now`, while one plays (the model ring's fill).
     pub(super) fn sound_lag_us(&self, now: u64) -> Option<u64> {
         self.ring.lag_us(now)
+    }
+
+    /// The output about to be replaced at `now` said last that it held `fill` (the model ring's: no cushion it doesn't).
+    pub(super) fn held(&mut self, now: u64, fill: u32) {
+        self.ring.held(now, fill);
+    }
+
+    /// An output is put in place of another at `now`: what it goes on from (the model ring's), where the machine keeps up;
+    /// `None` where it starts afresh, and the model with it.
+    pub(super) fn carry(&mut self, now: u64) -> Option<RingCarry> {
+        self.ring.carry(now)
     }
 
     /// A step's whole time (its slice and what the step did around it), and the kept state's writes within it.
@@ -741,6 +829,189 @@ mod tests {
             !k.contains(&AudioGap::MODEL_RAN_DRY) && !k.contains(&AudioGap::MODEL_TRIM),
             "a slow second ran dry or its catch-up was trimmed: {k:?}"
         );
+    }
+
+    /// An output put in place of another goes on from the ring as it stands once the machine has kept up for 10 s: a
+    /// queued sound's cushion whole, the queue as long as it was. Before that, or after a run dry, a trim or a flush, it
+    /// is given nothing and queues the sound afresh.
+    #[test]
+    fn a_new_output_goes_on_from_the_ring_only_where_the_machine_keeps_up() {
+        let mut t = Timeline::default();
+        t.queue(1_500);
+        let mut now = 0;
+        assert_eq!(t.carry(now), None, "nothing handed out yet");
+        posts(&mut t, &mut now, 20, 640, 0);
+        posts(&mut t, &mut now, 200, 640, 1_000);
+        assert_eq!(t.carry(now), None, "kept up for less than 10 s");
+        // the new output starts afresh, and the model with it: the sound that goes on queues again
+        let waits = |t: &Timeline| {
+            let gaps = t.latest().1;
+            gaps.iter().filter(|g| g.kind == AudioGap::MODEL_QUEUE_WAIT).count()
+        };
+        assert_eq!(waits(&t), 1);
+        posts(&mut t, &mut now, 60, 640, 1_000);
+        assert_eq!(waits(&t), 2);
+        let behind = t.sound_lag_us(now).expect("playing");
+        assert!(
+            (1_400_000..=1_500_000).contains(&behind),
+            "the queue's length: {behind}"
+        );
+        // ten seconds kept up by now, whatever output played
+        let c = t.carry(now).expect("kept up");
+        assert_eq!((c.calm, c.adaptive, c.since_loud), (false, false, 0));
+        assert!((22_000..=24_000).contains(&c.queued), "the cushion: {c:?}");
+        assert_eq!(c.goal, c.queued, "goes on at once");
+        assert!(
+            c.queued as u64 * 1_000 / 16 <= behind,
+            "no further behind: {c:?}, {behind}"
+        );
+        // asked for, the ring stands as it stood
+        assert_eq!(t.carry(now), Some(c));
+        // the machine a second late: a run dry
+        now += 2_000_000;
+        posts(&mut t, &mut now, 260, 640, 1_000);
+        // in step (no silence, so no queue) and kept up with again: the target's worth, still not calm
+        let c = t.carry(now).expect("kept up again");
+        assert!(c.queued <= MODEL_TARGET as usize && !c.calm, "{c:?}");
+        assert_eq!((c.goal, c.since_loud), (MODEL_TARGET as usize, 0));
+        // a run dry not ten seconds ago, then a pause: nothing
+        now += 2_000_000;
+        posts(&mut t, &mut now, 5, 640, 1_000);
+        assert_eq!(t.carry(now), None, "after a run dry");
+        posts(&mut t, &mut now, 300, 640, 1_000);
+        t.anchor();
+        assert_eq!(t.carry(now), None, "after a flush");
+    }
+
+    /// The ten seconds, a post (40 ms) to each side of them from the first sound, a microsecond from a run dry's end.
+    #[test]
+    fn a_new_output_goes_on_from_the_ring_ten_seconds_after_the_machine_last_fell_behind_not_sooner() {
+        for (posted, carried) in [(249, false), (250, true)] {
+            let mut t = Timeline::default();
+            t.queue(1_500);
+            let mut now = 0;
+            posts(&mut t, &mut now, 20, 640, 0);
+            posts(&mut t, &mut now, posted - 20, 640, 1_000);
+            assert_eq!(t.carry(now).is_some(), carried, "{now} us after the first sound");
+            // two seconds without a sound: the cushion runs dry 1.5 s into them, less what the last post had played
+            let mut t = Timeline::default();
+            t.queue(1_500);
+            now = 0;
+            posts(&mut t, &mut now, 20, 640, 0);
+            posts(&mut t, &mut now, 300, 640, 1_000);
+            now += 2_000_000;
+            posts(&mut t, &mut now, 1, 640, 1_000);
+            let dry = t.ring.steady_from.expect("it ran dry");
+            // the next post fills the ring to its target: the run dry is over, and kept up with from there
+            let over = dry + 600_000;
+            now = over + 10_000_000 - if carried { 0 } else { 1 };
+            let mut at = over;
+            while at + 40_000 <= now {
+                t.pcm(at, &[1_000; 640]);
+                at += 40_000;
+            }
+            assert_eq!(
+                (t.ring.steady_from, t.ring.late_at),
+                (Some(dry), Some(over)),
+                "no other run dry"
+            );
+            assert_eq!(t.carry(now).is_some(), carried, "{} us after a run dry", now - over);
+        }
+    }
+
+    /// Nothing runs dry while a sound waits for its queue, nor in a run dry that isn't over: there the machine is seen to
+    /// be behind by what came in.
+    #[test]
+    fn a_new_output_starts_afresh_where_the_machine_was_behind_in_a_wait_however_long() {
+        // a tenth of real time: 40 ms of sound every 400 ms, so the queue of 1.5 s takes 15 s to fill
+        let slow = |t: &mut Timeline, now: &mut u64, n: u32| {
+            for _ in 0..n {
+                *now += 400_000;
+                t.pcm(*now, &[1_000; 640]);
+            }
+        };
+        let mut t = Timeline::default();
+        t.queue(1_500);
+        let mut now = 0;
+        posts(&mut t, &mut now, 20, 640, 0);
+        slow(&mut t, &mut now, 30);
+        assert!(!t.ring.primed && now - t.ring.steady_from.expect("posted") > 10_000_000);
+        assert_eq!(t.carry(now), None, "12 s into the wait");
+        assert_eq!(t.carry(now), None, "nor for the next one, at once");
+        slow(&mut t, &mut now, 38);
+        assert!(t.ring.primed && now - t.ring.steady_from.expect("posted") > 10_000_000);
+        assert_eq!(t.carry(now), None, "the wait just over");
+        // kept up with from there
+        posts(&mut t, &mut now, 300, 640, 1_000);
+        assert!(t.carry(now).is_some());
+        // it stands still for longer than ten seconds: the run dry isn't over
+        now += 12_000_000;
+        assert_eq!(t.carry(now), None, "standing still");
+        assert_eq!(t.carry(now), None, "nor for the next one, at once");
+        // a hiccup of 300 ms in a wait is no more than a held cushion takes
+        let mut t = Timeline::default();
+        t.queue(1_500);
+        now = 0;
+        posts(&mut t, &mut now, 300, 640, 0);
+        posts(&mut t, &mut now, 10, 640, 1_000);
+        now += 300_000;
+        posts(&mut t, &mut now, 10, 640, 1_000);
+        assert!(t.carry(now).is_some(), "a hiccup in the wait");
+    }
+
+    /// A new output that played at once, its first sound there before it rendered, holds no cushion, whatever this model
+    /// says: the one after it is given none, so nothing heard before is played again. A cushion the output did hold is
+    /// handed over whole.
+    #[test]
+    fn a_new_output_is_given_no_cushion_the_one_before_did_not_hold() {
+        for (held, cushion) in [(640, false), (1_600, false), (23_000, true)] {
+            let mut t = Timeline::default();
+            t.queue(1_500);
+            let mut now = 0;
+            posts(&mut t, &mut now, 20, 640, 0);
+            posts(&mut t, &mut now, 200, 640, 1_000);
+            t.held(now, 23_000);
+            assert_eq!(t.carry(now), None, "kept up for less than 10 s");
+            posts(&mut t, &mut now, 300, 640, 1_000);
+            assert!(t.sound_lag_us(now) > Some(1_400_000), "the model has the queue filled");
+            t.held(now, held);
+            let c = t.carry(now).expect("kept up");
+            assert_eq!(c.queued > 22_000, cushion, "it held {held}: {c:?}");
+            assert_eq!(c.goal > 22_000, cushion, "it held {held}: {c:?}");
+            assert_eq!(c.since_loud, 0);
+            // and the model goes on as the new output does
+            let lag = t.sound_lag_us(now).expect("playing");
+            assert_eq!(lag > 1_400_000, cushion, "it held {held}: {lag}");
+            posts(&mut t, &mut now, 50, 640, 1_000);
+            assert_eq!(t.sound_lag_us(now) > Some(1_400_000), cushion);
+        }
+    }
+
+    /// The same in a silence with the cushion let go (the next sound plays at once), and where a queued sound is still
+    /// filling its queue: that goes on filling, never cut short.
+    #[test]
+    fn a_new_output_stays_calm_and_fills_a_queue_begun() {
+        let mut t = Timeline::default();
+        t.queue(800);
+        let mut now = 0;
+        posts(&mut t, &mut now, 20, 640, 0);
+        posts(&mut t, &mut now, 275, 640, 1_000);
+        posts(&mut t, &mut now, 50, 640, 0);
+        let c = t.carry(now).expect("calm");
+        assert!(c.calm && c.queued <= MODEL_TARGET as usize, "{c:?}");
+        assert_eq!(c.goal, MODEL_TARGET as usize);
+        assert!(
+            c.since_loud >= ONSET_QUIET && c.since_loud <= 32_000,
+            "the silence so far: {c:?}"
+        );
+        // 12 s of silence, then 400 ms of a sound that queues 800 ms
+        let mut t = Timeline::default();
+        t.queue(800);
+        now = 0;
+        posts(&mut t, &mut now, 300, 640, 0);
+        posts(&mut t, &mut now, 10, 640, 1_000);
+        let c = t.carry(now).expect("kept up");
+        assert_eq!((c.queued, c.goal, c.calm), (6_400, 12_800, false));
     }
 
     /// Adaptive: in step with the picture from the start (a sound after a silence plays at once, the pacer owes nothing);

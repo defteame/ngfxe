@@ -12,7 +12,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CAPACITY, IN_RATE, TARGET } from "../src/audio-ring.ts";
-import { WORKLET_COUNTER, WORKLET_REPORT } from "../src/generated/protocol.ts";
+import { WORKLET_CARRY, WORKLET_COUNTER, WORKLET_REPORT } from "../src/generated/protocol.ts";
 import { AHEAD, PAGE_PORT } from "../src/motor.ts";
 
 const RATE = 48_000;
@@ -715,6 +715,91 @@ describe("an adaptive queue", () => {
     const s2 = seen();
     live(p, render, 16_000 * 2, 8000, s2);
     expect(s2.sound - at2).toBeGreaterThan(1.4 * RATE);
+  });
+});
+
+describe("an output put in place of another", () => {
+  /** Where the ring it goes on from stands, as the core says it, then the sound still to play. */
+  const carry = (p: Processor, queued: number, goal: number, sinceLoud = 0, calm = false) => {
+    const v = new Float64Array(Object.keys(WORKLET_CARRY).length);
+    v[WORKLET_CARRY.goal] = goal;
+    v[WORKLET_CARRY.since_loud] = sinceLoud;
+    v[WORKLET_CARRY.calm] = calm ? 1 : 0;
+    send(p, v);
+    pcm(p, queued, sinceLoud > 0 ? 0 : 8000);
+  };
+  /** From a sound's sending to its hearing, output samples: a louder one, over what played so far. */
+  const behind = (p: Processor, render: () => Motor) => {
+    const at = now();
+    const s = seen(0.4);
+    live(p, render, 2 * IN_RATE, 16_000, s);
+    expect(s.sound).toBeGreaterThan(at);
+    return s.sound - at;
+  };
+  const QUEUE = 1.5 * IN_RATE;
+
+  for (const [name, made] of [
+    ["one that renders already", sink],
+    ["one not rendering yet", unstarted],
+  ] as const) {
+    it(`${name}: goes on at once where the sound was in step, a sound after a silence queued as before`, () => {
+      const { p, render } = made(1.5);
+      carry(p, TARGET, TARGET);
+      const s = seen();
+      watch(render, 2, s);
+      expect(s.sound).toBeGreaterThanOrEqual(0);
+      expect(behind(p, render)).toBeLessThan(3 * TARGET * 1.2);
+      live(p, render, 6000, 0, seen());
+      const at = now();
+      const s2 = seen();
+      live(p, render, 2 * IN_RATE, 8000, s2);
+      expect(s2.sound - at).toBeGreaterThan(1.4 * RATE);
+    });
+
+    it(`${name}: goes on at once with the cushion of a queued sound, as far behind its sending as it was`, () => {
+      const { p, render } = made(1.5);
+      carry(p, QUEUE, QUEUE);
+      const s = seen();
+      watch(render, 2, s);
+      expect(s.sound).toBeGreaterThanOrEqual(0);
+      near(behind(p, render), 1.5 * RATE);
+      expect(runsAndTrims(p)).toEqual([0, 0]);
+    });
+
+    it(`${name}: plays the next sound at once where the cushion was let go`, () => {
+      const { p, render } = made(1.5);
+      carry(p, TARGET, TARGET, 20_000, true);
+      live(p, render, 6000, 0, seen());
+      expect(behind(p, render)).toBeLessThan(3 * TARGET * 1.2);
+    });
+  }
+
+  it("goes on filling a queue begun, no shorter than it was chosen", () => {
+    const { p, render } = sink(1.5);
+    carry(p, 0.5 * IN_RATE, QUEUE);
+    const at = now();
+    const s = seen();
+    live(p, render, 2 * IN_RATE, 8000, s);
+    // the other second, to a message (8 ms)
+    expect(s.sound - at).toBeGreaterThan(0.99 * RATE);
+    expect(s.sound - at).toBeLessThan(1.02 * RATE);
+  });
+
+  it("keeps the newest of the sound where it starts late: no further behind", () => {
+    const { p, render } = unstarted(1.5);
+    carry(p, QUEUE, QUEUE);
+    for (let t = 0; t < 1000; t += 8) {
+      pcm(p, 128);
+      wall += 8;
+    }
+    const late = behind(p, render);
+    expect(late).toBeGreaterThan(1.47 * RATE);
+    expect(late).toBeLessThan(1.52 * RATE);
+  });
+
+  it("queues the sound as after a silence where the core says nothing", () => {
+    const { p, render } = sink(1.5);
+    expect(behind(p, render)).toBeGreaterThan(1.4 * RATE);
   });
 });
 

@@ -214,7 +214,7 @@ pub fn protocol_ts() -> String {
         crate::protocol::envelope::LAYER_REQS
     ));
     {
-        use crate::protocol::sound_ring::{self, report};
+        use crate::protocol::sound_ring::{self, carry, report};
         out.push_str(&format!(
             "\n/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate \
              (Hz), the fill it aims at (ms), a sample under `quiet` (of 32,768) is silence, the silence before a loud \
@@ -258,6 +258,16 @@ pub fn protocol_ts() -> String {
                 ("counters_len", report::LEN as u64),
             ]),
             object(&WORKLET_COUNTERS.map(|(name, place)| (name, place as u64)))
+        ));
+        out.push_str(&format!(
+            "\n/** The numbers a worklet put in place of another is given first, by their places (`sound_ring::carry`): \
+             where the ring it goes on from stands. */\nexport const WORKLET_CARRY = {} as const;\n",
+            object(&[
+                ("goal", carry::GOAL as u64),
+                ("since_loud", carry::SINCE_LOUD as u64),
+                ("calm", carry::CALM as u64),
+                ("adaptive", carry::ADAPTIVE as u64),
+            ])
         ));
     }
     {
@@ -1005,6 +1015,7 @@ mod tests {
             "  model_key_at_once: 16,",
             "export const WORKLET_REPORT = {",
             "export const WORKLET_COUNTER = {",
+            "export const WORKLET_CARRY = {",
             "export const AUDIO_QUEUES = [0, 400, 800, 1500, 2000] as const;",
         ] {
             assert!(ts.contains(want), "{want} missing");

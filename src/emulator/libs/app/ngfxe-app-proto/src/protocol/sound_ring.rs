@@ -8,7 +8,8 @@
 //! them. What a listener hears of the ring is an [`AudioGap`](super::AudioGap) of a kind (`GAP_KINDS`).
 //!
 //! The worklet reports to the web core on its port ([`report`]) at the places written here (`WORKLET_REPORT`,
-//! `WORKLET_COUNTER`).
+//! `WORKLET_COUNTER`), and the core tells one put in place of another where its ring stands ([`carry`],
+//! `WORKLET_CARRY`).
 
 /// The phone's mixer rate, the ring's input, Hz.
 pub const RATE: u32 = 16_000;
@@ -87,4 +88,20 @@ pub mod report {
     pub const TRIMMED: usize = 11;
     /// A counters report's numbers, its kind among them.
     pub const LEN: usize = 12;
+}
+
+pub mod carry {
+    //! The ring of an output put in place of another while the machine keeps up, as the core gives it to the new
+    //! worklet before anything else: a `Float64Array`, each number at its place below, then the sound still to play.
+
+    /// The fill the ring primes to, 16 kHz samples.
+    pub const GOAL: usize = 0;
+    /// The input samples between the last loud one and the sound that follows.
+    pub const SINCE_LOUD: usize = 1;
+    /// 1: the cushion let go, so no sound after a silence queues until the machine stops keeping up.
+    pub const CALM: usize = 2;
+    /// 1: the queue is adaptive.
+    pub const ADAPTIVE: usize = 3;
+    /// The numbers in all.
+    pub const LEN: usize = 4;
 }

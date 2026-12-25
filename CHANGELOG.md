@@ -40,6 +40,9 @@ ngfxe builds its flash image from Nokia's package.
   didn't.
 - A phone made from your own firmware file: a snapshot taken the first time it ran still starts after the phone has run
   again.
+- After a page was in the background, the browser sometimes needs a new output for the sound. The phone's sound now goes
+  on at once there if the emulator kept up for the last ten seconds. Before, it stopped for as long as *Sound buffer*
+  says, 1.5 seconds unless changed, and then played that much behind the picture.
 
 ### Project
 

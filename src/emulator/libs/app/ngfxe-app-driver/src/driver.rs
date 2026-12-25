@@ -58,7 +58,7 @@
 
 mod card;
 mod census;
-pub use census::KeyStats;
+pub use census::{KeyStats, RingCarry};
 mod events;
 mod files;
 mod frame;
@@ -657,6 +657,22 @@ impl<E: Opens> Phone<E> {
     /// fill, the queue's length after a queued sound's start until a key or a run dry); `None` in a silence.
     pub fn sound_lag_us<H: Host>(&self, h: &H) -> Option<u64> {
         self.tl.sound_lag_us(h.wall_us())
+    }
+
+    /// The host puts another output in place of the present one now: what the new one goes on from, the ring as it
+    /// stands, its `queued` samples the last of those posted ([`Host::pcm`]). `None` where it starts afresh, the sound
+    /// queued as after a silence: the machine hasn't kept up (the cushion is needed whole), or no sound is posted.
+    /// `held`: the fill the present one said last ([`AudioStats::fill`](ngfxe_app_proto::protocol::AudioStats); 0 where it
+    /// never did), so that no cushion is handed over that it didn't hold.
+    pub fn sound_carry<H: Host>(&mut self, h: &H, held: u32) -> Option<RingCarry> {
+        if !self.sound || self.fast {
+            return None;
+        }
+        self.tl.held(h.wall_us(), held);
+        let mut c = self.tl.carry(h.wall_us())?;
+        // a chunk's rest is posted later, after them
+        c.queued = c.queued.saturating_sub(self.pcm_out.len());
+        Some(c)
     }
 
     /// Whether the firmware trace transport's message-port traffic ([`TRACE_PORTS`]) goes into the log and to the page:

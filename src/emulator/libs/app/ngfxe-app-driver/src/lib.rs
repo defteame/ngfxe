@@ -37,6 +37,9 @@ pub mod kept;
 // the note for a file picked for the camera or the microphone: both hosts' words, built natively for its tests too
 #[cfg(any(target_arch = "wasm32", feature = "native", test))]
 mod picked;
+// the sound the web core posted last: the web core's alone, built natively for its tests
+#[cfg(any(target_arch = "wasm32", test))]
+mod posted;
 pub mod probe;
 #[cfg(any(target_arch = "wasm32", feature = "native", test))]
 mod refusals;

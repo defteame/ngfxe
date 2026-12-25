@@ -93,7 +93,10 @@ fn on_worklet(w: &Shared, data: &JsValue) {
     }
 }
 
-/// Takes the worklet's port (the typed protocol's `audio`, or its `hello`).
+/// Takes the worklet's port (the typed protocol's `audio`, or its `hello`). One that comes in place of another (the
+/// page made its context again: the old one stood still, or its device went) goes on from that one's ring where the
+/// machine keeps up ([`Phone::sound_carry`](crate::driver::Phone::sound_carry)), so the sound is heard at once, no
+/// further behind the picture than before; otherwise it queues the sound as after a silence.
 pub(super) fn take_audio_port(w: &Shared, port: MessagePort) {
     let w2 = Rc::clone(w);
     let on_stats: Function =
@@ -102,9 +105,20 @@ pub(super) fn take_audio_port(w: &Shared, port: MessagePort) {
             .unchecked_into();
     port.set_onmessage(Some(&on_stats));
     let mut wb = w.borrow_mut();
-    wb.services.audio = Some(port);
+    let core = &mut *wb;
+    let services = &mut core.services;
+    let carry = match core.phone.as_mut() {
+        Some(p) if services.audio.is_some() => p.sound_carry(services, core.worklet.fill),
+        _ => None,
+    };
+    // the new one's own, until it says
+    core.worklet.fill = carry.map_or(0, |c| c.queued as u32);
+    services.audio = Some(port);
     // a sink of its own: the motor's state said to it afresh (the driver's `vibra`)
-    wb.services.audio_sink = wb.services.audio_sink.wrapping_add(1).max(1);
+    services.audio_sink = services.audio_sink.wrapping_add(1).max(1);
+    if let Some(c) = carry {
+        services.carry_on(&c);
+    }
 }
 
 /// The live camera the page attached or detached (the protocol's `live_camera`): kept for later phones and given to the

@@ -37,6 +37,11 @@
 // samples flushed. Adaptive (the node's `adaptive` parameter): calm from the start and after a pause or a restore, so
 // the sound plays at once, in step, until the first run dry, trim or stall arms the queue (that gap is heard once).
 //
+// A node put in place of another (the page made its context again: the old one stood still, or its device went) goes on
+// from that one's ring where the machine keeps up: the core's first message says how it stands (`WORKLET_CARRY`), its
+// next brings the sound still to play, so the sound is heard at once, with the cushion it had and no further behind the
+// picture. Where the machine hasn't kept up the core says nothing: the sound queues as after a silence.
+//
 // A "vibra-on" counts as a loud sample (`loud`). After 300 ms of silence it is the onset and queues like sound, so the
 // sound after it keeps the machine's spacing however late it reaches the sink. Otherwise it restarts the 300 ms quiet
 // count, so no later onset leaves it behind. A start with no sound after it waits the queue too.
@@ -48,7 +53,7 @@
 // gave the motor's model), and each heard state goes to the page's own port.
 
 import { AUDIO_QUEUE_MAX_MS, CAPACITY, IN_RATE, TARGET } from "./audio-ring.ts";
-import { GAP_KINDS, SOUND_RING, WORKLET_COUNTER, WORKLET_REPORT } from "./generated/protocol.ts";
+import { GAP_KINDS, SOUND_RING, WORKLET_CARRY, WORKLET_COUNTER, WORKLET_REPORT } from "./generated/protocol.ts";
 import { AHEAD, isPagePort, Motor, motorModelOf, vibraCode, VibraMarks, vibraOf, type VibraState } from "./motor.ts";
 import { PCM_HEADER } from "./pcm.ts";
 
@@ -172,12 +177,23 @@ class NgfxePcm extends AudioWorkletProcessor {
         this.marks.place(vibra);
         if (vibra === true) this.loud();
         this.take(this.marks.pass(), 0);
+      } else if (event.data instanceof Float64Array) {
+        this.carry(event.data);
       } else if (event.ports.length > 0) {
         this.takePort(event.data, event.ports);
       } else {
         this.push(event.data);
       }
     };
+  }
+
+  // The ring this node goes on from, one that kept up (module head); the sound still to play comes next.
+  private carry(ring: Float64Array): void {
+    this.goal = Math.min(CAPACITY, Math.max(TARGET, ring[WORKLET_CARRY.goal] ?? 0));
+    this.sinceLoud = ring[WORKLET_CARRY.since_loud] ?? 0;
+    this.calm = ring[WORKLET_CARRY.calm] === 1;
+    this.adaptive = ring[WORKLET_CARRY.adaptive] === 1;
+    this.steadyFrom = Date.now() - DRAIN_CALM_MS;
   }
 
   // The page's own port: the first the page's message carries (module head); a later one, or one that comes otherwise,
@@ -320,7 +336,8 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.keyLeft = Math.max(0, this.keyLeft - samples.length);
     this.received += samples.length;
     if (this.lastRender === 0) {
-      this.keepNewest(TARGET, false); // not rendering yet (suspended until a click): only the newest samples
+      // not rendering yet (suspended until a click): only the newest samples, the target's worth or a carried ring's goal
+      this.keepNewest(this.goal, false);
     }
   }
 
