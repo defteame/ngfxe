@@ -11,10 +11,10 @@
 //!   ([`Next::Sleep`]); commands are taken between slices. Behind real time a turn of the loop runs slices back to back
 //!   for a while before it yields ([`Phone::may_run_on`], [`Phone::turn_us`]).
 //! - Pacing by the `Pacer`: the window rule (2 ms ahead at most, re-anchored 250 ms behind, or the sound queue's length
-//!   behind where there is one: a debt paid back with no sleep; speed over a second; full speed never sleeps) and a
-//!   connected link's rule (1 ms slices, 4 ms ahead at most), on the worker's
-//!   `performance.now()` ([`Host::wall_us`]). The key translator (`ngfxe_app_model::input`) ticks with machine time
-//!   after every slice.
+//!   behind where there is one: a debt paid back with no sleep, while a sound plays only as far as its ring has room;
+//!   speed over a second; full speed never sleeps) and a connected link's rule (1 ms slices, 4 ms ahead at most), on
+//!   the worker's `performance.now()` ([`Host::wall_us`]). The key translator (`ngfxe_app_model::input`) ticks with
+//!   machine time after every slice.
 //! - Output: frames go to the display when the picture changed, at most at a display's rate ([`Host::frame`],
 //!   [`FRAME_EVERY_US`]); sound to the audio worklet's port ([`Host::pcm`]), flushed on a pause and a restore; status
 //!   four times a second or on a change; the lights' report while they change, at most every 20 ms (`lights`); the
@@ -619,8 +619,9 @@ impl<E: Opens> Phone<E> {
     }
 
     /// The sound's queue the page or the launcher chose, milliseconds: the model ring's, beside the host output's own,
-    /// and the window pacer's debt ([`Pacer::set_debt`]): a lag up to the queue's length is paid back, never given up,
-    /// as the queue holds what the person chose to wait (off: given up as ever, 250 ms behind).
+    /// and the window pacer's debt ([`Pacer::set_debt`]): a lag up to the queue's length is paid back, as the queue
+    /// holds what the person chose to wait (off: given up as ever, 250 ms behind); while a sound plays, only as far as
+    /// the ring has room for it.
     pub fn audio_queue(&mut self, ms: u32) {
         self.tl.queue(ms);
         self.pacer.set_debt(self.tl.debt_us());
@@ -1291,6 +1292,10 @@ impl<E: Opens> Phone<E> {
             self.tl.pcm(t, &self.pcm);
             // the window pacer's debt as the ring stands: armed or calm (`audio_adaptive`)
             self.pacer.set_debt(self.tl.debt_us());
+            // and while a sound plays, the time lost that its ring has no room for is not made up
+            if let Some(most) = self.tl.room_us() {
+                self.pacer.give_up(guest_us, t, most);
+            }
         }
         // LLE mode: each sound kept whole, in machine time (none in a build without LLE mode)
         if dsp::AVAILABLE {

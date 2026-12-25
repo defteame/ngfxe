@@ -19,7 +19,8 @@
 //! A debt ([`Pacer::set_debt`]: the window's, its sound queue's length) moves the window's re-anchoring out to the
 //! debt: a phone behind by less runs on without sleeping until guest time is back on the anchor's line, so a busy
 //! stretch's lag is paid back rather than given up, and the sound queue it drained fills back to its usual level, never
-//! past it (guest time never passes the line by more than the slack).
+//! past it (guest time never passes the line by more than the slack). What the queue has no room for is given up
+//! ([`Pacer::give_up`]).
 //!
 //! Each sleeps the whole lead off (`guest − wall`). The speed (guest time over wall time, in percent) is measured
 //! over periods of at least one second of wall time (the window's status line). While a host-link client is connected
@@ -97,6 +98,20 @@ impl Pacer {
     /// adds latency the person did not choose; 0, the rule as it is).
     pub fn set_debt(&mut self, us: u64) {
         self.debt_us = us;
+    }
+
+    /// Guest time at tick `tick` is no more than `most_us` behind wall time `wall_us` from here on: a lag beyond it is
+    /// given up at once, however it came about (the window's while a sound plays: what its ring has room for); a
+    /// smaller one stays. Not among the [`Pacer::reanchors`]: a phone below real time gives a little up after every
+    /// slice.
+    pub fn give_up(&mut self, tick: u64, wall_us: u64, most_us: u64) {
+        let lag = self
+            .lag_us(tick, wall_us)
+            .and_then(|lag| u64::try_from(lag).ok())
+            .unwrap_or(0);
+        if lag > most_us {
+            self.wall0 = self.wall0.saturating_add(lag - most_us);
+        }
     }
 
     /// Guest time follows the wall from here: guest tick `tick` is wall time `wall_us` (a host link's at a new client;
@@ -253,6 +268,27 @@ mod tests {
         assert_eq!(p.pace(2_000, 1_000_000), None, "a second behind: anchored again");
         assert_eq!(p.reanchors(), 1);
         assert_eq!(p.lag_us(2_000, 1_000_000), Some(0));
+    }
+
+    /// A lag beyond what is left to it is given up at once; one within it stays and is made up.
+    #[test]
+    fn a_lag_beyond_the_most_is_given_up_and_a_smaller_one_stays() {
+        let mut p = Pacer::new(PaceRule::WINDOW, HZ);
+        p.give_up(0, 1_000_000, 0);
+        assert_eq!((p.lag_us(0, 0), p.reanchors()), (None, 0), "not pacing");
+        p.anchor(0, 0);
+        p.give_up(100_000, 200_000, 100_000);
+        assert_eq!(
+            (p.lag_us(100_000, 200_000), p.reanchors()),
+            (Some(100_000), 0),
+            "as it was"
+        );
+        p.give_up(100_000, 200_000, 30_000);
+        assert_eq!((p.lag_us(100_000, 200_000), p.reanchors()), (Some(30_000), 0));
+        assert_eq!(p.pace(120_000, 200_000), None, "the rest is made up without a sleep");
+        assert_eq!(p.pace(134_000, 200_000), Some(4_000), "then the lead is slept");
+        p.give_up(134_000, 200_000, 0);
+        assert_eq!((p.lag_us(134_000, 200_000), p.reanchors()), (Some(-4_000), 0), "ahead");
     }
 
     #[test]

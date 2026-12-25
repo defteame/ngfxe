@@ -29,6 +29,8 @@ ngfxe builds its flash image from Nokia's package.
 - *Start again* works after the emulator has failed; the page no longer has to be loaded anew.
 - The operator's internet and multimedia settings arrive once, when a phone first starts, and no longer at every start.
   *Send all settings* in the *Phone* menu sends them again.
+- If the phone had fallen behind real time before a sound began, the sound was heard up to 1.5 seconds later than *Sound
+  buffer* says. It now keeps to it.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.

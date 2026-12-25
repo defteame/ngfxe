@@ -159,6 +159,9 @@ impl Default for ModelRing {
 
 /// The model's target fill, 16 kHz samples: the ring's ([`TARGET_MS`], 800 samples).
 const MODEL_TARGET: f64 = (RATE * TARGET_MS / 1_000) as f64;
+/// The fill lost time is made up to with no cushion held, 16 kHz samples: 87.5 ms, under the 100 ms a ring at its
+/// target is trimmed at, by a chunk of sound and a little more, so nothing made up is thrown away.
+const MADE_UP_TO: f64 = MODEL_TARGET * 1.75;
 
 impl ModelRing {
     /// The fill drained to `now` at 16 kHz while primed; a run dry where it ran out (the cushion spent: primed again at
@@ -364,6 +367,19 @@ impl ModelRing {
         Some(((self.fill - spent).max(0.0) / 0.016) as u64)
     }
 
+    /// How far behind the machine may stay while the ring plays, microseconds: what the ring lacks to its goal, and to
+    /// [`MADE_UP_TO`] at least, for it has room for no more sound than that. The time lost before the sound began, or
+    /// in a run dry, was heard as silence already: made up after it, its sound would play that much further behind the
+    /// picture, or be trimmed. `None`: no such bound, where the ring is not primed (what comes fills it) or hears a
+    /// silence with no cushion held.
+    fn room_us(&self) -> Option<u64> {
+        let held = self.goal > MODEL_TARGET;
+        if !self.primed || (!held && self.since_loud >= ONSET_QUIET) {
+            return None;
+        }
+        Some(((self.goal.max(MADE_UP_TO) - self.fill).max(0.0) / 0.016) as u64)
+    }
+
     /// A pause, a restore, the end of full speed: emptied, nothing a gap until primed again (the queue kept).
     fn flush(&mut self) {
         *self = ModelRing {
@@ -444,6 +460,12 @@ impl Timeline {
         } else {
             (self.ring.queue * 62.5) as u64
         }
+    }
+
+    /// How far behind the machine may stay now, microseconds: while a sound plays, what the ring has room for; `None`
+    /// otherwise ([`Timeline::debt_us`] alone bounds it).
+    pub(super) fn room_us(&self) -> Option<u64> {
+        self.ring.room_us()
     }
 
     /// The keys seen so far ([`KeyStats`]).
@@ -1012,6 +1034,127 @@ mod tests {
         posts(&mut t, &mut now, 10, 640, 1_000);
         let c = t.carry(now).expect("kept up");
         assert_eq!((c.queued, c.goal, c.calm), (6_400, 12_800, false));
+    }
+
+    /// A machine and its pacer as the driver runs them, `us` of guest time a slice, its sound posted after each: it
+    /// takes 2.5 times as long as real time in `slow` (guest time), two thirds of it elsewhere; loud in `loud`; a key
+    /// at `key`. The gaps heard after the first second, and the time not made up by the end, microseconds.
+    fn runs(
+        us: u64,
+        queue: u32,
+        slow: std::ops::Range<u64>,
+        loud: std::ops::Range<u64>,
+        key: Option<u64>,
+    ) -> (Vec<AudioGap>, u64) {
+        use ngfxe_host::pace::{PaceRule, Pacer};
+        let (mut t, mut p) = (Timeline::default(), Pacer::new(PaceRule::WINDOW, 1_000_000));
+        t.queue(queue);
+        p.anchor(0, 0);
+        let (mut guest, mut now, mut key) = (0, 0, key);
+        let mut gaps = Vec::new();
+        while guest < slow.end + 10_000_000 {
+            now += if slow.contains(&guest) { us * 5 / 2 } else { us * 2 / 3 };
+            let v = if loud.contains(&guest) { 1_000 } else { 0 };
+            guest += us;
+            t.pcm(now, &vec![v; usize::try_from(us * 16 / 1_000).unwrap()]);
+            p.set_debt(t.debt_us());
+            if let Some(most) = t.room_us() {
+                p.give_up(guest, now, most);
+            }
+            if key.take_if(|at| guest >= *at).is_some() {
+                t.key(now);
+            }
+            now += p.pace(guest, now).unwrap_or(0);
+            gaps.extend(t.gaps.drain(..).filter(|g| g.t >= 1_000_000));
+        }
+        (gaps, now.saturating_sub(guest))
+    }
+
+    /// The slices the tests run in, guest microseconds: a link's, a paced one, a full-speed one.
+    const SLICES: [u64; 3] = [1_000, 4_000, 40_000];
+
+    /// The time lost before a sound plays is not made up under it: a key then skips no more than the queue's length,
+    /// and nothing of the sound is trimmed, whether the time went in long slices or in short ones.
+    #[test]
+    fn a_sound_that_begins_behind_real_time_is_no_further_behind_than_its_queue() {
+        for (queue, slow) in [
+            (1_500, 600_000),
+            (1_500, 900_000),
+            (1_500, 1_500_000),
+            (400, 200_000),
+            (400, 600_000),
+        ] {
+            for us in SLICES {
+                let end = 1_000_000 + slow;
+                let (gaps, _) = runs(
+                    us,
+                    queue,
+                    1_000_000..end,
+                    end - 100_000..u64::MAX,
+                    Some(end + 6_000_000),
+                );
+                let trims: Vec<u32> = gaps
+                    .iter()
+                    .filter(|g| g.kind == AudioGap::MODEL_TRIM)
+                    .map(|g| g.len / 1_000)
+                    .collect();
+                let what = format!("{trims:?} ({queue} ms queued, {slow} us slow, slices of {us} us)");
+                assert_eq!(trims.len(), 1, "the key's own skip alone: {what}");
+                // the queue less the target, a slice and the pacer's slack
+                let most = queue - TARGET_MS + u32::try_from(us / 1_000).unwrap() + 2;
+                assert!(trims[0] <= most, "over {most} ms: {what}");
+            }
+        }
+    }
+
+    /// A slow stretch under a queued sound is made up whole, as before: the cushion fills back to its level, and
+    /// nothing is heard of it.
+    #[test]
+    fn a_slow_stretch_under_a_queued_sound_is_made_up_whole() {
+        for us in SLICES {
+            // 0.8 s at 0.4 of real time: 1.2 s behind by its end; the sound's own queue began before the first second
+            let (gaps, lost) = runs(us, 1_500, 5_000_000..5_800_000, 500_000..u64::MAX, None);
+            assert!(gaps.is_empty(), "{gaps:?}, slices of {us} us");
+            // the cushion's own slice over its goal apart
+            assert!(lost <= us, "{lost} us not made up, slices of {us} us");
+        }
+    }
+
+    /// A slow stretch in a silence with no sound queued is made up whole, as before.
+    #[test]
+    fn a_slow_stretch_in_a_silence_is_made_up_whole() {
+        for us in SLICES {
+            let (_, lost) = runs(us, 1_500, 5_000_000..5_800_000, 0..0, None);
+            assert!(lost <= 2_000, "{lost} us not made up, slices of {us} us");
+        }
+    }
+
+    /// How far behind the machine may stay: no bound before a sound plays or in a silence with no cushion held; what
+    /// the ring lacks to its goal while one plays, through its rests too while a cushion is held; little after a key,
+    /// whose cut leaves the target.
+    #[test]
+    fn a_playing_ring_has_room_for_what_it_lacks_and_no_more() {
+        let room = |t: &Timeline| t.room_us().map(|us| us / 1_000);
+        let mut t = Timeline::default();
+        t.queue(800);
+        let mut now = 0;
+        assert_eq!(room(&t), None, "nothing handed out yet");
+        posts(&mut t, &mut now, 20, 640, 0);
+        assert_eq!(room(&t), None, "a silence, no cushion held");
+        posts(&mut t, &mut now, 19, 640, 1_000);
+        assert_eq!(room(&t), None, "a queue still filling");
+        posts(&mut t, &mut now, 10, 640, 1_000);
+        assert_eq!(room(&t), Some(0), "the cushion whole");
+        // half a second at half speed
+        posts(&mut t, &mut now, 12, 320, 1_000);
+        assert_eq!(room(&t), Some(240), "what the ring gave");
+        posts(&mut t, &mut now, 10, 320, 0);
+        assert_eq!(room(&t), Some(440), "a rest inside the sound");
+        t.key(now);
+        posts(&mut t, &mut now, 1, 640, 1_000);
+        assert_eq!(room(&t), Some(0), "after a key: 50 ms left, and 40 ms made");
+        posts(&mut t, &mut now, 8, 640, 0);
+        assert_eq!(room(&t), None, "a silence again");
     }
 
     /// Adaptive: in step with the picture from the start (a sound after a silence plays at once, the pacer owes nothing);

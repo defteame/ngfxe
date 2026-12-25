@@ -278,6 +278,51 @@ fn the_app_s_work_between_slices_leaves_the_machine_as_a_bare_session_runs_it() 
     assert_eq!(racing.of(heard), alone.of(heard), "the driver's work moved the machine");
 }
 
+/// A phone that falls behind before its tune begins doesn't make the lost time up under it: the tune, queued as a sound
+/// after a silence is, is heard no further behind the picture than the queue's length, as where the phone kept up.
+#[test]
+fn time_lost_before_a_sound_is_not_made_up_under_it() {
+    const QUEUE_US: u64 = 400_000;
+    let Some((path, bytes)) = die() else {
+        return;
+    };
+    // when the tune begins, and how far behind the picture it is heard at most: a machine faster than real time (a 4 ms
+    // slice in about 2.5 ms), the clock ahead by 350 ms once at `stall` of the phone's time
+    let played = |stall: Option<u64>| {
+        let mut h = Clock::new(200);
+        let dir = TempDir::new("app-late-sound").unwrap();
+        let launch = launch_for(&path, &bytes, dir.path(), None);
+        let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, &mut h).unwrap());
+        p.audio_queue(400);
+        let (mut stall, mut begins, mut behind) = (stall, None, 0);
+        while p.session().status().guest_us < 4_000_000 {
+            let guest = p.session().status().guest_us;
+            if stall.take_if(|at| guest >= *at).is_some() {
+                h.now.set(h.now.get() + 350_000);
+            }
+            if let Next::Sleep(us) = p.step(&mut h) {
+                h.now.set(h.now.get() + us);
+            }
+            if begins.is_none() && h.pcm.iter().any(|v| v.unsigned_abs() >= 256) {
+                begins = Some(guest);
+            }
+            behind = behind.max(p.sound_lag_us(&h).unwrap_or(0));
+        }
+        (begins.expect("the tune"), behind)
+    };
+    let (begins, kept_up) = played(None);
+    assert!(
+        (QUEUE_US - 30_000..=QUEUE_US + 40_000).contains(&kept_up),
+        "the tune queued: {kept_up} us behind"
+    );
+    let (_, late) = played(Some(begins - 100_000));
+    eprintln!("the tune begins at {begins} us; heard {kept_up} us behind the picture, {late} us after a stall");
+    assert!(
+        late <= QUEUE_US + 40_000,
+        "the lost time made up under the tune: {late} us behind"
+    );
+}
+
 /// A computer without a sound output: the phone runs on, every status says why it is not heard, and the phone's log has
 /// one line when the output went and one when it was back.
 #[test]
