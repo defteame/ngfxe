@@ -9,6 +9,7 @@ drops onto the phone), `ngfxe-fw-vfs` (the tools' output paths) and `ngfxe-ipnet
 - `kind`: a file's kind from its bytes. A store's type id, or the name's extension, speaks only where the bytes cannot.
 - `header`: picture and MIDI headers, read with every offset bounded; ringing-tone and AMR marks.
 - `manifest`: a JAR's manifest and a JAD.
+- `symbian`: a Symbian app's name, by its installation file (`.sis`).
 - `whole`: whether a file reaches the end its format declares.
 - `names`: names that are safe on every computer, for saved files, folders and archives, and names as they are shown.
 - `limits`: what a preview's decoder may spend on one file.

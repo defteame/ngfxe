@@ -11,9 +11,9 @@ use ngfxe_content::midlet::{Suite, SuiteError};
 use ngfxe_content::plan::{FsRef, ObexTarget};
 use ngfxe_content::zip::{JAR, Zip, ZipError};
 use ngfxe_content::{
-    Content, InstallPlan, Item, Kind, Options, PcOp, gather, no_route, plan, plan_all, routes_for, sniff,
+    Content, InstallPlan, Item, Kind, Options, PcOp, gather, no_route, plan, plan_all, plan_route, routes_for, sniff,
 };
-use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Transport};
+use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Route, Transport};
 use ngfxe_phonet::fs::fs_crc16;
 
 const FBUS: &[Transport] = &[Transport::Fbus];
@@ -66,6 +66,7 @@ fn kinds_come_from_the_bytes() {
         (synth::vcalendar("x"), "c.ics", Kind::VCalendar),
         (vec![0x02, 0x4A, 0x3A, 0x51, 0, 0], "t", Kind::NokiaTone),
         (b"#!AMR\n\x3c\0".to_vec(), "r.mid", Kind::Amr),
+        (synth::sis("A"), "a.jar", Kind::Sis),
         (b"hello".to_vec(), "x.jar", Kind::Unknown),
     ];
     for (b, name, want) in cases {
@@ -230,12 +231,17 @@ fn the_six_builds_are_found_and_take_every_kind() {
         let ir = c.transport(Transport::Irda);
         let recordings = c.folder(ngfxe_desc::content::FsFolder::Recordings).is_some();
         assert_eq!(c.takes(ContentKind::Amr), recordings, "{}", c.id);
-        // music, clips and any file into a chosen folder only where the Gallery keeps music (the 6230)
+        // music, clips and any file into a chosen folder, a Symbian app's among them, only where the Gallery keeps
+        // music (the 6230)
         let music = c.folder(ngfxe_desc::content::FsFolder::Music).is_some();
         for k in ContentKind::ALL {
             let media = matches!(
                 k,
-                ContentKind::Mp3 | ContentKind::Aac | ContentKind::ThreeGp | ContentKind::File
+                ContentKind::Mp3
+                    | ContentKind::Aac
+                    | ContentKind::ThreeGp
+                    | ContentKind::SymbianApp
+                    | ContentKind::File
             );
             if media {
                 assert_eq!(c.takes(k), music, "{} takes {k:?}", c.id);
@@ -651,6 +657,11 @@ fn the_6230_takes_music_clips_and_any_file_and_says_what_it_does_not_play() {
             &b"%PDF-1.4 a file"[..],
             "The Nokia 6230 doesn't open PDF files.",
         ),
+        (
+            "Chess.sis",
+            &synth::sis("Chess")[..],
+            "The Nokia 6230 doesn't open SIS files.",
+        ),
     ] {
         let r = plan_all(&[Item::new(name, bytes)], c, &opts(FBUS));
         assert_eq!(r[0].as_ref().unwrap_err().why, says, "{name}");
@@ -693,6 +704,7 @@ fn the_6230_takes_music_clips_and_any_file_and_says_what_it_does_not_play() {
 fn the_upp_builds_still_refuse_music_clips_and_other_files() {
     let other = b"%PDF-1.4 a file".to_vec();
     let wav = b"RIFF\0\0\0\0WAVEfmt something else".to_vec();
+    let sis = synth::sis("Chess");
     let mut checked = Vec::new();
     for c in caps::all().filter(|c| c.folder(ngfxe_desc::content::FsFolder::Music).is_none()) {
         checked.push(c.id);
@@ -700,6 +712,11 @@ fn the_upp_builds_still_refuse_music_clips_and_other_files() {
             ("Tone.mp3", MP3, format!("{} does not take an MP3 music file", c.title)),
             ("Tone.aac", AAC, format!("{} does not take an AAC music file", c.title)),
             ("Clip.3gp", CLIP, format!("{} does not take a 3GP video clip", c.title)),
+            (
+                "Chess.sis",
+                &sis[..],
+                format!("{} does not take a Symbian app (SIS)", c.title),
+            ),
             (
                 "Song.wav",
                 &wav[..],
@@ -719,4 +736,43 @@ fn the_upp_builds_still_refuse_music_clips_and_other_files() {
         .filter(|id| caps::by_id(id).is_some())
         .collect();
     assert_eq!(checked, with_caps);
+}
+
+/// A Symbian app is called what its file calls it, and goes to a phone's inbox as one file with its MIME type, its name
+/// ending in `.sis` whatever it was. A file that gives no name is called by its own.
+#[test]
+fn a_symbian_app_goes_to_the_inbox_as_one_file() {
+    let bytes = synth::sis("Chess Master");
+    let got = gather(&[
+        Item::new("d/chess_1_2.SIS", &bytes),
+        Item::new("later.sisx", b"\x7A\x1A\x20\x10\0\0\0\0"),
+    ]);
+    let titles: Vec<String> = got.iter().map(|c| c.as_ref().unwrap().title()).collect();
+    assert_eq!(titles, ["Chess Master", "later.sisx"]);
+    // no phone of these builds has the route: one of a card's by infrared, for the app
+    let c = caps::by_id("rh20-0408").unwrap();
+    let mime = Kind::Sis.mime();
+    let route = Route {
+        kind: ContentKind::SymbianApp,
+        recipe: InstallRecipe::ObexInbox { mime },
+        ..*c.route(ContentKind::VCard, |t| t == Transport::Irda).unwrap()
+    };
+    let content = got[0].as_ref().unwrap();
+    let p = plan_route(content, c, &route, &opts(IRDA)).unwrap();
+    assert_eq!((p.title.as_str(), p.kind), ("Chess Master", ContentKind::SymbianApp));
+    assert_eq!((p.files[0].name.as_str(), &p.files[0].bytes), ("chess_1_2.sis", &bytes));
+    assert_eq!(
+        p.ops,
+        [
+            PcOp::ObexConnect {
+                target: ObexTarget::Inbox
+            },
+            PcOp::ObexPut {
+                file: 0,
+                mime: Some(String::from("application/vnd.symbian.install")),
+            },
+            PcOp::ObexDisconnect,
+        ]
+    );
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
 }

@@ -54,15 +54,16 @@ const fn kind(ext: &'static str, offered: bool, words: &'static str) -> ContentK
     ContentKind { ext, offered, words }
 }
 
-/// The content kinds by extension (`ngfxe_content::sniff`'s kinds: a Java app and its descriptor, pictures, tones, an
-/// AMR recording, music and video clips, a card, a calendar entry), and the phones' media no phone here opens (an M4A, a
-/// WAV, an MP4, a theme), which are content too: a phone says why it does not take one. The picker offers the kinds a
-/// phone takes; a build that takes no kind of them says so in the install flow. Both hosts route a drop by it (the
-/// desktop's core, the page's `dropRoute`), the picker offers it, and an import sends matching files to *Install
-/// content…*; the page gets them from `gen ts` (`CONTENT_EXTS`, `CONTENT_OFFERED`).
-pub const KINDS: [ContentKind; 22] = [
+/// The content kinds by extension (`ngfxe_content::sniff`'s kinds: a Java app and its descriptor, a Symbian app,
+/// pictures, tones, an AMR recording, music and video clips, a card, a calendar entry), and the phones' media no phone
+/// here opens (an M4A, a WAV, an MP4, a theme), which are content too: a phone says why it does not take one. The
+/// picker offers the kinds a phone takes; a build that takes no kind of them says so in the install flow. Both hosts
+/// route a drop by it (the desktop's core, the page's `dropRoute`), the picker offers it, and an import sends matching
+/// files to *Install content…*; the page gets them from `gen ts` (`CONTENT_EXTS`, `CONTENT_OFFERED`).
+pub const KINDS: [ContentKind; 23] = [
     kind("jar", true, "a Java app"),
     kind("jad", true, "a Java app's descriptor"),
+    kind("sis", true, "a Symbian app"),
     kind("jpg", true, "a picture"),
     kind("jpeg", true, "a picture"),
     kind("gif", true, "a picture"),
@@ -479,9 +480,9 @@ mod tests {
         kinds.sort_unstable();
         kinds.dedup();
         assert_eq!(kinds.len(), KINDS.len(), "a kind twice");
-        assert_eq!(offered().count(), 18);
+        assert_eq!(offered().count(), 19);
         assert!(is_content("amr") && offered().any(|k| k == "amr"));
-        for e in ["mp3", "aac", "3gp"] {
+        for e in ["mp3", "aac", "3gp", "sis"] {
             assert!(offered().any(|k| k == e), "{e}");
         }
         // content, though no phone here opens it: a drop goes to the phone, which says why it turns it down

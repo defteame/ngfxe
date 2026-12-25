@@ -7,6 +7,7 @@
 //!   where the bytes cannot.
 //! - [`header`]: picture and MIDI headers; [`manifest`]: a JAR's manifest and a JAD; [`midlet`]: a Java app's name, maker,
 //!   version and icon by them.
+//! - [`symbian`]: a Symbian app's name, by its installation file.
 //! - [`mod@whole`]: whether a file reaches its format's end ([`Whole`]).
 //! - [`names`]: what a file is called on a person's computer, in an archive and on the screen.
 //! - [`mms`]: multimedia messages, as the network sends them and the phones keep them; [`wsp`]: the encodings they share
@@ -43,6 +44,7 @@ pub mod midlet;
 pub mod mms;
 pub mod names;
 pub mod personal;
+pub mod symbian;
 pub mod whole;
 pub mod wsp;
 

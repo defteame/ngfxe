@@ -2,8 +2,9 @@
 
 //! Synthetic content for the tests (behind the feature `fixture`, never in a product's build), made only here, so no
 //! third-party content is in git: a minimal valid MIDlet (its two class files assembled byte by byte, its JAR and JAD
-//! built), a MIDI file, a picture of each format, a vCard and a vCalendar. The MIDlet installs and runs on the measured
-//! builds (a canvas filled with one colour); no method has a branch, so the CLDC 1.0 verifier needs no stack map.
+//! built), a Symbian app's empty installation file, a MIDI file, a picture of each format, a vCard and a vCalendar. The
+//! MIDlet installs and runs on the measured builds (a canvas filled with one colour); no method has a branch, so the
+//! CLDC 1.0 verifier needs no stack map.
 //!
 //! A network MIDlet (for the relay's tests): [`net_jar`], one class (`NgNet`, a MIDlet that is its own `Runnable`)
 //! whose `startApp` shows a form and starts a thread (a phone's Java does not let `startApp` wait on the network), and
@@ -637,6 +638,30 @@ fn vlq(mut n: u32) -> Vec<u8> {
         n >>= 7;
     }
     b.reverse();
+    b
+}
+
+/// A Symbian app's installation file for the releases before version 9, named `name` in English and holding no file:
+/// what tells the kind and the name, and nothing a phone installs.
+///
+/// # Panics
+/// A name past 4 GiB: never a test's.
+#[must_use]
+pub fn sis(name: &str) -> Vec<u8> {
+    let text: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let mut b = vec![0u8; 100];
+    // its own UID (one of those free for tests), the system's, the installer's
+    for (at, uid) in [(0, 0x0100_0001u32), (4, 0x1000_3A12), (8, 0x1000_0419)] {
+        b[at..at + 4].copy_from_slice(&uid.to_le_bytes());
+    }
+    b[0x12] = 1; // one language
+    b[0x24] = 1; // its texts are UTF-16
+    b[0x30] = 100; // where the language's code is
+    b[0x40] = 102; // where the name's record is
+    b.extend(1u16.to_le_bytes());
+    b.extend(u32::try_from(text.len()).expect("a test's name is short").to_le_bytes());
+    b.extend(110u32.to_le_bytes());
+    b.extend(text);
     b
 }
 

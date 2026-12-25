@@ -134,9 +134,10 @@ fn check(c: &ContentCaps) {
         );
     }
     // a route for every kind its transports carry; a calendar entry only with infrared (only the inbox takes one); an
-    // AMR recording, music, a video clip and any other file on none of these phones
+    // AMR recording, music, a video clip, a Symbian app and any other file on none of these phones
     for k in ContentKind::ALL {
         let none = [
+            ContentKind::SymbianApp,
             ContentKind::Amr,
             ContentKind::Mp3,
             ContentKind::Aac,
@@ -393,8 +394,9 @@ fn the_3220_takes_by_id_and_by_path_over_the_cable_alone() {
         assert_eq!((f.id, f.name, f.aliases), (None, name, &["predefgallery", name][..]));
     }
     // a suite by id, every picture and tone by path, a card by the phonebook write: one route a kind (no AMR recording,
-    // music, video clip or other file)
+    // music, video clip, Symbian app or other file)
     let none = [
+        ContentKind::SymbianApp,
         ContentKind::VCalendar,
         ContentKind::Amr,
         ContentKind::Mp3,

@@ -35,9 +35,9 @@ use crate::audio::{self, Mp3};
 use crate::midlet::Suite;
 use crate::sniff::sniff;
 use crate::versit::{self, VCalendar, VCard};
-use ngfxe_media::Kind;
 use ngfxe_media::header::{self, Midi, Picture, PictureFormat};
 use ngfxe_media::manifest::{Attributes, Grammar};
+use ngfxe_media::{Kind, symbian};
 use ngfxe_phonet::fs as phonet;
 use ngfxe_phonet::fs::fs_crc16;
 
@@ -70,6 +70,8 @@ impl Item {
 pub enum Content {
     /// A MIDlet suite.
     Suite(Suite),
+    /// A Symbian app: its file's name, its own name where the file gives one, its bytes.
+    SymbianApp(String, Option<String>, Vec<u8>),
     /// A picture: its name, its header, its bytes.
     Picture(String, Picture, Vec<u8>),
     /// A MIDI tone.
@@ -98,6 +100,7 @@ impl Content {
     pub fn kind(&self) -> ContentKind {
         match self {
             Content::Suite(_) => ContentKind::MidletSuite,
+            Content::SymbianApp(..) => ContentKind::SymbianApp,
             Content::Picture(_, p, _) => match p.format {
                 PictureFormat::Jpeg => ContentKind::Jpeg,
                 PictureFormat::Gif => ContentKind::Gif,
@@ -123,6 +126,7 @@ impl Content {
     fn file(&self) -> Option<(&str, &str, &[u8], bool)> {
         match self {
             Content::Suite(_) => None,
+            Content::SymbianApp(n, _, b) => Some((n, "sis", b, true)),
             Content::Picture(n, p, b) => Some((n, p.format.extension(), b, true)),
             Content::Midi(n, _, b) => Some((n, "mid", b, true)),
             Content::NokiaTone(n, b) => Some((n, "nrt", b, true)),
@@ -140,6 +144,7 @@ impl Content {
     pub fn title(&self) -> String {
         match self {
             Content::Suite(s) => s.name.clone(),
+            Content::SymbianApp(n, own, _) => own.as_ref().unwrap_or(n).clone(),
             Content::Picture(n, ..)
             | Content::Midi(n, ..)
             | Content::NokiaTone(n, ..)
@@ -246,6 +251,11 @@ pub fn gather_from(items: &[Item]) -> Vec<(Vec<usize>, Result<Content, Refusal>)
             Kind::Jad => Err(Refusal::new(
                 name,
                 "a JAD without its JAR: add the JAR it describes (nothing here downloads it from its MIDlet-Jar-URL)",
+            )),
+            Kind::Sis => Ok(Content::SymbianApp(
+                String::from(name),
+                symbian::app_name(&item.bytes),
+                item.bytes.clone(),
             )),
             Kind::Jpeg | Kind::Gif | Kind::Png | Kind::Bmp | Kind::Wbmp => header::picture(&item.bytes, name)
                 .map(|p| Content::Picture(String::from(name), p, item.bytes.clone()))
@@ -849,7 +859,8 @@ pub fn plan_route(
             files.push(PlanFile::new(named, b.to_vec()));
             file_ops(caps, r, &title, (chunk, opts.into), &files[0].name, &mut ops)?;
             match c {
-                Content::File(_, e, _) => warnings.push(kept_unopened_words(caps, e)),
+                // what the build takes into a chosen folder alone, it keeps and doesn't open
+                _ if matches!(r, InstallRecipe::FsPathInto) => warnings.push(kept_unopened_words(caps, ext)),
                 Content::Mp3(_, m, _) if m.tag_differs() && caps.mp3_first_frame.value() == Some(true) => {
                     warnings.push(mp3_first_frame_words(caps));
                 }
@@ -857,7 +868,11 @@ pub fn plan_route(
             }
             let media = matches!(
                 c,
-                Content::Mp3(..) | Content::Aac(..) | Content::ThreeGp(..) | Content::File(..)
+                Content::SymbianApp(..)
+                    | Content::Mp3(..)
+                    | Content::Aac(..)
+                    | Content::ThreeGp(..)
+                    | Content::File(..)
             );
             if media && route.transport == Transport::Fbus {
                 warnings.extend(cable_time_words(b.len() as u64));
@@ -903,6 +918,7 @@ fn into_path(into: &PutInto) -> String {
 fn refusal_of(content: &Content, caps: &ContentCaps) -> String {
     match content {
         Content::File(_, ext, _) => unopened_words(caps, ext),
+        Content::SymbianApp(..) => unopened_words(caps, "sis"),
         c => no_route(caps, c.kind(), "which is not open here"),
     }
 }

@@ -21,6 +21,7 @@ pub fn sniff(bytes: &[u8], name: &str) -> Kind {
         | Kind::Midi
         | Kind::NokiaTone
         | Kind::Jad
+        | Kind::Sis
         | Kind::VCard
         | Kind::VCalendar
         | Kind::Aac
@@ -32,7 +33,6 @@ pub fn sniff(bytes: &[u8], name: &str) -> Kind {
         Kind::Mp3 => Kind::Mp3,
         Kind::NokiaPicture
         | Kind::JavaData
-        | Kind::Sis
         | Kind::Mms
         | Kind::Settings
         | Kind::Html
@@ -63,6 +63,10 @@ mod tests {
         assert_eq!(sniff(b"PK\x03\x04", "a.zip"), Kind::Jar);
         assert_eq!(sniff(b"#!AMR-WB\n", "a"), Kind::Amr);
         assert_eq!(sniff(b"hello", "a.txt"), Kind::Unknown);
+        // a Symbian app by its UIDs, whatever its name
+        let app = b"\x01\0\0\0\x12\x3A\0\x10\x19\x04\0\x10";
+        assert_eq!(sniff(app, "a.jar"), Kind::Sis);
+        assert_eq!(sniff(b"hello", "a.sis"), Kind::Unknown);
         assert_eq!(sniff(b"", ""), Kind::Unknown);
     }
 

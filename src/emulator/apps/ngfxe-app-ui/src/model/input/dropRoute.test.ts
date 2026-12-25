@@ -80,6 +80,7 @@ describe("a dropped file's route", () => {
     for (const n of [
       "Game.jar",
       "Game.JAD",
+      "Chess.SIS",
       "t.mid",
       "t.midi",
       "t.nrt",
@@ -111,6 +112,8 @@ describe("a dropped file's route", () => {
       ["picture2", "GIF89a\x01\0\x01\0"],
       ["speech", "#!AMR\n"],
       ["ringing", [0x02, 0x4a, 0x3a, 0x80]],
+      ["symbian", [1, 0, 0, 0, 0x12, 0x3a, 0x00, 0x10, 0x19, 0x04, 0x00, 0x10]],
+      ["symbian9", [0x7a, 0x1a, 0x20, 0x10, 0, 0, 0, 0]],
     ];
     for (const [n, b] of content) expect(await routeOf(file(n, b)), n).toBe("content");
     // music and video by their frames and boxes, whatever the name
@@ -130,6 +133,7 @@ describe("a dropped file's route", () => {
       ["dump.dat", [0xff, 0xff, 0x00, 0x12]],
       ["bitmap-like", "BM12"],
       ["almost", [0x02, 0x4a, 0x3a]],
+      ["another system's", [1, 0, 0, 0, 0x37, 0x00, 0x00, 0x10, 0x19, 0x04, 0x00, 0x10]],
       ["", []],
     ];
     for (const [n, b] of firmware) expect(await routeOf(file(n, b)), n).toBe("firmware");

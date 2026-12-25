@@ -34,6 +34,8 @@ pub fn media(data: &[u8]) {
         let _ = whole(bytes, found.kind);
         let _ = whole(bytes, kind(sel));
         let _ = length_ms(bytes, kind(sel));
+        let name = ngfxe_media::symbian::app_name(bytes);
+        assert!(name.is_none_or(|n| !n.trim().is_empty() && !n.contains(char::is_control)));
         java_app(bytes, rest.get(..rest.len() - bytes.len()).unwrap_or_default());
         return;
     }

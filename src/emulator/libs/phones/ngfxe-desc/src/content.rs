@@ -49,6 +49,8 @@ impl Transport {
 pub enum ContentKind {
     /// A Java app (MIDlet suite): a JAR with its MIDlet manifest, and its JAD when given.
     MidletSuite,
+    /// A Symbian app: its installation file (`.sis`), which the phone's own installer takes.
+    SymbianApp,
     /// A JPEG picture.
     Jpeg,
     /// A GIF picture.
@@ -83,8 +85,9 @@ impl FactValue for ContentKind {}
 
 impl ContentKind {
     /// Every kind, in a fixed order.
-    pub const ALL: [ContentKind; 15] = [
+    pub const ALL: [ContentKind; 16] = [
         ContentKind::MidletSuite,
+        ContentKind::SymbianApp,
         ContentKind::Jpeg,
         ContentKind::Gif,
         ContentKind::Png,
@@ -105,6 +108,7 @@ impl ContentKind {
     pub const fn words(self) -> &'static str {
         match self {
             ContentKind::MidletSuite => "a Java app (MIDlet suite)",
+            ContentKind::SymbianApp => "a Symbian app (SIS)",
             ContentKind::Jpeg => "a JPEG picture",
             ContentKind::Gif => "a GIF picture",
             ContentKind::Png => "a PNG picture",

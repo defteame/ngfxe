@@ -464,6 +464,10 @@ The queue sends one item at a time over each link. What goes by infrared, and wa
 not hold up what goes over the cable. The phones take content on both at once. An item for a phone that is still
 starting asks it again every few seconds and lets the cable go between, so a PC tool can have it.
 
+A Symbian app's installation file (`.sis`) is a kind of its own. It is called by the name the file gives, and nothing
+else of it is read: the phone's own installer says whether the file is for it, and asks before it installs. A phone that
+takes no such file says so before anything is sent.
+
 What each build accepts is data: its content caps, read through the catalogue. The engines run on the machine's time,
 so an install is reproducible, and the PC's bytes are in the session's replay log. The desktop runs the flow natively,
 the browser in the `ngfxe-web-pc` module, the command line with `ngfxe run --install`.

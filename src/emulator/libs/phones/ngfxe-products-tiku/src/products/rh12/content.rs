@@ -197,7 +197,7 @@ const fn infrared(kind: ContentKind, folder: FsFolder, lands: &'static str, ev: 
 }
 
 /// 05.50's routes, the cable's first but for what only the phone's own reader takes whole.
-static ROUTES_0550: [Route; 27] = [
+static ROUTES_0550: [Route; 28] = [
     route(
         ContentKind::MidletSuite,
         Transport::Fbus,
@@ -234,6 +234,14 @@ static ROUTES_0550: [Route; 27] = [
     infrared(ContentKind::ThreeGp, FsFolder::Videos, VIDEO_CLIPS, Ev::d(MEDIA_FTP)),
     route(
         ContentKind::File,
+        Transport::Fbus,
+        InstallRecipe::FsPathInto,
+        "the Gallery folder chosen",
+        Ev::c(ANY_FILE),
+    ),
+    // to this phone a Symbian app is a file as any other
+    route(
+        ContentKind::SymbianApp,
         Transport::Fbus,
         InstallRecipe::FsPathInto,
         "the Gallery folder chosen",

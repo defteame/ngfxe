@@ -69,6 +69,15 @@ function adtsFrame(b: Uint8Array): boolean {
   return b.length >= 7 && b[0] === 0xff && ((b[1] ?? 0) & 0xf6) === 0xf0 && (((b[2] ?? 0) >> 2) & 0xf) <= 12;
 }
 
+/** A Symbian app's installation file (`ngfxe_media::kind`'s `is_sis`): up to version 8 the system's UID and the
+ *  installer's after the app's own, from version 9 on the format's UID first. */
+function symbianApp(b: Uint8Array): boolean {
+  const installer = b.length >= 12 && startsWith(b.subarray(8), [0x19, 0x04, 0x00, 0x10]);
+  const system =
+    startsWith(b.subarray(4), [0x12, 0x3a, 0x00, 0x10]) || startsWith(b.subarray(4), [0x6d, 0x00, 0x00, 0x10]);
+  return (installer && system) || startsWith(b, [0x7a, 0x1a, 0x20, 0x10]);
+}
+
 /** What a file's first bytes say it is (`ngfxe_content::sniff`'s content kinds, AMR, music and video among them). */
 function sniffHead(b: Uint8Array): Routed {
   const content =
@@ -89,6 +98,7 @@ function sniffHead(b: Uint8Array): Routed {
     startsWith(b, "#!AMR\n") ||
     startsWith(b, "#!AMR-WB\n") ||
     (b.length >= 4 && startsWith(b, [0x02, 0x4a, 0x3a])) ||
+    symbianApp(b) ||
     isBegin(b, "VCARD") ||
     isBegin(b, "VCALENDAR") ||
     looksLikeJad(b);

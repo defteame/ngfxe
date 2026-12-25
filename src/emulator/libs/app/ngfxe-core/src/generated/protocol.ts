@@ -7556,6 +7556,7 @@ export const WORKLET_CARRY = {
 export const CONTENT_EXTS: readonly string[] = [
   "jar",
   "jad",
+  "sis",
   "jpg",
   "jpeg",
   "gif",
@@ -7582,6 +7583,7 @@ export const CONTENT_EXTS: readonly string[] = [
 export const CONTENT_OFFERED: readonly string[] = [
   "jar",
   "jad",
+  "sis",
   "jpg",
   "jpeg",
   "gif",
