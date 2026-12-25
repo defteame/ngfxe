@@ -15,6 +15,7 @@ use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::SnapshotCause;
 use ngfxe_emu_proto::{decode_replay, encode_replay_header, encode_replay_record};
 use ngfxe_emu_session::open::media;
+use ngfxe_emu_session::replay::player;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_emu_state::d4sn;
 use ngfxe_emu_state::diff::{self, DiffOptions};
@@ -503,6 +504,79 @@ pub fn replay_and_hold(test: &str, die: &Path, dir: &Path, l: &Logged) {
         l.records.len(),
         l.end_at
     ));
+}
+
+/// Plays `log` on a phone of its own opened as `configure` sets it, each record at the top of its own step. An
+/// interactive run sleeps on past the end of a slice, and how far depends on the speed switches: with others than the
+/// logged session's it may stand past a record's step already. So this session is no interactive one, and its runs end
+/// where they are asked to; [`same_machine`] compares what it saves with the logged one's.
+///
+/// # Errors
+///
+/// The log does not read, is not this phone's, or has a record that cannot be given again.
+pub fn replay_exactly(
+    test: &str,
+    die: &Path,
+    log: &[u8],
+    configure: impl FnOnce(&mut SessionOptions, &mut SessionInputs),
+) -> Result<Driven, Failed> {
+    let (header, records) = decode_replay(log).map_err(|e| crate::fail(format!("the log: {e:?}")))?;
+    let mut d = Driven::open(test, die, |o, i| {
+        configure(o, i);
+        o.run.interactive = false;
+        // a machine that takes snapshots, as an interactive session's is
+        o.snapshots.out = Some(HostPath(String::from("replay.snap")));
+    });
+    if let Some(why) = player::header_difference(&header, &d.s.replay_header()) {
+        return Err(crate::fail(why));
+    }
+    for r in &records {
+        let out_of_order = || crate::fail(format!("the record at step {} cannot be given again", r.step));
+        let at = player::issue_step(r, d.s.steps()).ok_or_else(out_of_order)?;
+        d.run_to(at);
+        d.command(player::command(r).ok_or_else(out_of_order)?);
+    }
+    Ok(d)
+}
+
+/// Whether two snapshots, `a` of an interactive session and `b` of one that is none, are of the same machine: every
+/// section, but for the interactive frame's countdown (`win_left`, bytes 16 to 24 of `runner`), which interactive
+/// sessions alone count.
+///
+/// # Errors
+///
+/// The sections that differ, or why a snapshot does not parse.
+pub fn same_machine(a: &[u8], b: &[u8]) -> Result<(), String> {
+    let (x, y) = (
+        d4sn::File::parse(a, "the interactive session's").map_err(|e| e.why)?,
+        d4sn::File::parse(b, "the other's").map_err(|e| e.why)?,
+    );
+    let names = |f: &d4sn::File<'_>| f.sections.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
+    if names(&x) != names(&y) {
+        return Err(format!("other sections: {:?} and {:?}", names(&x), names(&y)));
+    }
+    let differing: Vec<&str> = x
+        .sections
+        .iter()
+        .zip(&y.sections)
+        .filter(|&(sx, sy)| {
+            let (px, py) = (x.payload(sx), y.payload(sy));
+            if sx.name == "runner" && px.len() == py.len() && px.len() >= 24 {
+                px[..16] != py[..16] || px[24..] != py[24..]
+            } else {
+                px != py
+            }
+        })
+        .map(|(sx, _)| sx.name.as_str())
+        .collect();
+    if differing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{} differ(s); where (A the interactive session's):\n  {}",
+        differing.join(", "),
+        sections_differing(a, b)
+    ))
 }
 
 /// `ngfxe ARGS…` in this process: its exit code, stdout and stderr. A trial whose claims are about processes runs a new

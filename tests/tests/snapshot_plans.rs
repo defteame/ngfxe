@@ -33,7 +33,6 @@ use std::path::{Path, PathBuf};
 use cli_runs::ngfxe;
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_session::{GuestDuration, RunStop};
-use ngfxe_emu_state::d4sn;
 use ngfxe_parity::ab::plans::table::{self as plans, Capture, Mark, PLANS, Plan, REWIND, RewindCase, RewindRun};
 use ngfxe_scenarios::same;
 use ngfxe_testkit::corpus::Root;
@@ -575,28 +574,7 @@ fn check_app_and_cli(test: &str, die: &Path) -> Result<(), Failed> {
     app.run_to(at + PERIOD);
     follow(&app, &mut cli)?;
     let (a, c) = (save(&mut app)?, save(&mut cli)?);
-    let x = d4sn::File::parse(&a, "the app's").map_err(|e| fail(e.why))?;
-    let y = d4sn::File::parse(&c, "the CLI's").map_err(|e| fail(e.why))?;
-    let names = |f: &d4sn::File<'_>| f.sections.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
-    if names(&x) != names(&y) {
-        return Err(fail(format!("other sections: {:?} and {:?}", names(&x), names(&y))));
-    }
-    for (sx, sy) in x.sections.iter().zip(&y.sections) {
-        let (px, py) = (x.payload(sx), y.payload(sy));
-        let same = if sx.name == "runner" {
-            px.len() == py.len() && px.len() >= 24 && px[..16] == py[..16] && px[24..] == py[24..]
-        } else {
-            px == py
-        };
-        if !same {
-            return Err(fail(format!(
-                "the section {} differs (the app's against the CLI's); where the two differ (A the app's):\n  {}",
-                sx.name,
-                ngfxe_tests::session::sections_differing(&a, &c)
-            )));
-        }
-    }
-    Ok(())
+    ngfxe_tests::session::same_machine(&a, &c).map_err(|why| fail(format!("the app's against the CLI's: {why}")))
 }
 
 fn main() {
