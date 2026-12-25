@@ -58,6 +58,15 @@ pub(super) const NAMED: &[Named] = &[
             Some(())
         },
     },
+    // cell broadcast: its session may hold `Command::BroadcastIn`
+    Named {
+        name: "net.broadcast",
+        get: |o| o.net.cell.broadcast.then(|| put(&true)).flatten(),
+        set: |o, b| {
+            o.net.cell.broadcast = take(b)?;
+            Some(())
+        },
+    },
 ];
 
 /// `value` in postcard, for [`Named::get`].

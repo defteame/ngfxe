@@ -66,6 +66,8 @@ pub struct CellFields<'a> {
     pub stream: bool,
     /// `services`: the subscriber's services (call divert, call waiting, call barring, service codes).
     pub services: bool,
+    /// `broadcast`: cell broadcast.
+    pub broadcast: bool,
     /// `time`: MM INFORMATION carries the network's time.
     pub time: bool,
     /// `clock`: the network's clock as the run begins (a boot, or a snapshot restored), seconds after 2000-01-01 00:00
@@ -101,6 +103,7 @@ pub fn vnet_cell(f: &CellFields<'_>) -> VnetCell {
         relay: f.relay,
         stream: f.stream,
         services: f.services,
+        broadcast: f.broadcast,
         time: f.time,
         zone_q: f.zone_q,
         dst: f.dst,
@@ -185,6 +188,7 @@ mod air_tests {
                 stream: d.stream,
                 settings: d.settings,
                 services: d.services,
+                broadcast: d.broadcast,
                 time: d.time,
                 start: None,
                 zone_q: d.zone_q,

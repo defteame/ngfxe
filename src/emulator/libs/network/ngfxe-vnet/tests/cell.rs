@@ -4,6 +4,8 @@
 //! each test ending with a `net` round trip. Expected values come from the specifications or a handset's recorded
 //! frames; the codecs' cases are `ngfxe-gsm`'s unit tests.
 
+#[path = "cell/broadcast.rs"]
+mod broadcast;
 #[path = "cell/calls.rs"]
 mod calls;
 #[path = "cell/gprs.rs"]

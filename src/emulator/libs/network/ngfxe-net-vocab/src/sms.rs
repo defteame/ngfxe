@@ -178,14 +178,20 @@ pub fn septets(c: char) -> Option<(Option<u8>, u8)> {
 pub fn parts(text: &str) -> Parts<'_> {
     let alphabet = Alphabet::of(text);
     let all = text.chars().fold(0usize, |n, c| n.saturating_add(alphabet.takes(c)));
+    let room = if all <= alphabet.alone() {
+        alphabet.alone()
+    } else {
+        alphabet.part()
+    };
+    parts_of(text, alphabet, room)
+}
+
+/// `text` cut after every `room` places of `alphabet`.
+pub(crate) const fn parts_of(text: &str, alphabet: Alphabet, room: usize) -> Parts<'_> {
     Parts {
         rest: Some(text),
         alphabet,
-        room: if all <= alphabet.alone() {
-            alphabet.alone()
-        } else {
-            alphabet.part()
-        },
+        room,
     }
 }
 

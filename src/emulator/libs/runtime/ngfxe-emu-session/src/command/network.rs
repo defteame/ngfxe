@@ -47,14 +47,13 @@ impl Session {
         }
     }
 
-    /// A service message, where this session has the push server: its log says at its start that it may hold one.
-    pub(super) fn service_in(&mut self, c: &Command, what: &NetHost, steps: u64) {
-        if self.options.net.cell.push {
+    /// [`Session::net_command`] for one that only a session with an option takes (`on`; `what_not` says what is
+    /// missing): its log says at its start that it may hold one.
+    pub(super) fn net_command_if(&mut self, on: bool, what_not: &str, c: &Command, what: &NetHost, steps: u64) {
+        if on {
             self.net_command(c, what, steps);
         } else {
-            self.drivers
-                .events
-                .push(unsupported(steps, "a service message (no push server: --net push=on)"));
+            self.drivers.events.push(unsupported(steps, what_not));
         }
     }
 

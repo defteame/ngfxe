@@ -59,6 +59,8 @@ pub use inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, Register, T
 pub use net::{IrqInputs, NetId};
 /// The bands' carriers (`ngfxe-net-vocab`'s), which the radio and the RF part both keep: the machine's path to them.
 pub use ngfxe_net_vocab::band;
+/// What a cell broadcast holds (`ngfxe-net-vocab`'s): the machine's path to it.
+pub use ngfxe_net_vocab::broadcast;
 /// The `--net` options' choices the network takes as they are (`ngfxe-net-vocab`'s): the machine's path to them.
 pub use ngfxe_net_vocab::net_options;
 /// The push-to-talk link's wire facts (`ngfxe-net-vocab`'s): the machine's path to them.

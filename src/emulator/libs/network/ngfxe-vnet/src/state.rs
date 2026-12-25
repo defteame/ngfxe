@@ -342,9 +342,15 @@ fn gprs_state(g: &mut Gprs, v: &mut dyn Visitor) {
 /// The `net` section (version [`STATE_VERSION`]).
 impl Visit for Vnet {
     fn visit(&mut self, v: &mut dyn Visitor) {
-        // a snapshot may lack the services' section (`Network::may_lack`), which follows this one: a new network's then
-        if let (true, Some(s)) = (v.loading(), self.services.as_deref_mut()) {
-            *s = crate::services::Services::default();
+        // a snapshot may lack the sections of the services and of the broadcast texts (`Network::may_lack`), which follow
+        // this one: a new network's then
+        if v.loading() {
+            if let Some(s) = self.services.as_deref_mut() {
+                *s = crate::services::Services::default();
+            }
+            if let Some(b) = self.broadcast.as_deref_mut() {
+                *b = crate::broadcast::Broadcast::default();
+            }
         }
         cell_facts(&self.cell, v);
         v.field("n->machine_hz");

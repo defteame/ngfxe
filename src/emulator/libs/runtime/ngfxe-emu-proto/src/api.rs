@@ -239,6 +239,17 @@ pub enum Command {
         /// The text (none is shown where the phone opens the page).
         text: String,
     },
+    /// The cell broadcasts a text on a topic, over and over, in the place of the one on that topic. Slot: item 17g, as
+    /// `--broadcast-in`; a session without cell broadcast (`--net broadcast=on`) drops it with a line, and the network
+    /// one it cannot send ([`crate::broadcast::broadcast`]).
+    BroadcastIn {
+        /// The topic.
+        topic: u16,
+        /// The language, two small letters (ISO 639); empty where none is said.
+        language: String,
+        /// The text.
+        text: String,
+    },
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact

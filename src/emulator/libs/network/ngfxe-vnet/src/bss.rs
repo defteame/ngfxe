@@ -352,6 +352,8 @@ pub struct Vnet {
     pub ota: Option<Box<crate::ota::Ota>>,
     /// The subscriber's services, with that option on (section `net.services`).
     pub services: Option<Box<crate::services::Services>>,
+    /// The cell's broadcast texts, with that option on (section `net.broadcast`).
+    pub broadcast: Option<Box<crate::broadcast::Broadcast>>,
 
     /// The service centre's short messages for the subscriber.
     pub mt: [HeldSms; SMS_Q],
@@ -611,6 +613,7 @@ impl Vnet {
                 ))
             }),
             services: cell.services.then(Box::default),
+            broadcast: cell.broadcast.then(Box::default),
             user_plane,
             mt: [HeldSms::default(); SMS_Q],
             mt_n: 0,
@@ -738,6 +741,7 @@ impl Vnet {
             self.gprs_report(f)?;
         }
         self.ota_report(f)?;
+        self.broadcast_report(f)?;
         Ok(())
     }
 }

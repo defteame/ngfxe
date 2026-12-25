@@ -402,8 +402,8 @@ rules = [
     { crate = "ngfxe-catalog-facts", why = "the product catalog's library: its generated files through the one atomic write" },
   ] },
   { crate = "ngfxe-net-vocab", why = "the network's words both the machine and its hosts keep: the machine's side takes them through the framework, a host's through the protocol, each re-exporting them under its own path, so no crate of either side names the vocabulary's crate itself", only_from = [
-    { crate = "ngfxe-emu-core", why = "the machine's side: the --net options' choices the network takes as they are (`net_options`), the relay's rules and limits (`relay`), a page's bound (`internet`), the push-to-talk link's wire facts (`poc`), the alphabets and parts of a text (`sms`), what a service message holds (`push`)" },
-    { crate = "ngfxe-emu-proto", why = "a host's side: the --net options' choices with serde's derives, the saved options' (`options`), the relay's rules and limits and its failures' words (`relay`), a page's bound (`internet`), the push-to-talk link's wire facts (`poc`), the alphabets and parts of a text (`sms`), what a service message holds (`push`), the hosted gateway's routes and wire versions (`gateway`)" },
+    { crate = "ngfxe-emu-core", why = "the machine's side: the --net options' choices the network takes as they are (`net_options`), the relay's rules and limits (`relay`), a page's bound (`internet`), the push-to-talk link's wire facts (`poc`), the alphabets and parts of a text (`sms`), what a service message holds (`push`), what a cell broadcast holds (`broadcast`)" },
+    { crate = "ngfxe-emu-proto", why = "a host's side: the --net options' choices with serde's derives, the saved options' (`options`), the relay's rules and limits and its failures' words (`relay`), a page's bound (`internet`), the push-to-talk link's wire facts (`poc`), the alphabets and parts of a text (`sms`), what a service message holds (`push`), what a cell broadcast holds (`broadcast`), the hosted gateway's routes and wire versions (`gateway`)" },
   ] },
 ]
 

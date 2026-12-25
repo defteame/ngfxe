@@ -21,6 +21,7 @@ extern crate alloc;
 
 pub mod band;
 pub mod burst;
+pub mod cbs;
 pub mod coding;
 pub mod csn1;
 pub mod ie;

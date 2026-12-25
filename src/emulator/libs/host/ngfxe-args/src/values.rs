@@ -10,8 +10,8 @@ use ngfxe_emu_proto::options::{
     MMIO_WINDOWS_MAX, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding, REWIND_SLOTS_MAX, Rewind,
     SNAPSHOT_AT_MAX, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, WATCH_MAX,
 };
-use ngfxe_emu_proto::push;
 use ngfxe_emu_proto::sms::{PARTS_MAX, Sender, parts, sender};
+use ngfxe_emu_proto::{broadcast, push};
 use ngfxe_emu_spec::cnum;
 use ngfxe_emu_spec::count::{parse_count, parse_count_all};
 
@@ -158,6 +158,7 @@ pub fn abort_at(spec: &str) -> Option<AbortAt> {
 ///   the caller checks);
 /// - `stream` (`on`, `off`: the operator's streaming server, which needs the internet on a GPRS cell; the caller
 ///   checks);
+/// - `broadcast` (`on`, `off`: cell broadcast);
 /// - `services` (`on`, `off`: call divert, call waiting, call barring and service codes);
 /// - the network's time: `time` (`on`, the default, or `off`: MM INFORMATION carries it after each registration),
 ///   `clock` (seconds since 1970-01-01 00:00 UTC, 2000 to 2099: when the network's clock starts; by default
@@ -287,6 +288,19 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
                 }
                 "off" => {
                     c.settings = false;
+                    true
+                }
+                _ => false,
+            };
+        }
+        "broadcast" => {
+            return match v {
+                "on" => {
+                    c.broadcast = true;
+                    true
+                }
+                "off" => {
+                    c.broadcast = false;
                     true
                 }
                 _ => false,
@@ -426,7 +440,8 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
     true
 }
 
-/// What a host event is (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`).
+/// What a host event is (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`,
+/// `--broadcast-in`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum HostKind {
     /// `--sms-in STEP:FROM:TEXT`.
@@ -439,6 +454,8 @@ pub enum HostKind {
     Settings,
     /// `--service-in STEP:show|open:URL[ TEXT]` (not a classic flag).
     Service,
+    /// `--broadcast-in STEP:TOPIC[/LANGUAGE]:TEXT` (not a classic flag).
+    Broadcast,
 }
 
 impl HostKind {
@@ -455,6 +472,9 @@ impl HostKind {
             }
             HostKind::Service => {
                 "STEP:show:URL[ TEXT] or STEP:open:URL, URL a page's (http:// or https://), at most 480 octets"
+            }
+            HostKind::Broadcast => {
+                "STEP:TOPIC[/LANGUAGE]:TEXT, TOPIC 0 to 999, LANGUAGE two small letters (en), TEXT of at most 15 pages"
             }
         }
     }
@@ -577,6 +597,29 @@ pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
                 what: NetHost::Service {
                     opens,
                     url: String::from(url),
+                    text: String::from(text),
+                },
+            })
+        }
+        HostKind::Broadcast => {
+            let (c1, c2) = (c1?, c2?);
+            let at = net_steps(&b[..c1])?;
+            let on = &spec[c1 + 1..c2];
+            let (topic, language) = match on.split_once('/') {
+                Some((_, "")) => return None,
+                Some(both) => both,
+                None => (on, ""),
+            };
+            if topic.is_empty() || !topic.bytes().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+            let (topic, text) = (topic.parse().ok()?, &spec[c2 + 1..]);
+            broadcast::broadcast(topic, language, text).ok()?;
+            Some(NetHostEvent {
+                at,
+                what: NetHost::Broadcast {
+                    topic,
+                    language: String::from(language),
                     text: String::from(text),
                 },
             })
@@ -1000,6 +1043,20 @@ mod tests {
         }
     }
 
+    /// Cell broadcast: off by default, on for `--broadcast-in`; no other word.
+    #[test]
+    fn net_cell_takes_cell_broadcast() {
+        let mut c = CellOptions::default();
+        assert!(!c.broadcast);
+        assert!(net_cell(&mut c, "broadcast=on"));
+        assert!(c.broadcast);
+        assert!(net_cell(&mut c, "broadcast=off"));
+        assert!(!c.broadcast);
+        for bad in ["broadcast=", "broadcast=1", "broadcast=On"] {
+            assert!(!net_cell(&mut c, bad), "{bad}");
+        }
+    }
+
     /// The operator's push server: off by default, on for `--service-in`; no other word.
     #[test]
     fn net_cell_takes_the_push_server() {
@@ -1174,11 +1231,23 @@ mod tests {
                 }
             )
         );
+        let broadcast = |spec| match net_host(HostKind::Broadcast, spec).map(|e| (e.at, e.what)) {
+            Some((at, NetHost::Broadcast { topic, language, text })) => Some((at, topic, language, text)),
+            _ => None,
+        };
+        let s = String::from;
+        assert_eq!(broadcast("5M:050:Area 1"), Some((5_000_000, 50, s(""), s("Area 1"))));
+        assert_eq!(
+            broadcast("5:40/en:At 10: rain"),
+            Some((5, 40, s("en"), s("At 10: rain")))
+        );
+        for bad in ["5:50", "5:1000:x", "5::x", "5:+5:x", "5:40/:x", "5:40/eng:x", "5:40: "] {
+            assert_eq!(broadcast(bad), None, "{bad}");
+        }
         let service = |spec| match net_host(HostKind::Service, spec).map(|e| (e.at, e.what)) {
             Some((at, NetHost::Service { opens, url, text })) => Some((at, opens, url, text)),
             _ => None,
         };
-        let s = String::from;
         assert_eq!(
             service("5M:show:http://a:80/b News: two"),
             Some((5_000_000, false, s("http://a:80/b"), s("News: two")))

@@ -255,6 +255,14 @@ pub struct SessionArgs {
         help_heading = "The user and the world"
     )]
     pub service_in: Vec<String>,
+    /// The cell broadcasts TEXT on TOPIC (0 to 999) from STEP on, in LANGUAGE (two letters, as en) if given; a new text
+    /// on a topic takes the old one's place; repeatable; switches broadcast=on
+    #[arg(
+        long,
+        value_name = "STEP:TOPIC[/LANGUAGE]:TEXT",
+        help_heading = "The user and the world"
+    )]
+    pub broadcast_in: Vec<String>,
     /// The virtual cell: off, or KEY=VAL,... (arfcn bsic plmn lac ci rxlev name short answer gprs rac; internet=off,
     /// operator or host: the phone's internet through the emulated operator, its own network alone or what this
     /// computer fetches; content=adapted or served: the operator's gateway adapts a page for the phone (HTML rebuilt,
@@ -265,9 +273,10 @@ pub struct SessionArgs {
     /// internet; settings=on or off: with the internet, the operator sends its settings by itself after the phone first
     /// registers, or only when asked; services=on or off: call divert, call waiting with a second call, call barring,
     /// delivery reports and service codes such as *100#; push=on or off: with the internet, the operator's service
-    /// messages (--service-in); time=on or off: the network sends its time after each registration, from clock=SECONDS
-    /// since 1970 (2026-01-01 00:00 UTC by default) in zone=+HH:MM or -HH:MM with dst=0, 1 or 2 hours of daylight
-    /// saving; for --dsp lle's burst-level network ber seed speech codec cs); repeatable
+    /// messages (--service-in); broadcast=on or off: cell broadcast (--broadcast-in), whose texts every phone in the
+    /// cell receives; time=on or off: the network sends its time after each registration, from clock=SECONDS since
+    /// 1970 (2026-01-01 00:00 UTC by default) in zone=+HH:MM or -HH:MM with dst=0, 1 or 2 hours of daylight saving;
+    /// for --dsp lle's burst-level network ber seed speech codec cs); repeatable
     #[arg(long, value_name = "SPEC", help_heading = "The user and the world")]
     pub net: Vec<String>,
     /// The SIM: mini, none or pin:NNNN
@@ -559,8 +568,8 @@ pub fn parse_run_edge<E: Args + FromArgMatches>(
     Ok((w.run.into_options_ordered(&order)?, w.extra, dsp))
 }
 
-/// Where each `--sms-in`, `--call-in`, `--hangup`, `--settings-in` and `--service-in` stood on the command line: the
-/// network fires equal steps in the order given, across the five flags.
+/// Where each `--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in` and `--broadcast-in` stood on the
+/// command line: the network fires equal steps in the order given, across the six flags.
 fn host_order(m: &clap::ArgMatches) -> Vec<(usize, HostKind, usize)> {
     let mut v = Vec::new();
     for (id, kind) in [
@@ -569,6 +578,7 @@ fn host_order(m: &clap::ArgMatches) -> Vec<(usize, HostKind, usize)> {
         ("hangup", HostKind::Hangup),
         ("settings_in", HostKind::Settings),
         ("service_in", HostKind::Service),
+        ("broadcast_in", HostKind::Broadcast),
     ] {
         if let Some(ix) = m.indices_of(id) {
             v.extend(ix.enumerate().map(|(n, at)| (at, kind, n)));
@@ -643,7 +653,14 @@ impl SessionArgs {
         o.scripts.keys = a.keys;
         o.scripts.scenario = a.scenario.map(HostPath);
         o.scripts.scenario_shots = a.scenario_shots.map(HostPath);
-        let given = [&a.sms_in, &a.call_in, &a.hangup, &a.settings_in, &a.service_in];
+        let given = [
+            &a.sms_in,
+            &a.call_in,
+            &a.hangup,
+            &a.settings_in,
+            &a.service_in,
+            &a.broadcast_in,
+        ];
         network(&mut o.net, order, given, &a.net)?;
         if let Some(s) = &a.sim {
             spec::sim(s).map_err(|e| bad("--sim", s, e.to_string()))?;
@@ -789,14 +806,16 @@ impl SessionArgs {
 fn network(
     net: &mut NetOptions,
     order: &[(usize, HostKind, usize)],
-    given: [&Vec<String>; 5],
+    given: [&Vec<String>; 6],
     cell: &[String],
 ) -> Result<(), NativeError> {
-    let [sms_in, call_in, hangup, settings_in, service_in] = given;
+    let [sms_in, call_in, hangup, settings_in, service_in, broadcast_in] = given;
     if order.len() > NET_HOST_MAX {
         return Err(NativeError::Refused {
             flag: "--sms-in",
-            why: format!("at most {NET_HOST_MAX} --sms-in/--call-in/--hangup/--settings-in/--service-in"),
+            why: format!(
+                "at most {NET_HOST_MAX} --sms-in/--call-in/--hangup/--settings-in/--service-in/--broadcast-in"
+            ),
         });
     }
     for &(_, kind, n) in order {
@@ -806,6 +825,7 @@ fn network(
             HostKind::Hangup => ("--hangup", hangup),
             HostKind::Settings => ("--settings-in", settings_in),
             HostKind::Service => ("--service-in", service_in),
+            HostKind::Broadcast => ("--broadcast-in", broadcast_in),
         };
         let spec = &list[n];
         let ev = values::net_host(kind, spec).ok_or_else(|| bad(flag, spec, format!("want {}", kind.want())))?;
@@ -817,11 +837,12 @@ fn network(
                 "--net",
                 n,
                 "want off, or KEY=VAL,...: arfcn bsic plmn lac ci rxlev name short answer gprs rac internet content poc \
-                 relay stream push ber seed speech codec cs",
+                 relay stream push broadcast services settings ber seed speech codec cs",
             ));
         }
     }
     net.cell.push |= !service_in.is_empty();
+    net.cell.broadcast |= !broadcast_in.is_empty();
     Ok(())
 }
 

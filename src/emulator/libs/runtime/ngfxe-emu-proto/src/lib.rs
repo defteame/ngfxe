@@ -52,6 +52,8 @@ mod saved;
 #[cfg(feature = "testing")]
 pub mod testing;
 
+/// What a cell broadcast holds, from `ngfxe-net-vocab`.
+pub use ngfxe_net_vocab::broadcast;
 /// The hosted gateway's routes and wire versions, from `ngfxe-net-vocab`.
 pub use ngfxe_net_vocab::gateway;
 /// The internet port's bound, from `ngfxe-net-vocab`.

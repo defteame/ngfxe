@@ -531,14 +531,15 @@ mod tests {
         assert_eq!(board_behaviour(b), Some(ngfxe_node_upp::BEHAVIOUR));
     }
 
-    /// On every board a snapshot may lack the section of the subscriber's services, so one saved before the network had
-    /// them restores; the network's others it may not.
+    /// On every board a snapshot may lack the sections of the subscriber's services and of cell broadcast, so one saved
+    /// before the network had them restores; the network's others it may not.
     #[test]
-    fn a_snapshot_may_lack_the_subscriber_s_services() {
+    fn a_snapshot_may_lack_the_subscriber_s_services_and_cell_broadcast() {
         use ngfxe_emu_core::Node;
         let world = WorldOptions {
             cell: Some(ngfxe_vnet::VnetCell {
                 services: true,
+                broadcast: true,
                 ..ngfxe_vnet::VnetCell::default()
             }),
             ..WorldOptions::default()
@@ -559,8 +560,8 @@ mod tests {
                     .map(|d| d.optional)
             };
             assert_eq!(
-                (lacks("net.services"), lacks("net")),
-                (Some(true), Some(false)),
+                (lacks("net.services"), lacks("net.broadcast"), lacks("net")),
+                (Some(true), Some(true), Some(false)),
                 "board {}",
                 b.id
             );

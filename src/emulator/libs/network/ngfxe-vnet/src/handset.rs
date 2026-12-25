@@ -50,7 +50,10 @@ impl Network for Vnet {
     }
 
     fn may_lack(&self, key: u8) -> bool {
-        NetSection::of_key(key) == Some(NetSection::Services)
+        matches!(
+            NetSection::of_key(key),
+            Some(NetSection::Services | NetSection::Broadcast)
+        )
     }
 
     fn visit_section(&mut self, key: u8, v: &mut dyn Visitor) {

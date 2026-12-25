@@ -264,6 +264,9 @@ pub struct CellOptions {
     /// `push=on` or `off` (the default): the operator's push server, whose service messages the phone gets
     /// ([`NetHost::Service`], [`crate::api::Command::ServiceIn`]). Nothing without the internet.
     pub push: bool,
+    /// `broadcast=on`: cell broadcast; off by default. The cell sends its texts to every phone in it, the area's name
+    /// first ([`NetHost::Broadcast`], [`crate::api::Command::BroadcastIn`]).
+    pub broadcast: bool,
 }
 
 /// The network's time (`--net time= clock= zone= dst=`): whether MM INFORMATION carries it after each registration, when
@@ -391,6 +394,7 @@ impl Default for CellOptions {
             time: NetTime::default(),
             settings: true,
             push: false,
+            broadcast: false,
         }
     }
 }
@@ -465,6 +469,16 @@ pub enum NetHost {
         /// The page's address ([`crate::push::service`]).
         url: String,
         /// The text (none is shown where the phone opens the page).
+        text: String,
+    },
+    /// `--broadcast-in STEP:TOPIC[/LANGUAGE]:TEXT`: the cell broadcasts a text on a topic (the network needs
+    /// `broadcast=on`, which the flag switches on).
+    Broadcast {
+        /// The topic.
+        topic: u16,
+        /// The language, two small letters (ISO 639); empty where none is said.
+        language: String,
+        /// The text ([`crate::broadcast::broadcast`]).
         text: String,
     },
 }

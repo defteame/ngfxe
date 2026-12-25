@@ -62,6 +62,7 @@ fn cell(v: &mut dyn Visitor, c: &mut VnetCell) {
     v.bool(&mut c.relay);
     v.bool(&mut c.stream);
     v.bool(&mut c.services);
+    v.bool(&mut c.broadcast);
     v.u64(&mut c.start);
     v.bool(&mut c.start_given);
     v.i8(&mut c.zone_q);
@@ -164,6 +165,7 @@ mod tests {
                 relay: true,
                 stream: true,
                 services: true,
+                broadcast: true,
                 start: 123_456_789,
                 start_given: true,
                 zone_q: -14,

@@ -211,6 +211,7 @@ impl From<CellWire<InternetWire>> for CellOptions {
             settings: true,
             // an earlier log ran without the push server
             push: false,
+            broadcast: false,
         }
     }
 }

@@ -4,6 +4,7 @@
 //! schedules them by TC, and SI5 and SI6 on the SACCH.
 
 use super::*;
+use ngfxe_gsm::cbs;
 
 impl Vnet {
     fn si1(&self, out: &mut L2Block) {
@@ -66,9 +67,18 @@ impl Vnet {
         ie::lai(c.mcc, c.mnc, c.mnc3, c.lac, &mut m[2..7]);
         ie::cell_sel(&mut m[7..9]);
         ie::rach_ctl(&mut m[9..12]);
+        let mut len = 12;
+        if self.broadcast.is_some() {
+            // CBCH Channel Description, 10.5.2.5: the SDCCH/8 subchannel, the carrier, no hopping
+            m[12] = 0x64;
+            m[13] = 0x40 | (cbs::SUBCHANNEL << 3) | (c.sdcch_tn & 7);
+            m[14] = ((c.bsic & 7) << 5) | ((c.arfcn >> 8) & 3) as u8;
+            m[15] = c.arfcn as u8;
+            len = 16;
+        }
         // SI 4 Rest Octets, 10.5.2.35: SI4 rest octets_O (no selection parameters, no power offset: L, L; the GPRS
         // Indicator as in SI3); the L and Break Indicator L after it are padding.
-        let mut w = CsnWriter::new(&mut m[12..22], true);
+        let mut w = CsnWriter::new(&mut m[len..22], true);
         w.L();
         w.L();
         if c.gprs {
@@ -76,7 +86,7 @@ impl Vnet {
             w.put(0, 3);
             w.put(0, 1);
         }
-        b4(out, &m, 12);
+        b4(out, &m, len as u32);
     }
 
     /// SI 13 (44.018 §9.1.43a): the cell's GPRS parameters, on the BCCH norm at TC 4 (45.002 §6.3.1.3, SI13 POSITION

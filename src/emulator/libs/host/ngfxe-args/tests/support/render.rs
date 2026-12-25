@@ -123,6 +123,11 @@ pub fn to_run_args(o: &SessionOptions) -> Result<Vec<String>, Inexpressible> {
                 let spec = format!("{}:{how}:{url}{text}", e.at);
                 ("--service-in", HostKind::Service, spec)
             }
+            NetHost::Broadcast { topic, language, text } => {
+                let on = if language.is_empty() { "" } else { "/" };
+                let spec = format!("{}:{topic}{on}{language}:{text}", e.at);
+                ("--broadcast-in", HostKind::Broadcast, spec)
+            }
         };
         if values::net_host(kind, &spec).as_ref() != Some(e) {
             return Err(no(format!("{flag} {spec}: not a host event that reads back")));
@@ -131,6 +136,9 @@ pub fn to_run_args(o: &SessionOptions) -> Result<Vec<String>, Inexpressible> {
     }
     if !o.net.cell.push && o.net.host.iter().any(|e| matches!(e.what, NetHost::Service { .. })) {
         return Err(no("a service message without the push server"));
+    }
+    if !o.net.cell.broadcast && o.net.host.iter().any(|e| matches!(e.what, NetHost::Broadcast { .. })) {
+        return Err(no("a broadcast text without cell broadcast"));
     }
     // the world
     if o.sim.spec != "mini" {

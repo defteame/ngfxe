@@ -40,6 +40,11 @@ pub enum HostKind {
         /// The phone opens the page by itself; else it shows the text, and the page when its user asks for it.
         opens: bool,
     },
+    /// The cell broadcasts a text on a topic.
+    Broadcast {
+        /// The topic.
+        topic: u16,
+    },
 }
 
 /// An event of the network's host script (`--sms-in`, `--call-in`, `--hangup`, a session's command), done by the
@@ -50,7 +55,7 @@ pub struct HostEvent<'a> {
     pub at: u64,
     /// What.
     pub kind: HostKind,
-    /// The sender's or caller's number.
+    /// The sender's or caller's number, or the language of a broadcast.
     pub from: &'a str,
     /// The message's text, the settings format's name, or a service message's page and, after a space, its text.
     pub text: &'a str,

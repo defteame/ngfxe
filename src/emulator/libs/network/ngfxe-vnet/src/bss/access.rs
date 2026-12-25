@@ -87,7 +87,7 @@ impl Vnet {
         let tn = self.cell.sdcch_tn;
         let found = self
             .ded_alloc()
-            .zip((0..SUBCH as u8).find(|&s| self.ded_find(CHAN_SDCCH8, tn, s).is_none()));
+            .zip((0..SUBCH as u8).find(|&s| !self.is_cbch(s) && self.ded_find(CHAN_SDCCH8, tn, s).is_none()));
         let Some((di, sub)) = found.filter(|_| (self.agch_n as usize) < AGCH_Q) else {
             vlog!(self, fx, "VNET rach ra=0x{ra:02X} fn={fn_}: no channel");
             return;

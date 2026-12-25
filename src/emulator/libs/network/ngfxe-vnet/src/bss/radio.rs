@@ -85,7 +85,9 @@ impl AirL2 for Vnet {
                 true
             }
             UmChan::Sdcch | UmChan::Facch => {
-                let Some(di) = self.ded_of_block(b) else { return false };
+                let Some(di) = self.ded_of_block(b) else {
+                    return self.cbch_dl(b, l2);
+                };
                 if !self.ded_dl(fx, di, l2) {
                     return false;
                 }

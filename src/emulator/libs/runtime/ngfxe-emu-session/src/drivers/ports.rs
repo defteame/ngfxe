@@ -96,6 +96,9 @@ pub(crate) fn with_host<R>(e: &NetHostEvent, f: impl FnOnce(&HostEvent<'_>) -> R
             page = alloc::format!("{url} {text}");
             (HostKind::Service { opens: *opens }, "", page.as_str())
         }
+        NetHost::Broadcast { topic, language, text } => {
+            (HostKind::Broadcast { topic: *topic }, language.as_str(), text.as_str())
+        }
     };
     f(&HostEvent {
         at: e.at,

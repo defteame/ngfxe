@@ -48,6 +48,7 @@ use ngfxe_emu_core::net_options::Internet;
 pub use ngfxe_emu_core::Effects;
 pub use ngfxe_um::{AirClock, AirL2, Cs, L2Block, PdchBlock, UmBlock, UmChan};
 
+pub mod broadcast;
 mod bss;
 mod cc;
 pub mod cell;

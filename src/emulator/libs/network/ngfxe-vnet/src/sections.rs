@@ -33,11 +33,13 @@ pub enum NetSection {
     Stream,
     /// `net.services`: the subscriber's services, with `services=on`.
     Services,
+    /// `net.broadcast`: the cell's broadcast texts, with `broadcast=on`.
+    Broadcast,
 }
 
 impl NetSection {
     /// Every section, in the order the node registers them.
-    pub const ALL: [NetSection; 9] = [
+    pub const ALL: [NetSection; 10] = [
         NetSection::Net,
         NetSection::Ota,
         NetSection::Ip,
@@ -47,6 +49,7 @@ impl NetSection {
         NetSection::Relay,
         NetSection::Stream,
         NetSection::Services,
+        NetSection::Broadcast,
     ];
 
     /// Its key as the node registers it (`ngfxe_bts::Network::sections`): its place in [`NetSection::ALL`].
@@ -74,6 +77,7 @@ impl NetSection {
             NetSection::Relay => ngfxe_ipnet::relay::SECTION,
             NetSection::Stream => ngfxe_ipnet::stream::SECTION,
             NetSection::Services => crate::services::SECTION,
+            NetSection::Broadcast => crate::broadcast::SECTION,
         }
     }
 }
@@ -94,6 +98,7 @@ impl Vnet {
             (NetSection::Relay, gprs && ip.relay),
             (NetSection::Stream, gprs && ip.stream),
             (NetSection::Services, self.services.is_some()),
+            (NetSection::Broadcast, self.broadcast.is_some()),
         ]
         .into_iter()
         .filter_map(|(s, on)| on.then_some(s))
@@ -135,6 +140,11 @@ impl Vnet {
                     s.visit(v);
                 }
             }
+            NetSection::Broadcast => {
+                if let Some(b) = self.broadcast.as_deref_mut() {
+                    b.visit(v);
+                }
+            }
         }
     }
 }
@@ -151,8 +161,8 @@ mod tests {
     fn the_sections_are_the_registration_of_record() {
         for gprs in [false, true] {
             for internet in Internet::ALL {
-                for (poc, relay, stream, services) in (0..16).map(|b| (b & 1 != 0, b & 2 != 0, b & 4 != 0, b & 8 != 0))
-                {
+                for on in 0..32 {
+                    let [poc, relay, stream, services, broadcast] = [1, 2, 4, 8, 16].map(|b| on & b != 0);
                     let cell = VnetCell {
                         gprs,
                         internet,
@@ -160,6 +170,7 @@ mod tests {
                         relay,
                         stream,
                         services,
+                        broadcast,
                         ..VnetCell::default()
                     };
                     let n = Vnet::new(&NetConfig::new(cell, 26_000_000));
@@ -190,6 +201,9 @@ mod tests {
                     if services {
                         want.push("net.services");
                     }
+                    if broadcast {
+                        want.push("net.broadcast");
+                    }
                     let got: Vec<_> = n.sections().map(|s| s.leaf().name).collect();
                     assert_eq!(got, want, "{cell:?}");
                 }
@@ -203,7 +217,7 @@ mod tests {
         for (k, s) in NetSection::ALL.iter().enumerate() {
             assert_eq!((usize::from(s.key()), NetSection::of_key(s.key())), (k, Some(*s)));
         }
-        assert_eq!(NetSection::of_key(9), None);
+        assert_eq!(NetSection::of_key(10), None);
     }
 
     /// A section the network does not have visits nothing.
@@ -217,6 +231,7 @@ mod tests {
             NetSection::Relay,
             NetSection::Stream,
             NetSection::Services,
+            NetSection::Broadcast,
         ] {
             let mut w = ngfxe_emu_state::Saver::new(s.leaf().name);
             n.visit_section(s, &mut w);
