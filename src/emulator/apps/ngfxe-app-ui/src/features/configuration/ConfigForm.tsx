@@ -65,7 +65,7 @@ import type {
   PhoneStatus,
   SimChoice,
 } from "../../core/types";
-import { dspOfferOf, notYet, runsFullyOf } from "../../model/library/models";
+import { dspOfferOf, runsFullyOf } from "../../model/library/models";
 import { POP_PORT_NOTE, SIM_NONE_REASON, plugRow } from "../../model/options/connectorWords";
 import { LLE_NOTE, notFullyWords, OFFERS } from "../../model/options/dsp";
 import { BUZZ_SOUND_OFF, buzzLevelSpoken, buzzLevelWords, feelLine } from "../../model/options/feelWords";
@@ -126,7 +126,7 @@ import { chromeInset, toastLaneSizes, useFloaters, useFloatProfile, useStageKeep
 import { useStageRoom } from "../../shared/layout/room";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { baseName } from "../../shared/lib/text";
-import { hostCan, runningEarly } from "../../store/can";
+import { hostCan } from "../../store/can";
 import { useApp, useAppStore, usePicks, useWhere } from "../../store/context";
 import { itemOf } from "../../store/phones";
 import type { LiveKind, LiveSide } from "../../store/state";
@@ -623,7 +623,6 @@ export function ConfigForm({
   // the PC tools' links: the desktop listens itself; a site that has none says why, and so does a browser that blocks
   // them
   const linksDirect = useApp((s) => hostCan(s, "tcp_links"));
-  const early = useApp(runningEarly);
   const linksNone = useApp((s) => s.info?.unavailable.find((u) => u.capability === "host_links")?.reason ?? null);
   const linksOff = linksNone ?? (linksDirect ? null : browserBlocks(navigator.vendor, window.location.protocol));
   const links = o.fbus_tcp !== "" || o.ir_tcp !== "";
@@ -1765,16 +1764,8 @@ export function ConfigForm({
             />
           )}
         </Row>
-        {now?.links.ir.state.is === "missing" ? (
-          // a board without infrared has no row; a phone still being brought up says that it has none yet
-          early === null ? null : (
-            <Row id="ir_tcp" label="Infrared (IrDA)" labelId={f("ir-l")}>
-              <p className="flex min-h-input items-center text-body text-muted-foreground" data-link-not-yet="ir">
-                {notYet(early)}
-              </p>
-            </Row>
-          )
-        ) : (
+        {/* a board without infrared has no row, whichever phone it is */}
+        {now?.links.ir.state.is === "missing" ? null : (
           <Row id="ir_tcp" label="Infrared (IrDA)" labelId={f("ir-l")} waiting={w("ir_tcp")}>
             {(row) => (
               <LinkControl

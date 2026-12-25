@@ -4,7 +4,7 @@
 // factory's table (`DieSupport.runs_fully_with`) and offers only what the image's build offers (`BuildSupport.dsp`).
 // The Look row's Delete skin… asks first, as the Skins page does.
 
-import { CONFIG_ITEMS, type Skin } from "@ngfxe/core";
+import { CONFIG_ITEMS, FAMILIES, type Skin } from "@ngfxe/core";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -19,8 +19,9 @@ import { PC_TOOLS_NOTE } from "../../model/options/summary";
 import { lookOf, lookValue } from "../../model/skin/looks";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import type { SoundTake } from "../../store/state";
-import { renderIn, running, started, type Harness } from "../../test/harness";
+import { renderIn, running, runningStore, started, type Harness } from "../../test/harness";
 import { barFace, monoFace } from "../../test/skins";
+import { runningEarly } from "../../store/can";
 import { useApp } from "../../store/context";
 import { ConfigForm } from "./ConfigForm";
 import { MARK_WORDS, markShown, type ConfigMode } from "./kinds";
@@ -616,6 +617,45 @@ describe("the configuration form", () => {
     fireEvent.click(plug);
     expect(cmd).toHaveBeenLastCalledWith({ cmd: "plug", connector: "headset-jack", accessory: "headset" });
     expect(rows()).not.toContain("camera");
+  });
+
+  it("has no infrared row on a running phone whose board has none, also on one still being brought up", async () => {
+    const h = await runningStore("phone:extra-keys");
+    const { phone: p, library } = h.store.getState();
+    if (!p || !library) throw new Error("no phone");
+    const early = FAMILIES[0]?.table.models[0]?.product;
+    if (early === undefined) throw new Error("no model is being brought up");
+    const shown = (ir: "off" | "missing") => (
+      <TooltipProvider>
+        <ConfigForm
+          mode="running"
+          value={defaultOptions()}
+          onChange={() => undefined}
+          dsp="lle"
+          onDsp={() => undefined}
+          face={p.face}
+          status={{ ...p.status, links: { ...p.status.links, ir: { ...p.status.links.ir, state: { is: ir } } } }}
+          fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
+        />
+      </TooltipProvider>
+    );
+    const row = (id: string) => document.querySelector(`[data-config-row="${id}"]`);
+    for (const product of [null, early]) {
+      if (product !== null) {
+        const phones = library.phones.map((c) => (c.key === p.key ? { ...c, product } : c));
+        act(() => {
+          h.store.setState({ library: { ...library, phones } });
+        });
+        expect(runningEarly(h.store.getState())).not.toBeNull();
+      }
+      renderIn(h, shown("off"));
+      expect(row("ir_tcp")).not.toBeNull();
+      cleanup();
+      renderIn(h, shown("missing"));
+      expect(row("ir_tcp")).toBeNull();
+      expect(row("fbus_tcp")).not.toBeNull();
+      cleanup();
+    }
   });
 
   it("offers a battery charge only on a phone whose battery can start at one, and says the other's is always full", async () => {
