@@ -345,7 +345,6 @@ impl Beside {
     }
 
     /// Whether the NAND changed since it was last looked at.
-    #[cfg(feature = "native")]
     pub(crate) fn nand_changed(&self, nand: &[u8]) -> bool {
         self.last
             .iter()

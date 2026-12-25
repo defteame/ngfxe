@@ -77,7 +77,10 @@ pub use self::exports::{CoreHandle, factory_revision, machine_behaviour, main, s
 use self::host::{Services, with_phone};
 use self::live::{take_audio_port, to_phone};
 use self::probe::{ProbeRun, start_probe};
-use self::run::{display_blank, kick_keeper, phone_command, schedule, try_download, try_download_parts, try_downloads};
+use self::run::{
+    display_blank, kick_keeper, phone_command, schedule, serve_requests, try_download, try_download_parts,
+    try_downloads,
+};
 #[cfg(feature = "second-core")]
 pub use self::second::second_serve;
 use crate::driver::Phone;

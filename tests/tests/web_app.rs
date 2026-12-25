@@ -1226,6 +1226,22 @@ fn the_app_keeps_the_phone_through_a_reload() {
     }
 }
 
+/// A phone stopped the moment it says it has a picture, and started again at once, in OPFS and IndexedDB
+/// (`test/stopped-save.mjs`): the picture is on it whole, the bytes that were sent, and has no mark.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_stopped_as_it_saves_a_file_keeps_it_whole() {
+    let test = "web_app::a_phone_stopped_as_it_saves_a_file_keeps_it_whole";
+    for query in ["", "?store=idb"] {
+        checked(
+            test,
+            query,
+            "stopped-save",
+            &["started_again", "not_marked", "same_bytes", "no_errors"],
+        );
+    }
+}
+
 /// A phone's own files in the page (`test/phone-files.mjs`): listed by kind beside the running phone, a picture's thumbnail
 /// and preview drawn, a file saved alone the same bytes as in *Export all content*, which holds them all with a README; a
 /// text from the network read from the phone, its conversation saved and exported; the Java apps by their names and icons, one

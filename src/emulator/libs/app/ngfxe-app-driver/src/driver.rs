@@ -1401,6 +1401,10 @@ impl<E: Opens> Phone<E> {
     }
 
     fn publish_status<H: Host>(&mut self, h: &mut H, force: bool) {
+        // stopped: what the page last heard stands, paused or not ([`Phone::settle_begin`])
+        if self.settling() {
+            return;
+        }
         let mut st = phone_status(&self.s);
         st.speed_pct = self.pacer.speed_pct().unwrap_or(0);
         st.paused = self.paused;
@@ -1444,6 +1448,9 @@ impl<E: Opens> Phone<E> {
 
     /// The lights' report, when one is due (`lights`: something changed, 20 ms of host time since the last).
     fn publish_lights<H: Host>(&mut self, h: &mut H) {
+        if self.settling() {
+            return;
+        }
         if let Some(r) = self.lights.report(self.s.steps(), h.wall_us()) {
             h.post(PageEvent::Lights(Box::new(r)));
         }

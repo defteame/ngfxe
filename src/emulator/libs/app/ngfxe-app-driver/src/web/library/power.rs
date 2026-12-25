@@ -28,7 +28,7 @@ use crate::driver::{KeptSuite, Launch, Live, Phone};
 use crate::dsp;
 use crate::web::host::{Kept, plain};
 use crate::web::owner;
-use crate::web::{Shared, answer, display_blank, failed, kick_keeper, notice, schedule};
+use crate::web::{Shared, answer, display_blank, failed, kick_keeper, notice, schedule, serve_requests};
 use ngfxe_app_model::store::layout::PhoneDir;
 use ngfxe_app_shell::cards::{RowKey, phone_key};
 use ngfxe_app_shell::journal::{Journal, Recovered};
@@ -1321,6 +1321,8 @@ fn closed_as(w: &Shared, taken: bool) {
             refresh(&w2).await;
         }
     });
+    // what was asked while the phone finished what it writes
+    serve_requests(w);
 }
 
 /// How long a closed phone's last state waits for IndexedDB's answer, in looks of 50 ms.

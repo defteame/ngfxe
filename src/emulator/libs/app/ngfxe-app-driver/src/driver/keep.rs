@@ -24,16 +24,18 @@ use crate::{dsp, xlat};
 const PERSIST_EVERY_US: u64 = 10_000_000;
 
 /// How long the flash has been quiet when a phone that is stopped is let go, microseconds of the phone's own time
-/// ([`Phone::settle`]).
-#[cfg(feature = "native")]
+/// ([`Phone::settle_begin`]).
 const QUIET_US: u64 = 2_000_000;
 
-/// How long a phone that is stopped may finish what it writes, microseconds of the wall ([`Phone::settle`]): for a
-/// computer that runs it well below real time. Any other is through long before.
-#[cfg(feature = "native")]
+/// How long a phone that is stopped may finish what it writes, microseconds of the wall ([`Phone::settle_begin`]): for
+/// a computer that runs it well below real time. Any other is through long before.
 const SETTLE_US: u64 = 15_000_000;
+/// The same for one stopped in the first [`STARTING_US`] after it was switched on. It writes all the time then, longest at
+/// its first start, and none of it is its person's.
+const START_SETTLE_US: u64 = 5_000_000;
+/// How long a phone counts as starting there, microseconds of its own time: before it takes a key or a file.
+const STARTING_US: u64 = 5_000_000;
 /// How often it is looked at meanwhile, microseconds of the phone's own time.
-#[cfg(feature = "native")]
 const LOOK_US: u64 = 100_000;
 
 /// How long the phone's memory has been still when it has finished writing ([`Phone::finish_writing`]), microseconds of its
@@ -116,6 +118,17 @@ fn profile_due(n: u32) -> bool {
     matches!(n, 1 | 2 | 4) || n.is_multiple_of(6)
 }
 
+/// Whether a flash that last changed at `changed` (0: not since the phone opened) is quiet at `now`, in the phone's own
+/// time.
+fn quiet(now: u64, changed: u64) -> bool {
+    changed == 0 || now.saturating_sub(changed) >= QUIET_US
+}
+
+/// How long a phone stopped at `now`, its own time, may finish what it writes, microseconds of the wall.
+fn settle_most(now: u64) -> u64 {
+    if now < STARTING_US { START_SETTLE_US } else { SETTLE_US }
+}
+
 /// Whether none of the `changes` (a block, and when it was seen to change) is younger than [`STILL_US`] at `now`, the
 /// phone's own time.
 fn still_at(now: u64, changes: &[(usize, u64)]) -> bool {
@@ -182,6 +195,19 @@ pub(super) struct Kept {
     store: Option<Box<StoreKeeping>>,
     /// The periodic writes since the phone opened ([`profile_due`]).
     periodic: u32,
+    /// The phone was stopped, and finishes what it writes ([`Phone::settle_begin`]).
+    settling: Option<Box<Settling>>,
+}
+
+/// A stopped phone finishing what it writes ([`Phone::settle_begin`]).
+struct Settling {
+    /// The wall time it is let go at, quiet or not.
+    until: u64,
+    /// The flash as last looked at.
+    seen: Vec<u8>,
+    /// When it was, and when it last changed, in the phone's own time.
+    looked: u64,
+    changed: u64,
 }
 
 /// Where a phone's translators' store is kept (`ngfxe_app_shell::xlat_store`), as the host opening the phone found it
@@ -252,6 +278,7 @@ impl Kept {
                 })
             }),
             periodic: 0,
+            settling: None,
         }
     }
 
@@ -689,58 +716,97 @@ impl<E: Opens> Phone<E> {
         still_at(self.s.status().guest_us, self.kept.changes()) && !self.card_busy()
     }
 
-    /// Lets a phone that is about to be closed finish what it writes: it runs on at full speed, without sound, until its
-    /// flash has been quiet for `QUIET_US`, for `SETTLE_US` of the wall at most. The phone answers (a photo saved, a file
-    /// received) before its flash holds it, so a phone stopped at once could cut its newest file short. Nothing for one
-    /// that is off, that has ended, or that has written nothing lately.
-    #[cfg(feature = "native")]
-    pub fn settle<H: Host>(&mut self, h: &mut H) {
-        use ngfxe_emu_proto::payload::PowerState;
-        use ngfxe_emu_session::GuestDuration;
-
-        let at_rest = |p: &Self| {
-            let st = p.s.status();
-            p.closed || p.ended || st.power == PowerState::Off || st.broken.is_some()
-        };
-        if at_rest(self) || self.kept.paths.is_none() {
-            return;
+    /// Lets a phone that is about to be closed finish what it writes. The phone answers (a photo saved, a file received)
+    /// before its flash holds it, so one closed at once could cut its newest file short. It runs on at full speed until
+    /// its flash has been quiet for `QUIET_US`, for `SETTLE_US` of the wall at most (`settle_most`), a paused one too: the
+    /// host gives it slices until [`Phone::settled`]. Nothing is heard of it, and what is shown of it stands as it was.
+    /// False, and nothing begun, for a phone that is off, that has ended, or that has written nothing lately.
+    pub fn settle_begin<H: Host>(&mut self, h: &mut H) -> bool {
+        if self.settling() {
+            return true;
         }
-        let begun = h.wall_us();
+        if self.at_rest() || self.kept.paths.is_none() {
+            return false;
+        }
         let now = self.s.status().guest_us;
+        let until = h.wall_us() + settle_most(now);
         let Some(memory) = files::Memory::of(&self.s) else {
-            return;
+            return false;
         };
         // changed since the last write of the kept state, or at one before it
         let same = self.kept.dirty(&crate::kept::medium(&self.s)).is_empty()
             && !self.beside.nand_changed(&crate::kept::nand(&self.s));
-        let mut seen = memory.copy();
-        let mut changed = if same {
+        let changed = if same {
             self.kept.changes().iter().map(|(_, at)| *at).max().unwrap_or(0)
         } else {
             now
         };
-        let quiet = |now: u64, changed: u64| changed == 0 || now.saturating_sub(changed) >= QUIET_US;
         if quiet(now, changed) {
-            return;
+            return false;
         }
+        self.kept.settling = Some(Box::new(Settling {
+            until,
+            seen: memory.copy(),
+            looked: now,
+            changed,
+        }));
         self.fast = true;
+        self.pause_at = None;
         self.vibra_none(h);
+        h.audio_flush();
         self.pause_quietly(false, h);
         self.anchor(h);
-        while !at_rest(self) && h.wall_us().saturating_sub(begun) < SETTLE_US {
-            self.slice(GuestDuration::Micros(LOOK_US), h);
-            let now = self.s.status().guest_us;
+        true
+    }
+
+    /// Whether the phone finishes what it writes, to be closed then ([`Phone::settle_begin`]).
+    #[must_use]
+    pub fn settling(&self) -> bool {
+        self.kept.settling.is_some()
+    }
+
+    /// Whether a phone that was let finish what it writes is through, asked after each of its slices: its flash is quiet,
+    /// it is off or has ended, or its time is up. True for any other.
+    pub fn settled<H: Host>(&mut self, h: &H) -> bool {
+        let Some(mut f) = self.kept.settling.take() else {
+            return true;
+        };
+        let now = self.s.status().guest_us;
+        let mut through = self.at_rest() || h.wall_us() >= f.until;
+        if !through && now.saturating_sub(f.looked) >= LOOK_US {
+            f.looked = now;
             let Some(memory) = files::Memory::of(&self.s) else {
-                break;
+                return true;
             };
-            let blocks = memory.differing(&seen);
-            if !blocks.is_empty() {
-                changed = now;
-                memory.lay(&mut seen, &blocks);
-            } else if quiet(now, changed) {
-                break;
+            let blocks = memory.differing(&f.seen);
+            if blocks.is_empty() {
+                through = quiet(now, f.changed);
+            } else {
+                f.changed = now;
+                memory.lay(&mut f.seen, &blocks);
             }
         }
+        if !through {
+            self.kept.settling = Some(f);
+        }
+        through
+    }
+
+    /// [`Phone::settle_begin`], to its end: for a host whose loop may wait for it.
+    #[cfg(feature = "native")]
+    pub fn settle<H: Host>(&mut self, h: &mut H) {
+        if !self.settle_begin(h) {
+            return;
+        }
+        while !self.settled(h) {
+            self.slice(ngfxe_emu_session::GuestDuration::Micros(LOOK_US), h);
+        }
+    }
+
+    /// Whether the phone writes nothing any more: it is off, or its run has ended.
+    fn at_rest(&self) -> bool {
+        let st = self.s.status();
+        self.closed || self.ended || st.power == ngfxe_emu_proto::payload::PowerState::Off || st.broken.is_some()
     }
 
     /// Ends the session as closing its window does: the run's end (its lines to the log, the links reported), then what

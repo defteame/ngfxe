@@ -1869,8 +1869,9 @@ fn options_kept_as_a_phone_stops_are_in_the_listing_after_it() {
 }
 
 /// What a tab still writes into a phone's folder as another tab takes the phone over (`opfs-take-over.ts`): each write a
-/// page makes by itself, and a start's, on its way to a slow storage at that moment. It ends before the other tab's start
-/// reads the folder, which says that it waits; so that tab runs the memory its folder holds, never one written over since.
+/// page makes by itself, a start's and a stop's, on its way to a slow storage at that moment. It ends before the other
+/// tab's start reads the folder, which says that it waits; so that tab runs the memory its folder holds, never one
+/// written over since. A stopped phone that still finishes what it writes ends there, and writes nothing more.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn nothing_is_written_into_a_phone_another_tab_took_over() {
@@ -1883,7 +1884,7 @@ fn nothing_is_written_into_a_phone_another_tab_took_over() {
     };
     let Some(node) = node_or_skip(test) else { return };
     let mut red = Vec::new();
-    for at in ["memory", "log", "list", "options", "start"] {
+    for at in ["memory", "log", "list", "options", "start", "stopping", "stopped"] {
         let out = Command::new(&node)
             .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-take-over.ts"))
             .arg("--wasm")

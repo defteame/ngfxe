@@ -24,6 +24,9 @@ use ngfxe_app_shell::cards;
 use ngfxe_app_shell::web::store::Store;
 use ngfxe_app_shell::web::{set_timeout, unref};
 
+/// How soon a stopped phone that finishes what it writes is looked at again while its loop waits, wall microseconds.
+const SETTLE_LOOK_US: u64 = 20_000;
+
 /// A message from the page: an envelope of the typed protocol.
 pub(super) fn on_message(w: &Shared, data: &JsValue) {
     if !data.is_object() {
@@ -205,10 +208,14 @@ fn phone_typed(w: &Shared, pc: &PhoneCommand) {
     }
 }
 
-/// A command for the running phone: applied now (queued while it opens); a snapshot to load is read first.
+/// A command for the running phone: applied now (queued while it opens); a snapshot to load is read first. A phone that
+/// was stopped and still finishes what it writes takes none but the page's that asks for its state, as it goes away.
 pub(super) fn phone_command(w: &Shared, cmd: PhoneCmd) {
     if w.borrow().opening.is_some() {
         w.borrow_mut().pending.push(cmd);
+        return;
+    }
+    if settling(w) && !matches!(cmd, PhoneCmd::Persist) {
         return;
     }
     match cmd {
@@ -218,10 +225,14 @@ pub(super) fn phone_command(w: &Shared, cmd: PhoneCmd) {
                 library::load_snapshot(&w2, path).await;
             });
         }
+        // at once, or once the phone has finished what it writes: the loop runs it on until then ([`tick`]), and the
+        // requests wait ([`serve_requests`])
         PhoneCmd::Close => {
-            w.borrow_mut().appends_forced = true;
-            let _ = with_phone(w, |p, host| p.close(host));
-            library::closed(w);
+            if with_phone(w, |p, host| p.settle_begin(host)) == Some(true) {
+                schedule(w);
+            } else {
+                close(w);
+            }
         }
         c => {
             // what a person leaves is written at once: the appends' batch flushed at a pause, a snapshot, or a
@@ -233,6 +244,18 @@ pub(super) fn phone_command(w: &Shared, cmd: PhoneCmd) {
             schedule(w);
         }
     }
+}
+
+/// Whether the running phone was stopped and finishes what it writes ([`crate::driver::Phone::settle_begin`]).
+fn settling(w: &Shared) -> bool {
+    w.borrow().phone.as_ref().is_some_and(crate::driver::Phone::settling)
+}
+
+/// The running phone closed.
+fn close(w: &Shared) {
+    w.borrow_mut().appends_forced = true;
+    let _ = with_phone(w, |p, host| p.close(host));
+    library::closed(w);
 }
 
 /// The display (the typed protocol's `display`): a canvas the page transferred, or another drawing for the one held.
@@ -303,7 +326,9 @@ pub(super) fn display_blank(w: &Shared, face: Option<&Face>) {
     }
 }
 
-/// Starts the request queue unless it runs: each request in its turn, the storage's work awaited.
+/// Starts the request queue unless it runs: each request in its turn, the storage's work awaited. None begins while a
+/// stopped phone finishes what it writes: a start, a deletion or an export of it comes after its last file
+/// ([`library::closed`]).
 pub(super) fn serve_requests(w: &Shared) {
     {
         let mut wb = w.borrow_mut();
@@ -314,7 +339,7 @@ pub(super) fn serve_requests(w: &Shared) {
     }
     let w2 = Rc::clone(w);
     wasm_bindgen_futures::spawn_local(async move {
-        loop {
+        while !settling(&w2) {
             let next = w2.borrow_mut().requests.pop_front();
             let Some((msg, extras)) = next else { break };
             // the request's answers go with its id while it is served
@@ -372,6 +397,16 @@ pub(super) fn tick(w: &Shared) {
             break;
         }
         let _ = with_phone(w, |p, _| p.run_on());
+    }
+    if settling(w) {
+        if with_phone(w, |p, host| p.settled(host)) == Some(true) {
+            close(w);
+            return;
+        }
+        // one that waits is looked at again soon: its time to finish is the wall's
+        if matches!(next, Next::Wait) {
+            next = Next::Sleep(SETTLE_LOOK_US);
+        }
     }
     match next {
         Next::Yield => schedule(w),

@@ -479,11 +479,14 @@ phone out of its lists, and an export has its own switch.
   and takes its name once it is whole. What a save that was cut off left there is deleted by the next save into that
   folder, if its name is exactly such a one and nothing wrote to it for ten minutes. A zip that loses a write ends
   there: no zip, and why.
-- A phone stopped as it writes would cut its newest file short. The desktop app lets one finish first
-  (`Phone::settle`: at full speed, until its flash is quiet, fifteen seconds at most). So does `ngfxe run --install`
-  without `--steps`. It ends once the flash has been quiet four seconds of the phone's time, so its flash image
-  (`--nor-out`) then holds every file. A phone that writes on is stopped after a minute. A browser's tab closes at
-  once. Its phone has what was last kept, and a file that is not whole there is marked as cut short.
+- A phone stopped as it writes would cut its newest file short. Both apps let one finish first, a paused one too
+  (`Phone::settle_begin`: at full speed, until its flash is quiet, fifteen seconds at most, and five where it was
+  switched on less than five seconds of its own time before). Nothing is heard of it meanwhile, and its screen stands.
+  In a browser, what is asked meanwhile waits until the phone is closed.
+  `ngfxe run --install` without `--steps` lets it finish too: until the flash has been quiet four seconds of the
+  phone's time, so its flash image (`--nor-out`) then holds every file, and for a minute at most. A browser's tab
+  that is closed ends at once. Its phone has what was last kept, and a file that is not whole there is marked as cut
+  short.
 - A snapshot loaded, or a restart, drops what was read, and it is read again. An idle phone's writes elsewhere in its
   flash cost no reading.
 - With the phone off, `ngfxe_app_files::card` adds and deletes files as a card reader would. The desktop core

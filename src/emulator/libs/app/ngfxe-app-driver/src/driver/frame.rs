@@ -77,6 +77,10 @@ impl FrameOut {
 impl<E: Opens> Phone<E> {
     /// The session's newest frame to the host ([`Host::frame`]) when `show`'s rule says it goes.
     pub(super) fn publish_frame<H: Host>(&mut self, h: &mut H, show: Show) {
+        // stopped: its screen stands ([`Phone::settle_begin`])
+        if self.settling() {
+            return;
+        }
         let Some(f) = self.s.frames().into_iter().next() else {
             return;
         };

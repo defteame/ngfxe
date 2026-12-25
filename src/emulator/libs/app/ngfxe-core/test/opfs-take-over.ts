@@ -11,13 +11,15 @@
 // before, when B runs the memory its folder holds (else B's changed blocks go into another memory than they were changed
 // in), when A is told, and when B is told what it waits for. Prints one JSON line; exits 0 when it passed.
 //
-//   node opfs-take-over.ts --wasm DIR --image FILE --at list|log|options|memory|start
+//   node opfs-take-over.ts --wasm DIR --image FILE --at list|log|options|memory|start|stopping|stopped
 //
 //   list     the list of the files that came with the phone, made when they are asked for
 //   log      the phone's log, written about once a second
 //   options  the options a page keeps half a second after a change
 //   memory   the whole memory of a phone whose state could not be kept at its start, written again 15 s later
 //   start    A's own start, its last files not written yet
+//   stopping A's phone stopped, and still finishing what it writes: it ends there, and nothing of it is written
+//   stopped  the last files of A's stopped phone
 
 import { gunzipSync } from "node:zlib";
 
@@ -39,10 +41,15 @@ const LATE: Record<string, [file: string, step: "move" | "handle", after?: strin
   // what the journal left settled, the die is opened once more before it is written whole
   memory: ["media/upp.nor", "handle", "remove die.j0"],
   start: ["machine.txt", "move"],
+  // no write of A's is waited for
+  stopping: ["", "move"],
+  stopped: ["rtc.txt", "move"],
 };
 const late = LATE[at];
 if (!wasm || !image || !late) {
-  console.error("usage: node opfs-take-over.ts --wasm DIR --image FILE --at list|log|options|memory|start");
+  console.error(
+    "usage: node opfs-take-over.ts --wasm DIR --image FILE --at list|log|options|memory|start|stopping|stopped",
+  );
   process.exit(2);
 }
 
@@ -53,6 +60,8 @@ const HELD_MS = 3_000;
 const MOST_MS = 120_000;
 /** The time of its own by which A's phone has changed its memory since its start, ms. */
 const CHANGED_MS = 60_000;
+/** The time of its own at which A's phone is stopped, still writing as it starts (`stopping`), ms. */
+const STARTED_MS = 1_000;
 
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 /** Something that happens once, and is waited for. */
@@ -145,8 +154,9 @@ async function without(name: string): Promise<void> {
   await dir.removeEntry(name).catch(() => undefined);
 }
 const result: Record<string, unknown> = { ok: false, at };
-/** A's phone's own time, ms. */
+/** A's phone's own time, ms, and whether it is closed. */
 let guest = 0;
+let closed = false;
 
 try {
   const a = await tab("A", wasm);
@@ -162,6 +172,14 @@ try {
   if (at === "start") {
     armed = true;
     a.open(phone.key, options).catch(() => undefined);
+  } else if (at === "stopping") {
+    a.on("status", (s) => (guest = s.guest_ms));
+    a.on("state", ({ state }) => (closed = state === "closed"));
+    await a.open(phone.key, options);
+    await until("A's phone writing as it starts", () => guest > STARTED_MS);
+    a.close();
+    await sleep(200);
+    asked = true;
   } else {
     a.on("status", (s) => (guest = s.guest_ms));
     await a.open(phone.key, options);
@@ -177,12 +195,14 @@ try {
     if (at === "list") await without(late[0]);
     armed = true;
     if (at === "list") a.openFiles(phone.key);
+    if (at === "stopped") a.close();
     if (at === "options") a.remember(phone.key, { ...options, lcd_strength: 50 });
   }
   await until(`A's ${late[0]} on its way`, () => asked);
 
   // the page's take-over (`core/owner.ts`), then its start
   const from = seen.length;
+  const finishing = !closed;
   taking = true;
   const { locks } = navigator as unknown as {
     locks: { request(name: string, options: object, then: () => void): Promise<unknown> };
@@ -218,11 +238,13 @@ try {
   const checks = {
     b_holds_the_folder: holds >= 0,
     b_asks_nothing_before: early.length === 0,
-    a_wrote_it: since.some((x) => x.tab === "A" && x.file === late[0]),
+    // one still finishing what it writes writes no more of it
+    a_wrote_it: at === "stopping" ? finishing : since.some((x) => x.tab === "A" && x.file === late[0]),
     nothing_of_a_after: holds >= 0 && after.length === 0,
     b_runs_what_is_kept: ran.length > 0 && differ === 0,
-    a_told: words.A.includes("This phone was taken over in another tab."),
-    b_told: words.B.some((x) => x.includes("still writing this phone's files")),
+    // a phone that is closed already has nobody to tell, and one that writes nothing is not waited for
+    a_told: at === "stopped" || words.A.includes("This phone was taken over in another tab."),
+    b_told: at === "stopping" || words.B.some((x) => x.includes("still writing this phone's files")),
   };
   result.checks = checks;
   result.ok = Object.values(checks).every(Boolean);
