@@ -1024,6 +1024,41 @@ mod tests {
         }
     }
 
+    /// Every trial that only a family's feature builds is run by a row: a test target of the trials' manifest whose
+    /// `required-features` name the family is named by a row that turns it on. No row would tell that one no longer
+    /// builds or fails.
+    #[test]
+    fn every_trial_of_a_family_is_named_by_a_row() {
+        let manifest = crate::util::tree::repo_root().join("tests/Cargo.toml");
+        let manifest: toml::Table = toml::from_str(&std::fs::read_to_string(manifest).unwrap()).unwrap();
+        let runs = |target: &str, family: &str| {
+            STEPS.iter().any(|r| match r.run {
+                Run::Feature(args, _) => {
+                    args.windows(2).any(|w| w == ["--test", target])
+                        && args
+                            .windows(2)
+                            .any(|w| w[0] == "--features" && w[1].split(',').any(|f| f == family))
+                }
+                _ => false,
+            })
+        };
+        let (mut seen, mut unnamed) = (0, Vec::new());
+        for t in manifest["test"].as_array().expect("the trials") {
+            let name = t["name"].as_str().expect("a name");
+            let needs = t.get("required-features").and_then(toml::Value::as_array);
+            for f in needs.into_iter().flatten().filter_map(toml::Value::as_str) {
+                if matches!(f, "tiku" | "wd2") {
+                    seen += 1;
+                    if !runs(name, f) {
+                        unnamed.push(name);
+                    }
+                }
+            }
+        }
+        assert!(seen > 0, "no trial needs a family's feature");
+        assert!(unnamed.is_empty(), "no row runs {unnamed:?}");
+    }
+
     /// A clippy lint allowed or expected under a feature is found, wherever its predicate and its lints are written;
     /// one allowed under a target, a rustc lint under a feature and a derive under a feature are not.
     #[test]
@@ -1309,6 +1344,11 @@ metrics default
 audit-sampled default upp
 features-tiku-radio-long long tiku
 features-tiku-devices-long long tiku
+features-tiku-dsps long tiku
+features-tiku-idle long tiku
+features-tiku-panel long tiku
+features-tiku-selftest-parts long tiku
+features-tiku-music-clips long tiku
 bench-same long tiku
 scenarios-long long upp
 scenarios-tiku-long long tiku

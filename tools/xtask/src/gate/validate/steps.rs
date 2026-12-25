@@ -2224,6 +2224,122 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("tiku"),
+    // the phone's parts one by one on its firmware (each needs NGFXE_FIRMWARES): its two DSPs on their own code
+    Row::new(
+        "features-tiku-dsps",
+        "check-features: the tiku family's two DSPs on their own code",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_dsps",
+                "--locked",
+            ],
+            "the two DSPs of the tiku family's phone no longer start from their reset targets, run their first \
+             steps as a core on a flat memory does, answer their mail and idle, or go on from a snapshot as before it",
+        ),
+    )
+    .of("tiku"),
+    // its MCU asleep at the idle screen, and what a save inside that sleep keeps
+    Row::new(
+        "features-tiku-idle",
+        "check-features: the tiku family's MCU asleep at its idle screen",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_idle",
+                "--locked",
+            ],
+            "the MCU of the tiku family's phone no longer sleeps once its idle task may, or a snapshot taken in its \
+             sleep does not go on as the machine that saved it",
+        ),
+    )
+    .of("tiku"),
+    // its front panel and its lights
+    Row::new(
+        "features-tiku-panel",
+        "check-features: the tiku family's front panel and lights",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_panel",
+                "--locked",
+            ],
+            "the tiku family's phone at its idle screen no longer has its power, its SIM, its charged battery or its \
+             display's and keypad's lights on its panel",
+        ),
+    )
+    .of("tiku"),
+    // its self-test's parts, and its radio self-test at power-up
+    Row::new(
+        "features-tiku-selftest-parts",
+        "check-features: the tiku family's self-test parts",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_selftest_parts",
+                "--locked",
+            ],
+            "the self-test parts of the tiku family's phone are not composed from its board, or its radio self-test at \
+             power-up no longer passes on its tuner",
+        ),
+    )
+    .of("tiku"),
+    // music and clips put on it and played (needs the 6230's finished image in the factory's cache, which
+    // `features-tiku-boot`'s trials make there)
+    Row::new(
+        "features-tiku-music-clips",
+        "check-features: music and clips put on the tiku family's phone and played",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_content",
+                "--locked",
+            ],
+            "music or a clip put on the tiku family's phone over its cable or onto its card does not play from there, \
+             or a file deleted or a transfer cancelled is not gone, or stops the phone",
+        ),
+    )
+    .of("tiku"),
     // the speed bench's TIKU machine is the one `ngfxe run` runs: the 6230's idle, call and recorder states made by both
     // from power-on with the same presses, and a stretch of each class from them, byte for byte (`ngfxe-bench same`;
     // ngfxe built with tiku first; the 6230's die from ngfxe factory's cache, without which the trial fails)
