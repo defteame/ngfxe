@@ -20,7 +20,7 @@ import { pageEnv, readStored, resolveFlags, setPage } from "./core/flags";
 import { probeGate, renewCode, wordsOfProbe } from "./core/gate";
 import { errorText } from "./shared/lib/text";
 import { installMeasurePanel, measureAsked } from "./features/developer/measure";
-import { installLeave } from "./app/leave";
+import { installLeave, showStart } from "./app/leave";
 import { endStuckLoad } from "./app/loadBar";
 import { installTestHooks, pageDeps } from "./app/page";
 import { applyAppearance, readAppearance } from "@ngfxe/ui-kit/theme";
@@ -130,10 +130,16 @@ loadEnv()
         if (power !== null && power !== "") autostart(store, power, autostartOptions(window.location.search));
       });
     // left, the core and the page's own things are ended (`./app/leave.ts` says why, even for a page kept for Back)
-    installLeave(window, () => {
-      core.dispose();
-      deps.dispose();
-    });
+    installLeave(
+      window,
+      () => {
+        core.dispose();
+        deps.dispose();
+      },
+      () => {
+        showStart(root);
+      },
+    );
   })
   .catch(async (e: unknown) => {
     // on a gated site a load refused may be a changed code: one probe tells it from the rest

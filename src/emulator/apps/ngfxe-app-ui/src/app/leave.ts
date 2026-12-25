@@ -4,6 +4,11 @@
 // sound context and pickers; nothing is asked of the core then. A page brought back from the back-forward cache
 // (`pageshow`, `persisted`) loads again, with a new core.
 //
+// A page that may come back shows the start (`./Starting.tsx`) from the moment it is left, its app taken down. Until the
+// answer to its new load comes, which a slow network can take seconds for, the page it was stays on the screen, and the
+// app would take the end of its core for a failure ("The emulator failed", over a phone that takes no key) and ask
+// whether to leave the phone it thinks is running.
+//
 // The core ends even when the page may come back: a page in the back-forward cache keeps its workers, frozen, and
 // Chrome crashes the tab's renderer when such a page's core writes a phone's file at that moment (a sync access
 // handle's `truncate`, which asks the browser for room) and the page is then put out of the cache because another page
@@ -19,14 +24,29 @@
 // at a pause and when the page is hidden (`keyListeners.ts`). A page closed or left keeps what was last written, like a
 // phone whose battery is taken out.
 
-/** Installs the page's leaving on `win`: `end` runs at every `pagehide`, and a page brought back from the back-forward
- *  cache loads again. Returns the listeners' removal. */
-export function installLeave(win: Window, end: () => void): () => void {
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import type { Root } from "react-dom/client";
+
+import { Starting } from "./Starting";
+
+/** Shows the start in the app's place on `root`, at once. */
+export function showStart(root: Pick<Root, "render">): void {
+  flushSync(() => {
+    root.render(createElement(Starting));
+  });
+}
+
+/** Installs the page's leaving on `win`: `end` runs at the first `pagehide`, then, on a page the browser keeps for Back,
+ *  `starting` puts the start in the app's place; a page brought back from the back-forward cache loads again. Returns
+ *  the listeners' removal. */
+export function installLeave(win: Window, end: () => void, starting: () => void): () => void {
   let ended = false;
-  const hide = () => {
+  const hide = (e: PageTransitionEvent) => {
     if (ended) return;
     ended = true;
     end();
+    if (e.persisted) starting();
   };
   const show = (e: PageTransitionEvent) => {
     if (e.persisted) win.location.reload();
