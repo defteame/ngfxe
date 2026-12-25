@@ -43,8 +43,9 @@ own, play.
 No Java app goes by infrared: the phone takes none that
 way. gnokii and Gammu know it over the cable; Nokia PC Suite 5.62's request for a serial port is refused by the phone,
 as a real one's would be: its firmware has no serial port to turn the cable into, whatever the cable. The charger, a
-headset with its button and the SIM card's holder can be plugged in and out while it runs; it takes no car kit,
-loopset or battery setting. Its FM radio plays with a headset in, and its camera takes photos and video clips,
+headset with its button and the SIM card's holder can be plugged in and out while it runs; it takes no car kit
+or loopset. Its battery starts full or with a charge you choose, and runs down and is charged from there. Its FM radio
+plays with a headset in, and its camera takes photos and video clips,
 which play back with their sound. A memory card goes in its slot while it is off, as the real one's lies under its
 battery: the phone formats it, reads and writes it at the card's pace, and a card can be made here with your files
 on it. Files go onto the card and come off it as with a card reader while the phone is off (a running phone is
@@ -218,7 +219,7 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 | Functional covers | The 3220's Fun Shell: its presence, its link and the Java suite it installs; not its own software, its LEDs (the app draws them) or its motion sensor. The 5140's GPS shell: its link only, no GPS answers. | 3220, 5140 |
 | Push-to-talk | The operator's service inside the emulated network, with its test peers; two emulated phones in one group only from the command line (`--poc-link`). | 5140, 6020 |
 | Streaming | The operator's own server and its one clip, the project's test patterns (`--net stream=on`, from the command line; [streaming](../../src/emulator/libs/network/ngfxe-ipnet/README.md#streaming)). Audio alone: the 6230 refuses a stream that has video beside its audio, and no video is offered. The clip's AMR mode is the one the cell's packet channel carries in real time, 4.75 kbit/s at the default CS-1 up to 12.2 at CS-4. | 6230 |
-| Battery | The ADC converts at once. With the stand-in, the burst-timed battery sample and its interrupt never come. The 6230's battery stays full, so its Configuration has no charge to choose. | all; the sample: 6220, 6610i; always full: 6230 |
+| Battery | The ADC converts at once. With the stand-in, the burst-timed battery sample and its interrupt never come. | all; the sample: 6220, 6610i |
 | Bluetooth, memory card | The 6230 changes cards only while off. Inserting, removing or adding files to the card restarts a running phone. Bluetooth discovery finds no other devices. | 6230 |
 | Java apps on a memory card | The 6230 does not install one: its Gallery says "File format not supported". | 6230 |
 | A memory card's size on disk | Each of the three sessions a phone keeps for its replays, and an older one a snapshot needs, keeps the card as it started, compressed: a card full of photos and music compresses little, so it makes the phone's folder larger by up to three times its size, and once more for each such snapshot. | 6230 |

@@ -210,8 +210,8 @@ pub struct Devs {
     pub(crate) latches: Vec<Latches>,
     /// The power chip.
     pub uem: Uem,
-    /// The battery as the power chip's converter reads it (`crate::battery`): wiring, not state.
-    pub pack: crate::battery::Pack,
+    /// The battery behind it (`crate::battery`).
+    pub pack: ngfxe_part_power::Pack,
     /// The board's lights on the power chip's outputs (`crate::outputs`): wiring, not state.
     pub(crate) lights: crate::outputs::Lights,
     /// How loud the sounds play (`ngfxe_pmic_uem::level::Volume`): the board's, not state.

@@ -41,6 +41,7 @@ enum Sec {
     Cbus,
     Uem,
     Uemek,
+    Battery,
     Zocus,
     Tuner,
     TunerBus,
@@ -223,6 +224,10 @@ impl TikuNode {
         add(Sec::Cbus, Place::ONLY, &ngfxe_ip_upp::uif::cbus::SECTION);
         add(Sec::Uem, Place::ONLY, &ngfxe_pmic_uem::SECTION);
         add(Sec::Uemek, Place::ONLY, &ngfxe_pmic_uem::uemek::SECTION);
+        // only where a charge was chosen, so a full battery keeps its section list (crate::battery)
+        if self.fab.d.pack.cell().is_some() {
+            add(Sec::Battery, Place::ONLY, &ngfxe_part_power::battery::SECTION);
+        }
         // only where fitted, so a board without these parts keeps its section list
         if self.fab.d.zocus.is_some() {
             add(Sec::Zocus, Place::ONLY, &ngfxe_part_power::zocus::SECTION);
@@ -565,6 +570,11 @@ impl Node for TikuNode {
                     ek.visit(v);
                 }
             }
+            Sec::Battery => {
+                if let Some(b) = f.d.pack.cell_mut() {
+                    b.visit(v);
+                }
+            }
             Sec::Zocus => {
                 if let Some(z) = f.d.zocus.as_mut() {
                     z.visit(v);
@@ -897,7 +907,7 @@ impl StepNode for TikuNode {
             let mut peers = UemPeers {
                 simif: &mut d.simif,
                 card: d.card.as_deref_mut(),
-                pack: d.pack,
+                pack: &mut d.pack,
                 vibra: &mut d.vibra,
                 accline: d.accline.as_deref_mut(),
                 probe: None,

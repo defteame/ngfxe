@@ -77,7 +77,7 @@ impl TikuNode {
                 let mut peers = UemPeers {
                     simif: &mut d.simif,
                     card: d.card.as_deref_mut(),
-                    pack: d.pack,
+                    pack: &mut d.pack,
                     vibra: &mut d.vibra,
                     accline: d.accline.as_deref_mut(),
                     probe: None,

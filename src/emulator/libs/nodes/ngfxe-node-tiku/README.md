@@ -16,6 +16,8 @@ and receives messages and has GPRS (the browser, multimedia messages, Java apps 
 streams from the operator's server, heard in real time); EDGE is not modelled.
 The power chip's clock starts from what a kept phone's last session left of it (`--rtc`) and is handed back at the end;
 its alarm switches the phone on. A reset the phone's software asks for keeps its cause, and the phone starts again.
+Its battery is full for good, or a cell that starts at a chosen charge (`--battery`), drains while the phone is on and
+fills from the charger (`battery`).
 The charger, the headset with its button and the SIM card's holder are plugged in and out while it runs, the FM radio's
 stations are heard with a headset in, its microphone is heard in calls, the camera's sensor sees the scene the host puts
 before it, and a memory card is in its slot where the session lays one. Its Bluetooth chip, on the accessory block's

@@ -460,6 +460,19 @@ impl PhoneIo for TikuNode {
                 }
             }
             ReportAsk::Folds => out.push(ReportSection::of("fold", self.fab().run.guard.report().collect())),
+            // the battery's charge, where one was chosen: at the start, and at the end
+            ReportAsk::Supply => {
+                if let Some(l) = self.fab().d.pack.line() {
+                    out.push(ReportSection::of("battery", alloc::vec![l]));
+                }
+            }
+            ReportAsk::Power => {
+                let f = self.fab_mut();
+                let sw = crate::battery::switch(f.d.uem.charge_switch(f.cx.now));
+                if let Some(l) = f.d.pack.end_line(f.cx.now, sw) {
+                    out.push(ReportSection::of("battery", alloc::vec![l]));
+                }
+            }
             // the codec interface and the mixer: the sound the host heard (`crate::codec`)
             ReportAsk::Outputs => {
                 let d = &self.fab().d;

@@ -23,6 +23,7 @@ use ngfxe_ip_upp::simif::CardSlot;
 use ngfxe_pmic_uem::Uem;
 
 use crate::TikuNode;
+use crate::battery::switch;
 
 /// What the node answers of the surface: every part of the panel, and the radio the world's network binds
 /// (`TikuNode::network_lent`).
@@ -154,6 +155,7 @@ impl TikuNode {
         let u = &d.uem;
         let v = u.vibra();
         let charger = u.charger_present;
+        let charge = u.charge_switch(f.cx.now);
         Panel {
             powered: Some(self.on),
             tone: Some(Tone {
@@ -166,9 +168,11 @@ impl TikuNode {
             supply: Some(Supply {
                 rails: self.on,
                 charger,
-                charging: charger && u.charge_switch(f.cx.now).closed,
-                battery_mv: d.pack.millivolts(u, f.cx.now),
-                cell_permille: None,
+                charging: charger && charge.closed,
+                battery_mv: d
+                    .pack
+                    .millivolts(u.adc_read(ngfxe_pmic_uem::ADC_CH_VBAT), switch(charge)),
+                cell_permille: d.pack.cell().map(ngfxe_part_power::Battery::soc_permille),
             }),
             headset: Some(Headset {
                 present: u.headset_present,

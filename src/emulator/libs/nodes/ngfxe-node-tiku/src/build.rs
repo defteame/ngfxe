@@ -841,7 +841,7 @@ fn models(
         uem,
         camera: camera(n, o.camera.as_ref())?,
         tearing: crate::tearing::Tearing::default(),
-        pack: crate::battery::Pack::of(n, crate::plugs::levels(n, &[])?.ichar_on)?,
+        pack: crate::battery::pack(n, crate::plugs::levels(n, &[])?.ichar_on, o.battery_permille)?,
         lights: crate::outputs::Lights::of(n)?,
         volume: volume(n)?,
         zocus: zocus(n)?,

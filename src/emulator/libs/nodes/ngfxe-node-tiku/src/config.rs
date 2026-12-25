@@ -15,6 +15,9 @@ pub struct TikuOptions {
     pub run: RunKnobs,
     /// The SIM card in the holder (`--sim`): the UPP boards' built-in test card, with a PIN, or none.
     pub sim: ngfxe_part_sim::Holder,
+    /// `--battery PCT` as the state of charge in permille; `None`: the pack is full and never drains
+    /// (`crate::battery`).
+    pub battery_permille: Option<u32>,
     /// What the camera sees (`--camera`); `None`: no camera module answers.
     pub camera: Option<ngfxe_part_camera::Scene>,
     /// The identified accessory fitted at the Pop-Port (`--fit pop-port=`, `crate::accline`); `None`: the port has no
@@ -51,6 +54,7 @@ impl Default for TikuOptions {
             air: ngfxe_bts::AirConfig::default(),
             mic: None,
             mic_sample: false,
+            battery_permille: None,
             dsp_xlat_profile: None,
             rtc: None,
         }

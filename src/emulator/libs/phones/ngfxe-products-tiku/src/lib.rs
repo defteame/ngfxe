@@ -74,6 +74,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     ],
     procedures: &[ProcedureId("dct4-tiku")],
     max_nodes: 1,
+    battery_charge: &[SocKind::Tiku],
     ev: Ev::c(
         "design:architecture: ngfxe-assembly's tests/capabilities.rs holds the node crate's tables to this row; the \
          boot's rungs are held by the trials on the 6230's own firmware",

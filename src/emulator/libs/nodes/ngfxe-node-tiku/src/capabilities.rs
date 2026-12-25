@@ -24,8 +24,9 @@ pub const DSPS: &[DspKind] = &[];
 /// The companion lineage of its PMIC model, `ngfxe-pmic-uem`.
 pub const COMPANIONS: &[CompanionLineage] = &[CompanionLineage::Uem];
 
-/// The lines whose battery pack starts at a given charge: none, its pack stays full (`crate::battery`).
-pub const BATTERY_CHARGE: &[SocKind] = &[];
+/// The line whose battery pack it runs as a cell that starts at a given charge (`crate::battery`, by
+/// [`TikuOptions::battery_permille`](crate::TikuOptions::battery_permille)).
+pub const BATTERY_CHARGE: &[SocKind] = &[LINE];
 
 /// The UEME's register model.
 pub const COMPANION_MODEL: &str = ngfxe_pmic_uem::Backend::Uemek.model_key();

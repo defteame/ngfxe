@@ -29,7 +29,8 @@ pub mod content;
 pub mod keypad;
 
 use ngfxe_desc::companion::uem::{
-    AdcReading, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, SoundOutput, StatusBits, UemSetup, VolumeRef,
+    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, SoundOutput, StatusBits, UemSetup,
+    VolumeRef,
 };
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::tiku::{PinUse, TikuPin, TikuPoint};
@@ -409,7 +410,17 @@ static UEM_SETUP: UemSetup = UemSetup {
     mic_gain: Some(Fact::c(15, CALL_RUN)),
     earpiece_below_db: Some(Fact::s(6, EARPIECE)),
     volume: &VOLUME,
-    scale: None,
+    scale: Some(Fact::c(
+        AdcScale {
+            vbat_uv: 2_500_000,
+            vbat_uv_per_count: 2_874,
+            ichar_ua: 0,
+            ichar_ua_per_count: 1_329,
+        },
+        "survey:firmware: 05.50's own values (0x74A898, 0x74A8C0, 0x74A8D0, applied at 0xBE9AA where the phone holds \
+         no calibration: 2.8283 mV a count of a reading, then 2,500 mV + 1.0163 times that of VBAT and 0.47 mA a mV of \
+         ICHAR) [C:fw]",
+    )),
 };
 
 /// Where [`VOLUME`] was read.
@@ -604,6 +615,12 @@ const BANDS: Fact<&[Band]> = Fact::c(
     folder!("identity.radio: EGSM900/1800/1900 (doc:rh12/SM p.9)"),
 );
 
+/// The UPP boards' stand-in: an idle phone camped on a cell.
+const DRAW_MA: Fact<u32> = Fact::s(
+    15,
+    "survey:boards (an idle phone camped on a cell; nothing measures it)",
+);
+
 /// HWID 0660, PWB EZ4A_10: the board the schematics v3.0 draw, with CSR's Bluetooth chip.
 pub static RH12_0660: Board = Board {
     id: "rh12-0660",
@@ -621,7 +638,7 @@ pub static RH12_0660: Board = Board {
     ui_node: &NODE,
     keys: &keypad::KEYPAD_RH12,
     battery: Some(&power::BL5C),
-    draw_ma: Fact::Unknown("nothing measures it"),
+    draw_ma: DRAW_MA,
     legality: &[],
     bulletins: &[],
     connectors: &connectors::CONNECTORS_RH12,
@@ -644,7 +661,7 @@ pub static RH12_0700: Board = Board {
     ui_node: &NODE,
     keys: &keypad::KEYPAD_RH12,
     battery: Some(&power::BL5C),
-    draw_ma: Fact::Unknown("nothing measures it"),
+    draw_ma: DRAW_MA,
     legality: &[],
     bulletins: &[],
     connectors: &connectors::CONNECTORS_RH12,
@@ -667,7 +684,7 @@ pub static RH12_0720: Board = Board {
     ui_node: &NODE_0720,
     keys: &keypad::KEYPAD_RH12,
     battery: Some(&power::BL5C),
-    draw_ma: Fact::Unknown("nothing measures it"),
+    draw_ma: DRAW_MA,
     legality: &[],
     bulletins: &[],
     connectors: &connectors::CONNECTORS_RH12,

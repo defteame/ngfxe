@@ -78,7 +78,7 @@ pub(crate) struct UemPeers<'a> {
     /// The card, if any.
     pub card: Option<&'a mut Card>,
     /// The battery (`crate::battery`).
-    pub pack: crate::battery::Pack,
+    pub pack: &'a mut ngfxe_part_power::Pack,
     /// The vibra as last printed (`crate::outputs`).
     pub vibra: &'a mut crate::outputs::VibraLine,
     /// The Pop-Port's accessory line, where one is fitted (`crate::accline`): its level at a conversion, its supply's
@@ -94,7 +94,14 @@ impl UemPorts for UemPeers<'_> {
             Some(a) => a.adc(channel, stored, cx.now),
             None => stored,
         };
-        self.pack.reading(channel, stored, charge)
+        if channel == ngfxe_pmic_uem::ADC_CH_VBAT {
+            self.pack.vbat(cx.now, stored, crate::battery::switch(charge))
+        } else {
+            stored
+        }
+    }
+    fn charge_note(&mut self, cx: &Ctx, charge: ngfxe_pmic_uem::ChargeSwitch) {
+        self.pack.note(cx.now, crate::battery::switch(charge));
     }
     fn sim_supply(&mut self, cx: &mut Ctx, sugr: u16, cbcreg: u16) {
         let mut k = self.card.as_deref_mut().map(Contacts);
@@ -165,7 +172,11 @@ impl CbusTarget for UemOnCbus<'_> {
         self.uem.answers(device) || self.gauge.as_deref().is_some_and(|z| z.device() == device)
     }
     fn read<S: EffectSink + ?Sized>(&mut self, cx: &mut Ctx, sink: &mut S, t: &CbusTransfer) -> u32 {
-        let ma = self.ports.pack.out_ma(self.uem.charge_switch(cx.now));
+        // the battery's current at the moment of the read
+        let ma = self
+            .ports
+            .pack
+            .out_ma(crate::battery::switch(self.uem.charge_switch(cx.now)));
         if let Some(z) = self.gauge_at(t.device) {
             return u32::from(z.read(t.reg, ma));
         }
