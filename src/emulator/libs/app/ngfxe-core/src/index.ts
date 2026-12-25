@@ -106,6 +106,13 @@ export {
   type SkinRect,
 } from "./skins.ts";
 
+/** What a core says as it stops because its second worker was gone in the middle of a run (`ngfxe-node-tiku`'s
+ *  `src/line.rs`). */
+export const SECOND_GONE = "the A-DSP's processor core is gone";
+
+/** That happened on this page: the cores made after it run every processor of the phone in their one worker. */
+let secondGone = false;
+
 /** The core's own worker: the package's bootstrap, which the app's bundler builds with the machine module's glue, or
  *  with `dsp: "lle"` the LLE module's (fetched only then, so a visitor on the stand-in never downloads it), or with a
  *  `family` that family's machine module (./families.ts). Each is its own worker entry, so the bundler emits each
@@ -122,7 +129,7 @@ function coreWorker(options: CoreOptions): Worker {
       ...(options.xlatMakers === undefined ? {} : { makers: options.xlatMakers }),
       ring: options.xlatRing !== false,
     },
-    second: options.secondCore !== false,
+    second: options.secondCore !== false && !secondGone,
     sounds: soundsFolder(options.sounds),
   };
   if (options.family !== undefined) {
@@ -195,5 +202,9 @@ export function createCore(options: CoreOptions = {}): NgfxeCore {
     return new Client(options, worker, worker);
   }
   const worker = coreWorker(options);
-  return new Client(options, worker, worker, new Factory(factoryWorker, familyFactoryWorker), filesWorker);
+  const core = new Client(options, worker, worker, new Factory(factoryWorker, familyFactoryWorker), filesWorker);
+  core.on("dead", (e) => {
+    secondGone ||= e.message.includes(SECOND_GONE);
+  });
+  return core;
 }
