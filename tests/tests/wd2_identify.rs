@@ -6,17 +6,19 @@
 //!
 //! - Synthetic legs, which always run (`ngfxe-testkit`'s `synth::wd2`). A core whose `sw.txt` spells the lines of the
 //!   7610's first build, and a variant of it: the core, the core with its variant, an installer holding the pair under
-//!   the names the build pins, and the die laid from them, each named and laid on the 7610's first board. An installer
+//!   the names the build pins, and the die laid from them, each named and laid on the 7610's first board. The core laid
+//!   with either registered variant: the same build and board, so a phone made with the other one goes on. An installer
 //!   as the 7610's own lay their files, of three versions, two of which no build registers
 //!   (`ngfxe_emu_factory::unlisted`): its product-type file names no core and no version, so each is known by the cores
 //!   its product codes name, offered with its own variants, and laid from its own pair.
 //! - Firmware trials (`--ignored`; each skips, and says so, without `NGFXE_FIRMWARES` or the installer under it): the
 //!   7610's first build's EA 1.0 installer and its core alone, and the die the factory lays from that installer (the die
 //!   the build pins), each named: RH-51 and 4.0421.4, the boot memory map's 17 rows, the ROM's files over die 0 and die 1
-//!   (the core's tree 1,523 files; the drive with the variant `.26` 2,495, as the phone lists its `Z:` \[C:hw: run
-//!   E0006\]), and every row of the die's SoC table with its evidence. Two later packages: EA 7.0's version, its
-//!   reference variant its `.26`; and EA 5.03, which holds three versions' cores and none of the version in its name,
-//!   and no product-type file: read by the WD2 rules for such a package, its two later versions.
+//!   (the core's tree 1,523 files; the drive with the reference variant `.02`, and with `.26` 2,495, as the measured
+//!   phone lists its `Z:` \[C:hw: run E0006\]), and every row of the die's SoC table with its evidence. Two later
+//!   packages: EA 7.0's version, its reference variant its `.02`; and EA 5.03, which holds three versions' cores and
+//!   none of the version in its name, and no product-type file: read by the WD2 rules for such a package, its two later
+//!   versions.
 //!
 //! No firmware byte is kept.
 
@@ -42,6 +44,7 @@ use ngfxe_testkit::synth::launcher::installer_b;
 use ngfxe_testkit::synth::wd2 as syn;
 use ngfxe_testkit::trial::{root_or_skip, say};
 use ngfxe_tests::factory_host::MemHost;
+use ngfxe_tests::wd2::UNIT_VARIANT;
 
 /// The first build.
 const BUILD: &str = "rh51-v4.0421.4";
@@ -73,10 +76,12 @@ const BOOT_ROWS: [(u32, u32); 17] = [
     (0x0C12_0000, 0x1000),
     (0x0600_0000, 0x4_0000),
 ];
-/// The files the 7610's first build's ROM lists: its core's tree, and the drive with its variant `.26` \[C:hw: the
-/// phone's `Z:`, run E0006\].
+/// The files the 7610's first build's ROM lists: its core's tree; the drive with the reference variant, `.02`
+/// \[C:run: this trial, 2026-12-24\]; and the drive with the measured unit's, `.26` \[C:hw: the phone's `Z:`, run
+/// E0006\].
 const CORE_FILES: usize = 1_523;
 const DRIVE_FILES: usize = 2_495;
+const UNIT_DRIVE_FILES: usize = 2_495;
 /// The last version's EA 7.0 installer, under the firmware root, and its SHA-256.
 const LAST: (&str, &str) = (
     "7610 RH-51/RH-51_dp_EA_v_7_0_MCU7_0642_0.exe",
@@ -253,6 +258,35 @@ fn a_synthetic_core_and_variant_are_named_in_each_form() {
     a_run_on_it_opens("the die", &die);
 }
 
+/// The first build's core laid with each variant its product registers, the reference one and the one the measured unit
+/// runs: either die is named by its ROM as the first build on its board, and a run opens on it. A phone keeps the die
+/// it was made with, so one made when the other variant was the reference goes on starting.
+#[test]
+fn a_die_of_either_registered_variant_is_the_first_builds() {
+    let c = syn::core_named(0x7D20, &SW);
+    let packs: Vec<&str> = first_build()
+        .variants
+        .iter()
+        .filter_map(|v| v.pack(ImageRole::Ppm))
+        .collect();
+    assert_eq!(packs, ["02", "26"]);
+    let dies: Vec<Vec<u8>> = [(0x02, "02", &[1, 2, 3][..]), (0x26, "26", &[1, 16, 93][..])]
+        .iter()
+        .map(|(seed, id, languages)| {
+            let v = syn::variant(&c, *seed, id, languages);
+            let name = format!("RH51PE404214.{id}");
+            let pair = named("core.c1", &c.file, Some((&name, &v.file)), None)
+                .unwrap_or_else(|e| panic!("{name}: {:?}", e.lines));
+            let die = pair.media.media[0].bytes.to_vec();
+            let d = named("final.nor", &die, None, None).unwrap_or_else(|e| panic!("{name}: {:?}", e.lines));
+            named_as_the_first_build(&name, &d);
+            a_run_on_it_opens(&name, &die);
+            die
+        })
+        .collect();
+    assert_ne!(dies[0], dies[1], "two dies");
+}
+
 /// A product code's file of a synthetic package: its group, its variant by the variant's whole file name, its core and
 /// that core's version, which such a file spells without a China build's mark.
 fn code_ini(group: &str, variant: &str, core: &str, version: &str) -> Vec<u8> {
@@ -276,7 +310,7 @@ fn installer_of_three_versions() -> (Vec<u8>, Vec<u8>) {
     ];
     let mut first = None;
     for (seed, version, stem, core, code, group, id) in [
-        (0x7D21, "5.0509.0", "RH51PE505090", "C1", "0514486", "Russia", "26"),
+        (0x7D21, "5.0509.0", "RH51PE505090", "C1", "0511523", "Euro-A", "02"),
         (0x7D31, "4.0437.4ch", "RH51PE404374", "C2", "0514512", "Taiwan", "29"),
         (0x7D41, "4.0421.4", "RH51PE404214", "C9", "0514999", "Region C", "30"),
     ] {
@@ -337,7 +371,7 @@ fn a_package_of_several_versions_is_known_by_the_cores_its_codes_name() {
     assert_eq!(
         tables,
         [
-            (FIRST, vec![[Some("RH51PE505090.C1"), Some("RH51PE505090.26")]], Some(0)),
+            (FIRST, vec![[Some("RH51PE505090.C1"), Some("RH51PE505090.02")]], Some(0)),
             (CHINA, vec![[Some("RH51PE404374.C2"), Some("RH51PE404374.29")]], None),
         ]
     );
@@ -346,7 +380,7 @@ fn a_package_of_several_versions_is_known_by_the_cores_its_codes_name() {
     let registered = ngfxe_emu_factory::recipe(BUILD, &NoLibrary).expect("the first build's, by name");
     assert_eq!(
         [&r.build, &r.firmware, &r.mcu, &r.ppm, &r.ucp].map(String::as_str),
-        [FIRST, "5.0509.0", "RH51PE505090.C1", "RH51PE505090.26", ""]
+        [FIRST, "5.0509.0", "RH51PE505090.C1", "RH51PE505090.02", ""]
     );
     assert_eq!(
         (r.board.id, r.procedure, r.made, &r.pm, &r.trust),
@@ -440,7 +474,7 @@ fn the_7610s_first_installer_is_named_by_its_rom() {
     let by_die = named_as_the_first_build(test, &n);
     the_7610_s_rom(test, &n, DRIVE_FILES);
     let x = n.read.drive.extension.as_ref().expect("its variant's extension ROM");
-    // its core alone, out of the installer: its own tree
+    // its core out of the installer: alone, its own tree; with the measured unit's variant, that phone's drive
     let tools = Tools::new(Config::default(), HostServices::default()).expect("the tools");
     let d = DefaultCtx::default();
     let ctx = d.ctx();
@@ -448,16 +482,23 @@ fn the_7610s_first_installer_is_named_by_its_rom() {
         .open_source(Memory::source(bytes), "package.exe", &ctx)
         .expect("the installer opens");
     let core = pins.member(ImageRole::Mcu).expect("its core");
-    let core_bytes = package::find(&tools, root, core, &ctx)
-        .and_then(|n| package::bytes(&tools, n))
-        .unwrap_or_else(|e| panic!("{test}: {core}: {e}"));
+    let [core_bytes, unit] = [core, UNIT_VARIANT].map(|m| {
+        package::find(&tools, root, m, &ctx)
+            .and_then(|n| package::bytes(&tools, n))
+            .unwrap_or_else(|e| panic!("{test}: {m}: {e}"))
+    });
     let alone = named(core, &core_bytes, None, None).unwrap_or_else(|e| panic!("{test}: {:?}", e.lines));
     assert_eq!(alone.read.form, Form::Core { variant: None });
     named_as_the_first_build(test, &alone);
     the_7610_s_rom(test, &alone, CORE_FILES);
+    let own = named(core, &core_bytes, Some((UNIT_VARIANT, &unit)), None)
+        .unwrap_or_else(|e| panic!("{test}: {UNIT_VARIANT}: {:?}", e.lines));
+    named_as_the_first_build(test, &own);
+    the_7610_s_rom(test, &own, UNIT_DRIVE_FILES);
     say(&format!(
         "{test}: PASS: RH-51 V 4.0421.4; 17 rows; the core's {CORE_FILES} files, the drive's {DRIVE_FILES} with the \
-         extension ROM at 0x{:08X} ({} files of its own tree), by die {by_die:?}; {} SoC rows",
+         extension ROM at 0x{:08X} ({} files of its own tree), by die {by_die:?}, and {UNIT_DRIVE_FILES} with \
+         {UNIT_VARIANT}; {} SoC rows",
         x.base,
         x.files.len(),
         n.soc.len()
@@ -531,8 +572,8 @@ fn the_7610s_later_packages_are_known_by_their_cores() {
             .unwrap_or_else(|e| panic!("{test}: {id}: {e}"));
         assert_eq!(
             [&r.build, &r.mcu, &r.ppm, &r.ucp].map(String::as_str),
-            [id, "RH51_52_67_68PE706420.C1", "RH51PE706420.26", ""],
-            "{test}: its core with its Russian variant"
+            [id, "RH51_52_67_68PE706420.C1", "RH51PE706420.02", ""],
+            "{test}: its core with its Euro-A variant"
         );
         say(&format!("{test}: PASS: {}", r.title));
     }

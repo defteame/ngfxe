@@ -318,8 +318,9 @@ mod tests {
 
     /// The pairing reads a 7610 package: an installer whose product folder names the core and the variant by product
     /// code, the die laid by `dct4-wd2` with no product file, the receive tuning its DSP asks for made, the DSP on its
-    /// own code. The launch build's pins name the EA 1.0 installer, its core and the reference variant's file (the
-    /// phone's `.26`), and the build's key, the decrypted core; the die is laid on the pairing's first board.
+    /// own code. The launch build's pins name the EA 1.0 installer, its core and the reference variant's file
+    /// (Euro-A's `.02`), and the build's key, the decrypted core; the die is laid on the pairing's first board. The
+    /// variant the measured unit runs (Russia's `.26`) stays registered beside the reference one.
     #[test]
     fn the_7610_s_package_is_read_by_its_pairing() {
         let p = &rh51::PRODUCT;
@@ -350,13 +351,21 @@ mod tests {
         );
         assert_eq!(pins.member(ImageRole::Mcu), Some("RH51_52PE404214.C1"));
         let v = p.reference_variant.expect("a reference variant");
-        assert_eq!(v.code.value(), Some("0514486"));
-        assert_eq!(v.group.value(), Some("Russia"));
+        assert_eq!(v.code.value(), Some("0511523"));
+        assert_eq!(v.group.value(), Some("Euro-A"));
         let pack = v.pack(ImageRole::Ppm).expect("the variant's file");
+        assert_eq!(pack, "02");
         assert_eq!(
             pins.member(ImageRole::Ppm).map(String::from),
             Some(std::format!("RH51PE404214.{pack}"))
         );
+        for registered in [p.variants, build.variants] {
+            let packs: Vec<(Option<&str>, Option<&str>)> = registered
+                .iter()
+                .map(|v| (v.code.value(), v.pack(ImageRole::Ppm)))
+                .collect();
+            assert_eq!(packs, [(Some("0511523"), Some("02")), (Some("0514486"), Some("26"))]);
+        }
         assert_eq!(pins.product_file, None);
         assert_eq!(
             build.key().map(|k| (k.size, k.sha256)),

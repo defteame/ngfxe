@@ -15,7 +15,7 @@ pub const BUILD: &str = "rh51-v4.0421.4";
 /// The family's phones that the trials start again from a finished die: each one's build and its marketing name.
 pub const PHONES: [(&str, &str); 2] = [(BUILD, "7610"), ("nhl10-v5.53.0", "6600")];
 /// The variant the measured unit runs, Russia's, which the trials from reset lay beside the core, so that what they
-/// count holds against the unit's tables and trace \[C:hw: run E0006\].
+/// count holds against the unit's tables and trace \[C:hw: run E0006\]. The build's reference variant is Euro-A's.
 pub const UNIT_VARIANT: &str = "RH51PE404214.26";
 /// The die the trials run the node on from reset: the WD2 procedure's lay alone (`dct4_wd2::lay`), the core and the
 /// unit's variant ([`UNIT_VARIANT`]) laid into the boot slot, both of Nokia's ROM digests matching \[C:run: `dct4-wd2`

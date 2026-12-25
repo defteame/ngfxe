@@ -539,7 +539,8 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 The 7610 is still being brought up. The apps offer it marked *Early* only where set for it
 ([the 7610's limits](known-limitations.md#the-nokia-7610)).
 
-- Build tested: 4.0421.4.
+- Build tested: 4.0421.4, with its Euro-A languages: English, French and German. The installer's other variants, the
+  Russian one among them, can be built too.
 - The DSP: its own code in full (LLE), the only mode.
 - Symbian OS 7.0s with S60. At its first start it asks for the time and the date.
 - The screen: colour, 176 × 208 dots.

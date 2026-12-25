@@ -9,7 +9,7 @@
 //! - Firmware trials (`--ignored`; each skips, and says so, without `NGFXE_FIRMWARES` or the 7610's shelf): the 7610's
 //!   first build, `rh51-v4.0421.4`, made by name from its EA 1.0 installer: its core's plaintext the image its pins
 //!   key; its lay the one recorded, both digests matching over it with the ranges and MD5s measured on the shelf
-//!   \[C:run, 2026-12-11\]; then its factory state, each step held to the phone's own answer on the FBUS cable (the
+//!   \[C:run: 2026-12-24\]; then its factory state, each step held to the phone's own answer on the FBUS cable (the
 //!   factory set, the start-up reason and the receive tuning its rule makes written by the PERM server and read back,
 //!   the power-off) and the phone switching itself off; then its first boot, the reason asked and found, the C: drive
 //!   formatted and set up by the phone's own code, the phone's own write of the reason once its factory settings are
@@ -18,7 +18,8 @@
 //!   the die cache (`NGFXE_CACHE`, as `ngfxe factory build` keeps it; about 40 minutes natively). Started again, the
 //!   die mounts its C: drive and keeps it: no question of the reason at EStart's point, its first question the start's
 //!   later read, which finds 100, no block of the drive's die erased, no start-up note, the screen S60's first
-//!   question, the time. The installer's table offering its `.26` as the reference variant, complete.
+//!   question, the time. The installer's table offering its `.02` (Euro-A) as the reference variant and its `.26`
+//!   (Russia), the measured unit's, as another, both complete.
 //! - The same trial, shorter, of the 6600's build, `nhl10-v5.53.0`, from its EUR 5.0 installer: its lay the one
 //!   recorded, both digests matching over it on the board's four dies; its factory state and its first boot answered
 //!   and the phone off at the steps recorded; the die the one the build pins (about 22 minutes natively).
@@ -46,13 +47,11 @@ use ngfxe_tests::session::steady;
 
 /// The first build.
 const BUILD: &str = "rh51-v4.0421.4";
-/// Its lay alone, the boot slot the node runs from reset: the core and `.26` laid, both digests matching
-/// \[C:run: `dct4-wd2` r1's die, 2026-12-12\].
-const LAID: &str = "686185555ec1d8c9a2a76f97e7337da80794a5d54cf4e949c0d136d5e69e32cd";
+/// Its lay alone, the boot slot the node runs from reset: the core and `.02` laid, both digests matching
+/// \[C:run: 2026-12-24\].
+const LAID: &str = "d0b59228681fc0181ee8cb537d45bc80423716879e912088078d84fc17d2a61a";
 /// Its factory state's answers on the FBUS cable, in order: (what, step, the first 20 bytes as the PC received them)
-/// \[C:run: behaviour 41\]. A made record's read-back is longer: the factory itself holds it to the record whole.
-/// Behaviour 33, whose MCU stops in its sleeps, moved four of the steps by some thousands, and 41 the first by 9,216,
-/// the bytes the same.
+/// \[C:run: behaviour 43\]. A made record's read-back is longer: the factory itself holds it to the record whole.
 const FACTORY_STATE: [(&str, u64, &str); 10] = [
     (
         "factory set Full: NVD_SET_DEFAULT_RESP, status 0",
@@ -61,7 +60,7 @@ const FACTORY_STATE: [(&str, u64, &str); 10] = [
     ),
     (
         "the start-up reason written: PERM's answer, status 0",
-        300_183_552,
+        300_173_568,
         "01 1c 00 03 00 01 05 04 09 00",
     ),
     (
@@ -81,7 +80,7 @@ const FACTORY_STATE: [(&str, u64, &str); 10] = [
         330_446_592,
         "01 1c 00 05 00 01 00 00 00 00 00 00 00 7a 00 00 00 6e 10 ac",
     ),
-    (MADE_WRITTEN, 335_532_800, "01 1c 00 03 00 01 05 04 0c 00"),
+    (MADE_WRITTEN, 335_527_936, "01 1c 00 03 00 01 05 04 0c 00"),
     (
         MADE_READ,
         340_446_464,
@@ -93,20 +92,19 @@ const FACTORY_STATE: [(&str, u64, &str); 10] = [
 const MADE_WRITTEN: &str = "a record the factory makes written: PERM's answer, status 0";
 const MADE_READ: &str = "the record read back: status 0, the bytes written";
 /// The phone off after the power-off: its step and the power chip's reason, the cellular software's own power-off from
-/// its shutdown timer \[C:run: behaviour 41\].
+/// its shutdown timer \[C:run: behaviour 43\].
 const FACTORY_STATE_OFF: (u64, &str) = (
     613_951_201,
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
 );
-/// The factory state's die, the first boot's input \[C:run\]: the same under behaviours 31, 33 and 41.
-const FACTORY_STATE_DIE: &str = "ba6d5227498807b94502138d40286974e1a45d0d18f27d11caf89476570bdf5f";
+/// The factory state's die, the first boot's input \[C:run\]: the same under behaviours 35, 41, 42 and 43.
+const FACTORY_STATE_DIE: &str = "78219971a2a4bbc4ec5f3bb72f29f2a9993eef99ddf75d37ee657f2a5a99fd76";
 /// The first boot as recorded: the step the kernel side asked the start-up reason (found), the bytes the phone wrote
 /// on its C: drive's die, the phone's answers (PERM's read-back of the reason the phone wrote itself, then the
-/// power-off) by their steps, then the phone off and the power chip's reason \[C:run: behaviour 41; 363,502 bytes were
-/// written under behaviour 33, and 363,598 under 31, whose MCU ran on through its sleeps\].
+/// power-off) by their steps, then the phone off and the power chip's reason \[C:run: behaviour 43\].
 const FIRST_BOOT: (u64, u64, [u64; 2], u64, &str) = (
-    101_035_312,
-    364_264,
+    100_666_323,
+    364_198,
     [5_600_194_560, 5_700_133_888],
     5_721_275_673,
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
@@ -114,12 +112,12 @@ const FIRST_BOOT: (u64, u64, [u64; 2], u64, &str) = (
 /// The next boot's budget: past S60's start to its first question, the time, which stands from about 500 M \[C:run\].
 const NEXT_TICKS: u64 = 1_000_000_000;
 /// Where EStart asks the start-up reason after a failed mount of the C: drive: at about 101 M steps (the first boot's
-/// question) \[C:run: behaviour 41\]. The start's own first read comes at about 133 M once the SIM card is modelled
-/// \[C:run: behaviour 41\], so a question past this step is another program's.
+/// question) \[C:run: behaviour 43\]. The start's own first read comes at about 133 M once the SIM card is modelled
+/// \[C:run: behaviour 43\], so a question past this step is another program's.
 const NEXT_ESTART: u64 = 110_000_000;
 /// The next boot's questions of the start-up reason, all past EStart's point: the first the start's later read, which
-/// finds the phone's own 100, so no restore of factory settings follows, and how many in all \[C:run: behaviour 41\].
-const NEXT_REASONS: (u64, usize) = (133_457_068, 6);
+/// finds the phone's own 100, so no restore of factory settings follows, and how many in all \[C:run: behaviour 43\].
+const NEXT_REASONS: (u64, usize) = (133_092_746, 6);
 /// The start-up note's screen, "Phone start-up failed. Contact the retailer.", by its digest (`tests/src/wd2.rs`'s
 /// `SCREEN_SHA256`).
 const START_UP_NOTE: &str = ngfxe_tests::wd2::SCREEN_SHA256;
@@ -295,8 +293,8 @@ fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boo
             (
                 0,
                 0x51C0_0000,
-                0x51E0_CFFF,
-                String::from("120c5992aaf7388266a9c8220d21fed8"),
+                0x51DE_1FFF,
+                String::from("ef63c4f07919545c007ead18f508dd5b"),
                 true
             ),
             (
@@ -592,8 +590,8 @@ fn next_boot(test: &str, die: Vec<u8>) {
 
 #[test]
 #[ignore = "a firmware trial: the 7610's first build from NGFXE_FIRMWARES"]
-fn the_7610s_first_installer_offers_its_26_as_the_reference_variant() {
-    let test = "wd2_factory::the_7610s_first_installer_offers_its_26_as_the_reference_variant";
+fn the_7610s_first_installer_offers_euro_a_as_the_reference_variant() {
+    let test = "wd2_factory::the_7610s_first_installer_offers_euro_a_as_the_reference_variant";
     let Some(installer) = installer_or_skip(test, BUILD, SHELF, MEMBER) else {
         return;
     };
@@ -613,10 +611,10 @@ fn the_7610s_first_installer_offers_its_26_as_the_reference_variant() {
             reference.content.as_deref(),
             reference.complete
         ),
-        (Some("RH51PE404214.26"), Some("RH51_52PE404214.C1"), None, true),
+        (Some("RH51PE404214.02"), Some("RH51_52PE404214.C1"), None, true),
         "{test}"
     );
-    assert!(reference.codes().any(|c| c == "0514486"), "{test}: its reference code");
+    assert!(reference.codes().any(|c| c == "0511523"), "{test}: its reference code");
     let v = ngfxe_emu_factory::Variant::of_entry(reference).expect("its variant, the whole pack");
     let (p, b) = ngfxe_catalogue::CATALOGUE.build(BUILD).expect("the first build");
     let r = ngfxe_emu_factory::for_variant(p, b, &v, ngfxe_desc::PmSource::ProductFile, &NoLibrary);
@@ -624,6 +622,23 @@ fn the_7610s_first_installer_offers_its_26_as_the_reference_variant() {
         r.map(|r| r.build),
         Some(String::from(BUILD)),
         "{test}: the reference variant's recipe is the build's own"
+    );
+    // the measured unit's variant, chosen from the same installer: a die of its own beside the reference one
+    let unit = o
+        .entries
+        .iter()
+        .find(|e| e.ppm.as_deref() == Some(ngfxe_tests::wd2::UNIT_VARIANT))
+        .unwrap_or_else(|| panic!("{test}: no entry of the unit's variant"));
+    assert!(
+        unit.complete && unit.codes().any(|c| c == "0514486"),
+        "{test}: {unit:?}"
+    );
+    let v = ngfxe_emu_factory::Variant::of_entry(unit).expect("its variant, the whole pack");
+    let r = ngfxe_emu_factory::for_variant(p, b, &v, ngfxe_desc::PmSource::ProductFile, &NoLibrary).expect("a recipe");
+    assert_eq!(
+        (r.build.as_str(), r.ppm.as_str()),
+        ("rh51-v4.0421.4-0514486", ngfxe_tests::wd2::UNIT_VARIANT),
+        "{test}: named by its code"
     );
     say(&format!(
         "{test}: PASS: {} entries; the reference under {:?}",

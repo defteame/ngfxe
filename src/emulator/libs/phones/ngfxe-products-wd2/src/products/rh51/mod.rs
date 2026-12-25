@@ -12,7 +12,9 @@
 //!   product code; laid by `dct4-wd2` with no product file, the receive tuning its DSP asks for made and written
 //!   through the phone; the DSP runs its own code.
 //! - The launch build V 4.0421.4 ([`V4_0421_4`]), `Bringup`: its pins (the EA 1.0 installer, its core and the
-//!   variant `.26`, the phone's), its key and its DSP program. The other seventeen builds are not written yet.
+//!   variant `.02`, Euro-A), its key and its DSP program. The other seventeen builds are not written yet.
+//! - Two of its installer's variants: Euro-A ([`EURO_A`]), the reference one, and Russia ([`RUSSIA`]), the one the
+//!   measured unit runs.
 //! - The keys ([`keypad::KEYPAD_RH51`]): the matrix, the five-way key and the power key, as its keyboard driver
 //!   reads them, and the plugs.
 //! - The connectors ([`connectors::CONNECTORS_RH51`]): the charging jack, the Pop-Port and the SIM holder, each on the
@@ -656,7 +658,7 @@ const PACKAGE_READ: &str = "ngfxe:ngfxe-fw extract of the EA 1.0 installer of V 
                             set, @overlay!/@is): the product folder RH-51 with RH_51.ini (ImageFile empty, PPMFile=?), \
                             64 product codes' <code>.ini, each naming its core (ImageFile RH51_52PE404214.C1, \
                             ImageFileVersion 4.0421.4) and its variant by its whole file name ([ProductInfo] PpmId), \
-                            the core and 32 variant files loose [C:run]";
+                            the core and 33 variant files loose, 28 of them named by a product code [C:run]";
 
 /// How an RH-51 build's package is read: a Data Package (Phoenix's installer, an InstallShield set) whose product folder
 /// names a core and a variant per product code, the variant an EKA1 extension ROM. The variant is chosen by product
@@ -692,8 +694,35 @@ static PACKAGE: PackageRule = PackageRule {
     )),
 };
 
-/// Russia: product codes 0514486, 0514487 and 0516060 (a SWAP code), the variant file `RH51PE404214.26`. The reference
-/// variant: the measured unit runs it.
+/// Euro-A: product codes 0511523, 0511524 and 0516053 (a SWAP code), the variant file `RH51PE404214.02`, with English,
+/// French and German. The reference variant.
+pub static EURO_A: Variant = Variant {
+    code: Fact::s(
+        "0511523",
+        "ngfxe:ngfxe-fw extract of the EA 1.0 installer: 0511523.ini and 0511524.ini ('Euro-A') and 0516053.ini \
+         ('Euro-A SWAP') name PpmId RH51PE404214.02 [C:run]; chosen: the lowest of the three [S]",
+    ),
+    group: Fact::c("Euro-A", PACKAGE_READ),
+    operator: None,
+    packs: &[(
+        ImageRole::Ppm,
+        Fact::c(
+            "02",
+            "ngfxe:ngfxe-fw extract of the EA 1.0 installer: 0511523.ini's PpmId RH51PE404214.02, the variant file's \
+             suffix [C:run]",
+        ),
+    )],
+    version: None,
+    ev: Ev::s(
+        "ngfxe:ngfxe-fw extract of the EA 1.0 installer: the resources of its extension ROM are in English, French and \
+         German (.r01, .r02 and .r03), as are those of .01 (France) and .07 (Alps) alone among the installer's variants \
+         [C:run]; chosen: a Euro variant, as the other phones' references are, the one of the three that names no \
+         country and has the lowest product code",
+    ),
+};
+
+/// Russia: product codes 0514486, 0514487 and 0516060 (a SWAP code), the variant file `RH51PE404214.26`, with English,
+/// Russian and Ukrainian. The variant the measured unit runs.
 pub static RUSSIA: Variant = Variant {
     code: Fact::s(
         "0514486",
@@ -731,7 +760,7 @@ static PINS_V4_0421_4: BuildPins = BuildPins {
     container: None,
     members: &[
         (ImageRole::Mcu, "RH51_52PE404214.C1"),
-        (ImageRole::Ppm, "RH51PE404214.26"),
+        (ImageRole::Ppm, "RH51PE404214.02"),
     ],
     product_file: None,
     mcu: Some(Digest {
@@ -745,15 +774,16 @@ static PINS_V4_0421_4: BuildPins = BuildPins {
         "77f655a15db6f4f3c3c36e56ac370f25a35790d56c1e2e02c77a3260d14e17b1 (4.0421.4, 22-05-04), its package ",
         "RH-51_dp_EA_v_1_0_MCU4_0421_4-Jun03-115058.exe (139,043,986 bytes) and its core RH51_52PE404214.C1 ",
         "(26,193,271 bytes); ngfxe:ngfxe-fw decrypt of the core: the plaintext of flash [0, 0x294000), 2,703,360 bytes, ",
-        "the build's key, the boot's two MD5 digests matching over the core and RH51PE404214.26 [C:run]"
+        "the build's key, the boot's two MD5 digests matching over the core and RH51PE404214.02, and over the core and ",
+        "RH51PE404214.26 [C:run]"
     )),
 };
 
 // --- the builds -------------------------------------------------------------------------------------------------------
 
 /// V 4.0421.4 (dated 22-05-04), the launch build the measured unit runs. `Bringup`; its pins name the installer, the
-/// members and the key a die is laid from, on the first board, and the die `dct4-wd2` r5 makes from them is pinned
-/// (`tests/tests/wd2_factory.rs`) \[C:run: behaviour 31\]: the core and `.26` laid, Nokia's two ROM digests matching
+/// members and the key a die is laid from, on the first board, and the die `dct4-wd2` r6 makes from them is pinned
+/// (`tests/tests/wd2_factory.rs`) \[C:run: behaviour 43\]: the core and `.02` laid, Nokia's two ROM digests matching
 /// over them, then booted for its factory state (the factory set, the start-up reason and the receive tuning written,
 /// the phone switched off, each answered by the phone) and its first boot, in which the phone formats its C: drive and
 /// sets it up, switched off once the drive has settled. Its one DSP program runs its own code.
@@ -771,7 +801,7 @@ pub static V4_0421_4: Build = Build {
             china: false,
         },
     }]),
-    variants: &[&RUSSIA],
+    variants: &[&EURO_A, &RUSSIA],
     content: Some(&content::RH51_4_0421_4),
     pins: Some(&PINS_V4_0421_4),
     landmarks: None,
@@ -815,7 +845,7 @@ pub static V4_0421_4: Build = Build {
     }],
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("1a87f2446e4f5bdde557dbf90ce796201568ec63dea4e2b92aee1961964b6594"),
+        die: Some("e03deec40d6ccf95a866e7f823b0d22a2601a7595664748fd6d46a6680ccf1af"),
         bare_die: None,
     },
     ev: Ev::c(folder!(
@@ -851,8 +881,8 @@ pub static PRODUCT: Product = Product {
         )),
     }],
     builds: &[&V4_0421_4],
-    variants: &[&RUSSIA],
-    reference_variant: Some(&RUSSIA),
+    variants: &[&EURO_A, &RUSSIA],
+    reference_variant: Some(&EURO_A),
     default_skin: Some("rh-51/black-red"),
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs],

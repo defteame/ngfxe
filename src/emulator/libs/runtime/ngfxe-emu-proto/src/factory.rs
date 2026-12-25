@@ -33,7 +33,7 @@ pub const PROCEDURE_REVISIONS: [(&str, u32); 7] = [
     ("dct4-ppm", 1),
     ("dct4-s30", 1),
     ("dct4-tiku", 3),
-    ("dct4-wd2", 5),
+    ("dct4-wd2", 6),
 ];
 
 /// The revision of the lay procedure `id` ([`PROCEDURE_REVISIONS`]); `None` for a procedure the factory does not lay.

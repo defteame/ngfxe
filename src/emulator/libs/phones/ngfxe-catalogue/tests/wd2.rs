@@ -117,7 +117,7 @@ fn a_dotted_version_names_its_build() {
 /// The launch build's core names `rh51-v4.0421.4`, by its key: the build is being brought up with the die its
 /// procedure makes pinned, its version is the dotted form's, the pairing that reads its installer is the build's,
 /// and that pairing's first board is the one the pins lay its die on; the pins name the installer and the two members
-/// the die is made from, the core and the variant `.26`, the phone's.
+/// the die is made from, the core and the variant `.02`, Euro-A's.
 #[test]
 fn the_launch_build_s_core_names_its_build_and_recipe() {
     let keyed = WITH_WD2.builds_keyed(KEY_4_0421_4);
@@ -144,7 +144,7 @@ fn the_launch_build_s_core_names_its_build_and_recipe() {
             "RH-51_dp_EA_v_1_0_MCU4_0421_4-Jun03-115058.exe",
             None,
             Some("RH51_52PE404214.C1"),
-            Some("RH51PE404214.26"),
+            Some("RH51PE404214.02"),
         )
     );
 }
