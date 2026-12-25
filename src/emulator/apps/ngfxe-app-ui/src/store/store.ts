@@ -48,6 +48,7 @@ import { contentSlice } from "./content";
 import { filesSlice } from "./files";
 import { personalSlice } from "./personal";
 import { cardOf, FAMILY_WAIT_MS, phonesSlice, SWITCH_OFF_MS } from "./phones";
+import { watchListed } from "./listed";
 import { clampScale } from "../model/skin/layout";
 import {
   chosen,
@@ -1683,6 +1684,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
   store.subscribe((s, before) => {
     if (before.route === "model" && s.route !== "model") s.letGoFiles();
   });
+  // what the phone's own list says of a program the queue sent
+  watchListed(core, store, (item, there) => core.queue?.({ op: "listed", item, there }));
   // the vibra motor as the page shows it, from the status's report
   followMotor(store);
   // the device's vibration and the buzz with the phone's vibra, as its sound is heard where the page plays it (the
