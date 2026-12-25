@@ -366,16 +366,60 @@ fn the_card_supply_and_return_path_follow_the_board() {
                 let d = &mut n.fab_mut().d;
                 assert_eq!(d.gpio.driven(1), Some(gpio));
                 assert_eq!((d.pup.driven(12), d.pup.driven(15)), (Some(en1), Some(en2)));
-                let slot = d.slot.as_deref_mut().expect("a card in the slot");
+                let slot = &mut *d.slot;
+                let card = slot.card.as_mut().expect("a card in the slot");
                 let answered = if separate { en1 && !en2 } else { gpio };
                 let powered = if separate { en1 || en2 } else { gpio };
                 let case = format!("{id}, GPIO1={gpio}, EN1={en1}, EN2={en2}");
                 assert_eq!(slot.run.n_commands, 1, "{case}");
                 assert_eq!(slot.run.n_timeouts, u64::from(!answered), "{case}");
-                assert_eq!(slot.card.n_commands, u64::from(!separate || answered), "{case}");
-                let _ = slot.card.command(0, 0);
-                assert_eq!(slot.card.command(1, 0x8001_8000).is_some(), powered, "{case}");
+                assert_eq!(card.n_commands, u64::from(!separate || answered), "{case}");
+                let _ = card.command(0, 0);
+                assert_eq!(card.command(1, 0x8001_8000).is_some(), powered, "{case}");
             }
+        }
+    }
+}
+
+/// With no card in the slot the port runs its commands all the same, and nobody answers. CMD0 has no response, so it
+/// ends without an error; CMD1 ends by the response time-out. By these two the phones' driver tells an empty slot from
+/// a card it can't read.
+#[test]
+fn an_empty_slot_answers_nothing_and_a_command_without_a_response_is_no_error() {
+    const PUP: u32 = 0x0C15_0200;
+    const GPIO: u32 = 0x0C12_0C00;
+    const MMC: u32 = 0x0C12_0600;
+    const STATUS: u32 = 0x18;
+    const COMMAND_RUNS: u32 = 1 << 3;
+    const NO_RESPONSE: u32 = 1 << 6;
+    for id in ["rh51-r1", "nhl10-8414"] {
+        for (command, control, status, timeouts) in [
+            (0, 1, 0, 0),           // start, no response
+            (1, 9, NO_RESPONSE, 1), // start, operating conditions
+        ] {
+            let mut p = Program::default();
+            // the slot's supply on, by each board's own line
+            p.write(GPIO + 0x14, !2);
+            p.write(GPIO + 12, 2);
+            p.write_half(PUP + 0x0E, (1 << 12) | (1 << 15));
+            p.write_half(PUP + 2, 1 << 12);
+            p.write_half(PUP + 4, 1 << 15);
+            p.write(MMC + 0x14, 100); // the response time-out, in clocks of the bus
+            p.write(MMC + 0x1C, command);
+            p.write(MMC + 0x20, 0);
+            p.write(MMC + 4, control);
+            p.0.push(0xEAFF_FFFE); // B .
+            let mut a = on_board(id, p, 0, RELEASE);
+            let case = format!("{id}, CMD{command}");
+            let port = |a: &Assembled| {
+                let d = board(a).fab().devs();
+                assert!(d.slot.card.is_none(), "{case}");
+                (d.slot.run.n_commands, d.mmc.value(STATUS), d.slot.run.n_timeouts)
+            };
+            run(&mut a, RELEASE);
+            assert_eq!(port(&a), (1, COMMAND_RUNS, 0), "{case}: it takes its time");
+            run(&mut a, 100_000);
+            assert_eq!(port(&a), (1, status, timeouts), "{case}");
         }
     }
 }

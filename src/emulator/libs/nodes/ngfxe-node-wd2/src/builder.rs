@@ -806,7 +806,7 @@ fn devs(
         dif: Dif::new(),
         gpio: Box::new(Gpio::new(0)),
         mmc: Mmc::new(),
-        slot: None,
+        slot: crate::card::CardSlot::new(TIME_BASE.step_hz(), card_interface(n)?),
         ccp: Ccp::new(),
         camera: camera(n, o.camera.as_ref())?,
         cols: crate::keys::PinColumns::default(),
@@ -1014,11 +1014,7 @@ impl Wd2Builder {
         // a memory card, where the session lays one (crate::card)
         if let Some(b) = media.take(crate::MMC_SLOT) {
             let image = ngfxe_card::Image::open(&b).map_err(|e| err(format!("the memory card: {e}")))?;
-            d.slot = Some(crate::card::CardSlot::new(
-                image,
-                TIME_BASE.step_hz(),
-                card_interface(node)?,
-            ));
+            d.slot.lay(image);
         }
         let sdram_store = stores.add_zeroed("sdram", facts.sdram.bytes as usize);
         let sram_span = BLOCKS

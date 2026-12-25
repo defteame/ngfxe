@@ -419,7 +419,7 @@ impl Fab {
             match self.d.sysctl.dma_request(ch) {
                 wiring::SDMA_DIF_REQUEST => self.sdma_move(ch, pc),
                 // a block of the card's, where the port waits for one
-                wiring::SDMA_MMC_REQUEST if self.d.slot.is_some() => self.card_moves(),
+                wiring::SDMA_MMC_REQUEST => self.card_moves(),
                 _ => {}
             }
         }
@@ -610,10 +610,8 @@ impl Fab {
             sm.look(self.mem.stores.bytes(api), &mut self.cx.fx);
         }
         self.drain();
-        // the card port's commands and blocks, where a card is in (crate::card)
-        if self.d.slot.is_some() {
-            self.card_tick(now);
-        }
+        // the card port's commands and blocks (crate::card)
+        self.card_tick(now);
         // the camera's pictures, where one is fitted (crate::camera)
         if self.d.camera.is_some() {
             self.camera_tick(now);
@@ -655,9 +653,7 @@ impl Fab {
             due = due.min(l.radio_due());
         }
         due = due.min(d.sound.due());
-        if let Some(s) = d.slot.as_deref() {
-            due = due.min(s.run.due());
-        }
+        due = due.min(d.slot.run.due());
         if let Some(c) = d.camera.as_deref() {
             due = due.min(c.due());
         }

@@ -321,9 +321,9 @@ impl Wd2Node {
         add(Sec::Dif, Place::ONLY, &ngfxe_ip_wd2::dif::SECTION);
         add(Sec::Gpio, Place::ONLY, &ngfxe_ip_wd2::gpio::SECTION);
         add(Sec::Mmc, Place::ONLY, &ngfxe_ip_wd2::mmc::SECTION);
+        add(Sec::MmcRun, Place::ONLY, &ngfxe_ip_wd2::mmc::run::SECTION);
         // a memory card, where the session lays one
-        if self.fab.d.slot.is_some() {
-            add(Sec::MmcRun, Place::ONLY, &ngfxe_ip_wd2::mmc::run::SECTION);
+        if self.fab.d.slot.card.is_some() {
             add(Sec::MmcCard, Place::ONLY, &ngfxe_part_mem::mmc::CARD_SECTION);
             add(Sec::MmcMedium, Place::ONLY, &ngfxe_part_mem::mmc::MEDIUM_SECTION);
         }
@@ -811,19 +811,15 @@ impl Node for Wd2Node {
                     }
                 }
             }
-            Sec::MmcRun => {
-                if let Some(s) = f.d.slot.as_deref_mut() {
-                    s.run.visit(v);
-                }
-            }
+            Sec::MmcRun => f.d.slot.run.visit(v),
             Sec::MmcCard => {
-                if let Some(s) = f.d.slot.as_deref_mut() {
-                    s.card.visit(v);
+                if let Some(c) = f.d.slot.card.as_mut() {
+                    c.visit(v);
                 }
             }
             Sec::MmcMedium => {
-                if let Some(s) = f.d.slot.as_deref_mut() {
-                    s.card.medium().visit(v);
+                if let Some(c) = f.d.slot.card.as_mut() {
+                    c.medium().visit(v);
                 }
             }
             Sec::UifLines => {
@@ -1153,26 +1149,23 @@ impl PhoneIo for Wd2Node {
 
     /// The NOR ([`crate::MEDIA`]), then a card in the slot.
     fn media(&self) -> usize {
-        crate::MEDIA.len() + usize::from(self.fab.d.slot.is_some())
+        crate::MEDIA.len() + usize::from(self.fab.d.slot.card.is_some())
     }
 
     fn medium(&self, i: usize) -> Option<MediaView<'_>> {
         match i {
             0 => Some(MediaView::new(crate::NOR_SLOT, &self.fab.mem)),
-            1 => Some(MediaView::new(
-                crate::MMC_SLOT,
-                self.fab.d.slot.as_deref()?.card.image(),
-            )),
+            1 => Some(MediaView::new(crate::MMC_SLOT, self.fab.d.slot.card.as_ref()?.image())),
             _ => None,
         }
     }
 
     fn memory_card_changes(&self) -> Option<u64> {
-        self.fab.d.slot.as_deref().map(|s| s.card.changes())
+        self.fab.d.slot.card.as_ref().map(ngfxe_part_mem::mmc::MmcCard::changes)
     }
 
     fn memory_card(&self) -> Option<ngfxe_card::Image> {
-        self.fab.d.slot.as_deref().map(|s| s.card.image().clone())
+        self.fab.d.slot.card.as_ref().map(|c| c.image().clone())
     }
 
     /// The power chip's clock, with its alarm and calibration registers.
@@ -1369,10 +1362,10 @@ impl PhoneIo for Wd2Node {
             ReportAsk::Run { .. } => {
                 out.push(ReportSection::of("panel", self.panel_lines()));
                 out.push(ReportSection::of("accif", self.accif_lines()));
-                if let Some(s) = self.fab.d.slot.as_deref() {
+                if let Some(card) = self.fab.d.slot.card.as_ref() {
                     let line = format!(
                         "card      {} command(s), {} unanswered; {} sector(s) read, {} written; {} time-out(s)",
-                        s.card.n_commands, s.card.n_unanswered, s.card.n_read, s.card.n_written, s.run.n_timeouts
+                        card.n_commands, card.n_unanswered, card.n_read, card.n_written, self.fab.d.slot.run.n_timeouts
                     );
                     out.push(ReportSection::of("card", alloc::vec![line]));
                 }

@@ -545,7 +545,8 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 - The screen: colour, 176 × 208 dots.
 - Its keys: two selection keys, the Menu, Edit and C keys, the call keys, the five-way key and the keypad. It has no
   side keys.
-- A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image.
+- A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image. With none in,
+  the phone says so.
 - It has no FM radio and no infrared. Its Bluetooth and the Pop-Port's USB have no model.
 - Its skin is Nokia's press photograph of the front, in black and red.
 
@@ -582,7 +583,8 @@ The 6600 is still being brought up. The apps offer it marked *Early* only where 
 - Symbian OS 7.0s with S60. At its first start it asks for the time and the date.
 - The screen: colour, 176 × 208 dots.
 - Its keys: two selection keys, the Menu, Edit and C keys, the call keys, the joystick and the keypad.
-- A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image.
+- A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image. With none in,
+  the phone says so.
 - It has no FM radio. Its Bluetooth module finds no other device, and its infrared has no model.
 - Its skin is Nokia's press photograph of the front, in champagne.
 

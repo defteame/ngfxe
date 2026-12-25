@@ -15,6 +15,6 @@ The blocks of Nokia's PDA-class dies, first met on WD2 and on TIKU's die. Layer 
 - `timer`, `rtc`: the five general timers and the two RTCs, one counter timed exactly from its clock.
 - `systimer`: WD2's six timers in its system page, which reload from `PERIOD` and request at `STATE` (the 7610's).
 - `gpio`: the two banks of pins.
-- `mmc`: the card port, an empty slot.
+- `mmc`: the card port, with a card in its slot or none.
 - `ccp`: the camera port, as far as the camera task's start.
 - `dif`: the display port, which hands its FIFO's words to the panel.

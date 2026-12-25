@@ -103,9 +103,7 @@ impl Fab {
             let (d, cx) = (&mut *self.d, &mut self.cx);
             Device::reset(&mut *d.gpio, kind, cx);
             Device::reset(&mut d.mmc, kind, cx);
-            if let Some(s) = d.slot.as_deref_mut() {
-                s.run.reset();
-            }
+            d.slot.run.reset();
             Device::reset(&mut d.ccp, kind, cx);
             Device::reset(&mut d.dif, kind, cx);
             // the display port's chunk in progress is the port's
@@ -195,8 +193,8 @@ impl Fab {
         if let Some(c) = d.camera.as_deref_mut() {
             c.unpowered();
         }
-        if let Some(s) = d.slot.as_deref_mut() {
-            s.card.supply(false);
+        if let Some(c) = d.slot.card.as_mut() {
+            c.supply(false);
         }
         d.sound.codec.reset();
         d.sound.mixer.stop_all(self.cx.now);

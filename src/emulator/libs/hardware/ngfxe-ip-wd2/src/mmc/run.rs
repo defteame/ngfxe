@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The card port's commands and data with a card in the slot: what the empty slot's model ([`super::Mmc`]) has no use for.
+//! The card port's commands and data in their time, with a card in the slot or none: a [`CardBus`] that keeps silent is an
+//! empty slot.
 //!
 //! The driver \[C:fw: the 6230's 05.50, its card driver read whole\]:
 //!
@@ -221,7 +222,7 @@ pub struct Run {
 
 /// The `mmc.run` section's version.
 pub const STATE_VERSION: u32 = 1;
-/// The port at work, where a card is in.
+/// The port at work.
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("mmc", "run", STATE_VERSION);
 
 impl Run {

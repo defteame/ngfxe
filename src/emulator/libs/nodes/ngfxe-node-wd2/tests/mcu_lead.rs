@@ -606,7 +606,7 @@ fn a_card_s_block_comes_into_the_memory_in_its_step() {
     let make = || {
         let mut n = build_with(&code, &p, Some(&image));
         // the card as a driver's start leaves it: powered, addressed, selected
-        let card = &mut n.fab_mut().d.slot.as_deref_mut().unwrap().card;
+        let card = n.fab_mut().d.slot.card.as_mut().unwrap();
         card.supply(true);
         for (command, argument) in [(0, 0), (1, 0x8001_8000), (2, 0), (3, 1 << 16), (7, 1 << 16)] {
             let _ = card.command(command, argument);

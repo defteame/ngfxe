@@ -196,10 +196,10 @@ pub struct Devs {
     pub dif: Dif,
     /// The PDA GPIO's one bank (boxed: no build frame holds it by value).
     pub gpio: Box<Gpio>,
-    /// The card port's latches.
+    /// The card port's registers.
     pub mmc: Mmc,
-    /// The memory card in its slot, where the session lays one ([`crate::card`]).
-    pub slot: Option<Box<crate::card::CardSlot>>,
+    /// The memory card's slot on the port's bus, and the card in it where the session lays one ([`crate::card`]).
+    pub slot: Box<crate::card::CardSlot>,
     /// The camera port.
     pub ccp: Ccp,
     /// The camera module on its pins, where the board fits one and the run one (`crate::camera`).
@@ -491,7 +491,7 @@ impl Devs {
         match value {
             Some(v) => {
                 self.pup.write_with(a, v, fx, &mut b);
-                if self.slot.as_ref().is_some_and(|s| s.interface.is_some()) {
+                if self.slot.interface.is_some() {
                     self.card_supply();
                 }
                 0

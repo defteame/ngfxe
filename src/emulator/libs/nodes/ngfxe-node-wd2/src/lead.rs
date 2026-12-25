@@ -691,8 +691,7 @@ impl Fab {
 
     /// Whether the device phase at `now` may move the MCU's memory itself: the card's block, the camera's picture.
     fn moves_memory(&self, now: u64) -> bool {
-        self.d.slot.as_deref().is_some_and(|s| s.run.due() <= now)
-            || self.d.camera.as_deref().is_some_and(|c| c.due() <= now)
+        self.d.slot.run.due() <= now || self.d.camera.as_deref().is_some_and(|c| c.due() <= now)
     }
 
     /// Whether the MCU's next instruction would have seen the step that just ended.

@@ -8,9 +8,10 @@
 //! and waits for it to fall. The response's end is an interrupt, after which the driver reads `STATUS`; any bit of
 //! `0x6E3` is an error.
 //!
-//! Alone, the model is an empty slot whose registers keep what is written. [`CONTROL_START`] falls as it is written, and no
-//! card answers: `STATUS` says so ([`STATUS_NO_RESPONSE`]) and the two interrupts ([`MmcNets`]) are raised at once
-//! \[S: no timing\]. With a card in, [`run::Run`] carries its commands and data.
+//! Alone, the model is an empty slot whose registers keep what is written, as TIKU's node has it. [`CONTROL_START`] falls as
+//! it is written, and no card answers: `STATUS` says so ([`STATUS_NO_RESPONSE`]) and the two interrupts ([`MmcNets`]) are
+//! raised at once \[S: no timing, and no difference for a command that has no response\]. [`run::Run`] carries commands and
+//! data in their time: TIKU's node has it with a card in, WD2's always.
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
 use ngfxe_emu_core::{Access, Ctx, Effects, NetId, ResetKind, Width};
