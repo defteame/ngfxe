@@ -22,6 +22,7 @@ use crate::files::{FileAnswer, FileStep, Service};
 use crate::io::{Ask, Io, Line, secs};
 use crate::irda::SendResult;
 use crate::mrouter;
+use crate::mrouter::contacts::{ContactAnswer, ContactStep};
 use crate::obex::client::{Client, Object, OnLine, Progress};
 use crate::obex::files::{PC_SUITE, run, target};
 use crate::obex::guess_type;
@@ -377,6 +378,21 @@ pub async fn obex(io: &Io, radio: &Radio, service: &Service, max: u16) -> Result
     let mut line = OnLine::new(Rfcomm::open(io, radio, u, service.name()).await?);
     let client = Client::connect(&mut line, target(service), max).await?;
     Ok((line, client))
+}
+
+/// `steps` on the phone's contacts with its PC Suite service, the phone looked for up to `timeout`.
+///
+/// # Errors
+///
+/// The phone is not there, did not let the PC connect, or does not have the service.
+pub async fn contacts(
+    io: &Io,
+    radio: &Radio,
+    steps: &[ContactStep],
+    timeout: Duration,
+) -> Result<Vec<ContactAnswer>, Error> {
+    connect(io, radio, timeout).await?;
+    mrouter::contacts::on(serial(io, radio).await?, 1, steps, timeout).await
 }
 
 /// The phone's serial port, which its PC Suite service is behind.

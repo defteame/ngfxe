@@ -19,8 +19,8 @@ time, natively and in the browser's worker. Both give the same bytes.
   (`bluetooth::session`). L2CAP, SDP and RFCOMM each have a module. A pairing is its outcome: a code entered on both
   sides, equal or not.
 - `mrouter`: the way a Symbian phone of 2003 (the 6600) reaches its PC Suite over infrared or Bluetooth. The phone
-  calls: it starts PPP (`ppp`), looks the PC up by name, logs in and serves its files (`mrouter::files`) at a TCP
-  port of its own. Over infrared, `irda::serve` offers it the service.
+  calls: it starts PPP (`ppp`), looks the PC up by name, logs in and serves its files (`mrouter::files`) and its
+  contacts (`mrouter::contacts`) at TCP ports of its own. Over infrared, `irda::serve` offers it the service.
 - `files`: work on a phone's files, one set of words for every link and service.
 - `obex`: OBEX for every link that carries it: packets and headers, one client (`obex::client`), the phone's folders
   with it (`obex::files`), and the PC's inbox (`obex::server`).

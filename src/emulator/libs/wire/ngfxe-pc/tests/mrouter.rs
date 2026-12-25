@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A phone's mRouter login, played through the PC's end of the line: PPP, the name server, the login on port 3004; work
-//! on its files, behind port 3000.
+//! on its files, behind port 3000, and on its contacts, behind port 3002.
 
+#[path = "support/contpro.rs"]
+mod contpro;
 #[path = "support/scrfs.rs"]
 mod scrfs;
 #[path = "support/symbian.rs"]
@@ -10,8 +12,10 @@ mod symbian;
 
 use core::time::Duration;
 
+use contpro::Contpro;
 use ngfxe_pc::files::{Drive, Entry, FileAnswer, FileStep};
 use ngfxe_pc::io::Task;
+use ngfxe_pc::mrouter::contacts::{self, ContactAnswer, ContactStep};
 use ngfxe_pc::mrouter::{Options, Service, Session, files};
 use ngfxe_pc::{Error, Io};
 use scrfs::Scrfs;
@@ -305,5 +309,90 @@ fn a_phone_without_the_service_says_so() {
     assert_eq!(
         a.expect_err("no service").to_string(),
         "the phone did not start its file service: its error number is -1"
+    );
+}
+
+/// The answers to `steps` from a phone whose contacts are `have`.
+fn with_contacts(have: Contpro, steps: Vec<ContactStep>) -> (Result<Vec<ContactAnswer>, Error>, Contpro) {
+    let io = Io::new(Duration::ZERO);
+    let mut phone = Phone::new(Quirk::None);
+    phone.contacts = have;
+    let line = io.clone();
+    let task = Task::new(async move { contacts::on(line, 7, &steps, Duration::from_secs(60)).await });
+    let r = run(&io, task, &mut phone);
+    (r, phone.contacts)
+}
+
+/// A phone with `n` contacts.
+fn contacts_of(n: u32) -> Contpro {
+    Contpro {
+        all: (1..=n)
+            .map(|k| (k, format!("N:Example;Ada {k}\r\nTEL;CELL:{k}\r\n")))
+            .collect(),
+        last: n,
+        ..Contpro::default()
+    }
+}
+
+#[test]
+fn contacts_are_read_added_changed_and_deleted() {
+    let card = |name: &str, uid: &str| {
+        format!("BEGIN:VCARD\r\nVERSION:2.1\r\nN:Example;{name}\r\n{uid}END:VCARD\r\n").into_bytes()
+    };
+    let (r, phone) = with_contacts(
+        contacts_of(95),
+        vec![
+            ContactStep::List,
+            ContactStep::Add { card: card("New", "") },
+            ContactStep::Change {
+                location: 7,
+                card: card("Changed", "UID:from elsewhere\r\n"),
+            },
+            ContactStep::Delete { location: 90 },
+            ContactStep::Delete { location: 90 },
+            ContactStep::Change {
+                location: 90,
+                card: card("Nobody", ""),
+            },
+        ],
+    );
+    let r = r.expect("the service");
+    let ContactAnswer::Contacts(all) = &r[0] else {
+        panic!("{:?}", r[0]);
+    };
+    assert_eq!(all.len(), 95, "three packs");
+    assert_eq!(
+        (all[94].contact.location, all[94].contact.name.as_str()),
+        (95, "Ada 95 Example")
+    );
+    assert_eq!(all[94].contact.numbers[0].number, "95");
+    let one = |a: &ContactAnswer| match a {
+        ContactAnswer::Contacts(c) if c.len() == 1 => (c[0].contact.location, c[0].contact.name.clone()),
+        a => panic!("{a:?}"),
+    };
+    assert_eq!(one(&r[1]), (96, "New Example".into()));
+    assert_eq!(one(&r[2]), (7, "Changed Example".into()));
+    let has = &phone.all.iter().find(|c| c.0 == 7).expect("the contact").1;
+    assert_eq!(has, "N:Example;Changed\r\n", "the number it had is not in the new card");
+    assert_eq!(
+        r[3..],
+        [ContactAnswer::Done, ContactAnswer::NotFound, ContactAnswer::NotFound]
+    );
+    let left: Vec<u32> = phone.all.iter().map(|c| c.0).collect();
+    assert_eq!((left.len(), left.contains(&90)), (95, false));
+}
+
+#[test]
+fn a_phone_without_contacts_and_one_that_refuses() {
+    let (r, _) = with_contacts(Contpro::default(), vec![ContactStep::List]);
+    assert_eq!(r, Ok(vec![ContactAnswer::Contacts(Vec::new())]));
+    let refuses = Contpro {
+        error: -21,
+        ..Contpro::default()
+    };
+    let (r, _) = with_contacts(refuses, vec![ContactStep::List]);
+    assert_eq!(
+        r.expect_err("no contacts").to_string(),
+        "the phone did not open its contacts: its error number is -21"
     );
 }

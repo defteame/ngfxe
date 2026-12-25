@@ -691,8 +691,8 @@ a frame, which is no PC tool's. A connection that says nothing has the link unti
 
 The 6600 turns the roles round. Its PC offers a serial service over infrared or Bluetooth and waits; the phone starts
 PPP on it as the client, looks up `wsockhost.mrouter`, connects to the PC and says which of its own ports serve what.
-The PC then connects to those for the files of its drives. `ngfxe_pc::mrouter` is that PC. Its TCP is the operator
-network's (`ngfxe-tcpip`), so there is one TCP in the repository.
+The PC then connects to those for the files of its drives and its contacts. `ngfxe_pc::mrouter` is that PC. Its TCP is
+the operator network's (`ngfxe-tcpip`), so there is one TCP in the repository.
 
 ## The phone's internet
 

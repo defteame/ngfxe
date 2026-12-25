@@ -38,6 +38,7 @@ use crate::irda::serve::{MROUTER, serve};
 use crate::irda::session::{self as ir, Discovery, FolderPutResult, ObexConnection, ReceiveResult, SendResult};
 use crate::irda::{Options, Peer};
 use crate::mrouter;
+use crate::mrouter::contacts::{ContactAnswer, ContactStep};
 
 /// The link a job needs.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
@@ -216,6 +217,16 @@ pub enum Job {
         /// How long to look for the phone.
         timeout: Duration,
     },
+    /// Work on the contacts of a Series 60 phone, step by step in one session with its PC Suite service
+    /// ([`Service::MRouter`]), over infrared or Bluetooth.
+    Contacts {
+        /// The link.
+        on: Transport,
+        /// What to do, in order.
+        steps: Vec<ContactStep>,
+        /// How long to look for the phone.
+        timeout: Duration,
+    },
     /// Finds the phone over Bluetooth, while it shows itself, for up to `timeout`.
     Find {
         /// How long to look.
@@ -253,7 +264,7 @@ impl Job {
             Job::Discover { .. } | Job::ObexConnect { .. } | Job::FolderPut(_) | Job::ObexReceive { .. } => {
                 Transport::Irda
             }
-            Job::ObexPush { on, .. } | Job::Files { on, .. } => *on,
+            Job::ObexPush { on, .. } | Job::Files { on, .. } | Job::Contacts { on, .. } => *on,
             Job::Find { .. } | Job::Services { .. } | Job::Pair { .. } => Transport::Bluetooth,
         }
     }
@@ -290,6 +301,7 @@ impl Job {
             Job::Files { on, service, steps, .. } => {
                 format!("{} step(s) with {} over {}", steps.len(), service.name(), on.words())
             }
+            Job::Contacts { on, steps, .. } => format!("{} step(s) on the contacts over {}", steps.len(), on.words()),
             Job::Find { .. } => String::from("find the phone over Bluetooth"),
             Job::Services { .. } => String::from("ask the phone for its services over Bluetooth"),
             Job::Pair { .. } => String::from("pair with the phone"),
@@ -344,6 +356,8 @@ pub enum Outcome {
     Received(ReceiveResult),
     /// What became of each step with the phone's files.
     Files(Vec<FileAnswer>),
+    /// What came of each step on the contacts, in order.
+    Contacts(Vec<ContactAnswer>),
     /// The phone, found over Bluetooth.
     Found(Found),
     /// The phone's services.
@@ -958,28 +972,38 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
                 .map(Outcome::Received)
                 .map_err(JobError::Irda)
         }),
-        job @ Job::Files {
+        job @ (Job::Files {
             on: Transport::Irda,
             service: Service::MRouter,
             ..
-        } => called(io, job, seed),
+        }
+        | Job::Contacts {
+            on: Transport::Irda, ..
+        }) => called(io, job, seed),
         job => Box::pin(async move { Err(not_there(&job)) }),
     }
 }
 
-/// `job` with a phone that calls the PC by itself, over infrared: its files behind mRouter.
+/// `job` with a phone that calls the PC by itself, over infrared: its files or contacts behind mRouter.
 fn called(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError>> {
     Box::pin(async move {
-        let Job::Files { steps, timeout, .. } = job else {
+        let (Job::Files { timeout, .. } | Job::Contacts { timeout, .. }) = job else {
             return Err(not_there(&job));
         };
         let line = Box::pin(serve(station(io, seed), MROUTER, timeout))
             .await
             .map_err(JobError::Irda)?;
-        mrouter::files::on(line, seed as u32, &steps, timeout)
-            .await
-            .map(Outcome::Files)
-            .map_err(JobError::Irda)
+        let seed = seed as u32;
+        match job {
+            Job::Contacts { steps, .. } => mrouter::contacts::on(line, seed, &steps, timeout)
+                .await
+                .map(Outcome::Contacts),
+            Job::Files { steps, .. } => mrouter::files::on(line, seed, &steps, timeout)
+                .await
+                .map(Outcome::Files),
+            job => return Err(not_there(&job)),
+        }
+        .map_err(JobError::Irda)
     })
 }
 
@@ -1018,6 +1042,9 @@ fn air(io: Io, radio: Radio, job: Job) -> Waiting<'static, Result<Outcome, JobEr
             } => bt::files(&io, &radio, &service, &steps, timeout, obex_max)
                 .await
                 .map(Outcome::Files),
+            Job::Contacts { steps, timeout, .. } => {
+                bt::contacts(&io, &radio, &steps, timeout).await.map(Outcome::Contacts)
+            }
             job => return Err(not_there(&job)),
         }
         .map_err(JobError::Link)
