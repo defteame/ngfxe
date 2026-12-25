@@ -200,6 +200,7 @@ pub static RH37_0622: ContentCaps = ContentCaps {
     designator: "RH-37",
     sw: sw(6, 22, "survey:content (the die rh37-v0622, factory revision 3)"),
     transports: &TRANSPORTS,
+    sends: &[],
     routes: &ROUTES_0622,
     folders: &FOLDERS_0622,
     limits: LIMITS,

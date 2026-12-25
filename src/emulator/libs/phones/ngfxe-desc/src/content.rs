@@ -246,6 +246,16 @@ pub struct TransportCaps {
     pub ev: Ev,
 }
 
+/// A transport the phone sends files by, to a PC that is there for it: its person picks the PC on the phone.
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct SendCaps {
+    /// The transport.
+    pub transport: Transport,
+    /// The runs in which a file arrived.
+    pub ev: Ev,
+}
+
 /// One kind of content over one transport.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -390,6 +400,10 @@ pub struct ContentCaps {
     pub sw: Fact<SwVersion>,
     /// The transports it takes content by.
     pub transports: &'static [TransportCaps],
+    /// The transports it sends files by (none where no file from the phone was seen to arrive): the PC is there for the
+    /// phone on these.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "<[_]>::is_empty"))]
+    pub sends: &'static [SendCaps],
     /// Every route, the preferred ones of each kind first.
     pub routes: &'static [Route],
     /// Its predefined folders.
@@ -427,6 +441,11 @@ impl ContentCaps {
     /// The transport's caps, when the build takes content by it.
     pub fn transport(&self, t: Transport) -> Option<&'static TransportCaps> {
         self.transports.iter().find(|c| c.transport == t)
+    }
+
+    /// Whether the build sends files by the transport.
+    pub fn sends_by(&self, t: Transport) -> bool {
+        self.sends.iter().any(|c| c.transport == t)
     }
 
     /// The routes of `kind`, in the order of preference.

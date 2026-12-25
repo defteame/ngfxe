@@ -51,6 +51,7 @@ pub static RH51_4_0421_4: ContentCaps = ContentCaps {
         "builds.yaml: the build 77f655a15db6f4f3c3c36e56ac370f25a35790d56c1e2e02c77a3260d14e17b1 (V 4.0421.4)",
     ),
     transports: &[],
+    sends: &[],
     routes: &[],
     folders: &[],
     limits: ContentLimits {

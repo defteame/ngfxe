@@ -222,6 +222,7 @@ pub static RM30_0522: ContentCaps = ContentCaps {
     designator: "RM-30",
     sw: sw(5, 22, "survey:content (the die rm30-v0522, factory revision 3)"),
     transports: &TRANSPORTS,
+    sends: &[],
     routes: &ROUTES_0522,
     folders: &FOLDERS_0522,
     limits: LIMITS,

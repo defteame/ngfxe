@@ -368,6 +368,7 @@ pub static RH12_0550: ContentCaps = ContentCaps {
         "builds.yaml: the build 1c72832b24ed1261cffabe9c5ef426d2f3a6486a273ccd771296173c4f88ba08 (MCU 5.50)",
     ),
     transports: &TRANSPORTS,
+    sends: &[],
     routes: &ROUTES_0550,
     folders: &FOLDERS_0550,
     limits: ContentLimits {

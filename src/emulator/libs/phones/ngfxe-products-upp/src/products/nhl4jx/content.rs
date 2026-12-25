@@ -122,6 +122,7 @@ pub static NHL4JX_0541: ContentCaps = ContentCaps {
     designator: "NHL-4JX",
     sw: sw(5, 41, "survey:dossiers (the die nhl4jx-v0541, factory revision 3)"),
     transports: &TRANSPORTS,
+    sends: &[],
     routes: &ROUTES_0541,
     folders: &FOLDERS,
     limits: LIMITS_0541,

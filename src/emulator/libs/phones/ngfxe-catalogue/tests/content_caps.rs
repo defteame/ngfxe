@@ -4,6 +4,9 @@
 //! the enabled families: the builds whose caps were measured (the six tested builds, the 7250i's 5.41, the 3220's
 //! 06.22, the 6020's 05.22, the 3100's 06.31 and 03.10), and nothing else.
 
+#[cfg(feature = "wd2")]
+use ngfxe_desc::content::Transport;
+
 #[test]
 fn a_build_is_found_by_its_identity_s_spelling() {
     for (designator, version, id) in [
@@ -85,6 +88,17 @@ fn the_wd2_builds_take_the_operator_s_settings_and_files_into_the_inbox() {
             assert!(!r.after.is_empty(), "{id}: what the phone asks: {r:?}");
         }
     }
+}
+
+/// The builds whose files were seen to arrive at a PC, and by which link; no other build has a PC there for it.
+#[cfg(feature = "wd2")]
+#[test]
+fn the_builds_that_send_files_are_the_ones_seen_to() {
+    let sends: Vec<(&str, Vec<Transport>)> = ngfxe_catalogue::caps::all()
+        .filter(|c| !c.sends.is_empty())
+        .map(|c| (c.id, c.sends.iter().map(|s| s.transport).collect()))
+        .collect();
+    assert_eq!(sends, [("nhl10-v5.53.0", vec![Transport::Irda])]);
 }
 
 /// The caps serialise (`ngfxe-desc`'s `serde` feature), so a family's caps can be shipped as data: each build's id,

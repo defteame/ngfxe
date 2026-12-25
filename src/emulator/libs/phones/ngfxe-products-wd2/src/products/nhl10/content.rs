@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! What NHL-10's build takes as content (`ngfxe_desc::content`): the form of the operator's settings and its browser's
-//! way to the operator's home page, as its runs measured them, and the files its Inbox takes over infrared
-//! ([`crate::content::inbox`]). Its files are not read from its flash.
+//! What NHL-10's build takes as content (`ngfxe_desc::content`): the form of the operator's settings, its browser's
+//! way to the operator's home page, the files its Inbox takes over infrared ([`crate::content::inbox`]) and the link it
+//! sends files by, as its runs measured them. Its files are not read from its flash.
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentLimits, JavaPlatform, Route, SettingsNote, SettingsOta, Transport, TransportCaps, UserStep,
+    ContentCaps, ContentLimits, JavaPlatform, Route, SendCaps, SettingsNote, SettingsOta, Transport, TransportCaps,
+    UserStep,
 };
 use ngfxe_desc::{Ev, Fact, SwVersion};
 
@@ -65,6 +66,16 @@ static TRANSPORTS: [TransportCaps; 1] = [TransportCaps {
 
 static ROUTES: [Route; 11] = inbox(Transport::Irda, Ev::c(PUSHED));
 
+/// The runs in which it sent files to a PC that was there for it.
+const SENDS: &[SendCaps] = &[SendCaps {
+    transport: Transport::Irda,
+    ev: Ev::c(
+        "run: V 5.53.0 beside a PC with its infrared on: a contact (Contacts, Options, Send, Via infrared), a GIF and a \
+         picture just taken with the camera (Options, Send, Via infrared) each arrived whole, and the phone said \
+         \"Data sent\"",
+    ),
+}];
+
 /// 6600, V 5.53.0. The operator's settings as authenticated client provisioning, one message for the internet and the
 /// picture messages, saved from the Inbox \[C:run\]; the home page is the browser's first bookmark \[C:run\]. Files over
 /// infrared, to the Inbox \[C:run\].
@@ -81,6 +92,7 @@ pub(super) static NHL10_5_53_0: ContentCaps = ContentCaps {
         "builds.yaml: the build 43c7abce4ce9cec9ae80dd201cbdc9f15c1651fee4a4a62276c0cd3487bf54ed (V 5.53.0)",
     ),
     transports: &TRANSPORTS,
+    sends: SENDS,
     routes: &ROUTES,
     folders: &[],
     limits: ContentLimits {

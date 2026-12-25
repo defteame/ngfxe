@@ -165,6 +165,7 @@ pub static NPL5_0317: ContentCaps = ContentCaps {
         "survey:dossiers (the die npl5-v0317, factory revision 3; survey:dossiers)",
     ),
     transports: &TRANSPORTS,
+    sends: &[],
     routes: &ROUTES_0317,
     folders: &FOLDERS_0317,
     limits: LIMITS_0317,
