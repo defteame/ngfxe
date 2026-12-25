@@ -41,6 +41,11 @@ type User = ReturnType<typeof userEvent.setup>;
 const RESET_LOSES =
   "This erases the phone's memory and puts in a new SIM card. Contacts, messages and settings are lost.";
 
+/** What Start asks about a phone another ngfxe kept, with what a reset loses. */
+const KEPT_ASKS =
+  "It may not run as before. Keep it, or reset it? A reset erases the phone's memory and puts in a new SIM card: " +
+  "contacts, messages and settings are lost.";
+
 /** Home, its saved instances listed. */
 async function home(opts: MockOptions = { tickMs: 20 }, core?: Core) {
   const h = await started(opts, core ?? createMockCore(opts));
@@ -784,13 +789,21 @@ describe("Home", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Start Everyday phone" }));
     const ask = await screen.findByRole("alertdialog", { name: "Another ngfxe version" });
-    expect(ask).toHaveTextContent("It may not run as before. Keep it, or reset it (its memory is erased)?");
+    expect(ask).toHaveTextContent(KEPT_ASKS);
+    expect(ask).not.toHaveTextContent("memory card");
     // the versions are not the person's to weigh: not said
     expect(ask).not.toHaveTextContent("machine behaviour");
     expect(h.store.getState().phone).toBeNull();
     await user.click(within(ask).getByRole("button", { name: "Keep it and start" }));
     expect(await screen.findByRole("menubar", { name: /the phone's menus/i })).toBeInTheDocument();
     expect(h.store.getState().phone?.key).toBe("phone:everyday");
+  });
+
+  it("says at that question that a memory card in the phone stays", async () => {
+    await home({ tickMs: 20, olderKept: true, card: "songs" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Start Everyday phone" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Another ngfxe version" });
+    expect(ask).toHaveTextContent(`${KEPT_ASKS} The memory card stays.`);
   });
 
   it("opens the command palette with Ctrl K and starts a phone from it", async () => {

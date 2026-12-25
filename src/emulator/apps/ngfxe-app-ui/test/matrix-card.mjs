@@ -3,7 +3,7 @@
 // `src/core/mockFiles.ts`'s `CARD_DEMOS`): a new phone instance's Memory card row (with the dialog's line saying all is
 // as by default), the files and the card's image picked for it, and files no card holds (the phone made all the same);
 // the row of a phone that has a card, an empty slot or none, and *Memory card…* with a card taken out; the question of
-// *Reset to factory state…* with a card in; *All files* with
+// *Reset to factory state…* with a card in, and Start's about a phone an older ngfxe kept; *All files* with
 // the card beside the phone memory's folders and how full it is (a card with a song and a clip, an empty one, a full one
 // of 128 MB), and a kind's files on it; files put on a running phone's card: the question, the wait while it is off,
 // what was done, and too much for the card; a card's file deleted (the question, and gone); the phone instance's export
@@ -263,6 +263,18 @@ export function cardScreens({ start, section }) {
         await d.press('[role="menuitem"]', "Reset to factory state");
         await d.wait('[role="alertdialog"]', 5000);
         await d.shot("card-reset");
+        await d.escape();
+      });
+    },
+
+    // Start of a phone an older ngfxe kept, a card in it: keep it or reset it, and what a reset loses
+    async "card-kept"(d) {
+      await d.go({ card: "songs", kept: "older" });
+      await d.wait('button[data-product="AB-12"]');
+      await d.state("card-kept", async () => {
+        await d.press('button[aria-label="Start Everyday phone"]');
+        await d.wait('[role="alertdialog"]', 5000);
+        await d.shot("card-kept");
         await d.escape();
       });
     },

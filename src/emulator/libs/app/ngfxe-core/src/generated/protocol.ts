@@ -8127,6 +8127,10 @@ export const PARAMS: readonly AddressParam[] = [
     "what": "the demo core: how long a change of the memory card takes, in milliseconds (at most 120000), the wait while a running phone is off for it"
   },
   {
+    "name": "kept",
+    "what": "the demo core: a phone made before was last run by an older ngfxe (`older`), which Start asks about"
+  },
+  {
     "name": "personal",
     "what": "the demo core: the phone's contacts, messages, calendar and calls read in another state (held half way, waiting, failed, empty, cut short)"
   },

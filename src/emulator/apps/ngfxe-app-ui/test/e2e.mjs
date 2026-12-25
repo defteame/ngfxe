@@ -4190,7 +4190,8 @@ async function test_kept() {
         asked.keptAsk?.behaviour === 3 &&
         // the question in its words; the behaviours' numbers no longer said under it
         words.includes("Another ngfxe version") &&
-        words.includes("It may not run as before. Keep it, or reset it (its memory is erased)?") &&
+        words.includes("Keep it, or reset it? A reset erases the phone's memory and puts in a new SIM card:") &&
+        words.includes("contacts, messages and settings are lost.") &&
         !words.includes("machine behaviour") &&
         !!ran &&
         !!now &&

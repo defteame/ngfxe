@@ -265,7 +265,7 @@ export interface MockOptions {
   tickMs?: number;
   /** Steps per tick (26 M steps/s at 100 ms). */
   stepsPerTick?: number;
-  /** The kept phone with a picture look was last run by an older ngfxe (another machine behaviour). */
+  /** The kept phone with a picture look was last run by an older ngfxe (another machine behaviour; `kept=older`). */
   olderKept?: boolean;
   /** No phone yet (a first visit's Home; `phones=none`); the flash images are there. */
   noPhones?: boolean;

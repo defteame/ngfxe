@@ -598,6 +598,10 @@ pub const PARAMS: &[Param] = &[
                while a running phone is off for it",
     },
     Param {
+        name: "kept",
+        what: "the demo core: a phone made before was last run by an older ngfxe (`older`), which Start asks about",
+    },
+    Param {
         name: "personal",
         what: "the demo core: the phone's contacts, messages, calendar and calls read in another state (held half way, \
                waiting, failed, empty, cut short)",

@@ -89,6 +89,8 @@ export async function createCore(
       ...(Number(q.get("sounds") ?? "0") > 0 ? { sounds: Math.min(100, Number(q.get("sounds"))) } : {}),
       // The demo phones' own files in another state, a save of them held half way, a host that asks where a save goes
       ...(isFilesDemo(phoneFiles) ? { phoneFiles } : {}),
+      // The kept phone last run by an older ngfxe (what Start asks then)
+      olderKept: q.get("kept") === "older",
       // The demo phones with a slot for a memory card, and what is in it; a change of the card taking its time
       ...(isCardDemo(card) ? { card } : {}),
       ...(Number(q.get("cardwait") ?? "0") > 0 ? { cardWait: Math.min(120_000, Number(q.get("cardwait"))) } : {}),
