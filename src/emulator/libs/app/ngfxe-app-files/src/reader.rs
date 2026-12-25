@@ -170,7 +170,7 @@ pub const fn group_of(kind: Kind) -> FileGroup {
         Kind::Gif | Kind::Png | Kind::Bmp | Kind::Wbmp => FileGroup::Pictures,
         Kind::Midi | Kind::NokiaTone | Kind::Amr | Kind::AmrWb | Kind::Wav => FileGroup::Sounds,
         Kind::Mp3 | Kind::Aac => FileGroup::Music,
-        Kind::Jar | Kind::Jad | Kind::JavaData => FileGroup::Apps,
+        Kind::Jar | Kind::Jad | Kind::JavaData | Kind::Sis => FileGroup::Apps,
         Kind::Theme => FileGroup::Themes,
         Kind::Mms => FileGroup::Messages,
         Kind::Zip
@@ -771,7 +771,7 @@ impl Reader {
         let folder = &self.rows.get(*a.files.first()?)?.entry.folder;
         let f = self.app_folders.iter().find(|f| path_of(f) == *folder)?;
         let mut all: Vec<&Row> = self.rows.iter().filter(|r| r.entry.folder == *folder).collect();
-        let parts = all.iter().filter(|r| r.group == FileGroup::Apps).count();
+        let parts = all.iter().filter(|r| apps::part(&r.entry).is_some()).count();
         if parts != a.files.len() || all.iter().any(|r| !r.settled) {
             return None;
         }

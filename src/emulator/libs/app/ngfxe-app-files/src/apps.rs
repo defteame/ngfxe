@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The Java apps a phone's files make ([`App`]): a JAR, its descriptor beside it and what the app saved, with the name, the
-//! maker, the version and the icon the first two give (`ngfxe_media::midlet`). Every file of the kind *Apps and games* is in
-//! one app. One that lacks its other half, or does not read, is an app by its file's name.
+//! maker, the version and the icon the first two give (`ngfxe_media::midlet`). Every Java file of the kind *Apps and games*
+//! is in one app. One that lacks its other half, or does not read, is an app by its file's name. A Symbian app's one file
+//! (a `.sis`) is listed as the file it is.
 //!
 //! An app came with the phone where its JAR did: the phone writes a descriptor again when the app is used \[C:run\], so the
 //! descriptor has its JAR's mark, whatever is in it by now.

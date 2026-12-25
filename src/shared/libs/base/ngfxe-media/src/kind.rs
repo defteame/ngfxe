@@ -10,7 +10,7 @@
 
 use alloc::string::String;
 
-use ngfxe_bytes::endian::le_u16;
+use ngfxe_bytes::endian::{le_u16, le_u32};
 use ngfxe_zip::{Form, Limits as ZipLimits, Names, Rules, Zip};
 
 use crate::header::{self, PictureFormat};
@@ -58,6 +58,8 @@ pub enum Kind {
     Jad,
     /// A Java app's saved data (a MIDP record store).
     JavaData,
+    /// A Symbian app, packed for its phone's installer.
+    Sis,
     /// A Nokia theme.
     Theme,
     /// A ZIP archive that is neither.
@@ -95,7 +97,7 @@ pub enum Class {
     Sound,
     /// A video.
     Video,
-    /// A Java app, its descriptor or its data.
+    /// A Java app, its descriptor or its data, or a Symbian app.
     App,
     /// A theme.
     Theme,
@@ -111,7 +113,7 @@ pub enum Class {
 
 impl Kind {
     /// Every kind, in the order declared.
-    pub const ALL: [Kind; 29] = [
+    pub const ALL: [Kind; 30] = [
         Kind::Jpeg,
         Kind::Gif,
         Kind::Png,
@@ -129,6 +131,7 @@ impl Kind {
         Kind::Jar,
         Kind::Jad,
         Kind::JavaData,
+        Kind::Sis,
         Kind::Theme,
         Kind::Zip,
         Kind::Mms,
@@ -164,6 +167,7 @@ impl Kind {
             Kind::Jar => "jar",
             Kind::Jad => "jad",
             Kind::JavaData => "java-data",
+            Kind::Sis => "sis",
             Kind::Theme => "theme",
             Kind::Zip => "zip",
             Kind::Mms => "mms",
@@ -200,6 +204,7 @@ impl Kind {
             Kind::Jar => "Java app",
             Kind::Jad => "Java app's descriptor",
             Kind::JavaData => "Java app's saved data",
+            Kind::Sis => "Symbian app",
             Kind::Theme => "theme",
             Kind::Zip => "ZIP archive",
             Kind::Mms => "multimedia message",
@@ -222,7 +227,7 @@ impl Kind {
             Kind::Jpeg | Kind::Gif | Kind::Png | Kind::Bmp | Kind::Wbmp => Class::Picture,
             Kind::Midi | Kind::NokiaTone | Kind::Amr | Kind::AmrWb | Kind::Mp3 | Kind::Aac | Kind::Wav => Class::Sound,
             Kind::ThreeGp | Kind::Mp4 => Class::Video,
-            Kind::Jar | Kind::Jad | Kind::JavaData => Class::App,
+            Kind::Jar | Kind::Jad | Kind::JavaData | Kind::Sis => Class::App,
             Kind::Theme => Class::Theme,
             Kind::Mms => Class::Message,
             Kind::VCard | Kind::VCalendar => Class::Card,
@@ -253,6 +258,7 @@ impl Kind {
             Kind::Jar => &["jar"],
             Kind::Jad => &["jad"],
             Kind::JavaData => &["rms"],
+            Kind::Sis => &["sis", "sisx"],
             Kind::Theme => &["nth"],
             Kind::Zip => &["zip"],
             Kind::Mms => &["mms"],
@@ -298,6 +304,7 @@ impl Kind {
             Kind::Mp4 => "video/mp4",
             Kind::Jar => "application/java-archive",
             Kind::Jad => "text/vnd.sun.j2me.app-descriptor",
+            Kind::Sis => "application/vnd.symbian.install",
             Kind::Theme => "application/vnd.nok-s40theme",
             Kind::Zip => "application/zip",
             Kind::Mms => "application/vnd.wap.mms-message",
@@ -472,6 +479,9 @@ fn marked(b: &[u8]) -> Option<Kind> {
     if b.starts_with(b"midp-rms") {
         return Some(Kind::JavaData);
     }
+    if is_sis(b) {
+        return Some(Kind::Sis);
+    }
     // OMA client provisioning: WBXML 1.1 to 1.3, the public id 0x0B ("-//WAPFORUM//DTD PROV 1.0//EN"), UTF-8
     if matches!(b, [1..=3, 0x0B, 0x6A, ..]) {
         return Some(Kind::Settings);
@@ -481,6 +491,13 @@ fn marked(b: &[u8]) -> Option<Kind> {
         return Some(Kind::Mms);
     }
     versit(b)
+}
+
+/// Whether `b` starts as a Symbian installation file: up to Symbian OS 8 the app's own UID, the UID of the system it is
+/// for (`0x1000006D`, or `0x10003A12` from version 6 on) and the installer's; from version 9 on the format's UID first.
+fn is_sis(b: &[u8]) -> bool {
+    let uid = |at| le_u32(b, at);
+    matches!((uid(4), uid(8)), (Some(0x1000_006D | 0x1000_3A12), Some(0x1000_0419))) || uid(0) == Some(0x1020_1A7A)
 }
 
 /// The most files of an archive read to tell what it is.
@@ -716,6 +733,14 @@ mod tests {
         assert_eq!(kind(b"\0\0\0\x18ftypisom\0\0\0\0", "a"), Kind::Mp4);
         assert_eq!(kind(b"\0\0\0\x1cftypM4A \0\0\x02\0", "a.m4a"), Kind::Aac);
         assert_eq!(kind(b"midp-rms\0\x01", "a"), Kind::JavaData);
+        let app = b"\x01\x02\x03\x04\x12\x3A\0\x10\x19\x04\0\x10\0\0\0\0";
+        assert_eq!(kind(app, "a.jar"), Kind::Sis);
+        assert_eq!(
+            kind(&app[..11], "a.sis"),
+            Kind::Unknown,
+            "cut short before what tells it"
+        );
+        assert_eq!(kind(b"\x7A\x1A\x20\x10\0\0\0\0", "a"), Kind::Sis);
         assert_eq!(kind(b"\x03\x0B\x6A\0\x45", "a"), Kind::Settings);
         assert_eq!(kind(b"\x8C\x84\x98abc\0\x8D\x90", "a"), Kind::Mms);
         assert_eq!(kind(b"\x8C\x20\x98", "a"), Kind::Unknown);

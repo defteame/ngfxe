@@ -57,6 +57,7 @@ pub fn whole(b: &[u8], kind: Kind) -> Whole {
         | Kind::Aac
         | Kind::Jad
         | Kind::JavaData
+        | Kind::Sis
         | Kind::Mms
         | Kind::Settings
         | Kind::Html

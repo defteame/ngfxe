@@ -25,6 +25,7 @@ const KINDS: Record<FileKind, { words: string; medium: Medium }> = {
   jar: { words: "Java app", medium: "app" },
   jad: { words: "Java app description", medium: "text" },
   "java-data": { words: "Java app data", medium: "app" },
+  sis: { words: "Symbian app", medium: "app" },
   theme: { words: "Theme", medium: "other" },
   zip: { words: "ZIP archive", medium: "other" },
   mms: { words: "Multimedia message", medium: "other" },

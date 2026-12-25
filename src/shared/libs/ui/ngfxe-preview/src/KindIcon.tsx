@@ -40,6 +40,7 @@ const ICONS: Record<FileKind, LucideIcon> = {
   jar: BlocksIcon,
   jad: FileTextIcon,
   "java-data": FileIcon,
+  sis: BlocksIcon,
   theme: PaletteIcon,
   zip: FileArchiveIcon,
   mms: MessageSquareIcon,

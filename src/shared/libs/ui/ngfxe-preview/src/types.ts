@@ -22,6 +22,7 @@ export type FileKind =
   | "jar"
   | "jad"
   | "java-data"
+  | "sis"
   | "theme"
   | "zip"
   | "mms"

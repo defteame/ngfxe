@@ -3586,7 +3586,7 @@ send: Array<PhoneCommand>, };
  * What a file is. Its name in the protocols is [`Kind::name`]; its extension on a person's computer
  * [`Kind::extension`].
  */
-export type Kind = "jpeg" | "gif" | "png" | "bmp" | "wbmp" | "midi" | "nokia-tone" | "amr" | "amr-wb" | "mp3" | "aac" | "wav" | "3gp" | "mp4" | "jar" | "jad" | "java-data" | "theme" | "zip" | "mms" | "settings" | "vcard" | "vcalendar" | "html" | "wml" | "smil" | "xml" | "text" | "unknown";
+export type Kind = "jpeg" | "gif" | "png" | "bmp" | "wbmp" | "midi" | "nokia-tone" | "amr" | "amr-wb" | "mp3" | "aac" | "wav" | "3gp" | "mp4" | "jar" | "jad" | "java-data" | "sis" | "theme" | "zip" | "mms" | "settings" | "vcard" | "vcalendar" | "html" | "wml" | "smil" | "xml" | "text" | "unknown";
 
 /**
  * A file that was left out of something, and why.
@@ -4229,8 +4229,8 @@ export type PersonalView = {
 rows: Array<PersonalRow>, };
 
 /**
- * A Java app of the phone's, made of its files: a row of *Apps and games*. Every file of [`FileGroup::Apps`] is in one
- * app's `files`, and in no other's.
+ * A Java app of the phone's, made of its files: a row of *Apps and games*. Every Java file of [`FileGroup::Apps`] is in one
+ * app's `files`, and in no other's; a Symbian app's file is in none, and is listed as it is.
  */
 export type PhoneApp = {
 /**

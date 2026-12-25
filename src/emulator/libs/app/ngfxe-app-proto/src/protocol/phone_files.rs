@@ -80,7 +80,7 @@ pub enum FileGroup {
     Sounds,
     /// *Music*.
     Music,
-    /// *Apps and games*: Java apps, with their descriptors and saved data.
+    /// *Apps and games*: Java apps, with their descriptors and saved data, and Symbian apps.
     Apps,
     /// *Themes*.
     Themes,
@@ -214,8 +214,8 @@ pub enum AppKind {
     App,
 }
 
-/// A Java app of the phone's, made of its files: a row of *Apps and games*. Every file of [`FileGroup::Apps`] is in one
-/// app's `files`, and in no other's.
+/// A Java app of the phone's, made of its files: a row of *Apps and games*. Every Java file of [`FileGroup::Apps`] is in one
+/// app's `files`, and in no other's; a Symbian app's file is in none, and is listed as it is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PhoneApp {
