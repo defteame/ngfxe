@@ -38,6 +38,7 @@ use crate::irda::serve::{MROUTER, serve};
 use crate::irda::session::{self as ir, Discovery, FolderPutResult, ObexConnection, ReceiveResult, SendResult};
 use crate::irda::{Options, Peer};
 use crate::mrouter;
+use crate::mrouter::calendar::{CalendarAnswer, CalendarStep};
 use crate::mrouter::contacts::{ContactAnswer, ContactStep};
 
 /// The link a job needs.
@@ -227,6 +228,15 @@ pub enum Job {
         /// How long to look for the phone.
         timeout: Duration,
     },
+    /// Changes to the calendar of a Series 60 phone, as [`Job::Contacts`].
+    Calendar {
+        /// The link.
+        on: Transport,
+        /// What to do, in order.
+        steps: Vec<CalendarStep>,
+        /// How long to look for the phone.
+        timeout: Duration,
+    },
     /// Finds the phone over Bluetooth, while it shows itself, for up to `timeout`.
     Find {
         /// How long to look.
@@ -264,7 +274,9 @@ impl Job {
             Job::Discover { .. } | Job::ObexConnect { .. } | Job::FolderPut(_) | Job::ObexReceive { .. } => {
                 Transport::Irda
             }
-            Job::ObexPush { on, .. } | Job::Files { on, .. } | Job::Contacts { on, .. } => *on,
+            Job::ObexPush { on, .. } | Job::Files { on, .. } | Job::Contacts { on, .. } | Job::Calendar { on, .. } => {
+                *on
+            }
             Job::Find { .. } | Job::Services { .. } | Job::Pair { .. } => Transport::Bluetooth,
         }
     }
@@ -302,6 +314,7 @@ impl Job {
                 format!("{} step(s) with {} over {}", steps.len(), service.name(), on.words())
             }
             Job::Contacts { on, steps, .. } => format!("{} step(s) on the contacts over {}", steps.len(), on.words()),
+            Job::Calendar { on, steps, .. } => format!("{} step(s) on the calendar over {}", steps.len(), on.words()),
             Job::Find { .. } => String::from("find the phone over Bluetooth"),
             Job::Services { .. } => String::from("ask the phone for its services over Bluetooth"),
             Job::Pair { .. } => String::from("pair with the phone"),
@@ -358,6 +371,8 @@ pub enum Outcome {
     Files(Vec<FileAnswer>),
     /// What came of each step on the contacts, in order.
     Contacts(Vec<ContactAnswer>),
+    /// What came of each change to the calendar, in order.
+    Calendar(Vec<CalendarAnswer>),
     /// The phone, found over Bluetooth.
     Found(Found),
     /// The phone's services.
@@ -979,15 +994,18 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
         }
         | Job::Contacts {
             on: Transport::Irda, ..
+        }
+        | Job::Calendar {
+            on: Transport::Irda, ..
         }) => called(io, job, seed),
         job => Box::pin(async move { Err(not_there(&job)) }),
     }
 }
 
-/// `job` with a phone that calls the PC by itself, over infrared: its files or contacts behind mRouter.
+/// `job` with a phone that calls the PC by itself, over infrared: its files, contacts or calendar behind mRouter.
 fn called(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError>> {
     Box::pin(async move {
-        let (Job::Files { timeout, .. } | Job::Contacts { timeout, .. }) = job else {
+        let (Job::Files { timeout, .. } | Job::Contacts { timeout, .. } | Job::Calendar { timeout, .. }) = job else {
             return Err(not_there(&job));
         };
         let line = Box::pin(serve(station(io, seed), MROUTER, timeout))
@@ -998,6 +1016,9 @@ fn called(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobEr
             Job::Contacts { steps, .. } => mrouter::contacts::on(line, seed, &steps, timeout)
                 .await
                 .map(Outcome::Contacts),
+            Job::Calendar { steps, .. } => mrouter::calendar::on(line, seed, &steps, timeout)
+                .await
+                .map(Outcome::Calendar),
             Job::Files { steps, .. } => mrouter::files::on(line, seed, &steps, timeout)
                 .await
                 .map(Outcome::Files),
@@ -1044,6 +1065,9 @@ fn air(io: Io, radio: Radio, job: Job) -> Waiting<'static, Result<Outcome, JobEr
                 .map(Outcome::Files),
             Job::Contacts { steps, timeout, .. } => {
                 bt::contacts(&io, &radio, &steps, timeout).await.map(Outcome::Contacts)
+            }
+            Job::Calendar { steps, timeout, .. } => {
+                bt::calendar(&io, &radio, &steps, timeout).await.map(Outcome::Calendar)
             }
             job => return Err(not_there(&job)),
         }

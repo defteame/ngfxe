@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A Symbian phone's end of the line, as far as the login: a PPP client that asks for an address, a name server and
-//! header compression, a resolver, one connection to port 3004, the file service behind port 3000 and the contact
-//! service behind port 3002. Written from the RFCs and from what the 6600's software sends \[C:fw\].
+//! header compression, a resolver, one connection to port 3004, the file service or the agenda service behind port 3000
+//! and the contact service behind port 3002. Written from the RFCs and from what the 6600's software sends \[C:fw\].
 
 use core::time::Duration;
 
@@ -10,6 +10,7 @@ use ngfxe_pc::ppp::frame::{Style, Unwrap, wrap};
 use ngfxe_tcpip::tcp::{State, Tcp4};
 use ngfxe_tcpip::wire::{self, Ends};
 
+use super::agnda::Agnda;
 use super::contpro::Contpro;
 use super::scrfs::Scrfs;
 
@@ -56,6 +57,8 @@ pub(crate) struct Phone {
     told: bool,
     /// Its file service, behind port 3000.
     pub(crate) files: Scrfs,
+    /// Its agenda service, behind the same port, where that is the one asked for.
+    pub(crate) agenda: Option<Agnda>,
     /// Its contact service, behind port 3002.
     pub(crate) contacts: Contpro,
     come: Vec<u8>,
@@ -89,6 +92,7 @@ impl Phone {
             slot: None,
             told: false,
             files: Scrfs::default(),
+            agenda: None,
             contacts: Contpro::default(),
             come: Vec::new(),
         }
@@ -163,10 +167,10 @@ impl Phone {
         self.login();
         for c in self.tcp.conns.iter_mut().filter(|c| matches!(c.lport, 3000 | 3002)) {
             self.come.append(&mut c.recv);
-            if c.lport == 3002 {
-                self.contacts.hears(&mut self.come, &mut c.send);
-            } else {
-                self.files.hears(&mut self.come, &mut c.send);
+            match &mut self.agenda {
+                _ if c.lport == 3002 => self.contacts.hears(&mut self.come, &mut c.send),
+                Some(a) => a.hears(&mut self.come, &mut c.send),
+                None => self.files.hears(&mut self.come, &mut c.send),
             }
             if c.peer_fin {
                 c.close();

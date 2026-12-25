@@ -14,6 +14,7 @@
 //!
 //! [`Router`] is the PC's host on the line, a state machine; [`Session`] runs it over a [`Line`].
 
+pub mod calendar;
 pub mod contacts;
 pub mod files;
 mod router;

@@ -22,6 +22,7 @@ use crate::files::{FileAnswer, FileStep, Service};
 use crate::io::{Ask, Io, Line, secs};
 use crate::irda::SendResult;
 use crate::mrouter;
+use crate::mrouter::calendar::{CalendarAnswer, CalendarStep};
 use crate::mrouter::contacts::{ContactAnswer, ContactStep};
 use crate::obex::client::{Client, Object, OnLine, Progress};
 use crate::obex::files::{PC_SUITE, run, target};
@@ -393,6 +394,21 @@ pub async fn contacts(
 ) -> Result<Vec<ContactAnswer>, Error> {
     connect(io, radio, timeout).await?;
     mrouter::contacts::on(serial(io, radio).await?, 1, steps, timeout).await
+}
+
+/// `steps` on the phone's calendar, as [`contacts`].
+///
+/// # Errors
+///
+/// As [`contacts`]'s.
+pub async fn calendar(
+    io: &Io,
+    radio: &Radio,
+    steps: &[CalendarStep],
+    timeout: Duration,
+) -> Result<Vec<CalendarAnswer>, Error> {
+    connect(io, radio, timeout).await?;
+    mrouter::calendar::on(serial(io, radio).await?, 1, steps, timeout).await
 }
 
 /// The phone's serial port, which its PC Suite service is behind.

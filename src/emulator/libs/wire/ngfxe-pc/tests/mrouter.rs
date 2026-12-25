@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A phone's mRouter login, played through the PC's end of the line: PPP, the name server, the login on port 3004; work
-//! on its files, behind port 3000, and on its contacts, behind port 3002.
+//! on its files and its calendar, with the services behind port 3000, and on its contacts, behind port 3002.
 
+#[path = "support/agnda.rs"]
+mod agnda;
 #[path = "support/contpro.rs"]
 mod contpro;
 #[path = "support/scrfs.rs"]
@@ -12,9 +14,12 @@ mod symbian;
 
 use core::time::Duration;
 
+use agnda::Agnda;
 use contpro::Contpro;
+use ngfxe_media::personal::{Event, EventKind, Todo, When};
 use ngfxe_pc::files::{Drive, Entry, FileAnswer, FileStep};
 use ngfxe_pc::io::Task;
+use ngfxe_pc::mrouter::calendar::{self, CalendarAnswer, CalendarStep};
 use ngfxe_pc::mrouter::contacts::{self, ContactAnswer, ContactStep};
 use ngfxe_pc::mrouter::{Options, Service, Session, files};
 use ngfxe_pc::{Error, Io};
@@ -395,4 +400,100 @@ fn a_phone_without_contacts_and_one_that_refuses() {
         r.expect_err("no contacts").to_string(),
         "the phone did not open its contacts: its error number is -21"
     );
+}
+
+/// The answers to `steps` from a phone whose calendar is `have`.
+fn with_calendar(have: Agnda, steps: Vec<CalendarStep>) -> (Result<Vec<CalendarAnswer>, Error>, Agnda) {
+    let io = Io::new(Duration::ZERO);
+    let mut phone = Phone::new(Quirk::None);
+    phone.agenda = Some(have);
+    let line = io.clone();
+    let task = Task::new(async move { calendar::on(line, 7, &steps, Duration::from_secs(60)).await });
+    let r = run(&io, task, &mut phone);
+    (r, phone.agenda.expect("the calendar"))
+}
+
+#[test]
+fn a_calendar_is_changed() {
+    let event = |location, text: &str| Event {
+        location,
+        kind: EventKind::Meeting,
+        text: text.into(),
+        start: When::parse("2004-01-02T09:05:00"),
+        ..Event::default()
+    };
+    let todo = |location, done| Todo {
+        location,
+        text: "Bread".into(),
+        due: When::parse("2004-01-02T00:00:00"),
+        done,
+        ..Todo::default()
+    };
+    // more than a block
+    let long = "Many words. ".repeat(400);
+    let (r, phone) = with_calendar(
+        Agnda::new(&[0x1000_0077], 3),
+        vec![
+            CalendarStep::Add { event: event(0, &long) },
+            CalendarStep::AddTodo { todo: todo(0, false) },
+            CalendarStep::Add {
+                event: event(0, "Short"),
+            },
+            CalendarStep::Add {
+                event: event(0, "No room"),
+            },
+            CalendarStep::Change {
+                event: event(3, "Later"),
+            },
+            CalendarStep::ChangeTodo { todo: todo(2, true) },
+            CalendarStep::Change {
+                event: event(9, "Later"),
+            },
+            CalendarStep::Delete { location: 1 },
+            CalendarStep::Delete { location: 1 },
+            CalendarStep::Add {
+                event: Event::default(),
+            },
+        ],
+    );
+    let at = |location| CalendarAnswer::At { location };
+    assert_eq!(
+        r.expect("the service"),
+        [
+            at(1),
+            at(2),
+            at(3),
+            CalendarAnswer::Full,
+            at(3),
+            at(2),
+            CalendarAnswer::NotFound,
+            CalendarAnswer::Done,
+            CalendarAnswer::NotFound,
+            CalendarAnswer::NotOffered,
+        ]
+    );
+    let has = |k: usize, what: &[u8]| phone.all[k].1.windows(what.len()).any(|w| w == what);
+    assert_eq!(phone.all.iter().map(|e| e.0).collect::<Vec<_>>(), [2, 3]);
+    assert!(
+        has(0, b"Bread") && has(0, &0x1000_0077u32.to_le_bytes()),
+        "in the phone's list"
+    );
+    assert!(has(1, b"Later") && !has(1, b"Short"));
+}
+
+#[test]
+fn a_calendar_that_does_not_open_and_one_without_a_list_of_to_dos() {
+    let mut shut = Agnda::default();
+    shut.start = -14;
+    let (r, _) = with_calendar(shut, Vec::new());
+    assert_eq!(
+        r.expect_err("no calendar").to_string(),
+        "the phone did not open its calendar: its error number is -14"
+    );
+    let todo = Todo {
+        due: When::parse("2004-01-02T00:00:00"),
+        ..Todo::default()
+    };
+    let (r, _) = with_calendar(Agnda::default(), vec![CalendarStep::AddTodo { todo }]);
+    assert_eq!(r, Ok(vec![CalendarAnswer::NotOffered]));
 }
