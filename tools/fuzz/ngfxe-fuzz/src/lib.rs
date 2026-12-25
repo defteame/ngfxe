@@ -234,6 +234,11 @@ pub const TARGETS: &[Target] = &[
         seeds: seeds::mms,
     },
     Target {
+        name: "mail",
+        run: media::mail,
+        seeds: seeds::mail,
+    },
+    Target {
         name: "cnt",
         run: media::cnt,
         seeds: seeds::cnt,

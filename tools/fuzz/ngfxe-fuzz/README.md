@@ -21,9 +21,9 @@ tier).
 | `codec`, `crypt`, `kb`, `vfs_path` | the decompressors, the cipher's guards, the knowledge base, the VFS paths |
 | `installer`, `archive`, `dp`, `phoenix`, `ppm`, `pm`, `symbian` | each format crate, probed, opened and walked |
 | `fbus`, `gsm` | the FBUS receiver and the scripted PC end; the GSM decoders |
-| `gateway`, `ipnet`, `pc_link`, `link_guard`, `ws` | the gateway's content rules, the operator's IP network, the PC's readers, what connects to a PC tool's port, a WebSocket client's frames |
+| `gateway`, `ipnet`, `pc_link`, `link_guard`, `ws` | the gateway's content rules, the operator's IP network and its mail service, the PC's readers, what connects to a PC tool's port, a WebSocket client's frames |
 | `content` | what a person drops onto the phone: archives, JADs, pictures, contacts, an install's plans |
-| `media`, `mms` | a phone's file: its kind, whether it is whole, the names it is saved under; a multimedia message and the parts in its parts |
+| `media`, `mms`, `mail` | a phone's file: its kind, whether it is whole, the names it is saved under; a multimedia message and the parts in its parts; an e-mail, read and written |
 | `frames` | a picture's every frame: a GIF's with their disposals, a wireless bitmap |
 | `personal` | a phone's contacts, messages, calendar and calls as it answers them, and the files they are exported as |
 | `phone_media`, `cnt`, `fat`, `lffs` | a phone's flash image: its stores and every file in them; the sector store, the FAT volume and a Series 60 phone's drive alone |

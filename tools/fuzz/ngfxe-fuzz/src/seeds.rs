@@ -957,6 +957,41 @@ pub fn media() -> Vec<Vec<u8>> {
     out
 }
 
+/// An e-mail with a text and a picture, its words beyond ASCII.
+pub(crate) fn a_mail() -> ngfxe_media::mail::Mail {
+    let part = |media: &str, name: &str, data: &[u8]| ngfxe_media::mms::Part {
+        content_type: String::from(media),
+        name: String::from(name),
+        content_id: String::new(),
+        data: data.to_vec(),
+    };
+    ngfxe_media::mail::Mail {
+        from: String::from("Ann <ann@example.com>"),
+        to: vec![String::from("phone@operator")],
+        cc: Vec::new(),
+        subject: String::from("Gr\u{FC}\u{DF}e"),
+        parts: vec![
+            part("text/plain; charset=utf-8", "", "h\u{E9}llo\r\n".as_bytes()),
+            part("image/gif", "a.gif", b"GIF89a"),
+        ],
+    }
+}
+
+/// E-mails: one as the crate writes it, one of a single text in Latin-1, and one whose part holds others.
+pub fn mail() -> Vec<Vec<u8>> {
+    let latin = b"From: a@b.org\r\nSubject: =?iso-8859-1?Q?Gr=FC=DFe?=\r\nContent-Type: text/plain;\r\n \
+        charset=iso-8859-1\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nh=E9llo =\r\nthere\r\n";
+    let nested = b"From: \"B, C\" <b@c.org>\r\nTo: phone@operator, d@e.org\r\nMIME-Version: 1.0\r\nContent-Type: \
+        multipart/mixed; boundary=x\r\n\r\n--x\r\nContent-Type: multipart/alternative; boundary=\"y\"\r\n\r\n--y\r\n\
+        \r\nplain\r\n--y\r\nContent-Type: text/html\r\n\r\n<p>plain\r\n--y--\r\n--x\r\nContent-Type: image/gif; \
+        name=a.gif\r\nContent-Transfer-Encoding: base64\r\n\r\nR0lGODlh\r\n--x--\r\n";
+    vec![
+        ngfxe_media::mail::write(&a_mail(), "1@operator", 1_790_000_000),
+        latin.to_vec(),
+        nested.to_vec(),
+    ]
+}
+
 /// Multimedia messages: one as a phone sends it, one as the network does, and one whose body holds another body.
 pub fn mms() -> Vec<Vec<u8>> {
     use ngfxe_media::mms::{Envelope, Part, retrieve_conf, send_req};
@@ -1475,7 +1510,45 @@ pub fn ipnet() -> Vec<Vec<u8>> {
         4 | 8 | 16,
         &[&[flag::SYN, 2], &proxy, &[flag::ACK, 2], &[flag::FIN | flag::ACK, 2]],
     );
+    // the phone's mail program at each of the mail service's ports
+    let talk = |sel: u8, port: u8, lines: &[&[u8]]| {
+        let mut segments = vec![vec![flag::SYN, port], vec![flag::ACK, port]];
+        segments.extend(lines.iter().map(|l| get(port, l)));
+        segments.push(vec![flag::FIN | flag::ACK, port]);
+        chunks(sel | 0x20, &segments.iter().map(Vec::as_slice).collect::<Vec<_>>())
+    };
+    let smtp = talk(
+        3,
+        0,
+        &[
+            b"EHLO phone\r\n",
+            b"MAIL FROM:<phone@operator>\r\nRCPT TO:<a@b.org>\r\nDATA\r\n",
+            b"Subject: x\r\n\r\n..hello\r\n.\r\n",
+            b"QUIT\r\n",
+        ],
+    );
+    let pop3 = talk(
+        4,
+        1,
+        &[
+            b"USER phone\r\nPASS phone\r\n",
+            b"STAT\r\nLIST\r\nUIDL\r\nTOP 1 0\r\n",
+            b"RETR 1\r\nDELE 1\r\nQUIT\r\n",
+        ],
+    );
+    let imap = talk(
+        5,
+        2,
+        &[
+            b"1 LOGIN phone phone\r\n2 SELECT INBOX\r\n",
+            b"3 UID FETCH 1:* (UID FLAGS ENVELOPE BODYSTRUCTURE)\r\n",
+            b"4 FETCH 1 BODY.PEEK[1]<0.100>\r\n5 LOGOUT\r\n",
+        ],
+    );
     vec![
+        smtp,
+        pop3,
+        imap,
         chunks(0, &[&raw]),
         chunks(1, &[&udp_dns]),
         chunks(2, &[&wsp]),

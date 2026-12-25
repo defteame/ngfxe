@@ -228,6 +228,13 @@ const PHONE: [u8; 4] = [10, 64, 1, 5];
 /// connectionless and connection-oriented, and a port nobody serves.
 const PORTS: [u16; 6] = [53, 80, 8080, 9200, 9201, 4000];
 
+/// The mail service's ports, where the operator has one: to send, and to fetch by POP3 and by IMAP4.
+const MAIL_PORTS: [u16; 3] = [
+    ngfxe_ipnet::mail::PORT_SMTP,
+    ngfxe_ipnet::mail::PORT_POP3,
+    ngfxe_ipnet::mail::PORT_IMAP,
+];
+
 /// The operator's IP network (`ngfxe_ipnet`) driven by `data` as [`ipnet`] says; the network as it is after.
 #[must_use]
 pub(crate) fn ipnet_driven(data: &[u8]) -> ngfxe_ipnet::Network {
@@ -245,9 +252,14 @@ pub(crate) fn ipnet_driven(data: &[u8]) -> ngfxe_ipnet::Network {
             } else {
                 ngfxe_emu_core::net_options::Content::Adapted
             },
+            mail: sel & 0x20 != 0,
             ..Services::default()
         },
     );
+    // a mail waits in the phone's mailbox, a picture attached
+    if let Some(m) = n.mail_mut() {
+        m.deliver(&crate::seeds::a_mail()).expect("a mail waits");
+    }
     let mode = sel % 8;
     let (mut now, mut id) = (0u64, 1u16);
     // the scripted handset's TCP: its next sequence number and what it acknowledges
@@ -257,7 +269,8 @@ pub(crate) fn ipnet_driven(data: &[u8]) -> ngfxe_ipnet::Network {
         let len = usize::try_from(len).unwrap_or(0).min(r.len());
         let (chunk, r) = r.split_at(len);
         at = r;
-        let port = |k: Option<&u8>| PORTS[usize::from(k.copied().unwrap_or(0)) % PORTS.len()];
+        let ports: &[u16] = if sel & 0x20 != 0 { &MAIL_PORTS } else { &PORTS };
+        let port = |k: Option<&u8>| ports[usize::from(k.copied().unwrap_or(0)) % ports.len()];
         let packet = match mode {
             1 | 2 => {
                 let e = Ends {
@@ -341,9 +354,9 @@ pub(crate) fn ipnet_driven(data: &[u8]) -> ngfxe_ipnet::Network {
 /// handset's TCP — its first byte the flags, its second the port, the rest the data, the handshake's numbers kept (3–5:
 /// HTTP to the site and the proxy); the head, header, DNS and packet parsers alone (6); a saved `net.ip` section and a
 /// saved `net.inet` one loaded and the network run on (7). Bit 3 turns the internet port on: what the network asks the
-/// host is answered with a page of the input's own bytes; bit 4 has the gateway hand it over as served, not adapted.
-/// After every packet the answers are drained and the timers run; the network's report is written; what it holds saves,
-/// loads and saves the same.
+/// host is answered with a page of the input's own bytes; bit 4 has the gateway hand it over as served, not adapted;
+/// bit 5 has the operator run its mail service, the ports its own. After every packet the answers are drained and the
+/// timers run; the network's report is written; what it holds saves, loads and saves the same.
 pub fn ipnet(data: &[u8]) {
     use ngfxe_ipnet::{Network, Services, http, wsph};
     use ngfxe_tcpip::{dns, wire};

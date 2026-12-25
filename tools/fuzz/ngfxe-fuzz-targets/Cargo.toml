@@ -288,6 +288,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "mail"
+path = "fuzz_targets/mail.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "cnt"
 path = "fuzz_targets/cnt.rs"
 test = false

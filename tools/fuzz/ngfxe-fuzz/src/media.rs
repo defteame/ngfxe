@@ -99,6 +99,22 @@ pub fn mms(data: &[u8]) {
     assert_eq!(mms::in_order(leaves).len(), n);
 }
 
+/// An e-mail (`ngfxe_media::mail`): read from the input, its parts no more than asked for, and written as a mail of its
+/// own in whole lines, which reads back to the same mail however often.
+pub fn mail(data: &[u8]) {
+    use ngfxe_media::mail::{self, PARTS_MAX};
+    let m = mail::read(data);
+    assert!(m.parts.len() <= PARTS_MAX, "{} parts", m.parts.len());
+    let written = mail::write(&m, "1@operator", 1_790_000_000);
+    assert!(
+        written
+            .split(|b| *b == b'\n')
+            .all(|l| l.is_empty() || l.ends_with(b"\r"))
+    );
+    let once = mail::read(&written);
+    assert_eq!(once, mail::read(&mail::write(&once, "1@operator", 1_790_000_000)));
+}
+
 /// A picture's decoders (`ngfxe_media_image`), the kind by the selector: within the limits whatever the file says,
 /// every frame the picture's size, and a GIF's first frame alone the same as its animation's.
 pub fn frames(data: &[u8]) {
