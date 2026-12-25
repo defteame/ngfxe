@@ -370,16 +370,18 @@ impl Gprs {
     }
 
     /// The next downlink RLC data block (§10.2.1) in `blk`: as much of the first waiting frame as its data field holds,
-    /// with a length indicator where the frame ends. A frame ending exactly at a block's end would need the
-    /// singular-case length indicator (§10.4.14), so the TBF ends there with FBI; otherwise the last frame's block
-    /// leaves the TBF open for the delayed release. Polled on every eighth block, the last, and the one that empties
-    /// the queue. Returns the poll and whether the queue emptied with the TBF open.
+    /// with a length indicator where the frame ends. The last frame's block leaves the TBF open for the delayed
+    /// release. A frame that would end exactly at a block's end takes the singular-case length indicator (§10.4.14) and
+    /// leaves its last octet to the next block; in CS-1 the TBF ends there with FBI, as in the runs recorded in it. (A
+    /// TCP acknowledgement without data is 40 octets and 10 of SNDCP and LLC: one CS-4 block. With the TBF ended by
+    /// each, the answer after it waited for T3193 and the paging block, about a second.) Polled on every eighth block,
+    /// the last, and the one that empties the queue. Returns the poll and whether the queue emptied with the TBF open.
     fn dl_data_block(&mut self, usf: u8, cs: Cs, blk: &mut [u8]) -> (bool, bool) {
         let full = (blk.len() - 3) as u32;
         let len = u32::from(self.dlq_len[0]);
         let t = &mut self.dl;
         let rem = len.wrapping_sub(t.off);
-        let fbi = rem == full;
+        let fbi = rem == full && cs == Cs::Cs1;
         let empties = rem < full && self.dlq_n == 1;
         let poll = fbi || empties || t.v_s % GPRS_POLL_EVERY == GPRS_POLL_EVERY - 1;
         let at = t.off as usize;

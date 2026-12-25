@@ -4,13 +4,15 @@
 //! CS-2, CS-3 and CS-4 ([`Vnet::pdch_cs`], LLE mode's `--net cs=`). The IMMEDIATE ASSIGNMENT commands the scheme (for
 //! the TLLI blocks too), as do the PACKET UPLINK ACK/NACKs; the ATTACH REQUEST goes up and the ATTACH ACCEPT comes down
 //! in the scheme's blocks, the same frame as in CS-1; control blocks stay CS-1. CS-1 matches the 23-octet boundary's
-//! run block for block.
+//! run block for block. Frames that fill their last block leave the downlink TBF open in CS-2 to CS-4.
 
 use ngfxe_emu_core::Effects;
-use ngfxe_gsm::rlcmac;
+use ngfxe_gsm::csn1::CsnWriter;
+use ngfxe_gsm::rlcmac::{self, SNS, WS};
 use ngfxe_gsm::tdma;
 use ngfxe_um::{Cs, PdchBlock};
-use ngfxe_vnet::{AirL2, GmmState, Lines, NetConfig, UmBlock, UmChan, Vnet, VnetCell};
+use ngfxe_vnet::gprs::DlTbf;
+use ngfxe_vnet::{AirL2, DlState, GmmState, Lines, NetConfig, UmBlock, UmChan, Vnet, VnetCell};
 
 /// The handset's ATTACH REQUEST as an LLC frame (the data of `cell`'s three CS-1 blocks, 43 octets), its TLLI and its
 /// PACKET CONTROL ACKNOWLEDGEMENT.
@@ -280,4 +282,198 @@ fn cs1_through_the_pdch_calls_is_the_l2_boundary_s() {
     let (la, lb) = (lines(&mut fa), lines(&mut fb));
     assert!(la.len() > 30, "the protocol trace: {}", la.len());
     assert_eq!(la, lb, "the same trace");
+}
+
+/// A handset on an open downlink TBF (TFI 1), its RLC receiver written here from 44.060 §10.4.14 alone.
+struct Rx {
+    n: Vnet,
+    fx: Effects,
+    fn_: u32,
+    /// The BSN it takes next.
+    next: u8,
+    /// It answers polls; an answer waits for the next block.
+    answers: bool,
+    up: Option<PdchBlock>,
+    part: Vec<u8>,
+    frames: Vec<Vec<u8>>,
+    /// New data blocks taken, and those that ended the TBF (FBI).
+    blocks: u32,
+    fbi: u32,
+}
+
+impl Rx {
+    fn new(cs: Cs) -> Rx {
+        let c = VnetCell {
+            gprs: true,
+            ..VnetCell::default()
+        };
+        let mut n = Vnet::new(&NetConfig::new(c, 26_000_000));
+        n.pdch_cs = cs;
+        n.gprs.dl = DlTbf {
+            state: DlState::Data,
+            tfi: 1,
+            ..DlTbf::default()
+        };
+        Rx {
+            n,
+            fx: Effects::default(),
+            fn_: 1000,
+            next: 0,
+            answers: true,
+            up: None,
+            part: Vec::new(),
+            frames: Vec::new(),
+            blocks: 0,
+            fbi: 0,
+        }
+    }
+
+    /// Queues `frame` for the TBF, as the SGSN does.
+    fn queue(&mut self, frame: &[u8]) {
+        let g = &mut self.n.gprs;
+        let k = g.dlq_n as usize;
+        g.dlq[k][..frame.len()].copy_from_slice(frame);
+        g.dlq_len[k] = frame.len() as u16;
+        g.dlq_n += 1;
+    }
+
+    /// One radio block each way.
+    fn period(&mut self) {
+        let (sub, first) = loop {
+            self.fn_ = tdma::fn_add(self.fn_, 1);
+            if let Some(end) = tdma::pdch_block_end(self.fn_) {
+                break end;
+            }
+        };
+        let b = UmBlock {
+            arfcn: 62,
+            tn: 3,
+            chan: UmChan::Pdch,
+            sub,
+            frame: first,
+        };
+        if let Some(u) = self.up.take() {
+            self.n.pdch_ul(&mut self.fx, &b, &u);
+        }
+        let mut d = PdchBlock::default();
+        assert!(self.n.pdch_dl(&mut self.fx, &b, &mut d));
+        if d.octets[0] >> 6 != 0 {
+            return;
+        }
+        let o = &d.octets[..whole(d.cs)];
+        if o[2] >> 1 == self.next {
+            self.next = (self.next + 1) % SNS as u8;
+            self.blocks += 1;
+            self.fbi += u32::from(o[1] & 1);
+            self.data(o);
+        }
+        if o[0] & 0x08 != 0 && self.answers {
+            // a PACKET DOWNLINK ACK/NACK: everything before the next BSN taken
+            let mut p = [0u8; 23];
+            p[0] = 0x40;
+            let mut c = CsnWriter::new(&mut p[1..], false);
+            for (v, bits) in [(u32::from(rlcmac::PDAN), 6), (1, 5), (0, 1), (u32::from(self.next), 7)] {
+                c.put(v, bits);
+            }
+            c.put(u32::MAX, 32);
+            c.put(u32::MAX, 32);
+            self.up = Some(PdchBlock::cs1(&p));
+        }
+    }
+
+    /// A new block's data field: whole with no length indicator; one of 0 says the frame goes on in the next block.
+    fn data(&mut self, o: &[u8]) {
+        if o[2] & 1 == 1 {
+            self.part.extend_from_slice(&o[3..]);
+            return;
+        }
+        assert_eq!(o[3] & 3, 1, "M 0, E 1: one frame a block");
+        let li = usize::from(o[3] >> 2);
+        if li == 0 {
+            self.part.extend_from_slice(&o[4..]);
+        } else {
+            self.part.extend_from_slice(&o[4..4 + li]);
+            self.frames.push(std::mem::take(&mut self.part));
+        }
+    }
+}
+
+/// `len` octets, others for each `k`.
+fn octets(k: usize, len: usize) -> Vec<u8> {
+    (0..len).map(|i| (i * 7 + k * 31) as u8).collect()
+}
+
+/// Frames that each fill their blocks exactly, one after another, come whole on the one downlink TBF: the last block of
+/// each has a length indicator of 0 and leaves the frame's last octet to the next block (44.060 §10.4.14, the singular
+/// case). None of them ends the TBF, so what follows waits for nothing.
+#[test]
+fn frames_that_fill_their_blocks_leave_the_tbf_open() {
+    for cs in [Cs::Cs2, Cs::Cs3, Cs::Cs4] {
+        let field = whole(cs) - 3;
+        // one data field each (in CS-4 the 50 octets of a TCP acknowledgement without data), then three, then one
+        let frames: Vec<Vec<u8>> = [1, 1, 3, 1]
+            .iter()
+            .enumerate()
+            .map(|(k, n)| octets(k, n * field))
+            .collect();
+        let mut rx = Rx::new(cs);
+        for f in &frames {
+            rx.queue(f);
+        }
+        // a block more a frame than its data fields: 2 + 2 + 4 + 2
+        for _ in 0..10 {
+            rx.period();
+        }
+        assert_eq!(
+            (rx.blocks, rx.fbi),
+            (10, 0),
+            "{cs:?}: a block each period, none with FBI"
+        );
+        assert_eq!(rx.frames, frames, "{cs:?}");
+        // the TBF still open, the next frame goes in the next block
+        assert_eq!((rx.n.gprs.dl.state, rx.n.gprs.n_dl_tbf), (DlState::Data, 0), "{cs:?}");
+        rx.queue(&octets(9, 7));
+        rx.period();
+        assert_eq!(rx.frames.last(), Some(&octets(9, 7)), "{cs:?}: at once");
+    }
+}
+
+/// A packet of 1,500 octets fills 50 blocks of CS-2 and 30 of CS-4. With the last of them the 64th the handset has not
+/// answered for, the window is full (44.060 §9.1) and the frame's last octet waits for the answer.
+#[test]
+fn a_frame_that_fills_its_blocks_ends_past_a_full_window() {
+    for (cs, fields) in [(Cs::Cs2, 50), (Cs::Cs4, 30)] {
+        let field = whole(cs) - 3;
+        assert_eq!(fields * field, 1500, "{cs:?}");
+        // the blocks before it: 14 in CS-2, 34 in CS-4, in two frames each an octet short of its data fields, with the
+        // length indicator in its place
+        let before = WS as usize - fields;
+        let mut frames: Vec<Vec<u8>> = [before / 2, before / 2]
+            .iter()
+            .enumerate()
+            .map(|(k, n)| octets(k, n * field - 1))
+            .collect();
+        frames.push(octets(2, 1500));
+        let mut rx = Rx::new(cs);
+        rx.answers = false;
+        for f in &frames {
+            rx.queue(f);
+        }
+        for _ in 0..WS {
+            rx.period();
+        }
+        assert_eq!((rx.blocks, rx.fbi), (WS, 0), "{cs:?}: the window full");
+        assert_eq!((rx.frames.len(), rx.part.len()), (2, 1499), "{cs:?}: one octet to come");
+        // nothing new comes until the handset answers the oldest block, which the network polls again
+        for _ in 0..20 {
+            rx.period();
+        }
+        assert_eq!(rx.blocks, WS, "{cs:?}: no new block");
+        rx.answers = true;
+        for _ in 0..20 {
+            rx.period();
+        }
+        assert_eq!(rx.frames[..3], frames, "{cs:?}");
+        assert_eq!((rx.fbi, rx.n.gprs.n_dl_tbf), (0, 0), "{cs:?}: the TBF open");
+    }
 }

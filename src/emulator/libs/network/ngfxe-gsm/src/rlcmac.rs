@@ -170,10 +170,11 @@ fn pua_rest(c: &mut CsnWriter<'_>, tn: u8, ul_tfi: u8, ul_usf: u8, cs: u8) {
 }
 
 /// Writes a downlink RLC data block (s10.2.1) of `blk.len()` octets (23, 33, 39 or 53 for CS-1 to CS-4): TFI, BSN,
-/// FBI, a poll (S/P, RRBP) and the next octets of the LLC frame in `data`, of which `rem` are left. If a whole data
-/// field (the block less three octets) is left, the block is full with no length indicator; otherwise all `rem`
-/// octets follow a length indicator with M 0. The caller never leaves exactly one data field without FBI, which would
-/// need the singular case (s10.4.14). Returns the octets taken.
+/// FBI, a poll (S/P, RRBP) and the next octets of the LLC frame in `data`, of which `rem` are left. If more than a
+/// data field (the block less three octets) is left, the block is full with no length indicator; if less, all `rem`
+/// octets follow a length indicator with M 0. Exactly one data field left is the singular case (s10.4.14): with FBI the
+/// frame fills the TBF's final block, no length indicator; without, a length indicator of 0 (M 0, E 1) says that the
+/// frame goes on, and its last octet is left for the next block. Returns the octets taken.
 #[allow(clippy::too_many_arguments, reason = "the block's fields, one argument each")]
 pub fn dl_data(
     blk: &mut [u8],
@@ -191,6 +192,12 @@ pub fn dl_data(
     blk.fill(PAD);
     blk[0] = ((rrbp & 3) << 4) | if poll { 0x08 } else { 0 } | (usf & 7); // PT 00
     blk[1] = ((tfi & 31) << 1) | u8::from(fbi); // PR 00
+    if rem == full && !fbi {
+        blk[2] = (bsn & 0x7F) << 1; // E 0
+        blk[3] = 0x01; // a length indicator of 0, M 0, E 1
+        blk[4..n].copy_from_slice(&data[..n - 4]);
+        return full - 1;
+    }
     if rem >= full {
         blk[2] = ((bsn & 0x7F) << 1) | 1; // E 1
         blk[3..n].copy_from_slice(&data[..n - 3]);
@@ -464,6 +471,13 @@ mod tests {
         assert!(b[4..10] == f26[20..26] && b[10] == 0x2B);
         assert_eq!(dl_data(&mut b, 7, true, 0, 1, true, 2, &f26, 20), 20);
         assert!(b[1] == 0x03 && b[2] == 0x05);
+
+        // The singular case (44.060 s10.4.14): the frame fills the data field and the TBF goes on, so a length
+        // indicator of 0 (M 0, E 1: 0x01) stands before 19 octets, and the 20th goes into the next block.
+        assert_eq!(dl_data(&mut b, 7, false, 0, 1, false, 3, &f26, 20), 19);
+        assert!(b[1] == 0x02 && b[2] == 0x06 && b[3] == 0x01 && b[4..23] == f26[..19]);
+        assert_eq!(dl_data(&mut b, 7, true, 0, 1, false, 4, &f26[19..], 1), 1);
+        assert!(b[1] == 0x02 && b[2] == 0x08 && b[3] == 0x05 && b[4] == f26[19] && b[5] == 0x2B);
     }
 
     #[test]

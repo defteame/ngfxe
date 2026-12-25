@@ -193,6 +193,44 @@ proptest! {
     }
 
     #[test]
+    fn frames_in_one_dl_tbf_read_back(
+        lens in proptest::collection::vec((1usize..5, 0usize..3), 1..8),
+        cs in 0usize..4,
+    ) {
+        // frames of one to four data fields, each a whole number of them, one octet less or one more, on a TBF that
+        // never ends (no FBI): a length indicator of 0 is no boundary (44.060 s10.4.14)
+        let n = [23usize, 33, 39, 53][cs];
+        let frames: Vec<Vec<u8>> = lens
+            .iter()
+            .enumerate()
+            .map(|(k, &(fields, off))| (0..fields * (n - 3) + off - 1).map(|i| (i * 7 + k * 31) as u8).collect())
+            .collect();
+        let (mut got, mut part) = (Vec::new(), Vec::new());
+        for frame in &frames {
+            let mut off = 0usize;
+            while off < frame.len() {
+                let rem = (frame.len() - off) as u32;
+                let mut b = vec![0u8; n];
+                off += rlcmac::dl_data(&mut b, 7, false, 0, 1, false, 0, &frame[off..], rem) as usize;
+                let li = usize::from(b[3] >> 2);
+                match (b[2] & 1 == 1, li) {
+                    (true, _) => part.extend_from_slice(&b[3..n]),
+                    (false, 0) => {
+                        prop_assert_eq!(b[3], 0x01, "M 0, E 1");
+                        part.extend_from_slice(&b[4..n]);
+                    }
+                    (false, _) => {
+                        prop_assert!(li <= n - 4, "the greatest a length indicator says");
+                        part.extend_from_slice(&b[4..4 + li]);
+                        got.push(std::mem::take(&mut part));
+                    }
+                }
+            }
+        }
+        prop_assert_eq!(got, frames);
+    }
+
+    #[test]
     fn an_uplink_data_block_of_each_scheme_parses(
         data in proptest::collection::vec(any::<u8>(), 1..50),
         cs in 0usize..4,
