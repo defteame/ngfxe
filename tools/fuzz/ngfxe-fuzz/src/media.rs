@@ -251,6 +251,53 @@ fn image(at: usize, data: &[u8]) {
     let _ = (m.integrity().to_string(), m.window());
 }
 
+/// A Series 60 phone's drive (`ngfxe_fmt_lffs`): the input as the drive's own bytes, or, after a first byte with its low bit
+/// set, as edits of a whole drive (where, then a byte), what they touch signed again, so they reach past the checksums. A
+/// drive that reads has its files' bytes once each, and all of them.
+pub fn lffs(data: &[u8]) {
+    use ngfxe_testkit::synth::lffs::{BLOCK, ENTRY, sign, sign_block};
+    static DRIVE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let (sel, rest) = pick(data);
+    if sel & 1 == 0 {
+        return drive(rest);
+    }
+    let mut b = DRIVE.get_or_init(crate::seeds::small_drive).clone();
+    for edit in rest.chunks_exact(4) {
+        let at = u32::from_le_bytes([edit[0], edit[1], edit[2], 0]) as usize % b.len();
+        b[at] = edit[3];
+        let (block, off) = (at / BLOCK * BLOCK, at % BLOCK);
+        if off < 0x30 {
+            sign_block(&mut b, block);
+        } else if off < 0x30 + 511 * ENTRY {
+            sign(&mut b, block + 0x14 + (off - 0x14) / ENTRY * ENTRY);
+        }
+    }
+    drive(&b);
+}
+
+/// The drive in `area`, read whole.
+fn drive(area: &[u8]) {
+    use ngfxe_fmt_lffs::{Drive, MAX_DEPTH, MAX_FILES, find};
+    assert!(find(area).is_none_or(|r| r.end <= area.len()));
+    let d = match Drive::open(area) {
+        Ok(d) => d,
+        Err(e) => return assert!(!e.to_string().is_empty()),
+    };
+    assert!(d.nodes().len() <= MAX_FILES);
+    let mut held = 0;
+    for n in d.nodes() {
+        assert!(n.folder.len() <= MAX_DEPTH);
+        let pieces: usize = d.pieces(n.number).iter().map(|(_, r)| r.len()).sum();
+        assert_eq!(pieces, n.size as usize);
+        if !n.is_folder {
+            assert_eq!(d.read(n.number).map(|b| b.len()), Some(pieces));
+        }
+        assert!(d.extents(n.number).iter().all(|r| r.end <= area.len()));
+        held += pieces;
+    }
+    assert!(held <= area.len(), "{held} bytes of files in {}", area.len());
+}
+
 /// How the zip is read back.
 const READ: ngfxe_zip::Rules = ngfxe_zip::Rules {
     limits: ngfxe_zip::Limits::total(64 << 20),

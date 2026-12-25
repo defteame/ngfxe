@@ -40,6 +40,7 @@ ngfxe-fmt-cnt = { workspace = true }
 ngfxe-fmt-fat = { workspace = true }
 ngfxe-fmt-dp = { workspace = true }
 ngfxe-fmt-installer = { workspace = true }
+ngfxe-fmt-lffs = { workspace = true }
 ngfxe-fmt-phoenix = { workspace = true }
 ngfxe-fmt-pm = { workspace = true }
 ngfxe-fmt-ppm = { workspace = true }

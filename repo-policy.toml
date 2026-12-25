@@ -483,6 +483,7 @@ ngfxe-fmt-cnt = ["fw-formats", "ns"]
 ngfxe-fmt-dp = ["fw-formats", "ns"]
 ngfxe-fmt-fat = ["fw-formats", "ns"]
 ngfxe-fmt-installer = ["fw-formats", "ns"]
+ngfxe-fmt-lffs = ["fw-formats", "ns"]
 ngfxe-fmt-phoenix = ["fw-formats", "ns"]
 ngfxe-fmt-pm = ["fw-formats", "ns"]
 ngfxe-fmt-ppm = ["fw-formats", "ns"]
@@ -940,6 +941,7 @@ readers = [
   { crate = "ngfxe-fmt-dp", reads = "data packages" },
   { crate = "ngfxe-fmt-fat", reads = "a phone's FAT volume" },
   { crate = "ngfxe-fmt-installer", reads = "installers" },
+  { crate = "ngfxe-fmt-lffs", reads = "a Series 60 phone's C: drive" },
   { crate = "ngfxe-fmt-phoenix", reads = "Phoenix's files" },
   { crate = "ngfxe-fmt-pm", reads = "PM files" },
   { crate = "ngfxe-fmt-ppm", reads = "PPM files" },

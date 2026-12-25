@@ -982,6 +982,27 @@ pub fn cnt() -> Vec<Vec<u8>> {
     vec![b, nand.concat()]
 }
 
+/// A drive of three blocks with a folder, two files and the list of their records: what [`crate::media::lffs`] edits.
+pub fn small_drive() -> Vec<u8> {
+    let mut d = ngfxe_testkit::synth::lffs::Drive::new(3);
+    d.file_at("Nokia/Images/a.jpg", &[1; 700]);
+    d.file_at("Nokia/Sounds/b.amr", &[2; 90]);
+    d.list();
+    d.bytes
+}
+
+/// A small drive as its bytes, and edits of one: none, a file's size, an entry's state, a folder's item.
+pub fn lffs() -> Vec<Vec<u8>> {
+    let mut whole = vec![0];
+    whole.extend(small_drive());
+    vec![
+        whole,
+        vec![1],
+        vec![1, 0x90, 0, 0, 1, 0x68, 0, 0, 0x7F],
+        vec![1, 0xF0, 0xFF, 0, 3, 0x10, 0xFC, 0, 9],
+    ]
+}
+
 /// The pictures [`crate::media::frames`] decodes: the gateway's own GIF and WBMP, and the GIF grown to an animation that
 /// runs three times, each frame with another disposal.
 pub fn frames() -> Vec<Vec<u8>> {

@@ -26,7 +26,7 @@ tier).
 | `media`, `mms` | a phone's file: its kind, whether it is whole, the names it is saved under; a multimedia message and the parts in its parts |
 | `frames` | a picture's every frame: a GIF's with their disposals, a wireless bitmap |
 | `personal` | a phone's contacts, messages, calendar and calls as it answers them, and the files they are exported as |
-| `phone_media`, `cnt`, `fat` | a phone's flash image: its stores and every file in them; the sector store and the FAT volume alone |
+| `phone_media`, `cnt`, `fat`, `lffs` | a phone's flash image: its stores and every file in them; the sector store, the FAT volume and a Series 60 phone's drive alone |
 | `files_followed` | a phone's files as the apps follow them while it runs, and the zip they are exported as |
 | `picture`, `images`, `registry` | a camera's picture and the microphone's WAV; the pre-built images' manifest and gzip members; a registry's index and parts |
 | `skin` | a person's skin package: the archive and its folder, the manifest, an SVG picture's profile, outlines imported from a drawing, SVG path data, the pictures |

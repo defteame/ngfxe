@@ -244,6 +244,11 @@ pub const TARGETS: &[Target] = &[
         seeds: seeds::fat,
     },
     Target {
+        name: "lffs",
+        run: media::lffs,
+        seeds: seeds::lffs,
+    },
+    Target {
         name: "frames",
         run: media::frames,
         seeds: seeds::frames,

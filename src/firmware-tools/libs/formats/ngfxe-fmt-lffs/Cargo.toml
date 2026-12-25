@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-fmt-lffs"
+description = "The log-structured drive a Series 60 phone keeps its C: on: its blocks checked, its files read, nothing guessed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-bytes = { workspace = true }
+# the checksum of a block's header, an entry and its data
+ngfxe-digest = { workspace = true }
+
+[dev-dependencies]
+ngfxe-testkit = { workspace = true }

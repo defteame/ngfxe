@@ -336,7 +336,7 @@ reaches, the crates whose direct users are named, grants and files compiled in a
 | `soc-leaf` | `base` | `ngfxe-regs` |
 | `catalog` | `base`, `host-services`; reached only from `dev` | `ngfxe-catalog-facts` |
 | `fw-foundation` | `base`, `isa` | `ngfxe-fw-codec`, `ngfxe-fw-core`, `ngfxe-fw-crypt`, `ngfxe-fw-kb` |
-| `fw-formats` | `base`, `fw-foundation` | `ngfxe-fmt-archive`, `ngfxe-fmt-cnt`, `ngfxe-fmt-dp`, `ngfxe-fmt-fat`, `ngfxe-fmt-installer`, `ngfxe-fmt-phoenix`, `ngfxe-fmt-pm`, `ngfxe-fmt-ppm`, `ngfxe-fmt-symbian` |
+| `fw-formats` | `base`, `fw-foundation` | `ngfxe-fmt-archive`, `ngfxe-fmt-cnt`, `ngfxe-fmt-dp`, `ngfxe-fmt-fat`, `ngfxe-fmt-installer`, `ngfxe-fmt-lffs`, `ngfxe-fmt-phoenix`, `ngfxe-fmt-pm`, `ngfxe-fmt-ppm`, `ngfxe-fmt-symbian` |
 | `fw-domain` | `base`, `isa`, `fw-foundation` | `ngfxe-fw-mcu`, `ngfxe-fw-write` |
 | `fw-runtime` | `base`, `isa`, `soc-leaf`, `fw-foundation`, `fw-domain` | `ngfxe-fw-analyze`, `ngfxe-fw-census`, `ngfxe-fw-proto`, `ngfxe-fw-vfs` |
 | `fw-media` | `base`, `fw-formats`, `fw-domain` | `ngfxe-fw-media` |
@@ -464,7 +464,7 @@ The 10 files a source compiles in from outside its own package — data, by `inc
 | products | `ngfxe-products-*` | `src/emulator/libs/phones/` | `products` | `products-sketches`, `products-tiku`, `products-upp`, `products-wd2` | — |
 | framework | `ngfxe-emu-core\|ngfxe-emu-bus\|ngfxe-emu-state\|ngfxe-emu-state-derive\|ngfxe-emu-machine\|ngfxe-emu-instruments` | `src/emulator/libs/core/` | — | `emu-bus`, `emu-core`, `emu-instruments`, `emu-machine`, `emu-state-derive`, `emu-state` | — |
 | runtime | `ngfxe-emu-*` | `src/emulator/libs/runtime/` | — | `emu-factory`, `emu-proto`, `emu-script`, `emu-session`, `emu-spec`, `emu-testkit` | `emu-testkit` (group `tools/testkits`): the emulator's test support, never shipped |
-| tools format | `ngfxe-fmt-*` | `src/firmware-tools/libs/formats/` | `fw-formats` | `fmt-archive`, `fmt-cnt`, `fmt-dp`, `fmt-fat`, `fmt-installer`, `fmt-phoenix`, `fmt-pm`, `fmt-ppm`, `fmt-symbian` | — |
+| tools format | `ngfxe-fmt-*` | `src/firmware-tools/libs/formats/` | `fw-formats` | `fmt-archive`, `fmt-cnt`, `fmt-dp`, `fmt-fat`, `fmt-installer`, `fmt-lffs`, `fmt-phoenix`, `fmt-pm`, `fmt-ppm`, `fmt-symbian` | — |
 | tools foundation | `ngfxe-fw-core\|ngfxe-fw-codec\|ngfxe-fw-kb\|ngfxe-fw-crypt` | `src/firmware-tools/libs/foundation/` | `fw-foundation` | `fw-codec`, `fw-core`, `fw-crypt`, `fw-kb` | — |
 | tools image | `ngfxe-fw-mcu\|ngfxe-fw-write\|ngfxe-fw-analyze\|ngfxe-fw-census` | `src/firmware-tools/libs/image/` | `fw-*` | `fw-analyze`, `fw-census`, `fw-mcu`, `fw-write` | — |
 | tools facade | `ngfxe-fw-facade\|ngfxe-fw-*` | `src/firmware-tools/libs/facade/` | `fw-*` | `fw-cli`, `fw-facade`, `fw-host`, `fw-media`, `fw-proto`, `fw-studio`, `fw-vfs` | `fw-cli` (group `src/firmware-tools/apps`, layer `apps`): the tools' command line: a binary; `fw-studio` (group `src/firmware-tools/apps`, layer `apps`): the firmware studio: its core, its desktop program and its web modules |
@@ -708,7 +708,7 @@ The tools' facade, the sessions over firmware inputs (the VFS), the studio's pro
 | [`ngfxe-fw-proto`](../../src/firmware-tools/libs/facade/ngfxe-fw-proto/) | `fw-runtime` · ns | 2.3k | The tools' serialised forms: DTOs, schemas and events for engine requests and answers, the identify record and the studio | media; (dev) testkit | — |
 | [`ngfxe-fw-vfs`](../../src/firmware-tools/libs/facade/ngfxe-fw-vfs/) | `fw-runtime` · std-h | 4.6k | Sessions over firmware inputs: node arena, path grammar, views, registry execution, caches, layouts | bytes, digest, fw-codec, fw-core, media; (dev) testkit | `session` 2.2k, `materialize` 627, `path` 473 |
 
-### `src/firmware-tools/libs/formats/` — 9 crates, layer `fw-formats`
+### `src/firmware-tools/libs/formats/` — 10 crates, layer `fw-formats`
 
 The firmware's container formats, one crate per format family, independent of each other.
 
@@ -719,6 +719,7 @@ The firmware's container formats, one crate per format family, independent of ea
 | [`ngfxe-fmt-dp`](../../src/firmware-tools/libs/formats/ngfxe-fmt-dp/) | `fw-formats` · ns | 4.2k | Data packages: .dpc archives, product INIs and variants, Care XML manifests, DCT-3 flash files, profiles, NFP manifests | bytes, digest, fw-codec, fw-core; (dev) testkit | `care` 609, `dpc` 608, `resolve` 574, `xml` 424 |
 | [`ngfxe-fmt-fat`](../../src/firmware-tools/libs/formats/ngfxe-fmt-fat/) | `fw-formats` · ns | 1.8k | FAT12 and FAT16 volumes as the phones keep them: the files with their long names, times and places, a new one made, and files added and deleted in place | bytes; (dev) testkit | — |
 | [`ngfxe-fmt-installer`](../../src/firmware-tools/libs/formats/ngfxe-fmt-installer/) | `fw-formats` · ns | 6.3k | Installer formats: PE and NE overlays, Freeman, zip self-extractors, Wise, InstallShield launchers and cabinets, MS-CAB | bytes, fw-codec, fw-core; (dev) digest, testkit | `isc` 1.6k, `mscf` 1.1k, `freeman` 918 |
+| [`ngfxe-fmt-lffs`](../../src/firmware-tools/libs/formats/ngfxe-fmt-lffs/) | `fw-formats` · ns | 815 | The log-structured drive a Series 60 phone keeps its C: on: its blocks checked, its files read, nothing guessed | bytes, digest; (dev) testkit | — |
 | [`ngfxe-fmt-phoenix`](../../src/firmware-tools/libs/formats/ngfxe-fmt-phoenix/) | `fw-formats` · ns | 4.8k | Nokia flash files: Phoenix TLV containers (.fls/.fia) with records, sums and address spaces, BB5 partitions, DCT-3 FIASCO | bytes, digest, fw-codec, fw-core, fw-kb; (dev) testkit | `bb5` 1.3k, `record` 599, `fiasco` 589, `model` 546, `space` 527, `format` 502 |
 | [`ngfxe-fmt-pm`](../../src/firmware-tools/libs/formats/ngfxe-fmt-pm/) | `fw-formats` · ns | 2.6k | Permanent memory, the privacy boundary: the .pm text, the PMM reader and the FileManager reader | bytes, fw-core; (dev) testkit | — |
 | [`ngfxe-fmt-ppm`](../../src/firmware-tools/libs/formats/ngfxe-fmt-ppm/) | `fw-formats` · ns | 1.3k | PPM/UCP packages over their placements, and their chunks | bytes, digest, fw-core; (dev) testkit | — |
@@ -832,7 +833,7 @@ The fuzz harnesses; beside them the cargo-fuzz targets, a workspace of their own
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-fuzz`](../../tools/fuzz/ngfxe-fuzz/) | `dev` · dev | 4.3k | The fuzz harnesses: one per parser family, their synthetic seeds, and the stable fuzz smoke that runs them | app-files, app-model, app-proto, args, bytes, catalogue, content, cpu-arm, desc, digest, emu-core, emu-instruments, emu-proto, emu-script, emu-session, emu-spec, emu-state, fmt-archive, fmt-cnt, fmt-dp, fmt-fat, fmt-installer, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-codec, fw-core, fw-crypt, fw-kb, fw-mcu, fw-media, fw-vfs, gsm, host, hostlink, images, ipnet, media, media-image, pc, phonet, registry, skin, testkit, transcode, ws, xlat, xlat-c55x, zip | `seeds` 1.7k, `net` 521 |
+| [`ngfxe-fuzz`](../../tools/fuzz/ngfxe-fuzz/) | `dev` · dev | 4.3k | The fuzz harnesses: one per parser family, their synthetic seeds, and the stable fuzz smoke that runs them | app-files, app-model, app-proto, args, bytes, catalogue, content, cpu-arm, desc, digest, emu-core, emu-instruments, emu-proto, emu-script, emu-session, emu-spec, emu-state, fmt-archive, fmt-cnt, fmt-dp, fmt-fat, fmt-installer, fmt-lffs, fmt-phoenix, fmt-pm, fmt-ppm, fmt-symbian, fw-codec, fw-core, fw-crypt, fw-kb, fw-mcu, fw-media, fw-vfs, gsm, host, hostlink, images, ipnet, media, media-image, pc, phonet, registry, skin, testkit, transcode, ws, xlat, xlat-c55x, zip | `seeds` 1.7k, `net` 521 |
 
 ### `tools/lab/` — 3 crates, layer `dev`
 

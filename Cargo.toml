@@ -53,6 +53,7 @@ ngfxe-fmt-installer = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-instal
 ngfxe-fmt-archive = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-archive" }
 ngfxe-fmt-cnt = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-cnt" }
 ngfxe-fmt-fat = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-fat" }
+ngfxe-fmt-lffs = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-lffs" }
 ngfxe-fmt-dp = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-dp" }
 ngfxe-fmt-phoenix = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-phoenix" }
 ngfxe-fmt-ppm = { path = "src/firmware-tools/libs/formats/ngfxe-fmt-ppm" }

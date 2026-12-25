@@ -1136,6 +1136,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngfxe-fmt-lffs"
+version = "0.4.6"
+dependencies = [
+ "ngfxe-bytes",
+ "ngfxe-digest",
+]
+
+[[package]]
 name = "ngfxe-fmt-phoenix"
 version = "0.4.6"
 dependencies = [
@@ -1199,6 +1207,7 @@ dependencies = [
  "ngfxe-fmt-dp",
  "ngfxe-fmt-fat",
  "ngfxe-fmt-installer",
+ "ngfxe-fmt-lffs",
  "ngfxe-fmt-phoenix",
  "ngfxe-fmt-pm",
  "ngfxe-fmt-ppm",
