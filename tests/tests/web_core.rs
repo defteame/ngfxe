@@ -1028,6 +1028,40 @@ fn a_new_phones_files_are_listed_without_reading_its_memory() {
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 
+/// What a tab lists of a phone that runs in another tab (`opfs-other-tab.ts`): the SIM card is the one that tab's phone
+/// last kept, in the journal of its folder; the card's own file is written as that phone stops.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_s_sim_card_is_read_as_another_tab_kept_it() {
+    let test = "web_core::a_phone_s_sim_card_is_read_as_another_tab_kept_it";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let modules = ["app/index.html", "ngfxe_web_core_bg.wasm", "ngfxe_web_files_bg.wasm"];
+    let Some(dist) = dist_or_skip(test, &modules, "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-other-tab.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--image")
+        .arg(&die)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from opfs-other-tab.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
+    assert_eq!(r["ok"], true, "{test}: {r}");
+}
+
 /// A phone taken in to the browser's storage (`opfs-import.ts`), as a zip whose options are spelled another way and as a
 /// folder with none, over defaults with the links to PC tools, the camera and the microphone on: its links are off and it
 /// asks for the camera and the microphone again. One whose flash image the storage refuses leaves nothing, and can be tried

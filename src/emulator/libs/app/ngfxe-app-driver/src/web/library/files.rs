@@ -28,7 +28,7 @@ use ngfxe_app_model::travel;
 use ngfxe_app_proto::protocol::ImportFor;
 use ngfxe_app_shell::cards::{RowKey, phone_key};
 use ngfxe_app_shell::intake;
-use ngfxe_app_shell::journal::{Committed, MediaRead, part_let_go};
+use ngfxe_app_shell::journal::{Committed, MediaRead, With, part_let_go};
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::startdie::NO_START_DIE;
 use ngfxe_app_shell::storage::Storage as _;
@@ -563,43 +563,55 @@ impl ngfxe_app_shell::journal::FolderReads for Kept<'_> {
     }
 }
 
-/// A phone folder's memory as it was last kept (the running phone's of another tab too: [`Kept`]), its NAND after its
-/// die, and when, in milliseconds since 1970 where its clock's file says; `None`: it has none.
+/// A phone folder's memory as it was last kept ([`kept_state`]).
+pub(in crate::web) struct KeptState {
+    /// Its die, its NAND after it.
+    pub(in crate::web) die: Vec<u8>,
+    /// When it was kept, in milliseconds since 1970, where its clock's file says.
+    pub(in crate::web) at: Option<f64>,
+    /// Its SIM card as its file; `None`: there is none, or it does not read.
+    pub(in crate::web) sim: Option<Vec<u8>>,
+}
+
+/// A phone folder's memory as it was last kept, the running phone's of another tab too ([`Kept`]), with the SIM card and
+/// the clock as they were kept with it ([`kept_with`]). `None`: it has no memory.
 ///
 /// # Errors
 /// The storage's words.
-pub(in crate::web) async fn kept_state(
-    store: &Store,
-    dir: &PhoneDir,
-) -> Result<Option<(Vec<u8>, Option<f64>)>, String> {
+pub(in crate::web) async fn kept_state(store: &Store, dir: &PhoneDir) -> Result<Option<KeptState>, String> {
     let kept = Kept { store, dir };
     let read = within(STAGE_MS, ngfxe_app_shell::journal::read_committed(&kept)).await;
+    let read = read.ok_or_else(|| not_answered("reading the phone's memory"))??;
     let Some(Committed {
         mut die,
         mut nand,
         with,
         ..
-    }) = read.ok_or_else(|| not_answered("reading the phone's memory"))??
+    }) = read.filter(|c| !c.die.is_empty())
     else {
         return Ok(None);
     };
-    // the clock kept with it, newer than its file while the phone runs
-    let newer = with
-        .into_iter()
-        .find(|(rel, _)| format!("{}/{rel}", dir.path) == dir.rtc());
-    let clock = match newer {
-        Some((_, b)) => Some(b),
-        None => within(FILE_MS, read_any(store, &dir.rtc()))
-            .await
-            .ok_or_else(storage_silent)?
-            .ok()
-            .flatten(),
-    };
+    let clock = kept_with(store, dir, &with, &dir.rtc()).await?;
     let at = clock
         .and_then(|b| ngfxe_host::rtc::parse(&b).ok())
         .map(|s| s.saved_unix as f64 * 1_000.0);
     die.append(&mut nand);
-    Ok((!die.is_empty()).then_some((die, at)))
+    let card = ngfxe_emu_session::open::media::beside(&dir.die(), ngfxe_emu_session::open::media::SIM);
+    let sim = kept_with(store, dir, &with, &card).await?;
+    Ok(Some(KeptState { die, at, sim }))
+}
+
+/// The file at `path` that is kept with the die of `dir`: the journal's (`with`), which is the newer one while the phone
+/// runs, as the file is written when the phone stops; else its own. `None`: there is none, or it does not read.
+///
+/// # Errors
+/// The storage did not answer.
+async fn kept_with(store: &Store, dir: &PhoneDir, with: &[With], path: &str) -> Result<Option<Vec<u8>>, String> {
+    if let Some((_, b)) = with.iter().find(|(rel, _)| format!("{}/{rel}", dir.path) == path) {
+        return Ok(Some(b.clone()));
+    }
+    let own = within(FILE_MS, read_any(store, path)).await;
+    Ok(own.ok_or_else(storage_silent)?.ok().flatten())
 }
 
 /// What the zip of a phone that never ran adds, by its path in the folder: the memory it would start with, its flash

@@ -13,7 +13,7 @@ mod power;
 mod scan;
 
 pub(super) use self::config::check_keymap;
-pub(super) use self::files::{Kept, kept_state, memory_in};
+pub(super) use self::files::{Kept, KeptState, kept_state, memory_in};
 pub(super) use self::kept_images::{FromImage, sweep_after};
 pub(super) use self::power::{closed, load_snapshot, starts_duplicated, taken_over};
 pub(super) use self::scan::nand_of;

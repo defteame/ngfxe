@@ -210,12 +210,8 @@ pub(super) async fn read(w: &Shared, key: &str) {
         card(&port, &b, 0);
     }
     match Box::pin(library::kept_state(&store, &dir)).await {
-        Ok(Some((die, at))) => {
-            let at_sim = ngfxe_emu_session::open::media::beside(&dir.die(), ngfxe_emu_session::open::media::SIM);
-            let Ok(read) = answered(&port, store.read(&at_sim)).await else {
-                return;
-            };
-            sim(&port, read.ok().flatten().as_deref());
+        Ok(Some(library::KeptState { die, at, sim: card })) => {
+            sim(&port, card.as_deref());
             let Ok(elsewhere) = answered(&port, owner::held(w, &dir)).await else {
                 return;
             };
