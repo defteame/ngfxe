@@ -16,9 +16,9 @@ use alloc::vec::Vec;
 use ngfxe_bytes::hex::HexSpaced;
 use serde::Serialize;
 
-use super::listing::{self, Entry};
-use super::{Headers, ObexStream, Value};
+use super::{Headers, ObexStream, Value, listing};
 use crate::error::{Error, repr, timed_out};
+use crate::files::Entry;
 use crate::io::{Io, Line, secs};
 
 /// How long the phone may take over one answer.

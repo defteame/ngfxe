@@ -1,136 +1,30 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Work on a phone's folders over OBEX, step by step in one session, whatever link carries it: what a person does in a
-//! file window (look, copy to the PC, copy to the phone, delete) and what an installation does.
+//! Work on a phone's folders ([`crate::files`]) over OBEX, in one open session, whatever link carries it.
 //!
-//! A folder is named from the service's root, its parts between `/` or `\`: `E:/Images`. The root itself is the empty
-//! name; the 7610 has its drives there, `C:` and `E:` \[C\].
+//! A folder is gone to from the service's root, one SETPATH for each part of its path; the 7610 has its drives at the
+//! root, `C:` and `E:` \[C\]. OBEX says nothing of their size, and has no request that renames.
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use serde::Serialize;
-
 use super::client::{Carrier, Client, Object, Progress};
-use super::listing::Entry;
 use crate::error::Error;
+use crate::files::{Drive, FileAnswer, FileStep, Service, split};
 
-/// A service of the phone's that takes OBEX.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
-pub enum Service {
-    /// PC Suite's: the phone's drives with their folders. The 7610 has it; the 6600 does not \[C:fw\].
-    PcSuite,
-    /// The Bluetooth profile File Transfer. The real 7610 shows nothing there \[C\].
-    FileTransfer,
-    /// Object Push: the phone's Inbox, which takes files and shows none.
-    ObjectPush,
-    /// Another one, by its UUID in the phone's service records and its Target.
-    Other {
-        /// Its UUID.
-        uuid: [u8; 16],
-        /// The CONNECT's Target.
-        target: Vec<u8>,
-    },
-}
+/// PC Suite's UUID in the phone's service records \[C: a 7610\].
+pub const PC_SUITE: [u8; 16] = [
+    0x00, 0x00, 0x50, 0x05, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0x02, 0xEE, 0x00, 0x00, 0x01,
+];
 
-impl Service {
-    /// PC Suite's UUID in the phone's service records \[C: a 7610\].
-    pub const PC_SUITE: [u8; 16] = [
-        0x00, 0x00, 0x50, 0x05, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0x02, 0xEE, 0x00, 0x00, 0x01,
-    ];
-
-    /// The CONNECT's Target; `None` for the Inbox.
-    #[must_use]
-    pub fn target(&self) -> Option<&[u8]> {
-        match self {
-            Service::PcSuite | Service::FileTransfer => Some(&super::FOLDER_BROWSING),
-            Service::ObjectPush => None,
-            Service::Other { target, .. } => Some(target),
-        }
+/// The Target of the CONNECT to `service`; `None` for the Inbox.
+#[must_use]
+pub fn target(service: &Service) -> Option<&[u8]> {
+    match service {
+        Service::PcSuite | Service::FileTransfer => Some(&super::FOLDER_BROWSING),
+        Service::ObjectPush => None,
+        Service::Other { target, .. } => Some(target),
     }
-
-    /// Its name.
-    #[must_use]
-    pub const fn name(&self) -> &'static str {
-        match self {
-            Service::PcSuite => "PC Suite",
-            Service::FileTransfer => "File Transfer",
-            Service::ObjectPush => "Object Push",
-            Service::Other { .. } => "another service",
-        }
-    }
-}
-
-/// One thing to do.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum FileStep {
-    /// What is in `folder`.
-    List {
-        /// The folder.
-        folder: String,
-    },
-    /// A file's bytes. The phone may keep a file it has just taken open until the session ends: one put in this session
-    /// is read in the next.
-    Get {
-        /// Its folder.
-        folder: String,
-        /// Its name.
-        name: String,
-        /// The most bytes to fetch.
-        limit: usize,
-    },
-    /// A file into a folder. To the Inbox ([`Service::ObjectPush`]) there is no folder, and nothing is replaced.
-    Put {
-        /// The folder.
-        folder: String,
-        /// The file's name.
-        name: String,
-        /// Its bytes.
-        data: Vec<u8>,
-        /// The folder is made where it is missing.
-        make: bool,
-        /// A file of that name is replaced; else it stays, and the answer is [`FileAnswer::Exists`].
-        replace: bool,
-    },
-    /// A file, or a folder, deleted. What a phone does with a folder that is not empty is not known yet: it may refuse,
-    /// or delete all that is in it.
-    Delete {
-        /// Its folder.
-        folder: String,
-        /// Its name.
-        name: String,
-    },
-    /// The phone's capability object.
-    Capability,
-    /// The phone opens the file as its own file list does ([`Client::open`]).
-    Open {
-        /// Its folder.
-        folder: String,
-        /// Its name.
-        name: String,
-    },
-}
-
-/// What became of a step.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub enum FileAnswer {
-    /// What is in the folder.
-    Entries(Vec<Entry>),
-    /// The file's bytes, or the capability object's.
-    Bytes(Vec<u8>),
-    /// The file is larger than the step's limit, and was left there.
-    TooLarge,
-    /// Done.
-    Done,
-    /// There is a file of that name already, untouched.
-    Exists,
-    /// The phone refused: its response code ([`super::response_words`]).
-    Refused {
-        /// What was asked.
-        what: String,
-        /// The code.
-        code: u8,
-    },
 }
 
 /// Runs `steps` one after the other in the open session `client`, packets of at most `obex_max` bytes. Returns an
@@ -149,7 +43,7 @@ pub async fn run<C: Carrier>(
     let total: u64 = steps
         .iter()
         .map(|s| match s {
-            FileStep::Put { data, .. } => data.len() as u64,
+            FileStep::Write { data, .. } => data.len() as u64,
             _ => 0,
         })
         .sum();
@@ -157,15 +51,23 @@ pub async fn run<C: Carrier>(
     let mut out = Vec::new();
     for (k, s) in steps.iter().enumerate() {
         out.push(match step(c, client, service, s, obex_max, progress).await {
-            Err(Error::Refused { what, code }) => FileAnswer::Refused { what, code },
+            Err(Error::Refused { what, code }) => FileAnswer::Refused {
+                what,
+                code: u32::from(code),
+            },
             r => r?,
         });
-        if let FileStep::Put { data, .. } = s {
+        if let FileStep::Write { data, .. } = s {
             progress.before += data.len() as u64;
         }
         c.io().counted(k as u64 + 1, steps.len() as u64);
     }
     Ok(out)
+}
+
+/// Whether a phone's file system takes `a` and `b` for one name: it has no upper and lower case.
+fn same(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
 }
 
 /// One step.
@@ -177,19 +79,10 @@ async fn step<C: Carrier>(
     obex_max: usize,
     progress: Progress,
 ) -> Result<FileAnswer, Error> {
+    let offers = service.offers();
     Ok(match s {
-        FileStep::List { folder } => {
-            client.go(c, folder, false).await?;
-            FileAnswer::Entries(client.list(c).await?)
-        }
-        FileStep::Get { folder, name, limit } => {
-            client.go(c, folder, false).await?;
-            match client.get(c, name, *limit).await? {
-                Some(b) => FileAnswer::Bytes(b),
-                None => FileAnswer::TooLarge,
-            }
-        }
-        FileStep::Put { name, data, .. } if *service == Service::ObjectPush => {
+        FileStep::Write { path, data, .. } if !offers.look => {
+            let name = split(path).1;
             let o = Object {
                 mime: Some(super::guess_type(name)),
                 ..Object::file(name, data)
@@ -197,38 +90,61 @@ async fn step<C: Carrier>(
             client.put(c, &o, obex_max, progress).await?;
             FileAnswer::Done
         }
-        FileStep::Put {
-            folder,
-            name,
+        FileStep::Rename { .. } => FileAnswer::NotOffered,
+        _ if !offers.look => FileAnswer::NotOffered,
+        FileStep::Open { .. } if !offers.open => FileAnswer::NotOffered,
+        FileStep::Drives => {
+            client.root(c).await?;
+            let all = client.list(c).await?;
+            let drive = |name: String| Drive {
+                path: name,
+                ..Drive::default()
+            };
+            FileAnswer::Drives(all.into_iter().filter(|e| e.folder).map(|e| drive(e.name)).collect())
+        }
+        FileStep::List { path } => {
+            client.go(c, path, false).await?;
+            FileAnswer::Entries(client.list(c).await?)
+        }
+        FileStep::Read { path, limit } => {
+            let (folder, name) = split(path);
+            client.go(c, folder, false).await?;
+            match client.get(c, name, *limit).await? {
+                Some(b) => FileAnswer::Bytes(b),
+                None => FileAnswer::TooLarge,
+            }
+        }
+        FileStep::Write {
+            path,
             data,
             make,
             replace,
         } => {
+            let (folder, name) = split(path);
             client.go(c, folder, *make).await?;
-            // the phones' file systems know one name whatever its case
-            if !replace
-                && client
-                    .list(c)
-                    .await?
-                    .iter()
-                    .any(|e| e.name.to_lowercase() == name.to_lowercase())
-            {
+            if !replace && client.list(c).await?.iter().any(|e| same(&e.name, name)) {
                 return Ok(FileAnswer::Exists);
             }
             client.put(c, &Object::file(name, data), obex_max, progress).await?;
             FileAnswer::Done
         }
-        FileStep::Delete { folder, name } => {
+        FileStep::MakeFolder { path } => {
+            client.go(c, path, true).await?;
+            FileAnswer::Done
+        }
+        FileStep::Delete { path } | FileStep::RemoveFolder { path } => {
+            let (folder, name) = split(path);
             client.go(c, folder, false).await?;
             client.delete(c, name).await?;
             FileAnswer::Done
         }
-        FileStep::Capability => FileAnswer::Bytes(client.capability(c).await?),
-        FileStep::Open { folder, name } => {
+        FileStep::Open { path } => {
+            let (folder, name) = split(path);
             client.go(c, folder, false).await?;
             client.open(c, name).await?;
             FileAnswer::Done
         }
+        FileStep::Capability => FileAnswer::Bytes(client.capability(c).await?),
     })
 }
 

@@ -26,6 +26,7 @@ extern crate alloc;
 
 pub mod error;
 pub mod fbus;
+pub mod files;
 pub mod io;
 pub mod irda;
 pub mod job;

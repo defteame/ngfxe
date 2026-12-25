@@ -14,22 +14,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use serde::Serialize;
-
-/// Something in a folder.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize)]
-pub struct Entry {
-    /// Its name.
-    pub name: String,
-    /// It is a folder.
-    pub folder: bool,
-    /// Its size in bytes.
-    pub size: Option<u64>,
-    /// When it was last changed, as the phone writes it (`20040921T120000Z`).
-    pub modified: Option<String>,
-    /// What may be done with it: `R` read, `W` written, `D` deleted.
-    pub permissions: Option<String>,
-}
+use crate::files::Entry;
 
 /// The folders and files `xml` names, in its order.
 #[must_use]

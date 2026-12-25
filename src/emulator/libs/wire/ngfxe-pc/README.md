@@ -14,6 +14,7 @@ time, natively and in the browser's worker. Both give the same bytes.
   deleted (`fbus::files`).
 - `irda`: SIR framing, IrLAP, IrLMP with IAS, Tiny TP and OBEX over them: receiving what the phone pushes, pushing to
   it, and PC Suite's folder browsing.
+- `files`: work on a phone's files, one set of words for every link and service.
 - `obex`: OBEX for every link that carries it: packets and headers, one client (`obex::client`), the phone's folders
   with it (`obex::files`), and the PC's inbox (`obex::server`).
 - `job`: PC operations as data, run one at a time; content install plans land here. `trace` is the line sink and

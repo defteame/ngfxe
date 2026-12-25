@@ -9,9 +9,10 @@ use alloc::{format, vec};
 use core::time::Duration;
 
 use crate::Error;
+use crate::files::{Drive, FileAnswer, FileStep, Service};
 use crate::io::{Io, Task};
 use crate::obex::client::{Carrier, Client, OnLine};
-use crate::obex::files::{FileAnswer, FileStep, Service, run};
+use crate::obex::files::{run, target};
 use crate::testing::Phone;
 
 /// A link with the phone at its other end.
@@ -39,7 +40,7 @@ fn work(service: Service, steps: Vec<FileStep>, max: u16) -> (Vec<FileAnswer>, P
     };
     let mut t = Task::new(async move {
         let mut c = wire;
-        let client = Client::connect(&mut c, service.target(), 0x2000).await.unwrap();
+        let client = Client::connect(&mut c, target(&service), 0x2000).await.unwrap();
         let a = run(&mut c, &client, &service, &steps, 0x2000).await.unwrap();
         client.disconnect(&mut c).await.unwrap();
         (a, c.phone)
@@ -51,14 +52,13 @@ fn s(x: &str) -> String {
     String::from(x)
 }
 
-fn list(folder: &str) -> FileStep {
-    FileStep::List { folder: s(folder) }
+fn list(path: &str) -> FileStep {
+    FileStep::List { path: s(path) }
 }
 
-fn put(folder: &str, name: &str, data: &[u8], make: bool, replace: bool) -> FileStep {
-    FileStep::Put {
-        folder: s(folder),
-        name: s(name),
+fn put(path: &str, data: &[u8], make: bool, replace: bool) -> FileStep {
+    FileStep::Write {
+        path: s(path),
         data: data.to_vec(),
         make,
         replace,
@@ -77,24 +77,24 @@ fn names(a: &FileAnswer) -> Vec<String> {
 
 #[test]
 fn looking_and_copying_to_the_pc() {
-    let get = |folder: &str, name: &str, limit| FileStep::Get {
-        folder: s(folder),
-        name: s(name),
-        limit,
-    };
+    let get = |path: &str, limit| FileStep::Read { path: s(path), limit };
     for max in [255, 1024, 4000] {
         let steps = vec![
-            list(""),
+            FileStep::Drives,
             list("E:\\Images"),
-            get("E:/Images", "a.jpg", 10_000),
-            get("E:/Images", "a.jpg", 8_999),
-            get("C:", "none", 1),
+            get("E:/Images/a.jpg", 10_000),
+            get("E:/Images/a.jpg", 8_999),
+            get("C:/none", 1),
             list("D:"),
             FileStep::Capability,
-            get("C:/Nokia/", "note.txt", 5),
+            get("C:/Nokia/note.txt", 5),
         ];
         let (a, phone) = work(Service::PcSuite, steps, max);
-        assert_eq!(names(&a[0]), ["C:/", "E:/"]);
+        let drives = ["C:", "E:"].map(|d| Drive {
+            path: s(d),
+            ..Drive::default()
+        });
+        assert_eq!(a[0], FileAnswer::Drives(drives.into()));
         assert_eq!(names(&a[1]), ["a.jpg"]);
         assert_eq!(a[2], FileAnswer::Bytes(phone.files["E:/Images/a.jpg"].clone()));
         assert_eq!(a[3], FileAnswer::TooLarge);
@@ -117,11 +117,11 @@ fn copying_to_the_phone_replaces_only_when_asked() {
     let big: Vec<u8> = (0..20_000u32).map(|x| (x * 7) as u8).collect();
     for max in [255, 1024, 4000] {
         let steps = vec![
-            put("E:/Images/New", "b.jpg", &big, false, false),
-            put("E:/Images/New", "b.jpg", &big, true, false),
-            put("C:/Nokia", "NOTE.TXT", b"other", false, false),
-            put("C:/Nokia", "note.txt", b"other", false, true),
-            put("C:/Nokia", "empty", b"", false, false),
+            put("E:/Images/New/b.jpg", &big, false, false),
+            put("E:/Images/New/b.jpg", &big, true, false),
+            put("C:/Nokia/NOTE.TXT", b"other", false, false),
+            put("C:/Nokia/note.txt", b"other", false, true),
+            put("C:/Nokia/empty", b"", false, false),
         ];
         let (a, phone) = work(Service::PcSuite, steps, max);
         assert!(matches!(a[0], FileAnswer::Refused { code: 0xC4, .. }));
@@ -138,15 +138,20 @@ fn copying_to_the_phone_replaces_only_when_asked() {
 #[test]
 fn deleting_and_opening() {
     let open = |name: &str| FileStep::Open {
-        folder: s("C:/Nokia"),
-        name: s(name),
+        path: format!("C:/Nokia/{name}"),
     };
     let delete = |name: &str| FileStep::Delete {
-        folder: s("C:/Nokia"),
-        name: s(name),
+        path: format!("C:\\Nokia\\{name}"),
     };
     let steps = vec![
-        put("C:/Nokia", "game.jar", b"PK", false, false),
+        FileStep::MakeFolder {
+            path: s("C:/Nokia/New/Folder"),
+        },
+        FileStep::Rename {
+            path: s("C:/Nokia/note.txt"),
+            name: s("other.txt"),
+        },
+        put("C:/Nokia/game.jar", b"PK", false, false),
         open("game.jar"),
         open("none.jar"),
         delete("note.txt"),
@@ -155,22 +160,31 @@ fn deleting_and_opening() {
     ];
     let (a, phone) = work(Service::PcSuite, steps, 4000);
     assert_eq!(phone.opened, ["C:/Nokia/game.jar"]);
-    assert_eq!(a[1], FileAnswer::Done);
-    assert!(matches!(a[2], FileAnswer::Refused { code: 0xC4, .. }));
-    assert_eq!(a[3], FileAnswer::Done);
+    assert!(phone.folders.contains("C:/Nokia/New/Folder"));
+    assert_eq!(
+        a[..4],
+        [
+            FileAnswer::Done,
+            FileAnswer::NotOffered,
+            FileAnswer::Done,
+            FileAnswer::Done
+        ]
+    );
     assert!(matches!(a[4], FileAnswer::Refused { code: 0xC4, .. }));
-    assert_eq!(names(&a[5]), ["game.jar"]);
+    assert_eq!(a[5], FileAnswer::Done);
+    assert!(matches!(a[6], FileAnswer::Refused { code: 0xC4, .. }));
+    assert_eq!(names(&a[7]), ["New/", "game.jar"]);
 }
 
 #[test]
 fn an_object_into_the_inbox() {
-    let steps = vec![put("", "a.vcf", b"BEGIN:VCARD", false, false), list("")];
+    let steps = vec![put("a.vcf", b"BEGIN:VCARD", false, false), list("")];
     let (a, phone) = work(Service::ObjectPush, steps, 1024);
     assert_eq!(
         phone.inbox,
         [(s("a.vcf"), Some(s("text/x-vcard")), b"BEGIN:VCARD".to_vec())]
     );
-    assert_eq!(a[0], FileAnswer::Done);
+    assert_eq!(a, [FileAnswer::Done, FileAnswer::NotOffered]);
 }
 
 /// The plain stream's carrier: an answer in pieces, a phone that says nothing, one that goes.

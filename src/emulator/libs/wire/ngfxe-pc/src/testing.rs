@@ -130,6 +130,8 @@ impl Phone {
         }
         match op {
             obex::CONNECT => {
+                // a session cut off leaves nothing behind
+                (self.put, self.get) = (None, Vec::new());
                 self.peer_max = usize::from(u16::from_be_bytes([pkt[5], pkt[6]]));
                 self.directed = h.fields.contains_key(&obex::HI_TARGET);
                 self.at.clear();
