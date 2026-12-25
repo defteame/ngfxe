@@ -54,6 +54,29 @@ const QUEUE_WAIT = 13;
  *  the time a report may be old. */
 const KEPT_UP_MS = 10_000;
 const REPORT_MS = 500;
+/** The part of its length that a queue the sound holds is short of or over once the machine did not keep up: a little
+ *  less than the driver's quarter (`STEADY_BAND_PCT`), for a row tells the fill at its end, not at its lowest. */
+const OUT_OF_BAND = 0.2;
+/** The driver's rows (`TraceRow`, a tenth of a second each) as the core's reports bring them, `window.__rows`: each
+ *  row's end and the sound handed out in it, ms. A report holds three seconds of them, and a page in the background
+ *  still looks once a second. */
+const ROWS = `(() => {
+  const rows = (window.__rows = []);
+  setInterval(() => {
+    for (const r of window.__ngfxe?.state?.()?.core?.stats?.rows ?? [])
+      if (!(r.t / 1000 <= rows.at(-1)?.[0])) rows.push([r.t / 1000, r.pcm / 16]);
+  }, 250);
+})();`;
+
+/** Whether a queue of `ms` was out of its band in the ten seconds before `at`, going by the driver's `rows`: the sound
+ *  handed out less the time gone by, against its middle value. The driver reports no gap then, for none is heard. */
+export function outOfBand(rows, at, ms) {
+  const near = rows.filter(([t]) => t >= at - KEPT_UP_MS - REPORT_MS && t <= at);
+  let fill = 0;
+  const fills = near.slice(1).map(([t, sound], i) => (fill += sound - (t - near[i][0])));
+  const usual = fills.toSorted((a, b) => a - b)[fills.length >> 1];
+  return fills.some((f) => Math.abs(f - usual) >= ms * OUT_OF_BAND);
+}
 
 /** The scenes, over e2e.mjs's helpers: its page (`page`), waits and readings, the sound tap's script, the run's options
  *  and the app's address. */
@@ -358,7 +381,7 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
    *  the phone's time they began at (`phone_ms`) and the sound held at their end (`held_ms`); measured once more only
    *  where the context plays on and the tune was too quiet to judge by. `queued_ms`: how long the sound waited for its
    *  queue since; `due_wait`: whether it had to, the driver's model of the ring having run dry or trimmed a burst in
-   *  the ten seconds before (`null`: no wait). */
+   *  the ten seconds before, or the queue it held having been out of its band (`outOfBand`); `null`: no wait. */
   async function stationAgain(p, gaps) {
     const seen = Math.max(0, ...gaps.map(([t]) => t));
     const tries = [];
@@ -370,17 +393,20 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
       m.held_ms = await heldNow(p);
       const now = await gapsNow(p);
       const waits = now.filter(([t, , kind]) => kind === QUEUE_WAIT && t > seen);
+      const rows = await p.eval("window.__rows");
       m.queued_ms = Math.round(Math.max(0, ...waits.map(([, ms]) => ms)));
       m.due_wait =
         waits.length === 0
           ? null
-          : waits.every(([at]) =>
-              now.some(
-                ([t, ms, kind]) =>
-                  (kind === MODEL_RAN_DRY || kind === MODEL_TRIM) &&
-                  t <= at + REPORT_MS &&
-                  t + ms >= at - KEPT_UP_MS - REPORT_MS,
-              ),
+          : waits.every(
+              ([at, queue]) =>
+                outOfBand(rows, at, queue) ||
+                now.some(
+                  ([t, ms, kind]) =>
+                    (kind === MODEL_RAN_DRY || kind === MODEL_TRIM) &&
+                    t <= at + REPORT_MS &&
+                    t + ms >= at - KEPT_UP_MS - REPORT_MS,
+                ),
             );
       tries.push(m);
       if (tries.length === 2 || judged(m) || !playsOn(m)) return tries;
@@ -519,7 +545,7 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
         Buffer.from(data, "base64"),
       );
     };
-    const { b, p, errors } = await page({ dsp: null, preload: SOUND_TAP + WEBKIT });
+    const { b, p, errors } = await page({ dsp: null, preload: SOUND_TAP + WEBKIT + ROWS });
     try {
       await watchPages(b, p);
       if (finger) await p.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
