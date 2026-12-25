@@ -9,6 +9,7 @@
 
 use ngfxe_app_proto::protocol::{AppKind, FileFrom};
 use ngfxe_media::names::display_name;
+use ngfxe_media::{Class, Kind};
 
 /// The aliases of the by-path file system's predefined folders, with their names in the phone's own menus.
 const ALIASES: [(&str, &str); 17] = [
@@ -152,6 +153,19 @@ pub fn own(folder: &[String]) -> bool {
     )
 }
 
+/// The folder of its memory card a phone that sorts the card itself has for files of `kind`, by its name on the card;
+/// `None`: the card's top, where the phone's file manager shows an app and any other file at once \[C:run: the 7610 and
+/// the 6600 make `Images`, `Sounds`, `Videos` and `Others` on a card\].
+#[must_use]
+pub const fn card_home(kind: Kind) -> Option<&'static str> {
+    match kind.class() {
+        Class::Picture => Some("Images"),
+        Class::Sound => Some("Sounds"),
+        Class::Video => Some("Videos"),
+        Class::App | Class::Theme | Class::Message | Class::Card | Class::Text | Class::Other => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,6 +232,22 @@ mod tests {
             ("", Place::Other),
         ] {
             assert_eq!(place(&f(path)), want, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_card_s_file_goes_where_the_phone_looks_for_its_kind() {
+        for (kind, want) in [
+            (Kind::Jpeg, Some("Images")),
+            (Kind::Wbmp, Some("Images")),
+            (Kind::Midi, Some("Sounds")),
+            (Kind::Aac, Some("Sounds")),
+            (Kind::ThreeGp, Some("Videos")),
+            (Kind::Jar, None),
+            (Kind::Sis, None),
+            (Kind::Unknown, None),
+        ] {
+            assert_eq!(card_home(kind), want, "{kind:?}");
         }
     }
 
