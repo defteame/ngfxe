@@ -15,8 +15,9 @@
 //!
 //! And on a build of each shipped model, the same driver and module with what a person asks of the cable:
 //!
-//! - lists asked for as the phone starts wait until it has got to its SIM card, and are whole; without a card, and with one
-//!   whose PIN is not given, they are read without it and say which it is;
+//! - lists asked for as the phone starts wait until it has got to its SIM card, and are whole; so are messages and a
+//!   calendar asked for at a moment at which it answers and refuses them; without a card, and with one whose PIN is not
+//!   given, they are read without it and say which it is;
 //! - cards that wait for the person to turn infrared on hold up neither a list nor an install over the cable;
 //! - with infrared on (the four that have it), a picture goes by infrared while an app goes over the cable and the messages
 //!   are read;
@@ -579,7 +580,7 @@ fn of_card(found: &[(PersonalFound, Duration)]) -> (usize, usize) {
 
 /// Lists asked for as the phone starts (module head).
 fn at_start(test: &str, build: &str, die: &Path, left: &Left) -> Page {
-    use PersonalList::{Calls, Contacts, Messages};
+    use PersonalList::{Calendar, Calls, Contacts, Messages};
     let card = |spec: &str, sim: Option<&[u8]>| {
         Page::open(test, die, &left.keys, |o, i| {
             own_dsp(build, o);
@@ -597,6 +598,30 @@ fn at_start(test: &str, build: &str, die: &Path, left: &Left) -> Page {
     let why: Vec<_> = found.iter().map(|(f, _)| f.no_sim).collect();
     assert_eq!(why, [Some(NoSim::Pin); 2], "{test}");
     assert_eq!(of_card(&found), (0, 0), "{test}");
+
+    // a moment at which it answers and refuses both lists, or one: looked for with a phone of its own at each
+    let refusing = |ms: u64| {
+        let mut page = card("mini", Some(&left.sim));
+        page.rest(Duration::from_millis(ms));
+        page.pc().read_personal(&[Messages, Calendar]);
+        while page.now() < Duration::from_millis(ms + 200) {
+            page.step();
+            if page.h.log.iter().any(|l| l.contains("the phone gives a PC no ")) {
+                return Some((ms, page));
+            }
+        }
+        None
+    };
+    let found = (300..=2000).step_by(50).find_map(refusing);
+    let (ms, mut page) = found.unwrap_or_else(|| panic!("{test}: it refuses neither at any moment"));
+    let rows = page.pc().personal_changed().map_or_else(Vec::new, |v| v.rows);
+    assert!(
+        rows.iter().all(|r| r.state != PersonalState::Failed),
+        "{test}: {rows:?}"
+    );
+    let (found, _) = lists(&mut page, &[Messages, Calendar]);
+    assert_eq!(of_card(&found), (3, 0), "{test}: the card's texts");
+    say(&format!("{test}: refused {ms} ms after the start, and read later"));
 
     let mut page = card("mini", Some(&left.sim));
     let (found, said) = lists(&mut page, &[Messages, Contacts, Calls]);

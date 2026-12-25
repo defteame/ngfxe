@@ -34,12 +34,15 @@ pub enum Error {
     NoAnswer(String),
     /// An answer too short for its decoder.
     Malformed(String),
+    /// The phone refuses every request for what was asked: it gives it to no PC, or it is still starting and has not got
+    /// to it. Which of the two, its answer does not say.
+    NotServed(String),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::NoAnswer(s) | Error::Malformed(s) => f.write_str(s),
+            Error::NoAnswer(s) | Error::Malformed(s) | Error::NotServed(s) => f.write_str(s),
         }
     }
 }

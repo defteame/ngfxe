@@ -111,6 +111,7 @@ impl fmt::Debug for PersonalRead {
 /// # Errors
 ///
 /// [`Error::NoAnswer`] when the phone did not answer, or stopped answering; what was read until then is dropped.
+/// [`Error::NotServed`] when it refuses the whole list: it gives it to no PC, or has not started so far.
 pub async fn read(link: &mut Link, list: List, wait: bool) -> Result<Option<PersonalRead>, Error> {
     let mut r = Reading {
         link,
@@ -184,7 +185,7 @@ impl Reading<'_> {
     ///
     /// # Errors
     ///
-    /// The phone gives a PC no messages at all.
+    /// [`Error::NotServed`]: the phone gives a PC no messages at all, or none yet.
     async fn card(&mut self, list: List, wait: bool) -> Result<bool, Error> {
         let there = match list {
             List::Contacts => {
@@ -410,8 +411,6 @@ impl Reading<'_> {
             First::Older(m) => return self.older_calendar(m).await,
         };
         let mut ids: Vec<u32> = Vec::new();
-        // a phone without notes, or without a to-do list, may refuse those alone
-        let mut served = false;
         for kind in cal::Kind::ALL {
             let from = ids.len();
             loop {
@@ -423,7 +422,11 @@ impl Reading<'_> {
                             .await?
                     }
                 };
-                served |= m.msgid() != Some(fs::REFUSED);
+                // a phone without notes, or without a to-do list, refuses those alone; an older one refuses its events until
+                // it has started, and leaves the rest unanswered from then on
+                if kind == cal::Kind::Event && m.msgid() == Some(fs::REFUSED) {
+                    return Err(not_served("calendar"));
+                }
                 let more = cal::list_answer(&m.payload).unwrap_or_default();
                 // a phone that gives the same numbers again has no more
                 let new: Vec<u32> = more.into_iter().filter(|id| !ids.contains(id)).collect();
@@ -433,9 +436,6 @@ impl Reading<'_> {
                     break;
                 }
             }
-        }
-        if !served {
-            return Err(not_served("calendar"));
         }
         self.of(ids.len() as u64);
         let mut out = Calendar::default();
@@ -551,9 +551,10 @@ fn listed<T: PartialEq>(to: &mut Vec<T>, more: older::Listed<T>) -> bool {
     to.len() > had && to.len() < usize::from(more.held)
 }
 
-/// The phone refuses every request for its `what`, as the 1100, the 2300 and the 1600 do.
+/// The phone refuses its `what`: the 1600 its messages and, as the 1100 and the 2300, its calendar, always; any phone until
+/// it has started so far.
 fn not_served(what: &str) -> Error {
-    Error::NoAnswer(format!("the phone gives a PC no {what}"))
+    Error::NotServed(format!("the phone gives a PC no {what}"))
 }
 
 /// An answer that ends before what it must hold.

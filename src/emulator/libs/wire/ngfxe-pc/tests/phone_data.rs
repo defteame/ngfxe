@@ -24,7 +24,7 @@ use ngfxe_pc::fbus::personal::{List, PersonalRead};
 use ngfxe_pc::job::JobError;
 use ngfxe_pc::virtual_pc::line;
 use ngfxe_pc::{Job, Outcome, Pc, Transport, Update};
-use ngfxe_phonet::fs;
+use ngfxe_phonet::{cal, fs};
 use phone::{Phone, run_fbus};
 use updates::finished;
 
@@ -63,6 +63,8 @@ struct Store {
     no_sim: Option<u8>,
     /// It gives a PC its own contacts alone, and says how many calls there are.
     not_given: bool,
+    /// An older phone that has not started so far: it refuses its events and leaves the calendar's other lists unanswered.
+    older_starting: bool,
     /// Entries (memory, location) that get no answer.
     silent: Vec<(u8, u16)>,
     /// The files the phone was asked to sum.
@@ -91,6 +93,8 @@ impl Store {
     fn answer(&mut self, typ: u8, p: &[u8]) -> Option<Vec<(u8, Vec<u8>)>> {
         let a = match typ {
             0x13 | 0x14 if self.not_given => vec![1, 0, 0, fs::REFUSED, 1, p[3], 0, 0, 0, 0],
+            0x13 if self.older_starting && p[10] != cal::Kind::Event.code() => return None,
+            0x13 if self.older_starting => vec![1, 0, 0, fs::REFUSED, 1, p[3], 0, 0, 0, 0],
             0x03 => self.phonebook(p)?,
             0x14 => self.sms(p),
             0x13 => self.calendar(p),
@@ -585,7 +589,7 @@ fn calls_are_read_by_list() {
     assert_eq!((r.lost, r.found.calls), (5, Some(Vec::new())));
 }
 
-/// Messages and a calendar the phone gives to no PC are neither waited for nor taken for empty.
+/// Messages and a calendar the phone gives to no PC, or none yet, are neither waited for nor taken for empty.
 #[test]
 fn lists_a_phone_does_not_serve_end_the_read() {
     for list in [List::Messages, List::Calendar] {
@@ -595,9 +599,22 @@ fn lists_a_phone_does_not_serve_end_the_read() {
                 ..Store::default()
             };
             let (_, end, _) = run(Job::ReadPersonal { list, wait }, s);
-            assert!(matches!(end, Err(JobError::Fbus(_))), "{list:?}: {end:?}");
+            assert!(
+                matches!(end, Err(JobError::Fbus(ngfxe_pc::fbus::Error::NotServed(_)))),
+                "{list:?}: {end:?}"
+            );
         }
     }
+    let s = Store {
+        older_starting: true,
+        ..Store::default()
+    };
+    let list = List::Calendar;
+    let (_, end, _) = run(Job::ReadPersonal { list, wait: true }, s);
+    assert!(
+        matches!(end, Err(JobError::Fbus(ngfxe_pc::fbus::Error::NotServed(_)))),
+        "the other lists are not asked for: {end:?}"
+    );
 }
 
 /// An entry that gets no answer is asked for again, then passed over and counted; three in a row end the job.

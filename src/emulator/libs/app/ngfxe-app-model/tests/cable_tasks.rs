@@ -2,9 +2,9 @@
 
 //! What a person asks of a phone's cable besides installs (`ngfxe_app_model::content::tasks`) over a port that only
 //! counts: the lists asked for read one after another once the phone has answered; files deleted, and what became of
-//! each; a phone still starting asked again after a pause with no job held, and one that has not got to its SIM card; what
-//! is waited for, stopped and failed, in words; the PC module giving the cable to installs and tasks in turn, and what goes
-//! by infrared holding none of them up.
+//! each; a phone still starting asked again after a pause with no job held, and one that has not got to its SIM card or
+//! refuses the list as yet; what is waited for, stopped and failed, in words; the PC module giving the cable to installs
+//! and tasks in turn, and what goes by infrared holding none of them up.
 
 use std::time::Duration;
 
@@ -301,6 +301,48 @@ fn a_card_that_never_comes_is_said() {
     b.end(Ok(Outcome::CardNotReady));
     assert!(!b.r.busy());
     assert_eq!(b.states(), [(PersonalState::Stopped, None)]);
+}
+
+/// A list the phone refuses whole: asked for again while the phone starts, since it may not have got to it yet; from a
+/// phone that has long been up it is the answer, as from the 1600, which gives its messages to no PC.
+#[test]
+fn a_list_a_starting_phone_refuses_is_asked_for_again() {
+    let refuses = || Err(JobError::Fbus(fbus::Error::NotServed(String::from("no messages"))));
+    // when the phone answers, and the list asked for
+    let asked = |at: Duration| {
+        let mut b = Bench {
+            now: at,
+            card: true,
+            ..Bench::default()
+        };
+        b.r.read(&[Messages]);
+        b.pump();
+        b.end(up());
+        b.pump();
+        b.end(refuses());
+        b
+    };
+    let failed = || (PersonalState::Failed, Some(words::SILENT.to_owned()));
+    let mut b = asked(S);
+    assert_eq!(b.states(), [(PersonalState::Waiting, Some(words::STARTING.to_owned()))]);
+    assert!(b.pump().is_none() && b.r.busy(), "a pause");
+    b.now += 2 * S;
+    assert!(b.pump().is_some(), "asked again");
+    b.end(found());
+    assert_eq!(b.states(), [(PersonalState::Ready, None)]);
+    let mut b = asked(10 * S);
+    assert_eq!(b.states(), [failed()], "at once");
+    assert!(!b.r.busy());
+    // one that never gives it, asked as it starts
+    let mut b = asked(S);
+    while b.r.busy() {
+        if b.pump().is_some() {
+            b.end(refuses());
+        }
+        b.now += S;
+        assert!(b.now < 60 * S, "asked for ever");
+    }
+    assert_eq!(b.states(), [failed()]);
 }
 
 #[test]

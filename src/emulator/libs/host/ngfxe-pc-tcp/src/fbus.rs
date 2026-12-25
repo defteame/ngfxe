@@ -61,7 +61,7 @@ impl From<io::Error> for Error {
 impl From<ngfxe_pc::fbus::Error> for Error {
     fn from(e: ngfxe_pc::fbus::Error) -> Self {
         match e {
-            ngfxe_pc::fbus::Error::NoAnswer(s) => Error::NoAnswer(s),
+            ngfxe_pc::fbus::Error::NoAnswer(s) | ngfxe_pc::fbus::Error::NotServed(s) => Error::NoAnswer(s),
             ngfxe_pc::fbus::Error::Malformed(s) => Error::Malformed(s),
         }
     }

@@ -4,7 +4,8 @@
 //! data read, and files deleted, one job each, one after another, between the install queue's items and never inside one.
 //! The phone is asked first whether it is there (`Job::Present`), one short request at a time with the cable let go
 //! between them, so a phone that is still starting is not slowed by a PC that waits for it. A list the SIM card keeps a
-//! part of waits in the same way until the phone has got to the card, and what needs no card goes on meanwhile.
+//! part of waits in the same way until the phone has got to the card, and what needs no card goes on meanwhile. So does a
+//! list the phone refuses while it starts: it may not have got to it yet.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -14,7 +15,7 @@ use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::personal::List;
 use ngfxe_pc::job::{Job, JobError, Outcome};
 use ngfxe_pc::virtual_pc::RESTORED;
-use ngfxe_pc::{JobId, Transport, Update};
+use ngfxe_pc::{JobId, Transport, Update, fbus};
 
 use super::flow::PcPort;
 use crate::files::{self, FileHeld, FilesDeleted, FilesDeleting, LeftOut};
@@ -26,9 +27,17 @@ const START: Duration = Duration::from_secs(120);
 pub(super) const BETWEEN: Duration = Duration::from_secs(2);
 /// How long a phone that answers is given to get to its SIM card, of its own time: the phones take up to eight seconds.
 const CARD: Duration = Duration::from_secs(30);
+/// How long after its start a phone may refuse a list it gives later, of its own time: the phones answer from 0.3 s on, and
+/// refuse their messages and calendar until 1.8 s at the latest. One that refuses a list after this gives it to no PC.
+const YOUNG: Duration = Duration::from_secs(5);
 
 fn few(n: u64) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+/// Whether the phone refused the whole list.
+fn refused(result: &Result<Outcome, JobError>) -> bool {
+    matches!(result, Err(JobError::Fbus(fbus::Error::NotServed(_))))
 }
 
 /// How many of `files` one job deletes: an app has one of its own, so a person who stops never leaves half of it.
@@ -442,8 +451,8 @@ impl Tasks {
                     Some(Waiting {
                         task: Task::List(l),
                         card,
-                    }) if matches!(result, Ok(Outcome::CardNotReady)) => {
-                        self.card_waits(l, card.map_or(now, |(since, _)| since), now);
+                    }) if matches!(result, Ok(Outcome::CardNotReady)) || (now < YOUNG && refused(result)) => {
+                        self.waits_again(l, card.map_or(now, |(since, _)| since), now);
                     }
                     Some(Waiting {
                         task: Task::List(l), ..
@@ -468,9 +477,9 @@ impl Tasks {
         }
     }
 
-    /// The phone has not got to the SIM card, which `l` waits for since `since`: it is read after a pause, behind what needs
-    /// no card.
-    fn card_waits(&mut self, l: PersonalList, since: Duration, now: Duration) {
+    /// The phone has not got to the SIM card, or to `l` itself, which waits for it since `since`: it is read after a pause,
+    /// behind what needs no such wait.
+    fn waits_again(&mut self, l: PersonalList, since: Duration, now: Duration) {
         let Some(r) = self.row(l).filter(|r| r.state != PersonalState::Stopped) else {
             return;
         };

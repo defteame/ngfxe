@@ -638,6 +638,9 @@ it holds, so no reader of its own records in the flash is needed, and the SIM ca
   a table, a tag in the page, a line break in a card.
 - A phone answers for its own memory some two seconds after its start, and for its SIM card up to eight seconds later.
   A list the card keeps a part of waits until then, with the cable let go, for up to 30 seconds of the phone's time.
+- A phone may answer earlier still, from 0.3 seconds on, and refuse its messages and its calendar for a moment, until
+  1.8 seconds at the latest. A phone that never gives a PC a list answers the same, as the 1600 does for its messages.
+  So a list refused in the phone's first five seconds is asked for again, and one refused later is taken as never given.
 - A phone that asks for the card's PIN, has no card or cannot read it still gives its own entries. The page, the
   export's end and the README say which it is, and that the card's are missing.
 - The templates, the phone's and a person's, are one list after the conversations. Where all of them came with the
