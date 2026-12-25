@@ -199,6 +199,13 @@ describe("what installs on a phone", () => {
     expect(INSTALLABLE).toContain("skins");
     expect(INSTALLABLE).not.toMatch(/amr/i);
     expect(screen.getByRole("button", { name: "Install content…" })).toBeInTheDocument();
+    // a phone that installs Symbian apps says so
+    const { phone } = h.store.getState();
+    if (phone === null) throw new Error("no phone");
+    act(() => {
+      h.store.setState({ phone: { ...phone, face: { ...phone.face, symbian_apps: true } } });
+    });
+    expect(group).toHaveTextContent(/^Java and Symbian apps, music, video clips/);
     // a skin installs from Look and feel and the Skins page: not among the phone's content
     expect(screen.queryByRole("button", { name: "Install a skin…" })).toBeNull();
     // on the running phone's view the overlay says the rule, not the kinds: what the phone takes it says itself

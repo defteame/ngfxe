@@ -21,7 +21,7 @@ use ngfxe_catalogue::card::BoardCard;
 use ngfxe_catalogue::network::{PhoneNetwork, network_of};
 use ngfxe_catalogue::{FirmwareIdentity, Refusal, RefusalKind};
 use ngfxe_desc::ImageRole;
-use ngfxe_desc::content::{ContentCaps, Transport};
+use ngfxe_desc::content::{ContentCaps, ContentKind, Transport};
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 use ngfxe_fw_write::lay::{Content, Input as LayInput};
 
@@ -373,6 +373,8 @@ pub struct ImageMachine {
     pub send_ways: Vec<SendWay>,
     /// Its software sends files to a computer that is there for it (`ContentCaps::sends`).
     pub sends: bool,
+    /// Its software installs Symbian apps (`ContentCaps::takes`).
+    pub symbian_apps: bool,
     /// Its own files can be read from its flash (*Phone content*): a build whose content facts the catalogue lists and
     /// whose stores are read.
     pub files: bool,
@@ -481,6 +483,10 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         browser_home: r.build.and_then(|b| b.content).and_then(|c| c.browser_home.value()),
         send_ways: r.build.and_then(|b| b.content).map(send_ways).unwrap_or_default(),
         sends: r.build.and_then(|b| b.content).is_some_and(|c| !c.sends.is_empty()),
+        symbian_apps: r
+            .build
+            .and_then(|b| b.content)
+            .is_some_and(|c| c.takes(ContentKind::SymbianApp)),
         files: r.build.and_then(|b| b.content).is_some(),
         card_slot: false,
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
@@ -578,6 +584,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.broadcast_topic_first = res.broadcast_topic_first;
     machine.face.send_ways.clone_from(&res.send_ways);
     machine.face.sends = res.sends;
+    machine.face.symbian_apps = res.symbian_apps;
     machine.face.files = res.files;
     machine.face.card_slot = res.card_slot;
     machine.face.card_menu = res.card_menu.map(str::to_owned);

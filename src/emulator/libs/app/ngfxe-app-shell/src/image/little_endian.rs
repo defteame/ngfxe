@@ -10,6 +10,7 @@
 //! without it compile as they did.
 
 use ngfxe_catalogue::FirmwareIdentity;
+use ngfxe_desc::content::ContentKind;
 use ngfxe_fw_mcu::ident::IdentError;
 use ngfxe_fw_mcu::tiku::header;
 
@@ -82,6 +83,7 @@ fn resolved(
         browser_home: content.and_then(|c| c.browser_home.value()),
         send_ways: content.map(send_ways).unwrap_or_default(),
         sends: content.is_some_and(|c| !c.sends.is_empty()),
+        symbian_apps: content.is_some_and(|c| c.takes(ContentKind::SymbianApp)),
         files: content.is_some(),
         // every board of the family has the slot (`ngfxe-products-tiku`'s `rh12::MMC`)
         card_slot: true,

@@ -14,6 +14,7 @@ use ngfxe_bytes::{IoError, ReadAt};
 use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_catalogue::media::FlashDie;
 use ngfxe_desc::Board;
+use ngfxe_desc::content::ContentKind;
 use ngfxe_fw_facade::wd2::{drive, identity, is_dump, rom_layout};
 use ngfxe_fw_mcu::entry::decode_branch;
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
@@ -188,6 +189,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
         browser_home: content.and_then(|c| c.browser_home.value()),
         send_ways: content.map(send_ways).unwrap_or_default(),
         sends: content.is_some_and(|c| !c.sends.is_empty()),
+        symbian_apps: content.is_some_and(|c| c.takes(ContentKind::SymbianApp)),
         // the drive in its flash and its memory card, whatever a build's links take
         files: true,
         // every board of the family has the slot (each product's `MMC` in `ngfxe-products-wd2`)

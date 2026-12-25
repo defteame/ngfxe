@@ -47,7 +47,7 @@ import { SEND as SEND_SETTINGS, settingsOffered } from "../../../model/options/i
 import { contentNotYet } from "../../../model/library/models";
 import { addsByCard, hostCan, runningEarly, runningFiles, runningInstalls } from "../../../store/can";
 import { useApp, useAppStore, useCan, useCore } from "../../../store/context";
-import { CONTENT_INSTALLABLE } from "../../../store/content";
+import { contentInstallable } from "../../../store/content";
 import { type PhoneSession } from "../../../store/store";
 import { hasMail, MAIL_IN, MAIL_NONE, mailSentWords } from "../../../model/messages/mail";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
@@ -352,7 +352,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
                   </ActionButton>
                 </Rows>
                 <p className="text-note text-muted-foreground" data-installable="">
-                  {CONTENT_INSTALLABLE}. Drop them on the page or choose them here.
+                  {contentInstallable(phone.face)}. Drop them on the page or choose them here.
                 </p>
               </>
             ) : null}

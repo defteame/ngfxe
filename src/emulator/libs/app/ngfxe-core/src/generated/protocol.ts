@@ -2320,6 +2320,10 @@ send_ways?: Array<SendWay>,
  */
 sends?: boolean,
 /**
+ * It installs Symbian apps (its build's content caps): said among what goes onto it.
+ */
+symbian_apps?: boolean,
+/**
  * Its own files can be read from its flash (*Phone content*, *Export all content…*).
  */
 files?: boolean,

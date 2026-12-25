@@ -16,7 +16,7 @@
 import type { StoreApi } from "zustand/vanilla";
 
 import type { SendWay } from "@ngfxe/core";
-import type { Core, ImportFile, ItemView, PhoneFolder, Via } from "../core/types";
+import type { Core, Face, ImportFile, ItemView, PhoneFolder, Via } from "../core/types";
 import { NO_CARD_TITLE } from "../model/files/words";
 import type { DragGuess } from "../model/input/dropRoute";
 import { addsByCard, cardIn, installsByCard, runningEarly, runningInstalls } from "./can";
@@ -87,6 +87,9 @@ export const INSTALLABLE =
  *  skins (a skin is imported on the Skins page, from the configuration's Look, or by dropping its file). */
 export const CONTENT_INSTALLABLE =
   "Java apps, music, video clips, ringtones, recordings, pictures, business cards and calendar entries";
+/** The same words for one phone: Symbian apps too where it installs them. */
+export const contentInstallable = (face: Pick<Face, "symbian_apps">): string =>
+  face.symbian_apps === true ? CONTENT_INSTALLABLE.replace("Java apps", "Java and Symbian apps") : CONTENT_INSTALLABLE;
 /** What a drop on a running phone's view does, said in the overlay. */
 export const ON_THE_PHONE = "Each file goes where the phone keeps it; what it doesn't take is turned down, with why";
 /** What a drop into a folder of Phone content does. */
