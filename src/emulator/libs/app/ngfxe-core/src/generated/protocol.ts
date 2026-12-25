@@ -2311,6 +2311,17 @@ card_slot?: boolean,
  */
 card_menu?: string,
 /**
+ * Where the phone's menus turn the reception of cell broadcasts on and choose their topics, in the menus' words
+ * (`Messages › Info messages`, the catalogue's fact for the model): a phone with it is offered them. Omitted where
+ * it is not known.
+ */
+broadcast_menu?: string,
+/**
+ * The phone shows a broadcast only if that came on the air after its topic was turned on there (the catalogue's
+ * fact for the model). Omitted where one on the air before is shown too, or it is not known.
+ */
+broadcast_topic_first?: boolean,
+/**
  * It has a buzzer, whose sound a person may choose (its options' `buzzer`,
  * [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
  */
@@ -4686,6 +4697,14 @@ opens: boolean,
 url: string,
 /**
  * The text (empty: the phone shows the address).
+ */
+text: string, } | { "cmd": "broadcast",
+/**
+ * The topic's number, 0 to 999 (`ngfxe_emu_proto::broadcast::broadcast`).
+ */
+topic: number,
+/**
+ * The text.
  */
 text: string, } | { "cmd": "call",
 /**
@@ -8692,6 +8711,11 @@ export const SMS_NAME_MAX = 11;
 
 /** The most bytes of UTF-8 a service message's address and text take together (`ngfxe_net_vocab::push`). */
 export const SERVICE_MAX = 480;
+
+/** A cell broadcast (`ngfxe_net_vocab::broadcast`): the highest topic, the most pages a text goes in, and the places in a page, in the network's alphabet and in UCS-2. */
+export const BROADCAST_TOPIC_MAX = 999;
+export const BROADCAST_PAGES_MAX = 15;
+export const BROADCAST_ROOM = { gsm7: 93, ucs2: 41 } as const;
 
 /** The speech codecs the network can assign a call, by their names in `PhoneOptions.codec` (`--net codec=`'s; `SpeechCodec::ALL`): the first is the default, which an empty `codec` means too. */
 export const SPEECH_CODECS = ["fr", "efr", "amr12.2", "amr10.2", "amr7.95", "amr7.4", "amr6.7", "amr5.9", "amr5.15", "amr4.75"] as const;

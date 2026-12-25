@@ -717,6 +717,10 @@ impl PhoneCommand {
                 url: f.string("url")?,
                 text: f.string("text")?,
             },
+            "broadcast" => PhoneCommand::Broadcast {
+                topic: f.uint("topic")?,
+                text: f.string("text")?,
+            },
             "call" => PhoneCommand::Call {
                 from: f.string("from")?,
             },

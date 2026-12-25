@@ -742,6 +742,7 @@ impl<E: Opens> Phone<E> {
         ngfxe_app_model::sms::Asked {
             cell: self.s.options().net.cell.on,
             push: self.s.options().net.cell.push,
+            broadcast: self.s.options().net.cell.broadcast,
             registered: self.s.status().network.registered,
             calls: u8::try_from(self.calls().len()).unwrap_or(u8::MAX),
             second: self.s.options().net.cell.services,
@@ -876,6 +877,14 @@ impl<E: Opens> Phone<E> {
                 let (send, notice) = ngfxe_app_model::sms::service_in(&self.asked(), &url, &text);
                 if send {
                     self.s.command(Command::ServiceIn { opens, url, text });
+                }
+                Self::notice(h, notice);
+            }
+            PhoneCmd::Broadcast { topic, text } => {
+                let (send, notice) = ngfxe_app_model::sms::broadcast_in(&self.asked(), topic, &text);
+                if send {
+                    let language = String::new();
+                    self.s.command(Command::BroadcastIn { topic, language, text });
                 }
                 Self::notice(h, notice);
             }

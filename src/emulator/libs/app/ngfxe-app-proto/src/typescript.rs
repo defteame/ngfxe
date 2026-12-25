@@ -406,6 +406,18 @@ pub fn protocol_ts() -> String {
          */\nexport const SERVICE_MAX = {};\n",
         ngfxe_emu_proto::push::SERVICE_MAX
     ));
+    {
+        use ngfxe_emu_proto::broadcast::{PAGES_MAX, TOPIC_MAX, page_room};
+        use ngfxe_emu_proto::sms::Alphabet;
+        out.push_str(&format!(
+            "\n/** A cell broadcast (`ngfxe_net_vocab::broadcast`): the highest topic, the most pages a text goes in, and \
+             the places in a page, in the network's alphabet and in UCS-2. */\nexport const BROADCAST_TOPIC_MAX = \
+             {TOPIC_MAX};\nexport const BROADCAST_PAGES_MAX = {PAGES_MAX};\nexport const BROADCAST_ROOM = {{ gsm7: {}, \
+             ucs2: {} }} as const;\n",
+            page_room(Alphabet::Gsm7, ""),
+            page_room(Alphabet::Ucs2, ""),
+        ));
+    }
     // the default first, then the rest in their order
     let codecs: Vec<String> = std::iter::once(SpeechCodec::default())
         .chain(SpeechCodec::ALL.into_iter().filter(|c| *c != SpeechCodec::default()))
@@ -715,12 +727,24 @@ struct ServiceCase {
     why: Option<&'static str>,
 }
 
+/// A broadcast's topic and text (what it repeats, and how often), the pages it goes in, and why the network doesn't take
+/// it: `topic`, `blank`, `long`, or nothing.
+#[derive(Serialize)]
+struct BroadcastCase {
+    topic: u16,
+    of: &'static str,
+    times: usize,
+    pages: usize,
+    why: Option<&'static str>,
+}
+
 #[derive(Serialize)]
 struct SmsCases {
     note: &'static str,
     cases: Vec<SmsCase>,
     senders: Vec<SenderCase>,
     services: Vec<ServiceCase>,
+    broadcasts: Vec<BroadcastCase>,
 }
 
 /// The file [`SMS_CASES`] names.
@@ -729,6 +753,7 @@ struct SmsCases {
 /// Never: the cases are plain data.
 #[must_use]
 pub fn sms_cases() -> String {
+    use ngfxe_emu_proto::broadcast::{NoBroadcast, broadcast, pages};
     use ngfxe_emu_proto::push::{NoService, SERVICE_MAX, service};
     let case = |name, of: &'static str, times, then: &'static str| {
         let text = format!("{}{then}", of.repeat(times));
@@ -742,7 +767,7 @@ pub fn sms_cases() -> String {
     };
     let cases = SmsCases {
         note: "cargo xtask gen ts: texts and the short messages each takes; senders and what each is; service messages \
-               and why one is none",
+               and broadcasts, and why one is none",
         cases: vec![
             case("nothing", "", 0, ""),
             case("a full message", "a", 160, ""),
@@ -828,6 +853,37 @@ pub fn sms_cases() -> String {
                 NoService::Address => "address",
                 NoService::Long => "long",
             }),
+        })
+        .collect(),
+        broadcasts: [
+            (50, "Area 1", 1),
+            (0, "x", 1),
+            (999, "x", 93),
+            (1000, "x", 1),
+            (40, "x", 94),
+            (40, "", 0),
+            (40, " ", 3),
+            (40, "x", 1395),
+            (40, "x", 1396),
+            (40, "€", 47),
+            (40, "ї", 41),
+            (40, "ї", 42),
+            (40, "ї", 616),
+        ]
+        .into_iter()
+        .map(|(topic, of, times)| {
+            let text = of.repeat(times);
+            BroadcastCase {
+                topic,
+                of,
+                times,
+                pages: pages("", &text).count(),
+                why: broadcast(topic, "", &text).err().map(|no| match no {
+                    NoBroadcast::Topic => "topic",
+                    NoBroadcast::Blank | NoBroadcast::Language => "blank",
+                    NoBroadcast::Long => "long",
+                }),
+            }
         })
         .collect(),
     };

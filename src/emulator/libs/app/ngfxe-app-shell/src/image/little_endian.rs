@@ -85,6 +85,8 @@ fn resolved(
         // every board of the family has the slot (`ngfxe-products-tiku`'s `rh12::MMC`)
         card_slot: true,
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
+        broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
+        broadcast_topic_first: r.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
     })
 }
 

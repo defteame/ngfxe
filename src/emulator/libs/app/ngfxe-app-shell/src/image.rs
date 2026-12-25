@@ -378,6 +378,10 @@ pub struct ImageMachine {
     /// The way its menus reach the files of its memory card: its product's fact (`Abilities::card_menu`); `None` where
     /// it is not known, or the image names no product.
     pub card_menu: Option<&'static str>,
+    /// Where its menus take cell broadcasts: its product's fact too (`Abilities::broadcast_menu`).
+    pub broadcast_menu: Option<&'static str>,
+    /// It shows only what came on the air after a topic was turned on there (`Abilities::broadcast_topic_first`).
+    pub broadcast_topic_first: bool,
 }
 
 /// The ways a build's content caps take content by, the cable first, each with the person's steps on the phone first
@@ -476,6 +480,8 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         files: r.build.and_then(|b| b.content).is_some(),
         card_slot: false,
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
+        broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
+        broadcast_topic_first: r.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
     })
 }
 
@@ -564,6 +570,8 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     let mut machine = machine_info(&res.card, config, ident, &name);
     known_accessories(&mut machine.face, &res.identified);
     machine.face.browser_home = res.browser_home.map(str::to_owned);
+    machine.face.broadcast_menu = res.broadcast_menu.map(str::to_owned);
+    machine.face.broadcast_topic_first = res.broadcast_topic_first;
     machine.face.send_ways.clone_from(&res.send_ways);
     machine.face.files = res.files;
     machine.face.card_slot = res.card_slot;

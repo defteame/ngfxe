@@ -1,5 +1,5 @@
 {
-  "note": "cargo xtask gen ts: texts and the short messages each takes; senders and what each is; service messages and why one is none",
+  "note": "cargo xtask gen ts: texts and the short messages each takes; senders and what each is; service messages and broadcasts, and why one is none",
   "cases": [
     {
       "name": "nothing",
@@ -350,6 +350,99 @@
       "url": "http://a/",
       "of": "ї",
       "times": 236,
+      "why": "long"
+    }
+  ],
+  "broadcasts": [
+    {
+      "topic": 50,
+      "of": "Area 1",
+      "times": 1,
+      "pages": 1,
+      "why": null
+    },
+    {
+      "topic": 0,
+      "of": "x",
+      "times": 1,
+      "pages": 1,
+      "why": null
+    },
+    {
+      "topic": 999,
+      "of": "x",
+      "times": 93,
+      "pages": 1,
+      "why": null
+    },
+    {
+      "topic": 1000,
+      "of": "x",
+      "times": 1,
+      "pages": 1,
+      "why": "topic"
+    },
+    {
+      "topic": 40,
+      "of": "x",
+      "times": 94,
+      "pages": 2,
+      "why": null
+    },
+    {
+      "topic": 40,
+      "of": "",
+      "times": 0,
+      "pages": 1,
+      "why": "blank"
+    },
+    {
+      "topic": 40,
+      "of": " ",
+      "times": 3,
+      "pages": 1,
+      "why": "blank"
+    },
+    {
+      "topic": 40,
+      "of": "x",
+      "times": 1395,
+      "pages": 15,
+      "why": null
+    },
+    {
+      "topic": 40,
+      "of": "x",
+      "times": 1396,
+      "pages": 16,
+      "why": "long"
+    },
+    {
+      "topic": 40,
+      "of": "€",
+      "times": 47,
+      "pages": 2,
+      "why": null
+    },
+    {
+      "topic": 40,
+      "of": "ї",
+      "times": 41,
+      "pages": 1,
+      "why": null
+    },
+    {
+      "topic": 40,
+      "of": "ї",
+      "times": 42,
+      "pages": 2,
+      "why": null
+    },
+    {
+      "topic": 40,
+      "of": "ї",
+      "times": 616,
+      "pages": 16,
       "why": "long"
     }
   ]

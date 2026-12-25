@@ -507,6 +507,7 @@ function face(
     skins: skin === null ? [] : [skin],
     connectors: connectorsOf(names),
     browser_home: "Services › Home",
+    broadcast_menu: "Messages › Info messages",
     lights: lights === undefined ? PLAIN_LIGHTS : DEMO_LIGHTS,
     send_ways: DEMO_WAYS,
     // a board with keys of its own has files no reader knows
@@ -2857,6 +2858,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           break;
         case "service":
           notice(`Service message with ${c.url} on its way (the demo machine shows nothing of it)`);
+          break;
+        case "broadcast":
+          notice(`Cell broadcast on topic ${String(c.topic)} on its way (the demo machine shows nothing of it)`);
           break;
         case "mms_in":
           notice(

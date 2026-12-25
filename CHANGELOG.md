@@ -45,6 +45,8 @@ ngfxe builds its flash image from Nokia's package.
   *+15550123 hangs up*.
 - *Incoming text message…* also sends a service message: a page's address with a text, which the phone shows and whose
   page it opens when asked, or a page it opens by itself if its settings allow it.
+- *Incoming text message…* also sends a cell broadcast: a text on a topic for every phone in the cell. The phone shows it
+  once its own menu has the topic turned on.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.

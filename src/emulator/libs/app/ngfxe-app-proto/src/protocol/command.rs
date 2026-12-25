@@ -101,6 +101,13 @@ pub enum PhoneCommand {
         /// The text (empty: the phone shows the address).
         text: String,
     },
+    /// The cell broadcasts a text on a topic, to every phone in it.
+    Broadcast {
+        /// The topic's number, 0 to 999 (`ngfxe_emu_proto::broadcast::broadcast`).
+        topic: u16,
+        /// The text.
+        text: String,
+    },
     /// A call for the phone.
     Call {
         /// The caller's number.
@@ -296,6 +303,10 @@ impl PhoneCommand {
             PhoneCommand::Service { opens, url, text } => PhoneCmd::Service {
                 opens: *opens,
                 url: url.clone(),
+                text: text.clone(),
+            },
+            PhoneCommand::Broadcast { topic, text } => PhoneCmd::Broadcast {
+                topic: *topic,
                 text: text.clone(),
             },
             PhoneCommand::Call { from } => PhoneCmd::Call { from: from.clone() },

@@ -1,9 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
-// How many short messages a text to the phone takes, who it may come from, and what a service message holds. The twin of
-// the network's rules (`ngfxe_net_vocab::sms` and `push`, which say them), its tables and numbers the Rust's own (`./generated/protocol.ts`), held to
-// them by the cases the Rust writes (`./generated/sms-cases.json`, `cargo xtask gen ts`).
+// How many short messages a text to the phone takes, who it may come from, and what a service message and a cell
+// broadcast hold. The twin of the network's rules (`ngfxe_net_vocab::sms`, `push` and `broadcast`, which say them), its
+// tables and numbers the Rust's own (`./generated/protocol.ts`), held to them by the cases the Rust writes
+// (`./generated/sms-cases.json`, `cargo xtask gen ts`).
 
-import { SERVICE_MAX, SMS_GSM7, SMS_GSM7_MORE, SMS_NAME_MAX, SMS_NUMBER_MAX, SMS_ROOM } from "./generated/protocol.ts";
+import {
+  BROADCAST_PAGES_MAX,
+  BROADCAST_ROOM,
+  BROADCAST_TOPIC_MAX,
+  SERVICE_MAX,
+  SMS_GSM7,
+  SMS_GSM7_MORE,
+  SMS_NAME_MAX,
+  SMS_NUMBER_MAX,
+  SMS_ROOM,
+} from "./generated/protocol.ts";
 
 /** `c` as it is sent: a control character goes as `?`, but for a new line and a new page. */
 function sent(c: string): string {
@@ -18,24 +29,33 @@ function places(c: string): 1 | 2 | null {
   return SMS_GSM7_MORE.includes(c) ? 2 : null;
 }
 
-/** How many messages `text` goes in: one where it fits, else parts filled one after the other, no character cut in two. */
-export function smsCount(text: string): number {
+/** The places each character of `text` takes, in the network's alphabet where it has them all (`gsm7`), else in UCS-2. */
+function takesOf(text: string): { alphabet: "gsm7" | "ucs2"; takes: number[] } {
   const chars = Array.from(text, sent);
   const plain = chars.map(places);
   const seven = !plain.includes(null);
-  const takes = chars.map((c, i) => (seven ? (plain[i] ?? 1) : c.length));
-  const [alone, part] = seven ? SMS_ROOM.gsm7 : SMS_ROOM.ucs2;
-  if (takes.reduce((n, t) => n + t, 0) <= alone) return 1;
-  let messages = 1;
+  return { alphabet: seven ? "gsm7" : "ucs2", takes: chars.map((c, i) => (seven ? (plain[i] ?? 1) : c.length)) };
+}
+
+/** The parts of `room` places that characters of `takes` fill, one after the other, no character cut in two. */
+function filled(takes: readonly number[], room: number): number {
+  let parts = 1;
   let used = 0;
   for (const t of takes) {
-    if (used + t > part) {
-      messages += 1;
+    if (used + t > room) {
+      parts += 1;
       used = 0;
     }
     used += t;
   }
-  return messages;
+  return parts;
+}
+
+/** How many messages `text` goes in: one where it fits, else parts filled one after the other, no character cut in two. */
+export function smsCount(text: string): number {
+  const { alphabet, takes } = takesOf(text);
+  const [alone, part] = SMS_ROOM[alphabet];
+  return takes.reduce((n, t) => n + t, 0) <= alone ? 1 : filled(takes, part);
 }
 
 /** Whether a name can hold `c`: a character of the network's alphabet's first table, a place of its own, and no control
@@ -73,4 +93,13 @@ export function smsSender(from: string): "number" | "name" | null {
 export function noService(url: string, text: string): "address" | "long" | null {
   if (!/^https?:\/\/[A-Za-z0-9][!-~]*$/.test(url)) return "address";
   return new TextEncoder().encode(url + text).length > SERVICE_MAX ? "long" : null;
+}
+
+/** Why the network doesn't broadcast `text` on `topic`: `topic` (not a whole number from 0 to `BROADCAST_TOPIC_MAX`),
+ *  `blank` (no text, or spaces alone), or `long` (more than `BROADCAST_PAGES_MAX` pages); null where it does. */
+export function noBroadcast(topic: number, text: string): "topic" | "blank" | "long" | null {
+  if (!Number.isInteger(topic) || topic < 0 || topic > BROADCAST_TOPIC_MAX) return "topic";
+  if (text.trim() === "") return "blank";
+  const { alphabet, takes } = takesOf(text);
+  return filled(takes, BROADCAST_ROOM[alphabet]) > BROADCAST_PAGES_MAX ? "long" : null;
 }

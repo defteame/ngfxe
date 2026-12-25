@@ -585,8 +585,9 @@ impl PhoneOptions {
             }
             // the operator's push-to-talk service
             o.net.cell.poc = self.poc;
-            // the operator's push server: Incoming text message… sends its service messages
+            // the operator's push server and the cell's broadcasts: Incoming text message… sends both
             o.net.cell.push = true;
+            o.net.cell.broadcast = true;
             // the direct connections: with the internet beyond the operator only
             o.net.cell.relay = self.relay && self.internet_host;
         }
@@ -945,6 +946,7 @@ mod tests {
         assert_eq!(own.net.cell.internet, Internet::Operator);
         assert!(own.net.cell.poc, "the operator's push-to-talk service with it");
         assert!(own.net.cell.push, "and its push server");
+        assert!(own.net.cell.broadcast, "and its cell's broadcasts");
         assert!(
             !own.net.cell.relay,
             "direct connections only with the internet beyond the operator"
@@ -1197,7 +1199,7 @@ mod tests {
         (cell.gprs, cell.services) = (true, true);
         cell.internet = ngfxe_emu_proto::options::Internet::Host;
         cell.content = ngfxe_emu_proto::options::Content::Served;
-        (cell.poc, cell.relay, cell.push) = (true, true, true);
+        (cell.poc, cell.broadcast, cell.relay, cell.push) = (true, true, true, true);
         assert_eq!(none, base, "the defaults but the network's say nothing new");
         let bad = PhoneOptions {
             codec: "gsm".into(),

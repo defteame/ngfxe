@@ -370,6 +370,10 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             url: "http://wap.operator/".into(),
             text: "News \"today\"".into(),
         },
+        PhoneCommand::Broadcast {
+            topic: 40,
+            text: "Roads \"closed\"".into(),
+        },
         PhoneCommand::Call { from: "+200".into() },
         PhoneCommand::Hangup { from: String::new() },
         PhoneCommand::Hangup { from: "+200".into() },
@@ -455,6 +459,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::Plug { .. }
             | PhoneCommand::Sms { .. }
             | PhoneCommand::Service { .. }
+            | PhoneCommand::Broadcast { .. }
             | PhoneCommand::Call { .. }
             | PhoneCommand::Hangup { .. }
             | PhoneCommand::Settings { .. }

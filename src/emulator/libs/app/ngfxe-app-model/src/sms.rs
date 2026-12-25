@@ -2,10 +2,12 @@
 
 //! The network's text messages and calls as the apps report them: what *Incoming text message…* and *Incoming call…*
 //! send and answer. The network takes a text from a number or a name, in at most [`PARTS_MAX`] messages, a service
-//! message with a page's address ([`ngfxe_emu_proto::push`]), and a call from a number ([`ngfxe_emu_proto::sms`]). The page checks the same before it sends (`@ngfxe/core`'s `sms.ts`, the
-//! twin of the rules); the core checks again for anything else that asks, so it never says a text is on its way that the
-//! network will not take.
+//! message with a page's address ([`ngfxe_emu_proto::push`]), a broadcast on a topic
+//! ([`ngfxe_emu_proto::broadcast`]), and a call from a number ([`ngfxe_emu_proto::sms`]). The page checks the same
+//! before it sends (`@ngfxe/core`'s `sms.ts`, the twin of the rules); the core checks again for anything else that
+//! asks, so it never says a text is on its way that the network will not take.
 
+use ngfxe_emu_proto::broadcast::{NoBroadcast, TOPIC_MAX, broadcast};
 use ngfxe_emu_proto::push::{NoService, SERVICE_MAX, service};
 use ngfxe_emu_proto::sms::{NAME_MAX, NoSender, PARTS_MAX, Sender, parts, sender, sender_of};
 
@@ -24,6 +26,8 @@ pub struct Asked {
     pub cell: bool,
     /// … with the operator's push server, which every operator network the app emulates has.
     pub push: bool,
+    /// … with cell broadcast, which every cell the app emulates has.
+    pub broadcast: bool,
     /// The phone is registered with the network now.
     pub registered: bool,
     /// The calls the phone has now.
@@ -98,6 +102,25 @@ pub fn service_in(a: &Asked, url: &str, text: &str) -> (bool, Notice) {
     }
 }
 
+/// Whether the cell broadcasts `text` on `topic`, and what the command answers. A phone shows it if its own menu has
+/// the topic on; one on the air before that some phones never show, though the cell sends it again and again.
+#[must_use]
+pub fn broadcast_in(a: &Asked, topic: u16, text: &str) -> (bool, Notice) {
+    if !a.cell || !a.broadcast {
+        return (false, Notice::error(NO_NETWORK_TEXT));
+    }
+    let not = |why: String| (false, Notice::error(format!("Not sent: {why}")));
+    match broadcast(topic, "", text) {
+        Ok(()) => (
+            true,
+            Notice::info(format!("Cell broadcast on topic {topic} on its way{}", once(a))),
+        ),
+        Err(NoBroadcast::Topic) => not(format!("a topic is a number from 0 to {TOPIC_MAX}")),
+        Err(NoBroadcast::Blank | NoBroadcast::Language) => not(String::from("the broadcast has no text")),
+        Err(NoBroadcast::Long) => not(String::from("the text is too long for a cell broadcast")),
+    }
+}
+
 /// Whether a call from `from` goes to the network, and what the command answers.
 #[must_use]
 pub fn call_in(a: &Asked, from: &str) -> (bool, Notice) {
@@ -135,6 +158,7 @@ mod tests {
     const ON: Asked = Asked {
         cell: true,
         push: true,
+        broadcast: true,
         registered: true,
         calls: 0,
         second: false,
@@ -203,6 +227,22 @@ mod tests {
                 said(service_in(&off, "http://a/", "")),
                 (false, String::from(NO_NETWORK_TEXT))
             );
+        }
+    }
+
+    #[test]
+    fn a_broadcast_has_a_topic_and_a_text() {
+        assert_eq!(
+            said(broadcast_in(&ON, 40, "Roads are closed today")),
+            (true, String::from("Cell broadcast on topic 40 on its way"))
+        );
+        let (sent, words) = said(broadcast_in(&ON, 1000, "x"));
+        assert!(!sent && words.ends_with("a number from 0 to 999"), "{words}");
+        assert!(!broadcast_in(&ON, 40, " ").0);
+        let (sent, words) = said(broadcast_in(&ON, 40, &"x".repeat(1396)));
+        assert!(!sent && words.ends_with("too long for a cell broadcast"), "{words}");
+        for a in [Asked { cell: false, ..ON }, Asked { broadcast: false, ..ON }] {
+            assert_eq!(said(broadcast_in(&a, 40, "x")), (false, String::from(NO_NETWORK_TEXT)));
         }
     }
 

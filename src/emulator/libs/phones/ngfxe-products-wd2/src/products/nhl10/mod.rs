@@ -293,6 +293,15 @@ pub static PRODUCT: Product = Product {
             "Menu › Tools › File mngr., then press right to reach the memory card",
             "survey:wd2-6600: 5.53.0's menus walked with a card of files in its slot [C:run]",
         ),
+        broadcast_menu: Fact::c(
+            "Messaging › Options › Cell broadcast",
+            "survey:runs: V 5.53.0's factory die: Menu, Messaging, Options, Cell broadcast lists the topics; its \
+             Options have Subscribe, Topic and Settings, where Reception is off at first [C:run]",
+        ),
+        broadcast_topic_first: Fact::c(
+            true,
+            "survey:runs: V 5.53.0's factory die never shows one sent before its topic was on [C:run]",
+        ),
     },
     legality: &[],
 };

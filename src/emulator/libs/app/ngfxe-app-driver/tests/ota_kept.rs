@@ -100,6 +100,7 @@ fn launch(path: &str, bytes: &[u8], dir: &str, ota: Vec<KeptSuite>, internet: bo
     options.net.cell.internet = if internet { Internet::Operator } else { Internet::Off };
     let face = Face {
         browser_home: Some(String::from("Services › Home")),
+        broadcast_menu: None,
         ..Face::default()
     };
     Box::new(Launch {

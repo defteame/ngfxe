@@ -237,6 +237,10 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
   text. The phone shows it, and opens the page when you ask it to. With *Open the page* it has no text, and the phone
   opens the page by itself if its settings allow it: the 6230 does once *Message filter* is off (in *Web*, *Settings*,
   *Service inbox settings*). Some phones show it like any other, and some show nothing.
+- The same window sends a cell broadcast, a text on a topic from 0 to 999 that the network repeats to every phone it
+  reaches. The phone shows it once cell broadcast is on in its messages menu (some phones call it *Info messages* or
+  *Info service*) and the topic is among those it reads. The 1100, 2300, 6600 and 7610 show only what you send after
+  that. Topic 50 carries the area's name.
 
 Browsing and multimedia messages need the operator's settings. The network sends them to a new phone once, about 15
 seconds after it first registers. Save them when the phone shows them. If the phone is switched off before they arrive,

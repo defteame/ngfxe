@@ -444,6 +444,14 @@ pub static PRODUCT: Product = Product {
         html: Fact::c(false, TASKS),
         files: Fact::c(false, TASKS),
         card_menu: Fact::Unknown("no slot for a memory card"),
+        broadcast_menu: Fact::c(
+            "Messages › Message settings › Info service",
+            "survey:runs: 07.02's factory die: Menu, Messages, Message settings, Info service [C:run]",
+        ),
+        broadcast_topic_first: Fact::c(
+            false,
+            "survey:runs: 07.02's factory die shows one sent before its topic was on too [C:run]",
+        ),
     },
     legality: &[],
 };

@@ -192,6 +192,8 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
         // every board of the family has the slot (each product's `MMC` in `ngfxe-products-wd2`)
         card_slot: true,
         card_menu: res.product.and_then(|p| p.abilities.card_menu.value()),
+        broadcast_menu: res.product.and_then(|p| p.abilities.broadcast_menu.value()),
+        broadcast_topic_first: res.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
     })
 }
 
@@ -272,6 +274,12 @@ mod tests {
                 assert!(m.card_slot, "{}", board.id);
                 assert_eq!(m.card_menu, product.abilities.card_menu.value(), "{}", board.id);
                 assert!(m.card_menu.is_some(), "{}: the way to its card's files", board.id);
+                assert_eq!(
+                    m.broadcast_menu,
+                    product.abilities.broadcast_menu.value(),
+                    "{}",
+                    board.id
+                );
                 let short = &die[..len - 0x1000];
                 match image_machine("short.nor", short) {
                     Some(Err(ResolveError::Other(why))) => assert!(why.starts_with("is "), "{why}"),

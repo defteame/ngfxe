@@ -276,6 +276,17 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub card_menu: Option<String>,
+    /// Where the phone's menus turn the reception of cell broadcasts on and choose their topics, in the menus' words
+    /// (`Messages › Info messages`, the catalogue's fact for the model): a phone with it is offered them. Omitted where
+    /// it is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub broadcast_menu: Option<String>,
+    /// The phone shows a broadcast only if that came on the air after its topic was turned on there (the catalogue's
+    /// fact for the model). Omitted where one on the air before is shown too, or it is not known.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub broadcast_topic_first: bool,
     /// It has a buzzer, whose sound a person may choose (its options' `buzzer`,
     /// [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]

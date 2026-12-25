@@ -487,6 +487,12 @@ pub struct Abilities {
     /// that turns to the card where one does, said whole (`Menu › Tools › File mngr., then press right to reach the
     /// memory card`): where a person opens a file an app put on the card, an app to install among them.
     pub card_menu: Fact<&'static str>,
+    /// Where its menus turn the reception of cell broadcasts on and choose their topics, in the menus' words with
+    /// ` › ` between them (`Messages › Info messages`). Every phone has the reception off at first.
+    pub broadcast_menu: Fact<&'static str>,
+    /// It shows a broadcast only if that came on the air after its topic was turned on there: one on the air before, the
+    /// phone has for an old one, however often the cell sends it.
+    pub broadcast_topic_first: Fact<bool>,
 }
 
 impl Abilities {
@@ -499,6 +505,8 @@ impl Abilities {
             html: Fact::Unknown(why),
             files: Fact::Unknown(why),
             card_menu: Fact::Unknown(why),
+            broadcast_menu: Fact::Unknown(why),
+            broadcast_topic_first: Fact::Unknown(why),
         }
     }
 }

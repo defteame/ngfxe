@@ -23,6 +23,8 @@ export type * from "./generated/skin-5.ts";
 export { SKIN5 } from "./generated/skin-5.ts";
 export {
   AUDIO_QUEUES,
+  BROADCAST_PAGES_MAX,
+  BROADCAST_TOPIC_MAX,
   CONFIG_ITEMS,
   CONTENT_EXTS,
   CONTENT_OFFERED,
@@ -81,7 +83,7 @@ export { reportOf } from "./report.ts";
 export { Held, modifierOf, shortcutOf, targetOf } from "./keys.ts";
 export { dimFactor, exactSize } from "./display.ts";
 export { glassOf, pictureSize } from "./glass.ts";
-export { noService, smsCount, smsNoSender, smsSender } from "./sms.ts";
+export { noBroadcast, noService, smsCount, smsNoSender, smsSender } from "./sms.ts";
 // what a browser must have for the web core (./needs.ts), checked before the core and each phone start
 export { NEEDS, WASM_PROBE, lacking, lackingWords } from "./needs.ts";
 export type { BrowserScope, Need, NeedAt } from "./needs.ts";

@@ -273,6 +273,8 @@ fn fold_face() -> Face {
         drawn_lights: Vec::new(),
         sensors: Vec::new(),
         browser_home: None,
+        broadcast_menu: None,
+        broadcast_topic_first: false,
         send_ways: Vec::new(),
         files: false,
         card_slot: false,

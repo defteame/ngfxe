@@ -83,6 +83,13 @@ pub enum PhoneCmd {
         /// The text.
         text: String,
     },
+    /// The cell broadcasts a text on a topic, to every phone in it.
+    Broadcast {
+        /// The topic's number.
+        topic: u16,
+        /// The text.
+        text: String,
+    },
     /// A call for the phone.
     Call {
         /// The caller's number.

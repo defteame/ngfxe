@@ -32,6 +32,15 @@ pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abi
              gives over its cable, byte for byte) [C:run]",
         ),
         card_menu: Fact::Unknown("no slot for a memory card"),
+        broadcast_menu: Fact::c(
+            "Messages › Info messages",
+            "survey:runs: the seven models' factory dies: Menu, Messages, Info messages has Info service (off at \
+             first), Topics and Language [C:run]",
+        ),
+        broadcast_topic_first: Fact::c(
+            false,
+            "survey:runs: the seven models' factory dies show one sent before its topic was on too [C:run]",
+        ),
     }
 }
 

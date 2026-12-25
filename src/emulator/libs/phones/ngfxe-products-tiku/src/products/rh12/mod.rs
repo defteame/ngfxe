@@ -1069,6 +1069,15 @@ pub static PRODUCT: Product = Product {
         html: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         files: Fact::c(true, folder!("memory.user_drive: NAND (file system) + the MMC [C:fw]")),
         card_menu: Fact::Unknown("the way to the card's files in its Gallery is not measured"),
+        broadcast_menu: Fact::c(
+            "Messages › Info messages",
+            "survey:runs: 05.50's factory die: Menu, Messages, Info messages (the sixth item) has Info service (off \
+             at first), Topics (Add asks for the topic's number) and Language [C:run]",
+        ),
+        broadcast_topic_first: Fact::c(
+            false,
+            "survey:runs: 05.50's factory die shows one sent before its topic was on too [C:run]",
+        ),
     },
     legality: &[],
 };
