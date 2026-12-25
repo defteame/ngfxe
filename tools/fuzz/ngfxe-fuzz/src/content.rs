@@ -69,6 +69,7 @@ pub fn content(data: &[u8]) {
         5 => {
             let _ = versit::vcard(rest);
             let _ = versit::vcalendar(rest);
+            let _ = ngfxe_media::personal::vcard::read(rest);
         }
         6 => {
             // up to three items, NUL-separated, planned on every build

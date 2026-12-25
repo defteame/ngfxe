@@ -3,7 +3,8 @@
 //! A phone's personal data as records: what its contacts, text messages, calendar, to-do list, notes and call lists hold,
 //! whichever phone and by whichever way they were read, and the open formats they are exported in.
 //!
-//! - [`vcard`]: contacts as vCard 3.0; [`ical`]: the calendar and the to-do list as iCalendar 2.0;
+//! - [`vcard`]: contacts as vCard 3.0, and read from it and from 2.1, whose lines are [`versit`]'s;
+//! - [`ical`]: the calendar and the to-do list as iCalendar 2.0;
 //! - [`csv`]: each list as a table; [`html`]: the messages as a page to read;
 //! - [`package`]: all of them as the files *Export all content* holds.
 //!
@@ -24,6 +25,7 @@ pub mod html;
 pub mod ical;
 mod package;
 pub mod vcard;
+pub mod versit;
 
 pub use package::{ExportFile, package};
 

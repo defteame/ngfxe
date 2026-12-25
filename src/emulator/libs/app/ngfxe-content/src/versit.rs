@@ -5,13 +5,14 @@
 //! vCard 2.1 §2, vCalendar 1.0 §2; RFC 2426 for 3.0; read for facts). The phone's own reader takes the rest when the
 //! object goes to its inbox: it is sent as it came.
 //!
-//! Lines are unfolded (a line starting with a space or a tab continues the one before, RFC 2425 §5.8.1; vCard 2.1's
-//! folding is the same whitespace rule); property names and `BEGIN`/`END` values compare without case; parameters
-//! (`TEL;CELL;TYPE=…`) are kept as written. Quoted-printable values are decoded for the name and the numbers only.
+//! The lines themselves are [`ngfxe_media::personal::versit`]'s. Quoted-printable values are decoded for the name and
+//! the numbers only.
 
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
+
+use ngfxe_media::personal::versit::{Property, properties};
 
 /// The largest object read, in bytes.
 pub const MAX_OBJECT: usize = 64 * 1024;
@@ -44,76 +45,6 @@ impl fmt::Display for VersitError {
 }
 
 impl core::error::Error for VersitError {}
-
-/// One property line, unfolded: its name (upper case), its parameters as written, its value.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Property {
-    /// The name, upper case (`TEL`).
-    pub name: String,
-    /// The parameters after the name, as written (`CELL`, `TYPE=HOME`).
-    pub params: Vec<String>,
-    /// The value, as written.
-    pub value: String,
-}
-
-/// The unfolded property lines of `text`.
-fn properties(text: &str) -> Vec<Property> {
-    let mut lines: Vec<String> = Vec::new();
-    for raw in text.split('\n') {
-        let line = raw.strip_suffix('\r').unwrap_or(raw);
-        if (line.starts_with(' ') || line.starts_with('\t')) && !lines.is_empty() {
-            if let Some(last) = lines.last_mut() {
-                last.push_str(&line[1..]);
-            }
-            continue;
-        }
-        // quoted-printable soft line breaks (vCard 2.1): a value ending in '=' continues on the next line
-        if let Some(last) = lines.last_mut()
-            && last.ends_with('=')
-            && last.to_ascii_uppercase().contains("QUOTED-PRINTABLE")
-        {
-            last.pop();
-            last.push_str(line);
-            continue;
-        }
-        lines.push(String::from(line));
-    }
-    let mut out = Vec::new();
-    for l in lines {
-        let Some(colon) = l.find(':') else { continue };
-        let (head, value) = (&l[..colon], &l[colon + 1..]);
-        let mut parts = head.split(';');
-        let name = parts.next().unwrap_or("");
-        // a group prefix (`item1.TEL`) is dropped
-        let name = name.rsplit('.').next().unwrap_or(name);
-        out.push(Property {
-            name: name.trim().to_ascii_uppercase(),
-            params: parts.map(|p| String::from(p.trim())).collect(),
-            value: String::from(value),
-        });
-    }
-    out
-}
-
-/// A quoted-printable value decoded (only `=XX` escapes; bytes that do not form UTF-8 are replaced).
-fn unquote(value: &str) -> String {
-    let b = value.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'=' && i + 2 < b.len() {
-            let hex = |c: u8| (c as char).to_digit(16);
-            if let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2])) {
-                out.push((h * 16 + l) as u8);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(b[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
 
 fn text(b: &[u8]) -> Result<&str, VersitError> {
     if b.len() > MAX_OBJECT {
@@ -162,16 +93,7 @@ pub fn vcard(b: &[u8]) -> Result<VCard, VersitError> {
     if version != "2.1" && version != "3.0" {
         return Err(VersitError::Version(version));
     }
-    let value = |p: &Property| {
-        if p.params
-            .iter()
-            .any(|x| x.eq_ignore_ascii_case("QUOTED-PRINTABLE") || x.eq_ignore_ascii_case("ENCODING=QUOTED-PRINTABLE"))
-        {
-            unquote(&p.value)
-        } else {
-            p.value.clone()
-        }
-    };
+    let value = Property::text;
     let name = match body.iter().find(|p| p.name == "FN") {
         Some(p) if !value(p).trim().is_empty() => String::from(value(p).trim()),
         _ => body
