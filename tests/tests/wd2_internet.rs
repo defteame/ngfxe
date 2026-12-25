@@ -46,6 +46,7 @@ use ngfxe_testkit::corpus::repo_root;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
 use ngfxe_tests::soak::{SECOND, secs};
+use ngfxe_tests::wd2::phone::panel_took_all;
 use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
 use ngfxe_tests::{fail, read_image};
 
@@ -448,7 +449,8 @@ fn walk(c: &mut Checks, p: &mut Phone, dir: &TempDir, at: usize, cell: usize, di
         "the deck and the page on the screen",
         screens,
         [DECK[at], PAGE[at][cell]],
-    )
+    )?;
+    panel_took_all(c, &p.s)
 }
 
 fn main() {

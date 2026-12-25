@@ -30,6 +30,7 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, steady};
 use ngfxe_tests::soak::{SECOND, secs};
+use ngfxe_tests::wd2::phone::panel_took_all;
 use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
 use ngfxe_tests::{fail, read_image};
 
@@ -344,7 +345,7 @@ fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
         taken.len() > BAR_ROWS,
     )?;
     c.ok("the picture taken stands still", still == later)?;
-    Ok(())
+    panel_took_all(c, &p.f.s)
 }
 
 fn main() {

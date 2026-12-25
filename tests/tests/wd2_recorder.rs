@@ -42,6 +42,7 @@ use ngfxe_mdi::transcript::Dir;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, sections_differing, steady};
 use ngfxe_tests::soak::{SECOND, secs};
+use ngfxe_tests::wd2::phone::panel_took_all;
 use ngfxe_tests::wd2::{ASKED_SHA256, IDLE_SHA256, PHONES};
 use ngfxe_tests::{fail, read_image};
 
@@ -460,6 +461,7 @@ fn voice_recorder(c: &mut Checks, at: usize) -> Result<(), Failed> {
         &format!("the recording plays the microphone's tone back, over {PLAYED_BLOCKS} blocks"),
         played > PLAYED_BLOCKS,
     )?;
+    panel_took_all(c, &p.f.s)?;
     as_an_app(c, &mut p)
 }
 

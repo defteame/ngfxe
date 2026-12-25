@@ -13,7 +13,7 @@ use ngfxe_emu_core::{Effects, FrameSource, ResetKind, Rung};
 use ngfxe_emu_state::{load, save};
 use ngfxe_part_display::Parallel8080;
 use ngfxe_part_display::dcs16::{
-    self, COMMANDS, DCS16_PANELS, Dcs16, NARGS_STREAM, READ_QUEUE, command, dcs16_panel_by_name, op, status,
+    self, COMMANDS, DCS16_PANELS, Dcs16, LEVELS, NARGS_STREAM, READ_QUEUE, command, dcs16_panel_by_name, op, status,
 };
 
 /// A command's set-up word: one byte, the D/C line low (`lcd.ldd` `0x5040BB84`).
@@ -22,6 +22,30 @@ const SETUP_CMD: u32 = 0x0228_0000;
 const SETUP_DATA: u32 = 0x022C_0000;
 /// A long data chunk's set-up word, as the display driver's DMA chunk carries it (`0x092C1B7F` for 7,040 bytes).
 const SETUP_ROWS: u32 = 0x092C_0000;
+/// The set-up words of 12-bit pixels: the 7610's driver's two (`0x5040BC58`, `0x5040BC68`) and the 6600's (`0x503F2D4C`).
+const SETUPS_12: [u32; 3] = [0x8E24_0000, 0x8434_0000, 0x8C24_0000];
+
+/// The colour table the 6600's driver sends (`0x503FB0DC`): each level twice, or four times for green.
+fn table_of_the_6600() -> Vec<u8> {
+    let of = |by: u8| (0..16u8).map(move |k| k * by);
+    of(2).chain(of(4)).chain(of(2)).collect()
+}
+
+/// A picture in the three colours, its pixels of 12 bits, red highest: a red, a green and a blue third, each through its
+/// sixteen levels, one pixel in seven with something of all three.
+fn picture() -> Vec<u16> {
+    (0..176 * 208)
+        .map(|k| {
+            let (row, level) = (k / 176, (k % 16) as u16);
+            match (k % 7, row / 70) {
+                (3, _) => (k as u16).wrapping_mul(0x9E37) & 0xFFF,
+                (_, 0) => level << 8,
+                (_, 1) => level << 4,
+                _ => level,
+            }
+        })
+        .collect()
+}
 
 /// The panel behind the port, the transport, and the context a read takes its fault value from.
 struct Port {
@@ -65,6 +89,16 @@ impl Port {
         }
     }
 
+    /// Pixels of 12 bits in one chunk under `setup`, two to a word as the screen buffer holds them; the count is the
+    /// bytes on the lines, three for two.
+    fn pixels_12(&mut self, setup: u32, px: &[u16]) {
+        let setup = setup | ((px.len() as u32 * 3).div_ceil(2) - 1);
+        for w in px.chunks(2) {
+            let word = u32::from(w[0]) | u32::from(*w.get(1).unwrap_or(&0)) << 16;
+            self.bus.write_word(&mut self.d, setup, word);
+        }
+    }
+
     fn read(&mut self) -> u8 {
         self.bus.read_word(&mut self.d, &self.fx) as u8
     }
@@ -103,12 +137,12 @@ impl Port {
     }
 }
 
-/// The table: seventeen commands modelled, two declared and doing nothing (`0x24` with one operand, `0xD0` with none),
+/// The table: eighteen commands modelled, two declared and doing nothing (`0x24` with one operand, `0xD0` with none),
 /// `CASET` and `PASET` with four operands, `RAMWR` streaming; every opcode once.
 #[test]
 fn the_table_has_its_shape() {
     let l1 = COMMANDS.iter().filter(|c| c.rung == Rung::L1).count();
-    assert_eq!((l1, COMMANDS.len() - l1), (17, 2));
+    assert_eq!((l1, COMMANDS.len() - l1), (18, 2));
     assert_eq!(
         command(op::RDDST).map(|c| (c.name, c.nargs, c.rung)),
         Some(("RDDST", 0, Rung::L1))
@@ -122,6 +156,7 @@ fn the_table_has_its_shape() {
     assert_eq!(command(op::CASET).map(|c| c.nargs), Some(4));
     assert_eq!(command(op::PASET).map(|c| c.nargs), Some(4));
     assert_eq!(command(op::RAMWR).map(|c| c.nargs), Some(NARGS_STREAM));
+    assert_eq!(command(op::RGBSET).map(|c| usize::from(c.nargs)), Some(LEVELS));
     let mut ops: Vec<u8> = COMMANDS.iter().map(|c| c.op).collect();
     ops.sort_unstable();
     ops.dedup();
@@ -223,7 +258,8 @@ fn a_row_update_lands_in_its_rows() {
 }
 
 /// A window's cursor: columns fastest, then rows, past the last row back to the first; a window past the RAM drops
-/// its pixels; a `COLMOD` other than 16 bits drops them too; a `RAMWR` byte left alone at a command makes no pixel.
+/// its pixels; a `COLMOD` other than 16 or 12 bits drops them too; a `RAMWR` byte left alone at a command makes no
+/// pixel.
 #[test]
 fn the_window_and_its_cursor() {
     let mut p = Port::new();
@@ -246,9 +282,9 @@ fn the_window_and_its_cursor() {
     assert_eq!((p.d.col_start, p.d.col_end), (256, 257));
     p.cmd(op::RAMWR, &[1, 2]);
     assert_eq!(p.d.n_pixels_dropped, dropped + 3);
-    // COLMOD 3: every byte dropped
+    // COLMOD 6: every byte dropped
     p.cmd(op::CASET, &[0, 0, 0, 175]);
-    p.cmd(op::COLMOD, &[3]);
+    p.cmd(op::COLMOD, &[6]);
     p.cmd(op::RAMWR, &[7, 7, 7]);
     assert_eq!(p.d.n_pixels_dropped, dropped + 6);
     p.cmd(op::COLMOD, &[5]);
@@ -257,6 +293,170 @@ fn the_window_and_its_cursor() {
     p.cmd(op::RAMWR, &[0x55]);
     p.cmd(op::NORON, &[]);
     assert_eq!((p.d.n_pixels, p.d.pix_n), (n, 0));
+}
+
+/// A whole screen in 12 bits, under each set-up word the two drivers have for it, is the same screen in 16 bits but for
+/// the lost low bits: every pixel lands, none is dropped, no chunk is cut, and each channel's four bits are its cell's
+/// top four, with the table the panel starts with and with the 6600's.
+#[test]
+fn a_screen_in_4096_colours_is_the_screen_in_65536_but_for_its_low_bits() {
+    let px = picture();
+    let full = |v: u16| (v >> 8 & 0xF) << 12 | (v >> 4 & 0xF) << 7 | (v & 0xF) << 1;
+    for setup in SETUPS_12 {
+        for table in [None, Some(table_of_the_6600())] {
+            let mut p = Port::new();
+            p.boot();
+            let before = p.d.n_pixels;
+            if let Some(t) = &table {
+                p.cmd(op::RGBSET, t);
+            }
+            p.cmd(op::COLMOD, &[3]);
+            p.cmd(op::RAMWR, &[]);
+            // eleven chunks of the driver's: 20 rows, 5,280 bytes, at most
+            for rows in px.chunks(176 * 20) {
+                p.pixels_12(setup, rows);
+            }
+            let mut q = Port::new();
+            q.boot();
+            q.cmd(op::RAMWR, &[]);
+            q.bytes(&px.iter().flat_map(|&v| full(v).to_be_bytes()).collect::<Vec<u8>>());
+            let kept = 0xF000 | 0x0780 | 0x001E;
+            for (k, (a, b)) in p.d.ram().iter().zip(q.d.ram()).enumerate() {
+                assert_eq!(a & kept, b & kept, "{setup:#x}: pixel {k}, {:#05x}", px[k]);
+            }
+            if table.is_some() {
+                assert_eq!(p.d.ram(), q.d.ram(), "{setup:#x}: the 6600's table adds nothing below");
+            }
+            assert_eq!((p.d.n_pixels - before, p.d.n_pixels_dropped), (176 * 208, 0));
+            assert_eq!((p.d.n_unknown_cmds, p.d.n_param_overrun, p.bus.n_cut), (0, 0, 0));
+        }
+    }
+}
+
+/// The colours one by one: with the table the panel starts with black is black, white white, and full red, green and blue
+/// are theirs; with the 6600's, white is each channel's highest even level. A table changes the pixels written after it
+/// and none before, and a reset brings the first one back.
+#[test]
+fn the_colour_table_widens_what_is_written_after_it() {
+    let colours = [0x000, 0xFFF, 0xF00, 0x0F0, 0x00F, 0x800, 0x080, 0x008];
+    let shown = |p: &Port, row: u16| -> Vec<u16> { (0..8).map(|c| p.d.ram_cell(row, c)).collect() };
+    let mut p = Port::new();
+    p.boot();
+    p.cmd(op::COLMOD, &[3]);
+    p.cmd(op::CASET, &[0, 0, 0, 7]);
+    p.cmd(op::RAMWR, &[]);
+    p.pixels_12(SETUPS_12[0], &colours);
+    let first = [0x0000, 0xFFFF, 0xF800, 0x07E0, 0x001F, 0x8800, 0x0440, 0x0011];
+    assert_eq!(shown(&p, 0), first);
+    p.cmd(op::RGBSET, &table_of_the_6600());
+    assert_eq!(shown(&p, 0), first, "what is there stays");
+    p.cmd(op::PASET, &[0, 1, 0, 1]);
+    p.cmd(op::RAMWR, &[]);
+    p.pixels_12(SETUPS_12[0], &colours);
+    let second = [0x0000, 0xF79E, 0xF000, 0x0780, 0x001E, 0x8000, 0x0400, 0x0010];
+    assert_eq!(shown(&p, 1), second);
+    assert_eq!((p.d.n_unknown_cmds, p.d.n_param_overrun), (0, 0));
+    p.d.reset_pin(false);
+    p.d.reset_pin(true);
+    p.cmd(op::COLMOD, &[3]);
+    p.cmd(op::RAMWR, &[]);
+    p.pixels_12(SETUPS_12[0], &colours);
+    assert_eq!(shown(&p, 0), first);
+}
+
+/// Rows of an odd number of pixels: the pairs run on over the row's end, so a window of 5 by 3 takes its fifteen pixels
+/// in 23 bytes. The driver's write of one pixel: a window of two, two bytes, the second pixel's red alone, which
+/// makes no pixel, and neither does a pair broken off by a command.
+#[test]
+fn an_odd_number_of_pixels_in_12_bits() {
+    let mut p = Port::new();
+    p.boot();
+    p.cmd(op::RGBSET, &table_of_the_6600());
+    p.cmd(op::COLMOD, &[3]);
+    p.cmd(op::CASET, &[0, 100, 0, 104]);
+    p.cmd(op::PASET, &[0, 50, 0, 52]);
+    p.cmd(op::RAMWR, &[]);
+    let px: Vec<u16> = (1..=15u16).map(|k| k << 8 | (15 - k) << 4 | k).collect();
+    p.pixels_12(SETUPS_12[2], &px);
+    for (k, &v) in px.iter().enumerate() {
+        let (row, col) = (50 + k as u16 / 5, 100 + k as u16 % 5);
+        let want = (v >> 8) << 12 | (v >> 4 & 0xF) << 7 | (v & 0xF) << 1;
+        assert_eq!(p.d.ram_cell(row, col), want, "pixel {k}");
+    }
+    assert_eq!(p.d.ram_cell(50, 105), 0xFFFF, "beside the window");
+    assert_eq!((p.d.wr_col, p.d.wr_page, p.bus.left), (100, 50, 0));
+    // lcd.ldd 0x503F35F8: the pixel in bits 0-11, the next one's red in bits 24-27, two bytes
+    let (n, beside) = (p.d.n_pixels, p.d.ram_cell(60, 11));
+    p.cmd(op::CASET, &[0, 10, 0, 11]);
+    p.cmd(op::PASET, &[0, 60, 0, 60]);
+    p.cmd(op::RAMWR, &[]);
+    p.bus.write_word(&mut p.d, 0x8C24_0001, 0x0F00_0A5C);
+    p.cmd(op::CASET, &[0, 0, 0, 175]);
+    assert_eq!((p.d.ram_cell(60, 10), p.d.ram_cell(60, 11)), (0xA298, beside));
+    p.cmd(op::RAMWR, &[]);
+    p.bus.write_word(&mut p.d, 0x8C24_0000, 0x0FFF_0FFF);
+    p.cmd(op::NOP, &[]);
+    assert_eq!((p.d.n_pixels, p.d.n_pixels_dropped, p.d.pix_n), (n + 1, 0, 0));
+}
+
+/// A window in 4,096 colours, a note over it in 65,536 and the window again: a change of the pixel format leaves what the
+/// glass shows as it is, and each part is drawn in its own form.
+#[test]
+fn the_format_changes_between_two_pictures() {
+    let mut p = Port::new();
+    p.boot();
+    p.cmd(op::RGBSET, &table_of_the_6600());
+    let whole = vec![0x0F0u16; 176 * 208];
+    let rows = |p: &Port, r: core::ops::Range<u16>, v: u16| r.into_iter().all(|k| p.d.ram_cell(k, 88) == v);
+    p.cmd(op::COLMOD, &[3]);
+    p.cmd(op::RAMWR, &[]);
+    p.pixels_12(SETUPS_12[2], &whole);
+    p.cmd(op::COLMOD, &[5]);
+    assert!(
+        rows(&p, 0..208, 0x0780),
+        "the format alone changes nothing on the glass"
+    );
+    p.cmd(op::PASET, &[0, 140, 0, 207]);
+    p.cmd(op::RAMWR, &[]);
+    p.bytes(&[0xF8, 0x1F].repeat(176 * 68));
+    assert!(rows(&p, 0..140, 0x0780) && rows(&p, 140..208, 0xF81F));
+    p.cmd(op::COLMOD, &[3]);
+    p.cmd(op::PASET, &[0, 0, 0, 207]);
+    p.cmd(op::RAMWR, &[]);
+    p.pixels_12(SETUPS_12[2], &whole);
+    assert!(rows(&p, 0..208, 0x0780));
+    assert_eq!((p.d.n_pixels_dropped, p.d.n_unknown_cmds, p.bus.n_cut), (0, 0, 0));
+}
+
+/// A state saved in the middle of a picture in 12 bits, after each of a pair's bytes, goes on to the same picture, the
+/// table with it.
+#[test]
+fn a_picture_in_12_bits_goes_on_from_its_state() {
+    let px = picture();
+    let bytes: Vec<u8> = px
+        .chunks(2)
+        .flat_map(|w| [(w[0] >> 4) as u8, (w[0] << 4 | w[1] >> 8) as u8, w[1] as u8])
+        .collect();
+    let start = || {
+        let mut p = Port::new();
+        p.boot();
+        p.cmd(op::RGBSET, &table_of_the_6600());
+        p.cmd(op::COLMOD, &[3]);
+        p.cmd(op::RAMWR, &[]);
+        p.d
+    };
+    let mut whole = start();
+    bytes.iter().for_each(|&b| whole.write(true, b));
+    for cut in [30_000, 30_001, 30_002] {
+        let mut d = start();
+        bytes[..cut].iter().for_each(|&b| d.write(true, b));
+        assert_eq!(usize::from(d.pix_n), cut % 3);
+        let saved = save(dcs16::SECTION.name, &mut d).unwrap();
+        let mut twin = Dcs16::new(&DCS16_PANELS[0]).unwrap();
+        load(dcs16::SECTION.name, &mut twin, &saved).unwrap();
+        bytes[cut..].iter().for_each(|&b| twin.write(true, b));
+        assert_eq!(twin.ram(), whole.ram(), "cut at byte {cut}");
+    }
 }
 
 /// The modes: asleep or off the glass is black; idle mode keeps each channel's top bit; the reset line held low darks
@@ -370,10 +570,10 @@ fn the_section_round_trips() {
     p.cmd(op::RAMWR, &[0xAB]);
     let bytes = save(dcs16::SECTION.name, &mut p.d).unwrap();
     // the facts, the RAM, fb_generation, cur_op, have_cmd, param_ix, args, six u16s, pix_hi and pix_n, rd_q, its head
-    // and tail, colmod and madctl, four modes and te_mode, reset_pin, nine counters
+    // and tail, colmod, the colour table and madctl, four modes and te_mode, reset_pin, nine counters
     assert_eq!(
         bytes.len(),
-        2 * 8 + 176 * 208 * 2 + 8 + 1 + 1 + 2 + 4 + 6 * 2 + 2 + READ_QUEUE + 2 + 2 + 5 + 1 + 9 * 8
+        2 * 8 + 176 * 208 * 2 + 8 + 1 + 1 + 2 + 4 + 6 * 2 + 2 + READ_QUEUE + 2 + 2 + LEVELS + 5 + 1 + 9 * 8
     );
     let mut twin = Dcs16::new(&DCS16_PANELS[0]).unwrap();
     load(dcs16::SECTION.name, &mut twin, &bytes).unwrap();
@@ -383,7 +583,7 @@ fn the_section_round_trips() {
     // pix_n is saved after 2 facts, the RAM, fb_generation, cur_op, have_cmd, param_ix, args, six u16s and pix_hi
     let at = 2 * 8 + 176 * 208 * 2 + 8 + 1 + 1 + 2 + 4 + 6 * 2 + 1;
     let mut bad = bytes.clone();
-    bad[at] = 2;
+    bad[at] = 3;
     assert!(load(dcs16::SECTION.name, &mut twin, &bad).is_err());
     // rd_tail, after pix_n, the queue and rd_head: past the queue's five bytes
     let mut bad = bytes.clone();

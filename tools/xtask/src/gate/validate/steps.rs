@@ -2415,6 +2415,30 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the wd2 family's panel in 12 bits a pixel, by a program made in code on both phones and by the 6600's game Mix Pix
+    // (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without them)
+    Row::new(
+        "features-wd2-panel",
+        "a program of the wd2 family that draws in 4,096 colours is on the screen as it draws it (wd2_panel)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_panel",
+                "--locked",
+            ],
+            "the wd2 family's screen no longer shows what a program in 4,096 colours draws, does not change between the \
+             two pixel formats, or dropped a part of what the phone sent it",
+        ),
+    )
+    .of("wd2"),
     // the wd2 family's memory card, the first build's die started again with a blank card in its slot: its driver powers
     // and starts the card and reads its first sector through the DMA, writing nothing (needs the die in NGFXE_CACHE, which
     // features-wd2-factory makes; it skips, and says so, without it)

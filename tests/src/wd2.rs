@@ -7,6 +7,8 @@
 
 #[cfg(feature = "wd2")]
 pub mod phone;
+#[cfg(feature = "wd2")]
+pub mod program;
 
 /// The first build.
 pub const BUILD: &str = "rh51-v4.0421.4";
@@ -325,6 +327,9 @@ pub const SCREEN: (u16, u16) = (176, 208);
 /// its 32-byte header first, then 176 by 208 RGB565 halfwords, little-endian \[C:run: the RAM of sessions on the pinned
 /// die, read at 0.5 to 16 G node ticks\].
 pub const SCREEN_BUFFER: u32 = 0x0A10_0020;
+/// S60's frame buffer on each of [`PHONES`], its first pixel: the 6600's lies in a chunk of its own too, at physical
+/// `0x0A097000`, its header first \[C:run: the RAM of a kept session on the pinned die, found by the glass's rows\].
+pub const SCREEN_BUFFERS: [u32; 2] = [SCREEN_BUFFER, 0x0A09_7020];
 /// The screen's RGB888 SHA-256 at the session's end: the start-up note on white \[C:run: `wd2_boot`\].
 pub const SCREEN_SHA256: &str = "bd7cf8b0d7ee7f7d092e783982c23b03c66600133721e6bed02084a94cfa2cda";
 /// S60's first question at the die's first start, the session's frame as its RGB888 SHA-256: "Time:", 09:00 am. It

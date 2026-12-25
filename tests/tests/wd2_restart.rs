@@ -40,7 +40,7 @@ use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
 use ngfxe_tests::session::{sections_differing, steady};
 use ngfxe_tests::soak::{SECOND, secs};
 use ngfxe_tests::wd2::PHONES;
-use ngfxe_tests::wd2::phone::{ASKED_BY, HOLD, MINUTE_OVER, Phone, SOFT_KEYS, Said, Start, place};
+use ngfxe_tests::wd2::phone::{ASKED_BY, HOLD, MINUTE_OVER, Phone, SOFT_KEYS, Said, Start, panel_took_all, place};
 use ngfxe_tests::{fail, read_image};
 
 /// How long the trial waits for the idle screen or a note after a start.
@@ -330,7 +330,8 @@ fn night(c: &mut Checks, build: &'static str, alarm: Option<Alarm>) -> Result<()
         )?;
         rings(c, &mut p)?;
         c.ok("on, and nothing more said of its power", p.power(from).len() == 1)?;
-        return right(c, &p);
+        right(c, &p)?;
+        return panel_took_all(c, &p.f.s);
     }
     for _ in 0..2 {
         p.press("power", dct4_wd2::POWER_PRESS)?;
@@ -340,7 +341,7 @@ fn night(c: &mut Checks, build: &'static str, alarm: Option<Alarm>) -> Result<()
         p.falls()?;
         p.on(3 * SECOND)?;
     }
-    Ok(())
+    panel_took_all(c, &p.f.s)
 }
 
 /// What a person does in a fall, and when, in steps from the idle screen.

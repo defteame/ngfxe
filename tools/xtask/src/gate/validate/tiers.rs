@@ -1295,6 +1295,7 @@ features-wd2-network long wd2
 features-wd2-internet-long long wd2
 features-wd2-alarm long wd2
 features-wd2-clock long wd2
+features-wd2-panel long wd2
 features-wd2-card long wd2
 features-wd2-flash long wd2
 features-wd2-recorder long wd2
@@ -1636,6 +1637,7 @@ parity-tier-ab parity
             "wd2_network",
             "wd2_alarm",
             "wd2_clock",
+            "wd2_panel",
             "wd2_card",
             "wd2_flash",
             "wd2_recorder",

@@ -38,6 +38,7 @@ use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::soak::{SECOND, secs};
+use ngfxe_tests::wd2::phone::panel_took_all;
 use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
 use ngfxe_tests::{fail, read_image};
 
@@ -426,7 +427,8 @@ fn uses_its_drive_again(c: &mut Checks, build: &'static str) -> Result<(), Faile
         Vec::<String>::new(),
         found.into_iter().take(12).collect(),
     )?;
-    c.ok("S60's first question, the time", asked_at.is_some())
+    c.ok("S60's first question, the time", asked_at.is_some())?;
+    panel_took_all(c, &s)
 }
 
 fn main() {

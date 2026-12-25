@@ -21,8 +21,14 @@
 //! - `CASET`, `PASET`, `RAMWR`: the window and the pixels into it, columns fastest; past the window's last page the
 //!   cursor goes back to its first \[S: no driver writes past its window\];
 //! - `COLMOD`: at `0x05`, 16 bits a pixel (RGB565), two bytes each, the high byte first \[C:run: the boot's frame and
-//!   the screen buffer `lcd.ldd` sends render right only so\]; at any other value `RAMWR`'s bytes are dropped and
-//!   counted \[S: every driver read sets `0x05`, its value at power-on here\];
+//!   the screen buffer `lcd.ldd` sends render right only so\]; at `0x03`, 12 bits a pixel (RGB444), two pixels in three
+//!   bytes, red highest \[R: ST7735S V1.1 §9.8.2\], each widened by the colour table as it is stored. Both phones'
+//!   `lcd.ldd` sets it while the screen is in 4,096 colours, which a program's window may ask for, and the 6600's boot
+//!   draws its first frame so \[C:fw: 5.53.0 `0x503F2F44`, 4.0421.4 `0x5040DDDC`; C:run\]. At any other value `RAMWR`'s
+//!   bytes are dropped and counted \[S: neither driver sets one\];
+//! - `RGBSET` (`0x2D`): the colour table, sixteen levels each of red, green and blue, a byte a level \[C:fw: 5.53.0 sends
+//!   48 operands from `0x503FB0DC`, 4.0421.4 has 48 at `0x50411AB0`; the greens are the sixteen that reach past five
+//!   bits\]. It widens the pixels written after it and leaves the RAM as it is \[R: ST7735S V1.1 §10.1.23\];
 //! - `SLPIN`/`SLPOUT`, `DISPOFF`/`DISPON`, `IDMOFF`/`IDMON` (eight colours, the top bit of each channel), `TEOFF`/`TEON`
 //!   (stored); `NORON` (the only mode drawn); `MADCTL` stored and not applied;
 //! - `NOP` (`0x00`), which ends a memory write as any command does \[C:run: `lcd.ldd` sends it after each of its
@@ -44,7 +50,7 @@ use ngfxe_emu_core::surface::PixelFormat;
 use ngfxe_emu_core::{Effects, Fidelity, FrameSource, ResetKind, ResultCode, Rung};
 use ngfxe_emu_state::{Skip, Visit, Visitor};
 
-use crate::geometry::{COLMOD_16BPP, PIXEL_OFF};
+use crate::geometry::{COLMOD_12BPP, COLMOD_16BPP, PIXEL_OFF};
 
 /// One panel of this controller: its RAM, which its glass shows whole, and its id.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -152,6 +158,8 @@ pub mod op {
     pub const PASET: u8 = 0x2B;
     /// `RAMWR`: pixels into the window.
     pub const RAMWR: u8 = 0x2C;
+    /// `RGBSET`: the colour table of the 12-bit pixels, 48 operands.
+    pub const RGBSET: u8 = 0x2D;
     /// `TEOFF`.
     pub const TEOFF: u8 = 0x34;
     /// `TEON`: one operand, the line's mode.
@@ -202,6 +210,7 @@ pub const COMMANDS: &[Dcs16Cmd] = &[
     cmd(op::CASET, "CASET", 4, Rung::L1),
     cmd(op::PASET, "PASET", 4, Rung::L1),
     cmd(op::RAMWR, "RAMWR", NARGS_STREAM, Rung::L1),
+    cmd(op::RGBSET, "RGBSET", LEVELS as u8, Rung::L1),
     cmd(op::TEOFF, "TEOFF", 0, Rung::L1),
     cmd(op::TEON, "TEON", 1, Rung::L1),
     cmd(op::MADCTL, "MADCTL", 1, Rung::L1),
@@ -211,14 +220,45 @@ pub const COMMANDS: &[Dcs16Cmd] = &[
     cmd(op::VND_D0, "VND_D0", 0, Rung::L0),
 ];
 
+/// Each opcode's place in [`COMMANDS`], past its end for one the controller does not take: every byte of a picture asks
+/// for its command, so the list's length must not count.
+const PLACES: [u8; 256] = {
+    let mut t = [u8::MAX; 256];
+    let mut k = 0;
+    while k < COMMANDS.len() {
+        t[COMMANDS[k].op as usize] = k as u8;
+        k += 1;
+    }
+    t
+};
+
 /// The command `op`, if the controller takes it.
 #[must_use]
 pub fn command(op: u8) -> Option<&'static Dcs16Cmd> {
-    COMMANDS.iter().find(|c| c.op == op)
+    PLACES.get(usize::from(op)).and_then(|&k| COMMANDS.get(usize::from(k)))
 }
 
-/// The section's version: 2 since the read-back queue holds `RDDST`'s five bytes.
-pub const STATE_VERSION: u32 = 2;
+/// The colour table's levels: sixteen of red, sixteen of green, sixteen of blue.
+pub const LEVELS: usize = 48;
+
+/// The colour table at power-on: each level's top bits repeated below, so that black stays black and white white
+/// \[D: the table 4.0421.4's `lcd.ldd` has for the panels it sends one (`0x50411AB0`); a controller of the class starts
+/// with none to rely on, R: ST7735S V1.1 §10.1.23, and the 7610's panel class gets none\].
+const POWER_ON_LEVELS: [u8; LEVELS] = {
+    let mut t = [0; LEVELS];
+    let mut k = 0;
+    while k < 16 {
+        let v = k as u8;
+        t[k] = v << 1 | v >> 3;
+        t[16 + k] = v << 2 | v >> 2;
+        t[32 + k] = v << 1 | v >> 3;
+        k += 1;
+    }
+    t
+};
+
+/// The section's version: 3 since it holds the colour table and a 12-bit pixel's second byte.
+pub const STATE_VERSION: u32 = 3;
 /// The controller's section leaf.
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("lcd.dcs16", STATE_VERSION);
 
@@ -251,9 +291,9 @@ pub struct Dcs16 {
     pub wr_col: u16,
     /// The cursor's row.
     pub wr_page: u16,
-    /// A pixel's high byte on its way (stale when `pix_n` is 0).
+    /// The byte before in a pixel on its way (stale when `pix_n` is 0).
     pub pix_hi: u8,
-    /// Whether `pix_hi` is live.
+    /// The bytes since the last whole pixel or pair: at 16 bits 0 or 1, at 12 bits 0, 1 or 2.
     pub pix_n: u8,
     /// The read-back queue (stale past `rd_tail`).
     pub rd_q: [u8; READ_QUEUE],
@@ -263,6 +303,8 @@ pub struct Dcs16 {
     pub rd_tail: u8,
     /// `COLMOD`.
     pub colmod: u8,
+    /// The colour table (`RGBSET`): what each level of a 12-bit pixel's red, green and blue is stored as.
+    pub levels: [u8; LEVELS],
     /// `MADCTL` (stored, not applied).
     pub madctl: u8,
     /// Out of sleep.
@@ -293,7 +335,7 @@ pub struct Dcs16 {
     pub n_starved_reads: u64,
     /// Pixels stored.
     pub n_pixels: u64,
-    /// Pixels dropped outside the window or the RAM, and `RAMWR` bytes at a `COLMOD` other than 16 bits.
+    /// Pixels dropped outside the window or the RAM, and `RAMWR` bytes at a `COLMOD` other than 16 or 12 bits.
     pub n_pixels_dropped: u64,
 }
 
@@ -339,6 +381,7 @@ impl Dcs16 {
             rd_head: 0,
             rd_tail: 0,
             colmod: COLMOD_16BPP,
+            levels: POWER_ON_LEVELS,
             madctl: 0,
             sleep_out: false,
             display_on: false,
@@ -402,6 +445,7 @@ impl Dcs16 {
         self.rd_head = 0;
         self.rd_tail = 0;
         self.colmod = COLMOD_16BPP;
+        self.levels = POWER_ON_LEVELS;
         self.madctl = 0;
         self.sleep_out = false;
         self.display_on = false;
@@ -540,14 +584,20 @@ impl Dcs16 {
             (op::TEON, 0) => self.te_mode = byte,
             (op::MADCTL, 0) => self.madctl = byte,
             (op::COLMOD, 0) => self.colmod = byte,
+            (op::RGBSET, _) => {
+                if let Some(level) = self.levels.get_mut(usize::from(ix)) {
+                    *level = byte;
+                }
+            }
             _ => {}
         }
     }
 
-    /// A `RAMWR` byte: at 16 bits, two a pixel, the high byte first; at another `COLMOD`, dropped and counted.
+    /// A `RAMWR` byte: at 16 bits, two a pixel, the high byte first; at another `COLMOD`, [`Dcs16::ramwr_byte_else`]'s.
+    #[inline]
     fn ramwr_byte(&mut self, b: u8) {
         if self.colmod != COLMOD_16BPP {
-            self.n_pixels_dropped = self.n_pixels_dropped.wrapping_add(1);
+            self.ramwr_byte_else(b);
             return;
         }
         if self.pix_n == 0 {
@@ -557,6 +607,34 @@ impl Dcs16 {
         }
         self.pix_n = 0;
         self.store_pixel(u16::from_be_bytes([self.pix_hi, b]));
+    }
+
+    /// A `RAMWR` byte not at 16 bits: at 12, three a pair of pixels, the first pixel whole at the second byte; at
+    /// another `COLMOD`, dropped and counted.
+    #[inline(never)]
+    fn ramwr_byte_else(&mut self, b: u8) {
+        if self.colmod != COLMOD_12BPP {
+            self.n_pixels_dropped = self.n_pixels_dropped.wrapping_add(1);
+            return;
+        }
+        let pair = u16::from_be_bytes([self.pix_hi, b]);
+        self.pix_hi = b;
+        let n = self.pix_n;
+        self.pix_n = if n >= 2 { 0 } else { n + 1 };
+        match n {
+            0 => {}
+            1 => self.store_pixel(self.widened(pair >> 4)),
+            _ => self.store_pixel(self.widened(pair & 0x0FFF)),
+        }
+    }
+
+    /// The RAM's cell of the 12-bit pixel `v`, red highest, by the colour table.
+    fn widened(&self, v: u16) -> u16 {
+        let level = |base: usize, shift: u32| {
+            let at = base + usize::from((v >> shift) & 0xF);
+            u16::from(self.levels.get(at).copied().unwrap_or(0))
+        };
+        (level(0, 8) & 0x1F) << 11 | (level(16, 4) & 0x3F) << 5 | level(32, 0) & 0x1F
     }
 
     /// Stores a pixel at the cursor and moves it on: columns fastest, then the next row, past the window's last row
@@ -730,6 +808,8 @@ impl Visit for Dcs16 {
         v.u8(&mut self.rd_tail);
         v.field("d->colmod");
         v.u8(&mut self.colmod);
+        v.field("d->levels");
+        v.bytes(&mut self.levels);
         v.field("d->madctl");
         v.u8(&mut self.madctl);
         v.field("d->sleep_out");
@@ -764,7 +844,7 @@ impl Visit for Dcs16 {
         v.u64(&mut self.n_pixels_dropped);
         if v.loading()
             && v.ok()
-            && (self.pix_n > 1 || usize::from(self.rd_tail) > READ_QUEUE || self.rd_head > self.rd_tail)
+            && (self.pix_n > 2 || usize::from(self.rd_tail) > READ_QUEUE || self.rd_head > self.rd_tail)
         {
             let why = format!(
                 "section {}: pix_n {}, rd_head {} or rd_tail {} indexes past its buffer",

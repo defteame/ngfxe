@@ -26,7 +26,7 @@ use ngfxe_tests::read_image;
 use ngfxe_tests::session::{Logged, replay_and_hold};
 use ngfxe_tests::soak::SECOND;
 use ngfxe_tests::wd2::PHONES;
-use ngfxe_tests::wd2::phone::{MINUTE_OVER, Phone, SOFT_KEYS, Start};
+use ngfxe_tests::wd2::phone::{MINUTE_OVER, Phone, SOFT_KEYS, Start, panel_took_all};
 
 /// Microseconds a second.
 const US: u64 = 1_000_000;
@@ -104,7 +104,8 @@ fn kept(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     c.ok(
         &format!("asked again, its clock is {off} s from the phone's own time"),
         off <= OFF,
-    )
+    )?;
+    panel_took_all(c, &p.f.s)
 }
 
 fn main() {

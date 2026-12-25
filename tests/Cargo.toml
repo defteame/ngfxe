@@ -36,6 +36,8 @@ ngfxe-host-fetch.workspace = true
 ngfxe-assembly.workspace = true
 ngfxe-emu-machine.workspace = true
 ngfxe-node-upp.workspace = true
+# the WD2 node's panel, for the wd2 family's trials (`wd2::phone`)
+ngfxe-node-wd2 = { workspace = true, optional = true }
 # the CLI's program in process (`ngfxe run --replay`)
 ngfxe-cli.workspace = true
 # the Lead3 core on the bare harness with its LSD1 trace writer, on the node's fabric and on a bare RHEA bus
@@ -108,7 +110,7 @@ serde_json.workspace = true
 tiku = ["ngfxe-trial-builds/tiku", "ngfxe-assembly/tiku", "ngfxe-cli/tiku"]
 # the wd2 family, in bring-up, in no default bundle: its products, its node crate and the factory's bring-up lay, for
 # the trials of its builds
-wd2 = ["ngfxe-assembly/wd2", "ngfxe-cli/wd2", "ngfxe-emu-factory/wd2"]
+wd2 = ["dep:ngfxe-node-wd2", "ngfxe-assembly/wd2", "ngfxe-cli/wd2", "ngfxe-emu-factory/wd2"]
 
 [dev-dependencies]
 # the Rust-against-Rust A/B's negative controls on a real die, the snapshot plans, the boot's length and points
@@ -319,6 +321,11 @@ required-features = ["wd2"]
 [[test]]
 name = "wd2_camera"
 harness = false             # the 7610's camera: its viewfinder shows the module's picture, and one taken stands
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_panel"
+harness = false             # a program in 4,096 colours is on each phone's screen as it draws it
 required-features = ["wd2"]
 
 [[test]]

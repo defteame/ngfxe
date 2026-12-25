@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A WD2 phone in a session, as an app holds it: the firmware trials' hand on its keys and eye on its screen
-//! (`wd2_clock`, `wd2_restart`).
+//! (`wd2_clock`, `wd2_restart`, `wd2_panel`), and what every trial that looks at the screen asks of the panel at its end
+//! ([`panel_took_all`]).
 
 use std::ops::Range;
 
@@ -9,13 +10,15 @@ use ngfxe_assembly::any::AnyNode;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::procedure::dct4_wd2;
 use ngfxe_emu_proto::api::{Command, Event};
-use ngfxe_emu_proto::common::{HostPath, RtcState};
+use ngfxe_emu_proto::common::{HostPath, MediaSlot, RtcState};
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::PowerKind;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
-use ngfxe_testkit::trial::Failed;
+use ngfxe_node_wd2::Wd2Node;
+use ngfxe_node_wd2::panel::PanelOnDif;
+use ngfxe_testkit::trial::{Checks, Failed};
 
-use super::{ASKED_SHA256, PHONES};
+use super::{ASKED_SHA256, PHONES, SCREEN, SCREEN_BUFFERS};
 use crate::fail;
 use crate::session::Frontend;
 use crate::soak::{SECOND, secs};
@@ -53,6 +56,8 @@ pub struct Start {
     pub plain: bool,
     /// A kept phone's clock (`--rtc`), as an app gives it.
     pub clock: Option<RtcState>,
+    /// The file of the memory card in its slot.
+    pub card: Option<Vec<u8>>,
 }
 
 /// A line the trials follow.
@@ -86,6 +91,60 @@ pub fn place(build: &str) -> Result<usize, Failed> {
         .ok_or_else(|| fail("no such phone"))
 }
 
+/// The WD2 node `s` holds.
+fn node(s: &Session) -> Result<&Wd2Node, Failed> {
+    match s.assembled().machine.nodes().first() {
+        Some(AnyNode::Wd2(n)) => Ok(n.as_ref()),
+        _ => Err(fail("the session's machine holds no WD2 node")),
+    }
+}
+
+/// The panel of `s`'s phone, with its transport.
+///
+/// # Errors
+///
+/// The session's machine is no WD2 phone.
+pub fn panel(s: &Session) -> Result<&PanelOnDif, Failed> {
+    Ok(&node(s)?.fab().devs().panel)
+}
+
+/// The panel of `s`'s phone took all it was sent: every pixel drawn, every operand in its place, no chunk cut short. A
+/// part the panel leaves out shows on the screen or not; its counts show it always, so every trial that looks at the
+/// screen ends with this.
+///
+/// # Errors
+///
+/// It left something out, or the session's machine is no WD2 phone.
+pub fn panel_took_all(c: &mut Checks, s: &Session) -> Result<(), Failed> {
+    let p = panel(s)?;
+    let l = &p.lcd;
+    c.ok(
+        &format!(
+            "the panel took all it was sent: {} pixels drawn, {} dropped; {} operands past their command's count or \
+             before any; {} chunks cut",
+            l.n_pixels,
+            l.n_pixels_dropped,
+            l.n_param_overrun + l.n_orphan_params,
+            p.bus.n_cut
+        ),
+        l.n_pixels != 0 && (l.n_pixels_dropped, l.n_param_overrun, l.n_orphan_params, p.bus.n_cut) == (0, 0, 0, 0),
+    )
+}
+
+/// S60's frame buffer in `s`'s phone, `build`'s, a halfword a pixel.
+///
+/// # Errors
+///
+/// It lies off the SDRAM, or the session's machine is no WD2 phone of [`PHONES`].
+pub fn s60_frame_buffer(s: &Session, build: &str) -> Result<Vec<u16>, Failed> {
+    let (cols, rows) = SCREEN;
+    let b = node(s)?
+        .fab()
+        .peek(SCREEN_BUFFERS[place(build)?], u32::from(cols) * u32::from(rows) * 2)
+        .ok_or_else(|| fail("S60's frame buffer lies off the SDRAM"))?;
+    Ok(b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect())
+}
+
 impl Phone {
     /// The session `what` on `die`, the built-in SIM card in and the default cell on the air.
     ///
@@ -105,6 +164,11 @@ impl Phone {
             image: Some(Ok(die)),
             restore: start.snapshot.map(Ok),
             rtc: start.clock.map(|c| Ok(Some(c))),
+            media: start
+                .card
+                .map(|c| (MediaSlot(String::from("wd2.mmc")), Ok(c)))
+                .into_iter()
+                .collect(),
             ..SessionInputs::default()
         };
         // the speed switches as an app sets them, or none: the node starts with them off

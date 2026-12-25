@@ -37,6 +37,7 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, steady};
 use ngfxe_tests::soak::{SECOND, secs};
+use ngfxe_tests::wd2::phone::panel_took_all;
 use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
 use ngfxe_tests::{fail, knob, read_image};
 
@@ -221,7 +222,8 @@ fn knows_the_empty_slot(c: &mut Checks, place: usize) -> Result<(), Failed> {
         "the Memory view with the slot empty, its middle rows (\"(no memory card inserted)\")",
         p.rows(PANE).as_str(),
         NO_CARD_SHA256[place],
-    )
+    )?;
+    panel_took_all(c, &p.f.s)
 }
 
 /// The die started again with a blank card in its slot, run past the card's first sector read (the module's text).

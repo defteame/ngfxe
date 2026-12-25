@@ -30,6 +30,7 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, steady};
 use ngfxe_tests::soak::{SECOND, secs};
+use ngfxe_tests::wd2::phone::panel_took_all;
 use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
 use ngfxe_tests::{fail, read_image};
 
@@ -308,7 +309,8 @@ fn alarm(c: &mut Checks, at: usize) -> Result<(), Failed> {
     p.press("lsk")?;
     let quiet = p.f.s.steps() + 3 * SECOND;
     p.run_to(quiet + RINGS)?;
-    c.ok("Stop ends the ringing", p.heard_from(quiet).is_none())
+    c.ok("Stop ends the ringing", p.heard_from(quiet).is_none())?;
+    panel_took_all(c, &p.f.s)
 }
 
 fn main() {
