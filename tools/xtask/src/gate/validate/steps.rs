@@ -3086,6 +3086,30 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the 6600 with a computer that has its files, contacts and calendar behind mRouter, its die started for the first
+    // time (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without one)
+    Row::new(
+        "features-wd2-mrouter",
+        "a computer changes a WD2 phone's files, contacts and calendar over infrared (wd2_mrouter)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_mrouter",
+                "--locked",
+            ],
+            "a computer no longer gets at a WD2 phone's own data over infrared: the phone did not call it or log \
+             in, a file, a contact or a meeting came back as another or was not deleted, or the run stopped",
+        ),
+    )
+    .of("wd2"),
     // the wd2 family's phones off and on again and restarted by their software, each one's die started again (needs the
     // dies in NGFXE_CACHE, which features-wd2-factory makes; each skips, and says so, without its own)
     Row::new(

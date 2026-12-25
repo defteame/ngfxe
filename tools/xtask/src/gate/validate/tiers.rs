@@ -1391,6 +1391,7 @@ features-wd2-recorder long wd2
 features-wd2-camera long wd2
 features-wd2-infrared long wd2
 features-wd2-app-card long wd2
+features-wd2-mrouter long wd2
 features-wd2-restart long wd2
 long-sounds-variants long
 long-lle-codecs long upp
@@ -1736,6 +1737,7 @@ parity-tier-ab parity
             "wd2_recorder",
             "wd2_camera",
             "wd2_infrared",
+            "wd2_mrouter",
         ] {
             assert!(
                 !covers("ngfxe-tests", t, None),

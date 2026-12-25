@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A WD2 phone in a session, as an app holds it: the firmware trials' hand on its keys and eye on its screen
-//! (`wd2_clock`, `wd2_infrared`, `wd2_restart`, `wd2_panel`), and what every trial that looks at the screen asks of the
-//! panel at its end ([`panel_took_all`]).
+//! (`wd2_clock`, `wd2_infrared`, `wd2_mrouter`, `wd2_restart`, `wd2_panel`), and what every trial that looks at the
+//! screen asks of the panel at its end ([`panel_took_all`]).
 
 use std::ops::Range;
 
