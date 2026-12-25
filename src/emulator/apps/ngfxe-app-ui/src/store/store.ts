@@ -77,6 +77,7 @@ import { isSkinFile } from "../model/input/dropRoute";
 import { mmsSlice } from "./mms";
 import { premadeSlice } from "./premade";
 import { privacySlice } from "./privacy";
+import { closedPageSlice } from "./closedPage";
 import { voteCardSlice } from "./voteCard";
 import { tryItSlice } from "./tryIt";
 import { COUNTS_KEY } from "./counts";
@@ -781,6 +782,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       ...tryItSlice(core, set, get, deps.prefs),
       ...privacySlice(deps.prefs),
       ...voteCardSlice(set, deps.prefs),
+      ...closedPageSlice(set),
       ...logSlice(set, get, deps),
       ...uiSlice(set, get, core, deps.prefs),
       ...skinsSlice(core, set, get),

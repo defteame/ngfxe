@@ -1684,6 +1684,34 @@ fn a_phone_left_for_another_site_comes_back_whole_by_back_under_a_finger() {
     );
 }
 
+/// A page whose browser ended it while a phone ran, loaded again in the same tab: Home says so in one line with the
+/// phone's Start, which starts it; not said in the load after that one, nor in a second tab while the phone runs in the
+/// first, nor after a reload (the person's, the app's own at an update), the app's address opened anew in that tab, or
+/// the tab closed by the person and opened again.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_page_its_browser_closed_says_so_on_home_and_offers_the_phone_s_start() {
+    checked(
+        "web_app::a_page_its_browser_closed_says_so_on_home_and_offers_the_phone_s_start",
+        "",
+        "closed-page",
+        &[
+            "said",
+            "offers_start",
+            "within_the_page",
+            "as_the_card_below_it",
+            "said_once",
+            "starts_the_phone",
+            "not_in_a_second_tab",
+            "not_after_a_reload",
+            "not_after_the_app_s_own_reload",
+            "not_with_the_address_opened_anew",
+            "not_in_a_tab_closed_and_opened_again",
+            "no_errors",
+        ],
+    );
+}
+
 /// Stop's dialog: four choices in order, the recommended first and focused, the one keeping nothing last, apart and
 /// never the default; Escape cancels. *Stop and delete this phone instance* removes the instance and its folder and
 /// says the flash image stays; the image is still listed and another phone made from it runs.

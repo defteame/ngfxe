@@ -25,6 +25,7 @@ import { HOME_BEFORE } from "../../model/privacy/seen";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { HomeBar, usePageColumn } from "../chrome";
 import { useApp, useAppStore, usePicks } from "../../store/context";
+import { ClosedLine } from "./ClosedLine";
 import { ImageRows } from "./ImageRows";
 import { ModelPicture } from "./ModelPicture";
 import { privacyPlace } from "../../model/privacy/place";
@@ -265,13 +266,15 @@ function Unrunnable() {
   );
 }
 
-/** Home's notes at its head, one group of quiet cards close together: a browser's privacy notice, then the vote's card
- *  (`./VoteCard.tsx`); nothing where neither shows (the desktop app, its card closed). */
+/** Home's notes at its head, one group of quiet cards close together: the line of a page the browser closed while a
+ *  phone ran (`./ClosedLine.tsx`, in a browser alone), a browser's privacy notice, then the vote's card
+ *  (`./VoteCard.tsx`); nothing where none shows (the desktop app, its card closed). */
 function Notes() {
   const closed = useApp((s) => s.voteCardClosed);
   if (closed && privacyPlace() === "desktop") return null;
   return (
     <div className="flex flex-col gap-3">
+      <ClosedLine />
       <PrivacyNotice />
       <VoteCard />
     </div>

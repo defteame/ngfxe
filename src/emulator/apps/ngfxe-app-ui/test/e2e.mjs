@@ -59,6 +59,7 @@
 //            and microphone and what it had kept (`./core-gone.mjs`)
 //   cable-turns  contacts, messages and an export read while cards wait for infrared and the phone starts
 //            (`./cable-turns.mjs`)
+//   closed-page  the page ended by its browser while the phone ran: Home's line (`./closed-page.mjs`)
 //   phone-files  the phone's own files listed, previewed, saved and exported, running and stopped (`./phone-files.mjs`)
 //   stopped-save  a phone stopped the moment it says it has a picture, and started again at once: the picture is whole
 //            (`./stopped-save.mjs`)
@@ -199,6 +200,7 @@ import { cardExport } from "./card-export.mjs";
 import { cardDeleteScene } from "./card-delete.mjs";
 import { cardHandsOn } from "./card-handson.mjs";
 import { bfcacheScenes } from "./bfcache.mjs";
+import { closedPage } from "./closed-page.mjs";
 import { immersive } from "./immersive.mjs";
 import { quietLogs } from "./logs.mjs";
 import { touchApp } from "./touch.mjs";
@@ -5527,6 +5529,7 @@ const needsDie = new Set([
   ...["owner-card", "owner-delete", "owner-late-list", "owner-take-over", "owner-wait", "owner-restored"],
   ...["kept-refused", "kept-unopened"],
   ...["bfcache-return", "bfcache-return-touch"],
+  "closed-page",
   "ask-granted",
   "ask-denied",
   "ask-pending",
@@ -5668,6 +5671,7 @@ const all = {
   ...ownerScenes({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
   "owner-delete": () => ownerDelete({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   ...bfcacheScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),
+  "closed-page": () => closedPage({ page, importDie, shots: opt("--shots", null) }),
   export: test_export,
   "export-names": () => exportNames({ page, importDie, downloads }),
   "card-handson": () =>

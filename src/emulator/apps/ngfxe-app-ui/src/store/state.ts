@@ -874,6 +874,15 @@ export interface VoteCardSlice {
   closeVoteCard(): void;
 }
 
+// Home's line for a page the browser closed while a phone ran (`./closedPage.ts`)
+
+export interface ClosedPageSlice {
+  /** The phone that ran when the browser closed this tab's last page, by its key; null: nothing to say. */
+  closedPhone: string | null;
+  /** Takes the line away. */
+  dismissClosed(): void;
+}
+
 // The session's log (`./log.ts`)
 
 /** The slice's fields and actions. */
@@ -1006,6 +1015,7 @@ export interface AppState
     TrySlice,
     PrivacySlice,
     VoteCardSlice,
+    ClosedPageSlice,
     LogSlice,
     FeelSlice,
     SkinsSlice,
