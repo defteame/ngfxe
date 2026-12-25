@@ -568,6 +568,7 @@ fn the_settings_formats_are_appended() {
         SettingsFormat::Mms,
         SettingsFormat::Ptt,
         SettingsFormat::All,
+        SettingsFormat::Mail,
     ];
     for (i, f) in all.into_iter().enumerate() {
         assert_eq!(encode_value(&f).unwrap(), [i as u8], "{f:?}");
@@ -578,8 +579,9 @@ fn the_settings_formats_are_appended() {
     // the MMS settings' two, appended
     assert_eq!(SettingsFormat::from_name("cp-mms"), Some(SettingsFormat::CpMms));
     assert_eq!(SettingsFormat::from_name("ota-mms"), Some(SettingsFormat::OtaMms));
-    // the four named by what they carry, appended
+    // the five named by what they carry, appended
     assert_eq!(SettingsFormat::from_name("all"), Some(SettingsFormat::All));
+    assert_eq!(SettingsFormat::from_name("mail"), Some(SettingsFormat::Mail));
     assert!(SettingsFormat::Ptt.by_content() && !SettingsFormat::CpMms.by_content());
 }
 

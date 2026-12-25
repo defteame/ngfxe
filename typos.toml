@@ -93,6 +93,7 @@ PRIORITY_ACCESS_THR = "PRIORITY_ACCESS_THR"
 # writers of the provisioning documents' `parm` element
 parm_str = "parm_str"
 parm_tok = "parm_tok"
+parm_named = "parm_named"
 # the provisioning parameter element (OTA Settings 7.0 `PARM`, OMA ProvCont `parm`)
 PARM = "PARM"
 parm = "parm"

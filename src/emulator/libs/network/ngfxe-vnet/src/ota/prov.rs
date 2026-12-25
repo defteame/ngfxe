@@ -135,9 +135,11 @@ pub mod tag {
     pub const PARM: u8 = 0x07;
 }
 
-/// Attribute start and value tokens of code page 0 (ProvCont §7.2, §7.3); `name` with no prefix (`0x05`) is left out,
-/// as every `name` written here is a prefix token.
+/// Attribute start and value tokens of code page 0 (ProvCont §7.2, §7.3). `name` and `value` with no prefix are the
+/// same on code page 1.
 pub mod attr {
+    /// `name`, no prefix: a parameter whose name has no token.
+    pub const NAME: u8 = 0x05;
     /// `value`, no prefix.
     pub const VALUE: u8 = 0x06;
     /// `name=NAME`.
@@ -250,6 +252,8 @@ pub mod attr1 {
     pub const NAME_AAUTHSECRET: u8 = 0x32;
     /// `name=ADDR`.
     pub const NAME_ADDR: u8 = 0x34;
+    /// `name=PROVIDER-ID`.
+    pub const NAME_PROVIDER_ID: u8 = 0x38;
     /// `type=APPAUTH`.
     pub const TYPE_APPAUTH: u8 = 0x57;
 }
@@ -265,6 +269,15 @@ pub const APPID_MMS: &[u8] = b"w4";
 pub const APPID_POC: &[u8] = b"w9002";
 /// **\[S\]** The push-to-talk password the operator gives (the service asks for none).
 pub const POC_SECRET: &[u8] = b"ptt";
+/// The application identifier of the server a mail program sends by, SMTP (an OMNA-registered application
+/// characteristic).
+pub const APPID_SMTP: &[u8] = b"25";
+/// The application identifier of the server it fetches from, IMAP4 (an OMNA-registered application characteristic).
+pub const APPID_IMAP: &[u8] = b"143";
+/// **\[S\]** The operator's identifier in both of them (`PROVIDER-ID`), by which a phone joins the two into a mailbox.
+pub const PROVIDER_ID: &[u8] = ngfxe_ipnet::mail::DOMAIN.as_bytes();
+/// What the mailbox's name ends in where each part has its own ([`Settings::by_name`]).
+pub const MAIL: &[u8] = b" E-mail";
 /// What the logical proxy's name ends in where each part has its own ([`Settings::by_name`]).
 pub const WEB: &[u8] = b" Web";
 /// What the name of the MMS client's application ends in there.
@@ -288,6 +301,16 @@ pub fn parm_tok(w: &mut Writer, name: u8, v: u8) {
         .token(name)
         .token(attr::VALUE)
         .token(v)
+        .end();
+}
+
+/// `<parm name="name" value="text"/>` for a name without a token.
+pub fn parm_named(w: &mut Writer, name: &[u8], v: &[u8]) {
+    w.tag(tag::PARM, true, false)
+        .token(attr::NAME)
+        .str_i(name)
+        .token(attr::VALUE)
+        .str_i(v)
         .end();
 }
 
@@ -415,6 +438,9 @@ pub fn document_cp(s: &Settings) -> Vec<u8> {
     if s.mms {
         mms_application(&mut w, s, &proxy);
     }
+    if s.mail {
+        mail_applications(&mut w, s);
+    }
     w.end(); // wap-provisioningdoc
     w.finish()
 }
@@ -431,6 +457,35 @@ fn mms_application(w: &mut Writer, s: &Settings, proxy: &[u8]) {
     parm_str(w, attr1::NAME_TO_PROXY, proxy);
     parm_str(w, attr1::NAME_ADDR, ngfxe_ipnet::mms::URL.as_bytes());
     w.end(); // APPLICATION
+}
+
+/// The mail program's two applications (OMA's application characteristics for SMTP, `25`, and IMAP4, `143`), on the
+/// set's access point, directly: the server to send by with the phone's own address (`FROM`, which has no token), and
+/// the server to fetch from with the mailbox's user and password. The 7610 (RH-51 7.0642.0) reads of them `NAME`,
+/// `PROVIDER-ID`, `ADDR`, `PORTNBR`, `SERVICE` (`STARTTLS` alone), `FROM`, `AAUTHNAME` and `AAUTHSECRET`, takes the two
+/// for one mailbox where their `PROVIDER-ID` is the same, and needs a name, both addresses and `FROM` \[C:fw\]. The
+/// servers are on their protocols' own ports, so no port is named.
+fn mail_applications(w: &mut Writer, s: &Settings) {
+    use ngfxe_ipnet::mail;
+    let ending = if s.by_name { MAIL } else { b"" };
+    let name = [&s.name, ending].concat();
+    for appid in [APPID_SMTP, APPID_IMAP] {
+        characteristic_p1(w, attr1::TYPE_APPLICATION);
+        parm_str(w, attr1::NAME_APPID, appid);
+        parm_str(w, attr1::NAME_PROVIDER_ID, PROVIDER_ID);
+        parm_str(w, attr1::NAME_NAME, &name);
+        parm_str(w, attr1::NAME_TO_NAPID, NAPID);
+        parm_str(w, attr1::NAME_ADDR, mail::HOST.as_bytes());
+        if appid == APPID_SMTP {
+            parm_named(w, b"FROM", mail::MAILBOX.as_bytes());
+        } else {
+            characteristic(w, attr1::TYPE_APPAUTH);
+            parm_str(w, attr1::NAME_AAUTHNAME, mail::LOGIN.as_bytes());
+            parm_str(w, attr1::NAME_AAUTHSECRET, mail::LOGIN.as_bytes());
+            w.end(); // APPAUTH
+        }
+        w.end(); // APPLICATION
+    }
 }
 
 /// The push-to-talk application, on the set's access point: the server is the operator's gateway (`ADDR`, the client's
@@ -616,6 +671,7 @@ mod tests {
             home_name: Vec::from(&b"Home"[..]),
             poc: false,
             mms: false,
+            mail: false,
             by_name: false,
         };
         let d = document(&s);
@@ -722,6 +778,7 @@ mod tests {
             home_name: Vec::from(&b"Home"[..]),
             poc: false,
             mms: false,
+            mail: false,
             by_name: false,
         };
         let d = document_cp(&s);

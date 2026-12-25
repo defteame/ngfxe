@@ -24,13 +24,13 @@ two modes.
   run's input, not snapshot facts.
 - `gprs`: with `gprs=1`, RLC/MAC on a PDCH, the SGSN (LLC, GMM) and the user plane to the operator's IP network
   (`ngfxe-ipnet`).
-- `ota`: with the operator's internet on, its internet, MMS and push-to-talk settings and the MMSC's notifications,
-  pushed over SMS in the form each phone takes (the session says which, `Handset`). The 6610i, 7250i, 3100 and 8310
-  take the OTA settings format. The 6220, 3220, 5140 and 6230 take OMA client provisioning [C]. The settings go out
-  15 s after the phone first registers [S]. A real operator's device detection takes seconds to minutes. A 6230 still
-  starting refuses a push. The service centre sends everything it holds on one connection (24.011 s5.4). With
-  `push=on`, service messages go the same way (`ota::service`: WAP-167 service indication, WAP-168 service loading).
-  A text for a program that waits at a port (`--port-in`) is a short message with the port in its header.
+- `ota`: with the operator's internet on, its internet, MMS, push-to-talk and e-mail settings and the MMSC's
+  notifications, pushed over SMS in the form each phone takes (the session says which, `Handset`). The 6610i, 7250i,
+  3100 and 8310 take the OTA settings format. The 6220, 3220, 5140 and 6230 take OMA client provisioning [C]. The
+  settings go out 15 s after the phone first registers [S]. A real operator's device detection takes seconds to minutes.
+  A 6230 still starting refuses a push. The service centre sends everything it holds on one connection (24.011 s5.4).
+  With `push=on`, service messages go the same way (`ota::service`: WAP-167 service indication, WAP-168 service
+  loading). A text for a program that waits at a port (`--port-in`) is a short message with the port in its header.
 - `services`: with `services=on`, what the subscriber sets by service codes and the phone's Settings (24.080): call
   divert, call waiting, call barring (its password is 0000 at first), who sees the number, the operator's menu behind
   `*100#`, and texts and questions of the network's own.

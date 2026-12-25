@@ -372,8 +372,9 @@ pub(super) fn world_options(o: &SessionOptions, r: &Resolved) -> WorldOptions {
 
 /// The phone `r` resolves, as the operator knows it: the form of settings its build takes (its descriptor's
 /// `settings_ota`; not known for a build no product lists, or one not measured), none where its product has no
-/// browser (`Abilities::browser`), and a push-to-talk client where the board has the push-to-talk key \[D\] (the 5140's:
-/// Push to talk › Switch PTT on registers \[C:run\]).
+/// browser (`Abilities::browser`), a push-to-talk client where the board has the push-to-talk key \[D\] (the 5140's:
+/// Push to talk › Switch PTT on registers \[C:run\]), and an e-mail program that takes the settings
+/// (`Abilities::mail`).
 pub fn handset(r: &Resolved) -> Handset {
     let browser = r.product.and_then(|p| p.abilities.browser.value());
     Handset {
@@ -390,6 +391,7 @@ pub fn handset(r: &Resolved) -> Handset {
                 })
         },
         poc: r.board.keys.key("ptt").is_some(),
+        mail: r.product.and_then(|p| p.abilities.mail.value()) == Some(ngfxe_desc::NetProgram::Sent),
     }
 }
 

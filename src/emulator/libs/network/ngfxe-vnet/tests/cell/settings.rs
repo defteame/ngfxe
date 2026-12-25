@@ -295,6 +295,7 @@ fn test_settings_by_what_they_carry() {
     let ptt = Handset {
         takes: Some(Takes::Cp),
         poc: true,
+        mail: false,
     };
     assert_eq!(apps(&cp(ptt, Carry::Internet)), (true, false, false));
     assert_eq!(apps(&cp(ptt, Carry::Mms)), (true, true, false));
@@ -305,6 +306,7 @@ fn test_settings_by_what_they_carry() {
     let no_client = Handset {
         takes: Some(Takes::Cp),
         poc: false,
+        mail: false,
     };
     assert_eq!(apps(&cp(no_client, Carry::All)), (true, true, false));
     let mut t = network(cell, no_client);
@@ -314,6 +316,7 @@ fn test_settings_by_what_they_carry() {
     let ota_phone = Handset {
         takes: Some(Takes::Ota),
         poc: false,
+        mail: false,
     };
     for (h, c, want) in [
         (ota_phone, Carry::Internet, vec![SettingsFormat::Browser]),
@@ -368,6 +371,7 @@ fn test_each_part_has_a_name_of_its_own_where_the_phone_lists_them() {
         let h = Handset {
             takes: Some(takes),
             poc: false,
+            mail: false,
         };
         let mut t = network(cell, h);
         assert!(t.n.carry_to_ms(&mut t.fx, c), "{c:?}");
@@ -391,6 +395,60 @@ fn test_each_part_has_a_name_of_its_own_where_the_phone_lists_them() {
     );
 }
 
+/// The mail program's settings go to a phone that takes them, on a network with the mail service: two applications on
+/// the set's access point under one provider, the server to send by with the phone's address and the one to fetch from
+/// with the mailbox's user. In everything too, whole in what the service centre holds, and nowhere else.
+#[test]
+fn test_the_mail_programs_settings() {
+    use ngfxe_vnet::ota::{Carry, Handset, OTA_Q, Takes, prov};
+    let cell = VnetCell {
+        gprs: true,
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        mail: true,
+        ..VnetCell::default()
+    };
+    let phone = Handset {
+        takes: Some(Takes::CpByName),
+        poc: false,
+        mail: true,
+    };
+    let sent = |cell: VnetCell, h: Handset, c: Carry| {
+        let mut t = network(cell, h);
+        assert!(t.n.carry_to_ms(&mut t.fx, c), "{c:?}");
+        let m = held(&t.n);
+        assert_eq!(m.len(), 1, "{c:?}: one document");
+        assert_eq!(m[0].0, prov::PORT);
+        (m[0].1.clone(), t.n.ota.as_deref().unwrap().q_n as usize)
+    };
+    let carries = |d: &[u8]| ["25", "143", "mail.operator", "ngfxe E-mail"].map(|x| holds(d, x));
+    let (mail, _) = sent(cell, phone, Carry::Mail);
+    assert_eq!(carries(&mail), [true; 4]);
+    assert_eq!(apps(&mail), (true, false, false));
+    // the phone's own address, by the name it has no token for: name="FROM" value="phone@operator"
+    let from = [
+        &[0x87, prov::attr::NAME, 0x03][..],
+        b"FROM\0",
+        &[prov::attr::VALUE, 0x03],
+        b"phone@operator\0\x01",
+    ]
+    .concat();
+    assert_eq!(mail.windows(from.len()).filter(|w| *w == from).count(), 1);
+    let (all, parts) = sent(cell, phone, Carry::All);
+    assert_eq!((carries(&all), apps(&all)), ([true; 4], (true, true, false)));
+    assert!(parts <= OTA_Q, "{parts} short messages");
+    // a phone that takes none, and a network without the service: everything as before, the mail settings refused
+    for (cell, h) in [
+        (cell, Handset { mail: false, ..phone }),
+        (VnetCell { mail: false, ..cell }, phone),
+    ] {
+        let (all, _) = sent(cell, h, Carry::All);
+        assert_eq!(carries(&all), [false; 4]);
+        let mut t = network(cell, h);
+        assert!(!t.n.carry_to_ms(&mut t.fx, Carry::Mail));
+        assert_eq!(t.n.ota.as_deref().unwrap().q_n, 0);
+    }
+}
+
 /// What the network lacks is not sent: without GPRS there is no MMSC (`mms` refused, `all` the internet settings
 /// alone), without the service no push-to-talk settings; a set the service centre cannot hold whole is not queued.
 #[test]
@@ -399,6 +457,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
     let ptt = Handset {
         takes: Some(Takes::Cp),
         poc: true,
+        mail: false,
     };
     let bare = VnetCell {
         internet: ngfxe_emu_core::net_options::Internet::Operator,
@@ -421,6 +480,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
         Handset {
             takes: Some(Takes::Ota),
             poc: false,
+            mail: false,
         },
     );
     assert!(t.n.carry_to_ms(&mut t.fx, Carry::Internet));
@@ -458,6 +518,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
     let cp = |poc| Handset {
         takes: Some(Takes::Cp),
         poc,
+        mail: false,
     };
     let m = welcome(cp(true));
     assert_eq!(m, [(prov::PORT, ota::message(&s, SettingsFormat::CpMms, 0, imsi).pdu)]);
@@ -468,6 +529,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
     let m = welcome(Handset {
         takes: Some(Takes::Ota),
         poc: false,
+        mail: false,
     });
     assert_eq!(
         m,
@@ -486,6 +548,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
         welcome(Handset {
             takes: Some(Takes::Nothing),
             poc: false,
+            mail: false,
         })
         .is_empty()
     );
@@ -504,6 +567,7 @@ fn a_phone_that_has_had_the_settings_gets_them_only_when_asked_for() {
     let h = Handset {
         takes: Some(Takes::Cp),
         poc: false,
+        mail: false,
     };
     let mut first = network(new, h);
     first.register_ms(false, true);
@@ -596,6 +660,7 @@ fn the_settings_are_due_until_the_phone_has_taken_them() {
     let nothing = Handset {
         takes: Some(Takes::Nothing),
         poc: false,
+        mail: false,
     };
     assert_eq!(due(&network(cell, nothing)), Some(false), "no browser");
     assert_eq!(due(&T::fresh(None)), None, "no internet");
@@ -617,6 +682,7 @@ fn test_settings_named_in_the_script() {
         Handset {
             takes: Some(Takes::Cp),
             poc: false,
+            mail: false,
         },
     );
     for (at, name) in [(100u64, "mms"), (200, "nonsense")] {

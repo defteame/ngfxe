@@ -255,11 +255,13 @@ pub enum SettingsFormat {
     Ptt,
     /// `all`: all the settings the phone takes, as the operator sends them after the first registration.
     All,
+    /// `mail`: the settings of the phone's mail program (a phone that takes them, on a network with the mail service).
+    Mail,
 }
 
 impl SettingsFormat {
     /// Every format named on the command line, in refusal order.
-    pub const NAMED: [SettingsFormat; 12] = [
+    pub const NAMED: [SettingsFormat; 13] = [
         SettingsFormat::Ota,
         SettingsFormat::Oma,
         SettingsFormat::OmaNetwpin,
@@ -272,6 +274,7 @@ impl SettingsFormat {
         SettingsFormat::Mms,
         SettingsFormat::Ptt,
         SettingsFormat::All,
+        SettingsFormat::Mail,
     ];
 
     /// Its name after `--settings-in STEP:` (empty: the network's).
@@ -291,16 +294,21 @@ impl SettingsFormat {
             SettingsFormat::Mms => "mms",
             SettingsFormat::Ptt => "ptt",
             SettingsFormat::All => "all",
+            SettingsFormat::Mail => "mail",
         }
     }
 
     /// Whether it names what the settings carry rather than a form, the network choosing the form
-    /// ([`SettingsFormat::Internet`] and the three after it).
+    /// ([`SettingsFormat::Internet`] and the four after it).
     #[must_use]
     pub const fn by_content(self) -> bool {
         matches!(
             self,
-            SettingsFormat::Internet | SettingsFormat::Mms | SettingsFormat::Ptt | SettingsFormat::All
+            SettingsFormat::Internet
+                | SettingsFormat::Mms
+                | SettingsFormat::Ptt
+                | SettingsFormat::All
+                | SettingsFormat::Mail
         )
     }
 

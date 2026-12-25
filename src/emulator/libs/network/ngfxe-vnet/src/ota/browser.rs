@@ -258,6 +258,7 @@ mod tests {
             home: Vec::from(&b"http://wap.dk"[..]),
             home_name: Vec::from(&b"Wap"[..]),
             poc: false,
+            mail: false,
             mms: false,
             by_name: false,
         }

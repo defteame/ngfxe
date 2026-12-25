@@ -515,6 +515,7 @@ impl NetConfig {
             handset: crate::ota::Handset {
                 takes: None,
                 poc: false,
+                mail: false,
             },
         }
     }

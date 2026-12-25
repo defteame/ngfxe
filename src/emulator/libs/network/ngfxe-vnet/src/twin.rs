@@ -98,6 +98,7 @@ fn config(v: &mut dyn Visitor, c: &mut NetConfig) {
         &mut c.handset.takes,
     );
     v.bool(&mut c.handset.poc);
+    v.bool(&mut c.handset.mail);
 }
 
 impl Vnet {
@@ -111,13 +112,7 @@ impl Vnet {
             codec: self.codec,
             cs: self.pdch_cs,
             on_air: self.on_air,
-            handset: self.ota.as_deref().map_or(
-                Handset {
-                    takes: None,
-                    poc: false,
-                },
-                |o| o.handset,
-            ),
+            handset: self.ota.as_deref().map_or(Handset::default(), |o| o.handset),
             ..NetConfig::new(self.cell, self.machine_hz)
         };
         let mut v = Saver::new(NAME);
@@ -189,6 +184,7 @@ mod tests {
             handset: Handset {
                 takes: Some(Takes::CpByName),
                 poc: true,
+                mail: true,
             },
             ..NetConfig::new(VnetCell::default(), 13_000_000)
         };
