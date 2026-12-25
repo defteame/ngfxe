@@ -62,8 +62,7 @@ pub(crate) struct Mailbox {
 
 /// Whether `number` is the mailbox's.
 fn is_mailbox(number: &[u8]) -> bool {
-    let digits: Vec<u8> = cstr(number).iter().copied().filter(u8::is_ascii_digit).collect();
-    digits.ends_with(MAILBOX_NUMBER.as_bytes())
+    farend::is_number(number, MAILBOX_NUMBER)
 }
 
 /// What the caller `from` leaves: its tune; for one that plays none (the echo test, a hidden number), a test pattern.

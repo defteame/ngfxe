@@ -54,10 +54,10 @@ function call(to: string, literal: boolean, what: string): ServiceRow {
 }
 
 /** What a call answers with, by the phone's *Other side of a call* (`far_end`): the dial plan's numbers when it goes
- *  by the number (the default), the voice mailbox among them where the network answers the phone's services, else one
- *  row for any number. */
+ *  by the number (the default), the voice mailbox and the busy number among them where the network answers the phone's
+ *  services, else one row for any number. */
 function callRows(farEnd: string, withServices: boolean): ServiceRow[] {
-  const { echo, hold, mailbox, answer_ms } = services.calls;
+  const { echo, hold, mailbox, busy, answer_ms } = services.calls;
   const answers = `Answers in ${seconds(answer_ms)}`;
   switch (farEnd) {
     case "":
@@ -65,7 +65,12 @@ function callRows(farEnd: string, withServices: boolean): ServiceRow[] {
       return [
         call(spacedNumber(echo), true, "Echo test: your voice comes back"),
         call(spacedNumber(hold), true, "Music on hold"),
-        ...(withServices ? [call(spacedNumber(mailbox), true, "Voice mailbox for diverted calls")] : []),
+        ...(withServices
+          ? [
+              call(spacedNumber(mailbox), true, "Voice mailbox for diverted calls"),
+              call(spacedNumber(busy), true, "Always busy, for automatic redial"),
+            ]
+          : []),
         call("any other number", false, `${answers} and plays a tune`),
       ];
     case "echo":

@@ -7,6 +7,7 @@
 //! |---|---|
 //! | its digits end [`ECHO_NUMBER`] | **the echo test**: [`ECHO_CUE`] (two rising tones, one second), then the phone's own speech back [`ECHO_DELAY`] traffic blocks (160 ms) later, as [`ngfxe_bts::speech::Speech::Echo`] returns it |
 //! | its digits end [`HOLD_NUMBER`] | **music on hold**: "Scheming Weasel (faster version)", over and over |
+//! | the phone's call to [`BUSY_NUMBER`], with the subscriber's services | none: it is busy (cause 17) |
 //! | the phone's call to [`MAILBOX_NUMBER`](crate::mailbox::MAILBOX_NUMBER), with the subscriber's services | **the voice mailbox** (`mailbox.rs`), with the frames alone: silence in HLE mode |
 //! | an emergency call, or a number with no digit | silence |
 //! | any other: its last digit 4 or 9, 5 or 0, 6 or 1, 7 or 2, 8 or 3 | a contact's tune, then [`TUNE_PAUSE_FRAMES`] of quiet, over and over: the project's test patterns "Arpeggio" (9 s), "Glide" (10.5 s), "Keypad tones" (6 s) and "Counting pips" (6.5 s), and "Monkeys Spinning Monkeys" (40 s of it) |
@@ -48,6 +49,20 @@ pub const ECHO_NUMBER: &str = "5550100";
 
 /// **\[S\]** Music on hold's number, matched as [`ECHO_NUMBER`] is.
 pub const HOLD_NUMBER: &str = "5550102";
+
+/// **\[S\]** A number that is always busy, matched as [`ECHO_NUMBER`] is, with the subscriber's services: what a phone's
+/// automatic redial needs.
+pub const BUSY_NUMBER: &str = "5550104";
+
+/// Whether the digits of `peer` (NUL-terminated, as in `Call::peer`) end with `number`.
+pub(crate) fn is_number(peer: &[u8], number: &str) -> bool {
+    let digits: Vec<u8> = ngfxe_gsm::ie::cstr(peer)
+        .iter()
+        .copied()
+        .filter(u8::is_ascii_digit)
+        .collect();
+    digits.ends_with(number.as_bytes())
+}
 
 /// What the far end of a call to or from `peer` (NUL-terminated, as in `Call::peer`) plays.
 #[must_use]

@@ -39,6 +39,7 @@ describe("what the phone can reach", () => {
       echo: "5550100",
       hold: "5550102",
       mailbox: "5550103",
+      busy: "5550104",
       menu: "*100#",
       answer_ms: 3000,
     });
@@ -51,13 +52,14 @@ describe("what the phone can reach", () => {
     expect(serviceRows({ ...on, far_end: "number" }, phone([]))).toEqual(serviceRows(on, phone([])));
   });
 
-  it("names the voice mailbox and the operator's menu where the network answers the phone's services", () => {
+  it("names the voice mailbox, the busy number and the operator's menu where the network answers the phone's services", () => {
     const calls = (far_end: string) =>
       shown(serviceRows({ ...on, far_end }, phone([], true, true)).filter((r) => r.kind === "call"));
     expect(calls("")).toEqual([
       "Call 555 0100 | Echo test: your voice comes back",
       "Call 555 0102 | Music on hold",
       "Call 555 0103 | Voice mailbox for diverted calls",
+      "Call 555 0104 | Always busy, for automatic redial",
       "Call any other number | Answers in 3 s and plays a tune",
       "Call *100# | The operator's menu",
     ]);

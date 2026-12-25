@@ -445,3 +445,20 @@ fn a_call_for_a_closed_user_group_is_refused() {
         assert_eq!(p.hear(), answer);
     }
 }
+
+/// The number that is always busy: the call goes as far as its traffic channel and ends with cause 17 (user busy).
+#[test]
+fn a_busy_number_is_told_so() {
+    let mut p = Phone::new();
+    p.t.ms_access(0xE0, p.rach, &CSR_CALL, &mut p.fn_);
+    assert_eq!(p.hear(), [0x05, 0x21]);
+    p.cc(0, 0x05, &[0x04, 0x01, 0xA0, 0x5E, 0x05, 0x81, 0x55, 0x05, 0x01, 0xF4]);
+    assert_eq!(p.hear(), [0x83, 0x02]);
+    let mut f = p.fn_;
+    p.t.ms_assignment(&mut f);
+    p.fn_ = f;
+    assert_eq!(p.hear(), [0x83, 0x25, 0x02, 0xE0, 0x91]);
+    p.cc(0, 0x2D, &[]);
+    assert_eq!(p.hear(), [0x83, 0x2A]);
+    assert_eq!(p.t.n.call.state, CallState::Null);
+}

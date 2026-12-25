@@ -17,7 +17,7 @@ use ngfxe_gsm::ie::{bcd_decode, cstr, strcpy};
 use ngfxe_gsm::l3::{PD_CC, cc};
 use ngfxe_gsm::ss::{self, Component, op};
 
-use crate::{CStr, Call, CallState, DED, Effects, Vnet, inc, vlog, vout};
+use crate::{CStr, Call, CallState, DED, Effects, Vnet, farend, inc, vlog, vout};
 
 /// The state names, in the order of [`CallState`].
 const STATE_NAME: [&str; 12] = [
@@ -332,8 +332,12 @@ impl Vnet {
         }
     }
 
-    /// ALERTING (9.3.1.1): the far end rings, and answers `answer_ms` later.
+    /// ALERTING (9.3.1.1): the far end rings, and answers `answer_ms` later; or it is busy.
     fn far_rings(&mut self, fx: &mut Effects) {
+        if self.services.is_some() && farend::is_number(&self.call.peer, farend::BUSY_NUMBER) {
+            vout!(self, fx, "NET  {} is busy", CStr(&self.call.peer));
+            return self.send_disconnect(fx, cc::CAUSE_USER_BUSY);
+        }
         self.send_alerting();
         self.call.state = CallState::MoDelivered;
         self.call.answer_at = if self.cell.answer_ms != 0 {

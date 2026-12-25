@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! `gen ts`'s pair for what the operator network answers, as the running phone's Actions tell a person (*From the
-//! phone*): the dial plan's two numbers ([`ngfxe_vnet::farend`]), the voice mailbox and the operator's menu, how soon a
-//! called number answers on the default cell, and the push-to-talk service's test peers with their waits
+//! phone*): the dial plan's two numbers ([`ngfxe_vnet::farend`]), a busy one, the voice mailbox and the operator's menu, how
+//! soon a called number answers on the default cell, and the push-to-talk service's test peers with their waits
 //! (`ngfxe_ipnet::poc`), held as JSON to
 //! `src/emulator/libs/app/ngfxe-core/src/generated/operator-services.json`. The page names no number of its own.
 //! `the_operator_services_are_current` runs with the crate's tests and writes nothing; `write_the_operator_services`,
@@ -12,7 +12,7 @@ use ngfxe_bts::speech::Plan;
 use ngfxe_ipnet::poc;
 use ngfxe_testkit::generated::Generator;
 use ngfxe_vnet::VnetCell;
-use ngfxe_vnet::farend::{ECHO_NUMBER, HOLD_NUMBER, plan};
+use ngfxe_vnet::farend::{BUSY_NUMBER, ECHO_NUMBER, HOLD_NUMBER, plan};
 use ngfxe_vnet::mailbox::MAILBOX_NUMBER;
 use ngfxe_vnet::services::MENU;
 
@@ -36,6 +36,7 @@ fn services() -> String {
             "echo": ECHO_NUMBER,
             "hold": HOLD_NUMBER,
             "mailbox": MAILBOX_NUMBER,
+            "busy": BUSY_NUMBER,
             "menu": MENU,
             "answer_ms": VnetCell::default().answer_ms,
         },
