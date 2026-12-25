@@ -1617,6 +1617,90 @@ rgb?: [number, number, number] | null,
 part: string, };
 
 /**
+ * A file of a drive, by its folder's entry alone: its bytes were not read for it.
+ */
+export type DriveFile = {
+/**
+ * Its id: what [`Command::FileBytes`] and [`Command::SaveFiles`] take. That of a file that is in [`FilesView::files`] too is
+ * `@` and its id there. Several saved by such ids keep their folders, from the first that is not the same for all.
+ */
+id: string,
+/**
+ * Its name as it may be shown.
+ */
+name: string,
+/**
+ * Its length, bytes.
+ */
+size: number,
+/**
+ * The time the phone gave it; a file in the ROM has none.
+ */
+time?: string,
+/**
+ * What its name says it is.
+ */
+kind: Kind,
+/**
+ * Another number once the phone wrote it again.
+ */
+crc: number, };
+
+/**
+ * A folder of a drive.
+ */
+export type DriveFolder = {
+/**
+ * Its names from the drive's top, as they may be shown; none: the top.
+ */
+path: Array<string>,
+/**
+ * The files in it, by name.
+ */
+files: Array<DriveFile>, };
+
+/**
+ * Every folder of a drive and every file, the system's and the hidden ones too, by their real names.
+ */
+export type DriveList = {
+/**
+ * Which drive.
+ */
+drive: DriveName,
+/**
+ * Its folders, the drive's top among them, by path; those with nothing in them too.
+ */
+folders: Array<DriveFolder>, };
+
+/**
+ * A drive of a Series 60 phone.
+ */
+export type DriveName = "phone" | "card" | "built_in";
+
+/**
+ * A drive of a Series 60 phone, with every file on it: what *All files* begins with ([`FilesView::drives`]). Its list is
+ * long and rarely changes, so it does not come with the listing: a page asks for it as for a file's bytes.
+ */
+export type DriveView = {
+/**
+ * Which.
+ */
+drive: DriveName,
+/**
+ * The files on it.
+ */
+files: number,
+/**
+ * Their bytes.
+ */
+bytes: number,
+/**
+ * The id of its list, which [`Command::FileBytes`] takes: a [`DriveList`] as JSON. Another one whenever something on the
+ * drive changed.
+ */
+list: string, };
+
+/**
  * A periodic report from the driver (the native session thread or the web worker): its pacing and the audio path. The
  * driver's, not the session's: the session is host-free and has no clock.
  */
@@ -2727,6 +2811,10 @@ folders?: Array<PhoneFolder>,
  * or a Series 60 phone's C: drive.
  */
 memory?: Space,
+/**
+ * The drives of a Series 60 phone, in the order of their letters; none of another's.
+ */
+drives?: Array<DriveView>,
 /**
  * How full the memory card in the slot is, where its files can be read.
  */

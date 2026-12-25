@@ -9,7 +9,8 @@
 // what was done, and too much for the card; a card's file deleted (the question, and gone); the phone instance's export
 // with its card; a phone whose files go on its card alone (`cardonly=1`): what it lists, files added from its kinds (the
 // question, the wait until it has written, the wait while it is off, where an app is installed), none where no card is in,
-// one that goes on writing, its own files with no Delete…, and a memory that can't be read beside a card that can.
+// one that goes on writing, its own files with no Delete…, a memory that can't be read beside a card that can, and its
+// drives with the system's files.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -505,6 +506,71 @@ export function cardScreens({ start, section }) {
         await d.wait("[data-files-failed]", 5000);
         await sleep(300);
         await d.shot("card-only-alone");
+      });
+    },
+
+    // the drives of a phone that has them: a system folder of its own memory, the card's top, the top of the built-in files, a
+    // folder of hundreds and its end, none built in with the pre-built content left out, a search through them all, and what
+    // is there before their lists are
+    async "card-only-drives"(d) {
+      await d.go({ card: "songs", cardonly: "1" });
+      await start(d);
+      const at = async (...names) => {
+        await allFiles(d, section);
+        for (const name of names) {
+          await d.press(`li[data-folder="${name}"] button`);
+          await d.wait('[data-files="folder"] li', 10000);
+          await sleep(200);
+        }
+      };
+      for (const [state, names] of [
+        ["card-only-c", ["Phone memory (C:)", "System", "Data"]],
+        ["card-only-e", ["Memory card (E:)"]],
+        ["card-only-z", ["Built-in files (Z:)"]],
+        ["card-only-libs", ["Built-in files (Z:)", "System", "Libs"]],
+      ])
+        await d.state(state, async () => {
+          await at(...names);
+          await d.shot(state);
+        });
+      await d.state("card-only-libs-end", async () => {
+        await d.ctx.page.eval(
+          `document.querySelector("[data-files-more]")?.scrollIntoView({ block: "center" }) ?? true`,
+        );
+        await sleep(300);
+        await d.shot("card-only-libs-end");
+      });
+      await d.state("card-only-own", async () => {
+        await at();
+        await d.press("[data-view-menu]");
+        await d.wait("[data-show-prebuilt]", 5000);
+        await sleep(300);
+        await d.press("[data-show-prebuilt]");
+        await sleep(400);
+        await d.shot("card-only-own");
+        await d.press("[data-view-menu]");
+        await d.wait("[data-show-prebuilt]", 5000);
+        await sleep(300);
+        await d.press("[data-show-prebuilt]");
+      });
+      await d.state("card-only-found", async () => {
+        await at();
+        await d.ctx.page.eval(`document.querySelector("[data-list-tools] input").focus()`);
+        await d.ctx.page.send("Input.insertText", { text: "cal" });
+        await sleep(400);
+        await d.shot("card-only-found");
+      });
+      // the drives are there before their lists are
+      await d.go({ card: "songs", cardonly: "1", phonefiles: "lists" });
+      await start(d);
+      await d.state("card-only-lists", async () => {
+        await allFiles(d, section);
+        await d.shot("card-only-lists");
+      });
+      await d.state("card-only-lists-z", async () => {
+        await d.press('li[data-folder="Built-in files (Z:)"] button');
+        await sleep(500);
+        await d.shot("card-only-lists-z");
       });
     },
 

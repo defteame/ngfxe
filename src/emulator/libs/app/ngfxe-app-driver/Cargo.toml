@@ -121,6 +121,9 @@ ngfxe-content = { workspace = true, features = ["fixture"] }
 ngfxe-emu-testkit = { workspace = true }
 # the die and loud skip of the tests that need one
 ngfxe-testkit = { workspace = true }
+# a die's drives read beside the app's own reading, and the names a save gives, for tests/native_files.rs
+ngfxe-fw-media = { workspace = true }
+ngfxe-media = { workspace = true }
 # base64 skin files for tests/native_skins.rs, as the page sends them
 ngfxe-bytes = { workspace = true }
 # the built-in sounds from this computer's files for examples/scene_speed.rs, as the apps give them

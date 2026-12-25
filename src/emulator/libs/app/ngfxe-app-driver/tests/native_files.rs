@@ -759,3 +759,151 @@ fn a_running_phones_card_takes_files_and_gives_them_up_with_the_phone_switched_o
         app.stop();
     }
 }
+
+/// The files below `at`, each by its path in small letters.
+#[cfg(feature = "wd2")]
+fn files_below(at: &Path, path: &str, to: &mut std::collections::BTreeMap<String, PathBuf>) {
+    for e in std::fs::read_dir(at).unwrap().map(Result::unwrap) {
+        let name = format!("{path}{}", e.file_name().to_string_lossy().to_lowercase());
+        if e.file_type().unwrap().is_dir() {
+            files_below(&e.path(), &format!("{name}/"), to);
+        } else {
+            to.insert(name, e.path());
+        }
+    }
+}
+
+/// *All files* of a 7610 and a 6600 that do not run: C:, E: and Z: listed whole, a file of each opened, and every file of
+/// each saved in its folders, all held byte by byte to the flash image as it is read here, and to the file put on the card.
+#[cfg(feature = "wd2")]
+#[test]
+#[ignore = "a firmware trial: the long tier's features-wd2-app-card step (cargo xtask validate --tier long)"]
+fn every_file_of_a_phones_drives_is_saved_as_the_image_has_it() {
+    use ngfxe_fw_media::{DriveNode, Media, Rom};
+    use ngfxe_media::names::{drive_file_name, own_file_name};
+
+    const LAKE: &[u8] = b"\xFF\xD8\xFF\xE0 a picture";
+    for build in ["rh51-v4.0421.4", "nhl10-v5.53.0"] {
+        let Some(die) = support::die_of(build, "every_file_of_a_phones_drives_is_saved_as_the_image_has_it") else {
+            continue;
+        };
+        let image = std::fs::read(&die).unwrap();
+        let rom = Rom::of(&image);
+        let phone_memory = Media::open_with(&image, &rom)
+            .unwrap_or_else(|e| panic!("{build}: {e}"))
+            .nodes();
+
+        let app = App::start("native-files-drives", &die);
+        std::fs::write(app.out.join("Lake.jpg"), LAKE).unwrap();
+        let (key, _) = app.made(&die.display().to_string(), "Drives", "lle");
+        for (c, at) in [
+            (json!({ "type": "make_card", "from": "empty", "mb": 32 }), ""),
+            (json!({ "type": "insert_card", "key": key, "from": "empty" }), &*key),
+            (json!({ "type": "pick_card_files" }), ""),
+            (json!({ "type": "card_add", "key": key }), &*key),
+        ] {
+            app.send(c);
+            let (e, _) = app.next("the memory card's answer", |e| {
+                assert!(e["type"] != "failed", "{build}: {e}");
+                e["type"] == "memory_card" && e["key"] == at
+            });
+            assert_eq!(e["done"], true, "{build}: {e}");
+        }
+        app.send(json!({ "type": "open_files", "key": key }));
+        // read once when the phone was made, before it had a card, and again now
+        let v = app.files("the files of the phone and its card", |e| {
+            e["key"] == key && e["card"].is_object()
+        });
+        let drives = v["drives"].as_array().expect("its drives");
+        let names: Vec<&str> = drives.iter().filter_map(|d| d["drive"].as_str()).collect();
+        assert_eq!(names, ["phone", "card", "built_in"], "{build}");
+
+        for d in drives {
+            let drive = d["drive"].as_str().expect("a drive");
+            // what is there, by its path as a save has it
+            let of = |nodes: &[DriveNode], name: fn(&str) -> String| -> std::collections::BTreeMap<String, Vec<u8>> {
+                let files = nodes.iter().filter(|n| !n.is_folder);
+                files
+                    .map(|n| {
+                        let bytes = n.bytes(&image).unwrap_or_else(|| panic!("{build}: {}", n.path()));
+                        let path: Vec<String> = n.folder.iter().cloned().chain([name(&n.name)]).collect();
+                        (path.join("/"), bytes.into_owned())
+                    })
+                    .collect()
+            };
+            let there = match drive {
+                "phone" => of(&phone_memory, drive_file_name),
+                "built_in" => of(rom.nodes(), own_file_name),
+                _ => std::collections::BTreeMap::from([("Images/Lake.jpg".to_owned(), LAKE.to_vec())]),
+            };
+            let (b, list) = app.ask(json!({ "type": "file_bytes", "key": key, "id": d["list"] }));
+            assert!(b.get("error").is_none(), "{build}: {b}");
+            let list: Value = serde_json::from_slice(&list).expect("its list");
+            let files: Vec<&Value> = list["folders"]
+                .as_array()
+                .expect("folders")
+                .iter()
+                .flat_map(|f| f["files"].as_array().expect("files"))
+                .collect();
+            assert_eq!(
+                (files.len(), d["files"].as_u64()),
+                (there.len(), Some(there.len() as u64)),
+                "{build} {drive}"
+            );
+
+            // one opened by itself
+            let one = files.iter().find(|f| f["size"].as_u64() > Some(0)).expect("a file");
+            let (b, got) = app.ask(json!({ "type": "file_bytes", "key": key, "id": one["id"] }));
+            assert!(b.get("error").is_none(), "{build}: {b}");
+            assert!(there.values().any(|x| *x == got), "{build} {drive}: {}", one["name"]);
+
+            // all of them saved, into an empty folder
+            std::fs::remove_dir_all(&app.out).unwrap();
+            std::fs::create_dir(&app.out).unwrap();
+            let t = Instant::now();
+            let ids: Vec<&Value> = files.iter().map(|f| &f["id"]).collect();
+            let (s, _) = app.ask(json!({ "type": "save_files", "key": key, "ids": ids }));
+            assert_eq!(
+                (&s["files"], s.get("left_out")),
+                (&json!(there.len()), None),
+                "{build} {drive}: {s}"
+            );
+            let at = PathBuf::from(s["path"].as_str().expect("where"));
+            if there.len() == 1 {
+                assert_eq!(std::fs::read(&at).unwrap(), LAKE, "{build} {drive}");
+            } else {
+                let mut saved = std::collections::BTreeMap::new();
+                files_below(&at, "", &mut saved);
+                assert_eq!(saved.len(), there.len(), "{build} {drive}");
+                // to the phone a name is the same in capitals: a folder is saved by the name it was first met with, and the
+                // second of two files, which the ROM's two images each have, with a number
+                let second = |path: &str| match path.rsplit_once('.') {
+                    Some((name, ext)) => format!("{name} (2).{ext}"),
+                    None => format!("{path} (2)"),
+                };
+                let is = |path: &str, bytes: &[u8]| {
+                    let at = saved.get(&path.to_lowercase());
+                    at.is_some_and(|p| std::fs::read(p).is_ok_and(|b| b == bytes))
+                };
+                let wrong: Vec<&String> = there
+                    .iter()
+                    .filter(|(path, bytes)| !is(path, bytes) && !is(&second(path), bytes))
+                    .map(|(path, _)| path)
+                    .collect();
+                assert!(
+                    wrong.is_empty(),
+                    "{build} {drive}: {} of {}: {wrong:?}",
+                    wrong.len(),
+                    there.len()
+                );
+            }
+            eprintln!(
+                "native_files: {build} {drive}: {} files, {} bytes, each as the image has it; saved in {} ms",
+                there.len(),
+                there.values().map(Vec::len).sum::<usize>(),
+                t.elapsed().as_millis()
+            );
+        }
+        app.stop();
+    }
+}

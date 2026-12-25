@@ -2,14 +2,17 @@
 // *Phone content* of a phone that takes files on its memory card alone (a 7610, a 6600), as a person uses it: e2e.mjs's
 // `card-content` scene in the web app (on a page that offers the models still being brought up; `--die`), in a
 // desktop's window and an iPhone's (`--devices desktop,iphone`), and desktop-e2e.mjs's in the desktop app
-// (`cardContentWalk`). A new phone instance with its empty card, its first start's questions answered; its kinds and *All files*; four files (`--card-files PICTURE,TONE,APP,TEXT`) added from the kinds
-// (asked, the phone off, the card written, the phone on again) and said to be there with the way to them; each in its
-// kind's folder of the card, the app and the text at its top; the phone's own File manager opened on the card by the way
-// the page names, the picture opened there and the app asked for; the two at the top deleted in one switching off; the card taken out, and *Add files…* saying that
-// there is none. The phone must be on and running after each change. A shot after each step (`--shots DIR`: PNGs by
-// the device, and `card-content.json` with what the page said).
+// (`cardContentWalk`). A new phone instance with its empty card, its first start's questions answered; its kinds and
+// *All files*; four files (`--card-files PICTURE,TONE,APP,TEXT`) added from the kinds (asked, the phone off, the card
+// written, the phone on again) and said to be there with the way to them; each in its kind's folder of the card, the
+// app and the text at its top; the phone's own File manager opened on the card by the way the page names, the picture
+// opened there and the app asked for; its drives (*All files*): how long until they and the files of its ROM are there,
+// a folder of the system on C: and one on Z:, and files saved from each, those of Z: found byte by byte in the flash
+// image and the card's the file that was added; the two at the top deleted in one switching off; the card taken out,
+// and *Add files…* saying that there is none. The phone must be on and running after each change. A shot after each
+// step (`--shots DIR`: PNGs by the device, and `card-content.json` with what the page said).
 
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
@@ -24,6 +27,7 @@ import {
   state,
   untilMachine,
 } from "./drive.mjs";
+import { zipEntries } from "./zip-entries.mjs";
 
 const DEVICES = {
   desktop: { extra: ["--window-size=1440,900"] },
@@ -48,21 +52,27 @@ const TO_THE_APP = ["rsk", "rsk", "up", "up"];
 /** The keys that open something, and how long the phone takes to draw it, ms of its own time. */
 const OPENS = { menu: 4000, select: 3000 };
 /** The card's folders the picture and the tone go into, by the names the phone gives them. */
-const HOMES = ["Images", "Sound clips"];
+const HOMES = ["Images", "Sounds"];
+/** The drives, as *All files* names them. */
+const [OWN, CARD, ROM] = ["Phone memory (C:)", "Memory card (E:)", "Built-in files (Z:)"];
 /** The longest a step waits on the wall, ms (the phone's own DSP code in a browser). */
 const WALL_MS = 20 * 60_000;
 
 /** The scene in the web app, once per device. */
-export async function cardContentScene({ page, importDie, at, length }, { shots, files, devices }) {
+export async function cardContentScene({ page, importDie, downloads, at, die }, { shots, files, devices }) {
+  const image = readFileSync(die);
   const runs = [];
   for (const device of devices) {
     const { b, p, errors } = await page({ at, dsp: null, ...DEVICES[device] });
+    const dl = await downloads(b);
     try {
       const run = await cardContentWalk(p, {
         device,
-        length,
+        length: image.length,
         files,
         shots,
+        image,
+        saved: async (ending) => readFileSync(await dl.wait(ending)),
         start: async () => {
           await importDie(p);
           await powerOn(p, 1);
@@ -71,6 +81,7 @@ export async function cardContentScene({ page, importDie, at, length }, { shots,
       });
       runs.push({ ...run, ok: run.ok && errors.length === 0, errors });
     } finally {
+      dl.remove();
       await b.close();
     }
   }
@@ -79,8 +90,9 @@ export async function cardContentScene({ page, importDie, at, length }, { shots,
 }
 
 /** The walk on one page: `start` makes the phone instance of a flash image of `length` bytes and starts it, `add` hands
- *  `files` (a picture, a tone, an app, a text) to *Add files…* with the kinds shown. */
-export async function cardContentWalk(p, { device, length, files, shots, start, add }) {
+ *  `files` (a picture, a tone, an app, a text) to *Add files…* with the kinds shown; `saved` waits for the bytes of the next
+ *  file saved whose name ends so, and `image` is the flash image they are held to (without them nothing is saved). */
+export async function cardContentWalk(p, { device, length, files, shots, start, add, image, saved }) {
   if (!(length in TO_TOOLS)) throw new Error("card-content: no 7610's or 6600's flash image");
   if (files?.length !== 4) throw new Error("card-content: --card-files PICTURE,TONE,APP,TEXT");
   const steps = [];
@@ -147,9 +159,23 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
   const toCard = async () => {
     await toKinds();
     await clickSettled(p, '[data-files-kind="all"]', "");
-    await clickSettled(p, 'li[data-folder="Memory card"] [data-row]', "");
-    await read();
+    await into(CARD);
     await sleep(500);
+  };
+  const into = async (...folders) => {
+    for (const name of folders) {
+      const row = `li[data-folder=${JSON.stringify(name)}] [data-row]`;
+      await until(() => has(row), 30000, `the folder ${name}`);
+      await p.eval(`document.querySelector(${JSON.stringify(row)}).scrollIntoView({ block: "center" })`);
+      await clickSettled(p, row, "");
+      await sleep(300);
+    }
+  };
+  const upTo = async (folder) => {
+    while ((await words("[data-files-head] h3")) !== folder) {
+      await clickSettled(p, "[data-files-back]", "");
+      await sleep(300);
+    }
   };
   const rows = () => p.eval(`[...document.querySelectorAll("li[data-file]")].map((l) => l.getAttribute("aria-label"))`);
   /** What the page says while the card is changed, and the phone on and running after it. */
@@ -197,12 +223,9 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await shot("kinds");
     if (!(await has("[data-files-head] [data-add-files]"))) throw new Error("no Add files… at the kinds");
     await clickSettled(p, '[data-files-kind="all"]', "");
-    await until(() => has('li[data-folder="Memory card"]'), 10000, "the card beside the phone's folders");
+    await until(() => has(`li[data-folder="${CARD}"]`), 10000, "the card beside the phone's drives");
     await sleep(300);
     await shot("all-files");
-    await clickSettled(p, 'li[data-folder="Images"] [data-row]', "");
-    await sleep(500);
-    await shot("images");
     await toKinds();
     await clickSettled(p, '[data-files-kind="pictures"]', "");
     await sleep(500);
@@ -233,7 +256,17 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     if (!names.slice(2).every((x) => top.includes(x))) throw new Error(`at the card's top: ${top.join(", ")}`);
     const folders = await p.eval(`[...document.querySelectorAll("li[data-folder]")].map((l) => l.dataset.folder)`);
     if (!HOMES.every((x) => folders.includes(x))) throw new Error(`the card's folders: ${folders.join(", ")}`);
-    return { said, put, top, folders };
+    // what counts as being written since the phone's start no longer does after a while, by itself
+    const writing = () =>
+      p.eval(
+        `[...document.querySelectorAll("li[data-file]")].filter((l) => l.textContent.includes("Being written")).map((l) => l.getAttribute("aria-label"))`,
+      );
+    const [first, from] = [await writing(), (await state(p)).phone.guest_ms];
+    await until(async () => ((await writing()).length === 0 ? true : null), 180000, "nothing being written any more");
+    const settled = { first, after_ms: (await state(p)).phone.guest_ms - from };
+    await sleep(300);
+    await shot("card-settled");
+    return { said, put, top, folders, settled };
   });
   await step("in-the-file-manager", async () => {
     await menuAway(p);
@@ -272,6 +305,73 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await press("end");
     return { memory };
   });
+  await step("drives", async () => {
+    await toKinds();
+    // the drives, and the first folders of the ROM's, in milliseconds from the press on All files
+    const opened = await p.eval(`(async () => {
+      const from = performance.now();
+      const seen = async (selector) => {
+        while (!document.querySelector(selector)) await new Promise((ok) => requestAnimationFrame(ok));
+        return Math.round(performance.now() - from);
+      };
+      document.querySelector('[data-files-kind="all"]').click();
+      const drives = await seen('li[data-folder="${ROM}"] [data-row]');
+      document.querySelector('li[data-folder="${ROM}"] [data-row]').click();
+      return { drives, rom: await seen('li[data-folder="System"]') };
+    })()`);
+    await shot("rom");
+    if (await has("[data-files-head] [data-add-files]")) throw new Error("Add files… in the ROM's drive");
+    await upTo("All files");
+    await sleep(300);
+    await shot("drives");
+    const drives = await p.eval(
+      `[...document.querySelectorAll("li[data-folder]")].map((l) => l.innerText.replace(/\\s+/g, " ").trim())`,
+    );
+    await into(OWN, "System");
+    await shot("system");
+    await into("Data");
+    await shot("system-data");
+    const own = await rows();
+    const [folder, some, card] = [[], [], []];
+    if (saved) {
+      await clickSettled(p, "[data-save-all]", "");
+      folder.push(...zipEntries(await saved(".zip")));
+      if (folder.length !== own.length) throw new Error(`System/Data: ${folder.length} of ${own.length} files saved`);
+    }
+    await upTo("All files");
+    await into(ROM, "System", "Apps");
+    await shot("rom-apps");
+    await upTo("System");
+    await into("Libs");
+    const three = (await rows()).slice(0, 3);
+    for (const x of three)
+      await clickSettled(p, `li[data-file][aria-label=${JSON.stringify(x)}] [data-slot="checkbox"]`, "");
+    await sleep(300);
+    await shot("rom-libs");
+    if (saved) {
+      await clickSettled(p, "[data-save-chosen]", "");
+      some.push(...zipEntries(await saved(".zip")));
+      await sleep(500);
+      await shot("rom-libs-saved");
+      const found = some.filter((e) => image.indexOf(e.data) >= 0).map((e) => basename(e.name));
+      if (some.length !== 3 || !three.every((x) => found.includes(x)))
+        throw new Error(`of Z: only ${found.join(", ")} as the flash image has them`);
+    }
+    await toCard();
+    await into(HOMES[0]);
+    await shot("card-images");
+    if (saved) {
+      await clickSettled(p, `li[data-file][aria-label=${JSON.stringify(names[0])}] [data-save-file]`, "");
+      card.push(await saved(names[0]));
+      if (!card[0].equals(readFileSync(files[0]))) throw new Error(`${names[0]}: saved with other bytes`);
+    }
+    await upTo("All files");
+    await p.eval(`document.querySelector("[data-list-tools] input").focus()`);
+    await p.send("Input.insertText", { text: "cal" });
+    await sleep(800);
+    await shot("found");
+    return { opened, drives, own, saved: folder.map((e) => e.name), rom: some.map((e) => [e.name, e.data.length]) };
+  });
   await step("deleted", async () => {
     await toCard();
     for (const x of names.slice(2)) {
@@ -304,5 +404,5 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await shot("no-card");
     return { said: await words("[data-card-none-ask]") };
   });
-  return { ok: steps.length === 6 && steps.every((s) => s.ok), device, steps };
+  return { ok: steps.length === 7 && steps.every((s) => s.ok), device, steps };
 }

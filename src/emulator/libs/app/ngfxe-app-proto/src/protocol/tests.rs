@@ -2173,6 +2173,12 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
             used: 1_000_000,
             size: 3_000_000,
         }),
+        drives: vec![DriveView {
+            drive: DriveName::BuiltIn,
+            files: 2,
+            bytes: 9,
+            list: "drive-Z-1".into(),
+        }],
         card: Some(Space {
             used: 3_100_000,
             size: 32_030_720,
@@ -2186,7 +2192,25 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
     );
     assert_eq!(
         files.to_json().unwrap(),
-        r#"{"type":"files","key":"","state":"ready","source":"kept","at":1100000000000,"prebuilt":true,"files":[{"id":"fm-6c","name":"Image001.jpg","kind":"jpeg","kind_by":"magic","size":4251,"time":"2004-12-07T18:03:00","store_type":131073,"marks":["being-written"],"group":"photos","folder":["Gallery","Images"],"from":"camera","crc":4660}],"messages":[{"id":"fm-6d","folder":"Inbox","from":"+15550100","to":[],"cc":[],"subject":"Hello","at":1100000000000,"size":90,"marks":[],"crc":7,"parts":[{"id":"fm-6d.0","name":"Text 1","kind":"text","kind_by":"extension","size":2,"marks":[],"text":"Hi"}]}],"apps":[{"id":"fm-70","name":"Chess","vendor":"Maker","kind":"game","files":["fm-70","fm-71"],"jar":"fm-70","jad":"fm-71","size":61616,"marks":["prebuilt"],"crc":9,"icon":{"id":"fm-70.icon","name":"icon.png","kind":"png","kind_by":"magic","size":177,"marks":[]},"held":{"id":65616,"folder":["java","games"],"name":"Chess","app":{"name":"Chess","files":[{"id":65644,"folder":["Gallery","Images"],"name":"Image001.jpg","store_type":131073,"size":0,"time":"2026-12-07T10:30:00","crc":48879}]}}}],"folders":[{"folder":["Gallery","Images"],"held":{"path":["predefgallery","predefphotos"],"words":"Gallery › Images"}}],"memory":{"used":1000000,"size":3000000},"card":{"used":3100000,"size":32030720}}"#
+        r#"{"type":"files","key":"","state":"ready","source":"kept","at":1100000000000,"prebuilt":true,"files":[{"id":"fm-6c","name":"Image001.jpg","kind":"jpeg","kind_by":"magic","size":4251,"time":"2004-12-07T18:03:00","store_type":131073,"marks":["being-written"],"group":"photos","folder":["Gallery","Images"],"from":"camera","crc":4660}],"messages":[{"id":"fm-6d","folder":"Inbox","from":"+15550100","to":[],"cc":[],"subject":"Hello","at":1100000000000,"size":90,"marks":[],"crc":7,"parts":[{"id":"fm-6d.0","name":"Text 1","kind":"text","kind_by":"extension","size":2,"marks":[],"text":"Hi"}]}],"apps":[{"id":"fm-70","name":"Chess","vendor":"Maker","kind":"game","files":["fm-70","fm-71"],"jar":"fm-70","jad":"fm-71","size":61616,"marks":["prebuilt"],"crc":9,"icon":{"id":"fm-70.icon","name":"icon.png","kind":"png","kind_by":"magic","size":177,"marks":[]},"held":{"id":65616,"folder":["java","games"],"name":"Chess","app":{"name":"Chess","files":[{"id":65644,"folder":["Gallery","Images"],"name":"Image001.jpg","store_type":131073,"size":0,"time":"2026-12-07T10:30:00","crc":48879}]}}}],"folders":[{"folder":["Gallery","Images"],"held":{"path":["predefgallery","predefphotos"],"words":"Gallery › Images"}}],"memory":{"used":1000000,"size":3000000},"drives":[{"drive":"built_in","files":2,"bytes":9,"list":"drive-Z-1"}],"card":{"used":3100000,"size":32030720}}"#
+    );
+    let list = DriveList {
+        drive: DriveName::Phone,
+        folders: vec![DriveFolder {
+            path: vec!["System".into()],
+            files: vec![DriveFile {
+                id: "@1-2".into(),
+                name: "a.dat".into(),
+                size: 9,
+                time: None,
+                kind: ngfxe_media::Kind::Unknown,
+                crc: 7,
+            }],
+        }],
+    };
+    assert_eq!(
+        serde_json::to_string(&list).unwrap(),
+        r#"{"drive":"phone","folders":[{"path":["System"],"files":[{"id":"@1-2","name":"a.dat","size":9,"kind":"unknown","crc":7}]}]}"#
     );
     let json = serde_json::to_string(&held()).unwrap();
     assert_eq!(

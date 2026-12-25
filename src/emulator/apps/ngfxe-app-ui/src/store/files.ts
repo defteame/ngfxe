@@ -7,8 +7,9 @@
 
 import type { StoreApi } from "zustand/vanilla";
 
-import type { Core, FilesSaved, LeftOut, MadeCard, PhoneFolder } from "../core/types";
+import type { Core, DriveList, FilesSaved, LeftOut, MadeCard, PhoneFolder } from "../core/types";
 import { filesOf, idsOf } from "../model/files/apps";
+import { filesOnDrives, foldersOnDrives, takesFiles } from "../model/files/drives";
 import { fileMark, folderAt, KINDS } from "../model/files/listing";
 import { DEFAULT_SORT } from "../model/files/order";
 import { partsOf } from "../model/files/personal";
@@ -21,6 +22,7 @@ import { menuShown } from "./ui";
 
 const NONE: PhoneFilesState = {
   view: null,
+  drives: {},
   busy: null,
   exported: null,
   saved: new Set(),
@@ -43,12 +45,17 @@ export function folderShown(s: Pick<AppState, "menu" | "phoneFiles">): PhoneFold
   const now = s.phoneFiles[""];
   const place = now?.place;
   if (!contentShown(s) || now?.view?.state !== "ready" || place?.at !== "folder") return null;
-  return folderAt(now.view.folders ?? [], place);
+  const { view, drives } = now;
+  return view.drives === undefined
+    ? folderAt(view.folders ?? [], place)
+    : takesFiles(folderAt(foldersOnDrives(view, drives), place));
 }
 
 export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get: () => AppState): FilesSlice {
   /** How many views show each phone's files. */
   const watching = new Map<string, number>();
+  /** The drives' lists on their way, by the phone and the list. */
+  const reading = new Set<string>();
   const patch = (key: string, p: Partial<PhoneFilesState>) => {
     const all = get().phoneFiles;
     set({ phoneFiles: { ...all, [key]: { ...(all[key] ?? NONE), ...p } } });
@@ -59,9 +66,16 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
   core.on("files", (view) => {
     if (!watching.has(view.key)) return;
     // a file once no longer listed is gone; one that comes again with the same bytes is there again
-    const gone = get().phoneFiles[view.key]?.gone ?? NONE.gone;
+    const { gone, drives } = get().phoneFiles[view.key] ?? NONE;
     const marks = new Set(view.files.map(fileMark));
-    patch(view.key, { view, gone: gone.size === 0 ? gone : new Set([...gone].filter((m) => marks.has(m))) });
+    // the list of a drive that is no longer there goes; one that changed stands until the next is read
+    const there = (view.drives ?? []).map((d) => d.drive as string);
+    const left = Object.entries(drives).filter(([d]) => there.includes(d));
+    patch(view.key, {
+      view,
+      drives: Object.fromEntries(left),
+      gone: gone.size === 0 ? gone : new Set([...gone].filter((m) => marks.has(m))),
+    });
   });
   core.on("filesDeleting", ({ done, of, why }) => {
     const busy = get().phoneFiles[""]?.busy;
@@ -237,7 +251,8 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
         core.closeFiles?.(key);
         const now = get().phoneFiles[key];
         // where it stood is kept for the running phone, whose section comes back; a window opens at its start
-        if (key === "" && now) patch(key, { view: null, saved: new Set(), prebuilt: true, sort: DEFAULT_SORT });
+        if (key === "" && now)
+          patch(key, { view: null, drives: {}, saved: new Set(), prebuilt: true, sort: DEFAULT_SORT });
         else if (!now?.busy) drop(key);
       };
     },
@@ -250,6 +265,30 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       patch(key, { place });
     },
 
+    async readDrives(key) {
+      const read = core.fileBytes;
+      if (!read) return;
+      const wanted = (get().phoneFiles[key]?.view?.drives ?? []).map(async ({ drive, list: id }) => {
+        const now = `${key} ${id}`;
+        if (get().phoneFiles[key]?.drives[drive]?.id === id || reading.has(now)) return;
+        reading.add(now);
+        try {
+          const bytes = await (await read(key, id)).arrayBuffer();
+          const list = JSON.parse(new TextDecoder().decode(bytes)) as DriveList;
+          const s = get().phoneFiles[key];
+          const listed = s?.view?.drives?.find((d) => d.drive === drive);
+          // another one is on its way, over the one the page has
+          if (!s || !listed || (listed.list !== id && s.drives[drive] !== undefined)) return;
+          patch(key, { drives: { ...s.drives, [drive]: { id, list } } });
+        } catch {
+          // the drive changed meanwhile: the next listing names its new list
+        } finally {
+          reading.delete(now);
+        }
+      });
+      await Promise.all(wanted);
+    },
+
     fileBytes(key, id) {
       return core.fileBytes ? core.fileBytes(key, id) : Promise.reject(new Error(NO_FILES));
     },
@@ -258,10 +297,13 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       if (ids.length === 0 && personal === undefined) return;
       const save = core.saveFiles;
       if (!save) return;
-      const view = get().phoneFiles[key]?.view;
-      const marks = [...(view?.files ?? []), ...(view?.messages ?? []).flatMap((m) => [m, ...partsOf(m)])].filter((f) =>
-        ids.includes(f.id),
-      );
+      const { view, drives } = get().phoneFiles[key] ?? NONE;
+      const asked = new Set(ids);
+      const marks = [
+        ...(view?.files ?? []),
+        ...(view === null ? [] : filesOnDrives(view, drives)),
+        ...(view?.messages ?? []).flatMap((m) => [m, ...partsOf(m)]),
+      ].filter((f) => asked.has(f.id));
       const busy = { what: "save", ids, done: 0, of: ids.length, waiting: [] } as const;
       const done = await run(key, personal === undefined ? busy : { ...busy, personal: true }, () =>
         save(key, ids, personal),

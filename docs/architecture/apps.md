@@ -468,6 +468,11 @@ phone out of its lists, and an export has its own switch.
   the phone makes of the others (`_PAlbTN`). The installed Java apps are listed too, and the tones in the phone's ROM
   drive, as pre-built. The folders have the names the phone's File manager gives them. The same goes for the memory card in
   such a phone.
+- Beside that, *All files* of such a phone has its drives whole, C:, E: and Z:, the system's files too
+  (`ngfxe_app_files::drives`). They are thousands, so the listing has one line a drive (`FilesView.drives`) with the id of
+  its list. The page asks for the list by that id, as for a file's bytes, once the drives are shown, and again once the id
+  is another. A list is made of the folders' entries. A file's bytes are read when it is saved, and the page looks into
+  none of the system's. The ROM drive is read once for a flash image, however often the phone writes.
 - A save never writes over a file. A name already there gets a number. A file keeps the date the phone gave it. On
   Windows a file from an imported phone, and a JAR or a web page from any, is marked as from the internet.
 - On the desktop a file or a zip is written beside its place as `.ngfxe-saving-<16 lower-case hexadecimal digits>.part`

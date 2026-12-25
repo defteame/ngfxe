@@ -313,6 +313,76 @@ pub struct Space {
     pub size: u64,
 }
 
+/// A drive of a Series 60 phone.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum DriveName {
+    /// C:, the phone's own memory.
+    Phone,
+    /// E:, the memory card.
+    Card,
+    /// Z:, the ROM: what is on it came with the phone.
+    BuiltIn,
+}
+
+/// A drive of a Series 60 phone, with every file on it: what *All files* begins with ([`FilesView::drives`]). Its list is
+/// long and rarely changes, so it does not come with the listing: a page asks for it as for a file's bytes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DriveView {
+    /// Which.
+    pub drive: DriveName,
+    /// The files on it.
+    pub files: u32,
+    /// Their bytes.
+    pub bytes: u64,
+    /// The id of its list, which [`Command::FileBytes`] takes: a [`DriveList`] as JSON. Another one whenever something on the
+    /// drive changed.
+    pub list: String,
+}
+
+/// Every folder of a drive and every file, the system's and the hidden ones too, by their real names.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DriveList {
+    /// Which drive.
+    pub drive: DriveName,
+    /// Its folders, the drive's top among them, by path; those with nothing in them too.
+    pub folders: Vec<DriveFolder>,
+}
+
+/// A folder of a drive.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DriveFolder {
+    /// Its names from the drive's top, as they may be shown; none: the top.
+    pub path: Vec<String>,
+    /// The files in it, by name.
+    pub files: Vec<DriveFile>,
+}
+
+/// A file of a drive, by its folder's entry alone: its bytes were not read for it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DriveFile {
+    /// Its id: what [`Command::FileBytes`] and [`Command::SaveFiles`] take. That of a file that is in [`FilesView::files`] too is
+    /// `@` and its id there. Several saved by such ids keep their folders, from the first that is not the same for all.
+    pub id: String,
+    /// Its name as it may be shown.
+    pub name: String,
+    /// Its length, bytes.
+    pub size: u32,
+    /// The time the phone gave it; a file in the ROM has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub time: Option<String>,
+    /// What its name says it is.
+    pub kind: Kind,
+    /// Another number once the phone wrote it again.
+    pub crc: u16,
+}
+
 /// A phone's files ([`Event::Files`]), whole, whenever they change while they are open ([`Command::OpenFiles`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -349,6 +419,10 @@ pub struct FilesView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub memory: Option<Space>,
+    /// The drives of a Series 60 phone, in the order of their letters; none of another's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<DriveView>>", optional))]
+    pub drives: Vec<DriveView>,
     /// How full the memory card in the slot is, where its files can be read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]

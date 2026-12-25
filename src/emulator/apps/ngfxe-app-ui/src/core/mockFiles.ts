@@ -6,6 +6,7 @@
 
 import type { FileKind } from "@ngfxe/preview";
 
+import { demoDrives } from "./mockDrives";
 import { clipArt, houseBmp, iconPng, photo, ringWbmp, sunGif } from "./mockPictures";
 import { storedZip } from "./mockZip";
 import type {
@@ -36,6 +37,7 @@ type FileMark = PhoneFile["marks"][number];
  *  - `card`: a memory card is in the slot, with a song and a clip on it, and the phone's memory says how full it is;
  *  - `unread`: the same card is in, and the phone's own memory can't be read;
  *  - `damaged`: the same card is in, and the phone's own memory broke after it was read;
+ *  - `lists`: the lists of its drives are on their way, and stay so;
  *  - `off`: no phone's files can be read. */
 export const FILES_STATES = [
   "none",
@@ -54,6 +56,7 @@ export const FILES_STATES = [
   "applist",
   "writing",
   "arrives",
+  "lists",
   "off",
 ] as const;
 export type FilesDemo = (typeof FILES_STATES)[number];
@@ -591,7 +594,13 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
             const folder = ["Memory card", ...shownAs(path)];
             return { folder, held: { path, words: folder.join(" › "), card: true } };
           });
+  /** The drives of a phone that has them (Series 60: one whose files go onto its card alone), as last listed. */
+  let drives: ReturnType<typeof demoDrives> | null = null;
   const send = (key: string, state: FilesView["state"], files: PhoneFile[]) => {
+    drives =
+      o.cardOnly === true && state === "ready"
+        ? demoDrives(files, { card: cardMb !== null, phone: o.state !== "unread" })
+        : null;
     const p = host.phone(key);
     const running = key === "";
     const source =
@@ -619,6 +628,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
         .map((f) => f.split("/"))
         .map((folder) => ({ folder, held: { path: folder, words: folder.join(" › ") } }))
         .concat(cardFolders()),
+      ...(drives === null ? {} : { drives: drives.views }),
       ...(cardMb !== null ? { card: cardSpace() } : {}),
       ...(o.state === "card" || o.state === "damaged" || (o.card !== undefined && o.state !== "unread")
         ? { memory: { used: 1_200_000, size: 3_500_000 } }
@@ -665,6 +675,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
     return MESSAGES[m ?? 0]?.parts[n ?? 0];
   };
   const bytesOf = async (f: PhoneFile): Promise<Blob> => {
+    if (f.id.startsWith("@")) return new Blob([new Uint8Array(f.size)]);
     const part = f.id.startsWith("m") ? partOf(f.id) : undefined;
     const made = await (part ?? sourceOf(f.id)).make?.();
     return made ?? new Blob([part?.text ?? new Uint8Array(f.size)]);
@@ -730,7 +741,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       });
       if (cancelled.has(key)) return null;
       out.push({
-        name: [...f.folder.slice(-1), f.name ?? f.id].join("/"),
+        name: [...(f.id.startsWith("@") ? f.folder : f.folder.slice(-1)), f.name ?? f.id].join("/"),
         bytes: new Uint8Array(await (await bytesOf(f)).arrayBuffer()),
       });
     }
@@ -772,6 +783,11 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
     async bytes(key: string, id: string): Promise<Blob> {
       const icon = id.startsWith("i") ? APPS[Number(id.slice(1))]?.icon : undefined;
       if (icon !== undefined) return iconPng(icon, Number(id.slice(1)));
+      const list = drives?.list(id);
+      if (list !== undefined && o.state === "lists") await new Promise(() => undefined);
+      if (list !== undefined) return new Blob([JSON.stringify(list)]);
+      const own = open.get(key)?.find((x) => `@${x.id}` === id) ?? drives?.file(id);
+      if (own !== undefined) return bytesOf(own);
       const [part] = id.startsWith("m") ? filesIn(id) : [];
       if (part !== undefined) return bytesOf(part);
       const f = open.get(key)?.find((x) => x.id === id) ?? listed(sourceOf(id), Number(id.slice(1)));
@@ -781,7 +797,9 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       const all = [...(open.get(key) ?? []), ...(o.state === "writing" ? filesOf() : [])];
       const files = [
         ...written(personal),
-        ...ids.flatMap((id) => (id.startsWith("m") ? filesIn(id) : (all.find((f) => f.id === id) ?? []))),
+        ...ids.flatMap((id) =>
+          id.startsWith("m") ? filesIn(id) : (all.find((f) => f.id === id.replace(/^@/, "")) ?? drives?.file(id) ?? []),
+        ),
       ];
       return save(key, files, `Demo Phone files ${today()}.zip`, files.length === 1);
     },
@@ -846,7 +864,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
     },
     /** Files deleted from the memory card of a phone that does not run. */
     cardDelete(key: string, files: readonly PhoneFile[]) {
-      const gone = new Set(files.map((f) => f.id));
+      const gone = new Set(files.map((f) => f.id.replace(/^@/, "")));
       const left = card.filter((f) => !gone.has(f.id));
       card.splice(0, card.length, ...left);
       read(key);

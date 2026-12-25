@@ -24,13 +24,18 @@
 //! flash's, once that is read; where the flash can't be read they are the whole listing, with why the phone's own are not in
 //! it. A card's file by itself has only its own ([`Reader::card_alone`]). The phone writes a file on it over seconds too, so the
 //! same rule holds: a file is taken once the card has not changed for [`QUIET_US`], or its own bytes have not.
+//!
+//! Such a phone's drives are listed whole beside that, the system's files too ([`mod@crate::drives`]): the listing has a line a
+//! drive. Its ROM is read once for each flash handed over whole, and is there where C: does not read. While C: is being changed, a
+//! file of it that is not in the listing is one that is being written.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
 use ngfxe_app_proto::protocol::{
-    AppHeld, FileFrom, FileGroup, FileHeld, FileMark, FileView, FilesSource, FilesState, FilesView, FolderHeld,
-    PhoneFile, PhoneFolder, Space,
+    AppHeld, DriveName, FileFrom, FileGroup, FileHeld, FileMark, FileView, FilesSource, FilesState, FilesView,
+    FolderHeld, PhoneFile, PhoneFolder, Space,
 };
 use ngfxe_media::Kind;
 use ngfxe_media::names::display_name;
@@ -38,10 +43,11 @@ use ngfxe_media::personal::When;
 
 use ngfxe_card::Image;
 use ngfxe_fw_media::{
-    Card, Entry, Folder, Mark, Media, PhoneTime, PrebuiltSet, Refusal, Store, is_persons, is_series60,
+    Card, Entry, Folder, Mark, Media, PhoneTime, PrebuiltSet, Refusal, Rom, Store, is_persons, is_series60,
 };
 
 use crate::apps::{self, App};
+use crate::drives::{self, Drive, OnDrive, id_of};
 use crate::messages::{self, Message};
 use crate::places::{self, Place};
 
@@ -134,16 +140,18 @@ impl Row {
     }
 }
 
+/// What is said of a file of a drive whose bytes are not all in the phone's memory.
+const NO_BYTES: &str = "This file can't be read";
 /// What is said of a file that is not in the listing (any more).
 pub(crate) const GONE: &str = "This file is no longer on the phone as it was listed";
 
 /// A file as a batch or a preview takes it: the phone's own, a part of a message, or an app's icon.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Held<'r> {
     /// What it is.
     pub kind: Kind,
     /// Its bytes.
-    pub data: &'r [u8],
+    pub data: Cow<'r, [u8]>,
     /// It no longer changes: it can be taken.
     pub settled: bool,
 }
@@ -324,6 +332,12 @@ pub struct Reader {
     memory: Option<Space>,
     /// Its flash is a Series 60 phone's.
     series60: bool,
+    /// Its ROM's drive, Z:.
+    rom: Option<Rom>,
+    /// Its drives whole, C:, E: and Z:, those that were read.
+    drives: [Option<Drive>; 3],
+    /// Its C: drive changed since it was last read whole: its files' places may be others' now.
+    changing: bool,
     /// What is wrong with its C: drive: why it is not in the listing, where it did not read whole and there is no listing of
     /// it to keep, or that it is damaged beside its files.
     unread: Option<&'static str>,
@@ -400,6 +414,9 @@ impl Reader {
         self.changed.clear();
         self.looked_from = None;
         self.card = None;
+        self.rom = None;
+        self.drives = [None, None, None];
+        self.changing = false;
         self.unread = None;
         self.state = state;
         self.error = None;
@@ -413,14 +430,15 @@ impl Reader {
         self.memory = None;
         self.error = Some(why.to_owned());
         self.card = card;
+        self.read_card_drive();
         self.list_card_alone(&before);
         self.settle();
     }
 
-    /// The card's files as the whole listing, where the phone's own can't be read ([`Reader::error`]); without a card there
-    /// is none.
+    /// The card's files as the whole listing, where the phone's own can't be read ([`Reader::error`]), and the ROM's drive beside
+    /// them; without either there is none.
     fn list_card_alone(&mut self, before: &BTreeMap<String, (u16, usize, u64)>) {
-        self.state = if self.card.is_some() {
+        self.state = if self.card.is_some() || self.drives.iter().any(Option::is_some) {
             FilesState::Ready
         } else {
             FilesState::Failed
@@ -438,6 +456,7 @@ impl Reader {
     pub fn card(&mut self, file: Option<&[u8]>, changed_us: u64) {
         let read = file.and_then(|f| Card::open(&Image::open(f).ok()?).ok());
         self.card = read.map(|c| (c, changed_us));
+        self.read_card_drive();
         self.guest_us = self.guest_us.max(changed_us);
         let before = self.known();
         // a running phone's last listing takes the card beside its files
@@ -452,6 +471,12 @@ impl Reader {
         }
         self.settle();
         self.news = true;
+    }
+
+    /// The card's files as a drive of a Series 60 phone.
+    fn read_card_drive(&mut self) {
+        let card = self.card.as_ref().filter(|_| self.series60);
+        self.drives[1] = card.map(|(c, _)| Drive::of_card(c));
     }
 
     /// A memory card's file with no phone's memory to follow: its files are the whole listing.
@@ -491,7 +516,7 @@ impl Reader {
             }
             let mut entry = e.clone();
             entry.folder.insert(0, places::CARD.to_owned());
-            let id = format!("{:x}-{:08x}", e.id.0, ngfxe_digest::crc32(e.path().as_bytes()));
+            let id = id_of(e.id, &e.path());
             let since = match before.get(&id) {
                 Some((crc, len, since)) if *crc == e.crc16 && *len == data.len() => *since,
                 _ => *changed_us,
@@ -522,6 +547,14 @@ impl Reader {
             }
             self.die = bytes;
             self.series60 = is_series60(&self.die);
+            self.rom = self.series60.then(|| Rom::of(&self.die));
+            let rom = self.rom.as_ref().filter(|r| !r.nodes().is_empty());
+            self.drives = [
+                None,
+                None,
+                rom.map(|r| Drive::of_nodes(DriveName::BuiltIn, r.nodes().iter().cloned())),
+            ];
+            self.read_card_drive();
         } else if self.die.is_empty() || !self.lay(&head.blocks, &bytes) {
             // blocks of a flash never handed over, or of another size
             self.failed("This phone's memory was not handed over whole");
@@ -569,7 +602,12 @@ impl Reader {
     fn read(&mut self) {
         // the stores are read in the flash where it lies
         let die = std::mem::take(&mut self.die);
-        let read = Media::open(&die).map(|m| self.list(m));
+        let read = match &self.rom {
+            Some(rom) => Media::open_with(&die, rom),
+            None => Media::open(&die),
+        }
+        .map(|m| self.list(m));
+        self.changing = read.is_err();
         // a running phone's store may be between two states (its pages being moved): the last listing stands
         match read {
             Err(Refusal::Drive(e)) if self.running && !self.spans.is_empty() => {
@@ -598,6 +636,7 @@ impl Reader {
     fn no_memory(&mut self, why: &'static str) {
         self.unread = Some(why);
         self.memory = None;
+        self.drives[0] = None;
         self.folders.clear();
         self.app_folders.clear();
         self.spans.clear();
@@ -632,6 +671,7 @@ impl Reader {
         self.unread = media.damaged().then_some(DAMAGED);
         self.spans = blocks_of(media.spans());
         self.memory = media.volume_space().map(|(used, size)| Space { used, size });
+        self.drives[0] = self.series60.then(|| Drive::of_nodes(DriveName::Phone, media.nodes()));
         self.folders = media.folders().iter().filter_map(gallery_folder).collect();
         self.folders.sort_by(|a, b| a.folder.cmp(&b.folder));
         let listed = media.entries().iter().any(|e| places::list_of_apps(&e.folder, &e.name));
@@ -648,7 +688,7 @@ impl Reader {
             if held > DATA_MAX {
                 break;
             }
-            let id = format!("{:x}-{:08x}", e.id.0, ngfxe_digest::crc32(e.path().as_bytes()));
+            let id = id_of(e.id, &e.path());
             let since = match before.get(&id) {
                 Some((crc, len, since)) if *crc == e.crc16 && *len == data.len() => *since,
                 _ => self.guest_us,
@@ -749,20 +789,73 @@ impl Reader {
         self.rows.iter().find(|r| r.id == id)
     }
 
-    /// The file `id`, a message's part, or an app's icon.
+    /// The file `id` of a drive's list.
+    #[must_use]
+    pub fn on_drive(&self, id: &str) -> Option<&OnDrive> {
+        self.drives().find_map(|d| d.file(id))
+    }
+
+    /// The drives as they are listed.
+    fn drives(&self) -> impl Iterator<Item = &Drive> {
+        let ready = self.state == FilesState::Ready;
+        self.drives.iter().flatten().filter(move |_| ready)
+    }
+
+    /// The file `f` of a drive, its bytes read now; `None` where they are not all there.
+    fn held_on_drive(&self, f: &OnDrive) -> Option<Held<'_>> {
+        let quiet = |t: u64| self.guest_us.saturating_sub(t) >= QUIET_US;
+        let settled = !self.running
+            || match f.drive() {
+                DriveName::BuiltIn => true,
+                DriveName::Card => self.card.as_ref().is_none_or(|(_, at)| quiet(*at)),
+                DriveName::Phone => {
+                    let places: Vec<Range<usize>> = f.places().iter().map(|p| p.range.clone()).collect();
+                    let touched = blocks_of(&places)
+                        .iter()
+                        .filter_map(|b| self.changed.get(b))
+                        .max()
+                        .copied();
+                    !self.changing && touched.max(self.looked_from).is_none_or(quiet)
+                }
+            };
+        let data = match f.bytes(&self.die, self.card.as_ref().map(|(c, _)| c)) {
+            Some(data) => data,
+            // what lies there now may be another file's
+            None if !settled => Cow::Borrowed(&[][..]),
+            None => return None,
+        };
+        Some(Held {
+            kind: f.kind(),
+            data,
+            settled,
+        })
+    }
+
+    /// The file `id`, a drive's list or a file of it, a message's part, or an app's icon.
     #[must_use]
     pub fn held(&self, id: &str) -> Option<Held<'_>> {
-        if let Some(r) = self.row(id) {
+        // a person's file is held as the listing has it, from whichever list it was opened
+        if let Some(r) = self.row(drives::listed(id).unwrap_or(id)) {
             return Some(Held {
                 kind: r.entry.kind.kind,
-                data: &r.data,
+                data: Cow::Borrowed(&r.data),
                 settled: r.settled,
+            });
+        }
+        if let Some(f) = self.on_drive(id) {
+            return self.held_on_drive(f);
+        }
+        if let Some(list) = self.drives().find_map(|d| d.list(id)) {
+            return Some(Held {
+                kind: Kind::Unknown,
+                data: Cow::Borrowed(list),
+                settled: true,
             });
         }
         let part = self.messages.iter().find_map(|m| {
             m.piece(id).map(|p| Held {
                 kind: p.kind.kind,
-                data: &p.data,
+                data: Cow::Borrowed(&p.data),
                 settled: m.row.settled,
             })
         });
@@ -826,6 +919,7 @@ impl Reader {
                 )
                 .collect(),
             memory: self.memory,
+            drives: self.drives().map(|d| d.view().clone()).collect(),
             card: self.card_listed().map(|c| {
                 let (used, size) = c.space();
                 Space { used, size }
@@ -947,10 +1041,21 @@ impl Reader {
     ///
     /// # Errors
     /// The file is not in the listing (any more).
-    pub fn bytes(&self, id: &str, max: Option<u32>) -> Result<(&[u8], Option<u64>), String> {
-        let data = self.held(id).ok_or(GONE)?.data;
+    pub fn bytes(&self, id: &str, max: Option<u32>) -> Result<(Cow<'_, [u8]>, Option<u64>), String> {
+        let why = if self.on_drive(id).is_some() { NO_BYTES } else { GONE };
+        let data = self.held(id).ok_or(why)?.data;
         match max.map(|m| m as usize) {
-            Some(m) if m < data.len() => Ok((&data[..m], Some(data.len() as u64))),
+            Some(m) if m < data.len() => {
+                let whole = data.len() as u64;
+                let first = match data {
+                    Cow::Borrowed(d) => Cow::Borrowed(&d[..m]),
+                    Cow::Owned(mut d) => {
+                        d.truncate(m);
+                        Cow::Owned(d)
+                    }
+                };
+                Ok((first, Some(whole)))
+            }
             _ => Ok((data, None)),
         }
     }

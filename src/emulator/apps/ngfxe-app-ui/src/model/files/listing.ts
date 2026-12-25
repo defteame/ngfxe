@@ -4,8 +4,9 @@
 // from its folder; nothing here looks at a name. Contacts, messages, the calendar and calls are places of the browser too
 // (`./personal.ts` has what they show).
 
-import type { FileFrom, FileGroup, PersonalList, PhoneFile, PhoneFolder } from "../../core/types";
+import type { FileFrom, FileGroup, PersonalList, PhoneFile } from "../../core/types";
 import type { Listed } from "./apps";
+import type { FolderAt } from "./drives";
 import { CARD_FOLDER, onCard } from "./memoryCard";
 
 /** Where the browser stands: the kinds, the files of one, a folder of *All files* (its names from the top), a list of the
@@ -171,8 +172,8 @@ function byOwn(files: readonly Listed[]): Listed[] {
   return [...dated, ...own.filter((f) => f.time === undefined), ...files.filter(isPrebuilt)];
 }
 
-/** The folder of the Gallery a place is, which files can be put into; null elsewhere. */
-export function folderAt(folders: readonly PhoneFolder[], place: Place): PhoneFolder | null {
+/** The folder a place is, of those that files can be put into, or of a drive's (`./drives.ts`); null elsewhere. */
+export function folderAt<F extends FolderAt>(folders: readonly F[], place: Place): F | null {
   if (place.at !== "folder") return null;
   const { path } = place;
   return folders.find((f) => f.folder.length === path.length && path.every((name, i) => f.folder[i] === name)) ?? null;
@@ -180,16 +181,18 @@ export function folderAt(folders: readonly PhoneFolder[], place: Place): PhoneFo
 
 /** Whether *Add files…* stands at a place of a running phone: where all begins, at the kinds that are always listed, and in
  *  a folder files can be put into (`folder`). */
-export function addsAt(place: Place, folder: PhoneFolder | null): boolean {
+export function addsAt(place: Place, folder: FolderAt | null): boolean {
   return place.at === "kinds" || (place.at === "group" && ALWAYS.includes(place.group)) || folder !== null;
 }
 
-/** What lies at `place`, kept to `from` where a filter is on; `folders`: the Gallery's, the empty ones too. */
+/** What lies at `place`, kept to `from` where a filter is on; `folders`: the Gallery's, the empty ones too, or (`every`) all
+ *  there are, in the order they are shown. */
 export function listAt(
   files: readonly Listed[],
   place: Place,
   from: FileFrom | null = null,
-  folders: readonly PhoneFolder[] = [],
+  folders: readonly FolderAt[] = [],
+  every = false,
 ): Listing {
   if (place.at === "kinds") return { folders: [], files: [], within: [...files] };
   if (place.at === "group") {
@@ -200,7 +203,8 @@ export function listAt(
   const { path } = place;
   const within = files.filter((f) => under(f, path));
   const empty = folders.filter((f) => path.every((name, i) => f.folder[i] === name));
-  const names = [...new Set([...within, ...empty].flatMap((f) => f.folder[path.length] ?? []))];
+  const inOrder = every ? [...empty, ...within] : [...within, ...empty];
+  const names = [...new Set(inOrder.flatMap((f) => f.folder[path.length] ?? []))];
   return {
     folders: names.map((name) => {
       const at = [...path, name];
@@ -223,7 +227,7 @@ export function filtersAt(files: readonly PhoneFile[], place: Place): FileFrom[]
 }
 
 /** Where a place is still there: itself, or the nearest folder above it that is. */
-export function placeLeft(files: readonly PhoneFile[], place: Place, folders: readonly PhoneFolder[] = []): Place {
+export function placeLeft(files: readonly PhoneFile[], place: Place, folders: readonly FolderAt[] = []): Place {
   if (place.at !== "folder") return place;
   let { path } = place;
   while (path.length > 0 && !files.some((f) => under(f, path)) && folderAt(folders, { at: "folder", path }) === null)

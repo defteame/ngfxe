@@ -328,7 +328,7 @@ fn write_all(b: &mut Batch, mut sink: Sink, elsewhere: bool, m: &mut impl Meanwh
     loop {
         let step = match b.next(m.reader()) {
             Next::File(i, d) => {
-                let r = put(&mut sink, &i, d, elsewhere);
+                let r = put(&mut sink, &i, &d, elsewhere);
                 let len = d.len();
                 Some((i, len, r))
             }

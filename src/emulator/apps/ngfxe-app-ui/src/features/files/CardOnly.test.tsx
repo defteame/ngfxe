@@ -69,7 +69,6 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     await open(user, /^All files/);
     expect(within(region()).getByText("Files are added to the phone's memory card.")).toBeInTheDocument();
     expect(within(region()).getByText("Phone memory: 2.2 MB free")).toBeInTheDocument();
-    await open(user, /^Gallery/);
     expect(add()).toBeEnabled();
     expect(screen.getByLabelText("Files for the memory card")).toBeInTheDocument();
   });
@@ -169,7 +168,8 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     expect(add()).toBeEnabled();
     await open(user, /^All files/);
     expect(await within(region()).findByRole("button", { name: /^Memory card/ })).toBeInTheDocument();
-    expect(within(region()).queryByRole("button", { name: /^Gallery/ })).toBeNull();
+    expect(within(region()).queryByRole("button", { name: /^Phone memory/ })).toBeNull();
+    expect(within(region()).getByRole("button", { name: /^Built-in files/ })).toBeInTheDocument();
     expect(within(region()).queryByText(KEPT)).toBeNull();
   });
 
@@ -291,5 +291,204 @@ describe("The same phone, stopped", () => {
     ).toBeInTheDocument();
     expect(put).toHaveBeenCalledWith("phone:everyday", null, [game]);
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+});
+
+describe("All files of a phone with drives", () => {
+  const rows = () => within(region()).getAllByRole("listitem");
+  const names = () => rows().map((r) => r.getAttribute("data-folder") ?? r.getAttribute("aria-label"));
+  const into = async (user: User, ...folders: string[]) => {
+    for (const name of folders) {
+      await waitFor(() => {
+        expect(names()).toContain(name);
+      });
+      const row = rows().find((r) => r.getAttribute("data-folder") === name);
+      if (row === undefined) throw new Error(`no ${name}`);
+      await user.click(within(row).getByRole("button"));
+    }
+  };
+
+  it("begins with them, and shows the system's folders and files by their own names", async () => {
+    const { user } = await section();
+    await open(user, /^All files/);
+    await waitFor(() => {
+      expect(names()).toEqual(["Phone memory (C:)", "Memory card (E:)", "Built-in files (Z:)"]);
+    });
+    await into(user, "Phone memory (C:)", "System");
+    expect(names()).toEqual(["Apps", "Data", "Mail", "Temp", "Themes"]);
+    expect(within(region()).getByText("Phone memory (C:)")).toBeInTheDocument();
+    await into(user, "Data");
+    expect(names()).toContain("Contacts.cdb");
+    expect(within(region()).queryByRole("button", { name: /^Delete…/ })).toBeNull();
+    expect(within(region()).queryByText(KEPT)).toBeNull();
+    expect(within(region()).getByRole("heading", { name: "Data" })).toBeInTheDocument();
+    expect(within(region()).getByText("Phone memory (C:) › System")).toBeInTheDocument();
+  });
+
+  it("has the drives at once, and their files when the lists are there", async () => {
+    let give: (() => void) | undefined;
+    const held = new Promise<void>((ok) => {
+      give = ok;
+    });
+    const { user } = await section({}, (core) => {
+      const read = core.fileBytes;
+      if (read)
+        core.fileBytes = async (key, id) => {
+          if (id.startsWith("drive-")) await held;
+          return read(key, id);
+        };
+    });
+    await open(user, /^All files/);
+    await waitFor(() => {
+      expect(names()).toEqual(["Phone memory (C:)", "Memory card (E:)", "Built-in files (Z:)"]);
+    });
+    expect(rows()[2]).toHaveTextContent(/\d+ files/);
+    expect(within(region()).queryByRole("button", { name: /^Save all/ })).toBeNull();
+    await into(user, "Built-in files (Z:)");
+    expect(within(region()).queryAllByRole("listitem")).toEqual([]);
+    expect(within(region()).getByRole("heading", { name: "Built-in files (Z:)" })).toBeInTheDocument();
+    give?.();
+    await waitFor(() => {
+      expect(names()).toEqual(["Nokia", "System"]);
+    });
+    expect(within(region()).getByRole("button", { name: /^Save all/ })).toBeEnabled();
+  });
+
+  it("offers Add files… where files go onto the card", async () => {
+    const { user } = await section();
+    await open(user, /^All files/);
+    expect(add()).toBeEnabled();
+    await into(user, "Memory card (E:)", "Sounds");
+    expect(add()).toBeEnabled();
+    await back(user);
+    await back(user);
+    for (const own of ["Phone memory (C:)", "Built-in files (Z:)"]) {
+      await into(user, own);
+      expect(within(region()).queryByRole("button", { name: "Add files…" })).toBeNull();
+      await into(user, "System");
+      expect(within(region()).queryByRole("button", { name: "Add files…" })).toBeNull();
+      await back(user);
+      await back(user);
+    }
+  });
+
+  it("asks for a drive's list when All files is opened, and again only when it is another", async () => {
+    const asked: string[] = [];
+    const { h, user } = await section({}, (core) => {
+      const read = core.fileBytes;
+      if (read)
+        core.fileBytes = (key, id) => {
+          if (id.startsWith("drive-")) asked.push(id);
+          return read(key, id);
+        };
+    });
+    await within(region()).findByRole("group", { name: "Kinds" });
+    act(() => {
+      h.store.getState().refreshFiles("");
+    });
+    expect(asked).toEqual([]);
+    await open(user, /^All files/);
+    await into(user, "Built-in files (Z:)");
+    expect(asked).toHaveLength(3);
+    act(() => {
+      h.store.getState().refreshFiles("");
+    });
+    await into(user, "System");
+    expect(asked).toHaveLength(3);
+  });
+
+  it("saves a system file as it is, and a folder's all", async () => {
+    const { h, user } = await section();
+    const save = vi.spyOn(h.core, "saveFiles");
+    await open(user, /^All files/);
+    await into(user, "Built-in files (Z:)", "System", "Apps", "Camera");
+    await user.click(await within(region()).findByRole("button", { name: "Save: Camera.app" }));
+    await waitFor(() => {
+      expect(save).toHaveBeenLastCalledWith("", ["@built_in/System/Apps/Camera/Camera.app"], undefined);
+    });
+    expect(await within(region()).findByRole("button", { name: "Save again: Camera.app" })).toBeInTheDocument();
+    await back(user);
+    await user.click(await within(region()).findByRole("button", { name: /^Save all/ }));
+    await waitFor(() => {
+      expect(save).toHaveBeenLastCalledWith(
+        "",
+        [
+          "Calendar/Calendar.aif",
+          "Calendar/Calendar.app",
+          "Calendar/Calendar.rsc",
+          "Camera/Camera.aif",
+          "Camera/Camera.app",
+        ].map((f) => `@built_in/System/Apps/${f}`),
+        undefined,
+      );
+    });
+  });
+
+  it("opens a system file with its facts, and nothing of what is in it", async () => {
+    const { h, user } = await section();
+    act(() => {
+      h.store.getState().setDevDetails(true);
+    });
+    const read = vi.spyOn(h.core, "fileBytes");
+    await open(user, /^All files/);
+    await into(user, "Phone memory (C:)", "System", "Data");
+    read.mockClear();
+    await user.click(within(region()).getByRole("button", { name: /^Contacts\.cdb/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Contacts.cdb" }));
+    expect(dialog.getByText("Phone memory (C:) › System › Data")).toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: /hex/ })).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("finds a file through all of them, and draws a long list in parts", async () => {
+    const { user } = await section();
+    await open(user, /^All files/);
+    await into(user, "Built-in files (Z:)", "System", "Libs");
+    expect(rows()).toHaveLength(200);
+    expect(within(region()).getByText("200 of 460 files shown")).toBeInTheDocument();
+    await user.click(within(region()).getByRole("button", { name: "Show more" }));
+    expect(rows()).toHaveLength(400);
+    await user.click(within(region()).getByRole("button", { name: "Show more" }));
+    expect(rows()).toHaveLength(460);
+    expect(within(region()).queryByRole("button", { name: "Show more" })).toBeNull();
+    for (let i = 0; i < 3; i++) await back(user);
+    await user.type(within(region()).getByRole("searchbox"), "cal");
+    await waitFor(() => {
+      expect(names()).toEqual(["Calendar", "Calendar.aif", "Calendar.app", "Calendar.rsc"]);
+    });
+    // where each is on a line of its own, and no kind for what has none
+    expect(rows()[1]?.textContent).toBe("Calendar.aifZ: › System › Apps › CalendarPre-built5.1 KB");
+  });
+
+  it("leaves the built-in drive out with the pre-built content", async () => {
+    const { user } = await section();
+    await open(user, /^All files/);
+    await into(user, "Built-in files (Z:)");
+    expect(within(region()).getByText(/^Built into the phone\./)).toBeInTheDocument();
+    await back(user);
+    await user.click(within(region()).getByRole("button", { name: /^Sort/ }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Show pre-built content" }));
+    await waitFor(() => {
+      expect(names()).toEqual(["Phone memory (C:)", "Memory card (E:)"]);
+    });
+  });
+
+  it("deletes a card's file from its drive, and offers it for none of the card's system files", async () => {
+    const { h, user } = await section();
+    const del = vi.spyOn(h.core, "cardDelete");
+    await open(user, /^All files/);
+    await into(user, "Memory card (E:)", "System", "Data");
+    expect(names()).toEqual(["Backup.dat"]);
+    expect(within(region()).queryByRole("button", { name: /^Delete…/ })).toBeNull();
+    await back(user);
+    await back(user);
+    await into(user, "Sounds");
+    await user.click(within(region()).getByRole("button", { name: "Delete…: Song.mp3" }));
+    const ask = within(await screen.findByRole("alertdialog"));
+    await user.click(ask.getByRole("button", { name: /delete/i }));
+    await waitFor(() => {
+      expect(del).toHaveBeenCalledTimes(1);
+    });
+    expect(del.mock.calls[0]?.[1][0]?.held).toMatchObject({ folder: ["Sounds"], name: "Song.mp3", card: true });
   });
 });

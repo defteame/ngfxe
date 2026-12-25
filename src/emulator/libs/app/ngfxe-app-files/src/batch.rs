@@ -5,6 +5,7 @@
 //! for. A host takes the files one by one ([`Batch::next`]) and writes them where it writes: a zip in a browser, a
 //! folder on a person's computer.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, VecDeque, btree_map};
 
 use ngfxe_app_proto::protocol::{FileGroup, FilesSaved, FilesSaving, LeftOut, PersonalData};
@@ -12,6 +13,7 @@ use ngfxe_media::names::{Taken, folder_name, host_file_name, zip_path};
 use ngfxe_media::personal::{NoSim, TextMessage, When, package};
 use ngfxe_media::{Kind, names};
 
+use crate::drives::{self, OnDrive};
 use crate::messages::{Message, Piece};
 use crate::places::{CARD, PHONE_MEMORY, Place, shown};
 use crate::reader::{Reader, Row, group_of};
@@ -76,7 +78,7 @@ impl core::fmt::Debug for Made {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Next<'r> {
     /// A file to write, and its bytes.
-    File(Item, &'r [u8]),
+    File(Item, Cow<'r, [u8]>),
     /// A file of the batch's own.
     Made(Made),
     /// Only files the phone is still writing are left: ask again when its flash was read again, or give up
@@ -270,7 +272,8 @@ const fn saved_as(kind: Kind) -> Kind {
 
 impl Batch {
     /// The files `ids` of `reader`, in that order, and the `personal` data beside them: contacts beside messages or calls are
-    /// there for the names alone. The files of one Java app go by its name, those of several each in a folder by its own.
+    /// there for the names alone. The files of one Java app go by its name, those of several each in a folder by its own. Files
+    /// of a drive's list keep their folders, from the first that is not the same for all of them.
     #[must_use]
     pub fn save(reader: &Reader, key: &str, ids: &[String], personal: Option<&PersonalData>, about: &About) -> Batch {
         let mut taken = Taken::default();
@@ -282,7 +285,25 @@ impl Batch {
         let suites = suites(reader);
         let suite = |id: &String| suites.get(reader.row(id)?.entry.folder.as_slice());
         let apps: BTreeSet<&String> = ids.iter().filter_map(suite).collect();
+        let on_drives: Vec<&OnDrive> = ids.iter().filter_map(|id| reader.on_drive(id)).collect();
+        let shared = drives::shared(&on_drives);
         for id in ids {
+            if let Some(f) = reader.on_drive(id) {
+                groups.push(FileGroup::Other);
+                let folders = f.folder().get(shared..).unwrap_or_default().iter();
+                let path = folders
+                    .map(|f| folder_name(f))
+                    .chain([f.saved_as()])
+                    .collect::<Vec<_>>();
+                b.left.push_back(Item {
+                    id: id.clone(),
+                    path: taken.free(&path.join("/")),
+                    kind: f.kind(),
+                    time: f.time,
+                    name: f.shown(),
+                });
+                continue;
+            }
             if let Some(m) = reader.messages().iter().find(|m| m.row.id == *id) {
                 groups.push(FileGroup::Messages);
                 b.message(m, "Message ", &mut taken);
@@ -453,7 +474,12 @@ impl Batch {
         }
         while let Some(i) = self.left.pop_front() {
             let Some(r) = reader.held(&i.id) else {
-                self.left_out.push(LeftOut::new(i.name, GONE));
+                let why = if reader.on_drive(&i.id).is_some() {
+                    NO_BYTES
+                } else {
+                    GONE
+                };
+                self.left_out.push(LeftOut::new(i.name, why));
                 continue;
             };
             if !r.settled {
@@ -618,6 +644,8 @@ const LONG_AGO: When = When {
 pub const README: &str = "README.txt";
 /// Why a file is not written: it is gone.
 const GONE: &str = "it is no longer on the phone as it was listed";
+/// Why a file is not written: its bytes are not all in the phone's memory.
+const NO_BYTES: &str = "it can't be read";
 /// Why a file is not written: the phone never finished.
 const STILL_WRITTEN: &str = "the phone is still writing it";
 /// Why a file is not written: the phone is paused in the middle of it.

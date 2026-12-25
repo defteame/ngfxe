@@ -15,7 +15,7 @@ workspace = true
 [features]
 # A person's computer: files written to their disk, and the files helper (`src/native/`). The desktop app and the command
 # line turn it on.
-native = ["dep:ngfxe-host", "dep:ngfxe-media-image", "dep:serde", "dep:serde_json", "ngfxe-fw-media/serde"]
+native = ["dep:ngfxe-host", "dep:ngfxe-media-image", "dep:serde", "ngfxe-fw-media/serde"]
 
 # The same in the browser's files worker (`ngfxe-web-files`), the desktop's files helper (`ngfxe-app-driver`) and the
 # command line, so it builds on every target, wasm32 included.
@@ -30,10 +30,11 @@ ngfxe-zip = { workspace = true }
 ngfxe-card = { workspace = true }
 # a file's checksum, a path's
 ngfxe-digest = { workspace = true }
+# a drive's list, as the page asks for it; `native`: the helper's messages
+serde_json = { workspace = true }
 # `native`: the person's own clock; the helper's messages
 ngfxe-host = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
 # `native`: a picture the page has no decoder for, decoded in the helper
 ngfxe-media-image = { workspace = true, optional = true }
 # a phone's files out of its flash image

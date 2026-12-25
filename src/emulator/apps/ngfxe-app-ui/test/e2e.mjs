@@ -5658,7 +5658,7 @@ const all = {
     cardDeleteScene({ page, die }, { shots: opt("--shots", null), mp3s: opt("--card-mp3").split(",") }),
   "card-content": () =>
     cardContentScene(
-      { page, importDie, at: withQuery(url, "flag.models.early", "on"), length: statSync(die).size },
+      { page, importDie, downloads, at: withQuery(url, "flag.models.early", "on"), die },
       {
         shots: opt("--shots", null),
         files: opt("--card-files")?.split(","),

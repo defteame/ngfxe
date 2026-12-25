@@ -11,6 +11,7 @@
 //! A JAR is unpacked once, and again only when it or its descriptor is another: a running phone's flash is read every few
 //! seconds.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, btree_map};
 
 use ngfxe_app_proto::protocol::{FileGroup, FileHeld, FileMark, FileView, PhoneApp};
@@ -246,7 +247,7 @@ pub(crate) fn icon<'r>(apps: &'r [App], rows: &[Row], id: &str) -> Option<Held<'
         let r = rows.get(a.jar?).filter(|r| r.id == jar)?;
         Some(Held {
             kind: Kind::Png,
-            data: &a.about.icon.as_ref()?.png,
+            data: Cow::Borrowed(&a.about.icon.as_ref()?.png),
             settled: r.settled,
         })
     })

@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: MPL-2.0
+// The drives of a Series 60 phone in *All files*: every file of its own memory, its memory card and its ROM, the system's too, by
+// their real names. The listing has a line a drive and the page asks for a drive's list where it shows it. A file that is in the
+// listing too (a person's) is shown as it is known there: its kind, its marks, and whether it can be deleted.
+
+import type { DriveList, DriveName, FilesView, FolderHeld, PhoneFile, PhoneFolder } from "../../core/types";
+import type { FolderRow, Place } from "./listing";
+
+/** The drives' names at the top of *All files*, each with the letter the phone's own programs know it by. */
+export const DRIVES: Readonly<Record<DriveName, string>> = {
+  phone: "Phone memory (C:)",
+  card: "Memory card (E:)",
+  built_in: "Built-in files (Z:)",
+};
+
+/** The lists read, each with its id. */
+export type DriveLists = Readonly<Partial<Record<DriveName, { id: string; list: DriveList }>>>;
+
+/** A folder of *All files*; `held`: files can be put into it. */
+export interface FolderAt {
+  folder: readonly string[];
+  held?: FolderHeld;
+}
+
+/** The drive a place is on; null elsewhere, and where every drive is. */
+export function driveAt(place: Place): DriveName | null {
+  const top = place.at === "folder" ? place.path[0] : undefined;
+  return (Object.keys(DRIVES) as DriveName[]).find((d) => DRIVES[d] === top) ?? null;
+}
+
+/** The names over the folder shown, from its drive's; empty at the drive itself, and off the drives. */
+export function overAt(place: Place): string {
+  return place.at === "folder" && driveAt(place) !== null ? place.path.slice(0, -1).join(" › ") : "";
+}
+
+/** A way of folders with a drive's letter alone in place of its name, as a row says where its file is. */
+export function byLetter(path: readonly string[]): string {
+  const [top, ...rest] = path;
+  const letter = /\(([A-Z]:)\)$/.exec(Object.values(DRIVES).find((name) => name === top) ?? "")?.[1];
+  return (letter === undefined ? path : [letter, ...rest]).join(" › ");
+}
+
+/** The drives' rows as the listing itself has them, there before their lists are. */
+export const driveRows = (view: FilesView, prebuilt: boolean): FolderRow[] =>
+  (view.drives ?? [])
+    .filter((d) => prebuilt || d.drive !== "built_in")
+    .map(({ drive, files, bytes }) => ({ name: DRIVES[drive], path: [DRIVES[drive]], files, bytes }));
+
+/** Whether every drive of `view` has a list; one read before stands until the next is there. */
+export const drivesRead = (view: FilesView, lists: DriveLists): boolean =>
+  (view.drives ?? []).every((d) => lists[d.drive] !== undefined);
+
+/** What the id of a file in a drive's list begins with; the rest is its id in the listing. */
+const ON_DRIVE = "@";
+
+/** Whether a file is known by its folder's entry alone: a phone's own, whose bytes nothing here looks into. */
+export const bare = (f: Pick<PhoneFile, "id" | "kind_by">): boolean =>
+  f.id.startsWith(ON_DRIVE) && f.kind_by === "extension";
+
+/** The files of the drives as rows of *All files*, drive by drive. */
+export function filesOnDrives(view: FilesView, lists: DriveLists): PhoneFile[] {
+  const known = new Map(view.files.map((f) => [ON_DRIVE + f.id, f]));
+  return (view.drives ?? []).flatMap(({ drive }) =>
+    (lists[drive]?.list.folders ?? []).flatMap(({ path, files }) => {
+      const folder = [DRIVES[drive], ...path];
+      return files.map((f): PhoneFile => {
+        const own = known.get(f.id);
+        if (own !== undefined) return { ...own, id: f.id, name: f.name, folder };
+        const marks = drive === "built_in" ? (["prebuilt"] as const) : [];
+        return { ...f, kind_by: "extension", marks: [...marks], group: "other", folder };
+      });
+    }),
+  );
+}
+
+/** The folders of the drives, those with nothing in them too, a drive's top before what is in it. A folder of the memory card
+ *  that takes files is the listing's. */
+export function foldersOnDrives(view: FilesView, lists: DriveLists): FolderAt[] {
+  const takes = new Map((view.folders ?? []).filter((f) => f.held.card).map((f) => [f.held.path.join("/"), f.held]));
+  return (view.drives ?? []).flatMap(({ drive }) =>
+    (lists[drive]?.list.folders ?? []).map(({ path }) => {
+      const folder = [DRIVES[drive], ...path];
+      const held = drive === "card" ? takes.get(path.join("/")) : undefined;
+      return held === undefined ? { folder } : { folder, held };
+    }),
+  );
+}
+
+/** `f` as a folder files are put into; null where it takes none. */
+export const takesFiles = (f: FolderAt | null): PhoneFolder | null =>
+  f?.held === undefined ? null : { folder: [...f.folder], held: f.held };

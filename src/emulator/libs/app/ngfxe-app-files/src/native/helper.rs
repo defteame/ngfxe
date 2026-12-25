@@ -203,7 +203,7 @@ impl<W: Write> Helper<W> {
 
     fn bytes(&mut self, id: u32, file: &str, max: Option<u32>) {
         let mime = self.reader.held(file).map_or("", |h| h.kind.mime()).to_owned();
-        let r = self.reader.bytes(file, max).map(|(b, total)| (b.to_vec(), total));
+        let r = self.reader.bytes(file, max).map(|(b, total)| (b.into_owned(), total));
         match r {
             Ok((b, total)) => self.answer(&Answer::Bytes { id, total, mime }, &[&b]),
             Err(why) => self.answer(&Answer::Refused { id, why }, &[]),
@@ -213,7 +213,7 @@ impl<W: Write> Helper<W> {
     /// A file's picture, decoded here: this process is the one a hostile file may end.
     fn picture(&mut self, id: u32, file: &str) {
         let packed = match self.reader.held(file) {
-            Some(h) => preview(h.kind, h.data)
+            Some(h) => preview(h.kind, &h.data)
                 .map(|p| p.pack())
                 .map_err(|r| r.code().to_owned()),
             None => Err(GONE.to_owned()),

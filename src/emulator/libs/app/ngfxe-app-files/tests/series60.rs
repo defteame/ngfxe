@@ -5,10 +5,12 @@
 
 mod support;
 
+use std::collections::BTreeMap;
+
 use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
 use ngfxe_app_files::reader::{BLOCK, Head, MadeFrom, QUIET_US, Reader};
 use ngfxe_app_files::{About, Batch, Next, PhoneTime};
-use ngfxe_app_proto::protocol::{FileGroup, FileMark, FilesState, PhoneFile, Space};
+use ngfxe_app_proto::protocol::{DriveList, DriveName, FileGroup, FileMark, FilesState, PhoneFile, Space};
 use ngfxe_testkit::synth::lffs::{Drive, LIST};
 use ngfxe_testkit::synth::wd2;
 use support::{amr, gif, jar, jpeg};
@@ -163,7 +165,7 @@ fn a_phone_at_rest_is_listed_as_its_file_manager_shows_it() {
     };
     assert!(used > 500 && used < 10_000 && size > 4 * 65_000, "{used} of {size}");
     let photo = r.rows().iter().find(|r| r.entry.name == "Photo.jpg").unwrap();
-    assert_eq!(r.bytes(&photo.id, None), Ok((jpeg(1).as_slice(), None)));
+    assert_eq!(r.bytes(&photo.id, None), Ok((jpeg(1).into(), None)));
 }
 
 #[test]
@@ -299,7 +301,7 @@ fn a_memory_that_does_not_read_is_told_and_the_card_still_listed() {
         let mut r = Reader::new("k");
         r.flash(whole(false, 0), phone(d));
         let v = r.view();
-        assert_eq!((v.state, v.error.as_deref()), (FilesState::Failed, Some(why)));
+        assert_eq!((v.state, v.error.as_deref()), (FilesState::Ready, Some(why)));
         assert!(v.files.is_empty() && v.memory.is_none());
         r.card(Some(&card()), 0);
         let v = r.view();
@@ -311,7 +313,7 @@ fn a_memory_that_does_not_read_is_told_and_the_card_still_listed() {
         assert_eq!((v.state, v.error.as_deref()), (FilesState::Ready, Some(why)));
         assert_eq!((v.files.len(), v.folders.len()), (0, 1));
         r.card(None, 0);
-        assert_eq!((r.state(), r.rows().len()), (FilesState::Failed, 0));
+        assert_eq!((r.state(), r.rows().len()), (FilesState::Ready, 0));
         // started: whole again
         r.flash(whole(true, 5), phone(&drive()));
         let v = r.view();
@@ -325,14 +327,14 @@ fn a_running_phone_is_waited_for_while_it_writes() {
     let mut r = Reader::new("k");
     // its first start: no drive yet, then one that is being made
     r.flash(whole(true, 0), phone(&blank()));
-    assert_eq!((r.state(), r.error()), (FilesState::Failed, Some(NOT_STARTED)));
+    assert_eq!((r.state(), r.error()), (FilesState::Ready, Some(NOT_STARTED)));
     let mut half = drive();
     half.copy_block(0);
     let (head, bytes) = changed(&phone(&half), 1_000_000);
     r.flash(head, bytes);
     assert_eq!((r.state(), r.error()), (FilesState::Reading, None));
     r.flash(later(1_000_000 + QUIET_US), Vec::new());
-    assert_eq!((r.state(), r.error()), (FilesState::Failed, Some(NOT_READ)));
+    assert_eq!((r.state(), r.error()), (FilesState::Ready, Some(NOT_READ)));
     let (head, bytes) = changed(&phone(&drive()), 9_000_000);
     r.flash(head, bytes);
     assert_eq!((r.state(), r.error()), (FilesState::Ready, None));
@@ -386,10 +388,7 @@ fn a_card_waits_while_a_running_phone_s_memory_may_read_yet() {
     // no card then: one put in later is listed at once
     let mut r = begin(false);
     r.flash(later(1_000_000 + QUIET_US), Vec::new());
-    assert_eq!(
-        listing(&r),
-        (FilesState::Failed, 0, 0, false, Some(NOT_READ.to_owned()))
-    );
+    assert_eq!(listing(&r), (FilesState::Ready, 0, 0, false, Some(NOT_READ.to_owned())));
     r.card(Some(&card()), 9_000_000);
     assert_eq!(listing(&r), told);
 }
@@ -541,4 +540,169 @@ fn an_export_keeps_the_phone_s_folders() {
     assert_eq!(paths.len(), want.len());
     let said = format!("  Files the phone saved last may be missing: {DAMAGED}\r\n");
     assert!(readme.contains(&said), "{readme}");
+}
+
+/// The files of the drive `name`, by path from its top, with their ids, as a page reads its list.
+fn on(r: &Reader, name: DriveName) -> BTreeMap<String, String> {
+    let v = r.view();
+    let d = v.drives.iter().find(|d| d.drive == name).expect("the drive");
+    let (json, more) = r.bytes(&d.list, None).expect("its list");
+    let list: DriveList = serde_json::from_slice(&json).expect("a list");
+    assert_eq!((list.drive, more), (name, None));
+    let mut out = BTreeMap::new();
+    let mut bytes = 0;
+    for folder in list.folders {
+        for f in folder.files {
+            bytes += u64::from(f.size);
+            out.insert([folder.path.as_slice(), &[f.name]].concat().join("/"), f.id);
+        }
+    }
+    assert_eq!((d.files as usize, d.bytes), (out.len(), bytes));
+    out
+}
+
+fn drives(r: &Reader) -> Vec<DriveName> {
+    r.view().drives.iter().map(|d| d.drive).collect()
+}
+
+/// What a save of the files `ids` writes, by path.
+fn saved(r: &Reader, ids: &[&String]) -> BTreeMap<String, Vec<u8>> {
+    let ids: Vec<String> = ids.iter().map(|id| (*id).clone()).collect();
+    let mut b = Batch::save(r, "k", &ids, None, &About::default());
+    let mut out = BTreeMap::new();
+    loop {
+        match b.next(r) {
+            Next::File(i, d) => assert!(out.insert(i.path, d.into_owned()).is_none(), "a path of its own"),
+            Next::Made(f) => panic!("{f:?}"),
+            Next::Waiting => panic!("nothing is being written"),
+            Next::Done => return out,
+        }
+    }
+}
+
+const ON_CARD: [&str; 3] = ["Images/_PAlbTN/b.gif", "system/apps/Tool/Tool.gif", "b.gif"];
+
+#[test]
+fn every_file_of_the_drives_is_listed_by_its_real_name() {
+    let mut r = Reader::new("k");
+    r.flash(whole(false, 0), phone(&drive()));
+    assert_eq!(drives(&r), [DriveName::Phone, DriveName::BuiltIn]);
+    r.card(Some(&card_of(&ON_CARD)), 0);
+    assert_eq!(drives(&r), [DriveName::Phone, DriveName::Card, DriveName::BuiltIn]);
+    let c = on(&r, DriveName::Phone);
+    let want = [
+        "Nokia/Images/Photo.jpg",
+        "Nokia/Images/_PAlbTN/Photo.jpg",
+        "Nokia/Note.gif",
+        "Nokia/Sounds/Digital/Clip.amr",
+        "System/Data/Contacts.cdb",
+        "System/MIDlets/[1013f50e]/Snake.jar",
+    ];
+    assert_eq!(c.keys().collect::<Vec<_>>(), want);
+    let mut on_card = ON_CARD;
+    on_card.sort_unstable();
+    assert_eq!(on(&r, DriveName::Card).keys().collect::<Vec<_>>(), on_card);
+    let z = on(&r, DriveName::BuiltIn);
+    assert_eq!(z["Nokia/Sounds/Digital/Nokia tune.mid"].get(..1), Some("@"));
+    // the listing of a person's files is as it was, and its files are the same ones there
+    let v = r.view();
+    assert_eq!(listed(&v.files)[..5], PHONE);
+    let photo = v.files.iter().find(|f| f.view.name.as_deref() == Some("Photo.jpg"));
+    assert_eq!(c["Nokia/Images/Photo.jpg"], format!("@{}", photo.unwrap().view.id));
+    // each file's bytes are its own
+    let read = |id: &String| r.bytes(id, None).expect("its bytes").0.into_owned();
+    assert_eq!(read(&c["Nokia/Images/Photo.jpg"]), jpeg(1));
+    assert_eq!(read(&c["Nokia/Images/_PAlbTN/Photo.jpg"]), gif());
+    assert_eq!(read(&c["System/Data/Contacts.cdb"]), b"the phone's own");
+    assert_eq!(read(&on(&r, DriveName::Card)["system/apps/Tool/Tool.gif"]), gif());
+    assert_eq!(read(&z["Nokia/Sounds/Digital/Nokia tune.mid"]), MIDI);
+    let first = r.bytes(&c["System/Data/Contacts.cdb"], Some(3));
+    assert_eq!(first, Ok((b"the"[..].into(), Some(15))));
+    // a phone of another kind has none
+    let mut other = Reader::new("k");
+    other.card_alone(&card());
+    assert!(other.view().drives.is_empty());
+}
+
+#[test]
+fn a_save_of_a_drive_s_files_keeps_their_folders() {
+    let mut r = Reader::new("k");
+    r.flash(whole(false, 0), phone(&drive()));
+    let (c, z) = (on(&r, DriveName::Phone), on(&r, DriveName::BuiltIn));
+    // the whole drive, by the phone's own names; an ending no computer is to run gets a harmless one
+    let all = saved(&r, &c.values().collect::<Vec<_>>());
+    let want = [
+        "Nokia/Images/Photo.jpg",
+        "Nokia/Images/_PAlbTN/Photo.jpg",
+        "Nokia/Note.gif",
+        "Nokia/Sounds/Digital/Clip.amr",
+        "System/Data/Contacts.cdb",
+        "System/MIDlets/[1013f50e]/Snake.jar.bin",
+    ];
+    assert_eq!(all.keys().collect::<Vec<_>>(), want);
+    assert_eq!(all["System/Data/Contacts.cdb"], b"the phone's own");
+    // a folder's, from the first that they do not share
+    let images: Vec<&String> = c
+        .iter()
+        .filter(|(p, _)| p.starts_with("Nokia/Images"))
+        .map(|(_, id)| id)
+        .collect();
+    let paths: Vec<String> = saved(&r, &images).into_keys().collect();
+    assert_eq!(paths, ["Photo.jpg", "_PAlbTN/Photo.jpg"]);
+    // several drives', each under its letter
+    let two = [&c["Nokia/Note.gif"], &z["Nokia/Sounds/Digital/Nokia tune.mid"]];
+    let paths: Vec<String> = saved(&r, &two).into_keys().collect();
+    assert_eq!(paths, ["C/Nokia/Note.gif", "Z/Nokia/Sounds/Digital/Nokia tune.mid"]);
+    // an export has a person's files alone
+    let (paths, _) = export(&r, true);
+    assert!(paths.iter().all(|p| !p.contains("Contacts")), "{paths:?}");
+}
+
+#[test]
+fn a_drive_s_list_is_another_once_something_on_it_changed() {
+    let mut r = Reader::new("k");
+    let mut d = drive();
+    r.flash(whole(true, 0), phone(&d));
+    let ids = |r: &Reader| r.view().drives.into_iter().map(|d| d.list).collect::<Vec<_>>();
+    let before = ids(&r);
+    r.flash(later(QUIET_US), Vec::new());
+    let (head, bytes) = changed(&phone(&d), 2 * QUIET_US);
+    r.flash(head, bytes);
+    assert_eq!(ids(&r), before, "the same files");
+    // a system file more: another list of C:, and Z:'s is as it was
+    d.next_block();
+    d.file_at("System/Data/New.dat", b"new");
+    d.list();
+    let (head, bytes) = changed(&phone(&d), 3 * QUIET_US);
+    r.flash(head, bytes);
+    let now = ids(&r);
+    assert!(now[0] != before[0] && now[1] == before[1], "{now:?}");
+    assert!(r.bytes(&before[0], None).is_err());
+    // it is taken once the phone has let it be
+    let new = on(&r, DriveName::Phone)["System/Data/New.dat"].clone();
+    assert_eq!(r.held(&new).map(|h| h.settled), Some(false));
+    r.flash(later(4 * QUIET_US), Vec::new());
+    let held = r.held(&new).unwrap();
+    assert_eq!((held.settled, held.data.as_ref()), (true, b"new".as_slice()));
+    // a block of it is being moved: what lies at a file's places now may be another's
+    d.copy_block(0);
+    let (head, bytes) = changed(&phone(&d), 5 * QUIET_US);
+    r.flash(head, bytes);
+    r.flash(later(7 * QUIET_US), Vec::new());
+    assert_eq!(r.held(&new).map(|h| h.settled), Some(false));
+}
+
+/// The ROM is there where the phone's own memory does not read, or was never made.
+#[test]
+fn the_built_in_files_are_listed_without_the_phone_s_memory() {
+    for (d, why) in [(damaged(), DAMAGED), (blank(), NOT_STARTED)] {
+        let mut r = Reader::new("k");
+        r.flash(whole(false, 0), phone(&d));
+        let v = r.view();
+        assert_eq!((v.state, v.error.as_deref()), (FilesState::Ready, Some(why)));
+        assert_eq!(drives(&r), [DriveName::BuiltIn]);
+        assert!(!on(&r, DriveName::BuiltIn).is_empty() && v.files.is_empty());
+        r.card(Some(&card()), 0);
+        assert_eq!(drives(&r), [DriveName::Card, DriveName::BuiltIn]);
+    }
 }

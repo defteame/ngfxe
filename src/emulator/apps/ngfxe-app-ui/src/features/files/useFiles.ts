@@ -22,11 +22,22 @@ import type {
 } from "../../core/types";
 import { filesOf, idsOf, withApps, type Listed } from "../../model/files/apps";
 import {
+  driveAt,
+  driveRows,
+  drivesRead,
+  type FolderAt,
+  filesOnDrives,
+  foldersOnDrives,
+  takesFiles,
+  DRIVES,
+} from "../../model/files/drives";
+import {
   addsAt,
   fileMark,
   filtersAt,
   folderAt,
   groupRows,
+  type FolderRow,
   type GroupRow,
   isPrebuilt,
   KINDS,
@@ -62,7 +73,8 @@ import { iconsOf, ROW_ICON } from "./icons";
 const NO_FILES: readonly PhoneFile[] = [];
 const NO_APPS: readonly PhoneApp[] = [];
 const NO_MESSAGES: readonly MultimediaMessage[] = [];
-const NO_FOLDERS: readonly PhoneFolder[] = [];
+const NO_FOLDERS: readonly FolderAt[] = [];
+const NO_LISTS = {};
 const NOTHING: ReadonlySet<string> = new Set();
 
 /** What a person set at a place, until they leave it. */
@@ -90,6 +102,8 @@ export interface Files {
   groups: readonly GroupRow[];
   /** Its files can be shown and saved now. */
   ready: boolean;
+  /** The drives of a phone that has them, at the top of *All files* until their files can be shown (`ready`). */
+  drives: readonly FolderRow[];
   /** Its own files are missing from the place shown, as its memory can't be read (why is the view's `error`): the listing is
    *  its memory card's alone, or a running phone's with its files as last read. Not in the card's own folders, which are
    *  whole. */
@@ -255,26 +269,43 @@ export function useFiles(phone: string): Files {
   const rows = useMemo(() => withApps(all, apps), [all, apps]);
   const shownRows = useMemo(() => (prebuilt ? rows : rows.filter((x) => !isPrebuilt(x))), [rows, prebuilt]);
   const groups = useMemo(() => groupRows(rows, shownRows), [rows, shownRows]);
-  const folders = view?.folders ?? NO_FOLDERS;
   const kept = state?.place ?? KINDS;
+  // *All files* of a phone with drives begins with them; their lists are read as it is opened, and again as they change
+  const onDrives = state?.drives ?? NO_LISTS;
+  const byDrive = view?.drives !== undefined;
+  const inFolders = kept.at === "folder";
+  useEffect(() => {
+    if (inFolders && view?.drives !== undefined) void store.getState().readDrives(phone);
+  }, [store, phone, inFolders, view?.drives]);
+  const tree = useMemo(
+    () => (inFolders && view && byDrive ? filesOnDrives(view, onDrives) : all),
+    [inFolders, view, byDrive, onDrives, all],
+  );
+  const shownTree = useMemo(() => (prebuilt ? tree : tree.filter((x) => !isPrebuilt(x))), [tree, prebuilt]);
+  const folders = useMemo(() => {
+    if (!inFolders || !view || !byDrive) return view?.folders ?? NO_FOLDERS;
+    const every = foldersOnDrives(view, onDrives);
+    return prebuilt ? every : every.filter((f) => f.folder[0] !== DRIVES.built_in);
+  }, [inFolders, view, byDrive, onDrives, prebuilt]);
+  const read = view?.state === "ready" && (!inFolders || drivesRead(view, onDrives));
   // a folder emptied meanwhile: the nearest above it that is still there (once there is a listing to say so)
-  const place = view?.state === "ready" ? placeLeft(all, kept, folders) : kept;
+  const place = read ? placeLeft(tree, kept, folders) : kept;
 
   // the filter, the search and the choice, for the place they were made at
   const at = JSON.stringify(place);
   const [held, setHeld] = useState<Here>({ at, ...NOWHERE });
   const here = held.at === at ? held : { at, ...NOWHERE };
-  const [everyHere, shownHere] = place.at === "group" ? [rows, shownRows] : [all, files];
+  const [everyHere, shownHere] = place.at === "group" ? [rows, shownRows] : [tree, shownTree];
   const filters = useMemo(() => filtersAt(rows, place), [rows, at]); // eslint-disable-line react-hooks/exhaustive-deps -- `at` is the place
   const from = here.from !== null && filters.includes(here.from) ? here.from : null;
   const sort = state?.sort ?? DEFAULT_SORT;
   const listing = useMemo(
-    () => shownOf(listAt(shownHere, place, from, folders), place, here.words, sort),
-    [shownHere, folders, at, from, here.words, sort], // eslint-disable-line react-hooks/exhaustive-deps -- `at` is the place
+    () => shownOf(listAt(shownHere, place, from, folders, byDrive), place, here.words, sort),
+    [shownHere, folders, byDrive, at, from, here.words, sort], // eslint-disable-line react-hooks/exhaustive-deps -- `at` is the place
   );
   // everything there, whatever is left out of it
   const whole = useMemo(() => listAt(everyHere, place, null, folders).within, [everyHere, folders, at]); // eslint-disable-line react-hooks/exhaustive-deps -- `at` is the place
-  const ready = view?.state === "ready";
+  const ready = read;
   const chosen = useMemo(() => stillThere(here.chosen, listing.files), [here.chosen, listing]);
 
   const [asked, askDelete] = useState<readonly Listed[] | null>(null);
@@ -298,8 +329,10 @@ export function useFiles(phone: string): Files {
   );
   const takes = phone === "" && installs;
   // the running phone's folders take files over its cable, the card's whether the phone runs or not
-  const shown = view?.state === "ready" ? folderAt(folders, place) : null;
+  const shown = read ? takesFiles(folderAt(folders, place)) : null;
   const into = shown?.held.card === true ? (cardAdd === undefined ? null : shown) : takes ? shown : null;
+  // a file added goes onto the card: not offered where the phone's own memory and its ROM are shown
+  const onOwnDrive = ["phone", "built_in"].includes(driveAt(place) ?? "");
   // whether a row's files are all on the card, where a card reader deletes them
   const onItsCard = (x: Listed) => {
     const own = filesOf(x, listed);
@@ -316,7 +349,15 @@ export function useFiles(phone: string): Files {
     files,
     groups,
     ready,
-    unread: ready && view.error !== undefined && !(place.at === "folder" && place.path[0] === CARD_FOLDER),
+    drives:
+      !read && view?.state === "ready" && place.at === "folder" && place.path.length === 0
+        ? driveRows(view, prebuilt)
+        : [],
+    unread:
+      ready &&
+      view.error !== undefined &&
+      !(place.at === "folder" && place.path[0] === CARD_FOLDER) &&
+      !["card", "built_in"].includes(driveAt(place) ?? ""),
     busy: state?.busy ?? null,
     cardBusy,
     saved: state?.saved ?? NOTHING,
@@ -345,7 +386,7 @@ export function useFiles(phone: string): Files {
     words: here.words,
     find: (words) => {
       // what is out of sight is no longer chosen, as with the filter
-      const found = shownOf(listAt(shownHere, place, from, folders), place, words, sort).files;
+      const found = shownOf(listAt(shownHere, place, from, folders, byDrive), place, words, sort).files;
       setHeld({ ...here, words, chosen: stillThere(here.chosen, found) });
     },
     tools: (place.at === "group" || place.at === "folder") && (!ready || whole.length > 0),
@@ -367,7 +408,8 @@ export function useFiles(phone: string): Files {
         : onItsCard(x) && cardDelete !== undefined,
     asked,
     askDelete,
-    adds: (takes && addsAt(place, into)) || into?.held.card === true || (byCard && cardAdd !== undefined),
+    adds:
+      (takes && addsAt(place, into)) || into?.held.card === true || (byCard && cardAdd !== undefined && !onOwnDrive),
     into,
     nameOf,
   };

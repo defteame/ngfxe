@@ -14,6 +14,7 @@ import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { formatSize } from "@ngfxe/ui-kit/format";
 
 import { idsOf, type Listed } from "../../model/files/apps";
+import { bare } from "../../model/files/drives";
 import { hexDump, HEX_MAX } from "../../model/files/hex";
 import { fileMark } from "../../model/files/listing";
 import { saveWords, waitingWords } from "../../model/files/words";
@@ -102,7 +103,9 @@ export function FilePreview({
   if (now !== null && now !== last) setLast(now);
   const file = now ?? last;
   const open = now !== null;
-  const showsHex = hex && developer && file?.app === undefined;
+  // nor of the system's own files, which are saved as they are
+  const canHex = developer && file !== null && file.app === undefined && !bare(file);
+  const showsHex = hex && canHex;
   const wanted =
     open && file !== null && file.app === undefined && (shownAsPicture(file.kind, f.pictures?.kinds) || showsHex);
   const bytes = useBytes(f.phone, file, wanted);
@@ -168,7 +171,7 @@ export function FilePreview({
               </Tip>
             ) : null}
           </span>
-          {developer && file.app === undefined ? (
+          {canHex ? (
             <Button
               variant="ghost"
               aria-pressed={hex}

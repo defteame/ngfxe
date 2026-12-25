@@ -373,6 +373,7 @@ rules = [
   ] },
   { crate = "ngfxe-fw-media", why = "a phone's files out of its flash image: the one composition of its stores, so its direct users are the surfaces that list them, and none of them reads a store itself", only_from = [
     { crate = "ngfxe-app-files", why = "the apps' policy over a phone's files: the browser's files worker, the desktop's files helper and the command line read them through it" },
+    { crate = "ngfxe-app-driver", why = "a trial of its desktop core (a dev-dependency alone): the drives of a die as the app lists and saves them, held to the image" },
     { crate = "ngfxe-fw-facade", why = "the tools' facade: a die's files and stores for the studio and the tools' command line" },
     { crate = "ngfxe-fuzz", why = "the fuzz harness reads hostile images through it" },
     { crate = "ngfxe-tests", why = "the trials: a die's files held to its content pack and to the phone's own listing" },

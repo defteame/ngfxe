@@ -64,6 +64,7 @@ import type {
   WindowCommand,
 } from "../core/types";
 import type { Listed } from "../model/files/apps";
+import type { DriveLists } from "../model/files/drives";
 import type { Place } from "../model/files/listing";
 import type { Sort } from "../model/files/order";
 import type { DropPlan } from "../model/input/dropRoute";
@@ -690,6 +691,8 @@ export interface FilesBusy {
 export interface PhoneFilesState {
   /** The core's last listing; null until the first. */
   view: FilesView | null;
+  /** The lists of its drives, as far as they were read: once *All files* is opened, and again once a drive changed. */
+  drives: DriveLists;
   busy: FilesBusy | null;
   /** The last export's end, until another begins or its dialog closes; `short`: what of the phone's lists is not in it. */
   exported: (FilesSaved & { short: readonly string[] }) | null;
@@ -768,6 +771,8 @@ export interface FilesSlice {
   watchFiles(key: string): () => void;
   refreshFiles(key: string): void;
   goFiles(key: string, place: Place): void;
+  /** Reads the lists of its drives that are others than those the page has. */
+  readDrives(key: string): Promise<void>;
   /** A file's bytes, for a thumbnail or a preview. */
   fileBytes(key: string, id: string): Promise<Blob>;
   /** Saves files, multimedia messages and their parts (`ids`), and personal data beside them. */

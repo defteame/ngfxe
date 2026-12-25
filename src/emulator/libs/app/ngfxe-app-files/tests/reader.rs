@@ -128,7 +128,7 @@ fn a_multimedia_message_is_a_message_with_its_parts_and_never_its_files_name() {
         ]
     );
     assert_eq!(m.parts[1].text.as_deref(), Some("Grüße"));
-    assert_eq!(r.bytes(&m.parts[0].view.id, None), Ok((gif().as_slice(), None)));
+    assert_eq!(r.bytes(&m.parts[0].view.id, None), Ok((gif().into(), None)));
     assert_eq!(r.held(&m.parts[2].view.id).map(|h| h.kind), Some(Kind::Jpeg));
     // one that does not read is its file, whole
     let raw = &v.messages[0];
@@ -136,7 +136,7 @@ fn a_multimedia_message_is_a_message_with_its_parts_and_never_its_files_name() {
     assert_eq!(raw.parts[0].view.name.as_deref(), Some("Message.mms"));
     assert_eq!(
         r.bytes(&raw.parts[0].view.id, None),
-        Ok((b"no message at all".as_slice(), None))
+        Ok((b"no message at all".as_slice().into(), None))
     );
 }
 
@@ -152,8 +152,8 @@ fn a_file_cut_short_at_rest_is_marked_and_still_read() {
     let v = r.view();
     let f = one(&v.files, "Image001.jpg");
     assert_eq!(f.view.marks, [FileMark::CutShort]);
-    assert_eq!(r.bytes(&f.view.id, None), Ok((short.as_slice(), None)));
-    assert_eq!(r.bytes(&f.view.id, Some(4)), Ok((&short[..4], Some(40))));
+    assert_eq!(r.bytes(&f.view.id, None), Ok(((&short).into(), None)));
+    assert_eq!(r.bytes(&f.view.id, Some(4)), Ok(((&short[..4]).into(), Some(40))));
     assert!(r.bytes("ffff-00000000", None).is_err());
 }
 
@@ -603,7 +603,7 @@ fn a_java_app_is_one_by_its_name_with_its_files_and_its_icon() {
         (icon.kind, icon.name.as_deref(), icon.size),
         (Kind::Png, Some("icon.png"), PNG.len() as u64)
     );
-    assert_eq!(r.bytes(&icon.id, None), Ok((PNG, None)));
+    assert_eq!(r.bytes(&icon.id, None), Ok((PNG.into(), None)));
     assert!(v.files.iter().all(|f| f.view.id != icon.id));
     assert!(r.bytes("no.icon", None).is_err());
     r.dropped(FilesState::AfterRestart);

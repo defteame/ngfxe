@@ -10,6 +10,7 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { Empty } from "@ngfxe/ui-kit/components/empty";
 import { Callout, Spinner } from "@ngfxe/ui-kit/components/form";
 
+import { bare, driveAt } from "../../model/files/drives";
 import { listOf } from "../../model/files/listing";
 import { memoryFree, onCard } from "../../model/files/memoryCard";
 import { partsOf, talkAt } from "../../model/files/personal";
@@ -17,6 +18,7 @@ import {
   ADD_CARD,
   ADD_CARD_ALONE,
   ADD_RUNNING,
+  BUILT_IN,
   DELETED_ON_PHONE,
   listingWords,
   putWords,
@@ -108,7 +110,8 @@ function Notes({ f }: { f: Files }) {
   const { place } = f;
   if (f.view?.state !== "ready") return null;
   const top = place.at === "folder" && place.path.length === 0;
-  const kept = f.byCard && f.listing.files.some((x) => !onCard(x));
+  const drive = driveAt(place);
+  const kept = f.byCard && (drive === null || drive === "phone") && f.listing.files.some((x) => !onCard(x) && !bare(x));
   const adds =
     !top || (!f.byCard && (f.running || f.unread))
       ? null
@@ -120,6 +123,11 @@ function Notes({ f }: { f: Files }) {
   return (
     <>
       {adds === null ? null : <p className="text-note text-muted-foreground">{adds}</p>}
+      {drive === "built_in" && place.at === "folder" && place.path.length === 1 ? (
+        <p className="text-note text-muted-foreground" data-built-in="">
+          {BUILT_IN}
+        </p>
+      ) : null}
       {kept ? (
         <p className="text-note text-muted-foreground" data-deleted-on-phone="">
           {DELETED_ON_PHONE}

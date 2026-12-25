@@ -280,7 +280,7 @@ impl PhoneFiles {
         let (b, total) = self.reader.bytes(id, max).map_err(|e| JsError::new(&e))?;
         let mime = self.reader.held(id).map_or("", |h| h.kind.mime());
         Ok(object(&[
-            ("bytes", Uint8Array::from(b).into()),
+            ("bytes", Uint8Array::from(&*b).into()),
             ("type", mime.into()),
             ("total", total.map_or(JsValue::UNDEFINED, |t| (t as f64).into())),
         ]))
@@ -351,7 +351,7 @@ impl PhoneFiles {
         if let Some(i) = alone {
             return Ok(match step {
                 Next::File(_, d) => {
-                    give(d);
+                    give(&d);
                     object(&[
                         ("parts", parts.into()),
                         ("name", i.path.as_str().into()),
@@ -373,8 +373,8 @@ impl PhoneFiles {
         let refused = |e: String| JsError::new(&e);
         Ok(match step {
             Next::File(i, d) => {
-                give(&zip.file(&i.path, d, i.time.as_ref()).map_err(refused)?);
-                give(d);
+                give(&zip.file(&i.path, &d, i.time.as_ref()).map_err(refused)?);
+                give(&d);
                 object(&[("parts", parts.into())])
             }
             Next::Made(f) => {

@@ -50,6 +50,8 @@ export const CARD_WRITES =
 /** It was stopped while that was waited for. */
 export const CARD_STOPPED = "The phone was stopped, so its memory card was not changed.";
 /** Why a file of a phone's memory has no *Delete…*, where its card's files have one. */
+/** Under the top of a phone's ROM drive. */
+export const BUILT_IN = "Built into the phone. Programs are saved as they are in its ROM.";
 export const DELETED_ON_PHONE = "Files in the phone's memory are deleted on the phone.";
 export const EXPORT_INSTANCE = "Export phone instance";
 /** Under the lists of a phone without a file system: what else saves what is on it. */

@@ -136,6 +136,8 @@ pub fn protocol_ts() -> String {
     c.visit::<Event>();
     c.visit::<PhoneCommand>();
     c.visit::<KeyVerdict>();
+    // a drive's list, which comes as a file's bytes
+    c.visit::<crate::protocol::DriveList>();
     // what the web core's handle and its worker script tell each other beside the protocol
     c.visit::<crate::protocol::PcPhone>();
     c.visit::<crate::protocol::SoundAsk>();

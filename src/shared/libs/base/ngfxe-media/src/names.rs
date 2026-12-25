@@ -194,6 +194,31 @@ pub fn host_file_name(name: &str, kind: Kind) -> String {
     }
 }
 
+/// The endings of a Series 60 phone's own files that no computer runs, or acts on by showing them: its programs' and their
+/// parts', its databases and pictures.
+const SERIES60: [&str; 12] = [
+    "aif", "app", "cdb", "db", "fep", "gdr", "mbm", "mdl", "mif", "rsc", "skn", "tsk",
+];
+
+/// What the file `name` of a Series 60 phone's drive is saved as on any computer, by its name alone: as
+/// [`host_file_name`] names one of no known kind, the endings of the phone's own files kept.
+#[must_use]
+pub fn drive_file_name(name: &str) -> String {
+    let whole = own_file_name(name);
+    let own = |e: &str| SERIES60.iter().any(|s| s.eq_ignore_ascii_case(e));
+    if ending(&whole).is_some_and(own) {
+        whole
+    } else {
+        host_file_name(name, Kind::Unknown)
+    }
+}
+
+/// `name` as any computer takes it, its ending as it is: of a file whose maker is known, as the ones in a phone's ROM are.
+#[must_use]
+pub fn own_file_name(name: &str) -> String {
+    finish(&clean(name), "", "file")
+}
+
 /// What the phone's folder `name` is called on any computer: never empty, a device's, or with an ending that makes it more
 /// than a folder (a program's bundle, a place of Windows' own). A number's dot stays: `v1.2`.
 #[must_use]

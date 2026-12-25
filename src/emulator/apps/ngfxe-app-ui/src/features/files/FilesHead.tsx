@@ -12,6 +12,7 @@ import { Spinner } from "@ngfxe/ui-kit/components/form";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
 
+import { overAt } from "../../model/files/drives";
 import { groupName, listOf, placeName, up, type Place } from "../../model/files/listing";
 import { talkAt, talkName } from "../../model/files/personal";
 import { EXPORT_ALL, lastReadWords, listedWords } from "../../model/files/words";
@@ -98,6 +99,7 @@ export function FilesHead({ f }: { f: Files }) {
   const back = up(f.place);
   const list = listOf(f.place);
   const number = numberAt(f);
+  const over = overAt(f.place);
   if (back === null)
     return (
       <div className="flex items-start gap-1" data-files-head="">
@@ -158,6 +160,12 @@ export function FilesHead({ f }: { f: Files }) {
           <Refresh f={f} />
         </span>
       </div>
+      {/* a drive's folders lie deep: the way to the one shown on a line of its own */}
+      {over === "" ? null : (
+        <p className="text-note wrap-break-word text-muted-foreground" data-files-over="">
+          {over}
+        </p>
+      )}
       {number === "" ? null : <p className="text-note text-muted-foreground tabular-nums">{number}</p>}
       {f.tools ? <ListTools f={f} /> : null}
     </div>

@@ -82,8 +82,9 @@ pub use self::handle::{PcPhone, SoundAsk};
 pub use self::keys::tap::{table_of, verdict};
 pub use self::keys::{KeyBindings, KeyChord, KeyVerdict, ShortcutChord};
 pub use self::phone_files::{
-    AppKind, FileFrom, FileGroup, FileMark, FileView, FilesSaved, FilesSaving, FilesSource, FilesState, FilesView,
-    MultimediaMessage, MultimediaPart, PhoneApp, PhoneFile, PhoneFolder, Space,
+    AppKind, DriveFile, DriveFolder, DriveList, DriveName, DriveView, FileFrom, FileGroup, FileMark, FileView,
+    FilesSaved, FilesSaving, FilesSource, FilesState, FilesView, MultimediaMessage, MultimediaPart, PhoneApp,
+    PhoneFile, PhoneFolder, Space,
 };
 pub use self::probe::{ProbeRequest, ProbeResult, SoundSecond, SpeedSwitch};
 pub use self::skins::{

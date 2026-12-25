@@ -8,7 +8,7 @@
 import { CheckIcon, ChevronRightIcon, FolderIcon, SaveIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
 
-import { badgesOf, MarkBadges, rowFacts, Thumb } from "@ngfxe/preview";
+import { badgesOf, kindWords, MarkBadges, rowFacts, Thumb } from "@ngfxe/preview";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Checkbox } from "@ngfxe/ui-kit/components/checkbox";
 import { Empty } from "@ngfxe/ui-kit/components/empty";
@@ -21,6 +21,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 
 import type { PhoneFile, Space } from "../../core/types";
 import { idsOf, type Listed } from "../../model/files/apps";
+import { bare, byLetter, DRIVES } from "../../model/files/drives";
 import { appsAt, fileMark, folderFact, noneAt, type FolderRow } from "../../model/files/listing";
 import { CARD_FOLDER, cardUsed, filesSize, onCard } from "../../model/files/memoryCard";
 import { searches } from "../../model/files/order";
@@ -45,6 +46,8 @@ const CLEAR = "scroll-mb-32 [&_button]:scroll-mb-32";
 
 const nameOf = (f: PhoneFile) => f.name ?? "File";
 const folderKey = (name: string) => `folder ${name}`;
+/** The files drawn at first, and with each press on *Show more*. */
+const MOST = 200;
 
 /** A row's words: its name; where it is, on a line of its own where given (`place`); then its badges and facts, each
  *  whole: where they do not fit on one line they wrap onto a second, nothing left out (a single fact longer than the
@@ -62,14 +65,19 @@ function Words({
   facts: readonly string[];
 }) {
   const badges = badgesOf(marks).length > 0;
+  const last = place?.lastIndexOf(" › ") ?? 0;
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="truncate text-body font-strong text-foreground" title={name} dir="auto">
         {name}
       </span>
       {place === null ? null : (
-        <span className="truncate text-note text-muted-foreground" title={place}>
-          {place}
+        // the folder it lies in whole, the way to it cut where there is no room
+        <span className="flex min-w-0 text-note whitespace-pre text-muted-foreground" title={place}>
+          <span className="overflow-hidden text-ellipsis">{place.slice(0, Math.max(0, last))}</span>
+          <span className={cn("overflow-hidden text-ellipsis", last > 0 && "max-w-2/3 shrink-0")}>
+            {place.slice(Math.max(0, last))}
+          </span>
         </span>
       )}
       <span className="flex min-h-badge min-w-0 overflow-hidden text-note text-muted-foreground tabular-nums">
@@ -150,14 +158,19 @@ function FileRow({
   const save = saveWords(saved, f.asks);
   // in a kind, the folder is a fact of the row; in a folder it is where one stands, and a search says it first
   const folder = f.place.at === "group" ? folderFact(file) : null;
-  const below = f.place.at === "folder" ? file.folder.slice(f.place.path.length).join(" › ") : "";
-  // a file on the memory card, in a kind: where it is on a line of its own, over its facts
-  const place = file.app === undefined && folder !== null && onCard(file) ? folder : null;
+  const below = f.place.at === "folder" ? byLetter(file.folder.slice(f.place.path.length)) : "";
+  // a file on the memory card, in a kind, and one found on a phone's drives, which lies deep: where it is on a line of its
+  // own, over its facts
+  const deep = f.view?.drives !== undefined && below !== "" ? below : null;
+  const place = file.app === undefined && folder !== null && onCard(file) ? folder : deep;
+  // most of a phone's own files are of no kind that has a name: their rows don't each say so
+  const own = (more?: readonly string[]) =>
+    rowFacts(file, filesSize, more).filter((x) => file.kind !== "unknown" || !bare(file) || x !== kindWords("unknown"));
   const facts =
     file.app === undefined
       ? place !== null
-        ? rowFacts(file, filesSize)
-        : [...(below === "" ? [] : [below]), ...rowFacts(file, filesSize, folder === null ? [] : [folder])]
+        ? own()
+        : [...(below === "" ? [] : [below]), ...own(folder === null ? [] : [folder])]
       : appFacts(file.app, formatSize);
   const stop = tabbable ? 0 : -1;
   return (
@@ -286,9 +299,14 @@ export function FileList({ f, onOpen }: { f: Files; onOpen: (file: PhoneFile) =>
   const box = useRef<HTMLUListElement>(null);
   // the row the keyboard stops at: the last it was on, wherever that is now
   const [stop, setStop] = useState<string | null>(null);
-  const { folders, files } = f.listing;
+  // a drive's folder can hold hundreds, and a search through the drives finds thousands: as many are drawn as were asked for
+  const [most, setMost] = useState(MOST);
+  const folders = f.ready ? f.listing.folders : f.drives;
+  const found = f.ready ? f.listing.files : [];
+  const files = found.slice(0, most);
+  const more = found.length - files.length;
   const rows = folders.length + files.length;
-  if (!f.ready) return <Waiting f={f} />;
+  if (!f.ready && rows === 0) return <Waiting f={f} />;
   if (rows === 0)
     return searches(f.words) ? (
       <NothingFound f={f} />
@@ -302,7 +320,7 @@ export function FileList({ f, onOpen }: { f: Files; onOpen: (file: PhoneFile) =>
   const keys = [...folders.map((x) => folderKey(x.name)), ...files.map((x) => x.id)];
   const at = Math.max(0, stop === null ? 0 : keys.indexOf(stop));
   const chooseAll = () => {
-    f.choose(new Set(files.map(fileMark)));
+    f.choose(new Set(found.map(fileMark)));
   };
   const move = (e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && files.length > 0) {
@@ -315,7 +333,7 @@ export function FileList({ f, onOpen }: { f: Files; onOpen: (file: PhoneFile) =>
     e.preventDefault();
     box.current?.querySelectorAll<HTMLElement>("[data-row]")[to]?.focus();
   };
-  return (
+  const list = (
     <List asChild>
       <ul
         ref={box}
@@ -331,7 +349,9 @@ export function FileList({ f, onOpen }: { f: Files; onOpen: (file: PhoneFile) =>
           <Folder
             key={folderKey(x.name)}
             folder={x}
-            card={x.path.length === 1 && x.path[0] === CARD_FOLDER ? f.view?.card : undefined}
+            card={
+              x.path.length === 1 && (x.path[0] === CARD_FOLDER || x.path[0] === DRIVES.card) ? f.view?.card : undefined
+            }
             tabbable={i === at}
             onOpen={() => {
               f.go({ at: "folder", path: x.path });
@@ -357,5 +377,25 @@ export function FileList({ f, onOpen }: { f: Files; onOpen: (file: PhoneFile) =>
         ))}
       </ul>
     </List>
+  );
+  if (more <= 0) return list;
+  return (
+    <>
+      {list}
+      <div className="flex flex-wrap items-center gap-2" data-files-more="">
+        <span className="min-w-0 flex-1 text-note text-muted-foreground tabular-nums">
+          {files.length} of {count(found.length, "file")} shown
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setMost(most + MOST);
+          }}
+        >
+          Show more
+        </Button>
+      </div>
+    </>
   );
 }

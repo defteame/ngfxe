@@ -161,9 +161,10 @@ the same way while the phone is off, and a running 6230's over its cable.
 
 These two take files on their memory card alone.
 
-*Add files…* is at the top of *Phone content*, of every kind and of every folder, and among the phone's *Actions*. It
-takes any file, and so does the page when you drop files on it. The card lies under the phone's battery: a running phone
-is switched off, the files are put on the card, and the phone starts again. You are asked first.
+*Add files…* is at the top of *Phone content*, of every kind, of *All files* and of the memory card's folders, and among
+the phone's *Actions*. It takes any file, and so does the page when you drop files on it. The card lies under the
+phone's battery: a running phone is switched off, the files are put on the card, and the phone starts again. You are
+asked first.
 
 - Pictures go into the card's folder *Images*, sounds into *Sound clips* and videos into *Video clips*. Everything else
   goes to the top of the card. In a folder of the card, files go into that folder.
@@ -173,7 +174,13 @@ is switched off, the files are put on the card, and the phone starts again. You 
 - *Delete…* deletes the files of the card, with the phone switched off for it, several in one go. Files in the phone's
   own memory are deleted on the phone.
 
-The phone's system folders are not listed. Its contacts, messages, calendar and calls are not read yet.
+*All files* has every file of these phones, the system's and the hidden ones too, on the drives the phone knows them by:
+*Phone memory (C:)*, *Memory card (E:)* and *Built-in files (Z:)*, its ROM, which counts as pre-built content. Each can
+be saved, and a folder or a drive as a whole with its folders. D: is the phone's working memory and is not listed.
+Programs on Z: are saved as they are in the ROM. Some system files hold saved passwords, so do not pass them on. The
+kinds and *Export all content…* have your own files and leave out the system's.
+
+Contacts, messages, the calendar and calls are not read yet.
 
 ## Export all content
 

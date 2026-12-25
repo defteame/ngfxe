@@ -9,6 +9,8 @@ helper (`ngfxe-app-driver`) and the command line.
 - `reader`: one phone's files, followed (`Reader`): its flash whole, then the blocks that change while it runs; the
   listing the page shows; a file's bytes. The stability rule is here: a running phone's file is taken once nothing of it
   changed for seven seconds of the phone's own time.
+- `drives`: the drives of a Series 60 phone whole, the system's files too: a line of the listing each, and a list the page
+  asks for.
 - `messages`: the multimedia messages of the phone's own store: who each is from, its subject, and its parts, each a file
   of its own.
 - `places`: what the phone's folders are for (the camera's, the received files', the Gallery, the Java apps, the message
