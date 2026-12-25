@@ -531,6 +531,42 @@ mod tests {
         assert_eq!(board_behaviour(b), Some(ngfxe_node_upp::BEHAVIOUR));
     }
 
+    /// On every board a snapshot may lack the section of the subscriber's services, so one saved before the network had
+    /// them restores; the network's others it may not.
+    #[test]
+    fn a_snapshot_may_lack_the_subscriber_s_services() {
+        use ngfxe_emu_core::Node;
+        let world = WorldOptions {
+            cell: Some(ngfxe_vnet::VnetCell {
+                services: true,
+                ..ngfxe_vnet::VnetCell::default()
+            }),
+            ..WorldOptions::default()
+        };
+        for b in ngfxe_catalogue::CATALOGUE.boards() {
+            let r = ResolvedNode::of(b, b.step_node.id).expect("the node");
+            let (knobs, media, base) = blank(&r).expect("its blank media");
+            let (options, accel) = (NodeBuildOptions::default(), Accel::default());
+            let built = node(&r, &options, &knobs, &world, media, &accel, (base, 0, None))
+                .unwrap_or_else(|e| panic!("board {}: {e}", b.id));
+            // by the leaf: a line writes the network's sections under its group or flat
+            let lacks = |leaf: &str| {
+                built
+                    .node
+                    .sections()
+                    .iter()
+                    .find(|d| d.parts.leaf == leaf)
+                    .map(|d| d.optional)
+            };
+            assert_eq!(
+                (lacks("net.services"), lacks("net")),
+                (Some(true), Some(false)),
+                "board {}",
+                b.id
+            );
+        }
+    }
+
     /// Each line's machine-behaviour number is its node crate's; none without one, or for a board of two lines.
     #[test]
     fn a_lines_machine_behaviour_is_its_node_crates() {

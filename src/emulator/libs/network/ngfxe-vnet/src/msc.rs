@@ -9,12 +9,13 @@
 //! | IMSI detach (24.008 s4.3.4) | the network releases |
 //! | short message to the MS | paged (44.018 s3.3.2), PAGING RESPONSE → \[AUTHENTICATION\] → the network sets SAPI 3 up (44.006 s5.4.1) → CP-DATA (RP-DATA, SMS-DELIVER) → the MS's CP-ACK and CP-DATA (RP-ACK) → CP-ACK → the next message held, if any, the same way on the next transaction (24.011 s5.4) → CHANNEL RELEASE (24.011 s5, s6) |
 //! | short message from the MS | CM SERVICE REQUEST (type 4) → \[AUTHENTICATION\] → CM SERVICE ACCEPT; the MS sets SAPI 3 up and sends CP-DATA (RP-DATA, SMS-SUBMIT) → CP-ACK, CP-DATA (RP-ACK) → its CP-ACK → CHANNEL RELEASE |
-//! | a service the network lacks (supplementary services), or a second call | CM SERVICE REJECT, then CHANNEL RELEASE unless a call or a message already runs on the channel (24.008 s4.5.1.1) |
+//! | the subscriber's services (24.080; with `services=on`, `services.rs`) | CM SERVICE REQUEST (type 8) → \[AUTHENTICATION\] → CM SERVICE ACCEPT; REGISTER → RELEASE COMPLETE, or the network's question first (FACILITY both ways) → CHANNEL RELEASE |
+//! | a service the network lacks, or a second call | CM SERVICE REJECT, then CHANNEL RELEASE unless a call or a message already runs on the channel (24.008 s4.5.1.1) |
 //!
 //! Messages from the mobile carry N(SD) in bits 7..8 of the MM message type (24.007 §11.2.3.2.3), masked off here.
 
 use ngfxe_gsm::ie::{self, cstr};
-use ngfxe_gsm::l3::{PD_CC, PD_MM, PD_RR, PD_SMS, mm, rr};
+use ngfxe_gsm::l3::{PD_CC, PD_MM, PD_RR, PD_SMS, PD_SS, mm, rr};
 use ngfxe_gsm::lapdm::L3_MAX;
 use ngfxe_gsm::sms::{self, CP_ACK, CP_DATA, CP_ERROR, RP_ACK_MS, RP_ACK_NET, RP_DATA_MS, RP_DATA_NET, RP_ERROR_MS};
 
@@ -49,6 +50,21 @@ impl Vnet {
         self.ded[di].wait = Wait::Release;
         inc(&mut self.n_release);
         self.say(fx, "CHANNEL RELEASE");
+    }
+
+    /// What the connection was made for is over: CHANNEL RELEASE, unless a dialogue about the subscriber's services
+    /// runs on it or begins on it now.
+    pub(crate) fn rr_done(&mut self, fx: &mut Effects, di: usize) {
+        if self.services_go_on(fx, di) {
+            self.ded[di].purpose = Purpose::MoService; // whatever it was made for, it is the services' now
+        } else {
+            self.rr_release(fx, di);
+        }
+    }
+
+    /// The service centre has something to deliver: a text, or the operator's settings.
+    pub(crate) fn sms_due(&self) -> bool {
+        self.mt_n != 0 || self.ota_due()
     }
 
     /// 24.008 s9.2.15a: the network's names for the display, then its time as real networks send it (unless
@@ -137,9 +153,9 @@ impl Vnet {
     /// The next message held, on the connection that delivered one, on the network's next transaction (24.011 s5.4:
     /// short message transfers concatenated on one RR connection); with nothing held, CHANNEL RELEASE.
     fn sms_mt_next(&mut self, fx: &mut Effects, di: usize) {
-        if self.mt_n == 0 && !self.ota_due() {
+        if !self.sms_due() {
             self.ded[di].sms = SmsState::Idle;
-            self.rr_release(fx, di);
+            self.rr_done(fx, di);
             return;
         }
         let d = &mut self.ded[di];
@@ -176,8 +192,8 @@ impl Vnet {
 
     /// Delivers what is held on the connection the MS set up in answer to a page.
     fn sms_mt_start(&mut self, fx: &mut Effects, di: usize) {
-        if self.mt_n == 0 && !self.ota_due() {
-            self.rr_release(fx, di);
+        if !self.sms_due() {
+            self.rr_done(fx, di);
             return;
         }
         self.ded[di].purpose = Purpose::MtSms;
@@ -208,6 +224,11 @@ impl Vnet {
                 self.ded[di].sms = SmsState::Idle;
                 self.cc_mo_accepted(di);
             }
+            Purpose::MoService => {
+                self.cm_service_accept(fx, di);
+                self.ded[di].sms = SmsState::Idle;
+            }
+            Purpose::MtService => self.rr_done(fx, di),
             Purpose::None => self.lu_accept(fx, di),
         }
     }
@@ -287,6 +308,8 @@ impl Vnet {
         self.sc_alert(fx, "a paging response");
         self.ded[di].purpose = if self.call.state == CallState::MtPaging {
             Purpose::MtCall
+        } else if self.services_due() && !self.sms_due() {
+            Purpose::MtService
         } else {
             Purpose::MtSms
         };
@@ -308,7 +331,14 @@ impl Vnet {
             CStr(if d.has_imsi { &d.imsi } else { b"(TMSI)" })
         );
         let call = ty == mm::CM_SERV_CALL || ty == mm::CM_SERV_EMERGENCY;
-        if (ty != mm::CM_SERV_SMS && !call) || (call && self.call.state != CallState::Null) {
+        let service = ty == mm::CM_SERV_SS && self.services.is_some();
+        if service && self.ded[di].purpose != Purpose::None {
+            // beside the call or the text on this connection, whose phone is known (24.008 s4.5.1.1)
+            self.send0(di, &[PD_MM, mm::CM_SERV_ACCEPT]);
+            self.say(fx, "CM SERVICE ACCEPT");
+            return;
+        }
+        if (ty != mm::CM_SERV_SMS && !call && !service) || (call && self.call.state != CallState::Null) {
             // 24.008 10.5.3.6: cause 32, service option not supported; 34, temporarily out of order (a call is
             // in progress).
             self.send0(di, &[PD_MM, mm::CM_SERV_REJECT, if call { 34 } else { 32 }]);
@@ -320,7 +350,11 @@ impl Vnet {
             }
             return;
         }
-        self.ded[di].purpose = if call { Purpose::MoCall } else { Purpose::MoSms };
+        self.ded[di].purpose = match (call, service) {
+            (true, _) => Purpose::MoCall,
+            (_, true) => Purpose::MoService,
+            _ => Purpose::MoSms,
+        };
         self.sc_alert(fx, "a CM service request");
         self.identify(fx, di);
     }
@@ -336,6 +370,7 @@ impl Vnet {
                     self.call.ded = me;
                 }
                 self.ded[i].moving_to = -1;
+                self.services_moved(i, di);
                 self.ded_free(fx, i);
             }
         }
@@ -456,7 +491,7 @@ impl Vnet {
                 SmsState::MoCpAck => {
                     self.say(fx, "CP-ACK: the short message is through");
                     self.ded[di].sms = SmsState::Idle;
-                    self.rr_release(fx, di);
+                    self.rr_done(fx, di);
                 }
                 _ => {}
             }
@@ -547,6 +582,7 @@ impl Vnet {
                 _ => {}
             },
             PD_CC => return self.cc_l3(fx, di, l3),
+            PD_SS if self.services.is_some() => return self.services_l3(fx, di, l3),
             _ => {}
         }
         vlog!(self, fx, "VNET msc: unhandled PD {pd} MT 0x{mt:02X}");

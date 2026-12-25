@@ -255,7 +255,8 @@ pub struct SessionArgs {
     /// gprs=1 and internet=host -- the public internet only, never mail; stream=on or off: the operator's streaming
     /// server (rtsp://operator), its own clip only, with gprs=1 and the internet; settings=on or off: with the
     /// internet, the operator sends its settings by itself after the phone first registers, or only when asked;
-    /// time=on or off: the network sends its
+    /// services=on or off: call divert, call waiting, call barring and service codes such as *100#; time=on or off: the
+    /// network sends its
     /// time after each registration, from clock=SECONDS since 1970 (2026-01-01 00:00 UTC by default) in zone=+HH:MM or
     /// -HH:MM with dst=0, 1 or 2 hours of daylight saving; for --dsp lle's burst-level network ber seed speech codec
     /// cs); repeatable

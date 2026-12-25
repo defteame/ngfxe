@@ -16,6 +16,8 @@ pub const PD_GMM: u8 = 0x08;
 pub const PD_SMS: u8 = 0x09;
 /// GPRS session management (24.007 table 11.2; messages in [`crate::sm`]).
 pub const PD_SM: u8 = 0x0A;
+/// Supplementary services that need no call (24.080; components in [`crate::ss`]).
+pub const PD_SS: u8 = 0x0B;
 
 /// MM message types (24.008 table 10.2).
 pub mod mm {
@@ -48,6 +50,8 @@ pub mod mm {
     pub const CM_SERV_EMERGENCY: u8 = 0x2;
     /// CM service type: short message service.
     pub const CM_SERV_SMS: u8 = 0x4;
+    /// CM service type: supplementary service activation.
+    pub const CM_SERV_SS: u8 = 0x8;
 }
 
 /// RR message types (44.018 table 10.1).
@@ -99,6 +103,16 @@ pub mod cc {
 
     /// Cause value: normal clearing (24.008 10.5.4.11 table 10.5.123).
     pub const CAUSE_NORMAL_CLEARING: u8 = 16;
+}
+
+/// Supplementary service message types (24.080 table 3.1).
+pub mod ss {
+    /// RELEASE COMPLETE.
+    pub const RELEASE_COMPLETE: u8 = 0x2A;
+    /// FACILITY.
+    pub const FACILITY: u8 = 0x3A;
+    /// REGISTER.
+    pub const REGISTER: u8 = 0x3B;
 }
 
 /// GMM message types (24.008 table 10.4).

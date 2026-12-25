@@ -64,6 +64,8 @@ pub struct CellFields<'a> {
     pub relay: bool,
     /// `stream`: the operator's streaming server (needs `internet` on a GPRS cell).
     pub stream: bool,
+    /// `services`: the subscriber's services (call divert, call waiting, call barring, service codes).
+    pub services: bool,
     /// `time`: MM INFORMATION carries the network's time.
     pub time: bool,
     /// `clock`: the network's clock as the run begins (a boot, or a snapshot restored), seconds after 2000-01-01 00:00
@@ -98,6 +100,7 @@ pub fn vnet_cell(f: &CellFields<'_>) -> VnetCell {
         poc: f.poc,
         relay: f.relay,
         stream: f.stream,
+        services: f.services,
         time: f.time,
         zone_q: f.zone_q,
         dst: f.dst,
@@ -181,6 +184,7 @@ mod air_tests {
                 relay: d.relay,
                 stream: d.stream,
                 settings: d.settings,
+                services: d.services,
                 time: d.time,
                 start: None,
                 zone_q: d.zone_q,

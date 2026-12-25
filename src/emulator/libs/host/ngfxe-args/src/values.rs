@@ -157,6 +157,7 @@ pub fn abort_at(spec: &str) -> Option<AbortAt> {
 ///   the caller checks);
 /// - `stream` (`on`, `off`: the operator's streaming server, which needs the internet on a GPRS cell; the caller
 ///   checks);
+/// - `services` (`on`, `off`: call divert, call waiting, call barring and service codes);
 /// - the network's time: `time` (`on`, the default, or `off`: MM INFORMATION carries it after each registration),
 ///   `clock` (seconds since 1970-01-01 00:00 UTC, 2000 to 2099: when the network's clock starts; by default
 ///   2026-01-01 00:00 UTC), `zone` (`+HH:MM` or `-HH:MM`, quarter hours from −12:00 to +14:00, daylight saving
@@ -285,6 +286,19 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
                 }
                 "off" => {
                     c.settings = false;
+                    true
+                }
+                _ => false,
+            };
+        }
+        "services" => {
+            return match v {
+                "on" => {
+                    c.services = true;
+                    true
+                }
+                "off" => {
+                    c.services = false;
                     true
                 }
                 _ => false,
@@ -917,6 +931,20 @@ mod tests {
         assert!(net_cell(&mut c, "settings=on"));
         assert!(c.settings);
         for bad in ["settings=", "settings=1", "settings=Off"] {
+            assert!(!net_cell(&mut c, bad), "{bad}");
+        }
+    }
+
+    /// The subscriber's services: their own key, on or off, on any cell.
+    #[test]
+    fn net_cell_takes_the_services() {
+        let mut c = CellOptions::default();
+        assert!(!c.services);
+        assert!(net_cell(&mut c, "services=on"));
+        assert!(c.services);
+        assert!(net_cell(&mut c, "services=off"));
+        assert!(!c.services);
+        for bad in ["services=1", "services=", "services=On", "services=yes"] {
             assert!(!net_cell(&mut c, bad), "{bad}");
         }
     }

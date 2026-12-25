@@ -233,6 +233,13 @@ pub trait Network: Engine + Any + Send {
     /// [`Network::visit_section`] and its leaf.
     fn sections(&self, out: &mut Vec<(u8, Leaf)>);
 
+    /// Whether a snapshot may lack section `key`: one saved before the network had it restores with the section as a
+    /// new network has it.
+    fn may_lack(&self, key: u8) -> bool {
+        let _ = key;
+        false
+    }
+
     /// Visits the state of section `key`; an unknown key visits nothing.
     fn visit_section(&mut self, key: u8, v: &mut dyn Visitor);
 

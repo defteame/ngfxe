@@ -425,6 +425,12 @@ impl Wd2Node {
             .map_err(|e| NodeRefusal(format!("the node's sections: {e}")))?;
         self.secs = secs;
         self.decls = decls;
+        // those of the network's a snapshot may lack
+        for (s, d) in self.secs.iter().zip(&mut self.decls) {
+            if matches!(s, Sec::Net(key) if self.fab.d.net.may_lack(*key)) {
+                *d = d.or_absent();
+            }
+        }
         Ok(())
     }
 

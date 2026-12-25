@@ -337,7 +337,8 @@ so the snapshots saved before still load: `net.air` 4 reads 3.
 
 A section may be optional, so that a snapshot without it still restores: a scenario's section, and the Pop-Port's
 accessory line (`accline`). A snapshot of a phone made without the line lacks it. The node then makes the line as a
-phone made with it would have it, nothing on it.
+phone made with it would have it, nothing on it. So may the section of the subscriber's services (`net.services`): the
+network then keeps them as a new one does, nothing diverted or barred.
 
 Two facts of the boards changed after snapshots had been saved with them. A snapshot the machine refuses is tried
 once more with the fact from before, and that try checks everything the first did (`ngfxe-catalogue`'s `corrections`,

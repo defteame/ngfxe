@@ -14,6 +14,8 @@ mod messages;
 mod mms;
 #[path = "cell/registration.rs"]
 mod registration;
+#[path = "cell/services.rs"]
+mod services;
 #[path = "cell/settings.rs"]
 mod settings;
 #[path = "cell/state.rs"]

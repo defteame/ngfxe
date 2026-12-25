@@ -65,6 +65,7 @@ impl AirL2 for Vnet {
                             self.call.state = CallState::Null;
                         }
                         self.sc_unreachable(fx);
+                        self.services_unreachable(fx);
                     }
                 } else if self.gprs_ccch_ia(fx, b, l2) {
                     // a downlink TBF for the MS in packet idle, in its paging block (`dlassign.rs`)

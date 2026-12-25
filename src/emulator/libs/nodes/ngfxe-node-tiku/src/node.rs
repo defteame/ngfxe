@@ -308,6 +308,12 @@ impl TikuNode {
                 self.decls[i] = self.decls[i].or_absent();
             }
         }
+        // and those of the network's a snapshot may lack
+        for (s, d) in self.secs.iter().zip(&mut self.decls) {
+            if matches!(s, Sec::Net(key) if self.fab.d.net.may_lack(*key)) {
+                *d = d.or_absent();
+            }
+        }
         Ok(())
     }
 

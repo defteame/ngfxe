@@ -29,7 +29,6 @@ use crate::options::SessionOptions;
 pub(super) type Entries = Vec<(String, Vec<u8>)>;
 
 /// An option a log holds by name.
-#[allow(dead_code, reason = "used by the first row of NAMED")]
 pub(super) struct Named {
     /// Its name in the log.
     name: &'static str,
@@ -40,16 +39,21 @@ pub(super) struct Named {
 }
 
 /// The options with a name, in any order.
-pub(super) const NAMED: &[Named] = &[];
+pub(super) const NAMED: &[Named] = &[Named {
+    name: "net.services",
+    get: |o| o.net.cell.services.then(|| put(&true)).flatten(),
+    set: |o, value| {
+        o.net.cell.services = take(value)?;
+        Some(())
+    },
+}];
 
 /// `value` in postcard, for [`Named::get`].
-#[allow(dead_code, reason = "used by the first row of NAMED")]
 fn put<T: Serialize>(value: &T) -> Option<Vec<u8>> {
     postcard::to_allocvec(value).ok()
 }
 
 /// All of `bytes` as a value, for [`Named::set`].
-#[allow(dead_code, reason = "used by the first row of NAMED")]
 fn take<T: DeserializeOwned>(bytes: &[u8]) -> Option<T> {
     crate::whole(bytes).ok()
 }

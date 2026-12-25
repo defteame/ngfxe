@@ -140,7 +140,7 @@ impl Vnet {
         }
         self.call = Call::NONE;
         if let Some(di) = di {
-            self.rr_release(fx, di);
+            self.rr_done(fx, di);
         }
     }
 
@@ -263,7 +263,7 @@ impl Vnet {
             CallState::Null | CallState::Disconnect | CallState::Release => {} // clearing already
             CallState::MtPaging => {
                 self.call = Call::NONE;
-                if self.mt_n == 0 && !self.ota_due() {
+                if !self.sms_due() && !self.services_due() {
                     self.page_left = 0;
                 }
                 vout!(self, fx, "NET  call withdrawn before the phone answered the page");

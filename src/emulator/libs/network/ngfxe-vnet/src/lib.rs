@@ -61,6 +61,7 @@ mod msc;
 mod operator;
 pub mod ota;
 mod sections;
+pub mod services;
 mod smsc;
 mod state;
 pub mod stream;

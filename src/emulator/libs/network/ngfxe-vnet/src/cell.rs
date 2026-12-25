@@ -88,6 +88,9 @@ pub struct VnetCell {
     /// The operator's streaming server (`stream=on`, off by default), with its internet on a GPRS cell: RTSP on the
     /// gateway's TCP 554 (`ngfxe_ipnet::stream`, section `net.stream`). Streams come from it alone, never the internet.
     pub stream: bool,
+    /// The subscriber's services (`services=on`, off by default): what the phone's menus and service codes ask the
+    /// network for ([`crate::services`], section `net.services`). Off, the network refuses the request.
+    pub services: bool,
     /// The network's time at machine tick 0, seconds after 2000-01-01 00:00 UTC: [`VnetCell::epoch`] by default, or the
     /// clock given (`clock=`, the computer's clock as the phone starts in the apps), which is the time at the run's
     /// first tick instead ([`VnetCell::start_given`]). Its clock runs from here with the machine's
@@ -166,6 +169,7 @@ impl Default for VnetCell {
             poc: false,
             relay: false,
             stream: false,
+            services: false,
             start: 9497 * 86400,
             start_given: false,
             zone_q: 0,

@@ -252,6 +252,9 @@ pub struct CellOptions {
     /// `stream=on`: the operator's streaming server (RTSP); off by default. It needs the operator's internet on a GPRS
     /// cell ([`CellOptions::stream_on`]) and is written as off without it.
     pub stream: bool,
+    /// `services=on`: the network answers what the phone's menus and service codes ask of it without a call (divert,
+    /// call waiting, barring, `*100#`); off by default, when it refuses the request.
+    pub services: bool,
     /// `time=`, `clock=`, `zone=`, `dst=`: the network's time, which MM INFORMATION carries after each registration.
     pub time: NetTime,
     /// `settings=on` (the default) or `off`: the operator sends the phone its settings by itself after it first
@@ -381,6 +384,7 @@ impl Default for CellOptions {
             poc: false,
             relay: false,
             stream: false,
+            services: false,
             time: NetTime::default(),
             settings: true,
         }

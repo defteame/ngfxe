@@ -31,6 +31,7 @@ pub mod rlcmac;
 pub mod sm;
 pub mod sms;
 pub mod sndcp;
+pub mod ss;
 pub mod tdma;
 
 /// The spare padding octet `0010 1011`, filling the octets a message leaves unused: a LAPDm frame past its information

@@ -161,6 +161,7 @@ pub fn options(g: &mut G) -> SessionOptions {
         poc: false,
         relay: false,
         stream: false,
+        services: false,
         time: NetTime {
             on: g.b(),
             clock: g.opt(|g| g.u()),

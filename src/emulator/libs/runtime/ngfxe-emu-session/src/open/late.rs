@@ -252,6 +252,7 @@ pub(super) fn cell_of(c: &CellOptions) -> VnetCell {
         poc: c.poc,
         relay: c.relay,
         stream: c.stream_on(),
+        services: c.services,
         time: c.time.on,
         start: c.time.start_2000(),
         zone_q: c.time.zone_q,

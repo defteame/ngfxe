@@ -11,7 +11,10 @@
 //! in run A's snapshot byte for byte; the third is refused before any model loads, naming the section and both
 //! versions.
 //!
-//! A firmware trial of the default tier, a loud skip without the die; each run is `ngfxe run` in a new process
+//! A section a snapshot may lack (`SectionDecl::or_absent`): the same phone, idle, saved without the subscriber's
+//! services and restored with them (`--net services=on`), goes on as without them, and they are a new network's.
+//!
+//! Firmware trials of the default tier, a loud skip without the die; each run is `ngfxe run` in a new process
 //! (`cli_runs`).
 
 use std::path::Path;
@@ -133,6 +136,59 @@ fn trial(die: &Path, c: &mut Checks) -> Result<(), Failed> {
     work.finish(Ok(()))
 }
 
+/// The idle phone's snapshot, and how far both runs from it go on.
+const IDLE: u64 = 780_000_000;
+const ON: u64 = 52_000_000;
+/// The section a snapshot may lack.
+const SERVICES: &str = "net.services";
+
+/// A run of the die for `steps` with `more`; its last snapshot.
+fn saved(die: &Path, w: &Path, tag: &str, steps: u64, more: &[&str], c: &mut Checks) -> Result<Vec<u8>, Failed> {
+    let snap = w.join(format!("{tag}.snap"));
+    let mut a: Vec<String> = ["run", "--dsp", "lle", "--flash"].map(str::to_owned).into();
+    a.extend([die.display().to_string(), "--steps".to_owned(), steps.to_string()]);
+    a.extend(["--snapshot-out".to_owned(), snap.display().to_string()]);
+    a.extend(more.iter().map(|x| (*x).to_owned()));
+    let (code, _) = run(&a, &w.join(format!("{tag}.log")))?;
+    c.eq(&format!("the run {tag}: its exit"), code, 0)?;
+    std::fs::read(&snap).map_err(fail)
+}
+
+/// Each section of the snapshot `bytes` with its version and payload, in order.
+fn sections(bytes: &[u8]) -> Result<Vec<(String, u32, Vec<u8>)>, Failed> {
+    let f = File::parse(bytes, "a run's snapshot").map_err(|e| fail(e.why))?;
+    Ok((f.sections.iter())
+        .map(|s| (s.name.clone(), s.version, f.payload(s).to_vec()))
+        .collect())
+}
+
+fn without_services(die: &Path, c: &mut Checks) -> Result<(), Failed> {
+    let work = TempDir::new("trial-snapshot-services").map_err(Failed::from)?;
+    let w = work.path();
+    const WITH: [&str; 2] = ["--net", "services=on"];
+    let idle = saved(die, w, "idle", IDLE, &[], c)?;
+    let lacks = sections(&idle)?.iter().all(|s| s.0 != SERVICES);
+    c.ok(
+        &format!("the snapshot of a run without them has no section {SERVICES}"),
+        lacks,
+    )?;
+    let from = w.join("idle.snap").display().to_string();
+    let from = ["--snapshot-in", from.as_str()];
+    let without = sections(&saved(die, w, "without", ON, &from, c)?)?;
+    let mut with = sections(&saved(die, w, "with", ON, &[&from[..], &WITH].concat(), c)?)?;
+    let at = (with.iter().position(|s| s.0 == SERVICES))
+        .ok_or_else(|| fail(format!("the run with them saved no section {SERVICES}")))?;
+    let services = with.remove(at);
+    let names = |v: &[(String, u32, Vec<u8>)]| v.iter().map(|s| (s.0.clone(), s.1)).collect::<Vec<_>>();
+    c.eq("the other sections", names(&with), names(&without))?;
+    for (a, b) in with.iter().zip(&without) {
+        c.ok(&format!("{} as without them", a.0), a.2 == b.2)?;
+    }
+    let new = sections(&saved(die, w, "new", 1_000_000, &WITH, c)?)?;
+    c.ok(&format!("{SERVICES} is a new network's"), new.contains(&services))?;
+    work.finish(Ok(()))
+}
+
 fn main() {
     cli_runs::serve();
     let name = format!("snapshot versions: {SECTION} {BEFORE} read as its own on {BUILD} in a call");
@@ -140,5 +196,10 @@ fn main() {
         let die = ngfxe_tests::die(BUILD).ok_or_else(|| fail("the die vanished"))?;
         trial(&die, c)
     });
-    trial::run_within_jobs(vec![t]);
+    let name = format!("snapshot versions: one without {SERVICES} restores with it on {BUILD}, idle");
+    let s = trial::on_die(&name, BUILD, false, |c| {
+        let die = ngfxe_tests::die(BUILD).ok_or_else(|| fail("the die vanished"))?;
+        without_services(&die, c)
+    });
+    trial::run_within_jobs(vec![t, s]);
 }

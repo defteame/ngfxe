@@ -61,6 +61,7 @@ fn cell(v: &mut dyn Visitor, c: &mut VnetCell) {
     v.bool(&mut c.poc);
     v.bool(&mut c.relay);
     v.bool(&mut c.stream);
+    v.bool(&mut c.services);
     v.u64(&mut c.start);
     v.bool(&mut c.start_given);
     v.i8(&mut c.zone_q);
@@ -142,6 +143,7 @@ mod tests {
     use ngfxe_bts::Network;
 
     use super::*;
+    use crate::NetSection;
 
     /// Every setting goes across: a network of settings that are none the default, built again of its facts, is of the
     /// same settings and has the same sections; a key keeps it here; bytes cut short make none.
@@ -161,6 +163,7 @@ mod tests {
                 poc: true,
                 relay: true,
                 stream: true,
+                services: true,
                 start: 123_456_789,
                 start_given: true,
                 zone_q: -14,
@@ -191,7 +194,7 @@ mod tests {
         let (mut a, mut b) = (Vec::new(), Vec::new());
         Network::sections(&n, &mut a);
         Network::sections(&*t, &mut b);
-        assert!(a.iter().map(|s| s.0).eq(b.iter().map(|s| s.0)));
+        assert!(a.iter().map(|s| s.0).eq(b.iter().map(|s| s.0)) && a.len() == NetSection::ALL.len());
         assert!(Vnet::of_facts(&facts[..facts.len() - 1]).is_none());
         let keyed = Vnet::new(&NetConfig {
             cell: VnetCell {

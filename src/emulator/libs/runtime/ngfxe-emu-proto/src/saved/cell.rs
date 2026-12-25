@@ -204,6 +204,7 @@ impl From<CellWire<InternetWire>> for CellOptions {
             poc,
             relay,
             stream: false,
+            services: false,
             // a header of an earlier format ran without the time; format 21 gives it after the header
             time: crate::options::NetTime::BEFORE,
             // format 22 says so after the time where they were off

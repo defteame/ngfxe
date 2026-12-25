@@ -49,6 +49,7 @@ impl Vnet {
         }
         self.ded[di].clear();
         self.ota_freed(di);
+        self.services_lost(di);
         self.page(fx);
     }
 

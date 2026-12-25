@@ -113,6 +113,10 @@ u32_enum! {
         MtCall = 3,
         /// CM service request, a call.
         MoCall = 4,
+        /// CM service request, the subscriber's services (`services.rs`).
+        MoService = 5,
+        /// It answered paging for a service message.
+        MtService = 6,
     }
 }
 
@@ -346,6 +350,8 @@ pub struct Vnet {
 
     /// The operator's over-the-air settings, with the internet option on (section `net.ota`).
     pub ota: Option<Box<crate::ota::Ota>>,
+    /// The subscriber's services, with that option on (section `net.services`).
+    pub services: Option<Box<crate::services::Services>>,
 
     /// The service centre's short messages for the subscriber.
     pub mt: [HeldSms; SMS_Q],
@@ -589,6 +595,7 @@ impl Vnet {
                     cell.settings,
                 ))
             }),
+            services: cell.services.then(Box::default),
             user_plane,
             mt: [HeldSms::default(); SMS_Q],
             mt_n: 0,
@@ -639,10 +646,11 @@ impl Vnet {
 
     /// The network pump, every 4,096 steps (the runner's network cadence, item 17 of
     /// `docs/architecture/machine.md#the-step`; never while off): the host script's events due at `steps`, then the far
-    /// end's timed actions (call control, the operator's network, the GPRS downlink, MMSC notifications, SMSC retries).
+    /// end's timed actions (call control, the subscriber's services, the operator's network, the GPRS downlink, MMSC notifications, SMSC retries).
     pub fn pump(&mut self, fx: &mut Effects, steps: u64) {
         self.fire_script(fx, steps);
         self.cc_tick(fx);
+        self.services_tick(fx);
         self.ggsn_poll(fx);
         self.mms_pump(fx);
         self.sc_pump(fx, steps);

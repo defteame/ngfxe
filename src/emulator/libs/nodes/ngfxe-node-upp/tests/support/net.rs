@@ -22,8 +22,8 @@ const HZ: u64 = 26_000_000;
 /// The network's sections with no option on: `net` alone.
 pub(crate) const PLAIN: &[Leaf] = &[leaf!("net", 4)];
 
-/// The network's sections with every option on (a GPRS cell, the internet through the host, push-to-talk, the relay),
-/// in the network's order.
+/// The network's sections with every option on (a GPRS cell, the internet through the host, push-to-talk, the relay, the
+/// subscriber's services), in the network's order.
 pub(crate) const EVERY: &[Leaf] = &[
     leaf!("net", 4),
     leaf!("net.ota", 1),
@@ -33,6 +33,7 @@ pub(crate) const EVERY: &[Leaf] = &[
     leaf!("net.mms", 1),
     leaf!("net.relay", 1),
     leaf!("net.stream", 1),
+    leaf!("net.services", 1),
 ];
 
 /// A quiet network: a carrier and a frame clock with nothing on them.

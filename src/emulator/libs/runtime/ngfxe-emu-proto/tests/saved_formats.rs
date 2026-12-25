@@ -990,6 +990,38 @@ fn a_log_of_a_phone_that_has_the_settings_is_format_22() {
     }
 }
 
+/// A session whose network answers the phone's service codes (`--net services=on`) is written as format 23, the option by
+/// its name after the settings, and reads back as written, with the network's time or without and with the operator's
+/// settings by themselves or not. Off, its log is the format it was.
+#[test]
+fn a_log_with_the_network_s_services_is_format_23() {
+    let (mut header, records) = kept_log();
+    header.options = SessionOptions::default();
+    let before = log_of(&header, &records);
+    assert_eq!(before[4..6], 21u16.to_le_bytes());
+    header.options.net.cell.services = true;
+    for (time, settings) in [
+        (NetTime::default(), true),
+        (NetTime::BEFORE, true),
+        (NetTime::default(), false),
+    ] {
+        header.options.net.cell.time = time;
+        header.options.net.cell.settings = settings;
+        let log = log_of(&header, &records);
+        assert_eq!(log[4..6], 23u16.to_le_bytes(), "the network's services: format 23");
+        assert_eq!(
+            decode_replay(&log).expect("format 23 reads"),
+            (header.clone(), records.clone())
+        );
+        assert!(
+            encode_replay_header(&header)
+                .unwrap()
+                .ends_with(b"\x01\x0cnet.services\x01\x01")
+        );
+    }
+    assert!(!decode_replay(&before).unwrap().0.options.net.cell.services);
+}
+
 /// A format-23 log is format 22's with the options held by name after the settings. One that names an option this build
 /// does not know is refused by that name, and one that names none (a session an earlier format holds) as undecodable.
 #[test]
