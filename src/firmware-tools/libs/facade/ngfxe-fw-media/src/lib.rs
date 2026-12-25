@@ -8,7 +8,8 @@
 //! it, whose FAT volume holds the Gallery. The 6230 has a second memory, a NAND with the Gallery in it: its image is the NOR's
 //! and the NAND's, one after the other. A Series 60 phone (the 7610, the 6600) keeps its files on a drive of its own in the
 //! flash, its C:, and its tones in its ROM. [`Media::entries`] are the live files of all of them; [`Media::read`] gives one's
-//! bytes. A deleted file is never among them.
+//! bytes. A deleted file is never among them. Every file and folder of a Series 60 phone's drives, the system's own among
+//! them, are [`Media::nodes`], C:, and [`Rom::nodes`], Z:.
 //!
 //! - [`card`]: a memory card's files, and a new card made from files.
 //! - [`entry`]: an [`Entry`] and what it says of a file.
@@ -68,7 +69,7 @@ pub use history::History;
 pub use integrity::Integrity;
 pub use layout::Layout;
 pub use prebuilt::PrebuiltSet;
-pub use series60::{is_persons, is_series60};
+pub use series60::{DriveNode, Rom, is_persons, is_series60};
 
 use objects::Objects;
 use series60::Series60;
@@ -158,8 +159,16 @@ impl<'a> Media<'a> {
     /// [`Refusal::NoStores`] when nothing in it says where a phone's files are, [`Refusal::TooMany`] past
     /// [`MAX_ENTRIES`], [`Refusal::NoDrive`] and [`Refusal::Drive`] of a Series 60 phone's.
     pub fn open(image: &'a [u8]) -> Result<Media<'a>, Refusal> {
+        Media::open_with(image, &Rom::of(image))
+    }
+
+    /// As [`Media::open`], with the image's ROM drive read before: `rom`, which never changes.
+    ///
+    /// # Errors
+    /// As [`Media::open`].
+    pub fn open_with(image: &'a [u8], rom: &Rom) -> Result<Media<'a>, Refusal> {
         if is_series60(image) {
-            return Media::composed(image, Layout::of_drives(image.len()), Some(Series60::read(image)?));
+            return Media::composed(image, Layout::of_drives(image.len()), Some(Series60::read(image, rom)?));
         }
         Media::composed(image, Layout::find(image).map_err(Refusal::NoStores)?, None)
     }
@@ -240,6 +249,12 @@ impl<'a> Media<'a> {
     #[must_use]
     pub fn folders(&self) -> &[Folder] {
         &self.folders
+    }
+
+    /// Every file and folder of a Series 60 phone's C:, a folder before what is in it; none of another phone.
+    #[must_use]
+    pub fn nodes(&self) -> Vec<DriveNode> {
+        self.series60.as_ref().map(Series60::all).unwrap_or_default()
     }
 
     /// The file of `id`.

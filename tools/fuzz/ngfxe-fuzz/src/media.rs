@@ -8,7 +8,7 @@
 
 use ngfxe_app_files::{Batch, Head, Next, Reader, ZipOut};
 use ngfxe_app_proto::protocol::{FileGroup, FilesState};
-use ngfxe_fw_media::{MAX_DEPTH, MAX_ENTRIES, Media, PrebuiltSet};
+use ngfxe_fw_media::{DriveNode, MAX_DEPTH, MAX_ENTRIES, Mark, Media, PrebuiltSet, Rom};
 use ngfxe_media::kind::extension_of;
 use ngfxe_media::midlet::{About, ICON_MAX};
 use ngfxe_media::names::{self, Class, Taken};
@@ -215,21 +215,37 @@ pub fn phone_media(data: &[u8]) {
     let _ = PrebuiltSet::from_tsv(&String::from_utf8_lossy(rest));
 }
 
+/// The Series 60 phone's image whose ROM [`phone_media`]'s input edits.
+pub(crate) fn series60_image() -> &'static [u8] {
+    use ngfxe_testkit::synth::wd2;
+    static IMAGE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    IMAGE.get_or_init(|| {
+        let files: [(&str, &[u8]); 3] = [
+            ("Nokia/Sounds/a.mid", b"MThd"),
+            ("Nokia/Sounds/b/c.amr", b"#!AMR\n"),
+            ("System/Libs/d.dll", b"a library"),
+        ];
+        wd2::phone(&wd2::core(7), &files, &crate::seeds::small_drive())
+    })
+}
+
 /// A Series 60 phone's image, the bytes of its ROM changed as `edits` say (where, then a byte), read whole: the maps its
 /// boot code reads by and the ROM's tree of files are the image's word.
 fn series60(edits: &[u8]) {
     use ngfxe_testkit::synth::wd2;
-    static IMAGE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
-    let made = || {
-        let tones: [(&str, &[u8]); 2] = [("Nokia/Sounds/a.mid", b"MThd"), ("Nokia/Sounds/b/c.amr", b"#!AMR\n")];
-        wd2::phone(&wd2::core(7), &tones, &crate::seeds::small_drive())
-    };
-    let mut image = IMAGE.get_or_init(made).clone();
+    let mut image = series60_image().to_vec();
     for edit in edits.chunks_exact(4) {
         let at = u32::from_le_bytes([edit[0], edit[1], edit[2], 0]) as usize;
         image[at % (2 * wd2::DIE0 as usize)] = edit[3];
     }
-    let Ok(m) = Media::open(&image) else { return };
+    let rom = Rom::of(&image);
+    nodes(rom.nodes(), &image);
+    assert!(rom.nodes().iter().all(|n| rom.node(n.id) == Some(n)));
+    let Ok(m) = Media::open_with(&image, &rom) else { return };
+    let drive = m.nodes();
+    nodes(&drive, &image);
+    let persons = drive.iter().chain(rom.nodes()).filter(|n| n.persons).count();
+    assert_eq!(persons, m.entries().len() + m.folders().len());
     let mut bytes = 0;
     for e in m.entries() {
         let b = m.read(e.id).expect("a listed file's bytes");
@@ -239,6 +255,20 @@ fn series60(edits: &[u8]) {
         bytes += b.len();
     }
     assert!(bytes <= 2 * image.len(), "{bytes} bytes of files in {}", image.len());
+}
+
+/// What holds of the files and folders of either drive of a Series 60 phone's `image`: a file has all of its bytes or says
+/// that it has none, and all together have no more than the image.
+fn nodes(nodes: &[DriveNode], image: &[u8]) {
+    let mut held = 0;
+    for n in nodes {
+        assert!(n.folder.len() <= MAX_DEPTH && !(n.is_folder && n.size > 0));
+        let there = !n.is_folder && !n.marks.has(Mark::NoData);
+        let bytes = n.bytes(image).map(|b| b.len());
+        assert_eq!(bytes, there.then_some(n.size as usize), "{}", n.path());
+        held += bytes.unwrap_or(0);
+    }
+    assert!(held <= image.len(), "{held} bytes of files in {}", image.len());
 }
 
 /// The phone's image with `data` at offset `at`, read whole.

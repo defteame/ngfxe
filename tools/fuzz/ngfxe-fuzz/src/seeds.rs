@@ -1028,6 +1028,16 @@ pub fn frames() -> Vec<Vec<u8>> {
     ]
 }
 
+/// The edit that puts `byte` at `at` of the entry of `name` in the tree of that Series 60 phone's ROM: its size, its address,
+/// its attributes, the name's length and the name.
+fn rom_edit(name: &str, at: usize, byte: u8) -> [u8; 4] {
+    let name: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let image = crate::media::series60_image();
+    let entry = image.windows(name.len()).position(|w| w == name).expect("the file") - 10;
+    let [a, b, c, _] = u32::try_from(entry + at).expect("a place in the image").to_le_bytes();
+    [a, b, c, byte]
+}
+
 /// A phone's permanent memory for [`crate::media::phone_media`]: two pages with a picture, a file in pieces, a message, a
 /// dead copy and a half-written record; folders that are each other's parents; and a set's text.
 pub fn phone_media() -> Vec<Vec<u8>> {
@@ -1080,9 +1090,12 @@ pub fn phone_media() -> Vec<Vec<u8>> {
         of(0, &pages(&cyclic, 0x800)),
         of(0, b"path\tsize\tcrc16\n/a\t1\t00ff\n"),
         of(1, &sectors[..0x6000]),
-        // a Series 60 phone's image as it is, and a byte of its boot memory map changed
+        // a Series 60 phone's image as it is, a byte of its boot memory map changed, and in its ROM's tree a file's size and
+        // a folder's address
         of(2, &[]),
         of(2, &[0x50, 6, 0, 0xFF]),
+        of(2, &rom_edit("d.dll", 3, 0x70)),
+        of(2, &rom_edit("Libs", 7, 0x60)),
     ]
 }
 

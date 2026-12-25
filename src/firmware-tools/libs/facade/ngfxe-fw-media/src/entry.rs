@@ -11,7 +11,8 @@ use ngfxe_media::{Kind, Sniffed};
 
 /// A file's or a folder's id, stable as long as the phone does not write: in the FileManager the number the phone's own
 /// file service gives it (`0x0001006C`), in a FAT volume where its directory entry is, the top bit set, and the one below it on
-/// a memory card; on a Series 60 phone's C: the drive's number of it, the top bit set, and in its ROM its address.
+/// a memory card; on a Series 60 phone's C: the drive's number of it, the top bit set, and on its Z: where it is in the ROM's tree,
+/// the bit below set alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EntryId(pub u32);
 
@@ -19,6 +20,9 @@ pub struct EntryId(pub u32);
 const IN_VOLUME: u32 = 0x8000_0000;
 /// What tells a memory card's from the phone's own volume's.
 const ON_CARD: u32 = 0xC000_0000;
+
+/// What tells the ids of a Series 60 phone's Z:, by the two highest bits.
+const IN_ROM: u32 = 0x4000_0000;
 
 /// A FAT directory entry's bytes.
 pub(crate) const DIRECTORY_ENTRY: usize = 32;
@@ -47,6 +51,18 @@ impl EntryId {
     /// The drive's number of the file, for one of a Series 60 phone's C:.
     pub(crate) fn number(self) -> Option<u32> {
         self.is_in_volume().then_some(self.0 & !IN_VOLUME)
+    }
+
+    /// The id of the entry `at` of the tree of a Series 60 phone's ROM.
+    #[must_use]
+    pub(crate) fn in_rom(at: usize) -> EntryId {
+        // a tree of so many entries is not walked
+        EntryId(IN_ROM | u32::try_from(at).unwrap_or(!ON_CARD))
+    }
+
+    /// Which entry of the ROM's tree it is, for one of a Series 60 phone's Z:.
+    pub(crate) fn in_tree(self) -> Option<usize> {
+        (self.0 & ON_CARD == IN_ROM).then_some((self.0 & !ON_CARD) as usize)
     }
 
     /// Whether it is a memory card's.
@@ -431,7 +447,7 @@ impl Folder {
 }
 
 /// `/` and the names, `/` between them.
-fn path(folder: &[String], name: &str) -> String {
+pub(crate) fn path(folder: &[String], name: &str) -> String {
     let mut out = String::new();
     for f in folder {
         out.push('/');
