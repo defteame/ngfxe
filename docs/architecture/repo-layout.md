@@ -333,7 +333,7 @@ reaches, the crates whose direct users are named, grants and files compiled in a
 | Layer | May depend on | Its crates |
 |---|---|---|
 | `base` | — | `ngfxe-bytes`, `ngfxe-card`, `ngfxe-digest`, `ngfxe-jpeg`, `ngfxe-media-image`, `ngfxe-media`, `ngfxe-net-vocab`, `ngfxe-signing`, `ngfxe-sounds`, `ngfxe-tcpip`, `ngfxe-yaml`, `ngfxe-zip` |
-| `wire` | `base` | `ngfxe-mdi`, `ngfxe-pc`, `ngfxe-phonet` |
+| `wire` | `base` | `ngfxe-bluetooth`, `ngfxe-mdi`, `ngfxe-pc`, `ngfxe-phonet` |
 | `isa` | `base` | `ngfxe-c55x-deltas`, `ngfxe-isa-arm`, `ngfxe-isa-c55x` |
 | `soc-leaf` | `base` | `ngfxe-regs` |
 | `catalog` | `base`, `host-services`; reached only from `dev` | `ngfxe-catalog-facts` |
@@ -682,12 +682,13 @@ The code translator: the engine, generic over its guests, its two executors (Cra
 | [`ngfxe-xlat-native`](../../src/emulator/libs/translator/ngfxe-xlat-native/) | `translator` · std-h | 2.2k | The translator's desktop executor: the engine's IR compiled with Cranelift into the process at run time | xlat; (dev) xlat-testkit | — |
 | [`ngfxe-xlat-wasm`](../../src/emulator/libs/translator/ngfxe-xlat-wasm/) | `translator` · ns | 5.3k | The translator's browser executor: the engine's IR as wasm modules generated at run time, over the core's memory and table | xlat; (dev) xlat-testkit | `lower` 2.4k, `exec` 2.1k |
 
-### `src/emulator/libs/wire/` — 2 crates, layer `wire`
+### `src/emulator/libs/wire/` — 3 crates, layer `wire`
 
 The wire, sans-IO: Phonet's framing and the PC at the far end of the cable and the air (FBUS, IrDA/IrOBEX).
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
+| [`ngfxe-bluetooth`](../../src/emulator/libs/wire/ngfxe-bluetooth/) | `wire` · ns | 652 | Bluetooth's numbers and the air between two controllers: the host interface's commands, events and errors, and the frames a phone's controller and the other device exchange | — | — |
 | [`ngfxe-pc`](../../src/emulator/libs/wire/ngfxe-pc/) | `wire` · ns | 5.2k | The PC's sans-IO protocol engines: FBUS v2 and Phonet, the IrDA stack with IrOBEX, PC operations as jobs | bytes, digest, media, phonet | `irda` 2.4k, `fbus` 1.7k, `job` 647 |
 | [`ngfxe-phonet`](../../src/emulator/libs/wire/ngfxe-phonet/) | `wire` · ns | 2.9k | FBUS v2 framing (the codec under the PC's engines), the ISI header, and the messages of the phone's services a PC asks: the file system's, the phonebook's, the text messages', the calendar's and the security service's | bytes, digest, media | — |
 

@@ -552,6 +552,7 @@ ngfxe-parts = ["descriptors", "ns"]
 ngfxe-pc = ["wire", "ns"]
 ngfxe-pc-tcp = ["host-adapters", "host"]
 ngfxe-phonet = ["wire", "ns"]
+ngfxe-bluetooth = ["wire", "ns"]
 ngfxe-pmic-uem = ["models-part", "ns"]
 # never registered; read by the catalogue's tests alone
 ngfxe-products-sketches = ["products", "ns"]
@@ -966,6 +967,7 @@ readers = [
   { crate = "ngfxe-ipnet", reads = "the operator's IP network" },
   { crate = "ngfxe-tcpip", reads = "a phone's packets, TCP segments and DNS queries" },
   { crate = "ngfxe-pc", reads = "what a PC sends over the cable" },
+  { crate = "ngfxe-bluetooth", reads = "the frames another Bluetooth device sends" },
   { crate = "ngfxe-phonet", reads = "FBUS frames, and what a phone answers of its files, contacts, messages and calendar" },
   { crate = "ngfxe-transcode", reads = "pages and media for the gateway" },
   { crate = "ngfxe-ws", reads = "a WebSocket client's frames" },

@@ -2660,6 +2660,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngfxe-bluetooth"
+version = "0.4.6"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "ngfxe-bts"
 version = "0.4.6"
 dependencies = [
