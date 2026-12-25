@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone's thumbnail: the front picture of the picture look it chose (`skin`; none: its default) cut to the phone's
-// frame (`frame`, picture pixels) and fitted to the box (the same file the phone view shows, so it is fetched once,
+// frame (`frame`, picture pixels) and fitted to the box (a built-in look's by its small copy, `useCardPicture`; loaded
 // lazily), on a small stage (`.thumb-stage`: the stage colour and its floor; the pictures are cutouts) with a dark
 // screen beneath its display (a monochrome one: its empty glass); a drawn-phone glyph on the same stage where there is
 // no picture; a warning where the image cannot run.
@@ -14,6 +14,7 @@ import { groundBox, groundUnlit } from "../../model/lights/glass";
 import { defaultPhoto } from "../../model/skin/shown";
 import { FramedPicture } from "../../shared/picture/FramedPicture";
 import { PhoneGlyph } from "../../shared/picture/PhoneGlyph";
+import { useCardPicture } from "../../store/cardPicture";
 import { useCore } from "../../store/context";
 
 /** The picture's URL from the core (a file beside the page; a data URL from the demo core): `view`'s of `skin`. */
@@ -56,7 +57,17 @@ export function PhoneThumb({
   // the picture look it chose (a phone instance's), else its default; that look's default view
   const shown = panel?.face ? defaultPhoto(panel.face, skin) : null;
   const ground = panel?.face ? groundUnlit(panel.face) : null;
-  const url = useSkinUrl(shown?.skin, shown?.view);
+  // a built-in look's front by its small copy, as every card shows it
+  const skinShown = shown?.skin;
+  const front = skinShown?.views.find((v) => v.side === "front");
+  const carded = shown && skinShown?.installed !== true && front?.id === shown.view.id;
+  const small = useCardPicture(
+    carded ? shown.skin.package : null,
+    carded ? shown.view.file : null,
+    carded ? shown.view.frame : null,
+  );
+  const whole = useSkinUrl(small === null ? shown?.skin : undefined, shown?.view);
+  const url = small?.url ?? whole;
   const [failed, setFailed] = useState(false);
   const w = Math.round(size * 0.58);
   const photo =
@@ -67,11 +78,13 @@ export function PhoneThumb({
         width={w}
         height={size}
         size={shown.view.size}
+        {...(small === null ? {} : { scale: small.scale })}
         screen={ground === null ? shown.screen : groundBox(shown.screen)}
         ground={ground ?? undefined}
         lazy
         onError={() => {
-          setFailed(true);
+          if (small === null) setFailed(true);
+          else small.failed();
         }}
       />
     ) : null;

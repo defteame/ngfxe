@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Skin, SkinView } from "../src/generated/protocol.ts";
-import { skinFor, skinImageUrl, skinRef } from "../src/index.ts";
+import { CARD_HEIGHT, skinCard, skinFor, skinImageUrl, skinRef } from "../src/index.ts";
 
 function view(
   file: string,
@@ -55,6 +55,18 @@ describe("skinImageUrl", () => {
       "/static/skins/rm-37/blue-front.webp",
     );
     expect(skinImageUrl(skin("a"), view("b.v2.png"), "")).toBe("a/b.v2.png");
+  });
+});
+
+describe("skinCard", () => {
+  it("names a front picture's small copy beside it, and its size as a part of the picture's", () => {
+    const c = skinCard("grey-front.webp", [40, 60, 520, 2 * CARD_HEIGHT]);
+    expect(c).toEqual({ file: "card/grey-front.webp", scale: 0.5 });
+    expect(skinImageUrl(skin("rh-20", "grey"), c ?? view(""))).toBe("skins/rh-20/card/grey-front.webp");
+  });
+  it("has none of a drawing, nor of a phone no taller than the copy", () => {
+    expect(skinCard("front.svg", [40, 60, 520, 1280])).toBeNull();
+    expect(skinCard("front.webp", [0, 0, 200, CARD_HEIGHT])).toBeNull();
   });
 });
 

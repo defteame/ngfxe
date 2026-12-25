@@ -17,7 +17,7 @@
 // ending the core under one would refuse its answer, though the import itself is done (a phone instance's zip whose
 // phone is the family's, as its library lands before the import's answer).
 
-import { createCore as createNgCore, lacking, lackingWords, reportOf, skinImageUrl } from "@ngfxe/core";
+import { createCore as createNgCore, lacking, lackingWords, reportOf, skinCard, skinImageUrl } from "@ngfxe/core";
 import type { BrowserScope, CoreOptions, EnvFile, NgfxeCore, SkinPackage, DspMode } from "@ngfxe/core";
 
 import { dspOf, storedDsp } from "./dsp";
@@ -58,7 +58,11 @@ function untag<T extends { type: string }>(e: T): Omit<T, "type"> {
 /** Where a built-in skin's picture is: `@ngfxe/core`'s `skinImageUrl` names a view's under `skins/<package>/` beside
  *  the app's page (`cargo xtask web` puts the packages there: the picture as it is, its cutout a lossless WebP with
  *  alpha), resolved against the page's base. An imported skin's picture is the core's (`skinFile`). */
-export function photoUrl(skin: Skin, picture: Pick<SkinView, "file">, base: string = document.baseURI): string {
+export function photoUrl(
+  skin: Pick<Skin, "package">,
+  picture: Pick<SkinView, "file">,
+  base: string = document.baseURI,
+): string {
   return new URL(skinImageUrl(skin, picture), base).href;
 }
 
@@ -595,6 +599,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
             (blob) => URL.createObjectURL(pictureBlob(blob, file)),
             () => null,
           ),
+    skinCard: (id, file, frame) => {
+      const c = skinCard(file, frame);
+      return c && { url: photoUrl({ package: id }, c), scale: c.scale };
+    },
     skinExport: (pkg) => {
       if (!pkg.built_in || !ng.capabilities.includes("import")) {
         ng.skinExport(pkg.id);

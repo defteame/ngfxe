@@ -53,21 +53,7 @@ pub fn reduce(rgb: &[u8], width: usize, height: usize, nw: usize, nh: usize) -> 
     if (nw, nh) == (width, height) {
         return Ok(rgb.to_vec());
     }
-    // one axis: for each new pixel, its first old pixel and how much of each it covers, in units of 1 / `new` of an
-    // old pixel (a new pixel spans `old` units: the weights of each sum to it)
-    let axis = |old: usize, new: usize| -> Vec<(usize, Vec<u64>)> {
-        (0..new)
-            .map(|j| {
-                let (lo, hi) = (j * old / new, ((j + 1) * old - 1) / new);
-                let w = (lo..=hi)
-                    .map(|i| ((i + 1) * new).min((j + 1) * old) - (i * new).max(j * old))
-                    .map(|n| n as u64)
-                    .collect();
-                (lo, w)
-            })
-            .collect()
-    };
-    let (xs, ys) = (axis(width, nw), axis(height, nh));
+    let (xs, ys) = (covered(width, nw), covered(height, nh));
     let total = (width as u64) * (height as u64);
     let mut out = vec![0u8; nw * nh * 3];
     let mut acc = vec![0u64; nw * 3];
@@ -93,6 +79,66 @@ pub fn reduce(rgb: &[u8], width: usize, height: usize, nw: usize, nh: usize) -> 
         }
     }
     Ok(out)
+}
+
+/// One axis of a reduction: for each new pixel, its first old pixel and how much of each it covers, in units of
+/// 1 / `new` of an old pixel (a new pixel spans `old` units: the weights of each sum to it).
+fn covered(old: usize, new: usize) -> Vec<(usize, Vec<u64>)> {
+    (0..new)
+        .map(|j| {
+            let (lo, hi) = (j * old / new, ((j + 1) * old - 1) / new);
+            let w = (lo..=hi)
+                .map(|i| ((i + 1) * new).min((j + 1) * old) - (i * new).max(j * old))
+                .map(|n| n as u64)
+                .collect();
+            (lo, w)
+        })
+        .collect()
+}
+
+/// A cutout reduced to `nw × nh`, as [`reduce`] reduces an original: each new pixel's opacity the mean of the old
+/// pixels it covers, its colour their mean weighted by how opaque each is, so the phone's edge takes nothing of what
+/// lies beside it. An opaque picture is [`reduce`]'s.
+///
+/// # Errors
+/// The new size is not smaller or equal either way.
+pub fn reduce_cutout(p: &Picture, nw: usize, nh: usize) -> Result<Picture, String> {
+    let of = |rgb, alpha| Picture {
+        width: nw,
+        height: nh,
+        rgb,
+        alpha,
+    };
+    // the colours of an opaque picture, and the size checked for either
+    let plain = reduce(&p.rgb, p.width, p.height, nw, nh)?;
+    if !p.has_alpha() || (nw, nh) == (p.width, p.height) {
+        return Ok(of(plain, p.alpha.clone()));
+    }
+    let (xs, ys) = (covered(p.width, nw), covered(p.height, nh));
+    let total = (p.width as u64) * (p.height as u64);
+    let (mut rgb, mut alpha) = (Vec::with_capacity(nw * nh * 3), Vec::with_capacity(nw * nh));
+    for (y0, wy) in &ys {
+        for (x0, wx) in &xs {
+            // the colours by weight and opacity, and the opacity by weight
+            let (mut c, mut a) = ([0u64; 3], 0u64);
+            for (dy, &fy) in wy.iter().enumerate() {
+                for (dx, &fx) in wx.iter().enumerate() {
+                    let i = (y0 + dy) * p.width + x0 + dx;
+                    let w = u64::from(p.alpha[i]) * fx * fy;
+                    a += w;
+                    for (s, &v) in c.iter_mut().zip(&p.rgb[i * 3..i * 3 + 3]) {
+                        *s += u64::from(v) * w;
+                    }
+                }
+            }
+            let near = |n: u64, d: u64| u8::try_from((n + d / 2) / d).unwrap_or(u8::MAX);
+            let opacity = near(a, total);
+            // a transparent pixel is (0, 0, 0, 0), as a cutout's
+            rgb.extend(c.map(|s| if opacity == 0 { 0 } else { near(s, a) }));
+            alpha.push(opacity);
+        }
+    }
+    Ok(of(rgb, alpha))
 }
 
 /// The largest channel difference between a pixel and a colour.
@@ -858,6 +904,35 @@ mod tests {
         assert_eq!(reduce(&row, 3, 1, 3, 1).unwrap(), row);
         assert!(reduce(&row, 3, 1, 4, 1).unwrap_err().contains("never larger"));
         assert!(reduce(&row, 3, 2, 2, 1).unwrap_err().contains("not 3 x 2"));
+    }
+
+    #[test]
+    fn a_reduced_cutout_takes_no_colour_from_what_is_cut_away() {
+        // 4 x 1 to 2 x 1: opaque 200 beside a transparent pixel holding white, then two half opaque ones, 100 and 50
+        let px = [
+            [200, 200, 200, 255],
+            [255, 255, 255, 0],
+            [100, 100, 100, 128],
+            [50, 50, 50, 128],
+        ];
+        let p = Picture::from_rgba(4, 1, px.as_flattened()).unwrap();
+        let small = reduce_cutout(&p, 2, 1).unwrap();
+        assert_eq!(
+            small.rgb,
+            vec![200, 200, 200, 75, 75, 75],
+            "the white beside the edge is left out"
+        );
+        assert_eq!(small.alpha, vec![128, 128]);
+        // nothing opaque: nothing at all; the same size is the picture itself; an opaque one as `reduce` has it
+        let none = Picture::from_rgba(2, 1, &[9, 9, 9, 0, 8, 8, 8, 0]).unwrap();
+        assert_eq!(reduce_cutout(&none, 1, 1).unwrap().rgba(), vec![0; 4]);
+        assert_eq!(reduce_cutout(&p, 4, 1).unwrap(), p);
+        let grey = Picture::new(2, 1, vec![10, 10, 10, 30, 30, 30]).unwrap();
+        assert_eq!(
+            reduce_cutout(&grey, 1, 1).unwrap(),
+            Picture::new(1, 1, vec![20; 3]).unwrap()
+        );
+        assert!(reduce_cutout(&p, 5, 1).unwrap_err().contains("never larger"));
     }
 
     #[test]

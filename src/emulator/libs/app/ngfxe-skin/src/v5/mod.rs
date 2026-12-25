@@ -59,6 +59,14 @@ pub const EXTENSION: &str = "ngfxe-skin";
 /// The built-in Generic look's id, and the package id of the drawn phone: reserved.
 pub const GENERIC: &str = "generic";
 
+/// The folder of a built-in package's small copies in a web build, beside its pictures: `card/<file>`
+/// ([`Package::cards`]).
+pub const CARDS: &str = "card";
+
+/// How tall the phone stands in a small copy, pixels: the tallest card's picture, 148 CSS pixels, on a screen of three
+/// pixels to one. The page's `CARD_HEIGHT` (`ngfxe-core`'s `skins.ts`) is the same.
+pub const CARD_HEIGHT: u16 = 444;
+
 /// The largest manifest, bytes.
 pub const MAX_MANIFEST_BYTES: usize = 1 << 20;
 
@@ -596,6 +604,13 @@ impl Look {
         }
     }
 
+    /// Its front view: its first of side front (on a phone of several poses, its first pose's); none for a look without
+    /// pictures.
+    #[must_use]
+    pub fn front(&self) -> Option<&View> {
+        self.views().iter().find(|v| v.side == Side::Front)
+    }
+
     /// Its views to change: a picture look's, `None` for the others.
     pub fn views_mut(&mut self) -> Option<&mut Vec<View>> {
         match &mut self.kind {
@@ -752,6 +767,20 @@ impl Package {
     #[must_use]
     pub fn originals(&self) -> Vec<&Original> {
         self.pictures().filter_map(|(_, _, p)| p.original.as_ref()).collect()
+    }
+
+    /// The views a card shows by a small copy of their picture ([`CARDS`]), each picture once: a look's front, where it
+    /// is a raster picture whose phone stands taller than [`CARD_HEIGHT`]. Any other card's picture is the file itself.
+    #[must_use]
+    pub fn cards(&self) -> Vec<&View> {
+        let mut v: Vec<&View> = Vec::new();
+        for f in self.looks.iter().filter_map(Look::front) {
+            let small = f.frame[3] > CARD_HEIGHT && format_of(&f.picture.file).is_some();
+            if small && v.iter().all(|o| o.picture.file != f.picture.file) {
+                v.push(f);
+            }
+        }
+        v
     }
 
     /// The files a page loads: the pictures and models, never an original.

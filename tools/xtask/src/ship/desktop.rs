@@ -711,14 +711,17 @@ fn workspace_version(root: &Path) -> Result<String> {
         .context("Cargo.toml names no workspace version")
 }
 
-/// The files a skin package's folder ships for a frontend (its manifest's `shipped`), or none when it does not read; the
-/// manifest is read in its own stack frame (it is large).
+/// The files a skin package's folder ships for a frontend (its manifest's `shipped`, and the small copies its cards
+/// show), or none when it does not read; the manifest is read in its own stack frame (it is large).
 #[inline(never)]
 fn shipped_of(dir: &Path) -> Option<Vec<String>> {
-    use ngfxe_skin::v5::{Folder, MANIFEST};
+    use ngfxe_skin::v5::{CARDS, Folder, MANIFEST};
     let bytes = std::fs::read(dir.join(MANIFEST)).ok()?;
     let (f, _) = Folder::from_files(vec![(MANIFEST.to_owned(), bytes)]).ok()?;
-    Some(f.package.shipped().into_iter().map(str::to_owned).collect())
+    let mut files: Vec<String> = f.package.shipped().into_iter().map(str::to_owned).collect();
+    let cards = f.package.cards();
+    files.extend(cards.iter().map(|v| format!("{CARDS}/{}", v.picture.file)));
+    Some(files)
 }
 
 /// What the shell's build script embeds of the web app ([`embedded_files`]): the files, their bytes, and the skin

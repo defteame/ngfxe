@@ -34,10 +34,10 @@ fn walk(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) {
 }
 
 /// The files a frontend loads from each skin in the app's `skins/`, as `<id>/<file>`: its manifest and the files it
-/// names for a frontend (`ngfxe_skin::v5::Folder::from_files` reads it). A folder whose manifest does not read gives
-/// none, with a warning.
+/// names for a frontend (`ngfxe_skin::v5::Folder::from_files` reads it), with the small copies its cards show. A folder
+/// whose manifest does not read gives none, with a warning.
 fn skin_files(app: &Path) -> Vec<String> {
-    use ngfxe_skin::v5::{Folder, MANIFEST};
+    use ngfxe_skin::v5::{CARDS, Folder, MANIFEST};
     let mut out = Vec::new();
     let Ok(rd) = std::fs::read_dir(app.join("skins")) else {
         return out;
@@ -49,6 +49,8 @@ fn skin_files(app: &Path) -> Vec<String> {
             Ok((f, _)) => {
                 out.push(format!("{id}/{MANIFEST}"));
                 out.extend(f.package.shipped().into_iter().map(|n| format!("{id}/{n}")));
+                let cards = f.package.cards();
+                out.extend(cards.iter().map(|v| format!("{id}/{CARDS}/{}", v.picture.file)));
             }
             Err(why) => println!("cargo:warning=the app's skins/{id} is left out: {why}"),
         }

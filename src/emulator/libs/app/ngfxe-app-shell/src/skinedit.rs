@@ -754,12 +754,6 @@ pub fn library(installed: &Installed, drafts: &[SkinDraft], used: u64) -> SkinLi
     }
 }
 
-/// A look's front view: its first of side front (on a phone of several poses, its first pose's); none for a look
-/// without pictures.
-fn front_of(look: &ngfxe_skin::v5::Look) -> Option<&ngfxe_skin::v5::View> {
-    look.views().iter().find(|v| v.side == Side::Front)
-}
-
 /// The colour a package's phone's glass has with its light off, on the first phone the package names whose main display
 /// is monochrome; `None` for colour displays and for a package that names no phone.
 fn unlit_ground(p: &Package) -> Option<[u8; 3]> {
@@ -792,9 +786,10 @@ fn package_of(l: &Listed, built_in: bool) -> SkinPackage {
                     Kind::Model { .. } => SkinKind::Model,
                 },
                 swatch: look.swatch.map(|c| c.0),
-                front: front_of(look).map(|v| v.picture.file.clone()),
-                frame: front_of(look).map(|v| v.frame),
-                glass: front_of(look)
+                front: look.front().map(|v| v.picture.file.clone()),
+                frame: look.front().map(|v| v.frame),
+                glass: look
+                    .front()
                     .and_then(|v| v.screens.iter().find(|s| s.display == "main"))
                     .zip(ground)
                     .map(|(s, ground)| SkinGlass { screen: s.rect, ground }),
@@ -1918,7 +1913,7 @@ pub(crate) mod tests {
     #[test]
     fn a_looks_card_has_a_monochrome_phones_empty_glass() {
         let mut l = listed(&my_copy("my-copy"));
-        let screen = front_of(&l.package.looks[0]).unwrap().screens[0].rect;
+        let screen = l.package.looks[0].front().unwrap().screens[0].rect;
         let mut seen = [0, 0];
         for product in ngfxe_catalogue::CATALOGUE.products() {
             let Some(board) = product.boards.first() else { continue };

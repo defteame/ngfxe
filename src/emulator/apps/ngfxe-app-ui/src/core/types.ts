@@ -32,6 +32,7 @@ import type {
   ProbeRequest,
   ProbeResult,
   RelayHealth,
+  SkinRect,
   StorageUse,
   MadeCard,
   NewMemoryCard,
@@ -608,6 +609,9 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   /** Where a package's picture `file` can be loaded from (a card's): a built-in package's beside the page, a person's
    *  own from the core; null when there is none. */
   skinPictureUrl(pkg: SkinPackage, file: string): Promise<string | null>;
+  /** Where the small copy of a built-in package's front picture `file` can be loaded from, whose phone stands in
+   *  `frame`, and its size as a part of the picture's (`skinCard`); null where there is none. */
+  skinCard(id: string, file: string, frame: SkinRect): { url: string; scale: number } | null;
   /** `NgfxeCore.skinExport` of a package as the library lists it (a built-in one's files sent along). */
   skinExport(pkg: Pick<SkinPackage, "id" | "built_in" | "files">): void;
   /** `NgfxeCore.skinDuplicate` of a package as the library lists it (`replace`: replaces the person's own skin of that

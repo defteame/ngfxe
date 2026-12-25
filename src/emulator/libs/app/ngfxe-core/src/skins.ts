@@ -5,8 +5,8 @@
 // and its options' reference (`package/look`, or a package's id for its first look). Which views show, and how, is up
 // to the page. A built-in package's pictures are beside the page: `cargo xtask web` copies the files the frontends load
 // to `skins/<package>/` (a raster picture as a lossless WebP cutout with transparency, an SVG picture as its drawing),
-// and `skinImageUrl` names one. An imported skin's pictures are in the core's storage: `NgfxeCore.skinFile` asks for
-// one.
+// and `skinImageUrl` names one; of a look's front picture also the small copy its cards show (`skinCard`). An imported
+// skin's pictures are in the core's storage: `NgfxeCore.skinFile` asks for one.
 
 import type { SkinSaveFiles } from "./api.ts";
 import type {
@@ -72,6 +72,21 @@ export function viewKey(v: Pick<Skin5View, "side" | "pose">): string {
  *  page reaches it (default `skins/`, beside the app's page). */
 export function skinImageUrl(skin: Pick<Skin, "package">, view: Pick<SkinView, "file">, base = "skins/"): string {
   return `${base}${base.endsWith("/") || base === "" ? "" : "/"}${skin.package}/${view.file}`;
+}
+
+/** The folder of a built-in package's small copies, beside its pictures (`ngfxe_skin::v5::CARDS`). */
+export const CARDS = "card";
+
+/** How tall the phone stands in a small copy, pixels: a card's 148 CSS pixels on a screen of three pixels to one
+ *  (`ngfxe_skin::v5::CARD_HEIGHT`). */
+export const CARD_HEIGHT = 444;
+
+/** The small copy a card shows of a built-in look's front picture `file`, whose phone stands in `frame`: its file for
+ *  `skinImageUrl`, and its size as a part of the picture's. Null where there is none and a card shows the picture
+ *  itself: a drawing, or a phone no taller than that in it. */
+export function skinCard(file: string, frame: SkinRect): { file: string; scale: number } | null {
+  if (frame[3] <= CARD_HEIGHT || file.toLowerCase().endsWith(".svg")) return null;
+  return { file: `${CARDS}/${file}`, scale: CARD_HEIGHT / frame[3] };
 }
 
 /** Bytes in base64 (RFC 4648, padded). */

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone instance's picture on Home: the look it chose (its options' skin, as it starts with it), else its model's
-// default; the model's card keeps the model's default whatever its instances chose.
+// default; the model's card keeps the model's default whatever its instances chose. A built-in look's by its small copy.
 
-import { screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
 import type { Panel, PhoneOptions, Skin } from "../../core/types";
@@ -74,5 +74,36 @@ describe("a phone instance's picture", () => {
       expect(model.querySelector("img")).not.toBeNull();
     });
     expect(model.querySelector("img")?.getAttribute("src")).not.toBe(blueUrl);
+  });
+
+  it("is a built-in look's small copy, a person's own look its whole picture", async () => {
+    const h = await started({ tickMs: 20, skins: "library" });
+    const lib = h.store.getState().library;
+    const key = "phone:everyday";
+    const face = lib?.panels.find(([k]) => k === key)?.[1].face;
+    if (!lib || !face) throw new Error("no phone instance with a face");
+    const cards = vi
+      .spyOn(h.core, "skinCard")
+      .mockImplementation((id, file) => ({ url: `https://ngfxe.test/skins/${id}/card/${file}`, scale: 0.25 }));
+    const shown = defaultPhoto(face, "");
+    if (!shown) throw new Error("no photo");
+    renderIn(h, <App />);
+    const src = () => document.querySelector(`[data-phone="${key}"] img`)?.getAttribute("src") ?? null;
+    await waitFor(() => {
+      expect(src()).toBe(`https://ngfxe.test/skins/${shown.skin.package}/card/${shown.view.file}`);
+    });
+    expect(cards).toHaveBeenCalledWith(shown.skin.package, shown.view.file, shown.view.frame);
+    const own = { ...face, skins: face.skins.map((s) => ({ ...s, installed: true })) };
+    act(() => {
+      h.store.setState({
+        library: {
+          ...lib,
+          panels: lib.panels.map(([k, p]): [string, Panel] => [k, k === key ? { ...p, face: own } : p]),
+        },
+      });
+    });
+    await waitFor(() => {
+      expect(src()).toMatch(/^data:image\/svg\+xml/);
+    });
   });
 });

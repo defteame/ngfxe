@@ -2,7 +2,8 @@
 // A model's picture: its built-in skin's front as the Skins page lists it (the product default's look, or the first;
 // its front picture with the phone's frame), on the small stage the thumbnails stand on (`.thumb-stage`: the stage
 // colour and its floor), fitted by that frame so the whole phone fills the tile as large as the next model's
-// (`../../shared/picture/FramedPicture.tsx`); else the phone drawn as its flash image's thumbnail draws it. The skins
+// (`../../shared/picture/FramedPicture.tsx`), by its small copy (`../../store/cardPicture.ts`), asked for as the tile
+// comes near the window; else the phone drawn as its flash image's thumbnail draws it. The skins
 // are the core's (`skins`): the page asks for them where none are listed yet.
 
 import { useEffect, useMemo, useState } from "react";
@@ -12,6 +13,7 @@ import { cn } from "@ngfxe/ui-kit/utils";
 import { PhoneThumb } from "./PhoneThumb";
 import { useApp, useAppStore } from "../../store/context";
 import { panelOf } from "../../store/store";
+import { useCardPicture } from "../../store/cardPicture";
 import { useSkinPicture } from "../../store/skinPicture";
 import { cssOf, groundBox } from "../../model/lights/glass";
 import { modelLook } from "../../model/skin/library";
@@ -39,7 +41,9 @@ export function ModelPicture({ skin, product, size = 96 }: { skin: string; produ
   }, [store, listed, skin]);
   const packages = useApp((s) => s.skins?.packages);
   const shown = useMemo(() => modelLook(packages ?? [], skin), [packages, skin]);
-  const url = useSkinPicture(shown?.pkg, shown?.file ?? null);
+  const small = useCardPicture(shown?.pkg.id ?? null, shown?.file ?? null, shown?.frame ?? null);
+  const whole = useSkinPicture(small === null ? shown?.pkg : null, shown?.file ?? null);
+  const url = small?.url ?? whole;
   const [failed, setFailed] = useState<string | null>(null);
   const panel = useApp((s) => {
     const i = s.library?.images.find((x) => x.product === product && x.why === null);
@@ -63,12 +67,15 @@ export function ModelPicture({ skin, product, size = 96 }: { skin: string; produ
           frame={shown.frame}
           width={w}
           height={size}
+          {...(small === null ? {} : { scale: small.scale })}
           inset={INSET}
+          lazy
           {...(shown.glass === null
             ? {}
             : { screen: groundBox(shown.glass.screen), ground: cssOf(shown.glass.ground) })}
           onError={() => {
-            setFailed(url);
+            if (small === null) setFailed(url);
+            else small.failed();
           }}
         />
       </span>

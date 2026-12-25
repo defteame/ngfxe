@@ -2976,6 +2976,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       const own = ownOf(skin.package)?.pictures[picture.file];
       return Promise.resolve(svgUrl(own ?? mockPhotoSvg(picture.file)));
     },
+    // its pictures are drawings: no small copies
+    skinCard: () => null,
     // the demo's skins: the built-in ones (a card's picture is another kind's drawing alone; the demo phone's skin
     // shows none) and the duplicates made while the page lives
     skinPictureUrl(pkg, file) {

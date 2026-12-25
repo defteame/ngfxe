@@ -4,7 +4,7 @@
 // package this version cannot use captioned.
 
 import { fireEvent, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { SkinPackage } from "@ngfxe/core";
 
@@ -105,6 +105,24 @@ describe("a skin's tile", () => {
       expect(framed).toHaveClass("object-contain");
     });
     expect(framed).not.toHaveClass("invisible");
+  });
+
+  it("shows a built-in skin's small copy in a tile no larger than a card's, else the whole picture", async () => {
+    const h = await started();
+    const small = "https://ngfxe.test/skins/demo-phone/card/front.webp";
+    vi.spyOn(h.core, "skinCard").mockReturnValue({ url: small, scale: 0.25 });
+    const entry = PKG.skins[0];
+    const src = async (pkg: SkinPackage, size: number) => {
+      const { container } = renderIn(h, <SkinTile pkg={pkg} look={entry} file="front.svg" size={size} />);
+      return waitFor(() => {
+        const s = container.querySelector("img")?.getAttribute("src");
+        if (s == null) throw new Error("no picture yet");
+        return s;
+      });
+    };
+    expect(await src(PKG, 148)).toBe(small);
+    expect(await src(PKG, 360)).not.toBe(small);
+    expect(await src({ ...PKG, built_in: false }, 148)).not.toBe(small);
   });
 
   it("draws the phone in a generic look's colour, and is a decoration unless it is named", async () => {

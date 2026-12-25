@@ -99,6 +99,8 @@ export {
   lookOfKind,
   namesSkin,
   posesOf,
+  CARD_HEIGHT,
+  skinCard,
   skinFor,
   skinImageUrl,
   skinRef,
