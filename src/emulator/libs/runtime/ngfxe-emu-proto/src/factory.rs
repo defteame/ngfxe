@@ -25,15 +25,16 @@ pub const FACTORY_REV: u32 = 3;
 
 /// Every lay procedure's revision, by its id (a package rule's `procedure`). A change to how a procedure's dies are
 /// made bumps its revision; the S40 lay's (`dct4`) is [`FACTORY_REV`]. A procedure in bring-up has its row whether or
-/// not the factory is built with its family (`dct4-wd2`, the WD2 bring-up lay, with the factory's `wd2`).
-pub const PROCEDURE_REVISIONS: [(&str, u32); 7] = [
-    ("dct4", FACTORY_REV),
-    ("dct4-image", 1),
-    ("dct4-areas", 1),
-    ("dct4-ppm", 1),
-    ("dct4-s30", 1),
-    ("dct4-tiku", 3),
-    ("dct4-wd2", 6),
+/// not the factory is built with its family (`dct4-wd2`, the WD2 bring-up lay, with the factory's `wd2`). The last
+/// field is whether its published images bring a translator's profile ([`brings_profile`]).
+pub const PROCEDURE_REVISIONS: [(&str, u32, bool); 7] = [
+    ("dct4", FACTORY_REV, false),
+    ("dct4-image", 1, false),
+    ("dct4-areas", 1, false),
+    ("dct4-ppm", 1, false),
+    ("dct4-s30", 1, false),
+    ("dct4-tiku", 3, false),
+    ("dct4-wd2", 6, true),
 ];
 
 /// The revision of the lay procedure `id` ([`PROCEDURE_REVISIONS`]); `None` for a procedure the factory does not lay.
@@ -41,7 +42,7 @@ pub const PROCEDURE_REVISIONS: [(&str, u32); 7] = [
 pub const fn procedure_revision(id: &str) -> Option<u32> {
     let mut i = 0;
     while i < PROCEDURE_REVISIONS.len() {
-        let (p, r) = PROCEDURE_REVISIONS[i];
+        let (p, r, _) = PROCEDURE_REVISIONS[i];
         if p.len() == id.len() && same(p.as_bytes(), id.as_bytes()) {
             return Some(r);
         }
@@ -66,6 +67,15 @@ const fn same(a: &[u8], b: &[u8]) -> bool {
 /// (`ngfxe-emu-factory`'s `revision_of_record`); each one's own revision stays in its key's `procedure`. Every other
 /// procedure uses its own revision ([`procedure_revision`]).
 pub const OF_FACTORY_REV: [&str; 5] = ["dct4", "dct4-image", "dct4-areas", "dct4-ppm", "dct4-s30"];
+
+/// Whether the published images of the lay procedure `id` bring a translator's profile ([`PROFILE`]), so that the first
+/// session of a phone just downloaded finds the blocks of its start and of its first call named. It decides nothing but
+/// speed: an image without one is published and taken as any other. What a stage leaves beside another procedure's die
+/// stays there.
+#[must_use]
+pub fn brings_profile(id: &str) -> bool {
+    PROCEDURE_REVISIONS.iter().any(|&(p, _, brings)| brings && p == id)
+}
 
 /// The factory stamp's schema id (`stamp.json` beside a die).
 pub const FACTORY_STAMP_SCHEMA: &str = "ngfxe.factory.stamp/1";
@@ -141,15 +151,16 @@ mod tests {
         assert!(!is_die("final.nand") && !is_die("stamp.json"));
     }
 
-    /// Each procedure's revision is found by its whole id only; every procedure in `OF_FACTORY_REV` has one.
+    /// Each procedure's revision, and whether its images bring a profile, is found by its whole id only; every
+    /// procedure in `OF_FACTORY_REV` has one.
     #[test]
-    fn a_procedure_s_revision_is_found_by_its_id() {
-        for (id, r) in PROCEDURE_REVISIONS {
-            assert_eq!(procedure_revision(id), Some(r), "{id}");
+    fn a_procedure_s_row_is_found_by_its_id() {
+        for (id, r, brings) in PROCEDURE_REVISIONS {
+            assert_eq!((procedure_revision(id), brings_profile(id)), (Some(r), brings), "{id}");
         }
         assert_eq!(procedure_revision("dct4"), Some(FACTORY_REV));
         for id in ["", "dct", "dct4-", "dct4-imagex", "dct3"] {
-            assert_eq!(procedure_revision(id), None, "{id:?}");
+            assert_eq!((procedure_revision(id), brings_profile(id)), (None, false), "{id:?}");
         }
         for id in OF_FACTORY_REV {
             assert!(procedure_revision(id).is_some(), "{id}");

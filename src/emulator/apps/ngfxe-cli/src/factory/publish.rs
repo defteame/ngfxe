@@ -18,6 +18,9 @@
 //!   media, goes into its own registry part (flash-image/2) with its lay and those media, never into `manifest.json`. A
 //!   folder can be staged through links when its media match the board. Direct publication from cache to the store
 //!   still takes a die judged by the one pair, of one medium, alone.
+//! - The translator's profile beside such a die goes with it where its procedure's images bring one
+//!   (`ngfxe_emu_proto::factory::brings_profile`), as a file its entry marks optional. An image without one is published
+//!   all the same.
 //! - The facts each entry shows come from the machine's own identification of the image (`ngfxe identify`'s: the
 //!   identity block's product, version and date; the catalogue's board, HWID and marketing name), never from a table.
 //! - The folder is added to (one entry per id, replaced when published again) and never inside a git work tree.
@@ -91,11 +94,12 @@ pub(crate) fn describe(
     })
 }
 
-/// A die to publish: its bytes, its other media beside it (each file's name and bytes), its stamp's bytes and the
-/// stamp, and whether it was built now.
+/// A die to publish: its bytes, its other media beside it (each file's name and bytes), the translator's profile its
+/// image brings, its stamp's bytes and the stamp, and whether it was built now.
 struct Die {
     die: Vec<u8>,
     media: Vec<(String, Vec<u8>)>,
+    profile: Option<Vec<u8>>,
     stamp_bytes: Vec<u8>,
     stamp: Stamp,
     built: bool,
@@ -133,9 +137,13 @@ fn cached(r: &Resolved, recipe: &BuildRecipe) -> Result<Die, String> {
         let name = rel.rsplit('/').next().unwrap_or_default().to_owned();
         media.push((name, bytes));
     }
+    let profile = ngfxe_emu_proto::factory::brings_profile(recipe.procedure.0)
+        .then(|| ngfxe_host::files::under(&r.dies, &ngfxe_emu_factory::profile_path(&recipe.build)))
+        .and_then(|at| std::fs::read(at).ok());
     Ok(Die {
         die,
         media,
+        profile,
         stamp_bytes,
         stamp,
         built: false,
@@ -474,7 +482,12 @@ fn publish_one(
                 if !json_out {
                     con.line(
                         To::Out,
-                        &format!("  PUBLISHED {}{}", line_of(&img), built_note(d.built)),
+                        &format!(
+                            "  PUBLISHED {}{}{}",
+                            line_of(&img),
+                            profile_note(&img),
+                            built_note(d.built)
+                        ),
                     );
                 }
                 let mut v = serde_json::to_value(&img).unwrap_or(Value::Null);
@@ -512,6 +525,7 @@ fn to_folder(
     let others = Others {
         procedure: rec.procedure.0,
         media: &d.media,
+        profile: d.profile.as_deref(),
     };
     publisher.add_media(facts, &d.die, others, &d.stamp_bytes)
 }
@@ -575,6 +589,13 @@ pub(crate) fn line_of(img: &ngfxe_images::manifest::Image) -> String {
         size_text(img.size()),
         size_text(img.download()),
     )
+}
+
+/// What an image's line says of the profile it brings: its size as it is sent.
+pub(crate) fn profile_note(img: &ngfxe_images::manifest::Image) -> String {
+    img.profile.as_ref().map_or_else(String::new, |p| {
+        format!(", with a translator's profile ({})", size_text(p.file.size))
+    })
 }
 
 fn built_note(built: bool) -> &'static str {

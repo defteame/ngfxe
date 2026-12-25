@@ -46,6 +46,8 @@ pub const STAMP_MAX: u64 = 1 << 20;
 pub const MANIFEST_MAX: u64 = 16 << 20;
 /// The largest translator profile that comes with a die, unpacked.
 pub const PROFILE_MAX: u64 = 8 << 20;
+/// The end of a profile's file name in a published folder ([`profile_name`]).
+pub const PROFILE_EXT: &str = ".xlp.gz";
 /// The most other media of an image.
 pub const MEDIA_MAX: usize = 3;
 /// The longest text field.
@@ -257,7 +259,7 @@ pub fn medium_ext(name: &str) -> Option<&str> {
 /// An image's translator profile's file name in a published folder.
 #[must_use]
 pub fn profile_name(id: &str) -> String {
-    format!("{id}.xlp.gz")
+    format!("{id}{PROFILE_EXT}")
 }
 
 /// An image's stamp's file name in a published folder.

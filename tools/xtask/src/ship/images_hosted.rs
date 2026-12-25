@@ -16,15 +16,18 @@
 //! - **`images due --index URL [--outputs]`**: the listed builds without an image of this ngfxe in the private index
 //!   (`<build>-r<N>-m<M>.json`, the build's pair: [`pair_of`]). A die is due when it was never made, or when its
 //!   procedure's revision of record or its board's machine-behaviour number moved: a change to one SoC line's machines
-//!   makes that line's builds due alone. One per line, or `builds=<list>` for a workflow.
+//!   makes that line's builds due alone. So is one whose images bring a translator's profile
+//!   (`ngfxe_emu_proto::factory::brings_profile`) and that has none there (`<id>.profile.json`): its image is made again
+//!   and found the same, and the profile goes up. One per line, or `builds=<list>` for a workflow.
 //! - **`images links --installers URL --staging URL --source KEY --builds LIST --out FILE [--expires S]`**: the links a
 //!   build server is given and nothing else (it holds no key): a GET for the source archive and each input of the
 //!   builds (with the library rows that place it), a PUT for each file its published folder will hold (`<id>.nor.gz`,
-//!   `<id>.stamp.json`, `manifest.json`), the program it built and its log, and each build's image id, written to FILE
+//!   `<id>.stamp.json`, `<id>.xlp.gz` where it may bring one, `manifest.json`), the program it built and its log, and
+//!   each build's image id, written to FILE
 //!   (`ngfxe.build-links/2`). Bearer credentials for their time, never printed.
 //! - **`images catalogue --env dev|prod --files URL --index URL [--dry-run]`**: the environment's catalogue, its listed
 //!   builds' index entries (this ngfxe's image of each, else the newest of its factory revision, named as older) with
-//!   their notes, written once as `offer-<sha256>.json`; then the environment's pointer (`manifest.json` prod's,
+//!   their notes and their profiles (which the registry's index alone names), written once as `offer-<sha256>.json`; then the environment's pointer (`manifest.json` prod's,
 //!   `manifest-dev.json` dev's, no-cache), which the app's Worker answers at `/images/manifest.json`; and the same
 //!   images as the environment's registry index (`registry.json` / `registry-dev.json`, `ngfxe.registry/1`, its
 //!   `sequence` the publish time in seconds), signed with the key in `NGFXE_REGISTRY_KEY` (the workflow's secret), its
@@ -43,7 +46,8 @@ use ngfxe_catalogue::catalogue::IMAGE_CATALOGUE;
 use ngfxe_desc::FilePin;
 use ngfxe_host::clock::{Utc, unix_now};
 use ngfxe_host::library::{Entry, Index};
-use ngfxe_images::manifest::{Image, Manifest, Producer, image_id};
+use ngfxe_images::manifest::{Image, Manifest, Producer, Profile, image_id};
+use ngfxe_images_publish::objects::{index_key, profile_index_key};
 use ngfxe_images_publish::s3::{Bucket, Credentials, Put, Wrote};
 
 /// Where each node crate declares its machine-behaviour number, `pub const BEHAVIOUR: u32 = N;` in its `lib.rs` — the
@@ -101,22 +105,11 @@ pub(crate) fn pair_at(root: &Path, p: &str, line: &str) -> Result<(u32, u32)> {
 /// procedure's revision of record and its board's machine-behaviour number (its node crate's) — its image id's
 /// `r<N>-m<M>`.
 pub(crate) fn pair_of(root: &Path, die: &str) -> Result<(u32, u32)> {
-    let id = ngfxe_catalogue::ids::read_die_id(die);
-    let (product, b) = IMAGE_CATALOGUE
-        .build(id.build)
-        .with_context(|| format!("{die}: no registered build {}", id.build))?;
+    let (_, b) = registered(die)?;
     let pins = b
         .pins
         .with_context(|| format!("{die}: its build has no pins: the factory makes no die of it"))?;
-    let designator = b
-        .mcu_designator()
-        .with_context(|| format!("{die}: its build names no MCU designator"))?;
-    let rule = product
-        .pairings
-        .iter()
-        .find(|p| p.designator(ngfxe_desc::ImageRole::Mcu) == Some(designator))
-        .and_then(|p| p.package)
-        .with_context(|| format!("{die}: no package rule reads its build"))?;
+    let procedure = procedure_of(die)?;
     let mut socs = pins.board.nodes.iter().map(|n| n.silicon.soc);
     let soc = socs
         .next()
@@ -132,7 +125,35 @@ pub(crate) fn pair_of(root: &Path, die: &str) -> Result<(u32, u32)> {
         .find(|(_, s)| *s == soc)
         .map(|(n, _)| *n)
         .with_context(|| format!("{die}: its board's SoC line has no name"))?;
-    pair_at(root, rule.procedure.0, line)
+    pair_at(root, procedure, line)
+}
+
+/// The registered build of the die `die` and its product.
+fn registered(die: &str) -> Result<(&'static ngfxe_desc::Product, &'static ngfxe_desc::Build)> {
+    let id = ngfxe_catalogue::ids::read_die_id(die);
+    IMAGE_CATALOGUE
+        .build(id.build)
+        .with_context(|| format!("{die}: no registered build {}", id.build))
+}
+
+/// The lay procedure of the die `die`: its build's package rule's.
+fn procedure_of(die: &str) -> Result<&'static str> {
+    let (product, b) = registered(die)?;
+    let designator = b
+        .mcu_designator()
+        .with_context(|| format!("{die}: its build names no MCU designator"))?;
+    let rule = product
+        .pairings
+        .iter()
+        .find(|p| p.designator(ngfxe_desc::ImageRole::Mcu) == Some(designator))
+        .and_then(|p| p.package)
+        .with_context(|| format!("{die}: no package rule reads its build"))?;
+    Ok(rule.procedure.0)
+}
+
+/// Whether the images of the die `die` bring a translator's profile.
+fn brings_profile(die: &str) -> Result<bool> {
+    Ok(ngfxe_emu_proto::factory::brings_profile(procedure_of(die)?))
 }
 
 /// The listed builds (dev's listing), or `given` where it names some (each must be listed).
@@ -339,17 +360,19 @@ fn seed(root: &Path, url: &str, dry_run: bool, given: &[String]) -> Result<bool>
     Ok(true)
 }
 
-/// The builds of `listed` the index has no image of — each build's of its pair (`pair`: [`pair_of`]); `present` answers
-/// whether an entry exists.
+/// The builds of `listed` the index has no image of — each build's of its pair (`pair`: [`pair_of`]) — or no profile of
+/// one that brings one (`brings`: [`brings_profile`]); `present` answers whether an entry exists.
 pub(crate) fn due_of(
     listed: &[String],
     pair: &dyn Fn(&str) -> Result<(u32, u32)>,
+    brings: &dyn Fn(&str) -> Result<bool>,
     present: &dyn Fn(&str) -> Result<bool>,
 ) -> Result<Vec<String>> {
     let mut out = Vec::new();
     for b in listed {
         let (factory, machine) = pair(b)?;
-        if !present(&format!("{}.json", image_id(b, factory, machine)))? {
+        let id = image_id(b, factory, machine);
+        if !present(&index_key(&id))? || (brings(b)? && !present(&profile_index_key(&id))?) {
             out.push(b.clone());
         }
     }
@@ -360,7 +383,7 @@ pub(crate) fn due_of(
 fn due(root: &Path, index: &str, outputs: bool) -> Result<bool> {
     let at = bucket(index)?;
     let listed = builds(root, &[])?;
-    let due = due_of(&listed, &|b| pair_of(root, b), &|key| {
+    let due = due_of(&listed, &|b| pair_of(root, b), &brings_profile, &|key| {
         Ok(at.head(key).map_err(|x| anyhow::anyhow!("{x}"))?.is_some())
     })?;
     if outputs {
@@ -370,7 +393,8 @@ fn due(root: &Path, index: &str, outputs: bool) -> Result<bool> {
             println!("{b}");
         }
         eprintln!(
-            "images due: {} of {} listed build(s) without an image of this ngfxe (its build's r<N>-m<M>)",
+            "images due: {} of {} listed build(s) without an image of this ngfxe (its build's r<N>-m<M>) or the \
+             profile it brings",
             due.len(),
             listed.len()
         );
@@ -388,16 +412,17 @@ struct Input {
     url: String,
 }
 
-/// What the factory stages for this build. Only factory-laid media accompany the main image.
+/// What the factory stages for this build. Only factory-laid media accompany the main image, and the translator's
+/// profile where its images bring one.
 fn image_files(build: &str, id: &str) -> Result<Vec<String>> {
-    use ngfxe_images::manifest::{file_name, medium_file_name, stamp_name};
-    let die = ngfxe_catalogue::ids::read_die_id(build);
-    let pins = IMAGE_CATALOGUE
-        .build(die.build)
-        .and_then(|(_, b)| b.pins)
+    use ngfxe_images::manifest::{file_name, medium_file_name, profile_name, stamp_name};
+    let pins = registered(build)?
+        .1
+        .pins
         .with_context(|| format!("{build}: no build with pins"))?;
     let mut names = vec![file_name(id), stamp_name(id)];
     names.extend(ngfxe_desc::media::laid_on(pins.board).map(|slot| medium_file_name(id, slot)));
+    names.extend(brings_profile(build)?.then(|| profile_name(id)));
     Ok(names)
 }
 
@@ -486,8 +511,8 @@ fn links(root: &Path, a: &BTreeMap<&str, String>) -> Result<bool> {
 }
 
 /// An environment's catalogue from its listed builds' entries: each build's image of its pair `(r, m)`
-/// (`pair`: [`pair_of`]), else the newest of revision `r` that `entry` finds; with the listing's notes. The builds that
-/// have none.
+/// (`pair`: [`pair_of`]), else the newest of revision `r` that `entry` finds by its id; with the listing's notes. The
+/// builds that have none.
 pub(crate) fn catalogue_of(
     listed: &[(String, String)],
     pair: &dyn Fn(&str) -> Result<(u32, u32)>,
@@ -506,7 +531,7 @@ pub(crate) fn catalogue_of(
         let (r, m) = pair(build)?;
         let mut found = None;
         for mm in (1..=m).rev() {
-            if let Some(img) = entry(&format!("{}.json", image_id(build, r, mm)))? {
+            if let Some(img) = entry(&image_id(build, r, mm))? {
                 found = Some(img);
                 break;
             }
@@ -521,6 +546,13 @@ pub(crate) fn catalogue_of(
     }
     man.check().map_err(|e| anyhow::anyhow!("the catalogue: {e:?}"))?;
     Ok((man, none))
+}
+
+/// The profile of `img` its entry `there` in the index gives: of an image of a lay of its own, where the entry reads
+/// and checks. It is worth speed alone, so one that doesn't is left out and never ends the catalogue.
+fn profile_in(img: &Image, there: Option<&[u8]>) -> Option<Profile> {
+    let p: Profile = serde_json::from_slice(there.filter(|_| img.of_own_lay())?).ok()?;
+    p.check().is_ok().then_some(p)
 }
 
 /// ngfxe's registry's own words: its name per environment, who publishes it, its terms and its takedown (the
@@ -620,19 +652,27 @@ fn catalogue(root: &Path, env: &str, files: &str, index: &str, dry_run: bool) ->
     let l = Listings::parse(&text).map_err(|e| anyhow::anyhow!("{}: {e}", crate::checks::listings::LISTINGS))?;
     let listed: Vec<(String, String)> = l.listed(env).map(|(id, x)| (id.to_owned(), x.notes.clone())).collect();
     let at = bucket(index)?;
-    let entry = |key: &str| -> Result<Option<Image>> {
-        match at.get(key).map_err(|x| anyhow::anyhow!("{x}"))? {
-            None => Ok(None),
-            Some(bytes) => Ok(Some(
-                serde_json::from_slice(&bytes).with_context(|| format!("the index entry {key}"))?,
-            )),
-        }
+    let read = |key: &str| at.get(key).map_err(|x| anyhow::anyhow!("{x}"));
+    let entry = |id: &str| -> Result<Option<Image>> {
+        let key = index_key(id);
+        let Some(bytes) = read(&key)? else { return Ok(None) };
+        let mut img: Image = serde_json::from_slice(&bytes).with_context(|| format!("the index entry {key}"))?;
+        img.profile = profile_in(&img, read(&profile_index_key(id))?.as_deref());
+        Ok(Some(img))
     };
     let now = unix_now().unwrap_or(0);
     let made = Utc(now).to_string();
     let (man, none) = catalogue_of(&listed, &|b| pair_of(root, b), &entry, &made)?;
     for b in &none {
         println!("images catalogue: warning: {b} has no image yet (the images workflow makes it): not listed");
+    }
+    for img in man.images.iter().filter(|i| i.profile.is_none()) {
+        if brings_profile(&img.build)? {
+            println!(
+                "images catalogue: warning: {} is listed without a translator's profile: the index has none that reads",
+                img.id
+            );
+        }
     }
     let legacy = man.images.iter().filter(|i| !i.of_own_lay()).count();
     let json = man.to_json();
@@ -891,6 +931,9 @@ mod tests {
             if is_tiku(&b) {
                 want.push("img.nand.gz");
             }
+            if soc_of(&b) == ngfxe_desc::SocKind::Wd2 {
+                want.push("img.xlp.gz");
+            }
             assert_eq!(names, want, "{b}");
         }
     }
@@ -971,12 +1014,70 @@ mod tests {
     fn a_build_is_due_without_this_trees_image() {
         let listed = vec!["a-1".to_owned(), "b-2".to_owned()];
         let have = |key: &str| Ok(key == "a-1-r3-m17.json");
-        assert_eq!(due_of(&listed, &|_| Ok((3, 17)), &have).unwrap(), ["b-2"]);
+        let none = |_: &str| Ok(false);
+        assert_eq!(due_of(&listed, &|_| Ok((3, 17)), &none, &have).unwrap(), ["b-2"]);
         assert_eq!(
-            due_of(&listed, &|_| Ok((3, 18)), &have).unwrap(),
+            due_of(&listed, &|_| Ok((3, 18)), &none, &have).unwrap(),
             ["a-1", "b-2"],
             "the behaviour moved"
         );
+        // an image that brings a profile is due until the index has both
+        let brings = |b: &str| Ok(b == "a-1");
+        assert_eq!(
+            due_of(&listed, &|_| Ok((3, 17)), &brings, &have).unwrap(),
+            ["a-1", "b-2"]
+        );
+        let both = |key: &str| Ok(key.starts_with("a-1-r3-m17."));
+        assert_eq!(due_of(&listed, &|_| Ok((3, 17)), &brings, &both).unwrap(), ["b-2"]);
+    }
+
+    /// The index's entry for a profile is taken for an image of a lay of its own, and the signed index's part then names
+    /// the file; one that doesn't read or check costs the image nothing.
+    #[test]
+    fn a_profile_in_the_index_is_listed_with_its_image() {
+        use ngfxe_images::listing::{self, Reads};
+        use ngfxe_images::offer::{Lay, This};
+        let example = std::fs::read(crate::util::tree::repo_root().join(crate::ship::registry::EXAMPLE)).unwrap();
+        let mut man = listing::read(&example, Reads::ONE).unwrap().manifest;
+        let plain = man.images[0].clone();
+        let mut own = plain.clone();
+        (own.id, own.build, own.procedure) = ("own-r3-m2".to_owned(), "own".to_owned(), "test-lay".to_owned());
+        own.machine_behaviour = 2;
+        let list = [7u8; 300];
+        let mut named = own.clone();
+        ngfxe_images_publish::publish::add_profile(&mut named, &list).unwrap();
+        let entry = ngfxe_images_publish::objects::indexed_profile(named.profile.as_ref().unwrap());
+        let json = serde_json::to_vec(&entry).unwrap();
+        assert_eq!(profile_in(&own, Some(&json)), Some(entry.clone()));
+        assert_eq!(
+            profile_in(&plain, Some(&json)),
+            None,
+            "the list of the one pair names none"
+        );
+        let mut long = entry.clone();
+        long.image.size = ngfxe_images::manifest::PROFILE_MAX + 1;
+        for bad in [None, Some(&b"{"[..]), Some(&serde_json::to_vec(&long).unwrap()[..])] {
+            assert_eq!(profile_in(&own, bad), None);
+        }
+        own.profile = Some(entry);
+        man.upsert(own.clone());
+        let offer = signed_index("dev", &man, &man.made, 1, &ngfxe_signing::Seed::from_bytes([9; 32]));
+        let (part, body) = offer.part.unwrap();
+        let lays = [Lay {
+            procedure: own.procedure.clone(),
+            by: This {
+                factory: own.factory,
+                machine_behaviour: 2,
+            },
+        }];
+        let reads = Reads {
+            lays: &lays,
+            ..Reads::ONE
+        };
+        let mut l = listing::read(offer.index.as_bytes(), reads).unwrap();
+        listing::add_part(&mut l, &part, body.as_bytes(), reads).unwrap();
+        assert_eq!(l.manifest.find(&own.id), Some(&own));
+        assert!(!man.to_json().contains(".xlp.gz") && !offer.index.contains(".xlp.gz"));
     }
 
     /// With every listed image in the index, raising the TIKU behaviour number changes only that line's
@@ -998,7 +1099,12 @@ mod tests {
         };
         let index: BTreeSet<String> = ids(&root).values().map(|id| format!("{id}.json")).collect();
         let present = |key: &str| Ok(index.contains(key));
-        assert!(due_of(&listed, &|b| pair_of(&root, b), &present).unwrap().is_empty());
+        let none = |_: &str| Ok(false);
+        assert!(
+            due_of(&listed, &|b| pair_of(&root, b), &none, &present)
+                .unwrap()
+                .is_empty()
+        );
         // the tree with the TIKU node crate's number moved: its lib.rs, the UPP's and the WD2's
         let scratch = TempDir::new("xtask-due").unwrap();
         let moved = scratch.path();
@@ -1015,7 +1121,7 @@ mod tests {
             std::fs::create_dir_all(moved.join(&file).parent().unwrap()).unwrap();
             std::fs::write(moved.join(&file), text).unwrap();
         }
-        let due = due_of(&listed, &|b| pair_of(moved, b), &present).unwrap();
+        let due = due_of(&listed, &|b| pair_of(moved, b), &none, &present).unwrap();
         let (before, after) = (ids(&root), ids(moved));
         assert_eq!(due, tiku, "only the TIKU builds are due");
         for b in &listed {

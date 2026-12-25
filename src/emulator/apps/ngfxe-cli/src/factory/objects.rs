@@ -10,9 +10,11 @@
 //! - `--from DIR|URL`: a published folder instead of the cache (on disk, or a store's prefix read with the same key).
 //!   Every file is checked as a client checks a download, each image against its build's recorded image, and its
 //!   entry made again here from the image (the machine's own identification), which must equal the folder's: nothing
-//!   a build server says is taken on its word.
+//!   a build server says is taken on its word. A translator's profile goes after its image, one that is missing or
+//!   doesn't check left out with a note: the image is published without it.
 //! - `presign`: presigned links (`ngfxe.links/1`) for a machine that holds no key (a build server): per build, its
-//!   image's member and stamp of this ngfxe, and `manifest.json`. Written to a file, never printed: a link is a bearer
+//!   image's member and stamp of this ngfxe (and its profile, where its procedure's images bring one), and
+//!   `manifest.json`. Written to a file, never printed: a link is a bearer
 //!   credential while it lasts.
 //! - `publish --out DIR --upload LINKS`: the folder made, then sent through the links, the manifest last.
 //!
@@ -101,7 +103,13 @@ impl Stored {
 /// What became of an image's objects, and the note that names them.
 pub(crate) fn fates(p: &Published, dry_run: bool) -> (Stored, String) {
     let all = [Some(&p.member), p.stamp.as_ref(), Some(&p.index)];
-    let fates: Vec<Fate> = all.into_iter().flatten().chain(&p.media).map(|(_, f)| *f).collect();
+    let fates: Vec<Fate> = all
+        .into_iter()
+        .flatten()
+        .chain(&p.media)
+        .chain(&p.profile)
+        .map(|(_, f)| *f)
+        .collect();
     let named = |f: Fate| -> Vec<&str> {
         let mut v = Vec::new();
         if p.member.1 == f {
@@ -115,6 +123,9 @@ pub(crate) fn fates(p: &Published, dry_run: bool) -> (Stored, String) {
         }
         if p.index.1 == f {
             v.push("the index entry");
+        }
+        if p.profile.iter().any(|(_, fate)| *fate == f) {
+            v.push("the translator's profile");
         }
         v
     };
@@ -186,6 +197,9 @@ pub(crate) fn presign_main(
             all.push(manifest::file_name(&id));
             all.extend(ngfxe_desc::media::laid_on(r.board).map(|slot| manifest::medium_file_name(&id, slot)));
             all.push(manifest::stamp_name(&id));
+            if ngfxe_emu_proto::factory::brings_profile(r.procedure.0) {
+                all.push(manifest::profile_name(&id));
+            }
         }
         all.push(manifest::MANIFEST_NAME.to_owned());
     }
@@ -256,6 +270,8 @@ struct Checked {
     members: Vec<Vec<u8>>,
     /// Its stamp.
     stamp: Option<Vec<u8>>,
+    /// Its translator's profile, packed, which its entry then names; or why the one the folder names is left out.
+    profile: Option<Result<Vec<u8>, String>>,
 }
 
 /// One staged image checked and made again here (module docs), or why not.
@@ -291,10 +307,15 @@ fn checked(from: &Folder, img: &Image) -> Result<Checked, String> {
             img.build, img.image.sha256
         ));
     }
-    let rebuilt = rebuild(from, img, recipe.procedure.0, &die, stamp)?;
-    if rebuilt.img != *img {
+    let mut rebuilt = rebuild(from, img, recipe.procedure.0, &die, stamp)?;
+    // the profile is judged by itself: it is worth speed alone
+    let bare = Image {
+        profile: None,
+        ..img.clone()
+    };
+    if rebuilt.img != bare {
         let a = serde_json::to_value(&rebuilt.img).unwrap_or(Value::Null);
-        let b = serde_json::to_value(img).unwrap_or(Value::Null);
+        let b = serde_json::to_value(&bare).unwrap_or(Value::Null);
         let field = a
             .as_object()
             .and_then(|o| o.iter().find(|(k, v)| b.get(k.as_str()) != Some(*v)))
@@ -303,6 +324,15 @@ fn checked(from: &Folder, img: &Image) -> Result<Checked, String> {
         return Err(format!(
             "its entry is not what this ngfxe makes of its die ({field} differs)"
         ));
+    }
+    if img.profile.is_some() {
+        let named = objects::load_profile(from, img);
+        rebuilt.profile = Some(named.and_then(|p| {
+            if !ngfxe_emu_proto::factory::brings_profile(recipe.procedure.0) {
+                return Err("its procedure's images bring none".to_owned());
+            }
+            ngfxe_images_publish::publish::add_profile(&mut rebuilt.img, &p.unwrap_or_default())
+        }));
     }
     Ok(rebuilt)
 }
@@ -337,6 +367,7 @@ fn rebuild(from: &Folder, img: &Image, procedure: &str, die: &[u8], stamp: Optio
         let others = ngfxe_images_publish::publish::Others {
             procedure,
             media: &media,
+            profile: None,
         };
         let raw = stamp.as_deref().ok_or("a die of a lay of its own needs a stamp")?;
         ngfxe_images_publish::publish::entry_media(&facts, die, others, raw)?
@@ -345,6 +376,7 @@ fn rebuild(from: &Folder, img: &Image, procedure: &str, die: &[u8], stamp: Optio
         img: fresh,
         members,
         stamp,
+        profile: None,
     })
 }
 
@@ -408,10 +440,22 @@ pub(crate) fn from_main(
     for img in &m.images {
         let done = checked(&source, img).and_then(|c| {
             let members: Vec<_> = c.members.iter().map(Vec::as_slice).collect();
-            objects::publish_set(&fb, &ib, &c.img, &members, c.stamp.as_deref(), dry_run).map(|p| (c.img, p))
+            let mut p = objects::publish_set(&fb, &ib, &c.img, &members, c.stamp.as_deref(), dry_run)?;
+            let left_out = match c.profile {
+                Some(Ok(gz)) => match objects::publish_profile(&fb, &ib, &c.img, &gz, dry_run) {
+                    Ok(fates) => {
+                        p.profile = fates;
+                        None
+                    }
+                    Err(why) => Some(why),
+                },
+                Some(Err(why)) => Some(why),
+                None => None,
+            };
+            Ok((c.img, p, left_out))
         });
         match done {
-            Ok((fresh, p)) => {
+            Ok((fresh, p, left_out)) => {
                 let (stored, note) = fates(&p, dry_run);
                 if stored == Stored::Same {
                     same += 1;
@@ -420,9 +464,17 @@ pub(crate) fn from_main(
                 }
                 if !json_out {
                     con.line(To::Out, &format!("  {} {}  ({note})", stored.word(), line_of(&fresh)));
+                    if let Some(why) = &left_out {
+                        con.line(To::Out, &format!("            without its translator's profile: {why}"));
+                    }
                 }
                 let mut v = serde_json::to_value(objects::indexed(&fresh)).unwrap_or(Value::Null);
                 v["status"] = json!(stored.status());
+                if let Some(why) = left_out {
+                    v["profile_left_out"] = json!(why);
+                } else if let Some(p) = &fresh.profile {
+                    v["profile"] = json!(objects::indexed_profile(p));
+                }
                 rows.push(v);
             }
             Err(why) => {

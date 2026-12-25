@@ -7,10 +7,12 @@
 //! files/<sha256>.nor.gz       a die's gzip member, named by its own SHA-256
 //! files/<sha256>.nand.gz      an additional member under its own extension
 //! files/<sha256>.stamp.json   the factory's stamp of it, likewise
+//! files/<sha256>.xlp.gz       the translator's profile that goes with it, where it has one
 //! ```
 //!
 //! No file has a `Content-Encoding`: a member is `application/gzip`, cached a year ([`IMMUTABLE`]). The private index
-//! holds an entry per image, `<id>.json`, naming those keys.
+//! holds an entry per image, `<id>.json`, naming those keys. A profile has an entry of its own beside it,
+//! `<id>.profile.json` ([`publish_profile`]): the image's never moves, while a better profile takes an older one's place.
 //!
 //! An image's files are written first and its index entry last, so an entry never names a missing file. A key already
 //! taken must hold the local file's bytes (by its `x-amz-meta-sha256`, else its `ETag`, a single `PUT`'s MD5), or the
@@ -34,7 +36,7 @@ use ngfxe_digest::{Hex, md5};
 use serde::{Deserialize, Serialize};
 
 use crate::s3::{Bucket, Put, Wrote};
-use ngfxe_images::manifest::{self, FILE_MAX, Image, Manifest, Remote, STAMP_MAX};
+use ngfxe_images::manifest::{self, FILE_MAX, Image, Manifest, PROFILE_MAX, Profile, Remote, STAMP_MAX};
 use ngfxe_images::verify;
 
 /// The `Cache-Control` of a member and a stamp.
@@ -52,10 +54,22 @@ pub fn stamp_key(sha256: &str) -> String {
     format!("files/{sha256}.stamp.json")
 }
 
+/// The key of a translator's profile whose gzip member's SHA-256 is `sha256`.
+#[must_use]
+pub fn profile_key(sha256: &str) -> String {
+    format!("files/{sha256}.xlp.gz")
+}
+
 /// The key of image `id`'s index entry, under the index's prefix.
 #[must_use]
 pub fn index_key(id: &str) -> String {
     format!("{id}.json")
+}
+
+/// The key of the index's entry for image `id`'s profile ([`Profile`]), beside the image's own.
+#[must_use]
+pub fn profile_index_key(id: &str) -> String {
+    format!("{id}.profile.json")
 }
 
 /// What became of one object.
@@ -82,9 +96,12 @@ pub struct Published {
     pub stamp: Option<(String, Fate)>,
     /// Its index entry's.
     pub index: (String, Fate),
+    /// Its profile's file and entry, where [`publish_profile`] was asked for one.
+    pub profile: Vec<(String, Fate)>,
 }
 
-/// The index entry of `img`: the image as an offer lists it, its files named by their keys.
+/// The index entry of `img`: the image as an offer lists it, its files named by their keys, its profile left to the
+/// entry beside it.
 #[must_use]
 pub fn indexed(img: &Image) -> Image {
     let mut e = img.clone();
@@ -99,7 +116,54 @@ pub fn indexed(img: &Image) -> Image {
         url: stamp_key(&s.sha256),
         ..s.clone()
     });
+    e.profile = None;
     e
+}
+
+/// The index's entry for the profile `p`: its file named by its key.
+#[must_use]
+pub fn indexed_profile(p: &Profile) -> Profile {
+    let mut p = p.clone();
+    p.file.url = profile_key(&p.file.sha256);
+    p
+}
+
+/// Publishes `img`'s profile, once the image is there: `gz` (from [`crate::publish::add_profile`]) into `files`, then
+/// its entry into `index`, in place of an earlier one. `dry_run` reports what it would write and writes nothing.
+///
+/// # Errors
+/// `gz` is not the profile `img` names, or a store's error as [`publish`]'s.
+pub fn publish_profile(
+    files: &Bucket,
+    index: &Bucket,
+    img: &Image,
+    gz: &[u8],
+    dry_run: bool,
+) -> Result<Vec<(String, Fate)>, String> {
+    let p = img
+        .profile
+        .as_ref()
+        .ok_or_else(|| format!("{}: it names no profile", img.id))?;
+    verify::open_profile(p, gz).map_err(|e| format!("{}: {e}", img.id))?;
+    let entry = indexed_profile(p);
+    let stored = file(files, &entry.file.url, gz, "application/gzip", dry_run)?;
+    let key = profile_index_key(&img.id);
+    let json = serde_json::to_vec_pretty(&entry).map_err(|e| e.to_string())?;
+    let there = index.get(&key).map_err(|e| e.to_string())?;
+    let indexed = if there.as_deref() == Some(json.as_slice()) {
+        Fate::Same
+    } else if dry_run {
+        Fate::Wanted
+    } else {
+        let how = Put {
+            content_type: "application/json",
+            cache_control: None,
+            if_absent: false,
+        };
+        index.put(&key, &json, how).map_err(|e| e.to_string())?;
+        Fate::Written
+    };
+    Ok(vec![(entry.file.url, stored), (key, indexed)])
 }
 
 /// Writes one immutable file, or checks an object already at `key` against `bytes`; `dry_run` only looks.
@@ -251,6 +315,7 @@ pub fn publish_set(
         media,
         stamp,
         index: (key, index_fate),
+        profile: Vec::new(),
     })
 }
 
@@ -448,6 +513,21 @@ pub fn load(from: &Folder, img: &Image) -> Result<(Vec<u8>, Option<Vec<u8>>), St
         None => None,
     };
     Ok((die, stamp))
+}
+
+/// The translator's profile `img` names in a published folder, checked as a client checks a download; `None` where it
+/// names none.
+///
+/// # Errors
+/// Its file missing or not the entry's.
+pub fn load_profile(from: &Folder, img: &Image) -> Result<Option<Vec<u8>>, String> {
+    let Some(p) = &img.profile else { return Ok(None) };
+    let gz = from
+        .read(&p.file.url, PROFILE_MAX)?
+        .ok_or_else(|| format!("{}: no {}", img.id, p.file.url))?;
+    verify::open_profile(p, &gz)
+        .map(Some)
+        .map_err(|e| format!("{}: {e}", img.id))
 }
 
 /// Loads and checks every other medium in order, including its packed and unpacked sizes and hashes.

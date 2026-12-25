@@ -120,11 +120,12 @@ mod tests {
         let protocol = ngfxe_emu_proto::factory::PROCEDURE_REVISIONS;
         let laid: Vec<(&str, u32)> = protocol
             .into_iter()
-            .filter(|&(id, _)| procedure(ProcedureId(id)).is_some())
+            .filter(|&(id, ..)| procedure(ProcedureId(id)).is_some())
+            .map(|(id, revision, _)| (id, revision))
             .collect();
         let rows: Vec<(&str, u32)> = PROCEDURES.iter().map(|p| (p.id.0, p.revision)).collect();
         assert_eq!(rows, laid, "the table, against the protocol's rows it lays");
-        for (id, _) in protocol {
+        for (id, ..) in protocol {
             assert!(
                 procedure(ProcedureId(id)).is_some() || !named(id),
                 "{id}: a registered build's procedure, laid by no row"

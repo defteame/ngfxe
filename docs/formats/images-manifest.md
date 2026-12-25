@@ -36,6 +36,7 @@ manifest.json         the manifest (ngfxe.images/1)
 <id>.nor.gz           each image: its die as one gzip member (RFC 1952)
 <id>.stamp.json       each image: the factory's stamp of its die (ngfxe.factory.stamp/1)
 <id>.nand.gz          an image of more than one medium: each other medium as one gzip member, by its name
+<id>.xlp.gz           an image that brings a translator's profile: the profile as one gzip member
 part-<sha256>.json    the index's part that lists those images; only where there are any
 ```
 
@@ -45,8 +46,11 @@ part-<sha256>.json    the index's part that lists those images; only where there
 - An entry is dropped when its files are gone or their size has changed. An entry whose files are absolute URLs is
   kept.
 
-Each file is written whole through a rename. The members and stamps come first, then `manifest.json`, the index part
-if present and finally `registry.json`.
+The [profile](registry.md#a-translators-profile) is the file `dsp-xlat.xlp` beside the die in the factory's cache. Only a
+WD2 image brings one, and is published without it where there is none.
+
+Each file is written whole through a rename. The members, stamps and profiles come first, then `manifest.json`, the
+index part if present and finally `registry.json`.
 
 Members get the gzip header `1F 8B 08 00 00 00 00 00 02 FF` and DEFLATE at level 9 by
 [miniz_oxide](https://crates.io/crates/miniz_oxide), so they reproduce byte for byte with that implementation only.
@@ -254,6 +258,11 @@ Each member and stamp is written once, under its own SHA-256 (`files/<sha256>.no
 Then comes an index entry, `<id>.json` under the index. It gives the image with each file named by its key.
 An existing entry must name the same die, including every other medium, and is never rewritten.
 
+A profile's member goes to `files/<sha256>.xlp.gz`, and an entry of its own, `<id>.profile.json`, names it beside
+the image's. The image's entry says nothing of it, so a later profile can replace an earlier one's entry while the
+image stays as it is. A profile that is missing or does not check is left out with a note, and the image is
+published.
+
 Only images of one medium appear in the `ngfxe.images/1` offer. The signed registry's index names a
 [part](registry.md#flash-image2) for images with several media where the environment offers any. The part
 is written before the index and named by its SHA-256.
@@ -264,10 +273,11 @@ A machine without the store's key uploads through presigned links. To publish th
 
 1. `ngfxe factory presign --s3 URL --out FILE` writes an `ngfxe.links/1` file. It also takes `--get`,
    `--expires SECONDS` (default 3600, at most a week), `--name NAME` and `--region`.
-2. `ngfxe factory publish --out DIR --upload LINKS` sends every member and stamp through its own link. The
+2. `ngfxe factory publish --out DIR --upload LINKS` sends every member, stamp and profile through its own link. The
    last link, `manifest.json`, carries the folder's manifest when all images have one medium. For a batch
    with several media it carries a self-contained `ngfxe.registry/1` index in private staging. The folder
-   stays unchanged. The set of links must match the batch exactly.
+   stays unchanged. The set of links must match the batch exactly, but for the link of a profile an image came
+   without.
 3. The machine with the key publishes from that staging with `--s3 … --index … --from DIR|URL`. It checks the
    board's expected media, the stamp, and the packed and unpacked bytes of each member. It holds the main
    image to the build's recorded hash and reconstructs the complete entry before publishing it.

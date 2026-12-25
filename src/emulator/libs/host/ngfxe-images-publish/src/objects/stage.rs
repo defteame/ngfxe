@@ -9,7 +9,7 @@
 use std::path::Path;
 
 use ngfxe_images::listing::{self, Reads};
-use ngfxe_images::manifest::{MANIFEST_MAX, MANIFEST_NAME, Manifest};
+use ngfxe_images::manifest::{MANIFEST_MAX, MANIFEST_NAME, Manifest, PROFILE_EXT};
 use ngfxe_registry::Index;
 
 use super::{Folder, Links};
@@ -73,6 +73,7 @@ pub(crate) fn plan(dir: &Path, reads: Reads<'_>) -> Result<(Vec<u8>, Vec<String>
         names.push(img.file.url.clone());
         names.extend(img.media.iter().map(|x| x.file.url.clone()));
         names.extend(img.stamp.as_ref().map(|s| s.url.clone()));
+        names.extend(img.profile.as_ref().map(|p| p.file.url.clone()));
     }
     if m.images.iter().any(ngfxe_images::manifest::Image::of_own_lay) {
         m.images.sort_by(|a, b| a.id.cmp(&b.id));
@@ -88,8 +89,9 @@ pub(crate) fn plan(dir: &Path, reads: Reads<'_>) -> Result<(Vec<u8>, Vec<String>
     Ok((body, names))
 }
 
-/// Sends the complete set of members and stamps, then their listing. Require exactly their PUT links before
-/// sending the first file.
+/// Sends the complete set of members, stamps and profiles, then their listing. Require exactly their PUT links before
+/// sending the first file; a profile's link alone may be left over, since the links are made before the factory runs and
+/// an image may come without one.
 ///
 /// # Errors
 /// A file or link missing or unexpected, an invalid folder, or a failed transfer.
@@ -101,10 +103,11 @@ pub fn upload_with(dir: &Path, links: &Links, reads: Reads<'_>) -> Result<Vec<(S
     if let Some(n) = names.iter().find(|n| !links.links.contains_key(*n)) {
         return Err(format!("no link for {n}, which the folder names"));
     }
-    if let Some(n) = links.links.keys().find(|n| !names.contains(n)) {
+    let over: Vec<&String> = links.links.keys().filter(|n| !names.contains(n)).collect();
+    if let Some(n) = over.iter().find(|n| !n.ends_with(PROFILE_EXT)) {
         return Err(format!("a link for {n}, which the folder does not name"));
     }
-    if names.len() != links.links.len() {
+    if names.len() + over.len() != links.links.len() {
         return Err("a file name occurs more than once in the folder's listing".to_owned());
     }
     let mut sent = Vec::new();

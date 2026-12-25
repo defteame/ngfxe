@@ -19,9 +19,10 @@ use ngfxe_images::source::Source;
 use ngfxe_images::store::{DieCache, Fetched, fetch, fetch_listing};
 use ngfxe_images::verify::STAMP_SCHEMA;
 use ngfxe_images_publish::objects::{
-    Fate, Folder, IMMUTABLE, Links, index_key, indexed, load, member_key, publish, staged, stamp_key, stand_in, upload,
+    Fate, Folder, IMMUTABLE, Links, index_key, indexed, load, member_key, profile_index_key, profile_key, publish,
+    publish_profile, staged, stamp_key, stand_in, upload,
 };
-use ngfxe_images_publish::publish::{Facts, Publisher, entry};
+use ngfxe_images_publish::publish::{Facts, Publisher, add_profile, entry};
 use ngfxe_images_publish::s3::{Bucket, Clock, Credentials, Put, Wrote, get_presigned, put_presigned};
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
@@ -192,6 +193,44 @@ fn a_die_goes_to_the_store_content_addressed_and_a_squatted_key_fails() {
         get_presigned(&index.url_of(&p.index.0), &[]).is_err(),
         "the index is not public"
     );
+}
+
+/// A profile goes up after its image, once: its file by its hash, its entry beside the image's, which stays as it was.
+/// Another one takes its entry's place; the first one's file stays, for those who read the older entry.
+#[test]
+fn a_profile_goes_beside_its_image_and_a_later_one_takes_its_place() {
+    let Some((url, creds)) = store() else { return };
+    let at = |p: &str| bucket(&format!("{url}/profiles-{p}"), &creds);
+    let (files, index) = (at("files"), at("index"));
+    stand_in(&files, &index).expect("a stand-in");
+    let (mut img, gz, stamp) = synthetic("ab12-0100", 9);
+    publish(&files, &index, &img, &gz, Some(&stamp), false).expect("published");
+    let entry = index.get(&index_key(&img.id)).expect("the index").expect("its entry");
+    let mut gone = Vec::new();
+    for (list, dry_run, want) in [
+        ([1u8; 400], true, Fate::Wanted),
+        ([1; 400], false, Fate::Written),
+        ([1; 400], false, Fate::Same),
+        ([2; 400], false, Fate::Written),
+    ] {
+        let packed = add_profile(&mut img, &list).expect("a profile");
+        let sha = img.profile.as_ref().expect("named").file.sha256.clone();
+        let got = publish_profile(&files, &index, &img, &packed, dry_run).expect("published");
+        assert_eq!(got, [(profile_key(&sha), want), (profile_index_key(&img.id), want)]);
+        if !dry_run {
+            assert_eq!(files.get(&profile_key(&sha)).expect("the files"), Some(packed));
+            gone.push(sha);
+        }
+    }
+    gone.dedup();
+    assert_eq!(gone.len(), 2);
+    assert!(files.head(&profile_key(&gone[0])).expect("the files").is_some());
+    let named = index
+        .get(&profile_index_key(&img.id))
+        .expect("the index")
+        .expect("its entry");
+    assert!(String::from_utf8_lossy(&named).contains(&gone[1]));
+    assert_eq!(index.get(&index_key(&img.id)).expect("the index"), Some(entry));
 }
 
 #[test]

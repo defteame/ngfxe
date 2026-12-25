@@ -172,6 +172,7 @@ fn publish_of(
             let others = Others {
                 procedure: TWO.0,
                 media: &[("final.nand".to_owned(), n.to_vec())],
+                profile: None,
             };
             p.add_media(&facts, die, others, &serde_json::to_vec(&stamp).expect("json"))
         }

@@ -10,10 +10,11 @@
 //! it has (`<id>.nand.gz`). It is a `flash-image/2` entry in the index's own part for them (`part-<sha256>.json`,
 //! `listing::media_part`), never in `manifest.json`: an `ngfxe.images/1` reader would judge it by its one pair, and
 //! install it without its other media. With no such image the folder holds no part, and its files are what they are
-//! without this.
+//! without this. Such a die may bring its translator's profile (`<id>.xlp.gz`), a file its entry marks optional.
 //!
 //! A manifest already in the folder keeps its entries (an image published again replaces its entry, by id), and so does
-//! that part, except those whose files are missing or of another size: these are dropped with a note. Each file is
+//! that part, except those whose files are missing or of another size: these are dropped with a note (a profile alone,
+//! its image kept). Each file is
 //! written whole through a rename, the manifest, the part and the index last in that order, so a folder being served
 //! never lists a file that is not there; the part the index named before is then removed. A folder inside a git work
 //! tree is refused: images never go into git.
@@ -24,7 +25,8 @@ use ngfxe_host::files::inside_git_tree;
 
 use ngfxe_images::listing::{KIND_MEDIA, entry_of, media_part};
 use ngfxe_images::manifest::{
-    self, Blob, GZIP, Image, Manifest, Medium, Producer, Remote, file_name, image_id, medium_file_name, stamp_name,
+    self, Blob, GZIP, Image, Manifest, Medium, Producer, Profile, Remote, file_name, image_id, medium_file_name,
+    profile_name, stamp_name,
 };
 use ngfxe_images::store::write_atomic;
 use ngfxe_images::{gzip, verify};
@@ -64,6 +66,8 @@ pub struct Others<'a> {
     pub procedure: &'a str,
     /// Each medium: its file's name beside the die (`final.nand`), and its bytes; none for a die of one medium.
     pub media: &'a [(String, Vec<u8>)],
+    /// The translator's profile its image brings, where it has one.
+    pub profile: Option<&'a [u8]>,
 }
 
 /// A folder being published into.
@@ -150,13 +154,20 @@ impl Publisher {
         Ok(img)
     }
 
-    /// Publishes a die laid by a procedure with a pair of its own, with its stamp: writes its checked members and the
-    /// stamp, and its entry replaces any with the same id.
+    /// Publishes a die laid by a procedure with a pair of its own, with its stamp and its translator's profile, if any:
+    /// writes its checked members, the stamp and the profile, and its entry replaces any with the same id.
     ///
     /// # Errors
     /// The facts do not make a valid entry, the stamp does not name these media, or a file cannot be written.
     pub fn add_media(&mut self, f: &Facts, die: &[u8], others: Others<'_>, stamp: &[u8]) -> Result<Image, String> {
-        let (img, members) = entry_media(f, die, others, stamp)?;
+        let (mut img, members) = entry_media(f, die, others, stamp)?;
+        let profile = self.dir.join(profile_name(&img.id));
+        match others.profile {
+            Some(p) => write_atomic(&profile, &add_profile(&mut img, p)?)?,
+            None => {
+                let _ = std::fs::remove_file(&profile);
+            }
+        }
         let files = std::iter::once(&img.file).chain(img.media.iter().map(|m| &m.file));
         for (file, gz) in files.zip(&members) {
             write_atomic(&self.dir.join(&file.url), gz)?;
@@ -207,7 +218,8 @@ fn own_parts(i: &Index) -> Vec<PartRef> {
 }
 
 /// The entries of `dir`'s images of a lay of its own, as its index's own part lists them, and a note per entry
-/// dropped (a file missing or of another size) and per part that does not read.
+/// dropped (a file missing or of another size) and per part that does not read. An optional file that is missing or of
+/// another size goes alone, with its note.
 #[must_use]
 pub fn media_in(dir: &Path) -> (Vec<Entry>, Vec<String>) {
     let (mut kept, mut notes) = (Vec::new(), Vec::new());
@@ -228,13 +240,20 @@ pub fn media_in(dir: &Path) -> (Vec<Entry>, Vec<String>) {
             continue;
         }
         notes.extend(read.skipped.iter().map(|s| format!("dropped {s}")));
-        for e in read.index.entries {
-            let gone = e
-                .files
-                .iter()
-                .filter(|f| !f.path.is_empty())
-                .find_map(|f| not_there(dir, &f.role, &f.path, f.size));
-            match gone {
+        for mut e in read.index.entries {
+            let gone = |f: &ngfxe_registry::File| {
+                (!f.path.is_empty())
+                    .then(|| not_there(dir, &f.role, &f.path, f.size))
+                    .flatten()
+            };
+            e.files.retain(|f| match gone(f).filter(|_| f.optional) {
+                Some(why) => {
+                    notes.push(format!("{} goes without one file: {why}", e.id));
+                    false
+                }
+                None => true,
+            });
+            match e.files.iter().find_map(gone) {
                 Some(why) => notes.push(format!("dropped {}: {why}", e.id)),
                 None => kept.push(e),
             }
@@ -295,9 +314,26 @@ fn member(url: String, gz: &[u8]) -> Remote {
     }
 }
 
+/// Names the translator's profile `profile` in `img`, checked as a reader checks it; returns its gzip member
+/// (`<id>.xlp.gz`).
+///
+/// # Errors
+/// It is not one an entry may name ([`Profile::check`]).
+pub fn add_profile(img: &mut Image, profile: &[u8]) -> Result<Vec<u8>, String> {
+    let gz = gzip::gzip(profile);
+    let p = Profile {
+        image: blob(profile),
+        file: member(profile_name(&img.id), &gz),
+    };
+    p.check().map_err(|why| format!("{}: {why}", img.id))?;
+    verify::open_profile(&p, &gz).map_err(|e| format!("{}: {e}", img.id))?;
+    img.profile = Some(p);
+    Ok(gz)
+}
+
 /// The entry and gzip members (its die's, then its other media's in their order) of a die laid by a procedure with a
 /// pair of its own, made and checked as [`entry`] makes one's: each member reads back as its medium, and the stamp
-/// names them all.
+/// names them all. A profile is [`add_profile`]'s to name.
 ///
 /// # Errors
 /// The facts do not make a valid entry, it names no lay, or a member or the stamp does not check.
@@ -465,8 +501,80 @@ mod tests {
         let others = Others {
             procedure: "test-lay",
             media: &media,
+            profile: None,
         };
         p.add_media(&f, &DIE, others, &stamp(&f, &DIE, Some(&NAND))).unwrap()
+    }
+
+    /// An image of one medium of a lay of its own, with `profile` or without.
+    fn add_one(p: &mut Publisher, build: &str, profile: Option<&[u8]>) -> Image {
+        let f = facts(build);
+        let others = Others {
+            procedure: "test-lay",
+            media: &[],
+            profile,
+        };
+        p.add_media(&f, &DIE, others, &stamp(&f, &DIE, None)).unwrap()
+    }
+
+    /// A profile goes with its image as a file of its own: the image's other files, its stamp and its entry's other
+    /// fields are what they are without it. Published again without one, the file goes; a file that is gone or cut costs
+    /// the image nothing but the profile, with a note; an empty profile is refused.
+    #[test]
+    fn a_profile_goes_with_its_image() {
+        let scratch = TempDir::new("publish-profile").expect("a scratch directory");
+        let (with, without) = (scratch.path().join("a/r"), scratch.path().join("b/r"));
+        let list = [7u8; 300];
+        let publish = |dir: &Path, profile: Option<&[u8]>| {
+            let (mut p, notes) = open(dir);
+            assert!(notes.is_empty(), "{notes:?}");
+            let img = add_one(&mut p, "ab12-0200", profile);
+            p.finish().unwrap();
+            img
+        };
+        let (mut a, b) = (publish(&with, Some(&list)), publish(&without, None));
+        let gz = std::fs::read(with.join("ab12-0200-r3-m2.xlp.gz")).unwrap();
+        let p = a.profile.take().expect("its profile");
+        assert_eq!(verify::open_profile(&p, &gz).unwrap(), list);
+        assert_eq!(a, b, "the image without it");
+        for n in ["ab12-0200-r3-m2.nor.gz", "ab12-0200-r3-m2.stamp.json", "manifest.json"] {
+            assert_eq!(
+                std::fs::read(with.join(n)).unwrap(),
+                std::fs::read(without.join(n)).unwrap(),
+                "{n}"
+            );
+        }
+        let held = |dir: &Path| {
+            let (mut entries, notes) = media_in(dir);
+            let files = entries.remove(0).files;
+            (files.iter().filter(|f| f.optional).count(), notes)
+        };
+        assert_eq!((held(&with), held(&without)), ((1, vec![]), (0, vec![])));
+        // cut, then gone: the image stays
+        for (cut, why) in [(true, "is 9 bytes, not"), (false, "is not in the folder")] {
+            let file = with.join("ab12-0200-r3-m2.xlp.gz");
+            if cut {
+                write_atomic(&file, &gz[..9]).unwrap();
+            } else {
+                std::fs::remove_file(&file).unwrap();
+            }
+            let (left, notes) = held(&with);
+            assert_eq!((left, notes.len()), (0, 1));
+            assert!(
+                notes[0].starts_with("ab12-0200-r3-m2 goes without one file: its profile") && notes[0].contains(why),
+                "{notes:?}"
+            );
+        }
+        // published again: with one, then without
+        let (mut p, _) = open(&with);
+        assert_eq!(p.held(), 1);
+        add_one(&mut p, "ab12-0200", Some(&list));
+        p.finish().unwrap();
+        assert_eq!(std::fs::read(with.join("ab12-0200-r3-m2.xlp.gz")).unwrap(), gz);
+        publish(&with, None);
+        assert_eq!(names(&with), names(&without));
+        let mut img = b;
+        assert!(add_profile(&mut img, &[]).is_err() && img.profile.is_none());
     }
 
     fn names(dir: &Path) -> Vec<String> {
@@ -589,6 +697,85 @@ mod tests {
         assert_eq!(indexed.media[0].file.url, format!("files/{}.nand.gz", nand.sha256));
         assert_ne!(indexed.media[0].file.url, indexed.file.url);
         assert_eq!(indexed.content(), img.content());
+    }
+
+    /// A profile's file is named by its own hash, in an entry beside its image's, which is the one it would have
+    /// without it.
+    #[test]
+    fn the_store_names_a_profile_beside_its_image() {
+        use crate::objects::{indexed, indexed_profile, profile_index_key};
+        let tmp = TempDir::new("index-profile").unwrap();
+        let (mut p, _) = open(tmp.path());
+        let bare = add_one(&mut p, "ab12-0200", None);
+        let img = add_one(&mut p, "ab12-0200", Some(&[7; 300]));
+        assert_eq!(indexed(&img), indexed(&bare));
+        let profile = img.profile.as_ref().expect("its profile");
+        let entry = indexed_profile(profile);
+        assert_eq!(entry.file.url, format!("files/{}.xlp.gz", profile.file.sha256));
+        assert_eq!(entry.image, profile.image);
+        assert_eq!(profile_index_key(&img.id), "ab12-0200-r3-m2.profile.json");
+    }
+
+    /// Staged with its profile, an image goes up with it before the listing, which names it. The links are made before
+    /// anyone knows whether there is one: a profile's may be left over, no other file's.
+    #[test]
+    fn staging_takes_a_profile_along_and_can_do_without() {
+        use crate::objects::{self, Folder, Links};
+        let lays = [Lay {
+            procedure: "test-lay".to_owned(),
+            by: This {
+                factory: 3,
+                machine_behaviour: 2,
+            },
+        }];
+        let reads = Reads {
+            lays: &lays,
+            ..Reads::ONE
+        };
+        let links = |names: &[&str]| Links {
+            schema: objects::LINKS_SCHEMA.into(),
+            method: "PUT".into(),
+            until: String::new(),
+            // no file goes anywhere: the first link that is used ends the upload
+            links: names
+                .iter()
+                .map(|n| ((*n).to_owned(), "not-a-link".to_owned()))
+                .collect(),
+        };
+        let all = [
+            "ab12-0200-r3-m2.nor.gz",
+            "ab12-0200-r3-m2.stamp.json",
+            "ab12-0200-r3-m2.xlp.gz",
+            "manifest.json",
+        ];
+        for profile in [Some(&[7u8; 300][..]), None] {
+            let tmp = TempDir::new("staging-profile").unwrap();
+            let dir = tmp.path();
+            let (mut p, _) = open(dir);
+            let img = add_one(&mut p, "ab12-0200", profile);
+            p.finish().unwrap();
+            let (body, names) = objects::stage::plan(dir, reads).unwrap();
+            let want: Vec<_> = all.iter().filter(|n| profile.is_some() || **n != all[2]).collect();
+            assert_eq!(names.iter().collect::<Vec<_>>(), want);
+            assert_eq!(
+                listing::read(&body, reads).unwrap().manifest.images,
+                std::slice::from_ref(&img)
+            );
+            let folder = Folder::Dir(dir.to_owned());
+            assert_eq!(objects::load_profile(&folder, &img).unwrap().as_deref(), profile);
+            let refused = |names: &[&str]| objects::upload_with(dir, &links(names), reads).unwrap_err();
+            assert!(
+                refused(&all).starts_with(all[0]),
+                "every link in place: the first file is sent"
+            );
+            assert!(refused(&[&all[..], &["other.nor.gz"]].concat()).contains("a link for other.nor.gz"));
+            let without = refused(&[all[0], all[1], all[3]]);
+            assert_eq!(
+                without.contains("no link for ab12-0200-r3-m2.xlp.gz"),
+                profile.is_some(),
+                "{without}"
+            );
+        }
     }
 
     #[test]
@@ -743,6 +930,7 @@ mod tests {
             let others = Others {
                 procedure: "test-lay",
                 media: &media,
+                profile: None,
             };
             entry_media(&f, &DIE, others, &stamp(&f, &DIE, Some(stamped))).map(|(i, m)| (i.media.len(), m.len()))
         };
@@ -757,6 +945,7 @@ mod tests {
         let none = Others {
             procedure: "test-lay",
             media: &[],
+            profile: None,
         };
         let (own, members) = entry_media(&f, &DIE, none, &stamp(&f, &DIE, None)).unwrap();
         assert_eq!(
@@ -766,6 +955,7 @@ mod tests {
         let no_lay = Others {
             procedure: "",
             media: &[],
+            profile: None,
         };
         assert!(
             entry_media(&f, &DIE, no_lay, &stamp(&f, &DIE, None))
