@@ -29,7 +29,8 @@ fn conn(c: &mut Conn, v: &mut dyn Visitor) {
     v.field("c.state");
     v.u8(&mut st);
     if v.ok() && v.loading() {
-        match State::from_u8(st) {
+        // the operator opens no connection itself
+        match State::from_u8(st).filter(|s| *s != State::SynSent) {
             Some(s) => c.state = s,
             None => {
                 let why = format!("section {}: a TCP connection's state {st}", v.section());

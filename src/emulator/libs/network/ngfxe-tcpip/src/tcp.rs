@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The operator's side of TCP (RFC 9293), passive opens only. Connection state is plain data in the `net.ip` section,
-//! so a snapshot taken mid-transfer resumes exactly (`smoltcp`'s socket state cannot be saved or restored).
+//! One host's side of TCP (RFC 9293): the operator's towards a handset, a PC's towards the phone on its line. A
+//! connection's state is plain data; the operator's network keeps it in the `net.ip` section, so a snapshot taken
+//! mid-transfer resumes exactly (`smoltcp`'s socket state cannot be saved or restored).
 //!
 //! **Behaviour** (\[S\] where RFC 9293 leaves it to the implementation):
 //!
 //! - A SYN to a listening port opens a connection. A SYN to any other port, or a segment with no connection, gets a
 //!   reset.
+//! - [`Tcp4::connect`] opens one from this side. Two hosts that open the same connection to each other at once
+//!   (RFC 9293 §3.5, figure 7) do not meet here: a SYN without an ACK to a connection being opened is passed over.
 //! - Data is taken in order only: an out-of-order segment is acknowledged and dropped.
 //! - The sender keeps at most [`FLIGHT`] segments in flight within the handset's window (GPRS is slow, and data queued
 //!   in SNDCP counts against the timeout). The timeout follows RFC 6298's estimator with Karn's rule, its first
@@ -72,6 +75,8 @@ pub enum State {
     Closing = 7,
     /// TIME-WAIT.
     TimeWait = 8,
+    /// SYN-SENT: this side opened, its SYN unanswered.
+    SynSent = 9,
 }
 
 impl State {
@@ -88,6 +93,7 @@ impl State {
             6 => State::FinWait2,
             7 => State::Closing,
             8 => State::TimeWait,
+            9 => State::SynSent,
             _ => return None,
         })
     }
@@ -206,6 +212,38 @@ impl Conn {
             self.rtt_seq = end;
             self.rtt_at = now;
         }
+    }
+
+    /// Takes the round trip that `ack` ends, if one is being timed: the first sample is the handshake's (RFC 6298 §2.2,
+    /// then §2.3; never of a segment sent again, §3). The timeout stays within `min` and `max`.
+    fn timed(&mut self, ack: u32, now: u64, min: u64, max: u64) {
+        if self.rtt_at == 0 || ack.wrapping_sub(self.rtt_seq) >= 0x8000_0000 {
+            return;
+        }
+        let r = now.saturating_sub(self.rtt_at).max(1);
+        if self.srtt == 0 {
+            self.srtt = r;
+            self.rttvar = r / 2;
+        } else {
+            let d = self.srtt.abs_diff(r);
+            self.rttvar = (3 * self.rttvar + d) / 4;
+            self.srtt = (7 * self.srtt + r) / 8;
+        }
+        self.rto = (self.srtt + 4 * self.rttvar).clamp(min, max);
+        self.rtt_at = 0;
+    }
+
+    /// The far end's answer to our SYN (RFC 9293 §3.10.7.3), its acknowledgement already found right.
+    fn answered(&mut self, t: &Tcp<'_>, now: u64, min: u64, max: u64) {
+        self.state = State::Established;
+        self.snd_una = t.ack;
+        self.snd_wnd = t.window;
+        self.mss = t.mss.unwrap_or(536).max(64);
+        self.rcv_nxt = t.seq.wrapping_add(1);
+        self.timed(t.ack, now, min, max);
+        self.retries = 0;
+        self.rto_at = 0;
+        self.ack_due = true;
     }
 
     /// A segment header without options, at `snd_nxt`, acknowledging `rcv_nxt`.
@@ -335,12 +373,37 @@ impl Tcp4 {
         if c.state == State::Closed {
             return;
         }
-        if c.state != State::TimeWait {
+        if !matches!(c.state, State::TimeWait | State::SynSent) {
             *id = id.wrapping_add(1);
             out.push(c.rst(*id));
             self.n_rst = self.n_rst.wrapping_add(1);
         }
         *c = Conn::default();
+    }
+
+    /// Opens a connection from `local`:`lport` to `remote`:`rport`; the SYN goes at the next [`Tcp4::poll`]. Its slot, or
+    /// `None` when none is free. The connection is up once its state is [`State::Established`]; a slot that is
+    /// [`State::Closed`] again was refused, or got no answer.
+    pub fn connect(&mut self, local: [u8; 4], lport: u16, remote: [u8; 4], rport: u16) -> Option<usize> {
+        let i = self.conns.iter().position(|c| c.state == State::Closed)?;
+        let iss = self.iss_next;
+        self.iss_next = self.iss_next.wrapping_add(0x0001_0000);
+        self.conns[i] = Conn {
+            state: State::SynSent,
+            local,
+            lport,
+            remote,
+            rport,
+            iss,
+            snd_una: iss,
+            snd_nxt: iss,
+            mss: 536,
+            rto: self.ms(RTO_INIT_MS),
+            rtt_seq: iss,
+            ..Conn::default()
+        };
+        self.n_open = self.n_open.wrapping_add(1);
+        Some(i)
     }
 
     /// Takes a segment from the handset (`listening(port)`: whether the operator serves the port). Returns its
@@ -372,6 +435,19 @@ impl Tcp4 {
             return None;
         };
         let (rto_min, rto_max, tw) = (self.ms(RTO_MIN_MS), self.ms(RTO_MAX_MS), self.ms(TIME_WAIT_MS));
+        if self.conns[i].state == State::SynSent {
+            // RFC 9293 §3.10.7.3: only what acknowledges our SYN speaks of this connection
+            let ours = t.flags & flag::ACK != 0 && t.ack == self.conns[i].iss.wrapping_add(1);
+            if t.flags & flag::ACK != 0 && !ours {
+                self.reset(ip, t, id, out);
+            } else if ours && t.flags & flag::RST != 0 {
+                self.conns[i] = Conn::default();
+                return None;
+            } else if ours && t.flags & flag::SYN != 0 {
+                self.conns[i].answered(t, now, rto_min, rto_max);
+            }
+            return Some(i);
+        }
         let c = &mut self.conns[i];
         if t.flags & flag::RST != 0 {
             *c = Conn::default();
@@ -412,21 +488,7 @@ impl Tcp4 {
                         };
                     }
                 }
-                // a round-trip sample, the first the handshake's (RFC 6298 §2.2, then §2.3; never of a segment sent
-                // again, §3)
-                if c.rtt_at != 0 && t.ack.wrapping_sub(c.rtt_seq) < 0x8000_0000 {
-                    let r = now.saturating_sub(c.rtt_at).max(1);
-                    if c.srtt == 0 {
-                        c.srtt = r;
-                        c.rttvar = r / 2;
-                    } else {
-                        let d = c.srtt.abs_diff(r);
-                        c.rttvar = (3 * c.rttvar + d) / 4;
-                        c.srtt = (7 * c.srtt + r) / 8;
-                    }
-                    c.rto = (c.srtt + 4 * c.rttvar).clamp(rto_min, rto_max);
-                    c.rtt_at = 0;
-                }
+                c.timed(t.ack, now, rto_min, rto_max);
                 c.retries = 0;
                 // all acknowledged, the timer stops (RFC 6298 §5.2); else it starts again at the timeout (§5.3)
                 c.rto_at = if c.snd_nxt == c.snd_una { 0 } else { now + c.rto };
@@ -508,10 +570,12 @@ impl Tcp4 {
                 c.retries = c.retries.saturating_add(1);
                 self.n_rto = self.n_rto.wrapping_add(1);
                 if c.retries > RETRIES {
-                    *id = id.wrapping_add(1);
-                    out.push(c.rst(*id));
+                    if c.state != State::SynSent {
+                        *id = id.wrapping_add(1);
+                        out.push(c.rst(*id));
+                        self.n_rst = self.n_rst.wrapping_add(1);
+                    }
                     *c = Conn::default();
-                    self.n_rst = self.n_rst.wrapping_add(1);
                     continue;
                 }
                 c.rewind(); // go back
@@ -522,7 +586,7 @@ impl Tcp4 {
         }
     }
 
-    /// Sends what one connection may now (SYN-ACK, data within the windows, FIN, or an owed ACK); returns the count.
+    /// Sends what one connection may now (SYN, SYN-ACK, data within the windows, FIN, or an owed ACK); returns the count.
     fn send_conn(c: &mut Conn, now: u64, id: &mut u16, out: &mut Vec<Vec<u8>>) -> u32 {
         let e = c.ends();
         let mut n = 0u32;
@@ -531,15 +595,16 @@ impl Tcp4 {
             out.push(p);
             n += 1;
         };
-        if c.state == State::SynRcvd {
+        if matches!(c.state, State::SynRcvd | State::SynSent) {
             if c.snd_nxt == c.snd_una {
+                let answer = if c.state == State::SynRcvd { flag::ACK } else { 0 };
                 let p = wire::tcp_packet(
                     &e,
                     id.wrapping_add(1),
                     wire::SegHead {
                         seq: c.iss,
                         ack: c.rcv_nxt,
-                        flags: flag::SYN | flag::ACK,
+                        flags: flag::SYN | answer,
                         window: WINDOW,
                         mss: Some(MSS_IN),
                     },
@@ -624,5 +689,162 @@ impl Tcp4 {
                 _ => (c.rto_at != 0).then_some(c.rto_at),
             })
             .min()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wire::{parse_ipv4, parse_tcp};
+
+    const A: [u8; 4] = [10, 65, 0, 1];
+    const B: [u8; 4] = [10, 65, 0, 2];
+
+    /// Two hosts on a line, each with its TCP and its packets' identification.
+    struct Line {
+        ends: [(Tcp4, u16); 2],
+        now: u64,
+        /// The port the second host serves.
+        serves: u16,
+    }
+
+    impl Line {
+        fn new(serves: u16) -> Line {
+            Line {
+                ends: [(Tcp4::new(1000), 0), (Tcp4::new(1000), 0)],
+                now: 1,
+                serves,
+            }
+        }
+
+        /// Host `k`'s packets now.
+        fn poll(&mut self, k: usize) -> Vec<Vec<u8>> {
+            let mut out = Vec::new();
+            let (tcp, id) = &mut self.ends[k];
+            tcp.poll(self.now, id, &mut out);
+            out
+        }
+
+        /// Hands `packets` to host `k`; what it answers at once.
+        fn hand(&mut self, k: usize, packets: &[Vec<u8>]) -> Vec<Vec<u8>> {
+            let mut out = Vec::new();
+            let serves = self.serves;
+            let (tcp, id) = &mut self.ends[k];
+            for p in packets {
+                let ip = parse_ipv4(p).expect("a packet");
+                let t = parse_tcp(&ip).expect("a segment");
+                tcp.input(self.now, &ip, &t, |port| k == 1 && port == serves, id, &mut out);
+            }
+            out
+        }
+
+        /// Runs both until neither has anything to say.
+        fn settle(&mut self) {
+            for _ in 0..100 {
+                self.now += 10;
+                let mut quiet = true;
+                for k in 0..2 {
+                    let said = self.poll(k);
+                    quiet &= said.is_empty();
+                    let back = self.hand(1 - k, &said);
+                    self.hand(k, &back);
+                }
+                if quiet {
+                    return;
+                }
+            }
+            panic!("the two never fall silent");
+        }
+    }
+
+    #[test]
+    fn a_connection_opened_from_this_side_carries_data_both_ways_and_closes() {
+        let mut l = Line::new(3000);
+        let i = l.ends[0].0.connect(A, 49_152, B, 3000).expect("a free slot");
+        assert_eq!(l.ends[0].0.conns[i].state, State::SynSent);
+        l.settle();
+        assert_eq!(l.ends[0].0.conns[i].state, State::Established);
+        assert_eq!(l.ends[0].0.conns[i].mss, MSS_IN);
+        assert_eq!(l.ends[1].0.conns[0].state, State::Established);
+        let long: Vec<u8> = (0..10_000u32).map(|k| k as u8).collect();
+        l.ends[0].0.conns[i].send.extend_from_slice(&long);
+        l.ends[1].0.conns[0].send.extend_from_slice(b"hello");
+        l.settle();
+        assert_eq!(l.ends[1].0.conns[0].recv, long);
+        assert_eq!(l.ends[0].0.conns[i].recv, b"hello");
+        l.ends[0].0.conns[i].close();
+        l.settle();
+        assert!(l.ends[1].0.conns[0].peer_fin);
+        l.ends[1].0.conns[0].close();
+        l.settle();
+        assert_eq!(l.ends[1].0.conns[0].state, State::Closed);
+        assert_eq!(l.ends[0].0.conns[i].state, State::TimeWait);
+    }
+
+    #[test]
+    fn a_port_nobody_serves_refuses_the_connection() {
+        let mut l = Line::new(3000);
+        let i = l.ends[0].0.connect(A, 49_152, B, 3001).expect("a free slot");
+        l.settle();
+        assert_eq!(l.ends[0].0.conns[i].state, State::Closed);
+        assert_eq!(l.ends[1].0.n_rst, 1);
+    }
+
+    #[test]
+    fn a_lost_syn_goes_again_and_no_answer_frees_the_slot_without_a_word() {
+        let mut l = Line::new(3000);
+        let i = l.ends[0].0.connect(A, 49_152, B, 3000).expect("a free slot");
+        assert_eq!(l.poll(0).len(), 1, "the SYN, lost");
+        assert!(l.poll(0).is_empty());
+        l.now = l.ends[0].0.next_due().expect("the timer runs");
+        let again = l.poll(0);
+        assert_eq!(again.len(), 1);
+        let back = l.hand(1, &again);
+        assert!(back.is_empty());
+        l.settle();
+        assert_eq!(l.ends[0].0.conns[i].state, State::Established);
+
+        let mut l = Line::new(3000);
+        let i = l.ends[0].0.connect(A, 49_152, B, 3000).expect("a free slot");
+        let mut syns = l.poll(0).len();
+        while let Some(t) = l.ends[0].0.next_due() {
+            l.now = t;
+            syns += l.poll(0).len();
+        }
+        assert_eq!(l.ends[0].0.conns[i].state, State::Closed);
+        assert_eq!((syns, l.ends[0].0.n_rst), (1 + usize::from(RETRIES), 0));
+    }
+
+    #[test]
+    fn what_does_not_answer_our_syn_opens_nothing() {
+        let mut l = Line::new(3000);
+        let i = l.ends[0].0.connect(A, 49_152, B, 3000).expect("a free slot");
+        let syn = l.poll(0);
+        let iss = l.ends[0].0.conns[i].iss;
+        let e = Ends {
+            src: B,
+            dst: A,
+            src_port: 3000,
+            dst_port: 49_152,
+        };
+        let mut from_b = |ack: u32, flags: u8| {
+            let h = wire::SegHead {
+                seq: 5,
+                ack,
+                flags,
+                window: 1000,
+                mss: None,
+            };
+            l.hand(0, &[wire::tcp_packet(&e, 1, h, &[])])
+        };
+        // an answer to another SYN is reset, a reset of another passes by, and so does a bare SYN
+        assert_eq!(from_b(iss, flag::SYN | flag::ACK).len(), 1);
+        assert!(from_b(iss, flag::RST | flag::ACK).is_empty());
+        assert!(from_b(0, flag::RST).is_empty());
+        assert!(from_b(0, flag::SYN).is_empty());
+        assert_eq!(l.ends[0].0.conns[i].state, State::SynSent);
+        l.hand(1, &syn);
+        l.settle();
+        assert_eq!(l.ends[0].0.conns[i].state, State::Established);
     }
 }
