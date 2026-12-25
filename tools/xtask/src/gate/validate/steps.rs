@@ -609,16 +609,26 @@ pub(super) static STEPS: &[Row] = &[
              own DMA does not end",
         ),
     ),
-    // nor does anything else test the factory with it: the WD2 bring-up lay's module and the procedure table with its
-    // row
+    // nor does anything else test the factory with it: the WD2 bring-up lay's module, the procedure table with its row,
+    // and a build of two installers (the 6600's)
     Row::new(
         "features-factory-with-wd2",
         "check-features: the factory's own tests with the wd2 family",
         In::Fast,
         Run::Feature(
-            &["test", "-p", "ngfxe-emu-factory", "--features", "wd2", "--lib", "--locked"],
-            "the factory's own tests fail with the wd2 family on (its feature wd2): the WD2 bring-up lay's module, or \
-             the procedure table with its row",
+            &[
+                "test",
+                "-p",
+                "ngfxe-emu-factory",
+                "--features",
+                "wd2",
+                "--lib",
+                "--test",
+                "two_installers",
+                "--locked",
+            ],
+            "the factory's own tests fail with the wd2 family on (its feature wd2): the WD2 bring-up lay's module, the \
+             procedure table with its row, or what it says of and makes from a build's two installers",
         ),
     ),
     // the wd2 family's factory trial, its synthetic pair (the 7610's legs, ignored, are the default tier's), and the

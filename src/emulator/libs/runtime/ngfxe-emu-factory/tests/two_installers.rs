@@ -2,16 +2,15 @@
 
 //! A version of two installers, one with the phone's software and one with the tested variant (`BuildPins`'
 //! `variant_package`): either alone is known for what it is and the other asked for by its name, and the two together
-//! offer the variants of both. On synthetic packages with the 6600's file names (its files are known by them); no
-//! firmware byte is in them.
-
-#![cfg(feature = "wd2")]
+//! offer the variants of both. On synthetic packages with the 6600's file names (its files are known by them) and
+//! variants that read as extension ROMs, as an offer that is complete needs; no firmware byte is in them.
 
 use ngfxe_emu_factory::NoLibrary;
 use ngfxe_emu_factory::personal::{self, FileKind, Packages};
 use ngfxe_emu_factory::support::FileRole;
 use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build};
 use ngfxe_testkit::synth::launcher::installer_b;
+use ngfxe_testkit::synth::wd2 as syn;
 
 const BUILD: &str = "nhl10-v5.53.0";
 /// The two installers' usual names, which the words ask for.
@@ -29,13 +28,20 @@ fn code(code: &str, group: &str, variant: &str) -> Named {
     (format!("{code}.ini"), ini.into_bytes())
 }
 
-/// The first installer's files: the type file, the core and a variant for Asia.
+/// The variant `id` of the core, whose resources are of `languages`.
+fn variant(id: &str, languages: &[u16]) -> Named {
+    let seed = u64::from_str_radix(id, 16).expect("two hexadecimal digits");
+    let v = syn::variant(&syn::core(0x7D02), seed, id, languages);
+    (format!("NHL105530.{id}"), v.file)
+}
+
+/// The first installer's files: the type file, the core and a variant for India.
 fn software() -> Vec<Named> {
     let ini = "[ProductInfo]\r\nProductType=NHL-10\r\n\r\n[Flashing]\r\nImageFile=\r\nPPMFile=?\r\n";
     vec![
         ("nhl_10.ini".to_owned(), ini.as_bytes().to_vec()),
-        ("NHL105530.C1".to_owned(), b"a core".to_vec()),
-        ("NHL105530.A3".to_owned(), b"a variant for India".to_vec()),
+        ("NHL105530.C1".to_owned(), syn::core(0x7D02).file),
+        variant("A3", &[1, 59, 70]),
         code("0514186", "India", "A3"),
     ]
 }
@@ -43,8 +49,8 @@ fn software() -> Vec<Named> {
 /// The second one's: the tested variant and another, no core and no type file.
 fn languages() -> Vec<Named> {
     vec![
-        ("NHL105530.02".to_owned(), b"a variant for Europe".to_vec()),
-        ("NHL105530.05".to_owned(), b"another variant for Europe".to_vec()),
+        variant("02", &[1, 2, 3]),
+        variant("05", &[1, 13]),
         code("0508522", "Euro-A", "02"),
         code("0508523", "Euro-A SWAP", "02"),
         code("0508528", "Euro-D", "05"),
@@ -53,7 +59,10 @@ fn languages() -> Vec<Named> {
 
 /// An installer `name` that keeps `files` in the product's folder, as Nokia's do.
 fn installer(name: &str, files: Vec<Named>) -> Named {
-    let files = files.into_iter().map(|(n, b)| IsFile::new(&n, 1, b, true));
+    let files = files.into_iter().map(|(n, b)| {
+        let small = b.len() < 0x1000;
+        IsFile::new(&n, 1, b, small)
+    });
     let set = build(&IsSetSpec::new(&["", "NHL-10"], files.collect()));
     (name.to_owned(), installer_b(&set).bytes)
 }

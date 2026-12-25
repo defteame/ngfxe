@@ -44,3 +44,8 @@ serde_json = { workspace = true }
 [dev-dependencies]
 # a synthetic Series 30 package, its data files enciphered under its main image's key, as loose files and an archive
 ngfxe-testkit = { workspace = true }
+
+# a version of two installers, which the wd2 family alone has
+[[test]]
+name = "two_installers"
+required-features = ["wd2"]
