@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: MPL-2.0
+// The files the phone sent, in the card beside it (`./Received.tsx`): the card opens by itself when one comes, nothing is
+// saved before a press, a cancelled save is none, several are saved in one go, and what the person clears is let go.
+
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
+
+import type { DemoCore } from "../../../core/mock";
+import type { FilesSaved, ReceivedFile, ReceivedView } from "../../../core/types";
+import { renderIn, running, started } from "../../../test/harness";
+import { InstallPanel } from "./InstallPanel";
+
+const file = (n: number, name: string, stage: ReceivedFile["stage"] = { stage: "here" }): ReceivedFile => ({
+  id: `received/${String(n)}`,
+  name,
+  kind: "vcard",
+  kind_by: "magic",
+  size: 75,
+  stage,
+});
+const IRIS = file(1, "Tester Iris.vcf");
+const OTTO = file(2, "Tester Otto.vcf");
+const COMING = file(3, "Tester Ada.vcf", { stage: "coming", done: 20, total: 75 });
+
+/** The demo phone running, its card closed; `sends` tells the page what the phone sent. */
+async function phone() {
+  const h = await started({ tickMs: 20, still: true });
+  await h.store.getState().powerOn("dies/ab12-0100/r3/final.nor");
+  await running(h);
+  const saved: FilesSaved = { key: "", name: "Tester Iris.vcf", files: 1, bytes: 75 };
+  const save = vi.fn(() => Promise.resolve(saved));
+  const clear = vi.fn();
+  h.core.saveFiles = save;
+  h.core.clearReceived = clear;
+  renderIn(
+    h,
+    <TooltipProvider>
+      <InstallPanel />
+    </TooltipProvider>,
+  );
+  const sends = (...files: ReceivedFile[]) => {
+    const view: ReceivedView = { pc: "ngfxe PC", files };
+    act(() => {
+      (h.core as DemoCore).emitReceived(view);
+    });
+  };
+  return { h, save, clear, sends, saved };
+}
+
+const card = () => screen.queryByRole("complementary", { name: "Files from the phone" });
+const row = (name: string) => within(screen.getByRole("listitem", { name }));
+
+describe("files from the phone", () => {
+  it("open the card as they come, and are saved only by a press", async () => {
+    const { save, sends } = await phone();
+    sends();
+    expect(card()).toBeNull();
+    sends(COMING);
+    expect(card()).not.toBeNull();
+    expect(row("Tester Ada.vcf").queryByRole("button")).toBeNull();
+    sends(IRIS);
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText(/^Not saved yet/)).toBeInTheDocument();
+    fireEvent.click(row("Tester Iris.vcf").getByRole("button", { name: "Save: Tester Iris.vcf" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith("", ["received/1"], undefined);
+    await waitFor(() => {
+      expect(row("Tester Iris.vcf").getByText("Saved")).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/^Not saved yet/)).toBeNull();
+  });
+
+  it("are not called saved where the person cancelled it", async () => {
+    const { save, sends, saved } = await phone();
+    save.mockResolvedValue({ ...saved, cancelled: true, files: 0 });
+    sends(IRIS);
+    fireEvent.click(screen.getByRole("button", { name: "Save: Tester Iris.vcf" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Save: Tester Iris.vcf" })).toBeEnabled();
+    });
+    expect(screen.queryByText("Saved")).toBeNull();
+  });
+
+  it("are saved together where there are several, without the one still coming", async () => {
+    const { save, sends } = await phone();
+    sends(IRIS);
+    expect(screen.queryByRole("button", { name: "Save all" })).toBeNull();
+    sends(IRIS, OTTO, COMING);
+    // the newest first
+    expect(screen.getAllByRole("listitem").map((r) => r.getAttribute("data-came"))).toEqual([
+      "received/3",
+      "received/2",
+      "received/1",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Save all" }));
+    expect(save).toHaveBeenCalledExactlyOnceWith("", ["received/1", "received/2"], undefined);
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Save all" })).toBeNull();
+    });
+  });
+
+  it("stay closed once closed, until another comes; a cleared one is let go", async () => {
+    const { h, clear, sends } = await phone();
+    sends(IRIS);
+    fireEvent.click(screen.getByRole("button", { name: "Clear: Tester Iris.vcf" }));
+    expect(clear).toHaveBeenCalledExactlyOnceWith(["received/1"]);
+    act(() => {
+      h.store.getState().showContent(false);
+    });
+    sends(IRIS);
+    expect(card()).toBeNull();
+    sends(IRIS, OTTO);
+    expect(card()).not.toBeNull();
+  });
+
+  it("stand in the card of both ways where files go to the phone too", async () => {
+    const { h, sends } = await phone();
+    sends(IRIS);
+    act(() => {
+      const content = h.store.getState().content;
+      const item = {
+        id: 1,
+        files: ["Game.jar"],
+        title: "Game",
+        kind: "a Java app",
+        bytes: 100,
+        routes: [],
+        route: null,
+        stage: { stage: "checked" as const },
+        warnings: [],
+      };
+      h.store.setState({ content: { ...content, view: { phone: "Demo Phone", items: [item] } } });
+    });
+    const queue = within(screen.getByRole("complementary", { name: "Send and receive files" }));
+    expect(queue.getByRole("region", { name: "Files from the phone" })).toBeInTheDocument();
+    expect(queue.getByText("Game")).toBeInTheDocument();
+  });
+});

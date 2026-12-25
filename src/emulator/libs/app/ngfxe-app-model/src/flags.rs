@@ -625,6 +625,11 @@ pub const PARAMS: &[Param] = &[
         what: "the demo core: the install queue's corner",
     },
     Param {
+        name: "came",
+        what: "the demo core: what a phone sent to the PC beside the install queue (`empty`, `coming`, `picture`, `card`, \
+               `broken`, `several`)",
+    },
+    Param {
         name: "lights",
         what: "the demo core: its board's lights and the script they play",
     },

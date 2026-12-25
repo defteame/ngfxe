@@ -755,6 +755,20 @@ const PHONE_DIALOGS = [
   ["Stop the phone", "dialog-stop"],
 ];
 
+/** What the demo phone sent, each with the page it is asked for with (`src/core/mockReceived.ts`). */
+const CAME_STATES = [
+  ["coming", { came: "coming" }],
+  ["picture", { came: "picture" }],
+  ["card", { came: "card" }],
+  ["saved", { came: "picture" }],
+  ["broken", { came: "broken" }],
+  ["several", { came: "several" }],
+  ["desktop", { came: "several", host: "desktop" }],
+  ["queue", { came: "picture", queue: "sending" }],
+  ["turn", { came: "picture", queue: "inbox" }],
+  ["empty", { came: "empty", queue: "1" }],
+];
+
 /** The states of the demo's file on its way to the phone (`src/core/mockSend.ts`), in the order a person meets them. */
 const SEND_STATES = [
   "waiting",
@@ -2418,6 +2432,24 @@ const SCREENS = {
       await d.state(`phone-send-${at.replace("_", "-")}`, async () => {
         await d.wait("[data-install-panel] [data-says]", 5000);
         await d.shot(`phone-send-${at.replace("_", "-")}`);
+      });
+    }
+  },
+
+  // files the phone sent to the PC (`came=<state>`, `src/core/mockReceived.ts`): coming, here, saved, broken off,
+  // several, beside the install queue, and the empty queue that says how one comes
+  async "phone-came"(d) {
+    for (const [name, query] of CAME_STATES) {
+      await d.go(query);
+      await startDemo(d);
+      await d.state(`phone-came-${name}`, async () => {
+        if (query.came === "empty") await d.command("Send and receive files");
+        await d.wait(query.came === "empty" ? "[data-how-it-comes]" : "[data-came-list] [data-came]", 5000);
+        if (name === "saved") {
+          await d.press("[data-save-came]");
+          await d.wait("[data-came][data-saved]", 5000);
+        }
+        await d.shot(`phone-came-${name}`);
       });
     }
   },

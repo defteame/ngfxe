@@ -812,6 +812,15 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       ];
       return save(key, files, `Demo Phone files ${today()}.zip`, files.length === 1);
     },
+    /** Files that are none of the phone's own, written as a save writes them: one as it is, several as a zip. */
+    write(key: string, files: { name: string; bytes: Uint8Array }[]): FilesSaved {
+      const one = files.length === 1 ? files[0] : undefined;
+      const name = one?.name ?? `Demo Phone files ${today()}.zip`;
+      const done = { key, name, files: files.length, bytes: files.reduce((n, f) => n + f.bytes.length, 0) };
+      if (o.asks === true) return { ...done, path: `C:\\Users\\Demo\\Pictures${one ? `\\${name}` : ""}` };
+      host.emit("download", { name, blob: new Blob([one ? one.bytes.slice() : storedZip(files)]) });
+      return done;
+    },
     exportAll(key: string, what: FilesExport): Promise<FilesSaved> {
       const files = [
         ...written(what.personal),

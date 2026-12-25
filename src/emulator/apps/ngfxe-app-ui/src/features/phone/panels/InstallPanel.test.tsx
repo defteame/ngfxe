@@ -7,7 +7,8 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ContentView, ItemView, SendWay } from "@ngfxe/core";
+import type { ContentView, ItemView, ReceivedFile, SendWay } from "@ngfxe/core";
+import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import { renderIn, running, started } from "../../../test/harness";
 import { stageWords } from "../../../model/content/says";
 import { EACH_OWN, otherWayWords, sendVia } from "../../../store/content";
@@ -43,7 +44,12 @@ async function panel(ways: SendWay[], view: ContentView | null = null, band = fa
     if (p) h.store.setState({ phone: { ...p, face: { ...p.face, send_ways: ways } } });
     h.store.setState({ content: { ...h.store.getState().content, available: true, view, open: true } });
   });
-  renderIn(h, <InstallPanel band={band} />);
+  renderIn(
+    h,
+    <TooltipProvider>
+      <InstallPanel band={band} />
+    </TooltipProvider>,
+  );
   return { h, queue };
 }
 
@@ -223,7 +229,7 @@ describe("on a phone's window", () => {
   /** The open file's number: its row has a state's box, the others are a button each. */
   const open = () => [...document.querySelectorAll("li[data-says]")].map((li) => li.getAttribute("data-item"));
 
-  it("is as tall for every state of a file, for four files and for none, so the phone keeps its size", async () => {
+  it("is as tall for every state of a file, for four files, for none and for the phone's own, so the phone keeps its size", async () => {
     const heights = new Set<string>();
     const stages: ItemView["stage"][] = [
       { stage: "checked" },
@@ -232,13 +238,25 @@ describe("on a phone's window", () => {
       INBOX,
       { stage: "refused", by: "phone", why: "no_room", words: "", left: true },
     ];
+    const sent: ReceivedFile = {
+      id: "received/1",
+      name: "a.vcf",
+      kind: "vcard",
+      kind_by: "magic",
+      size: 75,
+      stage: { stage: "here" },
+    };
     const queues = [
       ...stages.map((stage) => [file(1, "a.jar", stage)]),
       stages.map((s, k) => file(k, `${k}.jar`, s)),
       [],
     ];
-    for (const items of queues) {
-      await panel(ONE, { phone: "Demo Phone", items }, true);
+    for (const [items, files] of queues.flatMap((q) => [[q, null] as const, [q, []] as const, [q, [sent]] as const])) {
+      const { h } = await panel(ONE, { phone: "Demo Phone", items }, true);
+      act(() => {
+        const came = files === null ? null : { pc: "ngfxe PC", files: [...files] };
+        h.store.setState({ content: { ...h.store.getState().content, came } });
+      });
       const card = screen.getByRole("complementary");
       heights.add(card.style.height);
       cleanup();

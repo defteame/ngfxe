@@ -28,6 +28,7 @@
 //   log-burst  a burst of 500 log lines a tick for 10 s (`?core=demo&logs=N`): no exception, the demo's ticks at ≥ 50 %
 //            of their rate, the log's tail the latest lines; first, the desktop's stage and status bar (one line, its
 //            network item opening Status and its speed item Actions, the phone's box unchanged)
+//   card-still  the phone's box while files go to it and come from it (`./card-still.mjs`)
 //   quiet-logs, touch-app  (`./logs.mjs`, `./touch.mjs`)
 // On the mock core (`?core=mock`; no die):
 //   ui       Home, a model's page, a phone made and started; keys typed (NumpadMultiply is `*`), Alt+Shift+P pauses,
@@ -217,6 +218,7 @@ import { quietLogs } from "./logs.mjs";
 import { touchApp } from "./touch.mjs";
 import { touchKeys, twoFingers } from "./fingers.mjs";
 import { phoneSizeControl } from "./size-control.mjs";
+import { cardStill } from "./card-still.mjs";
 import { stageScenes } from "./stage-layers.mjs";
 import { diagScenes } from "./diag.mjs";
 import { photoHeldScenes } from "./photo-held.mjs";
@@ -5647,6 +5649,7 @@ const all = {
   ui: test_ui,
   "phone-size": test_phone_size,
   "phone-size-control": () => phoneSizeControl({ page, sized, sizedWhen, tap }),
+  "card-still": () => cardStill({ page, url }),
   "stage-layers": stage.test_stage_layers,
   diag: diag.test_diag,
   "photo-held": photoHeld.test_photo_held,

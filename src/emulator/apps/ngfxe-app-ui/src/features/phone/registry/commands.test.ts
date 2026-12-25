@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
-import type { Face } from "../../../core/types";
+import type { Face, ReceivedView } from "../../../core/types";
 import { type Harness, runningStore, started } from "../../../test/harness";
 import { COMMANDS, itemsFor, PLACEMENTS, titleOf, type Ctx, type Placement, type Registration } from "./commands";
 import { sectionsShown } from "./sections";
@@ -63,6 +63,21 @@ describe("the commands' registry", () => {
       expect(four[2]?.keywords).toContain("export everything");
       expect(four[3]?.keywords).toContain("phone files");
     }
+  });
+
+  it("names the card's entry for both ways where the phone can send to the PC", async () => {
+    const s = await phone();
+    const words = (came: ReceivedView | null) => {
+      s.store.setState({ content: { ...s.store.getState().content, available: true, came } });
+      return (["menubar", "palette"] as const).map(
+        (p) =>
+          itemsFor(p, ctx(s))
+            .flatMap((g) => g.items)
+            .find((i) => i.id === "queue")?.words,
+      );
+    };
+    expect(words(null)).toEqual(["Install queue", "Install queue"]);
+    expect(words({ pc: "ngfxe PC", files: [] })).toEqual(["Send and receive files", "Send and receive files"]);
   });
 
   it("feeds each placement it names from one registration: the same words, the same action", async () => {

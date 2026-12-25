@@ -40,6 +40,7 @@ import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { StatusDot } from "@ngfxe/ui-kit/components/status";
 import type { Face, PhoneStatus, WindowCommand } from "../../../core/types";
 import { ADD_FILES, CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
+import { queueWords } from "../../../model/content/came";
 import { MemoryCardIcon } from "../../../shared/picture/cardIcon";
 import { SEND as SEND_SETTINGS, settingsOffered } from "../../../model/options/internet";
 import { contentNotYet } from "../../../model/library/models";
@@ -195,6 +196,8 @@ function panelKeys(phone: PhoneSession): { connectors: PanelKey[]; others: Panel
 export function ActionsTab({ phone }: { phone: PhoneSession }) {
   const store = useAppStore();
   const installs = useApp(runningInstalls);
+  // what the phone sent, where it can send to the PC: the queue's entry is for both ways then
+  const came = useApp((s) => s.content.came);
   const exports = useCan("export");
   // the running phone's row, where its model has a slot for a memory card
   const cardKey = useApp((s) => (s.phone?.face.card_slot === true ? s.phone.key : null));
@@ -341,7 +344,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
                     Install content…
                   </ActionButton>
                   <ActionButton icon={<ListIcon />} onClick={() => act().showContent(true)}>
-                    Install queue
+                    {queueWords(came)}
                   </ActionButton>
                 </Rows>
                 <p className="text-note text-muted-foreground" data-installable="">

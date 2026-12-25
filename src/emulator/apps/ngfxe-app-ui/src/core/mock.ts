@@ -193,6 +193,7 @@ import { exportDemoSvg, importDemoSvg } from "./mockSvg";
 import { leftOutWhy } from "./mockIntake";
 import { CARD_ROOMS, demoFiles, mbDown, mbUp, type CardDemo, type DemoCardHeld, type FilesDemo } from "./mockFiles";
 import { demoPersonal, type PersonalDemo } from "./mockPersonal";
+import { receivedFiles, type ReceivedDemo } from "./mockReceived";
 import { SEND_DEMO_WAYS, sendQueue, type SendDemo } from "./mockSend";
 import { browserPictures } from "./pictures";
 import { DEMO_LIGHTS, PLAIN_LIGHTS, envelope, type LightScript } from "./mockLights";
@@ -238,6 +239,7 @@ import type {
   PhoneOptions,
   PhoneState,
   PhoneStatus,
+  ReceivedView,
   RestartFrom,
   ShortcutInfo,
   Skin,
@@ -304,6 +306,8 @@ export interface MockOptions {
   /** A phone that takes files while it runs (`queue=<state>`, `./mockSend.ts`): a program goes to it as it starts, up to
    *  the state named. */
   send?: SendDemo;
+  /** A phone that sends files to the PC (`came=<state>`, `./mockReceived.ts`). */
+  came?: ReceivedDemo;
   /** The demo board's own lights and the script its grips play (`lights=ring|strobe|fade|steady`, `./mockLights.ts`).
    *  Without it the board has the display's and keypad's lights alone. */
   lights?: LightScript;
@@ -1416,6 +1420,8 @@ export type DemoCore = Core & {
   readonly mock: true;
   emitDownload(d: Download): void;
   emitMmsSent(m: MmsSent): void;
+  /** What the phone sent to the PC, as a core tells it. */
+  emitReceived(v: ReceivedView): void;
   /** The demo phone starts or stops using its camera or microphone (its status says so, as a machine's does). */
   useMedia(kind: "camera" | "mic", on: boolean): void;
   /** The words on the camera card the page gave last. */
@@ -1441,6 +1447,12 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       ? null
       : sendQueue(opts.send, opts.still === true, (view) => {
           ev.emit("content", view);
+        });
+  const came =
+    opts.came === undefined
+      ? null
+      : receivedFiles(opts.came, opts.still === true, (view) => {
+          ev.emit("received", view);
         });
   const rows: Row[] = [];
   /** The demo's slot (one for every demo phone, `card=…`): the card in it and the one taken out, their sizes, bytes. */
@@ -1473,7 +1485,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     const kept = entry.state.startsWith("kept");
     const own = baseFace !== null && opts.phoneFiles === "none" ? withoutFiles(baseFace) : baseFace;
     const card = own !== null && opts.cardOnly === true ? withCardOnly(own) : own;
-    const f = card !== null && opts.send !== undefined ? { ...card, send_ways: SEND_DEMO_WAYS } : card;
+    const both = opts.send !== undefined || opts.came !== undefined;
+    const f = card !== null && both ? { ...card, send_ways: SEND_DEMO_WAYS } : card;
     rows.push({ entry, panel: panelOf(entry, f, why, kept), options: defaults(), ...extra });
   };
   const entry = (
@@ -2346,6 +2359,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   const core: DemoCore = {
     mock: true,
     emitDownload: download,
+    emitReceived(v) {
+      ev.emit("received", v);
+    },
     useMedia(kind, on) {
       if (!phone) return;
       if (kind === "camera") phone.status.camera_in_use = on;
@@ -2678,6 +2694,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           // a card waiting in the install queue, where asked
           if (opts.queueCard === true) ev.emit("content", { phone: "Demo Phone", items: [DEMO_CARD] });
           sends?.start();
+          came?.start();
           // the sounds it kept before, offered as an LLE phone's are: none where it keeps none (a browser's host let
           // them go as it opened, unasked)
           if (dsp === "lle" && (options.keep_sounds ?? KEEP_SOUNDS_WEB))
@@ -3711,8 +3728,18 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     closeFiles: (key) => {
       ownFiles.close(key);
     },
-    fileBytes: (key, id) => ownFiles.bytes(key, id),
-    saveFiles: (key, ids, personal) => ownFiles.save(key, ids, personal),
+    fileBytes: (key, id) => (came?.owns(id) === true ? came.bytes(id) : ownFiles.bytes(key, id)),
+    saveFiles: async (key, ids, personal) =>
+      came !== null && ids.some((id) => came.owns(id))
+        ? ownFiles.write(key, await came.files(ids))
+        : ownFiles.save(key, ids, personal),
+    ...(came === null
+      ? {}
+      : {
+          clearReceived: (ids: readonly string[]) => {
+            came.clear(ids);
+          },
+        }),
     exportFiles: (key, what) => ownFiles.exportAll(key, what),
     readPersonal: (lists) => ownPersonal.read(lists),
     stopPersonal: () => {

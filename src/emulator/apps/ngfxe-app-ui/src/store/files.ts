@@ -302,9 +302,9 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     },
 
     async saveFiles(key, ids, personal) {
-      if (ids.length === 0 && personal === undefined) return;
+      if (ids.length === 0 && personal === undefined) return false;
       const save = core.saveFiles;
-      if (!save) return;
+      if (!save) return false;
       const { view, drives } = get().phoneFiles[key] ?? NONE;
       const asked = new Set(ids);
       const marks = [
@@ -316,13 +316,15 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       const done = await run(key, personal === undefined ? busy : { ...busy, personal: true }, () =>
         save(key, ids, personal),
       );
-      if (done === null) return;
+      if (done === null) return false;
       if (done.cancelled !== true || done.files > 0) say(done);
       const now = get().phoneFiles[key];
-      if (done.cancelled === true || !now) return;
+      if (done.cancelled === true) return false;
+      if (!now) return true;
       const left = new Set((done.left_out ?? []).map((l) => l.name));
       const whole = marks.filter((f) => !("name" in f && left.has(f.name ?? "")));
       patch(key, { saved: new Set([...now.saved, ...whole.map(fileMark)]) });
+      return true;
     },
 
     async exportFiles(key, what, lists = []) {

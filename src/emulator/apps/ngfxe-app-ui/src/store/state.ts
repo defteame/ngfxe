@@ -52,6 +52,7 @@ import type {
   PhoneState,
   PhoneStatus,
   QueueCmd,
+  ReceivedView,
   RestartFrom,
   ShortcutInfo,
   SkinDraftOpened,
@@ -510,6 +511,10 @@ export interface ContentState {
   view: ContentView | null;
   /** Files given to the queue that it doesn't show yet: the file's name, or how many. */
   reading: string | null;
+  /** The files the phone sent, and what it calls the PC; null while the PC doesn't listen to it. */
+  came: ReceivedView | null;
+  /** The ids of those a person saved. */
+  savedCame: ReadonlySet<string>;
   /** The panel is open. */
   open: boolean;
 }
@@ -528,6 +533,10 @@ export interface ContentSlice {
   /** Send by: the way the running phone's queue sends the files to come (null: each kind's own first), kept with the
    *  phone. */
   sendBy(via: Via | null): void;
+  /** Saves files the phone sent (`ids`), as its own files are saved. */
+  saveReceived(ids: readonly string[]): Promise<void>;
+  /** Lets files the phone sent go. */
+  clearReceived(ids: readonly string[]): void;
   /** Opens or closes the panel. */
   showContent(open: boolean): void;
   /** Forgets the queue: the phone it was for closed, or another opened (the core's PC is the new phone's). */
@@ -787,8 +796,9 @@ export interface FilesSlice {
   readDrives(key: string): Promise<void>;
   /** A file's bytes, for a thumbnail or a preview. */
   fileBytes(key: string, id: string): Promise<Blob>;
-  /** Saves files, multimedia messages and their parts (`ids`), and personal data beside them. */
-  saveFiles(key: string, ids: readonly string[], personal?: PersonalData): Promise<void>;
+  /** Saves files, multimedia messages and their parts (`ids`), and personal data beside them. Whether they were
+   *  written: not where the person cancelled it or it failed (said). */
+  saveFiles(key: string, ids: readonly string[], personal?: PersonalData): Promise<boolean>;
   /** *Export all content…*: the `lists` of the running phone's personal data read first, then all of it written. */
   exportFiles(key: string, what: FilesExport, lists?: readonly PersonalList[]): Promise<void>;
   cancelFiles(key: string): void;

@@ -68,6 +68,7 @@ import {
   WifiIcon,
   ZapIcon,
 } from "lucide-react";
+import { queueWords } from "../../../model/content/came";
 import { GUIDE_KEYWORDS, GUIDE_TITLE } from "../../../model/guide/quickGuide";
 import { PRIVACY_TITLE } from "../../../model/privacy/notice";
 import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
@@ -450,7 +451,7 @@ const PHONE: readonly PhoneRegistration[] = [
         install,
         {
           id: "queue",
-          words: "Install queue",
+          words: queueWords(ctx.s.content.came),
           icon: PackagePlusIcon,
           run: () => {
             ctx.s.showContent(true);

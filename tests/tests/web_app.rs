@@ -482,6 +482,25 @@ fn try_other_emulators_opens_a_dialog_of_their_links() {
     }
 }
 
+/// The card beside the phone at a phone's width (`card-still.mjs`): the emulated phone keeps its place and size in every
+/// state of the files that go to it and come from it, since the person presses its keys meanwhile. On the demo core.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn the_phone_keeps_its_size_while_files_go_either_way() {
+    let test = "web_app::the_phone_keeps_its_size_while_files_go_either_way";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for r in e2e(&node, &serve(&dist), &[], &["card-still"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+}
+
 /// An old configuration link's redirect (`/c/…` to `?notice=link-retired`) shows a dismissible notice on Home that the
 /// link no longer works.
 #[test]

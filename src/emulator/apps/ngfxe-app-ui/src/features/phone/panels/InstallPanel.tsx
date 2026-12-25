@@ -6,8 +6,8 @@
 // (`../stage/StageArea.tsx` lays the phone out in the room it leaves): the person presses the phone's keys meanwhile, so
 // the file that waits for them stands first, their step set apart.
 //
-// On an upright phone's window (`band`) the card is as tall in every state, empty or with any number of files, so the
-// phone above it keeps one size while the card is open: one file is open, the others a line each.
+// On an upright phone's window (`band`) the card is as tall in every state, empty or with any number of files either
+// way, so the phone above it keeps one size while the card is open: one file is open, the others a line each.
 
 import {
   BanIcon,
@@ -31,8 +31,11 @@ import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import type { ItemView, QueueCmd, Via } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { brief, inTurn, isApp, percent, says, type Says } from "../../../model/content/says";
+import { FROM_THE_PHONE, howItComes, queueWords } from "../../../model/content/came";
 import { cancellable, EACH_OWN, ended, otherWayWords, sendVia, VIA_WORDS } from "../../../store/content";
 import { useApp, useAppStore } from "../../../store/context";
+import { Received } from "./Received";
+import { SaveAllCame } from "./SaveAllCame";
 
 /** Each tone's colour of the line that says where the item stands. */
 const TONES = {
@@ -261,19 +264,27 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
   const open = byHand ?? items.find((i) => i.id === turn);
   // the person's turn stands first, and the list goes back to its top for it
   const theirs = open !== undefined && says(open).tone === "step" ? open.id : null;
+  const came = content.came?.files.length ?? 0;
   const first = band ? open : items.find((i) => i.id === theirs);
   const ordered = first ? [first, ...items.filter((i) => i !== first)] : items;
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (theirs !== null && list.current) list.current.scrollTop = 0;
   }, [theirs]);
+  // so does what the phone sends, unless the person is at a step
+  useEffect(() => {
+    if (came > 0 && list.current) list.current.scrollTop = 0;
+  }, [came]);
   if (!content.open) return null;
   const act = store.getState;
   // Send by: the ways the phone takes content by, chosen before anything is sent, kept with the phone
   const ways = phone?.face.send_ways ?? [];
   const chosen = phone ? sendVia(phone.options.send_by, ways) : null;
   const before = ways.find((w) => w.via === chosen)?.before ?? [];
-  const only = band && items.length === 1;
+  // nothing but files from the phone: the card is theirs
+  const fromPhone = items.length === 0 && came > 0;
+  const title = fromPhone ? FROM_THE_PHONE : queueWords(content.came);
+  const only = band && items.length === 1 && came === 0;
   return (
     <aside
       className={cn(
@@ -282,24 +293,34 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
         !band && "max-h-[min(100%,560px)]",
       )}
       style={band ? { height: `${String(BAND_HEIGHT[ways.length > 1 ? "ways" : "plain"])}px` } : undefined}
-      aria-label="Install queue"
+      aria-label={title}
       data-install-panel=""
       data-toast-clear=""
     >
       <header className="flex shrink-0 items-center gap-2">
-        <h2 className="font-heading text-section-title font-semibold">Install queue</h2>
-        <span className="mr-auto text-note text-muted-foreground tabular-nums">
-          {items.length > 1 ? `${String(items.length)} files` : null}
+        <h2 className="font-heading text-section-title font-semibold">{title}</h2>
+        <span className="mr-auto text-note whitespace-nowrap text-muted-foreground tabular-nums">
+          {fromPhone
+            ? came > 1
+              ? `${String(came)} files`
+              : null
+            : items.length > 1
+              ? `${String(items.length)} files`
+              : null}
         </span>
-        <Button
-          variant="outline"
-          size="xs"
-          onClick={() => {
-            act().pick("content");
-          }}
-        >
-          <FileUpIcon /> Add files…
-        </Button>
+        {fromPhone ? (
+          <SaveAllCame />
+        ) : (
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={() => {
+              act().pick("content");
+            }}
+          >
+            <FileUpIcon /> Add files…
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon-xs"
@@ -312,7 +333,7 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
           <XIcon />
         </Button>
       </header>
-      {ways.length > 1 ? (
+      {ways.length > 1 && !fromPhone ? (
         <div className="flex shrink-0 flex-col gap-1.5" data-send-by="">
           <Label size="note" htmlFor={id}>
             Send by
@@ -341,21 +362,34 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
           ) : null}
         </div>
       ) : null}
-      {items.length === 0 ? (
-        content.reading === null ? (
-          <Empty variant="row">Drop files on the phone, or add them here.</Empty>
-        ) : (
-          <span className="flex items-center gap-2 text-body" role="status" data-reading="">
-            <Spinner size="body" className="shrink-0" />
-            <span className="min-w-0 truncate">Reading {content.reading}…</span>
-          </span>
-        )
+      {fromPhone ? (
+        <div ref={list} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-install-list="">
+          <Received headed />
+        </div>
+      ) : items.length === 0 ? (
+        <>
+          {content.reading === null ? (
+            <Empty variant="row">Drop files on the phone, or add them here.</Empty>
+          ) : (
+            <span className="flex items-center gap-2 text-body" role="status" data-reading="">
+              <Spinner size="body" className="shrink-0" />
+              <span className="min-w-0 truncate">Reading {content.reading}…</span>
+            </span>
+          )}
+          {content.came === null ? null : (
+            <span className="text-note text-muted-foreground" data-how-it-comes="">
+              {howItComes(content.came.pc)}
+            </span>
+          )}
+        </>
       ) : (
         <div
           ref={list}
           className="flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto"
           data-install-list=""
         >
+          {/* what came stands over the queue, but not over the person's turn */}
+          {theirs === null ? <Received headed={false} /> : null}
           <List asChild className={only ? "flex-1" : "shrink-0"}>
             <ol>
               {ordered.map((i) =>
@@ -400,6 +434,7 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
               </Button>
             </div>
           ) : null}
+          {theirs === null ? null : <Received headed={false} />}
         </div>
       )}
     </aside>

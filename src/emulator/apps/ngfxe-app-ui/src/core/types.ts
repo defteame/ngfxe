@@ -31,6 +31,7 @@ import type {
   ProbeFiles,
   ProbeRequest,
   ProbeResult,
+  ReceivedView,
   RelayHealth,
   SkinRect,
   StorageUse,
@@ -125,6 +126,8 @@ export type {
   ContentView,
   ImageTransfer,
   ItemView,
+  ReceivedFile,
+  ReceivedView,
   Face,
   ImportFor,
   InternetView,
@@ -406,6 +409,9 @@ export interface CoreEvents {
   image: { id: string; transfer: ImageTransfer };
   /** The install queue changed: each item's route, where it stands, the phone's words. */
   content: ContentView;
+  /** What the running phone sent to the PC changed: a file comes, is here, broke off or was cleared; first sent, empty,
+   *  once the PC listens to the phone. */
+  received: ReceivedView;
   /** Files dragged over the host's window (the desktop's shell, whose own drop handling hides the page's drag events):
    *  what their drop would do, or null once they left or were dropped. */
   drag: DragGuess | null;
@@ -636,6 +642,9 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   fetchImage?: (id: string, replace: boolean) => Promise<string>;
   /** `NgfxeCore.install` of the page's files, into a folder of the phone's Gallery where one is named; the demo has none. */
   install?: (files: File[], folder?: PhoneFolder) => void;
+  /** `NgfxeCore.clearReceived`: files the phone sent, no longer kept. They are read and saved as the running phone's own
+   *  (`fileBytes`, `saveFiles`), by their ids. */
+  clearReceived?: (ids: readonly string[]) => void;
   /** The host's cameras and microphones (`host_capture`). */
   devices?: () => Promise<HostDevices>;
   /** A phone's snapshots, newest first (`""`: the running phone's): also a `snapshots` event. */

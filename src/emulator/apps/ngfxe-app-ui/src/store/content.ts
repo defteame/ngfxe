@@ -242,8 +242,21 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
   core.on("notice", (n) => {
     if (n.error && get().content.reading !== null) patch({ reading: null });
   });
+  // what the phone sent: a file that begins to come opens the panel
+  core.on("received", (came) => {
+    const before = get().content.came?.files ?? [];
+    patch({ came });
+    if (came.files.some((f) => !before.some((b) => b.id === f.id))) show();
+  });
   return {
-    content: { available: core.install !== undefined, view: null, reading: null, open: false },
+    content: {
+      available: core.install !== undefined,
+      view: null,
+      reading: null,
+      came: null,
+      savedCame: new Set(),
+      open: false,
+    },
 
     installFiles(files, folder) {
       if (files.length === 0) return;
@@ -333,8 +346,16 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
       else patch({ open });
     },
 
+    async saveReceived(ids) {
+      if (await get().saveFiles("", ids)) patch({ savedCame: new Set([...get().content.savedCame, ...ids]) });
+    },
+
+    clearReceived(ids) {
+      core.clearReceived?.(ids);
+    },
+
     forgetContent() {
-      patch({ view: null, reading: null, open: false });
+      patch({ view: null, reading: null, came: null, savedCame: new Set(), open: false });
     },
   };
 }

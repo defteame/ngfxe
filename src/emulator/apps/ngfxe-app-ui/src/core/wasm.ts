@@ -299,6 +299,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         return ng.on("content", (e) => {
           emit(untag(e));
         });
+      case "received":
+        return ng.on("received", (e) => {
+          emit(untag(e));
+        });
       case "drag":
         return ng.on("drag", (e) => {
           emit(e.guess);
@@ -719,6 +723,9 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     exportFiles: (key, what) => ng.exportFiles(key, what),
     cancelFiles: (key) => {
       ng.cancelFiles(key);
+    },
+    clearReceived: (ids) => {
+      ng.clearReceived(ids);
     },
     readPersonal: (lists) => ng.readPersonal(lists),
     stopPersonal: () => {
