@@ -71,7 +71,7 @@ impl Ask {
                 .filter("Zip archives", &["zip"])
                 .any(),
             PickFor::Camera => Ask::new("Camera input: a picture file", Pick::File)
-                .filter("Pictures", &["png", "bmp", "ppm"])
+                .filter("Pictures", &["png", "jpg", "jpeg", "bmp", "ppm"])
                 .any(),
             PickFor::Mic => Ask::new("Microphone input: a WAV file", Pick::File)
                 .filter("Mono 16-bit PCM WAV", &["wav"])

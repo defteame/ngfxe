@@ -293,8 +293,8 @@ pub struct SessionArgs {
     /// UEM ADC readings over the board's defaults: CH=VAL,...
     #[arg(long, value_name = "CH=VAL,...", help_heading = "The user and the world")]
     pub adc: Option<String>,
-    /// What the camera sees: pattern, none, live (the host's camera, frames pushed by a frontend), or a PNG/BMP/PPM
-    /// file
+    /// What the camera sees: pattern, none, live (the host's camera, frames pushed by a frontend), or a
+    /// PNG/JPEG/BMP/PPM file
     #[arg(long, value_name = "SPEC", help_heading = "The user and the world")]
     pub camera: Option<String>,
     /// What the microphone hears: a mono 16-bit PCM WAV, live (the host's microphone, pushed by a frontend), or none

@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A picture from a host file, as a camera scene: what `--camera FILE` puts in front of the emulated camera. Three
+//! A picture from a host file, as a camera scene: what `--camera FILE` puts in front of the emulated camera. Four
 //! formats, decoded here:
 //!
 //! - **PNG**: 8- and 16-bit greyscale, grey + alpha, RGB, RGBA, and 1/2/4/8-bit palette; not interlaced. The zlib
 //!   stream is inflated by `miniz_oxide` (the workspace's inflater) into exactly the rows' bytes, its header and
 //!   Adler-32 checked; a stream zlib refuses (a Huffman code incomplete past a lone one-bit symbol, among the rest) is
 //!   refused.
+//! - **JPEG**: baseline and progressive, in grey or colour, by `zune-jpeg` without its SIMD features (the same pixels
+//!   everywhere), then turned upright by the orientation its EXIF note gives.
 //! - **BMP**: uncompressed 24- and 32-bit, bottom-up or top-down.
 //! - **PPM**: binary `P6`, maxval 1..65535.
 //!
 //! Alpha is dropped; a 16-bit channel keeps its high byte. The decoder refuses what it does not read (a truncated
-//! file, an interlaced PNG, a bad checksum in the zlib stream) with its reason, never a half picture. The camera model
+//! file, an interlaced PNG, a bad checksum in the zlib stream) with its reason, never a half picture; its size limits
+//! are checked before the pixels are decoded. The camera model
 //! shows the picture (centred, cut to the sensor's aspect, area-averaged: `ngfxe-part-camera`'s `ImageScene`).
 
 use miniz_oxide::inflate::TINFLStatus;
@@ -25,6 +28,9 @@ use crate::files::{ReadError, Store};
 
 /// The largest side accepted: far more than any sensor needs, small enough that `w × h × 4` cannot overflow.
 pub const MAX_SIDE: u32 = 16_384;
+
+/// The most pixels of a JPEG: a photo of 64 megapixels. Decoding takes up to nine bytes a pixel, 600 MB there.
+pub const MAX_JPEG_PIXELS: u64 = 64 << 20;
 
 /// The largest file [`load`] reads (256 MiB).
 pub const MAX_FILE: u64 = 256 * 1024 * 1024;
@@ -271,6 +277,102 @@ fn png_decode(d: &[u8]) -> Result<Image, ImageError> {
 }
 
 // ============================================================================================================
+// JPEG: zune-jpeg's
+// ============================================================================================================
+
+#[allow(
+    clippy::large_stack_frames,
+    reason = "zune-jpeg's decoder is a 29 KB value, made once a picture (a host's stacks are MiBs)"
+)]
+fn jpeg_decode(d: &[u8]) -> Result<Image, ImageError> {
+    use zune_core::bytestream::ZCursor;
+    use zune_core::colorspace::ColorSpace;
+    use zune_core::options::DecoderOptions;
+
+    let unread = || ImageError {
+        kind: ImageErrorKind::Format,
+        why: "a damaged JPEG, or a kind that is not read".to_owned(),
+    };
+    // strict: a file cut short is refused, where the decoder would fill the rest with grey
+    let options = DecoderOptions::default()
+        .jpeg_set_out_colorspace(ColorSpace::RGB)
+        .set_strict_mode(true)
+        .set_max_width(MAX_SIDE as usize)
+        .set_max_height(MAX_SIDE as usize);
+    let mut j = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(d), options);
+    j.decode_headers().map_err(|_| unread())?;
+    let info = j.info().ok_or_else(unread)?;
+    let (w, h) = (u32::from(info.width), u32::from(info.height));
+    if u64::from(w) * u64::from(h) > MAX_JPEG_PIXELS {
+        return fail(ImageErrorKind::Format, format!("unsupported size {w}x{h}"));
+    }
+    let mut im = alloc_rgb(w, h)?;
+    if j.output_buffer_size() != Some(im.rgb.len()) {
+        return Err(unread());
+    }
+    j.decode_into(&mut im.rgb).map_err(|_| unread())?;
+    upright(im, j.exif().map_or(1, |e| orientation(e)))
+}
+
+/// The orientation (tag `0112`) in an EXIF note's first directory, 1 to 8 (Exif 2.3, 4.6.4); 1, upright, where it has
+/// none.
+fn orientation(exif: &[u8]) -> u16 {
+    let big = exif.starts_with(b"MM\0*");
+    if !big && !exif.starts_with(b"II*\0") {
+        return 1;
+    }
+    let two = |at: usize| {
+        let b = exif.get(at..at.checked_add(2)?)?;
+        Some(if big {
+            u16::from_be_bytes([b[0], b[1]])
+        } else {
+            u16::from_le_bytes([b[0], b[1]])
+        })
+    };
+    let first = if big { be_u32(exif, 4) } else { le_u32(exif, 4) };
+    let Some((at, entries)) = first.and_then(|at| Some((at as usize, two(at as usize)?))) else {
+        return 1;
+    };
+    // an entry: tag, type (3, a short), count, value
+    (0..usize::from(entries))
+        .map(|k| at + 2 + 12 * k)
+        .find(|&e| two(e) == Some(0x0112) && two(e + 2) == Some(3))
+        .and_then(|e| two(e + 8))
+        .filter(|o| (1..=8).contains(o))
+        .unwrap_or(1)
+}
+
+/// The picture as it is to be seen: `orientation` says which way its stored rows and columns run.
+fn upright(im: Image, orientation: u16) -> Result<Image, ImageError> {
+    if orientation <= 1 {
+        return Ok(im);
+    }
+    let (w, h) = (im.w as usize, im.h as usize);
+    // 5 to 8 stand on their side
+    let mut out = if orientation >= 5 {
+        alloc_rgb(im.h, im.w)?
+    } else {
+        alloc_rgb(im.w, im.h)?
+    };
+    let wide = out.w as usize;
+    for (k, px) in out.rgb.chunks_exact_mut(3).enumerate() {
+        let (x, y) = (k % wide, k / wide);
+        let (sx, sy) = match orientation {
+            2 => (w - 1 - x, y),
+            3 => (w - 1 - x, h - 1 - y),
+            4 => (x, h - 1 - y),
+            5 => (y, x),
+            6 => (y, h - 1 - x),
+            7 => (w - 1 - y, h - 1 - x),
+            _ => (w - 1 - y, x),
+        };
+        let at = (sy * w + sx) * 3;
+        px.copy_from_slice(&im.rgb[at..at + 3]);
+    }
+    Ok(out)
+}
+
+// ============================================================================================================
 // BMP and PPM
 // ============================================================================================================
 
@@ -381,7 +483,7 @@ fn ppm_decode(d: &[u8]) -> Result<Image, ImageError> {
     Ok(im)
 }
 
-/// A picture from a file's bytes: PNG, BMP or binary PPM by their first bytes.
+/// A picture from a file's bytes: PNG, JPEG, BMP or binary PPM by their first bytes.
 ///
 /// # Errors
 ///
@@ -391,13 +493,16 @@ pub fn decode(data: &[u8]) -> Result<Image, ImageError> {
     if data.len() >= 8 && data[..8] == PNG_SIG {
         return png_decode(data);
     }
+    if data.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return jpeg_decode(data);
+    }
     if data.len() >= 2 && &data[..2] == b"BM" {
         return bmp_decode(data);
     }
     if data.len() >= 2 && &data[..2] == b"P6" {
         return ppm_decode(data);
     }
-    fail(ImageErrorKind::Format, "not a PNG, BMP or binary PPM")
+    fail(ImageErrorKind::Format, "not a PNG, JPEG, BMP or binary PPM")
 }
 
 /// A picture from a file: `cannot open`, `empty or too large` (nothing, or more than 256 MiB), `short read`, or the
@@ -511,8 +616,176 @@ mod tests {
         let e = decode(b"GIF89a").unwrap_err();
         assert_eq!(
             (e.kind, e.why.as_str()),
-            (ImageErrorKind::Format, "not a PNG, BMP or binary PPM")
+            (ImageErrorKind::Format, "not a PNG, JPEG, BMP or binary PPM")
         );
+    }
+
+    /// A 24 × 16 JPEG of six squares ([`SQUARES`]), its colour at full size (made with Pillow; synthetic).
+    const JPEG_PLAIN: [u8; 310] = [
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01,
+        0x00, 0x00, 0xFF, 0xDB, 0x00, 0x43, 0x00, 0x03, 0x02, 0x02, 0x03, 0x02, 0x02, 0x03, 0x03, 0x03, 0x03, 0x04,
+        0x03, 0x03, 0x04, 0x05, 0x08, 0x05, 0x05, 0x04, 0x04, 0x05, 0x0A, 0x07, 0x07, 0x06, 0x08, 0x0C, 0x0A, 0x0C,
+        0x0C, 0x0B, 0x0A, 0x0B, 0x0B, 0x0D, 0x0E, 0x12, 0x10, 0x0D, 0x0E, 0x11, 0x0E, 0x0B, 0x0B, 0x10, 0x16, 0x10,
+        0x11, 0x13, 0x14, 0x15, 0x15, 0x15, 0x0C, 0x0F, 0x17, 0x18, 0x16, 0x14, 0x18, 0x12, 0x14, 0x15, 0x14, 0xFF,
+        0xDB, 0x00, 0x43, 0x01, 0x03, 0x04, 0x04, 0x05, 0x04, 0x05, 0x09, 0x05, 0x05, 0x09, 0x14, 0x0D, 0x0B, 0x0D,
+        0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14,
+        0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14,
+        0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0xFF, 0xC0, 0x00, 0x11,
+        0x08, 0x00, 0x10, 0x00, 0x18, 0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xFF, 0xC4, 0x00,
+        0x16, 0x00, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x09, 0x07, 0x08, 0xFF, 0xC4, 0x00, 0x14, 0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xC4, 0x00, 0x18, 0x01, 0x00, 0x03, 0x01, 0x01, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x09, 0x08, 0x05, 0xFF, 0xC4, 0x00,
+        0x14, 0x11, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0xFF, 0xDA, 0x00, 0x0C, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x11, 0x00, 0x3F, 0x00, 0x8A, 0x16, 0xED,
+        0xAA, 0xB0, 0x38, 0xE9, 0x14, 0xCF, 0x4A, 0x5A, 0x79, 0x94, 0x84, 0x47, 0x3B, 0x42, 0x13, 0x75, 0x97, 0xE7,
+        0xE8, 0x07, 0xFF, 0xD9,
+    ];
+    /// The same picture, progressive.
+    const JPEG_PROGRESSIVE: [u8; 543] = [
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01,
+        0x00, 0x00, 0xFF, 0xDB, 0x00, 0x43, 0x00, 0x03, 0x02, 0x02, 0x03, 0x02, 0x02, 0x03, 0x03, 0x03, 0x03, 0x04,
+        0x03, 0x03, 0x04, 0x05, 0x08, 0x05, 0x05, 0x04, 0x04, 0x05, 0x0A, 0x07, 0x07, 0x06, 0x08, 0x0C, 0x0A, 0x0C,
+        0x0C, 0x0B, 0x0A, 0x0B, 0x0B, 0x0D, 0x0E, 0x12, 0x10, 0x0D, 0x0E, 0x11, 0x0E, 0x0B, 0x0B, 0x10, 0x16, 0x10,
+        0x11, 0x13, 0x14, 0x15, 0x15, 0x15, 0x0C, 0x0F, 0x17, 0x18, 0x16, 0x14, 0x18, 0x12, 0x14, 0x15, 0x14, 0xFF,
+        0xDB, 0x00, 0x43, 0x01, 0x03, 0x04, 0x04, 0x05, 0x04, 0x05, 0x09, 0x05, 0x05, 0x09, 0x14, 0x0D, 0x0B, 0x0D,
+        0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14,
+        0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14,
+        0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0xFF, 0xC2, 0x00, 0x11,
+        0x08, 0x00, 0x10, 0x00, 0x18, 0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xFF, 0xC4, 0x00,
+        0x16, 0x00, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x08, 0x06, 0x07, 0xFF, 0xC4, 0x00, 0x18, 0x01, 0x00, 0x03, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x08, 0x07, 0x04, 0xFF, 0xDA, 0x00, 0x0C, 0x03, 0x01, 0x00,
+        0x02, 0x10, 0x03, 0x10, 0x00, 0x00, 0x01, 0x89, 0x5B, 0xDA, 0xAC, 0x38, 0xE4, 0x5C, 0xF6, 0x96, 0x79, 0x52,
+        0x44, 0x6E, 0xE2, 0x0D, 0xD9, 0x7D, 0xFA, 0x1F, 0xFF, 0xC4, 0x00, 0x14, 0x10, 0x01, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01,
+        0x00, 0x01, 0x05, 0x02, 0x5F, 0xFF, 0xC4, 0x00, 0x14, 0x11, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x03, 0x01, 0x01, 0x3F,
+        0x01, 0x5F, 0xFF, 0xC4, 0x00, 0x14, 0x11, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x02, 0x01, 0x01, 0x3F, 0x01, 0x5F, 0xFF,
+        0xC4, 0x00, 0x14, 0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x20, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x06, 0x3F, 0x02, 0x5F, 0xFF, 0xC4, 0x00, 0x14,
+        0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20,
+        0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x01, 0x3F, 0x21, 0x5F, 0xFF, 0xDA, 0x00, 0x0C, 0x03, 0x01, 0x00,
+        0x02, 0x00, 0x03, 0x00, 0x00, 0x00, 0x10, 0xB1, 0xA9, 0x3F, 0xFF, 0xC4, 0x00, 0x14, 0x11, 0x01, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0xFF, 0xDA, 0x00, 0x08,
+        0x01, 0x03, 0x01, 0x01, 0x3F, 0x10, 0x5F, 0xFF, 0xC4, 0x00, 0x14, 0x11, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x02, 0x01,
+        0x01, 0x3F, 0x10, 0x5F, 0xFF, 0xC4, 0x00, 0x14, 0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x01, 0x3F, 0x10,
+        0x5F, 0xFF, 0xD9,
+    ];
+
+    /// Their colours, row by row.
+    const SQUARES: [[u8; 3]; 6] = [
+        [200, 40, 40],
+        [40, 180, 60],
+        [50, 60, 210],
+        [230, 210, 40],
+        [30, 30, 30],
+        [220, 220, 220],
+    ];
+
+    /// `im` is `columns` squares wide and shows `squares`, by their number in [`SQUARES`], row by row.
+    fn shows(im: &Image, columns: usize, squares: [usize; 6]) {
+        assert_eq!((im.w as usize, im.h as usize), (8 * columns, 8 * (6 / columns)));
+        for (k, px) in im.rgb.chunks_exact(3).enumerate() {
+            let (x, y) = (k % (8 * columns), k / (8 * columns));
+            let want = SQUARES[squares[y / 8 * columns + x / 8]];
+            assert!(
+                px.iter().zip(want).all(|(p, w)| p.abs_diff(w) <= 2),
+                "{x},{y}: {px:?}, not {want:?}"
+            );
+        }
+    }
+
+    /// `jpeg` with an EXIF note of `orientation` after its first marker, in either byte order.
+    fn noted(jpeg: &[u8], orientation: u16, big: bool) -> Vec<u8> {
+        let two = |v: u16| if big { v.to_be_bytes() } else { v.to_le_bytes() };
+        let four = |v: u32| if big { v.to_be_bytes() } else { v.to_le_bytes() };
+        let mut e = b"Exif\0\0".to_vec();
+        e.extend_from_slice(if big { b"MM\0*" } else { b"II*\0" });
+        e.extend_from_slice(&four(8));
+        e.extend_from_slice(&two(2));
+        // the picture's width, then its orientation: tag, type, count, value
+        for (tag, v) in [(0x0100, 24), (0x0112, orientation)] {
+            e.extend_from_slice(&two(tag));
+            e.extend_from_slice(&two(3));
+            e.extend_from_slice(&four(1));
+            e.extend_from_slice(&two(v));
+            e.extend_from_slice(&two(0));
+        }
+        e.extend_from_slice(&four(0));
+        let mut out = jpeg[..2].to_vec();
+        out.extend_from_slice(&[0xFF, 0xE1]);
+        out.extend_from_slice(&(e.len() as u16 + 2).to_be_bytes());
+        out.extend_from_slice(&e);
+        out.extend_from_slice(&jpeg[2..]);
+        out
+    }
+
+    #[test]
+    fn a_jpeg_is_read_baseline_or_progressive() {
+        for jpeg in [&JPEG_PLAIN[..], &JPEG_PROGRESSIVE] {
+            shows(&decode(jpeg).unwrap(), 3, [0, 1, 2, 3, 4, 5]);
+        }
+    }
+
+    /// A photo taken with the phone turned is stored as the sensor saw it, and its note says how to turn it.
+    #[test]
+    fn a_jpeg_is_turned_as_its_note_says() {
+        for (orientation, columns, squares) in [
+            (0, 3, [0, 1, 2, 3, 4, 5]),
+            (1, 3, [0, 1, 2, 3, 4, 5]),
+            (2, 3, [2, 1, 0, 5, 4, 3]),
+            (3, 3, [5, 4, 3, 2, 1, 0]),
+            (4, 3, [3, 4, 5, 0, 1, 2]),
+            (5, 2, [0, 3, 1, 4, 2, 5]),
+            (6, 2, [3, 0, 4, 1, 5, 2]),
+            (7, 2, [5, 2, 4, 1, 3, 0]),
+            (8, 2, [2, 5, 1, 4, 0, 3]),
+            (9, 3, [0, 1, 2, 3, 4, 5]),
+        ] {
+            for big in [false, true] {
+                shows(
+                    &decode(&noted(&JPEG_PLAIN, orientation, big)).unwrap(),
+                    columns,
+                    squares,
+                );
+            }
+        }
+        // a note cut short anywhere leaves the picture as it is stored
+        let note = &noted(&JPEG_PLAIN, 6, true)[12..];
+        assert_eq!(orientation(note), 6);
+        for n in 0..32 {
+            assert_eq!(orientation(&note[..n]), 1, "{n} bytes");
+        }
+    }
+
+    #[test]
+    fn a_damaged_or_enormous_jpeg_is_refused() {
+        // cut anywhere: a refusal, never a half picture
+        for jpeg in [&JPEG_PLAIN[..], &JPEG_PROGRESSIVE] {
+            for n in 0..jpeg.len() - 8 {
+                assert!(decode(&jpeg[..n]).is_err(), "{n} of {} bytes", jpeg.len());
+            }
+            // any byte wrong: a picture or a refusal, never a panic
+            for at in 0..jpeg.len() {
+                for v in [0x00, 0x7F, 0xFF] {
+                    let mut bad = jpeg.to_vec();
+                    bad[at] = v;
+                    let _ = decode(&bad);
+                }
+            }
+        }
+        // the frame's height and width in its header: refused by them, before the pixels are made
+        let sof = JPEG_PLAIN.windows(2).position(|m| m == [0xFF, 0xC0]).unwrap();
+        for (w, h) in [(0xFFFFu16, 0xFFFFu16), (16_385, 1), (16_384, 16_384), (8192, 8193)] {
+            let mut huge = JPEG_PLAIN;
+            huge[sof + 5..sof + 7].copy_from_slice(&h.to_be_bytes());
+            huge[sof + 7..sof + 9].copy_from_slice(&w.to_be_bytes());
+            assert_eq!(decode(&huge).unwrap_err().kind, ImageErrorKind::Format, "{w}x{h}");
+        }
     }
 
     /// The rows of a 1×2 RGB picture: filter 0 then 1 2 3, filter 0 then 4 5 6.

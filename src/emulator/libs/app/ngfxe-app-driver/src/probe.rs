@@ -149,7 +149,7 @@ pub fn options_of(req: &ProbeRequest) -> SessionOptions {
 }
 
 impl Probe {
-    /// A probe of `image` as `req` asks, from `snapshot` when given, with `scene`'s bytes (a PNG, BMP or PPM) in
+    /// A probe of `image` as `req` asks, from `snapshot` when given, with `scene`'s bytes (a PNG, JPEG, BMP or PPM) in
     /// front of the camera when `--camera` names a picture, the die's other `media` beside the image, each by its
     /// file's name ([`ProbeRequest::media`]), the translators' `store` where the request takes or keeps one, and the
     /// `line` the caller lends to a second worker, as it lends it to a phone.

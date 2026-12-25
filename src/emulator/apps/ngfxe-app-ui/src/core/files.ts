@@ -46,7 +46,7 @@ export const PICKERS: readonly {
     id: "ngfxe_camera",
     purpose: "camera",
     folder: false,
-    accept: ".png,.bmp,.ppm,image/png,image/bmp",
+    accept: ".png,.jpg,.jpeg,.bmp,.ppm,image/png,image/jpeg,image/bmp",
   },
   { what: "mic", id: "ngfxe_mic", purpose: "mic", folder: false, accept: ".wav,audio/wav" },
   { what: "snapshot", id: "ngfxe_snapshot", purpose: "snapshot", folder: false, accept: ".snap" },

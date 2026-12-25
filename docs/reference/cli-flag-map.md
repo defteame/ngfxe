@@ -55,7 +55,7 @@ out. A value takes `--flag value` or `--flag=value`; the image is the only posit
 | `--sim SPEC` | The SIM: mini, none or pin:NNNN |
 | `--battery PCT` | The board's pack as a Li-ion cell PCT % full |
 | `--adc CH=VAL,...` | UEM ADC readings over the board's defaults: CH=VAL,... |
-| `--camera SPEC` | What the camera sees: pattern, none, live (the host's camera, frames pushed by a frontend), or a PNG/BMP/PPM file |
+| `--camera SPEC` | What the camera sees: pattern, none, live (the host's camera, frames pushed by a frontend), or a PNG/JPEG/BMP/PPM file |
 | `--mic FILE.wav\|live\|none` | What the microphone hears: a mono 16-bit PCM WAV, live (the host's microphone, pushed by a frontend), or none (silence). Default: the built-in sample, the project's "Test phrase" (a phrase of plain tones), from the phone's first listening |
 | `--rtc FILE` | The RTC's backup cell, kept between runs |
 

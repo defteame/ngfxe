@@ -26,6 +26,8 @@ ngfxe-bytes = { workspace = true }
 ngfxe-digest = { workspace = true }
 # `--camera FILE`'s PNG data inflated; already in every program that decodes a picture
 miniz_oxide = { workspace = true }
+zune-core = { workspace = true }
+zune-jpeg = { workspace = true }
 
 # the `sounds` feature (the browser decodes its sounds in its own module)
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
