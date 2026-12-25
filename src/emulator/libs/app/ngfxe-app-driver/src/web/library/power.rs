@@ -49,9 +49,9 @@ pub(super) async fn replay_numbers(store: &Store, replays: &str) -> Vec<u64> {
 
 /// The die a snapshot restores onto (`ngfxe_app_shell::startdie`): among the folder's replays' start dies, newest
 /// first, then the image kept for the folder's snapshots, then the library's, the one whose hash the snapshot names,
-/// with its path and bytes; `None` when none matches (or the snapshot does not read). Of two that are the same die, the
-/// one with the snapshot's memory card beside it, or with none. A replay's copy is read only where the hash kept beside
-/// it is the snapshot's.
+/// with its path and its bytes as laid; `None` when none matches (or the snapshot does not read). Of two that are the
+/// same die, the one with the snapshot's memory card beside it, or with none. A replay's copy is read only where the
+/// hash kept beside it is the snapshot's.
 pub(super) async fn snapshot_start(
     store: &Store,
     dir: &PhoneDir,
@@ -75,7 +75,9 @@ pub(super) async fn snapshot_start(
     let mut first = None;
     for c in candidates {
         let read = if c == image {
-            store.read(&c).await.ok().flatten()
+            // a firmware file as a session lays it
+            let b = store.read(&c).await.ok().flatten();
+            b.map(|b| startdie::image_as(&c, b, die))
         } else if c == kept {
             read_kept(store, &c).await.ok().flatten()
         } else {
@@ -680,7 +682,8 @@ pub(in crate::web) async fn power_on(
         // session then says why it refuses)
         let named = snap_start.as_ref().map(|(p, _)| p.as_str());
         (start_from, whole) = plan::snapshot_from(named, last_start.as_deref(), &img_path, img.whole_die);
-        held = snap_start.map(|(_, bytes)| bytes);
+        // a firmware file is opened as the file it is, and the session lays it
+        held = snap_start.map(|(_, bytes)| bytes).filter(|_| whole);
         so.media.image = Some(plan::source(&start_from, whole));
         restore = Some(s.clone());
     }

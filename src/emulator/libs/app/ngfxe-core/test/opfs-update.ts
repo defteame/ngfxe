@@ -15,10 +15,12 @@
 // done.
 // `--case copied`: a phone with snapshots of its first session and of a later one duplicated: both start in the
 // duplicate, and in one made of that, once the phone they are of is gone.
+// `--case own`: a phone made from a person's own firmware file: a snapshot of its first session starts and exports
+// after a later session too.
 // `--case cut`: the page gone once the image was kept, before the new one's file was asked for, and while it was moved
 // over the old: after the next start the library has an image whole, and the snapshots start.
 //
-//   node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied
+//   node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own
 
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
@@ -31,9 +33,9 @@ import { installOpfs, opfsFiles } from "./opfs.ts";
 const wasm = opt("--wasm");
 const [first, second, oldId, newId] = [opt("--first"), opt("--second"), opt("--old"), opt("--new")];
 const which = opt("--case") ?? "";
-if (!wasm || !first || !second || !oldId || !newId || !["whole", "full", "cut", "copied"].includes(which)) {
+if (!wasm || !first || !second || !oldId || !newId || !["whole", "full", "cut", "copied", "own"].includes(which)) {
   console.error(
-    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied",
+    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own",
   );
   process.exit(2);
 }
@@ -90,8 +92,8 @@ interface Phone {
   key: string;
   folder: string;
 }
-const phone = async (name: string): Promise<Phone> => {
-  const k = await core.makePhone(key, name, options, "hle");
+const phone = async (name: string, image = key): Promise<Phone> => {
+  const k = await core.makePhone(image, name, options, "hle");
   return { key: k, folder: `ngfxe/phones/${k.slice("phone:".length)}` };
 };
 const closed = async (): Promise<void> => {
@@ -303,6 +305,21 @@ if (which === "whole") {
   }
   for (const [i, f] of taken.entries()) same(`starts_${String(i)}`, await refusal(from, await itsOwn(from, f)), "");
   same("its_memory_starts", await failure(ran(from)), "");
+} else if (which === "own") {
+  // a firmware file, no whole image: a session lays it on its board's memory, the rest of that erased
+  const file = old.slice(0, 0x40000);
+  await core.import([new File([file], "mine.bin")]);
+  const mine: Phone = await phone("Mine", "images/mine.bin");
+  const firstSnap = await ran(mine, "First");
+  same("starts_before_a_later_session", await refusal(mine, firstSnap), "");
+  await again((m) => {
+    written(m, mine, 1);
+  });
+  const second = await ran(mine, "Second");
+  same("starts", [await refusal(mine, firstSnap), await refusal(mine, second)], ["", ""]);
+  const laid = new Uint8Array(old.length).fill(0xff);
+  laid.set(file);
+  same("exports", await exported(mine, firstSnap), sha(laid));
 } else if (which === "full") {
   const before = files(one);
   const said: string[] = [];

@@ -93,7 +93,8 @@ pub fn replay_numbers_in(root: &Path) -> Vec<u64> {
 /// The start die whose hash is `die`, as a snapshot's head names it ([`startdie`]), and its bytes: among the replay
 /// folders in `replays`, newest first, then the image kept there by that hash ([`kept_image`]), then `image`. `fits`:
 /// whether what lies beside it is the snapshot's too. A replay's copy is read only where the hash kept beside it is the
-/// snapshot's ([`start_hash`]).
+/// snapshot's ([`start_hash`]). The bytes are the die's as laid; an image that is a firmware file is still opened as
+/// one.
 #[must_use]
 pub fn start_die(replays: &Path, image: &Path, die: u64, fits: impl Fn(&Path) -> bool) -> Option<(PathBuf, Vec<u8>)> {
     let start = |n: u64| replays.join(n.to_string()).join(folder::START_DIE);
@@ -101,7 +102,8 @@ pub fn start_die(replays: &Path, image: &Path, die: u64, fits: impl Fn(&Path) ->
     let all = startdie::candidates(replay_numbers_in(replays), start, kept.clone(), image.to_path_buf());
     let read = |c: &PathBuf| {
         let b = if c.as_path() == image {
-            std::fs::read(c).ok()?
+            // a firmware file as a session lays it
+            startdie::image_as(&c.display().to_string(), std::fs::read(c).ok()?, die)
         } else if *c == kept || c.parent().and_then(start_hash) == Some(die) {
             read_from(c).ok()?
         } else {

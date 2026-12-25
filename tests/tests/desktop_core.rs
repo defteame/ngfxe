@@ -1611,6 +1611,56 @@ fn a_duplicates_snapshots_start_whichever_session_they_were_taken_in() {
     p.core.stop();
 }
 
+/// A phone made from a person's own firmware file, which a session lays on its board's memory: a snapshot of its first
+/// session starts and exports after later ones too. It names the die as it was laid, which the file's own bytes are
+/// not. No firmware: the file is the synthetic phone's.
+#[test]
+fn a_first_sessions_snapshot_of_a_firmware_file_starts_after_later_sessions() {
+    let scratch = TempDir::new("desktop-core-own-file").expect("a scratch directory");
+    let d = scratch.path();
+    let whole = ngfxe_tests::premade::running_die(1);
+    let image = d.join("mine.bin");
+    std::fs::write(&image, &whole[..0x4_0000]).unwrap();
+    let script = Arc::new(Script::default());
+    let mut p = start_with(d, Some(&image), Some(Arc::clone(&script)));
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = identified(&mut p);
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+    p.send(json!({ "type": "make_phone", "image": lib["images"][0]["key"], "name": "Mine", "options": options, "dsp": "hle" }));
+    let (mine, _) = made(&mut p);
+    let folder = d.join("data").join("phones").join(mine.trim_start_matches("phone:"));
+    power_on(&mut p, &mine, &options, json!("kept"), "hle");
+    let first = saved_snapshot(&mut p, "First");
+    close(&mut p);
+    let out = d.join("out.nor");
+    let exported = |p: &mut Page, snap: &str| {
+        script.answer(vec![out.clone()]);
+        p.send(json!({ "type": "export_image", "key": mine, "name": "out.nor", "snapshot": snap }));
+        let e = p.until("the image written", T, |e| {
+            e["type"] == "saved" || e["type"] == "failed"
+        });
+        assert_eq!(e["type"], "saved", "{e}");
+        std::fs::read(&out).unwrap()
+    };
+    // the die as it was laid: the file, and the rest of its memory erased
+    let laid = {
+        let mut die = whole[..0x4_0000].to_vec();
+        die.resize(whole.len(), 0xFF);
+        die
+    };
+    assert_eq!(refusal(&mut p, &mine, &options, &first), None, "before a later session");
+    written_to(&folder, 1);
+    power_on(&mut p, &mine, &options, json!("kept"), "hle");
+    let second = saved_snapshot(&mut p, "Second");
+    close(&mut p);
+    assert_eq!(refusal(&mut p, &mine, &options, &first), None, "after a later session");
+    assert_eq!(refusal(&mut p, &mine, &options, &second), None);
+    assert!(exported(&mut p, &first) == laid, "the die it was taken on");
+    p.core.stop();
+}
+
 /// A phone made from a firmware image, named, started and snapshotted by name; a Live change (screen size) kept at
 /// once and an On-restart one (battery) at the next start; snapshots listed newest first, one restored; renamed,
 /// duplicated with its snapshots, the copy deleted.

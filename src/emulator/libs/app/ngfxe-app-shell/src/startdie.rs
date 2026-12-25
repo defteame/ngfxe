@@ -3,9 +3,10 @@
 //! The die a snapshot restores onto (any of a phone's snapshots, not only the last session's). A snapshot names the die
 //! its session started from by hash (`d4sn`'s `die`: FNV-1a 64 over the laid die, as `ngfxe-assembly` computes it for a
 //! session with snapshots), and a session restores a snapshot only onto that die. So among a phone folder's start dies
-//! (each replay's `start.nor`, newest first), then its image, the host opens the one whose hash is the snapshot's; with
-//! none, the newest replay's (the session then says why it refuses). A session opened from a snapshot keeps its own
-//! start die in its replay (`start.nor`), as one from the kept die does, so the snapshots taken in it find theirs.
+//! (each replay's `start.nor`, newest first), then its image, a firmware file as a session lays it ([`image_as`]), the
+//! host opens the one whose hash is the snapshot's; with none, the newest replay's (the session then says why it
+//! refuses). A session opened from a snapshot keeps its own start die in its replay (`start.nor`), as one from the kept
+//! die does, so the snapshots taken in it find theirs.
 //!
 //! A replay keeps its start die packed beside that name (`start.nor.gz`; a folder an earlier version wrote holds
 //! `start.nor` itself) with the die's hash beside it (`start.hash`, [`hash_text`]): a host reads only the copy whose
@@ -313,6 +314,18 @@ pub fn laid(path: &str, bytes: Vec<u8>) -> Vec<u8> {
     first_die(name, &bytes).unwrap_or(bytes)
 }
 
+/// The library's flash image at `path` as the die whose hash is `die`, where it is that one: `bytes`, its own, for a
+/// whole die; a firmware file's as a session lays them ([`laid`]), since that die is what a snapshot taken on it names.
+/// Some other die where it is not.
+#[must_use]
+pub fn image_as(path: &str, bytes: Vec<u8>, die: u64) -> Vec<u8> {
+    if die_hash(&bytes) == die {
+        bytes
+    } else {
+        laid(path, bytes)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -493,6 +506,12 @@ mod tests {
         let die = first_die("mine.bin", &img).expect("laid");
         assert_eq!(die.len(), 16 << 20);
         assert_eq!(die.get(..img.len()), Some(&img[..]));
+        // a snapshot of it names the die laid, not the file's own bytes; another die's is neither
+        let named = die_hash(&die);
+        assert_ne!(die_hash(&img), named);
+        assert_eq!(image_as("images/mine.bin", img.clone(), named), die);
+        assert_eq!(image_as("images/mine.nor", die.clone(), named), die);
+        assert_ne!(die_hash(&image_as("images/mine.bin", img.clone(), 7)), 7);
         assert_eq!(laid("images/mine.bin", img), die);
         // a whole die: as it is
         assert_eq!(first_die("whole.nor", &die).expect("a whole die"), die);

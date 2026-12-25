@@ -34,6 +34,8 @@ ngfxe builds its flash image from Nokia's package.
   changes nothing and says what to do.
 - All snapshots of a phone start in its duplicate too. Before, those taken in the phone's second session or later
   didn't.
+- A phone made from your own firmware file: a snapshot taken the first time it ran still starts after the phone has run
+  again.
 
 ### Project
 

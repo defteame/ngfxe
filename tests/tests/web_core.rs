@@ -1693,6 +1693,17 @@ fn a_duplicates_snapshots_start_whichever_session_they_were_taken_in() {
     );
 }
 
+/// A phone made from a person's own firmware file (`opfs-update.ts`, `own`): a snapshot of its first session, which
+/// names the die as a session laid it, starts and exports after a later session too.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn a_first_sessions_snapshot_of_a_firmware_file_starts_after_later_sessions() {
+    flash_image_updates(
+        "web_core::a_first_sessions_snapshot_of_a_firmware_file_starts_after_later_sessions",
+        &["own"],
+    );
+}
+
 /// `opfs-update.ts`'s `cases` for `test`, each over two registries with an image each of one build.
 fn flash_image_updates(test: &str, cases: &[&'static str]) {
     let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
