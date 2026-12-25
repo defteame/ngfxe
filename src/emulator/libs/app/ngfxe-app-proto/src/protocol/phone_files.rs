@@ -344,7 +344,8 @@ pub struct FilesView {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PhoneFolder>>", optional))]
     pub folders: Vec<PhoneFolder>,
-    /// How full the phone's memory is, where that is known: the Gallery's own volume, of a phone that keeps one (the 6230).
+    /// How full the phone's memory is, where that is known: the Gallery's own volume, of a phone that keeps one (the 6230),
+    /// or a Series 60 phone's C: drive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub memory: Option<Space>,
@@ -353,7 +354,7 @@ pub struct FilesView {
     #[cfg_attr(feature = "ts", ts(optional))]
     pub card: Option<Space>,
     /// Why it could not be read, with [`FilesState::Failed`]; with [`FilesState::Ready`], why the phone's own memory is not in
-    /// the listing, which has the memory card's files alone.
+    /// the listing, which has the memory card's files alone, or that it is damaged, beside its files as last read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub error: Option<String>,

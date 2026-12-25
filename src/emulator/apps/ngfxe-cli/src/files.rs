@@ -292,6 +292,8 @@ fn open(s: &Source) -> Result<Phone, String> {
     match (reader.error().map(str::to_owned), &h.card) {
         (None, Some(c)) if alone => reader.card_alone(c),
         (None, Some(c)) => reader.card(Some(c), 0),
+        // a Series 60 phone's reader keeps its folders' names, and why its own files are not listed
+        (Some(_), Some(c)) if reader.series60() => reader.card(Some(c), 0),
         // a phone whose own files are not read yet: its card's are
         (Some(_), Some(c)) => {
             reader = Reader::new("");
@@ -365,6 +367,9 @@ fn list(p: &Phone, s: &Source, as_json: bool, con: &mut Console) {
         con.line(Stream::Out, &line);
     }
     con.line(Stream::Out, &format!("{}, {bytes} bytes", count(files)));
+    if let Some(why) = p.reader.error() {
+        con.line(Stream::Err, &format!("ngfxe files: {why}"));
+    }
 }
 
 /// The ids of the files named by `names` (a path, a folder's, a name; any case), and the names that name none.

@@ -35,11 +35,13 @@ type FileMark = PhoneFile["marks"][number];
  *  - `writing`: the phone is writing its newest photo, and goes on; `arrives`: a photo comes a moment after the listing;
  *  - `card`: a memory card is in the slot, with a song and a clip on it, and the phone's memory says how full it is;
  *  - `unread`: the same card is in, and the phone's own memory can't be read;
+ *  - `damaged`: the same card is in, and the phone's own memory broke after it was read;
  *  - `off`: no phone's files can be read. */
 export const FILES_STATES = [
   "none",
   "card",
   "unread",
+  "damaged",
   "empty",
   "own",
   "unknown",
@@ -55,6 +57,10 @@ export const FILES_STATES = [
   "off",
 ] as const;
 export type FilesDemo = (typeof FILES_STATES)[number];
+
+/** Why a damaged memory's listing is its last (`ngfxe_app_files::reader`). */
+export const DAMAGED =
+  "This phone's memory is damaged. Only a reset to factory state repairs it, and that erases the phone.";
 
 export function isFilesDemo(v: string | null): v is FilesDemo {
   return (FILES_STATES as readonly (string | null)[]).includes(v);
@@ -507,7 +513,7 @@ export const mbDown = (bytes: number) => `${(Math.floor(bytes / 100_000) / 10).t
 
 export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   const open = new Map<string, PhoneFile[]>();
-  const cardIn = o.state === "card" || o.state === "unread";
+  const cardIn = o.state === "card" || o.state === "unread" || o.state === "damaged";
   /** The card in the slot: its size in megabytes (null: none). */
   let cardMb: number | null =
     o.card === undefined ? (cardIn ? 32 : null) : o.card === "none" ? null : o.card === "full" ? 128 : 32;
@@ -614,7 +620,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
         .map((folder) => ({ folder, held: { path: folder, words: folder.join(" › ") } }))
         .concat(cardFolders()),
       ...(cardMb !== null ? { card: cardSpace() } : {}),
-      ...(o.state === "card" || (o.card !== undefined && o.state !== "unread")
+      ...(o.state === "card" || o.state === "damaged" || (o.card !== undefined && o.state !== "unread")
         ? { memory: { used: 1_200_000, size: 3_500_000 } }
         : {}),
       ...(o.cardOnly === true || state !== "ready" || ["none", "empty", "own", "unread"].includes(o.state ?? "")
@@ -623,6 +629,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       ...(p === null || source === "image" ? {} : { at: running ? Date.now() : p.kept }),
       ...(state === "failed" ? { error: "Its file system could not be found in its memory" } : {}),
       ...(state === "ready" && o.state === "unread" ? { error: "This phone's memory can't be read" } : {}),
+      ...(state === "ready" && o.state === "damaged" ? { error: DAMAGED } : {}),
     });
   };
   const read = (key: string) => {

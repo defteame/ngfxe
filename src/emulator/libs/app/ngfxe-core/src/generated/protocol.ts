@@ -2723,7 +2723,8 @@ apps?: Array<PhoneApp>,
  */
 folders?: Array<PhoneFolder>,
 /**
- * How full the phone's memory is, where that is known: the Gallery's own volume, of a phone that keeps one (the 6230).
+ * How full the phone's memory is, where that is known: the Gallery's own volume, of a phone that keeps one (the 6230),
+ * or a Series 60 phone's C: drive.
  */
 memory?: Space,
 /**
@@ -2732,7 +2733,7 @@ memory?: Space,
 card?: Space,
 /**
  * Why it could not be read, with [`FilesState::Failed`]; with [`FilesState::Ready`], why the phone's own memory is not in
- * the listing, which has the memory card's files alone.
+ * the listing, which has the memory card's files alone, or that it is damaged, beside its files as last read.
  */
 error?: string, };
 

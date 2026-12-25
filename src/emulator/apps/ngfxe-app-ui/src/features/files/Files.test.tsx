@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
 import { createMockCore, type MockOptions } from "../../core/mock";
+import { DAMAGED } from "../../core/mockFiles";
 import type { Core, CoreEventName, FolderHeld } from "../../core/types";
 import { runningPhone } from "../../test/app";
 import { renderIn, started, type Harness } from "../../test/harness";
@@ -879,6 +880,24 @@ describe("The memory card", () => {
     expect(
       screen.getByText("Files can be added to the phone's memory while it runs, and to its memory card now."),
     ).toBeInTheDocument();
+  });
+
+  it("keeps a running phone's files as last read where its memory is damaged, and says so beside them", async () => {
+    const { h, user } = await fromHome("Phone content…", { phoneFiles: "damaged" });
+    expect(await screen.findByText(DAMAGED)).toBeInTheDocument();
+    // the foot says whose files a list has: this kind's are all the card's, the phone's own are among the rest
+    await open(user, /^Music/);
+    expect(await screen.findByText(/^1 file on the card · /)).toBeInTheDocument();
+    await back(user);
+    await open(user, /^All files/);
+    expect(await screen.findByRole("button", { name: /^Gallery/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Memory card/ })).toBeInTheDocument();
+    expect(screen.getByText(/^\d+ files · /)).toBeInTheDocument();
+    act(() => {
+      h.store.getState().showExport("phone:everyday");
+    });
+    const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
+    expect((await dialog.findByRole("alert")).textContent).toBe(DAMAGED);
   });
 
   it("is listed beside why the phone's own memory can't be read, and an export says that it has the card's files alone", async () => {

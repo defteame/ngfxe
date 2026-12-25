@@ -26,6 +26,7 @@ import {
   type GroupRow,
   type Tally,
 } from "../../model/files/listing";
+import { onCard } from "../../model/files/memoryCard";
 import { listingWords, NOT_INCLUDED, OTHERS, START_TO_INCLUDE } from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
 import { addsByCard, hostCan } from "../../store/can";
@@ -223,7 +224,11 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
           <>
             {view.error === undefined ? null : (
               <p className="text-body text-destructive" role="alert" data-export-card-only="">
-                Of the phone&apos;s files, only those on its memory card can be exported. {sentence(view.error)}
+                {/* a running phone's files as last read are there beside the reason */}
+                {view.files.every(onCard)
+                  ? "Of the phone's files, only those on its memory card can be exported. "
+                  : null}
+                {sentence(view.error)}
               </p>
             )}
             {tried && unread !== null ? (

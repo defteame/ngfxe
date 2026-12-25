@@ -5,7 +5,9 @@
 //!
 //! The phones' own names decide, never a product: the FileManager's folders have the same few names on every build
 //! \[C:run: the folder trees of the 6220, 6610i, 7250i, 5140 and 3220 dies\], and the by-path file system of the Series
-//! 40 2nd Edition (the 3220's Gallery) names its folders by aliases (`predefgallery/predefphotos`).
+//! 40 2nd Edition (the 3220's Gallery) names its folders by aliases (`predefgallery/predefphotos`). A Series 60 phone (the
+//! 7610, the 6600) has no Gallery folder: a person's files lie in `Nokia/Images` and its like, which its File manager shows
+//! by names of its own, on the memory card too ([`on_series60`]).
 
 use ngfxe_app_proto::protocol::{AppKind, FileFrom};
 use ngfxe_media::names::display_name;
@@ -52,6 +54,48 @@ pub fn shown(name: &str) -> String {
         .map_or_else(|| display_name(name), |(_, words)| (*words).to_owned())
 }
 
+/// The folders of a Series 60 phone's `Nokia`, and of its memory card, with the names its File manager gives them \[C:run:
+/// the 7610 and the 6600 in English\].
+const SERIES60: [(&str, &str); 6] = [
+    ("Images", "Images"),
+    ("Sounds", "Sound clips"),
+    ("Videos", "Video clips"),
+    ("Games", "Games"),
+    ("Installs", "Installed files"),
+    ("Others", "Other"),
+];
+
+/// The folder the files at the top of a Series 60 phone's own memory are listed in.
+pub const PHONE_MEMORY: &str = "Phone memory";
+/// The folder a Series 60 phone's installed Java apps are listed in.
+pub const JAVA_APPS: &str = "Java apps";
+
+/// The names `folder` (its raw names from the top) of a Series 60 phone is shown by: as the phone's File manager shows it,
+/// which begins inside `Nokia`. The card's are under [`CARD`].
+#[must_use]
+pub fn on_series60(folder: &[String]) -> Vec<String> {
+    let named = |rest: &[String]| -> Vec<String> {
+        let (first, more) = rest.split_first().map_or((None, rest), |(f, more)| (Some(f), more));
+        let first = first.map(|f| {
+            let known = SERIES60.iter().find(|(raw, _)| raw.eq_ignore_ascii_case(f));
+            known.map_or_else(|| display_name(f), |(_, words)| (*words).to_owned())
+        });
+        first.into_iter().chain(more.iter().map(|f| display_name(f))).collect()
+    };
+    match folder {
+        // of the system's folder there, only installed apps are listed
+        [card, top, ..] if card == CARD && top.eq_ignore_ascii_case("System") => {
+            vec![CARD.to_owned(), JAVA_APPS.to_owned()]
+        }
+        [card, rest @ ..] if card == CARD => std::iter::once(CARD.to_owned()).chain(named(rest)).collect(),
+        [top] if top.eq_ignore_ascii_case("Nokia") => vec![PHONE_MEMORY.to_owned()],
+        [] => vec![PHONE_MEMORY.to_owned()],
+        [top, rest @ ..] if top.eq_ignore_ascii_case("Nokia") => named(rest),
+        _ if place(folder) == Place::Java => vec![JAVA_APPS.to_owned()],
+        _ => folder.iter().map(|f| display_name(f)).collect(),
+    }
+}
+
 /// What a folder of the phone is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
@@ -78,10 +122,12 @@ fn plain(folder: &[String]) -> Vec<String> {
 /// What `folder` (its raw names from the top) is for.
 #[must_use]
 pub fn place(folder: &[String]) -> Place {
-    match plain(folder).first().map(String::as_str) {
-        Some("gallery") => Place::Gallery,
-        Some("java") => Place::Java,
-        Some("messages") => Place::Messages,
+    let names = plain(folder);
+    match names.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["gallery", ..] => Place::Gallery,
+        // the second is where a Series 60 phone installs them
+        ["java", ..] | ["system", "midlets", ..] => Place::Java,
+        ["messages", ..] => Place::Messages,
         _ => Place::Other,
     }
 }
@@ -138,7 +184,8 @@ pub fn from(folder: &[String]) -> Option<FileFrom> {
 /// Whether a file of `folder` (its raw names from the top) is a person's own folder's: the camera's pictures, the
 /// recordings and what others sent. An image brought in from elsewhere, a used phone's, has its user's files there; a
 /// factory die can have its own (the 3100's pictures, in Gallery › Images \[C:run: its two dies\]), so a phone made from
-/// one counts the die's files as pre-built wherever they are (`reader::MadeFrom`).
+/// one counts the die's files as pre-built wherever they are (`reader::MadeFrom`). On a Series 60 phone's drive every folder
+/// is the person's: what came with it is in its ROM, but for a few pictures.
 #[must_use]
 pub fn own(folder: &[String]) -> bool {
     let names = plain(folder);
@@ -150,6 +197,8 @@ pub fn own(folder: &[String]) -> bool {
             "images" | "photos" | "recordings" | "received files" | "received",
             ..
         ] | ["received files" | "received", ..]
+            | ["nokia", ..]
+            | ["system", "midlets", ..]
     )
 }
 
@@ -200,6 +249,8 @@ mod tests {
             ("Gallery/Graphics", false),
             ("Gallery/Video clips", false),
             ("java/games/Snake", false),
+            ("Nokia/Images", true),
+            ("System/MIDlets/[1013f50e]", true),
             ("", false),
         ] {
             assert_eq!(own(&f(path)), want, "{path}");
@@ -229,6 +280,9 @@ mod tests {
             ("Messages/INBOX", Place::Messages),
             ("predefmessages/predefinbox", Place::Messages),
             ("PBookImg", Place::Other),
+            ("System/MIDlets/[1013f50e]", Place::Java),
+            ("System/Data", Place::Other),
+            ("Nokia/Images", Place::Other),
             ("", Place::Other),
         ] {
             assert_eq!(place(&f(path)), want, "{path}");
@@ -255,5 +309,29 @@ mod tests {
     fn a_folder_s_hidden_characters_are_not_shown() {
         assert_eq!(shown("a\u{202E}gpj"), "agpj");
         assert_eq!(shown("predefGallery"), "Gallery");
+    }
+
+    #[test]
+    fn a_series_60_phone_s_folders_are_named_as_its_file_manager_names_them() {
+        for (path, want) in [
+            ("Nokia/Images", "Images"),
+            ("Nokia/Sounds/Digital", "Sound clips/Digital"),
+            ("nokia/videos", "Video clips"),
+            ("Nokia/Installs", "Installed files"),
+            ("Nokia/Others/Sounds", "Other/Sounds"),
+            ("Nokia/Trip", "Trip"),
+            ("Nokia", "Phone memory"),
+            ("", "Phone memory"),
+            ("System/MIDlets/[1013f50e]", "Java apps"),
+            ("Tools/Images", "Tools/Images"),
+            ("Memory card", "Memory card"),
+            ("Memory card/Sounds/Trip", "Memory card/Sound clips/Trip"),
+            ("Memory card/Nokia/Sounds", "Memory card/Nokia/Sounds"),
+            ("Memory card/System/MIDlets/[1013f50e]", "Memory card/Java apps"),
+        ] {
+            assert_eq!(on_series60(&f(path)), f(want), "{path}");
+        }
+        // the other phones' cards keep their folders' own names
+        assert_eq!(shown("Videos"), "Videos");
     }
 }

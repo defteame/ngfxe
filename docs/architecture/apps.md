@@ -459,6 +459,15 @@ phone out of its lists, and an export has its own switch.
   longer than a recording lasts. A file that is byte for byte the one the phone came with is taken at once.
 - The reader treats the 6230's NOR and NAND as one flash memory. The NAND blocks follow the NOR blocks. The
   two files sit side by side (`upp.nor`, `upp.nand`).
+- The C: drive of a Series 60 phone (the 7610, the 6600) is read whole or not at all (`ngfxe-fmt-lffs`): every block and
+  every entry has its checksum, and each file all its bytes. The phone moves blocks when it cleans its flash up. A
+  running phone's listing stands meanwhile. Where there is none to keep, the page says why, and lists the memory card's
+  files alone. A drive that a start of the phone does not repair (`Fault::lasts`, `Media::damaged`) is told as damaged,
+  beside its files where they read, or else beside the last listing where there is one. They can still be saved.
+- Of that drive, everything is listed but the system's own folders (`System`, the browser's `cache`) and the small pictures
+  the phone makes of the others (`_PAlbTN`). The installed Java apps are listed too, and the tones in the phone's ROM
+  drive, as pre-built. The folders have the names the phone's File manager gives them. The same goes for the memory card in
+  such a phone.
 - A save never writes over a file. A name already there gets a number. A file keeps the date the phone gave it. On
   Windows a file from an imported phone, and a JAR or a web page from any, is marked as from the internet.
 - On the desktop a file or a zip is written beside its place as `.ngfxe-saving-<16 lower-case hexadecimal digits>.part`

@@ -13,7 +13,7 @@ use ngfxe_media::personal::{NoSim, TextMessage, When, package};
 use ngfxe_media::{Kind, names};
 
 use crate::messages::{Message, Piece};
-use crate::places::{Place, shown};
+use crate::places::{CARD, PHONE_MEMORY, Place, shown};
 use crate::reader::{Reader, Row, group_of};
 use ngfxe_fw_media::PhoneTime;
 
@@ -387,15 +387,19 @@ impl Batch {
             } else if r.prebuilt && !prebuilt {
                 readme.prebuilt += 1;
             } else {
-                let path = taken.free(&export_path(r, &suites));
+                let path = taken.free(&export_path(reader, r, &suites));
                 b.left.push_back(item(r, path));
             }
         }
-        // the listing has the memory card's files alone
+        // the listing has the memory card's files alone, or those of a memory that is damaged, as they were last read
+        let own = !reader.messages().is_empty() || reader.rows().iter().any(|r| r.place != Place::Card);
+        let what = if own {
+            "Files the phone saved last may be missing"
+        } else {
+            "The phone's own files"
+        };
         let unread = reader.error().map(|why| why.trim_end_matches('.'));
-        readme
-            .absent
-            .extend(unread.map(|why| format!("The phone's own files: {why}.")));
+        readme.absent.extend(unread.map(|why| format!("{what}: {why}.")));
         if groups.contains(&FileGroup::Messages) {
             for m in reader.messages() {
                 b.message(m, MULTIMEDIA, &mut taken);
@@ -558,6 +562,8 @@ impl Batch {
                 APPS => "the phone's Java apps, each in its own folder",
                 OTHER => "files from the phone's other folders",
                 MESSAGES => "the phone's multimedia messages, each in its own folder",
+                PHONE_MEMORY => "the files in the phone's own memory, in the phone's folders",
+                CARD => "the files on the memory card, in the card's folders",
                 _ => "the phone's Gallery, in the phone's own folders",
             };
             line(&mut t, &format!("  {top}/ - {what}: {}, {}", files(*n), size(*bytes)));
@@ -690,16 +696,27 @@ fn suites(reader: &Reader) -> BTreeMap<&[String], String> {
     out
 }
 
-/// Where an export puts `r`: the Gallery by the phone's own folders, a Java app's files in its folder, the rest apart.
-fn export_path(r: &Row, suites: &BTreeMap<&[String], String>) -> String {
+/// Where an export puts `r`: the Gallery by the phone's own folders, a Java app's files in its folder, the rest apart; a
+/// Series 60 phone's own files under its memory's name, as the card's are under the card's.
+fn export_path(reader: &Reader, r: &Row, suites: &BTreeMap<&[String], String>) -> String {
     let e = &r.entry;
     let kind = r.entry.saved_as();
-    let folders: Vec<String> = e.folder.iter().map(|f| shown(f)).collect();
-    match (r.place, folders.as_slice()) {
+    let folders = reader.shown(&e.folder);
+    match (r.place, e.folder.as_slice()) {
         (Place::Gallery | Place::Card, _) => zip_path(folders.iter().map(String::as_str), &e.name, kind),
         (Place::Java, [_, .., last]) => {
-            let suite = suites.get(e.folder.as_slice()).unwrap_or(last);
+            let own = shown(last);
+            let suite = suites.get(e.folder.as_slice()).unwrap_or(&own);
             zip_path([APPS, suite.as_str()], &e.name, kind)
+        }
+        _ if reader.series60() => {
+            // the files at its top are listed under its name
+            let below = folders.iter().skip_while(|f| *f == PHONE_MEMORY);
+            zip_path(
+                std::iter::once(PHONE_MEMORY).chain(below.map(String::as_str)),
+                &e.name,
+                kind,
+            )
         }
         _ => zip_path(
             std::iter::once(OTHER).chain(folders.iter().map(String::as_str)),

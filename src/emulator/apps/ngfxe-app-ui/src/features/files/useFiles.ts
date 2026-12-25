@@ -91,7 +91,8 @@ export interface Files {
   /** Its files can be shown and saved now. */
   ready: boolean;
   /** Its own files are missing from the place shown, as its memory can't be read (why is the view's `error`): the listing is
-   *  its memory card's alone. Not in the card's own folders, which are whole. */
+   *  its memory card's alone, or a running phone's with its files as last read. Not in the card's own folders, which are
+   *  whole. */
   unread: boolean;
   busy: FilesBusy | null;
   /** A phone's memory card is being changed (its phone off for it): nothing else is added or deleted meanwhile. */

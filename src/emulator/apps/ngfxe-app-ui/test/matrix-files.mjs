@@ -238,6 +238,7 @@ export function filesScreens({ start, section }) {
         [{ phonefiles: "snapshot" }, "files-after-snapshot", null],
         [{ phonefiles: "failed" }, "files-failed", null],
         [{ phonefiles: "unread" }, "files-card-only", null],
+        [{ phonefiles: "damaged" }, "files-damaged", null],
         [{ phonefiles: "empty" }, "files-empty", "photos"],
         [{ phonefiles: "none" }, "files-none", null],
         [{ phonefiles: "unknown" }, "files-unknown", "pictures"],

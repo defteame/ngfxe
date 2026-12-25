@@ -15,6 +15,11 @@
 //!
 //! A phone that does not run is at rest: a file that is not whole there was cut short, and is taken as it is.
 //!
+//! A Series 60 phone's C: drive reads whole or not at all (`ngfxe_fw_media`). While the phone runs, a drive it is changing
+//! leaves the last listing as it is, and the next change is read again. Where there is no listing to keep, the card's files
+//! are listed, if one is in, and why the phone's memory is not among them. A drive that is damaged for good is told beside the
+//! listing that stands, or beside its files where they read all the same, and they can still be saved.
+//!
 //! A memory card in the phone's slot is one more place ([`Reader::card`]): its files are listed under [`places::CARD`] beside the
 //! flash's, once that is read; where the flash can't be read they are the whole listing, with why the phone's own are not in
 //! it. A card's file by itself has only its own ([`Reader::card_alone`]). The phone writes a file on it over seconds too, so the
@@ -32,7 +37,9 @@ use ngfxe_media::names::display_name;
 use ngfxe_media::personal::When;
 
 use ngfxe_card::Image;
-use ngfxe_fw_media::{Card, Entry, Folder, Mark, Media, PhoneTime, PrebuiltSet, Refusal, Store};
+use ngfxe_fw_media::{
+    Card, Entry, Folder, Mark, Media, PhoneTime, PrebuiltSet, Refusal, Store, is_persons, is_series60,
+};
 
 use crate::apps::{self, App};
 use crate::messages::{self, Message};
@@ -142,8 +149,15 @@ pub struct Held<'r> {
 }
 
 /// Why a phone's files are not listed where nothing in its memory says where they are: it is damaged, or keeps them in a way
-/// that is not read.
+/// that is not read. The same of a running Series 60 phone whose memory does not read, and has not changed for a while.
 const UNREAD: &str = "This phone's memory can't be read";
+/// The same of a Series 60 phone that has no such memory yet: its first start makes it.
+const NOT_STARTED: &str = "This phone's memory can't be shown until it has been started once";
+/// The same of one that is off: a start ends a clean-up that was cut off.
+const CUT_OFF: &str = "This phone's memory can't be read. Starting the phone may help.";
+/// The same of one whose memory is damaged, which no start repairs.
+const DAMAGED: &str =
+    "This phone's memory is damaged. Only a reset to factory state repairs it, and that erases the phone.";
 
 /// The time as a page reads it (`2004-12-07T18:03:00`); none where the phone's clock was never set or is no date.
 #[must_use]
@@ -247,12 +261,18 @@ pub enum MadeFrom {
     Elsewhere,
 }
 
-/// The memory card's top and its folders, as the page lists them: files put there go onto the card.
-fn card_folders(card: &Card) -> Vec<PhoneFolder> {
+/// The memory card's top and its folders, as the page lists them: files put there go onto the card. `listed` says which are,
+/// and `shown` gives a folder's names, [`places::CARD`] the first.
+fn card_folders(
+    card: &Card,
+    listed: impl Fn(&Folder) -> bool,
+    shown: impl Fn(&[String]) -> Vec<String>,
+) -> Vec<PhoneFolder> {
     let folder_of = |path: Vec<String>| {
-        let folder: Vec<String> = std::iter::once(places::CARD.to_owned())
-            .chain(path.iter().map(|f| places::shown(f)))
+        let raw: Vec<String> = std::iter::once(places::CARD.to_owned())
+            .chain(path.iter().cloned())
             .collect();
+        let folder = shown(&raw);
         let held = FolderHeld {
             id: None,
             words: folder.join(" › "),
@@ -262,7 +282,12 @@ fn card_folders(card: &Card) -> Vec<PhoneFolder> {
         PhoneFolder { folder, held }
     };
     let mut out: Vec<PhoneFolder> = std::iter::once(folder_of(Vec::new()))
-        .chain(card.folders().iter().map(|f| folder_of(path_of(f))))
+        .chain(
+            card.folders()
+                .iter()
+                .filter(|f| listed(f))
+                .map(|f| folder_of(path_of(f))),
+        )
         .collect();
     out.sort_by(|a, b| a.folder.cmp(&b.folder));
     out
@@ -297,6 +322,11 @@ pub struct Reader {
     card: Option<(Card, u64)>,
     /// How full the phone's memory is, where that is known.
     memory: Option<Space>,
+    /// Its flash is a Series 60 phone's.
+    series60: bool,
+    /// What is wrong with its C: drive: why it is not in the listing, where it did not read whole and there is no listing of
+    /// it to keep, or that it is damaged beside its files.
+    unread: Option<&'static str>,
     /// The listing changed since [`Reader::view`].
     news: bool,
 }
@@ -328,10 +358,12 @@ impl Reader {
     /// # Errors
     /// Why the image's files could not be read.
     pub fn prebuilt_of(&mut self, image: &[u8], from: MadeFrom) -> Result<String, String> {
-        let media = Media::open(image).map_err(|e| e.to_string())?;
-        let set = match from {
-            MadeFrom::Factory => PrebuiltSet::of(&media),
-            MadeFrom::Elsewhere => PrebuiltSet::of_those(&media, |e| !places::own(&e.folder)),
+        let set = match Media::open(image) {
+            // made before the phone's first start, which makes the drive its files are on
+            Err(Refusal::NoDrive) => PrebuiltSet::default(),
+            Err(e) => return Err(e.to_string()),
+            Ok(media) if from == MadeFrom::Factory => PrebuiltSet::of(&media),
+            Ok(media) => PrebuiltSet::of_those(&media, |e| !places::own(&e.folder)),
         };
         let tsv = set.to_tsv();
         self.prebuilt_set(set);
@@ -368,6 +400,7 @@ impl Reader {
         self.changed.clear();
         self.looked_from = None;
         self.card = None;
+        self.unread = None;
         self.state = state;
         self.error = None;
         self.news = true;
@@ -381,6 +414,7 @@ impl Reader {
         self.error = Some(why.to_owned());
         self.card = card;
         self.list_card_alone(&before);
+        self.settle();
     }
 
     /// The card's files as the whole listing, where the phone's own can't be read ([`Reader::error`]); without a card there
@@ -393,7 +427,7 @@ impl Reader {
         };
         self.rows.clear();
         self.list_card(before);
-        self.settle();
+        self.apps = apps::of(&mut self.rows, std::mem::take(&mut self.apps));
     }
 
     /// The memory card in the phone's slot as its file, or none: the files on it join the listing, once the phone's own
@@ -406,15 +440,17 @@ impl Reader {
         self.card = read.map(|c| (c, changed_us));
         self.guest_us = self.guest_us.max(changed_us);
         let before = self.known();
-        if self.error.is_some() {
+        // a running phone's last listing takes the card beside its files
+        if self.error.is_some() && self.spans.is_empty() {
             self.list_card_alone(&before);
         } else if self.state == FilesState::Ready {
             self.rows.retain(|r| r.place != Place::Card);
             self.list_card(&before);
-            self.settle();
+            self.apps = apps::of(&mut self.rows, std::mem::take(&mut self.apps));
         } else {
             return;
         }
+        self.settle();
         self.news = true;
     }
 
@@ -445,6 +481,9 @@ impl Reader {
         let Some((card, changed_us)) = &self.card else { return };
         let mut held = 0_usize;
         for e in card.entries() {
+            if self.series60 && !is_persons(&e.folder, &e.name, false) {
+                continue;
+            }
             let data = card.read(e.id).unwrap_or_default();
             held = held.saturating_add(data.len());
             if held > DATA_MAX {
@@ -482,6 +521,7 @@ impl Reader {
                 return;
             }
             self.die = bytes;
+            self.series60 = is_series60(&self.die);
         } else if self.die.is_empty() || !self.lay(&head.blocks, &bytes) {
             // blocks of a flash never handed over, or of another size
             self.failed("This phone's memory was not handed over whole");
@@ -499,7 +539,7 @@ impl Reader {
         self.changed.extend(head.changed.iter().copied());
         // a change outside the file stores costs no reading; the rows' state follows the phone's time either way
         let met = head.blocks.iter().any(|b| self.spans.binary_search(b).is_ok());
-        if head.whole || met || self.spans.is_empty() {
+        if head.whole || met || self.spans.is_empty() && !head.blocks.is_empty() {
             self.read();
         } else {
             self.settle();
@@ -530,17 +570,58 @@ impl Reader {
         // the stores are read in the flash where it lies
         let die = std::mem::take(&mut self.die);
         let read = Media::open(&die).map(|m| self.list(m));
-        if let Err(e) = read {
-            // a running phone's store may be between two states (its pages being moved): the last listing stands
-            if !(self.running && !(self.rows.is_empty() && self.messages.is_empty())) {
+        // a running phone's store may be between two states (its pages being moved): the last listing stands
+        match read {
+            Err(Refusal::Drive(e)) if self.running && !self.spans.is_empty() => {
+                if e.lasts() {
+                    self.unread = Some(DAMAGED);
+                }
+                self.settle();
+            }
+            Err(Refusal::Drive(e)) if e.lasts() => self.no_memory(DAMAGED),
+            Err(Refusal::Drive(_)) if self.running => self.no_memory(UNREAD),
+            Err(Refusal::Drive(_)) => self.no_memory(CUT_OFF),
+            Err(Refusal::NoDrive) => self.no_memory(NOT_STARTED),
+            Err(e) if !self.running || self.rows.is_empty() && self.messages.is_empty() => {
                 self.failed(&match e {
                     Refusal::NoStores(_) => UNREAD.to_owned(),
                     e => e.to_string(),
                 });
             }
+            Ok(()) | Err(_) => {}
         }
         // kept whatever was read: a later change may mend it
         self.die = die;
+    }
+
+    /// Lists no file of the phone's memory, which did not read whole: the card's alone, once `why` is told.
+    fn no_memory(&mut self, why: &'static str) {
+        self.unread = Some(why);
+        self.memory = None;
+        self.folders.clear();
+        self.app_folders.clear();
+        self.spans.clear();
+        self.messages.clear();
+        self.rows.clear();
+        self.apps.clear();
+        self.state = match self.state {
+            FilesState::Ready | FilesState::Failed => FilesState::Reading,
+            reading => reading,
+        };
+        self.settle();
+    }
+
+    /// Where the listing stands while the phone's memory is not in it, was last read before, or is damaged, for `why`.
+    fn stand_unread(&mut self, why: &str) {
+        let quiet = |t: u64| self.guest_us.saturating_sub(t) >= QUIET_US;
+        let last = self.changed.values().max().copied().max(self.looked_from);
+        // while a running phone writes, the next change may make it whole; what was told once stays until one does
+        let told = self.error.as_deref() == Some(why);
+        let soon = self.running && !told && !last.is_none_or(quiet);
+        self.error = (!soon).then(|| why.to_owned());
+        if !soon && !matches!(self.state, FilesState::Ready | FilesState::Failed) {
+            self.list_card_alone(&BTreeMap::new());
+        }
     }
 
     /// The listing of `media`.
@@ -548,6 +629,7 @@ impl Reader {
         if let Some(set) = &self.prebuilt {
             media.mark(set);
         }
+        self.unread = media.damaged().then_some(DAMAGED);
         self.spans = blocks_of(media.spans());
         self.memory = media.volume_space().map(|(used, size)| Space { used, size });
         self.folders = media.folders().iter().filter_map(gallery_folder).collect();
@@ -606,12 +688,18 @@ impl Reader {
         messages::label(&mut self.messages);
         self.apps = apps::of(&mut self.rows, std::mem::take(&mut self.apps));
         self.state = FilesState::Ready;
-        self.error = None;
+        // what was told of a damaged memory stays told
+        if self.unread.is_none() {
+            self.error = None;
+        }
         self.settle();
     }
 
     /// Which files can be taken now, by the stability rule.
     fn settle(&mut self) {
+        if let Some(why) = self.unread {
+            self.stand_unread(why);
+        }
         let now = self.guest_us;
         for r in self.rows.iter_mut().chain(self.messages.iter_mut().map(|m| &mut m.row)) {
             let enough = if r.begun() { BEGUN_US } else { QUIET_US };
@@ -713,6 +801,7 @@ impl Reader {
     /// The listing as the page shows it.
     #[must_use]
     pub fn view(&self) -> FilesView {
+        let listed = |f: &Folder| !self.series60 || is_persons(&f.folder, &f.name, true);
         FilesView {
             key: self.key.clone(),
             state: self.state,
@@ -730,7 +819,11 @@ impl Reader {
                 .folders
                 .iter()
                 .cloned()
-                .chain(self.card_listed().into_iter().flat_map(card_folders))
+                .chain(
+                    self.card_listed()
+                        .into_iter()
+                        .flat_map(|c| card_folders(c, listed, |f| self.shown(f))),
+                )
                 .collect(),
             memory: self.memory,
             card: self.card_listed().map(|c| {
@@ -741,20 +834,42 @@ impl Reader {
         }
     }
 
+    /// Whether the phone is a Series 60 one, known once its flash was handed over.
+    #[must_use]
+    pub const fn series60(&self) -> bool {
+        self.series60
+    }
+
+    /// Whether the card's file `r` is a part of an app a Series 60 phone installed there.
+    fn installed(&self, r: &Row) -> bool {
+        let top = r.entry.folder.get(1);
+        self.series60 && top.is_some_and(|top| top.eq_ignore_ascii_case("System"))
+    }
+
+    /// The names of `folder` (raw, from the top) for a person.
+    pub(crate) fn shown(&self, folder: &[String]) -> Vec<String> {
+        if self.series60 {
+            places::on_series60(folder)
+        } else {
+            folder.iter().map(|f| places::shown(f)).collect()
+        }
+    }
+
     /// A file of [`Reader::rows`] as the page shows it.
     #[must_use]
     pub fn file_of(&self, r: &Row) -> PhoneFile {
         PhoneFile {
             view: self.view_of(r),
             group: r.group,
-            folder: r.entry.folder.iter().map(|f| places::shown(f)).collect(),
+            folder: self.shown(&r.entry.folder),
             from: r.from,
             crc: r.entry.crc16,
             // what lies beside the Gallery's folders is the phone's own (its content package, which it does not delete); a
             // file on the card is named from the card's top
             held: match r.place {
                 Place::Gallery if r.entry.folder.len() > 1 && r.settled => Some(held(&r.entry, &r.data)),
-                Place::Card if r.settled => Some(FileHeld {
+                // what is installed there goes with the phone's own *Remove*
+                Place::Card if r.settled && !self.installed(r) => Some(FileHeld {
                     folder: r.entry.folder.get(1..).unwrap_or_default().to_vec(),
                     card: true,
                     ..held(&r.entry, &r.data)

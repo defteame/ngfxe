@@ -9,7 +9,7 @@ import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 
 import { idsOf, type Listed } from "../../model/files/apps";
 import { fileMark, listOf, tally } from "../../model/files/listing";
-import { filesSize } from "../../model/files/memoryCard";
+import { filesSize, onCard } from "../../model/files/memoryCard";
 import { countAt, saveAllWords, saveSomeWords } from "../../model/files/words";
 import { useAppStore } from "../../store/context";
 import { ListReading } from "./ListReading";
@@ -88,7 +88,7 @@ export function FilesFoot({ f }: { f: Files }) {
     <div className="flex items-center gap-3">
       <p className="min-w-0 flex-1 text-note text-muted-foreground tabular-nums">
         {/* where the phone's own files are missing, a long list would pass for all of them */}
-        {`${countAt(f.place, files)}${f.unread ? " on the card" : ""} · ${filesSize(bytes)}`}
+        {`${countAt(f.place, files)}${f.unread && f.listing.within.every(onCard) ? " on the card" : ""} · ${filesSize(bytes)}`}
       </p>
       <Button
         size="sm"
