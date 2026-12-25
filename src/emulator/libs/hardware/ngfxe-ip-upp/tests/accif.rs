@@ -464,6 +464,119 @@ fn test_ir_state_roundtrip() {
     assert_eq!(t.rd(accif::RBRXCR), want);
 }
 
+/// The interrupt-served ring's two further nets in group 1: something heard (`0x12`) and the TX ring empty (`0x13`).
+const HEARD: u32 = 0x0020;
+const TX_EMPTY: u32 = 0x0010;
+
+/// ACCIF with its infrared ring served from interrupts, opened as the NHL-10's driver opens it: a byte a word each way,
+/// deaf to its own light, the ring routed to infrared, SIR on, every byte's interrupt asked for.
+fn served() -> T {
+    let mut t = setup();
+    t.acc.serve_ir(fixture::wiring::IR_SERVED);
+    t.wr(accif::RBCSR, u32::from(accif::RB_TXFLUSH | accif::RB_RXFLUSH));
+    t.wr(accif::RBCCR, 0x001E);
+    t.wr(
+        accif::IRCSR,
+        u32::from(accif::IR_RX8 | accif::IR_TX8 | accif::IR_NOECHO),
+    );
+    t.wr(accif::RBRXICWR, 0);
+    t.wr(accif::CCR, u32::from(accif::CS_SIROFF));
+    t
+}
+
+impl T {
+    /// Group 1 with the served ring's two nets.
+    fn served_grp1(&self) -> u32 {
+        let on = |net, bit| if self.f.fab.is_pending(net) { bit } else { 0 };
+        u32::from(self.grp1()) | on(0x12, HEARD) | on(0x13, TX_EMPTY)
+    }
+    fn ack_served(&mut self) {
+        self.ack_grp1();
+        self.f.fab.ack(0x12);
+        self.f.fab.ack(0x13);
+    }
+    /// The words waiting, read as the driver reads them: until RBRXCR's pointers meet, the byte in the high half.
+    fn drain(&mut self) -> Vec<u8> {
+        let mut got = Vec::new();
+        while waiting(self.rd(accif::RBRXCR)) != 0 {
+            got.push((self.rd(accif::RBRXR) >> 8) as u8);
+        }
+        got
+    }
+}
+
+/// A frame into an interrupt-served ring: a byte a word; the RX net at the first byte, then at the seven words the driver
+/// asks for; the activity net at every byte; the frame end's with its byte, while words still wait.
+#[test]
+fn test_ir_served_rx() {
+    let mut t = served();
+    let air = [0xC0u8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xC1];
+    t.tick_to(999);
+    assert_eq!(t.acc.ir_host_send(999, &air), air.len());
+    t.tick_to(999 + IR_BT);
+    assert_eq!(t.served_grp1(), 0x0008 | HEARD);
+    assert_eq!(t.drain(), [0xC0]);
+    t.wr(accif::RBRXICWR, 7);
+    t.ack_served();
+    t.tick_to(999 + 7 * IR_BT);
+    assert_eq!(t.served_grp1(), HEARD, "six words wait");
+    t.tick_to(999 + 8 * IR_BT);
+    assert_eq!(t.served_grp1(), 0x0008 | HEARD, "seven do");
+    assert_eq!(t.drain(), [1, 2, 3, 4, 5, 6, 7]);
+    t.ack_served();
+    t.tick_to(999 + 11 * IR_BT);
+    assert_eq!(
+        t.served_grp1(),
+        0x0100 | HEARD,
+        "the frame's end, three words short of seven"
+    );
+    assert_eq!(t.drain(), [8, 9, 0xC1]);
+    assert_eq!(t.acc.ir.n_rx_frames, 1);
+    t.ack_served();
+    t.tick_to(999 + 20 * IR_BT);
+    assert_eq!(t.served_grp1(), 0, "and nothing more once it is read");
+    assert_eq!(t.acc.tick_due(), u64::MAX);
+}
+
+/// Sixteen bytes unread: the pointers would show sixteen words as none, so the sixteenth is lost and fifteen are read.
+#[test]
+fn test_ir_served_rx_overflow() {
+    let mut t = served();
+    let air: Vec<u8> = (0..16).collect();
+    t.tick_to(999);
+    assert_eq!(t.acc.ir_host_send(999, &air), 16);
+    t.tick_to(999 + 16 * IR_BT);
+    assert_eq!(t.acc.ir.n_rx_overflow, 1);
+    assert_eq!(t.drain(), air[..15]);
+}
+
+/// Sixteen bytes out of an interrupt-served ring, a byte a word from the high half: the TX net and IRUSR bit 2 once the
+/// last has left, and not before.
+#[test]
+fn test_ir_served_tx() {
+    let mut t = served();
+    let empty = u32::from(accif::IRUS_TXEMPTY);
+    assert_eq!(t.rd(accif::IRUSR) & empty, empty);
+    t.wr(accif::RBTXICWR, 15);
+    for b in 0..16u32 {
+        t.wr(accif::RBTXR, (0x40 + b) << 8);
+    }
+    assert_eq!(t.rd(accif::IRUSR) & empty, 0);
+    t.tick_to(1000 + 16 * IR_BT - 1);
+    assert_eq!(t.served_grp1(), 0);
+    t.tick_to(1000 + 16 * IR_BT);
+    assert_eq!(t.served_grp1(), TX_EMPTY);
+    assert_eq!(t.rd(accif::IRUSR) & empty, empty);
+    assert_eq!(waiting(t.rd(accif::RBTXCR)), 0);
+    let mut out = [0u8; 32];
+    assert_eq!(t.acc.ir_host_recv(&mut out), 16);
+    let want: Vec<u8> = (0x40..0x50).collect();
+    assert_eq!(out[..16], want);
+    // a ring no one serves from interrupts says nothing of the kind
+    let mut t = setup();
+    assert_eq!(t.rd(accif::IRUSR) & empty, 0);
+}
+
 /// A cable byte at FBRSR's reset value.
 const BT: u64 = 2260;
 

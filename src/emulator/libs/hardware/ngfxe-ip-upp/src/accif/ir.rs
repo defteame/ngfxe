@@ -13,12 +13,18 @@ impl Accif {
             && self.reg[(RBCSR >> 1) as usize] & RB_ROUTE == 0
     }
 
-    /// One entry into the RX ring; HW_AccIRRxInt1 pulses for every entry, the ring full or not.
+    /// One entry into the RX ring; HW_AccIRRxInt1 pulses for every entry, the ring full or not. In a ring served from
+    /// interrupts, once the words waiting are as many as RBRXICWR asks; its sixteenth word is lost, since the pointers its
+    /// driver counts by show sixteen as none \[D\].
     fn ir_rx_push(&mut self, w: u16, fx: &mut Effects) {
-        if !self.ir.rx_put(w) {
+        let served = self.ir_served.is_some();
+        let full = served && self.ir.rx_n as usize == RB_WORDS - 1;
+        if full || !self.ir.rx_put(w) {
             self.ir.n_rx_overflow += 1;
         }
-        fx.raise(self.nets.ir_rx);
+        if !served || self.ir.rx_n >= u32::from(self.reg[(RBRXICWR >> 1) as usize]) {
+            fx.raise(self.nets.ir_rx);
+        }
     }
 
     /// A byte from the air, into words; the frame-end byte completes a half-filled word and is otherwise not stored.
@@ -37,9 +43,16 @@ impl Accif {
             self.ir_rx_push(w, fx);
             self.ir.rx_half = false;
         }
+        if let Some(n) = self.ir_served {
+            fx.raise(n.heard);
+        }
         if eof {
-            self.ir.rx_frame_end = true;
             self.ir.n_rx_frames += 1;
+            if self.ir_served.is_some() {
+                fx.raise(self.nets.ir_frame_end);
+            } else {
+                self.ir.rx_frame_end = true;
+            }
         }
     }
 
@@ -88,7 +101,7 @@ impl Accif {
     }
 
     /// Advances the IrDA side to `now`: the TX ring's words into the air at the byte-time, the far end's bytes into the
-    /// RX ring, and the frame-end interrupt once the ring has drained.
+    /// RX ring, the frame-end interrupt once the ring has drained, and an interrupt-served TX ring's as it runs empty.
     pub(super) fn ir_tick(&mut self, now: u64, fx: &mut Effects) {
         let bt = self.ir_byte_ticks();
         while self.ir.tx_n != 0 && now >= self.ir.tx_next_at && !self.ring_fuart() {
@@ -103,6 +116,11 @@ impl Accif {
                 self.ir_rx_byte(b, fx);
             }
             self.ir.tx_next_at = self.ir.tx_next_at.wrapping_add(bt);
+            if self.ir.tx_n == 0
+                && let Some(n) = self.ir_served
+            {
+                fx.raise(n.tx);
+            }
         }
         while self.ir.from_host.n != 0 && now >= self.ir.rx_next_at {
             let b = self.ir.from_host.get().unwrap_or(0);

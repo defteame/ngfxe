@@ -9,7 +9,7 @@
 /// crate (the layer rule), so they wire the blocks with the node's values from here. The trials'
 /// `tests/tests/node_wiring.rs` holds the two tables equal.
 pub mod wiring {
-    use crate::accif::{AccifConfig, AccifNets};
+    use crate::accif::{AccifConfig, AccifNets, IrServed};
     use crate::brain::BrainConfig;
     use crate::mdi::sm::MdiSmConfig;
     use crate::mdi::{MdiConfig, MdiNets};
@@ -44,6 +44,11 @@ pub mod wiring {
         rx: NetId(0x17),
         ir_frame_end: NetId(0x0F),
         ir_rx: NetId(0x14),
+    };
+    /// The nets of an infrared ring served from interrupts (FIQ ids).
+    pub const IR_SERVED: IrServed = IrServed {
+        tx: NetId(0x13),
+        heard: NetId(0x12),
     };
     /// BRAIN's DMA channel 0's completion.
     pub const BRAIN_DMA_CH0: NetId = NetId(0x409);

@@ -29,6 +29,12 @@
 //! the ring is routed to IR and the transceiver is powered (the board's SD line, [`Accif::ir_power`]). With IRCSR
 //! bit 3 clear the receiver hears the phone's own LED.
 //!
+//! A driver that serves the ring from interrupts instead, a byte a word and no DMA, uses more of the block \[C:fw: the
+//! NHL-10's `euart1.pdd`, 5.53.0\]: a net of its own for the TX ring (`0x13`) and one for anything heard (`0x12`), the RX
+//! net at the words RBRXICWR asks for (0 and 1: every one), the frame end's as its byte arrives, whatever the ring holds,
+//! and IRUSR bit 2 while nothing is left to send. [`Accif::serve_ir`] turns that on; a node that doesn't call it keeps
+//! the behaviour above.
+//!
 //! Every interrupt is raised from [`Accif::tick`], outside any register callback, on the nets the node wires
 //! ([`AccifNets`]). The host sides ([`Accif::host_send`] and kin) are the world outside the phone (the FBUS cable's PC,
 //! the far IrDA device); their FIFOs, 8 KiB each, are saved whole.
@@ -94,6 +100,8 @@ pub const IRUSR: u32 = 0x14;
 pub const IR_REQ: u16 = 0x0400;
 /// IRUSR bit 6: its answer.
 pub const IRUS_ACK: u16 = 0x0040;
+/// IRUSR bit 2: nothing is left to send ([`Accif::serve_ir`]).
+pub const IRUS_TXEMPTY: u16 = 0x0004;
 /// ACCIFIRBRSR: the IrDA divisor.
 pub const IRBRSR: u32 = 0x18;
 /// IRTXPR.
@@ -108,7 +116,7 @@ pub const IRFER: u32 = 0x4A;
 pub const RBTXR: u32 = 0x54;
 /// RBRXR: the ring's RX data register.
 pub const RBRXR: u32 = 0x56;
-/// RBTXICWR: the words the TX net waits for (storage: the net fires as the F-UART's ring runs empty).
+/// RBTXICWR: the words the TX net waits for (storage: the net fires as the ring runs empty).
 pub const RBTXICWR: u32 = 0x5A;
 /// RBTXCR: TX pointers.
 pub const RBTXCR: u32 = 0x5C;
@@ -154,6 +162,15 @@ pub struct AccifNets {
     pub ir_frame_end: NetId,
     /// An IrDA RX ring entry (`HW_AccIRRxInt1`, FIQ `0x14`).
     pub ir_rx: NetId,
+}
+
+/// The nets of an infrared ring that the firmware serves from interrupts ([`Accif::serve_ir`]).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct IrServed {
+    /// The TX ring has run empty (FIQ `0x13`).
+    pub tx: NetId,
+    /// Something is heard (FIQ `0x12`).
+    pub heard: NetId,
 }
 
 /// Each host-side FIFO's bytes: a whole FBUS frame is 6 + 1024 + 5 bytes at most, and a preamble.
@@ -517,6 +534,9 @@ pub struct Accif {
     /// What its interrupts drive (the node's wiring).
     #[skip(wiring)]
     nets: AccifNets,
+    /// The infrared ring's further nets, where the firmware serves it from interrupts ([`Accif::serve_ir`]).
+    #[skip(wiring)]
+    ir_served: Option<IrServed>,
     /// The DSP's side (`None` in HLE mode); its state is the [`LLE_SECTION`] section.
     #[skip(wiring)]
     pub lle: Option<LlePart<AccifLle>>,
@@ -629,6 +649,7 @@ impl Accif {
                 ..AccifIr::default()
             },
             nets: cfg.nets,
+            ir_served: None,
             lle: None,
             lport_idle: false,
         };
@@ -649,6 +670,12 @@ impl Accif {
     /// block keeps the bit as written unless told: no section changes.
     pub const fn set_lport_idle(&mut self, on: bool) {
         self.lport_idle = on;
+    }
+
+    /// Declares the infrared ring served from interrupts, on `nets` (the module's text has what changes). The node calls it
+    /// before the first step on a die whose firmware does so. Wiring: no section changes.
+    pub const fn serve_ir(&mut self, nets: IrServed) {
+        self.ir_served = Some(nets);
     }
 
     /// `LSSR` as read: its cell, with [`LS_TXNONE`] set where the third port is empty.
@@ -687,12 +714,14 @@ impl Accif {
         self.reg[(FSSR >> 1) as usize]
     }
 
-    /// IRUSR: bit 6 answers IRCSR bit 10; everything else is storage.
+    /// IRUSR: bit 6 answers IRCSR bit 10, and bit 2 says an interrupt-served ring has nothing left to send; everything
+    /// else is storage.
     #[must_use]
     pub const fn irusr(&self) -> u16 {
         let req = self.reg[(IRCSR >> 1) as usize] & IR_REQ;
         let kept = self.reg[(IRUSR >> 1) as usize] & (0xFFFF ^ IRUS_ACK);
-        kept | if req != 0 { IRUS_ACK } else { 0 }
+        let sent = self.ir_served.is_some() && self.ir.tx_n == 0;
+        kept | if req != 0 { IRUS_ACK } else { 0 } | if sent { IRUS_TXEMPTY } else { 0 }
     }
 
     /// The UART sets or clears its status `bits` in FSSR and the opposite in FSCR.
