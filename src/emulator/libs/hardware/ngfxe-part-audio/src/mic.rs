@@ -147,6 +147,20 @@ impl Mic {
         self.repeat = if pcm.is_empty() { 0 } else { pcm.len() + pause };
     }
 
+    /// The sound of [`Mic::samples`] and [`Mic::pause`], told elsewhere.
+    pub fn load_as(&mut self, pcm: &[i16], pause: Option<usize>) {
+        self.load_looped(pcm, pause.unwrap_or(0));
+        if pause.is_none() {
+            self.repeat = 0;
+        }
+    }
+
+    /// The samples of quiet after which the built-in sample is heard again; `None` for a sound heard once.
+    #[must_use]
+    pub fn pause(&self) -> Option<usize> {
+        self.repeat.checked_sub(self.pcm.len()).filter(|_| self.repeat != 0)
+    }
+
     /// `out.len()` samples from sample `from` of a listening (the DSP's microphone port): the sound, looped if built
     /// in, else silence after its end.
     pub fn read(&self, from: u32, out: &mut [i16]) {
@@ -350,6 +364,20 @@ mod tests {
         let mut out = [9i16; 4];
         m.read(0, &mut out);
         assert_eq!(out, [4, 5, 0, 0], "a file's sound once");
+    }
+
+    #[test]
+    fn a_sound_told_elsewhere_is_the_same_sound() {
+        let (mut looped, mut once) = (Mic::default(), Mic::default());
+        looped.load_looped(&[1, 2, 3], 2);
+        once.load(&[4, 5], 8_000).unwrap();
+        for (m, pause) in [(looped, Some(2)), (once, None), (Mic::default(), None)] {
+            assert_eq!(m.pause(), pause);
+            let mut told = Mic::default();
+            told.load_looped(&[9; 7], 1);
+            told.load_as(m.samples(), m.pause());
+            assert_eq!(told, m);
+        }
     }
 
     #[test]
