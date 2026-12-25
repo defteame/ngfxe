@@ -257,6 +257,8 @@ async fn take_image(
         .await
         .map_err(refused)?;
     let written = store.write(dst, &bytes).await;
+    // what was read of the one there before says nothing of this one, though both have one size
+    w.borrow_mut().images.remove(dst);
     Box::pin(kept_images::changed(w, store, dst, kept, written))
         .await
         .map_err(refused)?;

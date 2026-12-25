@@ -7,9 +7,10 @@
 //
 // `--case whole`: two phones with a snapshot of each, a third with none, then the update: each of the two keeps the
 // image, once, whatever updates follow, and its snapshot, never opened before, starts and exports; *Storage…* counts it
-// with the phones; the zip with the history has it; it goes with the last snapshot. A phone that runs from the image
-// while it is updated or deleted keeps it for the snapshot it saves after, or for nothing. A snapshot whose image is
-// gone (an update of an earlier version kept none) is refused in plain words, with nothing of its phone changed.
+// with the phones; the zip with the history has it; it goes with the last snapshot. The library and a phone made of the
+// image after the update name the new one. A phone that runs from the image while it is updated or deleted keeps it for
+// the snapshot it saves after, or for nothing. A snapshot whose image is gone (an update of an earlier version kept
+// none) is refused in plain words, with nothing of its phone changed.
 // `--case full`: a storage that is full at the first phone's copy, at the second's, or at the new image: nothing is
 // replaced, no copy stays, the message says what to do, and the phones start as before. With room again the update is
 // done.
@@ -206,8 +207,17 @@ if (which === "whole") {
   same("kept_for_each", [images(two), images(plain)], [image, []]);
   same("counted_with_the_phones", await phonesBytes(), counted + 2 * size);
 
+  // the library and a phone made of the image name the new one, though the old one had its size
+  const now = opfsFiles().get(die);
+  same("one_size", now?.length, old.length);
+  same("listed_as_the_new", (await core.refresh()).images.find((i) => i.key === key)?.sha256, sha(now));
+
   // a phone of the new image, and that one updated in its turn, twice: each keeps the one it needs, and no second copy
   const three = await phone("Three");
+  const made = ["phone.toml", "image.stamp"].map((f) =>
+    new TextDecoder().decode(opfsFiles().get(`${three.folder}/${f}`)).includes(sha(now)),
+  );
+  same("made_of_the_new", made, [true, true]);
   const threeSnap = await ran(three, "Before");
   await fetched(first, oldId, true);
   const other = images(three);
