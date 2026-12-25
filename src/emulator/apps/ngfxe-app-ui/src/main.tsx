@@ -21,6 +21,7 @@ import { probeGate, renewCode, wordsOfProbe } from "./core/gate";
 import { errorText } from "./shared/lib/text";
 import { installMeasurePanel, measureAsked } from "./features/developer/measure";
 import { installLeave } from "./app/leave";
+import { endStuckLoad } from "./app/loadBar";
 import { installTestHooks, pageDeps } from "./app/page";
 import { applyAppearance, readAppearance } from "@ngfxe/ui-kit/theme";
 import { pageStorage } from "@ngfxe/ui-kit/storage";
@@ -64,6 +65,8 @@ const tryId = new URLSearchParams(window.location.search).get("try");
 const el = document.getElementById("root");
 if (!el) throw new Error("the page has no #root");
 const root = createRoot(el);
+// Safari's loading bar, which could stand at a tenth for good over a page come to by Back (`./app/loadBar.ts`)
+endStuckLoad(window);
 // the kept theme on the page before it starts (the store keeps it from then on), so a light page is not dark until its
 // core is up; and in a desktop window, the web view's own menu and keys kept from it (`@ngfxe/host-web/desktop`)
 applyAppearance(readAppearance((key) => pageStorage.get(key)));

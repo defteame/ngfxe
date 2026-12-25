@@ -4,8 +4,9 @@
 // asks for; or by a plain load, with Chrome's reasons) and checked: the kept state whole (as kept.mjs reads it),
 // nothing committed while away or by the return, the left page's worker gone and the core's files reopened with no
 // handle refused, the phone's Web Lock let go while away and held again, the phone powered on, and a clean stop leaving
-// no journal. The lock while away is read from the app's origin by a probe tab on a static file (`LICENSE.txt`). The
-// return is judged once settled, in the document that showed last (`returned`).
+// no journal; and that the tab's history and the page's address are as the leaving left them, though the start puts its
+// own entry in its own place (`app/loadBar.ts`). The lock while away is read from the app's origin by a probe tab on a
+// static file (`LICENSE.txt`). The return is judged once settled, in the document that showed last (`returned`).
 //
 // Once with a mouse, once with a finger (a phone's viewport). The page, the die's phone and the address are the
 // harness's (`h`); the driving is drive.mjs's.
@@ -43,6 +44,11 @@ const SHOWS = `(() => {
     }
   };
   addEventListener("pageshow", (e) => note("show", e));
+  // the page's own entry put in its own place as it starts (app/loadBar.ts): the address it had and has
+  const was = location.href;
+  window.navigation?.addEventListener("currententrychange", (e) => {
+    if (e.navigationType === "replace") window.__ownEntry = [was, location.href, history.length];
+  });
   addEventListener("pagehide", (e) => note("hide", e));
 })();`;
 
@@ -289,6 +295,10 @@ export function bfcacheScenes(h) {
           : kept
             ? "a plain load (kept in the back-forward cache, then put out of it)"
             : "a plain load (not kept in the back-forward cache)";
+      // the tab's history as the leaving left it, the app's entry shown and put in its own place by the page's start
+      const ownEntry = await p.eval("window.__ownEntry ?? null");
+      const histBack = await p.send("Page.getNavigationHistory");
+      const urls = (x) => JSON.stringify(x.entries.map((e) => e.url));
       const after = await committedIn(p, folder);
       const workersBack = await workersOf(b, origin);
       const listed = home.phones.find((x) => x.key === made.key);
@@ -327,6 +337,9 @@ export function bfcacheScenes(h) {
         // back from the cache, loaded again as app/leave.ts asks (a plain load needs none); the lock: the page's while
         // it ran, let go while away, held again once it runs
         loaded_again_after_cache: restoredAt < 0 || loadedAgain,
+        // the bar of WebKit ended by the start (app/loadBar.ts), at the same address, with nowhere new in the history
+        own_entry_replaced: ownEntry !== null && ownEntry[0] === ownEntry[1] && ownEntry[2] === hist.entries.length,
+        history_as_left: urls(histBack) === urls(hist) && histBack.currentIndex === hist.currentIndex - 1,
         lock_while_running: lockRunning.includes(lock),
         no_lock_away: !lockAway.includes(lock),
         lock_after: lockBack.includes(lock),

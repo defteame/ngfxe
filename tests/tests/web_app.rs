@@ -1627,7 +1627,7 @@ fn a_phone_whose_state_cannot_be_kept_runs_marked_and_is_kept_once_it_can() {
 }
 
 /// The checks of the tab left for another site and brought back (`bfcache-return`, `bfcache-return-touch`).
-const BACK: [&str; 14] = [
+const BACK: [&str; 16] = [
     "committed_before",
     "whole_away",
     "never_older",
@@ -1636,6 +1636,8 @@ const BACK: [&str; 14] = [
     "listed_whole",
     "no_handle_refused",
     "loaded_again_after_cache",
+    "own_entry_replaced",
+    "history_as_left",
     "lock_while_running",
     "no_lock_away",
     "lock_after",
