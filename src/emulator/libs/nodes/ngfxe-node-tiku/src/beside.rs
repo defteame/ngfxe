@@ -65,6 +65,15 @@ const WORKS: u64 = 4;
 /// it rings and in a call, sends on it every 480 ms at least, silent or not \[S: 05.02, the slow associated channel\].
 const SENDING: u64 = 26_000_000;
 
+/// Steps between two looks whether one processor core is enough for a phone that sends nothing, 250 ms of the phone's
+/// time, and the instructions a step of its three cores from which it is not. While a game with sound is loaded or
+/// played they run 3.1 to 3.7 a step; as the phone starts 2.8 but for two moments, in a menu, with a tune or the
+/// camera's picture 2.4 at most \[I: counted over the 6230's day, 250 ms at a time\].
+const LOAD_LOOK: u64 = 6_500_000;
+const LOAD: u64 = 3;
+/// How long such a look counts, one second of the phone's time.
+const LOADED: u64 = 26_000_000;
+
 /// Whether the phone sends, by its bursts.
 #[derive(Copy, Clone, Debug, Default)]
 struct Sends {
@@ -79,6 +88,30 @@ impl Sends {
     fn at(&mut self, now: u64, bursts: u64) -> bool {
         if self.bursts.replace(bursts).is_some_and(|b| b != bursts) {
             self.until = now + SENDING;
+        }
+        now < self.until
+    }
+}
+
+/// Whether the phone's three cores together have more work than one of the host's does in the phone's time.
+#[derive(Copy, Clone, Debug, Default)]
+struct Loaded {
+    /// The step and the instructions at the last look; `None` before the first.
+    look: Option<(u64, u64)>,
+    /// The step up to which the last look with that much work counts.
+    until: u64,
+}
+
+impl Loaded {
+    /// The look at step `now`, `done` instructions run so far: whether there were `least` a step over `every` steps.
+    fn at(&mut self, now: u64, done: u64, (every, least): (u64, u64)) -> bool {
+        let (at, from) = *self.look.get_or_insert((now, done));
+        let steps = now.saturating_sub(at);
+        if steps >= every {
+            self.look = Some((now, done));
+            if done.saturating_sub(from) >= steps.saturating_mul(least) {
+                self.until = now + LOADED;
+            }
         }
         now < self.until
     }
@@ -368,7 +401,10 @@ pub(crate) struct Beside {
     /// The step the device phase must come to for the A-DSP.
     due: u64,
     sends: Sends,
-    /// It goes out for its work though the phone sends nothing (a test's).
+    loaded: Loaded,
+    /// How often [`Loaded`] looks, and the instructions a step it looks for.
+    load: (u64, u64),
+    /// It goes out for its work though the phone sends nothing and has little to do (a test's).
     silent: bool,
     /// It goes out wherever it can and stays there, idle or not (a test's).
     idle: bool,
@@ -423,6 +459,8 @@ impl Beside {
             deaf: false,
             look: None,
             sends: Sends::default(),
+            loaded: Loaded::default(),
+            load: (LOAD_LOOK, LOAD),
             silent: false,
             idle: false,
             due: u64::MAX,
@@ -802,11 +840,12 @@ impl TikuNode {
     }
 
     /// Whether the A-DSP has work enough to go out for, at home: by its instructions over the last [`LOOK`] steps, and
-    /// only while the phone sends. It rings and is in a call then, which is where one processor core is not enough. A
-    /// tone, a game or the camera's picture would cost the host more on two cores and gain nothing, and so would an idle
-    /// core.
+    /// only where one processor core is not enough: while the phone sends, for it rings and is in a call then, and
+    /// where its three cores have much to do at once ([`LOAD`]). A tone, a tune or the camera's picture would cost the
+    /// host more on two cores and gain nothing, and so would an idle core.
     fn beside_works(&mut self) -> bool {
         let bursts = self.fab.d.radio.net.n_tx_bursts;
+        let mcu = self.cpu.counts().steps;
         let (Some(b), Some(d)) = (self.fab.beside.as_deref_mut(), self.dsps.as_deref()) else {
             return false;
         };
@@ -820,8 +859,9 @@ impl TikuNode {
             return false;
         }
         b.look = Some((now, done));
-        let sends = b.sends.at(now, bursts) || b.silent;
-        sends && done.saturating_sub(from).saturating_mul(WORKS) >= steps
+        let all = mcu.wrapping_add(d[0].agent.core().instret()).wrapping_add(done);
+        let (sends, loaded) = (b.sends.at(now, bursts), b.loaded.at(now, all, b.load));
+        (sends || loaded || b.silent) && done.saturating_sub(from).saturating_mul(WORKS) >= steps
     }
 
     /// Whether the A-DSP may go out now, at a step's top.
@@ -1311,6 +1351,7 @@ impl TikuNode {
             ("every", Some(n)) => b.every = n,
             ("places", Some(n)) => b.places = u32::try_from(n).unwrap_or(u32::MAX),
             ("hear", Some(n)) => b.stretch = n,
+            ("load", Some(n)) => b.load = if on { (2 * LOOK, n) } else { (LOAD_LOOK, LOAD) },
             ("deaf", None) => b.deaf = on,
             ("silent", None) => b.silent = on,
             ("idle", None) => b.idle = on,
@@ -1329,6 +1370,7 @@ impl TikuNode {
             // the steps may be earlier ones
             b.look = None;
             b.sends = Sends::default();
+            b.loaded = Loaded::default();
             self.fab.a_out = false;
             // the NOR may be another
             b.flash = None;
@@ -1352,5 +1394,24 @@ mod tests {
         assert!(s.at(26_100 + 12_480_001, 9));
         assert!(s.at(26_100 + 12_480_000 + SENDING, 9));
         assert!(!s.at(26_101 + 12_480_000 + SENDING, 9));
+    }
+
+    #[test]
+    fn a_phone_is_loaded_for_a_second_after_a_look_with_much_work() {
+        let mut l = Loaded::default();
+        let mut done = 1_000_000_000;
+        let mut now = 0;
+        let mut on = |a_step: u64, steps: u64| {
+            for _ in 0..steps / LOOK {
+                (now, done) = (now + LOOK, done + LOOK * a_step);
+                l.at(now, done, (LOAD_LOOK, LOAD));
+            }
+            l.at(now, done, (LOAD_LOOK, LOAD))
+        };
+        assert!(!on(LOAD - 1, 10 * LOAD_LOOK), "less work than that");
+        assert!(!on(LOAD, LOAD_LOOK / 2), "and that much for a moment");
+        assert!(on(LOAD, 2 * LOAD_LOOK));
+        assert!(on(0, LOADED - LOAD_LOOK), "a second of it");
+        assert!(!on(0, 2 * LOAD_LOOK));
     }
 }

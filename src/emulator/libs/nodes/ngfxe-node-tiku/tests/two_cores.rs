@@ -1469,7 +1469,22 @@ fn an_idle_a_dsp_stays_home() {
     };
     assert_eq!(outs(idles.clone(), Some("silent")), 0, "idle: at home");
     assert_eq!(outs(works.clone(), Some("silent")), 1, "at work: out");
-    assert_eq!(outs(works, None), 0, "at work, but the phone sends nothing: at home");
+    assert_eq!(
+        outs(works.clone(), None),
+        0,
+        "at work, but the phone sends nothing: at home"
+    );
+    assert_eq!(
+        outs(works.clone(), Some("load.1")),
+        1,
+        "with much work in the phone: out, though it sends nothing"
+    );
+    assert_eq!(outs(works, Some("load.9")), 0, "with less than that: at home");
+    assert_eq!(
+        outs(idles.clone(), Some("load.1")),
+        0,
+        "and idle at home, whatever the others do"
+    );
     assert_eq!(outs(idles, Some("idle")), 1, "and out idle where a test asks for it");
 }
 

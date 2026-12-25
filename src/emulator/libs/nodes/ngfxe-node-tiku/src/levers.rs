@@ -203,7 +203,8 @@ pub const FIRST_BLOCKS_AFTER_STEPS: u32 = 16;
 /// its translator takes before it begins anew; `two-cores.turns` runs the two
 /// nodes by turns on one thread, `two-cores.stay` keeps it out on a host with no processor core to spare,
 /// `two-cores.deaf` home while the phone listens to its microphone, `two-cores.silent` has it go out for its work
-/// though the phone sends nothing, and `two-cores.idle` wherever it can, where it does nothing too.
+/// though the phone sends nothing, `two-cores.load.N` where the three cores run N instructions a step over 1 ms, and
+/// `two-cores.idle` wherever it can, where it does nothing too.
 pub const TWO_CORES: &str = "two-cores";
 
 /// A DSP's writes into the memory both DSPs reach left out of the other's decoded code (`crate::dsp_bus`'s peer

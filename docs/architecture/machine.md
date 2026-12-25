@@ -571,14 +571,15 @@ for the interpreter. The memory it last wrote from the same place is saved as it
 Beside a leading MCU, a DSP's write to its own block does not end its run, with both DSPs running
 (`mcu-lead.pair-writes`) or one (`mcu-lead.lone-writes`).
 
-The A-DSP can also run on a processor core of its own (`two-cores`, off as built, on in the apps). A second node runs
-it up to 65,000 steps ahead, on copies of the blocks it reaches. The machine's node makes each of its accesses on the
-real blocks, in the access's own step, and compares what was read. At the first difference the A-DSP goes back to a
-kept point and runs again, so a wrong guess costs time and changes nothing. It goes out only while it has work and the
-phone sends: from before the first ring to the end of a call, and with data on the air. Whatever needs the whole
-machine, a saved state for one, brings it home first. Where the split gains nothing, as on a busy computer, it stays
-home for some seconds of the phone's time. Its translator there begins anew once its tables are full, for they keep a
-place for every link of every block it ever made.
+The A-DSP can also run on a processor core of its own (`two-cores`, off as built, on in the apps). A second node runs it
+up to 65,000 steps ahead, on copies of the blocks it reaches. The machine's node makes each of its accesses on the real
+blocks, in the access's own step, and compares what was read. At the first difference the A-DSP goes back to a kept
+point and runs again, so a wrong guess costs time and changes nothing. It goes out only while it has work and either the
+phone sends (from before the first ring to the end of a call, and with data on the air) or the three cores together run
+three instructions a step for a quarter of a second, as while a game with sound is loaded and played. Whatever needs the
+whole machine, a saved state for one, brings it home first. Where the split gains nothing, as on a busy computer, it
+stays home for some seconds of the phone's time. Its translator there begins anew once its tables are full, for they
+keep a place for every link of every block it ever made.
 
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two
