@@ -442,13 +442,19 @@ const LIGHT_LINES: &str = concat!(
 
 /// A charger's readings: another board's, which this software's windows accept.
 const CHARGER_READINGS: &str = concat!(
-    "survey:boards (a UEM board's readings: VCHAR with a charger in and out, ICHAR with the charge switch closed and ",
-    "open); ",
+    "doc:rh51/Iss3/01-rh51-gen p. 10 and 07-rh51-sysmod p. 12 (the ACP-12, in the phone's box, and the LCH-12), its ",
+    "plate 5.7 V and 800 mA [W], which charges a BL-5C in an hour and a half by Nokia's user guides [W]; ",
     builds!(
-        "(the charger's identification wants an average VCHAR of 5250 to 9550 mV, at 0x529A2238, and an ICHAR of 170 to ",
-        "930 mA, at 0x529A2290 and 0x529A22D6; its conversion at 0x52997420, with the constants of a started phone, ",
-        "makes 0x0174 6205 mV and 0x0180 542 mA, 0x0002 81 mV and 0x0004 10 mA) [C:fw]; "
-    ),
+        "(the conversion at 0x52997420, with the constants of a started phone, 6.0251 times a reading's mV for VCHAR ",
+        "and 0.51 mA a mV for ICHAR, makes 0x0155 5,692 mV and 0x0238 800 mA; the charger's identification wants an ",
+        "average VCHAR of 5250 to 9550 mV, at 0x529A2238, and an ICHAR of 170 to 930 mA, at 0x529A2290 and ",
+        "0x529A22D6) [C:fw]"
+    )
+);
+/// The charger's inputs with none in, or its switch open.
+const NO_CHARGER: &str = concat!(
+    "survey:boards (a UEM board's readings of VCHAR with no charger and of ICHAR with the charge switch open); ",
+    builds!("(0x0002 is 81 mV and 0x0004 10 mA by its conversion) [C:fw]; "),
     "this board's own readings are not taken [S]"
 );
 
@@ -467,10 +473,10 @@ const BUTTON_READINGS: &str = concat!(
 static UEM_SETUP: UemSetup = UemSetup {
     adc: &UEM_ADC,
     charger: ChargerLevels {
-        vchar_in: Fact::s(0x0174, CHARGER_READINGS),
-        vchar_out: Fact::s(0x0002, CHARGER_READINGS),
-        ichar_on: Fact::s(0x0180, CHARGER_READINGS),
-        ichar_off: Fact::s(0x0004, CHARGER_READINGS),
+        vchar_in: Fact::d(0x0155, CHARGER_READINGS),
+        vchar_out: Fact::s(0x0002, NO_CHARGER),
+        ichar_on: Fact::d(0x0238, CHARGER_READINGS),
+        ichar_off: Fact::s(0x0004, NO_CHARGER),
     },
     headset: HeadsetLevels {
         detect_in: Fact::d(

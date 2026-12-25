@@ -47,8 +47,7 @@ const LOW: &str = "5";
 const LAST: &str = "1";
 /// How long the phone takes to say it charges, and to close its charge switch.
 const CHARGING_BY: u64 = 20 * SECOND;
-/// How long the phone charges in the trial, and the charge that puts in: 542 mA on the 7610 and 421 mA on the 6600,
-/// less 15 mA, into 850 mAh.
+/// How long the phone charges in the trial: its charger's 800 mA less the 15 mA it draws itself, into 850 mAh.
 const CHARGES_FOR: u64 = 120 * SECOND;
 /// How long the last percent takes the charger at most.
 const FULL_BY: u64 = 1_500 * SECOND;
@@ -212,10 +211,10 @@ fn levels(c: &mut Checks, at: usize) -> Result<(), Failed> {
     ));
     c.ok("still charging", now.charger && now.charging)?;
     let gained = now.cell_permille.zip(from).map_or(0, |(now, from)| now - from);
-    // 120 s of 406 to 527 mA into 850 mAh: 16 to 21 permille
+    // 120 s of 785 mA into 850 mAh: 31 permille
     c.ok(
         &format!("the charge rose by {gained} permille"),
-        (15..=22).contains(&gained),
+        (29..=32).contains(&gained),
     )?;
     c.ok(
         "its voltage stands above the one at rest",

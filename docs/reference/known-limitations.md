@@ -90,7 +90,6 @@ A developer build of the command line (`--features wd2`) runs:
 What is missing:
 
 - It has no Bluetooth or USB.
-- A charger and a headset give it another phone's readings.
 - Its software sets its clock once more about a minute after the first start's questions, and stores that some four
   seconds later. Switched off or restarted in between, it asks for the time and the date again. An alarm set before
   that doesn't switch it on.

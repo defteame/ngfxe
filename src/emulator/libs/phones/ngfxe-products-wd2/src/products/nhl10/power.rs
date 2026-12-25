@@ -42,8 +42,13 @@ pub(super) static NETS: [Link; 15] = [
 
 const CELL: &str = "doc:nhl10/Iss4/07-nhl10-sysmod p. 12 and doc:nhl10/Schematics_4.0 p. 2 (BL-5C, 75 kOhm \
                     BSI and 47 kOhm thermistor). The WD2 charged-cell readings stand in pending measurements [S]";
-const PLUG: &str = "survey:boards (the levels on other UEMK boards stand in for the charger input and the \
+const PLUG: &str = "survey:boards (the levels on other UEMK boards stand in for the inputs with no charger and the \
                     headset's button on X381)";
+const CHARGER: &str = "doc:nhl10/Iss4/07-nhl10-sysmod p. 11 (the ACP-12 and the LCH-12), its plate 5.7 V and 800 mA \
+                       [W], which charges a BL-5C in an hour and a half by Nokia's user guides [W]; by V 5.53.0's own \
+                       values (from 0x52AC99E4: 6.0132 times a reading's mV for VCHAR, 0.3968 mA a mV for ICHAR) \
+                       0x0156 is 5,697 mV and 0x02DB 800 mA; the charger's identification wants an average VCHAR of \
+                       5250 to 9550 mV, at 0x52992EA0, and an ICHAR of 170 to 930 mA, at 0x52992EFA [C:fw]";
 /// X381's switch joins HEADINT to the HF line until a plug opens it.
 const JACK: &str = "doc:nhl10/Iss4/07-nhl10-sysmod p. 16 (under 0.8 V with no plug in, by the HF line's pull-down; \
                     pulled up to 2.7 V with a plug in), at the counts of the 8310's connector, the same kind [D]; the \
@@ -78,9 +83,9 @@ static SETUP: UemSetup = UemSetup {
         sample(13, 0x03F5, PLUG),
     ],
     charger: ChargerLevels {
-        vchar_in: Fact::s(0x0174, PLUG),
+        vchar_in: Fact::d(0x0156, CHARGER),
         vchar_out: Fact::s(0x0002, PLUG),
-        ichar_on: Fact::s(0x0180, PLUG),
+        ichar_on: Fact::d(0x02DB, CHARGER),
         ichar_off: Fact::s(0x0004, PLUG),
     },
     headset: HeadsetLevels {
