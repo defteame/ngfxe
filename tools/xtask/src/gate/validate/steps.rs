@@ -2607,6 +2607,31 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the wd2 family's own files, each phone's die started again with a card in its slot: its File manager copies the card's
+    // file into the phone's memory, and the apps' reader gives it from the flash (needs the dies in NGFXE_CACHE, which
+    // features-wd2-factory makes; it skips a phone, and says so, without its die)
+    Row::new(
+        "features-wd2-files",
+        "a file the wd2 family's phones copy into their memory is read from their flash (wd2_files)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_files",
+                "--locked",
+            ],
+            "the apps' reader does not give the wd2 family's own files: the drive in the flash not read, a tone of the ROM \
+             missing, a system file listed, the copied file not the card's, or the listing lost while the phone writes",
+        ),
+    )
+    .of("wd2"),
     // the wd2 family's microphone, each phone's die started again with a tone in the microphone: the voice recorder
     // records it and plays it back (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says
     // so, without one)

@@ -324,6 +324,11 @@ harness = false             # the 7610 and the 6600 erase their drive's blocks a
 required-features = ["wd2"]
 
 [[test]]
+name = "wd2_files"
+harness = false             # the two phones copy a file into their own memory, and the apps' reader gives it
+required-features = ["wd2"]
+
+[[test]]
 name = "wd2_recorder"
 harness = false             # the 7610's voice recorder records the microphone and plays it back
 required-features = ["wd2"]

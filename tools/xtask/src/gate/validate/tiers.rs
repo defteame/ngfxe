@@ -1303,6 +1303,7 @@ features-wd2-clock long wd2
 features-wd2-panel long wd2
 features-wd2-card long wd2
 features-wd2-flash long wd2
+features-wd2-files long wd2
 features-wd2-recorder long wd2
 features-wd2-camera long wd2
 features-wd2-restart long wd2
@@ -1646,6 +1647,7 @@ parity-tier-ab parity
             "wd2_panel",
             "wd2_card",
             "wd2_flash",
+            "wd2_files",
             "wd2_recorder",
             "wd2_camera",
         ] {
