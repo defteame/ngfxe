@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A Symbian phone's end of the line, as far as the login: a PPP client that asks for an address, a name server and
-//! header compression, a resolver and one connection to port 3004. Written from the RFCs and from what the
-//! 6600's software sends \[C:fw\].
+//! header compression, a resolver, one connection to port 3004, and the file service behind port
+//! 3000. Written from the RFCs and from what the 6600's software sends \[C:fw\].
 
 use core::time::Duration;
 
 use ngfxe_pc::ppp::frame::{Style, Unwrap, wrap};
 use ngfxe_tcpip::tcp::{State, Tcp4};
 use ngfxe_tcpip::wire::{self, Ends};
+
+use super::scrfs::Scrfs;
 
 /// How a phone differs from the usual one.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -51,6 +53,9 @@ pub(crate) struct Phone {
     ip_id: u16,
     slot: Option<usize>,
     told: bool,
+    /// Its file service, behind port 3000.
+    pub(crate) files: Scrfs,
+    come: Vec<u8>,
 }
 
 fn ticks(t: Duration) -> u64 {
@@ -80,6 +85,8 @@ impl Phone {
             ip_id: 0,
             slot: None,
             told: false,
+            files: Scrfs::default(),
+            come: Vec::new(),
         }
     }
 
@@ -150,6 +157,13 @@ impl Phone {
             self.ask();
         }
         self.login();
+        for c in self.tcp.conns.iter_mut().filter(|c| c.lport == 3000) {
+            self.come.append(&mut c.recv);
+            self.files.hears(&mut self.come, &mut c.send);
+            if c.peer_fin {
+                c.close();
+            }
+        }
         let mut out = Vec::new();
         self.tcp.poll(ticks(now), &mut self.ip_id, &mut out);
         for p in out {
@@ -227,7 +241,7 @@ impl Phone {
         } else if let Some(t) = wire::parse_tcp(&ip) {
             let mut out = Vec::new();
             self.tcp
-                .input(ticks(self.now), &ip, &t, |_| false, &mut self.ip_id, &mut out);
+                .input(ticks(self.now), &ip, &t, |port| port == 3000, &mut self.ip_id, &mut out);
             for p in out {
                 self.say(0x0021, &p);
             }

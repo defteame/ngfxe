@@ -21,6 +21,7 @@ use crate::error::{Error, Trouble, repr, timed_out};
 use crate::files::{FileAnswer, FileStep, Service};
 use crate::io::{Ask, Io, Line, secs};
 use crate::irda::SendResult;
+use crate::mrouter;
 use crate::obex::client::{Client, Object, OnLine, Progress};
 use crate::obex::files::{PC_SUITE, run, target};
 use crate::obex::guess_type;
@@ -370,11 +371,17 @@ pub async fn obex(io: &Io, radio: &Radio, service: &Service, max: u16) -> Result
         Service::PcSuite => PC_SUITE,
         Service::FileTransfer => sdp::short(uuid::FILE_TRANSFER),
         Service::ObjectPush => sdp::short(uuid::OBJECT_PUSH),
+        Service::MRouter => sdp::short(uuid::SERIAL_PORT),
         Service::Other { uuid, .. } => *uuid,
     };
     let mut line = OnLine::new(Rfcomm::open(io, radio, u, service.name()).await?);
     let client = Client::connect(&mut line, target(service), max).await?;
     Ok((line, client))
+}
+
+/// The phone's serial port, which its PC Suite service is behind.
+async fn serial(io: &Io, radio: &Radio) -> Result<Rfcomm, Error> {
+    Rfcomm::open(io, radio, sdp::short(uuid::SERIAL_PORT), Service::MRouter.name()).await
 }
 
 /// Pushes `data` as `name` to the phone's Inbox, the phone looked for up to `timeout`.
@@ -421,6 +428,9 @@ pub async fn files(
     obex_max: usize,
 ) -> Result<Vec<FileAnswer>, Error> {
     connect(io, radio, timeout).await?;
+    if *service == Service::MRouter {
+        return mrouter::files::on(serial(io, radio).await?, 1, steps, timeout).await;
+    }
     let max = u16::try_from(obex_max).unwrap_or(u16::MAX);
     let (mut line, client) = obex(io, radio, service, max).await?;
     let done = run(&mut line, &client, service, steps, obex_max).await?;

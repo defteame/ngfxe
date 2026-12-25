@@ -4,7 +4,8 @@
 //! person does in a file window (look, copy to the PC, copy to the phone, rename, delete) and what an installation does.
 //!
 //! A job does a list of [`FileStep`]s in one session and brings a [`FileAnswer`] for each. What a service can do is
-//! known before one starts ([`Service::offers`]); how it does it is the service's own module ([`crate::obex::files`]).
+//! known before one starts ([`Service::offers`]); how it does it is the service's own module ([`crate::obex::files`],
+//! [`crate::mrouter::files`]).
 //!
 //! **A path** is written as the phone writes it: `E:\Images\a.jpg`, `/` as good as `\`. The empty one is where the
 //! drives are.
@@ -24,6 +25,8 @@ pub enum Service {
     FileTransfer,
     /// Object Push: the phone's Inbox, which takes files and shows none.
     ObjectPush,
+    /// The 6600's way to the maker's PC software: its file service behind mRouter ([`crate::mrouter::files`]).
+    MRouter,
     /// Another one that speaks OBEX, by its UUID in the phone's service records and its Target.
     Other {
         /// Its UUID.
@@ -41,6 +44,7 @@ impl Service {
             Service::PcSuite => "PC Suite",
             Service::FileTransfer => "File Transfer",
             Service::ObjectPush => "Object Push",
+            Service::MRouter => "mRouter",
             Service::Other { .. } => "another service",
         }
     }
@@ -61,6 +65,10 @@ impl Service {
             Service::ObjectPush => Offers {
                 look: false,
                 delete: false,
+                ..folders
+            },
+            Service::MRouter => Offers {
+                rename: true,
                 ..folders
             },
         }
@@ -159,8 +167,8 @@ pub enum FileStep {
         /// The file.
         path: String,
     },
-    /// A folder deleted. What a phone does with one that is not empty is not known yet: it may refuse, or delete all
-    /// that is in it.
+    /// A folder deleted. With one that is not empty a phone may refuse, as the 6600 does behind mRouter \[C:run\], or
+    /// delete all that is in it.
     RemoveFolder {
         /// The folder.
         path: String,

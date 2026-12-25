@@ -470,7 +470,7 @@ Nothing writes the flash or patches the firmware, so whatever the firmware refus
 | Part | Code | What |
 |---|---|---|
 | content | `ngfxe-content` | recognises a file from its bytes, checks it with bounded parsers, matches it to the build's content caps, and plans the install's route and PC operations |
-| the PC's engines | `ngfxe-pc` | FBUS carrying Phonet, the infrared (IrDA) and Bluetooth stacks with OBEX, and the network a Symbian phone builds to its PC (PPP, TCP); each engine takes bytes and the time and answers bytes, with no socket or clock |
+| the PC's engines | `ngfxe-pc` | FBUS carrying Phonet, the infrared (IrDA) and Bluetooth stacks with OBEX, and the network a Symbian phone builds to its PC over either (PPP, TCP); each engine takes bytes and the time and answers bytes, with no socket or clock |
 | the virtual PC | `ngfxe_app_model::content::module` (in the browser, the `ngfxe-web-pc` module); for `ngfxe run`, `ngfxe-hostlink`'s `virtual_pc` | the far end of the phone's link, in process, ticked with the machine's time |
 | the flow | `ngfxe_app_model::content` | the queue: checked, waiting for the link, sending, waiting for the phone, installed or refused |
 
@@ -689,10 +689,10 @@ a frame, which is no PC tool's. A connection that says nothing has the link unti
 `ngfxe fbus` and `ngfxe irda` play a PC tool themselves (the requests of [gnokii](https://github.com/pkot/gnokii) and
 [Gammu](https://github.com/gammu/gammu), IrOBEX) over `ngfxe-pc-tcp`. A link has one far end at a time.
 
-The 6600 turns the roles round. Its PC offers a serial service and waits; the phone starts
+The 6600 turns the roles round. Its PC offers a serial service over infrared or Bluetooth and waits; the phone starts
 PPP on it as the client, looks up `wsockhost.mrouter`, connects to the PC and says which of its own ports serve what.
-`ngfxe_pc::mrouter` is that PC. Its TCP is the operator network's (`ngfxe-tcpip`), so there is one TCP in the
-repository.
+The PC then connects to those for the files of its drives. `ngfxe_pc::mrouter` is that PC. Its TCP is the operator
+network's (`ngfxe-tcpip`), so there is one TCP in the repository.
 
 ## The phone's internet
 

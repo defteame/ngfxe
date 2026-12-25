@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A phone's mRouter login, played through the PC's end of the line: PPP, the name server, the login on port 3004.
+//! A phone's mRouter login, played through the PC's end of the line: PPP, the name server, the login on port 3004; work
+//! on its files, behind port 3000.
 
+#[path = "support/scrfs.rs"]
+mod scrfs;
 #[path = "support/symbian.rs"]
 mod symbian;
 
 use core::time::Duration;
 
+use ngfxe_pc::files::{Drive, Entry, FileAnswer, FileStep};
 use ngfxe_pc::io::Task;
-use ngfxe_pc::mrouter::{Options, Service, Session};
+use ngfxe_pc::mrouter::{Options, Service, Session, files};
 use ngfxe_pc::{Error, Io};
+use scrfs::Scrfs;
 use symbian::{Phone, Quirk};
 
 const MS: Duration = Duration::from_millis(1);
@@ -109,5 +114,196 @@ fn a_silent_phone_is_given_up_with_how_far_it_came() {
     assert_eq!(
         e.to_string(),
         "the phone asked for the PC's address and did not connect to it"
+    );
+}
+
+/// The answers to `steps` from a phone whose files are `have`.
+fn steps(have: Scrfs, steps: Vec<FileStep>) -> (Result<Vec<FileAnswer>, Error>, Scrfs) {
+    let io = Io::new(Duration::ZERO);
+    let mut phone = Phone::new(Quirk::None);
+    phone.files = have;
+    let line = io.clone();
+    let task = Task::new(async move { files::on(line, 7, &steps, Duration::from_secs(60)).await });
+    let done = run(&io, task, &mut phone);
+    (done, phone.files)
+}
+
+fn write(path: &str, data: &[u8], make: bool, replace: bool) -> FileStep {
+    FileStep::Write {
+        path: path.into(),
+        data: data.to_vec(),
+        make,
+        replace,
+    }
+}
+
+fn read(path: &str) -> FileStep {
+    FileStep::Read {
+        path: path.into(),
+        limit: 100_000,
+    }
+}
+
+fn list(path: &str) -> FileStep {
+    FileStep::List { path: path.into() }
+}
+
+fn refused(what: &str, code: i32) -> FileAnswer {
+    FileAnswer::Refused {
+        what: what.into(),
+        code: code.cast_unsigned(),
+    }
+}
+
+#[test]
+fn the_drives_and_what_is_in_a_folder() {
+    let have = Scrfs::new(&[
+        ("C:\\Nokia\\a.txt", b"one"),
+        ("C:\\Nokia\\A longer name.txt", b"three"),
+        ("C:\\Nokia\\\u{0417}\u{0432}.txt", b""),
+        ("C:\\Nokia\\Images\\b.jpg", b"b"),
+    ]);
+    let (a, _) = steps(
+        have,
+        vec![FileStep::Drives, list("C:/Nokia"), list("C:\\None"), list("E:")],
+    );
+    let a = a.expect("a session");
+    let drive = |path: &str, name: Option<&str>, size: u64, writable| Drive {
+        path: path.into(),
+        name: name.map(Into::into),
+        size: Some(size << 20),
+        free: Some(1_000_000),
+        writable: Some(writable),
+    };
+    assert_eq!(
+        a[0],
+        FileAnswer::Drives(vec![
+            drive("C:", None, 7, true),
+            drive("E:", Some("My card"), 32, true),
+            drive("Z:", None, 16, false),
+        ]),
+        "D: does not answer for its volume"
+    );
+    let entry = |name: &str, size: Option<u64>| Entry {
+        name: name.into(),
+        folder: size.is_none(),
+        size,
+        modified: Some("20040921T120000Z".into()),
+        permissions: Some("RWD".into()),
+    };
+    assert_eq!(
+        a[1],
+        FileAnswer::Entries(vec![
+            entry("A longer name.txt", Some(5)),
+            entry("a.txt", Some(3)),
+            entry("Images", None),
+            entry("\u{0417}\u{0432}.txt", Some(0)),
+        ])
+    );
+    assert_eq!(a[2], refused("looking into 'C:\\None'", -12));
+    assert_eq!(a[3], FileAnswer::Entries(Vec::new()));
+}
+
+#[test]
+fn files_go_both_ways_whole() {
+    let long: Vec<u8> = (0..50_000u32).map(|k| ((k * 7) >> 3) as u8).collect();
+    let (a, phone) = steps(
+        Scrfs::new(&[("C:\\Old.bin", &long)]),
+        vec![
+            read("C:/Old.bin"),
+            write("E:/New/Deeper/long.bin", &long, true, false),
+            read("E:/New/Deeper/long.bin"),
+            write("E:/None/long.bin", &long, false, false),
+            write("C:/old.BIN", b"another", true, false),
+            write("C:/old.BIN", b"another", true, true),
+            read("C:/Old.bin"),
+            write("C:/empty", b"", true, false),
+            FileStep::Read {
+                path: "E:/New/Deeper/long.bin".into(),
+                limit: 49_999,
+            },
+        ],
+    );
+    let a = a.expect("a session");
+    let bytes = |b: &[u8]| FileAnswer::Bytes(b.to_vec());
+    assert_eq!(
+        a,
+        [
+            bytes(&long),
+            FileAnswer::Done,
+            bytes(&long),
+            refused("writing 'E:/None/long.bin'", -12),
+            FileAnswer::Exists,
+            FileAnswer::Done,
+            bytes(b"another"),
+            FileAnswer::Done,
+            FileAnswer::TooLarge,
+        ]
+    );
+    assert_eq!(phone.tree["c:\\empty"].1.as_deref(), Some(&b""[..]));
+}
+
+#[test]
+fn names_folders_and_what_the_phone_does_not_let_go() {
+    let mut have = Scrfs::new(&[("C:\\A\\one.txt", b"1"), ("C:\\A\\Contacts.cdb", b"2")]);
+    have.held = vec!["c:\\a\\contacts.cdb".into()];
+    have.room = 100;
+    let path = |p: &str| p.into();
+    let (a, phone) = steps(
+        have,
+        vec![
+            FileStep::Rename {
+                path: path("C:/A/one.txt"),
+                name: "two.txt".into(),
+            },
+            read("C:/A/Contacts.cdb"),
+            FileStep::Delete {
+                path: path("C:/A/Contacts.cdb"),
+            },
+            FileStep::Delete {
+                path: path("C:/A/one.txt"),
+            },
+            FileStep::RemoveFolder { path: path("C:/A") },
+            FileStep::MakeFolder { path: path("C:/B/C/") },
+            FileStep::MakeFolder { path: path("C:/B/C") },
+            FileStep::RemoveFolder { path: path("C:/B/C") },
+            write("C:/B/large.bin", &[0; 101], false, false),
+            write("Z:/x", b"", false, false),
+            FileStep::Open { path: path("C:/A") },
+        ],
+    );
+    assert_eq!(
+        a.expect("a session"),
+        [
+            FileAnswer::Done,
+            FileAnswer::InUse,
+            FileAnswer::InUse,
+            refused("deleting 'C:/A/one.txt'", -1),
+            FileAnswer::InUse,
+            FileAnswer::Done,
+            FileAnswer::Done,
+            FileAnswer::Done,
+            refused("writing 'C:/B/large.bin'", -26),
+            refused("writing 'Z:/x'", -21),
+            FileAnswer::NotOffered,
+        ]
+    );
+    let left: Vec<&str> = phone.tree.values().map(|f| f.0.as_str()).collect();
+    assert_eq!(
+        left,
+        ["C:\\A", "C:\\A\\Contacts.cdb", "C:\\A\\two.txt", "C:\\B"],
+        "no part of a file that did not fit is left"
+    );
+    assert_eq!(files::words((-26i32).cast_unsigned()), "the phone's memory is full");
+}
+
+#[test]
+fn a_phone_without_the_service_says_so() {
+    let mut have = Scrfs::new(&[]);
+    have.start = -1;
+    let (a, _) = steps(have, vec![FileStep::Drives]);
+    assert_eq!(
+        a.expect_err("no service").to_string(),
+        "the phone did not start its file service: its error number is -1"
     );
 }

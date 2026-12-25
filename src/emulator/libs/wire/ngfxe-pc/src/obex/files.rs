@@ -22,7 +22,7 @@ pub const PC_SUITE: [u8; 16] = [
 pub fn target(service: &Service) -> Option<&[u8]> {
     match service {
         Service::PcSuite | Service::FileTransfer => Some(&super::FOLDER_BROWSING),
-        Service::ObjectPush => None,
+        Service::ObjectPush | Service::MRouter => None,
         Service::Other { target, .. } => Some(target),
     }
 }

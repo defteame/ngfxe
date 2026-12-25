@@ -34,8 +34,10 @@ use crate::fbus::{self, Dialect, Link, Memory};
 use crate::files::{FileAnswer, FileStep, Service};
 pub use crate::io::{Arrival, Ask};
 use crate::io::{Io, Task, Waiting};
+use crate::irda::serve::{MROUTER, serve};
 use crate::irda::session::{self as ir, Discovery, FolderPutResult, ObexConnection, ReceiveResult, SendResult};
 use crate::irda::{Options, Peer};
+use crate::mrouter;
 
 /// The link a job needs.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
@@ -956,8 +958,29 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
                 .map(Outcome::Received)
                 .map_err(JobError::Irda)
         }),
+        job @ Job::Files {
+            on: Transport::Irda,
+            service: Service::MRouter,
+            ..
+        } => called(io, job, seed),
         job => Box::pin(async move { Err(not_there(&job)) }),
     }
+}
+
+/// `job` with a phone that calls the PC by itself, over infrared: its files behind mRouter.
+fn called(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError>> {
+    Box::pin(async move {
+        let Job::Files { steps, timeout, .. } = job else {
+            return Err(not_there(&job));
+        };
+        let line = Box::pin(serve(station(io, seed), MROUTER, timeout))
+            .await
+            .map_err(JobError::Irda)?;
+        mrouter::files::on(line, seed as u32, &steps, timeout)
+            .await
+            .map(Outcome::Files)
+            .map_err(JobError::Irda)
+    })
 }
 
 /// `job` cannot be done on its link.
