@@ -646,18 +646,18 @@ pub const FBUS_OFF_AT: u64 = 240_000_000;
 pub const FBUS_TICKS: u64 = 700_000_000;
 /// The power-off's answer as the PC end receives it (`68 00`, as the UPP's cellular software answers it) and its node
 /// tick; then the phone's switch-off, its node tick and the power chip's reason: the cellular software's
-/// `hw_uem_poweroff`, 14.8 M node ticks after the request, after the MTC server's broadcast ([`FBUS_OFF_STATE`])
-/// \[C:run: `wd2_boot`, behaviour 33\]; its shutdown timer's 10 s, which ended the run before the SIM card, the power
+/// `hw_uem_poweroff`, 14.5 M node ticks after the request, after the MTC server's broadcast ([`FBUS_OFF_STATE`])
+/// \[C:run: `wd2_boot`, behaviour 41\]; its shutdown timer's 10 s, which ended the run before the SIM card, the power
 /// chip's interrupt line and the battery were modelled, no longer comes into it.
 pub const FBUS_OFF: ([u8; 6], u64, u64, &str) = (
     [0x01, 0x24, 0x00, 0x68, 0x00, 0x00],
-    240_133_632,
-    254_801_053,
+    240_133_888,
+    254_547_147,
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
 );
 /// The MTC server's broadcast between the power-off's answer and the switch-off, as the PC end receives it (message
-/// `0xC0`, `00 04`), and its node tick \[C:run: `wd2_boot`, behaviour 33\].
-pub const FBUS_OFF_STATE: ([u8; 6], u64) = ([0x00, 0x24, 0x00, 0xC0, 0x00, 0x04], 252_893_184);
+/// `0xC0`, `00 04`), and its node tick \[C:run: `wd2_boot`, behaviour 41\].
+pub const FBUS_OFF_STATE: ([u8; 6], u64) = ([0x00, 0x24, 0x00, 0xC0, 0x00, 0x04], 252_622_848);
 /// The router's presence byte for PhoNet device `0x7C`, the DSP: `0x8000AB38` + (device >> 2), which the MTC server's
 /// device sync asks \[C:fw: 4.0421.4's `0x528AA00C`\].
 pub const PRESENCE_7C: u32 = 0x8000_AB57;
@@ -703,36 +703,36 @@ pub const ISA_VERSION_REQ: u8 = 0x01;
 pub const ISA_VERSION: u8 = 0x5B;
 /// STI at the bound: `STICR0`'s reads and the halfwords \[C:run: `wd2_boot`\].
 pub const STI_AT_BOUND: (u64, [u16; 11]) = (1, [2, 0x300, 0x205, 0, 0, 0, 0, 0, 0, 0, 0]);
-/// The kernel's software interrupts, IRQs and FIQs past the switch to that bound \[C:run: `wd2_boot`\].
-pub const EXCEPTIONS_TO_STOP: (u64, u64, u64) = (776_159, 670, 133);
-/// The register accesses past the switch to the bound, by row, (row, reads, writes) \[C:run: `wd2_boot`\]: Symbian's
-/// start among them, the display port's driver and the card's; the display driver's DMA transfers (`SDMA`), each
-/// completion served, and what its driver does after them (`TESTIF`, `GPIO`); the cellular software's SIM server
-/// (`SIMIF`).
+/// The kernel's software interrupts, IRQs and FIQs past the switch to that bound \[C:run: `wd2_boot`, behaviour 41\].
+pub const EXCEPTIONS_TO_STOP: (u64, u64, u64) = (773_098, 684, 133);
+/// The register accesses past the switch to the bound, by row, (row, reads, writes) \[C:run: `wd2_boot`,
+/// behaviour 41\]: Symbian's start among them, the display port's driver and the card's; the display driver's DMA
+/// transfers (`SDMA`), each completion served, and what its driver does after them (`TESTIF`, `GPIO`); the cellular
+/// software's SIM server (`SIMIF`).
 pub const AFTER_SWITCH_ROWS: [(&str, u64, u64); 17] = [
-    ("CTSI", 246_464, 985),
-    ("ICV", 2_815_653, 396),
-    ("TIMER", 624_711, 816_373),
-    ("TRACE", 0, 1895),
+    ("CTSI", 251_204, 984),
+    ("ICV", 2_529_226, 440),
+    ("TIMER", 637_135, 832_626),
+    ("TRACE", 0, 1889),
     ("TESTIF", 246, 246),
     ("PUP", 2, 4),
     ("DIF", 18_424, 18_905),
     ("UIF", 144_005, 3558),
     ("API", 19, 19),
     ("SIMIF", 880, 720),
-    ("BRAIN", 133, 96_064),
-    ("FICV", 2_813_416, 4),
-    ("GPIO", 177, 117),
+    ("BRAIN", 133, 97_964),
+    ("FICV", 2_526_946, 4),
+    ("GPIO", 177, 119),
     ("TC", 13, 13),
-    ("MMC", 20, 44),
+    ("MMC", 64, 108),
     ("SDMA", 140, 525),
     ("ACCIF", 1, 0),
 ];
 /// The rows no model answers that the run reaches past the switch to the bound: (row, reads, writes) \[C:run:
 /// `wd2_boot`\]: none. SDMA, TESTIF, PUP, the GPIO, SIMIF and MMC are no longer among them: their models take the
-/// display driver's transfers, the pin functions' selects, the GenIO pins, the GPIO's 177 reads and 117 writes, the SIM
-/// card's traffic, SIMIF's 880 and 720, and the card driver's start with the slot empty, MMC's 20 and 44 (28 and 60
-/// while its zeros read as answers).
+/// display driver's transfers, the pin functions' selects, the GenIO pins, the GPIO's 177 reads and 119 writes, the SIM
+/// card's traffic, SIMIF's 880 and 720, and the card driver's start with the slot empty, MMC's 64 and 108 (20 and 44
+/// while the empty slot gave `CMD0` a time-out too, 28 and 60 while its zeros read as answers).
 pub const AFTER_SWITCH_CATCH: [(&str, u64, u64); 0] = [];
 /// The unknown accesses past the switch to the bound, (reads, writes) \[C:run: `wd2_boot`\]; a row no model answers
 /// counts among them too, as MMC's 28 and 60 did.
@@ -770,8 +770,8 @@ pub const NOS_TEXT: [(u64, u8, &str); 4] = [
 /// check and its mode change's indication.
 pub const NOS_BLOCKS: [(u64, u8); 2] = [(414_923_714, 0x4C), (414_943_134, 0x4C)];
 /// The trace window at the bound: the bytes it took, the messages it closed, the messages cut at 256 bytes, the closes
-/// of a port with nothing open, the reads \[C:run: `wd2_boot`\].
-pub const TRACE_AT_STOP: [u64; 5] = [6105, 43, 2, 0, 0];
+/// of a port with nothing open, the reads \[C:run: `wd2_boot`, behaviour 41\].
+pub const TRACE_AT_STOP: [u64; 5] = [6095, 43, 2, 0, 0];
 /// The ports open at the bound, with the bytes each holds: the cellular software's event log, which it writes to ports 0
 /// and 1 and never closes through OSMOCMD (both cut at 256) \[C:run: `wd2_boot`; C:fw: 751 store sites\].
 pub const TRACE_OPEN: [(u8, u16); 2] = [(0, 256), (1, 256)];
@@ -863,10 +863,10 @@ pub const SYSTEM_SELECT: [(u64, u32, u32); 4] = [
     (356_111_865, 0x0C15_0002, 1),
 ];
 /// The rows no model answers the DSP reaches through its I/O view, (row, reads, writes) \[C:run: `wd2_boot`\]: the
-/// megacell's private pages (the spans between RHEA and LEAD3MMI, LEAD3MMI and DSPPLL: ports `0x0801`, `0x1801`–`0x1805`,
-/// `0x2802`, `0x3802`). TESTIF and PUP are no longer among them: their models take the DSP's pin selects and its
-/// direction register's write.
-pub const DSP_CATCH: [(&str, u64, u64); 2] = [("RHEA..LEAD3MMI", 0, 1), ("LEAD3MMI..DSPPLL", 2, 5)];
+/// megacell's private pages (the spans between RHEA and LEAD3MMI, DSPDMA and DSPPLL: ports `0x0801`, `0x2802`,
+/// `0x3802`). TESTIF, PUP and the DSP's own DMA are no longer among them: their models take the DSP's pin selects, its
+/// direction register's write and the DMA's set-up.
+pub const DSP_CATCH: [(&str, u64, u64); 2] = [("RHEA..LEAD3MMI", 0, 1), ("DSPDMA..DSPPLL", 0, 2)];
 /// The DSP's first record, its words as it lays them in the d2m ring \[C:run: `wd2_boot`\]: the sender, device `0x7C`,
 /// in its second word's high byte, the resource `0xD0` in its low byte, the length 1 \[C: the UPP's Lead3 announces
 /// itself so, `ngfxe-dsp-hle-mdi`'s evidence\].
@@ -924,8 +924,8 @@ pub const API_RESET_END: u64 = 356_109_908;
 /// records taken by the DSP (118 words), the DSP's 17 taken by the MCU (189 words).
 pub const MDI_AT_SWITCH: [u16; 4] = [118, 118, 189, 189];
 /// The kernel's current-thread word's changes past the switch to the bound, each its reschedule routine's store
-/// \[C:run: `wd2_boot`\].
-pub const THREAD_CHANGES_TO_BOUND: usize = 26_609;
+/// \[C:run: `wd2_boot`, behaviour 41\].
+pub const THREAD_CHANGES_TO_BOUND: usize = 26_406;
 /// Where the DSP start copies the two boot blocks \[C:fw: report 2026-12-10 §5.6\].
 pub const DSP_BOOT: [u32; 2] = [0x0C06_FF00, 0x0C03_0100];
 /// The blocks' lengths: the 256 bytes after the first count, then as many as the second count gives, its block after

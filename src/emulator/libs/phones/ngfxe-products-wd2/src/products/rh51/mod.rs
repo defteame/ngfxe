@@ -815,7 +815,7 @@ pub static V4_0421_4: Build = Build {
     }],
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("adaa3d1b80f39ce49118c0f4d2c9b151337bfb6cce37c8c4b89055365b7f785b"),
+        die: Some("1a87f2446e4f5bdde557dbf90ce796201568ec63dea4e2b92aee1961964b6594"),
         bare_die: None,
     },
     ev: Ev::c(folder!(
