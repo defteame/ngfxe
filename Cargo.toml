@@ -118,6 +118,7 @@ ngfxe-dsp-hle-mdi = { path = "src/emulator/libs/dsp/ngfxe-dsp-hle-mdi" }
 ngfxe-mdi = { path = "src/emulator/libs/dsp/ngfxe-mdi" }
 ngfxe-phonet = { path = "src/emulator/libs/wire/ngfxe-phonet" }
 ngfxe-bluetooth = { path = "src/emulator/libs/wire/ngfxe-bluetooth" }
+ngfxe-usb = { path = "src/emulator/libs/wire/ngfxe-usb" }
 ngfxe-bts = { path = "src/emulator/libs/network/ngfxe-bts" }
 ngfxe-gsm = { path = "src/emulator/libs/network/ngfxe-gsm" }
 ngfxe-um = { path = "src/emulator/libs/network/ngfxe-um" }

@@ -4424,6 +4424,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngfxe-usb"
+version = "0.4.6"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "ngfxe-vnet"
 version = "0.4.6"
 dependencies = [
