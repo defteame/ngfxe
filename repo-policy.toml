@@ -547,6 +547,7 @@ ngfxe-part-power = ["models-part", "ns"]
 ngfxe-part-rf = ["models-part", "ns"]
 ngfxe-part-sim = ["models-part", "ns"]
 ngfxe-part-trace = ["models-part", "ns"]
+ngfxe-part-usb = ["models-part", "ns"]
 ngfxe-part-wireless = ["models-part", "ns"]
 ngfxe-parts = ["descriptors", "ns"]
 # sans-IO, so the install plans and the host adapters reach it

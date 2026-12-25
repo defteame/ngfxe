@@ -1239,9 +1239,12 @@ items:
       - "ngfxe-parts::ir::TFDU5102"
     note: "the 8310's TFDU5102 uses its shut-down pin and the UPP's ACCIF infrared path"
   - id: "usb-isp1182"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-usb (survey:tiku-wd2)"
+    status: "modelled"
+    model: "ngfxe-part-usb::isp1182"
+    lands_in: "ngfxe-part-usb: the 7610's controller at its command and data ports, with the PC's port at the cable's other end (port); DMA, isochronous packets over 64 bytes and the start-of-frame interrupts are not modelled"
+    code:
+      - "ngfxe-part-usb::isp1182::Isp1182"
+      - "ngfxe-part-usb::port::Port"
   - id: "usb-w2fc"
     status: "family"
     model: null

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-part-usb"
+description = "USB parts: a device controller on a phone's flash bus, and the PC's port at the cable's other end"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the models' section leaves (`ngfxe_emu_core::Leaf`), their fidelity rows and their state visits
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+# the bus the controllers answer, and the frames the PC's requests come in
+ngfxe-usb = { workspace = true }

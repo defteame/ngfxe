@@ -109,6 +109,7 @@ ngfxe-part-audio = { path = "src/emulator/libs/hardware/ngfxe-part-audio" }
 ngfxe-part-power = { path = "src/emulator/libs/hardware/ngfxe-part-power" }
 ngfxe-part-input = { path = "src/emulator/libs/hardware/ngfxe-part-input" }
 ngfxe-part-sensor = { path = "src/emulator/libs/hardware/ngfxe-part-sensor" }
+ngfxe-part-usb = { path = "src/emulator/libs/hardware/ngfxe-part-usb" }
 ngfxe-part-wireless = { path = "src/emulator/libs/hardware/ngfxe-part-wireless" }
 ngfxe-part-sim = { path = "src/emulator/libs/hardware/ngfxe-part-sim" }
 ngfxe-part-rf = { path = "src/emulator/libs/hardware/ngfxe-part-rf" }
