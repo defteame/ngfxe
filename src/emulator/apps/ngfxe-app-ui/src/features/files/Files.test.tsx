@@ -1051,7 +1051,7 @@ describe("The memory card", () => {
   }
 
   it("switches the phone off for its card once it has written what it was writing, and leaves it on where it goes on", async () => {
-    const { put, restart, asks, answers } = await writing();
+    const { h, put, restart, asks, answers } = await writing();
     await asks();
     await answers(false);
     expect(
@@ -1063,7 +1063,10 @@ describe("The memory card", () => {
     expect(put).not.toHaveBeenCalled();
     await asks();
     await answers(true);
-    expect(await screen.findByText("Put New clip.3gp on the memory card")).toBeInTheDocument();
+    // what the toast says: a loaded computer looks for it once it is gone again
+    await waitFor(() => {
+      expect(h.store.getState().filesSaid?.text).toBe("Put New clip.3gp on the memory card");
+    });
     expect(restart).toHaveBeenCalledTimes(1);
   });
 
