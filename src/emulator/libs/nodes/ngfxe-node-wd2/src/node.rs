@@ -215,6 +215,10 @@ pub struct Wd2Node {
     /// Each translator's part of a profile ([`Wd2Node::xlat_profile`]) while that translator is off. Not state.
     #[cfg(dsp_xlat)]
     pub(crate) xlat_parts: [Vec<u8>; crate::xlat_profile::PARTS],
+    /// The places the DSP's translator has taken, and in the second node the room it has ([`crate::room`]). Not state.
+    #[cfg(dsp_xlat)]
+    pub(crate) dsp_places: ngfxe_xlat::exec::Places,
+    pub(crate) room: crate::room::Room,
 }
 
 impl Wd2Node {
@@ -237,6 +241,9 @@ impl Wd2Node {
             dsp_hot: None,
             #[cfg(dsp_xlat)]
             xlat_parts: Default::default(),
+            #[cfg(dsp_xlat)]
+            dsp_places: ngfxe_xlat::exec::Places::default(),
+            room: crate::room::Room::new(crate::room::PLACES),
         }
     }
 

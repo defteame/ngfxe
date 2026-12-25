@@ -588,7 +588,8 @@ anyone else looks at. Those wait, and the machine's node makes them together, in
 step, before anything could see them: a device phase, the MCU's access to a block or to the shared memory, the DSP's
 way home. An access that moves a line, a due or a cell the MCU reads is made in its step. So is a read of a word the MCU
 wrote since the DSP last read it, and each access to the SDRAM. The MCU's access to the DSP's own RAM brings the DSP
-home first, as does a reset of the chip. So does the DSP's own DMA, and the DSP stays home while a transfer runs.
+home first, as does a reset of the chip. So does the DSP's own DMA, and the DSP stays home while a transfer runs. Its
+translator there keeps a place for every link of every block it ever made; once so many are taken it begins anew.
 
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two

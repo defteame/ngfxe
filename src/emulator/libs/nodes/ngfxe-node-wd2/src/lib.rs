@@ -85,6 +85,7 @@ mod plugs;
 pub mod quiet;
 mod radio;
 pub mod rom;
+mod room;
 mod second;
 pub mod sim;
 mod sounds;

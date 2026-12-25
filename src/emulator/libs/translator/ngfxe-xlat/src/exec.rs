@@ -13,13 +13,16 @@
 //! | Part | What |
 //! |---|---|
 //! | [`abi`] | what a block's native code and its executor agree on: the trampolines' context and safe bodies, the packed answers, a fill's end word, a chain point's exit |
+//! | `counted` | an executor that tells how far its tables have grown: [`Counted`], [`Places`] |
 //! | `link` | a check on a register, a link and its held form, whether a link holds and whether a run follows it (re-exported here) |
 //! | `safe` | the safe executor: [`Code`], the flat form (every value a slot, structured control as jumps, every exit a jump to a shared epilogue), and [`Safe`], which runs it |
 
 pub mod abi;
+mod counted;
 mod link;
 mod safe;
 
+pub use counted::{Counted, Places};
 pub use link::{Compare, HeldLink, KeyCheck, LINK_CHECKS, LINK_COMPARES, LINK_FETCHED, Link, LinkHead};
 #[cfg(feature = "ops")]
 pub use safe::OP_KINDS;

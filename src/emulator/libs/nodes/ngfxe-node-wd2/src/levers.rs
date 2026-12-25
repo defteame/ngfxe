@@ -54,8 +54,8 @@ pub const CTSI_EDGES: &str = "ctsi-edges";
 
 /// The DSP on a processor core of its own (`crate::beside`): off as built. `two-cores.PART` turns a part of it for the
 /// tests: `back.N`, `random.SEED` and `home.N` set it back or take it home where nothing asks for it, `idle` keeps it
-/// out wherever it can be, `lead.N` and `every.N` are its reach and its kept points' distance in steps. The node holds
-/// it: it is no `Levers` field.
+/// out wherever it can be, `lead.N` and `every.N` are its reach and its kept points' distance in steps, `places.N` the
+/// places its translator takes before it begins anew. The node holds it: it is no `Levers` field.
 pub const TWO_CORES: &str = "two-cores";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.

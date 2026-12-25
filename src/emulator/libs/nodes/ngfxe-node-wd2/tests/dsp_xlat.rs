@@ -20,7 +20,7 @@ use ngfxe_node_wd2::dsp_xlat::DspRam;
 use ngfxe_node_wd2::levers::{self, DSP_BATCH, DSP_XLAT};
 use ngfxe_node_wd2::{Wd2Node, Wd2Options};
 use ngfxe_subsys_lead3::instance::IO;
-use ngfxe_xlat::exec::{Caps, Code, Ctx, Executor, Job, Made, MadeBack, Safe};
+use ngfxe_xlat::exec::{Caps, Code, Counted, Ctx, Executor, Job, Made, MadeBack, Safe};
 use ngfxe_xlat::guest::Block as _;
 use ngfxe_xlat::ir::Func;
 use ngfxe_xlat_c55x::C55x;
@@ -315,6 +315,24 @@ fn the_blocks_of_a_kept_profile_are_the_ones_the_run_enters() {
     );
     assert_eq!((ran(&again).2, after), (kept, kept), "{report}");
     assert!(state(&mut first) == state(&mut again));
+}
+
+/// Blocks made away take their places as they come back: one each, and one for every link they may be given.
+#[test]
+fn the_blocks_made_away_take_their_places() {
+    let mut n = stacked(build(&at_the_timer(4_001, 30, Meets::Waited), &dsp()), CODE);
+    let (exec, places) = Counted::new(Away {
+        safe: Safe::new(),
+        back: Vec::new(),
+    });
+    assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(exec, 1));
+    run(&mut n, 80_003);
+    let made = ran(&n).2;
+    assert!(
+        made > 1 && u64::from(places.taken()) > made,
+        "{} of {made}",
+        places.taken()
+    );
 }
 
 /// Another firmware's profile, a damaged one and none are not taken, and the machine is the same; one taken while the

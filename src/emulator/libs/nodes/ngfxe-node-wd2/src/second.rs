@@ -31,6 +31,7 @@ use crate::devs::DspSide;
 use crate::dsp_views::{LARGE_RAM, LARGE_RAM_BYTES, RAM40, RESET_IN_RAM, RESET_PAGE, SDRAM_WINDOW, in_sdram};
 use crate::fabric::{Fab, ticks};
 use crate::node::Wd2Node;
+use crate::room::Taken;
 
 /// A page of memory that is compared and copied at a time, in bytes.
 pub(crate) const PAGE: u32 = 256;
@@ -85,6 +86,8 @@ pub(crate) struct Body {
     /// Its internal RAM, its 32 KiB, its large RAM ([`Fab::own_stores`]).
     pub(crate) memory: [Vec<u8>; 3],
     pub(crate) counts: Counts,
+    /// What its translator took so far.
+    pub(crate) taken: Taken,
 }
 
 /// What it starts out with.
@@ -671,6 +674,10 @@ impl Runner for Twin {
     fn body(&self) -> Body {
         self.0.second_body()
     }
+
+    fn tidy(&mut self) {
+        self.0.tidy_room();
+    }
 }
 
 impl Wd2Node {
@@ -709,6 +716,7 @@ impl Wd2Node {
             agent: self.dsp.lead3().expect("the DSP").agent.save(),
             memory: f.own_stores().map(|s| f.mem.stores.bytes(s).to_vec()),
             counts: f.dsp_counts().expect("the DSP"),
+            taken: self.room_taken(),
         }
     }
 }

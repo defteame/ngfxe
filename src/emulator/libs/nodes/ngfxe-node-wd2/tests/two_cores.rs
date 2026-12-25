@@ -52,9 +52,10 @@ const NEARER: [&str; 2] = ["two-cores.lead.3000", "two-cores.every.300"];
 
 /// The ways in groups, each a test of its own ([`in_every_group`]), for a way is two nodes with a die each: by turns; the
 /// second node set back at every place; at places chosen by chance, taken home again and again, and with a short reach;
-/// on a thread of its own; and there with memory of its own, over a line. The first by turns, on a thread and over a line
-/// runs as far ahead as the apps let it; where the DSP runs in blocks, which it makes again after each set-back, fewer.
-const GROUPS: [&[&[&str]]; 5] = [
+/// on a thread of its own; there with memory of its own, over a line; and with its translator begun anew at each kept
+/// point that finds a block made. The first by turns, on a thread and over a line runs as far ahead as the apps let it;
+/// where the DSP runs in blocks, which it makes again after each set-back, fewer.
+const GROUPS: [&[&[&str]]; 6] = [
     &[&[TWO_CORES, OUT, TURNS]],
     &[&[TWO_CORES, OUT, TURNS, EVERY_PLACE, SHORT[0], SHORT[1]]],
     &[
@@ -78,6 +79,37 @@ const GROUPS: [&[&[&str]]; 5] = [
             OUT,
             STAY,
             "two-cores.home.29",
+            NEAR[0],
+            NEAR[1],
+            BLOCKS,
+        ],
+    ],
+    &[
+        &[
+            TWO_CORES,
+            OUT,
+            TURNS,
+            "two-cores.places.1",
+            "two-cores.every.3000",
+            BLOCKS,
+        ],
+        &[
+            TWO_CORES,
+            OUT,
+            STAY,
+            "two-cores.places.1",
+            "two-cores.back.31",
+            NEAR[0],
+            NEAR[1],
+            BLOCKS,
+        ],
+        &[
+            LINE,
+            TWO_CORES,
+            OUT,
+            STAY,
+            "two-cores.places.1",
+            "two-cores.random.41",
             NEAR[0],
             NEAR[1],
             BLOCKS,
@@ -108,6 +140,10 @@ macro_rules! in_every_group {
             #[test]
             fn on_a_line() {
                 super::$test(super::GROUPS[4]);
+            }
+            #[test]
+            fn with_its_translator_begun_anew() {
+                super::$test(super::GROUPS[5]);
             }
         }
     )* };
@@ -402,6 +438,44 @@ fn more_reads_than_the_ring_holds() {
         out(s, 25_001);
         assert!(s.accesses > 50_000, "{s:?}");
     });
+}
+
+/// The second node's translator begins anew once it has taken its places, and so never holds many more: nothing of the
+/// phone shows it, and the blocks are made again.
+#[test]
+fn a_full_translator_begins_anew() {
+    let code = mcu_meets(9_001, 57, Meets::Waited, false);
+    // loops one after the other: their blocks are made in turn
+    let loops = |p: &mut Vec<u8>| {
+        for k in 0..40 {
+            work(p, 255);
+            add_one(p, 0x3000 + k);
+        }
+    };
+    let make = || interrupted_at(&code, 0x1000, 0x1100, &loops);
+    let taken = |way: &[&str]| {
+        let took = Cell::new([0; 2]);
+        in_each_way(&[way], &make, &[100_003, 400_001], &[], &|_, s| took.set(s.places));
+        took.get()
+    };
+    for way in [
+        &[TWO_CORES, OUT, TURNS, "two-cores.every.500", BLOCKS][..],
+        &[LINE, TWO_CORES, OUT, STAY, "two-cores.every.500", BLOCKS],
+    ] {
+        let [all, anew] = taken(way);
+        assert!(
+            all > 80 && anew == 0,
+            "{way:?}: a block and its links for each loop: {all}, anew {anew}"
+        );
+        let half = format!("two-cores.places.{}", all / 2);
+        let [most, anew] = taken(&[way, &[half.as_str()]].concat());
+        assert!(anew > 1, "{way:?}: begun anew {anew} time(s) of {all} places");
+        assert!(
+            (all / 2..all * 3 / 4).contains(&most),
+            "{way:?}: {most} of {all} places with room for {}",
+            all / 2
+        );
+    }
 }
 
 /// Mail to the MCU, met in each way: its interrupt comes in its step.

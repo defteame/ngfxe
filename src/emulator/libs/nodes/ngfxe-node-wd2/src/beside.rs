@@ -45,6 +45,7 @@ use crate::config::Wd2Options;
 use crate::dsp_views::{LARGE_RAM_BYTES, MCU_RAM_WINDOW, MCU_WINDOW_AT, SDRAM_WINDOW_AT, SDRAM_WINDOW_BYTES};
 use crate::fabric::{Fab, ticks};
 use crate::node::Wd2Node;
+use crate::room::{PLACES, Room};
 use crate::second::{Body, Start, Truth, Twin, goes_along, is_dma, mcu_alone, seen_at};
 use crate::wire::{Make, Wire};
 
@@ -153,6 +154,9 @@ pub struct TwoCoresStats {
     pub insns: [u64; 2],
     /// Steps at home between two device phases that both found its core in its own `IDLE`, and that both found it held.
     pub shut: [u64; 2],
+    /// The most places its translator out there had taken at once, and the times it began anew for them, as it last came
+    /// home.
+    pub places: [u64; 2],
 }
 
 /// The second node, by turns on the machine's own thread or on one of its own.
@@ -296,6 +300,8 @@ pub(crate) struct Beside {
     shut: Option<(u64, usize)>,
     lead: u64,
     every: u64,
+    /// The places the second node's translator may take ([`crate::room`]).
+    places: u32,
     /// It goes out wherever it can and stays there, idle or not (a test's).
     idle: bool,
     force: Force,
@@ -357,6 +363,7 @@ impl Beside {
             shut: None,
             lead: LEAD,
             every: EVERY,
+            places: PLACES,
             idle: false,
             force: Force::default(),
             count: TwoCoresStats::default(),
@@ -418,7 +425,7 @@ impl Beside {
             "two-cores out {} time(s), {} steps; instructions there {}, at home {}; at home asleep {}, held {}; {} slots, {} accesses, {} batches, late {}; in their step: port {} {} \
              pending {} cursor {} api {} sdram {} {}; homes: asked {} fetch {} flash {} port {} access {} input {} window \
              {} stop {} idle {} still {} busy {}; backs: port {} api {} sdram {} line {} no line {}, forced: read {} top {} tail {}, air {} \
-             audio {} block {} microphone {}; {w}{late}",
+             audio {} block {} microphone {}; its translator {} place(s) at most, anew {} time(s); {w}{late}",
             c.outs,
             c.steps_out,
             c.insns[0],
@@ -458,7 +465,9 @@ impl Beside {
             c.backs[8],
             c.backs[9],
             c.backs[10],
-            c.backs[11]
+            c.backs[11],
+            c.places[0],
+            c.places[1]
         )
     }
 
@@ -809,6 +818,7 @@ impl Fab {
         if let Some(p) = b.peer.as_mut() {
             let h: Body = p.home(self, n, step);
             let pages = self.second_memory(&h);
+            b.count.places = [h.taken.most, h.taken.anew].map(u64::from);
             b.came = Some(Came { agent: h.agent, pages });
         }
         self.beside = Some(b);
@@ -1010,7 +1020,7 @@ impl Wd2Node {
         nor: usize,
         net: Box<dyn ngfxe_bts::Network>,
         levers: crate::levers::Levers,
-        (xlat, spawn): (bool, Option<Spawner>),
+        (xlat, spawn, places): (bool, Option<Spawner>, u32),
         pace: Pace,
     ) -> Option<Second<Twin>> {
         let nor = LaidMedia::one(crate::NOR_SLOT, alloc::vec![0u8; nor].into_boxed_slice());
@@ -1019,6 +1029,7 @@ impl Wd2Node {
         twin.fab.second = Some(Box::default());
         twin.spawn = spawn;
         twin.fab.levers = levers;
+        twin.room = Room::new(places);
         if xlat {
             let _ = twin.set_dsp_xlat(true);
         }
@@ -1045,6 +1056,7 @@ impl Wd2Node {
                 nor: nor as u64,
                 xlat,
                 levers: self.fab.levers,
+                places: b.places,
                 every: b.every,
                 idle: b.idle,
                 mailbox: b.made_of.2.mailbox,
@@ -1061,8 +1073,8 @@ impl Wd2Node {
             ))));
         }
         let (made_of, net) = (b.made_of.clone(), self.fab.d.net.twin()?);
-        let (levers, spawn) = (self.fab.levers, self.spawn.clone());
-        let make = move || Wd2Node::twin(&made_of, nor, net, levers, (xlat, spawn), pace);
+        let (levers, spawn, places) = (self.fab.levers, self.spawn.clone(), b.places);
+        let make = move || Wd2Node::twin(&made_of, nor, net, levers, (xlat, spawn, places), pace);
         #[cfg(not(target_arch = "wasm32"))]
         if !b.turns {
             let mhz = crate::TIME_BASE.step_hz() / 1_000_000;
@@ -1426,6 +1438,7 @@ impl Wd2Node {
             ("park", Some(n)) => b.force.park = set(n),
             ("lead", Some(n)) => b.lead = n,
             ("every", Some(n)) => b.every = n,
+            ("places", Some(n)) => b.places = u32::try_from(n).unwrap_or(u32::MAX),
             ("idle", None) => b.idle = on,
             ("deaf", None) => b.deaf = on,
             _ => return false,

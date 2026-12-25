@@ -206,6 +206,10 @@ pub struct WasmOptions {
     pub regroup_share: u32,
     /// How many placements ([`WasmOptions::regroup_after`]).
     pub regroup_rounds: u32,
+    /// The links there is room for from the start. Their tables are the executor's largest, and one that grows is copied
+    /// to a new place, which a page's memory keeps when it is let go: a host that makes executors one after the other
+    /// ([`ngfxe_xlat::exec::Counted`]) gives each the same room, and each finds the last one's. 0: they grow.
+    pub links: u32,
 }
 
 impl Default for WasmOptions {
@@ -226,6 +230,7 @@ impl Default for WasmOptions {
             regroup_every: REGROUP_EVERY,
             regroup_share: 990,
             regroup_rounds: 1,
+            links: 0,
         }
     }
 }
@@ -487,8 +492,8 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             stood: 0,
             safe: Safe::new(),
             spans: Vec::new(),
-            links: Vec::new(),
-            heads: Vec::new(),
+            links: Vec::with_capacity(opts.links as usize),
+            heads: Vec::with_capacity(opts.links as usize),
             cells: Vec::new(),
             refs: Vec::new(),
             reasons: ngfxe_xlat::wire::Reasons::default(),
@@ -1547,6 +1552,40 @@ mod tests {
             epilogue: vec![Inst::Store(R[0], Val::V(0))],
             chains: vec![1, 2],
             ..Func::default()
+        }
+    }
+
+    /// An executor that is counted tells a place for each block and one for each link it may be given.
+    #[test]
+    fn each_block_and_each_of_its_links_takes_a_place() {
+        let (mut x, places) = ngfxe_xlat::exec::Counted::new(WasmExec::new(Table::default(), WasmOptions::default()));
+        assert_eq!(places.taken(), 0);
+        for n in 1..=3 {
+            let _ = Executor::<Toy>::compile(&mut x, &block(n));
+            // two chain points of two links
+            assert_eq!(places.taken() as usize, 5 * n);
+        }
+        let held = &x;
+        assert_eq!(Executor::<Toy>::caps(held).link_ways, 2);
+    }
+
+    /// Tables with room for so many links stay where they are until as many are taken.
+    #[test]
+    fn tables_with_room_for_their_links_do_not_move() {
+        for (room, stays) in [(64, true), (0, false)] {
+            let opts = WasmOptions {
+                links: room,
+                ..WasmOptions::default()
+            };
+            let mut x = WasmExec::<Toy, _>::new(Table::default(), opts);
+            let at = |x: &WasmExec<Toy, Table>| (x.links.capacity(), x.heads.capacity());
+            let first = at(&x);
+            // two chain points of two links
+            for n in 1..=16 {
+                let _ = Executor::<Toy>::compile(&mut x, &block(n));
+            }
+            assert_eq!(x.links.len(), 64);
+            assert_eq!(at(&x) == first, stays, "{first:?}");
         }
     }
 

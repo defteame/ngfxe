@@ -19,6 +19,16 @@ impl Wd2Node {
         Ok(())
     }
 
+    /// No translator: none of its places taken.
+    #[allow(clippy::unused_self, reason = "the translator's own takes it")]
+    pub(crate) const fn dsp_places(&self) -> u32 {
+        0
+    }
+
+    /// No translator to begin anew.
+    #[allow(clippy::unused_self, reason = "the translator's own takes it")]
+    pub(crate) const fn dsp_xlat_afresh(&mut self) {}
+
     /// No translator: no report.
     #[must_use]
     pub const fn dsp_xlat_report(&self) -> Option<String> {

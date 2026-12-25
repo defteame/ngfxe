@@ -30,7 +30,7 @@ use ngfxe_emu_core::StepCrossing;
 use ngfxe_subsys_lead3::bus as lead3;
 use ngfxe_subsys_lead3::instance::{Lead3Instance, MEM, Role};
 use ngfxe_subsys_lead3::run::{DspXlat, XlatSend};
-use ngfxe_xlat::exec::{Access, Executor};
+use ngfxe_xlat::exec::{Access, Counted, Executor};
 use ngfxe_xlat_c55x::dispatch::{DispatchOptions, Dispatcher, Ram};
 use ngfxe_xlat_c55x::frame::{Geometry, MMR_END, Ram64K};
 use ngfxe_xlat_c55x::front::{BusRules, FrontOptions, IoMode, Unit};
@@ -44,11 +44,13 @@ use crate::xlat_profile::DSP;
 pub type DspRam = Ram64K;
 
 /// The desktop's executor, compiling on `spawn`'s threads (the host's, as the builder lent them) when given, else on the
-/// machine's.
+/// machine's. Its tables grow as they fill: `links` is the browser's.
 #[cfg(not(target_arch = "wasm32"))]
 fn dsp_executor(
     spawn: Option<&ngfxe_emu_core::build::Spawner>,
+    links: u32,
 ) -> Result<ngfxe_xlat_native::Native<C55x<DspRam>>, String> {
+    let _ = links;
     let opts = ngfxe_xlat_native::NativeOptions::default();
     match spawn {
         Some(s) => ngfxe_xlat_native::Native::background(opts, None, &|job| s.spawn(job)),
@@ -71,10 +73,11 @@ const AHEAD_EVERY: u64 = if cfg!(target_arch = "wasm32") {
 };
 
 /// The browser's executor: the run-time wasm executor, blocks made on the second worker when the worker's script started
-/// one, else in the core's worker.
+/// one, else in the core's worker, with room for `links` links from the start.
 #[cfg(target_arch = "wasm32")]
 fn dsp_executor(
     spawn: Option<&ngfxe_emu_core::build::Spawner>,
+    links: u32,
 ) -> Result<ngfxe_xlat_wasm::exec::WasmExec<C55x<DspRam>, ngfxe_xlat_wasm::js::JsHost<C55x<DspRam>>>, String> {
     let _ = spawn;
     let host = ngfxe_xlat_wasm::js::JsHost::<C55x<DspRam>>::new().map_err(|_| String::from("no WebAssembly here"))?;
@@ -82,6 +85,7 @@ fn dsp_executor(
         host,
         ngfxe_xlat_wasm::exec::WasmOptions {
             warm_ahead: Some(AHEAD),
+            links,
             ..ngfxe_xlat_wasm::exec::WasmOptions::default()
         },
     ))
@@ -186,12 +190,28 @@ impl Wd2Node {
             }
             Some(a) if a.xlat.is_none() => {
                 let hot = self.dsp_hot.unwrap_or(DSP_HOT);
-                let exec = dsp_executor(self.spawn.as_ref())?;
+                let (exec, places) = Counted::new(dsp_executor(self.spawn.as_ref(), self.room_links())?);
+                self.dsp_places = places;
                 self.use_dsp_executor(exec, hot);
             }
             _ => {}
         }
         Ok(())
+    }
+
+    /// The places the DSP's translator has taken ([`Counted`]); of one that [`Wd2Node::use_dsp_executor`] was given, none.
+    pub(crate) fn dsp_places(&self) -> u32 {
+        self.dsp_places.taken()
+    }
+
+    /// The DSP's translator, where one is set, begun anew over the host's own executor with no block made, the old one's
+    /// memory given back first. Without an executor for it the interpreter goes on.
+    pub(crate) fn dsp_xlat_afresh(&mut self) {
+        let old = self.dsp.lead3_mut().and_then(|a| a.xlat.take());
+        if old.is_some() {
+            drop(old);
+            let _ = self.set_dsp_xlat(true);
+        }
     }
 
     /// The report of the DSP's translator, when one is set.

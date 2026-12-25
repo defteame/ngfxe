@@ -32,6 +32,7 @@ use crate::devs::DspSide;
 use crate::fabric::Fab;
 use crate::levers::Levers;
 use crate::node::Wd2Node;
+use crate::room::Taken;
 use crate::second::{Body, Counts, Start, Truth, Twin};
 
 /// The name in a refusal.
@@ -282,6 +283,8 @@ impl Wired for Twin {
             vec_bytes(v, m);
         }
         counts(v, &mut b.counts);
+        v.u32(&mut b.taken.most);
+        v.u32(&mut b.taken.anew);
     }
 
     fn blank_body(w: &Wire, side: &Fab) -> Body {
@@ -289,6 +292,7 @@ impl Wired for Twin {
             agent: w.spare.save(),
             memory: Default::default(),
             counts: side.dsp_counts().expect("the DSP"),
+            taken: Taken::default(),
         }
     }
 }
@@ -301,6 +305,8 @@ pub(crate) struct Make {
     /// Its DSP's code is translated.
     pub(crate) xlat: bool,
     pub(crate) levers: Levers,
+    /// The places its translator may take before it begins anew.
+    pub(crate) places: u32,
     /// Steps between its kept points; it stays out where the DSP has nothing to do too.
     pub(crate) every: u64,
     pub(crate) idle: bool,
@@ -318,6 +324,7 @@ impl Make {
         v.u64(&mut self.nor);
         v.bool(&mut self.xlat);
         self.levers.visit(v);
+        v.u32(&mut self.places);
         v.u64(&mut self.every);
         v.bool(&mut self.idle);
         let mut some = self.mailbox.is_some();
@@ -354,6 +361,7 @@ impl Make {
             nor: 0,
             xlat: false,
             levers: Levers::default(),
+            places: 0,
             every: 0,
             idle: false,
             mailbox: None,
@@ -391,7 +399,14 @@ pub fn serve(
             every: m.every,
             idle: if m.idle { None } else { Some(crate::beside::IDLE) },
         };
-        Wd2Node::twin(&of, m.nor as usize, net(&m.net)?, m.levers, (m.xlat, None), pace)
+        Wd2Node::twin(
+            &of,
+            m.nor as usize,
+            net(&m.net)?,
+            m.levers,
+            (m.xlat, None, m.places),
+            pace,
+        )
     };
     let Some(s) = made() else { return false };
     line::serve(s, Wire::new(), l);
