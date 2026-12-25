@@ -62,7 +62,7 @@ pub(crate) fn tiku_facts(f: &ngfxe_node_tiku::BoardFacts, machine_hz: u64) -> al
 }
 
 /// A WD2 board's facts on the step clock `machine_hz`: the first NOR die's id triple as its model answers it, no panel
-/// or IrDA transceiver read, no raw alias of the NOR; the entry is the reset vector, the image's first word
+/// read, no raw alias of the NOR; the entry is the reset vector, the image's first word
 /// ([`ngfxe_node_wd2::ENTRY`]).
 #[cfg(feature = "node-wd2")]
 pub(crate) fn wd2_facts(
@@ -75,7 +75,7 @@ pub(crate) fn wd2_facts(
         machine_hz,
         nor_jedec,
         panels: Vec::new(),
-        ir: None,
+        ir: f.ir,
         flash_base: f.flash_base,
         flash_raw_alias: 0,
         entry_branch_at: ngfxe_node_wd2::ENTRY,

@@ -42,6 +42,8 @@ pub struct BoardFacts {
     pub flash_base: u32,
     /// The SDRAM.
     pub sdram: RamWindow,
+    /// The IrDA transceiver's part name, where the board fits one (`crate::infrared`).
+    pub ir: Option<&'static str>,
 }
 
 impl BoardFacts {
@@ -92,12 +94,13 @@ pub(crate) fn package(p: &Part, where_: &str) -> Result<&'static MemPackage, Nod
     }
 }
 
-/// The board facts of the resolved node `n`: each NOR die at its flash bank with its size, and the SDRAM's window.
+/// The board facts of the resolved node `n`: each NOR die at its flash bank with its size, the SDRAM's window, and the
+/// IrDA transceiver.
 ///
 /// # Errors
 ///
 /// [`NodeRefusal`]: a part at another line's point, a base or size the descriptors do not know, a bank without a NOR
-/// die, two banks that overlap, no bank, no SDRAM or two.
+/// die, two banks that overlap, no bank, no SDRAM or two, an IrDA transceiver the node can't wire.
 pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
     let mut banks: Vec<NorBank> = Vec::new();
     let mut sdram: Option<RamWindow> = None;
@@ -169,6 +172,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         banks,
         flash_base,
         sdram,
+        ir: crate::infrared::fitted(n)?.map(|(part, _)| part.name),
     })
 }
 

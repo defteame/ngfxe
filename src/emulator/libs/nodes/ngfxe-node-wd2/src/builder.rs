@@ -628,13 +628,17 @@ fn uif(cx: &mut Ctx) -> Result<Box<Uif>, NodeRefusal> {
     Ok(uif)
 }
 
-/// The accessory interface (in a frame of its own: the model is large), its third port empty: the board's Bluetooth
+/// The accessory interface (in a frame of its own: the model is large), its infrared ring served from interrupts on a
+/// board with a transceiver ([`crate::infrared`]), its third port empty: the board's Bluetooth
 /// chip has no model, so nothing waits to be sent on the port (`Accif::set_lport_idle`; row
 /// `ngfxe-node-wd2::bluetooth`).
 #[inline(never)]
-fn accif() -> Box<Accif> {
+fn accif(infrared: bool) -> Box<Accif> {
     let mut a = Box::new(Accif::new(&wiring::accif(TIME_BASE.step_hz())));
     a.set_lport_idle(true);
+    if infrared {
+        a.serve_ir(wiring::IR_SERVED);
+    }
     a
 }
 
@@ -795,6 +799,7 @@ fn devs(
         pup.wire_lines(wiring::GENIO_LINES);
         pup.wire_rise();
     }
+    let ir = crate::infrared::fitted(n)?.map(|(_, pins)| pins);
     let mut d = Box::new(Devs {
         nor,
         tc: Tc::new(),
@@ -804,7 +809,7 @@ fn devs(
         timers: SysTimers::new(&timers),
         ctsi,
         chip_reset: ChipReset::default(),
-        accif: accif(),
+        accif: accif(ir.is_some()),
         simif,
         card: o.sim.card().map_err(err)?,
         pup,
@@ -834,6 +839,7 @@ fn devs(
         slot: crate::card::CardSlot::new(TIME_BASE.step_hz(), card_interface(n)?),
         ccp: Ccp::new(),
         camera: camera(n, o.camera.as_ref())?,
+        ir,
         cols: crate::keys::PinColumns::default(),
         pins: Vec::new(),
         panel: PanelOnDif::new(n)?,
@@ -1145,6 +1151,7 @@ impl Wd2Builder {
             // the card port's sources as its STATUS stands, nothing running, and the card's supply as its line leaves it
             crate::card::lines(&f.d.mmc, &mut f.cx.fx);
             f.d.card_supply();
+            f.d.infrared_power();
             // the camera's bus at rest on its pull-ups, and its port's line (crate::camera)
             let d = &mut *f.d;
             if let Some(c) = d.camera.as_deref_mut() {

@@ -886,7 +886,7 @@ const UNPLACED_EV: Ev = Ev::c(census!(
 pub const UNPLACED: [Unplaced; 4] = [
     Unplaced {
         name: "IR4M",
-        what: "the fast infrared block: five sources; the product has no infrared",
+        what: "the fast infrared block: five sources; a board's infrared is slow, ACCIF's alone",
         ev: UNPLACED_EV,
     },
     Unplaced {

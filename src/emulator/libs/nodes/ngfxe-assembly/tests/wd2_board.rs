@@ -10,7 +10,7 @@ use ngfxe_assembly::{AnyNode, Assembled, LaidImage, NodeKnobs, Request, assemble
 use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::LaidMedia;
-use ngfxe_emu_core::surface::{Applied, Input, PhoneIo, RtcBackup};
+use ngfxe_emu_core::surface::{Applied, HostPort, Input, PhoneIo, RtcBackup};
 use ngfxe_emu_machine::RunStop;
 use ngfxe_node_upp::config::UppOptions;
 use ngfxe_node_wd2::{BoardFacts, NOR_SLOT, Wd2Node, board_facts};
@@ -460,6 +460,70 @@ fn a_snapshot_gives_the_flash_of_every_die() {
         let other = ngfxe_assembly::media::of(&file, &image[2..]);
         assert_eq!(other.unwrap_err(), "it was not taken on this flash image", "{id}");
     }
+}
+
+/// The 6600's infrared, its ring opened as its driver opens it: with the transceiver's shutdown (GPIO 18) low a byte
+/// each way passes the second host port, and the CTSI's group 1 has the ring's interrupts, sent (bit 4), heard (5) and
+/// received (3); with the shutdown high, or left an input, nothing passes. The 7610 has no transceiver and no such port.
+#[test]
+fn the_infrared_passes_while_the_transceiver_is_on() {
+    const CTSI_GROUP1: u32 = 0x0C15_00BA;
+    const ACCIF: u32 = 0x0C15_0500;
+    const GPIO: u32 = 0x0C12_0C00;
+    const SD: u32 = 1 << 18;
+    // a byte-time at 115,200 bit/s
+    const BYTE: u64 = 2_260;
+    let program = |sd: Option<bool>| {
+        let mut p = Program::default();
+        if let Some(high) = sd {
+            p.write(GPIO + if high { 0x0C } else { 0x10 }, SD);
+            p.write(GPIO + 0x14, !SD);
+        }
+        p.write_half(ACCIF + 0x18, 0x200E); // the rate
+        p.write_half(ACCIF + 0x6C, 0x001E); // the ring to infrared
+        p.write_half(ACCIF + 0x10, 0x000B); // a byte a word, deaf to its own light
+        p.write_half(ACCIF + 0x60, 0); // every byte's interrupt
+        p.write_half(ACCIF + 0x3C, 0x0002); // slow infrared on
+        p.write_half(CTSI_GROUP1, 0x0138);
+        p.write_half(ACCIF + 0x54, 0x4100);
+        p.0.push(0xEAFF_FFFE); // B .
+        p
+    };
+    let ports = |a: &mut Assembled| {
+        let mut out: Vec<HostPort> = Vec::new();
+        a.machine.step_node_mut().host_ports(&mut out);
+        out.iter().map(|p| p.name).collect::<Vec<_>>()
+    };
+    for (sd, on) in [(Some(false), true), (Some(true), false), (None, false)] {
+        let mut a = on_board("nhl10-8414", program(sd), 0, RELEASE);
+        assert_eq!(ports(&mut a), ["fbus", "ir"]);
+        assert_eq!(a.facts.ir, Some("TFDU5102"));
+        let group1 = |a: &Assembled| board(a).fab().devs().ctsi.pending_of(1) & 0x0138;
+        run(&mut a, RELEASE + 2 * BYTE);
+        let mut got = [0; 4];
+        assert_eq!(
+            a.machine.step_node_mut().port_recv(1, &mut got),
+            usize::from(on),
+            "{sd:?}"
+        );
+        assert_eq!(got[0], if on { 0x41 } else { 0 }, "{sd:?}");
+        assert_eq!(group1(&a), if on { 0x0010 } else { 0 }, "{sd:?}");
+        assert_eq!(a.machine.step_node_mut().port_send(1, &[0x42]), 1);
+        assert_eq!(a.machine.step_node_mut().port_pending(1), 1);
+        run(&mut a, RELEASE + 4 * BYTE);
+        assert_eq!(a.machine.step_node_mut().port_pending(1), 0);
+        assert_eq!(group1(&a), if on { 0x0038 } else { 0 }, "{sd:?}");
+        let ir = &board(&a).fab().devs().accif.ir;
+        assert_eq!(
+            (ir.n_rx_bytes, ir.n_rx_dropped),
+            if on { (1, 0) } else { (0, 1) },
+            "{sd:?}"
+        );
+    }
+    let mut a = on_board("rh51-r1", program(Some(false)), 0, RELEASE);
+    assert_eq!(ports(&mut a), ["fbus"]);
+    assert_eq!(a.facts.ir, None);
+    assert_eq!(a.machine.step_node_mut().port_send(1, &[0x42]), 0);
 }
 
 /// Read and both WD2 write forms on every CBUS select. Both boards have a power chip and gauge. The UEME has a second

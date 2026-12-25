@@ -6,7 +6,7 @@
 //! sources the kernel names for them ([`CASCADE_IRQ`], [`CASCADE_FIQ`]) ([`Net`], [`crate::devs`]).
 
 use ngfxe_emu_core::{CallbackId, NetId};
-use ngfxe_ip_upp::accif::{AccifConfig, AccifNets};
+use ngfxe_ip_upp::accif::{AccifConfig, AccifNets, IrServed};
 use ngfxe_ip_upp::ctsi::{self, CtsiConfig};
 use ngfxe_ip_upp::pll::PllConfig;
 use ngfxe_ip_upp::pup::MbusNets;
@@ -219,6 +219,15 @@ pub const ACCIF_NETS: AccifNets = AccifNets {
     rx: NetId(0x17),
     ir_frame_end: NetId(0x0F),
     ir_rx: NetId(0x14),
+};
+
+/// The infrared ring's further lines, on a board with infrared (`crate::infrared`) \[C:fw: the NHL-10's `euart1.pdd`,
+/// 5.53.0, whose FIQ handler (`0x503E61C4`) reads the CTSI's group 1 and serves five bits of it: 3 and 8 (`0x14` and
+/// `0x0F`, [`ACCIF_NETS`]'s) empty the receive ring, 5 (`0x12`) starts its 20 ms timer, 4 (`0x13`) refills the
+/// transmit ring\].
+pub const IR_SERVED: IrServed = IrServed {
+    tx: NetId(0x13),
+    heard: NetId(0x12),
 };
 
 /// ACCIF on a board at `machine_hz`: its UART clocked by the machine clock, as on the UPP \[S\].

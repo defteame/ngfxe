@@ -205,6 +205,8 @@ pub struct Devs {
     pub ccp: Ccp,
     /// The camera module on its pins, where the board fits one and the run one (`crate::camera`).
     pub(crate) camera: crate::camera::Fitted,
+    /// The IrDA transceiver's shutdown line, where the board fits one ([`crate::infrared`]): wiring.
+    pub(crate) ir: Option<crate::infrared::Infrared>,
     /// The board's keys whose column is a GPIO line, and which are held ([`crate::keys`]).
     pub cols: PinColumns,
     /// The GPIO lines whose interrupt sources follow their levels: those the board's direct keys ground and the current
@@ -644,6 +646,7 @@ impl Devs {
                 join(&self.cols, &self.pins, &mut self.gpio, &mut self.uif, fx);
                 self.card_supply();
                 self.camera_enable(fx);
+                self.infrared_power();
             }
             Some(Answer::Mmc) => self.mmc_write(a, value, fx),
             Some(Answer::Ccp) => {

@@ -67,6 +67,7 @@ pub mod dsp_xlat;
 pub mod fabric;
 mod gauge;
 mod idle;
+mod infrared;
 pub mod keys;
 mod lead;
 pub mod levers;
@@ -133,6 +134,10 @@ pub const MMC_SLOT: &str = ngfxe_desc::media::slot::MMC;
 /// as its FBUS port (its driver's FIQs before the kernel's first switch, `tests/tests/wd2_boot.rs`) \[C:run\], on the
 /// board's test pads, where Phoenix flashes the phone (the product catalog's connector fact) \[C:fw\].
 pub const FBUS_PORT: &str = "fbus";
+
+/// The infrared's host port, port 1, on a board with a transceiver (`infrared`): what stands in front of the phone's
+/// window.
+pub const IR_PORT: &str = "ir";
 
 /// The time base of WD2 boards on a 26 MHz reference: the UPP line's, which the 2G body's blocks convert by
 /// (`ngfxe_ip_upp::clock`: a 2.34 GHz master, a 26 MHz step, 90 ticks a step) \[D: as TIKU's\].

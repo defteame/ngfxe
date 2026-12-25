@@ -1403,17 +1403,25 @@ impl PhoneIo for Wd2Node {
     }
 
     /// The FBUS cable's UART (ACCIF's F-UART, port 0), as the UPP and TIKU nodes declare it: the factory's steps and a
-    /// PC's tools talk to the cellular software through it.
+    /// PC's tools talk to the cellular software through it. Port 1 is the infrared's, on a board with a transceiver.
     fn host_ports(&self, out: &mut Vec<HostPort>) {
         out.push(HostPort {
             name: crate::FBUS_PORT,
             kind: PortKind::Uart,
         });
+        if self.fab.d.ir.is_some() {
+            out.push(HostPort {
+                name: crate::IR_PORT,
+                kind: PortKind::Uart,
+            });
+        }
     }
 
     fn port_send(&mut self, port: usize, bytes: &[u8]) -> usize {
+        let f = &mut self.fab;
         match port {
-            0 => self.fab.d.accif.host_send(bytes),
+            0 => f.d.accif.host_send(bytes),
+            1 if f.d.ir.is_some() => f.d.accif.ir_host_send(f.cx.now, bytes),
             _ => 0,
         }
     }
@@ -1421,6 +1429,7 @@ impl PhoneIo for Wd2Node {
     fn port_recv(&mut self, port: usize, out: &mut [u8]) -> usize {
         match port {
             0 => self.fab.d.accif.host_recv(out),
+            1 if self.fab.d.ir.is_some() => self.fab.d.accif.ir_host_recv(out),
             _ => 0,
         }
     }
@@ -1428,6 +1437,7 @@ impl PhoneIo for Wd2Node {
     fn port_pending(&self, port: usize) -> u32 {
         match port {
             0 => self.fab.d.accif.host_pending(),
+            1 if self.fab.d.ir.is_some() => self.fab.d.accif.ir_host_pending(),
             _ => 0,
         }
     }

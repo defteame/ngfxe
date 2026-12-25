@@ -443,9 +443,10 @@ Infrared has to be switched on in the phone each time:
 | 6220, 5140, 6020 | *Menu › Settings › Connectivity › Infrared* |
 | 6610i, 7250i | *Menu › Connectivity › Infrared* |
 | 8310 | *Menu › Infrared* |
-| 3220, 3100 | they have none |
+| 6600 | *Menu › Connect. › Infrared* |
+| 3220, 3100, 7610 | they have none |
 
-The phone switches it off again about two minutes after the last connection.
+The phone switches it off again about two minutes after the last connection, the 6600 after about one.
 
 No current system has an infrared stack. So in both apps, PC tools reach the phone's infrared through a gateway. With
 the phone's infrared link on at port `PORT`:

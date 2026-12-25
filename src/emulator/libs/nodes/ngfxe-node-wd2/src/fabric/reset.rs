@@ -198,6 +198,7 @@ impl Fab {
             let (d, fx) = (&mut *self.d, &mut self.cx.fx);
             crate::card::lines(&d.mmc, fx);
             d.card_supply();
+            d.infrared_power();
             d.camera_enable(fx);
             if let Some(c) = d.camera.as_deref_mut() {
                 c.follow(&mut d.pup, fx);
