@@ -20,7 +20,7 @@
 //   the immersive view and the size steps;
 // - `rings`: the keyboard's focus ring in each theme and mode (2 px at least, at 3:1 on its ground) on Home's top bar,
 //   a dialog's buttons, a menu's items, the rail and the sheet's tabs;
-// - `ring-room`, `offer-room`, `scheme`, `press-fill`: see their functions.
+// - `ring-room`, `offer-room`, `narrower`, `scheme`, `press-fill`: see their functions.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -1789,6 +1789,51 @@ export function uiScenes({ page, opt, url, withQuery }) {
     };
   }
 
+  /** `narrower`: a window over Home on a phone, the phone's own window made narrower under it (393 px to 360, as a
+   *  foldable or a split screen makes it), in Chrome. For a frame Home's top bar needs more room than it has, the page
+   *  is laid out wider than the window and the dialog with it, until the bar gives a word away: the page says no error
+   *  meanwhile, the dialog ends as wide as the window with nothing past its edge, and it still answers a finger. */
+  async function narrower() {
+    const wide = { width: 393, height: 659, deviceScaleFactor: 3, mobile: true };
+    const { b, p, errors } = await page({ at: demo({ card: "full", still: "1" }), viewport: wide });
+    const r = {};
+    try {
+      await until(() => has(p, PHONE_ROWS), 30000, "Home's phones");
+      await press(p, true, 'button[aria-label="Actions for Everyday phone"]');
+      await press(p, true, '[role="menuitem"]', "Phone content…");
+      await until(() => has(p, '[role="dialog"] [data-files-read="ready"]'), 15000, "the phone's content");
+      await sleep(800);
+      const read = `(() => {
+        const d = document.querySelector('[role="dialog"]')?.getBoundingClientRect();
+        return { window: innerWidth, dialog: d ? Math.round(d.width) : null, over: document.documentElement.scrollWidth - innerWidth };
+      })()`;
+      r.before = await p.eval(read);
+      const earlier = errors.length;
+      await p.send("Emulation.setDeviceMetricsOverride", { ...wide, width: 360, height: 640 });
+      await sleep(800);
+      r.after = await p.eval(read);
+      r.said = errors.slice(earlier);
+      await press(p, true, '[data-files-kind="all"]');
+      // the kinds give way to the files of the one opened
+      r.answers = await until(
+        async () => !(await has(p, '[role="dialog"] [data-files-kind]')) || null,
+        5000,
+        "all the phone's files",
+      ).then(
+        () => true,
+        () => false,
+      );
+    } finally {
+      await b.close();
+    }
+    const whole = (x, width) => x.window === width && x.dialog === width && x.over <= 0;
+    return {
+      ok: whole(r.before, 393) && whole(r.after, 360) && r.answers && errors.length === 0,
+      ...r,
+      errors,
+    };
+  }
+
   /** `other-emulators`: *Try other projects* on Home (`../src/features/emulators`), on the demo core. Under a mouse
    *  (1440 × 900) the top bar's link opens its dialog by a click and by the keyboard (Enter on the focused link):
    *  its title, the DCT-3 emulator's card, and its two links, each a new tab (`target="_blank"`, no referrer) named
@@ -1961,6 +2006,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
     scheme,
     pressFill,
     offerRoom,
+    narrower,
     otherEmulators,
   };
 }

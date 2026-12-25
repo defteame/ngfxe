@@ -440,6 +440,26 @@ fn homes_last_row_stands_clear_of_the_install_offer() {
     }
 }
 
+/// A phone's window made narrower (393 px to 360) under a dialog open over Home (*Phone content…*): the page says no
+/// error meanwhile, the dialog ends as wide as the window, and it still answers (`e2e-ui.mjs`'s `narrower`). Chrome
+/// only, for the DevTools' viewport.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn a_dialog_over_home_follows_a_window_made_narrower() {
+    let test = "web_app::a_dialog_over_home_follows_a_window_made_narrower";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for r in e2e(&node, &serve(&dist), &[], &["narrower"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+}
+
 /// *Try other projects* (`e2e-ui.mjs`'s `other-emulators`): on Home under a mouse, the top bar's link opens its
 /// dialog by a click and by the keyboard, the DCT-3 emulator's card with its site and its source, each a new tab named
 /// whole for a screen reader; Escape closes it and the keyboard is back on the link. On phones' windows under a finger

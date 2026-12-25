@@ -37,6 +37,11 @@ describe("what a toast keeps clear of", () => {
         }
       },
     );
+    const frames: FrameRequestCallback[] = [];
+    const frame = () => frames.splice(0).forEach((f) => f(0));
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
+    const undone = vi.fn();
+    vi.stubGlobal("cancelAnimationFrame", undone);
     const el = document.createElement("div");
     const child = el.appendChild(document.createElement("p"));
     let box = new DOMRect(0, 300, 390, 200);
@@ -44,9 +49,15 @@ describe("what a toast keeps clear of", () => {
     const release = keepToastClear(el);
     const before = toastClearVersion();
     resized();
+    frame();
     expect(toastClearVersion()).toBe(before);
     box = new DOMRect(0, 100, 390, 400);
+    // nothing said within the sizes' delivery (what is drawn there may resize the element again: the browser's
+    // "ResizeObserver loop" error); once, from the next frame
     resized();
+    resized();
+    expect(toastClearVersion()).toBe(before);
+    frame();
     expect(toastClearVersion()).toBe(before + 1);
     expect(toastClearBoxes()).toEqual([{ left: 0, top: 100, width: 390, height: 400 }]);
     box = new DOMRect(0, 60, 390, 400);
@@ -54,8 +65,11 @@ describe("what a toast keeps clear of", () => {
     expect(toastClearVersion()).toBe(before + 1);
     el.dispatchEvent(new Event("animationend"));
     expect(toastClearVersion()).toBe(before + 2);
+    expect(undone).not.toHaveBeenCalled();
+    resized();
     release();
     expect(ended).toHaveBeenCalledOnce();
+    expect(undone).toHaveBeenCalledOnce();
   });
 
   it("holds an element until let go, marks it meanwhile and says each change", () => {

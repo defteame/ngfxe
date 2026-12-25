@@ -32,7 +32,10 @@ function boxOf(el: Element): ClearBox {
 }
 
 /** Calls `told` whenever the element's box is another than it was, as it changes size, ends a move or is put elsewhere
- *  (its `style`: a menu's place); returns its end. */
+ *  (its `style`: a menu's place); returns its end. A size is told from the next frame, never in its observer's
+ *  delivery: a listener's component draws at once (`useSyncExternalStore`), and with it whatever else waits to be
+ *  drawn, such as a page's bar giving way to a narrower window. That may resize the element within the delivery: the
+ *  browser's "ResizeObserver loop" error. */
 function watchBox(el: Element): () => void {
   let was = boxOf(el);
   const look = () => {
@@ -44,13 +47,21 @@ function watchBox(el: Element): () => void {
   const rested = (e: Event) => {
     if (e.target === el) look();
   };
-  const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(look) : undefined;
+  let frame: number | null = null;
+  const sized = () => {
+    frame ??= requestAnimationFrame(() => {
+      frame = null;
+      look();
+    });
+  };
+  const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(sized) : undefined;
   sizes?.observe(el, { box: "border-box" });
   const put = new MutationObserver(look);
   put.observe(el, { attributes: true, attributeFilter: ["style"] });
   el.addEventListener("animationend", rested);
   el.addEventListener("transitionend", rested);
   return () => {
+    if (frame !== null) cancelAnimationFrame(frame);
     sizes?.disconnect();
     put.disconnect();
     el.removeEventListener("animationend", rested);
