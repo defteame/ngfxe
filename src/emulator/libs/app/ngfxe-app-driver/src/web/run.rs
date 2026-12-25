@@ -198,12 +198,12 @@ fn phone_typed(w: &Shared, pc: &PhoneCommand) {
         }
         return;
     };
-    // a snapshot's name, kept beside it once it is written
-    if let PhoneCommand::SaveSnapshot { name } = pc {
-        let _ = with_phone(w, |p, _| p.name_next_snapshot(name.clone()));
-    }
+    let name = match pc {
+        PhoneCommand::SaveSnapshot { name } => name.clone(),
+        _ => None,
+    };
     match pc.to_cmd(&face) {
-        Ok(c) => phone_command(w, c),
+        Ok(c) => phone_command_named(w, c, name),
         Err(why) => notice(w, Notice::error(why)),
     }
 }
@@ -211,12 +211,21 @@ fn phone_typed(w: &Shared, pc: &PhoneCommand) {
 /// A command for the running phone: applied now (queued while it opens); a snapshot to load is read first. A phone that
 /// was stopped and still finishes what it writes takes none but the page's that asks for its state, as it goes away.
 pub(super) fn phone_command(w: &Shared, cmd: PhoneCmd) {
+    phone_command_named(w, cmd, None);
+}
+
+/// [`phone_command`], with the name the person gave the snapshot it saves.
+pub(super) fn phone_command_named(w: &Shared, cmd: PhoneCmd, name: Option<String>) {
     if w.borrow().opening.is_some() {
-        w.borrow_mut().pending.push(cmd);
+        w.borrow_mut().pending.push((cmd, name));
         return;
     }
     if settling(w) && !matches!(cmd, PhoneCmd::Persist) {
         return;
+    }
+    // a snapshot's name, kept beside it once it is written
+    if matches!(cmd, PhoneCmd::SaveSnapshot) {
+        let _ = with_phone(w, |p, _| p.name_next_snapshot(name));
     }
     match cmd {
         PhoneCmd::LoadSnapshot(path) => {

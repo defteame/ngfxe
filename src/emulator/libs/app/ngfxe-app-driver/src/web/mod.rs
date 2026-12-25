@@ -78,8 +78,8 @@ use self::host::{Services, with_phone};
 use self::live::{take_audio_port, to_phone};
 use self::probe::{ProbeRun, start_probe};
 use self::run::{
-    display_blank, kick_keeper, phone_command, schedule, serve_requests, try_download, try_download_parts,
-    try_downloads,
+    display_blank, kick_keeper, phone_command, phone_command_named, schedule, serve_requests, try_download,
+    try_download_parts, try_downloads,
 };
 #[cfg(feature = "second-core")]
 pub use self::second::second_serve;
@@ -157,7 +157,8 @@ pub struct Core {
     from_image: Option<library::FromImage>,
     /// A phone is being opened: its commands wait, and its face is this.
     opening: Option<Face>,
-    pending: Vec<PhoneCmd>,
+    /// The commands that wait for it, each with the name of the snapshot it asks for, where it has one.
+    pending: Vec<(PhoneCmd, Option<String>)>,
     /// The running (or opening) phone's lock across the origin's tabs (`owner`): one owner a phone folder.
     owned: Option<owner::Owned>,
     /// The phones stopped here whose locks are not let go yet.

@@ -1815,7 +1815,7 @@ fn flash_image_updates(test: &str, cases: &[&'static str]) {
 /// than a list waits for a keeper that writes nothing) and however many appends given after it were merged into jobs
 /// given before it (`merged`: the phone at full speed, its log slow to open). One the storage refuses (`refused`) is
 /// said not saved, never saved, and the list that follows has no such snapshot. Its file goes to the page at once
-/// either way.
+/// either way. One asked for while the phone still opens (`early`) is saved once it is open, under its name.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_saved_snapshot_is_said_and_listed_once_it_is_kept() {
@@ -1827,7 +1827,7 @@ fn a_saved_snapshot_is_said_and_listed_once_it_is_kept() {
         return;
     };
     let Some(node) = node_or_skip(test) else { return };
-    for case in ["slow", "merged", "refused"] {
+    for case in ["slow", "merged", "refused", "early"] {
         let out = Command::new(&node)
             .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-snapshot.ts"))
             .arg("--wasm")
@@ -1853,6 +1853,14 @@ fn a_saved_snapshot_is_said_and_listed_once_it_is_kept() {
                 "said_once_kept",
                 "listed",
                 "last_list_has_it",
+                "nothing_refused",
+            ],
+            "early" => &[
+                "asked_while_opening",
+                "saved_once_open",
+                "listed",
+                "last_list_has_it",
+                "one_file",
                 "nothing_refused",
             ],
             _ => &[

@@ -990,8 +990,8 @@ pub(in crate::web) async fn power_on(
             if mic.is_some() {
                 crate::web::to_phone(w, Live::Mic(mic));
             }
-            for c in pending {
-                crate::web::phone_command(w, c);
+            for (c, name) in pending {
+                crate::web::phone_command_named(w, c, name);
             }
             crate::web::phone_files::reopened(w);
             kick_keeper(w);

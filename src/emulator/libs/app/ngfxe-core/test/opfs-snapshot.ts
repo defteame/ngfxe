@@ -12,8 +12,10 @@
 // it.
 // `--case refused`: the storage refuses that move (`QuotaExceededError`, a full storage). "The snapshot was not saved"
 // is said, never "Snapshot saved"; the list that follows has no such snapshot, and no temporary is left.
+// `--case early`: asked for while the phone still opens (the storage answers the move of its record, which its start
+// writes, after 1.5 s). It is saved once the phone is open, under the name it was given.
 //
-//   node opfs-snapshot.ts --wasm DIR --image FILE --case slow|merged|refused
+//   node opfs-snapshot.ts --wasm DIR --image FILE --case slow|merged|refused|early
 
 import type { Notice } from "../src/generated/protocol.ts";
 import { finish, madePhone, opt, startNodeCore } from "./node-core.ts";
@@ -22,30 +24,38 @@ import { installOpfs, opfsFiles } from "./opfs.ts";
 const wasm = opt("--wasm");
 const image = opt("--image");
 const which = opt("--case") ?? "";
-if (!wasm || !image || !["slow", "merged", "refused"].includes(which)) {
-  console.error("usage: node opfs-snapshot.ts --wasm DIR --image FILE --case slow|merged|refused");
+if (!wasm || !image || !["slow", "merged", "refused", "early"].includes(which)) {
+  console.error("usage: node opfs-snapshot.ts --wasm DIR --image FILE --case slow|merged|refused|early");
   process.exit(2);
 }
 
+const t0 = performance.now();
+const at = () => Math.round(performance.now() - t0);
 /** A move of a snapshot's file into a phone's `snapshots/` (its name file is not one). */
 const snapshotMove = (path: string) => /\/snapshots\/[^/]+\.snap$/.test(path);
-/** How long the snapshot's move waits for its answer (`slow`, `merged`), ms. */
+/** How long the snapshot's move (`slow`, `merged`), or that of the record of the phone that opens (`early`), waits for its
+ *  answer, ms. */
 const LATE_MS = which === "slow" ? 6000 : 1500;
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const snapFiles = () => [...opfsFiles().keys()].filter((p) => /\/snapshots\/[^/]+\.snap$/.test(p));
 
 let saving = false;
+/** `early`: the phone opens, and when its record's move was held back. */
+let opening = false;
+const held: { ms: number | null } = { ms: null };
 const tally = installOpfs(new Map(), {
   refuse: (path, bytes) => saving && which === "refused" && bytes === undefined && snapshotMove(path),
   slow: (path, what) => {
+    if (opening && what === "move" && path.endsWith("/phone.toml")) {
+      held.ms = at();
+      return LATE_MS;
+    }
     if (!saving || which === "refused") return 0;
     if (what === "move" && snapshotMove(path)) return LATE_MS;
     return which === "merged" && what === "handle" && path.endsWith("/session.log") ? 300 : 0;
   },
 });
 const core = await startNodeCore(wasm, { store: "opfs" });
-const t0 = performance.now();
-const at = () => Math.round(performance.now() - t0);
 /** What the core said, in order, with when (ms from the save) and, for "Snapshot saved", whether the file was there. */
 const said: { ms: number; error: boolean; text: string; kept?: boolean }[] = [];
 const lists: { ms: number; names: string[]; files: string[] }[] = [];
@@ -67,9 +77,11 @@ core.on("download", (d) => {
 try {
   await core.ready();
   const { key, options } = await madePhone(core, image, "Snapshots kept", { sound: false });
+  opening = which === "early";
   await core.open(key, { ...options, sound: false, keep_state: true });
   if (which === "merged") core.command({ cmd: "full_speed", on: true });
-  await sleep(1000);
+  if (which === "early") for (let i = 0; i < 1000 && held.ms === null; i++) await sleep(1);
+  else await sleep(1000);
   saving = true;
   saveAt = at();
   core.command({ cmd: "save_snapshot", name: "Moment" });
@@ -86,29 +98,39 @@ try {
   const lastList = lists.at(-1);
   const first = savedSaid.at(0);
   const checks: Record<string, boolean> =
-    which !== "refused"
+    which === "early"
       ? {
-          // the file handed to the page at once, while the storage takes its time
-          download_at_once: download.ms !== null && download.ms < LATE_MS,
-          // said once, and only with the file there (not before the storage answered)
-          said_once_kept: savedSaid.length === 1 && first?.kept === true && first.ms >= LATE_MS,
-          // the list after it names it
-          listed: lists.some((l) => l.names.includes("Moment") && l.ms >= (first?.ms ?? Infinity)),
-          // no list left standing without it
+          // asked for while the phone opened: its record was still on its way
+          asked_while_opening: held.ms !== null && saveAt - held.ms < LATE_MS,
+          saved_once_open: savedSaid.length === 1 && first?.kept === true,
+          listed: lists.some((l) => l.names.includes("Moment")),
           last_list_has_it: lastList?.names.includes("Moment") === true,
+          one_file: snapFiles().length === 1,
           nothing_refused: said.every((n) => !n.error),
         }
-      : {
-          download_at_once: download.ms !== null && download.ms < 5000,
-          refused: tally.writesRefused.some((p) => snapshotMove(p)),
-          // said not saved, once; never said saved
-          said_not_saved: notSaved.length === 1,
-          never_said_saved: savedSaid.length === 0,
-          // the list that follows has no snapshot, and no file or temporary of it is left
-          listed_without_it: lastList?.files.length === 0,
-          no_file_left:
-            snapFiles().length === 0 && ![...opfsFiles().keys()].some((p) => p.startsWith("ngfxe/.writing/")),
-        };
+      : which !== "refused"
+        ? {
+            // the file handed to the page at once, while the storage takes its time
+            download_at_once: download.ms !== null && download.ms < LATE_MS,
+            // said once, and only with the file there (not before the storage answered)
+            said_once_kept: savedSaid.length === 1 && first?.kept === true && first.ms >= LATE_MS,
+            // the list after it names it
+            listed: lists.some((l) => l.names.includes("Moment") && l.ms >= (first?.ms ?? Infinity)),
+            // no list left standing without it
+            last_list_has_it: lastList?.names.includes("Moment") === true,
+            nothing_refused: said.every((n) => !n.error),
+          }
+        : {
+            download_at_once: download.ms !== null && download.ms < 5000,
+            refused: tally.writesRefused.some((p) => snapshotMove(p)),
+            // said not saved, once; never said saved
+            said_not_saved: notSaved.length === 1,
+            never_said_saved: savedSaid.length === 0,
+            // the list that follows has no snapshot, and no file or temporary of it is left
+            listed_without_it: lastList?.files.length === 0,
+            no_file_left:
+              snapFiles().length === 0 && ![...opfsFiles().keys()].some((p) => p.startsWith("ngfxe/.writing/")),
+          };
   finish(
     {
       case: which,
