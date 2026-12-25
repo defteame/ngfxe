@@ -186,8 +186,8 @@ kinds and *Export all content…* have your own files and leave out the system's
 
 The contacts and the text messages, the phone's own and those on its SIM card, the calendar with the to-do list and the
 notes, and the lists of missed, received and dialled calls are shown whether it runs or not. The messages are those that
-came, those you sent, your drafts and the templates. Of a contact its picture, its birthday and a label you gave a
-number are left out. Multimedia messages are not read yet.
+came, those you sent, your drafts and the templates. Of a contact its birthday and a label you gave a number are left
+out. Multimedia messages are not read yet.
 
 ## Export all content
 

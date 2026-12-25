@@ -285,7 +285,7 @@ pub fn database(tables: &[Table]) -> Vec<u8> {
 }
 
 /// The fields a made phone's contacts may have: each one's number, its label, and what it is.
-const FIELDS: [(u32, &str, &[u32]); 15] = [
+const FIELDS: [(u32, &str, &[u32]); 16] = [
     (0x00, "Last name", &[0x1000_402E]),
     (0x01, "First name", &[0x1000_402E]),
     (0x02, "Tel. (home)", &[0x1000_39DD, 0x1000_39DB, 0x1000_402A]),
@@ -304,6 +304,7 @@ const FIELDS: [(u32, &str, &[u32]); 15] = [
     (0x23, "Web address", &[0x1000_4035, 0x1000_402D]),
     (0x2D, BIRTHDAY, &[0x1000_4034, 0x1000_401F]),
     (0x2E, "Note", &[0x1000_401C, 0x1000_4025]),
+    (0x30, PICTURE, &[0x1000_5DD1, 0x1000_4027]),
     (0x31, "Ringing tone", &[0x1000_6517, 0x1000_4032]),
 ];
 /// Those whose text is in a table of its own.
@@ -313,8 +314,12 @@ const NAMES: [&str; 3] = ["Last name", "First name", "Company"];
 const BIRTHDAY: &str = "Birthday";
 const DATE: [u32; 2] = [0, 4];
 
+/// A contact's picture, whose field has no label. It is among the contact's bytes, after four zeros.
+const PICTURE: &str = "Picture";
+const PICTURE_AT: u32 = 4;
+
 /// A contact's fields: the label the phone gives each ([`contacts`] has those of `FIELDS`) and its text. A field with a label
-/// the person gave has it after an equals sign (`Telephone=Boat`).
+/// the person gave has it after an equals sign (`Telephone=Boat`). The `Picture`'s text is its bytes, a character each.
 pub type Fields<'a> = &'a [(&'a str, &'a str)];
 
 /// The database of the contacts `people`, the first one's number 1.
@@ -327,29 +332,46 @@ pub fn contacts(people: &[Fields<'_>]) -> Vec<u8> {
     let mut made_from = words(&[4]);
     made_from.extend(count(FIELDS.len()));
     for (number, label, is) in FIELDS {
-        let (date, rest) = if label == BIRTHDAY { (0x3000, DATE) } else { (0, [0; 2]) };
-        made_from.extend(words(&[0xFFC0_0114 | date | (is.len() as u32 - 1) << 18]));
+        let (kept, rest) = match label {
+            BIRTHDAY => (0x3000, DATE),
+            PICTURE => (0x1000, [0; 2]),
+            _ => (0, [0; 2]),
+        };
+        made_from.extend(words(&[0xFFC0_0114 | kept | (is.len() as u32 - 1) << 18]));
         made_from.extend(words(&[rest[0], rest[1], number << 22]));
         made_from.extend(words(is));
-        made_from.extend(words(&[label.len() as u32]));
-        made_from.extend(text(label));
+        if label == PICTURE {
+            made_from.extend(words(&[0]));
+        } else {
+            made_from.extend(words(&[label.len() as u32]));
+            made_from.extend(text(label));
+        }
     }
     let number = Cell::Number;
-    let row = |id: usize, kind: i64, fields: Vec<u8>, text: String| {
-        let cells = [number(id as i64), number(kind), number(TIME), Cell::Bytes(fields)];
-        [&cells[..], &[Cell::Text(text)]].concat()
+    let row = |id: usize, kind: i64, fields: Vec<u8>, bytes: Vec<u8>, text: String| {
+        let cells = [number(id as i64), number(kind), number(TIME)];
+        [&cells[..], &[Cell::Bytes(fields), Cell::Bytes(bytes), Cell::Text(text)]].concat()
     };
-    let mut rows = vec![row(0, 0x1000_130B, made_from, "\0".repeat(FIELDS.len()))];
+    let none = words(&[0]);
+    let mut rows = vec![row(0, 0x1000_130B, made_from, none.clone(), "\0".repeat(FIELDS.len()))];
     let (mut names, mut emails) = (Vec::new(), Vec::new());
     for (n, fields) in people.iter().enumerate() {
         let id = n + 1;
-        let (mut held, mut texts) = (words(&[4]), String::new());
+        let (mut held, mut bytes, mut texts) = (words(&[4]), none.clone(), String::new());
         held.extend(count(fields.len()));
         for (label, value) in *fields {
             let (label, own) = label.split_once('=').map_or((*label, None), |(l, own)| (l, Some(own)));
             let (at, ..) = FIELDS.iter().find(|(_, l, _)| *l == label).expect("a label of FIELDS");
             if label == BIRTHDAY {
                 held.extend(words(&[at << 22 | 0x3214, DATE[0], DATE[1]]));
+                continue;
+            }
+            if label == PICTURE {
+                let picture: Vec<u8> = value.chars().map(|c| c as u8).collect();
+                held.extend(words(&[at << 22 | 0x1204, 0, PICTURE_AT]));
+                bytes.extend(words(&[picture.len() as u32]));
+                bytes.extend(count(picture.len() << 1 | 1));
+                bytes.extend(picture);
                 continue;
             }
             held.extend(words(&[at << 22 | 0x214 | u32::from(own.is_some()) << 8, 0, 0]));
@@ -368,7 +390,7 @@ pub fn contacts(people: &[Fields<'_>]) -> Vec<u8> {
             }
             texts.push('\0');
         }
-        rows.push(row(id, 0x1000_1309, held, texts));
+        rows.push(row(id, 0x1000_1309, held, bytes, texts));
         let named = |l: &str| {
             let of = fields.iter().find(|(label, _)| *label == l);
             of.map_or(Cell::None, |(_, text)| Cell::Text((*text).to_owned()))
@@ -388,6 +410,7 @@ pub fn contacts(people: &[Fields<'_>]) -> Vec<u8> {
                 ("CM_Type", WORD, false),
                 ("CM_Last_modified", WHEN, false),
                 ("CM_Header", LONG_BYTES, false),
+                ("CM_TextBlob", LONG_BYTES, false),
                 ("CM_SearchableText", LONG_TEXT, false),
             ],
             rows,

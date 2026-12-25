@@ -123,6 +123,28 @@ fn a_contact_with_own_labels_and_a_birthday_is_whole() {
     );
 }
 
+/// A contact's picture is as the phone keeps it, without the zeros it fills it up with; one that is not where the contact
+/// says it is costs it nothing else.
+#[test]
+fn a_contact_has_its_picture() {
+    let picture: String = "\u{FF}\u{D8}\u{FF}\u{E0}\0\u{10}JFIF".to_owned() + &"\u{7F}".repeat(900) + "\u{FF}\u{D9}";
+    let filled = format!("{picture}\0\0\0");
+    let anna = [("First name", "Anna"), ("Picture", &filled), ("Mobile", "5550123")];
+    let mut file = series60::contacts(&[&anna]);
+    let kept = contacts(&file).unwrap();
+    assert_eq!((kept.records.len(), kept.lost), (1, 0));
+    let bytes: Vec<u8> = picture.chars().map(|c| c as u8).collect();
+    assert_eq!(kept.records[0].picture, bytes);
+    assert_eq!(kept.records[0].numbers, [number(NumberKind::Mobile, "5550123")]);
+    // its length, before the picture's first bytes
+    let at = file.windows(4).position(|w| *w == bytes[..4]).unwrap();
+    file[at - 3] ^= 1;
+    let kept = contacts(&file).unwrap();
+    assert_eq!((kept.records.len(), kept.lost), (1, 0));
+    assert!(kept.records[0].picture.is_empty());
+    assert_eq!(kept.records[0].name, "Anna");
+}
+
 /// Four hundred contacts take the file past its first marks, in many clusters.
 #[test]
 fn every_contact_is_there() {
