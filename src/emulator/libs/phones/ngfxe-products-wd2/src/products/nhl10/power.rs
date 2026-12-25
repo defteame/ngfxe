@@ -42,8 +42,13 @@ pub(super) static NETS: [Link; 15] = [
 
 const CELL: &str = "doc:nhl10/Iss4/07-nhl10-sysmod p. 12 and doc:nhl10/Schematics_4.0 p. 2 (BL-5C, 75 kOhm \
                     BSI and 47 kOhm thermistor). The WD2 charged-cell readings stand in pending measurements [S]";
-const PLUG: &str = "survey:boards (the levels on other UEMK boards stand in for the inputs with no charger and the \
+const PLUG: &str = "survey:boards (the levels on other UEMK boards stand in for the inputs with no charger and no \
                     headset's button on X381)";
+/// A headset's readings on the button's line: another board's, inside this software's windows.
+const BUTTON: &str = "survey:boards (a UEM board's HookInt with a headset in, its button up and down, by the \
+                      microphone's bias); V 5.53.0's accessory server takes a count of 0x0276 to 0x0308 for a \
+                      headset, at 0x52A574B2, and 0x015C to 0x01F1 for its button down, at 0x52990784 and 0x52990A0E \
+                      [C:fw]; this board's own readings are not taken [S]";
 const CHARGER: &str = "doc:nhl10/Iss4/07-nhl10-sysmod p. 11 (the ACP-12 and the LCH-12), its plate 5.7 V and 800 mA \
                        [W], which charges a BL-5C in an hour and a half by Nokia's user guides [W]; by V 5.53.0's own \
                        values (from 0x52AC99E4: 6.0132 times a reading's mV for VCHAR, 0.3968 mA a mV for ICHAR) \
@@ -92,8 +97,8 @@ static SETUP: UemSetup = UemSetup {
         detect_in: Fact::d(JACK_PLUGGED, JACK),
         detect_out: Fact::d(JACK_EMPTY, JACK),
         hook_open: Fact::s(0x03F5, PLUG),
-        hook_up: Fact::s(0x0296, PLUG),
-        hook_down: Fact::s(0x0195, PLUG),
+        hook_up: Fact::s(0x0296, BUTTON),
+        hook_down: Fact::s(0x0195, BUTTON),
     },
     backup: Fact::s(
         StatusBits {
