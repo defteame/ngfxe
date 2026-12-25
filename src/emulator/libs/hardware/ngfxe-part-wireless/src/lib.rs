@@ -14,6 +14,7 @@
 pub mod air;
 pub mod bc213143a;
 pub mod cim50m5a;
+pub mod controller;
 pub mod hci;
 pub mod lrb5;
 pub mod tea5757;
@@ -21,5 +22,6 @@ pub mod tea5767;
 
 pub use bc213143a::Bc213143a;
 pub use cim50m5a::Cim50m5a;
+pub use controller::{Controller, ControllerConfig};
 pub use lrb5::Lrb5;
 pub use tea5767::{Air, Tea5767, TunerConfig};

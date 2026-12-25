@@ -4005,6 +4005,8 @@ dependencies = [
 name = "ngfxe-part-wireless"
 version = "0.4.6"
 dependencies = [
+ "ngfxe-bluetooth",
+ "ngfxe-digest",
  "ngfxe-emu-core",
  "ngfxe-emu-state",
  "ngfxe-sounds",

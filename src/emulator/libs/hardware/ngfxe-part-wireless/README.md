@@ -16,5 +16,8 @@ modules. Layer `models-part`, `no_std`, no allocation; the nodes wire each to th
   the Bluetooth menus. No links and no other device. Section `bc213143a`.
 - `lrb5`: the 6600's Bluetooth module (Nokia's LRB-5) at its six CBUS registers and its interrupt line: its start, the
   packets both ways, sleep and wake. Section `lrb5`.
+- `controller`: the Bluetooth controller itself, for any module's transport: searches, names, links and their data with
+  both flow controls, pairing's outcome, roles and modes, with the other device a station on the air
+  (`ngfxe-bluetooth`). Nested in its module's section.
 - `hci`: what both modules' controllers do behind their registers: the standard commands a phone sends with nobody
   around. No state of its own.

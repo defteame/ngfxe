@@ -19,3 +19,7 @@ ngfxe-emu-core = { workspace = true }
 ngfxe-emu-state = { workspace = true }
 # the stations' programmes: the built-in sounds' identities (no decoder)
 ngfxe-sounds = { workspace = true }
+# the Bluetooth controller: the host interface's numbers, the frames of the air
+ngfxe-bluetooth = { workspace = true }
+# the numbers its pairings hand out as keys
+ngfxe-digest = { workspace = true }
