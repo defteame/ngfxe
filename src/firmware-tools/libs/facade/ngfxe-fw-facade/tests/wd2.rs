@@ -7,7 +7,8 @@
 //!   core (`[Flashing] ImageFile`, `ImageFileVersion`) and two variants by their whole file names (`PpmId`), no content
 //!   pack. Two entries, each complete, its variant read as an extension ROM: its id from `lang.txt`, its languages from
 //!   its resources' `.rNN` suffixes, no letter. A row whose variant the package lacks is an incomplete entry. The
-//!   cores of a package of several are listed by its product codes alone.
+//!   cores of a package of several are listed by its product codes alone. A package of variants alone lists them beside
+//!   the package with the core.
 //! - Firmware trials (`--ignored`; each skips, and says so, without `NGFXE_FIRMWARES` or the 7610's shelf): the 7610's
 //!   first package (EA 1.0, MCU 4.0421.4), the phone's own build: its core and its `.26` variant laid, both of Nokia's
 //!   digests matching over the ranges and with the MD5s measured on the shelf \[C:run, 2026-12-11\]; its listing
@@ -668,6 +669,49 @@ fn a_wd2_package_without_its_type_file_reads_by_the_wd2_rules() {
     assert!(
         read(c, package::WithoutTypeFile::Wd2Rules).unwrap().is_empty(),
         "no codes at the set's top"
+    );
+}
+
+/// A version in two packages: one with the core, the type file and one variant, the other with the other variant and its
+/// product codes alone, in a folder of its set (the 6600's EUR 5.0 and EUR 5.06 \[C:fw\]). By itself the second has no
+/// table; beside the first it lists its own variant, complete, the entry a single package of them all has. A code of the
+/// second whose variant the first holds is no entry of the second's.
+#[test]
+fn a_package_of_variants_alone_lists_them_beside_the_one_with_the_core() {
+    let all = files(&[("0600005", "Region D", "XW01PE10001.27")]);
+    let of = |names: &[&str]| -> Vec<(String, Vec<u8>)> {
+        let of: Vec<_> = all
+            .iter()
+            .filter(|(n, _)| names.contains(&n.as_str()))
+            .cloned()
+            .collect();
+        assert_eq!(of.len(), names.len(), "{names:?}");
+        of
+    };
+    let major = of(&["XW_01.ini", "0600003.ini", "XW01PE10001.C1", "XW01PE10001.27"]);
+    let minor = of(&["0600001.ini", "0600002.ini", "0600005.ini", "XW01PE10001.26"]);
+    let s = Session::new(Config::default(), HostServices::default()).unwrap();
+    let d = DefaultCtx::default();
+    let ctx = d.ctx();
+    let open = |bytes: Vec<u8>, name: &str| s.open_source(Memory::source(bytes), name, &ctx).unwrap();
+    let whole = variants(&s, open(installer(files(&[])), "whole.exe"), "XW-01", &ctx).unwrap();
+    let major = open(installer_in_folder(major), "major.exe");
+    let core = product_root(&s, major, "XW-01", &ctx);
+    let minor = open(installer_in_folder(minor), "minor.exe");
+    assert_eq!(
+        variants(&s, product_root(&s, minor, "XW-01", &ctx), "XW-01", &ctx),
+        Err(Error::NotFound),
+        "no table by itself"
+    );
+    let beside = package::variants_beside(&s, minor, "XW01PE10001.26", core, "XW-01", &ctx).unwrap();
+    assert_eq!(beside, whole[..1], "its own variant, as the whole package lists it");
+    let own = variants(&s, core, "XW-01", &ctx).unwrap();
+    assert_eq!(own, whole[1..], "the first package's own table, with the other variant");
+    // the package with the core must state the product's type file
+    assert_eq!(
+        package::variants_beside(&s, minor, "XW01PE10001.26", minor, "XW-01", &ctx),
+        Err(Error::NotFound),
+        "no type file beside it"
     );
 }
 

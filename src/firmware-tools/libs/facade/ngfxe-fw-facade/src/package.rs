@@ -19,7 +19,8 @@
 //!   package serves.
 //! - [`variants()`]: the package's variants: its product-code files read in one walk, each resolved as [`flash_set`]
 //!   resolves one, rows that lay the same files as one entry, each distinct pack opened once. [`main_images`]: the main
-//!   images those files name, no pack opened.
+//!   images those files name, no pack opened. [`variants_beside`]: the variants of a package that holds no main image,
+//!   beside the package that does.
 
 use std::collections::VecDeque;
 
@@ -36,7 +37,7 @@ mod variants;
 /// A language of a pack, as a variant's entry and `identify` name it (the tools' protocol's).
 pub use ngfxe_fw_proto::identify::LanguageFacts;
 use variants::Files;
-pub use variants::{PackageVariant, VariantRow, main_images, main_images_or, variants, variants_or};
+pub use variants::{PackageVariant, VariantRow, main_images, main_images_or, variants, variants_beside, variants_or};
 
 /// How deep [`find`] descends (format descents and directories).
 const MAX_DEPTH: usize = 8;

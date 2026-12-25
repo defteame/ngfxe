@@ -322,6 +322,21 @@ fn table(
         (None, Some(t)) if !top_level(s, root, ctx)?.is_empty() => t,
         (None, _) => return Err(Error::NotFound),
     };
+    let codes = codes_of(s, &files, &product_type)?;
+    Ok(Table {
+        files,
+        product_type,
+        codes,
+    })
+}
+
+/// The product codes of the folder `files`, ascending, each with its file and what that lays by `product_type`; the
+/// code of zeros and another product's codes left out.
+fn codes_of(
+    s: &Session,
+    files: &Files,
+    product_type: &ProductTypeIni,
+) -> Result<Vec<(String, ProductCodeIni, FlashSet)>, Error> {
     let folder = files.folder();
     let mut named: Vec<(&str, NodeId)> = files
         .top
@@ -336,23 +351,14 @@ fn table(
         let Some(v) = ProductCodeIni::from_ini(&Ini::parse(&bytes(s, node)?)) else {
             continue;
         };
-        let set = resolve(
-            &product_type,
-            Some(&v),
-            &VariantSelector::Code(code.to_owned()),
-            &folder,
-        );
+        let set = resolve(product_type, Some(&v), &VariantSelector::Code(code.to_owned()), &folder);
         // a code of another product the package also serves is not this product's row
         if set.mcu.outcome == TargetOutcome::Missing(MissingReason::CodeNotForType) {
             continue;
         }
         codes.push((code.to_owned(), v, set));
     }
-    Ok(Table {
-        files,
-        product_type,
-        codes,
-    })
+    Ok(codes)
 }
 
 /// The main images the product codes of `root`'s package for the product `designator` name, each once, in the codes'
@@ -411,11 +417,53 @@ pub fn variants_or(
     without: WithoutTypeFile,
     ctx: &OpCtx<'_>,
 ) -> Result<Vec<PackageVariant>, Error> {
+    entries_of(s, table(s, root, designator, without, ctx)?, ctx)
+}
+
+/// The variants of a package that holds a version's variants alone, neither its main image nor its product-type file
+/// (Nokia's later, smaller packages of a version, installed over the one with the main image: the 6600's EUR 5.06
+/// beside its EUR 5.0 \[C:fw\]). `member` names a file of `root`'s package that lies in the folder of its product
+/// codes' files (one of its variants); `core` is the package with the main image, in the same session, whose
+/// product-type file for the product `designator` names the files. An entry is complete where the two packages hold
+/// every file it flashes; one whose variant lies in `core` is `core`'s own ([`variants()`]) and left out here.
+///
+/// # Errors
+/// [`Error::NotFound`] when `core` holds no product-type file of the designator; what walking or reading the packages
+/// fails with.
+pub fn variants_beside(
+    s: &Session,
+    root: NodeId,
+    member: &str,
+    core: NodeId,
+    designator: &str,
+    ctx: &OpCtx<'_>,
+) -> Result<Vec<PackageVariant>, Error> {
+    let type_file = product_type_file_name(designator);
+    let base = Files::of(s, core, &type_file, ctx)?;
+    let type_ini = base.named(&type_file).ok_or(Error::NotFound)?;
+    let product_type = ProductTypeIni::from_ini(&Ini::parse(&bytes(s, type_ini)?)).ok_or(Error::NotFound)?;
+    let mut files = Files::over(s, beside(s, root, member, ctx)?, ctx)?;
+    let own = files.folder();
+    let lacking = base.all.into_iter().filter(|(n, _, _)| own.lookup(n).is_none());
+    files.all.extend(lacking);
+    let codes = codes_of(s, &files, &product_type)?;
+    let table = Table {
+        files,
+        product_type,
+        codes,
+    };
+    let mut entries = entries_of(s, table, ctx)?;
+    entries.retain(|e| e.ppm.as_deref().is_some_and(|p| own.lookup(p).is_some()));
+    Ok(entries)
+}
+
+/// The entries of the table `t`: its rows that lay the same files, then the packs no code names ([`variants()`]).
+fn entries_of(s: &Session, t: Table, ctx: &OpCtx<'_>) -> Result<Vec<PackageVariant>, Error> {
     let Table {
         files,
         product_type: t,
         codes,
-    } = table(s, root, designator, without, ctx)?;
+    } = t;
     let folder = files.folder();
     let key = |set: &FlashSet| -> Key { (set.mcu.file.clone(), set.ppm.file.clone(), set.content.file.clone()) };
 
