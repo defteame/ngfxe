@@ -5,9 +5,10 @@
 //! Each key is where a key of its name usually is, so the set names no place (`Keypad::places`). The product catalog's
 //! picture (its folder dct4/6600-nhl10, lead.webp) shows the joystick under the display between the soft keys, Send
 //! with Menu and Edit under it down the left rim, End with C under it on the right rim, and the digits. The press photo
-//! of the skin `nhl-10` has the power key on the top edge.
+//! of the skin `nhl-10` has the power key on the top edge. Nokia's service manual calls `menu` the application (menu)
+//! key and `edit` the edit key (`doc:nhl10/Iss4/01-nhl10-gen`), as the apps do.
 
-use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyTitle, KeyWire, Keypad, PmicInput};
+use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, PmicInput};
 
 const MATRIX: Ev = Ev::c(
     "doc:nhl10/SB/Keypad_functionality_repair_hint (the six rows and six columns), 5.53.0 ekeyb.dll at \
@@ -25,9 +26,6 @@ const START_HOLD: &str = "survey:wd2-6600: 5.53.0's boot reads the key once, fro
      (survey:wd2-7610, 1.055 s after power-on): it reads the power chip's UEMStatusR (0x38B4) and keeps the phone on \
      while bit 1, the key held, is set (0x3910); let go before, the phone switches itself off [C:fw]; the length past \
      that check is chosen, the factory's own press at each start";
-
-/// Evidence for the words Nokia's documents have for the two keys of S60 the other phones lack.
-const TITLES_EV: Ev = Ev::c("doc:nhl10/Iss4/01-nhl10-gen (the application (menu) key, the edit key)");
 
 const fn key(name: &'static str, wires: &'static [(&'static str, KeyWire)], ev: Ev) -> Key {
     Key {
@@ -77,18 +75,7 @@ macro_rules! input {
 
 pub(super) static KEYPAD: Keypad = Keypad {
     start_hold_ms: Fact::s(2_000, START_HOLD),
-    titles: &[
-        KeyTitle {
-            name: "menu",
-            title: "Menu key",
-            ev: TITLES_EV,
-        },
-        KeyTitle {
-            name: "edit",
-            title: "Edit key",
-            ev: TITLES_EV,
-        },
-    ],
+    titles: &[],
     places: &[],
     keys: &[
         matrix!("lsk", 0, 0),

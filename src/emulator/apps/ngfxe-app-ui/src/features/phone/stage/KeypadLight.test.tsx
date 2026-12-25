@@ -53,6 +53,11 @@ const keypad = DEMO_LIGHTS.findIndex((l) => l.id === "keypad");
 describe("the keypad's light on a picture", () => {
   it("lights the keys of the keymat: not the edges' keys (power, volume, push-to-talk), not a plug", () => {
     expect(keypadKeys(face, view([0, 1, 2, 3, 4, 5, 6])).map((k) => k.key)).toEqual([0, 1, 5]);
+    // a power key its phone has on the front is of the keymat, and so are the Menu, Edit and C keys
+    const names = ["menu", "power", "edit", "clear", "volup"];
+    const front = { on: "beside", side: "right", half: "upper" } as const;
+    const own: Face = { ...barFace(128, 128, [], names), places: [null, front, null, null, null] };
+    expect(keypadKeys(own, view([0, 1, 2, 3, 4])).map((k) => k.key)).toEqual([0, 1, 2, 3]);
     // the seam's stroke: 6 picture pixels on a picture 1,240 long, in proportion on a larger one
     expect(seamOf({ ...view([]), size: [874, 1240] })).toBe(6);
     expect(seamOf({ ...view([]), size: [3543, 2669] })).toBe(17.1);

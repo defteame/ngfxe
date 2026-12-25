@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-// Where the keys go: the one home of the generic phone's layout rules, from the board's key set (the screen behind its
-// glass; soft keys and green and red keys round the navigation key; the 3 × 4 digit block; volume left, push-to-talk
-// right, power on top). Connectors and keys with no place ("Other keys") are the menu's. A place whose key the board
-// lacks stays empty, so a new board needs no change here. The drawing is `./drawn.ts`'s; the picture face's layout is
-// `photoGeometry`.
+// The phone's measures on the stage: a monochrome display's glass, the geometry of a picture round its display
+// (`photoGeometry`), and the scales. The drawn phone's geometry is `./drawn.ts`'s, where its keys go `./keys.ts`'s.
 
 import { MAX_SCALE, glassOf, pictureSize } from "@ngfxe/core";
 
-import type { Face, KeyKind, SkinRect, SkinView } from "../../core/types";
+import type { Face, SkinRect, SkinView } from "../../core/types";
 import type { Room } from "../../shared/layout/room";
-import { CONNECTORS, DIGITS, NAV } from "./keys";
 
 /** The largest scale "as large as fits" tries: the options' (`ngfxe_app_model::options::MAX_SCALE`, generated). */
 export { MAX_SCALE };
@@ -33,77 +29,6 @@ export const L = {
 export interface PanelKey {
   key: number;
   plug: boolean;
-}
-
-/** Which of the board's keys goes where on the drawn phone (key indexes into `Face.names`). */
-export interface DrawnKeys {
-  power?: number;
-  volup?: number;
-  voldown?: number;
-  /** The push-to-talk key (the 5140's, on its right side). */
-  ptt?: number;
-  lsk?: number;
-  rsk?: number;
-  send?: number;
-  end?: number;
-  nav: Partial<Record<(typeof NAV)[number], number>>;
-  /** The navigation key's centre, where it is a key of its own (a five-way key's). */
-  select?: number;
-  /** The 12 places of the digit block, row by row: a key, or nothing where the board lacks it. */
-  digits: (number | undefined)[];
-  /** The connectors the board has, in the panel's order. */
-  connectors: PanelKey[];
-  /** The keys this layout has no place for: a board's new ones. */
-  others: PanelKey[];
-}
-
-/** Places the board's keys: each key once, in the order of places of record — of a phone that opens,
- *  the keys its pose reaches (`reached`; none given: every key), the others neither placed nor the menu's. The
- *  connectors are apart: the menu lists every plug, whatever the pose. */
-export function drawnKeys(
-  names: readonly string[],
-  kinds: readonly KeyKind[],
-  reached: ReadonlySet<number> | null = null,
-): DrawnKeys {
-  const placed = names.map((_, k) => reached !== null && !reached.has(k));
-  const take = (name: string): number | undefined => {
-    const k = names.indexOf(name);
-    if (k < 0 || placed[k] === true) return undefined;
-    placed[k] = true;
-    return k;
-  };
-  const out: DrawnKeys = { nav: {}, digits: [], connectors: [], others: [] };
-  const set = (slot: "power" | "volup" | "voldown" | "ptt" | "select" | "lsk" | "rsk" | "send" | "end") => {
-    const k = take(slot);
-    if (k !== undefined) out[slot] = k;
-  };
-  set("power");
-  set("volup");
-  set("voldown");
-  set("ptt");
-  for (const arm of NAV) {
-    const k = take(arm);
-    if (k !== undefined) out.nav[arm] = k;
-  }
-  set("select");
-  set("lsk");
-  set("rsk");
-  set("send");
-  set("end");
-  out.digits = DIGITS.map((d) => take(d));
-  for (const c of CONNECTORS) {
-    const k = names.indexOf(c);
-    if (k < 0) continue;
-    placed[k] = true;
-    out.connectors.push({ key: k, plug: kinds[k] === "plug" });
-  }
-  names.forEach((_, k) => {
-    if (placed[k] !== true) {
-      placed[k] = true;
-      out.others.push({ key: k, plug: kinds[k] === "plug" });
-    }
-  });
-  return out;
 }
 
 /** The photo face's geometry in device pixels (`photoGeometry`'s): the photo's size and the screen in it. */

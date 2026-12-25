@@ -359,6 +359,20 @@ The kinds of look:
 Each picture carries its own credit, terms or licence, and sources. [The licence rule](../formats/skin.md#pictures)
 reads them when a package ships or is exported. Only `ngfxe.skin/5` is read ([versions](../formats/skin.md#versions)).
 
+### The drawn phone
+
+A generic look draws the phone from its face: the body round the display, and every key a person presses, each once, as
+one shape that is both drawn and pressed. No phone has a drawing of its own.
+
+The page has one list of keys (`src/model/skin/keys.ts`): what a key is called, its usual place, its sign or its label.
+Places are few: the parts of the navigation key, the four beside it, the rows of the keypad (the Menu, Edit and C keys
+have the row over the digits) and the edges. The drawing (`src/model/skin/drawn.ts`) knows places, never keys, and a row
+is there where a key is on it.
+
+A phone's key set names a place only where it is not the usual one, such as the 2300's power key on its front
+(`Keypad.places`). A key the list does not know stands under the digits by its name, so it can always be pressed; the
+tests refuse it, and a shipped phone has none. Connectors are the menu's.
+
 ### Where a skin meets the machine
 
 A skin and the machine meet only in the names of the device's face (`ngfxe_skin::Device`), which `ngfxe-skin` makes

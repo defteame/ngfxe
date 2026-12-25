@@ -30,8 +30,8 @@
 // shape drawn (the highlight every skin shares, `Face.module.css`, `--hl-*`), never hit. The edge keys (volume rocker,
 // power key, where outlined) keep their widened outline as what is clicked and draw a mark hugging the key, shown only
 // while the pointer is near it (`../../../model/skin/sideMarks.ts`: one listener sets `data-near`, no render), with a
-// tooltip naming the key and its shortcut. A key of those names outlined round or squarish is on the face (the Nokia
-// 2300's power key): shaded as a face key is, with the same tooltip.
+// tooltip naming the key and its shortcut. A key its phone has on the front (the Nokia 2300's power key), and one
+// outlined round or squarish, is shaded as a face key is, with the same tooltip.
 //
 // A view's moves (a clamshell's hinge or lip, grabbed to change the pose) are drawn with the keys, shown under the
 // pointer and named for the pose they lead to; a click shows that pose (`shownPose`) and its views.
@@ -47,7 +47,7 @@ import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, typ
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ngfxe/ui-kit/components/tooltip";
 import type { Core, SkinCap, SkinOutline } from "../../../core/types";
 import { useApp, useAppStore, useCore } from "../../../store/context";
-import { keyTitle } from "../../../model/skin/keys";
+import { edgeTip, keyPlaces, keyTitle, tipSide } from "../../../model/skin/keys";
 import { L, onItsSide } from "../../../model/skin/layout";
 import { markOf, nearestSide, sideShaped } from "../../../model/skin/sideMarks";
 import { outlineExtent } from "../../../model/skin/outline";
@@ -67,7 +67,6 @@ import type { ItemProps } from "../../../model/skin/presenter";
 import { dimFactor, keyDown } from "../../../model/status/status";
 import styles from "./Face.module.css";
 import { useVibraLook } from "./useVibraLook";
-import { SIDE_KEYS, sideTip } from "../../../model/skin/sideKeys";
 import { type Laying, behindCut, clipOut, pictureBox } from "../../../model/skin/photoBox";
 import { shadeMask } from "../../../model/skin/shade";
 import { diag, diagNow } from "../../../shared/lib/diag";
@@ -200,8 +199,8 @@ function CapShade({ part }: { part: CapPart }) {
   );
 }
 
-/** A key on the picture: its outline, pressed and held as a drawn key; a side key (`side`) marked; a side key's name
- *  (`tip` given) named in a tooltip, on the face too; a cap's key shaded along its cap. Rendered again only when it goes
+/** A key on the picture: its outline, pressed and held as a drawn key; a side key (`side`) marked; one of those keys
+ *  (`tip` given) named in a tooltip, on the front too; a cap's key shaded along its cap. Rendered again only when it goes
  *  down or up. */
 const Hot = memo(function Hot({
   core,
@@ -214,6 +213,7 @@ const Hot = memo(function Hot({
   down,
   side,
   tip,
+  tipAt,
   hidden,
   part,
 }: {
@@ -226,10 +226,12 @@ const Hot = memo(function Hot({
   plug: boolean;
   outline: SkinOutline;
   down: boolean;
-  /** On the phone's edge (a side key's name and a long, thin outline, `sideShaped`): marked only near the pointer,
-   *  not shaded along its outline. */
+  /** On the phone's edge (its place there, and a long, thin outline, `sideShaped`): marked only near the pointer, not
+   *  shaded along its outline. */
   side: boolean;
   tip: string | null;
+  /** The side its tooltip is on; null: it has none. */
+  tipAt: ReturnType<typeof tipSide>;
   /** Exposed in another view of the scene: hidden from assistive technology here. */
   hidden: boolean;
   /** Its part of a cap of several keys, if any. */
@@ -267,11 +269,11 @@ const Hot = memo(function Hot({
       )}
     </g>
   );
-  if (tip === null) return hot;
+  if (tipAt === null) return hot;
   return (
     <Tooltip>
       <TooltipTrigger asChild>{hot}</TooltipTrigger>
-      <TooltipContent side={name === "power" ? "top" : name === "ptt" ? "right" : "left"}>{tip}</TooltipContent>
+      <TooltipContent side={tipAt}>{tip}</TooltipContent>
     </Tooltip>
   );
 });
@@ -340,6 +342,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
   const realistic = useApp((s) => s.phone?.options.realistic_lcd !== false);
   const shadeOff = useMemo(() => (view ? shadeMask(face, view, realistic) : null), [face, view, realistic]);
   const drawn = useMemo(() => drawnFace(face), [face]);
+  const places = useMemo(() => keyPlaces(face), [face]);
   const [url, setUrl] = useState<string | null>(null);
   // the picture once whole and decoded (its URL): the rest of the picture comes in then
   const [decoded, setDecoded] = useState<string | null>(null);
@@ -713,6 +716,8 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
           })}
           {view.keys.map((k) => {
             const name = face.names[k.key] ?? "";
+            const place = places[k.key];
+            const tipAt = tipSide(name, place);
             return (
               <Hot
                 key={k.key}
@@ -724,8 +729,9 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
                 plug={face.kinds[k.key] === "plug"}
                 outline={k.outline}
                 down={keyDown(status, k.key) || ui.held.has(k.key)}
-                side={SIDE_KEYS.has(name) && sideShaped(k.outline)}
-                tip={SIDE_KEYS.has(name) ? sideTip(name, bindings?.[name] ?? [], face) : null}
+                side={place?.on === "edge" && sideShaped(k.outline)}
+                tip={tipAt === null ? null : edgeTip(name, bindings?.[name] ?? [], face)}
+                tipAt={tipAt}
                 hidden={exposedIn(scene, k.key) !== index}
                 part={parts.get(k.key)}
               />

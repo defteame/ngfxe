@@ -609,7 +609,7 @@ describe("the connectors, a group of Actions", () => {
     }
   });
 
-  it("puts a board's keys the face has no place for under Other keys, after them", async () => {
+  it("puts a board's new plug under Other keys, after them, and its new key on the drawn phone alone", async () => {
     await phone("images/extra-keys.nor");
     const actions = screen.getByRole("region", { name: "Actions" });
     const names = within(actions)
@@ -620,7 +620,7 @@ describe("the connectors, a group of Actions", () => {
       within(within(actions).getByRole("region", { name: "Other keys" }))
         .getAllByRole("button")
         .map((b) => b.getAttribute("data-key")),
-    ).toEqual(["camera", "slide"]);
+    ).toEqual(["slide"]);
   });
 
   it("wraps no button's words: Save and export is a column, and so is the phone's content, onto it and off it", async () => {

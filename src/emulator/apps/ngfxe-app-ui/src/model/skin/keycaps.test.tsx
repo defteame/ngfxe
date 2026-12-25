@@ -166,6 +166,40 @@ describe("the lines", () => {
     ]);
   });
 
+  it("have the keys over the digits before them, and the push-to-talk key with the edges' keys", () => {
+    const more = keySummary([...KEYS, "ptt", "clear", "menu", "edit", "select"], {
+      ...BUILT_IN,
+      select: ["Space"],
+      edit: ["E"],
+      menu: ["M"],
+      clear: ["Delete"],
+      ptt: ["T"],
+    });
+    expect(more.map((l) => [l.label, l.split, ...texts(l).flat()]).slice(1, 9)).toEqual([
+      ["Select", false, "Space"],
+      ["Left soft key", true, "Enter", "Num Enter", "F1"],
+      ["Right soft key", false, "Backspace", "F2"],
+      ["Call", true, "F3", "Num +"],
+      ["End", false, "F4", "Num −"],
+      ["Edit", true, "E"],
+      ["Menu", false, "M"],
+      ["Clear", false, "Del"],
+    ]);
+    expect(more.slice(9).map((l) => l.label)).toEqual([
+      "Digits",
+      "Star",
+      "Hash",
+      "Power",
+      "Volume up",
+      "Volume down",
+      "Push-to-talk",
+      "Charger",
+      "Headset",
+      "Headset button",
+      "SIM card",
+    ]);
+  });
+
   it("call a key as its phone's guide does where that has words of its own", () => {
     const names = ["select", "1"];
     const face = { names, titles: ["Navi key", null] };

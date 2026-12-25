@@ -132,6 +132,7 @@ export type {
   LinksView,
   KeyFunction,
   KeyKind,
+  KeyPlace,
   Look,
   MmsPartView,
   NetView,

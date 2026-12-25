@@ -49,8 +49,8 @@ import { CONTENT_INSTALLABLE } from "../../../store/content";
 import { type PhoneSession } from "../../../store/store";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
-import { hasPowerKey, keyTitle } from "../../../model/skin/keys";
-import { drawnKeys, type PanelKey } from "../../../model/skin/layout";
+import { connectorsOf, hasPowerKey, keyTitle } from "../../../model/skin/keys";
+import type { PanelKey } from "../../../model/skin/layout";
 import { placedKeys, reachedKeys } from "../../../model/skin/presenter";
 import { presenterFor } from "../../../model/skin/shown";
 import { shownPose, shownViews } from "../../../model/skin/views";
@@ -170,18 +170,19 @@ function SpeedChoice({ fast }: { fast: boolean }) {
   );
 }
 
-/** The phone's connectors (every plug, whatever is shown) and the keys the pose reaches that no view shown places (a
- *  board's new keys on the drawn phone; with a picture, the keys its shown views do not place). */
+/** The phone's connectors (every plug, whatever is shown) and the keys the pose reaches that no view shown places: a
+ *  picture's, for the drawn phone has them all. */
 function panelKeys(phone: PhoneSession): { connectors: PanelKey[]; others: PanelKey[]; popPort: boolean } {
   const { face } = phone;
-  const { connectors } = drawnKeys(face.names, face.kinds);
+  const panelKey = (key: number): PanelKey => ({ key, plug: face.kinds[key] === "plug" });
+  const connectors = connectorsOf(face).map(panelKey);
   const presenter = presenterFor(face, phone.photo ? "photo" : "drawn", phone.options.skin);
   const pose = shownPose(phone);
   const placed = placedKeys(presenter, pose, shownViews(presenter, pose, phone.options.views, phone.lostViews ?? []));
   const reached = reachedKeys(face, pose);
   const plugs = new Set(connectors.map((c) => c.key));
   const others = face.names
-    .map((_, key) => ({ key, plug: face.kinds[key] === "plug" }))
+    .map((_, key) => panelKey(key))
     .filter((k) => reached.has(k.key) && !placed.has(k.key) && !plugs.has(k.key));
   // the basic headset is one of the Pop-Port's choices, not a row of its own
   const port = face.connectors.find((c) => c.kind === "pop-port");

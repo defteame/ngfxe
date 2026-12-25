@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // The drawn phone on every face of the presenters' contract (`@ngfxe/core/skin-cases`: the registered boards' and
 // a test phone that opens): its keys, the side keys' tooltip, its lights and sound shown on the phone, and no words
-// under its screen (their levels are the status bar's).
+// under its screen (their levels are the status bar's). And every phone's keys (`@ngfxe/core/key-faces`), each a button
+// once with something on it to tell it by.
 
+import { KEY_FACES } from "@ngfxe/core/key-faces";
 import { SKIN_FACES } from "@ngfxe/core/skin-cases";
 import { act } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -13,7 +15,7 @@ import { genericPresenter } from "../../../model/skin/genericPresenter";
 import { shapePath } from "../../../model/skin/drawn";
 import { emptyStatus, indicators } from "../../../model/status/status";
 import { renderIn, started, testPhoneUi } from "../../../test/harness";
-import { monoFace } from "../../../test/skins";
+import { barFace, monoFace } from "../../../test/skins";
 import { PhoneUiContext } from "../PhoneUi";
 import { SceneView } from "../stage/SceneView";
 
@@ -50,12 +52,6 @@ describe.each(SKIN_FACES)("the drawn phone — $name", ({ face }) => {
       expect(key?.getAttribute("aria-label")).toBeTruthy();
       // the cap is the shape the pointer takes
       expect(key?.querySelector("path")?.getAttribute("d"), name).toBe(shapePath(place.shape));
-    }
-    // a board's centre key and push-to-talk key are the phone's, not the menu's
-    for (const n of ["select", "ptt"]) {
-      const k = face.names.indexOf(n);
-      const reached = face.poses.length === 0 || (face.poses.at(-1)?.keys.includes(k) ?? false);
-      if (k >= 0 && reached) expect(root.querySelector(`[data-key="${n}"]`), n).not.toBeNull();
     }
     view.unmount();
   });
@@ -119,6 +115,61 @@ describe.each(SKIN_FACES)("the drawn phone — $name", ({ face }) => {
       ["sound", true],
     ]);
     on.view.unmount();
+  });
+});
+
+describe.each(KEY_FACES)("the drawn $title", ({ product: _, title: __, ...of }) => {
+  it("has every key a person presses, once, each named and with something on it to tell it by", async () => {
+    const face: Face = { ...barFace(of.lcd_w, of.lcd_h), ...of };
+    const { root, view } = await drawn(face, { ...emptyStatus(), powered: true });
+    const pressed = face.names.filter((name, k) => face.kinds[k] === "press" && name !== "hook");
+    const keys = [...root.querySelectorAll<SVGGElement>("[data-key]")];
+    expect(keys.map((k) => k.dataset.key).sort()).toEqual([...pressed].sort());
+    const names = keys.map((k) => k.getAttribute("aria-label"));
+    expect(new Set(names).size).toBe(keys.length);
+    for (const k of keys) {
+      expect(k.getAttribute("role")).toBe("button");
+      const name = k.dataset.key ?? "";
+      const print = k.querySelector(".print");
+      // the middle of the navigation key and the keys on an edge are told by where they are: an edge's by a tooltip too
+      const plain = k.dataset.on === "nav" || k.dataset.on === "edge";
+      expect(print?.childElementCount, name).toBe(plain ? 0 : name === "*" ? 2 : 1);
+    }
+    view.unmount();
+  });
+});
+
+describe("the drawn phone's Menu, Edit and C keys", () => {
+  it("are a row over the digits, by their signs and a letter, each named for a screen reader", async () => {
+    const face = barFace(176, 208, [], "1 2 3 lsk rsk up down left right send end clear edit menu".split(" "));
+    const { root, view } = await drawn(face, { ...emptyStatus(), powered: true });
+    const key = (name: string) => root.querySelector(`[data-key="${name}"]`);
+    expect(["menu", "edit", "clear"].map((n) => key(n)?.getAttribute("aria-label"))).toEqual([
+      "Menu key",
+      "Edit key",
+      "Clear key",
+    ]);
+    expect(key("clear")?.textContent).toBe("C");
+    // the Menu key's sign: four squares, in lines
+    expect(key("menu")?.querySelector(".chevron")?.getAttribute("d")?.match(/Z/g)).toHaveLength(4);
+    expect(key("edit")?.querySelectorAll(".chevron")).toHaveLength(1);
+    // a screen reader comes to them after the navigation key and before the digits
+    const order = [...root.querySelectorAll<SVGGElement>("[data-key]")].map((k) => k.dataset.key);
+    expect(order.slice(-7)).toEqual(["left", "edit", "menu", "clear", "1", "2", "3"]);
+    view.unmount();
+  });
+
+  it("stand where their phone has them, the power key's sign with them", async () => {
+    // the Nokia 2300's: C and the power key beside the navigation key
+    const names = "clear send end power up down 1 2 3".split(" ");
+    const beside = (side: "left" | "right") => ({ on: "beside", side, half: "upper" }) as const;
+    const places = names.map((n) => (n === "clear" ? beside("left") : n === "power" ? beside("right") : null));
+    const { root, view } = await drawn({ ...barFace(96, 65, [], names), places }, { ...emptyStatus(), powered: true });
+    const key = (name: string) => root.querySelector<SVGGElement>(`[data-key="${name}"]`);
+    expect(["clear", "power"].map((n) => key(n)?.dataset.on)).toEqual(["beside", "beside"]);
+    expect(key("clear")?.textContent).toBe("C");
+    expect(key("power")?.querySelectorAll(".chevron")).toHaveLength(1);
+    view.unmount();
   });
 });
 

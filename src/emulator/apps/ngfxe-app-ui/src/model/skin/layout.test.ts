@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
-// The drawn phone's places: the board's keys only, each once, a place the board lacks empty, a key without a place in
-// the panel (of a phone that opens, the keys its pose reaches); a picture's display lands on the screen's device pixels
-// exactly. Where each place is drawn: `./drawn.test.ts`; what the scene makes of them: `./scene.test.ts`.
+// The phone's measures on the stage: a picture's display lands on the screen's device pixels exactly, a monochrome
+// one's glass round its cells; the scales. What the scene makes of them: `./scene.test.ts`.
 
 import type { FaceGlass } from "@ngfxe/core";
 import { describe, expect, it } from "vitest";
 
-import type { Face } from "../../core/types";
-import { keyName, keyRank, keyTitle, keyWords } from "./keys";
 import { GLASS, monoFace } from "../../test/skins";
 import {
   clampScale,
-  drawnKeys,
   glassMargin,
   glassRound,
   onItsSide,
@@ -20,94 +16,6 @@ import {
   turnedSides,
   type PhotoPlace,
 } from "./layout";
-
-const DCT4 = [
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
-  "*",
-  "0",
-  "#",
-  "lsk",
-  "rsk",
-  "up",
-  "down",
-  "left",
-  "right",
-  "send",
-  "end",
-  "volup",
-  "voldown",
-  "power",
-  "hook",
-  "charger",
-  "headset",
-  "simout",
-];
-const kindsOf = (names: string[]) =>
-  names.map((n) => (["charger", "headset", "simout"].includes(n) ? "plug" : "press")) as Face["kinds"];
-
-describe("the drawn phone's keys", () => {
-  it("places the board's whole key set, each once", () => {
-    const k = drawnKeys(DCT4, kindsOf(DCT4));
-    expect(k.power).toBe(22);
-    expect([k.volup, k.voldown]).toEqual([20, 21]);
-    expect([k.lsk, k.rsk, k.send, k.end]).toEqual([12, 13, 18, 19]);
-    expect(k.nav).toEqual({ up: 14, down: 15, left: 16, right: 17 });
-    expect(k.digits).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    expect(k.connectors).toEqual([
-      { key: 24, plug: true },
-      { key: 25, plug: true },
-      { key: 23, plug: false },
-      { key: 26, plug: true },
-    ]);
-    expect(k.others).toEqual([]);
-  });
-
-  it("places only the keys a pose reaches, and lists every plug whatever the pose", () => {
-    const reached = new Set([20, 21, 22]);
-    const k = drawnKeys(DCT4, kindsOf(DCT4), reached);
-    expect([k.volup, k.voldown, k.power]).toEqual([20, 21, 22]);
-    expect([k.lsk, k.rsk, k.send, k.end]).toEqual([undefined, undefined, undefined, undefined]);
-    expect(k.nav).toEqual({});
-    expect(k.digits.every((d) => d === undefined)).toBe(true);
-    expect(k.connectors.map((c) => c.key)).toEqual([24, 25, 23, 26]);
-    expect(k.others).toEqual([]);
-    // every key reached: as with no pose
-    expect(drawnKeys(DCT4, kindsOf(DCT4), new Set(DCT4.map((_, i) => i)))).toEqual(drawnKeys(DCT4, kindsOf(DCT4)));
-  });
-
-  it("places a five-way key's centre and a push-to-talk key (the 5140's board)", () => {
-    const names = [...DCT4.slice(0, 23), "select", "ptt"];
-    const k = drawnKeys(names, kindsOf(names));
-    expect([k.select, k.ptt]).toEqual([23, 24]);
-    expect(k.others).toEqual([]);
-    // a four-way key: no centre
-    expect(drawnKeys(DCT4, kindsOf(DCT4)).select).toBeUndefined();
-  });
-
-  it("leaves a place empty when the board lacks its key, and puts a new key in the panel", () => {
-    const names = ["5", "lsk", "camera", "power", "slide", "5"];
-    const kinds = ["press", "press", "press", "press", "plug", "press"] as Face["kinds"];
-    const k = drawnKeys(names, kinds);
-    expect(k.digits.filter((d) => d !== undefined)).toEqual([0]);
-    expect(k.digits[4]).toBe(0);
-    expect(k.rsk).toBeUndefined();
-    expect(k.volup).toBeUndefined();
-    expect(k.nav).toEqual({});
-    expect(k.others).toEqual([
-      { key: 2, plug: false },
-      { key: 4, plug: true },
-      { key: 5, plug: false },
-    ]);
-  });
-});
 
 const skin: PhotoPlace = { view: { frame: [100, 150, 700, 1700] }, screen: [301, 402, 255, 257] };
 
@@ -224,58 +132,5 @@ describe("a scale", () => {
     expect(clampScale(0)).toBe(1);
     expect(clampScale(9)).toBe(8);
     expect(clampScale(3.7)).toBe(3);
-  });
-});
-
-describe("the keys' names", () => {
-  it("are the recorded titles, led by the words written on a key when the title does not hold them", () => {
-    expect(keyTitle("lsk")).toBe("Left soft key");
-    expect(keyTitle("camera")).toBe("camera");
-    expect(keyName("1")).toBe("Key 1");
-    expect(keyName("2")).toBe("2 abc, Key 2");
-    expect(keyName("0")).toBe("Key 0");
-    expect(keyName("*")).toBe("Star key");
-    expect(keyName("send")).toBe("Send, Call key");
-    expect(keyName("end")).toBe("End key");
-    expect(keyName("clear")).toBe("Clear key");
-    expect(keyName("power")).toBe("Power key");
-    expect(keyName("volup")).toBe("Volume up");
-    expect(keyName("ptt")).toBe("PTT, Push-to-talk key");
-    expect(keyName("up")).toBe("Navigation key: up");
-    expect(keyRank("1")).toBe(0);
-    expect(keyRank("select")).toBe(13);
-    expect(keyRank("simout")).toBe(29);
-    expect(keyRank("camera")).toBe(1000);
-  });
-
-  it("call the middle key as the guides do, and a key by its phone's guide where that has words of its own", () => {
-    // the 3220's, 5140's, 6020's and 6230's guides: the middle selection key
-    expect(keyTitle("select")).toBe("Middle selection key");
-    expect(keyName("select")).toBe("Middle selection key");
-    expect(keyWords("select")).toBe("middle selection key");
-    // a guide that calls it the Navi key, in a sentence too; the other keys as ever
-    const face = { names: ["1", "select", "volup"], titles: [null, "Navi key", null] };
-    expect(keyTitle("select", face)).toBe("Navi key");
-    expect(keyName("select", face)).toBe("Navi key");
-    expect(keyWords("select", face)).toBe("Navi key");
-    expect(keyName("1", face)).toBe("Key 1");
-    expect(keyWords("volup", face)).toBe("volume up key");
-    // a face that carries no titles, or a key it does not have
-    expect(keyTitle("select", { names: ["select"] })).toBe("Middle selection key");
-    expect(keyTitle("lsk", face)).toBe("Left soft key");
-  });
-
-  it("read in a sentence in lower case, but for an acronym, and in their own words where the title does not read", () => {
-    expect(["charger", "hook", "simout", "5", "lsk", "ptt", "up", "volup", "camera"].map((n) => keyWords(n))).toEqual([
-      "charger",
-      "headset button",
-      "SIM card",
-      "key 5",
-      "left soft key",
-      "push-to-talk key",
-      "navigation key up",
-      "volume up key",
-      "camera",
-    ]);
   });
 });

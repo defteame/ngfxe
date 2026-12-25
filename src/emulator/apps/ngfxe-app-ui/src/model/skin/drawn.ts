@@ -5,10 +5,15 @@
 // display (at least `MIN_WIDTH`): a larger scale makes a larger phone, not a wider slab. The display is a larger share
 // of the face than on real phones (about 0.6 of the 6220's width) so the screen stays large; the body is about 1.95
 // times as tall as wide (real bars: 2.28 to 2.41). Corners are small (`CORNER`) times the theme's `corner`, kept within
-// each shape's box. Keys by the face (`./layout.ts`'s `drawnKeys`).
+// each shape's box.
+//
+// It knows places, never keys (`./keys.ts`'s `keyPlaces`): what is drawn comes from the places given. A keypad row is
+// there where a key is on it and the body grows by it; the navigation key, the wings beside it and the keypad are each
+// there where a key is.
 
+import type { KeyPlace } from "../../core/types";
 import type { Box, Shape } from "./scene";
-import type { DrawnKeys, Sides } from "./layout";
+import type { Sides } from "./layout";
 import { roundHundredths } from "../../shared/lib/round";
 
 /** The body's width over the main display's (the display's share of the face, inverted). */
@@ -22,20 +27,41 @@ export const CORNER = { body: 8, glass: 2, cap: 1.8, wingOuter: 1.8, wingInner: 
 /** The least edge between a monochrome display's glass and its frame, in `u`. */
 const PANE_EDGE = 0.7;
 
-/** What a placed key is drawn as. */
-type DrawnKind = "digit" | "soft" | "send" | "end" | "nav" | "select" | "side";
+/** The first keys of each edge, in the body's unit: how far from its top (on the top edge, from its left) and how long.
+ *  The two on the left are one rocker's halves. A further key stands `EDGE_GAP` after the one before it, `EDGE_KEY`
+ *  long. */
+const EDGE_KEYS = {
+  left: [
+    [27, 12],
+    [39, 12],
+  ],
+  right: [[30, 18]],
+  top: [[42, 16]],
+} as const;
+const EDGE_KEY = 12;
+const EDGE_GAP = 6;
+/** The height, in the same unit, of a body with room for its edges' keys where they usually are. */
+const FULL_HEIGHT = 135;
 
-/** A navigation arm's direction. */
-type Arm = "up" | "down" | "left" | "right";
+type On<K extends KeyPlace["on"]> = Extract<KeyPlace, { on: K }>;
 
-/** A key placed on the drawn phone: its index in the face, its kind, its shape in the item (CSS pixels), and for an arm
- *  its direction, for a side key its edge. */
-export interface DrawnKey {
+/** An edge key's stretch of its edge on a body with room for it, in `u`: `[from, to]`. */
+function stretch(side: On<"edge">["side"], slot: number): [number, number] {
+  const first = EDGE_KEYS[side][slot];
+  if (first) return [first[0], first[0] + first[1]];
+  const from = stretch(side, slot - 1)[1] + EDGE_GAP;
+  return [from, from + EDGE_KEY];
+}
+
+/** A key to draw: its index in the face, and its place. */
+export interface PlacedKey {
   key: number;
-  kind: DrawnKind;
+  place: KeyPlace;
+}
+
+/** A key on the drawn phone: with its shape in the item (CSS pixels). */
+export interface DrawnKey extends PlacedKey {
   shape: Shape;
-  arm?: Arm;
-  edge?: "left" | "right" | "top";
 }
 
 /** The drawn phone laid out, CSS pixels from the item's top-left corner. */
@@ -59,11 +85,12 @@ export interface DrawnLayout {
   /** The earpiece's slot (its middle and size) and the microphone's hole. */
   earpiece: { cx: number; cy: number; w: number; h: number };
   mic: { cx: number; cy: number; r: number };
-  /** The navigation key's disc (its middle, its radius, its centre's); null where the pose reaches no arm. */
+  /** The navigation key's disc (its middle, its radius, its centre's, and whether that is a key: else a boss); null
+   *  where no key is on it. */
   nav: { cx: number; cy: number; r: number; centre: number; select: boolean } | null;
-  /** The keypad's block (for its light's glow); null where the pose reaches no digit. */
+  /** The keypad's block (for its light's glow); null where no key is on it. */
   keypad: Box | null;
-  /** The keys placed, in the order of `drawnKeys`' places: the cluster, the keypad, the edges. */
+  /** The keys, in the order given. */
   keys: DrawnKey[];
 }
 
@@ -137,10 +164,10 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number, step = 3
   });
 }
 
-/** The drawn phone laid out for the keys `k`, the main display `mainW` CSS pixels wide, the display shown `w × h` with
- *  `round` a monochrome one's glass round it (null: none shown); corners `corner` times `CORNER`. */
+/** The drawn phone laid out for the keys `placed`, the main display `mainW` CSS pixels wide, the display shown `w × h`
+ *  with `round` a monochrome one's glass round it (null: none shown); corners `corner` times `CORNER`. */
 export function drawnLayout(
-  k: DrawnKeys,
+  placed: readonly PlacedKey[],
   mainW: number,
   shown: { w: number; h: number; round?: Sides } | null,
   corner = 1,
@@ -173,117 +200,88 @@ export function drawnLayout(
   const inner = { x: glass.x + edge, y: glass.y + edge, w: lw + pl + pr, h: lh + pt + pb };
   const pane = own ? { ...inner, r: Math.max(0, glass.r - edge) } : null;
   const earpiece = { cx: x0 + W / 2, cy: y0 + 6.8 * u, w: 15 * u, h: Math.max(3, 2.2 * u) };
-  const keys: DrawnKey[] = [];
-  const put = (key: number | undefined, kind: DrawnKind, shape: Shape, more: Partial<DrawnKey> = {}) => {
-    if (key !== undefined) keys.push({ key, kind, shape, ...more });
-  };
+  const on = <K extends KeyPlace["on"]>(part: K) => placed.map((k) => k.place).filter((p): p is On<K> => p.on === part);
   let y = glass.y + glass.h;
-  // the cluster: the navigation key's disc, the soft keys above and the call keys below either side of it
-  const arms = (["up", "down", "left", "right"] as const).filter((a) => k.nav[a] !== undefined);
-  const cluster = arms.length > 0 || [k.select, k.lsk, k.rsk, k.send, k.end].some((x) => x !== undefined) ? 15 * u : 0;
-  let nav: DrawnLayout["nav"] = null;
-  if (cluster > 0) {
-    const R = cluster;
-    const cx = x0 + W / 2;
-    const cy = y + 5 * u + R;
-    const select = k.select !== undefined;
-    const centre = select ? 6.6 * u : 4.6 * u;
-    if (arms.length > 0 || select) nav = { cx, cy, r: R, centre, select };
-    // a wing: between the body's side (6u in) and the disc's clearance, above or below the middle
+  // the cluster: the navigation key's disc, and two wings either side of it
+  const arms = on("nav");
+  const select = arms.some((p) => p.at === "centre");
+  const R = 15 * u;
+  const cx = x0 + W / 2;
+  const cy = y + 5 * u + R;
+  const centre = select ? 6.6 * u : 4.6 * u;
+  const cluster = arms.length + on("beside").length > 0;
+  const nav = arms.length > 0 ? { cx, cy, r: R, centre, select } : null;
+  if (cluster) y = cy + R;
+  // a wing: between the body's side (6u in) and the disc's clearance, above or below the middle
+  const wing = ({ side, half }: On<"beside">): Shape => {
+    const s = side === "left" ? -1 : 1;
     const clear = R + 2 * u;
-    const half = 1.1 * u;
-    const wing = (side: -1 | 1, upper: boolean): [number, number][] => {
-      const top = upper ? cy - R : cy + half;
-      const bottom = upper ? cy - half : cy + R;
-      const outer = side < 0 ? x0 + 6 * u : x0 + W - 6 * u;
-      const inner = (yy: number) => cx + side * Math.sqrt(Math.max(0, clear * clear - (yy - cy) * (yy - cy)));
-      const angle = (yy: number) => Math.atan2(yy - cy, inner(yy) - cx);
-      let a0 = angle(top);
-      let a1 = angle(bottom);
-      // the left side's angles straddle ±π: walk the short way round
-      if (side < 0) {
-        if (a0 < 0) a0 += 2 * Math.PI;
-        if (a1 < 0) a1 += 2 * Math.PI;
-      }
-      const curve = arc(cx, cy, clear, a0, a1);
-      // clockwise for the right side, so the outline is the same way round on both
-      const pts: [number, number][] = [[outer, top], ...curve, [outer, bottom]];
-      const corners = [0, 1, pts.length - 2, pts.length - 1];
-      const rOut = CORNER.wingOuter * u * c;
-      const rIn = CORNER.wingInner * u * c;
-      const rounded = filleted(pts, corners, [rOut, rIn, rIn, rOut]);
-      return rounded;
-    };
-    put(k.lsk, "soft", { polygon: wing(-1, true) });
-    put(k.rsk, "soft", { polygon: wing(1, true) });
-    put(k.send, "send", { polygon: wing(-1, false) });
-    put(k.end, "end", { polygon: wing(1, false) });
-    // the arms: a quarter of the ring each, round the disc's middle — its centre key, or a boss that is no key
-    const inner = centre + 1.4 * u;
-    const heading: Record<Arm, number> = { up: -90 * DEG, right: 0, down: 90 * DEG, left: 180 * DEG };
-    for (const a of ["up", "right", "down", "left"] as const) {
-      const h = heading[a];
-      const shape = [...arc(cx, cy, R, h - 45 * DEG, h + 45 * DEG), ...arc(cx, cy, inner, h + 45 * DEG, h - 45 * DEG)];
-      put(k.nav[a], "nav", { polygon: shape }, { arm: a });
+    const gap = 1.1 * u;
+    const top = half === "upper" ? cy - R : cy + gap;
+    const bottom = half === "upper" ? cy - gap : cy + R;
+    const outer = s < 0 ? x0 + 6 * u : x0 + W - 6 * u;
+    const inner = (yy: number) => cx + s * Math.sqrt(Math.max(0, clear * clear - (yy - cy) * (yy - cy)));
+    const angle = (yy: number) => Math.atan2(yy - cy, inner(yy) - cx);
+    let a0 = angle(top);
+    let a1 = angle(bottom);
+    // the left side's angles straddle ±π: walk the short way round
+    if (s < 0) {
+      if (a0 < 0) a0 += 2 * Math.PI;
+      if (a1 < 0) a1 += 2 * Math.PI;
     }
-    put(k.select, "select", { ellipse: { x: cx - centre, y: cy - centre, w: 2 * centre, h: 2 * centre } });
-    y = cy + R;
-  }
-  // the keypad: 3 × 4 caps, their corners small
-  let keypad: Box | null = null;
-  if (k.digits.some((d) => d !== undefined)) {
-    const top = y + (cluster > 0 ? 4.6 : 5) * u;
-    const left = x0 + 7 * u;
-    const width = W - 14 * u;
-    const gx = 2.8 * u;
-    const gy = 2.4 * u;
-    const rh = 10.6 * u;
-    const cw = (width - 2 * gx) / 3;
+    const pts: [number, number][] = [[outer, top], ...arc(cx, cy, clear, a0, a1), [outer, bottom]];
+    const rOut = CORNER.wingOuter * u * c;
+    const rIn = CORNER.wingInner * u * c;
+    return { polygon: filleted(pts, [0, 1, pts.length - 2, pts.length - 1], [rOut, rIn, rIn, rOut]) };
+  };
+  // an arm: a quarter of the ring, round the disc's middle (its centre key, or a boss that is no key)
+  const arm = ({ at }: On<"nav">): Shape => {
+    if (at === "centre") return { ellipse: { x: cx - centre, y: cy - centre, w: 2 * centre, h: 2 * centre } };
+    const h = { up: -90, right: 0, down: 90, left: 180 }[at] * DEG;
+    const inner = centre + 1.4 * u;
+    return {
+      polygon: [...arc(cx, cy, R, h - 45 * DEG, h + 45 * DEG), ...arc(cx, cy, inner, h + 45 * DEG, h - 45 * DEG)],
+    };
+  };
+  // the keypad: rows of three caps, a row for each the phone has a key on
+  const rows = [...new Set(on("pad").map((p) => p.row))].sort((a, b) => a - b);
+  const left = x0 + 7 * u;
+  const width = W - 14 * u;
+  const [gx, gy, rh] = [2.8 * u, 2.4 * u, 10.6 * u];
+  const cw = (width - 2 * gx) / 3;
+  const padTop = y + (cluster ? 4.6 : 5) * u;
+  const cap = ({ row, col }: On<"pad">): Shape => {
     const r = Math.min(CORNER.cap * u * c, rh / 2, cw / 2);
-    k.digits.forEach((key, i) => {
-      put(key, "digit", {
-        rect: { x: left + (i % 3) * (cw + gx), y: top + Math.floor(i / 3) * (rh + gy), w: cw, h: rh },
-        r: [r, r, r, r],
-      });
-    });
-    keypad = { x: left, y: top, w: width, h: 4 * rh + 3 * gy };
-    y = top + keypad.h;
-  }
+    return {
+      rect: { x: left + col * (cw + gx), y: padTop + rows.indexOf(row) * (rh + gy), w: cw, h: rh },
+      r: [r, r, r, r],
+    };
+  };
+  const keypad = rows.length > 0 ? { x: left, y: padTop, w: width, h: rows.length * (rh + gy) - gy } : null;
+  if (keypad) y = padTop + keypad.h;
   const H = y + (keypad ? 7 : 11) * u - y0;
   const mic = { cx: x0 + W / 2, cy: y0 + H - (keypad ? 3.4 : 5) * u, r: Math.max(1.5, 0.75 * u) };
-  // the edge keys: bumps of the body (volume by the display, push-to-talk lower on the other side), within a short
-  // body's height
+  // an edge key: a bump of the body at its slot; on a short body the edge's keys begin higher, and are shorter where
+  // they would not end in time
   const b = bump;
   const round = Math.min(b * CORNER.bump * c, b);
-  const volTop = Math.min(27 * u, 0.2 * H);
-  const vol = Math.min(12 * u, 0.3 * H);
-  put(
-    k.volup,
-    "side",
-    { rect: { x: x0 - b, y: y0 + volTop, w: b, h: vol }, r: [round, 0, 0, round] },
-    { edge: "left" },
-  );
-  put(
-    k.voldown,
-    "side",
-    { rect: { x: x0 - b, y: y0 + volTop + vol, w: b, h: vol }, r: [round, 0, 0, round] },
-    { edge: "left" },
-  );
-  put(
-    k.ptt,
-    "side",
-    {
-      rect: { x: x0 + W, y: y0 + Math.min(30 * u, 0.25 * H), w: b, h: Math.min(18 * u, 0.5 * H) },
-      r: [0, round, round, 0],
-    },
-    { edge: "right" },
-  );
-  put(
-    k.power,
-    "side",
-    { rect: { x: x0 + W / 2 - 8 * u, y: y0 - b, w: 16 * u, h: b }, r: [round, round, 0, 0] },
-    { edge: "top" },
-  );
+  const along = ({ side, slot }: On<"edge">): [number, number] => {
+    const [from, to] = stretch(side, slot);
+    if (side === "top") return [from * u, to * u];
+    const first = stretch(side, 0)[0];
+    const last = Math.max(...on("edge").map((p) => (p.side === side ? stretch(side, p.slot)[1] : 0)));
+    const begin = first * Math.min(u, H / FULL_HEIGHT);
+    const e = Math.min(u, (0.8 * H - begin) / (last - first));
+    return [begin + (from - first) * e, begin + (to - first) * e];
+  };
+  const bumpAt = (p: On<"edge">): Shape => {
+    const [from, to] = along(p);
+    if (p.side === "top") return { rect: { x: x0 + from, y: y0 - b, w: to - from, h: b }, r: [round, round, 0, 0] };
+    const rect = { x: p.side === "left" ? x0 - b : x0 + W, y: y0 + from, w: b, h: to - from };
+    return { rect, r: p.side === "left" ? [round, 0, 0, round] : [0, round, round, 0] };
+  };
+  const shapeOf = (p: KeyPlace): Shape =>
+    p.on === "beside" ? wing(p) : p.on === "nav" ? arm(p) : p.on === "pad" ? cap(p) : bumpAt(p);
   return {
     box: { x: 0, y: 0, w: W + 2 * b, h: H + b },
     body: { x: x0, y: y0, w: W, h: H },
@@ -297,7 +295,7 @@ export function drawnLayout(
     mic,
     nav,
     keypad,
-    keys,
+    keys: placed.map(({ key, place }) => ({ key, place, shape: shapeOf(place) })),
   };
 }
 

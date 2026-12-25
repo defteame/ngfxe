@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // The Generic presenter's drawing of its item (`../../../model/skin/genericPresenter.ts` lays it out,
 // `../../../model/skin/drawn.ts` gives its geometry): a bar phone of its era drawn round its display, flat, in outline,
-// in the theme's `drawn-*` tokens: the body, the display in its frame, the earpiece and microphone, the soft and call
-// keys round the navigation disc, the keypad caps with figures and letters, and the edge keys as bumps with a tooltip.
+// in the theme's `drawn-*` tokens: the body, the display in its frame, the earpiece and microphone, the keys beside the
+// navigation disc, the keypad caps with figures, letters and signs, and the edge keys as bumps with a tooltip.
 // Monochrome, no gradient, bevel, gloss or shadow, small corners, so the screen is the brightest thing on the stage.
-// Only the keys the board has (on a phone that opens, the keys its pose reaches). No maker's artwork; a Generic skin's
-// palette colours its own phone.
+// Every key the phone has (on one that opens, the keys its pose reaches) and no other, each where the list of keys or
+// its phone puts it (`../../../model/skin/keys.ts`), drawn by its place and its sign, never by its name. No maker's
+// artwork; a Generic skin's palette colours its own phone.
 //
 // One shape per key: each key's outline is what the pointer takes (`.cap`, filled, the key's events), the presenter's
 // places the same shapes, so what a person sees is what they press. Its line is drawn crisp on whole device pixels
@@ -34,9 +35,9 @@ import { bodyPath, shapePath, boundsOf, type DrawnKey, type DrawnLayout } from "
 import { drawnRound, genericDisplay, genericLayout } from "../../../model/skin/genericPresenter";
 import { asteriskPath } from "../../../model/skin/asterisk";
 import { HANDSET, handsetPlace } from "../../../model/skin/handset";
-import { keyInfo, keyName } from "../../../model/skin/keys";
+import { edgeTip, keyInfo, keyName, keyTitle, tipSide } from "../../../model/skin/keys";
 import { drawnVars } from "../../../model/skin/looks";
-import { sideTip } from "../../../model/skin/sideKeys";
+import { MARK_WEIGHT, markPlace } from "../../../model/skin/marks";
 import type { ItemProps } from "../../../model/skin/presenter";
 import { dimFactor, keyDown } from "../../../model/status/status";
 import { EdgeLights } from "../stage/EdgeLights";
@@ -53,89 +54,117 @@ const n = roundHundredths;
 /** The theme's outline weight, CSS pixels (read again when the theme changes). */
 const strokeCss = () => tokenPx("--drawn-stroke");
 
-/** What is printed on a key: a digit's figure and letters, a soft key's bar, a handset, an arm's chevron. */
-function Glyph({ k, name, u, nav }: { k: DrawnKey; name: string; u: number; nav: DrawnLayout["nav"] }) {
-  const b = boundsOf(k.shape);
-  const cx = b.x + b.w / 2;
-  const cy = b.y + b.h / 2;
-  if (k.kind === "digit") {
-    const info = keyInfo(name);
-    const big = Math.max(11, b.h * 0.5);
-    const small = Math.max(9, b.h * 0.32);
-    const figure = info?.label ?? name;
-    const sub = info?.sub ?? "";
-    // the asterisk drawn (`../../../model/skin/asterisk.ts`): a font's is small and high, and a larger one overflows
-    // the key; as tall as the figures, at their middle, its sign beside it on their letters' line, the two centred as a
-    // figure and its letters are: a sign's width and a space's, in shares of the sizes (a font's, near enough)
-    if (figure === "*") {
-      const r = big * 0.33;
-      const sign = sub === "" ? 0 : small * 0.6;
-      const room = sub === "" ? 0 : big * 0.26 + b.h * 0.04;
-      return (
-        <>
-          <path className={styles.figure} d={asteriskPath(cx - (room + sign) / 2, cy, r, Math.max(1.2, big * 0.105))} />
-          {sub !== "" ? (
-            <text
-              className={styles.letters}
-              x={n(cx + r + room / 2)}
-              y={n(cy + big * 0.36)}
-              fontSize={n(small)}
-              textAnchor="middle"
-            >
-              {sub}
-            </text>
-          ) : null}
-        </>
-      );
-    }
-    return (
-      <text className={styles.figure} x={n(cx)} y={n(cy + big * 0.36)} fontSize={n(big)} textAnchor="middle">
-        <tspan>{figure}</tspan>
-        {sub !== "" ? (
-          <>
-            {" "}
-            <tspan className={styles.letters} dx={n(b.h * 0.04)} fontSize={n(small)}>
-              {sub}
-            </tspan>
-          </>
-        ) : null}
-      </text>
-    );
-  }
-  // the wings' marks sit towards the body's side, clear of the disc
-  const out = name === "lsk" || name === "send" ? -1 : 1;
-  const mx = cx + out * 1.6 * u;
-  if (k.kind === "soft") {
-    // a line of the chevrons' weight on whole pixels: its long edges crisp at every scale
-    const w = Math.round(7 * u);
-    const h = Math.max(1, Math.round(0.35 * u));
-    return <rect className={styles.mark} x={Math.round(mx - w / 2)} y={Math.round(cy - h / 2)} width={w} height={h} />;
-  }
-  if (k.kind === "send" || k.kind === "end") {
-    // the receiver (`../../../model/skin/handset.ts`): lifted on Send, in its cradle on End
-    return (
-      <g
-        className={k.kind === "send" ? styles.handsetSend : styles.handsetEnd}
-        transform={handsetPlace(k.kind === "send", mx, cy, u).transform}
-      >
-        <path d={HANDSET} />
-      </g>
-    );
-  }
-  if (k.kind === "nav" && k.arm && nav) {
+/** The arms' directions, radians. */
+const TURN = { up: -Math.PI / 2, right: 0, down: Math.PI / 2, left: Math.PI } as const;
+
+/** A keypad cap's height, in the drawn phone's unit: a taller key's print is no larger. */
+const CAP = 10.6;
+
+/** What is printed on a key: an arm's chevron; the key's sign; else its figure and letters. Nothing on the navigation
+ *  key's middle and on an edge. */
+function Glyph({
+  k,
+  name,
+  title,
+  u,
+  nav,
+}: {
+  k: DrawnKey;
+  name: string;
+  /** Its name for people: printed on a key the list of keys has nothing to print on. */
+  title: string;
+  u: number;
+  nav: DrawnLayout["nav"];
+}) {
+  const { place } = k;
+  if (place.on === "edge") return null;
+  if (place.on === "nav") {
+    if (place.at === "centre" || !nav) return null;
     // a chevron two thirds of the way out
-    const a = { up: -Math.PI / 2, right: 0, down: Math.PI / 2, left: Math.PI }[k.arm];
+    const a = TURN[place.at];
     return (
       <Chevron
         x={nav.cx + Math.cos(a) * nav.r * 0.66}
         y={nav.cy + Math.sin(a) * nav.r * 0.66}
-        dir={k.arm}
+        dir={place.at}
         s={1.5 * u}
         w={Math.max(1, 0.35 * u)}
       />
     );
   }
-  return null;
+  const b = boundsOf(k.shape);
+  // the wings' prints sit towards the body's side, clear of the disc
+  const out = place.on === "beside" ? (place.side === "left" ? -1.6 : 1.6) : 0;
+  const cx = b.x + b.w / 2 + out * u;
+  const cy = b.y + b.h / 2;
+  const info = keyInfo(name);
+  const mark = info?.mark;
+  if (mark === "bar") {
+    // a line of the chevrons' weight on whole pixels: its long edges crisp at every scale
+    const w = Math.round(7 * u);
+    const h = Math.max(1, Math.round(0.35 * u));
+    return <rect className={styles.mark} x={Math.round(cx - w / 2)} y={Math.round(cy - h / 2)} width={w} height={h} />;
+  }
+  if (mark === "call" || mark === "end") {
+    // the receiver (`../../../model/skin/handset.ts`): lifted on Send, in its cradle on End
+    const lifted = mark === "call";
+    return (
+      <g
+        className={lifted ? styles.handsetSend : styles.handsetEnd}
+        transform={handsetPlace(lifted, cx, cy, u).transform}
+      >
+        <path d={HANDSET} />
+      </g>
+    );
+  }
+  if (mark !== undefined) {
+    const { d, transform } = markPlace(mark, cx, cy, u);
+    return <path className={styles.chevron} style={{ strokeWidth: MARK_WEIGHT }} d={d} transform={transform} />;
+  }
+  const h = Math.min(b.h, CAP * u);
+  const big = Math.max(11, h * 0.5);
+  const small = Math.max(9, h * 0.32);
+  const figure = info !== undefined && info.label !== "" ? info.label : title;
+  const sub = info?.sub ?? "";
+  // the asterisk drawn (`../../../model/skin/asterisk.ts`): a font's is small and high, and a larger one overflows
+  // the key; as tall as the figures, at their middle, its sign beside it on their letters' line, the two centred as a
+  // figure and its letters are: a sign's width and a space's, in shares of the sizes (a font's, near enough)
+  if (figure === "*") {
+    const r = big * 0.33;
+    const sign = sub === "" ? 0 : small * 0.6;
+    const room = sub === "" ? 0 : big * 0.26 + h * 0.04;
+    return (
+      <>
+        <path className={styles.figure} d={asteriskPath(cx - (room + sign) / 2, cy, r, Math.max(1.2, big * 0.105))} />
+        {sub !== "" ? (
+          <text
+            className={styles.letters}
+            x={n(cx + r + room / 2)}
+            y={n(cy + big * 0.36)}
+            fontSize={n(small)}
+            textAnchor="middle"
+          >
+            {sub}
+          </text>
+        ) : null}
+      </>
+    );
+  }
+  // words are as large as the letters, and smaller where the key is too narrow for them (0.6 of the size a letter)
+  const size = figure.length > 1 ? Math.min(small, (b.w * 0.86) / (figure.length * 0.6)) : big;
+  return (
+    <text className={styles.figure} x={n(cx)} y={n(cy + size * 0.36)} fontSize={n(size)} textAnchor="middle">
+      <tspan>{figure}</tspan>
+      {sub !== "" ? (
+        <>
+          {" "}
+          <tspan className={styles.letters} dx={n(h * 0.04)} fontSize={n(small)}>
+            {sub}
+          </tspan>
+        </>
+      ) : null}
+    </text>
+  );
 }
 
 /** A chevron at `(x, y)` pointing `dir`, half-size `s`, its line `w` wide (growing with the phone, not a hairline). */
@@ -184,7 +213,7 @@ function Chevron({
 }
 
 /** One key: its cap (what the pointer takes), its outline and state fill drawn crisp along the same shape, and its
- *  print. An edge key is named in a tooltip with its shortcuts. Rendered again only when it goes down or up. */
+ *  print. A key of an edge is named in a tooltip with its shortcuts. Rendered again only when it goes down or up. */
 const Key = memo(function Key({
   core,
   ui,
@@ -207,6 +236,7 @@ const Key = memo(function Key({
   grid: Grid;
 }) {
   const name = face.names[k.key] ?? "";
+  const { place } = k;
   const d = shapePath(k.shape);
   const line = shapePath(crispShape(k.shape, grid));
   const g = (
@@ -216,14 +246,14 @@ const Key = memo(function Key({
       aria-label={keyName(name, face)}
       aria-pressed={down}
       data-key={name}
-      data-kind={k.kind}
+      data-on={place.on === "nav" && place.at !== "centre" ? "arm" : place.on}
       data-down={down ? "" : undefined}
       {...holdHandlers(core, ui, k.key, face.kinds[k.key] === "plug")}
     >
       <path className={styles.cap} d={d} />
       <path className={styles.dshade} d={line} />
       <g className={styles.print}>
-        <Glyph k={k} name={name} u={u} nav={nav} />
+        <Glyph k={k} name={name} title={keyTitle(name, face)} u={u} nav={nav} />
       </g>
     </g>
   );
@@ -231,7 +261,7 @@ const Key = memo(function Key({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{g}</TooltipTrigger>
-      <TooltipContent side={k.edge === "top" ? "top" : k.edge === "right" ? "right" : "left"}>{tip}</TooltipContent>
+      <TooltipContent side={tipSide(name, place) ?? "top"}>{tip}</TooltipContent>
     </Tooltip>
   );
 });
@@ -361,9 +391,9 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
   const sideKeys = useMemo(
     () =>
       JSON.stringify(
-        d.keys.flatMap((k) =>
-          k.kind === "side" && (k.edge === "left" || k.edge === "right") && "rect" in k.shape
-            ? [{ side: k.edge, ...k.shape.rect, r: k.shape.r ?? [0, 0, 0, 0] }]
+        d.keys.flatMap(({ place, shape }) =>
+          place.on === "edge" && place.side !== "top" && "rect" in shape
+            ? [{ side: place.side, ...shape.rect, r: shape.r ?? [0, 0, 0, 0] }]
             : [],
         ),
       ),
@@ -435,7 +465,7 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
               u={d.u}
               nav={d.nav}
               down={keyDown(status, k.key) || ui.held.has(k.key)}
-              tip={k.kind === "side" ? sideTip(name, bindings?.[name] ?? [], face) : null}
+              tip={tipSide(name, k.place) === null ? null : edgeTip(name, bindings?.[name] ?? [], face)}
               grid={grid}
             />
           );

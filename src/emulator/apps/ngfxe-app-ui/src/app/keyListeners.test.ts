@@ -143,7 +143,7 @@ describe("the page's keys", () => {
 
   it("press select with Space on a phone that has it (the 3220's keys), and leave a focused button its Space", async () => {
     uninstall();
-    const s = await started({ tickMs: 20, select: true });
+    const s = await started({ tickMs: 20, keys: ["select"] });
     await s.store.getState().powerOn();
     await running(s);
     uninstall = installKeys(s.store, s.core, window);
@@ -161,6 +161,42 @@ describe("the page's keys", () => {
       b.focus();
       expect(key(b, "Space", true).defaultPrevented).toBe(false);
       expect(key(b, "Space", false).defaultPrevented).toBe(false);
+    } finally {
+      s.store.getState().closePhone();
+      s.core.dispose();
+    }
+  });
+
+  it("press the Menu, Edit and C keys on a phone that has them, never while a text field or a button has the keyboard", async () => {
+    uninstall();
+    const s = await started({ tickMs: 20, keys: ["menu", "edit", "clear"] });
+    await s.store.getState().powerOn();
+    await running(s);
+    uninstall = installKeys(s.store, s.core, window);
+    const phone = () => s.store.getState().phone;
+    const downs = () =>
+      (phone()?.face.names ?? []).filter((_, k) => Math.floor(Number(phone()?.status.keys_down) / 2 ** k) % 2 === 1);
+    try {
+      const field = document.createElement("input");
+      const button = document.createElement("button");
+      document.body.append(field, button);
+      for (const [code, name] of [
+        ["KeyM", "menu"],
+        ["KeyE", "edit"],
+        ["Delete", "clear"],
+      ] as const) {
+        (document.activeElement as HTMLElement | null)?.blur();
+        expect(key(document.body, code, true).defaultPrevented, code).toBe(true);
+        expect(downs()).toEqual([name]);
+        key(document.body, code, false);
+        expect(downs()).toEqual([]);
+        for (const at of [field, button]) {
+          at.focus();
+          expect(key(at, code, true).defaultPrevented, code).toBe(false);
+          expect(downs()).toEqual([]);
+          key(at, code, false);
+        }
+      }
     } finally {
       s.store.getState().closePhone();
       s.core.dispose();

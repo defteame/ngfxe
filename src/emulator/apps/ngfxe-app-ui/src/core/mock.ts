@@ -308,10 +308,10 @@ export interface MockOptions {
   /** The gateway down while the phone uses it (`relay=down`): the gateway not answering, its next try in 34 s, as the
    *  web core's `gateway` event reports it. Without it the demo says nothing of a relay. */
   relay?: "down";
-  /** The Demo phone V 01.00's board has the navigation key's centre, `select`, among its keys (as later Series 40
-   *  keymats, the 3220's): the web's built-in Space presses it. Without it the board has no `select` and Space is the
-   *  page's. */
-  select?: boolean;
+  /** Keys more the Demo phone V 01.00's board has, by name: `select`, the navigation key's centre (as later Series 40
+   *  keymats, the 3220's), which the web's built-in Space presses; the Menu, Edit and C keys of a Series 60 phone.
+   *  Without `select` Space is the page's. */
+  keys?: readonly string[];
   /** The Skins page in a state of its own (`skins=…`):
    *  - `none`: no skin, not even the built-in one;
    *  - `draft`: one of the person's own, a duplicate of the built-in one, with a draft changed two hours before (key 5
@@ -1478,7 +1478,12 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     ),
     withCompass(
       withDrawnLook(
-        face("demo board -- Demo phone V 01.00", opts.select === true ? [["select", "press"]] : [], null, lightScript),
+        face(
+          "demo board -- Demo phone V 01.00",
+          (opts.keys ?? []).map((k) => [k, "press"]),
+          null,
+          lightScript,
+        ),
         opts.skins,
       ),
       opts.compass,

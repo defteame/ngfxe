@@ -117,7 +117,6 @@
     "names": ["lsk","menu","rsk","edit","*","#","clear","1","2","3","0","4","5","6","send","7","8","9","end","up","right","down","left","select","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
-    "titles": [null,"Menu key",null,"Edit key",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
     "lcd_w": 176,
     "lcd_h": 208
   },
@@ -127,7 +126,6 @@
     "names": ["lsk","menu","rsk","edit","*","#","clear","1","2","3","0","4","5","6","send","7","8","9","end","up","right","down","left","select","power","charger","headset","hook","simout"],
     "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
     "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
-    "titles": [null,"Menu key",null,"Edit key",null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
     "lcd_w": 176,
     "lcd_h": 208
   }

@@ -120,7 +120,7 @@
 }
 
 /* the navigation key's arms over its disc */
-.dkey[data-kind="nav"] > .cap {
+.dkey[data-on="arm"] > .cap {
   fill: transparent;
 }
 
@@ -144,6 +144,7 @@
   fill: color-mix(in oklab, var(--drawn-symbol-lit) var(--lit, 0%), var(--drawn-symbol));
 }
 
+/* an arm's chevron, and the signs drawn in lines */
 .chevron {
   fill: none;
   stroke: color-mix(in oklab, var(--drawn-symbol-lit) var(--lit, 0%), var(--drawn-symbol));
@@ -181,13 +182,13 @@
     stroke var(--hl-fade) ease-out;
 }
 
-.dkey[data-kind="nav"] > .dshade {
+.dkey[data-on="arm"] > .dshade {
   stroke: transparent;
 }
 
 /* a key on an edge: a cap with no print, its outline its one cue (3:1 on the stage), filled as the body so it stands
    over its edge's light rather than show it through */
-.dkey[data-kind="side"] > .dshade {
+.dkey[data-on="edge"] > .dshade {
   fill: var(--drawn-body);
   stroke: var(--drawn-side-line);
 }

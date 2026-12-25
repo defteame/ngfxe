@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 // The Generic presenter (drawn by `features/phone/face/DrawnPhone.tsx`): the phone drawn from its face, built in. It
-// draws each pose's front with its main display (else its first) and the keys the pose reaches by `./layout.ts`'s
-// rules, in a Generic skin's colours or the phone's own. Each key is one shape (`./drawn.ts`) both drawn and hit, so
-// the presenter's answer is what the browser hit-tests (`test/e2e.mjs` holds them equal). Built round the main display,
-// the phone keeps its size whichever display a pose shows.
+// draws each pose's front with its main display (else its first) and the keys the pose reaches, each in its place
+// (`./keys.ts`'s `keyPlaces`), in a Generic skin's colours or the phone's own. Each key is one shape (`./drawn.ts`)
+// both drawn and hit, so the presenter's answer is what the browser hit-tests (`test/e2e.mjs` holds them equal). Built
+// round the main display, the phone keeps its size whichever display a pose shows.
 
 import { pictureSize } from "@ngfxe/core";
 
 import type { Face, Skin } from "../../core/types";
-import { drawnLayout, type DrawnLayout } from "./drawn";
-import { drawnKeys, glassOf, glassRound, type Sides } from "./layout";
+import { drawnLayout, type DrawnLayout, type PlacedKey } from "./drawn";
+import { keyPlaces, placeOrder } from "./keys";
+import { glassOf, glassRound, type Sides } from "./layout";
 import { reachedKeys, type PresentedView, type Presenter } from "./presenter";
 import { PHONE, row, sceneHit, type SceneItem } from "./scene";
 
@@ -50,18 +51,25 @@ function genericView(face: Pick<Face, "poses">, pose: number): string {
   return face.poses.length > 0 && p ? `${p.id}-front` : "front";
 }
 
+/** The keys a pose reaches that are on the phone, each with its place, in the order a screen reader goes through them. */
+function placedIn(face: Face, pose: number): PlacedKey[] {
+  const reached = reachedKeys(face, pose);
+  return keyPlaces(face)
+    .flatMap((place, key) => (place !== null && reached.has(key) ? [{ key, place }] : []))
+    .sort((a, b) => placeOrder(a.place) - placeOrder(b.place));
+}
+
 /** The drawn phone laid out in a pose at a scale (device pixels a phone pixel) and a device pixel ratio: built round the
  *  main display's CSS width, the display the pose shows behind the glass; its corners the theme's (`corner`: 1 the
  *  default's). */
 export function genericLayout(face: Face, pose: number, scale: number, dpr: number, corner = 1): DrawnLayout {
   const display = genericDisplay(face, pose);
   const [pw, ph] = displaySize(face, display, scale);
-  const k = drawnKeys(face.names, face.kinds, reachedKeys(face, pose));
   const [left, top, right, bottom] = drawnRound(face, scale);
   const round: Sides = [left / dpr, top / dpr, right / dpr, bottom / dpr];
   const glass = display === 0 && glassOf(face) !== null ? { round } : {};
   const shown = display === null ? null : { w: pw / dpr, h: ph / dpr, ...glass };
-  return drawnLayout(k, (face.lcd_w * scale) / dpr, shown, corner);
+  return drawnLayout(placedIn(face, pose), (face.lcd_w * scale) / dpr, shown, corner);
 }
 
 /** The Generic presenter on `face`, in `skin`'s colours (a Generic skin of the face; null: the page's

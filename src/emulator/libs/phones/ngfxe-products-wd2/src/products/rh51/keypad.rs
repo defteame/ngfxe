@@ -22,11 +22,12 @@
 //! The scan codes are Symbian's (`EStdKeyDevice0` the left soft key, `EStdKeyDevice1` the right, `EStdKeyApplication0`
 //! the Applications key, `EStdKeyYes` Send, `EStdKeyNo` End, `EStdKeyBackspace` Clear, `EStdKeyLeftShift` Edit,
 //! `EStdKeyDevice3` select; the digits, `*` and `#` as their characters and `EStdKeyHash`). The keys' names are the
-//! other sets': `menu` the Applications key, `clear` and `edit` the 7610's own.
+//! other sets': `menu` the Applications key, `clear` and `edit` the 7610's own. Nokia's service manual calls the three
+//! the menu key, the edit key and the clear key (`doc:rh51/Iss3/01-rh51-gen` p. 6), as the apps do.
 //!
 //! Every key is wired to the board's node, `wd2`.
 
-use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyTitle, KeyWire, Keypad, PmicInput};
+use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, PmicInput};
 
 /// The node every key is wired to.
 const WD2: &str = "wd2";
@@ -38,11 +39,6 @@ const START_HOLD: &str = "survey:wd2-7610: 4.0421.4's boot reads the key once, 1
      let go before, with no other cause to start (0x36EC: a reset the chip records, an alarm or a charger), the phone \
      switches itself off (0x3780, WDR 0) [C:fw + C:run]; the length past that check, the check and a margin, is \
      chosen, the factory's own press at each start (ngfxe_emu_factory::procedure::dct4_wd2::POWER_PRESS)";
-
-/// Evidence for the words Nokia's documents have for the two keys of S60 the other phones lack.
-const TITLES_EV: Ev = Ev::c(
-    "doc:rh51/Iss3/01-rh51-gen p. 6 ('5-way navigation key, 2 selection keys, menu key, edit key and clear key')",
-);
 
 /// Evidence for every matrix position: the driver's scan and its two key tables, the schematics' matrix.
 const MATRIX_EV: Ev = Ev::c(
@@ -121,18 +117,7 @@ macro_rules! input {
 /// key's index is its id in replay logs.
 pub static KEYPAD_RH51: Keypad = Keypad {
     start_hold_ms: Fact::s(2_000, START_HOLD),
-    titles: &[
-        KeyTitle {
-            name: "menu",
-            title: "Menu key",
-            ev: TITLES_EV,
-        },
-        KeyTitle {
-            name: "edit",
-            title: "Edit key",
-            ev: TITLES_EV,
-        },
-    ],
+    titles: &[],
     places: &[],
     keys: &[
         matrix!("lsk", 0, 0),

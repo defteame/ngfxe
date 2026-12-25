@@ -10,8 +10,8 @@
 // - **shown only near its key**: the pointer inside its hit area or within [[NEAR_PX]] CSS pixels of it, that key's
 //   mark alone (`nearestSide`), nothing elsewhere on the phone; a press and keyboard focus show it too (the CSS).
 //
-// Only a long, thin outline is marked so (`sideShaped`). A key named as a side key but round or squarish sits on the
-// phone's face (the Nokia 2300's power key) and is drawn as a face key: squeezed, it would leave a sliver across it.
+// Only the long, thin outline of a key its phone has on an edge is marked so (`sideShaped`). A round or squarish one is
+// drawn as a key of the front: squeezed, it would leave a sliver across it.
 
 import type { SkinOutline } from "../../core/types";
 import { outlineExtent, polygonOutline } from "./outline";

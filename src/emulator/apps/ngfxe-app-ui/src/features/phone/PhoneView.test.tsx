@@ -24,7 +24,6 @@ import { routeFor } from "../../model/input/keyRoute";
 import { freeze, onTestsClock, runningOn, settled } from "../../test/clock";
 import { renderIn, running, started } from "../../test/harness";
 import { SIDE } from "../../model/lights/ambient";
-import { sideTip } from "../../model/skin/sideKeys";
 import { SETTLED_MS } from "../../store/phones";
 import { DITHER_AFTER_MS } from "./stage/Stage";
 import { runningPhone } from "../../test/app";
@@ -86,14 +85,17 @@ describe("the drawn phone", () => {
     expect(within(menu).queryByRole("heading", { name: "Other keys" })).toBeNull();
   });
 
-  it("puts a board's new keys under Other keys", async () => {
+  it("draws a board's new key under the digits, by its name, and leaves a new plug to Other keys", async () => {
     await phone("images/extra-keys.nor");
+    const stage = screen.getByRole("application", { name: /the phone/i });
+    expect(within(stage).getByRole("button", { name: "camera" })).toHaveTextContent("camera");
+    expect(within(stage).queryByRole("button", { name: "slide" })).toBeNull();
     const others = screen.getByRole("region", { name: "Other keys" });
     expect(
       within(others)
         .getAllByRole("button")
         .map((b) => b.getAttribute("data-key")),
-    ).toEqual(["camera", "slide"]);
+    ).toEqual(["slide"]);
   });
 
   it("presses and holds a key while the pointer holds it, wherever it goes", async () => {
@@ -1052,15 +1054,12 @@ describe("the photo", () => {
       [k, true],
       [k, false],
     ]);
-    // each a tooltip naming it and its keyboard shortcut
-    expect(sideTip("volup", ["PageUp"])).toBe("Volume up (PageUp)");
-    expect(sideTip("power", ["P", "F12"])).toBe("Power key (P, F12)");
-    expect(sideTip("voldown", [])).toBe("Volume down");
   });
 
-  it("shades a round key of a side key's name as a face key, named in its tooltip, with no side mark", async () => {
+  it("shades a round power key, and a volume key its phone has on the front, as front keys, with no side mark", async () => {
     const h = await phone("dies/cd34-0200/r1/final.nor");
-    // the Nokia 2300's power key: round, on the face; the volume rocker long and thin beside it
+    // the Nokia 2300's power key: round, on the front; a volume key long and thin at the edge, one as long the phone
+    // has on its front
     act(() => {
       const p = h.store.getState().phone;
       if (!p) throw new Error("no phone");
@@ -1070,13 +1069,16 @@ describe("the photo", () => {
       if (!skin || !view) throw new Error("no photo");
       const keys: SkinView["keys"] = [
         { key: at("volup"), outline: outlineOf({ rect: [44, 300, 24, 90] }) },
+        { key: at("voldown"), outline: outlineOf({ rect: [44, 392, 24, 90] }) },
         { key: at("power"), outline: outlineOf({ ellipse: [380, 62, 72, 72] }) },
       ];
+      const front = { on: "beside", side: "left", half: "upper" } as const;
       h.store.setState({
         phone: {
           ...p,
           face: {
             ...p.face,
+            places: p.face.names.map((n) => (n === "voldown" ? front : null)),
             skins: [{ ...skin, views: [{ ...view, keys: [...view.keys, ...keys] }] }, ...p.face.skins.slice(1)],
           },
         },

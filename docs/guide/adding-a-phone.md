@@ -286,9 +286,15 @@ A change to what a verified build shows is a [golden move](../../CONTRIBUTING.md
 
 #### Skin
 
-Without a skin, the phone is drawn generically from its board. A skin is a package in the assets
-([adding a skin](adding-a-skin.md)). The product's `default_skin` names it (`nhl-4jx/green`: the package, then the
-look).
+Without a skin, the phone is [drawn from its board](../architecture/apps.md#the-drawn-phone). Compare the drawn front
+with the picture of the phone in its user guide: every key is there, about where the guide has it.
+
+- A key that is not at its usual place gets one in the board's key set (`Keypad.places`), with its evidence.
+- A key no phone had before gets a row in the page's list of keys (`src/model/skin/keys.ts`: its name, its usual place,
+  its sign or its label) and a line in `keymap.ini`.
+
+A skin is a package in the assets ([adding a skin](adding-a-skin.md)). The product's `default_skin` names it
+(`nhl-4jx/green`: the package, then the look).
 
 #### Known limitations
 
