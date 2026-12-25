@@ -121,6 +121,7 @@ ngfxe-gsm = { path = "src/emulator/libs/network/ngfxe-gsm" }
 ngfxe-um = { path = "src/emulator/libs/network/ngfxe-um" }
 ngfxe-ipnet = { path = "src/emulator/libs/network/ngfxe-ipnet" }
 ngfxe-net-vocab = { path = "src/emulator/libs/network/ngfxe-net-vocab" }
+ngfxe-tcpip = { path = "src/emulator/libs/network/ngfxe-tcpip" }
 ngfxe-transcode = { path = "src/emulator/libs/network/ngfxe-transcode" }
 ngfxe-vnet = { path = "src/emulator/libs/network/ngfxe-vnet" }
 ngfxe-desc = { path = "src/emulator/libs/phones/ngfxe-desc" }

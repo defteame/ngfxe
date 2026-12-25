@@ -58,11 +58,11 @@ pub mod sample;
 pub mod site;
 pub mod state;
 pub mod stream;
-pub mod tcp;
-pub mod wire;
 pub mod wsp;
 pub mod wsph;
 pub mod wtp;
+
+pub use ngfxe_tcpip::{tcp, wire};
 
 use tcp::{CONNS, Tcp4};
 use wire::{Ends, PROTO_ICMP, PROTO_TCP, PROTO_UDP};

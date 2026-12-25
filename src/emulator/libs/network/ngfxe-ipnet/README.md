@@ -17,8 +17,8 @@ operator's zone, and the answers go through the content rules (`ngfxe-transcode`
 phone's own connections.
 
 The network is deterministic: all of it is state, time is the machine's, and nothing reads the host or a random
-source. Its TCP is the crate's own, so a snapshot can hold a connection mid-transfer. The crate docs (`src/lib.rs`)
-map the modules.
+source. The packets, TCP and the DNS messages are `ngfxe-tcpip`'s, whose TCP is plain data, so a snapshot can hold a
+connection mid-transfer. The crate docs (`src/lib.rs`) map the modules.
 
 ## Streaming
 

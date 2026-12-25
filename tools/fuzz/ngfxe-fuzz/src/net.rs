@@ -339,13 +339,14 @@ pub(crate) fn ipnet_driven(data: &[u8]) -> ngfxe_ipnet::Network {
 /// by selector (its low three bits): the input's packets as they come, each a byte's length of the input (0); each
 /// carried in a UDP datagram to a port the chunk's first byte picks (1, 2: DNS, WSP); each a segment of a scripted
 /// handset's TCP — its first byte the flags, its second the port, the rest the data, the handshake's numbers kept (3–5:
-/// HTTP to the site and the proxy); the head, header and DNS parsers alone (6); a saved `net.ip` section and a saved
-/// `net.inet` one loaded and the network run on (7). Bit 3 turns the internet port on: what the network asks the host
-/// is answered with a page of the input's own bytes; bit 4 has the gateway hand it over as served, not adapted. After
-/// every packet the answers are drained and the timers run; the network's report is written; what it holds saves, loads
-/// and saves the same.
+/// HTTP to the site and the proxy); the head, header, DNS and packet parsers alone (6); a saved `net.ip` section and a
+/// saved `net.inet` one loaded and the network run on (7). Bit 3 turns the internet port on: what the network asks the
+/// host is answered with a page of the input's own bytes; bit 4 has the gateway hand it over as served, not adapted.
+/// After every packet the answers are drained and the timers run; the network's report is written; what it holds saves,
+/// loads and saves the same.
 pub fn ipnet(data: &[u8]) {
-    use ngfxe_ipnet::{Network, Services, dns, http, wsph};
+    use ngfxe_ipnet::{Network, Services, http, wsph};
+    use ngfxe_tcpip::{dns, wire};
     let (sel, rest) = pick(data);
     match sel % 8 {
         6 => {
@@ -358,6 +359,11 @@ pub fn ipnet(data: &[u8]) {
             while k < rest.len() && ngfxe_media::wsp::uintvar(rest, &mut k).is_some() {}
             let mut name = [0u8; 256];
             let _ = dns::parse_query(rest, &mut name);
+            if let Ok(ip) = wire::parse_ipv4(rest) {
+                let _ = wire::parse_udp(&ip);
+                let _ = wire::parse_tcp(&ip);
+                let _ = wire::icmp_echo_reply(&ip, 1);
+            }
         }
         7 => {
             let mut n = Network::new(HZ, b"Fuzz Net", Services::default());

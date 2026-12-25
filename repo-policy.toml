@@ -565,6 +565,7 @@ ngfxe-sounds = ["base", "ns"]
 ngfxe-sounds-tool = ["dev", "dev"]
 ngfxe-subsys-lead3 = ["subsystems", "ns"]
 ngfxe-subsys-radio = ["subsystems", "ns"]
+ngfxe-tcpip = ["base", "ns"]
 ngfxe-testkit = ["dev", "dev"]
 ngfxe-tests = ["dev", "dev"]
 ngfxe-transcode = ["world", "ns"]
@@ -963,6 +964,7 @@ readers = [
   { crate = "ngfxe-xlat-c55x", reads = "the DSP translator's profile in a phone's folder" },
   { crate = "ngfxe-gsm", reads = "the network's messages" },
   { crate = "ngfxe-ipnet", reads = "the operator's IP network" },
+  { crate = "ngfxe-tcpip", reads = "a phone's packets, TCP segments and DNS queries" },
   { crate = "ngfxe-pc", reads = "what a PC sends over the cable" },
   { crate = "ngfxe-phonet", reads = "FBUS frames, and what a phone answers of its files, contacts, messages and calendar" },
   { crate = "ngfxe-transcode", reads = "pages and media for the gateway" },

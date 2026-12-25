@@ -3234,6 +3234,7 @@ dependencies = [
  "ngfxe-phonet",
  "ngfxe-registry",
  "ngfxe-skin",
+ "ngfxe-tcpip",
  "ngfxe-testkit",
  "ngfxe-transcode",
  "ngfxe-ws",
@@ -3643,6 +3644,7 @@ dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
  "ngfxe-media",
+ "ngfxe-tcpip",
  "ngfxe-transcode",
 ]
 
@@ -4198,6 +4200,10 @@ dependencies = [
  "ngfxe-subsys-lead3",
  "ngfxe-um",
 ]
+
+[[package]]
+name = "ngfxe-tcpip"
+version = "0.4.6"
 
 [[package]]
 name = "ngfxe-testkit"

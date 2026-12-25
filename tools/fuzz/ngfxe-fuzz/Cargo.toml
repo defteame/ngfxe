@@ -62,6 +62,7 @@ ngfxe-hostlink = { workspace = true }                           # a PC tool's fi
 ngfxe-ws = { workspace = true }                                 # a WebSocket client's frames (the ws harness)
 ngfxe-phonet = { workspace = true }
 ngfxe-testkit = { workspace = true }
+ngfxe-tcpip = { workspace = true }                              # packets, segments and DNS queries (the ipnet harness)
 ngfxe-skin = { workspace = true, features = ["picture"] }       # skins and their pictures (the skin harness)
 ngfxe-transcode = { workspace = true }                          # the gateway harness: its content rules
 ngfxe-xlat = { workspace = true }                               # profile entry fields (xlat_profile's seeds)

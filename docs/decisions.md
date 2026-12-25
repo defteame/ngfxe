@@ -200,7 +200,8 @@ These crates carry neither set:
 - the ISA and register crates (`ngfxe-isa-arm`, `-isa-c55x`, `-c55x-deltas`, `ngfxe-regs`);
 - the host's crates;
 - `ngfxe-signing`;
-- the gateway.
+- the gateway;
+- `ngfxe-tcpip`, the base crate that holds the machine's packets and TCP.
 
 Rewriting the machine's indexing and arithmetic would put its behaviour at risk, and the fuzz harnesses hold the
 readers they cover.

@@ -13,11 +13,16 @@ use ngfxe_emu_core::visit::{Bound, visit_bytes, visit_len, visit_list};
 use ngfxe_emu_state::{Skip, Visit, Visitor};
 
 use crate::cookie::{COOKIE_MAX, Cookie, JAR_MAX, Jar};
-use crate::tcp::{Conn, RECV_MAX, SEND_MAX, State, Tcp4};
+use crate::inet::PAGE_MAX;
+use crate::tcp::{Conn, RECV_MAX, State, Tcp4};
 use crate::{Network, OUT_MAX};
 
 /// The longest packet the queue to the handsets holds: an IPv4 packet's largest total length.
 const PACKET_MAX: usize = 65_535;
+/// Most a service may have written to a connection but not had acknowledged \[S\]: the largest page sent to a phone
+/// ([`PAGE_MAX`]) plus its head.
+const SEND_MAX: usize = PAGE_MAX + 16 * 1024;
+const _: () = assert!(crate::mms::MESSAGE_MAX <= RECV_MAX);
 
 fn conn(c: &mut Conn, v: &mut dyn Visitor) {
     let mut st = c.state as u8;

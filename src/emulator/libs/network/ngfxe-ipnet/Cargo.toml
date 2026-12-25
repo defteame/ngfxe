@@ -18,5 +18,7 @@ ngfxe-emu-core.workspace = true
 ngfxe-emu-state.workspace = true
 # a multimedia message's PDU, and WSP's encodings
 ngfxe-media.workspace = true
+# the packets, TCP and the DNS messages
+ngfxe-tcpip.workspace = true
 # the gateway's content rules: internet answers adapted for a 2003 browser
 ngfxe-transcode.workspace = true
