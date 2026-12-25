@@ -60,6 +60,7 @@ describe("Phone content of a phone whose files go on its memory card", () => {
         "Themes",
         "Contacts",
         "Messages",
+        "Calendar",
         "Calls",
         "All files",
       ]);
@@ -179,15 +180,14 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     expect(within(region()).queryByText(KEPT)).toBeNull();
   });
 
-  it("lists the contacts, the messages and the calls to export, and no calendar", async () => {
+  it("lists the contacts, the messages, the calendar and the calls to export", async () => {
     const { user } = await section();
     await user.click(within(region()).getByRole("button", { name: "Export all content…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
     expect(await dialog.findByRole("checkbox", { name: "Apps and games" })).toBeChecked();
-    for (const list of [/^Contacts/, /^Text messages/, /^Calls/]) {
+    for (const list of [/^Contacts/, /^Text messages/, /^Calendar/, /^Calls/]) {
       expect(dialog.getByRole("checkbox", { name: list })).toBeChecked();
     }
-    expect(dialog.queryByRole("checkbox", { name: /^Calendar/ })).toBeNull();
     expect(dialog.queryByText("Start the phone to include them.")).toBeNull();
   });
 
@@ -243,6 +243,20 @@ describe("The lists such a phone keeps in its files", () => {
     expect(within(region()).queryByRole("note")).toBeNull();
   });
 
+  it("have the calendar too, with what these phones say of a repeat and an alarm", async () => {
+    const { user } = await section({ personal: "short" });
+    await open(user, /^Calendar ?8$/);
+    const calendar = within(await within(region()).findByRole("region", { name: "Calendar" }));
+    const entries = calendar.getAllByRole("listitem").map((e) => e.textContent);
+    expect(entries[0]).toContain("Anniversary · 11 Dec 2002 · Alarm at 08:00");
+    expect(entries[1]).toContain("Every week until 29 Mar 2005, not on 28 Dec 2004 · Alarm 1 h before");
+    for (const other of ["To-do", "Notes"]) {
+      expect(within(region()).getByRole("region", { name: other })).toBeInTheDocument();
+    }
+    // the SIM card keeps none of it
+    expect(within(region()).queryByRole("note")).toBeNull();
+  });
+
   it("have the messages too, by whom they are with, and that no SIM card is in", async () => {
     const { user } = await section({ personal: "short" });
     await open(user, /^Messages/);
@@ -280,12 +294,12 @@ describe("The lists such a phone keeps in its files", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
     const row = await dialog.findByRole("checkbox", { name: /^Contacts/ });
     expect(row).toBeChecked();
-    expect(dialog.queryByRole("checkbox", { name: /^Calendar/ })).toBeNull();
     await user.click(dialog.getByRole("button", { name: "Export" }));
     expect(await dialog.findByText(/There is no SIM card in the phone, so what the card keeps/)).toBeInTheDocument();
     expect(out.mock.calls[0]?.[1].personal).toMatchObject({ no_sim: "out", lost: 2 });
     expect(out.mock.calls[0]?.[1].personal?.found.contacts).toHaveLength(11);
     expect(out.mock.calls[0]?.[1].personal?.found.calls).toHaveLength(6);
+    expect(out.mock.calls[0]?.[1].personal?.found.calendar?.notes).toHaveLength(1);
     expect(cable).not.toHaveBeenCalled();
   });
 
@@ -297,7 +311,7 @@ describe("The lists such a phone keeps in its files", () => {
     });
     const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
     expect(await dialog.findByRole("checkbox", { name: /^Contacts/ })).toBeDisabled();
-    expect(dialog.getAllByText("Can't be read")).toHaveLength(3);
+    expect(dialog.getAllByText("Can't be read")).toHaveLength(4);
     await user.click(dialog.getByRole("button", { name: "Export" }));
     await waitFor(() => {
       expect(out).toHaveBeenCalledTimes(1);

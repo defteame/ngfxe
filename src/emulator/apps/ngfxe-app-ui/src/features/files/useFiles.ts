@@ -68,7 +68,7 @@ import {
 } from "../../model/files/personal";
 import { addsByCard, hostCan, keepsFiles, runningInstalls } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
-import { IN_FILES, keptLists } from "../../store/kept";
+import { keptLists } from "../../store/kept";
 import type { FilesBusy, ListRead, PersonalSlice } from "../../store/state";
 import { iconsOf, ROW_ICON } from "./icons";
 
@@ -416,7 +416,7 @@ export function useFiles(phone: string): Files {
     icons,
     pictures,
     lists,
-    has: byCard ? IN_FILES : lists === null ? ["messages"] : LISTS,
+    has: byCard || lists !== null ? LISTS : ["messages"],
     talks,
     templates,
     deletes: phone === "" && deleteFiles !== undefined && !byCard,

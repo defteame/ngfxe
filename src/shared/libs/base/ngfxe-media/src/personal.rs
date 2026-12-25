@@ -374,6 +374,8 @@ pub enum EventKind {
     Call,
     /// A birthday, every year.
     Birthday,
+    /// Another day kept every year.
+    Anniversary,
     /// A note for a day or several.
     #[default]
     Memo,
@@ -389,6 +391,7 @@ impl EventKind {
             EventKind::Meeting => "Meeting",
             EventKind::Call => "Call",
             EventKind::Birthday => "Birthday",
+            EventKind::Anniversary => "Anniversary",
             EventKind::Memo => "Memo",
             EventKind::Reminder => "Reminder",
         }
@@ -397,7 +400,7 @@ impl EventKind {
     /// Whether it is for whole days, its hours meaning nothing.
     #[must_use]
     pub const fn whole_days(self) -> bool {
-        matches!(self, EventKind::Birthday | EventKind::Memo)
+        matches!(self, EventKind::Birthday | EventKind::Anniversary | EventKind::Memo)
     }
 }
 
@@ -432,12 +435,17 @@ pub struct Event {
     pub start: Option<When>,
     /// When it ends.
     pub end: Option<When>,
-    /// How many minutes before it the phone calls; none without an alarm.
-    pub alarm: Option<u32>,
+    /// How many minutes before it the phone calls, fewer than none for after it began, as at eight in the morning of a whole
+    /// day; none without an alarm.
+    pub alarm: Option<i32>,
     /// How often it comes again.
     pub repeat: Option<Repeat>,
-    /// How many times it comes again; 0 without an end.
+    /// How many times it comes again; 0 without an end, or where the phone says it by a day.
     pub times: u16,
+    /// The last day it may come again.
+    pub until: Option<When>,
+    /// The days it would come and was taken from, each at its beginning.
+    pub without: Vec<When>,
     /// The year of birth.
     pub born: Option<u16>,
 }

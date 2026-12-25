@@ -234,14 +234,17 @@ describe("a read of personal data", () => {
 });
 
 it("a calendar entry says when, how often and when the phone calls", () => {
-  const day = (start: string, end: string | null, kind: "meeting" | "memo" | "birthday") =>
+  const day = (start: string, end: string | null, kind: "meeting" | "memo" | "birthday" | "anniversary") =>
     eventWhen({ kind, start, end });
   expect(day("2004-12-08T10:00:00", "2004-12-08T11:30:00", "meeting")).toBe("8 Dec 2004 10:00 – 11:30");
   expect(day("2004-12-08T22:00:00", "2004-12-09T01:00:00", "meeting")).toBe("8 Dec 2004 22:00 – 9 Dec 2004 01:00");
   expect(day("2004-12-11T00:00:00", "2004-12-12T00:00:00", "memo")).toBe("11 Dec 2004 – 12 Dec 2004");
   expect(day("2004-12-14T00:00:00", "2004-12-14T00:00:00", "birthday")).toBe("14 Dec 2004");
+  expect(day("2004-12-14T00:00:00", null, "anniversary")).toBe("14 Dec 2004");
   expect([phoneDate(null), phoneDate("2004-12-14T08:05:00")]).toEqual(["", "14 Dec 2004 08:05"]);
-  const every = (repeat: { hours: number } | "monthly" | "yearly" | null) => repeatWords({ kind: "memo", repeat });
+  type Often = { hours: number } | "monthly" | "yearly" | null;
+  const every = (repeat: Often, until: string | null = null, without: string[] = []) =>
+    repeatWords({ kind: "memo", repeat, until, without });
   expect([24, 168, 336, 72, 36].map((hours) => every({ hours }))).toEqual([
     "Every day",
     "Every week",
@@ -249,17 +252,35 @@ it("a calendar entry says when, how often and when the phone calls", () => {
     "Every 3 days",
     "Every 36 hours",
   ]);
-  expect([every("monthly"), every(null), repeatWords({ kind: "birthday", repeat: "yearly" })]).toEqual([
+  const yearly = (kind: "birthday" | "anniversary", without: string[] = []) =>
+    repeatWords({ kind, repeat: "yearly", until: null, without });
+  expect([every("monthly"), every(null), yearly("birthday"), yearly("anniversary")]).toEqual([
     "Every month",
     null,
     null,
+    null,
   ]);
-  expect([null, 0, 15, 120, 1440].map(alarmWords)).toEqual([
+  const [last, one, other] = ["2005-03-29T00:00:00", "2004-12-14T18:00:00", "2004-12-28T18:00:00"];
+  expect([every({ hours: 24 }, last), every("yearly", last, [one, other]), yearly("anniversary", [one])]).toEqual([
+    "Every day until 29 Mar 2005",
+    "Every year until 29 Mar 2005, not on 14 Dec 2004, 28 Dec 2004",
+    "Every year, not on 14 Dec 2004",
+  ]);
+  expect([null, 0, 15, 120, 1440, -540].map((minutes) => alarmWords(minutes))).toEqual([
     null,
     "Alarm",
     "Alarm 15 min before",
     "Alarm 2 h before",
     "Alarm 1 day before",
+    "Alarm at 09:00",
+  ]);
+  // of an entry that counts from the beginning of its day
+  expect([-480, 0, 900, 1440, 2370].map((minutes) => alarmWords(minutes, true))).toEqual([
+    "Alarm at 08:00",
+    "Alarm at 00:00",
+    "Alarm at 09:00 the day before",
+    "Alarm at 00:00 the day before",
+    "Alarm at 08:30, 2 days before",
   ]);
 });
 

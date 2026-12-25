@@ -111,6 +111,7 @@ pub fn entry(p: &[u8]) -> Option<Entry> {
     let words = text::ucs2_to_nul(first);
     let detail = text::ucs2_to_nul(rest.get(..second.checked_mul(2)?).unwrap_or_default());
     let alarm = be_u32(p, 14).filter(|a| *a != u32::MAX);
+    let before = alarm.map(|a| i32::try_from(a).unwrap_or(i32::MAX));
     Some(match *p.get(5)? {
         0 => {
             let kind = match *p.get(27)? {
@@ -127,7 +128,7 @@ pub fn entry(p: &[u8]) -> Option<Entry> {
                 detail,
                 start: time(p, 28),
                 end: time(p, 34),
-                alarm,
+                alarm: before,
                 repeat: match be_u16(p, 40)? {
                     0 => None,
                     0xFFFE => Some(Repeat::Monthly),
@@ -136,6 +137,7 @@ pub fn entry(p: &[u8]) -> Option<Entry> {
                 },
                 times: be_u16(p, 46)?,
                 born: be_u16(p, 42).filter(|y| kind == EventKind::Birthday && (1..=9999).contains(y)),
+                ..Event::default()
             })
         }
         1 => Entry::Todo(Todo {

@@ -99,11 +99,23 @@ fn event(out: &mut String, e: &Event, made: When) {
             Repeat::Hours(h) => interval("HOURLY", h.max(1)),
         };
         // the phone counts how often it comes again, the format how often it comes
-        let count = match e.times {
-            0 => String::new(),
-            n => format!(";COUNT={}", u32::from(n).saturating_add(1)),
+        let end = match (e.times, e.until) {
+            (0, None) => String::new(),
+            (0, Some(last)) if e.kind.whole_days() => format!(";UNTIL={}", date(last)),
+            (0, Some(last)) => format!(";UNTIL={}T235959", date(last)),
+            (n, _) => format!(";COUNT={}", u32::from(n).saturating_add(1)),
         };
-        fold(out, &format!("RRULE:{every}{count}"));
+        fold(out, &format!("RRULE:{every}{end}"));
+    }
+    for day in &e.without {
+        fold(
+            out,
+            &if e.kind.whole_days() {
+                format!("EXDATE;VALUE=DATE:{}", date(*day))
+            } else {
+                format!("EXDATE:{}", basic(*day))
+            },
+        );
     }
     alarm(out, e.alarm, title);
     fold(out, "END:VEVENT");
@@ -144,19 +156,15 @@ fn todo(out: &mut String, t: &Todo, made: When) {
         fold(out, "PERCENT-COMPLETE:100");
     }
     if t.due.is_some() {
-        alarm(out, t.alarm, &t.text);
+        alarm(out, t.alarm.and_then(|m| i32::try_from(m).ok()), &t.text);
     }
     fold(out, "END:VTODO");
 }
 
-/// An alarm `before` minutes ahead of what it is for.
-fn alarm(out: &mut String, before: Option<u32>, text: &str) {
+/// An alarm `before` minutes ahead of what it is for, or after it for fewer than none.
+fn alarm(out: &mut String, before: Option<i32>, text: &str) {
     let Some(m) = before else { return };
-    let trigger = if m == 0 {
-        String::from("TRIGGER:PT0M")
-    } else {
-        format!("TRIGGER:-PT{m}M")
-    };
+    let trigger = format!("TRIGGER:{}PT{}M", if m > 0 { "-" } else { "" }, m.unsigned_abs());
     fold(out, "BEGIN:VALARM");
     fold(out, "ACTION:DISPLAY");
     line(out, "DESCRIPTION", if text.trim().is_empty() { "Alarm" } else { text });
@@ -273,6 +281,60 @@ mod tests {
         }
         assert_eq!(got.iter().filter(|l| *l == "BEGIN:VEVENT").count(), 2);
         assert!(!got.iter().any(|l| l.starts_with("DTEND:")), "no end at its own start");
+    }
+
+    /// The last day and the days taken out are in the form of the entry's own beginning, and an alarm may come after it.
+    #[test]
+    fn a_repeat_has_its_end_and_its_exceptions() {
+        let meeting = Event {
+            kind: EventKind::Meeting,
+            start: Some(at("2004-12-07T18:00:00")),
+            repeat: Some(Repeat::Hours(168)),
+            until: Some(at("2005-03-29T00:00:00")),
+            without: vec![at("2004-12-14T18:00:00"), at("2004-12-28T18:00:00")],
+            ..Event::default()
+        };
+        let day = Event {
+            kind: EventKind::Anniversary,
+            start: Some(at("2004-01-05T00:00:00")),
+            until: Some(at("2010-01-05T00:00:00")),
+            repeat: Some(Repeat::Yearly),
+            without: vec![at("2005-01-05T00:00:00")],
+            alarm: Some(-480),
+            ..Event::default()
+        };
+        let got = body(&Calendar {
+            events: vec![meeting, day],
+            ..Calendar::default()
+        });
+        assert_eq!(
+            got,
+            [
+                "BEGIN:VEVENT",
+                "DTSTAMP:20261207T090000Z",
+                "DTSTART:20041207T180000",
+                "SUMMARY:Meeting",
+                "CATEGORIES:Meeting",
+                "RRULE:FREQ=WEEKLY;UNTIL=20050329T235959",
+                "EXDATE:20041214T180000",
+                "EXDATE:20041228T180000",
+                "END:VEVENT",
+                "BEGIN:VEVENT",
+                "DTSTAMP:20261207T090000Z",
+                "DTSTART;VALUE=DATE:20040105",
+                "DTEND;VALUE=DATE:20040106",
+                "SUMMARY:Anniversary",
+                "CATEGORIES:Anniversary",
+                "RRULE:FREQ=YEARLY;UNTIL=20100105",
+                "EXDATE;VALUE=DATE:20050105",
+                "BEGIN:VALARM",
+                "ACTION:DISPLAY",
+                "DESCRIPTION:Anniversary",
+                "TRIGGER:PT480M",
+                "END:VALARM",
+                "END:VEVENT",
+            ]
+        );
     }
 
     /// An entry's id is its own, and the same at the next export.

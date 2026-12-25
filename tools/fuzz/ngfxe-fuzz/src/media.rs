@@ -12,6 +12,7 @@ use ngfxe_fw_media::{DriveNode, MAX_DEPTH, MAX_ENTRIES, Mark, Media, PrebuiltSet
 use ngfxe_media::kind::extension_of;
 use ngfxe_media::midlet::{About, ICON_MAX};
 use ngfxe_media::names::{self, Class, Taken};
+use ngfxe_media::personal::{When, ical};
 use ngfxe_media::{Hint, Kind, Limits, length_ms, sniff, whole};
 use ngfxe_testkit::synth::phone;
 
@@ -238,10 +239,12 @@ pub(crate) fn series60_image() -> &'static [u8] {
 /// A Series 60 phone whose contacts, log and messages are each in `file`: no more are read than it has bytes.
 fn lists(file: &[u8]) {
     use ngfxe_testkit::synth::{lffs::Drive, wd2};
-    let file = &file[..file.len().min(0x2_0000)];
+    let file = &file[..file.len().min(0x1_0000)];
     let mut d = Drive::new(8);
     d.file_at("System/Data/Contacts.cdb", file);
     d.file_at("System/Data/Logdbu.dat", file);
+    d.file_at("System/Data/Calendar", file);
+    d.file_at("System/Data/Notepad.dat", file);
     d.file_at("System/Mail/Index", file);
     d.file_at("System/Mail/00001001_S/4/00100004", file);
     d.list();
@@ -252,6 +255,12 @@ fn lists(file: &[u8]) {
     }
     if let Ok(k) = m.calls() {
         assert!(k.records.len() <= file.len());
+    }
+    if let Ok((c, _)) = m.calendar() {
+        assert!(c.events.len() + c.todos.len() + c.notes.len() <= file.len());
+        // what is read can be written
+        let made = When::new(2026, 1, 1, 0, 0, 0).expect("a day");
+        assert!(ical::write(&c, made).ends_with("END:VCALENDAR\r\n"));
     }
     if let Ok(k) = m.messages() {
         assert!(k.records.len() <= file.len());

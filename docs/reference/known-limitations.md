@@ -98,7 +98,7 @@ What is missing:
   ask for the time and the date then, so its clock runs from 1 January 2004, and the first message shows only an
   envelope. This comes from the phone's own software.
 - *Phone content* puts files on its memory card alone, with the phone switched off for it. It lists contacts without
-  their pictures and birthdays. Its multimedia messages and calendar are not read.
+  their pictures and birthdays. Its multimedia messages are not read.
 
 Its flash image:
 

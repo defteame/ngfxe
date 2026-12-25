@@ -44,6 +44,11 @@ fn a_store_being_changed_reads_as_before() {
     assert_eq!(*Store::open(&file).unwrap().stream(1).unwrap(), b"one"[..]);
 }
 
+/// A text no row holds, of Latin letters and others.
+fn long() -> String {
+    "a long note, \u{41F}\u{E9}\n".repeat(60)
+}
+
 fn table(rows: usize) -> Table {
     let row = |n: usize| {
         let text = Cell::Text(format!("row {n} \u{41F}\u{2029}"));
@@ -56,7 +61,11 @@ fn table(rows: usize) -> Table {
             },
             Cell::Number(series60::TIME),
             text.clone(),
-            if n.is_multiple_of(2) { Cell::None } else { text },
+            match n {
+                9 => Cell::Text(long()),
+                _ if n.is_multiple_of(2) => Cell::None,
+                _ => text,
+            },
             Cell::Bytes(vec![n as u8; if n == 4 { 5000 } else { 7 }]),
         ]
     };
@@ -91,6 +100,7 @@ fn a_table_has_the_rows_put_in_it() {
         assert_eq!(r.number("Time"), Some(series60::TIME));
         let text = format!("row {n} \u{41F}\u{2029}");
         assert_eq!(r.text("Name"), Some(text.as_str()));
+        let text = if n == 9 { long() } else { text };
         assert_eq!(r.text("Text"), (n % 2 != 0).then_some(text.as_str()));
         assert_eq!(r.bytes("Data").unwrap(), vec![n as u8; if n == 4 { 5000 } else { 7 }]);
         assert_eq!((r.value("Id").is_some(), r.value("None")), (true, None));
@@ -106,6 +116,19 @@ fn a_value_that_does_not_read_is_told_from_none() {
     let rows = Database::open(&file).unwrap().rows("Things").unwrap();
     assert_eq!((rows.rows.len(), rows.lost), (5, 0));
     assert_eq!(rows.rows[4].value("Data"), Some(&Value::Unread));
+}
+
+/// A long text that is not as long as its row says.
+#[test]
+fn a_long_text_cut_short_is_told_from_none() {
+    let mut file = series60::database(&[table(10)]);
+    let long = series60::compressed(&long());
+    let at = file.windows(long.len()).position(|w| w == long).unwrap();
+    // a character that takes the two after it with it
+    file[at] = 0x0E;
+    let rows = Database::open(&file).unwrap().rows("Things").unwrap();
+    assert_eq!((rows.rows.len(), rows.lost), (10, 0));
+    assert_eq!(rows.rows[9].value("Text"), Some(&Value::Unread));
 }
 
 /// A bit is a value too: a small file of many bits gives no more of them than it has bytes, and counts the rows left out.

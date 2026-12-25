@@ -184,10 +184,10 @@ be saved, and a folder or a drive as a whole with its folders. D: is the phone's
 Programs on Z: are saved as they are in the ROM. Some system files hold saved passwords, so do not pass them on. The
 kinds and *Export all content…* have your own files and leave out the system's.
 
-The contacts and the text messages, the phone's own and those on its SIM card, and its lists of missed, received and
-dialled calls are shown whether it runs or not. The messages are those that came, those you sent, your drafts and the
-templates. Of a contact its picture, its birthday and a label you gave a number are left out. Multimedia messages and
-the calendar are not read yet.
+The contacts and the text messages, the phone's own and those on its SIM card, the calendar with the to-do list and the
+notes, and the lists of missed, received and dialled calls are shown whether it runs or not. The messages are those that
+came, those you sent, your drafts and the templates. Of a contact its picture, its birthday and a label you gave a
+number are left out. Multimedia messages are not read yet.
 
 ## Export all content
 
@@ -196,7 +196,7 @@ To export:
 1. Choose *Export all content…*, at the top of *Phone content* or in the phone's menu on Home.
 2. Untick what you do not want. *Include pre-built content* is on at first, whatever the lists show.
 3. Choose *Export* (*Export…* in the desktop app). A running phone's contacts, messages, calendar and calls are read
-   first; the 7610's and the 6600's contacts, text messages and calls come with their files.
+   first; the 7610's and the 6600's come with their files.
 
 A browser downloads one zip. The desktop app makes a new folder where you say, or a zip with *As one zip file*.
 

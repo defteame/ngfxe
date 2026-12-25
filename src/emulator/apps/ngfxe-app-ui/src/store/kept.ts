@@ -6,9 +6,6 @@ import type { FilesView, Personal, PersonalData, PersonalList } from "../core/ty
 import { listName } from "../model/files/listing";
 import type { ListRead, PersonalSlice } from "./state";
 
-/** Those that are read from its files, in the order they are shown. */
-export const IN_FILES: readonly PersonalList[] = ["contacts", "messages", "calls"];
-
 const UNREAD: ListRead = { row: null, found: null, at: null, pace: [] };
 
 /** The lists in `view`, each as a read over the cable stands: none read where the phone's memory was not. */

@@ -649,6 +649,12 @@ export function cardScreens({ start, section }) {
         await d.press("[data-files-back]");
         await sleep(300);
       });
+      await d.state("card-only-calendar", async () => {
+        await list("calendar");
+        await d.shot("card-only-calendar");
+        await d.press("[data-files-back]");
+        await sleep(300);
+      });
       await d.state("card-only-calls", async () => {
         await list("calls");
         await d.shot("card-only-calls");

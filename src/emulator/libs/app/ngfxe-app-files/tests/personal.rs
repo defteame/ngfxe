@@ -103,6 +103,33 @@ fn its_calls_come_too_with_no_word_of_the_sim_card() {
     assert_eq!(contacts(&r).found.unwrap().found.contacts, Some(vec![]));
 }
 
+/// The calendar's entries, the to-do list and the notes are one list, as the phones read over their cable have them.
+#[test]
+fn its_calendar_its_to_do_list_and_its_notes_come_as_one() {
+    use series60::{Is, NEW_YEAR, Planned};
+    let entries = [
+        Planned::new(Is::Meeting([NEW_YEAR, 600, NEW_YEAR, 660]), "Boat"),
+        Planned::new(Is::Todo(NEW_YEAR + 4, 1, None), "Buy bread"),
+        Planned::new(Is::Todo(NEW_YEAR + 4, 9, None), "Of no priority there is"),
+    ];
+    let mut d = Drive::new(8);
+    d.file_at("System/Data/Calendar", &series60::calendar(&[&entries]));
+    d.file_at("System/Data/Notepad.dat", &series60::notes(&["Under the stone"]));
+    d.list();
+    let mut r = Reader::new("k");
+    r.flash(whole(false), wd2::phone(&wd2::core(7), &[], &d.bytes));
+    let lists = r.view().personal;
+    let kept = lists.iter().find(|k| k.row.list == PersonalList::Calendar).unwrap();
+    assert_eq!((kept.row.state, kept.row.total), (PersonalState::Ready, 3));
+    let found = kept.found.as_ref().unwrap();
+    // the SIM card keeps none of it
+    assert_eq!((found.no_sim, found.lost), (None, 1));
+    let c = found.found.calendar.as_ref().unwrap();
+    assert_eq!(c.events[0].text, "Boat");
+    assert_eq!((c.todos.len(), c.todos[0].text.as_str()), (1, "Buy bread"));
+    assert_eq!(c.notes[0].text, "Under the stone");
+}
+
 #[test]
 fn its_texts_come_too_the_newest_first() {
     let mail = |from, words, seconds| series60::Mail {

@@ -61,7 +61,7 @@ use core::ops::Range;
 
 use ngfxe_fmt_pm::{GeometryError, Scan, scan};
 use ngfxe_fmt_ppm::Ppm;
-use ngfxe_media::personal::{Call, Contact, TextMessage};
+use ngfxe_media::personal::{Calendar, Call, Contact, TextMessage};
 
 pub use card::Card;
 pub use entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, PhoneTime, Store};
@@ -357,6 +357,15 @@ impl<'a> Media<'a> {
     /// [`Refusal::NoList`] of another phone's image, and where the list does not read.
     pub fn contacts(&self) -> Result<Kept<Contact>, Refusal> {
         let kept = self.series60.as_ref().and_then(Series60::contacts);
+        kept.ok_or(Refusal::NoList)
+    }
+
+    /// A Series 60 phone's calendar, its to-do list and its notes, and how many more of them could not be read.
+    ///
+    /// # Errors
+    /// As [`Media::contacts`].
+    pub fn calendar(&self) -> Result<(Calendar, u32), Refusal> {
+        let kept = self.series60.as_ref().and_then(Series60::calendar);
         kept.ok_or(Refusal::NoList)
     }
 

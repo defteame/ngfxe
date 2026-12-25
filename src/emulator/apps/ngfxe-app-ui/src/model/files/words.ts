@@ -387,21 +387,31 @@ export function phoneDate(time: string | null, day = false): string {
   return day ? date : `${date} ${m[4] ?? ""}:${m[5] ?? ""}`;
 }
 
+/** Whether a calendar entry is a day of every year by what it is, which need not be said. */
+const everyYear = (e: Pick<CalendarEvent, "kind">) => e.kind === "birthday" || e.kind === "anniversary";
+
 /** When a calendar entry is: its beginning and its end, its day alone where it is for whole days. */
 export function eventWhen(e: Pick<CalendarEvent, "kind" | "start" | "end">): string {
-  const days = e.kind === "birthday" || e.kind === "memo";
+  const yearly = everyYear(e);
+  const days = yearly || e.kind === "memo";
   const start = phoneDate(e.start, days);
   const end = phoneDate(e.end, days);
-  if (end === "" || end === start || e.kind === "birthday") return start;
+  if (end === "" || end === start || yearly) return start;
   // the same day is said once
   const same = e.start?.slice(0, 10) === e.end?.slice(0, 10);
   return `${start} – ${same && e.end !== null ? e.end.slice(11, 16) : end}`;
 }
 
-/** How often an entry comes again; null for once. */
-export function repeatWords(e: Pick<CalendarEvent, "kind" | "repeat">): string | null {
-  const { repeat } = e;
-  if (repeat === null || e.kind === "birthday") return null;
+/** How often an entry comes again, until when and which days it leaves out; null for once. */
+export function repeatWords(e: Pick<CalendarEvent, "kind" | "repeat" | "until" | "without">): string | null {
+  const { repeat, until, without } = e;
+  if (repeat === null || (everyYear(e) && until === null && without.length === 0)) return null;
+  const last = until === null ? "" : ` until ${phoneDate(until, true)}`;
+  const not = without.length === 0 ? "" : `, not on ${without.map((day) => phoneDate(day, true)).join(", ")}`;
+  return `${oftenWords(repeat)}${last}${not}`;
+}
+
+function oftenWords(repeat: NonNullable<CalendarEvent["repeat"]>): string {
   if (repeat === "monthly") return "Every month";
   if (repeat === "yearly") return "Every year";
   const h = repeat.hours;
@@ -411,9 +421,17 @@ export function repeatWords(e: Pick<CalendarEvent, "kind" | "repeat">): string |
   return h % 24 === 0 ? `Every ${h / 24} days` : `Every ${h} hours`;
 }
 
-/** An alarm's words; null without one. */
-export function alarmWords(minutes: number | null): string | null {
+/** An alarm's words; null without one. `byDay`: it is said by the hour it is at, as one that comes after a whole day began
+ *  has to be. */
+export function alarmWords(minutes: number | null, byDay = false): string | null {
   if (minutes === null) return null;
+  if (byDay || minutes < 0) {
+    const days = Math.max(0, Math.ceil(minutes / 1440));
+    const at = days * 1440 - minutes;
+    const two = (n: number) => String(n).padStart(2, "0");
+    const before = days === 0 ? "" : days === 1 ? " the day before" : `, ${days} days before`;
+    return `Alarm at ${two(Math.floor(at / 60))}:${two(at % 60)}${before}`;
+  }
   if (minutes === 0) return "Alarm";
   if (minutes % 1440 === 0) return `Alarm ${minutes / 1440} ${minutes === 1440 ? "day" : "days"} before`;
   return minutes % 60 === 0 ? `Alarm ${minutes / 60} h before` : `Alarm ${minutes} min before`;

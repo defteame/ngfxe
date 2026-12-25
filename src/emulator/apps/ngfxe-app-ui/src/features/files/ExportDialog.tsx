@@ -32,7 +32,7 @@ import { listingWords, NOT_INCLUDED, OTHERS, START_TO_INCLUDE } from "../../mode
 import { sentence } from "../../shared/lib/text";
 import { addsByCard, hostCan } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
-import { IN_FILES, keptLists } from "../../store/kept";
+import { keptLists } from "../../store/kept";
 import { cardOf } from "../../store/phones";
 import { ExportReading } from "./ExportReading";
 import { PrebuiltSwitch } from "./PrebuiltSwitch";
@@ -159,15 +159,14 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
   const kept = byCard ? keptLists(view) : null;
   const inFiles = (l: PersonalList) => heldOf(l, kept?.[l].found?.found ?? null);
   const can = (l: PersonalList) => reads || (inFiles(l) ?? 0) > 0;
-  const has = byCard ? IN_FILES : LISTS;
-  const lists = has.filter((l) => can(l) && !out.has(`list ${l}`));
+  const lists = LISTS.filter((l) => can(l) && !out.has(`list ${l}`));
   const files = taken.reduce((n, r) => n + r.files, 0);
   const bytes = taken.reduce((n, r) => n + r.bytes, 0);
   const nothing = files === 0 && lists.length === 0;
   const others = lists.length > 0 || taken.some((r) => r.group === "messages");
   const why = !ready
     ? null
-    : rows.length === 0 && !has.some(can)
+    : rows.length === 0 && !LISTS.some(can)
       ? "There is nothing to export yet."
       : nothing
         ? "Tick something to export."
@@ -257,7 +256,7 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                   onChange={setOut}
                 />
               ))}
-              {has.map((l) => (
+              {LISTS.map((l) => (
                 <Kind
                   key={l}
                   id={`list ${l}`}
@@ -270,7 +269,7 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
               ))}
               {reads || byCard ? null : <p className="text-note text-muted-foreground">{START_TO_INCLUDE}</p>}
             </div>
-            {rows.length === 0 && !has.some(can) ? null : (
+            {rows.length === 0 && !LISTS.some(can) ? null : (
               <div className="flex flex-col gap-1 border-t pt-3">
                 {!known || reads || view.files.some(isPrebuilt) ? (
                   <PrebuiltSwitch known={known} on={prebuilt} onChange={setPrebuilt} />

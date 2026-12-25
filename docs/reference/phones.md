@@ -566,7 +566,7 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 | FM radio | not on this phone | |
 | Infrared | not on this phone | |
 | The cable (FBUS) and PC tools | partial | FBUS is on the board's test pads alone: the phone's broadcast at its start received, its start-up reason read and its power-off answered. PC tools are untested |
-| Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, outside the gate. Its contacts and text messages, the SIM card's too, and its lists of calls are read. Its multimedia messages and calendar are not ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
+| Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, outside the gate. Its contacts and text messages, the SIM card's too, its calendar, to-do list and notes, and its lists of calls are read. Its multimedia messages are not ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
 | SIM | works | the built-in test SIM: the phone registers on the built-in network with it. It also starts with no SIM card |
 | Battery and charger | untested | a charger gives it another phone's readings |
 | Accessories | untested | a headset gives it another phone's readings |
@@ -605,7 +605,7 @@ The 6600 is still being brought up. The apps offer it marked *Early* only where 
 | FM radio | not on this phone | |
 | Infrared | untested | its transceiver has no model |
 | The cable (FBUS) and PC tools | partial | the phone's start-up reason read and its power-off answered. PC tools are untested |
-| Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, outside the gate. Its contacts and text messages, the SIM card's too, and its lists of calls are read. Its multimedia messages and calendar are not ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
+| Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, outside the gate. Its contacts and text messages, the SIM card's too, its calendar, to-do list and notes, and its lists of calls are read. Its multimedia messages are not ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
 | SIM | works | the built-in test SIM: the phone registers on the built-in network with it |
 | Battery and charger | untested | outside the gate, it charges, by another phone's readings |
 | Accessories | untested | outside the gate, the headset's button answers and ends a call, by another phone's readings |

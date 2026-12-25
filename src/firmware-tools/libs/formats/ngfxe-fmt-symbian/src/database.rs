@@ -269,13 +269,21 @@ impl<'a> Database<'a> {
             // the number's highest bits come first
             let number = number.wrapping_shr(4) | number.wrapping_shl(24) & 0x0F00_0000;
             let len = v.length()?;
-            let there = left.checked_sub(len).and_then(|rest| {
-                *left = rest;
-                self.store.stream(number).filter(|b| b.len() == len)
-            });
-            return Some(match there {
-                Some(bytes) if kind == Kind::LongBinary => Value::Bytes(bytes.into_owned()),
-                // how a long text lies in its stream has not been seen
+            let Some(bytes) = self.store.stream(number) else {
+                return Some(Value::Unread);
+            };
+            let Some(rest) = left.checked_sub(bytes.len()) else {
+                return Some(Value::Unread);
+            };
+            *left = rest;
+            return Some(match kind {
+                Kind::LongBinary if bytes.len() == len => Value::Bytes(bytes.into_owned()),
+                // compressed as a short one is; the length is that of its two-byte characters [C:run: notes of 420 letters
+                // of a 7610 and a 6600]
+                Kind::Long16 if len.is_multiple_of(2) => crate::scsu::expand(&bytes, Some(len.wrapping_shr(1)))
+                    .filter(|(_, taken)| *taken == bytes.len())
+                    .map_or(Value::Unread, |(text, _)| Value::Text(text)),
+                // an eight-bit one has not been seen
                 _ => Value::Unread,
             });
         }

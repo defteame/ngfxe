@@ -4,6 +4,7 @@
 import {
   BellIcon,
   CakeIcon,
+  GiftIcon,
   PhoneIcon,
   SquareCheckIcon,
   SquareIcon,
@@ -26,6 +27,7 @@ const KIND: Record<CalendarEvent["kind"], { icon: LucideIcon; name: string }> = 
   meeting: { icon: UsersIcon, name: "Meeting" },
   call: { icon: PhoneIcon, name: "Call" },
   birthday: { icon: CakeIcon, name: "Birthday" },
+  anniversary: { icon: GiftIcon, name: "Anniversary" },
   memo: { icon: StickyNoteIcon, name: "Memo" },
   reminder: { icon: BellIcon, name: "Reminder" },
 };
@@ -93,7 +95,7 @@ export function CalendarView({ calendar }: { calendar: Calendar }) {
                 e.detail,
                 e.born === null ? null : `Born ${e.born}`,
                 repeatWords(e),
-                alarmWords(e.alarm),
+                alarmWords(e.alarm, e.kind === "anniversary"),
               ]}
             />
           ))}

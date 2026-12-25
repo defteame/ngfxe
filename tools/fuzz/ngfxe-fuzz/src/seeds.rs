@@ -690,7 +690,30 @@ pub fn symbian() -> Vec<Vec<u8>> {
         symbian::rofs(0, &files, &[]),
         few_contacts(),
         few_calls(),
+        ngfxe_testkit::synth::series60::notes(&["The key", &"A long note. ".repeat(30)]),
     ]
+}
+
+/// A Series 60 phone's calendar: a meeting that comes again, a memo and a to-do.
+fn a_calendar() -> Vec<u8> {
+    use ngfxe_testkit::synth::series60::{Again, Is, NEW_YEAR, Planned, calendar};
+    let weekly = Again {
+        by: 2,
+        days: [NEW_YEAR, NEW_YEAR + 60],
+        every: 1,
+        ever: false,
+        on: 8,
+        without: &[NEW_YEAR + 7],
+    };
+    let rowing = Planned {
+        again: Some(weekly),
+        alarm: Some(15),
+        place: "The pier",
+        ..Planned::new(Is::Meeting([NEW_YEAR, 480, NEW_YEAR, 540]), "Rowing")
+    };
+    let memo = Planned::new(Is::Memo([NEW_YEAR, NEW_YEAR + 2]), "Away");
+    let todo = Planned::new(Is::Todo(NEW_YEAR + 4, 1, None), "Bread");
+    calendar(&[&[rowing], &[memo, todo]])
 }
 
 /// Three calls as a Series 60 phone keeps them.
@@ -1136,6 +1159,8 @@ pub fn phone_media() -> Vec<Vec<u8>> {
         of(2, &rom_edit("Libs", 7, 0x60)),
         of(3, &few_contacts()),
         of(3, &few_calls()),
+        of(3, &a_calendar()),
+        of(3, &ngfxe_testkit::synth::series60::notes(&["The key", "Two lines"])),
         of(3, &a_text()[0].1),
         of(3, &a_text()[1].1),
     ]

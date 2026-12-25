@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A Series 60 phone's calendar with its to-do list ([`calendar`]), and its notes ([`notes`]).
+
+use super::{Cell, LONG_TEXT, TIME, Table, WHEN, WORD, compressed, count, database, store, text};
+
+/// The first day of 2004, a Thursday, as the calendar numbers it.
+pub const NEW_YEAR: u16 = 8766;
+
+/// What an entry is, by its days and minutes.
+#[derive(Clone, Copy, Debug)]
+pub enum Is {
+    /// A meeting: the day and the minute it begins at, and those it ends at.
+    Meeting([u16; 4]),
+    /// A memo: its first day and its last.
+    Memo([u16; 2]),
+    /// An anniversary, on this day.
+    Anniversary(u16),
+    /// A to-do: the day it is due, its priority from 1, the highest, to 3, and the day it was done.
+    Todo(u16, u16, Option<u16>),
+}
+
+/// How an entry comes again.
+#[derive(Clone, Copy, Debug)]
+pub struct Again<'a> {
+    /// 1 by days, 2 by weeks, 3 by months, 5 by years.
+    pub by: u8,
+    /// Its first day and its last.
+    pub days: [u16; 2],
+    /// Each so many of them.
+    pub every: u16,
+    /// It has no last day.
+    pub ever: bool,
+    /// The days of the week, Monday the lowest bit, or of the month, its first.
+    pub on: u32,
+    /// The days taken out.
+    pub without: &'a [u16],
+}
+
+/// An entry of a calendar.
+#[derive(Clone, Copy, Debug)]
+pub struct Planned<'a> {
+    /// What it is.
+    pub is: Is,
+    /// Its words.
+    pub text: &'a str,
+    /// Its place.
+    pub place: &'a str,
+    /// How it comes again.
+    pub again: Option<Again<'a>>,
+    /// How many minutes before it the phone calls.
+    pub alarm: Option<i32>,
+}
+
+impl<'a> Planned<'a> {
+    /// `is` with these words, once, with no place and no alarm.
+    #[must_use]
+    pub const fn new(is: Is, text: &'a str) -> Planned<'a> {
+        Planned {
+            is,
+            text,
+            place: "",
+            again: None,
+            alarm: None,
+        }
+    }
+}
+
+/// `text` as an entry keeps it, and whether it does: one of more than 128 characters has a stream of its own.
+fn said(text: &str) -> (Vec<u8>, bool) {
+    let units = text.encode_utf16().count();
+    let said = format!("{text}\u{2029}");
+    ([count(units + 1), compressed(&said)].concat(), units <= 128)
+}
+
+/// The stream of a `text` that is not in its entry.
+fn apart(text: &str) -> Vec<u8> {
+    let store = [
+        4,
+        0x1000_3A1E,
+        0x1000_0063,
+        0,
+        0x1000_3A1F,
+        0,
+        0x1000_0066,
+        0,
+        0x1000_3A25_u32,
+    ];
+    let mut b: Vec<u8> = store.iter().flat_map(|w| w.to_le_bytes()).collect();
+    b.extend(said(text).0);
+    b
+}
+
+/// The bytes of `p`, which is at `place`, and the `kept`th entry the phone kept; `apart` is the stream of a long text.
+fn planned(p: &Planned<'_>, place: u32, kept: u32, apart: u32) -> Vec<u8> {
+    let words = |w: &[u16]| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
+    let (kind, more, done) = match p.is {
+        Is::Meeting(_) => (0, 0x5008, false),
+        Is::Todo(_, _, done) => (1, 0x5208, done.is_some()),
+        Is::Memo(_) => (2, 0x5208, false),
+        Is::Anniversary(_) => (3, 0x5208, false),
+    };
+    let (bytes, within) = said(p.text);
+    let has = more & !(u16::from(!within) << 3)
+        | u16::from(done)
+        | u16::from(p.again.is_some()) << 1
+        | u16::from(p.alarm.is_some()) << 4;
+    let mut b = vec![kind];
+    b.extend(place.to_le_bytes());
+    b.extend(has.to_le_bytes());
+    b.extend(kept.to_le_bytes());
+    b.extend([1, 0, 0]);
+    b.extend(words(&[NEW_YEAR, 547]));
+    if let Some(a) = p.again {
+        b.push(a.by);
+        b.extend(words(&[a.days[0], a.days[1], a.every]));
+        b.extend([0, u8::from(a.ever)]);
+        match a.by {
+            2 => b.extend([a.on as u8, 1]),
+            3 => b.extend(a.on.to_le_bytes()),
+            _ => {}
+        }
+        b.push(u8::from(!a.without.is_empty()));
+        if !a.without.is_empty() {
+            b.extend(count(a.without.len()));
+            b.extend(words(a.without));
+        }
+    }
+    if let Some(before) = p.alarm {
+        let whole = u16::from(kind != 0);
+        b.extend(text("CalenAlarmSound"));
+        b.extend(words(&[(before + 1440) as u16 - whole, whole]));
+    }
+    if within {
+        b.extend([8, 0, 0]);
+        b.extend(bytes);
+    } else {
+        b.push(0);
+        b.extend(apart.to_le_bytes());
+    }
+    match p.is {
+        Is::Meeting(at) => b.extend(words(&at)),
+        Is::Memo([first, last]) => b.extend(words(&[first, last, 0])),
+        Is::Anniversary(day) => b.extend(words(&[day, day, 0, 2004, 0x0101])),
+        Is::Todo(due, priority, done) => {
+            b.extend([11, 0, 0, 0]);
+            b.extend(words(&[due]));
+            b.extend(done.iter().flat_map(|d| d.to_le_bytes()));
+            b.extend([0; 5]);
+            b.extend(words(&[priority]));
+        }
+    }
+    b
+}
+
+/// A calendar whose entries are these, the ones in a stream together.
+#[must_use]
+pub fn calendar(streams: &[&[Planned<'_>]]) -> Vec<u8> {
+    const FIRST: u32 = 15;
+    let numbers = |w: &[u32]| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
+    let list = |of: &[u32]| [count(of.len()), numbers(of)].concat();
+    let with: Vec<u32> = (FIRST..).take(streams.len()).collect();
+    let mut all = vec![
+        list(&[11]),
+        list(&[]),
+        list(&with),
+        vec![0; 8],
+        numbers(&[1]),
+        vec![0],
+        vec![0; 9],
+        vec![0; 12],
+        vec![0; 8],
+        [vec![1, 1, 0xD0, 0], numbers(&[1, 2, 3, 4, 5, 6, 7, 8, 9])].concat(),
+        text("To-do list"),
+        text("Calendar"),
+        [count(3), numbers(&[0x1000_00F1, 10, 0x1000_3A34, 12, 0x101F_A9E1, 14])].concat(),
+        vec![0; 2],
+    ];
+    // the first entry a phone keeps has the number 2
+    let mut kept = 2..;
+    let mut long = Vec::new();
+    for (entries, of) in streams.iter().zip(FIRST..) {
+        let again = entries.iter().any(|p| p.again.is_some());
+        let mut b = vec![if again { 1 } else { 2 }, entries.len() as u8];
+        for ((p, n), kept) in entries.iter().zip(0u32..).zip(&mut kept) {
+            let next = FIRST + (streams.len() + long.len()) as u32;
+            b.extend(planned(p, n << 28 | of, kept, next));
+            if !said(p.text).1 {
+                long.push(apart(p.text));
+            }
+        }
+        for p in *entries {
+            let place: Vec<u16> = p.place.encode_utf16().collect();
+            b.extend(numbers(&[0x1100_00F2, 0, place.len() as u32]));
+            b.extend(place.iter().flat_map(|c| c.to_le_bytes()));
+            b.extend([0; 4]);
+            b.extend(NEW_YEAR.to_le_bytes());
+            b.push(0x15);
+            b.extend([0; 16]);
+        }
+        all.push(b);
+    }
+    all.extend(long);
+    store(&all, 13, 2)
+}
+
+/// The database of the notes `notes`, the first one's number 0.
+#[must_use]
+pub fn notes(notes: &[&str]) -> Vec<u8> {
+    let row = |(note, id): (&&str, i64)| vec![Cell::Number(id), Cell::Number(TIME), Cell::Text((*note).to_owned())];
+    database(&[Table {
+        name: "Table1",
+        columns: vec![("key", WORD, true), ("time", WHEN, true), ("memo", LONG_TEXT, true)],
+        rows: notes.iter().zip(0..).map(row).collect(),
+    }])
+}

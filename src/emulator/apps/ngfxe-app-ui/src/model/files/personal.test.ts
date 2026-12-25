@@ -189,7 +189,17 @@ it("a message's parts are files without its layout, which is there only where it
 it("lists stand in order, what has no time or name last", () => {
   const b = { ...contact("Bea"), location: 2 };
   expect(contactsInOrder([contact("", "2"), b, contact("anna")]).map((c) => c.name)).toEqual(["anna", "Bea", ""]);
-  const event = { kind: "memo", detail: "", end: null, alarm: null, repeat: null, times: 0, born: null } as const;
+  const event = {
+    kind: "memo" as const,
+    detail: "",
+    end: null,
+    alarm: null,
+    repeat: null,
+    times: 0,
+    until: null,
+    without: [],
+    born: null,
+  };
   const events = [
     { ...event, location: 1, text: "none", start: null },
     { ...event, location: 2, text: "late", start: "2004-12-09T10:00:00" },

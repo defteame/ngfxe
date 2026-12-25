@@ -21,9 +21,10 @@ use core::ops::Range;
 use ngfxe_fmt_lffs::{Drive, Node, find};
 use ngfxe_fmt_symbian::rom::{Kernel, RomHeader};
 use ngfxe_fw_mcu::wd2::{self, CORE_ENTRY};
-use ngfxe_media::personal::{Call, Contact, TextMessage};
+use ngfxe_media::personal::{Calendar, Call, Contact, TextMessage};
 use ngfxe_media::{Hint, Whole, sniff, whole};
 
+mod calendar;
 mod calls;
 mod clock;
 mod contacts;
@@ -34,6 +35,7 @@ mod nodes;
 pub use kept::Kept;
 pub use nodes::{DriveNode, Rom};
 
+use self::calendar::Planned;
 use self::clock::Clock;
 use crate::entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, Store};
 use crate::{Piece, Refusal};
@@ -127,6 +129,23 @@ impl<'a> Series60<'a> {
 
     pub(crate) fn contacts(&self) -> Option<Kept<Contact>> {
         self.kept(&["System", "Data", "Contacts.cdb"], contacts::read)
+    }
+
+    /// The calendar, the to-do list and the notes, and how many more of them could not be read.
+    pub(crate) fn calendar(&self) -> Option<(Calendar, u32)> {
+        let planned = self.kept(&["System", "Data", "Calendar"], calendar::read)?;
+        let notes = self.kept(&["System", "Data", "Notepad.dat"], calendar::notes)?;
+        let mut all = Calendar {
+            notes: notes.records,
+            ..Calendar::default()
+        };
+        for p in planned.records {
+            match p {
+                Planned::Event(e) => all.events.push(e),
+                Planned::Todo(t) => all.todos.push(t),
+            }
+        }
+        Some((all, planned.lost.saturating_add(notes.lost)))
     }
 
     pub(crate) fn calls(&self) -> Option<Kept<Call>> {

@@ -46,7 +46,9 @@ pub const TODO_LIST: u8 = 0x15;
 pub const TODO_READ: u8 = 0x03;
 
 /// The last second of a birthday, from which its alarm is counted back: 23:59:58.
-const BIRTHDAY_END: u32 = 86_398;
+const BIRTHDAY_END: i32 = 86_398;
+/// What a birthday without an alarm has for it.
+const NO_ALARM: i32 = 0xFFFF;
 
 /// What a list's answer holds.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -104,8 +106,11 @@ pub fn event(p: &[u8]) -> Option<Event> {
     Some(match kind {
         EventKind::Birthday => Event {
             start: at(0, 0),
-            // an alarm in the day itself comes after the entry's beginning: the record has no place for it
-            alarm: be_u32(p, 14)?.checked_sub(BIRTHDAY_END).map(|s| s / 60),
+            // one in the day itself comes after the entry's beginning
+            alarm: i32::try_from(be_u32(p, 14)?)
+                .ok()
+                .filter(|s| *s != NO_ALARM)
+                .map(|s| (s - BIRTHDAY_END) / 60),
             repeat: Some(Repeat::Yearly),
             born: be_u16(p, 18).filter(|y| (1..=9999).contains(y)),
             text: characters(p, 22, *p.get(21)?)?,
@@ -121,7 +126,7 @@ pub fn event(p: &[u8]) -> Option<Event> {
             let (first, second) = (*p.get(18)?, *p.get(19)?);
             Event {
                 start: at(*p.get(12)?, *p.get(13)?),
-                alarm: be_u16(p, 14).filter(|a| *a != u16::MAX).map(u32::from),
+                alarm: be_u16(p, 14).filter(|a| *a != u16::MAX).map(i32::from),
                 repeat: repeat(be_u16(p, 16)?),
                 text: characters(p, 20, first)?,
                 detail: characters(p, 20 + usize::from(first) * 2, second)?,
@@ -296,7 +301,7 @@ mod tests {
     }
 
     #[test]
-    fn a_birthday_keeps_its_year_and_an_alarm_before_the_day() {
+    fn a_birthday_keeps_its_year_and_its_alarm() {
         let eva = |alarm: &str| {
             event(&hex(&alloc::format!(
                 "01 43 00 1a 00 04 04 00 07 c4 03 02 55 55 {alarm} 07 b7 00 03 00 45 00 76 00 61"
@@ -315,7 +320,10 @@ mod tests {
             "a day before"
         );
         // at 09:00 on the day, and none
-        assert_eq!((eva("00 00 d2 ee").alarm, eva("00 00 ff ff").alarm), (None, None));
+        assert_eq!(
+            (eva("00 00 d2 ee").alarm, eva("00 00 ff ff").alarm),
+            (Some(-9 * 60), None)
+        );
     }
 
     #[test]

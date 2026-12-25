@@ -2,8 +2,14 @@
 
 //! The files a Series 60 phone keeps a person's data in, written as the phone writes them: a permanent file store
 //! ([`store`]), a database in one ([`database`]), and in those a phone's contacts ([`contacts`]), its calls
-//! ([`calls`]) and its messages ([`mail`]); and the file of its clock ([`locale`]). `ngfxe-fmt-symbian`'s `store` and `database` have the layout. Validated by: the 7610's and the 6600's files,
-//! whose tables, columns and fields these follow; indexes and the head's sum are left out. The names and numbers are made up.
+//! ([`calls`]), its messages ([`mail`]), its calendar ([`calendar`]) and its notes ([`notes`]); and the file of its clock
+//! ([`locale`]). `ngfxe-fmt-symbian`'s `store` and `database` have the layout. Validated by: the 7610's and the 6600's
+//! files, whose tables, columns and fields these follow; indexes and the head's sum are left out. The names and numbers
+//! are made up.
+
+mod calendar;
+
+pub use calendar::{Again, Is, NEW_YEAR, Planned, calendar, notes};
 
 /// A permanent file store's first word.
 const PERMANENT: u32 = 0x1000_0050;
@@ -158,9 +164,9 @@ pub enum Cell {
     None,
     /// A number or a time.
     Number(i64),
-    /// A text.
+    /// A text; a long one in a stream of its own where a row does not hold it.
     Text(String),
-    /// Bytes in the row, and in a stream of their own where a row does not hold them.
+    /// Bytes, the same.
     Bytes(Vec<u8>),
 }
 
@@ -205,12 +211,19 @@ fn row(columns: &[(&'static str, u8, bool)], cells: &[Cell], streams: &mut Vec<V
                 out.extend(&n.to_le_bytes()[..len]);
             }
             Cell::Text(t) => {
+                let short = compressed(t);
+                let far = *kind == LONG_TEXT && short.len() >= 0x100;
                 if *kind == LONG_TEXT {
-                    put(&mut out, true);
+                    put(&mut out, !far);
                 }
-                let t = compressed(t);
-                out.extend(length(t.len()));
-                out.extend(t);
+                if far {
+                    streams.push(short);
+                    out.extend(length(streams.len() << 4));
+                    out.extend(length(t.encode_utf16().count() * 2));
+                } else {
+                    out.extend(length(short.len()));
+                    out.extend(short);
+                }
             }
             Cell::Bytes(b) if b.len() < 0x100 => {
                 put(&mut out, true);

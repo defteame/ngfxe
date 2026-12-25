@@ -151,6 +151,8 @@ const event = (location: number, e: Partial<CalendarEvent>): CalendarEvent => ({
   alarm: null,
   repeat: null,
   times: 0,
+  until: null,
+  without: [],
   born: null,
   ...e,
 });
@@ -176,6 +178,33 @@ const CALENDAR: NonNullable<Personal["calendar"]> = {
     { location: 8, text: "Find the tent", due: null, priority: "low", done: false, alarm: null },
   ],
   notes: [{ location: 9, text: "The key is under the third stone from the door.\nAsk Mikko about the dog." }],
+};
+
+/** What a phone that keeps it in its files has there: a day of every year with an alarm at an hour of it, and one that comes
+ *  again until a day, another left out. */
+const KEPT_CALENDAR: typeof CALENDAR = {
+  ...CALENDAR,
+  events: [
+    ...CALENDAR.events.filter((e) => e.kind === "meeting" || e.kind === "memo"),
+    event(10, {
+      kind: "anniversary",
+      text: "Moved to Seaside",
+      start: "2002-12-11T00:00:00",
+      repeat: "yearly",
+      alarm: -480,
+    }),
+    event(11, {
+      kind: "meeting",
+      text: "Rowing",
+      detail: "The boathouse",
+      start: "2004-12-07T18:00:00",
+      end: "2004-12-07T19:30:00",
+      repeat: { hours: 168 },
+      until: "2005-03-29T00:00:00",
+      without: ["2004-12-28T18:00:00"],
+      alarm: 60,
+    }),
+  ],
 };
 
 const call = (list: Call["list"], location: number, number: string, time: string | null, name = ""): Call => ({
@@ -225,8 +254,9 @@ export function keptPersonal(state?: PersonalDemo): PersonalKept[] {
   const contacts = CONTACTS.filter(held);
   const messages = MESSAGES.filter(held);
   const calls = state === "empty" ? [] : CALLS;
+  const calendar = state === "empty" ? EMPTY.calendar : KEPT_CALENDAR;
   if (state === "failed")
-    return (["contacts", "messages", "calls"] as const).map((list) => ({
+    return (["contacts", "messages", "calendar", "calls"] as const).map((list) => ({
       row: { ...row(list, 0), state: "failed", why: "This list can't be read from the phone's memory." },
     }));
   return [
@@ -237,6 +267,10 @@ export function keptPersonal(state?: PersonalDemo): PersonalKept[] {
     {
       row: row("messages", messages.length),
       found: { list: "messages", found: { ...NONE, messages }, ...out, lost: 0 },
+    },
+    {
+      row: row("calendar", countOf("calendar", { ...NONE, calendar })),
+      found: { list: "calendar", found: { ...NONE, calendar }, lost: 0 },
     },
     { row: row("calls", calls.length), found: { list: "calls", found: { ...NONE, calls }, lost: 0 } },
   ];

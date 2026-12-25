@@ -465,7 +465,8 @@ start: When | null,
  */
 end: When | null,
 /**
- * How many minutes before it the phone calls; none without an alarm.
+ * How many minutes before it the phone calls, fewer than none for after it began, as at eight in the morning of a whole
+ * day; none without an alarm.
  */
 alarm: number | null,
 /**
@@ -473,9 +474,17 @@ alarm: number | null,
  */
 repeat: CalendarRepeat | null,
 /**
- * How many times it comes again; 0 without an end.
+ * How many times it comes again; 0 without an end, or where the phone says it by a day.
  */
 times: number,
+/**
+ * The last day it may come again.
+ */
+until: When | null,
+/**
+ * The days it would come and was taken from, each at its beginning.
+ */
+without: Array<When>,
 /**
  * The year of birth.
  */
@@ -484,7 +493,7 @@ born: number | null, };
 /**
  * What a calendar entry is.
  */
-export type CalendarEventKind = "meeting" | "call" | "birthday" | "memo" | "reminder";
+export type CalendarEventKind = "meeting" | "call" | "birthday" | "anniversary" | "memo" | "reminder";
 
 /**
  * A note.

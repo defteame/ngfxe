@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A Series 60 phone's calendar, with the to-do list (`System/Data/Calendar`), and its notes (`System/Data/Notepad.dat`)
+//! \[C:run: the 7610's and the 6600's\].
+//!
+//! The calendar is a permanent store with several entries to a stream. An entry says what it is, how it comes again, its
+//! alarm, its words and its days, and after the last of a stream's is the place of each. Days are counted from 1 January
+//! 1980 and hours in minutes, both on the phone's own clock: they are what it shows, whatever its zone.
+
+use alloc::collections::BTreeSet;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_fmt_symbian::database::{Database, Row};
+use ngfxe_fmt_symbian::store::{Store, Values};
+use ngfxe_media::personal::{Event, EventKind, Note, Priority, Repeat, Todo, When};
+
+use super::clock::Clock;
+use super::kept::{Kept, plain};
+
+/// What the store's first stream names the calendar by.
+const CALENDAR: u32 = 0x1000_00F1;
+/// The word before an entry's place.
+const PLACE: u32 = 0x1100_00F2;
+/// Of an entry's attributes: a to-do that is done, an entry that comes again, its words are in it, one with an alarm.
+const DONE: u16 = 0x01;
+const AGAIN: u16 = 0x02;
+const WITHIN: u16 = 0x08;
+const ALARM: u16 = 0x10;
+/// What a stream of an entry's words begins with: a store of its own whose one text has no looks.
+const WORDS: [u32; 9] = [
+    4,
+    0x1000_3A1E,
+    0x1000_0063,
+    0,
+    0x1000_3A1F,
+    0,
+    0x1000_0066,
+    0,
+    0x1000_3A25,
+];
+/// Minutes from the year 0 to 1 January 1980, a Tuesday, and in a day.
+const SINCE: i64 = 1_041_396_480;
+const DAY: u16 = 1440;
+/// The last year of the phone's calendar.
+const LAST: u16 = 2100;
+
+/// An entry of the calendar's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Planned {
+    Event(Event),
+    Todo(Todo),
+}
+
+/// The `minute` of the day numbered `day`.
+fn at(day: u16, minute: u16) -> Option<When> {
+    let minutes = SINCE
+        .checked_add(i64::from(day).checked_mul(i64::from(DAY))?)?
+        .checked_add(i64::from(Some(minute).filter(|m| *m < DAY)?))?;
+    Clock::AS_KEPT
+        .when(minutes.checked_mul(60_000_000)?)
+        .filter(|w| w.year <= LAST)
+}
+
+/// How an entry comes again.
+struct Again {
+    /// `None` where it is not in one of the ways the phone's own list of them has.
+    every: Option<Repeat>,
+    /// The last day; `None` for one that comes for ever.
+    until: Option<u16>,
+    /// The days taken out.
+    without: Vec<u16>,
+}
+
+/// How the entry `v` is in comes again; `None` where the rest of it can't be found.
+fn again(v: &mut Values<'_>) -> Option<Again> {
+    let (kind, first, last, every) = (v.u8()?, v.u16()?, v.u16()?, v.u16()?);
+    v.u8()?;
+    let ever = v.u8()? == 1;
+    let hours = |each: u16| every.checked_mul(each).filter(|h| *h > 0).map(Repeat::Hours);
+    let once = every == 1;
+    let every = match kind {
+        1 => hours(24),
+        2 => {
+            // the days of the week, Monday the lowest bit, and the one a week begins with
+            let days = u32::from(v.u8()?);
+            v.u8()?;
+            let first = u32::from(first).wrapping_add(1).wrapping_rem(7);
+            hours(168).filter(|_| days.checked_shr(first) == Some(1) && days.is_power_of_two())
+        }
+        3 => {
+            // the days of the month, its first the lowest bit
+            let days = v.u32()?;
+            let day = at(first, 0).map(|w| u32::from(w.day));
+            let own = days.is_power_of_two() && days.trailing_zeros().checked_add(1) == day;
+            (once && own).then_some(Repeat::Monthly)
+        }
+        5 => once.then_some(Repeat::Yearly),
+        _ => return None,
+    };
+    let mut without = Vec::new();
+    match v.u8()? {
+        0 => {}
+        1 => {
+            for _ in 0..v.count()? {
+                without.push(v.u16()?);
+            }
+        }
+        _ => return None,
+    }
+    Some(Again {
+        every,
+        until: (!ever).then_some(last),
+        without,
+    })
+}
+
+/// The words `v` is at, their number first.
+fn words(v: &mut Values<'_>) -> Option<String> {
+    let units = usize::try_from(v.count()?).ok()?;
+    Some(plain(v.compressed(units)?.trim_end_matches('\u{2029}')))
+}
+
+/// The words of an entry with more than 128 characters, in this stream of `store`.
+fn apart(store: &Store<'_>, number: u32) -> Option<String> {
+    let bytes = store.stream(number)?;
+    let mut v = Values::new(&bytes);
+    for word in WORDS {
+        v.u32().filter(|w| *w == word)?;
+    }
+    words(&mut v).filter(|_| v.left() == 0)
+}
+
+/// The entry of `store` that `v` is at; `None` where its end can't be found, and in it `None` for one that says what is
+/// not understood.
+fn entry(store: &Store<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
+    // its stream and its place there, and the number it had when it was last kept, which the phone finds it by
+    let (is, _, has, location) = (v.u8()?, v.u32()?, v.u16()?, v.u32()?);
+    // how it is synchronised, and when it was changed last
+    v.take(7)?;
+    let again = if has & AGAIN == 0 { None } else { Some(again(v)?) };
+    let alarm = if has & ALARM == 0 {
+        None
+    } else {
+        // its sound; how many minutes before, a day added, and for an entry of whole days one of them apart
+        v.text()?;
+        Some((v.u16()?, v.u16()?))
+    };
+    let text = if has & WITHIN == 0 {
+        v.u8().filter(|b| *b == 0)?;
+        apart(store, v.u32()?)
+    } else {
+        v.take(3).filter(|b| **b == [8, 0, 0])?;
+        Some(words(v)?)
+    };
+    if is == 1 {
+        // the list it is in, of which the phone shows one
+        v.u32()?;
+        let due = v.u16()?;
+        let done = has & DONE != 0;
+        // when it was done
+        v.take(if done { 7 } else { 5 })?;
+        let priority = match v.u16()? {
+            1 => Some(Priority::High),
+            2 => Some(Priority::Medium),
+            3 => Some(Priority::Low),
+            _ => None,
+        };
+        let todo = || {
+            Some(Planned::Todo(Todo {
+                location,
+                text: text?,
+                due: Some(at(due, 0)?),
+                priority: priority?,
+                done,
+                alarm: None,
+            }))
+        };
+        return Some(todo().filter(|_| again.is_none() && alarm.is_none()));
+    }
+    let (kind, start, end) = match is {
+        0 => (EventKind::Meeting, (v.u16()?, v.u16()?), Some((v.u16()?, v.u16()?))),
+        2 => {
+            let (first, last) = (v.u16()?, v.u16()?);
+            v.take(2)?;
+            (EventKind::Memo, (first, 0), Some((last, 0)))
+        }
+        3 => {
+            let day = v.u16()?;
+            // the day again, and its year
+            v.take(8)?;
+            (EventKind::Anniversary, (day, 0), None)
+        }
+        _ => return None,
+    };
+    let event = || {
+        let mut e = Event {
+            location,
+            kind,
+            text: text?,
+            start: Some(at(start.0, start.1)?),
+            ..Event::default()
+        };
+        if let Some((day, minute)) = end {
+            e.end = Some(at(day, minute)?);
+        }
+        if let Some((before, more)) = alarm {
+            let before = i32::from(before).checked_add(i32::from(more))?;
+            e.alarm = Some(before.checked_sub(i32::from(DAY))?);
+            (more == u16::from(kind.whole_days())).then_some(())?;
+        }
+        if let Some(a) = again {
+            e.repeat = Some(a.every?);
+            if let Some(day) = a.until {
+                e.until = Some(at(day, 0)?);
+            }
+            for day in a.without {
+                e.without.push(at(day, start.1)?);
+            }
+        }
+        Some(Planned::Event(e))
+    };
+    Some(event())
+}
+
+/// The entries in a stream of `store`'s; `None` where it is not one of them to its end.
+fn stream(store: &Store<'_>, bytes: &[u8]) -> Option<Vec<Option<Planned>>> {
+    let mut v = Values::new(bytes);
+    // whether they come again
+    v.u8()?;
+    let mut all = (0..v.u8()?).map(|_| entry(store, &mut v)).collect::<Option<Vec<_>>>()?;
+    for one in &mut all {
+        v.u32().filter(|n| *n == PLACE)?;
+        v.u32()?;
+        let units = usize::try_from(v.u32()?).ok()?;
+        let (place, _) = v.take(units.checked_mul(2)?)?.as_chunks::<2>();
+        let place: Vec<u16> = place.iter().map(|c| u16::from_le_bytes(*c)).collect();
+        if let Some(Planned::Event(e)) = one {
+            e.detail = plain(&String::from_utf16(&place).ok()?);
+        }
+        v.take(23)?;
+    }
+    (v.left() == 0).then_some(all)
+}
+
+/// The entries in `file`; `None` where it does not read as a calendar.
+pub(super) fn read(file: &[u8]) -> Option<Kept<Planned>> {
+    let store = Store::open(file)?;
+    let root = store.stream(store.root())?;
+    let mut v = Values::new(&root);
+    let mut names = (0..v.count()?).map_while(|_| Some((v.u32()?, v.u32()?)));
+    let (_, calendar) = names.find(|(name, _)| *name == CALENDAR)?;
+    let parts = store.stream(calendar)?;
+    let mut v = Values::new(&parts);
+    // the to-do lists, and a list that was always empty
+    v.take(12)?;
+    let list = store.stream(v.u32()?)?;
+    let mut v = Values::new(&list);
+    let (mut all, mut lost) = (Vec::new(), 0usize);
+    let mut seen = BTreeSet::new();
+    for _ in 0..v.count()? {
+        // each once, by the part of a number that a store goes by
+        let number = v.u32()? & 0x00FF_FFFF;
+        if !seen.insert(number) {
+            continue;
+        }
+        let bytes = store.stream(number).unwrap_or_default();
+        match stream(&store, &bytes) {
+            Some(entries) => all.extend(entries),
+            // how many it says there are
+            None => lost = lost.saturating_add(bytes.get(1).map_or(1, |n| usize::from(*n).max(1))),
+        }
+    }
+    Some(Kept::of(all.into_iter(), lost))
+}
+
+/// The note in `row`.
+fn note(row: &Row) -> Option<Note> {
+    Some(Note {
+        location: u32::try_from(row.number("key")?).ok()?,
+        text: plain(row.text("memo")?),
+    })
+}
+
+/// The notes in `file`; `None` where it does not read as a database of them.
+pub(super) fn notes(file: &[u8]) -> Option<Kept<Note>> {
+    let rows = Database::open(file)?.rows("Table1")?;
+    Some(Kept::of(rows.rows.iter().map(note), rows.lost))
+}
