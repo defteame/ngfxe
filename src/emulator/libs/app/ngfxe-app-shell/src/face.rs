@@ -159,10 +159,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         drawn_lights: f.drawn_lights.iter().map(drawn_light_of).collect(),
         sensors: f.sensors.iter().map(sensor_of).collect(),
         buzzer: f.buzzer,
-        abilities: FaceAbilities {
-            services: crate::image::network_of_board(facts.board_id).is_some_and(|n| n.services),
-            ..abilities_of(f.abilities)
-        },
+        abilities: abilities_of(f.abilities),
         ..Face::default()
     }
 }
@@ -234,7 +231,6 @@ const fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities 
         camera: a.camera,
         packet_data: a.packet_data,
         battery_charge: a.battery_charge,
-        services: false, // the network's, by the board (`face_of`)
     }
 }
 

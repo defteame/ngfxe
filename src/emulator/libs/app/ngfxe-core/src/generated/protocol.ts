@@ -2372,12 +2372,7 @@ packet_data: boolean,
  * Its battery can start at a given charge and drain (Configuration's *Charged to*). Otherwise its battery stays
  * full.
  */
-battery_charge: boolean,
-/**
- * The operator network answers its services: call divert, call waiting, call barring, the voice mailbox and service
- * codes.
- */
-services: boolean, };
+battery_charge: boolean, };
 
 /**
  * An accessory a connector takes: its id, its name, the key that carries it, and the words for it while plugged in.

@@ -54,9 +54,8 @@ function call(to: string, literal: boolean, what: string): ServiceRow {
 }
 
 /** What a call answers with, by the phone's *Other side of a call* (`far_end`): the dial plan's numbers when it goes
- *  by the number (the default), the voice mailbox and the busy number among them where the network answers the phone's
- *  services, else one row for any number. */
-function callRows(farEnd: string, withServices: boolean): ServiceRow[] {
+ *  by the number (the default), the voice mailbox and the busy number among them, else one row for any number. */
+function callRows(farEnd: string): ServiceRow[] {
   const { echo, hold, mailbox, busy, answer_ms } = services.calls;
   const answers = `Answers in ${seconds(answer_ms)}`;
   switch (farEnd) {
@@ -65,12 +64,8 @@ function callRows(farEnd: string, withServices: boolean): ServiceRow[] {
       return [
         call(spacedNumber(echo), true, "Echo test: your voice comes back"),
         call(spacedNumber(hold), true, "Music on hold"),
-        ...(withServices
-          ? [
-              call(spacedNumber(mailbox), true, "Voice mailbox for diverted calls"),
-              call(spacedNumber(busy), true, "Always busy, for automatic redial"),
-            ]
-          : []),
+        call(spacedNumber(mailbox), true, "Voice mailbox for diverted calls"),
+        call(spacedNumber(busy), true, "Always busy, for automatic redial"),
         call("any other number", false, `${answers} and plays a tune`),
       ];
     case "echo":
@@ -90,8 +85,8 @@ export function serviceRows(
 ): ServiceRow[] {
   if (!o.network) return [];
   const rows: ServiceRow[] = [
-    ...callRows(o.far_end, face.abilities.services),
-    ...(face.abilities.services ? [call(services.calls.menu, true, "The operator's menu")] : []),
+    ...callRows(o.far_end),
+    call(services.calls.menu, true, "The operator's menu"),
     {
       kind: "message",
       verb: "Message",

@@ -451,9 +451,6 @@ pub struct BoardTraits {
     pub cover_shell: &'static str,
     /// The board's Pop-Port takes identified accessories on its accessory line.
     pub pop_port: bool,
-    /// The operator network answers the phone's services: call divert, call waiting with a second call, call barring,
-    /// service codes and delivery reports (`--net services=on`).
-    pub services: bool,
     /// The coding scheme the operator network gives the phone's packet data (`--net cs=`).
     pub packet_coding: PdchCoding,
 }
@@ -573,7 +570,9 @@ impl PhoneOptions {
         // the operator network: its GPRS and its own internet, the internet beyond it with *Enable internet*
         if self.network {
             o.net.cell.gprs = true;
-            o.net.cell.services = board.services;
+            // the phone's services: call divert, call waiting with a second call, call barring, service codes and
+            // delivery reports
+            o.net.cell.services = true;
             o.net.cell.air.cs = board.packet_coding;
             o.net.cell.internet = if self.internet_host {
                 ngfxe_emu_proto::options::Internet::Host
@@ -964,28 +963,21 @@ mod tests {
         assert!(!none.net.cell.poc && !none.net.cell.relay && !none.net.cell.push);
     }
 
-    /// The network answers the services of a phone whose traits say so (`--net services=on`), of no other, and of none
-    /// with the network off.
+    /// The network answers the services of every phone, whatever its traits (`--net services=on`), and of none with the
+    /// network off.
     #[test]
-    fn the_network_answers_the_services_of_the_phones_that_have_them() {
-        let services = |network: bool, services: bool| {
+    fn the_network_answers_the_services_of_every_phone() {
+        let services = |network: bool| {
             let mut o = SessionOptions::default();
             PhoneOptions {
                 network,
                 ..PhoneOptions::default()
             }
-            .apply(
-                &mut o,
-                BoardTraits {
-                    services,
-                    ..BoardTraits::default()
-                },
-            );
+            .apply(&mut o, BoardTraits::default());
             o.net.cell.services
         };
-        assert!(services(true, true));
-        assert!(!services(true, false));
-        assert!(!services(false, true));
+        assert!(services(true));
+        assert!(!services(false));
     }
 
     /// The packet data goes in the scheme the phone's traits name (`--net cs=4`), in the session's default without one,
@@ -1200,13 +1192,13 @@ mod tests {
         PhoneOptions::default().apply(&mut none, BoardTraits::default());
         let mut base = SessionOptions::default();
         base.run.interactive = true;
-        // the operator network's internet, and the internet beyond it, set apart
+        // the operator network's services and internet, and the internet beyond it, set apart
         let cell = &mut base.net.cell;
-        cell.gprs = true;
+        (cell.gprs, cell.services) = (true, true);
         cell.internet = ngfxe_emu_proto::options::Internet::Host;
         cell.content = ngfxe_emu_proto::options::Content::Served;
         (cell.poc, cell.relay, cell.push) = (true, true, true);
-        assert_eq!(none, base, "the defaults but the internet say nothing new");
+        assert_eq!(none, base, "the defaults but the network's say nothing new");
         let bad = PhoneOptions {
             codec: "gsm".into(),
             ..PhoneOptions::default()
@@ -1482,7 +1474,6 @@ mod tests {
                 cover: true,
                 pop_port: true,
                 cover_shell: "fun-shell",
-                services: true,
                 packet_coding: PdchCoding::Cs4,
             },
         );
@@ -1520,7 +1511,6 @@ mod tests {
             cover: true,
             pop_port: true,
             cover_shell: "fun-shell",
-            services: true,
             packet_coding: PdchCoding::Cs4,
         };
         assert_eq!(o.fitted(whole), (o.clone(), Vec::new()), "a board with the parts");

@@ -9,8 +9,8 @@ import type { Face } from "../../core/types";
 import { NO_NETWORK, OPERATOR_SERVICES, serviceRows, serviceTitle, spacedNumber } from "./services";
 
 const on = { ...DEFAULT_OPTIONS, network: true, poc: true, far_end: "" };
-/** A phone with the keys `names`, with or without multimedia messages and the network's services. */
-const phone = (names: string[], multimedia = true, services = false): Pick<Face, "names" | "abilities"> => ({
+/** A phone with the keys `names`, with or without multimedia messages. */
+const phone = (names: string[], multimedia = true): Pick<Face, "names" | "abilities"> => ({
   names,
   abilities: {
     multimedia,
@@ -23,7 +23,6 @@ const phone = (names: string[], multimedia = true, services = false): Pick<Face,
     camera: true,
     packet_data: true,
     battery_charge: true,
-    services,
   },
 });
 const shown = (rows: ReturnType<typeof serviceRows>) => rows.map((r) => `${serviceTitle(r)} | ${r.what}`);
@@ -48,27 +47,13 @@ describe("what the phone can reach", () => {
     expect(shown(serviceRows(on, phone(["send", "end"])))).toEqual([
       "Call 555 0100 | Echo test: your voice comes back",
       "Call 555 0102 | Music on hold",
-      "Call any other number | Answers in 3 s and plays a tune",
-      "Message any number | Text or multimedia message: no reply",
-    ]);
-    expect(serviceRows({ ...on, far_end: "number" }, phone([]))).toEqual(serviceRows(on, phone([])));
-  });
-
-  it("names the voice mailbox, the busy number and the operator's menu where the network answers the phone's services", () => {
-    const calls = (far_end: string) =>
-      shown(serviceRows({ ...on, far_end }, phone([], true, true)).filter((r) => r.kind === "call"));
-    expect(calls("")).toEqual([
-      "Call 555 0100 | Echo test: your voice comes back",
-      "Call 555 0102 | Music on hold",
       "Call 555 0103 | Voice mailbox for diverted calls",
       "Call 555 0104 | Always busy, for automatic redial",
       "Call any other number | Answers in 3 s and plays a tune",
       "Call *100# | The operator's menu",
+      "Message any number | Text or multimedia message: no reply",
     ]);
-    expect(calls("idle")).toEqual([
-      "Call any number | Answers in 3 s, then silence",
-      "Call *100# | The operator's menu",
-    ]);
+    expect(serviceRows({ ...on, far_end: "number" }, phone([]))).toEqual(serviceRows(on, phone([])));
   });
 
   it("names the messages the phone has: text alone on a phone with no multimedia messages", () => {
@@ -80,7 +65,7 @@ describe("what the phone can reach", () => {
   });
 
   it("adds push to talk's test peers on a phone with its key and the service on", () => {
-    expect(shown(serviceRows(on, phone(["ptt"]))).slice(4)).toEqual([
+    expect(shown(serviceRows(on, phone(["ptt"]))).slice(7)).toEqual([
       "Talk in any group | Push to talk: the echo and talker join",
       "Talk to echo@operator | Plays your talk back 1 s later",
       "Talk to talker@operator | Talks to you 5 s after you call",
@@ -91,9 +76,11 @@ describe("what the phone can reach", () => {
   it("says one thing for every call when the other side is not by number", () => {
     expect(shown(serviceRows({ ...on, far_end: "echo" }, phone([])).filter((r) => r.kind === "call"))).toEqual([
       "Call any number | Answers in 3 s, your voice comes back",
+      "Call *100# | The operator's menu",
     ]);
     expect(shown(serviceRows({ ...on, far_end: "idle" }, phone([])).filter((r) => r.kind === "call"))).toEqual([
       "Call any number | Answers in 3 s, then silence",
+      "Call *100# | The operator's menu",
     ]);
   });
 
@@ -104,7 +91,7 @@ describe("what the phone can reach", () => {
 
   it("marks only numbers and addresses as text to use as it is, and keeps every line short", () => {
     for (const far_end of ["", "echo", "idle"]) {
-      for (const r of serviceRows({ ...on, far_end }, phone(["ptt"], true, true))) {
+      for (const r of serviceRows({ ...on, far_end }, phone(["ptt"]))) {
         expect(r.literal, r.to).toBe(/[\d@]/.test(r.to));
         // one line each in the menu's narrowest panel at the comfortable density
         expect(serviceTitle(r).length, r.to).toBeLessThanOrEqual(24);

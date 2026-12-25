@@ -228,12 +228,11 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
   in [Known limitations](../reference/known-limitations.md#by-feature). A text may come from a number or from a name of
   up to 11 characters (letters, digits, spaces and signs such as - & @), as a bank's or an operator's does; a call comes
   from a number.
-- *Incoming call…* works during a call too. On the 6230, the 6600 and the 7610 the second caller waits, and the phone can
-  answer, hold and swap the two; on the other phones the caller hears the busy tone. Each call has an item that ends it
-  from the other side, such as *+15550123 hangs up*.
-- On these three phones calls can be diverted to the voice mailbox, 555 0103, in the phone's own call settings. The
-  caller leaves a message there, the phone shows that one is waiting, and a call to 555 0103 plays it. The number
-  555 0104 is always busy, so the phone's automatic redial has something to try.
+- *Incoming call…* works during a call too: the second caller waits, and the phone can answer, hold and swap the two.
+  Each call has an item that ends it from the other side, such as *+15550123 hangs up*.
+- Calls can be diverted to the voice mailbox, 555 0103, in the phone's own call settings. The caller leaves a message
+  there, the phone shows that one is waiting, and a call to 555 0103 plays it. The number 555 0104 is always busy, so the
+  phone's automatic redial has something to try.
 - *Incoming text message…* also sends a service message to a phone with a browser: the operator's word of a page, with a
   text. The phone shows it, and opens the page when you ask it to. With *Open the page* it has no text, and the phone
   opens the page by itself if its settings allow it: the 6230 does once *Message filter* is off (in *Web*, *Settings*,

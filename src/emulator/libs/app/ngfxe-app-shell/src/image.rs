@@ -324,7 +324,6 @@ fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &s
             cover: facts.cover,
             cover_shell: facts.cover_shell,
             pop_port: facts.pop_port,
-            services: own.is_some_and(|n| n.services),
             packet_coding: own
                 .and_then(|n| PdchCoding::from_number(i64::from(n.coding)))
                 .unwrap_or_default(),
@@ -675,7 +674,6 @@ mod tests {
             let traits = machine_info(&card, String::new(), None, "synthetic").traits;
             let phone = ngfxe_catalogue::CATALOGUE.product_of(b.id).unwrap().designator;
             let own = network_of(phone);
-            assert_eq!(traits.services, own.is_some_and(|n| n.services), "{}", b.id);
             let coding = own.map_or(PdchCoding::default().number(), |n| n.coding);
             assert_eq!(traits.packet_coding.number(), coding, "{}", b.id);
             named.extend(own.map(|_| phone));

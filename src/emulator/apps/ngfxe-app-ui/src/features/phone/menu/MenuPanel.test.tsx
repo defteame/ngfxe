@@ -656,7 +656,7 @@ describe("what the phone can reach, a group of Actions", () => {
     expect(heads.indexOf("From the phone")).toBe(heads.indexOf("Network") + 1);
     const group = within(actions).getByRole("region", { name: "From the phone" });
     const items = within(within(group).getByRole("list")).getAllByRole("listitem");
-    expect(items.map((i) => i.getAttribute("data-service"))).toEqual(["call", "call", "call", "message"]);
+    expect(items.map((i) => i.getAttribute("data-service")).join(" ")).toBe("call call call call call call message");
     expect(items[0]).toHaveTextContent("Call 555 0100Echo test: your voice comes back");
     expect(items[0]?.querySelector("svg")?.getAttribute("class")).toContain("lucide-phone");
     // nothing to press: words to read, and the numbers to select
