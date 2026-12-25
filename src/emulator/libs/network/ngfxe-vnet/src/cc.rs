@@ -79,6 +79,28 @@ fn hides_number(m: &[u8]) -> bool {
     false
 }
 
+/// What a SETUP from the phone asks for that this network does not carry: a data call or a fax, by a bearer capability
+/// (10.5.4.5) whose octet 3 names another information transfer capability than speech (bits 3 to 1: 0). A call that
+/// begins as speech and may turn into a fax names both.
+fn beyond_speech(m: &[u8]) -> Option<&'static str> {
+    let mut k = 2usize;
+    while let Some(&iei) = m.get(k) {
+        let Some(&len) = m.get(k + 1).filter(|_| iei & 0x80 == 0) else {
+            k += 1; // type 1 or type 2
+            continue;
+        };
+        if iei == 0x04 && len != 0 {
+            match m.get(k + 2).map_or(0, |o| o & 7) {
+                0 => {}
+                3 => return Some("a fax"),
+                _ => return Some("a data call"),
+            }
+        }
+        k += 2 + usize::from(len);
+    }
+    None
+}
+
 /// The called party of a SETUP from the phone (24.008 s9.3.23.2): skip the type 1 and 2 IEs, find 0x5E (10.5.4.7)
 /// among the TLVs, into `num`.
 fn called_party(m: &[u8], num: &mut [u8]) {
@@ -226,6 +248,17 @@ impl Vnet {
             return;
         }
         self.call.ti = (m[0] >> 4) & 7;
+        if let Some(what) = beyond_speech(m) {
+            // refused at once: carried as speech it would ring and be answered, and the phone would wait for a modem
+            vout!(
+                self,
+                fx,
+                "NET  the phone starts {what}: this network carries speech alone"
+            );
+            self.cc_send(cc::RELEASE_COMPLETE, &[0x08, 0x02, 0xE0, 0x80 | cc::CAUSE_NO_BEARER]);
+            self.cc_say(fx, "RELEASE COMPLETE");
+            return self.call_done(fx, "refused");
+        }
         if emergency {
             strcpy(&mut self.call.peer, b"emergency");
         } else {
@@ -455,6 +488,29 @@ mod tests {
         assert!(!hides_number(&m));
         // the same octet inside another IE is none
         assert!(!hides_number(&[0x03, 0x45, 0x04, 0x01, 0xA2]));
+    }
+
+    #[test]
+    fn a_data_call_and_a_fax_are_told_from_speech() {
+        // the called party after each
+        let ask = |bearer: &[u8]| beyond_speech(&[&[0x03, 0x45][..], bearer, &[0x5E, 0x02, 0x81, 0x21]].concat());
+        assert_eq!(ask(&[]), None);
+        assert_eq!(ask(&[0x04, 0x01, 0xA0]), None);
+        assert_eq!(
+            ask(&[0x04, 0x04, 0x60, 0x02, 0x00, 0x81]),
+            None,
+            "speech with its codecs"
+        );
+        // 9.6 kbit/s to a modem (3.1 kHz audio), to ISDN (unrestricted), a fax
+        assert_eq!(
+            ask(&[0x04, 0x07, 0xA2, 0xB8, 0x81, 0x21, 0x15, 0x63, 0x80]),
+            Some("a data call")
+        );
+        assert_eq!(ask(&[0x04, 0x01, 0xA1]), Some("a data call"));
+        assert_eq!(ask(&[0x04, 0x01, 0xA3]), Some("a fax"));
+        // speech and fax by turns: the repeat indicator, then both
+        assert_eq!(ask(&[0xD1, 0x04, 0x01, 0xA0, 0x04, 0x01, 0xA3]), Some("a fax"));
+        assert_eq!(beyond_speech(&[0x03, 0x45, 0x04]), None);
     }
 
     #[test]

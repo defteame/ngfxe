@@ -129,6 +129,34 @@ fn test_call_to_ms_assigns_the_codec() {
     }
 }
 
+/// The phone starts a data call: refused at once with cause 65 (bearer service not implemented), no traffic channel
+/// given; the next call, of speech, goes on as ever.
+#[test]
+fn a_data_call_from_the_phone_is_refused_at_once() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    const CSR: [u8; 16] = [
+        0x05, 0x24, 0x71, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+    ];
+    let mut fn_ = 0;
+    t.ms_access(0xE0, 51 * 70 + 5, &CSR, &mut fn_);
+    let l3 = t.ms_wait(0, &mut fn_).unwrap();
+    assert!(l3 == [0x05, 0x21]); // CM SERVICE ACCEPT
+    t.ms_i(
+        0,
+        &[
+            0x03, 0x45, 0x04, 0x07, 0xA2, 0xB8, 0x81, 0x21, 0x15, 0x63, 0x80, 0x5E, 0x04, 0x81, 0x21, 0x43, 0xF5,
+        ],
+        fn_ + 15,
+    );
+    let l3 = t.ms_wait(0, &mut fn_).unwrap();
+    assert!(l3 == [0x83, 0x2A, 0x08, 0x02, 0xE0, 0xC1], "{l3:02X?}"); // RELEASE COMPLETE
+    assert_eq!((t.n.call.state, t.n.n_tch_assign), (CallState::Null, 0));
+    let l3 = t.ms_wait(0, &mut fn_).unwrap();
+    assert!(l3.len() == 3 && l3[..2] == [0x06, 0x0D], "{l3:02X?}"); // CHANNEL RELEASE
+    roundtrip(&mut t);
+}
+
 /// The phone calls: service accepted, SETUP, CALL PROCEEDING, the TCH/F; the far end rings and answers after
 /// `answer_ms`; the phone hangs up.
 #[test]

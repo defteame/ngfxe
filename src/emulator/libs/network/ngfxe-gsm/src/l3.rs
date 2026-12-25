@@ -127,6 +127,8 @@ pub mod cc {
     pub const CAUSE_NORMAL_CLEARING: u8 = 16;
     /// Cause value: user busy.
     pub const CAUSE_USER_BUSY: u8 = 17;
+    /// Cause value: bearer service not implemented.
+    pub const CAUSE_NO_BEARER: u8 = 65;
 }
 
 /// Supplementary service message types (24.080 table 3.1).
