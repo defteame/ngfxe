@@ -517,8 +517,8 @@ impl Node for TikuNode {
             return;
         }
         // a save holds the CTSI as a tick at every input edge leaves it (`crate::levers::CTSI_EDGES`)
-        if !v.loading() && self.fab.levers.ctsi_edges {
-            self.fab.settle_ctsi();
+        if !v.loading() {
+            self.settle_ctsi();
         }
         let f = &mut *self.fab;
         match s {
@@ -744,6 +744,8 @@ impl Node for TikuNode {
 
     fn loaded(&mut self) {
         self.beside_forget();
+        // on or off as the save's power chip says: the node's own mark is not saved
+        self.on = self.fab.d.uem.power_state() == PowerMode::On;
         // no waiting loop held: its record belongs to the run before the load
         self.mcu_wait.reset();
         self.fab.code.changed();
@@ -883,6 +885,8 @@ impl StepNode for TikuNode {
 
     fn power_off(&mut self) -> PowerNote {
         self.beside_home();
+        // its last edges: no tick comes while the phone is off
+        self.settle_ctsi();
         self.on = false;
         self.fab.levers.dsp_stale = true;
         let f = &self.fab;

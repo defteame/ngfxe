@@ -18,18 +18,19 @@ mod support;
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
 use ngfxe_emu_core::surface::PhoneIo;
-use ngfxe_emu_core::{AgentId, Node, StepNode, Time};
-use ngfxe_emu_state::{Visitor, save};
+use ngfxe_emu_core::{AgentId, Jump, Node, StepNode, Time};
+use ngfxe_emu_state::{Loader, Visitor, save};
 use ngfxe_ip_upp::accif::RBTXR;
 use ngfxe_ip_upp::ctsi::{IRQ_MCU_TIMER, src_lookup, tdma, tiku};
 use ngfxe_ip_upp::pll;
 use ngfxe_ip_wd2::brain::{self, Row};
 use ngfxe_ip_wd2::sdma::{START, reg};
 use ngfxe_isa_c55x::encode::encode_bits;
-use ngfxe_node_tiku::levers::{DSP_XLAT, GRID_WINDOW, PHASE_MARKS};
+use ngfxe_node_tiku::levers::{CTSI_EDGES, DSP_XLAT, GRID_WINDOW, PHASE_MARKS};
 use ngfxe_node_tiku::map::{ACCIF, IRAM_BASE};
 use ngfxe_node_tiku::wiring::SDMA_RING_REQUEST;
 use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts};
+use ngfxe_pmic_uem::mode;
 use ngfxe_products_tiku::products::rh12::RH12_0660;
 
 const TPS: u64 = TIME_BASE.master_hz() / TIME_BASE.step_hz();
@@ -496,6 +497,83 @@ fn a_power_off_marks_the_dsps_stale_on_its_own_path() {
             n.fab().levers.dsp_stale,
             "the power's row out {out}: the DSPs stale after the power-off"
         );
+    }
+}
+
+/// A phone that is off takes no device phase, so its CTSI stands where the last one left it. With the CTSI due at its
+/// acting ticks only (`ctsi-edges`) a power-off takes the input edges passed over until then, and a save after it takes
+/// none: ten seconds hold matches of the MCU timer, whose raise no phase would take and no save goes with. One step and
+/// ten seconds after the power-off every section is the one with a phase at every edge, and stays so where the switch
+/// goes off meanwhile.
+#[test]
+fn a_phone_that_is_off_saves_as_with_a_phase_at_every_edge() {
+    const SECONDS_10: u64 = 10 * TIME_BASE.step_hz();
+    // a match every 0x10000 input edges, two seconds
+    let code = mcu(&[(CTSI + 0x114, 0), (CTSI + 0x118, 30)]);
+    let machine = || build(&code, [&worker(), &idler()], &timer_to_the_mcu);
+    let mut every = machine();
+    assert!(every.set_speed(CTSI_EDGES, false));
+    let mut on = machine();
+    for n in [&mut every, &mut on] {
+        run(n, 60_011);
+    }
+    let f = on.fab();
+    assert!(
+        f.d.ctsi.ctsi.next_edge <= f.cx.now,
+        "no input edge was passed over by the power-off"
+    );
+    let same = |every: &mut TikuNode, on: &mut TikuNode, when: &str| {
+        for (w, g) in state(every).iter().zip(state(on)) {
+            assert!(*w == g, "section {} differs {when}", w.0);
+        }
+    };
+    for n in [&mut every, &mut on] {
+        let _ = n.power_off();
+        n.jump(1, Jump::Off);
+    }
+    same(&mut every, &mut on, "a step after the power-off");
+    for n in [&mut every, &mut on] {
+        n.jump(SECONDS_10, Jump::Off);
+    }
+    same(&mut every, &mut on, "ten seconds after the power-off");
+    assert!(on.set_speed(CTSI_EDGES, false));
+    same(&mut every, &mut on, "with the switch turned off meanwhile");
+}
+
+/// A loaded machine is on or off as the saved one was, whichever the machine was that takes it: a phone saved while it
+/// is off stays off until something switches it on, and runs no step more.
+#[test]
+fn a_load_brings_back_whether_the_phone_is_on() {
+    let code = mcu(&[(CTSI + 0x114, 0), (CTSI + 0x118, 30)]);
+    let machine = || {
+        let mut n = build(&code, [&worker(), &idler()], &timer_to_the_mcu);
+        n.fab_mut().d.uem.power_mode = mode::PWR_ON;
+        run(&mut n, 60_011);
+        n
+    };
+    let (mut on, mut off) = (machine(), machine());
+    off.fab_mut().d.uem.power_mode = mode::PWR_OFF;
+    let _ = off.power_off();
+    off.jump(TIME_BASE.step_hz(), Jump::Off);
+    // the runner's look at the power chip after each stretch off; the DSPs' gates close with it
+    assert_eq!(off.off_tick(), None);
+    let (was_on, was_off) = (state(&mut on), state(&mut off));
+    for (saved, powered) in [(&was_off, false), (&was_on, true), (&was_off, false)] {
+        for n in [&mut on, &mut off] {
+            for (i, (name, bytes)) in saved.iter().enumerate() {
+                let mut l = Loader::new("test", bytes);
+                n.visit_section(i, &mut l);
+                assert!(l.into_error().is_none(), "{name}");
+            }
+            n.loaded();
+            assert_eq!(
+                n.powered(),
+                powered,
+                "loaded from a phone that was {}",
+                if powered { "on" } else { "off" }
+            );
+            assert!(state(n) == *saved, "the loaded machine saves other bytes");
+        }
     }
 }
 

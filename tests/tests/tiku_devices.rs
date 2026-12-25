@@ -15,6 +15,8 @@
 //!   its transfer block and drives its hardware extensions for image and video), Stop saves it, and the player opens
 //!   it with its first frame, the host's colours where they were, on the glass;
 //! - the charging to its end, "Battery full" (about two guest minutes);
+//! - switched off by its power key and on again: a save soon after, one after seconds off and two on the way up, the
+//!   same with every speed switch off, and each goes on to the same end in a session of its own;
 //! - the Bluetooth chip at the idle screen: started, asleep, and the stack's holds on the phone's deepest sleep gone;
 //!   with nobody around, Bluetooth on, a search finding no device, the phone hidden and shown, renamed, and off.
 //!
@@ -24,6 +26,7 @@
 use std::sync::OnceLock;
 
 use ngfxe_digest::fnv::fnv1a64_of;
+use ngfxe_emu_core::StepNode as _;
 use ngfxe_emu_core::surface::SimHolder;
 use ngfxe_emu_factory::procedure::dct4_tiku;
 use ngfxe_emu_factory::{Host, NoLibrary, Options, die_path, ensure, medium_path};
@@ -36,7 +39,7 @@ use ngfxe_testkit::trial::{self, Checks, Failed};
 use ngfxe_testkit::{Corpus, Root};
 use ngfxe_tests::factory_host::MemHost;
 use ngfxe_tests::fail;
-use ngfxe_tests::session::Frontend;
+use ngfxe_tests::session::{Frontend, sections_differing};
 use ngfxe_tests::tiku::{ZIP, installer};
 
 /// The build.
@@ -174,6 +177,31 @@ const FLASH: (u32, usize) = (0x0070_0000, 4 << 21);
 /// How long the trial records before Stop.
 const RECORDING: u64 = 4 * SECOND;
 
+/// Half a second.
+const HALF: u64 = SECOND / 2;
+/// What a phone at its idle screen is put through, by steps from there: switched off by its key, and on again while it
+/// is off, with saves between, no key held at any. It is off 6.8 s after the key goes down, held 1.5 s, 3 s or until it
+/// is off, and on 0.3 s after the second press \[C:run: 05.50\].
+const OFF_AND_ON: [(u64, Act); 8] = [
+    (0, Act::Power(true)),
+    (3 * HALF, Act::Power(false)),
+    (15 * HALF, Act::Save),
+    (19 * HALF, Act::Save),
+    (20 * HALF, Act::Power(true)),
+    (24 * HALF, Act::Power(false)),
+    (25 * HALF, Act::Save),
+    (32 * HALF, Act::Save),
+];
+
+/// A step of [`OFF_AND_ON`].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Act {
+    /// The power key down, or up.
+    Power(bool),
+    /// The whole machine saved.
+    Save,
+}
+
 /// A die and the NAND beside it.
 type Media = (Vec<u8>, Vec<u8>);
 
@@ -219,14 +247,25 @@ struct Phone {
 
 impl Phone {
     /// The phone switched on and run to its idle screen.
-    fn idle(test: &str, (die, nand): Media) -> Result<Phone, Failed> {
+    fn idle(test: &str, media: Media) -> Result<Phone, Failed> {
+        let mut p = Phone::open(test, media, None, false)?;
+        p.run_to(IDLE_AT)?;
+        Ok(p)
+    }
+
+    /// The phone switched on, or going on from the save `from`; with every speed switch off where `plain`.
+    fn open(test: &str, (die, nand): Media, from: Option<Vec<u8>>, plain: bool) -> Result<Phone, Failed> {
         let mut o = SessionOptions::default();
         o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
         o.run.interactive = true;
+        o.snapshots.restore = from.is_some().then(|| HostPath(String::from("from.snap")));
+        let off = if plain { &ngfxe_node_tiku::levers::ALL[..] } else { &[] };
         let inputs = SessionInputs {
             image: Some(Ok(die)),
             media: vec![(MediaSlot(String::from(NAND_SLOT)), Ok(nand))],
             sounds: true,
+            restore: from.map(Ok),
+            speed: off.iter().map(|&name| (String::from(name), false)).collect(),
             ..SessionInputs::default()
         };
         let s = Session::open(o, inputs).map_err(|e| fail(format!("the session does not open: {:?}", e.lines)))?;
@@ -238,7 +277,6 @@ impl Phone {
             pcm: Vec::new(),
         };
         p.take();
-        p.run_to(IDLE_AT)?;
         Ok(p)
     }
 
@@ -260,17 +298,56 @@ impl Phone {
         self.f.s.drain_audio(&mut self.pcm);
     }
 
-    /// Runs to step `to`.
+    /// Runs to step `to`, on or off.
     fn run_to(&mut self, to: u64) -> Result<(), Failed> {
         while self.f.s.steps() < to {
             let n = (to - self.f.s.steps()).min(SLICE);
             let stop = self.f.s.run(GuestDuration::Steps(n));
             self.take();
-            if stop != RunStop::Budget {
+            if !matches!(stop, RunStop::Budget | RunStop::Off) {
                 return Err(fail(format!("stopped at step {}: {stop:?}", self.f.s.steps())));
             }
         }
         Ok(())
+    }
+
+    /// The whole machine now.
+    fn save(&mut self) -> Result<Vec<u8>, Failed> {
+        self.f.saves.clear();
+        self.f.s.command(Command::SaveSnapshot);
+        self.take();
+        let saved = self.f.saves.pop().map(|(_, bytes)| bytes);
+        saved.ok_or_else(|| fail(format!("no save at step {}", self.f.s.steps())))
+    }
+
+    /// Goes on through [`OFF_AND_ON`], begun at step `t0`: its saves after the step the phone is at, each with whether
+    /// the phone was on.
+    fn off_and_on(&mut self, t0: u64) -> Result<Vec<(Vec<u8>, bool)>, Failed> {
+        let from = self.f.s.steps();
+        let mut saves = Vec::new();
+        for (after, act) in OFF_AND_ON {
+            let at = t0 + after;
+            if at < from || (at == from && act == Act::Save) {
+                continue;
+            }
+            self.run_to(at)?;
+            match act {
+                Act::Power(down) => {
+                    let key = self.f.key("power");
+                    self.f.s.command(Command::Key { key, down });
+                    self.take();
+                }
+                Act::Save => {
+                    let on = self.f.s.assembled().machine.nodes()[0].powered();
+                    trial::say(&format!(
+                        "{:.1} s after the key, the phone on: {on}",
+                        after as f64 / SECOND as f64
+                    ));
+                    saves.push((self.save()?, on));
+                }
+            }
+        }
+        Ok(saves)
     }
 
     /// Runs until `done`, `within` steps at most; the step it came at.
@@ -696,6 +773,38 @@ fn battery_full(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
+/// Switched off by its key and on again ([`OFF_AND_ON`]): every save comes, is the one with every speed switch off, and
+/// goes on to the same end in a session of its own.
+fn off_and_on(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let media = media_of(fw)?;
+    let mut p = Phone::idle("off and on", media.clone())?;
+    let (idle, t0) = (p.save()?, p.f.s.steps());
+    let saves = p.off_and_on(t0)?;
+    let on: Vec<bool> = saves.iter().map(|s| s.1).collect();
+    c.eq("on at each save", on, vec![false, false, true, true])?;
+    drop(p);
+    let same = |c: &mut Checks, what: &str, got: &[u8], want: &[u8]| {
+        let why = if got == want {
+            String::new()
+        } else {
+            format!(": {}", sections_differing(want, got))
+        };
+        c.ok(&format!("{what}{why}"), got == want)
+    };
+    let plain = Phone::open("off and on, every speed switch off", media.clone(), Some(idle), true)?.off_and_on(t0)?;
+    c.eq("saves with every speed switch off", plain.len(), saves.len())?;
+    for (i, (got, want)) in plain.iter().zip(&saves).enumerate() {
+        same(c, &format!("every speed switch off, save {i}"), &got.0, &want.0)?;
+    }
+    for (i, (save, _)) in saves[..3].iter().enumerate() {
+        let mut p = Phone::open("off and on, from a save", media.clone(), Some(save.clone()), false)?;
+        let got = p.off_and_on(t0)?;
+        c.eq("saves still to come", got.len(), 3 - i)?;
+        same(c, &format!("from save {i} to the end"), &got[2 - i].0, &saves[3].0)?;
+    }
+    Ok(())
+}
+
 fn main() {
     trial::run(vec![
         trial::root_trial(
@@ -729,6 +838,13 @@ fn main() {
             bluetooth,
         )
         .with_ignored_flag(true),
+        trial::root_trial(
+            "tiku: the 6230 switched off by its key and on again -- saved off and on the way up, the same with every \
+             speed switch off and from each save",
+            Root::Firmwares,
+            &[ZIP],
+            off_and_on,
+        ),
         trial::root_trial(
             "tiku: the 6230 charged to Battery full",
             Root::Firmwares,

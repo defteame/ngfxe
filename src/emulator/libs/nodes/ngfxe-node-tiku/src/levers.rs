@@ -28,8 +28,8 @@
 //! - [`CTSI_EDGES`]: the quiet window ends at the CTSI's next acting tick (`ngfxe_ip_upp::ctsi::Ctsi::acting_due`: the
 //!   MCU timer's match, the sleep clock's arrival or load, the call timer, the timing engine's next event), not at every
 //!   input edge of its 32 kHz sleep clock (793 steps). The edges between are taken as their own ticks would have taken
-//!   them (`Ctsi::settle`) before the CTSI's next tick and before every save, so a snapshot holds the bytes a tick at
-//!   every edge leaves. Off, every edge is a due.
+//!   them (`Ctsi::settle`) before the CTSI's next tick, before every save and at a power-off, so a snapshot holds the
+//!   bytes a tick at every edge leaves. Off, every edge is a due.
 //! - [`PHASE_MARKS`]: a device phase marks stale only what moved since the cores took their inputs in (`crate::marks`):
 //!   the MCU's lines where they moved since its last look, the DSPs where one of their inputs did since their last
 //!   sampling. Off, every phase marks both. Each mark has its own name, `phase-marks.ROW` ([`crate::marks::ROWS`]), for
@@ -398,6 +398,15 @@ impl Default for Levers {
 }
 
 impl TikuNode {
+    /// The CTSI's input edges that the quiet window passed over, taken ([`CTSI_EDGES`]; `Fab::settle_ctsi`). Not while
+    /// the phone is off: no tick comes then, the CTSI stands where the power-off left it, and the time since holds
+    /// edges that would act.
+    pub(crate) fn settle_ctsi(&mut self) {
+        if self.on && self.fab.levers.ctsi_edges {
+            self.fab.settle_ctsi();
+        }
+    }
+
     /// The DSPs' part of refreshing the agents: sampled where an input can have moved (or with [`DSP_SAMPLE`] off),
     /// else each record follows its core.
     pub(crate) fn refresh_dsps(&mut self) {
@@ -483,7 +492,7 @@ impl TikuNode {
                 // the edges left are taken first, so a tick at every edge goes on from where it would stand; the
                 // window ends, the next phase weighing the CTSI's due by the new rule
                 if !on {
-                    self.fab.settle_ctsi();
+                    self.settle_ctsi();
                 }
                 self.fab.levers.ctsi_edges = on;
                 self.fab.quiet_until = 0;

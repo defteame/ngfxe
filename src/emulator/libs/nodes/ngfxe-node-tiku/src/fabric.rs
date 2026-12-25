@@ -401,8 +401,8 @@ impl Fab {
     }
 
     /// The CTSI's input edges by now that the quiet window passed over, taken as their own ticks would have taken them
-    /// (`crate::levers::CTSI_EDGES`): before a save, and before the switch goes off. None of them acts, so nothing is
-    /// raised to drain.
+    /// (`crate::levers::CTSI_EDGES`): before a save, at a power-off, and before the switch goes off. None of them acts,
+    /// so nothing is raised to drain. The node calls it, and only while the phone is on (`TikuNode::settle_ctsi`).
     pub(crate) fn settle_ctsi(&mut self) {
         self.dues.stale |= crate::dues::block::CTSI;
         let mut ports = ngfxe_ip_upp::ctsi::Ports {
