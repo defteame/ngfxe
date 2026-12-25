@@ -96,12 +96,31 @@ pub fn scene_ppm(w: usize, h: usize) -> Vec<u8> {
     out
 }
 
+/// The placeholder of [`dusk_ppm`]'s picture.
+pub const DUSK: &str = "{dusk}";
+
+/// [`DUSK`]: [`scene_ppm`] in little light, each value a fifth of its own, for the camera's night mode.
+#[must_use]
+pub fn dusk_ppm(w: usize, h: usize) -> Vec<u8> {
+    let mut out = scene_ppm(w, h);
+    let pixels = out.len() - w * h * 3;
+    for v in &mut out[pixels..] {
+        *v /= 5;
+    }
+    out
+}
+
 /// Writes [`scene_ppm`] (176 × 144) to `path`.
 ///
 /// # Errors
 /// The file cannot be written.
 pub fn write_scene(path: &Path) -> Result<PathBuf, String> {
-    std::fs::write(path, scene_ppm(176, 144)).map_err(|e| format!("{}: {e}", path.display()))?;
+    write_picture(path, &scene_ppm(176, 144))
+}
+
+/// Writes `ppm` to `path`.
+fn write_picture(path: &Path, ppm: &[u8]) -> Result<PathBuf, String> {
+    std::fs::write(path, ppm).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(path.to_path_buf())
 }
 
@@ -451,8 +470,8 @@ pub struct PhasePlan<'s> {
 /// Makes phase `i` of `job` ready to run on `die` in its folder ([`phase_dir`], made by the caller): writes its script
 /// (`script.scn`, as [`phase_lines`] gives it, the first line resumed when it starts from `start`), moves the `--rtc`
 /// file into the past (`rtc-offset`), writes the camera's scene and the microphone's word where its options name them,
-/// and fills its command line's placeholders: `{work}`, `{die}`, `{defs}`, `{scene}`, [`DEVICE_CONTENT`], `{word}`,
-/// `{late-word}`, [`midlets::MIDLETS`] and [`midlets::INTERNET`].
+/// and fills its command line's placeholders: `{work}`, `{die}`, `{defs}`, `{scene}`, `{dusk}`, [`DEVICE_CONTENT`],
+/// `{word}`, `{late-word}`, [`midlets::MIDLETS`] and [`midlets::INTERNET`].
 #[must_use]
 pub fn plan_phase<'s>(cx: &Context<'_>, job: &Job, die: &Path, i: usize, start: Option<&'s Start>) -> PhasePlan<'s> {
     let s = &cx.defs.scenarios[job.scenario];
@@ -521,6 +540,11 @@ fn phase_cmd(
             None => write_scene(&job.work.join("scene.ppm")).map_err(Unplanned::Unwritten)?,
         };
         sub.push(("{scene}", scene.display().to_string()));
+    }
+    if args.iter().any(|a| a.contains(DUSK)) {
+        let p = job.work.join("dusk.ppm");
+        write_picture(&p, &dusk_ppm(176, 144)).map_err(Unplanned::Unwritten)?;
+        sub.push((DUSK, p.display().to_string()));
     }
     if args.iter().any(|a| a.contains(DEVICE_CONTENT)) {
         let p = cx
@@ -737,6 +761,15 @@ screen idle region={softkeys} settle=100M timeout=1500M
 end
 """
 
+[scenario.dusk]
+title = "in little light"
+args = ["--camera", "{dusk}"]
+steps = 1_000
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+end
+"""
+
 [scenario.started]
 title = "from a start"
 args = ["--camera", "{scene}"]
@@ -834,6 +867,24 @@ end
         );
         assert_eq!(std::fs::read(work.join("scene.ppm")).unwrap(), scene_ppm(176, 144));
         assert_eq!(std::fs::read(work.join("word.wav")).unwrap(), word_wav());
+        // little light: the same picture, a fifth as bright, and a boot of its own
+        let j = job(&d, "dusk", &work, true);
+        let cmd = plan_phase(&cx, &j, Path::new("DIE"), 0, None).cmd.unwrap();
+        let dusk = work.join("dusk.ppm");
+        assert!(cmd.contains(&dusk.display().to_string()), "{cmd:?}");
+        let (dark, light) = (std::fs::read(&dusk).unwrap(), scene_ppm(176, 144));
+        assert_eq!(
+            (dark.len(), &dark[..15]),
+            (light.len(), b"P6\n176 144\n255\n".as_slice())
+        );
+        assert!(dark[15..].iter().zip(&light[15..]).all(|(d, l)| *d == l / 5));
+        let ident = start::Ident {
+            ngfxe: String::new(),
+            die: String::new(),
+        };
+        assert!(start::start_of(&d, &j, &work, &ident).is_none());
+        assert!(start::start_of(&d, &job(&d, "started", &work, true), &work, &ident).is_some());
+        let j = job(&d, "every", &work, true);
         // no device content: refused, naming what is missing
         let none = Context {
             device_content: None,

@@ -133,8 +133,8 @@ pub struct Ident {
 }
 
 /// The start a job's first phase can have (not made), or `None` when it must boot: a booted twin, a `plain` or `boot`
-/// scenario, a phase on another flash or with an RTC offset, an option the boot reads, or a first line that is not a
-/// checkpoint.
+/// scenario, a phase on another flash or with an RTC offset, an option the boot reads, the camera in little light
+/// ([`job::DUSK`], a file of the job's own), or a first line that is not a checkpoint.
 #[must_use]
 pub fn start_of(defs: &super::defs::Defs, j: &Job, root: &Path, ident: &Ident) -> Option<Start> {
     let s = &defs.scenarios[j.scenario];
@@ -155,6 +155,9 @@ pub fn start_of(defs: &super::defs::Defs, j: &Job, root: &Path, ident: &Ident) -
         return None;
     }
     let machine = sp.0;
+    if machine.iter().any(|a| a.contains(job::DUSK)) {
+        return None;
+    }
     let scene = root.join("scene.ppm");
     let landmarks = job::landmarks(defs, s, &j.build);
     // the options as the run sees them: the scene's path is part of the machine's identity, so a cache that moved

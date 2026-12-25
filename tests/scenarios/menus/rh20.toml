@@ -726,6 +726,188 @@ screen photo-open new timeout=1500M
 end
 """
 
+[scenario.camera-quality]
+script-rh20-0408 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*5
+screen media-item new
+key lsk
+screen media new
+key lsk
+screen camera-modes new
+key lsk
+screen viewfinder new timeout=1500M
+key lsk
+screen photo new timeout=1500M
+key rsk
+screen viewfinder-after new timeout=1500M
+key rsk
+screen camera-modes-after new
+key up
+screen camera-settings new
+key lsk
+screen settings-normal new
+key lsk
+screen quality-normal new
+key up
+screen quality-high new
+key lsk
+screen settings-high settle=80M new
+key rsk
+screen camera-settings-2 new
+key down
+screen camera-standard new
+key lsk
+screen viewfinder-high new timeout=1500M
+key lsk
+screen photo-high new timeout=1500M
+key rsk
+screen viewfinder-high-after new timeout=1500M
+key rsk
+screen camera-standard-2 new
+key up
+screen camera-settings-3 new
+key lsk
+screen settings-high-2 new
+key lsk
+screen quality-high-2 new
+key down*2
+screen quality-basic new
+key lsk
+screen settings-basic settle=80M new
+key rsk
+screen camera-settings-4 new
+key down
+screen camera-standard-3 new
+key lsk
+screen viewfinder-basic new timeout=1500M
+key lsk
+screen photo-basic new timeout=1500M
+key rsk
+screen viewfinder-basic-after new timeout=1500M
+key rsk
+screen camera-standard-4 new
+key rsk
+screen media-after new
+key rsk
+screen media-item-after new
+key up
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key lsk
+screen photos-three new timeout=600M
+end
+"""
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*5
+screen media-item new
+key lsk
+screen media new
+key lsk
+screen camera-modes new
+key lsk
+screen viewfinder new timeout=1500M
+key lsk
+screen photo new timeout=1500M
+key rsk
+screen viewfinder-after new timeout=1500M
+key rsk
+screen camera-modes-after new
+key up
+screen camera-settings new
+key lsk
+screen settings-normal new
+key lsk
+screen quality-normal new
+key up
+screen quality-high new
+key lsk
+screen settings-high settle=80M new
+key rsk
+screen camera-settings-2 new
+key down
+screen camera-standard new
+key lsk
+screen viewfinder-high new timeout=1500M
+key lsk
+screen photo-high new timeout=1500M
+key rsk
+screen viewfinder-high-after new timeout=1500M
+key rsk
+screen camera-standard-2 new
+key up
+screen camera-settings-3 new
+key lsk
+screen settings-high-2 new
+key lsk
+screen quality-high-2 new
+key down*2
+screen quality-basic new
+key lsk
+screen settings-basic settle=80M new
+key rsk
+screen camera-settings-4 new
+key down
+screen camera-standard-3 new
+key lsk
+screen viewfinder-basic new timeout=1500M
+key lsk
+screen photo-basic new timeout=1500M
+key rsk
+screen viewfinder-basic-after new timeout=1500M
+key rsk
+screen camera-standard-4 new
+key rsk
+screen media-after new
+key rsk
+screen media-item-after new
+key up
+screen gallery-item new
+key lsk
+screen gallery new
+key lsk
+screen folders new
+key down
+screen folders-images new
+key lsk
+screen photos-three new timeout=600M
+end
+"""
+
+[scenario.camera-night]
+script-rh20 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key lsk
+screen menu new
+key down*5
+screen media-item new
+key lsk
+screen media new
+key lsk
+screen camera-modes new
+key lsk
+screen viewfinder-dusk new timeout=1500M
+key rsk
+screen camera-modes-dusk new
+key down*2
+screen camera-night new
+key lsk
+screen viewfinder-night new timeout=1500M
+key lsk
+screen photo-night new timeout=1500M
+key rsk
+screen viewfinder-night-after new timeout=1500M
+end
+"""
+
 [scenario.car-kit]
 script-rh20 = """
 screen idle region={softkeys} settle=100M timeout=1500M

@@ -56,11 +56,12 @@
 #                             builds, a status, a gate row or a menu set's variant; the regions and macros come along
 #   args-<menus>, log-<menus> a menu set's (or args-<build>, log-<build>: a build's) options and patterns, in place of
 #                             args and log; here or in the set's file
-# args may use {work} (the job's scratch directory), {die}, {defs} (this folder), {scene}, {word} and {late-word} (a
-# camera picture, a spoken word and that word after five seconds, which the runner writes), {device-content} (the
-# assets' device content), {midlets} (the folder of the test apps `cargo xtask midlets` builds) and {internet} (a copy
-# of this folder's internet/ with those apps on their sites, ota.test and jnet.test); a job naming one of the last three
-# is skipped where it is absent. Every run also fails if it touches a UPP block no model covers (the scratch rule).
+# args may use {work} (the job's scratch directory), {die}, {defs} (this folder), {scene}, {dusk}, {word} and
+# {late-word} (a camera picture, the same in little light, a spoken word and that word after five seconds, which the
+# runner writes), {device-content} (the assets' device content), {midlets} (the folder of the test apps `cargo xtask
+# midlets` builds) and {internet} (a copy of this folder's internet/ with those apps on their sites, ota.test and
+# jnet.test); a job naming one of the last three is skipped where it is absent. Every run also fails if it touches a
+# UPP block no model covers (the scratch rule).
 
 [regions]
 softkeys = "0,112,128,16"     # the soft-key labels: idle is "Menu ... Contacts"
@@ -2306,6 +2307,32 @@ args = ["--net", "time=off"]
 # 11:00, an hour ahead (a past time is refused); "Note saved", waited out; the day's notes and their Options. The month
 # view is not pinned (calendar pins it); the day list is judged below its title bar's time. The reminder ringing is
 # not waited for (an hour of guest time).
+
+[scenario.camera-quality]
+title       = "the camera's Image quality: a photo at Normal, High and Basic, and their sizes in Gallery"
+builds      = ["nhl4jx-v0541", "npl5-v0317", "rh20-0408", "rh20-0634", "rh37-v0622", "rm37-0440", "rm30-v0522"]
+long        = true
+goldens-from = "camera"
+# Normal is the phone's own default. High and Basic are chosen in the camera's settings (each followed by the note
+# "Done", which the settings' longer settle waits out): the viewfinder's title bar shows the quality's mark and how many
+# photos still fit, and Gallery > Images lists the three photos with their sizes, High's the largest and Basic's the
+# smallest. The accelerator encodes the photo with the quality the phone wrote. A photo can leave the glass's edge
+# black, so a menu met again has a name of its own.
+args = ["--camera", "{scene}"]
+log = ['^camera .*\(register writes \d+, unknown 0,']
+
+[scenario.camera-night]
+title       = "the camera's Night mode in little light: a brighter viewfinder and photo"
+builds      = ["nhl4jx-v0541", "npl5-v0317", "rh20-0408", "rh20-0634", "rh37-v0622", "rm37-0440", "rm30-v0522"]
+long        = true
+goldens-from = "camera"
+# `{dusk}` is {scene} at a fifth of its light. The standard viewfinder shows it dark; the night mode's exposes four
+# times as long (3.75 pictures/s), and so does its photo. The 5140's photo is a standard one: its camera server asks for
+# the night photo's list and, right after, for the standard one's. The 3220 and the 6020 keep the viewfinder's last
+# picture up while the photo is exposed, which its longer settle waits out; they, and the 5140, show a photo lighter
+# than its file is.
+args = ["--camera", "{dusk}"]
+log = ['^camera .*\(register writes \d+, unknown 0,']
 
 [scenario.camera-video]
 title       = "Media > Camera > Video: a clip recorded, saved and played back"

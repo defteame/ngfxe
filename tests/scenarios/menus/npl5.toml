@@ -417,6 +417,108 @@ screen photo-open new timeout=1500M
 end
 """
 
+[scenario.camera-quality]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key select
+screen camera-modes new
+key select
+screen viewfinder new timeout=1500M
+key select
+screen photo new timeout=1500M
+key rsk
+screen viewfinder-after new timeout=1500M
+key rsk
+screen camera-modes-after new
+key up
+screen camera-settings new
+key select
+screen settings-normal new
+key select
+screen quality-normal new
+key up
+screen quality-high new
+key select
+screen settings-high settle=80M new
+key rsk
+screen camera-settings-2 new
+key down
+screen camera-standard new
+key select
+screen viewfinder-high new timeout=1500M
+key select
+screen photo-high new timeout=1500M
+key rsk
+screen viewfinder-high-after new timeout=1500M
+key rsk
+screen camera-standard-2 new
+key up
+screen camera-settings-3 new
+key select
+screen settings-high-2 new
+key select
+screen quality-high-2 new
+key down*2
+screen quality-basic new
+key select
+screen settings-basic settle=80M new
+key rsk
+screen camera-settings-4 new
+key down
+screen camera-standard-3 new
+key select
+screen viewfinder-basic new timeout=1500M
+key select
+screen photo-basic new timeout=1500M
+key rsk
+screen viewfinder-basic-after new timeout=1500M
+key rsk
+screen camera-standard-4 new
+key rsk
+screen media-after new
+key rsk
+screen media-item-after new
+key up
+screen gallery-item new
+key select
+screen folders-three new
+key select
+screen photos-three new timeout=600M
+end
+"""
+
+[scenario.camera-night]
+script-npl5 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key select
+screen camera-modes new
+key select
+screen viewfinder-dusk new timeout=1500M
+key rsk
+screen camera-modes-dusk new
+key down*2
+screen camera-night new
+key select
+screen viewfinder-night new timeout=1500M
+key select
+screen photo-night new timeout=1500M
+key rsk
+screen viewfinder-night-after new timeout=1500M
+end
+"""
+
 # As the 3220's recorder (menus/rh37.toml), Voice recorder being Media's third item here. voice-recorder does not
 # list npl5-v0317.
 [scenario.voice-recorder]

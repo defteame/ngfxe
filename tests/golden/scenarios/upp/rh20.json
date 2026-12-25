@@ -967,6 +967,44 @@
    ]
   }
  },
+ "camera-night": {
+  "*": {
+   "camera-modes-dusk": [
+    "285D27341F29D8A5"
+   ],
+   "camera-night": [
+    "0FBAEF233591144E"
+   ]
+  },
+  "rh20-0408": {
+   "photo-night": [
+    "1635B33AF9E8FB12"
+   ],
+   "viewfinder-dusk": [
+    "C91B8CB5EAAD7EE8"
+   ],
+   "viewfinder-night": [
+    "2FDF20E9F8E102BA"
+   ],
+   "viewfinder-night-after": [
+    "2FDF20E9F8E102BA"
+   ]
+  },
+  "rh20-0634": {
+   "photo-night": [
+    "6FB53D37BEE18EA8"
+   ],
+   "viewfinder-dusk": [
+    "2AD1E0B7198C7462"
+   ],
+   "viewfinder-night": [
+    "1C06B40AACF4D48A"
+   ],
+   "viewfinder-night-after": [
+    "26E1238FAB61EB22"
+   ]
+  }
+ },
  "camera-portrait": {
   "*": {
    "camera-portrait": [
@@ -987,6 +1025,152 @@
    ],
    "viewfinder-portrait": [
     "7F56AEA9E332449F"
+   ]
+  }
+ },
+ "camera-quality": {
+  "*": {
+   "camera-settings-2": [
+    "8296A8F16B95E667"
+   ],
+   "camera-settings-4": [
+    "8296A8F16B95E667"
+   ],
+   "camera-standard": [
+    "86B1ABF0F29E71D1"
+   ],
+   "camera-standard-3": [
+    "86B1ABF0F29E71D1"
+   ],
+   "camera-standard-4": [
+    "86B1ABF0F29E71D1"
+   ],
+   "settings-basic": [
+    "95E2F29965D41F29"
+   ],
+   "settings-high": [
+    "9873856D71AC4AB7"
+   ]
+  },
+  "rh20-0408": {
+   "camera-settings": [
+    "C717C5FD14E12F2F"
+   ],
+   "camera-settings-3": [
+    "8296A8F16B95E667"
+   ],
+   "camera-standard-2": [
+    "86B1ABF0F29E71D1"
+   ],
+   "folders": [
+    "ABB1BC9E69225768"
+   ],
+   "gallery": [
+    "E2E05C7E82942DAD"
+   ],
+   "gallery-item": [
+    "4C31B0CAF7D92A9C"
+   ],
+   "media-after": [
+    "38A76D8F82C4C43D"
+   ],
+   "media-item-after": [
+    "CD0F6E234EC90216"
+   ],
+   "photo-basic": [
+    "F3C4738939E74C05"
+   ],
+   "photo-high": [
+    "009CE0FC37F6F752"
+   ],
+   "photos-three": [
+    "1015379A05EA571F"
+   ],
+   "quality-basic": [
+    "0FBBA5C55F61CBF1"
+   ],
+   "quality-high": [
+    "F922B5CD5E57BBAB"
+   ],
+   "quality-high-2": [
+    "F26FB42FD6B47513"
+   ],
+   "quality-normal": [
+    "692353503A4F8CAD"
+   ],
+   "settings-high-2": [
+    "9873856D71AC4AB7"
+   ],
+   "settings-normal": [
+    "42C88E557EF68E02"
+   ],
+   "viewfinder-basic": [
+    "93BA1F18779BE3E5"
+   ],
+   "viewfinder-basic-after": [
+    "C2BB492639796DAD"
+   ],
+   "viewfinder-high": [
+    "DEE14CD03E73C791"
+   ],
+   "viewfinder-high-after": [
+    "DEE14CD03E73C791"
+   ]
+  },
+  "rh20-0634": {
+   "camera-settings": [
+    "8296A8F16B95E667"
+   ],
+   "camera-settings-3": [
+    "C717C5FD14E12F2F"
+   ],
+   "camera-standard-2": [
+    "5D0D6630F8DEFD55"
+   ],
+   "folders": [
+    "5CAF06F63D0F322C"
+   ],
+   "folders-images": [
+    "A99523F98881336E"
+   ],
+   "photo-basic": [
+    "8E4B006FAFB6067D"
+   ],
+   "photo-high": [
+    "5EF6318C60326FDB"
+   ],
+   "photos-three": [
+    "50E356913500C6ED"
+   ],
+   "quality-basic": [
+    "1BE4410CA3676969"
+   ],
+   "quality-high": [
+    "F26FB42FD6B47513"
+   ],
+   "quality-high-2": [
+    "F922B5CD5E57BBAB"
+   ],
+   "quality-normal": [
+    "EB28C4E6FB75D3F5"
+   ],
+   "settings-high-2": [
+    "F32E1269E7C824C7"
+   ],
+   "settings-normal": [
+    "EC4D86EDAE530716"
+   ],
+   "viewfinder-basic": [
+    "CCD455FC1459F0F1"
+   ],
+   "viewfinder-basic-after": [
+    "CCD455FC1459F0F1"
+   ],
+   "viewfinder-high": [
+    "62CEFC2253A97A0D"
+   ],
+   "viewfinder-high-after": [
+    "A809B5C2BC63B011"
    ]
   }
  },

@@ -422,6 +422,104 @@ screen photo-open new timeout=1500M
 end
 """
 
+[scenario.camera-quality]
+log-rm30 = ['^camera .*\(register writes \d+, unknown 123 -- see last_unknown,',
+            '^camera    last unknown command 0x08$']
+script-rm30 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key select
+screen viewfinder new timeout=1500M
+key select
+screen photo new timeout=1500M
+key rsk
+screen viewfinder-after new timeout=1500M
+key lsk
+screen camera-options new
+key up
+screen camera-options-settings new
+key select
+screen settings-normal new
+key down
+screen settings-normal-quality new
+key select
+screen quality-normal new
+key up
+screen quality-high new
+key select
+screen settings-high-quality settle=80M new
+key rsk
+screen camera-options-settings-2 new
+key rsk
+screen viewfinder-high new timeout=1500M
+key select
+screen photo-high new timeout=1500M
+key rsk
+screen viewfinder-high-after new timeout=1500M
+key lsk
+screen camera-options-2 new
+key up
+screen camera-options-settings-3 new
+key select
+screen settings-high new
+key down
+screen settings-high-quality-2 new
+key select
+screen quality-high-2 new
+key down*2
+screen quality-basic new
+key select
+screen settings-basic-quality settle=80M new
+key rsk
+screen camera-options-settings-4 new
+key rsk
+screen viewfinder-basic new timeout=1500M
+key select
+screen photo-basic new timeout=1500M
+key rsk
+screen viewfinder-basic-after new timeout=1500M
+key rsk
+screen media new
+key rsk
+screen media-item new
+key up
+screen gallery-item new
+key select
+screen folders-three new
+key select
+screen photos-three new timeout=600M
+end
+"""
+
+[scenario.camera-night]
+log-rm30 = ['^camera .*\(register writes \d+, unknown 123 -- see last_unknown,',
+            '^camera    last unknown command 0x08$']
+script-rm30 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key select
+screen viewfinder-dusk new timeout=1500M
+key right
+screen viewfinder-dusk-portrait new timeout=1500M
+key right
+screen viewfinder-night new timeout=1500M
+key select
+screen photo-night settle=80M new timeout=1500M
+key rsk
+screen viewfinder-night-after new timeout=1500M
+end
+"""
+
 # Media > Voice recorder > Record: "Recording", judged on its title (its clock and bar below move); Stop: "Saved to
 # Recordings" and the recorder's list; Play last recorded plays it to its end (Pause and Stop turn to Play and Back).
 # The microphone hears the runner's word (`args-rm30`). The DSP runs its own code alone, which prints no stand-in

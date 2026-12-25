@@ -958,7 +958,7 @@ fn the_statuses() {
             .filter(|st| *st != Status::Pending)
             .count()
     };
-    assert_eq!((runs(false), runs(true)), (164, 169));
+    assert_eq!((runs(false), runs(true)), (164, 175));
 }
 
 #[test]
@@ -998,16 +998,16 @@ fn every_golden_names_a_reachable_checkpoint() {
             }
         }
     }
-    // the 4,499: the first scenarios' 2,841; gallery-tones 96; voice-tag and voice-tag-silent 6; settings-in and
+    // the 4,597: the first scenarios' 2,841; gallery-tones 96; voice-tag and voice-tag-silent 6; settings-in and
     // settings-oma-refused 119; browser-home 123; browser-gateway 200; internet-page 45; internet-late and
     // internet-late-short 90; internet-content and internet-served 24 (their own); settings-cp 61; camera-portrait 6
     // (its own); radio-search 22; mms-in and mms-out 94; car-kit and loopset 38; in-call-echo and in-call-hold 12;
     // accessory-plug 8; internet-deck, internet-deck-served, internet-ota, internet-app and internet-app-served 437
     // (the internet row's); internet-jnet 163 (the internet row's, the 5140's pending); service-codes 42;
-    // network-time 24 and network-time-ask 48
+    // network-time 24 and network-time-ask 48; camera-quality 80 and camera-night 18
     assert_eq!(
-        n, 4499,
-        "the pinned screen hashes (the first scenarios' 2,841 and the later ones' 1,658, each listed above)"
+        n, 4597,
+        "the pinned screen hashes (the first scenarios' 2,841 and the later ones' 1,756, each listed above)"
     );
 }
 
@@ -1318,11 +1318,11 @@ fn accepting_an_unchanged_recording_changes_nothing() {
             }
         }
     }
-    // among them internet-content and internet-served (from internet-page), camera-portrait (camera), ptt-group
-    // (ptt-on), call-echo-test and call-hold-music (call-out), voice-recorder-built-in (voice-recorder),
-    // internet-deck-served (internet-deck), internet-app-served (internet-app), mms-out-stand-in (mms-out) and cable
-    // (sms-in)
-    assert_eq!(d.golden_sources().len(), 18, "the scenarios with goldens-from");
+    // among them internet-content and internet-served (from internet-page), camera-portrait, camera-quality and
+    // camera-night (camera), ptt-group (ptt-on), call-echo-test and call-hold-music (call-out), voice-recorder-built-in
+    // (voice-recorder), internet-deck-served (internet-deck), internet-app-served (internet-app), mms-out-stand-in
+    // (mms-out) and cable (sms-in)
+    assert_eq!(d.golden_sources().len(), 20, "the scenarios with goldens-from");
     assert!(taken > 0, "{taken} checkpoint(s) are held to another scenario's golden");
     let mut after = g.clone();
     review::take(&prop, &mut after, &d.golden_sources(), &mut |_| {});
