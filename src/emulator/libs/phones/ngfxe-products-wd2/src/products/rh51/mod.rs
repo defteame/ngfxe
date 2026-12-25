@@ -33,7 +33,7 @@
 //! and one retail unit measured with a probe (`survey:rh51-handset`).
 
 use ngfxe_desc::companion::uem::{
-    AdcReading, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, StatusBits, UemSetup,
+    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, StatusBits, UemSetup,
 };
 use ngfxe_desc::light::{self, Light, LightKind, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
@@ -517,6 +517,19 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &[],
+    scale: Some(Fact::c(
+        AdcScale {
+            vbat_uv: 2_508_392,
+            vbat_uv_per_count: 2_881,
+            ichar_ua: 4_080,
+            ichar_ua_per_count: 1_401,
+        },
+        builds!(
+            "(the cellular software's own values, laid at 0x8001D2F0 from 0x52ACF2D8 and used with no calibration in ",
+            "the permanent memory: 0x52997420 makes 8 mV + 2.7469 mV a count of a reading, then 2,500 mV + 1.0490 ",
+            "times that of VBAT and 0.5100 mA a mV of ICHAR) [C:fw]"
+        ),
+    )),
 };
 
 /// D250, the UEME v2.0 in its lead-free order code, with the board's setup.
@@ -645,7 +658,11 @@ pub static RH51_R1: Board = Board {
     ui_node: &NODE,
     keys: &keypad::KEYPAD_RH51,
     battery: Some(&power::BL5C),
-    draw_ma: Fact::Unknown("nothing measures it"),
+    // the UPP boards' stand-in: an idle phone camped on a cell
+    draw_ma: Fact::s(
+        15,
+        "survey:boards (an idle phone camped on a cell; nothing measures it)",
+    ),
     legality: &[],
     bulletins: &[],
     connectors: &connectors::CONNECTORS_RH51,

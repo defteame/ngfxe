@@ -195,6 +195,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &VOLUME,
+    scale: None,
 };
 
 /// The pack every RH-20 board is sold with: the BLD-3, 780 mAh.

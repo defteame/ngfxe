@@ -222,6 +222,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &VOLUME,
+    scale: None,
 };
 
 /// The thermometer: the NTC at the foot of a divider from VANA, its ends on channel 7 and the UEMEK's slot 14, read by

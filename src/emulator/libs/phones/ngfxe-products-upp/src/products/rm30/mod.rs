@@ -185,6 +185,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &VOLUME,
+    scale: None,
 };
 
 /// The board's lights: the display's three white LEDs on DLIGHT, and the keypad's two, switched by GenIO 19 and lit

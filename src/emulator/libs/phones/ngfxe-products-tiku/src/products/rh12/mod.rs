@@ -406,6 +406,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &VOLUME,
+    scale: None,
 };
 
 /// Where [`VOLUME`] was read.

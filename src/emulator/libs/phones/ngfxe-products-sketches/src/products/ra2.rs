@@ -102,6 +102,7 @@ static CMT_UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &[],
+    scale: None,
 };
 
 /// Why the accessory's levels are not recorded, though the lines are the CMT's.

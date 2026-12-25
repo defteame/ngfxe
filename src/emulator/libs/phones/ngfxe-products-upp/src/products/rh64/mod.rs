@@ -154,6 +154,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &VOLUME,
+    scale: None,
 };
 
 /// HEADINT at XEARP's bias: 0.8 V on the converter's 2.78 V scale.

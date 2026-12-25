@@ -153,6 +153,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &VOLUME,
+    scale: None,
 };
 
 /// The red grip LEDs: about 630 nm (`survey:dossiers`: the part types \[C:fw\], their colours \[W\]); that CIE 1931

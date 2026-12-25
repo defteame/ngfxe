@@ -244,7 +244,11 @@ pub static NHL10_8414: Board = Board {
     ui_node: &NODE,
     keys: &keypad::KEYPAD,
     battery: Some(&ngfxe_parts::power::BL5C),
-    draw_ma: Fact::Unknown("no measurement on this board"),
+    // the UPP boards' stand-in: an idle phone camped on a cell
+    draw_ma: Fact::s(
+        15,
+        "survey:boards (an idle phone camped on a cell; nothing measures it)",
+    ),
     legality: &[],
     bulletins: &[Ev::c(ROHS), Ev::c(AMD)],
     connectors: &connectors::CONNECTORS,

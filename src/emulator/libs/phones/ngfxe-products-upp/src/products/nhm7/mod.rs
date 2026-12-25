@@ -158,6 +158,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: Some(&audio::BUZZER_5140211),
     fm_input: None,
     volume: &VOLUME,
+    scale: None,
 };
 
 const UPP: &str = "upp";

@@ -163,6 +163,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &VOLUME,
+    scale: None,
 };
 
 /// The UPP node: UPP8M v2.2 with UEMK 4.4.

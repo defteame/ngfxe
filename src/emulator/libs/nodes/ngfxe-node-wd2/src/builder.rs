@@ -1452,6 +1452,7 @@ mod tests {
         buzzer: None,
         fm_input: None,
         volume: &[],
+        scale: None,
     };
 
     /// A net of `role` from the die's `die` to the companion's `uem`.

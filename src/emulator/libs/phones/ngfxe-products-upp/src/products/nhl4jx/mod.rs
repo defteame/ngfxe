@@ -211,6 +211,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &VOLUME,
+    scale: None,
 };
 
 /// D200, UEMK 4.4 (4370825), on every board.

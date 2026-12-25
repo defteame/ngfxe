@@ -125,6 +125,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &[],
+    scale: None,
 };
 
 /// The node: UPP_WD2 v3.2 with UEMK 4.4, the companion part the RM-37 board fits (4370825, "UEMK 4.4 W-DOG ENA

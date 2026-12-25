@@ -36,6 +36,7 @@ static SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &[],
+    scale: None,
 };
 
 static NODE_V35: Node = Node {

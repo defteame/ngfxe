@@ -3,7 +3,7 @@
 //! D190 and its connections. The readings describe a charged BL-5C with no accessory inserted.
 
 use ngfxe_desc::companion::uem::{
-    AdcReading, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, StatusBits, UemSetup,
+    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, StatusBits, UemSetup,
 };
 use ngfxe_desc::light::{self, Light, LightKind, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::{Companion, CompanionSetup, Endpoint, Ev, Fact, Link, LinkKind, NetRole};
@@ -47,6 +47,9 @@ const PLUG: &str = "survey:boards (the levels on other UEMK boards stand in for 
 const JACK: &str = "doc:nhl10/Iss4/07-nhl10-sysmod p. 16 (under 0.8 V with no plug in, by the HF line's pull-down; \
                     pulled up to 2.7 V with a plug in), at the counts of the 8310's connector, the same kind [D]; the \
                     accessory server takes a count above 0x2E0 for a plug (V 5.53.0 at 0x5298FF8E) [C:fw]";
+const SCALE: &str = "survey:wd2-6600: V 5.53.0's own values, laid from 0x52AC99E4, used with no calibration in the \
+                     permanent memory (8 mV + 2.7469 mV a count of a reading, then 2,518 mV + 1.0474 times that of \
+                     VBAT and 0.3968 mA a mV of ICHAR: the 7610's table with this phone's numbers) [C:fw]";
 const LIGHTS_SOURCE: &str = "doc:nhl10/Schematics_4.0 p. 5 (D140 enabled from DLIGHT through V164, N140 by CALLED1)";
 
 /// HEADINT's count with nothing in the connector, and with a plug in it.
@@ -104,6 +107,15 @@ static SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &[],
+    scale: Some(Fact::c(
+        AdcScale {
+            vbat_uv: 2_526_379,
+            vbat_uv_per_count: 2_877,
+            ichar_ua: 3_174,
+            ichar_ua_per_count: 1_090,
+        },
+        SCALE,
+    )),
 };
 
 /// The power chip, 4370825 \[C:fw: level 3/4 parts list, issue 4, D190\].

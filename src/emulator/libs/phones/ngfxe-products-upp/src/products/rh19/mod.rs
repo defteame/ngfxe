@@ -166,6 +166,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &VOLUME,
+    scale: None,
 };
 
 /// D200, UEMK 4376001 "W-DOG ENA", answered as UEMK 4.4 (4370825): its builds' UEM driver tables are the 6610i's.

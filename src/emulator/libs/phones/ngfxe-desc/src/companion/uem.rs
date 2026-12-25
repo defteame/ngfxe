@@ -82,6 +82,22 @@ pub struct ChargerLevels {
     pub ichar_off: Fact<u16>,
 }
 
+/// How a phone's software turns a count on `VBAT` and one on `ICHAR` into volts and amps, where the phone holds no
+/// calibration of its own: two straight lines.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct AdcScale {
+    /// `VBAT` at count 0, µV.
+    pub vbat_uv: u32,
+    /// `VBAT`'s step a count, µV.
+    pub vbat_uv_per_count: u32,
+    /// `ICHAR` at count 0, µA.
+    pub ichar_ua: u32,
+    /// `ICHAR`'s step a count, µA.
+    pub ichar_ua_per_count: u32,
+}
+
+impl FactValue for AdcScale {}
+
 /// The accessory connector's ADC levels: the detect line and the headset's hook line.
 #[derive(Clone, Copy, Debug)]
 pub struct HeadsetLevels {
@@ -254,6 +270,9 @@ pub struct UemSetup {
     /// The phone's sounds at their default settings ([`VolumeRef`]); empty where not read, and every sound then plays
     /// as its words come, whatever its setting. Not in the machine digest: the machine never hears itself.
     pub volume: &'static [VolumeRef],
+    /// The lines this phone's software reads the battery's voltage and the charge current by. `None` on the UPP boards:
+    /// their node's battery keeps that family's. In the machine digest only where it is set.
+    pub scale: Option<Fact<AdcScale>>,
 }
 
 /// A thermometer on the power chip's A/D (the 5140's NTC): an NTC at the foot of a divider from a supply, both ends of
@@ -304,6 +323,13 @@ digest_fields!(ChargerLevels {
     ichar_off => "ichar-off",
 });
 
+digest_fields!(AdcScale {
+    vbat_uv => "vbat-uv",
+    vbat_uv_per_count => "vbat-uv-per-count",
+    ichar_ua => "ichar-ua",
+    ichar_ua_per_count => "ichar-ua-per-count",
+});
+
 digest_fields!(HeadsetLevels {
     detect_in => "detect-in",
     detect_out => "detect-out",
@@ -351,6 +377,7 @@ impl DigestRecord for UemSetup {
             fm_input,
             // how loud its sounds play, likewise
             volume: _,
+            scale,
         } = self;
         w.field("adc", adc);
         w.field("charger", charger);
@@ -361,6 +388,9 @@ impl DigestRecord for UemSetup {
         // set on the boards that need it alone, so no other board's digest moves
         if let Some(input) = fm_input {
             w.field("fm-input", input);
+        }
+        if let Some(scale) = scale {
+            w.field("scale", scale);
         }
     }
 }

@@ -425,6 +425,7 @@ mod tests {
         buzzer: None,
         fm_input: None,
         volume: &[],
+        scale: None,
     };
 
     /// A key of a test's set on the node.

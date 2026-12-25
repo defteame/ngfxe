@@ -104,6 +104,7 @@ static POWER: UemSetup = UemSetup {
     buzzer: None,
     fm_input: None,
     volume: &[],
+    scale: None,
 };
 
 static WD2: Node = Node {
