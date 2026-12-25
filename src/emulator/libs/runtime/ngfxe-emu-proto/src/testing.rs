@@ -431,7 +431,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 31;
+pub const COMMAND_VARIANTS: u64 = 32;
 
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
@@ -535,10 +535,15 @@ pub fn command(g: &mut G) -> Command {
             language: g.s(),
             text: g.s(),
         },
-        _ => Command::PortIn {
+        30 => Command::PortIn {
             from: g.s(),
             port: g.u() as u16,
             text: g.s(),
+        },
+        _ => Command::MailIn {
+            from: g.s(),
+            subject: g.s(),
+            parts: mms_parts(g),
         },
     }
 }
@@ -588,6 +593,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::ServiceIn { .. } => 28,
         Command::BroadcastIn { .. } => 29,
         Command::PortIn { .. } => 30,
+        Command::MailIn { .. } => 31,
     }
 }
 
@@ -628,7 +634,7 @@ pub fn report(g: &mut G) -> Report {
 }
 
 /// How many variants [`Event`] has: [`event`] draws each, numbered as [`event_variant`] numbers them.
-pub const EVENT_VARIANTS: u64 = 28;
+pub const EVENT_VARIANTS: u64 = 29;
 
 /// An event, any of its [`EVENT_VARIANTS`] variants.
 pub fn event(g: &mut G) -> Event {
@@ -752,11 +758,18 @@ pub fn event(g: &mut G) -> Event {
         },
         25 => Event::SoundRequest { sha256: g.hash() },
         26 => Event::RelayAsk(Box::new(relay_ask(g))),
-        _ => Event::OtaOffered(OtaAnswer {
+        27 => Event::OtaOffered(OtaAnswer {
             step: g.u(),
             offered: if g.b() { Ok(g.s()) } else { Err(g.s()) },
             line: g.line(),
         }),
+        _ => Event::MailSent {
+            id: g.u() as u32,
+            from: g.s(),
+            to: g.vec(3, G::s),
+            subject: g.s(),
+            parts: mms_parts(g),
+        },
     }
 }
 
@@ -792,6 +805,7 @@ pub fn event_variant(e: &Event) -> u64 {
         Event::SoundRequest { .. } => 25,
         Event::RelayAsk(_) => 26,
         Event::OtaOffered(_) => 27,
+        Event::MailSent { .. } => 28,
     }
 }
 

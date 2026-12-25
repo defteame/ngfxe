@@ -421,6 +421,7 @@ impl Session {
         self.internet_requests();
         self.poc_frames();
         self.mms_sent();
+        self.mail_sent();
         self.sound_requests();
         self.relay_asks();
     }
@@ -496,6 +497,15 @@ impl Session {
             n.world().mms_sent(&mut sent);
         }
         self.drivers.events.extend(sent.into_iter().map(crate::mms::sent));
+    }
+
+    /// The mails the phone sent through the operator's mail service (none without one).
+    fn mail_sent(&mut self) {
+        let mut sent = Vec::new();
+        for n in self.assembled.machine.nodes_mut() {
+            n.world().mail_sent(&mut sent);
+        }
+        self.drivers.events.extend(sent.into_iter().map(crate::mms::mail_sent));
     }
 
     /// The push-to-talk service's frames for the link (none without `--net poc=on`, or before the far side's hello).

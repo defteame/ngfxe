@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The host's access to the operator's services: internet requests and answers, relay asks and answers, push-to-talk
-//! frames, multimedia messages both ways with the MMSC's echo, and Java apps offered over the air. Each enters the
-//! operator's IP network (`ngfxe_ipnet`) at the network's clock ([`Vnet::now`]); its packets, lines and notes go out at
-//! the next pump ([`Vnet::pump`]). Packets cross at the Gi reference point (`gprs::ggsn`); the MMSC's notifications
-//! reach the phone through the service centre (`crate::mms`).
+//! frames, multimedia messages both ways with the MMSC's echo, mail both ways, and Java apps offered over the air. Each
+//! enters the operator's IP network (`ngfxe_ipnet`) at the network's clock ([`Vnet::now`]); its packets, lines and
+//! notes go out at the next pump ([`Vnet::pump`]). Packets cross at the Gi reference point (`gprs::ggsn`); the MMSC's
+//! notifications reach the phone through the service centre (`crate::mms`).
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_emu_core::mms::{MmsMessage, MmsPart};
 use ngfxe_ipnet::mms::Part;
+use ngfxe_media::mail;
 
 use crate::Vnet;
 
@@ -80,18 +81,44 @@ impl Vnet {
     /// Why the message was not taken: no MMSC (a cell without GPRS, or the operator's internet off), or the MMSC's
     /// refusal.
     pub fn mms_in(&mut self, m: &MmsMessage) -> Result<u32, String> {
-        let parts = m
-            .parts
-            .iter()
-            .map(|p| Part {
-                content_type: p.content_type.clone(),
-                name: p.name.clone(),
-                content_id: String::new(),
-                data: p.data.clone(),
-            })
-            .collect();
         let (ip, _) = self.ip_now();
-        ip.mms_deliver(&m.from, &m.subject, parts)
+        ip.mms_deliver(&m.from, &m.subject, parts_in(m))
+    }
+
+    /// Puts mail `m` for the phone into its mailbox at the operator's mail service and returns its number; the phone
+    /// fetches it when it next looks.
+    ///
+    /// # Errors
+    ///
+    /// Why the mail was not taken: no mail service (`--net mail=on` not given, or a cell without GPRS or the operator's
+    /// internet), or the service's refusal.
+    pub fn mail_in(&mut self, m: &MmsMessage) -> Result<u32, String> {
+        let (ip, _) = self.ip_now();
+        ip.mail_deliver(&mail::Mail {
+            from: m.from.clone(),
+            to: m.to.clone(),
+            cc: Vec::new(),
+            subject: m.subject.clone(),
+            parts: parts_in(m),
+        })
+    }
+
+    /// The mails the phone sent since the last call, oldest first, each once: its recipients as it named them to the
+    /// service, its parts decoded, texts in UTF-8.
+    pub fn mail_sent(&mut self) -> Vec<MmsMessage> {
+        let sent = self.user_plane.ip.mail_take_sent();
+        sent.into_iter()
+            .map(|s| {
+                let m = mail::read(&s.raw);
+                MmsMessage {
+                    id: s.id,
+                    from: s.from,
+                    to: s.to,
+                    subject: m.subject,
+                    parts: parts_out(m.parts),
+                }
+            })
+            .collect()
     }
 
     /// Turns the MMSC's echo on or off: what the phone sends comes back to it. False without an MMSC.
@@ -110,16 +137,29 @@ impl Vnet {
                 from: m.from,
                 to: m.to,
                 subject: m.subject,
-                parts: m
-                    .parts
-                    .into_iter()
-                    .map(|p| MmsPart {
-                        content_type: p.content_type,
-                        name: p.name,
-                        data: p.data,
-                    })
-                    .collect(),
+                parts: parts_out(m.parts),
             })
             .collect()
     }
+}
+
+/// A message's parts as the operator's services take them.
+fn parts_in(m: &MmsMessage) -> Vec<Part> {
+    let each = |p: &MmsPart| Part {
+        content_type: p.content_type.clone(),
+        name: p.name.clone(),
+        content_id: String::new(),
+        data: p.data.clone(),
+    };
+    m.parts.iter().map(each).collect()
+}
+
+/// A service's parts as the host takes them.
+fn parts_out(parts: Vec<Part>) -> Vec<MmsPart> {
+    let each = |p: Part| MmsPart {
+        content_type: p.content_type,
+        name: p.name,
+        data: p.data,
+    };
+    parts.into_iter().map(each).collect()
 }

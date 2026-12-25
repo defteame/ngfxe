@@ -10,6 +10,8 @@ mod broadcast;
 mod calls;
 #[path = "cell/gprs.rs"]
 mod gprs;
+#[path = "cell/mail.rs"]
+mod mail;
 #[path = "cell/messages.rs"]
 mod messages;
 #[path = "cell/mms.rs"]

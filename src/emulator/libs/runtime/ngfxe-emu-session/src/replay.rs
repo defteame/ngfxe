@@ -60,6 +60,7 @@ pub fn entry_of(command: &Command) -> Option<ReplayEntry> {
         | Command::InternetAnswer(_)
         | Command::PocFrame(_)
         | Command::MmsIn { .. }
+        | Command::MailIn { .. }
         | Command::MmsEcho(_)
         | Command::RelayAnswer(_)
         | Command::OtaOffer { .. }

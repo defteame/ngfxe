@@ -14,8 +14,9 @@
 //! names its slot; "the top of the step" is the stop the command was given at.
 //!
 //! The host's answers for the network ([`Command::InternetAnswer`], [`Command::RelayAnswer`], [`Command::PocFrame`],
-//! [`Command::MmsIn`], [`Command::OtaOffer`]) are live sources. Each is logged whole when the network takes it, so the
-//! log alone replays with no network or link; one it does not take is dropped with a line and not logged.
+//! [`Command::MmsIn`], [`Command::OtaOffer`], [`Command::MailIn`]) are live sources. Each is logged whole when the
+//! network takes it, so the log alone replays with no network or link; one it does not take is dropped with a line and
+//! not logged.
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -261,6 +262,18 @@ pub enum Command {
         /// The text.
         text: String,
     },
+    /// A mail for the phone ([`Event::MailSent`] the other way): the operator's mail service puts it into the mailbox,
+    /// and the phone fetches it when it next looks. Slot: the top of the step; its line goes at the network pump's next
+    /// point. Without the service (`--net mail=on` not given), or past what the mailbox holds, it is dropped with a
+    /// line saying why.
+    MailIn {
+        /// Who it is from: an address, or `Name <address>`.
+        from: String,
+        /// Its subject (empty: none).
+        subject: String,
+        /// Its parts, in order: its text, then the files attached to it.
+        parts: Vec<MmsPart>,
+    },
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact
@@ -393,6 +406,21 @@ pub enum Event {
     /// operator, or why it was not offered. Emitted at the stop that applied the offer, with its line (stdout naming
     /// the address, stderr saying why not). A replay emits it too.
     OtaOffered(OtaAnswer),
+    /// A mail the phone sent through the operator's mail service, for the host to show and save; it goes nowhere else.
+    /// Emitted at a stop for each one the service took during the slice before it, oldest first, each once. A replay
+    /// emits them too.
+    MailSent {
+        /// The service's number for it.
+        id: u32,
+        /// The sender's address, as the phone named it to the service.
+        from: String,
+        /// Its recipients' addresses, hidden copies among them.
+        to: Vec<String>,
+        /// Its subject.
+        subject: String,
+        /// Its parts, in order, decoded; a text in UTF-8.
+        parts: Vec<MmsPart>,
+    },
 }
 
 impl Event {
@@ -435,6 +463,7 @@ impl Event {
             | Event::InternetRequest(_)
             | Event::PocFrame(_)
             | Event::MmsSent { .. }
+            | Event::MailSent { .. }
             | Event::SoundRequest { .. }
             | Event::RelayAsk(_) => Vec::new(),
         }

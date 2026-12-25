@@ -1103,6 +1103,41 @@ fn a_log_with_cell_broadcast_names_it() {
     );
 }
 
+/// A session with the operator's mail service is format 23, with the service by its name, and reads back with it and
+/// with a mail put into the phone's mailbox. Without the service the log is the earlier format's, byte for byte.
+#[test]
+fn a_log_with_the_mail_service_names_it() {
+    let (mut header, mut records) = kept_log();
+    header.options = SessionOptions::default();
+    header.options.net.cell.gprs = true;
+    header.options.net.cell.internet = Internet::Operator;
+    let without = encode_replay_header(&header).unwrap();
+    assert_eq!(without[4..6], 21u16.to_le_bytes());
+    header.options.net.cell.mail = true;
+    let head = encode_replay_header(&header).unwrap();
+    assert_eq!(head[4..6], 23u16.to_le_bytes());
+    // the earlier header, the settings by themselves, one option by name with its value
+    assert_eq!(
+        head[6..],
+        [&without[6..], b"\x01\x01\x08net.mail\x01\x01"].concat(),
+        "one name after the earlier header"
+    );
+    records.push(ReplayRecord {
+        epoch: 1,
+        step: 196_608,
+        entry: ReplayEntry::Command(Command::MailIn {
+            from: String::from("Ann <ann@example.org>"),
+            subject: String::from("Lunch"),
+            parts: vec![MmsPart {
+                content_type: String::from("text/plain; charset=utf-8"),
+                name: String::new(),
+                data: b"At one?".to_vec(),
+            }],
+        }),
+    });
+    assert_eq!(decode_replay(&log_of(&header, &records)).unwrap(), (header, records));
+}
+
 /// A streaming session with the network's time is format 21 and reads back with both; without the time it is format 20,
 /// [`LOG_20`]'s bytes, as before.
 #[test]

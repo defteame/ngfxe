@@ -16,6 +16,7 @@
 //! | the relay's asks and answers | [`World::relay_asks`], [`World::relay_answer`] |
 //! | the push-to-talk link's frames both ways | [`World::poc_frames`], [`World::poc_frame`] |
 //! | the MMSC: messages in and out, the echo | [`World::mms_in`], [`World::mms_sent`], [`World::mms_echo`] |
+//! | the mail service: mails in and out | [`World::mail_in`], [`World::mail_sent`] |
 //! | a suite offered over the air | [`World::ota_offer`] |
 //!
 //! The network as a person sees it (the cell, the registration, the call) is [`AnyNode::network`]; whether the phone has
@@ -265,6 +266,25 @@ impl World<'_> {
     pub fn mms_sent(&mut self, out: &mut Vec<MmsMessage>) {
         if let Some(l) = &mut self.0 {
             out.extend(l.net.mms_sent());
+        }
+    }
+
+    /// Puts a mail for the phone into its mailbox at the operator's mail service; returns the service's number for it.
+    ///
+    /// # Errors
+    ///
+    /// No mail service ("this phone has no network" when there is no network), or the service's refusal.
+    pub fn mail_in(&mut self, mail: &MmsMessage) -> Result<u32, String> {
+        match &mut self.0 {
+            Some(l) => l.net.mail_in(mail),
+            None => Err(String::from(NO_NETWORK)),
+        }
+    }
+
+    /// Pushes the mails the phone sent through the mail service since the last call onto `out`, oldest first.
+    pub fn mail_sent(&mut self, out: &mut Vec<MmsMessage>) {
+        if let Some(l) = &mut self.0 {
+            out.extend(l.net.mail_sent());
         }
     }
 }

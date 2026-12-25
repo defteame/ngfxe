@@ -116,6 +116,25 @@ impl Session {
         });
     }
 
+    /// A mail for the phone: applied at this stop, logged only when a mail service took it.
+    pub(super) fn mail_in(&mut self, c: &Command, from: &str, subject: &str, parts: &[MmsPart], steps: u64) {
+        let m = crate::mms::message(from, subject, parts);
+        let mut why = String::from("this phone's network has no mail service (--net gprs=1,internet=operator,mail=on)");
+        let mut took = false;
+        for n in self.assembled.machine.nodes_mut() {
+            match n.world().mail_in(&m) {
+                Ok(_) => {
+                    took = true;
+                    break;
+                }
+                Err(w) => why = w,
+            }
+        }
+        self.offered(c, steps, took, || {
+            Some(format!("session: the mail for the phone was not taken: {why}"))
+        });
+    }
+
     /// The MMSC's echo on or off: logged only when an MMSC took it.
     pub(super) fn mms_echo(&mut self, c: &Command, on: bool, steps: u64) {
         let taken = self

@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The operator's mail service on the network: a mail for the phone dated by the network's clock, a mail the phone
+//! sent handed to the host, and no service unless the cell offers it.
+
+use super::*;
+
+use ngfxe_emu_core::mms::{MmsMessage, MmsPart};
+use ngfxe_ipnet::mail::{MAILBOX, PORT_SMTP};
+use ngfxe_ipnet::tcp::{Conn, State};
+
+fn cell() -> VnetCell {
+    VnetCell {
+        gprs: true,
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        mail: true,
+        ..VnetCell::default()
+    }
+}
+
+fn lunch() -> MmsMessage {
+    MmsMessage {
+        from: String::from("ann@example.org"),
+        subject: String::from("Lunch"),
+        parts: vec![MmsPart {
+            content_type: String::from("text/plain; charset=utf-8"),
+            name: String::new(),
+            data: b"At one?".to_vec(),
+        }],
+        ..MmsMessage::default()
+    }
+}
+
+/// The mail lies in the box with its `Date` by the network's clock: at the default cell's epoch, 2026-01-01.
+#[test]
+fn test_mail_in_is_dated_by_the_network() {
+    let mut n = Vnet::new(&NetConfig::new(cell(), 26_000_000));
+    assert_eq!(n.mail_in(&lunch()), Ok(1));
+    let inbox = &n.user_plane.ip.mail().unwrap().inbox;
+    assert_eq!(inbox.len(), 1);
+    let raw = String::from_utf8(inbox[0].raw.clone()).unwrap();
+    assert!(raw.starts_with("Date: Thu, 1 Jan 2026 "), "{raw}");
+    assert!(raw.contains("Subject: Lunch\r\n") && raw.contains(MAILBOX), "{raw}");
+}
+
+/// A mail the phone sends comes to the host once, with its text decoded and the recipients the phone named.
+#[test]
+fn test_mail_sent_comes_to_the_host() {
+    let mut n = Vnet::new(&NetConfig::new(cell(), 26_000_000));
+    let svc = n.user_plane.ip.mail_mut().unwrap();
+    svc.open(0, PORT_SMTP);
+    let mut c = Conn {
+        state: State::Established,
+        lport: PORT_SMTP,
+        ..Conn::default()
+    };
+    c.recv = b"HELO phone\r\nMAIL FROM:<phone@operator>\r\nRCPT TO:<ann@example.org>\r\nDATA\r\n\
+        Subject: Re: Lunch\r\nContent-Type: text/plain; charset=iso-8859-1\r\n\r\nCaf\xE9\r\n.\r\n"
+        .to_vec();
+    svc.serve(0, &mut c);
+    let sent = n.mail_sent();
+    assert_eq!(sent.len(), 1);
+    let m = &sent[0];
+    assert_eq!((m.id, m.from.as_str(), m.subject.as_str()), (1, MAILBOX, "Re: Lunch"));
+    assert_eq!(m.to, [String::from("ann@example.org")]);
+    assert_eq!(m.parts[0].data, "Café\r\n".as_bytes());
+    assert!(n.mail_sent().is_empty());
+}
+
+/// Without the option, GPRS or the operator's internet there is no mail service: a mail is refused with a reason.
+#[test]
+fn test_no_mail_without_the_option() {
+    for c in [
+        VnetCell { mail: false, ..cell() },
+        VnetCell { gprs: false, ..cell() },
+        VnetCell {
+            internet: ngfxe_emu_core::net_options::Internet::Off,
+            ..cell()
+        },
+    ] {
+        let mut n = Vnet::new(&NetConfig::new(c, 26_000_000));
+        assert!(n.user_plane.ip.mail().is_none());
+        assert!(n.mail_in(&lunch()).unwrap_err().contains("no mail service"));
+        assert!(n.mail_sent().is_empty());
+    }
+}
