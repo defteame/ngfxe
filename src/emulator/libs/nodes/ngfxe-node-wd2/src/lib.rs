@@ -162,4 +162,4 @@ pub mod masters {
 /// while the family is brought up, so that a die, snapshot, replay log or image made under another number is not taken
 /// for this one. Keep it one `pub const` line: `cargo xtask images` reads it as text. What each number changed:
 /// `docs/architecture/machine.md#the-wd2-nodes-numbers`.
-pub const BEHAVIOUR: u32 = 41;
+pub const BEHAVIOUR: u32 = 42;

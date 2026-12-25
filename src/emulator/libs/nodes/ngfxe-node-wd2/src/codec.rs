@@ -11,6 +11,7 @@
 //! | `HW_AudioInt` ([`wiring::UIF_CODEC`]) announces each frame | \[C:fw\] the DSP's vector 4 handler (`0x019EAC`) serves it and acknowledges its bit (`0x01A288`) |
 //! | five words a frame each way | \[C:fw\] the handler reads five of `UIFCTDB` (`0x019F28`) and writes five to `UIFCRDB` (`0x01A27C`); the program names no other register of the interface |
 //! | the MCU starts it: `UIFCRCR` ← `0x3C00` | \[C:fw\] the cellular software's `0x52A29DAC`, the one routine that names the register |
+//! | it is started from reset | \[D\] concluded from the software's own mark, no document: the cellular software keeps a byte that says whether it stopped the interface (`0x800CC638`; the 6600's `0x800C6DC0`), 0 at power-on, and starts it only after it has stopped it (`0x52A2E230`; `0x52A2B078`). A 6600 that an alarm switches on plays the alarm with no write to `UIFCRCR` before it \[C:run\]. The early UPP's is started from reset too (`ngfxe_desc::soc::upp`, `codec_enabled_at_reset`) |
 //! | it runs while a converter of the power chip is powered | \[S\] the UPP's rule; C:run: as S60's first sound begins, `UIFCRCR` holds `0x3C00` and the power chip's second device `0x3440` at `0x15`, the sound's converter (bit 6) on (`ngfxe_pmic_uem::Uem::codec_control`) |
 //!
 //! The host hears what the DSP writes, whichever output the phone plays it on: the mixer models no routing, as on the
@@ -61,7 +62,7 @@ pub(crate) const fn owns(off: u32) -> bool {
 }
 
 impl Sound {
-    /// The interface stopped and the mixer silent, on a node of `machine_hz` ticks a second.
+    /// The interface as at reset ([`Sound::reset`]) and the mixer silent, on a node of `machine_hz` ticks a second.
     ///
     /// # Errors
     ///
@@ -69,11 +70,17 @@ impl Sound {
     pub(crate) fn new(machine_hz: u64) -> Result<Sound, ResultCode> {
         let mut mixer = Box::new(Audio::new(u32::try_from(machine_hz).unwrap_or(0))?);
         let source = mixer.source("codec").ok_or(ResultCode::ErrNomem)?;
-        Ok(Sound {
-            codec: UifCodec::new(machine_hz),
-            mixer,
-            source,
-        })
+        let mut codec = UifCodec::new(machine_hz);
+        codec.enabled = true;
+        Ok(Sound { codec, mixer, source })
+    }
+
+    /// The chip's reset, or its supplies gone, at node tick `now`: the interface started, as it comes out of reset (the
+    /// module's table), and nothing sounding.
+    pub(crate) fn reset(&mut self, now: u64) {
+        self.codec.reset();
+        self.codec.enabled = true;
+        self.mixer.stop_all(now);
     }
 
     /// The device phase's codec interface at node tick `now`, the power chip's converters at `control`
@@ -227,6 +234,22 @@ mod tests {
         assert_eq!(heard.iter().filter(|&&x| x == 1_000).count(), codec::CLIP - 2);
         r.tick(100 + 17 * FRAME, 0);
         assert_eq!((r.s.due(), r.raised.0.len()), (u64::MAX, 17), "the converter off");
+    }
+
+    /// From reset the interface runs with the sound's converter, whether or not the MCU has started it: a phone that an
+    /// alarm switches on may play the alarm without that write.
+    #[test]
+    fn the_interface_is_started_from_reset() {
+        let mut r = Rig::new();
+        r.tick(10, 0);
+        assert_eq!(r.s.due(), u64::MAX, "no converter powered");
+        r.tick(100, CODEC_ON);
+        assert_eq!(r.s.due(), 100 + FRAME);
+        r.s.reset(200);
+        assert_eq!(r.s.due(), u64::MAX, "the reset ends its frame");
+        r.tick(200, 0);
+        r.tick(300, CODEC_ON);
+        assert_eq!(r.s.due(), 300 + FRAME, "after a reset too");
     }
 
     /// The microphone's sample reaches the DSP through the power chip's microphone path: each frame's five words are the

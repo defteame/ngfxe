@@ -20,8 +20,8 @@
 //! - *a night off*: the software has the chip's clock wake a phone that is off at every midnight, to count the day
 //!   \[C:fw\]. It is on for some seconds, silent, its lights off and its display blank, and switches itself off. Off, the
 //!   machine steps over the time. The power key starts it to its idle screen with the time and the date of the day after,
-//!   and once more after that. An alarm set in Clock starts it at its time, the next morning or midnight itself, and its
-//!   note stands.
+//!   and once more after that. An alarm set in Clock starts it at its time, the next morning or midnight itself, its
+//!   note stands, and it rings.
 //! - *states*: each of the two falls again, with snapshots before it, behind it and on the way up. Every speed switch off
 //!   gives the same snapshots; each of them, loaded into a session of its own, ends as the first run did; and one session
 //!   goes back before the fall and ahead behind it, its translated blocks those of the later time, and ends the same.
@@ -64,6 +64,12 @@ const NIGHT_OFF: u64 = 3_000_000;
 const DAY: u64 = 24 * 60 * 60;
 /// An alarm: the digits typed for it, in the morning as Clock offers it, and its time in seconds of the day.
 type Alarm = (&'static str, u64);
+/// How long the trial waits for an alarm's ring over [`LOUD`] once its note stands. S60 begins an alarm quietly
+/// \[C:run: 115 at the first ring's peak, ten or eleven seconds after the alarm's time on a phone that was off, and 2,100
+/// at the second's, four seconds later\].
+const RINGS_BY: u64 = 20 * SECOND;
+/// A peak over this is a ring, not the one buffer the phone fills before the DSP asks for more.
+const LOUD: u16 = 1_000;
 /// The nights' alarms: none, the next morning's, and midnight's own.
 const NIGHTS: [(&str, Option<Alarm>); 3] = [
     ("no alarm set", None),
@@ -242,6 +248,22 @@ fn set_alarm(p: &mut Phone, build: &str, digits: &str) -> Result<(), Failed> {
     Ok(())
 }
 
+/// The alarm, its note drawn, rings within [`RINGS_BY`].
+fn rings(c: &mut Checks, p: &mut Phone) -> Result<(), Failed> {
+    let (from, mut sound, mut peak) = (p.at(), Vec::new(), 0);
+    p.f.s.drain_audio(&mut sound);
+    while peak <= LOUD && p.at() < from + RINGS_BY {
+        p.on(SECOND)?;
+        sound.clear();
+        p.f.s.drain_audio(&mut sound);
+        peak = sound.iter().map(|v| v.unsigned_abs()).fold(peak, u16::max);
+    }
+    c.ok(
+        &format!("the alarm rings, {} after its note, at {peak}", secs(p.at() - from)),
+        peak > LOUD,
+    )
+}
+
 /// A night off (the module's text).
 fn night(c: &mut Checks, build: &'static str, alarm: Option<Alarm>) -> Result<(), Failed> {
     let (die, idle, keys) = idle(build)?;
@@ -306,6 +328,7 @@ fn night(c: &mut Checks, build: &'static str, alarm: Option<Alarm>) -> Result<()
             LOWER,
             ALARM_SHA256[place(build)?][usize::from(at == 0)],
         )?;
+        rings(c, &mut p)?;
         c.ok("on, and nothing more said of its power", p.power(from).len() == 1)?;
         return right(c, &p);
     }

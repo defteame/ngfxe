@@ -108,8 +108,7 @@ impl Fab {
             Device::reset(&mut d.dif, kind, cx);
             // the display port's chunk in progress is the port's
             (d.panel.bus.setup, d.panel.bus.left) = (0, 0);
-            d.sound.codec.reset();
-            d.sound.mixer.stop_all(cx.now);
+            d.sound.reset(cx.now);
         }
         self.drain();
         self.dsp_side_reset();
@@ -197,8 +196,7 @@ impl Fab {
         if let Some(c) = d.slot.card.as_mut() {
             c.supply(false);
         }
-        d.sound.codec.reset();
-        d.sound.mixer.stop_all(self.cx.now);
+        d.sound.reset(self.cx.now);
     }
 
     /// The power-up sequence over: the volatile memories zero, the parts beside the chip at power-on, the chip out of
