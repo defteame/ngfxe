@@ -128,7 +128,9 @@ only the memory no one else sees.
 
 The apps keep a profile of the DSPs' translators beside each phone (`dsp-xlat.xlp`): the addresses of the blocks made
 and the state each was made for, no code. In the phone's next session these blocks are made at their first meeting,
-from the code as it stands then. Another firmware's profile is not taken, and a stale one costs time only.
+from the code as it stands then. Another firmware's profile is not taken, and a stale one costs time only. A flash image
+from a registry may bring [a profile of its own](../formats/registry.md#a-translators-profile), for the phone's first
+session.
 
 On WD2 the profile also lists the MCU's flash blocks, each by its address with a hash of the first bytes there. Where
 the code hashes otherwise the entry is dropped and the address counted like any other. A full list keeps the blocks of

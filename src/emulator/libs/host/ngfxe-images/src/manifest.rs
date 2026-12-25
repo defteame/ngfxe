@@ -44,6 +44,8 @@ pub const FILE_MAX: u64 = IMAGE_MAX + (IMAGE_MAX >> 13) + 4096;
 pub const STAMP_MAX: u64 = 1 << 20;
 /// The largest manifest read.
 pub const MANIFEST_MAX: u64 = 16 << 20;
+/// The largest translator profile that comes with a die, unpacked.
+pub const PROFILE_MAX: u64 = 8 << 20;
 /// The most other media of an image.
 pub const MEDIA_MAX: usize = 3;
 /// The longest text field.
@@ -85,6 +87,32 @@ impl Medium {
     #[must_use]
     pub fn ext(&self) -> &str {
         medium_ext(&self.name).unwrap_or_default()
+    }
+}
+
+/// The translator's profile that may come with a die ([`Image::profile`]): where a phone's first session finds the
+/// blocks of code it will need. It decides nothing but speed, so a reader that cannot have it goes on without it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Profile {
+    /// Its size and SHA-256.
+    pub image: Blob,
+    /// Its file on the server: a gzip member.
+    pub file: Remote,
+}
+
+impl Profile {
+    /// Checks its fields against the format.
+    ///
+    /// # Errors
+    /// Why it does not check.
+    pub fn check(&self) -> Result<(), String> {
+        if self.image.size > PROFILE_MAX {
+            return Err(format!(
+                "profile.image.size {} is not 1 to {PROFILE_MAX} bytes",
+                self.image.size
+            ));
+        }
+        check_member("profile.", &self.image, &self.file)
     }
 }
 
@@ -137,6 +165,10 @@ pub struct Image {
     /// ngfxe's one pair.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub procedure: String,
+    /// The translator's profile made for it, when one is published ([`Profile`]); no part of what the die is
+    /// ([`Image::content`], [`Image::size`]). From a registry's index alone, as its other media are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<Profile>,
 }
 
 /// An `ngfxe.images/1` manifest.
@@ -220,6 +252,12 @@ pub fn medium_ext(name: &str) -> Option<&str> {
     let ext = name.strip_prefix(stem)?.strip_prefix('.')?;
     let plain = (1..=16).contains(&ext.len()) && ext.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
     (plain && ext != own).then_some(ext)
+}
+
+/// An image's translator profile's file name in a published folder.
+#[must_use]
+pub fn profile_name(id: &str) -> String {
+    format!("{id}.xlp.gz")
 }
 
 /// An image's stamp's file name in a published folder.
@@ -328,6 +366,9 @@ impl Image {
             if s.encoding.is_some() {
                 return Err("stamp.encoding: a stamp is served as it is".to_owned());
             }
+        }
+        if let Some(p) = &self.profile {
+            p.check()?;
         }
         if !is_notes(&self.notes) {
             return Err(format!("notes are not one line of at most {NOTES_MAX} characters"));
@@ -464,6 +505,9 @@ impl Manifest {
     pub fn to_json(&self) -> String {
         let mut m = self.clone();
         m.images.retain(|i| !i.of_own_lay());
+        for i in &mut m.images {
+            i.profile = None; // no place for it in `ngfxe.images/1`
+        }
         m.images.sort_by(|a, b| a.id.cmp(&b.id));
         let mut s = serde_json::to_string_pretty(&m).unwrap_or_default();
         s.push('\n');
@@ -543,7 +587,53 @@ pub(crate) mod tests {
             notes: String::new(),
             media: Vec::new(),
             procedure: String::new(),
+            profile: None,
         }
+    }
+
+    /// A translator profile's entry for the image `id`.
+    pub(crate) fn profile(id: &str) -> Profile {
+        Profile {
+            image: Blob {
+                size: 1024,
+                sha256: "1".repeat(64),
+            },
+            file: Remote {
+                url: profile_name(id),
+                encoding: Some(GZIP.to_owned()),
+                size: 80,
+                sha256: "2".repeat(64),
+                mirrors: Vec::new(),
+            },
+        }
+    }
+
+    /// The translator's profile is no part of what an image is: two that differ in it alone are the same image, of the
+    /// same size and download. `ngfxe.images/1` never names one.
+    #[test]
+    fn a_profile_changes_nothing_of_its_image() {
+        let plain = image("ab12-0100");
+        let mut with = plain.clone();
+        with.profile = Some(profile(&plain.id));
+        assert_eq!(with.check(), Ok(()));
+        assert_eq!(
+            (with.content(), with.size(), with.download()),
+            (plain.content(), plain.size(), plain.download())
+        );
+        let text = |img: &Image| {
+            let mut m = Manifest::new("2026-09-25T12:00:00Z", Producer::default());
+            m.upsert(img.clone());
+            m.to_json()
+        };
+        assert_eq!(text(&with), text(&plain));
+        // a publisher's own check of it
+        if let Some(p) = &mut with.profile {
+            p.image.size = PROFILE_MAX + 1;
+        }
+        assert_eq!(
+            with.check(),
+            Err("profile.image.size 8388609 is not 1 to 8388608 bytes".to_owned())
+        );
     }
 
     /// The same entry as a die of two media: its NAND beside it.

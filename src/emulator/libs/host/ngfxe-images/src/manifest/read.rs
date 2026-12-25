@@ -143,6 +143,7 @@ fn image(i: usize, v: &Value) -> Result<Image, ManifestError> {
         // a manifest's images are of one medium each
         media: Vec::new(),
         procedure: String::new(),
+        profile: None,
     })
 }
 

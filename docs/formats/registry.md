@@ -124,7 +124,7 @@ A `flash-image/1` entry is a die the factory made. Its fields are the facts of
 |---|---|
 | `requires.products` | names one product or more (`ngfxe factory publish` writes the image's) |
 | `files[0]` | role `image`: the die as one gzip member, `encoding` `gzip`, the member at most 64 MiB + 12 KiB, `unpacked` the die (1 byte to 64 MiB); its first place is the image's file, the others its mirrors |
-| other files | at most one of role `stamp` (the factory's stamp, `ngfxe.factory.stamp/1`, served as it is, at most 1 MiB) |
+| other files | at most one of role `stamp` (the factory's stamp, `ngfxe.factory.stamp/1`, served as it is, at most 1 MiB), and at most one [`profile`](#a-translators-profile) |
 | `data` | `product`, `model`, `firmware`, `build`, `board`, `factory`, `machine_behaviour` (whole numbers from 1 to 2³² − 1), and optionally `firmware_date`, `board_title`, `hwid` (a string or `null`), `made`, each held to the manifest's rules |
 | `description` | its first line is the image's notes |
 
@@ -156,21 +156,38 @@ Its files are required unless one says `optional`:
 - A reader that does not know the `role` of a required file skips the entry, and names the role.
 - A reader that does not know the `role` of a file marked `"optional": true` leaves that file out. It does not download it,
   and checks and installs the rest as if it were not listed.
+- `profile` is always optional: an entry that marks one required is skipped, as by a reader that does not know it.
 - `image`, `medium` and `stamp` are always required: an entry that marks one of them optional is skipped. What a die is
   laid from is never optional under another role either: the stamp names every medium, and a die that lacks one it names
   is not installed.
 
-`ngfxe factory publish` writes no optional file today. `data.factory` and
-`data.machine_behaviour` are that procedure's own revision and its phones' behaviour, and a reader compares them with its
-own of the same procedure. The die goes to the reader's own factory revision's folder, whatever `data.factory` says: that
-is where its factory keeps a die of that firmware, and another die there is kept until asked to replace it. A die whose
-first medium is the entry's and whose other media are missing or wrong is half an install, and is downloaded again.
+`data.factory` and `data.machine_behaviour` are that procedure's own revision and its phones' behaviour, and a reader
+compares them with its own of the same procedure. The die goes to the reader's own factory revision's folder, whatever
+`data.factory` says: that is where its factory keeps a die of that firmware, and another die there is kept until asked to
+replace it. A die whose first medium is the entry's and whose other media are missing or wrong is half an install, and is
+downloaded again.
 
 It is a major of its own because a reader of `flash-image/1` judges every die by the one revision and behaviour of the
 procedures without a pair of their own, and ignores every file whose role it does not know: it would take a die of
 another procedure as one of another factory, and install a die without its other media. `ngfxe factory publish` lists these entries in a [part](#parts) of their own, whose
 `kinds` name `flash-image/2` alone, named by its SHA-256 (`part-<sha256>.json`): a reader that does not read the kind never
 asks for the part, and reads the index as it would without it. `manifest.json` never lists one.
+
+## A translator's profile
+
+A flash image of either kind may bring the [profile](../architecture/processors-and-dsp.md) of the translators that run
+its phone: where the blocks of code are that a first start and a first call need. It is a file of role `profile`, marked
+`"optional": true`: one gzip member with `unpacked`, at most 8 MiB unpacked. A reader puts it beside the die as
+`dsp-xlat.xlp`, where the phone's sessions look for one.
+
+It changes how soon a block is made, never what the phone does, so nothing of it can refuse an image:
+
+- A profile that breaks a rule above is left out, as is one of two. The entry is read as if it had none.
+- One that does not come, or whose size or SHA-256 is not the entry's, is left out after the download. The image is
+  installed without it.
+- The profile a phone's own sessions keep is read before it.
+
+A reader that does not know the role leaves the file out: `flash-image/1` ignores it, and `flash-image/2` goes by its mark.
 
 ## Reading
 

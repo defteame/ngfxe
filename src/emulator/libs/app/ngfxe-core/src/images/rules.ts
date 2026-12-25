@@ -64,6 +64,13 @@ export interface Medium {
   file: Remote;
 }
 
+/** The translator's profile that may come with a die (`Profile`): it decides nothing but speed, so a page that cannot
+ *  have it goes on without it. */
+export interface Profile {
+  image: Sized;
+  file: Remote;
+}
+
 /** One pre-built image, as the manifest lists it, or a registry's index for one of a lay of its own. */
 export interface Image {
   id: string;
@@ -88,6 +95,8 @@ export interface Image {
   /** The lay procedure that made the die where that procedure has a pair of its own (`Ours`' lays), every die of more
    *  than one medium among them; empty for one judged by the one pair. */
   procedure: string;
+  /** The translator's profile made for it, when one is published; left out for none, and no part of what the die is. */
+  profile?: Profile;
 }
 
 /** `Image::of_own_lay`: whether it was laid by a procedure with a pair of its own, a [[KIND_MEDIA]] entry, never in a
@@ -188,6 +197,8 @@ export function mediumExt(name: string): string | null {
   return ext === undefined || ext === "nor" ? null : ext;
 }
 
+/** The largest translator profile that comes with a die, unpacked. */
+export const PROFILE_MAX = 8 * 1024 * 1024;
 /** The most other media of an image. */
 export const MEDIA_MAX = 3;
 
@@ -249,6 +260,12 @@ function checkMedia(img: Image): string | null {
   }
   return img.stamp === null ? "it has no stamp: a die of a lay of its own has one" : null;
 }
+
+/** `Profile::check`: why a translator's profile is refused, or null. */
+const checkProfile = (p: Profile): string | null =>
+  p.image.size > PROFILE_MAX
+    ? `profile.image.size ${p.image.size} is not 1 to ${PROFILE_MAX} bytes`
+    : checkMember("profile.", p.image, p.file);
 
 /** What an image's die is in all, every medium of it. */
 export const imageSize = (img: Image): number => img.media.reduce((n, m) => n + m.image.size, img.image.size);
@@ -695,6 +712,9 @@ export const imageMedium = (img: Placed, m: Medium, rev: number): string => `${i
 /** Where its stamp goes. */
 export const imageStamp = (img: Placed, rev: number): string => `${imageDir(img, rev)}/stamp.json`;
 
+/** Where the translator's profile made for it goes: beside its die, where its phones' sessions look for it. */
+export const imageProfile = (img: Placed, rev: number): string => `${imageDir(img, rev)}/dsp-xlat.xlp`;
+
 /** Where its file waits while it comes down. */
 export const partialOf = (img: Image): string => `.partial/${fileName(img.id)}.part`;
 
@@ -862,6 +882,10 @@ export const openImage = (img: Image, got: Uint8Array): Promise<{ die: Uint8Arra
 /** `verify::open_medium`: one of an image's other media out of what came down for it, checked as the die is. */
 export const openMedium = (m: Medium, got: Uint8Array): Promise<{ die: Uint8Array } | { error: string }> =>
   openMember("other medium's file", "other medium", m.image, m.file, got);
+
+/** `verify::open_profile`: the translator's profile out of what came down for it, checked as the die is. */
+export const openProfile = (p: Profile, got: Uint8Array): Promise<{ die: Uint8Array } | { error: string }> =>
+  openMember("profile's file", "profile", p.image, p.file, got);
 
 /** A member's content, or why not; the file and what it holds by their names in the words. */
 async function openMember(
@@ -1102,6 +1126,17 @@ function mediaOf(e: registry.Entry, lays: readonly Lay[]): { media: Medium[]; pr
   return { media, procedure };
 }
 
+/** `profile_of`: the translator's profile an entry brings, its one file of role `profile` marked optional; none for any
+ *  other, and the die is as good without. */
+function profileOf(e: registry.Entry): Profile | undefined {
+  const [f, ...more] = e.files.filter((x) => x.role === "profile");
+  if (f === undefined || more.length > 0 || !f.optional || f.encoding !== GZIP || f.unpacked === null) {
+    return undefined;
+  }
+  const p = { image: { size: f.unpacked.size, sha256: f.unpacked.sha256 }, file: remoteOf(f, GZIP) };
+  return checkProfile(p) === null ? p : undefined;
+}
+
 /** `flash_image`: an entry as an image, or why not (thrown as words). */
 export function flashImage(e: registry.Entry, reads: Reads): Image {
   const { version, lays } = reads;
@@ -1157,6 +1192,7 @@ export function flashImage(e: registry.Entry, reads: Reads): Image {
   const machine_behaviour = dataNumber(d, "machine_behaviour");
   const made = dataText(d, "made", false);
   const first = e.description.split("\n")[0] ?? "";
+  const profile = profileOf(e);
   const img: Image = {
     id: e.id,
     build,
@@ -1176,6 +1212,7 @@ export function flashImage(e: registry.Entry, reads: Reads): Image {
     notes: first === "" || registry.isShort(first, NOTES_MAX) ? first : "",
     media,
     procedure,
+    ...(profile === undefined ? {} : { profile }),
   };
   const why = checkImage(img);
   if (why !== null) {

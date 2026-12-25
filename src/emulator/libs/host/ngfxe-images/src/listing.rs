@@ -18,6 +18,10 @@
 //! ([`media_part`]), whose `kinds` name this kind alone: a reader that does not read it never asks for the part. A
 //! frontend reads them only with the lays it runs ([`Reads::lays`]), and is as such a reader without them.
 //!
+//! Either kind may bring the translator's profile made for its die, a gzip member of role `profile` marked optional
+//! ([`Profile`]). It is worth speed alone: one that is not as this format says is left out, and its entry read as
+//! without it.
+//!
 //! A part the index names ([`add_part`]) is read when it may hold flash images. Its entries' relative paths resolve
 //! against the part, so they are rewritten against the index, where the downloads resolve them.
 //!
@@ -28,7 +32,7 @@ use std::fmt;
 use ngfxe_registry::{Blob, Entry, File, Index, IndexRead, Kind, PartRef, Requires, is_http, version_of};
 use serde_json::{Map, Value, json};
 
-use crate::manifest::{self, GZIP, Image, Manifest, Medium, Remote};
+use crate::manifest::{self, GZIP, Image, Manifest, Medium, Profile, Remote};
 use crate::offer::Lay;
 
 /// The kind of a die of one medium.
@@ -296,6 +300,18 @@ fn media_of(e: &Entry, d: &Map<String, Value>, lays: &[Lay]) -> Result<(Vec<Medi
     Ok((media, procedure))
 }
 
+/// The translator's profile an entry brings: its one file of role `profile`, marked optional (a reader that does not
+/// know the role leaves it out) and as [`Profile::check`] wants it. `None` for any other: the die is as good without.
+fn profile_of(e: &Entry) -> Option<Profile> {
+    let mut files = e.files_of("profile");
+    let f = files.next().filter(|f| f.optional && f.encoding == GZIP)?;
+    let profile = Profile {
+        image: f.unpacked.clone()?,
+        file: remote(f, Some(GZIP.to_owned())),
+    };
+    (files.next().is_none() && profile.check().is_ok()).then_some(profile)
+}
+
 /// An entry as an image, or why not.
 ///
 /// # Errors
@@ -371,6 +387,7 @@ pub fn flash_image(e: &Entry, reads: Reads<'_>) -> Result<Image, String> {
             .to_owned(),
         media,
         procedure,
+        profile: profile_of(e),
     };
     img.check()?;
     Ok(img)
@@ -438,6 +455,10 @@ pub fn entry_of(img: &Image, added: &str) -> Entry {
     if let Some(s) = &img.stamp {
         files.push(file_of("stamp", s, "application/json", None));
     }
+    files.extend(img.profile.iter().map(|p| File {
+        optional: true,
+        ..file_of("profile", &p.file, "application/gzip", Some(p.image.clone()))
+    }));
     let mut data = json!({
         "board": img.board,
         "build": img.build,
@@ -488,7 +509,7 @@ pub fn entry_of(img: &Image, added: &str) -> Entry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manifest::tests::two_media;
+    use crate::manifest::tests::{image, profile, two_media};
     use crate::offer::This;
 
     fn example() -> &'static str {
@@ -763,6 +784,50 @@ mod tests {
         let mut l = read(idx.to_json().as_bytes(), all).unwrap();
         add_part(&mut l, &part, text.as_bytes(), all).unwrap();
         assert_eq!(l.manifest.find(&own.id), Some(&own));
+    }
+
+    /// A die's translator profile is read as it was published, with a die of one medium and with one of a lay of its own.
+    /// One that is not as the format says (its mark, its size, its encoding, its hash, a second one) is left out and the
+    /// die is read as without it; only one that says it is needed refuses the entry, as every ngfxe that does not know
+    /// the role does.
+    #[test]
+    fn a_profile_is_read_or_left_out_and_never_costs_the_image() {
+        let lays = lays();
+        let all = Reads {
+            lays: &lays,
+            ..Reads::ONE
+        };
+        for plain in [image("ab12-0100"), two_media("ab12-0200")] {
+            let mut img = plain.clone();
+            img.profile = Some(profile(&img.id));
+            let e = entry_of(&img, "2026-11-10T09:00:00Z");
+            let last = e.files.len() - 1;
+            assert_eq!((e.files[last].role.as_str(), e.files[last].optional), ("profile", true));
+            assert_eq!(flash_image(&e, all), Ok(img.clone()));
+            let left_out: [&dyn Fn(&mut Entry); 7] = [
+                &|e| e.files[last].role = "later".into(),
+                &|e| e.files[last].unpacked = None,
+                &|e| e.files[last].encoding = String::new(),
+                &|e| e.files[last].size = manifest::FILE_MAX + 1,
+                &|e| e.files[last].unpacked.as_mut().unwrap().size = manifest::PROFILE_MAX + 1,
+                &|e| e.files[last].sha256 = "x".into(),
+                &|e| e.files.push(e.files[last].clone()),
+            ];
+            for (i, f) in left_out.iter().enumerate() {
+                let mut e = e.clone();
+                f(&mut e);
+                assert_eq!(flash_image(&e, all), Ok(plain.clone()), "{} {i}", plain.id);
+            }
+        }
+        let mut e = entry_of(&two_media("ab12-0200"), "2026-11-10T09:00:00Z");
+        e.files.push(File {
+            role: "profile".into(),
+            ..File::default()
+        });
+        assert_eq!(
+            flash_image(&e, all).unwrap_err(),
+            "it needs a file of role `profile`, which this ngfxe does not know"
+        );
     }
 
     /// A file of a role this ngfxe does not know: marked optional, it is left out and the image is the one the entry is

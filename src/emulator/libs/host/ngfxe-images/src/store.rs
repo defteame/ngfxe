@@ -6,6 +6,9 @@
 //! build, another image's) is replaced only when asked. Another die is one whose first medium is another: a die of two
 //! media whose NOR is the image's and whose NAND is missing or wrong is the same one, half there, and comes again
 //! unasked.
+//!
+//! The translator's profile that may come with an image is worth speed alone: one that does not come, or not as the
+//! listing names it, is left out, and the image is installed without it.
 
 use std::fmt;
 use std::io::Read;
@@ -280,6 +283,8 @@ impl DieCache {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(format!("cannot remove {}: {e}", stamp_path.display())),
         }
+        // the profile beside it is the other die's too; one that stays costs its reader time alone
+        let _ = std::fs::remove_file(self.path(&cache::image_profile(img)));
         for (m, bytes) in img.media.iter().zip(media) {
             write_atomic(&self.path(&cache::image_medium(img, m)), bytes)?;
         }
@@ -513,6 +518,9 @@ pub fn fetch(
     let path = cache
         .install(img, &die, &media, stamp.as_deref())
         .map_err(FetchError::Io)?;
+    if let Some(b) = io.profile(img) {
+        let _ = write_atomic(&cache.path(&cache::image_profile(img)), &b);
+    }
     for part in &parts {
         let _ = std::fs::remove_file(part);
     }
@@ -600,6 +608,17 @@ impl Io<'_> {
             }
         }
         Err(last.unwrap_or(FetchError::Net(NetError::Cancelled)))
+    }
+
+    /// The translator's profile that comes with `img`, checked; `None` where the image has none, or where no place
+    /// gives the one its listing names (module docs).
+    fn profile(&self, img: &Image) -> Option<Vec<u8>> {
+        let p = img.profile.as_ref()?;
+        std::iter::once(&p.file.url).chain(&p.file.mirrors).find_map(|place| {
+            let loc = self.source.resolve(place).ok()?;
+            let got = get_small(self.client, &loc, p.file.size.max(p.image.size)).ok()?;
+            verify::open_profile(p, &got).ok()
+        })
     }
 }
 
@@ -767,6 +786,51 @@ mod tests {
         let e = fetch(&client, &source, &bad, &img, false, &mut |_| {}, &cancel).unwrap_err();
         assert!(e.to_string().starts_with("the other medium's file's SHA-256 is"), "{e}");
         assert!(!bad.die(&img).exists() && !bad.path(&cache::image_medium(&img, &img.media[0])).exists());
+    }
+
+    /// The translator's profile comes with its image and goes where a session looks for it. One that is not there, is not
+    /// the one the listing names or does not inflate leaves the image installed without it, and nothing said; the one of
+    /// a die that is replaced goes with it.
+    #[test]
+    fn a_profile_that_does_not_come_costs_nothing_else() {
+        let scratch = TempDir::new("images-profile").expect("a scratch directory");
+        let dir = scratch.path().join("served");
+        let (mut img, die, _, source) = served_two(&dir);
+        let list = b"XLP3 a list".repeat(40);
+        let gz = gzip::gzip(&list);
+        let mut p = crate::manifest::tests::profile(&img.id);
+        (p.image.size, p.image.sha256) = (list.len() as u64, sha256_hex(&list).to_string());
+        (p.file.size, p.file.sha256) = (gz.len() as u64, sha256_hex(&gz).to_string());
+        let served = dir.join(&p.file.url);
+        img.profile = Some(p);
+        let (client, cancel) = (Client::new(), AtomicBool::new(false));
+        let mut bent = gz.clone();
+        bent[20] ^= 1;
+        let came: [(&str, Option<&[u8]>, bool); 5] = [
+            ("as listed", Some(&gz), true),
+            ("inflated on the way", Some(&list), true),
+            ("not there", None, false),
+            ("a byte changed", Some(&bent), false),
+            ("cut short", Some(&gz[..gz.len() - 1]), false),
+        ];
+        for (i, (what, bytes, kept)) in came.into_iter().enumerate() {
+            let cache = DieCache::new(scratch.path().join(format!("dies-{i}")));
+            // another die of the build, with its own profile
+            write_atomic(&cache.die(&img), &vec![0xA5u8; die.len()]).unwrap();
+            let at = cache.path(&cache::image_profile(&img));
+            write_atomic(&at, b"the other die's").unwrap();
+            match bytes {
+                Some(b) => write_atomic(&served, b).unwrap(),
+                None => std::fs::remove_file(&served).unwrap(),
+            }
+            let r = fetch(&client, &source, &cache, &img, true, &mut |_| {}, &cancel);
+            assert!(
+                matches!(r, Ok(Fetched::Installed { bytes, .. }) if bytes == img.download()),
+                "{what}: {r:?}"
+            );
+            assert_eq!(cache.local_exact(&img), Local::Here, "{what}");
+            assert_eq!(std::fs::read(&at).ok(), kept.then(|| list.clone()), "{what}");
+        }
     }
 
     /// The person's own die is never replaced unasked: another first medium is another die, whatever is beside it, and

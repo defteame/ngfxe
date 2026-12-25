@@ -144,6 +144,7 @@ function imageJson(img: rules.Image): Record<string, unknown> {
       ? {}
       : { media: img.media.map((m) => ({ name: m.name, image: m.image, file: remote(m.file) })) }),
     ...(img.procedure === "" ? {} : { procedure: img.procedure }),
+    ...(img.profile === undefined ? {} : { profile: { image: img.profile.image, file: remote(img.profile.file) } }),
     mirrors: img.file.mirrors ?? [],
     stamp_mirrors: img.stamp === null ? null : (img.stamp.mirrors ?? []),
   };
@@ -319,6 +320,7 @@ describe("the ready-made images' rules, held to ngfxe-images by its cases", () =
       die: rules.imageDie(img, folder),
       stamp: rules.imageStamp(img, folder),
       medium: rules.imageMedium(img, m, folder),
+      profile: rules.imageProfile(img, folder),
       partial: rules.partialOf(img),
       medium_partial: rules.mediumPartial(img, m),
     }).toEqual(path);
@@ -353,6 +355,11 @@ describe("the ready-made images' rules, held to ngfxe-images by its cases", () =
     await listingCase(without);
     expect([without.images?.length, without.skipped?.length, without.registry?.parts]).toEqual([1, 0, []]);
     expect(withLay.some((c) => (c.skipped?.length ?? 0) > 9)).toBe(true);
+    const profiles = withLay.map((c) => (c.images ?? []).filter((i) => i.profile !== undefined).length);
+    expect(
+      profiles.reduce((n, x) => n + x, 0),
+      "a translator's profile, read once",
+    ).toBe(1);
     for (const c of withLay) {
       await listingCase(c, cases.media.ours.lays);
     }

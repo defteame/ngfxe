@@ -18,7 +18,8 @@ use serde_json::{Value, json};
 
 use ngfxe_images::listing::{self, Reads, entry_of, media_part};
 use ngfxe_images::manifest::{
-    Blob, GZIP, Image, Manifest, Medium, Producer, Remote, file_name, image_id, medium_file_name, stamp_name,
+    Blob, GZIP, Image, Manifest, Medium, Producer, Profile, Remote, file_name, image_id, medium_file_name,
+    profile_name, stamp_name,
 };
 use ngfxe_images::offer::{self, Lay, Local, Ours, Row, This};
 use ngfxe_images::source::{Location, Source};
@@ -98,6 +99,7 @@ fn image(build: &str) -> Image {
         notes: String::new(),
         media: Vec::new(),
         procedure: String::new(),
+        profile: None,
     }
 }
 
@@ -144,6 +146,23 @@ fn own_lay(build: &str) -> Image {
     let mut i = two_media(build);
     i.media.clear();
     i
+}
+
+/// The translator's profile an entry of a synthetic build brings.
+fn profile(i: &Image) -> Profile {
+    Profile {
+        image: Blob {
+            size: 1_200_000,
+            sha256: sha256_hex(format!("profile {}", i.build).as_bytes()).to_string(),
+        },
+        file: Remote {
+            url: profile_name(&i.id),
+            encoding: Some(GZIP.to_owned()),
+            size: 120_000,
+            sha256: sha256_hex(format!("profile file {}", i.build).as_bytes()).to_string(),
+            mirrors: Vec::new(),
+        },
+    }
 }
 
 /// The entry with another factory revision or machine behaviour (its id and file name follow).
@@ -1067,6 +1086,7 @@ fn media() -> Value {
             "die": cache::image_die(&img),
             "stamp": cache::image_stamp(&img),
             "medium": cache::image_medium(&img, m),
+            "profile": cache::image_profile(&img),
             "partial": cache::partial(&img),
             "medium_partial": cache::medium_partial(&img, m),
         },
@@ -1302,6 +1322,37 @@ fn media_listings() -> Vec<Value> {
     let (index, text, sha) = with_part(bad);
     out.push(listing_read(
         "every way a die of two media is skipped",
+        &index,
+        &[(&format!("part-{sha}.json"), text)],
+        &lays,
+    ));
+    // a translator's profile beside the media, as it should be and in every way it is left out
+    let listed = |build: &str, f: &dyn Fn(&mut Value)| {
+        edit(build, &|v| {
+            let mut with = two_media(build);
+            with.profile = Some(profile(&with));
+            let p = entry(&with).files.pop().and_then(|p| serde_json::to_value(p).ok());
+            if let Some(files) = v["files"].as_array_mut() {
+                files.extend(p);
+            }
+            f(&mut v["files"]);
+        })
+    };
+    let (index, text, sha) = with_part(vec![
+        listed("ab12-0330", &|_| {}),
+        listed("ab12-0331", &|f| f[3]["unpacked"] = Value::Null),
+        listed("ab12-0332", &|f| f[3]["encoding"] = json!("")),
+        listed("ab12-0333", &|f| f[3]["unpacked"]["size"] = json!((8u64 << 20) + 1)),
+        listed("ab12-0334", &|f| f[3]["optional"] = json!(false)),
+        listed("ab12-0335", &|f| {
+            let again = f[3].clone();
+            if let Some(files) = f.as_array_mut() {
+                files.push(again);
+            }
+        }),
+    ]);
+    out.push(listing_read(
+        "a translator's profile, and every way it is left out",
         &index,
         &[(&format!("part-{sha}.json"), text)],
         &lays,

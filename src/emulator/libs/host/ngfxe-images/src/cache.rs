@@ -12,7 +12,7 @@
 //! ([`Image::of_own_lay`], every image of more than one medium among them) therefore goes to the factory's folder, where
 //! another die of its build is found and kept ([`crate::offer::Local::Other`]).
 
-use ngfxe_emu_proto::factory::{FACTORY_REV, PARTIAL, die_path, rev_dir, stamp_path};
+use ngfxe_emu_proto::factory::{FACTORY_REV, PARTIAL, PROFILE, die_path, rev_dir, stamp_path};
 
 use crate::manifest::{Image, Medium, medium_file_name};
 
@@ -37,6 +37,12 @@ pub fn image_medium(img: &Image, m: &Medium) -> String {
 #[must_use]
 pub fn image_stamp(img: &Image) -> String {
     stamp_path(&img.build, revision(img))
+}
+
+/// Where the translator's profile made for an image goes: beside its die, where its phones' sessions look for it.
+#[must_use]
+pub fn image_profile(img: &Image) -> String {
+    format!("{}/{PROFILE}", rev_dir(&img.build, revision(img)))
 }
 
 /// Where an image's file waits while it comes down (a later fetch resumes it).
@@ -73,6 +79,7 @@ mod tests {
         img.factory = FACTORY_REV + 4;
         assert_eq!(image_die(&img), format!("ab12-0200/r{FACTORY_REV}/final.nor"));
         assert_eq!(image_stamp(&img), format!("ab12-0200/r{FACTORY_REV}/stamp.json"));
+        assert_eq!(image_profile(&img), format!("ab12-0200/r{FACTORY_REV}/dsp-xlat.xlp"));
         let nand = img.media[0].clone();
         assert_eq!(
             image_medium(&img, &nand),

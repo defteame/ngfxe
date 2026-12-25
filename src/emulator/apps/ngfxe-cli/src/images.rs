@@ -470,6 +470,7 @@ mod tests {
             notes: String::new(),
             media: Vec::new(),
             procedure: String::new(),
+            profile: None,
         };
         assert_eq!(
             ngfxe_images::cache::image_die(&img),

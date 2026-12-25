@@ -379,6 +379,7 @@ fn made(f: &Facts, die: &[u8], stamp: Option<&[u8]>) -> (Image, Vec<u8>) {
         notes: String::new(),
         media: Vec::new(),
         procedure: String::new(),
+        profile: None,
     };
     (img, gz)
 }

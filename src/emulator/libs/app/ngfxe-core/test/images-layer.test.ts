@@ -708,8 +708,8 @@ const TWO = "ab12-0200-r7-m9";
 const DIR = "dies/ab12-0200/r3";
 
 /** The rig's server with a registry's index in place of the manifest's: the rig's image, and in a part of their kind a
- *  die of two media, whose NOR and NAND are `nor` and `nand`. */
-function withTwo(quirks: Quirks = {}): { r: Rig; nor: Uint8Array; nand: Uint8Array } {
+ *  die of two media, whose NOR and NAND are `nor` and `nand`, with the translator's profile `list` where given. */
+function withTwo(quirks: Quirks = {}, list?: Uint8Array): { r: Rig; nor: Uint8Array; nand: Uint8Array } {
   const nor = die().map((b) => b ^ 0x55);
   const nand = die().slice(0, 300_000);
   const blob = (b: Uint8Array) => ({ size: b.length, sha256: sha(b) });
@@ -768,6 +768,7 @@ function withTwo(quirks: Quirks = {}): { r: Rig; nor: Uint8Array; nand: Uint8Arr
         file("stamp", `${TWO}.stamp.json`, stampOf("ab12-0200", 7, 9, nor, { slot: "soc.nand", image: blob(nand) })),
         // a file of a role no reader knows yet, which is not on the server: left out, never asked for
         { ...file("state", `${TWO}.state.gz`, gz(nand)), optional: true },
+        ...(list === undefined ? [] : [{ ...file("profile", `${TWO}.xlp.gz`, gz(list), list), optional: true }]),
       ],
       { factory: 7, machine_behaviour: 9, procedure: "test-lay" },
     );
@@ -886,6 +887,29 @@ describe("an image of two media in the worker", () => {
       r.seen.slice(from).some((s) => s.url.endsWith(".nor.gz")),
       "the NOR had come",
     ).toBe(false);
+  });
+
+  it("brings its translator's profile, and is installed without one that does not come as listed", async () => {
+    const list = new TextEncoder().encode("XLP3 a list ".repeat(40));
+    const at = `${BASE}${TWO}.xlp.gz`;
+    const bent = (b: Uint8Array) => b.map((x, i) => (i === 20 ? x ^ 1 : x));
+    const ways: [string, (b: Uint8Array) => Uint8Array | null, boolean][] = [
+      ["as listed", (b) => b, true],
+      ["not there", () => null, false],
+      ["a byte changed", bent, false],
+      ["cut short", (b) => b.slice(0, -1), false],
+    ];
+    for (const [what, change, kept] of ways) {
+      const { r, nor } = withTwo({}, list);
+      const served = change(r.pub.files.get(at) ?? new Uint8Array());
+      if (served === null) r.pub.files.delete(at);
+      else r.pub.files.set(at, served);
+      expect(rowOfTwo(await listed(r, { lays: LAYS })), what).toMatchObject({ action: "download" });
+      expect(await fetchedTwo(r), what).toEqual({ kind: "done", key: `${DIR}/final.nor` });
+      expect(r.store.get(`${DIR}/final.nor`)?.length, what).toBe(nor.length);
+      expect(r.store.get(`${DIR}/dsp-xlat.xlp`), what).toEqual(kept ? list : undefined);
+      expect(rowOfTwo(await listed(r, { lays: LAYS })), what).toMatchObject({ action: "power_on" });
+    }
   });
 
   it("is refused before anything comes by a core that keeps no other media", async () => {

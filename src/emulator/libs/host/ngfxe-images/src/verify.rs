@@ -12,7 +12,7 @@ use std::fmt;
 use ngfxe_digest::sha256_hex;
 
 use crate::gzip::{self, GzipError};
-use crate::manifest::{Blob, Image, Medium, Remote, medium_ext};
+use crate::manifest::{Blob, Image, Medium, Profile, Remote, medium_ext};
 
 /// The factory stamp's schema id.
 pub use ngfxe_emu_proto::FACTORY_STAMP_SCHEMA as STAMP_SCHEMA;
@@ -99,6 +99,14 @@ pub fn open_image(img: &Image, got: &[u8]) -> Result<Vec<u8>, VerifyError> {
 /// [`VerifyError`]: the first check that fails.
 pub fn open_medium(m: &Medium, got: &[u8]) -> Result<Vec<u8>, VerifyError> {
     open_member(("other medium's file", "other medium"), &m.image, &m.file, got)
+}
+
+/// The translator's profile in what came down for it: checked as the die is ([`open_image`]).
+///
+/// # Errors
+/// [`VerifyError`]: the first check that fails.
+pub fn open_profile(p: &Profile, got: &[u8]) -> Result<Vec<u8>, VerifyError> {
+    open_member(("profile's file", "profile"), &p.image, &p.file, got)
 }
 
 /// A member and what it holds, by the names `what` an error gives them.

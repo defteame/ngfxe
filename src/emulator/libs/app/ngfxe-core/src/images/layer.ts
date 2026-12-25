@@ -696,6 +696,11 @@ class Images {
       files.push(stamp);
       paths.push(`dies/${rules.imageStamp(img, this.self.factory)}`);
     }
+    const profile = await this.profile(img, source, credentials);
+    if (profile !== null) {
+      files.push(profile);
+      paths.push(`dies/${rules.imageProfile(img, this.self.factory)}`);
+    }
     // where it came from, beside it (the app marks it pre-built)
     files.push(new TextEncoder().encode(`ready-made ${source}\n`));
     paths.push(`dies/${rules.imageDir(img, this.self.factory)}/origin`);
@@ -713,6 +718,28 @@ class Images {
       await store.remove(p);
     }
     return key;
+  }
+
+  /** The translator's profile that comes with an image, checked; null where the image has none, or where no place gives
+   *  the one its listing names: it is worth speed alone, so the image is installed without it and nothing is said. */
+  private async profile(img: rules.Image, source: string, credentials: RequestCredentials): Promise<Uint8Array | null> {
+    const p = img.profile;
+    for (const place of p === undefined ? [] : [p.file.url, ...(p.file.mirrors ?? [])]) {
+      const at = rules.resolve(source, place);
+      if (p === undefined || "error" in at) {
+        continue;
+      }
+      try {
+        const max = Math.max(p.file.size, p.image.size);
+        const opened = await rules.openProfile(p, await this.getSmall(at.url, max, "no-store", credentials));
+        if (!("error" in opened)) {
+          return opened.die;
+        }
+      } catch {
+        // the next place, or none
+      }
+    }
+    return null;
   }
 
   /** A member down into its part and read back: its place, then its mirrors (one that fails tries the next: the same
