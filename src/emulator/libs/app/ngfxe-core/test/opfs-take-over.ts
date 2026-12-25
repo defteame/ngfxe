@@ -138,6 +138,12 @@ async function tab(name: "A" | "B", dir: string): Promise<NgfxeCore> {
   await core.ready();
   return core;
 }
+/** The file `name` taken out of the phone's folder, where it is there. */
+async function without(name: string): Promise<void> {
+  let dir = await navigator.storage.getDirectory();
+  for (const part of folder.split("/")) dir = await dir.getDirectoryHandle(part);
+  await dir.removeEntry(name).catch(() => undefined);
+}
 const result: Record<string, unknown> = { ok: false, at };
 /** A's phone's own time, ms. */
 let guest = 0;
@@ -167,6 +173,8 @@ try {
     }
     await sleep(3000);
     refused = false;
+    // the page makes the list by itself some time after the phone was made: one that is there is not made again
+    if (at === "list") await without(late[0]);
     armed = true;
     if (at === "list") a.openFiles(phone.key);
     if (at === "options") a.remember(phone.key, { ...options, lcd_strength: 50 });
