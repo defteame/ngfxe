@@ -2470,7 +2470,8 @@ pub(super) static STEPS: &[Row] = &[
     // so, without one)
     Row::new(
         "features-wd2-recorder",
-        "the wd2 family's voice recorder records the microphone and plays it back (wd2_recorder)",
+        "the wd2 family's voice recorder records the microphone and plays it back, the same with the speed switches an app \
+         sets (wd2_recorder)",
         In::Long,
         Run::Feature(
             &[
@@ -2486,7 +2487,8 @@ pub(super) static STEPS: &[Row] = &[
                 "--locked",
             ],
             "the wd2 family's microphone is no longer recorded: the DSP read no microphone word while the recorder \
-             recorded, the playback did not carry the tone, or the run stopped",
+             recorded, the playback did not carry the tone, or the run stopped; or the recording or the machine is another \
+             with the speed switches on",
         ),
     )
     .of("wd2"),

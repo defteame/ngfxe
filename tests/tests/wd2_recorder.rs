@@ -22,13 +22,17 @@
 //!   whole recording, not a part of it. So the microphone's sound went into the codec interface, the DSP's encoder and
 //!   the phone's file, and back out.
 //!
+//! The walk's transcript of the MDI, by which it knows the searches, keeps the MCU's lead and the DSP's batches off. So
+//! the phone runs once more as an app runs it, every speed switch on and no transcript: the same keys at the same steps
+//! give the same sound and the same machine to the byte, and the MCU did run ahead of the DSP.
+//!
 //! It prints the tone's level and the codec interface's counts, never a sample. No firmware byte is kept.
 
 use ngfxe_assembly::any::AnyNode;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::procedure::dct4_wd2;
 use ngfxe_emu_proto::api::Command;
-use ngfxe_emu_proto::common::HostPath;
+use ngfxe_emu_proto::common::{HostPath, KeyId};
 use ngfxe_emu_proto::options::{ImageSource, MicOptions, SessionOptions};
 use ngfxe_emu_proto::payload::Pcm;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
@@ -36,7 +40,7 @@ use ngfxe_mdi::mdit;
 use ngfxe_mdi::msg::{l1, res};
 use ngfxe_mdi::transcript::Dir;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
-use ngfxe_tests::session::{Frontend, steady};
+use ngfxe_tests::session::{Frontend, sections_differing, steady};
 use ngfxe_tests::soak::{SECOND, secs};
 use ngfxe_tests::wd2::{ASKED_SHA256, IDLE_SHA256, PHONES};
 use ngfxe_tests::{fail, read_image};
@@ -121,11 +125,20 @@ struct Phone {
     pcm: Vec<i16>,
     /// The MDI's transcript so far.
     mdi: Vec<u8>,
+    /// The die it started from.
+    die: Vec<u8>,
+    /// The keys so far: each one's step, the key, and whether it went down.
+    keys: Vec<(u64, KeyId, bool)>,
 }
 
 impl Phone {
-    /// The session on the die, the microphone hearing `mic` at [`MIC_HZ`] (as `--mic FILE.wav`).
+    /// The session on the die, the microphone hearing `mic` at [`MIC_HZ`] (as `--mic FILE.wav`), with a transcript.
     fn open_hearing(test: &str, die: Vec<u8>, mic: Vec<i16>) -> Result<Phone, Failed> {
+        Phone::opened(test, die, mic, false)
+    }
+
+    /// ... or, where `app`, with the speed switches as an app sets them and no transcript.
+    fn opened(test: &str, die: Vec<u8>, mic: Vec<i16>, app: bool) -> Result<Phone, Failed> {
         let mut o = SessionOptions::default();
         o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
         // the sound kept for the trial, as for an app
@@ -137,19 +150,28 @@ impl Phone {
             wav: HostPath(String::from("tones.wav")),
         });
         let inputs = SessionInputs {
-            image: Some(Ok(die)),
+            image: Some(Ok(die.clone())),
             mic: Some(Ok(Pcm {
                 rate: MIC_HZ,
                 samples: mic,
             })),
             ..SessionInputs::default()
         };
-        let mut s = Session::open(o, inputs).map_err(|e| fail(format!("the session does not open: {:?}", e.lines)))?;
-        s.record_mdi_transcript();
+        let opened = if app {
+            Session::open_app(o, inputs)
+        } else {
+            Session::open(o, inputs)
+        };
+        let mut s = opened.map_err(|e| fail(format!("the session does not open: {:?}", e.lines)))?;
+        if !app {
+            s.record_mdi_transcript();
+        }
         let mut p = Phone {
             f: Frontend::new(test, s),
             pcm: Vec::new(),
             mdi: Vec::new(),
+            die,
+            keys: Vec::new(),
         };
         p.take();
         Ok(p)
@@ -180,15 +202,25 @@ impl Phone {
         steady(&self.f.s)
     }
 
+    /// Gives the phone `key`, pressed or let go.
+    fn key(&mut self, key: KeyId, down: bool) {
+        self.keys.push((self.f.s.steps(), key, down));
+        self.f.s.command(Command::Key { key, down });
+        self.take();
+    }
+
+    /// The whole machine, as a snapshot holds it.
+    fn state(&mut self) -> Result<Vec<u8>, Failed> {
+        self.f.s.schema().map(|(file, _)| file).map_err(fail)
+    }
+
     /// Presses `name` for [`HOLD`] steps, then runs `after` steps more.
     fn press(&mut self, name: &str, after: u64) -> Result<(), Failed> {
         let key = self.f.key(name);
-        self.f.s.command(Command::Key { key, down: true });
-        self.take();
+        self.key(key, true);
         let to = self.f.s.steps() + HOLD;
         self.run_to(to)?;
-        self.f.s.command(Command::Key { key, down: false });
-        self.take();
+        self.key(key, false);
         let to = self.f.s.steps() + after;
         self.run_to(to)
     }
@@ -314,6 +346,32 @@ fn tone_in(x: &[i16]) -> f64 {
     (s1 * s1 + s2 * s2 - c * s1 * s2).max(0.0).sqrt() / x.len() as f64
 }
 
+/// `first`'s walk once more as an app runs the phone (the module's text).
+fn as_an_app(c: &mut Checks, first: &mut Phone) -> Result<(), Failed> {
+    let t0 = std::time::Instant::now();
+    let mut p = Phone::opened("voice recorder, as an app", first.die.clone(), tones(), true)?;
+    for &(at, key, down) in &first.keys {
+        p.run_to(at)?;
+        p.key(key, down);
+    }
+    p.run_to(first.f.s.steps())?;
+    let leads = match p.f.s.assembled().machine.nodes().first() {
+        Some(AnyNode::Wd2(n)) => n.lead_stats().leads,
+        _ => 0,
+    };
+    say(&format!(
+        "wd2_recorder: as an app runs the phone, {leads} lead(s) of the MCU; {:.0} s of host time",
+        t0.elapsed().as_secs_f64()
+    ));
+    c.ok("the MCU ran ahead of the DSP", leads > 0)?;
+    c.ok("the same sound as in the walk with its transcript", p.pcm == first.pcm)?;
+    let (got, want) = (p.state()?, first.state()?);
+    c.ok(
+        &format!("the same machine; what differs: {}", sections_differing(&got, &want)),
+        got == want,
+    )
+}
+
 /// The voice recorder (the module's text).
 fn voice_recorder(c: &mut Checks, at: usize) -> Result<(), Failed> {
     let ((build, _), walk) = (PHONES[at], &WALKS[at]);
@@ -402,7 +460,7 @@ fn voice_recorder(c: &mut Checks, at: usize) -> Result<(), Failed> {
         &format!("the recording plays the microphone's tone back, over {PLAYED_BLOCKS} blocks"),
         played > PLAYED_BLOCKS,
     )?;
-    Ok(())
+    as_an_app(c, &mut p)
 }
 
 fn main() {
