@@ -177,6 +177,17 @@ impl Visit for UserPlane {
         v.bool(&mut self.ul_resolved);
         v.field("u.chreq_wait");
         v.u8(&mut self.chreq_wait);
+        // only a cell with more than one PDCH has it, and such a cell is a fact of the `net` section
+        if let Some(m) = &mut self.multi {
+            v.field("u.multi.class");
+            v.u8(&mut m.class);
+            v.field("u.multi.slots");
+            v.u8(&mut m.slots);
+            v.field("u.multi.wait");
+            v.u8(&mut m.wait);
+            v.field("u.multi.n_blocks");
+            v.u32(&mut m.n_blocks);
+        }
         v.mark(0x4950_0003);
         self.ip.visit(v);
     }

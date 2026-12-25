@@ -24,7 +24,7 @@
 //! | 0 (combination IV) | FCCH, SCH (BSIC and reduced frame number, 45.003 §4.7), BCCH and nine CCCH blocks (xCCH coding, §4.1), a dummy burst in frame 50 | 8- or 11-bit access bursts, parity coloured with the BSIC ([`access`]); 8-bit ones to [`AirL2::rach`] |
 //! | `sdcch_tn` (VII) | SDCCH/8 and SACCH/C8 blocks; dummy bursts for a subchannel with no block | blocks to [`AirL2::ul`] |
 //! | `tch_tn` (I), while the TCH/F is up | FACCH/F blocks stealing traffic blocks, else the far end's speech ([`speech`]) as TCH/FS (§3.1), diagonally interleaved over eight bursts (§3.1.3) with stealing flags (§4.2.5); the SACCH/TF | deinterleaved: stolen blocks to [`AirL2::ul`], speech to the far end |
-//! | `pdch_tn` (XIII, with GPRS) | radio blocks in CS-1 to CS-4 as the engine gives each ([`AirL2::pdch_dl`], 45.003 §5.1); dummy bursts in PTCCH frames | radio blocks in the scheme their stealing flags name, to [`AirL2::pdch_ul`] |
+//! | `pdch_tn` (XIII, with GPRS), and the timeslots of `pdch_more` | radio blocks in CS-1 to CS-4 as the engine gives each ([`AirL2::pdch_dl`], 45.003 §5.1); dummy bursts in PTCCH frames | radio blocks in the scheme their stealing flags name, to [`AirL2::pdch_ul`] |
 //! | the others | dummy bursts | — |
 //!
 //! Every normal burst carries the BCC's training sequence (45.002 §5.2.3; the network's assignments give TSC = BCC).
@@ -136,6 +136,8 @@ pub struct Layout {
     pub tch_tn: u8,
     /// The timeslot of the PDCH (combination XIII), when the cell offers GPRS.
     pub pdch_tn: Option<u8>,
+    /// The timeslots of the cell's further PDCHs, a bit each (TN0 the lowest); 0 on a cell with one.
+    pub pdch_more: u8,
     /// The level at the handset, dBm (`--net rxlev=`).
     pub rxlev_dbm: i32,
     /// Machine ticks in a TDMA frame.
@@ -152,7 +154,7 @@ impl Layout {
             Combination::Vii
         } else if tn == self.tch_tn {
             Combination::I
-        } else if Some(tn) == self.pdch_tn {
+        } else if Some(tn) == self.pdch_tn || (self.pdch_more >> (tn & 7)) & 1 != 0 {
             Combination::Xiii
         } else {
             Combination::None
@@ -268,7 +270,8 @@ pub trait Network: Engine + Any + Send {
     fn report(&self, f: &mut dyn fmt::Write) -> fmt::Result;
 }
 
-/// The burst front end's settings, from the network options `ber`, `seed`, `speech`, `codec` and `cs` (build facts).
+/// The burst front end's settings, from the network options `ber`, `seed`, `speech`, `codec`, `cs` and `slots` (build
+/// facts).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AirConfig {
     /// Raw bit errors on the downlink's coded bits, parts per million (`--net ber=`, 0..=1,000,000); RXQUAL measures
@@ -285,6 +288,9 @@ pub struct AirConfig {
     /// The coding scheme of the PDCH's data blocks (`--net cs=`), for uplink assignments and downlink data blocks; the
     /// node copies it to `ngfxe-vnet`'s `Vnet::pdch_cs`.
     pub cs: Cs,
+    /// The timeslots that carry packet data (`--net slots=`), 1 to 4; the assembly gives the cell of `ngfxe-vnet` as
+    /// many, and the front end reads them from its [`Layout`].
+    pub pdchs: u8,
 }
 
 impl Default for AirConfig {
@@ -297,6 +303,7 @@ impl Default for AirConfig {
             codec: Codec::Fr,
             noise_floor: true,
             cs: Cs::Cs1,
+            pdchs: 1,
         }
     }
 }
@@ -953,7 +960,11 @@ impl Bts {
         }
         let a = &mut self.gather[g];
         if !a.live {
-            *a = Gather::begin(block, schedule::last_frame(comb, block.chan, block.frame));
+            // a handset sends three timeslots after the downlink slot of the same number, so from timeslot 4 on a burst
+            // ends no sooner than the next frame begins: such a block is given up a frame later
+            let late = i64::from(u64::from(block.tn) + uplink::UPLINK_DELAY_SLOTS + 1 >= 8);
+            let last = schedule::last_frame(comb, block.chan, block.frame);
+            *a = Gather::begin(block, tdma::fn_add(last, late));
         }
         if a.put(pos, e) {
             self.finish(net, fx, g);

@@ -591,6 +591,7 @@ impl Vnet {
             ip_services(cell),
         ));
         user_plane.ip.set_output(c.lines.trace, c.lines.host);
+        user_plane.multi = (cell.pdchs > 1).then(crate::gprs::multislot::Multi::default);
         // the streaming server's clip, in the mode the PDCH's scheme carries (`crate::stream`)
         if let Some(s) = user_plane.ip.stream_mut() {
             s.clip = crate::stream::clip_for(c.cs);

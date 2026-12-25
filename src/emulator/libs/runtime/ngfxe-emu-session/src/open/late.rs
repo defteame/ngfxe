@@ -264,10 +264,10 @@ pub(super) fn cell_of(c: &CellOptions) -> VnetCell {
 }
 
 /// The air between the cell and the handset that a session's options describe (read only by LLE mode's burst-level
-/// network): the far end's speech, the codec and the PDCH's coding scheme as they are. The radio's models each map them
+/// network): the far end's speech, the codec, the PDCH's coding scheme and its timeslots as they are. The radio's models each map them
 /// to their own type by an exhaustive match.
 pub(super) fn air_of(a: &AirOptions) -> AirConfig {
-    air_config(a.ber_ppm, a.seed, a.speech, a.codec, a.cs)
+    air_config(a.ber_ppm, a.seed, a.speech, a.codec, a.cs, a.slots)
 }
 
 /// What the DSP program of the image laid as `die` on the machine `r` asks of its memories: the MDI layout the

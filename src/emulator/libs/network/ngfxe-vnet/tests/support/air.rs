@@ -29,6 +29,7 @@ pub(crate) fn layout() -> Layout {
         sdcch_tn: 1,
         tch_tn: 2,
         pdch_tn: Some(3),
+        pdch_more: 0,
         rxlev_dbm: -62,
         ticks_per_frame: 120_000,
     }

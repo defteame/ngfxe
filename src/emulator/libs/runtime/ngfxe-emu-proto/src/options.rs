@@ -235,8 +235,8 @@ pub struct CellOptions {
     pub gprs: bool,
     /// `rac`: the routing area code, 0..255.
     pub rac: u8,
-    /// `ber`, `seed`, `speech`, `codec`, `cs`: the air between the cell and the handset, the far end's speech, a
-    /// call's codec and the PDCH's coding scheme. Only an LLE session's burst-level network reads them.
+    /// `ber`, `seed`, `speech`, `codec`, `cs`, `slots`: the air between the cell and the handset, the far end's speech,
+    /// a call's codec, the PDCH's coding scheme and its timeslots. Only an LLE session's burst-level network reads them.
     pub air: AirOptions,
     /// `internet`: the phone's internet, through the operator or the host; off by default.
     pub internet: Internet,
@@ -419,12 +419,14 @@ impl Default for CellOptions {
 
 /// The `--net` options' choices and their names, from `ngfxe-net-vocab`. Their order and defaults are part of the saved
 /// options (written by variant index).
-pub use ngfxe_net_vocab::net_options::{Content, FarSpeech, Internet, PdchCoding, SettingsFormat, SpeechCodec};
+pub use ngfxe_net_vocab::net_options::{
+    Content, FarSpeech, Internet, PdchCoding, PdchSlots, SettingsFormat, SpeechCodec,
+};
 
 /// The burst-level network's keys: what an LLE session's radio meets on the air, what the far end says on a call, the
-/// codec the network assigns it and the coding scheme of the PDCH's data blocks. HLE mode's network exchanges layer-2
-/// blocks with the DSP model and reads none of them. [`Default`]: an error-free channel of seed 0, the far end playing
-/// what the call's number plays (`number`), the full rate, CS-1.
+/// codec the network assigns it, the coding scheme of the PDCH's data blocks and the timeslots that carry them. HLE
+/// mode's network exchanges layer-2 blocks with the DSP model and reads none of them. [`Default`]: an error-free channel
+/// of seed 0, the far end playing what the call's number plays (`number`), the full rate, CS-1 on one timeslot.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct AirOptions {
     /// `ber=PPM`: raw bit errors injected on the downlink's coded bits, in parts per million, 0..=1,000,000 (what
@@ -440,6 +442,10 @@ pub struct AirOptions {
     /// `cs=1..4`: the coding scheme of the PDCH's data blocks both ways: what the network's uplink assignments command
     /// and its downlink data blocks use (45.003 §5.1).
     pub cs: PdchCoding,
+    /// `slots=1..4`: the timeslots that carry packet data. A replay log holds it by name (`saved::named`); one that
+    /// does not name it ran with one.
+    #[serde(skip)]
+    pub slots: PdchSlots,
 }
 
 /// One event of the network's host script.

@@ -81,6 +81,10 @@ fn cell_facts(c: &VnetCell, v: &mut dyn Visitor) {
     v.fact(c.rac.fact_bits(), "the cell's routing area code (--net)");
     v.field("c->pdch_tn");
     v.fact(c.pdch_tn.fact_bits(), "the cell's PDCH timeslot");
+    if c.pdchs > 1 {
+        v.field("c->pdchs");
+        v.fact(c.pdchs.fact_bits(), "the cell's PDCH timeslots (--net slots)");
+    }
 }
 
 /// One dedicated channel with its two LAPDm links; a `moving_to` outside the channels refuses.

@@ -22,7 +22,7 @@ use crate::common::{
 use crate::options::{
     AbortAt, AirOptions, BootromDiscovery, CellOptions, Content, DspChoice, FarSpeech, FbusScript, FbusSend, FbusUntil,
     FbusWalk, ImageSource, Internet, JedecId, MicOptions, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding,
-    PhoneFolderRef, Rewind, SessionOptions, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, Watchdog,
+    PdchSlots, PhoneFolderRef, Rewind, SessionOptions, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, Watchdog,
 };
 use crate::payload::{
     Diagnostic, FrameFormat, HostPoint, InputKind, InputSupply, Line, MmsPart, NetAnswer, NetAsk, NetEvent, NetFailure,
@@ -155,6 +155,7 @@ pub fn options(g: &mut G) -> SessionOptions {
             speech: g.pick(&FarSpeech::ALL),
             codec: g.pick(&SpeechCodec::ALL),
             cs: g.pick(&PdchCoding::ALL),
+            slots: g.pick(&PdchSlots::ALL),
         },
         internet: g.pick(&Internet::ALL),
         content: g.pick(&Content::ALL),

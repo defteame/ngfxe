@@ -76,9 +76,15 @@ impl Default for WorldOptions {
     }
 }
 
+/// The cell of `w` with the timeslots of packet data `air` names, one without it.
+#[cfg(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2"))]
+fn cell_of(w: &WorldOptions, air: Option<&ngfxe_vnet::AirConfig>) -> VnetCell {
+    w.cell.unwrap_or_default().with_pdchs(air.map_or(1, |a| a.pdchs))
+}
+
 /// The network a UPP node's radio camps on, from `w` and the node's knobs `o`, on a machine clocked at `hz`. `--net off`
-/// builds the default cell off the air. The air's TCH/F codec and PDCH coding scheme apply in LLE mode with a cell on
-/// the air; HLE mode keeps the full rate and CS-1.
+/// builds the default cell off the air. The air's TCH/F codec, PDCH coding scheme and packet timeslots apply in LLE
+/// mode with a cell on the air; HLE mode keeps the full rate, CS-1 and one timeslot.
 ///
 /// # Errors
 ///
@@ -99,7 +105,7 @@ pub fn upp_network(w: &WorldOptions, o: &UppOptions, hz: u64) -> Result<Box<Vnet
         cs: air.map_or(Cs::Cs1, |a| a.cs),
         on_air: w.cell.is_some(),
         handset: w.handset,
-        ..NetConfig::new(w.cell.unwrap_or_default(), hz)
+        ..NetConfig::new(cell_of(w, air), hz)
     }));
     for e in &w.host_events {
         net.host_add(e).map_err(|_| {
@@ -112,7 +118,8 @@ pub fn upp_network(w: &WorldOptions, o: &UppOptions, hz: u64) -> Result<Box<Vnet
 }
 
 /// The network a TIKU node's radio camps on, from `w` and the node's knobs `o`, on a machine clocked at `hz`, as
-/// [`upp_network`] builds the UPP's in LLE mode: the air's TCH/F codec and PDCH coding scheme with a cell on the air.
+/// [`upp_network`] builds the UPP's in LLE mode: the air's TCH/F codec, PDCH coding scheme and packet timeslots with a
+/// cell on the air.
 ///
 /// # Errors
 ///
@@ -150,7 +157,7 @@ fn own_code_network(
         cs: air.map_or(Cs::Cs1, |a| a.cs),
         on_air: w.cell.is_some(),
         handset: w.handset,
-        ..NetConfig::new(w.cell.unwrap_or_default(), hz)
+        ..NetConfig::new(cell_of(w, air), hz)
     }));
     for e in &w.host_events {
         net.host_add(e).map_err(|_| {

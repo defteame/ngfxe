@@ -46,7 +46,8 @@ its picture has none of a real camera's noise. More of them fit than the camera'
 
 GPRS gets one packet-data timeslot ([Data](known-limitations.md#by-feature)). The two apps give the 6230, the 7610 and
 the 6600 coding scheme CS-4, more than twice as fast as CS-1, which every other phone gets. The command line uses CS-1
-unless it names another scheme (`--net cs=`, with the DSP's own code).
+unless it names another scheme (`--net cs=`, with the DSP's own code), and can give a phone's downloads up to four
+timeslots (`--net slots=`).
 
 What differs between the web app and the desktop app is the same on every phone. It is in the known limitations,
 under [the web app and the desktop app](known-limitations.md#the-web-app-and-the-desktop-app).

@@ -294,6 +294,7 @@ impl Engine for NoNet {
             sdcch_tn: 1,
             tch_tn: 2,
             pdch_tn: None,
+            pdch_more: 0,
             rxlev_dbm: -62,
             ticks_per_frame: ngfxe_gsm::tdma::ticks_per_frame(crate::TIME_BASE.step_hz()),
         }

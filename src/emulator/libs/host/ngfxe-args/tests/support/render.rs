@@ -509,6 +509,9 @@ fn cell_spec(c: &CellOptions) -> Result<Option<String>, Inexpressible> {
     if c.air.cs != d.air.cs {
         kv.push(format!("cs={}", c.air.cs.number()));
     }
+    if c.air.slots != d.air.slots {
+        kv.push(format!("slots={}", c.air.slots.number()));
+    }
     if c.air.speech != d.air.speech {
         kv.push(format!("speech={}", c.air.speech.name()));
     }

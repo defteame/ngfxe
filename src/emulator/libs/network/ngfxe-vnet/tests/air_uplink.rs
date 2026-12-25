@@ -146,6 +146,55 @@ fn an_sdcch_block_is_heard_burst_by_burst() {
     );
 }
 
+/// Radio blocks one after another reach the engine whole on every timeslot packet data may have. From timeslot 4 on a
+/// burst ends when the network's next frame has begun, so a block's last one is heard in the frame after the block's.
+#[test]
+fn a_packet_block_is_heard_whole_on_the_later_timeslots() {
+    for tn in 3..8u8 {
+        let l = ngfxe_bts::Layout {
+            pdch_tn: Some(tn),
+            ..layout()
+        };
+        let cfg = AirConfig {
+            noise_floor: false,
+            ..AirConfig::default()
+        };
+        let k0: u64 = 52 * 9;
+        let (mut bts, mut toy) = (Bts::new(&l, &cfg), Toy::new(l, 7));
+        bts.advance(&mut toy, &mut Effects::default(), air::tick(&l, k0));
+        let mut want = Vec::new();
+        // a 52-multiframe: twelve blocks
+        for k in k0..k0 + 52 {
+            let fn_ = (k % u64::from(ngfxe_gsm::tdma::HYPERFRAME)) as u32;
+            let Up::Block { chan, sub, pos, first } = schedule::up(Combination::Xiii, tn, fn_) else {
+                continue;
+            };
+            let block: [u8; 23] = core::array::from_fn(|i| (i as u8).wrapping_mul(11) ^ sub);
+            if pos == 0 {
+                want.push((
+                    UmBlock {
+                        arfcn: 62,
+                        tn,
+                        chan,
+                        sub,
+                        frame: first,
+                    },
+                    block,
+                ));
+            }
+            let e = xcch::encode(&block);
+            let (t0, iq) = transmit(&up_normal(62, tn, fn_, &e[usize::from(pos)], 5), k, u64::from(tn), 0);
+            // the network's frames go on until the burst's last sample
+            bts.advance(&mut toy, &mut Effects::default(), t0 + STEP * iq.len() as u64);
+            let h = hear(&mut bts, &mut toy, 62, t0, &iq).unwrap();
+            assert!(h.taken && (h.slot.tn, h.slot.frame) == (tn, fn_), "{h:?}");
+        }
+        assert_eq!(want.len(), 12);
+        assert_eq!(toy.ups(), want, "timeslot {tn}");
+        assert_eq!((bts.stats().ul_blocks, bts.stats().ul_bad), (12, 0), "timeslot {tn}");
+    }
+}
+
 /// Another carrier, a timeslot with no channel, and noise on the RACH are refused (counted as lost).
 #[test]
 fn what_the_receiver_refuses() {

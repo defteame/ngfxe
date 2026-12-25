@@ -50,6 +50,7 @@ fn cell(v: &mut dyn Visitor, c: &mut VnetCell) {
     v.bool(&mut c.gprs);
     v.u8(&mut c.rac);
     v.u8(&mut c.pdch_tn);
+    v.u8(&mut c.pdchs);
     let mut internet = internet_code(c.internet);
     v.u8(&mut internet);
     c.internet = match internet {
@@ -175,7 +176,7 @@ mod tests {
                 dst: 1,
                 time: false,
                 auth: None,
-                ..VnetCell::default()
+                ..VnetCell::default().with_pdchs(3)
             },
             speech: Speech::Echo,
             codec: Codec::Efr,

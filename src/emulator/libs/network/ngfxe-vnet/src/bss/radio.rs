@@ -189,6 +189,11 @@ impl Engine for Vnet {
             sdcch_tn: c.sdcch_tn,
             tch_tn: c.tch_tn,
             pdch_tn: c.gprs.then_some(c.pdch_tn),
+            pdch_more: if c.gprs {
+                c.pdch_mask() & !(1 << (c.pdch_tn & 7))
+            } else {
+                0
+            },
             rxlev_dbm: c.rxlev_dbm,
             ticks_per_frame: self.ticks_per_frame,
         }

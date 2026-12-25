@@ -167,6 +167,13 @@ impl Visit for Bts {
             l.pdch_tn.map_or(0xFFFF, u64::from),
             "the cell's PDCH timeslot (--net gprs)",
         );
+        if l.pdch_more != 0 {
+            v.field("layout.pdch_more");
+            v.fact(
+                l.pdch_more.fact_bits(),
+                "the cell's further PDCH timeslots (--net slots)",
+            );
+        }
         v.field("layout.rxlev_dbm");
         v.fact(l.rxlev_dbm.fact_bits(), "the cell's level (--net)");
         v.field("layout.ticks_per_frame");

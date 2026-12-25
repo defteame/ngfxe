@@ -7,7 +7,7 @@
 use ngfxe_bytes::hex::digit;
 use ngfxe_emu_proto::options::{
     AbortAt, CellOptions, Content, FBUS_PAYLOAD_MAX, FarSpeech, FbusSend, FbusUntil, FbusWalk, Internet, JedecId,
-    MMIO_WINDOWS_MAX, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding, REWIND_SLOTS_MAX, Rewind,
+    MMIO_WINDOWS_MAX, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding, PdchSlots, REWIND_SLOTS_MAX, Rewind,
     SNAPSHOT_AT_MAX, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, WATCH_MAX,
 };
 use ngfxe_emu_proto::sms::{PARTS_MAX, Sender, parts, port_parts, sender};
@@ -447,6 +447,10 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
         "seed" if (0..=0x7FFF_FFFF).contains(&x) => c.air.seed = x as u32,
         "cs" => match PdchCoding::from_number(x) {
             Some(cs) => c.air.cs = cs,
+            None => return false,
+        },
+        "slots" => match PdchSlots::from_number(x) {
+            Some(slots) => c.air.slots = slots,
             None => return false,
         },
         _ => return false,
@@ -1208,7 +1212,14 @@ mod tests {
         assert_eq!((c.air.cs, c.air.codec), (PdchCoding::Cs2, SpeechCodec::Amr7_4));
         assert!(net_cell(&mut c, "cs=0x3"));
         assert_eq!(c.air.cs, PdchCoding::Cs3);
+        // the timeslots that carry packet data
+        assert_eq!(c.air.slots, PdchSlots::One);
+        assert!(net_cell(&mut c, "slots=3"));
+        assert_eq!((c.air.slots, c.air.cs), (PdchSlots::Three, PdchCoding::Cs3));
         for bad in [
+            "slots=0",
+            "slots=5",
+            "slots=",
             "cs=0",
             "cs=5",
             "cs=-1",

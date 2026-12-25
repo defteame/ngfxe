@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use ngfxe_emu_proto::api::{Command, Event, ReplayRecord};
-use ngfxe_emu_proto::options::{DspChoice, PdchCoding, SpeechCodec};
+use ngfxe_emu_proto::options::{DspChoice, PdchCoding, PdchSlots, SpeechCodec};
 use ngfxe_emu_proto::testing::{
     COMMAND_VARIANTS, EVENT_VARIANTS, G, command, command_variant, event, event_variant, header, options, record,
 };
@@ -177,5 +177,18 @@ fn the_schemes_numbers() {
     assert_eq!(PdchCoding::default(), PdchCoding::Cs1);
     for n in [0, 5, -1, 256 + 1] {
         assert_eq!(PdchCoding::from_number(n), None, "{n}");
+    }
+}
+
+/// Every count of timeslots reads back as itself; 0, 5 and a negative number read as none; the default is one.
+#[test]
+fn the_timeslots_numbers() {
+    for (i, c) in PdchSlots::ALL.into_iter().enumerate() {
+        assert_eq!(usize::from(c.number()), i + 1);
+        assert_eq!(PdchSlots::from_number(i64::from(c.number())), Some(c));
+    }
+    assert_eq!(PdchSlots::default(), PdchSlots::One);
+    for n in [0, 5, -1, 256 + 1] {
+        assert_eq!(PdchSlots::from_number(n), None, "{n}");
     }
 }

@@ -7,7 +7,7 @@
 use alloc::format;
 use alloc::string::String;
 
-use ngfxe_emu_core::net_options::{Content, FarSpeech, Internet, PdchCoding, SpeechCodec};
+use ngfxe_emu_core::net_options::{Content, FarSpeech, Internet, PdchCoding, PdchSlots, SpeechCodec};
 use ngfxe_mdi::mdit;
 use ngfxe_node_upp::config::DspSetup;
 use ngfxe_part_mem::nor::NorJedec;
@@ -121,10 +121,17 @@ pub fn vnet_cell(f: &CellFields<'_>) -> VnetCell {
     c
 }
 
-/// The air between cell and handset (`--net ber= seed= speech= codec= cs=`) for LLE mode's burst-level network
+/// The air between cell and handset (`--net ber= seed= speech= codec= cs= slots=`) for LLE mode's burst-level network
 /// (`ngfxe_node_upp::lle::air::CellAir`), noise floor always on. HLE mode reads only `speech`.
 #[must_use]
-pub fn air_config(ber_ppm: u32, seed: u32, speech: FarSpeech, codec: SpeechCodec, cs: PdchCoding) -> AirConfig {
+pub fn air_config(
+    ber_ppm: u32,
+    seed: u32,
+    speech: FarSpeech,
+    codec: SpeechCodec,
+    cs: PdchCoding,
+    slots: PdchSlots,
+) -> AirConfig {
     AirConfig {
         ber_ppm,
         seed: u64::from(seed),
@@ -132,6 +139,7 @@ pub fn air_config(ber_ppm: u32, seed: u32, speech: FarSpeech, codec: SpeechCodec
         codec: Codec::from(codec),
         noise_floor: true,
         cs: Cs::from(cs),
+        pdchs: slots.number(),
     }
 }
 
@@ -222,7 +230,7 @@ mod air_tests {
         assert_eq!(text(&cut.name_short), &b"sixteen letters"[..]);
     }
 
-    /// `--net cs=`, `codec=` and `speech=` reach the air settings.
+    /// `--net cs=`, `codec=`, `slots=` and `speech=` reach the air settings.
     #[test]
     fn the_coding_scheme_reaches_the_air() {
         for (n, cs) in [
@@ -231,9 +239,20 @@ mod air_tests {
             (PdchCoding::Cs3, Cs::Cs3),
             (PdchCoding::Cs4, Cs::Cs4),
         ] {
-            assert_eq!(air_config(0, 0, FarSpeech::Idle, SpeechCodec::Fr, n).cs, cs, "{n:?}");
+            assert_eq!(
+                air_config(0, 0, FarSpeech::Idle, SpeechCodec::Fr, n, PdchSlots::One).cs,
+                cs,
+                "{n:?}"
+            );
         }
-        let a = air_config(46_000, 7, FarSpeech::Echo, SpeechCodec::Efr, PdchCoding::Cs1);
+        let a = air_config(
+            46_000,
+            7,
+            FarSpeech::Echo,
+            SpeechCodec::Efr,
+            PdchCoding::Cs1,
+            PdchSlots::Three,
+        );
         assert_eq!(
             a,
             AirConfig {
@@ -241,11 +260,20 @@ mod air_tests {
                 seed: 7,
                 speech: Speech::Echo,
                 codec: Codec::Efr,
+                pdchs: 3,
                 ..AirConfig::default()
             }
         );
         assert_eq!(
-            air_config(0, 0, FarSpeech::Idle, SpeechCodec::Amr5_9, PdchCoding::Cs3).cs,
+            air_config(
+                0,
+                0,
+                FarSpeech::Idle,
+                SpeechCodec::Amr5_9,
+                PdchCoding::Cs3,
+                PdchSlots::One
+            )
+            .cs,
             Cs::Cs3
         );
     }

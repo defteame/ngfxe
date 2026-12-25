@@ -289,7 +289,7 @@ pub struct SessionArgs {
     /// (--port-in); broadcast=on or off: cell broadcast (--broadcast-in), whose texts every phone in the cell receives;
     /// time=on or off: the network sends its time after each registration, from clock=SECONDS since 1970 (2026-01-01
     /// 00:00 UTC by default) in zone=+HH:MM or -HH:MM with dst=0, 1 or 2 hours of daylight saving; for --dsp lle's
-    /// burst-level network ber seed speech codec cs); repeatable
+    /// burst-level network ber seed speech codec cs slots); repeatable
     #[arg(long, value_name = "SPEC", help_heading = "The user and the world")]
     pub net: Vec<String>,
     /// The SIM: mini, none or pin:NNNN
@@ -853,7 +853,7 @@ fn network(
                 "--net",
                 n,
                 "want off, or KEY=VAL,...: arfcn bsic plmn lac ci rxlev name short answer gprs rac internet content poc \
-                 relay stream mail push broadcast services settings ber seed speech codec cs",
+                 relay stream mail push broadcast services settings ber seed speech codec cs slots",
             ));
         }
     }

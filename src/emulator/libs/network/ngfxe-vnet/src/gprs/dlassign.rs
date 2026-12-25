@@ -91,6 +91,8 @@ impl Vnet {
         }
         ia_downlink(self, b.frame, l2);
         self.gprs_dl_begin();
+        // the CCCH's assignment names one timeslot; the rest follow on the TBF's own PACCH (`multislot`)
+        self.begin_dl_slots(false);
         let u = &mut self.user_plane.dl;
         u.want = false;
         u.ia_at = self.now.max(1);

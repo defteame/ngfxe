@@ -70,8 +70,10 @@ pub struct VnetCell {
     pub gprs: bool,
     /// Routing area code (24.008 §10.5.5.15).
     pub rac: u8,
-    /// The timeslot carrying the cell's PDCH.
+    /// The timeslot of the cell's PDCH; of several, the one with the uplink and the control blocks.
     pub pdch_tn: u8,
+    /// How many timeslots carry PDCHs (`slots=`), 1 to 4 ([`VnetCell::with_pdchs`], [`VnetCell::pdch_mask`]).
+    pub pdchs: u8,
     /// The internet option (`internet=`, off by default); when on, the operator sends the phone its settings over the
     /// air after registration and on demand ([`crate::ota`]).
     pub internet: Internet,
@@ -136,6 +138,29 @@ pub(crate) const fn internet_code(i: Internet) -> u8 {
 }
 
 impl VnetCell {
+    /// The cell with `n` timeslots of packet data, 1 to 4 (more is 4): one stays on TN3. More lie from TN3 up, past the
+    /// SDCCH's and the TCH's, the last but one of them the uplink's ([`VnetCell::pdch_tn`]).
+    #[must_use]
+    pub const fn with_pdchs(mut self, n: u8) -> VnetCell {
+        self.pdchs = match n {
+            0 => 1,
+            1..=4 => n,
+            _ => 4,
+        };
+        self.pdch_tn = if self.pdchs < 2 { 3 } else { 1 + self.pdchs };
+        self
+    }
+
+    /// The cell's PDCHs, a bit each timeslot (TN0 the lowest), without regard to [`VnetCell::gprs`].
+    #[must_use]
+    pub const fn pdch_mask(&self) -> u8 {
+        if self.pdchs < 2 {
+            1 << (self.pdch_tn & 7)
+        } else {
+            ((1 << self.pdchs) - 1) << 3
+        }
+    }
+
     /// Sets the network's names (`--net name= short=`) as `strcpy` would: the bytes and a NUL, cut to fit, the tail
     /// past the NUL kept. A name shorter than the default keeps the default's stale tail, which the snapshot hashes.
     pub fn set_names(&mut self, long: &str, short: &str) {
@@ -170,6 +195,7 @@ impl Default for VnetCell {
             gprs: false,
             rac: 0x01,
             pdch_tn: 3,
+            pdchs: 1,
             internet: Internet::Off,
             content: Content::Adapted,
             poc: false,

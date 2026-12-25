@@ -115,6 +115,44 @@ impl PdchCoding {
     }
 }
 
+/// How many of the cell's timeslots carry packet data (`--net slots=`), 1 to 4. A phone gets as many of them for its
+/// downlink as its multislot class receives on (3GPP TS 45.002 annex B).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum PdchSlots {
+    /// `1`: one.
+    #[default]
+    One,
+    /// `2`: two.
+    Two,
+    /// `3`: three.
+    Three,
+    /// `4`: four.
+    Four,
+}
+
+impl PdchSlots {
+    /// Every count, in order.
+    pub const ALL: [PdchSlots; 4] = [PdchSlots::One, PdchSlots::Two, PdchSlots::Three, PdchSlots::Four];
+
+    /// The count (1 to 4).
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        match self {
+            PdchSlots::One => 1,
+            PdchSlots::Two => 2,
+            PdchSlots::Three => 3,
+            PdchSlots::Four => 4,
+        }
+    }
+
+    /// The count `--net slots=` names, 1 to 4.
+    #[must_use]
+    pub fn from_number(n: i64) -> Option<PdchSlots> {
+        PdchSlots::ALL.into_iter().find(|c| i64::from(c.number()) == n)
+    }
+}
+
 /// The speech codec the network assigns a call's TCH/F (`--net codec=`; the channel mode, 44.018 §10.5.2.6): full rate
 /// (speech full rate version 1, the default), enhanced full rate (version 2) or adaptive multi-rate (version 3) in one
 /// codec mode, the only one the assignment's MultiRate configuration names.
@@ -334,6 +372,9 @@ mod tests {
         }
         for c in PdchCoding::ALL {
             assert_eq!(PdchCoding::from_number(i64::from(c.number())), Some(c));
+        }
+        for s in PdchSlots::ALL {
+            assert_eq!(PdchSlots::from_number(i64::from(s.number())), Some(s));
         }
         for c in SpeechCodec::ALL {
             assert_eq!(SpeechCodec::from_name(c.name()), Some(c));

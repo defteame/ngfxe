@@ -23,7 +23,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::ProtoError;
-use crate::options::SessionOptions;
+use crate::options::{PdchSlots, SessionOptions};
 
 /// Format 23's last field: each named option with its value in postcard, in the names' order.
 pub(super) type Entries = Vec<(String, Vec<u8>)>;
@@ -73,6 +73,18 @@ pub(super) const NAMED: &[Named] = &[
         get: |o| o.net.cell.mail.then(|| put(&true)).flatten(),
         set: |o, b| {
             o.net.cell.mail = take(b)?;
+            Some(())
+        },
+    },
+    // the timeslots of packet data (`--net slots=`); one before
+    Named {
+        name: "net.slots",
+        get: |o| {
+            let slots = o.net.cell.air.slots;
+            (slots != PdchSlots::One).then(|| put(&slots)).flatten()
+        },
+        set: |o, b| {
+            o.net.cell.air.slots = take(b)?;
             Some(())
         },
     },

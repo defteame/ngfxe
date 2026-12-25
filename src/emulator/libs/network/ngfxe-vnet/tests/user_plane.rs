@@ -47,6 +47,8 @@ struct Ms {
     /// Downlink LLC frames reassembled.
     frames: Vec<Vec<u8>>,
     part: Vec<u8>,
+    /// The other PDCHs' blocks of the last [`Ms::pdch`], each with its timeslot.
+    more: Vec<(u8, [u8; 23])>,
 }
 
 impl Ms {
@@ -61,6 +63,11 @@ impl Ms {
             internet,
             ..VnetCell::default()
         };
+        Ms::in_cell(c)
+    }
+
+    /// In the cell `c`, registered.
+    fn in_cell(c: VnetCell) -> Ms {
         let mut n = Vnet::new(&NetConfig::new(c, HZ));
         n.sub.registered = true;
         n.sub.imsi[..15].copy_from_slice(b"001010123456789");
@@ -72,6 +79,7 @@ impl Ms {
             vu: [0; 16],
             frames: Vec::new(),
             part: Vec::new(),
+            more: Vec::new(),
         }
     }
 
@@ -102,13 +110,23 @@ impl Ms {
         }
         let mut pd = None;
         if pdch && let Some((blk, first)) = tdma::pdch_block_end(f) {
-            let b = self.block(UmChan::Pdch, 3, blk, first);
+            let main = self.n.cell.pdch_tn;
+            let b = self.block(UmChan::Pdch, main, blk, first);
             if let Some(u) = up {
                 self.n.ul(&mut self.fx, &b, u);
             }
-            let mut l2 = [0u8; 23];
-            assert!(self.n.dl(&mut self.fx, &b, &mut l2));
-            pd = Some(l2);
+            self.more.clear();
+            let mask = self.n.cell.pdch_mask();
+            for tn in (0..8).filter(|tn| mask >> tn & 1 != 0) {
+                let mut l2 = [0u8; 23];
+                let b = self.block(UmChan::Pdch, tn, blk, first);
+                assert!(self.n.dl(&mut self.fx, &b, &mut l2));
+                if tn == main {
+                    pd = Some(l2);
+                } else {
+                    self.more.push((tn, l2));
+                }
+            }
         }
         self.n.pump(&mut self.fx, u64::from(f) * TPF);
         (ccch, pd)
@@ -1194,4 +1212,240 @@ fn a_resource_request_ends_the_uplink_tbf_the_handset_left() {
         u.active && u.has_tlli && u.tlli == 0xC000_0001 && u.v_r == 0,
         "a new TBF"
     );
+}
+
+/// The ATTACH REQUEST the 6600 5.53.0 and the 7610 4.0421.4 send in this network with the test SIM \[C:run\]. Both name
+/// GPRS multislot class 6 in their radio access capability.
+const ATTACHES: [&[u8]; 2] = [
+    &[
+        0x08, 0x01, 0x01, 0xE4, 0x71, 0x07, 0x02, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98, 0x00, 0xF0,
+        0x00, 0x00, 0xFF, 0x00, 0x08, 0x13, 0xD7, 0x82, 0x33, 0x4C, 0x4C, 0x49, 0x40, 0x17, 0x16,
+    ],
+    &[
+        0x08, 0x01, 0x02, 0xE5, 0x40, 0x71, 0x07, 0x02, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98, 0x00,
+        0xF0, 0x00, 0xFF, 0xFE, 0x00, 0x0A, 0x14, 0xF7, 0x82, 0x30, 0xCC, 0x02, 0x26, 0x3C, 0xA0, 0x40, 0x17, 0x16,
+    ],
+];
+
+/// A handset in a cell with `n` timeslots of packet data.
+fn on_slots(n: u8) -> Ms {
+    let c = VnetCell {
+        gprs: true,
+        internet: Internet::Operator,
+        ..VnetCell::default()
+    };
+    Ms::in_cell(c.with_pdchs(n))
+}
+
+/// The network reads the multislot class out of the handset's own ATTACH REQUEST, in a cell with more than one timeslot
+/// of packet data only.
+#[test]
+fn the_multislot_class_comes_from_the_attach_request() {
+    for attach in ATTACHES {
+        for (n, class) in [(1, None), (2, Some(6)), (4, Some(6))] {
+            let mut ms = on_slots(n);
+            let f = ms.llc(llc::SAPI_GMM, attach);
+            ms.send_one_phase(&f);
+            assert_eq!(ms.n.user_plane.multi.map(|m| m.class), class, "{n} timeslots");
+        }
+    }
+}
+
+/// What a downlink showed ([`download`]).
+struct Download {
+    /// The timeslots its PACKET DOWNLINK ASSIGNMENTs named, a bit each (TN0 the lowest).
+    assigned: Vec<u8>,
+    /// Its data blocks on each timeslot, the ones sent again too.
+    blocks: [u32; 8],
+    /// The block periods from the first data block to the last of the two frames'.
+    periods: u32,
+    ms: Box<Ms>,
+}
+
+/// Two LLC frames of 905 octets (45 blocks of 20 and one that isn't full, so one TBF carries both) for a handset of
+/// multislot class `class` in a cell with `n` timeslots of packet data, assigned on its uplink TBF's PACCH. The
+/// `miss`-th data block off the uplink's timeslot isn't heard. The handset gets both frames whole; every block off the
+/// uplink's timeslot names no uplink and asks no answer.
+fn download(n: u8, class: u8, miss: Option<u32>) -> Download {
+    /// The blocks of the two frames; the delayed release's follow them.
+    const DATA: u8 = 2 * 46;
+    let mut ms = Box::new(on_slots(n));
+    if let Some(m) = &mut ms.n.user_plane.multi {
+        m.class = class;
+    }
+    let frames: [Vec<u8>; 2] = [3u32, 5].map(|s| (0..905).map(|i| ((i * s) >> 2) as u8).collect());
+    let g = &mut ms.n.gprs;
+    for (k, f) in frames.iter().enumerate() {
+        g.dlq[k][..f.len()].copy_from_slice(f);
+        g.dlq_len[k] = f.len() as u16;
+    }
+    g.dlq_n = 2;
+    let f = ms.llc(llc::SAPI_GMM, &[0x08, 0x15, 0x00]);
+    ms.access();
+    for b in Ms::ul_blocks(&f, Some(0xC000_0001)) {
+        let _ = ms.pdch(Some(&b));
+    }
+    let pca = {
+        let mut p = [0x2Bu8; 23];
+        p[..6].copy_from_slice(&[0x40, 0x05, 0xF0, 0x00, 0x00, 0x23]);
+        p
+    };
+    let (mut rx, mut up) = (Rx::default(), None);
+    let (mut assigned, mut blocks, mut others) = (Vec::new(), [0u32; 8], 0);
+    let (mut from, mut last) = (None, 0);
+    for period in 0..600 {
+        let d = ms.pdch(up.as_ref());
+        up = None;
+        for (tn, m) in ms.more.clone() {
+            assert_eq!(m[0] & 0x0F, 0x07, "no poll and no uplink on timeslot {tn}: {m:02X?}");
+            if m[0] >> 6 != 0 {
+                continue;
+            }
+            blocks[usize::from(tn)] += 1;
+            others += 1;
+            last = if m[2] >> 1 < DATA { period } else { last };
+            if miss != Some(others) {
+                rx.take(&m, &mut None);
+            }
+        }
+        if d[0] >> 6 == 0 {
+            blocks[usize::from(ms.n.cell.pdch_tn)] += 1;
+            from = from.or(Some(period));
+            last = if d[2] >> 1 < DATA { period } else { last };
+            rx.take(&d, &mut up);
+        } else if matches!(control(&d), Some(("PDA", _))) {
+            let mut r = ngfxe_gsm::csn1::CsnReader::new(&d[1..]);
+            // up to TIMESLOT_ALLOCATION: type and page mode, persistence, the TFI, GPRS, the modes, CONTROL_ACK
+            let _ = (r.get(8), r.get(1), r.get(7), r.get(1), r.get(2), r.get(1), r.get(1));
+            assigned.push((r.get(8) as u8).reverse_bits());
+        } else if d[0] & 0x08 != 0 {
+            up = Some(pca); // the final PACKET UPLINK ACK/NACK's poll
+        }
+        if from.is_some() && ms.n.gprs.dl.state == ngfxe_vnet::DlState::None && up.is_none() {
+            break;
+        }
+    }
+    for d in rx.got.values() {
+        ms.take(d, &mut None);
+    }
+    assert_eq!(&ms.frames[..2], &frames, "both frames whole");
+    assert_eq!(ms.n.gprs.dl.state, ngfxe_vnet::DlState::None, "the TBF ended");
+    assert_eq!(ms.n.user_plane.dl.n_unanswered, 0);
+    Download {
+        assigned,
+        blocks,
+        periods: last - from.expect("data") + 1,
+        ms,
+    }
+}
+
+/// A downlink takes as many of the cell's timeslots as the handset's class receives on (45.002 table B.1), its data runs
+/// on all of them and comes down as many times faster. A handset that names no class, or one in a cell with one timeslot,
+/// gets the uplink's alone.
+#[test]
+fn a_downlink_takes_the_timeslots_of_the_handsets_class() {
+    let one = download(1, 6, None);
+    assert_eq!(
+        (&one.assigned[..], one.blocks[3]),
+        (&[0b0000_1000][..], one.blocks.iter().sum())
+    );
+    // the cell's timeslots, the handset's class, the timeslots of the downlink
+    for (n, class, slots) in [
+        (2, 0, 0b0000_1000u8),
+        (2, 6, 0b0001_1000),
+        (3, 6, 0b0011_1000),
+        (4, 1, 0b0010_0000),
+        (4, 2, 0b0011_0000),
+        (4, 6, 0b0111_0000),
+        (4, 10, 0b0111_1000),
+    ] {
+        let d = download(n, class, None);
+        let what = format!("{n} timeslots, class {class}: {:?} in {}", d.blocks, d.periods);
+        assert_eq!(d.assigned, [slots], "{what}");
+        for tn in 0..8 {
+            assert_eq!(d.blocks[tn] != 0, slots >> tn & 1 != 0, "{what}");
+        }
+        // as many times fewer periods for the same blocks, a quarter given away
+        let times = slots.count_ones();
+        assert!(
+            d.periods * times * 3 <= one.periods * 4,
+            "{what}, one timeslot in {}",
+            one.periods
+        );
+    }
+}
+
+/// A block the handset misses off the uplink's timeslot goes again and the frames arrive whole.
+#[test]
+fn a_block_missed_on_a_further_timeslot_goes_again() {
+    assert_eq!(download(3, 6, None).ms.n.gprs.n_dl_again, 0);
+    assert_eq!(download(3, 6, Some(7)).ms.n.gprs.n_dl_again, 1);
+}
+
+/// A downlink TBF assigned on the CCCH, which names one timeslot, is assigned the rest on its own PACCH once the handset
+/// has answered on it.
+#[test]
+fn a_downlink_from_the_ccch_gets_its_timeslots_on_its_pacch() {
+    let mut ms = on_slots(3);
+    let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+    ms.send_one_phase(&f);
+    ms.listen_out();
+    ms.n.user_plane.multi.as_mut().unwrap().class = 6;
+    let g = &mut ms.n.gprs;
+    for k in 0..3 {
+        g.dlq_len[k] = 1200;
+    }
+    g.dlq_n = 3;
+    ms.n.user_plane.dl.want = true;
+    let ia = ms.wait_ccch_assignment(400).expect("an assignment on the CCCH");
+    assert_eq!(ia[4] & 7, 4, "one timeslot, the uplink's");
+    let (mut rx, mut up, mut seen) = (Rx::default(), None, Vec::new());
+    for period in 0..60 {
+        let d = ms.pdch(up.as_ref());
+        up = None;
+        let more = ms.more.iter().filter(|(_, m)| m[0] >> 6 == 0).count();
+        for (_, m) in ms.more.clone() {
+            if m[0] >> 6 == 0 {
+                rx.take(&m, &mut None);
+            }
+        }
+        if matches!(control(&d), Some(("PDA", _))) {
+            seen.push((period, "assigned"));
+        } else if d[0] >> 6 == 0 {
+            rx.take(&d, &mut up);
+        }
+        if more == 2 && seen.len() == 1 {
+            seen.push((period, "on three"));
+        }
+    }
+    assert!(
+        matches!(seen[..], [(a, "assigned"), (b, "on three")] if a >= 8 && b >= a + 8),
+        "after the first answer, then the handset's reaction time: {seen:?}"
+    );
+}
+
+/// A cell with several timeslots of packet data saves the downlink's, and reads them back; a cell with one saves what
+/// it always did, and neither takes the other's.
+#[test]
+fn the_further_timeslots_are_saved_with_their_cell() {
+    let save = |ms: &mut Ms| {
+        [
+            ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, &mut ms.n).unwrap(),
+            ngfxe_emu_state::save(ngfxe_vnet::gprs::user::SECTION.name, &mut *ms.n.user_plane).unwrap(),
+        ]
+    };
+    let mut three = download(3, 6, None).ms;
+    let bytes = save(&mut three);
+    let mut twin = Vnet::new(&NetConfig::new(three.n.cell, HZ));
+    ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut twin, &bytes[0]).unwrap_or_else(|e| panic!("{}", e.why));
+    ngfxe_emu_state::load(ngfxe_vnet::gprs::user::SECTION.name, &mut *twin.user_plane, &bytes[1])
+        .unwrap_or_else(|e| panic!("{}", e.why));
+    assert_eq!(twin.user_plane.multi, three.n.user_plane.multi);
+    assert!(twin.user_plane.multi.unwrap().n_blocks > 0);
+
+    let mut one = on_slots(1);
+    assert_eq!(one.n.cell, on_slots(0).n.cell);
+    let of_one = save(&mut one);
+    assert!(ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut one.n, &bytes[0]).is_err());
+    assert!(ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut three.n, &of_one[0]).is_err());
 }

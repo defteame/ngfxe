@@ -172,7 +172,13 @@ impl Vnet {
         if k >= len || mi + 1 + usize::from(m[mi]) > len {
             return;
         }
-        k += 1 + usize::from(m[k]); // MS RA capability
+        let ra = k + 1..k + 1 + usize::from(m[k]); // MS RA capability
+        k = ra.end;
+        if let Some(multi) = &mut self.user_plane.multi {
+            let class = m.get(ra).and_then(super::multislot::class_of).unwrap_or(0);
+            multi.class = class;
+            vlog!(self, fx, "VNET sgsn: multislot class {class}");
+        }
         let mut imsi = [0u8; 16];
         let mut ptmsi = 0u32;
         let ty = ie::mi_decode(

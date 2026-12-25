@@ -96,18 +96,29 @@ pub fn puan(l2: &mut [u8; BLOCK_BYTES], usf: u8, tfi: u8, fin: bool, ssn: u8, tl
 }
 
 /// PACKET DOWNLINK ASSIGNMENT (s11.2.7) on the PACCH, addressed by uplink TFI `ul_tfi`: dynamic MAC mode, RLC
-/// acknowledged, timeslot `tn` alone, timing advance 0, downlink TFI `dl_tfi`.
-pub fn pda(l2: &mut [u8; BLOCK_BYTES], usf: u8, ul_tfi: u8, tn: u8, dl_tfi: u8) {
+/// acknowledged, the timeslots `slots` (a bit each, TN0 the lowest), timing advance 0, downlink TFI `dl_tfi`.
+pub fn pda(l2: &mut [u8; BLOCK_BYTES], usf: u8, ul_tfi: u8, slots: u8, dl_tfi: u8) {
+    pda_to(l2, usf, false, ul_tfi, slots, dl_tfi);
+}
+
+/// [`pda`] on the PACCH of the downlink TBF `dl_tfi` itself, addressed by it: the TBF goes on, on the timeslots
+/// `slots`.
+pub fn pda_again(l2: &mut [u8; BLOCK_BYTES], usf: u8, dl_tfi: u8, slots: u8) {
+    pda_to(l2, usf, true, dl_tfi, slots, dl_tfi);
+}
+
+/// [`pda`], addressed by the downlink (`dl`) or uplink TFI `tfi`.
+fn pda_to(l2: &mut [u8; BLOCK_BYTES], usf: u8, dl: bool, tfi: u8, slots: u8, dl_tfi: u8) {
     let mut c = ctl_start(l2, usf, PDA);
     c.put(0, 1); // no persistence levels
     c.put(0, 1); // Global TFI:
-    c.put(0, 1); //   the uplink TFI
-    c.put(u32::from(ul_tfi), 5);
+    c.put(u32::from(dl), 1); //   the uplink or the downlink TFI
+    c.put(u32::from(tfi), 5);
     c.put(0, 1); // GPRS
     c.put(0, 2); // MAC_MODE dynamic
     c.put(0, 1); // RLC_MODE acknowledged
     c.put(0, 1); // CONTROL_ACK
-    c.put(0x80 >> (tn & 7), 8); // TIMESLOT_ALLOCATION
+    c.put(u32::from(slots.reverse_bits()), 8); // TIMESLOT_ALLOCATION, TN0 first
     timing_advance_0(&mut c);
     c.put(0, 1); // no P0
     c.put(0, 1); // no Frequency Parameters
@@ -450,8 +461,17 @@ mod tests {
         assert_eq!(c.get(1), 1);
         assert_eq!(c.get(32), 0x7C00_0008);
         let pda_want = [0x45u8, 0x08, 0x03, 0x00, 0x84, 0x01, 0x08];
-        pda(&mut b, 5, 3, 3, 1);
+        pda(&mut b, 5, 3, 1 << 3, 1);
         assert!(b[..7] == pda_want && b[7] == 0x2B);
+        // The same assignment of three timeslots, TN3 to TN5, and one addressed by the downlink TFI 1.
+        pda(&mut b, 5, 3, 0b0011_1000, 1);
+        assert!(b[..4] == pda_want[..4] && b[4..7] == [0xE4, 0x01, 0x08]);
+        pda_again(&mut b, 5, 1, 0b0011_1000);
+        let mut u = CsnReader::new(&b[1..]);
+        assert_eq!(u.get(6), u32::from(PDA));
+        assert_eq!(u.get(2 + 1 + 1 + 1 + 5), 1 << 5 | 1); // the downlink TFI 1
+        assert_eq!(u.get(1 + 2 + 1 + 1), 0);
+        assert_eq!(u.get(8), 0b0001_1100); // TN0 first
         pua(&mut b, 7, 1, 3, 3, 5, 0);
         let mut u = CsnReader::new(&b[1..]);
         assert_eq!(u.get(6), u32::from(PUA));

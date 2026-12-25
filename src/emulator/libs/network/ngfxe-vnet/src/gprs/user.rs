@@ -45,6 +45,9 @@ pub struct UserPlane {
     /// Downlink blocks until the PACKET UPLINK ASSIGNMENT answering a PACKET DOWNLINK ACK/NACK's channel request (0:
     /// none; set to the BSC's reaction time, `gprs::twophase::PUA_AFTER_BLOCKS`).
     pub chreq_wait: u8,
+    /// The downlink on more than one timeslot, on a cell with more than one PDCH; none on another, whose saved state
+    /// has nothing of it.
+    pub multi: Option<super::multislot::Multi>,
 }
 
 impl UserPlane {
@@ -65,6 +68,7 @@ impl UserPlane {
             pua_tlli: 0,
             ul_resolved: false,
             chreq_wait: 0,
+            multi: None,
         }
     }
 }

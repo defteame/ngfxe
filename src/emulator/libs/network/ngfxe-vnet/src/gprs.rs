@@ -24,6 +24,7 @@
 
 pub mod dlassign;
 pub mod ggsn;
+pub mod multislot;
 pub mod sgsn;
 pub mod sm;
 pub mod sndcp;
@@ -386,16 +387,18 @@ impl Gprs {
     /// release. A frame that would end exactly at a block's end takes the singular-case length indicator (§10.4.14) and
     /// leaves its last octet to the next block; in CS-1 the TBF ends there with FBI, as in the runs recorded in it. (A
     /// TCP acknowledgement without data is 40 octets and 10 of SNDCP and LLC: one CS-4 block. With the TBF ended by
-    /// each, the answer after it waited for T3193 and the paging block, about a second.) Polled on every eighth block,
-    /// the last, and the one that empties the queue. Returns the poll and whether the queue emptied with the TBF open.
-    fn dl_data_block(&mut self, usf: u8, cs: Cs, blk: &mut [u8]) -> (bool, bool) {
+    /// each, the answer after it waited for T3193 and the paging block, about a second.) Polled on the last `polls` of
+    /// every eight blocks (one; on several timeslots as many as those, since only the uplink's own polls, so one of
+    /// them falls on it), the last, and the one that empties the queue. Returns the poll and whether the queue emptied
+    /// with the TBF open.
+    fn dl_data_block(&mut self, usf: u8, cs: Cs, polls: u8, blk: &mut [u8]) -> (bool, bool) {
         let full = (blk.len() - 3) as u32;
         let len = u32::from(self.dlq_len[0]);
         let t = &mut self.dl;
         let rem = len.wrapping_sub(t.off);
         let fbi = rem == full && cs == Cs::Cs1;
         let empties = rem < full && self.dlq_n == 1;
-        let poll = fbi || empties || t.v_s % GPRS_POLL_EVERY == GPRS_POLL_EVERY - 1;
+        let poll = fbi || empties || t.v_s % GPRS_POLL_EVERY >= GPRS_POLL_EVERY - polls;
         let at = t.off as usize;
         t.off += rlcmac::dl_data(blk, usf, poll, 0, t.tfi, fbi, t.v_s, &self.dlq[0][at..], rem);
         self.keep(cs, blk);
@@ -543,9 +546,10 @@ impl Vnet {
         if ended != 0 && self.now < ended.saturating_add(self.ms_ticks(dlassign::T3192_GUARD_MS)) {
             return; // after T3193 (asked again each block and at each pump)
         }
+        let slots = self.begin_dl_slots(true);
         let g = &mut self.gprs;
         let mut blk = [0u8; BLOCK_BYTES];
-        rlcmac::pda(&mut blk, 0, g.ul.tfi, self.cell.pdch_tn, GPRS_DL_TFI);
+        rlcmac::pda(&mut blk, 0, g.ul.tfi, slots, GPRS_DL_TFI);
         if !g.ctl_push(&blk) {
             return;
         }
@@ -706,11 +710,15 @@ impl Vnet {
     /// The downlink radio block the PDCH carries in `b`: data blocks in scheme `data`, the rest in CS-1.
     pub(crate) fn gprs_pdch_block(&mut self, fx: &mut Effects, b: &UmBlock, blk: &mut PdchBlock, data: Cs) -> bool {
         *blk = PdchBlock::default();
-        if !self.cell.gprs || b.tn != self.cell.pdch_tn {
+        if !self.cell.gprs {
             return false;
+        }
+        if b.tn != self.cell.pdch_tn {
+            return self.gprs_more_block(fx, b, blk, data);
         }
         self.gprs_tick(fx);
         self.gprs_unused_tick(fx);
+        self.gprs_more_tick(fx);
         self.gprs_pua_tick(fx);
         self.gprs_chreq_tick(fx);
         self.sndcp_pump(fx);
@@ -803,7 +811,8 @@ impl Vnet {
             Some("data, again")
         } else if g.dl.state == DlState::Data && g.dlq_n != 0 && !stalled {
             blk.cs = data;
-            let (polled, empties) = g.dl_data_block(usf, data, &mut blk.octets[..whole_octets(data)]);
+            let polls = self.user_plane.multi.map_or(1, |m| m.slots.count_ones().max(1) as u8);
+            let (polled, empties) = g.dl_data_block(usf, data, polls, &mut blk.octets[..whole_octets(data)]);
             if polled {
                 poll = Poll::DlAck;
             }

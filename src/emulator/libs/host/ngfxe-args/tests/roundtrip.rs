@@ -11,7 +11,7 @@ use ngfxe_args::native;
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{
     AbortAt, CellOptions, Content, FarSpeech, FbusScript, FbusSend, FbusUntil, FbusWalk, ImageSource, Internet,
-    JedecId, MicOptions, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding, Rewind, SessionOptions,
+    JedecId, MicOptions, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding, PdchSlots, Rewind, SessionOptions,
     SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, Watchdog,
 };
 use proptest::prelude::*;
@@ -130,6 +130,7 @@ fn cell(r: &mut Rng) -> CellOptions {
     c.air.speech = FarSpeech::ALL[r.below(3) as usize];
     c.air.codec = SpeechCodec::ALL[r.below(10) as usize];
     c.air.cs = PdchCoding::ALL[r.below(4) as usize];
+    c.air.slots = PdchSlots::ALL[r.below(4) as usize];
     c.internet = Internet::ALL[r.below(3) as usize];
     c.content = Content::ALL[r.below(2) as usize];
     c.time.on = r.chance(70);
