@@ -375,6 +375,29 @@ if (which === "whole") {
   same("none_of_its_snapshots", (await core.snapshots(made.key)).list, []);
   same("starts", await failure(ran(made)), "");
   same("the_first_as_it_was", its(one), before);
+  // loaded into the running phone: said, with the same offer, and the phone runs on while a phone is made from it
+  await core.open(one.key, options);
+  await until(() => (core.status?.steps ?? 0) > 0);
+  const notices: unknown[] = [];
+  const offNotices = core.on("notice", (e) => notices.push(e));
+  for (const path of [null, oneSnap]) {
+    notices.length = 0;
+    core.command({ cmd: "load_snapshot", path });
+    await until(() => notices.length > 0);
+    const n = notices[0] as { text: string; old_snapshot?: { key: string; file: string; later: boolean } | null };
+    same(
+      `not_loaded_${path === null ? "newest" : "named"}`,
+      [n.text, n.old_snapshot?.key, n.old_snapshot?.file, n.old_snapshot?.later],
+      ["This snapshot can't be loaded: it was made with an older version of ngfxe", one.key, oneSnap, false],
+    );
+  }
+  offNotices();
+  const beside = await core.copyPhone(one.key, "Beside", oneSnap);
+  same("made_beside_it", memory({ key: beside, folder: `ngfxe/phones/${beside.slice("phone:".length)}` }), thatDay);
+  const steps = core.status?.steps ?? 0;
+  await until(() => (core.status?.steps ?? 0) > steps);
+  check("runs_on", (core.status?.steps ?? 0) > steps, core.status?.steps);
+  await closed();
   same("its_memory_starts", await failure(ran(one)), "");
 } else if (which === "full") {
   const before = files(one);

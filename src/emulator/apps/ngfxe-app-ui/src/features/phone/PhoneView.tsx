@@ -47,6 +47,7 @@ import styles from "./face/Face.module.css";
 import { barLift, PEEK_MS, useEscapeLeaves, useFullscreenLeft, useImmersive } from "./immersive";
 import { menuFocus } from "./menu/menuFocus";
 import { Failure } from "./panels/Failure";
+import { OldSnapshotDialog } from "./panels/OldSnapshotDialog";
 import { PhoneUiContext, useStageTouch, type PhoneUi } from "./PhoneUi";
 import { DesktopShell } from "./shell/DesktopShell";
 import { PhoneShell } from "./shell/PhoneShell";
@@ -82,6 +83,7 @@ const Overlays = memo(function Overlays({ focusStage }: { focusStage: () => void
       <SoundsDialog />
       <WaveDialog />
       <KeymapEditor onCloseFocus={focusStage} />
+      <OldSnapshotDialog focusStage={focusStage} />
       <StopAsk />
       <Failure />
     </>

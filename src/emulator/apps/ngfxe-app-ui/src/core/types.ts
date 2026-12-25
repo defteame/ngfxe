@@ -142,6 +142,7 @@ export type {
   MmsPartView,
   NetView,
   Notice,
+  OldSnapshot,
   Panel,
   PhoneCommand,
   PhoneOptions,

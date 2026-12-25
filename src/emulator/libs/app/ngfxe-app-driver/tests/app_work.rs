@@ -432,7 +432,7 @@ fn a_key_before_the_first_slice_after_a_restore_uses_the_restored_clock() {
     tap(&mut p, &mut h);
     tap(&mut p, &mut h);
     let before = p.session().status().epoch;
-    p.load(&name, snapshot.clone(), &mut h);
+    assert_eq!(p.load(&name, snapshot.clone(), &mut h), None);
     assert_ne!(p.session().status().epoch, before);
     let check = |p: &mut Phone<TcpEndpoint>, h: &mut Clock| {
         let origin = p.session().status().guest_us / 1_000;
@@ -441,7 +441,7 @@ fn a_key_before_the_first_slice_after_a_restore_uses_the_restored_clock() {
         tap(p, h);
         // A refused load must leave the pending release alone.
         let epoch = p.session().status().epoch;
-        p.load("invalid.snap", vec![0], h);
+        assert!(p.load("invalid.snap", vec![0], h).is_some());
         assert_eq!(p.session().status().epoch, epoch);
         for _ in 0..SLICES {
             let _ = p.step(h);

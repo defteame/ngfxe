@@ -4,7 +4,7 @@
 
 use alloc::format;
 
-use ngfxe_emu_machine::InputFrom;
+use ngfxe_emu_machine::{InputFrom, LoadError};
 use ngfxe_emu_proto::api::{Command, Event, ReplayEntry, ReplayRecord};
 use ngfxe_emu_proto::common::{DisplayId, Stream};
 use ngfxe_emu_proto::payload::{Shot, ShotCause, SnapshotCause, SnapshotTaken};
@@ -50,8 +50,10 @@ impl Session {
 
     /// Two-phase load: the machine checks everything first and undoes a refusal; a failed undo breaks the session.
     /// After a load the session drops its pending key commands, clears its held keys without edges, flushes the sound,
-    /// re-plugs the host links and starts a new epoch.
+    /// re-plugs the host links and starts a new epoch. A refusal of another version's snapshot is told apart
+    /// ([`Session::load_taken_by`]).
     pub(super) fn load(&mut self, bytes: &[u8], steps: u64, epoch: u32) {
+        self.load_taken_by = None;
         // a snapshot of another --dsp mode, or with a memory card in or out, is refused before the machine is touched
         let refusal = crate::open::dsp_mode_refusal(&self.options, &self.assembled, bytes, "the snapshot")
             .or_else(|| crate::open::card_refusal(&self.assembled, bytes, "the snapshot"));
@@ -103,15 +105,20 @@ impl Session {
                 self.internet_requests();
                 self.sounds_after_load();
             }
-            Err(ngfxe_emu_machine::LoadError::Broken { refused, undo }) => {
+            Err(LoadError::Broken { refused, undo }) => {
                 let why = format!("refusing snapshot: {}; and the undo failed: {}", refused.why, undo.why);
                 self.broken = Some(why.clone());
                 self.drivers.events.push(line_event(steps, Stream::Stderr, why));
             }
-            Err(e) => self
-                .drivers
-                .events
-                .push(line_event(steps, Stream::Stderr, format!("{e}"))),
+            Err(e) => {
+                if let LoadError::Refused(v) = &e {
+                    let behaviour = self.assembled.behaviour();
+                    self.load_taken_by = crate::identity::taken_by(bytes, &id, behaviour, v);
+                }
+                self.drivers
+                    .events
+                    .push(line_event(steps, Stream::Stderr, format!("{e}")));
+            }
         }
     }
 }

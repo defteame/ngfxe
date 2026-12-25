@@ -1616,8 +1616,9 @@ fn a_duplicates_snapshots_start_whichever_session_they_were_taken_in() {
 
 /// A snapshot another version of ngfxe took, whose machine is not the one here: the start says so, by the state the apps
 /// offer a phone from, and changes nothing of the phone. The phone made from it has the memory in the snapshot, not the
-/// first one's of today, keeps it and starts; it has no snapshots of its own. No firmware: the phone is the synthetic
-/// one.
+/// first one's of today, keeps it and starts; it has no snapshots of its own. Loaded into the running phone, the snapshot
+/// is refused in plain words, with the same offer where it is one of that phone's, and the phone runs on. No firmware:
+/// the phone is the synthetic one.
 #[test]
 fn another_versions_snapshot_gives_a_new_phone_its_memory() {
     let scratch = TempDir::new("desktop-core-old-snapshot").expect("a scratch directory");
@@ -1688,6 +1689,32 @@ fn another_versions_snapshot_gives_a_new_phone_its_memory() {
         "the first phone still as it was"
     );
     power_on(&mut p, &key, &options, json!("kept"), "hle");
+    // the newest of the phone's, that one by its file, and a copy of it from elsewhere
+    let elsewhere = d.join("elsewhere.snap");
+    std::fs::copy(&file, &elsewhere).unwrap();
+    for (path, offered) in [(json!(null), true), (json!(snap), true), (json!(elsewhere), false)] {
+        p.send(json!({ "type": "phone", "cmd": "load_snapshot", "path": path }));
+        let e = p.until("the load refused", T, |e| e["type"] == "notice" && e["error"] == true);
+        assert_eq!(
+            e["text"],
+            "This snapshot can't be loaded: it was made with an older version of ngfxe"
+        );
+        let old = &e["old_snapshot"];
+        assert_eq!(old.is_object(), offered, "{e}");
+        if offered {
+            assert_eq!((&old["key"], &old["file"]), (&json!(key), &json!(snap)), "{e}");
+        }
+    }
+    // a phone made from it while this one runs, which runs on
+    p.send(json!({ "type": "copy_phone", "key": key, "name": "Beside", "snapshot": snap }));
+    let (beside, _) = made(&mut p);
+    assert!(
+        nor(&beside) == that_day,
+        "the memory in the snapshot, the phone running"
+    );
+    let _ = saved_snapshot(&mut p, "Still running");
+    close(&mut p);
+    power_on(&mut p, &beside, &options, json!("kept"), "hle");
     close(&mut p);
     p.core.stop();
 }

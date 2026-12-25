@@ -821,6 +821,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       phone: null,
       closing: false,
       notice: null,
+      oldSnapshot: null,
       keymap: null,
       shortcuts: [],
       monitorDpi: null,
@@ -1144,6 +1145,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         set({
           message: { text: `Starting ${name}…`, error: false },
           notice: null,
+          oldSnapshot: null,
           dialog: null,
           // the menu at Actions, whichever section the last phone was left at
           menu: { ...get().menu, section: "actions", group: null },
@@ -1209,6 +1211,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         set({
           dialog: null,
           notice: null,
+          oldSnapshot: null,
           phone: {
             ...p,
             started: { camera: options.camera, mic_file: options.mic_file },
@@ -1457,6 +1460,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           phone: null,
           dialog: null,
           notice: null,
+          oldSnapshot: null,
           closing: !refused,
           // a Save of the phone waiting for its listing ends at the close's (`../model/options/saved.ts`)
           savesWaiting: startedOrStopped(get().savesWaiting, p.key),
@@ -1633,6 +1637,12 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         if (n.error && get().stopSaving) return;
         // a phone or an image not deleted, or a phone not reset: what waits for the core says why, once, in its name
         if (n.not_deleted) return;
+        // another version's snapshot not loaded: its dialog says so, with what can be made of it
+        if (n.old_snapshot && get().phone) {
+          answerUntil = 0;
+          set({ oldSnapshot: n.old_snapshot });
+          return;
+        }
         if (!get().phone) {
           get().say(n.text, n.error);
           return;
@@ -1645,6 +1655,10 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
 
       clearNotice(id) {
         if (get().notice?.id === id) set({ notice: null });
+      },
+
+      closeOldSnapshot() {
+        set({ oldSnapshot: null });
       },
 
       reloadKeymap() {

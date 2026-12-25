@@ -2,7 +2,7 @@
 // What the phone view shows of the machine, in words (`ngfxe_app_proto::status`: the status card's rows, the
 // connectors, the lights' and sound's indicators, the screen's dimming), and the step count under the machine time.
 
-import type { PhoneState, PhoneStatus, RelayHealth } from "../../core/types";
+import type { OldSnapshot, PhoneState, PhoneStatus, RelayHealth } from "../../core/types";
 import { PLUG_STATE } from "../options/connectorWords";
 import { statusLine } from "../options/internet";
 import { callWords, callsOf } from "./calls";
@@ -295,10 +295,17 @@ export function failed(state: PhoneState): boolean {
 }
 
 /** Another version's snapshot the phone was to go on from, where that is why it did not start. */
-export function oldSnapshot(
-  state: PhoneState,
-): Extract<PhoneState, { old_snapshot: unknown }>["old_snapshot"] | undefined {
+export function oldSnapshot(state: PhoneState): OldSnapshot | undefined {
   return typeof state === "object" && "old_snapshot" in state ? state.old_snapshot : undefined;
+}
+
+/** What another version's snapshot still gives. */
+export function oldSnapshotWords({ later, without_card }: OldSnapshot): string {
+  return [
+    `It was made with ${later ? "a newer" : "an older"} version of ngfxe.`,
+    "You can make a new phone from it: its memory is as it was that day.",
+    ...(without_card ? ["The memory card isn't in the snapshot, so the new phone has none."] : []),
+  ].join(" ");
 }
 
 /** A start the core refused: no phone runs there. */
@@ -310,15 +317,8 @@ export function notStarted(state: PhoneState): boolean {
 export function failureText(state: PhoneState): { title: string; why: string } | undefined {
   if (typeof state !== "object" || "reset" in state) return undefined;
   if ("refused" in state) return { title: "The phone did not start", why: state.refused.join("\n") };
-  if ("old_snapshot" in state) {
-    const { later, without_card } = state.old_snapshot;
-    const why = [
-      `It was made with ${later ? "a newer" : "an older"} version of ngfxe.`,
-      "You can make a new phone from it: its memory is as it was that day.",
-      ...(without_card ? ["The memory card isn't in the snapshot, so the new phone has none."] : []),
-    ];
-    return { title: "This snapshot can't be continued", why: why.join(" ") };
-  }
+  if ("old_snapshot" in state)
+    return { title: "This snapshot can't be continued", why: oldSnapshotWords(state.old_snapshot) };
   if ("ended" in state) return { title: "Run ended", why: state.ended };
   if ("broken" in state) return { title: "The phone stopped working", why: state.broken };
   return { title: "The emulator failed", why: state.panicked };

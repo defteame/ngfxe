@@ -48,6 +48,7 @@ import type {
   MailSent,
   MmsSent,
   Notice,
+  OldSnapshot,
   PhoneCommand,
   PhoneOptions,
   PhoneState,
@@ -464,7 +465,8 @@ export interface PhonesSlice {
   renamePhone(key: string, name: string): void;
   duplicatePhone(key: string, name: string): Promise<void>;
   /** The phone did not start from another version's snapshot (`old_snapshot`): a new phone made from the memory in it,
-   *  and started; what went wrong said, the failure view as it was. */
+   *  and started; what went wrong said, the failure view as it was. One that did not load into the running phone
+   *  (`oldSnapshot`): the new phone is made, and the running one runs on. */
   phoneFromSnapshot(): Promise<void>;
   /** Deletes a phone instance; said once the core answers (deleted, or why not). */
   deletePhone(key: string): Promise<void>;
@@ -1096,6 +1098,9 @@ export interface AppState
   /** The notice on the hint line: `answers` when it is the core's answer to a command the person just gave
    *  ([`ANSWERED`]). */
   notice: (Notice & { id: number; until: number; answers: boolean }) | null;
+  /** The snapshot that did not load into the running phone because another version of ngfxe made it: its dialog offers a
+   *  phone made from the memory in it. */
+  oldSnapshot: OldSnapshot | null;
   keymap: KeymapInfo | null;
   shortcuts: ShortcutInfo[];
   /** The monitor's raw DPI (the desktop app's host says it; null: not said — a browser). */
@@ -1250,6 +1255,8 @@ export interface AppState
   /** `text` put on the clipboard, and said: "<what> copied", or why not. */
   copyText(text: string, what: string): void;
   clearNotice(id: number): void;
+  /** That dialog given up: the phone runs on. */
+  closeOldSnapshot(): void;
   saveKeymap(text: string): Promise<KeymapInfo>;
   /** The key map read again from its file (*Reload keyboard map*). */
   reloadKeymap(): void;

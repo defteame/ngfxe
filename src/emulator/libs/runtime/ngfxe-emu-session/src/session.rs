@@ -34,6 +34,7 @@ use ngfxe_emu_proto::payload::{
 };
 use ngfxe_emu_script::fbus::FbusReceived;
 use ngfxe_emu_script::scenario::Scenario;
+use ngfxe_emu_spec::TakenBy;
 use ngfxe_emu_state::SectionSource;
 use ngfxe_emu_state::Visitor;
 use ngfxe_fw_mcu::ident::FwIdent;
@@ -101,6 +102,8 @@ pub struct Session {
     pub(crate) powered_off: bool,
     pub(crate) paused: bool,
     pub(crate) broken: Option<String>,
+    /// Which other version of ngfxe took the last snapshot a load refused, where that is why ([`Session::load_taken_by`]).
+    pub(crate) load_taken_by: Option<TakenBy>,
     /// Key-ups for keys the session does not hold, dropped.
     pub(crate) dropped_ups: u64,
     /// DR4T bytes not yet drained.
@@ -796,6 +799,13 @@ impl Session {
     pub fn drain_sound(&mut self, mean: &mut Vec<i16>, side: &mut Vec<i16>) {
         mean.extend(self.drivers.sound.pcm.drain(..));
         side.extend(self.drivers.sound.side.drain(..));
+    }
+
+    /// Which other version of ngfxe took the snapshot the last [`Command::LoadSnapshot`] refused, where that is why. `None`
+    /// after a load that went well or was refused for something else.
+    #[must_use]
+    pub fn load_taken_by(&self) -> Option<TakenBy> {
+        self.load_taken_by
     }
 
     /// The session at a glance: the step node's clock and power mode, and the user's surface as the nodes report it

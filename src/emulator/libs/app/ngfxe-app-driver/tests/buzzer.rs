@@ -124,7 +124,7 @@ fn a_buzzer_sounds_as_the_phone_s_options_say_from_its_start_and_while_it_runs()
         p.command(PhoneCmd::Buzzer(choice), &mut h);
         assert_eq!(p.session().buzzer_tone(), Some(tone), "changed while it runs");
         assert_eq!(h.cuts, cuts, "what was queued with the other one, cut short");
-        p.load("a.snap", snapshot.clone(), &mut h);
+        assert_eq!(p.load("a.snap", snapshot.clone(), &mut h), None);
         assert_eq!(p.session().buzzer_tone(), Some(tone), "after a load");
         for from in [None, Some(snapshot.clone())] {
             let what = if from.is_some() { "from a snapshot" } else { "anew" };

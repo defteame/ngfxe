@@ -1298,8 +1298,11 @@ impl Core {
         let _ = self.services.keeper.flush(KEEPER_WAIT);
         match std::fs::read(&path) {
             Ok(b) => {
-                let _ = self.with_phone(|p, host| p.load(&path, b, host));
+                let refused = self.with_phone(|p, host| p.load(&path, b, host)).flatten();
                 self.pace = Pace::Run;
+                if let Some(e) = refused {
+                    self.snapshot_not_loaded(e, &path);
+                }
             }
             Err(e) => self.notice(Notice::error(format!("Snapshot not loaded: {path}: {e}"))),
         }

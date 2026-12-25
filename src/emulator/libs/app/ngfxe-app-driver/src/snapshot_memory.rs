@@ -2,10 +2,10 @@
 
 //! The memory a snapshot holds, as the files a phone's `media/` folder keeps, both hosts' rule: what is left of a
 //! snapshot another version of ngfxe took, which the machine cannot go on from. A phone of its own is made from it
-//! (`copy_phone` with a snapshot), and the start that was refused says so ([`refused`]); the phone whose snapshot it is
-//! stays as it is.
+//! (`copy_phone` with a snapshot), and the start that was refused says so ([`refused`]), as the load into a running phone
+//! does ([`not_loaded`]); the phone whose snapshot it is stays as it is.
 
-use ngfxe_app_model::command::{OldSnapshot, PhoneState};
+use ngfxe_app_model::command::{Notice, OldSnapshot, PhoneState};
 use ngfxe_app_model::folder::{CARD_FILE, NOR_FILE};
 use ngfxe_emu_session::{TakenBy, snapshot};
 
@@ -36,14 +36,29 @@ pub(crate) fn memory(snap: &[u8], laid: &[u8], card: Option<&[u8]>, has_card: bo
 /// took it and its memory can be read (`memory`), else refused in the session's words.
 pub(crate) fn refused(e: NotOpened, key: &str, file: &str, memory: Option<Memory>) -> PhoneState {
     match (e.taken_by, memory) {
-        (Some(by), Some(m)) => PhoneState::OldSnapshot(OldSnapshot {
-            key: key.to_owned(),
-            file: file.to_owned(),
-            later: by == TakenBy::Later,
-            without_card: m.without_card,
-            lines: e.lines,
-        }),
+        (Some(by), Some(m)) => PhoneState::OldSnapshot(old(by, e.lines, key, file, &m)),
         _ => PhoneState::Refused(e.lines),
+    }
+}
+
+/// What the running phone `key` says of the snapshot `file` that did not load (`e`: `Phone::load`'s): which version of
+/// ngfxe took it, and a phone from its memory on offer where that can be read (`memory`).
+pub(crate) fn not_loaded(e: NotOpened, key: &str, file: &str, memory: Option<Memory>) -> Notice {
+    let Some(by) = e.taken_by else {
+        let why = e.lines.last().map_or("the machine refused it", String::as_str);
+        return Notice::error(format!("Snapshot not loaded: {why}"));
+    };
+    let old = memory.map(|m| old(by, e.lines, key, file, &m));
+    Notice::old_snapshot(by == TakenBy::Later, old)
+}
+
+fn old(by: TakenBy, lines: Vec<String>, key: &str, file: &str, memory: &Memory) -> OldSnapshot {
+    OldSnapshot {
+        key: key.to_owned(),
+        file: file.to_owned(),
+        later: by == TakenBy::Later,
+        without_card: memory.without_card,
+        lines,
     }
 }
 
@@ -78,6 +93,33 @@ mod tests {
             );
         }
         assert!(memory_of_nothing().is_err());
+    }
+
+    #[test]
+    fn a_load_refused_for_another_version_offers_a_phone_where_the_memory_reads() {
+        let e = |taken_by| NotOpened {
+            lines: vec!["first".to_owned(), "why".to_owned()],
+            taken_by,
+        };
+        let memory = || {
+            Some(Memory {
+                files: Vec::new(),
+                without_card: true,
+            })
+        };
+        let n = not_loaded(e(Some(TakenBy::Earlier)), "phone:a", "a.snap", memory());
+        let old = *n.old_snapshot.clone().unwrap();
+        assert_eq!((old.key.as_str(), old.file.as_str()), ("phone:a", "a.snap"));
+        assert_eq!((old.later, old.without_card, old.lines.len()), (false, true, 2));
+        assert_eq!(n, Notice::old_snapshot(false, Some(old)));
+        assert_eq!(
+            not_loaded(e(Some(TakenBy::Later)), "phone:a", "a.snap", None),
+            Notice::old_snapshot(true, None)
+        );
+        assert_eq!(
+            not_loaded(e(None), "phone:a", "a.snap", memory()),
+            Notice::error("Snapshot not loaded: why")
+        );
     }
 
     fn memory_of_nothing() -> Result<Memory, String> {

@@ -2562,6 +2562,19 @@ const SCREENS = {
     });
   },
 
+  // The same snapshot loaded into the phone while it runs: why not, and the new phone on offer, the running one behind.
+  async "phone-old-snapshot-load"(d) {
+    await d.go({ fail: "older" });
+    await d.wait('button[data-product="AB-12"]');
+    await d.press('button[aria-label="Start Everyday phone"]');
+    await d.wait("[data-phone-keys]", 20000);
+    await d.state("phone-old-snapshot-load", async () => {
+      await d.command("Load the last snapshot");
+      await d.wait('[role="dialog"] [role="alert"]', 5000);
+      await d.shot("phone-old-snapshot-load");
+    });
+  },
+
   // The emulator that could not start (`fail=start`: the demo core's start refused) and the one still starting
   // (`start=held`: its start never answers), each the page's only view. A demo core without them shows Home: absent.
   async "start-failed"(d) {

@@ -1854,7 +1854,8 @@ fn a_first_sessions_snapshot_of_a_firmware_file_starts_after_later_sessions() {
 }
 
 /// A snapshot another version of ngfxe took (`opfs-update.ts`, `older`): the start says so and changes nothing of the
-/// phone, and the phone made from it has the memory in the snapshot and starts.
+/// phone, and the phone made from it has the memory in the snapshot and starts. Loaded into the running phone, it is
+/// refused in plain words with the same offer, and the phone runs on.
 #[test]
 #[ignore = "gate: the web build (cargo xtask validate --tier default)"]
 fn another_versions_snapshot_gives_a_new_phone_its_memory() {

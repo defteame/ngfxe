@@ -233,7 +233,7 @@ impl PhoneState {
     }
 }
 
-/// A snapshot another version of ngfxe took ([`PhoneState::OldSnapshot`]).
+/// A snapshot another version of ngfxe took ([`PhoneState::OldSnapshot`], [`Notice::old_snapshot`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OldSnapshot {
@@ -266,6 +266,11 @@ pub struct Notice {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub not_deleted: Option<NotDeleted>,
+    /// The snapshot that did not load into the running phone is another version of ngfxe's: the phone runs on as it was,
+    /// and a phone of its own can be made from the memory in it (`copy_phone` with it). None on every other notice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub old_snapshot: Option<Box<OldSnapshot>>,
 }
 
 /// A delete the core refused ([`Notice::not_deleted`]): a phone instance, a flash image or a phone's kept state, and why.
@@ -290,6 +295,7 @@ impl Notice {
             error: false,
             options_not_kept: None,
             not_deleted: None,
+            old_snapshot: None,
         }
     }
 
@@ -301,6 +307,7 @@ impl Notice {
             error: true,
             options_not_kept: None,
             not_deleted: None,
+            old_snapshot: None,
         }
     }
 
@@ -312,6 +319,7 @@ impl Notice {
             error: true,
             options_not_kept: Some(key.to_owned()),
             not_deleted: None,
+            old_snapshot: None,
         }
     }
 
@@ -328,6 +336,20 @@ impl Notice {
             error: true,
             options_not_kept: None,
             not_deleted: Some(what),
+            old_snapshot: None,
+        }
+    }
+
+    /// A snapshot that did not load into the running phone, taken by a later version of ngfxe or an earlier one: an error
+    /// that says which. `old` is that snapshot, where a phone can be made from the memory in it.
+    #[must_use]
+    pub fn old_snapshot(later: bool, old: Option<OldSnapshot>) -> Notice {
+        let which = if later { "a newer" } else { "an older" };
+        Notice {
+            old_snapshot: old.map(Box::new),
+            ..Notice::error(format!(
+                "This snapshot can't be loaded: it was made with {which} version of ngfxe"
+            ))
         }
     }
 }
@@ -366,6 +388,31 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&k).unwrap()["not_deleted"],
             serde_json::json!({ "what": "kept", "why": "in use" })
+        );
+    }
+
+    #[test]
+    fn a_snapshot_of_another_version_says_which_and_what_a_phone_can_be_made_from() {
+        let old = OldSnapshot {
+            key: "phone:a".to_owned(),
+            file: "a.snap".to_owned(),
+            later: false,
+            without_card: true,
+            lines: vec!["why".to_owned()],
+        };
+        let n = Notice::old_snapshot(false, Some(old.clone()));
+        assert_eq!(
+            serde_json::to_string(&n).unwrap(),
+            concat!(
+                r#"{"text":"This snapshot can't be loaded: it was made with an older version of ngfxe","error":true,"#,
+                r#""old_snapshot":{"key":"phone:a","file":"a.snap","later":false,"without_card":true,"lines":["why"]}}"#
+            )
+        );
+        assert_eq!(n.old_snapshot.as_deref(), Some(&old));
+        // nothing to make a phone from: the words alone, as every other notice is on the wire
+        assert_eq!(
+            serde_json::to_string(&Notice::old_snapshot(true, None)).unwrap(),
+            r#"{"text":"This snapshot can't be loaded: it was made with a newer version of ngfxe","error":true}"#
         );
     }
 }

@@ -1164,6 +1164,43 @@ describe("where Stop leads: Home, whichever page the phone was started from", ()
     expect(h.store.getState().library?.phones).toHaveLength(s.library?.phones.length ?? 0);
   });
 
+  it("an older version's snapshot loaded into the running phone: a new phone is made, and the running one runs on", async () => {
+    const h = await started({ tickMs: 20, fail: "older" });
+    const { list } = await h.core.snapshots("phone:everyday");
+    await h.store.getState().startPhone("phone:everyday");
+    await running(h);
+    const load = async () => {
+      h.store.getState().runCommand("load-last");
+      await vi.waitFor(() => {
+        expect(h.store.getState().oldSnapshot).not.toBeNull();
+      });
+    };
+    await load();
+    // its dialog says it, and no toast beside it
+    expect(h.store.getState().oldSnapshot).toMatchObject({ key: "phone:everyday", later: false });
+    expect(h.store.getState().notice?.text ?? "").not.toMatch(/snapshot/);
+    h.store.getState().closeOldSnapshot();
+    expect(h.store.getState().oldSnapshot).toBeNull();
+    await load();
+    // a copy the core refuses: said, the dialog as it was
+    vi.spyOn(h.core, "copyPhone").mockRejectedValueOnce(new Error("The browser's storage is full"));
+    await h.store.getState().phoneFromSnapshot();
+    expect(h.store.getState().notice).toMatchObject({ text: "The browser's storage is full", error: true });
+    expect(h.store.getState().oldSnapshot).not.toBeNull();
+    const before = h.store.getState().library?.phones.length ?? 0;
+    await h.store.getState().phoneFromSnapshot();
+    const s = h.store.getState();
+    expect(s.oldSnapshot).toBeNull();
+    expect(s.notice).toMatchObject({ text: "Created Copy of Everyday phone: it's on Home", error: false });
+    expect(s.phone).toMatchObject({ key: "phone:everyday", state: "running" });
+    expect(s.library?.phones).toHaveLength(before + 1);
+    expect(s.library?.phones.find((p) => p.key === "phone:everyday")).toMatchObject({ snapshots: list.length });
+    // stopped with the dialog open: gone with the phone
+    await load();
+    s.stop(true);
+    expect(h.store.getState().oldSnapshot).toBeNull();
+  });
+
   it("a phone stopped while it opens, then refused: nothing is waited for", async () => {
     const h = await started({ tickMs: 20 });
     let refuse: (e: Error) => void = () => undefined;

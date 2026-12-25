@@ -1507,8 +1507,20 @@ pub(in crate::web) async fn load_snapshot(w: &Shared, path: Option<String>) {
     keeper_caught_up(w).await;
     match store.read(&path).await {
         Ok(Some(b)) => {
-            let _ = crate::web::with_phone(w, |p, host| p.load(&path, b, host));
+            let loaded = crate::web::with_phone(w, |p, host| (p.load(&path, b, host), p.dir().to_owned()));
             schedule(w);
+            let Some((Some(e), dir)) = loaded else { return };
+            // another version's snapshot: the memory in it is offered as a phone of its own
+            let dir = PhoneDir { path: dir };
+            let key = phone_key(dir.slug());
+            let memory = match e.taken_by {
+                Some(_) => {
+                    let read = crate::web::phones::memory_of(w, &store, &dir, (&key, &path));
+                    Box::pin(read).await.ok()
+                }
+                None => None,
+            };
+            notice(w, crate::snapshot_memory::not_loaded(e, &key, &path, memory));
         }
         _ => notice(w, Notice::error(format!("Snapshot not loaded: {path}: cannot read it"))),
     }

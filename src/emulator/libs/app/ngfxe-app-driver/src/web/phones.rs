@@ -126,7 +126,7 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str, snapshot: Option<&st
         failed(w, format!("{file} is not a snapshot of that phone"));
         return;
     }
-    let files = match within(STAGE_MS, store.walk(&from.path)).await {
+    let files = match within(STAGE_MS, Box::pin(store.walk(&from.path))).await {
         Some(Ok(files)) => files,
         Some(Err(e)) => return not_duplicated(w, &format!("the phone's files were not listed: {e}")),
         None => return not_duplicated(w, &not_answered("listing the phone's files")),
@@ -151,7 +151,7 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str, snapshot: Option<&st
             Err(why) => return not_from_snapshot(w, &why),
         },
     };
-    let Some(old) = within(STAGE_MS, record_of(&store, &from)).await else {
+    let Some(old) = within(STAGE_MS, Box::pin(record_of(&store, &from))).await else {
         return not_duplicated(w, &not_answered("reading the phone's record"));
     };
     let old = old.unwrap_or_default();
@@ -185,7 +185,7 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str, snapshot: Option<&st
         return not_from_snapshot(w, &why);
     }
     let r = ops::copied(old, name, now_unix());
-    let written = match within(STAGE_MS, write_record(&store, &to, &r)).await {
+    let written = match within(STAGE_MS, Box::pin(write_record(&store, &to, &r))).await {
         Some(r) => r,
         None => Err(not_answered("writing the copy's record")),
     };
@@ -309,7 +309,7 @@ fn not_from_snapshot(w: &Shared, why: &str) {
 ///
 /// # Errors
 /// In words: the snapshot, or the die it was taken on, does not read.
-async fn memory_of(
+pub(super) async fn memory_of(
     w: &Shared,
     store: &Store,
     from: &PhoneDir,

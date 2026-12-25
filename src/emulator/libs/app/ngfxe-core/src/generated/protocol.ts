@@ -4311,7 +4311,12 @@ options_not_kept?: string | null,
 /**
  * A delete the core refused: what it was of, and why. None on every other notice.
  */
-not_deleted?: NotDeleted | null, };
+not_deleted?: NotDeleted | null,
+/**
+ * The snapshot that did not load into the running phone is another version of ngfxe's: the phone runs on as it was,
+ * and a phone of its own can be made from the memory in it (`copy_phone` with it). None on every other notice.
+ */
+old_snapshot?: OldSnapshot | null, };
 
 /**
  * The group of the list a [`VariantOffer`] is of.
@@ -4354,7 +4359,7 @@ code: string,
 group?: string | null, };
 
 /**
- * A snapshot another version of ngfxe took ([`PhoneState::OldSnapshot`]).
+ * A snapshot another version of ngfxe took ([`PhoneState::OldSnapshot`], [`Notice::old_snapshot`]).
  */
 export type OldSnapshot = {
 /**

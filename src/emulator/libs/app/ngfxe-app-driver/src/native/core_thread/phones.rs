@@ -284,11 +284,7 @@ impl Core {
         if let Err(why) = from.finish() {
             return self.failed(format!("The phone was not duplicated: {why}"));
         }
-        let memory = snapshot.map(|file| {
-            let row = self.phone_row(&cards::phone_key(&from.slug()));
-            let image = row.map_or_else(|| from.die(), |(img, _)| img.path);
-            memory_in(&from, Path::new(file), &image)
-        });
+        let memory = snapshot.map(|file| self.memory_of(&from, file));
         let memory = match memory.transpose() {
             Ok(m) => m,
             Err(why) => return self.failed(format!("The phone was not made from the snapshot: {why}")),
@@ -441,6 +437,25 @@ impl Core {
     fn snapshot_in(dir: &PhoneDir, file: &str) -> bool {
         let p = Path::new(file);
         p.parent().is_some_and(|d| d == dir.snapshots()) && file.ends_with(".snap")
+    }
+
+    /// The memory in the snapshot `file` of the phone in `dir` ([`memory_in`]).
+    fn memory_of(&self, dir: &PhoneDir, file: &str) -> Result<crate::snapshot_memory::Memory, String> {
+        let row = self.phone_row(&cards::phone_key(&dir.slug()));
+        let image = row.map_or_else(|| dir.die(), |(img, _)| img.path);
+        memory_in(dir, Path::new(file), &image)
+    }
+
+    /// The snapshot `file` did not load into the running phone: why, with the memory in another version's snapshot of it
+    /// offered as a phone of its own.
+    pub(super) fn snapshot_not_loaded(&mut self, e: crate::driver::NotOpened, file: &str) {
+        let Some(dir) = self.phone.as_ref().map(|p| PhoneDir::new(PathBuf::from(p.dir()))) else {
+            return;
+        };
+        let offered = e.taken_by.is_some() && Self::snapshot_in(&dir, file);
+        let memory = offered.then(|| self.memory_of(&dir, file).ok()).flatten();
+        let key = cards::phone_key(&dir.slug());
+        self.notice(crate::snapshot_memory::not_loaded(e, &key, file, memory));
     }
 
     /// Where the flash image the phone's snapshot `file` holds is read from, if it is one of that phone's.

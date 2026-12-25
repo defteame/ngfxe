@@ -2972,7 +2972,27 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           break;
         }
         case "load_snapshot":
-          if (c.path == null && p.snapshots === 0) notice("No snapshot yet", true);
+          if (opts.fail === "older" && p.phoneKey !== null) {
+            // the phone's newest is another version's
+            const [last] = (phoneOf(p.phoneKey)?.snapshots ?? [])
+              .filter((x) => !x.rewind)
+              .sort((a, b) => b.taken - a.taken);
+            const file = c.path ?? last?.file;
+            ev.emit("notice", {
+              text: "This snapshot can't be loaded: it was made with an older version of ngfxe",
+              error: true,
+              old_snapshot:
+                file === undefined
+                  ? null
+                  : {
+                      key: p.phoneKey,
+                      file,
+                      later: false,
+                      without_card: opts.card !== undefined && opts.card !== "none",
+                      lines: ["The snapshot is of another machine behaviour"],
+                    },
+            });
+          } else if (c.path == null && p.snapshots === 0) notice("No snapshot yet", true);
           else notice("Snapshot loaded");
           break;
         case "screenshot": {

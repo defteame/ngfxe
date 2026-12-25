@@ -1452,6 +1452,37 @@ describe("a failure", () => {
   });
 });
 
+describe("an older version's snapshot loaded into the running phone", () => {
+  it("says why, offers a phone from its memory, and gives the keyboard back", async () => {
+    const h = await runningPhone("phone:everyday", { mock: { tickMs: 20, fail: "older" } });
+    const user = userEvent.setup();
+    const load = async () => {
+      act(() => {
+        h.store.getState().runCommand("load-last");
+      });
+      return screen.findByRole("dialog", { name: "This snapshot can't be loaded" });
+    };
+    const dialog = await load();
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "It was made with an older version of ngfxe. You can make a new phone from it: its memory is as it was that day.",
+    );
+    expect(dialog).toHaveTextContent("This phone runs on as it is.");
+    expect(dialog).not.toHaveTextContent("behaviour");
+    expect(within(dialog).getByRole("button", { name: "Make a phone from it" })).toHaveFocus();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByRole("application", { name: /the phone/i })).toHaveFocus();
+    await user.click(within(await load()).getByRole("button", { name: "Make a phone from it" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(h.store.getState().phone).toMatchObject({ key: "phone:everyday", state: "running" });
+    expect(h.store.getState().library?.phones.some((p) => p.name === "Copy of Everyday phone")).toBe(true);
+  });
+});
+
 describe("where typing goes (a glow round the phone, not a border)", () => {
   it("marks the stage while a key pressed would go to the phone, and not while the menu or a dialog has the keyboard", async () => {
     const h = await phone();

@@ -250,7 +250,7 @@ fn a_load_or_a_resume_during_a_debt_starts_no_burst() {
     assert!(paid >= 190 * FOUR_MS, "a debt is paid back at full speed: {paid} steps");
     // the same stall, then a load: from the wall, 4 ms
     h.now += 800_000;
-    p.load("held", held.clone(), &mut h);
+    assert_eq!(p.load("held", held.clone(), &mut h), None);
     let after = settle(&mut p, &mut h);
     assert!(after <= 2 * (FOUR_MS + SKIP), "a burst after a load: {after} steps");
     // the same stall, then a pause and a resume: from the wall, 4 ms

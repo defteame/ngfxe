@@ -1132,12 +1132,15 @@ impl<E: Opens> Phone<E> {
     }
 
     /// Loads a snapshot's bytes (the folder's file `path`, or one the person picked) in two phases; if refused, the
-    /// phone stays as it was.
-    pub fn load<H: Host>(&mut self, path: &str, bytes: Vec<u8>, h: &mut H) {
+    /// phone stays as it was. Loaded, or the machine broken by it, is said here; a refusal is given back for the host to
+    /// say (`crate::snapshot_memory::not_loaded`), which can read the memory in another version's snapshot.
+    #[must_use]
+    pub fn load<H: Host>(&mut self, path: &str, bytes: Vec<u8>, h: &mut H) -> Option<NotOpened> {
         // a restore is the person's, not a stall: the gap between two slices is not measured across it
         self.last_slice_end = None;
         self.step_end = None;
         let epoch = self.s.status().epoch;
+        let mut refused = None;
         self.s.command(Command::LoadSnapshot(bytes));
         let mut events = Vec::new();
         self.s.drain_events(&mut events);
@@ -1156,16 +1159,14 @@ impl<E: Opens> Phone<E> {
             self.set_state(h, PhoneState::Broken(b));
             self.ended = true;
         } else {
-            Self::notice(
-                h,
-                Notice::error(format!(
-                    "Snapshot not loaded: {}",
-                    why.last().map_or("the machine refused it", String::as_str)
-                )),
-            );
+            refused = Some(NotOpened {
+                lines: why,
+                taken_by: self.s.load_taken_by(),
+            });
         }
         self.publish_frame(h, Show::Always);
         self.publish_status(h, true);
+        refused
     }
 
     /// One slice and what follows it: what the worker does next.

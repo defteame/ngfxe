@@ -805,6 +805,19 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     async phoneFromSnapshot() {
+      const beside = get().oldSnapshot;
+      if (beside !== null) {
+        try {
+          const made = await core.copyPhone(beside.key, "", beside.file);
+          if (cardOf(get(), made) === undefined) set({ library: await core.library() });
+          // given up meanwhile (Cancel): made all the same, and said
+          if (get().oldSnapshot === beside) set({ oldSnapshot: null });
+          get().showNotice({ text: `Created ${cardOf(get(), made)?.name ?? "the phone"}: it's on Home`, error: false });
+        } catch (e) {
+          get().showNotice({ text: errorText(e), error: true });
+        }
+        return;
+      }
       const at = get().phone;
       const old = at === null ? undefined : oldSnapshot(at.state);
       if (old === undefined) return;
