@@ -292,6 +292,32 @@ describe("The same phone, stopped", () => {
     expect(put).toHaveBeenCalledWith("phone:everyday", null, [game]);
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
+
+  it("is read anew where its card is taken out or put back in", async () => {
+    const h = await started({ tickMs: 20, card: "songs", cardOnly: true });
+    renderIn(h, <App />);
+    const user = userEvent.setup();
+    const opened = vi.fn(h.core.openFiles);
+    h.core.openFiles = opened;
+    await user.click(await screen.findByRole("button", { name: "Actions for Everyday phone" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Phone content…" }));
+    await user.click(await screen.findByRole("button", { name: /^All files/ }));
+    const card = () => screen.queryByRole("button", { name: /^Memory card/ });
+    await waitFor(() => {
+      expect(card()).not.toBeNull();
+    });
+    expect(opened).toHaveBeenCalledTimes(1);
+    await act(() => h.store.getState().takeOutCard("phone:everyday", true));
+    expect(opened).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(card()).toBeNull();
+    });
+    await act(() => h.store.getState().insertCard("phone:everyday", { from: "out", files: [] }, false));
+    expect(opened).toHaveBeenCalledTimes(3);
+    await waitFor(() => {
+      expect(card()).not.toBeNull();
+    });
+  });
 });
 
 describe("All files of a phone with drives", () => {

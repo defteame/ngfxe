@@ -187,6 +187,13 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     if (told.wrong !== null) cardWrong(told.wrong);
   };
 
+  /** The files of a phone that does not run, where they are shown, read anew with the card it has now, or none. */
+  const readAnew = (key: string) => {
+    if (!watching.has(key)) return;
+    core.closeFiles?.(key);
+    core.openFiles?.(key);
+  };
+
   /** The files of `ask` put on the card, a running phone switched off and on again for them. */
   const putOnCard = async ({ key, folder, files }: CardAsk) => {
     const add = core.cardAdd;
@@ -442,6 +449,7 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
         key,
         async () => {
           await core.insertCard?.(key, given, replace);
+          readAnew(key);
           return "Memory card inserted";
         },
         "Putting the memory card in…",
@@ -454,6 +462,7 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
         key,
         async () => {
           await core.takeOutCard?.(key, replace);
+          readAnew(key);
           return "Memory card taken out";
         },
         "Taking the memory card out…",
