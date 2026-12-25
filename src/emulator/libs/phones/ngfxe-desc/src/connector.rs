@@ -16,6 +16,8 @@
 //!   [`Board::keys`]). Its whole state is the level of the power-chip input that key holds (the charger's VCHAR, a
 //!   basic headset's pull on HEADINT, the SIM card's detect), kept in the machine's own state, so nothing more is
 //!   saved.
+//! - A **SIM card whose phone book is not the built-in card's** ([`AccessoryKind::SimCard`]) is a pin accessory too, in
+//!   its holder as any card; the holder's card is made with that many names.
 //! - An accessory **with its own model** ([`AccessoryKind::Model`], the 3220's functional cover) is fitted when the
 //!   phone is made (`--fit CONNECTOR=ACCESSORY`), its model a part of the machine with its own section; a phone made
 //!   without it is unchanged byte for byte. No plug key carries it, and it is never fitted or removed while running.
@@ -27,7 +29,8 @@
 //! (the Fun Shell's twelve LEDs, run by its own processor), each with its part; the app draws them on a look that
 //! wears that part.
 //!
-//! A board's connectors are not in its machine digest (`crate::digest`), like its HWIDs and legality.
+//! A board's connectors are not in its machine digest (`crate::digest`), like its HWIDs and legality, but for the length of
+//! the SIM card's phone book ([`sim_names`]), which the machine is made with.
 //!
 //! [`Board::keys`]: crate::board::Board::keys
 
@@ -152,6 +155,12 @@ pub struct ConnectorPoint {
 pub enum AccessoryKind {
     /// A pin accessory: attached, the board's plug key of this function is in.
     Pin(KeyFunction),
+    /// The SIM card, a pin accessory (its plug key takes it out), with a phone book of this many names. A card described as
+    /// a [`AccessoryKind::Pin`] has the built-in card's ten. The TIKU node reads it.
+    SimCard {
+        /// The records of its phone book.
+        names: u16,
+    },
     /// An accessory with its own model, fitted when the phone is made; the model is its connector kind's on the node (a
     /// functional cover's at [`ConnectorKind::FunctionalCover`]).
     Model,
@@ -174,6 +183,7 @@ impl AccessoryKind {
     pub const fn function(self) -> Option<KeyFunction> {
         match self {
             AccessoryKind::Pin(f) => Some(f),
+            AccessoryKind::SimCard { .. } => Some(KeyFunction::SimOut),
             AccessoryKind::Model | AccessoryKind::Identified { .. } => None,
         }
     }
@@ -187,7 +197,7 @@ impl AccessoryKind {
     pub const fn identity(self) -> Option<AccessoryIdentity> {
         match self {
             AccessoryKind::Identified { class, ty, version } => Some(AccessoryIdentity { class, ty, version }),
-            AccessoryKind::Pin(_) | AccessoryKind::Model => None,
+            AccessoryKind::Pin(_) | AccessoryKind::SimCard { .. } | AccessoryKind::Model => None,
         }
     }
 }
@@ -284,6 +294,16 @@ pub fn find<'a>(connectors: &'a [Connector], id: &str) -> Option<&'a Connector> 
     connectors.iter().find(|c| c.id == id)
 }
 
+/// The names the phone book of the card in the SIM holder among `connectors` has; `None` where the description leaves it
+/// to the built-in card.
+pub fn sim_names(connectors: &[Connector]) -> Option<u16> {
+    let holder = connectors.iter().find(|c| c.kind == ConnectorKind::SimHolder)?;
+    match holder.default?.kind {
+        AccessoryKind::SimCard { names } => Some(names),
+        _ => None,
+    }
+}
+
 /// The connectors among `connectors` that take the accessory `id`, in order.
 pub fn taking<'a>(connectors: &'a [Connector], id: &'a str) -> impl Iterator<Item = &'a Connector> + 'a {
     connectors.iter().filter(move |c| c.takes(id))
@@ -348,6 +368,18 @@ mod tests {
     fn connectors_and_their_options_are_found_by_id() {
         let jack = find(&CONNECTORS, "charger-jack").expect("the jack");
         assert!(jack.takes("charger") && !jack.takes("sim-card"));
+        // a card with a longer phone book is a pin accessory all the same
+        static LONG: Accessory = Accessory {
+            kind: AccessoryKind::SimCard { names: 100 },
+            ..CARD
+        };
+        static HOLDER: [Connector; 1] = [Connector {
+            options: &[&LONG],
+            default: Some(&LONG),
+            ..CONNECTORS[1]
+        }];
+        assert_eq!((sim_names(&CONNECTORS), sim_names(&HOLDER)), (None, Some(100)));
+        assert_eq!(LONG.kind.function(), CARD.kind.function());
         assert_eq!(jack.option("charger").map(|a| a.title), Some("Charger"));
         assert!(find(&CONNECTORS, "pop-port").is_none());
         assert_eq!(

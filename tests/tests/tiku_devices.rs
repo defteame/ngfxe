@@ -8,6 +8,8 @@
 //!
 //! - the battery full at rest; the charger in: "Charging", and out again; a headset in: its icon, and out again; the
 //!   SIM card out of its holder: "Insert SIM card", and back in;
+//! - a SIM card kept from the time its phone book had ten names: its names are there, and the voice key and *Add voice
+//!   tag* find the contacts ready;
 //! - the radio with a headset in: it opens on 87.5 MHz, heard, and a search up stops on 91.5 MHz, heard;
 //! - the camera: a picture the host gives is in the viewfinder; taken, the phone saves and shows it, and the Gallery
 //!   opens it, its colours where the host's were;
@@ -38,6 +40,7 @@ use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{AccessoryId, ConnectorId, HostPath, MediaSlot, PlugAction, PlugAt};
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::FrameFormat;
+use ngfxe_emu_session::open::media::SIM;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed};
 use ngfxe_testkit::{Corpus, Root};
@@ -91,6 +94,24 @@ const HEADSET_ICON: Words = Words {
     at: [54, 72, 18, 18],
     fnv: 0x046E_7315_D15D_277F,
 };
+const NO_TAGS: Words = Words {
+    what: "No voice tags saved",
+    at: [4, 26, 92, 36],
+    fnv: 0x90EE_7E05_73DE_AF99,
+};
+const KEPT_NAMES: Words = Words {
+    what: "Ann, Bob, Zoe",
+    at: [0, 16, 100, 54],
+    fnv: 0x02F5_918E_7D52_A06D,
+};
+const ADD_TAG: Words = Words {
+    what: "Add voice tag",
+    at: [0, 14, 110, 16],
+    fnv: 0x6635_95D4_DA4D_F60B,
+};
+/// The names of [`old_card`], each with its number's last digit after 1555012.
+const OLD_NAMES: [(&str, u8); 3] = [("Ann", 3), ("Bob", 4), ("Zoe", 9)];
+
 const MHZ_87_5: Words = Words {
     what: "87.50 MHz",
     at: [0, 34, 70, 18],
@@ -290,15 +311,21 @@ impl Phone {
 
     /// The phone switched on, or going on from the save `from`; with every speed switch off where `plain`.
     fn open(test: &str, media: Media, from: Option<Vec<u8>>, plain: bool) -> Result<Phone, Failed> {
-        Phone::open_for(test, media, from, plain, 0)
+        Phone::made(test, media, None, from, plain, 0)
     }
 
     /// [`Phone::open`], the run `steps` long (0: until stopped). A run stops at its end to the step; before it, a phone
     /// asleep is left where its sleep's jump lands, past the step asked for, and that is another one with the speed
     /// switches off.
-    fn open_for(
+    fn open_for(test: &str, media: Media, from: Option<Vec<u8>>, plain: bool, steps: u64) -> Result<Phone, Failed> {
+        Phone::made(test, media, None, from, plain, steps)
+    }
+
+    /// [`Phone::open_for`] with the file of a kept SIM card, `card`, laid on the one in the holder.
+    fn made(
         test: &str,
         (die, nand): Media,
+        card: Option<Vec<u8>>,
         from: Option<Vec<u8>>,
         plain: bool,
         steps: u64,
@@ -311,7 +338,10 @@ impl Phone {
         let off = if plain { &ngfxe_node_tiku::levers::ALL[..] } else { &[] };
         let inputs = SessionInputs {
             image: Some(Ok(die)),
-            media: vec![(MediaSlot(String::from(NAND_SLOT)), Ok(nand))],
+            media: std::iter::once((NAND_SLOT, nand))
+                .chain(card.map(|c| (SIM, c)))
+                .map(|(slot, bytes)| (MediaSlot(String::from(slot)), Ok(bytes)))
+                .collect(),
             sounds: true,
             restore: from.map(Ok),
             speed: off.iter().map(|&name| (String::from(name), false)).collect(),
@@ -621,6 +651,40 @@ fn plugs(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     p.plug("sim", "sim-card", PlugAction::In)?;
     let gone = p.until(15 * SECOND, |p| !p.shows(&INSERT_SIM))?;
     c.ok("the phone takes the card again", gone.is_some())?;
+    Ok(())
+}
+
+/// A card's file as the apps kept it when the phone book had ten names: [`OLD_NAMES`], and seven free records. The file
+/// is a head, then the phone book's parent, id and length, its record length and its records (`MiniSim::kept`).
+fn old_card() -> Vec<u8> {
+    let mut file = Vec::from(*b"NGSC\x01\x7F\x10\x6F\x3A\x01\x18\x1C");
+    for (name, last) in OLD_NAMES {
+        let mut record = [0xFF; 28];
+        record[..name.len()].copy_from_slice(name.as_bytes());
+        // GSM 11.11 §10.5.1: the number's length, its type (international) and its digits, two a byte, the first low
+        record[14..20].copy_from_slice(&[5, 0x91, 0x51, 0x55, 0x10, last << 4 | 2]);
+        file.extend_from_slice(&record);
+    }
+    file.resize(12 + 10 * 28, 0xFF);
+    file
+}
+
+/// The phone with [`old_card`] in its holder: the voice key held, then Names, Search, the first name's number and its
+/// Options.
+fn voice_tags(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let mut p = Phone::made("voice tags", media_of(fw)?, Some(old_card()), None, false, 0)?;
+    p.run_to(IDLE_AT)?;
+    p.press("rsk", 60_000_000, 0)?;
+    p.expect(c, &NO_TAGS, SECOND)?;
+    let gone = p.until(4 * SECOND, |p| !p.shows(&NO_TAGS))?;
+    c.ok("the note goes", gone.is_some())?;
+    p.run_to(p.f.s.steps() + SECOND)?;
+    p.press("rsk", HOLD, 2 * SECOND)?;
+    p.press("select", HOLD, 0)?;
+    p.expect(c, &KEPT_NAMES, 2 * SECOND)?;
+    p.press("select", HOLD, 2 * SECOND)?;
+    p.press("lsk", HOLD, 0)?;
+    p.expect(c, &ADD_TAG, 2 * SECOND)?;
     Ok(())
 }
 
@@ -969,6 +1033,12 @@ fn main() {
             Root::Firmwares,
             &[ZIP],
             plugs,
+        ),
+        trial::root_trial(
+            "tiku: the 6230's voice tags -- a kept card of ten names in, its names there and the contacts ready",
+            Root::Firmwares,
+            &[ZIP],
+            voice_tags,
         ),
         trial::root_trial(
             "tiku: the 6230's FM radio -- 87.5 MHz heard, a search up to 91.5 MHz heard",

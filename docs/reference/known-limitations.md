@@ -197,7 +197,7 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 | Java apps on the web | A Java app that asks only for pictures over HTTP gets them as the browser would, fitted to the screen, when page conversion is on. | 6220, 3220, 5140 |
 | The browser's `https://` | Does not connect on a phone whose browser asks the operator's proxy for a tunnel, which ngfxe's proxy does not offer: the 6600 and the 7610 say *Unable to create a secure connection to this server*. | 6600, 7610 |
 | Java's `https://` | Does not connect. The 5140 asks the operator's proxy for a tunnel, which ngfxe's proxy does not offer; the 3220 and the 6020 make their own secure connection, older than today's servers accept. The 6220, 6610i, 7250i and 3100 offer Java no `https://`. | 5140, 3220, 6020 |
-| SIM | A built-in test SIM only: fixed authentication, no SIM Toolkit; a PIN or none. Some of its control bits are stored, not acted on. | all |
+| SIM | A built-in test SIM only: fixed authentication, no SIM Toolkit; a PIN or none. Its phone book has 10 names, on the 6230 100. It answers at once, where a real card takes some time over a command. Some of its control bits are stored, not acted on. | all |
 | IMEI | Not emulated: `*#06#` shows question marks. | all |
 | Warranty screen | Not emulated: its fields are empty. `*#92702689#` shows zeros and no purchase date; `*#7760#` shows no production serial number, or 0. | all; `*#7760#` all but the 8310 |
 | Camera | Stills come from ngfxe's own JPEG encoder; the camera accelerator is emulated at its interface. How much night mode brightens a dark scene is chosen. | 6220, 6610i, 3220, 5140, 7250i, 6020 |

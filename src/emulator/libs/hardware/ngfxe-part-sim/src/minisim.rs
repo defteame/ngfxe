@@ -11,6 +11,7 @@
 //! phone also keeps what a person put on the card between its sessions ([`MiniSim::kept`], [`MiniSim::lay`]).
 //! Anything not class A0 answers `6E 00`, so the phone sees a plain GSM SIM (it probes `00 70` after init).
 
+use alloc::vec;
 use alloc::vec::Vec;
 
 use ngfxe_card::sim::{self, File};
@@ -21,8 +22,14 @@ use crate::card::{ApduBackend, CMD_MAX, DATA_MAX};
 
 /// Files the card can hold.
 pub const MINISIM_FILES: usize = 32;
-/// Every EF's bytes, back to back.
+/// Every EF's bytes, back to back, on a card with a phone book of [`NAMES`].
 pub const MINISIM_POOL: usize = 3200;
+/// The names a card's phone book holds unless a board asks for another ([`MiniSim::with_names`]).
+pub const NAMES: u16 = 10;
+/// The most names a phone book can hold: a record's number is a byte, and FF is reserved (GSM 11.11 §9.2.5).
+const NAMES_MOST: u16 = 254;
+/// A name's record: 14 bytes of name, then the number (GSM 11.11 §10.5.1).
+const NAME_LEN: u8 = 28;
 /// The `sim.minisim` section's version.
 pub const STATE_VERSION: u32 = 1;
 
@@ -77,7 +84,7 @@ pub struct MiniSimFile {
 pub struct MiniSim {
     f: [MiniSimFile; MINISIM_FILES],
     nf: u32,
-    pool: [u8; MINISIM_POOL],
+    pool: Vec<u8>,
     pool_used: u32,
     cur_df: i32,
     cur_ef: i32,
@@ -129,11 +136,11 @@ impl MiniSim {
         target: Rung::L1,
     };
 
-    fn empty() -> MiniSim {
+    fn empty(pool: usize) -> MiniSim {
         MiniSim {
             f: [MiniSimFile::default(); MINISIM_FILES],
             nf: 0,
-            pool: [0; MINISIM_POOL],
+            pool: vec![0; pool],
             pool_used: 0,
             cur_df: 0,
             cur_ef: 0,
@@ -159,7 +166,7 @@ impl MiniSim {
         init: &[u8],
         fill: u8,
     ) -> Option<usize> {
-        if self.nf as usize >= MINISIM_FILES || self.pool_used as usize + usize::from(size) > MINISIM_POOL {
+        if self.nf as usize >= MINISIM_FILES || self.pool_used as usize + usize::from(size) > self.pool.len() {
             return None;
         }
         let i = self.nf as usize;
@@ -185,21 +192,35 @@ impl MiniSim {
         Some(i)
     }
 
-    /// The card: its files, the MF selected, CHV1 disabled unless `pin` gives one (up to 8 ASCII digits, read as a
-    /// NUL-terminated string: the bytes before the first NUL; empty means none).
+    /// The card with a phone book of [`NAMES`].
     ///
     /// # Errors
     ///
-    /// `ERR_INVAL` for a PIN longer than 8 bytes; `ERR_NOMEM` if the files outgrew the pool (they do not).
+    /// [`MiniSim::with_names`]'s.
     pub fn new(pin: Option<&[u8]>) -> Result<MiniSim, ResultCode> {
-        let mut m = MiniSim::empty();
+        MiniSim::with_names(pin, NAMES)
+    }
+
+    /// The card, its phone book of `names` records: its files, the MF selected, CHV1 disabled unless `pin` gives one (up
+    /// to 8 ASCII digits, read as a NUL-terminated string: the bytes before the first NUL; empty means none).
+    ///
+    /// # Errors
+    ///
+    /// `ERR_INVAL` for a PIN longer than 8 bytes, and for a phone book of fewer than [`NAMES`] or more than 254 records;
+    /// `ERR_NOMEM` if the files outgrew the pool (they do not).
+    pub fn with_names(pin: Option<&[u8]>, names: u16) -> Result<MiniSim, ResultCode> {
+        if !(NAMES..=NAMES_MOST).contains(&names) {
+            return Err(ResultCode::ErrInval);
+        }
+        let book = names * u16::from(NAME_LEN);
+        let mut m = MiniSim::empty(MINISIM_POOL + usize::from(book - NAMES * u16::from(NAME_LEN)));
         let mut ok = true;
         let mf = m.add(0x3F00, 0x0000, 1, 0, 0, 0, &[], 0);
         ok &= mf.is_some();
         ok &= m.add(0x2FE2, 0x3F00, 4, 0, 0, 10, &ICCID, 0xFF).is_some();
         ok &= m.add(0x7F10, 0x3F00, 2, 0, 0, 0, &[], 0).is_some();
         ok &= m.add(0x7F20, 0x3F00, 2, 0, 0, 0, &[], 0).is_some();
-        ok &= m.add(0x6F3A, 0x7F10, 4, 1, 28, 28 * 10, &[], 0xFF).is_some(); // the phone book
+        ok &= m.add(0x6F3A, 0x7F10, 4, 1, NAME_LEN, book, &[], 0xFF).is_some(); // the phone book
         ok &= m.add(0x6F40, 0x7F10, 4, 1, 28, 28, &[], 0xFF).is_some(); // MSISDN
         let sms = m.add(0x6F3C, 0x7F10, 4, 1, 176, 176 * 10, &[], 0xFF);
         ok &= sms.is_some();
@@ -336,7 +357,7 @@ impl MiniSim {
 
     /// The pool: every EF's bytes.
     #[must_use]
-    pub const fn pool(&self) -> &[u8; MINISIM_POOL] {
+    pub fn pool(&self) -> &[u8] {
         &self.pool
     }
 
@@ -368,7 +389,7 @@ impl MiniSim {
     ///
     /// Bytes that are not a kept card, or one cut short; the card is then as it was.
     pub fn lay(&mut self, kept: &[u8]) -> Result<(), &'static str> {
-        let mut pool = self.pool;
+        let mut pool = self.pool.clone();
         for f in sim::files(kept)? {
             let File { id, record, bytes } = f?;
             let i = self.find(id.1, id.0);
@@ -726,5 +747,26 @@ mod tests {
         m.lay(&file(0x7F10, 0x6F3A, 28, &[0x43; 28 * 12])).unwrap();
         assert!(m.kept()[sim::HEAD.len() + 7..][..280].iter().all(|b| *b == 0x43));
         assert_eq!(m.kept().len(), fresh.kept().len());
+    }
+
+    /// A longer phone book lengthens that file alone, and takes what a card of ten names kept.
+    #[test]
+    fn a_phone_book_is_as_long_as_the_board_asks() {
+        let (ten, long) = (MiniSim::new(None).unwrap(), MiniSim::with_names(None, 250).unwrap());
+        assert_eq!((ten.pool().len(), long.pool().len()), (3200, 3200 + 240 * 28));
+        for (a, b) in ten.files().iter().zip(long.files()) {
+            let book = (a.parent, a.fid) == (0x7F10, 0x6F3A);
+            assert_eq!(b.size, if book { 250 * 28 } else { a.size }, "{:04X}", a.fid);
+        }
+        let mut kept = ten.clone();
+        let at = usize::from(ten.files()[ten.find(0x6F3A, 0x7F10) as usize].pool_off);
+        kept.pool[at..at + 280].fill(0x43);
+        let mut m = long.clone();
+        m.lay(&kept.kept()).unwrap();
+        assert!(m.pool()[at..at + 280].iter().all(|b| *b == 0x43));
+        assert!(m.pool()[at + 280..at + 250 * 28].iter().all(|b| *b == 0xFF));
+        for names in [0, 9, 255] {
+            assert_eq!(MiniSim::with_names(None, names), Err(ResultCode::ErrInval));
+        }
     }
 }

@@ -119,7 +119,8 @@ impl Board {
 
 /// The board's machine, with the step and UI nodes by id. Left out: the id (already in the configuration id), the HWIDs
 /// and legality (they choose builds and units, never the machine), the connectors (a plug reaches the machine as the
-/// board's plug key) and the title and bulletins (they document the board).
+/// board's plug key; only the length of the SIM card's phone book is in, since the card is made with it) and the title
+/// and bulletins (they document the board).
 impl DigestRecord for Board {
     fn entries(&self, w: &mut DigestWriter<'_>) {
         let Board {
@@ -138,7 +139,7 @@ impl DigestRecord for Board {
             legality: _,
             bulletins: _,
             // the session offers them; a plug reaches the machine as a plug key in `keys` (`crate::connector`)
-            connectors: _,
+            connectors,
         } = self;
         w.field("nodes", nodes);
         w.field("links", links);
@@ -149,6 +150,9 @@ impl DigestRecord for Board {
         w.field("keys", keys);
         w.field("battery", battery);
         w.field("draw-ma", draw_ma);
+        if let Some(names) = crate::connector::sim_names(connectors) {
+            w.uint(Key::Name("sim-names"), names.into());
+        }
     }
 }
 

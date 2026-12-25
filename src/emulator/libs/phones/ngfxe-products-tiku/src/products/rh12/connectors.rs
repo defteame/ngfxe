@@ -50,13 +50,19 @@ static HEADSET: Accessory = Accessory {
     ),
 };
 
-/// The SIM card in its holder: the `simout` key released.
+/// The SIM card in its holder: the `simout` key released. Its phone book has 100 names, the smallest usual size with
+/// which 05.50's voice tags work. The phone says once, when it has read the card's names, that the contacts are ready,
+/// and the voice part, started some 8 s after power-on, misses it on a card read by then: every cold start with 65 names
+/// or fewer leaves "Contacts not ready" for good, every one with 70 or more does not. 100 leave 1.5 s to spare. The time
+/// a real card takes over a command is not modelled; ten names fail with 10 ms for each command as well.
 static SIM_CARD: Accessory = Accessory {
     id: "sim-card",
     title: "SIM card",
-    kind: AccessoryKind::Pin(KeyFunction::SimOut),
+    kind: AccessoryKind::SimCard { names: 100 },
     drawn_lights: &[],
-    ev: Ev::c("doc:rh12/SM p.25 (the card seen by SIMCardDet)"),
+    ev: Ev::c(
+        "doc:rh12/SM p.25 (the card seen by SIMCardDet); its 100 names [C:run: 05.50 from power-on with 10 to 250]",
+    ),
 };
 
 /// The three boards' connectors, in a frontend's order.

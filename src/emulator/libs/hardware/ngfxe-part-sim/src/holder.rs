@@ -7,7 +7,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::{MiniSim, SimCard};
+use crate::{MiniSim, SimCard, minisim};
 
 /// What the SIM holder holds (`--sim`). Every node with a holder takes it as it is.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -22,19 +22,28 @@ pub enum Holder {
 }
 
 impl Holder {
-    /// The card in the holder, built into its box (the card is 4.7 KiB); `None` when the holder is empty.
+    /// The card in the holder, its phone book of [`minisim::NAMES`]; `None` when the holder is empty.
+    ///
+    /// # Errors
+    ///
+    /// [`Holder::card_with_names`]'s.
+    pub fn card(&self) -> Result<Option<Box<SimCard<MiniSim>>>, String> {
+        self.card_with_names(minisim::NAMES)
+    }
+
+    /// The card in the holder, its phone book of `names` records, built into its box; `None` when the holder is empty.
     ///
     /// # Errors
     ///
     /// The words a node's refusal prints: `SIM: <code>` when the built-in card cannot be made, `--sim wants mini,
     /// none or pin:NNNN` for a PIN it does not take.
-    pub fn card(&self) -> Result<Option<Box<SimCard<MiniSim>>>, String> {
+    pub fn card_with_names(&self, names: u16) -> Result<Option<Box<SimCard<MiniSim>>>, String> {
         let pin = match self {
             Holder::Empty => return Ok(None),
             Holder::Mini => None,
             Holder::Pin(p) => Some(p.as_slice()),
         };
-        match MiniSim::new(pin) {
+        match MiniSim::with_names(pin, names) {
             Ok(m) => Ok(Some(Box::new(SimCard::new(m)))),
             Err(e) if pin.is_none() => Err(format!("SIM: {e:?}")),
             Err(_) => Err("--sim wants mini, none or pin:NNNN".into()),

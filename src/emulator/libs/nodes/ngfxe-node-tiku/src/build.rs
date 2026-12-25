@@ -10,6 +10,7 @@ use alloc::vec::Vec;
 use ngfxe_bts::Network;
 use ngfxe_cpu_arm::{Arm, Ti925tLe};
 use ngfxe_desc::companion::uem::{SoundOutput, StatusBits};
+use ngfxe_desc::connector::sim_names;
 use ngfxe_desc::soc::tiku::{PinUse, TikuBank, TikuPin, TikuPoint};
 use ngfxe_desc::{Attach, CompanionFacts, Fact, FactValue, Fitment, IrPart, Part, PartRef, ResolvedNode, SocFacts};
 use ngfxe_desc::{Endpoint, LinkKind, NetRole};
@@ -64,6 +65,7 @@ use ngfxe_part_mem::nor::{
 };
 use ngfxe_part_mem::sdram::Sdram;
 use ngfxe_part_power::Zocus;
+use ngfxe_part_sim::minisim;
 use ngfxe_part_trace::osmo::{Osmo, OsmoConfig};
 use ngfxe_part_wireless::{Cim50m5a, Tea5767, TunerConfig};
 use ngfxe_pmic_uem::dbus::Dbus;
@@ -857,7 +859,10 @@ fn models(
         side,
         mic,
         mic_default: o.mic_sample,
-        card: o.sim.card().map_err(err)?,
+        card: o
+            .sim
+            .card_with_names(sim_names(n.board.connectors).unwrap_or(minisim::NAMES))
+            .map_err(err)?,
         slot: None,
         nor,
         nand: NandAdapter::new(NandAdapterConfig::default(), nand),
