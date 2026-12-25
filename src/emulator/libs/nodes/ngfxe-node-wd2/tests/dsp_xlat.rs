@@ -13,7 +13,7 @@ use ngfxe_emu_core::{Node, PhoneIo};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_isa_c55x::table::Qual;
 use ngfxe_node_wd2::dsp_xlat::DspRam;
-use ngfxe_node_wd2::levers::{DSP_BATCH, DSP_XLAT};
+use ngfxe_node_wd2::levers::{self, DSP_BATCH, DSP_XLAT};
 use ngfxe_node_wd2::{Wd2Node, Wd2Options};
 use ngfxe_xlat::exec::{Caps, Code, Ctx, Executor, Job, Made, MadeBack, Safe};
 use ngfxe_xlat::guest::Block as _;
@@ -283,7 +283,31 @@ fn a_profile_is_taken_for_its_firmware_and_outlives_the_switch() {
     }
 }
 
-/// The switch: off as built, one of the apps', a translator while it is on, its report at the DSP's place then alone.
+/// The switches the apps turn on, each by its name: without one of them nothing would differ but the speed.
+#[test]
+fn the_apps_turn_on_these_switches() {
+    let n = build(&at_the_timer(4_001, 5, Meets::Waited), &dsp());
+    assert_eq!(
+        n.app_speed_switches(),
+        [
+            levers::QUIET_SOURCE,
+            levers::MCU_BATCH,
+            levers::DSP_SAMPLE,
+            levers::MCU_WAIT,
+            levers::MCU_STRETCH,
+            levers::MCU_XLAT,
+            DSP_BATCH,
+            DSP_XLAT,
+            levers::QUIET_PORTS,
+            levers::MCU_LEAD,
+            levers::MCU_LEAD_BLOCKS,
+            levers::QUIET_WRITES,
+            levers::CTSI_EDGES,
+        ]
+    );
+}
+
+/// The switch: off as built, a translator while it is on, its report at the DSP's place then alone.
 #[test]
 fn the_switch_sets_a_translator_and_takes_it_away() {
     let mut n = build(&at_the_timer(4_001, 5, Meets::Waited), &dsp());
@@ -294,7 +318,6 @@ fn the_switch_sets_a_translator_and_takes_it_away() {
         assert_eq!(at(names::XLAT_REPORT), at(names::XLAT_PROFILE));
         at(names::XLAT_REPORT)
     };
-    assert!(n.app_speed_switches().contains(&DSP_XLAT));
     assert!(!listed(&n) && n.inspect("wd2.dsp", names::XLAT_REPORT).is_none());
     assert!(!n.set_speed("dsp-xlat.other", true));
     assert!(n.set_speed("dsp-xlat.hot-1", true) && !listed(&n));

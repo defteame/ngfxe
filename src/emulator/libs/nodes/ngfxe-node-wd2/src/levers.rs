@@ -54,7 +54,7 @@ pub const CTSI_EDGES: &str = "ctsi-edges";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
-pub const ALL: [&str; 11] = [
+pub const ALL: [&str; 13] = [
     QUIET_SOURCE,
     MCU_BATCH,
     DSP_SAMPLE,
@@ -66,10 +66,12 @@ pub const ALL: [&str; 11] = [
     QUIET_PORTS,
     MCU_LEAD,
     MCU_LEAD_BLOCKS,
+    QUIET_WRITES,
+    CTSI_EDGES,
 ];
 /// The same in a build without the translators.
 #[cfg(not(mcu_xlat))]
-pub const ALL: [&str; 8] = [
+pub const ALL: [&str; 10] = [
     QUIET_SOURCE,
     MCU_BATCH,
     DSP_SAMPLE,
@@ -78,6 +80,8 @@ pub const ALL: [&str; 8] = [
     DSP_BATCH,
     QUIET_PORTS,
     MCU_LEAD,
+    QUIET_WRITES,
+    CTSI_EDGES,
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -140,10 +144,11 @@ mod tests {
     #[test]
     fn independent_switches_start_off() {
         let mut v = Levers::default();
+        let last = [MCU_LEAD_BACK, MCU_LEAD_BLOCKS, QUIET_WRITES, CTSI_EDGES];
         for (i, key) in ALL
             .into_iter()
-            .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS, MCU_LEAD_BLOCKS].contains(k))
-            .chain([MCU_LEAD_BACK, MCU_LEAD_BLOCKS, QUIET_WRITES, CTSI_EDGES])
+            .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS].contains(k) && !last.contains(k))
+            .chain(last)
             .enumerate()
         {
             assert_eq!(v, Levers::default());

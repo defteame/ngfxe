@@ -421,22 +421,13 @@ fn check_app_speed(board: &'static Board) {
     let mut ordinary = session_on(board, die, None, None).unwrap_or_else(|e| panic!("{:?}", e.lines));
     assert!(ordinary.speed.is_empty());
     let mut app = session_with(board, die, None, None, Some(&[])).unwrap_or_else(|e| panic!("{:?}", e.lines));
-    let expected: Vec<_> = [
-        "quiet-source",
-        "mcu-batch",
-        "dsp-sample",
-        "mcu-wait",
-        "mcu-stretch",
-        "mcu-xlat",
-        "dsp-batch",
-        "dsp-xlat",
-        "quiet-ports",
-        "mcu-lead",
-        "mcu-lead.blocks",
-    ]
-    .into_iter()
-    .map(|s| (String::from(s), true))
-    .collect();
+    // the node's own list, each switch on
+    let node = &ordinary.assembled.machine.nodes()[0];
+    let expected: Vec<_> = ngfxe_emu_core::surface::PhoneIo::app_speed_switches(node)
+        .iter()
+        .map(|&s| (String::from(s), true))
+        .collect();
+    assert!(expected.len() > 1);
     assert_eq!(app.speed, expected);
     let run = |session: &mut crate::Session| {
         let _ = session.run(crate::GuestDuration::Steps(1_000));
