@@ -313,24 +313,30 @@ fn a_phone_let_go_as_it_starts_comes_to_its_idle_screen_the_next_time() {
         }
         panic!("it does not run on: {} us", p.session().status().guest_us);
     };
-    let mut h = Slow::new();
-    let mut p = switched_on(&mut h, die.clone());
-    run_to(&mut p, &mut h, IDLE_US);
-    let idle = h.screen;
+    // side by side, each on a thread of its own: neither needs the other
+    let (again, idle) = std::thread::scope(|threads| {
+        let alone = threads.spawn(|| {
+            let mut h = Slow::new();
+            let mut p = switched_on(&mut h, die.clone());
+            run_to(&mut p, &mut h, IDLE_US);
+            h.screen
+        });
 
-    let mut h = Slow::new();
-    let mut p = switched_on(&mut h, die);
-    run_to(&mut p, &mut h, 1_000_000);
-    h.look = SLOW_US;
-    let wall = h.now.get();
-    p.settle(&mut h);
-    let wall = h.now.get() - wall;
-    assert!((5_000_000..6_500_000).contains(&wall), "still writing: {wall} us");
-    p.close(&mut h);
-    let kept = p.kept_medium().into_owned();
+        let mut h = Slow::new();
+        let mut p = switched_on(&mut h, die.clone());
+        run_to(&mut p, &mut h, 1_000_000);
+        h.look = SLOW_US;
+        let wall = h.now.get();
+        p.settle(&mut h);
+        let wall = h.now.get() - wall;
+        assert!((5_000_000..6_500_000).contains(&wall), "still writing: {wall} us");
+        p.close(&mut h);
+        let kept = p.kept_medium().into_owned();
 
-    let mut h = Slow::new();
-    let mut p = switched_on(&mut h, kept);
-    run_to(&mut p, &mut h, IDLE_US);
-    assert!(h.screen == idle, "another screen than the idle one");
+        let mut h = Slow::new();
+        let mut p = switched_on(&mut h, kept);
+        run_to(&mut p, &mut h, IDLE_US);
+        (h.screen, alone.join().expect("the phone left alone"))
+    });
+    assert!(again == idle, "another screen than the idle one");
 }
