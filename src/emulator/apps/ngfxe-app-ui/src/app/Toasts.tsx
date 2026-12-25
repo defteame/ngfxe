@@ -12,6 +12,8 @@
 //   back, where no bar says the hint: once a hold, gone at the next tap, when the sound comes through, or after four
 //   seconds (`../model/status/heldWords.ts`);
 // - *No sound output on this computer* (the desktop app) likewise, where no bar says it: gone when an output is back;
+// - the browser's storage answering nothing while a phone runs, which isn't being saved then: gone when an answer comes
+//   (`../model/status/storageWords.ts`);
 // - a phone's files saved where the host's own dialog said, and any file that could not be;
 // - a skin draft kept on the editor's way back (the Skins page shows the draft, not that nothing was lost). The lines
 //   stay the app's record (the tests read them); a toast repeats one. Shown through the kit's `notify`: in the
@@ -36,6 +38,7 @@ import { importWords } from "../model/library/importWords";
 import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
 import { HELD_TOAST_MS, heldHint, heldToast, NO_OUTPUT } from "../model/status/heldWords";
 import { noticeSubject } from "../model/status/noticeSubject";
+import { STORAGE_UNSAVED } from "../model/status/storageWords";
 import { useShellLayout } from "../shared/layout/ShellProvider";
 import { useTouch } from "../shared/layout/touch";
 
@@ -45,6 +48,9 @@ const WORKING = { state: "working" } as const;
 const HELD_TOAST = "sound-held";
 /** The toast while the computer has no sound output: one at a time, replaced and let go by its id. */
 const NO_OUTPUT_TOAST = "sound-none";
+
+/** The toast while the browser's storage answers nothing and a phone runs: let go by its id. */
+const STORAGE_TOAST = "storage-silent";
 
 /** The gateway's toast: its warning, and *back* in its place. */
 export const GATEWAY_TOAST = "gateway";
@@ -67,6 +73,9 @@ const SCREENSHOT = /^screen-.*\.png$/;
 
 /** A phone with its sound on, on a computer that has no sound output. */
 const unheard = (s: AppState) => s.phone?.options.sound === true && s.phone.status.no_sound !== "";
+
+/** A phone runs that isn't being saved: the browser's storage answers nothing. */
+const unsaved = (s: AppState) => s.storageSilent && s.phone?.state === "running";
 
 export function Toasts() {
   const store = useAppStore();
@@ -108,6 +117,10 @@ export function Toasts() {
       const none = heldToast(unheard(before), unheard(s), where.current.hint);
       if (none === "show") toast.warning(NO_OUTPUT, { id: NO_OUTPUT_TOAST, duration: HELD_TOAST_MS });
       else if (none === "hide") toast.dismiss(NO_OUTPUT_TOAST);
+      if (unsaved(s) !== unsaved(before)) {
+        if (unsaved(s)) toast.warning(STORAGE_UNSAVED, { id: STORAGE_TOAST });
+        else toast.dismiss(STORAGE_TOAST);
+      }
       if (s.downloads !== before.downloads && s.downloads.length > 0) {
         const d = s.downloads.at(-1);
         if (d && d !== before.downloads.at(-1)) {

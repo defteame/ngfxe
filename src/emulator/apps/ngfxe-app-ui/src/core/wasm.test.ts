@@ -335,6 +335,23 @@ describe("the adapter over @ngfxe/core's mock", () => {
     await core.setDsp?.("lle");
     expect(asked).toHaveLength(4);
   });
+
+  it("ends what the core before said of a silent storage, as another takes its place", async () => {
+    const remake = (dsp: DspMode): NgfxeCore => {
+      const c = new MockCore({ macos: false, dsp });
+      made.push(c);
+      return c;
+    };
+    const core = adaptCore(remake("hle"), { kind: "mock", links: "", remake });
+    await core.ready();
+    const said: boolean[] = [];
+    core.on("storageSilent", (silent) => said.push(silent));
+    const events = Reflect.get(made.at(-1) ?? {}, "events") as { emit: (type: string, e: unknown) => void };
+    events.emit("storage_silent", { type: "storage_silent", silent: true });
+    expect(said).toEqual([true]);
+    await core.setDsp?.("lle");
+    expect(said).toEqual([true, false]);
+  });
 });
 
 describe("a core that is gone", () => {

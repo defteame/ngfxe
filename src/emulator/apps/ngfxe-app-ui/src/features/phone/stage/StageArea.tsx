@@ -79,6 +79,7 @@ import { useBarStowed } from "../shell/BarToggle";
 import { HeldBadge } from "../shell/HeldBadge";
 import { CardOff, cardOffScreens, useCardOff } from "./CardOff";
 import { asksSpan, sameDocks, useWhenQuiet } from "./docks";
+import { StorageNote, useStorageSilent } from "./StorageNote";
 import { SceneView } from "./SceneView";
 import { useDensity, useRealStep, useSizeGestures } from "./SizeControl";
 import type { StageTransition } from "./StageTransition";
@@ -246,6 +247,8 @@ export function StageArea({
   // off for a change of its memory card: what is being done (`./CardOff.tsx`), said over the phone unless the menu's
   // sheet lies over it
   const cardOff = useCardOff();
+  // starting, while the browser's storage answers nothing: said in the same place, before anything of its card
+  const silent = useStorageSilent();
   const sheetOver = useApp((s) => s.menu.at === "sheet" && s.menu.sheetOpen);
   const { shell, menu: mode, turned } = useShellLayout();
   const phoneShell = shell === "phone";
@@ -598,7 +601,7 @@ export function StageArea({
             >
               <SceneView presenter={presenter} scene={scene} status={phone.status} />
               {touchAreas ? <TouchAreas scene={scene} reach={reach} /> : null}
-              <CardOff box={box} covered={sheetOver} />
+              {silent ? <StorageNote box={box} /> : <CardOff box={box} covered={sheetOver} />}
             </div>
           </div>
         </div>

@@ -331,6 +331,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         return ng.on("gateway", (e) => {
           emit({ health: e.health, internetOff: e.internet_off ?? null, relayOff: e.relay_off ?? null });
         });
+      case "storageSilent":
+        return ng.on("storage_silent", (e) => {
+          emit(e.silent);
+        });
       case "files":
         return ng.on("files", (e) => {
           emit(untag(e));
@@ -384,7 +388,11 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     ng = make();
     offStats = statsOf(ng);
     offGone = goneOf(ng);
-    for (const s of subs) s.off = attach(s.event, s.emit);
+    for (const s of subs) {
+      s.off = attach(s.event, s.emit);
+      // what the core before waited for ended with it
+      if (s.event === "storageSilent") s.emit(false);
+    }
     attached = new WeakSet();
     display = false;
     stats = null;

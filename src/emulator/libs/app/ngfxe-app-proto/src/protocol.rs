@@ -94,7 +94,7 @@ pub use self::skins::{
     SkinSvgUnknown, SkinViewRows,
 };
 pub use self::stats::{AudioGap, AudioStats, CoreStats, DriverStats, SliceParts, TraceRow};
-pub use self::storage::{StorageKind, StoragePart, StorageUse};
+pub use self::storage::{StorageKind, StoragePart, StorageSilence, StorageUse};
 pub use ngfxe_app_model::files::{AppHeld, FileHeld, FilesDeleted, FilesDeleting, FolderHeld};
 pub use ngfxe_app_model::personal::{
     PersonalData, PersonalFound, PersonalKept, PersonalList, PersonalRow, PersonalState, PersonalView,

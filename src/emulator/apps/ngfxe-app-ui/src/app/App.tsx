@@ -122,6 +122,7 @@ function AppBody() {
   const core = useCore();
   const phase = useApp((s) => s.phase);
   const startError = useApp((s) => s.startError);
+  const silent = useApp((s) => s.storageSilent);
   const stage = useApp((s) => s.stage);
   const dsp = useApp((s) => s.dsp);
   // the running phone's name (its face's title for a phone with none), with its speed
@@ -232,7 +233,7 @@ function AppBody() {
         </Suspense>
       </TooltipProvider>
     );
-  if (phase === "starting") return <Starting />;
+  if (phase === "starting") return <Starting silent={silent} />;
   if (phase === "failed")
     return (
       <StartFailure

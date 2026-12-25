@@ -62,6 +62,8 @@
 //   cable-turns  contacts, messages and an export read while cards wait for infrared and the phone starts
 //            (`./cable-turns.mjs`)
 //   closed-page  the page ended by its browser while the phone ran: Home's line (`./closed-page.mjs`)
+//   storage-silent  the browser's database answers nothing: said where the phones are kept there, and never where they
+//            are kept in files (`./storage-silent.mjs`)
 //   phone-files  the phone's own files listed, previewed, saved and exported, running and stopped (`./phone-files.mjs`)
 //   stopped-save  a phone stopped the moment it says it has a picture, and started again at once: the picture is whole
 //            (`./stopped-save.mjs`)
@@ -210,6 +212,7 @@ import { cardHandsOn } from "./card-handson.mjs";
 import { bfcacheScenes } from "./bfcache.mjs";
 import { closedPage } from "./closed-page.mjs";
 import { immersive } from "./immersive.mjs";
+import { storageSilent } from "./storage-silent.mjs";
 import { quietLogs } from "./logs.mjs";
 import { touchApp } from "./touch.mjs";
 import { touchKeys, twoFingers } from "./fingers.mjs";
@@ -5548,6 +5551,7 @@ const needsDie = new Set([
   ...["kept-refused", "kept-unopened"],
   ...["bfcache-return", "bfcache-return-touch"],
   "closed-page",
+  "storage-silent",
   "ask-granted",
   "ask-denied",
   "ask-pending",
@@ -5699,6 +5703,14 @@ const all = {
   "owner-delete": () => ownerDelete({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   ...bfcacheScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   "closed-page": () => closedPage({ page, importDie, shots: opt("--shots", null) }),
+  "storage-silent": () =>
+    storageSilent({
+      page,
+      importDie,
+      idb: withQuery(url, "store", "idb"),
+      files: withQuery(url, "dsp", "hle"),
+      shots: opt("--shots", null),
+    }),
   export: test_export,
   "export-names": () => exportNames({ page, importDie, downloads }),
   "card-handson": () =>

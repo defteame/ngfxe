@@ -425,6 +425,10 @@ export interface CoreEvents {
   offered: FirmwareFile[];
   /** The way to the site's gateway changed (the web core's alone). */
   gateway: GatewayView;
+  /** The browser's database, where a browser without file storage keeps the phones, has fallen silent (true: what the
+   *  core asked of it waits, and nothing was answered for 15 seconds), or answers again (false). The web core's alone;
+   *  it may come before the core is ready. */
+  storageSilent: boolean;
   /** A phone's own files, while they are open (`Core.openFiles`): as they are read, and whenever they change. */
   files: FilesView;
   /** A save or an export of a phone's files under way. */

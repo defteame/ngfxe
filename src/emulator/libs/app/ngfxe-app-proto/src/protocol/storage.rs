@@ -39,6 +39,14 @@ pub struct StoragePart {
     pub files: u32,
 }
 
+/// Whether the browser's database answers nothing ([`super::Event::StorageSilent`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct StorageSilence {
+    /// Whether it is silent.
+    pub silent: bool,
+}
+
 /// What a host keeps ([`super::Event::Storage`]): each kind's files, what *Remove leftovers* would remove, and where.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

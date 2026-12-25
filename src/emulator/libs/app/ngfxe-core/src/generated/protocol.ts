@@ -2163,7 +2163,7 @@ build: string,
 /**
  * Where it stands.
  */
-progress: BuildProgress, } | { "type": "gateway",
+progress: BuildProgress, } | { "type": "storage_silent" } & StorageSilence | { "type": "gateway",
 /**
  * What the page shows.
  */
@@ -6780,6 +6780,15 @@ bytes: number,
  * Its files.
  */
 files: number, };
+
+/**
+ * Whether the browser's database answers nothing ([`super::Event::StorageSilent`]).
+ */
+export type StorageSilence = {
+/**
+ * Whether it is silent.
+ */
+silent: boolean, };
 
 /**
  * What a host keeps ([`super::Event::Storage`]): each kind's files, what *Remove leftovers* would remove, and where.

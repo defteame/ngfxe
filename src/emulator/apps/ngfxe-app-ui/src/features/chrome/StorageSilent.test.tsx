@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: MPL-2.0
+// What is said while the browser's database answers nothing the core asks: in place of the starting page's words, on
+// Home, over a phone that is starting, and in a toast of one that runs; gone when an answer comes, and never without the
+// core's word for it.
+
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { App } from "../../app/App";
+import { createMockCore } from "../../core/mock";
+import type { Core, CoreEvents, CoreInfo } from "../../core/types";
+import { createAppStore } from "../../store/store";
+import { fakeDeps, renderIn, runningStore, started } from "../../test/harness";
+
+const WORDS = "The browser's storage doesn't answer. Close this tab, then open ngfxe in a new one.";
+const UNSAVED =
+  "The browser's storage doesn't answer, so this phone isn't being saved. Close this tab, then open ngfxe in a new one.";
+const STARTS = "Starting the emulator…";
+
+/** `core`, whose `storageSilent` the test says (`say`), and whose start it holds until `ready` where `held`. */
+function told(core: Core, held = false) {
+  const listeners: ((silent: boolean) => void)[] = [];
+  let ready: () => void = () => undefined;
+  const waits = held ? new Promise<void>((ok) => (ready = ok)) : Promise.resolve();
+  const on = core.on.bind(core);
+  const start = core.ready.bind(core);
+  const taught: Core = Object.assign(core, {
+    on<K extends keyof CoreEvents>(event: K, cb: (e: CoreEvents[K]) => void) {
+      if (event !== "storageSilent") return on(event, cb);
+      listeners.push(cb as (silent: boolean) => void);
+      return () => undefined;
+    },
+    ready: (): Promise<CoreInfo> => waits.then(start),
+  });
+  return {
+    core: taught,
+    ready,
+    say(silent: boolean) {
+      act(() => {
+        for (const f of listeners) f(silent);
+      });
+    },
+  };
+}
+
+describe("the browser's storage silent", () => {
+  it("is said while the page starts, until an answer comes", async () => {
+    const t = told(createMockCore({ tickMs: 20 }), true);
+    const store = createAppStore(t.core, fakeDeps());
+    renderIn({ core: t.core, store, deps: fakeDeps() }, <App />);
+    void store.getState().start();
+    expect(screen.getByText(STARTS)).toBeVisible();
+    expect(screen.queryByText(WORDS)).toBeNull();
+    t.say(true);
+    expect(screen.getByRole("status")).toHaveTextContent(WORDS);
+    expect(screen.queryByText(STARTS)).toBeNull();
+    t.say(false);
+    expect(screen.getByText(STARTS)).toBeVisible();
+    expect(screen.queryByText(WORDS)).toBeNull();
+    // the answer that came is the start's: Home follows
+    t.ready();
+    await screen.findByRole("list", { name: "Phone instances" });
+    expect(screen.queryByText(WORDS)).toBeNull();
+  });
+
+  it("is said over a phone that starts, and not over one that runs", async () => {
+    // the demo's phone stays at its start (`silent`), as one whose files don't come
+    const t = told(createMockCore({ tickMs: 20, storage: "silent" }));
+    const h = await started({ tickMs: 20 }, t.core);
+    renderIn(h, <App />);
+    act(() => {
+      void h.store.getState().powerOn();
+    });
+    const phone = await screen.findByRole("application");
+    expect(within(phone).queryByText(WORDS)).toBeNull();
+    t.say(true);
+    expect(await within(phone).findByText(WORDS)).toBeVisible();
+    t.say(false);
+    expect(screen.queryByText(WORDS)).toBeNull();
+    t.say(true);
+    expect(await within(phone).findByText(WORDS)).toBeVisible();
+    // its files came, and nothing after them: running, it is said not to be saved
+    act(() => {
+      const p = h.store.getState().phone;
+      if (p) h.store.setState({ phone: { ...p, state: "running" } });
+    });
+    expect(screen.queryByText(WORDS)).toBeNull();
+    expect(await screen.findByText(UNSAVED)).toBeVisible();
+    t.say(false);
+    await waitFor(() => {
+      expect(screen.queryByText(UNSAVED)).toBeNull();
+    });
+  });
+
+  it("is said over a phone started while the storage is silent already", async () => {
+    const t = told(createMockCore({ tickMs: 20, storage: "silent" }));
+    const h = await started({ tickMs: 20 }, t.core);
+    renderIn(h, <App />);
+    t.say(true);
+    act(() => {
+      void h.store.getState().powerOn();
+    });
+    expect(await within(await screen.findByRole("application")).findByText(WORDS)).toBeVisible();
+  });
+
+  it("is said of a phone that runs, which isn't being saved, until an answer comes", async () => {
+    const t = told(createMockCore({ tickMs: 20 }));
+    const h = await runningStore(undefined, { core: t.core });
+    renderIn(h, <App />);
+    await screen.findByRole("application");
+    expect(screen.queryByText(UNSAVED)).toBeNull();
+    t.say(true);
+    expect(await screen.findByText(UNSAVED)).toBeVisible();
+    expect(screen.queryByText(WORDS)).toBeNull();
+    t.say(false);
+    await waitFor(() => {
+      expect(screen.queryByText(UNSAVED)).toBeNull();
+    });
+  });
+
+  it("is said on Home, and never where the core does not say it", async () => {
+    const t = told(createMockCore({ tickMs: 20 }));
+    const h = await started({ tickMs: 20 }, t.core);
+    renderIn(h, <App />);
+    await screen.findByRole("list", { name: "Phone instances" });
+    expect(screen.queryByText(WORDS)).toBeNull();
+    t.say(true);
+    expect(screen.getByText(WORDS)).toBeVisible();
+    t.say(false);
+    expect(screen.queryByText(WORDS)).toBeNull();
+  });
+});

@@ -13,6 +13,56 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+/// How many seconds a storage answers nothing, while it is asked, before it counts as silent ([`Silence`]).
+pub const SILENT_S: u32 = 15;
+
+/// Whether a storage that answers later (IndexedDB) has fallen silent: requests wait, and none was answered for
+/// [`SILENT_S`] seconds. The seconds are counted one by one, as the core's own timer brings them, so the time a page
+/// was put away or a computer slept isn't counted; and any answer starts the count anew, so a slow storage that
+/// answers one request after another never counts as silent.
+#[derive(Debug, Default)]
+pub struct Silence {
+    /// Requests without an answer yet.
+    waiting: u32,
+    /// Seconds since the last answer, or since the first of these requests.
+    seconds: u32,
+    /// Said to be silent ([`Silence::second`]), and not answering since.
+    said: bool,
+}
+
+impl Silence {
+    /// A request is made.
+    pub fn asked(&mut self) {
+        if self.waiting == 0 {
+            self.seconds = 0;
+        }
+        self.waiting += 1;
+    }
+
+    /// A request is answered. True where the storage was said to be silent: it no longer is.
+    pub fn answered(&mut self) -> bool {
+        self.waiting = self.waiting.saturating_sub(1);
+        self.seconds = 0;
+        core::mem::take(&mut self.said)
+    }
+
+    /// A second passes (the first after a request may be a part of one). True as the storage falls silent, once.
+    pub fn second(&mut self) -> bool {
+        if self.waiting == 0 || self.said {
+            return false;
+        }
+        self.seconds += 1;
+        self.said = self.seconds > SILENT_S;
+        self.said
+    }
+
+    /// Whether a request waits.
+    #[must_use]
+    pub const fn waits(&self) -> bool {
+        self.waiting > 0
+    }
+}
+
 /// A tree of files under one root, named by relative `/` paths. No path starts with `/`; a folder exists while a file
 /// is under it.
 #[allow(
@@ -431,6 +481,54 @@ mod tests {
             core::task::Poll::Ready(v) => Some(v),
             core::task::Poll::Pending => None,
         }
+    }
+
+    /// `n` seconds pass; how often the storage was said to have fallen silent in them.
+    fn seconds(s: &mut Silence, n: u32) -> u32 {
+        (0..n).map(|_| u32::from(s.second())).sum()
+    }
+
+    #[test]
+    fn a_storage_is_silent_when_it_answers_nothing_for_its_seconds() {
+        let mut s = Silence::default();
+        assert_eq!(seconds(&mut s, 100), 0, "nothing asked: nothing to answer");
+        s.asked();
+        assert!(s.waits());
+        assert_eq!(
+            seconds(&mut s, SILENT_S),
+            0,
+            "not yet: the first second may be a part of one"
+        );
+        assert!(s.second(), "silent");
+        assert_eq!(seconds(&mut s, 100), 0, "said once");
+        assert!(s.answered(), "it answers after all: taken back");
+        assert!(!s.waits());
+        assert_eq!(seconds(&mut s, 100), 0);
+        // the seconds before a request are none of its own
+        s.asked();
+        assert_eq!(seconds(&mut s, SILENT_S), 0);
+        assert!(!s.answered(), "answered in time: nothing to take back");
+    }
+
+    #[test]
+    fn a_slow_storage_that_answers_is_not_silent() {
+        let mut s = Silence::default();
+        // a start's many requests, each almost as long as a silence, two at a time
+        s.asked();
+        for _ in 0..100 {
+            s.asked();
+            assert_eq!(seconds(&mut s, SILENT_S), 0);
+            assert!(!s.answered());
+        }
+        // the one left over is answered no more
+        assert!(s.waits());
+        assert_eq!(seconds(&mut s, SILENT_S + 1), 1);
+        // one more asked meanwhile changes nothing, and any answer ends the silence
+        s.asked();
+        assert_eq!(seconds(&mut s, 100), 0);
+        assert!(s.answered());
+        assert!(s.waits(), "the other still waits");
+        assert_eq!(seconds(&mut s, SILENT_S + 1), 1, "and may fall silent again");
     }
 
     #[test]

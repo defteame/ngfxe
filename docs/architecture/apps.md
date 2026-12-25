@@ -124,6 +124,12 @@ A storage that refuses a write of the state, or of any other file of the phone's
 once more when it takes them again. The log marks any missing lines. A failed write to a
 cache, such as the translators' store or the DSP translator profile, is recorded only in the log.
 
+IndexedDB can also give no answer at all, neither a value nor an error: a page before this one can leave a transaction
+that never ends, and each later one of the tab then waits behind it. When a request has waited 15 s and none was
+answered in that time (`ngfxe_app_shell::storage::Silence`), the core posts `storage_silent`. The page then says that
+the storage doesn't answer and that a new tab helps: at its start, on Home, over a phone that starts, and of a running
+phone that it isn't being saved. The first answer takes the words away. With OPFS the core never says it.
+
 In a browser one tab owns a phone (a Web Lock per phone folder). Another tab's *Start* asks first, and
 *Take it over here* stops the phone in the tab that ran it. What that tab had begun to write into the folder is written
 first: the new start waits for it before it reads anything there, says so after 3 s and gives up after 30 s, and none of

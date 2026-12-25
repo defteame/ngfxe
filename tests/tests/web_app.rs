@@ -1807,6 +1807,29 @@ fn a_page_its_browser_closed_says_so_on_home_and_offers_the_phone_s_start() {
     );
 }
 
+/// The browser's database answering nothing (a transaction held open), as WebKit's may for good: with the phones kept
+/// there, a phone's Start and the page's own start say within 25 seconds, not before 15, that closing the tab helps, and
+/// go on once it answers, and a phone that runs is said not to be saved; with the phones kept in files, the same database
+/// is never spoken of.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_browser_s_database_that_answers_nothing_is_said_only_where_the_phones_are_kept_in_it() {
+    checked(
+        "web_app::a_browser_s_database_that_answers_nothing_is_said_only_where_the_phones_are_kept_in_it",
+        "",
+        "storage-silent",
+        &[
+            "said_over_the_phone",
+            "said_at_the_start",
+            "said_of_a_running_phone",
+            "after_its_seconds",
+            "gone_with_the_answer",
+            "silent_database_no_matter_in_files",
+            "no_errors",
+        ],
+    );
+}
+
 /// Stop's dialog: four choices in order, the recommended first and focused, the one keeping nothing last, apart and
 /// never the default; Escape cancels. *Stop and delete this phone instance* removes the instance and its folder and
 /// says the flash image stays; the image is still listed and another phone made from it runs.

@@ -12,7 +12,7 @@ use super::phone_files::{FilesSaved, FilesSaving, FilesView};
 use super::probe::ProbeResult;
 use super::skins::{SkinChecked, SkinDraftDoc, SkinLibrary, SkinSvgExported, SkinSvgImported};
 use super::stats::CoreStats;
-use super::storage::StorageUse;
+use super::storage::{StorageSilence, StorageUse};
 #[cfg(doc)]
 use super::{Command, PROTOCOL, PickFor};
 use crate::face::Face;
@@ -385,6 +385,10 @@ pub enum Event {
         /// Where it stands.
         progress: BuildProgress,
     },
+    /// The browser's database, where a browser without the file storage a page needs keeps the phones, has fallen
+    /// silent (true: what was asked of it waits, and nothing was answered for 15 seconds), or answers again (false). It
+    /// may come before [`Event::Ready`]: the core's start asks it too. Only from a web core that keeps its phones there.
+    StorageSilent(StorageSilence),
     /// The way to the site's gateway as the web core finds it after [`Event::Ready`], and whenever it changes (the
     /// desktop never uses one): what the page shows (nothing while it works), and whether the phone's internet and its
     /// own connections are available (null) or why not, from the gateway's answer. `Ready` offers both before the

@@ -8,12 +8,12 @@ use ngfxe_app_model::gateway::{NO_RELAY_GATEWAY, relay_socket};
 use ngfxe_app_model::keymap;
 use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_model::recent::Recent;
-use ngfxe_app_proto::protocol::{Capability, Event, PROTOCOL, StoreChoice, envelope};
+use ngfxe_app_proto::protocol::{Capability, Event, PROTOCOL, StorageSilence, StoreChoice, envelope};
 
 use super::scan::{phone_dir, refresh, row};
 use super::store_of;
 use crate::dsp;
-use crate::web::{Extras, Shared, answer_to, kick_keeper, notice, owner, post, take_audio_port};
+use crate::web::{Extras, Shared, answer_to, kick_keeper, notice, owner, post, post_on, take_audio_port};
 use ngfxe_app_model::store::layout::{self, KEYMAP_FILE, LAUNCHER_FILE};
 use ngfxe_app_shell::web::phones::record_of;
 use ngfxe_app_shell::web::store::Store;
@@ -91,7 +91,10 @@ pub(super) async fn hello(
     if let Some(port) = x.port {
         take_audio_port(w, port);
     }
-    let store = match Store::connect(choice).await {
+    // what the storage does not answer is said from here on: this start too may wait for it for good
+    let port = w.borrow().services.port.clone();
+    let silent = move |silent| post_on(&port, &Event::StorageSilent(StorageSilence { silent }), None);
+    let store = match Store::connect(choice, silent).await {
         Ok(s) => s,
         Err(e) => {
             notice(w, Notice::error(format!("Storage unavailable: {e}")));

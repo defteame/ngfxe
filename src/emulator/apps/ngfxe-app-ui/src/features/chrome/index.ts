@@ -16,5 +16,6 @@ export { DiagSlot } from "./DiagSlot";
 export { useDiagMarked } from "./diagMarked";
 export { StatusBar } from "./StatusBar";
 export { StatusBarEnd } from "./StatusBarEnd";
+export { StorageSilent } from "./StorageSilent";
 export { TopBar } from "./TopBar";
 export { useWordsShown } from "./wordsShown";

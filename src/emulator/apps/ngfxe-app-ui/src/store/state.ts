@@ -1038,6 +1038,9 @@ export interface AppState
   /** The way to the site's gateway as the web core last said it (null: nothing said; it works, or the host reaches
    *  the internet itself): its state, shown only while a problem lasts, and what it found of the internet. */
   gateway: GatewayView | null;
+  /** The browser's database answers nothing the core asks (`storageSilent`), so what waits for it may stand for good:
+   *  said where the page waits, and of a phone that runs (`../model/status/storageWords.ts`). */
+  storageSilent: boolean;
   library: Library | null;
   /** A listing or an import is under way. */
   scanning: boolean;

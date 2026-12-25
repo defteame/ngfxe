@@ -41,7 +41,9 @@ use web_sys::{
     FileSystemSyncAccessHandle, IdbDatabase, IdbFactory, IdbObjectStore, IdbRequest, IdbTransactionMode,
 };
 
-use crate::storage::{MemoryStorage, Owners, Recovery, Share, Storage, bound_name, bound_to, normal, parts, recovery};
+use crate::storage::{
+    MemoryStorage, Owners, Recovery, Share, Silence, Storage, bound_name, bound_to, normal, parts, recovery,
+};
 
 /// The root folder in the origin's storage.
 const ROOT: &str = "ngfxe";
@@ -71,7 +73,7 @@ pub enum Store {
     /// The origin-private file system, through synchronous access handles.
     Opfs(Opfs),
     /// IndexedDB.
-    Idb(IdbDatabase),
+    Idb(Idb),
     /// Memory (Node, tests).
     Memory(MemoryStorage),
 }
@@ -602,8 +604,86 @@ async fn answer_within(promise: &Promise, ms: i32) -> Option<Result<JsValue, JsV
     }
 }
 
+/// IndexedDB, as a store holds it: the database, and what waits for its answers.
+#[derive(Clone)]
+pub struct Idb {
+    db: IdbDatabase,
+    heard: Heard,
+}
+
+/// IndexedDB's requests that wait for an answer: told to [`Store::connect`]'s `silent` as it falls silent
+/// ([`Silence`]), and as it answers again.
+#[derive(Clone)]
+struct Heard(Rc<RefCell<Hearing>>);
+
+/// [`Heard`]'s count.
+struct Hearing {
+    silence: Silence,
+    /// A second is running ([`Heard::next_second`]).
+    counts: bool,
+    silent: Rc<dyn Fn(bool)>,
+}
+
+impl Heard {
+    fn new(silent: Rc<dyn Fn(bool)>) -> Heard {
+        Heard(Rc::new(RefCell::new(Hearing {
+            silence: Silence::default(),
+            counts: false,
+            silent,
+        })))
+    }
+
+    /// A request is made: its answer has come once what this gives is dropped.
+    fn asked(&self) -> Asked {
+        let counted = {
+            let mut h = self.0.borrow_mut();
+            h.silence.asked();
+            core::mem::replace(&mut h.counts, true)
+        };
+        if !counted {
+            self.next_second();
+        }
+        Asked(self.clone())
+    }
+
+    /// Counts the next second of the requests that wait, and the ones after it while any does.
+    fn next_second(&self) {
+        let heard = self.clone();
+        let passed = wasm_bindgen::closure::Closure::once_into_js(move || {
+            let (said, waits) = {
+                let mut h = heard.0.borrow_mut();
+                let said = h.silence.second().then(|| Rc::clone(&h.silent));
+                h.counts = h.silence.waits();
+                (said, h.counts)
+            };
+            if waits {
+                heard.next_second();
+            }
+            if let Some(silent) = said {
+                silent(true);
+            }
+        });
+        super::unref(&super::set_timeout(&passed.unchecked_into(), 1000));
+    }
+}
+
+/// A request of IndexedDB under way ([`Heard::asked`]).
+struct Asked(Heard);
+
+impl Drop for Asked {
+    fn drop(&mut self) {
+        let said = {
+            let mut h = self.0.0.borrow_mut();
+            h.silence.answered().then(|| Rc::clone(&h.silent))
+        };
+        if let Some(silent) = said {
+            silent(false);
+        }
+    }
+}
+
 /// An IndexedDB request's result.
-async fn idb_wait(r: &IdbRequest) -> Result<JsValue, String> {
+async fn idb_wait(heard: &Heard, r: &IdbRequest) -> Result<JsValue, String> {
     let r2 = r.clone();
     let p = Promise::new(&mut |ok, fail| {
         let ok2 = ok.clone();
@@ -617,6 +697,7 @@ async fn idb_wait(r: &IdbRequest) -> Result<JsValue, String> {
         r2.set_onsuccess(Some(on_ok.unchecked_ref()));
         r2.set_onerror(Some(on_err.unchecked_ref()));
     });
+    let _asked = heard.asked();
     JsFuture::from(p).await.map_err(|e| js_err(&e))
 }
 
@@ -624,12 +705,18 @@ impl Store {
     /// The origin's storage as `choice` asks: for `auto`, OPFS when its synchronous handles work here (tried on a
     /// scratch file), else IndexedDB, else memory; `idb` forces IndexedDB (a page's `?store=idb`, a test's).
     ///
+    /// `silent` is told when IndexedDB falls silent (true: [`Silence`]) and when it answers again (false), from its
+    /// opening on; the other storages never call it. WebKit's can stay silent for good: a page that went while its
+    /// requests were under way leaves them open, and every later page of the tab waits behind them (`[C]` WebKitGTK
+    /// 2.52.6; a page in another tab too, until the first tab's process ends).
+    ///
     /// # Errors
     /// The requested storage is not available.
-    pub async fn connect(choice: StoreChoice) -> Result<Store, String> {
+    pub async fn connect(choice: StoreChoice, silent: impl Fn(bool) + 'static) -> Result<Store, String> {
+        let heard = Heard::new(Rc::new(silent));
         match choice {
             StoreChoice::Opfs => Store::opfs().await,
-            StoreChoice::Idb => Store::idb().await,
+            StoreChoice::Idb => Store::idb(heard).await,
             StoreChoice::Memory => Ok(Store::Memory(MemoryStorage::new())),
             StoreChoice::Auto => {
                 match Store::opfs().await {
@@ -638,7 +725,7 @@ impl Store {
                         "ngfxe core: OPFS unavailable ({e}); trying IndexedDB"
                     ))),
                 }
-                match Store::idb().await {
+                match Store::idb(heard).await {
                     Ok(s) => Ok(s),
                     Err(e) => {
                         web_sys::console::warn_1(&JsValue::from_str(&format!(
@@ -712,7 +799,7 @@ impl Store {
         Ok(Store::Opfs(o))
     }
 
-    async fn idb() -> Result<Store, String> {
+    async fn idb(heard: Heard) -> Result<Store, String> {
         let factory: IdbFactory = Store::global(&["indexedDB"])
             .ok_or("no IndexedDB here")?
             .dyn_into()
@@ -725,11 +812,11 @@ impl Store {
             }
         });
         req.set_onupgradeneeded(Some(on_upgrade.unchecked_ref()));
-        let db: IdbDatabase = idb_wait(&req)
+        let db: IdbDatabase = idb_wait(&heard, &req)
             .await?
             .dyn_into()
             .map_err(|_| "not a database".to_owned())?;
-        Ok(Store::Idb(db))
+        Ok(Store::Idb(Idb { db, heard }))
     }
 
     /// Which storage, for people.
@@ -742,13 +829,14 @@ impl Store {
         }
     }
 
-    fn idb_store(db: &IdbDatabase, write: bool) -> Result<IdbObjectStore, String> {
+    fn idb_store(idb: &Idb, write: bool) -> Result<IdbObjectStore, String> {
         let mode = if write {
             IdbTransactionMode::Readwrite
         } else {
             IdbTransactionMode::Readonly
         };
-        db.transaction_with_str_and_mode(IDB_STORE, mode)
+        idb.db
+            .transaction_with_str_and_mode(IDB_STORE, mode)
             .and_then(|t| t.object_store(IDB_STORE))
             .map_err(|e| js_err(&e))
     }
@@ -805,7 +893,7 @@ impl Store {
             }
             Store::Idb(db) => {
                 let st = Store::idb_store(db, false)?;
-                let v = idb_wait(&st.get(&JsValue::from_str(path)).map_err(|e| js_err(&e))?).await?;
+                let v = idb_wait(&db.heard, &st.get(&JsValue::from_str(path)).map_err(|e| js_err(&e))?).await?;
                 Ok(v.dyn_ref::<Uint8Array>().map(Uint8Array::to_vec))
             }
             Store::Memory(m) => Ok(m.get(path)),
@@ -1150,7 +1238,7 @@ impl Store {
                     format!("{dir}/")
                 };
                 let st = Store::idb_store(db, false)?;
-                let keys = idb_wait(&st.get_all_keys().map_err(|e| js_err(&e))?).await?;
+                let keys = idb_wait(&db.heard, &st.get_all_keys().map_err(|e| js_err(&e))?).await?;
                 let mut out: Vec<(String, bool)> = Vec::new();
                 for k in Array::from(&keys).iter() {
                     let Some(k) = k.as_string() else { continue };
@@ -1243,7 +1331,7 @@ impl Store {
             Store::Idb(db) => {
                 let prefix = format!("{path}/");
                 let st = Store::idb_store(db, true)?;
-                let keys = idb_wait(&st.get_all_keys().map_err(|e| js_err(&e))?).await?;
+                let keys = idb_wait(&db.heard, &st.get_all_keys().map_err(|e| js_err(&e))?).await?;
                 for k in Array::from(&keys).iter() {
                     if let Some(s) = k.as_string()
                         && (s == path || s.starts_with(&prefix))
@@ -1275,12 +1363,14 @@ impl Store {
             Store::Idb(db) => {
                 let st = Store::idb_store(db, true)?;
                 let key = JsValue::from_str(from);
-                let v = idb_wait(&st.get(&key).map_err(|e| js_err(&e))?).await?;
+                let v = idb_wait(&db.heard, &st.get(&key).map_err(|e| js_err(&e))?).await?;
                 if v.is_undefined() || v.is_null() {
                     return Err(format!("{from}: no such file"));
                 }
                 st.put_with_key(&v, &JsValue::from_str(to)).map_err(|e| js_err(&e))?;
-                idb_wait(&st.delete(&key).map_err(|e| js_err(&e))?).await.map(|_| ())
+                idb_wait(&db.heard, &st.delete(&key).map_err(|e| js_err(&e))?)
+                    .await
+                    .map(|_| ())
             }
             Store::Memory(m) => m.rename(from, to).await,
             Store::Opfs(_) => {
@@ -1413,7 +1503,7 @@ impl Whole {
 
 /// A file of IndexedDB held in memory while open.
 pub struct IdbFile {
-    db: IdbDatabase,
+    db: Idb,
     path: String,
     data: RefCell<Vec<u8>>,
     /// What became of the puts the browser has answered, in order, until asked ([`SyncFile::answered`]).
@@ -1603,7 +1693,8 @@ impl SyncFile {
             return self.flush();
         };
         let t =
-            f.db.transaction_with_str_and_mode(IDB_STORE, IdbTransactionMode::Readwrite)
+            f.db.db
+                .transaction_with_str_and_mode(IDB_STORE, IdbTransactionMode::Readwrite)
                 .map_err(|e| js_err(&e))?;
         let st = t.object_store(IDB_STORE).map_err(|e| js_err(&e))?;
         let v = Uint8Array::from(f.data.borrow().as_slice());
@@ -1613,8 +1704,11 @@ impl SyncFile {
             st.put_with_key(&Uint8Array::from(*bytes), &JsValue::from_str(path))
                 .map_err(|e| js_err(&e))?;
         }
+        let asked = Rc::new(Cell::new(Some(f.db.heard.asked())));
+        let answered = Rc::clone(&asked);
         let kept = Rc::clone(&f.answers);
         let on_complete = wasm_bindgen::closure::Closure::once_into_js(move || {
+            drop(answered.take());
             kept.borrow_mut().push_back(Ok(()));
             if let Some(f) = on_kept {
                 let _ = f.call0(&JsValue::NULL);
@@ -1625,6 +1719,7 @@ impl SyncFile {
         let refused = Rc::clone(&f.answers);
         let t2 = t.clone();
         let on_abort = wasm_bindgen::closure::Closure::once_into_js(move || {
+            drop(asked.take());
             // the error's words, else its name (a quota's `QuotaExceededError` may come with none)
             let why = Reflect::get(&t2, &JsValue::from_str("error"))
                 .ok()

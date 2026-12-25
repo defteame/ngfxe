@@ -42,6 +42,7 @@ export async function createCore(
     const skins = q.get("skins");
     const compass = q.get("compass");
     const uses = q.get("uses");
+    const storage = q.get("storage");
     const phoneFiles = q.get("phonefiles");
     const card = q.get("card");
     const personal = q.get("personal");
@@ -70,8 +71,8 @@ export async function createCore(
       ...(isLightScript(lights) ? { lights } : {}),
       // The vibra's motor held on from the phone's start
       ...(q.get("vibra") === "on" ? { vibra: "on" as const } : {}),
-      // The browser's count for the site wrong, which *Storage…* never shows
-      ...(q.get("storage") === "wrong" ? { storage: "wrong" as const } : {}),
+      // The browser's count for the site wrong, which *Storage…* never shows; its database silent
+      ...(storage === "wrong" || storage === "silent" ? { storage } : {}),
       // The Skins page empty, with a draft listed, titled a sentence long as the built-in packages are, with the
       // curved package beside the built-in one, the Demo Phone drawn as an SVG picture or on its side (its screen
       // turned), the two-pose phone, or the Skins page as a person's may be

@@ -329,8 +329,9 @@ export interface MockOptions {
    *    it the library holds the built-in skin alone, and the duplicates made while the page lives. */
   skins?: "none" | "draft" | "long" | "curves" | "svg" | "turned" | "poses" | "library";
   /** The browser's count for the site wrong (`storage=wrong`): read back as nearly 4 GiB, as Chrome reads a count that
-   *  went below zero; *Storage…* never shows it. Without it the count is what *Storage…* finds. */
-  storage?: "wrong";
+   *  went below zero; *Storage…* never shows it. Without it the count is what *Storage…* finds. `storage=silent`: the
+   *  browser's database answers nothing, as the web core says it once it has waited, and a phone never starts. */
+  storage?: "wrong" | "silent";
   /** The Demo phone with a compass and a thermometer (`compass=measuring|calibrating`): its face lists the 5140's world
    *  settings; `calibrating`: the compass calibrates from power-on until the page has turned it a full circle. Without
    *  it the demo's phones sense nothing. */
@@ -2379,7 +2380,14 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         audioQueue: null,
       });
     },
-    on: (event, cb) => ev.on(event, cb),
+    on(event, cb) {
+      if (event === "storageSilent" && opts.storage === "silent") {
+        later(() => {
+          ev.emit("storageSilent", true);
+        });
+      }
+      return ev.on(event, cb);
+    },
     library: () => Promise.resolve(withPhones(library())),
     refresh: () => {
       later(changed);
@@ -2643,6 +2651,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       return new Promise((ok) => {
         setTimeout(() => {
           if (phone !== p) return;
+          // nothing comes of its files: it stays at its start
+          if (opts.storage === "silent") return;
           p.status.powered = true;
           // the vibra motor on and held, where asked (`vibra`)
           if (opts.vibra === "on") {

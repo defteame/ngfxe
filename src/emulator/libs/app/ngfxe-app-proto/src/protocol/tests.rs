@@ -2025,6 +2025,7 @@ fn events_write_the_json_a_page_reads() {
             digest: "00c0ffee00c0ffee".into(),
         },
         Event::CloseAsked,
+        Event::StorageSilent(StorageSilence { silent: true }),
         Event::Gateway {
             health: ngfxe_app_model::gateway::health::Health::Busy { seconds: 12 },
             internet_off: None,

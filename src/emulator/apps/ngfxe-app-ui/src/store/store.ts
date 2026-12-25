@@ -669,6 +669,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       });
       core.on("dead", (why) => {
         if (get().closing) set({ closing: false });
+        // what the core waited for ended with it
+        set({ storageSilent: false });
         const p = get().phone;
         if (p && !failed(p.state)) patchPhone({ state: { panicked: why } });
       });
@@ -799,6 +801,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       startError: null,
       info: null,
       gateway: null,
+      storageSilent: false,
       library: null,
       scanning: true,
       selected: null,
@@ -836,6 +839,10 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       waiting: null,
 
       async start() {
+        // heard before the core is ready: its start waits for the browser's database too
+        core.on("storageSilent", (silent) => {
+          set({ storageSilent: silent });
+        });
         try {
           const info = await core.ready();
           subscribe();
