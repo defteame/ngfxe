@@ -47,11 +47,12 @@ export const POC_NOTE =
   "On the phone, open Push to talk and choose Switch PTT on. In every group you join, the service plays back what " +
   "you say and a test caller talks to you.";
 
-/** The phone's direct connections (`--net relay=on`): a Java app's own connections, carried to the internet by the
- *  host. */
+/** The phone's direct connections (`--net relay=on`): those past the operator's gateway, a Java app's own above all,
+ *  carried to the internet by the host. */
 export const RELAY = "Allow direct connections";
 
-export const RELAY_NOTE = "Java apps' sockets and datagrams";
+/** Under it. A browser whose settings name no proxy opens each site itself, its pages not converted. */
+export const RELAY_NOTE = "Java apps' sockets and datagrams, and a browser set up without the operator's proxy";
 
 /** Their limits, behind the row's ⓘ: in the desktop app… */
 export const RELAY_LIMITS = "Public internet only, no mail port; up to 4 at once, 1 MB each way.";
