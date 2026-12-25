@@ -25,6 +25,9 @@
 //!   the SIM card's are not among them; a call they have is counted as one that could not be read; their messages and their
 //!   calendar end without an answer, and hold up nothing after them.
 //!
+//! And on the 6230: a picture its person sends from the Gallery by infrared comes to the module, of which nothing was
+//! asked, whole and under its name; so does a second one.
+//!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip. `NGFXE_BUILDS`
 //! narrows the builds; `NGFXE_VPC_KEEP=DIR` keeps each build's log and snapshots in `DIR/<build>`, emptied first
 //! (outside any git tree: they hold the phone's state).
@@ -37,6 +40,8 @@ use std::time::{Duration, Instant};
 
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::content::module::PcModule;
+#[cfg(feature = "tiku")]
+use ngfxe_app_model::content::received::Arriving;
 use ngfxe_app_model::content::{ContentFile, QueueCmd, Stage, Via};
 use ngfxe_app_model::personal::{NoSim, PersonalFound, PersonalList, PersonalState, words};
 use ngfxe_content::fixture;
@@ -48,6 +53,8 @@ use ngfxe_emu_session::SessionInputs;
 use ngfxe_emu_session::open::media::SIM;
 use ngfxe_hostlink::TcpEndpoint;
 use ngfxe_hostlink::virtual_pc::{Job, JobId, Outcome, Update};
+#[cfg(feature = "tiku")]
+use ngfxe_media::Kind;
 use ngfxe_media::personal::Keeper;
 use ngfxe_pc::fbus::{Dialect, Memory};
 use ngfxe_testkit::scratch::TempDir;
@@ -453,6 +460,12 @@ struct Left {
     keys: Vec<String>,
 }
 
+/// The phone's keys' names.
+fn keys_of(d: &Linked) -> Vec<String> {
+    d.s.keypad()
+        .map_or_else(Vec::new, |p| p.keys.iter().map(|k| k.name.to_string()).collect())
+}
+
 /// A phone left with three texts on its SIM card and a contact of its own; with two contacts on the card where it takes
 /// them (`on_card`), else with a call nobody answered.
 fn left(test: &str, build: &str, die: &Path, on_card: bool) -> Left {
@@ -487,9 +500,7 @@ fn left(test: &str, build: &str, die: &Path, on_card: bool) -> Left {
     }
     let to = d.s.steps() + 150_000_000;
     d.run_to(to);
-    let keys =
-        d.s.keypad()
-            .map_or_else(Vec::new, |p| p.keys.iter().map(|k| k.name.to_string()).collect());
+    let keys = keys_of(&d);
     let end = d.finish();
     let whole = |m| ngfxe_emu_session::surface::read_whole(m).expect("a medium").to_vec();
     Left {
@@ -827,6 +838,56 @@ fn asked_of_its_own(build: &str) {
     say(&format!("{test}: PASS ({})", took.join("; ")));
 }
 
+/// Files the person sends from the phone (module head): the first clip art of the Gallery, twice.
+#[cfg(feature = "tiku")]
+fn sent_from_it(build: &str) {
+    let test = format!("virtual_pc::sent_from_it::{build}");
+    let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
+        return;
+    };
+    let keys = keys_of(&Linked::open(&test, &die, |o, _| own_dsp(build, o)));
+    let mut page = Page::open(&test, &die, &keys, |o, _| own_dsp(build, o));
+    let press = |page: &mut Page, keys: &str| {
+        page.press(&keys.split_whitespace().map(String::from).collect::<Vec<_>>());
+    };
+    let none = page.pc().received_changed().expect("the PC is there from the start");
+    assert_eq!((none.pc.as_str(), none.files.len()), ("ngfxe PC", 0), "{test}");
+    // asked nothing from here on: what comes is read where the module keeps it
+    let kept = |page: &Page| page.h.pc.as_ref().expect("the module").received().clone();
+    page.run_to(625_000_000);
+    // Menu, Gallery, Graphics, Clip-arts; on its first picture Options, Send, Via infrared
+    press(
+        &mut page,
+        "select down down down down select down down down select select",
+    );
+    for n in 1..=2_usize {
+        press(&mut page, "lsk down select down select");
+        let began = page.now();
+        while kept(&page).view().files.len() < n || kept(&page).coming_now() {
+            page.step();
+            assert!(page.now() - began < Duration::from_secs(40), "{test}: picture {n}");
+        }
+        let took = page.now() - began;
+        let received = kept(&page);
+        let f = received.view().files.swap_remove(n - 1);
+        assert_eq!(
+            (f.name.as_deref(), f.kind, f.size, f.stage),
+            (Some("Clip-art01.gif"), Kind::Gif, 1_019, Arriving::Here),
+            "{test}"
+        );
+        let whole = received.file(&f.id).expect("its bytes").bytes;
+        assert!(
+            whole.len() == 1_019 && whole.starts_with(b"GIF89a") && whole.ends_with(b";"),
+            "{test}: not the picture"
+        );
+        say(&format!("{test}: picture {n} here {took:.1?} after its last key"));
+        // "Sent", and the folder again
+        page.rest(Duration::from_secs(4));
+    }
+    assert!(page.pc().view().items.is_empty(), "{test}: nothing was asked for");
+    say(&format!("{test}: PASS"));
+}
+
 /// The trial on one build; the apps' driver on rh20-0634 only.
 fn trial(build: &str) {
     let test = format!("virtual_pc::{build}");
@@ -882,6 +943,7 @@ asked! {
 #[cfg(feature = "tiku")]
 asked! {
     what_is_asked_of_the_cable_on_rh12_v0550 => asked("rh12-v0550");
+    what_is_sent_from_rh12_v0550 => sent_from_it("rh12-v0550");
 }
 
 macro_rules! trials {

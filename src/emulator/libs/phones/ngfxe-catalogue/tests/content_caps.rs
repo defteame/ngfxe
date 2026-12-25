@@ -4,7 +4,6 @@
 //! the enabled families: the builds whose caps were measured (the six tested builds, the 7250i's 5.41, the 3220's
 //! 06.22, the 6020's 05.22, the 3100's 06.31 and 03.10), and nothing else.
 
-#[cfg(feature = "wd2")]
 use ngfxe_desc::content::Transport;
 
 #[test]
@@ -90,15 +89,38 @@ fn the_wd2_builds_take_the_operator_s_settings_and_files_into_the_inbox() {
     }
 }
 
+/// A Java app sent into this phone's Inbox stays a file it doesn't open: no link offers it that way.
+#[cfg(feature = "tiku")]
+#[test]
+fn no_link_puts_a_java_app_into_an_inbox_that_doesn_t_open_it() {
+    use ngfxe_desc::content::{ContentKind, InstallRecipe};
+    let c = ngfxe_catalogue::content_caps("RH-12", "05.50").expect("its caps");
+    let ways: Vec<&InstallRecipe> = c.routes_of(ContentKind::MidletSuite).map(|r| &r.recipe).collect();
+    assert!(!ways.is_empty(), "it takes Java apps");
+    assert!(
+        !ways.iter().any(|w| matches!(w, InstallRecipe::ObexInbox { .. })),
+        "{ways:?}"
+    );
+}
+
 /// The builds whose files were seen to arrive at a PC, and by which link; no other build has a PC there for it.
-#[cfg(feature = "wd2")]
 #[test]
 fn the_builds_that_send_files_are_the_ones_seen_to() {
-    let sends: Vec<(&str, Vec<Transport>)> = ngfxe_catalogue::caps::all()
+    let mut sends: Vec<(&str, Vec<Transport>)> = ngfxe_catalogue::caps::all()
         .filter(|c| !c.sends.is_empty())
         .map(|c| (c.id, c.sends.iter().map(|s| s.transport).collect()))
         .collect();
-    assert_eq!(sends, [("nhl10-v5.53.0", vec![Transport::Irda])]);
+    sends.sort_by_key(|(id, _)| *id);
+    let by_infrared = [
+        ("nhl10-v5.53.0", cfg!(feature = "wd2")),
+        ("rh12-v0550", cfg!(feature = "tiku")),
+    ];
+    let want: Vec<_> = by_infrared
+        .into_iter()
+        .filter(|(_, here)| *here)
+        .map(|(id, _)| (id, vec![Transport::Irda]))
+        .collect();
+    assert_eq!(sends, want);
 }
 
 /// The caps serialise (`ngfxe-desc`'s `serde` feature), so a family's caps can be shipped as data: each build's id,

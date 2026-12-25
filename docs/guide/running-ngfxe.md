@@ -227,7 +227,7 @@ card beside the phone opens with the file's name and size, and a small picture i
   once. Nothing is written before you press it.
 - A contact or a calendar entry is saved as the file the phone sent (`.vcf`, `.vcs`).
 - Files you have not saved are kept until the phone is closed.
-- On these phones the menu's entry is *Send and receive files*, for both ways. Today it is the 6600 alone.
+- On these phones the menu's entry is *Send and receive files*, for both ways. Today these are the 6230 and the 6600.
 
 ### The phone's content
 

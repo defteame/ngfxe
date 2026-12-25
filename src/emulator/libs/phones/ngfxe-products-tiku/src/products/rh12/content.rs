@@ -15,8 +15,8 @@
 //! the phone keeps it and says what it does not open ([`Unopened`]).
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsNote,
-    SettingsOta, Transport, TransportCaps, Unopened, UserStep,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
+    SettingsNote, SettingsOta, Transport, TransportCaps, Unopened, UserStep,
 };
 use ngfxe_desc::{Ev, Fact, SwVersion};
 
@@ -95,6 +95,11 @@ const FTP: &str = "run: 05.50's factory die, OBEX folder browsing over infrared:
 const INFRARED: &str = "run: 05.50's factory die, Menu, Settings, Connectivity, Infrared: \"Infrared reception \
                         activated\"; found, connected at 115,200 bit/s and pushed to by the virtual PC";
 
+/// A picture sent from the Gallery by infrared.
+const SENT: &str = "run: 05.50's factory die beside a PC with its infrared on: Menu, Gallery, Graphics, Clip-arts, its \
+                    first picture, Options, Send, Via infrared: \"Sending file\", the GIF whole at the PC under its name \
+                    and with its length, \"Sent\"; the phone's own Infrared stayed off";
+
 /// A card and a calendar entry in the inbox.
 const INBOX: &str = "run: 05.50's factory die, a vCard and a vCalendar pushed over infrared: \"Business card received\", \
                       Show, Save: \"Business card saved to phone memory\"; \"Calendar note received\", Show asks for the clock \
@@ -148,6 +153,11 @@ static TRANSPORTS: [TransportCaps; 2] = [
         ev: Ev::c(INFRARED),
     },
 ];
+
+static SENDS: [SendCaps; 1] = [SendCaps {
+    transport: Transport::Irda,
+    ev: Ev::c(SENT),
+}];
 
 // --- the routes -----------------------------------------------------------------------------------------------------
 
@@ -368,7 +378,7 @@ pub static RH12_0550: ContentCaps = ContentCaps {
         "builds.yaml: the build 1c72832b24ed1261cffabe9c5ef426d2f3a6486a273ccd771296173c4f88ba08 (MCU 5.50)",
     ),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: &SENDS,
     routes: &ROUTES_0550,
     folders: &FOLDERS_0550,
     limits: ContentLimits {
