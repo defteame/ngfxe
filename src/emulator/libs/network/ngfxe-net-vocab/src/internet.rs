@@ -7,8 +7,25 @@
 //!
 //! The protocol writes [`Method`] and [`Failure`] by variant index, so a variant is only ever appended.
 
-/// A page's octets as served, at most \[S\].
+/// A page's octets as served, at most \[S\]; a Symbian phone's files may be longer ([`file_max`]).
 pub const PAGE_MAX: usize = 512 * 1024;
+
+/// The longest file a Symbian phone is given, octets \[S\]: an application's installer is often longer than
+/// [`PAGE_MAX`], and the phone keeps it in some megabytes of its own or on its memory card.
+pub const SYMBIAN_FILE_MAX: usize = 4 * 1024 * 1024;
+
+/// The longest file for the phone whose `User-Agent` is `agent`, where it takes longer ones than every phone does:
+/// [`SYMBIAN_FILE_MAX`] for one that names Symbian OS \[C:run: the 7610 04.0421.4 and the 6600 5.53.0 name
+/// `SymbianOS/7.0s`\]. The host's fetch and the machine's gateway both ask here, so neither stops what the other lets
+/// through.
+#[must_use]
+pub fn file_max(agent: &[u8]) -> Option<usize> {
+    const SYMBIAN: &[u8] = b"symbian";
+    agent
+        .windows(SYMBIAN.len())
+        .any(|w| w.eq_ignore_ascii_case(SYMBIAN))
+        .then_some(SYMBIAN_FILE_MAX)
+}
 
 /// A request's method.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]

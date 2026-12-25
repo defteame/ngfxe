@@ -53,6 +53,14 @@ impl Format {
         }
     }
 
+    /// Whether `t` (lower case) is the media type of a format read here, `image/jpg` with it.
+    pub(crate) fn is_read(t: &str) -> bool {
+        t == "image/jpg"
+            || [Format::Gif, Format::Png, Format::Jpeg, Format::Wbmp]
+                .iter()
+                .any(|f| f.content_type() == t)
+    }
+
     const fn bit(self) -> u8 {
         match self {
             Format::Gif => 1,

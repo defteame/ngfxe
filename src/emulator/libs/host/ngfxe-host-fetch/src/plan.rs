@@ -7,6 +7,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use ngfxe_emu_proto::internet::file_max;
+
 use crate::guard::{Hosted, dotted_v4, hosted_sendable};
 use crate::{Limits, NetAnswer, NetFailed, NetFailure, NetMethod, NetOutcome, failed};
 
@@ -105,9 +107,14 @@ impl Plan {
         url: &str,
         headers: &[(String, String)],
         body: &[u8],
-        limits: Limits,
+        mut limits: Limits,
         hosted: Option<Arc<Hosted>>,
     ) -> Plan {
+        // the phone by its `User-Agent`: one that takes longer files than every phone does is brought them
+        let agent = headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("user-agent"));
+        if let Some(n) = agent.and_then(|(_, v)| file_max(v.as_bytes())) {
+            limits.body = limits.body.max(n as u64);
+        }
         Plan {
             id,
             limits,
@@ -378,6 +385,32 @@ mod tests {
         ));
         let mut p = Plan::new(1, NetMethod::Get, "ftp://a.example/", &[], b"", crate::LIMITS, None);
         assert!(matches!(p.next(Duration::ZERO, None), Step::Done(_)));
+    }
+
+    /// A Symbian phone, told by its `User-Agent`, is brought the longer files it takes; every other keeps the limit.
+    #[test]
+    fn a_symbian_phone_is_brought_longer_files() {
+        use ngfxe_emu_proto::internet::{PAGE_MAX, SYMBIAN_FILE_MAX};
+        let of = |agent: &str| {
+            let headers = [(String::from("User-Agent"), String::from(agent))];
+            let mut p = Plan::new(
+                1,
+                NetMethod::Get,
+                "http://a.example/x.sis",
+                &headers,
+                b"",
+                crate::LIMITS,
+                None,
+            );
+            send(p.next(Duration::ZERO, None)).body_max
+        };
+        assert_eq!(
+            of("Phone/1.0 SymbianOS/7.0s Series60/2.0 Profile/MIDP-2.0 Configuration/CLDC-1.0"),
+            SYMBIAN_FILE_MAX as u64
+        );
+        for agent in ["Phone/2.0 Profile/MIDP-2.0 Configuration/CLDC-1.1", ""] {
+            assert_eq!(of(agent), PAGE_MAX as u64, "{agent}");
+        }
     }
 
     #[test]

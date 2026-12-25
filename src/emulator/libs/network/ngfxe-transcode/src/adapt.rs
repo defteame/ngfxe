@@ -10,7 +10,7 @@
 //! | HTML, other XHTML | rebuilt ([`crate::build`]): text, links, images, forms; paginated | the same, as WML |
 //! | plain text | paragraphs, paginated | the same |
 //! | a picture | [`crate::image::adapt`]: passed, or scaled and converted, under the cap | the same |
-//! | a type the browser's `Accept` names (a tone …), or a Java app's ([`HANDED_OFF`]) | passed up to [`OTHER_MAX`] | the same |
+//! | a file the phone hands on (a tone, a film, an app …: [`handed_off`]), or a type its `Accept` names | passed up to [`Profile::file_max`], past it a notice | the same |
 //! | anything else | a notice naming the type and size | the same |
 //!
 //! An app's request (a Java app's `HttpConnection`: [`crate::is_app`], [`Profile::is_app`]) reads the body itself, so
@@ -28,26 +28,61 @@ use alloc::vec::Vec;
 
 use crate::boundary::{Answer, Markup, Profile, Upstream, accepts, media, notice};
 use crate::doc::{Block, Doc, Inline};
-use crate::image;
+use crate::image::{self, Format};
 use crate::render::{self, Nav};
 use crate::{build, charset, fit, page, url, wml, xml};
 
-/// The largest body of another type the gateway passes (a Java app, a tone) \[S\].
-pub(crate) const OTHER_MAX: usize = 256 * 1024;
-
-/// The types a phone hands to its Java installer, passed whatever the browser's `Accept` names. \[C:run\] The 5140 and
-/// the 3220 fetch a Java app's descriptor with their pages' `Accept` (WML, XHTML, HTML, `*/*`, no Java type) and only
-/// its archive with their installer's (`text/vnd.sun.j2me.app-descriptor, application/java, application/java-archive`);
-/// RH-20 also names `application/x-java-archive`.
-pub(crate) const HANDED_OFF: [&str; 4] = [
+/// The types a phone's browser hands to another of its programs, beside sound and video ([`handed_off`]): passed
+/// whatever its `Accept` names. \[C:run\] The 5140 and the 3220 fetch a Java app's descriptor with their pages' `Accept`
+/// (WML, XHTML, HTML, `*/*`, no Java type) and only its archive with their installer's
+/// (`text/vnd.sun.j2me.app-descriptor, application/java, application/java-archive`); the 6230 a tone and a protected
+/// file likewise. \[C:fw\] Each but the last installer's is named in the 6230's, the 3220's, the 5140's or the 7610's
+/// firmware.
+pub(crate) const HANDED_OFF: [&str; 26] = [
+    // the installers' (RH-20 also names `application/x-java-archive`)
     "text/vnd.sun.j2me.app-descriptor",
     "application/java-archive",
     "application/java",
     "application/x-java-archive",
+    "application/vnd.symbian.install",
+    "x-epoc/x-sisx-app",
+    // Contacts' and the Calendar's
+    "text/x-vcard",
+    "text/vcard",
+    "text/x-vcalendar",
+    "text/vcalendar",
+    "text/calendar",
+    // the Gallery's: a theme, tones served as another type, a game's data
+    "application/vnd.nok-s40theme",
+    "application/vnd.nokia.ringing-tone",
+    "application/vnd.smaf",
+    "text/x-imelody",
+    "application/vnd.nokia.gamedata",
+    "application/x-nokiagamedata",
+    // protected files (OMA DRM 1.0) and what describes a download
+    "application/vnd.oma.drm.message",
+    "application/vnd.oma.drm.content",
+    "application/vnd.oma.drm.rights+xml",
+    "application/vnd.oma.drm.rights+wbxml",
+    "application/vnd.oma.dd+xml",
+    // the player's
+    "application/vnd.rn-realmedia",
+    "application/x-pn-realmedia",
+    "application/smil",
+    "application/sdp",
 ];
+
+/// Whether the browser of a phone hands a file of type `t` (lower case) to another of its programs: sound, video, a
+/// picture of a type of Nokia's (`image/vnd.nok-wallpaper`: what it is for, which a conversion would lose) and
+/// [`HANDED_OFF`].
+fn handed_off(t: &str) -> bool {
+    ["audio/", "video/", "image/vnd.nok"].iter().any(|k| t.starts_with(k)) || HANDED_OFF.contains(&t)
+}
 
 /// What a page that cannot be made short enough for the phone says \[S\].
 const TOO_LARGE: &str = "This page is too large for the phone.";
+/// What the phone is told in place of a file past [`Profile::file_max`] \[S\].
+pub const FILE_TOO_LARGE: &str = "This file is too large for the phone.";
 
 /// The largest body the gateway inflates from a compressed response \[S\].
 const INFLATE_MAX: usize = 8 << 20;
@@ -231,32 +266,46 @@ pub fn for_phone(up: &Upstream<'_>, n: u16, p: &Profile) -> Answer {
             let text = charset::decode(&body, cs.as_deref());
             paged(p, text_doc(&text, up.url), up.url, n, up.status)
         }
-        t if t.starts_with("image/") || image::sniff(&body).is_some() => match image::adapt(&body, &p.pictures) {
-            Some(o) => {
-                let what = if o.passed {
-                    String::from("picture passed")
-                } else {
-                    format!("picture {}x{} {}", o.w, o.h, o.format.content_type())
-                };
-                Answer::new(up.status, o.format.content_type(), o.bytes, what)
+        t if !handed_off(t) && (t.starts_with("image/") || image::sniff(&body).is_some()) => {
+            match image::adapt(&body, &p.pictures) {
+                Some(o) => {
+                    let what = if o.passed {
+                        String::from("picture passed")
+                    } else {
+                        format!("picture {}x{} {}", o.w, o.h, o.format.content_type())
+                    };
+                    Answer::new(up.status, o.format.content_type(), o.bytes, what)
+                }
+                // a kind of picture not read here that the phone names (`image/bmp`): as any other file
+                None if !Format::is_read(t) && accepts(&p.accept, t) => file(p, up.status, t, body),
+                None => Answer::new(415, "text/plain", Vec::new(), String::from("picture refused")),
             }
-            None => Answer::new(415, "text/plain", Vec::new(), String::from("picture refused")),
-        },
+        }
+        t if !t.is_empty() && (handed_off(t) || accepts(&p.accept, t)) => file(p, up.status, t, body),
         t => {
-            if !t.is_empty() && (accepts(&p.accept, t) || HANDED_OFF.contains(&t)) && body.len() <= OTHER_MAX {
-                return Answer::new(up.status, t, body, String::from("passed"));
-            }
             let what = format!("{} ({} octets)", if t.is_empty() { "unknown" } else { t }, body.len());
             notice(p, 415, "Cannot show", &["The phone cannot show this:", &what], None)
         }
     }
 }
 
+/// A file for the phone, passed as the site served it, or past [`Profile::file_max`] a page that says so. The page
+/// goes as a 200: the browsers show a page of their own words for an error's status and drop ours \[C:run: the 6230
+/// 05.50 says "File format unknown" for a 415\].
+fn file(p: &Profile, status: u16, t: &str, body: Vec<u8>) -> Answer {
+    if body.len() <= p.file_max {
+        return Answer::new(status, t, body, String::from("passed"));
+    }
+    let size = format!("{} KB, of at most {}", body.len().div_ceil(1024), p.file_max / 1024);
+    let mut a = notice(p, 200, "Too large", &[FILE_TOO_LARGE, &size], None);
+    a.what = format!("a file of {} octets, too large", body.len());
+    a
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::boundary::PAGE_BUDGET;
-    use crate::image::Format;
 
     fn up<'a>(ct: &'a str, body: &'a [u8]) -> Upstream<'a> {
         Upstream {
@@ -564,6 +613,69 @@ mod tests {
             &Profile::of(false, S40_PAGES_ACCEPT),
         );
         assert_eq!(z.status, 415);
+    }
+
+    /// What a phone's browser hands to another of its programs arrives as the site served it, its type kept, whatever
+    /// the pages' `Accept` names: tones, films, protected files, cards, themes and the installers' files; a picture of a
+    /// type of Nokia's says what it is for, so it is not made another; and a kind of picture not read here goes to a
+    /// phone that names it.
+    #[test]
+    fn a_file_the_phone_hands_on_passes_whole() {
+        let p = Profile::of(false, S40_PAGES_ACCEPT);
+        let gif = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;";
+        for (t, body) in [
+            ("audio/midi", &b"MThd\x00\x00\x00\x06"[..]),
+            ("audio/amr", b"#!AMR\n"),
+            ("video/3gpp", b"\x00\x00\x00\x18ftyp3gp4"),
+            ("application/vnd.oma.drm.message", b"--b\r\n"),
+            ("text/x-vcard", b"BEGIN:VCARD\r\n"),
+            ("text/x-vcalendar", b"BEGIN:VCALENDAR\r\n"),
+            ("application/vnd.nok-s40theme", b"PK\x03\x04"),
+            ("application/vnd.symbian.install", b"\x00\x00\x00\x00"),
+            ("image/vnd.nok-wallpaper", gif),
+        ] {
+            let served = format!("{}; name=\"a\"", t.to_ascii_uppercase());
+            let a = for_phone(&up(&served, body), 0, &p);
+            assert_eq!(
+                (a.status, a.content_type.as_str(), &a.body[..], a.what.as_str()),
+                (200, t, body, "passed"),
+                "{t}"
+            );
+        }
+        let bmp = up("image/bmp", b"BM\x00\x00");
+        assert_eq!(for_phone(&bmp, 0, &p).status, 415, "no phone's Accept names it");
+        let names = Profile::of(false, "text/html, image/gif, image/bmp");
+        assert_eq!(for_phone(&bmp, 0, &names).what, "passed");
+        let broken = up("image/gif", b"no picture");
+        assert_eq!(for_phone(&broken, 0, &names).what, "picture refused");
+    }
+
+    /// A file past what the phone takes is a page that says so, a 200 (an error's page the browser would not show);
+    /// the longer files of a phone that takes them pass, as far as its browser's session has room.
+    #[test]
+    fn a_file_past_the_phones_limit_is_a_page_that_says_so() {
+        let p = Profile::of(false, S40_PAGES_ACCEPT);
+        let most = alloc::vec![7u8; p.file_max];
+        assert_eq!(for_phone(&up("audio/midi", &most), 0, &p).body, most);
+        let long = alloc::vec![7u8; p.file_max + 1];
+        for t in ["audio/midi", "application/vnd.symbian.install"] {
+            let a = for_phone(&up(t, &long), 0, &p);
+            let said = String::from_utf8_lossy(&a.body).into_owned();
+            assert_eq!(
+                (a.status, a.content_type.as_str()),
+                (200, p.markup.content_type()),
+                "{t}"
+            );
+            assert!(
+                said.contains(FILE_TOO_LARGE) && said.contains("257 KB, of at most 256"),
+                "{said}"
+            );
+            let q = p.clone().taking(4 << 20);
+            assert_eq!(for_phone(&up(t, &long), 0, &q).body, long, "{t}");
+            let short = p.clone().within(30_000).taking(4 << 20);
+            assert_eq!(short.file_max, 30_000);
+            assert_eq!(for_phone(&up(t, &long), 0, &short).status, 200);
+        }
     }
 
     /// Each request measured \[C:run\]: what made it, its headers as the gateway read them (one a line; an `Accept` of

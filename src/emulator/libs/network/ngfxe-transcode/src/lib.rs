@@ -14,7 +14,7 @@
 
 extern crate alloc;
 
-pub use adapt::for_phone;
+pub use adapt::{FILE_TOO_LARGE, for_phone};
 pub use boundary::{APP_ACCEPT, Answer, Markup, PAGE_BUDGET, Profile, Upstream, accepts, is_app, notice};
 pub use served::as_served;
 

@@ -84,6 +84,37 @@ User-Agent: Phone/2.0 Profile/MIDP-1.0\r\n\r\n";
     assert!(s.ends_with("\r\n\r\nngfxe get\n"), "{s}");
 }
 
+/// A tone reaches the phone as the site served it with the content adapted, though the browser's `Accept` names no tone;
+/// a file past what the phone takes is a page that says so, longer for a Symbian phone.
+#[test]
+fn a_file_is_passed_as_far_as_the_phone_takes_it() {
+    let mut n = net();
+    let long = vec![7u8; 300 * 1024];
+    let ask = |n: &mut _, port, agent: &str, body: &[u8]| {
+        let get = format!(
+            "GET http://example.test/a.mid HTTP/1.1\r\nHost: example.test\r\nAccept: text/html\r\n\
+Accept-Charset: UTF-8\r\nUser-Agent: {agent}\r\n\r\n"
+        );
+        let next = ask_proxy(n, port, get.as_bytes());
+        let _ = segments(n);
+        let id = n.take_requests()[0].id;
+        n.internet_answer(3 * MS, &page(id, "http://example.test/a.mid", "audio/midi", body));
+        handset::split(&read_answer(n, port, get.len(), next, 3 * MS))
+    };
+    let (head, body) = ask(&mut n, 1060, "Phone/2.0 Profile/MIDP-1.0", b"MThd");
+    assert!(
+        head.starts_with("HTTP/1.1 200 OK\r\nContent-Type: audio/midi\r\n"),
+        "{head}"
+    );
+    assert_eq!(body, b"MThd");
+    let (head, body) = ask(&mut n, 1061, "Phone/2.0 Profile/MIDP-1.0", &long);
+    assert!(head.starts_with("HTTP/1.1 200 OK\r\n"), "{head}");
+    assert!(String::from_utf8_lossy(&body).contains("This file is too large for the phone."));
+    let (head, body) = ask(&mut n, 1062, "Phone/1.0 SymbianOS/7.0s Series60/2.0", &long);
+    assert!(head.contains("\r\nContent-Type: audio/midi\r\n"), "{head}");
+    assert!(body == long, "the file whole");
+}
+
 #[test]
 fn a_redirect_to_another_page_is_the_phones_to_follow() {
     let mut n = net();

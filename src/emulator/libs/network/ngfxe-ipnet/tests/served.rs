@@ -8,7 +8,7 @@ mod handset;
 
 use handset::{DECK, HZ, MS, datagrams, invoke, page, read_answer, segments, split, udp};
 use ngfxe_emu_core::net_options::Content;
-use ngfxe_ipnet::inet::{Answer, Ask, Failure, Method, Outcome, PAGE_MAX, UPSTREAM_ACCEPT, WAIT_MS};
+use ngfxe_ipnet::inet::{Answer, Ask, Failure, Method, Outcome, PAGE_MAX, SYMBIAN_FILE_MAX, UPSTREAM_ACCEPT, WAIT_MS};
 use ngfxe_ipnet::{Network, Services};
 
 /// A site's page: HTML in Windows-1251, a script, an `https://` link.
@@ -506,8 +506,40 @@ fn a_page_of_the_ports_bound_passes_and_one_past_it_is_too_large() {
         &page(id, "http://example.test/big", "application/octet-stream", &more),
     );
     let (head, body) = split(&read_answer(&mut n, 1091, get.len(), next, 4 * MS));
+    // the test's request names no type, as an app's
     assert!(head.starts_with("HTTP/1.1 502 Bad Gateway\r\n"), "{head}");
-    assert!(String::from_utf8_lossy(&body).contains("too large for the gateway"));
+    assert!(String::from_utf8_lossy(&body).contains("too large for the phone"));
+}
+
+/// A Symbian phone, told by its `User-Agent`, gets a file as long as it takes, whole, also across a save; one octet
+/// more is a page of the gateway's that its browser shows.
+#[test]
+fn a_symbian_phones_file_may_be_longer() {
+    let mut n = net();
+    let get = b"GET http://example.test/a.sis HTTP/1.1\r\nHost: example.test\r\nAccept: text/html\r\n\
+Accept-Charset: UTF-8\r\nUser-Agent: Phone/1.0 SymbianOS/7.0s Series60/2.0\r\n\r\n";
+    let sis = "application/vnd.symbian.install";
+    let next = send(&mut n, 1092, get);
+    let (id, _, _) = fetch(&mut n);
+    let big: Vec<u8> = (0..SYMBIAN_FILE_MAX).map(|k| (k % 251) as u8).collect();
+    n.internet_answer(3 * MS, &page(id, "http://example.test/a.sis", sis, &big));
+    let saved = ngfxe_emu_state::save("net.ip", &mut n).unwrap_or_else(|e| panic!("{}", e.why));
+    let mut twin = Network::new(HZ, b"Test Net", Services::default());
+    ngfxe_emu_state::load("net.ip", &mut twin, &saved).unwrap_or_else(|e| panic!("{}", e.why));
+    let (head, body) = split(&read_answer(&mut n, 1092, get.len(), next, 3 * MS));
+    assert!(
+        head.contains(&format!("\r\nContent-Length: {SYMBIAN_FILE_MAX}\r\n")),
+        "{head}"
+    );
+    assert!(body == big, "the file whole");
+    let next = send(&mut n, 1093, get);
+    let (id, _, _) = fetch(&mut n);
+    let mut more = big;
+    more.push(0);
+    n.internet_answer(4 * MS, &page(id, "http://example.test/a.sis", sis, &more));
+    let (head, body) = split(&read_answer(&mut n, 1093, get.len(), next, 4 * MS));
+    assert!(head.starts_with("HTTP/1.1 200 OK\r\n"), "{head}");
+    assert!(String::from_utf8_lossy(&body).contains("This file is too large for the phone."));
 }
 
 /// Waiting requests save and load with the phone's headers; the twin asks the host again and answers the same.

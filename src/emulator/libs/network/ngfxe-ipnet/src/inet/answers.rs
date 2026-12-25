@@ -254,7 +254,18 @@ impl Network {
             Ask::Lookup { name } => return self.settle_address(now, id, name, &p.waiter, o),
             Ask::Fetch { url, method, .. } => (text(url), *method),
         };
-        let profile = self.profile_of(&p.waiter, &text(&p.accept));
+        // the phone by its `User-Agent`, which every request carries upstream: the longest file it is given
+        let long = match &p.ask {
+            Ask::Fetch { headers, .. } => headers
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(b"user-agent"))
+                .and_then(|(_, v)| file_max(v)),
+            _ => None,
+        };
+        let mut profile = self.profile_of(&p.waiter, &text(&p.accept));
+        if let Some(n) = long {
+            profile = profile.taking(n);
+        }
         let r = match o {
             Outcome::Page {
                 status,
@@ -278,7 +289,7 @@ impl Network {
                         body: &[],
                     };
                     resp_of(for_phone(&up, 0, &profile))
-                } else if body.len() > PAGE_MAX {
+                } else if body.len() > long.unwrap_or(PAGE_MAX) {
                     self.inet.n_failed = self.inet.n_failed.wrapping_add(1);
                     failure_page(&profile, Failure::TooLarge, b"", &asked)
                 } else {

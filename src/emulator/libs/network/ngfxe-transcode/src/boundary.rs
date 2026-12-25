@@ -69,6 +69,9 @@ pub(crate) const XHTML_PAGE_MAX: usize = 10_000;
 /// The largest compiled deck the WSP browser takes, in octets: RM-37 03.10 and 04.40 showed decks of 10,000 octets and
 /// *File too large to be loaded* for 10,240 and more \[C\].
 pub(crate) const WMLC_DECK_MAX: usize = 10_000;
+/// The largest file a phone is given unchanged (a tone, an app), in octets \[S\]: about what a Series 40 phone of 2004
+/// keeps in one piece. A phone that takes longer ones says so ([`Profile::taking`]).
+pub(crate) const FILE_MAX: usize = 256 * 1024;
 /// The size the gateway fills a page to, in octets \[S\]: well under either limit, as a page's pictures and links also
 /// use the browser's memory; about 4 seconds of GPRS at CS-1.
 pub const PAGE_BUDGET: usize = 5_000;
@@ -96,6 +99,9 @@ pub struct Profile {
     pub pictures: image::Policy,
     /// The largest body it takes at all, in octets ([`Profile::within`]).
     pub room: usize,
+    /// The largest file it is given unchanged (a tone, an app), in octets: `FILE_MAX`, unless its phone takes longer
+    /// ones ([`Profile::taking`]).
+    pub file_max: usize,
     /// Its `Accept`, lower case (the types it names are passed through).
     pub accept: String,
 }
@@ -190,18 +196,28 @@ impl Profile {
                 two_tone,
             },
             room: usize::MAX,
+            file_max: FILE_MAX,
             accept: a,
         }
     }
 
+    /// This profile for a phone that takes files of up to `file_max` octets, its browser's room allowing.
+    #[must_use]
+    pub fn taking(mut self, file_max: usize) -> Profile {
+        self.file_max = file_max.min(self.room);
+        self
+    }
+
     /// This profile for a browser that takes bodies of at most `room` octets, as a WSP session does: the pages and
-    /// pictures the gateway makes are kept to it. A limit above the profile's own changes nothing.
+    /// pictures the gateway makes and the files it passes are kept to it. A limit above the profile's own changes
+    /// nothing.
     #[must_use]
     pub fn within(mut self, room: usize) -> Profile {
         self.room = self.room.min(room);
         self.page_max = self.page_max.min(room);
         self.budget = self.budget.min(room);
         self.pictures.max_bytes = self.pictures.max_bytes.min(room);
+        self.file_max = self.file_max.min(room);
         self
     }
 }

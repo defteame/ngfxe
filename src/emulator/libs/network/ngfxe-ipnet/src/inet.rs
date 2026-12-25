@@ -42,14 +42,18 @@ use alloc::vec::Vec;
 use ngfxe_emu_core::ResultCode;
 use ngfxe_emu_core::net_options::Content;
 use ngfxe_emu_state::{Skip, Visit, Visitor};
-use ngfxe_transcode::{APP_ACCEPT, Profile, Upstream, accepts, as_served, for_phone, is_app, notice, url};
+use ngfxe_transcode::{
+    APP_ACCEPT, FILE_TOO_LARGE, Profile, Upstream, accepts, as_served, for_phone, is_app, notice, url,
+};
 
 use crate::dns::NAME_MAX;
 use crate::wire::Ends;
 use crate::{GATEWAY, Network, Text, dns, gate, http, tcp, wsp, wtp};
 
 /// The requests and answers, in the framework's types, which a node and the session pass on to the host.
-pub use ngfxe_emu_core::internet::{Answer, Ask, Failure, Method, Outcome, PAGE_MAX, Request};
+pub use ngfxe_emu_core::internet::{
+    Answer, Ask, Failure, Method, Outcome, PAGE_MAX, Request, SYMBIAN_FILE_MAX, file_max,
+};
 
 /// Requests waiting at once, at most \[S\]; past it a new one is refused at once ([`Port::n_busy`]).
 pub const PENDING_MAX: usize = 8;
@@ -102,7 +106,7 @@ const fn page(why: Failure) -> (u16, &'static str, &'static str) {
         Failure::NoSuchName => (502, "No such site", "There is no site of this name."),
         Failure::Refused => (502, "No answer", "The site did not take the connection."),
         Failure::Timeout => (504, "No answer", "The site took too long to answer."),
-        Failure::TooLarge => (502, "Too large", "The page is too large for the gateway."),
+        Failure::TooLarge => (502, "Too large", FILE_TOO_LARGE),
         Failure::Redirects => (502, "Redirected", "The site redirected too many times."),
         Failure::Blocked => (403, "Not fetched", "The gateway does not fetch this address."),
         Failure::Tls => (502, "Not secure", "The site's secure connection failed."),
@@ -238,7 +242,11 @@ pub(crate) fn resp_of(a: ngfxe_transcode::Answer) -> gate::Resp {
 
 /// The gateway's page for a failure `why` (the host's message `detail`) fetching `url`, for a browser of profile `p`.
 fn failure_page(p: &Profile, why: Failure, detail: &[u8], url: &str) -> gate::Resp {
-    let (status, title, what) = page(why);
+    let (mut status, title, what) = page(why);
+    // for a browser as the content rules answer one: it would show its own words for an error's status, not these
+    if why == Failure::TooLarge && !p.is_app() {
+        status = 200;
+    }
     let detail = text(&detail[..detail.len().min(200)]);
     let mut lines = alloc::vec![what];
     if !detail.is_empty() {

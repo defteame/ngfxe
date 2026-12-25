@@ -29,6 +29,8 @@ ngfxe builds its flash image from Nokia's package.
 - *Start again* works after the emulator has failed; the page no longer has to be loaded anew.
 - The operator's internet and multimedia settings arrive once, when a phone first starts, and no longer at every start.
   *Send all settings* in the *Phone* menu sends them again.
+- With page conversion on, a phone can download tones, sounds, videos, themes, contact cards and calendar entries. It
+  got an error for each of them before. A file that is too large for the phone now ends in a page that says so.
 - When a phone runs slower than real time, its menus move more smoothly and its keys are answered sooner. Since 0.4.6
   such a phone showed far fewer pictures.
 - If the phone had fallen behind real time before a sound began, the sound was heard up to 1.5 seconds later than *Sound

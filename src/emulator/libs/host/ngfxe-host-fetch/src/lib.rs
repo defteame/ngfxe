@@ -62,8 +62,9 @@ pub struct Limits {
 
 /// The bounds \[S\]: a body of half a mebibyte (`ngfxe_emu_proto::internet::PAGE_MAX`, also the bound of the machine's
 /// gateway, which from larger pages and pictures makes the phone's browser a page of at most 10,000 octets and other
-/// bodies of at most 256 KiB, `ngfxe-transcode`'s bounds), 20 s in all (the gateway waits 45 s of guest time,
-/// `inet::WAIT_MS`), 8 s to connect, 5 redirects, no `https://` try ([`Limits::https_first`]).
+/// bodies of at most 256 KiB, `ngfxe-transcode`'s bounds; for a Symbian phone, told by its `User-Agent`, both are 4 MiB,
+/// `ngfxe_emu_proto::internet::file_max`), 20 s in all (the gateway waits 45 s of guest time, `inet::WAIT_MS`), 8 s to
+/// connect, 5 redirects, no `https://` try ([`Limits::https_first`]).
 pub const LIMITS: Limits = Limits {
     body: ngfxe_emu_proto::internet::PAGE_MAX as u64,
     time: Duration::from_secs(20),
@@ -199,6 +200,10 @@ pub fn content_type_of(name: &str) -> &'static str {
         "xhtml" => "application/vnd.wap.xhtml+xml",
         "html" | "htm" => "text/html",
         "txt" => "text/plain",
+        "vcf" => "text/x-vcard",
+        "vcs" => "text/x-vcalendar",
+        "nth" => "application/vnd.nok-s40theme",
+        "sis" => "application/vnd.symbian.install",
         "gif" => "image/gif",
         "jpg" | "jpeg" => "image/jpeg",
         "png" => "image/png",
@@ -529,6 +534,7 @@ mod tests {
     #[test]
     fn a_canned_files_type_is_its_extensions() {
         assert_eq!(content_type_of("index.WML"), "text/vnd.wap.wml");
+        assert_eq!(content_type_of("clock.sis"), "application/vnd.symbian.install");
         assert_eq!(content_type_of("hello.jad"), "text/vnd.sun.j2me.app-descriptor");
         assert_eq!(content_type_of("hello.jar"), "application/java-archive");
         assert_eq!(content_type_of("tune.mid"), "audio/midi");
