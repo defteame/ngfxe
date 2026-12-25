@@ -6,7 +6,7 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FAMILIES, withFamilies } from "@ngfxe/core";
 
@@ -172,6 +172,24 @@ describe("Home with the phones of two families' modules", () => {
     },
   );
 
+  it("takes Start again after its module did not load", async () => {
+    const user = userEvent.setup();
+    const [last, other] = [HELD[0], HELD.find((m) => m.family !== HELD[0]?.family)];
+    if (!last || !other) throw new Error("no two families");
+    const { h, core, opened } = await home(OFFERED, last.family);
+    const act = h.store.getState;
+    const loads = vi.spyOn(core, "setFamily").mockImplementationOnce(() => Promise.reject(new Error("not loaded")));
+    const start = async () =>
+      user.click(within(await row(other.model)).getByRole("button", { name: `Start ${phoneName(other.model)}` }));
+    await start();
+    await until(() => loads.mock.calls.length === 1 && act().starting === null && !act().dspBusy);
+    expect(opened).toEqual([]);
+    expect(act().message?.error).toBe(true);
+    await start();
+    await until(() => opened.length === 1);
+    expect(opened).toEqual([[other.family, phoneKey(other.product)]]);
+  });
+
   // the first press is what happens, once: what is pressed before the phone's module has its library does nothing more
   it.each(["Start", "Configure"])("does one thing where more is pressed after %s", async (first) => {
     // a browser with Web Locks: whether another tab runs the phone is asked at its Start
@@ -186,7 +204,9 @@ describe("Home with the phones of two families' modules", () => {
     const { h, asked, opened, slowly } = await home(OFFERED, last.family);
     const act = h.store.getState;
     const start = async (m: (typeof HELD)[number]) => {
-      await user.click(within(await row(m.model)).getByRole("button", { name: `Start ${phoneName(m.model)}` }));
+      // the row pressed says that it starts
+      const name = new RegExp(`^Start(ing)? ${phoneName(m.model)}…?$`);
+      await user.click(within(await row(m.model)).getByRole("button", { name }));
     };
     const configure = () => {
       act().openSheet({ kind: "configure", key: phoneKey(other.product) });

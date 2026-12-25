@@ -252,6 +252,8 @@ export function testState(s: AppState, core: Core): unknown {
     // the phone instance being deleted after Stop's *Stop and delete this phone instance*: its key, until the core
     // answers
     removing: s.removing,
+    // the phone whose Start was pressed, until it opens: its key
+    starting: s.starting?.key ?? null,
     storage: s.info?.storage ?? null,
     // what the core's host can do (the desktop's smoke test reads it)
     capabilities: s.info?.capabilities ?? [],

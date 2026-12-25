@@ -34,7 +34,7 @@ import { PhoneThumb } from "./PhoneThumb";
 import { cardFiles, hostCan } from "../../store/can";
 import { useApp, useAppStore, useCan } from "../../store/context";
 import { panelOf } from "../../store/store";
-import { phoneFirmware, phoneSkin } from "../../store/phones";
+import { cardOf, phoneFirmware, phoneSkin } from "../../store/phones";
 import { CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../model/files/words";
 import { MemoryCardIcon } from "../../shared/picture/cardIcon";
 import { elsewhere, isEarly, whyNot } from "../../model/library/families";
@@ -54,6 +54,9 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
   const notShown = useApp(
     (s) => !cardFiles(s, p) && hostCan(s, "phone_files") && isEarly(p.product) && !elsewhere(p, s) && p.why === null,
   );
+  // while a phone starts the core may be on its way to another module: what it would be asked for meanwhile waits
+  const starts = useApp((s) => (s.starting === null ? null : (cardOf(s, s.starting.key)?.name ?? "A phone")));
+  const waits = starts !== null;
   const act = store.getState;
   return (
     <Menu>
@@ -63,7 +66,13 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
         </RowIconButton>
       </MenuTrigger>
       <MenuContent align="end" title={p.name}>
+        {waits ? (
+          <p className="px-2 py-1.5 text-note text-muted-foreground in-data-[slot=menu-sheet]:px-4 in-data-[slot=menu-sheet]:pt-3">
+            {starts} is starting. Wait a moment.
+          </p>
+        ) : null}
         <MenuItem
+          disabled={waits}
           onSelect={() => {
             act().select(p.key);
             act().openSheet({ kind: "configure", key: p.key });
@@ -72,6 +81,7 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
           <SettingsIcon /> Configure…
         </MenuItem>
         <MenuItem
+          disabled={waits}
           onSelect={() => {
             act().openSheet({ kind: "snapshots", key: p.key });
           }}
@@ -82,6 +92,7 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
           <>
             <MenuSeparator />
             <MenuItem
+              disabled={waits}
               onSelect={() => {
                 act().showExport(p.key);
               }}
@@ -89,6 +100,7 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
               <FolderDownIcon /> {EXPORT_ALL}
             </MenuItem>
             <MenuItem
+              disabled={waits}
               onSelect={() => {
                 act().showFiles(p.key);
               }}
@@ -107,6 +119,7 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
         ) : null}
         {p.card_slot === undefined ? null : (
           <MenuItem
+            disabled={waits}
             data-memory-card-item=""
             onSelect={() => {
               act().showCard(p.key);
@@ -117,6 +130,7 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
         )}
         <MenuSeparator />
         <MenuItem
+          disabled={waits}
           onSelect={() => {
             act().openAsk({ kind: "rename", key: p.key });
           }}
@@ -124,6 +138,7 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
           <PencilIcon /> Rename…
         </MenuItem>
         <MenuItem
+          disabled={waits}
           onSelect={() => {
             act().openAsk({ kind: "duplicate", key: p.key });
           }}
@@ -132,6 +147,7 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
         </MenuItem>
         {exports ? (
           <MenuItem
+            disabled={waits}
             onSelect={() => {
               act().showInstance(p.key);
             }}
@@ -152,7 +168,7 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
         {/* nothing to reset on a phone that never ran; one whose image is gone says so */}
         {p.memory ? (
           <MenuItem
-            disabled={p.image === null}
+            disabled={p.image === null || waits}
             onSelect={() => {
               act().openAsk({ kind: "reset", key: p.key });
             }}
@@ -166,6 +182,7 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
         ) : null}
         <MenuItem
           variant="destructive"
+          disabled={waits}
           onSelect={() => {
             act().openAsk({ kind: "delete", key: p.key });
           }}
@@ -183,7 +200,9 @@ function Row({ p }: { p: PhoneCard }) {
   // the look it last chose, as it starts with it
   const skin = useApp((s) => phoneSkin(s, p.key));
   const waiting = useApp((s) => s.waiting !== null && s.selected === p.key);
-  const busy = useApp((s) => s.dspBusy);
+  const busy = useApp((s) => s.dspBusy || s.starting !== null);
+  // its Start pressed: said at once, while the phone before is still being closed or its module loads
+  const starts = useApp((s) => s.starting?.key === p.key);
   // stopped to be deleted (*Stop and delete this phone instance*): said, nothing offered meanwhile
   const removing = useApp((s) => s.removing === p.key);
   // the firmware as the factory's table names its build (one spelling on every page)
@@ -209,14 +228,14 @@ function Row({ p }: { p: PhoneCard }) {
       <Button
         variant="outline"
         size="sm"
-        disabled={busy}
-        loading={waiting}
-        aria-label={`Start ${p.name}`}
+        disabled={busy && !starts}
+        loading={waiting || starts}
+        aria-label={starts ? `Starting ${p.name}…` : `Start ${p.name}`}
         onClick={() => {
-          if (!waiting) void store.getState().startPhone(p.key);
+          if (!waiting && !starts) void store.getState().startPhone(p.key);
         }}
       >
-        <PlayIcon /> Start
+        <PlayIcon /> {starts ? "Starting…" : "Start"}
       </Button>
     );
   return (

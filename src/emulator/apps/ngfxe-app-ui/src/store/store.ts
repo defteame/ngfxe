@@ -940,6 +940,13 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
 
       async reset(key) {
         const name = cardOf(get(), key)?.name ?? "The phone";
+        // the core may be replaced by another module's meanwhile: the wish would go to the one before
+        const starts = get().starting;
+        if (starts !== null) {
+          set({ dialog: null });
+          get().say(`${name} was not reset: ${cardOf(get(), starts.key)?.name ?? "a phone"} is starting`, true);
+          return false;
+        }
         set({ dialog: null, scanning: true });
         const why = await new Promise<string | null>((done) => {
           let refused: string | null = null;
@@ -1121,6 +1128,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             photo: photoShown(panel.face, options.look, options.skin),
             session: ++sessions,
           },
+          starting: null,
         });
         await openIt(k, options, from);
       },
@@ -1204,7 +1212,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         if (!powering) return;
         powerTurn++;
         powering = false;
-        set({ waiting: null });
+        set({ waiting: null, starting: null });
         get().detachLive();
         get().say("Not started");
       },

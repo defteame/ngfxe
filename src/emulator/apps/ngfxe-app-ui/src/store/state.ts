@@ -426,6 +426,9 @@ export interface PhonesSlice {
   stopAndDelete(): Promise<void>;
   /** The instance being deleted after its stop (its key): its row says so, and offers nothing meanwhile. */
   removing: string | null;
+  /** The phone whose Start was pressed (its key), until it opens or does not start: the phone before is closed first, and
+   *  its module loaded where another is. One start at a time. */
+  starting: { key: string } | null;
   /** Removes a firmware image (a download's *Remove it*, a person's own or built image's *Delete it*), its question
    *  kept open and busy until the core answers. Gone once a library no longer lists it: the registry's rows are
    *  asked again (a removed download can be downloaded again) and a toast says so. Not removed when the core says

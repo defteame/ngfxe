@@ -17,6 +17,7 @@ import type {
   ImportFile,
   PhoneCard,
   PhoneOptions,
+  RestartFrom,
   RevisionSupport,
   SnapshotInfo,
   DspMode,
@@ -281,6 +282,55 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     }
   };
 
+  /** Whether a start under way, or a press waiting for its module, comes before what is asked for now. A phone starting
+   *  is said, so that nothing asked for is lost without a word. */
+  const startsFirst = (): boolean => {
+    const starts = get().starting;
+    if (starts !== null) get().say(`${cardOf(get(), starts.key)?.name ?? "A phone"} is starting. Wait a moment.`);
+    return starts !== null || familyAsked;
+  };
+
+  /** A phone's Start, `startPhone`'s one at a time. */
+  const start = async (key: string, from?: RestartFrom): Promise<void> => {
+    // a phone stopped just before is closed first (its files written, the library listed again), so a phone starts
+    // with what it was left with (a plug it kept while it ran: the car kit on its Pop-Port), never with a listing
+    // made before the core kept it
+    const until = Date.now() + START_CLOSE_MS;
+    while (get().closing && Date.now() < until) await new Promise((ok) => setTimeout(ok, 25));
+    let s = get();
+    if (s.phone) return;
+    // a phone of a family the page offers apart runs on its family's module: that module first (its card read again
+    // from the library it lists)
+    const family = s.library ? familyOfPhone(s.library, key, core.families?.() ?? []) : null;
+    if (family !== null && family !== s.family) {
+      if (!(await familyFirst(family))) return;
+      s = get();
+    }
+    const card = cardOf(s, key);
+    if (card?.why != null) {
+      s.say(notOffered(s.support, card.product) ? card.why : `${card.name} cannot start: ${card.why}`, true);
+      return;
+    }
+    // a phone's DSP is its own (On restart): the core's other module first where it differs, never HLE for a program
+    // it does not admit (the build's offer, its default)
+    const asked: DspMode = card?.lle === true ? "lle" : "hle";
+    const want: DspMode = card?.dsp != null ? allowedBy(card.dsp, asked) : dspAllowed(s, card?.image, asked);
+    if (card && want !== s.dsp && core.setDsp) {
+      await s.setDsp(want);
+      if (get().dsp !== want) return;
+    }
+    get().select(key);
+    // the phone starts with its configuration as kept, including a Save the core has not listed yet (never a
+    // Configure sheet's unsaved edits), and a new phone's dialog is given up; a Save waiting ends at the next listing
+    set({
+      pending: { options: {}, dsp: null },
+      draft: phoneOptions(get(), key),
+      flow: { ...get().flow, configuring: false },
+      savesWaiting: startedOrStopped(get().savesWaiting, key),
+    });
+    await get().powerOn(key, false, from);
+  };
+
   /** A new phone's flow from the firmware image `image`: its model and revision, its name (the model and the firmware),
    *  the options a new phone of its face takes (`defaultsFor`, `forNewPhone`) and the DSP a new phone takes, LLE (the
    *  phone's own DSP code) where the image's build offers it, else the offer's first: never the page's running module,
@@ -352,6 +402,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     modelView: {},
     switchingOff: false,
     removing: null,
+    starting: null,
     removingImage: null,
     removedImage: null,
     stopProblem: null,
@@ -529,7 +580,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     configureNew(image) {
-      if (familyAsked) return;
+      if (startsFirst()) return;
       const configure = () => {
         const f = newFlow(image);
         // the options being edited are the store's draft (a picture or a WAV picked lands there)
@@ -627,44 +678,15 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     async startPhone(key, from) {
-      if (get().phone || familyAsked) return;
-      // a phone stopped just before is closed first (its files written, the library listed again), so a phone starts
-      // with what it was left with (a plug it kept while it ran: the car kit on its Pop-Port), never with a listing
-      // made before the core kept it
-      const until = Date.now() + START_CLOSE_MS;
-      while (get().closing && Date.now() < until) await new Promise((ok) => setTimeout(ok, 25));
-      let s = get();
-      if (s.phone) return;
-      // a phone of a family the page offers apart runs on its family's module: that module first (its card read again
-      // from the library it lists)
-      const family = s.library ? familyOfPhone(s.library, key, core.families?.() ?? []) : null;
-      if (family !== null && family !== s.family) {
-        if (!(await familyFirst(family))) return;
-        s = get();
+      // the same phone's Start pressed again changes nothing
+      if (get().phone || get().starting?.key === key || startsFirst()) return;
+      const mine = { key };
+      set({ starting: mine });
+      try {
+        await start(key, from);
+      } finally {
+        if (get().starting === mine) set({ starting: null });
       }
-      const card = cardOf(s, key);
-      if (card?.why != null) {
-        s.say(notOffered(s.support, card.product) ? card.why : `${card.name} cannot start: ${card.why}`, true);
-        return;
-      }
-      // a phone's DSP is its own (On restart): the core's other module first where it differs, never HLE for a program
-      // it does not admit (the build's offer, its default)
-      const asked: DspMode = card?.lle === true ? "lle" : "hle";
-      const want: DspMode = card?.dsp != null ? allowedBy(card.dsp, asked) : dspAllowed(s, card?.image, asked);
-      if (card && want !== s.dsp && core.setDsp) {
-        await s.setDsp(want);
-        if (get().dsp !== want) return;
-      }
-      get().select(key);
-      // the phone starts with its configuration as kept, including a Save the core has not listed yet (never a
-      // Configure sheet's unsaved edits), and a new phone's dialog is given up; a Save waiting ends at the next listing
-      set({
-        pending: { options: {}, dsp: null },
-        draft: phoneOptions(get(), key),
-        flow: { ...get().flow, configuring: false },
-        savesWaiting: startedOrStopped(get().savesWaiting, key),
-      });
-      await get().powerOn(key, false, from);
     },
 
     async listSnapshots(key) {
@@ -741,7 +763,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
 
     openSheet(sheet) {
       if (sheet?.kind === "configure") {
-        if (familyAsked) return;
+        if (startsFirst()) return;
         const configure = () => {
           // a phone's Configure edits its configuration as kept, afresh each time
           set({ sheet, draft: phoneOptions(get(), sheet.key) });

@@ -102,7 +102,7 @@ export const HOME: readonly PageRegistration[] = [
         words: `Start ${p.name}`,
         keywords: [p.model, p.firmware],
         icon: PlayIcon,
-        disabled: whyNot(p, s) !== null || s.dspBusy,
+        disabled: whyNot(p, s) !== null || s.dspBusy || s.starting !== null,
         run: () => void s.startPhone(p.key),
       })),
   },
