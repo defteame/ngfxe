@@ -119,8 +119,14 @@ const closed = async (): Promise<void> => {
   await gone;
   await core.refresh();
 };
-/** The phone that runs saves a snapshot, once it has run a moment: its file. */
+/** Waits until `done`: the core reads every phone's snapshots before an image goes, a minute at most on a slow host. */
+const until = async (done: () => boolean): Promise<void> => {
+  for (let i = 0; i < 600 && !done(); i++) await sleep(100);
+};
+/** The phone that runs saves a snapshot, once it has run a moment: its file. One asked for while the phone still opens,
+ *  which takes long on a busy host, is kept without its name. */
 const saved = async (name: string): Promise<string> => {
+  await until(() => (core.status?.steps ?? 0) > 0);
   await sleep(500);
   const file = new Promise<string>((ok) => {
     const off = core.on("snapshots", (e) => {
@@ -157,10 +163,6 @@ const failure = (r: Promise<unknown>): Promise<string> =>
     () => "",
     (e: unknown) => (e instanceof Error ? e.message : String(e)),
   );
-/** Waits until `done`: the core reads every phone's snapshots before an image goes, a minute at most on a slow host. */
-const until = async (done: () => boolean): Promise<void> => {
-  for (let i = 0; i < 600 && !done(); i++) await sleep(100);
-};
 /** The images kept in the phone's folder, by their files' names. */
 const images = (p: Phone): string[] =>
   [...opfsFiles().keys()]
