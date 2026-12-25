@@ -28,8 +28,9 @@ export interface Says {
 /** Whether the item is a program the phone installs, by its files' names: the phone asks about those alone. */
 export const isApp = (i: ItemView) => i.files.some((f) => /\.(?:sisx?|jar|jad)$/i.test(f));
 
-/** Whether the item's route puts it into the phone's inbox, not where the phone keeps it. */
-const pushed = (i: ItemView) => i.routes[i.route ?? 0]?.via === "infrared";
+/** What the phone asks of its person after the item's route put it into the inbox; empty where the route's end is the
+ *  file's place. */
+const after = (i: ItemView) => i.routes[i.route ?? 0]?.after ?? [];
 
 /** Whose turn it is, over the step. */
 const ON_THE_PHONE_NOW = "On the phone";
@@ -89,13 +90,13 @@ function askSays(i: ItemView, ask: PhoneAsk): Says {
     case "code":
       return step("If the phone asks for a code, enter", { code: ask.code });
     case "install":
-      return step(`Answer its questions to install ${i.title}.`);
+      return step("Answer its questions to install it.");
     case "inbox":
-      return step(`At “1 new message”, press Show, then answer to install ${i.title}.`, {
+      return step("At “1 new message”, press Show, then answer its questions.", {
         note: "Not on the screen? Look in the phone's Inbox.",
       });
     case "list":
-      return { tone: "quiet", line: `Looking for ${i.title} in the phone's list of programs…` };
+      return { tone: "quiet", line: `Looking for ${i.title} in the phone's list of apps…` };
   }
 }
 
@@ -139,14 +140,7 @@ export function says(i: ItemView): Says {
       };
     case "installed": {
       // what went into an inbox is there, and the phone asks its person the rest
-      if (pushed(i)) {
-        const after = i.routes[i.route ?? 0]?.after ?? [];
-        return {
-          tone: "good",
-          line: "Sent",
-          ...(after.length > 0 ? { note: `On the phone: ${after.join(" ")}` } : {}),
-        };
-      }
+      if (after(i).length > 0) return { tone: "good", line: "Sent", note: `On the phone: ${after(i).join(" ")}` };
       const done = isApp(i) ? "Installed" : "Saved";
       return { tone: "good", line: s.words === "" ? done : `${done}: ${wayWords(s.words)}` };
     }
@@ -159,6 +153,22 @@ export function says(i: ItemView): Says {
     case "cancelled":
       return s.words === "" ? { tone: "quiet", line: "Cancelled" } : { tone: "warn", line: `Cancelled: ${s.words}` };
   }
+}
+
+/** The item whose turn it is: the first that waits for the person, else the one at work, else the next, else one that
+ *  did not go; the queue's only item always. */
+export function inTurn(items: readonly ItemView[]): number | null {
+  const at = (is: (i: ItemView) => boolean) => items.find(is)?.id;
+  const waits = (i: ItemView) => i.stage.stage === "checked";
+  const tone = (i: ItemView) => says(i).tone;
+  return (
+    at((i) => tone(i) === "step") ??
+    at((i) => percent(i) !== null && tone(i) === "quiet") ??
+    at((i) => tone(i) === "quiet" && !waits(i) && i.stage.stage !== "cancelled") ??
+    at(waits) ??
+    at((i) => tone(i) === "bad") ??
+    (items.length === 1 ? (items[0]?.id ?? null) : null)
+  );
 }
 
 /** An item's state in a word or two, for its line in a queue where another file is open. */
@@ -179,7 +189,7 @@ export function brief(i: ItemView): string {
     case "sent":
       return !isApp(i) ? "Sent" : s.late ? "Not listed yet" : "On the phone";
     case "installed":
-      return pushed(i) ? "Sent" : isApp(i) ? "Installed" : "Saved";
+      return after(i).length > 0 ? "Sent" : isApp(i) ? "Installed" : "Saved";
     case "refused":
       return isApp(i) ? "Not installed" : "Not sent";
     case "cancelling":

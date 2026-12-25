@@ -20,6 +20,7 @@ import {
   WEB_DEFAULT_KEYS,
 } from "@ngfxe/core";
 import type {
+  QueueCmd,
   SendWay,
   Skin5Package,
   Skin5Picture,
@@ -192,6 +193,7 @@ import { exportDemoSvg, importDemoSvg } from "./mockSvg";
 import { leftOutWhy } from "./mockIntake";
 import { CARD_ROOMS, demoFiles, mbDown, mbUp, type CardDemo, type DemoCardHeld, type FilesDemo } from "./mockFiles";
 import { demoPersonal, type PersonalDemo } from "./mockPersonal";
+import { SEND_DEMO_WAYS, sendQueue, type SendDemo } from "./mockSend";
 import { browserPictures } from "./pictures";
 import { DEMO_LIGHTS, PLAIN_LIGHTS, envelope, type LightScript } from "./mockLights";
 import { notJson } from "../shared/lib/text";
@@ -299,6 +301,9 @@ export interface MockOptions {
   /** A business card waiting in that queue as the phone starts (`queue=card`), a kind the demo takes by the cable
    *  alone: its row says so where Send by chooses infrared. */
   queueCard?: boolean;
+  /** A phone that takes files while it runs (`queue=<state>`, `./mockSend.ts`): a program goes to it as it starts, up to
+   *  the state named. */
+  send?: SendDemo;
   /** The demo board's own lights and the script its grips play (`lights=ring|strobe|fade|steady`, `./mockLights.ts`).
    *  Without it the board has the display's and keypad's lights alone. */
   lights?: LightScript;
@@ -1431,6 +1436,12 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   const lightScript = opts.lights;
   const stepsPerTick = opts.stepsPerTick ?? 2_600_000;
   const ev = new Emitter<CoreEvents>();
+  const sends =
+    opts.send === undefined
+      ? null
+      : sendQueue(opts.send, opts.still === true, (view) => {
+          ev.emit("content", view);
+        });
   const rows: Row[] = [];
   /** The demo's slot (one for every demo phone, `card=…`): the card in it and the one taken out, their sizes, bytes. */
   const slot: CardSlot =
@@ -1461,7 +1472,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   const add = (entry: DemoEntry, baseFace: Face | null, why: string | null, extra: Partial<Row> = {}) => {
     const kept = entry.state.startsWith("kept");
     const own = baseFace !== null && opts.phoneFiles === "none" ? withoutFiles(baseFace) : baseFace;
-    const f = own !== null && opts.cardOnly === true ? withCardOnly(own) : own;
+    const card = own !== null && opts.cardOnly === true ? withCardOnly(own) : own;
+    const f = card !== null && opts.send !== undefined ? { ...card, send_ways: SEND_DEMO_WAYS } : card;
     rows.push({ entry, panel: panelOf(entry, f, why, kept), options: defaults(), ...extra });
   };
   const entry = (
@@ -2665,6 +2677,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           setState("running");
           // a card waiting in the install queue, where asked
           if (opts.queueCard === true) ev.emit("content", { phone: "Demo Phone", items: [DEMO_CARD] });
+          sends?.start();
           // the sounds it kept before, offered as an LLE phone's are: none where it keeps none (a browser's host let
           // them go as it opened, unasked)
           if (dsp === "lle" && (options.keep_sounds ?? KEEP_SOUNDS_WEB))
@@ -3015,6 +3028,16 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       ev.emit("keymap", keymapInfo());
     },
     builtinKeymap: builtinKeymapText,
+    ...(sends
+      ? {
+          install(files: File[]) {
+            sends.install(files);
+          },
+          queue(cmd: QueueCmd) {
+            sends.command(cmd);
+          },
+        }
+      : {}),
     ...(opts.queue === true
       ? {
           install(files: File[]) {

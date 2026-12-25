@@ -1243,12 +1243,6 @@ impl Core {
 
     /// Content installed on the running phone, into a folder of its own a person chose, or why not.
     fn install_content(&mut self, paths: &[PathBuf], folder: Option<&FolderHeld>) {
-        let names: Vec<String> = paths.iter().map(|p| name_of(p)).collect();
-        let what = if names.len() == 1 {
-            names[0].clone()
-        } else {
-            format!("{} files", names.len())
-        };
         let running = self
             .phone
             .as_ref()
@@ -1259,6 +1253,7 @@ impl Core {
             } else {
                 "start a phone first"
             };
+            let names: Vec<String> = paths.iter().map(|p| name_of(p)).collect();
             self.notice(Notice::error(format!("{} not installed: {why}", names.join(", "))));
             return;
         }
@@ -1284,7 +1279,6 @@ impl Core {
             self.post(&Event::Content(Box::new(v)));
         }
         self.pace = Pace::Run;
-        self.notice(Notice::info(format!("Installing {what}…")));
     }
 
     /// A change to the install queue (`Command::Content`).

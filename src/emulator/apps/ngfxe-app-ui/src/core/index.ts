@@ -34,6 +34,7 @@ export async function createCore(
     const { isCardDemo, isFilesDemo } = await import("./mockFiles");
     const { isLightScript } = await import("./mockLights");
     const { isPersonalDemo } = await import("./mockPersonal");
+    const { isSendDemo } = await import("./mockSend");
     const q = new URLSearchParams(search);
     const ready = q.get("ready");
     const fail = q.get("fail");
@@ -45,6 +46,7 @@ export async function createCore(
     const storage = q.get("storage");
     const phoneFiles = q.get("phonefiles");
     const card = q.get("card");
+    const queue = q.get("queue");
     const personal = q.get("personal");
     const nav = q.get("nav");
     return createMockCore({
@@ -65,6 +67,8 @@ export async function createCore(
       // The install queue's corner beside the size control, with a card waiting in it as the phone starts
       queue: q.get("queue") === "1" || q.get("queue") === "card",
       queueCard: q.get("queue") === "card",
+      // A program on its way to the phone, up to a state
+      ...(isSendDemo(queue) ? { send: queue } : {}),
       // The way to the site's gateway down while the phone uses it
       ...(q.get("relay") === "down" ? { relay: "down" as const } : {}),
       // The demo board's lights of its own and the script its grips play

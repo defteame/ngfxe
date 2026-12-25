@@ -228,11 +228,22 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
       core.queue?.({ op: "clear" });
       return;
     }
-    patch({ view });
-    if (grew) show();
+    const { reading } = get().content;
+    patch({ view, reading: null });
+    if (!grew) return;
+    show();
+    // the phone's content lies over the card: said there too
+    if (get().filesOpen !== null) {
+      const what = reading ?? view.items.at(-1)?.title ?? "the file";
+      get().showNotice({ text: `Sending ${what} to the phone…`, error: false });
+    }
+  });
+  // nothing comes of files the core could not take
+  core.on("notice", (n) => {
+    if (n.error && get().content.reading !== null) patch({ reading: null });
   });
   return {
-    content: { available: core.install !== undefined, view: null, open: false },
+    content: { available: core.install !== undefined, view: null, reading: null, open: false },
 
     installFiles(files, folder) {
       if (files.length === 0) return;
@@ -255,10 +266,9 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
       }
       // by the phone's Send by, where their kind has it (the queue keeps it for the files to come)
       core.queue?.({ op: "prefer", via: sendVia(s.phone.options.send_by, s.phone.face.send_ways ?? []) });
-      core.install(files, folder);
+      patch({ reading: files.length === 1 ? (files[0]?.name ?? "1 file") : `${files.length} files` });
       show();
-      const what = files.length === 1 ? (files[0]?.name ?? "1 file") : `${files.length} files`;
-      s.showNotice({ text: `Installing ${what}…`, error: false });
+      core.install(files, folder);
     },
 
     dropFiles(plan) {
@@ -324,7 +334,7 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
     },
 
     forgetContent() {
-      patch({ view: null, open: false });
+      patch({ view: null, reading: null, open: false });
     },
   };
 }

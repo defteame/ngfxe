@@ -656,7 +656,7 @@ export function StageArea({
             }}
             data-stage-corner=""
           >
-            <InstallPanel />
+            <InstallPanel band />
           </div>
         </>
       ) : (

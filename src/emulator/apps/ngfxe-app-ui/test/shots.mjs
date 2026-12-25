@@ -920,7 +920,7 @@ async function layoutShots(p, theme, tag) {
       return { queue: r("[data-install-panel]"), phone: r("[data-phone-keys]"), stage: r("[data-stage-area]") };
     })()`);
     console.log(JSON.stringify({ layout: name("install-queue"), ...queue }));
-    await click(p, "[data-install-panel] button", "Close the install queue");
+    await click(p, "[data-install-panel] button", "Close");
     await until(() => p.eval(`!document.querySelector("[data-install-panel]")`), 5000, "the install queue closed");
   }
   // Actions scrolled: its body cut by the next header — the well's shade over what is hidden, then its firm line

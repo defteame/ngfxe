@@ -508,6 +508,8 @@ export interface ContentState {
   available: boolean;
   /** The queue as the core last sent it (null before the first install on this phone). */
   view: ContentView | null;
+  /** Files given to the queue that it doesn't show yet: the file's name, or how many. */
+  reading: string | null;
   /** The panel is open. */
   open: boolean;
 }

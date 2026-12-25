@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ItemView } from "../../core/types";
-import { brief, says, stageWords } from "./says";
+import { brief, inTurn, says, stageWords } from "./says";
 
 type Stage = ItemView["stage"];
 
@@ -48,7 +48,7 @@ describe("a file on its way to the phone", () => {
       step: "If the phone asks for a code, enter",
       code: "1234",
     });
-    expect(asked({ what: "install" }).step).toBe("Answer its questions to install Bomber 2.");
+    expect(asked({ what: "install" }).step).toBe("Answer its questions to install it.");
     // nothing for the person to do
     for (const ask of [{ what: "list" } as const, null]) expect(asked(ask)).toMatchObject({ tone: "quiet" });
   });
@@ -67,7 +67,7 @@ describe("a file on its way to the phone", () => {
     expect(at(inbox)).toEqual({
       tone: "step",
       line: "Sent. Now, on the phone",
-      step: "At “1 new message”, press Show, then answer to install Bomber 2.",
+      step: "At “1 new message”, press Show, then answer its questions.",
       note: "Not on the screen? Look in the phone's Inbox.",
     });
     expect(at({ ...inbox, late: true })).toEqual({
@@ -157,5 +157,23 @@ describe("a file on its way to the phone", () => {
     expect(stageWords({ ...APP, stage: { stage: "cancelled", words: "Bomber.sis is still there" } })).toBe(
       "Cancelled: Bomber.sis is still there",
     );
+  });
+
+  it("knows whose turn it is among several", () => {
+    const queue = (...stages: Stage[]) => stages.map((stage, k) => ({ ...APP, id: k + 1, stage }));
+    const sending: Stage = { stage: "sending", done: 1, total: 2 };
+    const inbox: Stage = { stage: "sent", ask: { what: "inbox" }, late: false };
+    const done: Stage = { stage: "installed", words: "" };
+    const off: Stage = { stage: "refused", by: "link", why: "phone_off", words: "", left: false };
+    // the person's, then the one at work, the next, one that did not go
+    expect(inTurn(queue(done, sending, inbox))).toBe(3);
+    expect(inTurn(queue(done, { stage: "checked" }, sending))).toBe(3);
+    expect(inTurn(queue({ stage: "checked" }, { stage: "connecting" }))).toBe(2);
+    expect(inTurn(queue(done, off, { stage: "checked" }))).toBe(3);
+    expect(inTurn(queue(done, off, { ...inbox, late: true }))).toBe(2);
+    // all well: each a line; one alone is always open
+    expect(inTurn(queue(done, { stage: "cancelled", words: "" }))).toBeNull();
+    expect(inTurn(queue(done))).toBe(1);
+    expect(inTurn([])).toBeNull();
   });
 });

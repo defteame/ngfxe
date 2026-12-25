@@ -2,52 +2,118 @@
 // The phone's install queue: the files dropped on the phone or picked with *Phone › Install content…*, each installed
 // the way it would install by cable: its route (the build's first for its kind, or the person's choice where there are
 // more), its state, progress and the phone's words, with Cancel (and Cancel all) while it waits or is sent, Install
-// again, Remove and Clear finished once it ended. A card beside the phone, never over its keys or screens
-// (`../stage/StageArea.tsx` lays the phone out in the room it leaves): the person may have a step to take on the phone
-// (turning infrared on) meanwhile.
+// again, Clear and Clear finished once it ended. A card beside the phone, never over its keys or screens
+// (`../stage/StageArea.tsx` lays the phone out in the room it leaves): the person presses the phone's keys meanwhile, so
+// the file that waits for them stands first, their step set apart.
+//
+// On an upright phone's window (`band`) the card is as tall in every state, empty or with any number of files, so the
+// phone above it keeps one size while the card is open: one file is open, the others a line each.
 
-import { BanIcon, CheckCircle2Icon, FileUpIcon, PackageIcon, RefreshCwIcon, Trash2Icon, XIcon } from "lucide-react";
-import { useId } from "react";
+import {
+  BanIcon,
+  CheckCircle2Icon,
+  FileUpIcon,
+  PackageIcon,
+  RefreshCwIcon,
+  SmartphoneIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { LIST_ROW_LINE, List } from "@ngfxe/ui-kit/components/list";
+import { LIST_ROW_LINE, List, ListButton } from "@ngfxe/ui-kit/components/list";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Empty } from "@ngfxe/ui-kit/components/empty";
-import { Label, Progress } from "@ngfxe/ui-kit/components/form";
+import { Callout, Label, Progress, Spinner } from "@ngfxe/ui-kit/components/form";
 import { NativeSelect, NativeSelectOption } from "@ngfxe/ui-kit/components/native-select";
 import { FLOATING } from "@ngfxe/ui-kit/components/surface";
 import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
-import type { ItemView, Via } from "../../../core/types";
+import type { ItemView, QueueCmd, Via } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { percent, stageWords } from "../../../model/content/says";
+import { brief, inTurn, isApp, percent, says, type Says } from "../../../model/content/says";
 import { cancellable, EACH_OWN, ended, otherWayWords, sendVia, VIA_WORDS } from "../../../store/content";
 import { useApp, useAppStore } from "../../../store/context";
 
-function Item({ item, chosen }: { item: ItemView; chosen: Via | null }) {
+/** Each tone's colour of the line that says where the item stands. */
+const TONES = {
+  quiet: "text-foreground",
+  step: "font-medium text-foreground",
+  good: "font-medium text-success",
+  warn: "font-medium text-warning",
+  bad: "font-medium text-destructive",
+} as const;
+
+/** Where the item stands: the line, the person's step on the phone set apart, a bar while it is sent. */
+function Standing({ item, says: s }: { item: ItemView; says: Says }) {
+  const p = percent(item);
+  if (s.step !== undefined)
+    return (
+      <Callout variant="primary" icon={<SmartphoneIcon aria-hidden="true" />} data-phone-step="">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-note text-muted-foreground">{s.line}</span>
+          <span className="font-medium">
+            {s.step}
+            {s.code === undefined ? null : (
+              <>
+                {" "}
+                <span className="font-mono select-text" data-phone-code="">
+                  {s.code}
+                </span>
+              </>
+            )}
+          </span>
+        </span>
+      </Callout>
+    );
+  const busy = BUSY.has(item.stage.stage) || item.stage.stage === "waiting_phone";
+  return (
+    <>
+      <span className={cn("flex items-start gap-2 text-body", TONES[s.tone])}>
+        {busy ? <Spinner size="body" className="mt-0.5 shrink-0" /> : null}
+        {s.line}
+      </span>
+      {item.stage.stage === "sending" && p !== null ? <Progress value={p} aria-label={`${item.title}: sent`} /> : null}
+    </>
+  );
+}
+
+/** The stages the PC works in, a ring turning beside their words (a bar shows what is being sent). */
+const BUSY: ReadonlySet<ItemView["stage"]["stage"]> = new Set(["connecting", "cancelling"]);
+
+/** How an open item stands in the card: by itself with its facts (`whole`); the card's one file on a phone's window,
+ *  its buttons at the card's foot (`only`); the open one of several there, its name alone over its state (`first`). */
+type Place = "whole" | "only" | "first";
+
+function Item({ item, chosen, place }: { item: ItemView; chosen: Via | null; place: Place }) {
   const store = useAppStore();
   const act = store.getState;
   const done = ended(item);
-  const running = !done && item.stage.stage !== "checked";
-  const p = percent(item);
+  const stage = item.stage.stage;
+  const running = !done && stage !== "checked";
   const route = item.route === null ? undefined : item.routes[item.route];
-  const tone =
-    item.stage.stage === "refused"
-      ? "text-destructive"
-      : item.stage.stage === "installed"
-        ? "font-medium text-success"
-        : item.stage.stage === "cancelled"
-          ? item.stage.words === ""
-            ? "text-muted-foreground"
-            : "text-warning"
-          : "text-foreground";
+  // the file's own name where the item is called otherwise (a program by its own name)
+  const file = item.files.length === 1 && item.files[0] !== item.title ? `${item.files[0] ?? ""} · ` : "";
+  const said = says(item);
+  // a line with nothing under it shares its row with the buttons
+  const alone = place === "whole" && said.step === undefined && said.note === undefined;
+  const command = (cmd: QueueCmd) => () => {
+    act().contentCommand(cmd);
+  };
   return (
     <li
-      className={cn("flex flex-col gap-2 px-4 py-3", LIST_ROW_LINE)}
+      className={cn("flex flex-col gap-2 px-row-x py-2.5", LIST_ROW_LINE, place === "only" && "min-h-0 flex-1")}
       data-item={item.id}
-      data-stage={item.stage.stage}
+      data-stage={stage}
+      data-says={said.tone}
     >
-      <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 grid size-control-sm shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
-          {item.stage.stage === "installed" ? (
+      <div className="flex shrink-0 items-start gap-2.5">
+        <span
+          className={cn(
+            "mt-0.5 grid size-control-sm shrink-0 place-items-center rounded-md bg-muted text-muted-foreground",
+            place === "first" && "hidden",
+          )}
+        >
+          {stage === "installed" ? (
             <CheckCircle2Icon className="size-icon-sm text-success" aria-hidden="true" />
           ) : (
             <PackageIcon className="size-icon-sm" aria-hidden="true" />
@@ -57,7 +123,8 @@ function Item({ item, chosen }: { item: ItemView; chosen: Via | null }) {
           <span className="truncate text-body font-medium" title={item.title}>
             {item.title}
           </span>
-          <span className="text-note text-muted-foreground tabular-nums">
+          <span className={cn("text-note text-muted-foreground tabular-nums", place === "first" && "hidden")}>
+            {file}
             {item.kind === "" ? "unsupported" : item.kind}
             {/* a card written into Contacts sends no file */}
             {item.bytes === 0 ? null : (
@@ -69,115 +136,174 @@ function Item({ item, chosen }: { item: ItemView; chosen: Via | null }) {
           </span>
         </div>
       </div>
-      {item.routes.length > 1 && !running ? (
-        <NativeSelect
-          size="sm"
-          wrapperClassName="w-full"
-          aria-label={`How ${item.title} goes to the phone`}
-          value={item.route ?? 0}
-          onChange={(e) => {
-            act().contentCommand({ op: "route", item: item.id, route: Number(e.target.value) });
-          }}
-        >
-          {item.routes.map((r, k) => (
-            <NativeSelectOption key={r.words} value={k}>
-              {r.words}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      ) : route ? (
-        <span className="text-note text-muted-foreground">{route.words}</span>
-      ) : null}
-      {/* the way chosen does not take its kind: the one it goes by, said */}
-      {otherWayWords(item, chosen) === null ? null : (
-        <span className="text-note text-muted-foreground" data-other-way="">
-          {otherWayWords(item, chosen)}
-        </span>
-      )}
-      {/* the person's step; while the item waits for it, its state says it */}
-      {route && route.before.length > 0 && !done && item.stage.stage !== "waiting_link" ? (
-        <span className="text-note text-warning">First, on the phone: {route.before.join("; ")}</span>
-      ) : null}
-      {item.stage.stage === "sending" && p !== null ? <Progress value={p} aria-label={`${item.title}: sent`} /> : null}
-      <span className={cn("text-body", tone)} role="status">
-        {stageWords(item)}
-      </span>
-      {item.warnings.map((w) => (
-        <span key={w} className="text-note text-warning">
-          {w}
-        </span>
-      ))}
-      <div className="flex flex-wrap justify-end gap-1 empty:hidden">
-        {/* waiting or being sent: cancelled, what the phone took of it taken back; the queue goes on */}
-        {cancellable(item) ? (
-          <Button
-            variant="ghost"
-            size="xs"
-            data-cancel-item=""
-            onClick={() => {
-              act().contentCommand({ op: "cancel", item: item.id });
+      <div
+        className={cn("flex flex-col gap-2 empty:hidden", place === "only" && "min-h-0 flex-1 overflow-auto")}
+        {...(alone ? {} : { "data-standing": "" })}
+      >
+        {item.routes.length > 1 && !running ? (
+          <NativeSelect
+            size="sm"
+            wrapperClassName="w-full"
+            aria-label={`How ${item.title} goes to the phone`}
+            value={item.route ?? 0}
+            onChange={(e) => {
+              act().contentCommand({ op: "route", item: item.id, route: Number(e.target.value) });
             }}
           >
-            <BanIcon /> Cancel
-          </Button>
+            {item.routes.map((r, k) => (
+              <NativeSelectOption key={r.words} value={k}>
+                {r.words}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        ) : route && route.words !== "" ? (
+          <span className="text-note text-muted-foreground">{route.words}</span>
         ) : null}
-        {done ? (
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => {
-              act().contentCommand({ op: "retry", item: item.id });
-            }}
+        {/* the way chosen does not take its kind: the one it goes by, said */}
+        {otherWayWords(item, chosen) === null ? null : (
+          <span className="text-note text-muted-foreground" data-other-way="">
+            {otherWayWords(item, chosen)}
+          </span>
+        )}
+        {item.warnings.map((w) => (
+          <span key={w} className="text-note text-warning">
+            {w}
+          </span>
+        ))}
+        {alone ? null : (
+          <div className="flex flex-col gap-2" role="status">
+            <Standing item={item} says={said} />
+          </div>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
+        {alone ? (
+          <div className="min-w-40 flex-1" role="status">
+            <Standing item={item} says={said} />
+          </div>
+        ) : (
+          <span
+            className="min-w-40 flex-1 text-note text-muted-foreground tabular-nums"
+            // read out after the line it belongs to; the bytes going out are not
+            aria-live={stage === "sending" ? "off" : "polite"}
           >
-            <RefreshCwIcon /> Install again
-          </Button>
-        ) : null}
-        {done ? (
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => {
-              act().contentCommand({ op: "remove", item: item.id });
-            }}
-          >
-            <Trash2Icon /> Remove
-          </Button>
-        ) : null}
+            {said.note}
+          </span>
+        )}
+        <div className="-mr-2 flex flex-wrap justify-end gap-1">
+          {/* waiting or being sent: cancelled, what the phone took of it taken back; the queue goes on */}
+          {cancellable(item) ? (
+            <Button variant="ghost" size="xs" data-cancel-item="" onClick={command({ op: "cancel", item: item.id })}>
+              <BanIcon /> Cancel
+            </Button>
+          ) : null}
+          {/* a name the phone has: nothing is written until one of the two is chosen */}
+          {stage === "name_taken" ? (
+            <>
+              <Button variant="outline" size="xs" onClick={command({ op: "name", item: item.id, replace: true })}>
+                Replace
+              </Button>
+              <Button variant="outline" size="xs" onClick={command({ op: "name", item: item.id, replace: false })}>
+                Keep both
+              </Button>
+            </>
+          ) : null}
+          {done ? (
+            <Button variant="ghost" size="xs" onClick={command({ op: "remove", item: item.id })}>
+              <Trash2Icon /> Clear
+            </Button>
+          ) : null}
+          {done ? (
+            <Button
+              variant={stage === "installed" ? "ghost" : "outline"}
+              size="xs"
+              onClick={command({ op: "retry", item: item.id })}
+            >
+              <RefreshCwIcon /> {stage === "installed" && isApp(item) ? "Install again" : "Send again"}
+            </Button>
+          ) : null}
+        </div>
       </div>
     </li>
   );
 }
 
+/** An item that is not open: its name and its state, which opens it. */
+function Line({ item, onOpen }: { item: ItemView; onOpen: () => void }) {
+  return (
+    <li className={LIST_ROW_LINE} data-item={item.id} data-stage={item.stage.stage}>
+      <ListButton
+        title={<span className="block truncate">{item.title}</span>}
+        end={<span className="tabular-nums">{brief(item)}</span>}
+        aria-expanded={false}
+        onClick={onOpen}
+      />
+    </li>
+  );
+}
+
+/** The band's height, one for every state: a phone with ways to choose from has the chooser's more. */
+const BAND_HEIGHT = { ways: 376, plain: 312 } as const;
+
 /** The install queue's panel while open (`content.open`): as wide as its place beside the phone (a column at the
- *  stage's right, or a band at its foot on an upright phone's window) and never taller; toasts keep clear of it. */
-export function InstallPanel() {
+ *  stage's right, or a band at its foot on an upright phone's window, `band`) and never taller; toasts keep clear of
+ *  it. */
+export function InstallPanel({ band = false }: { band?: boolean }) {
   const store = useAppStore();
   const content = useApp((s) => s.content);
   const phone = useApp((s) => s.phone);
   const id = useId();
+  const items = content.view?.items ?? [];
+  // the file at work or waiting for the person; one opened by hand stays open until another's turn comes
+  const turn = inTurn(items);
+  const [picked, setPicked] = useState<{ item: number; turn: number | null } | null>(null);
+  const byHand = picked !== null && picked.turn === turn ? items.find((i) => i.id === picked.item) : undefined;
+  const open = byHand ?? items.find((i) => i.id === turn);
+  // the person's turn stands first, and the list goes back to its top for it
+  const theirs = open !== undefined && says(open).tone === "step" ? open.id : null;
+  const first = band ? open : items.find((i) => i.id === theirs);
+  const ordered = first ? [first, ...items.filter((i) => i !== first)] : items;
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (theirs !== null && list.current) list.current.scrollTop = 0;
+  }, [theirs]);
   if (!content.open) return null;
   const act = store.getState;
-  const items = content.view?.items ?? [];
   // Send by: the ways the phone takes content by, chosen before anything is sent, kept with the phone
   const ways = phone?.face.send_ways ?? [];
   const chosen = phone ? sendVia(phone.options.send_by, ways) : null;
-  const first = ways.find((w) => w.via === chosen)?.before ?? [];
+  const before = ways.find((w) => w.via === chosen)?.before ?? [];
+  const only = band && items.length === 1;
   return (
     <aside
       className={cn(
         FLOATING,
-        "pointer-events-auto flex max-h-[min(100%,560px)] min-h-0 w-full shrink flex-col gap-3 overflow-auto p-4",
+        "pointer-events-auto flex min-h-0 w-full shrink flex-col gap-3 p-3",
+        !band && "max-h-[min(100%,560px)]",
       )}
+      style={band ? { height: `${String(BAND_HEIGHT[ways.length > 1 ? "ways" : "plain"])}px` } : undefined}
       aria-label="Install queue"
       data-install-panel=""
       data-toast-clear=""
     >
-      <header className="flex items-center justify-between gap-2">
+      <header className="flex shrink-0 items-center gap-2">
         <h2 className="font-heading text-section-title font-semibold">Install queue</h2>
+        <span className="mr-auto text-note text-muted-foreground tabular-nums">
+          {items.length > 1 ? `${String(items.length)} files` : null}
+        </span>
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={() => {
+            act().pick("content");
+          }}
+        >
+          <FileUpIcon /> Add files…
+        </Button>
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label="Close the install queue"
+          aria-label="Close"
           title="Close"
           onClick={() => {
             act().showContent(false);
@@ -186,9 +312,8 @@ export function InstallPanel() {
           <XIcon />
         </Button>
       </header>
-      <p className="text-note text-muted-foreground">Drop files on the phone or add them here.</p>
       {ways.length > 1 ? (
-        <div className="flex flex-col gap-1.5" data-send-by="">
+        <div className="flex shrink-0 flex-col gap-1.5" data-send-by="">
           <Label size="note" htmlFor={id}>
             Send by
           </Label>
@@ -209,56 +334,73 @@ export function InstallPanel() {
             ))}
           </NativeSelect>
           {/* the person's step before anything goes by it (turning infrared on) */}
-          {first.length > 0 ? (
+          {before.length > 0 ? (
             <span className="text-note text-warning" data-send-first="">
-              First, on the phone: {first.join("; ")}
+              First, on the phone: {before.join("; ")}
             </span>
           ) : null}
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            act().pick("content");
-          }}
-        >
-          <FileUpIcon /> Add files…
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={!items.some(ended)}
-          onClick={() => {
-            act().contentCommand({ op: "clear" });
-          }}
-        >
-          Clear finished
-        </Button>
-        {/* everything waiting or being sent: the queue stops */}
-        <Button
-          variant="ghost"
-          size="sm"
-          data-cancel-all=""
-          disabled={!items.some(cancellable)}
-          onClick={() => {
-            act().contentCommand({ op: "cancel_all" });
-          }}
-        >
-          Cancel all
-        </Button>
-      </div>
       {items.length === 0 ? (
-        <Empty variant="row">Nothing queued yet.</Empty>
+        content.reading === null ? (
+          <Empty variant="row">Drop files on the phone, or add them here.</Empty>
+        ) : (
+          <span className="flex items-center gap-2 text-body" role="status" data-reading="">
+            <Spinner size="body" className="shrink-0" />
+            <span className="min-w-0 truncate">Reading {content.reading}…</span>
+          </span>
+        )
       ) : (
-        <List asChild>
-          <ol>
-            {items.map((i) => (
-              <Item key={i.id} item={i} chosen={chosen} />
-            ))}
-          </ol>
-        </List>
+        <div
+          ref={list}
+          className="flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto"
+          data-install-list=""
+        >
+          <List asChild className={only ? "flex-1" : "shrink-0"}>
+            <ol>
+              {ordered.map((i) =>
+                band && i !== open ? (
+                  <Line
+                    key={i.id}
+                    item={i}
+                    onOpen={() => {
+                      setPicked({ item: i.id, turn });
+                    }}
+                  />
+                ) : (
+                  <Item key={i.id} item={i} chosen={chosen} place={!band ? "whole" : only ? "only" : "first"} />
+                ),
+              )}
+            </ol>
+          </List>
+          {/* one file has its own buttons: these are for several */}
+          {items.length > 1 ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!items.some(ended)}
+                onClick={() => {
+                  act().contentCommand({ op: "clear" });
+                }}
+              >
+                Clear finished
+              </Button>
+              {/* everything waiting or being sent: the queue stops */}
+              <Button
+                variant="ghost"
+                size="sm"
+                data-cancel-all=""
+                disabled={!items.some(cancellable)}
+                onClick={() => {
+                  act().contentCommand({ op: "cancel_all" });
+                }}
+              >
+                Cancel all
+              </Button>
+            </div>
+          ) : null}
+        </div>
       )}
     </aside>
   );

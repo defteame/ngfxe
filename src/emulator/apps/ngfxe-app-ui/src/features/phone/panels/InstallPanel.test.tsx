@@ -4,7 +4,7 @@
 // item whose kind the way does not take said so on its card. Cancel: an item waiting or being sent, or all of them, and
 // what the phone keeps of a cancelled one said.
 
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ContentView, ItemView, SendWay } from "@ngfxe/core";
@@ -32,7 +32,7 @@ const CARD: ItemView = {
 };
 
 /** The panel open over the demo phone running, its face offering `ways`, the queue `view`. */
-async function panel(ways: SendWay[], view: ContentView | null = null) {
+async function panel(ways: SendWay[], view: ContentView | null = null, band = false) {
   const h = await started({ tickMs: 20, still: true });
   await h.store.getState().powerOn("dies/ab12-0100/r3/final.nor");
   await running(h);
@@ -41,9 +41,9 @@ async function panel(ways: SendWay[], view: ContentView | null = null) {
   act(() => {
     const p = h.store.getState().phone;
     if (p) h.store.setState({ phone: { ...p, face: { ...p.face, send_ways: ways } } });
-    h.store.setState({ content: { available: true, view, open: true } });
+    h.store.setState({ content: { ...h.store.getState().content, available: true, view, open: true } });
   });
-  renderIn(h, <InstallPanel />);
+  renderIn(h, <InstallPanel band={band} />);
   return { h, queue };
 }
 
@@ -137,7 +137,7 @@ describe("Cancel", () => {
       card(TONE.title)
         .getAllByRole("button")
         .map((b) => b.textContent.trim()),
-    ).toEqual(["Install again", "Remove"]);
+    ).toEqual(["Clear", "Send again"]);
     fireEvent.click(card(SONG.title).getByRole("button", { name: "Cancel" }));
     expect(queue).toHaveBeenLastCalledWith({ op: "cancel", item: 1 });
     fireEvent.click(screen.getByRole("button", { name: "Cancel all" }));
@@ -160,8 +160,120 @@ describe("Cancel", () => {
       card(PICTURE.title)
         .getAllByRole("button")
         .map((b) => b.textContent.trim()),
-    ).toEqual(["Install again", "Remove"]);
+    ).toEqual(["Clear", "Send again"]);
     expect(screen.getByRole("button", { name: "Cancel all" })).toBeDisabled();
     expect(stageWords({ ...SONG, stage: { stage: "cancelled", words: "" } })).toBe("Cancelled");
+  });
+});
+
+describe("a file on its way", () => {
+  const APP: ItemView = {
+    ...CARD,
+    files: ["Bomber.sis"],
+    title: "Bomber 2",
+    kind: "a Symbian app",
+    bytes: 148_230,
+    routes: [{ via: "cable", words: "", before: [], after: [] }],
+  };
+  const ONE: SendWay[] = [{ via: "cable", before: [] }];
+
+  it("sets the person's step on the phone apart, with Cancel alone, and no way to choose", async () => {
+    const step = "Answer its questions to install it.";
+    await panel(ONE, {
+      phone: "Demo Phone",
+      items: [{ ...APP, stage: { stage: "waiting_phone", words: "", ask: { what: "install" } } }],
+    });
+    const box = screen.getByText(step).closest("[data-phone-step]");
+    expect(box).toHaveTextContent("On the phone");
+    expect(screen.queryByLabelText("Send by")).toBeNull();
+    expect(screen.getByText(/^Bomber\.sis · a Symbian app/)).toBeInTheDocument();
+    // one file: its own Cancel, and nothing for several
+    expect(screen.getAllByRole("button").map((b) => b.textContent.trim())).toEqual(["Add files…", "", "Cancel"]);
+  });
+
+  it("asks about a taken name, and gives the answer", async () => {
+    const taken: ContentView = {
+      phone: "Demo Phone",
+      items: [{ ...APP, stage: { stage: "name_taken", name: "Bomber.sis" } }],
+    };
+    for (const [name, replace] of [
+      ["Replace", true],
+      ["Keep both", false],
+    ] as const) {
+      const { queue } = await panel(ONE, taken);
+      expect(screen.getByRole("status")).toHaveTextContent("The phone already has a file named Bomber.sis");
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(queue).toHaveBeenLastCalledWith({ op: "name", item: 1, replace });
+      cleanup();
+    }
+  });
+});
+
+describe("on a phone's window", () => {
+  const ONE: SendWay[] = [{ via: "cable", before: [] }];
+  const file = (id: number, name: string, stage: ItemView["stage"]): ItemView => ({
+    ...CARD,
+    id,
+    files: [name],
+    title: name,
+    stage,
+  });
+  const INBOX: ItemView["stage"] = { stage: "sent", ask: { what: "inbox" }, late: false };
+  const rows = () => [...screen.getByRole("list").children].map((li) => li.getAttribute("data-item"));
+  /** The open file's number: its row has a state's box, the others are a button each. */
+  const open = () => [...document.querySelectorAll("li[data-says]")].map((li) => li.getAttribute("data-item"));
+
+  it("is as tall for every state of a file, for four files and for none, so the phone keeps its size", async () => {
+    const heights = new Set<string>();
+    const stages: ItemView["stage"][] = [
+      { stage: "checked" },
+      { stage: "sending", done: 1, total: 2 },
+      { stage: "name_taken", name: "a.jar" },
+      INBOX,
+      { stage: "refused", by: "phone", why: "no_room", words: "", left: true },
+    ];
+    const queues = [
+      ...stages.map((stage) => [file(1, "a.jar", stage)]),
+      stages.map((s, k) => file(k, `${k}.jar`, s)),
+      [],
+    ];
+    for (const items of queues) {
+      await panel(ONE, { phone: "Demo Phone", items }, true);
+      const card = screen.getByRole("complementary");
+      heights.add(card.style.height);
+      cleanup();
+    }
+    expect([...heights]).toEqual(["312px"]);
+  });
+
+  it("opens the file that waits for the person, first, and the others by a press on their line", async () => {
+    const view: ContentView = {
+      phone: "Demo Phone",
+      items: [
+        file(1, "a.gif", { stage: "installed", words: "Gallery" }),
+        file(2, "b.gif", { stage: "sending", done: 1, total: 4 }),
+        file(3, "c.jar", INBOX),
+        file(4, "d.gif", { stage: "checked" }),
+      ],
+    };
+    const { h } = await panel(ONE, view, true);
+    expect(rows()).toEqual(["3", "1", "2", "4"]);
+    expect(open()).toEqual(["3"]);
+    expect(screen.getByText("4 files")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { expanded: false }).map((b) => b.textContent)).toEqual([
+      "a.gifSaved",
+      "b.gifSending 25 %",
+      "d.gifWaiting",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: /^a\.gif/ }));
+    expect(open()).toEqual(["1"]);
+    // the next one's turn: it opens by itself
+    act(() => {
+      const items = view.items.map((i) =>
+        i.id === 3 ? { ...i, stage: { stage: "installed", words: "" } as const } : i,
+      );
+      h.store.setState({ content: { ...h.store.getState().content, view: { ...view, items } } });
+    });
+    expect(open()).toEqual(["2"]);
   });
 });

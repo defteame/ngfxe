@@ -755,6 +755,33 @@ const PHONE_DIALOGS = [
   ["Stop the phone", "dialog-stop"],
 ];
 
+/** The states of the demo's file on its way to the phone (`src/core/mockSend.ts`), in the order a person meets them. */
+const SEND_STATES = [
+  "waiting",
+  "connecting",
+  "step",
+  "accept",
+  "code",
+  "name",
+  "sending",
+  "saving",
+  "install",
+  "inbox",
+  "list",
+  "installed",
+  "sent",
+  "phone_off",
+  "no_answer",
+  "no_room",
+  "not_taken",
+  "installer_open",
+  "declined",
+  "stopped",
+  "cancelling",
+  "cancelled",
+  "several",
+];
+
 /** Send by in the install queue's head set to `via` (`""`: each file's own way), as a person's choice changes it. */
 async function sendBy(d, via) {
   await d.ctx.page.eval(`(() => {
@@ -2380,6 +2407,19 @@ const SCREENS = {
       await d.shot("phone-install-queue-other-way");
       await d.escape();
     });
+  },
+
+  // a program on its way to a phone that takes files while it runs, in each state it can stand in (`queue=<state>`,
+  // `src/core/mockSend.ts`), and a queue of four
+  async "phone-send"(d) {
+    for (const at of SEND_STATES) {
+      await d.go({ queue: at });
+      await startDemo(d);
+      await d.state(`phone-send-${at.replace("_", "-")}`, async () => {
+        await d.wait("[data-install-panel] [data-says]", 5000);
+        await d.shot(`phone-send-${at.replace("_", "-")}`);
+      });
+    }
   },
 
   // Try it with a phone no table names: its failure page

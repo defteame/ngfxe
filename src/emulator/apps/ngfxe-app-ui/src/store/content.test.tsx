@@ -4,7 +4,7 @@
 
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../app/App";
 import { ngMock, renderIn, started, until } from "../test/harness";
@@ -83,8 +83,41 @@ describe("the install queue", () => {
     await userEvent.click(within(panel).getByRole("button", { name: /Install again/ }));
     await until(() => h.store.getState().content.view?.items[0]?.stage.stage !== "installed");
     await until(() => h.store.getState().content.view?.items[0]?.stage.stage === "installed");
-    await userEvent.click(within(panel).getByRole("button", { name: "Close the install queue" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Close" }));
     expect(h.store.getState().content.open).toBe(false);
+  });
+
+  it("says that the files are read until the queue has them, and over the phone's content that they go", async () => {
+    const h = await started(undefined, ngMock());
+    await h.store.getState().powerOn();
+    renderIn(h, <App />);
+    // a core that takes its time: its virtual PC loads first
+    const install = vi.spyOn(h.core, "install").mockImplementation(() => undefined);
+    act(() => {
+      h.store.getState().installFiles([jar()]);
+    });
+    const panel = await screen.findByRole("complementary", { name: "Install queue" });
+    expect(within(panel).getByRole("status")).toHaveTextContent("Reading Game.jar…");
+    expect(h.store.getState().notice).toBeNull();
+    act(() => {
+      h.store.getState().installFiles([jar(), jar()]);
+    });
+    expect(within(panel).getByRole("status")).toHaveTextContent("Reading 2 files…");
+    install.mockRestore();
+    act(() => {
+      h.store.setState({ filesOpen: "" });
+      h.store.getState().installFiles([jar()]);
+    });
+    await until(() => h.store.getState().content.view !== null);
+    expect(h.store.getState().notice).toMatchObject({ text: "Sending Game.jar to the phone…", error: false });
+  });
+
+  it("reads no more once the core said why it can't take the files", async () => {
+    const h = await started({ queue: true });
+    await h.store.getState().powerOn();
+    h.store.getState().installFiles([jar()]);
+    expect(h.store.getState().content).toMatchObject({ open: true, reading: null });
+    expect(h.store.getState().notice?.error).toBe(true);
   });
 
   it("offers no install where the core has none (the demo)", async () => {
