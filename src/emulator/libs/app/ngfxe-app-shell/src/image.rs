@@ -33,6 +33,7 @@ use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::library::ImageRefusal;
 use ngfxe_catalogue::held::{HeldBack, held_back};
 use ngfxe_emu_proto::factory::{self, rev_number};
+use ngfxe_emu_proto::options::PdchCoding;
 
 /// The largest file the machine stages (the laying's, [`ngfxe_fw_write::lay::STAGE_MAX`]).
 pub const STAGE_MAX: u64 = ngfxe_fw_write::lay::STAGE_MAX as u64;
@@ -308,6 +309,7 @@ fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &s
     if let Some(p) = facts.panels.first() {
         fitted.push_str(&format!(", panel {p}"));
     }
+    let own = network_of_board(facts.board_id);
     MachineInfo {
         board_id: facts.board_id.to_owned(),
         board_title: facts.board_title.to_owned(),
@@ -322,7 +324,10 @@ fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &s
             cover: facts.cover,
             cover_shell: facts.cover_shell,
             pop_port: facts.pop_port,
-            services: network_of_board(facts.board_id).is_some_and(|n| n.services),
+            services: own.is_some_and(|n| n.services),
+            packet_coding: own
+                .and_then(|n| PdchCoding::from_number(i64::from(n.coding)))
+                .unwrap_or_default(),
         },
         face,
     }
@@ -671,6 +676,8 @@ mod tests {
             let phone = ngfxe_catalogue::CATALOGUE.product_of(b.id).unwrap().designator;
             let own = network_of(phone);
             assert_eq!(traits.services, own.is_some_and(|n| n.services), "{}", b.id);
+            let coding = own.map_or(PdchCoding::default().number(), |n| n.coding);
+            assert_eq!(traits.packet_coding.number(), coding, "{}", b.id);
             named.extend(own.map(|_| phone));
         }
         for n in ngfxe_catalogue::network::NETWORKS {

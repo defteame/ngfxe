@@ -6,10 +6,10 @@ use ngfxe_catalogue::network::{NETWORKS, network_of};
 use ngfxe_desc::FamilyStatus;
 
 /// The table has a line for every phone of the families being brought up, in the catalogue's order, and each has the
-/// network's services. A phone of a released family has none: its kept states and recorded runs were made with the
-/// network's defaults.
+/// network's services and its packet data in CS-4. A phone of a released family has none: its kept states and recorded
+/// runs were made with the network's defaults.
 #[test]
-fn the_phones_in_bring_up_have_the_network_s_services() {
+fn the_phones_in_bring_up_have_more_than_the_defaults() {
     let families = [&ngfxe_products_tiku::FAMILY, &ngfxe_products_wd2::FAMILY];
     assert!(families.iter().all(|f| f.status == FamilyStatus::Bringup));
     let phones: Vec<&str> = families
@@ -19,7 +19,8 @@ fn the_phones_in_bring_up_have_the_network_s_services() {
     let listed: Vec<&str> = NETWORKS.iter().map(|n| n.product).collect();
     assert_eq!(listed, phones);
     for p in phones {
-        assert!(network_of(p).is_some_and(|n| n.services), "{p}");
+        let n = network_of(p).expect("a line");
+        assert_eq!((n.services, n.coding), (true, 4), "{p}");
     }
     for p in ngfxe_products_upp::FAMILY.products {
         assert_eq!(network_of(p.designator), None, "{}", p.designator);

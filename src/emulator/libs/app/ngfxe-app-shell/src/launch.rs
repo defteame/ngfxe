@@ -292,6 +292,7 @@ pub(crate) mod tests {
     use std::path::PathBuf;
 
     use ngfxe_app_model::options::{BoardTraits, CameraChoice};
+    use ngfxe_emu_proto::options::PdchCoding;
 
     use super::*;
     use crate::image::MachineInfo;
@@ -310,6 +311,7 @@ pub(crate) mod tests {
                     pop_port: true,
                     cover_shell: "fun-shell",
                     services: true,
+                    packet_coding: PdchCoding::Cs4,
                 },
                 ..MachineInfo::default()
             }),

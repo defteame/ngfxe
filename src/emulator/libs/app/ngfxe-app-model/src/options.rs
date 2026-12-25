@@ -24,7 +24,7 @@
 
 use std::collections::BTreeMap;
 
-use ngfxe_emu_proto::options::{FarSpeech, NetTime, SessionOptions, SpeechCodec};
+use ngfxe_emu_proto::options::{FarSpeech, NetTime, PdchCoding, SessionOptions, SpeechCodec};
 use serde::{Deserialize, Serialize};
 
 /// The largest scale of the screen ([`PhoneOptions::scale`]) and of a screenshot, in screen pixels per phone pixel; the
@@ -454,6 +454,8 @@ pub struct BoardTraits {
     /// The operator network answers the phone's services: call divert, call waiting with a second call, call barring,
     /// service codes and delivery reports (`--net services=on`).
     pub services: bool,
+    /// The coding scheme the operator network gives the phone's packet data (`--net cs=`).
+    pub packet_coding: PdchCoding,
 }
 
 impl PhoneOptions {
@@ -572,6 +574,7 @@ impl PhoneOptions {
         if self.network {
             o.net.cell.gprs = true;
             o.net.cell.services = board.services;
+            o.net.cell.air.cs = board.packet_coding;
             o.net.cell.internet = if self.internet_host {
                 ngfxe_emu_proto::options::Internet::Host
             } else {
@@ -983,6 +986,28 @@ mod tests {
         assert!(services(true, true));
         assert!(!services(true, false));
         assert!(!services(false, true));
+    }
+
+    /// The packet data goes in the scheme the phone's traits name (`--net cs=4`), in the session's default without one,
+    /// and in no scheme of its own with the network off.
+    #[test]
+    fn packet_data_goes_in_the_phone_s_coding_scheme() {
+        let cs = |network: bool, board: BoardTraits| {
+            let mut o = SessionOptions::default();
+            PhoneOptions {
+                network,
+                ..PhoneOptions::default()
+            }
+            .apply(&mut o, board);
+            o.net.cell.air.cs
+        };
+        let fast = BoardTraits {
+            packet_coding: PdchCoding::Cs4,
+            ..BoardTraits::default()
+        };
+        assert_eq!(cs(true, fast), PdchCoding::Cs4);
+        assert_eq!(cs(true, BoardTraits::default()), PdchCoding::default());
+        assert_eq!(cs(false, fast), PdchCoding::default());
     }
 
     /// The gateway's content setting is `--net content=served` with the operator network (with or without the internet
@@ -1458,6 +1483,7 @@ mod tests {
                 pop_port: true,
                 cover_shell: "fun-shell",
                 services: true,
+                packet_coding: PdchCoding::Cs4,
             },
         );
         assert_eq!(o.machine.dsp, ngfxe_emu_proto::options::DspChoice::Hle);
@@ -1495,6 +1521,7 @@ mod tests {
             pop_port: true,
             cover_shell: "fun-shell",
             services: true,
+            packet_coding: PdchCoding::Cs4,
         };
         assert_eq!(o.fitted(whole), (o.clone(), Vec::new()), "a board with the parts");
         // a board with none of them: each left out and reported; the rest unchanged

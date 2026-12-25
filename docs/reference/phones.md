@@ -41,8 +41,9 @@ On this page:
 
 None of these phones has Bluetooth or a memory card. (The 6230, still being brought up, has a card slot that works: [memory card](../guide/phone-content.md#the-memory-card).)
 
-GPRS gets one packet-data timeslot, in coding scheme CS-1 ([Data](known-limitations.md#by-feature)). With the DSP's own
-code, the command line can name CS-2 to CS-4 (`--net cs=`).
+GPRS gets one packet-data timeslot ([Data](known-limitations.md#by-feature)). The two apps give the 6230, the 7610 and
+the 6600 coding scheme CS-4, more than twice as fast as CS-1, which every other phone gets. The command line uses CS-1
+unless it names another scheme (`--net cs=`, with the DSP's own code).
 
 What differs between the web app and the desktop app is the same on every phone. It is in the known limitations,
 under [the web app and the desktop app](known-limitations.md#the-web-app-and-the-desktop-app).

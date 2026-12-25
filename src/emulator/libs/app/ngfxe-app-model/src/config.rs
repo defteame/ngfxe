@@ -291,7 +291,7 @@ pub fn item(id: &str) -> Option<&'static Item> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use ngfxe_emu_proto::options::SessionOptions;
+    use ngfxe_emu_proto::options::{PdchCoding, SessionOptions};
 
     use super::*;
     use crate::options::{
@@ -382,6 +382,7 @@ mod tests {
                 pop_port: true,
                 cover_shell: "fun-shell",
                 services: true,
+                packet_coding: PdchCoding::Cs4,
             },
         );
         s
