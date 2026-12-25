@@ -1614,6 +1614,84 @@ fn a_duplicates_snapshots_start_whichever_session_they_were_taken_in() {
     p.core.stop();
 }
 
+/// A snapshot another version of ngfxe took, whose machine is not the one here: the start says so, by the state the apps
+/// offer a phone from, and changes nothing of the phone. The phone made from it has the memory in the snapshot, not the
+/// first one's of today, keeps it and starts; it has no snapshots of its own. No firmware: the phone is the synthetic
+/// one.
+#[test]
+fn another_versions_snapshot_gives_a_new_phone_its_memory() {
+    let scratch = TempDir::new("desktop-core-old-snapshot").expect("a scratch directory");
+    let d = scratch.path();
+    let image = d.join("mine.nor");
+    std::fs::write(&image, ngfxe_tests::premade::running_die(1)).unwrap();
+    let mut p = start_with(d, Some(&image), None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = identified(&mut p);
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+    p.send(json!({ "type": "make_phone", "image": lib["images"][0]["key"], "name": "Original", "options": options, "dsp": "hle" }));
+    let (key, _) = made(&mut p);
+    let folder = |key: &str| d.join("data").join("phones").join(key.trim_start_matches("phone:"));
+    let nor = |key: &str| std::fs::read(folder(key).join("media").join("upp.nor")).unwrap();
+    power_on(&mut p, &key, &options, json!("kept"), "hle");
+    let snap = saved_snapshot(&mut p, "That day");
+    close(&mut p);
+    let that_day = nor(&key);
+    // the phone's memory goes on from there
+    written_to(&folder(&key), 1);
+    let today = files_of(&folder(&key).join("media"));
+    assert!(nor(&key) != that_day, "another memory by now");
+    // the snapshot as another version's: its board described otherwise (the header's first identity)
+    let file = folder(&key)
+        .join("snapshots")
+        .join(Path::new(&snap).file_name().unwrap());
+    let mut bytes = std::fs::read(&file).unwrap();
+    bytes[8] ^= 1;
+    std::fs::write(&file, bytes).unwrap();
+
+    p.send(json!({ "type": "open", "key": key, "options": options, "from": { "snapshot": snap }, "dsp": "hle" }));
+    let e = p.until("the state of a start that is not one", T, |e| {
+        e["type"] == "state" && e["state"].is_object()
+    });
+    let old = &e["state"]["old_snapshot"];
+    assert_eq!(
+        (&old["key"], &old["file"], &old["later"], &old["without_card"]),
+        (&json!(key), &json!(snap), &json!(false), &json!(false)),
+        "{e}"
+    );
+    let lines = old["lines"].as_array().unwrap();
+    assert!(
+        lines.last().unwrap().as_str().unwrap().contains("a different machine"),
+        "{e}"
+    );
+    assert_eq!(files_of(&folder(&key).join("media")), today, "the phone as it was");
+
+    p.send(json!({ "type": "copy_phone", "key": key, "name": "", "snapshot": "phones/none.snap" }));
+    let e = p.until("no such snapshot", T, |e| e["type"] == "failed" || e["type"] == "made");
+    assert_eq!(e["type"], "failed", "{e}");
+
+    p.send(json!({ "type": "copy_phone", "key": key, "name": "", "snapshot": old["file"] }));
+    let (copy, lib) = made(&mut p);
+    let c = card(&lib, &copy).unwrap();
+    assert_eq!(
+        (&c["name"], &c["snapshots"]),
+        (&json!("Copy of Original"), &json!(0)),
+        "{c}"
+    );
+    assert!(nor(&copy) == that_day, "the memory in the snapshot");
+    power_on(&mut p, &copy, &options, json!("kept"), "hle");
+    close(&mut p);
+    assert_eq!(
+        files_of(&folder(&key).join("media")),
+        today,
+        "the first phone still as it was"
+    );
+    power_on(&mut p, &key, &options, json!("kept"), "hle");
+    close(&mut p);
+    p.core.stop();
+}
+
 /// A phone made from a person's own firmware file, which a session lays on its board's memory: a snapshot of its first
 /// session starts and exports after later ones too. It names the die as it was laid, which the file's own bytes are
 /// not. No firmware: the file is the synthetic phone's.

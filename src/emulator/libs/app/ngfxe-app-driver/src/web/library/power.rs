@@ -30,7 +30,7 @@ use crate::web::host::{Kept, plain};
 use crate::web::owner;
 use crate::web::{Shared, answer, display_blank, failed, kick_keeper, notice, schedule};
 use ngfxe_app_model::store::layout::PhoneDir;
-use ngfxe_app_shell::cards::RowKey;
+use ngfxe_app_shell::cards::{RowKey, phone_key};
 use ngfxe_app_shell::journal::{Journal, Recovered};
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::launch as plan;
@@ -465,6 +465,11 @@ const GONE: &str = "That flash image is no longer in this browser's storage";
 
 /// The page is told the phone did not open (its lock let go, where no phone holds it).
 fn refuse(w: &Shared, lines: Vec<String>) {
+    not_opened(w, PhoneState::Refused(lines));
+}
+
+/// [`refuse`] with the state that says why.
+fn not_opened(w: &Shared, state: PhoneState) {
     {
         let mut wb = w.borrow_mut();
         if wb.phone.is_none()
@@ -473,12 +478,7 @@ fn refuse(w: &Shared, lines: Vec<String>) {
             o.release();
         }
     }
-    answer(
-        w,
-        Event::State {
-            state: PhoneState::Refused(lines),
-        },
-    );
+    answer(w, Event::State { state });
 }
 
 /// Starts a row's phone: the plan both hosts make (`ngfxe_app_shell::launch`: the session's options, the snapshot a
@@ -1018,7 +1018,7 @@ pub(in crate::web) async fn power_on(
                 });
             }
         }
-        Err(lines) => {
+        Err(e) => {
             {
                 let mut wb = w.borrow_mut();
                 wb.opening = None;
@@ -1028,7 +1028,14 @@ pub(in crate::web) async fn power_on(
                 super::media::card_back(&store, &dir, &card).await;
             }
             kick_keeper(w);
-            refuse(w, lines);
+            // another version's snapshot: the memory in it is offered as a phone of its own
+            let file = snap.filter(|_| e.taken_by.is_some()).unwrap_or_default();
+            let memory = match e.taken_by {
+                Some(_) => Box::pin(super::memory_in(&store, &dir, &file, &img_path)).await.ok(),
+                None => None,
+            };
+            let key = phone_key(dir.slug());
+            not_opened(w, crate::snapshot_memory::refused(e, &key, &file, memory));
         }
     }
 }

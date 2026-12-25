@@ -40,6 +40,9 @@ mod picked;
 pub mod probe;
 #[cfg(any(target_arch = "wasm32", feature = "native", test))]
 mod refusals;
+// a phone made from an old snapshot's memory: both hosts' rule, built natively for its tests too
+#[cfg(any(target_arch = "wasm32", feature = "native", test))]
+mod snapshot_memory;
 pub mod switches;
 mod xlat;
 

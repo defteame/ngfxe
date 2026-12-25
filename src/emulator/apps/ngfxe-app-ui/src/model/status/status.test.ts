@@ -145,6 +145,14 @@ describe("a failed session", () => {
   it("has a title and its words", () => {
     expect(failureText("running")).toBeUndefined();
     expect(failureText({ refused: ["a", "b"] })).toEqual({ title: "The phone did not start", why: "a\nb" });
+    const old = { key: "phone:a", file: "a.snap", later: false, without_card: false, lines: ["inner words"] };
+    expect(failureText({ old_snapshot: old })).toEqual({
+      title: "This snapshot can't be continued",
+      why: "It was made with an older version of ngfxe. You can make a new phone from it: its memory is as it was that day.",
+    });
+    expect(failureText({ old_snapshot: { ...old, later: true, without_card: true } })?.why).toBe(
+      "It was made with a newer version of ngfxe. You can make a new phone from it: its memory is as it was that day. The memory card isn't in the snapshot, so the new phone has none.",
+    );
     expect(failureText({ panicked: "x" })?.title).toBe("The emulator failed");
     expect(failureText({ broken: "y" })?.title).toBe("The phone stopped working");
     expect(failureText({ ended: "z" })?.title).toBe("Run ended");

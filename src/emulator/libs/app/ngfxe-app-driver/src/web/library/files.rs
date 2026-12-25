@@ -12,7 +12,7 @@ use wasm_bindgen::JsValue;
 
 use super::config::save_recent;
 use super::kept_images;
-use super::power::snapshot_start;
+use super::power::{read_kept, snapshot_start};
 use super::scan::{refresh, row};
 use super::{
     FILE_MS, NO_STORE, STAGE_MS, keeper_caught_up, not_answered, now_unix, storage_silent, store_of, wait_for_keeper,
@@ -929,6 +929,27 @@ async fn image_in(w: &Shared, store: &Store, key: &str, file: &str) -> Result<Ve
         .await
         .ok_or_else(|| NO_START_DIE.to_owned())?;
     snapshot::media(&bytes, &laid)
+}
+
+/// The memory in the snapshot `file` of the phone folder `dir`, whose flash image is `image`: read over the start die it
+/// names, with the memory card kept beside that die (`crate::snapshot_memory`).
+///
+/// # Errors
+/// In words: the snapshot or its start die does not read.
+pub(in crate::web) async fn memory_in(
+    store: &Store,
+    dir: &PhoneDir,
+    file: &str,
+    image: &str,
+) -> Result<crate::snapshot_memory::Memory, String> {
+    use ngfxe_emu_session::open::media::{MMC, beside};
+    let snap = store.read(file).await?.ok_or_else(|| format!("{file} is gone"))?;
+    let (start, laid) = snapshot_start(store, dir, file, image)
+        .await
+        .ok_or_else(|| NO_START_DIE.to_owned())?;
+    let card = read_kept(store, &beside(&start, MMC)).await.ok().flatten();
+    let has_card = store.exists(&super::media::own_card(dir)).await;
+    crate::snapshot_memory::memory(&snap, &laid, card.as_deref(), has_card)
 }
 
 /// A stored file's SHA-256 and size (the running phone's kept die read through its open handle: `store`'s owners).

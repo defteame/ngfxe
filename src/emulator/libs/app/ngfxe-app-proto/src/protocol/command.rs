@@ -1086,11 +1086,18 @@ pub enum Command {
     },
     /// Duplicates a phone: its memory, clock, options and snapshots copied into a new folder under a new name (not its
     /// logs, replays or screenshots). [`Event::Made`] answers with the copy's key.
+    ///
+    /// With one of the phone's snapshots, the copy has the memory in that snapshot in place of the phone's own (its
+    /// flash and, where the snapshot has it, its memory card), its options, clock and SIM card, and no snapshots: what a
+    /// snapshot another version of ngfxe took still gives. The copy keeps its memory, whatever the phone's options say.
     CopyPhone {
         /// The phone's key.
         key: String,
         /// The copy's name.
         name: String,
+        /// The snapshot's file ([`crate::library::SnapshotInfo::file`]); none: the phone's own memory.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        snapshot: Option<String>,
     },
     /// A phone's snapshots listed ([`Event::Snapshots`]); an empty key, the running phone's.
     Snapshots {

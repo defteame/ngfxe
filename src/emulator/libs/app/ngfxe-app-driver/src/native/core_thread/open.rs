@@ -13,7 +13,7 @@ use ngfxe_app_model::folder;
 use ngfxe_app_model::options::{KEEP_SOUNDS_DESKTOP, PhoneOptions, SimChoice, computer_time};
 use ngfxe_app_proto::library::RestartFrom;
 use ngfxe_app_proto::protocol::{DspMode, Event};
-use ngfxe_app_shell::cards::RowKey;
+use ngfxe_app_shell::cards::{self, RowKey};
 use ngfxe_app_shell::native::folders::{PhoneDir, write_atomic};
 use ngfxe_app_shell::native::library;
 use ngfxe_emu_proto::api::BlobKind;
@@ -425,11 +425,16 @@ impl Core {
                     self.cards_again(&dir);
                 }
             }
-            Err(lines) => {
+            Err(e) => {
                 self.running.store(false, std::sync::atomic::Ordering::Relaxed);
                 let _ = self.services.keeper.flush(KEEPER_WAIT);
                 card_back(&dir, &card);
-                self.refuse(lines);
+                // another version's snapshot: the memory in it is offered as a phone of its own
+                let file = snap.as_deref().filter(|_| e.taken_by.is_some());
+                let memory = file.and_then(|s| phones::memory_in(&dir, s, &img.path).ok());
+                let file = file.map(slash).unwrap_or_default();
+                let key = cards::phone_key(&dir.slug());
+                self.not_opened(crate::snapshot_memory::refused(e, &key, &file, memory));
             }
         }
     }

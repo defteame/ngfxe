@@ -457,6 +457,9 @@ export interface PhonesSlice {
   openAsk(ask: PhoneAsk | null): void;
   renamePhone(key: string, name: string): void;
   duplicatePhone(key: string, name: string): Promise<void>;
+  /** The phone did not start from another version's snapshot (`old_snapshot`): a new phone made from the memory in it,
+   *  and started; what went wrong said, the failure view as it was. */
+  phoneFromSnapshot(): Promise<void>;
   /** Deletes a phone instance; said once the core answers (deleted, or why not). */
   deletePhone(key: string): Promise<void>;
   /** A stopped phone's configuration kept (its options, its DSP). */

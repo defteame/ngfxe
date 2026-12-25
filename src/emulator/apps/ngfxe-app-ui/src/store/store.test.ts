@@ -1140,6 +1140,30 @@ describe("where Stop leads: Home, whichever page the phone was started from", ()
     });
   }
 
+  it("an older version's snapshot: a new phone from its memory starts, the phone it is of as it was", async () => {
+    const h = await started({ tickMs: 20, fail: "older" });
+    const { list } = await h.core.snapshots("phone:everyday");
+    const file = list[0]?.file ?? "";
+    await h.store.getState().startPhone("phone:everyday", { snapshot: file });
+    const state = h.store.getState().phone?.state;
+    expect(state).toMatchObject({ old_snapshot: { key: "phone:everyday", file, later: false } });
+    // a copy the core refuses: said, the failure view as it was
+    vi.spyOn(h.core, "copyPhone").mockRejectedValueOnce(new Error("The browser's storage is full"));
+    await h.store.getState().phoneFromSnapshot();
+    expect(h.store.getState().message).toMatchObject({ text: "The browser's storage is full", error: true });
+    expect(h.store.getState().phone?.state).toEqual(state);
+    await h.store.getState().phoneFromSnapshot();
+    await running(h);
+    const s = h.store.getState();
+    const made = s.library?.phones.find((p) => p.key === s.phone?.key);
+    expect(made).toMatchObject({ name: "Copy of Everyday phone", snapshots: 0 });
+    expect(s.message).toEqual({ text: "Created Copy of Everyday phone", error: false });
+    expect(s.library?.phones.find((p) => p.key === "phone:everyday")).toMatchObject({ snapshots: list.length });
+    // no snapshot was refused here: nothing is made
+    await h.store.getState().phoneFromSnapshot();
+    expect(h.store.getState().library?.phones).toHaveLength(s.library?.phones.length ?? 0);
+  });
+
   it("a phone stopped while it opens, then refused: nothing is waited for", async () => {
     const h = await started({ tickMs: 20 });
     let refuse: (e: Error) => void = () => undefined;

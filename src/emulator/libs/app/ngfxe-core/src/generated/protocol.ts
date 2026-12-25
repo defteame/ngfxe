@@ -1157,7 +1157,11 @@ key: string,
 /**
  * The copy's name.
  */
-name: string, } | { "type": "snapshots",
+name: string,
+/**
+ * The snapshot's file ([`crate::library::SnapshotInfo::file`]); none: the phone's own memory.
+ */
+snapshot?: string | null, } | { "type": "snapshots",
 /**
  * The phone's key, or empty.
  */
@@ -4018,6 +4022,31 @@ code: string,
 group?: string | null, };
 
 /**
+ * A snapshot another version of ngfxe took ([`PhoneState::OldSnapshot`]).
+ */
+export type OldSnapshot = {
+/**
+ * The phone whose snapshot it is, by its key.
+ */
+key: string,
+/**
+ * The snapshot's file.
+ */
+file: string,
+/**
+ * A later version took it (`false`: an earlier one).
+ */
+later: boolean,
+/**
+ * A phone made from it has no memory card, though this one has or had one: the card is not in the snapshot.
+ */
+without_card: boolean,
+/**
+ * The lines the session printed, then its refusal, for a log and a report.
+ */
+lines: Array<string>, };
+
+/**
  * A file a build needs, as the package names it.
  */
 export type PackageFile = {
@@ -4774,7 +4803,7 @@ buzzer: BuzzerChoice, };
 /**
  * Where a phone's session stands.
  */
-export type PhoneState = "opening" | "running" | { "refused": Array<string> } | { "ended": string } | { "reset": {
+export type PhoneState = "opening" | "running" | { "refused": Array<string> } | { "old_snapshot": OldSnapshot } | { "ended": string } | { "reset": {
 /**
  * A PC had just told it something (a tool, or ngfxe's own PC).
  */

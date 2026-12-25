@@ -164,6 +164,13 @@ images, then the library. A snapshot whose image is nowhere is refused before an
 A duplicate takes, from the phone's replays, the starts its snapshots need and nothing else of them. A snapshot of a
 phone made from a firmware file, which a session lays on its board's memory, is matched with the file as it is laid.
 
+A snapshot another version of ngfxe took can't be continued where the machine was another one then
+([the behaviour number](machine.md#the-behaviour-number)). The start ends in the state `old_snapshot`, with nothing of
+the phone written, and both apps offer one action beside it: a new phone made from the memory in the snapshot
+(`copy_phone` with the snapshot's file, `ngfxe_app_driver::snapshot_memory`). The new phone takes the first one's
+options, clock and SIM card, the flash as the snapshot has it, and the memory card where the snapshot has it. It keeps
+its memory from then on, whatever the first one's options say. The phone the snapshot is of stays as it was.
+
 ### The web app
 
 `src/emulator/apps/ngfxe-app-ui` is [React](https://react.dev) and strict TypeScript, built with

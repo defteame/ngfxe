@@ -717,7 +717,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     editPhone: (key, change) => {
       ng.editPhone(key, change);
     },
-    copyPhone: (key, name) => ng.copyPhone(key, name),
+    copyPhone: (key, name, snapshot) => ng.copyPhone(key, name, snapshot),
     snapshots: (key) => ng.snapshots(key).then((e) => ({ key: e.key, list: e.list })),
     nameSnapshot: (key, file, name) => {
       ng.nameSnapshot(key, file, name);

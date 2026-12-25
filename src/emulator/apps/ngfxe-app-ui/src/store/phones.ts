@@ -41,6 +41,7 @@ import type { AppState, Flow, PhonesSlice } from "./state";
 import { where } from "../model/library/words";
 import { hasPowerKey } from "../model/skin/keys";
 import type { SummaryHost } from "../model/options/summary";
+import { oldSnapshot } from "../model/status/status";
 import { familyOfPhone, familyOfferedFor } from "../model/library/families";
 
 /** How long *Switch off and stop* waits for the phone to switch itself off, in the machine's time (the power key held
@@ -728,6 +729,26 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       try {
         const copy = await core.copyPhone(key, name);
         get().say(`Created ${cardOf(get(), copy)?.name ?? "the copy"}`);
+      } catch (e) {
+        get().say(errorText(e), true);
+      }
+    },
+
+    async phoneFromSnapshot() {
+      const at = get().phone;
+      const old = at === null ? undefined : oldSnapshot(at.state);
+      if (old === undefined) return;
+      try {
+        const made = await core.copyPhone(old.key, "", old.file);
+        // answered before the library is listed again: it starts by its card
+        if (cardOf(get(), made) === undefined) set({ library: await core.library() });
+        const name = cardOf(get(), made)?.name ?? "the phone";
+        // left while it was made (Back to Home): it is in the library, and nothing starts by itself
+        if (get().phone?.session === at?.session) {
+          get().stop(true);
+          await get().startPhone(made);
+        }
+        get().say(`Created ${name}`);
       } catch (e) {
         get().say(errorText(e), true);
       }

@@ -1704,6 +1704,17 @@ fn a_first_sessions_snapshot_of_a_firmware_file_starts_after_later_sessions() {
     );
 }
 
+/// A snapshot another version of ngfxe took (`opfs-update.ts`, `older`): the start says so and changes nothing of the
+/// phone, and the phone made from it has the memory in the snapshot and starts.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn another_versions_snapshot_gives_a_new_phone_its_memory() {
+    flash_image_updates(
+        "web_core::another_versions_snapshot_gives_a_new_phone_its_memory",
+        &["older"],
+    );
+}
+
 /// `opfs-update.ts`'s `cases` for `test`, each over two registries with an image each of one build.
 fn flash_image_updates(test: &str, cases: &[&'static str]) {
     let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {

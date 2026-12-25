@@ -8,6 +8,15 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_proto::payload::{ExitKind, Line, OpenStage};
 
+/// Which other version of ngfxe took a snapshot this one cannot go on from ([`OpenError::taken_by`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TakenBy {
+    /// One before this.
+    Earlier,
+    /// One after this.
+    Later,
+}
+
 /// Why `open` refused: the first check that fails, in [`OpenStage`] order, with the run's text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenError {
@@ -20,6 +29,9 @@ pub struct OpenError {
     /// What was printed before the refusal, in order (the build's header lines on stdout up to the refusal, a note on
     /// stderr); a frontend prints them, then the refusal.
     pub printed: Vec<Line>,
+    /// The snapshot to restore is another version of ngfxe's, and that is why it is refused; `None` for every other
+    /// refusal, one of a snapshot among them.
+    pub taken_by: Option<TakenBy>,
 }
 
 impl OpenError {
@@ -31,6 +43,7 @@ impl OpenError {
             exit,
             lines: alloc::vec![line.into()],
             printed: Vec::new(),
+            taken_by: None,
         }
     }
 }

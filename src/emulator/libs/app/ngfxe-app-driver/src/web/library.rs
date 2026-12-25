@@ -13,10 +13,10 @@ mod power;
 mod scan;
 
 pub(super) use self::config::check_keymap;
-pub(super) use self::files::{Kept, kept_state};
+pub(super) use self::files::{Kept, kept_state, memory_in};
 pub(super) use self::kept_images::{FromImage, sweep_after};
 pub(super) use self::power::{closed, load_snapshot, starts_duplicated, taken_over};
-pub(super) use self::scan::{identify, image_folders, image_key, phone_dir, refresh};
+pub(super) use self::scan::{identify, image_folders, image_key, phone_dir, refresh, row};
 
 use std::future::Future;
 use std::pin::Pin;
@@ -241,7 +241,9 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
             dsp,
         } => Box::pin(super::phones::make(w, &image, &name, options, dsp)).await,
         Command::EditPhone { key, name, dsp } => Box::pin(super::phones::edit(w, &key, name, dsp)).await,
-        Command::CopyPhone { key, name } => Box::pin(super::phones::copy(w, &key, &name)).await,
+        Command::CopyPhone { key, name, snapshot } => {
+            Box::pin(super::phones::copy(w, &key, &name, snapshot.as_deref())).await;
+        }
         Command::Snapshots { key } => Box::pin(super::phones::snapshots(w, &key)).await,
         Command::NameSnapshot { key, file, name } => Box::pin(super::phones::name(w, &key, &file, &name)).await,
         Command::RemoveSnapshot { key, file } => Box::pin(super::phones::remove_snapshot(w, &key, &file)).await,

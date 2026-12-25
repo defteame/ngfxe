@@ -165,6 +165,9 @@ pub enum PhoneState {
     Running,
     /// The session refused to open: the lines it printed, then its refusal.
     Refused(Vec<String>),
+    /// The snapshot the phone was to go on from is another version of ngfxe's: the phone did not start and is as it was,
+    /// and a phone of its own can be made from the memory in the snapshot (`copy_phone` with it).
+    OldSnapshot(OldSnapshot),
     /// The run is over (a model stopped it): why.
     Ended(String),
     /// The firmware reset the phone by itself: its memory is kept, and the page starts it again.
@@ -186,9 +189,29 @@ impl PhoneState {
     pub fn failed(&self) -> bool {
         matches!(
             self,
-            PhoneState::Refused(_) | PhoneState::Ended(_) | PhoneState::Broken(_) | PhoneState::Panicked(_)
+            PhoneState::Refused(_)
+                | PhoneState::OldSnapshot(_)
+                | PhoneState::Ended(_)
+                | PhoneState::Broken(_)
+                | PhoneState::Panicked(_)
         )
     }
+}
+
+/// A snapshot another version of ngfxe took ([`PhoneState::OldSnapshot`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct OldSnapshot {
+    /// The phone whose snapshot it is, by its key.
+    pub key: String,
+    /// The snapshot's file.
+    pub file: String,
+    /// A later version took it (`false`: an earlier one).
+    pub later: bool,
+    /// A phone made from it has no memory card, though this one has or had one: the card is not in the snapshot.
+    pub without_card: bool,
+    /// The lines the session printed, then its refusal, for a log and a report.
+    pub lines: Vec<String>,
 }
 
 /// A line for the window's foot.

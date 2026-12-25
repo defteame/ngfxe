@@ -353,7 +353,7 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
         keys.push(key.clone());
         m.panels.push((
             key.clone(),
-            panel(store, img, &dir, None, kept, &installed.packages).await,
+            Box::pin(panel(store, img, &dir, None, kept, &installed.packages)).await,
         ));
         if kept && let Some(b) = other_behaviour(store, &dir, crate::kept::behaviour_of(Some(img))).await {
             m.kept_behaviours.push((key.clone(), b));
@@ -365,7 +365,7 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
         keys.push(key.clone());
         m.panels.push((
             key.clone(),
-            panel(store, img, dir, stamp.as_ref(), true, &installed.packages).await,
+            Box::pin(panel(store, img, dir, stamp.as_ref(), true, &installed.packages)).await,
         ));
         if let Some(b) = other_behaviour(store, dir, crate::kept::behaviour_of(Some(img))).await {
             m.kept_behaviours.push((key.clone(), b));
@@ -521,7 +521,7 @@ pub(super) async fn dir_of(w: &Shared, store: &Store, key: &str) -> Option<Phone
 }
 
 /// The image and folder of a row.
-pub(super) async fn row(w: &Shared, store: &Store, key: &str) -> Option<(PhoneImage, PhoneDir)> {
+pub(in crate::web) async fn row(w: &Shared, store: &Store, key: &str) -> Option<(PhoneImage, PhoneDir)> {
     if let RowKey::Phone(slug) = RowKey::parse(key) {
         let d = PhoneDir::of(slug);
         // a phone made from an image runs from its image, its memory kept over it as the options say; a phone whose die

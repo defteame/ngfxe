@@ -25,7 +25,7 @@ use super::files_helper::Way;
 use super::keeper::{Keeper, Work};
 use super::{Outlet, blob_message, frame_message};
 use crate::display::{Drawing, Screen};
-use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, Launch, PageEvent, PcOut, Persist, Phone};
+use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, Launch, NotOpened, PageEvent, PcOut, Persist, Phone};
 
 /// The display as the page's canvas shows it: the LCD's picture, a colour display's at 1 ×, which the page's transport
 /// draws at the canvas's scale, a monochrome one's drawn whole here ([`Screen::enlarged_after`]); and the canvas size
@@ -139,7 +139,7 @@ impl Services {
     ///
     /// # Errors
     /// Why the session would not open (the driver's lines).
-    pub(super) fn open(&mut self, launch: Launch) -> Result<Phone<TcpEndpoint>, Vec<String>> {
+    pub(super) fn open(&mut self, launch: Launch) -> Result<Phone<TcpEndpoint>, NotOpened> {
         self.opening = true;
         let opened = Phone::open(launch, self);
         self.opening = false;

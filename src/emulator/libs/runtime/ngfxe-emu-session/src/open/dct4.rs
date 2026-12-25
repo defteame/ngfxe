@@ -86,6 +86,7 @@ pub(super) fn laying(r: Refused) -> OpenError {
         exit,
         lines: alloc::vec![format!("{}", r.refusal)],
         printed: r.printed.into_iter().map(Line::out).collect(),
+        taken_by: None,
     }
 }
 

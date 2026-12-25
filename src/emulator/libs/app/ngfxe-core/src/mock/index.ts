@@ -331,7 +331,7 @@ export class MockCore implements NgfxeCore {
     this.publishModel();
   }
 
-  async copyPhone(key: string, name: string): Promise<string> {
+  async copyPhone(key: string, name: string, snapshot?: string): Promise<string> {
     await this.readyP;
     const p = this.phones.get(key);
     if (!p) {
@@ -343,7 +343,7 @@ export class MockCore implements NgfxeCore {
     this.phones.set(copy, {
       ...p,
       name: name.trim() || `Copy of ${p.name}`,
-      snapshots: [...p.snapshots],
+      snapshots: snapshot === undefined ? [...p.snapshots] : [],
       started: 0,
     });
     this.publishModel();

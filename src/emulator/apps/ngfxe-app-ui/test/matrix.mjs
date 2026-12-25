@@ -2429,6 +2429,25 @@ const SCREENS = {
     });
   },
 
+  // A snapshot another version of ngfxe took (`fail=older`), started from Home: why it can't be continued, and the new
+  // phone on offer. A demo core without it starts the phone: absent.
+  async "phone-old-snapshot"(d) {
+    await d.go({ fail: "older" });
+    await d.wait('button[data-product="AB-12"]');
+    await d.press('button[aria-label="Actions for Everyday phone"]');
+    await d.press('[role="menuitem"]', "Snapshots");
+    await d.wait("[data-snapshot]", 5000);
+    await d.press('button[aria-label^="Start from "]');
+    await d.state("phone-old-snapshot", async () => {
+      await until(() => d.has('[role="dialog"] [role="alert"], [data-phone-keys]'), 20000, "the start's end");
+      // the phone's page stands behind the dialog, its keys with it
+      await sleep(500);
+      if (!(await d.has('[role="dialog"] [role="alert"]')))
+        d.absent("no older snapshot in this build's demo core (fail=older)");
+      await d.shot("phone-old-snapshot");
+    });
+  },
+
   // The emulator that could not start (`fail=start`: the demo core's start refused) and the one still starting
   // (`start=held`: its start never answers), each the page's only view. A demo core without them shows Home: absent.
   async "start-failed"(d) {

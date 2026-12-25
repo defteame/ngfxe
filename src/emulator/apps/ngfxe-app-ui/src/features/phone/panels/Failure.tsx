@@ -2,11 +2,12 @@
 // A failed session: what happened and the recovery on offer: start again from the kept state (the primary action), or
 // from the last snapshot or the rewind capture (a row each, right under what happened, so a short window shows them
 // with the foot's buttons); the end of the emulator's log under them; or back to Home, stopped as Stop stops a failed
-// phone. A refused start (the options, an image that cannot run) says why the same way. On a phone's window the log is
-// a few lines tall and the body scrolls.
+// phone. A refused start (the options, an image that cannot run) says why the same way; one from another version's
+// snapshot offers a new phone made from the memory in it. On a phone's window the log is a few lines tall and the body
+// scrolls.
 
 import { HistoryIcon, RewindIcon } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { CodeBlock } from "@ngfxe/ui-kit/components/code-block";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
@@ -18,7 +19,7 @@ import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
 import type { SnapshotInfo } from "../../../core/types";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
-import { failureText } from "../../../model/status/status";
+import { failureText, notStarted, oldSnapshot } from "../../../model/status/status";
 import { snapshotName } from "../../../model/library/words";
 import { folderPlace } from "../../../model/status/aboutFacts";
 
@@ -38,10 +39,13 @@ export function Failure() {
   // the keyboard on its primary as it opens (Start again, from the kept state), else on what happened
   const again = useRef<HTMLButtonElement>(null);
   const text = useRef<HTMLDivElement>(null);
+  // a phone being made from the snapshot
+  const [making, setMaking] = useState(false);
   const f = phone ? failureText(phone.state) : undefined;
   if (!phone || !f) return null;
   const act = store.getState;
-  const refused = typeof phone.state === "object" && "refused" in phone.state;
+  const refused = notStarted(phone.state);
+  const old = oldSnapshot(phone.state);
   const tail = phone.log.slice(-30).join("\n");
   return (
     <Dialog
@@ -63,6 +67,23 @@ export function Failure() {
           >
             Back to Home
           </Button>
+          {old === undefined ? null : (
+            <Button
+              ref={again}
+              loading={making}
+              onClick={() => {
+                if (making) return;
+                setMaking(true);
+                void act()
+                  .phoneFromSnapshot()
+                  .finally(() => {
+                    setMaking(false);
+                  });
+              }}
+            >
+              Make a phone from it
+            </Button>
+          )}
           {refused ? null : (
             <Button
               ref={again}
@@ -85,7 +106,7 @@ export function Failure() {
         }}
         className="flex flex-col gap-4 outline-none"
       >
-        <Callout variant="destructive" role="alert">
+        <Callout variant={old === undefined ? "destructive" : "warning"} role="alert">
           <span className="whitespace-pre-line">{f.why}</span>
         </Callout>
         {refused ? null : (

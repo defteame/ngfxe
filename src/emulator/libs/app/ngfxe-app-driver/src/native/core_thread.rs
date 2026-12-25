@@ -422,9 +422,12 @@ impl Core {
     }
 
     fn refuse(&self, lines: Vec<String>) {
-        self.post(&Event::State {
-            state: PhoneState::Refused(lines),
-        });
+        self.not_opened(PhoneState::Refused(lines));
+    }
+
+    /// The page is told the phone did not open, and why (`state`).
+    fn not_opened(&self, state: PhoneState) {
+        self.post(&Event::State { state });
     }
 
     /// Runs `f` with the running phone and the host's services it uses.
@@ -879,7 +882,7 @@ impl Core {
                 dsp,
             } => self.make_phone(&image, &name, &options, dsp),
             Command::EditPhone { key, name, dsp } => self.edit_phone(&key, name, dsp),
-            Command::CopyPhone { key, name } => self.copy_phone(&key, &name),
+            Command::CopyPhone { key, name, snapshot } => self.copy_phone(&key, &name, snapshot.as_deref()),
             Command::Snapshots { key } => self.snapshots(&key),
             Command::NameSnapshot { key, file, name } => self.name_snapshot(&key, &file, &name),
             Command::RemoveSnapshot { key, file } => self.remove_snapshot(&key, &file),

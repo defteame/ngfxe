@@ -260,11 +260,14 @@ impl Core {
         self.phones_changed(None);
     }
 
-    /// `copy_phone`.
-    pub(super) fn copy_phone(&mut self, key: &str, name: &str) {
+    /// `copy_phone`: with a snapshot, the copy's memory is the one in it (`crate::snapshot_memory`).
+    pub(super) fn copy_phone(&mut self, key: &str, name: &str, snapshot: Option<&str>) {
         let Some(from) = self.phone_dir(key).filter(|d| d.path.is_dir()) else {
             return self.failed(format!("{key} is not a phone"));
         };
+        if let Some(file) = snapshot.filter(|f| !Self::snapshot_in(&from, f)) {
+            return self.failed(format!("{file} is not a snapshot of that phone"));
+        }
         // the running phone's memory as it is now, and what the keeper was given before
         let running = self
             .phone
@@ -281,6 +284,15 @@ impl Core {
         if let Err(why) = from.finish() {
             return self.failed(format!("The phone was not duplicated: {why}"));
         }
+        let memory = snapshot.map(|file| {
+            let row = self.phone_row(&cards::phone_key(&from.slug()));
+            let image = row.map_or_else(|| from.die(), |(img, _)| img.path);
+            memory_in(&from, Path::new(file), &image)
+        });
+        let memory = match memory.transpose() {
+            Ok(m) => m,
+            Err(why) => return self.failed(format!("The phone was not made from the snapshot: {why}")),
+        };
         let old = record_of(&from).unwrap_or_default();
         let (name, to) = self.place(name, &ops::copy_name(&old, &from.slug()));
         // the files the web's duplicate takes (one rule, `ngfxe_app_shell::cards::duplicated`, with the starts its
@@ -290,11 +302,30 @@ impl Core {
         let files = walk(&from.path, "", usize::MAX);
         let files: Vec<&str> = files.iter().map(|(rel, _)| rel.as_str()).collect();
         let starts = startdie::starts_duplicated(&files, &keys, &wanted);
-        for rel in files.iter().filter(|r| cards::duplicated(r) || starts.contains(r)) {
+        let taken = |r: &&&str| match memory {
+            Some(_) => cards::taken_beside_a_snapshot(r),
+            None => cards::duplicated(r) || starts.contains(r),
+        };
+        for rel in files.iter().filter(taken) {
             if let Err(e) = copy_atomic(&from.path.join(rel), &to.path.join(rel)) {
                 let _ = std::fs::remove_dir_all(&to.path);
                 return self.failed(format!("The phone was not duplicated: {rel}: {e}"));
             }
+        }
+        // the snapshot's memory in place of the phone's, and kept from here on
+        let put = memory.map_or(Ok(()), |m| {
+            for (rel, b) in &m.files {
+                write_atomic(&to.path.join(folder::MEDIA_DIR).join(rel), b).map_err(|e| format!("{rel}: {e}"))?;
+            }
+            let options = to.options(&self.recent.defaults);
+            to.save_options(&PhoneOptions {
+                keep_state: true,
+                ..options
+            })
+        });
+        if let Err(why) = put {
+            let _ = std::fs::remove_dir_all(&to.path);
+            return self.failed(format!("The phone was not made from the snapshot: {why}"));
         }
         let now = i64::try_from(ngfxe_app_shell::native::folders::unix_now()).unwrap_or(0);
         let r = ops::copied(old, name, now);
@@ -480,16 +511,18 @@ fn starts_kept(dir: &PhoneDir, wanted: &[startdie::Start]) -> Vec<(u64, startdie
 /// `ngfxe_app_shell::launch::snapshot_from`). Of two that are the same die, the one with the snapshot's memory card
 /// beside it, or with none.
 pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Option<PathBuf> {
+    snapshot_start(dir, snap, image).map(|(p, _)| p)
+}
+
+/// [`snapshot_named`]'s start die, with its bytes as laid.
+fn snapshot_start(dir: &PhoneDir, snap: &Path, image: &Path) -> Option<(PathBuf, Vec<u8>)> {
     use std::io::Read as _;
     let mut head = [0u8; snapshot::HEAD];
     let die = std::fs::File::open(snap)
         .and_then(|mut f| f.read_exact(&mut head))
         .ok()
         .and_then(|()| snapshot::die_of(&head))?;
-    let find = |fits: &dyn Fn(&Path) -> bool| {
-        let found = launch::start_die(&dir.replays(), image, die, fits);
-        found.map(|(p, _)| p)
-    };
+    let find = |fits: &dyn Fn(&Path) -> bool| launch::start_die(&dir.replays(), image, die, fits);
     let with_card = || {
         // only a phone of several media may have a card in
         let several = snapshot::d4sn::version_of(&head) == Some(snapshot::d4sn::VERSION_4);
@@ -503,6 +536,19 @@ pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Optio
         })
     };
     with_card().or_else(|| find(&|_| true))
+}
+
+/// The memory in the snapshot `snap` of the phone folder `dir`, whose flash image is `image`: read over the start die it
+/// names, with the memory card kept beside that die (`crate::snapshot_memory`).
+///
+/// # Errors
+/// In words: the snapshot or its start die does not read.
+pub(super) fn memory_in(dir: &PhoneDir, snap: &Path, image: &Path) -> Result<crate::snapshot_memory::Memory, String> {
+    use ngfxe_emu_session::open::media::{MMC, beside};
+    let file = std::fs::read(snap).map_err(|e| format!("{}: {e}", snap.display()))?;
+    let (start, laid) = snapshot_start(dir, snap, image).ok_or_else(|| startdie::NO_START_DIE.to_owned())?;
+    let card = launch::read_from(Path::new(&beside(&start.display().to_string(), MMC))).ok();
+    crate::snapshot_memory::memory(&file, &laid, card.as_deref(), dir.card().is_file())
 }
 
 /// The start the snapshot `snap` was taken on (`ngfxe_app_shell::startdie::Start`): the die its head names

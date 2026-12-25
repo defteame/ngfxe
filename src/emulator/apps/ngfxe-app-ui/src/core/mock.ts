@@ -254,7 +254,7 @@ import type {
 const slotSize = (mb: number): number => ({ 32: 32_112_640, 64: 64_225_280, 128: 128_450_560 })[mb] ?? 32_112_640;
 
 /** What the demo can be asked to fail at (`MockOptions.fail`). */
-const FAILS = ["snapshot", "delete", "remove", "reset", "clear", "start"] as const;
+const FAILS = ["snapshot", "older", "delete", "remove", "reset", "clear", "start"] as const;
 type Fail = (typeof FAILS)[number];
 
 export const isFail = (s: string | null): s is Fail => FAILS.some((f) => f === s);
@@ -282,8 +282,9 @@ export interface MockOptions {
   /** None of the Demo Phone's imported image files, nor phones made from them (`files=none`): the person's own list
    *  empty. */
   noFiles?: boolean;
-  /** What the demo fails at (`fail=…`): `snapshot`, a snapshot not saved; `delete`, a phone not deleted; `remove`, a
-   *  flash image not removed (a file of it open); `reset`, a phone not reset, and `clear`, nothing cleared (a phone open
+  /** What the demo fails at (`fail=…`): `snapshot`, a snapshot not saved; `older`, a snapshot not gone on from, as an
+   *  older version's (a phone made from its memory starts); `delete`, a phone not deleted; `remove`, a flash image not
+   *  removed (a file of it open); `reset`, a phone not reset, and `clear`, nothing cleared (a phone open
    *  in another tab), each said as the core says it; `start`, the core does not start, in the words of a browser lacking
    *  what the core needs. */
   fail?: Fail;
@@ -2525,6 +2526,19 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         return Promise.reject(refuse(`This flash image cannot run: ${row.panel.why ?? "?"}.`));
       if (options.sim === "pin" && !/^[0-9]{4,8}$/.test(options.pin))
         return Promise.reject(refuse("The SIM PIN is 4 to 8 digits."));
+      if (opts.fail === "older" && made && typeof from === "object") {
+        const words = "The snapshot is of another machine behaviour";
+        ev.emit("state", {
+          old_snapshot: {
+            key,
+            file: from.snapshot,
+            later: false,
+            without_card: opts.card !== undefined && opts.card !== "none",
+            lines: [words],
+          },
+        });
+        return Promise.reject(new Error(words));
+      }
       if (from === "newest_snapshot")
         notice("Powered on from the newest snapshot (the mock keeps none: from the start)");
       if (typeof from === "object") notice(`Started from the snapshot ${from.snapshot.split("/").pop() ?? ""}`);
@@ -3276,7 +3290,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       if (change.dsp !== undefined) p.lle = change.dsp === "lle";
       later(changed);
     },
-    copyPhone(key, name) {
+    copyPhone(key, name, snapshot) {
       const p = phoneOf(key);
       if (!p) return Promise.reject(new Error(`${key} is not a phone`));
       const n = name.trim() === "" ? `Copy of ${p.name}` : name.trim();
@@ -3288,7 +3302,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         name: n,
         made: now(),
         started: 0,
-        snapshots: p.snapshots.map((s) => ({ ...s, file: s.file.replace(slugOf(key), slug) })),
+        snapshots:
+          snapshot === undefined ? p.snapshots.map((s) => ({ ...s, file: s.file.replace(slugOf(key), slug) })) : [],
       });
       delete phones.get(copy)?.keptBy;
       later(() => {

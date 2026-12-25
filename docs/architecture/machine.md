@@ -360,7 +360,8 @@ The number is folded in wherever a result must match the machine that made it:
 
 - the factory keys every die by its board's number, and rebuilds a die of another;
 - a snapshot (version 3 or 4) and a replay log's header carry it, and a run of another behaviour is refused or
-  reported;
+  reported (a refused snapshot with whether an earlier or a later version took it, `OpenError::taken_by`, by which the
+  apps offer a phone made from its memory);
 - a published image's id names it.
 
 The session's `MACHINE_BEHAVIOUR` is the UPP node's, for readers with no board in hand. `cargo xtask images` reads the

@@ -111,8 +111,9 @@ pub(super) async fn edit(w: &Shared, key: &str, name: Option<String>, dsp: Optio
 
 /// `copy_phone`: a phone duplicated under a new name. It never fails silently or hangs: the keeper is waited for by
 /// both hosts' rule ([`crate::keeper_wait`]) and each stage that waits on storage is bounded ([`library::STAGE_MS`]); a
-/// stage given up ends the duplicate with a message naming it ([`not_duplicated`]), leaving no copy.
-pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
+/// stage given up ends the duplicate with a message naming it ([`not_duplicated`]), leaving no copy. With a `snapshot` of
+/// the phone's, the copy's memory is the one in it (`crate::snapshot_memory`).
+pub(super) async fn copy(w: &Shared, key: &str, name: &str, snapshot: Option<&str>) {
     let Some(store) = store_of(w) else {
         failed(w, format!("The phone was not duplicated: {}", library::NO_STORE));
         return;
@@ -121,6 +122,10 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
         failed(w, format!("{key} is not a phone"));
         return;
     };
+    if let Some(file) = snapshot.filter(|f| !snapshot_in(&from, f)) {
+        failed(w, format!("{file} is not a snapshot of that phone"));
+        return;
+    }
     let files = match within(STAGE_MS, store.walk(&from.path)).await {
         Some(Ok(files)) => files,
         Some(Err(e)) => return not_duplicated(w, &format!("the phone's files were not listed: {e}")),
@@ -139,6 +144,13 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
     if let Some(why) = keeper_wait::late(wait_for_keeper(w).await) {
         return not_duplicated(w, &why);
     }
+    let memory = match snapshot {
+        None => None,
+        Some(file) => match Box::pin(memory_of(w, &store, &from, (key, file))).await {
+            Ok(m) => Some(m),
+            Err(why) => return not_from_snapshot(w, &why),
+        },
+    };
     let Some(old) = within(STAGE_MS, record_of(&store, &from)).await else {
         return not_duplicated(w, &not_answered("reading the phone's record"));
     };
@@ -146,7 +158,7 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
     let Some((name, to)) = within(STAGE_MS, place(&store, name, &ops::copy_name(&old, from.slug()))).await else {
         return not_duplicated(w, &not_answered("finding a folder for the copy"));
     };
-    let (files, mut newer) = match Box::pin(kept_files(&store, &from, files)).await {
+    let (files, newer) = match Box::pin(kept_files(&store, &from, files)).await {
         Ok(f) => f,
         Err(why) => return not_duplicated(w, &why),
     };
@@ -157,18 +169,20 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
         Some(s) => s,
         None => return not_duplicated(w, &not_answered("looking at the phone's snapshots")),
     };
-    for rel in files
-        .iter()
-        .filter(|r| cards::duplicated(r) || starts.contains(&r.as_str()))
+    let taken = files.iter().filter(|r| match memory {
+        Some(_) => cards::taken_beside_a_snapshot(r),
+        None => cards::duplicated(r) || starts.contains(&r.as_str()),
+    });
+    let taken: Vec<&str> = taken.map(String::as_str).collect();
+    if let Err(why) = Box::pin(copy_files(&store, (&from, &to), &taken, newer)).await {
+        Box::pin(let_go(&store, &to)).await;
+        return not_duplicated(w, &why);
+    }
+    if let Some(m) = memory
+        && let Err(why) = Box::pin(put_memory(w, &store, &to, m)).await
     {
-        let src = format!("{}/{rel}", from.path);
-        let at = newer.iter().position(|(p, _)| *p == src);
-        let newer = at.map(|k| core::mem::take(&mut newer[k].1));
-        let r = Box::pin(copy_file(&store, (&src, newer), &format!("{}/{rel}", to.path), rel)).await;
-        if let Err(why) = r {
-            let _ = within(STAGE_MS, store.remove(&to.path)).await;
-            return not_duplicated(w, &why);
-        }
+        Box::pin(let_go(&store, &to)).await;
+        return not_from_snapshot(w, &why);
     }
     let r = ops::copied(old, name, now_unix());
     let written = match within(STAGE_MS, write_record(&store, &to, &r)).await {
@@ -176,7 +190,7 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
         None => Err(not_answered("writing the copy's record")),
     };
     if let Err(why) = written {
-        let _ = within(STAGE_MS, store.remove(&to.path)).await;
+        Box::pin(let_go(&store, &to)).await;
         return not_duplicated(w, &why);
     }
     Box::pin(refresh(w)).await;
@@ -199,6 +213,27 @@ async fn read_known(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String
         return Err("it is there and does not open".to_owned());
     }
     Ok(b)
+}
+
+/// The folder of a copy given up, removed as far as the storage lets it.
+async fn let_go(store: &Store, to: &PhoneDir) {
+    let _ = within(STAGE_MS, store.remove(&to.path)).await;
+}
+
+/// The files `taken` of the phone `from` copied into the new folder `to`, those in `newer` with the bytes given there.
+async fn copy_files(
+    store: &Store,
+    (from, to): (&PhoneDir, &PhoneDir),
+    taken: &[&str],
+    mut newer: Vec<(String, Vec<u8>)>,
+) -> Result<(), String> {
+    for rel in taken {
+        let src = format!("{}/{rel}", from.path);
+        let at = newer.iter().position(|(p, _)| *p == src);
+        let newer = at.map(|k| core::mem::take(&mut newer[k].1));
+        Box::pin(copy_file(store, (&src, newer), &format!("{}/{rel}", to.path), rel)).await?;
+    }
+    Ok(())
 }
 
 /// The file `rel` of a phone copied to `to`: the bytes given, else those of `src` (none there: nothing to copy).
@@ -246,6 +281,55 @@ async fn kept_files(
 /// A duplicate given up: why, said (the copy begun let go by its caller).
 fn not_duplicated(w: &Shared, why: &str) {
     failed(w, format!("The phone was not duplicated: {why}"));
+}
+
+/// A phone from a snapshot's memory given up, as [`not_duplicated`].
+fn not_from_snapshot(w: &Shared, why: &str) {
+    failed(w, format!("The phone was not made from the snapshot: {why}"));
+}
+
+/// The memory in the snapshot `file` of the phone `key`, whose folder is `from`.
+///
+/// # Errors
+/// In words: the snapshot, or the die it was taken on, does not read.
+async fn memory_of(
+    w: &Shared,
+    store: &Store,
+    from: &PhoneDir,
+    (key, file): (&str, &str),
+) -> Result<crate::snapshot_memory::Memory, String> {
+    let row = Box::pin(library::row(w, store, key)).await;
+    let image = row.map_or_else(|| from.die(), |(img, _)| img.path.display().to_string());
+    within(STAGE_MS, Box::pin(library::memory_in(store, from, file, &image)))
+        .await
+        .unwrap_or_else(|| Err(not_answered("reading the snapshot")))
+}
+
+/// The memory of a snapshot written into the new phone folder `to`, which keeps it from here on whatever the options it
+/// took say.
+///
+/// # Errors
+/// In words: what was not written.
+async fn put_memory(
+    w: &Shared,
+    store: &Store,
+    to: &PhoneDir,
+    memory: crate::snapshot_memory::Memory,
+) -> Result<(), String> {
+    for (name, b) in &memory.files {
+        let at = format!("{}/{}/{name}", to.path, folder::MEDIA_DIR);
+        match within(STAGE_MS, store.write(&at, b)).await {
+            Some(r) => r.map_err(|e| format!("{name}: {e}"))?,
+            None => return Err(not_answered(&format!("writing {name}"))),
+        }
+    }
+    let base = w.borrow().recent.defaults.clone();
+    let options = ngfxe_app_shell::web::library::phone_options(store, to, &base).await;
+    let options = PhoneOptions {
+        keep_state: true,
+        ..options
+    };
+    store.write(&to.options_path(), options.to_toml().as_bytes()).await
 }
 
 /// `remove` of a phone's key: its folder, all of it (not while it runs, here or in another tab), and its translators'

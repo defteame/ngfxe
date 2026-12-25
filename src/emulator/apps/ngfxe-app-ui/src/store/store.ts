@@ -68,7 +68,7 @@ import { LightsHub, signals } from "../model/lights/lights";
 import { RELEASE_STAGE, stageByDefault } from "../model/stage/rule";
 import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
 import { drawnAsLights } from "../model/status/wave";
-import { emptyStatus, failed } from "../model/status/status";
+import { emptyStatus, failed, notStarted } from "../model/status/status";
 import { relayBanner } from "../model/status/relayWords";
 import { liveSlice } from "./live";
 import { logSlice } from "./log";
@@ -1383,7 +1383,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const p = get().phone;
         if (!p) return;
         // a phone the core refused to start is not running there: nothing to close, and no library to wait for
-        const refused = typeof p.state === "object" && "refused" in p.state;
+        const refused = notStarted(p.state);
         core.focusLost();
         // the phone stops at once; its files are written after (a snapshot or a screenshot just taken among them), and
         // the core lists the library again when they are: said until then (a page reloaded meanwhile loses them)

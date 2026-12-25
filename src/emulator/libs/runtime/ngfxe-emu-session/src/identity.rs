@@ -18,8 +18,10 @@ use alloc::vec::Vec;
 
 use ngfxe_assembly::{OptionsText, options_text};
 use ngfxe_digest::fnv::{fnv1a64, fnv1a64_of};
+use ngfxe_emu_core::{ResultCode, VisitError};
 use ngfxe_emu_proto::options::{DspChoice, JedecId, SessionOptions, Watchdog};
-use ngfxe_emu_state::d4sn::SnapId;
+use ngfxe_emu_spec::TakenBy;
+use ngfxe_emu_state::d4sn::{self, SnapId};
 
 use crate::spec::panel_name;
 
@@ -107,6 +109,43 @@ pub fn identity_list(id: &SnapId, dsp: &DspChoice, behaviour: u32) -> Vec<(&'sta
         ("the DSP mode (--dsp)", fnv1a64_of(dsp.name().as_bytes())),
         ("the machine's behaviour (MACHINE_BEHAVIOUR)", u64::from(behaviour)),
     ]
+}
+
+/// The behaviour number the snapshot `file` was taken under: the last of its identity list ([`identity_list`]), which
+/// holds the header's four identities as the header does and the DSP mode before it. `None` for HLE mode's, which has
+/// no list, and for bytes that are no snapshot.
+#[must_use]
+pub(crate) fn behaviour_in(file: &[u8]) -> Option<u32> {
+    /// The header's four identities.
+    const IDS: core::ops::Range<usize> = 8..40;
+    let f = d4sn::File::parse(file, "").ok()?;
+    let list = f.payload(f.section("machine")?);
+    let ids = file.get(IDS)?;
+    let at = list.windows(ids.len()).position(|w| w == ids)? + ids.len();
+    let number = list.get(at + 8..)?.first_chunk::<8>()?;
+    u32::try_from(u64::from_le_bytes(*number)).ok()
+}
+
+/// Which other version of ngfxe took the snapshot `file` of this phone, where that is why `refused` was said of it under
+/// the identity `id` and the behaviour number `behaviour`: its board is described otherwise here, its number is another,
+/// or a section has another form. `None` where it is the phone that is another now (its options, its flash image), or
+/// the file is damaged.
+#[must_use]
+pub(crate) fn taken_by(file: &[u8], id: &SnapId, behaviour: u32, refused: &VisitError) -> Option<TakenBy> {
+    if refused.code != ResultCode::ErrMismatch {
+        return None;
+    }
+    if d4sn::version_of(file).is_some_and(|v| v > d4sn::VERSION_4) {
+        return Some(TakenBy::Later);
+    }
+    let its = d4sn::read_header(file, "").ok()?.id;
+    let number = behaviour_in(file);
+    let same_phone = (its.firmware, its.options, its.die) == (id.firmware, id.options, id.die);
+    let another = its.machine_config != id.machine_config || number.is_some_and(|n| n != behaviour) || same_phone;
+    another.then_some(match number {
+        Some(n) if n > behaviour => TakenBy::Later,
+        _ => TakenBy::Earlier,
+    })
 }
 
 /// The refusal of a snapshot whose options identity `got` is this session's under another `--dsp` mode; `None`

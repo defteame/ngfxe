@@ -183,7 +183,9 @@ fn page_json(c: &Command) -> serde_json::Value {
             dsp,
         } => json!({"type": "make_phone", "image": image, "name": name, "options": options, "dsp": dsp}),
         Command::EditPhone { key, name, dsp } => json!({"type": "edit_phone", "key": key, "name": name, "dsp": dsp}),
-        Command::CopyPhone { key, name } => json!({"type": "copy_phone", "key": key, "name": name}),
+        Command::CopyPhone { key, name, snapshot } => {
+            json!({"type": "copy_phone", "key": key, "name": name, "snapshot": snapshot})
+        }
         Command::Snapshots { key } => json!({"type": "snapshots", "key": key}),
         Command::NameSnapshot { key, file, name } => {
             json!({"type": "name_snapshot", "key": key, "file": file, "name": name})
@@ -1093,6 +1095,12 @@ fn every_command() -> Vec<Command> {
         Command::CopyPhone {
             key: "phone:my-phone".into(),
             name: "Copy of My phone".into(),
+            snapshot: None,
+        },
+        Command::CopyPhone {
+            key: "phone:my-phone".into(),
+            name: String::new(),
+            snapshot: Some("phones/my-phone/snapshots/snap-20261225-100000.snap".into()),
         },
         Command::Snapshots { key: String::new() },
         Command::Snapshots {
@@ -1665,6 +1673,19 @@ fn events_write_the_json_a_page_reads() {
         state: PhoneState::Running,
     };
     assert_eq!(e.to_json().unwrap(), r#"{"type":"state","state":"running"}"#);
+    let e = Event::State {
+        state: PhoneState::OldSnapshot(ngfxe_app_model::command::OldSnapshot {
+            key: "phone:a".into(),
+            file: "a.snap".into(),
+            later: false,
+            without_card: true,
+            lines: vec!["why".into()],
+        }),
+    };
+    assert_eq!(
+        e.to_json().unwrap(),
+        r#"{"type":"state","state":{"old_snapshot":{"key":"phone:a","file":"a.snap","later":false,"without_card":true,"lines":["why"]}}}"#
+    );
     let n = Event::Notice(Notice::info("x"));
     assert_eq!(n.to_json().unwrap(), r#"{"type":"notice","text":"x","error":false}"#);
     let lib = Event::Library(Box::default());

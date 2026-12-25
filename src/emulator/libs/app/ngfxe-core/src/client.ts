@@ -484,7 +484,10 @@ export class Client implements NgfxeCore {
       }
       case "state":
         this.state = e.state;
-        if (e.state === "closed" || (typeof e.state === "object" && "refused" in e.state)) {
+        if (
+          e.state === "closed" ||
+          (typeof e.state === "object" && ("refused" in e.state || "old_snapshot" in e.state))
+        ) {
           this.face = null;
           this.status = null;
         }
@@ -956,8 +959,8 @@ export class Client implements NgfxeCore {
     });
   }
 
-  copyPhone(key: string, name: string): Promise<string> {
-    return this.made({ type: "copy_phone", key, name });
+  copyPhone(key: string, name: string, snapshot?: string): Promise<string> {
+    return this.made({ type: "copy_phone", key, name, ...(snapshot === undefined ? {} : { snapshot }) });
   }
 
   snapshots(key: string): Promise<SnapshotsEvent> {

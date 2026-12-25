@@ -539,6 +539,20 @@ describe("the client", () => {
     expect(core.face).toBeNull();
   });
 
+  it("makes a phone from a snapshot of another version, which no phone goes on from", async () => {
+    const { fake, core } = await started();
+    const refused = core.open("phone:a", DEFAULT_OPTIONS, { snapshot: "a.snap" });
+    const old = { key: "phone:a", file: "a.snap", later: false, without_card: false, lines: ["no", "way"] };
+    fake.answer(await fake.next("open"), { type: "state", state: { old_snapshot: old } });
+    await expect(refused).rejects.toThrow("no\nway");
+    expect(core.face).toBeNull();
+    const made = core.copyPhone("phone:a", "", "a.snap");
+    const copy = await fake.next("copy_phone");
+    expect(copy.command).toMatchObject({ key: "phone:a", name: "", snapshot: "a.snap" });
+    fake.answer(copy, { type: "made", key: "phone:b" });
+    expect(await made).toBe("phone:b");
+  });
+
   it("opens its phones with the phone's own DSP code when made for it, and says at once when it is gone", async () => {
     const { fake, core } = await started("lle");
     expect(core.dsp).toBe("lle");

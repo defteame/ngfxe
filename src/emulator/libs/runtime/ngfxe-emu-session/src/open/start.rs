@@ -21,7 +21,7 @@ fn restore_in(
         let mut other_id = None;
         let r = match &inputs.restore {
             Some(Ok(bytes)) => match dsp_mode_refusal(o, a, bytes, p).or_else(|| card_refusal(a, bytes, p)) {
-                Some(why) => Err(why),
+                Some(why) => Err((why, None)),
                 None => {
                     // a snapshot of this phone taken without its Pop-Port's accessory line: restore it under the
                     // identity it was taken under, then set the machine's back
@@ -36,8 +36,12 @@ fn restore_in(
                     let r = crate::die_ids::restore_either(a, &o.machine.dsp, &id, bytes, p, &mut x)
                         .map(|(_, other)| other_id = other)
                         .map_err(|e| match e {
-                            ngfxe_emu_machine::LoadError::Refused(v) | ngfxe_emu_machine::LoadError::NoUndo(v) => v.why,
-                            ngfxe_emu_machine::LoadError::Broken { refused, .. } => refused.why,
+                            ngfxe_emu_machine::LoadError::Refused(v) | ngfxe_emu_machine::LoadError::NoUndo(v) => v,
+                            ngfxe_emu_machine::LoadError::Broken { refused, .. } => refused,
+                        })
+                        .map_err(|v| {
+                            let by = crate::identity::taken_by(bytes, &id, a.behaviour(), &v);
+                            (v.why, by)
                         });
                     if before.is_some() {
                         a.machine
@@ -46,14 +50,15 @@ fn restore_in(
                     r
                 }
             },
-            _ => Err(format!("cannot open {p}")),
+            _ => Err((format!("cannot open {p}"), None)),
         };
-        if let Err(why) = r {
+        if let Err((why, by)) = r {
             let mut e = OpenError::new(
                 OpenStage::Restore,
                 ExitKind::SnapshotRefused,
                 format!("refusing snapshot: {why}"),
             );
+            e.taken_by = by;
             if drv.scenario.is_none() && taken_with_scenario(inputs) {
                 e.lines.push(String::from(
                     "ngfxe: it was taken with a --scenario running: restore it under the same --scenario",

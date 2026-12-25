@@ -18,10 +18,12 @@
 // duplicate, and in one made of that, once the phone they are of is gone.
 // `--case own`: a phone made from a person's own firmware file: a snapshot of its first session starts and exports
 // after a later session too.
+// `--case older`: a snapshot as another version of ngfxe took it: refused by the state the page offers a phone from, with
+// nothing of its phone changed; the phone made from it has the memory in the snapshot, not the first one's of today.
 // `--case cut`: the page gone once the image was kept, before the new one's file was asked for, and while it was moved
 // over the old: after the next start the library has an image whole, and the snapshots start.
 //
-//   node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own
+//   node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own|older
 
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
@@ -34,9 +36,16 @@ import { installOpfs, opfsFiles } from "./opfs.ts";
 const wasm = opt("--wasm");
 const [first, second, oldId, newId] = [opt("--first"), opt("--second"), opt("--old"), opt("--new")];
 const which = opt("--case") ?? "";
-if (!wasm || !first || !second || !oldId || !newId || !["whole", "full", "cut", "copied", "own"].includes(which)) {
+if (
+  !wasm ||
+  !first ||
+  !second ||
+  !oldId ||
+  !newId ||
+  !["whole", "full", "cut", "copied", "own", "older"].includes(which)
+) {
   console.error(
-    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own",
+    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own|older",
   );
   process.exit(2);
 }
@@ -334,6 +343,37 @@ if (which === "whole") {
   const laid = new Uint8Array(old.length).fill(0xff);
   laid.set(file);
   same("exports", await exported(mine, firstSnap), sha(laid));
+} else if (which === "older") {
+  const memory = (p: Phone) => sha(opfsFiles().get(`${p.folder}/media/upp.nor`));
+  const thatDay = memory(one);
+  // the phone's memory goes on, and the snapshot's board is described otherwise (its header's first identity)
+  await again((m) => {
+    written(m, one, 1);
+    const file = `${one.folder}/snapshots/${basename(oneSnap)}`;
+    const taken = new Uint8Array(m.get(file) ?? []);
+    taken[8] = (taken[8] ?? 0) ^ 1;
+    m.set(file, taken);
+  });
+  check("another_memory_by_now", memory(one) !== thatDay);
+  // the phone's files but its replays, where any start from a snapshot, refused or not, keeps the memory it began on
+  const its = (p: Phone) => files(p).filter(([f]) => !f.startsWith(`${p.folder}/replays/`));
+  const before = its(one);
+  const states: unknown[] = [];
+  const off = core.on("state", (e) => states.push(e.state));
+  const said = await refusal(one, oneSnap);
+  off();
+  same("old_snapshot", states.at(-1), {
+    old_snapshot: { key: one.key, file: oneSnap, later: false, without_card: false, lines: said.split("\n") },
+  });
+  same("nothing_of_it_changed", its(one), before);
+  check("no_such_snapshot", (await failure(core.copyPhone(one.key, "", "phones/none.snap"))) !== "");
+  const k = await core.copyPhone(one.key, "", oneSnap);
+  const made: Phone = { key: k, folder: `ngfxe/phones/${k.slice("phone:".length)}` };
+  same("the_memory_in_the_snapshot", memory(made), thatDay);
+  same("none_of_its_snapshots", (await core.snapshots(made.key)).list, []);
+  same("starts", await failure(ran(made)), "");
+  same("the_first_as_it_was", its(one), before);
+  same("its_memory_starts", await failure(ran(one)), "");
 } else if (which === "full") {
   const before = files(one);
   const said: string[] = [];

@@ -372,12 +372,30 @@ pub const TRACE_PORTS: [u8; 2] = [0xED, 0xEE];
 
 /// Give the phone the session on the heap, keeping the temporary session and its error
 /// formatting off the stack frame that builds the rest of the phone.
-fn open_session(options: SessionOptions, inputs: SessionInputs) -> Result<Box<Session>, Vec<String>> {
+fn open_session(options: SessionOptions, inputs: SessionInputs) -> Result<Box<Session>, NotOpened> {
     Session::open_app(options, inputs).map(Box::new).map_err(|e| {
         let mut lines: Vec<String> = e.printed.iter().map(|l| l.text.clone()).collect();
         lines.extend(e.lines.iter().map(|l| format!("ngfxe: {l}")));
-        lines
+        NotOpened {
+            lines,
+            taken_by: e.taken_by,
+        }
     })
+}
+
+/// Why a phone did not open.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NotOpened {
+    /// The lines the session printed, then its refusal's.
+    pub lines: Vec<String>,
+    /// The snapshot it was to go on from is another version of ngfxe's, and that is why: which.
+    pub taken_by: Option<ngfxe_emu_session::TakenBy>,
+}
+
+impl From<Vec<String>> for NotOpened {
+    fn from(lines: Vec<String>) -> NotOpened {
+        NotOpened { lines, taken_by: None }
+    }
 }
 
 impl<E: Opens> Phone<E> {
@@ -386,7 +404,7 @@ impl<E: Opens> Phone<E> {
     ///
     /// # Errors
     /// The session's refusal: the lines it printed, then its refusal's (the window shows them).
-    pub fn open<H: Host>(launch: Launch, h: &mut H) -> Result<Phone<E>, Vec<String>> {
+    pub fn open<H: Host>(launch: Launch, h: &mut H) -> Result<Phone<E>, NotOpened> {
         let Launch {
             mut options,
             mut inputs,

@@ -583,6 +583,7 @@ fn library(f: &Fields<'_>) -> Result<Command, JsonError> {
         "copy_phone" => Command::CopyPhone {
             key: f.string("key")?,
             name: f.string("name")?,
+            snapshot: f.opt_string("snapshot")?,
         },
         "snapshots" => Command::Snapshots { key: f.string("key")? },
         "name_snapshot" => Command::NameSnapshot {

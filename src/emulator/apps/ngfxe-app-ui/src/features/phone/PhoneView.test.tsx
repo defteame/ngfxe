@@ -1363,6 +1363,27 @@ describe("a failure", () => {
     expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
   });
 
+  it("offers a new phone from an older version's snapshot, by its one button", async () => {
+    const h = await started({ tickMs: 20, fail: "older" });
+    renderIn(h, <App />);
+    const { list } = await h.core.snapshots("phone:everyday");
+    await act(async () => {
+      await h.store.getState().startPhone("phone:everyday", { snapshot: list[0]?.file ?? "" });
+    });
+    const dialog = await screen.findByRole("dialog", { name: "This snapshot can't be continued" });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("It was made with an older version of ngfxe.");
+    expect(dialog).not.toHaveTextContent("behaviour");
+    const buttons = within(dialog).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(expect.arrayContaining(["Back to Home", "Make a phone from it"]));
+    expect(within(dialog).queryByRole("button", { name: "Start again" })).toBeNull();
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Make a phone from it" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "This snapshot can't be continued" })).toBeNull();
+      expect(h.store.getState().phone?.key).not.toBe("phone:everyday");
+      expect(h.store.getState().phone?.state).toBe("running");
+    });
+  });
+
   it("goes Home by Back to Home, from a phone started on a model's page too", async () => {
     const h = await started();
     renderIn(h, <App />);

@@ -13,6 +13,7 @@ use crate::image::{PhoneImage, firmware_words, model_words, revision_words};
 use ngfxe_app_model::folder::{self, ImageStamp, PhoneRecord};
 use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_proto::library::{CardSlot, ImageCard, ImageSource, ImageVariant, PhoneCard, Trial};
+use ngfxe_emu_proto::SIM_SLOT;
 
 /// The key prefix of a phone's row (`phone:<folder>`).
 const PHONE_KEY: &str = "phone:";
@@ -325,6 +326,19 @@ pub fn duplicated(rel: &str) -> bool {
     }
 }
 
+/// The files a phone made from the memory in another's snapshot takes of that phone, both hosts' rule: what a duplicate
+/// takes ([`duplicated`]), without the phone's own memory and its snapshots. The SIM card is the phone's: a snapshot
+/// holds it as the machine does, not as a file.
+#[must_use]
+pub fn taken_beside_a_snapshot(rel: &str) -> bool {
+    duplicated(rel)
+        && match rel.split_once('/') {
+            None => true,
+            Some((folder::MEDIA_DIR, name)) => folder::beside_die(name) && name.rsplit('.').next() == Some(SIM_SLOT),
+            Some(_) => false,
+        }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -391,6 +405,18 @@ mod tests {
         assert_eq!(board_of(&none, Some(&PhoneImage::default())), "");
         assert_eq!(board_of(&none, None), "");
         assert_eq!(revision_words(""), "", "no board has no revision");
+    }
+
+    #[test]
+    fn a_phone_from_a_snapshot_takes_the_sim_card_and_none_of_the_phones_memory() {
+        let media = |name: &str| taken_beside_a_snapshot(&format!("{}/{name}", folder::MEDIA_DIR));
+        let beside = |slot: &str| folder::NOR_FILE.replace("nor", slot);
+        assert!(media(&beside(SIM_SLOT)));
+        for name in [folder::NOR_FILE, &beside("nand"), folder::CARD_FILE] {
+            assert!(!media(name), "{name}");
+        }
+        assert!(taken_beside_a_snapshot(folder::RTC_FILE) && taken_beside_a_snapshot("options.toml"));
+        assert!(!taken_beside_a_snapshot("snapshots/snap-1.snap"));
     }
 
     #[test]

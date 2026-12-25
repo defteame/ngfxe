@@ -56,7 +56,7 @@ pub mod surface;
 pub mod trace;
 mod xlat;
 
-pub use api::{Finish, GuestDuration, OpenError, RunStop, Status};
+pub use api::{Finish, GuestDuration, OpenError, RunStop, Status, TakenBy};
 pub use identity::{IdentityFacts, fold_mode, identity_list, mode_identities};
 /// The machine-behaviour numbers of a SoC line (its node crate's) and of a board: what the factory keys a die by and
 /// the images name one by. Re-exported from `ngfxe-assembly`: hosts reach the machine only through the session.

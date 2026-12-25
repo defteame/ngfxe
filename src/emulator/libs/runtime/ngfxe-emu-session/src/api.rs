@@ -16,7 +16,7 @@ use ngfxe_emu_proto::payload::{
 
 /// Why `open` refused: the first check that fails, in the open's fixed order, with the run's text. Defined in
 /// `ngfxe-emu-spec`, whose option parsers return it too.
-pub use ngfxe_emu_spec::OpenError;
+pub use ngfxe_emu_spec::{OpenError, TakenBy};
 
 /// The session's state at a glance: lights, vibra, battery, network, call, power, machine time.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]

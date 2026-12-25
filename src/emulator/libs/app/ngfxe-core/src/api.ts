@@ -532,8 +532,9 @@ export interface NgfxeCore {
   /** Changes a phone instance's name or DSP (the library follows). */
   editPhone(key: string, change: { name?: string; dsp?: DspMode }): void;
   /** Duplicates a phone instance (its memory, configuration and snapshots) under a new name; resolves with the copy's
-   *  key. */
-  copyPhone(key: string, name: string): Promise<string>;
+   *  key. With one of its snapshots (its file), the copy has the memory in that snapshot in place of the phone's own,
+   *  and no snapshots: what a snapshot of another version still gives (the `old_snapshot` state). */
+  copyPhone(key: string, name: string, snapshot?: string): Promise<string>;
   /** A phone instance's snapshots, newest first (`""`: the running phone's). */
   snapshots(key: string): Promise<SnapshotsEvent>;
   /** Names or renames a snapshot (an empty name: none); a `snapshots` event follows. */

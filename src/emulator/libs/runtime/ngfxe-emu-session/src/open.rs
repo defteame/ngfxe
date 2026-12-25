@@ -134,6 +134,7 @@ impl Header {
             exit,
             lines: alloc::vec![line.into()],
             printed: self.lines,
+            taken_by: None,
         }
     }
 
