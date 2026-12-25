@@ -49,7 +49,11 @@ fn the_wd2_builds_take_the_operator_s_settings_and_no_files() {
             .unwrap_or_else(|| panic!("{designator} {version}: no content caps"));
         assert_eq!(c.id, id);
         // the OTA settings format names no HTTP proxy: their browsers would open each site themselves, past the gateway
-        assert_eq!(c.settings_ota.value(), Some(SettingsOta::ClientProvisioning), "{id}");
+        assert_eq!(
+            c.settings_ota.value(),
+            Some(SettingsOta::ClientProvisioningByName),
+            "{id}"
+        );
         assert!(
             c.transports.is_empty() && c.routes.is_empty() && c.folders.is_empty(),
             "{id}"

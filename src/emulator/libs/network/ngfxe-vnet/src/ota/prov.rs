@@ -70,6 +70,13 @@
 //! point*, and its Java apps use no other: without the mark the list is empty and every MIDlet connection fails at
 //! once, with no PDP context requested; with it, `http://` reaches the host directly and `socket://` connects
 //! **\[C:run\]**. Browsers and MMS clients still use their applications' proxy (`TO-PROXY`).
+//!
+//! **A name for each part** ([`Settings::by_name`]). The 7610 (RH-51 4.0421.4) and the 6600 (NHL-10 5.53.0) make three
+//! access points of the document **\[C:run\]**: one of the `NAPDEF`, with no proxy; one for the browser, of the logical
+//! proxy, by whose `NAME` they call it; one for the MMS client, by the `NAME` of its application or, without one, the
+//! logical proxy's. Their Java apps have the person choose from the list. With one name throughout it reads `ngfxe`,
+//! `ngfxe(01)` and `ngfxe(01)` again. So for these phones the logical proxy's name ends in [`WEB`] and the MMS
+//! client's application has a name, which ends in [`MMS`].
 
 use alloc::format;
 use alloc::vec::Vec;
@@ -258,6 +265,10 @@ pub const APPID_MMS: &[u8] = b"w4";
 pub const APPID_POC: &[u8] = b"w9002";
 /// **\[S\]** The push-to-talk password the operator gives (the service asks for none).
 pub const POC_SECRET: &[u8] = b"ptt";
+/// What the logical proxy's name ends in where each part has its own ([`Settings::by_name`]).
+pub const WEB: &[u8] = b" Web";
+/// What the name of the MMS client's application ends in there.
+pub const MMS: &[u8] = b" MMS";
 /// The access point and physical proxy identifiers, scoped to the document.
 const NAPID: &[u8] = b"NAP1";
 const PXID: &[u8] = b"PX1";
@@ -373,7 +384,8 @@ pub fn document_cp(s: &Settings) -> Vec<u8> {
     w.end();
     characteristic(&mut w, attr::TYPE_PXLOGICAL);
     parm_str(&mut w, attr::NAME_PROXY_ID, &proxy);
-    parm_str(&mut w, attr::NAME_NAME, &s.name);
+    let web = if s.by_name { WEB } else { b"" };
+    parm_str(&mut w, attr::NAME_NAME, &[&s.name, web].concat());
     if let Some(p) = s.port {
         characteristic(&mut w, attr::TYPE_PORT);
         parm_str(&mut w, attr::NAME_PORTNBR, format!("{p}").as_bytes());
@@ -401,7 +413,7 @@ pub fn document_cp(s: &Settings) -> Vec<u8> {
         poc_application(&mut w, s, &proxy);
     }
     if s.mms {
-        mms_application(&mut w, &proxy);
+        mms_application(&mut w, s, &proxy);
     }
     w.end(); // wap-provisioningdoc
     w.finish()
@@ -409,10 +421,13 @@ pub fn document_cp(s: &Settings) -> Vec<u8> {
 
 /// The MMS client's application (OMNA's `w4`): the set's proxy (`TO-PROXY`) and the operator's MMSC (`ADDR`, the
 /// client's *Homepage* \[C:run\]), the two parameters Forum Nokia's *OMA Client Provisioning for Series 40* (v1.1,
-/// §2.2, §3.1, §3.6) gives it \[W\].
-fn mms_application(w: &mut Writer, proxy: &[u8]) {
+/// §2.2, §3.1, §3.6) gives it \[W\]. A name too where each part has its own ([`Settings::by_name`]).
+fn mms_application(w: &mut Writer, s: &Settings, proxy: &[u8]) {
     characteristic_p1(w, attr1::TYPE_APPLICATION);
     parm_str(w, attr1::NAME_APPID, APPID_MMS);
+    if s.by_name {
+        parm_str(w, attr1::NAME_NAME, &[&s.name, MMS].concat());
+    }
     parm_str(w, attr1::NAME_TO_PROXY, proxy);
     parm_str(w, attr1::NAME_ADDR, ngfxe_ipnet::mms::URL.as_bytes());
     w.end(); // APPLICATION
@@ -601,6 +616,7 @@ mod tests {
             home_name: Vec::from(&b"Home"[..]),
             poc: false,
             mms: false,
+            by_name: false,
         };
         let d = document(&s);
         assert_eq!(&d[..7], &[0x03, 0x0B, 0x6A, 0x00, 0xC5, attr::VERSION_1_0, 0x01]);
@@ -706,6 +722,7 @@ mod tests {
             home_name: Vec::from(&b"Home"[..]),
             poc: false,
             mms: false,
+            by_name: false,
         };
         let d = document_cp(&s);
         let has = |x: &[u8]| d.windows(x.len()).any(|w| w == x);

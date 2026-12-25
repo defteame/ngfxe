@@ -81,6 +81,8 @@ pub struct Settings {
     pub poc: bool,
     /// Carry the MMS application (`w4`, the MMSC [`ngfxe_ipnet::mms::URL`]; [`SettingsFormat::CpMms`] only).
     pub mms: bool,
+    /// Give each part of the document a name of its own ([`Takes::CpByName`]; client-provisioning form only).
+    pub by_name: bool,
 }
 
 /// **\[S\]** The access point's name.
@@ -108,6 +110,7 @@ impl Settings {
             home_name: Vec::from(HOME_NAME),
             poc: cell.poc,
             mms: false,
+            by_name: false,
         }
     }
 
@@ -208,6 +211,9 @@ pub enum Takes {
     Ota,
     /// OMA client provisioning in the form the phones take, network PIN: one document carries every application.
     Cp,
+    /// As [`Takes::Cp`], by a phone that makes an access point of each part of the document and lists them by name
+    /// where a person chooses one: each part carries a name of its own.
+    CpByName,
     /// None: the phone has no browser, so the operator sends it no settings, and a request for them is refused.
     Nothing,
 }
@@ -256,6 +262,7 @@ struct Part {
     format: SettingsFormat,
     mms: bool,
     poc: bool,
+    by_name: bool,
 }
 
 impl Part {
@@ -279,6 +286,7 @@ fn plan(h: Handset, c: Carry, mmsc: bool, poc: bool) -> Result<Vec<Part>, &'stat
         format,
         mms: false,
         poc: false,
+        by_name: false,
     };
     match h.takes.unwrap_or(Takes::Ota) {
         Takes::Ota => match c {
@@ -290,7 +298,7 @@ fn plan(h: Handset, c: Carry, mmsc: bool, poc: bool) -> Result<Vec<Part>, &'stat
             Carry::All => Ok(vec![ota(FORMAT)]),
         },
         Takes::Nothing => Err("the phone has no browser: it takes no settings"),
-        Takes::Cp => {
+        takes @ (Takes::Cp | Takes::CpByName) => {
             let (mms, poc) = match c {
                 Carry::Internet => (false, false),
                 Carry::Mms if mmsc => (true, false),
@@ -304,6 +312,7 @@ fn plan(h: Handset, c: Carry, mmsc: bool, poc: bool) -> Result<Vec<Part>, &'stat
                 format: SettingsFormat::Cp(prov::Sec::NetwPin),
                 mms,
                 poc,
+                by_name: takes == Takes::CpByName,
             }])
         }
     }
@@ -545,21 +554,18 @@ impl Vnet {
                 return false;
             }
         };
-        let s = Settings::of(&self.cell);
+        let all = Settings::of(&self.cell);
+        let of = |p: &Part| Settings {
+            mms: p.mms,
+            poc: p.poc,
+            by_name: p.by_name,
+            ..all.clone()
+        };
         let imsi = self.sub.imsi;
         let need: usize = parts
             .iter()
             .map(|p| {
-                let m = message(
-                    &Settings {
-                        mms: p.mms,
-                        poc: p.poc,
-                        ..s.clone()
-                    },
-                    p.format,
-                    o.tid,
-                    cstr(&imsi),
-                );
+                let m = message(&of(p), p.format, o.tid, cstr(&imsi));
                 wdp::parts(&m.pdu, m.dst, m.src, o.reference).map_or(usize::MAX, |x| x.len())
             })
             .fold(0, usize::saturating_add);
@@ -568,12 +574,7 @@ impl Vnet {
             return false;
         }
         for p in parts {
-            let s = Settings {
-                mms: p.mms,
-                poc: p.poc,
-                ..s.clone()
-            };
-            self.queue_settings(fx, &s, p.format, p.name());
+            self.queue_settings(fx, &of(&p), p.format, p.name());
         }
         true
     }

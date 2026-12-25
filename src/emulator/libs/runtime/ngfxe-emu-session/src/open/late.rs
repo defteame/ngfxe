@@ -382,6 +382,7 @@ pub fn handset(r: &Resolved) -> Handset {
                 .map(|s| match s {
                     ngfxe_desc::content::SettingsOta::OtaSettings => Takes::Ota,
                     ngfxe_desc::content::SettingsOta::ClientProvisioning => Takes::Cp,
+                    ngfxe_desc::content::SettingsOta::ClientProvisioningByName => Takes::CpByName,
                 })
         },
         poc: r.board.keys.key("ptt").is_some(),

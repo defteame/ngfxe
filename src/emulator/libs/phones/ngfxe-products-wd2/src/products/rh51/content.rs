@@ -14,7 +14,9 @@ const SETTINGS: &str = "run: V 4.0421.4's factory die, --net gprs=1,internet=hos
                         message\" with the access point, the browser's settings and the multimedia access point \
                         (Options, Save, \"Set as default settings?\": Yes, \"Saved\"); the browser then asks the \
                         operator's HTTP proxy. The OTA settings format is taken too, but it names a WAP gateway and no \
-                        HTTP proxy, and the browser then opens each site itself";
+                        HTTP proxy, and the browser then opens each site itself. The phone makes three access points \
+                        of the document and lists them by name (Settings, Connection, Access points): one of NAPDEF's \
+                        name, the browser's of the logical proxy's, the multimedia one of its application's";
 
 /// The note the settings bring up on the idle screen, that of any message, and the way to *Save* from it.
 const NOTE: SettingsNote = SettingsNote {
@@ -64,7 +66,7 @@ pub static RH51_4_0421_4: ContentCaps = ContentCaps {
         profile: Fact::c("MIDP-2.0", JAVA),
         configuration: Fact::c("CLDC-1.0", JAVA),
     },
-    settings_ota: Fact::c(SettingsOta::ClientProvisioning, SETTINGS),
+    settings_ota: Fact::c(SettingsOta::ClientProvisioningByName, SETTINGS),
     settings_note: Fact::c(NOTE, SETTINGS),
     browser_home: Fact::c("Web › the first bookmark", HOME),
     unopened: &[],

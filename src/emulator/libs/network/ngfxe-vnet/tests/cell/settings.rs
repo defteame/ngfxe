@@ -347,6 +347,50 @@ fn test_settings_by_what_they_carry() {
     assert_eq!(t.n.ota.as_deref().unwrap().q_n, 0);
 }
 
+/// Whether document `d` holds the string `x` whole: an inline string and its end (WAP-192 §5.8.4.1).
+fn holds(d: &[u8], x: &str) -> bool {
+    let x = [&[0x03], x.as_bytes(), &[0]].concat();
+    d.windows(x.len()).any(|w| w == x)
+}
+
+/// A phone that lists an access point for each part of the document gets a name for each: the network's own for the
+/// direct one, the logical proxy's and the MMS client's with an ending. In as many short messages as without. Any other
+/// phone's document stays as it was, octet for octet, and names them all alike.
+#[test]
+fn test_each_part_has_a_name_of_its_own_where_the_phone_lists_them() {
+    use ngfxe_vnet::ota::{Carry, Handset, Takes};
+    let cell = VnetCell {
+        gprs: true,
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        ..VnetCell::default()
+    };
+    let sent = |takes: Takes, c: Carry| {
+        let h = Handset {
+            takes: Some(takes),
+            poc: false,
+        };
+        let mut t = network(cell, h);
+        assert!(t.n.carry_to_ms(&mut t.fx, c), "{c:?}");
+        let m = held(&t.n);
+        assert_eq!(m.len(), 1, "{c:?}: one document");
+        (m[0].1.clone(), t.n.ota.as_deref().unwrap().q_n)
+    };
+    let names = |d: &[u8]| ["ngfxe", "ngfxe Web", "ngfxe MMS"].map(|n| holds(d, n));
+    let (named, parts) = sent(Takes::CpByName, Carry::All);
+    assert_eq!(names(&named), [true; 3]);
+    assert_eq!(apps(&named), (true, true, false));
+    let (internet, _) = sent(Takes::CpByName, Carry::Internet);
+    assert_eq!(names(&internet), [true, true, false], "no MMS client, no name for one");
+    let (alike, as_many) = sent(Takes::Cp, Carry::All);
+    assert_eq!(parts, as_many);
+    assert_eq!(names(&alike), [true, false, false]);
+    assert_eq!(
+        ngfxe_digest::sha256_hex(&alike).to_string(),
+        "aa88df2d2b2724631f8c121b42469f7db411d7a9be8c3c62e68c57897ea50bfc",
+        "the document of a phone that lists none of them"
+    );
+}
+
 /// What the network lacks is not sent: without GPRS there is no MMSC (`mms` refused, `all` the internet settings
 /// alone), without the service no push-to-talk settings; a set the service centre cannot hold whole is not queued.
 #[test]

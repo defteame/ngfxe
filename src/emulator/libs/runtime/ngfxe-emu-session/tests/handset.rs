@@ -41,6 +41,17 @@ fn each_phone_is_sent_the_form_its_build_takes() {
     ] {
         assert_eq!(of(product, version), want, "{product} {version}");
     }
+    // where the build has their family, the phones that make an access point of each part of the settings
+    for (product, version) in [("RH-51", "4.0421.4"), ("NHL-10", "5.53.0")] {
+        if !ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == product) {
+            continue;
+        }
+        let by_name = Handset {
+            takes: Some(Takes::CpByName),
+            poc: false,
+        };
+        assert_eq!(of(product, version), by_name, "{product} {version}");
+    }
     // a build with no table of content (an early phone's): no form known, so the operator sends its own, the OTA settings
     assert_eq!(of("NHM-7", "6.20").takes, None);
     // a build its product does not list: no form known, the client as its board has it

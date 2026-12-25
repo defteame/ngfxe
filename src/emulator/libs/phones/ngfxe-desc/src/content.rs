@@ -300,6 +300,9 @@ pub enum SettingsOta {
     /// type carries a security method and the document's MAC (network PIN: nothing asked; user PIN: the phone asks for
     /// it on saving). An unauthenticated document is refused.
     ClientProvisioning,
+    /// Client provisioning in the same form, by a phone that makes an access point of each part of the document and
+    /// lists them by name where a person chooses one: each part needs a name of its own.
+    ClientProvisioningByName,
 }
 
 impl FactValue for SettingsOta {}
@@ -310,6 +313,7 @@ impl SettingsOta {
         match self {
             SettingsOta::OtaSettings => "the OTA settings format",
             SettingsOta::ClientProvisioning => "authenticated OMA client provisioning",
+            SettingsOta::ClientProvisioningByName => "authenticated OMA client provisioning, each part named",
         }
     }
 }
@@ -462,9 +466,14 @@ mod tests {
 
     #[test]
     fn the_settings_forms_are_said_apart() {
-        assert_ne!(
-            SettingsOta::OtaSettings.words(),
-            SettingsOta::ClientProvisioning.words()
-        );
+        let words = [
+            SettingsOta::OtaSettings,
+            SettingsOta::ClientProvisioning,
+            SettingsOta::ClientProvisioningByName,
+        ]
+        .map(SettingsOta::words);
+        for (i, w) in words.iter().enumerate() {
+            assert!(!words[..i].contains(w), "{w}");
+        }
     }
 }
