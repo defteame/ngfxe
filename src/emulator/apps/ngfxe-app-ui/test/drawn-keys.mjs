@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: MPL-2.0
+// e2e.mjs's `drawn-keys` scene: the phone of the die, drawn (Generic), every key of it on the front or an edge once and
+// pressed three ways: by the mouse and by a finger in its middle, and by its PC key of the built-in key map
+// (`@ngfxe/core`'s generated `tap-cases.json` holds it). Each time the machine has that key down and no other
+// (`keys_down`), the page draws it pressed, and nothing is down once let go. The power key comes last, tapped.
+//
+// `--shots DIR`: the drawn phone in a phone's, a tablet's and a desktop's window, dark, light and in forced colours; on
+// the desktop, dark and light, also with the pointer on its Menu, Edit and C keys, and with each held. The pictures show
+// the phone's screen: they stay outside the repository.
+//
+// The page, the die's import and the options are the harness's (e2e.mjs's `page`, `importDie`, `steps`, `opt`); the
+// driving is drive.mjs's.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
+import { drawnDown, key, keyCentre, powerOn, settledCentre, state } from "./drive.mjs";
+import { toGeneric } from "./fingers.mjs";
+
+/** The keys on no phone's front, by name: the menu has them. */
+const CONNECTORS = new Set(["charger", "headset", "hook", "simout"]);
+
+/** The built-in key map's PC keys (`KeyboardEvent.code`) that press phone key `name` alone. */
+function pcKeys(name) {
+  const cases = new URL("../../../libs/app/ngfxe-core/src/generated/tap-cases.json", import.meta.url);
+  const { keys } = JSON.parse(readFileSync(cases, "utf8")).bindings.default;
+  return keys.filter((k) => k.target === name && k.mods === 0).map((k) => k.code);
+}
+
+/** The names of the keys the machine has down. */
+const downs = (s) => s.phone.names.filter((_, i) => Math.floor(s.phone.keys_down / 2 ** i) % 2 === 1);
+
+/** The machine's keys down once they are `want` alone (a name; "": none), else what they were, after 10 s. */
+async function downIs(p, want) {
+  let last = null;
+  const ok = await until(
+    async () => {
+      const s = await state(p);
+      if (s) last = downs(s).join(" ");
+      return last === want ? true : null;
+    },
+    10000,
+    want === "" ? "every key up" : `${want} down alone`,
+  ).catch(() => false);
+  return ok ? null : last;
+}
+
+/** A key pressed by `down()` and let go by `up()`: null where the machine had it down alone and the page drew it
+ *  pressed, and neither after; else what was wrong. */
+async function press(p, name, down, up) {
+  await down();
+  const held = await downIs(p, name);
+  const drawn = held === null ? await drawnDown(p) : null;
+  await up();
+  const after = await downIs(p, "");
+  if (held !== null) return { down: held };
+  if (drawn !== name) return { drawn };
+  return after === null ? null : { still: after };
+}
+
+/** One shot of the drawn phone's box, and `more` CSS pixels round it. */
+async function shot(p, file, more = 12) {
+  const clip = await p.eval(`(() => {
+    const r = document.querySelector("[data-drawn-body]").getBoundingClientRect();
+    const x = Math.max(0, r.left - ${more}), y = Math.max(0, r.top - ${more});
+    return { x, y, width: Math.min(innerWidth, r.right + ${more}) - x, height: Math.min(innerHeight, r.bottom + ${more}) - y, scale: 1 };
+  })()`);
+  const { data } = await p.send("Page.captureScreenshot", { format: "png", clip });
+  writeFileSync(file, Buffer.from(data, "base64"));
+}
+
+const WINDOWS = [
+  { id: "phone", viewport: { width: 390, height: 844, deviceScaleFactor: 3, mobile: true } },
+  { id: "tablet", viewport: { width: 820, height: 1180, deviceScaleFactor: 2, mobile: true } },
+  { id: "desktop", viewport: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false } },
+];
+
+/** The pictures (this file's head says of what). */
+async function pictures({ page, importDie, steps }, dir) {
+  mkdirSync(dir, { recursive: true });
+  const errors = [];
+  for (const { id, viewport } of WINDOWS) {
+    for (const mode of ["dark", "light", "forced"]) {
+      const kept = mode === "light" ? "light" : "dark";
+      const preload = `try { localStorage.setItem("ngfxe.mode", ${JSON.stringify(kept)}); } catch {}`;
+      const { b, p, errors: said } = await page({ viewport, preload });
+      try {
+        if (mode === "forced")
+          await p.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+        await importDie(p);
+        await powerOn(p, steps);
+        await toGeneric(p);
+        await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+        await sleep(500);
+        await shot(p, join(dir, `${id}-${mode}.png`));
+        if (viewport.mobile || mode === "forced") continue;
+        const names = (await state(p)).phone.names.filter((n) => ["menu", "edit", "clear"].includes(n));
+        for (const name of names) {
+          const at = await settledCentre(p, `[data-phone-keys] [data-key="${name}"]`);
+          const mouse = { x: at.x, y: at.y, button: "left", clickCount: 1 };
+          await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
+          await sleep(400);
+          await shot(p, join(dir, `${id}-${mode}-${name}-hover.png`));
+          await p.send("Input.dispatchMouseEvent", { type: "mousePressed", ...mouse });
+          await sleep(400);
+          await shot(p, join(dir, `${id}-${mode}-${name}-held.png`));
+          await p.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...mouse });
+          await downIs(p, "");
+        }
+      } finally {
+        errors.push(...said);
+        await b.close();
+      }
+    }
+  }
+  return errors;
+}
+
+export async function drawnKeys({ page, importDie, steps, opt }) {
+  const { b, p, errors } = await page();
+  const wrong = [];
+  let rows;
+  try {
+    await importDie(p);
+    await powerOn(p, 1);
+    if (!(await toGeneric(p))) return { ok: false, error: "no drawn phone to choose" };
+    await p.eval(`document.querySelector("[data-phone-keys]").focus({ preventScroll: true })`);
+    // the keys on the drawn phone: its face's, but the connectors, each once and named
+    rows = await p.eval(
+      `[...document.querySelectorAll("[data-phone-keys] [data-key]")].map((k) => ({ key: k.dataset.key, name: k.getAttribute("aria-label"), on: k.dataset.on }))`,
+    );
+    const face = (await state(p)).phone.names.filter((n) => !CONNECTORS.has(n));
+    if (JSON.stringify(rows.map((r) => r.key).sort()) !== JSON.stringify([...face].sort()))
+      wrong.push({ face, drawn: rows.map((r) => r.key) });
+    if (rows.some((r) => !r.name)) wrong.push({ unnamed: rows.filter((r) => !r.name).map((r) => r.key) });
+    // the power key last: a tap of it does nothing to a phone that starts, a long press would switch it off
+    const order = [...rows].sort((x, y) => (x.key === "power") - (y.key === "power"));
+    for (const { key: name } of order) {
+      const at = await settledCentre(p, `[data-phone-keys] [data-key="${name}"]`);
+      const mouse = { x: at.x, y: at.y, button: "left", clickCount: 1 };
+      await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
+      const tries = [
+        [
+          "mouse",
+          () => p.send("Input.dispatchMouseEvent", { type: "mousePressed", ...mouse, buttons: 1 }),
+          () => p.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...mouse }),
+        ],
+      ];
+      const spot = await keyCentre(p, name);
+      const finger = { x: spot.x, y: spot.y, radiusX: 11, radiusY: 11, id: 0 };
+      tries.push([
+        "finger",
+        () => p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] }),
+        () => p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
+      ]);
+      const codes = pcKeys(name);
+      if (codes.length === 0) wrong.push({ key: name, pc: "no PC key" });
+      for (const code of codes) {
+        tries.push([code, () => key(p, { code, key: "" }, true), () => key(p, { code, key: "" }, false)]);
+      }
+      for (const [by, down, up] of tries) {
+        const w = await press(p, name, down, up);
+        if (w !== null) wrong.push({ key: name, by, ...w });
+      }
+    }
+  } finally {
+    await b.close();
+  }
+  const shots = opt("--shots", null);
+  if (shots) errors.push(...(await pictures({ page, importDie, steps }, shots)));
+  return { ok: wrong.length === 0 && errors.length === 0, keys: rows, wrong, errors };
+}

@@ -134,6 +134,8 @@
 //   kept     a phone kept by an older ngfxe (`test_kept`)
 //   key-hold `--presses` holds of exact machine time (`test_key_hold`)
 //   touch-keys, two-fingers, haptics  (`./fingers.mjs`, `./haptics.mjs`)
+//   drawn-keys  (--die any phone's; --shots DIR) every key of the phone on the drawn phone once, pressed by the mouse, a
+//            finger and its PC key (`./drawn-keys.mjs`)
 // At a page whose env.json names a relay (a local ngfxe-gateway; --die an RM-37 die, the 6610i's 04.40):
 //   internet, relay, relay-faults, counts  (`./net.mjs`)
 // On the machine's core with a registry's images (a published folder at /images/; --good ID), headless Chrome's
@@ -206,6 +208,7 @@ import { stageScenes } from "./stage-layers.mjs";
 import { diagScenes } from "./diag.mjs";
 import { photoHeldScenes } from "./photo-held.mjs";
 import { browserNeedsScenes } from "./browser-needs.mjs";
+import { drawnKeys } from "./drawn-keys.mjs";
 import { keyHighlightScenes } from "./key-highlight.mjs";
 import { hapticsScene } from "./haptics.mjs";
 import { mediaSwitch } from "./media-switch.mjs";
@@ -5520,6 +5523,7 @@ async function buildJourney(files, how = "installer") {
 
 const needsDie = new Set([
   "key-highlight",
+  "drawn-keys",
   ...["owner-card", "owner-delete", "owner-late-list", "owner-take-over", "owner-wait", "owner-restored"],
   ...["kept-refused", "kept-unopened"],
   ...["bfcache-return", "bfcache-return-touch"],
@@ -5646,6 +5650,7 @@ const all = {
   "key-hold": test_key_hold,
   "two-fingers": () => twoFingers({ page, importDie, steps }),
   "touch-keys": () => touchKeys({ page, importDie, steps, opt }),
+  "drawn-keys": () => drawnKeys({ page, importDie, steps, opt }),
   haptics: () =>
     hapticsScene({
       page,

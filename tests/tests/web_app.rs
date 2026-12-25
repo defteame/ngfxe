@@ -1081,6 +1081,44 @@ fn a_finger_presses_the_key_it_reaches_on_every_phone() {
     }
 }
 
+/// The phone drawn without a picture (`test/drawn-keys.mjs`) has every key of the phone, once: on the 5140 (a middle key,
+/// push-to-talk at the edge), the 2300 (C and the power key on its front), the 7610 and the 6600 (the Menu, Edit and C
+/// keys, on a page that offers their family), each key pressed by the mouse, by a finger and by its PC keys has the
+/// machine hold that key alone.
+#[test]
+#[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
+fn the_drawn_phone_has_every_key_and_each_presses_its_own() {
+    let test = "web_app::the_drawn_phone_has_every_key_and_each_presses_its_own";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for (build, query) in [
+        ("npl5-v0317", ""),
+        ("rm4-v0811", ""),
+        ("rh51-v4.0421.4", "?flag.models.early=on"),
+        ("nhl10-v5.53.0", "?flag.models.early=on"),
+    ] {
+        let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
+            continue;
+        };
+        let _ = on_this_die(
+            &format!("{test} {build}"),
+            &dist,
+            &die,
+            &node,
+            query,
+            &[],
+            &["drawn-keys"],
+        );
+    }
+}
+
 /// Two fingers on the 2 and the 9 (the 04.08 die at idle, touch) hold both in the machine's `keys_down` and on screen
 /// through 300 ms of machine time, sliding apart without a pinch; each lift releases its own key. Two fingers on one
 /// key hold it until the last lifts; a mouse and a finger on two keys hold both.

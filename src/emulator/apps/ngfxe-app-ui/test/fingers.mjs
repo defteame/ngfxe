@@ -347,7 +347,7 @@ async function doubleTap(p, at, gap = 60) {
 }
 
 /** The phone's looks in turn: its photo (the default) and the drawn phone (Generic, by the View menu's looks). */
-async function toGeneric(p) {
+export async function toGeneric(p) {
   if (!(await p.eval(`!!document.querySelector("[data-stage-view]")`))) return false;
   const generic = (await looks(p).catch(() => [])).map((l) => l.name).find((t) => /generic/i.test(t)) ?? null;
   if (generic === null) return false;
