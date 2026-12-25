@@ -79,7 +79,7 @@ const CASES: &[(&str, &[Case])] = &[
     ("adc", &[(&["img", "--adc", "0=100"], Refuses)]),
     ("camera", &[(&["img", "--camera", "none"], Takes)]),
     ("mic", &[(&["img", "--mic", "none"], Takes)]),
-    ("rtc", &[(&["img", "--rtc", "r.bin"], Refuses)]),
+    ("rtc", &[(&["img", "--rtc", "r.bin"], Takes)]),
     // cable and air
     ("fbus-send", &[(&["img", "--fbus-send", "100M:0x40:00"], Takes)]),
     ("fbus-until", &[(&["img", "--fbus-until", "0x7f:0x01"], Takes)]),

@@ -5,6 +5,7 @@
 //! are the framework's (`ngfxe_emu_core::build`). Nothing here names a product.
 
 use ngfxe_emu_instruments::knobs::RunKnobs;
+use ngfxe_pmic_uem::RtcState;
 
 /// The TIKU node's knobs.
 #[derive(Clone, Debug)]
@@ -27,6 +28,9 @@ pub struct TikuOptions {
     /// An earlier session's profile of both DSPs' translators (`TikuNode::dsp_xlat_profile`'s bytes) for a warm start:
     /// its blocks are made at first meeting. Not state.
     pub dsp_xlat_profile: Option<alloc::vec::Vec<u8>>,
+    /// `--rtc`'s backup cell, when the file held one: the clock of a kept phone, as its last session left it and the time
+    /// since.
+    pub rtc: Option<RtcState>,
 }
 
 impl Default for TikuOptions {
@@ -44,6 +48,7 @@ impl Default for TikuOptions {
             mic: None,
             mic_sample: false,
             dsp_xlat_profile: None,
+            rtc: None,
         }
     }
 }

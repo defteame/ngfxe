@@ -75,6 +75,8 @@ ngfxe builds its flash image from Nokia's package.
   off. The 6600 plays its start-up tune. A program that draws in 4,096 colours, such as the 6600's game Mix Pix, no
   longer stands still. A file the 6600 sends over infrared comes to the page, which offers to save
   it.
+- The Nokia 6230 is being worked on; ngfxe.com and the Windows download do not offer it yet. In a developer build a kept
+  phone's clock now goes on while the app is closed, and `ngfxe run` takes `--rtc` for it.
 
 ## 0.4.6 — 2026-12-19
 

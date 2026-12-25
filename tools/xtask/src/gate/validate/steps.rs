@@ -2340,6 +2340,30 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("tiku"),
+    // a kept phone's clock: the phone set by its own messages over the cable, started again a day later and asked, and the
+    // second session's log replayed (needs NGFXE_FIRMWARES, and makes the die)
+    Row::new(
+        "features-tiku-clock",
+        "a kept phone's clock of the tiku family goes on from one session to the next (tiku_clock)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_clock",
+                "--locked",
+            ],
+            "a kept phone of the tiku family no longer has the right time in its next session, or the session's log \
+             does not replay to its end",
+        ),
+    )
+    .of("tiku"),
     // the speed bench's TIKU machine is the one `ngfxe run` runs: the 6230's idle, call and recorder states made by both
     // from power-on with the same presses, and a stretch of each class from them, byte for byte (`ngfxe-bench same`;
     // ngfxe built with tiku first; the 6230's die from ngfxe factory's cache, without which the trial fails)

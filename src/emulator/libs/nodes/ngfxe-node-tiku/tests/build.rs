@@ -11,7 +11,7 @@ use ngfxe_desc::{Attach, Fact, Fitment, MemPackage, NorDie, NorGeometry, Part, P
 use ngfxe_emu_bus::Bus;
 use ngfxe_emu_core::Origin;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, NodeRefusal};
-use ngfxe_emu_core::surface::{Applied, Input, PhoneIo};
+use ngfxe_emu_core::surface::{Applied, Input, PhoneIo, RtcBackup};
 use ngfxe_emu_core::{AccessCtx, AgentId, Node, StepNode, Time};
 use ngfxe_ip_wd2::brain::Row;
 use ngfxe_node_tiku::bootrom::{self, STATUS, STATUS_VALUE};
@@ -19,6 +19,7 @@ use ngfxe_node_tiku::dsp_views::{
     ADSP, API_RAM, CDSP, FLASH_BASE, FLASH_BYTES, RESET_PAGE, SDRAM_WINDOW, SDRAM_WINDOW_BYTES, SHARED_RAM,
 };
 use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts};
+use ngfxe_pmic_uem::RtcState;
 use ngfxe_products_tiku::products::rh12::{RH12_0660, RH12_0700, RH12_0720};
 use ngfxe_subsys_lead3::bus::Lead3Side;
 use ngfxe_subsys_lead3::instance::IO;
@@ -615,6 +616,44 @@ fn every_registered_board_builds() {
     for b in [&RH12_0660, &RH12_0700, &RH12_0720] {
         let built = build_on(&ResolvedNode::of(b, NODE).unwrap());
         assert!(built.is_ok(), "{}: {:?}", b.id, built.err());
+    }
+}
+
+/// A kept phone's clock goes on from what the run is given of it, days and alarm included, and is what the next one is
+/// given; a phone with none starts at 0.
+#[test]
+fn a_kept_phone_s_clock_goes_on() {
+    let kept = RtcState {
+        seconds: 3 * 86_400 + 9 * 3_600 + 59,
+        mar: 30,
+        har: 7,
+        cal: 5,
+    };
+    for (rtc, was) in [(Some(kept), RtcBackup::from(kept)), (None, RtcBackup::default())] {
+        let opts = TikuOptions {
+            rtc,
+            ..TikuOptions::default()
+        };
+        // a branch to itself
+        let laid = media(Some(&die(&[0xEAFF_FFFE])));
+        let run_opts = NodeBuildOptions::default();
+        let mut node = TikuBuilder::build(
+            &board(),
+            &run_opts,
+            &opts,
+            support::Quiet::off(),
+            laid,
+            &Accel::default(),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let clock = |n: &TikuNode| n.rtc().expect("a clock");
+        assert_eq!(clock(&node).seconds, was.seconds, "at the start");
+        if rtc.is_some() {
+            assert_eq!(clock(&node), was);
+        }
+        assert_eq!(run(&mut node, TIME_BASE.step_hz() / 4), None);
+        node.device_phase(Time(TIME_BASE.master_hz() * 5 / 2));
+        assert_eq!(clock(&node).seconds, was.seconds + 2, "two seconds and a half on");
     }
 }
 

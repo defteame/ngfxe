@@ -13,7 +13,7 @@ use alloc::vec::Vec;
 use ngfxe_emu_core::inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, TraceCounts, names};
 use ngfxe_emu_core::surface::{
     Applied, Camera, CameraScene, FrameSource, HostPort, Input, Light, MediaView, Microphone, Panel, PhoneIo, PortKind,
-    ReportAsk, ReportSection, ReportValue, SoundStream, SurfaceParts,
+    ReportAsk, ReportSection, ReportValue, RtcBackup, SoundStream, SurfaceParts,
 };
 use ngfxe_emu_instruments::probe::Probe;
 
@@ -174,6 +174,12 @@ impl PhoneIo for TikuNode {
 
     fn memory_card(&self) -> Option<ngfxe_card::Image> {
         self.fab().d.slot.as_deref().map(|s| s.card.image().clone())
+    }
+
+    /// The power chip's clock, with its alarm and calibration registers.
+    fn rtc(&self) -> Option<RtcBackup> {
+        let f = self.fab();
+        Some(f.d.uem.rtc_save(f.cx.now).into())
     }
 
     fn sim_card(&self) -> Option<Vec<u8>> {

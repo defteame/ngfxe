@@ -1132,6 +1132,10 @@ impl TikuNode {
         }
         fab.d.uem.reset(ResetKind::PowerOn, &mut fab.cx);
         fab.drain();
+        // a kept phone's clock goes on
+        if let Some(kept) = &o.rtc {
+            fab.d.uem.rtc_restore(fab.cx.now, kept);
+        }
         crate::fabric::boot_stage(&mut fab.d.brain);
         fab.cx.fx.set_fault_policy(FaultPolicy::Zero);
         let mut cpu: Box<Arm<Ti925tLe, Fab>> = Box::new(Arm::new());

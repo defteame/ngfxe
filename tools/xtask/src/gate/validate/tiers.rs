@@ -1349,6 +1349,7 @@ features-tiku-idle long tiku
 features-tiku-panel long tiku
 features-tiku-selftest-parts long tiku
 features-tiku-music-clips long tiku
+features-tiku-clock long tiku
 bench-same long tiku
 scenarios-long long upp
 scenarios-tiku-long long tiku

@@ -364,6 +364,10 @@ harness = false              # the 6230 on the virtual network: camp, calls and 
 required-features = ["tiku"]
 
 [[test]]
+name = "tiku_clock"          # a kept 6230's clock goes on from one session to the next
+required-features = ["tiku"]
+
+[[test]]
 name = "tiku_devices"
 harness = false              # the 6230's plugs, its battery, its FM radio and its camera
 required-features = ["tiku"]

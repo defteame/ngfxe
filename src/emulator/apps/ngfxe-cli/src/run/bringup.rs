@@ -14,11 +14,11 @@
 //! scripted user (`--scenario`, `--scenario-shots`), the network (`--net`, `--sms-in`, `--call-in`, `--hangup`,
 //! `--settings-in`, `--mms-in`, `--mms-echo`, `--mms-out`, `--ota-offer`, `--internet-from`, `--internet-late`), the
 //! screenshots (`--screenshot`, `--shot-every`, `--shot-scale`), the sound (`--audio-out`), the microphone (`--mic`),
-//! the camera's scene (`--camera`), the run's length and pacing, the snapshots, the replay log, the FBUS cable and
-//! infrared (`--fbus-send`, `--fbus-until`, `--fbus-log`, `--fbus-walk`, `--fbus-tcp`, `--ir-tcp`, `--link-log`), the
-//! installs (`--install`, `--install-at`, `--install-over`), the instruments (`--trace`, `--fold-at`, `--watch`,
-//! `--watch-pc`, `--pc-hist`, `--mmio-*`, `--coverage`, `--uem-log`, `--swi-log`, `--poll-k`, `--report-top`), the
-//! watchdog's mode, `--quiet`, `--mute`, `--json`, `--no-landmarks` and `--placement`.
+//! the camera's scene (`--camera`), the run's length and pacing, the kept clock (`--rtc`), the snapshots, the replay
+//! log, the FBUS cable and infrared (`--fbus-send`, `--fbus-until`, `--fbus-log`, `--fbus-walk`, `--fbus-tcp`,
+//! `--ir-tcp`, `--link-log`), the installs (`--install`, `--install-at`, `--install-over`), the instruments (`--trace`,
+//! `--fold-at`, `--watch`, `--watch-pc`, `--pc-hist`, `--mmio-*`, `--coverage`, `--uem-log`, `--swi-log`, `--poll-k`,
+//! `--report-top`), the watchdog's mode, `--quiet`, `--mute`, `--json`, `--no-landmarks` and `--placement`.
 
 use std::ffi::OsString;
 
@@ -152,11 +152,6 @@ fn refused(o: &SessionOptions, front: &Front, dsp: &DspRequest) -> Vec<String> {
         o.battery.adc.is_some(),
         "--adc",
         "this family's node's power chip reads its board's levels at this rung",
-    );
-    no(
-        o.rtc.file.is_some(),
-        "--rtc",
-        "this family's node keeps no RTC backup cell between runs yet",
     );
     no(o.keep.is_some(), "a phone's folder", NO_FOLDER);
     // state

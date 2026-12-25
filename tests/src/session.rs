@@ -241,6 +241,12 @@ impl Driven {
         self.run_to(to);
         self.command(Command::Key { key, down: false });
     }
+
+    /// What the session leaves, ended (`Session::finish`).
+    #[must_use]
+    pub fn finish(self) -> ngfxe_emu_session::Finish {
+        self.f.s.finish()
+    }
 }
 
 impl Deref for Driven {

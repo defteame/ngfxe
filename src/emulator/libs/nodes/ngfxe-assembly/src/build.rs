@@ -88,9 +88,9 @@ impl From<UppOptions> for NodeKnobs {
 #[cfg(feature = "node-upp")]
 impl NodeKnobs {
     /// The run's options for line `soc`'s node crate: the UPP node takes them all, the TIKU node its `RunKnobs`, SIM
-    /// holder, camera scene, the burst front end's settings, the microphone and its DSPs' translators' profile, the WD2
-    /// node its `RunKnobs`, SIM holder, whether its trace window is mapped, its DSP program's mailbox layout, the
-    /// microphone, the camera's scene, its translators' profile and the kept clock.
+    /// holder, camera scene, the burst front end's settings, the microphone, its DSPs' translators' profile and the kept
+    /// clock, the WD2 node its `RunKnobs`, SIM holder, whether its trace window is mapped, its DSP program's mailbox
+    /// layout, the microphone, the camera's scene, its translators' profile and the kept clock.
     #[must_use]
     pub fn of_line(soc: SocKind, o: UppOptions) -> NodeKnobs {
         match soc {
@@ -107,6 +107,7 @@ impl NodeKnobs {
                 mic: o.mic,
                 mic_sample: o.mic_sample,
                 dsp_xlat_profile: o.dsp_xlat_profile,
+                rtc: o.rtc,
             }),
             #[cfg(feature = "node-wd2")]
             SocKind::Wd2 => NodeKnobs::Wd2(Wd2Options {
