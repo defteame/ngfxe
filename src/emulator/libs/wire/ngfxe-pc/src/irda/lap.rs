@@ -409,7 +409,7 @@ impl Peer {
 
     /// Handles a frame for our connection (DISC, DM, an I frame in sequence, an acknowledgement); true if it carried
     /// the poll/final bit, which gives us the line.
-    fn handle(&mut self, f: &[u8]) -> bool {
+    pub(super) fn handle(&mut self, f: &[u8]) -> bool {
         let (a, c, i) = (f[0], f[1], &f[2..]);
         if (a >> 1) != self.ca && (a >> 1) != BCAST {
             return false;
@@ -445,7 +445,7 @@ impl Peer {
     }
 
     /// Our turn on the line: one I frame (new, or not yet acknowledged) or an RR, with the poll/final bit.
-    fn turn(&mut self) {
+    pub(super) fn turn(&mut self) {
         if self.unacked.is_none() {
             self.unacked = self.txq.pop_front();
         }

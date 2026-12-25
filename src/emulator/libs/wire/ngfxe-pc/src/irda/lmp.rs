@@ -26,6 +26,8 @@ pub const LM_DISC: u8 = 0x02;
 pub const IAS_LSAP: u8 = 0x00;
 /// Our OBEX server's LSAP.
 pub const OBEX_LSAP: u8 = 0x05;
+/// The LSAP of the service a caller offers ([`Peer::offer`]).
+pub const SERVICE_LSAP: u8 = 0x06;
 /// Our IAS client's LSAP (and, one up, our OBEX client's).
 pub const OUR_CLIENT_LSAP: u8 = 0x11;
 /// IAS GetValueByClass.
@@ -87,10 +89,13 @@ pub fn ias_value(class: &str, attr: &str) -> Option<Vec<u8>> {
     match (class, attr) {
         ("Device", "DeviceName") => Some(ias_string(NICKNAME)),
         ("Device", "IrLMPSupport") => Some(vec![0x02, 0x00, 0x03, 0x01, 0x00, 0x00]),
-        ("OBEX" | "OBEX:IrXfer", "IrDA:TinyTP:LsapSel") => Some(ias_int(u32::from(OBEX_LSAP))),
+        ("OBEX" | "OBEX:IrXfer", TTP_LSAP) => Some(ias_int(u32::from(OBEX_LSAP))),
         _ => None,
     }
 }
+
+/// The attribute that says where a service over Tiny TP is.
+const TTP_LSAP: &str = "IrDA:TinyTP:LsapSel";
 
 /// Our IAS table's classes.
 const IAS_CLASSES: [&str; 3] = ["Device", "OBEX", "OBEX:IrXfer"];
@@ -250,7 +255,13 @@ impl Peer {
         Ok(())
     }
 
-    /// The far end connects to one of our LSAPs: the IAS server, OBEX (Tiny TP), or nothing ("no such LSAP").
+    /// Offers a service over Tiny TP: the IAS names `class` at [`SERVICE_LSAP`], and a connection to it is taken.
+    pub fn offer(&mut self, class: &'static str) {
+        self.offers = Some(class);
+    }
+
+    /// The far end connects to one of our LSAPs: the IAS server, OBEX or the service offered (Tiny TP), or nothing ("no
+    /// such LSAP").
     fn on_connect(&mut self, dlsap: u8, slsap: u8, user: &[u8]) {
         match dlsap {
             IAS_LSAP => {
@@ -258,20 +269,24 @@ impl Peer {
                 self.send_ctrl(slsap, IAS_LSAP, LM_CONNECT_CNF, 0, &[]);
                 self.log_info(&format!("IAS: the far end's LSAP {slsap:#x} connects to ours"));
             }
-            OBEX_LSAP => {
-                let c = self.new_conn(OBEX_LSAP, slsap, true);
-                c.up = true;
-                c.send_credit = user.first().map_or(0, |&u| i64::from(u & 0x7F));
-                c.recv_credit = CREDIT;
-                let credit = c.send_credit;
-                self.send_ctrl(slsap, OBEX_LSAP, LM_CONNECT_CNF, 0, &TTP_CONNECT);
-                self.log_info(&format!(
-                    "Tiny TP: the far end's LSAP {slsap:#x} connects to OBEX; it grants {credit} credit(s)"
-                ));
-                self.events.push(Event::Connected(OBEX_LSAP));
-            }
+            OBEX_LSAP => self.on_service(OBEX_LSAP, "OBEX", slsap, user),
+            SERVICE_LSAP if let Some(class) = self.offers => self.on_service(SERVICE_LSAP, class, slsap, user),
             _ => self.send_ctrl(slsap, dlsap, LM_DISC, 0x03, &[]),
         }
+    }
+
+    /// The far end connects to the service `name` on our LSAP `lsap`, over Tiny TP.
+    fn on_service(&mut self, lsap: u8, name: &str, slsap: u8, user: &[u8]) {
+        let c = self.new_conn(lsap, slsap, true);
+        c.up = true;
+        c.send_credit = user.first().map_or(0, |&u| i64::from(u & 0x7F));
+        c.recv_credit = CREDIT;
+        let credit = c.send_credit;
+        self.send_ctrl(slsap, lsap, LM_CONNECT_CNF, 0, &TTP_CONNECT);
+        self.log_info(&format!(
+            "Tiny TP: the far end's LSAP {slsap:#x} connects to {name}; it grants {credit} credit(s)"
+        ));
+        self.events.push(Event::Connected(lsap));
     }
 
     /// An IAS query to our server: GetValueByClass answered from our table; any other operation refused.
@@ -288,7 +303,9 @@ impl Peer {
         let class = latin1(q.get(2..(2 + n).min(q.len())).unwrap_or(&[]));
         let m = usize::from(*q.get(2 + n).ok_or_else(short)?);
         let attr = latin1(q.get((3 + n).min(q.len())..(3 + n + m).min(q.len())).unwrap_or(&[]));
-        let val = ias_value(&class, &attr);
+        let offered = self.offers == Some(class.as_str());
+        let val = ias_value(&class, &attr)
+            .or_else(|| (offered && attr == TTP_LSAP).then(|| ias_int(u32::from(SERVICE_LSAP))));
         self.log_info(&format!(
             "IAS: GetValueByClass({}, {}) -> {}",
             repr(&class),
@@ -298,7 +315,11 @@ impl Peer {
         ));
         match val {
             None => {
-                let rc = if IAS_CLASSES.contains(&class.as_str()) { 2 } else { 1 };
+                let rc = if offered || IAS_CLASSES.contains(&class.as_str()) {
+                    2
+                } else {
+                    1
+                };
                 self.queue(pdu(peer, IAS_LSAP, &[0x80 | op, rc], false));
             }
             Some(v) => {

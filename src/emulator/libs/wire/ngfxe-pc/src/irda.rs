@@ -14,6 +14,7 @@
 pub mod lap;
 pub mod lmp;
 pub mod serial;
+pub mod serve;
 pub mod session;
 pub mod sir;
 pub mod stream;
@@ -101,6 +102,8 @@ pub struct Peer {
     f_timer: Duration,
     // --- IrLMP
     conns: BTreeMap<u8, lmp::Conn>,
+    /// The IAS class of the service offered, if any.
+    offers: Option<&'static str>,
     /// What IrLMP delivered and a session has not taken yet.
     pub events: Vec<Event>,
     /// The peer's addresses, from [`Options::seed`].
@@ -153,6 +156,7 @@ impl Peer {
             awaiting: false,
             f_timer: Duration::from_secs(3),
             conns: BTreeMap::new(),
+            offers: None,
             events: Vec::new(),
             rng,
         }
