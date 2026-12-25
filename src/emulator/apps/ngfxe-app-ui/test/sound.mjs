@@ -24,6 +24,37 @@ import {
  *  sound (50 ms at once on a virtual output [D]). */
 const MOVES_MS = 50;
 
+/** The station's tune, which goes by the phone's time alone: its length, and where it is itself quieter than the sound
+ *  tap's bar for longer than a window or two (ms into it) [D: the tune's own loudness, set to the level the page plays
+ *  it at]. */
+const TUNE_MS = 136_620;
+const TUNE_QUIET = [
+  [19_500, 20_100],
+  [41_500, 42_200],
+  [85_600, 86_300],
+  [132_400, TUNE_MS],
+];
+/** The furthest the tune is heard behind the phone, ms: the longest queue offered. */
+const BEHIND_MS = 2000;
+/** How long the tap may hear nothing where the tune is loud, ms: the ring filled again to its target, and the tap's own
+ *  windows, a tenth of a second each. */
+const HOLE_MS = 400;
+/** The most sound a ring at its target holds, ms: it is trimmed past twice the target (50 ms). */
+const IN_STEP_MS = 100;
+/** The phone's time from a return's beginning to the end of its measurement, ms, and how far into the tune the sound is
+ *  past the queue's wait at its start. */
+const RETURN_MS = 14_000;
+const TUNE_ON_MS = 4_000;
+/** The gaps the core reports that the scene reads (`AudioGap`'s kinds): the driver's model of the ring ran dry, or
+ *  trimmed a burst; the page's output let a sound wait for its queue. */
+const MODEL_RAN_DRY = 11;
+const MODEL_TRIM = 12;
+const QUEUE_WAIT = 13;
+/** How long the machine has kept up once an output put in place of another goes on at once, ms (`DRAIN_CALM_US`), and
+ *  the time a report may be old. */
+const KEPT_UP_MS = 10_000;
+const REPORT_MS = 500;
+
 /** The scenes, over e2e.mjs's helpers: its page (`page`), waits and readings, the sound tap's script, the run's options
  *  and the app's address. */
 export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation, audible, SOUND_TAP, opt, url }) {
@@ -231,21 +262,66 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
     );
   }
 
-  /** What the page's newest context played since `from`: how many of its windows ran (`running`) and were heard; its
-   *  clock now and a second later (advancing); how many contexts the page made. */
-  async function newestHeard(p, from) {
+  /** Whether the station's tune is loud throughout what may be heard at the phone's time `ms`: up to `BEHIND_MS` behind
+   *  it. */
+  function tuneLoud(ms) {
+    const at = ms % TUNE_MS;
+    // the tune's end is quiet too, so what is heard behind its start is not
+    return at >= BEHIND_MS && TUNE_QUIET.every(([from, to]) => at + 200 < from || at - BEHIND_MS > to);
+  }
+
+  /** The sound's gaps as the core reported them last ([start, length, kind], ms of the core's clock). */
+  async function gapsNow(p) {
+    return ((await state(p))?.core?.stats?.gaps ?? []).map((g) => [g.t / 1000, g.len / 1000, g.kind]);
+  }
+
+  /** The sound the page's output holds, ms, as its worklet said last: how far behind the phone a listener hears it. */
+  async function heldNow(p) {
+    const audio = (await state(p))?.core?.stats?.driver?.audio;
+    return audio ? Math.round(audio.fill / 16) : null;
+  }
+
+  /** What the page's newest context played since `from`, the phone at `phone` ms then: how many of its windows ran
+   *  (`running`) and were heard (`loud`); of those in which the station's tune is loud (`due`), how many were heard and
+   *  the longest time none was (`hole_ms`, from the context's first window on); its clock now and a second later
+   *  (advancing); how many contexts the page made. */
+  async function newestHeard(p, from, phone) {
     const clock0 = await p.eval(`window.__soundTap.contexts.at(-1)?.currentTime ?? null`);
     await sleep(1000);
-    return p.eval(`(() => {
+    const [m, w, to] = await p.eval(`(() => {
       const tap = window.__soundTap;
       const at = tap.contexts.length - 1;
       const w = tap.windows.filter((x) => x[0] >= ${from} && x[4] === at && x[5] === "sink");
       const ran = w.filter((x) => x[1] === "running");
-      return { contexts: tap.contexts.length, state: tap.contexts[at]?.state ?? null, windows: w.length,
+      return [{ contexts: tap.contexts.length, state: tap.contexts[at]?.state ?? null, windows: w.length,
         running: ran.length, loud: ran.filter((x) => x[2] > 0.01).length,
         rms_max: Math.max(0, ...ran.map((x) => x[2])),
-        clock: [${clock0}, tap.contexts[at]?.currentTime ?? null] };
+        clock: [${clock0}, tap.contexts[at]?.currentTime ?? null] },
+        w.map((x) => [x[0] - ${from}, x[1] === "running" && x[2] > 0.01]), performance.now() - ${from}];
     })()`);
+    // the phone's time at each window, its pace even over the few seconds
+    const pace = ((await guestMs(p)) - phone) / to;
+    let due = 0;
+    let heard = 0;
+    let hole_ms = 0;
+    let quiet = null;
+    let last = null;
+    for (const [ms, loud] of w) {
+      if (!tuneLoud(phone + ms * pace)) {
+        quiet = null;
+        continue;
+      }
+      due++;
+      if (loud) {
+        heard++;
+        quiet = null;
+      } else {
+        quiet ??= last ?? ms;
+        hole_ms = Math.max(hole_ms, Math.round(ms - quiet));
+      }
+      last = ms;
+    }
+    return { ...m, due, heard, hole_ms };
   }
 
   /** The newest context plays on: all its windows ran, and its clock moved on. */
@@ -254,36 +330,71 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
     return m.windows > 0 && m.running === m.windows && a !== null && b !== null && b - a > 0.5;
   }
 
-  /** Heard again: most of the newest context's windows ran and were loud, and its clock moved on. */
+  /** The tune was loud long enough to judge by: a second and a half of windows. */
+  const judged = (m) => m.due >= 15;
+
+  /** Heard again: the newest context's clock moved on, and the tap heard the tune wherever it is loud, but for
+   *  `HOLE_MS` and, where the sound had to wait for its queue, that wait (`queued_ms`). */
   function heardAgain(m) {
     const [a, b] = m.clock;
-    return m.windows > 0 && m.loud * 2 > m.windows && m.rms_max > 0.01 && a !== null && b !== null && b - a > 0.5;
+    return (
+      judged(m) && m.hole_ms <= HOLE_MS + m.queued_ms && m.rms_max > 0.01 && a !== null && b !== null && b - a > 0.5
+    );
   }
 
-  /** The station after a return: about five seconds of the newest context, with the phone's time they began at
-   *  (`phone_ms`); measured once more only where the context plays on and was quiet. The station's tune follows the
-   *  phone's time alone, 136.6 s long, its last five near silence: a measurement that begins 130 to 134 s into it hears
-   *  less than half its windows on a page that plays it [D: the tune's own loudness, which the scene's quiet returns
-   *  follow], and one that begins five seconds later most of them. */
-  async function stationAgain(p) {
+  /** No further behind the phone than before the return (`before`, `heldNow`), but where the sound had to wait for its
+   *  queue. */
+  const noFurtherBehind = (m, before) =>
+    m.queued_ms > 0 || (m.held_ms !== null && m.held_ms <= Math.max(before ?? 0, 0) + IN_STEP_MS);
+
+  /** Where the tune's quiet end would come into a return's measurement: until the tune is on again. */
+  async function tuneAhead(p) {
+    const now = await guestMs(p);
+    const at = now % TUNE_MS;
+    if (at + RETURN_MS > TUNE_QUIET.at(-1)[0]) await guestWait(p, now, TUNE_MS - at + TUNE_ON_MS);
+  }
+
+  /** The station after a return, `gaps` being those reported before it: about five seconds of the newest context, with
+   *  the phone's time they began at (`phone_ms`) and the sound held at their end (`held_ms`); measured once more only
+   *  where the context plays on and the tune was too quiet to judge by. `queued_ms`: how long the sound waited for its
+   *  queue since; `due_wait`: whether it had to, the driver's model of the ring having run dry or trimmed a burst in
+   *  the ten seconds before (`null`: no wait). */
+  async function stationAgain(p, gaps) {
+    const seen = Math.max(0, ...gaps.map(([t]) => t));
     const tries = [];
     for (;;) {
       const from = await p.eval("performance.now()");
       const phone_ms = await guestMs(p);
       await guestWait(p, phone_ms, 4000);
-      const m = { phone_ms: Math.round(phone_ms), ...(await newestHeard(p, from)) };
+      const m = { phone_ms: Math.round(phone_ms), ...(await newestHeard(p, from, phone_ms)) };
+      m.held_ms = await heldNow(p);
+      const now = await gapsNow(p);
+      const waits = now.filter(([t, , kind]) => kind === QUEUE_WAIT && t > seen);
+      m.queued_ms = Math.round(Math.max(0, ...waits.map(([, ms]) => ms)));
+      m.due_wait =
+        waits.length === 0
+          ? null
+          : waits.every(([at]) =>
+              now.some(
+                ([t, ms, kind]) =>
+                  (kind === MODEL_RAN_DRY || kind === MODEL_TRIM) &&
+                  t <= at + REPORT_MS &&
+                  t + ms >= at - KEPT_UP_MS - REPORT_MS,
+              ),
+            );
       tries.push(m);
-      if (tries.length === 2 || heardAgain(m) || !playsOn(m)) return tries;
+      if (tries.length === 2 || judged(m) || !playsOn(m)) return tries;
     }
   }
 
-  /** How loud the station was at each measurement of a return (`stationAgain`), in words: a second one never hides the
-   *  first. */
+  /** What was heard of the station at each measurement of a return (`stationAgain`), in words: a second one never hides
+   *  the first. */
   const loudness = (tries) =>
     tries.map(
       (m, i) =>
-        `${i === 0 ? "first" : "again"}: ${m.loud} of ${m.windows} windows loud, the loudest ${m.rms_max.toFixed(3)}, ` +
-        `the phone at ${(m.phone_ms / 1000).toFixed(1)} s`,
+        `${i === 0 ? "first" : "again"}: ${m.heard} of the ${m.due} windows the tune is loud in, silent for ` +
+        `${m.hole_ms} ms at most, ${m.queued_ms} ms of them its queue's, ${m.held_ms} ms behind, the loudest ` +
+        `${m.rms_max.toFixed(3)}, the phone at ${(m.phone_ms / 1000).toFixed(1)} s`,
     );
 
   /** A return's new contexts (`replaced`, the sound tap's count) as intended, `why` being the page's reason for its
@@ -389,7 +500,10 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
    *  at the return), `interrupted` (held until the next tap resumes it), `interrupted-still` and `dead` (the tap
    *  replaces the context: `replacedAsMeant`), and `silent` (held once its clock is seen still; the tap replaces it).
    *  Each return is heard at the page's output and the sound item reads "on"; its line keeps the clocks around its taps
-   *  and resumes (`clocksAround`). */
+   *  and resumes (`clocksAround`). A new context goes on at once where the emulator kept up; its sound waits for the
+   *  queue only where it did not (`due_wait`), and is else no further behind the phone than before the return
+   *  (`noFurtherBehind`). A return that would meet the tune's quiet end, the last as a rule, comes after the tune began
+   *  again (`tuneAhead`), so with the queue that its start waited for. */
   async function test_sound_return() {
     const good = opt("--good");
     if (!good) throw new Error("the sound-return test needs --good ID (the 6220's ready-made image)");
@@ -421,18 +535,16 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
       const first = await stillScreen(p, 3000, 300000);
       const road = await toStation(p, "RH-20", { idle: first, note: takesSettingsNote("RH-20") }, finger);
       /** A tap that only gives the page the person's activation: View, on every shell's bar for a finger and a mouse
-       *  alike; its menu (or sheet) opened by the tap and closed by Escape, a key that gives no activation itself. The
-       *  phone's sound waits for the tap, never for the key. */
+       *  alike; its menu opened by the tap and closed by a second one, its sheet by one above it. No key: one cuts what
+       *  the sound's output holds, so a return after it would not show what a new output is given. */
       const layers = `document.querySelectorAll('[role="menu"], [role="dialog"]').length`;
       const touch = async () => {
         const before = await p.eval(layers);
         const at = await settledCentre(p, "[data-stage-view]");
-        if (finger) await fingerTap(p, at.x, at.y);
-        else await p.click(at.x, at.y);
+        const tap = (y) => (finger ? fingerTap(p, at.x, y) : p.click(at.x, y));
+        await tap(at.y);
         await until(async () => ((await p.eval(layers)) > before ? true : null), 5000, "View opened by the tap");
-        const esc = { code: "Escape", key: "Escape", windowsVirtualKeyCode: 27 };
-        await p.send("Input.dispatchKeyEvent", { type: "keyDown", ...esc });
-        await p.send("Input.dispatchKeyEvent", { type: "keyUp", ...esc });
+        await tap(finger ? 8 : at.y);
         await until(async () => ((await p.eval(layers)) <= before ? true : null), 5000, "View closed again");
       };
       const sign = async (want, ms) =>
@@ -443,8 +555,11 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
         ).catch(() => false);
       const returns = [];
       for (const how of ["frozen", "suspended", "interrupted", "interrupted-still", "dead", "silent"]) {
+        await tuneAhead(p);
         const began = await p.eval("performance.now()");
         const before = await p.eval("window.__soundTap.contexts.length");
+        const gaps = await gapsNow(p);
+        const heldBefore = await heldNow(p);
         await p.eval(`window.__webkit.next = ${how === "frozen" ? "null" : JSON.stringify(how)}`);
         // longer than a tap's activation lasts (five seconds): the return has none
         await away(b, p, 6000, how === "frozen");
@@ -457,17 +572,30 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
         }
         const on = await sign("on", 8000);
         await keep(`${how}-on`);
-        const tries = await stationAgain(p);
+        const tries = await stationAgain(p, gaps);
         const m = tries.at(-1);
         const replaced = m.contexts - before;
         const sound = await p.eval("window.__ngfxe.state().sound");
         const ok =
           heardAgain(m) &&
+          noFurtherBehind(m, heldBefore) &&
+          m.due_wait !== false &&
           on === true &&
           (held === null || held.sign === true) &&
           replacedAsMeant(how, replaced, sound?.replacedFor ?? null);
         const around = await clocksAround(p, began);
-        returns.push({ how, ok, loudness: loudness(tries), held, on, replaced, heard: tries, sound, around });
+        returns.push({
+          how,
+          ok,
+          loudness: loudness(tries),
+          held_before_ms: heldBefore,
+          held,
+          on,
+          replaced,
+          heard: tries,
+          sound,
+          around,
+        });
       }
       const applied = await p.eval("window.__webkit.applied");
       // a sound kept whole (the start-up tune: the page's DSP is the phone's own code) played while the station plays
