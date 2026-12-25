@@ -514,10 +514,10 @@ impl Vnet {
     /// for the network's T3193 (§9.3.2.6). RH-20 04.08 ignored an assignment sent there and answered the new TBF's
     /// polls with the old one's final PACKET DOWNLINK ACK/NACK, which acknowledged blocks it never took \[C\].
     pub(crate) fn establish_dl(&mut self, fx: &mut Effects) {
-        let g = &mut self.gprs;
-        if g.dl.state != DlState::None || g.dlq_n == 0 {
+        if self.gprs.dl.state != DlState::None || !self.gprs_dl_waits() {
             return;
         }
+        let g = &mut self.gprs;
         if !g.ul.active || g.ul.fin {
             if self.cell.gprs && !self.user_plane.dl.want && self.user_plane.sm.pdp.iter().any(|p| p.active) {
                 self.user_plane.dl.want = true;
@@ -537,12 +537,8 @@ impl Vnet {
         if !g.ctl_push(&blk) {
             return;
         }
-        g.dl = DlTbf {
-            state: DlState::Assigned,
-            tfi: GPRS_DL_TFI,
-            ..DlTbf::default()
-        };
         inc(&mut g.n_pda);
+        self.gprs_dl_begin();
         self.user_plane.dl.heard_at = self.now.max(1); // the watch (`dlassign.rs`)
         vlog!(
             self,
@@ -555,6 +551,9 @@ impl Vnet {
 
     fn release_dl(&mut self, fx: &mut Effects, why: &str) {
         self.gprs.dl.state = DlState::None;
+        if self.pdch_cs != Cs::Cs1 {
+            self.gprs.dl.nacked = 0; // nothing put back
+        }
         self.user_plane.dl.ended_at = self.now;
         self.user_plane.dl.ia_at = 0;
         self.user_plane.dl.idle_at = 0;
@@ -671,6 +670,7 @@ impl Vnet {
         let idle_at = self.user_plane.dl.idle_at;
         let delay_over = idle_at != 0 && self.now >= idle_at.saturating_add(self.ms_ticks(DELAYED_RELEASE_MS));
         let mut emptied = false;
+        let waits = self.gprs_dl_waits();
         let g = &mut self.gprs;
         let stalled = g.dl.stalled();
         // delayed release: a TBF with no frames left, or a full window, counts blocks since its last data block
@@ -690,7 +690,7 @@ impl Vnet {
             && g.ul.has_tlli
             && !resolved
             && g.ctl_n == 0
-            && g.dlq_n != 0
+            && waits
             && g.dl.state == DlState::None
         {
             // The uplink TBF's last block came before contention resolution, and frames wait for a downlink TBF on its
@@ -837,10 +837,13 @@ impl Vnet {
             }
             vlog!(self, fx, "{}", Block("ul", b, l2, &What(d)));
         }
-        let g = &mut self.gprs;
-        if !g.ul.active || d.tfi != g.ul.tfi {
+        if !self.gprs.ul.active || d.tfi != self.gprs.ul.tfi {
             return;
         }
+        if d.ti && !self.gprs.ul.has_tlli {
+            self.gprs_dl_not_heard(fx);
+        }
+        let g = &mut self.gprs;
         inc(&mut g.n_ul_data);
         if d.ti {
             if !g.ul.has_tlli {

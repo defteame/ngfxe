@@ -61,6 +61,7 @@ impl Vnet {
         if self.gprs.ul.active {
             self.release_ul(fx, "the MS asks for another");
         }
+        self.gprs_dl_not_heard(fx);
         self.user_plane.pua_wait = PUA_AFTER_BLOCKS;
         self.user_plane.pua_tlli = tlli;
         vlog!(self, fx, "VNET gprs: PACKET RESOURCE REQUEST tlli={tlli:08X}");

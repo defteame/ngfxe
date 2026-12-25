@@ -16,6 +16,13 @@
 //! frames wait for the MS's next uplink TBF; one assigned on a PACCH goes on the uplink TBF's PACCH while it lasts,
 //! else on the CCCH. Every TBF is watched: RM-37 04.40 took no downlink TBF assigned on a PACCH during its contention
 //! resolution, and such a TBF, unwatched, stayed "assigned" with nobody on it for minutes \[C\].
+//!
+//! **An assignment not heard.** An MS that begins an access of its own as its paging block goes out misses the
+//! assignment in it. Its first uplink block tells: an MS that takes a downlink assignment gives its access up (44.018
+//! §3.5.2.1.2), so the unanswered TBF ends there and another is assigned on the uplink TBF's PACCH. The blocks sent
+//! to nobody are kept and go first on the next TBF, after the watch too. (The 7610's first name lookup in CS-4 lost two
+//! answers that way and took 6 s \[C\].) In CS-1 only the watch ends the TBF and what was sent on it is lost, as in the
+//! runs recorded in it.
 
 use ngfxe_gsm::csn1::CsnWriter;
 use ngfxe_gsm::ie::cstr;
@@ -23,7 +30,7 @@ use ngfxe_gsm::tdma;
 use ngfxe_um::{Cs, L2Block, UmBlock};
 
 use crate::bss::{b4, ia_head};
-use crate::gprs::{DlState, GPRS_DL_TFI};
+use crate::gprs::{DlState, DlTbf, GPRS_DL_TFI, WS};
 use crate::{Effects, Vnet, inc, vlog};
 
 /// \[S\] How long after a downlink TBF ends before a new one is assigned on the CCCH: the cell's T3192 (500 ms,
@@ -66,7 +73,7 @@ impl Vnet {
     /// Writes the downlink assignment into `l2` for CCCH block `b`, if one is due and `b` is the MS's paging block.
     pub(crate) fn gprs_ccch_ia(&mut self, fx: &mut Effects, b: &UmBlock, l2: &mut L2Block) -> bool {
         let d = self.user_plane.dl;
-        if !self.cell.gprs || !d.want || self.gprs.dl.state != DlState::None || self.gprs.dlq_n == 0 {
+        if !self.cell.gprs || !d.want || self.gprs.dl.state != DlState::None || !self.gprs_dl_waits() {
             return false;
         }
         if self.gprs.ul.active && !self.gprs.ul.fin {
@@ -83,11 +90,7 @@ impl Vnet {
             return false;
         }
         ia_downlink(self, b.frame, l2);
-        self.gprs.dl = crate::gprs::DlTbf {
-            state: DlState::Assigned,
-            tfi: GPRS_DL_TFI,
-            ..crate::gprs::DlTbf::default()
-        };
+        self.gprs_dl_begin();
         let u = &mut self.user_plane.dl;
         u.want = false;
         u.ia_at = self.now.max(1);
@@ -104,6 +107,66 @@ impl Vnet {
         true
     }
 
+    /// Whether anything waits for a downlink TBF: frames, or blocks put back ([`Vnet::gprs_dl_put_back`]).
+    pub(crate) fn gprs_dl_waits(&self) -> bool {
+        let g = &self.gprs;
+        g.dlq_n != 0 || self.pdch_cs != Cs::Cs1 && g.dl.state == DlState::None && g.dl.nacked != 0
+    }
+
+    /// The downlink TBF just assigned: a new one, which begins with the last one's blocks where they were put back.
+    pub(crate) fn gprs_dl_begin(&mut self) {
+        let mut t = DlTbf::default();
+        if self.pdch_cs != Cs::Cs1 && self.gprs.dl.nacked != 0 {
+            t = self.gprs.dl;
+            t.wait = 0;
+            if self.gprs.dlq_n == 0 {
+                self.user_plane.dl.idle_at = self.now.max(1); // no frame follows them: the delayed release's start
+            }
+        }
+        t.state = DlState::Assigned;
+        t.tfi = GPRS_DL_TFI;
+        self.gprs.dl = t;
+    }
+
+    /// Ends the downlink TBF the MS leaves unanswered. In CS-2 to CS-4 its blocks are put back, marked as missing: all
+    /// are still kept, from BSN 0 on, where the next TBF begins too. One the MS had answered before (V(A) past 0), and
+    /// any in CS-1, loses what was sent, and the first waiting frame goes whole on the next.
+    fn gprs_dl_put_back(&mut self) {
+        let cs1 = self.pdch_cs == Cs::Cs1;
+        let t = &mut self.gprs.dl;
+        if !cs1 && t.state != DlState::Final && t.v_a == 0 && t.acked == 0 {
+            t.nacked = (0..t.outstanding().min(WS)).fold(0, |m, bsn| m | 1 << bsn);
+        } else {
+            t.off = 0;
+            if !cs1 {
+                t.nacked = 0;
+            }
+        }
+        t.state = DlState::None;
+        let u = &mut self.user_plane.dl;
+        u.ia_at = 0;
+        u.idle_at = 0;
+        inc(&mut u.n_unanswered);
+    }
+
+    /// The MS speaks on an uplink TBF of its own access: a downlink TBF assigned on the CCCH that it has not answered
+    /// is one it never heard of, so its frames go on another, on this uplink TBF's PACCH. The MS was not on the TBF, so
+    /// no T3193 runs.
+    pub(crate) fn gprs_dl_not_heard(&mut self, fx: &mut Effects) {
+        let d = self.user_plane.dl;
+        if self.pdch_cs == Cs::Cs1 || self.gprs.dl.state == DlState::None || d.ia_at == 0 || d.heard_at != d.ia_at {
+            return;
+        }
+        let tfi = self.gprs.dl.tfi;
+        self.gprs_dl_put_back();
+        self.user_plane.dl.tries = 0;
+        vlog!(
+            self,
+            fx,
+            "VNET gprs: downlink TBF {tfi} not heard, the MS accesses: ends, the frames assigned on its PACCH"
+        );
+    }
+
     /// The MS answered its downlink TBF (a PACKET DOWNLINK ACK/NACK): the watch and the CCCH's tries restart.
     pub(crate) fn gprs_dl_heard(&mut self) {
         let u = &mut self.user_plane.dl;
@@ -118,12 +181,8 @@ impl Vnet {
             return;
         }
         let tfi = self.gprs.dl.tfi;
-        self.gprs.dl.state = DlState::None;
-        self.gprs.dl.off = 0; // the first waiting frame goes whole on the next TBF
-        self.user_plane.dl.ia_at = 0;
-        self.user_plane.dl.idle_at = 0;
+        self.gprs_dl_put_back();
         self.user_plane.dl.ended_at = self.now;
-        inc(&mut self.user_plane.dl.n_unanswered);
         if d.ia_at == 0 {
             vlog!(
                 self,

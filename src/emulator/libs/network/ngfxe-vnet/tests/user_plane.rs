@@ -599,6 +599,83 @@ fn an_answer_after_the_last_block_waits_until_the_handset_is_back() {
     assert!(cs1.iter().any(|&a| a < 0), "CS-1: {cs1:?}");
 }
 
+/// Two frames whose downlink TBF is assigned on the CCCH in a paging block the handset does not read. Their blocks go out
+/// all the same, to nobody: the first frame whole and a part of the second.
+#[test]
+fn frames_sent_to_nobody_go_again_on_the_next_tbf() {
+    const SHORT: [u8; 45] = [0x55; 45];
+    const LONG: [u8; 490] = [0xAA; 490];
+    // how often the handset has each frame in the end, and the TDMA frames from the assignment to the last block
+    let run = |cs: Cs, accesses: bool| {
+        let mut ms = Ms::new();
+        ms.n.pdch_cs = cs;
+        let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+        ms.send_one_phase(&f);
+        ms.listen_out();
+        ms.frames.clear();
+        let g = &mut ms.n.gprs;
+        g.dlq[0][..45].copy_from_slice(&SHORT);
+        g.dlq[1][..490].copy_from_slice(&LONG);
+        (g.dlq_len[0], g.dlq_len[1], g.dlq_n) = (45, 490, 2);
+        ms.n.user_plane.dl.want = true;
+        let ia = ms.wait_ccch_assignment(300).expect("an assignment on the CCCH");
+        assert_eq!(ia[3] >> 4, 3, "TBF, downlink");
+        let from = ms.fn_;
+        // 7 blocks for the handset to get ready, 3 with the first frame, 6 of the second's 25
+        for _ in 0..16 {
+            let _ = ms.pdch(None);
+        }
+        assert_eq!(
+            (ms.n.gprs.dlq_n, ms.n.gprs.dl.off != 0),
+            (1, true),
+            "the second frame begun"
+        );
+        let (mut up, mut on) = (None, false);
+        let mut out = Vec::new();
+        if accesses {
+            // a GMM STATUS, which has no answer
+            ms.access();
+            let f = ms.llc(llc::SAPI_GMM, &[0x08, 0x20, 0x6F]);
+            out = Ms::ul_blocks(&f, Some(0xC000_0001));
+            out.reverse();
+        } else {
+            let ia = ms
+                .wait_ccch_assignment(1_000)
+                .expect("the assignment again, after the watch");
+            assert_eq!(ia[3] >> 4, 3, "TBF, downlink");
+            on = true;
+        }
+        for _ in 0..200 {
+            let send = up.take().or_else(|| out.pop());
+            let d = ms.pdch(send.as_ref());
+            match control(&d) {
+                Some(("PDA", _)) => on = true,
+                Some(("PUAN", _)) if d[0] & 0x08 != 0 => up = Some(PCA), // the final ack, polled
+                None if on => ms.take(&d, &mut up),
+                _ => {}
+            }
+            if ms.frames.iter().any(|f| f[..] == LONG) {
+                break;
+            }
+        }
+        assert_eq!(ms.n.user_plane.dl.n_unanswered, 1);
+        let whole = |want: &[u8]| ms.frames.iter().filter(|f| f[..] == *want).count();
+        (whole(&SHORT), whole(&LONG), tdma::fn_sub(ms.fn_, from))
+    };
+    // the handset accesses: its uplink TBF carries the next assignment, and both frames are there before the watch would
+    // have ended the TBF it never heard of
+    let (short, long, frames) = run(Cs::Cs4, true);
+    assert_eq!((short, long), (1, 1), "each frame once");
+    let watch = ngfxe_vnet::gprs::dlassign::ANSWER_MS * HZ / 1_000 / TPF;
+    assert!(u64::from(frames) < watch, "{frames} frames of the watch's {watch}");
+    // it stays on the CCCH: the same after the watch
+    let (short, long, _) = run(Cs::Cs4, false);
+    assert_eq!((short, long), (1, 1), "each frame once, after the watch");
+    // in CS-1, as in the runs recorded in it, the frame sent to nobody is lost and the other goes whole
+    let (short, long, _) = run(Cs::Cs1, false);
+    assert_eq!((short, long), (0, 1), "CS-1");
+}
+
 /// The handset's TCP SYN to the operator's site, as an SN-UNITDATA PDU (N-PDU `npdu`).
 fn syn(npdu: u16) -> Vec<u8> {
     let e = ngfxe_ipnet::wire::Ends {
