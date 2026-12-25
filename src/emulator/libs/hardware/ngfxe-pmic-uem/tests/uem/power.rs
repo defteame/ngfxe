@@ -258,6 +258,11 @@ fn test_uem_charge_switch() {
     let sw = b.uem[0].charge_switch(b.ctx.now);
     assert!(sw.closed);
     assert_eq!(sw.avg_q8, 256);
+    // At 1 Hz the bit that forces the switch open does nothing: an empty phone charges with it still set.
+    b.wr(0x0D, u32::from(cha::PWM | cha::SWOFF | cha::HZ1), PC_PWM_SET);
+    let sw = b.uem[0].charge_switch(b.ctx.now);
+    assert!(sw.closed);
+    assert_eq!(sw.avg_q8, 256);
     // Off, the switch is open whatever the registers held.
     b.wr(0x12, 0x00, PC_WDOG_KICK);
     assert!(!b.uem[0].charge_switch(b.ctx.now).closed);

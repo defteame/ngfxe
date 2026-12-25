@@ -17,7 +17,8 @@ impl Uem {
         let c = self.char_ctrl();
         let mut avg = 0u32;
         let mut on = false;
-        if self.charger_present && self.power_mode == mode::PWR_ON && c & cha::PWM != 0 && c & cha::SWOFF == 0 {
+        let held_open = self.reg[0x0D] & (cha::SWOFF | cha::HZ1) == cha::SWOFF;
+        if self.charger_present && self.power_mode == mode::PWR_ON && c & cha::PWM != 0 && !held_open {
             if c & cha::HZ1 != 0 {
                 let duty = u32::from(self.reg[0x0E] & 0xFF);
                 let tps = self.ticks_per_second;
@@ -35,9 +36,9 @@ impl Uem {
         (on, avg)
     }
 
-    /// The charge switch at `now`. It conducts with a charger in, the UEM on, the software PWM on (`CharCtrlR` bit 3)
-    /// and not forced open (bit 1): in 1 Hz mode for `CharPWMR/255` of each second from each cycle's start, in 32 Hz
-    /// mode all the time. `powered_on` is whether the UEM is in `PWR_ON`.
+    /// The charge switch at `now`. It conducts with a charger in, the UEM on and the software PWM on (`CharCtrlR` bit
+    /// 3): in 1 Hz mode for `CharPWMR/255` of each second from each cycle's start, in 32 Hz mode all the time unless it
+    /// is forced open (bit 1). `powered_on` is whether the UEM is in `PWR_ON`.
     #[must_use]
     pub fn charge_switch(&self, now: u64) -> ChargeSwitch {
         let (closed, avg_q8) = self.charge_switch_at(Some(now));

@@ -133,7 +133,10 @@ pub mod audio {
 pub mod cha {
     /// 1 Hz PWM; 0 = 32 Hz.
     pub const HZ1: u16 = 0x01;
-    /// The charge switch forced open.
+    /// The charge switch forced open, at 32 Hz and with the software PWM off. At 1 Hz it does nothing: the firmware
+    /// sets or clears it with the other two and leaves it as it stands when it sets 1 Hz, and the 7610 and the 6230,
+    /// switched off with an empty battery, set it just before they start to charge at 1 Hz \[C:fw RH-51 04.0421.4 and
+    /// RH-12 05.50 for the writes; D\].
     pub const SWOFF: u16 = 0x02;
     /// The charging cut-off: 5.1 V, 0 = 3.6 V.
     pub const OVV: u16 = 0x04;
