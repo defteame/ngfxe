@@ -115,11 +115,13 @@ The Nokia 6600 (NHL-10, on the 7610's chip) is still being brought up, as one bo
 
 A developer build of the command line (`--features wd2`) runs its first start's questions, the idle screen and the
 menus, with its screen, keys, lights, sound, camera and memory card. On the built-in network it registers, makes and
-takes calls, sends and receives text messages, and opens pages from the web.
+takes calls, sends and receives text messages, and opens pages from the web. Over infrared it takes Java and Symbian
+apps, pictures, tones, recordings, business cards and calendar entries into its Inbox, and sends its own files.
 
 What is missing, beside what the 7610 lacks:
 
 - Most of it runs slower than real time.
+- PC Suite does not reach it over infrared.
 - Its Bluetooth module answers the phone but finds no other device.
 - Only its global software with its European variant (English, French and German) is tried. Its image is built from two
   installers, one with the software and one with the variant.

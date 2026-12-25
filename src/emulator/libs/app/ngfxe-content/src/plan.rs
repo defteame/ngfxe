@@ -705,54 +705,16 @@ pub fn plan_route(
     if let Some(dir) = by_path {
         name_max = name_max.min(phonet::PATH_MAX.saturating_sub(dir.chars().count() + 1));
     }
-    let file_max = u64::from(l.file_max.value().unwrap_or(u32::MAX));
     let chunk = opts.chunk.min(l.fbus_write_max.value().unwrap_or(opts.chunk)).max(1);
     let mut warnings = Vec::new();
     let mut files: Vec<PlanFile> = Vec::new();
     let mut ops: Vec<PcOp> = Vec::new();
-    let too_big = |n: usize| -> Option<String> {
-        (n as u64 > file_max).then(|| {
-            format!(
-                "{n} bytes, larger than the {file_max} bytes {} keeps in one file",
-                caps.title
-            )
-        })
-    };
     match (content, route.recipe) {
         (Content::Suite(s), InstallRecipe::FsSuite { game, other, .. })
         | (Content::Suite(s), InstallRecipe::ObexFolderSuite { game, other }) => {
-            let jar_max = l.jar_max.value().unwrap_or(u32::MAX) as usize;
-            if s.jar.len() > jar_max {
-                return Err(Refusal::new(
-                    &title,
-                    format!(
-                        "the JAR is {} bytes; {} runs suites of at most {jar_max} bytes (it would list this one as \
-                         broken)",
-                        s.jar.len(),
-                        caps.title
-                    ),
-                ));
-            }
-            if let Some(why) = too_big(s.jar.len()) {
-                return Err(Refusal::new(&title, why));
-            }
-            if let (Some(d), Some(max)) = (s.data_size, l.data_size_max.value())
-                && d > max
-            {
-                return Err(Refusal::new(
-                    &title,
-                    format!(
-                        "the suite asks for {d} bytes of data (MIDlet-Data-Size); {} gives at most {max}",
-                        caps.title
-                    ),
-                ));
-            }
+            suite_fits(s, caps)?;
             warnings.extend(s.platform_warnings(&caps.java, caps.title));
-            let folder_name = phone_name(&s.name, forbidden, name_max.saturating_sub(4), "MIDlet");
-            let jar_name = match s.jad_jar_name() {
-                Some(n) if n.to_ascii_lowercase().ends_with(".jar") => phone_name(n, forbidden, name_max, "MIDlet.jar"),
-                _ => format!("{folder_name}.jar"),
-            };
+            let (folder_name, jar_name) = suite_names(s, forbidden, name_max);
             let jad_name = format!("{}.jad", stem(&jar_name));
             let jad = s.jad_for(&jar_name);
             let jad_max = l.jad_max.value().unwrap_or(u32::MAX) as usize;
@@ -813,6 +775,14 @@ pub fn plan_route(
                 }
             }
         }
+        // to the inbox the JAR alone: the phone's installer reads the suite's manifest and asks its questions from it
+        (Content::Suite(s), InstallRecipe::ObexInbox { .. }) => {
+            suite_fits(s, caps)?;
+            warnings.extend(s.platform_warnings(&caps.java, caps.title));
+            let (_, jar_name) = suite_names(s, forbidden, name_max);
+            files.push(PlanFile::new(jar_name.clone(), s.jar.clone()));
+            file_ops(caps, route.recipe, &title, (chunk, None), &jar_name, &mut ops)?;
+        }
         (Content::VCard(_, c, _), InstallRecipe::PhonebookWrite) => {
             let Some((_, number)) = c.numbers.first() else {
                 return Err(Refusal::new(
@@ -848,7 +818,7 @@ pub fn plan_route(
                     ),
                 ));
             };
-            if checked && let Some(why) = too_big(b.len()) {
+            if checked && let Some(why) = over_file_max(b.len(), caps) {
                 return Err(Refusal::new(&title, why));
             }
             let named = if ext.is_empty() {
@@ -906,6 +876,51 @@ pub fn plan_route(
         }
     }
     Ok(plan)
+}
+
+/// Whether the build runs the suite `s`: its JAR within the build's largest and its file limit, its data within what a
+/// suite may ask for.
+fn suite_fits(s: &Suite, caps: &ContentCaps) -> Result<(), Refusal> {
+    let l = &caps.limits;
+    let n = s.jar.len() as u64;
+    let refused = |why: String| Err(Refusal::new(&s.name, why));
+    if let Some(max) = l.jar_max.value().filter(|&max| n > u64::from(max)) {
+        return refused(format!(
+            "the JAR is {n} bytes; {} runs suites of at most {max} bytes (it would list this one as broken)",
+            caps.title
+        ));
+    }
+    if let Some(why) = over_file_max(s.jar.len(), caps) {
+        return refused(why);
+    }
+    if let (Some(d), Some(max)) = (s.data_size, l.data_size_max.value())
+        && d > max
+    {
+        return refused(format!(
+            "the suite asks for {d} bytes of data (MIDlet-Data-Size); {} gives at most {max}",
+            caps.title
+        ));
+    }
+    Ok(())
+}
+
+/// Why a file of `n` bytes is too large for the build; `None` when it is not.
+fn over_file_max(n: usize, caps: &ContentCaps) -> Option<String> {
+    let max = caps.limits.file_max.value().filter(|&max| n as u64 > u64::from(max))?;
+    Some(format!(
+        "{n} bytes, larger than the {max} bytes {} keeps in one file",
+        caps.title
+    ))
+}
+
+/// The suite's folder on the phone and its JAR's name there, the JAD's own for it where it gives one.
+fn suite_names(s: &Suite, forbidden: &str, name_max: usize) -> (String, String) {
+    let folder = phone_name(&s.name, forbidden, name_max.saturating_sub(4), "MIDlet");
+    let jar = match s.jad_jar_name() {
+        Some(n) if n.to_ascii_lowercase().ends_with(".jar") => phone_name(n, forbidden, name_max, "MIDlet.jar"),
+        _ => format!("{folder}.jar"),
+    };
+    (folder, jar)
 }
 
 /// The path of the folder `into` names.

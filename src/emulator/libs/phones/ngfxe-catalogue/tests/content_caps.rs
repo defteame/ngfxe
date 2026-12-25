@@ -39,11 +39,12 @@ fn a_build_is_found_by_its_identity_s_spelling() {
 /// a file on the phone or to read its own.
 #[cfg(feature = "wd2")]
 #[test]
-fn the_wd2_builds_take_the_operator_s_settings_and_no_files() {
-    use ngfxe_desc::content::SettingsOta;
-    for (designator, version, id) in [
-        ("RH-51", "4.0421.4", "rh51-v4.0421.4"),
-        ("NHL-10", "5.53.0", "nhl10-v5.53.0"),
+fn the_wd2_builds_take_the_operator_s_settings_and_files_into_the_inbox() {
+    use ngfxe_desc::content::{ContentKind, InstallRecipe, SettingsOta, Transport};
+    // the links that carry files to each
+    for (designator, version, id, links) in [
+        ("RH-51", "4.0421.4", "rh51-v4.0421.4", &[][..]),
+        ("NHL-10", "5.53.0", "nhl10-v5.53.0", &[Transport::Irda][..]),
     ] {
         let c = ngfxe_catalogue::content_caps(designator, version)
             .unwrap_or_else(|| panic!("{designator} {version}: no content caps"));
@@ -54,10 +55,35 @@ fn the_wd2_builds_take_the_operator_s_settings_and_no_files() {
             Some(SettingsOta::ClientProvisioningByName),
             "{id}"
         );
+        let given: Vec<Transport> = c.transports.iter().map(|t| t.transport).collect();
+        assert_eq!(given, links, "{id}");
         assert!(
-            c.transports.is_empty() && c.routes.is_empty() && c.folders.is_empty(),
-            "{id}"
+            c.transports.iter().all(|t| !t.before.is_empty()),
+            "{id}: how it goes on"
         );
+        assert!(c.folders.is_empty(), "{id}");
+        // each link carries an app of either kind, a picture, a tone, a card and an entry, and the phone's Inbox takes them all
+        for &t in links {
+            for k in [
+                ContentKind::MidletSuite,
+                ContentKind::SymbianApp,
+                ContentKind::Jpeg,
+                ContentKind::Midi,
+                ContentKind::VCard,
+                ContentKind::VCalendar,
+            ] {
+                assert!(
+                    c.routes_of(k).any(|r| r.transport == t),
+                    "{id}: {} over {t:?}",
+                    k.words()
+                );
+            }
+        }
+        for r in c.routes {
+            assert!(links.contains(&r.transport), "{id}: {r:?}");
+            assert!(matches!(r.recipe, InstallRecipe::ObexInbox { .. }), "{id}: {r:?}");
+            assert!(!r.after.is_empty(), "{id}: what the phone asks: {r:?}");
+        }
     }
 }
 

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What NHL-10's build takes as content (`ngfxe_desc::content`): the form of the operator's settings and its browser's
-//! way to the operator's home page, as its runs measured them. No route is known yet: nothing was put on the phone from
-//! a computer, and its files are not read from its flash.
+//! way to the operator's home page, as its runs measured them, and the files its Inbox takes over infrared
+//! ([`crate::content::inbox`]). Its files are not read from its flash.
 
-use ngfxe_desc::content::{ContentCaps, ContentLimits, JavaPlatform, SettingsNote, SettingsOta};
-use ngfxe_desc::{Fact, SwVersion};
+use ngfxe_desc::content::{
+    ContentCaps, ContentLimits, JavaPlatform, Route, SettingsNote, SettingsOta, Transport, TransportCaps, UserStep,
+};
+use ngfxe_desc::{Ev, Fact, SwVersion};
+
+use crate::content::inbox;
 
 /// The runs that measured the settings' form: the build's factory die on the network's GPRS cell, the internet through
 /// the host, at its first start.
@@ -32,11 +36,38 @@ const HOME: &str = "run: V 5.53.0's factory die with the settings saved: Menu, S
 const JAVA: &str = "run: V 5.53.0's factory die, its browser's requests at the operator's gateway: the User-Agent \
                     `Nokia6600/1.0 (5.53.0) SymbianOS/7.0s Series60/2.0 Profile/MIDP-2.0 Configuration/CLDC-1.0`";
 
-/// Nothing goes to the phone from a computer yet.
-const NO_ROUTE: &str = "not measured: no route puts a file on the phone yet";
+/// Infrared, and how it goes on and off.
+const INFRARED: &str = "run: V 5.53.0's factory die, Menu, Connect., Infrared: \"Infrared activated\"; found, connected at \
+                        115,200 bit/s and pushed to by the virtual PC; it goes off by itself about a minute after its last use";
+
+/// What came into the Inbox over infrared.
+const PUSHED: &str = "run: V 5.53.0's factory die, a file of each kind pushed over infrared and opened from the Inbox: a \
+                      Java app and a Symbian app installed (\"Installation complete\", their names and icons in the \
+                      menu at once) and started, a business card saved to Contacts, an entry to Calendar, a JPEG, a GIF, a \
+                      PNG, a BMP and a WBMP picture shown, a tone and a voice recording played";
+
+/// What an Inbox route does not show.
+const NO_BOUND: &str = "not measured: no bound was met over infrared, a Java app of 901 KB the largest file sent";
+
+/// What only a PC's file browser would meet.
+const NO_FOLDERS: &str = "not measured: files go to the Inbox alone, under the names they are sent by";
+
+static IR_ON: [UserStep; 1] = [UserStep {
+    text: "Turn on the phone's infrared: Menu › Connect. › Infrared (about a minute without use turns it off again)",
+    ev: Ev::c(INFRARED),
+}];
+
+static TRANSPORTS: [TransportCaps; 1] = [TransportCaps {
+    transport: Transport::Irda,
+    before: &IR_ON,
+    ev: Ev::c(INFRARED),
+}];
+
+static ROUTES: [Route; 11] = inbox(Transport::Irda, Ev::c(PUSHED));
 
 /// 6600, V 5.53.0. The operator's settings as authenticated client provisioning, one message for the internet and the
-/// picture messages, saved from the Inbox \[C:run\]; the home page is the browser's first bookmark \[C:run\].
+/// picture messages, saved from the Inbox \[C:run\]; the home page is the browser's first bookmark \[C:run\]. Files over
+/// infrared, to the Inbox \[C:run\].
 pub(super) static NHL10_5_53_0: ContentCaps = ContentCaps {
     id: "nhl10-v5.53.0",
     title: "Nokia 6600 (NHL-10), V 5.53.0",
@@ -49,17 +80,17 @@ pub(super) static NHL10_5_53_0: ContentCaps = ContentCaps {
         },
         "builds.yaml: the build 43c7abce4ce9cec9ae80dd201cbdc9f15c1651fee4a4a62276c0cd3487bf54ed (V 5.53.0)",
     ),
-    transports: &[],
-    routes: &[],
+    transports: &TRANSPORTS,
+    routes: &ROUTES,
     folders: &[],
     limits: ContentLimits {
-        file_max: Fact::Unknown(NO_ROUTE),
-        name_max: Fact::Unknown(NO_ROUTE),
-        name_forbidden: Fact::Unknown(NO_ROUTE),
-        jar_max: Fact::Unknown(NO_ROUTE),
-        jad_max: Fact::Unknown(NO_ROUTE),
-        data_size_max: Fact::Unknown(NO_ROUTE),
-        fbus_write_max: Fact::Unknown(NO_ROUTE),
+        file_max: Fact::Unknown(NO_BOUND),
+        name_max: Fact::Unknown(NO_FOLDERS),
+        name_forbidden: Fact::Unknown(NO_FOLDERS),
+        jar_max: Fact::Unknown(NO_BOUND),
+        jad_max: Fact::Unknown("not measured: the JAR goes without its JAD"),
+        data_size_max: Fact::Unknown(NO_BOUND),
+        fbus_write_max: Fact::Unknown("not measured: nothing is written over FBUS"),
     },
     java: JavaPlatform {
         profile: Fact::c("MIDP-2.0", JAVA),

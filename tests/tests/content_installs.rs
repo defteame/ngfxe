@@ -13,6 +13,7 @@ use std::time::Duration;
 use ngfxe_bytes::endian::be_u32;
 use ngfxe_catalogue::caps;
 use ngfxe_content::{FolderPut, Install, InstallPlan, Item, JobOptions, Next, Options, PutInto, plan_all};
+use ngfxe_desc::Ev;
 use ngfxe_desc::content::{ContentCaps, ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport};
 use ngfxe_pc::fbus::decode::PhonebookEntry;
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
@@ -662,7 +663,7 @@ fn an_inbox_push_is_an_obex_push_and_folder_browsing_a_folder_put() {
     let jad = synth::jad("IrGame", &jar, "IrGame.jar");
     let by_infrared = |c: &&&ContentCaps| {
         let mut routes = c.routes_of(ContentKind::MidletSuite);
-        routes.any(|r| r.transport == Transport::Irda)
+        routes.any(|r| r.transport == Transport::Irda && !matches!(r.recipe, InstallRecipe::ObexInbox { .. }))
     };
     for c in caps::all().filter(by_infrared) {
         let plan = one(&[Item::new("IrGame.jad", &jad), Item::new("IrGame.jar", &jar)], c, IRDA);
@@ -730,6 +731,53 @@ fn an_inbox_push_is_an_obex_push_and_folder_browsing_a_folder_put() {
             1
         )
     );
+}
+
+/// A phone that installs an app from its inbox (Series 60) gets the JAR alone, within the build's limits, by its MIME type.
+#[test]
+fn a_suite_to_the_inbox_is_its_jar() {
+    static TO_INBOX: [Route; 1] = [Route {
+        kind: ContentKind::MidletSuite,
+        transport: Transport::Irda,
+        recipe: InstallRecipe::ObexInbox {
+            mime: "application/java-archive",
+        },
+        lands: "Menu",
+        after: &[],
+        ev: Ev::d("made for this test"),
+    }];
+    let c = ContentCaps {
+        routes: &TO_INBOX,
+        ..*caps::by_id("rh20-0408").unwrap()
+    };
+    let jar = synth::jar("IrGame", 0xFF8000, "");
+    let jad = synth::jad("IrGame", &jar, "Download.jar");
+    let plan = one(
+        &[Item::new("IrGame.jad", &jad), Item::new("IrGame.jar", &jar)],
+        &c,
+        IRDA,
+    );
+    assert_eq!(plan.lands, "Menu");
+    let n = Install::new(plan, JobOptions::default()).start();
+    assert_eq!(
+        n,
+        Next::Run(Job::ObexPush {
+            on: ngfxe_pc::Transport::Irda,
+            name: String::from("Download.jar"),
+            mime: Some(String::from("application/java-archive")),
+            data: jar,
+            obex_max: 65_535,
+            timeout: Duration::from_secs(30),
+        })
+    );
+    // 04.08 runs 79,000 bytes at most
+    let o = Options {
+        transports: IRDA,
+        ..Options::default()
+    };
+    let big = synth::jar_padded("Big", 80_000);
+    let r = plan_all(&[Item::new("Big.jar", &big)], &c, &o).remove(0).unwrap_err();
+    assert!(r.why.contains("runs suites of at most 79000 bytes"), "{r}");
 }
 
 #[test]
