@@ -13,6 +13,7 @@
 
 pub mod lap;
 pub mod lmp;
+pub mod serial;
 pub mod session;
 pub mod sir;
 pub mod stream;

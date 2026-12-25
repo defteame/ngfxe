@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! `ngfxe irda gateway`: the phone's infrared for PC tools that have none. No current system has an infrared stack, but
-//! Gammu (`proxyphonet`) and obexftp (`-n`) can talk to a service through a plain connection. The gateway is the PC with
-//! infrared in front of the phone: it finds the phone, holds the link, and gives each tool that connects to its port the
-//! service behind it.
+//! Gammu (`proxyphonet`) and obexftp (`-n`) can talk to a service through a plain connection, and so can a terminal or a
+//! dialler to the phone's modem. The gateway is the PC with infrared in front of the phone: it finds the phone, holds the
+//! link, and gives each tool that connects to its port the service behind it.
 //!
 //! The link is held for as long as the gateway runs, found again when the phone lets go of it. Each command of such a
 //! tool is a connection of its own, and finding the phone takes longer than the tool waits. One tool at a time; the next
@@ -23,7 +23,7 @@ use ngfxe_pc_tcp::wire::Wire as _;
 
 use crate::exit;
 
-/// The port Phonet is served at when neither service is named.
+/// The port Phonet is served at when no service is named.
 const PHONET_PORT: u16 = 6101;
 /// How long one look for the phone lasts before the person is told again.
 const LOOK: Duration = Duration::from_secs(150);
@@ -38,12 +38,15 @@ pub(crate) struct GatewayArgs {
     /// The phone's air: `--ir-tcp`'s address, [HOST:]PORT (host 127.0.0.1)
     #[arg(long, value_name = "[HOST:]PORT")]
     tcp: String,
-    /// The port for tools that speak Phonet, as Gammu's `proxyphonet` does [default: 6101 when --obex is not given]
+    /// The port for tools that speak Phonet, as Gammu's `proxyphonet` does [default: 6101 when no other service is given]
     #[arg(long, value_name = "PORT")]
     phonet: Option<u16>,
     /// The port for tools that speak OBEX, as obexftp's `-n` does (it looks for port 650)
     #[arg(long, value_name = "PORT")]
     obex: Option<u16>,
+    /// The port for tools that speak to a modem (AT commands), on a phone that offers one over infrared
+    #[arg(long, value_name = "PORT")]
+    modem: Option<u16>,
 }
 
 /// A port, and the service behind it.
@@ -54,9 +57,15 @@ struct Port {
 
 /// Listens at each port asked for.
 fn listen(a: &GatewayArgs) -> Result<Vec<Port>, String> {
-    let phonet = a.phonet.or(a.obex.is_none().then_some(PHONET_PORT));
+    let phonet = a
+        .phonet
+        .or((a.obex.is_none() && a.modem.is_none()).then_some(PHONET_PORT));
     let mut ports = Vec::new();
-    for (framing, port) in [(Framing::Phonet, phonet), (Framing::Obex, a.obex)] {
+    for (framing, port) in [
+        (Framing::Phonet, phonet),
+        (Framing::Obex, a.obex),
+        (Framing::Serial, a.modem),
+    ] {
         let Some(port) = port else { continue };
         let listener = bind::listen(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port)).map_err(|e| {
             if bind::taken(&e) {
@@ -83,6 +92,7 @@ const fn name(f: Framing) -> &'static str {
     match f {
         Framing::Phonet => "Phonet",
         Framing::Obex => "OBEX",
+        Framing::Serial => "modem",
     }
 }
 
