@@ -244,6 +244,73 @@ describe("New from firmware files: what it takes, and a build's files in their s
     expect(within(build).getByRole("button", { name: /^Rebuild/ })).toBeEnabled();
   });
 
+  it("a version of two installers: either one makes its card, which names the other and takes it", async () => {
+    const core = createMockCore({ tickMs: 20 });
+    const firmware = core.firmware.bind(core);
+    core.firmware = async () => {
+      const table = await firmware();
+      const second = { role: "variant_installer", name: "ab12_b.exe", what: "second installer", format: "" } as const;
+      return {
+        forms: table.forms,
+        models: table.models.map((m) => ({
+          ...m,
+          builds: m.builds.map((b) => ({ ...b, files: [...b.files.filter((f) => f.role === "installer"), second] })),
+        })),
+      };
+    };
+    const builds = ["ab12-0100"];
+    core.firmwareFiles = (files) =>
+      Promise.resolve(
+        [...files].map((f) => {
+          const name = (f as File).name;
+          const one = { path: name, name, size: 1, what: "a data package installer", builds };
+          return name === "first.exe"
+            ? { ...one, role: "installer" as const, without_variant: builds }
+            : { ...one, role: "variant_installer" as const };
+        }),
+      );
+    // no variant of the first's own: the tested one is asked for
+    core.firmwareVariants = (build) => Promise.resolve({ type: "firmware_variants", build, entries: [] });
+    const { user } = await modelPage(undefined, core);
+    const part = await view(user, PACKAGE);
+    expect(within(part).getByRole("list", { name: "Accepted files" })).toHaveTextContent(
+      "Its second installer, beside it: the tested variant is in that one.",
+    );
+    expect(part.querySelector('[data-supported="ab12-0100"]')).toHaveTextContent(
+      "V 01.00 — for example ab12_100.exe and ab12_b.exe",
+    );
+    const input = document.getElementById("ngfxe_firmware") as HTMLInputElement;
+    const give = (name: string) => userEvent.setup({ applyAccept: false }).upload(input, [new File(["x"], name)]);
+    await give("second.exe");
+    const card = await within(part).findByRole("listitem", { name: "V 01.00 from your files" });
+    const states = () =>
+      [...card.querySelectorAll<HTMLElement>("li[data-file]")].map((x) => [x.dataset.file, x.dataset.fileState]);
+    expect(states()).toEqual([
+      ["installer", "needed"],
+      ["variant_installer", "added"],
+    ]);
+    expect(within(card).getByRole("listitem", { name: "ab12_100.exe" })).toHaveTextContent(
+      "Needed to build: the phone's software is in this installer.",
+    );
+    expect(within(card).getByRole("button", { name: "Add the installer: ab12_100.exe" })).toBeEnabled();
+    expect(within(card).queryByRole("button", { name: /^(Build|Rebuild)/ })).toBeNull();
+    await give("first.exe");
+    await waitFor(() => {
+      expect(states()).toEqual([
+        ["installer", "added"],
+        ["variant_installer", "added"],
+      ]);
+    });
+    expect(within(card).getByRole("button", { name: /^Rebuild/ })).toBeEnabled();
+    // the second let go: asked for by its package's usual name
+    await user.click(within(part).getByRole("button", { name: "Remove second.exe" }));
+    expect(within(card).getByRole("listitem", { name: "ab12_b.exe" })).toHaveTextContent(
+      "Needed to build: the tested variant is in this second installer.",
+    );
+    expect(within(card).getByRole("button", { name: "Add the second installer: ab12_b.exe" })).toBeEnabled();
+    expect(within(card).queryByRole("button", { name: /^(Build|Rebuild)/ })).toBeNull();
+  });
+
   it("with the product file alone: no card, as a version's card comes with its installer", async () => {
     const { user } = await modelPage();
     const part = await view(user, PACKAGE);

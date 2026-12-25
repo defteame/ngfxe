@@ -35,6 +35,7 @@ fn die_of(fw: &Corpus) -> Result<(Vec<u8>, &'static ngfxe_desc::Board), Failed> 
     let r = dct4_tiku::recipe(product, build, &ngfxe_emu_factory::NoLibrary).ok_or_else(|| fail("no recipe"))?;
     let files = Files {
         package: Package::One(package),
+        variant_package: None,
         pm: None,
         corpus_mcu: None,
     };

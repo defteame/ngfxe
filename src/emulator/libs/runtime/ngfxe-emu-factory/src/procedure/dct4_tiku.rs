@@ -43,7 +43,7 @@ use crate::error::{FactoryError, Stage};
 use crate::host::{Host, Progress};
 use crate::inputs::{At, Files, Inputs};
 use crate::make::{self, Options, Say, Stages};
-use crate::recipe::{BuildRecipe, Library, Root, Trust, located};
+use crate::recipe::{BuildRecipe, Library, Trust, installers};
 use crate::stages::{self, Run, extraction_answer};
 use crate::stamp::{Final, Key, LayStamp, StageA, Stamp};
 
@@ -142,13 +142,14 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
     if rule.procedure != PROCEDURE {
         return None;
     }
+    let (installer, variant_installer) = installers(pins, lib);
     Some(BuildRecipe {
         build: String::from(build.id),
         title: String::from(build.title),
         product: String::from(designator),
         firmware: ngfxe_catalogue::support::version_text(build.mcu_version()?),
-        installer: located(lib, &pins.package.digest, Root::Firmwares)
-            .unwrap_or_else(|| String::from(pins.package.name)),
+        installer,
+        variant_installer,
         dpc: pins.container.map(String::from),
         mcu: String::from(pins.member(ImageRole::Mcu)?),
         // the MCU decrypted from the package, so the installer alone makes the die

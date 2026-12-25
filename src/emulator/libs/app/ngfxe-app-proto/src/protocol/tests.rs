@@ -1501,6 +1501,7 @@ fn firmware_files_carry_a_loose_file_s_members() {
         role,
         builds: vec!["xx1-0634".into()],
         members,
+        without_variant: Vec::new(),
         kind: None,
         unlisted: Vec::new(),
     };
@@ -1563,6 +1564,7 @@ fn installer_json() -> String {
             role: Some(FileRole::Installer),
             builds: vec!["xx1-0634".into()],
             members: Vec::new(),
+            without_variant: Vec::new(),
             kind: None,
             unlisted: Vec::new(),
         }],
@@ -1598,6 +1600,7 @@ fn an_unlisted_build_s_row_comes_with_its_file() {
             role: Some(FileRole::Installer),
             builds: vec!["xx1-v0515".into()],
             members: Vec::new(),
+            without_variant: Vec::new(),
             kind: None,
             unlisted: vec![ModelSupport {
                 product: "XX-1".into(),

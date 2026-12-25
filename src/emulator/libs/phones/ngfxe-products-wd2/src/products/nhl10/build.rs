@@ -53,6 +53,7 @@ static PINS: BuildPins = BuildPins {
             sha256: "9fc22709f74846b92a110d3c4d7b500db4995dc503524005f25c0237c110b5d6",
         },
     },
+    variant_package: None,
     container: None,
     members: &[(ImageRole::Mcu, CORE), (ImageRole::Ppm, VARIANT)],
     product_file: None,

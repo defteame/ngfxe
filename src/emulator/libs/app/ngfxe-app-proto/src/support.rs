@@ -17,6 +17,9 @@ use serde::{Deserialize, Serialize};
 pub enum FileRole {
     /// The data package installer: the firmware (MCU), its language packs and content.
     Installer,
+    /// A second data package installer, with a version's variants alone: the first holds its firmware without the
+    /// reference variant.
+    VariantInstaller,
     /// The Phoenix product file (`.pm`): the product's permanent memory the factory writes.
     ProductFile,
     /// One of a package's files given loose (a main image's flash file, a language pack, a content package or image,
@@ -272,6 +275,11 @@ pub struct FirmwareFile {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<FlashMember>>", optional))]
     pub members: Vec<FlashMember>,
+    /// The builds among [`FirmwareFile::builds`] whose firmware it holds without their reference variant: a second
+    /// installer holds that ([`FileRole::VariantInstaller`]; omitted when empty).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub without_variant: Vec<String>,
     /// What it is, by its content: beside its role, what a file of a form not taken is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]

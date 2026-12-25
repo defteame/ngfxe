@@ -7,11 +7,12 @@ use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::{PackageRule, PmSource, Product};
 use ngfxe_fw_core::ctx::DefaultCtx;
 
-use super::identify::{base, installer_builds, is_product_file};
+use super::identify::{base, is_product_file};
+use super::installers::{installer_builds, installers_of};
 use crate::inputs::open_package;
 use crate::unlisted::Unlisted;
 
-/// The variants of a package a person gives: per registered build it holds, the package's table
+/// The variants of a package a person gives: per registered build whose main image it holds, the package's table
 /// ([`ngfxe_fw_facade::package::variants`], by the product's designator) and the entry that is the product's reference
 /// variant ([`crate::variant::reference_entry`]); then per build no product lists, its table and the entry holding the
 /// product's reference code. Empty for a file that is no installer of a build the factory makes, or a package without
@@ -25,6 +26,7 @@ pub fn variants(name: &str, bytes: &[u8]) -> Vec<Offered> {
         let reference = crate::variant::reference_entry(product, build, &entries);
         Some(Offered {
             build: id,
+            own: entries.len(),
             entries,
             reference,
         })
@@ -34,6 +36,7 @@ pub fn variants(name: &str, bytes: &[u8]) -> Vec<Offered> {
         let reference = u.reference_entry(&entries);
         Some(Offered {
             build: u.id(),
+            own: entries.len(),
             entries,
             reference,
         })
@@ -41,15 +44,37 @@ pub fn variants(name: &str, bytes: &[u8]) -> Vec<Offered> {
     registered.chain(unlisted).collect()
 }
 
+/// The variants of `build` (a registered build's id, or one no product lists) in the installers among `files`: the
+/// table of the one that holds it ([`variants`]), of a build of two the first one's and the second's
+/// ([`super::Installers::variants`]). `None` where none of them holds the build, or its package names no variant (it is
+/// read as a set of files).
+///
+/// # Errors
+/// Of a build of two installers, in words: the one with the main image is not among them, or a table does not read.
+#[must_use]
+pub fn variants_of(build: &str, files: &[(String, Vec<u8>)]) -> Option<Result<Offered, String>> {
+    if let Some(given) = installers_of(build, files) {
+        return match given.variants() {
+            Err(_) if !given.of_two() => None,
+            table => Some(table),
+        };
+    }
+    let found = |(name, bytes): &(String, Vec<u8>)| variants(name, bytes).into_iter().find(|o| o.build == build);
+    files.iter().find_map(found).map(Ok)
+}
+
 /// A build's variants in a package ([`variants`]).
 #[derive(Clone, Debug)]
 pub struct Offered {
     /// The build's id.
     pub build: String,
-    /// The package's table: its entries.
+    /// The package's table: its entries, then those of a build's second installer ([`super::Installers::variants`]).
     pub entries: Vec<ngfxe_fw_facade::package::PackageVariant>,
     /// The reference variant's entry, by index.
     pub reference: Option<usize>,
+    /// How many of the entries, the first ones, are the package's with the main image; those after lie in the second
+    /// installer.
+    pub own: usize,
 }
 
 /// The table of variants of the package `bytes` named `name` for `product`, read where its files lie
@@ -155,21 +180,19 @@ impl Offer {
 }
 
 /// The variants `files` offer for `build` (a registered build's id, or one no product lists), the files as
-/// [`build_given`](super::build_given) takes them: from an installer among them that holds the build, its package's
-/// table ([`variants`]); else from their set, its packs ([`crate::set::variants`]). The reference variant is marked.
+/// [`build_given`](super::build_given) takes them: from the installers among them that hold the build, their tables
+/// ([`super::Installers::variants`], [`variants`]); else from their set, its packs ([`crate::set::variants`]). The
+/// reference variant is marked.
 ///
 /// # Errors
 /// A build this ngfxe does not make; files that hold neither its table nor its main image with a language pack (an
-/// installer whose package names no variant, RH-37's).
+/// installer whose package names no variant, RH-37's); a build's second installer without the one with its main image.
 pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, String> {
     if CATALOGUE.build(build).is_none() && Unlisted::by_id(build).is_none() {
         return Err(crate::unlisted::no_build(build));
     }
     let rest: Vec<(String, Vec<u8>)> = files.iter().filter(|(n, b)| !is_product_file(n, b)).cloned().collect();
-    for (name, bytes) in &rest {
-        let Some(o) = variants(name, bytes).into_iter().find(|o| o.build == build) else {
-            continue;
-        };
+    if let Some(o) = variants_of(build, &rest).transpose()? {
         return Ok(o
             .entries
             .iter()

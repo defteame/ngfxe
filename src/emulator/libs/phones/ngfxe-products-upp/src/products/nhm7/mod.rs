@@ -367,6 +367,7 @@ static PINS_0620: BuildPins = BuildPins {
             sha256: "9c124cdaf67c5dcb6e8e94908db71f5774a86dcd40edd63282f8e11e7ab99dfa",
         },
     },
+    variant_package: None,
     container: None,
     members: &[(ImageRole::Mcu, "nhm75506.200"), (ImageRole::Ppm, "nhm75506.20c")],
     product_file: None,

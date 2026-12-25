@@ -433,6 +433,7 @@ static PINS_0541: BuildPins = BuildPins {
             sha256: "b9ad02faf739115703fe82a51ea83cd837b704cfe27365853c49b22608c52cf4",
         },
     },
+    variant_package: None,
     container: None,
     members: &[
         (ImageRole::Mcu, "nhl4jx05.410"),

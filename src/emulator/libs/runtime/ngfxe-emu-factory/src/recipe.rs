@@ -21,7 +21,8 @@
 //! [`recipe`] takes either die id.
 
 use ngfxe_desc::{
-    Board, Build, Digest, FirmwarePairing, ImageRole, MadeRecord, PmSource, ProcedureId, Product, SwTypeRule,
+    Board, Build, BuildPins, Digest, FilePin, FirmwarePairing, ImageRole, MadeRecord, PmSource, ProcedureId, Product,
+    SwTypeRule,
 };
 use ngfxe_emu_proto::options::DspChoice;
 use serde::{Deserialize, Serialize};
@@ -78,6 +79,10 @@ pub struct BuildRecipe {
     pub firmware: String,
     /// The data package installer: its path under the firmwares root in the host's library, else its name.
     pub installer: String,
+    /// The variant's own installer, spelled as [`BuildRecipe::installer`] is, where that one holds the main image
+    /// without the variant ([`BuildPins::variant_package`](ngfxe_desc::BuildPins::variant_package)); `None` where one
+    /// installer holds every member, and for a set of files.
+    pub variant_installer: Option<String>,
     /// A solid archive inside the installer that holds the payload (the EMEA/APAC 9.x packages).
     pub dpc: Option<String>,
     /// The MCU flash file inside the package.
@@ -136,6 +141,9 @@ pub struct ProcedureKey {
 pub struct KeyFields {
     /// `installer`.
     pub installer: String,
+    /// `variant-installer`: the variant's own installer; absent from every key whose recipe names one installer.
+    #[serde(default, rename = "variant-installer", skip_serializing_if = "Option::is_none")]
+    pub variant_installer: Option<String>,
     /// `dpc`.
     pub dpc: Option<String>,
     /// `mcu`.
@@ -197,11 +205,31 @@ impl PartialEq for BuildRecipe {
 impl Eq for BuildRecipe {}
 
 impl BuildRecipe {
+    /// Its installers in a line: the one, or the two (`a.exe and b.exe`).
+    #[must_use]
+    pub fn installers_text(&self) -> String {
+        match &self.variant_installer {
+            Some(v) => format!("{} and {v}", self.installer),
+            None => self.installer.clone(),
+        }
+    }
+
+    /// This recipe laid from its installer alone: a variant the package with the main image holds itself, or a person's
+    /// file that holds every member.
+    #[must_use]
+    pub fn of_one_installer(self) -> BuildRecipe {
+        BuildRecipe {
+            variant_installer: None,
+            ..self
+        }
+    }
+
     /// The die-deciding fields.
     #[must_use]
     pub fn key_fields(&self) -> KeyFields {
         KeyFields {
             installer: self.installer.clone(),
+            variant_installer: self.variant_installer.clone(),
             dpc: self.dpc.clone(),
             mcu: self.mcu.clone(),
             corpus_mcu: self.corpus_mcu.clone(),
@@ -314,6 +342,13 @@ pub(crate) fn located(lib: &dyn Library, digest: &Digest, root: Root) -> Option<
         .map(|(_, p)| String::from(p))
 }
 
+/// The installers `pins` names, each where `lib` keeps it, else by its name: the one with the main image, and the
+/// variant's own where there is one.
+pub(crate) fn installers(pins: &BuildPins, lib: &dyn Library) -> (String, Option<String>) {
+    let at = |p: &FilePin| located(lib, &p.digest, Root::Firmwares).unwrap_or_else(|| String::from(p.name));
+    (at(&pins.package), pins.variant_package.as_ref().map(at))
+}
+
 /// The image role of a procedure's content member ([`crate::procedure::Procedure::content`]); `None` for a lay that
 /// lays no content and for a procedure this factory does not lay.
 #[must_use]
@@ -379,13 +414,14 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
     if without && !rule.lays_from(PmSource::Bare) {
         return None;
     }
+    let (installer, variant_installer) = installers(pins, lib);
     Some(BuildRecipe {
         build: String::from(build.id),
         title: String::from(build.title),
         product: String::from(designator),
         firmware: ngfxe_catalogue::support::version_text(build.mcu_version()?),
-        installer: located(lib, &pins.package.digest, Root::Firmwares)
-            .unwrap_or_else(|| String::from(pins.package.name)),
+        installer,
+        variant_installer,
         dpc: pins.container.map(String::from),
         mcu: member(ImageRole::Mcu)?,
         corpus_mcu: if without {
@@ -622,7 +658,7 @@ pub fn find(die: &str) -> Option<BuildRecipe> {
 mod tests {
     use super::*;
     use ngfxe_catalogue::dsp::{NOT_ADMITTED, limit_note, runs_fully_with};
-    use ngfxe_desc::{BuildPins, DspImpl, FilePin, MadePayload};
+    use ngfxe_desc::{DspImpl, MadePayload};
 
     /// A library that keeps one package, by its digest, at a fixed path.
     struct OnePackage(&'static str);
@@ -708,6 +744,7 @@ mod tests {
     fn the_key_s_pm_is_the_name_or_null() {
         let key = |pm: Option<&str>| KeyFields {
             installer: "a.exe".into(),
+            variant_installer: None,
             dpc: None,
             mcu: "m".into(),
             corpus_mcu: None,

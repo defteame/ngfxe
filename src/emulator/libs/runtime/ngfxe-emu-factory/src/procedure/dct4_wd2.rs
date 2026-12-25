@@ -77,7 +77,7 @@ use crate::error::{FactoryError, Stage};
 use crate::host::{Host, Progress};
 use crate::inputs::{At, Files, Inputs, McuHow, Members};
 use crate::make::{self, Options, Say, Stages};
-use crate::recipe::{BuildRecipe, Library, Root, Trust, located};
+use crate::recipe::{BuildRecipe, Library, Trust, installers};
 use crate::stages::{self, Answer, Run};
 use crate::stamp::{AnswerStamp, BringupStamp, FirstBoot, Key, LayStamp, Stamp, fingerprint};
 
@@ -620,13 +620,14 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
     if rule.procedure != PROCEDURE {
         return None;
     }
+    let (installer, variant_installer) = installers(pins, lib);
     Some(BuildRecipe {
         build: String::from(build.id),
         title: String::from(build.title),
         product: String::from(designator),
         firmware: ngfxe_catalogue::support::version_text(build.mcu_version()?),
-        installer: located(lib, &pins.package.digest, Root::Firmwares)
-            .unwrap_or_else(|| String::from(pins.package.name)),
+        installer,
+        variant_installer,
         dpc: pins.container.map(String::from),
         // the core, decrypted from the package: the installer alone makes the die
         mcu: String::from(pins.member(ImageRole::Mcu)?),
@@ -751,7 +752,7 @@ fn failed(what: &str, e: &ngfxe_fw_core::Error) -> FactoryError {
 /// whose decryption does not verify or whose key the digest does not prove, a variant of another window, a variant with
 /// no extension ROM where its digest entry places one.
 fn gather(r: &BuildRecipe, files: &Files) -> Result<(Inputs, Laid), FactoryError> {
-    let members = Members::open(r, &files.package, false)?;
+    let members = Members::open(r, files, false)?;
     let (before_extract_ms, before_extract_from) =
         dct4::before_extract_delay(members.inis.iter().map(|(n, b)| (n.as_str(), b.as_slice())))
             .unwrap_or((BEFORE_EXTRACT_MS, String::from("default")));
@@ -902,7 +903,9 @@ fn lay_slot(
     make::check_cancel(host, Stage::Inputs)?;
     say.line(format!(
         "inputs: {} (its core {} and its variant {}; no product file)",
-        r.installer, r.mcu, r.ppm
+        r.installers_text(),
+        r.mcu,
+        r.ppm
     ));
     say.progress(Progress::Inputs);
     let (inp, laid) = gather(r, files)?;

@@ -8,8 +8,8 @@ use ngfxe_desc::{PmSource, ProcedureId};
 use ngfxe_digest::sha256_hex;
 
 use super::host::{PersonalHost, personal, without_product_file};
-use super::identify::{base, firmware_of, installer_builds, is_product_file};
-use super::offers::package_variants;
+use super::identify::{base, firmware_of, is_product_file};
+use super::installers::{Packages, installers_of};
 use crate::die_path;
 use crate::error::{FactoryError, Stage};
 use crate::host::Host;
@@ -49,13 +49,13 @@ pub fn build(
 }
 
 /// [`build`] from a package of one file or a set of files (the recipe [`crate::set::recipe`] makes of a set, with the
-/// set it lays).
+/// set it lays), or from the two installers of a recipe that names two ([`super::Installers::laid`]).
 ///
 /// # Errors
 /// As [`build`].
 pub fn build_package(
     r: &BuildRecipe,
-    package: Package,
+    packages: impl Into<Packages>,
     pm: Option<Vec<u8>>,
     cache: &dyn Host,
 ) -> Result<Built, FactoryError> {
@@ -85,7 +85,7 @@ pub fn build_package(
             cached: true,
         });
     }
-    let host = PersonalHost::with_package(r, package, pm, cache);
+    let host = PersonalHost::with_package(r, packages, pm, cache);
     let recipe = personal(r);
     let ready = make::ensure(
         &recipe,
@@ -107,15 +107,15 @@ pub fn build_package(
 /// The die `wanted` (a build's id, as the factory's table names it) from whatever files a person gave for it, each
 /// `(name, bytes)` (the protocol's paths passed whole; a folder's files by their paths under it). The product file
 /// among them is found by its content. An installer that holds the build (or an archive of one, or of its unpacked
-/// files: forms 1–3) is built from as [`build`] builds; else the set of the rest (loose flash files, a folder's, an
-/// archive's members) is identified, its main image's build found by its key and the build's reference variant laid
-/// from its packs ([`crate::set`]). A version no build registers is built the same way, by its product's package rule
-/// ([`crate::unlisted`]). A build whose lay takes no product file leaves one among them out: a folder or an archive may
-/// hold it beside the package.
+/// files: forms 1–3) is built from as [`build`] builds, a build of two installers from both ([`super::Installers`]);
+/// else the set of the rest (loose flash files, a folder's, an archive's members) is identified, its main image's build
+/// found by its key and the build's reference variant laid from its packs ([`crate::set`]). A version no build
+/// registers is built the same way, by its product's package rule ([`crate::unlisted`]). A build whose lay takes no
+/// product file leaves one among them out: a folder or an archive may hold it beside the package.
 ///
 /// # Errors
-/// [`FactoryError`] as [`build`]; at the inputs: two product files, a build none of the files holds, a variant the set
-/// does not hold.
+/// [`FactoryError`] as [`build`]; at the inputs: two product files, a build none of the files holds, one of a build's
+/// two installers without the other, a variant the set does not hold.
 pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host) -> Result<Built, FactoryError> {
     let fail = |why: String| FactoryError::failed(Stage::Inputs, why);
     let d = ngfxe_catalogue::ids::read_die_id(wanted);
@@ -144,12 +144,11 @@ pub fn build_given(wanted: &str, files: Vec<(String, Vec<u8>)>, cache: &dyn Host
         return build_variant_given(d.build, slug, pm.map(|(_, b)| b), rest, cache);
     }
     // an installer (or an archive of one, or of its files unpacked) that holds the build: its own form
-    if let Some(r) = crate::find(wanted) {
-        for (name, bytes) in &rest {
-            if installer_builds(base(name), bytes).iter().any(|b| b == wanted) {
-                return build(&r, bytes.clone(), pm.map(|(_, b)| b), cache);
-            }
-        }
+    if let Some(r) = crate::find(wanted)
+        && let Some(given) = installers_of(wanted, &rest)
+    {
+        let (r, packages) = given.laid(r).map_err(fail)?;
+        return build_package(&r, packages, pm.map(|(_, b)| b), cache);
     }
     // else the set of the rest
     build_from_set(
@@ -262,8 +261,8 @@ fn build_unlisted_given(
     )
 }
 
-/// [`build_given`] for a variant's die: `build_id`'s variant `slug` from an installer among `rest` that holds the build
-/// (its table's entry of that slug, [`crate::recipe::for_variant`]), else from their set
+/// [`build_given`] for a variant's die: `build_id`'s variant `slug` from the installers among `rest` that hold the build
+/// (their tables' entry of that slug, [`crate::recipe::for_variant`]), else from their set
 /// ([`crate::set::Choice::Variant`]).
 fn build_variant_given(
     build_id: &str,
@@ -278,22 +277,23 @@ fn build_variant_given(
             "{build_id}-{slug}: a variant of a build no product lists is the one its product file names"
         ))
     })?;
-    for (name, bytes) in &rest {
-        if !installer_builds(base(name), bytes).iter().any(|b| b == build_id) {
-            continue;
-        }
-        let entries = package_variants(base(name), bytes, product).map_err(fail)?;
-        let i = crate::variant::pick(&entries, slug).map_err(fail)?;
-        let e = entries.get(i);
+    if let Some(given) = installers_of(build_id, &rest) {
+        let table = given.variants().map_err(fail)?;
+        let i = crate::variant::pick(&table.entries, slug).map_err(fail)?;
+        let e = table.entries.get(i);
+        let name = given.name_of(i >= table.own);
         if let Some(e) = e {
-            crate::variant::nai_of_entry(base(name), build_id, e).map_err(fail)?;
+            crate::variant::nai_of_entry(name, build_id, e).map_err(fail)?;
         }
         let v = e
             .and_then(crate::variant::Variant::of_entry)
-            .ok_or_else(|| fail(format!("{build_id}: the variant {slug} lacks a pack in {}", base(name))))?;
+            .ok_or_else(|| fail(format!("{build_id}: the variant {slug} lacks a pack in {name}")))?;
         let r = crate::recipe::for_variant(product, registered, &v, PmSource::ProductFile, &NoLibrary)
             .ok_or_else(|| fail(format!("{build_id}: no recipe of the variant {slug}")))?;
-        return build(&r, bytes.clone(), pm, cache);
+        // a variant the package with the main image holds is laid from that one alone
+        let r = if i < table.own { r.of_one_installer() } else { r };
+        let (r, packages) = given.laid(r).map_err(fail)?;
+        return build_package(&r, packages, pm, cache);
     }
     build_from_set(
         build_id,

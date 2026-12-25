@@ -686,6 +686,7 @@ const fn pins(key: &'static str, board: &'static Board) -> BuildPins {
     };
     BuildPins {
         package: FILE,
+        variant_package: None,
         container: None,
         members: &[],
         product_file: Some(FILE),

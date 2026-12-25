@@ -9,8 +9,9 @@
 //! `ngfxe_app_proto::support` is the protocol's view of it, field for field.
 //!
 //! **The package's files**: the data package installer (an InstallShield set in its PE overlay; in the EMEA/APAC 9.x
-//! packages a solid `.dpc` inside it), from which the MCU image is decrypted, and the Phoenix product file (`.pm`) the
-//! permanent memory is written from. The product file is optional where the package rule lists `PmSource::Bare`
+//! packages a solid `.dpc` inside it), from which the MCU image is decrypted; for a version whose package with the main
+//! image lacks the variant, a second installer that holds it; and the Phoenix product file (`.pm`) the permanent memory
+//! is written from. The product file is optional where the package rule lists `PmSource::Bare`
 //! (set by the factory's tests).
 
 use alloc::borrow::ToOwned;
@@ -33,6 +34,8 @@ use crate::catalogue::Catalogue;
 pub enum FileRole {
     /// The data package installer.
     Installer,
+    /// A second data package installer, with the variant: a version's whose package with the main image lacks it.
+    VariantInstaller,
     /// The Phoenix product file (`.pm`).
     ProductFile,
     /// One of a package's files given loose (a main image's flash file, a pack, a manifest, or a folder or archive of
@@ -357,6 +360,15 @@ fn installer_file(name: &str, dpc: bool) -> PackageFile {
     }
 }
 
+/// The installer `name` of a variant's own package as a row names it.
+fn variant_installer_file(name: &str) -> PackageFile {
+    PackageFile {
+        role: FileRole::VariantInstaller,
+        what: "second installer".to_owned(),
+        ..installer_file(name, false)
+    }
+}
+
 /// The product file `name` as a row names it, `optional` where a die is laid without one too.
 fn product_file(name: &str, optional: bool) -> PackageFile {
     PackageFile {
@@ -368,13 +380,15 @@ fn product_file(name: &str, optional: bool) -> PackageFile {
     }
 }
 
-/// The files of a build's package: the installer, and the product file its pins name, if any
-/// (`BuildPins::product_file`), optional where `rule` lays a die without one.
+/// The files of a build's package: the installer, the variant's own installer where its pins name one
+/// (`BuildPins::variant_package`), and the product file they name, if any (`BuildPins::product_file`), optional where
+/// `rule` lays a die without one.
 fn files(pins: &BuildPins, rule: Option<&PackageRule>) -> Vec<PackageFile> {
     let no_product_file = rule.is_some_and(|r| r.lays_from(PmSource::Bare));
     let installer = installer_file(pins.package.name, pins.container.is_some());
     let product_file = pins.product_file.map(|f| product_file(f.name, no_product_file));
-    core::iter::once(installer).chain(product_file).collect()
+    let variant = pins.variant_package.map(|p| variant_installer_file(p.name));
+    core::iter::once(installer).chain(variant).chain(product_file).collect()
 }
 
 /// Whether a package read by `pins` has a content member: a content pack, or a content image.
@@ -757,15 +771,20 @@ mod tests {
             assert_eq!(Some(s.die.as_str()), b.reference_die());
             assert_eq!(s.firmware, format!("V {firmware}"));
             let rule = p.package_of(b).map(|(_, rule)| rule);
-            // pins with no product file: the installer alone, and one image laid without it, with what the rule states
-            // of that source
+            // pins with no product file: the installer alone (a version's two, where the variant is in a second one),
+            // and one image laid without it, with what the rule states of that source
             let Some(product_file) = pins.product_file else {
                 assert_eq!(
                     s.files
                         .iter()
                         .map(|f| (f.role, f.name.as_str(), f.optional))
                         .collect::<Vec<_>>(),
-                    [(FileRole::Installer, pins.package.name, false)],
+                    core::iter::once((FileRole::Installer, pins.package.name, false))
+                        .chain(
+                            pins.variant_package
+                                .map(|f| (FileRole::VariantInstaller, f.name, false))
+                        )
+                        .collect::<Vec<_>>(),
                     "{}",
                     b.id
                 );

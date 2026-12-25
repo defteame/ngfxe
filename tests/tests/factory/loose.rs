@@ -495,6 +495,14 @@ pub(super) fn persons_rar(c: &mut Checks) -> Result<(), Failed> {
     persons_archive(c, "the person's .rar", &name, &bytes)
 }
 
+/// The stamp of the build `id`, boxed (in a frame of its own: it is large).
+#[inline(never)]
+fn stamp_of(cache: &CacheOnly, id: &str) -> Result<Box<Stamp>, Failed> {
+    ngfxe_emu_factory::read_stamp(cache, id)
+        .map(Box::new)
+        .ok_or_else(|| fail("no stamp"))
+}
+
 /// `r` built from its loose files or folder (long tier) is the recorded die, byte for byte: the bare die from the loose
 /// files, the reference die from the folder where the build has a product file. The stamp keys the set's files.
 pub(super) fn built_from_set(r: &BuildRecipe, form: Loose, c: &mut Checks) -> Result<(), Failed> {
@@ -535,7 +543,7 @@ pub(super) fn built_from_set(r: &BuildRecipe, form: Loose, c: &mut Checks) -> Re
             ngfxe_emu_factory::die_path(&id).as_str(),
         ),
     )?;
-    let stamp = Box::new(ngfxe_emu_factory::read_stamp(&cache, &id).ok_or_else(|| fail("no stamp"))?);
+    let stamp = stamp_of(&cache, &id)?;
     let keyed: Vec<&str> = stamp.key.inputs.keys().map(String::as_str).collect();
     c.ok(
         &format!(

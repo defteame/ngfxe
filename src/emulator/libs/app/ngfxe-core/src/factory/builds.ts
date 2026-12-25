@@ -264,7 +264,8 @@ export class PageBuilds implements Builds {
   }
 
   /** The files of `build`'s row in the factory's table that a build waits for (those not marked optional) and was not
-   *  given, by name; for a version no build registers, the row its file brought; for a build in neither, the installer
+   *  given, by name, a second installer left to the factory (it says which of the two is not here, where the variant
+   *  wanted needs it); for a version no build registers, the row its file brought; for a build in neither, the installer
    *  and the product file. */
   private async missingFor(build: string, installer: boolean, pm: boolean): Promise<string[]> {
     const t = this.known ?? (await this.host.firmware().catch(() => null));
@@ -275,7 +276,9 @@ export class PageBuilds implements Builds {
       );
     }
     return row.files
-      .filter((f) => f.optional !== true && !(f.role === "installer" ? installer : pm))
+      .filter(
+        (f) => f.optional !== true && f.role !== "variant_installer" && !(f.role === "installer" ? installer : pm),
+      )
       .map((f) => f.name);
   }
 

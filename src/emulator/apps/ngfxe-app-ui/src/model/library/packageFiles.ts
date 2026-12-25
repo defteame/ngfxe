@@ -5,7 +5,7 @@
 //
 // A file is in one of three states:
 // - needed: the build waits for it; its row says so and where it comes from, and a product file's has *Add a product
-//   file…* (an installer's row has no button: its card exists only while it is held);
+//   file…* (an only installer's row has no button: its card exists only while it is held);
 // - optional: the build runs without it (the factory makes the permanent memory's content itself); its row offers it;
 // - added: given and ticked; a product file's row says what it does.
 //
@@ -20,10 +20,14 @@
 // with the NAI file of its letters where the package lays one (`BuildSupport.nai`, the 1600's), asked for by its name.
 // The rule is the factory's (`ngfxe_emu_factory::set::recipe`).
 //
+// A version whose tested variant lies in a package of its own has a second installer (`variant_installer`): its row is
+// added by a file that holds that variant, needed beside the first installer, and optional where the variant chosen is one
+// the first holds itself. Either installer alone makes the card, and the other's row asks for it by name.
+//
 // A version no build registers has no table row: its row comes with the file that names it (`FirmwareFile.unlisted`,
 // gathered by `unlistedOf`), and a product file of its model serves it too (`offeredFor`).
 
-import type { BuildSupport, FileRole, FirmwareFile, FlashMember, PackageFile } from "../../core/types";
+import type { BuildSupport, FileRole, FirmwareFile, FlashMember, PackageFile, VariantOffer } from "../../core/types";
 
 /** Whether a build waits for a file. */
 export type FileNeed = "needed" | "optional";
@@ -59,16 +63,27 @@ export function isSeparate(role: FileRole): boolean {
   return role !== "installer";
 }
 
+/** Whether a file of this kind is an installer: a version's own, or its second one. */
+export function isInstaller(role: FileRole): boolean {
+  return role === "installer" || role === "variant_installer";
+}
+
 /** What a file's row says in each state, by kind (the factory's words, as the command line has them), and its button
  *  (null: none). */
 export const ROW_WORDS: Record<FileRole, Record<FileState, string | null> & { add: Record<FileNeed, string | null> }> =
   {
-    // a card exists only while its installer is held: its row never asks for it
+    // a card exists only while its installer is held: its row never asks for it (but a first of two: FIRST_WORDS)
     installer: {
       needed: null,
       optional: null,
       added: null,
       add: { needed: null, optional: null },
+    },
+    variant_installer: {
+      needed: "Needed to build: the tested variant is in this second installer.",
+      optional: "The tested variant is in this second installer; the variant below needs only the first.",
+      added: null,
+      add: { needed: "Add the second installer…", optional: "Add the second installer…" },
     },
     product_file: {
       needed: "Needed to build: saved from a phone by service software.",
@@ -84,6 +99,14 @@ export const ROW_WORDS: Record<FileRole, Record<FileState, string | null> & { ad
       add: { needed: null, optional: null },
     },
   };
+
+/** What the first installer's row says in place of that where a version has a second one, which makes the card too. */
+export const FIRST_WORDS: (typeof ROW_WORDS)["installer"] = {
+  needed: "Needed to build: the phone's software is in this installer.",
+  optional: null,
+  added: null,
+  add: { needed: "Add the installer…", optional: null },
+};
 
 /** What of a build's package the loose files hold (`looseSetOf`). */
 interface LooseSet {
@@ -226,12 +249,17 @@ export function looseWords(s: LooseSet): { words: string; next: string | null } 
 /** What a file picker shows for each kind (loose files go by no one name: every file). */
 export const ACCEPT: Record<FileRole, string> = {
   installer: ".exe",
+  variant_installer: ".exe",
   product_file: ".pm",
   flash_file: "",
 };
 
 /** A kind a build takes beside its package: its line under the package's in *Accepted files* (`./packageForms.ts`). */
 export const BESIDE: Partial<Record<FileRole, Record<FileNeed, string>>> = {
+  variant_installer: {
+    needed: "Its second installer, beside it: the tested variant is in that one.",
+    optional: "Its second installer, beside it: the tested variant is in that one.",
+  },
   product_file: {
     needed: "Your product file (.pm), beside it.",
     optional: "If you have one, your own product file (.pm), beside it.",
@@ -239,16 +267,24 @@ export const BESIDE: Partial<Record<FileRole, Record<FileNeed, string>>> = {
 };
 
 function givenFor(b: BuildSupport, role: FileRole, offered: readonly FirmwareFile[]): FirmwareFile | null {
-  return offered.find((o) => o.role === role && o.builds.includes(b.build)) ?? null;
+  const of = offered.filter((o) => o.builds.includes(b.build));
+  // an archive of both installers, or a package that holds the tested variant too, is its second one as well
+  const both = (o: FirmwareFile) => o.role === "installer" && !(o.without_variant ?? []).includes(b.build);
+  return of.find((o) => o.role === role) ?? (role === "variant_installer" ? of.find(both) : undefined) ?? null;
 }
 
 /** The card's rows for build `b` with the files `offered`; the installer's row stands for loose files where there is no
- *  installer. */
-export function neededFiles(b: BuildSupport, offered: readonly FirmwareFile[]): NeededFile[] {
-  return b.files.map((file) => {
-    const need = needOf(file);
+ *  installer, a second installer's too. `chosen`: the variant the card builds, where its files name one. */
+export function neededFiles(b: BuildSupport, offered: readonly FirmwareFile[], chosen?: VariantOffer): NeededFile[] {
+  const set = givenFor(b, "installer", offered) ? null : looseSetOf(b, offered);
+  // a variant the first installer holds itself is built without the second
+  const first = chosen !== undefined && chosen.complete && !chosen.reference;
+  const files = b.files.filter((f) => set === null || f.role !== "variant_installer");
+  const two = b.files.some((f) => f.role === "variant_installer");
+  return files.map((file) => {
+    const need = file.role === "variant_installer" && first ? "optional" : needOf(file);
     const given = givenFor(b, file.role, offered);
-    const loose = file.role === "installer" && !given ? looseSetOf(b, offered) : null;
+    const loose = file.role === "installer" ? set : null;
     if (loose) {
       const done = looseComplete(loose);
       const { words, next } = looseWords(loose);
@@ -257,18 +293,19 @@ export function neededFiles(b: BuildSupport, offered: readonly FirmwareFile[]): 
         state: done ? "added" : need,
         separate: false,
         words,
-        add: ROW_WORDS.installer.add[need],
+        add: null,
         given: loose.main ?? loose.files[0] ?? null,
         next,
       };
     }
     const state: FileState = given ? "added" : need;
+    const says = two && file.role === "installer" ? FIRST_WORDS : ROW_WORDS[file.role];
     return {
       file,
       state,
       separate: isSeparate(file.role),
-      words: ROW_WORDS[file.role][state],
-      add: ROW_WORDS[file.role].add[need],
+      words: says[state],
+      add: says.add[need],
       given,
       next: null,
     };

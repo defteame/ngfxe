@@ -307,6 +307,7 @@ static PINS_0310: BuildPins = BuildPins {
             sha256: "75ced707fecc4d7aec12475b1dacc47ceec7ecf3684d6e167396a4e521383d7f",
         },
     },
+    variant_package: None,
     container: None,
     members: &[
         (ImageRole::Mcu, "rm-3703.100"),
@@ -332,6 +333,7 @@ static PINS_0410: BuildPins = BuildPins {
             sha256: "91145f6124ba1b6281a9578b74e82295d7a601383d86bbe8640a699b16ba05ea",
         },
     },
+    variant_package: None,
     container: None,
     members: &[
         (ImageRole::Mcu, "rm-3704.100"),
@@ -357,6 +359,7 @@ static PINS_0420: BuildPins = BuildPins {
             sha256: "4dc06278cdc2ba20bd012bfb2cd4b4bb35e0d78578f6e940c1f6024c2fa4ca1d",
         },
     },
+    variant_package: None,
     container: None,
     members: &[
         (ImageRole::Mcu, "rm-3704.200"),
@@ -382,6 +385,7 @@ static PINS_0440: BuildPins = BuildPins {
             sha256: "abef2755c46d773bbc3599062270149f5c77d41479969a085ef4fcf0ee160ca4",
         },
     },
+    variant_package: None,
     container: Some("flashfiles.dpc"),
     members: &[
         (ImageRole::Mcu, "rm-3704.400"),

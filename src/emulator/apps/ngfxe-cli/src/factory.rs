@@ -88,9 +88,9 @@ pub(crate) enum Cmd {
         #[arg(long, conflicts_with = "pm")]
         no_product_file: bool,
         /// Your own data package installer to build from (identified by its bytes, never run); without --pm, no
-        /// product file is used
+        /// product file is used. Given twice for a version whose languages are in a second installer
         #[arg(long, value_name = "FILE", conflicts_with_all = ["builds", "rebuild", "jobs"])]
-        installer: Option<PathBuf>,
+        installer: Vec<PathBuf>,
         /// Your own product file (.pm), the permanent memory's starting content; needs --installer
         #[arg(long, value_name = "FILE", requires = "installer")]
         pm: Option<PathBuf>,
@@ -120,9 +120,10 @@ pub(crate) enum Cmd {
         /// The builds (default: every build); their packages from this computer's library
         #[arg(value_name = "BUILD", conflicts_with = "installer")]
         builds: Vec<String>,
-        /// Your own data package installer instead, identified by its bytes (never run)
+        /// Your own data package installer instead, identified by its bytes (never run); given twice for a version of
+        /// two installers
         #[arg(long, value_name = "FILE")]
-        installer: Option<PathBuf>,
+        installer: Vec<PathBuf>,
         #[command(flatten)]
         roots: Roots,
     },
@@ -663,9 +664,10 @@ fn ready_line(status: &str, build: &str, path: &Path, s: &Stamp) -> String {
     )
 }
 
-/// A person's files for a build: the installer and, when they have one, the product file, each with its name.
+/// A person's files for a build: the installer (or a version's two) and, when they have one, the product file, each
+/// with its name.
 struct Given {
-    installer: (String, Vec<u8>),
+    installers: Vec<variants::Installer>,
     pm: Option<(String, Vec<u8>)>,
 }
 
@@ -675,14 +677,12 @@ struct Given {
 fn recipe_from_files(build: &str, given: &Given) -> Result<BuildRecipe, FactoryError> {
     let rec = match ngfxe_emu_factory::find(build) {
         Some(rec) => rec,
-        None => ngfxe_emu_factory::unlisted::from_installer(
-            &given.installer.0,
-            &given.installer.1,
-            build,
-            given.pm.as_ref().map(|(_, b)| b.as_slice()),
-            None,
-        )
-        .map_err(|e| FactoryError::failed(ngfxe_emu_factory::Stage::Inputs, e))?,
+        None => variants::holding(build, &given.installers)
+            .and_then(|(name, bytes)| {
+                let pm = given.pm.as_ref().map(|(_, b)| b.as_slice());
+                ngfxe_emu_factory::unlisted::from_installer(name, bytes, build, pm, None)
+            })
+            .map_err(|e| FactoryError::failed(ngfxe_emu_factory::Stage::Inputs, e))?,
     };
     match &given.pm {
         Some(_) => Ok(rec),
@@ -697,6 +697,8 @@ fn build_one_from_files(
     r: &Resolved,
     say: &mut dyn FnMut(&str),
 ) -> Result<Built, FactoryError> {
+    let (rec, packages) = personal::packages(rec, &given.installers)
+        .map_err(|e| FactoryError::failed(ngfxe_emu_factory::Stage::Inputs, e))?;
     let (tx, rx) = mpsc::channel::<Msg>();
     std::thread::scope(|s| {
         let job = s.spawn(move || {
@@ -706,12 +708,7 @@ fn build_one_from_files(
                 t0: Instant::now(),
                 tx: Some(tx),
             };
-            personal::build(
-                rec,
-                given.installer.1.clone(),
-                given.pm.as_ref().map(|(_, b)| b.clone()),
-                &host,
-            )
+            personal::build_package(&rec, packages, given.pm.as_ref().map(|(_, b)| b.clone()), &host)
         });
         for m in rx {
             if let Msg::Line(l) = m {
@@ -727,10 +724,10 @@ fn build_one_from_files(
     })
 }
 
-/// `build --installer FILE [--pm FILE] [--variant V | --language L]`: builds what a person's own installer holds into
-/// the images' tree, as the variant `wanted` where one is named.
+/// `build --installer FILE… [--pm FILE] [--variant V | --language L]`: builds what a person's own installer (or a
+/// version's two) holds into the images' tree, as the variant `wanted` where one is named.
 fn build_from_files(
-    installer: &Path,
+    installers: &[PathBuf],
     pm: Option<&Path>,
     wanted: Option<variants::Wanted<'_>>,
     roots: &Roots,
@@ -744,25 +741,29 @@ fn build_from_files(
         Ok(r) => r,
         Err(e) => return fail(con, &e, exit::REJECTED),
     };
-    let read = |p: &Path| -> Result<(String, Vec<u8>), String> {
-        let name = p
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        std::fs::read(p)
-            .map(|b| (name, b))
-            .map_err(|e| format!("{}: {e}", p.display()))
-    };
-    let given = match read(installer).and_then(|i| Ok((i, pm.map(read).transpose()?))) {
-        Ok((installer, pm)) => Given { installer, pm },
+    let read = |p: &Path| variants::read(p);
+    let all = installers.iter().map(|p| read(p)).collect::<Result<Vec<_>, _>>();
+    let given = match all.and_then(|i| Ok((i, pm.map(read).transpose()?))) {
+        Ok((installers, pm)) => Given { installers, pm },
         Err(e) => return fail(con, &e, exit::REJECTED),
     };
-    let what = personal::identify(&given.installer.0, &given.installer.1);
-    if what.role != Some(ngfxe_emu_factory::support::FileRole::Installer) {
-        return fail(con, &format!("{}: {}", installer.display(), what.what), exit::USAGE);
+    // each identified, and the builds they are installers of
+    let mut builds: Vec<String> = Vec::new();
+    let mut lines = Vec::new();
+    for (path, (name, bytes)) in installers.iter().zip(&given.installers) {
+        use ngfxe_emu_factory::support::FileRole;
+        let what = personal::identify(name, bytes);
+        if !matches!(what.role, Some(FileRole::Installer | FileRole::VariantInstaller)) {
+            return fail(con, &format!("{}: {}", path.display(), what.what), exit::USAGE);
+        }
+        lines.push(format!("installer {} -- {}", path.display(), what.what));
+        let new: Vec<String> = what.builds.into_iter().filter(|b| !builds.contains(b)).collect();
+        builds.extend(new);
     }
     if !roots.json {
-        con.line(To::Out, &format!("installer {} -- {}", installer.display(), what.what));
+        for l in &lines {
+            con.line(To::Out, l);
+        }
         con.line(To::Out, &format!("dies      {}", r.dies.display()));
         con.flush();
     }
@@ -773,18 +774,12 @@ fn build_from_files(
     };
     let t0 = Instant::now();
     let (mut failed, mut rows) = (0usize, Vec::new());
-    for build in &what.builds {
+    for build in &builds {
         let built = recipe_from_files(build, &given)
             .and_then(|rec| match wanted {
                 None => Ok(rec),
-                Some(w) => variants::chosen_in(
-                    &rec,
-                    w,
-                    &given.installer.0,
-                    &given.installer.1,
-                    &ngfxe_emu_factory::NoLibrary,
-                )
-                .map_err(|e| FactoryError::failed(ngfxe_emu_factory::Stage::Inputs, e)),
+                Some(w) => variants::chosen_in(&rec, w, &given.installers, &ngfxe_emu_factory::NoLibrary)
+                    .map_err(|e| FactoryError::failed(ngfxe_emu_factory::Stage::Inputs, e)),
             })
             .and_then(|rec| {
                 let b = build_one_from_files(&rec, &given, &r, &mut |l| {
@@ -856,7 +851,7 @@ fn build_from_files(
     if roots.json {
         crate::json::line(
             con,
-            &json!({"schema": "ngfxe.factory/1", "command": "build", "installer": installer.display().to_string(),
+            &json!({"schema": "ngfxe.factory/1", "command": "build", "installer": paths(installers),
                     "millis": t0.elapsed().as_millis(), "builds": rows, "exit": code}),
         );
     } else {
@@ -864,13 +859,19 @@ fn build_from_files(
             To::Out,
             &format!(
                 "factory: {} ready, {failed} failed in {:.1} s (from {})",
-                what.builds.len().saturating_sub(failed),
+                builds.len().saturating_sub(failed),
                 t0.elapsed().as_secs_f64(),
-                given.installer.0
+                variants::names(&given.installers)
             ),
         );
     }
     code
+}
+
+/// The paths `installers`, as one value.
+fn paths(installers: &[PathBuf]) -> String {
+    let all: Vec<String> = installers.iter().map(|p| p.display().to_string()).collect();
+    all.join("; ")
 }
 
 /// The image a recipe's recorded digest names: for a reference recipe, the image the goldens were recorded on; for a
@@ -1249,16 +1250,17 @@ pub(crate) fn main(cmd: &Cmd, con: &mut Console) -> u8 {
                 .as_deref()
                 .map(variants::Wanted::Named)
                 .or_else(|| language.as_deref().map(variants::Wanted::Language));
-            match installer {
-                Some(installer) => build_from_files(installer, pm.as_deref(), wanted, roots, con),
-                None => build(builds, *no_product_file, wanted, *rebuild, *jobs, *no_work, roots, con),
+            if installer.is_empty() {
+                build(builds, *no_product_file, wanted, *rebuild, *jobs, *no_work, roots, con)
+            } else {
+                build_from_files(installer, pm.as_deref(), wanted, roots, con)
             }
         }
         Cmd::Variants {
             builds,
             installer,
             roots,
-        } => variants::main(builds, installer.as_deref(), roots, con),
+        } => variants::main(builds, installer, roots, con),
         Cmd::List { builds, roots } => list(builds, roots, con),
         Cmd::Verify { builds, roots } => verify(builds, roots, con),
         Cmd::Presign {

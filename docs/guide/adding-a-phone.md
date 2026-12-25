@@ -244,6 +244,8 @@ To verify a build:
 3. Its pins, `BuildPins`:
    - the package and the product file, if any, by name, size and SHA-256, and the decrypted MCU image by size and
      SHA-256 (as the factory's `stamp.json` records them);
+   - the variant's own package, where the one with the main image lacks it (a version's later packages may hold
+     variants alone);
    - the members the reference variant takes;
    - the board.
 4. Its content caps in `content.rs`, measured on the die:

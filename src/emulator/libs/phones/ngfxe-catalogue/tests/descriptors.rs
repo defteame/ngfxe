@@ -266,6 +266,7 @@ impl Walker {
         if let Some(p) = pins {
             let BuildPins {
                 package: _,
+                variant_package: _,
                 container: _,
                 members: _,
                 product_file: _,

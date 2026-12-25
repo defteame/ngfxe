@@ -4,11 +4,13 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { BuildSupport, FirmwareFile } from "../../core/types";
+import type { BuildSupport, FirmwareFile, VariantOffer } from "../../core/types";
 import { DEMO_SUPPORT, DEMO_UNLISTED } from "../../core/mock";
 import {
   ACCEPT,
   BESIDE,
+  FIRST_WORDS,
+  isInstaller,
   isSeparate,
   leftOut,
   looseComplete,
@@ -145,10 +147,15 @@ describe("a build's files", () => {
     const r = neededFiles(other, []);
     expect(r[1]?.words).toBe(ROW_WORDS.product_file.needed);
     expect(nextStep(r)).toBe("Add XY-99_DP.exe and 9900.pm to build");
-    // never the word "optional" while a build waits for the file, and no building without it (the installer's row
+    // never the word "optional" while a build waits for the file, and no building without it (an only installer's row
     // says nothing beyond its name)
     expect(ROW_WORDS.installer.needed).toBeNull();
-    for (const words of [ROW_WORDS.product_file.needed ?? "", BESIDE.product_file?.needed ?? ""]) {
+    for (const words of [
+      FIRST_WORDS.needed ?? "",
+      ROW_WORDS.variant_installer.needed ?? "",
+      ROW_WORDS.product_file.needed ?? "",
+      BESIDE.product_file?.needed ?? "",
+    ]) {
       expect(words).not.toMatch(/optional|without it|build without/i);
     }
   });
@@ -156,7 +163,14 @@ describe("a build's files", () => {
   it("knows which kinds come apart from the installer, and what a picker for each shows", () => {
     expect(isSeparate("installer")).toBe(false);
     expect(isSeparate("product_file")).toBe(true);
-    expect(ACCEPT).toEqual({ installer: ".exe", product_file: ".pm", flash_file: "" });
+    expect(isSeparate("variant_installer")).toBe(true);
+    expect((["installer", "variant_installer", "product_file", "flash_file"] as const).map(isInstaller)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(ACCEPT).toEqual({ installer: ".exe", variant_installer: ".exe", product_file: ".pm", flash_file: "" });
     expect(BESIDE.product_file?.needed).toBe("Your product file (.pm), beside it.");
     expect(BESIDE.product_file?.optional).toBe("If you have one, your own product file (.pm), beside it.");
   });
@@ -438,6 +452,83 @@ describe("a package's files given loose", () => {
     // an installer given is the installer's row, as before
     const exe: FirmwareFile = { ...MAIN, name: "x.exe", path: "x.exe", role: "installer", members: [] };
     expect(neededFiles(B, [exe, MAIN])[0]?.words).toBeNull();
+  });
+});
+
+describe("a version whose tested variant is in a second installer", () => {
+  const B: BuildSupport = {
+    ...BUILD,
+    files: [
+      { role: "installer", name: "ab12_1.exe", what: "installer", format: "an installer" },
+      { role: "variant_installer", name: "ab12_2.exe", what: "second installer", format: "an installer" },
+    ],
+  };
+  const FIRST: FirmwareFile = { ...INSTALLER, name: "first.exe", path: "first.exe", without_variant: [B.build] };
+  const SECOND: FirmwareFile = { ...INSTALLER, name: "second.exe", path: "second.exe", role: "variant_installer" };
+  const offer = (reference: boolean, complete = true): VariantOffer => ({
+    slug: "0100001",
+    code: "0100001",
+    codes: ["0100001"],
+    groups: [],
+    group: "Region A",
+    letter: null,
+    languages: [],
+    reference,
+    die: B.build,
+    complete,
+    kind: "standard",
+  });
+  const states = (given: readonly FirmwareFile[], chosen?: VariantOffer) =>
+    neededFiles(B, given, chosen).map((r) => [r.state, r.given?.name ?? null]);
+
+  it("waits for both, each row asking for its own by the package's usual name", () => {
+    const first = neededFiles(B, [FIRST]);
+    expect(first.map((r) => [r.state, r.words, r.add])).toEqual([
+      ["added", null, "Add the installer…"],
+      ["needed", "Needed to build: the tested variant is in this second installer.", "Add the second installer…"],
+    ]);
+    expect(nextStep(first)).toBe("Add ab12_2.exe to build");
+    const second = neededFiles(B, [SECOND]);
+    expect(second.map((r) => [r.state, r.words, r.add])).toEqual([
+      ["needed", "Needed to build: the phone's software is in this installer.", "Add the installer…"],
+      ["added", null, "Add the second installer…"],
+    ]);
+    expect(nextStep(second)).toBe("Add ab12_1.exe to build");
+    expect(states([SECOND, FIRST])).toEqual([
+      ["added", "first.exe"],
+      ["added", "second.exe"],
+    ]);
+    expect(nextStep(neededFiles(B, [SECOND, FIRST]))).toBeNull();
+  });
+
+  it("is built from the first alone for a variant that one holds, the second still offered", () => {
+    const rows = neededFiles(B, [FIRST], offer(false));
+    expect(rows.map((r) => r.state)).toEqual(["added", "optional"]);
+    expect(rows[1]?.words).toBe(ROW_WORDS.variant_installer.optional);
+    expect(nextStep(rows)).toBeNull();
+    // a variant it lacks a file of, or the tested one: the second needed
+    expect(neededFiles(B, [FIRST], offer(false, false))[1]?.state).toBe("needed");
+    expect(neededFiles(B, [FIRST], offer(true))[1]?.state).toBe("needed");
+  });
+
+  it("takes one file that holds both for both rows, and loose files for the two in one row", () => {
+    const both: FirmwareFile = { ...FIRST, name: "both.zip", path: "both.zip", without_variant: [] };
+    expect(states([both])).toEqual([
+      ["added", "both.zip"],
+      ["added", "both.zip"],
+    ]);
+    const loose: FirmwareFile = {
+      ...INSTALLER,
+      role: "flash_file",
+      members: [{ kind: "main_image", name: "ab1201.100", builds: [B.build] }],
+    };
+    expect(neededFiles(B, [loose]).map((r) => [r.file.role, r.state])).toEqual([["installer", "needed"]]);
+  });
+
+  it("is said among the accepted files", () => {
+    expect(BESIDE.variant_installer?.needed).toBe(
+      "Its second installer, beside it: the tested variant is in that one.",
+    );
   });
 });
 

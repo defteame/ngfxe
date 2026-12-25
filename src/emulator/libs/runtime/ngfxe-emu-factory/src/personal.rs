@@ -6,6 +6,10 @@
 //!
 //! - [`identify()`], [`identify_files`]: what a file or folder is (an installer, a product file, a package's files given
 //!   loose), matched to the builds it serves.
+//! - [`installers_of`]: a build's installers among the files given. A version whose reference variant lies in a package
+//!   of its own (Nokia's later packages of a version hold variants alone) is built from two: one alone is named for what
+//!   it is, and the refusal names the other. The variants the package with the main image holds itself are built from
+//!   that one.
 //! - A version no build registers ([`crate::unlisted`]) is identified and built as a registered build is; its die is
 //!   `Unverified` and marked *not tested*.
 //! - [`PersonalHost`]: the factory's [`Host`](crate::Host) over the files given and the host's die cache. The MCU image
@@ -27,6 +31,7 @@
 mod build;
 mod host;
 mod identify;
+mod installers;
 mod offers;
 
 pub use build::{Built, build, build_given, build_package};
@@ -34,4 +39,5 @@ pub use host::{PersonalHost, personal, without_product_file};
 pub use identify::{
     FileKind, Identified, MemberKind, SetMember, identify, identify_files, looks_like_package, unlisted_rows,
 };
-pub use offers::{Offer, OfferKind, Offered, offers, variants};
+pub use installers::{Installers, Packages, installers_of, packages};
+pub use offers::{Offer, OfferKind, Offered, offers, variants, variants_of};

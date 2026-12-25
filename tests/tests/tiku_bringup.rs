@@ -202,6 +202,7 @@ fn laid(
     let r = dct4_tiku::recipe(product, build, &NoLibrary).ok_or_else(|| fail("no recipe"))?;
     let files = Files {
         package: Package::One(package),
+        variant_package: None,
         pm: None,
         corpus_mcu: None,
     };

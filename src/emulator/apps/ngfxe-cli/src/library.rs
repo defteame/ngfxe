@@ -235,6 +235,11 @@ fn check(as_json: bool, con: &mut Console) -> u8 {
         let files = [
             ("package", pins.package.name, Some(pins.package.digest)),
             (
+                "second package",
+                pins.variant_package.map_or("(none)", |f| f.name),
+                pins.variant_package.map(|f| f.digest),
+            ),
+            (
                 "product file",
                 pins.product_file.map_or("(none)", |f| f.name),
                 pins.product_file.map(|f| f.digest),
@@ -252,7 +257,7 @@ fn check(as_json: bool, con: &mut Console) -> u8 {
                 con.line(
                     To::Out,
                     &format!(
-                        "  {:<12} {:<13} {:<28} {}",
+                        "  {:<12} {:<14} {:<28} {}",
                         b.id,
                         what,
                         name,

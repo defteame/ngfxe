@@ -711,6 +711,7 @@ static PINS_0550: BuildPins = BuildPins {
             sha256: "60b33b2961156448ac355566814da0e337deb4bcefa2a867b02caa9c9a988fd6",
         },
     },
+    variant_package: None,
     container: Some("archive.dpc"),
     members: &[
         (ImageRole::Mcu, "rh12_28_11005.500"),

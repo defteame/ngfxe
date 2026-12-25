@@ -3,8 +3,8 @@
 //! The stamp: what a die was built from and how (`stamp.json` beside `final.nor`), and the cache key inside it.
 //!
 //! The key decides whether a cached die is still this recipe's. It holds the recipe's die-deciding fields, the size and
-//! SHA-256 of each input file the recipe names (installer, `.pm`, corpus MCU; a die laid without a product file keys
-//! `pm: null` in its recipe and no `pm` input), the revision the procedure's dies are keyed by
+//! SHA-256 of each input file the recipe names (its installer or two, `.pm`, corpus MCU; a die laid without a product
+//! file keys `pm: null` in its recipe and no `pm` input), the revision the procedure's dies are keyed by
 //! ([`crate::revision_of_record`]: [`crate::FACTORY_REV`] for the DCT-4 S40 procedures), and the machine-behaviour
 //! number of the die's board ([`crate::behaviour_of`]: its node kind's, which its node crate bumps with every golden
 //! move of its machines). The die is a function of the machine, so a cache keyed without that number would serve a
@@ -55,8 +55,8 @@ pub fn fingerprint(b: &[u8]) -> Fingerprint {
 pub struct Key {
     /// The recipe's die-deciding fields.
     pub recipe: KeyFields,
-    /// The input files by role (`installer`, `pm`, `corpus-mcu`), each when the recipe names it; a set's files each as
-    /// `set/<name>`, in place of `installer`.
+    /// The input files by role (`installer`, `variant-installer`, `pm`, `corpus-mcu`), each when the recipe names it; a
+    /// set's files each as `set/<name>`, in place of `installer`.
     pub inputs: BTreeMap<String, Fingerprint>,
     /// The revision the procedure's dies are keyed by ([`crate::revision_of_record`]).
     pub factory: u32,

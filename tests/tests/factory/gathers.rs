@@ -23,6 +23,7 @@ fn laid_from(r: &BuildRecipe, package: Package) -> Result<impl PartialEq + use<>
     };
     let files = Files {
         package,
+        variant_package: None,
         pm: None,
         corpus_mcu: None,
     };

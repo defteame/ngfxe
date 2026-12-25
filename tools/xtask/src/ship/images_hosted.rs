@@ -40,6 +40,7 @@ use std::path::Path;
 use crate::checks::listings::Listings;
 use anyhow::{Context, Result, bail};
 use ngfxe_catalogue::catalogue::IMAGE_CATALOGUE;
+use ngfxe_desc::FilePin;
 use ngfxe_host::clock::{Utc, unix_now};
 use ngfxe_host::library::{Entry, Index};
 use ngfxe_images::manifest::{Image, Manifest, Producer, image_id};
@@ -160,8 +161,8 @@ pub(crate) struct Input0 {
     pub(crate) needed: bool,
 }
 
-/// A build's inputs: its package, its product file, and its decrypted MCU image where it has a product
-/// file (wanted, not needed).
+/// A build's inputs: its package, the variant's own package where it has one, its product file, and its decrypted MCU
+/// image where it has a product file (wanted, not needed).
 pub(crate) fn inputs_of(die: &str) -> Result<Vec<Input0>> {
     let id = ngfxe_catalogue::ids::read_die_id(die);
     let (_, b) = IMAGE_CATALOGUE
@@ -170,12 +171,14 @@ pub(crate) fn inputs_of(die: &str) -> Result<Vec<Input0>> {
     let pins = b
         .pins
         .with_context(|| format!("{die}: its build has no pins: the factory makes no die of it"))?;
-    let mut out = vec![Input0 {
-        role: "package",
-        sha256: pins.package.digest.sha256,
-        size: pins.package.digest.size,
+    let package = |role, f: &FilePin| Input0 {
+        role,
+        sha256: f.digest.sha256,
+        size: f.digest.size,
         needed: true,
-    }];
+    };
+    let mut out = vec![package("package", &pins.package)];
+    out.extend(pins.variant_package.as_ref().map(|f| package("variant package", f)));
     if let Some(pm) = pins.product_file {
         out.push(Input0 {
             role: "product file",

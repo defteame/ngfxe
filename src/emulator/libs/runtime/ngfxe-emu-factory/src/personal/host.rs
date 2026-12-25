@@ -5,6 +5,7 @@
 
 use ngfxe_desc::PmSource;
 
+use super::installers::Packages;
 use crate::error::{FactoryError, Stage};
 use crate::host::{FileError, Host, Progress};
 use crate::inputs::Package;
@@ -50,6 +51,7 @@ pub fn without_product_file(r: &BuildRecipe) -> Result<BuildRecipe, FactoryError
     // the bare recipe's too
     Ok(BuildRecipe {
         installer: r.installer.clone(),
+        variant_installer: r.variant_installer.clone(),
         dpc: r.dpc.clone(),
         mcu: r.mcu.clone(),
         ucp: r.ucp.clone(),
@@ -62,7 +64,7 @@ pub fn without_product_file(r: &BuildRecipe) -> Result<BuildRecipe, FactoryError
 /// The factory's host over a person's files and a host's die cache.
 pub struct PersonalHost<'h> {
     recipe: BuildRecipe,
-    package: Package,
+    packages: Packages,
     pm: Option<Vec<u8>>,
     cache: &'h dyn Host,
 }
@@ -75,17 +77,17 @@ impl<'h> PersonalHost<'h> {
         PersonalHost::with_package(r, Package::One(installer), pm, cache)
     }
 
-    /// Over `package` (one file, or a set) and `pm`, as [`PersonalHost::new`].
+    /// Over `package` (one file, a set, or a recipe's two installers) and `pm`, as [`PersonalHost::new`].
     #[must_use]
     pub fn with_package(
         r: &BuildRecipe,
-        package: Package,
+        package: impl Into<Packages>,
         pm: Option<Vec<u8>>,
         cache: &'h dyn Host,
     ) -> PersonalHost<'h> {
         PersonalHost {
             recipe: personal(r),
-            package,
+            packages: package.into(),
             pm,
             cache,
         }
@@ -94,18 +96,23 @@ impl<'h> PersonalHost<'h> {
 
 impl Host for PersonalHost<'_> {
     fn firmware(&self, rel: &str) -> Result<Vec<u8>, FileError> {
-        match &self.package {
-            Package::One(b) if rel == self.recipe.installer.as_str() => Ok(b.clone()),
-            _ => Err(FileError::Absent(format!("{rel}: not a file given"))),
+        match self.package(rel)? {
+            Package::One(b) => Ok(b),
+            Package::Set(_) => Err(FileError::Absent(format!("{rel}: not a file given"))),
         }
     }
 
     fn package(&self, rel: &str) -> Result<Package, FileError> {
-        if rel == self.recipe.installer.as_str() {
-            Ok(self.package.clone())
+        let given = if rel == self.recipe.installer.as_str() {
+            Some(&self.packages.package)
+        } else if self.recipe.variant_installer.as_deref() == Some(rel) {
+            self.packages.variant.as_ref()
         } else {
-            Err(FileError::Absent(format!("{rel}: not a file given")))
-        }
+            None
+        };
+        given
+            .cloned()
+            .ok_or_else(|| FileError::Absent(format!("{rel}: not a file given")))
     }
 
     fn corpus(&self, rel: &str) -> Result<Vec<u8>, FileError> {

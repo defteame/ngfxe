@@ -3,16 +3,16 @@
 //! A build's variants on the command line: `ngfxe factory variants`, `factory build --variant`/`--language`, and a
 //! variant's image id wherever a BUILD is taken (`rh20-0634-0510960`).
 //!
-//! A registered build's package (this computer's library's installer, or a person's own with `--installer`) is read
-//! for its table of variants (`ngfxe_emu_factory::personal::variants`: the tools' listing, the reference entry
-//! marked). The factory finds the entry a person names (`ngfxe_emu_factory::variant::pick`, `by_language`) and makes
-//! its recipe (`ngfxe_emu_factory::for_variant`): the build's own with the variant's packs, its image id
-//! `<build id>-<lowest product code>[-bare]`, an untested variant. An id spelled with another code of the same entry
-//! names that entry's image. A version no build registers has its package's table too (a person's installer), every
-//! entry an untested version, its recipe from its product's package rule (`ngfxe_emu_factory::unlisted`); the cache's
-//! images of such versions are listed after the registered builds'.
+//! A registered build's package (this computer's library's installer, or a person's own with `--installer`; both of a
+//! build of two) is read for its table of variants (`ngfxe_emu_factory::personal::variants_of`: the tools' listing, the
+//! reference entry marked). The factory finds the entry a person names (`ngfxe_emu_factory::variant::pick`,
+//! `by_language`) and makes its recipe (`ngfxe_emu_factory::for_variant`): the build's own with the variant's packs,
+//! its image id `<build id>-<lowest product code>[-bare]`, an untested variant. An id spelled with another code of the
+//! same entry names that entry's image. A version no build registers has its package's table too (a person's
+//! installer), every entry an untested version, its recipe from its product's package rule
+//! (`ngfxe_emu_factory::unlisted`); the cache's images of such versions are listed after the registered builds'.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::ids::{read_die_id, variant_die_id, variant_slug};
@@ -36,34 +36,52 @@ pub(crate) enum Wanted<'a> {
     Language(&'a str),
 }
 
+/// An installer: its name and its bytes.
+pub(super) type Installer = (String, Vec<u8>);
+
+/// The names of `installers`, for a message.
+pub(super) fn names(installers: &[Installer]) -> String {
+    let names: Vec<&str> = installers.iter().map(|(n, _)| n.as_str()).collect();
+    names.join(" and ")
+}
+
+/// The file at `p`, with its name.
+///
+/// # Errors
+/// The path, and why it does not read.
+pub(super) fn read(p: &Path) -> Result<Installer, String> {
+    let name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    std::fs::read(p)
+        .map(|b| (name, b))
+        .map_err(|e| format!("{}: {e}", p.display()))
+}
+
 /// The package of `rec`'s build in this computer's library: its installer under the firmwares root (`firmwares`, else
-/// the host's: `NGFXE_FIRMWARES`), with its name.
-fn package_of(rec: &BuildRecipe, firmwares: Option<&Path>) -> Result<(String, Vec<u8>), String> {
+/// the host's: `NGFXE_FIRMWARES`), and its second one where it has two, each with its name.
+fn package_of(rec: &BuildRecipe, firmwares: Option<&Path>) -> Result<Vec<Installer>, String> {
     let root = match firmwares {
         Some(f) => f.to_path_buf(),
         None => roots::flag_or_resolve(None, roots::Root::Firmwares)?
             .ok_or_else(|| String::from("no firmwares root: set NGFXE_FIRMWARES"))?,
     };
-    let p = under(&root, &rec.installer);
-    let name = p
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    std::fs::read(&p)
-        .map(|b| (name, b))
-        .map_err(|e| format!("{}: {e}", p.display()))
+    [Some(&rec.installer), rec.variant_installer.as_ref()]
+        .into_iter()
+        .flatten()
+        .map(|rel| read(&under(&root, rel)))
+        .collect()
 }
 
-/// The table of variants `build` (a registered build's id) has in the package `bytes` named `name`.
-fn table_of(build: &str, name: &str, bytes: &[u8]) -> Result<Offered, String> {
-    personal::variants(name, bytes)
-        .into_iter()
-        .find(|o| o.build == build)
-        .ok_or_else(|| {
-            format!(
-                "{name}: no table of variants of {build} in it (the package holds no product-type file of its product)"
-            )
-        })
+/// The table of variants `build` (a build's id) has in the package `installers`.
+fn table_of(build: &str, installers: &[Installer]) -> Result<Offered, String> {
+    personal::variants_of(build, installers).ok_or_else(|| {
+        format!(
+            "{}: no table of variants of {build} in it (the package holds no product-type file of its product)",
+            names(installers)
+        )
+    })?
 }
 
 /// The recipe of `rec`'s build's variant `wanted` (module docs), laid from the source `rec`'s die id spells; the
@@ -72,24 +90,21 @@ fn table_of(build: &str, name: &str, bytes: &[u8]) -> Result<Offered, String> {
 /// # Errors
 /// In words: the package does not read, has no table, no entry is so named (or several are), or the entry lacks a pack.
 pub(crate) fn chosen(rec: &BuildRecipe, wanted: Wanted<'_>, firmwares: Option<&Path>) -> Result<BuildRecipe, String> {
-    let (name, bytes) = package_of(rec, firmwares)?;
-    chosen_in(rec, wanted, &name, &bytes, this_computer())
+    chosen_in(rec, wanted, &package_of(rec, firmwares)?, this_computer())
 }
 
-/// [`chosen`] from the package `bytes` named `name` (a person's own, `lib` no library), its files where `lib` keeps
-/// them.
+/// [`chosen`] from the package `installers` (a person's own, `lib` no library), its files where `lib` keeps them.
 ///
 /// # Errors
 /// As [`chosen`].
 pub(crate) fn chosen_in(
     rec: &BuildRecipe,
     wanted: Wanted<'_>,
-    name: &str,
-    bytes: &[u8],
+    installers: &[Installer],
     lib: &dyn Library,
 ) -> Result<BuildRecipe, String> {
     let d = read_die_id(&rec.build);
-    let table = table_of(d.build, name, bytes)?;
+    let table = table_of(d.build, installers)?;
     let i = match wanted {
         Wanted::Named(w) => variant::pick(&table.entries, w)?,
         Wanted::Language(l) => variant::by_language(&table.entries, l)?,
@@ -101,6 +116,7 @@ pub(crate) fn chosen_in(
             .get(i)
             .filter(|_| table.reference != Some(i))
             .and_then(|e| variant_slug(e.code.as_deref(), e.letter.as_deref()));
+        let (name, bytes) = holding(d.build, installers)?;
         let r = ngfxe_emu_factory::unlisted::from_installer(name, bytes, d.build, None, slug.as_deref())?;
         return match d.source {
             ngfxe_desc::PmSource::Bare => ngfxe_emu_factory::unlisted::bare(&r),
@@ -111,8 +127,26 @@ pub(crate) fn chosen_in(
         .entries
         .get(i)
         .and_then(Variant::of_entry)
-        .ok_or_else(|| format!("{}: that variant lacks a pack in {name}", d.build))?;
-    for_variant(p, b, &v, d.source, lib).ok_or_else(|| format!("{}: no recipe of that variant", d.build))
+        .ok_or_else(|| format!("{}: that variant lacks a pack in {}", d.build, names(installers)))?;
+    let r = for_variant(p, b, &v, d.source, lib).ok_or_else(|| format!("{}: no recipe of that variant", d.build))?;
+    // a variant the package with the main image holds is laid from that one alone
+    Ok(if i < table.own { r.of_one_installer() } else { r })
+}
+
+/// The installer among `installers` that holds the build no product lists `build`.
+///
+/// # Errors
+/// None does.
+pub(super) fn holding<'i>(build: &str, installers: &'i [Installer]) -> Result<&'i Installer, String> {
+    installers
+        .iter()
+        .find(|(n, b)| {
+            ngfxe_emu_factory::unlisted::in_installer(n, b)
+                .iter()
+                .any(|u| u.id() == build)
+        })
+        .or_else(|| installers.first())
+        .ok_or_else(|| format!("{build}: no installer given"))
 }
 
 /// An entry's die id for `build` (the reference entry's, the build's own).
@@ -171,22 +205,31 @@ fn entry_line(build: &str, e: &PackageVariant, reference: bool) -> String {
     )
 }
 
-/// `ngfxe factory variants [BUILD…] [--installer FILE]`: each build's table of variants (module docs).
-pub(crate) fn main(builds: &[String], installer: Option<&Path>, roots: &Roots, con: &mut Console) -> u8 {
+/// `ngfxe factory variants [BUILD…] [--installer FILE]…`: each build's table of variants (module docs).
+pub(crate) fn main(builds: &[String], installers: &[PathBuf], roots: &Roots, con: &mut Console) -> u8 {
     let fail = |con: &mut Console, why: &str, code: u8| {
         con.line(To::Err, &format!("ngfxe factory variants: {why}"));
         code
     };
-    // the packages to read: a person's, or each named build's (every registered build's) from the library
-    let mut packages: Vec<(Option<String>, String, Vec<u8>)> = Vec::new();
-    if let Some(path) = installer {
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        match std::fs::read(path) {
-            Ok(b) => packages.push((None, name, b)),
-            Err(e) => return fail(con, &format!("{}: {e}", path.display()), exit::REJECTED),
+    // the packages to read, each a build's: a person's installers', or each named build's (every registered build's)
+    // from the library
+    let mut packages: Vec<(Option<String>, Vec<Installer>)> = Vec::new();
+    if !installers.is_empty() {
+        match installers.iter().map(|p| read(p)).collect::<Result<Vec<_>, _>>() {
+            Ok(given) => {
+                let mut held: Vec<String> = Vec::new();
+                for b in given.iter().flat_map(|(n, b)| personal::identify(n, b).builds) {
+                    if !held.contains(&b) {
+                        held.push(b);
+                    }
+                }
+                if held.is_empty() {
+                    packages.push((None, given));
+                } else {
+                    packages.extend(held.into_iter().map(|b| (Some(b), given.clone())));
+                }
+            }
+            Err(e) => return fail(con, &e, exit::REJECTED),
         }
     } else {
         let r = match resolve(&roots.given(), false) {
@@ -202,7 +245,7 @@ pub(crate) fn main(builds: &[String], installer: Option<&Path>, roots: &Roots, c
         for rec in recipes {
             let build = String::from(read_die_id(&rec.build).build);
             match package_of(&rec, r.firmwares.as_deref()) {
-                Ok((name, b)) => packages.push((Some(build), name, b)),
+                Ok(package) => packages.push((Some(build), package)),
                 Err(e) => {
                     if !roots.json {
                         con.line(To::Out, &format!("  SKIP   {build:<10} {e}"));
@@ -213,18 +256,20 @@ pub(crate) fn main(builds: &[String], installer: Option<&Path>, roots: &Roots, c
     }
     let mut rows = Vec::new();
     let mut any = false;
-    for (build, name, bytes) in &packages {
-        let offered: Vec<Offered> = match build {
-            Some(b) => table_of(b, name, bytes).into_iter().collect(),
-            None => personal::variants(name, bytes),
-        };
-        if offered.is_empty() && !roots.json {
-            con.line(
-                To::Out,
-                &format!("{name}: no table of variants of a registered build in it"),
-            );
+    for (build, package) in &packages {
+        let name = names(package);
+        let offered = build.as_deref().and_then(|b| personal::variants_of(b, package));
+        if !roots.json {
+            match &offered {
+                Some(Ok(_)) => {}
+                Some(Err(why)) => con.line(To::Out, why),
+                None => con.line(
+                    To::Out,
+                    &format!("{name}: no table of variants of a registered build in it"),
+                ),
+            }
         }
-        for o in offered {
+        for o in offered.into_iter().flatten() {
             any = true;
             let by_code = o.entries.iter().filter(|e| e.code.is_some()).count();
             if !roots.json {

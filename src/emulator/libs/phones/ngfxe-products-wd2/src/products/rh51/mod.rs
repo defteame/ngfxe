@@ -757,6 +757,7 @@ static PINS_V4_0421_4: BuildPins = BuildPins {
             sha256: "5813976604e049d5b474017e74325887fd62cd2337c2db92864fddf5a557a86e",
         },
     },
+    variant_package: None,
     container: None,
     members: &[
         (ImageRole::Mcu, "RH51_52PE404214.C1"),

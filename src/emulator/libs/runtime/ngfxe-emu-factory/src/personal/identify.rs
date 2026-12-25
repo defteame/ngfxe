@@ -4,9 +4,10 @@
 //! them), each matched to the builds it serves. A form the factory does not take is named for what it is.
 
 use ngfxe_catalogue::CATALOGUE;
-use ngfxe_desc::ImageRole;
+use ngfxe_desc::{BuildPins, FilePin, ImageRole};
 use ngfxe_fw_core::ctx::DefaultCtx;
 
+use super::installers::{Holds, installer_holds};
 use crate::inputs::open_package;
 use crate::recipe::{NoLibrary, recipes};
 use crate::support::FileRole;
@@ -24,6 +25,9 @@ pub struct Identified {
     /// The package's loose files it is or holds (role [`FileRole::FlashFile`]), each matched to the builds it serves.
     /// Empty for an installer, a product file or an unknown file.
     pub members: Vec<SetMember>,
+    /// The builds among [`Identified::builds`] whose main image it holds without the reference variant: a second
+    /// installer holds that (role [`FileRole::VariantInstaller`]). Empty for every other file.
+    pub without_variant: Vec<String>,
     /// What it is by its content ([`FileKind`]).
     pub kind: FileKind,
 }
@@ -95,40 +99,6 @@ pub(super) fn base(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
-/// The registered builds whose flash files the package `bytes` holds by their names (the MCU image, the language pack,
-/// the content, the NAI file; a member a recipe names none of, a lay's that lays no content, is not looked for): an
-/// installer, or an archive (`.zip`, `.7z`, `.rar`) of one or of its unpacked files. Each build's recipe is its
-/// reference recipe, or the one its procedure makes by name only ([`crate::recipe::of_or_by_name`]: the catalogue's
-/// builds and their procedures say which), so a person's own package of a build in bring-up is identified and built as
-/// any other's. An archive holding a build's main image without its reference packs is a set of files
-/// (`identify_loose`).
-pub(super) fn installer_builds(name: &str, bytes: &[u8]) -> Vec<String> {
-    let Ok((s, root)) = open_package(name, bytes) else {
-        return Vec::new();
-    };
-    let d = DefaultCtx::default();
-    let ctx = d.ctx();
-    CATALOGUE
-        .builds()
-        .filter_map(|(p, b)| crate::recipe::of_or_by_name(p, b, &NoLibrary))
-        .filter(|r| {
-            let from = match r.dpc.as_deref() {
-                Some(dpc) => match ngfxe_fw_facade::package::find(&s, root, dpc, &ctx) {
-                    Ok(n) => n,
-                    Err(_) => return false,
-                },
-                None => root,
-            };
-            // all of its members, by name
-            [&r.mcu, &r.ppm, &r.ucp]
-                .into_iter()
-                .chain(&r.nai)
-                .all(|m| m.is_empty() || ngfxe_fw_facade::package::find(&s, from, m, &ctx).is_ok())
-        })
-        .map(|r| r.build)
-        .collect()
-}
-
 /// What the package `bytes` holds of versions no build registers ([`crate::unlisted::read_installer`]): its builds by
 /// their ids for the product's reference variant, described; or no build and no role, a version known not to start here
 /// named with the words a person reads in place of its build.
@@ -159,6 +129,7 @@ fn unregistered(name: &str, bytes: &[u8]) -> Option<Identified> {
         what,
         builds: builds.iter().map(Unlisted::id).collect(),
         members: Vec::new(),
+        without_variant: Vec::new(),
         kind: FileKind::Unknown,
     })
 }
@@ -174,8 +145,9 @@ fn firmware_words(builds: &[String]) -> String {
 }
 
 /// What the file `name` with `bytes` is, and its kind ([`FileKind`]). A data package installer is opened (never
-/// executed) and holds a recipe's three flash files by name, through its `.dpc` where the recipe has one, or is a
-/// package of a modelled product that no registered build is ([`crate::unlisted`]). A Phoenix product file that parses
+/// executed) and holds a recipe's three flash files by name, through its `.dpc` where the recipe has one (or, of a build
+/// of two installers, one's part of them), or is a package of a modelled product that no registered build is
+/// ([`crate::unlisted`]). A Phoenix product file that parses
 /// well formed serves the builds whose recipes name it; one named otherwise serves every build, and the build checks
 /// it. A package's file given loose (a main image's flash file, a language pack, a content package or image, a
 /// manifest, or an archive of them) is a flash file, each member matched to the builds it serves ([`SetMember`],
@@ -203,8 +175,8 @@ fn file_kind(name: &str, bytes: Option<&[u8]>, i: &Identified) -> FileKind {
     let archive = bytes.is_some_and(is_archive);
     match i.role {
         Some(FileRole::ProductFile) => FileKind::ProductFile,
-        Some(FileRole::Installer) if archive => FileKind::Archive,
-        Some(FileRole::Installer) => FileKind::Installer,
+        Some(FileRole::Installer | FileRole::VariantInstaller) if archive => FileKind::Archive,
+        Some(FileRole::Installer | FileRole::VariantInstaller) => FileKind::Installer,
         Some(FileRole::FlashFile) => {
             let alone = matches!(i.members.as_slice(), [m] if base(&m.name) == name);
             let main = i.members.iter().any(|m| m.kind == MemberKind::MainImage);
@@ -264,6 +236,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                     pm.malformed_message().unwrap_or_else(|| ": no record in it".to_owned())
                 ),
                 members: Vec::new(),
+                without_variant: Vec::new(),
                 kind: FileKind::Unknown,
             };
         }
@@ -280,6 +253,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 builds: all.into_iter().filter(|r| r.pm.is_some()).map(|r| r.build).collect(),
                 what: "a Phoenix product file under another name (the build checks it)".to_owned(),
                 members: Vec::new(),
+                without_variant: Vec::new(),
                 kind: FileKind::Unknown,
             }
         } else {
@@ -293,12 +267,13 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 what: format!("the {product} Phoenix product file"),
                 builds: named,
                 members: Vec::new(),
+                without_variant: Vec::new(),
                 kind: FileKind::Unknown,
             }
         };
     }
-    let builds = installer_builds(name, bytes);
-    if builds.is_empty() {
+    let held = installer_holds(name, bytes);
+    if held.is_empty() {
         if let Some(unregistered) = unregistered(name, bytes) {
             return unregistered;
         }
@@ -317,7 +292,7 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
             });
         return Identified {
             role: None,
-            builds,
+            builds: Vec::new(),
             what: if let Some(w) = unmodelled {
                 w
             } else if lower.ends_with(".exe") {
@@ -326,16 +301,51 @@ fn identify_as(name: &str, bytes: &[u8]) -> Identified {
                 "neither a data package installer nor a Phoenix product file".to_owned()
             },
             members: Vec::new(),
+            without_variant: Vec::new(),
             kind: FileKind::Unknown,
         };
     }
+    installer_of(&held)
+}
+
+/// An installer that holds what `held` says of each build: the package with their main image, or one of a build's two
+/// that holds its reference variant alone.
+fn installer_of(held: &[(String, Holds)]) -> Identified {
+    let of = |hit: &dyn Fn(Holds) -> bool| -> Vec<String> {
+        held.iter().filter(|(_, h)| hit(*h)).map(|(b, _)| b.clone()).collect()
+    };
+    let main = of(&|h| h != Holds::Variant);
+    let (role, builds) = if main.is_empty() {
+        (FileRole::VariantInstaller, of(&|_| true))
+    } else {
+        (FileRole::Installer, main)
+    };
+    let without_variant = of(&|h| h == Holds::MainImage);
+    let words = firmware_words(&builds);
+    // the other installer, by its package's usual name
+    let what = if role == FileRole::VariantInstaller {
+        let first = other(&builds, |p| Some(p.package));
+        format!("a second installer ({words}): languages without the phone's software, which is in {first}")
+    } else if without_variant.is_empty() {
+        format!("a data package installer ({words})")
+    } else {
+        let second = other(&without_variant, |p| p.variant_package);
+        format!("a data package installer ({words}); the languages of the tested variant are in {second}")
+    };
     Identified {
-        role: Some(FileRole::Installer),
-        what: format!("a data package installer ({})", firmware_words(&builds)),
+        role: Some(role),
+        what,
         builds,
         members: Vec::new(),
+        without_variant,
         kind: FileKind::Unknown,
     }
+}
+
+/// The package `pick` takes of the pins of the first of `builds`, by its usual name.
+fn other(builds: &[String], pick: impl Fn(&BuildPins) -> Option<FilePin>) -> &'static str {
+    let pins = builds.first().and_then(|b| CATALOGUE.build(b)?.1.pins);
+    pins.and_then(pick).map_or("another installer", |f| f.name)
 }
 
 /// The factory table's rows for the builds no product lists among `builds` (an identification's): each its model's
@@ -367,6 +377,7 @@ fn identify_folder(name: &str, files: Vec<(String, Vec<u8>)>) -> Identified {
         builds: Vec::new(),
         what: format!("{}: a folder with no firmware files", base(name)),
         members: Vec::new(),
+        without_variant: Vec::new(),
         kind: FileKind::Unknown,
     })
 }
@@ -420,6 +431,7 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
                    software (the main flash file)"
                 .to_owned(),
             members: Vec::new(),
+            without_variant: Vec::new(),
             kind: FileKind::Unknown,
         });
     }
@@ -443,6 +455,7 @@ fn identify_loose(files: Vec<(String, Vec<u8>)>) -> Option<Identified> {
         },
         builds,
         members,
+        without_variant: Vec::new(),
         kind: FileKind::Unknown,
     })
 }

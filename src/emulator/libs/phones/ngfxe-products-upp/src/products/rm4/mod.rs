@@ -416,6 +416,7 @@ static PINS_0811: BuildPins = BuildPins {
             sha256: "26d2f31e9745fefa0cc025ddc307d82011992ba2d9ba87fb1a5156edd7e2bf75",
         },
     },
+    variant_package: None,
     container: None,
     members: &[(ImageRole::Mcu, "rm4_08.110"), (ImageRole::Ppm, "rm4_08.11ae")],
     product_file: None,

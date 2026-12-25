@@ -406,6 +406,7 @@ static PINS_0408: BuildPins = BuildPins {
             sha256: "d59095c71d87ef70eb3fcb7ac01644ea50274737d39b4bba90e1f70e64e1b0c8",
         },
     },
+    variant_package: None,
     container: None,
     members: &[
         (ImageRole::Mcu, "rh2040pra04.080"),
@@ -434,6 +435,7 @@ static PINS_0634: BuildPins = BuildPins {
             sha256: "72fbd1bc683d1d3d9bc9c9965de74a9a52159b518707fdca79689ac7cc44e9b5",
         },
     },
+    variant_package: None,
     container: None,
     members: &[
         (ImageRole::Mcu, "rh2040pra06.340"),

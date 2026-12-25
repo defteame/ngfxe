@@ -322,6 +322,7 @@ static PINS_0522: BuildPins = BuildPins {
             sha256: "ce8f848d9f68b38d1d8ed6520495a276b10b15ad1fabeee97301ac06ccb73d77",
         },
     },
+    variant_package: None,
     container: Some("archive.dpc"),
     members: &[
         (ImageRole::Mcu, "rm30__05.220"),
@@ -347,6 +348,7 @@ static PINS_0352: BuildPins = BuildPins {
             sha256: "ae9a9675e57587461c7fe0fd0a4c06358f2a720506a0f96a3d094341e5db19ec",
         },
     },
+    variant_package: None,
     container: Some("archive.dpc"),
     members: &[
         (ImageRole::Mcu, "rm30__03.520"),

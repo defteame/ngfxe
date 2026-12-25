@@ -6,6 +6,7 @@
 //! | Input | What | Here |
 //! |---|---|---|
 //! | the package | one file ([`Package::One`]): the installer, the installer inside a `.zip`, or the unpacked flash files as one `.zip` or `.7z` (the three forms `tests/tests/factory.rs` tests), opened in a facade session; or a set of files ([`Package::Set`]: loose flash files, an unpacked or installed folder's) | members by name: [`ngfxe_fw_facade::package::find`], or the set's identification ([`crate::set`]) |
+//! | the variant's own package | a second installer, where the build's pins name one: the members the package lacks are found in it | `Members` |
 //! | the MCU image | the corpus's copy when the recipe names one, else the package's MCU container decrypted (kept only when the stored checksum closes) | [`ngfxe_fw_facade::decrypt::decrypt_file`] |
 //! | the windows | the UCP and PPM containers flattened, with the language pack's base and erase areas; a language pack the MCU image's header has the phone read enciphered, deciphered with the image's own key; for `dct4-tiku`, the little-endian content and language packs, each with its base and erase areas. A lay without a content (`dct4-ppm`) reads none | [`ngfxe_fw_facade::window::window_of`], [`ngfxe_fw_facade::window::placed`] |
 //! | the content image | for `dct4-image`: its container flattened at its CPU base, with its erase areas, and the MCU container's areas | [`ngfxe_fw_facade::phoenix::FlashFile`] |
@@ -44,6 +45,8 @@ pub enum Package {
 pub struct Files {
     /// The package.
     pub package: Package,
+    /// The variant's own package, when the recipe names its installer ([`BuildRecipe::variant_installer`]).
+    pub variant_package: Option<Package>,
     /// The `.pm`'s bytes, when the recipe names one.
     pub pm: Option<Vec<u8>>,
     /// The corpus MCU image's bytes, when the recipe names one.
@@ -65,6 +68,10 @@ impl Files {
         }
         Ok(Files {
             package: get("installer", host.package(&r.installer))?,
+            variant_package: match &r.variant_installer {
+                Some(p) => Some(get("variant-installer", host.package(p))?),
+                None => None,
+            },
             pm: match &r.pm {
                 Some(p) => Some(get("pm", host.corpus(p))?),
                 None => None,
@@ -76,18 +83,22 @@ impl Files {
         })
     }
 
-    /// Their fingerprints, keyed `installer`, `pm` and `corpus-mcu` as the recorded stamps key them: each file that is
-    /// there, so a die laid without a product file keys no `pm`. A set's files are keyed by name (`set/<name>`) in
-    /// place of `installer`.
+    /// Their fingerprints, keyed `installer`, `variant-installer`, `pm` and `corpus-mcu` as the recorded stamps key
+    /// them: each file that is there, so a die laid without a product file keys no `pm`, nor one laid from a single
+    /// installer a `variant-installer`. A set's files are keyed by name (`set/<name>`) in place of `installer`.
     #[must_use]
     pub fn fingerprints(&self) -> Vec<(String, Fingerprint)> {
-        let mut v = match &self.package {
-            Package::One(b) => vec![(String::from("installer"), fingerprint(b))],
+        let of = |role: &str, p: &Package| match p {
+            Package::One(b) => vec![(String::from(role), fingerprint(b))],
             Package::Set(files) => files
                 .iter()
                 .map(|(n, b)| (format!("set/{n}"), fingerprint(b)))
                 .collect(),
         };
+        let mut v = of("installer", &self.package);
+        if let Some(p) = &self.variant_package {
+            v.extend(of("variant-installer", p));
+        }
         if let Some(pm) = &self.pm {
             v.push((String::from("pm"), fingerprint(pm)));
         }
@@ -206,9 +217,12 @@ fn fw_err(stage: Stage, what: &str, e: &ngfxe_fw_core::Error) -> FactoryError {
 }
 
 /// A package's members as a recipe takes them: found by name in one file, through its `.dpc` where the recipe has one,
-/// or taken from a set by name; and the package's `.ini` files the delay is read from.
+/// or taken from a set by name; and the package's `.ini` files the delay is read from. A member the package lacks is
+/// taken from the variant's own, where the recipe names one.
 pub(crate) struct Members<'p> {
     from: From<'p>,
+    /// The variant's own package's members.
+    variant: Option<Box<Members<'p>>>,
     /// The `.ini` files: the installation set's top level, the files beside the MCU image, or a set's.
     pub(crate) inis: Vec<(String, Vec<u8>)>,
     /// The package's name, for messages.
@@ -236,28 +250,51 @@ pub(crate) fn is_ini(n: &str) -> bool {
 /// `a session: …` where no session starts, `<name>: …` where the package does not open.
 pub(crate) fn open_package(name: &str, bytes: &[u8]) -> Result<(Session, NodeId), String> {
     let s = Session::new(Config::default(), HostServices::default()).map_err(|e| format!("a session: {e}"))?;
-    let d = DefaultCtx::default();
-    let root = s
-        .open_source(Memory::source(bytes.to_vec()), name, &d.ctx())
-        .map_err(|e| format!("{name}: {e}"))?;
+    let root = open_beside(&s, name, bytes)?;
     Ok((s, root))
 }
 
+/// Opens the one-file package `bytes`, named `name`, in the session `s` beside what it holds: the package's root.
+///
+/// # Errors
+/// `<name>: …` where the package does not open.
+pub(crate) fn open_beside(s: &Session, name: &str, bytes: &[u8]) -> Result<NodeId, String> {
+    let d = DefaultCtx::default();
+    s.open_source(Memory::source(bytes.to_vec()), name, &d.ctx())
+        .map_err(|e| format!("{name}: {e}"))
+}
+
 impl<'p> Members<'p> {
-    /// The members of `r`'s package; `product_folder`: the `.ini` files beside its `.dpc` (the product's folder) are
+    /// The members of `r`'s packages; `product_folder`: the `.ini` files beside its `.dpc` (the product's folder) are
     /// read too.
-    pub(crate) fn open(
+    pub(crate) fn open(r: &BuildRecipe, files: &'p Files, product_folder: bool) -> Result<Members<'p>, FactoryError> {
+        let variant = match (&r.variant_installer, &files.variant_package) {
+            (Some(at), Some(p)) => Some(Box::new(Members::of(r, at, None, p, false)?)),
+            _ => None,
+        };
+        Ok(Members {
+            variant,
+            ..Members::of(r, &r.installer, r.dpc.as_deref(), &files.package, product_folder)?
+        })
+    }
+
+    /// The members of one of `r`'s packages, `package`: the installer at `installer`, its payload in `dpc` where it has
+    /// one.
+    fn of(
         r: &BuildRecipe,
+        installer: &str,
+        dpc: Option<&str>,
         package: &'p Package,
         product_folder: bool,
     ) -> Result<Members<'p>, FactoryError> {
-        let name = r.installer.rsplit('/').next().unwrap_or(&r.installer).to_owned();
+        let name = installer.rsplit('/').next().unwrap_or(installer).to_owned();
         let bytes = match package {
             Package::One(b) => b,
             Package::Set(files) => {
                 let inis = files.iter().filter(|(n, _)| is_ini(n)).cloned().collect();
                 return Ok(Members {
                     from: From::Set(files),
+                    variant: None,
                     inis,
                     name,
                 });
@@ -269,7 +306,7 @@ impl<'p> Members<'p> {
         let ctx = d.ctx();
         let root = s
             .open_source(Memory::source(bytes.clone()), &name, &ctx)
-            .map_err(|e| fw_err(Stage::Inputs, &r.installer, &e))?;
+            .map_err(|e| fw_err(Stage::Inputs, installer, &e))?;
         // the delay: from the installation set's top level, as the extraction lays it out; for a package with no
         // installation set (its flash files unpacked into a folder, or an archive of one), from the files beside its
         // MCU image
@@ -280,7 +317,7 @@ impl<'p> Members<'p> {
                 .map_err(|e| fw_err(Stage::Inputs, "the package", &e))?;
         }
         // a package that states its flashing in the product's folder, beside its `.dpc` (the 6230's `RH_12.ini`)
-        if product_folder && let Some(dpc) = r.dpc.as_deref() {
+        if product_folder && let Some(dpc) = dpc {
             top.extend(
                 ngfxe_fw_facade::package::beside(&s, root, dpc, &ctx)
                     .map_err(|e| fw_err(Stage::Inputs, "the package", &e))?,
@@ -296,32 +333,51 @@ impl<'p> Members<'p> {
             }
         }
         // the members, through the .dpc when the payload sits in one
-        let from: NodeId = match r.dpc.as_deref() {
+        let from: NodeId = match dpc {
             Some(dpc) => ngfxe_fw_facade::package::find(&s, root, dpc, &ctx)
                 .map_err(|_| FactoryError::failed(Stage::Inputs, format!("{dpc} is not in {name}")))?,
             None => root,
         };
         Ok(Members {
             from: From::One { s: Box::new(s), from },
+            variant: None,
             inis,
             name,
         })
     }
 
-    /// The member `m`'s bytes.
+    /// The member `m`'s bytes: the package's, else the variant's own package's.
     pub(crate) fn member(&self, m: &str) -> Result<Vec<u8>, FactoryError> {
-        let absent = || FactoryError::failed(Stage::Inputs, format!("{m} is not in {}", self.name));
+        if let Some(b) = self.own(m)? {
+            return Ok(b);
+        }
+        let variant = self.variant.as_deref();
+        if let Some(b) = variant.map(|v| v.own(m)).transpose()?.flatten() {
+            return Ok(b);
+        }
+        let of = variant.map_or_else(String::new, |v| format!(" or {}", v.name));
+        Err(FactoryError::failed(
+            Stage::Inputs,
+            format!("{m} is not in {}{of}", self.name),
+        ))
+    }
+
+    /// The bytes of the member `m` of this package alone; `None` where it has none of the name.
+    fn own(&self, m: &str) -> Result<Option<Vec<u8>>, FactoryError> {
         match &self.from {
             From::One { s, from } => {
                 let d = DefaultCtx::default();
-                let n = ngfxe_fw_facade::package::find(s, *from, m, &d.ctx()).map_err(|_| absent())?;
-                ngfxe_fw_facade::package::bytes(s, n).map_err(|e| fw_err(Stage::Inputs, m, &e))
+                let Ok(n) = ngfxe_fw_facade::package::find(s, *from, m, &d.ctx()) else {
+                    return Ok(None);
+                };
+                ngfxe_fw_facade::package::bytes(s, n)
+                    .map(Some)
+                    .map_err(|e| fw_err(Stage::Inputs, m, &e))
             }
-            From::Set(files) => files
+            From::Set(files) => Ok(files
                 .iter()
                 .find(|(n, _)| n.eq_ignore_ascii_case(m))
-                .map(|(_, b)| b.clone())
-                .ok_or_else(absent),
+                .map(|(_, b)| b.clone())),
         }
     }
 }
@@ -411,7 +467,7 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
     // `dct4-tiku`: both packs little-endian windows, each laid where its container lays it; the package's flashing
     // stated in the product's folder; the image linked at flash address 0
     let le_packs = r.procedure == crate::procedure::dct4_tiku::PROCEDURE;
-    let members = Members::open(r, &files.package, le_packs)?;
+    let members = Members::open(r, files, le_packs)?;
     let (before_extract_ms, before_extract_from) =
         dct4::before_extract_delay(members.inis.iter().map(|(n, b)| (n.as_str(), b.as_slice())))
             .unwrap_or((BEFORE_EXTRACT_MS, String::from("default")));

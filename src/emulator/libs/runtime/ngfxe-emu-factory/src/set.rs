@@ -730,6 +730,7 @@ pub fn recipe(build: &str, set: &Set, f: &Found, choice: Choice) -> Result<(Buil
     let laid = lay(set, f, content_member, language, nai)?;
     let r = BuildRecipe {
         installer: laid.mcu.clone(),
+        variant_installer: None,
         dpc: None,
         mcu: laid.mcu,
         ucp: laid.ucp,
@@ -802,6 +803,7 @@ fn variant_recipe(build: &str, set: &Set, f: &Found, slug: &str) -> Result<(Buil
         build: ngfxe_catalogue::ids::variant_die_id(build, Some(slug), spelled),
         title: format!("{} · {}", base.title, chosen.name()),
         installer: laid.mcu.clone(),
+        variant_installer: None,
         dpc: None,
         mcu: laid.mcu,
         ucp: laid.ucp,

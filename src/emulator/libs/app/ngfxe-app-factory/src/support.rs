@@ -45,6 +45,7 @@ pub fn model(m: table::ModelSupport) -> ModelSupport {
 pub const fn role(r: table::FileRole) -> FileRole {
     match r {
         table::FileRole::Installer => FileRole::Installer,
+        table::FileRole::VariantInstaller => FileRole::VariantInstaller,
         table::FileRole::ProductFile => FileRole::ProductFile,
         table::FileRole::FlashFile => FileRole::FlashFile,
     }

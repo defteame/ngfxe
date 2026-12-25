@@ -137,6 +137,10 @@ impl FactValue for FilePin {}
 pub struct BuildPins {
     /// The package: a data package installer.
     pub package: FilePin,
+    /// The package that holds the variant's members, where [`BuildPins::package`] lacks them: Nokia's later, smaller
+    /// packages of a version hold variants alone, and are installed over the one with the main image. `None` where one
+    /// package holds every member.
+    pub variant_package: Option<FilePin>,
     /// The solid archive in the package holding its members (`flashfiles.dpc` in the EMEA/APAC 9.x packages).
     pub container: Option<&'static str>,
     /// The members the die is laid from, by image, as the package names them.
@@ -161,6 +165,11 @@ pub struct BuildPins {
 }
 
 impl BuildPins {
+    /// Its packages: the one with the main image, then the variant's own where there is one.
+    pub fn packages(&self) -> impl Iterator<Item = &FilePin> {
+        core::iter::once(&self.package).chain(self.variant_package.as_ref())
+    }
+
     /// The member laid for the image of `role`.
     pub fn member(&self, role: ImageRole) -> Option<&'static str> {
         self.members.iter().find(|(r, _)| *r == role).map(|(_, m)| *m)

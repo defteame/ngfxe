@@ -34,6 +34,7 @@ pub fn firmware_file(path: String, name: String, size: u64, x: personal::Identif
         role: x.role.map(support::role),
         builds: x.builds,
         members: x.members.into_iter().map(member).collect(),
+        without_variant: x.without_variant,
         kind: Some(kind(x.kind)),
         unlisted,
     }

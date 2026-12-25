@@ -5,7 +5,8 @@
 //!
 //! - A synthesised pair (`ngfxe-testkit`'s `synth::wd2`: a core whose ROM runs into its second die and a variant of
 //!   it, in an installer), laid on the 7610's first board by the procedure's lay alone (`dct4_wd2::lay`): the die is
-//!   the board's boot slot (its three NOR dies end to end), both of Nokia's ROM digests match over it.
+//!   the board's boot slot (its three NOR dies end to end), both of Nokia's ROM digests match over it. The same pair in
+//!   two installers, the variant and its product codes in one of their own, gives the same die.
 //! - Firmware trials (`--ignored`; each skips, and says so, without `NGFXE_FIRMWARES` or the 7610's shelf): the 7610's
 //!   first build, `rh51-v4.0421.4`, made by name from its EA 1.0 installer: its core's plaintext the image its pins
 //!   key; its lay the one recorded, both digests matching over it with the ranges and MD5s measured on the shelf
@@ -172,30 +173,35 @@ fn digests_over(die: &[u8], r: &BuildRecipe) -> Vec<(u8, u32, u32, String, bool)
         .collect()
 }
 
-/// The synthesised pair in an installer: the core, the variant and a product code's file naming both.
-fn synthetic_installer() -> (Vec<u8>, syn::Core, syn::Variant) {
+/// An installer of `files`.
+fn installer_of(files: Vec<IsFile>) -> Vec<u8> {
+    installer_b(&build(&IsSetSpec::new(&[""], files))).bytes
+}
+
+/// The synthesised pair's files: the core; the variant and a product code's file naming both.
+fn synthetic_pair() -> (IsFile, [IsFile; 2], syn::Core, syn::Variant) {
     let c = syn::core(0x7D02);
     let v = syn::variant(&c, 0x26, "26", &[1, 2]);
     let code = b"[ProductInfo]\r\nProductType=XW-01\r\nPpmId=XW01PE10001.26\r\nDescription=Region A\r\n\r\n\
                  [Flashing]\r\nImageFile=XW01PE10001.C1\r\nImageFileVersion=1.0001.1\r\n"
         .to_vec();
-    let files = vec![
-        IsFile::new("XW01PE10001.C1", 0, c.file.clone(), false),
+    let core = IsFile::new("XW01PE10001.C1", 0, c.file.clone(), false);
+    let variant = [
         IsFile::new("XW01PE10001.26", 0, v.file.clone(), false),
         IsFile::new("0600001.ini", 0, code, true),
     ];
-    (installer_b(&build(&IsSetSpec::new(&[""], files))).bytes, c, v)
+    (core, variant, c, v)
 }
 
-#[test]
-fn a_synthetic_pair_is_laid_into_the_boot_slot_and_held_to_both_digests() {
-    let (installer, c, v) = synthetic_installer();
-    let r = BuildRecipe {
+/// The synthesised pair's recipe, from one installer.
+fn synthetic_recipe() -> BuildRecipe {
+    BuildRecipe {
         build: String::from("wd2-synthetic-pair"),
         title: String::from("a synthesised core and variant"),
         product: String::from("XW-01"),
         firmware: String::from("1.0001.1"),
         installer: String::from("package.exe"),
+        variant_installer: None,
         dpc: None,
         mcu: String::from("XW01PE10001.C1"),
         corpus_mcu: None,
@@ -211,7 +217,62 @@ fn a_synthetic_pair_is_laid_into_the_boot_slot_and_held_to_both_digests() {
         dsp: DspChoice::Lle,
         procedure: dct4_wd2::PROCEDURE,
         variant: None,
+    }
+}
+
+#[test]
+fn a_pair_in_two_installers_is_laid_as_from_one() {
+    let (core, variant, _, _) = synthetic_pair();
+    let [ppm, code] = variant.clone();
+    let one = synthetic_recipe();
+    let two = BuildRecipe {
+        variant_installer: Some(String::from("variants.exe")),
+        ..one.clone()
     };
+    let mut host = MemHost::default();
+    let whole = installer_of(vec![core.clone(), ppm, code]);
+    host.firmwares.insert(one.installer.clone(), whole);
+    let files = Files::read(&one, &host).expect("its file");
+    let expected = dct4_wd2::lay(&one, &host, &files).expect("the die laid from one");
+    // the variant and its product codes in an installer of their own
+    host.firmwares.insert(two.installer.clone(), installer_of(vec![core]));
+    let alone = Files::read(&one, &host).expect("its file");
+    let e = dct4_wd2::lay(&one, &host, &alone).expect_err("no variant");
+    assert!(e.to_string().contains("XW01PE10001.26 is not in package.exe"), "{e}");
+    let e = Files::read(&two, &host).expect_err("the second one absent");
+    assert!(e.to_string().contains("variants.exe"), "{e}");
+    let second = installer_of(variant.to_vec());
+    host.firmwares.insert(String::from("variants.exe"), second.clone());
+    let files = Files::read(&two, &host).expect("its two files");
+    assert_eq!(
+        dct4_wd2::lay(&two, &host, &files).expect("the die laid from two"),
+        expected
+    );
+    // each is an input of its own, and the key names both; a recipe of one installer keys what it always has
+    let inputs = files.fingerprints();
+    let roles: Vec<&str> = inputs.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(roles, ["installer", "variant-installer"]);
+    assert_eq!(inputs[1].1.sha256, sha256_hex(&second).to_string());
+    let key = |r: &BuildRecipe| serde_json::to_value(r.key_fields()).expect("its key");
+    assert_eq!(key(&two)["variant-installer"], "variants.exe");
+    assert!(key(&one).get("variant-installer").is_none());
+    assert_eq!(key(&two.of_one_installer()), key(&one));
+    // a member neither holds is named with both
+    let lacks = BuildRecipe {
+        ppm: String::from("XW01PE10001.27"),
+        variant_installer: Some(String::from("variants.exe")),
+        ..one
+    };
+    let e = dct4_wd2::lay(&lacks, &host, &files).expect_err("no such variant");
+    let words = "XW01PE10001.27 is not in package.exe or variants.exe";
+    assert!(e.to_string().contains(words), "{e}");
+}
+
+#[test]
+fn a_synthetic_pair_is_laid_into_the_boot_slot_and_held_to_both_digests() {
+    let (core, [ppm, code], c, v) = synthetic_pair();
+    let installer = installer_of(vec![core, ppm, code]);
+    let r = synthetic_recipe();
     let mut host = MemHost::default();
     host.firmwares.insert(r.installer.clone(), installer);
     let files = Files::read(&r, &host).expect("its files");

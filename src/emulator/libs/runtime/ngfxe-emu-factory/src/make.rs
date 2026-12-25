@@ -732,14 +732,14 @@ pub(crate) fn check_cancel(host: &dyn Host, next: Stage) -> Result<(), FactoryEr
 /// The inputs line, the inputs, and for a recipe without a product file the store's line.
 pub(crate) fn inputs(r: &BuildRecipe, files: &Files, say: &mut Say<'_>) -> Result<Inputs, FactoryError> {
     say.line(match &r.pm {
-        Some(pm) => format!("inputs: {} (+ {pm})", r.installer),
+        Some(pm) => format!("inputs: {} (+ {pm})", r.installers_text()),
         None if r.made.is_empty() => format!(
             "inputs: {} (no product file: the permanent memory starts empty)",
-            r.installer
+            r.installers_text()
         ),
         None => format!(
             "inputs: {} (no product file: the permanent memory starts with what the factory makes)",
-            r.installer
+            r.installers_text()
         ),
     });
     say.progress(Progress::Inputs);

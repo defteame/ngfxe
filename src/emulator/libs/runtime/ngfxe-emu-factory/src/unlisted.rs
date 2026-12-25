@@ -258,6 +258,7 @@ impl Unlisted {
             product: String::from(self.designator()),
             firmware: self.firmware(),
             installer: m.installer,
+            variant_installer: None,
             dpc: m.dpc,
             mcu: m.mcu,
             corpus_mcu: None,

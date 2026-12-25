@@ -90,6 +90,7 @@ pub(crate) static PINS: BuildPins = BuildPins {
             sha256: "0101010101010101010101010101010101010101010101010101010101010101",
         },
     },
+    variant_package: None,
     container: None,
     members: &[(ImageRole::Mcu, "xx4jx05.410")],
     product_file: Some(FilePin {
