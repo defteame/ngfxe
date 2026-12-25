@@ -5,6 +5,10 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use ngfxe_media::personal::When;
+
+use crate::entry::PhoneTime;
+
 /// A list a Series 60 phone keeps of its person's.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kept<T> {
@@ -27,6 +31,12 @@ impl<T> Kept<T> {
         }
         Kept { records: kept, lost }
     }
+}
+
+/// The time `micros`, as Symbian OS counts it.
+pub(super) fn when(micros: i64) -> Option<When> {
+    let t = PhoneTime::of_symbian(u64::try_from(micros).ok()?)?;
+    When::new(t.year, t.month, t.day, t.hour, t.minute, t.second)
 }
 
 /// A text of the phone's as others write it: the phone ends a paragraph and a line with a character of its own.

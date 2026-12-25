@@ -58,6 +58,7 @@ describe("Phone content of a phone whose files go on its memory card", () => {
         "Apps and games",
         "Themes",
         "Contacts",
+        "Calls",
         "All files",
       ]);
     });
@@ -174,13 +175,15 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     expect(within(region()).queryByText(KEPT)).toBeNull();
   });
 
-  it("lists the contacts to export, and no messages, calendar or calls", async () => {
+  it("lists the contacts and the calls to export, and no messages or calendar", async () => {
     const { user } = await section();
     await user.click(within(region()).getByRole("button", { name: "Export all content…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
     expect(await dialog.findByRole("checkbox", { name: "Apps and games" })).toBeChecked();
-    expect(dialog.getByRole("checkbox", { name: /^Contacts/ })).toBeChecked();
-    for (const list of [/^Messages/, /^Calendar/, /^Calls/]) {
+    for (const list of [/^Contacts/, /^Calls/]) {
+      expect(dialog.getByRole("checkbox", { name: list })).toBeChecked();
+    }
+    for (const list of [/^Messages/, /^Calendar/]) {
       expect(dialog.queryByRole("checkbox", { name: list })).toBeNull();
     }
     expect(dialog.queryByText("Start the phone to include them.")).toBeNull();
@@ -229,6 +232,14 @@ describe("The lists such a phone keeps in its files", () => {
     expect(cable).not.toHaveBeenCalled();
   });
 
+  it("have the calls too, with no word of the SIM card, which keeps none", async () => {
+    const { user } = await section();
+    await open(user, /^Calls ?6$/);
+    const calls = within(await within(region()).findByRole("list", { name: "Calls" }));
+    expect(calls.getAllByRole("listitem")).toHaveLength(6);
+    expect(within(region()).queryByRole("note")).toBeNull();
+  });
+
   it("say how many entries could not be read", async () => {
     const { user } = await section({ personal: "short" });
     await open(user, /^Contacts/);
@@ -263,6 +274,7 @@ describe("The lists such a phone keeps in its files", () => {
     expect(await dialog.findByText(/The SIM card could not be read, so what the card keeps/)).toBeInTheDocument();
     expect(out.mock.calls[0]?.[1].personal).toMatchObject({ no_sim: "unread", lost: 0 });
     expect(out.mock.calls[0]?.[1].personal?.found.contacts).toHaveLength(11);
+    expect(out.mock.calls[0]?.[1].personal?.found.calls).toHaveLength(6);
     expect(cable).not.toHaveBeenCalled();
   });
 
@@ -274,7 +286,7 @@ describe("The lists such a phone keeps in its files", () => {
     });
     const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
     expect(await dialog.findByRole("checkbox", { name: /^Contacts/ })).toBeDisabled();
-    expect(dialog.getByText("Can't be read")).toBeInTheDocument();
+    expect(dialog.getAllByText("Can't be read")).toHaveLength(2);
     await user.click(dialog.getByRole("button", { name: "Export" }));
     await waitFor(() => {
       expect(out).toHaveBeenCalledTimes(1);

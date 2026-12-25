@@ -10,7 +10,7 @@
 // with its card; a phone whose files go on its card alone (`cardonly=1`): what it lists, files added from its kinds (the
 // question, the wait until it has written, the wait while it is off, where an app is installed), none where no card is in,
 // one that goes on writing, its own files with no Delete…, a memory that can't be read beside a card that can, its drives
-// with the system's files, and its contacts, whole, with some lost and not to be read, and what an export says of them.
+// with the system's files, and its contacts and calls, whole, with some lost and not to be read, and what an export says of them.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -574,8 +574,8 @@ export function cardScreens({ start, section }) {
       });
     },
 
-    // the contacts such a phone keeps in its files: the list, a contact's own card, some of them lost, none to be read, and
-    // the export of all content that has them
+    // the contacts and the calls such a phone keeps in its files: the lists, a contact's own card, some of them lost, none
+    // to be read, and the export of all content that has them
     async "card-only-lists"(d) {
       const lists = async (personal) => {
         await d.go({ card: "songs", cardonly: "1", ...(personal === undefined ? {} : { personal }) });
@@ -600,6 +600,12 @@ export function cardScreens({ start, section }) {
         await sleep(300);
         await d.shot("card-only-contact");
         await d.escape();
+        await d.press("[data-files-back]");
+        await sleep(300);
+      });
+      await d.state("card-only-calls", async () => {
+        await list("calls");
+        await d.shot("card-only-calls");
         await d.press("[data-files-back]");
         await sleep(300);
       });

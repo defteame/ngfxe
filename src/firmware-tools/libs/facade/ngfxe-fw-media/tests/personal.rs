@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A made Series 60 phone's contacts, from the database on its C: drive.
+//! A made Series 60 phone's contacts and calls, from the databases on its C: drive.
 
 use ngfxe_fw_media::{Kept, Media, Refusal};
-use ngfxe_media::personal::{Contact, Number, NumberKind};
+use ngfxe_media::personal::{Call, CallList, Contact, Number, NumberKind, When};
 use ngfxe_testkit::synth::lffs::Drive;
 use ngfxe_testkit::synth::phone::PhoneSpec;
 use ngfxe_testkit::synth::{series60, wd2};
@@ -23,6 +23,12 @@ fn contacts(file: &[u8]) -> Result<Kept<Contact>, Refusal> {
     Media::open(&phone(&[("System/Data/Contacts.cdb", file)]))
         .unwrap()
         .contacts()
+}
+
+fn calls(file: &[u8]) -> Result<Kept<Call>, Refusal> {
+    Media::open(&phone(&[("System/Data/Logdbu.dat", file)]))
+        .unwrap()
+        .calls()
 }
 
 fn number(kind: NumberKind, number: &str) -> Number {
@@ -127,13 +133,56 @@ fn a_contact_that_is_not_understood_is_counted() {
     assert_eq!(left, [1, 3]);
 }
 
+/// The log has the messages and the calls of cleared lists too; each list counts its own from its newest, and has a number
+/// once.
+#[test]
+fn the_calls_in_the_phone_s_lists_are_there_the_newest_first() {
+    let file = series60::calls(&[
+        (2, "5550188", "", 30),
+        (3, "5550123", "Berg Anna", 10),
+        (0, "5550199", "", 40),
+        (2, "+3585550123", "Berg Anna", 60),
+        (1, "", "", 50),
+        (2, "5550188", "", 5),
+    ]);
+    let call = |list, location, number: &str, name: &str, second: u8| Call {
+        list,
+        location,
+        number: number.to_owned(),
+        name: name.to_owned(),
+        time: When::new(2004, 1, 1, 9, second / 60, second % 60),
+    };
+    let kept = calls(&file).unwrap();
+    assert_eq!(kept.lost, 0);
+    assert_eq!(
+        kept.records,
+        [
+            call(CallList::Dialled, 1, "+3585550123", "Berg Anna", 60),
+            // its number was withheld
+            call(CallList::Received, 1, "", "", 50),
+            call(CallList::Dialled, 2, "5550188", "", 30),
+            call(CallList::Missed, 1, "5550123", "Berg Anna", 10),
+        ]
+    );
+}
+
+#[test]
+fn a_call_in_a_list_that_is_not_known_is_counted() {
+    let kept = calls(&series60::calls(&[(1, "5550123", "", 0), (4, "5550188", "", 1)])).unwrap();
+    assert_eq!((kept.records.len(), kept.lost), (1, 1));
+}
+
 #[test]
 fn a_list_that_does_not_read_is_no_empty_one() {
     assert_eq!(contacts(b"the phone's own"), Err(Refusal::NoList));
+    assert_eq!(calls(b"the phone's own"), Err(Refusal::NoList));
+    // a log without its kinds of events is not one
+    assert_eq!(calls(&series60::contacts(&[])), Err(Refusal::NoList));
     // a phone that has not made it yet has none
     let image = phone(&[]);
     let m = Media::open(&image).unwrap();
     assert_eq!(m.contacts().unwrap().records, []);
+    assert_eq!(m.calls().unwrap().records, []);
     // nor does another kind of phone have it in a file
     let nokia = ngfxe_testkit::synth::phone::phone(&PhoneSpec::default());
     assert_eq!(Media::open(&nokia.die).unwrap().contacts(), Err(Refusal::NoList));

@@ -220,17 +220,17 @@ const countOf = (list: PersonalList, of: Personal): number => {
 export function keptPersonal(state?: PersonalDemo): PersonalKept[] {
   const row = (list: PersonalList, n: number) => ({ list, state: "ready" as const, done: n, total: n });
   const contacts = state === "empty" ? [] : CONTACTS.filter((c) => c.keeper !== "sim");
+  const calls = state === "empty" ? [] : CALLS;
   if (state === "failed")
-    return [
-      {
-        row: { ...row("contacts", 0), state: "failed", why: "This list can't be read from the phone's memory." },
-      },
-    ];
+    return (["contacts", "calls"] as const).map((list) => ({
+      row: { ...row(list, 0), state: "failed", why: "This list can't be read from the phone's memory." },
+    }));
   return [
     {
       row: row("contacts", contacts.length),
       found: { list: "contacts", found: { ...NONE, contacts }, no_sim: "unread", lost: state === "short" ? 2 : 0 },
     },
+    { row: row("calls", calls.length), found: { list: "calls", found: { ...NONE, calls }, lost: 0 } },
   ];
 }
 

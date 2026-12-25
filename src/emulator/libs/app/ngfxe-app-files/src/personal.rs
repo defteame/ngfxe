@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The lists of a person's that a Series 60 phone keeps in its files, as the listing carries them: its contacts. They are
-//! read with the files and change with them. What the SIM card keeps is not in the phone's memory, which each list with a
+//! The lists of a person's that a Series 60 phone keeps in its files, as the listing carries them: its contacts and
+//! its calls. They are read with the files and change with them. What the SIM card keeps is not in the phone's memory, which each list with a
 //! part there says.
 
 use ngfxe_app_proto::protocol::{PersonalFound, PersonalKept, PersonalList, PersonalRow, PersonalState};
@@ -32,7 +32,7 @@ fn list<T>(list: PersonalList, read: Result<Kept<T>, Refusal>, found: impl FnOnc
         found: Some(PersonalFound {
             list,
             found: found(kept.records),
-            no_sim: Some(NoSim::Unread),
+            no_sim: (list != PersonalList::Calls).then_some(NoSim::Unread),
             lost: kept.lost,
         }),
     }
@@ -41,10 +41,18 @@ fn list<T>(list: PersonalList, read: Result<Kept<T>, Refusal>, found: impl FnOnc
 /// The lists in `media`, a Series 60 phone's; `before`: as they were last read. A running phone may be changing one: it
 /// stays as it was until it reads again.
 pub(crate) fn lists(media: &Media<'_>, before: &[PersonalKept], running: bool) -> Vec<PersonalKept> {
-    let mut lists = vec![list(PersonalList::Contacts, media.contacts(), |c| Personal {
+    let contacts = |c| Personal {
         contacts: Some(c),
         ..Personal::default()
-    })];
+    };
+    let calls = |c| Personal {
+        calls: Some(c),
+        ..Personal::default()
+    };
+    let mut lists = vec![
+        list(PersonalList::Contacts, media.contacts(), contacts),
+        list(PersonalList::Calls, media.calls(), calls),
+    ];
     for l in lists.iter_mut().filter(|l| running && l.found.is_none()) {
         if let Some(b) = before.iter().find(|b| b.row.list == l.row.list) {
             *l = b.clone();

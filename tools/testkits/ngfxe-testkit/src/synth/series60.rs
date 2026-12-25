@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The files a Series 60 phone keeps a person's data in, written as the phone writes them: a permanent file store
-//! ([`store`]), a database in one ([`database`]), and in those a phone's contacts ([`contacts`]). `ngfxe-fmt-symbian`'s
-//! `store` and `database` have the layout. Validated by: the 7610's and the 6600's files, whose tables, columns and fields
-//! these follow; indexes and the head's sum are left out. The names and numbers are made up.
+//! ([`store`]), a database in one ([`database`]), and in those a phone's contacts ([`contacts`]) and its calls
+//! ([`calls`]). `ngfxe-fmt-symbian`'s `store` and `database` have the layout. Validated by: the 7610's and the 6600's files,
+//! whose tables, columns and fields these follow; indexes and the head's sum are left out. The names and numbers are made up.
 
 /// A permanent file store's first word.
 const PERMANENT: u32 = 0x1000_0050;
@@ -112,10 +112,14 @@ pub fn text(text: &str) -> Vec<u8> {
 pub const BIT: u8 = 0;
 /// The same.
 pub const BYTE: u8 = 1;
+/// The same, with no sign.
+pub const UBYTE: u8 = 2;
 /// The same.
 pub const SHORT: u8 = 3;
 /// The same.
 pub const WORD: u8 = 5;
+/// The same, with no sign.
+pub const UWORD: u8 = 6;
 /// The same.
 pub const WHEN: u8 = 10;
 /// The same.
@@ -171,9 +175,9 @@ fn row(columns: &[(&'static str, u8, bool)], cells: &[Cell], streams: &mut Vec<V
             Cell::Number(n) if *kind == BIT => put(&mut out, *n != 0),
             Cell::Number(n) => {
                 let len = match *kind {
-                    BYTE => 1,
+                    BYTE | UBYTE => 1,
                     SHORT => 2,
-                    WORD => 4,
+                    WORD | UWORD => 4,
                     _ => 8,
                 };
                 out.extend(&n.to_le_bytes()[..len]);
@@ -371,6 +375,68 @@ pub fn contacts(people: &[Fields<'_>]) -> Vec<u8> {
                 ("EMailAddress", TEXT, false),
             ],
             rows: emails,
+        },
+    ])
+}
+
+/// A call in the log: the list it is in (1 received, 2 dialled, 3 missed, 0 none), its number, the name the phone had for it,
+/// and its time in seconds after [`TIME`]'s.
+pub type LogCall<'a> = (i64, &'a str, &'a str, i64);
+
+/// The database of a phone's log: a text message, which is no call, and after it `calls`. One before another of the same number
+/// in the same list says that one's number in the log.
+#[must_use]
+pub fn calls(calls: &[LogCall<'_>]) -> Vec<u8> {
+    let number = Cell::Number;
+    let text = |t: &str| match t {
+        "" => Cell::None,
+        t => Cell::Text(t.to_owned()),
+    };
+    let kinds = [
+        (0x1000_550D, "Voice call"),
+        (0x1000_5566, "Data call"),
+        (0x1000_5567, "Fax"),
+        (0x1000_5568, "Short message"),
+    ];
+    let kinds = kinds.iter().zip(0..);
+    let message = [
+        number(3),
+        number(TIME),
+        number(0),
+        Cell::None,
+        text("1515"),
+        Cell::None,
+        Cell::None,
+    ]
+    .to_vec();
+    let call = |((list, phone, name, seconds), id): (&LogCall<'_>, i64)| {
+        let listed = if *list == 0 { Cell::None } else { number(*list) };
+        let time = number(TIME + seconds * 1_000_000);
+        let after = |c: &LogCall<'_>| !phone.is_empty() && (c.0, c.1) == (*list, *phone) && c.3 > *seconds;
+        let after = calls.iter().zip(1..).filter(|(c, _)| after(c)).max_by_key(|(c, _)| c.3);
+        let after = after.map_or(Cell::None, |(_, id)| number(id));
+        vec![number(0), time, number(id), text(name), text(phone), listed, after]
+    };
+    database(&[
+        Table {
+            name: "Event",
+            columns: vec![
+                ("EType", UBYTE, true),
+                ("ETime", WHEN, true),
+                ("Id", WORD, true),
+                ("Remote", TEXT, false),
+                ("Number", TEXT, false),
+                ("Recent", BYTE, false),
+                ("Duplicate", WORD, false),
+            ],
+            rows: [message].into_iter().chain(calls.iter().zip(1..).map(call)).collect(),
+        },
+        Table {
+            name: "Type",
+            columns: vec![("UId", UWORD, true), ("Description", TEXT, true), ("Id", SHORT, true)],
+            rows: kinds
+                .map(|((uid, name), id)| vec![number(*uid), text(name), number(id)])
+                .collect(),
         },
     ])
 }

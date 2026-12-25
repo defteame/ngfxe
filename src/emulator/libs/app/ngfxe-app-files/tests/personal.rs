@@ -85,6 +85,25 @@ fn a_list_that_does_not_read_says_so_and_a_running_phone_s_stays() {
 }
 
 #[test]
+fn its_calls_come_too_with_no_word_of_the_sim_card() {
+    let mut d = Drive::new(8);
+    let log = series60::calls(&[(1, "5550123", "Anna", 0), (3, "5550177", "", 9)]);
+    d.file_at("System/Data/Logdbu.dat", &log);
+    d.list();
+    let mut r = Reader::new("k");
+    r.flash(whole(true), wd2::phone(&wd2::core(7), &[], &d.bytes));
+    let lists = r.view().personal;
+    let calls = lists.iter().find(|k| k.row.list == PersonalList::Calls).unwrap();
+    assert_eq!((calls.row.state, calls.row.total), (PersonalState::Ready, 2));
+    let found = calls.found.as_ref().unwrap();
+    assert_eq!((found.no_sim, found.lost), (None, 0));
+    let numbers: Vec<&str> = found.found.calls.iter().flatten().map(|c| c.number.as_str()).collect();
+    assert_eq!(numbers, ["5550177", "5550123"]);
+    // a phone without the file of its contacts has none yet
+    assert_eq!(contacts(&r).found.unwrap().found.contacts, Some(vec![]));
+}
+
+#[test]
 fn another_kind_of_phone_has_none_in_its_files() {
     let die = phone::phone(&phone::PhoneSpec::default()).die;
     assert!(!is_series60(&die));

@@ -232,16 +232,20 @@ pub(crate) fn series60_image() -> &'static [u8] {
     })
 }
 
-/// A Series 60 phone whose contacts are in `file`: no more are read than it has bytes.
+/// A Series 60 phone whose contacts, and whose log, are in `file`: no more are read than it has bytes.
 fn lists(file: &[u8]) {
     use ngfxe_testkit::synth::{lffs::Drive, wd2};
     let file = &file[..file.len().min(0x2_0000)];
     let mut d = Drive::new(8);
     d.file_at("System/Data/Contacts.cdb", file);
+    d.file_at("System/Data/Logdbu.dat", file);
     d.list();
     let image = wd2::phone(&wd2::core(7), &[], &d.bytes);
     let m = Media::open(&image).expect("a drive that reads");
     if let Ok(k) = m.contacts() {
+        assert!(k.records.len() <= file.len());
+    }
+    if let Ok(k) = m.calls() {
         assert!(k.records.len() <= file.len());
     }
 }

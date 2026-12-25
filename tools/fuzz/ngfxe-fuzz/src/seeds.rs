@@ -681,7 +681,7 @@ pub fn pm() -> Vec<Vec<u8>> {
     vec![with(0, &text), with(1, &flash), one_page_named_often()]
 }
 
-/// Symbian images: EKA1 and EKA2 ROMs and a ROFS; and a database.
+/// Symbian images: EKA1 and EKA2 ROMs and a ROFS; and two databases.
 pub fn symbian() -> Vec<Vec<u8>> {
     let files: [(&str, &[u8]); 2] = [("sys/bin/a.exe", b"exe"), ("resource/b.rsc", b"rsc")];
     vec![
@@ -689,7 +689,14 @@ pub fn symbian() -> Vec<Vec<u8>> {
         symbian::rom(false, 0x5000_0000, &files),
         symbian::rofs(0, &files, &[]),
         few_contacts(),
+        few_calls(),
     ]
+}
+
+/// Three calls as a Series 60 phone keeps them.
+fn few_calls() -> Vec<u8> {
+    let calls = [(1, "5550123", "Ada", 0), (3, "", "", 60), (2, "5550177", "", 90)];
+    ngfxe_testkit::synth::series60::calls(&calls)
 }
 
 /// Two contacts as a Series 60 phone keeps them.
@@ -1110,6 +1117,7 @@ pub fn phone_media() -> Vec<Vec<u8>> {
         of(2, &rom_edit("d.dll", 3, 0x70)),
         of(2, &rom_edit("Libs", 7, 0x60)),
         of(3, &few_contacts()),
+        of(3, &few_calls()),
     ]
 }
 

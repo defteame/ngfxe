@@ -21,9 +21,10 @@ use core::ops::Range;
 use ngfxe_fmt_lffs::{Drive, Node, find};
 use ngfxe_fmt_symbian::rom::{Kernel, RomHeader};
 use ngfxe_fw_mcu::wd2::{self, CORE_ENTRY};
-use ngfxe_media::personal::Contact;
+use ngfxe_media::personal::{Call, Contact};
 use ngfxe_media::{Hint, Whole, sniff, whole};
 
+mod calls;
 mod contacts;
 mod kept;
 mod nodes;
@@ -111,6 +112,10 @@ impl<'a> Series60<'a> {
 
     pub(crate) fn contacts(&self) -> Option<Kept<Contact>> {
         self.kept(["System", "Data", "Contacts.cdb"], contacts::read)
+    }
+
+    pub(crate) fn calls(&self) -> Option<Kept<Call>> {
+        self.kept(["System", "Data", "Logdbu.dat"], calls::read)
     }
 
     /// Every file and folder of the drive.
