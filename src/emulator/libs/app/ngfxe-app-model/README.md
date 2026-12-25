@@ -22,8 +22,8 @@ line (`--install`), the browser's PC module (`ngfxe-web-pc`) and xtask use it.
   without it.
 - `personal`, `files`: a running phone's contacts, messages, calendar and calls as a page asks for them and is told them;
   its files as a change names them.
-- `internet`, `settings`, `gateway`, `mms`, `ota`, `accessory`: the phone's internet and the operator's services as the
-  apps word them, and the site's gateway as the web core asks it, kept graceful (`gateway::health`).
+- `internet`, `settings`, `gateway`, `mms`, `mail`, `ota`, `accessory`: the phone's internet and the operator's services
+  as the apps word them, and the site's gateway as the web core asks it, kept graceful (`gateway::health`).
 - `env`, `flags`: the app's environment file (`env.json`, `ngfxe.env/1`) and the feature flags' one registry
   ([the flags](../../../../../docs/reference/flags.md)).
 

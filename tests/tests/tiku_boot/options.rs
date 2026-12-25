@@ -177,6 +177,11 @@ const CASES: &[(&str, &[Case])] = &[
     ("mms-in", &[(&["img", "--mms-in", "100M:+15551234:hi"], Takes)]),
     ("mms-echo", &[(&["img", "--mms-echo"], Takes)]),
     ("mms-out", &[(&["img", "--mms-out", "d"], Takes)]),
+    (
+        "mail-in",
+        &[(&["img", "--mail-in", "100M:a@example.com:Lunch:hi"], Takes)],
+    ),
+    ("mail-out", &[(&["img", "--mail-out", "d"], Takes)]),
     ("ota-offer", &[(&["img", "--ota-offer", "a.jad"], Takes)]),
     ("plug", &[(&["img", "--plug", "100M:charger-jack=charger"], Refuses)]),
     (

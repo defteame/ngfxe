@@ -75,6 +75,19 @@ pub(crate) struct Front {
     /// Save each multimedia message the phone sends into DIR/<its number>/, one file per part
     #[arg(long, value_name = "DIR", help_heading = "ngfxe")]
     pub(super) mms_out: Option<String>,
+    /// A mail to the phone's mailbox at STEP from FROM: SUBJECT, TEXT (neither with a colon) and an optional FILE
+    /// attached; the phone's mail program fetches it; repeatable; needs --net gprs=1,internet=operator,mail=on (or
+    /// host)
+    #[arg(
+        long,
+        value_name = "STEP:FROM:SUBJECT:TEXT[:FILE]",
+        conflicts_with = "replay",
+        help_heading = "ngfxe"
+    )]
+    pub(super) mail_in: Vec<String>,
+    /// Save each mail the phone sends into DIR/<its number>/, one file per part
+    #[arg(long, value_name = "DIR", help_heading = "ngfxe")]
+    pub(super) mail_out: Option<String>,
     /// Offer a Java app over the air (FILE.jad, with the JAR its MIDlet-Jar-URL names beside it) at
     /// http://apps.operator/<name>.jad, linked from the operator's home page; repeatable; needs --net
     /// gprs=1,internet=operator (or host)

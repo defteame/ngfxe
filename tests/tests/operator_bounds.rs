@@ -2,7 +2,8 @@
 
 //! The apps' bounds on what a person gives the emulated operator, held equal to the operator's (`ngfxe-ipnet`). The
 //! app layer cannot reach the network's, so `ngfxe-app-model` keeps copies that the page's protocol and `ngfxe run`
-//! check a file against: a Java app offered over the air, and a multimedia message's picture with room for its text.
+//! check a file against: a Java app offered over the air, a multimedia message's picture with room for its text, and a
+//! mail's files.
 
 /// A Java app's descriptor and archive: the operator's server takes what the app takes.
 #[test]
@@ -21,5 +22,26 @@ fn a_picture_the_app_takes_fits_a_message_the_mmsc_takes() {
         "a picture of {} octets: the MMSC takes {} at most",
         ngfxe_app_model::mms::PICTURE_MAX,
         ngfxe_ipnet::mms::MESSAGE_MAX - mmsc_room
+    );
+}
+
+/// The phone's mailbox, as the app says it to be typed: the mail service's.
+#[test]
+fn the_mailbox_the_app_names_is_the_services() {
+    use ngfxe_app_model::mail::{ADDRESS, SERVER, USER};
+    use ngfxe_ipnet::mail::{HOST, LOGIN, MAILBOX};
+    assert_eq!((ADDRESS, SERVER, USER), (MAILBOX, HOST, LOGIN));
+}
+
+/// A mail's files: the mail service takes a mail with as much attached as the app takes, and its text.
+#[test]
+fn a_file_the_app_takes_fits_a_mail_the_service_takes() {
+    // base64 writes 57 octets as a line of 78 (RFC 2045, 6.8), and the header and the text have the rest
+    let written = ngfxe_app_model::mail::FILES_MAX.div_ceil(57) * 78;
+    let room = 4_096;
+    assert!(
+        written + room <= ngfxe_ipnet::mail::MESSAGE_MAX,
+        "files of {written} octets as written: the service takes {} at most",
+        ngfxe_ipnet::mail::MESSAGE_MAX
     );
 }

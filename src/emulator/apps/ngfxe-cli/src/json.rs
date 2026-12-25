@@ -6,6 +6,7 @@
 //! irda`) is printed whole ([`print`]): as JSON, or its fields a line each.
 
 use ngfxe_emu_proto::api::Event;
+use ngfxe_emu_proto::payload::MmsPart;
 use ngfxe_host::console::{Console, To};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -115,12 +116,21 @@ pub(crate) fn event(e: &Event) -> Option<Value> {
             "id": id,
             "to": to,
             "subject": subject,
-            "parts": parts.iter().map(|p| json!({
-                "content_type": p.content_type,
-                "name": p.name,
-                "bytes": p.data.len(),
-                "sha256": ngfxe_digest::sha256_hex(&p.data).to_string(),
-            })).collect::<Vec<_>>(),
+            "parts": parts.iter().map(part).collect::<Vec<_>>(),
+        }})),
+        // a mail the phone sent, the same way (`--mail-out` saves its parts)
+        Event::MailSent {
+            id,
+            from,
+            to,
+            subject,
+            parts,
+        } => Some(json!({"MailSent": {
+            "id": id,
+            "from": from,
+            "to": to,
+            "subject": subject,
+            "parts": parts.iter().map(part).collect::<Vec<_>>(),
         }})),
         // a live input's media are personal data: its kind and its hash, never its samples or pixels
         Event::LiveInput { sha256, input } => Some(json!({"LiveInput": {
@@ -129,6 +139,16 @@ pub(crate) fn event(e: &Event) -> Option<Value> {
         }})),
         other => serde_json::to_value(other).ok(),
     }
+}
+
+/// A sent message's part: its type, name, length and hash.
+fn part(p: &MmsPart) -> Value {
+    json!({
+        "content_type": p.content_type,
+        "name": p.name,
+        "bytes": p.data.len(),
+        "sha256": ngfxe_digest::sha256_hex(&p.data).to_string(),
+    })
 }
 
 #[cfg(test)]

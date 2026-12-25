@@ -10,9 +10,9 @@ use ngfxe_app_model::mms;
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::payload::MmsPart;
 use ngfxe_emu_session::Session;
-use ngfxe_host::files::{self, ReadError};
 
 use super::due::Due;
+use super::parts;
 
 /// The flags' state through the run.
 #[derive(Debug)]
@@ -52,14 +52,7 @@ fn one(v: &str) -> Result<(u64, Command), String> {
     let mut files = Vec::new();
     for path in f.next().unwrap_or("").split('|').filter(|p| !p.is_empty()) {
         // a larger file than the MMSC takes is refused by its name before anything runs
-        let max = mms::PICTURE_MAX as u64;
-        let data = files::read(path, Some(max)).map_err(|e| match e {
-            ReadError::Unread(n) => format!("--mms-in {path}: {n} bytes, more than the {max} a message takes"),
-            ReadError::Missing | ReadError::CannotOpen => format!("--mms-in {path}: cannot open"),
-        })?;
-        let name = std::path::Path::new(path)
-            .file_name()
-            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let (name, data) = parts::read("--mms-in", path, mms::PICTURE_MAX)?;
         files.push(mms::clip(&name, data).unwrap_or_else(|data| MmsPart {
             content_type: String::from(picture_type(path)),
             name,
@@ -114,26 +107,6 @@ impl Mms {
 
     /// A message the phone sent: saved under `--mms-out`, its line (or why it was not).
     pub(crate) fn sent(&self, id: u32, parts: &[MmsPart]) -> Option<String> {
-        let dir = self.out.as_ref()?;
-        let folder = std::path::Path::new(dir).join(id.to_string());
-        if std::fs::create_dir_all(&folder).is_err() {
-            return Some(format!(
-                "ngfxe run: mms: message {id}: cannot create {}",
-                folder.display()
-            ));
-        }
-        // a name of the phone's own, kept to its last path segment; a part without one numbered
-        let names = mms::part_names(parts);
-        for (p, name) in parts.iter().zip(&names) {
-            let path = folder.join(name);
-            if files::write(&path.to_string_lossy(), &p.data).is_err() {
-                return Some(format!("ngfxe run: mms: message {id}: cannot write {}", path.display()));
-            }
-        }
-        Some(format!(
-            "ngfxe run: mms: message {id} the phone sent saved in {} ({})",
-            folder.display(),
-            names.join(", ")
-        ))
+        Some(parts::save(self.out.as_ref()?, "mms: message", id, parts))
     }
 }

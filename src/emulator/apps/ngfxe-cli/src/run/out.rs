@@ -346,6 +346,14 @@ fn event(con: &mut Console, o: &SessionOptions, out: &mut Out, e: &Event) {
                 print.say(con, Stream::Stdout, &l);
             }
         }
+        // a mail the phone sent: saved under --mail-out
+        Event::MailSent { id, parts, .. } => {
+            if let Some(l) = world.mail_sent(*id, parts)
+                && !print.quiet
+            {
+                print.say(con, Stream::Stdout, &l);
+            }
+        }
         // the push-to-talk link: the service's frames to the far side
         Event::PocFrame(f) => {
             ports.poc_frame(con, print, f);
