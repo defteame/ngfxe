@@ -1062,9 +1062,10 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           await s.setDsp(allowed);
           if (get().dsp !== allowed) return;
         }
-        // kept under another machine behaviour: asked first — keep it as it is, or start it afresh
+        // kept under another machine behaviour: asked first — keep it as it is, or start it afresh. Not where it starts
+        // from a snapshot: its kept memory is not what runs
         const other = s.library?.kept_behaviours.find(([kk]) => kk === k);
-        if (!keep && other !== undefined && panel.kept) {
+        if (!keep && typeof from !== "object" && other !== undefined && panel.kept) {
           set({
             keptAsk: { key: k, behaviour: other[1], ours: s.library?.machine_behaviour ?? 0 },
             dialog: "kept",

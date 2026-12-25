@@ -3,7 +3,7 @@
 // not while a phone runs; what LLE mode offers; and a Power on that never does nothing (a phone kept under another
 // machine behaviour is asked about; a wait for the browser's camera or microphone prompt is said, and can be given up).
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createMockCore, DEMO_BEHAVIOUR } from "../core/mock";
 import { phoneTitle, titleOf } from "../model/options/dsp";
@@ -136,6 +136,28 @@ describe("Power on never does nothing", () => {
     expect(h.store.getState().phone).toBeNull();
     expect(h.store.getState().message?.text).toMatch(/ was not reset: it is open in another tab\./);
     expect(h.store.getState().library?.kept_behaviours).toEqual([[KEPT, DEMO_BEHAVIOUR - 1]]);
+  });
+
+  it("asks nothing about a phone kept under another machine behaviour where it starts from a snapshot", async () => {
+    const h = await started({ tickMs: 20, olderKept: true });
+    const { list } = await h.core.snapshots(KEPT);
+    const from = { snapshot: list[0]?.file ?? "" };
+    const open = vi.spyOn(h.core, "open");
+    await h.store.getState().startPhone(KEPT, from);
+    expect(h.store.getState().dialog).toBeNull();
+    expect(h.store.getState().keptAsk).toBeNull();
+    expect(open).toHaveBeenCalledWith(KEPT, expect.any(Object), from);
+    await running(h);
+    expect(h.store.getState().phone?.key).toBe(KEPT);
+  });
+
+  it("says so where that snapshot is an older version's, and offers the new phone", async () => {
+    const h = await started({ tickMs: 20, olderKept: true, fail: "older" });
+    const { list } = await h.core.snapshots(KEPT);
+    const file = list[0]?.file ?? "";
+    await h.store.getState().startPhone(KEPT, { snapshot: file });
+    expect(h.store.getState().dialog).toBeNull();
+    expect(h.store.getState().phone?.state).toMatchObject({ old_snapshot: { key: KEPT, file, later: false } });
   });
 
   it("says what a Power on waits for — the browser's prompt — and can be given up", async () => {
