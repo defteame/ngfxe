@@ -876,7 +876,7 @@ describe("The memory card", () => {
     // what is used in tenths, never rounded up, of the size the card is sold as
     expect(card.textContent).toContain("3.1 MB of 32 MB used");
     expect(screen.getByRole("button", { name: /^Gallery/ })).toBeInTheDocument();
-    expect(screen.getByText("Phone memory: 2.3 MB free")).toBeInTheDocument();
+    expect(screen.getByText("Phone memory: 2.2 MB free")).toBeInTheDocument();
     expect(
       screen.getByText("Files can be added to the phone's memory while it runs, and to its memory card now."),
     ).toBeInTheDocument();

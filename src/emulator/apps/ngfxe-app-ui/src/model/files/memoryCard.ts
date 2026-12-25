@@ -36,9 +36,11 @@ export function cardUsed(s: Space): string {
   return `${cardUse(s.used)} of ${cardSize(s.size)} used`;
 }
 
-/** How much room the phone's memory has left: `2.3 MB free`. */
+/** How much room the phone's memory has left, counted as the phone counts it: 1,024 bytes a kilobyte, where the page's other
+ *  sizes count in thousands. Tenths of a megabyte, below one of a kilobyte (`6.1 MB free`, `54.0 kB free`), to the nearest. */
 export function memoryFree(s: Space): string {
-  return `${formatSize(Math.max(0, s.size - s.used))} free`;
+  const n = Math.max(0, s.size - s.used) / 1024;
+  return n < 1024 ? `${n.toFixed(1)} kB free` : `${(n / 1024).toFixed(1)} MB free`;
 }
 
 /** The sizes a new card is offered in, megabytes; the phone came with the first. */

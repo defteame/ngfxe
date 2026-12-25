@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { cardFiles, cardSize, cardUse, cardUsed, filesSize, losesCard } from "./memoryCard";
+import { cardFiles, cardSize, cardUse, cardUsed, filesSize, losesCard, memoryFree } from "./memoryCard";
 
 describe("a memory card", () => {
   it("has the size it is sold by", () => {
@@ -37,6 +37,17 @@ describe("a memory card", () => {
       "1.0 GB",
       "3.1 MB",
     ]);
+  });
+
+  it("says the phone memory's room as the phone counts it, 1,024 bytes a kilobyte", () => {
+    // a 7610 whose own screen says 7692 kB
+    expect(memoryFree({ used: 0, size: 7_876_608 })).toBe("7.5 MB free");
+    expect(memoryFree({ used: 9, size: 8 })).toBe("0.0 kB free");
+    // a 6230 as its factory files leave it (6.0996), and with none (7.2012)
+    expect(memoryFree({ used: 1_210_368, size: 7_606_272 })).toBe("6.1 MB free");
+    expect(memoryFree({ used: 55_296, size: 7_606_272 })).toBe("7.2 MB free");
+    expect(memoryFree({ used: 0, size: 1_048_576 })).toBe("1.0 MB free");
+    expect(memoryFree({ used: 0, size: 55_296 })).toBe("54.0 kB free");
   });
 
   it("is deleted only where it was taken out and another takes its place", () => {

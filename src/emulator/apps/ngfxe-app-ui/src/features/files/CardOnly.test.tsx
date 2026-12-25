@@ -68,6 +68,7 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     await back(user);
     await open(user, /^All files/);
     expect(within(region()).getByText("Files are added to the phone's memory card.")).toBeInTheDocument();
+    expect(within(region()).getByText("Phone memory: 2.2 MB free")).toBeInTheDocument();
     await open(user, /^Gallery/);
     expect(add()).toBeEnabled();
     expect(screen.getByLabelText("Files for the memory card")).toBeInTheDocument();
