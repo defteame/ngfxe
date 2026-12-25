@@ -39,6 +39,7 @@ pub mod ppp;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod trace;
+pub mod usb;
 pub mod virtual_pc;
 
 pub use error::{Error, Trouble};

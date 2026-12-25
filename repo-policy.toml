@@ -234,6 +234,7 @@ edges = [
   # the PC's engines over the FBUS codec
   "ngfxe-pc -> ngfxe-bluetooth",
   "ngfxe-pc -> ngfxe-phonet",
+  "ngfxe-pc -> ngfxe-usb",
   # The GGSN hands the operator's IP network the handset's packets
   "ngfxe-vnet -> ngfxe-ipnet",
   # The operator's gateway passes what the internet answers through its content rules

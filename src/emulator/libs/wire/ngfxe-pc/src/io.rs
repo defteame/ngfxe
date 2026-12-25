@@ -48,6 +48,8 @@ struct Port {
     coming: Option<String>,
     /// The phone is doing something with us that no job asked for.
     held: bool,
+    /// Whether a phone is on the USB cable, as the port said it last; `None` before it has.
+    connected: Option<bool>,
 }
 
 /// What a job waits for that only the person can do, on the phone. The PC does not see the phone's screen: it says so
@@ -232,6 +234,12 @@ impl Io {
         self.0.borrow().held
     }
 
+    /// Whether a phone is on the USB cable, as the port has said since the last job over it began; `None` before it has.
+    #[must_use]
+    pub fn connected(&self) -> Option<bool> {
+        self.0.borrow().connected
+    }
+
     // --- the engine's side ------------------------------------------------------------------------------------------
 
     /// The clock.
@@ -277,6 +285,11 @@ impl Io {
     /// The phone waits for its person; `None`: it goes on.
     pub fn ask(&self, what: Option<Ask>) {
         self.0.borrow_mut().asked = Some(what);
+    }
+
+    /// What the USB cable's port says of a phone on it; `None` as a job takes the port up.
+    pub fn set_connected(&self, is: Option<bool>) {
+        self.0.borrow_mut().connected = is;
     }
 
     /// The phone sends a file by itself: it is coming, or there. Of the steps not taken yet only the last is kept.
@@ -455,6 +468,25 @@ pub trait Line {
     /// The bytes sent that wait for their turn on this side still, where the line knows.
     fn waiting(&self) -> usize {
         0
+    }
+}
+
+/// A line lent: what runs over it for a while gives it back.
+impl<L: Line> Line for &mut L {
+    fn io(&self) -> &Io {
+        (**self).io()
+    }
+
+    fn send(&mut self, bytes: &[u8]) -> Result<(), Error> {
+        (**self).send(bytes)
+    }
+
+    async fn receive(&mut self, until: Duration) -> Result<Vec<u8>, Error> {
+        (**self).receive(until).await
+    }
+
+    fn waiting(&self) -> usize {
+        (**self).waiting()
     }
 }
 

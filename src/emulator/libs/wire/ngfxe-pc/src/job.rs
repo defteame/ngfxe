@@ -40,6 +40,7 @@ use crate::irda::{Options, Peer};
 use crate::mrouter;
 use crate::mrouter::calendar::{CalendarAnswer, CalendarStep};
 use crate::mrouter::contacts::{ContactAnswer, ContactStep};
+use crate::usb;
 
 /// The link a job needs.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
@@ -624,6 +625,13 @@ impl Pc {
         self.running.as_ref().map(|r| r.0)
     }
 
+    /// Whether a phone is on the USB cable, as the port has said since the last job over it began; `None` before it has.
+    /// A phone takes a moment to come after the cable goes in, and may have taken no notice of a cable that was in before.
+    #[must_use]
+    pub fn connected(&self) -> Option<bool> {
+        self.io.connected()
+    }
+
     /// The job that starts next.
     #[must_use]
     pub fn next(&self) -> Option<JobId> {
@@ -1058,6 +1066,7 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
         | Job::Calendar {
             on: Transport::Irda, ..
         }) => called(io, job, seed),
+        job if job.transport() == Transport::Usb => cable(io, job),
         job => Box::pin(async move { Err(not_there(&job)) }),
     }
 }
@@ -1129,6 +1138,25 @@ fn air(io: Io, radio: Radio, job: Job) -> Waiting<'static, Result<Outcome, JobEr
             Job::Calendar { steps, timeout, .. } => {
                 bt::calendar(&io, &radio, &steps, timeout).await.map(Outcome::Calendar)
             }
+            job => return Err(not_there(&job)),
+        }
+        .map_err(JobError::Link)
+    })
+}
+
+/// The future of a job over the USB cable.
+fn cable(io: Io, job: Job) -> Waiting<'static, Result<Outcome, JobError>> {
+    Box::pin(async move {
+        match job {
+            Job::Files {
+                service,
+                steps,
+                obex_max,
+                timeout,
+                ..
+            } => usb::session::files(&io, &service, &steps, timeout, obex_max)
+                .await
+                .map(Outcome::Files),
             job => return Err(not_there(&job)),
         }
         .map_err(JobError::Link)

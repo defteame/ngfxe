@@ -4051,6 +4051,7 @@ dependencies = [
  "ngfxe-media",
  "ngfxe-phonet",
  "ngfxe-tcpip",
+ "ngfxe-usb",
  "serde",
  "serde_json",
 ]

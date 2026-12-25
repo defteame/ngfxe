@@ -22,6 +22,9 @@ time, natively and in the browser's worker. Both give the same bytes.
   calls: it starts PPP (`ppp`), looks the PC up by name, logs in and serves its files (`mrouter::files`), its contacts
   (`mrouter::contacts`) and its calendar (`mrouter::calendar`) at TCP ports of its own. Over infrared, `irda::serve`
   offers it the service; over Bluetooth a job rings at the phone's serial port, and the phone connects to the PC's.
+- `usb`: a PC's USB system as far as a phone's cable needs it: the phone found and set up, its functions read from its
+  descriptors, a bulk pair as an `io::Line` for OBEX, and its modem as a serial port. A phone that is set up stays so
+  from job to job.
 - `files`: work on a phone's files, one set of words for every link and service.
 - `obex`: OBEX for every link that carries it: packets and headers, one client (`obex::client`), the phone's folders
   with it (`obex::files`), and the PC's inbox (`obex::server`).
