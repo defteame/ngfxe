@@ -645,14 +645,14 @@ fn pup() -> Box<Pup> {
     p
 }
 
-/// The NOR dies, one a bank in base order, each laid from its part of the boot slot (in a frame of its own: a die's
-/// configuration is large).
+/// The NOR dies, one a bank in base order, each laid from its part of the boot slot, or its cells left 0 with no image
+/// kept where there is no slot ([`Wd2Builder::second`]). In a frame of its own: a die's configuration is large.
 #[inline(never)]
 fn nor_banks(
     n: &ResolvedNode,
     stores: &mut ngfxe_emu_bus::Stores,
     facts: &BoardFacts,
-    slot: &[u8],
+    slot: Option<&[u8]>,
 ) -> Result<(Vec<NorAttach>, Banks), NodeRefusal> {
     let dies = nor_dies(n)?;
     let mut nor = Vec::new();
@@ -666,12 +666,16 @@ fn nor_banks(
             .ok_or_else(|| err(format!("no NOR die at 0x{:08X}", b.base)))?;
         let cfg = nor_config(b.base, die)?;
         let n_bytes = b.bytes as usize;
-        let image = slot
-            .get(at..at + n_bytes)
-            .ok_or_else(|| err("the boot slot is shorter than the banks"))?;
+        let image = match slot {
+            Some(slot) => {
+                let image = slot.get(at..at + n_bytes);
+                Some(image.ok_or_else(|| err("the boot slot is shorter than the banks"))?)
+            }
+            None => None,
+        };
         at += n_bytes;
         let store = stores.add_zeroed("nor", n_bytes);
-        let att = NorAttach::new(cfg, Some(image.to_vec().into_boxed_slice()), stores, store, nor_id(k))
+        let att = NorAttach::new(cfg, image.map(Box::from), stores, store, nor_id(k))
             .map_err(|e| err(format!("the NOR die at 0x{:08X}: {e:?}", b.base)))?;
         nor.push(att);
         banks.push((store, b.bytes));
@@ -736,7 +740,7 @@ fn devs(
     cx: &mut Ctx,
     stores: &mut ngfxe_emu_bus::Stores,
     facts: &BoardFacts,
-    slot: &[u8],
+    slot: Option<&[u8]>,
     timers: SysTimerConfig,
     (o, net): (&Wd2Options, Box<dyn ngfxe_bts::Network>),
 ) -> Result<(Box<Devs>, Banks), NodeRefusal> {
@@ -1029,21 +1033,59 @@ impl Wd2Builder {
         mut media: LaidMedia,
         accel: &Accel,
     ) -> Result<Wd2Node, NodeRefusal> {
-        let facts = board_facts(node)?;
+        let nor_bytes = board_facts(node)?.nor_bytes();
         let slot = media
             .take(crate::NOR_SLOT)
             .ok_or_else(|| err(format!("no boot slot is laid at {}", crate::NOR_SLOT)))?;
-        if slot.len() != facts.nor_bytes() {
+        if slot.len() != nor_bytes {
             return Err(err(format!(
-                "the boot slot is {} bytes, and the board's NOR banks {}",
-                slot.len(),
-                facts.nor_bytes()
+                "the boot slot is {} bytes, and the board's NOR banks {nor_bytes}",
+                slot.len()
             )));
         }
+        Self::laid(node, machine, knobs, net, (Some(slot), media), accel)
+    }
+
+    /// The second node of a WD2 node (`crate::beside`): the same, its flash with nothing laid on it. Its DSP reads none
+    /// of it, and an image is as large as the die.
+    pub(crate) fn second(
+        node: &ResolvedNode,
+        machine: &NodeBuildOptions,
+        knobs: &Wd2Options,
+        net: Box<dyn ngfxe_bts::Network>,
+    ) -> Result<Wd2Node, NodeRefusal> {
+        Self::laid(
+            node,
+            machine,
+            knobs,
+            net,
+            (None, LaidMedia::default()),
+            &Accel::default(),
+        )
+    }
+
+    /// The node of a boot slot of the banks' size, or of none.
+    fn laid(
+        node: &ResolvedNode,
+        machine: &NodeBuildOptions,
+        knobs: &Wd2Options,
+        net: Box<dyn ngfxe_bts::Network>,
+        (slot, mut media): (Option<Box<[u8]>>, LaidMedia),
+        accel: &Accel,
+    ) -> Result<Wd2Node, NodeRefusal> {
+        let facts = board_facts(node)?;
         let mut stores = ngfxe_emu_bus::Stores::new();
         let mut cx = Ctx::new("wd2");
         let (clock, timers) = clocks(node.board.clocks)?;
-        let (mut d, banks) = devs(node, &mut cx, &mut stores, &facts, &slot, timers, (knobs, net))?;
+        let (mut d, banks) = devs(
+            node,
+            &mut cx,
+            &mut stores,
+            &facts,
+            slot.as_deref(),
+            timers,
+            (knobs, net),
+        )?;
         drop(slot);
         // a memory card, where the session lays one (crate::card)
         if let Some(b) = media.take(crate::MMC_SLOT) {

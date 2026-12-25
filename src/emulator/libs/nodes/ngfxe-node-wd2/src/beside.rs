@@ -32,7 +32,7 @@ use alloc::vec::Vec;
 use ngfxe_cpu_c55x::C55xBus;
 use ngfxe_desc::DspWindow;
 use ngfxe_desc::ResolvedNode;
-use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, Spawner};
+use ngfxe_emu_core::build::{Accel, NodeBuildOptions, Spawner};
 use ngfxe_emu_core::line::{Lines, NearLine};
 use ngfxe_emu_core::{GateReasons, IrqInputs, Origin, PowerMode, Time};
 use ngfxe_subsys_lead3::agent::AgentSave;
@@ -1013,18 +1013,15 @@ impl Wd2Node {
             && f.tap.as_deref().is_none_or(|t| t.file.is_none())
     }
 
-    /// The second node of `made_of`, just built, its flash of `nor` bytes, with `net` for its network; `None` where none
-    /// can be.
+    /// The second node of `made_of`, just built, with `net` for its network; `None` where none can be.
     pub(crate) fn twin(
         (node, machine, knobs): &MadeOf,
-        nor: usize,
         net: Box<dyn ngfxe_bts::Network>,
         levers: crate::levers::Levers,
         (xlat, spawn, places): (bool, Option<Spawner>, u32),
         pace: Pace,
     ) -> Option<Second<Twin>> {
-        let nor = LaidMedia::one(crate::NOR_SLOT, alloc::vec![0u8; nor].into_boxed_slice());
-        let mut twin = crate::Wd2Builder::build(node, machine, knobs, net, nor, &Accel::default()).ok()?;
+        let mut twin = crate::Wd2Builder::second(node, machine, knobs, net).ok()?;
         twin.fab.beside = None;
         twin.fab.second = Some(Box::default());
         twin.spawn = spawn;
@@ -1038,13 +1035,6 @@ impl Wd2Node {
 
     /// The second node, made on the core it is to run on, or by turns.
     fn beside_peer(&self, b: &mut Beside) -> Option<Peer> {
-        let nor = self
-            .fab
-            .mem
-            .banks
-            .iter()
-            .map(|&(s, _)| self.fab.mem.stores.bytes(s).len())
-            .sum();
         let xlat = self.dsp.lead3().is_some_and(|a| a.xlat.is_some());
         let pace = Pace {
             every: b.every,
@@ -1053,7 +1043,6 @@ impl Wd2Node {
         if !b.turns && b.line.is_some() {
             let made = Make {
                 board: String::from(b.made_of.0.board.id),
-                nor: nor as u64,
                 xlat,
                 levers: self.fab.levers,
                 places: b.places,
@@ -1074,7 +1063,7 @@ impl Wd2Node {
         }
         let (made_of, net) = (b.made_of.clone(), self.fab.d.net.twin()?);
         let (levers, spawn, places) = (self.fab.levers, self.spawn.clone(), b.places);
-        let make = move || Wd2Node::twin(&made_of, nor, net, levers, (xlat, spawn, places), pace);
+        let make = move || Wd2Node::twin(&made_of, net, levers, (xlat, spawn, places), pace);
         #[cfg(not(target_arch = "wasm32"))]
         if !b.turns {
             let mhz = crate::TIME_BASE.step_hz() / 1_000_000;

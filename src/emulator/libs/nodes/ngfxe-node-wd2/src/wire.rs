@@ -299,9 +299,8 @@ impl Wired for Twin {
 
 /// The second node to be made.
 pub(crate) struct Make {
-    /// The board, by its id, and the bytes of its flash.
+    /// The board, by its id.
     pub(crate) board: String,
-    pub(crate) nor: u64,
     /// Its DSP's code is translated.
     pub(crate) xlat: bool,
     pub(crate) levers: Levers,
@@ -321,7 +320,6 @@ impl Make {
         let mut b = core::mem::take(&mut self.board).into_bytes();
         vec_bytes(v, &mut b);
         self.board = String::from_utf8(b).unwrap_or_default();
-        v.u64(&mut self.nor);
         v.bool(&mut self.xlat);
         self.levers.visit(v);
         v.u32(&mut self.places);
@@ -358,7 +356,6 @@ impl Make {
     fn of(b: &[u8]) -> Option<Make> {
         let mut m = Make {
             board: String::new(),
-            nor: 0,
             xlat: false,
             levers: Levers::default(),
             places: 0,
@@ -399,14 +396,7 @@ pub fn serve(
             every: m.every,
             idle: if m.idle { None } else { Some(crate::beside::IDLE) },
         };
-        Wd2Node::twin(
-            &of,
-            m.nor as usize,
-            net(&m.net)?,
-            m.levers,
-            (m.xlat, None, m.places),
-            pace,
-        )
+        Wd2Node::twin(&of, net(&m.net)?, m.levers, (m.xlat, None, m.places), pace)
     };
     let Some(s) = made() else { return false };
     line::serve(s, Wire::new(), l);
