@@ -69,6 +69,7 @@ either way.
 | `queue` | the demo core: the install queue's corner |
 | `lights` | the demo core: its board's lights and the script they play |
 | `vibra` | the demo core: its vibra's motor on from a phone's start and held (`on`) |
+| `nav` | the demo core: the Demo phone's navigation key with a key in its middle (`middle`), or a small stick with one (`stick`) |
 | `checks` | the demo core: the hardware models' checks a phone's wake-ups raise, in its log |
 | `relay` | the demo core: the way to the site's gateway down while the phone uses it (`down`) |
 | `storage` | the demo core: the browser's count for the site wrong (`wrong`), which Storage… never shows |

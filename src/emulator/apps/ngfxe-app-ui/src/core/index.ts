@@ -44,6 +44,7 @@ export async function createCore(
     const phoneFiles = q.get("phonefiles");
     const card = q.get("card");
     const personal = q.get("personal");
+    const nav = q.get("nav");
     return createMockCore({
       noPhones: q.get("phones") === "none",
       logBurst: Number(q.get("logs") ?? "0") || 0,
@@ -96,6 +97,9 @@ export async function createCore(
       ...(Number(q.get("cardwait") ?? "0") > 0 ? { cardWait: Math.min(120_000, Number(q.get("cardwait"))) } : {}),
       // Their files going on that card alone
       cardOnly: q.get("cardonly") === "1",
+      // The Demo phone's navigation key with a middle key, or a small stick with one (`nav=middle|stick`)
+      ...(nav === "middle" || nav === "stick" ? { keys: ["select"] } : {}),
+      ...(nav === "stick" ? { nav } : {}),
       // Its contacts and messages read in another state
       ...(isPersonalDemo(personal) ? { personal } : {}),
       saveHeld: q.get("save") === "held",

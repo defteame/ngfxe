@@ -8421,6 +8421,10 @@ export const PARAMS: readonly AddressParam[] = [
     "what": "the demo core: its vibra's motor on from a phone's start and held (`on`)"
   },
   {
+    "name": "nav",
+    "what": "the demo core: the Demo phone's navigation key with a key in its middle (`middle`), or a small stick with one (`stick`)"
+  },
+  {
     "name": "checks",
     "what": "the demo core: the hardware models' checks a phone's wake-ups raise, in its log"
   },

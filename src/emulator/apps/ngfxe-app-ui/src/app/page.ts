@@ -279,6 +279,8 @@ export function testState(s: AppState, core: Core): unknown {
           state: stateName(p.state),
           folder: p.folder,
           names: p.face.names,
+          // how its navigation key moves (the rock scene's)
+          nav: p.face.nav ?? null,
           powered: p.status.powered,
           // the lights the stage answers
           display_light: p.status.display_light,

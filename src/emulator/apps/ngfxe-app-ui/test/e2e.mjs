@@ -135,6 +135,9 @@
 //   kept     a phone kept by an older ngfxe (`test_kept`)
 //   key-hold `--presses` holds of exact machine time (`test_key_hold`)
 //   touch-keys, two-fingers, haptics  (`./fingers.mjs`, `./haptics.mjs`)
+//   rock     (the demo core; --devices iphone,android,tablet,desktop; --shots DIR) the navigation key rocked by one
+//            finger or the mouse (`./rock.mjs`); rock-phone  (--die; --widths 390,820,1440; --walk yes; --shots DIR) on
+//            a real phone
 //   drawn-keys  (--die any phone's; --shots DIR) every key of the phone on the drawn phone once, pressed by the mouse, a
 //            finger and its PC key (`./drawn-keys.mjs`)
 // At a page whose env.json names a relay (a local ngfxe-gateway; --die an RM-37 die, the 6610i's 04.40):
@@ -213,6 +216,7 @@ import { browserNeedsScenes } from "./browser-needs.mjs";
 import { drawnKeys } from "./drawn-keys.mjs";
 import { keyHighlightScenes } from "./key-highlight.mjs";
 import { hapticsScene } from "./haptics.mjs";
+import { rockPhone, rockScene } from "./rock.mjs";
 import { mediaSwitch } from "./media-switch.mjs";
 import { otaScene } from "./ota.mjs";
 import { uiScenes } from "./e2e-ui.mjs";
@@ -5526,6 +5530,7 @@ async function buildJourney(files, how = "installer") {
 const needsDie = new Set([
   "key-highlight",
   "drawn-keys",
+  "rock-phone",
   ...["owner-card", "owner-delete", "owner-late-list", "owner-take-over", "owner-wait", "owner-restored"],
   ...["kept-refused", "kept-unopened"],
   ...["bfcache-return", "bfcache-return-touch"],
@@ -5661,6 +5666,15 @@ const all = {
       devices: opt("--devices", "iphone,android,desktop").split(","),
       shots: opt("--shots", null),
     }),
+  rock: () =>
+    rockScene({
+      page,
+      url,
+      devices: opt("--devices", "iphone,android,tablet,desktop").split(","),
+      shots: opt("--shots", null),
+    }),
+  "rock-phone": () =>
+    rockPhone({ page, importDie, steps, opt, camera: [FAKE_DEVICES, "--use-fake-ui-for-media-stream"] }),
   keys: test_keys,
   persist: test_persist,
   "cable-turns": () => cableTurnsScene({ page, importDie, downloads, shots: opt("--shots", null) }),

@@ -1134,6 +1134,70 @@ fn two_fingers_hold_two_keys_in_the_app() {
     );
 }
 
+/// The navigation key rocked by one pointer without lifting, on the demo core (`rock`): by the DevTools' touch in an
+/// iPhone's window (390 × 844 at 3 dppx), an Android's (412 × 915) and a tablet's (820 × 1180), and by the mouse in a
+/// desktop's (1440 × 900). Each direction from the middle, all four in a circle, a finger off the phone and back, a tap
+/// and a hold of the middle, a phone larger than the stage (which doesn't scroll) and the smallest one: one key at a
+/// time, each with one press and one release. A touch the browser takes and a pinch let go. Switched off in
+/// Configuration, the middle key is held at once and nothing rocks.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn one_finger_rocks_the_navigation_key() {
+    let test = "web_app::one_finger_rocks_the_navigation_key";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    // the scene sets the query
+    for r in e2e(&node, &serve(&dist), &[], &["rock"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+}
+
+/// The same on real phones (`rock-phone`), photo and drawn, in an iPhone's window: each direction from the middle of the
+/// key; up, right and down in one gesture while the machine stands still, which then takes them one by one in that
+/// order, each at least 50 ms of its time. A finger that lands beside the middle of the 6600's small stick rocks across
+/// it. On the 6220 (no middle key) and the 6230 the phone itself is watched too: a tap on each direction, and on the
+/// 6230 a tap and a long hold of the middle key and a walk through its menu by both, do the same with the choice on and
+/// off.
+#[test]
+#[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
+fn one_finger_rocks_the_navigation_key_of_real_phones() {
+    let test = "web_app::one_finger_rocks_the_navigation_key_of_real_phones";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for (build, query, extra) in [
+        ("rh20-0408", "", &["--walk", "yes"][..]),
+        ("rh12-v0550", "?flag.models.early=on", &["--walk", "yes"][..]),
+        ("rh51-v4.0421.4", "?flag.models.early=on", &[][..]),
+        ("nhl10-v5.53.0", "?flag.models.early=on", &[][..]),
+    ] {
+        let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
+            continue;
+        };
+        let _ = on_this_die(
+            &format!("{test} {build}"),
+            &dist,
+            &die,
+            &node,
+            query,
+            extra,
+            &["rock-phone"],
+        );
+    }
+}
+
 /// Haptics on the demo core (`haptics`), by the DevTools' touch in an iPhone's window (390 × 844 at 3 dppx, no
 /// Vibration API), an Android's (412 × 915, `navigator.vibrate` recorded) and a desktop's: a key's tap presses and is
 /// felt once (Android: 10 ms of vibration; iPhone: a click on the stage's hidden switch; desktop: nothing), and a tap

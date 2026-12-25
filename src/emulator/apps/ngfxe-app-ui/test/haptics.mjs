@@ -41,13 +41,13 @@ const VIBRATE = `
 `;
 
 /** Android's Chrome. */
-const ANDROID = `${RECORD(ANDROID_UA)}${VIBRATE}`;
+export const ANDROID = `${RECORD(ANDROID_UA)}${VIBRATE}`;
 
 /** A desktop Chrome as it is (touch emulated, as on a touch laptop). */
 const DESKTOP = `${RECORD(null)}${VIBRATE}`;
 
 /** An iPhone's Safari since iOS 18: no Vibration API, the native switch. */
-const IPHONE = `${RECORD(IPHONE_UA)}
+export const IPHONE = `${RECORD(IPHONE_UA)}
   delete Navigator.prototype.vibrate;
   Object.defineProperty(HTMLInputElement.prototype, "switch", { configurable: true,
     get() { return this.hasAttribute("switch"); }, set(v) { this.toggleAttribute("switch", !!v); } });
@@ -77,7 +77,7 @@ const DEVICES = [
 ];
 
 /** A finger's touch point at `x`, `y` (`id`), 3 mm round at a phone's density. */
-const fingerAt = (x, y, id = 0) => ({ x, y, id, radiusX: 9, radiusY: 9, force: 1 });
+export const fingerAt = (x, y, id = 0) => ({ x, y, id, radiusX: 9, radiusY: 9, force: 1 });
 
 /** A finger's tap at `at`, down `ms`. */
 async function tap(p, at, ms = 40) {
@@ -117,7 +117,7 @@ function recordSince(p, kind, from) {
 
 /** A point of the stage's ground that no key's touch area or control covers, searched on a grid over the stage outside
  *  the phone's box. */
-function groundPoint(p) {
+export function groundPoint(p) {
   return p.eval(`(() => {
     const area = document.querySelector("[data-stage-area]").getBoundingClientRect();
     const phone = document.querySelector("[data-phone-keys]").getBoundingClientRect();
@@ -187,7 +187,7 @@ async function sampled(p, ms) {
 }
 
 /** Puts the menu's sheet away by its foot's control, else by Escape (when its foot is under the window's edge). */
-async function sheetAway(p) {
+export async function sheetAway(p) {
   try {
     await menuAway(p);
   } catch {
