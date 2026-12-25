@@ -10,7 +10,7 @@
 //! | the length copied | four bytes at a time while the offset is below the count | \[C:fw: 5.53.0 at `0x5289D624`, 3.42.1 at `0x5289CFB8`, 7.0642.0 at `0x528AFC74`. The vectors' 254 gives 256 bytes, the boot block's 36,247 gives 36,248\] |
 //! | the DSP's order | each of the image's halfwords a DSP word, most significant byte first | \[C:fw: the head's counts and records read so; TIKU's programs alike\] |
 //! | the window | program byte [`WINDOW_PROGRAM`] + flash, data word [`WINDOW_DATA`] + flash / 2 | \[C:fw: the copy table's sources and the handler's table reads\] |
-//! | the boot block's place | the reset target's 256-byte page, held by the copy table's record that continues the block where it ends | \[D: the handler at the block's start; checked: no such record refuses\] |
+//! | the boot block's place | the reset target's 256-byte page, held by the copy table's record that continues the block where it ends; where the block is its region's all, by the handler's `main` in it and no record over it | \[D: the handler at the block's start; checked: neither refuses. C:fw: on 5.53.0 no record continues it\] |
 //!
 //! The walk is the DCT-4 reader's (`crate::dsp::boot`) over this place: the block in the DSP's memory from its reset,
 //! the window, and a call into a section the handler copied before it followed as the DSP runs it. Every value here is
@@ -19,7 +19,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::dsp::boot::{self, Boot, BootError, Limits};
+use crate::dsp::boot::{self, Boot, BootError, Limits, Section};
 use crate::dsp::{
     Flash, N_VECTORS, Place, Program, Region, VECTOR_BYTES, Vector, VectorClass, classify, vector_record,
 };
@@ -101,8 +101,9 @@ pub enum Wd2DspError {
     /// The boot block runs past the core.
     #[error("the boot block of {0} bytes runs past the core")]
     Block(u16),
-    /// No copy table record continues the boot block where it ends, at its place.
-    #[error("no copy table record continues the boot block at 0x{0:06X}: its place is not confirmed")]
+    /// Neither a copy table record that continues the boot block where it ends nor the handler's `main` in the block,
+    /// clear of every record, holds its place.
+    #[error("the boot block's place, up to 0x{0:06X}, is not confirmed by the copy table or by `main`")]
     Place(u32),
     /// The reset handler could not be read.
     #[error("the reset handler: {0}")]
@@ -180,7 +181,7 @@ pub fn read(core: &[u8]) -> Result<Wd2Dsp, Wd2DspError> {
     let flash = Flash::placed(&b, region, place);
     let walk = boot::read(&flash, reset, &Limits::DEFAULT).map_err(Wd2DspError::Boot)?;
     let after = link.wrapping_add(len);
-    if !walk.sections.iter().any(|s| s.dst == after) {
+    if !confirmed((link, after), &walk.sections, walk.main) {
         return Err(Wd2DspError::Place(after));
     }
     classify(&mut vectors, &Program::new(flash, &walk.sections));
@@ -193,6 +194,17 @@ pub fn read(core: &[u8]) -> Result<Wd2Dsp, Wd2DspError> {
         end,
         census,
     })
+}
+
+/// Whether the walk holds the boot block's place, program bytes `[link, after)`: a record of the copy table continues
+/// the block where it ends, or, where none does, the handler's `main` lies in the block and no record's destination over
+/// it.
+fn confirmed((link, after): (u32, u32), sections: &[Section], main: Option<u32>) -> bool {
+    sections.iter().any(|s| s.dst == after)
+        || main.is_some_and(|m| (link..after).contains(&m))
+            && !sections
+                .iter()
+                .any(|s| s.dst < after && s.dst.saturating_add(s.len) > link)
 }
 
 /// Every byte of the program by what claims it, from the head to the last byte a claim covers: the head's counts, the
@@ -323,6 +335,30 @@ mod tests {
         }
         b[COUNT_AT as usize..BLOCK_AT as usize].copy_from_slice(&6u16.to_be_bytes());
         assert_eq!(read(&dsp_order(&b)).err(), Some(Wd2DspError::Block(6)));
+    }
+
+    /// A block's place is held by the record that continues it, or by `main` in a block no record lies over; by neither
+    /// alone where `main` lies elsewhere, is not known, or a record covers a byte of the block.
+    #[test]
+    fn the_boot_block_s_place_is_held_by_its_next_record_or_by_main() {
+        let block = (0x82_0100, 0x82_4C08);
+        let at = |dst, len| Section {
+            src: 0,
+            dst,
+            len,
+            padded: false,
+            pad: None,
+        };
+        let main = Some(0x82_028C);
+        assert!(confirmed(block, &[at(0x80_0100, 254), at(0x82_4C08, 8)], None));
+        let apart = [at(0x82_0000, 0x100), at(0x82_4C0A, 8)];
+        assert!(confirmed(block, &apart, main));
+        for other in [None, Some(0x82_00FF), Some(0x82_4C08)] {
+            assert!(!confirmed(block, &apart, other), "{other:x?}");
+        }
+        for over in [at(0x82_0000, 0x101), at(0x82_4C07, 8), at(0x82_0200, 2)] {
+            assert!(!confirmed(block, &[over], main), "{over:x?}");
+        }
     }
 
     /// The DSP's order exchanges each halfword's bytes; an odd last byte is dropped.
