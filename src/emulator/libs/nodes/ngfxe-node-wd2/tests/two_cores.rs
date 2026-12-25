@@ -53,9 +53,9 @@ const NEARER: [&str; 2] = ["two-cores.lead.3000", "two-cores.every.300"];
 /// The ways in groups, each a test of its own ([`in_every_group`]), for a way is two nodes with a die each: by turns; the
 /// second node set back at every place; at places chosen by chance, taken home again and again, and with a short reach;
 /// on a thread of its own; there with memory of its own, over a line; and with its translator begun anew at each kept
-/// point that finds a block made. The first by turns, on a thread and over a line runs as far ahead as the apps let it;
-/// where the DSP runs in blocks, which it makes again after each set-back, fewer.
-const GROUPS: [&[&[&str]]; 6] = [
+/// point that finds a block made, by turns and on a core of its own. The first by turns, on a thread and over a line runs
+/// as far ahead as the apps let it; where the DSP runs in blocks, which it makes again after each set-back, fewer.
+const GROUPS: [&[&[&str]]; 7] = [
     &[&[TWO_CORES, OUT, TURNS]],
     &[&[TWO_CORES, OUT, TURNS, EVERY_PLACE, SHORT[0], SHORT[1]]],
     &[
@@ -84,15 +84,15 @@ const GROUPS: [&[&[&str]]; 6] = [
             BLOCKS,
         ],
     ],
+    &[&[
+        TWO_CORES,
+        OUT,
+        TURNS,
+        "two-cores.places.1",
+        "two-cores.every.3000",
+        BLOCKS,
+    ]],
     &[
-        &[
-            TWO_CORES,
-            OUT,
-            TURNS,
-            "two-cores.places.1",
-            "two-cores.every.3000",
-            BLOCKS,
-        ],
         &[
             TWO_CORES,
             OUT,
@@ -145,6 +145,10 @@ macro_rules! in_every_group {
             fn with_its_translator_begun_anew() {
                 super::$test(super::GROUPS[5]);
             }
+            #[test]
+            fn with_its_translator_begun_anew_there() {
+                super::$test(super::GROUPS[6]);
+            }
         }
     )* };
 }
@@ -157,6 +161,9 @@ in_every_group! {
     a_live_microphone_is_heard
     a_copy_finds_what_the_dsp_wrote
     its_mail_finds_the_mcu
+    its_mail_is_polled_for
+    its_mail_is_waited_for
+    its_mail_is_found_in_the_ring
     a_time_it_sets_is_met
 }
 
@@ -586,15 +593,32 @@ fn a_full_translator_begins_anew() {
     }
 }
 
-/// Mail to the MCU, met in each way: its interrupt comes in its step.
+/// Mail to the MCU, its interrupt taken in the step it comes in.
 fn its_mail_finds_the_mcu(ways: &[&[&str]]) {
-    for how in [Some(Meets::Taken), Some(Meets::Polled), Some(Meets::Waited), None] {
-        let code = at_the_mail(20, how);
-        in_each_way(ways, &|| build(&code, &posts(30)), &[2_001, 30_001], &[], &|_, s| {
-            out(s, 30_001);
-            assert!(s.eager[3] > 16, "{how:?}: {s:?}");
-        });
-    }
+    mail(ways, Some(Meets::Taken));
+}
+
+/// ... masked, and its source read until it is there.
+fn its_mail_is_polled_for(ways: &[&[&str]]) {
+    mail(ways, Some(Meets::Polled));
+}
+
+/// ... waited for.
+fn its_mail_is_waited_for(ways: &[&[&str]]) {
+    mail(ways, Some(Meets::Waited));
+}
+
+/// ... and with no interrupt at all: the MCU reads the ring's head each turn.
+fn its_mail_is_found_in_the_ring(ways: &[&[&str]]) {
+    mail(ways, None);
+}
+
+fn mail(ways: &[&[&str]], how: Option<Meets>) {
+    let code = at_the_mail(20, how);
+    in_each_way(ways, &|| build(&code, &posts(30)), &[2_001, 30_001], &[], &|_, s| {
+        out(s, 30_001);
+        assert!(s.eager[3] > 16, "{how:?}: {s:?}");
+    });
 }
 
 /// The MCU's own timer in the CTSI goes out with the DSP as it stands then. Each round the MCU sets its match near, gives
