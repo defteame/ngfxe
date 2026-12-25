@@ -1974,14 +1974,30 @@ export async function runFor(p, ms) {
   );
 }
 
+/** What presses phone key `name` and lets it go: its PC key, or a press on the phone's face where it has none (the Menu
+ *  key, the navigation key's left and right). */
+async function pusher(p, name) {
+  if (Object.hasOwn(PHONE_KEYS, name)) return (down) => key(p, PHONE_KEYS[name], down);
+  const c = await keyCentre(p, name);
+  if (!c) throw new Error(`no such key: ${name}`);
+  return (down) =>
+    p.send("Input.dispatchMouseEvent", {
+      type: down ? "mousePressed" : "mouseReleased",
+      x: c.x,
+      y: c.y,
+      button: "left",
+      clickCount: 1,
+    });
+}
+
 /** Presses phone key `name` while the machine stands still, holds it exactly `ms` of machine time (`runFor`) and lets
  *  go; returns the machine's times of both (`down`, `up`, ms). The machine is left stopped. */
 export async function pressFor(p, name, ms) {
-  const k = phoneKey(name);
+  const push = await pusher(p, name);
   // the phone's own name for the key (`hangup` is the end key as the web's map binds it: F4)
   const face = FACE_NAMES[name] ?? name;
   await runFor(p, 0);
-  await key(p, k, true);
+  await push(true);
   // the key in the machine once its next slice takes it: what the machine does, waited for in its own time
   const down = await untilMachine(
     p,
@@ -1992,7 +2008,7 @@ export async function pressFor(p, name, ms) {
     },
   );
   const held = await runFor(p, ms);
-  await key(p, k, false);
+  await push(false);
   await untilMachine(p, (s) => (s?.phone.open && !isDown(s, face) ? s : null), `${name} up in the machine`, {
     guest: 20000,
   });
