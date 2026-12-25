@@ -179,6 +179,14 @@ impl Battery {
             .map_or(0, |s| s as u32)
     }
 
+    /// The charge held in millionths of a full one: 0 for a cell with no capacity.
+    #[must_use]
+    pub fn soc_ppm(&self) -> u32 {
+        self.charge_q
+            .checked_div(self.full_q / 1_000_000)
+            .map_or(0, |s| s.min(1_000_000) as u32)
+    }
+
     /// The open-circuit voltage at the present state of charge, mV: linear between the curve's points.
     #[must_use]
     pub fn ocv_mv(&self) -> u32 {
