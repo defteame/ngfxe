@@ -20,7 +20,9 @@
 
 use alloc::boxed::Box;
 use alloc::string::String;
+use alloc::sync::Arc;
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU32, Ordering};
 
 use ngfxe_cpu_c55x::copr::{CoprOp, CoprResult};
 use ngfxe_cpu_c55x::{C55xBus, Config, ICacheModel};
@@ -29,7 +31,9 @@ use ngfxe_emu_core::StepCrossing;
 use ngfxe_subsys_lead3::bus as lead3;
 use ngfxe_subsys_lead3::instance::{Lead3Instance, MEM, Role};
 use ngfxe_subsys_lead3::run::{DspXlat, XlatSend};
-use ngfxe_xlat::exec::{Access, Executor};
+use ngfxe_xlat::exec::{Access, Caps, Ctx, Executor, Job, Link, Made, MadeBack};
+use ngfxe_xlat::guest::Guest;
+use ngfxe_xlat::ir::Func;
 use ngfxe_xlat_c55x::dispatch::{DispatchOptions, Dispatcher, Ram};
 use ngfxe_xlat_c55x::frame::{Geometry, MMR_END, Ram80K};
 use ngfxe_xlat_c55x::front::{BusRules, FrontOptions, IoMode, Unit};
@@ -67,6 +71,85 @@ fn dsp_executor(
         host,
         ngfxe_xlat_wasm::exec::WasmOptions::default(),
     ))
+}
+
+/// The places a DSP's translator has taken ([`Counted`]), read beside it.
+pub(crate) type Places = Arc<AtomicU32>;
+
+/// An executor and the places its tables have taken. A block it compiled has one, and one for every link it may be given;
+/// it keeps them when it is dropped, so the tables grow with every block ever made and give nothing back before the
+/// executor goes. A block told of ([`TikuNode::warm_dsp`]) counts as one more. With what the block's record holds
+/// beside the tables a place takes about a kilobyte.
+struct Counted<E> {
+    exec: E,
+    places: Places,
+}
+
+impl<E: Executor<C55x<DspRam>>> Counted<E> {
+    /// The places of `f`'s block taken.
+    fn take(&self, f: &Func) {
+        let links = f.chains.len() * usize::from(self.exec.caps().link_ways);
+        let n = u32::try_from(1 + links).unwrap_or(u32::MAX);
+        self.places.fetch_add(n, Ordering::Relaxed);
+    }
+}
+
+impl<E: Executor<C55x<DspRam>>> Executor<C55x<DspRam>> for Counted<E> {
+    type Code = E::Code;
+    #[inline]
+    fn caps(&self) -> Caps {
+        self.exec.caps()
+    }
+    fn compile(&mut self, f: &Func) -> E::Code {
+        self.take(f);
+        self.exec.compile(f)
+    }
+    #[inline]
+    fn ready(&mut self, code: &E::Code) -> bool {
+        self.exec.ready(code)
+    }
+    #[inline]
+    fn run(&mut self, code: &E::Code, ctx: &mut Ctx<'_, C55x<DspRam>>) -> u16 {
+        self.exec.run(code, ctx)
+    }
+    #[inline]
+    fn handle(&self, code: &E::Code) -> u64 {
+        self.exec.handle(code)
+    }
+    fn report(&self, out: &mut dyn core::fmt::Write) -> core::fmt::Result {
+        self.exec.report(out)
+    }
+    #[inline]
+    fn set_link(&mut self, code: &E::Code, point: usize, way: usize, link: Option<Link<'_, E::Code>>) {
+        self.exec.set_link(code, point, way, link);
+    }
+    fn make_away(&mut self, id: u64, job: Job<<C55x<DspRam> as Guest>::Block>) -> bool {
+        self.exec.make_away(id, job)
+    }
+    fn made(&mut self, out: &mut Vec<MadeBack<<C55x<DspRam> as Guest>::Block, E::Code>>) {
+        let n = out.len();
+        self.exec.made(out);
+        for m in &out[n..] {
+            if let (_, Made::Block(b, _), Some(_)) = m {
+                self.take(&b.func);
+            }
+        }
+    }
+    fn make_copied(
+        &mut self,
+        id: u64,
+        copied: <C55x<DspRam> as Guest>::Copied,
+        job: Job<<C55x<DspRam> as Guest>::Block>,
+    ) -> bool {
+        self.exec.make_copied(id, copied, job)
+    }
+    #[inline]
+    fn in_flight(&self) -> usize {
+        self.exec.in_flight()
+    }
+    fn settle(&mut self, budget_us: u64) -> usize {
+        self.exec.settle(budget_us)
+    }
 }
 
 /// The meetings of an address before its block is made, unless the executor names its own count: the UPP node's.
@@ -230,10 +313,33 @@ impl TikuNode {
             let Some(profile) = self.dsp_profile(k) else {
                 return true;
             };
-            let on = dsp_executor(self.spawn.as_ref()).is_ok_and(|e| self.use_dsp_executor(k, e, DSP_HOT));
+            let on = self.own_dsp_xlat(k);
             let _ = self.warm_dsp(k, &profile);
             on
         })
+    }
+
+    /// Gives DSP `k` a translator over the host's own executor, with no block made and none of its places taken.
+    /// Whether there is one.
+    fn own_dsp_xlat(&mut self, k: usize) -> bool {
+        let places = Places::default();
+        self.dsp_places[k & 1] = Arc::clone(&places);
+        dsp_executor(self.spawn.as_ref()).is_ok_and(|exec| self.use_dsp_executor(k, Counted { exec, places }, DSP_HOT))
+    }
+
+    /// The places DSP `k`'s translator has taken ([`Counted`]).
+    pub(crate) fn dsp_places(&self, k: usize) -> u32 {
+        self.dsp_places[k & 1].load(Ordering::Relaxed)
+    }
+
+    /// DSP `k`'s translator begun anew, the old one's memory given back first. It is told of none of the blocks that one
+    /// made: it would make each at its next meeting, those of a call's start among them, and be as full again within a
+    /// minute. Without an executor for it the interpreter goes on.
+    pub(crate) fn dsp_xlat_afresh(&mut self, k: usize) {
+        if let Some(a) = self.dsps.as_deref_mut().and_then(|d| d.get_mut(k)) {
+            a.xlat = None;
+        }
+        let _ = self.own_dsp_xlat(k);
     }
 
     /// DSP `k`'s translator, when one is set.
@@ -283,7 +389,12 @@ impl TikuNode {
 
     /// Warms DSP `k`'s translator from its part of a profile ([`TikuNode::dsp_profile`]); whether it was taken.
     pub(crate) fn warm_dsp(&mut self, k: usize, part: &[u8]) -> bool {
-        self.dsp_translator(k).is_some_and(|x| x.warm_from(part))
+        if self.dsp_translator(k).is_none_or(|x| !x.warm_from(part)) {
+            return false;
+        }
+        let n = u32::try_from(blocks_in(part)).unwrap_or(u32::MAX);
+        self.dsp_places[k & 1].fetch_add(n, Ordering::Relaxed);
+        true
     }
 
     /// Turns the DSPs' translators on (the desktop executor's, compiling on the host's threads when it lent them) or off.
@@ -299,7 +410,7 @@ impl TikuNode {
             if self.dsps.as_deref().is_some_and(|d| d[k].xlat.is_some()) {
                 return true;
             }
-            dsp_executor(self.spawn.as_ref()).is_ok_and(|e| self.use_dsp_executor(k, e, DSP_HOT))
+            self.own_dsp_xlat(k)
         })
     }
 

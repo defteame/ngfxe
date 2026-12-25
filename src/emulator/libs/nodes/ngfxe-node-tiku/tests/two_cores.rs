@@ -642,8 +642,8 @@ const POINTS: [u64; 4] = [2_001, 10_007, 10_008, 20_011];
 /// How the second node is driven: by turns and on a thread as built; set back at every place, at every third, at places
 /// two seeds choose; home again and again; hardly ahead at all, with its kept points close; home for a rest again and
 /// again, as on a full host; far ahead, with its kept points far apart and the microphone's sound a few samples at a
-/// time; and at the far end of a line.
-const WAYS: [&[&str]; 14] = [
+/// time; at the far end of a line; and with its translator begun anew as often as it can be.
+const WAYS: [&[&str]; 17] = [
     &["turns"],
     &["stay"],
     &["turns", "back.1", "every.300"],
@@ -658,11 +658,23 @@ const WAYS: [&[&str]; 14] = [
     &["line", "stay"],
     &["line", "stay", "back.3", "every.1000"],
     &["line", "stay", "random.5", "home.401"],
+    &["turns", "places.1", "every.300"],
+    &["stay", "places.1", "back.3", "every.1000"],
+    &["line", "stay", "places.1", "random.9", "every.700"],
 ];
 
 /// [`WAYS`] by what they do to the second node, by their numbers. A program that takes long has a test for each group
 /// ([`in_every_group`]), so that they run side by side.
-const GROUPS: [&[usize]; 7] = [&[0, 1], &[2], &[3, 4, 5], &[6, 8, 9], &[7], &[10], &[11, 12, 13]];
+const GROUPS: [&[usize]; 8] = [
+    &[0, 1],
+    &[2],
+    &[3, 4, 5],
+    &[6, 8, 9],
+    &[7],
+    &[10],
+    &[11, 12, 13],
+    &[14, 15, 16],
+];
 
 /// A module beside the function `$test`, with a test for each of [`GROUPS`] that gives it the group's numbers.
 macro_rules! in_every_group {
@@ -671,7 +683,7 @@ macro_rules! in_every_group {
             use super::{GROUPS, $test};
 
             in_every_group! { $test: as_built 0, set_back_at_every_place 1, set_back_now_and_then 2,
-                home_again_and_again 3, hardly_ahead 4, far_ahead 5, on_a_line 6 }
+                home_again_and_again 3, hardly_ahead 4, far_ahead 5, on_a_line 6, with_a_translator_begun_anew 7 }
         }
     };
     ($test:ident: $($group:ident $k:literal),*) => {
@@ -1574,6 +1586,60 @@ fn the_two_nodes_know_each_other_s_blocks() {
         assert_eq!(s.blocks[0], known, "{way}: the kept ones told: {s:?}");
         assert!(s.blocks[1] > 0, "{way}: made at the first meeting: {s:?}");
         assert!(again >= known, "{way}: none lost: {again} of {known}");
+    }
+}
+
+/// The second node's translator begins anew once it has taken its places, and so never holds many more: nothing of the
+/// phone shows it, and the blocks are made again.
+#[test]
+fn a_full_translator_begins_anew() {
+    let mut c = Vec::new();
+    work(&mut c, 40);
+    c.extend_from_slice(&far(CODE));
+    // loops one after the other: their blocks are made in turn
+    let mut a = Vec::new();
+    stacks(&mut a);
+    for k in 0..40 {
+        work(&mut a, 255);
+        count(&mut a, 0x3000 + k);
+    }
+    a.extend_from_slice(&far(CODE));
+    let w = Work::of(c, a);
+    let run_to = |way: &str, places: Option<u64>| {
+        // the blocks made on the thread that meets them, so that each is there when it is counted
+        let (mut one, mut two) = (w.build_on(&Accel::default()), w.build_on(&Accel::default()));
+        if way == "line" {
+            two.lend_line(line(0));
+        } else {
+            assert!(two.set_speed(&format!("{TWO_CORES}.turns"), true));
+        }
+        for name in ["stay", "idle", "every.500"] {
+            assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
+        }
+        if let Some(n) = places {
+            assert!(two.set_speed(&format!("{TWO_CORES}.places.{n}"), true));
+        }
+        assert!(two.set_speed(TWO_CORES, true));
+        for until in [100_003, 300_001] {
+            for n in [&mut one, &mut two] {
+                run(n, until, &mut Vec::new());
+            }
+            assert!(state(&mut one) == state(&mut two), "{way}: at {until}");
+        }
+        two.two_cores_stats()
+    };
+    for way in ["turns", "line"] {
+        let s = run_to(way, None);
+        let [all, anew] = s.places;
+        assert!(all > 40 && anew == 0, "{way}: a place at least for each block: {s:?}");
+        let s = run_to(way, Some(all / 2));
+        assert!(s.places[1] > 1, "{way}: begun anew: {s:?}");
+        assert!(
+            s.places[0] < all * 3 / 4,
+            "{way}: full at {}, all are {all}: {s:?}",
+            all / 2
+        );
+        assert!(s.blocks[1] > 10, "{way}: its blocks made: {s:?}");
     }
 }
 

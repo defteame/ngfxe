@@ -568,7 +568,8 @@ real blocks, in the access's own step, and compares what was read. At the first 
 kept point and runs again, so a wrong guess costs time and changes nothing. It goes out only while it has work and the
 phone sends: from before the first ring to the end of a call, and with data on the air. Whatever needs the whole
 machine, a saved state for one, brings it home first. Where the split gains nothing, as on a busy computer, it stays
-home for some seconds of the phone's time.
+home for some seconds of the phone's time. Its translator there begins anew once its tables are full, for they keep a
+place for every link of every block it ever made.
 
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two

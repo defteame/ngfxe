@@ -38,6 +38,17 @@ impl TikuNode {
         Vec::new()
     }
 
+    /// No translator: none of its places taken.
+    pub(crate) const fn dsp_places(&self, k: usize) -> u32 {
+        let _ = k;
+        0
+    }
+
+    /// No translator to begin anew.
+    pub(crate) const fn dsp_xlat_afresh(&mut self, k: usize) {
+        let _ = k;
+    }
+
     /// No translator to warm.
     pub(crate) const fn warm_dsp(&mut self, k: usize, part: &[u8]) -> bool {
         let _ = (k, part);

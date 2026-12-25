@@ -162,6 +162,9 @@ pub struct TikuNode {
     /// The host's threads, for the translator's compiler (the builder's `Accel`).
     #[cfg(dsp_xlat)]
     pub(crate) spawn: Option<ngfxe_emu_core::build::Spawner>,
+    /// The places each DSP's translator has taken.
+    #[cfg(dsp_xlat)]
+    pub(crate) dsp_places: [crate::dsp_xlat::Places; 2],
 }
 
 impl TikuNode {
@@ -187,6 +190,8 @@ impl TikuNode {
             mcu_wait: Box::default(),
             #[cfg(dsp_xlat)]
             spawn: None,
+            #[cfg(dsp_xlat)]
+            dsp_places: Default::default(),
         }
     }
 

@@ -146,6 +146,8 @@ pub(crate) struct Body {
     /// The blocks its translator made there since the other node's was told of them, as a part of a phone's profile: that
     /// one is warm with them.
     pub(crate) blocks: Vec<u8>,
+    /// The most places its translator there had taken, and the times it began anew since the A-DSP went out.
+    pub(crate) places: (u32, u32),
 }
 
 /// What it starts out with.
@@ -219,22 +221,38 @@ pub(crate) struct Work {
     pub(crate) homes: u64,
 }
 
+/// How a second node is driven.
+#[derive(Copy, Clone, Debug)]
+pub(crate) struct How {
+    /// Steps between two kept points.
+    pub(crate) every: u64,
+    /// It stays out where the A-DSP has nothing to do too.
+    pub(crate) idle: bool,
+    /// The places its translator may take before it begins anew ([`PLACES`]).
+    pub(crate) places: u32,
+}
+
+/// The places ([`TikuNode::dsp_places`]) at which the second node's translator begins anew: more than a call of eight
+/// minutes takes \[C:run: 88,000 in the 6230's\]. A link takes 448 bytes, in tables that double as they grow, so with
+/// so many these hold 56 to 112 MiB, and all of the node held 235 MiB at most \[C:run: ten calls in a row, and one of
+/// ten minutes\].
+pub(crate) const PLACES: u32 = 1 << 17;
+
 /// The second node.
 pub(crate) struct Second {
     pub(crate) node: Box<TikuNode>,
     kept: VecDeque<Kept>,
     spare: Vec<Vec<u8>>,
-    /// Steps between two kept points.
-    pub(crate) every: u64,
+    how: How,
     front: u64,
     halted: bool,
-    /// It stays out where the core has nothing to do too.
-    idle: bool,
     /// The step and the core's instructions when it was last seen at work ([`Second::idles`]).
     work_at: (u64, u64),
     pub(crate) work: Work,
     /// The blocks its translator made that the other node's has been told of.
     told: Option<usize>,
+    /// [`Body::places`].
+    places: (u32, u32),
 }
 
 /// The bytes of [`Body::blocks`] at most, as it goes out and as it comes home: a page's line has room for no more beside
@@ -639,7 +657,7 @@ impl TikuNode {
 
 impl Second {
     /// The second node over `node`, just built.
-    pub(crate) fn new(mut node: Box<TikuNode>, every: u64, idle: bool) -> Second {
+    pub(crate) fn new(mut node: Box<TikuNode>, how: How) -> Second {
         node.fab.second = Some(Box::new(Log {
             recs: VecDeque::new(),
             base: 0,
@@ -659,13 +677,27 @@ impl Second {
             node,
             kept: VecDeque::new(),
             spare: Vec::new(),
-            every,
+            how,
             front: 0,
             halted: false,
-            idle,
             work_at: (0, 0),
             work: Work::default(),
             told: Some(0),
+            places: (0, 0),
+        }
+    }
+
+    /// Its translator begun anew once it has taken its places ([`How::places`]). It keeps what a block took when the
+    /// block is dropped, so it grows for as long as the phone is used, and a page's worker refused memory ends the
+    /// phone's run, for the A-DSP's state is there. The core stands between two runs and is not touched.
+    fn renew(&mut self) {
+        let n = self.node.dsp_places(A);
+        self.places.0 = self.places.0.max(n);
+        if n >= self.how.places {
+            self.node.dsp_xlat_afresh(A);
+            // the other node's knows most of those it makes from now on
+            self.told = Some(0);
+            self.places.1 += 1;
         }
     }
 
@@ -750,6 +782,9 @@ impl Second {
         f.levers.dsp_stale = false;
         let t = Time(ticks(f.cx.now));
         agent.follow(&mut n.agents[1 + A], t);
+        self.places = (0, 0);
+        self.renew();
+        let n = &mut *self.node;
         let _ = n.warm_dsp(A, &s.body.blocks);
         self.front = n.fab.cx.now;
         self.work_at = (self.front, self.done());
@@ -771,7 +806,7 @@ impl Second {
             self.work_at = (now, done);
             return false;
         }
-        !self.idle && now - at >= IDLE
+        !self.how.idle && now - at >= IDLE
     }
 
     /// Keeps the point it stands at: the top of a step, its lines given.
@@ -829,7 +864,8 @@ impl Second {
                 self.give_up(Why::Idle);
                 break;
             }
-            if self.kept.back().is_none_or(|k| now >= k.step + self.every) {
+            if self.kept.back().is_none_or(|k| now >= k.step + self.how.every) {
+                self.renew();
                 self.keep();
             }
             let n = &mut *self.node;
@@ -1073,6 +1109,7 @@ impl Second {
         l.recs.truncate((at - l.base) as usize);
         self.over(Place::Top(step), None);
         self.halted = true;
+        self.places.0 = self.places.0.max(self.node.dsp_places(A));
         let n = &*self.node;
         let f = &*n.fab;
         Body {
@@ -1082,6 +1119,7 @@ impl Second {
             counts: f.a_counts(),
             hwe: f.d.hwe.clone(),
             blocks: n.dsp_profile_since(A, &mut self.told, BLOCKS_HOME),
+            places: self.places,
         }
     }
 }

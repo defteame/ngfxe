@@ -16,7 +16,7 @@ use ngfxe_subsys_lead3::agent::{Agent, AgentSave};
 use crate::beside::XlatAsk;
 use crate::ears::Ears;
 use crate::fabric::Fab;
-use crate::second::{Body, Counts, Kind, Place, Rec, Start, Truth};
+use crate::second::{Body, Counts, How, Kind, Place, Rec, Start, Truth};
 
 /// Words a record takes.
 pub(crate) const WORDS: usize = 6;
@@ -27,7 +27,7 @@ pub(crate) enum Item {
     /// A record.
     Rec(Rec),
     /// Every step below it is done, whether the core halted there, the time the work since is worth
-    /// ([`crate::gain::Speed`]), and the time it took.
+    /// ([`crate::gain::Meter`]), and the time it took.
     Front(u64, bool, u64, u64),
     /// What follows is after this many starts and set-backs.
     Epoch(u64),
@@ -104,10 +104,7 @@ pub(crate) struct Make {
     pub(crate) nor: u64,
     /// Its DSP's translator.
     pub(crate) xlat: XlatAsk,
-    /// Steps between its kept points.
-    pub(crate) every: u64,
-    /// It stays out where the A-DSP has nothing to do too.
-    pub(crate) idle: bool,
+    pub(crate) how: How,
 }
 
 impl Make {
@@ -119,8 +116,9 @@ impl Make {
         v.bool(&mut self.xlat.on);
         v.bool(&mut self.xlat.plain_fetch);
         v.bool(&mut self.xlat.close_trial);
-        v.u64(&mut self.every);
-        v.bool(&mut self.idle);
+        v.u64(&mut self.how.every);
+        v.bool(&mut self.how.idle);
+        v.u32(&mut self.how.places);
     }
 
     /// The order's, where `b` is one.
@@ -133,8 +131,11 @@ impl Make {
                 plain_fetch: false,
                 close_trial: false,
             },
-            every: 0,
-            idle: false,
+            how: How {
+                every: 0,
+                idle: false,
+                places: 0,
+            },
         };
         let mut v = Loader::new("two-cores", b.strip_prefix(&[MAKE])?);
         m.visit(&mut v);
@@ -271,6 +272,8 @@ impl Wire {
         counts(v, &mut b.counts);
         b.hwe.visit(v);
         vec(v, &mut b.blocks);
+        v.u32(&mut b.places.0);
+        v.u32(&mut b.places.1);
     }
 
     fn start(&mut self, v: &mut dyn Visitor, s: &mut Start) {
@@ -422,6 +425,7 @@ impl Wire {
             counts: f.a_counts(),
             hwe: f.d.hwe.clone(),
             blocks: Vec::new(),
+            places: (0, 0),
         }
     }
 

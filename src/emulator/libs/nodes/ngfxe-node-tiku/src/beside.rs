@@ -40,7 +40,9 @@ use crate::fabric::{Fab, ticks};
 use crate::line::{Lined, Watch};
 use crate::map;
 use crate::node::TikuNode;
-use crate::second::{BLOCKS_OUT, Body, Kind, NoNet, Place, Rec, Second, Start, Why, flash_window, put, seen_at};
+use crate::second::{
+    BLOCKS_OUT, Body, How, Kind, NoNet, PLACES, Place, Rec, Second, Start, Why, flash_window, put, seen_at,
+};
 
 /// The A-DSP's index.
 const A: usize = 1;
@@ -140,6 +142,8 @@ pub struct TwoCoresStats {
     /// Blocks its translator was told of as it went out, and those made out there that this node's was told of as it
     /// came home: each is made at its first meeting then.
     pub blocks: [u64; 2],
+    /// The most places its translator out there had taken, and the times it began anew for them.
+    pub places: [u64; 2],
     /// Steps with accesses of its own performed on the machine's blocks.
     pub slots: u64,
     /// Those accesses.
@@ -362,6 +366,8 @@ pub(crate) struct Beside {
     pages: Vec<u32>,
     pub(crate) lead: u64,
     pub(crate) every: u64,
+    /// The places the second node's translator may take.
+    pub(crate) places: u32,
     /// Set-backs and homes nothing asked for (for the tests).
     pub(crate) force: Force,
     /// It stays out however long the waits are (for the tests).
@@ -414,10 +420,20 @@ impl Beside {
             pages: Vec::new(),
             lead: LEAD,
             every: EVERY,
+            places: PLACES,
             force: Force::default(),
             stay: false,
             whole: false,
             count: TwoCoresStats::default(),
+        }
+    }
+
+    /// How the second node is driven.
+    const fn how(&self) -> How {
+        How {
+            every: self.every,
+            idle: self.idle,
+            places: self.places,
         }
     }
 
@@ -455,7 +471,7 @@ impl Beside {
         let w = self.peer.as_ref().map(Peer::report).unwrap_or_default();
         format!(
             "two-cores out {} time(s), {} steps; {} slots, {} accesses; heard {}, set back at a word heard {}; \
-             blocks told {}, made there {}; \
+             blocks told {}, made there {}, its translator {} place(s) at most, anew {} time(s); \
              homes: asked {} page {} sdram {} transfer {} \
              access {} stop {} input {} code {} busy {} block {} still {} idle {}; backs: value {} line {} no line {}, forced: read {} top {} \
              tail {}; {w}",
@@ -467,6 +483,8 @@ impl Beside {
             c.ears[1],
             c.blocks[0],
             c.blocks[1],
+            c.places[0],
+            c.places[1],
             c.homes[0],
             c.homes[1],
             c.homes[2],
@@ -604,6 +622,8 @@ impl Fab {
             self.set_a_counts(&h.counts);
             self.d.hwe = h.hwe;
             b.count.blocks[1] += blocks_in(&h.blocks);
+            b.count.places[0] = b.count.places[0].max(u64::from(h.places.0));
+            b.count.places[1] += u64::from(h.places.1);
             b.came = Some(Came {
                 agent: h.agent,
                 moved,
@@ -805,7 +825,7 @@ impl TikuNode {
         nor: usize,
         xlat: XlatAsk,
         spawn: Option<&Spawner>,
-        (every, idle): (u64, bool),
+        how: How,
     ) -> Option<Second> {
         let (n, m, o) = made_of;
         let nor = LaidMedia::one(crate::NOR_SLOT, alloc::vec![0u8; nor].into_boxed_slice());
@@ -822,7 +842,7 @@ impl TikuNode {
         if xlat.on {
             let _ = twin.set_dsp_xlat(true);
         }
-        Some(Second::new(Box::new(twin), every, idle))
+        Some(Second::new(Box::new(twin), how))
     }
 
     /// The other end of the A-DSP's work, made where there is none.
@@ -838,14 +858,7 @@ impl TikuNode {
         {
             let cfg = *self.dsps.as_deref()?[A].agent.core().config();
             let board = b.made_of.0.board.id;
-            return Some(Peer::Line(Box::new(Lined::new(
-                l,
-                cfg,
-                board,
-                nor,
-                xlat,
-                (b.every, b.idle),
-            ))));
+            return Some(Peer::Line(Box::new(Lined::new(l, cfg, board, nor, xlat, b.how()))));
         }
         #[cfg(dsp_xlat)]
         let spawn = self.spawn.as_ref();
@@ -854,11 +867,11 @@ impl TikuNode {
         #[cfg(not(target_arch = "wasm32"))]
         if !b.turns {
             let core = b.core.as_ref()?;
-            let (made_of, spawn, how) = (b.made_of.clone(), spawn.cloned(), (b.every, b.idle));
+            let (made_of, spawn, how) = (b.made_of.clone(), spawn.cloned(), b.how());
             let make = move || TikuNode::twin(&made_of, nor, xlat, spawn.as_ref(), how);
             return Some(Peer::Thread(Box::new(crate::link::Threaded::new(make, core))));
         }
-        let s = TikuNode::twin(&b.made_of, nor, xlat, spawn, (b.every, b.idle))?;
+        let s = TikuNode::twin(&b.made_of, nor, xlat, spawn, b.how())?;
         Some(Peer::Turns(Box::new(s), Watch::new(b.line.take())))
     }
 
@@ -947,6 +960,7 @@ impl TikuNode {
                 counts: f.a_counts(),
                 hwe: f.d.hwe.clone(),
                 blocks,
+                places: (0, 0),
             },
             truth,
             scr: [f.d.brain.out[ngfxe_ip_wd2::brain::Row::Scr as usize]],
@@ -1266,6 +1280,7 @@ impl TikuNode {
             ("rest", Some(n)) => b.force.rest = set(n),
             ("lead", Some(n)) => b.lead = n,
             ("every", Some(n)) => b.every = n,
+            ("places", Some(n)) => b.places = u32::try_from(n).unwrap_or(u32::MAX),
             ("hear", Some(n)) => b.stretch = n,
             ("deaf", None) => b.deaf = on,
             ("silent", None) => b.silent = on,
