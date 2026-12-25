@@ -336,9 +336,10 @@ const MACHINE_BUDGET_BR: u64 = 1_911_000;
 const PC_BUDGET_BR: u64 = 281_000;
 /// The sounds module's budget: 108,923 B brotli after `wasm-opt -O3` (133).
 const SOUNDS_BUDGET_BR: u64 = 120_000;
-/// The files module's budget: 291,353 B brotli after `wasm-opt -O3` (133), with every store's reader, the multimedia messages,
-/// the exports of personal data, the unpacking of a Java app's manifest and icon, and a memory card's files.
-const FILES_BUDGET_BR: u64 = 321_000;
+/// The files module's budget: 379,607 B brotli after `wasm-opt -O3` (133), with every store's reader, the multimedia messages,
+/// the exports of personal data, the unpacking of a Java app's manifest and icon, a memory card's files, and the files,
+/// contacts and calls of the 7610 and the 6600.
+const FILES_BUDGET_BR: u64 = 418_000;
 /// The preview module's budget: 11,300 B brotli before `wasm-opt`.
 const PREVIEW_BUDGET_BR: u64 = 13_000;
 /// The LLE module's budget: 2,396,992 B brotli after `wasm-opt` (133), with the same.
@@ -358,9 +359,9 @@ const STUDIO_ENGINE_BUDGET_BR: u64 = 708_000;
 /// The TIKU machine module's budget: 2,699,354 B brotli after `wasm-opt -O3` (133), with the 6230's line as 0.4.6 takes
 /// it (its Bluetooth chip, MCU lead and memory card among it).
 const TIKU_BUDGET_BR: u64 = 2_970_000;
-/// The TIKU factory module's budget: 1,918,356 B brotli after `wasm-opt -O3` (133), with the translators' store, the DSPs
-/// run apart and the MCU's lead over both.
-const FACTORY_TIKU_BUDGET_BR: u64 = 2_110_000;
+/// The TIKU factory module's budget: 2,112,862 B brotli after `wasm-opt -O3` (133), with the translators' store, the DSPs
+/// run apart, the MCU's lead over both, and the 6230's changes since.
+const FACTORY_TIKU_BUDGET_BR: u64 = 2_325_000;
 /// The WD2 machine module's budget: 2,872,279 B brotli after `wasm-opt -O3` (133), with the 7610's line as it lands and
 /// the readers its session's opener reads a die with.
 const WD2_BUDGET_BR: u64 = 3_160_000;
