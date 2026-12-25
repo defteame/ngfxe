@@ -395,11 +395,12 @@ impl Vnet {
     }
 
     /// [`Vnet::call`] goes on to the number the subscriber diverts it to for `kind`; false without that divert.
-    pub(crate) fn goes_on(&self, fx: &mut Effects, kind: u8) -> bool {
-        self.goes_on_from(fx, kind, &self.call.peer)
+    pub(crate) fn goes_on(&mut self, fx: &mut Effects, kind: u8) -> bool {
+        let from = self.call.peer;
+        self.goes_on_from(fx, kind, &from)
     }
 
-    fn goes_on_from(&self, fx: &mut Effects, kind: u8, from: &[u8]) -> bool {
+    fn goes_on_from(&mut self, fx: &mut Effects, kind: u8, from: &[u8]) -> bool {
         let Some(d) = self.diverted(kind) else { return false };
         vout!(
             self,
@@ -409,12 +410,13 @@ impl Vnet {
             CStr(&d.number),
             d.what
         );
+        self.mailbox_takes(fx, &d.number, from);
         true
     }
 
     /// The phone turned [`Vnet::call`] away, before it was through, with `cause`: *user busy* is the subscriber's own
     /// busy (24.082 s2.1), which the divert *if busy* takes.
-    pub(crate) fn turned_away(&self, fx: &mut Effects, cause: u8) {
+    pub(crate) fn turned_away(&mut self, fx: &mut Effects, cause: u8) {
         let ringing = matches!(
             self.call.state,
             CallState::MtPresent | CallState::MtConfirmed | CallState::MtReceived

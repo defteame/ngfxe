@@ -32,6 +32,7 @@ use ngfxe_gsm::sms::{self, ADDR_MAX};
 use ngfxe_gsm::ss::{self, BasicService, Ber, Component, UssdData, code, error, op, tag};
 
 use crate::bss::u32_enum;
+use crate::mailbox::Mailbox;
 use crate::ota::Carry;
 use crate::second::Beside;
 use crate::{CStr, CallState, DED, Effects, Purpose, Vnet, vlog, vout};
@@ -289,6 +290,8 @@ pub struct Services {
     call_back_at: u64,
     /// The second call.
     pub(crate) beside: Beside,
+    /// The voice mailbox.
+    pub(crate) mailbox: Mailbox,
 }
 
 /// A divert that is on, for speech calls.
@@ -322,6 +325,7 @@ impl Default for Services {
             next_id: 0,
             call_back_at: 0,
             beside: Beside::default(),
+            mailbox: Mailbox::default(),
         }
     }
 }
@@ -705,6 +709,7 @@ impl Vnet {
 
     /// The services' timed actions: a dialogue the phone leaves unanswered ends, and the operator's call back.
     pub(crate) fn services_tick(&mut self, fx: &mut Effects) {
+        self.mailbox_tick(fx);
         let now = self.now;
         let Some(s) = self.services.as_deref_mut() else { return };
         let late = s.talk.ded >= 0 && s.talk.stage != Stage::None && now >= s.talk.until;
@@ -1090,5 +1095,6 @@ impl Visit for Services {
         v.field("call_back_at");
         v.u64(&mut self.call_back_at);
         self.beside.visit(v);
+        self.mailbox.visit(v);
     }
 }

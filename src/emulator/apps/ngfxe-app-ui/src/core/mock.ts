@@ -518,6 +518,7 @@ function face(
       camera: true,
       packet_data: true,
       battery_charge: true,
+      services: false,
     },
   };
 }

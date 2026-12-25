@@ -56,6 +56,7 @@ pub mod farend;
 pub mod gprs;
 mod handset;
 mod host;
+pub mod mailbox;
 pub mod mms;
 mod msc;
 mod operator;

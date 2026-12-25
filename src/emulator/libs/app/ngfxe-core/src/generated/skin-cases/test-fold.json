@@ -219,7 +219,7 @@
         }
       ],
       "face": {
-        "abilities": {"battery_charge":true,"camera":true,"content":true,"files":true,"html":true,"java":true,"multimedia":true,"packet_data":true},
+        "abilities": {"battery_charge":true,"camera":true,"content":true,"files":true,"html":true,"java":true,"multimedia":true,"packet_data":true,"services":false},
         "about": "",
         "connectors": [],
         "displays": [

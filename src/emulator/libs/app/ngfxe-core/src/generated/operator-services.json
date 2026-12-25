@@ -3,7 +3,9 @@
   "calls": {
     "answer_ms": 3000,
     "echo": "5550100",
-    "hold": "5550102"
+    "hold": "5550102",
+    "mailbox": "5550103",
+    "menu": "*100#"
   },
   "ptt": {
     "domain": "operator",

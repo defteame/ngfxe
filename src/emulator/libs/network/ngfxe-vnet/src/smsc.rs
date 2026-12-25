@@ -66,7 +66,7 @@ pub(crate) struct Ready {
 
 impl HeldSms {
     /// Holds `r` from `from`.
-    fn ready(from: &[u8], r: &Ready) -> HeldSms {
+    pub(crate) fn ready(from: &[u8], r: &Ready) -> HeldSms {
         let mut s = HeldSms::default();
         ie::strcpy(&mut s.from, from);
         let d = &r.data;

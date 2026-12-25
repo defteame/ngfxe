@@ -176,6 +176,7 @@ impl Vnet {
         } else {
             vout!(self, fx, "NET  call {why}");
         }
+        self.mailbox_done(fx);
         self.call = Call::NONE;
         if let Some(di) = di
             && self.other_call().is_none()
@@ -359,6 +360,7 @@ impl Vnet {
             return;
         }
         vout!(self, fx, "NET  call dropped: the channel carrying it was released");
+        self.mailbox_done(fx);
         self.call = Call::NONE;
         self.calls_lost();
     }

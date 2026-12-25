@@ -6,6 +6,7 @@
 use super::services::{NUMBER, Phone, about, both_round_trip};
 use super::*;
 
+use ngfxe_bts::speech::{Codec, FarForm};
 use ngfxe_gsm::ss::{self, Ber, Component, code, op};
 
 /// PAGING RESPONSE.
@@ -338,4 +339,69 @@ fn barred_calls_are_refused() {
     );
     assert_eq!(l3[6], 0x1C, "with NotifySS");
     p.channel_released();
+}
+
+/// The voice mailbox: a caller diverted to it leaves a message, the phone is told by a short message of the waiting group
+/// (23.038 s4), hears it when it calls, and is told that none is left.
+#[test]
+fn a_diverted_caller_leaves_a_message() {
+    let mut p = Phone::new();
+    let mailbox = [0x81, 0x55, 0x05, 0x01, 0xF3]; // 5550103
+    let to = [&[0x83, 0x01, 0x11, 0x84, 0x05][..], &mailbox].concat();
+    p.sets(op::REGISTER_SS, code::CFU, &to);
+    let lines = p.called_by(b"+15551231");
+    let left = "+15551231 leaves a message in the voice mailbox: 1 new voice message";
+    assert!(lines.iter().any(|l| l.ends_with(left)), "{lines:?}");
+    p.t.n.pump(&mut p.t.fx, 1);
+    assert_eq!((p.t.n.mt_n, p.t.n.page_left), (1, PAGE_TRIES));
+    both_round_trip(&mut p.t);
+    // the coding of an SMS-DELIVER from a number of seven digits
+    let coding = |tpdu: &[u8]| {
+        assert_eq!(tpdu[1..7], [0x07, 0x81, 0x55, 0x05, 0x01, 0xF3]);
+        tpdu[8]
+    };
+    let tpdu = p.t.ms_take_sms(p.rach);
+    assert_eq!(coding(&tpdu), 0xC8, "voicemail, active, not to be stored");
+    p.rach += 51 * 80;
+    p.t.n.pump(&mut p.t.fx, 2);
+    assert_eq!(p.t.n.mt_n, 0, "told once");
+
+    p.t.ms_access(0xE0, p.rach, &CSR_CALL, &mut p.fn_);
+    assert_eq!(p.hear(), [0x05, 0x21]);
+    p.cc(0, 0x05, &[&[0x04, 0x01, 0xA0, 0x5E, 0x05][..], &mailbox].concat());
+    assert_eq!(p.hear(), [0x83, 0x02]);
+    let mut f = p.fn_;
+    p.t.ms_assignment(&mut f);
+    p.fn_ = f;
+    assert_eq!(p.hear()[..2], [0x83, 0x01]);
+    let mut wants = Vec::new();
+    p.t.n.far_wants(FarForm::Frames(Codec::Fr), &mut wants);
+    assert_eq!(wants.len(), 2, "the tones and the caller's tune");
+    p.t.n.now += 60 * 26_000_000;
+    p.t.n.cc_tick(&mut p.t.fx);
+    assert_eq!(p.hear(), [0x83, 0x07]);
+    p.cc(0, 0x0F, &[]);
+    let from = p.t.n.call.active_at;
+    p.t.lines();
+    // one second of tones, six of "Keypad tones", one of quiet
+    p.t.n.now = from + 7 * 26_000_000;
+    p.t.n.pump(&mut p.t.fx, 3);
+    assert_eq!(p.t.n.call.state, CallState::Active);
+    p.t.n.now = from + 8 * 26_000_000;
+    p.t.n.pump(&mut p.t.fx, 4);
+    assert_eq!(p.hear()[..2], [0x83, 0x25], "the mailbox hangs up");
+    p.cc(0, 0x2D, &[]);
+    assert_eq!(p.hear(), [0x83, 0x2A]);
+    let lines = p.t.lines();
+    assert!(
+        lines.iter().any(|l| l.ends_with("1 heard, no new voice messages")),
+        "{lines:?}"
+    );
+    p.t.ms_sms_release(&mut p.fn_);
+
+    p.t.n.pump(&mut p.t.fx, 5);
+    let tpdu = p.t.ms_take_sms(p.fn_ + 51 * 40 + 5);
+    assert_eq!(coding(&tpdu), 0xC0, "voicemail, none waiting");
+    p.t.n.pump(&mut p.t.fx, 6);
+    assert_eq!(p.t.n.mt_n, 0);
 }

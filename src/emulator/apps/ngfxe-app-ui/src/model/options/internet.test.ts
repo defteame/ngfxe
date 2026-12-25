@@ -19,6 +19,7 @@ const phone = (names: string[], packet_data: boolean, multimedia = true): Pick<F
     camera: true,
     packet_data,
     battery_charge: true,
+    services: false,
   },
 });
 

@@ -252,7 +252,7 @@ pub fn factory_variant_of(bytes: &[u8]) -> Option<String> {
 
 /// What the operator network gives the phone on `board_id` beyond its defaults ([`ngfxe_catalogue::network`]); `None`:
 /// nothing.
-fn network_of_board(board_id: &str) -> Option<PhoneNetwork> {
+pub(crate) fn network_of_board(board_id: &str) -> Option<PhoneNetwork> {
     let phone = ngfxe_catalogue::CATALOGUE.product_of(board_id)?;
     network_of(phone.designator)
 }

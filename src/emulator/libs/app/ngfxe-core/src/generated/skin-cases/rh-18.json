@@ -576,7 +576,7 @@
         }
       ],
       "face": {
-        "abilities": {"battery_charge":true,"camera":false,"content":false,"files":false,"html":false,"java":false,"multimedia":false,"packet_data":false},
+        "abilities": {"battery_charge":true,"camera":false,"content":false,"files":false,"html":false,"java":false,"multimedia":false,"packet_data":false,"services":false},
         "about": "The phone\n  board       rh18-0881 -- Nokia 1100 (RH-18), HWID 0881-0882\n  silicon     upp2m-v1.0 -- UPP2M v1.0 (F751627, C035; 4377005)\n  companion   uemk-4.4 -- UEMK 4.4 (4370825)\n  firmware    (no identity block)\n  image       synthetic\n",
         "buzzer": true,
         "connectors": [

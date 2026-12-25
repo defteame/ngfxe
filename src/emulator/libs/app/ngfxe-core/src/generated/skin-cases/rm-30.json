@@ -1658,7 +1658,7 @@
         }
       ],
       "face": {
-        "abilities": {"battery_charge":true,"camera":true,"content":true,"files":true,"html":true,"java":true,"multimedia":true,"packet_data":true},
+        "abilities": {"battery_charge":true,"camera":true,"content":true,"files":true,"html":true,"java":true,"multimedia":true,"packet_data":true,"services":false},
         "about": "The phone\n  board       rm30-r1 -- Nokia 6020 (RM-30)\n  silicon     upp8m-v4.3-pbga173 -- UPP8M v4.3 (UPP8430E, PBGA173)\n  companion   uemek-2.0 -- UEMEK v2.0 (4376371)\n  firmware    (no identity block)\n  image       synthetic\n",
         "connectors": [
           {

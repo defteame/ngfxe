@@ -1674,7 +1674,7 @@
         }
       ],
       "face": {
-        "abilities": {"battery_charge":true,"camera":true,"content":true,"files":true,"html":true,"java":true,"multimedia":true,"packet_data":true},
+        "abilities": {"battery_charge":true,"camera":true,"content":true,"files":true,"html":true,"java":true,"multimedia":true,"packet_data":true,"services":false},
         "about": "The phone\n  board       npl5-r1 -- Nokia 5140 (NPL-5), the boards before HWID 1705\n  silicon     upp8m-v3.5-pbga173 -- UPP8M v3.5 LF (F751542I, C035, PBGA173; 4371105)\n  companion   uemek-2.0 -- UEMEK v2.0 (4376371)\n  firmware    (no identity block)\n  image       synthetic\n",
         "connectors": [
           {

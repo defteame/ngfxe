@@ -7,6 +7,7 @@
 //! |---|---|
 //! | its digits end [`ECHO_NUMBER`] | **the echo test**: [`ECHO_CUE`] (two rising tones, one second), then the phone's own speech back [`ECHO_DELAY`] traffic blocks (160 ms) later, as [`ngfxe_bts::speech::Speech::Echo`] returns it |
 //! | its digits end [`HOLD_NUMBER`] | **music on hold**: "Scheming Weasel (faster version)", over and over |
+//! | the phone's call to [`MAILBOX_NUMBER`](crate::mailbox::MAILBOX_NUMBER), with the subscriber's services | **the voice mailbox** (`mailbox.rs`), with the frames alone: silence in HLE mode |
 //! | an emergency call, or a number with no digit | silence |
 //! | any other: its last digit 4 or 9, 5 or 0, 6 or 1, 7 or 2, 8 or 3 | a contact's tune, then [`TUNE_PAUSE_FRAMES`] of quiet, over and over: the project's test patterns "Arpeggio" (9 s), "Glide" (10.5 s), "Keypad tones" (6 s) and "Counting pips" (6.5 s), and "Monkeys Spinning Monkeys" (40 s of it) |
 //!
@@ -136,8 +137,12 @@ impl Vnet {
     /// (`--net speech=number`, the default); `None` otherwise, and while the phone has the call on hold.
     #[must_use]
     pub fn far_plan(&self) -> Option<Plan> {
-        (self.far.speech == Speech::Number && self.call.state == CallState::Active && !self.call_held())
-            .then(|| plan(&self.call.peer))
+        (self.far.speech == Speech::Number && self.call.state == CallState::Active && !self.call_held()).then(|| {
+            match self.mailbox_on(&self.call) {
+                Some(_) => Plan::Silent, // its messages, by `Vnet::far_frame`
+                None => plan(&self.call.peer),
+            }
+        })
     }
 
     /// The far end's plan for asking its sounds ahead: the number's from the page or the phone's SETUP on, while the
@@ -160,7 +165,7 @@ impl Vnet {
 
     /// The far end's frame index: frames since the call became active, at the network's clock.
     #[must_use]
-    fn far_index(&self) -> u64 {
+    pub(crate) fn far_index(&self) -> u64 {
         let ticks = self.now.saturating_sub(self.call.active_at);
         u64::try_from(u128::from(ticks) * u128::from(FRAMES_PER_S) / u128::from(self.machine_hz.max(1)))
             .unwrap_or(u64::MAX)
@@ -170,17 +175,20 @@ impl Vnet {
     /// host has not given, then those the streaming server's clip lacks once the phone has asked the server anything
     /// (its frames in the mode the PDCH's scheme carries, whatever `form`: `crate::stream`).
     pub fn far_wants(&self, form: FarForm, out: &mut Vec<[u8; 32]>) {
-        for call in core::iter::once(&self.call).chain(self.other_call()) {
-            let item = match self.far_plan_ahead(call) {
-                Some(Plan::Item { item, .. }) => Some(item),
-                Some(Plan::Echo) => Some(ECHO_CUE),
-                _ => None,
-            };
-            if let Some(sha) = item.and_then(|i| sha_of(i, form))
+        let mut want = |item: &Item| {
+            if let Some(sha) = sha_of(item, form)
                 && self.far.content(&sha).is_none()
                 && !out.contains(&sha)
             {
                 out.push(sha);
+            }
+        };
+        for call in core::iter::once(&self.call).chain(self.other_call()) {
+            match (self.far_plan_ahead(call), self.mailbox_on(call)) {
+                (Some(_), Some(mailbox)) => mailbox.sounds().for_each(&mut want),
+                (Some(Plan::Item { item, .. }), None) => want(item),
+                (Some(Plan::Echo), None) => want(ECHO_CUE),
+                _ => {}
             }
         }
         if let Some(st) = self.user_plane.ip.stream()
@@ -224,6 +232,9 @@ impl Vnet {
 
     /// Prints, as the call becomes active, what the far end plays (nothing for a silent one).
     pub(crate) fn far_say(&self, fx: &mut Effects) {
+        if let Some(mailbox) = self.mailbox_on(&self.call) {
+            return vout!(self, fx, "NET  the far end: the voice mailbox, {}", mailbox.words());
+        }
         match self.far_plan() {
             Some(Plan::Echo) => vout!(
                 self,
@@ -251,7 +262,12 @@ impl Vnet {
             return FarFrame::Idle;
         };
         let k = self.far_index();
+        let mailbox = self.mailbox_on(&self.call).map(|m| m.plays(k));
         let (item, at) = match plan {
+            _ if let Some(now) = mailbox => match now {
+                Some(now) => now,
+                None => return FarFrame::Idle,
+            },
             Plan::Silent => return FarFrame::Idle,
             Plan::Echo if k >= u64::from(ECHO_CUE_FRAMES) => return FarFrame::Echo,
             Plan::Echo => (ECHO_CUE, k),

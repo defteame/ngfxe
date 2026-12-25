@@ -314,6 +314,9 @@ pub struct FaceAbilities {
     /// Its battery can start at a given charge and drain (Configuration's *Charged to*). Otherwise its battery stays
     /// full.
     pub battery_charge: bool,
+    /// The operator network answers its services: call divert, call waiting, call barring, the voice mailbox and service
+    /// codes.
+    pub services: bool,
 }
 
 impl Default for FaceAbilities {
@@ -327,6 +330,7 @@ impl Default for FaceAbilities {
             camera: true,
             packet_data: true,
             battery_charge: true,
+            services: false,
         }
     }
 }
