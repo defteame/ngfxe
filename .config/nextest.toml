@@ -30,9 +30,10 @@ slow-timeout = { period = "60s", terminate-after = 14 }
 filter = "package(ngfxe-emu-machine) & binary(event_order) & (test(=second_agent::the_variants_agree_with_the_dsp_only_batch) | test(=second_agent::the_variants_agree_with_a_running_second_agent) | test(=second_agent::version_3_carries_the_node_table_and_the_identity_list))"
 slow-timeout = { period = "60s", terminate-after = 7 }
 
-# the app's work between slices against a bare session's run, both run whole: cut at 122 s loaded
+# the app's work between slices against a bare session's run, both run whole, and a sound after lost time: up to 123 s
+# loaded
 [[profile.default.overrides]]
-filter = "package(ngfxe-app-driver) & binary(app_work) & test(=the_app_s_work_between_slices_leaves_the_machine_as_a_bare_session_runs_it)"
+filter = "package(ngfxe-app-driver) & binary(app_work) & (test(=the_app_s_work_between_slices_leaves_the_machine_as_a_bare_session_runs_it) | test(=time_lost_before_a_sound_is_not_made_up_under_it))"
 slow-timeout = { period = "60s", terminate-after = 7 }
 
 # the DSP's coprocessor bundles translated through the wire, in lockstep with the interpreter: cut at 420 s loaded
@@ -46,15 +47,31 @@ slow-timeout = { period = "60s", terminate-after = 21 }
 filter = "package(ngfxe-tests) & (binary(xlat_synth) | binary(xlat_synth_facts))"
 slow-timeout = { period = "60s", terminate-after = 8 }
 
-# the 7610's MCU ahead of the DSP, beside the run by steps, by binary: up to 98 s loaded, cut at 121 s
+# the 7610's MCU ahead of the DSP, its writes that ring nothing and its DSP on a core of its own, beside the run by
+# steps, by binary: up to 229 s loaded, six cut at 120 s
 [[profile.default.overrides]]
-filter = "package(ngfxe-node-wd2) & binary(mcu_lead)"
+filter = "package(ngfxe-node-wd2) & (binary(mcu_lead) | binary(quiet_writes) | binary(two_cores))"
 slow-timeout = { period = "60s", terminate-after = 7 }
 
-# the 6230's first runs, always set back, beside its other DSP: 104 s alone, cut at 120 s loaded
+# the 7610's CTSI beside a tick at every input edge, by steps: 117 s, up to 188 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-wd2) & binary(quiet_ports) & test(=the_clock_s_idle_edges_bring_no_device_phase)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
+# the 6230's first runs, always set back, beside its other DSP: 104 s alone, up to 282 s loaded
 [[profile.default.overrides]]
 filter = "package(ngfxe-node-tiku) & binary(dsp_runs) & test(=first_runs_always_set_back_keep_their_clock_beside_the_a_dsp_s)"
+slow-timeout = { period = "60s", terminate-after = 15 }
+
+# the 6230's other runs of both DSPs, by binary: up to 116 s loaded, two cut at 120 s
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-tiku) & binary(dsp_runs)"
 slow-timeout = { period = "60s", terminate-after = 7 }
+
+# a flash image replaced and deleted under phones that keep snapshots of it: 98 s, up to 283 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-tests) & binary(desktop_core) & test(=a_first_sessions_snapshot_outlives_its_flash_image)"
+slow-timeout = { period = "60s", terminate-after = 15 }
 
 # the section shapes against the recorded ones: cut at 121 s loaded
 [[profile.default.overrides]]
@@ -66,14 +83,14 @@ slow-timeout = { period = "60s", terminate-after = 7 }
 filter = "package(xtask) & binary(xtask) & test(=parity::gui_path::tests::a_web_change_runs_the_suites_and_an_xtask_change_does_not)"
 slow-timeout = { period = "60s", terminate-after = 5 }
 
-# the A-DSP on a core of its own, whole runs in the dev profile: set back at every place, up to 387 s loaded
+# the A-DSP on a core of its own, whole runs in the dev profile: set back at every place, up to 744 s loaded
 [[profile.default.overrides]]
 filter = "package(ngfxe-node-tiku) & binary(two_cores) & test(=words_that_move_under_the_a_dsp_set_it_back::set_back_at_every_place)"
-slow-timeout = { period = "60s", terminate-after = 20 }
+slow-timeout = { period = "60s", terminate-after = 38 }
 
-# the same: the switch moved on the way, up to 181 s, and the other long ways of the words that move, up to 137 s loaded
+# the same: the switch moved on the way, up to 181 s, and the other long ways of the words that move, up to 171 s loaded
 [[profile.default.overrides]]
-filter = "package(ngfxe-node-tiku) & binary(two_cores) & (test(=the_switch_can_move_at_any_step) | test(=words_that_move_under_the_a_dsp_set_it_back::as_built) | test(=words_that_move_under_the_a_dsp_set_it_back::home_again_and_again))"
+filter = "package(ngfxe-node-tiku) & binary(two_cores) & (test(=the_switch_can_move_at_any_step) | test(=words_that_move_under_the_a_dsp_set_it_back::as_built) | test(=words_that_move_under_the_a_dsp_set_it_back::home_again_and_again) | test(=words_that_move_under_the_a_dsp_set_it_back::with_a_translator_begun_anew))"
 slow-timeout = { period = "60s", terminate-after = 10 }
 
 # the same: 800,001 steps each, up to 99 s, and the hold set back at every place, 89 s loaded
