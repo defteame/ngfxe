@@ -391,6 +391,11 @@ impl Batch {
                 b.left.push_back(item(r, path));
             }
         }
+        // the listing has the memory card's files alone
+        let unread = reader.error().map(|why| why.trim_end_matches('.'));
+        readme
+            .absent
+            .extend(unread.map(|why| format!("The phone's own files: {why}.")));
         if groups.contains(&FileGroup::Messages) {
             for m in reader.messages() {
                 b.message(m, MULTIMEDIA, &mut taken);

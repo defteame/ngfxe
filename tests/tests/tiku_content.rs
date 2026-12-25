@@ -380,7 +380,7 @@ fn a_file_on_the_card_is_deleted_over_the_cable_by_its_path() {
     let card = card_with_the_files();
     // the file as the listing names it: the reader of the card's file, as both apps read it
     let mut reader = Reader::new("k");
-    reader.card(Some(&card.to_file()), 0);
+    reader.card_alone(&card.to_file());
     let view = reader.view();
     let held: FileHeld = view
         .files
@@ -438,7 +438,7 @@ fn a_large_file_on_the_card_is_deleted_over_the_cable_and_the_phone_stays_on() {
     let test = "tiku_content (a large file deleted from the card)";
     let card = card_with_large_music();
     let mut reader = Reader::new("k");
-    reader.card(Some(&card.to_file()), 0);
+    reader.card_alone(&card.to_file());
     let held: FileHeld = reader
         .view()
         .files

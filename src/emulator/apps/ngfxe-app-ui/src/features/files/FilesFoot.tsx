@@ -87,7 +87,8 @@ export function FilesFoot({ f }: { f: Files }) {
   return (
     <div className="flex items-center gap-3">
       <p className="min-w-0 flex-1 text-note text-muted-foreground tabular-nums">
-        {countAt(f.place, files)} · {filesSize(bytes)}
+        {/* where the phone's own files are missing, a long list would pass for all of them */}
+        {`${countAt(f.place, files)}${f.unread ? " on the card" : ""} · ${filesSize(bytes)}`}
       </p>
       <Button
         size="sm"

@@ -16,8 +16,9 @@
 //! A phone that does not run is at rest: a file that is not whole there was cut short, and is taken as it is.
 //!
 //! A memory card in the phone's slot is one more place ([`Reader::card`]): its files are listed under [`places::CARD`] beside the
-//! flash's, or alone. The phone writes a file on it over seconds too, so the same rule holds: a file is taken once the card has
-//! not changed for [`QUIET_US`], or its own bytes have not.
+//! flash's, once that is read; where the flash can't be read they are the whole listing, with why the phone's own are not in
+//! it. A card's file by itself has only its own ([`Reader::card_alone`]). The phone writes a file on it over seconds too, so the
+//! same rule holds: a file is taken once the card has not changed for [`QUIET_US`], or its own bytes have not.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -31,7 +32,7 @@ use ngfxe_media::names::display_name;
 use ngfxe_media::personal::When;
 
 use ngfxe_card::Image;
-use ngfxe_fw_media::{Card, Entry, Folder, Mark, Media, PhoneTime, PrebuiltSet, Store};
+use ngfxe_fw_media::{Card, Entry, Folder, Mark, Media, PhoneTime, PrebuiltSet, Refusal, Store};
 
 use crate::apps::{self, App};
 use crate::messages::{self, Message};
@@ -139,6 +140,10 @@ pub struct Held<'r> {
     /// It no longer changes: it can be taken.
     pub settled: bool,
 }
+
+/// Why a phone's files are not listed where nothing in its memory says where they are: it is damaged, or keeps them in a way
+/// that is not read.
+const UNREAD: &str = "This phone's memory can't be read";
 
 /// The time as a page reads it (`2004-12-07T18:03:00`); none where the phone's clock was never set or is no date.
 #[must_use]
@@ -368,27 +373,61 @@ impl Reader {
         self.news = true;
     }
 
-    /// The flash could not be had, and why.
+    /// The flash could not be had or read, and why. The card stays: its files are listed, with why the phone's own are not.
     pub fn failed(&mut self, why: &str) {
+        let (card, before) = (self.card.take(), self.known());
         self.dropped(FilesState::Failed);
+        self.memory = None;
         self.error = Some(why.to_owned());
+        self.card = card;
+        self.list_card_alone(&before);
     }
 
-    /// The memory card in the phone's slot as its file, or none: the files on it join the listing. `changed_us`: the phone's own
-    /// time, microseconds, where it runs and the card just changed. A card whose files can't be read (not formatted yet, or not
-    /// as a phone reads it) lists none.
+    /// The card's files as the whole listing, where the phone's own can't be read ([`Reader::error`]); without a card there
+    /// is none.
+    fn list_card_alone(&mut self, before: &BTreeMap<String, (u16, usize, u64)>) {
+        self.state = if self.card.is_some() {
+            FilesState::Ready
+        } else {
+            FilesState::Failed
+        };
+        self.rows.clear();
+        self.list_card(before);
+        self.settle();
+    }
+
+    /// The memory card in the phone's slot as its file, or none: the files on it join the listing, once the phone's own
+    /// memory is read. A card that comes before it is held until then: its files alone would pass for all the phone has. Where
+    /// that memory can't be read they are listed, with why it is not.
+    /// `changed_us`: the phone's own time, microseconds, where it runs and the card just changed. A card whose files can't be
+    /// read (not formatted yet, or not as a phone reads it) lists none.
     pub fn card(&mut self, file: Option<&[u8]>, changed_us: u64) {
         let read = file.and_then(|f| Card::open(&Image::open(f).ok()?).ok());
         self.card = read.map(|c| (c, changed_us));
         self.guest_us = self.guest_us.max(changed_us);
         let before = self.known();
-        self.rows.retain(|r| r.place != Place::Card);
-        self.list_card(&before);
-        if self.die.is_empty() && file.is_some() {
-            self.state = FilesState::Ready;
+        if self.error.is_some() {
+            self.list_card_alone(&before);
+        } else if self.state == FilesState::Ready {
+            self.rows.retain(|r| r.place != Place::Card);
+            self.list_card(&before);
+            self.settle();
+        } else {
+            return;
         }
-        self.settle();
         self.news = true;
+    }
+
+    /// A memory card's file with no phone's memory to follow: its files are the whole listing.
+    pub fn card_alone(&mut self, file: &[u8]) {
+        self.state = FilesState::Ready;
+        self.card(Some(file), 0);
+    }
+
+    /// The card whose files are in the listing.
+    fn card_listed(&self) -> Option<&Card> {
+        let (card, _) = self.card.as_ref()?;
+        (self.state == FilesState::Ready).then_some(card)
     }
 
     /// Each file listed, by id: its checksum, its length, and since when it is as it is.
@@ -403,7 +442,7 @@ impl Reader {
 
     /// The card's files put at the listing's end.
     fn list_card(&mut self, before: &BTreeMap<String, (u16, usize, u64)>) {
-        let Some((card, _)) = &self.card else { return };
+        let Some((card, changed_us)) = &self.card else { return };
         let mut held = 0_usize;
         for e in card.entries() {
             let data = card.read(e.id).unwrap_or_default();
@@ -416,7 +455,7 @@ impl Reader {
             let id = format!("{:x}-{:08x}", e.id.0, ngfxe_digest::crc32(e.path().as_bytes()));
             let since = match before.get(&id) {
                 Some((crc, len, since)) if *crc == e.crc16 && *len == data.len() => *since,
-                _ => self.guest_us,
+                _ => *changed_us,
             };
             self.rows.push(Row {
                 group: group_of(e.kind.kind),
@@ -494,7 +533,10 @@ impl Reader {
         if let Err(e) = read {
             // a running phone's store may be between two states (its pages being moved): the last listing stands
             if !(self.running && !(self.rows.is_empty() && self.messages.is_empty())) {
-                self.failed(&e.to_string());
+                self.failed(&match e {
+                    Refusal::NoStores(_) => UNREAD.to_owned(),
+                    e => e.to_string(),
+                });
             }
         }
         // kept whatever was read: a later change may mend it
@@ -688,10 +730,10 @@ impl Reader {
                 .folders
                 .iter()
                 .cloned()
-                .chain(self.card.iter().flat_map(|(c, _)| card_folders(c)))
+                .chain(self.card_listed().into_iter().flat_map(card_folders))
                 .collect(),
             memory: self.memory,
-            card: self.card.as_ref().map(|(c, _)| {
+            card: self.card_listed().map(|c| {
                 let (used, size) = c.space();
                 Space { used, size }
             }),

@@ -34,10 +34,12 @@ type FileMark = PhoneFile["marks"][number];
  *  - `applist`: the phone keeps a list of its apps, so none can be deleted over its cable;
  *  - `writing`: the phone is writing its newest photo, and goes on; `arrives`: a photo comes a moment after the listing;
  *  - `card`: a memory card is in the slot, with a song and a clip on it, and the phone's memory says how full it is;
+ *  - `unread`: the same card is in, and the phone's own memory can't be read;
  *  - `off`: no phone's files can be read. */
 export const FILES_STATES = [
   "none",
   "card",
+  "unread",
   "empty",
   "own",
   "unknown",
@@ -493,9 +495,10 @@ export const mbDown = (bytes: number) => `${(Math.floor(bytes / 100_000) / 10).t
 
 export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   const open = new Map<string, PhoneFile[]>();
+  const cardIn = o.state === "card" || o.state === "unread";
   /** The card in the slot: its size in megabytes (null: none). */
   let cardMb: number | null =
-    o.card === undefined ? (o.state === "card" ? 32 : null) : o.card === "none" ? null : o.card === "full" ? 128 : 32;
+    o.card === undefined ? (cardIn ? 32 : null) : o.card === "none" ? null : o.card === "full" ? 128 : 32;
   /** The memory card's files. */
   const card: PhoneFile[] = [];
   let cardMade = 0;
@@ -512,7 +515,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   };
   fill(
     o.card === undefined
-      ? o.state === "card"
+      ? cardIn
         ? "songs"
         : "none"
       : o.card === "songs" || o.card === "out"
@@ -550,6 +553,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   const filesOf = (): PhoneFile[] => {
     const all = FILES.map((f, i) => listed(f, i)).filter((f) => !deleted.has(f.id));
     if (o.state === "empty" || o.state === "none") return [];
+    if (o.state === "unread") return [...card];
     if (o.state === "own") return all.filter((f) => f.marks.includes("prebuilt"));
     if (o.state === "unknown") return all.map((f) => ({ ...f, marks: f.marks.filter((m) => m !== "prebuilt") }));
     if (o.state === "card" || cardMb !== null) return [...all, ...card];
@@ -583,7 +587,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       prebuilt: o.state !== "unknown",
       files,
       ...(files.some((f) => f.group === "apps") ? { apps: appsOf(files, o.state !== "applist") } : {}),
-      folders: (o.state === "none"
+      folders: (o.state === "none" || o.state === "unread"
         ? []
         : [...new Set(FILES.filter((f) => f.folder[0] === "Gallery").map((f) => f.folder.join("/"))), "Gallery/Music"]
       )
@@ -592,12 +596,15 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
         .map((folder) => ({ folder, held: { path: folder, words: folder.join(" › ") } }))
         .concat(cardFolders()),
       ...(cardMb !== null ? { card: cardSpace() } : {}),
-      ...(o.state === "card" || o.card !== undefined ? { memory: { used: 1_200_000, size: 3_500_000 } } : {}),
-      ...(state !== "ready" || o.state === "none" || o.state === "empty" || o.state === "own"
+      ...(o.state === "card" || (o.card !== undefined && o.state !== "unread")
+        ? { memory: { used: 1_200_000, size: 3_500_000 } }
+        : {}),
+      ...(state !== "ready" || o.state === "none" || o.state === "empty" || o.state === "own" || o.state === "unread"
         ? {}
         : { messages: [...MULTIMEDIA] }),
       ...(p === null || source === "image" ? {} : { at: running ? Date.now() : p.kept }),
       ...(state === "failed" ? { error: "Its file system could not be found in its memory" } : {}),
+      ...(state === "ready" && o.state === "unread" ? { error: "This phone's memory can't be read" } : {}),
     });
   };
   const read = (key: string) => {

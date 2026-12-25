@@ -352,7 +352,8 @@ pub struct FilesView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub card: Option<Space>,
-    /// Why it could not be read, with [`FilesState::Failed`].
+    /// Why it could not be read, with [`FilesState::Failed`]; with [`FilesState::Ready`], why the phone's own memory is not in
+    /// the listing, which has the memory card's files alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub error: Option<String>,

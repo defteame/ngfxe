@@ -285,15 +285,17 @@ fn open(s: &Source) -> Result<Phone, String> {
         followed: true,
         ..Head::default()
     };
-    if !h.flash.is_empty() {
+    let alone = h.flash.is_empty();
+    if !alone {
         reader.flash(head, h.flash);
     }
     match (reader.error().map(str::to_owned), &h.card) {
+        (None, Some(c)) if alone => reader.card_alone(c),
         (None, Some(c)) => reader.card(Some(c), 0),
         // a phone whose own files are not read yet: its card's are
         (Some(_), Some(c)) => {
             reader = Reader::new("");
-            reader.card(Some(c), 0);
+            reader.card_alone(c);
         }
         (Some(e), None) => return Err(format!("{}: {e}", s.source.display())),
         (None, None) => {}

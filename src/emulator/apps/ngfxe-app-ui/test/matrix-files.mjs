@@ -237,6 +237,7 @@ export function filesScreens({ start, section }) {
         [{ phonefiles: "reading" }, "files-reading", null],
         [{ phonefiles: "snapshot" }, "files-after-snapshot", null],
         [{ phonefiles: "failed" }, "files-failed", null],
+        [{ phonefiles: "unread" }, "files-card-only", null],
         [{ phonefiles: "empty" }, "files-empty", "photos"],
         [{ phonefiles: "none" }, "files-none", null],
         [{ phonefiles: "unknown" }, "files-unknown", "pictures"],
@@ -525,6 +526,11 @@ export function filesScreens({ start, section }) {
         await menu({}, "Phone content…", "Demo phone");
         await d.wait(READ, 10000);
         await d.shot("files-home-image");
+      });
+      await d.state("files-home-card-only", async () => {
+        await menu({ phonefiles: "unread" }, "Phone content…");
+        await kind(d, "all");
+        await d.shot("files-home-card-only");
       });
       await d.state("export-instance", async () => {
         await menu({}, "Export phone instance…");

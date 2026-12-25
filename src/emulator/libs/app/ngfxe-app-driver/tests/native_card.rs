@@ -145,7 +145,7 @@ impl App {
 /// The paths of a card file's files from the card's top, as Phone content lists them.
 fn paths_of(card: &[u8]) -> Vec<String> {
     let mut reader = Reader::new("card");
-    reader.card(Some(card), 0);
+    reader.card_alone(card);
     let mut out: Vec<String> = reader
         .view()
         .files
@@ -230,7 +230,7 @@ fn files_go_on_the_card_and_come_off_it_with_the_phone_off() {
     );
     // the old song deleted, named as Phone content names it
     let mut reader = Reader::new(key);
-    reader.card(Some(&std::fs::read(&file).unwrap()), 0);
+    reader.card_alone(&std::fs::read(&file).unwrap());
     let held = reader
         .view()
         .files
@@ -332,7 +332,7 @@ fn an_export_holds_the_card_and_brings_it_back_in_either_app() {
     );
     assert!(folder.join("snapshots").join("snap-1.snap").is_file());
     let mut reader = Reader::new("phone:desk");
-    reader.card(std::fs::read(folder.join("media").join("upp.mmc")).ok().as_deref(), 0);
+    reader.card_alone(&std::fs::read(folder.join("media").join("upp.mmc")).unwrap());
     let v = reader.view();
     let listed: Vec<(Vec<String>, Option<String>)> = v
         .files

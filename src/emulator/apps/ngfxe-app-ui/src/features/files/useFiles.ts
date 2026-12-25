@@ -37,6 +37,7 @@ import {
   placeLeft,
   stillThere,
 } from "../../model/files/listing";
+import { CARD_FOLDER } from "../../model/files/memoryCard";
 import { DEFAULT_SORT, shownOf, sortedBy, type Sort, type SortBy } from "../../model/files/order";
 import {
   callMatches,
@@ -86,6 +87,9 @@ export interface Files {
   groups: readonly GroupRow[];
   /** Its files can be shown and saved now. */
   ready: boolean;
+  /** Its own files are missing from the place shown, as its memory can't be read (why is the view's `error`): the listing is
+   *  its memory card's alone. Not in the card's own folders, which are whole. */
+  unread: boolean;
   busy: FilesBusy | null;
   /** A phone's memory card is being changed (its phone off for it): nothing else is added or deleted meanwhile. */
   cardBusy: boolean;
@@ -300,6 +304,7 @@ export function useFiles(phone: string): Files {
     files,
     groups,
     ready,
+    unread: ready && view.error !== undefined && !(place.at === "folder" && place.path[0] === CARD_FOLDER),
     busy: state?.busy ?? null,
     cardBusy,
     saved: state?.saved ?? NOTHING,

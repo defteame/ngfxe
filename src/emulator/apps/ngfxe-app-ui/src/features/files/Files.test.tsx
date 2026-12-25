@@ -881,6 +881,48 @@ describe("The memory card", () => {
     ).toBeInTheDocument();
   });
 
+  it("is listed beside why the phone's own memory can't be read, and an export says that it has the card's files alone", async () => {
+    const { h, user } = await fromHome("Phone content…", { phoneFiles: "unread" });
+    const again = vi.spyOn(h.core, "refreshFiles");
+    const why = "This phone's memory can't be read.";
+    expect(await screen.findByText(why)).toBeInTheDocument();
+    // a press shows, however soon the answer comes, and the button can be pressed again after it
+    const retry = screen.getByRole("button", { name: "Try again" });
+    await user.click(retry);
+    expect(again).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("Reading…")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(retry).not.toHaveAttribute("aria-busy");
+    });
+    // nobody knows that there are none
+    expect(screen.queryByText("None")).toBeNull();
+    await open(user, /^Pictures/);
+    expect(await screen.findByText(why)).toBeInTheDocument();
+    expect(screen.queryByText("No pictures yet.")).toBeNull();
+    await back(user);
+    await open(user, /^All files/);
+    const card = await screen.findByRole("button", { name: /^Memory card/ });
+    expect(card.textContent).toContain("2 files");
+    expect(screen.queryByRole("button", { name: /^Gallery/ })).toBeNull();
+    // under the card, so that it is in sight beside a running phone on a small screen
+    expect(card.compareDocumentPosition(screen.getByText(why))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // however long the list, its foot says whose files they are
+    expect(screen.getByText(/^2 files on the card · /)).toBeInTheDocument();
+    // the card's own folders are whole
+    await user.click(card);
+    expect(await screen.findByRole("button", { name: /^Music files/ })).toBeInTheDocument();
+    expect(screen.getByText(/^2 files · /)).toBeInTheDocument();
+    expect(screen.queryByText(why)).toBeNull();
+    act(() => {
+      h.store.getState().showExport("phone:everyday");
+    });
+    const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
+    expect((await dialog.findByRole("alert")).textContent).toBe(
+      `Of the phone's files, only those on its memory card can be exported. ${why}`,
+    );
+  });
+
   it("says so in a kind's row of a file on it", async () => {
     const { user } = await stopped();
     await open(user, /^Photos and videos/);

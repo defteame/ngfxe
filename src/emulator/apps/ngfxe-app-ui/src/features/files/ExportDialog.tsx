@@ -218,6 +218,11 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
           </p>
         ) : (
           <>
+            {view.error === undefined ? null : (
+              <p className="text-body text-destructive" role="alert" data-export-card-only="">
+                Of the phone&apos;s files, only those on its memory card can be exported. {sentence(view.error)}
+              </p>
+            )}
             {tried && unread !== null ? (
               <p className="text-body text-destructive" role="alert" data-export-unread="">
                 {listTitle(unread.list)} could not be read. {unread.why ?? ""} Try again, or untick what can't be read.

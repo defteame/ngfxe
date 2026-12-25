@@ -3,7 +3,8 @@
 // stopped one (`./FilesDialog.tsx`), each with its bar (`./FilesFoot.tsx`) where its own foot is. It opens on the kinds
 // of things the phone holds: its files', and its contacts, messages, calendar and calls.
 
-import { useRef, useState } from "react";
+import { RefreshCwIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Empty } from "@ngfxe/ui-kit/components/empty";
@@ -12,7 +13,7 @@ import { Callout, Spinner } from "@ngfxe/ui-kit/components/form";
 import { listOf } from "../../model/files/listing";
 import { memoryFree } from "../../model/files/memoryCard";
 import { partsOf, talkAt } from "../../model/files/personal";
-import { ADD_CARD, ADD_RUNNING } from "../../model/files/words";
+import { ADD_CARD, ADD_RUNNING, listingWords } from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
 import { useApp, useAppStore } from "../../store/context";
 import { CardAddAsk } from "./CardAddAsk";
@@ -26,21 +27,42 @@ import { TalkView } from "./TalkView";
 import { useOwnScroll } from "./useOwnScroll";
 import type { Files } from "./useFiles";
 
-/** The listing could not be read: why, and the way to try again. */
+/** How long a press on *Try again* shows at least, ms: a read that fails at once would show nothing of it. */
+const TRYING_MS = 600;
+
+/** The listing, or the phone's own memory beside its card's files, could not be read: why, and the way to try again. */
 function Failed({ f }: { f: Files }) {
   const store = useAppStore();
+  // the listing it was pressed at: being read again until another comes
+  const [asked, setAsked] = useState<{ view: Files["view"]; held: boolean } | null>(null);
+  useEffect(() => {
+    if (asked?.held !== true) return;
+    const t = setTimeout(() => {
+      setAsked({ view: asked.view, held: false });
+    }, TRYING_MS);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [asked]);
+  const trying = asked !== null && (asked.held || asked.view === f.view);
   return (
     <Empty variant="row" role="alert" data-files-failed="">
       <span className="min-w-0 flex-1 wrap-break-word">{sentence(f.view?.error ?? "Nothing more is known")}</span>
       <Button
         variant="outline"
         size="sm"
+        loading={trying}
         onClick={() => {
+          setAsked({ view: f.view, held: true });
           store.getState().refreshFiles(f.phone);
         }}
       >
+        <RefreshCwIcon aria-hidden="true" />
         Try again
       </Button>
+      <span className="sr-only" role="status">
+        {trying ? listingWords(null) : ""}
+      </span>
     </Empty>
   );
 }
@@ -72,6 +94,7 @@ export function FilesBrowser({ f }: { f: Files }) {
           {doing}
         </Callout>
       )}
+      {f.unread && place.at === "kinds" ? <Failed f={f} /> : null}
       {talk !== null ? (
         <TalkView key={talk.id} f={f} talk={talk} onOpen={setShown} />
       ) : list !== null ? (
@@ -91,12 +114,14 @@ export function FilesBrowser({ f }: { f: Files }) {
           }}
         />
       )}
+      {/* under a list, where the phone's own files would follow: a card's stay in sight on a small screen */}
+      {f.unread && place.at !== "kinds" && (list === null || f.lists === null) ? <Failed f={f} /> : null}
       {place.at === "folder" && place.path.length === 0 && f.view?.memory !== undefined ? (
         <p className="text-note text-muted-foreground tabular-nums" data-memory-free="">
           Phone memory: {memoryFree(f.view.memory)}
         </p>
       ) : null}
-      {!f.running && place.at === "folder" && place.path.length === 0 ? (
+      {!f.running && !f.unread && place.at === "folder" && place.path.length === 0 ? (
         <p className="text-note text-muted-foreground">{f.view?.card === undefined ? ADD_RUNNING : ADD_CARD}</p>
       ) : null}
       <DeleteAsk

@@ -747,7 +747,7 @@ fn a_memory_card_is_one_more_place() {
     };
     // alone: what `ngfxe files` lists of a card's file
     let mut r = Reader::new("k");
-    r.card(Some(&with(&["Images/a.gif"])), 0);
+    r.card_alone(&with(&["Images/a.gif"]));
     let view = r.view();
     assert_eq!(view.state, FilesState::Ready);
     assert_eq!(view.files.len(), 1);
@@ -812,4 +812,129 @@ fn a_memory_card_is_one_more_place() {
     assert!(settled(&r).is_empty());
     r.card(None, 0);
     assert_eq!(r.rows().len(), beside);
+}
+
+/// A phone's card is read before its own memory: nothing is listed, and the listing is not ready, until the memory is read
+/// too, whether the files are opened, or read again after a snapshot or a restart.
+#[test]
+fn a_card_waits_for_the_phone_s_own_memory() {
+    use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
+    use ngfxe_app_files::places::Place;
+
+    let now = ngfxe_app_files::PhoneTime::new(2004, [6, 1, 12, 0, 0]).unwrap();
+    let picture = Given {
+        path: "Images/a.gif".to_owned(),
+        data: Some(gif()),
+        time: None,
+    };
+    let card = new_card(SECTORS_32_MB, now, &[picture]).unwrap().to_file();
+    let phone = die(&[file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(1))]);
+    let listed = |r: &Reader| {
+        let v = r.view();
+        (v.state, v.files.len(), v.folders.len(), v.card.is_some())
+    };
+    let places = |r: &Reader| r.rows().iter().map(|r| r.place).collect::<Vec<_>>();
+
+    let mut r = Reader::new("k");
+    r.card(Some(&card), 0);
+    assert_eq!(
+        listed(&r),
+        (FilesState::Reading, 0, 0, false),
+        "the card alone is not the phone's files"
+    );
+    r.flash(at_rest(), phone.clone());
+    let v = r.view();
+    assert_eq!(
+        (v.state, places(&r)),
+        (FilesState::Ready, vec![Place::Gallery, Place::Card])
+    );
+    assert!(v.card.is_some() && v.folders.iter().any(|f| f.held.card));
+    for state in [FilesState::AfterSnapshot, FilesState::AfterRestart] {
+        r.dropped(state);
+        r.card(Some(&card), 0);
+        assert_eq!(listed(&r), (state, 0, 0, false));
+        r.flash(running(2 * QUIET_US), phone.clone());
+        assert_eq!(
+            (r.state(), places(&r)),
+            (FilesState::Ready, vec![Place::Gallery, Place::Card])
+        );
+        assert!(r.rows().iter().all(|r| r.settled), "neither was seen to change");
+    }
+    // a phone that keeps nothing: its memory is looked at from now on, the card was not seen to change
+    let mut r = Reader::new("k");
+    r.card(Some(&card), 0);
+    let head = Head {
+        followed: false,
+        ..running(2 * QUIET_US)
+    };
+    r.flash(head, phone.clone());
+    let settled: Vec<(Place, bool)> = r.rows().iter().map(|r| (r.place, r.settled)).collect();
+    assert_eq!(settled, [(Place::Gallery, false), (Place::Card, true)]);
+}
+
+/// Where the phone's own memory can't be read (it is damaged, or not to be had at all), its card's files are listed, with why
+/// the phone's are not, whichever of the two comes first; without a card the reason stands alone.
+#[test]
+fn a_card_is_listed_where_the_phone_s_own_memory_can_t_be_read() {
+    use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
+    use ngfxe_app_files::places::Place;
+
+    let now = ngfxe_app_files::PhoneTime::new(2004, [6, 1, 12, 0, 0]).unwrap();
+    let picture = Given {
+        path: "Images/a.gif".to_owned(),
+        data: Some(gif()),
+        time: None,
+    };
+    let card = new_card(SECTORS_32_MB, now, &[picture]).unwrap().to_file();
+    let empty = new_card(SECTORS_32_MB, now, &[]).unwrap().to_file();
+    let phone = die(&[file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(1))]);
+    let listed = |r: &Reader| {
+        let v = r.view();
+        (v.state, v.files.len(), v.folders.len(), v.card.is_some(), v.error)
+    };
+    let damaged = |head: fn() -> Head| move |r: &mut Reader| r.flash(head(), vec![0xFF; 1 << 20]);
+    let at_rest_damaged = damaged(at_rest);
+    let running_damaged = damaged(|| running(2 * QUIET_US));
+    let none = |r: &mut Reader| r.failed("This phone has no memory of its own");
+    let ways: [&dyn Fn(&mut Reader); 3] = [&at_rest_damaged, &running_damaged, &none];
+    for unread in ways {
+        let mut r = Reader::new("k");
+        unread(&mut r);
+        let why = r.error().expect("why").to_owned();
+        assert_eq!(listed(&r), (FilesState::Failed, 0, 0, false, Some(why.clone())));
+        // the reason first, the card later; then taken out, and an empty one put in
+        let with_card = (FilesState::Ready, 1, 2, true, Some(why.clone()));
+        let _ = r.news();
+        r.card(Some(&card), 0);
+        assert_eq!(listed(&r), with_card);
+        assert!(r.news().is_some(), "told");
+        r.card(None, 0);
+        assert_eq!(listed(&r), (FilesState::Failed, 0, 0, false, Some(why.clone())));
+        r.card(Some(&empty), 0);
+        assert_eq!(listed(&r), (FilesState::Ready, 0, 1, true, Some(why.clone())));
+
+        // the card first, the reason later, and again; then the memory reads
+        let mut r = Reader::new("k");
+        r.card(Some(&card), 0);
+        for _ in 0..2 {
+            unread(&mut r);
+            assert_eq!(listed(&r), with_card);
+            assert!(r.rows()[0].settled, "its file can be saved");
+        }
+        r.flash(at_rest(), phone.clone());
+        let places: Vec<Place> = r.rows().iter().map(|r| r.place).collect();
+        assert_eq!(places, [Place::Gallery, Place::Card]);
+        assert_eq!((r.state(), r.error()), (FilesState::Ready, None));
+
+        // a memory that was read, and then can't be
+        unread(&mut r);
+        if r.error().is_some() {
+            assert_eq!(listed(&r), with_card);
+            assert_eq!(r.view().memory, None);
+        }
+        // read again after a restart: held again, and no reason yet
+        r.dropped(FilesState::AfterRestart);
+        r.card(Some(&card), 0);
+        assert_eq!(listed(&r), (FilesState::AfterRestart, 0, 0, false, None));
+    }
 }

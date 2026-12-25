@@ -25,7 +25,7 @@ import { holdsAt, readAt, readsFor, type Files } from "./useFiles";
 function Held({ f, list }: { f: Files; list: PersonalList }) {
   const found = f.lists?.[list].found?.found ?? null;
   if (list === "messages" && f.lists === null && f.talks.length === 0)
-    return <Empty variant="row">No multimedia messages yet.</Empty>;
+    return f.unread ? null : <Empty variant="row">No multimedia messages yet.</Empty>;
   if (list === "messages" && (found !== null || f.talks.length > 0))
     return f.place.at === "templates" ? <TemplateList f={f} /> : <TalkList f={f} />;
   if (found === null) return null;

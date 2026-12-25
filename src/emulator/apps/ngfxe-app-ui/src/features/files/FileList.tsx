@@ -294,7 +294,7 @@ export function FileList({ f, onOpen }: { f: Files; onOpen: (file: PhoneFile) =>
       <NothingFound f={f} />
     ) : f.marked && !f.prebuilt ? (
       <OnlyPrebuilt f={f} />
-    ) : (
+    ) : f.unread ? null : (
       <Empty variant="row" data-files-none="">
         {noneAt(f.place)}
       </Empty>

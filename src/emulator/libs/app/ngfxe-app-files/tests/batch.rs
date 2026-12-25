@@ -431,6 +431,38 @@ fn a_phone_without_files_is_exported_by_its_lists() {
     );
 }
 
+/// Of a phone whose own memory can't be read an export has its card's files, and the README says why it has no others.
+#[test]
+fn an_export_of_the_card_s_files_alone_says_why() {
+    use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
+
+    let now = ngfxe_app_files::PhoneTime::new(2004, [6, 1, 12, 0, 0]).unwrap();
+    let picture = Given {
+        path: "Images/a.gif".to_owned(),
+        data: Some(gif()),
+        time: None,
+    };
+    let card = new_card(SECTORS_32_MB, now, &[picture]).unwrap().to_file();
+    for (why, said) in [
+        ("it is damaged", "The phone's own files: it is damaged.\n"),
+        (
+            "It is damaged. A start may help.",
+            "The phone's own files: It is damaged. A start may help.\n",
+        ),
+    ] {
+        let mut r = Reader::new("k");
+        r.card(Some(&card), 0);
+        r.failed(why);
+        let (got, end) = take(&mut Batch::export(&r, "k", &ALL, true, None, &about()), &r);
+        assert_eq!(
+            (paths(&got), end),
+            (vec!["Memory card/Images/a.gif", "README.txt"], "done")
+        );
+        let readme = String::from_utf8(got[1].1.clone()).expect("text").replace("\r\n", "\n");
+        assert!(readme.contains(said), "{readme}");
+    }
+}
+
 #[test]
 fn a_jar_from_outside_the_apps_is_not_one_a_computer_runs() {
     let jar = ngfxe_zip::write(

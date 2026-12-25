@@ -2702,7 +2702,8 @@ memory?: Space,
  */
 card?: Space,
 /**
- * Why it could not be read, with [`FilesState::Failed`].
+ * Why it could not be read, with [`FilesState::Failed`]; with [`FilesState::Ready`], why the phone's own memory is not in
+ * the listing, which has the memory card's files alone.
  */
 error?: string, };
 

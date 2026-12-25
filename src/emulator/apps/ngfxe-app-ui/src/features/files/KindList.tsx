@@ -51,10 +51,10 @@ export const LIST_ICONS: Record<PersonalList, LucideIcon> = {
   calls: PhoneCallIcon,
 };
 
-/** What a kind holds, at its row's end. */
-const held = (t: Tally) => (t.files === 0 ? "None" : `${t.files} · ${filesSize(t.bytes)}`);
+/** What a kind holds, at its row's end; nothing where there may be some in a memory that can't be read. */
+const held = (f: Files, t: Tally) => (t.files > 0 ? `${t.files} · ${filesSize(t.bytes)}` : f.unread ? "" : "None");
 
-/** `end`: what it holds (empty: not read yet); null: it is being read. */
+/** `end`: what it holds (empty: not read); null: it is being read. */
 function Row({
   icon: Icon,
   name,
@@ -103,7 +103,7 @@ export function KindList({ f }: { f: Files }) {
             id={r.group}
             icon={GROUP_ICONS[r.group]}
             name={groupName(r.group)}
-            end={known ? held(r) : null}
+            end={known ? held(f, r) : null}
             onOpen={() => {
               f.go({ at: "group", group: r.group });
             }}
@@ -115,7 +115,7 @@ export function KindList({ f }: { f: Files }) {
             id={list}
             icon={LIST_ICONS[list]}
             name={f.lists === null ? groupName("messages") : listName(list)}
-            end={f.lists !== null ? heldIn(f, list) : known ? held(tally(messages)) : null}
+            end={f.lists !== null ? heldIn(f, list) : known ? held(f, tally(messages)) : null}
             onOpen={() => {
               f.go({ at: "personal", list });
             }}
@@ -126,7 +126,7 @@ export function KindList({ f }: { f: Files }) {
             id="all"
             icon={FolderIcon}
             name={ALL_FILES_WORDS}
-            end={known ? held(tally(f.files)) : null}
+            end={known ? held(f, tally(f.files)) : null}
             onOpen={() => {
               f.go(ALL_FILES);
             }}

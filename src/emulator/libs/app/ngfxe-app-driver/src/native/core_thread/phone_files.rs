@@ -413,7 +413,12 @@ impl Core {
             return;
         };
         let dir = &o.dir;
-        let ask = if let Err(why) = dir.finish() {
+        let finished = dir.finish();
+        // the card first: its files are listed even where the phone's own memory can't be had
+        if finished.is_ok() && dir.card().is_file() {
+            h.ask(Ask::StillCard { path: dir.card() });
+        }
+        let ask = if let Err(why) = finished {
             Ask::Failed {
                 why: format!("This phone's memory cannot be read now: {why}"),
             }
@@ -437,9 +442,6 @@ impl Core {
                 why: "This phone has no memory of its own, and its flash image is not here".to_owned(),
             }
         };
-        if matches!(ask, Ask::Still { .. }) && dir.card().is_file() {
-            h.ask(Ask::StillCard { path: dir.card() });
-        }
         h.ask(ask);
     }
 

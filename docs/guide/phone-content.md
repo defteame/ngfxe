@@ -142,6 +142,9 @@ export. Its row says how full the card is (*3.1 MB of 32 MB used*), and a file o
 *All files* also says how much room the phone's memory has left. The phone opens pictures, plays music and video clips from
 the card, and its own *Move* puts files on it. It does not install Java apps from a card.
 
+If the phone's own memory can't be read, *Phone content* says why and still lists the card. An export then has the card's
+files alone, and its README says so.
+
 *Add files…* in a folder of the card puts the files there as a card reader does: a file beside one of its name gets a
 number, and nothing on the card is written over. A phone that does not run gets them at once; a running phone is switched
 off, the files are put on the card, and the phone starts again, and you are asked first. *Delete…* deletes a card's files
