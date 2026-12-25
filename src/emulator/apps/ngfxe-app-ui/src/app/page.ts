@@ -25,6 +25,7 @@ import type { LiveKind, MediaDeps } from "../store/state";
 import { panelOf, type AppState, type AppStore, type Deps } from "../store/store";
 import { browserAudioHost, pageSound, type PageSound } from "./audio";
 import { libraryWatch } from "./libraryWatch";
+import { browserAudioSession, micSession, type MicSession } from "./micSession";
 import { onThemeChange, runningStageRule } from "./stageRule";
 import { diag, diagNow } from "../shared/lib/diag";
 import { pageStorage } from "@ngfxe/ui-kit/storage";
@@ -34,8 +35,9 @@ import { pageStorage } from "@ngfxe/ui-kit/storage";
  *  gives its default one. */
 const BACK: MediaTrackConstraints = { facingMode: { ideal: "environment" } };
 
-/** This computer's cameras and microphones through the browser; none on a page that is not secure. */
-export function media(): MediaDeps | undefined {
+/** This computer's cameras and microphones through the browser; none on a page that is not secure. `session` hears of
+ *  each microphone (none: the browser has no audio session to tell). */
+export function media(session?: MicSession): MediaDeps | undefined {
   const md = (navigator as { mediaDevices?: MediaDevices }).mediaDevices;
   if (!md?.getUserMedia) return undefined;
   const ask = (kind: LiveKind, id?: string): MediaStreamConstraints => {
@@ -52,13 +54,29 @@ export function media(): MediaDeps | undefined {
           },
         };
   };
+  /** The browser asked for a kind, the audio session told of a microphone before and of the answer. */
+  const get = (kind: LiveKind, id?: string): Promise<MediaStream> => {
+    const s = kind === "mic" ? session : undefined;
+    s?.asking();
+    return md.getUserMedia(ask(kind, id)).then(
+      (stream) => {
+        s?.answered(stream);
+        return stream;
+      },
+      (e: unknown) => {
+        s?.answered(null);
+        throw e;
+      },
+    );
+  };
   return {
     async devices(kind) {
       // the permission first: a device's label exists only once the page is allowed; the stream is let go at once
-      const probe = await md.getUserMedia(ask(kind));
+      const probe = await get(kind);
       // the camera it opened, read while it is open: phones usually list the front one first
       const given = kind === "camera" ? probe.getVideoTracks()[0]?.getSettings().deviceId : undefined;
       for (const t of probe.getTracks()) t.stop();
+      if (kind === "mic") session?.stopped();
       const want = kind === "camera" ? "videoinput" : "audioinput";
       const word = kind === "camera" ? "Camera" : "Microphone";
       return (await md.enumerateDevices())
@@ -83,7 +101,7 @@ export function media(): MediaDeps | undefined {
         window.removeEventListener("blur", left);
         document.removeEventListener("visibilitychange", left);
       };
-      return md.getUserMedia(ask(kind, id)).then(
+      return get(kind, id).then(
         (s) => {
           done();
           return s;
@@ -93,6 +111,9 @@ export function media(): MediaDeps | undefined {
           throw markUnasked(e, performance.now() - t0, away);
         },
       );
+    },
+    stopped(kind) {
+      if (kind === "mic") session?.stopped();
     },
     async permission(kind) {
       // a browser that does not name the camera's permission to the page (Firefox) says nothing: the page asks
@@ -147,7 +168,9 @@ export function pageDeps(store: () => AppStore): Deps & { dispose(): void } {
       store().getState().installFiles(files);
     },
   );
-  const cams = media();
+  // where the browser has an audio session, the microphone's way in and out of it
+  const session = browserAudioSession();
+  const cams = media(session && micSession(session, (turn) => own.rest(turn)));
   // the buzz is part of the phone's sound: in the page's current context (none before the first is made), through the
   // phone's own output
   let heard: AudioContext | null = null;

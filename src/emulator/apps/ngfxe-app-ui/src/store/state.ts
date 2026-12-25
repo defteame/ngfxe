@@ -551,6 +551,8 @@ export interface MediaDeps {
    *  microphone's sound without the browser's processing. Asked at once, inside the person's tap where one asked; a
    *  refusal given at once with no prompt is marked (`../model/options/mediaWhere.ts`'s `markUnasked`). */
   open(kind: LiveKind, id: string): Promise<MediaStream>;
+  /** The tracks of a stream `open` gave were stopped. */
+  stopped?(kind: LiveKind): void;
   /** What the browser has kept of the page's permission for a kind (`granted`: it opens with no prompt), where it says. */
   permission?(kind: LiveKind): Promise<PermissionState | "unknown">;
 }

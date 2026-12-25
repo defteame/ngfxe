@@ -28,6 +28,8 @@ ngfxe builds its flash image from Nokia's package.
 - Now and then an answer of the phone over the cable was lost, and *Phone content* said "The phone didn't answer".
 - *Start again* works after the emulator has failed; the page no longer has to be loaded anew.
 - On phones and tablets, the back camera is used unless you choose another one.
+- On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
+  closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.
 - A snapshot taken the first time a phone ran still starts and exports after its flash image was updated, rebuilt or
   deleted. Before, ngfxe said that the image was no longer there. Snapshots made with 0.4.0 to 0.4.6 are covered too, as
   long as their image hasn't been replaced yet. If there is no room to keep the old image for them, the update stops,

@@ -6,13 +6,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   CHECK_MS,
+  LISTEN_MS,
   LOOK_MS,
+  QUIET_MS,
+  QUIET_WAIT_MS,
   RECHECK_MS,
   REPLACE_GAP_MS,
   RESUME_PENDING_MS,
   RESUMING,
   STALL_MS,
   START_MS,
+  SUSPEND_MS,
+  WAKES,
+  WAKE_MS,
   WATCH_MS,
   browserAudioHost,
   contextOptions,
@@ -47,6 +53,9 @@ class FakeGain {
     },
   };
   connect() {
+    return undefined;
+  }
+  disconnect() {
     return undefined;
   }
 }
@@ -101,6 +110,10 @@ class FakeContext extends EventTarget {
   /** When its clock stands still while it runs (`stopsAfter`). */
   private stopsAt = Infinity;
   private readonly b: Browser;
+  /** How loud the phone's output is now, of full scale (its analyser hears it). */
+  level = 0;
+  /** What `suspend()` does: `ok`; `never`, a promise never settled and the context running on; `reject`; `throw`. */
+  suspendMode: "ok" | "never" | "reject" | "throw" = "ok";
 
   constructor(b: Browser, state: string) {
     super();
@@ -158,6 +171,9 @@ class FakeContext extends EventTarget {
 
   suspend(): Promise<void> {
     this.suspends++;
+    if (this.suspendMode === "throw") throw new DOMException("refused", "InvalidStateError");
+    if (this.suspendMode === "reject") return Promise.reject(new DOMException("refused", "InvalidStateError"));
+    if (this.suspendMode === "never") return new Promise(() => undefined);
     return Promise.resolve().then(() => {
       if (this.mendedBySuspend) this.clockRuns = true;
       this.become("suspended");
@@ -168,6 +184,15 @@ class FakeContext extends EventTarget {
     const g = new FakeGain();
     this.gains.push(g);
     return g;
+  }
+
+  createAnalyser() {
+    return {
+      fftSize: 2048,
+      getFloatTimeDomainData: (d: Float32Array) => {
+        d.fill(this.level);
+      },
+    };
   }
 
   createBufferSource(): FakeSource {
@@ -1056,6 +1081,213 @@ describe("the page's sound", () => {
       await after(STALL_MS + LOOK_MS);
       expect(c.suspends).toBe(1);
       expect(last()).toEqual({ context: c, held: true });
+    });
+  });
+
+  describe("a rest: suspended once at a quiet moment, and resumed", () => {
+    /** A page whose sound has played a while, the phone's output at `level`, and what became of the turn. */
+    async function playing(level = 0) {
+      const b = browser();
+      b.active = true;
+      const { s, told } = sound(b);
+      s.context();
+      await settle();
+      const c = nth(b, 0);
+      s.output(c as unknown as AudioContext);
+      await after(WATCH_MS + 1000);
+      c.level = level;
+      told.length = 0;
+      /** The context's state each time the turn ran. */
+      const turns: string[] = [];
+      const turn = () => {
+        turns.push(b.made.at(-1)?.state ?? "none");
+      };
+      return { b, s, c, told, turns, turn };
+    }
+
+    it("comes once it has been quiet a moment: the turn while it stands suspended, no hold said, the sound on after", async () => {
+      const { s, c, told, turns, turn } = await playing();
+      s.rest(turn);
+      await after(QUIET_MS);
+      expect(turns).toEqual([]);
+      await after(2 * LISTEN_MS);
+      expect(turns).toEqual(["suspended"]);
+      expect(c.state).toBe("running");
+      await after(WATCH_MS + WAKES * WAKE_MS);
+      expect([c.suspends, c.resumes]).toEqual([1, 2]);
+      expect(turns).toHaveLength(1);
+      expect(told.some((t) => t.held)).toBe(false);
+    });
+
+    it("waits for the sound the phone is playing to end, and comes in the end where none does", async () => {
+      const { s, c, turns, turn } = await playing(0.2);
+      s.rest(turn);
+      await after(2000);
+      expect(c.suspends).toBe(0);
+      c.level = 0;
+      await after(QUIET_MS + 2 * LISTEN_MS);
+      expect([c.suspends, turns.length]).toEqual([1, 1]);
+      await after(WATCH_MS + 1000);
+      // a second one, the phone never quiet
+      c.level = 0.2;
+      s.rest(turn);
+      await after(QUIET_WAIT_MS - LISTEN_MS);
+      expect(c.suspends).toBe(1);
+      await after(2 * LISTEN_MS);
+      expect([c.suspends, turns.length]).toEqual([2, 2]);
+      expect(c.state).toBe("running");
+    });
+
+    it("waits for a sound kept whole to end", async () => {
+      const { s, c, turns, turn } = await playing();
+      await s.play(new Blob([new Uint8Array(32_000)]));
+      s.rest(turn);
+      await after(2000);
+      expect(turns).toEqual([]);
+      c.sources[0]?.end();
+      await after(QUIET_MS + 3 * LISTEN_MS);
+      expect(turns).toHaveLength(1);
+    });
+
+    it("called off, never comes; called off while it suspends, the sound still goes on", async () => {
+      const { s, c, turns, turn } = await playing();
+      const off = s.rest(turn);
+      await after(QUIET_MS);
+      off();
+      await after(QUIET_WAIT_MS * 2);
+      expect([c.suspends, turns.length]).toEqual([0, 0]);
+      c.suspendMode = "never";
+      const off2 = s.rest(turn);
+      await after(QUIET_MS + 2 * LISTEN_MS);
+      expect(c.suspends).toBe(1);
+      off2();
+      await after(SUSPEND_MS);
+      expect(turns).toEqual([]);
+      expect(c.state).toBe("running");
+    });
+
+    it("never while the page is hidden, nor beside the watch after its return", async () => {
+      const { b, s, c, turns, turn } = await playing();
+      s.rest(turn);
+      await hide(b);
+      c.become("interrupted");
+      await after(QUIET_WAIT_MS * 2);
+      expect([c.suspends, turns.length]).toEqual([0, 0]);
+      await show(b);
+      await after(WATCH_MS - LOOK_MS);
+      expect(c.state).toBe("running");
+      expect([c.suspends, turns.length]).toEqual([0, 0]);
+      await after(QUIET_MS + 4 * LISTEN_MS);
+      expect([c.suspends, turns.length]).toEqual([1, 1]);
+      expect(c.state).toBe("running");
+      expect(b.made).toHaveLength(1);
+    });
+
+    it("never beside a tap's check, and a tap during it replaces nothing", async () => {
+      const { b, s, c, turns, turn } = await playing(0.2);
+      s.rest(turn);
+      await after(QUIET_WAIT_MS - LISTEN_MS);
+      await tap(b);
+      await after(CHECK_MS - LISTEN_MS);
+      expect(c.suspends).toBe(0);
+      c.suspendMode = "never";
+      await after(3 * LISTEN_MS);
+      expect(c.suspends).toBe(1);
+      await tap(b);
+      await after(SUSPEND_MS + CHECK_MS + RECHECK_MS);
+      expect(turns).toHaveLength(1);
+      expect(b.made).toHaveLength(1);
+      expect(c.state).toBe("running");
+    });
+
+    it("a tap while it resumes slowly waits for it: the context kept", async () => {
+      const { b, s, c, told, turns, turn } = await playing();
+      c.resumeMode = "wait";
+      s.rest(turn);
+      await after(QUIET_MS + LISTEN_MS);
+      expect([turns.length, c.state]).toEqual([1, "suspended"]);
+      await tap(b);
+      await after(CHECK_MS + 10);
+      c.become("running");
+      await after(WATCH_MS + 1000);
+      expect(b.made).toHaveLength(1);
+      expect(told.some((t) => t.held)).toBe(false);
+    });
+
+    it("waits on with the context that replaced the one it was asked for", async () => {
+      const { b, s, c, turns, turn } = await playing(0.2);
+      s.rest(turn);
+      c.mendedBySuspend = false;
+      c.stand();
+      await hide(b);
+      await show(b);
+      await after(STALL_MS + 2 * LOOK_MS);
+      await tap(b);
+      expect(b.made).toHaveLength(2);
+      const suspends = c.suspends;
+      expect(turns).toEqual([]);
+      await after(WATCH_MS + QUIET_MS + 4 * LISTEN_MS);
+      expect(turns).toEqual(["suspended"]);
+      expect([c.suspends, nth(b, 1).suspends, nth(b, 1).state]).toEqual([suspends, 1, "running"]);
+    });
+
+    for (const mode of ["never", "reject", "throw"] as const) {
+      it(`goes on where the browser does not suspend it (${mode}): the turn all the same, the sound on`, async () => {
+        const { b, s, c, told, turns, turn } = await playing();
+        c.suspendMode = mode;
+        s.rest(turn);
+        await after(QUIET_MS + 2 * LISTEN_MS + SUSPEND_MS);
+        expect(turns).toEqual(["running"]);
+        await after(WATCH_MS + WAKES * WAKE_MS);
+        expect(c.state).toBe("running");
+        expect(told.some((t) => t.held)).toBe(false);
+        expect(b.made).toHaveLength(1);
+      });
+    }
+
+    it("resumes where the turn throws", async () => {
+      const { s, c } = await playing();
+      s.rest(() => {
+        throw new Error("the browser's");
+      });
+      await after(QUIET_MS + 2 * LISTEN_MS);
+      expect([c.suspends, c.state]).toEqual([1, "running"]);
+    });
+
+    it("asks again where the resume does not come, the hold said meanwhile; the person's tap replaces it", async () => {
+      const { b, s, c, last } = await (async () => {
+        const p = await playing();
+        return { ...p, last: () => p.told.at(-1) };
+      })();
+      c.resumeMode = "never";
+      s.rest(() => undefined);
+      await after(QUIET_MS + 2 * LISTEN_MS + WAKE_MS);
+      expect(c.state).toBe("suspended");
+      expect(last()).toEqual({ context: c, held: true });
+      const asked = c.resumes;
+      await after(WAKE_MS);
+      expect(c.resumes).toBeGreaterThan(asked);
+      c.resumeMode = "ok";
+      await after(WAKE_MS);
+      expect(last()).toEqual({ context: c, held: false });
+      // and never: the tap's
+      await after(WATCH_MS + WAKES * WAKE_MS);
+      c.resumeMode = "never";
+      s.rest(() => undefined);
+      await after(QUIET_MS + 2 * LISTEN_MS + (WAKES + 1) * WAKE_MS);
+      await tap(b);
+      await after(CHECK_MS + RECHECK_MS);
+      expect(b.made).toHaveLength(2);
+      expect(last()).toEqual({ context: nth(b, 1), held: false });
+    });
+
+    it("removed whole while it waits: the turn runs, so that nothing stays as it was for it", async () => {
+      const { s, turns, turn } = await playing(0.2);
+      s.rest(turn);
+      s.dispose();
+      expect(turns).toHaveLength(1);
+      await after(QUIET_WAIT_MS * 2);
+      expect(turns).toHaveLength(1);
     });
   });
 

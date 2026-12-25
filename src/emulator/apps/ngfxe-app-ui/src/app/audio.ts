@@ -36,6 +36,10 @@
 //   it. Each replacement's reason is kept for the test drivers (`replacedFor`); the listeners (the store) hear of each
 //   new context and whether its sound is held.
 //
+// After the page's microphone the context is suspended for a moment once (`rest`, asked by `./micSession.ts`), so that
+// no sound of the page's keeps an iPhone in the microphone's quieter way of playing. It waits for a quiet moment, and
+// never runs beside a return from the background, a tap's check or a mend. Whatever fails in it, the context is resumed.
+//
 // A sound kept whole (LLE mode's WAVs) plays through the same context (`play`), one at a time, with the phone's output
 // (`output`) lowered to silence meanwhile (`DUCK_S`): the live sound and its recording drown each other out, and summed
 // they clip.
@@ -77,6 +81,24 @@ export const STARTED_S = 0.1;
 /** A context made to replace another is not replaced in turn for this long: a call that holds the phone's audio refuses
  *  every new one too. */
 export const REPLACE_GAP_MS = 3000;
+
+/** How often the phone's output is listened to while a rest waits (`PageSound.rest`), milliseconds [S]. */
+export const LISTEN_MS = 100;
+/** How long the output must have been quiet before the rest, milliseconds [S]. */
+export const QUIET_MS = 300;
+/** How long a rest waits for a quiet moment before it comes anyway, milliseconds [S]. */
+export const QUIET_WAIT_MS = 4000;
+/** Below this the output is quiet, of full scale [S]: 54 dB down. */
+const QUIET_LEVEL = 0.002;
+/** The latest samples of the output each look hears: a third of a second at 48 kHz, so that a look that comes late
+ *  misses nothing. */
+const HEARD_SAMPLES = 16_384;
+/** How long the rest waits for the browser to suspend the context before it goes on without, milliseconds [S]. */
+export const SUSPEND_MS = 500;
+/** How often a context is looked at after a rest, to be asked again where it does not run, milliseconds [S], and how
+ *  many times. */
+export const WAKE_MS = 500;
+export const WAKES = 6;
 
 /** What the page's sound uses of the browser (the tests give their own). */
 export interface AudioHost {
@@ -164,6 +186,11 @@ export interface PageSound {
    *  own output lowered meanwhile. A new one stops the one before. Rejects where the browser makes no context or cannot
    *  read the sound. */
   play(wav: Blob): Promise<Playing>;
+  /** Suspends the page's context once, runs `turn` while it stands and resumes it: at the first quiet moment of the
+   *  phone's output, or after `QUIET_WAIT_MS` without one. It waits while the page is hidden and while its sound is
+   *  held, watched or looked at after a tap. `turn` runs even where the browser suspends nothing, and the context is
+   *  resumed even where `turn` throws. Gives what calls it off: `turn` no longer runs. */
+  rest(turn: () => void): () => void;
   /** For the test drivers. */
   debug(): SoundState;
   /** Its listeners removed, its context closed. */
@@ -176,6 +203,15 @@ interface Ask {
   c: AudioContext;
   state: "pending" | "done" | "rejected";
   waiting: (() => void) | null;
+}
+
+/** A rest asked for (`PageSound.rest`). */
+interface Rest {
+  /** What runs while the context stands; null once it ran or was called off. */
+  turn: (() => void) | null;
+  /** Since when the sound has played on, and since when it has been quiet; null: not now. */
+  since: number | null;
+  quietSince: number | null;
 }
 
 export function pageSound(host: AudioHost): PageSound {
@@ -207,10 +243,17 @@ export function pageSound(host: AudioHost): PageSound {
   /** The sound kept whole playing, and the plays asked for (an older one, its sound read late, is let go). */
   let playing: { c: AudioContext; src: AudioBufferSourceNode; done: () => void } | null = null;
   let plays = 0;
+  /** The rest that waits for its moment, its next look, and what it hears the output with. */
+  let due: Rest | null = null;
+  let dueLook: ReturnType<typeof setTimeout> | null = null;
+  let ear: { c: AudioContext; out: GainNode; node: AnalyserNode; heard: Float32Array<ArrayBuffer> } | null = null;
+  /** The context is being suspended and resumed by a rest: not running, and no news. */
+  let resting = false;
+  let wakeAt: ReturnType<typeof setTimeout> | null = null;
 
   const visible = () => host.document.visibilityState === "visible";
   const stopped = (c: AudioContext) => c.state !== "running" && c.state !== "closed";
-  const held = (c: AudioContext) => stopped(c) || stalled;
+  const held = (c: AudioContext) => (stopped(c) && !resting) || stalled;
   const tell = () => {
     const c = current;
     if (c) for (const f of listeners) f(c, held(c));
@@ -319,7 +362,10 @@ export function pageSound(host: AudioHost): PageSound {
       if (now === "interrupted") tapResumes = false;
       // a hold for a clock standing still stays until the clock moves (`watchClock`): the suspend and resume meant to
       // mend it may not
-      if (now === "running") runs(c);
+      if (now === "running") {
+        resting = false;
+        runs(c);
+      }
       tell();
     });
   };
@@ -377,6 +423,7 @@ export function pageSound(host: AudioHost): PageSound {
     // a sound kept whole playing on the old one goes with it
     if (playing?.c === old) endPlaying();
     current = c;
+    resting = false;
     stalled = false;
     tapResumes = false;
     replaced++;
@@ -395,6 +442,13 @@ export function pageSound(host: AudioHost): PageSound {
   const looked = (c: AudioContext, from: number, again: boolean) => {
     check = null;
     if (c !== current || c.state === "closed" || !visible()) return;
+    // a rest under way: it resumes the context itself, looked at then
+    if (resting) {
+      check = setTimeout(() => {
+        looked(c, from, again);
+      }, RECHECK_MS);
+      return;
+    }
     // running, and either yet to start or resumed out of an interruption by the tap: the watch judges it (`watchClock`)
     if (c.state === "running" && (starting(c) || tapResumes)) return;
     if (c.state === "running" && c.currentTime !== from) {
@@ -463,6 +517,118 @@ export function pageSound(host: AudioHost): PageSound {
     else watchClock(c);
   };
 
+  const deafen = () => {
+    if (!ear) return;
+    try {
+      ear.out.disconnect(ear.node);
+    } catch {
+      // gone with its context
+    }
+    ear = null;
+  };
+  /** Nothing is heard of the page now: no sound kept whole, and the output quiet in all of its latest samples. */
+  const quiet = (c: AudioContext): boolean => {
+    if (playing) return false;
+    const out = outputs.get(c);
+    if (!out) return true;
+    try {
+      if (ear?.c !== c) {
+        deafen();
+        const node = c.createAnalyser();
+        node.fftSize = HEARD_SAMPLES;
+        out.connect(node);
+        // it hears from now on
+        ear = { c, out, node, heard: new Float32Array(HEARD_SAMPLES) };
+        return false;
+      }
+      ear.node.getFloatTimeDomainData(ear.heard);
+      return ear.heard.every((v) => Math.abs(v) < QUIET_LEVEL);
+    } catch {
+      // nothing to hear it with: the rest comes in its time
+      return false;
+    }
+  };
+  const take = (r: Rest) => {
+    const turn = r.turn;
+    r.turn = null;
+    try {
+      turn?.();
+    } catch {
+      // the sound goes on whatever the browser says of it
+    }
+  };
+  /** The context resumed after a rest, and looked at `WAKES` times: found not running (its resume refused, or a late
+   *  suspend), it is held as any context that does not play and asked again; the person's tap resumes or replaces it. */
+  const wake = (c: AudioContext, times: number) => {
+    wakeAt = setTimeout(() => {
+      wakeAt = null;
+      resting = false;
+      if (c !== current || !visible()) return;
+      tell();
+      if (stopped(c)) resume(c);
+      if (times > 1) wake(c, times - 1);
+    }, WAKE_MS);
+  };
+  const suspendFor = (c: AudioContext, r: Rest) => {
+    resting = true;
+    // a clock that stands still after it may be mended, whatever was mended before
+    mended = false;
+    if (wakeAt !== null) clearTimeout(wakeAt);
+    let gone = false;
+    const goOn = () => {
+      if (gone) return;
+      gone = true;
+      clearTimeout(late);
+      take(r);
+      if (c !== current) return;
+      resume(c);
+      wake(c, WAKES);
+    };
+    const late = setTimeout(goOn, SUSPEND_MS);
+    try {
+      c.suspend().then(goOn, goOn);
+    } catch {
+      goOn();
+    }
+  };
+  /** The waiting rest looks whether its moment has come. */
+  const lookDue = () => {
+    dueLook = null;
+    const r = due;
+    if (!r) return;
+    const c = current;
+    if (!c || c.state === "closed") {
+      // the page plays nothing that could hold it up
+      due = null;
+      take(r);
+      return;
+    }
+    if (!visible() || stopped(c) || stalled || starting(c)) {
+      r.since = null;
+      r.quietSince = null;
+    } else {
+      const now = host.now();
+      r.since ??= now;
+      if (!quiet(c)) r.quietSince = null;
+      else r.quietSince ??= now;
+      const come = (r.quietSince !== null && now - r.quietSince >= QUIET_MS) || now - r.since >= QUIET_WAIT_MS;
+      // never beside a tap's check or a watch after a return: they would take the rest for a context that stopped
+      if (come && check === null && probe === null) {
+        due = null;
+        deafen();
+        suspendFor(c, r);
+        return;
+      }
+    }
+    dueLook = setTimeout(lookDue, LISTEN_MS);
+  };
+  const noMoreDue = () => {
+    if (dueLook !== null) clearTimeout(dueLook);
+    dueLook = null;
+    due = null;
+    deafen();
+  };
+
   for (const kind of RESUMING) host.window.addEventListener(kind, gesture, true);
   host.document.addEventListener("visibilitychange", back);
   host.window.addEventListener("pageshow", back);
@@ -521,6 +687,16 @@ export function pageSound(host: AudioHost): PageSound {
         },
       };
     },
+    rest(turn) {
+      noMoreDue();
+      const r: Rest = { turn, since: null, quietSince: null };
+      due = r;
+      lookDue();
+      return () => {
+        r.turn = null;
+        if (due === r) noMoreDue();
+      };
+    },
     debug: () => ({
       state: current?.state ?? null,
       held: current ? held(current) : false,
@@ -538,6 +714,10 @@ export function pageSound(host: AudioHost): PageSound {
       host.window.removeEventListener("pageshow", back);
       if (check !== null) clearTimeout(check);
       if (probe !== null) clearTimeout(probe);
+      if (wakeAt !== null) clearTimeout(wakeAt);
+      const r = due;
+      noMoreDue();
+      if (r) take(r);
       const c = current;
       current = null;
       void c?.close().catch(() => undefined);

@@ -181,11 +181,16 @@ export function liveSlice(
     text: `No ${NAMES[kind].one} access here`,
     error: true,
   });
-  /** A kind's stream let go: its tracks stopped (the browser's light goes out). */
+  /** A stream's tracks stopped (the browser's light goes out), and the page told. */
+  const shut = (kind: LiveKind, stream: MediaStream) => {
+    for (const t of stream.getTracks()) t.stop();
+    deps.media?.stopped?.(kind);
+  };
+  /** A kind's stream let go. */
   const stop = (kind: LiveKind) => {
     const r = running.get(kind);
     running.delete(kind);
-    if (r) for (const t of r.stream.getTracks()) t.stop();
+    if (r) shut(kind, r.stream);
   };
 
   /** Names a kind's chosen host device to the core (`host_capture`): null, or why not. */
@@ -272,7 +277,7 @@ export function liveSlice(
     running.delete(kind);
     if (r) {
       r.handle?.detach();
-      for (const t of r.stream.getTracks()) t.stop();
+      shut(kind, r.stream);
     }
     if (hosted.delete(kind)) hostUse(kind, null);
     if (get().live[kind].attached !== null) patch(kind, { attached: null });
@@ -314,7 +319,7 @@ export function liveSlice(
     try {
       const stream = await media.open(kind, get().live[kind].chosen ?? "");
       if (turn !== turns[kind] || get().asks[kind].state !== "asking") {
-        for (const t of stream.getTracks()) t.stop();
+        shut(kind, stream);
         return;
       }
       const track = kind === "camera" ? stream.getVideoTracks()[0] : stream.getAudioTracks()[0];
@@ -324,7 +329,7 @@ export function liveSlice(
         kind === "camera" ? await core.attachCamera(stream, label) : await core.attachMic(stream, label, deps.audio());
       if (turn !== turns[kind]) {
         h.detach();
-        for (const t of stream.getTracks()) t.stop();
+        shut(kind, stream);
         return;
       }
       running.set(kind, { stream, handle: h });
@@ -618,7 +623,7 @@ export function liveSlice(
       for (const [kind, r] of had) {
         running.delete(kind);
         r.handle?.detach();
-        for (const t of r.stream.getTracks()) t.stop();
+        shut(kind, r.stream);
       }
       const live = get().live;
       const back = (kind: LiveKind): LiveSide =>
