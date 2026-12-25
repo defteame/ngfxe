@@ -8,7 +8,7 @@ mod support;
 use support::asm::Asm;
 use support::two::*;
 
-use ngfxe_emu_core::{Node, PhoneIo};
+use ngfxe_emu_core::{Jump, Node, PhoneIo, StepNode};
 use ngfxe_ip_upp::ctsi::{dsp as dsp_half, iidr_off, tdma};
 use ngfxe_ip_upp::{coder, ctsi, mfi, scu, uif};
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
@@ -243,6 +243,35 @@ fn the_clock_s_idle_edges_bring_no_device_phase() {
             run(n, until);
         }
         assert!(state(&mut n) == state(&mut slow), "{until}");
+    }
+}
+
+/// A phone that is off ticks no CTSI, and the machine jumps over the time. A save then holds the block as the power-off
+/// left it, the edges by then taken: the timer's next match, about 14,300 steps on, is not met, one step after the
+/// power-off or ten seconds. A match would leave an interrupt waiting, with which no machine can be saved.
+#[test]
+fn a_phone_that_is_off_is_saved_as_the_power_off_left_it() {
+    let make = || build(&at_the_tick(9, Meets::Waited), &idles());
+    for at in [300_007, 301_811, 307_013] {
+        let [mut every, mut acting] = [make(), make()];
+        assert!(acting.set_speed(CTSI_EDGES, true));
+        for n in [&mut every, &mut acting] {
+            run(n, at);
+        }
+        let passed = every.fab().quiet_until < acting.fab().quiet_until;
+        assert!(passed, "{at}: no edge is passed over");
+        for n in [&mut every, &mut acting] {
+            n.power_off();
+        }
+        for steps in [1, 260_000_000] {
+            for n in [&mut every, &mut acting] {
+                n.jump(steps, Jump::Off);
+            }
+            assert!(state(&mut every) == state(&mut acting), "off at {at}, {steps} on");
+        }
+        // and the switch moves nothing there
+        assert!(acting.set_speed(CTSI_EDGES, false));
+        assert!(state(&mut every) == state(&mut acting), "off at {at}, the switch off");
     }
 }
 

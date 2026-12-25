@@ -187,6 +187,9 @@ impl Fab {
     /// The supplies gone: the glass dark, the camera module and the memory card unpowered, no sound. The SIM card's
     /// supply went with the power chip's.
     pub(crate) fn power_off(&mut self) {
+        if self.levers.ctsi_edges {
+            self.settle_ctsi();
+        }
         self.on = false;
         let d = &mut *self.d;
         d.panel.lcd.reset(ResetKind::PowerOn);

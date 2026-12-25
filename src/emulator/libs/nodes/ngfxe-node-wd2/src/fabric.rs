@@ -628,8 +628,12 @@ impl Fab {
     }
 
     /// The CTSI's input edges by now that the quiet window passed over, taken as their own ticks would have taken them
-    /// ([`crate::levers::CTSI_EDGES`]): before a save, and before the switch goes off. None of them acts.
+    /// ([`crate::levers::CTSI_EDGES`]): before a save, before the switch goes off, and as the phone goes off. None of them
+    /// acts. A phone that is off ticks no CTSI: it stands as the power-off left it, however long ago that was.
     pub(crate) fn settle_ctsi(&mut self) {
+        if !self.on {
+            return;
+        }
         let d = &mut *self.d;
         d.ctsi.settle(self.cx.now, &mut self.cx.fx, &mut d.chip_reset);
     }
