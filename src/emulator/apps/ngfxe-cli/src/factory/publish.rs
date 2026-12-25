@@ -20,8 +20,8 @@
 //!   still takes a die judged by the one pair, of one medium, alone.
 //! - The translator's profile beside such a die goes with it where its procedure's images bring one
 //!   (`ngfxe_emu_proto::factory::brings_profile`), as a file its entry marks optional. Where the cache has none that
-//!   checks, a session of the finished die makes it (`ngfxe_emu_factory::profile`; not with `--no-build`). An image
-//!   without one is published all the same.
+//!   checks, a session of the finished die makes it (`ngfxe_emu_factory::profile`; not with `--no-build`), of a die
+//!   that can't be built here too. An image without one is published all the same, and its line says so.
 //! - The facts each entry shows come from the machine's own identification of the image (`ngfxe identify`'s: the
 //!   identity block's product, version and date; the catalogue's board, HWID and marketing name), never from a table.
 //! - The folder is added to (one entry per id, replaced when published again) and never inside a git work tree.
@@ -138,7 +138,7 @@ fn cached(r: &Resolved, recipe: &BuildRecipe) -> Result<Die, String> {
         let name = rel.rsplit('/').next().unwrap_or_default().to_owned();
         media.push((name, bytes));
     }
-    let profile = ngfxe_emu_proto::factory::brings_profile(recipe.procedure.0)
+    let profile = brings_profile(recipe)
         .then(|| ngfxe_host::files::under(&r.dies, &ngfxe_emu_factory::profile_path(&recipe.build)))
         .and_then(|at| std::fs::read(at).ok())
         .filter(|p| ngfxe_emu_factory::profile::check(recipe.board, &die, p).is_ok());
@@ -168,8 +168,14 @@ fn dies(
         keep_work: false,
     };
     let (mut results, _) = factory::ensure_many(list, r, &opts, jobs, say);
-    for (rec, made) in list.iter().zip(&results) {
-        if matches!(made, Some(Ok(_))) && ngfxe_emu_proto::factory::brings_profile(rec.procedure.0) {
+    for (rec, made) in list.iter().zip(&results).filter(|(rec, _)| brings_profile(rec)) {
+        let there = match made {
+            Some(Ok(_)) => true,
+            // published from the cache where its inputs are missing
+            Some(Err(FactoryError::Absent(_))) => cached(r, rec).is_ok(),
+            _ => false,
+        };
+        if there {
             factory::bring_profile(rec, r, say);
         }
     }
@@ -492,7 +498,7 @@ fn publish_one(
                         &format!(
                             "  PUBLISHED {}{}{}",
                             line_of(&img),
-                            profile_note(&img),
+                            profile_note(&img, brings_profile(rec)),
                             built_note(d.built)
                         ),
                     );
@@ -598,11 +604,19 @@ pub(crate) fn line_of(img: &ngfxe_images::manifest::Image) -> String {
     )
 }
 
-/// What an image's line says of the profile it brings: its size as it is sent.
-pub(crate) fn profile_note(img: &ngfxe_images::manifest::Image) -> String {
-    img.profile.as_ref().map_or_else(String::new, |p| {
-        format!(", with a translator's profile ({})", size_text(p.file.size))
-    })
+/// Whether the images of `recipe`'s procedure bring a translator's profile.
+fn brings_profile(recipe: &BuildRecipe) -> bool {
+    ngfxe_emu_proto::factory::brings_profile(recipe.procedure.0)
+}
+
+/// What an image's line says of its translator's profile: its size as it is sent, or that there is none where its
+/// procedure's images bring one (`brings`).
+fn profile_note(img: &ngfxe_images::manifest::Image, brings: bool) -> String {
+    match &img.profile {
+        Some(p) => format!(", with a translator's profile ({})", size_text(p.file.size)),
+        None if brings => ", without its translator's profile".to_owned(),
+        None => String::new(),
+    }
 }
 
 fn built_note(built: bool) -> &'static str {

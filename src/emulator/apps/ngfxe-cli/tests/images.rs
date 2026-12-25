@@ -73,6 +73,53 @@ fn a_bring_up_die_booted_for_its_factory_state_is_published() {
     assert!(out.join("manifest.json").exists(), "{o}");
 }
 
+/// A cached WD2 image that can't be built here gets its translator's profile like one just built: the session is tried,
+/// and why there is none is said. With `--no-build` none is tried.
+#[cfg(feature = "wd2")]
+#[test]
+fn a_cached_image_s_profile_is_made_where_it_cannot_be_built() {
+    const WD2: &str = "rh51-v4.0421.4";
+    let scratch = TempDir::new("images-profile").expect("a scratch directory");
+    let d = scratch.path();
+    let die = synthetic_die("t0.01");
+    let recipe = ngfxe_emu_factory::find(WD2).expect("a recipe");
+    let (factory, machine) = ngfxe_emu_factory::pair_of(&recipe).expect("this ngfxe makes it");
+    let mut of_it: serde_json::Value = serde_json::from_slice(&support::stamp(&die)).expect("json");
+    of_it["build"] = WD2.into();
+    of_it["key"]["factory"] = factory.into();
+    of_it["key"]["machine"] = machine.into();
+    let dies = d.join("dies");
+    let at = dies.join(ngfxe_emu_factory::die_path(WD2));
+    std::fs::create_dir_all(at.parent().expect("a folder")).expect("the cache");
+    std::fs::write(&at, &die).expect("the die");
+    std::fs::write(
+        at.with_file_name("stamp.json"),
+        serde_json::to_vec_pretty(&of_it).expect("json"),
+    )
+    .expect("the stamp written");
+    let empty = d.join("no-inputs");
+    std::fs::create_dir_all(&empty).expect("an empty root");
+    let (empty, dies, out) = (s(&empty), s(&dies), s(&d.join("pub")));
+    let args = [
+        "factory",
+        "publish",
+        "--firmwares",
+        &empty,
+        "--corpus",
+        &empty,
+        "--dies",
+        &dies,
+        "--out",
+        &out,
+        WD2,
+    ];
+    let tried = format!("[{WD2}] no translator's profile: ");
+    let (_, o, e) = ngfxe(&args);
+    assert!(o.contains(&tried) || e.contains(&tried), "{o}{e}");
+    let (_, o, e) = ngfxe(&[&args[..], &["--no-build"]].concat());
+    assert!(!o.contains(&tried) && !e.contains(&tried), "{o}{e}");
+}
+
 /// A cached image whose stamp marks it a bring-up image laid with nothing booted is refused (`--no-build`): nothing is
 /// published.
 #[test]
