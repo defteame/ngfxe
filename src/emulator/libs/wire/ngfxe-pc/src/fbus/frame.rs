@@ -13,7 +13,7 @@
 //! | a first frame with frames-to-go 0 | a whole message | refused (`ErrSequence`) |
 //! | a next frame | taken without a first frame; frames-to-go 1 (or 0) ends the message; countdown unchecked | refused (`ErrSequence`) unless a message is open and frames-to-go counts down by one |
 //! | messages of two types at once | one open message per type | one at a time: another type's first frame starts over, its next frame is refused (`ErrTypeMix`, or `ErrSequence` when frames-to-go does not fit) |
-//! | a sequence byte that repeats its type's last | a retransmission: ACKed again, not kept | a repeated first frame restarts its message, a repeated next frame is refused (`ErrSequence`) |
+//! | the type and the sequence byte of the frame before | a retransmission: ACKed again, not kept | a repeated first frame restarts its message, a repeated next frame is refused (`ErrSequence`) |
 //! | frames ACKed | all but ACKs, the trace (0x00) included | all but ACKs and the trace (`type_needs_ack`) |
 //! | reading | a buffer scan that resynchronises on the frame id | a byte-at-a-time state machine over fixed buffers |
 //! | a checksum failure | counted; the scan resumes from the frame's second byte | counted; the frame is skipped whole (`ErrChecksum`) |

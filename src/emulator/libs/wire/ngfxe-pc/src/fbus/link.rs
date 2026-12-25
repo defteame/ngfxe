@@ -4,9 +4,13 @@
 //! multi-frame messages put together.
 //!
 //! Every frame but an ACK is ACKed as it is read, before its message is complete, in both dialects, though gnokii
-//! leaves RLP (0xF1) unACKed and Gammu the trace (0x00) (Gammu's `fbus2.c`, gnokii's `fbus.c`). A frame that repeats
-//! its type's last sequence byte is a retransmission: ACKed again, not kept. A frame with 0x40 in its sequence starts
-//! a message; frames-to-go 1 (or 0) ends it.
+//! leaves RLP (0xF1) unACKed and Gammu the trace (0x00) (Gammu's `fbus2.c`, gnokii's `fbus.c`). A frame with the type
+//! and the sequence byte of the one before it is a retransmission: ACKed again, not kept. A frame with 0x40 in its
+//! sequence starts a message; frames-to-go 1 (or 0) ends it.
+//!
+//! The phone keeps a frame at the head of its list until it is ACKed: with no ACK it sends it three times, half a second
+//! apart, and nothing else between (the 6220 06.34, the 1100 08.11, the 6610i 04.40 \[C:run\]). Its counter has eight
+//! values for all types together, so the same type and sequence byte after other frames is a new frame.
 //!
 //! **The waits are the tools'.** [`Link::wait`] reads in slices of at most 200 ms, one read of the wire per slice
 //! ([`Link::pump`]); the virtual PC is polled at the same moments of guest time.
@@ -135,7 +139,8 @@ pub struct Link {
     /// gnokii's one-shot: the next frame is the session's first.
     pub first: bool,
     parts: BTreeMap<u8, Message>,
-    last_seq: BTreeMap<u8, u8>,
+    /// The type and the sequence byte of the phone's last frame, ACKs aside.
+    last: Option<(u8, u8)>,
     /// Messages received and not yet taken by a wait.
     pub messages: Vec<Message>,
     /// Every ACK the phone sent (a sequence that counts ACKs clears it first).
@@ -172,7 +177,7 @@ impl Link {
             seq: 0,
             first: dialect == Dialect::Gnokii,
             parts: BTreeMap::new(),
-            last_seq: BTreeMap::new(),
+            last: None,
             messages: Vec::new(),
             acks: Vec::new(),
             frames: Vec::new(),
@@ -355,10 +360,9 @@ impl Link {
         let f = Frame { typ, block, t: now };
         self.frames.push(f.clone());
         self.ack(typ, f.seq());
-        if self.last_seq.get(&typ) == Some(&f.seq()) {
+        if self.last.replace((typ, f.seq())) == Some((typ, f.seq())) {
             return; // a retransmission: ACKed again, not kept
         }
-        self.last_seq.insert(typ, f.seq());
         if f.seq() & SEQ_FIRST_FRAME != 0 || !self.parts.contains_key(&typ) {
             self.parts.insert(
                 typ,

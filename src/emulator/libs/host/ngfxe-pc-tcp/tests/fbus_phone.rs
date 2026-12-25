@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The FBUS sequences against a scripted phone on a clock the test moves (no socket, no emulator): the sequence
-//! bytes of gnokii's and Gammu's sessions, the ACKs, a retransmission ACKed and not kept, a message in three frames,
-//! and the Level 0–1 probes' verdicts. The phone's answers are synthetic: real layouts, made-up values.
+//! bytes of gnokii's and Gammu's sessions, the ACKs, a retransmission ACKed and not kept, the same sequence byte on a
+//! new frame, a message in three frames, and the Level 0–1 probes' verdicts. The phone's answers are synthetic: real
+//! layouts, made-up values.
 
 use std::collections::VecDeque;
 use std::io;
@@ -283,6 +284,28 @@ fn a_retransmission_is_acked_again_and_not_kept() {
     assert!(link.messages.is_empty(), "the retransmission is not a second message");
     let phone = link.into_wire();
     assert_eq!(phone.sent(TYPE_ACK).len(), 2, "both copies ACKed");
+}
+
+/// The phone counts its frames of every type together, and only to eight: an answer eight frames after the last one of
+/// its type has the same sequence byte, and is a new answer.
+#[test]
+fn an_answer_eight_frames_after_the_last_of_its_type_is_kept() {
+    let version = || (0x1B, at10(0x08, VERSION));
+    let mut link = Link::new(
+        Phone::new(Box::new(move |_, _, k| {
+            let others = if k == 1 { 0 } else { 7 };
+            let mut said = vec![(0x0A, vec![0x01, 0x6A, 0x00, 0x1E, 0x64, 0x3E]); others];
+            said.push(version());
+            Some(said)
+        })),
+        Dialect::Gnokii,
+    );
+    for _ in 0..2 {
+        let m = link
+            .request(0x1B, &[0x00, 0x01, 0x00, 0x07, 0x01, 0x00], None, Some(&[0x08]))
+            .unwrap();
+        assert_eq!(m.frames[0].seq(), 0x40);
+    }
 }
 
 /// The phone of the Level 0–1 probes (synthetic payloads).
