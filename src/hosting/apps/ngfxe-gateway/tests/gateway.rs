@@ -1139,7 +1139,13 @@ fn the_metrics_count_what_happened_and_name_nobody() {
 fn the_metrics_port_serves_the_metrics_alone() {
     let r = start(prod(), canned());
     assert_eq!(post(&r, "198.51.100.120", &fetch(1, "http://wap.example/")).status, 200);
-    let on_admin = send(r.admin, &req("GET", "/metrics", &[], b""));
+    // the fetch's connection counts as open until the gateway has closed it, a moment after its answer: then every
+    // figure stands
+    let on_admin = || send(r.admin, &req("GET", "/metrics", &[], b""));
+    wait_for("the fetch's connection counted closed", || {
+        on_admin().text().contains("\nngfxe_gw_connections_open 0\n")
+    });
+    let on_admin = on_admin();
     let on_metrics = send(r.metrics, &req("GET", "/metrics", &[], b""));
     assert_eq!((on_admin.status, on_metrics.status), (200, 200));
     assert_eq!(on_metrics.text(), on_admin.text(), "the same text");
