@@ -179,6 +179,10 @@ pub const MFI_RX_FSM: NetId = NetId(0x433);
 /// MFI's TX FSM's event: the UPP's `HW_MFITxFSMInt`, source `0x434` (group 5 bit 2) \[C:fw: the same handler, the id in
 /// `MFIFSMIIDR` bits 3–0 (`0x01A503`)\].
 pub const MFI_TX_FSM: NetId = NetId(0x434);
+/// The end of a transfer of the DSP's own DMA: the UPP's `HW_DSPDMAInt`, source `0x424` (group 4 bit 4), the DSP's
+/// vector 6 \[C:fw: the handler (`0x01AB3C` on 4.0421.4, `0x01B068` on 5.53.0) reads the DMA's done bits\]
+/// ([`crate::devs::DspSide::dma`]).
+pub const LEAD3_DMA: NetId = NetId(0x424);
 /// SIMIF's line: the CTSI's FIQ source 9 (group 0 bit 2), as on the UPP and TIKU \[C:fw: the cellular software's SIM
 /// driver masks and unmasks its source 8, which its table holds at that bit; the table begins at the UPP's source 1,
 /// so its numbers are one lower\].
@@ -353,18 +357,22 @@ mod tests {
     }
 
     /// The two FSMs' events are the bits of the CTSI's group 5 that the DSP's vector 7 handler tests, the codec
-    /// interface's frame the bit of group 4 its vector 4 handler acknowledges.
+    /// interface's frame the bit of group 4 its vector 4 handler acknowledges, its DMA's end the bit of its vector 6.
     #[test]
     fn the_dsp_s_events_are_its_handlers_bits() {
         let at = |net: NetId| ctsi::src_lookup(u32::from(net.0));
         assert_eq!((at(MFI_RX_FSM), at(MFI_TX_FSM)), (Some((5, 3)), Some((5, 2))));
         assert_eq!(net(MFI_RX_FSM), Net::Ctsi(0x433));
         assert_eq!(at(UIF_CODEC), Some((4, 5)));
-        assert!(
-            crate::dsp::DSP_ROUTES
-                .iter()
-                .any(|r| (r.group, r.bits, r.vector) == (4, 1 << 5, 4))
-        );
+        assert_eq!(at(LEAD3_DMA), Some((4, 4)));
+        for (bit, vector) in [(5, 4), (4, 6)] {
+            assert!(
+                crate::dsp::DSP_ROUTES
+                    .iter()
+                    .any(|r| (r.group, r.bits, r.vector) == (4, 1 << bit, vector)),
+                "vector {vector}"
+            );
+        }
     }
 
     /// The trace window is the SoC table's `TRACE` row, byte for byte: OSMOCMD at `0x0DFD0000`, the kernel's text port

@@ -179,6 +179,7 @@ enum Sec {
     CoderUnit,
     RfDie,
     Rhea,
+    DspDma,
     MdiIrq,
     MdiSm,
 }
@@ -388,6 +389,7 @@ impl Wd2Node {
             add(Sec::Coder, Place::ONLY, &ngfxe_ip_upp::coder::SECTION);
             add(Sec::CoderUnit, Place::ONLY, &ngfxe_ip_upp::coder::UNIT_SECTION);
             add(Sec::Rhea, Place::ONLY, &ngfxe_ip_lead3::rhea::SECTION);
+            add(Sec::DspDma, Place::ONLY, &ngfxe_ip_lead3::dma::SECTION);
             add(Sec::MdiIrq, Place::ONLY, &ngfxe_ip_upp::mdi::irq::SECTION);
             if self.fab.d.lle.as_deref().is_some_and(|l| l.sm.is_some()) {
                 add(Sec::MdiSm, Place::ONLY, &ngfxe_ip_upp::mdi::sm::SECTION);
@@ -895,6 +897,7 @@ impl Node for Wd2Node {
             | Sec::CoderUnit
             | Sec::RfDie
             | Sec::Rhea
+            | Sec::DspDma
             | Sec::MdiIrq
             | Sec::MdiSm => {
                 if let Some(l) = f.d.lle.as_deref_mut() {
@@ -924,6 +927,7 @@ impl Node for Wd2Node {
                         Sec::Coder => l.coder.visit(v),
                         Sec::CoderUnit => l.coder.unit.visit(v),
                         Sec::Rhea => l.rhea.visit(v),
+                        Sec::DspDma => l.dma.visit(v),
                         Sec::MdiIrq => l.irq.visit(v),
                         Sec::MdiSm => {
                             if let Some(m) = l.sm.as_mut() {
@@ -1441,7 +1445,7 @@ impl GuestPeek for CorePeek<'_> {
 
 impl Wd2Node {
     /// `dsp`: the DSP's lines where it runs its own code: its agent's (gate, pc, counts, release), its views', the MDI
-    /// tap's counts, the interrupt logic's and the radio's (`crate::radio`).
+    /// tap's counts, the interrupt logic's, its DMA's and the radio's (`crate::radio`).
     #[must_use]
     pub fn dsp_lines(&self) -> Vec<String> {
         let mut s = String::new();
@@ -1461,6 +1465,7 @@ impl Wd2Node {
                 if let Some(m) = l.sm.as_ref() {
                     let _ = m.report(&mut s);
                 }
+                let _ = l.dma.report(&mut s);
                 let _ = l.radio_report(&mut s);
             }
         }

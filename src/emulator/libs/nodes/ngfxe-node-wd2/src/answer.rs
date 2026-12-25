@@ -9,9 +9,10 @@
 //! connection-test lines at offsets of their own), the UPP's STI window, the PDA generation's display port, DMA and
 //! GPIO; WD2's system controller, interrupt controllers and timers are its own ([`ngfxe_ip_wd2::sysctl`],
 //! [`ngfxe_ip_wd2::sysicv`], [`ngfxe_ip_wd2::systimer`]). In LLE mode the DSP's side has the UPP's MFI, SCU and CODER
-//! and the megacell's RHEA bridge ([`crate::devs::DspSide`]). The trace window is the UPP boards' OSMO part at this die's base
-//! ([`crate::wiring::TRACE`]). The DSP's large RAM and the API RAM are stores in the DSP's order, each behind the
-//! MCU's lanes ([`crate::dsp_views`], [`crate::api`]). Every other row is a catch-all ([`crate::catchall`]).
+//! and the megacell's RHEA bridge and DMA ([`crate::devs::DspSide`]). The trace window is the UPP boards' OSMO part at
+//! this die's base ([`crate::wiring::TRACE`]). The DSP's large RAM and the API RAM are stores in the DSP's order, each
+//! behind the MCU's lanes ([`crate::dsp_views`], [`crate::api`]). Every other row is a catch-all
+//! ([`crate::catchall`]).
 
 use crate::map::{BLOCKS, Block};
 
@@ -109,6 +110,9 @@ pub enum Answer {
     /// The megacell's RHEA bridge: in LLE mode `ngfxe-ip-lead3`'s latches, at the UPP's offset in this die's DSP side
     /// ([`crate::devs::DspSide`]); a catch-all without the DSP (no MCU code reaches it).
     Rhea,
+    /// The DSP's own DMA: in LLE mode `ngfxe-ip-lead3`'s, at the UPP's place in the megacell's private pages, its words
+    /// moved by the node ([`crate::devs::DspSide::dma`]); a catch-all without the DSP (no MCU code reaches it).
+    DspDma,
     /// The trace window: `ngfxe-part-trace`'s OSMO at the row's place ([`crate::wiring::TRACE`]), unless the run leaves
     /// it unmapped (`--no-osmo`), when it is a catch-all.
     Trace,
@@ -151,6 +155,7 @@ pub const fn answer(b: &Block) -> Answer {
         b"CODER" => Answer::Coder,
         b"SCU" => Answer::Scu,
         b"RHEA" => Answer::Rhea,
+        b"DSPDMA" => Answer::DspDma,
         b"TRACE" => Answer::Trace,
         _ => Answer::CatchAll,
     }
@@ -266,6 +271,14 @@ mod tests {
                 Some(ngfxe_ip_upp::coder::SIZE)
             ),
             "the UPP's window"
+        );
+        assert_eq!(
+            (at(Answer::DspDma), size(Answer::DspDma)),
+            (
+                alloc::vec![0x0C14_0000 + 2 * u32::from(ngfxe_ip_lead3::dma::BASE)],
+                Some(2 * ngfxe_ip_lead3::dma::WORDS as u32)
+            ),
+            "the DMA's ports by the RHEA bus's rule"
         );
         assert_eq!(at(Answer::Trace), [crate::wiring::TRACE.base()]);
         assert_eq!(size(Answer::Trace), Some(crate::wiring::TRACE.window_size()));

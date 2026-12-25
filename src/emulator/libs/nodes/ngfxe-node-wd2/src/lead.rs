@@ -16,9 +16,9 @@
 //!
 //! What does ([`Why`]): an interrupt line that differs from the lead's first step on at a step's end; a controller's
 //! source that the MCU read empty in the lead and that is no longer; the machine's own ends (a stop, an abort, the
-//! power, a report); a device phase that moves the MCU's memory (the memory card's block, the camera's picture), before
-//! it; the DSP's write into the SDRAM, before it; its read of a word there the MCU wrote in the lead, before it (it fetches
-//! no code there, `crate::dsp_views`).
+//! power, a report); a device phase that moves the MCU's memory (the memory card's block, the camera's picture, a
+//! transfer of the DSP's own DMA to or from the SDRAM), before it; the DSP's write into the SDRAM, before it; its read of
+//! a word there the MCU wrote in the lead, before it (it fetches no code there, `crate::dsp_views`).
 //! The DSP stops *before* such an access with its bundle undone ([`BusFault::Stall`]): what the bundle wrote is put
 //! back, and the ports it had reached answer it again as they did when it runs once more ([`Bundle`]).
 //!
@@ -689,9 +689,12 @@ impl Fab {
         None
     }
 
-    /// Whether the device phase at `now` may move the MCU's memory itself: the card's block, the camera's picture.
+    /// Whether the device phase at `now` may move the MCU's memory itself: the card's block, the camera's picture, a
+    /// transfer of the DSP's own DMA there. That one's reads count too: the MCU may have written the words in the lead.
     fn moves_memory(&self, now: u64) -> bool {
-        self.d.slot.run.due() <= now || self.d.camera.as_deref().is_some_and(|c| c.due() <= now)
+        self.d.slot.run.due() <= now
+            || self.d.camera.as_deref().is_some_and(|c| c.due() <= now)
+            || self.dma_meets_sdram(now)
     }
 
     /// Whether the MCU's next instruction would have seen the step that just ended.

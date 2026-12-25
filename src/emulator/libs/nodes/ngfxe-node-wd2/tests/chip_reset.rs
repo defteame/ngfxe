@@ -112,3 +112,50 @@ fn a_reset_holds_the_dsp() {
     assert_eq!(count(&n), was, "the DSP is held");
     assert!(n.powered(), "the phone is on");
 }
+
+/// A transfer of the DSP's own DMA under way at a reset of the chip goes with it, and its end is not asked for. The DSP's
+/// next start finds the DMA as at power-on, and the transfer it starts ends in its own time.
+#[test]
+fn a_reset_drops_a_transfer_of_the_dsp_s_own_dma() {
+    // one transfer ends between two resets, and the reset meets the next
+    let program = at_its_dma(&|p| transfer(p, 1, 2_500, 0, dsp_word(0x0A10_0000), 0x0201));
+    let make = || build(&restarts(90, 23, 4), &program);
+    let dma = |n: &Wd2Node| n.fab().d.lle.as_deref().unwrap().dma.clone();
+    let until = |n: &mut Wd2Node, there: &dyn Fn(&Wd2Node) -> bool| {
+        while !there(n) {
+            let next = n.clock().steps + 1;
+            assert!(next < 40_000, "not there: {:?}", dma(n));
+            run(n, next);
+        }
+    };
+    let mut n = make();
+    until(&mut n, &|n| dma(n).n_started == 2);
+    let due = dma(&n).due();
+    until(&mut n, &|n| n.fab().word(STARTS) == Some(2));
+    assert!(n.clock().steps < due, "the second one is under way");
+    let d = dma(&n);
+    assert_eq!(
+        (d.due(), d.n_done, d.n_started),
+        (u64::MAX, 1, 2),
+        "it goes with the chip"
+    );
+    assert!(d.word.iter().all(|w| *w == 0), "the ports at reset: {:X?}", d.word);
+    until(&mut n, &|n| dma(n).n_started == 3);
+    let next = dma(&n).due();
+    assert!(next > due + 1, "{next}, {due}");
+    run(&mut n, next - 1);
+    assert_eq!((dma(&n).n_done, own(&n, ENDS)), (1, 1), "nothing of the second");
+    run(&mut n, next);
+    assert_eq!(dma(&n).n_done, 2);
+    until(&mut n, &|n| own(n, ENDS) == 2);
+    // and the same with every way the node runs ahead of the DSP, reset after reset
+    let all = [MCU_LEAD_BACK, MCU_LEAD, MCU_STRETCH, DSP_BATCH, QUIET_PORTS];
+    let [_, n] = same(&make, [&[MCU_LEAD], &all], &POINTS);
+    let (d, starts) = (dma(&n), n.fab().word(STARTS).unwrap());
+    let dropped = (d.n_started - d.n_done) as u32;
+    assert!(
+        starts > 50 && dropped + 1 >= starts,
+        "{dropped} dropped in {starts} starts"
+    );
+    assert!(d.n_done as u32 + 1 >= starts, "{d:?}");
+}

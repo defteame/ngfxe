@@ -11,9 +11,9 @@
 use ngfxe_desc::soc::upp::TestifLine;
 use ngfxe_desc::soc::wd2::Wd2RevFacts;
 use ngfxe_desc::{
-    CoreFacts, CoreIds, CoreKind, DspBody, DspFacts, DspFlash, DspInterface, DspKind, DspProgramHome, DspRamGeometry,
-    DspRole, DspWindow, Endian, Ev, Fact, Lead3MegacellFacts, MaskedU32, PllFormula, RheaMap, SiliconRev, SocFacts,
-    SocKind,
+    CoreFacts, CoreIds, CoreKind, DmaLocalMap, DspBody, DspFacts, DspFlash, DspInterface, DspKind, DspProgramHome,
+    DspRamGeometry, DspRole, DspWindow, Endian, Ev, Fact, Lead3MegacellFacts, MaskedU32, PllFormula, RheaMap,
+    SiliconRev, SocFacts, SocKind,
 };
 
 /// The parts list's row of the die.
@@ -219,7 +219,17 @@ pub static UPP_WD2_V3_2E: SiliconRev = SiliconRev {
                     "words as the UPP8M's Lead3 [D]; the DARAM/SARAM split is not read"
                 ),
             ),
-            local_map: Fact::Unknown("no driver of this die's DSP DMA is read"),
+            local_map: Fact::d(
+                DmaLocalMap::High,
+                concat!(
+                    wd2_builds!(
+                        "(the DSP's DMA driver, its start at program byte 0x800202, takes 0x8000 from the CPU's data ",
+                        "word for the local address, with no check) [C:fw]; "
+                    ),
+                    "survey:wd2-6600 (the next product's program: the same driver at the same place) [C:fw]; ", // not-a-model-name: the survey's id
+                    "the driver's map taken as the silicon's, the UPP8M v2.2's [D]"
+                ),
+            ),
             banks: Fact::Unknown(BANKS_UNREAD),
             bank_moves: Fact::Unknown(BANKS_UNREAD),
             api_ram: Fact::Known(

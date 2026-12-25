@@ -14,9 +14,9 @@
 //! ([`NameBasis`]).
 //!
 //! Catch-all blocks ([`Kind::CatchAll`]): the blocks at the UPP's offsets no code of the build reaches (RHEA, EBUSC,
-//! CODER, RXMODEM, SCU, MFI, BODYIF), and the spans between blocks no code reaches \[C:fw negative\]. The blocks whose
-//! interrupt sources the kernel names but whose registers no code reaches have no place ([`UNPLACED`]). The registers
-//! code reaches that no table names are [`UNNAMED`] \[U\].
+//! CODER, RXMODEM, SCU, MFI, BODYIF), the DSP's own DMA, which its program alone reaches, and the spans between blocks
+//! no code reaches \[C:fw negative\]. The blocks whose interrupt sources the kernel names but whose registers no code
+//! reaches have no place ([`UNPLACED`]). The registers code reaches that no table names are [`UNNAMED`] \[U\].
 //!
 //! Which rows a model answers is in [`crate::answer`]; every other row logs its accesses ([`crate::catchall`]).
 
@@ -181,6 +181,13 @@ const UPP_PLACE: Ev = Ev::d(census!(
     "(the 2G body's and the DSP side's registers the build reaches sit at the UPP8M's offsets, 0x06140000 higher: ",
     "CTSI at 0x0C150000, LEAD3MMI at 0x0C142000) [C:fw]; the block's place and size are the UPP8M's block table's ",
     "(ngfxe:src/shared/libs/soc/ngfxe-regs/src/upp8m.rs) taken to this die [D]; no code reaches it [C:fw negative]"
+));
+
+/// The evidence of the megacell's DMA: the ports the DSP's own program reaches, by the RHEA bus's rule.
+const DSP_PORTS: Ev = Ev::d(census!(
+    "(the DSP program's DMA driver: the global registers at ports 0x1801-0x1805, a channel's every 16 ports from ",
+    "0x1810, four channels) [C:fw]; port p at 0x0C140000 + 2p, the die's RHEA rule [D]; no MCU code reaches it ",
+    "[C:fw negative], and whether the MCU's bus shows the private pages at all is not read"
 ));
 
 /// The evidence of a block the census places by the registers code reaches, its extent the UPP8M's for the same block.
@@ -528,7 +535,20 @@ pub const BLOCKS: &[Block] = &[
         "the Lead3's memory interface: its control and four address-control registers, written by the DSP start",
         UPP_EXTENT,
     ),
-    gap("LEAD3MMI..DSPPLL", 0x0C14_200E, 0x0C14_8000),
+    gap("LEAD3MMI..DSPDMA", 0x0C14_200E, 0x0C14_3000),
+    row(
+        "DSPDMA",
+        0x0C14_3000,
+        0xA0,
+        Kind::CatchAll,
+        NameBasis::Use,
+        0,
+        &[],
+        "the DSP's own DMA, four channels in the megacell's private pages (the DSP's ports 0x1800-0x184F): no MCU code \
+         reaches it",
+        DSP_PORTS,
+    ),
+    gap("DSPDMA..DSPPLL", 0x0C14_30A0, 0x0C14_8000),
     row(
         "DSPPLL",
         0x0C14_8000,
@@ -1062,7 +1082,10 @@ mod tests {
             .filter(|b| b.kind == Kind::CatchAll && b.basis != NameBasis::None)
             .map(|b| b.name)
             .collect();
-        assert_eq!(named, ["RHEA", "EBUSC", "CODER", "RXMODEM", "SCU", "MFI", "BODYIF"]);
+        assert_eq!(
+            named,
+            ["RHEA", "DSPDMA", "EBUSC", "CODER", "RXMODEM", "SCU", "MFI", "BODYIF"]
+        );
         let unplaced: Vec<&str> = UNPLACED.iter().map(|u| u.name).collect();
         assert_eq!(unplaced, ["IR4M", "PIPO", "WBCDMA", "RTC"]);
         for u in UNPLACED {

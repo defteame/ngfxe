@@ -22,6 +22,8 @@ ngfxe-cpu-c55x = { workspace = true }
 ngfxe-emu-core = { workspace = true }
 ngfxe-emu-bus = { workspace = true }
 ngfxe-emu-state = { workspace = true }
+# the megacell's DMA, whose words the node moves (`dma`)
+ngfxe-ip-lead3 = { workspace = true }
 # the receive path's noise floor (`rx`) in the DSP's format
 ngfxe-um = { workspace = true }
 

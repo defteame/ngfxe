@@ -352,7 +352,7 @@ How to read it:
 | `ngfxe-ip-upp::sti.dsp` | L0 | L1 | Own code: DSP trace messages are framed by an assumed rule. | A misframed message. | yes |
 | `ngfxe-ip-lead3::RHEA` | L0 | L1 | Own code: only the CPU domain stops at `IDLE`. | A DSP timer that should stop. | yes |
 | `ngfxe-ip-lead3::lead3.page` | L0 | L1 | Own code: the DSP's private I/O pages are latches. | A DSP timer the firmware awaits. | yes |
-| `ngfxe-ip-lead3::lead3.dma` | L1 | L2 | Own code: DSP DMA takes one tick a word. | A transfer the firmware times. | yes |
+| `ngfxe-ip-lead3::lead3.dma` | L1 | L2 | Own code: the DSP's own DMA, on the UPP phones, the 7610 and the 6600, takes one tick a word; the words move together at the transfer's end, and no transfer fails. | A transfer the firmware times. | yes |
 | `ngfxe-ip-upp::mdi.irq` | L1 | L1 | Own code: mailbox interrupts follow an assumed rule. | Mail taken a run late. | yes |
 | `ngfxe-ip-wd2::pda.dif` | L1 | L2 | The 6230's display port hands each FIFO word to the panel at once; its drained bit always reads set. | A driver that times a transfer; a slow panel. | yes |
 | `ngfxe-ip-wd2::pda.ccp` | L1 | L2 | The camera port of the 6230 and the 7610 tells a picture's start and end by its status and interrupt; the picture's words pass to the copy engine together at its end, and its FIFO read by the MCU gives 0. | A driver that reads the FIFO itself or times a transfer. | yes |

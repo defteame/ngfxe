@@ -12,6 +12,7 @@ use ngfxe_emu_core::trace::tag;
 use ngfxe_emu_core::visit::visit_fact;
 use ngfxe_emu_core::{Access, AccessCtx, BusChange, Ctx, EffectSink, Effects, NetId, StoreId, TraceRec, Width};
 use ngfxe_emu_state::{Visit, Visitor};
+use ngfxe_ip_lead3::dma::{Dma, LocalMap};
 use ngfxe_ip_lead3::rhea::Rhea;
 use ngfxe_ip_tiku::tc::Tc;
 use ngfxe_ip_upp::accif::Accif;
@@ -248,7 +249,10 @@ pub struct Devs {
 /// - the megacell's RHEA bridge (`ngfxe-ip-lead3`'s latches at the UPP's offset, its row `RHEA`), whose idle
 ///   configuration the DSP's idle routine writes and reads back, and which the core reads as `IDLE` executes \[D: the
 ///   same idle routine as the UPP's; C:run: with a catch-all there the routine spins reading `RHEA_ICR` back at
-///   `0x01B941`\].
+///   `0x01B941`\];
+/// - the megacell's DMA (`ngfxe-ip-lead3`'s at the UPP's ports), its words moved by the node (`crate::dma`) \[C:run:
+///   with a catch-all there no transfer ends, so the DSP never idles again once it has started one: 4.0421.4 as the
+///   phone first sends or receives packet data\].
 pub struct DspSide {
     /// MFI.
     pub mfi: Mfi,
@@ -268,6 +272,8 @@ pub struct DspSide {
     pub rx_delay: Option<Box<RxDelay>>,
     /// The RHEA bridge.
     pub rhea: Rhea,
+    /// The DSP's own DMA (`crate::dma`).
+    pub dma: Dma,
     /// The MDI's interrupt logic: the MCU's `0x405` and `0x406` from the DSP's cursors ([`crate::mdi`]).
     pub irq: MdiIrq,
     /// The MDI's state machines, in LLE mode: the DSP's m2d source from the MCU's posts ([`crate::mdi::sm`]).
@@ -287,13 +293,14 @@ pub(crate) struct RfChain {
 }
 
 impl DspSide {
-    /// The blocks at reset, with the board's radio chain `rf`, the rings' `layout` and, in LLE mode, the MDI's state
-    /// machines `sm`. MFI's clocks are the node's tick and the CTSI's system clock.
+    /// The blocks at reset, with the board's radio chain `rf`, the rings' `layout`, in LLE mode the MDI's state machines
+    /// `sm`, and the die's `map` of the DMA's local port. MFI's clocks are the node's tick and the CTSI's system clock.
     pub(crate) fn new(
         rf: RfChain,
         cell: Option<Box<CellAir>>,
         layout: ngfxe_mdi::Layout,
         sm: Option<MdiSm>,
+        map: LocalMap,
     ) -> DspSide {
         DspSide {
             mfi: Mfi::with_clocks(
@@ -311,6 +318,7 @@ impl DspSide {
             cell,
             rx_delay: rf.rx_delay.map(|ticks| Box::new(RxDelay::new(ticks))),
             rhea: Rhea::new(crate::masters::DSP),
+            dma: Dma::with_map(crate::masters::DSP, crate::fabric::TPS, map),
             irq: crate::mdi::irq(layout),
             sm,
             layout,
@@ -567,6 +575,10 @@ impl Devs {
                 Some(l) => Device::read(&mut l.rhea, a, fx),
                 None => self.catch.access(row, a, 0, fx),
             },
+            Some(Answer::DspDma) => match self.lle.as_deref_mut() {
+                Some(l) => Device::read(&mut l.dma, a, fx),
+                None => self.catch.access(row, a, 0, fx),
+            },
             Some(Answer::Coder) => match self.lle.as_deref_mut() {
                 Some(l) => Device::read(&mut l.coder, a, fx),
                 None => self.catch.access(row, a, 0, fx),
@@ -663,6 +675,12 @@ impl Devs {
                     let _ = self.catch.access(row, a, value, fx);
                 }
             },
+            Some(Answer::DspDma) => match self.lle.as_deref_mut() {
+                Some(l) => Device::write(&mut l.dma, a, value, fx),
+                None => {
+                    let _ = self.catch.access(row, a, value, fx);
+                }
+            },
             Some(Answer::Trace) => match self.osmo.as_mut() {
                 Some(o) => trace_write(o, a, value, fx),
                 None => {
@@ -705,6 +723,7 @@ impl Devs {
             Answer::Mfi => self.lle.as_deref().and_then(|l| Device::peek(&l.mfi, off, w)),
             Answer::Scu => self.lle.as_deref().and_then(|l| Device::peek(&l.scu, off, w)),
             Answer::Rhea => self.lle.as_deref().and_then(|l| Device::peek(&l.rhea, off, w)),
+            Answer::DspDma => self.lle.as_deref().and_then(|l| Device::peek(&l.dma, off, w)),
             Answer::Coder => self.lle.as_deref().and_then(|l| Device::peek(&l.coder, off, w)),
             // the API RAM's bytes are the store's, which a peek of a memory reads
             _ => None,

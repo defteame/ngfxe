@@ -161,6 +161,44 @@ fn a_second_access_leaves_the_set_back_before_the_dsp_s() {
     }
 }
 
+/// The DSP's own DMA at the SDRAM beside the MCU: a block it reads there waits for what the MCU wrote, and one it writes
+/// there comes in its step.
+#[test]
+fn a_transfer_of_the_dsp_s_own_meets_the_sdram_in_its_step() {
+    let mut m = Asm::default();
+    release(&mut m);
+    m.lit(2, 0x0A00_1000)
+        .lit(4, TO_DSP.1)
+        .lit(11, TO_MCU.1)
+        .label("turn")
+        .op(0xE1DB_A0B0) // LDRH r10, [r11]
+        .op(0xE088_800A) // ADD r8, r8, r10
+        .op(0xE582_8008) // STR r8, [r2, #8]
+        .op(0xE285_5001) // ADD r5, r5, #1
+        .op(0xE1C4_50B0) // STRH r5, [r4]
+        .b(0xEA, "turn");
+    let code = m.done();
+    for (reads, writes) in [(true, false), (false, true), (true, true)] {
+        let mut p = Vec::new();
+        if reads {
+            transfer(&mut p, 0, 40, 0x1000, TO_DSP.0, 0x0201);
+        }
+        if writes {
+            transfer(&mut p, 1, 52, 0x1000, TO_MCU.0, 0x0241);
+            add_one(&mut p, 0x9000);
+        }
+        work(&mut p, 60);
+        add_one(&mut p, 0x3000);
+        p.extend_from_slice(&far(CODE));
+        let ([on, _], n) = same(&|| build(&code, &p), &POINTS);
+        assert!(on.back[3] > 100, "a device's block: {on:?}");
+        let dma = &n.fab().d.lle.as_deref().unwrap().dma;
+        assert!(dma.n_done > 100 && dma.n_refused == 0, "{dma:?}");
+        assert!(own(&n, 0x9000) != 0, "the words at the DSP");
+        assert_eq!(n.fab().word(0x0A00_1008).unwrap() != 0, writes, "the words at the MCU");
+    }
+}
+
 /// A device's interrupt while the MCU is ahead: it finds the MCU at the instruction the steps have it at, taken, polled or
 /// waited for.
 #[test]

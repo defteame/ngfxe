@@ -4,7 +4,7 @@
 //! firmware's use\]. Four channels move words between the DSP's own RAM (the local port) and its data space (the
 //! external port). Each start runs one transfer; at its end the channel's done bit is set and `HW_DSPDMAInt` raised (on
 //! the UPP8M `0x424`, the CTSI's IIDR5 bit 4, the Lead3's vector 6) on the net the node wires
-//! (`ngfxe_node_upp::wiring::LEAD3_DMA`).
+//! (`LEAD3_DMA` in each node's `wiring`: the UPP's and the WD2's).
 //!
 //! The speech code needs it \[C\]. The voice recorder's first request (`E8/19`) makes it load 6,192 words from bank 7
 //! into its RAM in three transfers (RH-20 04.08: `0x20CDFB` → `0xB5F6`, 988 words; `0x20D1D7` → `0xCD26`, 256;
@@ -14,7 +14,8 @@
 //!
 //! The firmware's use, at RH-20 04.08's addresses \[C: the code, read; the machine's runs\]. Family B's code has the
 //! same shape at its own: RM-37 03.10's driver forms a channel's port at `0x4202CF`, its `HW_DSPDMAInt` handler reads
-//! `0x1802` twice at `0x041E40`, and its initialisation reads `0x1802` and `0x1804` at `0x83DA61`.
+//! `0x1802` twice at `0x041E40`, and its initialisation reads `0x1802` and `0x1804` at `0x83DA61`. So do the WD2
+//! programs' (`ngfxe-node-wd2`'s `src/dma.rs` has their addresses).
 //!
 //! | Port | The firmware | The model |
 //! |---|---|---|
@@ -37,9 +38,9 @@
 //!
 //! The model latches the registers. A start fixes the transfer (source, destination, count) from the channel's
 //! registers at that write and makes it due [`TICKS_A_WORD`] machine ticks a word later \[S: the rate is not measured;
-//! the firmware waits for the done\]. At the due tick the node (`ngfxe-node-upp`, which owns the memory) moves the
-//! words through the DSP's memory view and calls [`Dma::complete`]. A channel runs one transfer at a time; a start
-//! while one is in flight replaces it \[S: the driver never does so; it queues\].
+//! the firmware waits for the done\]. At the due tick the node, which owns the memory, moves the words through the
+//! DSP's memory view (`ngfxe_subsys_lead3::dma`) and calls [`Dma::complete`]. A channel runs one transfer at a time; a
+//! start while one is in flight replaces it \[S: the driver never does so; it queues\].
 //!
 //! The local port's map ([`LocalMap`]) is a fact of the die's DSP (`ngfxe_desc::Lead3MegacellFacts::local_map`),
 //! which the node passes to [`Dma::with_map`]; the block reads no silicon id. RM-37 03.10's enhanced-full-rate speech
@@ -92,7 +93,7 @@ pub const STOP: u16 = 0x0006;
 pub const LOCAL_TO_EXT: u16 = 0x0040;
 /// Machine ticks a word moved \[S\].
 pub const TICKS_A_WORD: u64 = 1;
-/// The section's leaf (LLE mode only; `lead3.dma` on the UPP node, a flat name its format keeps).
+/// The section's leaf (LLE mode only; `lead3.dma` on the UPP node, a flat name its format keeps, and on the WD2 node).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("lead3.dma", STATE_VERSION);
 /// Its version.
 pub const STATE_VERSION: u32 = 2;
@@ -104,7 +105,7 @@ pub enum LocalMap {
     /// UPP8M v3 (RH-20), around the API RAM: local `0x0000`–`0x1FFF` is the words `0x4000`–`0x5FFF`, `0x2000`–`0xAFFF`
     /// the words `0x7000`–`0xFFFF`.
     AroundApi,
-    /// UPP8M v2.2 (RM-37): local `0x0000`–`0x7FFF` the words `0x8000`–`0xFFFF`.
+    /// UPP8M v2.2 (RM-37) and UPP_WD2: local `0x0000`–`0x7FFF` the words `0x8000`–`0xFFFF`.
     High,
 }
 

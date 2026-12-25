@@ -16,14 +16,15 @@ use ngfxe_cpu_arm::{Arm, Ti915tLe};
 use ngfxe_desc::companion::uem::{StatusBits, UemSetup};
 use ngfxe_desc::soc::wd2::{Wd2Bank, Wd2Point};
 use ngfxe_desc::{
-    Attach, ClockGraph, ClockRole, CompanionFacts, CompanionSetup, DspBody, DspWindow, Endpoint, Fact, FactValue,
-    Fitment, KeyWire, LinkKind, NetRole, NorDie, PartRef, PllFormula, PmicInput, ResolvedNode, SocFacts,
+    Attach, ClockGraph, ClockRole, CompanionFacts, CompanionSetup, DmaLocalMap, DspBody, DspWindow, Endpoint, Fact,
+    FactValue, Fitment, KeyWire, LinkKind, NetRole, NorDie, PartRef, PllFormula, PmicInput, ResolvedNode, SocFacts,
 };
 use ngfxe_emu_bus::{Backing, Bus, DecodeGeometry, Le, Order, Region, View, kind, widths};
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::lle;
 use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, ClockDomain, Ctx, FaultPolicy, GateReasons, ResetKind, ViewId};
 use ngfxe_emu_instruments::isa::IsaTap;
+use ngfxe_ip_lead3::dma::LocalMap;
 use ngfxe_ip_tiku::tc::Tc;
 use ngfxe_ip_upp::accif::Accif;
 use ngfxe_ip_upp::ctsi::{self, Ctsi};
@@ -676,8 +677,8 @@ fn nor_banks(
 }
 
 /// The blocks only the DSP reaches ([`crate::devs::DspSide`]): the UPP's MFI with the power chip's DBUS target and the
-/// noise floor, the UPP's SCU with the board's RF die, the UPP's CODER, the megacell's RHEA bridge, the MDI's logic over
-/// the API RAM's bytes `ram` (in a frame of its own: the blocks are large).
+/// noise floor, the UPP's SCU with the board's RF die, the UPP's CODER, the megacell's RHEA bridge and DMA, the MDI's
+/// logic over the API RAM's bytes `ram` (in a frame of its own: the blocks are large).
 #[inline(never)]
 fn dsp_side(
     n: &ResolvedNode,
@@ -698,7 +699,24 @@ fn dsp_side(
         cell,
         layout,
         sm,
+        dma_map(n)?,
     ))))
+}
+
+/// The local port's map of the DMA of the die's one DSP, as the descriptor gives it.
+fn dma_map(n: &ResolvedNode) -> Result<LocalMap, NodeRefusal> {
+    let d = n
+        .silicon()
+        .dsps
+        .first()
+        .ok_or_else(|| err("the die names no DSP (the WD2 node runs one)"))?;
+    let DspBody::Lead3Megacell(m) = &d.body else {
+        return Err(err(format!("DSP {}'s megacell is not read", d.id)));
+    };
+    Ok(match need(&m.local_map, "the map of the DSP's own DMA")? {
+        DmaLocalMap::AroundApi => LocalMap::AroundApi,
+        DmaLocalMap::High => LocalMap::High,
+    })
 }
 
 /// The models, their dies laid from the boot slot.

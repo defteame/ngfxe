@@ -356,6 +356,19 @@ pub(crate) fn owe_code(d: &mut Lead3Instance, off: u32, len: u32) {
     }
 }
 
+/// Owes the DSP the word at program byte `b` of its memory view, which its DMA wrote: as [`owe_code`] in the large RAM,
+/// by either of its places.
+pub(crate) fn owe_write(d: &mut Lead3Instance, b: u32) {
+    let alias = b.wrapping_sub(RESET_PAGE);
+    if b.wrapping_sub(LARGE_RAM) < LARGE_RAM_BYTES {
+        owe_code(d, b - LARGE_RAM, 2);
+    } else if alias < RESET_BYTES {
+        owe_code(d, RESET_IN_RAM + alias, 2);
+    } else {
+        d.dsp_code.push(b, b + 2);
+    }
+}
+
 /// The MCU's window onto the large RAM: the SoC table's `DSP.MEM` row.
 const MCU_RAM_WINDOW: u32 = 0x0C03_0000;
 

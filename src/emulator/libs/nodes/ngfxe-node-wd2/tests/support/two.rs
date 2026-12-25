@@ -45,6 +45,12 @@ pub(crate) const UIFCRCR: u32 = 0x821D;
 pub(crate) const FRAME_STEPS: u64 = 3_250;
 /// The audio request, bit 5 of the CTSI's fifth group: vector 4.
 pub(crate) const AUDIO: u32 = 1 << 5;
+/// The first port of the DSP's own DMA, and the end of its transfers: bit 4 of the CTSI's fifth group, vector 6.
+pub(crate) const DMA: u32 = 0x1800;
+pub(crate) const DMA_END: u32 = 1 << 4;
+/// The data words [`at_its_dma`] counts the ends it met in, and keeps the last one's channels in.
+pub(crate) const ENDS: u32 = 0x3012;
+pub(crate) const ENDED: u32 = 0x3013;
 /// The first word of the MDI's ring towards the MCU, and its head and tail, the DSP's cell and the MCU's: the first
 /// layout's (`ngfxe_mdi::Layout::RINGS_250_250`), as the DSP's words.
 pub(crate) const D2M: u32 = 0x60FA;
@@ -341,11 +347,7 @@ pub(crate) fn beside_a_program(period: u32) -> Wd2Node {
     for (k, w) in code.iter().enumerate() {
         f.mem.stores.bytes_mut(store)[at + 4 * k..][..4].copy_from_slice(&w.to_le_bytes());
     }
-    // the MCU's halfwords
-    let die = f.mem.banks[0].0;
-    for (k, b) in p.iter().enumerate() {
-        f.mem.stores.bytes_mut(die)[FLASH_LOOP_AT + (k ^ 1)] = *b;
-    }
+    in_the_flash(&mut n, FLASH_LOOP_AT, &p);
     n
 }
 
@@ -705,6 +707,52 @@ pub(crate) fn at_the_codec_with(at: u32, delay: u32, more: &dyn Fn(&mut Vec<u8>)
     ins(&mut a, "01111010 xxxxxxxx xxxxxxxx xxxx110x", &[], None); // IDLE
     a.extend_from_slice(&far(top));
     a
+}
+
+/// A transfer of the DSP's own DMA on channel `ch`, started as the firmware's driver starts one: `count` words between the
+/// local address `local` and the data word `ext`, which way by the control `ctrl`.
+pub(crate) fn transfer(p: &mut Vec<u8>, ch: u32, count: u32, local: u32, ext: u32, ctrl: u32) {
+    let at = DMA + 0x10 + 0x10 * ch;
+    for (reg, v) in [
+        (0, 4),
+        (2, count),
+        (4, local),
+        (6, ext & 0xFFFF),
+        (5, ext >> 16),
+        (0, ctrl),
+    ] {
+        port16(p, at + reg, v);
+    }
+}
+
+/// The DSP at its own DMA as its firmware is: the ends let through, then a loop: `starts`, its `IDLE` until an end's
+/// request (vector 6, which with INTM set ends it), the request cleared, the channels that ended read, the end counted
+/// and the source acknowledged.
+pub(crate) fn at_its_dma(starts: &dyn Fn(&mut Vec<u8>)) -> Vec<u8> {
+    let mut a = Vec::new();
+    put(&mut a, 0x18, 0x1000); // SP
+    put(&mut a, 0x4C, 0x1100); // SSP
+    put(&mut a, 0x00, 1 << 6); // IER0: vector 6
+    port16(&mut a, CTSI_DSPIMCR5, DMA_END);
+    port16(&mut a, DMA + 3, 0x0F);
+    let top = CODE + a.len() as u32;
+    starts(&mut a);
+    idle(&mut a);
+    put(&mut a, 0x01, 1 << 6); // IFR0
+    from_port(&mut a, DMA + 2, ENDED);
+    add_one(&mut a, ENDS);
+    port16(&mut a, CTSI_IIDR5, DMA_END);
+    a.extend_from_slice(&far(top));
+    a
+}
+
+/// Lays `bytes`, in the DSP's order, in the die from byte `at`, as the MCU's halfwords there.
+pub(crate) fn in_the_flash(n: &mut Wd2Node, at: usize, bytes: &[u8]) {
+    let f = n.fab_mut();
+    let die = f.mem.banks[0].0;
+    for (k, b) in bytes.iter().enumerate() {
+        f.mem.stores.bytes_mut(die)[at + (k ^ 1)] = *b;
+    }
 }
 
 /// The node with the MCU's `code` and the DSP's `program` at the codec interface, the sound's converter powered: the

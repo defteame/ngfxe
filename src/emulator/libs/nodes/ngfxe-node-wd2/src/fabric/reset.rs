@@ -133,6 +133,7 @@ impl Fab {
         let (d, cx) = (&mut *self.d, &mut self.cx);
         if let Some(l) = d.lle.as_deref_mut() {
             Device::reset(&mut l.rhea, kind, cx);
+            Device::reset(&mut l.dma, kind, cx);
             Device::reset(&mut l.coder, kind, cx);
             Device::reset(&mut l.scu, kind, cx);
             Device::reset(&mut l.mfi, kind, cx);

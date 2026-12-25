@@ -392,7 +392,8 @@ pub enum DmaLocalMap {
     /// Local `0x0000`–`0x1FFF` the words `0x4000`–`0x5FFF`, `0x2000`–`0xAFFF` the words `0x7000`–`0xFFFF`: around
     /// the API RAM (the UPP8M v3's, by RH-20's driver).
     AroundApi,
-    /// Local `0x0000`–`0x7FFF` the words `0x8000`–`0xFFFF` (the UPP8M v2.2's, by RM-37's driver).
+    /// Local `0x0000`–`0x7FFF` the words `0x8000`–`0xFFFF` (the UPP8M v2.2's, by RM-37's driver; UPP_WD2's, by its
+    /// programs').
     High,
 }
 

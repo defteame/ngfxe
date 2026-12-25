@@ -1801,6 +1801,7 @@ dependencies = [
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
  "ngfxe-emu-state",
+ "ngfxe-ip-lead3",
  "ngfxe-um",
 ]
 

@@ -472,7 +472,8 @@ pub(super) static STEPS: &[Row] = &[
         ),
     ),
     // its machine in LLE mode, on made-up programs and a network put in a call: the MCU's sleep and what ends it, the far
-    // end's sound asked of the host, and the chip's reset and the phone off and on again
+    // end's sound asked of the host, the chip's reset and the phone off and on again, and a transfer of the DSP's own
+    // DMA
     Row::new(
         "features-assembly-wd2-lle",
         "check-features: the assembly's WD2 machine in LLE mode",
@@ -490,12 +491,15 @@ pub(super) static STEPS: &[Row] = &[
                 "wd2_far_end",
                 "--test",
                 "wd2_restart",
+                "--test",
+                "wd2_dsp_dma",
                 "--locked",
             ],
             "the wd2 family's machine in LLE mode (the features wd2 and dsp-lle): its MCU does not stop in its sleep, an \
-             interrupt does not end it, or a skip or a speed switch changes the state; or a call's far end is not asked \
-             of the host or does not reach the network; or a reset of the chip or the power off and on leaves it other \
-             than the chip would be, or not the same from a snapshot or with a speed switch off",
+             interrupt does not end it, or a skip or a speed switch changes the state; a call's far end is not asked of \
+             the host or does not reach the network; a reset of the chip or the power off and on leaves it other than \
+             the chip would be, or not the same from a snapshot or with a speed switch off; or a transfer of the DSP's \
+             own DMA does not end",
         ),
     ),
     // nor does anything else test the factory with it: the WD2 bring-up lay's module and the procedure table with its

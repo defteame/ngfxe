@@ -604,6 +604,9 @@ impl Fab {
             d.sound.tick(now, d.uem.codec_control(), &d.mic, &mut self.cx.fx);
         }
         self.drain();
+        // the DSP's own DMA: the transfers that ended (LLE mode; crate::dma)
+        self.dma_tick(now);
+        self.drain();
         // the MDI's state machines over the API RAM (LLE mode; crate::mdi::sm)
         let api = self.d.api_ram;
         if let Some(sm) = self.d.lle.as_deref_mut().and_then(|l| l.sm.as_mut()) {
@@ -650,7 +653,7 @@ impl Fab {
         due = due.min(d.uif.tick_due(None::<&ngfxe_ip_upp::uif::NoCamera>));
         due = due.min(d.accif.tick_due());
         if let Some(l) = d.lle.as_deref() {
-            due = due.min(l.radio_due());
+            due = due.min(l.radio_due()).min(l.dma.due());
         }
         due = due.min(d.sound.due());
         due = due.min(d.slot.run.due());

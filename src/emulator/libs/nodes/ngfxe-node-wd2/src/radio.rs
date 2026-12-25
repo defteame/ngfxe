@@ -276,6 +276,7 @@ mod tests {
                     None,
                     layout,
                     None,
+                    ngfxe_ip_lead3::dma::LocalMap::High,
                 ),
                 cx: Ctx::new("radio"),
                 events: Vec::new(),

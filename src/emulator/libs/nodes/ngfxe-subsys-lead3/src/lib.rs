@@ -30,6 +30,7 @@ pub mod agent;
 mod agent_types;
 pub mod bus;
 pub mod code;
+pub mod dma;
 pub mod fabric;
 pub mod instance;
 pub mod routes;
