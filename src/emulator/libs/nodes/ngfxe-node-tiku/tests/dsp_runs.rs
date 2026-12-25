@@ -1122,6 +1122,7 @@ fn lead_same(code: &[u32], programs: [&[u8]; 2]) -> [TikuNode; 3] {
 const SOON: McuXlatSetup = McuXlatSetup {
     hot: 2,
     here: true,
+    stands: 0,
     follow: 2,
     resumes: true,
     decline: 0,

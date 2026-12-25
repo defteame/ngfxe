@@ -158,6 +158,7 @@ pub(crate) struct XlatAsk {
     pub(crate) on: bool,
     pub(crate) plain_fetch: bool,
     pub(crate) close_trial: bool,
+    pub(crate) stands: u32,
 }
 
 /// The second node, by turns on the machine's own thread or on one of its own.
@@ -839,6 +840,7 @@ impl TikuNode {
         let _ = spawn;
         twin.fab.levers.dsp_plain_fetch = xlat.plain_fetch;
         twin.fab.levers.dsp_close_trial = xlat.close_trial;
+        twin.fab.levers.xlat_stands.dsps = xlat.stands;
         if xlat.on {
             let _ = twin.set_dsp_xlat(true);
         }
@@ -851,6 +853,7 @@ impl TikuNode {
             on: self.dsps.as_deref().is_some_and(|d| d[A].xlat.is_some()),
             plain_fetch: self.fab.levers.dsp_plain_fetch,
             close_trial: self.fab.levers.dsp_close_trial,
+            stands: self.fab.levers.xlat_stands.dsps,
         };
         let nor = self.fab.stores.bytes(self.fab.ids.nor).len();
         if !b.turns

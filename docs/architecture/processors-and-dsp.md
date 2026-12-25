@@ -164,6 +164,10 @@ Staying exact:
 - On TIKU two switches of the DSPs' translator are on by default. With `dsp-xlat.plain-fetch` a block charges the
   wait of an uncached fetch from the DSP's own memory itself. With `dsp-xlat.close-trial` a block about to be dropped
   because it leaves at its first bundle first counts every pass.
+- In the browser a block's module is compiled on another worker, and the core's worker takes it in between two of its
+  turns. A slower stand-in runs the block until then. On TIKU `xlat-stands`, on by default, compiles blocks at once in
+  the core's worker when the stand-ins have run 4,096 steps, for the MCU's translator and the DSPs'. The machine's
+  state never depends on when a block is ready.
 
 A session can pass its translators and compiled code to a later session in the same process or browser worker
 (`Session::take_xlat_caches`, `SessionInputs::xlat_caches`). Each block is checked as after a load.

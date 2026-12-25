@@ -220,6 +220,7 @@ pub(crate) fn open_tiku(die: &[u8], o: &Opts, snapshot: Option<&[u8]>) -> Result
             follow: s.follow,
             resumes: s.resumes,
             decline: s.decline,
+            ..McuXlatSetup::default()
         };
         n.set_mcu_xlat_with(mode, setup)
             .map_err(|e| format!("--mcu-xlat: {e}"))?;

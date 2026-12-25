@@ -403,6 +403,14 @@ impl McuXlat {
         for (why, n) in NO.iter().zip(x.no).filter(|w| w.1 != 0) {
             out.push_str(&alloc::format!(" {why} {n};"));
         }
+        let mut made = String::new();
+        let _ = self.dispatcher.exec.report(&mut made);
+        for l in made.lines() {
+            out.push_str(&alloc::format!(
+                "\nmcuxlat   {}",
+                l.trim_start_matches("xlat").trim_start()
+            ));
+        }
         if self.mode == McuXlatMode::Check {
             out.push_str(&alloc::format!(
                 "\nmcuxlat   lockstep: {} run(s) checked ({} block entries in them), {} differ",
@@ -460,7 +468,11 @@ impl TikuNode {
         if self.mcu_xlat_mode() == mode {
             return Ok(());
         }
-        self.set_mcu_xlat_with(mode, McuXlatSetup::default())
+        let setup = McuXlatSetup {
+            stands: self.fab.levers.xlat_stands.mcu,
+            ..McuXlatSetup::default()
+        };
+        self.set_mcu_xlat_with(mode, setup)
     }
 
     /// [`TikuNode::set_mcu_xlat`] with its blocks made as `setup` says: a new translator whatever there was.
@@ -475,7 +487,7 @@ impl TikuNode {
         if mode == McuXlatMode::Off {
             return Ok(());
         }
-        let exec = mcu_executor(self.spawn.as_ref().filter(|_| !setup.here))?;
+        let exec = mcu_executor(self.spawn.as_ref().filter(|_| !setup.here), &setup)?;
         let x = McuXlat::new(f, exec, mode, &setup)?;
         f.code.on(&mut f.stores, x.owner);
         self.mcu_xlat = Some(Box::new(x));
@@ -609,7 +621,8 @@ impl TikuNode {
 /// given, else on the machine's; no Cranelift optimisation passes, since the blocks' IR comes cleaned up (measured on the
 /// ARM7TDMI's).
 #[cfg(not(target_arch = "wasm32"))]
-fn mcu_executor(spawn: Option<&ngfxe_emu_core::build::Spawner>) -> Result<Exec, String> {
+fn mcu_executor(spawn: Option<&ngfxe_emu_core::build::Spawner>, setup: &McuXlatSetup) -> Result<Exec, String> {
+    let _ = setup;
     let opts = ngfxe_xlat_native::NativeOptions {
         opt_level: "none",
         ..ngfxe_xlat_native::NativeOptions::default()
@@ -624,11 +637,14 @@ fn mcu_executor(spawn: Option<&ngfxe_emu_core::build::Spawner>) -> Result<Exec, 
 /// worker and made on the second worker when the worker's script started one (the maker's side is
 /// `crate::xlat_maker`), else in the core's worker.
 #[cfg(target_arch = "wasm32")]
-fn mcu_executor(spawn: Option<&ngfxe_emu_core::build::Spawner>) -> Result<Exec, String> {
+fn mcu_executor(spawn: Option<&ngfxe_emu_core::build::Spawner>, setup: &McuXlatSetup) -> Result<Exec, String> {
     let _ = spawn;
     let host = ngfxe_xlat_wasm::js::JsHost::<Ti925t>::new().map_err(|_| String::from("no WebAssembly here"))?;
     Ok(ngfxe_xlat_wasm::exec::WasmExec::new(
         host,
-        ngfxe_xlat_wasm::exec::WasmOptions::default(),
+        ngfxe_xlat_wasm::exec::WasmOptions {
+            here_after: setup.stands,
+            ..ngfxe_xlat_wasm::exec::WasmOptions::default()
+        },
     ))
 }

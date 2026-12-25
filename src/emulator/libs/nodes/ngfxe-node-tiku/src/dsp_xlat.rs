@@ -51,7 +51,9 @@ pub type DspRam = Ram80K;
 #[cfg(not(target_arch = "wasm32"))]
 fn dsp_executor(
     spawn: Option<&ngfxe_emu_core::build::Spawner>,
+    stands: u32,
 ) -> Result<ngfxe_xlat_native::Native<C55x<DspRam>>, String> {
+    let _ = stands;
     let opts = ngfxe_xlat_native::NativeOptions::default();
     match spawn {
         Some(s) => ngfxe_xlat_native::Native::background(opts, None, &|job| s.spawn(job)),
@@ -64,12 +66,16 @@ fn dsp_executor(
 #[cfg(target_arch = "wasm32")]
 fn dsp_executor(
     spawn: Option<&ngfxe_emu_core::build::Spawner>,
+    stands: u32,
 ) -> Result<ngfxe_xlat_wasm::exec::WasmExec<C55x<DspRam>, ngfxe_xlat_wasm::js::JsHost<C55x<DspRam>>>, String> {
     let _ = spawn;
     let host = ngfxe_xlat_wasm::js::JsHost::<C55x<DspRam>>::new().map_err(|_| String::from("no WebAssembly here"))?;
     Ok(ngfxe_xlat_wasm::exec::WasmExec::new(
         host,
-        ngfxe_xlat_wasm::exec::WasmOptions::default(),
+        ngfxe_xlat_wasm::exec::WasmOptions {
+            here_after: stands,
+            ..ngfxe_xlat_wasm::exec::WasmOptions::default()
+        },
     ))
 }
 
@@ -306,6 +312,19 @@ impl TikuNode {
         self.dsp_xlat_anew()
     }
 
+    /// Sets the steps the waiting blocks' stand-ins run before their blocks are compiled at once (`xlat-stands`): the
+    /// MCU's translator and the DSPs' begin anew where theirs change. Whether they are as asked.
+    pub(crate) fn set_stands(&mut self, to: crate::levers::Stands) -> bool {
+        let was = core::mem::replace(&mut self.fab.levers.xlat_stands, to);
+        let mode = self.mcu_xlat_mode();
+        let mcu = was.mcu == to.mcu || {
+            let off = self.set_mcu_xlat(crate::mcu_xlat_setup::McuXlatMode::Off);
+            off.and_then(|()| self.set_mcu_xlat(mode)).is_ok()
+        };
+        let dsps = was.dsps == to.dsps || self.dsp_xlat_anew();
+        mcu && dsps
+    }
+
     /// The DSPs' translators that are on, begun anew under the switches as they stand, warm where they were. Whether
     /// they are.
     fn dsp_xlat_anew(&mut self) -> bool {
@@ -324,7 +343,8 @@ impl TikuNode {
     fn own_dsp_xlat(&mut self, k: usize) -> bool {
         let places = Places::default();
         self.dsp_places[k & 1] = Arc::clone(&places);
-        dsp_executor(self.spawn.as_ref()).is_ok_and(|exec| self.use_dsp_executor(k, Counted { exec, places }, DSP_HOT))
+        dsp_executor(self.spawn.as_ref(), self.fab.levers.xlat_stands.dsps)
+            .is_ok_and(|exec| self.use_dsp_executor(k, Counted { exec, places }, DSP_HOT))
     }
 
     /// The places DSP `k`'s translator has taken ([`Counted`]).

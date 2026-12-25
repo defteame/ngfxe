@@ -141,6 +141,7 @@ const POINTS: [u64; 5] = [1_003, 9_999, 30_011, 60_001, 120_007];
 const SOON: McuXlatSetup = McuXlatSetup {
     hot: 2,
     here: true,
+    stands: 0,
     follow: 2,
     resumes: true,
     decline: 0,

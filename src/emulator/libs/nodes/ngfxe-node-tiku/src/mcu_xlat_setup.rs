@@ -21,6 +21,9 @@ pub struct McuXlatSetup {
     pub hot: u32,
     /// Make and compile blocks on the machine's thread, each ready at once.
     pub here: bool,
+    /// In the browser: the steps a block's stand-in runs while its code is made elsewhere before the block is compiled
+    /// there and then (`ngfxe_xlat_wasm::exec::WasmOptions::here_after`); 0: never.
+    pub stands: u32,
     /// The static branches the blocks follow (`ngfxe_xlat_arm::front::FrontOptions::follow`).
     pub follow: u8,
     /// Resume points: a key inside a live block's code enters it there.
@@ -34,6 +37,7 @@ impl Default for McuXlatSetup {
         McuXlatSetup {
             hot: 1024,
             here: false,
+            stands: 0,
             follow: 2,
             resumes: true,
             decline: 0,

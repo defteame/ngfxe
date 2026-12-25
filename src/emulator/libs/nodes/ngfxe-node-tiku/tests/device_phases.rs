@@ -234,6 +234,7 @@ fn quiet_accesses_leave_the_machine_as_the_rule_off() {
             let setup = McuXlatSetup {
                 hot: 2,
                 here: true,
+                stands: 0,
                 follow: 2,
                 resumes: true,
                 decline: 0,

@@ -116,6 +116,7 @@ impl Make {
         v.bool(&mut self.xlat.on);
         v.bool(&mut self.xlat.plain_fetch);
         v.bool(&mut self.xlat.close_trial);
+        v.u32(&mut self.xlat.stands);
         v.u64(&mut self.how.every);
         v.bool(&mut self.how.idle);
         v.u32(&mut self.how.places);
@@ -130,6 +131,7 @@ impl Make {
                 on: false,
                 plain_fetch: false,
                 close_trial: false,
+                stands: 0,
             },
             how: How {
                 every: 0,

@@ -104,6 +104,14 @@ pub const DSP_PLAIN_FETCH: &str = "dsp-xlat.plain-fetch";
 /// (`ngfxe_xlat_c55x::dispatch::DispatchOptions::close_trial`); off, only the runs the dispatcher enters count. On as
 /// built.
 pub const DSP_CLOSE_TRIAL: &str = "dsp-xlat.close-trial";
+/// In the browser, blocks whose stand-ins have run many steps while their code is made on another worker compiled at once
+/// (`ngfxe_xlat_wasm::exec::WasmOptions::here_after`): a finished module is taken in between the worker's turns only.
+/// `xlat-stands.mcu` and `xlat-stands.dsps` are the MCU's translator and the DSPs' alone; `.N` behind any of the three
+/// takes N steps in place of [`XLAT_STANDS_STEPS`]. On as built; nothing on the desktop, whose compiled code is taken in
+/// where it is asked for.
+pub const XLAT_STANDS: &str = "xlat-stands";
+/// [`XLAT_STANDS`]'s steps as built and where the switch names none.
+pub const XLAT_STANDS_STEPS: u32 = 4_096;
 /// The MCU's waiting and delay loops passed over.
 pub const MCU_WAIT: &str = "mcu-wait";
 
@@ -221,6 +229,40 @@ pub const ALL: [&str; 15] = [
     DSPS_APART,
 ];
 
+/// The steps waiting blocks' stand-ins run before their blocks are compiled at once ([`XLAT_STANDS`]), by translator; 0:
+/// never.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct Stands {
+    /// The MCU's.
+    pub mcu: u32,
+    /// Each DSP's.
+    pub dsps: u32,
+}
+
+impl Stands {
+    /// These with the switch's part `part` (what follows [`XLAT_STANDS`]) on or off; `None` for none it has.
+    #[cfg(dsp_xlat)]
+    fn named(self, part: &str, on: bool) -> Option<Stands> {
+        let (mcu, dsps, steps) = if let Some(r) = part.strip_prefix(".mcu") {
+            (true, false, r)
+        } else if let Some(r) = part.strip_prefix(".dsps") {
+            (false, true, r)
+        } else {
+            (true, true, part)
+        };
+        let steps = match steps.strip_prefix('.') {
+            Some(n) => n.parse().ok()?,
+            None if steps.is_empty() => XLAT_STANDS_STEPS,
+            None => return None,
+        };
+        let steps = if on { steps } else { 0 };
+        Some(Stands {
+            mcu: if mcu { steps } else { self.mcu },
+            dsps: if dsps { steps } else { self.dsps },
+        })
+    }
+}
+
 /// The switches, and what they keep between calls. Not state: a load marks the DSPs stale.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Levers {
@@ -236,6 +278,8 @@ pub struct Levers {
     pub dsp_plain_fetch: bool,
     /// [`DSP_CLOSE_TRIAL`] is on.
     pub dsp_close_trial: bool,
+    /// [`XLAT_STANDS`]'s steps.
+    pub xlat_stands: Stands,
     /// [`MCU_WAIT`]'s rows that are on (`crate::mcu_wait::Row::bit`); none: off.
     pub mcu_wait: u8,
     /// [`QUIET_PORTS`]'s rows that are on (`crate::quiet::Port::bit`).
@@ -313,6 +357,10 @@ impl Default for Levers {
             dsp_batch: true,
             dsp_plain_fetch: true,
             dsp_close_trial: true,
+            xlat_stands: Stands {
+                mcu: XLAT_STANDS_STEPS,
+                dsps: XLAT_STANDS_STEPS,
+            },
             mcu_wait: crate::mcu_wait::ALL_ROWS,
             quiet_rows: crate::quiet::ALL_ROWS,
             quiet_writes: crate::quiet_writes::ALL_ROWS,
@@ -394,6 +442,13 @@ impl TikuNode {
             DSP_PLAIN_FETCH => self.set_plain_fetch(on),
             #[cfg(dsp_xlat)]
             DSP_CLOSE_TRIAL => self.set_close_trial(on),
+            #[cfg(dsp_xlat)]
+            _ if name.starts_with(XLAT_STANDS) => {
+                match self.fab.levers.xlat_stands.named(&name[XLAT_STANDS.len()..], on) {
+                    Some(to) => self.set_stands(to),
+                    None => false,
+                }
+            }
             DSP_XLAT => {
                 let _ = self.set_dsp_xlat(on);
                 true
@@ -628,6 +683,27 @@ impl TikuNode {
                 *rows = if on { *rows | p } else { *rows & !p };
                 true
             }
+        }
+    }
+}
+
+#[cfg(all(test, dsp_xlat))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_stand_ins_steps_go_by_translator() {
+        let built = Levers::default().xlat_stands;
+        let of = |mcu, dsps| Some(Stands { mcu, dsps });
+        assert_eq!(Some(built), of(4_096, 4_096), "on as built");
+        assert_eq!(built.named("", false), of(0, 0));
+        assert_eq!(built.named(".mcu", false), of(0, 4_096));
+        assert_eq!(built.named(".dsps", false), of(4_096, 0));
+        assert_eq!(built.named(".1", true), of(1, 1));
+        assert_eq!(built.named(".mcu.16", true), of(16, 4_096));
+        assert_eq!(built.named(".dsps.16", true), of(4_096, 16));
+        for none in ["s", ".", ".none", ".mcu.", ".mcus", ".dsps.none", ".mcu.dsps"] {
+            assert_eq!(built.named(none, true), None, "{none}");
         }
     }
 }
