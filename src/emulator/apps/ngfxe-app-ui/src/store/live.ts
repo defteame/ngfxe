@@ -54,8 +54,13 @@ import type {
  *  redialled: back within it, the device is kept). */
 export const RELEASE_MS = 3000;
 
-/** How long the host's own camera or microphone has to start before it counts as failed, milliseconds. */
-const HOST_START_MS = 6000;
+/** How long the phone runs on without the host's own camera or microphone before the device counts as failed,
+ *  milliseconds. The core says nothing while the system opens a device, which takes a slow computer long, so only time
+ *  in which its phone's status comes counts. */
+export const HOST_START_MS = 6000;
+
+/** How often the page looks whether the host's device runs, milliseconds: the status comes at least as often. */
+export const HOST_LOOK_MS = 250;
 
 /** The words on the camera's card (the core draws them on the test card at the sensor's size). */
 export const CARDS = {
@@ -370,14 +375,25 @@ export function liveSlice(
     card(kind, []);
     if (!get().asks[kind].inUse) later(kind);
     // the host says it runs by naming it in the phone's status; a device the system keeps from the app never is
-    setTimeout(() => {
-      if (turn !== turns[kind] || get().asks[kind].state !== "live") return;
+    let last = get().phone?.status;
+    let without = 0;
+    const look = setInterval(() => {
       const st = get().phone?.status;
-      if ((kind === "camera" ? st?.live_camera : st?.live_mic) != null) return;
+      const runs = (kind === "camera" ? st?.live_camera : st?.live_mic) != null;
+      if (turn !== turns[kind] || get().asks[kind].state !== "live" || runs) {
+        clearInterval(look);
+        return;
+      }
+      // no status since the last look: the system is still opening it
+      if (st === last) return;
+      last = st;
+      without += HOST_LOOK_MS;
+      if (without < HOST_START_MS) return;
+      clearInterval(look);
       letGo(kind);
       // the system keeps it from apps, or another program has it
       refuse(kind, { reason: "blocked", refusal: null }, CARDS.blockedHost);
-    }, HOST_START_MS);
+    }, HOST_LOOK_MS);
   };
   /** The phone started using a kind it asks for: the person asked, or a grant kept opens it at once. */
   const begin = async (kind: LiveKind) => {

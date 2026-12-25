@@ -9,7 +9,7 @@ import type { LiveKind, MediaDeps } from "./state";
 import { createMockCore, type DemoCore } from "../core/mock";
 import type { Core, CoreInfo } from "../core/types";
 import { fakeDeps, running } from "../test/harness";
-import { CARDS, RELEASE_MS } from "./live";
+import { CARDS, HOST_LOOK_MS, HOST_START_MS, RELEASE_MS } from "./live";
 import { markUnasked } from "../model/options/mediaWhere";
 import { createAppStore } from "./store";
 
@@ -283,6 +283,49 @@ describe("this computer's camera and microphone asked for when the phone uses th
       expect(hostCamera).toHaveBeenLastCalledWith("USB Cam");
     });
     expect(st.getState().asks.camera.prompt).toBe(false);
+  });
+
+  it("the desktop's camera counts as blocked once the phone ran on without it, not while the system opens it", async () => {
+    const core = createMockCore({ tickMs: 20 });
+    const hostCamera = vi.fn<(name: string | null) => void>();
+    const host: Core = {
+      ...core,
+      ready: async (): Promise<CoreInfo> => {
+        const info = await core.ready();
+        return { ...info, capabilities: [...info.capabilities, "host_capture"] };
+      },
+      devices: () => Promise.resolve({ cameras: ["USB Cam"], mics: [], error: null }),
+      hostCamera,
+      hostMic: vi.fn(),
+    };
+    const { st, cards } = await phone(browser(), core, host);
+    // the phone's status as the core sends it, a look apart
+    const statuses = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        core.hear(0);
+        vi.advanceTimersByTime(HOST_LOOK_MS);
+      }
+    };
+    core.useMedia("camera", true);
+    await vi.waitFor(() => {
+      expect(st.getState().asks.camera).toMatchObject({ state: "asking", prompt: true });
+    });
+    vi.useFakeTimers();
+    st.getState().answerAccess("camera", true);
+    await vi.waitFor(() => {
+      expect(hostCamera).toHaveBeenLastCalledWith("USB Cam");
+    });
+    // the system takes a minute to open it: the core says nothing meanwhile
+    vi.advanceTimersByTime(60_000);
+    expect(st.getState().asks.camera.state).toBe("live");
+    expect(cards.mock.calls.at(-1)?.[0]).toEqual([]);
+    // the phone runs on without it: blocked, after the time it has
+    statuses(HOST_START_MS / HOST_LOOK_MS - 1);
+    expect(st.getState().asks.camera.state).toBe("live");
+    statuses(1);
+    expect(st.getState().asks.camera).toMatchObject({ state: "denied", reason: "blocked" });
+    expect(cards.mock.calls.at(-1)?.[0]).toEqual(CARDS.blockedHost);
+    expect(hostCamera).toHaveBeenLastCalledWith(null);
   });
 
   it("the desktop's own question, Don't allow: kept with the phone, the test sound, no bar and the LIVE sign off", async () => {
