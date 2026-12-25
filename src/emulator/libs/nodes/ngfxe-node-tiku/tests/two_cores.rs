@@ -437,7 +437,6 @@ fn state(n: &mut TikuNode) -> Vec<(String, Vec<u8>)> {
 
 /// What is on a line whose ends share nothing else, as a page's two workers do: one order at a time, a ring of a few
 /// items, so that it fills.
-#[derive(Default)]
 struct Held {
     order: Option<Vec<u8>>,
     words: VecDeque<u32>,
@@ -446,6 +445,10 @@ struct Held {
     step: u32,
     waits: bool,
     closed: bool,
+    /// The far end's thread has ended.
+    gone: bool,
+    /// Items there is room for.
+    room: usize,
     /// How far the second node is goes lost until it has rested so many times with the machine's node waiting.
     lost: u32,
 }
@@ -487,7 +490,7 @@ impl Drop for Near {
 impl NearLine for Near {
     fn order(&mut self, order: &[u8]) {
         self.0
-            .until(|h| h.order.is_none().then(|| h.order = Some(order.to_vec())));
+            .until(|h| (h.gone || h.order.is_none()).then(|| h.order = Some(order.to_vec())));
     }
     fn passed(&mut self, taken: u32, step: u32) {
         self.0.until(|h| {
@@ -506,7 +509,7 @@ impl NearLine for Near {
                 h.words.extend(kept.flatten());
             }
             let n = h.words.len().min(out.len());
-            h.waits = n == 0 && wait;
+            h.waits = n == 0 && wait && !h.gone;
             for (o, w) in out.iter_mut().zip(h.words.drain(..n)) {
                 *o = w;
             }
@@ -514,7 +517,7 @@ impl NearLine for Near {
         })
     }
     fn body(&mut self, out: &mut Vec<u8>) {
-        *out = self.0.until(|h| h.body.take());
+        *out = self.0.until(|h| h.body.take().or(h.gone.then(Vec::new)));
     }
     fn clock(&mut self) -> u64 {
         self.0.ns()
@@ -522,6 +525,15 @@ impl NearLine for Near {
 }
 
 struct Far(End);
+
+impl Drop for Far {
+    fn drop(&mut self) {
+        self.0.until(|h| {
+            h.gone = true;
+            Some(())
+        });
+    }
+}
 
 impl FarLine for Far {
     fn look(&mut self) -> Look {
@@ -539,7 +551,7 @@ impl FarLine for Far {
     }
     fn put(&mut self, words: &[u32]) -> usize {
         self.0.until(|h| {
-            let n = words.len().min(64 * ITEM_WORDS - h.words.len());
+            let n = words.len().min(h.room * ITEM_WORDS - h.words.len());
             h.words.extend(&words[..n]);
             Some(n)
         })
@@ -558,7 +570,7 @@ impl FarLine for Far {
         let h = m.lock().unwrap();
         let there = match until {
             Until::Step(s) => h.step.wrapping_sub(s) as i32 >= 0,
-            Until::Room => h.words.len() < 64 * ITEM_WORDS,
+            Until::Room => h.words.len() < h.room * ITEM_WORDS,
             Until::Order => false,
         };
         if h.order.is_none() && !h.closed && !there {
@@ -570,9 +582,22 @@ impl FarLine for Far {
 
 /// A line's near end, its far end served on a thread; the first `lost` words of how far it is go lost.
 fn line(lost: u32) -> Box<dyn NearLine> {
+    line_with(lost, 64)
+}
+
+/// The same with room for `room` items.
+fn line_with(lost: u32, room: usize) -> Box<dyn NearLine> {
     let held = Held {
+        order: None,
+        words: VecDeque::new(),
+        body: None,
+        taken: 0,
+        step: 0,
+        waits: false,
+        closed: false,
+        gone: false,
+        room,
         lost,
-        ..Held::default()
     };
     let held = Arc::new((Mutex::new(held), Condvar::new()));
     let mut far = Far(End(Arc::clone(&held), Instant::now()));
@@ -665,13 +690,14 @@ fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
     let of = |way: &[&str]| {
         let mut two = w.build();
         for name in way.iter().filter(|n| **n != HOME_IDLE) {
-            if let Some(lost) = match *name {
-                "line" => Some(0),
-                "line that loses" => Some(2),
-                "line that loses all" => Some(u32::MAX),
+            if let Some((lost, room)) = match *name {
+                "line" => Some((0, 64)),
+                "narrow line" => Some((0, 1)),
+                "line that loses" => Some((2, 64)),
+                "line that loses all" => Some((u32::MAX, 64)),
                 _ => None,
             } {
-                two.lend_line(line(lost));
+                two.lend_line(line_with(lost, room));
                 continue;
             }
             assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
@@ -753,6 +779,32 @@ fn a_standstill_ends_with_the_a_dsp_at_home() {
     );
     assert_eq!(s[0].homes[10], 0, "said again: {:?}", s[0]);
     assert_eq!(s[1].homes[10], 1, "given home: {:?}", s[1]);
+}
+
+/// A line that is full at every item: what follows a set-back comes a word at a time, and how far the second node was
+/// before it says nothing of the records after it.
+#[test]
+fn a_full_line_brings_every_record() {
+    let mut c = Vec::new();
+    work(&mut c, 3);
+    count(&mut c, SHARED + 0x1000);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 3);
+    copy(&mut a, SHARED + 0x1000, 0x3000);
+    copy(&mut a, 0x3000, SHARED + 0x1002);
+    a.extend_from_slice(&far(CODE));
+    let s = same_in(
+        &Work {
+            points: vec![2_001, 4_003],
+            ..Work::of(c, a)
+        },
+        &[
+            &["narrow line", "stay"],
+            &["narrow line", "stay", "random.5", "home.41", "every.1000"],
+        ],
+    );
+    assert!(s[0].backs[0] > 0, "set back: {:?}", s[0]);
 }
 
 /// No lead at all: the second node has nothing to do before the machine's node goes on, which waits for its step. On a

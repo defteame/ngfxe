@@ -91,7 +91,8 @@ pub(crate) struct Lined {
     /// The records come and not yet let go, from number `base`.
     recs: VecDeque<Rec>,
     base: u64,
-    front: u64,
+    /// The front that has come since the last start or set-back: on a full line it comes after the epoch's word.
+    front: Option<u64>,
     halted: bool,
     lead: u64,
     told: u64,
@@ -155,7 +156,7 @@ impl Lined {
             came,
             recs: VecDeque::new(),
             base: 0,
-            front: 0,
+            front: None,
             halted: false,
             lead: 0,
             told: 0,
@@ -196,6 +197,7 @@ impl Lined {
         self.epoch += 1;
         self.recs.clear();
         self.base = at;
+        self.front = None;
         self.halted = false;
     }
 
@@ -270,7 +272,7 @@ impl Lined {
                     Item::Epoch(e) => self.came = e,
                     _ if self.came != self.epoch => {}
                     Item::Rec(r) => self.recs.push_back(r),
-                    Item::Front(step, halted, ..) => (self.front, self.halted) = (step, halted),
+                    Item::Front(step, halted, ..) => (self.front, self.halted) = (Some(step), halted),
                 }
             }
             if n < self.words.len() {
@@ -279,9 +281,9 @@ impl Lined {
         }
     }
 
-    /// The front that has come in this epoch, and whether the core halted there.
+    /// The front that has come in this epoch.
     pub(crate) fn front(&self) -> Option<u64> {
-        (self.came == self.epoch).then_some(self.front)
+        self.front
     }
 
     /// Waits until every step below `step` is done there, the records below `taken` taken and step `passed` passed here.
