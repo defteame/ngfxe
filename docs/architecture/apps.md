@@ -238,7 +238,7 @@ the additional media (`ImportReport::media`). The image card shows which files i
 On the desktop the driver writes the whole NAND on the first save and on later saves when it changes
 (`crate::kept::Beside` in `ngfxe-app-driver`), together with the NOR. In a browser it is there from the phone's first
 start on, written before the NOR, and then changes by blocks. A phone's folder with a NOR and no NAND, although its image
-has one, holds no memory: the phone starts from its image and the page says that the last session was not saved.
+has one, holds no memory: the phone starts from its image and the page says that the last session was lost.
 
 The die's build runs minutes of the phone's first boot, so the factory tells it by the phone's own steps
 (`ngfxe_emu_factory::watch`). The build's card shows each step, how far it is and how long it has run.

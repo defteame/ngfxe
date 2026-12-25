@@ -331,7 +331,7 @@ try {
   );
   const whole = ["image", made.first, made.last, ...made.whole];
   const said = (s: Record<string, unknown>) =>
-    (s.notices as string[] | undefined)?.some((t) => t.includes("was not saved"));
+    (s.notices as string[] | undefined)?.some((t) => t.includes("session lost"));
   const lost = seen.filter((s) => s.lost === true);
   result.order = made.order;
   result.first = made.first;

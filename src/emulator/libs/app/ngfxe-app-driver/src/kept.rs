@@ -83,9 +83,10 @@ pub(crate) const MEMORY_CARD_UNREAD: &str = "This phone's memory card can't be r
                                              was changed. Start it again in a moment.";
 
 /// What is said of a phone whose die was kept without its NAND (ngfxe 0.4.6 and before wrote them one after the other,
-/// and the page was closed in between, in the phone's first session).
+/// and the page was closed in between, in the phone's first session): it starts from its image. One line in a window
+/// 390 px wide.
 #[cfg(target_arch = "wasm32")]
-pub(crate) const NAND_LOST: &str = "This phone's last session was not saved, so it starts from its flash image.";
+pub(crate) const NAND_LOST: &str = "Last session lost. Starts as new.";
 
 /// What such a phone is refused for when its image is not here to start from.
 #[cfg(target_arch = "wasm32")]

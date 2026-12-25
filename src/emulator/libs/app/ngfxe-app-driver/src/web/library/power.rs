@@ -613,7 +613,8 @@ pub(in crate::web) async fn power_on(
             );
             return;
         }
-        notice(w, Notice::info(crate::kept::NAND_LOST));
+        // an error, as a card that can't be read is: news is not shown in a phone's window
+        notice(w, Notice::error(crate::kept::NAND_LOST));
         (KeptDie::None, None, Vec::new())
     } else {
         (kept, journal, newer)
