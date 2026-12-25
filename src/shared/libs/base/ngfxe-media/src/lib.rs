@@ -10,6 +10,7 @@
 //! - [`symbian`]: a Symbian app's name, by its installation file.
 //! - [`mod@whole`]: whether a file reaches its format's end ([`Whole`]).
 //! - [`names`]: what a file is called on a person's computer, in an archive and on the screen.
+//! - [`mail`]: mail messages, their heads and their parts.
 //! - [`mms`]: multimedia messages, as the network sends them and the phones keep them; [`wsp`]: the encodings they share
 //!   with the operator's WAP gateway.
 //! - [`mod@length`]: how long a sound or a video plays ([`length_ms`]).
@@ -39,6 +40,7 @@ pub mod header;
 pub mod kind;
 pub mod length;
 pub mod limits;
+pub mod mail;
 pub mod manifest;
 pub mod midlet;
 pub mod mms;

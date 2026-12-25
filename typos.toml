@@ -82,6 +82,8 @@ alls = "alls"
 unstall = "unstall"
 # the SIM card's file of contacts, EF_ADN (GSM 11.11)
 ADN = "ADN"
+# the example mail of RFC 2046 is to Ned Freed
+Ned = "Ned"
 
 [default.extend-identifiers]
 # 44.060 s12.24 / 44.018 SI 13 rest octets: the field's own name

@@ -13,6 +13,7 @@ drops onto the phone), `ngfxe-fw-vfs` (the tools' output paths) and `ngfxe-ipnet
 - `whole`: whether a file reaches the end its format declares.
 - `names`: names that are safe on every computer, for saved files, folders and archives, and names as they are shown.
 - `limits`: what a preview's decoder may spend on one file.
+- `mail`: an e-mail's MIME message written from a text and files, and read back.
 - `mms`, `wsp`: a multimedia message's PDU read and written (the phones keep a received message as one), and the WSP
   encodings it shares with the operator's gateway.
 
