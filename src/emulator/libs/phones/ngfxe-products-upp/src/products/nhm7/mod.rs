@@ -470,6 +470,7 @@ pub static PRODUCT: Product = Product {
             false,
             "survey:runs: 06.20's factory die shows one sent before its topic was on too [C:run]",
         ),
+        mail: Fact::Unknown("nobody has looked for an e-mail program in its menus"),
     },
     legality: &[],
 };

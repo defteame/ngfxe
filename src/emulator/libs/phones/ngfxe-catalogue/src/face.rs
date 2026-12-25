@@ -16,8 +16,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_desc::{
-    Abilities, Board, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, Keypad, LcdView, Node, Part,
-    PartRef, Product, RadioSystem, Role,
+    Abilities, Board, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, Keypad, LcdView, NetProgram,
+    Node, Part, PartRef, Product, RadioSystem, Role,
 };
 
 use crate::catalogue::Catalogue;
@@ -80,7 +80,7 @@ pub struct BoardFace {
 }
 
 /// What a phone can do that not every phone can: an app leaves out the actions its phone can never use. What is not
-/// known counts as able, so an app offers it and the phone answers for itself.
+/// known counts as able, so an app offers it and the phone answers for itself, but for e-mail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FaceAbilities {
     /// Multimedia messages ([`Abilities::multimedia`]).
@@ -104,6 +104,8 @@ pub struct FaceAbilities {
     /// Its battery can start at a given charge and drain: its board names a pack, and the node that owns its power runs
     /// one. Any other battery stays full, whatever charge a phone keeps in its options.
     pub battery_charge: bool,
+    /// Its e-mail program ([`Abilities::mail`]); none where nobody has looked.
+    pub mail: NetProgram,
 }
 
 /// What a phone of `product` on `board` can do, in a build that models `caps`; a board no product lists (a test's) is
@@ -121,6 +123,7 @@ fn abilities_of(caps: Union<'_>, product: Option<&Product>, board: &Board) -> Fa
         camera: crate::card::has_camera(board),
         packet_data: product.is_none_or(packet_data),
         battery_charge: crate::card::has_battery_charge(caps, board),
+        mail: product.and_then(|p| p.abilities.mail.value()).unwrap_or_default(),
     }
 }
 

@@ -93,7 +93,7 @@ pub use part::{
 pub use part::{NandKind, NandPart};
 pub use product::{
     Abilities, Alias, Capabilities, Component, DigestPins, Family, FamilyStatus, FirmwarePairing, IdFragment,
-    ImageIdentity, ImageRole, Legality, Product, SwVersion,
+    ImageIdentity, ImageRole, Legality, NetProgram, Product, SwVersion,
 };
 pub use radio::{Band, RadioSystem};
 pub use silicon::{

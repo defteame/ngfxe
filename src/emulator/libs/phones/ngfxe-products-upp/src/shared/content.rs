@@ -41,6 +41,7 @@ pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abi
             false,
             "survey:runs: the seven models' factory dies show one sent before its topic was on too [C:run]",
         ),
+        mail: Fact::Unknown("nobody has looked for an e-mail program in its menus"),
     }
 }
 

@@ -220,6 +220,7 @@ impl Walker {
             card_menu,
             broadcast_menu,
             broadcast_topic_first,
+            mail,
         } = abilities;
         self.fact(&format!("{designator}.abilities.multimedia"), multimedia);
         self.fact(&format!("{designator}.abilities.java"), java);
@@ -232,6 +233,7 @@ impl Walker {
             &format!("{designator}.abilities.broadcast_topic_first"),
             broadcast_topic_first,
         );
+        self.fact(&format!("{designator}.abilities.mail"), mail);
         for l in *legality {
             self.legality(designator, l);
         }

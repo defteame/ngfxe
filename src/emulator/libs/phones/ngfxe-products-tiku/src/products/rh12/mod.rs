@@ -36,8 +36,8 @@ use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Clock, ClockGraph,
     ClockRole, ClockSource, CodeId, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, DspPlace, DspProgram,
     Endpoint, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView,
-    Link, LinkKind, NetRole, Node, PackageForm, PackageRule, Part, PartRef, ProcedureId, Product, RadioSystem,
-    SlotPath, Variant, VariantBy,
+    Link, LinkKind, NetProgram, NetRole, Node, PackageForm, PackageRule, Part, PartRef, ProcedureId, Product,
+    RadioSystem, SlotPath, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, camera, fm, ir, nand, nor, panels, power, ram, rf, tiku, uem, usb, wireless};
 
@@ -1110,6 +1110,11 @@ pub static PRODUCT: Product = Product {
         broadcast_topic_first: Fact::c(
             false,
             "survey:runs: 05.50's factory die shows one sent before its topic was on too [C:run]",
+        ),
+        mail: Fact::c(
+            NetProgram::Sent,
+            "survey:firmware: 05.50's preinstalled Java suite E-mail 5.05, by POP3 and IMAP4, sending by SMTP [C:fw]; the \
+             phone shows client provisioning's applications 25 and 143 as E-mail and saves them [C:run]",
         ),
     },
     legality: &[],

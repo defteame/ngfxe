@@ -15,7 +15,8 @@ use ngfxe_desc::soc::tiku::PinUse;
 use ngfxe_desc::soc::wd2::{Wd2Pin, Wd2Point};
 use ngfxe_desc::{
     Abilities, Attach, Band, Board, Clock, ClockGraph, ClockRole, ClockSource, DspDefaults, DspImpl, Ev, Fact,
-    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, LcdView, Node, Part, PartRef, Product, RadioSystem,
+    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, LcdView, NetProgram, Node, Part, PartRef, Product,
+    RadioSystem,
 };
 use ngfxe_parts::{audio, camera, ir, nor, panels, ram, rf, wd2, wireless};
 
@@ -321,6 +322,13 @@ pub static PRODUCT: Product = Product {
         broadcast_topic_first: Fact::c(
             true,
             "survey:runs: V 5.53.0's factory die never shows one sent before its topic was on [C:run]",
+        ),
+        mail: Fact::c(
+            NetProgram::Sent,
+            "survey:wd2-6600: 5.53.0's message application has mailboxes by POP3 and IMAP4 and sends by SMTP; \
+             WPEMailAdapter.dll makes a mailbox of client provisioning's applications 25 and 110 or 143 [C:fw]; with \
+             the mailbox the operator's settings made 5.53.0 fetched an e-mail and its picture, answered it, and \
+             sent the picture on octet for octet the same [C:run]",
         ),
     },
     legality: &[],

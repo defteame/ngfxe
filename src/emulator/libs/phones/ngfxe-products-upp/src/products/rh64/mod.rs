@@ -28,8 +28,8 @@ use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionPin,
     CompanionSetup, Connector, ConnectorKind, ConnectorPoint, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
     FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyWire, Keypad, LcdView,
-    NavKey, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt, ProcedureId,
-    Product, RadioSystem, SetKey, Variant, VariantBy,
+    NavKey, NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt,
+    ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, nor, panels, power, rf, uem, upp};
 
@@ -455,6 +455,7 @@ pub static PRODUCT: Product = Product {
             false,
             "survey:runs: 07.02's factory die shows one sent before its topic was on too [C:run]",
         ),
+        mail: Fact::c(NetProgram::No, TASKS),
     },
     legality: &[],
 };

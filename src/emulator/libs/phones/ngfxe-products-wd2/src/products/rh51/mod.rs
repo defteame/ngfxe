@@ -44,8 +44,8 @@ use ngfxe_desc::{
     Abilities, Attach, Band, BluetoothPart, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Clock,
     ClockGraph, ClockRole, ClockSource, CodeId, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, DspPlace,
     DspProgram, Endpoint, Ev, Fact, FilePin, FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView,
-    Link, LinkKind, MailboxLayout, NetRole, Node, PackageForm, PackageRule, Part, PartRef, ProcedureId, Product,
-    RadioSystem, SlotPath, SwVersion, Variant, VariantBy,
+    Link, LinkKind, MailboxLayout, NetProgram, NetRole, Node, PackageForm, PackageRule, Part, PartRef, ProcedureId,
+    Product, RadioSystem, SlotPath, SwVersion, Variant, VariantBy,
 };
 use ngfxe_parts::{camera, nor, panels, power, ram, rf, rx_tuning, uem, wd2, wireless};
 
@@ -995,6 +995,13 @@ pub static PRODUCT: Product = Product {
         broadcast_topic_first: Fact::c(
             true,
             "survey:runs: V 4.0421.4's factory die never shows one sent before its topic was on [C:run]",
+        ),
+        mail: Fact::c(
+            NetProgram::Sent,
+            "survey:wd2-7610: 7.0642.0's message application has mailboxes by POP3 and IMAP4 and sends by SMTP; \
+             WPEMailAdapter.dll makes a mailbox of client provisioning's applications 25 and 110 or 143 [C:fw]; with \
+             the mailbox the operator's settings made 4.0421.4 fetched an e-mail and its picture, answered it, and \
+             sent the picture on octet for octet the same [C:run]",
         ),
     },
     legality: &[],

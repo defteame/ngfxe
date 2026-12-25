@@ -11,7 +11,7 @@ use ngfxe_catalogue::catalogue::Catalogue;
 use ngfxe_catalogue::face::{FaceAbilities, board_face};
 use ngfxe_catalogue::support::table;
 use ngfxe_desc::content::ContentKind;
-use ngfxe_desc::{Abilities, Capabilities, Family, FamilyStatus, Product};
+use ngfxe_desc::{Abilities, Capabilities, Family, FamilyStatus, NetProgram, Product};
 
 /// A phone with all of them.
 const ALL: FaceAbilities = FaceAbilities {
@@ -25,6 +25,7 @@ const ALL: FaceAbilities = FaceAbilities {
     camera: true,
     packet_data: true,
     battery_charge: true,
+    mail: NetProgram::No,
 };
 
 fn product(designator: &str) -> &'static Product {
@@ -113,6 +114,7 @@ fn a_face_carries_its_model_s_abilities() {
         // its radio has GPRS
         packet_data: true,
         battery_charge: true,
+        mail: NetProgram::No,
     };
     for (designator, want) in [
         ("RH-20", ALL),
@@ -189,6 +191,29 @@ fn a_battery_starts_at_a_given_charge_where_the_family_runs_one() {
         }
     }
     assert!(can >= 4, "the reference phones at least");
+}
+
+/// The phones whose own e-mail program is known, and whether it takes its settings over the air.
+#[test]
+fn a_face_says_which_e_mail_program_the_phone_has() {
+    for (designator, want) in [
+        ("RH-51", NetProgram::Sent),
+        ("NHL-10", NetProgram::Sent),
+        ("RH-12", NetProgram::Sent),
+        ("RH-18", NetProgram::No),
+    ] {
+        // a build without its family lists no such phone
+        for p in CATALOGUE.products().filter(|p| p.designator == designator) {
+            for b in p.boards {
+                assert_eq!(
+                    board_face(&CATALOGUE, b).map(|f| f.abilities.mail),
+                    Ok(want),
+                    "{}",
+                    b.id
+                );
+            }
+        }
+    }
 }
 
 /// What nobody has read of a model counts as able, beside what its board and its builds record.

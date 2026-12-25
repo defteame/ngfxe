@@ -463,8 +463,9 @@ pub struct Product {
 }
 
 /// What a phone's own software can do that not every phone's can, the same in every version of it. An app leaves out
-/// the actions a phone can never use, and offers those a fact is unknown for. No machine reads them; the network reads
-/// the browser's (a phone without one is sent no settings).
+/// the actions a phone can never use, and offers those a fact is unknown for, but for e-mail, which it offers only
+/// where the program is known. No machine reads them; the network reads the browser's (a phone without one is sent no
+/// settings) and the e-mail program's (whether its settings go in the same message).
 ///
 /// What else an app's offers go by is read where it is recorded: the board's parts (a camera), and the routes by which
 /// its builds take content ([`Product::takes_content`]).
@@ -493,7 +494,25 @@ pub struct Abilities {
     /// It shows a broadcast only if that came on the air after its topic was turned on there: one on the air before, the
     /// phone has for an old one, however often the cell sends it.
     pub broadcast_topic_first: Fact<bool>,
+    /// E-mail: a program of its own that fetches from a mailbox and sends over the phone's data connection. E-mail
+    /// through a text message centre alone is none.
+    pub mail: Fact<NetProgram>,
 }
+
+/// A program of the phone's own that uses a service on the network, and how it gets its settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NetProgram {
+    /// None.
+    #[default]
+    No,
+    /// One whose settings a person types in.
+    Typed,
+    /// One that also takes the operator's settings over the air: client provisioning's applications for its service
+    /// (e-mail: `25`, and `110` or `143`).
+    Sent,
+}
+
+impl FactValue for NetProgram {}
 
 impl Abilities {
     /// Nothing read of them, for the reason `why` (a sketch's, a product's nobody has looked at).
@@ -507,6 +526,7 @@ impl Abilities {
             card_menu: Fact::Unknown(why),
             broadcast_menu: Fact::Unknown(why),
             broadcast_topic_first: Fact::Unknown(why),
+            mail: Fact::Unknown(why),
         }
     }
 }

@@ -34,8 +34,8 @@ use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionPin,
     CompanionSetup, Connector, ConnectorKind, ConnectorPoint, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
     FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyHalf, KeyPlace,
-    KeySeat, KeySide, KeyTitle, KeyWire, Keypad, LcdView, NavKey, Node, PackageForm, PackageRule, Part, PartRef,
-    PmSource, PmSourceUse, PmicInput, PointAt, ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
+    KeySeat, KeySide, KeyTitle, KeyWire, Keypad, LcdView, NavKey, NetProgram, Node, PackageForm, PackageRule, Part,
+    PartRef, PmSource, PmSourceUse, PmicInput, PointAt, ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, nor, panels, power, rf, uem, upp};
 
@@ -591,6 +591,7 @@ pub static PRODUCT: Product = Product {
             true,
             "survey:runs: 08.11's factory die never shows one sent before its topic was on [C:run]",
         ),
+        mail: Fact::c(NetProgram::No, NO_HTML),
     },
     legality: &[],
 };
