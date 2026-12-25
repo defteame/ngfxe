@@ -255,6 +255,9 @@ pub struct CellOptions {
     /// `services=on`: the network answers what the phone's menus and service codes ask of it without a call (divert,
     /// call waiting, barring, `*100#`); off by default, when it refuses the request.
     pub services: bool,
+    /// `mail=on`: the operator's mail service (SMTP, POP3 and IMAP4, one mailbox, nothing outside the machine); off by
+    /// default. It needs the operator's internet on a GPRS cell ([`CellOptions::mail_on`]).
+    pub mail: bool,
     /// `time=`, `clock=`, `zone=`, `dst=`: the network's time, which MM INFORMATION carries after each registration.
     pub time: NetTime,
     /// `settings=on` (the default) or `off`: the operator sends the phone its settings by itself after it first
@@ -366,6 +369,19 @@ impl CellOptions {
     pub fn stream_on(&self) -> bool {
         self.mms_on() && self.stream && self.stream_possible()
     }
+
+    /// The operator's mail service could run: the operator's internet (`internet` not `off`) on a GPRS cell. Elsewhere
+    /// the command line refuses `mail=on` and the session runs no service.
+    #[must_use]
+    pub fn mail_possible(&self) -> bool {
+        self.internet != Internet::Off && self.gprs
+    }
+
+    /// The operator's mail service runs (`mail=on` where it can, on a cell that is on).
+    #[must_use]
+    pub fn mail_on(&self) -> bool {
+        self.mms_on() && self.mail && self.mail_possible()
+    }
 }
 
 impl Default for CellOptions {
@@ -392,6 +408,7 @@ impl Default for CellOptions {
             relay: false,
             stream: false,
             services: false,
+            mail: false,
             time: NetTime::default(),
             settings: true,
             push: false,

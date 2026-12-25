@@ -160,6 +160,7 @@ pub fn abort_at(spec: &str) -> Option<AbortAt> {
 ///   checks);
 /// - `broadcast` (`on`, `off`: cell broadcast);
 /// - `services` (`on`, `off`: call divert, call waiting, call barring and service codes);
+/// - `mail` (`on`, `off`: the operator's mail service, which needs the internet on a GPRS cell; the caller checks);
 /// - the network's time: `time` (`on`, the default, or `off`: MM INFORMATION carries it after each registration),
 ///   `clock` (seconds since 1970-01-01 00:00 UTC, 2000 to 2099: when the network's clock starts; by default
 ///   2026-01-01 00:00 UTC), `zone` (`+HH:MM` or `-HH:MM`, quarter hours from −12:00 to +14:00, daylight saving
@@ -275,6 +276,19 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
                 }
                 "off" => {
                     c.stream = false;
+                    true
+                }
+                _ => false,
+            };
+        }
+        "mail" => {
+            return match v {
+                "on" => {
+                    c.mail = true;
+                    true
+                }
+                "off" => {
+                    c.mail = false;
                     true
                 }
                 _ => false,
@@ -1034,6 +1048,20 @@ mod tests {
         assert!(net_cell(&mut c, "stream=off"));
         assert!(!c.stream);
         for bad in ["stream=1", "stream=", "stream=On", "stream=yes"] {
+            assert!(!net_cell(&mut c, bad), "{bad}");
+        }
+    }
+
+    /// The mail service: its own key, on or off, in any order; the caller judges whether the internet carries it.
+    #[test]
+    fn net_cell_takes_the_mail_service() {
+        let mut c = CellOptions::default();
+        assert!(!c.mail);
+        assert!(net_cell(&mut c, "mail=on,gprs=1,internet=operator"));
+        assert!(c.mail && c.mail_on());
+        assert!(net_cell(&mut c, "mail=off"));
+        assert!(!c.mail);
+        for bad in ["mail=1", "mail=", "mail=On", "mail=yes"] {
             assert!(!net_cell(&mut c, bad), "{bad}");
         }
     }

@@ -67,6 +67,15 @@ pub(super) const NAMED: &[Named] = &[
             Some(())
         },
     },
+    // the operator's mail service: every earlier log ran without it
+    Named {
+        name: "net.mail",
+        get: |o| o.net.cell.mail.then(|| put(&true)).flatten(),
+        set: |o, b| {
+            o.net.cell.mail = take(b)?;
+            Some(())
+        },
+    },
 ];
 
 /// `value` in postcard, for [`Named::get`].

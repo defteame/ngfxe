@@ -137,3 +137,22 @@ fn the_streaming_server_needs_the_internet_on_a_gprs_cell() {
     }
     assert!(!run("gprs=1,internet=operator,stream=off").expect("off").net.cell.stream);
 }
+
+/// The mail service: taken with the operator's internet or the internet through this computer on a GPRS cell,
+/// refused without either.
+#[test]
+fn the_mail_service_needs_the_internet_on_a_gprs_cell() {
+    let run = |net: &str| native::parse_run(["ngfxe run", "--net", net, "img.bin"]);
+    for net in ["gprs=1,internet=operator,mail=on", "gprs=1,internet=host,mail=on"] {
+        let o = run(net).expect(net);
+        assert!(o.net.cell.mail && o.net.cell.mail_on(), "{net}");
+    }
+    for net in ["gprs=1,mail=on", "internet=operator,mail=on", "mail=on"] {
+        let e = run(net).expect_err(net).to_string();
+        assert!(
+            e.contains("the mail service needs the operator's internet on a GPRS cell"),
+            "{net}: {e}"
+        );
+    }
+    assert!(!run("gprs=1,internet=operator,mail=off").expect("off").net.cell.mail);
+}

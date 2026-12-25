@@ -162,6 +162,7 @@ pub fn options(g: &mut G) -> SessionOptions {
         relay: false,
         stream: false,
         services: false,
+        mail: false,
         time: NetTime {
             on: g.b(),
             clock: g.opt(|g| g.u()),
@@ -178,6 +179,8 @@ pub fn options(g: &mut G) -> SessionOptions {
     o.net.cell.relay = o.net.cell.internet == Internet::Host && g.b();
     // the streaming server: only with the operator's internet on a GPRS cell that is on (written as off without it)
     o.net.cell.stream = o.net.cell.mms_on() && g.b();
+    // held by name, so written as it is
+    o.net.cell.mail = g.b();
     o.net.host = g.vec(16, |g| NetHostEvent {
         at: g.u(),
         what: match g.n(8) {

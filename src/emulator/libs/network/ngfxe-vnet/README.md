@@ -43,8 +43,7 @@ two modes.
   patterns from the built-in sounds, in the AMR mode the PDCH's coding scheme carries in real time.
 - `operator`, `sections`, `handset`: the operator's services as the host reaches them; the network's sections (`net`
   and, with their options, `net.ota`, `net.ip`, `net.inet`, `net.poc`, `net.mms`, `net.relay`, `net.stream`,
-  `net.services` and `net.broadcast`); the
-  port the node holds.
+  `net.services`, `net.broadcast` and `net.mail`); the port the node holds.
 
 A change to the `net` section's layout takes a new version and moves the schema goldens (`tests/golden/schema/`). The
 cell has no handover, frequency hopping or ciphering.

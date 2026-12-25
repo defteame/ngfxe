@@ -21,12 +21,14 @@ impl Vnet {
         self.cell.start.wrapping_add(ticks / self.machine_hz)
     }
 
-    /// The operator's IP network and the clock's ticks, the MMSC's clock first set to the network's seconds since 1970,
-    /// as the MMS format counts them (a message's `Date`, a notification's due time), for calls that may reach the MMSC.
+    /// The operator's IP network and the clock's ticks, the MMSC's and the mail service's clocks first set to the
+    /// network's seconds since 1970, as the MMS format counts them (a message's `Date`, a notification's due time), for
+    /// calls that may reach either.
     pub(crate) fn ip_now(&mut self) -> (&mut ngfxe_ipnet::Network, u64) {
         let (s, now) = (self.seconds(), self.now);
         let ip = &mut self.user_plane.ip;
         ip.mms_clock(s.wrapping_add(UNIX_AT_2000));
+        ip.mail_clock(s.wrapping_add(UNIX_AT_2000));
         (ip, now)
     }
 
