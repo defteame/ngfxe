@@ -5,7 +5,8 @@
 //!
 //! The network is `10.64.0.0/16`, inside the machine. The GGSN (`ngfxe-vnet`) hands it every IPv4 packet a handset
 //! sends and collects its packets for the handsets ([`Network::pop`]). All of it is state: the core in `ngfxe-vnet`'s
-//! `net.ip` section ([`state`]), each optional service in its own (`net.inet`, `net.poc`, `net.mms`, `net.relay`).
+//! `net.ip` section ([`state`]), each optional service in its own (`net.inet`, `net.poc`, `net.mms`, `net.relay`,
+//! `net.stream`, `net.mail`).
 //!
 //! **On the gateway** ([`GATEWAY`], `10.64.0.1`):
 //!
@@ -21,6 +22,9 @@
 //!
 //! With `--net stream=on` the gateway is the operator's streaming server too: RTSP on TCP 554, its clip in RTP from UDP
 //! 6970 ([`stream`]). Streams come from it alone, never from the internet.
+//!
+//! With `--net mail=on` it is the operator's mail service as well: SMTP, POP3 and IMAP4 on TCP 25, 110 and 143, one
+//! mailbox ([`mail`]). Mail goes nowhere outside the machine.
 //!
 //! With `--net relay=on` the host carries a phone's own connections to addresses outside the network ([`relay`]).
 //! Otherwise such a packet gets ICMP network unreachable (RFC 792); a UDP datagram to a port nobody serves gets port
@@ -50,6 +54,7 @@ pub mod dns;
 pub mod gate;
 pub mod http;
 pub mod inet;
+pub mod mail;
 pub mod mms;
 pub mod poc;
 pub mod probe;
@@ -109,6 +114,8 @@ pub struct Services {
     pub relay: bool,
     /// The operator's streaming server ([`stream`], `--net stream=on`).
     pub stream: bool,
+    /// The operator's mail service ([`mail`], `--net mail=on`).
+    pub mail: bool,
 }
 
 /// The operator's network.
@@ -163,6 +170,8 @@ pub struct Network {
     relay: Option<alloc::boxed::Box<relay::Relay>>,
     /// The streaming server ([`stream`], `--net stream=on`), saved in `net.stream`.
     stream: Option<alloc::boxed::Box<stream::Stream>>,
+    /// The mail service ([`mail`], `--net mail=on`), saved in `net.mail`.
+    mail: Option<alloc::boxed::Box<mail::Service>>,
     /// The suites offered over the air ([`apps`]): content outside the phone, in no section (a restoring session
     /// offers its own).
     pub apps: apps::Apps,
@@ -208,6 +217,7 @@ impl Network {
             mms: services.mms.then(alloc::boxed::Box::default),
             relay: services.relay.then(alloc::boxed::Box::default),
             stream: services.stream.then(alloc::boxed::Box::default),
+            mail: services.mail.then(alloc::boxed::Box::default),
             apps: apps::Apps::default(),
             notes: Vec::new(),
             say: false,
@@ -224,6 +234,7 @@ impl Network {
             mms: self.mms.is_some(),
             relay: self.relay.is_some(),
             stream: self.stream.is_some(),
+            mail: self.mail.is_some(),
         }
     }
 
@@ -263,6 +274,17 @@ impl Network {
     /// The streaming server, if offered.
     pub fn stream_mut(&mut self) -> Option<&mut stream::Stream> {
         self.stream.as_deref_mut()
+    }
+
+    /// The mail service, if offered.
+    #[must_use]
+    pub fn mail(&self) -> Option<&mail::Service> {
+        self.mail.as_deref()
+    }
+
+    /// The mail service, if offered.
+    pub fn mail_mut(&mut self) -> Option<&mut mail::Service> {
+        self.mail.as_deref_mut()
     }
 
     /// Machine ticks per millisecond, every service's time base (a build fact, saved with TCP's state).
@@ -426,6 +448,52 @@ impl Network {
         let r = m.deliver(from, subject, parts);
         self.mms_said();
         r
+    }
+
+    /// Moves the mail service's notes and trace lines into the network's, in order.
+    fn mail_said(&mut self) {
+        let Some(m) = self.mail.as_deref_mut() else {
+            return;
+        };
+        let (notes, lines) = (m.take_notes(), m.take_lines());
+        for l in lines {
+            self.line(format_args!("MAIL {l}"));
+        }
+        for n in notes {
+            self.note(format_args!("{n}"));
+        }
+    }
+
+    /// Sets the mail service's clock before each call that may reach it: the network's clock in seconds since
+    /// 1970-01-01 00:00 UTC, from which a message has its `Date`.
+    pub fn mail_clock(&mut self, seconds: u64) {
+        if let Some(m) = self.mail.as_deref_mut() {
+            m.clock = seconds;
+        }
+    }
+
+    /// Puts mail `m` for the phone into its mailbox ([`mail::Service::deliver`]) and returns its number.
+    ///
+    /// # Errors
+    ///
+    /// No mail service, or why it refused the mail.
+    pub fn mail_deliver(&mut self, m: &ngfxe_media::mail::Mail) -> Result<u32, String> {
+        let Some(svc) = self.mail.as_deref_mut() else {
+            return Err(String::from(
+                "this network has no mail service (--net gprs=1,internet=operator,mail=on)",
+            ));
+        };
+        let r = svc.deliver(m);
+        self.mail_said();
+        r
+    }
+
+    /// The mails the phone sent since the last call, oldest first, for the host.
+    pub fn mail_take_sent(&mut self) -> Vec<mail::Sent> {
+        self.mail
+            .as_deref_mut()
+            .map(mail::Service::take_sent)
+            .unwrap_or_default()
     }
 
     /// Offers a suite over the air at `apps.operator` ([`apps::Apps::offer`]) and returns its descriptor's URL.
@@ -593,12 +661,17 @@ impl Network {
         let mut out = Vec::new();
         let mut id = self.ip_id;
         let fresh = t.flags & wire::flag::SYN != 0 && t.flags & wire::flag::ACK == 0;
-        let streams = self.stream.is_some();
+        let (streams, mails) = (self.stream.is_some(), self.mail.is_some());
         let i = self.tcp.input(
             now,
             ip,
             &t,
-            |port| port == PORT_HTTP || port == PORT_PROXY || (streams && port == stream::PORT),
+            |port| {
+                port == PORT_HTTP
+                    || port == PORT_PROXY
+                    || (streams && port == stream::PORT)
+                    || (mails && mail::Proto::on(port) != mail::Proto::None)
+            },
             &mut id,
             &mut out,
         );
@@ -623,8 +696,13 @@ impl Network {
                         t.src_port
                     ));
                 }
+                if let Some(m) = self.mail.as_deref_mut() {
+                    m.open(i, t.dst_port);
+                }
             }
-            if !(self.inet.on && !self.svc[i].answered && self.inet_http(now, i)) {
+            // a mail connection carries no HTTP for the internet port to take
+            let mailed = mails && mail::Proto::on(self.tcp.conns[i].lport) != mail::Proto::None;
+            if !(!mailed && self.inet.on && !self.svc[i].answered && self.inet_http(now, i)) {
                 self.service(i, now);
             }
         }
@@ -689,6 +767,13 @@ impl Network {
         {
             let served = st.serve(&mut self.tcp.conns[i], now, ms);
             self.stream_said(served);
+            return;
+        }
+        if mail::Proto::on(self.tcp.conns[i].lport) != mail::Proto::None
+            && let Some(m) = self.mail.as_deref_mut()
+        {
+            m.serve(i, &mut self.tcp.conns[i]);
+            self.mail_said();
             return;
         }
         if self.svc[i].answered {
@@ -780,6 +865,9 @@ impl Network {
             }
         }
         self.poll_tcp(now);
+        if let Some(m) = self.mail.as_deref_mut() {
+            m.settle(&self.tcp.conns);
+        }
         for (dst, port, d) in self.wap.poll(now, ms) {
             let e = Ends {
                 src: GATEWAY,
@@ -825,6 +913,18 @@ impl Network {
                 "ipnet: streaming sessions={} requests={}  session {:08X}: {} packets ({} octets) from frame {}, \
                  {} RTCP from the phone",
                 st.sessions, st.requests, s.id, s.packets, s.octets, s.from, s.heard
+            )?;
+        }
+        if let Some(m) = self.mail.as_deref() {
+            writeln!(
+                f,
+                "ipnet: mail sessions={} in={} (held {}) fetched={} deleted={} sent={}",
+                m.n_sessions,
+                m.n_in,
+                m.inbox.len(),
+                m.n_fetched,
+                m.n_deleted,
+                m.n_sent
             )?;
         }
         Ok(())

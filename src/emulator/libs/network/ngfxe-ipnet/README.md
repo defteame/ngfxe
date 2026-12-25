@@ -4,8 +4,9 @@
 
 The operator's IP network behind the GGSN: IPv4, UDP, a deterministic TCP, DNS, the operator's gateway over HTTP and
 WAP 1.x with its built-in sites, the MMSC, push-to-talk, the suites offered over the air, the internet port, the
-relay and the operator's streaming server. Layer `world`, `no_std`; the virtual network's GGSN (`ngfxe-vnet`) hands it every packet a phone's PDP context
-sends, and the session's host side serves what it asks of the internet.
+relay, the operator's streaming server and its mail service. Layer `world`, `no_std`; the virtual network's GGSN
+(`ngfxe-vnet`) hands it every packet a phone's PDP context sends, and the session's host side serves what it asks of
+the internet.
 
 The network is `10.64.0.0/16`, inside the machine, with the gateway at `10.64.0.1`. There a phone finds the
 operator's names (`home.operator`, `wap.operator`, `mms.operator`, `apps.operator` …): the home page, test pages of
@@ -19,6 +20,18 @@ phone's own connections.
 The network is deterministic: all of it is state, time is the machine's, and nothing reads the host or a random
 source. The packets, TCP and the DNS messages are `ngfxe-tcpip`'s, whose TCP is plain data, so a snapshot can hold a
 connection mid-transfer. The crate docs (`src/lib.rs`) map the modules.
+
+## E-mail
+
+With `--net mail=on` the gateway is the operator's mail service, `mail.operator` (`src/mail.rs`): SMTP on TCP 25, POP3
+on 110 and IMAP4rev1 on 143, with one mailbox, `phone@operator`, whose user name is `phone` and which takes any
+password. What the host puts into the mailbox waits there until the phone's own mail program fetches it; what the phone
+sends goes to the host and to nobody else. Port 25 leads to this service alone, whatever `relay` says: no mail leaves
+the emulated network. The service offers no TLS, neither by STARTTLS, which the phones' secure option asks for, nor on
+the ports of secure mail (465, 993, 995): the phones speak SSL 3.0 or TLS 1.0 at most, which mail servers of today
+refuse.
+
+A message is MIME (`ngfxe-media`'s `mail`): its text and its attached files, at most 360 KB of them.
 
 ## Streaming
 
@@ -61,7 +74,8 @@ control:
 
 Written from the IETF's RFC 791, 792, 768, 9293, 6298, 1035, 9110, 9112, 6265 and 3261, RFC 2326 (RTSP), 3550 (RTP and
 RTCP), 4566 (SDP) and 4867 (AMR's RTP payload), the WAP Forum's WAP-224 (WTP), WAP-230 (WSP) and WAP-192 (WBXML), and
-OMA's MMS encapsulation; the push-to-talk service follows what the 5140's client was measured to send [C:run], and the
-streaming server what the 6230's player asks [C:run].
+OMA's MMS encapsulation; for e-mail RFC 5321 (SMTP), 1939 (POP3), 3501 (IMAP4rev1), 5322 and 2045 to 2049 (MIME); the
+push-to-talk service follows what the 5140's client was measured to send [C:run], and the streaming server what the
+6230's player asks [C:run].
 
 Design: [the phone's internet](../../../../../docs/architecture/apps.md#the-phones-internet).

@@ -21,6 +21,8 @@ pub const ZONE: &[(&str, [u8; 4])] = &[
     (crate::mms::HOST, crate::GATEWAY),
     // applications offered over the air (`crate::apps`)
     (crate::apps::HOST, crate::GATEWAY),
+    // the mail service (`crate::mail`)
+    (crate::mail::HOST, crate::GATEWAY),
 ];
 
 /// The tick until which an answer given at `now` holds: [`TTL_S`] later, at `ticks_ms` ticks per millisecond.

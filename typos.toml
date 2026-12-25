@@ -84,6 +84,8 @@ unstall = "unstall"
 ADN = "ADN"
 # the example mail of RFC 2046 is to Ned Freed
 Ned = "Ned"
+# the first greeting command of SMTP (RFC 5321)
+HELO = "HELO"
 
 [default.extend-identifiers]
 # 44.060 s12.24 / 44.018 SI 13 rest octets: the field's own name
