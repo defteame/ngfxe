@@ -2,15 +2,16 @@
 // e2e.mjs's `links-reach` scene: when a page reaches for this computer. Every port `ngfxe bridge` may have is watched, and
 // its connections counted. The page is opened, a phone made, its configuration opened at PC tools, the phone started and
 // PC tools shown beside it: nothing reaches any of them. The FBUS cable turned on: the page tries the ports in order, past
-// a program that hangs up and a web server that says 404, to the bridge on the third, and never tries the fourth. A PC
-// tool then gets the phone's ACK through it.
+// a program that hangs up and a web server that says 404, to the bridge on the third, and never tries the fourth. Then
+// another port is typed for the PC tool, and the page does the same again; not before the bridge listens at the first,
+// or the page would leave its first round where it was. A PC tool then gets the phone's ACK through the bridge.
 //
 // `--ports A,B,C,D` are the bridge's ports (`ngfxe_site_policy::BRIDGE_PORTS`), `--bridge-at C` the one a real bridge has
 // (`tests/tests/web_app.rs` runs it and asks it how many pages came).
 import { createServer } from "node:net";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { configure, linkOn, menuSection, powerOn, reveal, saveConfig, state } from "./drive.mjs";
+import { configure, linkAt, linkSwitched, menuSection, powerOn, reveal, saveConfig, state } from "./drive.mjs";
 import { fbusFrame, freePort, tcpClient } from "./links.mjs";
 
 /** The scene, over the harness's `h`. */
@@ -59,18 +60,23 @@ async function linksReach({ page, importDie, opt }) {
     await sleep(5000);
     quiet.running = count();
     const before = (await state(p)).phone.steps;
+    // the bridge listens for a PC tool, at an address that ends in `at`
+    const listens = (at, what) =>
+      until(
+        async () => {
+          const t = await line();
+          return t !== null && t.startsWith("Waiting for a PC tool on ") && t.endsWith(at) ? t : null;
+        },
+        30000,
+        what,
+      ).catch(async (e) => {
+        throw new Error(`${e.message}; it says: ${await line()}; came: ${JSON.stringify(count())}`);
+      });
     const tool = await freePort();
-    await linkOn(p, "fbus", tool);
-    const said = await until(
-      async () => {
-        const t = await line();
-        return t !== null && t.includes(`:${tool}`) ? t : null;
-      },
-      30000,
-      "the link waiting for a PC tool",
-    ).catch(async (e) => {
-      throw new Error(`${e.message}; it says: ${await line()}; came: ${JSON.stringify(count())}`);
-    });
+    await linkSwitched(p, "fbus");
+    await listens("", "the link waiting at the port it came with");
+    await linkAt(p, "fbus", tool);
+    const said = await listens(`:${tool}`, "the link waiting for a PC tool");
     const c = await tcpClient(tool, 5000);
     const got = [];
     c.on("data", (d) => got.push(...d));

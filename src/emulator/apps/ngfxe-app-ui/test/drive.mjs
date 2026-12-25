@@ -1703,9 +1703,20 @@ export async function typeInto(p, name, text) {
 /** The PC tools' `link` (`fbus`, `ir`) turned on at `port` in the configuration: its switch, then its port, which the
  *  form takes as the field is left. */
 export async function linkOn(p, link, port) {
+  await linkSwitched(p, link);
+  await linkAt(p, link, port);
+}
+
+/** `linkOn`'s first half: the link's switch alone. A running phone's page looks for the bridge from here on. */
+export async function linkSwitched(p, link) {
   const at = `[data-link-switch="${link}"]`;
   await reveal(p, at);
   await clickSettled(p, at, "");
+}
+
+/** `linkOn`'s second half: the link's port typed. In a running phone's page that ends a look for the bridge under way and
+ *  begins another. */
+export async function linkAt(p, link, port) {
   await typeInto(p, `${link}_tcp`, String(port));
   await p.eval(`document.querySelector('input[name="${link}_tcp"]').blur()`);
 }
