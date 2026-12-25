@@ -17,9 +17,9 @@ use ngfxe_ip_upp::ctsi::{self, dsp, iidr_off, tdma};
 use ngfxe_ip_upp::{coder, mfi};
 use ngfxe_ip_wd2::{sdma, sysctl};
 use ngfxe_node_wd2::dsp_views::{LARGE_RAM, MCU_WINDOW_AT};
-use ngfxe_node_wd2::levers::TWO_CORES;
+use ngfxe_node_wd2::levers::{APP, TWO_CORES};
 use ngfxe_node_wd2::map::SDMA_BASE;
-use ngfxe_node_wd2::{TwoCoresStats, Wd2Node, wiring};
+use ngfxe_node_wd2::{TwoCoresStats, Wd2Node, Wd2Options, wiring};
 use ngfxe_pmic_uem::uemek;
 
 /// The blocks' first ports: the 2G body's CTSI, coder and MFI.
@@ -424,6 +424,30 @@ fn one_kept_at_home_for_nothing_shows() {
     let free = share(&[TWO_CORES, OUT, TURNS, "two-cores.home.50"]);
     let kept = share(&[TWO_CORES, OUT, TURNS, "two-cores.home.50", "two-cores.park.9000"]);
     assert!(free >= 90 && kept < 80, "{free} % free, {kept} % kept");
+}
+
+/// The apps turn it on where nothing else is set. On a host that lends no processor core the DSP stays at home, though it
+/// has work enough to go out, and the bytes are those with the switch off.
+#[test]
+fn the_apps_have_it_on() {
+    let mut p = Vec::new();
+    work(&mut p, 40);
+    add_one(&mut p, 0x3000);
+    p.extend_from_slice(&far(CODE));
+    let code = at_the_timer(4_001, 57, Meets::Taken);
+    let ways = [(false, false), (true, false), (true, true)];
+    let [off, on, turns] = ways.map(|(on, turns)| {
+        let mut n = build_on(&code, &p, None, &Wd2Options::default(), None);
+        assert!(APP.contains(&TWO_CORES));
+        for name in APP {
+            assert!(n.set_speed(name, on || name != TWO_CORES), "{name}");
+        }
+        assert!(!turns || n.set_speed(TURNS, true));
+        run(&mut n, 60_007);
+        (n.two_cores_stats().outs, state(&mut n))
+    });
+    assert!(off.0 == 0 && on.0 == 0 && turns.0 > 0, "{} {} {}", off.0, on.0, turns.0);
+    assert!(off.1 == on.1 && on.1 == turns.1, "the bytes differ");
 }
 
 /// A save settles the node first: with the DSP out every section is refused. The machine's audit saves at each skip it

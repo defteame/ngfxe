@@ -1131,7 +1131,11 @@ const MIC: &str = "mic";
 /// the report at the build.
 impl PhoneIo for Wd2Node {
     fn app_speed_switches(&self) -> &'static [&'static str] {
-        &crate::levers::ALL
+        // a node whose DSP can have no core of its own has the others
+        self.fab
+            .beside
+            .as_deref()
+            .map_or(&crate::levers::ALL, |b| crate::levers::app(b.board()))
     }
 
     fn set_speed(&mut self, name: &str, on: bool) -> bool {

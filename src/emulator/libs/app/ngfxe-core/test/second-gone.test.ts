@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // A second worker that was gone while a phone ran: the phone stops and says why, and the cores this page makes after
-// that have none, for as long as it is open.
+// that have none, for as long as it is open. Until then the page says which cores may have one.
 
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -38,6 +38,21 @@ async function page(family: string): Promise<(message: string) => { second: bool
     return { second: worker?.name.split(" ").includes("nosecond") === false, said };
   };
 }
+
+it("is there for every family or for none, and on Android for those that have one there", async () => {
+  vi.stubGlobal("Worker", Fake);
+  vi.resetModules();
+  const { createCore } = await import("../src/index.ts");
+  const second = (family: string, secondCore?: boolean | "android") => {
+    createCore({ family, sounds: false, ...(secondCore === undefined ? {} : { secondCore }) });
+    return started.at(-1)?.name.split(" ").includes("nosecond") === false;
+  };
+  const both = (secondCore?: boolean | "android") => [second("tiku", secondCore), second("wd2", secondCore)];
+  expect(both()).toEqual([true, true]);
+  expect(both(true)).toEqual([true, true]);
+  expect(both("android")).toEqual([true, false]);
+  expect(both(false)).toEqual([false, false]);
+});
 
 it.each([
   ["tiku", "the A-DSP's processor core is gone"],

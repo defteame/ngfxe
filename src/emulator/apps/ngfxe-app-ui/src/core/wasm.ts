@@ -29,7 +29,7 @@ import { keymapInfo, shortcutsOf } from "./bindings";
 import { MOTOR } from "./buzz";
 import { imagesOf, inDesktop, internetOf, linksOf, loadEnv } from "./env";
 import { flagOn, flagText, hostSwitches, readStored, resolveFlags, secondCoreOn, type Flags } from "./flags";
-import { chromiumBrowser } from "../shared/lib/browser";
+import { androidBrowser, chromiumBrowser } from "../shared/lib/browser";
 import { diag, diagNow } from "../shared/lib/diag";
 import { asError, errorText } from "../shared/lib/text";
 import { browserUse, clearBrowser } from "./browserStorage";
@@ -834,7 +834,7 @@ export async function createWasmCore(
   if (mk === "rounds" || mk === "warm0") options.xlatMaker = mk;
   if (flags["dsp.xlat_makers"].source !== "default") options.xlatMakers = Number(flags["dsp.xlat_makers"].value);
   if (!flagOn(flags, "dsp.xlat_ring")) options.xlatRing = false;
-  if (!secondCoreOn(flags, chromiumBrowser())) options.secondCore = false;
+  options.secondCore = secondCoreOn(flags, chromiumBrowser(), androidBrowser());
   const store = flagText(flags, "debug.store");
   if (
     flags["debug.store"].source !== "default" &&

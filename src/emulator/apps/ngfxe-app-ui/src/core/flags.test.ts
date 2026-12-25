@@ -73,7 +73,7 @@ describe("the flags", () => {
   });
 
   it("have a second core in Chromium alone, unless it is asked for by name", () => {
-    const on = (search: string, chromium: boolean) => secondCoreOn(resolveFlags(search, null, null), chromium);
+    const on = (search: string, chromium: boolean) => secondCoreOn(resolveFlags(search, null, null), chromium, false);
     expect([on("", true), on("", false)]).toEqual([true, false]);
     expect([on("?secondcore=on", true), on("?secondcore=on", false)]).toEqual([true, true]);
     expect([on("?secondcore=off", true), on("?secondcore=off", false)]).toEqual([false, false]);
@@ -86,6 +86,13 @@ describe("the flags", () => {
     expect([by("", null, null), by("", env("any", { "core.second": true }), null)]).toEqual([false, false]);
     expect([by("?secondcore=on", null, null), by("", null, { "core.second": true })]).toEqual([true, true]);
     expect([by("?secondcore=off", null, null), by("", null, { "core.second": false })]).toEqual([false, false]);
+  });
+
+  it("leave a second core on Android to the phone's family, unless it is asked for by name", () => {
+    const on = (search: string, chromium: boolean) => secondCoreOn(resolveFlags(search, null, null), chromium, true);
+    expect([on("", true), on("", false)]).toEqual(["android", false]);
+    expect([on("?secondcore=on", true), on("?secondcore=on", false)]).toEqual([true, true]);
+    expect([on("?secondcore=off", true), on("?secondcore=off", false)]).toEqual([false, false]);
   });
 
   it("pass over a value that is not the flag's, and an unknown key", () => {

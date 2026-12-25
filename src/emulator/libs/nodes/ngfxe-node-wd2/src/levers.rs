@@ -52,13 +52,14 @@ pub const QUIET_WRITES: &str = "quiet-writes";
 /// of its sleep clock. The next phase, and a save, take the edges passed over as their own ticks would have.
 pub const CTSI_EDGES: &str = "ctsi-edges";
 
-/// The DSP on a processor core of its own (`crate::beside`): off as built. `two-cores.PART` turns a part of it for the
-/// tests: `back.N`, `random.SEED` and `home.N` set it back or take it home where nothing asks for it, `idle` keeps it
-/// out wherever it can be, `lead.N` and `every.N` are its reach and its kept points' distance in steps, `places.N` the
-/// places its translator takes before it begins anew. The node holds it: it is no `Levers` field.
+/// The DSP on a processor core of its own (`crate::beside`): off as built, on in the apps, whose host lends the core
+/// where the computer has one to spare. `two-cores.PART` turns a part of it for the tests: `back.N`, `random.SEED` and
+/// `home.N` set it back or take it home where nothing asks for it, `idle` keeps it out wherever it can be, `lead.N` and
+/// `every.N` are its reach and its kept points' distance in steps, `places.N` the places its translator takes before it
+/// begins anew. The node holds it: it is no `Levers` field.
 pub const TWO_CORES: &str = "two-cores";
 
-/// The app enables these switches unless explicitly overridden. The node starts with them off.
+/// The switches of the one core. The node starts with them off.
 #[cfg(mcu_xlat)]
 pub const ALL: [&str; 13] = [
     QUIET_SOURCE,
@@ -89,6 +90,31 @@ pub const ALL: [&str; 10] = [
     QUIET_WRITES,
     CTSI_EDGES,
 ];
+
+/// The app enables these switches unless explicitly overridden: [`ALL`], then [`TWO_CORES`].
+pub const APP: [&str; ALL.len() + 1] = {
+    let mut app = [TWO_CORES; ALL.len() + 1];
+    let mut i = 0;
+    while i < ALL.len() {
+        app[i] = ALL[i];
+        i += 1;
+    }
+    app
+};
+
+/// The boards, by their ids, whose DSP takes turns with the MCU on one core in the apps too: [`APP`] without
+/// [`TWO_CORES`]. A phone that a second core makes no faster goes here, with the reason.
+const BY_TURNS: [&str; 0] = [];
+
+/// The switches the apps turn on for a phone of the board `board`.
+#[must_use]
+pub fn app(board: &str) -> &'static [&'static str] {
+    app_but(board, &BY_TURNS)
+}
+
+fn app_but(board: &str, by_turns: &[&str]) -> &'static [&'static str] {
+    if by_turns.contains(&board) { &ALL } else { &APP }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Levers {
@@ -201,6 +227,13 @@ mod tests {
             assert!(v.set(key, false));
         }
         assert_eq!(v, Levers::default());
+    }
+
+    #[test]
+    fn a_board_by_itself_goes_without_the_dsp_s_own_core() {
+        assert_eq!(app_but("one", &["other"]), APP);
+        assert_eq!(app_but("one", &["other", "one"]), ALL);
+        assert!(!ALL.contains(&TWO_CORES) && APP.contains(&TWO_CORES));
     }
 
     #[test]

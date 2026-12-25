@@ -25,12 +25,16 @@ export interface Family {
   /** Whether its phones have a second flash memory, a NAND kept beside the image (the 6230's, with the Gallery); a
    *  phone of the others has its whole flash in the image (the 7610's die: its two NOR dies end to end). */
   readonly nand: boolean;
+  /** Whether its phones have a second worker for one of their processors on Android too, where the page leaves that to
+   *  the family (`CoreOptions.secondCore`). Not a 7610 or 6600: theirs takes about 220 MB of the handset's memory, and
+   *  no such phone has been run that way there yet. */
+  readonly secondOnAndroid: boolean;
 }
 
 /** The families, in the catalogue's order. */
 export const FAMILIES: readonly Family[] = [
-  { name: "tiku", table: tiku as Support, nand: true },
-  { name: "wd2", table: wd2 as Support, nand: false },
+  { name: "tiku", table: tiku as Support, nand: true, secondOnAndroid: true },
+  { name: "wd2", table: wd2 as Support, nand: false, secondOnAndroid: false },
 ];
 
 /** The family of the model `product` (a type designator), null for one of today's. */
@@ -73,6 +77,11 @@ export function laysOf(offered: readonly string[]): readonly Lay[] {
   return lays
     .filter((l) => offered.includes(l.family))
     .map(({ procedure, factory, machine_behaviour }) => ({ procedure, factory, machine_behaviour }));
+}
+
+/** Whether `family`'s phones have a second worker on Android (`Family.secondOnAndroid`). */
+export function secondOnAndroid(family: string | undefined): boolean {
+  return FAMILIES.some((f) => f.name === family && f.secondOnAndroid);
 }
 
 /** Whether `name` is one of the families. */

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The DSP on a processor core of its own (the switch [`crate::levers::TWO_CORES`], off as built). The core runs ahead
-//! in a second node ([`crate::second`]) on copies of the blocks it reaches; this node stays the whole machine. While the
-//! DSP is out, its gate is shown closed here, and what it did outside its own memory comes as records
+//! The DSP on a processor core of its own (the switch [`crate::levers::TWO_CORES`], off as built, on in the apps). The
+//! core runs ahead in a second node ([`crate::second`]) on copies of the blocks it reaches; this node stays the whole
+//! machine. While the DSP is out, its gate is shown closed here, and what it did outside its own memory comes as records
 //! (`ngfxe_subsys_lead3::ahead`). Each step that has any becomes a due of the device phase: before the phase, in the
 //! DSP's place of the step, this node performs the accesses on the real blocks and the real memory, compares every value
 //! read with the one the core took, and does what follows a run (the MDI's bracket, the sampling). The DSP's lines,
@@ -376,6 +376,11 @@ impl Beside {
             late: Vec::new(),
             loud: None,
         })
+    }
+
+    /// The board's id.
+    pub(crate) fn board(&self) -> &'static str {
+        self.made_of.0.board.id
     }
 
     /// The second node goes; a line stays for the next.
@@ -1049,7 +1054,7 @@ impl Wd2Node {
         };
         if !b.turns && b.line.is_some() {
             let made = Make {
-                board: String::from(b.made_of.0.board.id),
+                board: String::from(b.board()),
                 xlat,
                 levers: self.fab.levers,
                 places: b.places,

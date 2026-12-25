@@ -297,9 +297,10 @@ export interface CoreOptions {
   /** On a cross-origin isolated page (COOP and COEP), the makers answer through shared memory within the core's slice;
    *  `false` keeps them to messages, as on a page that is not isolated (the app's `?xlatring=off`, for diagnosis). */
   xlatRing?: boolean;
-  /** `false` keeps every processor of the phone in the core's worker, where the 6230's audio DSP else runs on a second
-   *  one on an isolated page and a computer with four processor cores (the app's `?secondcore=off`, for diagnosis). */
-  secondCore?: boolean;
+  /** `false` keeps every processor of the phone in the core's worker, where the 6230's audio DSP and the 7610's and
+   *  6600's DSP else run on a second one on an isolated page and a computer with four processor cores (the app's
+   *  `?secondcore=off`, for diagnosis); `"android"`, so for the families that have none there (`Family`). */
+  secondCore?: boolean | "android";
   /** The built-in sounds' folder (radio stations, a call's far end, the microphone's sample), the site's copy of
    *  `modules/ngfxe-assets/sounds/`: a URL relative to the page (default `sounds/`); `false`: none, every sound silent. */
   sounds?: string | false;

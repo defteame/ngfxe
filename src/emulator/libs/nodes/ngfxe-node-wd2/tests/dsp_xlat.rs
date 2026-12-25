@@ -395,6 +395,7 @@ fn the_apps_turn_on_these_switches() {
             levers::MCU_LEAD_BLOCKS,
             levers::QUIET_WRITES,
             levers::CTSI_EDGES,
+            levers::TWO_CORES,
         ]
     );
 }

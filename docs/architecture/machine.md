@@ -581,7 +581,7 @@ whole machine, a saved state for one, brings it home first. Where the split gain
 stays home for some seconds of the phone's time. Its translator there begins anew once its tables are full, for they
 keep a place for every link of every block it ever made.
 
-The WD2 node's DSP can do the same (`two-cores`, off as built and in the apps). It goes out whenever it has work and
+The WD2 node's DSP can do the same (`two-cores`, off as built, on in the apps). It goes out whenever it has work and
 stays until it has had none for ten milliseconds of the phone's time. With it goes a copy of the network, so its
 receiver hears what the phone's will hear; a sum of each frame's bursts is compared. Most of its accesses change nothing
 anyone else looks at. Those wait, and the machine's node makes them together, in their order and each as of its own
@@ -626,9 +626,9 @@ HLE mode does not run ahead. Its DSP is a model in the device phase, not a core.
     `SessionInputs::speed`;
   - the WD2 node's, by the same switches: off as built, on in the apps (`PhoneIo::app_speed_switches`), where a
     setting given explicitly wins;
-  - a DSP's own core, by a switch of the TIKU node's, on in the apps, and one of the WD2 node's, off there: used
-    where the host lends a core: a computer with four logical processors at the least and, in a browser, a page
-    that can share memory, in Chromium alone so far;
+  - a DSP's own core, by a switch of the TIKU node's and one of the WD2 node's, on in the apps: used where the host
+    lends a core: a computer with four logical processors at the least and, in a browser, a page that can share
+    memory, in Chromium alone so far, on Android not for a 7610 or 6600 (`@ngfxe/core`'s `src/families.ts` says why);
   - the repeated-`NOP` and poll waits by the trials' knob (`UppNode::nop_wait_knob`);
   - the DSP's translator by `SessionInputs::dsp_interpret`.
 - The trials compare machines. `tests/tests/lle_batch.rs`, `tests/tests/lle_interleave.rs` and `ngfxe-node-upp`'s

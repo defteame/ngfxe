@@ -513,6 +513,17 @@ pub(crate) fn build_with(code: &[u32], program: &[u8], card: Option<&ngfxe_card:
 
 /// ... and the node's options `o`.
 pub(crate) fn build_set(code: &[u32], program: &[u8], card: Option<&ngfxe_card::Image>, o: &Wd2Options) -> Wd2Node {
+    build_on(code, program, card, o, Some(core()))
+}
+
+/// ... on a host that lends it `core`.
+pub(crate) fn build_on(
+    code: &[u32],
+    program: &[u8],
+    card: Option<&ngfxe_card::Image>,
+    o: &Wd2Options,
+    core: Option<Spawner>,
+) -> Wd2Node {
     let r = super::board::node(None, false);
     let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes()];
     for (k, w) in code.iter().enumerate() {
@@ -535,7 +546,7 @@ pub(crate) fn build_set(code: &[u32], program: &[u8], card: Option<&ngfxe_card::
         o,
         Box::new(Quiet),
         media,
-        &Accel::default().with_core(Some(core())),
+        &Accel::default().with_core(core),
     )
     .unwrap();
     let f = n.fab_mut();

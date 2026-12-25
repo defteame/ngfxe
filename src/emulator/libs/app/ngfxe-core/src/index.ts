@@ -11,7 +11,7 @@ import { Factory } from "./factory/host.ts";
 import { LazyTransport, inDesktop } from "@ngfxe/host-web/transport";
 import { PROTOCOL } from "./generated/protocol.ts";
 import { workerName, type WorkerConfig } from "./worker/config.ts";
-import { familyCoreWorker, familyFactoryWorker } from "./families.ts";
+import { familyCoreWorker, familyFactoryWorker, secondOnAndroid } from "./families.ts";
 import { errorText } from "./images/rust-str.ts";
 import type { FilesIn } from "./phone-files/messages.ts";
 import { fetchModule } from "./worker/stall.ts";
@@ -130,7 +130,7 @@ function coreWorker(options: CoreOptions): Worker {
       ...(options.xlatMakers === undefined ? {} : { makers: options.xlatMakers }),
       ring: options.xlatRing !== false,
     },
-    second: options.secondCore !== false && !secondGone,
+    second: !secondGone && mayHaveSecond(options),
     sounds: soundsFolder(options.sounds),
   };
   if (options.family !== undefined) {
@@ -140,6 +140,11 @@ function coreWorker(options: CoreOptions): Worker {
   return options.dsp === "lle"
     ? new Worker(new URL("./worker-lle.ts", import.meta.url), { type: "module", name })
     : new Worker(new URL("./worker.ts", import.meta.url), { type: "module", name });
+}
+
+/** Whether a processor of the core's phones may have a second worker (`CoreOptions.secondCore`). */
+function mayHaveSecond({ secondCore, family }: CoreOptions): boolean {
+  return secondCore === "android" ? secondOnAndroid(family) : secondCore !== false;
 }
 
 /** The built-in sounds' folder (`CoreOptions.sounds`): the one named, else `sounds/` beside the page (none without a
