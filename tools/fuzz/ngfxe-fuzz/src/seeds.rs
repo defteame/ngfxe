@@ -699,6 +699,19 @@ fn few_calls() -> Vec<u8> {
     ngfxe_testkit::synth::series60::calls(&calls)
 }
 
+/// A text to two people as a Series 60 phone keeps it: its file, and the index of its messages.
+fn a_text() -> Vec<(String, Vec<u8>)> {
+    use ngfxe_testkit::synth::series60::{Mail, SENT, With, mail};
+    let text = Mail {
+        folder: SENT,
+        with: With::To(&["5550123", "5550177"]),
+        words: Some("See you at eight"),
+        seconds: 0,
+        unread: false,
+    };
+    mail(&[text], 2)
+}
+
 /// Two contacts as a Series 60 phone keeps them.
 fn few_contacts() -> Vec<u8> {
     ngfxe_testkit::synth::series60::contacts(&[
@@ -1118,6 +1131,8 @@ pub fn phone_media() -> Vec<Vec<u8>> {
         of(2, &rom_edit("Libs", 7, 0x60)),
         of(3, &few_contacts()),
         of(3, &few_calls()),
+        of(3, &a_text()[0].1),
+        of(3, &a_text()[1].1),
     ]
 }
 

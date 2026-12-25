@@ -7,7 +7,7 @@ import { listName } from "../model/files/listing";
 import type { ListRead, PersonalSlice } from "./state";
 
 /** Those that are read from its files, in the order they are shown. */
-export const IN_FILES: readonly PersonalList[] = ["contacts", "calls"];
+export const IN_FILES: readonly PersonalList[] = ["contacts", "messages", "calls"];
 
 const UNREAD: ListRead = { row: null, found: null, at: null, pace: [] };
 

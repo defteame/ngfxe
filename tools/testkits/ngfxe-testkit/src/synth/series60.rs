@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The files a Series 60 phone keeps a person's data in, written as the phone writes them: a permanent file store
-//! ([`store`]), a database in one ([`database`]), and in those a phone's contacts ([`contacts`]) and its calls
-//! ([`calls`]). `ngfxe-fmt-symbian`'s `store` and `database` have the layout. Validated by: the 7610's and the 6600's files,
+//! ([`store`]), a database in one ([`database`]), and in those a phone's contacts ([`contacts`]), its calls
+//! ([`calls`]) and its messages ([`mail`]); and the file of its clock ([`locale`]). `ngfxe-fmt-symbian`'s `store` and `database` have the layout. Validated by: the 7610's and the 6600's files,
 //! whose tables, columns and fields these follow; indexes and the head's sum are left out. The names and numbers are made up.
 
 /// A permanent file store's first word.
@@ -16,6 +16,28 @@ const MORE: u16 = 0xC000;
 
 /// Microseconds since the year 0: 1 January 2004, 9:00.
 pub const TIME: i64 = 63_241_203_600_000_000;
+/// How far on from universal time the service centre of the texts is, quarters of an hour.
+pub const CENTRE: i32 = 8;
+
+/// The file of a phone's clock (`System/Bootdata/LocaleData.D01`): set to `minutes` east of universal time, with daylight
+/// saving on where `saving`.
+#[must_use]
+pub fn locale(minutes: i32, saving: bool) -> Vec<u8> {
+    let mut b = vec![2, 44, 0];
+    b.extend(&(minutes * 60).to_le_bytes()[..2]);
+    b.extend([1, 0, 0, 0, 2, 0, 1]);
+    for character in [0x2C, 0x2E] {
+        b.extend(u32::to_le_bytes(character));
+    }
+    for between in [0x2F, 0x3A] {
+        b.push(4);
+        b.extend([0, between, between, 0].map(u32::to_le_bytes).concat());
+    }
+    b.extend([1, 1]);
+    b.extend(u32::to_le_bytes(if saving { 0x4000_0000 } else { 0 }));
+    b.extend([1, 0, 0, 0, 0x1F, 0, 0, 0, 0, 0, 0, 0, 0, 0x30, 0]);
+    b
+}
 
 /// Appends a frame of `kind` that holds `bytes`; the store's place of its first byte.
 fn frame(file: &mut Vec<u8>, kind: u16, bytes: &[u8]) -> u32 {
@@ -439,4 +461,156 @@ pub fn calls(calls: &[LogCall<'_>]) -> Vec<u8> {
                 .collect(),
         },
     ])
+}
+
+/// A phone's folders of messages, by their numbers: those every phone has, and one a person made.
+pub const INBOX: u32 = 0x1002;
+/// The same.
+pub const DRAFTS: u32 = 0x1004;
+/// The same.
+pub const SENT: u32 = 0x1005;
+/// The same.
+pub const DELETED: u32 = 0x1006;
+/// The same.
+pub const TEMPLATES: u32 = 0x1009;
+/// The same.
+pub const OWN: u32 = 0x10_0001;
+
+/// Whom a message is with.
+#[derive(Clone, Copy, Debug)]
+pub enum With<'a> {
+    /// It came from this number.
+    From(&'a str),
+    /// The phone sends it to these, or sent it, in [`SENT`].
+    To(&'a [&'a str]),
+}
+
+/// A phone's message.
+#[derive(Clone, Copy, Debug)]
+pub struct Mail<'a> {
+    /// Its folder.
+    pub folder: u32,
+    /// Whom it is with.
+    pub with: With<'a>,
+    /// Its words; none in one that holds data.
+    pub words: Option<&'a str>,
+    /// Its time, in seconds after [`TIME`]'s; one that came also has its centre's, which is [`CENTRE`]'s quarters on.
+    pub seconds: i64,
+    /// It was not opened.
+    pub unread: bool,
+}
+
+/// An entry of the messages' index: its number, its folder's, its flags, what it is, its kind, its time and its second line.
+fn entry(number: u32, folder: u32, flags: u32, [is, kind]: [u32; 2], time: i64, line: &str) -> Vec<u8> {
+    let mut b = vec![1];
+    b.extend(
+        [number, folder, flags, 0, 0, 0x1001, 0, is, kind]
+            .iter()
+            .flat_map(|w| w.to_le_bytes()),
+    );
+    b.extend(time.to_le_bytes());
+    b.extend([0; 40]);
+    b.extend(text(""));
+    b.extend(text(line));
+    b
+}
+
+/// The file of the text message `m`, the `number`th. `form` is that of its receivers: 1 on the 6600, 2 on the 7610.
+fn mail_file(m: &Mail<'_>, words: &str, number: u32, form: u8) -> Vec<u8> {
+    let part = |is: u32, bytes: &[u8]| [&is.to_le_bytes(), &count(bytes.len() << 1 | 1)[..], bytes].concat();
+    let all = |w: &[u32]| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
+    let mut said = all(&[
+        4,
+        0x1000_3A1E,
+        0x1000_0063,
+        0,
+        0x1000_3A1F,
+        0,
+        0x1000_0066,
+        0,
+        0x1000_3A25,
+    ]);
+    let words = format!("{words}\u{2029}");
+    said.extend(count(words.encode_utf16().count()));
+    said.extend(compressed(&words));
+    let time = (TIME + m.seconds * 1_000_000).to_le_bytes();
+    let to = match m.with {
+        With::From(_) => &[][..],
+        With::To(to) => to,
+    };
+    let mut head = vec![1, 0];
+    head.extend((to.len() as u32).to_le_bytes());
+    for number in to {
+        head.extend([form, 0, u8::from(m.folder == SENT)]);
+        head.extend([0; 11]);
+        head.extend(if m.folder == SENT { time } else { [0; 8] });
+        head.extend(text(number));
+        head.extend(text("Anna"));
+        head.extend(&[9, 0, 0, 0, 0][..if form == 2 { 5 } else { 4 }]);
+    }
+    head.extend([2, 0, 0, 0, 2]);
+    head.extend(all(&[3, 1, number]));
+    head.extend(time);
+    match m.with {
+        With::From(from) => {
+            head.extend([0, 0x91]);
+            head.extend(text("+15550100"));
+            head.extend([4, 0x81]);
+            head.extend(text(from));
+            head.extend([0, 0]);
+            head.extend((TIME + m.seconds * 1_000_000 + i64::from(CENTRE) * 900_000_000).to_le_bytes());
+            head.extend(CENTRE.to_le_bytes());
+        }
+        With::To(to) => {
+            head.extend([2, 0x81]);
+            head.extend(text(""));
+            head.extend([0x15, 0, 0x81]);
+            head.extend(text(if m.folder == SENT { to[0] } else { "" }));
+        }
+    }
+    head.extend([0; 28]);
+    let mut b = all(&[0x1000_3C68, 0x1000_3C68, 0, 0x008D_8E4B]);
+    b.extend(count(2));
+    b.extend(part(0x1000_0F70, &said));
+    b.extend(part(0x1000_1834, &head));
+    b
+}
+
+/// The files of a phone's messages, each with its path on the drive: the index, and one for each text of `messages`, whose
+/// receivers are in the form `form`: 1 on the 6600, 2 on the 7610.
+#[must_use]
+pub fn mail(messages: &[Mail<'_>], form: u8) -> Vec<(String, Vec<u8>)> {
+    const FOLDER: [u32; 2] = [0x1000_0F69, 0x1000_0F71];
+    let folder = |number, of, name| entry(number, of, 0x5000, FOLDER, 0, name);
+    let mut entries = vec![
+        folder(INBOX, 0x1001, "Inbox"),
+        folder(DRAFTS, 0x1001, "Drafts"),
+        folder(SENT, 0x1001, "Sent"),
+        folder(0x1008, 0x1001, "My folders"),
+        folder(TEMPLATES, 0x1008, "Templates"),
+        folder(OWN, 0x1008, "Trips"),
+        folder(DELETED, 0x1001, "Deleted"),
+    ];
+    let mut files = Vec::new();
+    for (m, number) in messages.iter().zip(0x10_0004..) {
+        let kind = if m.words.is_some() { 0x1000_102C } else { 0x1000_1262 };
+        let flags = 1 | u32::from(m.unread) << 5;
+        let time = TIME + m.seconds * 1_000_000;
+        let line = match m.with {
+            With::From(from) => from,
+            With::To(to) => to.first().copied().unwrap_or_default(),
+        };
+        entries.push(entry(number, m.folder, flags, [0x1000_0F6A, kind], time, line));
+        if let Some(words) = m.words {
+            let path = format!("System/Mail/00001001_S/{:x}/{number:08x}", number & 15);
+            files.push((path, mail_file(m, words, number, form)));
+        }
+    }
+    let all = |w: &[u32]| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
+    let mut list = all(&[1, 0x10_0100, entries.len() as u32]);
+    list.extend((4..4 + entries.len() as u32).flat_map(u32::to_le_bytes));
+    let mut streams = vec![list, all(&[0]), all(&[1, 2])];
+    streams.append(&mut entries);
+    files.push(("System/Mail/Index".to_owned(), store(&streams, 3, 2)));
+    files
 }

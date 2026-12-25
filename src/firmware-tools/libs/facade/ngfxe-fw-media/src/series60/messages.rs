@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A Series 60 phone's text messages, from the folder it keeps its messages in (`System/Mail`) \[C:run: the 7610's and the
+//! 6600's\].
+//!
+//! Its `Index` is a permanent store with a stream for each entry: a service, a folder or a message, with its number, its
+//! folder's, what it is, its time and the two lines the phone lists it by. A text's words, and whom it is from or to, are
+//! in a file of its own. A text that came has the time its service centre gave it, as the phone's *Message details* say
+//! it: the centre's own time of day, whatever the phone's clock is set to. The others have the phone's time, a text that is
+//! written and not sent the one it was saved at.
+
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_fmt_symbian::store::{Store, Values};
+use ngfxe_media::personal::{MessageKind, TextMessage, When};
+
+use super::clock::Clock;
+use super::kept::{Kept, plain};
+
+/// What an entry is.
+const FOLDER: u32 = 0x1000_0F69;
+const MESSAGE: u32 = 0x1000_0F6A;
+/// What a message is: a text, or a setting, a card or a tone that came as one.
+const TEXT: u32 = 0x1000_102C;
+const DATA: u32 = 0x1000_1262;
+/// The folders by their numbers, the same on every phone.
+const INBOX: u32 = 0x1002;
+const OUTBOX: u32 = 0x1003;
+const DRAFTS: u32 = 0x1004;
+const SENT: u32 = 0x1005;
+const PERSONS: u32 = 0x1008;
+const TEMPLATES: u32 = 0x1009;
+/// The folder of the messages' files: those of the phone's own folders, whatever service they came by or go to.
+const KEPT: &str = "00001001_S";
+/// The first word of a message's file.
+const FILE: u32 = 0x1000_3C68;
+/// The parts of a message's file: its words, and what the network said with them.
+const WORDS: u32 = 0x1000_0F70;
+const HEADER: u32 = 0x1000_1834;
+/// The most a text is read as sent to: a file that says more is damaged.
+const PEOPLE: u32 = 256;
+/// The network's forms of a message: one that came to the phone, and one that the phone sends.
+const CAME: u8 = 0;
+const GOES: u8 = 2;
+/// What comes before a message's words: that they are plain ones, with no style of their own.
+const PLAIN: [u32; 9] = [
+    4,
+    0x1000_3A1E,
+    0x1000_0063,
+    0,
+    0x1000_3A1F,
+    0,
+    0x1000_0066,
+    0,
+    0x1000_3A25,
+];
+/// The bit of an entry's flags of one that was not opened.
+const UNREAD: u32 = 0x20;
+
+/// An entry of the index.
+struct Entry {
+    number: u32,
+    folder: u32,
+    flags: u32,
+    is: u32,
+    kind: u32,
+    time: i64,
+    /// Its second line: a folder's name, whom a message is from.
+    line: String,
+}
+
+/// The entry in the stream `bytes`.
+fn entry(bytes: &[u8]) -> Option<Entry> {
+    let mut v = Values::new(bytes);
+    v.u8().filter(|n| *n == 1)?;
+    let (number, folder, flags) = (v.u32()?, v.u32()?, v.u32()?);
+    // two more numbers, its service, and another
+    v.take(16)?;
+    let (is, kind, time) = (v.u32()?, v.u32()?, v.u64()?);
+    // its size, an error, what kind of data it is, and its neighbours
+    v.take(40)?;
+    v.text()?;
+    Some(Entry {
+        number,
+        folder,
+        flags,
+        is,
+        kind,
+        time: i64::try_from(time).ok()?,
+        line: plain(&v.text()?),
+    })
+}
+
+/// What a text message's file says.
+struct Said {
+    words: String,
+    kind: MessageKind,
+    /// Whom it is from, or each it is to.
+    numbers: Vec<String>,
+    /// The time of day at its service centre, of one that came.
+    centre: Option<When>,
+}
+
+/// Whom a message is from or to, which of the two, and the centre's time of one that came, from what the network said with
+/// it or is to be told.
+fn header(p: &mut Values<'_>) -> Option<(MessageKind, Vec<String>, Option<When>)> {
+    p.u8().filter(|n| *n == 1)?;
+    p.take(1)?;
+    let (mut to, mut went) = (Vec::new(), false);
+    for _ in 0..p.u32().filter(|n| *n <= PEOPLE)? {
+        // the 7610's have one thing more than the 6600's: whether a report of it came
+        let form = p.u8().filter(|n| matches!(n, 1 | 2))?;
+        p.take(13)?;
+        // when it went to this one
+        went |= p.u64()? != 0;
+        let number = p.text()?;
+        // the name the phone had for it, and its place in the log
+        p.text()?;
+        p.take(if form == 2 { 5 } else { 4 })?;
+        if !to.contains(&number) {
+            to.push(number);
+        }
+    }
+    p.take(25)?;
+    // the network's form of it, and the number of the centre it went through
+    let form = p.u8()?;
+    p.take(1)?;
+    p.text()?;
+    let first = p.u8()? & 3;
+    match (form, first) {
+        (CAME, 0) => {
+            p.take(1)?;
+            let from = p.text()?;
+            // what it is for, and how its words were written
+            p.take(2)?;
+            let time = i64::try_from(p.u64()?).ok().filter(|t| *t != 0);
+            let centre = time.and_then(|t| Clock::AS_KEPT.when(t));
+            Some((MessageKind::Received, [from].into(), centre))
+        }
+        (GOES, 1) if to.is_empty() => Some((MessageKind::Draft, [String::new()].into(), None)),
+        (GOES, 1) if went => Some((MessageKind::Sent, to, None)),
+        (GOES, 1) => Some((MessageKind::Draft, to, None)),
+        _ => None,
+    }
+}
+
+/// The words of a text message's file, and whom it is from or to.
+fn said(file: &[u8]) -> Option<Said> {
+    let mut v = Values::new(file);
+    v.u32().filter(|n| *n == FILE)?;
+    v.take(12)?;
+    let (mut words, mut head) = (None, None);
+    for _ in 0..v.count()? {
+        let part = v.u32()?;
+        // bytes, with their length as a text's
+        let len = v.count().filter(|n| n & 1 == 1)?.wrapping_shr(1);
+        let mut p = Values::new(v.take(usize::try_from(len).ok()?)?);
+        match part {
+            WORDS => {
+                if PLAIN.iter().any(|n| p.u32() != Some(*n)) {
+                    return None;
+                }
+                let units = usize::try_from(p.count()?).ok()?;
+                words = Some(plain(p.compressed(units)?.trim_end_matches('\u{2029}')));
+            }
+            HEADER => head = Some(header(&mut p)?),
+            _ => {}
+        }
+    }
+    let (kind, numbers, centre) = head?;
+    Some(Said {
+        words: words?,
+        kind,
+        numbers,
+        centre,
+    })
+}
+
+/// The messages that `index` has, each one's file from `file` by its path in the folder, at the times the phone, whose
+/// clock is `clock`, shows.
+pub(super) fn read(index: &[u8], clock: Clock, file: impl Fn(&[&str]) -> Option<Vec<u8>>) -> Option<Kept<TextMessage>> {
+    let store = Store::open(index)?;
+    let list = store.stream(Values::new(&store.stream(store.root())?).u32()?)?;
+    let mut v = Values::new(&list);
+    v.take(8)?;
+    // by their numbers, which no two have
+    let (mut entries, mut lost) = (BTreeMap::new(), 0usize);
+    for _ in 0..v.u32()? {
+        match store.stream(v.u32()?).as_deref().and_then(entry) {
+            Some(e) => {
+                entries.entry(e.number).or_insert(e);
+            }
+            None => lost = lost.saturating_add(1),
+        }
+    }
+    let mut messages: Vec<(&Entry, &Entry)> = entries
+        .values()
+        .filter(|e| e.is == MESSAGE && matches!(e.kind, TEXT | DATA))
+        .filter_map(|e| Some((e, entries.get(&e.folder).filter(|f| f.is == FOLDER)?)))
+        .filter(|(_, f)| matches!(f.number, INBOX | OUTBOX | DRAFTS | SENT) || f.folder == PERSONS)
+        .collect();
+    messages.sort_by_key(|(e, _)| (e.folder, core::cmp::Reverse(e.time)));
+    let (mut places, mut texts): (BTreeMap<u32, u16>, _) = (BTreeMap::new(), Vec::new());
+    for (e, folder) in messages {
+        let place = places.entry(e.folder).or_default();
+        *place = place.saturating_add(1);
+        let said = if e.kind == DATA {
+            Some(Said {
+                words: String::new(),
+                kind: if folder.number == SENT {
+                    MessageKind::Sent
+                } else {
+                    MessageKind::Received
+                },
+                numbers: [e.line.clone()].into(),
+                centre: None,
+            })
+        } else {
+            let name = format!("{:08x}", e.number);
+            file(&[KEPT, &format!("{:x}", e.number & 15), &name]).and_then(|f| said(&f))
+        };
+        let Some(said) = said else {
+            lost = lost.saturating_add(1);
+            continue;
+        };
+        // one sent to several is in the conversation with each
+        texts.extend(said.numbers.into_iter().map(|number| TextMessage {
+            folder: folder.line.clone(),
+            location: *place,
+            kind: said.kind,
+            unread: e.flags & UNREAD != 0,
+            time: said.centre.or_else(|| clock.when(e.time)),
+            number,
+            text: said.words.clone(),
+            data: e.kind == DATA,
+            template: folder.number == TEMPLATES,
+            ..TextMessage::default()
+        }));
+    }
+    Some(Kept::of(texts.into_iter().map(Some), lost))
+}

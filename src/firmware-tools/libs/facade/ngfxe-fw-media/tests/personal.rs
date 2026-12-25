@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A made Series 60 phone's contacts and calls, from the databases on its C: drive.
+//! A made Series 60 phone's contacts, calls and text messages, from the files on its C: drive.
 
 use ngfxe_fw_media::{Kept, Media, Refusal};
-use ngfxe_media::personal::{Call, CallList, Contact, Number, NumberKind, When};
+use ngfxe_media::personal::{Call, CallList, Contact, MessageKind, Number, NumberKind, TextMessage, When};
 use ngfxe_testkit::synth::lffs::Drive;
 use ngfxe_testkit::synth::phone::PhoneSpec;
-use ngfxe_testkit::synth::{series60, wd2};
+use ngfxe_testkit::synth::series60::{self, Mail, With};
+use ngfxe_testkit::synth::wd2;
 
 /// The image of a phone whose drive has `files`.
 fn phone(files: &[(&str, &[u8])]) -> Vec<u8> {
@@ -29,6 +30,21 @@ fn calls(file: &[u8]) -> Result<Kept<Call>, Refusal> {
     Media::open(&phone(&[("System/Data/Logdbu.dat", file)]))
         .unwrap()
         .calls()
+}
+
+fn messages(files: &[(String, Vec<u8>)]) -> Result<Kept<TextMessage>, Refusal> {
+    let files: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
+    Media::open(&phone(&files)).unwrap().messages()
+}
+
+fn mail<'a>(folder: u32, from: &'a str, words: &'a str, seconds: i64) -> Mail<'a> {
+    Mail {
+        folder,
+        with: With::From(from),
+        words: Some(words),
+        seconds,
+        unread: false,
+    }
 }
 
 fn number(kind: NumberKind, number: &str) -> Number {
@@ -173,6 +189,177 @@ fn a_call_in_a_list_that_is_not_known_is_counted() {
 }
 
 #[test]
+fn the_texts_that_came_are_there_by_folder_the_newest_first() {
+    let long = "A long one. ".repeat(60);
+    let files = series60::mail(
+        &[
+            mail(series60::INBOX, "+3585550123", "Hello \u{20AC}\u{2029}there", 10),
+            Mail {
+                unread: true,
+                ..mail(
+                    series60::INBOX,
+                    "5550177",
+                    "\u{41F}\u{440}\u{438}\u{432}\u{456}\u{442}",
+                    20,
+                )
+            },
+            mail(series60::OWN, "INFO", &long, 5),
+            Mail {
+                words: None,
+                ..mail(series60::INBOX, "Service provider", "", 0)
+            },
+            mail(series60::DELETED, "5550188", "gone", 30),
+        ],
+        2,
+    );
+    let kept = messages(&files).unwrap();
+    assert_eq!(kept.lost, 0);
+    let text = |folder: &str, location, number: &str, text: &str, second| TextMessage {
+        folder: folder.to_owned(),
+        location,
+        kind: MessageKind::Received,
+        // their service centre's, two hours on
+        time: When::new(2004, 1, 1, 11, 0, second),
+        number: number.to_owned(),
+        text: text.to_owned(),
+        ..TextMessage::default()
+    };
+    let unread = TextMessage {
+        unread: true,
+        ..text("Inbox", 1, "5550177", "\u{41F}\u{440}\u{438}\u{432}\u{456}\u{442}", 20)
+    };
+    let data = TextMessage {
+        data: true,
+        time: When::new(2004, 1, 1, 9, 0, 0),
+        ..text("Inbox", 3, "Service provider", "", 0)
+    };
+    let hello = text("Inbox", 2, "+3585550123", "Hello \u{20AC}\nthere", 10);
+    assert_eq!(kept.records, [unread, hello, data, text("Trips", 1, "INFO", &long, 5)]);
+}
+
+/// Whom a text went to is in its file; one to two people is in the conversation with each. Both phones' forms.
+#[test]
+fn the_texts_the_phone_sends_are_there_with_whom_they_are_to() {
+    let to = |folder, to, words, seconds| Mail {
+        with: With::To(to),
+        ..mail(folder, "", words, seconds)
+    };
+    for form in [1, 2] {
+        let all = [
+            to(series60::SENT, &["5550123"][..], "Hello", 1),
+            to(series60::SENT, &["5550177", "5550188", "5550177"], "To you both", 2),
+            to(series60::DRAFTS, &["5550199"], "Later", 3),
+            to(series60::DRAFTS, &[], "Nobody", 4),
+        ];
+        let kept = messages(&series60::mail(&all, form)).unwrap();
+        assert_eq!(kept.lost, 0);
+        let said: Vec<_> = kept
+            .records
+            .iter()
+            .map(|m| {
+                (
+                    m.kind,
+                    m.folder.as_str(),
+                    m.location,
+                    m.number.as_str(),
+                    m.text.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (MessageKind::Draft, "Drafts", 1, "", "Nobody"),
+                (MessageKind::Draft, "Drafts", 2, "5550199", "Later"),
+                (MessageKind::Sent, "Sent", 1, "5550177", "To you both"),
+                (MessageKind::Sent, "Sent", 1, "5550188", "To you both"),
+                (MessageKind::Sent, "Sent", 2, "5550123", "Hello"),
+            ]
+        );
+    }
+}
+
+/// A text whose file is gone, one with a style in its words, and one in a form of its own: each is counted, and the others
+/// stay.
+#[test]
+fn a_text_that_is_not_understood_is_counted() {
+    let all: Vec<Mail<'_>> = (0..4).map(|n| mail(series60::INBOX, "5550123", "Words", n)).collect();
+    let mut files = series60::mail(&all, 1);
+    files[0].1.clear();
+    let styled = &mut files[1].1;
+    let plain = styled
+        .windows(4)
+        .position(|w| w == 0x1000_3A1Fu32.to_le_bytes())
+        .unwrap();
+    styled[plain + 4] = 2;
+    let sent = &mut files[2].1;
+    let octet = sent.windows(2).rposition(|w| w == [4, 0x81]).unwrap();
+    sent[octet] = 0x11;
+    let kept = messages(&files).unwrap();
+    assert_eq!((kept.records.len(), kept.lost), (1, 3));
+    // without the index there is nothing to say what the files are
+    files.last_mut().unwrap().1.clear();
+    assert_eq!(messages(&files), Err(Refusal::NoList));
+}
+
+/// The phone keeps universal time: what it shows goes by its clock's setting. One whose setting does not read tells no time.
+/// A text that came has its service centre's time, whatever the setting.
+#[test]
+fn a_time_is_the_one_the_phone_shows() {
+    let came = mail(series60::INBOX, "5550123", "Hello", 10);
+    let sent = Mail {
+        folder: series60::SENT,
+        with: With::To(&["5550123"]),
+        ..came
+    };
+    let text = series60::mail(&[came, sent], 1);
+    let log = series60::calls(&[(1, "5550123", "", 10)]);
+    let at = |clock: &[u8]| {
+        let mut files: Vec<(&str, &[u8])> = text.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
+        files.extend([
+            ("System/Data/Logdbu.dat", &log[..]),
+            ("System/Bootdata/LocaleData.D01", clock),
+        ]);
+        let image = phone(&files);
+        let m = Media::open(&image).unwrap();
+        let texts = m.messages().unwrap().records;
+        assert_eq!(texts[0].time, When::new(2004, 1, 1, 11, 0, 10));
+        let time = texts[1].time;
+        assert_eq!(m.calls().unwrap().records[0].time, time);
+        time
+    };
+    let day = |day, hour, minute| When::new(2004, 1, day, hour, minute, 10);
+    for (minutes, saving, shown) in [
+        (0, false, day(1, 9, 0)),
+        (0, true, day(1, 10, 0)),
+        (-180, false, day(1, 6, 0)),
+        (330, false, day(1, 14, 30)),
+        (720, true, day(1, 22, 0)),
+        (-660, false, When::new(2003, 12, 31, 22, 0, 10)),
+    ] {
+        assert_eq!(at(&series60::locale(minutes, saving)), shown, "{minutes} {saving}");
+    }
+    let mut other = series60::locale(60, false);
+    other[0] = 3;
+    assert_eq!(at(&other), None);
+}
+
+/// The files' times are universal ones too.
+#[test]
+fn a_file_s_time_is_the_one_the_phone_shows() {
+    let clock = series60::locale(60, false);
+    let image = phone(&[]);
+    let set = phone(&[("System/Bootdata/LocaleData.D01", &clock)]);
+    let time = |image: &[u8]| {
+        let m = Media::open(image).unwrap();
+        let rose = m.entries().iter().find(|e| e.name == "Rose.jpg").unwrap();
+        rose.time.unwrap()
+    };
+    let (kept, shown) = (time(&image), time(&set));
+    assert_eq!((kept.hour + 1, kept.minute), (shown.hour, shown.minute));
+}
+
+#[test]
 fn a_list_that_does_not_read_is_no_empty_one() {
     assert_eq!(contacts(b"the phone's own"), Err(Refusal::NoList));
     assert_eq!(calls(b"the phone's own"), Err(Refusal::NoList));
@@ -183,6 +370,7 @@ fn a_list_that_does_not_read_is_no_empty_one() {
     let m = Media::open(&image).unwrap();
     assert_eq!(m.contacts().unwrap().records, []);
     assert_eq!(m.calls().unwrap().records, []);
+    assert_eq!(m.messages().unwrap().records, []);
     // nor does another kind of phone have it in a file
     let nokia = ngfxe_testkit::synth::phone::phone(&PhoneSpec::default());
     assert_eq!(Media::open(&nokia.die).unwrap().contacts(), Err(Refusal::NoList));

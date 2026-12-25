@@ -21,18 +21,21 @@ use core::ops::Range;
 use ngfxe_fmt_lffs::{Drive, Node, find};
 use ngfxe_fmt_symbian::rom::{Kernel, RomHeader};
 use ngfxe_fw_mcu::wd2::{self, CORE_ENTRY};
-use ngfxe_media::personal::{Call, Contact};
+use ngfxe_media::personal::{Call, Contact, TextMessage};
 use ngfxe_media::{Hint, Whole, sniff, whole};
 
 mod calls;
+mod clock;
 mod contacts;
 mod kept;
+mod messages;
 mod nodes;
 
 pub use kept::Kept;
 pub use nodes::{DriveNode, Rom};
 
-use crate::entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, PhoneTime, Store};
+use self::clock::Clock;
+use crate::entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, Store};
 use crate::{Piece, Refusal};
 
 /// The bytes of a boot block read for its header, its maps and its digest table.
@@ -49,6 +52,7 @@ pub(crate) struct Series60<'a> {
     /// Where the drive is in the image.
     at: usize,
     tones: Vec<DriveNode>,
+    clock: Clock,
 }
 
 /// Whether `image` is a Series 60 phone's flash: a WD2 core's boot block heads it.
@@ -90,32 +94,53 @@ impl<'a> Series60<'a> {
     pub(crate) fn read(image: &'a [u8], rom: &Rom) -> Result<Series60<'a>, Refusal> {
         let at = find(image).ok_or(Refusal::NoDrive)?;
         let drive = Drive::open(image.get(at.clone()).unwrap_or_default()).map_err(Refusal::Drive)?;
-        Ok(Series60 {
+        let mut phone = Series60 {
             image,
             drive,
             at: at.start,
             tones: rom.nodes().iter().filter(|n| n.is_tone()).cloned().collect(),
+            clock: Clock::of(None),
+        };
+        if let Some(set) = phone.file(&clock::FILE) {
+            phone.clock = Clock::of(Some(&phone.drive.read(set.number).unwrap_or_default()));
+        }
+        Ok(phone)
+    }
+
+    /// The drive's file at `path`, the names of its folders and its own.
+    fn file(&self, path: &[&str]) -> Option<&Node> {
+        self.drive.nodes().iter().find(|n| {
+            let names = n.folder.iter().map(String::as_str).chain([n.name.as_str()]);
+            !n.is_folder
+                && n.folder.len().checked_add(1) == Some(path.len())
+                && names.zip(path).all(|(a, b)| a.eq_ignore_ascii_case(b))
         })
     }
 
     /// What `read` makes of the drive's file at `path`: nothing kept where there is none yet, `None` where it does not read.
-    fn kept<T>(&self, path: [&str; 3], read: impl Fn(&[u8]) -> Option<Kept<T>>) -> Option<Kept<T>> {
-        let at = |n: &&Node| {
-            let names = n.folder.iter().map(String::as_str).chain([n.name.as_str()]);
-            !n.is_folder && n.folder.len() == 2 && names.zip(path).all(|(a, b)| a.eq_ignore_ascii_case(b))
-        };
-        let Some(node) = self.drive.nodes().iter().find(at) else {
+    fn kept<T>(&self, path: &[&str], read: impl Fn(&[u8]) -> Option<Kept<T>>) -> Option<Kept<T>> {
+        let Some(node) = self.file(path) else {
             return Some(Kept::of(core::iter::empty(), 0));
         };
         read(&self.drive.read(node.number)?)
     }
 
     pub(crate) fn contacts(&self) -> Option<Kept<Contact>> {
-        self.kept(["System", "Data", "Contacts.cdb"], contacts::read)
+        self.kept(&["System", "Data", "Contacts.cdb"], contacts::read)
     }
 
     pub(crate) fn calls(&self) -> Option<Kept<Call>> {
-        self.kept(["System", "Data", "Logdbu.dat"], calls::read)
+        self.kept(&["System", "Data", "Logdbu.dat"], |file| calls::read(file, self.clock))
+    }
+
+    pub(crate) fn messages(&self) -> Option<Kept<TextMessage>> {
+        let of = |path: &[&str]| {
+            let path = [&["System", "Mail"], path].concat();
+            self.drive.read(self.file(&path)?.number)
+        };
+        self.kept(&["System", "Mail", "Index"], |index| {
+            messages::read(index, self.clock, of)
+        })
     }
 
     /// Every file and folder of the drive.
@@ -133,7 +158,7 @@ impl<'a> Series60<'a> {
                 name: n.name.clone(),
                 is_folder: n.is_folder,
                 size: if n.is_folder { 0 } else { n.size },
-                time: PhoneTime::of_symbian(n.time),
+                time: self.clock.time(n.time),
                 attrs: Attrs::Symbian(n.attrs.to_le_bytes()[0]),
                 persons: listed(n),
                 marks,
@@ -208,7 +233,7 @@ impl<'a> Series60<'a> {
         let (mut files, mut folders) = (Vec::new(), Vec::new());
         for n in self.nodes() {
             let id = EntryId::in_drive(n.number);
-            let time = PhoneTime::of_symbian(n.time);
+            let time = self.clock.time(n.time);
             let attrs = Attrs::Symbian(n.attrs.to_le_bytes()[0]);
             if n.is_folder {
                 folders.push(Folder {

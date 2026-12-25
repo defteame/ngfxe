@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The lists of a person's that a Series 60 phone keeps in its files, as the listing carries them: its contacts and
-//! its calls. They are read with the files and change with them. What the SIM card keeps is not in the phone's memory, which each list with a
-//! part there says.
+//! The lists of a person's that a Series 60 phone keeps in its files, as the listing carries them: its contacts, its
+//! text messages and its calls. They are read with the files and change with them. What the SIM card keeps is not in the
+//! phone's memory, which each list with a part there says.
 
 use ngfxe_app_proto::protocol::{PersonalFound, PersonalKept, PersonalList, PersonalRow, PersonalState};
 use ngfxe_fw_media::{Kept, Media, Refusal};
@@ -45,12 +45,17 @@ pub(crate) fn lists(media: &Media<'_>, before: &[PersonalKept], running: bool) -
         contacts: Some(c),
         ..Personal::default()
     };
+    let messages = |m| Personal {
+        messages: Some(m),
+        ..Personal::default()
+    };
     let calls = |c| Personal {
         calls: Some(c),
         ..Personal::default()
     };
     let mut lists = vec![
         list(PersonalList::Contacts, media.contacts(), contacts),
+        list(PersonalList::Messages, media.messages(), messages),
         list(PersonalList::Calls, media.calls(), calls),
     ];
     for l in lists.iter_mut().filter(|l| running && l.found.is_none()) {

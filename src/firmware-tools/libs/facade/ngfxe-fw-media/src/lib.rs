@@ -61,7 +61,7 @@ use core::ops::Range;
 
 use ngfxe_fmt_pm::{GeometryError, Scan, scan};
 use ngfxe_fmt_ppm::Ppm;
-use ngfxe_media::personal::{Call, Contact};
+use ngfxe_media::personal::{Call, Contact, TextMessage};
 
 pub use card::Card;
 pub use entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, PhoneTime, Store};
@@ -366,6 +366,16 @@ impl<'a> Media<'a> {
     /// As [`Media::contacts`].
     pub fn calls(&self) -> Result<Kept<Call>, Refusal> {
         let kept = self.series60.as_ref().and_then(Series60::calls);
+        kept.ok_or(Refusal::NoList)
+    }
+
+    /// The text messages in a Series 60 phone's own memory, by folder, the newest first: those that came, those it sent, to
+    /// each person they went to, its drafts and its templates.
+    ///
+    /// # Errors
+    /// As [`Media::contacts`].
+    pub fn messages(&self) -> Result<Kept<TextMessage>, Refusal> {
+        let kept = self.series60.as_ref().and_then(Series60::messages);
         kept.ok_or(Refusal::NoList)
     }
 

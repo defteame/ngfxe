@@ -104,6 +104,32 @@ fn its_calls_come_too_with_no_word_of_the_sim_card() {
 }
 
 #[test]
+fn its_texts_come_too_the_sim_card_s_told_apart() {
+    let mail = |from, words, seconds| series60::Mail {
+        folder: series60::INBOX,
+        with: series60::With::From(from),
+        words: Some(words),
+        seconds,
+        unread: false,
+    };
+    let mut d = Drive::new(8);
+    for (path, file) in series60::mail(&[mail("5550123", "Hello", 0), mail("5550177", "There", 9)], 2) {
+        d.file_at(&path, &file);
+    }
+    d.list();
+    let mut r = Reader::new("k");
+    r.flash(whole(false), wd2::phone(&wd2::core(7), &[], &d.bytes));
+    let lists = r.view().personal;
+    let texts = lists.iter().find(|k| k.row.list == PersonalList::Messages).unwrap();
+    assert_eq!((texts.row.state, texts.row.total), (PersonalState::Ready, 2));
+    let found = texts.found.as_ref().unwrap();
+    assert_eq!((found.no_sim, found.lost), (Some(NoSim::Unread), 0));
+    let words: Vec<&str> = found.found.messages.iter().flatten().map(|m| m.text.as_str()).collect();
+    assert_eq!(words, ["There", "Hello"]);
+    assert!(!format!("{texts:?}").contains("Hello"), "no words in a log");
+}
+
+#[test]
 fn another_kind_of_phone_has_none_in_its_files() {
     let die = phone::phone(&phone::PhoneSpec::default()).die;
     assert!(!is_series60(&die));
