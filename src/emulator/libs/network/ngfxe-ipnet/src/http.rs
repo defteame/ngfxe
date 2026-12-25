@@ -372,6 +372,55 @@ mod tests {
         );
     }
 
+    /// A CONNECT to the operator's own hosts, by name or address, is refused with the status any other site's gets, so
+    /// that the phone says there is no secure connection; the same hosts still answer a GET.
+    #[test]
+    fn a_connect_to_the_operators_hosts_is_refused_as_any_other() {
+        let mut jar = crate::cookie::Jar::default();
+        let mut mmsc = crate::mms::Mmsc::default();
+        let mut ctx = gate::Ctx {
+            name: b"Net",
+            jar: &mut jar,
+            content: ngfxe_emu_core::net_options::Content::Served,
+            room: usize::MAX,
+            mms: Some(&mut mmsc),
+            apps: &crate::apps::NONE,
+        };
+        let mut status_of = |req: String| {
+            let mut c = Conn {
+                state: crate::tcp::State::Established,
+                recv: req.into_bytes(),
+                ..Conn::default()
+            };
+            match serve(&mut c, &mut ctx) {
+                Served::Answered(_, status, ..) => status,
+                other => panic!("{other:?}"),
+            }
+        };
+        let connect = |to: &str, host: &str| alloc::format!("CONNECT {to}:443 HTTP/1.1\r\nHost: {host}\r\n\r\n");
+        let foreign = status_of(connect("get.test", "get.test:443"));
+        assert_eq!(foreign, "502 Bad Gateway");
+        for host in [
+            "wap.operator",
+            "home.operator",
+            crate::GATEWAY_TEXT,
+            crate::sample::HOST,
+            crate::mms::HOST,
+            crate::apps::HOST,
+        ] {
+            // the Host header with the port, as the 6600 sends it, and without
+            for named in [alloc::format!("{host}:443"), String::from(host)] {
+                assert_eq!(status_of(connect(host, &named)), foreign, "{host} named {named}");
+            }
+        }
+        assert_eq!(
+            status_of(String::from(
+                "GET http://wap.operator/ HTTP/1.1\r\nHost: wap.operator\r\n\r\n"
+            )),
+            "200 OK"
+        );
+    }
+
     /// Input that fills `HEAD_MAX` without a complete head is answered 400.
     #[test]
     fn a_head_too_long_is_a_bad_request() {

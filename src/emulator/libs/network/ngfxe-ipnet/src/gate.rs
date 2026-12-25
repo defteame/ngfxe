@@ -270,12 +270,17 @@ fn from_sample_served(r: &Req, profile: &Profile) -> Resp {
     }
 }
 
-/// Answers `r` in the browser's markup; `wsp` for a WSP browser ([`Profile::of`]).
+/// Answers `r` in the browser's markup; `wsp` for a WSP browser ([`Profile::of`]). A CONNECT, by which a browser asks for
+/// a tunnel to an `https://` site, gets the same refusal for the operator's own hosts as for any other: there is no
+/// tunnel, and a phone told `200` waits for one.
 #[must_use]
 pub fn handle(r: &Req, wsp: bool, ctx: &mut Ctx<'_>) -> Resp {
     let profile = Profile::of(wsp, &accept_of(r)).within(ctx.room);
     let m = profile.markup;
     let (host, path) = split(&r.url);
+    if r.method == "CONNECT" {
+        return own(m, site::no_internet(&host, &path));
+    }
     if host == sample::HOST {
         return from_sample(r, &profile, ctx);
     }
