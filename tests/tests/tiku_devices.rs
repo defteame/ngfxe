@@ -19,6 +19,8 @@
 //!   its transfer block and drives its hardware extensions for image and video), Stop saves it, and the player opens
 //!   it with its first frame, the host's colours where they were, on the glass;
 //! - the charging to its end, "Battery full" (about two guest minutes);
+//! - a charge a person chose: the bars follow it, the charger raises it, little of it is "Battery low", and at its end
+//!   the phone says "Battery empty", switches itself off, and charges again once the charger is in;
 //! - switched off by its power key and on again: a save soon after, one after seconds off and two on the way up, the
 //!   same with every speed switch off, and each goes on to the same end in a session of its own;
 //! - a restart of its own, after the service code `*#7230#`: the phone starts again by itself, never off, and is at its
@@ -85,6 +87,33 @@ const BATTERY_FULL: Words = Words {
     what: "Battery full",
     at: [4, 26, 92, 18],
     fnv: 0xF896_7DF1_5E5D_1C79,
+};
+const BATTERY_LOW: Words = Words {
+    what: "Battery low",
+    at: [4, 26, 92, 18],
+    fnv: 0x4948_F902_6AFA_F840,
+};
+const BATTERY_EMPTY: Words = Words {
+    what: "Battery empty",
+    at: [4, 26, 92, 34],
+    fnv: 0xCDB1_3EE9_7C11_3EA5,
+};
+/// The battery's bars, at the glass's right edge.
+const BARS: [usize; 4] = [118, 0, 10, 96];
+const BARS_FULL: Words = Words {
+    what: "all the bars",
+    at: BARS,
+    fnv: 0x1356_8223_90C4_AC8E,
+};
+const BARS_45: Words = Words {
+    what: "the bars at 45 %",
+    at: BARS,
+    fnv: 0x5A8D_1E69_FABD_106B,
+};
+const BARS_5: Words = Words {
+    what: "the bars at 5 %",
+    at: BARS,
+    fnv: 0xC5A4_F11C_19BA_9B4B,
 };
 const INSERT_SIM: Words = Words {
     what: "Insert SIM card",
@@ -334,20 +363,44 @@ struct Phone {
     pcm: Vec<i16>,
 }
 
+/// How a session begins: the phone switched on, its battery always full, unless said otherwise.
+#[derive(Default)]
+struct Start {
+    /// The save it goes on from.
+    from: Option<Vec<u8>>,
+    /// With every speed switch off.
+    plain: bool,
+    /// The battery's charge in percent, as an app's Configuration gives it.
+    battery: Option<&'static str>,
+}
+
 impl Phone {
     /// The phone switched on and run to its idle screen.
     fn idle(test: &str, media: Media) -> Result<Phone, Failed> {
-        let mut p = Phone::open(test, media, None, false)?;
+        Phone::idle_with(test, media, None)
+    }
+
+    /// The phone switched on with `battery` percent of its charge, or always full, and run to its idle screen.
+    fn idle_with(test: &str, media: Media, battery: Option<&'static str>) -> Result<Phone, Failed> {
+        let start = Start {
+            battery,
+            ..Start::default()
+        };
+        let mut p = Phone::open(test, media, start)?;
         p.run_to(IDLE_AT)?;
         Ok(p)
     }
 
-    /// The phone switched on, or going on from the save `from`; with every speed switch off where `plain`.
-    fn open(test: &str, media: Media, from: Option<Vec<u8>>, plain: bool) -> Result<Phone, Failed> {
-        Phone::made(test, media, None, SessionOptions::default(), from, plain, 0)
+    /// The phone in a session of its own, begun as `start` says.
+    fn open(test: &str, media: Media, start: Start) -> Result<Phone, Failed> {
+        let Start { from, plain, battery } = start;
+        let mut o = SessionOptions::default();
+        o.battery.cell = battery.map(String::from);
+        Phone::made(test, media, None, o, from, plain, 0)
     }
 
-    /// [`Phone::open`], the run `steps` long (0: until stopped). A run stops at its end to the step; before it, a phone
+    /// The phone switched on, or going on from the save `from`, with every speed switch off where `plain`, the run
+    /// `steps` long (0: until stopped). A run stops at its end to the step; before it, a phone
     /// asleep is left where its sleep's jump lands, past the step asked for, and that is another one with the speed
     /// switches off.
     fn open_for(test: &str, media: Media, from: Option<Vec<u8>>, plain: bool, steps: u64) -> Result<Phone, Failed> {
@@ -1025,6 +1078,72 @@ fn battery_full(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
+/// The battery's charge in permille; an always full one has none.
+fn charge(p: &Phone) -> Option<u32> {
+    p.f.s.panel().supply.and_then(|s| s.cell_permille)
+}
+
+/// With a charge a person chose (the module's text): 45 % and the charger, 5 %, and what is left just above the
+/// voltage at which the phone gives up, 3.2 V at rest \[C:fw: 05.50, `0xBF606` and on\].
+fn battery(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let media = media_of(fw)?;
+    battery_charged(&media, c)?;
+    battery_low(&media, c)?;
+    battery_empty(&media, c)
+}
+
+/// All the bars of an always full battery, those of one at 45 %, and a minute of the charger.
+fn battery_charged(media: &Media, c: &mut Checks) -> Result<(), Failed> {
+    let p = Phone::idle("battery, always full", media.clone())?;
+    c.eq("always full: no charge", charge(&p), None)?;
+    c.ok(BARS_FULL.what, p.shows(&BARS_FULL))?;
+    drop(p);
+
+    let mut p = Phone::idle_with("battery at 45 %", media.clone(), Some("45"))?;
+    c.ok(BARS_45.what, p.shows(&BARS_45))?;
+    p.plug("charger-jack", "charger", PlugAction::In)?;
+    p.expect(c, &CHARGING, 3 * SECOND)?;
+    let closed = p.until(4 * SECOND, |p| p.charger() == (true, true))?;
+    c.ok("the phone closes its charge switch", closed.is_some())?;
+    let from = charge(&p);
+    p.run_to(p.f.s.steps() + 60 * SECOND)?;
+    let gained = charge(&p).zip(from).map_or(0, |(now, from)| now.saturating_sub(from));
+    // 60 s of the charger's 800 mA into 850 mAh: 15 permille, less what the phone draws
+    c.ok(
+        &format!("a minute's charge: {gained} permille"),
+        (12..=16).contains(&gained),
+    )
+}
+
+/// Started with 5 %.
+fn battery_low(media: &Media, c: &mut Checks) -> Result<(), Failed> {
+    let start = Start {
+        battery: Some("5"),
+        ..Start::default()
+    };
+    let mut p = Phone::open("battery at 5 %", media.clone(), start)?;
+    p.expect(c, &BATTERY_LOW, 15 * SECOND)?;
+    p.run_to(IDLE_AT)?;
+    c.ok(BARS_5.what, p.shows(&BARS_5))
+}
+
+/// Used up, switched off by the phone itself, and charged again.
+fn battery_empty(media: &Media, c: &mut Checks) -> Result<(), Failed> {
+    let powered = |p: &Phone| p.f.s.assembled().machine.nodes()[0].powered();
+    let mut p = Phone::idle_with("battery at 0.5 %", media.clone(), Some("0.5"))?;
+    p.expect(c, &BATTERY_EMPTY, 600 * SECOND)?;
+    trial::say(&format!("empty at {:?} permille", charge(&p)));
+    let off = p.until(10 * SECOND, |p| !powered(p))?;
+    c.ok("it switches itself off", off.is_some())?;
+    p.run_to(p.f.s.steps() + 5 * SECOND)?;
+    c.ok("it stays off", !powered(&p))?;
+    p.plug("charger-jack", "charger", PlugAction::In)?;
+    let on = p.until(60 * SECOND, |p| powered(p) && p.charger() == (true, true))?;
+    c.ok("the charger in, it starts and charges", on.is_some())?;
+    let charged = p.until(120 * SECOND, |p| charge(p) >= Some(15))?;
+    c.ok("the charge rises", charged.is_some())
+}
+
 /// Switched off by its key and on again ([`OFF_AND_ON`]): every save comes, is the one with every speed switch off, and
 /// goes on to the same end in a session of its own.
 fn off_and_on(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
@@ -1043,13 +1162,22 @@ fn off_and_on(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         };
         c.ok(&format!("{what}{why}"), got == want)
     };
-    let plain = Phone::open("off and on, every speed switch off", media.clone(), Some(idle), true)?.off_and_on(t0)?;
+    let start = Start {
+        from: Some(idle),
+        plain: true,
+        ..Start::default()
+    };
+    let plain = Phone::open("off and on, every speed switch off", media.clone(), start)?.off_and_on(t0)?;
     c.eq("saves with every speed switch off", plain.len(), saves.len())?;
     for (i, (got, want)) in plain.iter().zip(&saves).enumerate() {
         same(c, &format!("every speed switch off, save {i}"), &got.0, &want.0)?;
     }
     for (i, (save, _)) in saves[..3].iter().enumerate() {
-        let mut p = Phone::open("off and on, from a save", media.clone(), Some(save.clone()), false)?;
+        let start = Start {
+            from: Some(save.clone()),
+            ..Start::default()
+        };
+        let mut p = Phone::open("off and on, from a save", media.clone(), start)?;
         let got = p.off_and_on(t0)?;
         c.eq("saves still to come", got.len(), 3 - i)?;
         same(c, &format!("from save {i} to the end"), &got[2 - i].0, &saves[3].0)?;
@@ -1181,6 +1309,12 @@ fn main() {
             Root::Firmwares,
             &[ZIP],
             battery_full,
+        ),
+        trial::root_trial(
+            "tiku: the 6230's battery with a charge chosen -- its bars, charged, low, empty and off, and charged again",
+            Root::Firmwares,
+            &[ZIP],
+            battery,
         ),
     ]);
 }
