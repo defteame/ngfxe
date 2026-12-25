@@ -3,8 +3,9 @@
 //! The WD2 phones (the 7610 and the 6600, [`PHONES`]) switched off and on again, and restarted by their own software.
 //! Needs `--features wd2`.
 //!
-//! One leg has no firmware and always runs: a synthetic die whose first instructions store 4 to `CTSIARR`. The session
-//! goes on after a reset, so nothing but [`steady`] tells a trial that its phone fell over; the leg shows that it does.
+//! Two legs have no firmware and always run. One is a synthetic die whose first instructions store 4 to `CTSIARR`: the
+//! session goes on after a reset, so nothing but [`steady`] tells a trial that its phone fell over, and the leg shows
+//! that it does. The other shows which pictures count as a blank display ([`one_colour`]).
 //!
 //! The others are firmware trials (`--ignored`) on each phone's die in the die cache (`NGFXE_CACHE`; `ngfxe factory build
 //! rh51-v4.0421.4 nhl10-v5.53.0` makes them), a loud skip of the phone without it. Each starts from the idle screen of
@@ -102,10 +103,26 @@ fn from(what: &str, die: Vec<u8>, snapshot: Vec<u8>, plain: bool) -> Result<Phon
 
 /// Whether nothing is on the display: it is of one colour, black where it is off.
 fn blank(p: &Phone) -> bool {
-    p.f.s
-        .frames()
-        .first()
-        .is_some_and(|f| f.rgb.iter().all(|&b| b == f.rgb[0]))
+    p.f.s.frames().first().is_some_and(|f| one_colour(f.rgb))
+}
+
+/// Whether every pixel of a picture is the same, whatever its colour. A phone's first picture is white, on the 6600 in
+/// 12 bits a pixel, where its driver's colour table makes white a little darker and not quite grey.
+fn one_colour(rgb: &[u8]) -> bool {
+    !rgb.is_empty() && rgb.chunks_exact(3).all(|px| px == &rgb[..3])
+}
+
+/// The 6600's white in 12 bits a pixel is a blank display; the same with one pixel one step off is none, wherever the
+/// pixel stands, and neither is no picture at all.
+fn blank_or_not(c: &mut Checks) -> Result<(), Failed> {
+    let white = [246, 242, 246].repeat(176 * 208);
+    c.ok("one colour that is no grey", one_colour(&white))?;
+    for at in [0, 1, white.len() / 2, white.len() - 1] {
+        let mut other = white.clone();
+        other[at] += 1;
+        c.ok(&format!("not with byte {at} one step off"), !one_colour(&other))?;
+    }
+    c.ok("not without a picture", !one_colour(&[]))
 }
 
 /// Puts the charger in.
@@ -511,14 +528,18 @@ fn planted(c: &mut Checks) -> Result<(), Failed> {
 }
 
 fn main() {
-    let mut trials = vec![Trial::test(
-        "wd2: a synthetic phone that resets itself is no steady one",
-        || {
+    let mut trials = vec![
+        Trial::test("wd2: a synthetic phone that resets itself is no steady one", || {
             let mut c = Checks::new("wd2_restart: planted");
             planted(&mut c)?;
             c.finish()
-        },
-    )];
+        }),
+        Trial::test("wd2: a display of one colour is blank, and of two is not", || {
+            let mut c = Checks::new("wd2_restart: a blank display");
+            blank_or_not(&mut c)?;
+            c.finish()
+        }),
+    ];
     for (build, phone) in PHONES {
         trials.push(trial::on_die(
             &format!(
