@@ -7,6 +7,7 @@
 use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_state::{load, save};
+use ngfxe_part_camera::exposure::Exposure;
 use ngfxe_part_camera::tsb_mx::{
     ADDRESS, FILL, FULL, Format, HEADER, IDENTITY, TsbMx, escape, magnified, reg, stuffed,
 };
@@ -276,6 +277,23 @@ fn the_zooms_step_shows_the_middle_larger() {
     assert_eq!(white(&s.frame()), 80 * 60);
     assert!(write(&mut s, reg::ZOOM, &[20]));
     assert_eq!(white(&s.frame()), 160 * 120);
+}
+
+/// The night setting's `0x1D`: 3 for the large sizes, 2 for the small ones, 0 back again. A dark picture is brighter by
+/// the exposure's length, four times the light being twice the value.
+#[test]
+fn the_longer_exposure_brightens_a_dark_picture() {
+    let mut s = on(plain([40, 40, 40]));
+    assert!(write(&mut s, reg::PICTURE, &[0x24]));
+    for (v, exposure, y) in [
+        (0u8, Exposure::Usual, 40),
+        (3, Exposure::Long(4), 80),
+        (2, Exposure::Long(3), 69),
+        (0, Exposure::Usual, 40),
+    ] {
+        assert!(write(&mut s, reg::EXPOSURE, &[v]));
+        assert_eq!((s.exposure(), s.frame()[HEADER + 1]), (exposure, y));
+    }
 }
 
 /// The driver's test format (`42200200`): its two bytes in every pixel, no picture of the scene.

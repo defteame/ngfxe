@@ -53,7 +53,8 @@ The SIM card in its holder (`sim`; `--sim`: the built-in test card, one with a P
 software through the UPP's SIM UART, its clock from the CTSI, its supply and its card-detect input at the power chip.
 The camera module (`camera`) is the 7610's M-X or the 6600's TCM8100MD. Each answers its driver on two GenIO
 lines. A PDA GPIO line enables the module. Pictures come in at the camera port (`ngfxe-ip-wd2`'s `ccp`)
-and go to memory through DMA at each picture's end.
+and go to memory through DMA at each picture's end. A longer exposure, the phones' night mode, makes a dark scene
+brighter and its pictures slower.
 
 The cellular software's power-up self-tests close their loops through the UPP's self-test wiring (`ngfxe-ip-upp`'s
 `stwire`), made from the board's nets to the UEME, the die's connection-test lines and the UEME's loops: TESTIF (WD2's

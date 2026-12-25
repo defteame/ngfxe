@@ -15,6 +15,7 @@
 extern crate alloc;
 
 pub mod camhwa;
+pub mod exposure;
 pub mod jpeg;
 mod scene;
 pub mod tcm8100;

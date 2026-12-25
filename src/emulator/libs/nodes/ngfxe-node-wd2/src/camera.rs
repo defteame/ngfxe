@@ -242,12 +242,14 @@ impl CameraPins {
             port.lost();
             return (Edge::None, false);
         }
-        let rate = match &self.sensor {
-            Sensor::Mx(s) => s.frames_per_second(),
-            Sensor::Vga(s) => s.frames_per_second(),
+        let (rate, exposure) = match &self.sensor {
+            Sensor::Mx(s) => (s.frames_per_second(), s.exposure()),
+            Sensor::Vga(s) => (s.frames_per_second(), s.exposure()),
         };
+        // a picture comes in as fast after a longer exposure, which makes the time before it longer
         let turn = hz / u64::from(rate);
-        let gap = turn / GAP_PARTS;
+        let coming = turn - turn / GAP_PARTS;
+        let gap = turn * u64::from(exposure.periods()) - coming;
         if self.turn.next == NEVER {
             self.turn.next = now + gap;
             return (Edge::None, false);
@@ -260,7 +262,7 @@ impl CameraPins {
             Edge::End
         } else {
             port.frame_start();
-            self.turn.next += turn - gap;
+            self.turn.next += coming;
             Edge::Start
         };
         (edge, self.turn.next <= now)

@@ -7,7 +7,8 @@
 use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_state::{load, save};
-use ngfxe_part_camera::tcm8100::{ADDRESS, DARK, EXPOSURE, FULL, Format, GAIN, Module, cell, reg};
+use ngfxe_part_camera::exposure::Exposure;
+use ngfxe_part_camera::tcm8100::{ADDRESS, DARK, EXPOSURE, FULL, Format, GAIN, Module, NIGHT, cell, reg};
 use ngfxe_part_camera::{ImageScene, Scene, Tcm8100};
 
 /// The driver's register write (`0x2546C`): the part's address, the register, the value.
@@ -233,6 +234,22 @@ fn a_raw_cell_is_what_the_driver_unpacks() {
         assert_eq!((told[0] & 0x7F) + ((told[1] & 0x1F) << 7), EXPOSURE);
         assert_eq!(((told[2] & 0x7F) + ((told[3] & 7) << 7)) >> 2, u16::from(GAIN));
     }
+}
+
+/// The night setting's bits 5–4 of register 4 at 1: a dark picture has four times the light, twice the value; a raw one
+/// says so in the exposure it tells.
+#[test]
+fn the_long_exposure_brightens_a_dark_picture() {
+    let mut s = on(plain([40, 40, 40]));
+    assert!(write(&mut s, reg::PICTURE, 0x20));
+    assert_eq!((s.exposure(), s.frame()[1]), (Exposure::Usual, 40));
+    assert!(write(&mut s, reg::EXPOSURE, 0x10));
+    assert_eq!((s.exposure(), s.frame()[1]), (NIGHT, 80));
+    assert!(write(&mut s, reg::PICTURE, 0x3C));
+    let f = s.frame();
+    let told = &f[480 * FULL.0 as usize * 2 + 4..];
+    let exposure = u16::from(told[0] & 0x7F) + (u16::from(told[1] & 0x1F) << 7);
+    assert_eq!(exposure, 4 * EXPOSURE);
 }
 
 #[test]

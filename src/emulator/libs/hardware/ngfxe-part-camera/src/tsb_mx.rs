@@ -26,14 +26,18 @@
 //!   size (from `0x503E5C78`) and writes the place in it of the one asked for (`0x503E2044`). Each list is a power of
 //!   two every twenty steps, to within 1.2 % (2.6 % at 128 × 96), and ends where the picture's pixels are the sensor's
 //!   own ([`magnified`]).
+//! - The night setting writes registers `0x1D`, `0x58`, `0x5A` and `0x8C` (`0x503E5548`; `0x503E5558` at the smaller
+//!   sizes; back again from `0x503E5564`). `0x1D`'s bits 5–0 go from 0 to 3, or to 2 at the smaller sizes: the
+//!   pictures' times an exposure goes on for beyond its own \[D: the 6600's driver, with the setting on, waits four
+//!   times as long for a picture\]. What the others do is not known \[U\].
 //!
 //! The model is the register file, the sizes, the header and the two kinds of payload: the scene in front of the lens
-//! ([`Scene`]), drawn at the size asked for (the middle of it where that is not 4:3 or the zoom is on), as U, Y, V, Y for
-//! two pixels \[S: the TCM8100MD's order\] or as a baseline JPEG ([`crate::jpeg`]) at a quality register `0xE9` chooses
-//! \[S: the driver raises it by one after a stream too long for its buffer, `0x503E3860`\]. Exposure, white balance and
-//! the other registers are stored and read back, with no effect on the picture \[S\]. The pictures follow each other at
-//! 15 a second \[C: the system module chapter, "YUV VGA or 1Mp JPEG encoded images at 15fps"; S for the smaller
-//! sizes\].
+//! ([`Scene`]), drawn at the size asked for (the middle of it where that is not 4:3 or the zoom is on), brighter with
+//! the longer exposure ([`crate::exposure`]), as U, Y, V, Y for two pixels \[S: the TCM8100MD's order\] or as a
+//! baseline JPEG ([`crate::jpeg`]) at a quality register `0xE9` chooses \[S: the driver raises it by one after a stream
+//! too long for its buffer, `0x503E3860`\]. White balance and the other registers are stored and read back, with no
+//! effect on the picture \[S\]. At the usual exposure the pictures follow each other at 15 a second \[C: the system
+//! module chapter, "YUV VGA or 1Mp JPEG encoded images at 15fps"; S for the smaller sizes\].
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -42,6 +46,7 @@ use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_core::{Effects, Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 
+use crate::exposure::Exposure;
 use crate::scene::{Part, Scene};
 
 /// The model's name, as a board's part gives it (`ngfxe_desc::CameraModulePart::sensor`): the driver's for it.
@@ -75,6 +80,8 @@ pub mod reg {
     pub const ID: usize = 0x01;
     /// The picture: the JPEG coder, the output and the size \[C:fw\].
     pub const PICTURE: usize = 0x04;
+    /// The night setting's longer exposure, in bits 5–0 \[C:fw; D for the meaning\].
+    pub const EXPOSURE: usize = 0x1D;
     /// The zoom's step, in bits 5–0 \[C:fw\].
     pub const ZOOM: usize = 0xE0;
     /// The test picture's first byte \[S\].
@@ -247,7 +254,18 @@ impl TsbMx {
         }
     }
 
-    /// The pictures it gives a second.
+    /// How long it exposes.
+    #[must_use]
+    pub const fn exposure(&self) -> Exposure {
+        match self.reg[reg::EXPOSURE] & 0x3F {
+            0 => Exposure::Usual,
+            // the maker's TCM8210MD goes to 15 pictures' times [W: its Ver. 2.07, page 1]
+            n if n < 15 => Exposure::Long(n as u32 + 1),
+            _ => Exposure::Long(15),
+        }
+    }
+
+    /// The pictures it gives a second at the usual exposure.
     #[must_use]
     pub const fn frames_per_second(&self) -> u32 {
         FRAMES_PER_SECOND
@@ -272,7 +290,8 @@ impl TsbMx {
             out.extend(pair.iter().copied().cycle().take(w as usize * h as usize * 2));
             return out;
         }
-        let rgb = self.seen(w, h);
+        let mut rgb = self.seen(w, h);
+        self.exposure().expose(&mut rgb);
         self.scene_reads = self.scene_reads.wrapping_add(1);
         match format {
             Format::Yuv422 => yuv422(&rgb, &mut out),

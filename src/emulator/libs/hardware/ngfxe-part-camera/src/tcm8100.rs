@@ -33,11 +33,17 @@
 //! code but 7 the same, named full or zoomed as here. Bit 7 of `0x03` is there "DOUTSW", the switch of its
 //! parallel output: 0 on, 1 off, 1 after a reset \[W\].
 //!
+//! The phones' night setting is register `0x04`'s bits 5–4 at 1 \[C:fw: the 6230's list at `0x744B30`, the 6600's at
+//! `0x503E2454`\], "ESRLSW" on the sheet's page 8: 0 a short exposure, 1 a long one, 2 and 3 an extra long one \[W\]. A
+//! picture of a long exposure takes several pictures' times (its page 15): [`NIGHT`]'s. With it the drivers change
+//! registers `0x4A`, `0x52` and `0x60`, whose meaning is not known \[U\].
+//!
 //! The model is the register file, the sizes and formats the driver uses, and the pictures: the scene in front of the
-//! lens ([`Scene`]), rendered at the sensor's 640 × 480, cut and scaled to the size asked for. Exposure, white balance,
-//! the colour effects and the other registers are stored and read back, with no effect on the picture \[S\]. The
-//! colours are BT.601's at full range, as a JPEG file has them \[S: the driver hands the bytes to its JPEG encoder as
-//! they come\]. The pictures follow each other at [`Tcm8100::frames_per_second`].
+//! lens ([`Scene`]), rendered at the sensor's 640 × 480, cut and scaled to the size asked for, and brighter with the
+//! long exposure ([`crate::exposure`]). White balance, the colour effects and the other registers are stored and read
+//! back, with no effect on the picture \[S\]. The colours are BT.601's at full range, as a JPEG file has them \[S: the
+//! driver hands the bytes to its JPEG encoder as they come\]. The pictures follow each other at
+//! [`Tcm8100::frames_per_second`], a long exposure's as many times slower as it is longer.
 
 use alloc::boxed::Box;
 use alloc::vec;
@@ -47,6 +53,7 @@ use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_core::{Effects, Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 
+use crate::exposure::{Exposure, ONE};
 use crate::scene::{Scene, fit};
 
 /// The sensor's name, as a board's part gives it (`ngfxe_desc::CameraModulePart::sensor`).
@@ -57,6 +64,10 @@ pub const ADDRESS: u8 = 0x3C;
 pub const FULL: (u32, u32) = (640, 480);
 /// Its registers: the driver takes numbers to `0x9F` \[C:fw: `0x2541E`\].
 pub const REGS: usize = 0xA0;
+
+/// The long exposure of the night setting: four pictures' times \[C:fw: with it the 6600's driver waits for a picture
+/// four times as long, `0x503E13CC`; S: the 6230's module likewise\].
+pub const NIGHT: Exposure = Exposure::Long(4);
 
 /// The section's version.
 pub const STATE_VERSION: u32 = 1;
@@ -71,6 +82,8 @@ pub mod reg {
     pub const RATE: usize = 0x02;
     /// The picture: the output's switch, the size, the format.
     pub const PICTURE: usize = 0x03;
+    /// The exposure, in bits 5–4.
+    pub const EXPOSURE: usize = 0x04;
     /// The test picture's switch.
     pub const TEST: usize = 0x1C;
     /// The test picture's byte.
@@ -83,6 +96,8 @@ const OUTPUT_OFF: u8 = 0x80;
 const NO_SIZE: u8 = 0xE << 2;
 /// [`reg::RATE`]'s bit for 15 pictures a second.
 const SLOW: u8 = 0x80;
+/// [`reg::EXPOSURE`]'s bits for a long exposure and an extra long one.
+const LONG: u8 = 0x30;
 /// [`reg::TEST`]'s bit for the test picture.
 const TEST_PICTURE: u8 = 0x04;
 
@@ -239,8 +254,19 @@ impl Tcm8100 {
         }
     }
 
-    /// The pictures it gives a second: 15 at the full size, 30 at the smaller ones \[C: the 6230's system module
-    /// chapter p.23\]; on [`Module::M4858025`] 15 at every size where [`reg::RATE`]'s bit 7 asks for it.
+    /// How long it exposes.
+    #[must_use]
+    pub const fn exposure(&self) -> Exposure {
+        if self.reg[reg::EXPOSURE] & LONG != 0 {
+            NIGHT
+        } else {
+            Exposure::Usual
+        }
+    }
+
+    /// The pictures it gives a second at the usual exposure: 15 at the full size, 30 at the smaller ones \[C: the
+    /// 6230's system module chapter p.23\]; on [`Module::M4858025`] 15 at every size where [`reg::RATE`]'s bit 7 asks
+    /// for it.
     #[must_use]
     pub const fn frames_per_second(&self) -> u32 {
         match (self.module, self.picture()) {
@@ -265,7 +291,8 @@ impl Tcm8100 {
         if self.reg[reg::TEST] & TEST_PICTURE != 0 {
             return vec![self.reg[reg::TEST_BYTE]; line * (h as usize + 1)];
         }
-        let rgb = self.seen(w, h);
+        let mut rgb = self.seen(w, h);
+        let light = self.exposure().expose(&mut rgb);
         self.scene_reads = self.scene_reads.wrapping_add(1);
         let mut out = Vec::with_capacity(line * (h as usize + 1));
         match format {
@@ -282,7 +309,7 @@ impl Tcm8100 {
         let end = out.len();
         out.extend(black.iter().copied().cycle().take(line));
         if format == Format::Raw {
-            out[end + 4..end + 8].copy_from_slice(&told(EXPOSURE, GAIN));
+            out[end + 4..end + 8].copy_from_slice(&told((u32::from(EXPOSURE) * light / ONE) as u16, GAIN));
         }
         out
     }
