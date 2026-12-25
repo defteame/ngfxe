@@ -219,6 +219,25 @@ fn what_is_not_understood_is_counted() {
     assert_eq!((c.events.len(), lost), (1, 1));
 }
 
+/// A damaged calendar may give one stream's bytes under many numbers: no more is read than the file has.
+#[test]
+fn one_stream_under_many_numbers_is_not_read_for_each() {
+    let meeting = Is::Meeting([NEW_YEAR, 480, NEW_YEAR, 540]);
+    let place = "By the lake ".repeat(300);
+    let long = Planned {
+        place: &place,
+        ..Planned::new(meeting, "Boat")
+    };
+    let (long, short) = ([long], [Planned::new(meeting, "Boat")]);
+    let streams: Vec<&[Planned<'_>]> = (0..60).map(|n| if n == 0 { &long[..] } else { &short }).collect();
+    let file = series60::calendar(&streams);
+    let (c, lost) = read(&[(CALENDAR, &file)]).unwrap();
+    assert_eq!((c.events.len(), lost), (60, 0));
+    // the first entry's stream is the 15th
+    let (c, lost) = read(&[(CALENDAR, &series60::all_at_one_place(file, 15))]).unwrap();
+    assert_eq!((c.events.len(), lost), (2, 58));
+}
+
 #[test]
 fn the_notes_come_with_it() {
     let notes = series60::notes(&["The key", "Two\u{2029}lines"]);

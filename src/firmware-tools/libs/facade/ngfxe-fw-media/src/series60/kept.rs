@@ -2,8 +2,12 @@
 
 //! A list a Series 60 phone keeps of its person's, read record by record.
 
+use alloc::borrow::Cow;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::cell::Cell;
+
+use ngfxe_fmt_symbian::store::Store;
 
 /// A list a Series 60 phone keeps of its person's.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,6 +30,36 @@ impl<T> Kept<T> {
             }
         }
         Kept { records: kept, lost }
+    }
+}
+
+/// A store whose streams are all read. Each lies in the file once, so together they are no longer than it. A damaged one may
+/// give the same bytes under any number of numbers: it gives nothing more once it gave as many bytes as it has.
+pub(super) struct Streams<'a> {
+    store: Store<'a>,
+    left: Cell<usize>,
+}
+
+impl<'a> Streams<'a> {
+    /// Those of the store in `file`; `None` where it is none.
+    pub(super) fn open(file: &'a [u8]) -> Option<Streams<'a>> {
+        Some(Streams {
+            store: Store::open(file)?,
+            left: Cell::new(file.len()),
+        })
+    }
+
+    /// The bytes of the stream a program reads first.
+    pub(super) fn first(&self) -> Option<Cow<'a, [u8]>> {
+        self.stream(self.store.root())
+    }
+
+    /// The bytes of the stream `number`.
+    pub(super) fn stream(&self, number: u32) -> Option<Cow<'a, [u8]>> {
+        let left = Some(self.left.get()).filter(|n| *n > 0)?;
+        let bytes = self.store.stream(number)?;
+        self.left.set(left.saturating_sub(bytes.len()));
+        Some(bytes)
     }
 }
 

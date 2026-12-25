@@ -14,11 +14,11 @@ use alloc::format;
 use alloc::string::{String, ToString as _};
 use alloc::vec::Vec;
 
-use ngfxe_fmt_symbian::store::{Store, Values};
+use ngfxe_fmt_symbian::store::Values;
 use ngfxe_media::personal::{MessageKind, TextMessage, When};
 
 use super::clock::Clock;
-use super::kept::{Kept, plain};
+use super::kept::{Kept, Streams, plain};
 
 /// What an entry is.
 const FOLDER: u32 = 0x1000_0F69;
@@ -41,8 +41,10 @@ const FILE: u32 = 0x1000_3C68;
 /// The pieces of a text's file: its words, and what the network said with them.
 const WORDS: u32 = 0x1000_0F70;
 const HEADER: u32 = 0x1000_1834;
-/// The most a text is read as sent to: a file that says more is damaged.
+/// The most a text is read as sent to, and the most bytes its words take (the network has 255 parts of 153 characters for
+/// one): a file that says more is damaged.
 const PEOPLE: u32 = 256;
+const LONGEST: usize = 0x1_0000;
 /// The network's forms of a message: one that came to the phone, and one that the phone sends.
 const CAME: u8 = 0;
 const GOES: u8 = 2;
@@ -183,7 +185,7 @@ fn said(file: &[u8]) -> Option<Said> {
     }
     let (kind, numbers, centre) = head?;
     Some(Said {
-        words: words?,
+        words: words.filter(|w| w.len() <= LONGEST)?,
         kind,
         numbers,
         centre,
@@ -201,8 +203,8 @@ pub(super) struct Index {
 impl Index {
     /// The index in `file`; `None` where it is none.
     pub(super) fn open(file: &[u8]) -> Option<Index> {
-        let store = Store::open(file)?;
-        let list = store.stream(Values::new(&store.stream(store.root())?).u32()?)?;
+        let store = Streams::open(file)?;
+        let list = store.stream(Values::new(&store.first()?).u32()?)?;
         let mut v = Values::new(&list);
         v.take(8)?;
         let (mut entries, mut lost) = (BTreeMap::new(), 0usize);

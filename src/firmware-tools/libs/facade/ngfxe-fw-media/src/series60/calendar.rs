@@ -12,11 +12,11 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_fmt_symbian::database::{Database, Row};
-use ngfxe_fmt_symbian::store::{Store, Values};
+use ngfxe_fmt_symbian::store::Values;
 use ngfxe_media::personal::{Event, EventKind, Note, Priority, Repeat, Todo, When};
 
 use super::clock::Clock;
-use super::kept::{Kept, plain};
+use super::kept::{Kept, Streams, plain};
 
 /// What the store's first stream names the calendar by.
 const CALENDAR: u32 = 0x1000_00F1;
@@ -122,7 +122,7 @@ fn words(v: &mut Values<'_>) -> Option<String> {
 }
 
 /// The words of an entry with more than 128 characters, in this stream of `store`.
-fn apart(store: &Store<'_>, number: u32) -> Option<String> {
+fn apart(store: &Streams<'_>, number: u32) -> Option<String> {
     let bytes = store.stream(number)?;
     let mut v = Values::new(&bytes);
     for word in WORDS {
@@ -133,7 +133,7 @@ fn apart(store: &Store<'_>, number: u32) -> Option<String> {
 
 /// The entry of `store` that `v` is at; `None` where its end can't be found, and in it `None` for one that says what is
 /// not understood.
-fn entry(store: &Store<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
+fn entry(store: &Streams<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
     // its stream and its place there, and the number it had when it was last kept, which the phone finds it by
     let (is, _, has, location) = (v.u8()?, v.u32()?, v.u16()?, v.u32()?);
     // how it is synchronised, and when it was changed last
@@ -224,7 +224,7 @@ fn entry(store: &Store<'_>, v: &mut Values<'_>) -> Option<Option<Planned>> {
 }
 
 /// The entries in a stream of `store`'s; `None` where it is not one of them to its end.
-fn stream(store: &Store<'_>, bytes: &[u8]) -> Option<Vec<Option<Planned>>> {
+fn stream(store: &Streams<'_>, bytes: &[u8]) -> Option<Vec<Option<Planned>>> {
     let mut v = Values::new(bytes);
     // whether they come again
     v.u8()?;
@@ -245,8 +245,8 @@ fn stream(store: &Store<'_>, bytes: &[u8]) -> Option<Vec<Option<Planned>>> {
 
 /// The entries in `file`; `None` where it does not read as a calendar.
 pub(super) fn read(file: &[u8]) -> Option<Kept<Planned>> {
-    let store = Store::open(file)?;
-    let root = store.stream(store.root())?;
+    let store = Streams::open(file)?;
+    let root = store.first()?;
     let mut v = Values::new(&root);
     let mut names = (0..v.count()?).map_while(|_| Some((v.u32()?, v.u32()?)));
     let (_, calendar) = names.find(|(name, _)| *name == CALENDAR)?;

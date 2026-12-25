@@ -324,6 +324,38 @@ fn a_text_that_is_not_understood_is_counted() {
     assert_eq!(messages(&files), Err(Refusal::NoList));
 }
 
+/// A damaged index may give one entry's bytes under many numbers: no more is read than the file has.
+#[test]
+fn one_entry_under_many_numbers_is_not_read_for_each() {
+    let from = "5550123 ".repeat(1000);
+    let texts: Vec<Mail<'_>> = (0..60)
+        .map(|n| {
+            mail(
+                series60::INBOX,
+                if n == 0 { from.as_str() } else { "5550177" },
+                "See you",
+                n,
+            )
+        })
+        .collect();
+    let mut files = series60::mail(&texts, 2);
+    let k = messages(&files).unwrap();
+    assert_eq!((k.records.len(), k.lost), (60, 0));
+    // the index is the last file, and the first text's entry its 11th stream, after those of seven folders
+    let index = files.last_mut().unwrap();
+    index.1 = series60::all_at_one_place(std::mem::take(&mut index.1), 11);
+    let k = messages(&files).unwrap();
+    assert_eq!((k.records.len(), k.lost), (1, 58));
+}
+
+/// A text has no more words than the network carries: one with more, to many people, would take the memory of the page.
+#[test]
+fn a_text_that_no_network_carries_is_damaged() {
+    let words = "word ".repeat(0x1_0000 / 5 + 1);
+    let k = messages(&series60::mail(&[mail(series60::INBOX, "5550123", &words, 0)], 2)).unwrap();
+    assert_eq!((k.records.len(), k.lost), (0, 1));
+}
+
 /// The phone keeps universal time: what it shows goes by its clock's setting. One whose setting does not read tells no time.
 /// A text that came has its service centre's time, whatever the setting.
 #[test]

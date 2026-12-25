@@ -99,6 +99,27 @@ pub fn store(streams: &[Vec<u8>], root: u32, changed: usize) -> Vec<u8> {
     file
 }
 
+/// The store `file`, of less than 16 KiB, damaged: each of its streams from number `first` on is said to be where that one
+/// is, so the store gives far more bytes than it has.
+#[must_use]
+pub fn all_at_one_place(mut file: Vec<u8>, first: usize) -> Vec<u8> {
+    let word = |file: &[u8], at: usize| u32::from_le_bytes([file[at], file[at + 1], file[at + 2], file[at + 3]]);
+    let list = |at: u32| at as usize - 12 + 0x20;
+    let mut whole = list(word(&file, 24));
+    let mut rows = Vec::new();
+    if word(&file, whole) >> 31 == 1 {
+        rows.extend((0..usize::from(file[whole + 18])).map(|n| whole + 19 + 8 * n + 4));
+        whole = list(word(&file, whole + 12));
+    }
+    let row = |n: usize| whole + 12 + 5 * (n - 1) + 1;
+    let place: [u8; 4] = word(&file, row(first)).to_le_bytes();
+    rows.extend((first..=word(&file, whole + 8) as usize).map(row));
+    for at in rows {
+        file[at..at + 4].copy_from_slice(&place);
+    }
+    file
+}
+
 /// A count: one, two or four bytes.
 #[must_use]
 pub fn count(n: usize) -> Vec<u8> {
