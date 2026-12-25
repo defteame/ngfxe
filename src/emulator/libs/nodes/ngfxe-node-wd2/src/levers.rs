@@ -48,6 +48,9 @@ pub const MCU_LEAD_BLOCKS: &str = "mcu-lead.blocks";
 /// A DSP's write of the value its API RAM has already is no event and touches nothing: neither the MCU nor the step's end
 /// can tell it was made (`Fab::api_holds`).
 pub const QUIET_WRITES: &str = "quiet-writes";
+/// The quiet window ends at the CTSI's next acting tick (`ngfxe_ip_upp::ctsi::Ctsi::acting_due`), not at every input edge
+/// of its sleep clock. The next phase, and a save, take the edges passed over as their own ticks would have.
+pub const CTSI_EDGES: &str = "ctsi-edges";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
@@ -89,6 +92,7 @@ pub(crate) struct Levers {
     pub(crate) lead_back: bool,
     pub(crate) lead_blocks: bool,
     pub(crate) quiet_writes: bool,
+    pub(crate) ctsi_edges: bool,
     /// [`QUIET_PORTS`]'s rows that are on (`ngfxe_ip_upp::quiet::Port::bit`); none: off.
     pub(crate) quiet_rows: u8,
 }
@@ -121,6 +125,7 @@ impl Levers {
             MCU_LEAD_BACK => &mut self.lead_back,
             MCU_LEAD_BLOCKS => &mut self.lead_blocks,
             QUIET_WRITES => &mut self.quiet_writes,
+            CTSI_EDGES => &mut self.ctsi_edges,
             _ => return false,
         };
         *slot = on;
@@ -138,7 +143,7 @@ mod tests {
         for (i, key) in ALL
             .into_iter()
             .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS, MCU_LEAD_BLOCKS].contains(k))
-            .chain([MCU_LEAD_BACK, MCU_LEAD_BLOCKS, QUIET_WRITES])
+            .chain([MCU_LEAD_BACK, MCU_LEAD_BLOCKS, QUIET_WRITES, CTSI_EDGES])
             .enumerate()
         {
             assert_eq!(v, Levers::default());
@@ -154,7 +159,8 @@ mod tests {
                     v.mcu_lead,
                     v.lead_back,
                     v.lead_blocks,
-                    v.quiet_writes
+                    v.quiet_writes,
+                    v.ctsi_edges
                 ],
                 core::array::from_fn(|k| k == i)
             );

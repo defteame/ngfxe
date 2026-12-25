@@ -104,12 +104,13 @@ pub fn marks(m: Moves, d: &Devs) -> Marks {
 }
 
 /// The due an access that can move `m` may have brought nearer, as the node's blocks stand: the radio's or the CTSI's;
-/// none for the others.
+/// none for the others. The CTSI's is its next acting tick with `edges` ([`crate::levers::CTSI_EDGES`]).
 #[must_use]
 #[inline]
-pub fn due(m: Moves, d: &Devs) -> u64 {
+pub fn due(m: Moves, d: &Devs, edges: bool) -> u64 {
     match m {
         Moves::Radio => d.lle.as_deref().map_or(u64::MAX, crate::devs::DspSide::radio_due),
+        Moves::Ctsi if edges => d.ctsi.acting_due(),
         Moves::Ctsi => d.ctsi.tick_due(),
         Moves::Nothing | Moves::RxRequest | Moves::Lines => u64::MAX,
     }

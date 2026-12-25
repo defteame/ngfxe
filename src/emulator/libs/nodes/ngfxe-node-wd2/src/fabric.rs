@@ -540,6 +540,9 @@ impl Fab {
         self.drain();
         {
             let d = &mut *self.d;
+            if self.levers.ctsi_edges {
+                d.ctsi.settle(now, &mut self.cx.fx, &mut d.chip_reset);
+            }
             d.ctsi.tick(now, &mut self.cx.fx, &mut d.chip_reset);
         }
         self.drain();
@@ -624,6 +627,13 @@ impl Fab {
         self.quiet_until = self.tick_due();
     }
 
+    /// The CTSI's input edges by now that the quiet window passed over, taken as their own ticks would have taken them
+    /// ([`crate::levers::CTSI_EDGES`]): before a save, and before the switch goes off. None of them acts.
+    pub(crate) fn settle_ctsi(&mut self) {
+        let d = &mut *self.d;
+        d.ctsi.settle(self.cx.now, &mut self.cx.fx, &mut d.chip_reset);
+    }
+
     /// The scheduler's due events: the power chip's watchdog, the SIM UART's characters and kicks; the CBUS master's
     /// barrier needs nothing but its phase.
     fn run_due(&mut self) {
@@ -647,7 +657,11 @@ impl Fab {
         let d = &self.d;
         let mut due = d.pll.tick_due().min(d.dsppll.tick_due()).min(d.accpll.tick_due());
         due = due.min(tick_at(d.timers.next_due()));
-        due = due.min(d.ctsi.tick_due());
+        due = due.min(if self.levers.ctsi_edges {
+            d.ctsi.acting_due()
+        } else {
+            d.ctsi.tick_due()
+        });
         due = due.min(d.uem.tick_due());
         due = due.min(d.uif.cbus.tick_due(self.cx.fx.in_callback()));
         due = due.min(d.uif.tick_due(None::<&ngfxe_ip_upp::uif::NoCamera>));

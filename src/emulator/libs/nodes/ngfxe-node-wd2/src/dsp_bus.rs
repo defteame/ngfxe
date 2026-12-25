@@ -168,7 +168,7 @@ impl Fab {
         // quiet: no event, the step's touched mark as it was
         if let Some((m, marks)) = quiet
             && crate::quiet::marks(m, &self.d) == marks
-            && crate::quiet::due(m, &self.d) >= self.quiet_until
+            && crate::quiet::due(m, &self.d, self.levers.ctsi_edges) >= self.quiet_until
             && self.nothing_pending()
         {
             self.dsp.as_deref_mut()?.events = before;

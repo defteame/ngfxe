@@ -327,6 +327,16 @@ impl Ctsi {
         due
     }
 
+    /// The first input edge after tick `now`, whether or not the edges by then are taken: where the sleep of a machine
+    /// ends that takes a tick at every edge, for a node whose quiet window passes over them ([`Ctsi::acting_due`]).
+    #[must_use]
+    pub fn edge_after(&self, now: u64) -> u64 {
+        if now < self.next_edge {
+            return self.next_edge;
+        }
+        self.edge_at(self.edges_by(now).wrapping_add(1))
+    }
+
     /// The input edges by tick `now` that a node's skipped ticks left ([`Ctsi::acting_due`]), taken as their own ticks
     /// would have taken them: a tick at the last of them, so the timer and the sleep clock in closed form and the
     /// timing engine synced to that edge's tick, not to `now`. With none left, nothing. Between the edges and `now`

@@ -712,11 +712,14 @@ impl Node for Wd2Node {
         if f.cx.fx.touched() {
             return Time(ticks(f.cx.now));
         }
-        if f.quiet_until == u64::MAX {
-            Time::NEVER
+        // the machine's sleep ends where it does with a tick at every input edge ([`crate::levers::CTSI_EDGES`]): one
+        // that crosses a slice's end is taken whole, so a longer one would end the slice, and take its keys, later
+        let due = if f.levers.ctsi_edges {
+            f.quiet_until.min(f.d.ctsi.edge_after(f.cx.now))
         } else {
-            Time(ticks(f.quiet_until))
-        }
+            f.quiet_until
+        };
+        if due == u64::MAX { Time::NEVER } else { Time(ticks(due)) }
     }
 
     fn sections(&self) -> &[SectionDecl] {
@@ -728,6 +731,10 @@ impl Node for Wd2Node {
             v.fail(ResultCode::ErrInval, format!("no section {index}"));
             return;
         };
+        // a save holds the CTSI as a tick at every input edge leaves it ([`crate::levers::CTSI_EDGES`])
+        if !v.loading() && self.fab.levers.ctsi_edges {
+            self.fab.settle_ctsi();
+        }
         let f = &mut *self.fab;
         match s {
             Sec::Ctx => f.cx.visit(v),
@@ -1099,6 +1106,11 @@ impl PhoneIo for Wd2Node {
         }
         if let Some(rest) = name.strip_prefix(crate::levers::DSP_XLAT) {
             return self.set_dsp_xlat_switch(rest, on);
+        }
+        if name == crate::levers::CTSI_EDGES {
+            // the edges passed over are taken first, and the next phase weighs the CTSI's due by the new rule
+            self.fab.settle_ctsi();
+            self.fab.quiet_until = 0;
         }
         self.fab.levers.set(name, on)
     }
