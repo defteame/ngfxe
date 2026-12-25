@@ -188,8 +188,8 @@ fn canned_key(url: &str) -> Option<String> {
     Some(format!("{host}{path}"))
 }
 
-/// The content type a canned file's extension names (a Java app's descriptor and archive as a site serves them, MIDP
-/// 2.0's OTA types).
+/// The content type a canned file's extension names: a Java app's descriptor and archive as a site serves them (MIDP
+/// 2.0's OTA types), a tone's, a film's and a protected message's (OMA DRM 1.0) as a phone takes them for its Gallery.
 #[must_use]
 pub fn content_type_of(name: &str) -> &'static str {
     let ext = name.rsplit_once('.').map_or("", |(_, e)| e).to_ascii_lowercase();
@@ -205,6 +205,10 @@ pub fn content_type_of(name: &str) -> &'static str {
         "wbmp" => "image/vnd.wap.wbmp",
         "jad" => "text/vnd.sun.j2me.app-descriptor",
         "jar" => "application/java-archive",
+        "mid" => "audio/midi",
+        "amr" => "audio/amr",
+        "3gp" => "video/3gpp",
+        "dm" => "application/vnd.oma.drm.message",
         _ => "application/octet-stream",
     }
 }
@@ -527,6 +531,9 @@ mod tests {
         assert_eq!(content_type_of("index.WML"), "text/vnd.wap.wml");
         assert_eq!(content_type_of("hello.jad"), "text/vnd.sun.j2me.app-descriptor");
         assert_eq!(content_type_of("hello.jar"), "application/java-archive");
+        assert_eq!(content_type_of("tune.mid"), "audio/midi");
+        assert_eq!(content_type_of("clip.3gp"), "video/3gpp");
+        assert_eq!(content_type_of("kept.dm"), "application/vnd.oma.drm.message");
         assert_eq!(content_type_of("README"), "application/octet-stream");
     }
 
