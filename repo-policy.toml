@@ -1150,6 +1150,8 @@ allow = [
   # package with no product-type file, the WD2 packages' rules)
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_wd2.rs", hits = 5, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/inputs.rs", hits = 1, until = "the image platforms as plug-ins" },
+  # (the factory's test of a version in two installers, on the build that has them: built with its family alone)
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/tests/two_installers.rs", hits = 1, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs", hits = 2, until = "the image platforms as plug-ins" },
   # the tiku and wd2 families in the apps, behind their features (the shell, the driver): the features' names, the
   # shell's reading of a TIKU image through `ngfxe-fw-mcu` and `ngfxe-fw-core`, and of a WD2 die through

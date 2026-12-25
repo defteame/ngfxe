@@ -21,13 +21,15 @@
 //!   later read, which finds 100, no block of the drive's die erased, no start-up note, the screen S60's first
 //!   question, the time. The installer's table offering its `.02` (Euro-A) as the reference variant and its `.26`
 //!   (Russia), the measured unit's, as another, both complete.
-//! - The same trial, shorter, of the 6600's build, `nhl10-v5.53.0`, from its EUR 5.0 installer: its lay the one
-//!   recorded, both digests matching over it on the board's four dies; its factory state and its first boot answered
-//!   and the phone off at the steps recorded; the die the one the build pins (about 22 minutes natively).
+//! - The same trial, shorter, of the 6600's build, `nhl10-v5.53.0`, from its two installers, EUR 5.0 with the core
+//!   and EUR 5.06 with the Euro-A variant: its lay the one recorded, both digests matching over it on the board's four
+//!   dies; its factory state and its first boot answered and the phone off at the steps recorded; the die the one the
+//!   build pins (about 22 minutes natively).
 //!
 //! No firmware byte is kept.
 
 use ngfxe_bytes::ReadAt;
+use ngfxe_desc::{BuildPins, FilePin};
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::inputs::Files;
 use ngfxe_emu_factory::procedure::dct4_wd2::{self, FlashView};
@@ -128,30 +130,34 @@ const NEXT_SCREEN: &str = "cc96ec3c57307816627d87eac9f24636d46a5e54b3eef59a64ef8
 const SHELF: &str = "7610 RH-51.zip";
 const MEMBER: &str = "7610 RH-51/RH-51_dp_EA_v_1_0_MCU4_0421_4-Jun03-115058.exe";
 
-/// The 6600's build, its shelf archive and its EUR 5.0 installer.
+/// The 6600's build, its shelf archive and its two installers: the core's, EUR 5.0, and the variant's, EUR 5.06.
 const BUILD_6600: &str = "nhl10-v5.53.0";
 const SHELF_6600: &str = "6600 NHL-10.zip";
 const MEMBER_6600: &str = "6600 NHL-10/NHL-10_dp_EUR_v_5_0_MCUSW5_53_0.exe";
-/// Its lay alone: the core and the variant `.A3`, on the board's four dies end to end \[C:run: `dct4-wd2` r5\].
-const LAID_6600: &str = "9e4079b4e051dc9b373a8d00c5ff733306259bcf9ae9b9e9d616d12a95c15098";
-/// Its factory state: the phone off after the power-off, and its die, the first boot's input \[C:run: behaviour 41\].
+const VARIANT_MEMBER_6600: &str = "6600 NHL-10/NHL-10_dp_EUR_v_5_06_MCUSW5_53_0.exe";
+/// Its lay alone: the core and the variant `.02`, on the board's four dies end to end \[C:run: `dct4-wd2` r6\].
+const LAID_6600: &str = "ad1a684b854556a4d51e05d0cc788fb5a3d59e2f74281cf9aafc9d492517d092";
+/// Its factory state: the phone off after the power-off, and its die, the first boot's input \[C:run: behaviour 43\].
 const FACTORY_STATE_6600: (u64, &str) = (
-    613_951_511,
-    "a6265a6b041b7d1671b48933ff2f02a0b7f844b7e31bf05dd45ebfe5ba0bf002",
+    613_951_513,
+    "2d0a214351e9240e3526a8a2de0660b4e538eec839790c5c67c2b0b231571e90",
 );
 /// Its first boot: the step the kernel side asked the start-up reason, the bytes the phone wrote on its C: drive, the
-/// steps of the read-back of its own reason and of the power-off's answer, and the phone off \[C:run: behaviour 41\].
+/// steps of the read-back of its own reason and of the power-off's answer, and the phone off \[C:run: behaviour 43\].
 const FIRST_BOOT_6600: (u64, u64, [u64; 2], u64) =
-    (106_351_609, 477_762, [5_600_195_328, 5_700_134_400], 5_719_371_781);
+    (106_178_475, 477_391, [5_600_195_328, 5_700_134_400], 5_719_625_686);
 /// Its C: drive in the boot slot: from the first whole block past the variant's extension ROM to the second die's end.
-const C_DRIVE_6600: std::ops::Range<usize> = 0x0095_0000..0x0100_0000;
+const C_DRIVE_6600: std::ops::Range<usize> = 0x0094_0000..0x0100_0000;
 
 /// The first board, as the catalogue registers it with the family.
 fn first_board() -> &'static ngfxe_desc::Board {
-    let (_, b) = ngfxe_catalogue::CATALOGUE
-        .build(BUILD)
-        .expect("the first build, with the wd2 family");
-    b.pins.expect("its pins").board
+    pins_of(BUILD).board
+}
+
+/// The build `build`'s pins, with the wd2 family.
+fn pins_of(build: &str) -> &'static BuildPins {
+    let (_, b) = ngfxe_catalogue::CATALOGUE.build(build).expect("the build");
+    b.pins.expect("its pins")
 }
 
 /// Each entry's first and last address, MD5 (hex) and whether it matches, over a die laid on `board`'s banks.
@@ -306,17 +312,15 @@ fn a_synthetic_pair_is_laid_into_the_boot_slot_and_held_to_both_digests() {
     assert_eq!(dct4_wd2::lay(&r, &host, &files).expect("laid again"), die);
 }
 
-/// The installer of the build `build`, the member `member` of the archive `shelf`, checked against the build's pins;
-/// `None`, a loud skip, without the root or the archive.
-fn installer_or_skip(test: &str, build: &str, shelf: &str, member: &str) -> Option<Vec<u8>> {
+/// The installer `pin` names, the member `member` of the archive `shelf`, checked against it; `None`, a loud skip,
+/// without the root or the archive.
+fn installer_or_skip(test: &str, pin: &FilePin, shelf: &str, member: &str) -> Option<Vec<u8>> {
     let root = root_or_skip(test, Root::Firmwares, shelf)?;
     let bytes = ngfxe_testkit::files::zip_member(&root.path(shelf), member)
         .unwrap_or_else(|e| panic!("{test}: {shelf}!{member}: {e}"));
-    let (_, b) = ngfxe_catalogue::CATALOGUE.build(build).expect("the build");
-    let pins = b.pins.expect("its pins");
     assert_eq!(
         (bytes.len() as u64, sha256_hex(&bytes).to_string()),
-        (pins.package.digest.size, pins.package.digest.sha256.to_owned()),
+        (pin.digest.size, pin.digest.sha256.to_owned()),
         "{test}: the installer is the one the pins name"
     );
     Some(bytes)
@@ -326,7 +330,7 @@ fn installer_or_skip(test: &str, build: &str, shelf: &str, member: &str) -> Opti
 #[ignore = "a firmware trial: the 7610's first build from NGFXE_FIRMWARES"]
 fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boot() {
     let test = "wd2_factory::the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boot";
-    let Some(installer) = installer_or_skip(test, BUILD, SHELF, MEMBER) else {
+    let Some(installer) = installer_or_skip(test, &pins_of(BUILD).package, SHELF, MEMBER) else {
         return;
     };
     let dies = match ngfxe_testkit::corpus::cache_root() {
@@ -484,7 +488,12 @@ fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boo
 #[ignore = "a firmware trial: the 6600's build from NGFXE_FIRMWARES"]
 fn the_6600s_build_is_laid_and_booted_into_the_die_it_pins() {
     let test = "wd2_factory::the_6600s_build_is_laid_and_booted_into_the_die_it_pins";
-    let Some(installer) = installer_or_skip(test, BUILD_6600, SHELF_6600, MEMBER_6600) else {
+    let pins = pins_of(BUILD_6600);
+    let second = pins.variant_package.as_ref().expect("its variant's own package");
+    let Some(installer) = installer_or_skip(test, &pins.package, SHELF_6600, MEMBER_6600) else {
+        return;
+    };
+    let Some(variant) = installer_or_skip(test, second, SHELF_6600, VARIANT_MEMBER_6600) else {
         return;
     };
     let dies = match ngfxe_testkit::corpus::cache_root() {
@@ -498,7 +507,11 @@ fn the_6600s_build_is_laid_and_booted_into_the_die_it_pins() {
     let r = ngfxe_emu_factory::recipe(BUILD_6600, &NoLibrary).expect("its recipe, by name");
     assert_eq!((r.procedure, r.ucp.as_str()), (dct4_wd2::PROCEDURE, ""));
     let host = CacheHost {
-        firmwares: [(r.installer.clone(), installer)].into(),
+        firmwares: [
+            (r.installer.clone(), installer),
+            (r.variant_installer.clone().expect("the second installer"), variant),
+        ]
+        .into(),
         dies,
     };
     // the lay alone, held to both digests: the variant's extension ROM in the second die, the core's over the first two
@@ -512,7 +525,7 @@ fn the_6600s_build_is_laid_and_booted_into_the_die_it_pins() {
         .collect();
     assert_eq!(
         digests,
-        [(0x5170_0000, 0x5184_9FFF, true), (0x5000_9000, 0x515F_EFFF, true)],
+        [(0x5170_0000, 0x5183_8FFF, true), (0x5000_9000, 0x515F_EFFF, true)],
         "{test}"
     );
     assert_eq!(sha256_hex(&laid).to_string(), LAID_6600, "{test}: the lay recorded");
@@ -526,7 +539,7 @@ fn the_6600s_build_is_laid_and_booted_into_the_die_it_pins() {
     ));
     let s = &ready.stamp;
     let (_, b) = ngfxe_catalogue::CATALOGUE.build(BUILD_6600).expect("the build");
-    let key = b.pins.and_then(|p| p.mcu).expect("its key");
+    let key = pins.mcu.expect("its key");
     assert_eq!(
         (s.mcu.image.size, s.mcu.image.sha256.as_str()),
         (key.size, key.sha256),
@@ -653,7 +666,7 @@ fn next_boot(test: &str, die: Vec<u8>) {
 #[ignore = "a firmware trial: the 7610's first build from NGFXE_FIRMWARES"]
 fn the_7610s_first_installer_offers_euro_a_as_the_reference_variant() {
     let test = "wd2_factory::the_7610s_first_installer_offers_euro_a_as_the_reference_variant";
-    let Some(installer) = installer_or_skip(test, BUILD, SHELF, MEMBER) else {
+    let Some(installer) = installer_or_skip(test, &pins_of(BUILD).package, SHELF, MEMBER) else {
         return;
     };
     let offered = ngfxe_emu_factory::personal::variants("package.exe", &installer);

@@ -7,7 +7,7 @@
 //! The ROM occupies three chip selects. The extension and the 6 MiB C: drive share the fourth (CS1).
 //! The camera uses the TCM8100MD model on CCP. The Bluetooth module is on the CBUS. The amplifier N330
 //! is not wired yet. The infrared transceiver is recorded only. The serial service pads have no user socket.
-//! The 5.53.0 global core and its A3 variant are the reference pair for tests.
+//! The 5.53.0 global core and its Euro-A variant are the reference pair for tests.
 
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::tiku::PinUse;
@@ -24,7 +24,7 @@ mod content;
 mod keypad;
 mod power;
 
-pub use build::{A3, V5_53_0};
+pub use build::{EURO_A, V5_53_0};
 
 const ROHS: &str = "doc:nhl10/SB/RoHS_compliant_components_for_NHL-10_version_2 p. 2 (NH4_055 from HWID 8405)";
 const AMD: &str = "doc:nhl10/SB/HWID_version_8414 p. 1 (D314–D317, AMD 4347287 replaces ST 4347161)";
@@ -276,8 +276,8 @@ pub static PRODUCT: Product = Product {
         ev: Ev::c("census:dct4 (NHL-10 core images), one Lead3 running the DSP program at flash 0xA000"),
     }],
     builds: &[&V5_53_0],
-    variants: &[&A3],
-    reference_variant: Some(&A3),
+    variants: &[&EURO_A],
+    reference_variant: Some(&EURO_A),
     default_skin: Some("nhl-10/champagne"),
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs],

@@ -30,9 +30,18 @@ const KEY_4_0421_4: &str = "77f655a15db6f4f3c3c36e56ac370f25a35790d56c1e2e02c77a
 fn the_short_version_and_the_global_core_resolve_to_the_four_die_board() {
     let b = &nhl10::NHL10_8414;
     assert_eq!(WITH_WD2.modelled(b), Ok(()));
-    let pins = nhl10::V5_53_0.pins.expect("the EUR package");
+    let pins = nhl10::V5_53_0.pins.expect("the EUR packages");
     assert_eq!(pins.member(ImageRole::Mcu), Some("NHL105530.C1"));
-    assert_eq!(pins.member(ImageRole::Ppm), Some("NHL105530.A3"));
+    assert_eq!(pins.member(ImageRole::Ppm), Some("NHL105530.02"));
+    // the core's package has no variant for Europe: the variant's own is pinned beside it
+    let packages: Vec<&str> = pins.packages().map(|f| f.name).collect();
+    assert_eq!(
+        packages,
+        [
+            "NHL-10_dp_EUR_v_5_0_MCUSW5_53_0.exe",
+            "NHL-10_dp_EUR_v_5_06_MCUSW5_53_0.exe"
+        ]
+    );
     assert!(matches!(
         nhl10::V5_53_0.status,
         BuildStatus::Bringup { die: Some(_), .. }

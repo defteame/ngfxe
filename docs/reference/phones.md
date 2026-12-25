@@ -579,7 +579,8 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 The 6600 is still being brought up. The apps offer it marked *Early* only where set for it
 ([the 6600's limits](known-limitations.md#the-nokia-6600)).
 
-- Build tested: 5.53.0, on the board HWID 8414.
+- Build tested: 5.53.0, on the board HWID 8414, with its Euro-A languages: English, French and German. Its image is
+  built from two installers: one has the phone's software, the other these languages.
 - The DSP: its own code in full (LLE), the only mode.
 - Symbian OS 7.0s with S60. At its first start it asks for the time and the date.
 - The screen: colour, 176 × 208 dots.

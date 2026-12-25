@@ -26,14 +26,20 @@
               "name": "NHL-10_dp_EUR_v_5_0_MCUSW5_53_0.exe",
               "what": "installer",
               "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            },
+            {
+              "role": "variant_installer",
+              "name": "NHL-10_dp_EUR_v_5_06_MCUSW5_53_0.exe",
+              "what": "second installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
             }
           ],
           "no_content": true,
-          "die": "2f50205011e793b23cfdf300108684cbb5394cc0bf0e3a6b81da36dc1117fd61",
+          "die": "56e666547a82334d7caefec0cfcad8e6740baf547b074f34ed02365dbebae0bc",
           "dies": [
             {
               "id": "nhl10-v5.53.0",
-              "sha256": "2f50205011e793b23cfdf300108684cbb5394cc0bf0e3a6b81da36dc1117fd61",
+              "sha256": "56e666547a82334d7caefec0cfcad8e6740baf547b074f34ed02365dbebae0bc",
               "product_file": false,
               "runs_fully_with": null
             }

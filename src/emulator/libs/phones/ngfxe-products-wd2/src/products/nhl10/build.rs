@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The global V 5.53.0 core and its A3 test variant. Other cores from the same release have their own keys.
+//! The global V 5.53.0 core and its Euro-A variant, from the two packages that hold them: the core's own package has
+//! variants for Asia and the Pacific only, and the later one with Europe's has no core. Other cores from the same
+//! release have their own keys.
 
 use ngfxe_desc::{
     Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, CodeId, Digest, DspPlace, DspProgram, Ev, Fact, FilePin,
@@ -10,11 +12,10 @@ use ngfxe_desc::{
 use ngfxe_parts::rx_tuning;
 
 const CORE: &str = "NHL105530.C1";
-const VARIANT: &str = "NHL105530.A3";
+const VARIANT: &str = "NHL105530.02";
 const BUILD: &str = "the product catalog, its folder dct4/6600-nhl10, builds.yaml (5.53.0 global core NHL105530.C1, \
                      key 43c7abce…, 30-12-04)";
-const INI: &str =
-    "survey:wd2-6600: the EUR 5.0 Data Package for V 5.53.0, NHL-10/0514186.ini (ImageFile and PpmId) [C:fw]";
+const INI: &str = "survey:wd2-6600: the EUR 5.06 Data Package for V 5.53.0, NHL-10/0508522.ini (ImageFile, PpmId, Description) [C:fw]";
 
 pub(super) static PACKAGE: PackageRule = PackageRule {
     form: PackageForm::DataPackage,
@@ -32,15 +33,15 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
     ev: Ev::c(INI),
 };
 
-/// India, A3. Use the lowest of its three product codes in the EUR 5.0 package.
-pub static A3: Variant = Variant {
+/// Euro-A: English, French and German. Use the lowest of its three product codes in the EUR 5.06 package.
+pub static EURO_A: Variant = Variant {
     code: Fact::s(
-        "0514186",
-        "survey:wd2-6600: EUR 5.0 INI files 0514186, 0514187 and 0516497 name the same variant [C:fw]",
+        "0508522",
+        "survey:wd2-6600: EUR 5.06 INI files 0508522, 0508523 and 0520734 name the same variant [C:fw]",
     ),
-    group: Fact::c("India", INI),
+    group: Fact::c("Euro-A", INI),
     operator: None,
-    packs: &[(ImageRole::Ppm, Fact::c("A3", INI))],
+    packs: &[(ImageRole::Ppm, Fact::c("02", INI))],
     version: None,
     ev: Ev::c(INI),
 };
@@ -53,7 +54,13 @@ static PINS: BuildPins = BuildPins {
             sha256: "9fc22709f74846b92a110d3c4d7b500db4995dc503524005f25c0237c110b5d6",
         },
     },
-    variant_package: None,
+    variant_package: Some(FilePin {
+        name: "NHL-10_dp_EUR_v_5_06_MCUSW5_53_0.exe",
+        digest: Digest {
+            size: 46_717_186,
+            sha256: "cf4e4d7c44b10127f5ee7a5e87a9b643fb8f4e6ddc8723542bd7b036d8a60f91",
+        },
+    }),
     container: None,
     members: &[(ImageRole::Mcu, CORE), (ImageRole::Ppm, VARIANT)],
     product_file: None,
@@ -66,8 +73,8 @@ static PINS: BuildPins = BuildPins {
     ev: Ev::c(BUILD),
 };
 
-/// The global release dated 30 December 2004. `Bringup`: the die `dct4-wd2` r5 makes from its pins is pinned
-/// (`tests/tests/wd2_factory.rs`) \[C:run: behaviour 41\]. No screen goldens are recorded yet.
+/// The global release dated 30 December 2004. `Bringup`: the die `dct4-wd2` r6 makes from its pins is pinned
+/// (`tests/tests/wd2_factory.rs`) \[C:run: behaviour 43\]. No screen goldens are recorded yet.
 pub static V5_53_0: Build = Build {
     id: "nhl10-v5.53.0",
     kind: BuildKind::Retail,
@@ -81,7 +88,7 @@ pub static V5_53_0: Build = Build {
             patch: 0,
         },
     }]),
-    variants: &[&A3],
+    variants: &[&EURO_A],
     content: Some(&super::content::NHL10_5_53_0),
     pins: Some(&PINS),
     landmarks: None,
@@ -113,7 +120,7 @@ pub static V5_53_0: Build = Build {
     }],
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("2f50205011e793b23cfdf300108684cbb5394cc0bf0e3a6b81da36dc1117fd61"),
+        die: Some("56e666547a82334d7caefec0cfcad8e6740baf547b074f34ed02365dbebae0bc"),
         bare_die: None,
     },
     ev: Ev::c(BUILD),

@@ -118,7 +118,8 @@ What is missing, beside what the 7610 lacks:
 
 - Most of it runs slower than real time.
 - Its Bluetooth module answers the phone but finds no other device.
-- Only its global software for one region (India) is tried.
+- Only its global software with its European variant (English, French and German) is tried. Its image is built from two
+  installers, one with the software and one with the variant.
 
 Its image is made as the 7610's is, from the package's own first start. The apps offer it marked *Early* in the same
 places as the 7610. Its ready-made image is listed on dev alone.

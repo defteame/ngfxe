@@ -9,7 +9,7 @@ default bundle turns on.
 
 Two products share the v3.2E die and have `FamilyStatus::Bringup`.
 
-- The Nokia 6600 (NHL-10, `src/products/nhl10/`) uses HWID 8414 and build 5.53.0 with the A3 test variant.
+- The Nokia 6600 (NHL-10, `src/products/nhl10/`) uses HWID 8414 and build 5.53.0 with its Euro-A variant.
 - The Nokia 7610 (RH-51, `src/products/rh51/`) uses the first board and launch build 4.0421.4.
 
 Each folder records the board's machine digest, keys, connectors and pairing. `CAPABILITIES` declares what

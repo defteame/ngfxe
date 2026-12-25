@@ -147,8 +147,9 @@ The table lists them in the order a bring-up needs them, with what must work fir
 The products crate registers two boards with the UPP_WD2 v3.2E die. The 6600 uses four 8 MiB flash dies and
 runs its MCU at 104 MHz. The 7610 uses two 16 MiB dies and one 8 MiB die, with a 123.5 MHz MCU. Each board's
 system timers count at a quarter of the MCU rate \[D: both kernels' tick periods at their programmed rates\].
-The 6600's global core and A3 variant are the test pair. Its first start asks for the time and the date; then it
-registers on the built-in network, shows its idle screen and sleeps between the network's pages.
+The 6600's global core and its Euro-A variant, each from a package of its own, are the test pair. Its first start asks
+for the time and the date; then it registers on the built-in network, shows its idle screen and sleeps between the
+network's pages.
 
 The 6600's Bluetooth module is not on the accessory interface's port as the 7610's is, but on the CBUS, with an
 interrupt on GenIO 22: `ngfxe-part-wireless::lrb5`, a controller with nobody around. Without an answer from the module
