@@ -4,7 +4,7 @@
 // headers). The tests drive the page as a person does (clicks, pickers, keys, drops) and read what it shows (the DOM,
 // `window.__ngfxe.state()`, the composited screen). Each prints one JSON line; exit 0 when every test passed.
 //
-//   node test/e2e.mjs --url URL [--browser chrome|firefox] [--die FILE] [--folder DIR] [--steps N] [--request JSON] TEST...
+//   node test/e2e.mjs --url URL [--browser chrome|firefox|webkit] [--die FILE] [--folder DIR] [--steps N] [--request JSON] TEST...
 //
 // - URL is the app's page (`…/app/` of `cargo xtask web`'s build under `npm run preview`; `?core=mock` for the mock
 //   tests, `?store=idb` for the IndexedDB fallback).
@@ -14,6 +14,8 @@
 //   (tools/browser/bidi.mjs: `NGFXE_FIREFOX`, else the puppeteer cache's, else an installed one). A test that needs the
 //   DevTools' own (a drag, a permission, a device viewport, Chrome's switches) fails saying so; the tiers' Firefox
 //   smoke is `load` and `boot`.
+// - `--browser webkit` runs them in Playwright's WebKit (tools/browser/webkit.mjs, `NGFXE_PLAYWRIGHT`), Safari's engine,
+//   a finger's events made in the page. `rock` runs there, by hand.
 // - The DSP: each test's page asks for HLE (`?dsp=hle`), the mode its checks were written on, unless the test names
 //   another (`lle`: `?dsp=lle`; `own-dsp`: none, as on a first visit).
 //
@@ -178,6 +180,7 @@ import { basename, dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 import { firefoxDownloads, launchFirefox, openFirefoxPage } from "../../../../../tools/browser/bidi.mjs";
+import { openWebkit } from "../../../../../tools/browser/webkit.mjs";
 import { chromeDownloads, launch, openPage, sleep, takeCloses, until } from "../../../../../tools/browser/cdp.mjs";
 import { pngPixels } from "../../../../../tools/browser/png.mjs";
 import { fbusFrame, freePort, tcpClient } from "./links.mjs";
@@ -338,9 +341,9 @@ const noProbe = args.includes("--no-probe") || process.env.NGFXE_E2E_NO_PROBE ==
 const tests = args.filter(
   (a, i) => !a.startsWith("--") && !(i > 0 && args[i - 1].startsWith("--") && !FLAGS.has(args[i - 1])),
 );
-if (!url || tests.length === 0 || !["chrome", "firefox"].includes(browser)) {
+if (!url || tests.length === 0 || !["chrome", "firefox", "webkit"].includes(browser)) {
   console.error(
-    "usage: node test/e2e.mjs --url URL [--browser chrome|firefox] [--die FILE] [--folder DIR] [--steps N] [--request JSON] TEST...",
+    "usage: node test/e2e.mjs --url URL [--browser chrome|firefox|webkit] [--die FILE] [--folder DIR] [--steps N] [--request JSON] TEST...",
   );
   process.exit(2);
 }
@@ -372,6 +375,12 @@ async function firefoxPage(extra, viewport, at, log) {
     });
   }
   return { b, p: await openFirefoxPage(b.bidi, at, log) };
+}
+
+/** A fresh WebKit and the app in it (`--browser webkit`: webkit.mjs's page answers as cdp.mjs's does). */
+async function webkitPage(extra, viewport, at, log, preload) {
+  if (extra.length > 0) throw new Error(`${extra.join(", ")}: not in WebKit's driver`);
+  return openWebkit(at, { viewport, preload, log });
 }
 
 /** A fresh Chrome and the app in it. `preload` runs in the page before the app's own scripts (a test's tap);
@@ -424,7 +433,8 @@ async function page({
   };
   if ((preload !== null || bypassCsp) && browser === "firefox")
     throw new Error("a page's preloaded script or its policy set aside: not in Firefox's driver");
-  const { b, p } = await (browser === "firefox" ? firefoxPage : chromePage)(
+  if (bypassCsp && browser === "webkit") throw new Error("a page's policy set aside: not in WebKit's driver");
+  const { b, p } = await { chrome: chromePage, firefox: firefoxPage, webkit: webkitPage }[browser](
     extra,
     viewport,
     at,

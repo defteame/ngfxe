@@ -221,7 +221,7 @@ Nokia 8310 support was contributed by djr-747 ([pull request #110](https://githu
 | [3GPP](https://www.3gpp.org)'s speech codec test sequences | GSM 46.010 and 46.054, AMR 26.074, kept outside git: the phones' own DSP decoders held to them bit for bit |
 | [FFmpeg](https://ffmpeg.org), with [libgsm](https://www.quut.com/gsm/) and [OpenCORE AMR](https://sourceforge.net/projects/opencore-amr/) | the sounds tool's decoder, and the coders of the built-in sounds' call frames, run as a separate program |
 | [Unicorn](https://www.unicorn-engine.org) | Unicorn 2's TI925T, run as a separate program (an isolated Python with its `unicorn` package, named by `NGFXE_ARM_REF`): the TIKU boot trials' lockstep ARM reference |
-| [Playwright](https://playwright.dev) | the WebKit browser the translator's web lab, the bench and the app's isolation test (`src/emulator/apps/ngfxe-app-ui/test/isolation.mjs`) drive, installed outside the repository (`NGFXE_PLAYWRIGHT`) |
+| [Playwright](https://playwright.dev) | the WebKit browser the translator's web lab, the bench, the app's isolation test (`src/emulator/apps/ngfxe-app-ui/test/isolation.mjs`) and its browser scenes (`tools/browser/webkit.mjs`) drive, installed outside the repository (`NGFXE_PLAYWRIGHT`) |
 | [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz), with [libFuzzer](https://llvm.org/docs/LibFuzzer.html) | the fuzz targets (`cargo xtask fuzz`, the `long` tier) |
 | [cargo-mutants](https://github.com/sourcefrog/cargo-mutants) | mutation runs over the C55x core, by hand |
 | [ShellCheck](https://www.shellcheck.net) | the shell scripts' and the workflows' lint (`cargo xtask deploy check`), a separate program |
