@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 use serde::Serialize;
 
 use super::{ObexStream, Value, packet};
+use crate::io::Arrival;
 
 /// The largest packet the inbox takes.
 const MAX: u16 = 0x2000;
@@ -29,6 +30,16 @@ pub struct Received {
     /// Its bytes.
     #[serde(skip)]
     pub body: Vec<u8>,
+}
+
+impl From<Received> for Arrival {
+    fn from(o: Received) -> Arrival {
+        Arrival::Arrived {
+            name: o.name,
+            mime: o.kind,
+            bytes: o.body,
+        }
+    }
 }
 
 /// What a request of the phone's was.

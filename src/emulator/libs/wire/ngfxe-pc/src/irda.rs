@@ -32,7 +32,7 @@ use ngfxe_digest::mix::SplitMix64;
 pub use lmp::Event;
 pub use session::{
     Discovery, FolderPutResult, ObexConnection, ReceiveResult, Received, SendResult, Sent, connect_obex, discover,
-    folder_put, receive, send,
+    folder_put, listen, receive, send,
 };
 
 pub use crate::error::Error;
@@ -70,6 +70,8 @@ pub struct Peer {
     io: Io,
     un: sir::SirUnwrap,
     frames: VecDeque<Vec<u8>>,
+    /// When the last frame was heard.
+    heard: Duration,
     xbofs: usize,
     raw: bool,
     log: Option<Log>,
@@ -131,6 +133,7 @@ impl Peer {
             io,
             un: sir::SirUnwrap::new(),
             frames: VecDeque::new(),
+            heard: Duration::ZERO,
             xbofs: sir::XBOFS,
             raw: opts.raw,
             log: opts.log,
@@ -221,20 +224,24 @@ impl Peer {
     }
 
     /// The next frame heard, or `None` when the air stayed quiet for `timeout`; a frame under way (a BOF heard, no EOF
-    /// yet) gets two more seconds. The air is read in slices of at most 50 ms.
+    /// yet) gets two more seconds. The air is read in slices of at most 50 ms; with [`Duration::MAX`] it waits for a
+    /// frame however long that takes.
     ///
     /// # Errors
     ///
     /// [`Error::Closed`] when the far end closed the air.
     pub async fn air_recv(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>, Error> {
-        let mut deadline = self.io.now() + timeout;
+        let mut deadline = self.io.now().saturating_add(timeout);
         while self.frames.is_empty() {
             let now = self.io.now();
             if now >= deadline {
                 return Ok(None);
             }
-            let slice = (deadline - now).min(Duration::from_millis(50));
-            match self.io.readable(now + slice).await {
+            let slice = match deadline {
+                Duration::MAX => deadline,
+                t => t.min(now + Duration::from_millis(50)),
+            };
+            match self.io.readable(slice).await {
                 Wake::Time => {}
                 Wake::Closed => return Err(Error::Closed),
                 Wake::Bytes => {
@@ -254,6 +261,51 @@ impl Peer {
             return Ok(None);
         };
         self.log_frame("<<", f[0], f[1], &f[2..]);
+        self.heard = self.io.now();
         Ok(Some(f))
+    }
+}
+
+/// For the stack's own tests: two stations in front of each other, on a clock that goes from one deadline to the next.
+#[cfg(test)]
+pub(crate) mod air {
+    use super::*;
+    use crate::io::Task;
+
+    /// A station of the test's, and its port.
+    pub(crate) fn station(seed: u64) -> (Io, Peer) {
+        let io = Io::new(Duration::ZERO);
+        let opts = Options {
+            seed,
+            log: None,
+            raw: false,
+        };
+        (io.clone(), Peer::new(io, opts))
+    }
+
+    /// Runs both ends until the first is done: its result. The second may end before it.
+    pub(crate) fn run<T, U>(a: &Io, mut one: Task<T>, b: &Io, mut other: Task<U>) -> T {
+        let (mut now, mut over) = (Duration::ZERO, false);
+        loop {
+            assert!(now < Duration::from_secs(300), "it never ends");
+            a.tick(now);
+            b.tick(now);
+            if let Some(got) = one.poll(a) {
+                return got;
+            }
+            over = over || other.poll(b).is_some();
+            let (from_a, from_b) = (a.output(), b.output());
+            if from_a.is_empty() && from_b.is_empty() {
+                let next = [a.deadline(), b.deadline()].into_iter().flatten().min();
+                now = next.unwrap_or(now).max(now + Duration::from_millis(1));
+                continue;
+            }
+            if !from_a.is_empty() {
+                b.input(now, &from_a);
+            }
+            if !from_b.is_empty() {
+                a.input(now, &from_b);
+            }
+        }
     }
 }

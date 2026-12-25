@@ -478,6 +478,10 @@ The queue sends one item at a time over each link. What goes by infrared, and wa
 not hold up what goes over the cable. The phones take content on both at once. An item for a phone that is still
 starting asks it again every few seconds and lets the cable go between, so a PC tool can have it.
 
+The phone may also send the PC a file by itself. Over Bluetooth the PC is always there for it, over infrared while it
+listens (`Pc::listen`). A job then begins at once while the phone does nothing with the PC, and otherwise after it. The
+file comes with the engine's updates (`Update::Arrival`), and nothing writes it anywhere until a person saves it.
+
 A Symbian app's installation file (`.sis`) is a kind of its own. It is called by the name the file gives, and nothing
 else of it is read: the phone's own installer says whether the file is for it, and asks before it installs. A phone that
 takes no such file says so before anything is sent.

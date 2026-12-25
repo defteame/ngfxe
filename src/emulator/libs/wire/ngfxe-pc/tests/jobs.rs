@@ -12,6 +12,8 @@
 //! - However an FBUS job ends, a phone that never forgives a wrong sequence number takes the next tool's 0.
 //! - A cable left a serial port is brought back, by a session that hears nothing and on request.
 
+#[path = "support/air.rs"]
+mod air;
 #[path = "support/phone.rs"]
 mod phone;
 #[path = "support/updates.rs"]
@@ -19,13 +21,13 @@ mod updates;
 
 use std::time::Duration;
 
+use air::{Air, kept};
 use ngfxe_pc::fbus::frame::TYPE_ACK;
 use ngfxe_pc::fbus::link::closing_frame;
 use ngfxe_pc::fbus::seq::{Script, Step};
 use ngfxe_pc::fbus::{Dialect, Memory};
-use ngfxe_pc::io::{Io, Task};
-use ngfxe_pc::irda::session::receive;
-use ngfxe_pc::irda::{Options, Peer};
+use ngfxe_pc::io::Task;
+use ngfxe_pc::irda::{ReceiveResult, receive};
 use ngfxe_pc::job::JobError;
 use ngfxe_pc::{Job, Outcome, Pc, Transport, Update};
 use phone::{Got, MS, Phone, Script_, run_fbus};
@@ -349,62 +351,13 @@ fn a_phone_is_made_ready_for_any_tool_on_request() {
     assert!(matches!(finished(&ups, id), Err(JobError::Fbus(_))), "{ups:?}");
 }
 
-/// One simulated air between the PC's engine and a station running `receive` (the phone's stand-in): bytes cross at
-/// once, and the clock steps to the earlier deadline. Returns the PC's updates and what the station received.
-fn run_air(
-    pc: &mut Pc,
-    limit: Duration,
-) -> (
-    Vec<Update>,
-    Option<Result<ngfxe_pc::irda::ReceiveResult, ngfxe_pc::irda::Error>>,
-) {
-    let io = Io::new(Duration::ZERO);
-    let mut station = Peer::new(
-        io.clone(),
-        Options {
-            seed: 99,
-            log: None,
-            raw: false,
-        },
-    );
-    let mut task = Task::new(async move {
-        let mut keep = |name: &str, _: &[u8]| -> Result<String, String> { Ok(format!("kept/{name}")) };
-        receive(&mut station, Duration::from_secs(120), &mut keep).await
-    });
-    let mut got = None;
-    let mut now = Duration::ZERO;
-    let mut ups = Vec::new();
-    loop {
-        io.tick(now);
-        if got.is_none() {
-            got = task.poll(&io);
-        }
-        let to_phone = pc.output(now);
-        let to_pc = io.output();
-        if !to_phone.is_empty() {
-            io.input(now, &to_phone);
-            if got.is_none() {
-                got = task.poll(&io);
-            }
-        }
-        if !to_pc.is_empty() {
-            pc.input(now, &to_pc);
-        }
-        pc.drain(&mut ups);
-        if (!pc.busy() && !io.has_output()) || now > limit {
-            return (ups, got);
-        }
-        if io.has_output() || pc.has_output() {
-            continue; // the same instant: more bytes to cross
-        }
-        let next = [pc.deadline(), if got.is_none() { io.deadline() } else { None }]
-            .into_iter()
-            .flatten()
-            .min()
-            .unwrap_or(now + Duration::from_millis(50));
-        now = next.max(now);
-        pc.tick(now);
-    }
+/// The PC's jobs before a phone that runs `receive`: the PC's updates and what the phone received.
+fn run_air(pc: &mut Pc, limit: Duration) -> (Vec<Update>, Option<Result<ReceiveResult, ngfxe_pc::irda::Error>>) {
+    let mut air = Air::before(pc);
+    let (io, mut station) = air.phone();
+    let phone = Task::new(async move { receive(&mut station, Duration::from_secs(120), &mut kept).await });
+    let got = air.run(&io, phone, limit, |pc, _, _| !pc.busy());
+    (air.ups, got)
 }
 
 #[test]
@@ -466,8 +419,6 @@ fn a_push_over_the_air_arrives_whole_with_its_progress() {
 
 #[test]
 fn discovery_and_an_obex_session_find_the_receiver() {
-    // a new receiver for each: after a discovery with no connection, a receiver waits for an SNRM (as a phone does)
-    // and answers no second discovery
     let mut pc = Pc::new(Transport::Irda, Duration::ZERO, 5);
     let d = pc
         .push(Job::Discover {

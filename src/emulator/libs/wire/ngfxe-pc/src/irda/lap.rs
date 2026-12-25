@@ -163,6 +163,33 @@ impl Peer {
         v
     }
 
+    /// The slot of the search `f` belongs to, `0xFF` for its last frame, which says who searches; `None` when it is
+    /// another frame.
+    fn searched(&mut self, f: &[u8]) -> Option<u8> {
+        let i = &f[2..];
+        if f[1] & !P != XID_CMD || i.len() < 11 || i[0] != 0x01 {
+            return None;
+        }
+        if i[10] == 0xFF {
+            self.peer_info = i.get(12..).unwrap_or(&[]).to_vec();
+        }
+        Some(i[10])
+    }
+
+    /// Answers the search's frame `f` in its slot.
+    fn answer_slot(&mut self, f: &[u8]) {
+        let i = &f[2..];
+        self.daddr = le_u32(i, 1).unwrap_or(0);
+        let mut rsp = vec![0x01];
+        rsp.extend_from_slice(&self.saddr.to_le_bytes());
+        rsp.extend_from_slice(&self.daddr.to_le_bytes());
+        rsp.extend_from_slice(&[i[9], i[10], 0x00]);
+        rsp.extend(Self::discovery_info());
+        self.air_send(0xFE, XID_RSP | P, &rsp);
+        let line = format!("discovered by {:#010x}", self.daddr);
+        self.log_info(&line);
+    }
+
     /// As the listening PC: answers the phone's discovery in the slot it heard, once; false when nothing came in
     /// `timeout`.
     ///
@@ -170,29 +197,36 @@ impl Peer {
     ///
     /// [`Error::Closed`].
     pub async fn answer_discovery(&mut self, timeout: Duration) -> Result<bool, Error> {
-        let deadline = self.now() + timeout;
-        while self.now() < deadline {
-            let left = deadline.saturating_sub(self.now());
-            let Some(f) = self.air_recv(left).await? else {
-                return Ok(false);
-            };
-            let (c, i) = (f[1], &f[2..]);
-            if c & !P == XID_CMD && i.len() >= 11 && i[0] == 0x01 {
-                let src = le_u32(i, 1).unwrap_or(0);
-                let slot = i[10];
-                if slot == 0xFF {
-                    // the end of the slots
-                    self.peer_info = i.get(12..).unwrap_or(&[]).to_vec();
-                    continue;
-                }
-                self.daddr = src;
-                let mut rsp = vec![0x01];
-                rsp.extend_from_slice(&self.saddr.to_le_bytes());
-                rsp.extend_from_slice(&src.to_le_bytes());
-                rsp.extend_from_slice(&[i[9], slot, 0x00]);
-                rsp.extend(Self::discovery_info());
-                self.air_send(0xFE, XID_RSP | P, &rsp);
+        let deadline = self.now().saturating_add(timeout);
+        while let Some(f) = self.air_recv(deadline.saturating_sub(self.now())).await? {
+            if self.searched(&f).is_some_and(|slot| slot != 0xFF) {
+                self.answer_slot(&f);
                 return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// As the listening PC: answers each search, once a round, until the phone asks for a connection, and takes it;
+    /// false when it asked for none in `timeout`. A phone may search again and again before it connects, or never do.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Closed`].
+    pub async fn answer(&mut self, timeout: Duration) -> Result<bool, Error> {
+        let deadline = self.now().saturating_add(timeout);
+        // the slot answered in this round; the next round starts below it, though its last frame was missed
+        let mut answered: Option<u8> = None;
+        while let Some(f) = self.air_recv(deadline.saturating_sub(self.now())).await? {
+            match self.searched(&f) {
+                Some(0xFF) => answered = None,
+                Some(slot) if answered.is_none_or(|k| slot <= k) => {
+                    self.answer_slot(&f);
+                    answered = Some(slot);
+                }
+                Some(_) => {}
+                None if self.accept(&f) => return Ok(true),
+                None => {}
             }
         }
         Ok(false)
@@ -241,6 +275,16 @@ impl Peer {
 
     // --- the connection ----------------------------------------------------------------------------------------------
 
+    /// A new connection starts with nothing of the last one's: the frames' numbers, what waited, the LSAPs.
+    fn begin(&mut self, primary: bool) {
+        (self.vs, self.vr, self.unacked, self.awaiting) = (0, 0, None, false);
+        self.txq.clear();
+        self.rxq.clear();
+        self.conns.clear();
+        self.events.clear();
+        (self.connected, self.primary) = (true, primary);
+    }
+
     /// Applies the far end's QoS: its largest data size, and a log line on what both can do.
     fn apply_qos(&mut self, theirs: BTreeMap<u8, Vec<u8>>) {
         let first = |k: u8, d: u8| theirs.get(&k).and_then(|v| v.first().copied()).unwrap_or(d);
@@ -266,36 +310,33 @@ impl Peer {
         self.log_info(&line);
     }
 
+    /// Takes the connection `f` asks this station for, with a UA and our QoS; whether it does ask for one.
+    fn accept(&mut self, f: &[u8]) -> bool {
+        let i = &f[2..];
+        if f[1] & !P != SNRM || i.len() < 9 || le_u32(i, 4) != Some(self.saddr) {
+            return false;
+        }
+        self.daddr = le_u32(i, 0).unwrap_or(0);
+        self.ca = i[8] >> 1;
+        self.apply_qos(qos_decode(&i[9..]));
+        let mut ua = self.saddr.to_le_bytes().to_vec();
+        ua.extend_from_slice(&self.daddr.to_le_bytes());
+        ua.extend(qos_encode(&QOS));
+        self.air_send(self.ca << 1, UA | P, &ua);
+        self.begin(false);
+        true
+    }
+
     /// As the secondary: takes the phone's SNRM and answers UA with our QoS; false when none came in `timeout`.
     ///
     /// # Errors
     ///
     /// [`Error::Closed`].
     pub async fn accept_connection(&mut self, timeout: Duration) -> Result<bool, Error> {
-        let deadline = self.now() + timeout;
-        while self.now() < deadline {
-            let left = deadline.saturating_sub(self.now());
-            let Some(f) = self.air_recv(left).await? else {
-                return Ok(false);
-            };
-            let (c, i) = (f[1], &f[2..]);
-            if c & !P == SNRM && i.len() >= 9 {
-                self.daddr = le_u32(i, 0).unwrap_or(0);
-                self.ca = i[8] >> 1;
-                self.apply_qos(qos_decode(&i[9..]));
-                let mut ua = self.saddr.to_le_bytes().to_vec();
-                ua.extend_from_slice(&self.daddr.to_le_bytes());
-                ua.extend(qos_encode(&QOS));
-                self.air_send(self.ca << 1, UA | P, &ua);
-                self.connected = true;
-                self.primary = false;
+        let deadline = self.now().saturating_add(timeout);
+        while let Some(f) = self.air_recv(deadline.saturating_sub(self.now())).await? {
+            if self.searched(&f).is_none() && self.accept(&f) {
                 return Ok(true);
-            }
-            if c & !P == XID_CMD {
-                if i.len() >= 12 && i[10] == 0xFF {
-                    self.peer_info = i[12..].to_vec(); // the last slot: who is looking
-                }
-                continue;
             }
         }
         Ok(false)
@@ -322,8 +363,7 @@ impl Peer {
             {
                 let theirs = qos_decode(f.get(10..).unwrap_or(&[]));
                 self.apply_qos(theirs);
-                self.connected = true;
-                self.primary = true;
+                self.begin(true);
                 self.sleep(secs(0.2)).await; // the far end changes its speed after the UA
                 return Ok(true);
             }

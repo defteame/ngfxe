@@ -186,11 +186,11 @@ mod tests {
     use alloc::vec;
     use core::cell::RefCell;
 
-    use super::super::Options;
+    use super::super::air::{run, station};
     use super::super::lap::Slots;
     use super::super::lmp::{IAS_GETVALUEBYCLASS, IAS_LSAP, LM_CONNECT_CNF, OUR_CLIENT_LSAP, ias_int, pdu};
     use super::*;
-    use crate::io::{Io, Task};
+    use crate::io::Task;
 
     /// Where the test's phone keeps its serial line.
     const LINE: u8 = 0x07;
@@ -251,46 +251,16 @@ mod tests {
 
     #[test]
     fn a_serial_line_carries_bytes_behind_their_parameters() {
-        let station = |seed| {
-            let io = Io::new(Duration::ZERO);
-            let opts = Options {
-                seed,
-                log: None,
-                raw: false,
-            };
-            (io.clone(), Peer::new(io, opts))
-        };
         let ((a, pc), (b, ph)) = (station(1), station(2));
         let heard = Rc::new(RefCell::new(Vec::new()));
         let bytes: Vec<u8> = (0..3000u32).map(|i| (i * 7 + i / 256) as u8).collect();
-        let mut pc = Task::new(computer(pc, bytes.clone(), 2));
-        let mut ph = Task::new(phone(ph, Rc::clone(&heard)));
-        let (mut now, mut got, mut over) = (Duration::ZERO, None, None);
-        while got.is_none() {
-            assert!(now < secs(120.0), "it never ends");
-            a.tick(now);
-            b.tick(now);
-            got = pc.poll(&a);
-            if over.is_none() {
-                over = ph.poll(&b);
-            }
-            let (to_phone, to_pc) = (a.output(), b.output());
-            if !to_phone.is_empty() {
-                b.input(now, &to_phone);
-            }
-            if !to_pc.is_empty() {
-                a.input(now, &to_pc);
-            }
-            if to_phone.is_empty() && to_pc.is_empty() {
-                let next = [a.deadline(), b.deadline()].into_iter().flatten().min();
-                now = next.unwrap_or(now).max(now + Duration::from_millis(1));
-            }
-        }
-        assert_eq!(
-            got,
-            Some(Ok(b"OK\r\nOK\r\n".to_vec())),
-            "without the phone's parameters"
+        let got = run(
+            &a,
+            Task::new(computer(pc, bytes.clone(), 2)),
+            &b,
+            Task::new(phone(ph, Rc::clone(&heard))),
         );
+        assert_eq!(got, Ok(b"OK\r\nOK\r\n".to_vec()), "without the phone's parameters");
         let heard = heard.borrow();
         assert_eq!(heard[0], serial::opening(), "what line it is comes first");
         // a frame's 2,048 bytes less IrLMP's two, Tiny TP's one and the length of the parameters

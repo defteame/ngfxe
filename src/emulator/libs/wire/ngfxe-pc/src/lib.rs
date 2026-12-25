@@ -40,7 +40,7 @@ pub mod virtual_pc;
 
 pub use error::{Error, Trouble};
 pub use io::Io;
-pub use job::{Ask, FolderPut, Job, JobId, Outcome, Pc, Transport, Update};
+pub use job::{Arrival, Ask, FolderPut, Job, JobId, Outcome, Pc, Transport, Update};
 
 /// `b[i..j]` clamped to `b` (empty past the end): a field an answer may cut short.
 pub(crate) fn sl(b: &[u8], i: usize, j: usize) -> &[u8] {

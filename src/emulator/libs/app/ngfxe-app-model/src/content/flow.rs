@@ -509,8 +509,8 @@ impl Flow {
             | Update::Counted { id, .. }
             | Update::Asks { id, .. }
             | Update::Finished { id, .. } => *id,
-            // the air around the phone is no install's
-            Update::Bluetooth(_) => return,
+            // the air around the phone is no install's, nor what the phone sends by itself
+            Update::Bluetooth(_) | Update::Arrival(_) => return,
         };
         if link != jl || id != jid {
             return;
@@ -584,7 +584,7 @@ impl Flow {
                 }
             }
             // no install counts entries, and none goes by a link whose phone asks its person
-            Update::Counted { .. } | Update::Asks { .. } | Update::Bluetooth(_) => {}
+            Update::Counted { .. } | Update::Asks { .. } | Update::Bluetooth(_) | Update::Arrival(_) => {}
             Update::Finished { result, .. } => {
                 if result.is_ok() {
                     cur.sent_before = cur.sent_before.saturating_add(cur.job_total);

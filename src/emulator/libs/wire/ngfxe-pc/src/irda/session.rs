@@ -28,6 +28,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
+use core::cell::Cell;
 use core::time::Duration;
 
 use serde::Serialize;
@@ -36,7 +37,7 @@ use super::lap::Slots;
 use super::lmp::{IAS_GETVALUEBYCLASS, IAS_LSAP, LM_CONNECT, LM_DISC, OBEX_LSAP, OUR_CLIENT_LSAP, TTP_CONNECT, pdu};
 use super::stream::Framing;
 use super::{Error, Event, Peer, repr, timed_out};
-use crate::io::{Io, secs};
+use crate::io::{Arrival, Io, secs};
 pub use crate::obex::client::Sent;
 use crate::obex::client::{ANSWER, Carrier, Client, Object, Progress, outline};
 pub use crate::obex::server::Received;
@@ -106,8 +107,14 @@ pub struct ObexConnection {
 /// Stores a received object: name and bytes in, the path written (or an error) out.
 pub type Keep<'a> = dyn FnMut(&str, &[u8]) -> Result<String, String> + 'a;
 
+/// How long the phone may say nothing before the connection counts as lost (IrLAP's disconnect threshold).
+const GONE: Duration = Duration::from_secs(12);
+/// How long after its last request to our OBEX server a connected phone still counts as doing something with us.
+const IDLE: Duration = Duration::from_secs(10);
+
 /// Acts as a PC with IrDA on: the phone discovers us, connects and pushes; `keep` gets each object after its final
-/// PUT. `timeout` bounds the whole exchange.
+/// PUT. `timeout` bounds the whole exchange. A phone that connects and opens no OBEX only looked at what we have, as the
+/// 6600 does by itself while its infrared is on \[C:run\]: we listen on.
 ///
 /// # Errors
 ///
@@ -116,68 +123,93 @@ pub type Keep<'a> = dyn FnMut(&str, &[u8]) -> Result<String, String> + 'a;
 pub async fn receive(p: &mut Peer, timeout: Duration, keep: &mut Keep<'_>) -> Result<ReceiveResult, Error> {
     let mut res = ReceiveResult::default();
     let deadline = p.now() + timeout;
+    let mut connected = false;
     p.log_info("listening for the phone's discovery");
-    loop {
-        let left = deadline.saturating_sub(p.now());
-        if p.answer_discovery(left).await? {
-            break;
+    while p.answer(deadline.saturating_sub(p.now())).await? {
+        connected = true;
+        res.phone_nickname = p.phone_nickname();
+        let line = format!("IrLAP connected to {}", repr(&res.phone_nickname));
+        p.log_info(&line);
+        if take(p, deadline, &mut res.received, keep).await? {
+            return Ok(res);
         }
-        if p.now() >= deadline {
-            return Err(timed_out("the phone never looked for a device"));
-        }
+        p.log_info("it only looked at our services; listening on");
     }
-    let line = format!("discovered by {:#010x}", p.daddr);
-    p.log_info(&line);
-    if !p
-        .accept_connection(deadline.saturating_sub(p.now()).max(secs(1.0)))
-        .await?
-    {
-        return Err(timed_out("the phone discovered us but never connected"));
+    if connected {
+        Ok(res)
+    } else if p.daddr != 0 {
+        Err(timed_out("the phone discovered us but never connected"))
+    } else {
+        Err(timed_out("the phone never looked for a device"))
     }
-    res.phone_nickname = p.phone_nickname();
-    let line = format!("IrLAP connected to {}", repr(&res.phone_nickname));
-    p.log_info(&line);
+}
 
-    let mut done = false;
-    let mut inbox = Inbox::new();
-    let received = &mut res.received;
-    let mut step = |p: &mut Peer| -> Result<bool, Error> {
-        p.lmp_take()?;
-        while !p.events.is_empty() {
-            let Event::Data(OBEX_LSAP, d) = p.events.remove(0) else {
-                continue;
-            };
-            for (answer, what) in inbox.feed(&d) {
-                match &what {
-                    Happened::Connected(None) => {
-                        return Err(Error::Protocol(String::from("a short OBEX CONNECT")));
-                    }
-                    Happened::Connected(Some((version, max))) => {
-                        p.log_info(&format!("OBEX CONNECT version {version:#x}, max packet {max}"));
-                    }
-                    _ => {}
-                }
-                p.ttp_send(OBEX_LSAP, &answer)?;
-                match what {
-                    Happened::Object(mut o) => {
-                        o.path = keep(&o.name, &o.body).map_err(Error::Keep)?;
-                        p.log_info(&format!(
-                            "OBEX PUT {}: {} byte(s) -> {}",
-                            repr(&o.name),
-                            o.bytes,
-                            o.path
-                        ));
-                        received.push(o);
-                    }
-                    Happened::Disconnected => done = true,
-                    _ => {}
+/// Answers what the phone asks of our OBEX server; `on` gets each request after its answer. A phone that closes the
+/// channel without a DISCONNECT is as one that sent it.
+fn answer_requests(
+    p: &mut Peer,
+    inbox: &mut Inbox,
+    on: &mut dyn FnMut(&mut Peer, Happened) -> Result<(), Error>,
+) -> Result<(), Error> {
+    p.lmp_take()?;
+    while !p.events.is_empty() {
+        match p.events.remove(0) {
+            Event::Data(OBEX_LSAP, d) => {
+                for (answer, what) in inbox.feed(&d) {
+                    p.ttp_send(OBEX_LSAP, &answer)?;
+                    on(p, what)?;
                 }
             }
+            Event::Disconnected(OBEX_LSAP) => {
+                *inbox = Inbox::new();
+                on(p, Happened::Disconnected)?;
+            }
+            _ => {}
         }
-        Ok(done || !p.connected)
+    }
+    Ok(())
+}
+
+/// Takes what the phone pushes over the connected link `p` until it closes OBEX or the link; whether it opened OBEX.
+async fn take(
+    p: &mut Peer,
+    deadline: Duration,
+    received: &mut Vec<Received>,
+    keep: &mut Keep<'_>,
+) -> Result<bool, Error> {
+    let (mut opened, done) = (false, Cell::new(false));
+    let mut inbox = Inbox::new();
+    let mut on = |p: &mut Peer, what: Happened| -> Result<(), Error> {
+        match what {
+            Happened::Connected(None) => return Err(Error::Protocol(String::from("a short OBEX CONNECT"))),
+            Happened::Connected(Some((version, max))) => {
+                opened = true;
+                p.log_info(&format!("OBEX CONNECT version {version:#x}, max packet {max}"));
+            }
+            Happened::Object(mut o) => {
+                o.path = keep(&o.name, &o.body).map_err(Error::Keep)?;
+                p.log_info(&format!(
+                    "OBEX PUT {}: {} byte(s) -> {}",
+                    repr(&o.name),
+                    o.bytes,
+                    o.path
+                ));
+                received.push(o);
+            }
+            Happened::Disconnected => done.set(true),
+            Happened::Part { .. } | Happened::GivenUp(_) | Happened::Other(_) => {}
+        }
+        Ok(())
     };
     let left = deadline.saturating_sub(p.now()).max(secs(1.0));
-    p.pump(&mut step, left).await?;
+    p.pump(
+        &mut |p: &mut Peer| {
+            answer_requests(p, &mut inbox, &mut on)?;
+            Ok(done.get() || !p.connected)
+        },
+        left,
+    )
+    .await?;
     // let the phone close its side
     match p
         .pump(
@@ -189,10 +221,71 @@ pub async fn receive(p: &mut Peer, timeout: Duration, keep: &mut Keep<'_>) -> Re
         )
         .await
     {
-        Ok(()) | Err(Error::Timeout(_)) => {}
-        Err(e) => return Err(e),
+        Ok(()) | Err(Error::Timeout(_)) => Ok(opened),
+        Err(e) => Err(e),
     }
-    Ok(res)
+}
+
+/// A PC with its infrared on: it is there for the phone for as long as it is polled. It answers the phone's searches,
+/// lets it connect and takes the files it pushes ([`Io::arrive`]), one connection after the other. While the phone does
+/// something with us the port is held ([`Io::hold`]). It ends only with the air.
+pub async fn listen(p: &mut Peer) -> Error {
+    loop {
+        let ended = match p.answer(Duration::MAX).await {
+            Ok(_) => {
+                p.io().hold(true);
+                serve(p).await
+            }
+            Err(e) => Err(e),
+        };
+        p.connected = false;
+        p.io().break_off(match &ended {
+            Err(Error::Timeout(why)) => why,
+            _ => "the phone broke off the connection",
+        });
+        p.io().hold(false);
+        if let Err(e @ Error::Closed) = ended {
+            return e;
+        }
+    }
+}
+
+/// Takes what the phone pushes over the connected link `p` until the phone ends the link or is gone.
+async fn serve(p: &mut Peer) -> Result<(), Error> {
+    let mut inbox = Inbox::new();
+    let mut last = p.now();
+    while p.connected {
+        let mut on = |p: &mut Peer, what: Happened| -> Result<(), Error> {
+            last = p.now();
+            match what {
+                Happened::Part { name, done, length } => p.io().arrive(Arrival::Coming {
+                    name,
+                    done: done as u64,
+                    total: length.map(u64::from),
+                }),
+                Happened::Object(o) => p.io().arrive(o.into()),
+                Happened::Disconnected | Happened::GivenUp(_) => {
+                    p.io().break_off("the phone stopped sending it");
+                }
+                Happened::Connected(_) | Happened::Other(_) => {}
+            }
+            Ok(())
+        };
+        let mut step = |p: &mut Peer| {
+            answer_requests(p, &mut inbox, &mut on)?;
+            Ok(!p.connected)
+        };
+        match p.pump(&mut step, secs(1.0)).await {
+            Ok(()) | Err(Error::Timeout(_)) => {}
+            Err(e) => return Err(e),
+        }
+        if p.now().saturating_sub(p.heard) >= GONE {
+            return Err(timed_out("the phone is out of reach"));
+        }
+        let busy = p.io().coming() || p.now().saturating_sub(last) < IDLE;
+        p.io().hold(busy);
+    }
+    Ok(())
 }
 
 /// The phone's OBEX server over Tiny TP.
@@ -534,4 +627,42 @@ pub async fn connect_obex(p: &mut Peer, timeout: Duration) -> Result<ObexConnect
         response: s.client.response,
         max_packet: s.client.max,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::air::{run, station};
+    use super::super::lap::Slots;
+    use super::*;
+    use crate::io::Task;
+
+    /// The phone as the 6600 is: with its infrared on it finds the computer by itself, looks at its services and lets go;
+    /// the person's file comes after.
+    async fn phone(mut p: Peer, body: Vec<u8>) -> Result<SendResult, Error> {
+        assert!(p.discover(secs(10.0), Slots::One).await?, "no computer");
+        assert!(p.connect(secs(10.0)).await?, "no connection");
+        assert_eq!(service(&mut p, &["mRouter"]).await?, None);
+        p.disconnect().await?;
+        // the 6600 looks again and again; this time it finds and doesn't connect
+        assert!(p.discover(secs(10.0), Slots::One).await?, "not found again");
+        p.sleep(secs(1.0)).await;
+        send(&mut p, &body, "note.txt", None, secs(30.0), 65_535).await
+    }
+
+    async fn computer(mut p: Peer) -> Result<ReceiveResult, Error> {
+        receive(&mut p, secs(120.0), &mut |name, _| Ok(String::from(name))).await
+    }
+
+    #[test]
+    fn a_phone_that_only_looked_is_heard_again() {
+        let ((a, pc), (b, ph)) = (station(1), station(2));
+        let body: Vec<u8> = (0..5_000u32).map(|i| (i * 7 + i / 256) as u8).collect();
+        let got = run(&a, Task::new(computer(pc)), &b, Task::new(phone(ph, body.clone())));
+        let got = got.expect("the file");
+        assert_eq!(got.received.len(), 1);
+        assert_eq!(
+            (got.received[0].name.as_str(), &got.received[0].body),
+            ("note.txt", &body)
+        );
+    }
 }

@@ -13,6 +13,7 @@
 //! handle shared by the caller and the running operation on one thread; no borrow is held across a wait.
 
 use alloc::boxed::Box;
+use alloc::format;
 use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -23,7 +24,7 @@ use core::pin::Pin;
 use core::task::{Context, Poll, Waker};
 use core::time::Duration;
 
-use crate::error::Error;
+use crate::error::{Error, repr};
 
 /// The port both sides share.
 #[derive(Debug, Default)]
@@ -41,6 +42,12 @@ struct Port {
     counted: Option<(u64, u64)>,
     /// What the phone wants of its person now; `Some(None)`: nothing any more.
     asked: Option<Option<Ask>>,
+    /// What the phone sent by itself.
+    arrivals: Vec<Arrival>,
+    /// The file it is sending.
+    coming: Option<String>,
+    /// The phone is doing something with us that no job asked for.
+    held: bool,
 }
 
 /// What a job waits for that only the person can do, on the phone. The PC does not see the phone's screen: it says so
@@ -51,6 +58,49 @@ pub enum Ask {
     Accept,
     /// Let it connect, and enter this code.
     Code(String),
+}
+
+/// A file that the phone sends by itself, not for a job. The names are the phone's, not safe ones for a file system.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Arrival {
+    /// It is coming; one that fits in a single packet arrives without this.
+    Coming {
+        /// Its name.
+        name: String,
+        /// The bytes so far.
+        done: u64,
+        /// Its size, when the phone said it.
+        total: Option<u64>,
+    },
+    /// It is there, whole.
+    Arrived {
+        /// Its name.
+        name: String,
+        /// Its type, when the phone said it.
+        mime: Option<String>,
+        /// Its bytes.
+        bytes: Vec<u8>,
+    },
+    /// It broke off; the bytes that came are dropped.
+    Broken {
+        /// Its name.
+        name: String,
+        /// Why.
+        why: String,
+    },
+}
+
+impl fmt::Display for Arrival {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Arrival::Coming { name, done, total } => {
+                let of = total.map_or_else(String::new, |n| format!(" of {n}"));
+                write!(f, "receiving {}: {done}{of} bytes", repr(name))
+            }
+            Arrival::Arrived { name, bytes, .. } => write!(f, "received {} ({} bytes)", repr(name), bytes.len()),
+            Arrival::Broken { name, why } => write!(f, "{} did not come whole: {why}", repr(name)),
+        }
+    }
 }
 
 /// A handle to the port the caller and the engine share.
@@ -170,6 +220,18 @@ impl Io {
         self.0.borrow_mut().asked.take()
     }
 
+    /// What the phone sent by itself since the last call.
+    #[must_use]
+    pub fn take_arrivals(&self) -> Vec<Arrival> {
+        core::mem::take(&mut self.0.borrow_mut().arrivals)
+    }
+
+    /// Whether the phone is doing something with us that no job asked for.
+    #[must_use]
+    pub fn held(&self) -> bool {
+        self.0.borrow().held
+    }
+
     // --- the engine's side ------------------------------------------------------------------------------------------
 
     /// The clock.
@@ -217,7 +279,42 @@ impl Io {
         self.0.borrow_mut().asked = Some(what);
     }
 
-    /// Waits for bytes, the far end's close, or `deadline`.
+    /// The phone sends a file by itself: it is coming, or there. Of the steps not taken yet only the last is kept.
+    pub fn arrive(&self, a: Arrival) {
+        let mut p = self.0.borrow_mut();
+        p.coming = match &a {
+            Arrival::Coming { name, .. } => Some(name.clone()),
+            Arrival::Arrived { .. } | Arrival::Broken { .. } => None,
+        };
+        if p.coming.is_some() && matches!(p.arrivals.last(), Some(Arrival::Coming { .. })) {
+            p.arrivals.pop();
+        }
+        p.arrivals.push(a);
+    }
+
+    /// The file under way, if there is one, comes no further.
+    pub fn break_off(&self, why: &str) {
+        let name = self.0.borrow_mut().coming.take();
+        if let Some(name) = name {
+            self.arrive(Arrival::Broken {
+                name,
+                why: String::from(why),
+            });
+        }
+    }
+
+    /// Whether a file is under way.
+    #[must_use]
+    pub fn coming(&self) -> bool {
+        self.0.borrow().coming.is_some()
+    }
+
+    /// Whether the phone is doing something with us that no job asked for: a job waits until it is over.
+    pub fn hold(&self, on: bool) {
+        self.0.borrow_mut().held = on;
+    }
+
+    /// Waits for bytes, the far end's close, or `deadline` ([`Duration::MAX`]: for the first two alone).
     pub fn readable(&self, deadline: Duration) -> Readable {
         Readable {
             io: self.clone(),
@@ -240,8 +337,11 @@ impl Io {
         }
     }
 
-    /// Records a pending wait's deadline; the earliest wins.
+    /// Records a pending wait's deadline; the earliest wins, and [`Duration::MAX`] is none.
     fn wake_at(&self, t: Duration) {
+        if t == Duration::MAX {
+            return;
+        }
         let mut p = self.0.borrow_mut();
         p.wake = Some(p.wake.map_or(t, |w| w.min(t)));
     }

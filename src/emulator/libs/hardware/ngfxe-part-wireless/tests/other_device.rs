@@ -16,7 +16,7 @@ use ngfxe_pc::bluetooth::sdp::{self, Answer, Element, Query, Record, attribute, 
 use ngfxe_pc::bluetooth::{Device, Event};
 use ngfxe_pc::files::{Drive, FileAnswer, FileStep, Service};
 use ngfxe_pc::io::{Io, Task};
-use ngfxe_pc::job::{Ask, JobError};
+use ngfxe_pc::job::{Arrival, Ask, JobError};
 use ngfxe_pc::obex::ObexStream;
 use ngfxe_pc::obex::client::{Client, Object, OnLine, Progress};
 use ngfxe_pc::obex::files::PC_SUITE;
@@ -676,14 +676,20 @@ fn a_file_from_the_phone_while_no_job_runs() {
     r.phone.send = Some(("Image(001).jpg", data.clone()));
     let to = [&Device::default().address[..], &[0x18, 0xCC, 1, 0, 0, 0, 1]].concat();
     r.phone.command(1, op::CREATE_CONNECTION, &to);
-    let got = |r: &Room| r.air().iter().any(|e| matches!(e, Event::Received(_)));
-    assert!(r.run(10_000, got), "{:?}", r.ups);
-    let Some(Event::Received(o)) = r.air().into_iter().find(|e| matches!(e, Event::Received(_))).cloned() else {
-        unreachable!()
-    };
+    let whole = |u: &Update| matches!(u, Update::Arrival(Arrival::Arrived { .. }));
+    assert!(r.run(10_000, |r| r.ups.iter().any(whole)), "{:?}", r.ups);
+    let name = String::from("Image(001).jpg");
+    let coming =
+        |u: &Update| matches!(u, Update::Arrival(Arrival::Coming { name: n, total: Some(20_000), .. }) if *n == name);
+    assert!(r.ups.iter().any(coming), "{:?}", r.ups);
+    let there: Vec<_> = r.ups.iter().filter(|u| whole(u)).collect();
     assert_eq!(
-        (o.name.as_str(), o.length, o.body),
-        ("Image(001).jpg", Some(20_000), data)
+        there,
+        [&Update::Arrival(Arrival::Arrived {
+            name,
+            mime: None,
+            bytes: data
+        })]
     );
     assert!(
         r.run(5_000, |r| r.phone.send.is_none()),
@@ -697,14 +703,16 @@ fn a_file_from_the_phone_that_breaks_off() {
     r.phone.send = Some(("Image(002).jpg", bytes(400_000)));
     let to = [&Device::default().address[..], &[0x18, 0xCC, 1, 0, 0, 0, 1]].concat();
     r.phone.command(1, op::CREATE_CONNECTION, &to);
-    let coming = |r: &Room| r.air().iter().any(|e| matches!(e, Event::Receiving { .. }));
-    assert!(r.run(10_000, coming), "{:?}", r.ups);
+    let coming = |u: &Update| matches!(u, Update::Arrival(Arrival::Coming { .. }));
+    assert!(r.run(10_000, |r| r.ups.iter().any(coming)), "{:?}", r.ups);
     r.near = false;
-    let broken = Event::Broken {
+    let broken = Update::Arrival(Arrival::Broken {
         name: String::from("Image(002).jpg"),
-    };
-    assert!(r.run(60_000, |r| r.air().contains(&&broken)), "{:?}", r.air().last());
-    assert!(!r.air().iter().any(|e| matches!(e, Event::Received(_))));
+        why: String::from("the link broke off"),
+    });
+    assert!(r.run(60_000, |r| r.ups.contains(&broken)), "{:?}", r.ups.last());
+    let whole = |u: &Update| matches!(u, Update::Arrival(Arrival::Arrived { .. }));
+    assert!(!r.ups.iter().any(whole));
 }
 
 #[test]

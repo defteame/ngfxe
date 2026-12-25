@@ -46,6 +46,7 @@ pub fn line(steps: u64, on: Transport, u: &Update) -> String {
             None => format!("PC        step {steps} {on} job {id}: the phone goes on"),
         },
         Update::Bluetooth(e) => format!("PC        step {steps} {on}: {e}"),
+        Update::Arrival(a) => format!("PC        step {steps} {on}: {a}"),
         // a file's bytes are not for the log
         Update::Finished {
             id,
@@ -61,8 +62,10 @@ pub fn line(steps: u64, on: Transport, u: &Update) -> String {
 
 #[cfg(test)]
 mod tests {
+    use alloc::vec;
+
     use super::*;
-    use crate::job::{JobError, JobId};
+    use crate::job::{Arrival, JobError, JobId};
 
     #[test]
     fn a_jobs_updates_in_the_logs_words() {
@@ -107,6 +110,40 @@ mod tests {
                 result: Err(JobError::Stopped(String::from(RESTORED)))
             }),
             "PC        step 7 FBUS job #3 failed: the phone went back to a snapshot"
+        );
+    }
+
+    #[test]
+    fn a_file_from_the_phone_in_the_logs_words() {
+        let say = |a: Arrival| line(7, Transport::Irda, &Update::Arrival(a));
+        let name = String::from("Image001.jpg");
+        let coming = |total| Arrival::Coming {
+            name: String::from("Image001.jpg"),
+            done: 8_000,
+            total,
+        };
+        assert_eq!(
+            say(coming(Some(20_000))),
+            "PC        step 7 IrDA: receiving 'Image001.jpg': 8000 of 20000 bytes"
+        );
+        assert_eq!(
+            say(coming(None)),
+            "PC        step 7 IrDA: receiving 'Image001.jpg': 8000 bytes"
+        );
+        assert_eq!(
+            say(Arrival::Arrived {
+                name: name.clone(),
+                mime: None,
+                bytes: vec![0; 20_000]
+            }),
+            "PC        step 7 IrDA: received 'Image001.jpg' (20000 bytes)"
+        );
+        assert_eq!(
+            say(Arrival::Broken {
+                name,
+                why: String::from(RESTORED)
+            }),
+            "PC        step 7 IrDA: 'Image001.jpg' did not come whole: the phone went back to a snapshot"
         );
     }
 

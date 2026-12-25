@@ -32,7 +32,7 @@ use crate::fbus::seq::{
 };
 use crate::fbus::{self, Dialect, Link, Memory};
 use crate::files::{FileAnswer, FileStep, Service};
-pub use crate::io::Ask;
+pub use crate::io::{Arrival, Ask};
 use crate::io::{Io, Task, Waiting};
 use crate::irda::session::{self as ir, Discovery, FolderPutResult, ObexConnection, ReceiveResult, SendResult};
 use crate::irda::{Options, Peer};
@@ -438,9 +438,11 @@ pub enum Update {
         /// What the person has to do; `None`: nothing any more.
         what: Option<Ask>,
     },
-    /// Something happened between the phone and the PC over Bluetooth, whether a job runs or not: a link, a pairing, a
-    /// file from the phone.
+    /// Something happened between the phone and the PC over Bluetooth, whether a job runs or not: a link, a pairing.
     Bluetooth(Event),
+    /// The phone sends the PC a file by itself: over Bluetooth, or over infrared while the PC listens
+    /// ([`Pc::listen`]).
+    Arrival(Arrival),
     /// Done: what it found, or why it failed.
     Finished {
         /// The job.
@@ -462,6 +464,10 @@ pub struct Pc {
     next: u32,
     queue: VecDeque<(JobId, Job)>,
     running: Option<Running>,
+    /// It is there for the phone over infrared while no job runs.
+    listening: bool,
+    /// What is there then; made at the next poll.
+    listener: Option<Task<Error>>,
     updates: Vec<Update>,
 }
 
@@ -501,6 +507,8 @@ impl Pc {
             next: 1,
             queue: VecDeque::new(),
             running: None,
+            listening: false,
+            listener: None,
             updates: Vec::new(),
         }
     }
@@ -522,24 +530,46 @@ impl Pc {
         }
         let id = JobId(self.next);
         self.next = self.next.wrapping_add(1).max(1);
-        if self.running.is_some() || !self.queue.is_empty() {
+        if self.running.is_some() || !self.queue.is_empty() || self.io.held() {
             self.updates.push(Update::Queued { id, what: job.what() });
         }
         self.queue.push_back((id, job));
         Ok(id)
     }
 
-    /// Whether it is there for the phone though no job runs: over Bluetooth the phone finds the PC, pairs with it and
-    /// sends it files.
+    /// Whether the PC is there for the phone over infrared while no job runs, as one with its port on is: the phone finds
+    /// it and sends it files ([`Update::Arrival`]). A job begins at once while the phone does nothing with the PC, and
+    /// after it otherwise; the PC is there again when the job is over. The other links need no word: Bluetooth is always
+    /// there, and over the cable a phone sends nothing by itself.
+    pub fn listen(&mut self, on: bool) {
+        self.listening = on && self.transport == Transport::Irda;
+        if !self.listening {
+            self.stop_listening("the PC stopped listening");
+        }
+    }
+
+    /// Ends what the listener has under way, for `why`.
+    fn stop_listening(&mut self, why: &str) {
+        if self.listener.take().is_some() {
+            self.io.break_off(why);
+            self.io.hold(false);
+            self.arrivals();
+            let _ = self.io.output();
+            self.io.clear_input();
+        }
+    }
+
+    /// Whether it is there for the phone though no job runs: over Bluetooth, and over infrared while it listens, the phone
+    /// finds the PC and sends it files.
     #[must_use]
     pub const fn present(&self) -> bool {
-        self.radio.is_some()
+        self.radio.is_some() || self.listening
     }
 
     /// Whether something is under way with the phone, a job or not: a call, a link.
     #[must_use]
     pub fn active(&self) -> bool {
-        self.busy() || self.radio.as_ref().is_some_and(|r| r.with(|s| s.busy()))
+        self.busy() || self.io.held() || self.radio.as_ref().is_some_and(|r| r.with(|s| s.busy()))
     }
 
     /// Whether a job runs or waits.
@@ -576,7 +606,7 @@ impl Pc {
             r.with(|s| s.hears(now, bytes));
             return self.tick(now);
         }
-        if self.running.is_none() && self.queue.is_empty() {
+        if self.running.is_none() && self.queue.is_empty() && !self.listening {
             return; // nobody listens: an open cable
         }
         self.io.input(now, bytes);
@@ -591,8 +621,20 @@ impl Pc {
         }
         self.advance();
         if let Some(r) = &self.radio {
-            self.updates
-                .extend(r.with(|s| s.events()).into_iter().map(Update::Bluetooth));
+            let events = r.with(|s| s.events());
+            self.updates.extend(events.into_iter().map(|e| match e {
+                Event::Receiving { name, done, length } => Update::Arrival(Arrival::Coming {
+                    name,
+                    done: done as u64,
+                    total: length.map(u64::from),
+                }),
+                Event::Received(o) => Update::Arrival(o.into()),
+                Event::Broken { name } => Update::Arrival(Arrival::Broken {
+                    name,
+                    why: String::from("the link broke off"),
+                }),
+                e => Update::Bluetooth(e),
+            }));
         }
     }
 
@@ -614,7 +656,8 @@ impl Pc {
     /// When the engine must be ticked again though nothing arrives.
     #[must_use]
     pub fn deadline(&self) -> Option<Duration> {
-        let job = self.running.as_ref().and_then(|_| self.io.deadline());
+        let polled = self.running.is_some() || self.listener.is_some();
+        let job = self.io.deadline().filter(|_| polled);
         let radio = self.radio.as_ref().and_then(|r| r.with(|s| s.deadline()));
         job.into_iter().chain(radio).min()
     }
@@ -635,8 +678,10 @@ impl Pc {
                 result: Err(JobError::Stopped(String::from(why))),
             });
         }
-        let _ = self.io.output();
-        self.io.clear_input();
+        if self.listener.is_none() {
+            let _ = self.io.output();
+            self.io.clear_input();
+        }
         self.close_session(talking);
     }
 
@@ -646,6 +691,7 @@ impl Pc {
         if self.running.is_some() {
             self.stop_running(why);
         }
+        self.stop_listening(why);
         if let Some(r) = &self.radio {
             r.with(|s| s.replug());
         }
@@ -694,13 +740,44 @@ impl Pc {
         out.append(&mut self.updates);
     }
 
-    /// Runs the running job to its next wait; when it ends, the next job starts at the same instant.
+    /// What the phone sent by itself.
+    fn arrivals(&mut self) {
+        self.updates
+            .extend(self.io.take_arrivals().into_iter().map(Update::Arrival));
+    }
+
+    /// Runs the listener to its next wait.
+    fn hear(&mut self) {
+        if !self.listening {
+            return;
+        }
+        let (io, seed) = (&self.io, self.seed);
+        let listener = self.listener.get_or_insert_with(|| {
+            let mut p = station(io.clone(), seed);
+            Task::new(async move { ir::listen(&mut p).await })
+        });
+        let over = listener.poll(io).is_some();
+        // its notes are no job's
+        let _ = io.take_notes();
+        self.arrivals();
+        if over {
+            self.listener = None;
+        }
+    }
+
+    /// Runs the running job to its next wait; when it ends, the next job starts at the same instant. While none runs the
+    /// listener does.
     fn advance(&mut self) {
         loop {
             if self.running.is_none() {
+                self.hear();
+                if self.io.held() {
+                    return; // the phone first
+                }
                 let Some((id, job)) = self.queue.pop_front() else {
                     return;
                 };
+                self.listener = None;
                 self.io.clear_input();
                 self.updates.push(Update::Started { id, what: job.what() });
                 let seed = self.seed ^ u64::from(id.0).wrapping_mul(0x9E37_79B9_7F4A_7C15);
@@ -730,6 +807,7 @@ impl Pc {
             match done {
                 Some(result) => {
                     self.running = None;
+                    self.io.clear_input();
                     self.close_session(true);
                     self.updates.push(Update::Finished { id, result });
                 }
