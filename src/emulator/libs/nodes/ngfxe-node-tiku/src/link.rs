@@ -93,6 +93,8 @@ struct Line {
     work: [AtomicU64; 2],
     /// The time the core's work is worth on the machine's thread ([`Meter`]).
     worth: AtomicU64,
+    /// Times records had to wait for room on the ring.
+    full: AtomicU64,
 }
 
 impl Line {
@@ -101,14 +103,18 @@ impl Line {
         &self.ring[at..at + 3]
     }
 
-    /// Puts what `s` has made on the ring from record `made`, then its front; false where the ring is full.
+    /// Puts what `s` has made on the ring from record `made`, then how far the ring is whole: its front. A ring that is
+    /// full is whole up to the step of the first record that waits; false there. The machine's node goes on to that
+    /// step and takes what makes room: one run can make more records than the ring holds.
     fn publish(&self, s: &Second, made: &mut u64, epoch: u64) -> bool {
         let taken = self.taken.load(Ordering::Acquire);
+        let (from, mut waits) = (*made, None);
         while let Some(r) = s.get(*made) {
             if *made - taken.min(*made) >= CAP {
-                // the records there are whole; the front waits for the rest
-                self.tail.store(*made, Ordering::Release);
-                return false;
+                waits = Some(r.step);
+                // not again where nothing had room since
+                self.full.fetch_add(u64::from(*made != from), Ordering::Relaxed);
+                break;
             }
             for (c, w) in self.cell(*made).iter().zip(pack(&r)) {
                 c.store(w, Ordering::Relaxed);
@@ -116,12 +122,13 @@ impl Line {
             *made += 1;
         }
         self.tail.store(*made, Ordering::Release);
-        let halted = if s.halted() { HALTED } else { 0 };
-        self.front.store(epoch << 48 | halted | s.front(), Ordering::SeqCst);
-        if s.front() >= self.wanted.load(Ordering::SeqCst) || s.halted() {
+        let (front, halted) = (waits.unwrap_or(s.front()), waits.is_none() && s.halted());
+        let bit = if halted { HALTED } else { 0 };
+        self.front.store(epoch << 48 | bit | front, Ordering::SeqCst);
+        if front >= self.wanted.load(Ordering::SeqCst) || halted {
             self.rouse();
         }
-        true
+        waits.is_none()
     }
 
     /// Wakes the machine's thread where it sleeps.
@@ -149,6 +156,8 @@ fn serve(mut s: Second, l: &Line) {
     let mut looks = 0u32;
     // the step passed at the last sleep, and the sleeps since in which the machine's node waited for more than there is
     let (mut at, mut still) = (u64::MAX, 0u32);
+    // records wait for room on the ring
+    let mut full = false;
     loop {
         if l.asked.load(Ordering::Acquire) != seen {
             (looks, still) = (0, 0);
@@ -159,18 +168,18 @@ fn serve(mut s: Second, l: &Line) {
                 Some(Order::Start(b)) => {
                     s.start(b);
                     (epoch, made, out) = ((epoch + 1) & 0xFFFF, 0, true);
-                    let _ = l.publish(&s, &mut made, epoch);
+                    full = !l.publish(&s, &mut made, epoch);
                     spent(2, from, &s);
                 }
                 Some(Order::Back { at, last, place, truth }) => {
                     s.back(at, last, place, *truth);
                     (epoch, made) = ((epoch + 1) & 0xFFFF, at);
-                    let _ = l.publish(&s, &mut made, epoch);
+                    full = !l.publish(&s, &mut made, epoch);
                     spent(1, from, &s);
                 }
                 Some(Order::Home { at, step }) => {
                     let b = s.home(at, step);
-                    out = false;
+                    (out, full) = (false, false);
                     *l.body.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(b));
                     l.came.fetch_add(1, Ordering::SeqCst);
                     l.rouse();
@@ -180,7 +189,10 @@ fn serve(mut s: Second, l: &Line) {
             }
             continue;
         }
-        if out && !s.halted() {
+        if full {
+            full = !l.publish(&s, &mut made, epoch);
+        }
+        if out && !full && !s.halted() {
             // a quarter of the lead at a time: a run cut short at every step the machine passes is a slow one
             let lead = l.lead.load(Ordering::Relaxed);
             let limit = l.passed.load(Ordering::Acquire) + lead;
@@ -201,7 +213,7 @@ fn serve(mut s: Second, l: &Line) {
                     s.passed(taken, passed);
                     !l.publish(s, &mut made, epoch)
                 });
-                let _ = l.publish(&s, &mut made, epoch);
+                full = !l.publish(&s, &mut made, epoch);
                 spent(0, from, &s);
                 l.worth.fetch_add(meter.look(s.front(), ns()), Ordering::Relaxed);
                 continue;
@@ -226,7 +238,7 @@ fn serve(mut s: Second, l: &Line) {
             still += 1;
             if still == STILL {
                 s.give_up(Why::Still);
-                let _ = l.publish(&s, &mut made, epoch);
+                full = !l.publish(&s, &mut made, epoch);
             }
         }
     }
@@ -285,6 +297,7 @@ impl Threaded {
             busy: Default::default(),
             work: Default::default(),
             worth: AtomicU64::new(0),
+            full: AtomicU64::new(0),
         });
         let theirs = Gone(Arc::clone(&line));
         core.spawn(Box::new(move || {
@@ -390,6 +403,11 @@ impl Threaded {
     /// The second node's time in seconds at its runs (0), its set-backs (1), its starts (2).
     pub(crate) fn busy(&self, k: usize) -> f64 {
         self.line.busy[k].load(Ordering::Relaxed) as f64 / 1e9
+    }
+
+    /// Times the ring had no room for a record.
+    pub(crate) fn full(&self) -> u64 {
+        self.line.full.load(Ordering::Relaxed)
     }
 
     pub(crate) fn work(&self) -> Work {

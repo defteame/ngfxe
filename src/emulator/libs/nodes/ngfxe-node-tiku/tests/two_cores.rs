@@ -876,6 +876,41 @@ fn a_full_line_brings_every_record() {
     assert!(s[0].backs[0] > 0, "set back: {:?}", s[0]);
 }
 
+/// An A-DSP that does nothing but read the RAM both DSPs share makes more records in one run than the ring to its
+/// thread holds. The machine's node goes on to the step the ring is whole to, and what waited follows as it makes
+/// room: else each would wait for the other for ever.
+#[test]
+fn more_reads_than_the_ring_holds() {
+    let mut c = Vec::new();
+    work(&mut c, 40);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    for _ in 0..64 {
+        ins(
+            &mut a,
+            "1010DDDD MMMMMMMM",
+            &[(b'D', 9), (b'M', ABS23)],
+            Some(SHARED + 0x1000),
+        );
+    }
+    a.extend_from_slice(&far(CODE));
+    let w = Work {
+        points: vec![2_001, 90_011],
+        ..Work::of(c, a)
+    };
+    let (done, came) = std::sync::mpsc::channel();
+    std::thread::spawn(move || done.send(same_in(&w, &[&["turns"], &["line", "stay"], &["stay"]])));
+    let s = came.recv_timeout(Duration::from_secs(120)).expect("both ends wait");
+    // a run is 65,000 steps long, and the ring holds 16,384 records
+    let fills = |s: &TwoCoresStats| s.accesses * 65_000 > 16_384 * s.steps_out;
+    assert!(s.iter().all(fills), "{s:?}");
+    assert_eq!(
+        s.iter().map(|s| s.full > 0).collect::<Vec<_>>(),
+        [false, false, true],
+        "{s:?}"
+    );
+}
+
 /// A core that is gone, while it runs ahead or as the A-DSP is to come home from it: the run ends, and says why. It
 /// would wait for ever.
 #[test]

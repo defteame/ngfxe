@@ -150,6 +150,8 @@ pub struct TwoCoresStats {
     pub accesses: u64,
     /// Steps it was out, those since it last went out not among them.
     pub steps_out: u64,
+    /// Times records had to wait for room on the ring from its thread.
+    pub full: u64,
 }
 
 /// The DSP translator's switches as the machine's node has them, for the second one's.
@@ -258,6 +260,15 @@ impl Peer {
             Peer::Turns(p, _) => Some(p.front()),
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => p.front().map(|(f, _)| f),
+        }
+    }
+
+    /// Times records had to wait for room: only the ring to a thread can be full.
+    fn full(&self) -> u64 {
+        match self {
+            Peer::Line(_) | Peer::Turns(..) => 0,
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.full(),
         }
     }
 
@@ -690,7 +701,13 @@ impl TikuNode {
     /// What the A-DSP on a core of its own did so far.
     #[must_use]
     pub fn two_cores_stats(&self) -> TwoCoresStats {
-        self.fab.beside.as_deref().map(|b| b.count).unwrap_or_default()
+        let Some(b) = self.fab.beside.as_deref() else {
+            return TwoCoresStats::default();
+        };
+        TwoCoresStats {
+            full: b.peer.as_ref().map_or(0, Peer::full),
+            ..b.count
+        }
     }
 
     /// Whether the A-DSP is out.
