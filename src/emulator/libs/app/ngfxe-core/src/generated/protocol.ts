@@ -1980,7 +1980,11 @@ key: string,
 /**
  * It was; false: the person gave the host's dialog up, and nothing changed.
  */
-done: boolean, } | { "type": "saved",
+done: boolean, } | { "type": "finished_writing",
+/**
+ * It has; false: it still writes after a long wait, or was paused meanwhile.
+ */
+still: boolean, } | { "type": "saved",
 /**
  * Its name.
  */
@@ -4511,7 +4515,7 @@ count: number, } | { "cmd": "buzzer",
 /**
  * Softer, or brighter.
  */
-tone: BuzzerChoice, } | { "cmd": "persist" } | { "cmd": "close" };
+tone: BuzzerChoice, } | { "cmd": "persist" } | { "cmd": "finish_writing" } | { "cmd": "close" };
 
 /**
  * A row of the apps' file browser: the file, with what the browser groups it by.

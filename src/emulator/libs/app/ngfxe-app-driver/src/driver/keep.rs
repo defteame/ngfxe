@@ -17,7 +17,7 @@ use ngfxe_hostlink::Opens;
 use super::files;
 use super::host::{Given, Host, Job, Persist};
 use super::takes::{self, Takes};
-use super::{BLOCK, Phone};
+use super::{BLOCK, PageEvent, Phone};
 use crate::{dsp, xlat};
 
 /// How often the kept state is written, microseconds of wall time.
@@ -30,6 +30,28 @@ const QUIET_US: u64 = 2_000_000;
 /// How often it is looked at meanwhile, microseconds of the phone's own time.
 #[cfg(feature = "native")]
 const LOOK_US: u64 = 100_000;
+
+/// How long the phone's memory has been still when it has finished writing ([`Phone::finish_writing`]), microseconds of its
+/// own time: as for the files read from it (`ngfxe_app_files::reader::QUIET_US`) and for its card
+/// ([`Phone::card_busy`]).
+const STILL_US: u64 = 7_000_000;
+/// How often it is looked at meanwhile, microseconds of the wall.
+const FINISH_LOOK_US: u64 = 1_000_000;
+/// How long it is waited for at most: microseconds of the phone's own time, so that a slow host waits as long for it, and
+/// of the wall.
+const FINISH_MOST_US: u64 = 60_000_000;
+const FINISH_WALL_US: u64 = 300_000_000;
+
+/// A wait for the phone to finish what it writes ([`Phone::finish_writing`]).
+#[derive(Copy, Clone, Debug)]
+pub(super) struct Finishing {
+    /// When its memory is looked at next, wall microseconds.
+    look_us: u64,
+    /// When the wait is given up, wall microseconds.
+    until_us: u64,
+    /// When the wait is given up, microseconds of the phone's own time.
+    until_guest_us: u64,
+}
 
 /// The periodic write's reason (the loop's, every `PERSIST_EVERY_US`): the one an episode's wait holds back.
 pub(super) const PERIODIC: &str = "periodic";
@@ -87,6 +109,12 @@ fn due(unkept: Option<&Unkept>, why: &str, now_us: u64) -> bool {
 /// each place it is kept in takes two flushes of the disk on the thread that runs the phone.
 fn profile_due(n: u32) -> bool {
     matches!(n, 1 | 2 | 4) || n.is_multiple_of(6)
+}
+
+/// Whether none of the `changes` (a block, and when it was seen to change) is younger than [`STILL_US`] at `now`, the
+/// phone's own time.
+fn still_at(now: u64, changes: &[(usize, u64)]) -> bool {
+    changes.iter().all(|(_, at)| now.saturating_sub(*at) >= STILL_US)
 }
 
 /// A write refused at `now_us`, the state's (`state`: when the one the folder holds was kept) or another file's: whether
@@ -602,6 +630,60 @@ impl<E: Opens> Phone<E> {
         }
     }
 
+    /// Tells the page once the phone has finished what it writes ([`PageEvent::FinishedWriting`]): at once where nothing of
+    /// its memory or its card changed for [`STILL_US`] of its own time, else as soon as that is so, for [`FINISH_MOST_US`]
+    /// of it at most. A phone switched off in the middle of a write is left as by a battery pulled out: a file cut
+    /// short, or a file system the phone does not start from. A paused phone runs on meanwhile.
+    pub(super) fn finish_writing<H: Host>(&mut self, h: &mut H) {
+        let now = h.wall_us();
+        self.finishing = Some(Finishing {
+            look_us: now,
+            until_us: now + FINISH_WALL_US,
+            until_guest_us: self.s.status().guest_us.saturating_add(FINISH_MOST_US),
+        });
+        self.finish_due(h);
+        if self.finishing.is_some() {
+            self.pause_quietly(false, h);
+        }
+    }
+
+    /// The look of [`Phone::finish_writing`] that is due.
+    pub(super) fn finish_due<H: Host>(&mut self, h: &mut H) {
+        let Some(f) = self.finishing.as_mut() else { return };
+        let now = h.wall_us();
+        let over = self.ended || self.closed;
+        if now < f.look_us && !over {
+            return;
+        }
+        f.look_us = now + FINISH_LOOK_US;
+        let late = now >= f.until_us || self.s.status().guest_us >= f.until_guest_us;
+        if over || self.still(h) {
+            self.finished(h, true);
+        } else if late {
+            self.finished(h, false);
+        }
+    }
+
+    /// The page's wait answered, where it waits.
+    pub(super) fn finished<H: Host>(&mut self, h: &mut H, still: bool) {
+        if self.finishing.take().is_some() {
+            h.post(PageEvent::FinishedWriting { still });
+        }
+    }
+
+    /// Whether the phone writes nothing now: it is off, or its memory (kept now, to see what changed) and its card have been
+    /// still for [`STILL_US`]. So for one that keeps nothing: there is nothing to cut short.
+    fn still<H: Host>(&mut self, h: &mut H) -> bool {
+        use ngfxe_emu_proto::payload::PowerState;
+
+        let st = self.s.status();
+        if st.power == PowerState::Off || st.broken.is_some() || self.kept.paths.is_none() {
+            return true;
+        }
+        self.persist(h, "finish");
+        still_at(self.s.status().guest_us, self.kept.changes()) && !self.card_busy()
+    }
+
     /// Lets a phone that is about to be closed finish what it writes: it runs on at full speed, without sound, until its
     /// flash has been quiet for `QUIET_US`, for `most_us` of the wall at most. The phone answers (a photo saved, a file
     /// received) before its flash holds it, so a phone stopped at once could cut its newest file short. Nothing for one
@@ -678,13 +760,17 @@ impl<E: Opens> Phone<E> {
             self.log(h, vec![l]);
         }
         self.publish_stats(h);
+        self.finished(h, true);
         self.set_state(h, PhoneState::Closed);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{PERIODIC, RETRY_FIRST_US, RETRY_MOST_US, due, kept, not_kept, profile_due, refused, take_line};
+    use super::{
+        PERIODIC, RETRY_FIRST_US, RETRY_MOST_US, STILL_US, due, kept, not_kept, profile_due, refused, still_at,
+        take_line,
+    };
 
     #[test]
     fn a_write_not_kept_is_said_once_tried_again_ever_later_and_its_end_said() {
@@ -731,6 +817,16 @@ mod tests {
             "The phone's last changes could not be kept (the storage refused it). It starts again as it was kept before \
              them."
         );
+    }
+
+    /// A phone's memory has been still once no block of it changed for seven seconds of its own time.
+    #[test]
+    fn a_memory_is_still_once_nothing_changed_for_a_while() {
+        assert!(still_at(5_000_000, &[]), "nothing ever changed");
+        let changes = [(3, 2_000_000), (900, 10_000_000)];
+        assert!(!still_at(10_000_000, &changes));
+        assert!(!still_at(10_000_000 + STILL_US - 1, &changes), "the newest counts");
+        assert!(still_at(10_000_000 + STILL_US, &changes));
     }
 
     /// The log refused, then the state, then the log alone again: one episode, and while the state is kept its writes

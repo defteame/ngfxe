@@ -423,6 +423,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             tone: BuzzerChoice::Brighter,
         },
         PhoneCommand::Persist,
+        PhoneCommand::FinishWriting,
         PhoneCommand::Close,
     ];
     for c in &all {
@@ -455,6 +456,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::KeepSounds { .. }
             | PhoneCommand::Buzzer { .. }
             | PhoneCommand::Persist
+            | PhoneCommand::FinishWriting
             | PhoneCommand::Close => {}
         }
     }
@@ -1958,6 +1960,7 @@ fn events_write_the_json_a_page_reads() {
             guess: Some(DragGuess::Unknown),
         },
         Event::Drag { guess: None },
+        Event::FinishedWriting { still: true },
         Event::CardFiles {
             folder: FolderHeld {
                 id: None,

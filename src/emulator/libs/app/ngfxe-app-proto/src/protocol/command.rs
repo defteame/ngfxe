@@ -194,6 +194,9 @@ pub enum PhoneCommand {
     },
     /// Writes the kept state now.
     Persist,
+    /// Waits until the phone has written what it is writing, so that it can be switched off with nothing cut short: a
+    /// paused phone runs on for it. [`super::Event::FinishedWriting`] answers.
+    FinishWriting,
     /// The session ends; its state is kept.
     Close,
 }
@@ -351,6 +354,7 @@ impl PhoneCommand {
                 PhoneCmd::Buzzer(*tone)
             }
             PhoneCommand::Persist => PhoneCmd::Persist,
+            PhoneCommand::FinishWriting => PhoneCmd::FinishWriting,
             PhoneCommand::Close => PhoneCmd::Close,
         })
     }

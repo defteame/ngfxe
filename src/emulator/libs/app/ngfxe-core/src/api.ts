@@ -477,6 +477,10 @@ export interface NgfxeCore {
   /** Deletes files of the memory card of a phone that does not run, as a card reader does, all of them or none (a browser's
    *  page as for `cardAdd`). Rejects with why, the card as it was. */
   cardDelete(key: string, files: readonly PhoneFile[]): Promise<void>;
+  /** Waits until the running phone has written what it is writing to its memory and its card, so that it can be switched
+   *  off with nothing cut short; a paused phone runs on for it. False: it still writes after a minute, or was paused
+   *  meanwhile. */
+  finishWriting(): Promise<boolean>;
   /** Opens the host's own file dialog (`host_dialogs`); what is picked is imported by its path, answered as the page's
    *  own picker's files are. */
   pick(what: PickFor, folder?: PhoneFolder): void;

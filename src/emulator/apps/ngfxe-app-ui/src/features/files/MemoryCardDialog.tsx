@@ -10,7 +10,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { ChoiceRow } from "@ngfxe/ui-kit/components/choice-row";
-import { Callout } from "@ngfxe/ui-kit/components/form";
+import { Callout, Spinner } from "@ngfxe/ui-kit/components/form";
 import { FormField } from "@ngfxe/ui-kit/components/form-field";
 import { NativeSelect, NativeSelectOption } from "@ngfxe/ui-kit/components/native-select";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
@@ -57,6 +57,8 @@ function MemoryCard({ phone, open, onClose }: { phone: string; open: boolean; on
   const asks = useApp((s) => hostCan(s, "host_dialogs"));
   const busy = useApp((s) => s.cardBusy);
   const wrong = useApp((s) => s.cardWrong);
+  // the running phone is not off yet: it writes to its memory (once it is, the page says so over the phone)
+  const waits = useApp((s) => (s.phone?.off === true ? null : s.cardDoing));
   const slot: CardSlot = card?.card_slot ?? {};
   const [mb, setMb] = useState(CARD_MB[0] ?? 32);
   const [question, setQuestion] = useState<Chosen | null>(null);
@@ -142,6 +144,11 @@ function MemoryCard({ phone, open, onClose }: { phone: string; open: boolean; on
         {wrong === null ? null : (
           <Callout variant="destructive" role="alert">
             {wrong}
+          </Callout>
+        )}
+        {waits === null || !runs ? null : (
+          <Callout variant="primary" icon={<Spinner />} role="status" data-card-waits="">
+            {waits}
           </Callout>
         )}
         <section className="flex flex-col gap-2" aria-label="The card in the phone">

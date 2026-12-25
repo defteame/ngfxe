@@ -495,6 +495,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     pickCardFiles: () => ng.pickCardFiles(),
     cardAdd: (key, folder, files) => ng.cardAdd(key, folder, files),
     cardDelete: (key, files) => ng.cardDelete(key, files),
+    finishWriting: () => ng.finishWriting(),
     async saveCard(key, name) {
       // the file arrives as the core's `download` event
       await ng.saveCard(key, name);

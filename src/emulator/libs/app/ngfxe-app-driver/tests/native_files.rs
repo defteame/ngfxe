@@ -4,10 +4,10 @@
 //! crate's binary, started as one): the running phone's listed from its flash, a file's bytes, one saved and all of them
 //! exported where the host's dialog says, a picture installed over the cable while the listing is open and saved whole;
 //! a snapshot's flash image exported; the stopped phone's, whole though it was stopped as it wrote one; a flash that is
-//! none, and a helper that dies, while a phone runs; a copy the person keeps (an outlines drawing, a captured sound)
-//! where the save dialog says. The trials skip loudly without a die (RH-20 04.08's newest in
-//! `ngfxe factory`'s cache) and fail instead under `NGFXE_REQUIRE_CORPUS`. A helper that never says a word needs none: its
-//! phone's memory is made here.
+//! none, and a helper that dies, while a phone runs; a phone that says when it has written what it was writing; a copy the
+//! person keeps (an outlines drawing, a captured sound) where the save dialog says. The trials skip loudly without a die
+//! (RH-20 04.08's newest in `ngfxe factory`'s cache) and fail instead under `NGFXE_REQUIRE_CORPUS`. A helper that never says
+//! a word needs none: its phone's memory is made here.
 
 #![cfg(all(feature = "native", not(target_arch = "wasm32")))]
 #![allow(
@@ -600,5 +600,42 @@ fn a_phone_stopped_while_it_writes_a_file_leaves_it_whole() {
     let id = ids(&v, file).pop().expect("the file");
     let (b, bytes) = app.ask(json!({ "type": "file_bytes", "key": phone, "id": id }));
     assert_eq!(bytes, photo, "{b}");
+    app.stop();
+}
+
+#[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
+fn a_phone_says_when_it_has_written_what_it_was_writing() {
+    let Some(die) = support::die_or_skip("a_phone_says_when_it_has_written_what_it_was_writing") else {
+        return;
+    };
+    let app = App::start("native-files-finish", &die);
+    app.started(&die.display().to_string(), "Files");
+    app.steps(300_000_000);
+    let from = app.out.join("Last.bmp");
+    std::fs::write(&from, bmp(128)).unwrap();
+    app.send(json!({ "type": "drop", "paths": [from.display().to_string()] }));
+    app.next("the install's end", |e| {
+        e["type"] == "content" && e["items"][0]["stage"]["stage"] == "installed"
+    });
+    // it still writes the file: the answer waits until its memory has been still for seven seconds of its own, counted from
+    // the last change seen, which a write of the kept state may have seen a moment before
+    let guest = |what: &str| {
+        let (st, _) = app.next(what, |e| e["type"] == "status");
+        st["guest_ms"].as_u64().unwrap_or_else(|| panic!("{st}"))
+    };
+    let asked = guest("the time it is asked at");
+    app.send(json!({ "type": "phone", "cmd": "finish_writing" }));
+    let (done, _) = app.next("written", |e| e["type"] == "finished_writing");
+    assert_eq!(done["still"], true, "{done}");
+    let still = guest("the time it is still at");
+    assert!(still - asked >= 4_000, "{asked} to {still} ms");
+    // nothing written since: answered at once, and so for a paused phone, which stays paused
+    app.send(json!({ "type": "phone", "cmd": "pause" }));
+    let t = Instant::now();
+    app.send(json!({ "type": "phone", "cmd": "finish_writing" }));
+    let (done, _) = app.next("nothing to write", |e| e["type"] == "finished_writing");
+    assert_eq!(done["still"], true, "{done}");
+    eprintln!("native_files: answered in {} ms", t.elapsed().as_millis());
     app.stop();
 }

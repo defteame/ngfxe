@@ -749,6 +749,7 @@ impl PhoneCommand {
                 tone: f.unit("tone", &BUZZER_CHOICES)?,
             },
             "persist" => PhoneCommand::Persist,
+            "finish_writing" => PhoneCommand::FinishWriting,
             "close" => PhoneCommand::Close,
             other => return Err(JsonError(format!("unknown variant `{other}` of `cmd`"))),
         })

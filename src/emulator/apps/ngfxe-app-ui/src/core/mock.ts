@@ -3628,6 +3628,12 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       await cardTakes();
       ownFiles.cardDelete(key, files);
     },
+    // one that goes on writing (`phonefiles=writing`) is given up after as long as a change of the card takes
+    finishWriting: async () => {
+      if (opts.phoneFiles !== "writing") return true;
+      await cardTakes();
+      return false;
+    },
     // a demo with a slot (`card=…`): its card made, put in, taken out and put back as the core does it, by its rule
     ...(opts.card === undefined
       ? {}

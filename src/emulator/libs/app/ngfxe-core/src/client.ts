@@ -810,6 +810,20 @@ export class Client implements NgfxeCore {
     await this.cardMoved({ type: "write_card", key, digest: read.digest }, new File([changed], "card"));
   }
 
+  finishWriting(): Promise<boolean> {
+    const done = this.race<boolean>((ok) => [
+      this.events.on("finished_writing", (e) => {
+        ok(e.still);
+      }),
+      // one that stopped meanwhile writes nothing more
+      this.events.on("state", (e) => {
+        if (e.state !== "running" && e.state !== "opening") ok(true);
+      }),
+    ]);
+    this.send({ type: "phone", cmd: "finish_writing" });
+    return done;
+  }
+
   /** The memory card of the phone `key`, which does not run, as its file, and the digest that puts it back changed
    *  (`write_card`): a browser's page changes its cards in a files worker, as the core's module links no reader of them. */
   private readCard(key: string): Promise<{ card: Blob; digest: string }> {

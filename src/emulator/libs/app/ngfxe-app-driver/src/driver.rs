@@ -361,6 +361,8 @@ pub struct Phone<E: Opens> {
     beside: crate::kept::Beside,
     /// The reader of the phone's files, while they are open (`files`).
     files: Option<files::Watch>,
+    /// The page waits until the phone has written what it is writing ([`Phone::finish_writing`]).
+    finishing: Option<keep::Finishing>,
     /// Why the host has no sound output now, empty while it has one ([`Phone::sound_unheard`]).
     no_sound: String,
 }
@@ -531,6 +533,7 @@ impl<E: Opens> Phone<E> {
             offers,
             beside: crate::kept::Beside::new(&s, as_kept, card),
             files: None,
+            finishing: None,
             no_sound: String::new(),
             s,
         };
@@ -988,6 +991,7 @@ impl<E: Opens> Phone<E> {
                 self.s.command(Command::Screenshot);
             }
             PhoneCmd::Persist => self.persist(h, "asked"),
+            PhoneCmd::FinishWriting => self.finish_writing(h),
             PhoneCmd::Close => self.close(h),
         }
         // what a command made at once (a snapshot, a screenshot, a replay record, a refusal's line) goes out now, not
@@ -1050,6 +1054,8 @@ impl<E: Opens> Phone<E> {
             // a sound kept whole ends at the pause
             self.close_take(h);
             self.persist(h, "pause");
+            // what waits for the phone to finish would wait for the person
+            self.finished(h, false);
         } else {
             self.anchor(h);
             // what the live microphone heard during the pause is not the phone's
@@ -1175,6 +1181,7 @@ impl<E: Opens> Phone<E> {
             wall = now;
         }
         self.files_due(h);
+        self.finish_due(h);
         if wall.saturating_sub(self.last_stats_at) >= STATS_EVERY_US {
             self.last_stats_at = wall;
             self.publish_stats(h);

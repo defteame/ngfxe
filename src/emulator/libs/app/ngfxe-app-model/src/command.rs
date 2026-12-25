@@ -149,6 +149,9 @@ pub enum PhoneCmd {
     },
     /// Write the kept state now.
     Persist,
+    /// Tell the page once the phone has written what it is writing, so that it can be switched off: a paused phone runs on
+    /// for it.
+    FinishWriting,
     /// End the session: the state is kept, the thread ends.
     Close,
 }

@@ -12,7 +12,7 @@ import { idsOf } from "../model/files/apps";
 import { fileMark, folderAt, KINDS } from "../model/files/listing";
 import { DEFAULT_SORT } from "../model/files/order";
 import { partsOf } from "../model/files/personal";
-import { exportShort, unitsKept } from "../model/files/words";
+import { CARD_STOPPED, CARD_WAITS, CARD_WRITES, exportShort, unitsKept } from "../model/files/words";
 import { errorText } from "../shared/lib/text";
 import { cardOf } from "./phones";
 import type { AppState, CardAsk, FilesBusy, FilesSlice, PhoneFilesState } from "./state";
@@ -30,6 +30,8 @@ const NONE: PhoneFilesState = {
 };
 
 const NO_FILES = "This host does not read a phone's files.";
+/** How long a running phone that is not to be switched off yet goes unsaid, ms: one that writes nothing answers at once. */
+const WAIT_SAID_MS = 300;
 
 /** The folder of the running phone's Gallery that Phone content shows, where files can be put into it: what is dropped on the
  *  page then goes there. */
@@ -116,15 +118,41 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     else set({ cardWrong: said });
   };
 
-  /** `change` done to the memory card of the phone `key` while it is off: a running phone is switched off first and on
-   *  again by itself. Meanwhile what goes on is said (`off` while a running phone is off for it, else `doing`). Once
-   *  the card is changed, what was done is said at once, in a toast, where a running phone's page says it too (Home's
-   *  line alone would not), the phone then starting again (its state says so); what went wrong is said once it has
-   *  started, as a start clears what was said before it. Nothing else changes the card meanwhile. */
+  /** Whether the running phone `key` can be switched off now: it has written what it was writing to its memory, which is
+   *  said while it takes a moment. Else why the card stays as it is. */
+  const settled = async (key: string): Promise<string | null> => {
+    if (!core.finishWriting) return null;
+    const said = setTimeout(() => {
+      set({ cardDoing: CARD_WAITS });
+    }, WAIT_SAID_MS);
+    try {
+      const still = await core.finishWriting();
+      const p = get().phone;
+      if (p?.key !== key || typeof p.state === "object" || p.state === "closed") return CARD_STOPPED;
+      return still ? null : CARD_WRITES;
+    } catch (e) {
+      return errorText(e);
+    } finally {
+      clearTimeout(said);
+    }
+  };
+
+  /** `change` done to the memory card of the phone `key` while it is off: a running phone is switched off first, once it has
+   *  written what it was writing, and on again by itself. Meanwhile what goes on is said (`off` while a running phone is
+   *  off for it, else `doing`). Once the card is changed, what was done is said at once, in a toast, where a running phone's
+   *  page says it too (Home's line alone would not), the phone then starting again (its state says so); what went wrong is
+   *  said once it has started, as a start clears what was said before it. Nothing else changes the card meanwhile. */
   const changeCard = async (key: string, change: () => Promise<string>, doing: string, off = doing) => {
     if (get().cardBusy) return;
     const runs = get().phone?.key === key;
-    set({ cardBusy: true, cardDoing: runs ? off : doing, cardWrong: null });
+    set({ cardBusy: true, cardDoing: runs ? null : doing, cardWrong: null });
+    const why = runs ? await settled(key) : null;
+    if (why !== null) {
+      set({ cardBusy: false, cardDoing: null });
+      cardWrong(why);
+      return;
+    }
+    if (runs) set({ cardDoing: off });
     const told: { wrong: string | null } = { wrong: null };
     const changed = async () => {
       try {

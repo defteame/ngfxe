@@ -32,6 +32,13 @@ export const CARD_ADD_TITLE = "Switch the phone off to add to its card?";
 export const CARD_ADD_WHY =
   "The memory card is under the phone's battery. The phone is switched off, the files are put on the card, and the phone starts again.";
 export const CARD_ADD_GO = "Switch off and add";
+/** While the running phone is not switched off for its card yet: it writes to its memory. */
+export const CARD_WAITS = "Waiting for the phone to finish writing. Then it is switched off.";
+/** It went on writing, and was left running: what the person can do. */
+export const CARD_WRITES =
+  "The phone is still writing to its memory, so it was left on and its card was not changed. End what it is doing, such as a recording, or switch it off with its power key. Then try again.";
+/** It was stopped while that was waited for. */
+export const CARD_STOPPED = "The phone was stopped, so its memory card was not changed.";
 export const EXPORT_INSTANCE = "Export phone instance";
 /** Under the lists of a phone without a file system: what else saves what is on it. */
 export const NO_FILE_SYSTEM = `This phone has no file system, so there are no files to save. ${EXPORT_INSTANCE}… saves the whole phone, Screenshot saves its screen, and Captured sounds keeps what it plays.`;

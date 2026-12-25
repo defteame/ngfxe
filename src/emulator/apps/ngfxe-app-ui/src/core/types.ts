@@ -536,6 +536,9 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   pickCardFiles?: () => Promise<boolean>;
   cardAdd?: (key: string, folder: PhoneFolder, files: readonly File[]) => Promise<void>;
   cardDelete?: (key: string, files: readonly PhoneFile[]) => Promise<void>;
+  /** `NgfxeCore.finishWriting`: waits until the running phone has written what it was writing to its memory, so that it
+   *  can be switched off; false where it still writes after a minute of its time. */
+  finishWriting?: () => Promise<boolean>;
   /** The DSP every phone this core powers on runs with (`NgfxeCore.dsp`). */
   dsp(): DspMode;
   /** Runs every phone from now on with this DSP (the launcher's choice, with no phone running): the machine's core

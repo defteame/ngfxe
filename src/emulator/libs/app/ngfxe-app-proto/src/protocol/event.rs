@@ -299,6 +299,12 @@ pub enum Event {
         /// It was; false: the person gave the host's dialog up, and nothing changed.
         done: bool,
     },
+    /// The running phone has written what it was writing ([`super::PhoneCommand::FinishWriting`]): its memory and its
+    /// card have been still for a while, or it is off.
+    FinishedWriting {
+        /// It has; false: it still writes after a long wait, or was paused meanwhile.
+        still: bool,
+    },
     /// A file written where the host's save dialog said ([`Command::Export`], [`Command::ExportImage`],
     /// [`Command::SaveSound`] and [`Command::SaveText`] with [`Capability::HostDialogs`]: *Export phone instance*'s zip,
     /// *Export flash image…*'s file, a captured sound's copy, *Export outlines as SVG…*'s drawing).

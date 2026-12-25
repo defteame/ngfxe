@@ -804,6 +804,21 @@ describe("the client", () => {
     expect((await fake.next("drop_into")).command).toEqual({ type: "drop_into" });
   });
 
+  it("waits until the phone has written what it is writing, or has stopped", async () => {
+    const { fake, core } = await started();
+    const still = core.finishWriting();
+    expect((await fake.next("phone")).command).toEqual({ type: "phone", cmd: "finish_writing" });
+    fake.send({ type: "finished_writing", still: true });
+    expect(await still).toBe(true);
+    const busy = core.finishWriting();
+    fake.send({ type: "finished_writing", still: false });
+    expect(await busy).toBe(false);
+    // one that stopped meanwhile writes nothing more
+    const stopped = core.finishWriting();
+    fake.send({ type: "state", state: "closed" });
+    expect(await stopped).toBe(true);
+  });
+
   it("holds the host's window's close and lets it go, and closes the window", async () => {
     const { fake, core } = await started();
     core.holdClose(true);
@@ -1489,6 +1504,7 @@ describe("the client", () => {
       ["catalog", () => core.catalog("https://images.example/")],
       ["readPersonal", () => core.readPersonal(["contacts"])],
       ["deleteFiles", () => core.deleteFiles([{ held: { folder: [], name: "a" } } as unknown as PhoneFile])],
+      ["finishWriting", () => core.finishWriting()],
       ["fetchImage", () => core.fetchImage("ab12-0100-r3-m2")],
     ];
     const ends = await Promise.all(asks.map(async ([name, ask]) => [name, await ending(ask())] as const));

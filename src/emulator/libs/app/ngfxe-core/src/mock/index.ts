@@ -659,6 +659,11 @@ export class MockCore implements NgfxeCore {
     await this.insertCard();
   }
 
+  async finishWriting(): Promise<boolean> {
+    await this.readyP;
+    return true;
+  }
+
   async cardDelete(): Promise<void> {
     await this.insertCard();
   }
@@ -1263,6 +1268,9 @@ export class MockCore implements NgfxeCore {
         );
         break;
       case "persist":
+        break;
+      case "finish_writing":
+        this.events.emit("finished_writing", { type: "finished_writing", still: true });
         break;
       case "close":
         this.close();

@@ -129,9 +129,13 @@ as *Change…* in that row, shows the card that is in and puts another in:
 - the image of a real card, as a card reader makes one (`.img`);
 - the card you took out last.
 
-The card lies under the phone's battery, so a running phone is switched off and on again when you change it. *Take out* keeps the
-card, to be put back. There is room for one: where another would take its place, you are asked first. *Save card image* gives the
-card as a plain image that a card reader writes to a real one. *Reset to factory state* leaves the card in.
+The card lies under the phone's battery, so a running phone is switched off and on again when you change it, once it has
+finished writing to its memory. One that still writes after a minute of its time is left on: end what it is doing, such as
+a recording, or switch it off with its power key, then try again.
+
+*Take out* keeps the card, to be put back. There is room for one: where another would take its place, you are asked first.
+*Save card image* gives the card as a plain image that a card reader writes to a real one. *Reset to factory state* leaves
+the card in.
 
 A snapshot takes the card back with the phone: a phone started from one has the card as it was then. The card as it is now is kept
 as the one you took out, so if you already have one taken out, you are asked to take this one out first. A phone started from a

@@ -1002,6 +1002,64 @@ describe("The memory card", () => {
     expect(restart).toHaveBeenCalledWith("kept", expect.objectContaining({ off }));
   });
 
+  /** A running phone with a card, asked to put a file on it, and the answer it is waited for. */
+  async function writing() {
+    let still: (ok: boolean) => void = () => undefined;
+    const { h, user } = await section({ phoneFiles: "card" }, (core) => {
+      core.finishWriting = () =>
+        new Promise((ok) => {
+          still = ok;
+        });
+    });
+    const put = vi.fn(() => Promise.resolve());
+    h.core.cardAdd = put;
+    const restart = vi.spyOn(h.store.getState(), "restart");
+    await into(user, "Memory card", "Music files");
+    const asks = async () => {
+      await user.upload(screen.getByLabelText("Files for Memory card › Music files"), clip);
+      await user.click(await screen.findByRole("button", { name: "Switch off and add" }));
+      expect(
+        await within(region()).findByText("Waiting for the phone to finish writing. Then it is switched off."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Add files…" })).toBeDisabled();
+    };
+    const answers = (ok: boolean) =>
+      act(async () => {
+        still(ok);
+        await Promise.resolve();
+      });
+    return { h, put, restart, asks, answers };
+  }
+
+  it("switches the phone off for its card once it has written what it was writing, and leaves it on where it goes on", async () => {
+    const { put, restart, asks, answers } = await writing();
+    await asks();
+    await answers(false);
+    expect(
+      await screen.findByText(
+        "The phone is still writing to its memory, so it was left on and its card was not changed. End what it is doing, such as a recording, or switch it off with its power key. Then try again.",
+      ),
+    ).toBeInTheDocument();
+    expect(restart).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+    await asks();
+    await answers(true);
+    expect(await screen.findByText("Put New clip.3gp on the memory card")).toBeInTheDocument();
+    expect(restart).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes nothing on the card where the phone is stopped while that is waited for", async () => {
+    const { h, put, asks, answers } = await writing();
+    await asks();
+    act(() => {
+      h.store.getState().stop(true);
+    });
+    await answers(true);
+    expect(put).not.toHaveBeenCalled();
+    expect(h.store.getState().phone).toBeNull();
+    expect(h.store.getState().cardBusy).toBe(false);
+  });
+
   it("says what goes on the card while the running phone is off for it, over the phone too, its screen dark", async () => {
     const { h, user } = await section({ phoneFiles: "card" });
     let done: (() => void) | null = null;
