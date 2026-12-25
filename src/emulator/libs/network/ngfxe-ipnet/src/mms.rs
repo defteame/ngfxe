@@ -10,8 +10,9 @@
 //! | GETs `X-Mms-Content-Location` | answers `m-retrieve-conf` |
 //! | POSTs `m-notifyresp-ind` or `m-acknowledge-ind` | drops the message (Deferred keeps it) |
 //!
-//! A message for the phone without SMIL, an echo included, gets a SMIL part (one slide, picture above text) and goes
-//! as `multipart.related`, which the 6220, 3220 and 5140 send and every measured phone takes.
+//! A message for the phone without SMIL, an echo included, gets a SMIL part (a slide for each picture or video, its
+//! text below it, its sound with it) and goes as `multipart.related`, which the 6220, 3220 and 5140 send and every
+//! measured phone takes.
 //!
 //! **State**: the section `net.mms` ([`SECTION`]), beside `net.ip` only on a GPRS cell with the operator's internet on.
 //! No host access, no randomness.
@@ -27,6 +28,7 @@ use alloc::vec::Vec;
 
 use ngfxe_media::mms as pdu;
 pub use ngfxe_media::mms::Part;
+use ngfxe_media::{Hint, length_ms, sniff};
 
 use ngfxe_transcode::image::{self, Format, Formats, Image, Policy};
 
@@ -160,15 +162,71 @@ fn extension(media: &str) -> &'static str {
         "image/vnd.wap.wbmp" => "wbmp",
         "image/bmp" => "bmp",
         "audio/amr" => "amr",
+        "audio/amr-wb" => "awb",
         "audio/midi" | "audio/mid" | "audio/sp-midi" => "mid",
+        "audio/mpeg" => "mp3",
+        "video/3gpp" => "3gp",
+        "video/mp4" => "mp4",
         "text/plain" => "txt",
         pdu::SMIL => "smil",
         _ => "bin",
     }
 }
 
-/// The parts as the phone gets them: each named and given a `Content-ID`, with a SMIL part first if there is none (one
-/// slide, picture above text: the regions of the 6220's own messages \[C:run\]).
+/// How long a slide is shown, ms, unless its sound or video plays longer \[S\].
+const SLIDE_MS: u32 = 8_000;
+
+/// How long a part plays, by its octets.
+fn plays_ms(p: &Part) -> u32 {
+    let kind = sniff(&p.data, Hint::name(&p.name)).kind;
+    length_ms(&p.data, kind).unwrap_or(0)
+}
+
+/// The slides of a message without a presentation, as SMIL's `par` elements: each takes the next picture or video, the
+/// next text and the next sound, until all are shown. A video has a sound of its own, so a slide with one takes no
+/// other (the MMS conformance document's rule for one slide). A slide lasts as long as what plays on it.
+fn slides(parts: &[Part]) -> String {
+    let of = |kinds: &'static [&'static str]| {
+        parts
+            .iter()
+            .filter(move |p| kinds.iter().any(|k| p.media().starts_with(k)))
+    };
+    let (mut seen, mut texts, mut sounds) = (
+        of(&["image/", "video/"]),
+        of(&["text/plain"]),
+        of(&["audio/"]).peekable(),
+    );
+    let mut out = String::new();
+    loop {
+        let (picture, text) = (seen.next(), texts.next());
+        let video = picture.is_some_and(|p| p.media().starts_with("video/"));
+        let sound = if video { None } else { sounds.next() };
+        // a message of other parts alone has one empty slide
+        if picture.is_none() && text.is_none() && sound.is_none() && !out.is_empty() {
+            return out;
+        }
+        let mut body = String::new();
+        if let Some(p) = picture {
+            let tag = if video { "video" } else { "img" };
+            body.push_str(&alloc::format!(
+                "<{tag} src=\"cid:{}\" region=\"Image\"/>",
+                p.content_id
+            ));
+        }
+        if let Some(p) = text {
+            body.push_str(&alloc::format!("<text src=\"cid:{}\" region=\"Text\"/>", p.content_id));
+        }
+        if let Some(p) = sound {
+            body.push_str(&alloc::format!("<audio src=\"cid:{}\"/>", p.content_id));
+        }
+        let played = if video { picture } else { sound };
+        let dur = played.map_or(0, plays_ms).max(SLIDE_MS);
+        out.push_str(&alloc::format!("<par dur=\"{dur}ms\">{body}</par>"));
+    }
+}
+
+/// The parts as the phone gets them: each named and given a `Content-ID`, with a SMIL part first if there is none (its
+/// [`slides`], picture above text: the regions of the 6220's own messages \[C:run\]).
 fn for_phone(mut parts: Vec<Part>) -> Vec<Part> {
     for (i, p) in parts.iter_mut().enumerate() {
         if p.name.is_empty() {
@@ -181,23 +239,11 @@ fn for_phone(mut parts: Vec<Part>) -> Vec<Part> {
     if parts.iter().any(|p| p.media() == pdu::SMIL) {
         return parts;
     }
-    let image = parts.iter().find(|p| p.media().starts_with("image/"));
-    let text = parts.iter().find(|p| p.media() == "text/plain");
-    let audio = parts.iter().find(|p| p.media().starts_with("audio/"));
-    let mut body = String::new();
-    if let Some(p) = image {
-        body.push_str(&alloc::format!("<img src=\"cid:{}\" region=\"Image\"/>", p.content_id));
-    }
-    if let Some(p) = text {
-        body.push_str(&alloc::format!("<text src=\"cid:{}\" region=\"Text\"/>", p.content_id));
-    }
-    if let Some(p) = audio {
-        body.push_str(&alloc::format!("<audio src=\"cid:{}\"/>", p.content_id));
-    }
+    let body = slides(&parts);
     let smil = alloc::format!(
         "<smil><head><layout><root-layout width=\"122\" height=\"96\"/><region id=\"Image\" width=\"100%\" \
          height=\"67%\" left=\"0%\" top=\"0%\" fit=\"meet\"/><region id=\"Text\" width=\"100%\" height=\"33%\" \
-         left=\"0%\" top=\"67%\" fit=\"scroll\"/></layout></head><body><par dur=\"8000ms\">{body}</par></body></smil>"
+         left=\"0%\" top=\"67%\" fit=\"scroll\"/></layout></head><body>{body}</body></smil>"
     );
     let mut out = alloc::vec![Part {
         content_type: alloc::format!("{}; charset=utf-8", pdu::SMIL),

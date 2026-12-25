@@ -11,6 +11,7 @@
 //! - [`names`]: what a file is called on a person's computer, in an archive and on the screen.
 //! - [`mms`]: multimedia messages, as the network sends them and the phones keep them; [`wsp`]: the encodings they share
 //!   with the operator's WAP gateway.
+//! - [`mod@length`]: how long a sound or a video plays ([`length_ms`]).
 //! - [`limits`]: what a decoder may spend on one file ([`Limits`]).
 //! - [`personal`]: contacts, messages, the calendar and calls as records, and the open formats they are exported in.
 //!
@@ -35,6 +36,7 @@ extern crate alloc;
 
 pub mod header;
 pub mod kind;
+pub mod length;
 pub mod limits;
 pub mod manifest;
 pub mod midlet;
@@ -45,5 +47,6 @@ pub mod whole;
 pub mod wsp;
 
 pub use kind::{By, Class, Hint, Kind, Sniffed, sniff};
+pub use length::length_ms;
 pub use limits::Limits;
 pub use whole::{Whole, whole};

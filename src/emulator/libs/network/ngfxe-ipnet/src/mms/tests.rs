@@ -266,6 +266,67 @@ fn a_message_for_the_phone_is_notified_fetched_and_retrieved() {
     assert_eq!(m.serve(&get("http://mms.operator/m/99")).status, 404);
 }
 
+/// The SMIL of a message made of `parts`, without its layout.
+fn slides_of(parts: Vec<Part>) -> String {
+    let mut m = Mmsc::default();
+    m.deliver("+15551234", "", parts).unwrap();
+    let a = m.serve(&get(&location(1)));
+    let r = pdu::read(&a.body, PARTS_MAX).unwrap();
+    let smil = String::from_utf8(r.parts[0].data.clone()).unwrap();
+    let head = "<smil><head><layout><root-layout width=\"122\" height=\"96\"/><region id=\"Image\" width=\"100%\" \
+                height=\"67%\" left=\"0%\" top=\"0%\" fit=\"meet\"/><region id=\"Text\" width=\"100%\" height=\"33%\" \
+                left=\"0%\" top=\"67%\" fit=\"scroll\"/></layout></head><body>";
+    let body = smil.strip_prefix(head).and_then(|s| s.strip_suffix("</body></smil>"));
+    String::from(body.unwrap_or_else(|| panic!("{smil}")))
+}
+
+/// Pictures, videos, texts and sounds each take the next slide; a slide with a video takes no sound, and one whose
+/// sound or video plays longer than 8 s lasts as long as it plays.
+#[test]
+fn every_picture_video_and_sound_gets_its_slide() {
+    let file = |media: &str, name: &str, data: Vec<u8>| Part {
+        content_type: String::from(media),
+        name: String::from(name),
+        content_id: String::new(),
+        data,
+    };
+    let photo = || file("image/png", "photo.png", png(40, 30));
+    // `seconds` of speech at 12.2 kbit/s, 50 frames of 32 octets each
+    let speech = |seconds: usize| {
+        let mut b = b"#!AMR\n".to_vec();
+        for _ in 0..50 * seconds {
+            b.push(0x3C);
+            b.extend_from_slice(&[0; 31]);
+        }
+        file("audio/amr", "voice.amr", b)
+    };
+    let clip = || {
+        let mut b = b"\0\0\0\x0cftyp3gp4\0\0\0\x24moov\0\0\0\x1cmvhd".to_vec();
+        b.extend_from_slice(&[0; 12]);
+        b.extend_from_slice(&1_000u32.to_be_bytes());
+        b.extend_from_slice(&12_500u32.to_be_bytes());
+        file("video/3gpp", "clip.3gp", b)
+    };
+    assert_eq!(
+        slides_of(alloc::vec![photo(), text_part("Hello"), speech(3)]),
+        "<par dur=\"8000ms\"><img src=\"cid:p1\" region=\"Image\"/><text src=\"cid:p2\" region=\"Text\"/>\
+         <audio src=\"cid:p3\"/></par>"
+    );
+    assert_eq!(
+        slides_of(alloc::vec![file("text/x-vcard", "a.vcf", b"BEGIN:VCARD".to_vec())]),
+        "<par dur=\"8000ms\"></par>"
+    );
+    assert_eq!(
+        slides_of(alloc::vec![text_part("Listen"), speech(11)]),
+        "<par dur=\"11000ms\"><text src=\"cid:p1\" region=\"Text\"/><audio src=\"cid:p2\"/></par>"
+    );
+    assert_eq!(
+        slides_of(alloc::vec![text_part("Look"), clip(), speech(1), photo()]),
+        "<par dur=\"12500ms\"><video src=\"cid:p2\" region=\"Image\"/><text src=\"cid:p1\" region=\"Text\"/></par>\
+         <par dur=\"8000ms\"><img src=\"cid:p4\" region=\"Image\"/><audio src=\"cid:p3\"/></par>"
+    );
+}
+
 /// A sent message is kept for the host and confirmed; with the echo on it comes back from its recipient after
 /// `ECHO_DELAY_S`, its parts unchanged.
 #[test]

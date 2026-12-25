@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A phone's flash image (`ngfxe_fw_media`), its files as the apps follow and save them (`ngfxe_app_files`), and a file by
-//! itself (`ngfxe_media`): what it is and whether it is whole, over any bytes, name and store type; and the names it is
+//! itself (`ngfxe_media`): what it is, whether it is whole and how long it plays, over any bytes, name and store type; and the names it is
 //! saved under. The names' properties hold whatever the phone called it: never empty, never a device's, never hidden or
 //! refused characters, never an ending but its kind's or one that names data, short enough for every file system, the same
 //! when saved again, and in a batch never the same path twice.
@@ -12,7 +12,7 @@ use ngfxe_fw_media::{DriveNode, MAX_DEPTH, MAX_ENTRIES, Mark, Media, PrebuiltSet
 use ngfxe_media::kind::extension_of;
 use ngfxe_media::midlet::{About, ICON_MAX};
 use ngfxe_media::names::{self, Class, Taken};
-use ngfxe_media::{Hint, Kind, Limits, sniff, whole};
+use ngfxe_media::{Hint, Kind, Limits, length_ms, sniff, whole};
 use ngfxe_testkit::synth::phone;
 
 use crate::{pick, split_nul};
@@ -33,6 +33,7 @@ pub fn media(data: &[u8]) {
         );
         let _ = whole(bytes, found.kind);
         let _ = whole(bytes, kind(sel));
+        let _ = length_ms(bytes, kind(sel));
         java_app(bytes, rest.get(..rest.len() - bytes.len()).unwrap_or_default());
         return;
     }
