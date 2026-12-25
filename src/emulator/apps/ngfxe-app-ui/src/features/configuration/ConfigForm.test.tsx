@@ -38,8 +38,9 @@ const PART_OF: Record<string, string> = {
   live_camera: "camera",
   live_mic: "mic_file",
   skin: "look",
-  // the basic headset is one of the Pop-Port's choices
+  // the basic headset and the USB cable are two of the Pop-Port's choices
   headset: "pop_port",
+  usb_cable: "pop_port",
 };
 
 /** The rows only a running phone has (its connectors: switched as it runs). */
@@ -480,8 +481,20 @@ describe("the configuration form", () => {
     // the Pop-Port's one choice: none, the basic headset, the identified accessories
     const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "Pop-Port" });
     expect(select.closest("[data-config-row]")).toHaveAttribute("data-config-row", "pop_port");
-    expect([...select.options].map((o) => o.value)).toEqual(["", "headset", "identified-headset", "car-kit"]);
-    expect([...select.options].map((o) => o.text)).toEqual(["None", "Headset", "Identified headset", "Car kit"]);
+    expect([...select.options].map((o) => o.value)).toEqual([
+      "",
+      "headset",
+      "usb-cable",
+      "identified-headset",
+      "car-kit",
+    ]);
+    expect([...select.options].map((o) => o.text)).toEqual([
+      "None",
+      "Headset",
+      "USB cable",
+      "Identified headset",
+      "Car kit",
+    ]);
     expect(select.value).toBe("car-kit");
     // what the identified one chosen is, in a few words, under the choice
     expect(document.querySelector('[data-config-row="pop_port"] [data-accessory-words]')?.textContent).toBe(
@@ -492,11 +505,13 @@ describe("the configuration form", () => {
     );
     // each choice the options keep: none, the basic headset, an identified one
     fireEvent.change(select, { target: { value: "headset" } });
-    expect(changes.at(-1)).toEqual({ headset: true, pop_port: "" });
+    expect(changes.at(-1)).toEqual({ headset: true, usb_cable: false, pop_port: "" });
+    fireEvent.change(select, { target: { value: "usb-cable" } });
+    expect(changes.at(-1)).toEqual({ headset: false, usb_cable: true, pop_port: "" });
     fireEvent.change(select, { target: { value: "" } });
-    expect(changes.at(-1)).toEqual({ headset: false, pop_port: "" });
+    expect(changes.at(-1)).toEqual({ headset: false, usb_cable: false, pop_port: "" });
     fireEvent.change(select, { target: { value: "car-kit" } });
-    expect(changes.at(-1)).toEqual({ headset: false, pop_port: "car-kit" });
+    expect(changes.at(-1)).toEqual({ headset: false, usb_cable: false, pop_port: "car-kit" });
     cleanup();
     // the basic headset kept: the choice shows it, no words under it
     renderIn(h, shown("stopped", { headset: true }));

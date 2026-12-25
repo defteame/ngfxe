@@ -109,7 +109,7 @@ pub(crate) struct Front {
     /// gprs=1,internet=operator (or host)
     #[arg(long, value_name = "FILE.jad", conflicts_with = "replay", help_heading = "ngfxe")]
     pub(super) ota_offer: Vec<String>,
-    /// Plug an accessory in at STEP (repeatable): charger-jack=charger, pop-port=headset, sim=sim-card, or
+    /// Plug an accessory in at STEP (repeatable): charger-jack=charger, pop-port=headset or usb-cable, sim=sim-card, or
     /// pop-port=car-kit, loopset, handsfree, music-stand or identified-headset (these need the port fitted: --fit
     /// pop-port=empty)
     #[arg(

@@ -148,6 +148,8 @@ describe("the connectors", () => {
     // the button of an identified accessory, no basic headset in
     expect(plugState(s, "hook", true)).toEqual({ on: false, words: "Up" });
     expect(plugState({ ...s, hook: true }, "hook", true)).toEqual({ on: true, words: "Held down" });
+    expect(plugState(s, "usb")).toEqual({ on: false, words: "Unplugged" });
+    expect(plugState({ ...s, usb_cable: true }, "usb")).toEqual({ on: true, words: "Plugged in" });
     expect(plugState(s, "simout")).toEqual({ on: true, words: "Inserted" });
     expect(plugState({ ...s, sim: "out" }, "simout")?.words).toBe("Removed");
     expect(plugState({ ...s, sim: "none" }, "simout")?.words).toBe("None");

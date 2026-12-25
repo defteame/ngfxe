@@ -115,6 +115,7 @@ const STATUS: PhoneStatus = {
   charger: false,
   charging: false,
   headset: false,
+  usb_cable: false,
   hook: false,
   sim: "in",
   attached: [],

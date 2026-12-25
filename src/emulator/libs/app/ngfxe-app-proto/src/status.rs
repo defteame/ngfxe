@@ -110,6 +110,9 @@ pub struct PhoneStatus {
     pub headset: bool,
     /// The headset's button is held.
     pub hook: bool,
+    /// A USB cable is in.
+    #[serde(default)]
+    pub usb_cable: bool,
     /// The SIM holder.
     pub sim: SimHolder,
     /// What is in each of the phone's connectors, in the face's order (`Face::connectors`): the accessory's id, or null

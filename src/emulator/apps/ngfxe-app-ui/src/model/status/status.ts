@@ -151,6 +151,8 @@ export function plugState(
         on: s.hook,
         words: !button ? w.hook.none : s.hook ? w.hook.down : w.hook.up,
       };
+    case "usb":
+      return { on: s.usb_cable, words: s.usb_cable ? w.usb.in : w.usb.out };
     case "simout":
       return { on: s.sim === "in", words: w.sim[s.sim] };
     default:
@@ -254,6 +256,7 @@ export function emptyStatus(): PhoneStatus {
     charger: false,
     charging: false,
     headset: false,
+    usb_cable: false,
     hook: false,
     sim: "none",
     attached: [],

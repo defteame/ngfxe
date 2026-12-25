@@ -186,7 +186,7 @@ pub(super) async fn hello(
     if let Ok(Some(b)) = store.read(&layout::config_file(LAUNCHER_FILE)).await {
         w.borrow_mut().recent = Recent::from_toml(&String::from_utf8_lossy(&b));
     }
-    refresh(w).await;
+    Box::pin(refresh(w)).await;
     Box::pin(crate::web::skins::library(w)).await;
     kick_keeper(w);
 }

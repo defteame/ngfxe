@@ -86,6 +86,8 @@ A developer build of the command line (`--features wd2`) runs:
 - its battery, full or with a charge you choose: its bars, its warnings and its charging follow it;
 - a charger and a headset plugged in while it runs, and its SIM card taken out;
 - the texts on its SIM card, listed, copied to the phone and deleted, and fixed dialling, switched on with PIN2;
+- a USB cable to a PC: the phone shows its USB sign, the PC lists its folders and copies files both ways, and a `.sis` or
+  `.jar` handed over opens its installer;
 - its power key, a charger and the clock's alarm, which start it again once it has switched itself off, and the restarts
   its software asks for, such as after a factory reset;
 - its Bluetooth, with the emulator's own *ngfxe PC* and *ngfxe Headset* beside it: it finds them and pairs with them,
@@ -95,7 +97,9 @@ A developer build of the command line (`--features wd2`) runs:
 
 What is missing:
 
-- It has no USB.
+- Over its USB cable a PC reaches its files alone, not its modem, contacts or calendar.
+- Its software takes notice of a USB cable only as it goes in. One that is in while the phone starts is found once it is
+  taken out and put in again.
 - Over Bluetooth it finds no other devices than those two. Two emulated phones do not find each other.
 - Bluetooth sometimes stays Off when you switch it on. Choose On again.
 - If Bluetooth is off when you send something and you let the phone switch it on, the phone can go back without sending.

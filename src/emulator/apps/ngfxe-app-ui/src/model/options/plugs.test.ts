@@ -11,6 +11,7 @@ import { defaultOptions } from "./options";
 import {
   BASIC_HEADSET,
   POP_PORT_FREE_MS,
+  USB_CABLE,
   buttonIn,
   keptAfter,
   onLine,
@@ -24,10 +25,10 @@ import {
   popPortWaits,
 } from "./plugs";
 
-/** The reference boards' three connectors, the Pop-Port taking a basic headset and three identified accessories; their
- *  plug keys, and a key of the phone's own. */
+/** The reference boards' three connectors, the Pop-Port taking a basic headset, a USB cable and three identified
+ *  accessories; their plug keys, and a key of the phone's own. */
 const face = {
-  kinds: ["plug", "plug", "plug", "press"],
+  kinds: ["plug", "plug", "plug", "press", "plug"],
   connectors: [
     {
       id: "charger-jack",
@@ -40,6 +41,7 @@ const face = {
       kind: "pop-port",
       options: [
         { id: "headset", title: "Headset", key: 1, inside: "plugged in", identified: false },
+        { id: "usb-cable", title: "USB cable", key: 4, inside: "plugged in", identified: false },
         { id: "identified-headset", title: "Identified headset", key: null, inside: "plugged in", identified: true },
         { id: "loopset", title: "Loopset", key: null, inside: "plugged in", identified: true },
         { id: "car-kit", title: "Car kit", key: null, inside: "plugged in", identified: true },
@@ -64,9 +66,28 @@ const status = (patch: Partial<PhoneStatus>): PhoneStatus => ({
 
 describe("the plugs a phone is left with", () => {
   it("are read from its status: the pin accessories by their own flags, the line's by what names itself there", () => {
-    expect(plugsOf(face, status({}))).toEqual({ charger: false, headset: false, sim_holder: true, pop_port: "" });
+    expect(plugsOf(face, status({}))).toEqual({
+      charger: false,
+      headset: false,
+      usb_cable: false,
+      sim_holder: true,
+      pop_port: "",
+    });
     const all = status({ charger: true, headset: true, sim: "out", attached: ["charger", "car-kit", null] });
-    expect(plugsOf(face, all)).toEqual({ charger: true, headset: true, sim_holder: false, pop_port: "car-kit" });
+    expect(plugsOf(face, all)).toEqual({
+      charger: true,
+      headset: true,
+      usb_cable: false,
+      sim_holder: false,
+      pop_port: "car-kit",
+    });
+    expect(plugsOf(face, status({ usb_cable: true, attached: [null, USB_CABLE, "sim-card"] }))).toEqual({
+      charger: false,
+      headset: false,
+      usb_cable: true,
+      sim_holder: true,
+      pop_port: "",
+    });
     // a basic headset alone is no identified accessory
     expect(onLine(face, status({ headset: true, attached: [null, "headset", "sim-card"] }))).toBe("");
   });
@@ -78,6 +99,7 @@ describe("the plugs a phone is left with", () => {
     expect(keptAfter(face, idle, car, o)).toEqual({
       charger: false,
       headset: false,
+      usb_cable: false,
       sim_holder: true,
       pop_port: "car-kit",
     });
@@ -107,19 +129,21 @@ describe("the plugs a phone is left with", () => {
 });
 
 describe("the Pop-Port's one choice", () => {
-  it("maps onto the options: none, the basic headset, or an identified accessory, one at a time", () => {
-    expect(popPortOptions("")).toEqual({ headset: false, pop_port: "" });
-    expect(popPortOptions(BASIC_HEADSET)).toEqual({ headset: true, pop_port: "" });
-    expect(popPortOptions("car-kit")).toEqual({ headset: false, pop_port: "car-kit" });
-    for (const c of ["", BASIC_HEADSET, "car-kit", "identified-headset"])
+  it("maps onto the options: none, the basic headset, the USB cable or an identified accessory, one at a time", () => {
+    expect(popPortOptions("")).toEqual({ headset: false, usb_cable: false, pop_port: "" });
+    expect(popPortOptions(BASIC_HEADSET)).toEqual({ headset: true, usb_cable: false, pop_port: "" });
+    expect(popPortOptions(USB_CABLE)).toEqual({ headset: false, usb_cable: true, pop_port: "" });
+    expect(popPortOptions("car-kit")).toEqual({ headset: false, usb_cable: false, pop_port: "car-kit" });
+    for (const c of ["", BASIC_HEADSET, USB_CABLE, "car-kit", "identified-headset"])
       expect(popPortChoiceOf(popPortOptions(c))).toBe(c);
     // options of an earlier version with both: the identified accessory, the line's
-    expect(popPortChoiceOf({ headset: true, pop_port: "loopset" })).toBe("loopset");
+    expect(popPortChoiceOf({ headset: true, usb_cable: false, pop_port: "loopset" })).toBe("loopset");
   });
 
-  it("reads the running phone's: the identified accessory on the line, else the basic headset where it is in", () => {
+  it("reads the running phone's: the identified accessory on the line, else the headset or the USB cable that is in", () => {
     expect(popPortNow(face, status({}))).toBe("");
     expect(popPortNow(face, status({ headset: true, attached: [null, "headset", "sim-card"] }))).toBe(BASIC_HEADSET);
+    expect(popPortNow(face, status({ usb_cable: true, attached: [null, USB_CABLE, "sim-card"] }))).toBe(USB_CABLE);
     expect(popPortNow(face, status({ attached: [null, "car-kit", "sim-card"] }))).toBe("car-kit");
   });
 
@@ -139,6 +163,14 @@ describe("the Pop-Port's one choice", () => {
     expect(popPortSteps(face, headset, "car-kit")).toEqual({ out: [BASIC_HEADSET], into: "car-kit" });
     // one identified accessory for another
     expect(popPortSteps(face, car, "loopset")).toEqual({ out: ["car-kit"], into: "loopset" });
+    // the USB cable takes the headset's place and an identified accessory's, and gives it back
+    const cable = status({ usb_cable: true, attached: [null, USB_CABLE, "sim-card"] });
+    expect(popPortSteps(face, headset, USB_CABLE)).toEqual({ out: [BASIC_HEADSET], into: USB_CABLE });
+    expect(popPortSteps(face, car, USB_CABLE)).toEqual({ out: ["car-kit"], into: USB_CABLE });
+    expect(popPortSteps(face, cable, BASIC_HEADSET)).toEqual({ out: [USB_CABLE], into: BASIC_HEADSET });
+    expect(popPortSteps(face, cable, "car-kit")).toEqual({ out: [USB_CABLE], into: "car-kit" });
+    expect(popPortSteps(face, cable, "")).toEqual({ out: [USB_CABLE], into: null });
+    expect(popPortSteps(face, cable, USB_CABLE)).toEqual({ out: [], into: null });
     // the same again: nothing
     expect(popPortSteps(face, car, "car-kit")).toEqual({ out: [], into: null });
     expect(popPortSteps(face, headset, BASIC_HEADSET)).toEqual({ out: [], into: null });
@@ -166,11 +198,12 @@ describe("the Pop-Port's one choice", () => {
 });
 
 describe("the Pop-Port's choices", () => {
-  it("are none, the basic headset, then the identified accessories, no two sharing a label", () => {
+  it("are none, the basic headset, the USB cable, then the identified accessories, no two sharing a label", () => {
     const port = face.connectors[1]?.options ?? [];
     expect(popPortChoices(port)).toEqual([
       { value: "", label: "None" },
       { value: "headset", label: "Headset" },
+      { value: "usb-cable", label: "USB cable" },
       { value: "identified-headset", label: "Identified headset" },
       { value: "loopset", label: "Loopset" },
       { value: "car-kit", label: "Car kit" },

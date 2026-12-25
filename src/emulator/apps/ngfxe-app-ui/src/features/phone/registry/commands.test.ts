@@ -183,6 +183,7 @@ describe("the commands' registry", () => {
     expect(choices()).toEqual([
       ["None", true],
       ["Headset", false],
+      ["USB cable", false],
       ["Identified headset", false],
       ["Car kit", false],
     ]);

@@ -766,6 +766,7 @@ describe("the menus and dialogs", () => {
     expect(first).toEqual([
       ["None", "true"],
       ["Headset", "false"],
+      ["USB cable", "false"],
       ["Identified headset", "false"],
       ["Car kit", "false"],
     ]);

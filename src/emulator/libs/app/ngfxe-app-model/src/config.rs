@@ -12,9 +12,9 @@
 //! - a field the session reads at the start but a running phone takes a command for (what is in front of the camera,
 //!   [`Applies::CameraSource`]) is Live by that command;
 //! - a setting outside the options is Live only by a command a running phone takes, which its row names ([`Applies`]);
-//! - a kept plug (the charger, the headset, the SIM card, the Pop-Port's identified accessory) is Live by the plug
-//!   command and restored by a start ([`PhoneOptions::kept_plug`]), never the session's options, so the phone's
-//!   identity is the same whatever is plugged in; the kept sensor settings likewise, by the sensor command
+//! - a kept plug (the charger, the headset, the USB cable, the SIM card, the Pop-Port's identified accessory) is Live by
+//!   the plug command and restored by a start ([`PhoneOptions::kept_plug`]), never the session's options, so the
+//!   phone's identity is the same whatever is plugged in; the kept sensor settings likewise, by the sensor command
 //!   ([`Applies::Sensor`]).
 
 use serde::{Deserialize, Serialize};
@@ -73,8 +73,8 @@ pub enum Applies {
     Record,
     /// An accessory plugged into one of the phone's connectors or pulled out (`phone.plug { connector, accessory }`),
     /// on the row of a connector of its kind (from the face's connectors): `sim_holder` a SIM holder's, `charger` a DC
-    /// jack's, `headset` a Pop-Port's plug key, `pop_port` the Pop-Port's identified accessories. Kept and restored at
-    /// start ([`PhoneOptions::kept_plug`]).
+    /// jack's, `headset` and `usb_cable` a Pop-Port's plug keys, `pop_port` the Pop-Port's identified accessories. Kept
+    /// and restored at start ([`PhoneOptions::kept_plug`]).
     Plug,
     /// This computer's camera (`live_camera`).
     LiveCamera,
@@ -233,6 +233,7 @@ pub const ITEMS: &[Item] = &[
     live_field("keep_sounds", Group::Audio, "Keep captured sounds", Applies::Sounds),
     live_field("sounds_kept", Group::Audio, "Captured sounds kept", Applies::Sounds),
     plug("headset", Group::Audio, "Headset"),
+    plug("usb_cable", Group::Audio, "USB cable"),
     // beside the virtual PC, not in the machine: no session reads it
     live_field("bluetooth_headset", Group::Audio, "Bluetooth headset", Applies::View),
     plug("pop_port", Group::Audio, "Pop-Port accessory"),
@@ -352,6 +353,7 @@ mod tests {
             "cover" => o.cover = true,
             "charger" => o.charger = !o.charger,
             "headset" => o.headset = !o.headset,
+            "usb_cable" => o.usb_cable = !o.usb_cable,
             "bluetooth_headset" => o.bluetooth_headset = !o.bluetooth_headset,
             "sim_holder" => o.sim_holder = !o.sim_holder,
             "pop_port" => o.pop_port = "car-kit".into(),
@@ -395,9 +397,10 @@ mod tests {
 
     /// The reference boards' plugs, as `PhoneOptions::kept_plug` reads them: the connector's kind, the accessory, whether
     /// it names itself on the Pop-Port's line.
-    const PLUGGED: [(&str, &str, bool); 5] = [
+    const PLUGGED: [(&str, &str, bool); 6] = [
         ("dc-jack", "charger", false),
         ("pop-port", "headset", false),
+        ("pop-port", "usb-cable", false),
         ("headset-jack", "headset", false),
         ("sim-holder", "sim-card", false),
         ("pop-port", "car-kit", true),

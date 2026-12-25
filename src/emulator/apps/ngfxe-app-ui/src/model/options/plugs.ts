@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
-// The plugs a phone keeps (`PhoneOptions::kept_plug`): charger, basic headset, the SIM card in its holder, and the
-// accessory on the Pop-Port's line; the Pop-Port's one choice (none, the basic headset or an identified accessory) over
-// the two options that keep it. Each is a Live row: a change on the running phone (by row, menu or the phone's
-// keys) is kept in its options, and the core puts it back at the next start from memory or image (a snapshot holds its
-// own).
+// The plugs a phone keeps (`PhoneOptions::kept_plug`): charger, basic headset, USB cable, the SIM card in its holder,
+// and the accessory on the Pop-Port's line; the Pop-Port's one choice (none, the basic headset, the USB cable or an
+// identified accessory) over the three options that keep it. Each is a Live row: a change on the running phone (by row,
+// menu or the phone's keys) is kept in its options, and the core puts it back at the next start from memory or image (a
+// snapshot holds its own).
 
 import type { Face, PhoneOptions, PhoneStatus } from "../../core/types";
 
 /** The plugs of a phone's options. */
-type Plugs = Pick<PhoneOptions, "charger" | "headset" | "sim_holder" | "pop_port">;
+type Plugs = Pick<PhoneOptions, "charger" | "headset" | "usb_cable" | "sim_holder" | "pop_port">;
+
+/** The options the Pop-Port's one choice is kept in. */
+export type PopPortOptions = Pick<PhoneOptions, "headset" | "usb_cable" | "pop_port">;
 
 /** The face's Pop-Port index among its connectors, or -1. */
 function popPortAt(face: Face): number {
@@ -24,17 +27,33 @@ export function onLine(face: Face, s: PhoneStatus): string {
 
 /** The plugs as the running phone has them. */
 export function plugsOf(face: Face, s: PhoneStatus): Plugs {
-  return { charger: s.charger, headset: s.headset, sim_holder: s.sim !== "out", pop_port: onLine(face, s) };
+  return {
+    charger: s.charger,
+    headset: s.headset,
+    usb_cable: s.usb_cable,
+    sim_holder: s.sim !== "out",
+    pop_port: onLine(face, s),
+  };
 }
 
 /** The plugs the options keep. */
 export function keptOf(o: PhoneOptions): Plugs {
-  return { charger: o.charger, headset: o.headset, sim_holder: o.sim_holder, pop_port: o.pop_port };
+  return {
+    charger: o.charger,
+    headset: o.headset,
+    usb_cable: o.usb_cable,
+    sim_holder: o.sim_holder,
+    pop_port: o.pop_port,
+  };
 }
 
 function samePlugs(a: Plugs, b: Plugs): boolean {
   return (
-    a.charger === b.charger && a.headset === b.headset && a.sim_holder === b.sim_holder && a.pop_port === b.pop_port
+    a.charger === b.charger &&
+    a.headset === b.headset &&
+    a.usb_cable === b.usb_cable &&
+    a.sim_holder === b.sim_holder &&
+    a.pop_port === b.pop_port
   );
 }
 
@@ -65,26 +84,46 @@ export function pinIn(kind: string, s: PhoneStatus | null, o: PhoneOptions): boo
 /** The basic headset among the Pop-Port's choices (no identity: plugged in by its key while the phone runs). */
 export const BASIC_HEADSET = "headset";
 
+/** The USB cable among them, a PC at its other end (plugged in by its key too). */
+export const USB_CABLE = "usb-cable";
+
+/** The Pop-Port's accessories without an identity: what plugs each in is a key, what keeps it an option of its own. */
+const BY_KEY = [
+  { id: BASIC_HEADSET, field: "headset" },
+  { id: USB_CABLE, field: "usb_cable" },
+] as const;
+
+/** Whether `id` is one of the Pop-Port's accessories a plug key carries. */
+const isByKey = (id: string): boolean => BY_KEY.some((a) => a.id === id);
+
+/** The accessory a plug key carries that is in the Pop-Port, or "" for none. */
+function byKeyIn(o: Pick<PhoneOptions, "headset" | "usb_cable">): string {
+  return BY_KEY.find((a) => o[a.field])?.id ?? "";
+}
+
 /** The identified accessories with a button of their own, which the hook key presses as it does the basic headset's. */
 const WITH_BUTTON: readonly string[] = ["identified-headset", "loopset", "music-stand"];
 
-/** The Pop-Port's one choice as the options keep it: none (""), the basic headset, or an identified accessory's id. */
-export function popPortChoiceOf(o: Pick<PhoneOptions, "headset" | "pop_port">): string {
-  return o.pop_port !== "" ? o.pop_port : o.headset ? BASIC_HEADSET : "";
+/** The Pop-Port's one choice as the options keep it: none (""), the basic headset, the USB cable, or an identified
+ *  accessory's id. */
+export function popPortChoiceOf(o: PopPortOptions): string {
+  return o.pop_port !== "" ? o.pop_port : byKeyIn(o);
 }
 
 /** The options a Pop-Port choice keeps: one thing in the socket at a time. */
-export function popPortOptions(choice: string): Pick<PhoneOptions, "headset" | "pop_port"> {
-  if (choice === "") return { headset: false, pop_port: "" };
-  if (choice === BASIC_HEADSET) return { headset: true, pop_port: "" };
-  return { headset: false, pop_port: choice };
+export function popPortOptions(choice: string): PopPortOptions {
+  return {
+    headset: choice === BASIC_HEADSET,
+    usb_cable: choice === USB_CABLE,
+    pop_port: isByKey(choice) ? "" : choice,
+  };
 }
 
-/** The Pop-Port's choice as the running phone has it: the identified accessory on the line, else the basic headset where
- *  it is in. */
+/** The Pop-Port's choice as the running phone has it: the identified accessory on the line, else the basic headset or
+ *  the USB cable where it is in. */
 export function popPortNow(face: Face, s: PhoneStatus): string {
   const line = onLine(face, s);
-  return line !== "" ? line : s.headset ? BASIC_HEADSET : "";
+  return line !== "" ? line : byKeyIn(s);
 }
 
 /** What takes the running phone's Pop-Port to `want` (each a toggle, the core's `plug`): `out`, what is there and not
@@ -93,9 +132,9 @@ export function popPortNow(face: Face, s: PhoneStatus): string {
 export function popPortSteps(face: Face, s: PhoneStatus, want: string): { out: string[]; into: string | null } {
   const line = onLine(face, s);
   const out: string[] = [];
-  if (s.headset && want !== BASIC_HEADSET) out.push(BASIC_HEADSET);
+  for (const a of BY_KEY) if (s[a.field] && want !== a.id) out.push(a.id);
   if (line !== "" && line !== want) out.push(line);
-  const there = want === BASIC_HEADSET ? s.headset : want === line;
+  const there = BY_KEY.some((a) => a.id === want && s[a.field]) || want === line;
   return { out, into: want === "" || there ? null : want };
 }
 

@@ -458,7 +458,13 @@ describe("the connectors, a group of Actions", () => {
     // the Pop-Port: one row saying what is in it, the configuration's one choice
     const port = within(group).getByRole<HTMLSelectElement>("combobox", { name: "Pop-Port" });
     expect(port.closest("[data-pop-port-row]")).not.toBeNull();
-    expect([...port.options].map((o) => o.text)).toEqual(["None", "Headset", "Identified headset", "Car kit"]);
+    expect([...port.options].map((o) => o.text)).toEqual([
+      "None",
+      "Headset",
+      "USB cable",
+      "Identified headset",
+      "Car kit",
+    ]);
     expect(port.value).toBe("");
     // a pointer's press plugs in (pressed and let go, as the dock's row was)
     const press = vi.spyOn(h.core, "pressKey");

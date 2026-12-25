@@ -5227,6 +5227,11 @@ charger: boolean,
  */
 headset: boolean,
 /**
+ * A USB cable in the Pop-Port, a PC at its other end, kept like the charger ([`PhoneOptions::charger`]). A file
+ * without the key reads as out.
+ */
+usb_cable: boolean,
+/**
  * *Bluetooth headset*: a wireless headset near a phone with Bluetooth, there when the phone starts and changed at
  * once while it runs (Live). It never reaches the session: it stands beside the virtual PC
  * ([`crate::content::headset`]), and the phone knows of it only what it finds on the air. A file without the key
@@ -5367,6 +5372,10 @@ headset: boolean,
  * The headset's button is held.
  */
 hook: boolean,
+/**
+ * A USB cable is in.
+ */
+usb_cable: boolean,
 /**
  * The SIM holder.
  */
@@ -8225,6 +8234,15 @@ export const CONFIG_ITEMS: readonly ConfigItem[] = [
     "applies": "plug"
   },
   {
+    "id": "usb_cable",
+    "field": true,
+    "group": "audio",
+    "label": "USB cable",
+    "kind": "live",
+    "why": "",
+    "applies": "plug"
+  },
+  {
     "id": "bluetooth_headset",
     "field": true,
     "group": "audio",
@@ -8962,6 +8980,7 @@ export const DEFAULT_OPTIONS: PhoneOptions = {
   "cover": false,
   "charger": false,
   "headset": false,
+  "usb_cable": false,
   "bluetooth_headset": false,
   "sim_holder": true,
   "pop_port": "",

@@ -458,8 +458,8 @@ function checkFaceOf(manifest: string): DemoFace {
 }
 
 /** The demo board's connectors, each accessory with its plug key among `names`: the charger jack, the Pop-Port, the SIM
- *  holder (the release boards' ids); the Pop-Port also takes an identified headset and a car kit, identified
- *  accessories no key carries (`ON_LINE`). */
+ *  holder (the release boards' ids); the Pop-Port also takes a USB cable (the demo board gives it no key), and an
+ *  identified headset and a car kit, identified accessories no key carries (`ON_LINE`). */
 function connectorsOf(names: string[]): FaceConnector[] {
   const key = (n: string) => (names.includes(n) ? names.indexOf(n) : null);
   const one = (id: string, kind: string, acc: string, title: string, k: string, inside: string, dflt: boolean) => ({
@@ -470,6 +470,7 @@ function connectorsOf(names: string[]): FaceConnector[] {
   });
   const popPort = one("pop-port", "pop-port", "headset", "Headset", "headset", "plugged in", false);
   popPort.options.push(
+    { id: "usb-cable", title: "USB cable", key: null, inside: "plugged in", identified: false },
     { id: "identified-headset", title: "Identified headset", key: null, inside: "plugged in", identified: true },
     { id: "car-kit", title: "Car kit", key: null, inside: "plugged in", identified: true },
   );
@@ -486,7 +487,8 @@ const ON_LINE = new Set(["identified-headset", "car-kit"]);
 /** What is in each demo board connector, in order (the status's `attached`); `line`: the identified accessory on the
  *  Pop-Port's line. */
 function attachedOf(s: PhoneStatus, line: string | null = null): (string | null)[] {
-  return [s.charger ? "charger" : null, line ?? (s.headset ? "headset" : null), s.sim === "in" ? "sim-card" : null];
+  const inPort = s.headset ? "headset" : s.usb_cable ? "usb-cable" : null;
+  return [s.charger ? "charger" : null, line ?? inPort, s.sim === "in" ? "sim-card" : null];
 }
 
 /** The ways the demo board takes content by, as a build's content caps give them: the cable, and infrared after the
@@ -1370,6 +1372,7 @@ function status0(o: PhoneOptions): PhoneStatus {
     charger: false,
     charging: false,
     headset: false,
+    usb_cable: false,
     hook: false,
     sim: o.sim === "none" ? "none" : "in",
     attached: [null, null, o.sim === "none" ? null : "sim-card"],
@@ -2257,7 +2260,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     if (!s.drawn) s.display_light = 0;
   };
 
-  /** An accessory by id plugged in or out: the demo board's three. */
+  /** An accessory by id plugged in or out: the demo board's four. */
   const plug = (p: Running, accessory: string) => {
     counters.keyEdges++;
     const s = p.status;
@@ -2268,6 +2271,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     } else if (accessory === "headset") {
       s.headset = !s.headset;
       if (!s.headset) s.hook = false;
+    } else if (accessory === "usb-cable") {
+      s.usb_cable = !s.usb_cable;
     } else if (accessory === "sim-card") {
       s.sim = s.sim === "in" ? "out" : "in";
     }
@@ -2832,6 +2837,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           if (typeof from !== "object") {
             if (options.charger) plug(p, "charger");
             if (options.headset) plug(p, "headset");
+            if (options.usb_cable) plug(p, "usb-cable");
             if (!options.sim_holder && options.sim !== "none") plug(p, "sim-card");
             if (ON_LINE.has(options.pop_port)) plug(p, options.pop_port);
           }

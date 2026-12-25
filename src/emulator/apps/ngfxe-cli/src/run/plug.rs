@@ -2,10 +2,10 @@
 
 //! Accessories plugged in and out while the phone runs, from the command line: `--plug STEP:CONNECTOR=ACCESSORY` and
 //! `--unplug STEP:CONNECTOR=ACCESSORY` at STEP (a slice ends there exactly, so a test is deterministic), as
-//! `Command::Plug`, logged when applied. A pin accessory (the charger, a basic headset, the SIM card) moves as `--keys`
-//! moves it; an identified one (a car kit, a loopset) goes on the Pop-Port's accessory line of a phone made with that
-//! port fitted (`--fit pop-port=…`; `empty` for nothing on it) whose build's table holds it; elsewhere the session drops
-//! it and says so. A session whose phone has its Pop-Port fitted writes replay format 16.
+//! `Command::Plug`, logged when applied. A pin accessory (the charger, a basic headset, a USB cable, the SIM card) moves
+//! as `--keys` moves it; an identified one (a car kit, a loopset) goes on the Pop-Port's accessory line of a phone made
+//! with that port fitted (`--fit pop-port=…`; `empty` for nothing on it) whose build's table holds it; elsewhere the
+//! session drops it and says so. A session whose phone has its Pop-Port fitted writes replay format 16.
 
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::common::{PlugAction, PlugAt};
@@ -25,8 +25,8 @@ fn one(flag: &str, v: &str, action: PlugAction) -> Result<(u64, Command), String
     let what = PlugAt::new(connector, accessory);
     if what.recorded().is_none() {
         return Err(format!(
-            "{flag} {v}: the {accessory} at the {connector} is no plug a run takes (the charger, a basic headset, the \
-             SIM card; an identified accessory at the Pop-Port)"
+            "{flag} {v}: the {accessory} at the {connector} is no plug a run takes (the charger, a basic headset, a \
+             USB cable, the SIM card; an identified accessory at the Pop-Port)"
         ));
     }
     Ok((at, Command::Plug { what, action }))

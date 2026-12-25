@@ -30,6 +30,7 @@ export const SECTIONS: readonly { id: SectionId; title: string; fields: readonly
     fields: [
       "sound",
       "headset",
+      "usb_cable",
       "bluetooth_headset",
       "pop_port",
       "mic_file",
@@ -274,8 +275,8 @@ export function sectionSummary(
       parts.push(
         a.sound ? "Sound on" : "Sound off",
         a.buzzer === "softer" && "softer buzzer",
-        // the Pop-Port's one choice: the basic headset or an identified accessory
-        popPortChoiceOf(a) !== "" && `${popPortChoiceOf(a).replaceAll("-", " ")} plugged in`,
+        // the Pop-Port's one choice: the basic headset, the USB cable or an identified accessory
+        popPortChoiceOf(a) !== "" && `${popPortChoiceOf(a).replaceAll("-", " ").replace("usb", "USB")} plugged in`,
         a.bluetooth_headset && "Bluetooth headset",
         `microphone: ${micWords(a.mic_file)}`,
         host.camera !== false && `camera: ${cameraWords(a.camera)}`,

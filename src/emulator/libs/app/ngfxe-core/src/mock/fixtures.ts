@@ -233,6 +233,7 @@ export const IDLE: PhoneStatus = {
   charger: false,
   charging: false,
   headset: false,
+  usb_cable: false,
   hook: false,
   sim: "in",
   attached: [null, null, "sim-card"],

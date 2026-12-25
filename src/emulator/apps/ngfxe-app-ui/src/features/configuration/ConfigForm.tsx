@@ -1252,8 +1252,8 @@ export function ConfigForm({
           </Row>
         ) : null}
         {plugSwitch("headset-jack")}
-        {/* the Pop-Port's one choice, where the phone has one: none, the basic headset, or an identified accessory;
-            plugged in and pulled out while it runs, and kept */}
+        {/* the Pop-Port's one choice, where the phone has one: none, the basic headset, the USB cable, or an identified
+            accessory; plugged in and pulled out while it runs, and kept */}
         {face !== null && popPort !== null && popPort.options.length > 0 ? (
           <Row id="pop_port" label="Pop-Port" htmlFor={f("pop_port")} help={!running}>
             <PopPortChoice

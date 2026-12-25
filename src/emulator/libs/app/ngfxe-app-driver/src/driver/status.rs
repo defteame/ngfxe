@@ -152,6 +152,7 @@ fn status_of(
         steps: st.steps,
         charger: st.plugs.charger,
         headset: st.plugs.headset,
+        usb_cable: st.plugs.usb,
         vibra: st.vibra,
         net: if !st.network.cell {
             NetView::Off
@@ -222,7 +223,7 @@ mod tests {
     use ngfxe_emu_proto::payload::Plugs;
     use ngfxe_emu_session::surface::{Headset, Supply, Tone, Vibra};
 
-    /// A running phone as the session's status has it: on, a charger and a headset in.
+    /// A running phone as the session's status has it: on, a charger, a headset and a USB cable in.
     fn running() -> Status {
         Status {
             steps: 7,
@@ -232,7 +233,7 @@ mod tests {
                 charger: true,
                 headset: true,
                 sim: true,
-                usb: false,
+                usb: true,
             },
             ..Status::default()
         }
@@ -375,7 +376,7 @@ mod tests {
         assert_eq!((s.vibra, s.vibra_level, s.sound, s.sound_hz), (true, 9, true, 440));
         assert_eq!(s.net, NetView::Searching, "registered, the outputs without power");
         // nothing of the supply, the headset's button or the SIM holder: the session's plugs alone
-        assert!(s.charger && s.headset && !s.charging && !s.hook && !s.battery_cell);
+        assert!(s.charger && s.headset && s.usb_cable && !s.charging && !s.hook && !s.battery_cell);
         assert_eq!((s.vbat_mv, s.sim), (0, SimView::None));
         // no radio: the network is off, whatever the session's status says of a cell
         let mut st = running();

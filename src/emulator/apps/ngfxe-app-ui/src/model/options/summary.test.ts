@@ -189,9 +189,10 @@ describe("the sections changed from a new phone's defaults", () => {
       "Sound on · car kit plugged in · microphone: ask when used · camera: ask when used",
     );
     expect(sectionSummary("phone", opts(), "lle", host)).not.toContain("Pop-Port");
-    // the Pop-Port's one choice: the basic headset, an identified one, or the identified one where both are kept
+    // the Pop-Port's one choice: the basic headset, the USB cable, an identified one, or the identified one where both are kept
     const media = (patch: Partial<PhoneOptions>) => sectionSummary("media", opts(patch), "lle", host).split(" · ")[1];
     expect(media({ headset: true })).toBe("headset plugged in");
+    expect(media({ usb_cable: true })).toBe("USB cable plugged in");
     expect(media({ pop_port: "identified-headset" })).toBe("identified headset plugged in");
     expect(media({ headset: true, pop_port: "loopset" })).toBe("loopset plugged in");
     expect(media({})).toBe("microphone: ask when used");

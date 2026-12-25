@@ -226,6 +226,9 @@ pub struct PhoneOptions {
     /// A basic headset in the Pop-Port or a headset socket, kept like the charger ([`PhoneOptions::charger`]). A file
     /// without the key reads as out.
     pub headset: bool,
+    /// A USB cable in the Pop-Port, a PC at its other end, kept like the charger ([`PhoneOptions::charger`]). A file
+    /// without the key reads as out.
+    pub usb_cable: bool,
     /// *Bluetooth headset*: a wireless headset near a phone with Bluetooth, there when the phone starts and changed at
     /// once while it runs (Live). It never reaches the session: it stands beside the virtual PC
     /// ([`crate::content::headset`]), and the phone knows of it only what it finds on the air. A file without the key
@@ -343,6 +346,7 @@ impl Default for PhoneOptions {
             cover: false,
             charger: false,
             headset: false,
+            usb_cable: false,
             bluetooth_headset: false,
             sim_holder: true,
             pop_port: String::new(),
@@ -363,6 +367,9 @@ impl Default for PhoneOptions {
 /// board whose Pop-Port takes identified accessories ([`PhoneOptions::apply`]). As a [`PhoneOptions::pop_port`] value,
 /// it means nothing plugged in.
 pub const POP_PORT_LINE: &str = "empty";
+
+/// The USB cable among a Pop-Port's accessories, by id: the one a plug key carries beside the headset.
+const USB_CABLE: &str = "usb-cable";
 
 /// [`PhoneOptions::camera_access`], [`PhoneOptions::mic_access`]: this computer's camera or microphone is the phone's
 /// when it uses it, with no question.
@@ -707,14 +714,15 @@ impl PhoneOptions {
     /// What a start from the phone's memory or image does at a connector of kind `kind` (`dc-jack`, `pop-port`,
     /// `headset-jack`, `sim-holder`) for `accessory` (`identified`: one that names itself on the Pop-Port's line, else
     /// one a plug key carries): `Some(true)` plugs it in, `Some(false)` pulls it out (the SIM card taken out), `None`
-    /// leaves it as a phone starts (charger and headset out, SIM card in, nothing on the line). This is how a cold start
-    /// restores the kept plugs ([`PhoneOptions::charger`], [`PhoneOptions::headset`], [`PhoneOptions::sim_holder`],
-    /// [`PhoneOptions::pop_port`]).
+    /// leaves it as a phone starts (charger, headset and USB cable out, SIM card in, nothing on the line). This is how a
+    /// cold start restores the kept plugs ([`PhoneOptions::charger`], [`PhoneOptions::headset`],
+    /// [`PhoneOptions::usb_cable`], [`PhoneOptions::sim_holder`], [`PhoneOptions::pop_port`]).
     #[must_use]
     pub fn kept_plug(&self, kind: &str, accessory: &str, identified: bool) -> Option<bool> {
         match (kind, identified) {
             ("pop-port", true) => (self.pop_port_accessory() == Some(accessory)).then_some(true),
             ("dc-jack", false) => self.charger.then_some(true),
+            ("pop-port", false) if accessory == USB_CABLE => self.usb_cable.then_some(true),
             ("pop-port" | "headset-jack", false) => self.headset.then_some(true),
             ("sim-holder", false) => (!self.sim_holder && self.sim != SimChoice::None).then_some(false),
             _ => None,
@@ -787,7 +795,7 @@ impl PhoneOptions {
     /// Options read from `options.toml` text over `base`. A missing key keeps `base`'s value, except: without
     /// `far_end`, the far end is `idle` and the built-in sample becomes silence; without `camera` or `mic_file`, `ask`
     /// becomes the test card or the built-in sample; without one of the internet's keys, that option is off (pages
-    /// converted); without `charger`, `headset` or `sim_holder`, charger and headset out and SIM in; without
+    /// converted); without `charger`, `headset`, `usb_cable` or `sim_holder`, the first three out and SIM in; without
     /// `bluetooth_headset`, none near; without `pop_port`, or with `empty`, nothing plugged in; without `realistic_lcd`,
     /// it is on; without `lcd_strength`, it is the display part's own; without `buzzer`, it is brighter.
     /// `internet = false` (no longer written), or no `internet` and no `internet_host` key, means no internet beyond the
@@ -806,8 +814,8 @@ impl PhoneOptions {
         // this computer's devices on a kept phone)
         let camera_had = table.contains_key("camera");
         let mic_had = table.contains_key("mic_file");
-        // no plug keys: the charger and the headset out, the SIM card in
-        let plugs_had = ["charger", "headset", "sim_holder"].map(|k| table.contains_key(k));
+        // no plug keys: the charger, the headset and the USB cable out, the SIM card in
+        let plugs_had = ["charger", "headset", "usb_cable", "sim_holder"].map(|k| table.contains_key(k));
         // no `bluetooth_headset`: none near, whatever the base says
         let near_said = table.contains_key("bluetooth_headset");
         // no `keep_sounds`: captured sounds kept as the host keeps them, whatever the base says
@@ -852,9 +860,10 @@ impl PhoneOptions {
         if !mic_had && o.mic_ask() {
             o.mic_file = MicSource::Sample;
         }
-        let [charger, headset, sim_holder] = plugs_had;
+        let [charger, headset, usb_cable, sim_holder] = plugs_had;
         o.charger &= charger;
         o.headset &= headset;
+        o.usb_cable &= usb_cable;
         o.sim_holder |= !sim_holder;
         o.bluetooth_headset &= near_said;
         if !sounds_said {
@@ -1714,10 +1723,11 @@ mod tests {
     #[test]
     fn the_plugs_left_are_kept_and_put_back_at_the_next_start() {
         let d = PhoneOptions::default();
-        assert!(!d.charger && !d.headset && d.sim_holder);
+        assert!(!d.charger && !d.headset && !d.usb_cable && d.sim_holder);
         for (kind, acc) in [
             ("dc-jack", "charger"),
             ("pop-port", "headset"),
+            ("pop-port", "usb-cable"),
             ("headset-jack", "headset"),
             ("sim-holder", "sim-card"),
         ] {
@@ -1731,6 +1741,19 @@ mod tests {
         };
         assert_eq!(left.kept_plug("dc-jack", "charger", false), Some(true));
         assert_eq!(left.kept_plug("pop-port", "headset", false), Some(true));
+        assert_eq!(
+            left.kept_plug("pop-port", "usb-cable", false),
+            None,
+            "the headset's own"
+        );
+        let cable = PhoneOptions {
+            usb_cable: true,
+            ..PhoneOptions::default()
+        };
+        assert_eq!(cable.kept_plug("pop-port", "usb-cable", false), Some(true));
+        assert_eq!(cable.kept_plug("pop-port", "headset", false), None, "the cable's own");
+        assert_eq!(PhoneOptions::from_toml(&cable.to_toml(), &d).as_ref(), Ok(&cable));
+        assert!(!PhoneOptions::from_toml("sound = true\n", &cable).unwrap().usb_cable);
         assert_eq!(left.kept_plug("headset-jack", "headset", false), Some(true));
         assert_eq!(left.kept_plug("sim-holder", "sim-card", false), Some(false));
         let no_card = PhoneOptions {
