@@ -3030,6 +3030,32 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the 6600's infrared with a computer in front of it, its die started for the first time: an app and a picture
+    // arrive, and the picture goes back (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and
+    // says so, without one)
+    Row::new(
+        "features-wd2-infrared",
+        "a WD2 phone's infrared takes an app and a picture from a computer and sends one back (wd2_infrared)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_infrared",
+                "--locked",
+            ],
+            "files no longer go both ways over a WD2 phone's infrared: the computer did not find the phone or lost it, a \
+             file came with another name, length or content, the phone did not install the app or start it, or the run \
+             stopped",
+        ),
+    )
+    .of("wd2"),
     // the desktop's core with each phone's die started again: files put on the running phone's memory card and deleted from
     // it, the phone switched off for it and on again; and every file of its drives saved as the die has it (needs the dies in
     // NGFXE_CACHE, which features-wd2-factory makes; it skips a phone, and says so, without its die)

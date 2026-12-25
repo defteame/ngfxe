@@ -797,6 +797,35 @@ pub fn gif() -> Vec<u8> {
     g
 }
 
+/// A GIF87a of `w` x `h` in 128 greys. Every code is a byte: the table is cleared before one needs nine bits.
+pub fn gif_of(w: u16, h: u16) -> Vec<u8> {
+    const CLEAR: u8 = 128;
+    let mut g = b"GIF87a".to_vec();
+    g.extend(w.to_le_bytes());
+    g.extend(h.to_le_bytes());
+    g.extend_from_slice(&[0xF6, 0, 0]);
+    g.extend((0..128u8).flat_map(|v| [v * 2; 3]));
+    g.extend_from_slice(&[0x2C, 0, 0, 0, 0]);
+    g.extend(w.to_le_bytes());
+    g.extend(h.to_le_bytes());
+    g.extend_from_slice(&[0, 7]);
+    let greys: Vec<u8> = (0..u32::from(h))
+        .flat_map(|y| (0..u32::from(w)).map(move |x| ((x + y) * 4 % 128) as u8))
+        .collect();
+    let mut codes = Vec::new();
+    for run in greys.chunks(120) {
+        codes.push(CLEAR);
+        codes.extend_from_slice(run);
+    }
+    codes.push(CLEAR + 1);
+    for block in codes.chunks(255) {
+        g.push(block.len() as u8);
+        g.extend_from_slice(block);
+    }
+    g.extend_from_slice(&[0, 0x3B]);
+    g
+}
+
 /// A PNG of `w` x `h`, greyscale, its IDAT deflated.
 pub fn png(w: u32, h: u32) -> Vec<u8> {
     fn chunk(out: &mut Vec<u8>, ty: &[u8; 4], data: &[u8]) {

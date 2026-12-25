@@ -1389,6 +1389,7 @@ features-wd2-flash long wd2
 features-wd2-files long wd2
 features-wd2-recorder long wd2
 features-wd2-camera long wd2
+features-wd2-infrared long wd2
 features-wd2-app-card long wd2
 features-wd2-restart long wd2
 long-sounds-variants long
@@ -1734,6 +1735,7 @@ parity-tier-ab parity
             "wd2_files",
             "wd2_recorder",
             "wd2_camera",
+            "wd2_infrared",
         ] {
             assert!(
                 !covers("ngfxe-tests", t, None),

@@ -46,6 +46,11 @@ ngfxe-cpu-c55x = { workspace = true, features = ["trace", "harness"] }
 ngfxe-c55x-kit.workspace = true
 # content made in code, which the web, desktop and content trials install
 ngfxe-content = { workspace = true, features = ["fixture"] }
+# content installed on tested builds: the install flow and the file system's messages
+ngfxe-app-model = { workspace = true, features = ["content"] }
+# the PC's engines, for the plans' and install flow's tests over the registered builds' caps (out of reach of
+# ngfxe-content's and ngfxe-app-model's layers)
+ngfxe-pc.workspace = true
 # a JAD's attributes, held equal to the network's and the cover's readers
 ngfxe-media.workspace = true
 ngfxe-dsp.workspace = true
@@ -201,8 +206,6 @@ ngfxe-app-driver = { workspace = true, features = ["native"] }
 ngfxe-app-shell = { workspace = true, features = ["native"] }
 # a phone's files as the apps read them from its flash
 ngfxe-app-files.workspace = true
-# content installed on tested builds: the install flow and the file system's messages
-ngfxe-app-model = { workspace = true, features = ["content"] }
 ngfxe-app-proto.workspace = true
 # the app model's bounds on over-the-air suites and message pictures, checked against the emulated operator's (the app
 # libraries' layer does not reach the network)
@@ -210,9 +213,6 @@ ngfxe-ipnet.workspace = true
 # the IP blocks wired from the TIKU sketch's die
 ngfxe-parts = { workspace = true, features = ["sketches"] }
 miniz_oxide.workspace = true
-# the PC's engines, for the plans' and install flow's tests over the registered builds' caps (out of reach of
-# ngfxe-content's and ngfxe-app-model's layers)
-ngfxe-pc.workspace = true
 serde.workspace = true
 # the firmware studio's identify record against the CLI's, on real inputs
 ngfxe-fw-cli.workspace = true
@@ -341,6 +341,11 @@ required-features = ["wd2"]
 [[test]]
 name = "wd2_panel"
 harness = false             # a program in 4,096 colours is on each phone's screen as it draws it
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_infrared"
+harness = false             # the 6600 takes files by infrared and sends one
 required-features = ["wd2"]
 
 [[test]]

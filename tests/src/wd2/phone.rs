@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A WD2 phone in a session, as an app holds it: the firmware trials' hand on its keys and eye on its screen
-//! (`wd2_clock`, `wd2_restart`, `wd2_panel`), and what every trial that looks at the screen asks of the panel at its end
-//! ([`panel_took_all`]).
+//! (`wd2_clock`, `wd2_infrared`, `wd2_restart`, `wd2_panel`), and what every trial that looks at the screen asks of the
+//! panel at its end ([`panel_took_all`]).
 
 use std::ops::Range;
 
@@ -10,14 +10,17 @@ use ngfxe_assembly::any::AnyNode;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::procedure::dct4_wd2;
 use ngfxe_emu_proto::api::{Command, Event};
-use ngfxe_emu_proto::common::{HostPath, MediaSlot, RtcState};
+use ngfxe_emu_proto::common::{HostPath, LinkId, MediaSlot, RtcState};
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::PowerKind;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_hostlink::frontend::guest_of;
+use ngfxe_hostlink::links::pump_steps;
 use ngfxe_node_wd2::Wd2Node;
 use ngfxe_node_wd2::panel::PanelOnDif;
 use ngfxe_testkit::trial::{Checks, Failed};
 
+use super::pc::Computer;
 use super::{ASKED_SHA256, PHONES, SCREEN, SCREEN_BUFFERS};
 use crate::fail;
 use crate::session::Frontend;
@@ -31,6 +34,8 @@ const LOOK: u64 = SECOND / 20;
 const STILL: u64 = SECOND / 2;
 /// How long a key is held.
 pub const HOLD: u64 = SECOND / 10;
+/// How long S60 takes at most to draw a view after a key, a program's start included.
+const DRAWN_BY: u64 = 20 * SECOND;
 /// How long the trial waits for each of S60's questions, and for the network to have the phone \[C:run: 16 s after
 /// power-on\].
 pub const ASKED_BY: u64 = 60 * SECOND;
@@ -77,6 +82,10 @@ pub struct Phone {
     pub f: Frontend,
     /// What was said, each with its step.
     pub said: Vec<(u64, Said)>,
+    /// The computer in front of its infrared ([`Phone::meets`]).
+    pub pc: Option<Box<Computer>>,
+    /// What it sent by infrared since the last slice.
+    air: Vec<u8>,
 }
 
 /// `build`'s place in [`PHONES`].
@@ -190,6 +199,8 @@ impl Phone {
         let mut p = Phone {
             f: Frontend::new(what, s),
             said: Vec::new(),
+            pc: None,
+            air: Vec::new(),
         };
         p.take();
         Ok(p)
@@ -229,8 +240,14 @@ impl Phone {
 
     /// Takes the session's events.
     fn take(&mut self) {
-        let said = &mut self.said;
+        let (said, air) = (&mut self.said, &mut self.air);
         self.f.drain_with(|e| match e {
+            Event::LinkBytes {
+                link: LinkId::IR,
+                to_phone: false,
+                bytes,
+                ..
+            } => air.extend(bytes),
             Event::Power(p) => said.push((p.step, Said::Power(p.kind, p.line.text.clone()))),
             Event::Osmo(o) if o.line.text.contains("\"MTC:") => {
                 said.push((o.step, Said::Software(o.line.text.clone())));
@@ -238,6 +255,24 @@ impl Phone {
             Event::Net(n) => said.push((n.step, Said::Net(n.line.text.clone()))),
             _ => {}
         });
+    }
+
+    /// A computer with infrared comes in front of it, and stays: while the phone runs, so does the computer.
+    pub fn meets(&mut self, pc: Computer) {
+        self.give(Command::OpenLink { link: LinkId::IR });
+        self.pc = Some(Box::new(pc));
+    }
+
+    /// The bytes between it and the computer.
+    fn cross(&mut self) {
+        let Some(pc) = self.pc.as_mut() else { return };
+        let bytes = pc.meet(guest_of(&self.f.s), &std::mem::take(&mut self.air));
+        if !bytes.is_empty() {
+            self.give(Command::LinkBytes {
+                link: LinkId::IR,
+                bytes,
+            });
+        }
     }
 
     /// Gives the session `c`.
@@ -253,9 +288,13 @@ impl Phone {
     /// The session stops for anything else.
     pub fn run_to(&mut self, to: u64) -> Result<(), Failed> {
         while self.at() < to {
-            let n = (to - self.at()).min(SLICE);
-            let stop = self.f.s.run(GuestDuration::Steps(n));
+            let slice = match self.pc {
+                Some(_) => pump_steps(self.f.s.machine_hz()),
+                None => SLICE,
+            };
+            let stop = self.f.s.run(GuestDuration::Steps((to - self.at()).min(slice)));
             self.take();
+            self.cross();
             if !matches!(stop, RunStop::Budget | RunStop::Off) {
                 return Err(fail(format!(
                     "{}: step {}: the session stopped: {stop:?}",
@@ -341,6 +380,26 @@ impl Phone {
                 0
             };
             stood > STILL
+        })
+    }
+
+    /// Presses `name` and runs until what it draws stands: the display below the title is another than before, and still
+    /// for a second (a program's window may stand empty for half of one before its content comes). The title's rows are left
+    /// out, for a sign may blink there; on the idle screen it blinks below them, so no key that ends there goes this way.
+    ///
+    /// # Errors
+    ///
+    /// As [`Phone::until`]'s.
+    pub fn press_drawn(&mut self, name: &str) -> Result<(), Failed> {
+        let before = self.rows(48..208);
+        self.press(name, HOLD)?;
+        let (mut last, mut stood) = (String::new(), 0);
+        self.until(&format!("a view after {name}"), DRAWN_BY, |p| {
+            let now = p.rows(48..208);
+            stood = if now == last { stood + LOOK } else { 0 };
+            let drawn = now != before && stood > 2 * STILL;
+            last = now;
+            drawn
         })
     }
 
