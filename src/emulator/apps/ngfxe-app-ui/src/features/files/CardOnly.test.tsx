@@ -78,6 +78,31 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     expect(screen.getByLabelText("Files for the memory card")).toBeInTheDocument();
   });
 
+  it("counts for All files what they open on, with and without what came with the phone", async () => {
+    const { user } = await section();
+    const row = () => within(region()).getByRole("button", { name: /^All files/ });
+    const opened = async () => {
+      await user.click(row());
+      const all = await within(region()).findByText(/^\d+ files · /);
+      const said = all.textContent;
+      await back(user);
+      return said;
+    };
+    await within(region()).findByRole("group", { name: "Kinds" });
+    await waitFor(() => {
+      expect(row()).toHaveTextContent(/^All files ?\d+ · /);
+    });
+    const every = row().textContent;
+    expect(await opened()).toBe(every.replace(/^All files ?(\d+)/, "$1 files"));
+    await user.click(within(region()).getByRole("switch", { name: "Show pre-built content" }));
+    await waitFor(() => {
+      expect(row()).toHaveTextContent(/^All files ?\d+ · /);
+    });
+    const own = row().textContent;
+    expect(own).not.toBe(every);
+    expect(await opened()).toBe(own.replace(/^All files ?(\d+)/, "$1 files"));
+  });
+
   it("asks, switches the phone off once, and says where the app is on the phone until that is closed", async () => {
     const { h, user } = await section();
     const put = vi.spyOn(h.core, "cardAdd");

@@ -48,6 +48,8 @@ import {
   type Place,
   placeLeft,
   stillThere,
+  tally,
+  type Tally,
 } from "../../model/files/listing";
 import { CARD_FOLDER } from "../../model/files/memoryCard";
 import { DEFAULT_SORT, shownOf, sortedBy, type Sort, type SortBy } from "../../model/files/order";
@@ -102,6 +104,8 @@ export interface Files {
   files: readonly PhoneFile[];
   /** The kinds with what is shown of each, its apps as apps. */
   groups: readonly GroupRow[];
+  /** What *All files* opens on: of a phone with drives all that is on them. Null until that is known. */
+  everything: Tally | null;
   /** Its files can be shown and saved now. */
   ready: boolean;
   /** The drives of a phone that has them, at the top of *All files* until their files can be shown (`ready`). */
@@ -286,9 +290,17 @@ export function useFiles(phone: string): Files {
   const onDrives = state?.drives ?? NO_LISTS;
   const byDrive = view?.drives !== undefined;
   const inFolders = kept.at === "folder";
+  // what is left out of them is counted from their lists too
+  const readsDrives = inFolders || !prebuilt;
   useEffect(() => {
-    if (inFolders && view?.drives !== undefined) void store.getState().readDrives(phone);
-  }, [store, phone, inFolders, view?.drives]);
+    if (readsDrives && view?.drives !== undefined) void store.getState().readDrives(phone);
+  }, [store, phone, readsDrives, view?.drives]);
+  const everything = useMemo(() => {
+    if (!view || !byDrive) return tally(files);
+    if (!prebuilt)
+      return drivesRead(view, onDrives) ? tally(filesOnDrives(view, onDrives).filter((x) => !isPrebuilt(x))) : null;
+    return driveRows(view, true).reduce((n, d) => ({ files: n.files + d.files, bytes: n.bytes + d.bytes }), tally([]));
+  }, [view, byDrive, onDrives, files, prebuilt]);
   const tree = useMemo(
     () => (inFolders && view && byDrive ? filesOnDrives(view, onDrives) : all),
     [inFolders, view, byDrive, onDrives, all],
@@ -365,6 +377,7 @@ export function useFiles(phone: string): Files {
     view,
     files,
     groups,
+    everything,
     ready,
     drives:
       !read && view?.state === "ready" && place.at === "folder" && place.path.length === 0

@@ -142,7 +142,7 @@ export function KindList({ f }: { f: Files }) {
             id="all"
             icon={FolderIcon}
             name={ALL_FILES_WORDS}
-            end={known ? held(f, tally(f.files)) : null}
+            end={known ? (f.everything === null ? "" : held(f, f.everything)) : null}
             onOpen={() => {
               f.go(ALL_FILES);
             }}
