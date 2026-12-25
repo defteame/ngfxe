@@ -14,6 +14,9 @@
 //! reads, the phone starts with the text on its card. One of a later ngfxe is moved aside, said, and the phone has a new
 //! card.
 //!
+//! And its core gone under it, by a panic on its thread: said, and another core started in its place opens the phone
+//! from what it had kept, twice in a row.
+//!
 //! Skips loudly without the die, and fails instead under `NGFXE_REQUIRE_CORPUS`.
 
 #![cfg(all(feature = "native", not(target_arch = "wasm32")))]
@@ -27,6 +30,7 @@
 mod support;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -39,12 +43,18 @@ use serde_json::{Value, json};
 const FILES: [&str; 3] = ["media/upp.nor", "media/upp.sim", "rtc.txt"];
 const LONG: Duration = Duration::from_secs(600);
 
-struct Tap(Mutex<Sender<Value>>);
+/// The shell's end of the core: its events to the test. Told to fail, it panics at the next one, on the core's thread,
+/// as a fault of the machine's does.
+struct Tap {
+    events: Mutex<Sender<Value>>,
+    fail: Arc<AtomicBool>,
+}
 
 impl Outlet for Tap {
     fn event(&self, envelope: String) {
+        assert!(!self.fail.swap(false, Ordering::Relaxed), "a fault of the machine's");
         let v: Value = serde_json::from_str(&envelope).expect("an envelope is JSON");
-        let _ = self.0.lock().unwrap().send(v["event"].clone());
+        let _ = self.events.lock().unwrap().send(v["event"].clone());
     }
     fn frame(&self, _message: Vec<u8>) {}
 }
@@ -142,19 +152,30 @@ struct Desk {
     core: NativeCore,
     said: Said,
     open: Value,
-    _scratch: TempDir,
+    /// Set: the core panics at its next event.
+    fail: Arc<AtomicBool>,
+    scratch: TempDir,
 }
 
 impl Desk {
     fn new(die: &Path) -> Desk {
-        let scratch = TempDir::new("native-kept").expect("a scratch directory");
+        Desk::over(TempDir::new("native-kept").expect("a scratch directory"), die)
+    }
+
+    /// The same over a folder that an earlier core may have left.
+    fn over(scratch: TempDir, die: &Path) -> Desk {
         let roots = Roots::under(scratch.path());
         std::fs::create_dir_all(&roots.config).unwrap();
         std::fs::create_dir_all(&roots.caches[0]).unwrap();
         let (tx, rx) = channel();
         let mut options = Options::new(roots, false);
         options.image = Some(die.to_path_buf());
-        let core = NativeCore::start(options, Arc::new(Tap(Mutex::new(tx)))).unwrap();
+        let fail = Arc::new(AtomicBool::new(false));
+        let tap = Tap {
+            events: Mutex::new(tx),
+            fail: Arc::clone(&fail),
+        };
+        let core = NativeCore::start(options, Arc::new(tap)).unwrap();
         let mut said = Said {
             rx,
             notices: Vec::new(),
@@ -178,7 +199,8 @@ impl Desk {
             core,
             said,
             open: json!({ "type": "open", "key": key, "options": options, "from": "kept", "dsp": "hle" }),
-            _scratch: scratch,
+            fail,
+            scratch,
         }
     }
 }
@@ -262,6 +284,57 @@ fn a_refused_state_is_said_once_and_the_folder_keeps_one_moment() {
         "{test}: {} bytes of card, said once",
         last[1].as_ref().map_or(0, Vec::len)
     );
+    desk.core.stop();
+}
+
+#[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
+fn a_phone_starts_in_another_core_after_its_core_was_gone() {
+    const TEXT: &str = "Meet at six";
+    let test = "a_phone_starts_in_another_core_after_its_core_was_gone";
+    let Some(die) = support::die_or_skip(test) else {
+        return;
+    };
+    let mut desk = Desk::new(&die);
+    let mut dir = PathBuf::new();
+    for round in 0..3 {
+        let open = desk.open.clone();
+        let Desk { core, said, .. } = &mut desk;
+        let send = |c: Value| post(core, c);
+        let before = state(&dir);
+        send(open);
+        let opened = said.next("opened", |e| e["type"] == "opened");
+        dir = PathBuf::from(opened["folder"].as_str().expect("its folder"));
+        if round > 0 {
+            assert!(state(&dir) == before, "round {round}: it opened from another state");
+        }
+        said.next("running", |e| e["type"] == "state" && e["state"] == "running");
+        send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+        said.steps(400_000_000);
+        if round == 0 {
+            send(json!({ "type": "phone", "cmd": "sms", "from": "+15550123", "text": TEXT }));
+        }
+        let t = Instant::now();
+        while !holds(std::fs::read(dir.join(FILES[1])).ok().as_ref(), TEXT) {
+            assert!(
+                t.elapsed() < Duration::from_secs(120),
+                "round {round}: the text was never kept"
+            );
+            send(json!({ "type": "phone", "cmd": "persist" }));
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        if round == 2 {
+            send(json!({ "type": "phone", "cmd": "close" }));
+            said.next("closed", |e| e["type"] == "state" && e["state"] == "closed");
+            break;
+        }
+        desk.fail.store(true, Ordering::Relaxed);
+        let gone = desk.said.next("the core's end", |e| e["type"] == "panic");
+        assert_eq!(gone["message"], "a fault of the machine's");
+        let Desk { core, scratch, .. } = desk;
+        core.stop();
+        desk = Desk::over(scratch, &die);
+    }
     desk.core.stop();
 }
 

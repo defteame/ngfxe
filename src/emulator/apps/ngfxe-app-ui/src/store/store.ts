@@ -353,6 +353,14 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
    *  the page plays the sound. */
   const outputOf = (s: AppState, context: AudioContext): AudioNode | undefined =>
     hostCan(s, "page_audio") ? deps.audioOutput?.(context) : undefined;
+  /** The core's sound given `context` to play on, and its sink to the haptics. */
+  const soundTo = (s: AppState, context: AudioContext) => {
+    attachAt(core, s.audioQueue, context, outputOf(s, context))
+      .then((sink) => deps.haptics?.sink(sink))
+      .catch((e: unknown) => {
+        console.warn("ngfxe: no sound:", e);
+      });
+  };
   const store = createStore<AppState>()((set, get) => {
     /** The running phone's model, its type designator (`RH-37`): its row's in the library, a phone's or an image's. */
     const productNow = (): string | null => {
@@ -1031,11 +1039,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const options = { ...s.draft };
         const context = deps.audio();
         if (context) {
-          attachAt(core, s.audioQueue, context, outputOf(s, context))
-            .then((sink) => deps.haptics?.sink(sink))
-            .catch((e: unknown) => {
-              console.warn("ngfxe: no sound:", e);
-            });
+          soundTo(s, context);
           // the page's sound held back or let through, as the page says (`deps.onAudio`, below)
           if (hostCan(s, "page_audio")) {
             heard = context;
@@ -1123,6 +1127,15 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         closesAsked++;
         core.closePhone();
         get().forgetContent();
+        // the core was gone: the one in its place has no sound yet, and none of this device's camera and microphone
+        if (typeof p.state === "object" && "panicked" in p.state) {
+          if (heard !== null) soundTo(get(), heard);
+          get().detachLive();
+          if (p.options.camera === "live" || p.options.mic_file === "live") {
+            const wrong = await get().attachLive();
+            if (wrong !== null) get().showNotice({ text: wrong, error: true });
+          }
+        }
         // another DSP: the core's other module, between the close and the open (*Restart now*); never the stand-in for a
         // program it has not admitted (the phone's image's offer, as at power-on)
         const asked =
@@ -1604,11 +1617,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
     const s = store.getState();
     if (context !== heard) {
       heard = context;
-      attachAt(core, s.audioQueue, context, outputOf(s, context))
-        .then((sink) => deps.haptics?.sink(sink))
-        .catch((e: unknown) => {
-          console.warn("ngfxe: no sound:", e);
-        });
+      soundTo(s, context);
       s.moveLiveSound(context);
     }
     store.setState({ soundHeld: held });

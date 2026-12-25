@@ -1293,6 +1293,55 @@ fn the_kept_state_holds_through_its_page_closed_mid_run() {
     }
 }
 
+/// The core gone under a running 6220 (`rh20-0408`), its module panicked or its worker ended by an error (`core-gone`):
+/// the page says so, and the phone starts again in another core, by *Start again* twice in a row and by *Back to Home*
+/// and *Start*. Each time it is heard, this device's camera and microphone reach it, and its folder holds the state it
+/// had kept, byte for byte.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_starts_again_after_its_core_was_gone() {
+    core_gone("web_app::a_phone_starts_again_after_its_core_was_gone", "rh20-0408", "");
+}
+
+/// The same with a 6230 (`rh12-v0550`), whose NAND is kept beside its die.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_6230_starts_again_after_its_core_was_gone() {
+    core_gone(
+        "web_app::a_6230_starts_again_after_its_core_was_gone",
+        "rh12-v0550",
+        "?flag.models.early=on",
+    );
+}
+
+/// The same with a 7610 (`rh51-v4.0421.4`).
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_7610_starts_again_after_its_core_was_gone() {
+    core_gone(
+        "web_app::a_7610_starts_again_after_its_core_was_gone",
+        "rh51-v4.0421.4",
+        "?flag.models.early=on",
+    );
+}
+
+/// The scene `core-gone` with the die of `build`, the app at `query`.
+fn core_gone(test: &str, build: &str, query: &str) {
+    let Some(die) = ngfxe_tests::die_or_skip(test, build) else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    on_this_die(test, &dist, &die, &node, query, &[], &["core-gone"]);
+}
+
 /// [`on_die`] for one `scene`, asserting each of its `checks`.
 fn checked(test: &str, query: &str, scene: &str, checks: &[&str]) -> Option<Vec<serde_json::Value>> {
     let r = on_die(test, query, &[], &[scene])?;

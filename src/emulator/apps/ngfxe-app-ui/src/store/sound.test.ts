@@ -10,6 +10,8 @@ import type { MediaDeps } from "./state";
 import { soundsKeptOf } from "../model/options/soundsKept";
 import { createAppStore } from "./store";
 
+/** An image whose machine stops on purpose. */
+const CRASH = "images/crash.nor";
 const KEY = "dies/ab12-0100/r3/final.nor";
 
 /** A context as the store sees it: only compared, and its state read where the page has said nothing of it. */
@@ -102,6 +104,39 @@ describe("the page's sound in the store", () => {
     // told again of the same: not given twice
     t.say(two, false);
     expect(t.attach).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives the sound and the live microphone to the core in the place of one that was gone", async () => {
+    const one = context();
+    const t = await store(one);
+    await t.st.getState().askLive("mic");
+    t.st.getState().select(CRASH);
+    t.st.getState().setDraft({ mic_file: "live" });
+    await t.st.getState().powerOn(CRASH);
+    const failed = () =>
+      vi.waitFor(
+        () => {
+          expect(t.st.getState().phone?.state).toMatchObject({ panicked: expect.any(String) as string });
+        },
+        { timeout: 10_000 },
+      );
+    await failed();
+    expect(t.attach).toHaveBeenCalledTimes(1);
+    expect(t.mic).toHaveBeenCalledTimes(1);
+    await t.st.getState().restart("kept");
+    expect(t.attach).toHaveBeenCalledTimes(2);
+    expect(t.attach).toHaveBeenLastCalledWith(one, t.st.getState().audioQueue, { outputOf: one });
+    expect(t.mic).toHaveBeenCalledTimes(2);
+    await failed();
+  });
+
+  it("gives neither again at a restart in the same core", async () => {
+    const t = await store(context());
+    await t.st.getState().powerOn(KEY);
+    await running(t.h);
+    await t.st.getState().restart("kept");
+    await running(t.h);
+    expect(t.attach).toHaveBeenCalledTimes(1);
   });
 
   it("gives the new context to the live microphone too, its stream as it was", async () => {

@@ -337,6 +337,54 @@ describe("the adapter over @ngfxe/core's mock", () => {
   });
 });
 
+describe("a core that is gone", () => {
+  it("has another in its place once its phone is closed, and the phone opens there again", async () => {
+    const asked: [DspMode, string | null][] = [];
+    const remake = (dsp: DspMode, family: string | null): NgfxeCore => {
+      asked.push([dsp, family]);
+      const c = new MockCore({ macos: false, dsp });
+      made.push(c);
+      return c;
+    };
+    const core = adaptCore(remake("lle", FAMILY), {
+      kind: "mock",
+      links: "",
+      remake,
+      family: FAMILY,
+      families: [FAMILY],
+    });
+    await core.ready();
+    const { defaults } = await core.library();
+    const died: string[] = [];
+    const states: unknown[] = [];
+    core.on("dead", (why) => died.push(why));
+    core.on("state", (s) => states.push(s));
+    await core.open(MOCK_KEYS.phone, defaults);
+    // its module panics: it says so and answers nothing any more
+    const first = made.at(-1);
+    if (!first) throw new Error("no core");
+    vi.spyOn(first, "open").mockRejectedValue(new Error("the core panicked: a test"));
+    const events = Reflect.get(first, "events") as { emit: (type: string, e: unknown) => void };
+    events.emit("dead", { type: "dead", message: "the core panicked: a test" });
+    expect(died).toEqual(["the core panicked: a test"]);
+    // none is made before the person closes the phone or starts it again
+    expect(asked).toHaveLength(1);
+    core.closePhone();
+    expect(asked).toEqual([
+      ["lle", FAMILY],
+      ["lle", FAMILY],
+    ]);
+    states.length = 0;
+    // the phone opens in the new one, which the listeners hear; the old one's end is no news
+    await core.open(MOCK_KEYS.phone, defaults);
+    expect(states).toContain("running");
+    expect(died).toHaveLength(1);
+    // a phone closed in a core that runs has no other made
+    core.closePhone();
+    expect(asked).toHaveLength(2);
+  });
+});
+
 describe("a switch of module while an import is in flight", () => {
   it("lets the import answer first, so the core's end refuses no import that is done (a family's phone instance)", async () => {
     // A phone instance's zip whose phone is a family's: its library lands before the import's answer, and the store

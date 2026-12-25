@@ -55,6 +55,8 @@
 //   persist  the kept state written (every 10 s, at the pause), the page reloaded: the kept die's SHA-256 the same, the
 //            phone listed as kept and powered on from it
 //   kept-cut, bfcache-return, bfcache-return-touch, export-names  (`./kept.mjs`, `./bfcache.mjs`, `./import-names.mjs`)
+//   core-gone  the core gone under a running phone: said, and the phone started again with its sound, its live camera
+//            and microphone and what it had kept (`./core-gone.mjs`)
 //   cable-turns  contacts, messages and an export read while cards wait for infrared and the phone starts
 //            (`./cable-turns.mjs`)
 //   phone-files  the phone's own files listed, previewed, saved and exported, running and stopped (`./phone-files.mjs`)
@@ -177,6 +179,7 @@ import { browserHost, skinLibrary } from "./skin-library.mjs";
 import { SKINS_PAGE_SCENES } from "./skins-page-scenes.mjs";
 import { netScenes } from "./net.mjs";
 import { keptCut } from "./kept.mjs";
+import { coreGone } from "./core-gone.mjs";
 import { cableTurnsScene } from "./cable-turns.mjs";
 import { phoneFilesScene } from "./phone-files.mjs";
 import { ownerScenes } from "./owner.mjs";
@@ -5521,6 +5524,7 @@ const needsDie = new Set([
   "cable-turns",
   "phone-files",
   "kept-cut",
+  "core-gone",
   "export",
   "export-names",
   "card-export",
@@ -5634,6 +5638,7 @@ const all = {
   "cable-turns": () => cableTurnsScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "phone-files": () => phoneFilesScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "kept-cut": () => keptCut({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
+  "core-gone": () => coreGone({ page, importDie, heard, livePill, FAKE_DEVICES, SOUND_TAP }),
   ...ownerScenes({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
   "owner-delete": () => ownerDelete({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   ...bfcacheScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),

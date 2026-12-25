@@ -180,6 +180,15 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       stats = untag(s);
     });
   let offStats = statsOf(ng);
+  /** The core now running is gone (its module panicked, its worker ended): it answers nothing any more. */
+  let gone = false;
+  const goneOf = (c: NgfxeCore) =>
+    c.on("dead", () => {
+      gone = true;
+    });
+  let offGone = goneOf(ng);
+  /** The start of a core that took the place of one that was gone, until a phone is opened in it. */
+  let starting: Promise<unknown> | null = null;
   /** The imports asked of the core now running and not answered yet: a switch of module waits for them. */
   const imports = new Set<Promise<unknown>>();
   /** Until every import in flight has answered, or `IMPORT_WAIT_MS` has gone by. */
@@ -365,9 +374,12 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
   const swap = (make: () => NgfxeCore) => {
     for (const s of subs) s.off();
     offStats();
+    offGone();
     ng.dispose();
+    gone = false;
     ng = make();
     offStats = statsOf(ng);
+    offGone = goneOf(ng);
     for (const s of subs) s.off = attach(s.event, s.emit);
     attached = new WeakSet();
     display = false;
@@ -488,6 +500,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       await ng.saveCard(key, name);
     },
     async open(key, options, from) {
+      // the core that took the place of one that was gone (`closePhone`) may still be starting
+      const started = starting;
+      starting = null;
+      if (started !== null) await started;
       const face = await ng.open(key, options, from);
       const lit = face.lights.some((l) => l.kind === "display");
       if (lit !== dims) {
@@ -499,6 +515,12 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     closePhone() {
       display = false;
       ng.close();
+      // the phone of a core that is gone: another core takes its place, so the phone can be started again
+      const remake = opts.remake;
+      if (!gone || !remake) return;
+      const dsp = ng.dsp;
+      swap(() => remake(dsp, family));
+      starting = ng.ready();
     },
     // the screen handed to the core's worker: what the browser lacks for it, where there is one to ask
     ...(browser === undefined ? {} : { phoneLacks: () => lackingWords(lacking(browser, "phone"), "phone") }),
