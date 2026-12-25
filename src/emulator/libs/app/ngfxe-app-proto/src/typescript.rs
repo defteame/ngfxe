@@ -359,7 +359,7 @@ pub fn protocol_ts() -> String {
         serde_json::Value::from(ngfxe_app_model::options::POP_PORT_LINE)
     ));
     {
-        use ngfxe_app_model::{mms, ota};
+        use ngfxe_app_model::{mail, mms, ota};
         out.push_str(&format!(
             "\n/** A Java app over the air: a descriptor's and an archive's octets at most, the operator's server's \
              (`ngfxe_app_model::ota::JAD_MAX`, `JAR_MAX`). */\nexport const OTA_JAD_MAX = {};\nexport const \
@@ -381,6 +381,23 @@ pub fn protocol_ts() -> String {
              const MMS_DEFAULT_FROM = {};\nexport const MMS_PICTURE_MAX = {};\n",
             serde_json::Value::from(mms::DEFAULT_FROM),
             mms::PICTURE_MAX
+        ));
+        out.push_str(&format!(
+            "\n/** A mail to the phone: who it is from unless the person says (`ngfxe_app_model::mail::DEFAULT_FROM`), and \
+             its files' octets at most, together (`mail::FILES_MAX`). */\nexport const MAIL_DEFAULT_FROM = {};\nexport \
+             const MAIL_FILES_MAX = {};\n",
+            serde_json::Value::from(mail::DEFAULT_FROM),
+            mail::FILES_MAX
+        ));
+        out.push_str(&format!(
+            "\n/** The phone's mailbox at the operator, as a person types it into a phone that takes no settings for it: \
+             the phone's address, the server it sends by and fetches from, the user name and a password \
+             (`mail::ADDRESS`, `SERVER`, `USER`). */\nexport const MAIL_ACCOUNT = {{ address: {}, server: {}, user: {}, \
+             password: {} }} as const;\n",
+            serde_json::Value::from(mail::ADDRESS),
+            serde_json::Value::from(mail::SERVER),
+            serde_json::Value::from(mail::USER),
+            serde_json::Value::from(mail::USER)
         ));
     }
     {

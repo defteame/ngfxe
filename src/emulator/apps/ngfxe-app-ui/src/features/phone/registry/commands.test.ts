@@ -315,17 +315,18 @@ describe("the commands' registry", () => {
     const plain = [
       ["settings", "Send internet settings"],
       ["settings-mms", "Send multimedia settings"],
+      ["settings-mail", "Send e-mail settings"],
       ["settings-all", "Send all settings"],
     ];
     expect(settings(as(p.face.names, true))).toEqual(plain);
     expect(settings(as([...p.face.names, "ptt"], false))).toEqual(plain);
     const ptt = as([...p.face.names, "ptt"], true);
-    expect(settings(ptt)).toEqual([plain[0], plain[1], ["settings-ptt", "Send PTT settings"], plain[2]]);
+    expect(settings(ptt)).toEqual([plain[0], plain[1], ["settings-ptt", "Send PTT settings"], plain[2], plain[3]]);
     // each asks for its own, in the palette too
     for (const i of itemsFor("palette", ptt).flatMap((g) => g.items.filter((x) => x.id.startsWith("settings")))) {
       i.run();
     }
-    expect(sent).toEqual(["internet", "mms", "ptt", "all"].map((what) => ({ cmd: "settings", what })));
+    expect(sent).toEqual(["internet", "mms", "ptt", "mail", "all"].map((what) => ({ cmd: "settings", what })));
   });
 
   it("leaves out what the phone can never use, by its face's abilities, and nothing else", async () => {
@@ -350,9 +351,17 @@ describe("the commands' registry", () => {
         return ids(at, able({})).filter((i) => !left.includes(i));
       });
     expect(lost({ multimedia: false })).toEqual([
-      ["mms", "mms-sent", "settings-mms", "settings-all"],
-      ["mms", "mms-sent", "settings-mms", "settings-all"],
+      ["mms", "mms-sent", "settings-mms"],
+      ["mms", "mms-sent", "settings-mms"],
     ]);
+    // a phone whose e-mail program takes no settings keeps the rest of it; one without a program has none
+    expect(lost({ mail: "typed" })).toEqual([["settings-mail"], ["settings-mail"]]);
+    expect(lost({ mail: "no" })).toEqual([
+      ["mail", "mail-sent", "settings-mail"],
+      ["mail", "mail-sent", "settings-mail"],
+    ]);
+    // one kind left: no command for them all
+    expect(lost({ multimedia: false, mail: "no" })[0]).toContain("settings-all");
     expect(lost({ java: false })).toEqual([["ota"], ["ota"]]);
     expect(lost({ content: false })).toEqual([
       ["install", "queue"],

@@ -138,6 +138,7 @@ export type {
   KeyKind,
   KeyPlace,
   Look,
+  MailFile,
   MmsPartView,
   NetView,
   Notice,
@@ -192,6 +193,7 @@ import type {
   FirmwareFile,
   ImportFor,
   ImportReport,
+  MailFile,
   MmsPartView,
   Notice,
   PhoneCommand,
@@ -297,6 +299,20 @@ export interface MmsSent {
   parts: MmsPartView[];
 }
 
+/** An e-mail the phone sent (the protocol's `mail_sent`): the mail service's number for it, its recipients' addresses,
+ *  its subject and text, the folder the core wrote it to (for people), and its files, each a `data:` URL. */
+export interface MailSent {
+  id: number;
+  to: string[];
+  subject: string;
+  text: string;
+  folder: string;
+  files: MailFile[];
+}
+
+/** The phone's command that puts an e-mail into its mailbox (`mail_in`). */
+export type MailIn = Extract<PhoneCommand, { cmd: "mail_in" }>;
+
 /** The phone's command that sends it a multimedia message (`mms_in`). */
 export type MmsIn = Extract<PhoneCommand, { cmd: "mms_in" }>;
 
@@ -396,6 +412,7 @@ export interface CoreEvents {
   download: Download;
   /** A multimedia message the phone sent: its parts are in the phone's folder too. */
   mmsSent: MmsSent;
+  mailSent: MailSent;
   /** What is in front of the running phone's camera, small, while previews are wanted (`previewCamera`): `width ×
    *  height` pixels, RGB888 in base64. */
   cameraPreview: CameraPreview;

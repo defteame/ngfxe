@@ -7,7 +7,7 @@ use core::str::FromStr as _;
 use serde::{Deserialize, Serialize};
 
 use super::choices::{DspMode, StoreChoice};
-use super::event::JsonError;
+use super::event::{JsonError, MailFile};
 use super::files::{ImportFor, PickFor};
 use super::phone_files::FileGroup;
 use super::probe::{ProbeRequest, SpeedSwitch};
@@ -144,6 +144,19 @@ pub enum PhoneCommand {
         #[serde(default)]
         #[cfg_attr(feature = "ts", ts(as = "Option<Vec<MmsFile>>", optional))]
         clips: Vec<MmsFile>,
+    },
+    /// A mail for the phone: the emulated operator's mail service keeps it in the phone's mailbox until the phone's own
+    /// e-mail program fetches it.
+    MailIn {
+        /// The sender: an address, or `Name <address>`; empty: `ngfxe_app_model::mail::DEFAULT_FROM`.
+        from: String,
+        /// The subject (empty: none).
+        subject: String,
+        /// The text (empty: none).
+        text: String,
+        /// The files attached (at most `ngfxe_app_model::mail::FILES_MAX` octets together); left out: none.
+        #[serde(default)]
+        files: Vec<MailFile>,
     },
     /// A Java app offered over the air: the emulated operator's home page lists it, and the phone's browser and
     /// installer take it. Both files travel as `data:` URLs (at most `ngfxe_app_model::ota::JAD_MAX` and `JAR_MAX`
@@ -353,6 +366,37 @@ impl PhoneCommand {
                     subject: subject.clone(),
                     text: text.clone(),
                     files,
+                }
+            }
+            PhoneCommand::MailIn {
+                from,
+                subject,
+                text,
+                files,
+            } => {
+                use ngfxe_app_model::mail::{DEFAULT_FROM, FILES_MAX};
+                let mut taken = Vec::with_capacity(files.len());
+                let mut octets = 0;
+                for f in files {
+                    let (_, data) = ngfxe_app_model::data_url::decode(&f.data_url, "file", FILES_MAX)?;
+                    octets += data.len();
+                    if octets > FILES_MAX {
+                        return Err(ngfxe_app_model::data_url::larger("file", FILES_MAX));
+                    }
+                    taken.push((f.name.clone(), data));
+                }
+                if taken.is_empty() && text.is_empty() && subject.is_empty() {
+                    return Err(String::from("An e-mail needs a subject, a text or a file"));
+                }
+                PhoneCmd::Mail {
+                    from: if from.trim().is_empty() {
+                        String::from(DEFAULT_FROM)
+                    } else {
+                        from.trim().to_owned()
+                    },
+                    subject: subject.clone(),
+                    text: text.clone(),
+                    files: taken,
                 }
             }
             PhoneCommand::OtaOffer { jad, jar } => {

@@ -109,6 +109,7 @@ describe("the quick guide", () => {
     const net = text(parts, "network");
     for (const w of [NETWORK, SERVICES_TITLE, SEND.all, INTERNET, CONTENT]) expect(net).toContain(w);
     expect(net).toContain("in the web app they come through ngfxe's gateway, in the desktop app through your own");
+    expect(net).toContain("Browsing, multimedia messages and e-mail need the operator's settings on the phone");
     const java = text(parts, "java");
     for (const w of [OTA_OFFER, "Install content…", RELAY]) expect(java).toContain(w);
     // the names stand apart from the words around them

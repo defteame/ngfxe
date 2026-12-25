@@ -8,7 +8,12 @@ import type { Face } from "../../core/types";
 import { settingsOffered } from "./internet";
 
 const on = { ...DEFAULT_OPTIONS, network: true, poc: true };
-const phone = (names: string[], packet_data: boolean, multimedia = true): Pick<Face, "names" | "abilities"> => ({
+const phone = (
+  names: string[],
+  packet_data: boolean,
+  multimedia = true,
+  mail: Face["abilities"]["mail"] = "no",
+): Pick<Face, "names" | "abilities"> => ({
   names,
   abilities: {
     multimedia,
@@ -21,6 +26,7 @@ const phone = (names: string[], packet_data: boolean, multimedia = true): Pick<F
     camera: true,
     packet_data,
     battery_charge: true,
+    mail,
   },
 });
 
@@ -28,6 +34,11 @@ describe("the settings offered", () => {
   it("the internet's, the multimedia messages', push to talk's and all, as the phone has them", () => {
     expect(settingsOffered(phone(["send", "ptt"], true), on)).toEqual(["internet", "mms", "ptt", "all"]);
     expect(settingsOffered(phone(["send"], true, false), on)).toEqual(["internet"]);
+  });
+
+  it("the e-mail program's to a phone that takes them, not to one they are typed into", () => {
+    expect(settingsOffered(phone(["send"], true, true, "sent"), on)).toEqual(["internet", "mms", "mail", "all"]);
+    expect(settingsOffered(phone(["send"], true, true, "typed"), on)).toEqual(["internet", "mms", "all"]);
   });
 
   it("none to a phone without packet data", () => {

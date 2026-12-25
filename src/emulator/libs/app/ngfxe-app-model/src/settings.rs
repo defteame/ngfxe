@@ -27,6 +27,8 @@ pub enum SettingsKind {
     Mms,
     /// The push-to-talk client's settings.
     Ptt,
+    /// The e-mail program's settings: the operator's mail service and the phone's mailbox.
+    Mail,
 }
 
 /// The form of the operator's settings the running phone's firmware takes.
@@ -72,6 +74,10 @@ pub struct Asked {
     pub poc: bool,
     /// The phone has a push-to-talk client.
     pub ptt: bool,
+    /// The network has the operator's mail service.
+    pub mail: bool,
+    /// The phone's e-mail program takes its settings from the operator.
+    pub mail_taken: bool,
     /// What its firmware takes.
     pub phone: SettingsForm,
     /// Its note in its own words, where they were read on its build.
@@ -100,18 +106,30 @@ pub const NO_PTT: &str = "Nothing was sent: this phone has no push-to-talk.";
 pub const NO_PTT_SERVICE: &str = "Nothing was sent: turn on Push-to-talk service (Configuration › Network and \
                                   internet), then restart the phone.";
 
-/// What the settings sent carry: the kind asked, or for every settings what the phone takes here.
-fn carried(a: &Asked, ptt: bool) -> &'static str {
-    match a.what {
-        SettingsKind::Internet => "internet settings",
-        SettingsKind::Mms => "multimedia settings",
-        SettingsKind::Ptt => "push-to-talk settings",
-        SettingsKind::All => match (a.mms, ptt) {
-            (true, true) => "internet, multimedia and push-to-talk settings",
-            (true, false) => "internet and multimedia settings",
-            (false, true) => "internet and push-to-talk settings",
-            (false, false) => "internet settings",
-        },
+/// The answer for e-mail settings to a phone without an e-mail program that takes them.
+pub const NO_MAIL: &str = "Nothing was sent: this phone takes no e-mail settings from the operator.";
+
+/// What the settings sent carry: the kind asked, or for every settings what the phone takes here (`ptt`, `mail`: the
+/// push-to-talk client's and the e-mail program's go).
+fn carried(a: &Asked, ptt: bool, mail: bool) -> String {
+    let kinds = match a.what {
+        SettingsKind::Internet => vec!["internet"],
+        SettingsKind::Mms => vec!["multimedia"],
+        SettingsKind::Ptt => vec!["push-to-talk"],
+        SettingsKind::Mail => vec!["e-mail"],
+        SettingsKind::All => [
+            (true, "internet"),
+            (a.mms, "multimedia"),
+            (ptt, "push-to-talk"),
+            (mail, "e-mail"),
+        ]
+        .into_iter()
+        .filter_map(|(goes, kind)| goes.then_some(kind))
+        .collect(),
+    };
+    match kinds.as_slice() {
+        [first @ .., last] if !first.is_empty() => format!("{} and {last} settings", first.join(", ")),
+        _ => format!("{} settings", kinds.concat()),
     }
 }
 
@@ -136,12 +154,22 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
             return (false, Notice::error(NO_PTT_SERVICE));
         }
     }
+    // as the e-mail program's do
+    let mail = a.mail_taken && a.phone == SettingsForm::ClientProvisioning;
+    if a.what == SettingsKind::Mail {
+        if !mail {
+            return (false, Notice::error(NO_MAIL));
+        }
+        if !a.mail {
+            return (false, Notice::error(crate::mail::NO_SERVICE));
+        }
+    }
     let when = if a.registered {
         ""
     } else {
         " once the phone is on the network"
     };
-    let what = carried(a, ptt && a.poc);
+    let what = carried(a, ptt && a.poc, mail && a.mail);
     let say = |how: &str| {
         (
             true,
@@ -193,6 +221,8 @@ mod tests {
         mms: false,
         poc: false,
         ptt: false,
+        mail: false,
+        mail_taken: false,
         phone: SettingsForm::Ota,
         note: Some(OTA),
         what: SettingsKind::Internet,
@@ -443,6 +473,7 @@ mod tests {
                 SettingsKind::All,
                 SettingsKind::Internet,
                 SettingsKind::Mms,
+                SettingsKind::Mail,
                 SettingsKind::Ptt,
             ] {
                 for (cell, internet, registered, poc) in [
@@ -456,6 +487,8 @@ mod tests {
                         internet,
                         registered,
                         mms: cell && internet,
+                        mail: cell && internet,
+                        mail_taken: true,
                         poc,
                         ptt: true,
                         phone,

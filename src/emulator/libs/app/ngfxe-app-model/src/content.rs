@@ -61,7 +61,7 @@ const fn kind(ext: &'static str, offered: bool, words: &'static str) -> ContentK
 /// picker offers the kinds a phone takes; a build that takes no kind of them says so in the install flow. Both hosts
 /// route a drop by it (the desktop's core, the page's `dropRoute`), the picker offers it, and an import sends matching
 /// files to *Install content…*; the page gets them from `gen ts` (`CONTENT_EXTS`, `CONTENT_OFFERED`).
-pub const KINDS: [ContentKind; 23] = [
+pub static KINDS: [ContentKind; 23] = [
     kind("jar", true, "a Java app"),
     kind("jad", true, "a Java app's descriptor"),
     kind("sis", true, "a Symbian app"),

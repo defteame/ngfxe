@@ -233,6 +233,7 @@ import type {
   KeyVerdict,
   Library,
   LiveAttached,
+  MailSent,
   MmsSent,
   Panel,
   PhoneCommand,
@@ -532,6 +533,7 @@ function face(
       camera: true,
       packet_data: true,
       battery_charge: true,
+      mail: "sent",
     },
   };
 }
@@ -1422,6 +1424,8 @@ export type DemoCore = Core & {
   emitMmsSent(m: MmsSent): void;
   /** What the phone sent to the PC, as a core tells it. */
   emitReceived(v: ReceivedView): void;
+  /** The phone sent an e-mail, as the core says it. */
+  emitMailSent(m: MailSent): void;
   /** The demo phone starts or stops using its camera or microphone (its status says so, as a machine's does). */
   useMedia(kind: "camera" | "mic", on: boolean): void;
   /** The words on the camera card the page gave last. */
@@ -2384,6 +2388,10 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       ev.emit("mmsSent", m);
       notice(`Multimedia message ${m.id} sent to ${m.to.join(", ") || "nobody"}`);
     },
+    emitMailSent(m) {
+      ev.emit("mailSent", m);
+      notice(`E-mail ${m.id} sent to ${m.to.join(", ") || "nobody"}`);
+    },
     ready(): Promise<CoreInfo> {
       if (opts.start === "held") return new Promise<CoreInfo>(() => undefined);
       if (opts.fail === "start")
@@ -2896,6 +2904,12 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           notice(
             `Multimedia message from ${c.from === "" ? "+15551234" : c.from} on its way (the demo machine shows ` +
               "nothing of it)",
+          );
+          break;
+        case "mail_in":
+          notice(
+            `E-mail from ${c.from === "" ? "friend@example.com" : c.from} is in the phone's mailbox (the demo machine ` +
+              "has no program to fetch it)",
           );
           break;
         case "ota_offer":

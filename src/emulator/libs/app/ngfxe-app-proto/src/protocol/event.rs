@@ -135,6 +135,8 @@ pub enum Event {
         /// Its parts, in order.
         parts: Vec<MmsPartView>,
     },
+    /// A mail the phone sent through the emulated operator's mail service, which hands it to nobody else.
+    MailSent(Box<MailSentView>),
     /// A file taken into storage for the camera, the microphone or a snapshot: what for, and its path now.
     Imported {
         /// What for.
@@ -479,6 +481,35 @@ impl Event {
     pub fn to_json(&self) -> Result<String, JsonError> {
         serde_json::to_string(self).map_err(|e| JsonError(e.to_string()))
     }
+}
+
+/// A mail the phone sent as a page shows it ([`Event::MailSent`]): its text and its attached files, kept in the phone's
+/// folder too (`folder`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MailSentView {
+    /// The service's number for it.
+    pub id: u32,
+    /// Its recipients' addresses, hidden copies among them.
+    pub to: Vec<String>,
+    /// Its subject.
+    pub subject: String,
+    /// Its text (empty: none).
+    pub text: String,
+    /// The folder its text and its files were written to (for people).
+    pub folder: String,
+    /// Its attached files, in order.
+    pub files: Vec<MailFile>,
+}
+
+/// A file attached to a mail, either way ([`MailSentView`], `PhoneCommand::MailIn`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MailFile {
+    /// Its name.
+    pub name: String,
+    /// The file as a `data:` URL, of its media type.
+    pub data_url: String,
 }
 
 /// A part of a multimedia message as a page shows it ([`Event::MmsSent`]).

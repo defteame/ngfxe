@@ -29,11 +29,12 @@ pub(super) const STORES: [(&str, StoreChoice); 4] = [
 ];
 
 /// [`SettingsKind`] by its names on the wire.
-pub(super) const SETTINGS_KINDS: [(&str, SettingsKind); 4] = [
+pub(super) const SETTINGS_KINDS: [(&str, SettingsKind); 5] = [
     ("all", SettingsKind::All),
     ("internet", SettingsKind::Internet),
     ("mms", SettingsKind::Mms),
     ("ptt", SettingsKind::Ptt),
+    ("mail", SettingsKind::Mail),
 ];
 
 /// [`BuzzerChoice`] by its names on the wire.
@@ -741,6 +742,12 @@ impl PhoneCommand {
                 text: f.string("text")?,
                 picture: f.opt_string("picture")?,
                 clips: f.opt_serde("clips")?.unwrap_or_default(),
+            },
+            "mail_in" => PhoneCommand::MailIn {
+                from: f.string("from")?,
+                subject: f.string("subject")?,
+                text: f.string("text")?,
+                files: f.opt_serde("files")?.unwrap_or_default(),
             },
             "ota_offer" => PhoneCommand::OtaOffer {
                 jad: f.string("jad")?,

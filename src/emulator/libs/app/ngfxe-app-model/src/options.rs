@@ -453,6 +453,8 @@ pub struct BoardTraits {
     pub pop_port: bool,
     /// The coding scheme the operator network gives the phone's packet data (`--net cs=`).
     pub packet_coding: PdchCoding,
+    /// The phone has an e-mail program: the operator's mail service runs for it.
+    pub mail: bool,
 }
 
 impl PhoneOptions {
@@ -582,6 +584,10 @@ impl PhoneOptions {
             // only what differs from the default, so a phone without the setting opens with the same options
             if self.internet_content == ContentChoice::Served {
                 o.net.cell.content = ngfxe_emu_proto::options::Content::Served;
+            }
+            // the operator's mail service, for a phone with an e-mail program: no other phone's options change
+            if board.mail {
+                o.net.cell.mail = true;
             }
             // the operator's push-to-talk service
             o.net.cell.poc = self.poc;
@@ -1353,6 +1359,30 @@ mod tests {
         assert!(!o.to_toml().contains("keep_live_media"), "{}", o.to_toml());
     }
 
+    /// The operator's mail service runs for a phone with an e-mail program, on the operator's network; every other
+    /// phone's options stay as they were.
+    #[test]
+    fn the_mail_service_runs_for_a_phone_with_an_email_program() {
+        let of = |network: bool, mail: bool| {
+            let mut s = SessionOptions::default();
+            let p = PhoneOptions {
+                network,
+                ..PhoneOptions::default()
+            };
+            p.apply(
+                &mut s,
+                BoardTraits {
+                    mail,
+                    ..BoardTraits::default()
+                },
+            );
+            s.net.cell.mail_on()
+        };
+        assert!(of(true, true), "a phone with a program on the network");
+        assert!(!of(true, false), "a phone without one");
+        assert!(!of(false, true), "no network");
+    }
+
     #[test]
     fn the_live_camera_and_microphone_become_live_spellings() {
         let o = PhoneOptions {
@@ -1477,6 +1507,7 @@ mod tests {
                 pop_port: true,
                 cover_shell: "fun-shell",
                 packet_coding: PdchCoding::Cs4,
+                mail: true,
             },
         );
         assert_eq!(o.machine.dsp, ngfxe_emu_proto::options::DspChoice::Hle);
@@ -1514,6 +1545,7 @@ mod tests {
             pop_port: true,
             cover_shell: "fun-shell",
             packet_coding: PdchCoding::Cs4,
+            mail: true,
         };
         assert_eq!(o.fitted(whole), (o.clone(), Vec::new()), "a board with the parts");
         // a board with none of them: each left out and reported; the rest unchanged

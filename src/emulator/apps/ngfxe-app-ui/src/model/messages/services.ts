@@ -9,6 +9,7 @@ import services from "@ngfxe/core/operator-services.json" with { type: "json" };
 
 import type { Face, PhoneOptions } from "../../core/types";
 import { pttOn } from "../options/internet";
+import { hasMail } from "./mail";
 
 /** The network's numbers and addresses, as generated. */
 export const OPERATOR_SERVICES = services;
@@ -23,7 +24,7 @@ export const NO_NETWORK =
 /** One thing to reach: its kind (the row's icon), what to do (`verb`) and where (`to`: a number or an address, `literal`;
  *  or words for any), and what happens. */
 export interface ServiceRow {
-  kind: "call" | "message" | "ptt";
+  kind: "call" | "message" | "mail" | "ptt";
   verb: string;
   to: string;
   literal: boolean;
@@ -77,8 +78,8 @@ function callRows(farEnd: string): ServiceRow[] {
   }
 }
 
-/** What the phone can reach, in order: calls, messages of the kinds the phone has, then push to talk where the phone
- *  has it. None without the network. */
+/** What the phone can reach, in order: calls, messages of the kinds the phone has, then e-mail and push to talk where
+ *  the phone has them. None without the network. */
 export function serviceRows(
   o: Pick<PhoneOptions, "network" | "poc" | "far_end">,
   face: Pick<Face, "names" | "abilities">,
@@ -95,6 +96,10 @@ export function serviceRows(
       what: face.abilities.multimedia ? "Text or multimedia message: no reply" : "Text message: no reply",
     },
   ];
+  if (hasMail(face)) {
+    const what = "Kept under Sent e-mail: no reply";
+    rows.push({ kind: "mail", verb: "E-mail", to: "any address", literal: false, what });
+  }
   if (pttOn(face.names, o)) {
     const { domain, echo, echo_ms, talker, talker_ms } = services.ptt;
     rows.push(

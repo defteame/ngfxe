@@ -715,13 +715,14 @@ describe("the menus and dialogs", () => {
     expect(cmd).toHaveBeenCalledWith({ cmd: "sms", from: "+15550100", text: longest });
   });
 
-  it("send the operator's settings from Phone: the internet's, the MMS settings, all", async () => {
+  it("send the operator's settings from Phone: the internet's, the MMS settings, the e-mail's, all", async () => {
     const h = await phone();
     const user = userEvent.setup();
     const cmd = vi.spyOn(h.core, "command");
     for (const [words, what] of [
       ["Send internet settings", "internet"],
       ["Send multimedia settings", "mms"],
+      ["Send e-mail settings", "mail"],
       ["Send all settings", "all"],
     ] as const) {
       await user.click(screen.getByRole("menuitem", { name: "Phone" }));

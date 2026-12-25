@@ -35,6 +35,8 @@ import { StopAsk } from "../home";
 import { KeymapEditor } from "../keymap";
 import { AboutDialog } from "./dialogs/AboutDialog";
 import { CallDialog } from "./dialogs/CallDialog";
+import { MailDialog } from "./dialogs/MailDialog";
+import { MailSentDialog } from "./dialogs/MailSentDialog";
 import { MmsDialog } from "./dialogs/MmsDialog";
 import { MmsSentDialog } from "./dialogs/MmsSentDialog";
 import { OtaDialog } from "./dialogs/OtaDialog";
@@ -72,6 +74,8 @@ const Overlays = memo(function Overlays({ focusStage }: { focusStage: () => void
       <SmsDialog />
       <MmsDialog />
       <MmsSentDialog />
+      <MailDialog />
+      <MailSentDialog />
       <OtaDialog />
       <CallDialog />
       <AboutDialog />

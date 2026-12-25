@@ -742,6 +742,11 @@ impl<E: Opens> Phone<E> {
         self.s.options().net.cell.mms_on()
     }
 
+    /// Whether the phone's network has the operator's mail service.
+    fn has_mail(&self) -> bool {
+        self.s.options().net.cell.mail_on()
+    }
+
     /// The network and the phone as a text or a call to the phone finds them.
     fn asked(&self) -> ngfxe_app_model::sms::Asked {
         ngfxe_app_model::sms::Asked {
@@ -930,6 +935,8 @@ impl<E: Opens> Phone<E> {
                     mms: self.has_mmsc(),
                     poc: c.poc,
                     ptt: self.s.handset().poc,
+                    mail: self.has_mail(),
+                    mail_taken: self.s.handset().mail,
                     phone: self.settings_form(),
                     note: self.s.settings_note().map(|n| NoteWords {
                         received: n.received,
@@ -943,6 +950,7 @@ impl<E: Opens> Phone<E> {
                         SettingsKind::Internet => SettingsFormat::Internet,
                         SettingsKind::Mms => SettingsFormat::Mms,
                         SettingsKind::Ptt => SettingsFormat::Ptt,
+                        SettingsKind::Mail => SettingsFormat::Mail,
                     };
                     self.s.command(Command::SettingsIn { format });
                 }
@@ -965,6 +973,20 @@ impl<E: Opens> Phone<E> {
                 if send {
                     let parts = ngfxe_app_model::mms::parts(&text, files);
                     self.s.command(Command::MmsIn { from, subject, parts });
+                }
+                Self::notice(h, notice);
+            }
+            // a mail for the phone: into its mailbox at the operator's mail service
+            PhoneCmd::Mail {
+                from,
+                subject,
+                text,
+                files,
+            } => {
+                let (send, notice) = ngfxe_app_model::mail::mail_in(self.has_mail(), &from);
+                if send {
+                    let parts = ngfxe_app_model::mail::parts(&text, files);
+                    self.s.command(Command::MailIn { from, subject, parts });
                 }
                 Self::notice(h, notice);
             }

@@ -9,8 +9,12 @@ import type { Face } from "../../core/types";
 import { NO_NETWORK, OPERATOR_SERVICES, serviceRows, serviceTitle, spacedNumber } from "./services";
 
 const on = { ...DEFAULT_OPTIONS, network: true, poc: true, far_end: "" };
-/** A phone with the keys `names`, with or without multimedia messages. */
-const phone = (names: string[], multimedia = true): Pick<Face, "names" | "abilities"> => ({
+/** A phone with the keys `names`, with or without multimedia messages, and an e-mail program. */
+const phone = (
+  names: string[],
+  multimedia = true,
+  mail: Face["abilities"]["mail"] = "no",
+): Pick<Face, "names" | "abilities"> => ({
   names,
   abilities: {
     multimedia,
@@ -23,6 +27,7 @@ const phone = (names: string[], multimedia = true): Pick<Face, "names" | "abilit
     camera: true,
     packet_data: true,
     battery_charge: true,
+    mail,
   },
 });
 const shown = (rows: ReturnType<typeof serviceRows>) => rows.map((r) => `${serviceTitle(r)} | ${r.what}`);
@@ -64,6 +69,15 @@ describe("what the phone can reach", () => {
     ]);
   });
 
+  it("adds e-mail on a phone with a program for it, before push to talk", () => {
+    const rows = shown(serviceRows(on, phone(["ptt"], true, "sent")));
+    expect(rows.slice(6, 9)).toEqual([
+      "Message any number | Text or multimedia message: no reply",
+      "E-mail any address | Kept under Sent e-mail: no reply",
+      "Talk in any group | Push to talk: the echo and talker join",
+    ]);
+  });
+
   it("adds push to talk's test peers on a phone with its key and the service on", () => {
     expect(shown(serviceRows(on, phone(["ptt"]))).slice(7)).toEqual([
       "Talk in any group | Push to talk: the echo and talker join",
@@ -91,7 +105,7 @@ describe("what the phone can reach", () => {
 
   it("marks only numbers and addresses as text to use as it is, and keeps every line short", () => {
     for (const far_end of ["", "echo", "idle"]) {
-      for (const r of serviceRows({ ...on, far_end }, phone(["ptt"]))) {
+      for (const r of serviceRows({ ...on, far_end }, phone(["ptt"], true, "sent"))) {
         expect(r.literal, r.to).toBe(/[\d@]/.test(r.to));
         // one line each in the menu's narrowest panel at the comfortable density
         expect(serviceTitle(r).length, r.to).toBeLessThanOrEqual(24);

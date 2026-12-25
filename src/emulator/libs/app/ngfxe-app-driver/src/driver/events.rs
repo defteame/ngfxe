@@ -70,6 +70,53 @@ impl<E: Opens> Phone<E> {
         Self::notice(h, mms::sent_notice(id, &to));
     }
 
+    /// A mail the phone sent: its text and its attached files kept in the phone's folder (`mail/<time>-<number>/`) and
+    /// shown to the page, and the answer naming where it went.
+    fn mail_sent<H: Host>(
+        &mut self,
+        h: &mut H,
+        id: u32,
+        to: Vec<String>,
+        subject: String,
+        parts: Vec<ngfxe_emu_proto::payload::MmsPart>,
+    ) {
+        use ngfxe_app_model::{data_url, mail, mms};
+        let folder = self.stamped(h, mail::SENT_DIR, "sent", &format!("-{id}"));
+        let (text, parts) = mail::split(parts);
+        if !text.is_empty() {
+            h.job(Job::Write {
+                path: format!("{folder}/{}", mail::TEXT_FILE),
+                bytes: text.clone().into_bytes(),
+            });
+        }
+        let names = mms::part_names(&parts);
+        let mut files = Vec::new();
+        for (p, mut name) in parts.into_iter().zip(names) {
+            // the text's own file is not written over
+            if name == mail::TEXT_FILE && !text.is_empty() {
+                name = format!("attached-{name}");
+            }
+            files.push(ngfxe_app_proto::protocol::MailFile {
+                name: name.clone(),
+                data_url: data_url::encode(&mail::sent_type(&p), &p.data),
+            });
+            h.job(Job::Write {
+                path: format!("{folder}/{name}"),
+                bytes: p.data,
+            });
+        }
+        let notice = mail::sent_notice(id, &to);
+        h.post(PageEvent::MailSent(Box::new(ngfxe_app_proto::protocol::MailSentView {
+            id,
+            to,
+            subject,
+            text,
+            folder,
+            files,
+        })));
+        Self::notice(h, notice);
+    }
+
     pub(super) fn drain<H: Host>(&mut self, h: &mut H) {
         let mut events = core::mem::take(&mut self.events);
         events.clear();
@@ -206,6 +253,9 @@ impl<E: Opens> Phone<E> {
                 Event::InternetRequest(r) => self.net.internet_ask(h, *r),
                 Event::RelayAsk(a) => self.net.relay_ask(h, *a),
                 Event::MmsSent { id, to, subject, parts } => self.mms_sent(h, id, to, subject, parts),
+                Event::MailSent {
+                    id, to, subject, parts, ..
+                } => self.mail_sent(h, id, to, subject, parts),
                 Event::SoundRequest { sha256 } => self.sound_ask(h, sha256),
                 // what the network made of a suite offered over the air: said, and kept where the person's was taken
                 Event::OtaOffered(a) => self.ota_answered(h, &a),

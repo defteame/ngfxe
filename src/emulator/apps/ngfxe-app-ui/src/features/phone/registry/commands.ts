@@ -34,6 +34,7 @@ import {
   ImageIcon,
   KeyboardIcon,
   LayersIcon,
+  MailIcon,
   MapIcon,
   Maximize2Icon,
   MessageSquareIcon,
@@ -86,6 +87,7 @@ import {
 } from "@ngfxe/ui-kit/registry";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import type { PhoneCommand, WindowCommand } from "../../../core/types";
+import { hasMail, MAIL_IN, MAIL_NONE, mailSentWords } from "../../../model/messages/mail";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
 import { ADD_FILES, CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
@@ -179,6 +181,7 @@ const SETTINGS_ICONS: Record<SettingsKind, NonNullable<KitItem["icon"]>> = {
   internet: WifiIcon,
   mms: ImageIcon,
   ptt: RadioIcon,
+  mail: MailIcon,
   all: LayersIcon,
 };
 
@@ -216,6 +219,7 @@ const PHONE: readonly PhoneRegistration[] = [
     at: ["menubar", "palette"],
     items: (ctx, p) => {
       const sent = ctx.s.mmsSent.length;
+      const mailed = ctx.s.mailSent.length;
       const { multimedia, java } = p.face.abilities;
       return [
         {
@@ -246,6 +250,31 @@ const PHONE: readonly PhoneRegistration[] = [
                 hint: sent === 0 ? MMS_NONE : undefined,
                 run: () => {
                   ctx.s.openDialog("mms-sent");
+                },
+              },
+            ]
+          : []),
+        // e-mail at the operator's mail service: one into the phone's mailbox, and those the phone sent
+        ...(hasMail(p.face)
+          ? [
+              {
+                id: "mail",
+                words: MAIL_IN,
+                icon: MailIcon,
+                keywords: ["email", "e-mail", "mail", "mailbox"],
+                run: () => {
+                  ctx.s.openDialog("mail");
+                },
+              },
+              {
+                id: "mail-sent",
+                words: mailSentWords(mailed),
+                icon: SendIcon,
+                keywords: ["email", "e-mail", "mail", "sent"],
+                disabled: mailed === 0,
+                hint: mailed === 0 ? MAIL_NONE : undefined,
+                run: () => {
+                  ctx.s.openDialog("mail-sent");
                 },
               },
             ]

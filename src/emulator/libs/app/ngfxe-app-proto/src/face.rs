@@ -331,6 +331,22 @@ pub struct FaceAbilities {
     /// Its battery can start at a given charge and drain (Configuration's *Charged to*). Otherwise its battery stays
     /// full.
     pub battery_charge: bool,
+    /// Its own e-mail program, for which the emulated operator has a mailbox. Not known counts as none.
+    pub mail: FaceProgram,
+}
+
+/// A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`]).
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum FaceProgram {
+    /// None, or none known.
+    #[default]
+    No,
+    /// One whose settings a person types in.
+    Typed,
+    /// One that also takes the operator's settings over the air.
+    Sent,
 }
 
 impl Default for FaceAbilities {
@@ -346,6 +362,7 @@ impl Default for FaceAbilities {
             camera: true,
             packet_data: true,
             battery_charge: true,
+            mail: FaceProgram::No,
         }
     }
 }

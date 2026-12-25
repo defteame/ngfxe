@@ -128,6 +128,17 @@ pub enum PhoneCmd {
         /// The picture, the sounds and the videos, in the order they are shown.
         files: Vec<MmsPart>,
     },
+    /// A mail for the phone into its mailbox at the operator's mail service: from, subject, text and attached files.
+    Mail {
+        /// The sender: an address, or `Name <address>`.
+        from: String,
+        /// The subject (empty: none).
+        subject: String,
+        /// The text (empty: none).
+        text: String,
+        /// The files, each its name and its octets.
+        files: Vec<(String, Vec<u8>)>,
+    },
     /// An identified accessory put on the Pop-Port's accessory line or pulled from it, as the machine has it when
     /// applied: both by id.
     Accessory {

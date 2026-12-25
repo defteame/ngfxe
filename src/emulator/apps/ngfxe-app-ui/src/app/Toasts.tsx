@@ -148,6 +148,18 @@ export function Toasts() {
           },
         });
       }
+      const mail = s.mailSent.at(-1);
+      if (mail !== undefined && mail.key !== before.mailSent.at(-1)?.key && s.dialog !== "mail-sent") {
+        toast.info(`E-mail ${mail.id} sent`, {
+          description: mail.to.length === 0 ? undefined : `To ${mail.to.join(", ")}`,
+          action: {
+            label: "Show",
+            onClick: () => {
+              if (store.getState().phone) store.getState().openDialog("mail-sent");
+            },
+          },
+        });
+      }
       // an import that left a file out is a warning: the person picked that file
       if (s.report !== before.report && s.report !== null) {
         (s.report.left_out.length > 0 ? toast.warning : toast.success)(importWords(s.report), { id: IMPORT_TOAST });

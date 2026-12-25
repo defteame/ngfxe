@@ -80,7 +80,7 @@ mod tests;
 pub use self::caps::{Capability, Unavailable};
 pub use self::choices::{DspMode, StoreChoice};
 pub use self::command::{Command, DATA_FOLDER, MmsFile, PROGRAM_FOLDER, PhoneCommand};
-pub use self::event::{Event, JsonError, MmsPartView};
+pub use self::event::{Event, JsonError, MailFile, MailSentView, MmsPartView};
 pub use self::files::{DragGuess, ImportFor, ImportReport, LeftOut, PickFor};
 pub use self::handle::{PcPhone, SoundAsk};
 #[cfg(any(test, feature = "ts"))]

@@ -263,12 +263,16 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
   *Info service*) and the topic is among those it reads. The 1100, 2300, 6600 and 7610 show only what you send after
   that. Topic 50 carries the area's name.
 
-Browsing and multimedia messages need the operator's settings. The network sends them to a new phone once, about 15
-seconds after it first registers. Save them when the phone shows them. If the phone is switched off before they arrive,
-or its network is off, they come at a later start. Once they have arrived, they don't come by themselves again: to get
-them again, choose *Send all settings* in the *Phone* menu. That is also the way for a phone kept from an earlier
-version. A phone reset to its factory state gets them as a new one does, and so does one started from a snapshot from
-before they arrived.
+The 7610, the 6600 and the 6230 have an e-mail program. Their mailbox is inside ngfxe and reaches nobody else.
+*Incoming e-mail…*, under *Network*, puts an e-mail with a file into it, and the phone fetches it when its e-mail
+program connects. What the phone sends is under *Sent e-mail*.
+
+Browsing, multimedia messages and e-mail need the operator's settings. The network sends them to a new phone once,
+about 15 seconds after it first registers. Save them when the phone shows them. If the phone is switched off before
+they arrive, or its network is off, they come at a later start. Once they have arrived, they don't come by themselves
+again: to get them again, choose *Send all settings* in the *Phone* menu. That is also the way for a phone kept from
+an earlier version. A phone reset to its factory state gets them as a new one does, and so does one started from a
+snapshot from before they arrived.
 
 A text message the phone receives goes to its SIM card first. The card is kept with the phone between starts, with
 its contacts and messages. *Reset to factory state…*, in the phone's ⋯ menu on Home, puts a new one in.

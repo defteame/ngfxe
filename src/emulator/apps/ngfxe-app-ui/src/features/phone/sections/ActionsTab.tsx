@@ -21,6 +21,7 @@ import {
   ImageIcon,
   LayersIcon,
   ListIcon,
+  MailIcon,
   MessageSquareIcon,
   PackagePlusIcon,
   PauseIcon,
@@ -48,6 +49,7 @@ import { addsByCard, hostCan, runningEarly, runningFiles, runningInstalls } from
 import { useApp, useAppStore, useCan, useCore } from "../../../store/context";
 import { CONTENT_INSTALLABLE } from "../../../store/content";
 import { type PhoneSession } from "../../../store/store";
+import { hasMail, MAIL_IN, MAIL_NONE, mailSentWords } from "../../../model/messages/mail";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
 import { connectorsOf, hasPowerKey, keyTitle } from "../../../model/skin/keys";
@@ -209,6 +211,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
   const early = useApp(runningEarly);
   const lacks = early === null ? null : contentNotYet(early, files, installs || byCard);
   const mms = useApp((s) => s.mmsSent.length);
+  const mailed = useApp((s) => s.mailSent.length);
   const act = store.getState;
   const run = (c: WindowCommand) => () => {
     act().runCommand(c);
@@ -411,6 +414,22 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
               </ActionButton>
             </>
           ) : null}
+          {hasMail(phone.face) ? (
+            <>
+              <ActionButton icon={<MailIcon />} onClick={() => act().openDialog("mail")}>
+                {MAIL_IN}
+              </ActionButton>
+              <ActionButton
+                icon={<SendIcon />}
+                disabled={mailed === 0}
+                aside={mailed === 0 ? MAIL_NONE : undefined}
+                onClick={() => act().openDialog("mail-sent")}
+              >
+                {mailSentWords(mailed)}
+                {mailed === 0 ? <span className="sr-only">,</span> : null}
+              </ActionButton>
+            </>
+          ) : null}
           {java ? (
             <ActionButton icon={<CloudDownloadIcon />} onClick={() => act().openDialog("ota")}>
               {OTA_OFFER}
@@ -431,7 +450,15 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
           {settingsOffered(phone.face, phone.options).map((what) => (
             <ActionButton
               key={what}
-              icon={{ internet: <WifiIcon />, mms: <ImageIcon />, ptt: <RadioIcon />, all: <LayersIcon /> }[what]}
+              icon={
+                {
+                  internet: <WifiIcon />,
+                  mms: <ImageIcon />,
+                  ptt: <RadioIcon />,
+                  mail: <MailIcon />,
+                  all: <LayersIcon />,
+                }[what]
+              }
               onClick={() => act().phoneCommand({ cmd: "settings", what })}
             >
               {SEND_SETTINGS[what]}

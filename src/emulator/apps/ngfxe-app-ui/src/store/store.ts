@@ -5,8 +5,9 @@
 // core and the page's side effects (downloads, the audio context, the file pickers, stored preferences) are given to
 // the store, so a test drives it with the mock core and fakes. The domains come in as slices spread into this store:
 // the pre-built images' offer (`./premade.ts`), the phones (`./phones.ts`), the live camera and microphone
-// (`./live.ts`), the install queue (`./content.ts`), the multimedia messages (`./mms.ts`), a phone's own files
-// (`./files.ts`), *Try it* (`./tryIt.ts`), the privacy notice (`./privacy.ts`) and the UI (`./ui.ts`).
+// (`./live.ts`), the install queue (`./content.ts`), the multimedia messages (`./mms.ts`), e-mail (`./mail.ts`), a
+// phone's own files (`./files.ts`), *Try it* (`./tryIt.ts`), the privacy notice (`./privacy.ts`) and the UI
+// (`./ui.ts`).
 //
 // The DSP is each phone's own (LLE, the phone's DSP code on the core's LLE module, by default; or HLE), changed On
 // restart: starting a phone of the other DSP starts the core's other module first (`Core.setDsp`), and the page's
@@ -74,6 +75,7 @@ import { liveSlice } from "./live";
 import { logSlice } from "./log";
 import type { PickWhat } from "../core/files";
 import { isSkinFile } from "../model/input/dropRoute";
+import { mailSlice } from "./mail";
 import { mmsSlice } from "./mms";
 import { premadeSlice } from "./premade";
 import { privacySlice } from "./privacy";
@@ -245,14 +247,15 @@ export function isLinkLine(l: string): boolean {
 /** How long a notice stays on the hint line, milliseconds. */
 export const NOTICE_MS = 6000;
 /** The phone's commands whose answer is a core notice saying what will happen: the network's (a text message, a
- *  service message, a cell broadcast, a multimedia message, a call, a hang-up, the operator's settings, a suite offered
- *  over the air, answered once the network has it at the machine's next stop). Their answer is a toast as well as the
- *  hint line's, since the person who just gave the command looks for it (`../app/Toasts.tsx`). */
+ *  service message, a cell broadcast, a multimedia message, an e-mail, a call, a hang-up, the operator's settings, a
+ *  suite offered over the air, answered once the network has it at the machine's next stop). Their answer is a toast
+ *  as well as the hint line's, since the person who just gave the command looks for it (`../app/Toasts.tsx`). */
 const ANSWERED: ReadonlySet<PhoneCommand["cmd"]> = new Set([
   "sms",
   "service",
   "broadcast",
   "mms_in",
+  "mail_in",
   "call",
   "hangup",
   "settings",
@@ -575,6 +578,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           get().detachLive();
           get().forgetContent();
           get().forgetMms();
+          get().forgetMail();
           get().forgetFiles();
           get().forgetPersonal();
           return;
@@ -787,6 +791,9 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       ...phonesSlice(core, set, get),
       ...contentSlice(core, set, get),
       ...mmsSlice(core, set, get, (d) => {
+        deps.save(d);
+      }),
+      ...mailSlice(core, set, get, (d) => {
         deps.save(d);
       }),
       ...filesSlice(core, set, get),
@@ -1129,6 +1136,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const name = nameOf(s.library, k, s.support);
         s.forgetContent();
         s.forgetMms();
+        s.forgetMail();
         s.forgetFiles();
         s.forgetPersonal();
         forgetLog();
@@ -1462,6 +1470,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         get().detachLive();
         get().forgetContent();
         get().forgetMms();
+        get().forgetMail();
         get().forgetFiles();
         get().forgetPersonal();
       },

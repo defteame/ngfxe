@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clearRecentNotices, useRecentNotices } from "@ngfxe/ui-kit/components/sonner";
 
-import type { SentMms } from "../store/state";
+import type { SentMail, SentMms } from "../store/state";
 import { NOTICE_MS, noticeMs } from "../store/store";
 import { type Harness, renderIn, running, runningStore, started } from "../test/harness";
 import { Toasts } from "./Toasts";
@@ -262,6 +262,25 @@ describe("the toasts", () => {
       h.store.setState({ dialog: null, mmsSent: [sent, { ...sent, key: 8, id: 4 }] });
     });
     expect(await screen.findByText("Multimedia message 4 sent")).toBeTruthy();
+  });
+
+  it("say an e-mail the phone sent, unless the sent e-mail lists it", async () => {
+    const h = await phone();
+    const sent = { key: 7, id: 3, to: ["friend@example.com"], saved: false, text: "", files: [] };
+    act(() => {
+      h.store.setState({ dialog: "mail-sent", mailSent: [sent as unknown as SentMail] });
+    });
+    await act(async () => {
+      await new Promise((ok) => setTimeout(ok, 50));
+    });
+    expect(screen.queryByText("E-mail 3 sent")).toBeNull();
+    act(() => {
+      h.store.setState({
+        dialog: null,
+        mailSent: [sent as unknown as SentMail, { ...sent, key: 8, id: 4 } as unknown as SentMail],
+      });
+    });
+    expect(await screen.findByText("E-mail 4 sent")).toBeTruthy();
   });
 
   it("keep an answer as long as its words take to read, a short one six seconds", () => {

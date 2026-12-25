@@ -1199,6 +1199,7 @@ export class MockCore implements NgfxeCore {
           internet: "internet settings",
           mms: "multimedia settings",
           ptt: "push-to-talk settings",
+          mail: "e-mail settings",
         };
         this.notice(`The operator sends its ${what[c.what]} (the mock's)`);
         break;

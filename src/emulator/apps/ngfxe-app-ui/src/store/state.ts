@@ -45,6 +45,7 @@ import type {
   KeymapInfo,
   Library,
   Look,
+  MailSent,
   MmsSent,
   Notice,
   PhoneCommand,
@@ -689,6 +690,26 @@ export interface MmsSlice {
   forgetMms(): void;
 }
 
+// E-mail (`./mail.ts`)
+
+/** An e-mail the phone sent as the page keeps it: as `SentMms`. */
+export interface SentMail extends MailSent {
+  key: number;
+  saved: boolean;
+}
+
+/** The slice's fields and actions. */
+export interface MailSlice {
+  /** The e-mail the running phone sent, newest last; forgotten when it closes. */
+  mailSent: SentMail[];
+  /** An e-mail's text and files handed to the browser to save, by its `key`. */
+  saveMail(key: number): void;
+  /** An e-mail sent back to the phone (`mailBackOf`), by its `key`. */
+  sendMailBack(key: number): void;
+  /** Forgets them: the phone they were from closed, or another opened. */
+  forgetMail(): void;
+}
+
 // A phone's own files (`./files.ts`)
 
 /** A save or an export of a phone's files under way, and how far it has come (`of` 0: not known yet). */
@@ -1033,6 +1054,7 @@ export interface AppState
     PremadeSlice,
     ContentSlice,
     PhonesSlice,
+    MailSlice,
     MmsSlice,
     FilesSlice,
     PersonalSlice,

@@ -28,8 +28,8 @@ interface DialogProps {
   open: boolean;
   onClose: () => void;
   title: string;
-  /** A line under the title (the dialog's accessible description). */
-  description?: string;
+  /** A line under the title (the dialog's accessible description); it may hold a link. */
+  description?: ReactNode;
   children?: ReactNode;
   /** The buttons at the foot: the dismiss, then the primary. */
   footer?: ReactNode;

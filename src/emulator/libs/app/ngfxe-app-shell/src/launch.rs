@@ -311,6 +311,7 @@ pub(crate) mod tests {
                     pop_port: true,
                     cover_shell: "fun-shell",
                     packet_coding: PdchCoding::Cs4,
+                    mail: true,
                 },
                 ..MachineInfo::default()
             }),

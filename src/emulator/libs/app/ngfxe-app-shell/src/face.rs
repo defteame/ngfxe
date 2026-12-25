@@ -14,8 +14,8 @@ use ngfxe_catalogue::face::{BoardFace, board_face};
 
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_app_proto::face::{
-    DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind, KeyEdge,
-    KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart,
+    DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind, FaceProgram,
+    KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart,
 };
 
 /// A key function of the descriptors as the protocol carries it: the protocol has a word for each.
@@ -219,7 +219,7 @@ fn sensor_of(s: &ngfxe_catalogue::face::SensorSetting) -> ngfxe_app_proto::face:
 }
 
 /// What the phone can do, as the app's face carries it.
-const fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
+fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
     FaceAbilities {
         multimedia: a.multimedia,
         java: a.java,
@@ -231,6 +231,11 @@ const fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities 
         camera: a.camera,
         packet_data: a.packet_data,
         battery_charge: a.battery_charge,
+        mail: match a.mail {
+            ngfxe_desc::NetProgram::No => FaceProgram::No,
+            ngfxe_desc::NetProgram::Typed => FaceProgram::Typed,
+            ngfxe_desc::NetProgram::Sent => FaceProgram::Sent,
+        },
     }
 }
 

@@ -327,6 +327,7 @@ fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &s
             packet_coding: own
                 .and_then(|n| PdchCoding::from_number(i64::from(n.coding)))
                 .unwrap_or_default(),
+            mail: face.abilities.mail != ngfxe_app_proto::face::FaceProgram::No,
         },
         face,
     }

@@ -1962,7 +1962,7 @@ folder: string,
 /**
  * Its parts, in order.
  */
-parts: Array<MmsPartView>, } | { "type": "imported",
+parts: Array<MmsPartView>, } | { "type": "mail_sent" } & MailSentView | { "type": "imported",
 /**
  * What for.
  */
@@ -2401,7 +2401,11 @@ packet_data: boolean,
  * Its battery can start at a given charge and drain (Configuration's *Charged to*). Otherwise its battery stays
  * full.
  */
-battery_charge: boolean, };
+battery_charge: boolean,
+/**
+ * Its own e-mail program, for which the emulated operator has a mailbox. Not known counts as none.
+ */
+mail: FaceProgram, };
 
 /**
  * An accessory a connector takes: its id, its name, the key that carries it, and the words for it while plugged in.
@@ -2593,6 +2597,11 @@ keys: Array<number>,
  * The poses one switch change away (the graph's edges), by their index in [`Face::poses`].
  */
 next: Array<number>, };
+
+/**
+ * A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`]).
+ */
+export type FaceProgram = "no" | "typed" | "sent";
 
 /**
  * A setting of the phone's world ([`Face::sensors`]): its name, the session's sensor id, its unit and its range.
@@ -3932,6 +3941,49 @@ ir: LinkView, };
 export type Look = "photo" | "drawn";
 
 /**
+ * A file attached to a mail, either way ([`MailSentView`], `PhoneCommand::MailIn`).
+ */
+export type MailFile = {
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * The file as a `data:` URL, of its media type.
+ */
+data_url: string, };
+
+/**
+ * A mail the phone sent as a page shows it ([`Event::MailSent`]): its text and its attached files, kept in the phone's
+ * folder too (`folder`).
+ */
+export type MailSentView = {
+/**
+ * The service's number for it.
+ */
+id: number,
+/**
+ * Its recipients' addresses, hidden copies among them.
+ */
+to: Array<string>,
+/**
+ * Its subject.
+ */
+subject: string,
+/**
+ * Its text (empty: none).
+ */
+text: string,
+/**
+ * The folder its text and its files were written to (for people).
+ */
+folder: string,
+/**
+ * Its attached files, in order.
+ */
+files: Array<MailFile>, };
+
+/**
  * What a member of a package's files given loose is, by its content ([`FlashMember`]).
  */
 export type MemberKind = "main_image" | "language_pack" | "content_pack" | "content_image" | "nai" | "product_type" | "product_code";
@@ -4757,7 +4809,23 @@ picture?: string | null,
 /**
  * The sounds and videos, in the order they play; left out: none.
  */
-clips?: Array<MmsFile>, } | { "cmd": "ota_offer",
+clips?: Array<MmsFile>, } | { "cmd": "mail_in",
+/**
+ * The sender: an address, or `Name <address>`; empty: `ngfxe_app_model::mail::DEFAULT_FROM`.
+ */
+from: string,
+/**
+ * The subject (empty: none).
+ */
+subject: string,
+/**
+ * The text (empty: none).
+ */
+text: string,
+/**
+ * The files attached (at most `ngfxe_app_model::mail::FILES_MAX` octets together); left out: none.
+ */
+files: Array<MailFile>, } | { "cmd": "ota_offer",
 /**
  * The descriptor (the `.jad` file) as a `data:` URL.
  */
@@ -5840,7 +5908,7 @@ before: Array<string>, };
 /**
  * Which of the operator's settings the command asks for.
  */
-export type SettingsKind = "all" | "internet" | "mms" | "ptt";
+export type SettingsKind = "all" | "internet" | "mms" | "ptt" | "mail";
 
 /**
  * A window shortcut, as [`KeyBindings`] lists it.
@@ -8778,6 +8846,13 @@ export const OTA_APPEARS = "The app appears on the operator's home page: on the 
 /** A multimedia message to the phone: who it is from unless the person says (`ngfxe_app_model::mms::DEFAULT_FROM`), and its files' octets at most, a picture's or all together (`mms::PICTURE_MAX`). */
 export const MMS_DEFAULT_FROM = "+15551234";
 export const MMS_PICTURE_MAX = 296960;
+
+/** A mail to the phone: who it is from unless the person says (`ngfxe_app_model::mail::DEFAULT_FROM`), and its files' octets at most, together (`mail::FILES_MAX`). */
+export const MAIL_DEFAULT_FROM = "friend@example.com";
+export const MAIL_FILES_MAX = 368640;
+
+/** The phone's mailbox at the operator, as a person types it into a phone that takes no settings for it: the phone's address, the server it sends by and fetches from, the user name and a password (`mail::ADDRESS`, `SERVER`, `USER`). */
+export const MAIL_ACCOUNT = { address: "phone@operator", server: "mail.operator", user: "phone", password: "phone" } as const;
 
 /** A text to the phone (`ngfxe_net_vocab::sms`): the alphabet it goes in where it can, a place a character (the escape, U+001B, is none); the characters that take two places of it; the places in a message that is a text's only one and in one of several, in that alphabet and in UCS-2; the most messages a text goes in; the most digits of the number and characters of the name it comes from. */
 export const SMS_GSM7 = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\u001bÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";

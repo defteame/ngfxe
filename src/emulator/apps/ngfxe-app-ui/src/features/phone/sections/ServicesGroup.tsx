@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-// The Actions section's *From the phone*: where the phone can call, send messages and push to talk on the emulated
-// operator network, and what answers (`../../../model/messages/services.ts`), as the kit's bordered list: a row each,
-// its kind's icon, what to do and the number or address to use (text to select and copy), and what happens. Without
-// the network, the list's place says how to turn it on.
+// The Actions section's *From the phone*: where the phone can call, send messages and e-mails and push to talk on the
+// emulated operator network, and what answers (`../../../model/messages/services.ts`), as the kit's bordered list: a
+// row each, its kind's icon, what to do and the number or address to use (text to select and copy), and what happens.
+// Without the network, the list's place says how to turn it on.
 
-import { MessageSquareIcon, PhoneIcon, RadioIcon } from "lucide-react";
+import { MailIcon, MessageSquareIcon, PhoneIcon, RadioIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Empty } from "@ngfxe/ui-kit/components/empty";
@@ -17,6 +17,7 @@ import { Group } from "./Group";
 const ICONS: Readonly<Record<ServiceRow["kind"], ReactNode>> = {
   call: <PhoneIcon aria-hidden="true" />,
   message: <MessageSquareIcon aria-hidden="true" />,
+  mail: <MailIcon aria-hidden="true" />,
   ptt: <RadioIcon aria-hidden="true" />,
 };
 
