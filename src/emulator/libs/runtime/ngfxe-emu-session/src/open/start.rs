@@ -85,7 +85,7 @@ fn restore_in(
             h.always(rp.line(steps));
         }
         // the tools on --fbus-tcp and --ir-tcp are outside the phone too: whatever connects next starts afresh
-        let [fbus, ir] = drv.links.replug_all(a.machine.nodes_mut());
+        let [fbus, ir, ..] = drv.links.replug_all(a.machine.nodes_mut());
         if let Some(n) = fbus {
             h.always(format!(
                 "restored  the FBUS cable (--fbus-tcp) is re-plugged at step {steps}: a snapshot carries the phone, \
@@ -228,9 +228,13 @@ impl Session {
                 dropped: 0,
             },
             links: Links {
-                on: [o.links.fbus_tcp.is_some(), o.links.ir_tcp.is_some()],
-                at: [0, 1].map(|i| a.surface.link(i).map(|l| (l.node, l.port))),
-                input: [LinkIn::default(), LinkIn::default()],
+                on: LinkId::ALL.map(|l| match l {
+                    LinkId::FBUS => o.links.fbus_tcp.is_some(),
+                    LinkId::IR => o.links.ir_tcp.is_some(),
+                    _ => false,
+                }),
+                at: LinkId::ALL.map(|l| a.surface.link(l.port()?).map(|l| (l.node, l.port))),
+                input: Default::default(),
                 pumps: 0,
             },
             ring: None,

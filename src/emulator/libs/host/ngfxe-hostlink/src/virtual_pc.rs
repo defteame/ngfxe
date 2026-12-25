@@ -257,7 +257,7 @@ impl<E: Endpoint> Links<FarEnd<E>> {
     /// Everything the virtual PC's jobs did since the last call, each with its link, FBUS's first.
     pub fn updates(&mut self, out: &mut Vec<(LinkId, Update)>) {
         let mut ups = Vec::new();
-        for id in [LinkId::FBUS, LinkId::IR] {
+        for id in LinkId::ALL {
             if let Some(l) = self.link(id) {
                 l.endpoint_mut().pc_mut().drain(&mut ups);
                 out.extend(ups.drain(..).map(|u| (id, u)));

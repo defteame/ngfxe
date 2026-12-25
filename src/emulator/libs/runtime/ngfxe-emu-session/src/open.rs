@@ -68,8 +68,8 @@ use ngfxe_emu_instruments::knobs::RunKnobs;
 use ngfxe_emu_instruments::landmarks::LandmarkSource;
 use ngfxe_emu_machine::Cadences;
 use ngfxe_emu_proto::api::{BlobKind, Event, ReplayHeader, Report};
-use ngfxe_emu_proto::common::MediaSlot;
 use ngfxe_emu_proto::common::Stream;
+use ngfxe_emu_proto::common::{LinkId, MediaSlot};
 use ngfxe_emu_proto::options::{
     AirOptions, CellOptions, DspChoice, FbusScript, Fitted, ImageSource, JedecId, MicOptions, SessionOptions, Watchdog,
 };
@@ -84,7 +84,7 @@ use ngfxe_fw_write::lay::{Content as LayContent, ImageFlag, Input as LayInput, L
 
 use crate::api::OpenError;
 use crate::command::Keys;
-use crate::drivers::{Drivers, LinkIn, Links, ScriptPc, SoundKeep, net_event};
+use crate::drivers::{Drivers, Links, ScriptPc, SoundKeep, net_event};
 use crate::identity::{IdentityFacts, identity_list, mode_identities, mode_refusal, options_identity};
 use crate::inputs::{Input, InputError, InputWhy, SessionInputs};
 use crate::live::Live;

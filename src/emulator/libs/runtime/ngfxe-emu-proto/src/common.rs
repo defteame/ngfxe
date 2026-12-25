@@ -26,6 +26,27 @@ impl LinkId {
     pub const FBUS: LinkId = LinkId(0);
     /// The IrDA air in front of the phone's transceiver (`--ir-tcp`).
     pub const IR: LinkId = LinkId(1);
+    /// The air around the phone's Bluetooth controller.
+    pub const BT: LinkId = LinkId(2);
+    /// The USB cable.
+    pub const USB: LinkId = LinkId(3);
+
+    /// How many there are.
+    pub const COUNT: usize = 4;
+    /// Every link, by its number.
+    pub const ALL: [LinkId; LinkId::COUNT] = [LinkId::FBUS, LinkId::IR, LinkId::BT, LinkId::USB];
+
+    /// Its place in [`LinkId::ALL`]; `None` for a number that names none.
+    #[must_use]
+    pub fn index(self) -> Option<usize> {
+        Some(usize::from(self.0)).filter(|&i| i < LinkId::COUNT)
+    }
+
+    /// The name of the port a phone's node has for it; a phone without one has no such link.
+    #[must_use]
+    pub fn port(self) -> Option<&'static str> {
+        self.index().map(|i| ["fbus", "ir", "bt", "usb"][i])
+    }
 }
 
 /// A sensor a frontend can set while the machine runs: on the DCT-4 boards, a UEM ADC channel (the `--adc` channels).
@@ -215,4 +236,17 @@ pub struct Lights {
     pub display: bool,
     /// The keypad's light.
     pub keypad: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_link_is_found_by_its_number_and_named_by_its_port() {
+        let ports = LinkId::ALL.map(LinkId::port);
+        assert_eq!(ports, ["fbus", "ir", "bt", "usb"].map(Some));
+        assert!((0..).zip(LinkId::ALL).all(|(i, l)| l.index() == Some(i)));
+        assert_eq!((LinkId(4).index(), LinkId(4).port()), (None, None));
+    }
 }

@@ -195,13 +195,13 @@ impl Session {
     /// ([`Command::OpenLink`]).
     #[must_use]
     pub fn link_open(&self, link: LinkId) -> bool {
-        link.0 <= 1 && self.drivers.links.on[usize::from(link != LinkId::FBUS)]
+        link.index().is_some_and(|i| self.drivers.links.on[i])
     }
 
-    /// Whether the board has host link `link`: the FBUS cable always, the air with an IrDA transceiver.
+    /// Whether the board has host link `link`: the FBUS cable always, the others with the part they reach.
     #[must_use]
     pub fn link_available(&self, link: LinkId) -> bool {
-        self.assembled.surface.link(usize::from(link.0)).is_some()
+        link.port().is_some_and(|p| self.assembled.surface.link(p).is_some())
     }
 
     /// The machine as assembled, for tools and tests; a frontend uses the accessors ([`Session::machine_hz`] and the

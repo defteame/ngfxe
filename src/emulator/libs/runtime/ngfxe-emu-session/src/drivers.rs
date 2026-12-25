@@ -49,7 +49,7 @@ use ngfxe_emu_script::scenario::{Board, Scenario, ScnStatus};
 use ngfxe_emu_state::rewind::Rewind;
 
 pub(crate) use lines::{line_event, stream_of};
-pub(crate) use links::{LinkIn, Links, PortUart};
+pub(crate) use links::{Links, PortUart};
 pub(crate) use ports::{Net, ScriptPc, frame_shot, net_event};
 pub(crate) use sound::SoundKeep;
 

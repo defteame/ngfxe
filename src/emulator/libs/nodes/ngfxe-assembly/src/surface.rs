@@ -119,7 +119,7 @@ pub struct BoardSurface {
     nodes: Vec<&'static str>,
     /// The parts each node declared, in the machine's order.
     answers: Vec<SurfaceParts>,
-    /// `LinkId` → the node's host port.
+    /// The nodes' host ports, in the machine's order.
     links: Vec<HostLink>,
     /// Board slot name → (node, medium).
     media: Vec<(String, usize, usize)>,
@@ -208,11 +208,11 @@ impl BoardSurface {
         })
     }
 
-    /// Host link `link` (`LinkId`: the nodes' host ports in the machine's order; on the registered boards FBUS is 0 and
-    /// IrDA 1).
+    /// The host link whose port the nodes name `port` (`LinkId::port`: `fbus`, `ir`, `bt`, `usb`); the first, where two
+    /// do.
     #[must_use]
-    pub fn link(&self, link: usize) -> Option<HostLink> {
-        self.links.get(link).copied()
+    pub fn link(&self, port: &str) -> Option<HostLink> {
+        self.links.iter().find(|l| l.name == port).copied()
     }
 
     /// Media slot `slot` (`upp.nor`) as (node, medium).
@@ -420,9 +420,9 @@ mod tests {
             media: alloc::vec!["nor", "mdoc"],
         };
         let s = BoardSurface::of(&two, &[(cmt, modem), (ape, face)]).expect("each part once");
-        let link = |i| s.link(i).map(|l| (l.node, l.port, l.name));
+        let link = |name| s.link(name).map(|l| (l.node, l.port, l.name));
         assert_eq!(
-            (link(0), link(1), link(2)),
+            (link("fbus"), link("usb"), link("ir")),
             (Some((0, 0, "fbus")), Some((1, 0, "usb")), None)
         );
         assert_eq!(s.media_slots().collect::<Vec<_>>(), ["cmt.nor", "ape.nor", "ape.mdoc"]);

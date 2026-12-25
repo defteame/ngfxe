@@ -30,10 +30,11 @@ use crate::log::LogKind;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::tcp::TcpEndpoint;
 
-/// The two links, FBUS then IrDA.
+/// The links, each in the place [`LinkId::ALL`] has it.
 #[derive(Debug)]
 pub struct Links<E: Endpoint> {
-    links: [Option<HostLink<E>>; 2],
+    // boxed: an app's phone holds them by value, and most are never opened
+    links: [Option<Box<HostLink<E>>>; LinkId::COUNT],
     /// `--link-log`, `--quiet` and the machine's rate: what a link opened later is made with.
     log: bool,
     quiet: bool,
@@ -43,7 +44,7 @@ pub struct Links<E: Endpoint> {
 impl<E: Endpoint> Default for Links<E> {
     fn default() -> Self {
         Links {
-            links: [None, None],
+            links: Default::default(),
             log: false,
             quiet: true,
             hz: 1,
@@ -87,8 +88,13 @@ pub struct SlicePlan {
     pub run_on: bool,
 }
 
-/// The lines' labels and the log kinds, FBUS then IrDA.
-pub(crate) const KINDS: [(&str, LogKind); 2] = [("FBUS", LogKind::Fbus), ("IR", LogKind::Sir)];
+/// The lines' labels and the log kinds, in [`LinkId::ALL`]'s order; a link whose frames the log does not read has none.
+pub(crate) const KINDS: [(&str, Option<LogKind>); LinkId::COUNT] = [
+    ("FBUS", Some(LogKind::Fbus)),
+    ("IR", Some(LogKind::Sir)),
+    ("BT", None),
+    ("USB", None),
+];
 
 /// The native links: TCP ports. The web opens its own endpoints and uses [`Links::with`].
 #[cfg(not(target_arch = "wasm32"))]
@@ -116,23 +122,15 @@ impl Links<TcpEndpoint> {
 }
 
 impl<E: Endpoint> Links<E> {
-    /// Links over endpoints the caller opened (`[FBUS, IrDA]`), logging their frames when `log` (`--link-log`), their
+    /// Links over endpoints the caller opened (`[FBUS, IrDA]`, the two the options name), logging their frames when `log` (`--link-log`), their
     /// lines silenced by `quiet`, paced for `hz` guest ticks a second.
     #[must_use]
     pub fn with(endpoints: [Option<E>; 2], log: bool, quiet: bool, hz: u64) -> Links<E> {
-        let [f, i] = endpoints;
-        let mk = |ep: Option<E>, k: usize| {
-            ep.map(|ep| {
-                let (name, kind) = KINDS[k];
-                HostLink::new(name, ep, log.then_some(kind), quiet, hz)
-            })
-        };
-        Links {
-            links: [mk(f, 0), mk(i, 1)],
-            log,
-            quiet,
-            hz,
+        let mut links: [Option<Box<HostLink<E>>>; LinkId::COUNT] = Default::default();
+        for ((at, ep), (name, kind)) in links.iter_mut().zip(endpoints).zip(KINDS) {
+            *at = ep.map(|ep| Box::new(HostLink::new(name, ep, kind.filter(|_| log), quiet, hz)));
         }
+        Links { links, log, quiet, hz }
     }
 
     /// Logs the links' frames from now on, those of a link opened later too, or no more.
@@ -141,7 +139,7 @@ impl<E: Endpoint> Links<E> {
         let hz = self.hz;
         for (l, (_, kind)) in self.links.iter_mut().zip(KINDS) {
             if let Some(l) = l {
-                l.set_log(on.then_some(kind), hz);
+                l.set_log(kind.filter(|_| on), hz);
             }
         }
     }
@@ -155,42 +153,33 @@ impl<E: Endpoint> Links<E> {
     /// Whether guest time follows the wall: a client is connected to a link.
     #[must_use]
     pub fn pacing(&self) -> bool {
-        self.links.iter().flatten().any(HostLink::pacing)
+        self.links.iter().flatten().any(|l| l.pacing())
     }
 
     /// Whether a client (a tool or the virtual PC) is connected to a link; the slices are then a link pump's.
     #[must_use]
     pub fn active(&self) -> bool {
-        self.links.iter().flatten().any(HostLink::connected)
+        self.links.iter().flatten().any(|l| l.connected())
     }
 
     /// The link `LinkId` names.
     pub fn link(&mut self, id: LinkId) -> Option<&mut HostLink<E>> {
-        let i = usize::from(id != LinkId::FBUS);
-        if id.0 > 1 {
-            return None;
-        }
-        self.links[i].as_mut()
+        self.links[id.index()?].as_deref_mut()
     }
 
     /// The link `LinkId` names, to look at.
     #[must_use]
     pub fn link_ref(&self, id: LinkId) -> Option<&HostLink<E>> {
-        let i = usize::from(id != LinkId::FBUS);
-        if id.0 > 1 {
-            return None;
-        }
-        self.links[i].as_ref()
+        self.links[id.index()?].as_deref()
     }
 
     /// Puts `l` on the link `id` names, which had none (a link opened while the session runs); false, and nothing
     /// changed, when it has one.
     pub fn install(&mut self, id: LinkId, l: HostLink<E>) -> bool {
-        let i = usize::from(id != LinkId::FBUS);
-        if id.0 > 1 || self.links[i].is_some() {
+        let Some(at) = id.index().map(|i| &mut self.links[i]).filter(|at| at.is_none()) else {
             return false;
-        }
-        self.links[i] = Some(l);
+        };
+        *at = Some(Box::new(l));
         true
     }
 
@@ -279,15 +268,12 @@ impl<E: Endpoint> Links<E> {
     /// returns the clients' bytes as commands for the session's next pump.
     pub fn after_slice(&mut self, steps: u64, tick: u64, wall_us: u64, out: &mut Vec<String>) -> Vec<Command> {
         let mut cmds = Vec::new();
-        for (i, l) in self.links.iter_mut().enumerate() {
+        for (link, l) in LinkId::ALL.into_iter().zip(&mut self.links) {
             let Some(l) = l else { continue };
             l.poll(steps, tick, wall_us, out);
             let bytes = l.client_bytes();
             if !bytes.is_empty() {
-                cmds.push(Command::LinkBytes {
-                    link: if i == 0 { LinkId::FBUS } else { LinkId::IR },
-                    bytes,
-                });
+                cmds.push(Command::LinkBytes { link, bytes });
             }
         }
         cmds
@@ -322,15 +308,15 @@ impl<E: Endpoint> Links<E> {
         }
     }
 
-    /// The end-of-run lines, FBUS then IrDA.
+    /// The end-of-run lines, in the links' order.
     #[must_use]
     pub fn reports(&self) -> Vec<String> {
-        self.links.iter().flatten().map(HostLink::report).collect()
+        self.links.iter().flatten().map(|l| l.report()).collect()
     }
 
     /// Closes the endpoints.
     pub fn close(&mut self) {
-        self.links = [None, None];
+        self.links = Default::default();
     }
 }
 

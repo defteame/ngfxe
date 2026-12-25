@@ -302,7 +302,7 @@ impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
     /// Whether the PC's side has work on any link.
     #[must_use]
     pub fn pc_busy(&self) -> bool {
-        [LinkId::FBUS, LinkId::IR]
+        LinkId::ALL
             .into_iter()
             .filter_map(|id| self.link_ref(id))
             .any(|l| l.endpoint().pc().busy())
@@ -310,7 +310,7 @@ impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
 
     /// Whether a port is open for a tool on any link.
     fn open_to_tools(&self) -> bool {
-        [LinkId::FBUS, LinkId::IR]
+        LinkId::ALL
             .into_iter()
             .filter_map(|id| self.link_ref(id))
             .any(|l| l.endpoint().tool().is_some())
@@ -330,7 +330,7 @@ impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
     /// Whether the PC's side has a cable: the slices are then a link pump's (1 ms), unpaced.
     #[must_use]
     pub fn pc_active(&self) -> bool {
-        [LinkId::FBUS, LinkId::IR]
+        LinkId::ALL
             .into_iter()
             .filter_map(|id| self.link_ref(id))
             .any(|l| l.endpoint().pc_holds())
@@ -354,14 +354,14 @@ impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
     /// Makes the far end of `link` with `pc` when the session was not opened with the link. Returns the command that
     /// opens it, for the frontend to give the session at once; `None` when the link is open already or does not exist.
     pub fn open_for_pc(&mut self, link: LinkId, pc: impl FnOnce() -> P) -> Option<Command> {
-        if link.0 > 1 || self.link(link).is_some() {
+        let (name, kind) = crate::links::KINDS[link.index()?];
+        if self.link(link).is_some() {
             return None;
         }
-        let (name, kind) = crate::links::KINDS[usize::from(link != LinkId::FBUS)];
         let (log, quiet, hz) = self.settings();
         self.install(
             link,
-            HostLink::new(name, Far::with(None, pc()), log.then_some(kind), quiet, hz),
+            HostLink::new(name, Far::with(None, pc()), kind.filter(|_| log), quiet, hz),
         );
         Some(Command::OpenLink { link })
     }
@@ -518,7 +518,12 @@ impl<E: Endpoint> Links<Far<E, PcCable>> {
     /// The PC module has work on `link` (`pc_attach`): the cable is wanted. When the session was not opened with the
     /// link, its far end is made here and the command that opens it is returned.
     pub fn cable_attach(&mut self, link: LinkId) -> Option<Command> {
-        let name = if link == LinkId::FBUS { "FBUS" } else { "IrDA" };
+        let name = match link {
+            LinkId::FBUS => "FBUS",
+            LinkId::IR => "IrDA",
+            LinkId::BT => "Bluetooth",
+            _ => "USB",
+        };
         let open = self.open_for_pc(link, || PcCable::new(name));
         if let Some(c) = self.cable(link) {
             c.want(true);

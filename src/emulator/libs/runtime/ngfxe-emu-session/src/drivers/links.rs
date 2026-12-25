@@ -101,15 +101,15 @@ pub(crate) fn replug_link(uart: &mut dyn HostUart, li: &mut LinkIn) -> u32 {
     dropped
 }
 
-/// The host links, FBUS (`LinkId` 0) and IrDA (1).
+/// The host links, each in the place [`LinkId::ALL`] has it.
 pub(crate) struct Links {
     /// The open links: those the options name (`--fbus-tcp`, `--ir-tcp`) or a command opened. Only these are pumped;
     /// a closed link's UART host side is machine state, left alone.
-    pub(crate) on: [bool; 2],
+    pub(crate) on: [bool; LinkId::COUNT],
     /// Each link's node and port, as the board's surface names them; `None`: the board has no such link.
-    pub(crate) at: [Option<(usize, usize)>; 2],
+    pub(crate) at: [Option<(usize, usize)>; LinkId::COUNT],
     /// What a frontend gave each link, waiting for the pump, and its hold.
-    pub(crate) input: [LinkIn; 2],
+    pub(crate) input: [LinkIn; LinkId::COUNT],
     /// Host-link pumps run while the phone runs (a flush every 100).
     pub(crate) pumps: u32,
 }
@@ -124,7 +124,7 @@ impl Links {
         off: bool,
         events: &mut Vec<Event>,
     ) {
-        for (i, link) in [LinkId::FBUS, LinkId::IR].into_iter().enumerate() {
+        for (i, link) in LinkId::ALL.into_iter().enumerate() {
             if !self.on[i] {
                 continue;
             }
@@ -156,8 +156,8 @@ impl Links {
     }
 
     /// Re-plugs every open link after a restore ([`replug_link`]); returns the bytes each dropped.
-    pub(crate) fn replug_all(&mut self, nodes: &mut [AnyNode]) -> [Option<u32>; 2] {
-        let mut out = [None; 2];
+    pub(crate) fn replug_all(&mut self, nodes: &mut [AnyNode]) -> [Option<u32>; LinkId::COUNT] {
+        let mut out = [None; LinkId::COUNT];
         for (i, o) in out.iter_mut().enumerate() {
             if self.on[i] {
                 *o = Some(self.replug(nodes, i));
@@ -166,7 +166,7 @@ impl Links {
         out
     }
 
-    /// Plugs link `i` (FBUS 0, IrDA 1) in again or for the first time ([`replug_link`]); returns the bytes dropped (0
+    /// Plugs link `i` in again or for the first time ([`replug_link`]); returns the bytes dropped (0
     /// on a board without the link).
     pub(crate) fn replug(&mut self, nodes: &mut [AnyNode], i: usize) -> u32 {
         let Some((n, port)) = self.at[i] else {
