@@ -37,6 +37,10 @@ import { renderIn, running, started } from "../../test/harness";
 
 type User = ReturnType<typeof userEvent.setup>;
 
+/** What *Reset to factory state…* says is lost, before what stays. */
+const RESET_LOSES =
+  "This erases the phone's memory and puts in a new SIM card. Contacts, messages and settings are lost.";
+
 /** Home, its saved instances listed. */
 async function home(opts: MockOptions = { tickMs: 20 }, core?: Core) {
   const h = await started(opts, core ?? createMockCore(opts));
@@ -415,11 +419,20 @@ describe("Home", () => {
     const ask = await screen.findByRole("alertdialog", { name: "Reset this phone instance to its factory state?" });
     // asked as Delete asks: the instance named on a line of its own
     expect(ask.querySelector("[data-phone-asked]")).toHaveTextContent("Everyday phone");
-    expect(ask).toHaveTextContent("Its memory is erased; snapshots and configuration stay.");
+    expect(ask).toHaveTextContent(`${RESET_LOSES} Snapshots and configuration stay.`);
     await user.click(within(ask).getByRole("button", { name: "Reset it" }));
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("The phone will start afresh from its flash image.");
     });
+  });
+
+  it.each([
+    ["songs", "The memory card, snapshots and configuration stay."],
+    ["none", "Snapshots and configuration stay."],
+  ] as const)("says what a reset leaves of a phone with a slot (%s)", async (card, stays) => {
+    await home({ tickMs: 20, card });
+    await menu(userEvent.setup(), "Everyday phone", /Reset to factory state/);
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(`${RESET_LOSES} ${stays}`);
   });
 
   it("says a name's limit once the name reaches it", async () => {

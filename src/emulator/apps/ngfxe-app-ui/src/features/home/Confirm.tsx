@@ -61,7 +61,10 @@ export function Confirm() {
     case "reset":
       // asked as Delete asks: the instance named on a line of its own under the question
       title = "Reset this phone instance to its factory state?";
-      words = "Its memory is erased; snapshots and configuration stay.";
+      // what goes and what stays by the reset's own rule (`ngfxe_app_model::folder::reset_beside`)
+      words = `This erases the phone's memory and puts in a new SIM card. Contacts, messages and settings are lost. ${
+        card?.card_slot?.card === undefined ? "Snapshots" : "The memory card, snapshots"
+      } and configuration stay.`;
       yes = "Reset it";
       run = () => {
         void act().reset(key);

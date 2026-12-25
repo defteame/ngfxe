@@ -2,7 +2,8 @@
 // The shot matrix's states of a phone's memory card (`./matrix.mjs`), on the demo core's slot (`card=…`,
 // `src/core/mockFiles.ts`'s `CARD_DEMOS`): a new phone instance's Memory card row (with the dialog's line saying all is
 // as by default), the files and the card's image picked for it, and files no card holds (the phone made all the same);
-// the row of a phone that has a card, an empty slot or none, and *Memory card…* with a card taken out; *All files* with
+// the row of a phone that has a card, an empty slot or none, and *Memory card…* with a card taken out; the question of
+// *Reset to factory state…* with a card in; *All files* with
 // the card beside the phone memory's folders and how full it is (a card with a song and a clip, an empty one, a full one
 // of 128 MB), and a kind's files on it; files put on a running phone's card: the question, the wait while it is off,
 // what was done, and too much for the card; a card's file deleted (the question, and gone); the phone instance's export
@@ -250,6 +251,19 @@ export function cardScreens({ start, section }) {
         await configSim(d, section);
         if (await d.has("[data-card-row]")) d.lost("a Memory card row on a phone without a slot");
         await d.shot("card-config-noslot");
+      });
+    },
+
+    // Reset to factory state… of a phone with a card in: what is lost, and that the card stays
+    async "card-reset"(d) {
+      await d.go({ card: "songs" });
+      await d.wait('button[data-product="AB-12"]');
+      await d.state("card-reset", async () => {
+        await d.press('button[aria-label="Actions for Everyday phone"]');
+        await d.press('[role="menuitem"]', "Reset to factory state");
+        await d.wait('[role="alertdialog"]', 5000);
+        await d.shot("card-reset");
+        await d.escape();
       });
     },
 
