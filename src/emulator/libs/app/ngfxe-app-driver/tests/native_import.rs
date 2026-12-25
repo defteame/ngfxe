@@ -6,8 +6,9 @@
 //! skin folder with a `skin.toml` and no `skin.json` is refused like any unread schema. Files that would be images are
 //! judged before the recent list takes them (`ngfxe_app_shell::intake`): a real image listed, a file no phone runs left
 //! out with its line, a die cache's die judged, a phone folder's files taken as they come; entries already listed that
-//! no phone runs are taken off at the next scan, once, with a notice, the file untouched. No firmware: the images are
-//! synthetic (an identity block over a spin), the folders the test's own.
+//! no phone runs are taken off at the next scan, once, with a notice, the file untouched. A read-only file goes out,
+//! comes in and is duplicated as any other. No firmware: the images are synthetic (an identity block over a spin), the
+//! folders the test's own.
 
 #![cfg(all(feature = "native", not(target_arch = "wasm32")))]
 #![allow(
@@ -655,6 +656,96 @@ fn core_over(
         e["type"] == "library" && e["busy"] == false
     });
     (core, rx, lib)
+}
+
+/// A read-only file at `path` that holds `bytes`, and its permissions before that.
+fn read_only(path: &Path, bytes: &[u8]) -> std::fs::Permissions {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, bytes).unwrap();
+    let was = std::fs::metadata(path).unwrap().permissions();
+    let mut now = was.clone();
+    now.set_readonly(true);
+    std::fs::set_permissions(path, now).unwrap();
+    was
+}
+
+/// `new` is a copy of the read-only file `old` that can be written, and `old` is as it was; `was`: its permissions before,
+/// which it gets back.
+fn copied(new: &Path, old: &Path, was: std::fs::Permissions) {
+    let read_only = |at: &Path| std::fs::metadata(at).unwrap().permissions().readonly();
+    assert_eq!(std::fs::read(new).unwrap(), std::fs::read(old).unwrap());
+    assert_eq!((read_only(new), read_only(old)), (false, true), "{}", new.display());
+    std::fs::set_permissions(old, was).unwrap();
+}
+
+/// The answer to `command`: the next event of the kind `kind`, a failure told.
+fn answer(core: &NativeCore, rx: &Receiver<Value>, command: &Value, kind: &str) -> Value {
+    core.post(json!({ "protocol": PROTOCOL, "command": command }).to_string());
+    let e = next(rx, kind, Duration::from_secs(120), |e| {
+        e["type"] == kind || e["type"] == "failed"
+    });
+    assert_eq!(e["type"], kind, "{command}: {e}");
+    e
+}
+
+#[test]
+fn a_read_only_image_is_exported_with_the_medium_beside_it() {
+    let scratch = TempDir::new("native-export-read-only").expect("a scratch directory");
+    let d = scratch.path();
+    let out = d.join("out").join("mine.nor");
+    let (core, rx, _) = core_over(&d.join("desk"), Arc::new(SaveTo(out.clone())));
+    let (image, nand) = (d.join("mine.bin"), d.join("mine.nand"));
+    let were = (read_only(&image, &runnable()), read_only(&nand, &[0x5A; 0x2000]));
+    let key = image.display().to_string();
+    let r = answer(&core, &rx, &json!({ "type": "drop", "paths": [key] }), "import_report");
+    assert_eq!((&r["images"], &r["media"]), (&json!(1), &json!(1)), "{r}");
+    next(&rx, "the library with the image", Duration::from_secs(120), |e| {
+        e["type"] == "library" && e["busy"] == false && image_keys(e).contains(&key)
+    });
+    let export = json!({ "type": "export_image", "key": key, "name": "mine.nor" });
+    answer(&core, &rx, &export, "saved");
+    core.stop();
+    copied(&out, &image, were.0);
+    copied(&out.with_extension("nand"), &nand, were.1);
+}
+
+#[test]
+fn a_phone_s_folder_with_a_read_only_file_is_taken_in() {
+    let scratch = TempDir::new("native-import-read-only").expect("a scratch directory");
+    let d = scratch.path();
+    let (core, rx, _) = core_over(&d.join("desk"), Arc::new(ngfxe_app_shell::native::dialogs::NoDialogs));
+    let from = d.join("theirs").join("desk-phone");
+    let memory = Path::new("media").join("upp.nor");
+    let was = read_only(&from.join(&memory), &[0xA5; 4096]);
+    let r = answer(
+        &core,
+        &rx,
+        &json!({ "type": "drop", "paths": [from.display().to_string()] }),
+        "import_report",
+    );
+    assert_eq!((&r["phones"], left_of(&r)), (&json!(1), Vec::<String>::new()), "{r}");
+    core.stop();
+    let mine = Roots::under(&d.join("desk")).phones().join("desk-phone");
+    copied(&mine.join(&memory), &from.join(&memory), was);
+}
+
+#[test]
+fn a_phone_with_a_read_only_file_is_duplicated() {
+    let scratch = TempDir::new("native-copy-read-only").expect("a scratch directory");
+    let root = scratch.path().join("desk");
+    let phones = Roots::under(&root).phones();
+    let memory = Path::new("media").join("upp.nor");
+    let mine = phones.join("desk-phone").join(&memory);
+    let was = read_only(&mine, &[0xA5; 4096]);
+    let (core, rx, _) = core_over(&root, Arc::new(ngfxe_app_shell::native::dialogs::NoDialogs));
+    let copy = json!({ "type": "copy_phone", "key": "phone:desk-phone", "name": "Second" });
+    let made = answer(&core, &rx, &copy, "made");
+    core.stop();
+    let second = made["key"]
+        .as_str()
+        .and_then(|k| k.strip_prefix("phone:"))
+        .expect("its key");
+    copied(&phones.join(second).join(&memory), &mine, was);
 }
 
 /// A phone that never ran, exported, comes back on a computer without its flash image, and starts and runs: its zip

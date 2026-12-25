@@ -189,7 +189,8 @@ pub fn keep_together(dir: &Path, files: &[(String, Vec<u8>)], adds: &[files::Add
 }
 
 /// Copies `from` to `to` through `to.tmp` and a rename, as [`write_atomic`] writes: `to` is either as it was or the
-/// whole copy, never part of it (a phone's files duplicated or taken in, the app closed mid-way).
+/// whole copy, never part of it (a phone's files duplicated or taken in, the app closed mid-way). The copy can be
+/// written whatever `from` allows, which stays as it is.
 ///
 /// # Errors
 /// The host's; the message names the file.
@@ -201,8 +202,9 @@ pub fn copy_atomic(from: &Path, to: &Path) -> Result<(), String> {
         .map_err(|e| format!("cannot create the folder of {}: {e}", to.display()))
         .and_then(|()| {
             std::fs::copy(from, &tmp)
+                .and_then(|_| make_writable(&tmp))
                 // synced through a handle that may write (Windows flushes no file opened to read)
-                .and_then(|_| std::fs::OpenOptions::new().write(true).open(&tmp).and_then(|f| f.sync_all()))
+                .and_then(|()| std::fs::OpenOptions::new().write(true).open(&tmp).and_then(|f| f.sync_all()))
                 .map_err(|e| format!("cannot copy {} to {}: {e}", from.display(), tmp.display()))
         })
         .and_then(|()| {
@@ -212,6 +214,31 @@ pub fn copy_atomic(from: &Path, to: &Path) -> Result<(), String> {
         let _ = std::fs::remove_file(&tmp);
     }
     r
+}
+
+/// Lets this user write the file at `path`: a copy of a read-only file is read-only too.
+fn make_writable(path: &Path) -> std::io::Result<()> {
+    let mut may = std::fs::metadata(path)?.permissions();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if may.mode() & 0o200 != 0 {
+            return Ok(());
+        }
+        may.set_mode(may.mode() | 0o200);
+    }
+    #[cfg(not(unix))]
+    {
+        if !may.readonly() {
+            return Ok(());
+        }
+        #[expect(
+            clippy::permissions_set_readonly_false,
+            reason = "Unix, where it lets everybody write, is above"
+        )]
+        may.set_readonly(false);
+    }
+    std::fs::set_permissions(path, may)
 }
 
 /// Every file under `dir`, each as its `/`-separated path below it (after `top` when that is not empty: the walked
@@ -559,6 +586,31 @@ mod tests {
             b"two!",
             "a copy that fails leaves the file as it was"
         );
+    }
+
+    #[test]
+    fn a_copy_of_a_read_only_file_can_be_written() {
+        let scratch = TempDir::new("core-folders-read-only").unwrap();
+        let d = scratch.path();
+        let (from, to) = (d.join("from.bin"), d.join("to.bin"));
+        write_atomic(&from, b"one").unwrap();
+        let was = std::fs::metadata(&from).unwrap().permissions();
+        let mut only_read = was.clone();
+        only_read.set_readonly(true);
+        std::fs::set_permissions(&from, only_read).unwrap();
+        // to a new file, and over one that is there
+        for _ in 0..2 {
+            copy_atomic(&from, &to).unwrap();
+            assert_eq!(std::fs::read(&to).unwrap(), b"one");
+            let copy = std::fs::OpenOptions::new().write(true).open(&to).unwrap();
+            copy.set_len(1).unwrap();
+        }
+        assert!(!d.join("to.bin.tmp").exists());
+        assert!(
+            std::fs::metadata(&from).unwrap().permissions().readonly(),
+            "the file copied stays as it was"
+        );
+        std::fs::set_permissions(&from, was).unwrap();
     }
 
     #[test]
