@@ -88,7 +88,16 @@ function side(): LiveSide {
 }
 
 function askSide(): AskSide {
-  return { state: "idle", inUse: false, prompt: false, reason: null, refusal: null, answered: false, unasked: 0 };
+  return {
+    state: "idle",
+    inUse: false,
+    prompt: false,
+    reason: null,
+    refusal: null,
+    answered: false,
+    unasked: 0,
+    closed: false,
+  };
 }
 
 /** The line under a choice once the browser (or the host itself, `host`) listed its devices. */
@@ -155,6 +164,7 @@ export function liveSlice(
     | "attachCamera"
     | "attachMic"
     | "devices"
+    | "focusLost"
     | "hostCamera"
     | "hostMic"
     | "cameraCard"
@@ -259,7 +269,7 @@ export function liveSlice(
   };
   const askPatch = (kind: LiveKind, p: Partial<AskSide>) => {
     const asks = get().asks;
-    set({ asks: { ...asks, [kind]: { ...asks[kind], ...p } } });
+    set({ asks: { ...asks, [kind]: { ...asks[kind], closed: false, ...p } } });
   };
   /** The running phone's options ask for this kind on demand. */
   const asksFor = (kind: LiveKind): boolean => {
@@ -316,6 +326,12 @@ export function liveSlice(
         askPatch(kind, { state: "idle", unasked: 0 });
       }, RELEASE_MS),
     );
+  };
+  /** The browser is about to ask: no key stays held under its question (the pointers' keys are the phone view's to let
+   *  go of, `../features/phone/PhoneUi.tsx`; the keyboard's the core's). */
+  const question = () => {
+    set({ questions: get().questions + 1 });
+    core.focusLost();
   };
   /** The browser's device opened for the phone (its prompt answered, or a grant it kept). */
   const openPage = async (kind: LiveKind, media: MediaDeps) => {
@@ -427,12 +443,15 @@ export function liveSlice(
     if (get().asks[kind].state !== "asking") return;
     askPatch(kind, { prompt: kept !== "granted" });
     card(kind, kept === "granted" ? CARDS.opening : CARDS.asking);
+    // refused for good, it answers without asking
+    if (kept === "prompt" || kept === "unknown") question();
     await openPage(kind, media);
   };
 
   return {
     live: { camera: side(), mic: side() },
     asks: { camera: askSide(), mic: askSide() },
+    questions: 0,
 
     usesSaid(now) {
       for (const kind of ["camera", "mic"] as const) {
@@ -470,6 +489,7 @@ export function liveSlice(
       }
       askPatch(kind, { state: "asking", prompt: true, reason: null, refusal: null });
       card(kind, CARDS.asking);
+      question();
       void openPage(kind, media);
     },
 
@@ -478,6 +498,10 @@ export function liveSlice(
       letGo(kind);
       askPatch(kind, { state: "declined", prompt: false, reason: null, refusal: null, unasked: 0 });
       card(kind, []);
+    },
+
+    closeAskBar(kind) {
+      askPatch(kind, { closed: true });
     },
 
     answerAccess(kind, allow) {

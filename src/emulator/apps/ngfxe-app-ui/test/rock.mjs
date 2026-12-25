@@ -11,7 +11,10 @@
 // `rock-phone`, on a die: the same key on a real phone, its photo and drawn, the machine stopped while the finger rocks
 // (the slowest a machine can be), which then takes the presses one by one in their order; and `--walk yes`, what the
 // phone itself does of a tap in the key's middle, a tap on each direction (down in a list, whose bar moves one line) and
-// a held middle, the choice on and off alike.
+// a held middle, the choice on and off alike. `--notice KEY`: the phone's camera opened by KEY from its idle screen; the
+// page's word that this computer has none moves no key at any width, and leaves free every key but the power key, and the
+// display's lowest line, where the soft keys are named. `--held NAME` with it: a key held as the notice comes stays down,
+// and is up as the finger or the mouse's button lifts, from the notice too.
 //
 // `--shots DIR`: each direction held, and the choice's row. A real phone's pictures show its screen: they stay outside
 // the repository. The page, the die's import and the options are the harness's (e2e.mjs's `page`, `importDie`, `opt`).
@@ -20,6 +23,7 @@ import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import { pngPixels } from "../../../../../tools/browser/png.mjs";
+import { askOver, CAMERA_MS, closeOf, openCamera, WINDOWS } from "./asks.mjs";
 import {
   altShift,
   drawnDown,
@@ -149,7 +153,7 @@ async function middleOf(p) {
   };
 }
 
-/** The middle once the phone stands still: a notice that comes up can move it. */
+/** The middle once the phone stands still. */
 async function stillMiddle(p) {
   let was = await middleOf(p);
   return until(
@@ -435,13 +439,6 @@ export async function rockScene({ page, url, devices: ids, shots }) {
   };
 }
 
-/** The windows a real phone is looked at in (`--widths 390,820,1440`). */
-const WINDOWS = {
-  390: { width: 390, height: 844, deviceScaleFactor: 3, mobile: true },
-  820: { width: 820, height: 1180, deviceScaleFactor: 2, mobile: true },
-  1440: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: true },
-};
-
 /** Up, right and down in one gesture of a quarter of a second while the machine stands still, which then runs 10 ms at
  *  a time: the keys it has down in turn, each alone, with its time down. */
 async function stoppedMachine(p) {
@@ -501,6 +498,17 @@ const SETTINGS_MS = 60000;
 
 /** Whether two pictures of the phone's screen are of other shapes. */
 const other = (a, b) => otherShape(...[a, b].map((t) => pngPixels(Buffer.from(t, "base64"))));
+
+/** The operator's settings, which a phone shows once, a while into its first rest at its idle screen, are up: left with
+ *  the next red key, they interrupt nothing after it. */
+async function settingsCome(p) {
+  const settle = async (ms) => guestWait(p, await guestMs(p), ms);
+  await settle(3000);
+  const first = await screen(p);
+  const end = (await guestMs(p)) + SETTINGS_MS;
+  while ((await guestMs(p)) < end && !other(first, await screen(p))) await settle(500);
+  await settle(3000);
+}
 
 /** How many lines the bar of a list moved down from one picture of the screen to the next: the rows whose middle colour
  *  changed are lighter where the bar was and darker where it is, a bar's height each. 0 where it did not move down, or
@@ -583,12 +591,7 @@ async function walk(p, shots) {
     await pressPhone(p, "end");
     await settle(1500);
   };
-  // the operator's settings, which come a while after the first start, seen and left: they interrupt no try
-  await settle(3000);
-  const first = await screen(p);
-  const end = (await guestMs(p)) + SETTINGS_MS;
-  while ((await guestMs(p)) < end && !other(first, await screen(p))) await settle(500);
-  await settle(3000);
+  await settingsCome(p);
   const pictures = {};
   const wrong = [];
   for (const on of [true, false]) {
@@ -629,14 +632,152 @@ async function walk(p, shots) {
   return { ok: wrong.length === 0, five, tries: Object.keys(tries), lines, wrong };
 }
 
-export async function rockPhone({ page, importDie, steps, opt, camera }) {
+/** The page's notice that there is no camera, over a phone that opened its own (`key`, pressed until it has: S60 asks for
+ *  the time and the date before its first idle screen): in every window of `widths` the phone stands where it does once
+ *  the notice is closed; the notice covers no key but the power key and not the lowest eighth of the display, and shows
+ *  its words whole; on a phone's window it is at the stage's top edge, 150 px high at most at 390 px. A computer with a
+ *  camera asks for it instead: the same notice in other words. Then `held` as the notice comes, where named
+ *  (`heldAsItComes`). */
+async function noticeOver(p, key, widths, { shots, name, held }) {
+  await openCamera(p, key);
+  const look = async (w) => {
+    await p.send("Emulation.setDeviceMetricsOverride", WINDOWS[w]);
+    await sleep(600);
+    await stillMiddle(p);
+    return askOver(p);
+  };
+  const said = await until(async () => (await askOver(p)).said, 10000, "the notice about the camera");
+  const noticed = {};
+  for (const w of widths) {
+    noticed[w] = await look(w);
+    await shot(p, shots, `${name}-notice-${w}`);
+  }
+  const close = await closeOf(p);
+  await p.click(close.x, close.y);
+  const windows = [];
+  for (const w of widths) {
+    const [a, z] = [noticed[w], await look(w)];
+    const free = Math.round(a.lcd.y + a.lcd.h - (a.card.y + a.card.h));
+    const moved = ["x", "y", "w", "h"].some((k) => Math.abs(a.phone[k] - z.phone[k]) > 0.5);
+    const beside = a.card.x >= a.lcd.x + a.lcd.w;
+    const top = Math.round(a.card.y - a.stage.y);
+    const ok =
+      z.card === null &&
+      !moved &&
+      a.covered.length === 0 &&
+      (beside || free >= a.lcd.h / 8) &&
+      a.whole &&
+      (Number(w) > 390 || top <= 8) &&
+      (w !== "390" || a.card.h <= 150);
+    windows.push({
+      width: Number(w),
+      ok,
+      moved,
+      closed: z.card === null,
+      covered: a.covered,
+      power: a.power,
+      whole: a.whole,
+      wide: Math.round(a.card.w),
+      free,
+      top,
+      high: Math.round(a.card.h),
+    });
+  }
+  const kept = held === null ? null : await heldAsItComes(p, key, held, noticed[390], { shots, name });
+  return { ok: windows.every((w) => w.ok) && kept?.ok !== false, said, windows, ...(kept ? { held: kept } : {}) };
+}
+
+/** How long after a lift the machine may still have the key down, ms of its own time: its least hold, and the page's next
+ *  look at it. */
+const LIFTED_MS = 600;
+
+/** A key (`held`) that is held as the notice comes, in a phone's window: Up or whichever key opens the camera (`opens`)
+ *  tapped, then `held` pressed. It stays down, and is up as the finger lifts from it, as it lifts from the notice it
+ *  slid onto, and as the mouse's button does there. */
+async function heldAsItComes(p, opens, held, notice, { shots, name: product }) {
+  await p.send("Emulation.setDeviceMetricsOverride", WINDOWS[390]);
+  await sleep(600);
+  await stillMiddle(p);
+  const at = await keyCentre(p, held);
+  const { card } = notice;
+  // over the notice's title, where no button is
+  const onIt = { x: card.x + card.w / 2, y: card.y + 6 };
+  const shown = () => p.eval(`document.querySelector('[data-media-ask="camera"]') !== null`);
+  const downNow = async () => [await drawnDown(p), (await facts(p)).down].join(" / ");
+  const both = `${held} / ${held}`;
+  await pressPhone(p, "end");
+  await settingsCome(p);
+  const tries = [];
+  for (const { by: name, mouse, to } of [
+    { by: "a finger lifted from the key", mouse: false, to: null },
+    { by: "a finger lifted from the notice", mouse: false, to: onIt },
+    { by: "the mouse, let go on the notice", mouse: true, to: onIt },
+  ]) {
+    const from = await guestMs(p);
+    do {
+      if ((await guestMs(p)) - from > CAMERA_MS) throw new Error("the phone left its camera on");
+      await pressPhone(p, "end");
+      await guestWait(p, await guestMs(p), 2000);
+    } while ((await state(p)).live.in_use?.camera || (await shown()));
+    const open = await keyCentre(p, opens);
+    const [tap, by] = [pointer(p, false), pointer(p, mouse)];
+    await tap.down(open.x, open.y);
+    await sleep(80);
+    await tap.up();
+    await by.down(at.x, at.y);
+    const early = await shown();
+    const pressed = await drawnIs(p, held);
+    const came = await until(async () => ((await shown()) ? true : null), 60000, "the notice").catch(() => false);
+    await sleep(500);
+    await shot(p, shots, `${product}-held-${tries.length + 1}`);
+    const over = (x, y) =>
+      p.eval(`document.elementFromPoint(${x}, ${y})?.closest('[data-media-ask="camera"]') != null`);
+    // the key itself stays free of the notice, and the lift is from where it says
+    const free = !(await over(at.x, at.y));
+    const kept = [await downNow()];
+    if (to) {
+      if (!(await over(to.x, to.y))) throw new Error("the notice isn't where the pointer lets go");
+      await by.to(to.x, to.y);
+      await sleep(300);
+      kept.push(await downNow());
+    }
+    const lifted = await guestMs(p);
+    await by.up();
+    let s = null;
+    const up = await until(
+      async () => {
+        s = await state(p);
+        return isDown(s, held) ? null : true;
+      },
+      10000,
+      `${held} up in the machine`,
+    ).catch(() => false);
+    const ms = Math.round(s.phone.guest_ms - lifted);
+    const drawn = await drawnIs(p, "");
+    const ok =
+      came &&
+      !early &&
+      pressed === null &&
+      free &&
+      kept.every((k) => k === both) &&
+      up &&
+      ms <= LIFTED_MS &&
+      drawn === null;
+    tries.push({ by: name, ok, early, came, free, kept, up, ms, ...(drawn === null ? {} : { drawn }) });
+    // a key that hangs is let go for the next try: the window left lets go of every key
+    if (!up) await p.eval(`window.dispatchEvent(new Event("blur"))`);
+  }
+  return { ok: tries.every((t) => t.ok), key: held, tries };
+}
+
+export async function rockPhone({ page, importDie, steps, opt }) {
   const shots = opt("--shots", null);
   if (shots) mkdirSync(shots, { recursive: true });
   const out = { ok: true, windows: [] };
   const errors = [];
   for (const w of opt("--widths", "390").split(",").filter(Boolean)) {
-    // Up opens the camera of some: one that is there, or the page's notice would move the phone under the finger
-    const { b, p, errors: said } = await page({ extra: camera, viewport: WINDOWS[w], preload: IPHONE });
+    // Up opens the camera of some, and the page says that there is none: the phone stands still under the finger
+    const { b, p, errors: said } = await page({ viewport: WINDOWS[w], preload: IPHONE });
     try {
       await importDie(p);
       await powerOn(p, 1);
@@ -681,6 +822,25 @@ export async function rockPhone({ page, importDie, steps, opt, camera }) {
       await powerOn(p, steps);
       out.walk = await walk(p, shots);
       if (!out.walk.ok) out.ok = false;
+      errors.push(...said);
+    } finally {
+      await b.close();
+    }
+  }
+  const opens = opt("--notice", null);
+  if (opens !== null) {
+    const { b, p, errors: said } = await page({ viewport: WINDOWS[390], preload: IPHONE });
+    try {
+      await importDie(p);
+      await powerOn(p, 1);
+      const { phone, phones } = await state(p);
+      const product = phones.find((x) => x.key === phone.key)?.product ?? "phone";
+      out.notice = await noticeOver(p, opens, Object.keys(WINDOWS), {
+        shots,
+        name: product,
+        held: opt("--held", null),
+      });
+      if (!out.notice.ok) out.ok = false;
       errors.push(...said);
     } finally {
       await b.close();

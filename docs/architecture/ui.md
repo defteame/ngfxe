@@ -717,9 +717,21 @@ Each shell is the kit's `AppFrame` filled (`features/phone/shell/DesktopShell.ts
 `PhoneShell.tsx`) around the one stage.
 
 *Fit* keeps every key and screen clear of what each shell floats on the stage, measured as it is drawn
-(`shared/layout/occluders.ts`). The restart card, the asks (camera, microphone, compass) and the install queue stand
-beside the phone instead, never over it nor over each other. The phone is laid out in the room they leave
-(`StageArea.tsx`'s docks).
+(`shared/layout/occluders.ts`). The restart card and the install queue stand beside the phone instead, never over it nor
+over each other. The phone is laid out in the room they leave (`StageArea.tsx`'s docks).
+
+The phone never moves under a finger or a pressed mouse button. What would move it waits until its keys have been let
+alone for a second, and isn't seen before (`useWhenQuiet`, `stage/docks.ts`). The asks (camera, microphone, compass)
+come from the phone's own keys, so it doesn't move for them at all. One stands at a time: what the browser asks about
+first, the next when that is answered or closed. It stands in what is free at the phone's right. An upright phone's
+window has nothing free there, so it lies over the stage's top edge. It never covers a key but the power key: beside a
+key on the phone's edge it is narrower, and it ends above the display's last line and scrolls where its words need more
+(`asksSpan`, `stage/docks.ts`; every look of every board in every window in `docks.test.ts`). The camera's and the
+microphone's have a × (*Close*).
+
+No key stays down under a question of the browser's. Every held key is let go of just before `getUserMedia` where the
+browser may ask, because the finger's lift may go to its question and never reach the page. Where the browser has kept
+an answer, a held key stays held (`store/live.ts`'s `question`).
 
 A shell's parts ask the shell (`useShellLayout()`), never the window's media. Every bar stands by one rule (`barsOf`).
 Every change of the phone's room or size a person makes eases from where the phone stood (`StageTransition`). A change

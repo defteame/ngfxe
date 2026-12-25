@@ -335,6 +335,9 @@ export interface MockOptions {
    *  settings; `calibrating`: the compass calibrates from power-on until the page has turned it a full circle. Without
    *  it the demo's phones sense nothing. */
   compass?: "measuring" | "calibrating";
+  /** What the phone uses of this computer from its start (`uses=camera|mic|both`), as with its camera's video recorder
+   *  open. Without it, neither until a test says so (`DemoCore.useMedia`). */
+  uses?: "camera" | "mic" | "both";
   /** Whole sounds the phone captured before it was opened here (`sounds=12`): offered as it starts in LLE mode, a few
    *  seconds apart one morning (`demoTake`). Without it, none. */
   sounds?: number;
@@ -2640,6 +2643,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
             p.status.vibra = true;
             p.status.vibra_level = 12;
           }
+          // the camera and the microphone in use, where asked (`uses`)
+          p.status.camera_in_use = opts.uses === "camera" || opts.uses === "both";
+          p.status.mic_in_use = opts.uses === "mic" || opts.uses === "both";
           setState("running");
           // a card waiting in the install queue, where asked
           if (opts.queueCard === true) ev.emit("content", { phone: "Demo Phone", items: [DEMO_CARD] });

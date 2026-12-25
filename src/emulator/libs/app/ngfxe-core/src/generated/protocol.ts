@@ -8445,6 +8445,10 @@ export const PARAMS: readonly AddressParam[] = [
     "what": "the demo core: the Demo phone with a compass and a thermometer, its compass measuring (`measuring`) or calibrating (`calibrating`) from power-on"
   },
   {
+    "name": "uses",
+    "what": "the demo core: what a phone uses of this computer from its start, the camera (`camera`), the microphone (`mic`) or both (`both`)"
+  },
+  {
     "name": "sounds",
     "what": "the demo core: sounds kept whole the Demo phone made before, offered as it starts in LLE mode (how many, at most 100)"
   },

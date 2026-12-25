@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
-// The camera and microphone asks when the phone uses them (`../../../store/live.ts`): at the stage's top right, beside
-// the phone, a bar per kind while it is requested, refused, or kept to the phone's own while in use:
+// The camera and microphone asks when the phone uses them (`../../../store/live.ts`): at the stage's top right, or over
+// its top on an upright phone's window, a bar for a kind while it is requested, refused, or kept to the phone's own
+// while in use, one bar at a time (two would cover keys): the one the browser asks about now, else the camera's, and the
+// next as that goes:
 // - asking: "The phone requests access to your camera", "Allow it in the browser's prompt.", *Test card* (the desktop
 //   app asks in its own dialog, `../dialogs/MediaAccessDialog.tsx`);
 // - denied: "Camera access is blocked" and where to allow it (`mediaWhere.ts`), said as a refusal without asking where
 //   it came at once, **Ask again**, *Test card*; or "No camera found", "Your camera is busy" where that is why;
 // - declined: "The phone sees a test card", *Use your camera* (none where the desktop's kept answer is Don't allow).
 //   The microphone's the same, with the test sound. A grant the browser kept opens with no bar; each bar goes when the
-//   phone stops using its kind. Below them, the compass's ask to be turned while it calibrates (`./CompassAsk.tsx`).
+//   phone stops using its kind, or by its × (Close: it may lie over the display), and comes back when it has something
+//   else to say or the phone uses its kind anew. After them, the compass's ask to be turned while it calibrates
+//   (`./CompassAsk.tsx`).
 
-import { CameraIcon, MicIcon } from "lucide-react";
+import { CameraIcon, MicIcon, XIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -76,20 +80,23 @@ export function askWords(
   }
 }
 
-function KindBar({ kind }: { kind: LiveKind }) {
+/** Words longer than this take the bar's whole width, their buttons under them: beside the buttons they'd be a tall
+ *  column. */
+const LONG = 60;
+
+function KindBar({ kind, a, words }: { kind: LiveKind; a: AskSide; words: NonNullable<ReturnType<typeof askWords>> }) {
   const store = useAppStore();
-  const a = useApp((s) => s.asks[kind]);
-  const host = useApp((s) => hostCan(s, "host_capture"));
-  const browser = useMemo(() => iosBrowser(navigator.userAgent, navigator.maxTouchPoints), []);
-  const words = askWords(kind, a, host, browser);
-  if (words === null) return null;
   const Icon = kind === "camera" ? CameraIcon : MicIcon;
   const act = store.getState;
   return (
     <div
       role={a.state === "denied" ? "alert" : "status"}
       aria-label={words.title}
-      className={cn(FLOATING, "pointer-events-auto flex w-full flex-col gap-2 border-warning/30 p-3 text-body")}
+      className={cn(
+        FLOATING,
+        // as tall as its place lets it be (`../stage/docks.ts`), the rest scrolled
+        "pointer-events-auto flex min-h-0 w-full flex-col gap-2 overflow-y-auto border-warning/30 p-3 text-body",
+      )}
       data-media-ask={kind}
       data-ask-state={a.state}
       // toasts keep clear of it (the kit's lane)
@@ -98,43 +105,71 @@ function KindBar({ kind }: { kind: LiveKind }) {
       <span className="flex items-center gap-2 font-medium">
         <Icon className="size-4 shrink-0 text-warning" aria-hidden="true" />
         {words.title}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="-my-1.5 -mr-1.5 ml-auto"
+          aria-label="Close"
+          onClick={() => {
+            act().closeAskBar(kind);
+          }}
+        >
+          <XIcon />
+        </Button>
       </span>
-      <span className="text-note text-muted-foreground">{words.body}</span>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {words.keep !== null ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              act().declineAsked(kind);
-            }}
-          >
-            {words.keep}
-          </Button>
-        ) : null}
-        {words.allow !== null ? (
-          <Button
-            size="sm"
-            onClick={() => {
-              act().allowAsked(kind);
-            }}
-          >
-            {words.allow}
-          </Button>
-        ) : null}
+      {/* the buttons at a few words' side where both fit, else under them: the bar no taller than it must be */}
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+        <span
+          className={cn(
+            "shrink grow text-note text-muted-foreground",
+            words.body.length > LONG ? "basis-full" : "basis-32",
+          )}
+        >
+          {words.body}
+        </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {words.keep !== null ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                act().declineAsked(kind);
+              }}
+            >
+              {words.keep}
+            </Button>
+          ) : null}
+          {words.allow !== null ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                act().allowAsked(kind);
+              }}
+            >
+              {words.allow}
+            </Button>
+          ) : null}
+        </div>
       </div>
     </div>
   );
 }
 
-/** The bars: the camera's above the microphone's, the compass's below. */
+/** The bar that stands now: what the browser asks about, else the camera's, the microphone's, the compass's. */
 export function MediaAskBar() {
+  const asks = useApp((s) => s.asks);
+  const host = useApp((s) => hostCan(s, "host_capture"));
+  const browser = useMemo(() => iosBrowser(navigator.userAgent, navigator.maxTouchPoints), []);
+  const bars = (["camera", "mic"] as const).flatMap((kind) => {
+    const a = asks[kind];
+    const words = a.closed ? null : askWords(kind, a, host, browser);
+    return words === null ? [] : [{ kind, a, words }];
+  });
+  const now = bars.find((b) => b.a.state === "asking") ?? bars[0];
   return (
-    // in the stage's cards beside the phone (`../stage/StageArea.tsx`), each ask one of them
+    // in the stage's column or over its top (`../stage/StageArea.tsx`)
     <div className="contents" data-media-asks="">
-      <KindBar kind="camera" />
-      <KindBar kind="mic" />
-      <CompassAsk />
+      {now ? <KindBar key={now.kind} {...now} /> : <CompassAsk />}
     </div>
   );
 }

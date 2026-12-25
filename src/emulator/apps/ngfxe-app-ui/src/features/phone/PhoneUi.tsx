@@ -35,6 +35,7 @@ import type { Core, PhoneStatus } from "../../core/types";
 import { Rock } from "../../model/input/rock";
 import type { NavDown } from "../../model/skin/nav";
 import { keyDown } from "../../model/status/status";
+import { useAppStore } from "../../store/context";
 
 export interface PhoneUi {
   canvas: HTMLCanvasElement;
@@ -243,28 +244,34 @@ function stageTouch(core: Core, ui: PhoneUi) {
 }
 
 /** The phone box's handlers (`stageTouch`), made again only when the core or the view's parts change; also offers the
- *  view's touch areas to the test drivers (`fingerKeyAt`) while it is shown, and ends every rock of the navigation key
- *  when the window loses the focus or the page is hidden (its key is let go of there: `../../app/keyListeners.ts`). */
+ *  view's touch areas to the test drivers (`fingerKeyAt`) while it is shown, and lets go of every pointer's key when the
+ *  window loses the focus, the page is hidden or the browser is about to ask for the camera or the microphone: the lift
+ *  may never come to the page. */
 export function useStageTouch(core: Core, ui: PhoneUi) {
+  const store = useAppStore();
   const latest = useRef(ui);
   useEffect(() => {
     latest.current = ui;
   });
   useEffect(() => {
     const end = () => {
-      endRocks(latest.current);
+      letGoAll(core, latest.current);
     };
     const hidden = () => {
       if (document.hidden) end();
     };
     window.addEventListener("blur", end);
     document.addEventListener("visibilitychange", hidden);
+    const asked = store.subscribe((s, was) => {
+      if (s.questions !== was.questions) end();
+    });
     return () => {
+      asked();
       window.removeEventListener("blur", end);
       document.removeEventListener("visibilitychange", hidden);
       end();
     };
-  }, []);
+  }, [core, store]);
   useEffect(() => {
     const at = ui.keyAt;
     finger = at;

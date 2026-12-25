@@ -663,6 +663,11 @@ pub const PARAMS: &[Param] = &[
                calibrating (`calibrating`) from power-on",
     },
     Param {
+        name: "uses",
+        what: "the demo core: what a phone uses of this computer from its start, the camera (`camera`), the microphone \
+               (`mic`) or both (`both`)",
+    },
+    Param {
         name: "sounds",
         what: "the demo core: sounds kept whole the Demo phone made before, offered as it starts in LLE mode (how \
                many, at most 100)",

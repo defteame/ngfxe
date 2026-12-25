@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
+import type { DemoCore } from "../../../core/mock";
 import type { PhoneStatus } from "../../../core/types";
 import { type Harness, renderIn, setWindowWidth, started } from "../../../test/harness";
 import { networkWords, speedShort, speedWidest, speedWords } from "../../../model/status/meterWords";
@@ -16,6 +17,7 @@ import { BAR_HEIGHT } from "../../../shared/layout/barHeights";
 import { barShape } from "../../../shared/layout/shell";
 import { emptyStatus, indicators, type SoundOut } from "../../../model/status/status";
 import { runningPhone } from "../../../test/app";
+import { QUIET_MS } from "../stage/docks";
 
 /** An element that is there (a test's: it throws where a cast would hide a miss). */
 function must<T extends Element>(el: T | null | undefined): T {
@@ -125,6 +127,65 @@ describe("the stage", () => {
     expect(column).toBeLessThanOrEqual(380);
     const scroll = must(document.querySelector<HTMLElement>("[data-phone-scroll]"));
     expect(scroll.style.right).toBe(`${String(column + 16)}px`);
+  });
+
+  it("leaves the phone its room as it asks for the camera, the card beside it", async () => {
+    // every card 96 px tall as drawn, whichever holder has it
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.querySelector("[data-media-ask]") ? 96 : 0;
+    });
+    const h = await phone();
+    const scroll = must(document.querySelector<HTMLElement>("[data-phone-scroll]"));
+    const scale = h.store.getState().phone?.scale;
+    // the page has none: the card that says so, its height read as it comes (by the observer of what its holder has)
+    act(() => {
+      (h.core as DemoCore).useMedia("camera", true);
+    });
+    const card = await screen.findByRole("alert", { name: /camera/ });
+    expect(card.closest("[data-stage-corner]")).not.toBeNull();
+    expect(card).toHaveAttribute("data-toast-clear");
+    expect(scroll.style.right).toBe("0px");
+    expect(h.store.getState().phone?.scale).toBe(scale);
+  });
+
+  it("lays the phone out anew only once nobody has pressed its keys for a second", async () => {
+    const h = await phone();
+    const scroll = must(document.querySelector<HTMLElement>("[data-phone-scroll]"));
+    const keys = must(document.querySelector<HTMLElement>("[data-phone-keys]"));
+    const queue = () => screen.getByRole("complementary", { name: "Install queue" });
+    vi.useFakeTimers();
+    try {
+      // the queue opens by itself while a mouse button is down on the phone: not seen, the phone where it was
+      fireEvent.pointerDown(keys, { pointerId: 1, pointerType: "mouse", button: 0 });
+      act(() => {
+        h.store.getState().showContent(true);
+      });
+      expect(scroll.style.right).toBe("0px");
+      expect(queue().closest(".invisible")).not.toBeNull();
+      // nor between two presses
+      fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", button: 0 });
+      act(() => {
+        vi.advanceTimersByTime(QUIET_MS - 1);
+      });
+      fireEvent.pointerDown(keys, { pointerId: 1, pointerType: "mouse", button: 0 });
+      fireEvent.pointerCancel(window, { pointerId: 1, pointerType: "mouse" });
+      act(() => {
+        vi.advanceTimersByTime(QUIET_MS - 1);
+      });
+      expect(scroll.style.right).toBe("0px");
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(scroll.style.right).not.toBe("0px");
+      expect(queue().closest(".invisible")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    // at once while nobody presses
+    act(() => {
+      h.store.getState().showContent(false);
+    });
+    expect(scroll.style.right).toBe("0px");
   });
 
   it("no longer offers the panel in View or the palette, and ignores what a profile kept of it", async () => {

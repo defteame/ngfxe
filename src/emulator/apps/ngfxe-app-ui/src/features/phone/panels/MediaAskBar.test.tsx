@@ -18,6 +18,7 @@ const side = (p: Partial<AskSide>): AskSide => ({
   refusal: null,
   answered: false,
   unasked: 0,
+  closed: false,
   ...p,
 });
 
@@ -119,5 +120,28 @@ describe("the stage's bars for the camera and the microphone requested on demand
     expect(bar?.getAttribute("role")).toBe("status");
     fireEvent.click(screen.getByRole("button", { name: "Test card" }));
     expect(h.store.getState().asks.camera.state).toBe("declined");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(document.querySelector("[data-media-ask]")).toBeNull();
+  });
+
+  it("stand one at a time: what the browser asks about first, the next as that is answered or closed", async () => {
+    const h = await started();
+    renderIn(h, <MediaAskBar />);
+    const stands = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-media-ask]")].map((e) => e.getAttribute("aria-label"));
+    const camera = side({ state: "denied", reason: "missing" });
+    act(() => {
+      h.store.setState({ asks: { camera, mic: side({ state: "asking", prompt: true }) } });
+    });
+    expect(stands()).toEqual(["The phone requests access to your microphone"]);
+    // its question answered: the camera's again, before the microphone's
+    act(() => {
+      h.store.setState({ asks: { camera, mic: side({ state: "denied", reason: "blocked" }) } });
+    });
+    expect(stands()).toEqual(["No camera found"]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(stands()).toEqual(["Microphone access is blocked"]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(stands()).toEqual([]);
   });
 });

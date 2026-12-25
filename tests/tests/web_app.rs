@@ -1084,7 +1084,9 @@ fn a_finger_presses_the_key_it_reaches_on_every_phone() {
 /// The phone drawn without a picture (`test/drawn-keys.mjs`) has every key of the phone, once: on the 5140 (a middle key,
 /// push-to-talk at the edge), the 2300 (C and the power key on its front), the 1100 (no arrow on its Menu key, up and
 /// down beside it), the 7610 and the 6600 (the Menu, Edit and C keys, on a page that offers their family), each key
-/// pressed by the mouse, by a finger and by its PC keys has the machine hold that key alone.
+/// pressed by the mouse, by a finger and by its PC keys has the machine hold that key alone. The 5140 first has its
+/// camera open where there is none: the page's notice of it leaves every key but the power key reachable, and doesn't
+/// move the phone.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn the_drawn_phone_has_every_key_and_each_presses_its_own() {
@@ -1098,12 +1100,12 @@ fn the_drawn_phone_has_every_key_and_each_presses_its_own() {
     if !chrome_or_skip(test) {
         return;
     }
-    for (build, query) in [
-        ("npl5-v0317", ""),
-        ("rm4-v0811", ""),
-        ("rh18-v0811", ""),
-        ("rh51-v4.0421.4", "?flag.models.early=on"),
-        ("nhl10-v5.53.0", "?flag.models.early=on"),
+    for (build, query, extra) in [
+        ("npl5-v0317", "", &["--camera", "up"][..]),
+        ("rm4-v0811", "", &[][..]),
+        ("rh18-v0811", "", &[][..]),
+        ("rh51-v4.0421.4", "?flag.models.early=on", &[][..]),
+        ("nhl10-v5.53.0", "?flag.models.early=on", &[][..]),
     ] {
         let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
             continue;
@@ -1114,7 +1116,7 @@ fn the_drawn_phone_has_every_key_and_each_presses_its_own() {
             &die,
             &node,
             query,
-            &[],
+            extra,
             &["drawn-keys"],
         );
     }
@@ -1163,7 +1165,10 @@ fn one_finger_rocks_the_navigation_key() {
 /// order, each at least 50 ms of its time. A finger that lands beside the middle of the 6600's small stick rocks across
 /// it. On the 6220 (no middle key) and the 6230 the phone itself is watched too: a tap on each direction, and on the
 /// 6230 a tap and a long hold of the middle key and a walk through its menu by both, do the same with the choice on and
-/// off.
+/// off; down moves the bar of a list one line. Each phone then opens its camera where there is none: the page's notice
+/// of it moves no phone and covers neither a key but the power key nor the display's lowest line, at a phone's (390 and
+/// 320 px), a tablet's and a desktop's width. The 6230's Volume up, on its edge, is held as the notice comes: it stays
+/// down, and is up as the finger or the mouse's button lifts, from the key or from the notice.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn one_finger_rocks_the_navigation_key_of_real_phones() {
@@ -1177,11 +1182,16 @@ fn one_finger_rocks_the_navigation_key_of_real_phones() {
     if !chrome_or_skip(test) {
         return;
     }
-    for (build, query, extra) in [
-        ("rh20-0408", "", &["--walk", "yes"][..]),
-        ("rh12-v0550", "?flag.models.early=on", &["--walk", "yes"][..]),
-        ("rh51-v4.0421.4", "?flag.models.early=on", &[][..]),
-        ("nhl10-v5.53.0", "?flag.models.early=on", &[][..]),
+    for (build, query, camera, extra) in [
+        ("rh20-0408", "", "up", &["--walk", "yes"][..]),
+        (
+            "rh12-v0550",
+            "?flag.models.early=on",
+            "up",
+            &["--walk", "yes", "--held", "volup"][..],
+        ),
+        ("rh51-v4.0421.4", "?flag.models.early=on", "lsk", &[][..]),
+        ("nhl10-v5.53.0", "?flag.models.early=on", "lsk", &[][..]),
     ] {
         let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
             continue;
@@ -1192,9 +1202,30 @@ fn one_finger_rocks_the_navigation_key_of_real_phones() {
             &die,
             &node,
             query,
-            extra,
+            &[&["--notice", camera], extra].concat(),
             &["rock-phone"],
         );
+    }
+}
+
+/// The phone's asks (`asks`), on the demo core with the camera and the microphone in use and the compass calibrating, in
+/// an old small phone's window (320 px), a newer one's, a tablet's and a desktop's: one at a time, what the browser asks
+/// about first and the next as that is answered or closed; none over a key but the power key, none moving the phone.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn the_phones_asks_come_one_after_another_over_no_key() {
+    let test = "web_app::the_phones_asks_come_one_after_another_over_no_key";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    // the scene sets the query
+    for r in e2e(&node, &serve(&dist), &[], &["asks"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
     }
 }
 

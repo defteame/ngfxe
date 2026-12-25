@@ -3,6 +3,8 @@
 // pressed three ways: by the mouse and by a finger in its middle, and by its PC key of the built-in key map
 // (`@ngfxe/core`'s generated `tap-cases.json` holds it). Each time the machine has that key down and no other
 // (`keys_down`), the page draws it pressed, and nothing is down once let go. The power key comes last, tapped.
+// `--camera KEY`: before that the phone's camera is opened by KEY where the computer has none or asks: the page's notice
+// of it stands over no key but the power key, and the phone moves neither as it comes nor as it goes.
 //
 // `--shots DIR`: the drawn phone in a phone's, a tablet's and a desktop's window, dark, light and in forced colours; on
 // the desktop, dark and light, also with the pointer on its middle, Menu, Edit and C keys, and with each held. The
@@ -14,7 +16,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { drawnDown, key, keyCentre, powerOn, settledCentre, state } from "./drive.mjs";
+import { openCamera } from "./asks.mjs";
+import { drawnDown, key, keyCentre, powerOn, pressPhone, settledCentre, state } from "./drive.mjs";
 import { toGeneric } from "./fingers.mjs";
 
 /** The keys on no phone's front, by name: the menu has them. */
@@ -67,6 +70,36 @@ async function shot(p, file, more = 12) {
   })()`);
   const { data } = await p.send("Page.captureScreenshot", { format: "png", clip });
   writeFileSync(file, Buffer.from(data, "base64"));
+}
+
+/** The phone's camera opened by `opens` where the computer has none or asks, then left: what is wrong of the phone while
+ *  the page's notice of it stands and once that is gone. It stands where it was both times, and each of `keys` but the
+ *  power key can be reached. */
+async function underNotice(p, opens, keys) {
+  const box = () =>
+    p.eval(`(() => {
+      const r = document.querySelector("[data-phone-keys]").getBoundingClientRect();
+      return [r.x, r.y, r.width, r.height].map(Math.round).join(" ");
+    })()`);
+  const stands = () => p.eval(`document.querySelector('[data-media-ask="camera"]') !== null`);
+  const wrong = [];
+  // once the drawn phone has taken the photo's place
+  await sleep(600);
+  const before = await box();
+  const same = async (when) => {
+    await sleep(600);
+    const now = await box();
+    if (now !== before) wrong.push({ phone: when, before, now });
+  };
+  await openCamera(p, opens);
+  await until(async () => (await stands()) || null, 10000, "the notice about the camera");
+  await same("the notice stands");
+  for (const { key: name } of keys)
+    if (name !== "power") await settledCentre(p, `[data-phone-keys] [data-key="${name}"]`);
+  await pressPhone(p, "end");
+  await until(async () => !(await stands()) || null, 60000, "the notice gone with the camera");
+  await same("the notice is gone");
+  return wrong;
 }
 
 const WINDOWS = [
@@ -135,6 +168,8 @@ export async function drawnKeys({ page, importDie, steps, opt }) {
     if (rows.some((r) => !r.name)) wrong.push({ unnamed: rows.filter((r) => !r.name).map((r) => r.key) });
     // the power key last: a tap of it does nothing to a phone that starts, a long press would switch it off
     const order = [...rows].sort((x, y) => (x.key === "power") - (y.key === "power"));
+    const opens = opt("--camera", null);
+    if (opens) wrong.push(...(await underNotice(p, opens, order)));
     for (const { key: name } of order) {
       const at = await settledCentre(p, `[data-phone-keys] [data-key="${name}"]`);
       const mouse = { x: at.x, y: at.y, button: "left", clickCount: 1 };

@@ -41,6 +41,7 @@ export async function createCore(
     const lights = q.get("lights");
     const skins = q.get("skins");
     const compass = q.get("compass");
+    const uses = q.get("uses");
     const phoneFiles = q.get("phonefiles");
     const card = q.get("card");
     const personal = q.get("personal");
@@ -86,6 +87,8 @@ export async function createCore(
         : {}),
       // The Demo phone with a compass and a thermometer, its compass measuring or calibrating from power-on
       ...(compass === "measuring" || compass === "calibrating" ? { compass } : {}),
+      // The camera and the microphone in use from a phone's start
+      ...(uses === "camera" || uses === "mic" || uses === "both" ? { uses } : {}),
       // Sounds kept whole the Demo phone made before, offered as it starts in LLE mode
       ...(Number(q.get("sounds") ?? "0") > 0 ? { sounds: Math.min(100, Number(q.get("sounds"))) } : {}),
       // The demo phones' own files in another state, a save of them held half way, a host that asks where a save goes

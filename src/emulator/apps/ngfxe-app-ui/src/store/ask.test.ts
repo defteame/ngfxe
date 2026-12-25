@@ -180,6 +180,28 @@ describe("this computer's camera and microphone asked for when the phone uses th
     });
   });
 
+  it("closed by the person: until the answer is another, or the phone uses it anew", async () => {
+    const answer: Partial<Record<LiveKind, string>> = { camera: "NotFoundError" };
+    const { st, core } = await phone(browser(answer));
+    const ask = () => st.getState().asks.camera;
+    core.useMedia("camera", true);
+    await vi.waitFor(() => {
+      expect(ask()).toMatchObject({ state: "denied", reason: "missing", closed: false });
+    });
+    st.getState().closeAskBar("camera");
+    expect(ask()).toMatchObject({ state: "denied", reason: "missing", closed: true });
+    st.getState().allowAsked("camera");
+    await vi.waitFor(() => {
+      expect(ask()).toMatchObject({ state: "denied", closed: false });
+    });
+    st.getState().closeAskBar("camera");
+    core.useMedia("camera", false);
+    core.useMedia("camera", true);
+    await vi.waitFor(() => {
+      expect(ask()).toMatchObject({ inUse: true, closed: false });
+    });
+  });
+
   it("pending: the card waits; kept to the test card by the person, an answer at last is let go", async () => {
     const b = browser({ camera: "never" });
     const { st, core, cards } = await phone(b);

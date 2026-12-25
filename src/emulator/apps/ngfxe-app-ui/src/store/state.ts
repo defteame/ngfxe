@@ -581,6 +581,8 @@ export interface AskSide {
   /** How many times in a row the browser refused it without a prompt (`../model/options/mediaWhere.ts`'s
    *  `markUnasked`); 0 once a refusal came otherwise, or it opened. */
   unasked: number;
+  /** Its bar closed by the person, until anything of this changes. */
+  closed: boolean;
 }
 
 /** A line under a choice: what the browser said, or what the source is doing. */
@@ -623,6 +625,9 @@ export interface LiveState {
   detachLive(): void;
   /** Each kind asked for when the phone uses it. */
   asks: { camera: AskSide; mic: AskSide };
+  /** How often the browser's own question was about to come over the page: at each, every key held on the phone is let
+   *  go of, for the finger's lift may go to the question and never to the page. */
+  questions: number;
   /** The phone's use as its status says it (`camera_in_use`, `mic_in_use`): asked for, or let go a while after. */
   usesSaid(inUse: { camera: boolean; mic: boolean }): void;
   /** The person's Allow (the app's own prompt), Ask again (refused before) or *Use this computer's camera* (the test
@@ -630,6 +635,8 @@ export interface LiveState {
   allowAsked(kind: LiveKind): void;
   /** *Use the test card* / *Use the built-in sound*: the phone keeps its own for the rest of this run. */
   declineAsked(kind: LiveKind): void;
+  /** The bar's ×: not said again as it stands. */
+  closeAskBar(kind: LiveKind): void;
   /** The LIVE sign: lets this device's camera and microphone go now (a kind asked for on demand keeps the phone's
    *  own for the rest of the run). */
   stopLive(): void;

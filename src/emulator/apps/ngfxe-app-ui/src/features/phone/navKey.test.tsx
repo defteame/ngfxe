@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Feel } from "../../core/haptics";
 import { NO_FEEL } from "../../core/haptics";
-import type { MockOptions } from "../../core/mock";
+import type { DemoCore, MockOptions } from "../../core/mock";
 import { runningPhone } from "../../test/app";
 import { shownScene } from "./stage/SceneView";
 import { shapeBox } from "../../model/skin/scene";
@@ -207,6 +207,30 @@ describe("no key stays down", () => {
     return { ...p, c, over };
   }
 
+  /** The phone opens its camera, whose permission the browser has `kept`, and `getUserMedia` never answers: what the
+   *  core was given before it was called, and whether the keyboard's keys were let go of too. */
+  async function asksForCamera({ h, said }: Awaited<ReturnType<typeof rocking>>, kept: PermissionState) {
+    const lost = vi.spyOn(h.core, "focusLost");
+    let given: { said: string[]; keyboard: number } | null = null;
+    h.deps.media = {
+      devices: () => Promise.resolve([]),
+      open: () => {
+        given = { said: said(), keyboard: lost.mock.calls.length };
+        return new Promise(() => undefined);
+      },
+      permission: () => Promise.resolve(kept),
+    };
+    act(() => {
+      (h.core as DemoCore).useMedia("camera", true);
+    });
+    await act(() =>
+      vi.waitFor(() => {
+        expect(given).not.toBeNull();
+      }),
+    );
+    return given;
+  }
+
   it("where the browser takes the pointer (a scroll, the edge's swipe)", async () => {
     const { stage, said, c, over } = await rocking();
     fireEvent.pointerCancel(stage(), finger(5, c));
@@ -230,6 +254,18 @@ describe("no key stays down", () => {
     over();
   });
 
+  it("where the window loses the focus, any key: not shown down until a lift that may never come", async () => {
+    const { el, at, stage, said, shown } = await phone(FIVE);
+    fireEvent.pointerDown(el("5"), finger(5, at("5")));
+    expect(shown()).toEqual(["5"]);
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+    expect(shown()).toEqual([]);
+    fireEvent.pointerUp(stage(), finger(5, at("5")));
+    expect(said()).toEqual(["5 down", "5 up"]);
+  });
+
   it("where the page is hidden", async () => {
     const { said, over } = await rocking();
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
@@ -239,6 +275,27 @@ describe("no key stays down", () => {
     hidden.mockRestore();
     expect(said()).toEqual(["right up"]);
     over();
+  });
+
+  it("where the browser is about to ask for the camera: the lift may go to its question", async () => {
+    const p = await rocking();
+    fireEvent.pointerDown(p.el("5"), finger(6, p.at("5")));
+    fireEvent.pointerDown(p.el("7"), mouse(p.at("7")));
+    expect(p.said()).toEqual(["5 down", "7 down"]);
+    const given = await asksForCamera(p, "prompt");
+    expect(given).toEqual({ said: ["right up", "5 up", "7 up"], keyboard: 1 });
+    p.over();
+  });
+
+  it("but with the browser's answer kept it asks nothing, and a held key stays until the lift", async () => {
+    for (const kept of ["granted", "denied"] as const) {
+      const p = await rocking();
+      expect(await asksForCamera(p, kept)).toEqual({ said: [], keyboard: 0 });
+      expect(p.shown()).toEqual(["right"]);
+      fireEvent.pointerUp(p.stage(), finger(5, off(p.c, 30, 0)));
+      expect(p.said()).toEqual(["right up"]);
+      cleanup();
+    }
   });
 
   it("where a second finger off the keys begins a pinch", async () => {

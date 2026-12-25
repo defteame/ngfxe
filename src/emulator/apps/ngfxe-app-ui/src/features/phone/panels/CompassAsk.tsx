@@ -31,7 +31,7 @@ export function CompassAsk() {
       aria-label="The phone asks to be turned"
       className={cn(
         FLOATING,
-        "pointer-events-auto flex w-full flex-wrap items-center gap-x-3 gap-y-2 border-warning/30 p-3 text-body",
+        "pointer-events-auto flex min-h-0 w-full flex-wrap items-center gap-x-3 gap-y-2 overflow-y-auto border-warning/30 p-3 text-body",
       )}
       data-compass-ask=""
       data-toast-clear=""

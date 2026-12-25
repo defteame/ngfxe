@@ -75,6 +75,7 @@ either way.
 | `storage` | the demo core: the browser's count for the site wrong (`wrong`), which Storage… never shows |
 | `skins` | the demo core: no skins, not even the built-in one (`none`), with one of the person's own skins and a draft of it (`draft`), with two more built-in skins and one of the person's own, titled a sentence long as the built-in ones are (`long`), with a second built-in skin outlined in curves (`curves`), with the Demo Phone drawn as an SVG picture (`svg`) or lying on its side, its screen turned (`turned`), or with the two-pose phone, a clamshell closed and open (`poses`) |
 | `compass` | the demo core: the Demo phone with a compass and a thermometer, its compass measuring (`measuring`) or calibrating (`calibrating`) from power-on |
+| `uses` | the demo core: what a phone uses of this computer from its start, the camera (`camera`), the microphone (`mic`) or both (`both`) |
 | `sounds` | the demo core: sounds kept whole the Demo phone made before, offered as it starts in LLE mode (how many, at most 100) |
 | `still` | the demo core held still for screenshots (`1`): its clock, meters, lights and screen frozen once a phone runs, no caret and no motion, and the page's fonts said loaded |
 | `mock` | @ngfxe/core's demo page: its mock core |

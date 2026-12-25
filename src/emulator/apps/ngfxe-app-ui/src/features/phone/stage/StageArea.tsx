@@ -8,11 +8,14 @@
 //   in the first float shape that leaves them clear. The measure goes to the store at once, but while the window is
 //   dragged a larger scale only once it is still (`useMeasured`). A size larger than the stage scrolls it; a person's
 //   change eases in (`./StageTransition.ts`); a pinch and Ctrl with the wheel step it (`./SizeControl.tsx`).
-// - What stands beside the phone, never over its keys or screens nor over each other: the restart card, the camera's,
-//   the microphone's and the compass's asks, and the install queue while open; in a column at the stage's right (the
-//   cards at its top, the queue at its foot, above a sideways phone's status and controls), or on an upright phone's
-//   window in a band at the stage's top (the cards) and one at its foot (the queue, rising with the status bar while
-//   the immersive view's bars are back). The phone is laid out in the room they leave.
+// - What stands beside the phone, never over its keys or screens nor over each other: the restart card and the install
+//   queue while open; in a column at the stage's right (the card at its top, the queue at its foot, above a sideways
+//   phone's status and controls), or on an upright phone's window in a band at the stage's top (the card) and one at
+//   its foot (the queue, rising with the status bar while the immersive view's bars are back). The phone is laid out in
+//   the room they leave, and they come, once nobody has pressed its keys for a second (`./docks.ts`).
+// - The camera's, the microphone's and the compass's asks come while the phone's keys are pressed, so the phone never
+//   moves for them: one at a time, under the restart card, in what is free at the phone's right, else over the stage's
+//   top (an upright phone's window), over no key but the power key.
 // - What floats on it: on a sideways phone's window, the phone's status over its controls (the same box shown or
 //   hidden, so the phone never moves); upright with the bar hidden, the bar's tab over the stage's foot
 //   there; in the immersive view the bars' handle at the top edge (middle, or the left corner where the middle is over
@@ -75,6 +78,7 @@ import { useDrawnCorner } from "../face/corner";
 import { useBarStowed } from "../shell/BarToggle";
 import { HeldBadge } from "../shell/HeldBadge";
 import { CardOff, cardOffScreens, useCardOff } from "./CardOff";
+import { asksSpan, sameDocks, useWhenQuiet } from "./docks";
 import { SceneView } from "./SceneView";
 import { useDensity, useRealStep, useSizeGestures } from "./SizeControl";
 import type { StageTransition } from "./StageTransition";
@@ -91,14 +95,6 @@ function asideSize(e: HTMLElement): FloatSize {
 
 /** The corner controls' motion (`translate`): the panels' timing. */
 const RISE = "transition-[translate] duration-(--dur-panel) ease-(--ease-out)";
-
-/** What stands beside the phone in the stage, CSS pixels from each edge: the room the phone is laid out in is the
- *  stage's less these. */
-interface Docks {
-  top: number;
-  right: number;
-  bottom: number;
-}
 
 /** A band's inset from the stage's edges on a phone's window: the toasts' own. */
 const BAND_INSET = 8;
@@ -262,28 +258,36 @@ export function StageArea({
   // the stage's area: its box, less what stands beside the phone, is the phone's room, a person's change of it eased
   // in
   const whole = useStageRoom(panelOpen, area, transition.roomWillChange, stowed);
-  // beside the phone, never over it nor over each other: the restart card and the asks (the camera's, the
-  // microphone's, the compass's) and the install queue while open; on an upright phone's window in a band at the
-  // stage's top and one at its foot, else in a column at its right (the cards at its top, the queue at its foot, above
-  // a sideways phone's status and controls), each as tall as drawn
+  // beside the phone, never over it nor over each other: the restart card, and the install queue while open; on an
+  // upright phone's window in a band at the stage's top and one at its foot, else in a column at its right (the card at
+  // its top, the queue at its foot, above a sideways phone's status and controls), each as tall as drawn
   const queueOpen = useApp((s) => s.content.open);
   const band = phoneShell && !turned;
   const profile = useFloatProfile();
   const floaters = useFloaters(profile);
   const inset = chromeInset();
   const cards = useRef<HTMLDivElement>(null);
+  const asksAt = useRef<HTMLDivElement>(null);
   const queueBand = useRef<HTMLDivElement>(null);
   const cardsH = useDrawnHeight(cards, true, band);
+  const asksH = useDrawnHeight(asksAt, true, band);
   const queueH = useDrawnHeight(queueBand, queueOpen && band);
   // a sideways phone's status and controls in the stage's bottom right corner: the column stands above them, as wide
   // as they are at least
   const asideAt = phoneShell && turned && !immersive.away ? floaters.aside : null;
   const column = Math.max(queueColumn(whole.width), asideAt?.w ?? 0);
-  const docks: Docks = {
-    top: band && cardsH > 0 ? cardsH + 2 * BAND_INSET : 0,
-    right: !band && (queueOpen || cardsH > 0) ? column + inset : 0,
-    bottom: band && queueH > 0 ? queueH + 2 * BAND_INSET : 0,
-  };
+  const docks = useWhenQuiet(
+    area,
+    {
+      top: band && cardsH > 0 ? cardsH + 2 * BAND_INSET : 0,
+      right: !band && (queueOpen || cardsH > 0) ? column + inset : 0,
+      bottom: band && queueH > 0 ? queueH + 2 * BAND_INSET : 0,
+    },
+    sameDocks,
+  );
+  // what has no room yet is not seen: it would lie over the phone
+  const cardsWait = cardsH > 0 && (band ? docks.top : docks.right) === 0 && "invisible";
+  const queueWaits = queueOpen && (band ? docks.bottom : docks.right) === 0 && "invisible";
   const room = useMemo(
     () => ({
       ...whole,
@@ -458,6 +462,24 @@ export function StageArea({
   const clearAt = larger ? 0 : corners.findIndex((set) => allClear(scene, room, set));
   const chosen = clearAt < 0 ? corners.length - 1 : clearAt;
   const { handleAside } = floatingShape(chosen, { immersive: immersive.on });
+  // the asks take no room from the phone and stand over none of its keys, or in the column where that is kept
+  const power = phone.face.names.indexOf("power");
+  // from the room's own top edge, below the restart card
+  const asksTop = band ? (docks.top > 0 ? 0 : BAND_INSET) : inset + (cardsH > 0 ? cardsH + BAND_INSET : 0);
+  const asks = useMemo(() => {
+    if (docks.right > 0) {
+      const right = room.width + docks.right - inset;
+      return { left: right - column, right, top: asksTop, foot: room.height - inset };
+    }
+    return asksSpan(scene, room, {
+      band,
+      inset: band ? BAND_INSET : inset,
+      top: asksTop,
+      column,
+      tall: asksH,
+      power,
+    });
+  }, [docks.right, asksTop, column, scene, room, band, inset, asksH, power]);
   // what floats, measured as drawn: the sideways phone's controls, the handle
   const aside = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
@@ -509,6 +531,8 @@ export function StageArea({
     docks.top,
     docks.right,
     docks.bottom,
+    // an ask come or gone: a toast that stands there makes way
+    asksH,
   ]);
   useToastRoom(toasts);
 
@@ -583,14 +607,15 @@ export function StageArea({
           above the stage */}
       <PhonePrivacyCard beside={besideAt} onAbove={setPrivacyAbove} />
       <MediaAccessDialog />
-      {/* beside the phone: on an upright phone's window the cards in a band at the stage's top and the install queue
-          in one at its foot (rising with the status bar while the immersive view's bars are back); else a column at
-          its right, the cards at its top and the queue at its foot, above a sideways phone's status and controls */}
+      {/* beside the phone: on an upright phone's window the restart card in a band at the stage's top and the install
+          queue in one at its foot (rising with the status bar while the immersive view's bars are back); else a column
+          at its right, the card at its top and the queue at its foot, above a sideways phone's status and controls. The
+          asks under the card, over the stage */}
       {band ? (
         <>
           <div
             ref={cards}
-            className="pointer-events-none absolute z-(--z-raised) flex flex-col gap-2"
+            className={cn("pointer-events-none absolute z-(--z-raised)", cardsWait)}
             style={{
               top: `${String(BAND_INSET)}px`,
               left: `${String(BAND_INSET)}px`,
@@ -599,6 +624,18 @@ export function StageArea({
             data-stage-cards=""
           >
             <RestartBar />
+          </div>
+          <div
+            ref={asksAt}
+            className="pointer-events-none absolute z-(--z-raised) flex flex-col gap-2"
+            style={{
+              top: `${String(BAND_INSET + (docks.top > 0 ? cardsH + BAND_INSET : 0))}px`,
+              left: `${String(asks.left)}px`,
+              right: `${String(room.width - asks.right)}px`,
+              maxHeight: `${String(asks.foot - asks.top)}px`,
+            }}
+            data-stage-asks=""
+          >
             <MediaAskBar />
           </div>
           <div
@@ -606,6 +643,7 @@ export function StageArea({
             className={cn(
               "pointer-events-none absolute z-(--z-raised) flex max-h-1/2 flex-col justify-end",
               immersive.on && RISE,
+              queueWaits,
             )}
             style={{
               left: `${String(BAND_INSET)}px`,
@@ -630,11 +668,25 @@ export function StageArea({
           }}
           data-stage-corner=""
         >
-          <div ref={cards} className="flex shrink-0 flex-col gap-2" data-stage-cards="">
-            <RestartBar />
-            <MediaAskBar />
+          <div className="flex shrink-0 flex-col items-end gap-2">
+            <div ref={cards} className={cn("w-full empty:hidden", cardsWait)} data-stage-cards="">
+              <RestartBar />
+            </div>
+            <div
+              ref={asksAt}
+              className="flex flex-col gap-2"
+              style={{
+                width: `${String(asks.right - asks.left)}px`,
+                maxHeight: `${String(asks.foot - asks.top)}px`,
+                marginTop: `${String(asks.top - asksTop)}px`,
+                marginRight: `${String(room.width + docks.right - inset - asks.right)}px`,
+              }}
+              data-stage-asks=""
+            >
+              <MediaAskBar />
+            </div>
           </div>
-          <div className="mt-auto flex min-h-0 flex-col justify-end">
+          <div className={cn("mt-auto flex min-h-0 flex-col justify-end", queueWaits)}>
             <InstallPanel />
           </div>
         </div>

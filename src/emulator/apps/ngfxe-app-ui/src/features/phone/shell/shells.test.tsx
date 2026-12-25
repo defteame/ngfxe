@@ -19,6 +19,7 @@ import { StatusItems } from "../meters/StatusItems";
 import { METERS, type Meter } from "../registry/meters";
 import { App } from "../../../app/App";
 import { resolveFlags, setPage } from "../../../core/flags";
+import type { DemoCore } from "../../../core/mock";
 import { renderIn, started } from "../../../test/harness";
 import { runningPhone } from "../../../test/app";
 
@@ -485,6 +486,34 @@ describe("the phone's shell", () => {
     await waitFor(() => {
       expect([scroll.style.top, scroll.style.bottom]).toEqual([`${String(120 + 16)}px`, `${String(200 + 16)}px`]);
     });
+  });
+
+  it("lets the phone stand where it is as it asks for the camera: the card over the stage's top, gone by its Close", async () => {
+    mediaLists();
+    viewport(390, 844);
+    // every card 96 px tall as drawn, whichever holder has it
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.querySelector("[data-media-ask]") ? 96 : 0;
+    });
+    const h = await phone();
+    const scroll = must(document.querySelector<HTMLElement>("[data-phone-scroll]"));
+    const where = () => [scroll.style.top, scroll.style.right, scroll.style.bottom, h.store.getState().phone?.scale];
+    const before = where();
+    expect(before.slice(0, 3)).toEqual(["0px", "0px", "0px"]);
+    // the page has none: the card that says so, its height read as it comes (by the observer of what its holder has)
+    act(() => {
+      (h.core as DemoCore).useMedia("camera", true);
+    });
+    const card = await screen.findByRole("alert", { name: /camera/ });
+    expect(where()).toEqual(before);
+    expect(must(card.closest<HTMLElement>("[data-stage-asks]")).style.top).toBe("8px");
+    fireEvent.click(within(card).getByRole("button", { name: "Close" }));
+    expect(card).not.toBeInTheDocument();
+    // turned on its side, the window has another place for it: closed there too
+    act(() => {
+      viewport(844, 390);
+    });
+    expect(screen.queryByRole("alert", { name: /camera/ })).toBeNull();
   });
 
   it("under a finger alone has the same five tabs, the logs and the key map the ⋯'s, opened in the sheet as from every other way in", async () => {
