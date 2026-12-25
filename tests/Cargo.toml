@@ -340,6 +340,11 @@ harness = false             # the 7610's camera: its viewfinder shows the module
 required-features = ["wd2"]
 
 [[test]]
+name = "wd2_usb"
+harness = false             # the 7610 on a USB cable: files both ways, two applications installed, the log replayed
+required-features = ["wd2"]
+
+[[test]]
 name = "wd2_panel"
 harness = false             # a program in 4,096 colours is on each phone's screen as it draws it
 required-features = ["wd2"]

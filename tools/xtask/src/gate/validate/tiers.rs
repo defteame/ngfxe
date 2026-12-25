@@ -1398,6 +1398,7 @@ features-wd2-camera long wd2
 features-wd2-infrared long wd2
 features-wd2-bluetooth long wd2
 features-wd2-headset long wd2
+features-wd2-usb long wd2
 features-wd2-app-card long wd2
 features-wd2-mrouter long wd2
 features-wd2-battery long wd2
@@ -1751,6 +1752,7 @@ parity-tier-ab parity
             "wd2_bluetooth",
             "wd2_headset",
             "wd2_mrouter",
+            "wd2_usb",
         ] {
             assert!(
                 !covers("ngfxe-tests", t, None),

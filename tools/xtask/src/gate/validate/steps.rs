@@ -3092,6 +3092,32 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the 7610's USB cable with ngfxe's own PC at its other end: files both ways, a Java app and a Symbian one handed over
+    // and installed, the cable pulled out in the middle of a file, the session's log replayed (needs the die in NGFXE_CACHE,
+    // which features-wd2-factory makes; it skips, and says so, without it)
+    Row::new(
+        "features-wd2-usb",
+        "a WD2 phone on a USB cable gives and takes files and installs what the PC hands it (wd2_usb)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_usb",
+                "--locked",
+            ],
+            "a WD2 phone no longer serves a PC on its USB cable: a file not written, read back other than it was, \
+             an application not asked about or not installed, no service after the cable was out, or the session's \
+             log does not replay to its end",
+        ),
+    )
+    .of("wd2"),
     // the desktop's core with each phone's die started again: files put on the running phone's memory card and deleted from
     // it, the phone switched off for it and on again; and every file of its drives saved as the die has it (needs the dies in
     // NGFXE_CACHE, which features-wd2-factory makes; it skips a phone, and says so, without its die)
