@@ -11,14 +11,15 @@
 //! called, and the trampolines turn the context pointer a block hands back into the run's `Cb`. Sound because (1) every
 //! index called is one [`JsHost::instantiate`] (or [`JsHost::place`]) filled with a function of the block type
 //! `(i32, i32, i32, i32, i32) -> i64` (a mismatch would trap in the engine, not run; an entry past a group's blocks
-//! runs its first); (2) a block writes only within the three regions it is handed — the register file and the frame at
-//! their fields' offsets, the guest's memory at an address its lowering masks inside the `Mem::bytes` the call checks
-//! the slice holds (`crate::lower`'s ABI: a window's unit, the C55x's internal RAM's 128 KiB; a soft TLB's unit) —
-//! which are live, exclusive borrows for the call, and besides them only reads: its links' cells (`crate::lower::Cell`
-//! — boxed slices the executor owns for as long as it calls blocks, not borrowed during the call) and four bytes at a
-//! register's offset in the register file for a link's check; a link it follows is a tail call of its own function,
-//! over the same three regions; (3) the context pointer is a `Cb` on this call's stack, alive until the block returns,
-//! and the trampolines are called only by the block, during the call.
+//! runs its first; one emptied, [`Host::release`], is no block's any more); (2) a block writes only within the three
+//! regions it is handed — the register file and the frame at their fields' offsets, the guest's memory at an address
+//! its lowering masks inside the `Mem::bytes` the call checks the slice holds (`crate::lower`'s ABI: a window's unit,
+//! the C55x's internal RAM's 128 KiB; a soft TLB's unit) — which are live, exclusive borrows for the call, and besides
+//! them only reads: its links' cells (`crate::lower::Cell` — boxed slices the executor owns for as long as it enters
+//! their block, not borrowed during the call) and four bytes at a register's offset in the register file for a link's
+//! check; a link it follows is a tail call of its own function, over the same three regions; (3) the context pointer is
+//! a `Cb` on this call's stack, alive until the block returns, and the trampolines are called only by the block, during
+//! the call.
 //!
 //! **The maker on a second worker** (`crate::maker_hook`, the global scope's `ngfxeXlatMaker`): when the worker's
 //! script has started one, the host offers it to the executor ([`Host::maker`]) and hands it its makings on a channel
@@ -152,18 +153,21 @@ impl<G: Guest> Drop for JsHost<G> {
         if let Some(m) = &self.maker {
             m.close();
         }
-        let Ok(set) = Reflect::get(&self.table, &"set".into()).and_then(JsCast::dyn_into::<Function>) else {
-            return;
-        };
-        for &(base, n) in &self.filled {
-            for i in base..base + n {
-                let _ = set.call2(&self.table, &JsValue::from(i), &JsValue::NULL);
-            }
-        }
+        self.empty(self.filled.iter().flat_map(|&(base, n)| base..base + n));
     }
 }
 
 impl<G: Guest> JsHost<G> {
+    /// Empties the table's entries `which`.
+    fn empty(&self, which: impl Iterator<Item = u32>) {
+        let Ok(set) = Reflect::get(&self.table, &"set".into()).and_then(JsCast::dyn_into::<Function>) else {
+            return;
+        };
+        for i in which {
+            let _ = set.call2(&self.table, &JsValue::from(i), &JsValue::NULL);
+        }
+    }
+
     /// The host of this module: its memory and function table, the trampolines found in the table.
     ///
     /// # Errors
@@ -312,6 +316,11 @@ impl<G: Guest> Host<G> for JsHost<G> {
             None => self.instantiate(&bytes, n),
         };
         Some((ticket, r))
+    }
+
+    /// Its entry emptied: the engine frees a module when no entry holds a function of it.
+    fn release(&mut self, index: u32) {
+        self.empty(core::iter::once(index));
     }
 
     fn call(&mut self, index: u32, entry: u32, ctx: &mut Ctx<'_, G>) -> i64 {

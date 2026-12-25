@@ -676,7 +676,7 @@ The code translator: the engine, generic over its guests, its two executors (Cra
 | [`ngfxe-xlat-arm`](../../src/emulator/libs/translator/ngfxe-xlat-arm/) | `translator` · ns | 8.6k | The translator's ARM front ends: the ARM7TDMI's code as engine IR exactly as mGBA's handlers run it, the TI925T's as the architecture core does | digest, isa-arm, xlat; (dev) cpu-arm, emu-core, testkit, xlat-native | `ti925t` 3.0k, `front` 2.8k, `dispatch` 1.6k |
 | [`ngfxe-xlat-c55x`](../../src/emulator/libs/translator/ngfxe-xlat-c55x/) | `translator` · ns | 18.2k | The translator's C55x front end: Lead3 bundles to the engine's IR, the guest ABI, and the dispatcher with its block cache | bytes, cpu-c55x, digest, emu-core, isa-c55x, xlat; (dev) xlat-native | `front` 9.0k, `dispatch` 3.6k |
 | [`ngfxe-xlat-native`](../../src/emulator/libs/translator/ngfxe-xlat-native/) | `translator` · std-h | 2.2k | The translator's desktop executor: the engine's IR compiled with Cranelift into the process at run time | xlat; (dev) xlat-testkit | — |
-| [`ngfxe-xlat-wasm`](../../src/emulator/libs/translator/ngfxe-xlat-wasm/) | `translator` · ns | 3.9k | The translator's browser executor: the engine's IR as wasm modules generated at run time, over the core's memory and table | xlat; (dev) xlat-testkit | — |
+| [`ngfxe-xlat-wasm`](../../src/emulator/libs/translator/ngfxe-xlat-wasm/) | `translator` · ns | 5.3k | The translator's browser executor: the engine's IR as wasm modules generated at run time, over the core's memory and table | xlat; (dev) xlat-testkit | `lower` 2.4k, `exec` 2.1k |
 
 ### `src/emulator/libs/wire/` — 2 crates, layer `wire`
 

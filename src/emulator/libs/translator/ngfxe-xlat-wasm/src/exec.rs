@@ -7,7 +7,7 @@
 //! **While a block waits for its module** the safe executor runs it ([`Waiting::Safe`], the default: 0.77 times the
 //! interpreter's speed). [`Waiting::Interpret`] declines it instead, which made five times the blocks on the FR call
 //! (the translator makes a block at every bundle the interpreter stops at). Either way the results are the
-//! interpreter's.
+//! interpreter's. A block that runs long in safe code may be compiled at once instead ([`WasmOptions::here_after`]).
 //!
 //! A chain point's exit carries the point, and the run calls the successor through the table where its link holds
 //! ([`Lowering::chain`](crate::lower::Lowering::chain)); links within one group function are followed in its code
@@ -25,6 +25,7 @@ use core::ops::Range;
 use ngfxe_xlat::exec::abi::{chain_exit, chain_point};
 use ngfxe_xlat::exec::{self as xe, Caps, Ctx, Executor, HeldLink, Job, Link, LinkHead, Made, Safe};
 use ngfxe_xlat::field::W;
+use ngfxe_xlat::frame::STEPS;
 use ngfxe_xlat::guest::{Block as _, Guest};
 use ngfxe_xlat::ir::Func;
 use ngfxe_xlat::wire::Wire;
@@ -54,6 +55,13 @@ const POLL_EVERY: u32 = 64;
 /// How many runs go by between two looks for the maker's answers ([`Host::made`]), each a call into the host
 /// ([`Caps::ask_every`]).
 const ASK_EVERY: u32 = 16;
+
+/// What an entry of a waiting block counts for beside the steps of its loops ([`WasmOptions::here_after`]): a
+/// block's without one, and the way back to the dispatcher that ends each run of it.
+const ENTRY_STEPS: u64 = 32;
+
+/// The most blocks one module compiled here takes ([`WasmOptions::here_after`]).
+const HERE_MOST: usize = 16;
 
 /// The most bytes a block's case and a chain point's link add to a group function (`crate::lower::lower_group`).
 const CASE_BYTES: usize = 24;
@@ -90,6 +98,11 @@ pub trait Host<G: Guest> {
     /// A module handed over earlier that is now instantiated: its ticket and base (or why not); `None` while none is.
     fn poll(&mut self) -> Option<(u32, Result<u32, &'static str>)> {
         None
+    }
+
+    /// No block of the function at table index `index` is entered again: it may leave the table. Nothing by default.
+    fn release(&mut self, index: u32) {
+        let _ = index;
     }
 
     /// Runs block `entry` of the function at table index `index` over `ctx`. Returns its exit site, a chain point
@@ -152,6 +165,12 @@ pub struct WasmOptions {
     pub flush_after: u32,
     /// What a waiting block does when entered.
     pub waiting: Waiting,
+    /// With [`Waiting::Safe`]: each time the waiting blocks' safe code has run this many of the guest's steps ([`STEPS`]),
+    /// those that ran most of it are compiled at once, `HERE_MOST` at most, and move in with their batches when those
+    /// are back. A module compiled elsewhere is taken in between the worker's turns only, so in a long turn the blocks
+    /// just made would run their safe code to its end. The steps between two such modules hold the time they take of the
+    /// worker's to a share of what the safe code took. 0: never.
+    pub here_after: u32,
     /// How blocks are lowered.
     pub lowering: Lowering,
     /// The most bytes of code in a group function (under [`JSC_OMG_LIMIT`]); 0: a function a block. The engines count
@@ -190,6 +209,7 @@ impl Default for WasmOptions {
             batch: 64,
             flush_after: 16,
             waiting: Waiting::Safe,
+            here_after: 0,
             lowering: Lowering::default(),
             group_bytes: GROUP_BYTES,
             names: false,
@@ -212,11 +232,13 @@ type Place = (u32, u32, u32);
 
 /// A block's state.
 enum Slot {
-    /// Waiting for its module: its safe code or its IR until first entered, and its entries.
+    /// Waiting for its module: its safe code, its IR (until first entered, or as long as it may be compiled here), its
+    /// entries and the steps its safe code ran.
     Waiting {
         safe: Option<xe::Code>,
         ir: Option<Box<Func>>,
         entries: u32,
+        ran: u32,
     },
     /// In the table: the function's index, the block's entry in it.
     Ready(u32, u32),
@@ -333,6 +355,12 @@ pub struct Stats {
     pub wire_s: f64,
     /// Waiting blocks whose safe code was made at their first entry (`WasmExec::make_safe`).
     pub lazy_safe: u64,
+    /// The steps safe code ran, an entry counted as `ENTRY_STEPS` beside its loops'.
+    pub stood_in: u64,
+    /// Waiting blocks compiled here ([`WasmOptions::here_after`]).
+    pub here: u64,
+    /// The modules that took.
+    pub here_modules: u64,
     /// The hot blocks' placements ([`WasmOptions::regroup_after`]).
     pub regroups: u64,
     /// The blocks they placed.
@@ -363,6 +391,11 @@ pub struct WasmExec<G: Guest, H: Host<G>> {
     queue: Vec<Queued>,
     /// Modules compiling elsewhere: their tickets, their blocks' places, and whether they place hot blocks again.
     later: Vec<(u32, Vec<Place>, bool)>,
+    /// The blocks compiled here while their batch is away ([`WasmOptions::here_after`]), each where it is still: their
+    /// slots and functions.
+    alone: Vec<(u32, u32)>,
+    /// The steps the waiting blocks' safe code ran since the last module compiled here.
+    stood: u64,
     safe: Safe,
     /// Where each block's links are in the two tables after it.
     spans: Vec<Span>,
@@ -441,6 +474,8 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             slots: Vec::new(),
             queue: Vec::new(),
             later: Vec::new(),
+            alone: Vec::new(),
+            stood: 0,
             safe: Safe::new(),
             spans: Vec::new(),
             links: Vec::new(),
@@ -852,7 +887,8 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
 
     /// Moves a placement's blocks ([`WasmExec::regroup`]) to their new table indices unless its module failed, then
     /// writes the cells of the links from them and to them again: a block's cells name its successors' cases in the
-    /// function it is in now, so no link may lead to its code in the function it left.
+    /// function it is in now, so no link may lead to its code in the function it left. One compiled here
+    /// ([`WasmExec::compile_here`]) leaves its own for good, and stays when its batch is back.
     fn place_again(&mut self, places: &[Place], r: Result<u32, &'static str>) {
         let Ok(base) = r else {
             self.stats.failed += 1;
@@ -863,6 +899,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             if let Some(slot @ Slot::Ready(..)) = self.slots.get_mut(s as usize) {
                 *slot = Slot::Ready(base + func, entry);
                 moved[s as usize] = true;
+                self.leaves_own(s);
             }
         }
         let ways = self.ways();
@@ -883,15 +920,22 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
     }
 
     /// Places a module's blocks at their table indices (`base` + the function's index) and entries, or marks them
-    /// failed; their cells are written again (a successor may now share their function).
+    /// failed; their cells are written again (a successor may now share their function). A block compiled here meanwhile
+    /// ([`WasmExec::compile_here`]) moves in with them, but not one that hot blocks' placement has moved since
+    /// ([`WasmExec::place_again`]): links in its function's code lead to it there.
     fn place(&mut self, places: &[Place], r: Result<u32, &'static str>) {
         if r.is_err() {
             self.stats.failed += 1;
         }
+        let mut left = Vec::new();
         for &(s, func, entry) in places {
+            let here = self.alone.iter().any(|a| a.0 == s);
             let Some(slot) = self.slots.get_mut(s as usize) else {
                 continue;
             };
+            if matches!(slot, Slot::Ready(..)) && (r.is_err() || !here) {
+                continue;
+            }
             *slot = match r {
                 Ok(base) => Slot::Ready(base + func, entry),
                 Err(_) => Slot::Failed(match core::mem::replace(slot, Slot::Ready(0, 0)) {
@@ -902,9 +946,12 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                     Slot::Failed(safe) => safe,
                 }),
             };
+            left.extend(self.leaves_own(s));
         }
         if r.is_ok() && self.in_function() {
-            for &(s, _, _) in places {
+            // and of those they leave behind in a function made here: no link may lead to their code there
+            let behind = self.alone.iter().filter(|a| left.contains(&a.1)).map(|a| a.0);
+            for s in places.iter().map(|p| p.0).chain(behind).collect::<Vec<_>>() {
                 for p in 0..self.links_of(s as usize).len() / self.ways() {
                     self.write_cell(s as usize, p);
                 }
@@ -961,13 +1008,75 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         if safe.is_some() {
             return;
         }
-        let Some(f) = ir.take() else {
+        let Some(f) = ir.as_deref() else {
             return;
         };
         let t0 = self.host.now();
-        *safe = Some(Executor::<G>::compile(&mut self.safe, &f));
+        *safe = Some(Executor::<G>::compile(&mut self.safe, f));
+        if self.opts.here_after == 0 {
+            *ir = None;
+        }
         self.stats.lower_s += self.host.now() - t0;
         self.stats.lazy_safe += 1;
+    }
+
+    /// Notes a run of block `i`'s safe code, `steps` of it in loops.
+    fn stood_in(&mut self, i: usize, steps: u64) {
+        let steps = steps.saturating_add(ENTRY_STEPS);
+        self.stats.stood_in += steps;
+        if let Some(Slot::Waiting { ran, .. }) = self.slots.get_mut(i) {
+            self.stood += steps;
+            *ran = ran.saturating_add(u32::try_from(steps).unwrap_or(u32::MAX));
+        }
+    }
+
+    /// Compiles waiting block `s` here ([`WasmOptions::here_after`]), and with it the others away whose safe code ran an
+    /// eighth of that count, the longest first: a module costs about the same for one as for some. Their batches are made
+    /// all the same: the blocks go there when they are back ([`WasmExec::place`]).
+    fn compile_here(&mut self, s: u32) {
+        if self.queue.iter().any(|q| q.slot == s) {
+            self.flush();
+        }
+        let t0 = self.host.now();
+        self.stood = 0;
+        let ran = |s: u32| match self.slots.get(s as usize) {
+            Some(Slot::Waiting { ir: Some(f), ran, .. }) => Some((*ran, s, f)),
+            _ => None,
+        };
+        // a host that compiles at once has placed it by now
+        let Some(first) = ran(s) else { return };
+        let away = self.later.iter().flat_map(|b| &b.1).filter(|p| p.0 != s);
+        let mut others: Vec<_> = away.filter_map(|p| ran(p.0)).collect();
+        others.retain(|o| o.0 >= self.opts.here_after / 8);
+        others.sort_unstable_by_key(|o| (core::cmp::Reverse(o.0), o.1));
+        let (mut slots, mut codes, mut chains) = (Vec::new(), Vec::new(), Vec::new());
+        for (_, s, f) in core::iter::once(first).chain(others).take(HERE_MOST) {
+            slots.push(s);
+            codes.push(frag::<G>(f, self.opts.lowering));
+            chains.push(f.chains.clone());
+        }
+        let (bytes, places, n) = self.module_of(&slots, &codes.iter().collect::<Vec<_>>(), &chains);
+        let t1 = self.host.now();
+        let r = self.host.instantiate(&bytes, n);
+        self.stats.lower_s += t1 - t0;
+        self.stats.compile_s += self.host.now() - t1;
+        self.stats.here += slots.len() as u64;
+        self.stats.here_modules += 1;
+        self.place(&places, r);
+        if let Ok(base) = r {
+            self.alone.extend(places.iter().map(|p| (p.0, base + p.1)));
+        }
+    }
+
+    /// Block `s` leaves the function it was compiled into here, if it was ([`WasmExec::compile_here`]): that function's
+    /// index. The last of its blocks takes it out of the table.
+    fn leaves_own(&mut self, s: u32) -> Option<u32> {
+        let i = self.alone.iter().position(|a| a.0 == s)?;
+        let index = self.alone.swap_remove(i).1;
+        if self.alone.iter().all(|a| a.1 != index) {
+            self.host.release(index);
+        }
+        Some(index)
     }
 
     /// Block `f`'s slot, waiting for its module: its code `lowered` already (the maker's) or its IR lowered when the
@@ -984,7 +1093,12 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         self.stats.lower_s += self.host.now() - t0;
         self.stats.blocks += 1;
         let h = self.slots.len() as u32;
-        self.slots.push(Slot::Waiting { safe, ir, entries: 0 });
+        self.slots.push(Slot::Waiting {
+            safe,
+            ir,
+            entries: 0,
+            ran: 0,
+        });
         let n = if self.opts.lowering.chain { f.chains.len() } else { 0 };
         let ways = n * self.ways();
         self.spans.push(Span {
@@ -1130,14 +1244,19 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
                 self.poll();
             }
         }
-        let flush_after = self.opts.flush_after;
+        let (flush_after, here_after) = (self.opts.flush_after, self.opts.here_after);
         let waiting = self.opts.waiting;
         match self.slots.get_mut(code.0 as usize) {
             Some(Slot::Ready(..)) => true,
-            Some(Slot::Waiting { entries, .. }) => {
+            Some(Slot::Waiting { entries, ran, .. }) => {
                 *entries += 1;
                 self.stats.waited += 1;
-                if flush_after != 0 && *entries >= flush_after && self.queue.iter().any(|q| q.slot == code.0) {
+                if here_after != 0 && self.stood >= u64::from(here_after) && *ran >= here_after / 8 {
+                    self.compile_here(code.0);
+                    if matches!(self.slots.get(code.0 as usize), Some(Slot::Ready(..))) {
+                        return true;
+                    }
+                } else if flush_after != 0 && *entries >= flush_after && self.queue.iter().any(|q| q.slot == code.0) {
                     self.flush();
                     if matches!(self.slots.get(code.0 as usize), Some(Slot::Ready(..))) {
                         return true;
@@ -1246,7 +1365,9 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
                 }
             }
             Some(Slot::Waiting { safe: Some(c), .. } | Slot::Failed(Some(c))) => {
-                Executor::<G>::run(&mut self.safe, c, ctx)
+                let site = Executor::<G>::run(&mut self.safe, c, ctx);
+                self.stood_in(code.0 as usize, ctx.frame.head.counter(STEPS));
+                site
             }
             // entered while waiting before `ready` made its safe code (never: the dispatcher asks `ready` first) — made
             // now
@@ -1307,8 +1428,8 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
             out,
             "xlat      wasm: {} block(s) lowered into {} module(s) of {} function(s) ({} bytes, the largest {} \
              block(s)), {} failed, {} over JavaScriptCore's optimising limit; {:.3} s lowering, {:.3} s in the \
-             engine's compile; {} entries while waiting ({} still waiting; {} safe stand-in(s) made at a first entry); \
-             links set {} time(s) in a function's code, {} across functions; {} link(s) followed by the run, {} block(s) \
+             engine's compile; {} entries while waiting ({} still waiting; {} safe stand-in(s) made at a first entry, \
+             {} step(s) in them; {} block(s) compiled here meanwhile in {} module(s)); links set {} time(s) in a function's code, {} across functions; {} link(s) followed by the run, {} block(s) \
              it went on to from the entry records",
             s.blocks,
             s.modules,
@@ -1322,6 +1443,9 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
             s.waited,
             self.waiting(),
             s.lazy_safe,
+            s.stood_in,
+            s.here,
+            s.here_modules,
             s.in_function,
             s.across,
             s.run_hops,
@@ -1373,6 +1497,8 @@ mod tests {
         next: u32,
         /// Each module's functions.
         modules: Vec<u32>,
+        /// The functions taken out, in order.
+        released: Vec<u32>,
     }
 
     impl Host<Toy> for Table {
@@ -1381,6 +1507,10 @@ mod tests {
             self.next += n;
             self.modules.push(n);
             Ok(base)
+        }
+
+        fn release(&mut self, index: u32) {
+            self.released.push(index);
         }
 
         fn call(&mut self, _: u32, _: u32, _: &mut Ctx<'_, Toy>) -> i64 {
@@ -1591,6 +1721,10 @@ mod tests {
             Some((ticket, self.table.instantiate(&[], n)))
         }
 
+        fn release(&mut self, index: u32) {
+            self.table.release(index);
+        }
+
         fn call(&mut self, _: u32, _: u32, _: &mut Ctx<'_, Toy>) -> i64 {
             0
         }
@@ -1695,6 +1829,214 @@ mod tests {
             assert!(x.ready(&c));
         }
         assert!(matches!(x.slots[0], Slot::Ready(0, 0)));
+    }
+
+    /// The steps after which some of [`ring_away`]'s blocks are compiled here, and those that let a block be one.
+    const LONG: u64 = 800;
+    const SHORT: u64 = LONG / 8;
+
+    /// An executor whose modules are away, compiling here after [`LONG`] steps, with `n` blocks handed over in
+    /// batches of `batch` and linked in a ring.
+    fn ring_away(n: usize, batch: u32, regroup_after: u64) -> (WasmExec<Toy, Away>, Vec<Code>) {
+        let options = WasmOptions {
+            here_after: LONG as u32,
+            batch,
+            regroup_after,
+            regroup_every: 0,
+            ..WasmOptions::default()
+        };
+        let mut x = WasmExec::new(Away::default(), options);
+        let codes: Vec<Code> = (0..n).map(|k| x.compile(&block(k))).collect();
+        for k in 0..n {
+            link(&mut x, codes[k], 0, codes[(k + 1) % n]);
+        }
+        (x, codes)
+    }
+
+    /// Block `c`'s safe code made, and run for `steps`.
+    fn runs<H: Host<Toy>>(x: &mut WasmExec<Toy, H>, c: Code, steps: u64) {
+        assert!(x.ready(&c));
+        x.stood_in(c.0 as usize, steps - ENTRY_STEPS);
+    }
+
+    /// When the waiting blocks' safe code has run long, those that ran most of it are compiled here, their batch handed
+    /// over all the same, and they move in with that when it is back. One that ran less waits, and the next module does
+    /// for as many steps again.
+    #[test]
+    fn waiting_blocks_that_run_long_are_compiled_here() {
+        let (mut x, codes) = ring_away(4, 64, 0);
+        for (c, steps) in codes.iter().zip([LONG - 2 * SHORT, SHORT, SHORT - 1]) {
+            runs(&mut x, *c, steps);
+        }
+        assert!(codes.iter().all(|c| x.ready(c)));
+        assert_eq!(places(&x), [None; 4], "they have not run long enough");
+        runs(&mut x, codes[3], ENTRY_STEPS);
+        assert!(x.ready(&codes[2]) && x.ready(&codes[3]));
+        assert_eq!(places(&x), [None; 4], "nor one of these two much of it");
+        assert!(x.ready(&codes[0]));
+        assert_eq!(places(&x), [Some((0, 0)), Some((0, 1)), None, None]);
+        assert_eq!(
+            (x.host.out.len(), &x.host.table.modules[..]),
+            (1, &[1][..]),
+            "the batch is away"
+        );
+        assert_eq!((x.stats.here, x.stats.here_modules), (2, 1));
+        assert_eq!(x.stats.stood_in, LONG + ENTRY_STEPS - 1);
+        cells_hold(&x);
+        runs(&mut x, codes[2], LONG - 1);
+        assert!(x.ready(&codes[2]) && places(&x)[2].is_none());
+        runs(&mut x, codes[3], ENTRY_STEPS);
+        assert!(x.ready(&codes[2]));
+        assert_eq!(places(&x)[2..], [Some((1, 0)), None]);
+        x.host.ready = 1;
+        x.poll();
+        assert_eq!(together(&x), [[(0, 0), (1, 1), (2, 3), (3, 2)]]);
+        cells_hold(&x);
+        assert!(x.alone.is_empty() && x.ready(&codes[3]));
+        assert_eq!(x.host.table.released, [0, 1], "the functions made here are gone");
+        // after none, never
+        let mut x = WasmExec::<Toy, Away>::new(Away::default(), WasmOptions::default());
+        let c = x.compile(&block(0));
+        x.flush();
+        runs(&mut x, c, 1 << 40);
+        assert!(x.ready(&c) && x.stats.here == 0);
+        assert!(
+            matches!(x.slots[0], Slot::Waiting { ir: None, .. }),
+            "its IR is not kept for it"
+        );
+    }
+
+    /// Of more than one module takes, the ones that ran longest are compiled, beside the one that is entered.
+    #[test]
+    fn a_module_made_here_takes_the_longest_and_no_more() {
+        let n = HERE_MOST + 3;
+        let (mut x, codes) = ring_away(n, 64, 0);
+        x.flush();
+        for (k, c) in codes.iter().enumerate() {
+            runs(&mut x, *c, SHORT + (k as u64 * 7) % n as u64);
+        }
+        assert!(x.ready(&codes[0]));
+        let mut left: Vec<u64> = (0..n)
+            .filter(|&k| places(&x)[k].is_none())
+            .map(|k| (k as u64 * 7) % n as u64)
+            .collect();
+        left.sort_unstable();
+        assert_eq!((left, x.stats.here_modules), (vec![1, 2, 3], 1));
+        cells_hold(&x);
+    }
+
+    /// Two compiled here together whose batches come back one after the other: the first leaves the second, and no link
+    /// of either leads to the other's code in the function it left; the last takes that function along.
+    #[test]
+    fn blocks_compiled_here_together_leave_one_by_one() {
+        for lifo in [false, true] {
+            let (mut x, codes) = ring_away(2, 1, 0);
+            x.host.lifo = lifo;
+            assert_eq!(x.host.out.len(), 2, "a batch each");
+            runs(&mut x, codes[1], SHORT);
+            runs(&mut x, codes[0], LONG);
+            assert!(x.ready(&codes[0]));
+            assert_eq!(places(&x), [Some((0, 0)), Some((0, 1))]);
+            assert!(x.cells.iter().all(|c| c[0].generation != 0), "each follows the other");
+            for left in [1, 0] {
+                x.host.ready = 1;
+                x.poll();
+                cells_hold(&x);
+                assert_eq!((x.alone.len(), x.host.table.released.len()), (left, 1 - left));
+            }
+            let at = places(&x).into_iter().flatten().map(|p| p.0).collect::<Vec<_>>();
+            assert_eq!(at, if lifo { [2, 1] } else { [1, 2] });
+        }
+    }
+
+    /// Hot blocks placed together again before the batch of one compiled here is back: it stays with them, where the
+    /// links in their function's code lead to it.
+    #[test]
+    fn a_block_compiled_here_and_placed_again_stays_when_its_batch_is_back() {
+        for lifo in [false, true] {
+            let (mut x, codes) = ring_away(4, 64, 1);
+            x.host.lifo = lifo;
+            x.flush();
+            for c in &codes[..2] {
+                runs(&mut x, *c, LONG);
+                assert!(x.ready(c));
+            }
+            x.heat[..2].fill(100);
+            x.counted = 1;
+            x.regroup();
+            assert_eq!(x.host.out.len(), 2, "both are away");
+            for _ in 0..2 {
+                x.host.ready = 1;
+                x.poll();
+                cells_hold(&x);
+            }
+            let at = places(&x);
+            assert!(at[0].is_some() && at[0].map(|p| p.0) == at[1].map(|p| p.0), "{at:?}");
+            assert!(at[2].is_some() && at[2].map(|p| p.0) == at[3].map(|p| p.0), "{at:?}");
+            assert_ne!(at[0].map(|p| p.0), at[2].map(|p| p.0));
+            assert!(x.stats.in_function > 0 && x.alone.is_empty());
+            assert_eq!(x.host.table.released.len(), 2, "each one's own function");
+        }
+    }
+
+    /// A block refused here keeps its safe code until its batch is back, and one whose batch is refused stays where it
+    /// was compiled.
+    #[test]
+    fn a_block_compiled_here_and_its_batch_fail_apart() {
+        /// The host that compiles elsewhere, refusing the modules `refused` by their number.
+        struct Refusing(Away, Vec<usize>);
+        impl Host<Toy> for Refusing {
+            fn instantiate(&mut self, m: &[u8], n: u32) -> Result<u32, &'static str> {
+                let r = self.0.instantiate(m, n)?;
+                let k = self.0.table.modules.len() - 1;
+                (!self.1.contains(&k)).then_some(r).ok_or("refused")
+            }
+
+            fn submit(&mut self, m: Vec<u8>, n: u32) -> Submit {
+                self.0.submit(m, n)
+            }
+
+            fn poll(&mut self) -> Option<(u32, Result<u32, &'static str>)> {
+                self.0.out.pop().map(|(t, n)| (t, self.instantiate(&[], n)))
+            }
+
+            fn release(&mut self, index: u32) {
+                self.0.table.release(index);
+            }
+
+            fn call(&mut self, _: u32, _: u32, _: &mut Ctx<'_, Toy>) -> i64 {
+                0
+            }
+        }
+        for refused in 0..3 {
+            let options = WasmOptions {
+                here_after: LONG as u32,
+                batch: 1,
+                ..WasmOptions::default()
+            };
+            let mut x = WasmExec::new(Refusing(Away::default(), vec![refused]), options);
+            let codes = [0, 1].map(|k| x.compile(&block(k)));
+            for c in codes {
+                runs(&mut x, c, LONG);
+            }
+            assert!(codes.iter().all(|c| x.ready(c)), "they run either way");
+            let failed = x.slots.iter().filter(|s| matches!(s, Slot::Failed(Some(_)))).count();
+            assert_eq!(failed, if refused == 0 { 2 } else { 0 });
+            x.stood_in(0, LONG);
+            assert_eq!(x.stood, 0, "it waits for no module");
+            x.poll();
+            let first = places(&x);
+            x.poll();
+            // the function made here is taken out only when nobody is in it
+            let (at, gone): (_, &[u32]) = match refused {
+                0 => ([Some((2, 0)), Some((1, 0))], &[]),
+                1 => ([Some((2, 0)), Some((0, 1))], &[]),
+                _ => ([Some((0, 0)), Some((1, 0))], &[]),
+            };
+            assert_eq!(places(&x), at, "{refused}: {first:?}");
+            assert_eq!(x.host.0.table.released, gone);
+            assert_eq!((x.stats.here, x.stats.here_modules, x.stats.failed), (2, 1, 1));
+        }
     }
 
     #[test]
