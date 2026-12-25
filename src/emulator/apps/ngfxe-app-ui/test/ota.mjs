@@ -42,7 +42,6 @@ const WALKS = {
     ),
     home: ["lsk", ["down", 10], "lsk", "lsk"],
     install: ["lsk", "lsk", { still: true }, "lsk", { still: true }, "lsk"],
-    again: [],
   },
   // the 3220 06.22 (`set-clock-rh37`, `browser-home`, `ota-link`, `ota-install-rh37`): Settings › Time and date
   // settings (the seventh) as the 6220's; Menu › Web (the ninth) › Home; the download first asks whether to take an app
@@ -72,9 +71,6 @@ const WALKS = {
       "end",
     ]),
     home: ["select", ["down", 8], "select", "select"],
-    // the settings saved again: "Activate saved configuration settings?", yes, for the apps it lists (Web, Multimedia
-    // msg., both marked): Done
-    again: ["lsk", { still: true }, "rsk", { still: true }],
     install: ["select", { still: true }, "lsk", { still: true }, "select", { still: true }, "lsk"],
   },
 };
@@ -87,7 +83,8 @@ const WALKS = {
  *  date set; the home page opened the way the dialog names, Hello's link, its download taken and saved, "Open now?"
  *  yes; a screenshot's `--region` hash of Hello's form, for the caller to hold to the `internet-ota` scenario's
  *  `hello`. The suite's two files are in the phone's folder in this browser's storage. Then the page reloaded and the
- *  phone started again: the home page, opened the same way, is the same picture, Hello's link on it. */
+ *  phone started again, with the settings it has: the home page, opened the same way, is the same picture, Hello's link
+ *  on it. */
 export async function otaScene({ opt, page, importDie, downloads, regionHash, stillScreen, answerSettings }) {
   const jad = opt("--jad");
   const jar = opt("--jar");
@@ -229,13 +226,8 @@ export async function otaScene({ opt, page, importDie, downloads, regionHash, st
     await powerOn(p);
     await p.eval(`document.querySelector("[data-phone-keys]").focus({ preventScroll: true })`);
     await guestWait(p, 0, 20000);
-    // the operator's settings come again with the new session: saved again where they do
-    const noteAgain = await answerSettings(p, { idle: await stillScreen(p), note: takesSettingsNote(product) }).then(
-      () => true,
-      () => false,
-    );
+    // no note to answer: the operator's settings came at the first start, and the phone has them
     await stillScreen(p);
-    if (noteAgain) await walk(w.again);
     await walk(w.home);
     await stillScreen(p, 3000, 120000);
     await snap("5-home-again");
