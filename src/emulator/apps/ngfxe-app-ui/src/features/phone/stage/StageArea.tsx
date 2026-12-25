@@ -26,7 +26,17 @@
 // A finger on the phone presses its keys: the box takes every touch (no pan, zoom or double tap) unless the phone is
 // larger than the stage; a tap on the ground in the immersive view brings the bars back.
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type RefObject,
+} from "react";
 
 import { ChevronUpIcon } from "lucide-react";
 
@@ -425,6 +435,10 @@ export function StageArea({
     box.current?.focus({ preventScroll: true });
   }, [box]);
   useTyping(box);
+  // a button of the install card pressed with the pointer: the keyboard back to the phone, whose keys come next
+  const toPhone = (e: MouseEvent) => {
+    if (e.detail > 0 && (e.target as Element).closest("button") !== null) phoneUi.focusStage();
+  };
 
   // the scene at the scale shown (laid out again only when it, the skin or the room changes, not per report), and the
   // corner by it, kept to the scales there are
@@ -655,6 +669,7 @@ export function StageArea({
               translate: risen,
             }}
             data-stage-corner=""
+            onClick={toPhone}
           >
             <InstallPanel band />
           </div>
@@ -689,7 +704,7 @@ export function StageArea({
               <MediaAskBar />
             </div>
           </div>
-          <div className={cn("mt-auto flex min-h-0 flex-col justify-end", queueWaits)}>
+          <div className={cn("mt-auto flex min-h-0 flex-col justify-end", queueWaits)} onClick={toPhone}>
             <InstallPanel />
           </div>
         </div>

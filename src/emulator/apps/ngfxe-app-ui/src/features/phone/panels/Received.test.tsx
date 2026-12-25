@@ -114,6 +114,31 @@ describe("files from the phone", () => {
     expect(card()).not.toBeNull();
   });
 
+  it("keep the keyboard's place in the list as they are saved and cleared", async () => {
+    const { clear, sends } = await phone();
+    sends(IRIS, OTTO);
+    const press = (name: string) => {
+      const b = screen.getByRole("button", { name });
+      b.focus();
+      // what the browser makes of Enter on a button: a click by no pointer
+      fireEvent.click(b, { detail: 0 });
+    };
+    press("Save: Tester Otto.vcf");
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Save again: Tester Otto.vcf" })).toHaveFocus();
+    });
+    press("Clear: Tester Otto.vcf");
+    expect(clear).toHaveBeenCalledExactlyOnceWith(["received/2"]);
+    sends(IRIS);
+    expect(screen.getByRole("button", { name: "Clear: Tester Iris.vcf" })).toHaveFocus();
+    // a pointer's press leaves it alone: the phone's keys come next
+    sends(IRIS, OTTO);
+    fireEvent.click(screen.getByRole("button", { name: "Clear: Tester Otto.vcf" }), { detail: 1 });
+    (document.activeElement as HTMLElement).blur();
+    sends(IRIS);
+    expect(document.body).toHaveFocus();
+  });
+
   it("stand in the card of both ways where files go to the phone too", async () => {
     const { h, sends } = await phone();
     sends(IRIS);

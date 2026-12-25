@@ -4,7 +4,7 @@
 // long they are kept.
 
 import { CheckIcon, SaveIcon, XIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { Thumb, Thumbs } from "@ngfxe/preview";
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -100,7 +100,8 @@ function Row({ file, thumbs, asks, busy }: { file: ReceivedFile; thumbs: Thumbs;
 
 /** The files that came, the newest first. `headed`: the card's own heading says where they are from. */
 export function Received({ headed }: { headed: boolean }) {
-  const files = useApp((s) => s.content.came?.files) ?? [];
+  const view = useApp((s) => s.content.came);
+  const files = view?.files ?? [];
   const saved = useApp((s) => s.content.savedCame);
   const asks = useApp((s) => hostCan(s, "host_dialogs"));
   const busy = useApp((s) => s.phoneFiles[""]?.busy != null);
@@ -110,9 +111,35 @@ export function Received({ headed }: { headed: boolean }) {
     () => new Thumbs({ bytes: (f) => store.getState().fileBytes("", f.id), decoder: pictures?.decode ?? null }),
     [store, pictures],
   );
+  // a row's button pressed with the keyboard goes with its row, or is off while its file is saved: the focus stays at its
+  // place in the list
+  const box = useRef<HTMLElement>(null);
+  const pressed = useRef<{ row: number; button: string } | null>(null);
+  useEffect(() => {
+    const at = pressed.current;
+    if (at === null || busy) return;
+    if (document.activeElement !== document.body) return;
+    pressed.current = null;
+    const rows = box.current?.querySelectorAll("[data-came]") ?? [];
+    rows[Math.min(at.row, rows.length - 1)]?.querySelector<HTMLElement>(at.button)?.focus();
+  }, [view, busy]);
   if (files.length === 0) return null;
   return (
-    <section className="flex shrink-0 flex-col gap-2" aria-label={FROM_THE_PHONE} data-came-list="">
+    <section
+      ref={box}
+      className="flex shrink-0 flex-col gap-2"
+      aria-label={FROM_THE_PHONE}
+      data-came-list=""
+      onClickCapture={(e) => {
+        const of = (sel: string) => (e.target as Element).closest(sel);
+        const button = ["[data-save-came]", "[data-clear-came]"].find(of);
+        const row = of("[data-came]");
+        pressed.current =
+          e.detail === 0 && button !== undefined && row?.parentElement
+            ? { row: [...row.parentElement.children].indexOf(row), button }
+            : null;
+      }}
+    >
       {headed ? null : (
         <div className="flex min-h-control-sm items-center gap-2">
           <h3 className="mr-auto text-body font-medium">{FROM_THE_PHONE}</h3>

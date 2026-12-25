@@ -523,6 +523,25 @@ describe("the command palette", () => {
   });
 });
 
+describe("the install card", () => {
+  it("gives the keyboard back to the phone after a pointer's press, and keeps it after a key's", async () => {
+    const { store } = await phone();
+    const user = userEvent.setup();
+    act(() => {
+      store.getState().showContent(true);
+    });
+    const card = screen.getByRole("complementary", { name: "Install queue" });
+    const add = within(card).getByRole("button", { name: "Add files…" });
+    await user.click(add);
+    expect(document.querySelector("[data-phone-keys]")).toHaveFocus();
+    act(() => {
+      add.focus();
+    });
+    await user.keyboard("{Enter}");
+    expect(add).toHaveFocus();
+  });
+});
+
 describe("the menus and dialogs", () => {
   it("choose the stage from Settings › Stage: Minimal or Screen light", async () => {
     const h = await phone();
