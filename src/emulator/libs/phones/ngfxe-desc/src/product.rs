@@ -484,8 +484,8 @@ pub struct Abilities {
     /// as records of its permanent memory.
     pub files: Fact<bool>,
     /// The way its menus reach the files of its memory card, in the menus' words with ` › ` between them, and the key
-    /// that turns to the card where one does (`Menu › Tools › File mngr., then right`): where a person opens a file an
-    /// app put on the card, an app to install among them.
+    /// that turns to the card where one does, said whole (`Menu › Tools › File mngr., then press right to reach the
+    /// memory card`): where a person opens a file an app put on the card, an app to install among them.
     pub card_menu: Fact<&'static str>,
 }
 

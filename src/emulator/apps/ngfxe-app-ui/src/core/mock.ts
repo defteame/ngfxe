@@ -813,7 +813,7 @@ const withoutFiles = (f: Face): Face => ({
 const withCardOnly = (f: Face): Face => ({
   ...f,
   send_ways: [],
-  card_menu: "Menu › Tools › File mngr., then right",
+  card_menu: "Menu › Tools › File mngr., then press right to reach the memory card",
   abilities: { ...f.abilities, content: false },
 });
 

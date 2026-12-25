@@ -908,7 +908,7 @@ pub static PRODUCT: Product = Product {
             ),
         ),
         card_menu: Fact::c(
-            "Menu › Tools › File mngr., then right",
+            "Menu › Tools › File mngr., then press right to reach the memory card",
             builds!("(V 4.0421.4's menus walked with a card of files in its slot) [C:run]"),
         ),
     },

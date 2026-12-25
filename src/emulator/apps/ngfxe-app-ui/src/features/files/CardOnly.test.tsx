@@ -82,7 +82,7 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     const ask = await screen.findByRole("alertdialog", { name: "Switch the phone off to add to its card?" });
     await user.click(within(ask).getByRole("button", { name: "Switch off and add" }));
     const said = await within(region()).findByText(
-      "Game.jar is on the memory card. To install it, open it on the phone: Menu › Tools › File mngr., then right.",
+      "Game.jar is on the memory card. To install it, open it on the phone: Menu › Tools › File mngr., then press right to reach the memory card.",
     );
     expect(put).toHaveBeenCalledWith(h.store.getState().phone?.key, null, [game]);
     expect(restart).toHaveBeenCalledTimes(1);
@@ -106,7 +106,7 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     await user.click(await screen.findByRole("button", { name: "Switch off and add" }));
     expect(
       await within(region()).findByText(
-        "Bell.mp3 is on the memory card, in Sound clips. To open it on the phone: Menu › Tools › File mngr., then right.",
+        "Bell.mp3 is on the memory card, in Sound clips. To open it on the phone: Menu › Tools › File mngr., then press right to reach the memory card.",
       ),
     ).toBeInTheDocument();
   });
@@ -285,7 +285,7 @@ describe("The same phone, stopped", () => {
     await user.upload(input(), [game]);
     expect(
       await screen.findByText(
-        "Game.jar is on the memory card. To install it, start the phone and open it there: Menu › Tools › File mngr., then right.",
+        "Game.jar is on the memory card. To install it, start the phone and open it there: Menu › Tools › File mngr., then press right to reach the memory card.",
       ),
     ).toBeInTheDocument();
     expect(put).toHaveBeenCalledWith("phone:everyday", null, [game]);

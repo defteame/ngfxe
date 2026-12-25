@@ -152,8 +152,8 @@ pub struct Face {
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub card_slot: bool,
     /// The way the phone's menus reach the files of its memory card, in the menus' words (`Menu › Tools › File mngr.,
-    /// then right`, the catalogue's fact for the model): where a person opens a file an app put on the card. Omitted
-    /// where it is not known.
+    /// then press right to reach the memory card`, the catalogue's fact for the model): where a person opens a file an
+    /// app put on the card. Omitted where it is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub card_menu: Option<String>,

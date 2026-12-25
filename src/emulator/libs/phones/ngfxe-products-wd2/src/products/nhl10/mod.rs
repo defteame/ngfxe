@@ -290,7 +290,7 @@ pub static PRODUCT: Product = Product {
         html: Fact::c(true, GENERAL),
         files: Fact::c(true, "doc:nhl10/Repair_Hints_3.0 p. 9 (C: drive on flash)"),
         card_menu: Fact::c(
-            "Menu › Tools › File mngr., then right",
+            "Menu › Tools › File mngr., then press right to reach the memory card",
             "survey:wd2-6600: 5.53.0's menus walked with a card of files in its slot [C:run]",
         ),
     },
