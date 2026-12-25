@@ -1139,7 +1139,10 @@ features-catalogue fast
 features-xlat-without-copr fast
 features-assembly-without-lle fast
 features-assembly-with-tiku fast
+features-factory-with-tiku fast
 features-tiku-trials fast
+features-tiku-tables fast
+features-shell-with-tiku fast
 features-tiku-alike fast
 features-model-names-with-tiku fast
 features-chip-names-with-tiku fast

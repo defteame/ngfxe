@@ -348,6 +348,17 @@ pub(super) static STEPS: &[Row] = &[
              board's node for a UPP one",
         ),
     ),
+    // nor does anything else test the factory with it: the parts of the 6230's first boot and what tells them
+    Row::new(
+        "features-factory-with-tiku",
+        "check-features: the factory's own tests with the tiku family",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-emu-factory", "--features", "tiku", "--lib", "--locked"],
+            "the factory's own tests fail with the tiku family on (its feature tiku): the parts of a phone's first \
+             boot do not climb through its build, or a part begun is not told as it moves",
+        ),
+    ),
     // the tiku family is in no default bundle, so nothing else builds its tests; the firmware legs are the default
     // tier's
     Row::new(
@@ -368,6 +379,39 @@ pub(super) static STEPS: &[Row] = &[
                 "no firmware",
             ],
             "the tiku family's boot trial does not build, or a leg that needs no firmware fails",
+        ),
+    ),
+    // the trials the families share, their tiku part: neither needs firmware
+    Row::new(
+        "features-tiku-tables",
+        "check-features: the content plans and the section shapes with the tiku family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "content_plans",
+                "--test",
+                "section_shapes",
+                "--locked",
+            ],
+            "with the tiku family on (ngfxe-tests' feature tiku) a phone's content does not go where its plan \
+             says, or a section of its snapshot is not its recorded line",
+        ),
+    ),
+    // the shell with the tiku family: a flash image of the 6230 is taken, which the workspace's run refuses
+    Row::new(
+        "features-shell-with-tiku",
+        "check-features: the app shell's own tests with the tiku family",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-app-shell", "--features", "tiku", "--locked"],
+            "the app shell's tests fail with the tiku family on (its feature tiku): a flash image of its phone is not \
+             taken as its own, or another test takes the family for one this version leaves out",
         ),
     ),
     // the programs built with the tiku family take it in every crate they share (each one's features as cargo resolves
