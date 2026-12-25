@@ -470,19 +470,21 @@ impl<'a, G: Guest> Lower<'a, G> {
     /// On an access the guest's layout does not fit ([`Mem::fits`]): a guest's bug, never a run's.
     fn unit_addr(&mut self, a: Val, acc: Acc, write: bool) -> Value {
         assert!(G::MEM.fits(acc.bytes()), "an access the memory's layout does not fit");
-        let (mask, shift) = match G::MEM {
-            Mem::Flat { mask, shift, .. } => (mask, shift),
-            Mem::Tlb {
-                offset,
-                bits,
-                page,
-                bytes,
-            } => return self.tlb_addr(a, acc, write, (offset, bits, page, bytes)),
-        };
+        if let Mem::Tlb {
+            offset,
+            bits,
+            page,
+            bytes,
+        } = G::MEM
+            && acc.miss != 0
+        {
+            return self.tlb_addr(a, acc, write, (offset, bits, page, bytes));
+        }
+        let (mask, shift) = G::MEM.own(acc.bytes());
         let a = self.val(a);
-        // the mask where the value's own instruction does not bound it already
+        // the mask where the value's own instruction does not bound it already (one that aligns too always stands)
         let bits = (64 - mask.leading_zeros()) as u8;
-        let w = if self.fits(a, bits) {
+        let w = if mask.trailing_ones() == u32::from(bits) && self.fits(a, bits) {
             a
         } else {
             self.b.ins().band_imm_u(a, mask as i64)

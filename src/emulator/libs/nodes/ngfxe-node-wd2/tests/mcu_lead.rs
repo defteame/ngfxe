@@ -780,8 +780,8 @@ fn a_block_ahead_of_the_dsp_notes_what_it_writes() {
     }
 }
 
-/// A page read after the block's write to another, at that one's place in the blocks' TLB or at one of the journal's own:
-/// the write is noted all the same, and put back where the MCU is set back.
+/// A page read after the block's write to another, at that one's place in the blocks' TLB: the write is noted all the
+/// same, and put back where the MCU is set back. One at a place of the lockstep's journal is read in the blocks.
 #[test]
 fn a_page_at_another_s_place_in_the_tlb_hides_no_write() {
     // 1024 pages on; the journal's first page is at 0xFFF0_0000
@@ -799,6 +799,9 @@ fn a_page_at_another_s_place_in_the_tlb_hides_no_write() {
         let ([on, _], n) = same_in_blocks(&paged(&code, &dsp()));
         let turns = u64::from(mcu::word(&n, COUNTS));
         assert!(on.noted > turns / 2, "{other:#x}: {turns} turns, {on:?}");
+        if other == 0x0A30_0000 {
+            assert!(on.insns > 10 * on.blocks, "{on:?}");
+        }
     }
 }
 

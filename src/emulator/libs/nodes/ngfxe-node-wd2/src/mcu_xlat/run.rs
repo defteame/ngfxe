@@ -323,8 +323,7 @@ impl Wd2Node {
                 Err(t) => return t,
             },
         };
-        let side = &mut x.sides[i];
-        let d = &mut side.dispatcher;
+        let d = &mut x.sides[i].dispatcher;
         let lines = self.cpu.irq_lines();
         let held = if lines.any(ngfxe_cpu_arm::IRQ_LINE) { psr::I } else { 0 }
             | if lines.any(ngfxe_cpu_arm::FIQ_LINE) { psr::F } else { 0 };
@@ -337,10 +336,7 @@ impl Wd2Node {
         // ahead of the DSP the blocks note what they write; the lockstep's runs are undone, and the interpreter notes it
         // ([`crate::lead`])
         debug_assert!(!self.fab.lead.dead, "nothing runs once the MCU has to be set back");
-        let check = x.mode == McuXlatMode::Check;
-        let led = self.fab.lead.on && !check;
-        side.journal(led || check);
-        let d = &mut side.dispatcher;
+        let led = self.fab.lead.on && x.mode != McuXlatMode::Check;
         {
             let c = self.cpu.regs();
             let g = &mut *d.regs;
@@ -405,6 +401,7 @@ impl Wd2Node {
     /// device's) is kept as such while the context stands.
     fn xlat_fill(&mut self, x: &mut McuXlat, va: u32) -> Fill {
         let i = self.xlat_side();
+        let check = x.mode == McuXlatMode::Check;
         let mmu = self.cpu.mmu();
         let side = &mut x.sides[i];
         let Some(c) = side.contexts.get_mut(side.at) else {
@@ -414,7 +411,7 @@ impl Wd2Node {
         let tag = va & !0xFFF;
         let none = &mut c.none[k & 63];
         // the interpreter's instruction between may have moved the regime: the next run takes up its context first
-        if c.dacr != mmu.dacr() || (c.journal && journal_index(k)) {
+        if c.dacr != mmu.dacr() || (check && journal_index(k)) {
             return Fill::No;
         }
         if *none == (tag, c.clears) {

@@ -269,13 +269,14 @@ impl<G: Guest> L<'_, G> {
         (self.labels.len() - 1 - pos) as u32
     }
 
-    /// The value as an `i32` address, masked with `mask` (a power of two less one) — not where its values fit in
-    /// the mask already (`fits_of`).
+    /// The value as an `i32` address, masked with `mask` — not where the mask is a power of two less one and its values
+    /// fit in it already (`fits_of`).
     fn addr32(&mut self, v: Val, mask: i32) {
         match v {
             Val::C(c) => self.i(I::I32Const((c as i32) & mask)),
             Val::V(_) => {
-                let fits = self.fits(v, mask.count_ones());
+                let ones = mask.count_ones();
+                let fits = mask.trailing_ones() == ones && self.fits(v, ones);
                 self.val(v);
                 self.i(I::I32WrapI64);
                 if !fits {
@@ -350,18 +351,18 @@ impl<G: Guest> L<'_, G> {
     /// On an access the guest's layout does not fit ([`Mem::fits`]), or a window wider than 31 bits: a guest's bug.
     fn unit_addr(&mut self, a: Val, acc: Acc, write: bool) {
         assert!(G::MEM.fits(acc.bytes()), "an access the memory's layout does not fit");
-        let (mask, shift) = match G::MEM {
-            Mem::Flat { mask, shift, .. } => (mask, shift),
-            Mem::Tlb {
-                offset,
-                bits,
-                page,
-                bytes,
-            } => {
-                self.tlb_addr(a, acc, write, (offset, bits, page, bytes));
-                return;
-            }
-        };
+        if let Mem::Tlb {
+            offset,
+            bits,
+            page,
+            bytes,
+        } = G::MEM
+            && acc.miss != 0
+        {
+            self.tlb_addr(a, acc, write, (offset, bits, page, bytes));
+            return;
+        }
+        let (mask, shift) = G::MEM.own(acc.bytes());
         let mask = i32::try_from(mask).expect("a window of at most 2^31 units");
         let shift = i32::from(shift);
         self.i(I::LocalGet(MEM));

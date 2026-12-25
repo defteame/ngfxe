@@ -327,14 +327,14 @@ impl Ix<'_, '_> {
             let over = self.b.bin(Bin::GtU, end, c32(JCAP));
             let bad = self.b.and(over, on);
             self.guard_bad(bad)?;
-            let acc32 = self.acc(W::B32);
+            let to = (JVA, self.acc(W::B32));
             let bytes = c32(w.bytes());
             self.b.if_(
                 on,
                 |b| {
                     for (k, &a) in at.iter().enumerate() {
                         let old = b.read(a, acc);
-                        journal_in(b, acc32, k as u32, &[a, old, bytes]);
+                        journal_in(b, to, k as u32, &[a, old, bytes]);
                     }
                 },
                 |_| {},
@@ -359,9 +359,10 @@ impl Ix<'_, '_> {
 
     /// The TI915T's entries of a lead run for the stores at `at`, with one test outside such a run: the index is past them
     /// before the stores, so a store that misses where its read hit (a page that reads alone) leaves entries of writes
-    /// not made, which the node knows by that page.
+    /// not made, which the node knows by that page. The entries go to the arena's end itself (`Acc::miss` 0): the
+    /// journal's pages take no place of the soft TLB from the phone's.
     fn lead_entries(&mut self, at: &[Val], w: W) {
-        let (side, acc, acc32) = (self.at.side, self.acc(w), self.acc(W::B32));
+        let (side, acc) = (self.at.side, self.acc(w));
         let lead = self.b.ld(LEAD);
         let on = self.b.bin(Bin::Ne, lead, Val::C(0));
         self.b.if_(
@@ -373,7 +374,8 @@ impl Ix<'_, '_> {
                 b.if_(over, |b| b.emit(Inst::Exit(side)), |_| {});
                 for (k, &a) in at.iter().enumerate() {
                     let old = b.read(a, acc);
-                    journal_in(b, acc32, k as u32, &[a, old, c32(w.bytes())]);
+                    let to = (JOWN, Acc::new(W::B32, Order::Le, 0));
+                    journal_in(b, to, k as u32, &[a, old, c32(w.bytes())]);
                 }
                 b.st(JIDX, end);
             },
@@ -402,8 +404,8 @@ impl Ix<'_, '_> {
 
     /// Writes `words` from entry `k` past the journal's index on, little-endian; the index is not moved.
     fn journal(&mut self, k: u32, words: &[Val]) {
-        let acc = self.acc(W::B32);
-        journal_in(self.b, acc, k, words);
+        let to = (JVA, self.acc(W::B32));
+        journal_in(self.b, to, k, words);
     }
 
     /// The journal's index past the `n` entries written.
@@ -601,12 +603,16 @@ impl Ix<'_, '_> {
     }
 }
 
+/// The journal's place as an offset in the run's memory: 64 KiB from its end, whatever its size ([`JVA`]'s pages lie
+/// there).
+const JOWN: u32 = 0xFFFF_0000;
+
 /// Writes `words` from entry `k` past the journal's index on, little-endian, the index not moved: the lockstep's journal
-/// and a lead run's alike.
-fn journal_in(b: &mut B, acc: Acc, k: u32, words: &[Val]) {
+/// and a lead run's alike, each at its base with its access.
+fn journal_in(b: &mut B, (base, acc): (u32, Acc), k: u32, words: &[Val]) {
     let j = b.ld(JIDX);
     let e = b.mul(j, c32(JENTRY));
-    let e = b.add(e, c32(JVA + k * JENTRY));
+    let e = b.add(e, c32(base + k * JENTRY));
     for (i, &v) in words.iter().enumerate() {
         let a = b.add(e, c32(4 * i as u32));
         b.write(a, v, acc);

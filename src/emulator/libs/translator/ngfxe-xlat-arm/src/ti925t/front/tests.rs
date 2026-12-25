@@ -691,8 +691,10 @@ const LEAD_OPS: [u32; 9] = [
 /// The two forms of a lead run's journal: the TI925T's, the TI915T's.
 const FORMS: [bool; 2] = [false, true];
 
-/// A run of [`LEAD_OPS`] over a page of 0xA5 bytes at 0x3_0000 (r1), written too where `write`, the journal's pages
-/// mapped and one of the machine's after them, its index at `jidx`; a lead run (`Regs::lead`) where `lead`, the block of the TI915T's form where `status`.
+/// A run of [`LEAD_OPS`] over a page of 0xA5 bytes at 0x3_0000 (r1), written too where `write`, the journal's index at
+/// `jidx`; a lead run (`Regs::lead`) where `lead`. The block is of the TI915T's form where `status`, whose journal needs
+/// no page of the TLB: the machine's lie at their places. The TI925T's finds the journal's pages, and one of the machine's
+/// after them.
 fn lead_run(status: bool, lead: bool, jidx: u32, write: bool) -> (Run, ExitSite, [u64; NCTR]) {
     let code = arm_code(0x4000, &LEAD_OPS);
     let made = if status { make_status } else { make_with };
@@ -701,7 +703,12 @@ fn lead_run(status: bool, lead: bool, jidx: u32, write: bool) -> (Run, ExitSite,
     let mut r = Run::new(&[(1, 0x3_0000), (3, 3), (14, 0x4100)]);
     r.map(0x3_0000, 0x10_0000, write);
     for p in 0..JPAGES {
-        r.map(JVA + (p << PAGE), jphys + (p << PAGE) as usize, true);
+        let (va, pa) = if status {
+            (0x0030_0000 + (p << PAGE), 0x13_0000)
+        } else {
+            (JVA + (p << PAGE), jphys + (p << PAGE) as usize)
+        };
+        r.map(va, pa, true);
     }
     r.map(JVA + (JPAGES << PAGE), 0x12_0000, true);
     r.mem[0x10_0000..0x10_0040].fill(0xA5);

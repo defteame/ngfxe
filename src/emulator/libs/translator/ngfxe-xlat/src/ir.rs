@@ -100,8 +100,9 @@ pub struct Acc {
     pub order: Order,
     /// Where it leaves when the fast path misses (through a soft TLB, `crate::mem::Mem::Tlb`: no entry maps the
     /// page for this access, or its alignment or the page's protection sends it to the slow path): a side exit site
-    /// made before the access, with the state as the instruction found it. 0 for none (a window's access, guarded
-    /// beforehand: the C55x's).
+    /// made before the access, with the state as the instruction found it. 0 for none: a window's access, guarded
+    /// beforehand (the C55x's), or, of a guest with a soft TLB, one to the run's memory itself, asked of no entry (its
+    /// address is the offset there, masked to the memory and aligned to the access).
     pub miss: u16,
 }
 

@@ -339,11 +339,13 @@ fn lower(f: &Func) -> Code {
 
 /// The offset of the unit an access of `acc` at `a` reaches in the run's memory ([`Guest::MEM`]): a window's at
 /// once; a TLB's from its entry when the entry maps the access's page for it (the read or the write tag,
-/// `crate::mem::Mem::tlb_key`), else `None`: the access misses.
+/// `crate::mem::Mem::tlb_key`), else `None`: the access misses. One with no miss is the run's memory's
+/// (`crate::mem::Mem::own`).
 #[inline]
 fn unit<G: Guest>(regs: &G::Regs, a: i64, acc: Acc, write: bool) -> Option<usize> {
     match G::MEM {
         Mem::Flat { .. } => Some(G::MEM.offset(a, 0, acc.bytes())),
+        Mem::Tlb { .. } if acc.miss == 0 => Some(G::MEM.offset(a, 0, acc.bytes())),
         Mem::Tlb { .. } => {
             let (i, key) = G::MEM.tlb_key(a, acc.bytes());
             let e = G::tlb(regs).get(i)?;

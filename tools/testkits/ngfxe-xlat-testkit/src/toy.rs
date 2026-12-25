@@ -27,17 +27,18 @@
 //! interpreter alone, and compares the two machines whole.
 
 use alloc::boxed::Box;
+use alloc::vec;
 use alloc::vec::Vec;
 use core::mem::offset_of;
 
 use ngfxe_digest::fnv::{FNV1A64_OFFSET, fnv1a64_u32_le};
 
 use ngfxe_xlat::build::{Builder, ExitKind, ExitSite};
-use ngfxe_xlat::exec::{Executor, Made};
+use ngfxe_xlat::exec::{Ctx, Executor, Made};
 use ngfxe_xlat::field::{Field, FieldInfo, W};
 use ngfxe_xlat::frame::{CYCLES, Frame, Head, INSTR, NCTR, STEPS};
 use ngfxe_xlat::guest::{Block, Guest, Table, Tag};
-use ngfxe_xlat::ir::{Acc, Bin, Func, Order, Val};
+use ngfxe_xlat::ir::{Acc, Bin, Func, Inst, Order, Val};
 use ngfxe_xlat::mem::{Mem, TlbEntry};
 use ngfxe_xlat::wire::{BAD, Got, In, Make, Out, Reasons, Wire, check_header, get_code, header, put_code};
 
@@ -960,12 +961,74 @@ pub fn check<E: Executor<Toy>>(exec: E) -> Result<Checked, alloc::string::String
     check_back(exec).map(|(c, _)| c)
 }
 
+/// Accesses with no miss ([`Acc::miss`] 0), the soft TLB empty: they are the run's memory's own, their addresses wrapped
+/// to it and aligned, those a register gives, those a load gives and those the code holds.
+fn own_memory<E: Executor<Toy>>(exec: &mut E) -> Result<(), alloc::string::String> {
+    use alloc::format;
+    const LE32: Acc = Acc::new(W::B32, Order::Le, 0);
+    let f = Func {
+        nvars: 3,
+        prologue: vec![Inst::Load(0, R[0]), Inst::Load(1, R[1])],
+        body: vec![
+            Inst::Write(Val::V(0), Val::V(1), LE32),
+            Inst::Read(2, Val::V(0), Acc::new(W::B16, Order::Le, 0)),
+            Inst::Write(Val::V(2), Val::C(0x5566_7788), LE32),
+            Inst::Write(Val::C(0xFFFF_0106), Val::C(0x99AA_BBCC), LE32),
+            Inst::Exit(1),
+        ],
+        epilogue: vec![Inst::Store(R[2], Val::V(2))],
+        ..Func::default()
+    };
+    let code = exec.compile(&f);
+    // a compile on another thread, or one that waits for more blocks
+    if !(0..10_000).any(|_| exec.ready(&code) || (exec.settle(1_000) == 0 && exec.ready(&code))) {
+        return Err("the accesses of the run's own memory have no code".into());
+    }
+    // the address, the offset of its word, the half-word read back there
+    for (va, at, half) in [
+        (0x10, 0x10, 0x2346),
+        (0x4_2012, 0x2010, 0x3001),
+        (0xFFFF_FFFE, 0xFFFC, 0x3001),
+    ] {
+        let mut regs = Regs::new();
+        (regs.r[0], regs.r[1]) = (va, 0x3001_2346);
+        let mut mem = vec![0u8; PHYS];
+        let exit = exec.run(
+            &code,
+            &mut Ctx {
+                regs: &mut regs,
+                mem: &mut mem,
+                frame: &mut Frame::new(),
+                ports: &mut (),
+                writes: None,
+                lookup: None,
+            },
+        );
+        let mut want = vec![0u8; PHYS];
+        for (o, v) in [
+            (at, 0x3001_2346u32),
+            (half as usize & !3, 0x5566_7788),
+            (0x104, 0x99AA_BBCC),
+        ] {
+            want[o..o + 4].copy_from_slice(&v.to_le_bytes());
+        }
+        if (exit, regs.r[2]) != (1, half) || mem != want {
+            return Err(format!(
+                "the run's own memory at {va:#x}: exit {exit}, read {:#x}",
+                regs.r[2]
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// [`check`], and the executor back, for what it counted itself.
 ///
 /// # Errors
 /// [`check`]'s.
-pub fn check_back<E: Executor<Toy>>(exec: E) -> Result<(Checked, E), alloc::string::String> {
+pub fn check_back<E: Executor<Toy>>(mut exec: E) -> Result<(Checked, E), alloc::string::String> {
     use alloc::format;
+    own_memory(&mut exec)?;
     let (program, events, total) = scenario();
     let mut a = Machine::new(&program);
     let mut b = a.clone();

@@ -11,7 +11,8 @@
 //!   a read, the write tag for a write; the misaligned bits are folded into the compare, so a misaligned access misses,
 //!   as in QEMU's softmmu) gives the page's place in the run's memory (its addend). Any other access leaves the block
 //!   at its miss's exit site ([`Acc::miss`](crate::ir::Acc::miss)) for the guest's slow path: a page walk, a fault, an
-//!   I/O window, a write to a page of code.
+//!   I/O window, a write to a page of code. An access with no such exit (0) asks no entry: its address is the offset in
+//!   the run's memory ([`Mem::own`]), where a block keeps what is no part of the guest's address space.
 //!
 //! **What an access may touch** (the native executors' safety argument rests on it): a window's offset is at most
 //! `mask << shift`, and the guest's layout promises `(mask << shift) + width <= bytes` for every width it reads
@@ -119,6 +120,16 @@ impl Mem {
             Mem::Tlb { bytes, .. } => {
                 ((a as u64 & 0xFFFF_FFFF).wrapping_add(addend) & (bytes as u64 - 1) & !(width as u64 - 1)) as usize
             }
+        }
+    }
+
+    /// The window an access of `width` bytes with no miss takes ([`Acc::miss`](crate::ir::Acc::miss) 0): its address's mask
+    /// and shift, a TLB's guest's over the run's memory itself, aligned to the access.
+    #[must_use]
+    pub const fn own(self, width: u32) -> (u64, u8) {
+        match self {
+            Mem::Flat { mask, shift, .. } => (mask, shift),
+            Mem::Tlb { bytes, .. } => ((bytes as u64 - 1) & !(width as u64 - 1), 0),
         }
     }
 
@@ -267,6 +278,8 @@ mod tests {
         assert_eq!(t.offset(0x0001_2344, 0u64.wrapping_sub(0x0001_0000), 4), 0x2344);
         assert_eq!(t.offset(0x0001_2346, 0u64.wrapping_sub(0x0001_0000), 4), 0x2344);
         assert!(t.fits(8));
+        // the run's memory itself: its end's last word from an address of 32 ones, the alignment's bits dropped
+        assert_eq!((t.own(4), t.own(1)), ((0xFFFC, 0), (0xFFFF, 0)));
         assert_ne!(TlbEntry::EMPTY.read, t.tlb_key(0xFFFF_F000, 1).1);
     }
 }
