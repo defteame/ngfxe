@@ -334,13 +334,31 @@ impl Drop for Lined {
     }
 }
 
+/// The memory a second node takes beside its flash, in bytes: the node, its translator's blocks up to its limit
+/// ([`crate::second::PLACES`]), its kept points, an order and a state on their way. Over the 6230's day and twelve
+/// calls after it a page's second worker held 178 MiB at most, its flash's 16 and 3 of its own among them, and 176
+/// where its translator was full 34 times \[C:run\]; a tenth more of it all here.
+const ROOM: usize = 176 << 20;
+
+/// Whether the host has `bytes` bytes more, which this program then keeps: a page's worker gives none back, so what it
+/// takes later comes out of these. A worker refused memory in the middle of a call would end the phone's run.
+fn room(bytes: usize) -> bool {
+    let mut v = Vec::<u8>::new();
+    let there = v.try_reserve_exact(bytes).is_ok();
+    core::hint::black_box(&v);
+    there
+}
+
 /// One service at the far end of `l`: the second node made as asked, and run until the machine's node ends it. `find`
-/// gives the board's node by the board's id. False where the board is not known or the node cannot be made: the A-DSP
-/// would wait for ever, so the host closes the line.
+/// gives the board's node by the board's id. False where the board is not known, the node cannot be made or the host
+/// has no memory for it: the A-DSP would wait for ever, so the host closes the line.
 pub fn serve(l: &mut dyn FarLine, find: impl Fn(&str) -> Option<ResolvedNode>) -> bool {
     let mut bytes = Vec::new();
     l.order(&mut bytes);
     let Some(m) = Make::of(&bytes) else { return false };
+    if !room((m.nor as usize).saturating_add(ROOM)) {
+        return false;
+    }
     let Some(r) = find(&m.board) else { return false };
     let made_of = (r, NodeBuildOptions::default(), TikuOptions::default());
     let Some(s) = TikuNode::twin(&made_of, m.nor as usize, m.xlat, None, m.how) else {
@@ -485,6 +503,7 @@ impl TikuNode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ngfxe_emu_core::line::Look;
 
     const HOW: How = How {
         every: 1,
@@ -543,5 +562,53 @@ mod tests {
             l.wait(0, 0, FRONT - 1);
             assert_eq!(l.front(), Some(FRONT), "{items} items");
         }
+    }
+
+    /// A far end asked for a second node with a flash of `nor` bytes, and for nothing more.
+    struct Asked {
+        nor: u64,
+    }
+
+    impl FarLine for Asked {
+        fn look(&mut self) -> Look {
+            unreachable!("no node is made")
+        }
+        fn order(&mut self, out: &mut Vec<u8>) {
+            let mut make = Order::Make(Make {
+                board: String::new(),
+                nor: self.nor,
+                xlat: XlatAsk {
+                    on: false,
+                    plain_fetch: false,
+                    close_trial: false,
+                },
+                how: HOW,
+            });
+            Wire::new(Config::default()).order(&mut make, out);
+        }
+        fn put(&mut self, _: &[u32]) -> usize {
+            unreachable!("no node is made")
+        }
+        fn body(&mut self, _: &[u8]) {}
+        fn rest(&mut self, _: Until) {}
+        fn clock(&mut self) -> u64 {
+            0
+        }
+    }
+
+    /// The memory is taken before anything is made: a host that has none ends the service there.
+    #[test]
+    fn a_host_without_the_memory_makes_no_node() {
+        let asked = |nor| {
+            let asked = core::cell::Cell::new(false);
+            let find = |_: &str| {
+                asked.set(true);
+                None
+            };
+            assert!(!serve(&mut Asked { nor }, find));
+            asked.get()
+        };
+        assert!(asked(1 << 20), "with the memory there the board is looked for");
+        assert!(!asked(u64::MAX), "and without it not");
     }
 }

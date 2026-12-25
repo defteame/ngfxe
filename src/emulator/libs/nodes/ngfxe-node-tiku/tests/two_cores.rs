@@ -532,6 +532,8 @@ impl NearLine for Near {
 #[derive(Copy, Clone, Debug)]
 enum Gone {
     Never,
+    /// Before it has made a node.
+    BeforeItIsMade,
     /// At its first look with the machine at this step or past it.
     At(u32),
     /// With the A-DSP on its way home.
@@ -630,8 +632,9 @@ fn line_with(lost: u32, room: usize, gone: Gone) -> Box<dyn NearLine> {
     let held = Arc::new((Mutex::new(held), Condvar::new()));
     let mut far = Far(End(Arc::clone(&held), Instant::now()), gone);
     std::thread::spawn(move || {
+        let known = !matches!(gone, Gone::BeforeItIsMade);
         while serve(&mut far, |id| {
-            (id == RH12_0660.id).then(|| ResolvedNode::of(&RH12_0660, NODE))?
+            (known && id == RH12_0660.id).then(|| ResolvedNode::of(&RH12_0660, NODE))?
         }) {}
     });
     Box::new(Near(End(held, Instant::now())))
@@ -796,6 +799,32 @@ fn a_line_the_host_lends_is_taken() {
     }
     assert!(two.two_cores_stats().outs > 0, "{:?}", two.two_cores_lines());
     assert_eq!(*asked.lock().unwrap(), 3);
+}
+
+/// A host whose second node cannot be made, for want of memory or anything else: the A-DSP never goes out, and the
+/// phone runs on one core.
+#[test]
+fn a_node_that_cannot_be_made_leaves_the_a_dsp_at_home() {
+    let mut c = Vec::new();
+    work(&mut c, 3);
+    count(&mut c, SHARED + 0x1000);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let w = Work::of(c, a);
+    let (mut one, mut two) = (w.build(), w.build());
+    two.lend_line(line_with(0, 64, Gone::BeforeItIsMade));
+    assert!(two.set_speed(&format!("{TWO_CORES}.idle"), true));
+    assert!(two.set_speed(TWO_CORES, true));
+    for p in POINTS {
+        for n in [&mut one, &mut two] {
+            w.run(n, p, &mut Vec::new());
+        }
+        assert!(state(&mut one) == state(&mut two), "at {p}");
+    }
+    assert_eq!(two.two_cores_stats().outs, 0, "{:?}", two.two_cores_lines());
 }
 
 /// A word lost between the two nodes: the second says again how far it is, and where that is lost too the A-DSP comes
