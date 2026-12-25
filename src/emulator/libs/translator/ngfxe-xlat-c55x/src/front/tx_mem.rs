@@ -229,6 +229,7 @@ impl Tx {
         self.b.emit(ngfxe_xlat::ir::Inst::FarRead { dst, ok, word: a, at });
         self.after_bus_access(ok);
         self.bundle.io.read_done = true;
+        self.bundle.io.far_read = true;
         Val::V(dst)
     }
 
@@ -244,9 +245,16 @@ impl Tx {
         self.b.emit(ngfxe_xlat::ir::Inst::FarRead2 { dst, ok, word: a, at });
         self.after_bus_access(ok);
         self.bundle.io.read_done = true;
+        self.bundle.io.far_read = true;
         let hi = self.b.shru(Val::V(dst), 16);
         let lo = self.b.and(Val::V(dst), Val::C(0xFFFF));
         (hi, lo)
+    }
+
+    /// Whether the bundle may write a port after its one access, a read of another page's word
+    /// ([`BusRules::PORT_BESIDE_READ`]).
+    fn port_beside_read(&self) -> bool {
+        self.opts.bus.has(BusRules::PORT_BESIDE_READ) && self.bundle.io.far_read && self.bundle.io.accesses == 1
     }
 
     /// The guard a write to data word `a` takes: its page neither code nor slow; for runs apart
@@ -317,8 +325,9 @@ impl Tx {
             if self.bundle.io.inert {
                 return Ok(());
             }
+            let beside = self.port_beside_read();
             self.bundle.io.accesses += 1;
-            if self.bundle.io.accesses > 1 {
+            if self.bundle.io.accesses > 1 && !beside {
                 return Err(no("two port accesses in one bundle"));
             }
             self.bundle.io.dir |= match kind {

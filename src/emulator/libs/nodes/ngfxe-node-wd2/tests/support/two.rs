@@ -533,36 +533,54 @@ pub(crate) fn breakpoints(n: &mut Wd2Node, until: u64, pc: u32) -> Vec<(u64, [u3
 /// ... `look` called after each batch and each step, with whether its last step may have stopped at a breakpoint.
 fn run_looking(n: &mut Wd2Node, until: u64, look: &mut dyn FnMut(&mut Wd2Node, bool)) {
     while n.clock().steps < until {
-        let gated = !n.agents()[1].gate().is_open();
-        let waits = n.core().waiting() && n.core().irq_lines() == IrqInputs::NONE;
-        let p = if waits {
-            n.run_plain(AgentId(1), until, &[])
-        } else if gated || n.plain_interleaves() {
-            n.run_plain(AgentId(0), until, &[])
-        } else {
-            Plain::default()
-        };
-        let mut stopped = p.tail;
-        if p.steps == 0 {
-            let b = Time(n.clock().now.0 + TPS);
-            stopped = matches!(n.run_agent(AgentId(0), b), RunExit::Breakpoint { .. });
-            if n.agents()[1].gate().is_open() {
-                let _ = n.run_agent(AgentId(1), b);
-            }
-            n.device_phase(b);
-        }
-        // the step's tail: a reset of the chip the software asked, which a batch ends for
-        if n.sw_reset().is_some() {
-            assert!(
-                p.steps == 0 || p.tail,
-                "a batch that ends at a reset asks the step's tail"
-            );
-            n.end_quiet(true);
-        }
-        assert_eq!((p.halt, n.take_stop()), (None, None));
+        let (stopped, stop) = turn(n, until);
+        assert_eq!(stop, None);
         look(n, stopped);
     }
     assert_eq!((n.clock().steps, n.clock().now.0), (until, until * TPS));
+}
+
+/// Runs to the step at whose end the machine stops, `until` at the latest; what stopped it.
+pub(crate) fn run_to_stop(n: &mut Wd2Node, until: u64) -> Option<String> {
+    while n.clock().steps < until {
+        if let (_, Some(stop)) = turn(n, until) {
+            return Some(stop);
+        }
+    }
+    None
+}
+
+/// A batch or a step: whether its last step may have stopped at a breakpoint, and the machine's stop.
+fn turn(n: &mut Wd2Node, until: u64) -> (bool, Option<String>) {
+    let gated = !n.agents()[1].gate().is_open();
+    let waits = n.core().waiting() && n.core().irq_lines() == IrqInputs::NONE;
+    let p = if waits {
+        n.run_plain(AgentId(1), until, &[])
+    } else if gated || n.plain_interleaves() {
+        n.run_plain(AgentId(0), until, &[])
+    } else {
+        Plain::default()
+    };
+    let mut stopped = p.tail;
+    if p.steps == 0 {
+        let b = Time(n.clock().now.0 + TPS);
+        stopped = matches!(n.run_agent(AgentId(0), b), RunExit::Breakpoint { .. });
+        if n.agents()[1].gate().is_open() {
+            let _ = n.run_agent(AgentId(1), b);
+        }
+        n.device_phase(b);
+    }
+    // the step's tail: a reset of the chip the software asked, which a batch ends for
+    if n.sw_reset().is_some() {
+        assert!(
+            p.steps == 0 || p.tail,
+            "a batch that ends at a reset asks the step's tail"
+        );
+        n.end_quiet(true);
+    }
+    let stop = n.take_stop();
+    assert!(p.halt.is_none() || stop.is_some(), "{:?}", p.halt);
+    (stopped, stop)
 }
 
 struct Section<'a>(&'a mut Wd2Node, usize);

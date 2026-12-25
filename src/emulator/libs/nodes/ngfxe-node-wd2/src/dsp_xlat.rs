@@ -6,10 +6,10 @@
 //!
 //! A block's memory is the DSP's internal RAM ([`Ram`] for [`Fab`]): 64 K words, all of data page 0, lent whole but for
 //! the API RAM's words, which are marked slow. Everything else goes through the interpreter's own calls on the fabric
-//! ([`FabPorts`]): a port, in a block's first bundle only; a data word outside the internal RAM, read or, in the DSP's
-//! own memory, written. An access the bus would refuse, stall, count or print about is left to the interpreter with
-//! nothing done ([`Fab::dsp_read_refused`], [`Fab::dsp_write_refused`]), and so is everything while a step observer is
-//! set.
+//! ([`FabPorts`]): a port, in a block's first bundle only, written there beside a data word read too; a data word
+//! outside the internal RAM, read or, in the DSP's own memory, written. An access the bus would refuse, stall, count or
+//! print about is left to the interpreter with nothing done ([`Fab::dsp_read_refused`], [`Fab::dsp_write_refused`]),
+//! and so is everything while a step observer is set.
 //!
 //! After the MCU's lead ([`crate::lead`]) a read that waits for the MCU is left to the interpreter too, which stops there
 //! with its bundle undone. A block's bundle cannot be, so no access of a block reaches a place where the bus stops one;
@@ -34,7 +34,7 @@ use ngfxe_xlat::exec::{Access, Executor};
 use ngfxe_xlat_c55x::dispatch::{DispatchOptions, Dispatcher, Ram};
 use ngfxe_xlat_c55x::frame::{Geometry, MMR_END, Ram64K};
 use ngfxe_xlat_c55x::front::{BusRules, FrontOptions, IoMode, Unit};
-use ngfxe_xlat_c55x::{C55x, Ports, origin};
+use ngfxe_xlat_c55x::{C55x, Ports, READ_BESIDE, origin};
 
 use crate::fabric::Fab;
 use crate::node::Wd2Node;
@@ -119,7 +119,8 @@ fn slow_words(d: &Lead3Instance) -> Vec<(u32, u32)> {
 
 /// A translator over `exec` for a DSP core of knobs `cfg`, the words `slow` marked slow, its blocks made after `hot`
 /// meetings: run-ahead's budget in cycles, a port access in a block's first bundle only, another page's words read and
-/// written through [`FabPorts`] and a waited end's waits taken in the block (`BusRules::ALL`).
+/// written through [`FabPorts`] and a waited end's waits taken in the block (`BusRules::ALL`), a port written beside such
+/// a read.
 fn translator<E: Executor<C55x<DspRam>>>(
     exec: E,
     cfg: &Config,
@@ -135,7 +136,7 @@ fn translator<E: Executor<C55x<DspRam>>>(
                 icache: cfg.icache == ICacheModel::Lead3,
                 io: IoMode::FirstBundle,
                 link_rechecks: true,
-                bus: BusRules::ALL,
+                bus: BusRules::ALL.with(BusRules::PORT_BESIDE_READ),
                 ..FrontOptions::default()
             },
             hot,
@@ -212,7 +213,12 @@ impl Ram for Fab {
         };
         let mut ram = self.mem.stores.lend(id);
         if ram.len() >= DspRam::WINDOW_BYTES {
-            f(&mut ram, &mut FabPorts { fab: self, wait: 0 });
+            let mut ports = FabPorts {
+                fab: self,
+                wait: 0,
+                read: (0, 0),
+            };
+            f(&mut ram, &mut ports);
         }
         self.mem.stores.put_back(id, ram);
     }
@@ -232,6 +238,8 @@ impl Ram for Fab {
 struct FabPorts<'a> {
     fab: &'a mut Fab,
     wait: u64,
+    /// The last data read: its words, and the waits it met. What a port refused beside it takes back.
+    read: (u64, u64),
 }
 
 impl FabPorts<'_> {
@@ -244,6 +252,24 @@ impl FabPorts<'_> {
             Access::Waited
         } else {
             Access::Done
+        }
+    }
+
+    /// [`FabPorts::done`] for a read of `words` data words.
+    fn done_read(&mut self, words: u64) -> Access {
+        let before = self.wait;
+        let done = self.done();
+        self.read = (words, self.wait - before);
+        done
+    }
+
+    /// The last data read taken back: the interpreter makes its bundle again.
+    fn take_back(&mut self) {
+        let (words, wait) = core::mem::take(&mut self.read);
+        self.wait -= wait;
+        if let Some(d) = self.fab.dsp.as_deref_mut() {
+            let c = d.views[MEM].counters_mut();
+            c.n_reads = c.n_reads.wrapping_sub(words);
         }
     }
 
@@ -269,13 +295,16 @@ impl Ports for FabPorts<'_> {
     }
 
     fn write(&mut self, port: u16, value: u16, at: u32) -> Access {
-        if !self.mapped(port) || self.fab.dsp_stops_here() {
-            return Access::Refused;
+        if self.mapped(port)
+            && !self.fab.dsp_stops_here()
+            && C55xBus::io_write(self.fab, port, value, origin(at & !READ_BESIDE)).is_ok()
+        {
+            return self.done();
         }
-        match C55xBus::io_write(self.fab, port, value, origin(at)) {
-            Ok(()) => self.done(),
-            Err(_) => Access::Refused,
+        if at & READ_BESIDE != 0 {
+            self.take_back();
         }
+        Access::Refused
     }
 
     fn take_wait(&mut self) -> u64 {
@@ -287,7 +316,7 @@ impl Ports for FabPorts<'_> {
             return (0, Access::Refused);
         }
         match C55xBus::read(self.fab, word, origin(at)) {
-            Ok(v) => (v, self.done()),
+            Ok(v) => (v, self.done_read(1)),
             Err(_) => (0, Access::Refused),
         }
     }
@@ -305,7 +334,7 @@ impl Ports for FabPorts<'_> {
         let Ok(lo) = C55xBus::read(self.fab, second, origin(at)) else {
             return (0, Access::Refused);
         };
-        (u32::from(hi) << 16 | u32::from(lo), self.done())
+        (u32::from(hi) << 16 | u32::from(lo), self.done_read(2))
     }
 
     /// A plain store of the DSP's own memory (`Fab::dsp_write_refused` lets nothing else through), as the interpreter's

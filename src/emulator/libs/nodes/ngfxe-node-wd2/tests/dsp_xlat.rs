@@ -8,13 +8,18 @@ mod support;
 
 use support::two::*;
 
+use ngfxe_emu_bus::View;
 use ngfxe_emu_core::inspect::{Inspect, Inspection, names};
 use ngfxe_emu_core::{Node, PhoneIo};
+use ngfxe_ip_upp::mfi;
 use ngfxe_isa_c55x::encode::encode_bits;
+use ngfxe_isa_c55x::operand::dual_indirect;
 use ngfxe_isa_c55x::table::Qual;
+use ngfxe_node_wd2::dsp_views::{LARGE_RAM, SDRAM_WINDOW};
 use ngfxe_node_wd2::dsp_xlat::DspRam;
 use ngfxe_node_wd2::levers::{self, DSP_BATCH, DSP_XLAT};
 use ngfxe_node_wd2::{Wd2Node, Wd2Options};
+use ngfxe_subsys_lead3::instance::IO;
 use ngfxe_xlat::exec::{Caps, Code, Ctx, Executor, Job, Made, MadeBack, Safe};
 use ngfxe_xlat::guest::Block as _;
 use ngfxe_xlat::ir::Func;
@@ -101,6 +106,75 @@ fn a_block_in_the_flash_window_finds_the_die_as_it_is() {
     let busy = |n: &Wd2Node| n.fab().dsp.as_deref().unwrap().n_flash_fetch_busy;
     assert!(own(&n, TURNS) > 500 && busy(&n) > 0);
     assert_eq!(busy(&n), busy(&slow));
+}
+
+/// The transmit FIFO's port.
+const TXSR: u32 = 0x8480 + mfi::tx::TXSR / 2;
+/// AR0 among the registers' words.
+const AR: u32 = 0x10;
+
+/// Another page's words from `table` on copied to the transmit FIFO's port as the firmware's transmit refill does it,
+/// `turns` + 1 at a time in a repeat and once beside it, for good.
+fn refills(table: u32, turns: u32) -> Vec<u8> {
+    let mut p = Vec::new();
+    for k in 0..4 {
+        put(&mut p, table + k, 0x1111 * (k + 1));
+    }
+    let top = CODE + p.len() as u32;
+    ins(&mut p, "0001011E xxxxxkkk kkkk0001", &[(b'k', table >> 16)], None); // MOV #page, MDP05
+    put(&mut p, AR + 2, table & 0xFFFF);
+    put(&mut p, AR + 4, TXSR);
+    // MOV *AR2+, port(*AR4)
+    let fields = [(b'm', dual_indirect(2, 1)), (b'n', dual_indirect(4, 0))];
+    let copy = encode_bits("10000000 mmmmmmnn nnnn01xx", &fields, false, None, &[Qual::PortWrite]).unwrap();
+    p.extend_from_slice(copy.bytes());
+    ins(&mut p, "0100110E kkkkkkkk", &[(b'k', turns)], None); // RPT #turns
+    p.extend_from_slice(copy.bytes());
+    add_one(&mut p, 0x3000);
+    p.extend_from_slice(&far(top));
+    p
+}
+
+/// A bundle that reads another page's word and writes a port, in blocks as in the steps: alone, in a repeat the block
+/// unrolls and in one it holds, its table in the DSP's two outer memories and in the MCU's, which waits.
+#[test]
+fn a_port_written_beside_a_far_read_runs_in_blocks() {
+    let waits = at_the_timer(4_001, 30, Meets::Waited);
+    for table in [0x2_0140, LARGE_RAM / 2 + 0x900, SDRAM_WINDOW / 2 + 0x140] {
+        for turns in [3, 99] {
+            // every bundle but the turn's few others is the pair: interpreted, they would be most
+            let n = same_in_blocks(
+                &|| stacked(build(&waits, &refills(table, turns)), CODE),
+                2,
+                &[2_001, 33_331, 80_003],
+            );
+            assert!(own(&n, 0x3000) > 20, "{table:#x}, {turns}");
+        }
+    }
+}
+
+/// A port that nothing answers at stops the DSP: a block leaves the bundle to the interpreter, the read beside it and its
+/// waits taken back. Every port of this die has its row, so the DSP's view of them is emptied under a loop in blocks.
+#[test]
+fn a_port_refused_beside_a_far_read_takes_the_read_back() {
+    for table in [LARGE_RAM / 2 + 0x900, SDRAM_WINDOW / 2 + 0x140] {
+        let p = refills(table, 3);
+        let make = || stacked(build(&at_the_timer(4_001, 30, Meets::Waited), &p), CODE);
+        let [mut fast] = same(&make, [&[BLOCKS]], &[20_011]);
+        let mut slow = make();
+        run(&mut slow, 20_011);
+        let turns = own(&fast, 0x3000);
+        assert!(turns > 50 && ran(&fast).0 * 2 > ran(&fast).1, "{table:#x}: {turns}");
+        let [one, other] = [&mut slow, &mut fast].map(|n| {
+            let io = &mut n.fab_mut().dsp.as_deref_mut().unwrap().views[IO];
+            *io = View::with_geometry(io.id(), io.space(), io.geometry());
+            run_to_stop(n, 33_331).expect("the port's write stops the DSP")
+        });
+        assert_eq!(one, other, "{table:#x}");
+        assert!(one.contains("nothing decodes it"), "{one}");
+        assert!(state(&mut slow) == state(&mut fast), "{table:#x}, stopped");
+        assert!(own(&fast, 0x3000) - turns < 2, "{table:#x}");
+    }
 }
 
 /// The entries a profile's header counts, every translator's together.

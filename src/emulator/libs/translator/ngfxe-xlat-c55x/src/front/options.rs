@@ -102,10 +102,14 @@ impl BusRules {
     /// Bundles fetched with the instruction cache off from the range the bus declares (`C55xBus::PLAIN_FETCH`) run in
     /// blocks, their wait charged there (`Tx::plain_fetch`). Off by default: such a bundle is the interpreter's.
     pub const PLAIN_FETCH: BusRules = BusRules(16);
+    /// **A port written beside another page's word read**: a bundle may do both, the read first, as the interpreter does
+    /// them. The port's refusal then has to take the read back, so its access says so ([`crate::READ_BESIDE`]). Off by
+    /// default: such a bundle is the interpreter's.
+    pub const PORT_BESIDE_READ: BusRules = BusRules(32);
     /// Every rule both of TIKU's DSPs take (not [`BusRules::PRIVATE_RUNS`], the C-DSP's alone).
     pub const ALL: BusRules = BusRules(7);
     /// Every rule there is: the bits [`BusRules::from_bits`] takes.
-    const KNOWN: u8 = Self::ALL.0 | Self::PRIVATE_RUNS.0 | Self::PLAIN_FETCH.0;
+    const KNOWN: u8 = Self::ALL.0 | Self::PRIVATE_RUNS.0 | Self::PLAIN_FETCH.0 | Self::PORT_BESIDE_READ.0;
 
     /// This and `other`'s rules.
     #[must_use]
@@ -149,8 +153,8 @@ pub enum Unit {
 
 /// Where a block may reach the I/O space. A port access is a device's event, which ends run-ahead's run at the end of
 /// its step (`docs/architecture/machine.md#the-rule`), so the dispatcher bounds a block that holds one by the step's
-/// edge ([`crate::dispatch::Dispatcher::try_run_to`]). At most one access a bundle, none in a block loop or a repeat
-/// the block does not unroll, none in a bundle that changes the flow.
+/// edge ([`crate::dispatch::Dispatcher::try_run_to`]). At most one access a bundle ([`BusRules::PORT_BESIDE_READ`] apart),
+/// none in a block loop or a repeat the block does not unroll, none in a bundle that changes the flow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IoMode {
     /// Never: every port access is the interpreter's.
@@ -208,8 +212,10 @@ mod tests {
         assert!(!BusRules::ALL.has(BusRules::PRIVATE_RUNS));
         assert_eq!(BusRules::from_bits(16), Some(BusRules::PLAIN_FETCH));
         assert!(!every.has(BusRules::PLAIN_FETCH));
+        assert_eq!(BusRules::from_bits(32), Some(BusRules::PORT_BESIDE_READ));
+        assert!(!every.has(BusRules::PORT_BESIDE_READ));
         for byte in 0..=u8::MAX {
-            let valid = (byte < 32).then_some(byte);
+            let valid = (byte < 64).then_some(byte);
             assert_eq!(BusRules::from_bits(byte).map(BusRules::bits), valid, "{byte:#x}");
         }
     }

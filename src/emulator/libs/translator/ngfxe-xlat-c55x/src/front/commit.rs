@@ -157,7 +157,9 @@ fn commit_inner<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, two: bool, lc: i64) -> T
             .collect();
     for (p, v) in ports {
         let ok = t.b.var();
-        let at = t.op_pc;
+        // refused, it takes back what the bundle read
+        let beside = if t.bundle.io.far_read { crate::READ_BESIDE } else { 0 };
+        let at = t.op_pc | beside;
         t.b.emit(ngfxe_xlat::ir::Inst::PortWrite {
             ok,
             port: p,

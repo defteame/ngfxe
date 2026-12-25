@@ -193,6 +193,8 @@ pub(super) struct IoState {
     pub(super) accesses: u8,
     pub(super) dir: u8,
     pub(super) read_done: bool,
+    /// Its one access so far read another page's word ([`BusRules::PORT_BESIDE_READ`]).
+    pub(super) far_read: bool,
     pub(super) fail: Option<&'static str>,
     /// Its port accesses waited (a value, 0/1): the block leaves after it ([`Tx::waited_exit`]).
     pub(super) wait: Option<Val>,

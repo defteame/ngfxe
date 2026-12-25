@@ -169,12 +169,17 @@ impl<R: Geometry> Guest for C55x<R> {
     }
 }
 
+/// In a port write's `at`: its bundle read another page's word just before ([`Ports::write`]). An instruction's address
+/// has 24 bits.
+pub const READ_BESIDE: u32 = 1 << 31;
+
 /// The I/O space a block reaches through its executor (the bus's ports); `at` is the instruction's address. A refused
 /// access must change nothing, the bus's counts included: the interpreter makes it again.
 pub trait Ports {
     /// The word at `port` (0 when refused) and what the access did.
     fn read(&mut self, port: u16, at: u32) -> (u16, Access);
-    /// Writes `value` to `port`: what the access did.
+    /// Writes `value` to `port`: what the access did. With [`READ_BESIDE`] in `at`, its bundle read another page's word
+    /// just before; refused, the write takes that read back too ([`crate::front::BusRules::PORT_BESIDE_READ`]).
     fn write(&mut self, port: u16, value: u16, at: u32) -> Access;
     /// The master ticks the accesses since the last call kept the core waiting (`C55xBus::take_wait`); 0 by default.
     fn take_wait(&mut self) -> u64 {

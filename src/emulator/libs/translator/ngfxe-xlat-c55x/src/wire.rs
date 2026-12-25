@@ -368,8 +368,9 @@ fn put_opts(o: &mut Out<'_>, f: &front::FrontOptions) {
     o.u8(u8::from(f.slow_pages) | (f.pages - 1) << 1 | u8::from(f.link_rechecks) << 2 | rules);
     #[cfg(feature = "copr")]
     o.u8(u8::from(f.slow_pages) | (f.pages - 1) << 1 | u8::from(f.link_rechecks) << 2 | u8::from(f.copr) << 3 | rules);
-    // the flags' byte is full: the plain fetches are the I/O byte's bit 7
+    // the flags' byte is full: the plain fetches are the I/O byte's bit 7, the ports written beside a far read its bit 6
     o.u8(u8::from(f.bus.has(front::BusRules::PLAIN_FETCH)) << 7
+        | u8::from(f.bus.has(front::BusRules::PORT_BESIDE_READ)) << 6
         | match f.io {
             IoMode::Never => 0,
             IoMode::FirstBundle => 1,
@@ -395,7 +396,7 @@ fn get_opts(i: &mut In<'_>) -> Got<front::FrontOptions> {
         cycles: i.bytes()?.try_into().map_err(|_| BAD)?,
     };
     let flags = i.u8()?;
-    let bus = front::BusRules::from_bits(flags >> 4 & 0xF).ok_or(BAD)?;
+    let mut bus = front::BusRules::from_bits(flags >> 4 & 0xF).ok_or(BAD)?;
     #[cfg(not(feature = "copr"))]
     let (slow_pages, pages, link_rechecks) = match flags & !0xF0 {
         b @ 0..=7 => (b & 1 != 0, (b >> 1 & 1) + 1, b & 4 != 0),
@@ -407,7 +408,15 @@ fn get_opts(i: &mut In<'_>) -> Got<front::FrontOptions> {
         _ => return Err(BAD),
     };
     let mode = i.u8()?;
-    let io = match mode & 0x7f {
+    for (bit, rule) in [
+        (0x80, front::BusRules::PLAIN_FETCH),
+        (0x40, front::BusRules::PORT_BESIDE_READ),
+    ] {
+        if mode & bit != 0 {
+            bus = bus.with(rule);
+        }
+    }
+    let io = match mode & 0x3F {
         0 => IoMode::Never,
         1 => IoMode::FirstBundle,
         2 => IoMode::Any,
@@ -438,11 +447,7 @@ fn get_opts(i: &mut In<'_>) -> Got<front::FrontOptions> {
         link_rechecks,
         #[cfg(feature = "copr")]
         copr,
-        bus: if mode & 0x80 == 0 {
-            bus
-        } else {
-            bus.with(front::BusRules::PLAIN_FETCH)
-        },
+        bus,
     })
 }
 
@@ -739,10 +744,11 @@ mod tests {
                 io: IoMode::FirstBundle,
                 icache: true,
                 poll_port: Some(0x821F),
-                // every rule, the C-DSP's runs apart too: the round trip carries flag bit 7
+                // every rule, whichever DSP takes it: the round trip carries each one's bit
                 bus: front::BusRules::ALL
                     .with(front::BusRules::PRIVATE_RUNS)
-                    .with(front::BusRules::PLAIN_FETCH),
+                    .with(front::BusRules::PLAIN_FETCH)
+                    .with(front::BusRules::PORT_BESIDE_READ),
                 ..front::FrontOptions::default()
             },
             snap: busy_regs(),
@@ -776,6 +782,20 @@ mod tests {
                 Copied::get::<crate::frame::Ram64K>(&out[..n]).is_err(),
                 "{n} bytes read as copies"
             );
+        }
+    }
+
+    /// Every set of the bus rules crosses as it is, so a block made in another worker keeps them.
+    #[test]
+    fn every_bus_rule_crosses() {
+        for bus in (0..=u8::MAX).filter_map(front::BusRules::from_bits) {
+            let opts = front::FrontOptions {
+                bus,
+                ..front::FrontOptions::default()
+            };
+            let mut bytes = Vec::new();
+            put_opts(&mut Out(&mut bytes), &opts);
+            assert_eq!(get_opts(&mut In(&bytes)).map(|o| o.bus), Ok(bus));
         }
     }
 
