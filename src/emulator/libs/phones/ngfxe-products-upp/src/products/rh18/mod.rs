@@ -535,6 +535,7 @@ pub static PRODUCT: Product = Product {
         browser: Fact::c(false, NO_HTML),
         html: Fact::c(false, NO_HTML),
         files: Fact::c(false, NO_FILES),
+        card_menu: Fact::Unknown("no slot for a memory card"),
     },
     legality: &[],
 };

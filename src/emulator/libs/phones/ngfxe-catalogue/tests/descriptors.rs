@@ -217,12 +217,14 @@ impl Walker {
             browser,
             html,
             files,
+            card_menu,
         } = abilities;
         self.fact(&format!("{designator}.abilities.multimedia"), multimedia);
         self.fact(&format!("{designator}.abilities.java"), java);
         self.fact(&format!("{designator}.abilities.browser"), browser);
         self.fact(&format!("{designator}.abilities.html"), html);
         self.fact(&format!("{designator}.abilities.files"), files);
+        self.fact(&format!("{designator}.abilities.card_menu"), card_menu);
         for l in *legality {
             self.legality(designator, l);
         }

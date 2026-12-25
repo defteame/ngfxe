@@ -1068,6 +1068,7 @@ pub static PRODUCT: Product = Product {
         browser: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         html: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         files: Fact::c(true, folder!("memory.user_drive: NAND (file system) + the MMC [C:fw]")),
+        card_menu: Fact::Unknown("the way to the card's files in its Gallery is not measured"),
     },
     legality: &[],
 };

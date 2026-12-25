@@ -31,6 +31,7 @@ pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abi
             "ngfxe:tests/tests/phone_files.rs (on the model's builds: the files read from the flash are those the phone \
              gives over its cable, byte for byte) [C:run]",
         ),
+        card_menu: Fact::Unknown("no slot for a memory card"),
     }
 }
 

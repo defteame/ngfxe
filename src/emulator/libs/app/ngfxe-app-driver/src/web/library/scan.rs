@@ -540,14 +540,14 @@ pub(in crate::web) async fn row(w: &Shared, store: &Store, key: &str) -> Option<
         if !matches!(kept_die(store, &d.die()).await, KeptDie::Die(_)) {
             return None;
         }
-        let mut img = identify(w, store, &d.die()).await;
+        let mut img = Box::pin(identify(w, store, &d.die())).await;
         img.name = slug.to_owned();
         return Some((img, d));
     }
     if !store.exists(key).await {
         return None;
     }
-    let img = identify(w, store, key).await;
+    let img = Box::pin(identify(w, store, key)).await;
     let d = PhoneDir::of(&img.slug());
     Some((img, d))
 }

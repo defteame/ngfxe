@@ -483,6 +483,10 @@ pub struct Abilities {
     /// Files: it has a file system, which a computer lists and reads. One without keeps its contacts, texts and notes
     /// as records of its permanent memory.
     pub files: Fact<bool>,
+    /// The way its menus reach the files of its memory card, in the menus' words with ` › ` between them, and the key
+    /// that turns to the card where one does (`Menu › Tools › File mngr., then right`): where a person opens a file an
+    /// app put on the card, an app to install among them.
+    pub card_menu: Fact<&'static str>,
 }
 
 impl Abilities {
@@ -494,6 +498,7 @@ impl Abilities {
             browser: Fact::Unknown(why),
             html: Fact::Unknown(why),
             files: Fact::Unknown(why),
+            card_menu: Fact::Unknown(why),
         }
     }
 }

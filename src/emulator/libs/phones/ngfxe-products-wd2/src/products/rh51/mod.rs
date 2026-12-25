@@ -907,6 +907,10 @@ pub static PRODUCT: Product = Product {
                 "('8 MByte internal user memory')"
             ),
         ),
+        card_menu: Fact::c(
+            "Menu › Tools › File mngr., then right",
+            builds!("(V 4.0421.4's menus walked with a card of files in its slot) [C:run]"),
+        ),
     },
     legality: &[],
 };

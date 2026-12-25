@@ -333,6 +333,9 @@ pub struct ImageMachine {
     pub files: bool,
     /// It has a slot for a memory card.
     pub card_slot: bool,
+    /// The way its menus reach the files of its memory card: its product's fact (`Abilities::card_menu`); `None` where
+    /// it is not known, or the image names no product.
+    pub card_menu: Option<&'static str>,
 }
 
 /// The ways a build's content caps take content by, the cable first, each with the person's steps on the phone first
@@ -430,6 +433,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         send_ways: r.build.and_then(|b| b.content).map(send_ways).unwrap_or_default(),
         files: r.build.and_then(|b| b.content).is_some(),
         card_slot: false,
+        card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
     })
 }
 
@@ -520,6 +524,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.send_ways.clone_from(&res.send_ways);
     machine.face.files = res.files;
     machine.face.card_slot = res.card_slot;
+    machine.face.card_menu = res.card_menu.map(str::to_owned);
     out.machine = Some(machine);
     out.ok = true;
 }
