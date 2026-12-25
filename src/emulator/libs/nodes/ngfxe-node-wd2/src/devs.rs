@@ -138,7 +138,7 @@ pub struct Devs {
     pub timers: SysTimers,
     /// The 2G body's CTSI: its interrupt banks, MCU timer and sleep clock counter (boxed: the model is large).
     pub ctsi: Box<Ctsi>,
-    /// A chip reset the software asked through CTSIARR and the run has not yet stopped for.
+    /// A chip reset the software asked through CTSIARR and the step's tail has not yet made.
     pub chip_reset: ChipReset,
     /// The accessory interface: the FBUS UART and the IrDA path (boxed: the model is large).
     pub accif: Box<Accif>,
@@ -358,10 +358,10 @@ impl PupPorts for Genio<'_> {
 }
 
 /// The CTSI's reset path as the node takes it: a store of a reset command to CTSIARR (4 or 8, as the UPP's decode takes
-/// them, `ngfxe_ip_upp::reset_latch`) is kept, and the fabric stops the run at that store, and at any instruction after
-/// it, since the node models no reset of the chip (known-limitations row `ngfxe-node-wd2::chip-reset`). Its fields are
-/// its section's, so a restored machine stops as the one that saved it. The CTSI's accesses take it with the keypad and
-/// the SIM UART beside it (`CtsiPeers`); the DSP's registered event has no model on the node.
+/// them, `ngfxe_ip_upp::reset_latch`) is kept, no instruction of either core's runs after it, and the step's tail resets
+/// the chip (`crate::fabric`'s `reset`). Its fields are its section's: a machine saved before the reset was taken takes
+/// it once restored. The CTSI's accesses take it with the keypad and the SIM UART beside it (`CtsiPeers`); the DSP's
+/// registered event has no model on the node.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default, Visit)]
 #[schema(prefix = "r->")]
 pub struct ChipReset {
@@ -374,6 +374,13 @@ pub struct ChipReset {
     /// The value stored.
     #[state]
     pub value: u32,
+}
+
+impl ChipReset {
+    /// The reset asked, if one is, forgotten here.
+    pub(crate) fn take(&mut self) -> Option<ChipReset> {
+        self.asked.then(|| core::mem::take(self))
+    }
 }
 
 /// STI's section on this node (`wd2.sti`): the UPP's window saves inside the UPP's reset path (`upp.resetpath`), so

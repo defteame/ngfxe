@@ -48,7 +48,7 @@ impl Wd2Node {
         if limit == 0
             || !self.dsp_out()
             || self.cpu.waiting()
-            || f.stop.is_some()
+            || f.halted()
             || f.cx.fx.pending_abort().is_some()
             || f.cx.fx.has_diags()
             || f.cx.fx.tracing()
@@ -106,7 +106,7 @@ impl Wd2Node {
                 && !released
                 && mcu == RunExit::Limit
                 && !self.cpu.waiting()
-                && f.stop.is_none()
+                && !f.halted()
                 && f.view.counters().n_writes == writes
                 && unchanged(f.cx.now, f.quiet_until, &f.cx.fx, self.cpu.irq_lines())
                 && f.lines() == IrqInputs::NONE
@@ -126,7 +126,7 @@ impl Wd2Node {
                 self.fab.note_code();
             }
             let f = &self.fab;
-            if f.stop.is_some()
+            if f.halted()
                 || f.cx.fx.pending_abort().is_some()
                 || f.d.uem.power_state() != PowerMode::On
                 || f.d.uem.n_wd_starvations != starvations

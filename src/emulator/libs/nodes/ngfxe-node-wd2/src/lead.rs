@@ -703,8 +703,7 @@ impl Fab {
             Some(Why::Line)
         } else if self.lead.polled != 0 && !self.lead_empty(self.lead.polled) {
             Some(Why::Source)
-        } else if self.stop.is_some()
-            || self.reset_stop
+        } else if self.halted()
             || self.lead.halt.is_some()
             || fx.pending_abort().is_some()
             || fx.has_diags()

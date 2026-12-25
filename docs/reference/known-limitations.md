@@ -79,6 +79,8 @@ A developer build of the command line (`--features wd2`) runs:
 - a memory card's file beside its image (`final.mmc`), which the phone reads: its memory details show what the card
   holds;
 - a charger and a headset plugged in while it runs, and its SIM card taken out;
+- its power key, a charger and the clock's alarm, which start it again once it has switched itself off, and the restarts
+  its software asks for, such as after a factory reset;
 - the built-in network: the phone registers, shows the network's name and full bars, calls in and out hold with the
   far end heard, and text messages and pages from the web go through.
 
@@ -87,8 +89,9 @@ What is missing:
 - The camera's settings (exposure, white balance and the others) change nothing in the picture.
 - A voice recording can come out shorter than the time recorded.
 - It has no Bluetooth or USB.
-- Once it has switched itself off, it stays off.
 - A charger and a headset give it another phone's readings.
+- Its software sets its clock once more about a minute after the first start's questions, and stores that some four
+  seconds later. Switched off or restarted in between, it asks for the time and the date again.
 
 Its flash image:
 
@@ -411,9 +414,8 @@ How to read it:
 | `ngfxe-node-wd2::dma-completion` | L1 | L2 | The 7610's DMA channel's completion is a level from the end of its transfer, at once, to the channel's next `COMMAND` store, a rule chosen to fit the kernel's handler, which acknowledges nothing in the interrupt controller. | A driver that waits on a transfer's time, or ends a completion another way. | yes |
 | `ngfxe-node-wd2::camera` | L1 | L2 | The 7610's M-X and 6600's TCM8100MD give each picture to the DMA channel at its end. The gap is one tenth of a frame [S]. The modules' clocks and supplies are not modelled. | A driver that times a picture or its words. | yes |
 | `ngfxe-node-wd2::card` | L1 | L2 | The card stays in the slot from the start. Timings are chosen and the stop command's status bit is inferred. On the 6600's LP3928 either enable powers the card [R]. With the latch clock grounded the model leaves transfers unanswered unless EN1 is high and EN2 low [D, S]. It does not simulate latched data, floating enables or regulator settling. The 7610 keeps its single GPIO supply. | A driver that times the card or uses the shifter's latch. | yes |
-| `ngfxe-node-wd2::kernel-stop` | L0 | L2 | The 7610's run stops with a message where the node lacks what the firmware asks: a CBUS transfer to a device the board fits no part at, a call into the on-chip ROM not declared, a chip reset the software asks; without LLE mode its DSP is held and the cellular software resets the chip some 5 s after the kernel's first thread switch (reason `0x18`). | Any run of the 7610 past the kernel's first thread switch without LLE mode. | yes |
-| `ngfxe-node-wd2::chip-reset` | L0 | L1 | The 7610's chip reset is not modelled: a store of 4 or 8 to `CTSIARR`, the end of the kernel's fault path and of the cellular software's reset, stops the run with a message naming the store and the reason the software left in on-chip RAM (`0x0C00428E`) by DCT-4's reset codes. | Any reset the software asks: a kernel fault, the cellular software's restart. | yes |
-| `ngfxe-node-wd2::power-up` | L0 | L1 | Once the 7610's power chip has switched it off, the phone stays off: no power-up sequence is modelled, so neither the power key nor a charger switches it on again, and a run ends at the power-off. | Switching the phone on again in one session. | yes |
+| `ngfxe-node-wd2::kernel-stop` | L0 | L2 | The 7610's run stops with a message where the node lacks what the firmware asks: a CBUS transfer to a device the board fits no part at, a call into the on-chip ROM not declared. Without LLE mode its DSP is held and the cellular software resets the chip again and again, some 5 s after the kernel's first thread switch (reason `0x18`). | Any run of the 7610 past the kernel's first thread switch without LLE mode. | yes |
+| `ngfxe-node-wd2::chip-reset` | L1 | L2 | A chip reset the software asks (4 or 8 to `CTSIARR`) is made at the end of its step and takes no time. The SDRAM and the RAMs on the chip keep their contents, which is read from the boot code alone [D]. The parts beside the chip (the panel, the RF die, the camera module) run on. The chip's own watchdog, which could ask a reset too, is not modelled. | A driver that expects a part beside the chip to be reset with it, or software that hangs with the chip's watchdog on. | yes |
 | `ngfxe-node-wd2::accif` | L1 | L2 | The 7610's accessory interface is the UPP's block at the same offsets of its 2G body: its FBUS UART, the FBUS cable's port on the board's test pads, and its IrDA path, its five lines the CTSI sources the UPP wires (`0x15`, `0x16`, `0x17`, `0x0F`, `0x14`) by the UPP's numbering, the Bluetooth chip's port among its stores, its `LSSR` reading nothing waiting to be sent (row `ngfxe-node-wd2::bluetooth`). | A driver timing the FBUS's bytes; anything on the Bluetooth chip's port. | yes |
 | `ngfxe-node-wd2::ctsi` | L1 | L2 | The 7610's CTSI is the UPP's block at the same offsets of its 2G body: 68 interrupt sources where the 7610's software lists 67 (the UPP's group 2 bit 6 beside them); the registers its code reaches past the UPP's table (`+0x46`, `+0x4A`, `+0x4C`, `+0x66`, `+0x68`, `+0x10A`, `+0x10C`, `+0x11A`) read 0 and drop writes, counted as unknown; its two outputs reach both interrupt controllers as levels at the sources the kernel names for them (25 and 26). | A driver reading one of those registers or using that source; a cascade that latches. | yes |
 | `ngfxe-node-wd2::dsp-held` | L0 | L2 | Without LLE mode (the web's machine module), the 7610's DSP is held: its core is not built. | Anything the cellular software asks of the DSP in such a build. | yes |

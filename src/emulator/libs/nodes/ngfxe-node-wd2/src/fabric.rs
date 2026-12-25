@@ -29,6 +29,7 @@ use crate::sim::SimSide;
 use crate::wiring;
 
 mod quiet;
+mod reset;
 
 /// The fabric's known limitation in DMA completion.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -93,6 +94,8 @@ pub struct Memory {
     pub stores: Stores,
     /// The NOR dies' stores and sizes, in base order: the node's medium end to end.
     pub banks: Vec<(StoreId, u32)>,
+    /// The SDRAM's store and the on-chip RAM's.
+    pub rams: [StoreId; 2],
 }
 
 impl Memory {
@@ -132,8 +135,9 @@ pub struct Fab {
     pub abort_source: &'static str,
     /// What stops the run at the step's tail.
     pub stop: Option<String>,
-    /// The stop is the chip reset's, its store not yet placed by the core's state ([`Fab::place_reset`]): not state.
-    pub reset_stop: bool,
+    /// The phone has power: false from the power chip's switch-off to the end of its power-up sequence, read again from
+    /// the power chip at a restore.
+    pub on: bool,
     /// The ISA tap, armed at the two entries the image's tables name (`ngfxe-emu-instruments`'s `isa`): its counts
     /// and frames the run's, not state.
     pub isa: Option<IsaTap>,
@@ -186,18 +190,10 @@ impl FlashSpace for Space<'_, '_> {
 
 impl Fab {
     /// The fabric of these parts, `rom_code` the on-chip ROM's declared entries' code, `dsp_ram` the DSP's large RAM.
-    pub(crate) fn new(
-        view: View<Le>,
-        stores: Stores,
-        cx: Ctx,
-        d: Box<Devs>,
-        banks: Vec<(StoreId, u32)>,
-        rom_code: StoreId,
-        dsp_ram: StoreId,
-    ) -> Fab {
+    pub(crate) fn new(view: View<Le>, mem: Memory, cx: Ctx, d: Box<Devs>, rom_code: StoreId, dsp_ram: StoreId) -> Fab {
         Fab {
             view,
-            mem: Memory { stores, banks },
+            mem,
             cx,
             d,
             obs: Observer::new(),
@@ -210,7 +206,7 @@ impl Fab {
             code: crate::code::CodePages::default(),
             abort_source: "",
             stop: None,
-            reset_stop: false,
+            on: true,
             isa: None,
             isa_print: false,
             fetch: FetchCache::NONE,
@@ -355,7 +351,7 @@ impl Fab {
             }
         };
         let abort = self.after_cpu_access();
-        if poll && self.stop.is_none() && !self.mem.stores.has_hits() {
+        if poll && !self.halted() && !self.mem.stores.has_hits() {
             quiet::finish(&mut self.cx.fx, v, abort);
         }
         if poll && !abort && v == 0 && !self.cx.fx.touched() {
@@ -464,14 +460,9 @@ impl Fab {
         self.drain();
     }
 
-    /// After a CPU access: a chip reset it asked stops the run; what it queued applied, and whether the CPU takes a bus
-    /// abort.
+    /// After a CPU access: what it queued applied, and whether the CPU takes a bus abort.
     #[inline]
     fn after_cpu_access(&mut self) -> bool {
-        if self.d.chip_reset.asked && self.stop.is_none() {
-            self.stop = Some(self.reset_words(None));
-            self.reset_stop = true;
-        }
         if self.cx.fx.pending_abort().is_some_and(|a| a.bus) {
             if let Some(a) = self.cx.fx.take_abort() {
                 self.abort_source = a.region;
@@ -479,42 +470,6 @@ impl Fab {
             return true;
         }
         false
-    }
-
-    /// The stop when the software asks a reset of the chip, in words: the reason it left in on-chip RAM
-    /// ([`RESET_REASON`]), named by DCT-4's reset codes (`ngfxe-emu-instruments`'s `panic::ftd_reason_str`; their
-    /// meanings on WD2 \[D\]: the same cellular software's codes), and CTSIARR's store. `thumb`, the core's state at
-    /// the store, places it: the access's pc is the PC the store reads, its address plus 4 in Thumb and 8 in ARM; without
-    /// it the words name that pc. No reset of the chip is modelled on the node, so the run stops at the store, where the
-    /// software's own reset ends what it was doing (a kernel fault ends this way: known-limitations row
-    /// `ngfxe-node-wd2::chip-reset`).
-    #[must_use]
-    pub fn reset_words(&self, thumb: Option<bool>) -> String {
-        let r = self.d.chip_reset;
-        let reason = match self.peek(RESET_REASON, 1).and_then(|b| b.first().copied()) {
-            Some(code) => match ngfxe_emu_instruments::panic::ftd_reason_str(u32::from(code)) {
-                Some(name) => alloc::format!("reason 0x{code:02X}, {name}"),
-                None => alloc::format!("reason 0x{code:02X}, not one of DCT-4's reset codes"),
-            },
-            None => String::from("its reason unread"),
-        };
-        let store = match thumb {
-            Some(t) => alloc::format!("the store at 0x{:08X}", r.pc.wrapping_sub(if t { 4 } else { 8 })),
-            None => alloc::format!("the store whose pc reads 0x{:08X}", r.pc),
-        };
-        alloc::format!(
-            "the software reset the chip: {reason}, read from on-chip RAM 0x{RESET_REASON:08X}; CTSIARR written \
-             0x{:04X} by {store}: no reset of the chip is modelled on the node, so the run stops there",
-            r.value
-        )
-    }
-
-    /// The chip reset's stop with its store placed by the core's state after it (`thumb`; a store leaves the state as
-    /// it was): what the node does when its run returns there, and a trial driving the core itself.
-    pub fn place_reset(&mut self, thumb: bool) {
-        if core::mem::replace(&mut self.reset_stop, false) {
-            self.stop = Some(self.reset_words(Some(thumb)));
-        }
     }
 
     /// Lends `f` the MCU's address space as the runner's instruments reach it (the flash check at reset), then applies

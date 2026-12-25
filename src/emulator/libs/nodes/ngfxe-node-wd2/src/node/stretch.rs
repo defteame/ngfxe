@@ -240,8 +240,7 @@ impl Wd2Node {
             || !(f.levers.quiet_source && f.levers.dsp_sample)
             || now != f.cx.steps
             || f.running
-            || f.stop.is_some()
-            || f.reset_stop
+            || f.halted()
             || self.cpu.waiting()
             || self.cpu.has_breakpoints() == self.stops.is_empty()
             || !self.dsp_out()

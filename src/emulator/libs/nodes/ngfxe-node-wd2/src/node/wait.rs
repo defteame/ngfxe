@@ -98,7 +98,7 @@ impl Log {
         self.passes
     }
 
-    pub(super) fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.armed = false;
         self.failed = false;
         self.last = None;

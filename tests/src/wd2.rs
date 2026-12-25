@@ -570,8 +570,8 @@ pub const EXCEPTIONS_TO_SWITCH: (u64, u64, u64) = (1079, 49, 7);
 /// The calls of the on-chip ROM's declared entries from the kernel's entry to its first switch, in the order the node
 /// declares them (`ngfxe_node_wd2::rom::ENTRIES`: the preparation, the deciphering, the status) \[C:run: `wd2_boot`\].
 pub const ROM_CALLS_TO_SWITCH: [u64; 3] = [1, 1, 1];
-/// The instructions the node ran from reset to its stop past the switch without its DSP, the chip reset the cellular
-/// software asked (its reset routine, reason `0x18`, DSP_STARTUP_FAILED) \[C:run: `wd2_boot` at behaviour 7\]: with
+/// The instructions the node ran from reset to where, past the switch without its DSP, the cellular software asked a
+/// reset of the chip (its reset routine, reason `0x18`, DSP_STARTUP_FAILED) \[C:run: `wd2_boot` at behaviour 7\]: with
 /// its DSP the trial runs past the switch to there, and finds the cellular software past its wait, no stop on the way.
 pub const NODE_STEPS_TO_STOP: u64 = 1_015_201_214;
 /// The EKIF task's line for the MTC server's state announcement, which carries NOS_READY \[C:fw: its dispatcher's case

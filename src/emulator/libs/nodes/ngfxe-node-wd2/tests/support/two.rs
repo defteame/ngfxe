@@ -549,6 +549,14 @@ fn run_looking(n: &mut Wd2Node, until: u64, look: &mut dyn FnMut(&mut Wd2Node, b
             }
             n.device_phase(b);
         }
+        // the step's tail: a reset of the chip the software asked, which a batch ends for
+        if n.sw_reset().is_some() {
+            assert!(
+                p.steps == 0 || p.tail,
+                "a batch that ends at a reset asks the step's tail"
+            );
+            n.end_quiet(true);
+        }
         assert_eq!((p.halt, n.take_stop()), (None, None));
         look(n, stopped);
     }

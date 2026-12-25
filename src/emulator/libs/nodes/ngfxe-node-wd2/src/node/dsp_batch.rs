@@ -57,7 +57,7 @@ impl Wd2Node {
     fn dsp_batch_ok(&self) -> bool {
         let f = &*self.fab;
         f.levers.dsp_batch
-            && f.stop.is_none()
+            && !f.halted()
             && f.cx.fx.pending_abort().is_none()
             && !f.cx.fx.has_diags()
             && !f.cx.fx.tracing()
@@ -107,7 +107,7 @@ impl Wd2Node {
             }
             self.fab.note_code();
             let f = &*self.fab;
-            if f.stop.is_some()
+            if f.halted()
                 || f.cx.fx.pending_abort().is_some()
                 || f.d.uem.power_state() != PowerMode::On
                 || f.d.uem.n_wd_starvations != starvations

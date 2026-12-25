@@ -76,6 +76,27 @@ Once the first start's questions are answered the phone broadcasts one frame on 
 frame is out [C:fw]. The bus is [the UPP's](upp.md#mbus-and-the-fbus-cable), with nothing on it: the frame goes out, no
 answer comes, and none is sent again [C:run: the 7610, ten minutes at the idle screen].
 
+### Off, on again, and a restart
+
+The phone switches itself off through its power chip, by 0 to the chip's watchdog. The chip then holds the reset line
+PURX and drops every supply but its clock's: the memory is lost, the clock runs on. The power key, a charger or the
+clock's alarm starts it again. 240.5 ms later PURX is released and the boot looks for the reason, in this order
+[C:fw: both phones' boot, `0x36C0`-`0x3A6C`]:
+
+- bits 1 to 3 of `CTSIARR`: the chip was reset, so the start goes on;
+- about a second after PURX, the power key still held;
+- the power chip's events of the clock's alarm and of a charger, read through the mask the boot opens for them.
+
+With none of them it switches the phone off again, so a tap of the power key starts nothing.
+
+The software restarts the phone by 4 or 8 to `CTSIARR`, which resets the chip alone. The power chip, the memory and what
+is on the board beside the chip run on. The cellular software leaves its reason in on-chip RAM at `0x0C00428E`, one of
+DCT-4's codes. A phone switched off with a charger in does so with `0x0C` and comes up charging, as one does where a
+charger goes in while it is off. The power key then starts it whole [C:run: both phones].
+
+The node goes through the machine's own calls for all of this, as the other families' do, so the apps need nothing of
+their own. `ngfxe-node-wd2`'s `fabric/reset.rs` lists what each keeps.
+
 ### Nokia's two digests
 
 The boot code checks two MD5 digests before it starts the kernel: the core's ROM and the variant's extension ROM. A

@@ -30,9 +30,12 @@ speed switch `dsp-xlat`). Without `dsp-lle` the DSP is held.
 
 The boot runs on at virtual addresses once it turns the MMU on, through its power-on check and its ROM digests to its
 hand-off. The kernel's start runs on into its variant and its extensions, and in LLE mode Symbian OS goes on to start
-S60. The run ends at the phone's own power-off. It stops in words where the node lacks what the firmware asks: at a
-CBUS transfer to a device the board fits no part at, at a call into the on-chip ROM no stand-in answers, or at a reset
-of the chip.
+S60. It stops in words where the node lacks what the firmware asks: at a CBUS transfer to a device the board fits no
+part at, or at a call into the on-chip ROM no stand-in answers.
+
+The phone switches itself off through its power chip and on again by the power key, a charger or the clock's alarm, and
+its software resets the chip by a store to `CTSIARR` (`fabric/reset`, which lists what each keeps). Both go through the
+machine's own interface (`power_mode`, `power_wake`, `off_tick`, `power_off`, `sw_reset`), as on the other families.
 
 The panel's glass is the node's display. The power chip drives the display lights while DLIGHT is low and the
 keypad lights while CALLED1 is high (`outputs`). Both keypads use six UIF rows and a sixth column on a PDA

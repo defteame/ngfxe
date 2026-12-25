@@ -209,8 +209,9 @@ impl DspAgent {
         self.0.as_deref_mut()
     }
 
-    /// Samples the DSP's inputs at `fab`'s time: held by the MCU's last `R2`, powered, its clock never stopped, its lines
-    /// ([`lines`]); and applies its clock: DSPPLL's rate at its rated lock, else its reference (the timing's bypass).
+    /// Samples the DSP's inputs at `fab`'s time: held by the MCU's last `R2`, powered while the phone is on, its clock
+    /// never stopped, its lines ([`lines`]); and applies its clock: DSPPLL's rate at its rated lock, else its reference
+    /// (the timing's bypass).
     pub fn sample(&mut self, fab: &Fab) {
         let Some(a) = self.0.as_deref_mut() else { return };
         let pll = &fab.d.dsppll;
@@ -242,7 +243,7 @@ impl DspAgent {
             hold: fab.d.dsp_hold.held() || rings_hold,
             resets: a.agent.resets_seen(),
             clock_stopped: false,
-            powered: true,
+            powered: fab.on,
             lines: lines(fab),
             bus_held: rings_stall,
         };
@@ -374,6 +375,26 @@ impl DspAgent {
         }
         fab.drain();
         exit
+    }
+
+    /// The chip's reset: the core's hardware reset, held until the MCU releases it, and none of its decoded code kept
+    /// (`crate::fabric`'s `reset` has the blocks beside it).
+    pub(crate) fn reset(&mut self, fab: &mut Fab) {
+        let Some(a) = self.0.as_deref_mut() else { return };
+        let i = Inputs {
+            hold: true,
+            resets: a.agent.resets_seen().wrapping_add(1),
+            clock_stopped: false,
+            powered: fab.on,
+            lines: IrqInputs::NONE,
+            bus_held: false,
+        };
+        a.agent.sample(&i, Time(ticks(fab.cx.now)));
+        a.agent.core_mut().flush_code();
+        if let Some(d) = fab.dsp.as_deref_mut() {
+            d.dsp_code.flush();
+            d.wait = 0;
+        }
     }
 
     /// After a restore: the core's lines back, its clock computed again at the next sampling.

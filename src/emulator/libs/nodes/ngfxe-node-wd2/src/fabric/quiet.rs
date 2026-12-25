@@ -55,7 +55,7 @@ impl Fab {
     pub(crate) fn quiet_poll(&self, pa: u32, w: Width) -> bool {
         source(pa, w)
             && before(&self.cx.fx, self.cx.now, self.quiet_until)
-            && self.stop.is_none()
+            && !self.halted()
             && !self.mem.stores.has_hits()
             && self.serves(pa, w)
     }

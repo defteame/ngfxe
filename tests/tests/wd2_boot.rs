@@ -88,6 +88,7 @@ use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_testkit::{Corpus, Root};
 use ngfxe_tests::factory_host::MemHost;
 use ngfxe_tests::fail;
+use ngfxe_tests::session::steady;
 use ngfxe_tests::tiku::Reference;
 use ngfxe_tests::wd2::{
     ACCESSORY_PORT, ACI_READING, API_RESET_END, FBUS_NOT_FOUND, FBUS_OFF, FBUS_OFF_AT, FBUS_OFF_STATE, FBUS_READ_AT,
@@ -710,7 +711,7 @@ struct Seen {
 }
 
 /// Where a run ends: before the kernel's first instruction; after the instruction whose store makes the kernel's first
-/// thread switch; or after the instruction in which the node set its stop.
+/// thread switch; or after the instruction that halts the node: a stop of its own, or a reset of the chip asked.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 enum End {
     Kernel,
@@ -748,8 +749,8 @@ fn mmu_on<'a>(cpu: &Arm<Ti915tLe, OnFabric<'a>>, bus: &OnFabric<'a>, n: u64, pc:
 }
 
 /// Runs from instruction `n` (0: reset) to `end`, `lock` keeping step: from reset past the MMU's start to the kernel's
-/// entry, stopping before its instruction; or on from there through the kernel's start until the node sets its stop,
-/// stopping after that instruction. The instructions after the MMU's start are fetched at their virtual addresses: the
+/// entry, stopping before its instruction; or on from there through the kernel's start until the node halts, stopping
+/// after that instruction. The instructions after the MMU's start are fetched at their virtual addresses: the
 /// trial's checks read them where the tables place them. The core's interrupt is delivered after each instruction from
 /// the node's lines, as the node's run delivers it; where it is taken the reference is checked first, then takes it
 /// too. In the kernel's start each change of its current-thread word is kept.
@@ -780,14 +781,15 @@ fn run<'a>(
             }
             return Ok(n);
         }
-        if end != End::Kernel && bus.fab.stop.is_some() {
+        if end != End::Kernel && bus.fab.halted() {
             return Err(fail(format!(
-                "the node stopped after instruction {n}, before {}: {:?}",
+                "the node stopped after instruction {n}, before {}: {:?}, {:?}",
                 match end {
                     End::At(at) => format!("instruction {at}"),
                     _ => String::from("the kernel's first thread switch"),
                 },
-                bus.fab.stop
+                bus.fab.stop,
+                bus.fab.devs().chip_reset
             )));
         }
         if n >= STEPS_MAX {
@@ -1297,7 +1299,7 @@ fn boot(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     kernel_start(c, &cpu, &bus, &seen, &at_entry, (steps, switch))?;
     self_tests(c, &cpu, &bus, &die)?;
     dsp_side(c, &bus, &die)?;
-    // past the switch the node alone, to its stop
+    // past the switch the node alone
     drop(lock);
     past_switch(c, &mut cpu, &mut bus, &mut seen, switch)?;
     drop(cpu);
@@ -1305,9 +1307,9 @@ fn boot(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     trace_section(c, &mut n)
 }
 
-/// Past the kernel's first thread switch, the node alone to its stop: the stop's words (the chip reset's store placed by
-/// the core's state, as the node's run places it), what was touched on the way, the trace window's messages, the ISA
-/// tap's frames, and the rows no model answers.
+/// Past the kernel's first thread switch, the node alone to [`NODE_STEPS_TO_STOP`]: no reset of the chip asked, nothing
+/// it lacks met, what was touched on the way, the trace window's messages, the ISA tap's frames, and the rows no model
+/// answers.
 #[inline(never)]
 fn past_switch<'a>(
     c: &mut Checks,
@@ -1478,7 +1480,7 @@ fn nos_past_wait<'a>(c: &mut Checks, cpu: &Arm<Ti915tLe, OnFabric<'a>>, bus: &On
              {present:x?}, the MTC's supervision byte (0x{DEVSYNC_PENDING:08X}) {pending:x?}, the variant's state \
              (0x{VARIANT_STATE:08X}) {state:x?}, no chip reset"
         ),
-        present.is_some_and(|b| b != 0) && pending == Some(0) && state == Some(3) && bus.fab.stop.is_none(),
+        present.is_some_and(|b| b != 0) && pending == Some(0) && state == Some(3) && !bus.fab.halted(),
     )?;
     let t = bus
         .fab
@@ -2480,8 +2482,8 @@ fn dsp_boot(c: &mut Checks, bus: &OnFabric<'_>, die: &[u8]) -> Result<(), Failed
     Ok(())
 }
 
-/// Past the kernel's first thread switch (`switch`), the node alone to its stop (`stop`): the stop's words, the chip
-/// reset the cellular software asks; no other switch on the way; and what was touched.
+/// Past the kernel's first thread switch (`switch`), the node alone to `stop`: neither a stop of its own nor a reset of
+/// the chip asked; no other switch on the way; and what was touched.
 #[inline(never)]
 fn after_switch<'a>(
     c: &mut Checks,
@@ -2493,12 +2495,13 @@ fn after_switch<'a>(
 ) -> Result<(), Failed> {
     c.ok(
         &format!(
-            "no stop {} instructions past the switch, at instruction {stop}, where the node stopped without its DSP at \
-             the chip reset the cellular software asked (reason 0x18, DSP_STARTUP_FAILED): {:?}",
+            "no stop {} instructions past the switch, at instruction {stop}, where the cellular software without its DSP \
+             asked a reset of the chip (reason 0x18, DSP_STARTUP_FAILED): {:?}, {:?}",
             stop - switch,
-            bus.fab.stop
+            bus.fab.stop,
+            bus.fab.devs().chip_reset
         ),
-        stop == NODE_STEPS_TO_STOP && bus.fab.stop.is_none(),
+        stop == NODE_STEPS_TO_STOP && !bus.fab.halted(),
     )?;
     let st = &bus.fab.devs().sti;
     c.ok(
@@ -2680,6 +2683,7 @@ fn session(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         ),
         matches!(stop, RunStop::Budget) && s.steps() == SESSION_TICKS,
     )?;
+    steady(&s)?;
     // the trace window's messages as the session's events carry them, and the header's lines
     let mut events = Vec::new();
     s.drain_events(&mut events);

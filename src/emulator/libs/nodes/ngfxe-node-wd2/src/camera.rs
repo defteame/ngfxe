@@ -192,6 +192,12 @@ impl CameraPins {
         true
     }
 
+    /// The module's supplies gone with the phone's: off, its bus let go.
+    pub(crate) fn unpowered(&mut self) {
+        self.sensor.enable(false);
+        self.bus.release();
+    }
+
     /// The bus's lines as `pup` leaves them, SDA's level driven back.
     pub(crate) fn follow(&mut self, pup: &mut Pup, fx: &mut Effects) {
         let [scl, sda] = self.pins;

@@ -56,7 +56,7 @@ impl Wd2Node {
     /// device phase that set them, and no stop is pending.
     pub(crate) fn idle_may_sleep(&self) -> bool {
         let f = &self.fab;
-        self.cpu.waiting() && self.cpu.irq_lines().0 == 0 && !f.cx.fx.touched() && f.stop.is_none()
+        self.cpu.waiting() && self.cpu.irq_lines().0 == 0 && !f.cx.fx.touched() && !f.halted()
     }
 
     /// The sleep skip's jump, after the count and time moved: the core's count to the edges by the node's time, as the

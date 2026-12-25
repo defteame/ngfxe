@@ -13,12 +13,15 @@
 //! same way), and the kernel's start runs on: its variant (`cbus.dll` reaching the power chip and the board's current
 //! gauge) and its extensions, the cellular software's among them, before its first thread switch. The run stops in
 //! words where the node lacks what the firmware asks next (`crate::fabric`; known-limitations row
-//! `ngfxe-node-wd2::kernel-stop`): a CBUS transfer to a device the board fits no part at, a call into the on-chip ROM
-//! ([`crate::rom`]), or a reset of the chip the software asks through the CTSI's `CTSIARR`, named by the reason it
-//! leaves in on-chip RAM (a kernel fault ends this way; row `ngfxe-node-wd2::chip-reset`). When the power chip switches
-//! the phone off (the cellular software's own power-off, or the boot's switch-off when the power key is let go before
-//! its power-on check ends), the phone is off as a UPP phone is, its power-off the machine's: a run ends there, its
-//! reason the power chip's. Nothing switches it on again (row `ngfxe-node-wd2::power-up`).
+//! `ngfxe-node-wd2::kernel-stop`): a CBUS transfer to a device the board fits no part at, or a call into the on-chip ROM
+//! ([`crate::rom`]).
+//!
+//! A reset of the chip the software asks through the CTSI's `CTSIARR` (a kernel fault ends this way, with its reason in
+//! on-chip RAM) ends the step for both cores, and the step's tail makes it, as the UPP's: the chip and the cores at
+//! reset, the RAM and the power chip as they are. When the power chip switches the phone off (the cellular software's own
+//! power-off, or the boot's switch-off when the power key is let go before its power-on check ends), the phone is off as
+//! a UPP phone is, its power-off the machine's; the power key, a charger or the clock's alarm starts the power chip's
+//! power-up sequence, at whose end the phone boots (`crate::fabric`'s `reset` has what each keeps).
 
 use alloc::boxed::Box;
 use alloc::format;
@@ -34,8 +37,8 @@ use ngfxe_emu_core::surface::{
     ReportAsk, ReportSection, RtcBackup, SoundStream, SurfaceParts,
 };
 use ngfxe_emu_core::{
-    AgentId, AgentInfo, DiagEvent, Jump, Node, NodeClock, Place, PowerMode, PowerNote, PowerWake, Processor, ResetNote,
-    ResultCode, RunExit, RunOn, SectionDecl, SectionTable, Sections, StepNode, Stream, Time,
+    AgentId, AgentInfo, DiagEvent, Jump, Node, NodeClock, Place, PowerMode, PowerNote, PowerWake, Processor, ResetKind,
+    ResetNote, ResultCode, RunExit, RunOn, SectionDecl, SectionTable, Sections, StepNode, Stream, Time,
 };
 use ngfxe_emu_instruments::panic::GuestPeek;
 use ngfxe_emu_state::{Visit, Visitor};
@@ -51,11 +54,10 @@ pub(crate) mod stretch;
 pub(crate) mod wait;
 
 /// The node's known-limitations rows beside the models': the run's stops in words, the MCU's fixed clock and its
-/// memory's cost, the chip reset not modelled, the UPP's CTSI and accessory interface on this die.
+/// memory's cost, the chip's reset, the UPP's CTSI and accessory interface on this die.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
-    // the run stops in words where the node lacks what the firmware asks next (without LLE mode, the cellular
-    // software's chip reset for its missing DSP)
+    // the run stops in words where the node lacks what the firmware asks next
     Fidelity {
         device: "kernel-stop",
         rung: Rung::L0,
@@ -79,11 +81,12 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L0,
         target: Rung::L2,
     },
-    // a chip reset the software asks through CTSIARR stops the run
+    // a chip reset the software asks through CTSIARR: made at the step's end, in no time; the parts beside the chip hear
+    // none of it; the chip's own watchdog is not there to ask one
     Fidelity {
         device: "chip-reset",
-        rung: Rung::L0,
-        target: Rung::L1,
+        rung: Rung::L1,
+        target: Rung::L2,
     },
     // the UPP's CTSI as the 2G body's: its source count, the registers past its table, its outputs as levels
     Fidelity {
@@ -96,12 +99,6 @@ const DEBT: &[Fidelity] = &[
         device: "accif",
         rung: Rung::L1,
         target: Rung::L2,
-    },
-    // once off, the phone stays off: no power-up sequence switches it on again
-    Fidelity {
-        device: "power-up",
-        rung: Rung::L0,
-        target: Rung::L1,
     },
 ];
 
@@ -200,9 +197,6 @@ pub struct Wd2Node {
     secs: Vec<Sec>,
     /// Each board key on this node: its index in the board's set and its wire ([`crate::keys`]). Wiring, not state.
     pub(crate) keys: Vec<(u16, crate::keys::KeyLine)>,
-    /// The phone has power: false once the power chip has switched it off (the machine's power-off), read again from
-    /// the power chip at a restore.
-    on: bool,
     /// The core's breakpoints ([`Wd2Node::break_at`]). Not state.
     pub(crate) stops: Vec<u32>,
     /// The MCU's translator, where it is on ([`crate::mcu_xlat`]). Not state.
@@ -233,7 +227,6 @@ impl Wd2Node {
             decls: Vec::new(),
             secs: Vec::new(),
             keys: Vec::new(),
-            on: true,
             stops: Vec::new(),
             mcu_xlat: None,
             xlat_refused: None,
@@ -496,6 +489,16 @@ impl Wd2Node {
         self.fab.d.nor.first().map(|a| a.nor.cfg.jedec).unwrap_or_default()
     }
 
+    /// The two cores out of the chip's reset, the devices' done (`crate::fabric`'s `reset`): the MCU at the reset vector
+    /// with its MMU off, the DSP held; what the translators know of the memory looked at again.
+    fn reset_cores(&mut self) {
+        self.dsp.reset(&mut self.fab);
+        Processor::reset(&mut *self.cpu, ResetKind::PowerOn);
+        self.cpu.set_local(Time(ticks(self.fab.cx.now)));
+        self.mcu_xlat_loaded();
+        self.sync();
+    }
+
     /// The core's interrupt inputs set from the fabric's lines.
     fn sync(&mut self) {
         let lines = self.fab.lines();
@@ -648,14 +651,17 @@ impl Node for Wd2Node {
 
     fn run_agent(&mut self, a: AgentId, limit: Time) -> RunExit {
         self.fab.note_code();
-        // the DSP: item 16b on the fabric (crate::dsp)
+        // the DSP: item 16b on the fabric (crate::dsp); nothing for the rest of a step in which the chip was reset
         if a.0 != 0 {
+            if self.fab.d.chip_reset.asked {
+                return RunExit::Gated;
+            }
             let exit = self.dsp.run(&mut self.fab, limit);
             self.refresh_agents();
             return exit;
         }
         let mut exit = RunExit::Yield;
-        while exit == RunExit::Yield && self.fab.stop.is_none() && !self.fab.lead.dead {
+        while exit == RunExit::Yield && !self.fab.halted() && !self.fab.lead.dead {
             // the power chip switched the phone off: the step's tail takes the power-off (`power_off`)
             if self.fab.d.uem.power_mode() != ngfxe_pmic_uem::mode::PWR_ON {
                 break;
@@ -683,11 +689,6 @@ impl Node for Wd2Node {
         // the MCU is set back: the step is not over ([`crate::lead`])
         if self.fab.lead.dead {
             return RunExit::Limit;
-        }
-        // a chip reset's stop, its store placed by the core's state
-        if self.fab.reset_stop {
-            let thumb = self.cpu.is_thumb();
-            self.fab.place_reset(thumb);
         }
         self.fab.cx.steps = self.fab.cx.steps.wrapping_add(1);
         self.refresh_agents();
@@ -946,7 +947,7 @@ impl Node for Wd2Node {
     }
 
     fn loaded(&mut self) {
-        self.on = self.fab.d.uem.power_mode() == ngfxe_pmic_uem::mode::PWR_ON;
+        self.fab.on = self.fab.d.uem.power_mode() == ngfxe_pmic_uem::mode::PWR_ON;
         self.fab.quiet_until = 0;
         self.dsp.loaded();
         self.mcu_xlat_loaded();
@@ -1007,33 +1008,46 @@ impl StepNode for Wd2Node {
         }
     }
 
-    /// On from the first step, past the power-up sequence; off once the power chip has switched it off.
+    /// On from the first step, past the power-up sequence; off from the power chip's switch-off to the end of its next
+    /// power-up sequence.
     fn powered(&self) -> bool {
-        self.on
+        self.fab.on
     }
 
-    /// The power chip's mode: on, or off in any other mode; its power-up sequence is not modelled, so nothing past a
-    /// switch-off counts as one (row `ngfxe-node-wd2::power-up`).
     fn power_mode(&self) -> PowerMode {
-        match self.fab.d.uem.power_state() {
-            PowerMode::On => PowerMode::On,
-            PowerMode::PowerUp | PowerMode::Off => PowerMode::Off,
-        }
+        self.fab.d.uem.power_state()
     }
 
-    /// Nothing switches the phone on again (row `ngfxe-node-wd2::power-up`).
     fn power_wake(&self) -> PowerWake {
-        PowerWake::Never
+        self.fab.d.uem.power_wake(self.fab.cx.now, ticks)
     }
 
-    /// While off nothing runs: no power-up sequence is modelled.
+    /// The power chip alone while the phone is off: its clock, then its power-up sequence, at whose end the phone boots.
     fn off_tick(&mut self) -> Option<&'static str> {
-        None
+        let f = &mut *self.fab;
+        f.d.uem.tick_rtc(&mut f.cx);
+        f.drain();
+        let released = {
+            let d = &mut *f.d;
+            let mut sim = crate::sim::SimSide {
+                simif: &mut d.simif,
+                card: d.card.as_deref_mut(),
+            };
+            d.uem.power_tick(&mut f.cx, &mut sim)
+        };
+        f.drain();
+        let cause = f.d.uem.on_cause_str();
+        if released {
+            f.power_up();
+            self.reset_cores();
+        }
+        self.refresh_agents();
+        released.then_some(cause)
     }
 
-    /// The phone off, as the power chip switched it: its cause, the power chip's.
     fn power_off(&mut self) -> PowerNote {
-        self.on = false;
+        self.fab.power_off();
+        self.refresh_agents();
         let u = &self.fab.d.uem;
         PowerNote {
             off_cause: u.off_cause_str(),
@@ -1041,8 +1055,17 @@ impl StepNode for Wd2Node {
         }
     }
 
+    fn watchdog_starvations(&self) -> u64 {
+        self.fab.d.uem.n_wd_starvations
+    }
+
     fn sw_reset(&mut self) -> Option<ResetNote> {
-        None
+        let r = self.fab.d.chip_reset.take()?;
+        let note = self.fab.reset_note(&r, self.cpu.is_thumb());
+        self.fab.chip_reset(r.value);
+        self.reset_cores();
+        self.refresh_agents();
+        Some(note)
     }
 
     fn take_stop(&mut self) -> Option<String> {
@@ -1116,7 +1139,7 @@ impl PhoneIo for Wd2Node {
     /// The board's lights at their levels on the power chip's outputs (`crate::outputs`), dark while the phone is off.
     fn lights(&self, out: &mut Vec<Light>) {
         let d = &self.fab.d;
-        d.lights.lit(&d.uem, self.on, out);
+        d.lights.lit(&d.uem, self.fab.on, out);
     }
 
     fn displays(&self) -> usize {

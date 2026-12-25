@@ -401,7 +401,8 @@ impl C55xBus for Fab {
 }
 
 /// The run's step crossing, by the running agent: the MCU yields after the instruction a stop was set in, the run's or
-/// its clock's (`crate::idle`); the DSP on a stop or the subsystem's reasons (code owed, a step observer).
+/// its clock's (`crate::idle`), or one that asked a reset of the chip; the DSP on a stop or the subsystem's reasons (code
+/// owed, a step observer).
 impl StepCrossing for Fab {
     #[inline(always)]
     fn yield_after_step(&mut self) -> bool {
@@ -410,7 +411,7 @@ impl StepCrossing for Fab {
             if self.lead.busy && (self.lead.dead || self.lead.again) {
                 return self.lead.dead;
             }
-            return self.stop.is_some() || self.d.sysctl.mcu_stop || self.poll.recording();
+            return self.halted() || self.d.sysctl.mcu_stop || self.poll.recording();
         }
         self.stop.is_some() || lead3::yield_after_step(self)
     }

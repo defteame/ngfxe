@@ -75,6 +75,12 @@ impl Dbus {
         }
     }
 
+    /// A power-on reset of the chip: every register 0, as [`Dbus::new`] has them; the counts stay.
+    pub const fn power_on(&mut self) {
+        self.regs = [0; REGS];
+        self.written = 0;
+    }
+
     /// One transfer: `addr` the frame's 6-bit address field (bits 5–1 the register, bit 0 set for a read), `bits` the
     /// data's length, `data` what a write carries. A read's answer; `None` for a write.
     pub fn transfer(&mut self, addr: u8, bits: u8, data: u32) -> Option<u32> {

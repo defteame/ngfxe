@@ -63,7 +63,7 @@ use crate::catchall::CatchAll;
 use crate::codec::Sound;
 use crate::config::Wd2Options;
 use crate::devs::{ChipReset, Devs, nor_id};
-use crate::fabric::{Fab, TPS};
+use crate::fabric::{Fab, Memory, TPS};
 use crate::gauge::GaugeIrq;
 use crate::map::BLOCKS;
 use crate::node::Wd2Node;
@@ -1043,7 +1043,12 @@ impl Wd2Builder {
         // the DSP's large RAM, in its order (crate::dsp_views)
         let dsp_ram = stores.add_zeroed("dsp-ram", crate::dsp_views::LARGE_RAM_BYTES as usize);
         let view = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, VIEW_GEOMETRY);
-        let mut fab = Box::new(Fab::new(view, stores, cx, d, banks, rom_code, dsp_ram));
+        let mem = Memory {
+            stores,
+            banks,
+            rams: [sdram_store, sram_store],
+        };
+        let mut fab = Box::new(Fab::new(view, mem, cx, d, rom_code, dsp_ram));
         map_view(&mut fab, &facts, sdram_store, sram_store)?;
         // the DSP's views over the stores (crate::dsp_views), in every build; LLE mode runs them
         dsp_views(node, &mut fab, sdram_store, facts.sdram)?;

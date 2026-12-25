@@ -36,8 +36,7 @@ impl Wd2Node {
         let still = n != 0
             && f.cx.now == f.cx.steps
             && !f.running
-            && f.stop.is_none()
-            && !f.reset_stop
+            && !f.halted()
             && !fx.touched()
             && !fx.has_diags()
             && !fx.has_trace()
@@ -110,7 +109,7 @@ impl Wd2Node {
             }
             let f = &*self.fab;
             if tail
-                || f.stop.is_some()
+                || f.halted()
                 || f.cx.fx.pending_abort().is_some()
                 || f.d.uem.power_state() != PowerMode::On
                 || f.d.uem.n_wd_starvations != starved
