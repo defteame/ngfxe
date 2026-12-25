@@ -7660,6 +7660,12 @@ export const WEB_DEFAULT_KEYS: KeyBindings = {
       "text": "K"
     },
     {
+      "code": "KeyU",
+      "mods": 0,
+      "target": "usb",
+      "text": "U"
+    },
+    {
       "code": "KeyI",
       "mods": 0,
       "target": "simout",

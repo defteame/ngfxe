@@ -21,7 +21,7 @@ import { drawnDown, key, keyCentre, powerOn, pressPhone, settledCentre, state } 
 import { toGeneric } from "./fingers.mjs";
 
 /** The keys on no phone's front, by name: the menu has them. */
-const CONNECTORS = new Set(["charger", "headset", "hook", "simout"]);
+const CONNECTORS = new Set(["charger", "headset", "hook", "usb", "simout"]);
 
 /** The built-in key map's PC keys (`KeyboardEvent.code`) that press phone key `name` alone. */
 function pcKeys(name) {

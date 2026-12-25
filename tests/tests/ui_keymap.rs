@@ -124,6 +124,7 @@ fn the_default_keeps_the_old_table() {
         (Code::KeyE, "edit"),
         (Code::Delete, "clear"),
         (Code::KeyT, "ptt"),
+        (Code::KeyU, "usb"),
     ] {
         assert_eq!(m.lookup(k(code)), Some(key), "{code}");
     }

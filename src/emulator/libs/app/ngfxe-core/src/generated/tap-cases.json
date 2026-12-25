@@ -292,6 +292,12 @@
           "text": "K"
         },
         {
+          "code": "KeyU",
+          "mods": 0,
+          "target": "usb",
+          "text": "U"
+        },
+        {
           "code": "KeyI",
           "mods": 0,
           "target": "simout",
@@ -734,6 +740,12 @@
           "mods": 0,
           "target": "hook",
           "text": "K"
+        },
+        {
+          "code": "KeyU",
+          "mods": 0,
+          "target": "usb",
+          "text": "U"
         },
         {
           "code": "KeyI",

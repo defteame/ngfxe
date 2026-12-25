@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-25): the built-in key map has a PC key for the USB cable, U: it puts the cable in and takes it
+# out, like the charger's key. No line it had changes, and U was not bound before. A phone without the plug takes no
+# notice of its line.
+#
+# src/emulator/libs/app/ngfxe-app-model/src/keymap.rs, the pinned SHA-256 of what a page writes as its first
+# `keymap.ini` (`web_default_text`):
+#   b9a33f779b6ec94e1348c0e78b2b6d6c6ab15f387f1f1aee505b7fd0ff182948 ->
+#   10619e6dc3eb87d436a43f54bebb7fde62934aa30b5a75ce724320e46aa836c9
+# With it @ngfxe/core's generated `WEB_DEFAULT_KEYS` and tap cases (`cargo xtask gen ts`): one binding more.
+#
+# No machine or A/B output moves.

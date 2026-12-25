@@ -94,6 +94,7 @@ export const KEYS: readonly KeyInfo[] = [
   key("charger", "Charger", null, "Charger"),
   key("headset", "Headset", null, "Headset"),
   key("hook", "Headset button", null, "Headset button"),
+  key("usb", "USB cable", null, "USB cable"),
   key("simout", "SIM card", null, "SIM card"),
 ];
 
