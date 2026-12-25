@@ -911,8 +911,9 @@ impl StepNode for TikuNode {
             return None;
         }
         let ev = self.fab.d.latch.take()?;
-        self.fab.d.ctsi.ctsi.set_reset_cause(ev.code);
         self.soc_reset();
+        // where the next start reads why it runs: the CTSI's own reset clears it
+        self.fab.d.ctsi.ctsi.set_reset_cause(ev.code);
         self.refresh_agents();
         Some(ResetNote {
             what: ngfxe_ip_upp::reset_latch::code_str(ev.code),

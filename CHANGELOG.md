@@ -76,7 +76,8 @@ ngfxe builds its flash image from Nokia's package.
   longer stands still. A file the 6600 sends over infrared comes to the page, which offers to save
   it.
 - The Nokia 6230 is being worked on; ngfxe.com and the Windows download do not offer it yet. In a developer build a kept
-  phone's clock now goes on while the app is closed, and `ngfxe run` takes `--rtc` for it.
+  phone's clock now goes on while the app is closed, and `ngfxe run` takes `--rtc` for it. The phone starts again after a
+  restart of its own, such as the one at the end of the service code `*#7230#`; before, it switched itself off.
 
 ## 0.4.6 — 2026-12-19
 

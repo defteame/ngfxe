@@ -1153,8 +1153,9 @@ pub(super) static STEPS: &[Row] = &[
                 "--locked",
             ],
             "the tiku family's firmware no longer reaches its scheduler on its node, its bring-up die moved, its first \
-             boot no longer makes its die, a plug, the FM radio, the camera or the memory card no longer works, or a \
-             machine with its two memories and a card no longer saves, loads and replays exactly",
+             boot no longer makes its die, a plug, the FM radio, the camera or the memory card no longer works, it no \
+             longer switches on again by its key or an alarm or starts again after a restart of its own, or a machine \
+             with its two memories and a card no longer saves, loads and replays exactly",
         ),
     )
     .of("tiku")

@@ -17,6 +17,10 @@
 //! - the charging to its end, "Battery full" (about two guest minutes);
 //! - switched off by its power key and on again: a save soon after, one after seconds off and two on the way up, the
 //!   same with every speed switch off, and each goes on to the same end in a session of its own;
+//! - a restart of its own, after the service code `*#7230#`: the phone starts again by itself, never off, and is at its
+//!   idle screen; a save on the way up, the same with every speed switch off, goes on to the same end;
+//! - an alarm set by its keys, and the phone switched off by its key: it switches itself on at the alarm's minute and
+//!   rings; a save as it starts, the same with every speed switch off, goes on to the same end;
 //! - the Bluetooth chip at the idle screen: started, asleep, and the stack's holds on the phone's deepest sleep gone;
 //!   with nobody around, Bluetooth on, a search finding no device, the phone hidden and shown, renamed, and off.
 //!
@@ -193,6 +197,37 @@ const OFF_AND_ON: [(u64, Act); 8] = [
     (32 * HALF, Act::Save),
 ];
 
+/// The service code whose end is a restart: "PCCCH support disabled", and the phone's software asks for a reset of the
+/// chip (a store to `CTSIARR`) \[C:run: 05.50\].
+const RESTART_CODE: [&str; 7] = ["*", "#", "7", "2", "3", "0", "#"];
+/// The clock set by hand from the idle screen, each key by its name and `-` for a rest: Menu, Applications (the phone
+/// asks for the time at its clock's first use, after a note), 10:00, the first time zone, 23-09-2026, and out.
+const SET_CLOCK: &str =
+    "select down down down down down down down select - 1 0 0 0 select select 2 3 0 9 2 0 2 6 select - end";
+/// The alarm set from the idle screen: Menu, Organiser, Alarm clock, Alarm time, 10:02, and out.
+const SET_ALARM: &str = "select down down down down down down select select select 1 0 0 2 select end";
+/// Steps from the power key: the alarm switched the phone on two seconds ago; the phone rings \[C:run: 05.50\].
+const STARTING: u64 = 98 * SECOND;
+/// See [`STARTING`].
+const RINGING: u64 = 104 * SECOND;
+/// 10:02 in seconds of its day.
+const ALARM: u64 = (10 * 60 + 2) * 60;
+/// The note of a ringing alarm: "Alarm! 10:02", which comes and goes.
+const ALARM_NOTE: Words = Words {
+    what: "Alarm! 10:02",
+    at: [18, 36, 56, 34],
+    fnv: 0xBAF8_AA7E_1262_19FD,
+};
+/// What a person sees of the idle screen in every state of the network: the soft keys' words.
+const SOFT_KEYS: [usize; 4] = [0, 112, 128, 16];
+/// Steps from the code's first key: its reset has come, which it does 4.9 s after that key; the phone is on its way up;
+/// its idle screen is there again \[C:run: 05.50\].
+const RESTARTED: u64 = 6 * SECOND;
+/// See [`RESTARTED`].
+const ON_THE_WAY_UP: u64 = 8 * SECOND;
+/// See [`RESTARTED`].
+const UP_AGAIN: u64 = 30 * SECOND;
+
 /// A step of [`OFF_AND_ON`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Act {
@@ -254,10 +289,24 @@ impl Phone {
     }
 
     /// The phone switched on, or going on from the save `from`; with every speed switch off where `plain`.
-    fn open(test: &str, (die, nand): Media, from: Option<Vec<u8>>, plain: bool) -> Result<Phone, Failed> {
+    fn open(test: &str, media: Media, from: Option<Vec<u8>>, plain: bool) -> Result<Phone, Failed> {
+        Phone::open_for(test, media, from, plain, 0)
+    }
+
+    /// [`Phone::open`], the run `steps` long (0: until stopped). A run stops at its end to the step; before it, a phone
+    /// asleep is left where its sleep's jump lands, past the step asked for, and that is another one with the speed
+    /// switches off.
+    fn open_for(
+        test: &str,
+        (die, nand): Media,
+        from: Option<Vec<u8>>,
+        plain: bool,
+        steps: u64,
+    ) -> Result<Phone, Failed> {
         let mut o = SessionOptions::default();
         o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
         o.run.interactive = true;
+        o.run.steps = steps;
         o.snapshots.restore = from.is_some().then(|| HostPath(String::from("from.snap")));
         let off = if plain { &ngfxe_node_tiku::levers::ALL[..] } else { &[] };
         let inputs = SessionInputs {
@@ -348,6 +397,61 @@ impl Phone {
             }
         }
         Ok(saves)
+    }
+
+    /// How often the phone switched itself off, and how often its software reset the chip.
+    fn offs_and_resets(&self) -> (u64, u64) {
+        let st = self.f.s.assembled().machine.stats();
+        (st.power_offs, st.resets)
+    }
+
+    /// Types [`RESTART_CODE`] and leaves the phone alone to [`UP_AGAIN`]: a save at [`ON_THE_WAY_UP`], and one at the end.
+    fn restart(&mut self, c: &mut Checks) -> Result<[Vec<u8>; 2], Failed> {
+        let (from, (offs, resets)) = (self.f.s.steps(), self.offs_and_resets());
+        for key in RESTART_CODE {
+            self.press(key, HOLD, HOLD)?;
+        }
+        self.run_to(from + RESTARTED)?;
+        c.eq(
+            "the software has reset the chip once, and the phone is not off",
+            self.offs_and_resets(),
+            (offs, resets + 1),
+        )?;
+        self.run_to(from + ON_THE_WAY_UP)?;
+        let on_the_way = self.save()?;
+        self.run_to(from + UP_AGAIN)?;
+        Ok([on_the_way, self.save()?])
+    }
+
+    /// Presses the keys of `names`, a second apart; `-` is a rest of five.
+    fn walk(&mut self, names: &str) -> Result<(), Failed> {
+        for name in names.split(' ') {
+            match name {
+                "-" => self.run_to(self.f.s.steps() + 5 * SECOND)?,
+                key => self.press(key, HOLD, SECOND)?,
+            }
+        }
+        Ok(())
+    }
+
+    /// Switches the phone off by its key and leaves it alone past the alarm's minute: a save [`STARTING`] after the key,
+    /// while the alarm has the phone start, and one at [`RINGING`].
+    fn off_until_alarm(&mut self, c: &mut Checks) -> Result<[Vec<u8>; 2], Failed> {
+        let on = |p: &Phone| p.f.s.assembled().machine.nodes()[0].powered();
+        let from = self.f.s.steps();
+        self.press("power", 2 * SECOND, 0)?;
+        let off = self.until(10 * SECOND, |p| !on(p))?;
+        c.ok("off by its key", off.is_some())?;
+        let up = self.until(120 * SECOND, on)?;
+        let time = self.f.s.rtc().seconds % 86_400;
+        trial::say(&format!(
+            "the key at step {from}, off at {off:?}, on at {up:?}, {time} s into the day"
+        ));
+        c.eq("on at the alarm's minute", (up.is_some(), time), (true, ALARM))?;
+        self.run_to(from + STARTING)?;
+        let starting = self.save()?;
+        self.run_to(from + RINGING)?;
+        Ok([starting, self.save()?])
     }
 
     /// Runs until `done`, `within` steps at most; the step it came at.
@@ -805,6 +909,59 @@ fn off_and_on(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
+/// Holds a stretch to itself: `there` is the phone's save on the way in it, which goes on in a session of its own for
+/// `rest` steps, and `plain` the saves there and at the stretch's end with every speed switch off.
+fn same_every_way(c: &mut Checks, media: Media, there: Vec<u8>, rest: u64, plain: &[Vec<u8>; 2]) -> Result<(), Failed> {
+    let mut same = |what: &str, got: &[u8], want: &[u8]| {
+        let why = if got == want {
+            String::new()
+        } else {
+            format!(": {}", sections_differing(want, got))
+        };
+        c.ok(&format!("{what}{why}"), got == want)
+    };
+    same("every speed switch off, on the way", &plain[0], &there)?;
+    let mut p = Phone::open_for("from the save", media, Some(there), false, rest)?;
+    p.run_to(p.f.s.steps() + rest)?;
+    same("from the save, at the end", &p.save()?, &plain[1])
+}
+
+/// A restart the phone makes itself ([`RESTART_CODE`]): its software asks for a reset of the chip, and the phone starts
+/// again by itself, as a real one does. It reads why it runs in the CTSI; a phone that finds no cause there switches
+/// itself off. The save on the way up is the one with every speed switch off, and goes on to that run's end.
+fn restarts(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let media = media_of(fw)?;
+    let mut p = Phone::idle("restart", media.clone())?;
+    c.eq("steady up to here: power-offs, resets", p.offs_and_resets(), (0, 0))?;
+    let (idle, words) = (p.save()?, p.part(SOFT_KEYS));
+    let [on_the_way, _] = p.restart(c)?;
+    c.eq("one reset, never off", p.offs_and_resets(), (0, 1))?;
+    c.eq("on", p.f.s.assembled().machine.nodes()[0].powered(), true)?;
+    c.eq("the idle screen again", p.part(SOFT_KEYS), words)?;
+    drop(p);
+    let plain = "restart, every speed switch off";
+    let plain = Phone::open_for(plain, media.clone(), Some(idle), true, UP_AGAIN)?.restart(c)?;
+    same_every_way(c, media, on_the_way, UP_AGAIN - ON_THE_WAY_UP, &plain)
+}
+
+/// An alarm on a phone that is switched off ([`SET_CLOCK`], [`SET_ALARM`]): the power chip's clock reaches it and starts
+/// the phone, which rings. The save as it starts is the one with every speed switch off, and goes on to that run's end.
+fn alarm(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let media = media_of(fw)?;
+    let mut p = Phone::idle("alarm", media.clone())?;
+    p.walk(SET_CLOCK)?;
+    p.walk(SET_ALARM)?;
+    let set = p.save()?;
+    let [starting, _] = p.off_until_alarm(c)?;
+    p.expect(c, &ALARM_NOTE, 3 * SECOND)?;
+    let rms = p.rms(5 * SECOND);
+    c.ok(&format!("it rings: RMS {rms:.0}"), rms > HEARD_RMS)?;
+    drop(p);
+    let plain = "alarm, every speed switch off";
+    let plain = Phone::open_for(plain, media.clone(), Some(set), true, RINGING)?.off_until_alarm(c)?;
+    same_every_way(c, media, starting, RINGING - STARTING, &plain)
+}
+
 fn main() {
     trial::run(vec![
         trial::root_trial(
@@ -844,6 +1001,20 @@ fn main() {
             Root::Firmwares,
             &[ZIP],
             off_and_on,
+        ),
+        trial::root_trial(
+            "tiku: the 6230 restarts by itself after *#7230# -- on all the time, saved on the way up, the same with \
+             every speed switch off and from the save",
+            Root::Firmwares,
+            &[ZIP],
+            restarts,
+        ),
+        trial::root_trial(
+            "tiku: the 6230 switched on by an alarm -- off by its key, on at the alarm's minute, ringing, the same with \
+             every speed switch off and from a save",
+            Root::Firmwares,
+            &[ZIP],
+            alarm,
         ),
         trial::root_trial(
             "tiku: the 6230 charged to Battery full",

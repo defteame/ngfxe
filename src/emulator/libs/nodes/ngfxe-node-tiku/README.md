@@ -14,7 +14,8 @@ fed by the PDA generation's DMA). With LLE mode its radio runs on the network th
 drives the RF die through SCU and hears the cell through MFI, and the phone camps, calls with the far end heard, sends
 and receives messages and has GPRS (the browser, multimedia messages, Java apps over the air, and the Media player's
 streams from the operator's server, heard in real time); EDGE is not modelled.
-The power chip's clock starts from what a kept phone's last session left of it (`--rtc`) and is handed back at the end.
+The power chip's clock starts from what a kept phone's last session left of it (`--rtc`) and is handed back at the end;
+its alarm switches the phone on. A reset the phone's software asks for keeps its cause, and the phone starts again.
 The charger, the headset with its button and the SIM card's holder are plugged in and out while it runs, the FM radio's
 stations are heard with a headset in, its microphone is heard in calls, the camera's sensor sees the scene the host puts
 before it, and a memory card is in its slot where the session lays one. Its Bluetooth chip, on the accessory block's

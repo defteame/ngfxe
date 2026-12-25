@@ -657,6 +657,36 @@ fn a_kept_phone_s_clock_goes_on() {
     }
 }
 
+/// A restart the phone's software asks for keeps its cause: the start after it reads the command back in `CTSIARR`
+/// bits 3:2, as on the UPP and WD2 nodes. A start that reads 0 there takes itself for a power-on.
+#[test]
+fn a_software_reset_s_cause_is_there_at_the_next_start() {
+    for cause in [4u32, 8] {
+        let code = [
+            0xE59F_0014,         // ldr r0, =CTSIARR
+            0xE1D0_10B0,         // ldrh r1, [r0]
+            0xE211_200C,         // ands r2, r1, #0xC
+            0x1A00_0001,         // bne the last branch
+            0xE3A0_2000 | cause, // mov r2, #cause
+            0xE1C0_20B0,         // strh r2, [r0]
+            0xEAFF_FFFE,         // b .
+            0x0C34_8000,
+        ];
+        let mut n = build(Some(&die(&code))).unwrap();
+        assert_eq!(run(&mut n, 100), None);
+        assert_eq!(n.core().gpr(1) & 0xC, 0, "a power-on has no cause");
+        assert!(n.sw_reset().is_some(), "the store asks for a reset");
+        assert_eq!(n.core().pc(), ENTRY);
+        let tps = TIME_BASE.master_hz() / TIME_BASE.step_hz();
+        for s in 101..=200 {
+            let _ = n.run_agent(AgentId(0), Time(s * tps));
+            n.device_phase(Time(s * tps));
+        }
+        assert_eq!(n.core().gpr(1) & 0xC, cause, "the next start's cause");
+        assert!(n.sw_reset().is_none(), "one reset");
+    }
+}
+
 /// A sector map the NOR model cannot hold is refused, never cut short.
 #[test]
 fn a_sector_map_past_the_model_is_refused() {

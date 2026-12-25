@@ -58,7 +58,8 @@ installer by the same first boot, which takes a few minutes (about four and a ha
 download it from a registry that has one. The 6230's ready-made image is listed on dev alone. Its two flash memories
 travel together through the [staged publishing process](../formats/images-manifest.md#presigned-links).
 Each phone keeps both the NOR and the NAND (the gallery's storage). Its clock goes on while the phone is off and while
-the app is closed. Some tasks still run below real time, including start-up and video playback. The status bar shows power, battery, lights and vibra. The screen dims
+the app is closed, an alarm switches it on, and after a restart of its own it starts again. Some tasks still run below
+real time, including start-up and video playback. The status bar shows power, battery, lights and vibra. The screen dims
 with its light.
 
 ### The Nokia 7610
