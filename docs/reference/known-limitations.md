@@ -90,7 +90,8 @@ What is missing:
 - It has no Bluetooth or USB.
 - A charger and a headset give it another phone's readings.
 - Its software sets its clock once more about a minute after the first start's questions, and stores that some four
-  seconds later. Switched off or restarted in between, it asks for the time and the date again.
+  seconds later. Switched off or restarted in between, it asks for the time and the date again. An alarm set before
+  that doesn't switch it on.
 - On a new phone's very first start, a key pressed or let go about 16 seconds in, just before the start-up animation
   appears, can bring up the note "App. closed". OK closes the note and the phone goes on to its idle screen. It doesn't
   ask for the time and the date then, so its clock runs from 1 January 2004, and the first message shows only an

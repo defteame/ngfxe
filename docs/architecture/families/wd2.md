@@ -93,6 +93,12 @@ clock's alarm starts it again. 240.5 ms later PURX is released and the boot look
 
 With none of them it switches the phone off again, so a tap of the power key starts nothing.
 
+An alarm for the same day goes into the clock's alarm as soon as it is set, if it is more than two seconds ahead. One
+for a later day leaves the clock's alarm at midnight, when the software looks again. At the first full minute after its
+time was set the software loads the power chip's clock once more, through the registers that hold the alarm too, and
+writes the alarm back two of the chip's seconds later. A phone switched off in between keeps the time loaded as its
+alarm: the one that was set doesn't start it [C:fw: both phones, C:run].
+
 With no alarm set the software leaves the clock's alarm at midnight, to count the day. A phone that is off then is on
 for 3.4 s, with no light, sound or picture, and switches itself off; the apps show it as running for that time [C:run:
 both phones]. Its clock driver writes the power chip's day counter (`RTCDR`) back as it read it and waits until it reads
