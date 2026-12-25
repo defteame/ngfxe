@@ -45,6 +45,12 @@ const ENDS = {
 /** The page's console lines that `ENDS` make, and those of the module that panicked. */
 const MADE = /core-gone: |panicked at |already (mutably )?borrowed|the core's worker stopped/;
 
+/** Until when a phone starts, ms of its own time from the session's start: no key before. The 7610 asks for the time
+ *  23 s after its first power-on. A key it gets between its start-up application's first look at the keys and its first
+ *  drawing (some 0.1 s, about 16 s on) ends the animation from inside that drawing; the question for the time then
+ *  fails ("App. closed", "Startup") and the phone goes on without a sound. That is the phone's own order of events. */
+const STARTING_MS = 25000;
+
 /** The SHA-256 of a phone's kept media beside its die (a 6230's NAND, a memory card), by file name. */
 function besideDie(p, folder) {
   return p.eval(`(async () => {
@@ -67,8 +73,22 @@ export async function coreGone(h) {
   });
   const cores = () => p.workers().filter((w) => w.type === "worker" && CORE.test(w.url));
   const clock = () => p.eval("performance.now()");
+  /** The core's workers once one alone is left, or after 30 s, when each was made and whether it answers, and how long
+   *  that took. A worker the page ended stays in the browser's list until its thread is gone: seconds on a busy
+   *  computer, over a minute on a starved one, and it answers nothing. A second core that the page kept answers. */
+  const coresLeft = async () => {
+    const from = performance.now();
+    await until(() => (cores().length === 1 ? true : null), 30000, "one core left").catch(() => null);
+    const waited_ms = Math.round(performance.now() - from);
+    const made = (c) =>
+      Promise.race([
+        p.evalIn(c.session, "performance.timeOrigin").catch((e) => String(e)),
+        sleep(5000).then(() => "no answer"),
+      ]);
+    return { waited_ms, made: await Promise.all(cores().map(made)) };
+  };
   /** The phone at work since `from` (the page's clock): a camera frame and a second of the microphone in its session,
-   *  a state kept, the pill, and the phone heard (its start-up tone, or a key's). */
+   *  a state kept, the pill, and the phone heard (its start-up tone, or a key's once it started: `STARTING_MS`). */
   const atWork = async (from) => {
     const fed = await untilMachine(
       p,
@@ -83,6 +103,10 @@ export async function coreGone(h) {
     );
     const pill = (await until(() => h.livePill(p), 30000, "the LIVE pill")).text;
     let sound = await h.heard(p, from);
+    while (sound.loud === 0 && (await guestMs(p)) < STARTING_MS) {
+      await guestWait(p, await guestMs(p), 1000);
+      sound = await h.heard(p, from);
+    }
     for (let i = 0; i < 40 && sound.loud === 0; i++) {
       await pressPhone(p, "5");
       await guestWait(p, await guestMs(p), 1000);
@@ -163,6 +187,7 @@ export async function coreGone(h) {
       const persists = (await state(p)).core.stats?.persists ?? 0;
       work = await atWork(from);
       await sleep(500);
+      const left = await coresLeft();
       rounds.push({
         end,
         way,
@@ -176,9 +201,10 @@ export async function coreGone(h) {
           beside_the_die: JSON.stringify(after.beside_die) === JSON.stringify(before.beside_die),
           sound: work.loud > 0,
           camera_and_microphone: work.pill === "LIVE camera and microphone",
-          one_core: cores().length === 1,
+          one_core: left.made.length === 1,
         },
         work,
+        left,
         workers: p.workers().map((w) => w.url.split("/").at(-1)),
       });
     }
