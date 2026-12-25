@@ -91,7 +91,7 @@ struct Walk {
 }
 
 /// Each of [`PHONES`]' walk \[C:run: the first build's die under the WD2 node's behaviour 31, `nhl10-v5.53.0`'s under
-/// 35\].
+/// 35, and its idle screen, whose wallpaper is the variant's, on the Euro-A die under 43\].
 const WALKS: [Walk; 2] = [
     Walk {
         idle: IDLE_SHA256,
@@ -101,7 +101,7 @@ const WALKS: [Walk; 2] = [
         recorder: "b4d4bf8dc18b8b2e817df6cb76255e2583d19c4ffd57eb45c065954db33c292b",
     },
     Walk {
-        idle: "29afc911b59f46fa2eb9510e8a0c4cf4ea134ce66f6acffa9fdec32f56eb9049",
+        idle: "6d05608aa761629c34bb460fcf767124e7d033924228b1aa45f42b7067cfbbd3",
         menu: "e4b02f62143359bd9fbc1d8450267b3aaac9514eb282df29782347c9de197d7d",
         to_extras: 5,
         extras: "23f4f5cc0bfe12bdce5b62333bf68223e6d51b0a9831f6c638c04d75133fd15f",
