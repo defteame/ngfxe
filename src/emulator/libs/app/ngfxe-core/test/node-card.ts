@@ -64,6 +64,8 @@ const music: PhoneFolder = {
   held: { path: ["Music files"], words: "Memory card › Music files", card: true },
 };
 const tune = Uint8Array.from({ length: 300_000 }, (_, n) => (n * 7) % 251);
+// an MP3's tag at its start: a file's bytes say what it is, whatever its name
+tune.set(new TextEncoder().encode("ID3"));
 // an even second: a card keeps a file's time to two seconds
 const when = new Date(2005, 0, 2, 3, 4, 6).getTime();
 try {
