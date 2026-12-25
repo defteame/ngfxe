@@ -21,6 +21,7 @@ import { overlayOpen } from "@ngfxe/ui-kit/overlay";
 
 import { lcdStrengthOf } from "../../model/options/lcdStrength";
 import { glassMargin } from "../../model/skin/layout";
+import { navDown } from "../../model/skin/nav";
 import { PHONE, type Scene } from "../../model/skin/scene";
 import { shownSkin } from "../../model/skin/shown";
 import { touchHit, type Reach } from "../../model/skin/touch";
@@ -28,6 +29,7 @@ import { shownPose, shownViews } from "../../model/skin/views";
 import { barsOf } from "../../shared/layout/shell";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore, useCore } from "../../store/context";
+import type { Rock } from "../../model/input/rock";
 import type { PhoneSession } from "../../store/store";
 import { StopAsk } from "../home";
 import { KeymapEditor } from "../keymap";
@@ -158,6 +160,38 @@ function useBarLift(
   return on ? lift : 0;
 }
 
+/** How long a tap's key shows down, milliseconds: long enough to see, over before a finger comes down again. */
+const FLASH_MS = 120;
+
+/** The keys shown down for a moment, and how to show one. */
+function useFlash() {
+  const [flashed, setFlashed] = useState<ReadonlySet<number>>(() => new Set());
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const flash = useCallback((key: number) => {
+    const on = timers.current;
+    const show = () => {
+      setFlashed(new Set(on.keys()));
+    };
+    clearTimeout(on.get(key));
+    on.set(
+      key,
+      setTimeout(() => {
+        on.delete(key);
+        show();
+      }, FLASH_MS),
+    );
+    show();
+  }, []);
+  useEffect(() => {
+    const on = timers.current;
+    return () => {
+      for (const t of on.values()) clearTimeout(t);
+      on.clear();
+    };
+  }, []);
+  return { flashed, flash };
+}
+
 export function PhoneView({ phone }: { phone: PhoneSession }) {
   const core = useCore();
   const store = useAppStore();
@@ -173,6 +207,10 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   const heldRef = useRef(new Map<number, number>());
   const [hover, setHover] = useState<number | null>(null);
   const [held, setHeldState] = useState<ReadonlySet<number>>(() => new Set());
+  // the pointers rocking the navigation key, and the keys a tap shows down for a moment
+  const [rocks] = useState(() => new Map<number, Rock>());
+  const [rocked, setRockedState] = useState<ReadonlySet<number>>(() => new Set());
+  const { flashed, flash } = useFlash();
   // one canvas for the view's life: the view is made again at each power-on (keyed by the session)
   const [canvas] = useState(makeCanvas);
   // the menu's focus between its two shapes: nothing waits when the view is first drawn
@@ -246,13 +284,35 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   }, []);
   // an iPhone's tick comes with the tap's click as the finger lifts (`./stage/TapArea.tsx`)
   const tapTick = useApp((s) => s.feel.tick === "tap");
-  const { kinds, names } = phone.face;
-  const phoneUi = useMemo<PhoneUi>(
-    () => ({
+  const { kinds, names, nav } = phone.face;
+  const down = useMemo(() => (flashed.size === 0 ? held : new Set([...held, ...flashed])), [held, flashed]);
+  const phoneUi = useMemo<PhoneUi>(() => {
+    /** A page point in the scene shown, the box as shown (scaled while a size change eases in), its scale taken off. */
+    const inScene = (x: number, y: number) => {
+      const at = touchAt.current;
+      const own = box.current;
+      if (!at || !own) return null;
+      const b = own.getBoundingClientRect();
+      const by = own.offsetWidth > 0 ? b.width / own.offsetWidth : 1;
+      return { ...at, x: (x - b.left) / by, y: (y - b.top) / by, by };
+    };
+    /** The key whose element a pointer's target is in, or null. */
+    const keyOf = (target: EventTarget | null | undefined) => {
+      const el = target instanceof Element ? target.closest("[data-phone-keys] [data-key]") : null;
+      const k = el ? names.indexOf(el.getAttribute("data-key") ?? "") : -1;
+      return k >= 0 ? k : null;
+    };
+    const keyAt: PhoneUi["keyAt"] = (x, y, contact, target) => {
+      const at = inScene(x, y);
+      const hit = at && touchHit(at.scene, at.x, at.y, at.reach, contact / at.by);
+      if (hit) return "key" in hit && hit.device === PHONE ? hit.key : null;
+      return keyOf(target);
+    };
+    return {
       canvas,
       focusStage,
       hover: setHover,
-      held,
+      held: down,
       holding: (pointer) => heldRef.current.get(pointer) ?? null,
       pointers: () => heldRef.current,
       setHeld: (pointer, k) => {
@@ -260,27 +320,27 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
         else heldRef.current.set(pointer, k);
         setHeldState(new Set(heldRef.current.values()));
       },
-      keyAt: (x, y, contact, target) => {
-        const at = touchAt.current;
-        const own = box.current;
-        const b = own?.getBoundingClientRect();
-        // the box as shown (scaled while a size change eases in), its scale taken off
-        const by = own && b && own.offsetWidth > 0 ? b.width / own.offsetWidth : 1;
-        const hit = at && b ? touchHit(at.scene, (x - b.left) / by, (y - b.top) / by, at.reach, contact / by) : null;
-        if (hit !== null) return "key" in hit && hit.device === PHONE ? hit.key : null;
-        const el = target instanceof Element ? target.closest("[data-phone-keys] [data-key]") : null;
-        const k = el ? names.indexOf(el.getAttribute("data-key") ?? "") : -1;
-        return k >= 0 ? k : null;
+      keyAt,
+      navAt: (x, y, contact, target) => {
+        const at = store.getState().navSlide ? inScene(x, y) : null;
+        if (!at) return null;
+        const key = contact === null ? keyOf(target) : keyAt(x, y, contact, target);
+        return navDown({ names, nav }, at.scene, at.x, at.y, key, contact !== null);
       },
+      rocks,
+      rocked,
+      setRocked: (keys) => {
+        setRockedState(new Set(keys));
+      },
+      flash,
       plug: (k) => kinds[k] === "plug",
       tick: () => {
         store.getState().tick();
       },
       lift: tapTick,
-    }),
-    [canvas, focusStage, held, kinds, names, store, tapTick],
-  );
-  // a finger on the phone is its box's (`./PhoneUi.tsx`'s `stageTouch`)
+    };
+  }, [canvas, focusStage, down, flash, kinds, names, nav, rocked, rocks, store, tapTick]);
+  // a finger on the phone, and the mouse on its navigation key, is its box's (`./PhoneUi.tsx`'s `stageTouch`)
   const fingers = useStageTouch(core, phoneUi);
   // where the menu stands, for what opens it (a command, a meter, the handle): its panel while docked, else its sheet;
   // set before the frame is drawn

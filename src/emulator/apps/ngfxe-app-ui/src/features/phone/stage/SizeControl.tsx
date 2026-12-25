@@ -13,7 +13,7 @@
 // A finger on a key (in its touch area, `../../../model/skin/touch.ts`) is the key's, whatever other fingers do: two
 // fingers on two keys hold both. A second finger down off the keys begins a pinch, which lets go of every held key and
 // takes the fingers that come down while it lasts; the stage keeps the page's pinch-zoom from it (the bars keep
-// theirs).
+// theirs). A finger rocking the navigation key (`../PhoneUi.tsx`) doesn't scroll a phone larger than the stage.
 
 import { ChevronDownIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
@@ -119,8 +119,9 @@ export function useSizeGestures(
     const down = (e: PointerEvent) => {
       if (e.pointerType !== "touch") return;
       fingers.add(e.pointerId);
-      const onKey =
-        latest.current.ui.keyAt(e.clientX, e.clientY, Math.min(e.width || 0, e.height || 0) / 2, e.target) !== null;
+      const { ui } = latest.current;
+      const at = [e.clientX, e.clientY, Math.min(e.width || 0, e.height || 0) / 2, e.target] as const;
+      const onKey = ui.keyAt(...at) !== null || ui.navAt(...at) !== null;
       if (!pinching && (fingers.size < 2 || onKey)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -138,7 +139,15 @@ export function useSizeGestures(
       const b = t[1];
       return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0;
     };
+    // the stage scrolls (a phone larger than it)
+    const scrolls = () => {
+      const s = el.querySelector("[data-phone-scroll]");
+      return s !== null && (s.scrollWidth > s.clientWidth || s.scrollHeight > s.clientHeight);
+    };
     const touch = (e: TouchEvent) => {
+      // a finger that rocks the navigation key scrolls nothing; where nothing scrolls its moves are left alone, or an
+      // iPhone's tap that wanders a little would give no click, so no tick
+      if (e.type === "touchmove" && e.cancelable && latest.current.ui.rocks.size > 0 && scrolls()) e.preventDefault();
       if (e.touches.length !== 2) return;
       // neither the stage scrolled nor the page zoomed by two fingers on the stage; two on keys hold them, no pinch
       if (e.cancelable) e.preventDefault();

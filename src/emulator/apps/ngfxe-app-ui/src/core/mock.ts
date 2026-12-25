@@ -312,6 +312,8 @@ export interface MockOptions {
    *  keymats, the 3220's), which the web's built-in Space presses; the Menu, Edit and C keys of a Series 60 phone.
    *  Without `select` Space is the page's. */
   keys?: readonly string[];
+  /** That phone's navigation key a small stick, as the 6600's (`nav=stick`). Without it, a pad. */
+  nav?: "stick";
   /** The Skins page in a state of its own (`skins=…`):
    *  - `none`: no skin, not even the built-in one;
    *  - `draft`: one of the person's own, a duplicate of the built-in one, with a draft changed two hours before (key 5
@@ -489,6 +491,7 @@ function face(
   return {
     names,
     kinds: [...NAMES.map((n): KeyKind => (PLUG_KEYS.has(n) ? "plug" : "press")), ...extra.map(([, k]) => k)],
+    nav: "pad",
     functions: [...NAMES.map(functionsOf), ...extra.map((): KeyFunction[] => [])],
     lcd_w: 128,
     lcd_h: 128,
@@ -1478,12 +1481,15 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     ),
     withCompass(
       withDrawnLook(
-        face(
-          "demo board -- Demo phone V 01.00",
-          (opts.keys ?? []).map((k) => [k, "press"]),
-          null,
-          lightScript,
-        ),
+        {
+          ...face(
+            "demo board -- Demo phone V 01.00",
+            (opts.keys ?? []).map((k) => [k, "press"]),
+            null,
+            lightScript,
+          ),
+          ...(opts.nav === undefined ? {} : { nav: opts.nav }),
+        },
         opts.skins,
       ),
       opts.compass,

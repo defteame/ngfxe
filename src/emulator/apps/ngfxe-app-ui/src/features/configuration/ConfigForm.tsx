@@ -492,6 +492,7 @@ export function ConfigForm({
   // what this device can feel (`../../store/feel.ts`): each choice where it can, and a note
   const feel = useApp((s) => s.feel);
   const haptics = useApp((s) => s.haptics);
+  const navSlide = useApp((s) => s.navSlide);
   const vibraVibrate = useApp((s) => s.vibraVibrate);
   const vibraLook = useApp((s) => s.vibraLook);
   const vibraBuzz = useApp((s) => s.vibraBuzz);
@@ -1647,6 +1648,22 @@ export function ConfigForm({
             {`${here.charAt(0).toUpperCase()}${here.slice(1)}`}, for every phone
           </p>
           {moreLooks}
+          {/* where the phone's navigation key is one pad or one stick (`../../model/input/rock.ts`) */}
+          {face?.nav === "pad" || face?.nav === "stick" ? (
+            <Row id="nav_slide" label="Navigation key" labelId={f("nav-slide-l")}>
+              <CheckRow
+                id={f("nav-slide")}
+                data-option="nav_slide"
+                note="Keep a finger or the mouse button down on it and slide up, down, left or right."
+                checked={navSlide}
+                onCheckedChange={(on) => {
+                  store.getState().setNavSlide(on === true);
+                }}
+              >
+                Slide on the navigation key or joystick
+              </CheckRow>
+            </Row>
+          ) : null}
           <Row id="haptics" label="Feel" labelId={f("haptics-l")}>
             {feel.tick === "none" ? null : (
               <CheckRow

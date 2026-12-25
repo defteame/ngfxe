@@ -114,6 +114,9 @@ export function menuShown(m: Pick<MenuState, "at" | "panelOpen" | "sheetOpen">):
 /** The key the immersive view is kept under, per browser: `on` or `off` (none: the device's default). */
 export const IMMERSIVE_KEY = "ngfxe.immersive";
 
+/** The key the navigation key's sliding is kept under, per browser: `off`, else on. */
+export const NAV_SLIDE_KEY = "ngfxe.nav.slide";
+
 /** The keys the skin editor's side panels are kept under, per browser: `open` or `folded` (none: open). */
 export const SKIN_PANEL_KEYS = { left: "ngfxe.skin-editor.checklist", right: "ngfxe.skin-editor.properties" } as const;
 
@@ -170,6 +173,9 @@ export interface UiState {
   /** The phone's bar on a phone's window hidden to its handle (`../features/phone/shell/PhoneControls.tsx`'s ⌄), kept
    *  in this browser. The immersive view hides it too, in its own way. */
   barCollapsed: boolean;
+  /** One finger, or the mouse, rocks a phone's navigation key without lifting (`../model/input/rock.ts`), kept per
+   *  browser for every phone; on unless switched off. */
+  navSlide: boolean;
   /** The skin editor's side panels (the checklist at its left, the properties at its right), open unless folded, kept
    *  per browser; the editor lays them out as its width allows (`../features/skin-editor/Panels.tsx`). */
   skinPanels: { readonly left: boolean; readonly right: boolean };
@@ -228,6 +234,8 @@ export interface UiSlice extends UiState {
   setImmersive(on: boolean): void;
   /** The phone's bar hidden to its handle, or shown, kept in this browser. */
   setBarCollapsed(on: boolean): void;
+  /** Sliding on the navigation key on or off, kept in this browser. */
+  setNavSlide(on: boolean): void;
   /** A side panel of the skin editor open in its column or folded to its rail, kept in this browser. */
   setSkinPanel(side: "left" | "right", open: boolean): void;
   /** A size of the skin editor's panels set by its splitter (null: the editor's own again), kept in this browser. */
@@ -289,6 +297,7 @@ export function uiSlice(
     dialog: null,
     immersive: ({ on: true, off: false } as Record<string, boolean>)[prefs.get(IMMERSIVE_KEY) ?? ""] ?? null,
     barCollapsed: prefs.get(BAR_KEY) === "collapsed",
+    navSlide: prefs.get(NAV_SLIDE_KEY) !== "off",
     skinPanels: {
       left: prefs.get(SKIN_PANEL_KEYS.left) !== "folded",
       right: prefs.get(SKIN_PANEL_KEYS.right) !== "folded",
@@ -353,6 +362,11 @@ export function uiSlice(
     setBarCollapsed(on) {
       prefs.set(BAR_KEY, on ? "collapsed" : "shown");
       set({ barCollapsed: on });
+    },
+
+    setNavSlide(on) {
+      prefs.set(NAV_SLIDE_KEY, on ? "on" : "off");
+      set({ navSlide: on });
     },
 
     setSkinPanel(side, open) {

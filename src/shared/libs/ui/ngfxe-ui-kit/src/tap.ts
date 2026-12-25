@@ -125,7 +125,8 @@ export interface Clock {
   clear(t: unknown): void;
 }
 
-const PAGE_CLOCK: Clock = {
+/** The page's timers. */
+export const PAGE_CLOCK: Clock = {
   set: (f, ms) => setTimeout(f, ms),
   clear: (t) => {
     clearTimeout(t as ReturnType<typeof setTimeout>);

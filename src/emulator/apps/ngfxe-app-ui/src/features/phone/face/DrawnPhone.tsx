@@ -39,10 +39,10 @@ import { edgeTip, keyInfo, keyName, keyTitle, tipSide } from "../../../model/ski
 import { drawnVars } from "../../../model/skin/looks";
 import { MARK_WEIGHT, markPlace } from "../../../model/skin/marks";
 import type { ItemProps } from "../../../model/skin/presenter";
-import { dimFactor, keyDown } from "../../../model/status/status";
+import { dimFactor } from "../../../model/status/status";
 import { EdgeLights } from "../stage/EdgeLights";
 import { shown } from "../../../model/lights/lights";
-import { holdHandlers, usePhoneUi, type PhoneUi } from "../PhoneUi";
+import { holdHandlers, isShownDown, usePhoneUi, type PhoneUi } from "../PhoneUi";
 import { crispBox, crispShape, gridOf, type Grid } from "./crisp";
 import { Lcd, roundOf } from "./Lcd";
 import styles from "./Face.module.css";
@@ -467,7 +467,7 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
               k={k}
               u={d.u}
               nav={d.nav}
-              down={keyDown(status, k.key) || ui.held.has(k.key)}
+              down={isShownDown(ui, status, k.key)}
               tip={tipSide(name, k.place) === null ? null : edgeTip(name, bindings?.[name] ?? [], face)}
               grid={grid}
             />

@@ -268,8 +268,9 @@ schema to the Rust reader.
   (`src/model/library/tryPhones.ts`). `/try/6230` knows its phone only where the page offers its family, and loads the
   family's module first.
 - On a phone or a tablet the page lays out under the system's bars and keeps clear of the safe areas. Every finger
-  holds its own key, and a finger presses the key whose enlarged touch area holds it. A key's press, the phone's vibra
-  and its lights are felt and shown where the device can. The immersive view gives the stage the whole screen.
+  holds its own key, and a finger presses the key whose enlarged touch area holds it. One finger
+  [rocks the navigation key](#the-navigation-key) without lifting. A key's press, the phone's vibra and its lights are
+  felt and shown where the device can. The immersive view gives the stage the whole screen.
 - The phone's size: *Fit* (the largest crisp scale), a scale, or its real size from the skin's millimetres at the
   screen's density.
 - Installable: the page installs as a web app (`public/manifest.webmanifest`). Its service worker (`src/sw/sw.ts`)
@@ -378,6 +379,25 @@ between the keys beside it, which are as large and as far apart as the digits.
 A phone's key set names a place only where it is not the usual one, such as the 2300's power key on its front
 (`Keypad.places`). A key the list does not know stands under the digits by its name, so it can always be pressed; the
 tests refuse it, and a shipped phone has none. Connectors are the menu's.
+
+### The navigation key
+
+On most phones the navigation key is one pad or one stick for the four directions, and its key set says which
+(`Keypad.nav`; `Apart` where up and down are all there is). There one finger rocks the key without lifting, and so does
+the mouse with its button down, on a photo and on the drawn phone alike:
+
+- 12 px from where the finger came down, the direction it moved to is pressed and held. Back within 7 px it is let go.
+  Another direction takes over 10 degrees past the diagonal, and the old one is let go first. The distances are CSS
+  pixels, a finger's own, however small the phone is drawn.
+- A direction the finger comes down on is pressed at once. The middle key is pressed as the finger lifts, or held once
+  the finger has been still for 400 ms: pressed any sooner, it would open something at the start of every rock.
+- A stick is smaller than a fingertip. A finger that comes down on a direction within 16 px of its middle waits up to
+  150 ms for a move before that direction is held.
+- One pointer rocks at a time. A pinch, a touch the browser takes, a hidden page and another window let go of the key,
+  and that finger presses nothing more until it comes down again.
+
+The path is `src/model/input/rock.ts`'s, and where on the key a finger is `src/model/skin/nav.ts`'s. *Navigation key* in
+Configuration switches it off, for every phone.
 
 ### Where a skin meets the machine
 

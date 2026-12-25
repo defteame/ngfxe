@@ -783,8 +783,10 @@ describe("the configuration form", () => {
 /** The form for a phone of `face`, the running one's unless `mode` says: its changes caught. */
 async function formOf(face: Face, options: Partial<PhoneOptions> = {}, mode: ConfigMode = "running") {
   const changes = vi.fn<(p: Partial<PhoneOptions>) => void>();
+  const h = await started();
+  shownIn = h;
   renderIn(
-    await started(),
+    h,
     <TooltipProvider>
       <ConfigForm
         mode={mode}
@@ -873,6 +875,41 @@ describe("Buzzer sound", () => {
     await formOf(barFace());
     expect(document.querySelector('[data-config-row="buzzer"]')).toBeNull();
     expect(screen.queryByText("Buzzer sound")).toBeNull();
+  });
+});
+
+describe("Navigation key", () => {
+  const box = () => screen.getByRole("checkbox", { name: "Slide on the navigation key or joystick" });
+
+  it("is on for a pad and for a stick, says how to slide, and is kept for every phone at once", async () => {
+    for (const nav of ["pad", "stick"] as const) {
+      const changes = await formOf({ ...barFace(), nav });
+      expect(box()).toBeChecked();
+      expect(box()).toHaveAccessibleDescription(
+        "Keep a finger or the mouse button down on it and slide up, down, left or right.",
+      );
+      // the browser's, not this phone's: no mark, no change of the phone's options
+      const row = document.querySelector('[data-config-browser] [data-config-row="nav_slide"]');
+      expect(row?.querySelector('[data-slot="caption"]')).toBeNull();
+      expect(row?.nextElementSibling).toHaveAttribute("data-config-row", "haptics");
+      fireEvent.click(box());
+      expect(box()).not.toBeChecked();
+      expect(changes).not.toHaveBeenCalled();
+      expect(h0().store.getState().navSlide).toBe(false);
+      expect(h0().deps.stored.get("ngfxe.nav.slide")).toBe("off");
+      fireEvent.click(box());
+      expect(box()).toBeChecked();
+      expect(h0().deps.stored.get("ngfxe.nav.slide")).toBe("on");
+      cleanup();
+    }
+  });
+
+  it("is not there for a phone whose arrows are keys apart, nor where no phone's face is known", async () => {
+    await formOf(barFace());
+    expect(document.querySelector('[data-config-row="nav_slide"]')).toBeNull();
+    cleanup();
+    await form("stopped");
+    expect(document.querySelector('[data-config-row="nav_slide"]')).toBeNull();
   });
 });
 

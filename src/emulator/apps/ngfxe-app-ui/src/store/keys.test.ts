@@ -27,6 +27,7 @@ import {
   IMMERSIVE_KEY,
   INSPECTOR_KEY,
   MENU_KEY,
+  NAV_SLIDE_KEY,
   SKIN_PANEL_KEYS,
   SKIN_PANEL_SIZE_KEYS,
 } from "./ui";
@@ -57,6 +58,7 @@ describe("the kept settings' keys", () => {
       LEGACY_MODE_KEY,
       MENU_KEY,
       MODE_KEY,
+      NAV_SLIDE_KEY,
       RAN_KEY,
       SATURATION_KEY,
       STAGE_KEY,
@@ -88,6 +90,7 @@ describe("the kept settings' keys", () => {
       LEGACY_MODE_KEY: "ngfxe.theme",
       MENU_KEY: "ngfxe.menu",
       MODE_KEY: "ngfxe.mode",
+      NAV_SLIDE_KEY: "ngfxe.nav.slide",
       RAN_KEY: "ngfxe.install.ran",
       SATURATION_KEY: "ngfxe.stage.saturation",
       STAGE_KEY: "ngfxe.stage",

@@ -61,10 +61,10 @@ import { drawnFace } from "../../../model/status/wave";
 import { packageTitle } from "../../../model/skin/looks";
 import { mainOf } from "../../../model/skin/photoPresenter";
 import { moveWords } from "../../../model/skin/views";
-import { holdHandlers, usePhoneUi, type PhoneUi } from "../PhoneUi";
+import { holdHandlers, isShownDown, usePhoneUi, type PhoneUi } from "../PhoneUi";
 import { exposedIn } from "../../../model/skin/scene";
 import type { ItemProps } from "../../../model/skin/presenter";
-import { dimFactor, keyDown } from "../../../model/status/status";
+import { dimFactor } from "../../../model/status/status";
 import styles from "./Face.module.css";
 import { useVibraLook } from "./useVibraLook";
 import { type Laying, behindCut, clipOut, pictureBox } from "../../../model/skin/photoBox";
@@ -728,7 +728,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
                 title={keyTitle(name, face)}
                 plug={face.kinds[k.key] === "plug"}
                 outline={k.outline}
-                down={keyDown(status, k.key) || ui.held.has(k.key)}
+                down={isShownDown(ui, status, k.key)}
                 side={place?.on === "edge" && sideShaped(k.outline)}
                 tip={tipAt === null ? null : edgeTip(name, bindings?.[name] ?? [], face)}
                 tipAt={tipAt}

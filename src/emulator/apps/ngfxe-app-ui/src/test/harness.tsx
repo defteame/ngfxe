@@ -282,6 +282,11 @@ export function testPhoneUi(): PhoneUi {
       else pointers.set(pointer, k);
     },
     keyAt: () => null,
+    navAt: () => null,
+    rocks: new Map(),
+    rocked: new Set(),
+    setRocked: () => undefined,
+    flash: () => undefined,
     plug: () => false,
     tick: () => undefined,
     lift: false,
