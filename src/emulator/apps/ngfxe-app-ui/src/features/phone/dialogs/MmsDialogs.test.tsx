@@ -390,6 +390,26 @@ describe("Sent multimedia messages", () => {
     expect(within(card).getByRole("button", { name: "Save again" })).toBeInTheDocument();
   });
 
+  it("shows a sound or a video by its name, not as a picture", async () => {
+    const h = await phone();
+    await sent(h, {
+      ...SENT,
+      parts: [
+        { content_type: "audio/amr", name: "ring.amr", size: 6, data_url: "data:audio/amr;base64,IyFBTVIK" },
+        { content_type: "video/3gpp", name: "film.3gp", size: 4, data_url: "data:video/3gpp;base64,AAAAAA==" },
+      ],
+    });
+    act(() => {
+      h.store.getState().openDialog("mms-sent");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Sent multimedia messages" });
+    const card = within(dialog).getByRole("listitem", { name: "Message 7" });
+    expect(within(card).queryAllByRole("img")).toEqual([]);
+    expect(within(card).getByText("ring.amr")).toBeInTheDocument();
+    expect(within(card).getByText("film.3gp")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
   it("is said in a toast whose Show opens it, and goes with the phone", async () => {
     const h = await phone();
     const raised = vi.spyOn(notify, "info");

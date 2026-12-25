@@ -7,7 +7,7 @@
 // drawing the browser's (`pictureOf`).
 
 import { PICTURE_MAX } from "../../../model/messages/mms";
-import { dataUrlParts } from "../../../shared/lib/dataUrl";
+import { dataUrlOctets } from "../../../shared/lib/dataUrl";
 
 export { PICTURE_MAX };
 
@@ -43,15 +43,6 @@ export function fitWithin(
   if (!(width > 0 && height > 0)) return { width: 0, height: 0 };
   const s = Math.min(1, box.width / width, box.height / height);
   return { width: Math.max(1, Math.round(width * s)), height: Math.max(1, Math.round(height * s)) };
-}
-
-/** The octets a `data:` URL carries: its base64's (RFC 4648 §4, its padding not counted), else its text's length. */
-export function dataUrlOctets(url: string): number {
-  const p = dataUrlParts(url);
-  if (p === null) return 0;
-  if (!p.base64) return p.data.length;
-  const pad = p.data.endsWith("==") ? 2 : p.data.endsWith("=") ? 1 : 0;
-  return Math.floor((p.data.length * 3) / 4) - pad;
 }
 
 /** A picture `width` × `height` fitted to go (the module's head): `encode` draws it at a size and a JPEG quality and

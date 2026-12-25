@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { ATTEMPTS, dataUrlOctets, fitPicture, fitWithin, PICTURE_MAX } from "./mmsPicture";
+import { ATTEMPTS, fitPicture, fitWithin, PICTURE_MAX } from "./mmsPicture";
 
 /** A `data:` URL of `n` octets (its base64 padded as RFC 4648 pads it). */
 function urlOf(n: number): string {
@@ -25,15 +25,6 @@ describe("a picture for a multimedia message", () => {
     // a sliver keeps a pixel; no size, none
     expect(fitWithin(10_000, 1)).toEqual({ width: 640, height: 1 });
     expect(fitWithin(0, 10)).toEqual({ width: 0, height: 0 });
-  });
-
-  it("counts a data: URL's octets", () => {
-    expect(dataUrlOctets("data:image/jpeg;base64,AAAA")).toBe(3);
-    expect(dataUrlOctets("data:image/jpeg;base64,QUI=")).toBe(2);
-    expect(dataUrlOctets("data:image/jpeg;base64,QQ==")).toBe(1);
-    expect(dataUrlOctets(urlOf(PICTURE_MAX))).toBe(PICTURE_MAX);
-    expect(dataUrlOctets("data:text/plain,hello")).toBe(5);
-    expect(dataUrlOctets("not a URL")).toBe(0);
   });
 
   it("goes at quality 0.85 when that fits", async () => {

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { dataUrlBytes, dataUrlOf, dataUrlParts, dataUrlText } from "./dataUrl";
+import { dataUrlBytes, dataUrlOctets, dataUrlOf, dataUrlParts, dataUrlText } from "./dataUrl";
 
 describe("a file as a data: URL", () => {
   it("carries its octets in base64 with its type", async () => {
@@ -20,6 +20,14 @@ describe("a data: URL read back", () => {
       data: "PHN2Zy8+",
     });
     expect(dataUrlParts("data:,a%20b")).toEqual({ type: "", base64: false, data: "a%20b" });
+  });
+
+  it("counts a data: URL's octets", () => {
+    expect(dataUrlOctets("data:image/jpeg;base64,AAAA")).toBe(3);
+    expect(dataUrlOctets("data:image/jpeg;base64,QUI=")).toBe(2);
+    expect(dataUrlOctets("data:image/jpeg;base64,QQ==")).toBe(1);
+    expect(dataUrlOctets("data:text/plain,hello")).toBe(5);
+    expect(dataUrlOctets("not a URL")).toBe(0);
   });
 
   it("is none without a comma, or for another kind of URL", () => {

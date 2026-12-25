@@ -34,6 +34,16 @@ export function dataUrlParts(url: string): DataUrlParts | null {
   return { type: base64 ? head.slice(0, -";base64".length) : head, base64, data: url.slice(comma + 1) };
 }
 
+/** How many octets a `data:` URL carries: its base64's (RFC 4648 §4, its padding not counted), else its text's
+ *  length. */
+export function dataUrlOctets(url: string): number {
+  const p = dataUrlParts(url);
+  if (p === null) return 0;
+  if (!p.base64) return p.data.length;
+  const pad = p.data.endsWith("==") ? 2 : p.data.endsWith("=") ? 1 : 0;
+  return Math.floor((p.data.length * 3) / 4) - pad;
+}
+
 /** The octets `url` carries: its base64 decoded, or its percent-encoded text as UTF-8. Null where it is no `data:` URL
  *  or its data does not decode. */
 export function dataUrlBytes(url: string): Uint8Array<ArrayBuffer> | null {
