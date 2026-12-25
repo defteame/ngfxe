@@ -134,6 +134,9 @@ pub const IR_RX8: u16 = 0x0001;
 pub const IR_TX8: u16 = 0x0002;
 /// IRCSR bit 3: deaf to its own LED.
 pub const IR_NOECHO: u16 = 0x0008;
+/// IRCSR bit 9: set by the driver of an interrupt-served ring each time it starts to receive, and never cleared by it
+/// \[C:fw\] ([`Accif::ir_hears`]).
+pub const IR_RXON: u16 = 0x0200;
 /// ACCIFCSR bit 1: SIR off.
 pub const CS_SIROFF: u16 = 0x0002;
 /// RBCSR bits 2..1: the ring's route; 0 = IR, 2 = none, 3 = the F-UART.

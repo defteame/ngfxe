@@ -538,6 +538,26 @@ fn test_ir_served_rx() {
     assert_eq!(t.acc.tick_due(), u64::MAX);
 }
 
+/// An interrupt-served ring listens once its driver has started to receive, not as soon as the transceiver has power;
+/// SIR off ends it, and SIR on alone brings it back. Any other ring listens while infrared is on.
+#[test]
+fn test_ir_served_hears() {
+    let mut t = served();
+    assert!(t.acc.ir.powered && !t.acc.ir_hears(), "power alone");
+    t.wr(accif::IRCSR, u32::from(accif::IR_RXON));
+    assert!(t.acc.ir_hears());
+    t.wr(accif::CSR, u32::from(accif::CS_SIROFF));
+    assert!(!t.acc.ir_hears(), "switched off");
+    t.wr(accif::CCR, u32::from(accif::CS_SIROFF));
+    assert!(t.acc.ir_hears());
+    t.acc.ir_power(false);
+    assert!(!t.acc.ir_hears(), "without power");
+    let mut t = setup();
+    assert!(t.acc.ir_hears());
+    t.wr(accif::CSR, u32::from(accif::CS_SIROFF));
+    assert!(!t.acc.ir_hears());
+}
+
 /// Sixteen bytes unread: the pointers would show sixteen words as none, so the sixteenth is lost and fifteen are read.
 #[test]
 fn test_ir_served_rx_overflow() {

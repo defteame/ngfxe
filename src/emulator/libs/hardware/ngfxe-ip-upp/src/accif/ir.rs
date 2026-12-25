@@ -13,6 +13,14 @@ impl Accif {
             && self.reg[(RBCSR >> 1) as usize] & RB_ROUTE == 0
     }
 
+    /// Whether the phone listens for another device: infrared is on, and in a ring served from interrupts its driver has
+    /// started to receive. That driver powers the transceiver as it is loaded, with SIR on since the reset, long before
+    /// anyone switches infrared on; switching off sets [`CS_SIROFF`] and leaves [`IR_RXON`] \[C:fw: `euart1.pdd`\].
+    #[must_use]
+    pub const fn ir_hears(&self) -> bool {
+        self.ir_on() && (self.ir_served.is_none() || self.reg[(IRCSR >> 1) as usize] & IR_RXON != 0)
+    }
+
     /// One entry into the RX ring; HW_AccIRRxInt1 pulses for every entry, the ring full or not. In a ring served from
     /// interrupts, once the words waiting are as many as RBRXICWR asks; its sixteenth word is lost, since the pointers its
     /// driver counts by show sixteen as none \[D\].
