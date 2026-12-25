@@ -308,7 +308,7 @@ How to read it:
 | device | rung | target | what is simplified | what would show it | ported |
 |---|---|---|---|---|---|
 | `ngfxe-ip-upp::cbus` | L1 | L2 | A transfer to the power chip takes only its data bits' time; writes to bus device 5 are dropped. In WD2's form (the 7610's), a write with no start bit starts at its data's store, and the length register's bits 7:5 in a write with its start bit are kept and act on nothing. | A driver that times a transfer; a chip at device 5; a WD2 power chip that reads those bits. | yes |
-| `ngfxe-pmic-uem::uem` | L1 | L2 | The ADC converts at once; the over-voltage and SIM-error interrupts never fire, nor, with the stand-in (which reports no transmit burst), the burst-timed battery sample. | A scenario needing those; a measured battery curve. | yes |
+| `ngfxe-pmic-uem::uem` | L1 | L2 | The ADC converts at once; the over-voltage and SIM-error interrupts never fire, nor, with the stand-in (which reports no transmit burst), the burst-timed battery sample. Any write to the day counter clears it, concluded from S60's software. | A scenario needing those; a measured battery curve; a document on the day counter. | yes |
 | `ngfxe-ip-upp::brain` | L1 | L2 | DMA adds no time; only the request lines of the LCD, the camera, IrDA and, on the UPP2M, the main processor's sound exist. | A DMA from another peripheral stalls; a refresh near its timeout. | yes |
 | `ngfxe-part-mem::nor` | L1 | L2 | Program and erase take a fixed typical time; one cut short by a reset still completes. | A reset mid-erase. | yes |
 | `ngfxe-ip-upp::ctsi` | L2 | L3 | Timers are not cycle-accurate; a deep sleep stops only the main processor. | Anything that times a sleep. | yes |

@@ -22,11 +22,12 @@ impl Uem {
         ((self.rtc_total(now) / SECONDS_PER_DAY) & 0xFF) as u32
     }
 
-    /// Folding the days into the firmware's own date writes 0; the time of day and the second's phase stay.
-    pub(crate) fn wr_01(&mut self, _: &Access, _: &mut Effects, v: u32) {
+    /// Any write clears the days, once the firmware has folded them into its own date; the time of day and the second's
+    /// phase stay. The DCT-4 firmware writes 0; S60's clock driver writes back the days it read and then waits until
+    /// they read 0 \[C:fw for the wait, D for the clear\].
+    pub(crate) fn wr_01(&mut self, _: &Access, _: &mut Effects, _: u32) {
         let now = self.now;
-        let total = u64::from(v & 0xFF) * SECONDS_PER_DAY + self.rtc_total(now) % SECONDS_PER_DAY;
-        self.rtc_rebase(now, total);
+        self.rtc_rebase(now, self.rtc_total(now) % SECONDS_PER_DAY);
     }
 
     /// `RTCHAR`: bit 7 set requests a counter load at the next second tick.

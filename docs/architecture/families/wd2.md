@@ -89,6 +89,12 @@ clock's alarm starts it again. 240.5 ms later PURX is released and the boot look
 
 With none of them it switches the phone off again, so a tap of the power key starts nothing.
 
+With no alarm set the software leaves the clock's alarm at midnight, to count the day. A phone that is off then is on
+for 3.4 s, with no light, sound or picture, and switches itself off; the apps show it as running for that time [C:run:
+both phones]. Its clock driver writes the power chip's day counter (`RTCDR`) back as it read it and waits until it reads
+0 [C:fw: both phones], so any write must clear the counter, whatever is written. That is concluded from this wait: no
+document says it.
+
 The software restarts the phone by 4 or 8 to `CTSIARR`, which resets the chip alone. The power chip, the memory and what
 is on the board beside the chip run on. The cellular software leaves its reason in on-chip RAM at `0x0C00428E`, one of
 DCT-4's codes. A phone switched off with a charger in does so with `0x0C` and comes up charging, as one does where a

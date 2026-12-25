@@ -17,6 +17,11 @@
 //!   text is there, in the note of new messages the phone shows as it starts.
 //! - *a restart*: with a charger in, a phone switched off by its key asks for a reset of the chip instead (reason `0x0C`)
 //!   and comes up charging. The power key then starts it whole, to its idle screen and the network.
+//! - *a night off*: the software has the chip's clock wake a phone that is off at every midnight, to count the day
+//!   \[C:fw\]. It is on for some seconds, silent, its lights off and its display blank, and switches itself off. Off, the
+//!   machine steps over the time. The power key starts it to its idle screen with the time and the date of the day after,
+//!   and once more after that. An alarm set in Clock starts it at its time, the next morning or midnight itself, and its
+//!   note stands.
 //! - *states*: each of the two falls again, with snapshots before it, behind it and on the way up. Every speed switch off
 //!   gives the same snapshots; each of them, loaded into a session of its own, ends as the first run did; and one session
 //!   goes back before the fall and ahead behind it, its translated blocks those of the later time, and ends the same.
@@ -35,7 +40,7 @@ use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
 use ngfxe_tests::session::{sections_differing, steady};
 use ngfxe_tests::soak::{SECOND, secs};
 use ngfxe_tests::wd2::PHONES;
-use ngfxe_tests::wd2::phone::{ASKED_BY, HOLD, Phone, SOFT_KEYS, Said, Start, place};
+use ngfxe_tests::wd2::phone::{ASKED_BY, HOLD, MINUTE_OVER, Phone, SOFT_KEYS, Said, Start, place};
 use ngfxe_tests::{fail, read_image};
 
 /// How long the trial waits for the idle screen or a note after a start.
@@ -50,6 +55,35 @@ const NOTE_SHA256: [&str; 2] = [
     "413fd476caf7302c4ee73dba6ff6a3d2d53fe7bec1aa82c8bd5b1864a6c11e64",
 ];
 
+/// Longer than a phone that is off is on at midnight \[C:run: 3.4 s on both\].
+const MIDNIGHT_BY: u64 = 6 * SECOND;
+/// How far the phone's own time may be from the machine's over a night, in microseconds: the software takes whole
+/// seconds of its chip's clock at each start.
+const NIGHT_OFF: u64 = 3_000_000;
+/// Seconds a day.
+const DAY: u64 = 24 * 60 * 60;
+/// An alarm: the digits typed for it, in the morning as Clock offers it, and its time in seconds of the day.
+type Alarm = (&'static str, u64);
+/// The nights' alarms: none, the next morning's, and midnight's own.
+const NIGHTS: [(&str, Option<Alarm>); 3] = [
+    ("no alarm set", None),
+    ("an alarm set for 8:00 am", Some(("0800", 8 * 60 * 60))),
+    ("an alarm set for 12:00 am", Some(("1200", 0))),
+];
+/// The main menu's rows from Messaging down to Extras, on each of [`PHONES`].
+const TO_EXTRAS: [usize; 2] = [6, 5];
+/// The alarm's note over the empty screen, [`LOWER`] of it, of each of [`PHONES`] at 8:00 am and at 12:00 am \[C:run\].
+const ALARM_SHA256: [[&str; 2]; 2] = [
+    [
+        "a73aa82e0207cd02f361110a16671d23f10b9fd050d50f4b56bba26144c225a4",
+        "2e452690ee2be189dc60122516cd3f8a81127e3b83f96a1ce47314b6f77d84c8",
+    ],
+    [
+        "cc885601eefd2156ddc6528cf75c54c9955bd089b054f0f0f47d7bd9f810b7ad",
+        "f57ba13ac3dd1ccd75ad86253a519dbc8acd356c3d758d7acc10b2c45caaa922",
+    ],
+];
+
 /// `p` goes on from `snapshot`, at the idle screen, with every speed switch on, or off where `plain`.
 fn from(what: &str, die: Vec<u8>, snapshot: Vec<u8>, plain: bool) -> Result<Phone, Failed> {
     let start = Start {
@@ -58,6 +92,14 @@ fn from(what: &str, die: Vec<u8>, snapshot: Vec<u8>, plain: bool) -> Result<Phon
         ..Start::default()
     };
     Phone::open(what, die, start)
+}
+
+/// Whether nothing is on the display: it is of one colour, black where it is off.
+fn blank(p: &Phone) -> bool {
+    p.f.s
+        .frames()
+        .first()
+        .is_some_and(|f| f.rgb.iter().all(|&b| b == f.rgb[0]))
 }
 
 /// Puts the charger in.
@@ -108,8 +150,7 @@ fn off_and_on(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
         &format!("the key held switches the phone off: {:?}", p.power(from)),
         matches!(p.power(from)[..], [(PowerKind::Off, why)] if why.contains("the firmware wrote WDR = 0")),
     )?;
-    let dark = p.f.s.frames().first().is_some_and(|f| f.rgb.iter().all(|&b| b == 0));
-    c.ok("off, the display dark", !p.powered() && dark)?;
+    c.ok("off, the display blank", !p.powered() && blank(&p))?;
     p.on(3 * SECOND)?;
     c.ok("still off", !p.powered() && p.power(from).len() == 1)?;
 
@@ -178,6 +219,105 @@ fn restart(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
         &format!("no further fall: {:?}", p.power(from)),
         p.power(from).is_empty() && p.powered(),
     )
+}
+
+/// Sets Clock's alarm to the time of `digits`, from the idle screen and back to it.
+fn set_alarm(p: &mut Phone, build: &str, digits: &str) -> Result<(), Failed> {
+    let mut keys = vec!["menu"];
+    keys.extend(std::iter::repeat_n("down", TO_EXTRAS[place(build)?]));
+    // Extras, Clock, its options, the first of them: the alarm's time asked
+    keys.extend(["select", "down", "right", "select", "lsk", "select"]);
+    for key in keys {
+        p.press(key, HOLD)?;
+        p.on(2 * SECOND)?;
+    }
+    for digit in digits.chars() {
+        p.press(&digit.to_string(), HOLD)?;
+        p.on(SECOND)?;
+    }
+    for key in ["lsk", "end"] {
+        p.press(key, HOLD)?;
+        p.on(3 * SECOND)?;
+    }
+    Ok(())
+}
+
+/// A night off (the module's text).
+fn night(c: &mut Checks, build: &'static str, alarm: Option<Alarm>) -> Result<(), Failed> {
+    let (die, idle, keys) = idle(build)?;
+    let mut p = from(&format!("wd2_restart {build}: a night off"), die, idle, false)?;
+    p.run_to(MINUTE_OVER)?;
+    let (set, set_at) = (p.time()?, p.at());
+    let right = |c: &mut Checks, p: &Phone| {
+        let off = p.time()? as i64 - (set + (p.at() - set_at) / (SECOND / 1_000_000)) as i64;
+        c.ok(
+            &format!("the phone's own time is {:.1} s off", off as f64 / 1e6),
+            off.unsigned_abs() <= NIGHT_OFF,
+        )
+    };
+    if let Some((digits, _)) = alarm {
+        set_alarm(&mut p, build, digits)?;
+    }
+    let from = p.at();
+    p.falls()?;
+    let midnight = p.at() + (DAY - p.f.s.rtc().seconds % DAY) * SECOND;
+    p.run_to(midnight - SECOND)?;
+    c.ok(
+        &format!("off until midnight: {:?}", p.power(from)),
+        matches!(p.power(from)[..], [(PowerKind::Off, _)]),
+    )?;
+    let by_clock =
+        |p: &Phone, from| matches!(p.power(from)[..], [(PowerKind::On, by), ..] if by.contains(": the RTC alarm -- "));
+    let from = p.at();
+    if alarm.is_none_or(|(_, at)| at != 0) {
+        p.until("on at midnight", 3 * SECOND, |p| by_clock(p, from))?;
+        let mut sound = Vec::new();
+        p.f.s.drain_audio(&mut sound);
+        sound.clear();
+        let (mut lit, mut shown) = (false, false);
+        p.until("off again", MIDNIGHT_BY, |p| {
+            let st = p.f.s.status();
+            lit |= st.lights.display || st.lights.keypad;
+            shown |= !blank(p);
+            !p.powered()
+        })?;
+        p.f.s.drain_audio(&mut sound);
+        c.ok("on at midnight, no light on", !lit)?;
+        c.ok("the display blank", !shown)?;
+        c.ok("and silent", sound.iter().all(|&v| v == 0))?;
+        let (at, jumped) = (p.at(), p.f.s.assembled().machine.stats().off_jumped);
+        p.run_to(midnight + 5 * 60 * SECOND)?;
+        let jumped = p.f.s.assembled().machine.stats().off_jumped - jumped;
+        c.eq("off, and all its time stepped over", jumped, p.at() - at)?;
+        c.eq("the day taken from the chip's clock", p.f.s.rtc().seconds / DAY, 0)?;
+        c.ok(
+            &format!("on and off once: {:?}", p.power(from)),
+            matches!(p.power(from)[..], [(PowerKind::On, _), (PowerKind::Off, _)]),
+        )?;
+    }
+    if let Some((_, at)) = alarm {
+        let from = if at == 0 { from } else { p.at() };
+        p.run_to(midnight + at * SECOND - SECOND)?;
+        c.ok("off until the alarm", !p.powered())?;
+        p.until("on for the alarm", 3 * SECOND, |p| by_clock(p, from))?;
+        p.until_drawn(
+            "the alarm's note",
+            30 * SECOND,
+            LOWER,
+            ALARM_SHA256[place(build)?][usize::from(at == 0)],
+        )?;
+        c.ok("on, and nothing more said of its power", p.power(from).len() == 1)?;
+        return right(c, &p);
+    }
+    for _ in 0..2 {
+        p.press("power", dct4_wd2::POWER_PRESS)?;
+        p.registers()?;
+        p.until_drawn("the idle screen", STARTED_BY, SOFT_KEYS, &keys)?;
+        right(c, &p)?;
+        p.falls()?;
+        p.on(3 * SECOND)?;
+    }
+    Ok(())
 }
 
 /// What a person does in a fall, and when, in steps from the idle screen.
@@ -374,6 +514,16 @@ fn main() {
             true,
             move |c| restart(c, build),
         ));
+        for (what, alarm) in NIGHTS {
+            trials.push(trial::on_die(
+                &format!(
+                    "wd2: the {phone} off over midnight, {what}: its day counted, and off again until it is wanted"
+                ),
+                build,
+                true,
+                move |c| night(c, build, alarm),
+            ));
+        }
         for fall in &FALLS {
             trials.push(trial::on_die(
                 &format!(

@@ -37,7 +37,8 @@ ngfxe builds its flash image from Nokia's package.
 
 - The Nokia 7610 and the Nokia 6600 are being worked on; ngfxe.com and the Windows download do not offer them yet. In a
   developer build a kept phone's clock now goes on while the app is closed. A phone that was switched off switches on
-  again by the power key or a charger, and a restart its software asks for goes on instead of ending the run.
+  again by the power key or a charger, and a restart its software asks for goes on instead of ending the run. One that
+  is off over midnight has the right date when it is next switched on.
 
 ## 0.4.6 — 2026-12-19
 

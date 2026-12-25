@@ -2539,8 +2539,9 @@ pub(super) static STEPS: &[Row] = &[
                 "--ignored",
             ],
             "a phone of the wd2 family no longer switches off by its power key and on again with what it kept in its \
-             flash, or a restart its software asks for does not come up, or a snapshot taken around either, or a speed \
-             switch off, ends in another state",
+             flash, or a restart its software asks for does not come up, or a night off is not counted and slept through, \
+             or an alarm does not start it, or a snapshot taken around a fall, or a speed switch off, ends in another \
+             state",
         ),
     )
     .of("wd2"),

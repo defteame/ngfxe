@@ -35,6 +35,14 @@ pub const ASKED_BY: u64 = 60 * SECOND;
 const OFF_BY: u64 = 6 * SECOND;
 /// The soft keys' rows of the display.
 pub const SOFT_KEYS: Range<usize> = 190..208;
+/// The kernel's time at its virtual addresses, the same in both phones' kernels \[C:fw\]: its base in microseconds since
+/// the year 0, and the ticks counted since, 64 bits each.
+const TIME: (u32, u32) = (0x8000_17EC, 0x8000_0508);
+/// The kernel's tick in microseconds.
+const TICK_US: u64 = 15_625;
+/// When the phone's time is over its first minute, in steps from power-on, with room: it is set by 32 s \[C:run\], and
+/// its chip's clock is loaded with it, whole minutes alone, at the minute after.
+pub const MINUTE_OVER: u64 = 100 * SECOND;
 
 /// What a phone starts with, beside its die.
 #[derive(Clone, Debug, Default)]
@@ -316,6 +324,20 @@ impl Phone {
         };
         let pa = n.core().mmu().peek_pa(at, |pa| n.fab().word(pa))?;
         n.fab().word(pa)
+    }
+
+    /// The phone's own time in microseconds, as its kernel keeps it.
+    ///
+    /// # Errors
+    ///
+    /// Its kernel's memory is not mapped.
+    pub fn time(&self) -> Result<u64, Failed> {
+        let (base, ticks) = TIME;
+        let long = |at| Some(u64::from(self.word(at)?) | u64::from(self.word(at + 4)?) << 32);
+        match (long(base), long(ticks)) {
+            (Some(base), Some(ticks)) => Ok(base.wrapping_add(ticks.wrapping_mul(TICK_US))),
+            _ => Err(fail("the kernel's time is not mapped")),
+        }
     }
 
     /// The whole machine now.

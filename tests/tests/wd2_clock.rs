@@ -26,13 +26,8 @@ use ngfxe_tests::read_image;
 use ngfxe_tests::session::{Logged, replay_and_hold};
 use ngfxe_tests::soak::SECOND;
 use ngfxe_tests::wd2::PHONES;
-use ngfxe_tests::wd2::phone::{Phone, SOFT_KEYS, Start};
+use ngfxe_tests::wd2::phone::{MINUTE_OVER, Phone, SOFT_KEYS, Start};
 
-/// The kernel's time at its virtual addresses, the same in both phones' kernels \[C:fw\]: its base in microseconds since
-/// the year 0, and the ticks counted since, 64 bits each.
-const TIME: (u32, u32) = (0x8000_17EC, 0x8000_0508);
-/// The kernel's tick in microseconds.
-const TICK_US: u64 = 15_625;
 /// Microseconds a second.
 const US: u64 = 1_000_000;
 /// How long the phone is away between the two sessions, in seconds: a day, three hours and twenty-one minutes.
@@ -40,22 +35,10 @@ const AWAY: u64 = (27 * 60 + 21) * 60;
 /// How far apart the phone's own time and the chip's clock may be, in seconds: the chip takes a new time up at its next
 /// second, and gives and keeps whole ones.
 const OFF: u64 = 3;
-/// When the phone's time is over its first minute, in steps from power-on, with room: it is set by 32 s \[C:run\].
-const MINUTE_OVER: u64 = 100 * SECOND;
 /// Seconds a day.
 const DAY: u64 = 24 * 60 * 60;
 
-/// The time of `p` in microseconds, as its kernel keeps it.
-fn time(p: &Phone) -> Result<u64, Failed> {
-    let (base, ticks) = TIME;
-    let long = |at| Some(u64::from(p.word(at)?) | u64::from(p.word(at + 4)?) << 32);
-    match (long(base), long(ticks)) {
-        (Some(base), Some(ticks)) => Ok(base.wrapping_add(ticks.wrapping_mul(TICK_US))),
-        _ => Err(ngfxe_tests::fail("the kernel's time is not mapped")),
-    }
-}
-
-/// How far `clock`'s time of day is from the phone's own time `now` ([`time`]), in seconds.
+/// How far `clock`'s time of day is from the phone's own time `now` ([`Phone::time`]), in seconds.
 fn apart(clock: RtcState, now: u64) -> u64 {
     let off = (clock.seconds % DAY).abs_diff(now / US % DAY);
     off.min(DAY - off)
@@ -67,7 +50,7 @@ fn kept(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     let mut p = Phone::first_start(&format!("{what}: the first session"), build, read_image(build)?)?;
     let keys = p.rows(SOFT_KEYS);
     p.run_to(MINUTE_OVER)?;
-    let (set, set_at) = (time(&p)?, p.at());
+    let (set, set_at) = (p.time()?, p.at());
     p.falls()?;
     c.ok("switched off", !p.powered())?;
     let (die, left) = (p.f.flash(), p.f.s.rtc());
@@ -95,7 +78,7 @@ fn kept(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     p.registers()?;
     // no question has the idle screen's soft keys
     p.until_drawn("the idle screen", 20 * SECOND, SOFT_KEYS, &keys)?;
-    let now = time(&p)?;
+    let now = p.time()?;
     let want = set + (AWAY + (on_for + p.at()) / SECOND) * US;
     c.ok(
         &format!("the phone's time is {:.1} s off", (now as f64 - want as f64) / 1e6),
@@ -117,7 +100,7 @@ fn kept(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     let mut p = open("kept by an older build", given(RtcState::default()))?;
     p.answers(build)?;
     p.run_to(MINUTE_OVER)?;
-    let off = apart(p.f.s.rtc(), time(&p)?);
+    let off = apart(p.f.s.rtc(), p.time()?);
     c.ok(
         &format!("asked again, its clock is {off} s from the phone's own time"),
         off <= OFF,

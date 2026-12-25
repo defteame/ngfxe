@@ -67,6 +67,15 @@ fn test_uem_rtc_backup_domain() {
     assert_eq!(b.rd(0x11, PC_RTC_READ) & 0x3F, 0);
     b.ctx.now += TPS / 2;
     assert_eq!(b.rd(0x11, PC_RTC_READ) & 0x3F, 1);
+    // S60 writes back the days it read, and waits for 0: any write clears them, and they count on from there.
+    for days in [1, 2] {
+        b.ctx.now += days * 86_400 * TPS;
+        assert_eq!(b.rd(0x01, PC_RTC_READ), days as u32);
+        b.wr(0x01, days as u32, PC_RTC_CLRDAY);
+        assert_eq!(b.rd(0x01, PC_RTC_READ), 0);
+        assert_eq!(b.rd(0x13, PC_RTC_READ), 1);
+        assert_eq!(b.rd(0x11, PC_RTC_READ) & 0x3F, 1);
+    }
     // A power-on reset keeps the backup domain and resets the rest.
     b.wr(0x02, 0x12, PC_RTC_READ);
     b.wr(0x03, 0x1E, PC_RTC_READ);

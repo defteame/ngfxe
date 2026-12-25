@@ -238,7 +238,8 @@ fn test_uem_rtc_load() {
     b.ctx.now += 1;
     assert_eq!(b.rd(0x11, PC_RTC_READ) & 0x3F, 1);
     // The day count is kept.
-    b.wr(0x01, 2, PC_RTC_CLRDAY);
+    b.ctx.now += 2 * 86_400 * TPS;
+    b.uem[0].tick_rtc(&mut b.ctx);
     b.wr(0x03, 0x80 | 23, PC_RTC_READ);
     b.ctx.now += TPS;
     b.uem[0].tick_rtc(&mut b.ctx);
