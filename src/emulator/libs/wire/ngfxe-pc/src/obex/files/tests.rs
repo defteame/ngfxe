@@ -62,6 +62,7 @@ fn put(path: &str, data: &[u8], make: bool, replace: bool) -> FileStep {
         data: data.to_vec(),
         make,
         replace,
+        modified: None,
     }
 }
 
@@ -133,6 +134,31 @@ fn copying_to_the_phone_replaces_only_when_asked() {
         assert_eq!(phone.files["C:/Nokia/note.txt"], b"other");
         assert_eq!(phone.files["C:/Nokia/empty"], b"");
     }
+}
+
+/// A file's date goes with it, and one written over it without a date has none.
+#[test]
+fn a_file_brings_its_date() {
+    let dated = |modified: Option<&str>| FileStep::Write {
+        path: s("E:/Images/b.jpg"),
+        data: vec![7; 3_000],
+        make: false,
+        replace: true,
+        modified: modified.map(s),
+    };
+    let steps = vec![
+        dated(Some("20040921T120000Z")),
+        list("E:/Images"),
+        dated(None),
+        list("E:/Images"),
+    ];
+    let (a, _) = work(Service::PcSuite, steps, 1024);
+    let date = |a: &FileAnswer| match a {
+        FileAnswer::Entries(e) => e.iter().find(|e| e.name == "b.jpg").and_then(|e| e.modified.clone()),
+        other => panic!("no listing: {other:?}"),
+    };
+    assert_eq!(date(&a[1]).as_deref(), Some("20040921T120000Z"));
+    assert_eq!(date(&a[3]), None);
 }
 
 #[test]

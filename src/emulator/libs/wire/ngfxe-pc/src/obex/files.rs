@@ -81,10 +81,13 @@ async fn step<C: Carrier>(
 ) -> Result<FileAnswer, Error> {
     let offers = service.offers();
     Ok(match s {
-        FileStep::Write { path, data, .. } if !offers.look => {
+        FileStep::Write {
+            path, data, modified, ..
+        } if !offers.look => {
             let name = split(path).1;
             let o = Object {
                 mime: Some(super::guess_type(name)),
+                time: modified.as_deref(),
                 ..Object::file(name, data)
             };
             client.put(c, &o, obex_max, progress).await?;
@@ -119,13 +122,18 @@ async fn step<C: Carrier>(
             data,
             make,
             replace,
+            modified,
         } => {
             let (folder, name) = split(path);
             client.go(c, folder, *make).await?;
             if !replace && client.list(c).await?.iter().any(|e| same(&e.name, name)) {
                 return Ok(FileAnswer::Exists);
             }
-            client.put(c, &Object::file(name, data), obex_max, progress).await?;
+            let o = Object {
+                time: modified.as_deref(),
+                ..Object::file(name, data)
+            };
+            client.put(c, &o, obex_max, progress).await?;
             FileAnswer::Done
         }
         FileStep::MakeFolder { path } => {

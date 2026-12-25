@@ -282,6 +282,7 @@ fn write(path: &str, data: &[u8]) -> FileStep {
         data: data.to_vec(),
         make: false,
         replace: true,
+        modified: None,
     }
 }
 

@@ -146,6 +146,7 @@ fn a_folder(c: &mut Checks, p: &mut Phone, drive: &str) -> Result<(), Failed> {
                 data: bytes.clone(),
                 make: true,
                 replace: false,
+                modified: None,
             },
             FileStep::Rename {
                 path: file,

@@ -121,6 +121,8 @@ pub struct Object<'a> {
     pub mime: Option<&'a str>,
     /// Its Description.
     pub description: Option<&'a str>,
+    /// Its Time ([`super::HI_TIME`]).
+    pub time: Option<&'a str>,
     /// Its bytes.
     pub data: &'a [u8],
 }
@@ -133,6 +135,7 @@ impl<'a> Object<'a> {
             name: Some(name),
             mime: None,
             description: None,
+            time: None,
             data,
         }
     }
@@ -265,6 +268,9 @@ impl Client {
         }
         head.push(super::HI_LENGTH);
         head.extend_from_slice(&(o.data.len() as u32).to_be_bytes());
+        if let Some(t) = o.time {
+            head.extend(super::bytes(super::HI_TIME, t.as_bytes()));
+        }
         let room = self.max.min(obex_max).saturating_sub(6).max(1);
         let name = o.name.or(o.description).unwrap_or_default();
         let mut pkt = super::packet(super::PUT, &head);
@@ -456,7 +462,7 @@ impl Client {
     }
 
     /// Has the phone open the file `name` of the folder it is in, as its own file list does: an archive (`.sis`,
-    /// `.jar`) starts its installation \[C:fw\]. Not run on a phone yet.
+    /// `.jar`) starts its installation \[C:fw\].
     ///
     /// # Errors
     ///
@@ -467,6 +473,7 @@ impl Client {
             name: None,
             mime: Some(OPEN_TYPE),
             description: Some(&description),
+            time: None,
             data: &[],
         };
         self.put(c, &o, usize::MAX, Progress::one(0)).await?;

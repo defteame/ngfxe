@@ -18,6 +18,8 @@ pub struct Phone {
     pub folders: BTreeSet<String>,
     /// The files, by their folder and name.
     pub files: BTreeMap<String, Vec<u8>>,
+    /// The dates that came with files.
+    pub dates: BTreeMap<String, String>,
     /// The Inbox's objects: Name, Type, bytes.
     pub inbox: Vec<(String, Option<String>, Vec<u8>)>,
     /// The files it was told to open.
@@ -55,6 +57,7 @@ impl Phone {
                 (String::from("E:/Images/a.jpg"), (0..=255).cycle().take(9000).collect()),
             ]
             .into(),
+            dates: BTreeMap::new(),
             inbox: Vec::new(),
             opened: Vec::new(),
             max,
@@ -89,9 +92,15 @@ impl Phone {
         for n in self.folders.iter().filter_map(|f| child(f)) {
             x += &format!("<folder name=\"{n}\" modified=\"20040921T120000Z\"/>\n");
         }
-        for (n, b) in self.files.iter().filter_map(|(f, b)| Some((child(f)?, b))) {
+        for (f, b) in &self.files {
+            let Some(n) = child(f) else { continue };
             let n = n.replace('&', "&amp;");
-            x += &format!("<file name=\"{n}\" size=\"{}\" user-perm=\"RWD\"/>\n", b.len());
+            let date = self
+                .dates
+                .get(f)
+                .map(|d| format!(" modified=\"{d}\""))
+                .unwrap_or_default();
+            x += &format!("<file name=\"{n}\" size=\"{}\"{date} user-perm=\"RWD\"/>\n", b.len());
         }
         x += "</folder-listing>\n";
         x.into_bytes()
@@ -209,6 +218,8 @@ impl Phone {
                 let name = text(&h, obex::HI_NAME).unwrap_or_default();
                 if self.directed {
                     let path = self.join(&name);
+                    self.dates.remove(&path);
+                    self.dates.extend(text(&h, obex::HI_TIME).map(|t| (path.clone(), t)));
                     self.files.insert(path, data);
                 } else {
                     self.inbox.push((name, kind, data));

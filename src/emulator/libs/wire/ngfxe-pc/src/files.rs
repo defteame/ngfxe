@@ -149,6 +149,8 @@ pub enum FileStep {
         make: bool,
         /// A file of that name is replaced; else it stays, and the answer is [`FileAnswer::Exists`].
         replace: bool,
+        /// When it was last changed, in the words of [`Entry::modified`]; `None`: the phone is told no date.
+        modified: Option<String>,
     },
     /// Another name in the same folder.
     Rename {

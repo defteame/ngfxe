@@ -278,6 +278,7 @@ impl<'a, L: Line> Files<'a, L> {
                 data,
                 make,
                 replace,
+                modified: _, // this service is told no date
             } => {
                 self.put(&native(path), data, *make, *replace).await?;
                 FileAnswer::Done

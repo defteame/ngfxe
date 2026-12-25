@@ -58,6 +58,8 @@ pub const HI_DESCRIPTION: u8 = 0x05;
 pub const HI_TYPE: u8 = 0x42;
 /// Header: Length (4 bytes).
 pub const HI_LENGTH: u8 = 0xC3;
+/// Time: the date of the object, `YYYYMMDDTHHMMSS`, with a `Z` behind it where it is UTC.
+pub const HI_TIME: u8 = 0x44;
 /// Header: Body.
 pub const HI_BODY: u8 = 0x48;
 /// Header: End of Body.

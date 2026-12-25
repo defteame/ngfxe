@@ -639,6 +639,7 @@ fn the_phones_folders_in_one_session() {
             data: big.clone(),
             make: true,
             replace: false,
+            modified: None,
         },
         FileStep::Open {
             path: String::from("E:\\Others\\game.sis"),
