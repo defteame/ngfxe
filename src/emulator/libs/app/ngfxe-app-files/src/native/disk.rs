@@ -227,9 +227,10 @@ fn words(e: &io::Error) -> String {
 pub trait Meanwhile {
     /// The phone's files as they are now.
     fn reader(&self) -> &Reader;
-    /// How far `b` is, about ten times a second and when it starts to wait; `false`: the person stopped it.
+    /// How far `b` is, about ten times a second and when it starts to wait, and what came meanwhile taken; `false`: the
+    /// person stopped it.
     fn go_on(&mut self, b: &Batch) -> bool;
-    /// The phone's flash read again, waited for until `until`; `false`: it was not.
+    /// The phone's flash read again, in the last [`Meanwhile::go_on`] or waited for until `until`; `false`: it was not.
     fn flash(&mut self, until: Instant) -> bool;
 }
 
@@ -340,11 +341,12 @@ fn write_all(b: &mut Batch, mut sink: Sink, elsewhere: bool, m: &mut impl Meanwh
                 None
             }
             Next::Waiting => {
-                let paused = m.reader().paused();
                 if !m.go_on(b) {
                     return Ok(ended(b, sink, wrote, true));
                 }
-                if paused || !m.flash(until) {
+                // a paused phone writes nothing on: only a flash that came already tells more
+                let until = if m.reader().paused() { Instant::now() } else { until };
+                if !m.flash(until) {
                     b.give_up(m.reader());
                 }
                 None

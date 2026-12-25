@@ -30,6 +30,8 @@ struct Helper<W> {
     /// The save under way, and whether it was stopped.
     saving: Option<u32>,
     stopped: bool,
+    /// The last [`Meanwhile::go_on`] took a flash, or what else a save waits for: [`Meanwhile::flash`] has it already.
+    came: bool,
     /// The app is gone: nothing more to do.
     gone: bool,
 }
@@ -60,6 +62,7 @@ pub fn run(input: impl Read + Send + 'static, out: impl Write) {
         later: Vec::new(),
         saving: None,
         stopped: false,
+        came: false,
         gone: false,
     };
     while !h.gone {
@@ -224,7 +227,8 @@ impl<W: Write> Helper<W> {
         }
     }
 
-    /// What came while a save runs: the flash, a file's bytes and a stop at once, the rest after it.
+    /// What came while a save runs: the flash, a file's bytes and a stop at once, the rest after it. Whether the files
+    /// were read again.
     fn between(&mut self, ask: Ask, bytes: Vec<u8>) -> bool {
         match ask {
             Ask::Flash(_) | Ask::Card { .. } | Ask::Dropped { .. } | Ask::Failed { .. } | Ask::Prebuilt { .. } => {
@@ -258,11 +262,10 @@ impl<W: Write> Meanwhile for Helper<W> {
             let saving = Box::new(b.progress());
             self.answer(&Answer::Saving { id, saving }, &[]);
         }
+        self.came = false;
         loop {
             match self.rx.try_recv() {
-                Ok((ask, bytes)) => {
-                    let _ = self.between(ask, bytes);
-                }
+                Ok((ask, bytes)) => self.came |= self.between(ask, bytes),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
                     self.gone = true;
@@ -274,6 +277,9 @@ impl<W: Write> Meanwhile for Helper<W> {
     }
 
     fn flash(&mut self, until: Instant) -> bool {
+        if std::mem::take(&mut self.came) {
+            return true;
+        }
         loop {
             let left = until.saturating_duration_since(Instant::now());
             match self.rx.recv_timeout(left) {

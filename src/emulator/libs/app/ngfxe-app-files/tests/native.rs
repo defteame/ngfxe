@@ -12,7 +12,7 @@ mod support;
 
 use std::io::{Read, Write};
 use std::path::Path;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
 use std::time::{Duration, Instant};
 
 use ngfxe_app_files::PhoneTime;
@@ -471,6 +471,94 @@ fn the_helper_waits_for_a_file_the_phone_is_writing_and_stops_when_told() {
     let s = a.until(over);
     assert!(!s.cancelled && s.files == 2 && s.left_out.is_empty(), "{s:?}");
     a.end();
+}
+
+/// The helper's answers to a save, and the app that hears them: as the notice comes that the save waits, it hands over
+/// the flash it has for the pipe, and the notice's write ends once the helper has that.
+struct HandsOver {
+    answer: Vec<u8>,
+    flash: Option<(SyncSender<Vec<u8>>, Vec<u8>)>,
+    saved: Sender<FilesSaved>,
+}
+
+impl Write for HandsOver {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.answer.extend(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        let answer = std::mem::take(&mut self.answer);
+        match wire::read::<Answer>(&mut &answer[..])? {
+            Some((Answer::Saving { saving, .. }, _)) if !saving.waiting.is_empty() => {
+                if let Some((asks, f)) = self.flash.take() {
+                    // the pipe holds nothing, so the empty piece is taken when the helper asks for what follows the flash
+                    for piece in [f, Vec::new()] {
+                        asks.send(piece).map_err(std::io::Error::other)?;
+                    }
+                }
+            }
+            Some((Answer::Saved { saved, .. }, _)) => {
+                self.flash = None;
+                self.saved.send(*saved).map_err(std::io::Error::other)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+/// The flash that shows a file settled may come in the very moment the app hears that the save waits for it: it is the
+/// one waited for, and a phone paused until then runs again with it.
+#[test]
+fn a_flash_that_comes_as_a_save_begins_to_wait_is_the_one_it_waits_for() {
+    let d = die(&[
+        file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(1)),
+        file("Gallery/Images", "Image002.jpg", 0x20001, &jpeg(2)).on_page(1),
+    ]);
+    let frame = |a: &Ask, bytes: &[u8]| {
+        let mut f = Vec::new();
+        wire::write(&mut f, a, &[bytes]).expect("a frame");
+        f
+    };
+    let flash = |whole, paused, guest_us, changed: Vec<(u32, u64)>| {
+        Ask::Flash(Flash {
+            whole,
+            running: true,
+            paused,
+            followed: true,
+            guest_us,
+            changed,
+            ..Flash::default()
+        })
+    };
+    for paused in [false, true] {
+        let dir = TempDir::new("files-as-it-waits").expect("a scratch folder");
+        let (asks, input) = sync_channel(0);
+        let (saved, end) = channel();
+        let out = HandsOver {
+            answer: Vec::new(),
+            flash: Some((asks.clone(), frame(&flash(false, false, QUIET_US, Vec::new()), &[]))),
+            saved,
+        };
+        let helper = std::thread::spawn(move || {
+            ngfxe_app_files::native::helper::run(Pipe(input, Vec::new()), out);
+        });
+        let save = Ask::Save {
+            id: 1,
+            what: What::Everything(vec![FileGroup::Photos], true, None),
+            to: To::NewFolder(dir.path().to_owned()),
+        };
+        for f in [
+            frame(&flash(true, paused, 0, vec![(block_of_page(1), 0)]), &d),
+            frame(&save, &[]),
+        ] {
+            asks.send(f).expect("asked");
+        }
+        let s = end.recv().expect("saved");
+        assert!(s.files == 2 && s.left_out.is_empty(), "paused {paused}: {s:?}");
+        drop(asks);
+        helper.join().expect("ended with its input");
+    }
 }
 
 #[test]
