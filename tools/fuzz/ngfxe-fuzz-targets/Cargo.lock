@@ -1576,6 +1576,7 @@ dependencies = [
  "ngfxe-pmic-uem",
  "ngfxe-regs",
  "ngfxe-sounds",
+ "ngfxe-subsys-accline",
  "ngfxe-subsys-lead3",
  "ngfxe-subsys-radio",
  "ngfxe-um",
@@ -1816,6 +1817,17 @@ dependencies = [
 [[package]]
 name = "ngfxe-sounds"
 version = "0.4.6"
+
+[[package]]
+name = "ngfxe-subsys-accline"
+version = "0.4.6"
+dependencies = [
+ "ngfxe-emu-core",
+ "ngfxe-emu-state",
+ "ngfxe-ip-upp",
+ "ngfxe-part-input",
+ "ngfxe-pmic-uem",
+]
 
 [[package]]
 name = "ngfxe-subsys-lead3"

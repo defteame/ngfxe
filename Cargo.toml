@@ -78,6 +78,7 @@ ngfxe-emu-spec = { path = "src/emulator/libs/runtime/ngfxe-emu-spec" }
 ngfxe-emu-session = { path = "src/emulator/libs/runtime/ngfxe-emu-session" }
 ngfxe-emu-factory = { path = "src/emulator/libs/runtime/ngfxe-emu-factory" }
 ngfxe-node-upp = { path = "src/emulator/libs/nodes/ngfxe-node-upp" }
+ngfxe-subsys-accline = { path = "src/emulator/libs/nodes/ngfxe-subsys-accline" }
 ngfxe-subsys-lead3 = { path = "src/emulator/libs/nodes/ngfxe-subsys-lead3" }
 ngfxe-subsys-radio = { path = "src/emulator/libs/nodes/ngfxe-subsys-radio" }
 ngfxe-node-tiku = { path = "src/emulator/libs/nodes/ngfxe-node-tiku" }

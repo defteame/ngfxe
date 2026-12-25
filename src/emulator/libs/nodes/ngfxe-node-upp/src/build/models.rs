@@ -547,7 +547,7 @@ fn identified(
             fit.id
         )));
     };
-    let mut a = AccLineFit::new(fit, p.vout, bf.detect_out);
+    let mut a = AccLineFit::new(fit, p.vout, bf.detect_out, wiring::ACCLINE_FIQ);
     a.supply(p.vout.on(pup, uem), 0);
     Ok(Some(Box::new(a)))
 }

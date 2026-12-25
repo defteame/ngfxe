@@ -256,53 +256,22 @@ impl UppNode {
     }
 }
 
-/// An identity word as the accessory line's lines spell it: `2.1 v1`.
-fn identity_words(word: u16) -> String {
-    format!("{}.{} v{}", word >> 10, (word >> 5) & 0x1F, word & 0x1F)
-}
-
 impl UppNode {
-    /// An identified accessory put in or pulled out at the Pop-Port, resolved against what is on the line now: `In`
-    /// puts it on (another there comes out first), `Out` pulls it (word 0: whatever is on the line), `Toggle` the other
-    /// way; each change of the line raises the power chip's HEAD event. Unsupported without the Pop-Port's engine.
+    /// An identified accessory put in or pulled out at the Pop-Port ([`crate::accline::AccLineFit::plug`]); each edge
+    /// of the line raises the power chip's HEAD event. Unsupported without the Pop-Port's engine.
     fn accessory_input(&mut self, word: u16, how: PlugHow) -> Applied {
         let f = &mut *self.fab;
         let Some(a) = f.d.accline.as_deref_mut() else {
             return Applied::Unsupported;
         };
-        let on = a.on_line();
-        let to = match how {
-            PlugHow::In | PlugHow::Edge(true) => Some(word),
-            PlugHow::Out | PlugHow::Edge(false) if word == 0 || on == Some(word) => None,
-            PlugHow::Out | PlugHow::Edge(false) => return Applied::Nothing,
-            PlugHow::Toggle if on == Some(word) => None,
-            PlugHow::Toggle => Some(word),
-        };
-        let now = f.cx.now;
-        let (moved, out) = a.set_on_line(to, now);
-        if !moved {
+        let Some(m) = a.plug(word, how, f.cx.now, f.cx.steps) else {
             return Applied::Nothing;
-        }
-        // the line moves once for a pull and once for a plug
-        if out.is_some() {
-            f.d.uem.accessory_line_event(&mut f.cx);
-        }
-        if to.is_some() {
+        };
+        for _ in 0..m.edges {
             f.d.uem.accessory_line_event(&mut f.cx);
         }
         f.drain();
-        let steps = f.cx.steps;
-        let line = match (out, to) {
-            (Some(o), Some(i)) => format!(
-                "ACCESSORY step {steps} {} out, {} in",
-                identity_words(o),
-                identity_words(i)
-            ),
-            (Some(o), None) => format!("ACCESSORY step {steps} {} out", identity_words(o)),
-            (None, Some(i)) => format!("ACCESSORY step {steps} {} in", identity_words(i)),
-            (None, None) => return Applied::Nothing,
-        };
-        Applied::Done { line: Some(line) }
+        Applied::Done { line: Some(m.line) }
     }
 }
 

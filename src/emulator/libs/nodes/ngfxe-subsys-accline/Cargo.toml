@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-subsys-accline"
+description = "The Pop-Port's accessory line as nodes compose it: the engine behind it, the accessory on it and its supply's switch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+# the engine behind the line, in PUP, and the pins that may switch the supply
+ngfxe-ip-upp = { workspace = true }
+# the accessory
+ngfxe-part-input = { workspace = true }
+# the power chip, whose converter reads the line and whose output may switch the supply
+ngfxe-pmic-uem = { workspace = true }

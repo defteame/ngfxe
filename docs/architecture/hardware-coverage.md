@@ -876,7 +876,7 @@ The rules behind the table:
 |---|---|---|---|---:|
 | `ngfxe-node-<...>` | in the workspace: `ngfxe-node-tiku`, `ngfxe-node-upp`, `ngfxe-node-wd2`; designed: `ngfxe-node-da250`, `ngfxe-node-mad`, `ngfxe-node-nomadik`, `ngfxe-node-omap1`, `ngfxe-node-omap2`, `ngfxe-node-rap` | `soc` 37, `block-table` 6 | — | 43 |
 | `ngfxe-cpu-arm` | in the workspace | `core` 8 | — | 8 |
-| `ngfxe-subsys-<...>` | in the workspace: `ngfxe-subsys-lead3`, `ngfxe-subsys-radio` | `dsp` 8 | — | 8 |
+| `ngfxe-subsys-<...>` | in the workspace: `ngfxe-subsys-accline`, `ngfxe-subsys-lead3`, `ngfxe-subsys-radio` | `dsp` 8 | — | 8 |
 | `ngfxe-links` | designed: design:architecture to 3.4; design:multi-node | `link` 4 | — | 4 |
 | `ngfxe-pmic-<...>` | in the workspace: `ngfxe-pmic-uem`; designed: `ngfxe-pmic-aem`, `ngfxe-pmic-ccont`, `ngfxe-pmic-gazoo`, `ngfxe-pmic-menelaus`, `ngfxe-pmic-retu`, `ngfxe-pmic-tahvo`, `ngfxe-pmic-touareg` | `pmic` 18 | — | 18 |
 | `ngfxe-part-power` | in the workspace | `power` 1, `light` 1, `battery` 18 | — | 20 |

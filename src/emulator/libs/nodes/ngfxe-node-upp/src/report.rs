@@ -260,21 +260,7 @@ impl UppNode {
             ));
         }
         if let Some(a) = d.accline.as_deref() {
-            let fit = a.fit();
-            let vout = match a.vout() {
-                crate::accline::Vout::Pin(pin) => format!("GenIO {pin}"),
-                crate::accline::Vout::Uemek => String::from("the UEMEK's device 2 register 0x19 bit 7"),
-            };
-            let what = if fit.is_empty() {
-                String::from("none yet (an identified accessory can be plugged in while the phone runs)")
-            } else {
-                format!("{} ({}.{} v{})", fit.id, fit.class, fit.ty, fit.version)
-            };
-            out.push(format!(
-                "accessory {what} at the Pop-Port: its line on ADC channel {}, its supply switched by {vout}; the \
-                 accessory line's engine at PUP +0x34",
-                crate::accline::LINE_CHANNEL
-            ));
+            out.push(a.words());
         }
         out
     }

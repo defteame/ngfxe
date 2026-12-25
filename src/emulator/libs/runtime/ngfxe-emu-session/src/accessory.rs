@@ -11,7 +11,7 @@
 //! with the line and nothing on it (`--fit pop-port=empty`), then plug in what is kept. A snapshot of a phone made
 //! without the line, or with an accessory fitted, has another options identity. A session with the line restores it
 //! under that identity and takes its own back after; the node builds the line as it does for a snapshot that lacks its
-//! section (`ngfxe_node_upp::accline`).
+//! section (`ngfxe_subsys_accline`).
 
 use alloc::format;
 use alloc::string::String;
