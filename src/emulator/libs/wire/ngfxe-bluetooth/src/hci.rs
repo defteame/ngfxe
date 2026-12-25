@@ -270,6 +270,8 @@ pub mod error {
     pub const LOCAL_ENDED: u8 = 0x16;
     /// Pairing Not Allowed.
     pub const PAIRING_NOT_ALLOWED: u8 = 0x18;
+    /// LMP Response Timeout.
+    pub const ANSWER_TIMEOUT: u8 = 0x22;
 }
 
 /// The bytes of a Local Name, NUL-padded.

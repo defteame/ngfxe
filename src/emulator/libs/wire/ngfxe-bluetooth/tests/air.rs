@@ -2,7 +2,7 @@
 
 //! The air's frames: each kind read back as it was written, and what a cut or foreign one is read as.
 
-use ngfxe_bluetooth::air::{self, Body, DATA_MAX, EVERYONE, FRAME_MAX, Frame};
+use ngfxe_bluetooth::air::{self, Body, DATA_MAX, EVERYONE, FRAME_MAX, Frame, HEAD, MARK, QUIET};
 use proptest::prelude::*;
 
 const A: [u8; 6] = [1, 2, 3, 4, 5, 6];
@@ -72,7 +72,7 @@ fn the_bytes_of_a_frame() {
     assert_eq!(
         &f.write()[..],
         [
-            16, 0, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 1, 2, 3, 4, 5, 6, 0x33, 0x8B, 0x9E
+            0xB7, 16, 0, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 1, 2, 3, 4, 5, 6, 0x33, 0x8B, 0x9E
         ]
     );
 }
@@ -85,7 +85,7 @@ fn a_cut_or_foreign_frame_is_none() {
             assert_eq!(air::read(&w[..n]), None, "its length says more");
         }
     }
-    assert_eq!(air::length(&[5]), None);
+    assert_eq!(air::length(&[MARK, 5]), None);
     // a kind not known here, its length whole
     let mut w = Frame {
         to: A,
@@ -94,8 +94,65 @@ fn a_cut_or_foreign_frame_is_none() {
     }
     .write()
     .to_vec();
-    w[2] = 200;
-    assert_eq!((air::length(&w), air::read(&w)), (Some(15), None));
+    w[3] = 200;
+    assert_eq!((air::length(&w), air::read(&w)), (Some(HEAD), None));
+    // no mark, too short, too long
+    for (at, x) in [(0, 0), (1, 12), (2, 2)] {
+        let mut w = w.clone();
+        w[at] = x;
+        assert_eq!((air::length(&w), air::read(&w)), (None, None));
+    }
+}
+
+/// The whole frames heard in `stream`.
+fn heard(stream: &[u8]) -> Vec<Vec<u8>> {
+    let (mut b, mut n, mut out) = ([0; FRAME_MAX], 0, Vec::new());
+    for &x in stream {
+        n = air::hear(&mut b, n, x);
+        if air::length(&b[..n]) == Some(n) {
+            out.push(b[..n].to_vec());
+            n = 0;
+        }
+    }
+    out
+}
+
+#[test]
+fn a_stream_is_heard_frame_by_frame() {
+    let all: Vec<Vec<u8>> = bodies()
+        .iter()
+        .map(|&body| Frame { to: A, from: B, body }.write().to_vec())
+        .collect();
+    assert_eq!(heard(&all.concat()), all);
+    // what stands between them is passed over, marks among it too
+    let noise = [&[1, 2, 3][..], &[MARK], &[MARK, MARK, 0xFF], &[MARK, 0, 0], &[0; 5]];
+    for n in noise {
+        assert_eq!(heard(&all.join(n)), all, "{n:?}");
+    }
+}
+
+#[test]
+fn a_stream_cut_anywhere_is_heard_again_behind_the_quiet() {
+    let hello = Frame {
+        to: EVERYONE,
+        from: B,
+        body: Body::Hello,
+    }
+    .write();
+    for body in bodies() {
+        let w = Frame { to: A, from: B, body }.write();
+        for n in 0..w.len() {
+            // begun and never ended, and ended without its beginning
+            for part in [&w[..n], &w[n..]] {
+                let stream = [part, &QUIET, &hello].concat();
+                assert_eq!(
+                    heard(&stream).last().map(Vec::as_slice),
+                    Some(&hello[..]),
+                    "{body:?} at {n}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -121,9 +178,9 @@ fn a_packets_time_on_the_air() {
 proptest! {
     /// Any bytes read without a panic, and what reads is written back as it came.
     #[test]
-    fn any_bytes(kind in 0u8..32, rest in prop::collection::vec(any::<u8>(), 12..FRAME_MAX - 3)) {
-        let mut w = ((1 + rest.len()) as u16).to_le_bytes().to_vec();
-        w.push(kind);
+    fn any_bytes(kind in 0u8..32, rest in prop::collection::vec(any::<u8>(), 12..FRAME_MAX - 4)) {
+        let [l, h] = ((1 + rest.len()) as u16).to_le_bytes();
+        let mut w = vec![MARK, l, h, kind];
         w.extend(&rest);
         if let Some(f) = air::read(&w) {
             let again = f.write();

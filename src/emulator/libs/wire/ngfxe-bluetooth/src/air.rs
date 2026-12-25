@@ -6,9 +6,11 @@
 //! hopping, no packet type and no retransmission here, and a pairing crosses as its outcome (the code entered at one side
 //! is compared with the other's, and the key both keep is a number), without any of the radio's key mathematics.
 //!
-//! A frame: its length (two bytes, low first: of what follows), its kind, the station it is for and the one it is from
-//! (addresses as the host interface has them, the LAP's low byte first), and its [`Body`]. [`EVERYONE`] is for every
-//! station in range. A frame of a kind not known here is skipped by its length.
+//! A frame: [`MARK`], its length (two bytes, low first: of what follows), its kind, the station it is for and the one it
+//! is from (addresses as the host interface has them, the LAP's low byte first), and its [`Body`]. [`EVERYONE`] is for
+//! every station in range. A frame of a kind not known here is skipped by its length. What stands between frames and is
+//! no mark is passed over ([`hear`]), so a station whose stream may have been cut in the middle of a frame says
+//! [`QUIET`] first and is understood from there.
 //!
 //! Every station sends and answers the same kinds, so a phone, a PC and another phone are alike:
 //!
@@ -27,12 +29,16 @@ pub const EVERYONE: Address = [0xFF; 6];
 
 /// The most data of one frame: a DH5 packet's \[C:doc: Core Specification 1.1, part B, 4.4.3\].
 pub const DATA_MAX: usize = 339;
-/// A frame before its body: the length, the kind, the two addresses.
-pub const HEAD: usize = 15;
+/// The byte a frame begins with.
+pub const MARK: u8 = 0xB7;
+/// A frame before its body: the mark, the length, the kind, the two addresses.
+pub const HEAD: usize = 16;
 /// The longest body: a flag and the data.
 pub const BODY_MAX: usize = 1 + DATA_MAX;
 /// The longest frame.
 pub const FRAME_MAX: usize = HEAD + BODY_MAX;
+/// Nothing, for as long as the longest frame lasts: whatever was begun before it is over after it.
+pub const QUIET: [u8; FRAME_MAX] = [0; FRAME_MAX];
 
 /// The silence on a link after which its other side is asked for a sign, in microseconds \[S\].
 pub const POLL_US: u64 = 5_000_000;
@@ -182,7 +188,7 @@ impl Frame<'_> {
             b: [0; FRAME_MAX],
             n: 0,
         };
-        o.put(&[0, 0, 0]);
+        o.put(&[MARK, 0, 0, 0]);
         o.put(&self.to);
         o.put(&self.from);
         let kind = match self.body {
@@ -266,19 +272,48 @@ impl Frame<'_> {
                 kind::ROLE_IS
             }
         };
-        let [l, h] = ((o.n - 2) as u16).to_le_bytes();
-        if let Some(head) = o.b.first_chunk_mut::<3>() {
-            *head = [l, h, kind];
+        let [l, h] = ((o.n - 3) as u16).to_le_bytes();
+        if let Some(head) = o.b.first_chunk_mut::<4>() {
+            *head = [MARK, l, h, kind];
         }
         o
     }
 }
 
-/// The whole length of the frame that begins with `bytes`, once its two length bytes are there.
+/// The whole length of the frame that begins with `bytes`, once its length bytes are there; `None` too where no frame
+/// begins.
 #[must_use]
 pub fn length(bytes: &[u8]) -> Option<usize> {
-    let l = bytes.first_chunk::<2>()?;
-    Some(2 + usize::from(u16::from_le_bytes(*l)))
+    let &[mark, l, h] = bytes.first_chunk::<3>()?;
+    let n = 3 + usize::from(u16::from_le_bytes([l, h]));
+    (mark == MARK && (HEAD..=FRAME_MAX).contains(&n)).then_some(n)
+}
+
+/// The stream's next byte `x` behind the `n` bytes of a frame already in `b`. Returns how many there are now: the frame
+/// is whole when that is its [`length`], and the next begins with an `n` of 0. What cannot be a frame's beginning is
+/// passed over.
+#[must_use]
+pub fn hear(b: &mut [u8; FRAME_MAX], n: usize, x: u8) -> usize {
+    let mut n = n.min(FRAME_MAX - 1);
+    if let Some(at) = b.get_mut(n) {
+        *at = x;
+    }
+    n += 1;
+    loop {
+        let got = b.get(..n).unwrap_or(&[]);
+        // a wrong beginning shows at its first byte or its third: the next mark behind it may begin the frame
+        let wrong = match got {
+            [] => false,
+            [first, _, _] => *first != MARK || length(got).is_none(),
+            [first, ..] => *first != MARK,
+        };
+        if !wrong {
+            return n;
+        }
+        let next = got.iter().skip(1).position(|&x| x == MARK).map_or(n, |at| 1 + at);
+        b.copy_within(next..n, 0);
+        n -= next;
+    }
 }
 
 /// The frame `bytes` are, all of one frame with its length; `None` for one of a kind not known here or cut short.
@@ -287,7 +322,7 @@ pub fn read(bytes: &[u8]) -> Option<Frame<'_>> {
     if length(bytes)? != bytes.len() {
         return None;
     }
-    let (kind, rest) = bytes.get(2..)?.split_first()?;
+    let (kind, rest) = bytes.get(3..)?.split_first()?;
     let (to, rest) = rest.split_first_chunk::<6>()?;
     let (from, b) = rest.split_first_chunk::<6>()?;
     let one = || b.first().copied();
