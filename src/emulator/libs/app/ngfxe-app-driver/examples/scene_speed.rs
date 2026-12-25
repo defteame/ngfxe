@@ -10,7 +10,7 @@
 //! scene_speed DIE --steps N [--snapshot-in FILE] [--snapshot-out FILE] [--keys SPEC] [--plug STEP:CONNECTOR=ACCESSORY]
 //!             [--call-in STEP:FROM] [--camera FILE|pattern] [--speed-on NAME]... [--speed-off NAME]...
 //!             [--session | --paced] [--interactive] [--every N] [--no-kept] [--takes N] [--queue MS] [--floor MS]
-//!             [--adaptive] [--hash] [--profile-in FILE] [--profile-out FILE]
+//!             [--adaptive] [--hash] [--line] [--profile-in FILE] [--profile-out FILE]
 //!             [--bare | --operator] [--screenshot FILE.png] [--day FILE.json] [--trace FILE.json] [--shots DIR]
 //! ```
 //!
@@ -36,9 +36,13 @@
 //! alone, for making a held state). `--speed-on` and `--speed-off` set the node's speed switches as the apps' flags do.
 //! `--hash` prints the end's step and snapshot digest (the session alone's; the driver's, saved as the apps save one,
 //! at the step its last slice ended), so two ways over the same steps can be shown to end the same; the session alone's
-//! also one digest of all its sound and of each new screen with its step. `--screenshot`
+//! also one digest of all its sound and of each new screen with its step, and the sound's alone (two ways may end a budget
+//! some hundred steps apart, and look at other screens then). `--screenshot`
 //! keeps the screen at the end as a PNG (a pixel a pixel), so what a scene drew there (the heavy load's cells among it)
 //! can be read.
+//!
+//! `--line` lends a processor of the phone's a line to a thread that shares nothing else with it, as a page's second
+//! worker does, in place of a thread that shares its memory.
 //!
 //! `--profile-out` keeps the translators' profile at the end, as the apps keep it beside a phone, and `--profile-in` starts
 //! from such a file, as the phone's next session does; without it every run starts its translators cold. With either the
@@ -130,6 +134,7 @@ mod scene {
         /// The queue adaptive (`--adaptive`): in step until a slowdown arms it.
         adaptive: bool,
         hash: bool,
+        line: bool,
         /// The translators' profile to start from (`--profile-in`), and where the end's is kept (`--profile-out`).
         profile_in: Option<String>,
         profile_out: Option<String>,
@@ -202,6 +207,7 @@ mod scene {
             floor: ngfxe_app_proto::protocol::sound_ring::KEY_FLOOR_MS,
             adaptive: false,
             hash: false,
+            line: false,
             profile_in: None,
             profile_out: None,
             shot: None,
@@ -250,6 +256,7 @@ mod scene {
                 "--interactive" => a.interactive = true,
                 "--no-kept" => a.kept = false,
                 "--hash" => a.hash = true,
+                "--line" => a.line = true,
                 "--profile-in" => a.profile_in = Some(val()?),
                 "--profile-out" => a.profile_out = Some(val()?),
                 "--screenshot" => a.shot = Some(val()?),
@@ -488,6 +495,12 @@ mod scene {
             println!("profile   {} from {p}", counted(&b));
             i.dsp_xlat_profile = Some(b);
         }
+        #[cfg(feature = "wd2")]
+        if let Some(core) = i.core.clone().filter(|_| a.line) {
+            i.line = Some(ngfxe_emu_session::line::Lines::new(move || {
+                Some(ngfxe_emu_session::second::line(&core))
+            }));
+        }
         ngfxe_app_driver::switches::apply(&mut i, true, &a.speed);
         Ok((o, i))
     }
@@ -668,7 +681,8 @@ mod scene {
         plugs.sort_by_key(|p| p.0);
         let mut plugs = plugs.into_iter().peekable();
         let mut m = Meter::new(a.every, start);
-        let (mut out, mut samples, mut screens, mut shown) = (Sha256::new(), 0u64, 0u64, None);
+        let (mut out, mut heard) = (Sha256::new(), Sha256::new());
+        let (mut samples, mut screens, mut shown) = (0u64, 0u64, None);
         let mut events = Vec::new();
         println!(
             "way       the session alone{}, from step {start}; {}",
@@ -694,7 +708,10 @@ mod scene {
             s.drain_audio(&mut pcm);
             if a.hash {
                 samples += pcm.len() as u64;
-                pcm.iter().for_each(|x| out.update(&x.to_le_bytes()));
+                for x in pcm.iter().map(|x| x.to_le_bytes()) {
+                    out.update(&x);
+                    heard.update(&x);
+                }
                 if let Some(f) = s.frames().first().filter(|f| shown != Some(f.generation)) {
                     shown = Some(f.generation);
                     screens += 1;
@@ -729,7 +746,6 @@ mod scene {
         }
         m.end(s.steps());
         shoot(&s, a.shot.as_deref())?;
-        keep_profile(&s, a)?;
         if a.hash || a.snap_out.is_some() {
             s.command(Command::SaveSnapshot);
             events.clear();
@@ -751,12 +767,14 @@ mod scene {
                     "output    {samples} sound sample(s) and {screens} screen(s) as they came, {}",
                     HexDigits::<64>::of(&out.finalize())
                 );
+                println!("heard     {}", HexDigits::<64>::of(&heard.finalize()));
             }
             if let Some(p) = &a.snap_out {
                 std::fs::write(p, &bytes).map_err(|e| format!("{p}: {e}"))?;
                 println!("snapshot  {} bytes to {p}", bytes.len());
             }
         }
+        keep_profile(&s, a)?;
         Ok(())
     }
 
