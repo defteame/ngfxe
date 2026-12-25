@@ -510,15 +510,27 @@ pub(super) static STEPS: &[Row] = &[
              the procedure table with its row",
         ),
     ),
-    // the wd2 family's factory trial, its synthetic pair (the 7610's legs, ignored, are the default tier's)
+    // the wd2 family's factory trial, its synthetic pair (the 7610's legs, ignored, are the default tier's), and the
+    // restart trial's synthetic phone (its legs on the phones' dies, ignored, are the long tier's)
     Row::new(
         "features-wd2-trials",
-        "check-features: the wd2 family's factory trial, its leg with no firmware",
+        "check-features: the wd2 family's factory and restart trials, their legs with no firmware",
         In::Fast,
         Run::Feature(
-            &["test", "-p", "ngfxe-tests", "--features", "wd2", "--test", "wd2_factory", "--locked"],
+            &[
+                "test",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_factory",
+                "--test",
+                "wd2_restart",
+                "--locked",
+            ],
             "the wd2 family's factory trial does not build, or its synthetic pair is not laid and held to both of \
-             Nokia's ROM digests",
+             Nokia's ROM digests; or a phone that resets itself passes a trial that asks for none",
         ),
     ),
     // nor does anything else test the session with it: its WD2 opener's own tests
@@ -2471,6 +2483,33 @@ pub(super) static STEPS: &[Row] = &[
             ],
             "the wd2 family's camera no longer shows its picture: no picture came in at the camera port, the \
              viewfinder or the picture taken does not show the test card's bars, or the run stopped",
+        ),
+    )
+    .of("wd2"),
+    // the wd2 family's phones off and on again and restarted by their software, each one's die started again (needs the
+    // dies in NGFXE_CACHE, which features-wd2-factory makes; each skips, and says so, without its own)
+    Row::new(
+        "features-wd2-restart",
+        "the wd2 family's phones switched off and on again, and restarted by their software (wd2_restart)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_restart",
+                "--locked",
+                "--",
+                "--ignored",
+            ],
+            "a phone of the wd2 family no longer switches off by its power key and on again with what it kept in its \
+             flash, or a restart its software asks for does not come up, or a snapshot taken around either, or a speed \
+             switch off, ends in another state",
         ),
     )
     .of("wd2"),

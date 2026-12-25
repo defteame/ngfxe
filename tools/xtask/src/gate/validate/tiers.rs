@@ -1298,6 +1298,7 @@ features-wd2-clock long wd2
 features-wd2-card long wd2
 features-wd2-recorder long wd2
 features-wd2-camera long wd2
+features-wd2-restart long wd2
 long-sounds-variants long
 long-lle-codecs long upp
 long-lle-shadow long upp
@@ -1627,6 +1628,7 @@ parity-tier-ab parity
         assert!(covers("ngfxe-tests", "wd2_mcu_boot", None));
         assert!(covers("ngfxe-tests", "wd2_boot", None));
         assert!(covers("ngfxe-tests", "wd2_internet", None));
+        assert!(covers("ngfxe-tests", "wd2_restart", None));
         // the long tier's rows run their trials unignored: none asks for ignored tests
         for t in [
             "wd2_liveness",

@@ -1,0 +1,391 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The WD2 phones (the 7610 and the 6600, [`PHONES`]) switched off and on again, and restarted by their own software.
+//! Needs `--features wd2`.
+//!
+//! One leg has no firmware and always runs: a synthetic die whose first instructions store 4 to `CTSIARR`. The session
+//! goes on after a reset, so nothing but [`steady`] tells a trial that its phone fell over; the leg shows that it does.
+//!
+//! The others are firmware trials (`--ignored`) on each phone's die in the die cache (`NGFXE_CACHE`; `ngfxe factory build
+//! rh51-v4.0421.4 nhl10-v5.53.0` makes them), a loud skip of the phone without it. Each starts from the idle screen of
+//! the die started once: the built-in SIM card in, the default cell on the air, S60's first questions answered, the DSP's
+//! own code running (LLE mode).
+//!
+//! - *off and on*: a text comes in, and the power key is held a second later until the phone switches itself off. A tap
+//!   of the key leaves it off: the boot looks for the key about a second after the power is back \[C:fw\]. The key held
+//!   as an app holds it starts it: no question of the first start comes again, the network has the phone again, and the
+//!   text is there, in the note of new messages the phone shows as it starts.
+//! - *a restart*: with a charger in, a phone switched off by its key asks for a reset of the chip instead (reason `0x0C`)
+//!   and comes up charging. The power key then starts it whole, to its idle screen and the network.
+//! - *states*: each of the two falls again, with snapshots before it, behind it and on the way up. Every speed switch off
+//!   gives the same snapshots; each of them, loaded into a session of its own, ends as the first run did; and one session
+//!   goes back before the fall and ahead behind it, its translated blocks those of the later time, and ends the same.
+//!
+//! It prints the steps, never a byte of the phones' memory. No firmware byte is kept.
+
+use std::sync::OnceLock;
+
+use ngfxe_emu_factory::procedure::dct4_wd2;
+use ngfxe_emu_proto::api::Command;
+use ngfxe_emu_proto::common::{PlugAction, PlugAt};
+use ngfxe_emu_proto::payload::PowerKind;
+use ngfxe_emu_session::open::wd2::named;
+use ngfxe_testkit::synth::wd2 as syn;
+use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
+use ngfxe_tests::session::{sections_differing, steady};
+use ngfxe_tests::soak::{SECOND, secs};
+use ngfxe_tests::wd2::PHONES;
+use ngfxe_tests::wd2::phone::{ASKED_BY, HOLD, Phone, SOFT_KEYS, Said, Start, place};
+use ngfxe_tests::{fail, read_image};
+
+/// How long the trial waits for the idle screen or a note after a start.
+const STARTED_BY: u64 = 60 * SECOND;
+/// Who sends the text.
+const PEER: &str = "+15551234";
+/// The rows of the display under its status pane and its clock: what stands there does not change with the time.
+const LOWER: std::ops::Range<usize> = 134..208;
+/// The note "1 new message" over the idle screen, [`LOWER`] of it, of each of [`PHONES`] \[C:run\].
+const NOTE_SHA256: [&str; 2] = [
+    "d35400877e847279cb128cab2bd78dc0c29a70ecec4d579d0146dfa9acf4caf9",
+    "413fd476caf7302c4ee73dba6ff6a3d2d53fe7bec1aa82c8bd5b1864a6c11e64",
+];
+
+/// `p` goes on from `snapshot`, at the idle screen, with every speed switch on, or off where `plain`.
+fn from(what: &str, die: Vec<u8>, snapshot: Vec<u8>, plain: bool) -> Result<Phone, Failed> {
+    let start = Start {
+        snapshot: Some(snapshot),
+        plain,
+        ..Start::default()
+    };
+    Phone::open(what, die, start)
+}
+
+/// Puts the charger in.
+fn charger(p: &mut Phone) {
+    p.give(Command::Plug {
+        what: PlugAt::new("charger-jack", "charger"),
+        action: PlugAction::In,
+    });
+}
+
+/// A phone at its idle screen: the whole machine, and the soft keys' picture there; or why it did not get there.
+type Idle = Result<(Vec<u8>, String), String>;
+
+/// `build`'s die, and its phone at the idle screen, as [`Idle`]. Made once.
+fn idle(build: &'static str) -> Result<(Vec<u8>, Vec<u8>, String), Failed> {
+    static IDLE: [OnceLock<Idle>; 2] = [const { OnceLock::new() }; 2];
+    let die = read_image(build)?;
+    let made = IDLE[place(build)?].get_or_init(|| {
+        let mut p = Phone::first_start(&format!("wd2_restart {build}: the first start"), build, die.clone())
+            .and_then(|p| steady(&p.f.s).map(|()| p))
+            .map_err(|e| format!("{e:?}"))?;
+        let keys = p.rows(SOFT_KEYS);
+        Ok((p.save().map_err(|e| format!("{e:?}"))?, keys))
+    });
+    let (saved, keys) = made.clone().map_err(fail)?;
+    Ok((die, saved, keys))
+}
+
+/// A text, off, a tap, on again (the module's text).
+fn off_and_on(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
+    let (die, idle, keys) = idle(build)?;
+    let mut p = from(&format!("wd2_restart {build}: off and on"), die, idle, false)?;
+    let sent = p.at();
+    p.give(Command::SmsIn {
+        from: String::from(PEER),
+        text: String::from("Hello"),
+    });
+    p.until("the text delivered", ASKED_BY, |p| {
+        p.heard(
+            sent,
+            |s| matches!(s, Said::Net(l) if l.starts_with("NET  sms delivered to the phone")),
+        )
+    })?;
+    p.on(SECOND)?;
+    let from = p.at();
+    p.falls()?;
+    c.ok(
+        &format!("the key held switches the phone off: {:?}", p.power(from)),
+        matches!(p.power(from)[..], [(PowerKind::Off, why)] if why.contains("the firmware wrote WDR = 0")),
+    )?;
+    let dark = p.f.s.frames().first().is_some_and(|f| f.rgb.iter().all(|&b| b == 0));
+    c.ok("off, the display dark", !p.powered() && dark)?;
+    p.on(3 * SECOND)?;
+    c.ok("still off", !p.powered() && p.power(from).len() == 1)?;
+
+    let tapped = p.at();
+    p.press("power", SECOND / 4)?;
+    p.on(3 * SECOND)?;
+    c.ok(
+        &format!("a tap leaves it off: {:?}", p.power(tapped)),
+        matches!(p.power(tapped)[..], [(PowerKind::On, _), (PowerKind::Off, _)]) && !p.powered(),
+    )?;
+
+    let from = p.at();
+    p.press("power", dct4_wd2::POWER_PRESS)?;
+    c.ok(
+        &format!("the key held switches it on: {:?}", p.power(from)),
+        matches!(p.power(from)[..], [(PowerKind::On, by)] if by.contains(": the power key -- ")),
+    )?;
+    p.until_drawn(
+        "the note of the text that came before",
+        STARTED_BY,
+        LOWER,
+        NOTE_SHA256[place(build)?],
+    )?;
+    let noted = p.at();
+    p.registers()?;
+    p.press("rsk", HOLD)?;
+    p.until_drawn("the idle screen", STARTED_BY, SOFT_KEYS, &keys)?;
+    say(&format!(
+        "{}: on at step {from}, the text's note {} later, the idle screen at step {}",
+        p.f.test,
+        secs(noted - from),
+        p.at()
+    ));
+    c.ok("on, and nothing more said of its power", p.power(from).len() == 1)
+}
+
+/// The restart the software asks for (the module's text).
+fn restart(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
+    let (die, idle, keys) = idle(build)?;
+    let mut p = from(&format!("wd2_restart {build}: a restart"), die, idle, false)?;
+    charger(&mut p);
+    p.on(4 * SECOND)?;
+    let from = p.at();
+    p.falls()?;
+    c.ok(
+        &format!("the software resets the chip: {:?}", p.power(from)),
+        matches!(p.power(from)[..], [(PowerKind::Reset, why)] if why.contains("CTSIARR=8 ") && why.contains("reason 0x0C ")),
+    )?;
+    let charging = |s: &Said| matches!(s, Said::Software(l) if l.contains("\"MTC:SU:CHARGING\""));
+    p.until("started to charge", 10 * SECOND, |p| p.heard(from, charging))?;
+    p.on(20 * SECOND)?;
+    c.ok(
+        &format!("it stays there: {:?}", p.power(from)),
+        p.power(from).len() == 1 && p.powered() && !p.f.s.status().network.registered,
+    )?;
+    let from = p.at();
+    p.press("power", dct4_wd2::POWER_PRESS)?;
+    p.registers()?;
+    p.until_drawn("the idle screen", STARTED_BY, SOFT_KEYS, &keys)?;
+    say(&format!(
+        "{}: the idle screen {} after the power key",
+        p.f.test,
+        secs(p.at() - from)
+    ));
+    c.ok(
+        &format!("no further fall: {:?}", p.power(from)),
+        p.power(from).is_empty() && p.powered(),
+    )
+}
+
+/// What a person does in a fall, and when, in steps from the idle screen.
+#[derive(Copy, Clone, Debug)]
+enum Hand {
+    Charger,
+    Power(bool),
+}
+
+/// A fall for the states' trial: its inputs, and where its snapshots are taken: before it, behind it, on the way up and
+/// at the end. No key is held at any of them.
+struct Fall {
+    name: &'static str,
+    hands: &'static [(u64, Hand)],
+    marks: [u64; 4],
+    /// The power-offs and the resets counted behind it.
+    falls: (u64, u64),
+}
+
+/// Half a second, the grid of [`FALLS`].
+const HALF: u64 = SECOND / 2;
+const FALLS: [Fall; 2] = [
+    Fall {
+        name: "off and on",
+        hands: &[
+            (0, Hand::Power(true)),
+            (3 * HALF, Hand::Power(false)),
+            (12 * HALF, Hand::Power(true)),
+            (16 * HALF, Hand::Power(false)),
+        ],
+        marks: [4 * HALF, 10 * HALF, 17 * HALF, 24 * HALF],
+        falls: (1, 0),
+    },
+    Fall {
+        name: "a restart",
+        hands: &[
+            (0, Hand::Charger),
+            (8 * HALF, Hand::Power(true)),
+            (11 * HALF, Hand::Power(false)),
+        ],
+        marks: [12 * HALF, 13 * HALF, 16 * HALF, 24 * HALF],
+        falls: (0, 1),
+    },
+];
+
+impl Fall {
+    /// Runs `p` on through the fall, `t0` its start, to its mark `to`: the snapshots at the marks passed.
+    fn of(&self, p: &mut Phone, t0: u64, to: usize) -> Result<Vec<Vec<u8>>, Failed> {
+        let mut saves = Vec::new();
+        let from = p.at();
+        for (i, &mark) in self.marks[..=to].iter().enumerate() {
+            for &(at, hand) in self.hands {
+                if t0 + at >= p.at() && at < mark && (i == 0 || at >= self.marks[i - 1]) {
+                    p.run_to(t0 + at)?;
+                    match hand {
+                        Hand::Charger => charger(p),
+                        Hand::Power(down) => p.key("power", down),
+                    }
+                }
+            }
+            if t0 + mark > from {
+                p.run_to(t0 + mark)?;
+                saves.push(p.save()?);
+            }
+        }
+        Ok(saves)
+    }
+}
+
+/// `got` is `want`, a snapshot at the same step.
+fn same(c: &mut Checks, what: &str, got: &[u8], want: &[u8]) -> Result<(), Failed> {
+    let why = if got == want {
+        String::new()
+    } else {
+        format!(": {}", sections_differing(want, got))
+    };
+    c.ok(&format!("{what}{why}"), got == want)
+}
+
+/// The states of each fall (the module's text).
+fn states(c: &mut Checks, build: &'static str, fall: &Fall) -> Result<(), Failed> {
+    let (die, idle, _) = idle(build)?;
+    let what = format!("wd2_restart {build}: {}, its states", fall.name);
+    let open = |saved: &Vec<u8>, plain| from(&what, die.clone(), saved.clone(), plain);
+    let falls = |p: &Phone| {
+        let st = p.f.s.assembled().machine.stats();
+        (st.power_offs, st.resets)
+    };
+    let mut p = open(&idle, false)?;
+    let t0 = p.at();
+    let before = fall.of(&mut p, t0, 0)?;
+    c.eq("no fall before the first mark", falls(&p), (0, 0))?;
+    let mut saves = before;
+    saves.extend(fall.of(&mut p, t0, 1)?);
+    c.eq("the fall before the second", falls(&p), fall.falls)?;
+    saves.extend(fall.of(&mut p, t0, 3)?);
+    c.eq("no further fall", (falls(&p), p.powered()), (fall.falls, true))?;
+    c.eq("a snapshot at each mark", saves.len(), 4)?;
+    let end = &saves[3];
+
+    // back before the fall, on to behind it, back again, ahead behind it
+    for (i, to) in [(0, 1), (2, 3), (1, 3), (0, 3)] {
+        p.give(Command::LoadSnapshot(saves[i].clone()));
+        let got = fall.of(&mut p, t0, to)?;
+        same(
+            c,
+            &format!("one session, from its mark {i} to its mark {to}"),
+            got.last().ok_or_else(|| fail("no mark"))?,
+            &saves[to],
+        )?;
+    }
+    drop(p);
+    for (i, save) in saves[..3].iter().enumerate() {
+        let got = fall.of(&mut open(save, false)?, t0, 3)?;
+        same(
+            c,
+            &format!("a session of its own from mark {i}"),
+            got.last().ok_or_else(|| fail("no mark"))?,
+            end,
+        )?;
+    }
+    let t = std::time::Instant::now();
+    let plain = fall.of(&mut open(&idle, true)?, t0, 3)?;
+    say(&format!(
+        "{what}: {} with every speed switch off in {:.0} s of host time",
+        secs(fall.marks[3]),
+        t.elapsed().as_secs_f64()
+    ));
+    for (i, (got, want)) in plain.iter().zip(&saves).enumerate() {
+        same(c, &format!("every speed switch off, mark {i}"), got, want)?;
+    }
+    Ok(())
+}
+
+/// A synthetic die whose first instructions store 4 to `CTSIARR` (the module's text).
+fn planted(c: &mut Checks) -> Result<(), Failed> {
+    /// Free in the synthetic core: its vectors are below, its boot memory map behind.
+    const AT: usize = 0x100;
+    let core = syn::core_named(0x7D20, &["V 4.0421.4", "22-05-04", "RH-51", "(c)NMP"]);
+    let variant = syn::variant(&core, 0x26, "26", &[1, 16, 93]);
+    let n = named("core.c1", &core.file, Some(("v.26", &variant.file)), None)
+        .map_err(|e| fail(format!("{:?}", e.lines)))?;
+    let quiet = n.media.media[0].bytes.to_vec();
+    let mut resets = quiet.clone();
+    let mut word = |at: usize, v: u32| resets[at..at + 4].copy_from_slice(&v.to_le_bytes());
+    word(0, 0xEA00_0000 | (AT as u32 - 8) >> 2); // B AT
+    word(AT, 0xE59F_0008); // LDR R0, [PC, #8]
+    word(AT + 4, 0xE3A0_1004); // MOV R1, #4
+    word(AT + 8, 0xE1C0_10B0); // STRH R1, [R0]
+    word(AT + 12, 0xEAFF_FFFE); // B .
+    word(AT + 16, 0x0C15_0000); // CTSIARR
+    let mut stays = resets.clone();
+    stays[AT + 4..AT + 8].copy_from_slice(&0xE3A0_1000u32.to_le_bytes()); // MOV R1, #0
+    for (die, falls) in [(stays, false), (resets, true)] {
+        let mut p = Phone::open("wd2_restart: a synthetic die", die, Start::default())?;
+        p.on(1_000)?;
+        let verdict = steady(&p.f.s).map_err(|e| format!("{e:?}"));
+        c.ok(
+            &format!(
+                "a program that {} is told: {verdict:?}",
+                if falls { "resets the chip" } else { "stays" }
+            ),
+            verdict.is_err() == falls && verdict.err().is_none_or(|e| e.contains("the phone has reset itself ")),
+        )?;
+    }
+    Ok(())
+}
+
+fn main() {
+    let mut trials = vec![Trial::test(
+        "wd2: a synthetic phone that resets itself is no steady one",
+        || {
+            let mut c = Checks::new("wd2_restart: planted");
+            planted(&mut c)?;
+            c.finish()
+        },
+    )];
+    for (build, phone) in PHONES {
+        trials.push(trial::on_die(
+            &format!(
+                "wd2: the {phone} is switched off by its power key a second after a text came in, a tap leaves it off, \
+                 and the key held starts it again: no first start's question, the network and the text's note"
+            ),
+            build,
+            true,
+            move |c| off_and_on(c, build),
+        ));
+        trials.push(trial::on_die(
+            &format!(
+                "wd2: the {phone} switched off with a charger in resets its chip and charges, and its power key starts \
+                 it whole"
+            ),
+            build,
+            true,
+            move |c| restart(c, build),
+        ));
+        for fall in &FALLS {
+            trials.push(trial::on_die(
+                &format!(
+                    "wd2: the {phone}, {}: the same states with every speed switch off, from every snapshot, and back \
+                     and ahead in one session",
+                    fall.name
+                ),
+                build,
+                true,
+                move |c| states(c, build, fall),
+            ));
+        }
+    }
+    trial::run(trials);
+}

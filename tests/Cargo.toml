@@ -317,6 +317,11 @@ harness = false             # the 7610's camera: its viewfinder shows the module
 required-features = ["wd2"]
 
 [[test]]
+name = "wd2_restart"
+harness = false             # the WD2 phones switched off and on again, and restarted by their software
+required-features = ["wd2"]
+
+[[test]]
 name = "tiku_radio"
 harness = false              # the 6230 on the virtual network: camp, calls and messages both ways, packet data
 required-features = ["tiku"]
