@@ -12,7 +12,9 @@ use support::two::{self, *};
 
 use ngfxe_card::{Image, SECTOR, SECTORS_32_MB};
 use ngfxe_emu_core::PhoneIo;
+use ngfxe_emu_instruments::polldet::{DEFAULT_K, SLOTS};
 use ngfxe_ip_upp::coder;
+use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
 use ngfxe_ip_wd2::{mmc, sdma, sysctl, systimer};
 use ngfxe_node_wd2::dsp_views::{SDRAM_WINDOW, SDRAM_WINDOW_AT};
 use ngfxe_node_wd2::levers::{self, DSP_BATCH, MCU_LEAD, MCU_LEAD_BACK, MCU_STRETCH, QUIET_PORTS};
@@ -196,6 +198,67 @@ fn a_second_access_leaves_the_set_back_at_the_interrupt() {
             }
         }
     }
+}
+
+/// An MCU that reads a controller's source, always empty, at `places` places in turn, `turns` rounds of a count and a look
+/// at the DSP's count after each read; the poll detector's limit is `k` reads, its lines off (a line would end the stretch
+/// by itself). The second node of [`same`].
+fn reads_an_empty_source(places: usize, k: u32, turns: u32) -> Wd2Node {
+    let mut m = Asm::default();
+    release(&mut m);
+    m.lit(2, 0x0A00_1000)
+        .lit(9, SHARED_MCU)
+        .lit(11, IRQ_BASE)
+        .b(0xEA, "turn")
+        .label("look")
+        .op(0xE3A0_3000 | turns) // MOV r3, #turns
+        .label("round")
+        .op(0xE592_6000) // LDR r6, [r2]
+        .op(0xE286_6001) // ADD r6, r6, #1
+        .op(0xE582_6000) // STR r6, [r2]
+        .op(0xE253_3001) // SUBS r3, r3, #1
+        .b(0x1A, "round")
+        .op(0xE1D9_A0B0) // LDRH r10, [r9]
+        .op(0xE028_8AEA) // EOR r8, r8, r10, ROR #21
+        .op(0xE088_800A) // ADD r8, r8, r10
+        .op(0xE582_8008) // STR r8, [r2, #8]
+        .op(0xE12F_FF1E) // BX lr
+        .label("turn");
+    for _ in 0..places {
+        m.op(0xE59B_6000 | reg::SOURCE) // LDR r6, [r11, #SOURCE]
+            .op(0xE087_7006) // ADD r7, r7, r6
+            .b(0xEB, "look");
+    }
+    m.op(0xE582_7020) // STR r7, [r2, #0x20]
+        .b(0xEA, "turn");
+    let (code, p) = (m.done(), dsp());
+    let make = || {
+        let mut n = build(&code, &p);
+        let detector = &mut n.fab_mut().obs.poll;
+        (detector.k, detector.quiet) = (k, true);
+        n
+    };
+    let ([on, _], n) = same(&make, &POINTS);
+    assert!(on.accesses > 200 && on.back[0] + on.back[1] == 0, "{on:?}");
+    assert_eq!(n.fab().word(0x0A00_1020), Some(0), "every read was empty");
+    n
+}
+
+/// An empty source ends the lead as any other access does where the poll detector has to push a place out of its table for
+/// it: the MCU's next look at the DSP's count finds it where the steps have it.
+#[test]
+fn an_empty_source_that_pushes_a_place_out_ends_the_lead() {
+    for turns in [7, 40] {
+        let n = reads_an_empty_source(SLOTS + 6, DEFAULT_K, turns);
+        assert!(n.fab().obs.poll.n_evicted > 200, "{turns}");
+    }
+}
+
+/// ... and where the read is the one that takes its place to the detector's limit, once at each place.
+#[test]
+fn an_empty_source_at_the_detector_s_limit_ends_the_lead() {
+    let n = reads_an_empty_source(48, 5, 40);
+    assert!(n.fab().obs.poll.n_d1 >= 48, "{}", n.fab().obs.poll.n_d1);
 }
 
 /// A source the MCU reads until it is there while another of the controller's holds the line: the line does not move with

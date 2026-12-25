@@ -572,8 +572,14 @@ impl Fab {
             l.stats.accesses += u64::from(inside);
         }
         let cut = self.lead_live(&mut dsp, now);
-        // cut, the clock stays where the DSP and the devices stopped: the instruction's further accesses leave it there
-        self.long.on = long && cut.is_none();
+        if long {
+            // The lead is over, so the stretch ends with this instruction, whatever its access finds: an empty source read,
+            // which leaves a stretch its course, would have the MCU run on with the DSP behind it. Set back, nothing the
+            // stretch does from here on counts
+            self.long.leave = Leave::Phase;
+            // cut, the clock stays where the DSP and the devices stopped: the instruction's further accesses leave it there
+            self.long.on = cut.is_none();
+        }
         let idle = !dsp.lead3().is_some_and(|a| a.agent.gate().is_open());
         let l = &mut *self.lead;
         l.live = false;
@@ -586,10 +592,6 @@ impl Fab {
             l.stats.again += to - l.at.0;
             l.stats.dropped += now + u64::from(inside) - to;
             l.cap = (2 * (to - l.at.0)).clamp(CAP_MIN, CAP_MAX);
-            // nothing the stretch does from here on counts: it ends
-            if long {
-                self.long.leave = Leave::Phase;
-            }
         } else {
             debug_assert_eq!(
                 (self.cx.now, self.cx.steps),
