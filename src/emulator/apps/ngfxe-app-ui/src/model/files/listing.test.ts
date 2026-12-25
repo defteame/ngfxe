@@ -51,11 +51,14 @@ describe("the kinds", () => {
       { group: "photos", files: 5, bytes: 50 },
       { group: "pictures", files: 0, bytes: 0 },
       { group: "sounds", files: 1, bytes: 10 },
-      { group: "apps", files: 0, bytes: 0 },
+      { group: "apps", files: 0, bytes: 0, apps: 0 },
       { group: "themes", files: 0, bytes: 0 },
     ]);
     const music = file("a.mp3", { group: "music" });
     expect(groupRows([music]).map((r) => r.group)).toContain("music");
+    // a file an app is installed from is no app
+    const jar = file("Game.jar", { kind: "jar", group: "apps", folder: ["Memory card"] });
+    expect(groupRows([jar]).at(3)).toEqual({ group: "apps", files: 1, bytes: 10, apps: 0 });
     // a kind with nothing of it shown is still there
     expect(groupRows([music], []).at(3)).toEqual({ group: "music", files: 0, bytes: 0 });
   });

@@ -255,6 +255,20 @@ fn the_phone_s_own_files_on_a_card_are_left_out() {
     let v = r.view();
     assert_eq!(listed(&v.files)[PHONE.len()..], ["Memory card/Java apps/Snake.jar"]);
     assert!(v.files.iter().all(|f| f.held.is_none()) && v.apps.len() == 2);
+    // the files it is installed from are no apps: they are listed by their names, and deleted as files
+    let given = |path: &str| Given {
+        path: path.to_owned(),
+        data: Some(jar(GAME)),
+        time: None,
+    };
+    let from = ["Snake.jar", "Games/Snake.jar", "system/MIDlets/[1013f50e]/Snake.jar"].map(given);
+    let card = new_card(SECTORS_32_MB, now, &from).unwrap().to_file();
+    r.card(Some(&card), 0);
+    let v = r.view();
+    let in_an_app = |f: &PhoneFile| v.apps.iter().any(|a| a.files.contains(&f.view.id));
+    let apart: Vec<&PhoneFile> = v.files[PHONE.len()..].iter().filter(|f| !in_an_app(f)).collect();
+    assert_eq!((v.apps.len(), apart.len()), (2, 2), "{:?}", listed(&v.files));
+    assert!(apart.iter().all(|f| f.group == FileGroup::Apps && f.held.is_some()));
     // the card by itself has all that is on it
     let mut alone = Reader::new("k");
     alone.card_alone(&card_of(&on_card));

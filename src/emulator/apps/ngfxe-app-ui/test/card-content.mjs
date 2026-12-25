@@ -6,12 +6,13 @@
 // *All files*; four files (`--card-files PICTURE,TONE,APP,TEXT`) added from the kinds (asked, the phone off, the card
 // written, the phone on again) and said to be there with the way to them; each in its kind's folder of the card, the
 // app and the text at its top; the phone's own File manager opened on the card by the way the page names, the picture
-// opened there and the app installed into the phone's memory, so that the page lists it twice; its drives (*All
-// files*): how long until they and the files of its ROM are there, a folder of the system on C: and one on Z:, and files
-// saved from each, those of Z: found byte by byte in the flash image and the card's the file that was added; the two at
-// the top deleted in one switching off, gone from the page and from the phone's File manager, the installed app still
-// there; the card taken out, and *Add files…* saying that there is none. The phone must be on and running after each
-// change. A shot after each step (`--shots DIR`: PNGs by the device, and `card-content.json` with what the page said).
+// opened there and the app installed into the phone's memory, so that the page lists it beside its file; its drives
+// (*All files*): how long until they and the files of its ROM are there, a folder of the system on C: and one on Z:,
+// and files saved from each, those of Z: found byte by byte in the flash image and the card's the file that was added;
+// the two at the top deleted in one switching off, gone from the page and from the phone's File manager, the installed
+// app still there; the card taken out, and *Add files…* saying that there is none. The phone must be on and running
+// after each change. A shot after each step (`--shots DIR`: PNGs by the device, and `card-content.json` with what the
+// page said).
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -231,7 +232,7 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await ran(2000);
     return screen(p);
   };
-  /** The apps the page lists, by name: one put on the card counts, and so does one installed. */
+  /** What the page lists under *Apps and games*, by name: a file on the card, and an app installed. */
   const apps = async () => {
     await toKinds();
     await clickSettled(p, '[data-files-kind="apps"]', "");
@@ -353,7 +354,8 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     // on the card, and in the phone's memory
     const both = await apps();
     await shot("app-installed");
-    if (both.length !== 2 || both[0] !== both[1]) throw new Error(`the apps after installing: ${both.join(", ")}`);
+    if (both.length !== 2 || both.filter((x) => x === app).length !== 1)
+      throw new Error(`the apps after installing: ${both.join(", ")}`);
     return { memory, apps: both };
   });
   await step("drives", async () => {
@@ -464,7 +466,8 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     // the app stays installed, and the phone finds neither file either
     const installed = await apps();
     await shot("app-stays");
-    if (installed.length !== 1) throw new Error(`the apps after deleting: ${installed.join(", ")}`);
+    if (installed.length !== 1 || installed[0] === app)
+      throw new Error(`the apps after deleting: ${installed.join(", ")}`);
     const now = await toTheCard();
     await shot("file-manager-after");
     if (now === full) throw new Error("the phone's File manager shows the card as before");

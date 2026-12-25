@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PhoneApp, PhoneFile } from "../../core/types";
-import { idsOf, inItsMenuAlone, searchedIn, withApps } from "./apps";
+import { idsOf, inItsMenuAlone, installerWords, searchedIn, withApps } from "./apps";
 import { ALL_FILES, groupRows, listAt } from "./listing";
 import { DEFAULT_SORT, shownOf } from "./order";
 
@@ -49,7 +49,12 @@ describe("a phone's apps", () => {
       ["Chess Puzzle", 30, HELD],
       ["Golf", 10, undefined],
     ]);
-    expect(groupRows(rows).find((r) => r.group === "apps")).toEqual({ group: "apps", files: 2, bytes: 40 });
+    expect(groupRows(rows).find((r) => r.group === "apps")).toEqual({
+      group: "apps",
+      files: 2,
+      bytes: 40,
+      apps: 2,
+    });
   });
 
   it("are saved with all their files, and gone with their first", () => {
@@ -58,6 +63,19 @@ describe("a phone's apps", () => {
     expect(withApps(FILES.slice(2), APPS).map((x) => x.name)).toEqual(["photo.jpg", "Golf"]);
     // a file of theirs that is in no app stays a file
     expect(withApps([file("odd.jar")], []).map((x) => x.name)).toEqual(["odd.jar"]);
+  });
+
+  it("stand beside the files they are installed from, which are none", () => {
+    const card = file("Chess.jar on the card", { name: "Chess.jar", folder: ["Memory card"] });
+    const rows = withApps([...FILES, card, file("Tool.sis", { kind: "sis" })], APPS);
+    expect(rows.filter((x) => x.group === "apps").map((x) => [x.name, installerWords(x)])).toEqual([
+      ["Chess.jar", "Java app installer"],
+      ["Tool.sis", "Symbian app installer"],
+      ["Chess Puzzle", null],
+      ["Golf", null],
+    ]);
+    expect(groupRows(rows).find((r) => r.group === "apps")).toEqual({ group: "apps", files: 4, bytes: 60, apps: 2 });
+    expect(installerWords(file("photo.jpg", { kind: "jpeg" }))).toBeNull();
   });
 
   it("are found by their maker too, and are files in All files", () => {

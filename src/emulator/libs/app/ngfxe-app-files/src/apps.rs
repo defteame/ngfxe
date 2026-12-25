@@ -2,8 +2,9 @@
 
 //! The Java apps a phone's files make ([`App`]): a JAR, its descriptor beside it and what the app saved, with the name, the
 //! maker, the version and the icon the first two give (`ngfxe_media::midlet`). Every Java file of the kind *Apps and games*
-//! is in one app. One that lacks its other half, or does not read, is an app by its file's name. A Symbian app's one file
-//! (a `.sis`) is listed as the file it is.
+//! is in one app. One that lacks its other half, or does not read, is an app by its file's name. What the phone
+//! installs an app from is none, and listed as the file it is (`installs`): a JAR on the memory card, and a Symbian
+//! app's `.sis`.
 //!
 //! An app came with the phone where its JAR did: the phone writes a descriptor again when the app is used \[C:run\], so the
 //! descriptor has its JAR's mark, whatever is in it by now.
@@ -117,12 +118,24 @@ fn suites(rows: &[Row], all: &[usize]) -> Vec<Vec<usize>> {
     out
 }
 
+/// Whether `r` is a file an app is installed from, or beside one, no part of an app the phone has: on the memory card,
+/// and in a Series 60 phone's own memory (`series60`), all but what lies where such a phone keeps its installed apps.
+fn installs(r: &Row, series60: bool) -> bool {
+    let folder = match r.place {
+        Place::Card => r.entry.folder.get(1..).unwrap_or_default(),
+        _ if series60 => &r.entry.folder,
+        _ => return false,
+    };
+    !(series60 && places::place(folder) == Place::Java)
+}
+
 /// The apps `rows` make, by name, each read again only where it is not among the ones `before`. A descriptor gets its JAR's
 /// mark of what came with the phone.
-pub(crate) fn of(rows: &mut [Row], before: Vec<App>) -> Vec<App> {
+pub(crate) fn of(rows: &mut [Row], series60: bool, before: Vec<App>) -> Vec<App> {
     let mut known: BTreeMap<ReadFrom, About> = before.into_iter().map(|a| (a.from, a.about)).collect();
     let mut folders: BTreeMap<&[String], Vec<usize>> = BTreeMap::new();
-    for (i, r) in rows.iter().enumerate().filter(|(_, r)| r.group == FileGroup::Apps) {
+    let part_of_one = |r: &Row| r.group == FileGroup::Apps && !installs(r, series60);
+    for (i, r) in rows.iter().enumerate().filter(|(_, r)| part_of_one(r)) {
         folders.entry(&r.entry.folder).or_default().push(i);
     }
     let all: Vec<Vec<usize>> = folders.values().flat_map(|f| suites(rows, f)).collect();
@@ -291,7 +304,7 @@ mod tests {
         let rows = r.rows().to_vec();
         let mut before = r.apps().to_vec();
         before[0].about.name = Some("as it was read".to_owned());
-        let now = |rows: &[Row], before: &[App]| of(&mut rows.to_vec(), before.to_vec()).remove(0).about;
+        let now = |rows: &[Row], before: &[App]| of(&mut rows.to_vec(), false, before.to_vec()).remove(0).about;
         assert_eq!(now(&rows, &before).name.as_deref(), Some("as it was read"));
         for file in [0, 1] {
             let mut other = rows.clone();

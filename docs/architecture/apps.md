@@ -549,8 +549,9 @@ phone out of its lists, and an export has its own switch.
   made.
 - The Java apps are listed as apps too (`FilesView.apps`, `ngfxe_app_files::apps`). An app is a JAR, its descriptor
   and what the app saved. It has the suite's name, maker and version from the descriptor, else from the JAR's manifest
-  (`ngfxe_media::midlet`, which an install reads by as well). Every Java file of *Apps and games* is in one app;
-  a Symbian app's `.sis` is listed as the file it is.
+  (`ngfxe_media::midlet`, which an install reads by as well). Every Java file of *Apps and games* is in one app. What
+  an app is installed from is none and is listed as the file it is: a JAR on the memory card, and in a Series 60
+  phone's own memory outside its installed apps' folder; and a Symbian app's `.sis`.
 - An app's icon is the PNG picture the suite names in its JAR, and goes to the page by an id of its own as a message's
   part does. A JAR is unpacked once, its manifest and its icon alone.
 - An app came with the phone where its JAR did, and its descriptor with it. The phone writes the descriptor again when

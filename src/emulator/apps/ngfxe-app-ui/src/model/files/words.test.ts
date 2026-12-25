@@ -84,12 +84,20 @@ describe("an action's words", () => {
     ]);
     const photos = { at: "group", group: "photos" } as const;
     const apps = { at: "group", group: "apps" } as const;
-    expect([saveSomeWords(photos, 1, false), saveSomeWords(photos, 3, true)]).toEqual(["Save 1 file", "Save 3 files…"]);
-    expect([saveSomeWords(apps, 1, false), countAt(apps, 3), countAt(ALL_FILES, 3)]).toEqual([
-      "Save 1 app",
-      "3 apps",
-      "3 files",
+    const app: PhoneApp = { id: "1", name: "Golf", files: ["1"], size: 1, marks: [], crc: 1 };
+    const [file, one] = [{}, { app }];
+    expect([saveSomeWords(photos, [file], false), saveSomeWords(photos, [file, file, file], true)]).toEqual([
+      "Save 1 file",
+      "Save 3 files…",
     ]);
+    expect([
+      saveSomeWords(apps, [one], false),
+      countAt(apps, [one, one, one]),
+      countAt(apps, []),
+      countAt(ALL_FILES, [one, file, file]),
+    ]).toEqual(["Save 1 app", "3 apps", "0 apps", "3 files"]);
+    // beside the apps, a file one is installed from is a file
+    expect([countAt(apps, [one, file]), countAt(apps, [file, file])]).toEqual(["1 app and 1 file", "2 files"]);
     expect([saveAllWords(false), saveAllWords(true)]).toEqual(["Save all", "Save all…"]);
   });
 

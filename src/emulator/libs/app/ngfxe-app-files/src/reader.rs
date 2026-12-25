@@ -455,7 +455,7 @@ impl Reader {
         };
         self.rows.clear();
         self.list_card(before);
-        self.apps = apps::of(&mut self.rows, std::mem::take(&mut self.apps));
+        self.apps = apps::of(&mut self.rows, self.series60, std::mem::take(&mut self.apps));
     }
 
     /// The memory card in the phone's slot as its file, or none: the files on it join the listing, once the phone's own
@@ -475,7 +475,7 @@ impl Reader {
         } else if self.state == FilesState::Ready {
             self.rows.retain(|r| r.place != Place::Card);
             self.list_card(&before);
-            self.apps = apps::of(&mut self.rows, std::mem::take(&mut self.apps));
+            self.apps = apps::of(&mut self.rows, self.series60, std::mem::take(&mut self.apps));
         } else {
             return;
         }
@@ -749,7 +749,7 @@ impl Reader {
         }
         self.list_card(&before);
         messages::label(&mut self.messages);
-        self.apps = apps::of(&mut self.rows, std::mem::take(&mut self.apps));
+        self.apps = apps::of(&mut self.rows, self.series60, std::mem::take(&mut self.apps));
         self.state = FilesState::Ready;
         // what was told of a damaged memory stays told
         if self.unread.is_none() {

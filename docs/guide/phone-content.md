@@ -41,7 +41,7 @@ itself after a moment. *Refresh* reads them at once, and its tooltip says when t
 ## Looking and saving
 
 The files are listed by kind, and under *All files* by the phone's own folders. *Apps and games* lists each Java app
-once, by its own name and icon.
+once, by its own name and icon. An app's installer on the memory card is listed there too, as the file it is.
 
 Open a picture to see it. Other kinds have no preview. Save the file to open it with a program of your own.
 

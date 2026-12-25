@@ -115,15 +115,18 @@ export function tally(files: readonly Pick<PhoneFile, "size">[]): Tally {
 
 export interface GroupRow extends Tally {
   group: FileGroup;
+  /** Of *Apps and games*: how many of its rows are apps, not files beside them. */
+  apps?: number;
 }
 
 /** The kinds' rows: those always listed, and the others where the phone holds any (`files`), each with what is `shown` of
  *  it. */
 export function groupRows(files: readonly Listed[], shown: readonly Listed[] = files): GroupRow[] {
-  return ROWS.filter((g) => ALWAYS.includes(g) || files.some((f) => f.group === g)).map((group) => ({
-    group,
-    ...tally(shown.filter((f) => f.group === group)),
-  }));
+  return ROWS.filter((g) => ALWAYS.includes(g) || files.some((f) => f.group === g)).map((group) => {
+    const rows = shown.filter((f) => f.group === group);
+    const apps = group === "apps" ? { apps: rows.filter((f) => f.app !== undefined).length } : {};
+    return { group, ...tally(rows), ...apps };
+  });
 }
 
 export const isPrebuilt = (f: Pick<PhoneFile, "marks">): boolean => f.marks.includes("prebuilt");

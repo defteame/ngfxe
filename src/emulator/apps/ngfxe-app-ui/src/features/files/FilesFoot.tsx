@@ -78,17 +78,17 @@ export function FilesFoot({ f }: { f: Files }) {
             save(chosen);
           }}
         >
-          <SaveIcon /> {saveSomeWords(f.place, chosen.length, f.asks)}
+          <SaveIcon /> {saveSomeWords(f.place, chosen, f.asks)}
         </Button>
       </div>
     );
   }
-  const { files, bytes } = tally(f.listing.within);
+  const { bytes } = tally(f.listing.within);
   return (
     <div className="flex items-center gap-3">
       <p className="min-w-0 flex-1 text-note text-muted-foreground tabular-nums">
         {/* where the phone's own files are missing, a long list would pass for all of them */}
-        {`${countAt(f.place, files)}${f.unread && f.listing.within.every(onCard) ? " on the card" : ""} · ${filesSize(bytes)}`}
+        {`${countAt(f.place, f.listing.within)}${f.unread && f.listing.within.every(onCard) ? " on the card" : ""} · ${filesSize(bytes)}`}
       </p>
       <Button
         size="sm"

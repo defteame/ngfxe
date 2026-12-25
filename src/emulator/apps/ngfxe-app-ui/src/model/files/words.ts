@@ -2,6 +2,8 @@
 // Phone content's words: where a listing came from and when, what an action is called on this host (a host with its own
 // dialogs asks where first, so its words end in "…"), and how far a save has come.
 
+import { count } from "@ngfxe/ui-kit/format";
+
 import type {
   CalendarEvent,
   FileFrom,
@@ -136,10 +138,16 @@ export function listedWords(view: FilesView | null, now: number, running: boolea
   return running ? lastReadWords(view.at, now, true) : `Last kept ${momentWords(view.at, now, false)}`;
 }
 
-/** How many rows a place has: `4 files`, in *Apps and games* `4 apps`. */
-export function countAt(place: Place, n: number): string {
-  const one = appsAt(place) ? "app" : "file";
-  return `${n} ${n === 1 ? one : `${one}s`}`;
+/** So many apps, and files beside them: `4 apps`, `1 app and 2 files`, `2 files`. */
+export function appsWords(apps: number, files: number): string {
+  const said = [...(files > 0 && apps === 0 ? [] : [count(apps, "app")]), ...(files > 0 ? [count(files, "file")] : [])];
+  return said.join(" and ");
+}
+
+/** How many a place's `rows` are: `4 files`, in *Apps and games* `4 apps`, a file that is no app counted as one. */
+export function countAt(place: Place, rows: readonly Pick<Listed, "app">[]): string {
+  const apps = appsAt(place) ? rows.filter((x) => x.app !== undefined).length : 0;
+  return appsAt(place) ? appsWords(apps, rows.length - apps) : count(rows.length, "file");
 }
 
 /** An action's name on this host: `asks` where a dialog of the host's follows. */
@@ -149,8 +157,8 @@ export function saveWords(saved: boolean, asks: boolean): string {
   return action(saved ? "Save again" : "Save", asks);
 }
 
-export function saveSomeWords(place: Place, n: number, asks: boolean): string {
-  return action(`Save ${countAt(place, n)}`, asks);
+export function saveSomeWords(place: Place, rows: readonly Pick<Listed, "app">[], asks: boolean): string {
+  return action(`Save ${countAt(place, rows)}`, asks);
 }
 
 export function saveAllWords(asks: boolean): string {

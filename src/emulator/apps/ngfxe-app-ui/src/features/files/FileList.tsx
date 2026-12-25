@@ -20,7 +20,7 @@ import { count, formatSize } from "@ngfxe/ui-kit/format";
 import { cn } from "@ngfxe/ui-kit/utils";
 
 import type { PhoneFile, Space } from "../../core/types";
-import { idsOf, type Listed } from "../../model/files/apps";
+import { idsOf, installerWords, type Listed } from "../../model/files/apps";
 import { bare, byLetter, DRIVES } from "../../model/files/drives";
 import { appsAt, fileMark, folderFact, noneAt, type FolderRow } from "../../model/files/listing";
 import { CARD_FOLDER, cardUsed, filesSize, onCard } from "../../model/files/memoryCard";
@@ -165,7 +165,10 @@ function FileRow({
   const place = file.app === undefined && folder !== null && onCard(file) ? folder : deep;
   // most of a phone's own files are of no kind that has a name: their rows don't each say so
   const own = (more?: readonly string[]) =>
-    rowFacts(file, filesSize, more).filter((x) => file.kind !== "unknown" || !bare(file) || x !== kindWords("unknown"));
+    rowFacts(file, filesSize, more)
+      .filter((x) => file.kind !== "unknown" || !bare(file) || x !== kindWords("unknown"))
+      // beside the apps, that it is none
+      .map((x) => (appsAt(f.place) && x === kindWords(file.kind) ? (installerWords(file) ?? x) : x));
   const facts =
     file.app === undefined
       ? place !== null

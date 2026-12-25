@@ -98,9 +98,11 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     expect(screen.queryByText("Put Game.jar on the memory card")).toBeNull();
     await user.click(within(region()).getByRole("button", { name: "Close" }));
     expect(within(region()).queryByText(/is on the memory card/)).toBeNull();
-    // it is listed among the apps
-    await open(user, /^Apps and games/);
-    expect(await within(region()).findByRole("listitem", { name: "Game.jar" })).toBeInTheDocument();
+    // it is listed beside the apps, as the file it is, and is none of them
+    await open(user, /^Apps and games ?\d+ apps and 1 file · /);
+    const file = await within(region()).findByRole("listitem", { name: "Game.jar" });
+    expect(file).toHaveTextContent(/Memory card.*Java app installer/);
+    expect(within(region()).getByText(/^\d+ apps and 1 file · /)).toBeInTheDocument();
   });
 
   it("names the card's folder as the phone does", async () => {

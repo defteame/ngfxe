@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone's Java apps in its lists: a row an app in place of its files (its JAR, its descriptor and what it saved), which is
-// chosen, saved and deleted as one. *All files* has the files as they are.
+// chosen, saved and deleted as one. *All files* has the files as they are. A file an app is installed from (a `.jar` on
+// the memory card, a `.sis`) is no app: it has its own name beside them.
+
+import { kindWords } from "@ngfxe/preview";
 
 import type { PhoneApp, PhoneFile } from "../../core/types";
 
@@ -22,6 +25,10 @@ export function withApps(files: readonly PhoneFile[], apps: readonly PhoneApp[])
     }),
   ];
 }
+
+/** What a file an app is installed from is, beside the apps: `Java app installer`; null for any other file. */
+export const installerWords = (x: Listed): string | null =>
+  x.app === undefined && (x.kind === "jar" || x.kind === "sis") ? `${kindWords(x.kind)} installer` : null;
 
 /** The files' ids that a save of `rows` takes. */
 export const idsOf = (rows: readonly Listed[]): string[] => rows.flatMap((x) => x.app?.files ?? [x.id]);
