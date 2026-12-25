@@ -4,6 +4,7 @@
 //! node whose radio camps on the network. The radio boundary under it is in `bss::radio`; the assembly calls the host's
 //! side (`operator` and the script) itself.
 
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::fmt;
 
@@ -52,6 +53,18 @@ impl Network for Vnet {
         if let Some(s) = NetSection::of_key(key) {
             Vnet::visit_section(self, s, v);
         }
+    }
+
+    fn twin(&self) -> Option<Box<dyn Network>> {
+        Some(Box::new(self.clone()))
+    }
+
+    fn facts(&self) -> Option<Vec<u8>> {
+        self.to_facts()
+    }
+
+    fn given(&self, out: &mut Vec<[u8; 32]>) {
+        self.far.names(out);
     }
 
     fn report(&self, f: &mut dyn fmt::Write) -> fmt::Result {

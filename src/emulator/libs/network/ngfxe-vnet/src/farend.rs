@@ -124,6 +124,11 @@ impl FarSounds {
     fn content(&self, sha: &[u8; 32]) -> Option<&SoundContent> {
         self.given.iter().find(|(s, _)| s == sha).map(|(_, c)| c)
     }
+
+    /// Pushes onto `out` the sounds given.
+    pub(crate) fn names(&self, out: &mut Vec<[u8; 32]>) {
+        out.extend(self.given.iter().map(|(s, _)| *s));
+    }
 }
 
 impl Vnet {

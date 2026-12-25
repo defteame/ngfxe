@@ -236,6 +236,23 @@ pub trait Network: Engine + Any + Send {
     /// Visits the state of section `key`; an unknown key visits nothing.
     fn visit_section(&mut self, key: u8, v: &mut dyn Visitor);
 
+    /// The network as it stands, copied, for a radio that hears it ahead of the phone's; `None` where it cannot be.
+    fn twin(&self) -> Option<Box<dyn Network>> {
+        None
+    }
+
+    /// What the network is built of, as bytes, for a copy of it in a module of its own ([`Network::twin`] is one in
+    /// this); its state follows by [`Network::visit_section`] and its sounds by [`Network::given`]. `None` where there
+    /// can be none.
+    fn facts(&self) -> Option<Vec<u8>> {
+        None
+    }
+
+    /// Pushes onto `out` the sounds the host has given ([`Network::far_give`]).
+    fn given(&self, out: &mut Vec<[u8; 32]>) {
+        let _ = out;
+    }
+
     /// Writes the report printed at the end of a run (the node's `vnet` part).
     ///
     /// # Errors
@@ -273,6 +290,31 @@ impl Default for AirConfig {
             codec: Codec::Fr,
             noise_floor: true,
             cs: Cs::Cs1,
+        }
+    }
+}
+
+impl AirConfig {
+    /// The settings as bytes, or from them, for a front end of the same in a module of its own ([`Network::facts`]).
+    pub fn visit_facts(&mut self, v: &mut dyn Visitor) {
+        v.u32(&mut self.ber_ppm);
+        v.u64(&mut self.seed);
+        let (mut speech, mut codec) = (self.speech as u8, self.codec.to_u8());
+        let mut cs = Cs::ALL.iter().position(|c| *c == self.cs).unwrap_or(0) as u8;
+        for b in [&mut speech, &mut codec, &mut cs] {
+            v.u8(b);
+        }
+        v.bool(&mut self.noise_floor);
+        match (
+            Speech::from_u8(speech),
+            Codec::from_u8(codec),
+            Cs::ALL.get(usize::from(cs)),
+        ) {
+            (Some(s), Some(k), Some(c)) => (self.speech, self.codec, self.cs) = (s, k, *c),
+            _ => v.fail(
+                ngfxe_emu_core::ResultCode::ErrInval,
+                alloc::format!("the air's speech {speech}, codec {codec}, coding {cs}"),
+            ),
         }
     }
 }

@@ -69,9 +69,10 @@ impl From<FarSpeech> for Speech {
 }
 
 impl Speech {
-    /// The source a stored value names (for tests: `net.air` stores it as a fact and never reads it back).
-    #[cfg(test)]
-    const fn from_u8(v: u8) -> Option<Speech> {
+    /// The source a stored value names, for a copy of the network's settings ([`crate::Network::facts`]); `net.air` stores
+    /// it as a fact and never reads it back.
+    #[must_use]
+    pub const fn from_u8(v: u8) -> Option<Speech> {
         match v {
             0 => Some(Speech::Idle),
             1 => Some(Speech::Echo),
@@ -109,9 +110,9 @@ impl Codec {
         }
     }
 
-    /// The codec a stored value names (for tests: `net.air` stores it as a fact and never reads it back).
-    #[cfg(test)]
-    fn from_u8(v: u8) -> Option<Codec> {
+    /// The codec a stored value names, as [`Speech::from_u8`].
+    #[must_use]
+    pub fn from_u8(v: u8) -> Option<Codec> {
         match v {
             0 => Some(Codec::Fr),
             1 => Some(Codec::Efr),
