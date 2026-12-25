@@ -3,7 +3,8 @@
 //! What an import takes in (`ngfxe_app_shell::intake`), on synthetic files (`ngfxe_testkit::synth::mcu`: an identity
 //! block over a spin, no firmware): an image a phone ngfxe runs takes is taken, identified as a listing identifies it;
 //! a Java app, a file of no identity, an empty one, the firmware of a phone ngfxe does not run and one of a phone it
-//! runs that no machine takes are each left out with why; and what a listing judged unusable is only what it read.
+//! runs that no machine takes are each left out with why; and what a listing judged unusable is only what it read. And
+//! the variant an image is named by that was made while its build had another reference variant.
 //!
 //! `gen ts`'s intake cases (`src/emulator/libs/app/ngfxe-core/src/generated/intake-cases.json`): why an import leaves
 //! out a file of each extension it sends elsewhere, and its words for any other file, which the demo core's import
@@ -222,6 +223,31 @@ fn an_image_of_the_family_that_is_no_die_says_why_in_its_reading_s_words() {
     cut.truncate(cut.len() - 0x1000);
     let why = judge("images/x.nor", "x.nor", &cut).unwrap_err();
     assert!(why.contains("a die is its board's boot slot"), "{why}");
+}
+
+/// An image made while its build had another reference variant is named by the language pack its stamp says it was
+/// laid from: the variant of that pack where the product lists it, else the pack's letters. One of today's
+/// reference variant is named by no stamp, nor is one whose stamp does not say.
+#[cfg(feature = "wd2")]
+#[test]
+fn an_image_of_an_earlier_reference_variant_keeps_its_name() {
+    let of = |build: &str, ppm: &str| {
+        let stamp = json!({ "build": build, "key": { "factory": 5, "recipe": { "ppm": ppm } } });
+        ngfxe_app_shell::image::factory_variant_of(stamp.to_string().as_bytes())
+    };
+    for (build, earlier, name, today) in [
+        ("rh51-v4.0421.4", "RH51PE404214.26", "Russia", "RH51PE404214.02"),
+        ("nhl10-v5.53.0", "NHL105530.A3", "India", "NHL105530.02"),
+    ] {
+        assert_eq!(of(build, earlier).as_deref(), Some(name), "{build}");
+        assert_eq!(of(build, today), None, "{build}: the reference variant");
+        assert_eq!(of(build, ""), None, "{build}: the stamp does not say");
+    }
+    assert_eq!(
+        of("rh51-v4.0421.4", "RH51PE404214.07").as_deref(),
+        Some("language pack 07"),
+        "a pack no variant of the product names"
+    );
 }
 
 /// With the family, the same image is the 6230's, taken.

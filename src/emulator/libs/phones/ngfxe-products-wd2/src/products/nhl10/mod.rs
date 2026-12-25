@@ -24,7 +24,7 @@ mod content;
 mod keypad;
 mod power;
 
-pub use build::{EURO_A, V5_53_0};
+pub use build::{EURO_A, INDIA, V5_53_0};
 
 const ROHS: &str = "doc:nhl10/SB/RoHS_compliant_components_for_NHL-10_version_2 p. 2 (NH4_055 from HWID 8405)";
 const AMD: &str = "doc:nhl10/SB/HWID_version_8414 p. 1 (D314–D317, AMD 4347287 replaces ST 4347161)";
@@ -276,7 +276,7 @@ pub static PRODUCT: Product = Product {
         ev: Ev::c("census:dct4 (NHL-10 core images), one Lead3 running the DSP program at flash 0xA000"),
     }],
     builds: &[&V5_53_0],
-    variants: &[&EURO_A],
+    variants: &[&EURO_A, &INDIA],
     reference_variant: Some(&EURO_A),
     default_skin: Some("nhl-10/champagne"),
     radio: Fact::c(

@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use ngfxe_catalogue::card::BoardCard;
 use ngfxe_catalogue::network::{PhoneNetwork, network_of};
 use ngfxe_catalogue::{FirmwareIdentity, Refusal, RefusalKind};
+use ngfxe_desc::ImageRole;
 use ngfxe_desc::content::{ContentCaps, Transport};
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 use ngfxe_fw_write::lay::{Content, Input as LayInput};
@@ -238,11 +239,15 @@ pub fn factory_stamp_of(bytes: &[u8]) -> Option<(String, u32, String)> {
 }
 
 /// The variant the factory's `stamp.json` bytes name: the stamp's `variant.name`, else its group, else its language
-/// pack's letter; `None` for a stamp of the product's reference variant (which names none).
+/// pack's letter; `None` for a stamp of the product's reference variant (which names none). A stamp that names none of
+/// an image made while another variant was the reference is named by the language pack it was laid from
+/// (`earlier_reference`).
 #[must_use]
 pub fn factory_variant_of(bytes: &[u8]) -> Option<String> {
     let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
-    let variant = v.get("variant")?;
+    let Some(variant) = v.get("variant") else {
+        return earlier_reference(&v);
+    };
     let text = |k: &str| variant.get(k).and_then(serde_json::Value::as_str).map(str::to_owned);
     text("name")
         .or_else(|| text("group"))
@@ -255,6 +260,24 @@ pub fn factory_variant_of(bytes: &[u8]) -> Option<String> {
 pub(crate) fn network_of_board(board_id: &str) -> Option<PhoneNetwork> {
     let phone = ngfxe_catalogue::CATALOGUE.product_of(board_id)?;
     network_of(phone.designator)
+}
+
+/// The variant of an image whose build had another reference variant when it was made, by the stamp's own record of the
+/// language pack it was laid from (`key.recipe.ppm`): the product's variant of that pack, else the pack by its letters.
+/// `None` for today's reference variant, and where the stamp or the build's pins do not say.
+fn earlier_reference(stamp: &serde_json::Value) -> Option<String> {
+    let (product, build) = ngfxe_catalogue::CATALOGUE.build(stamp.get("build")?.as_str()?)?;
+    let laid = stamp.get("key")?.get("recipe")?.get("ppm")?.as_str()?;
+    let reference = product.reference_variant?.pack(ImageRole::Ppm)?;
+    // the packs of one version differ in their letters alone
+    let stem = build.pins?.member(ImageRole::Ppm)?.strip_suffix(reference)?;
+    let letters = laid.strip_prefix(stem).filter(|l| !l.is_empty() && *l != reference)?;
+    product
+        .variants
+        .iter()
+        .find(|v| v.pack(ImageRole::Ppm) == Some(letters))
+        .and_then(|v| v.group.value())
+        .map_or_else(|| Some(format!("language pack {letters}")), |g| Some((*g).to_owned()))
 }
 
 /// The machine panel's facts of a board.

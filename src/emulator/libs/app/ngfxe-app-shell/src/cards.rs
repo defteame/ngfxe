@@ -213,14 +213,17 @@ fn model_of(img: &PhoneImage) -> &str {
 
 /// The variant an image the factory made is of, and how far the tests know it: its mark by its die id (the catalogue's
 /// rule, `ngfxe_catalogue::support::trial`: another variant of a reference build is an untested variant, a version no
-/// build registers an untested version), its name from its stamp, else (a stamp of an unregistered version that names
-/// none) its product's reference variant's group; `None` for an image the tests run, or one no factory made.
+/// build registers an untested version), its name from its stamp ([`crate::image::factory_variant_of`]), else (a stamp
+/// that names none) its product's reference variant's group; `None` for an image the tests run, or one no factory made.
 fn variant_of(img: &PhoneImage) -> Option<ImageVariant> {
     let (build, _, _) = img.factory.as_ref()?;
-    let trial = match ngfxe_catalogue::support::trial(build)? {
-        ngfxe_catalogue::support::Trial::NotTrialled => Trial::NotTrialled,
-        ngfxe_catalogue::support::Trial::NotTested => Trial::NotTested,
-        ngfxe_catalogue::support::Trial::NotFullyTested => Trial::NotFullyTested,
+    let trial = match ngfxe_catalogue::support::trial(build) {
+        Some(ngfxe_catalogue::support::Trial::NotTrialled) => Trial::NotTrialled,
+        Some(ngfxe_catalogue::support::Trial::NotTested) => Trial::NotTested,
+        Some(ngfxe_catalogue::support::Trial::NotFullyTested) => Trial::NotFullyTested,
+        // of the variant that was the reference one when it was made
+        None if img.variant.is_some() => Trial::NotTrialled,
+        None => return None,
     };
     let name = img
         .variant
@@ -686,6 +689,11 @@ mod tests {
                 name: "Euro Z".into(),
                 trial: Trial::NotTrialled
             })
+        );
+        assert_eq!(
+            variant_of(&made(b.id, Some("Euro Y"))).map(|v| (v.name, v.trial)),
+            Some(("Euro Y".to_owned(), Trial::NotTrialled)),
+            "made while another variant was the reference one"
         );
         let slug = ngfxe_catalogue::ids::slug(p.designator);
         let unlisted = format!("{slug}-v9998");

@@ -390,6 +390,26 @@ mod tests {
         );
     }
 
+    /// The 6600 lists its reference variant, Euro-A, and India, the reference one before it.
+    #[test]
+    fn the_6600_lists_two_variants() {
+        let p = &nhl10::PRODUCT;
+        assert_eq!(p.reference_variant.and_then(|v| v.pack(ImageRole::Ppm)), Some("02"));
+        for registered in [p.variants, nhl10::V5_53_0.variants] {
+            let named: Vec<_> = registered
+                .iter()
+                .map(|v| (v.code.value(), v.group.value(), v.pack(ImageRole::Ppm)))
+                .collect();
+            assert_eq!(
+                named,
+                [
+                    (Some("0508522"), Some("Euro-A"), Some("02")),
+                    (Some("0514186"), Some("India"), Some("A3"))
+                ]
+            );
+        }
+    }
+
     /// The 6600's package is laid by the same procedure, with the receive tuning of its own radio chip, whose records
     /// are longer than the 7610's in the first band only; the chip's reset and transmit lines are the 7610's pads.
     #[test]

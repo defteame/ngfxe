@@ -16,6 +16,8 @@ const VARIANT: &str = "NHL105530.02";
 const BUILD: &str = "the product catalog, its folder dct4/6600-nhl10, builds.yaml (5.53.0 global core NHL105530.C1, \
                      key 43c7abce…, 30-12-04)";
 const INI: &str = "survey:wd2-6600: the EUR 5.06 Data Package for V 5.53.0, NHL-10/0508522.ini (ImageFile, PpmId, Description) [C:fw]";
+const INI_5_0: &str =
+    "survey:wd2-6600: the EUR 5.0 Data Package for V 5.53.0, NHL-10/0514186.ini (ImageFile, PpmId, Description) [C:fw]";
 
 pub(super) static PACKAGE: PackageRule = PackageRule {
     form: PackageForm::DataPackage,
@@ -44,6 +46,19 @@ pub static EURO_A: Variant = Variant {
     packs: &[(ImageRole::Ppm, Fact::c("02", INI))],
     version: None,
     ev: Ev::c(INI),
+};
+
+/// India, A3. The reference variant until Euro-A: an image made then is named by it.
+pub static INDIA: Variant = Variant {
+    code: Fact::s(
+        "0514186",
+        "survey:wd2-6600: EUR 5.0 INI files 0514186, 0514187 and 0516497 name the same variant [C:fw]",
+    ),
+    group: Fact::c("India", INI_5_0),
+    operator: None,
+    packs: &[(ImageRole::Ppm, Fact::c("A3", INI_5_0))],
+    version: None,
+    ev: Ev::c(INI_5_0),
 };
 
 static PINS: BuildPins = BuildPins {
@@ -88,7 +103,7 @@ pub static V5_53_0: Build = Build {
             patch: 0,
         },
     }]),
-    variants: &[&EURO_A],
+    variants: &[&EURO_A, &INDIA],
     content: Some(&super::content::NHL10_5_53_0),
     pins: Some(&PINS),
     landmarks: None,
