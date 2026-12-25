@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Phone content of a phone whose files go on its memory card alone (the demo core's `cardonly`): added from anywhere, the
 // phone switched off for it, said where they are on the phone, and deleted from the card in one switching off; its own
-// memory's files are deleted on the phone, and its lists are not read.
+// memory's files are deleted on the phone, and its lists come with its files.
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -46,7 +46,7 @@ const input = () => screen.getByLabelText<HTMLInputElement>("Files for the memor
 const KEPT = "Files in the phone's memory are deleted on the phone.";
 
 describe("Phone content of a phone whose files go on its memory card", () => {
-  it("adds from anywhere, any file, and has no lists it can't read", async () => {
+  it("adds from anywhere, any file, and lists what its files hold", async () => {
     const { user } = await section();
     const kinds = within(await within(region()).findByRole("group", { name: "Kinds" }));
     await waitFor(() => {
@@ -57,6 +57,7 @@ describe("Phone content of a phone whose files go on its memory card", () => {
         "Music",
         "Apps and games",
         "Themes",
+        "Contacts",
         "All files",
       ]);
     });
@@ -173,12 +174,15 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     expect(within(region()).queryByText(KEPT)).toBeNull();
   });
 
-  it("lists no contacts, messages, calendar or calls to export", async () => {
+  it("lists the contacts to export, and no messages, calendar or calls", async () => {
     const { user } = await section();
     await user.click(within(region()).getByRole("button", { name: "Export all content…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
     expect(await dialog.findByRole("checkbox", { name: "Apps and games" })).toBeChecked();
-    expect(dialog.queryByRole("checkbox", { name: "Contacts" })).toBeNull();
+    expect(dialog.getByRole("checkbox", { name: /^Contacts/ })).toBeChecked();
+    for (const list of [/^Messages/, /^Calendar/, /^Calls/]) {
+      expect(dialog.queryByRole("checkbox", { name: list })).toBeNull();
+    }
     expect(dialog.queryByText("Start the phone to include them.")).toBeNull();
   });
 
@@ -197,6 +201,85 @@ describe("Phone content of a phone whose files go on its memory card", () => {
     await user.click(await screen.findByRole("button", { name: "Switch off and add" }));
     // Phone content opens on what goes on
     expect(await within(region()).findByText(/^Game\.jar is on the memory card/)).toBeInTheDocument();
+  });
+});
+
+describe("The lists such a phone keeps in its files", () => {
+  const card = "The SIM card could not be read. This is what the phone itself keeps.";
+
+  it("are shown with its files, nothing read over the cable, and read again with them", async () => {
+    const { h, user } = await section();
+    const cable = vi.spyOn(h.core, "readPersonal");
+    const again = vi.spyOn(h.core, "refreshFiles");
+    // how many there are is known before the list is opened
+    await open(user, /^Contacts ?11$/);
+    const contacts = within(await within(region()).findByRole("list", { name: "Contacts" }));
+    expect(contacts.getAllByRole("listitem")).toHaveLength(11);
+    expect(within(region()).getByRole("note")).toHaveTextContent(card);
+    const refresh = within(region()).getByRole("button", { name: "Refresh" });
+    expect(refresh).toHaveAccessibleDescription(/\d\d:\d\d/);
+    await user.click(refresh);
+    expect(again).toHaveBeenCalledExactlyOnceWith("");
+    const save = vi.spyOn(h.core, "saveFiles");
+    await user.click(within(region()).getByRole("button", { name: "Save all" }));
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+    expect(save.mock.calls[0]?.[2]?.found.contacts).toHaveLength(11);
+    expect(cable).not.toHaveBeenCalled();
+  });
+
+  it("say how many entries could not be read", async () => {
+    const { user } = await section({ personal: "short" });
+    await open(user, /^Contacts/);
+    expect((await within(region()).findAllByRole("note")).map((n) => n.textContent)).toEqual([
+      card,
+      "2 entries could not be read.",
+    ]);
+  });
+
+  it("say why one can't be read, and are tried again with the files", async () => {
+    const { h, user } = await section({ personal: "failed" });
+    const again = vi.spyOn(h.core, "refreshFiles");
+    await open(user, /^Contacts$/);
+    const why = await within(region()).findByRole("alert");
+    expect(why).toHaveTextContent("This list can't be read from the phone's memory.");
+    await user.click(within(why).getByRole("button", { name: "Try again" }));
+    expect(again).toHaveBeenCalledExactlyOnceWith("");
+  });
+
+  it("go into an export, each with how many there are, and not where they can't be read", async () => {
+    const { h, user } = await section();
+    const out = vi.spyOn(h.core, "exportFiles");
+    const cable = vi.spyOn(h.core, "readPersonal");
+    act(() => {
+      h.store.getState().showExport("");
+    });
+    const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
+    const row = await dialog.findByRole("checkbox", { name: /^Contacts/ });
+    expect(row).toBeChecked();
+    expect(dialog.queryByRole("checkbox", { name: /^Calendar/ })).toBeNull();
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(await dialog.findByText(/The SIM card could not be read, so what the card keeps/)).toBeInTheDocument();
+    expect(out.mock.calls[0]?.[1].personal).toMatchObject({ no_sim: "unread", lost: 0 });
+    expect(out.mock.calls[0]?.[1].personal?.found.contacts).toHaveLength(11);
+    expect(cable).not.toHaveBeenCalled();
+  });
+
+  it("are left out of an export where they can't be read", async () => {
+    const { h, user } = await section({ personal: "failed" });
+    const out = vi.spyOn(h.core, "exportFiles");
+    act(() => {
+      h.store.getState().showExport("");
+    });
+    const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
+    expect(await dialog.findByRole("checkbox", { name: /^Contacts/ })).toBeDisabled();
+    expect(dialog.getByText("Can't be read")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    await waitFor(() => {
+      expect(out).toHaveBeenCalledTimes(1);
+    });
+    expect(out.mock.calls[0]?.[1].personal).toBeUndefined();
   });
 });
 
@@ -274,6 +357,17 @@ describe("Files dropped on such a phone", () => {
 });
 
 describe("The same phone, stopped", () => {
+  it("shows the lists in its files too", async () => {
+    const h = await started({ tickMs: 20, card: "songs", cardOnly: true });
+    renderIn(h, <App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Actions for Everyday phone" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Phone content…" }));
+    await user.click(await screen.findByRole("button", { name: /^Contacts ?11$/ }));
+    expect(within(await screen.findByRole("list", { name: "Contacts" })).getAllByRole("listitem")).toHaveLength(11);
+    expect(screen.queryByText(/^Start the phone/)).toBeNull();
+  });
+
   it("takes files from anywhere with nothing asked, and says how to install one once it runs", async () => {
     const h = await started({ tickMs: 20, card: "songs", cardOnly: true });
     renderIn(h, <App />);

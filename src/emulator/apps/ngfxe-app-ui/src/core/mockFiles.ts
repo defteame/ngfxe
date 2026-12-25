@@ -8,6 +8,7 @@ import type { FileKind } from "@ngfxe/preview";
 
 import { demoDrives } from "./mockDrives";
 import { clipArt, houseBmp, iconPng, photo, ringWbmp, sunGif } from "./mockPictures";
+import { keptPersonal, type PersonalDemo } from "./mockPersonal";
 import { storedZip } from "./mockZip";
 import type {
   CoreEvents,
@@ -462,8 +463,9 @@ export interface DemoFilesOptions {
   /** The memory card in the slot at the start (`card=…`); without it, as `state` has it. */
   card?: CardDemo | undefined;
   /** Files go on that card alone (`cardonly=1`): the phone's own can't be deleted from here, its folders take none, and its
-   *  messages are not read. */
+   *  lists come with its files, as `personal` has them. */
   cardOnly?: boolean | undefined;
+  personal?: PersonalDemo | undefined;
   /** A save stops half way. */
   held?: boolean | undefined;
   /** The host asks where a save goes and writes it there. */
@@ -636,6 +638,9 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       ...(o.cardOnly === true || state !== "ready" || ["none", "empty", "own", "unread"].includes(o.state ?? "")
         ? {}
         : { messages: [...MULTIMEDIA] }),
+      ...(o.cardOnly === true && state === "ready" && o.state !== "unread"
+        ? { personal: keptPersonal(o.personal) }
+        : {}),
       ...(p === null || source === "image" ? {} : { at: running ? Date.now() : p.kept }),
       ...(state === "failed" ? { error: "Its file system could not be found in its memory" } : {}),
       ...(state === "ready" && o.state === "unread" ? { error: "This phone's memory can't be read" } : {}),

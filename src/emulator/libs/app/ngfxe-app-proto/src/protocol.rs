@@ -97,7 +97,7 @@ pub use self::stats::{AudioGap, AudioStats, CoreStats, DriverStats, SliceParts, 
 pub use self::storage::{StorageKind, StoragePart, StorageUse};
 pub use ngfxe_app_model::files::{AppHeld, FileHeld, FilesDeleted, FilesDeleting, FolderHeld};
 pub use ngfxe_app_model::personal::{
-    PersonalData, PersonalFound, PersonalList, PersonalRow, PersonalState, PersonalView,
+    PersonalData, PersonalFound, PersonalKept, PersonalList, PersonalRow, PersonalState, PersonalView,
 };
 
 /// The protocol's version: a page's client and the core must agree on it.

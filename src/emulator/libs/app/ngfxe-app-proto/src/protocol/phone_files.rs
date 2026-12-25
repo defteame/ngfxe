@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::files::LeftOut;
 use ngfxe_app_model::files::{FileHeld, FolderHeld};
+use ngfxe_app_model::personal::PersonalKept;
 
 /// A fact about a file, shown as a badge or a line. The apps never send `deleted` and `older-copy`: only the firmware
 /// studio reads those.
@@ -406,6 +407,11 @@ pub struct FilesView {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<MultimediaMessage>>", optional))]
     pub messages: Vec<MultimediaMessage>,
+    /// The lists of a person's the phone's files hold, of a phone whose files do (a Series 60 one's): those that can be
+    /// shown. They change with the files; [`Command::ReadPersonal`] is for the other phones.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PersonalKept>>", optional))]
+    pub personal: Vec<PersonalKept>,
     /// The Java apps, by name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PhoneApp>>", optional))]

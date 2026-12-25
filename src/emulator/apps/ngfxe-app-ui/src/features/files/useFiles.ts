@@ -41,6 +41,7 @@ import {
   type GroupRow,
   isPrebuilt,
   KINDS,
+  LISTS,
   listAt,
   type Listing,
   listOf,
@@ -67,6 +68,7 @@ import {
 } from "../../model/files/personal";
 import { addsByCard, hostCan, keepsFiles, runningInstalls } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
+import { IN_FILES, keptLists } from "../../store/kept";
 import type { FilesBusy, ListRead, PersonalSlice } from "../../store/state";
 import { iconsOf, ROW_ICON } from "./icons";
 
@@ -92,8 +94,8 @@ export interface Files {
   running: boolean;
   /** It keeps files; one without a file system has its lists alone. */
   keeps: boolean;
-  /** Files go on its memory card, wherever they are added, and only its card's files are deleted; its contacts, messages,
-   *  calendar and calls are not read. */
+  /** Files go on its memory card, wherever they are added, and only its card's files are deleted; its lists are those in its
+   *  files, whether it runs or not. */
   byCard: boolean;
   view: FilesView | null;
   /** The files shown: without what came with the phone where that is left out. */
@@ -138,8 +140,11 @@ export interface Files {
   icons: Thumbs;
   /** The host's picture decoder, where it has one. */
   pictures: Core["pictures"];
-  /** The running phone's personal data as it was read; null of a phone that does not run here, or whose is not read. */
+  /** The running phone's personal data as it was read, or what a phone keeps of it in its files; null of another that does not
+   *  run here. */
   lists: PersonalSlice["personal"] | null;
+  /** Its lists that are shown; of one whose lists are not there, its multimedia messages. */
+  has: readonly PersonalList[];
   /** Its conversations, the multimedia messages among them. */
   talks: readonly Talk[];
   /** What is shown of its folder of templates: a person's own, and what came with the phone. */
@@ -317,7 +322,8 @@ export function useFiles(phone: string): Files {
   );
   const icons = useMemo(() => iconsOf((f) => store.getState().fileBytes(phone, f.id), ROW_ICON), [store, phone]);
   const personal = useApp((s) => s.personal);
-  const lists = phone === "" && readPersonal !== undefined && !byCard ? personal : null;
+  const inFiles = useMemo(() => (byCard ? keptLists(view) : null), [byCard, view]);
+  const lists = inFiles ?? (phone === "" && readPersonal !== undefined ? personal : null);
   const texts = lists?.messages.found?.found.messages ?? null;
   const messages = view?.messages ?? NO_MESSAGES;
   const talks = useMemo(() => talksOf(texts ?? [], messages), [texts, messages]);
@@ -399,6 +405,7 @@ export function useFiles(phone: string): Files {
     icons,
     pictures,
     lists,
+    has: byCard ? IN_FILES : lists === null ? ["messages"] : LISTS,
     talks,
     templates,
     deletes: phone === "" && deleteFiles !== undefined && !byCard,

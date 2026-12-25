@@ -2,7 +2,8 @@
 // A list of the phone's personal data in the browser: contacts, messages, the calendar, calls; of the messages, the
 // templates too. It is read from the phone as the list is opened the first time, and shown as it was read until it is asked
 // for again. A phone that restarted or went back to a snapshot meanwhile is another: a list still open is read from it
-// anew. The multimedia messages are there at once: they come from the phone's memory, whether it runs or not.
+// anew. The multimedia messages are there at once: they come from the phone's memory, whether it runs or not; so do the
+// lists a phone keeps in its files.
 
 import { useEffect } from "react";
 
@@ -48,14 +49,14 @@ export function PersonalView({ f, list }: { f: Files; list: PersonalList }) {
   const unread = f.lists?.[list].row === null;
   useEffect(() => {
     const s = store.getState();
-    if (reads && runs && unread) void s.readPersonal(readsFor(list, s.personal));
-  }, [store, reads, runs, unread, list]);
+    if (reads && runs && unread && !f.byCard) void s.readPersonal(readsFor(list, s.personal));
+  }, [store, reads, runs, unread, list, f.byCard]);
   const found = f.lists?.[list].found ?? null;
   // under what is shown already, it stands at the foot
   const read = holdsAt(f) ? null : readAt(f);
   return (
     <div className="flex flex-col gap-3" data-personal={list}>
-      {read === null ? null : <ListReading list={list} read={read} />}
+      {read === null ? null : <ListReading f={f} list={list} read={read} />}
       {found === null
         ? null
         : shortOf(found).map((w) => (

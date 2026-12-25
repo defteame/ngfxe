@@ -2088,6 +2088,7 @@ fn personal_data_on_the_wire() {
 
 #[test]
 fn a_phones_files_are_written_as_a_page_reads_them() {
+    use ngfxe_media::personal::{Contact, Personal};
     let files = Event::Files(Box::new(FilesView {
         key: String::new(),
         state: FilesState::Ready,
@@ -2179,6 +2180,27 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
             bytes: 9,
             list: "drive-Z-1".into(),
         }],
+        personal: vec![PersonalKept {
+            row: PersonalRow {
+                list: PersonalList::Contacts,
+                state: PersonalState::Ready,
+                done: 1,
+                total: 1,
+                why: None,
+            },
+            found: Some(PersonalFound {
+                list: PersonalList::Contacts,
+                found: Personal {
+                    contacts: Some(vec![Contact {
+                        name: "Ada".into(),
+                        ..Contact::default()
+                    }]),
+                    ..Personal::default()
+                },
+                no_sim: Some(NoSim::Unread),
+                lost: 0,
+            }),
+        }],
         card: Some(Space {
             used: 3_100_000,
             size: 32_030_720,
@@ -2187,12 +2209,12 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
     }));
     let said = format!("{files:?}");
     assert!(
-        !said.contains("+1555") && !said.contains("Hello") && !said.contains("Hi"),
+        !said.contains("+1555") && !said.contains("Hello") && !said.contains("Hi") && !said.contains("Ada"),
         "{said}"
     );
     assert_eq!(
         files.to_json().unwrap(),
-        r#"{"type":"files","key":"","state":"ready","source":"kept","at":1100000000000,"prebuilt":true,"files":[{"id":"fm-6c","name":"Image001.jpg","kind":"jpeg","kind_by":"magic","size":4251,"time":"2004-12-07T18:03:00","store_type":131073,"marks":["being-written"],"group":"photos","folder":["Gallery","Images"],"from":"camera","crc":4660}],"messages":[{"id":"fm-6d","folder":"Inbox","from":"+15550100","to":[],"cc":[],"subject":"Hello","at":1100000000000,"size":90,"marks":[],"crc":7,"parts":[{"id":"fm-6d.0","name":"Text 1","kind":"text","kind_by":"extension","size":2,"marks":[],"text":"Hi"}]}],"apps":[{"id":"fm-70","name":"Chess","vendor":"Maker","kind":"game","files":["fm-70","fm-71"],"jar":"fm-70","jad":"fm-71","size":61616,"marks":["prebuilt"],"crc":9,"icon":{"id":"fm-70.icon","name":"icon.png","kind":"png","kind_by":"magic","size":177,"marks":[]},"held":{"id":65616,"folder":["java","games"],"name":"Chess","app":{"name":"Chess","files":[{"id":65644,"folder":["Gallery","Images"],"name":"Image001.jpg","store_type":131073,"size":0,"time":"2026-12-07T10:30:00","crc":48879}]}}}],"folders":[{"folder":["Gallery","Images"],"held":{"path":["predefgallery","predefphotos"],"words":"Gallery › Images"}}],"memory":{"used":1000000,"size":3000000},"drives":[{"drive":"built_in","files":2,"bytes":9,"list":"drive-Z-1"}],"card":{"used":3100000,"size":32030720}}"#
+        r#"{"type":"files","key":"","state":"ready","source":"kept","at":1100000000000,"prebuilt":true,"files":[{"id":"fm-6c","name":"Image001.jpg","kind":"jpeg","kind_by":"magic","size":4251,"time":"2004-12-07T18:03:00","store_type":131073,"marks":["being-written"],"group":"photos","folder":["Gallery","Images"],"from":"camera","crc":4660}],"messages":[{"id":"fm-6d","folder":"Inbox","from":"+15550100","to":[],"cc":[],"subject":"Hello","at":1100000000000,"size":90,"marks":[],"crc":7,"parts":[{"id":"fm-6d.0","name":"Text 1","kind":"text","kind_by":"extension","size":2,"marks":[],"text":"Hi"}]}],"personal":[{"row":{"list":"contacts","state":"ready","done":1,"total":1},"found":{"list":"contacts","found":{"contacts":[{"keeper":"phone","location":0,"name":"Ada","numbers":[],"emails":[],"addresses":[],"urls":[],"chats":[],"notes":[],"group":""}],"messages":null,"calendar":null,"calls":null},"no_sim":"unread","lost":0}}],"apps":[{"id":"fm-70","name":"Chess","vendor":"Maker","kind":"game","files":["fm-70","fm-71"],"jar":"fm-70","jad":"fm-71","size":61616,"marks":["prebuilt"],"crc":9,"icon":{"id":"fm-70.icon","name":"icon.png","kind":"png","kind_by":"magic","size":177,"marks":[]},"held":{"id":65616,"folder":["java","games"],"name":"Chess","app":{"name":"Chess","files":[{"id":65644,"folder":["Gallery","Images"],"name":"Image001.jpg","store_type":131073,"size":0,"time":"2026-12-07T10:30:00","crc":48879}]}}}],"folders":[{"folder":["Gallery","Images"],"held":{"path":["predefgallery","predefphotos"],"words":"Gallery › Images"}}],"memory":{"used":1000000,"size":3000000},"drives":[{"drive":"built_in","files":2,"bytes":9,"list":"drive-Z-1"}],"card":{"used":3100000,"size":32030720}}"#
     );
     let list = DriveList {
         drive: DriveName::Phone,

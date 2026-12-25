@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Export all content…*: all a phone holds, as one package in open formats: every kind ticked, each with how many and how
 // much, and the one switch for what came with the phone. A running phone's contacts, messages, calendar and calls are
-// read first, over its cable (`./ExportReading.tsx`); a phone that does not run lists them, not to be ticked, and one whose
-// links take nothing has none of them there. Closed while
-// it runs, it goes on, and opens again at how far it has come.
+// read first, over its cable (`./ExportReading.tsx`); a phone that does not run lists them, not to be ticked. Those a phone
+// keeps in its files are there as the files are, whether it runs or not. Closed while it runs, it goes on, and opens again at
+// how far it has come.
 
 import { CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -27,10 +27,12 @@ import {
   type Tally,
 } from "../../model/files/listing";
 import { onCard } from "../../model/files/memoryCard";
+import { heldOf } from "../../model/files/personal";
 import { listingWords, NOT_INCLUDED, OTHERS, START_TO_INCLUDE } from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
 import { addsByCard, hostCan } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
+import { IN_FILES, keptLists } from "../../store/kept";
 import { cardOf } from "../../store/phones";
 import { ExportReading } from "./ExportReading";
 import { PrebuiltSwitch } from "./PrebuiltSwitch";
@@ -80,6 +82,9 @@ type Ticked = FileGroup | `list ${PersonalList}`;
 const listTitle = (list: PersonalList): string =>
   list === "messages" ? "Text messages" : list === "calendar" ? "Calendar, to-do list and notes" : listName(list);
 
+/** How many records a list in the phone's files has, as its row says it. */
+const keptWords = (n: number | null): string => (n === null ? "Can't be read" : n === 0 ? "None" : String(n));
+
 /** A kind to export or not, with how many and how much the switch leaves of it. */
 function Kind({
   id,
@@ -91,8 +96,8 @@ function Kind({
 }: {
   id: Ticked;
   name: string;
-  /** What there is of it; null where only the phone can say. */
-  held: Tally | null;
+  /** What there is of it, or how it is said; null where only the phone can say. */
+  held: Tally | string | null;
   can: boolean;
   out: ReadonlySet<Ticked>;
   onChange: (out: ReadonlySet<Ticked>) => void;
@@ -100,7 +105,7 @@ function Kind({
   const end =
     held === null ? undefined : (
       <span className="text-note text-muted-foreground tabular-nums">
-        {held.files === 0 ? "None" : `${held.files} · ${formatSize(held.bytes)}`}
+        {typeof held === "string" ? held : held.files === 0 ? "None" : `${held.files} · ${formatSize(held.bytes)}`}
       </span>
     );
   return (
@@ -128,9 +133,9 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
   const folders = useApp((s) => hostCan(s, "host_dialogs"));
   const name = useApp((s) => cardOf(s, phone === "" ? (s.phone?.key ?? null) : phone)?.name ?? "");
   const { readPersonal } = useCore();
-  // a phone whose lists are not read at all has none here
-  const none = useApp((s) => addsByCard(s, phone));
-  const reads = phone === "" && readPersonal !== undefined && !none;
+  // a phone that keeps its lists in its files has those that are read there
+  const byCard = useApp((s) => addsByCard(s, phone));
+  const reads = phone === "" && readPersonal !== undefined && !byCard;
   const unread = useApp((s) => LISTS.map((l) => s.personal[l].row).find((r) => r?.state === "failed") ?? null);
   // the kinds taken out (none as it opens), and whether an export was tried
   const [out, setOut] = useState<ReadonlySet<Ticked>>(() => new Set());
@@ -151,14 +156,18 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
         ...(messages.files === 0 ? [] : [{ group: "messages", ...messages } as const]),
       ];
   const taken = rows.filter((r) => r.files > 0 && !out.has(r.group));
-  const lists = reads ? LISTS.filter((l) => !out.has(`list ${l}`)) : [];
+  const kept = byCard ? keptLists(view) : null;
+  const inFiles = (l: PersonalList) => heldOf(l, kept?.[l].found?.found ?? null);
+  const can = (l: PersonalList) => reads || (inFiles(l) ?? 0) > 0;
+  const has = byCard ? IN_FILES : LISTS;
+  const lists = has.filter((l) => can(l) && !out.has(`list ${l}`));
   const files = taken.reduce((n, r) => n + r.files, 0);
   const bytes = taken.reduce((n, r) => n + r.bytes, 0);
   const nothing = files === 0 && lists.length === 0;
   const others = lists.length > 0 || taken.some((r) => r.group === "messages");
   const why = !ready
     ? null
-    : rows.length === 0 && !reads
+    : rows.length === 0 && !has.some(can)
       ? "There is nothing to export yet."
       : nothing
         ? "Tick something to export."
@@ -248,20 +257,20 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                   onChange={setOut}
                 />
               ))}
-              {(none ? [] : LISTS).map((l) => (
+              {has.map((l) => (
                 <Kind
                   key={l}
                   id={`list ${l}`}
                   name={listTitle(l)}
-                  held={null}
-                  can={reads}
+                  held={byCard ? keptWords(inFiles(l)) : null}
+                  can={can(l)}
                   out={out}
                   onChange={setOut}
                 />
               ))}
-              {reads || none ? null : <p className="text-note text-muted-foreground">{START_TO_INCLUDE}</p>}
+              {reads || byCard ? null : <p className="text-note text-muted-foreground">{START_TO_INCLUDE}</p>}
             </div>
-            {rows.length === 0 && !reads ? null : (
+            {rows.length === 0 && !has.some(can) ? null : (
               <div className="flex flex-col gap-1 border-t pt-3">
                 {!known || reads || view.files.some(isPrebuilt) ? (
                   <PrebuiltSwitch known={known} on={prebuilt} onChange={setPrebuilt} />

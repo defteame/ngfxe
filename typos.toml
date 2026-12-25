@@ -44,6 +44,8 @@ HDA = "HDA"
 PN = "PN"
 # the PNG filter named after Alan Paeth
 paeth = "paeth"
+# "Öl fließt", the text compression standard's German example, its ß written as an escape
+flie = "flie"
 # WebP's alpha chunk FourCC (RFC 9649)
 ALPH = "ALPH"
 # ARM mnemonic: AND with S

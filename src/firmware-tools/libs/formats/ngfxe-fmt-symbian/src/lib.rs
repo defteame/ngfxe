@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Symbian images: EKA1/EKA2 ROM and extension-ROM headers, ROM directories, ROFS/ROFx listings.
+//! Symbian images: EKA1/EKA2 ROM and extension-ROM headers, ROM directories, ROFS/ROFx listings; permanent file stores and
+//! their databases.
 //!
 //! What a BB5 package's Symbian partitions are: the core ROM's header (the kernel, the time, the base and size, demand
 //! paging), an extension ROM's header and its link to the core, a ROFS or ROFx image's header, and their trees, listed
 //! (names, sizes, addresses), each file's bytes a window of the image where they lie in it. Re-implemented from the EPL
 //! `e32rom.h`/`rofs.h` layouts as measured on the images; `no_std + alloc`, bounded and typed, never panicking on
-//! hostile input.
+//! hostile input. The stores are the files the system keeps its own data in.
 //!
 //! | module | what |
 //! |---|---|
@@ -14,6 +15,9 @@
 //! | [`romdir`] | the root directory list and the `TRomDir`/`TRomEntry` tree over windows of a virtual memory |
 //! | [`image`] | an EKA1 executable's `TRomImageHeader`, its exports and its DLL reference table, over the same memory |
 //! | [`rofs`] | `TRofsHeader`, the `TRofsDir`/`TRofsEntry` tree, the ROFx origin |
+//! | [`store`] | a permanent file store's streams, and the values in one |
+//! | [`database`] | the tables and rows of a database in a store |
+//! | [`scsu`] | the compressed text both hold |
 //! | [`format`] | the registry handlers and their containers; the version files' facts and the resources' languages; a ROM placed in pieces by a layout rule |
 
 #![no_std]
@@ -32,11 +36,14 @@
 
 extern crate alloc;
 
+pub mod database;
 pub mod format;
 pub mod image;
 pub mod rofs;
 pub mod rom;
 pub mod romdir;
+pub mod scsu;
+pub mod store;
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;

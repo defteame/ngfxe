@@ -58,6 +58,7 @@ export type {
   Personal,
   PersonalData,
   PersonalFound,
+  PersonalKept,
   PersonalList,
   PersonalRow,
   PersonalView,

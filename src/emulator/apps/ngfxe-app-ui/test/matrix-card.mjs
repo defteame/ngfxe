@@ -9,8 +9,8 @@
 // what was done, and too much for the card; a card's file deleted (the question, and gone); the phone instance's export
 // with its card; a phone whose files go on its card alone (`cardonly=1`): what it lists, files added from its kinds (the
 // question, the wait until it has written, the wait while it is off, where an app is installed), none where no card is in,
-// one that goes on writing, its own files with no Delete…, a memory that can't be read beside a card that can, and its
-// drives with the system's files.
+// one that goes on writing, its own files with no Delete…, a memory that can't be read beside a card that can, its drives
+// with the system's files, and its contacts, whole, with some lost and not to be read, and what an export says of them.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -571,6 +571,54 @@ export function cardScreens({ start, section }) {
         await d.press('li[data-folder="Built-in files (Z:)"] button');
         await sleep(500);
         await d.shot("card-only-lists-z");
+      });
+    },
+
+    // the contacts such a phone keeps in its files: the list, a contact's own card, some of them lost, none to be read, and
+    // the export of all content that has them
+    async "card-only-lists"(d) {
+      const lists = async (personal) => {
+        await d.go({ card: "songs", cardonly: "1", ...(personal === undefined ? {} : { personal }) });
+        await start(d);
+        await section(d, "files");
+        await d.wait(KINDS, 10000);
+        await d.wait(READ, 10000);
+      };
+      const list = async (id) => {
+        await d.press(`[data-files-kind="${id}"]`);
+        await d.wait("[data-personal]", 5000);
+        await sleep(300);
+      };
+      await lists();
+      await d.state("card-only-contacts", async () => {
+        await list("contacts");
+        await d.shot("card-only-contacts");
+      });
+      await d.state("card-only-contact", async () => {
+        await d.press('[data-contact="1"] button');
+        await d.wait("[data-contact-card]", 5000);
+        await sleep(300);
+        await d.shot("card-only-contact");
+        await d.escape();
+        await d.press("[data-files-back]");
+        await sleep(300);
+      });
+      await d.state("card-only-export", async () => {
+        await d.press("[data-export-files]");
+        await d.wait('[data-export-dialog][aria-busy="false"]', 10000);
+        await sleep(300);
+        await d.shot("card-only-export");
+        await d.escape();
+      });
+      await lists("short");
+      await d.state("card-only-lost", async () => {
+        await list("contacts");
+        await d.shot("card-only-lost");
+      });
+      await lists("failed");
+      await d.state("card-only-unread", async () => {
+        await list("contacts");
+        await d.shot("card-only-unread");
       });
     },
 

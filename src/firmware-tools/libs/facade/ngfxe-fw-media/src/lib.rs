@@ -61,6 +61,7 @@ use core::ops::Range;
 
 use ngfxe_fmt_pm::{GeometryError, Scan, scan};
 use ngfxe_fmt_ppm::Ppm;
+use ngfxe_media::personal::Contact;
 
 pub use card::Card;
 pub use entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, PhoneTime, Store};
@@ -69,7 +70,7 @@ pub use history::History;
 pub use integrity::Integrity;
 pub use layout::Layout;
 pub use prebuilt::PrebuiltSet;
-pub use series60::{DriveNode, Rom, is_persons, is_series60};
+pub use series60::{DriveNode, Kept, Rom, is_persons, is_series60};
 
 use objects::Objects;
 use series60::Series60;
@@ -97,6 +98,8 @@ pub enum Refusal {
     NoDrive,
     /// A Series 60 phone's C: drive does not read whole: the phone was changing it, or it is damaged. Nothing of it is given.
     Drive(ngfxe_fmt_lffs::Fault),
+    /// This list of a person's is not in files that can be read: the phone is no Series 60 one, or its file does not read.
+    NoList,
 }
 
 impl fmt::Display for Refusal {
@@ -109,6 +112,7 @@ impl fmt::Display for Refusal {
             Refusal::NoVolume => f.write_str("no phone's files are in this NAND"),
             Refusal::NoDrive => f.write_str("this phone has not made its C: drive yet: it does at its first start"),
             Refusal::Drive(e) => write!(f, "this phone's C: drive does not read whole: {e}"),
+            Refusal::NoList => f.write_str("this list can't be read from the phone's memory"),
         }
     }
 }
@@ -345,6 +349,15 @@ impl<'a> Media<'a> {
     #[must_use]
     pub fn damaged(&self) -> bool {
         self.series60.as_ref().is_some_and(Series60::damaged)
+    }
+
+    /// The contacts a Series 60 phone keeps in its own memory; the SIM card's are not there.
+    ///
+    /// # Errors
+    /// [`Refusal::NoList`] of another phone's image, and where the list does not read.
+    pub fn contacts(&self) -> Result<Kept<Contact>, Refusal> {
+        let kept = self.series60.as_ref().and_then(Series60::contacts);
+        kept.ok_or(Refusal::NoList)
     }
 
     /// The language pack's window in the image, when it holds one.

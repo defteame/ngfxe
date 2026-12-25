@@ -26,7 +26,7 @@ export function FilesFoot({ f }: { f: Files }) {
     const read = holdsAt(f) ? readAt(f) : null;
     return (
       <div className="flex flex-col gap-3">
-        {read === null ? null : <ListReading list={list} read={read} />}
+        {read === null ? null : <ListReading f={f} list={list} read={read} />}
         <PersonalFoot f={f} />
       </div>
     );

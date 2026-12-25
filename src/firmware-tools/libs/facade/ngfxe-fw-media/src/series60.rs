@@ -9,6 +9,9 @@
 //! [`crate::Media::entries`] has what a person has on the phone: the drive's folders but the system's own (`System`, the
 //! browser's `cache`), and of `System` the installed Java apps' JARs and descriptors; of the ROM, the tones the phone offers
 //! beside a person's own. [`DriveNode`]s are every file and folder of either drive.
+//!
+//! What a person keeps in the system's databases is given as records ([`Kept`]). A record with something in it that is not
+//! understood is left out and counted.
 
 use alloc::borrow::Cow;
 use alloc::string::String;
@@ -18,10 +21,14 @@ use core::ops::Range;
 use ngfxe_fmt_lffs::{Drive, Node, find};
 use ngfxe_fmt_symbian::rom::{Kernel, RomHeader};
 use ngfxe_fw_mcu::wd2::{self, CORE_ENTRY};
+use ngfxe_media::personal::Contact;
 use ngfxe_media::{Hint, Whole, sniff, whole};
 
+mod contacts;
+mod kept;
 mod nodes;
 
+pub use kept::Kept;
 pub use nodes::{DriveNode, Rom};
 
 use crate::entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, PhoneTime, Store};
@@ -88,6 +95,22 @@ impl<'a> Series60<'a> {
             at: at.start,
             tones: rom.nodes().iter().filter(|n| n.is_tone()).cloned().collect(),
         })
+    }
+
+    /// What `read` makes of the drive's file at `path`: nothing kept where there is none yet, `None` where it does not read.
+    fn kept<T>(&self, path: [&str; 3], read: impl Fn(&[u8]) -> Option<Kept<T>>) -> Option<Kept<T>> {
+        let at = |n: &&Node| {
+            let names = n.folder.iter().map(String::as_str).chain([n.name.as_str()]);
+            !n.is_folder && n.folder.len() == 2 && names.zip(path).all(|(a, b)| a.eq_ignore_ascii_case(b))
+        };
+        let Some(node) = self.drive.nodes().iter().find(at) else {
+            return Some(Kept::of(core::iter::empty(), 0));
+        };
+        read(&self.drive.read(node.number)?)
+    }
+
+    pub(crate) fn contacts(&self) -> Option<Kept<Contact>> {
+        self.kept(["System", "Data", "Contacts.cdb"], contacts::read)
     }
 
     /// Every file and folder of the drive.

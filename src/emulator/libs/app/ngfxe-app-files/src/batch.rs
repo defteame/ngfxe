@@ -194,13 +194,12 @@ impl Readme {
             let why = match why {
                 NoSim::Out => "there is no card in the phone",
                 NoSim::Pin => "its PIN has not been given",
-                NoSim::Unread => "the phone could not read the card",
+                NoSim::Unread => "it could not be read",
             };
             self.absent.push(format!("What the SIM card keeps: {why}."));
         }
         if p.lost > 0 {
-            self.absent
-                .push(format!("Entries the phone did not hand over: {}.", p.lost));
+            self.absent.push(format!("Entries that could not be read: {}.", p.lost));
         }
     }
 }

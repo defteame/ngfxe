@@ -199,12 +199,15 @@ pub const PAGES: usize = (phone::PAGES_BASE - 0x0100_0000) as usize;
 
 /// A phone's flash image whose permanent memory is the input's, or, after a first byte with its low bit set, whose
 /// sector store is: hostile pages or blocks, as many as it fills, under a real firmware's tables; after a first byte 2, a
-/// Series 60 phone's image whose ROM the input edits. Every file is listed, read and placed; the files, their folders and
+/// Series 60 phone's image whose ROM the input edits; after a first byte 3, one whose databases are the input. Every file is listed, read and placed; the files, their folders and
 /// the bytes they give are within what the image holds.
 pub fn phone_media(data: &[u8]) {
     let (sel, rest) = pick(data);
     if sel == 2 {
         return series60(rest);
+    }
+    if sel == 3 {
+        return lists(rest);
     }
     if sel & 1 == 1 {
         const SECTORS: usize = (phone::SECTORS_BASE - 0x0100_0000) as usize;
@@ -227,6 +230,20 @@ pub(crate) fn series60_image() -> &'static [u8] {
         ];
         wd2::phone(&wd2::core(7), &files, &crate::seeds::small_drive())
     })
+}
+
+/// A Series 60 phone whose contacts are in `file`: no more are read than it has bytes.
+fn lists(file: &[u8]) {
+    use ngfxe_testkit::synth::{lffs::Drive, wd2};
+    let file = &file[..file.len().min(0x2_0000)];
+    let mut d = Drive::new(8);
+    d.file_at("System/Data/Contacts.cdb", file);
+    d.list();
+    let image = wd2::phone(&wd2::core(7), &[], &d.bytes);
+    let m = Media::open(&image).expect("a drive that reads");
+    if let Ok(k) = m.contacts() {
+        assert!(k.records.len() <= file.len());
+    }
 }
 
 /// A Series 60 phone's image, the bytes of its ROM changed as `edits` say (where, then a byte), read whole: the maps its

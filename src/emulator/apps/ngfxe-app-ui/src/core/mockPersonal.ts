@@ -10,6 +10,7 @@ import type {
   CoreEvents,
   Personal,
   PersonalData,
+  PersonalKept,
   PersonalList,
   PersonalRow,
   TextMessage,
@@ -214,6 +215,24 @@ const countOf = (list: PersonalList, of: Personal): number => {
     ? (c?.events.length ?? 0) + (c?.todos.length ?? 0) + (c?.notes.length ?? 0)
     : (of[list]?.length ?? 0);
 };
+
+/** What a phone keeps in its files of it, the SIM card's left out: `state` as a read's, of those that a listing has. */
+export function keptPersonal(state?: PersonalDemo): PersonalKept[] {
+  const row = (list: PersonalList, n: number) => ({ list, state: "ready" as const, done: n, total: n });
+  const contacts = state === "empty" ? [] : CONTACTS.filter((c) => c.keeper !== "sim");
+  if (state === "failed")
+    return [
+      {
+        row: { ...row("contacts", 0), state: "failed", why: "This list can't be read from the phone's memory." },
+      },
+    ];
+  return [
+    {
+      row: row("contacts", contacts.length),
+      found: { list: "contacts", found: { ...NONE, contacts }, no_sim: "unread", lost: state === "short" ? 2 : 0 },
+    },
+  ];
+}
 
 export interface DemoPersonalOptions {
   state?: PersonalDemo | undefined;

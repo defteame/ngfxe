@@ -12,10 +12,18 @@ import { listName } from "../../model/files/listing";
 import { PAUSED, readingWords, SLOWER } from "../../model/files/words";
 import { useApp, useAppStore } from "../../store/context";
 import type { ListRead } from "../../store/state";
-import { readsFor } from "./useFiles";
+import { readsFor, type Files } from "./useFiles";
 
 /** `list`: the one shown, whose read may be of the names beside it. */
-export function ListReading({ list, read }: { list: PersonalList; read: ListRead }) {
+export function ListReading({
+  f,
+  list,
+  read,
+}: {
+  f: Pick<Files, "byCard" | "phone">;
+  list: PersonalList;
+  read: ListRead;
+}) {
   const store = useAppStore();
   const paused = useApp((s) => s.phone?.status.paused === true);
   const { row } = read;
@@ -31,7 +39,8 @@ export function ListReading({ list, read }: { list: PersonalList; read: ListRead
           size="sm"
           onClick={() => {
             const s = store.getState();
-            void s.readPersonal(readsFor(list, s.personal));
+            if (f.byCard) s.refreshFiles(f.phone);
+            else void s.readPersonal(readsFor(list, s.personal));
           }}
         >
           {row.state === "failed" ? "Try again" : "Read"}

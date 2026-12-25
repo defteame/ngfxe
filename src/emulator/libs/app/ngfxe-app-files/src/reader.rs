@@ -35,7 +35,7 @@ use std::ops::Range;
 
 use ngfxe_app_proto::protocol::{
     AppHeld, DriveName, FileFrom, FileGroup, FileHeld, FileMark, FileView, FilesSource, FilesState, FilesView,
-    FolderHeld, PhoneFile, PhoneFolder, Space,
+    FolderHeld, PersonalKept, PhoneFile, PhoneFolder, Space,
 };
 use ngfxe_media::Kind;
 use ngfxe_media::names::display_name;
@@ -49,6 +49,7 @@ use ngfxe_fw_media::{
 use crate::apps::{self, App};
 use crate::drives::{self, Drive, OnDrive, id_of};
 use crate::messages::{self, Message};
+use crate::personal;
 use crate::places::{self, Place};
 
 /// The flash's blocks, bytes: what a running phone's changes are told in.
@@ -314,6 +315,8 @@ pub struct Reader {
     rows: Vec<Row>,
     messages: Vec<Message>,
     apps: Vec<App>,
+    /// The lists of a person's, of a phone that keeps them in its files.
+    personal: Vec<PersonalKept>,
     /// The Gallery's folders.
     folders: Vec<PhoneFolder>,
     /// The apps' folders, of a phone whose apps a delete may take.
@@ -408,6 +411,7 @@ impl Reader {
         self.rows.clear();
         self.messages.clear();
         self.apps.clear();
+        self.personal.clear();
         self.folders.clear();
         self.app_folders.clear();
         self.spans.clear();
@@ -643,6 +647,7 @@ impl Reader {
         self.messages.clear();
         self.rows.clear();
         self.apps.clear();
+        self.personal.clear();
         self.state = match self.state {
             FilesState::Ready | FilesState::Failed => FilesState::Reading,
             reading => reading,
@@ -669,6 +674,9 @@ impl Reader {
             media.mark(set);
         }
         self.unread = media.damaged().then_some(DAMAGED);
+        if self.series60 {
+            self.personal = personal::lists(&media, &self.personal, self.running);
+        }
         self.spans = blocks_of(media.spans());
         self.memory = media.volume_space().map(|(used, size)| Space { used, size });
         self.drives[0] = self.series60.then(|| Drive::of_nodes(DriveName::Phone, media.nodes()));
@@ -903,6 +911,7 @@ impl Reader {
             prebuilt: self.prebuilt.is_some(),
             files: self.rows.iter().map(|r| self.file_of(r)).collect(),
             messages: self.messages.iter().map(|m| m.view(self.view_of(&m.row))).collect(),
+            personal: self.personal.clone(),
             apps: self
                 .apps
                 .iter()

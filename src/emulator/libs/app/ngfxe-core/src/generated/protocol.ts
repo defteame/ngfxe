@@ -2799,6 +2799,11 @@ files: Array<PhoneFile>,
  */
 messages?: Array<MultimediaMessage>,
 /**
+ * The lists of a person's the phone's files hold, of a phone whose files do (a Series 60 one's): those that can be
+ * shown. They change with the files; [`Command::ReadPersonal`] is for the other phones.
+ */
+personal?: Array<PersonalKept>,
+/**
  * The Java apps, by name.
  */
 apps?: Array<PhoneApp>,
@@ -4292,6 +4297,19 @@ no_sim?: NoSim,
  * Entries the phone holds that could not be read.
  */
 lost: number, };
+
+/**
+ * A list as a phone's own files hold it.
+ */
+export type PersonalKept = {
+/**
+ * The list: [`PersonalState::Ready`], or [`PersonalState::Failed`] and why.
+ */
+row: PersonalRow,
+/**
+ * What it holds, where it could be read.
+ */
+found?: PersonalFound, };
 
 /**
  * One of a phone's lists.

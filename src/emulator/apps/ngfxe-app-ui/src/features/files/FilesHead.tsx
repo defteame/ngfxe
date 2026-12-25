@@ -39,7 +39,8 @@ function Refresh({ f }: { f: Files }) {
   const store = useAppStore();
   // today, as the browser opened: what was read on another day shows its date
   const [now] = useState(() => Date.now());
-  const list = f.lists === null ? null : listOf(f.place);
+  // what a phone keeps in its files is read with them
+  const list = f.lists === null || f.byCard ? null : listOf(f.place);
   const read = list === null ? null : (f.lists?.[list] ?? null);
   const reading = ["waiting", "reading"].includes(read?.row?.state ?? "");
   const listing = f.view === null || f.view.state === "reading";

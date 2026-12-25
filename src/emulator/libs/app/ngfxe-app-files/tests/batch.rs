@@ -352,8 +352,8 @@ fn an_export_holds_the_personal_data_the_page_read() {
         "  Calls: not included.\r\n",
         "  Text messages, calendar and to-do list: the phone has none.\r\n",
         "  Templates that came with the phone: 1, not chosen.\r\n",
-        "  What the SIM card keeps: the phone could not read the card.\r\n",
-        "  Entries the phone did not hand over: 2.\r\n",
+        "  What the SIM card keeps: it could not be read.\r\n",
+        "  Entries that could not be read: 2.\r\n",
     ] {
         assert!(readme.contains(words), "{words}\n{readme}");
     }

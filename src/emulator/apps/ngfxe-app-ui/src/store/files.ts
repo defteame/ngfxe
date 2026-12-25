@@ -16,6 +16,7 @@ import { partsOf } from "../model/files/personal";
 import { CARD_STOPPED, CARD_WAITS, CARD_WRITES, exportShort, unitsKept } from "../model/files/words";
 import { errorText } from "../shared/lib/text";
 import { addsByCard, cardIn, faceOf } from "./can";
+import { keptData } from "./kept";
 import { cardOf } from "./phones";
 import type { AppState, CardAsk, FilesBusy, FilesSlice, PhoneFilesState } from "./state";
 import { menuShown } from "./ui";
@@ -331,8 +332,14 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       const busy: FilesBusy = { what: "export", ids: [], done: 0, of: 0, waiting: [] };
       const none: FilesSaved = { key, name: "", cancelled: true, files: 0, bytes: 0 };
       let short: readonly string[] = [];
-      const done = await run(key, lists.length === 0 ? busy : { ...busy, reads: lists }, async () => {
+      const byCard = addsByCard(get(), key);
+      const done = await run(key, lists.length === 0 || byCard ? busy : { ...busy, reads: lists }, async () => {
         if (lists.length === 0) return work(key, what);
+        if (byCard) {
+          const personal = keptData(get().phoneFiles[key]?.view ?? null, lists);
+          short = exportShort(personal);
+          return work(key, { ...what, personal });
+        }
         // read now, whatever was read before: an export is the phone as it is
         const personal = await get().readPersonal(lists);
         // stopped, or not to be read: the lists' rows say so

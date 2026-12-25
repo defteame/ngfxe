@@ -8,6 +8,7 @@
 //! - [`reader`]: one phone's files, followed while it runs ([`Reader`]), with the stability rule;
 //! - [`apps`]: the Java apps its files make, with their names and icons;
 //! - [`messages`]: the multimedia messages of the phone's own store, as messages with their parts;
+//! - `personal`: the contacts a Series 60 phone keeps in its files;
 //! - [`places`]: what the phone's folders are for, and their names for a person;
 //! - [`batch`]: the files a save or *Export all content…* takes, each with a safe, free name ([`Batch`]), and the README;
 //! - [`drives`]: every file of a Series 60 phone's drives, the system's too, and their lists;
@@ -26,6 +27,7 @@ pub mod drives;
 pub mod messages;
 #[cfg(feature = "native")]
 pub mod native;
+mod personal;
 pub mod places;
 pub mod reader;
 pub mod zip;

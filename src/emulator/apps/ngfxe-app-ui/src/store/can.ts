@@ -61,8 +61,8 @@ export function faceOf(s: Phones, key: string): Face | null {
 }
 
 /** Whether files for the phone `key` (`""`: the running one) go on its memory card, wherever they are added: its files
- *  can be read, it has a slot for a card, and none of its own links takes content. Its contacts, messages, calendar and
- *  calls, which are read over such a link, are not read either. */
+ *  can be read, it has a slot for a card, and none of its own links takes content. Nor are its contacts, messages, calendar
+ *  and calls read over such a link: it keeps them in its files (`./kept.ts`). */
 export function addsByCard(s: Phones & { info: CoreInfo | null }, key = ""): boolean {
   const face = faceOf(s, key);
   return face?.files === true && face.card_slot === true && !face.abilities.content && hostCan(s, "phone_files");

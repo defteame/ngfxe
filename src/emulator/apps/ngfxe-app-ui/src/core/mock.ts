@@ -2292,6 +2292,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       state: opts.phoneFiles,
       card: opts.card,
       cardOnly: opts.cardOnly,
+      personal: opts.personal,
       held: opts.saveHeld,
       asks: opts.desktop,
       still: opts.still,

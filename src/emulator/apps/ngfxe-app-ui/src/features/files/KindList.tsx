@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // What the browser opens on: the kinds of things the phone holds, each with how many and how much; its contacts, messages,
 // calendar and calls, each with how many once they were read from the phone; then *All files* by the phone's own folders.
-// A phone that does not run has its multimedia messages alone of those; one whose links take nothing has none of them;
+// A phone that does not run has its multimedia messages alone of those; one whose links take nothing has those in its files;
 // one without a file system has those alone, and what else saves what is on it is said under them. Under them too, the
 // filter of what came with the phone, which every figure follows, and where the listing stands where that is to be known.
 
@@ -26,7 +26,7 @@ import { Skeleton } from "@ngfxe/ui-kit/components/form";
 import { List, ListButton } from "@ngfxe/ui-kit/components/list";
 
 import type { FileGroup, PersonalList } from "../../core/types";
-import { ALL_FILES, ALL_FILES_WORDS, groupName, listName, LISTS, tally, type Tally } from "../../model/files/listing";
+import { ALL_FILES, ALL_FILES_WORDS, groupName, listName, tally, type Tally } from "../../model/files/listing";
 import { filesSize } from "../../model/files/memoryCard";
 import { heldOf } from "../../model/files/personal";
 import { listingWords, NO_FILE_SYSTEM, START_FOR_LISTS } from "../../model/files/words";
@@ -79,7 +79,7 @@ function Row({
   );
 }
 
-/** How many records a list of the running phone was read with; empty before. */
+/** How many records a list was read with; empty before. */
 function heldIn(f: Files, list: PersonalList): string {
   const n = heldOf(list, f.lists?.[list].found?.found ?? null);
   if (n === null) return "";
@@ -109,13 +109,16 @@ export function KindList({ f }: { f: Files }) {
             }}
           />
         ))}
-        {(f.lists !== null ? LISTS : f.byCard ? [] : (["messages"] as const)).map((list) => (
+        {f.has.map((list) => (
           <Row
             key={list}
             id={list}
             icon={LIST_ICONS[list]}
             name={f.lists === null ? groupName("messages") : listName(list)}
-            end={f.lists !== null ? heldIn(f, list) : known ? held(f, tally(messages)) : null}
+            // what is in its files is known with them
+            end={
+              f.byCard && !known ? null : f.lists !== null ? heldIn(f, list) : known ? held(f, tally(messages)) : null
+            }
             onOpen={() => {
               f.go({ at: "personal", list });
             }}
@@ -134,7 +137,7 @@ export function KindList({ f }: { f: Files }) {
         ) : null}
       </List>
       <ShowPrebuilt f={f} />
-      {f.lists === null && !f.byCard ? <p className="text-note text-muted-foreground">{START_FOR_LISTS}</p> : null}
+      {f.lists === null ? <p className="text-note text-muted-foreground">{START_FOR_LISTS}</p> : null}
       {f.keeps ? null : (
         <p className="text-note text-muted-foreground" data-no-files="">
           {NO_FILE_SYSTEM}

@@ -4,6 +4,9 @@
 //! to-do list and the notes) and calls, read over the phone's cable when a person opens them or exports them, never by
 //! themselves. [`PersonalView`] says how far the reads are, and [`PersonalFound`] carries a list once it is read. The
 //! core keeps none of it: the page has the only copy, and drops it when the phone goes back to a snapshot or restarts.
+//!
+//! A Series 60 phone keeps its lists in files, which are read with its others, whether it runs or not: they come with the
+//! listing, as [`PersonalKept`].
 
 pub use ngfxe_media::personal::{NoSim, Personal};
 use serde::{Deserialize, Serialize};
@@ -108,6 +111,18 @@ pub struct PersonalFound {
     pub no_sim: Option<NoSim>,
     /// Entries the phone holds that could not be read.
     pub lost: u32,
+}
+
+/// A list as a phone's own files hold it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PersonalKept {
+    /// The list: [`PersonalState::Ready`], or [`PersonalState::Failed`] and why.
+    pub row: PersonalRow,
+    /// What it holds, where it could be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub found: Option<PersonalFound>,
 }
 
 /// What a person exports of it ([`PersonalFound`]'s lists together).

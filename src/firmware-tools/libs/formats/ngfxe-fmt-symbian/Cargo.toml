@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-fmt-symbian"
-description = "Symbian images: EKA1/EKA2 ROM and extension-ROM headers, ROM directories, ROFS/ROFx listings"
+description = "Symbian images: EKA1/EKA2 ROM and extension-ROM headers, ROM directories, ROFS/ROFx listings; permanent file stores and their databases"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

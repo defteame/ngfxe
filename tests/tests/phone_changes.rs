@@ -435,6 +435,38 @@ fn on_the_heap(test: &str, build: &str, die: &std::path::Path) -> Box<Phone> {
     Box::new(Phone::open(test, build, die))
 }
 
+/// An install that stops half way, the app's second file kept otherwise than it was sent: the next try finds nothing in
+/// its way, and the app is there once. In a frame of its own, as [`on_the_heap`].
+#[inline(never)]
+fn half_made(p: &mut Phone, test: &str) {
+    let jar = fixture::jar("NgHalf", 1, "Nokia-MIDlet-Category: Game\r\n");
+    let item = Item::new("NgHalf.jar", &jar);
+    let spoil = |k: usize, job: Job| match job {
+        // the checks, the folder, the JAD made and written, the JAR made, then its writes
+        Job::Script(mut s) if k == 5 => {
+            if let Some(b) = s.steps[0].payload.last_mut() {
+                *b ^= 0xFF;
+            }
+            Job::Script(s)
+        }
+        job => job,
+    };
+    let end = p.install(&item, None, spoil);
+    assert!(
+        matches!(&end, Next::Stopped(why) if why.contains("differs from what was sent")),
+        "{test}: {end:?}"
+    );
+    let again = p.install(&item, None, |_, j| j);
+    assert!(
+        matches!(again, Next::Done(_)),
+        "{test}: nothing in the next try's way: {again:?}"
+    );
+    let (_, v) = p.files();
+    assert!(named(&v, CUT_SHORT).is_none(), "{test}");
+    let games = v.files.iter().filter(|f| f.view.name.as_deref() == Some("NgHalf.jar"));
+    assert_eq!(games.count(), 1, "{test}");
+}
+
 fn trial(build: &str) {
     let test = format!("phone_changes::{build}");
     let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
@@ -532,33 +564,7 @@ fn trial(build: &str) {
     cut_short(&mut p, &camera.held, &gif.bytes);
     let apps = java_apps(&mut p, build);
 
-    // an install that stops half way: the app's second file kept otherwise than it was sent
-    let jar = fixture::jar("NgHalf", 1, "Nokia-MIDlet-Category: Game\r\n");
-    let item = Item::new("NgHalf.jar", &jar);
-    let spoil = |k: usize, job: Job| match job {
-        // the checks, the folder, the JAD made and written, the JAR made, then its writes
-        Job::Script(mut s) if k == 5 => {
-            if let Some(b) = s.steps[0].payload.last_mut() {
-                *b ^= 0xFF;
-            }
-            Job::Script(s)
-        }
-        job => job,
-    };
-    let end = p.install(&item, None, spoil);
-    assert!(
-        matches!(&end, Next::Stopped(why) if why.contains("differs from what was sent")),
-        "{test}: {end:?}"
-    );
-    let again = p.install(&item, None, |_, j| j);
-    assert!(
-        matches!(again, Next::Done(_)),
-        "{test}: nothing in the next try's way: {again:?}"
-    );
-    let (_, v) = p.files();
-    assert!(named(&v, CUT_SHORT).is_none(), "{test}");
-    let games = v.files.iter().filter(|f| f.view.name.as_deref() == Some("NgHalf.jar"));
-    assert_eq!(games.count(), 1, "{test}");
+    half_made(&mut p, &test);
     say(&format!(
         "{test}: PASS (put into {}, deleted with {}a file of {}; {apps}; a half-made app taken back)",
         camera.held.words,
