@@ -49,6 +49,7 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_host::sounds::Sounds;
 use ngfxe_node_wd2::Wd2Node;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
+use ngfxe_tests::session::steady;
 use ngfxe_tests::soak::SECOND;
 use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
 use ngfxe_tests::{fail, read_image};
@@ -195,7 +196,7 @@ fn press(s: &mut Session, name: &str, after: u64) -> Result<(), Failed> {
 /// Runs `s` for `steps`, which nothing may stop.
 fn on(s: &mut Session, steps: u64) -> Result<(), Failed> {
     match s.run(GuestDuration::Steps(steps)) {
-        RunStop::Budget => Ok(()),
+        RunStop::Budget => steady(s),
         stop => Err(fail(format!("step {}: the run stopped: {stop:?}", s.steps()))),
     }
 }
@@ -523,6 +524,7 @@ fn registers(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
         &format!("no stop: the run went its way to step {steps} ({stop:?})"),
         matches!(stop, RunStop::Budget),
     )?;
+    steady(&s)?;
     c.ok(
         "the cell on the air and the phone registered: the network accepted its location update",
         net.cell && net.registered && registered_at.is_some(),

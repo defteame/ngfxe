@@ -636,6 +636,7 @@ impl<N: StepNode> Machine<N> {
         }
         // b. the phone switched off
         if self.nodes[0].power_mode() != PowerMode::On {
+            self.stats.power_offs += 1;
             let wake = self.next_wake();
             let note = self.nodes[0].power_off();
             self.drain_diags(0, runner);
@@ -666,6 +667,7 @@ impl<N: StepNode> Machine<N> {
         }
         // c. the software reset, latched by the reset path
         if let Some(note) = self.nodes[0].sw_reset() {
+            self.stats.resets += 1;
             self.nodes[0].end_quiet(true);
             self.drain_diags(0, runner);
             runner.event(&MachineEvent::Reset { step: s, note });

@@ -3,13 +3,14 @@
 //! The factory's machine stages, each a session run in process: opened with the stage's options and its media as bytes,
 //! run to its end as `ngfxe run` runs it (slices of 4 M steps, every stop at the top of a step), and its die taken from
 //! what `finish` leaves (`--nor-out`'s bytes). A run keeps every line printed (the stage's log, `work/stage*.log`), the
-//! messages the scripted PC received (`Session::drain_fbus_received`, the `FBUS <<` lines) and the first power-off's
-//! reason (`PowerEvent::reason`). A stage that booted the DSP's own code translated also leaves the translator's
-//! profile, which the phones made from the die start warm from (`crate::make`); it is never part of the die.
+//! messages the scripted PC received (`Session::drain_fbus_received`, the `FBUS <<` lines), the first power-off's reason
+//! (`PowerEvent::reason`) and each time the phone started again by itself. A stage that booted the DSP's own code
+//! translated also leaves the translator's profile, which the phones made from the die start warm from (`crate::make`);
+//! it is never part of the die.
 
 use ngfxe_emu_proto::api::Event;
 use ngfxe_emu_proto::options::SessionOptions;
-use ngfxe_emu_proto::payload::{ExitKind, Line};
+use ngfxe_emu_proto::payload::{ExitKind, Line, PowerKind};
 use ngfxe_emu_session::surface::{Inspection, names};
 use ngfxe_emu_session::{FbusReceived, GuestDuration, RunStop, Session, SessionInputs};
 
@@ -33,6 +34,8 @@ pub struct Run {
     pub rx: Vec<FbusReceived>,
     /// The first power-off: its step and its reason (`power     OFF at step N: <reason>`).
     pub power_off: Option<(u64, String)>,
+    /// Each reset of the chip the phone's software asked and each start after a power-off: its step and its line.
+    pub started_again: Vec<(u64, String)>,
     /// The step count at the end.
     pub steps: u64,
     /// The DSP translator's profile at the end (`XLP3`), when the stage ran the DSP's own code translated: what the
@@ -54,12 +57,13 @@ impl Run {
 }
 
 /// What the run left since the last drain: its events' lines, the messages the scripted PC received, the first
-/// power-off.
+/// power-off, the phone's further starts.
 struct Collected {
     buf: Vec<Event>,
     lines: Vec<Line>,
     rx: Vec<FbusReceived>,
     off: Option<(u64, String)>,
+    again: Vec<(u64, String)>,
 }
 
 impl Collected {
@@ -67,11 +71,15 @@ impl Collected {
         s.drain_events(&mut self.buf);
         s.drain_fbus_received(&mut self.rx);
         for e in self.buf.drain(..) {
-            if let Event::Power(p) = &e
-                && self.off.is_none()
-                && let Some(why) = p.reason()
-            {
-                self.off = Some((p.step, why.to_owned()));
+            if let Event::Power(p) = &e {
+                if self.off.is_none()
+                    && let Some(why) = p.reason()
+                {
+                    self.off = Some((p.step, why.to_owned()));
+                }
+                if matches!(p.kind, PowerKind::Reset | PowerKind::On) {
+                    self.again.push((p.step, p.line.text.clone()));
+                }
             }
             for l in e.lines() {
                 self.lines.push(l.clone());
@@ -116,6 +124,7 @@ pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<
         lines: Vec::new(),
         rx: Vec::new(),
         off: None,
+        again: Vec::new(),
     };
     got.drain(&mut s);
     let target = s.steps().saturating_add(budget);
@@ -131,7 +140,9 @@ pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<
     }
     s.end();
     got.drain(&mut s);
-    let Collected { lines, rx, off, .. } = got;
+    let Collected {
+        lines, rx, off, again, ..
+    } = got;
     let steps = s.steps();
     // the translator's profile, where one ran (the first DSP slot's inspector, as the app reads it)
     let profile = s
@@ -168,6 +179,7 @@ pub fn run(stage: Stage, opts: SessionOptions, inputs: SessionInputs) -> Result<
         lines,
         rx,
         power_off: off,
+        started_again: again,
         steps,
         profile,
     })

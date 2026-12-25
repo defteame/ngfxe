@@ -42,6 +42,7 @@ use ngfxe_testkit::synth::launcher::installer_b;
 use ngfxe_testkit::synth::wd2 as syn;
 use ngfxe_testkit::trial::{root_or_skip, say, skip};
 use ngfxe_tests::factory_host::{CacheHost, MemHost};
+use ngfxe_tests::session::steady;
 
 /// The first build.
 const BUILD: &str = "rh51-v4.0421.4";
@@ -563,6 +564,7 @@ fn next_boot(test: &str, die: Vec<u8>) {
         s.steps()
     ));
     assert!(matches!(stop, RunStop::Budget), "{test}: the next boot runs its budget");
+    steady(&s).unwrap_or_else(|e| panic!("{test}: {e:?}"));
     assert!(
         asked
             .iter()

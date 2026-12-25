@@ -53,6 +53,25 @@ fn opened(die: &Path, configure: impl FnOnce(&mut SessionOptions, &mut SessionIn
     Session::open(o, inputs).map_err(|e| format!("the session does not open: {:?}", e.lines))
 }
 
+/// Holds that the phone of `s` has not switched itself off nor reset itself: the session goes on after either, so a trial
+/// that asks for neither asks this beside its run's stop.
+///
+/// # Errors
+///
+/// It has, and how often.
+pub fn steady(s: &Session) -> Result<(), Failed> {
+    let st = s.assembled().machine.stats();
+    if (st.power_offs, st.resets) == (0, 0) {
+        return Ok(());
+    }
+    Err(crate::fail(format!(
+        "step {}: the phone has reset itself {} time(s) and switched itself off {} time(s)",
+        s.steps(),
+        st.resets,
+        st.power_offs
+    )))
+}
+
 /// Gives `inputs` the media that lie beside the image `o` names (the 6230's NAND), read from their files, where the trial
 /// gave none. The SIM card is the trial's own to give.
 pub fn lay_beside(o: &SessionOptions, inputs: &mut SessionInputs) {

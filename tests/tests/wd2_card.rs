@@ -27,6 +27,7 @@ use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
+use ngfxe_tests::session::steady;
 use ngfxe_tests::soak::{SECOND, secs};
 use ngfxe_tests::wd2::PHONES;
 use ngfxe_tests::{fail, knob, read_image};
@@ -156,6 +157,7 @@ fn reads_the_card(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
         &format!("no stop: the run went its way to step {steps} ({stop:?})"),
         matches!(stop, RunStop::Budget),
     )?;
+    steady(&s)?;
     c.ok(
         &format!(
             "the card started by its driver: {} command(s) answered, {} not",

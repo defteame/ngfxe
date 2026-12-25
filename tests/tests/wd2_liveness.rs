@@ -54,6 +54,7 @@ use ngfxe_mdi::mdit;
 use ngfxe_mdi::msg::{l1, res};
 use ngfxe_mdi::transcript::{Dir, Transcript};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
+use ngfxe_tests::session::steady;
 use ngfxe_tests::soak::{SECOND, probes, secs};
 use ngfxe_tests::{fail, knob, read_image, wd2};
 
@@ -608,6 +609,7 @@ fn silence(c: &mut Checks, phone: Phone, sim: &str) -> Result<(), Failed> {
         format!("{stop:?}"),
         format!("{:?}", RunStop::Budget),
     )?;
+    steady(&s)?;
     c.ok("a scan asked for", !scans.is_empty())?;
     c.eq(
         "every scan of a band word the trial knows: the scans (their steps) of another",

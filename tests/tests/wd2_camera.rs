@@ -26,7 +26,7 @@ use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
-use ngfxe_tests::session::Frontend;
+use ngfxe_tests::session::{Frontend, steady};
 use ngfxe_tests::soak::{SECOND, secs};
 use ngfxe_tests::wd2::{BUILD, DATE_ASKED_SHA256, IDLE_SHA256, TIME_ASKED_SHA256};
 use ngfxe_tests::{fail, read_image};
@@ -152,7 +152,7 @@ impl Phone {
                 }
             }
         }
-        Ok(())
+        steady(&self.f.s)
     }
 
     /// Presses `name` for [`HOLD`] steps, then runs `after` steps more.

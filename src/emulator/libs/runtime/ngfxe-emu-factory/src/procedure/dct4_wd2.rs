@@ -266,6 +266,20 @@ impl Message {
     }
 }
 
+/// Holds that the phone of `run` went through its stage in one start: none asks it to start again, and one that does so
+/// leaves another state than the stage's.
+///
+/// # Errors
+/// [`FactoryError::Failed`] at `stage`, with the machine's line of the first reset or further start.
+fn in_one_start(run: &Run, stage: Stage) -> Result<(), FactoryError> {
+    run.started_again.first().map_or(Ok(()), |(_, line)| {
+        Err(FactoryError::failed(
+            stage,
+            format!("the phone started again by itself: {line}"),
+        ))
+    })
+}
+
 /// The phone's answer to each of `messages` (in step order): its first message of the same resource, from the step the
 /// message was sent at to the next one's, that is the answer asked for.
 ///
@@ -406,11 +420,13 @@ pub fn factory_state(made: &[MadeRecord]) -> SessionOptions {
 /// F1's answers in order, each as the phone sent it to the PC: the factory set answered `NVD_SET_DEFAULT_RESP` with
 /// status 0; the start-up reason's write answered with status 0 and its read-back with the value written; each of the
 /// records `made` the same; the power-off answered `68 00`; then the phone switched itself off after the request: its
-/// step and the power chip's reason.
+/// step and the power chip's reason. All in one start ([`in_one_start`]).
 ///
 /// # Errors
-/// [`FactoryError::Failed`] at stage C, naming the first answer missing or wrong, or the phone still on.
+/// [`FactoryError::Failed`] at stage C, naming the first answer missing or wrong, a further start, or the phone still
+/// on.
 pub fn factory_state_check(run: &Run, made: &[MadeRecord]) -> Result<(Vec<Answer>, u64, String), FactoryError> {
+    in_one_start(run, Stage::StageC)?;
     let out = answers(run, &factory_state_messages(made), Stage::StageC)?;
     match &run.power_off {
         Some((at, why)) if *at >= F1_OFF_AT => Ok((out, *at, why.clone())),
@@ -488,8 +504,9 @@ fn trace_step(line: &str) -> Option<u64> {
 /// The first boot held to the phone's own signals: the kernel side's question of the start-up reason in the trace,
 /// with no "not found" anywhere; the flash the package leaves alone (`unwritten`, its ranges in the die) written by the
 /// phone; its own write of the reason in the trace after the question, and PERM's read-back of it, 100
-/// ([`REASON_KEPT`]); the power-off answered `68 00`, then the phone off after the request. Returns the question's
-/// step, the bytes written there, the read-back's and the power-off's answers, and the phone's off step and reason.
+/// ([`REASON_KEPT`]); the power-off answered `68 00`, then the phone off after the request; all in one start
+/// ([`in_one_start`]). Returns the question's step, the bytes written there, the read-back's and the power-off's
+/// answers, and the phone's off step and reason.
 ///
 /// # Errors
 /// [`FactoryError::Failed`] at the first boot, naming the first signal missing or wrong.
@@ -502,6 +519,7 @@ pub fn first_boot_check(
     unwritten: &[core::ops::Range<usize>],
 ) -> Result<(u64, u64, Vec<Answer>, u64, String), FactoryError> {
     let failed = |why: &str| FactoryError::failed(Stage::FirstBoot, why);
+    in_one_start(run, Stage::FirstBoot)?;
     if run.lines.iter().any(|l| l.text.contains(REASON_NOT_FOUND)) {
         return Err(failed(
             "the start-up reason was not found: the phone took a RAM drive for its C: drive",
@@ -1218,6 +1236,11 @@ mod tests {
         b
     }
 
+    /// A reset of the chip as a run keeps it.
+    fn reset_line() -> (u64, String) {
+        (7, String::from("reset     step 7: CTSIARR=4 at pc 0x00000100"))
+    }
+
     /// A run with the phone's answers: the set's, the reason's write and read, each made record's ([`MADE`]), the
     /// power-off's, then the phone off.
     fn answered_run() -> Run {
@@ -1241,14 +1264,15 @@ mod tests {
                 rx(F1_OFF_AT + 1, dct4::PN_MTC, &[0x01, 0x24, 0x00, 0x68, 0x00, 0x00]),
             ],
             power_off: Some((F1_OFF_AT + 9, String::from("the firmware wrote WDR = 0"))),
+            started_again: Vec::new(),
             steps: F1_OFF_AT + 9,
             profile: None,
         }
     }
 
     /// The factory state is held to the phone's own answers, in order: each found once, the phone off after the
-    /// power-off; an answer missing, a read-back of another value or cut short, a write refused or the phone still on
-    /// fails it in words.
+    /// power-off; an answer missing, a read-back of another value or cut short, a write refused, the phone still on or a
+    /// further start fails it in words.
     #[test]
     fn the_factory_state_is_held_to_the_phone_s_answers() {
         let run = answered_run();
@@ -1291,6 +1315,8 @@ mod tests {
         assert!(e.contains(read), "a byte short: {e}");
         let e = refusal(&|run| run.power_off = None);
         assert!(e.contains("did not switch itself off"), "still on: {e}");
+        let e = refusal(&|run| run.started_again.push(reset_line()));
+        assert!(e.contains("started again by itself: reset "), "reset: {e}");
     }
 
     /// The flash a package leaves: records at `runs`, its end at `len`.
@@ -1410,6 +1436,7 @@ mod tests {
                 rx(F2_OFF_AT + 1, dct4::PN_MTC, &[0x01, 0x24, 0x00, 0x68, 0x00, 0x00]),
             ],
             power_off: Some((F2_OFF_AT + 9, String::from("the firmware wrote WDR = 0"))),
+            started_again: Vec::new(),
             steps: F2_OFF_AT + 9,
             profile: None,
         }
@@ -1417,7 +1444,8 @@ mod tests {
 
     /// The first boot is held to the phone's own signals: the question of the reason found, the C: drive written, the
     /// phone's own write of the reason and its read-back, the power-off answered and the phone off; a "not found", an
-    /// erased C: drive, no question, no write, a read-back of another value or the phone still on fails it in words.
+    /// erased C: drive, no question, no write, a read-back of another value, a further start or the phone still on fails
+    /// it in words.
     #[test]
     fn the_first_boot_is_held_to_the_phone_s_signals() {
         let c = [C_DIE];
@@ -1453,6 +1481,10 @@ mod tests {
         stale.rx[0].bytes[18] = 0x69;
         let e = first_boot_check(&stale, &c).expect_err("stale").to_string();
         assert!(e.contains("the phone's 100"), "{e}");
+        let mut reset = booted_run();
+        reset.started_again.push(reset_line());
+        let e = first_boot_check(&reset, &c).expect_err("reset").to_string();
+        assert!(e.contains("started again by itself: reset "), "{e}");
         let mut on = booted_run();
         on.power_off = None;
         let e = first_boot_check(&on, &c).expect_err("on").to_string();

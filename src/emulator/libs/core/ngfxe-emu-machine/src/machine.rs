@@ -239,6 +239,10 @@ pub struct Stats {
     pub off_iterations: u64,
     /// Steps jumped while off.
     pub off_jumped: u64,
+    /// The phone's power-offs.
+    pub power_offs: u64,
+    /// Resets of the chip the phone's software asked.
+    pub resets: u64,
     /// Skips audit mode checked.
     pub audited: u64,
 }
