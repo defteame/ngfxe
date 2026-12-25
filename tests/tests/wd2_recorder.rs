@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The 7610's (WD2, `RH-51`) voice recorder records the microphone and plays it back. Needs `--features wd2` and the
-//! first build's die in the die cache (`NGFXE_CACHE`; `ngfxe factory build rh51-v4.0421.4` makes it): a loud skip
-//! without it.
+//! The WD2 phones' voice recorder (the 7610's and the 6600's, [`PHONES`]) records the microphone and plays it back.
+//! Needs `--features wd2` and each one's die in the die cache (`NGFXE_CACHE`; `ngfxe factory build rh51-v4.0421.4
+//! nhl10-v5.53.0` makes them): a loud skip of the phone without it.
 //!
 //! The die its build pins, started again as a session runs it, no cell on the air, the DSP's own code running (LLE
 //! mode), the power key pressed as the factory's procedure presses it, the microphone hearing [`tones`] (as
 //! `--mic FILE.wav`). S60's two questions at its first start (the time, the date) answered with OK, then from the idle
-//! screen: Menu, Extras (the seventh row's first), Recorder (Extras' fourth), Record; after [`RECORD`], Stop; then Play,
-//! the recorder's first button. Each key waits for the screen it is meant for, never for a count of steps: a view S60
-//! has not drawn whole drops keys.
+//! screen: Menu, Extras, Recorder ([`WALKS`]), Record; after [`RECORD`], Stop; then Play, the recorder's first button.
+//! Each key waits for the screen it is meant for, never for a count of steps: a view S60 has not drawn whole drops keys.
 //!
 //! Record waits for one thing more: the DSP's report of the phone's search for a network. With no cell on the air the
 //! phone searches again and again, about 14 s from one search to the next and 3.4 s each \[C:run\]. What is recorded
@@ -39,7 +38,7 @@ use ngfxe_mdi::transcript::Dir;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, steady};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::{BUILD, DATE_ASKED_SHA256, IDLE_SHA256, TIME_ASKED_SHA256};
+use ngfxe_tests::wd2::{ASKED_SHA256, IDLE_SHA256, PHONES};
 use ngfxe_tests::{fail, read_image};
 
 /// Steps a slice runs at most before the trial looks at the session's events.
@@ -69,16 +68,42 @@ const STOPPED_STILL: u64 = 2 * SECOND;
 const ASKED_BY: u64 = 60 * SECOND;
 /// How long the walk waits for a key's answer on the screen.
 const DRAWN_BY: u64 = 10 * SECOND;
-/// The screens the walk waits for after the idle screen, each as the RGB888 SHA-256 of the session's frame \[C:run:
-/// the first build's die under the WD2 node's behaviour 31\]. The main menu drawn whole, Messaging chosen. It stands 39 M to 76 M steps after Menu's key, and a key before it is
-/// lost \[C:run: two of six downs lost where the walk gave the menu 40 M steps\].
-const MENU: &str = "a68b6fda9c5fe5cc77ce562de270c4a721506c6802d98861e51d61fa4ab0f616";
-/// Extras (the main menu's seventh row's first, six rows down from Messaging), Notes chosen.
-const EXTRAS: &str = "94beb6fae62e556bf041c7928ff30d63d97d3666104a50ed113caf2553a5c5b7";
-/// The voice recorder (Extras' fourth, one row down from Notes), no clip yet, Record chosen.
-const RECORDER: &str = "b4d4bf8dc18b8b2e817df6cb76255e2583d19c4ffd57eb45c065954db33c292b";
-/// The main menu's rows from Messaging down to Extras.
-const TO_EXTRAS: usize = 6;
+
+/// A phone's way from its idle screen to the recorder: the screens the walk waits for, each as the RGB888 SHA-256 of
+/// the session's frame.
+struct Walk {
+    /// The idle screen after the two questions.
+    idle: &'static str,
+    /// The main menu drawn whole, its first entry chosen. It stands 39 M to 76 M steps after Menu's key, and a key
+    /// before it is lost \[C:run: two of six downs lost where the walk gave the 7610's menu 40 M steps\].
+    menu: &'static str,
+    /// The menu's rows from its first down to Extras.
+    to_extras: usize,
+    /// Extras, its first entry chosen: the recorder is one row down from it.
+    extras: &'static str,
+    /// The voice recorder, no clip yet, Record chosen.
+    recorder: &'static str,
+}
+
+/// Each of [`PHONES`]' walk \[C:run: the first build's die under the WD2 node's behaviour 31, `nhl10-v5.53.0`'s under
+/// 35\].
+const WALKS: [Walk; 2] = [
+    Walk {
+        idle: IDLE_SHA256,
+        menu: "a68b6fda9c5fe5cc77ce562de270c4a721506c6802d98861e51d61fa4ab0f616",
+        to_extras: 6,
+        extras: "94beb6fae62e556bf041c7928ff30d63d97d3666104a50ed113caf2553a5c5b7",
+        recorder: "b4d4bf8dc18b8b2e817df6cb76255e2583d19c4ffd57eb45c065954db33c292b",
+    },
+    Walk {
+        idle: "29afc911b59f46fa2eb9510e8a0c4cf4ea134ce66f6acffa9fdec32f56eb9049",
+        menu: "e4b02f62143359bd9fbc1d8450267b3aaac9514eb282df29782347c9de197d7d",
+        to_extras: 5,
+        extras: "23f4f5cc0bfe12bdce5b62333bf68223e6d51b0a9831f6c638c04d75133fd15f",
+        recorder: "7a21dc5f428f9c4f7ca37c0d2ea144ef77f076a4655637ea60b9c023531f30ba",
+    },
+];
+
 /// How long the recorder records.
 const RECORD: u64 = 5 * SECOND;
 /// The tone's strength in a 10 ms block of the playback for the block to carry it \[S\]: the recording plays back at
@@ -290,11 +315,12 @@ fn tone_in(x: &[i16]) -> f64 {
 }
 
 /// The voice recorder (the module's text).
-fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
-    let die = read_image(BUILD)?;
+fn voice_recorder(c: &mut Checks, at: usize) -> Result<(), Failed> {
+    let ((build, _), walk) = (PHONES[at], &WALKS[at]);
+    let die = read_image(build)?;
     let (_, b) = ngfxe_catalogue::CATALOGUE
-        .build(BUILD)
-        .ok_or_else(|| fail("the first build is not registered"))?;
+        .build(build)
+        .ok_or_else(|| fail(format!("{build} is not registered")))?;
     c.eq(
         "the die the build pins",
         Some(sha256_hex(&die).to_string().as_str()),
@@ -302,19 +328,20 @@ fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
     )?;
     let t0 = std::time::Instant::now();
     let mut p = Phone::open_hearing("voice recorder", die, tones())?;
-    p.until_screen("S60's first question, the time", TIME_ASKED_SHA256, ASKED_BY)?;
+    let [time, date] = ASKED_SHA256[at];
+    p.until_screen("S60's first question, the time", time, ASKED_BY)?;
     p.press("lsk", 0)?;
-    p.until_screen("its second, the date", DATE_ASKED_SHA256, DRAWN_BY)?;
+    p.until_screen("its second, the date", date, DRAWN_BY)?;
     p.press("lsk", 0)?;
-    p.until_screen("the idle screen", IDLE_SHA256, DRAWN_BY)?;
+    p.until_screen("the idle screen", walk.idle, DRAWN_BY)?;
     p.press("menu", 0)?;
-    p.until_screen("the main menu", MENU, DRAWN_BY)?;
-    p.moves("down", TO_EXTRAS, "the main menu's next row")?;
+    p.until_screen("the main menu", walk.menu, DRAWN_BY)?;
+    p.moves("down", walk.to_extras, "the main menu's next row")?;
     p.press("select", 0)?;
-    p.until_screen("Extras", EXTRAS, DRAWN_BY)?;
+    p.until_screen("Extras", walk.extras, DRAWN_BY)?;
     p.moves("down", 1, "Extras' next row")?;
     p.press("select", 0)?;
-    p.until_screen("the voice recorder", RECORDER, DRAWN_BY)?;
+    p.until_screen("the voice recorder", walk.recorder, DRAWN_BY)?;
     // what is recorded during a search for a network comes out short (the module's text)
     p.until_searched()?;
     let (before, record_from) = (p.mic_read(), p.f.s.steps());
@@ -345,7 +372,7 @@ fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
         })
         .collect();
     say(&format!(
-        "wd2_recorder: {} s of sound kept; the tone's blocks by second from step {start} ({}): {by_second:?}",
+        "wd2_recorder {build}: {} s of sound kept; the tone's blocks by second from step {start} ({}): {by_second:?}",
         p.pcm.len() as u64 / RATE,
         secs(start)
     ));
@@ -356,7 +383,7 @@ fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
     let played = levels.iter().filter(|l| **l > PLAYED_LEVEL).count();
     let loudest = levels.iter().copied().fold(0.0f64, f64::max);
     say(&format!(
-        "wd2_recorder {BUILD}: the DSP read {recorded} microphone word(s) while the recorder recorded; the tone in the \
+        "wd2_recorder {build}: the DSP read {recorded} microphone word(s) while the recorder recorded; the tone in the \
          playback from step {from} ({}): {played} block(s) of 10 ms over {PLAYED_LEVEL:.0}, the loudest {loudest:.0}; \
          {:.0} s of host time",
         secs(from),
@@ -379,6 +406,10 @@ fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
 }
 
 fn main() {
-    let name = "wd2: the voice recorder -- the microphone's tone recorded and played back";
-    trial::run(vec![trial::on_die(name, BUILD, false, voice_recorder)]);
+    let phones = PHONES.into_iter().enumerate();
+    let trials = phones.map(|(at, (build, phone))| {
+        let name = format!("wd2: the {phone}'s voice recorder -- the microphone's tone recorded and played back");
+        trial::on_die(&name, build, false, move |c| voice_recorder(c, at))
+    });
+    trial::run(trials.collect());
 }

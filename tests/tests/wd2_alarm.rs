@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! An alarm of the 7610's (WD2, `RH-51`) rings when the machine's time reaches it. Needs `--features wd2` and the first
-//! build's die in the die cache (`NGFXE_CACHE`; `ngfxe factory build rh51-v4.0421.4` makes it): a loud skip without it.
+//! An alarm of a WD2 phone (the 7610 and the 6600, [`PHONES`]) rings when the machine's time reaches it. Needs
+//! `--features wd2` and each one's die in the die cache (`NGFXE_CACHE`; `ngfxe factory build rh51-v4.0421.4
+//! nhl10-v5.53.0` makes them): a loud skip of the phone without it.
 //!
 //! The die its build pins, started again as a session runs it with the built-in SIM card in and the default cell on the
 //! air, the DSP's own code running (LLE mode), the power key pressed as the factory's procedure presses it. S60's two
 //! questions at its first start (the time, the date) answered with OK; once the network has the phone, from the idle
-//! screen: Menu, Extras (the seventh row's first), Clock (Extras' fifth), Options, its first line (Set alarm), the time
+//! screen: Menu, Extras ([`TO_EXTRAS`] rows down), Clock (Extras' fifth), Options, its first line (Set alarm), the time
 //! of the second whole minute from then, OK, and out to the idle screen. There the phone is left alone: its cellular
 //! software sleeps, and wakes for the alarm by the time it kept itself. The trial holds:
 //!
@@ -29,7 +30,7 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, steady};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::{BUILD, DATE_ASKED_SHA256, TIME_ASKED_SHA256};
+use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
 use ngfxe_tests::{fail, read_image};
 
 /// Steps a slice runs at most before the trial looks at the session's events.
@@ -48,10 +49,10 @@ const ASKED_BY: u64 = 60 * SECOND;
 const REGISTERED_BY: u64 = 40 * SECOND;
 /// How long the walk waits for a key's answer on the screen.
 const DRAWN_BY: u64 = 10 * SECOND;
-/// The main menu's rows from Messaging down to Extras.
-const TO_EXTRAS: usize = 6;
+/// The main menu's rows from its first down to Extras, in each of [`PHONES`].
+const TO_EXTRAS: [usize; 2] = [6, 5];
 /// The kernel's time at its virtual addresses \[C:fw\]: its base in microseconds, and the ticks counted since, 64 bits
-/// each.
+/// each. The same on both of [`PHONES`] \[C:run: the 6600's reads nine in the morning at its first start\].
 const TIME: (u32, u32) = (0x8000_17EC, 0x8000_0508);
 /// The kernel's tick in microseconds.
 const TICK_US: u64 = 15_625;
@@ -215,11 +216,12 @@ impl Phone {
 }
 
 /// The alarm (the module's text).
-fn alarm(c: &mut Checks) -> Result<(), Failed> {
-    let die = read_image(BUILD)?;
+fn alarm(c: &mut Checks, at: usize) -> Result<(), Failed> {
+    let (build, _) = PHONES[at];
+    let die = read_image(build)?;
     let (_, b) = ngfxe_catalogue::CATALOGUE
-        .build(BUILD)
-        .ok_or_else(|| fail("the first build is not registered"))?;
+        .build(build)
+        .ok_or_else(|| fail(format!("{build} is not registered")))?;
     c.eq(
         "the die the build pins",
         Some(sha256_hex(&die).to_string().as_str()),
@@ -227,9 +229,10 @@ fn alarm(c: &mut Checks) -> Result<(), Failed> {
     )?;
     let t0 = std::time::Instant::now();
     let mut p = Phone::open("alarm", die)?;
-    p.until_screen("S60's first question, the time", TIME_ASKED_SHA256, ASKED_BY)?;
+    let [time, date] = ASKED_SHA256[at];
+    p.until_screen("S60's first question, the time", time, ASKED_BY)?;
     p.press("lsk")?;
-    p.until_screen("its second, the date", DATE_ASKED_SHA256, DRAWN_BY)?;
+    p.until_screen("its second, the date", date, DRAWN_BY)?;
     p.moves("lsk", "the idle screen")?;
     let by = p.f.s.steps() + REGISTERED_BY;
     while !p.f.s.status().network.registered && p.f.s.steps() < by {
@@ -240,7 +243,7 @@ fn alarm(c: &mut Checks) -> Result<(), Failed> {
     p.moves("menu", "the main menu")?;
     // the menu is drawn in parts, and a key before it stands is lost
     p.run_to(p.f.s.steps() + 2 * SECOND)?;
-    for _ in 0..TO_EXTRAS {
+    for _ in 0..TO_EXTRAS[at] {
         p.moves("down", "the main menu's next row")?;
     }
     p.moves("select", "Extras")?;
@@ -287,7 +290,7 @@ fn alarm(c: &mut Checks) -> Result<(), Failed> {
     let rang = p.heard_from(alone);
     let drift = p.time()? as i64 - (due + 2 * LATE / US) as i64;
     say(&format!(
-        "wd2_alarm {BUILD}: set for {hour:02}:{minute:02} at {}; due at {}, rang at {}; the phone's clock there {:.3} s \
+        "wd2_alarm {build}: set for {hour:02}:{minute:02} at {}; due at {}, rang at {}; the phone's clock there {:.3} s \
          off the machine's; {:.0} s of host time",
         secs(set_at),
         secs(due_at),
@@ -309,6 +312,13 @@ fn alarm(c: &mut Checks) -> Result<(), Failed> {
 }
 
 fn main() {
-    let name = "wd2: an alarm set in Clock rings when the machine's time reaches it, the phone asleep until then";
-    trial::run(vec![trial::on_die(name, BUILD, false, alarm)]);
+    let phones = PHONES.into_iter().enumerate();
+    let trials = phones.map(|(at, (build, phone))| {
+        let name = format!(
+            "wd2: an alarm set in the {phone}'s Clock rings when the machine's time reaches it, the phone asleep until \
+             then"
+        );
+        trial::on_die(&name, build, false, move |c| alarm(c, at))
+    });
+    trial::run(trials.collect());
 }

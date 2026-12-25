@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The 7610's (WD2, `RH-51`) camera: its viewfinder shows what the module sees, and a picture taken shows it still.
-//! Needs `--features wd2` and the first build's die in the die cache (`NGFXE_CACHE`; `ngfxe factory build
-//! rh51-v4.0421.4` makes it): a loud skip without it.
+//! The WD2 phones' camera (the 7610's and the 6600's, [`PHONES`]): the viewfinder shows what the module sees, and a
+//! picture taken shows it still. Needs `--features wd2` and each one's die in the die cache (`NGFXE_CACHE`; `ngfxe
+//! factory build rh51-v4.0421.4 nhl10-v5.53.0` makes them): a loud skip of the phone without it.
 //!
 //! The die its build pins, started again as a session runs it, no cell on the air, the DSP's own code running (LLE
 //! mode), the power key pressed as the factory's procedure presses it, the module seeing the built-in test card. S60's
@@ -28,7 +28,7 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::{Frontend, steady};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::{BUILD, DATE_ASKED_SHA256, IDLE_SHA256, TIME_ASKED_SHA256};
+use ngfxe_tests::wd2::{ASKED_SHA256, PHONES};
 use ngfxe_tests::{fail, read_image};
 
 /// Steps a slice runs at most before the trial looks at the session's events.
@@ -39,6 +39,8 @@ const HOLD: u64 = 3_000_000;
 const LOOK: u64 = 1_000_000;
 /// How long a screen stands unchanged before the walk takes it as drawn.
 const STILL: u64 = SECOND / 2;
+/// How long the idle screen stands before Camera's key: S60 draws a view in parts, and a key before it stands is lost.
+const DRAWN: u64 = 2 * SECOND;
 /// How long the walk waits for S60's first question from the start \[C:run: it stands by 580 M steps\].
 const ASKED_BY: u64 = 60 * SECOND;
 /// How long the walk waits for a key's answer on the screen \[C:run: the viewfinder about 170 M steps after Camera's
@@ -46,12 +48,17 @@ const ASKED_BY: u64 = 60 * SECOND;
 const DRAWN_BY: u64 = 10 * SECOND;
 /// The panel's rows above the picture in the picture taken's view: the title pane and the navigation pane.
 const TOP_ROWS: usize = 48;
-/// The picture taken's view above the picture, as the RGB888 SHA-256 of the frame's first [`TOP_ROWS`] rows: "Image",
-/// the navigation pane empty. After the joystick's press the viewfinder stands still for about 2.4 s, then the view
-/// says "Saving image" there for about 1.5 s \[C:run: the first build's die under the WD2 node's behaviour 31\].
-const TAKEN_TOP: &str = "e81e1d2ffdc07e7b86fb7cbea56d68bdb2fe82eae8a0f67cb69b42924c6162f9";
+/// The picture taken's view above the picture on each of [`PHONES`], as the RGB888 SHA-256 of the frame's first
+/// [`TOP_ROWS`] rows. After the joystick's press the 7610's viewfinder stands still for about 2.4 s, then the view says
+/// "Saving image" for about 1.5 s, then "Image", its navigation pane empty \[C:run: the first build's die under the WD2
+/// node's behaviour 31\]. The 6600's says "Saving image" within half a second and for about 2.5 s, then "Image" in its
+/// navigation pane \[C:run: `nhl10-v5.53.0`'s under 35\].
+const TAKEN_TOP: [&str; 2] = [
+    "e81e1d2ffdc07e7b86fb7cbea56d68bdb2fe82eae8a0f67cb69b42924c6162f9",
+    "2108fcc555a624b487a6bc7233a49964827eababf8ad59fcde9cabeecb37f067",
+];
 /// Rows of the panel the bars must cross, in order, for the card to count as shown \[S\]: the viewfinder's bars cross
-/// about 77 of the panel's 208 rows, the picture's about 80.
+/// about 77 of the panel's 208 rows, the picture's about 80; on the 6600 the picture's 60.
 const BAR_ROWS: usize = 30;
 /// A run of a colour shorter than this many pixels along a row is no bar \[S\]: a bar is about 20 wide.
 const BAR_MIN: usize = 4;
@@ -249,11 +256,12 @@ fn rows(r: &[usize]) -> String {
 }
 
 /// The camera (the module's text).
-fn camera(c: &mut Checks) -> Result<(), Failed> {
-    let die = read_image(BUILD)?;
+fn camera(c: &mut Checks, at: usize) -> Result<(), Failed> {
+    let (build, _) = PHONES[at];
+    let die = read_image(build)?;
     let (_, b) = ngfxe_catalogue::CATALOGUE
-        .build(BUILD)
-        .ok_or_else(|| fail("the first build is not registered"))?;
+        .build(build)
+        .ok_or_else(|| fail(format!("{build} is not registered")))?;
     c.eq(
         "the die the build pins",
         Some(sha256_hex(&die).to_string().as_str()),
@@ -261,11 +269,14 @@ fn camera(c: &mut Checks) -> Result<(), Failed> {
     )?;
     let t0 = std::time::Instant::now();
     let mut p = Phone::open("camera", die)?;
-    p.until_screen("S60's first question, the time", TIME_ASKED_SHA256, ASKED_BY)?;
-    p.press("lsk", 0)?;
-    p.until_screen("its second, the date", DATE_ASKED_SHA256, DRAWN_BY)?;
-    p.press("lsk", 0)?;
-    p.until_screen("the idle screen", IDLE_SHA256, DRAWN_BY)?;
+    for (question, asked) in ["the time", "the date"].into_iter().zip(ASKED_SHA256[at]) {
+        p.until_screen(&format!("S60's question for {question}"), asked, ASKED_BY)?;
+        p.press("lsk", 0)?;
+    }
+    let date = ASKED_SHA256[at][1];
+    p.until("the idle screen", DRAWN_BY, |_, now, still| {
+        Ok(now != date && still >= DRAWN)
+    })?;
     let before = p.pictures();
     p.press("lsk", 0)?;
     p.until(
@@ -281,7 +292,7 @@ fn camera(c: &mut Checks) -> Result<(), Failed> {
     let came = p.pictures() - before;
     p.press("select", 0)?;
     p.until("the picture taken's view", DRAWN_BY, |p, _, still| {
-        Ok(p.top() == TAKEN_TOP && still >= STILL)
+        Ok(p.top() == TAKEN_TOP[at] && still >= STILL)
     })?;
     let taken_at = p.f.s.steps();
     let taken = p.bar_rows()?;
@@ -289,7 +300,7 @@ fn camera(c: &mut Checks) -> Result<(), Failed> {
     p.run_to(taken_at + SECOND)?;
     let (_, later) = p.picture()?;
     say(&format!(
-        "wd2_camera {BUILD}: {came} picture(s) came in at the camera port while Camera stood open; the viewfinder's \
+        "wd2_camera {build}: {came} picture(s) came in at the camera port while Camera stood open; the viewfinder's \
          bars at {} on rows {}, half a second later the picture {}; the picture taken at {} on rows {}, a second \
          later {}; {:.0} s of host time",
         secs(finder_at),
@@ -315,6 +326,11 @@ fn camera(c: &mut Checks) -> Result<(), Failed> {
 }
 
 fn main() {
-    let name = "wd2: the camera -- the viewfinder shows the module's picture, and one taken stands";
-    trial::run(vec![trial::on_die(name, BUILD, false, camera)]);
+    let phones = PHONES.into_iter().enumerate();
+    let trials = phones.map(|(at, (build, phone))| {
+        let name =
+            format!("wd2: the {phone}'s camera -- the viewfinder shows the module's picture, and one taken stands");
+        trial::on_die(&name, build, false, move |c| camera(c, at))
+    });
+    trial::run(trials.collect());
 }

@@ -554,13 +554,13 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 |---|---|---|
 | Start-up, menus, keys and screen | works | switched on to the idle screen, the first start's questions answered; the main menu and Extras opened, Camera and Recorder from them; a key of each kind read by the keyboard driver |
 | Lights | untested | |
-| Vibra | untested | |
-| Tones and ringtones | untested | |
+| Vibra | untested | outside the gate, a call and a text make it vibrate |
+| Tones and ringtones | untested | outside the gate, an incoming call rings |
 | Calls with voice | works | in and out on the built-in network; a call held for a minute, the far end heard throughout |
-| Text messages | untested | received and sent on the built-in network, outside the gate |
-| Multimedia messages | untested | |
+| Text messages | partial | one received. Sending is seen outside the gate only |
+| Multimedia messages | untested | outside the gate, received and sent on the built-in network |
 | The browser and GPRS | works | the operator's home page and a page from the web, with page conversion on and off, and with direct connections on and off. The operator's settings arrive over the air |
-| Java apps | untested | |
+| Java apps | untested | outside the gate, apps from a card and from a web page install and start, and `http://` answers. A connection goes straight to the site, never through the proxy of the access point chosen |
 | Camera | works | the viewfinder shows the built-in test card, and a picture taken keeps it. Its settings change nothing in the picture ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
 | FM radio | not on this phone | |
 | Infrared | not on this phone | |
@@ -569,9 +569,9 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 | SIM | works | the built-in test SIM: the phone registers on the built-in network with it. It also starts with no SIM card |
 | Battery and charger | untested | a charger gives it another phone's readings |
 | Accessories | untested | a headset gives it another phone's readings |
-| Snapshots | untested | |
+| Snapshots | partial | one taken in a call, and started again in a session of its own with the call still up. The rest is seen outside the gate only |
 | Rewind | untested | |
-| The phone's own extras | partial | the voice recorder records the microphone and plays it back; a clip can come out shorter than the time recorded ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
+| The phone's own extras | partial | the alarm rings at its time. The voice recorder records the microphone and plays it back; a clip can come out shorter than the time recorded ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
 
 ## Nokia 6600 (NHL-10)
 
@@ -595,18 +595,18 @@ The 6600 is still being brought up. The apps offer it marked *Early* only where 
 | Vibra | untested | |
 | Tones and ringtones | untested | an incoming call rings, outside the gate |
 | Calls with voice | works | in and out on the built-in network; a call held for a minute, the far end heard throughout |
-| Text messages | partial | one received; sending is untested |
-| Multimedia messages | untested | |
+| Text messages | partial | one received. Sending is seen outside the gate only |
+| Multimedia messages | untested | outside the gate, one is received on the built-in network |
 | The browser and GPRS | works | the operator's home page and a page from the web, with page conversion on and off, and with direct connections on and off. The operator's settings arrive over the air |
-| Java apps | untested | |
-| Camera | untested | the viewfinder runs, and a photo is taken and saved, outside the gate |
+| Java apps | untested | outside the gate, apps from a card and from a web page install, and `http://` answers. A connection goes straight to the site, never through the proxy of the access point chosen |
+| Camera | works | the viewfinder shows the built-in test card, and a picture taken keeps it. Its settings change nothing in the picture ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
 | FM radio | not on this phone | |
 | Infrared | untested | its transceiver has no model |
 | The cable (FBUS) and PC tools | partial | the phone's start-up reason read and its power-off answered. PC tools are untested |
 | Phone content | untested | |
 | SIM | works | the built-in test SIM: the phone registers on the built-in network with it |
-| Battery and charger | untested | |
-| Accessories | untested | |
-| Snapshots | untested | |
+| Battery and charger | untested | outside the gate, it charges, by another phone's readings |
+| Accessories | untested | outside the gate, the headset's button answers and ends a call, by another phone's readings |
+| Snapshots | partial | one taken in a call, and started again in a session of its own with the call still up. The rest is seen outside the gate only |
 | Rewind | untested | |
-| The phone's own extras | untested | |
+| The phone's own extras | partial | the alarm rings at its time, and the voice recorder records the microphone and plays it back. Outside the gate, contacts, the calendar, to-do and the calculator work |

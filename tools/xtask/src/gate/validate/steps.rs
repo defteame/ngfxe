@@ -2365,9 +2365,9 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
-    // an alarm set in the wd2 family's Clock, the first build's die started again: it rings at its time, the cellular
-    // software asleep until then (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says
-    // so, without it)
+    // an alarm set in the Clock of each of the wd2 family's phones, its die started again: it rings at its time, the
+    // cellular software asleep until then (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; it skips,
+    // and says so, without one)
     Row::new(
         "features-wd2-alarm",
         "the wd2 family's alarm rings at its time (wd2_alarm)",
@@ -2465,9 +2465,9 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
-    // the wd2 family's microphone, the first build's die started again with a tone in the microphone: the voice recorder
-    // records it and plays it back (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says
-    // so, without it)
+    // the wd2 family's microphone, each phone's die started again with a tone in the microphone: the voice recorder
+    // records it and plays it back (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says
+    // so, without one)
     Row::new(
         "features-wd2-recorder",
         "the wd2 family's voice recorder records the microphone and plays it back (wd2_recorder)",
@@ -2490,9 +2490,9 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
-    // the wd2 family's camera, the first build's die started again with the module seeing the test card: Camera's
-    // viewfinder shows it and a picture taken stands (needs the die in NGFXE_CACHE, which features-wd2-factory makes;
-    // it skips, and says so, without it)
+    // the wd2 family's camera, each phone's die started again with the module seeing the test card: Camera's viewfinder
+    // shows it and a picture taken stands (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; it skips,
+    // and says so, without one)
     Row::new(
         "features-wd2-camera",
         "the wd2 family's camera shows its viewfinder and takes a picture (wd2_camera)",

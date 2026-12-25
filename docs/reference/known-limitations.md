@@ -108,7 +108,7 @@ The Nokia 6600 (NHL-10, on the 7610's chip) is still being brought up, as one bo
 
 A developer build of the command line (`--features wd2`) runs its first start's questions, the idle screen and the
 menus, with its screen, keys, lights, sound, camera and memory card. On the built-in network it registers, makes and
-takes calls, and receives text messages.
+takes calls, sends and receives text messages, and opens pages from the web.
 
 What is missing, beside what the 7610 lacks:
 
