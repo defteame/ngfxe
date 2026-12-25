@@ -87,7 +87,8 @@ A developer build of the command line (`--features wd2`) runs:
 What is missing:
 
 - The camera's settings (exposure, white balance and the others) change nothing in the picture.
-- A voice recording can come out shorter than the time recorded.
+- A voice recording made while the phone searches for a network misses some of its sound. With the phone on a network
+  it is whole.
 - It has no Bluetooth or USB.
 - A charger and a headset give it another phone's readings.
 - Its software sets its clock once more about a minute after the first start's questions, and stores that some four

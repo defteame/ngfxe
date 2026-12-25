@@ -572,7 +572,7 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 | Accessories | untested | a headset gives it another phone's readings |
 | Snapshots | partial | one taken in a call, and started again in a session of its own with the call still up. The rest is seen outside the gate only |
 | Rewind | untested | |
-| The phone's own extras | partial | the alarm rings at its time. The voice recorder records the microphone and plays it back; a clip can come out shorter than the time recorded ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
+| The phone's own extras | partial | the alarm rings at its time. The voice recorder records the microphone and plays it back; a clip recorded while the phone searches for a network misses some of its sound ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
 
 ## Nokia 6600 (NHL-10)
 

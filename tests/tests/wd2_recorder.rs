@@ -12,9 +12,9 @@
 //!
 //! Record waits for one thing more: the DSP's report of the phone's search for a network. With no cell on the air the
 //! phone searches again and again, about 14 s from one search to the next and 3.4 s each \[C:run\]. What is recorded
-//! during a search comes out short: of 5 s the DSP hands over about 3.5 \[C:run\]. That is the known limitation "A
-//! voice recording can come out shorter than the time recorded", not what this trial is for, so the recording runs
-//! between two searches. The trial holds:
+//! during a search comes out short: of 5 s the DSP hands over about 3.5 \[C:run\]. That is the 7610's known
+//! limitation "A voice recording made while the phone searches for a network misses some of its sound", not what this
+//! trial is for, so the recording runs between two searches. The trial holds:
 //!
 //! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer;
 //! - the DSP read the microphone's words while the recorder recorded, and no search was asked for beside it;
