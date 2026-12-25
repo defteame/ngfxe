@@ -88,6 +88,14 @@ pub(super) const NAMED: &[Named] = &[
             Some(())
         },
     },
+    Named {
+        name: "board.usb-cable",
+        get: |o| o.board.usb_cable.then(|| put(&true)).flatten(),
+        set: |o, b| {
+            o.board.usb_cable = take(b)?;
+            Some(())
+        },
+    },
 ];
 
 /// `value` in postcard, for [`Named::get`].

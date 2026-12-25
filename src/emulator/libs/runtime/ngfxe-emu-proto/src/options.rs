@@ -135,6 +135,10 @@ pub struct BoardOptions {
     /// order given (the 3220's Fun Shell at its `cover`), judged against the board's connectors when the session opens.
     /// Empty: none, and a replay log can keep format 10, its options format 6 ([`crate::OPTIONS_FORMAT`]).
     pub fitted: Vec<Fitted>,
+    /// The board takes a USB cable: the session sets it from its board as it opens, whatever stood here. A cable may
+    /// then be put in or taken out while it runs, so its log holds this by name (`saved::named`).
+    #[serde(skip)]
+    pub usb_cable: bool,
 }
 
 /// An accessory with a model, fitted at a connector when the phone is made (`--fit CONNECTOR=ACCESSORY`;

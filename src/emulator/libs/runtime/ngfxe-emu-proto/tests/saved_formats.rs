@@ -1567,6 +1567,32 @@ fn a_dedicated_headset_jack_is_recorded_in_format_19() {
     assert_eq!(decode_replay(&log).unwrap(), (header, vec![record]));
 }
 
+#[test]
+fn a_usb_cable_is_recorded_in_a_log_that_names_it() {
+    use ngfxe_emu_proto::{PlugAction, PlugAt};
+
+    let (mut header, _) = kept_log();
+    let record = ReplayRecord {
+        epoch: 0,
+        step: 4_096,
+        entry: ReplayEntry::Command(Command::Plug {
+            what: PlugAt::new("pop-port", "usb-cable"),
+            action: PlugAction::In,
+        }),
+    };
+    header.options.board.usb_cable = true;
+    let log = log_of(&header, core::slice::from_ref(&record));
+    assert_eq!(log[4..6], 23u16.to_le_bytes());
+    let named = b"\x01\x0fboard.usb-cable\x01\x01";
+    let at = log.windows(named.len()).position(|w| w == named);
+    assert!(
+        at.is_some(),
+        "a build that does not know the cable refuses the log by this name"
+    );
+    assert!(log.ends_with(&[0x00, 0x80, 0x20, 0x00, 0x02, 0x09, 0x01]));
+    assert_eq!(decode_replay(&log).unwrap(), (header, vec![record]));
+}
+
 /// The internet port's methods and failures and the relay's failures: each variant by its position in postcard and
 /// by its name in JSON.
 #[test]

@@ -115,6 +115,7 @@ impl From<OptionsV6> for SessionOptions {
                 flash_id: v.board.flash_id,
                 lcd: v.board.lcd,
                 fitted: Vec::new(),
+                usb_cable: false,
             },
             net: v.net.into(),
             sim: v.sim,
