@@ -742,7 +742,11 @@ impl Node for Wd2Node {
             return;
         };
         if !v.loading() && self.fab.away {
-            self.beside_home();
+            v.fail(
+                ResultCode::ErrState,
+                "the DSP is out on a core of its own: a save settles the node first".into(),
+            );
+            return;
         }
         // a save holds the CTSI as a tick at every input edge leaves it ([`crate::levers::CTSI_EDGES`])
         if !v.loading() && self.fab.levers.ctsi_edges {
@@ -964,6 +968,14 @@ impl Node for Wd2Node {
                 }
             }
         }
+    }
+
+    fn settle(&mut self) {
+        self.beside_home();
+    }
+
+    fn keep_whole(&mut self, on: bool) {
+        self.beside_stays(on);
     }
 
     fn loaded(&mut self) {

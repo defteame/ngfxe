@@ -275,6 +275,8 @@ pub(crate) struct Beside {
     hears: bool,
     /// ... which is not looked at: a fault, for the tests to see.
     deaf: bool,
+    /// The DSP stays home ([`Wd2Node::beside_stays`]).
+    whole: bool,
     /// The lines the DSP has, by the records taken.
     lines: IrqInputs,
     /// The sampling in progress follows the DSP's place in the step.
@@ -342,6 +344,7 @@ impl Beside {
             mic: 0,
             hears: false,
             deaf: false,
+            whole: false,
             lines: IrqInputs::NONE,
             after: false,
             pll: (false, 0, None),
@@ -983,7 +986,8 @@ impl Wd2Node {
             return false;
         };
         let gate = a.agent.gate();
-        b.on && f.cx.now >= b.rest
+        b.on && !b.whole
+            && f.cx.now >= b.rest
             && !f.lead.busy
             && self.beside_fits()
             && f.d.lle.as_deref().is_some_and(|l| l.dma.due() == u64::MAX)
@@ -1341,6 +1345,16 @@ impl Wd2Node {
             let now = self.fab.cx.now;
             self.beside_home_at(now, For::Settle as usize);
             self.beside_cut();
+        }
+    }
+
+    /// With `on` the DSP is at home and stays there, whatever the switch says (the machine's audit).
+    pub(crate) fn beside_stays(&mut self, on: bool) {
+        if on {
+            self.beside_home();
+        }
+        if let Some(b) = self.fab.beside.as_deref_mut() {
+            b.whole = on;
         }
     }
 

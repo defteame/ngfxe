@@ -635,14 +635,21 @@ impl ngfxe_emu_state::Visit for Section<'_> {
     }
 }
 
-/// Every section's bytes but the NOR's, which no program here writes.
+/// Section `k`'s bytes, or why the node refuses them.
+pub(crate) fn section(n: &mut Wd2Node, k: usize) -> Result<Vec<u8>, String> {
+    save("test", &mut Section(n, k)).map_err(|e| e.why)
+}
+
+/// Every section's bytes but the NOR's, which no program here writes, as the machine saves them: what runs apart home
+/// first.
 pub(crate) fn state(n: &mut Wd2Node) -> Vec<(String, Vec<u8>)> {
+    n.settle();
     let names: Vec<String> = n.sections().iter().map(|d| format!("{:?}", d.name)).collect();
     names
         .into_iter()
         .enumerate()
         .map(|(i, name)| {
-            let bytes = save("test", &mut Section(n, i)).unwrap();
+            let bytes = section(n, i).unwrap();
             (name, bytes)
         })
         .collect()

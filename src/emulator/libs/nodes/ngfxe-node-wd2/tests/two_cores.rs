@@ -12,6 +12,7 @@ use std::cell::Cell;
 use support::mcu;
 use support::two::*;
 
+use ngfxe_emu_core::{Node, PhoneIo};
 use ngfxe_ip_upp::ctsi::{self, dsp, iidr_off, tdma};
 use ngfxe_ip_upp::{coder, mfi};
 use ngfxe_ip_wd2::{sdma, sysctl};
@@ -303,6 +304,46 @@ fn one_kept_at_home_for_nothing_shows() {
     let free = share(&[TWO_CORES, OUT, TURNS, "two-cores.home.50"]);
     let kept = share(&[TWO_CORES, OUT, TURNS, "two-cores.home.50", "two-cores.park.9000"]);
     assert!(free >= 90 && kept < 80, "{free} % free, {kept} % kept");
+}
+
+/// A save settles the node first: with the DSP out every section is refused. The machine's audit saves at each skip it
+/// checks, without that: under it the DSP is home and stays there, and goes out again after it.
+#[test]
+fn a_save_finds_it_at_home() {
+    let mut p = Vec::new();
+    work(&mut p, 40);
+    add_one(&mut p, 0x3000);
+    p.extend_from_slice(&far(CODE));
+    let make = || build(&at_the_timer(4_001, 57, Meets::Taken), &p);
+    let (mut one, mut two) = (make(), make());
+    for name in [TWO_CORES, OUT, TURNS] {
+        assert!(two.set_speed(name, true), "{name}");
+    }
+    let mut step = 0;
+    while two.two_cores_stats().outs == two.two_cores_stats().homes.iter().sum::<u64>() {
+        step += 500;
+        assert!(step < 60_000, "it never went out: {:?}", two.two_cores_lines());
+        run(&mut two, step);
+    }
+    let sections = two.sections().len();
+    for k in 0..sections {
+        let why = section(&mut two, k).unwrap_err();
+        assert!(why.contains("the DSP is out"), "section {k}: {why}");
+    }
+    two.settle();
+    assert!((0..sections).all(|k| section(&mut two, k).is_ok()));
+    let mut outs = Vec::new();
+    for whole in [false, true, false] {
+        step += 20_000;
+        two.keep_whole(whole);
+        run(&mut one, step);
+        run(&mut two, step);
+        outs.push(two.two_cores_stats().outs);
+        assert!(!whole || (0..sections).all(|k| section(&mut two, k).is_ok()));
+        // the first stop leaves it out, for the audit to bring home
+        assert!(outs.len() == 1 || state(&mut one) == state(&mut two), "at {step}");
+    }
+    assert!(outs[0] > 1 && outs[1] == outs[0] && outs[2] > outs[1], "{outs:?}");
 }
 
 /// The copy engine takes words the DSP counts in, of the API RAM and of its large RAM, into the SDRAM: each as it stands
