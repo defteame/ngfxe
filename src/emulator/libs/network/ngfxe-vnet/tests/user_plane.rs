@@ -599,6 +599,40 @@ fn an_answer_after_the_last_block_waits_until_the_handset_is_back() {
     assert!(cs1.iter().any(|&a| a < 0), "CS-1: {cs1:?}");
 }
 
+/// The handset misses the first `missed` of the network's final PACKET UPLINK ACK/NACKs (the 7610 does now and then as
+/// it reads a neighbour cell). In CS-4 the same goes again, three times at most, a few blocks after the answer was due
+/// (44.060 §9.3.2.4.2); in CS-1 the uplink TBF ends unanswered, as in the runs recorded in it.
+#[test]
+fn a_final_uplink_ack_without_an_answer_goes_again() {
+    // the final acks sent, the answers the network took, and the downlink blocks to the uplink TBF's end
+    let run = |cs: Cs, missed: usize| {
+        let mut ms = Ms::new();
+        ms.n.pdch_cs = cs;
+        ms.access();
+        let f = ms.llc(llc::SAPI_GMM, &[0x08, 0x20, 0x6F]); // a GMM STATUS, which has no answer: one block
+        let mut up = Ms::ul_blocks(&f, Some(0xC000_0001)).pop();
+        let (mut sent, mut blocks) = (0, 0);
+        while ms.n.gprs.ul.active {
+            let d = ms.pdch(up.take().as_ref());
+            blocks += 1;
+            assert!(blocks < 100, "the uplink TBF does not end");
+            if matches!(control(&d), Some(("PUAN", _))) && d[0] & 0x08 != 0 {
+                sent += 1;
+                up = (sent > missed).then_some(PCA);
+            }
+        }
+        (sent, ms.n.gprs.n_pca, blocks)
+    };
+    assert_eq!(run(Cs::Cs4, 0).0, 1);
+    for missed in 1..=3 {
+        let (sent, answers, blocks) = run(Cs::Cs4, missed);
+        assert_eq!((sent, answers), (missed + 1, 1), "CS-4, {missed} missed");
+        assert!(blocks <= 7 * missed + 4, "{blocks} blocks for {missed} missed");
+    }
+    assert_eq!((run(Cs::Cs4, 9).0, run(Cs::Cs4, 9).1), (4, 0), "CS-4, never answered");
+    assert_eq!((run(Cs::Cs1, 1).0, run(Cs::Cs1, 1).1), (1, 0), "CS-1");
+}
+
 /// Two frames whose downlink TBF is assigned on the CCCH in a paging block the handset does not read. Their blocks go out
 /// all the same, to nobody: the first frame whole and a part of the second.
 #[test]

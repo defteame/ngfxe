@@ -9,7 +9,8 @@
 //! carries its USF, so every uplink block is the MS's. Data blocks are taken in order (44.060 §9.1: the channel loses
 //! nothing, so a block out of order is a resend) and cut into LLC frames for the SGSN. The first block with the MS's
 //! TLLI gets a PACKET UPLINK ACK/NACK carrying it (contention resolution, §7.1.2.3); the block with countdown value 0
-//! gets the final one, polled, whose PACKET CONTROL ACKNOWLEDGEMENT ends the TBF (§9.3.2.4, §9.3.3.3).
+//! gets the final one, polled, whose PACKET CONTROL ACKNOWLEDGEMENT ends the TBF (§9.3.2.4, §9.3.3.3); unanswered, it
+//! goes again.
 //!
 //! **Downlink.** LLC frames wait for a downlink TBF: on the uplink TBF's PACCH after its contention resolution
 //! (`Vnet::establish_dl`), else on the CCCH ([`dlassign`]). Its last block carries FBI, and the MS's final PACKET
@@ -66,6 +67,12 @@ const GPRS_DL_WAIT: u32 = 8;
 const GPRS_ANSWER_WAIT: u32 = 16;
 /// **\[S\]** Resends of the FBI block when no answer comes (the network's N3105, 44.060 §9.3.2.6).
 pub const DL_FINAL_TRIES: u8 = 3;
+/// **\[S\]** Downlink blocks from an uplink TBF's final ack to the same again when no PACKET CONTROL ACKNOWLEDGEMENT
+/// comes (44.060 §9.3.2.4.2; the answer is due after 3). In CS-1 the TBF ends unanswered after [`GPRS_ANSWER_WAIT`], as
+/// in the runs recorded in it.
+const UL_FINAL_WAIT: u32 = 6;
+/// **\[S\]** How often it goes again before the TBF ends (the network's N3103).
+pub const UL_FINAL_TRIES: u32 = 3;
 /// Downlink blocks kept for resending: the window's, by BSN modulo [`WS`].
 pub(crate) const SENT: usize = WS as usize;
 /// … each at most CS-4's whole octets.
@@ -129,7 +136,7 @@ pub struct UlTbf {
     pub last: bool,
     /// The final PACKET UPLINK ACK/NACK is sent.
     pub fin: bool,
-    /// Blocks taken since the last ack.
+    /// Blocks taken since the last ack; after the final one, how often that went again.
     pub unacked: u32,
     /// Downlink blocks since the final ack.
     pub wait: u32,
@@ -636,12 +643,23 @@ impl Vnet {
                 self.release_dl(fx, "no final PACKET DOWNLINK ACK/NACK");
             }
         }
+        // The final ack goes again when the MS leaves it unanswered: the 7610 misses one now and then as it reads a
+        // neighbour cell, and an MS that has none waits for it for 5 s (T3182) with its next frames \[C\].
+        let (after, tries) = match self.pdch_cs {
+            Cs::Cs1 => (GPRS_ANSWER_WAIT, 0),
+            _ => (UL_FINAL_WAIT, UL_FINAL_TRIES),
+        };
         let g = &mut self.gprs;
-        if g.ul.active && g.ul.fin && {
+        if g.ul.active && g.ul.fin && (tries == 0 || !g.ul.ack_due) && {
             g.ul.wait = g.ul.wait.wrapping_add(1);
-            g.ul.wait > GPRS_ANSWER_WAIT
+            g.ul.wait > after
         } {
-            self.release_ul(fx, "no PACKET CONTROL ACKNOWLEDGEMENT");
+            if g.ul.unacked < tries {
+                g.ul.unacked += 1;
+                g.ul.ack_due = true;
+            } else {
+                self.release_ul(fx, "no PACKET CONTROL ACKNOWLEDGEMENT");
+            }
         }
     }
 
@@ -712,7 +730,7 @@ impl Vnet {
                 rlcmac::PUA => "PACKET UPLINK ASSIGNMENT",
                 _ => "control",
             })
-        } else if g.ul.active && g.ul.ack_due && !g.ul.fin {
+        } else if g.ul.active && g.ul.ack_due && (!g.ul.fin || self.pdch_cs != Cs::Cs1) {
             // PACKET UPLINK ACK/NACK: all before V(R) received; the TLLI while the MS still sends it; final and polled
             // after the last block.
             let fin = g.ul.last;
@@ -728,6 +746,9 @@ impl Vnet {
                 tlli,
                 cs,
             );
+            if !g.ul.fin {
+                g.ul.unacked = 0;
+            }
             if fin {
                 l2[0] = rlcmac::ctl_hdr(GPRS_USF_NONE, true, 0);
                 g.ul.fin = true;
@@ -735,7 +756,6 @@ impl Vnet {
                 poll = Poll::UlFinal;
             }
             g.ul.ack_due = false;
-            g.ul.unacked = 0;
             inc(&mut g.n_puan);
             Some(if fin {
                 "PACKET UPLINK ACK/NACK, final, polled"
