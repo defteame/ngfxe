@@ -174,7 +174,7 @@ export function runShortcut(core: NgfxeCore, name: ShortcutName): boolean {
       core.command({ cmd: "full_speed", on: !(core.status?.fast ?? false) });
       return true;
     case "hangup":
-      core.command({ cmd: "hangup" });
+      core.command({ cmd: "hangup", from: "" });
       return true;
     case "save":
       core.command({ cmd: "save_snapshot" });

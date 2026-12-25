@@ -98,7 +98,12 @@ pub enum PhoneCommand {
         from: String,
     },
     /// The far end hangs up.
-    Hangup,
+    Hangup {
+        /// Of two calls, whose far end: its number (left out or empty: the one not through yet, else the one the phone
+        /// speaks on).
+        #[serde(default)]
+        from: String,
+    },
     /// The operator sends its settings in the form the phone takes: every kind, or one.
     Settings {
         /// What it sends (left out: every kind).
@@ -280,7 +285,7 @@ impl PhoneCommand {
                 text: text.clone(),
             },
             PhoneCommand::Call { from } => PhoneCmd::Call { from: from.clone() },
-            PhoneCommand::Hangup => PhoneCmd::Hangup,
+            PhoneCommand::Hangup { from } => PhoneCmd::Hangup { from: from.clone() },
             PhoneCommand::Settings { what } => PhoneCmd::Settings(*what),
             PhoneCommand::MmsIn {
                 from,

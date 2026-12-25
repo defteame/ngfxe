@@ -708,7 +708,9 @@ impl PhoneCommand {
             "call" => PhoneCommand::Call {
                 from: f.string("from")?,
             },
-            "hangup" => PhoneCommand::Hangup,
+            "hangup" => PhoneCommand::Hangup {
+                from: f.opt_string("from")?.unwrap_or_default(),
+            },
             "settings" => PhoneCommand::Settings {
                 what: f.opt_unit("what", &SETTINGS_KINDS)?.unwrap_or_default(),
             },

@@ -93,6 +93,7 @@ import { SEND as SEND_SETTINGS, settingsOffered, type SettingsKind } from "../..
 import { mediaTitle } from "../../../model/options/mediaLive";
 import { POP_PORT_NONE, popPortChoices } from "../../../model/options/connectorWords";
 import { identifiedHeadsetOn, pinIn, popPortNow } from "../../../model/options/plugs";
+import { hangUps } from "../../../model/status/calls";
 import { plugState } from "../../../model/status/status";
 import { shortcutOf } from "../../../model/input/shortcuts";
 import { hasPowerKey } from "../../../model/skin/keys";
@@ -261,13 +262,15 @@ const PHONE: readonly PhoneRegistration[] = [
           shortcut: sc(ctx, "call"),
           run: run(ctx, "call"),
         },
-        {
-          id: "hangup",
-          words: "The caller hangs up",
+        // one for each call, by its far end's number
+        ...hangUps(p.status).map((h, i) => ({
+          id: i === 0 ? "hangup" : "hangup-second",
+          words: h.words,
           icon: PhoneOffIcon,
-          shortcut: sc(ctx, "hangup"),
-          run: run(ctx, "hangup"),
-        },
+          keywords: ["caller", "hang up", "call"],
+          shortcut: h.first ? sc(ctx, "hangup") : undefined,
+          run: send(ctx, { cmd: "hangup", from: h.from }),
+        })),
         // the operator's settings again, in the phone's form; the core refuses with a notice where the phone's network
         // lacks what they carry
         ...settingsOffered(p.face, p.options).map((what) => ({

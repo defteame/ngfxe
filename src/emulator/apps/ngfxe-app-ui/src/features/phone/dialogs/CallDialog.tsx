@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 // Incoming call (the network's command): the caller's number, and what the caller plays once answered (the built-in
 // sounds' dial plan, ../../../model/sounds/farEnd.ts). A caller that is no number (`@ngfxe/core`'s `smsSender`, the
-// network's rule) is said under the field, and the call waits.
+// network's rule) is said under the field, and the call waits. It opens during a call too: the second caller waits, or
+// hears the busy tone, as the phone's network has it.
 
 import { useId, useState } from "react";
 
 import { smsSender } from "../../../core/sms";
 import { farEndWords } from "../../../model/sounds/farEnd";
+import { nextCaller } from "../../../model/status/calls";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Input } from "@ngfxe/ui-kit/components/form";
@@ -21,7 +23,10 @@ export function CallDialog() {
   const ui2 = usePhoneUi();
   const open = useApp((s) => s.dialog === "call");
   const close = useClose();
-  const [from, setFrom] = useState("+15550123");
+  // until one is typed, a number no call of the phone has: a second caller is told from the first
+  const next = useApp((s) => nextCaller(s.phone?.status ?? null));
+  const [typed, setTyped] = useState<string | null>(null);
+  const from = typed ?? next;
   const id = useId();
   const noNumber = smsSender(from) !== "number";
   return (
@@ -47,6 +52,7 @@ export function CallDialog() {
           e.preventDefault();
           if (noNumber) return;
           store.getState().phoneCommand({ cmd: "call", from });
+          setTyped(null);
           close();
         }}
       >
@@ -67,7 +73,7 @@ export function CallDialog() {
               name="from"
               value={from}
               onChange={(e) => {
-                setFrom(e.target.value);
+                setTyped(e.target.value);
               }}
             />
           </FormField>

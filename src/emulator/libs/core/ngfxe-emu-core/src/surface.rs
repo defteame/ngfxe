@@ -411,6 +411,8 @@ pub enum Call {
     Calling,
     /// A call is up.
     Active,
+    /// A call is up and the phone has it on hold.
+    Held,
     /// The call is being cleared.
     Clearing,
 }
@@ -430,6 +432,10 @@ pub struct Network {
     pub call: Call,
     /// The other party's number.
     pub peer: String,
+    /// The other call beside it: waiting, being made, or on hold.
+    pub other: Call,
+    /// Its other party's number.
+    pub other_peer: String,
 }
 
 /// The pixels a frame source holds.

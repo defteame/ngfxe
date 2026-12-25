@@ -33,7 +33,7 @@ const OF_PHONE: readonly WindowCommandOf[] = [
   // the network's commands in either DSP mode (LLE mode's radio is the DSP's own code)
   { id: "sms", run: (s) => s.openDialog("sms") },
   { id: "call", run: (s) => s.openDialog("call") },
-  { id: "hangup", run: (s) => s.phoneCommand({ cmd: "hangup" }) },
+  { id: "hangup", run: (s) => s.phoneCommand({ cmd: "hangup", from: "" }) },
   { id: "save", run: (s) => s.phoneCommand({ cmd: "save_snapshot" }) },
   { id: "load", run: (s) => s.pick("snapshot") },
   { id: "load-last", run: (s) => s.phoneCommand({ cmd: "load_snapshot" }) },

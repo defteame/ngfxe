@@ -5,6 +5,7 @@
 import type { PhoneState, PhoneStatus, RelayHealth } from "../../core/types";
 import { PLUG_STATE } from "../options/connectorWords";
 import { statusLine } from "../options/internet";
+import { callWords, callsOf } from "./calls";
 import { SPEED } from "./meterWords";
 import { relayStatus } from "./relayWords";
 import { NO_OUTPUT, TAP_FOR_SOUND } from "./heldWords";
@@ -81,22 +82,14 @@ export function statusRows(s: PhoneStatus, relay: RelayHealth | null = null, sec
       });
       break;
   }
-  switch (s.call) {
-    case "ringing":
-      rows.push({ label: "Call", value: `Ringing: ${s.call_peer}`, tone: "warn" });
-      break;
-    case "calling":
-      rows.push({ label: "Call", value: `Calling ${s.call_peer}`, tone: "text" });
-      break;
-    case "active":
-      rows.push({ label: "Call", value: `In a call with ${s.call_peer}`, tone: "on" });
-      break;
-    case "clearing":
-      rows.push({ label: "Call", value: "Clearing", tone: "text" });
-      break;
-    case "none":
-      rows.push({ label: "Call", value: "None", tone: "dim" });
-      break;
+  const calls = callsOf(s);
+  if (calls.length === 0) rows.push({ label: "Call", value: "None", tone: "dim" });
+  for (const [i, c] of calls.entries()) {
+    rows.push({
+      label: i === 0 ? "Call" : "Second call",
+      value: callWords(c, calls.length > 1),
+      tone: c.call === "ringing" ? "warn" : c.call === "active" ? "on" : "text",
+    });
   }
   // the speed, as its choice is named (`Realtime`, `Unlimited`)
   const speed = SPEED.title;
@@ -272,6 +265,8 @@ export function emptyStatus(): PhoneStatus {
     net_name: "",
     call: "none",
     call_peer: "",
+    other_call: "none",
+    other_call_peer: "",
     guest_ms: 0,
     steps: 0,
     speed_pct: 0,

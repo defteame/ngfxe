@@ -37,6 +37,8 @@ ngfxe builds its flash image from Nokia's package.
   saves and sends back the sounds and videos of the messages the phone sent.
 - In the desktop app, a flash image that is a read-only file can be exported, a phone instance's folder with read-only
   files in it can be brought in, and an instance with such files can be duplicated. All three ended with an error.
+- During a call, *Incoming call…* says that the caller hears the busy tone, and the item that ends a call from the other
+  side names the caller, such as *+15550123 hangs up*.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.

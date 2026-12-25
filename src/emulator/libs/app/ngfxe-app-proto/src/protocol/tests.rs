@@ -361,7 +361,8 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             text: "hi \"there\"\n".into(),
         },
         PhoneCommand::Call { from: "+200".into() },
-        PhoneCommand::Hangup,
+        PhoneCommand::Hangup { from: String::new() },
+        PhoneCommand::Hangup { from: "+200".into() },
         PhoneCommand::Settings {
             what: SettingsKind::All,
         },
@@ -444,7 +445,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::Plug { .. }
             | PhoneCommand::Sms { .. }
             | PhoneCommand::Call { .. }
-            | PhoneCommand::Hangup
+            | PhoneCommand::Hangup { .. }
             | PhoneCommand::Settings { .. }
             | PhoneCommand::MmsIn { .. }
             | PhoneCommand::OtaOffer { .. }

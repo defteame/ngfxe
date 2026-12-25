@@ -1745,7 +1745,7 @@ async function test_sounds(p) {
     await clickSettled(p, '[role="dialog"] button', "Call");
     await untilGuest(p, (x) => x.phone.call === "ringing", "the phone ringing");
     await guestWait(p, await guestMs(p), 4000);
-    await clickSettled(p, "button", "The caller hangs up");
+    await clickSettled(p, "button", "hangs up");
     await untilGuest(p, (x) => x.phone.call === "none", "the call over");
     // the sound closes after two seconds of the machine's quiet
     await guestWait(p, await guestMs(p), 3000);

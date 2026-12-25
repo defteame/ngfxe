@@ -566,7 +566,7 @@ export type CallList = "missed" | "received" | "dialled";
 /**
  * The call as the network sees it.
  */
-export type CallView = "none" | "ringing" | "calling" | "active" | "clearing";
+export type CallView = "none" | "ringing" | "calling" | "active" | "held" | "clearing";
 
 /**
  * What the camera sees.
@@ -4644,7 +4644,12 @@ text: string, } | { "cmd": "call",
 /**
  * The caller's number.
  */
-from: string, } | { "cmd": "hangup" } | { "cmd": "settings",
+from: string, } | { "cmd": "hangup",
+/**
+ * Of two calls, whose far end: its number (left out or empty: the one not through yet, else the one the phone
+ * speaks on).
+ */
+from: string, } | { "cmd": "settings",
 /**
  * What it sends (left out: every kind).
  */
@@ -5122,6 +5127,14 @@ call: CallView,
  * The other party.
  */
 call_peer: string,
+/**
+ * The other call beside it: waiting, being made, or on hold.
+ */
+other_call: CallView,
+/**
+ * Its other party.
+ */
+other_call_peer: string,
 /**
  * Machine time since the session opened, milliseconds.
  */

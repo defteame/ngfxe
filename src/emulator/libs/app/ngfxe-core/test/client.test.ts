@@ -125,6 +125,8 @@ const STATUS: PhoneStatus = {
   net_name: "",
   call: "none",
   call_peer: "",
+  other_call: "none",
+  other_call_peer: "",
   guest_ms: 0,
   steps: 0,
   speed_pct: 100,

@@ -23,6 +23,10 @@ pub struct Asked {
     pub cell: bool,
     /// The phone is registered with the network now.
     pub registered: bool,
+    /// The calls the phone has now.
+    pub calls: u8,
+    /// The network puts a second call through to a phone in a call (`--net services=on`).
+    pub second: bool,
 }
 
 /// " once the phone is on the network" where it is not yet.
@@ -76,7 +80,25 @@ pub fn call_in(a: &Asked, from: &str) -> (bool, Notice) {
     if sender(from) != Some(Sender::Number) {
         return (false, Notice::error("Not called: a call comes from a number"));
     }
-    (true, Notice::info(format!("Call from {from}")))
+    let limit = if a.second { 2 } else { 1 };
+    let said = if a.calls < limit {
+        format!("Call from {from}")
+    } else {
+        format!("{from} hears the busy tone: the phone is in a call")
+    };
+    (true, Notice::info(said))
+}
+
+/// What *The caller hangs up* answers: `calls` are the numbers of the calls there are, `from` the one asked for (empty:
+/// whichever the network takes).
+#[must_use]
+pub fn hangup(calls: &[&str], from: &str) -> (bool, Notice) {
+    match calls {
+        [] => (false, Notice::error("There is no call to hang up")),
+        _ if from.is_empty() => (true, Notice::info("The other party hung up")),
+        _ if calls.contains(&from) => (true, Notice::info(format!("{from} hung up"))),
+        _ => (false, Notice::error(format!("There is no call with {from}"))),
+    }
 }
 
 #[cfg(test)]
@@ -86,6 +108,8 @@ mod tests {
     const ON: Asked = Asked {
         cell: true,
         registered: true,
+        calls: 0,
+        second: false,
     };
 
     fn said(r: (bool, Notice)) -> (bool, String) {
@@ -142,5 +166,36 @@ mod tests {
         );
         let off = Asked { cell: false, ..ON };
         assert_eq!(said(call_in(&off, "1")), (false, String::from(NO_NETWORK_CALL)));
+    }
+
+    /// A phone in a call takes a second one where the network offers it, and no third; the caller turned away is said.
+    #[test]
+    fn a_call_beside_another_is_said_as_the_network_takes_it() {
+        let busy = (true, String::from("1 hears the busy tone: the phone is in a call"));
+        let through = (true, String::from("Call from 1"));
+        for (calls, second, want) in [(1, false, &busy), (1, true, &through), (2, true, &busy)] {
+            assert_eq!(
+                &said(call_in(&Asked { calls, second, ..ON }, "1")),
+                want,
+                "{calls} {second}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_caller_hangs_up_by_its_number() {
+        assert_eq!(
+            said(hangup(&[], "")),
+            (false, String::from("There is no call to hang up"))
+        );
+        assert_eq!(
+            said(hangup(&["1"], "")),
+            (true, String::from("The other party hung up"))
+        );
+        assert_eq!(said(hangup(&["1", "2"], "2")), (true, String::from("2 hung up")));
+        assert_eq!(
+            said(hangup(&["1"], "2")),
+            (false, String::from("There is no call with 2"))
+        );
     }
 }

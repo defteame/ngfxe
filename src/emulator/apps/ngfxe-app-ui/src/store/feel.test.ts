@@ -176,7 +176,7 @@ describe("what the person feels of the phone", () => {
     h.store.getState().phoneCommand({ cmd: "pause" });
     await until(() => !motor.on);
     h.store.getState().phoneCommand({ cmd: "resume" });
-    h.store.getState().phoneCommand({ cmd: "hangup" });
+    h.store.getState().phoneCommand({ cmd: "hangup", from: "" });
     await until(() => !vibraRuns(h.store.getState()));
     expect(motor.on).toBe(false);
     h.store.getState().stop();
@@ -212,7 +212,7 @@ describe("what the person feels of the phone", () => {
     h.store.setState({ phone: { ...p, options: { ...p.options, sound: false } } });
     await until(() => vibraShows(h.store.getState()));
     expect(h.deps.haptics.facts().buzz.on).toBe(false);
-    h.store.getState().phoneCommand({ cmd: "hangup" });
+    h.store.getState().phoneCommand({ cmd: "hangup", from: "" });
     await until(() => !vibraRuns(h.store.getState()));
     expect(vibraShows(h.store.getState())).toBe(false);
     h.store.getState().stop();
@@ -247,7 +247,7 @@ describe("what the person feels of the phone", () => {
     hear(null);
     await until(() => calls.includes("buzz heard none"));
     expect(calls).not.toContain("vibrate off");
-    h.store.getState().phoneCommand({ cmd: "hangup" });
+    h.store.getState().phoneCommand({ cmd: "hangup", from: "" });
     await until(() => !vibraRuns(h.store.getState()));
     expect(h.deps.haptics.facts()).toMatchObject({ vibrating: false });
     h.store.getState().stop();

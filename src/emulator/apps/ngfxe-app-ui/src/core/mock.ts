@@ -1324,6 +1324,8 @@ function status0(o: PhoneOptions): PhoneStatus {
     net_name: "",
     call: "none",
     call_peer: "",
+    other_call: "none",
+    other_call_peer: "",
     guest_ms: 0,
     steps: 0,
     speed_pct: 0,
@@ -2850,6 +2852,13 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           notice("The operator offers the suite on its home page (the demo machine shows nothing of it)");
           break;
         case "call":
+          // a second caller waits, silently
+          if (p.status.call !== "none") {
+            p.status.other_call = "ringing";
+            p.status.other_call_peer = c.from;
+            emitStatus();
+            break;
+          }
           // it rings with its vibrating alert (`DEMO_RING`) from now
           p.status.call = "ringing";
           p.status.call_peer = c.from;
@@ -2859,6 +2868,16 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           emitStatus();
           break;
         case "hangup":
+          if (p.status.other_call !== "none") {
+            if (c.from === p.status.call_peer) {
+              p.status.call = p.status.other_call;
+              p.status.call_peer = p.status.other_call_peer;
+            }
+            p.status.other_call = "none";
+            p.status.other_call_peer = "";
+            emitStatus();
+            break;
+          }
           p.status.call = "none";
           p.ringFrom = null;
           p.status.vibra = false;

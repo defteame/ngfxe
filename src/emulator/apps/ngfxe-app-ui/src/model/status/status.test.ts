@@ -87,6 +87,15 @@ describe("the status card", () => {
     expect(statusRows({ ...s, net: "off" })[6]).toMatchObject({ value: "Off", tone: "dim" });
     expect(statusRows({ ...s, net: "searching" })[6]).toMatchObject({ value: "Searching…", bars: 0 });
     expect(statusRows({ ...s, call: "ringing", call_peer: "+1555" })[7]?.value).toBe("Ringing: +1555");
+    expect(
+      statusRows({ ...s, call: "active", call_peer: "+1555", other_call: "ringing", other_call_peer: "+1666" }).slice(
+        7,
+        9,
+      ),
+    ).toEqual([
+      { label: "Call", value: "In a call with +1555", tone: "on" },
+      { label: "Second call", value: "Waiting: +1666", tone: "warn" },
+    ]);
     expect(statusRows({ ...s, vibra: true, vibra_level: 9 })[3]).toMatchObject({
       value: "Running (level 9)",
       tone: "warn",

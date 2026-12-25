@@ -80,7 +80,10 @@ pub enum PhoneCmd {
         from: String,
     },
     /// The far end hangs up.
-    Hangup,
+    Hangup {
+        /// Of two calls, whose far end: its number; empty: the one not through yet, else the one the phone speaks on.
+        from: String,
+    },
     /// A setting of the phone's world: the session's sensor id and its value.
     Sensor {
         /// The sensor id.

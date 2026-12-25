@@ -337,7 +337,7 @@ describe("the drawn phone", () => {
     });
     expect(looking()).toBe(true);
     act(() => {
-      h.store.getState().phoneCommand({ cmd: "hangup" });
+      h.store.getState().phoneCommand({ cmd: "hangup", from: "" });
     });
     await waitFor(() => {
       expect(looking()).toBe(false);
@@ -435,7 +435,7 @@ describe("the drawn phone", () => {
     });
     expect(shown()).toBe(true);
     act(() => {
-      h.store.getState().phoneCommand({ cmd: "hangup" });
+      h.store.getState().phoneCommand({ cmd: "hangup", from: "" });
     });
     await waitFor(() => {
       expect(marked()).toBe(false);

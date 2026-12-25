@@ -1431,7 +1431,7 @@ scenes.statusbar = async (srv, theme) => {
     await state("ringing");
     await click(p, '[role="menubar"] button', "Phone");
     await until(() => p.eval(`!!document.querySelector('[role="menuitem"]')`), 5000, "the Phone menu");
-    await click(p, '[role="menuitem"]', "The caller hangs up");
+    await click(p, '[role="menuitem"]', "hangs up");
     await until(async () => (await p.state())?.phone.call !== "ringing", 20000, "the call over").catch(() => null);
     // the phone's own DSP code, and that paused
     await restartWith(p, () => p.eval(`document.querySelector('[role="radio"][value="lle"]').click()`));

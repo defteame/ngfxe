@@ -73,6 +73,8 @@ pub enum CallView {
     Calling,
     /// A call is up.
     Active,
+    /// A call is up and the phone has it on hold.
+    Held,
     /// The call is being cleared.
     Clearing,
 }
@@ -126,6 +128,12 @@ pub struct PhoneStatus {
     pub call: CallView,
     /// The other party.
     pub call_peer: String,
+    /// The other call beside it: waiting, being made, or on hold.
+    #[serde(default)]
+    pub other_call: CallView,
+    /// Its other party.
+    #[serde(default)]
+    pub other_call_peer: String,
     /// Machine time since the session opened, milliseconds.
     pub guest_ms: u64,
     /// The step count.

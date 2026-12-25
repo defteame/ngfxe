@@ -31,14 +31,14 @@ use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::internet::{Answer, Request};
 use ngfxe_emu_core::mms::MmsMessage;
 use ngfxe_emu_core::relay;
-use ngfxe_emu_core::surface::{HostEvent, Network};
+use ngfxe_emu_core::surface::{Call, HostEvent, Network};
 #[cfg(feature = "node-tiku")]
 use ngfxe_node_tiku::TikuOptions;
 #[cfg(feature = "node-upp")]
 use ngfxe_node_upp::config::UppOptions;
 #[cfg(feature = "node-wd2")]
 use ngfxe_node_wd2::Wd2Options;
-use ngfxe_vnet::{Handset, HostEv, Vnet, VnetCell};
+use ngfxe_vnet::{CallState, Handset, HostEv, Vnet, VnetCell};
 #[cfg(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2"))]
 use {
     alloc::boxed::Box,
@@ -326,13 +326,21 @@ impl AnyNode {
     pub fn network(&self) -> Option<Network> {
         let (net, on) = self.bound()?;
         let s = net.status();
+        let seen = |c: CallState, held: bool| match c.into() {
+            Call::Active if held => Call::Held,
+            c => c,
+        };
         Some(Network {
             cell: on,
             registered: s.registered,
             rx_dbm: s.rxlev_dbm,
             name: String::from_utf8_lossy(s.name).into_owned(),
-            call: s.call.into(),
+            call: seen(s.call, s.held),
             peer: String::from_utf8_lossy(s.peer).into_owned(),
+            other: s.other.map_or(Call::None, |o| seen(o.call, o.held)),
+            other_peer: s
+                .other
+                .map_or_else(String::new, |o| String::from_utf8_lossy(o.peer).into_owned()),
         })
     }
 

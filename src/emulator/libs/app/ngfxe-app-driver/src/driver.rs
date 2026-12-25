@@ -742,7 +742,19 @@ impl<E: Opens> Phone<E> {
         ngfxe_app_model::sms::Asked {
             cell: self.s.options().net.cell.on,
             registered: self.s.status().network.registered,
+            calls: u8::try_from(self.calls().len()).unwrap_or(u8::MAX),
+            second: self.s.options().net.cell.services,
         }
+    }
+
+    /// The numbers of the calls the phone has, as the page shows them.
+    fn calls(&self) -> Vec<&str> {
+        let s = &self.last_status;
+        [(s.call, &s.call_peer), (s.other_call, &s.other_call_peer)]
+            .into_iter()
+            .filter(|(c, _)| *c != CallView::None)
+            .map(|(_, peer)| peer.as_str())
+            .collect()
     }
 
     fn log<H: Host>(&self, h: &mut H, lines: Vec<String>) {
@@ -871,13 +883,17 @@ impl<E: Opens> Phone<E> {
                 id: ngfxe_emu_proto::common::SensorId(id),
                 value,
             }),
-            PhoneCmd::Hangup => {
-                if self.last_status.call == CallView::None {
-                    Self::notice(h, Notice::error("There is no call to hang up"));
-                } else {
-                    self.s.command(Command::Hangup);
-                    Self::notice(h, Notice::info("The other party hung up"));
+            PhoneCmd::Hangup { from } => {
+                let (send, notice) = ngfxe_app_model::sms::hangup(&self.calls(), &from);
+                if send {
+                    // by its number only of two calls: a phone of one call keeps the record every build reads
+                    self.s.command(if from.is_empty() || self.calls().len() < 2 {
+                        Command::Hangup
+                    } else {
+                        Command::HangupOf { peer: from }
+                    });
                 }
+                Self::notice(h, notice);
             }
             // the operator's settings: sent where the running phone takes what the operator sends, in its form (the
             // network knows the phone); the answer is true of this phone and its network (`settings::settings`)

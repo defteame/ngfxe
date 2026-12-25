@@ -28,6 +28,7 @@ fn call_view(c: Call) -> CallView {
         Call::Ringing => CallView::Ringing,
         Call::Calling => CallView::Calling,
         Call::Active => CallView::Active,
+        Call::Held => CallView::Held,
         Call::Clearing => CallView::Clearing,
     }
 }
@@ -158,6 +159,8 @@ fn status_of(
             out.net_name = n.name;
             out.call = call_view(n.call);
             out.call_peer = n.peer;
+            out.other_call = call_view(n.other);
+            out.other_call_peer = n.other_peer;
         }
         _ => out.net = NetView::Off,
     }
@@ -213,6 +216,8 @@ mod tests {
             name: String::from("a net"),
             call: Call::Active,
             peer: String::from("+15551234"),
+            other: Call::Held,
+            other_peer: String::from("+15559999"),
         }
     }
 
@@ -242,6 +247,10 @@ mod tests {
             (NetView::Registered, -70, "a net")
         );
         assert_eq!((s.call, s.call_peer.as_str()), (CallView::Active, "+15551234"));
+        assert_eq!(
+            (s.other_call, s.other_call_peer.as_str()),
+            (CallView::Held, "+15559999")
+        );
         assert_eq!((s.steps, s.guest_ms), (7, 5));
     }
 

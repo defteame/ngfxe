@@ -211,7 +211,7 @@ describe("the mock core", () => {
     expect(c.status?.sim).toBe("out");
     c.command({ cmd: "call", from: "+123" });
     expect(c.status?.call).toBe("ringing");
-    c.command({ cmd: "hangup" });
+    c.command({ cmd: "hangup", from: "" });
     expect(c.status?.call).toBe("none");
     c.command({ cmd: "full_speed", on: true });
     expect(c.status?.fast).toBe(true);

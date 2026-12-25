@@ -55,6 +55,7 @@ import { placedKeys, reachedKeys } from "../../../model/skin/presenter";
 import { presenterFor } from "../../../model/skin/shown";
 import { shownPose, shownViews } from "../../../model/skin/views";
 import { holdHandlers, usePhoneUi } from "../PhoneUi";
+import { hangUps } from "../../../model/status/calls";
 import { keyDown, plugState } from "../../../model/status/status";
 import { identifiedHeadsetOn } from "../../../model/options/plugs";
 import { PopPortChoice } from "../../configuration";
@@ -415,9 +416,15 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
           <ActionButton icon={<PhoneIcon />} onClick={run("call")}>
             Incoming call…
           </ActionButton>
-          <ActionButton icon={<PhoneOffIcon />} onClick={run("hangup")}>
-            The caller hangs up
-          </ActionButton>
+          {hangUps(s).map((h) => (
+            <ActionButton
+              key={h.from}
+              icon={<PhoneOffIcon />}
+              onClick={() => act().phoneCommand({ cmd: "hangup", from: h.from })}
+            >
+              {h.words}
+            </ActionButton>
+          ))}
           {settingsOffered(phone.face, phone.options).map((what) => (
             <ActionButton
               key={what}
