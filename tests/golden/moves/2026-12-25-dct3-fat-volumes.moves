@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-25): the walk of the six Nokia 9110i packages in the DCT-3 collection goes into the two FAT
+# volumes each of them holds. The walk (`tests/tests/dct3_corpus.rs`) is outside the A/B's legs; its archive tier alone
+# reads these files.
+#
+# Each package's zip holds the phone's flash image (rae2na_P.EXE's `uk608.bin`: FAT12, one folder and six files) and a
+# memory card's (`uk608mmc.img`: FAT16, six files). The reader of a phone's FAT volume (`phone.fat`, since 0.4.0) opens
+# both. It is in the facade's feature `studio`, which a build of the whole workspace turns on for the tests as well, so
+# the walk was red there and green where the tests were built alone. `tests/Cargo.toml` now names the feature, and the
+# walk is the same in both [C:run].
+#
+# tests/golden/dct3-corpus.tsv, old -> new, the same for 9110i_GePDA7.04.exe, 9110i_UkPDA7.04.exe, pda_fr_4_1_5.exe,
+# rae2na_P.EXE, rae2np_P.EXE and rae2ns_P.EXE:
+# - nodes 5 -> 18, read 5 -> 17: thirteen more, one of them a folder.
+# - formats: `phone.fat=2` more.
+# - outcomes: Supported 2 -> 5 (the two volumes and the folder), Unknown 3 -> 13 (the twelve files and the zip's
+#   `.hdr`).
+# - diagnostics: none -> REG0002=1, the card's COMMAND.COM: a DOS program (MZ) without a PE header, tried as a PE file.
+#
+# Every other row holds. No machine and no A/B output moves.

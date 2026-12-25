@@ -63,8 +63,9 @@ ngfxe-emu-script.workspace = true
 ngfxe-emu-session.workspace = true
 # the protocol values the support exchanges with the session, the replay log, the trials' payloads
 ngfxe-emu-proto.workspace = true
-# the tools crates the chain and factory trials drive, and the facade's sources and context for packages laid loose
-ngfxe-fw-facade.workspace = true
+# the tools crates the chain and factory trials drive, and the facade's sources and context for packages laid loose; with
+# the studio's readers, which the build of the whole workspace has anyway, so a walk's golden holds however it is built
+ngfxe-fw-facade = { workspace = true, features = ["studio"] }
 ngfxe-bytes.workspace = true
 ngfxe-fw-core.workspace = true
 # the 6230's packages opened from the library's zip; the BB5 corpus walked as host files (spill outside the tree)
