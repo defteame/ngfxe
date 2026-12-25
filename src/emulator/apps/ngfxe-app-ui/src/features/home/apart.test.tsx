@@ -6,7 +6,7 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { FAMILIES, withFamilies } from "@ngfxe/core";
 
@@ -38,6 +38,17 @@ async function holding(offered: readonly string[], family: string | null) {
   let loaded = family;
   const asked: (string | null)[] = [];
   const opened: (string | null)[][] = [];
+  let loads = Promise.resolve();
+  let lists = Promise.resolve();
+  /** The next module loads until `loadedNow`, and its library is listed at `listedNow`, to all who asked at once. */
+  const slowly = () => {
+    let loadedNow: () => void = () => undefined;
+    let listedNow: () => void = () => undefined;
+    loads = new Promise<void>((ok) => (loadedNow = ok));
+    const listing = new Promise<void>((ok) => (listedNow = ok));
+    void loads.then(() => (lists = listing));
+    return { loadedNow: () => loadedNow(), listedNow: () => listedNow() };
+  };
   const phoneOf = (m: (typeof HELD)[number]): PhoneCard => {
     const read = m.family === loaded;
     return {
@@ -85,13 +96,16 @@ async function holding(offered: readonly string[], family: string | null) {
   const core: Core = Object.assign(Object.create(base) as Core, {
     family: () => loaded,
     families: () => offered,
-    setFamily: (f: string | null) => {
+    setFamily: async (f: string | null) => {
       asked.push(f);
+      await loads;
       loaded = f;
-      return Promise.resolve();
     },
     firmware: async () => withFamilies(await base.firmware(), offered),
-    library: async () => listed(await base.library()),
+    library: async () => {
+      await lists;
+      return listed(await base.library());
+    },
     on: ((event: CoreEventName, cb: (payload: unknown) => void) =>
       on(
         event,
@@ -106,7 +120,7 @@ async function holding(offered: readonly string[], family: string | null) {
       return base.open(phone.key, options);
     },
   });
-  return { core, asked, opened };
+  return { core, asked, opened, slowly };
 }
 
 /** Home of that page, its saved instances listed. */
@@ -117,6 +131,10 @@ async function home(offered: readonly string[], family: string | null) {
   await screen.findByRole("list", { name: "Phone instances" });
   return { ...held, h };
 }
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, "locks");
+});
 
 const row = (model: string) => screen.findByRole("listitem", { name: phoneName(model) });
 
@@ -153,6 +171,50 @@ describe("Home with the phones of two families' modules", () => {
       expect(asked).toEqual(m.family === family ? [] : [m.family]);
     },
   );
+
+  // the first press is what happens, once: what is pressed before the phone's module has its library does nothing more
+  it.each(["Start", "Configure"])("does one thing where more is pressed after %s", async (first) => {
+    // a browser with Web Locks: whether another tab runs the phone is asked at its Start
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: { query: () => Promise.resolve({ held: [] }) },
+    });
+    const user = userEvent.setup();
+    const [last, other] = [HELD[0], HELD.find((m) => m.family !== HELD[0]?.family)];
+    const third = HELD.find((m) => m.family === other?.family && m !== other);
+    if (!last || !other || !third) throw new Error("no two families, one of two models");
+    const { h, asked, opened, slowly } = await home(OFFERED, last.family);
+    const act = h.store.getState;
+    const start = async (m: (typeof HELD)[number]) => {
+      await user.click(within(await row(m.model)).getByRole("button", { name: `Start ${phoneName(m.model)}` }));
+    };
+    const configure = () => {
+      act().openSheet({ kind: "configure", key: phoneKey(other.product) });
+      act().configureNew(imageKey(third.product));
+    };
+    const { loadedNow, listedNow } = slowly();
+    if (first === "Start") {
+      // the phone before is still being closed: a Start waits for it
+      h.store.setState({ closing: true });
+      for (const m of [other, other, third]) await start(m);
+      h.store.setState({ closing: false });
+    } else act().openSheet({ kind: "configure", key: phoneKey(other.product) });
+    await until(() => act().dspBusy);
+    configure();
+    loadedNow();
+    await until(() => !act().dspBusy);
+    for (const m of [other, third]) await start(m);
+    configure();
+    listedNow();
+    await until(() => act().phone !== null || act().sheet !== null);
+    // past the wait of whatever was pressed after it
+    await new Promise((ok) => setTimeout(ok, 100));
+    expect(asked).toEqual([other.family]);
+    expect(opened).toEqual(first === "Start" ? [[other.family, phoneKey(other.product)]] : []);
+    expect(act().phone?.key).toBe(first === "Start" ? phoneKey(other.product) : undefined);
+    expect(act().sheet?.kind).toBe(first === "Start" ? undefined : "configure");
+    expect(act().flow.configuring).toBe(false);
+  });
 
   it("offers Start where a phone of the other module has no snapshots, and loads its module for Configure", async () => {
     const user = userEvent.setup();

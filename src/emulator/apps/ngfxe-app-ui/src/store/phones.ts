@@ -260,15 +260,25 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     }
   };
   core.on("offered", offer);
+  /** Whether a press waits for its family's module and that module's library. */
+  let familyAsked = false;
   /** The module of `family`, which the page offers apart, loaded for what needs it, and the library as it lists it:
-   *  whether the core runs it now. One being loaded is waited for first; why it did not load is `setFamily`'s to say. */
+   *  whether the core runs it now, with no phone on it yet. One being loaded is waited for first; why it did not load is
+   *  `setFamily`'s to say. One press at a time: Start pressed again meanwhile, or another phone's Start or Configure…,
+   *  does nothing. */
   const familyFirst = async (family: string): Promise<boolean> => {
-    const until = Date.now() + FAMILY_WAIT_MS;
-    while (get().dspBusy && Date.now() < until) await new Promise((ok) => setTimeout(ok, 25));
-    await get().setFamily(family);
-    if (get().family !== family) return false;
-    set({ library: await core.library() });
-    return true;
+    if (familyAsked) return false;
+    familyAsked = true;
+    try {
+      const until = Date.now() + FAMILY_WAIT_MS;
+      while (get().dspBusy && Date.now() < until) await new Promise((ok) => setTimeout(ok, 25));
+      await get().setFamily(family);
+      if (get().family !== family) return false;
+      set({ library: await core.library() });
+      return get().family === family && !get().phone;
+    } finally {
+      familyAsked = false;
+    }
   };
 
   /** A new phone's flow from the firmware image `image`: its model and revision, its name (the model and the firmware),
@@ -519,6 +529,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     configureNew(image) {
+      if (familyAsked) return;
       const configure = () => {
         const f = newFlow(image);
         // the options being edited are the store's draft (a picture or a WAV picked lands there)
@@ -616,7 +627,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     },
 
     async startPhone(key, from) {
-      if (get().phone) return;
+      if (get().phone || familyAsked) return;
       // a phone stopped just before is closed first (its files written, the library listed again), so a phone starts
       // with what it was left with (a plug it kept while it ran: the car kit on its Pop-Port), never with a listing
       // made before the core kept it
@@ -628,7 +639,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       // from the library it lists)
       const family = s.library ? familyOfPhone(s.library, key, core.families?.() ?? []) : null;
       if (family !== null && family !== s.family) {
-        if (!(await familyFirst(family)) || get().phone) return;
+        if (!(await familyFirst(family))) return;
         s = get();
       }
       const card = cardOf(s, key);
@@ -730,6 +741,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
 
     openSheet(sheet) {
       if (sheet?.kind === "configure") {
+        if (familyAsked) return;
         const configure = () => {
           // a phone's Configure edits its configuration as kept, afresh each time
           set({ sheet, draft: phoneOptions(get(), sheet.key) });
