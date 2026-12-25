@@ -160,6 +160,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         sensors: f.sensors.iter().map(sensor_of).collect(),
         buzzer: f.buzzer,
         abilities: abilities_of(f.abilities),
+        stream_menu: f.abilities.stream.menu().map(str::to_owned),
         ..Face::default()
     }
 }
@@ -231,11 +232,17 @@ fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
         camera: a.camera,
         packet_data: a.packet_data,
         battery_charge: a.battery_charge,
-        mail: match a.mail {
-            ngfxe_desc::NetProgram::No => FaceProgram::No,
-            ngfxe_desc::NetProgram::Typed => FaceProgram::Typed,
-            ngfxe_desc::NetProgram::Sent | ngfxe_desc::NetProgram::SentWith(_) => FaceProgram::Sent,
-        },
+        mail: program_of(a.mail),
+        stream: program_of(a.stream),
+    }
+}
+
+/// A program of the phone's own that uses a service on the network, as the app's face carries it.
+fn program_of(p: ngfxe_desc::NetProgram) -> FaceProgram {
+    match p {
+        ngfxe_desc::NetProgram::No => FaceProgram::No,
+        ngfxe_desc::NetProgram::Typed | ngfxe_desc::NetProgram::Chosen(_) => FaceProgram::Typed,
+        ngfxe_desc::NetProgram::Sent | ngfxe_desc::NetProgram::SentWith(_) => FaceProgram::Sent,
     }
 }
 

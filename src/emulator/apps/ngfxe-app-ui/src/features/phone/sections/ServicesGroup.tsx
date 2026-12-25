@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-// The Actions section's *From the phone*: where the phone can call, send messages and e-mails and push to talk on the
-// emulated operator network, and what answers (`../../../model/messages/services.ts`), as the kit's bordered list: a
-// row each, its kind's icon, what to do and the number or address to use (text to select and copy), and what happens.
+// The Actions section's *From the phone*: where the phone can call, send messages and e-mails, play a stream and push to
+// talk on the emulated operator network, and what answers (`../../../model/messages/services.ts`), as the kit's bordered
+// list: a row each, its kind's icon, what to do and the number or address to use (text to select and copy), what happens,
+// and under it what to do first where there is something.
 // Without the network, the list's place says how to turn it on.
 
-import { MailIcon, MessageSquareIcon, PhoneIcon, RadioIcon } from "lucide-react";
+import { MailIcon, MessageSquareIcon, MusicIcon, PhoneIcon, RadioIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Empty } from "@ngfxe/ui-kit/components/empty";
@@ -18,6 +19,7 @@ const ICONS: Readonly<Record<ServiceRow["kind"], ReactNode>> = {
   call: <PhoneIcon aria-hidden="true" />,
   message: <MessageSquareIcon aria-hidden="true" />,
   mail: <MailIcon aria-hidden="true" />,
+  stream: <MusicIcon aria-hidden="true" />,
   ptt: <RadioIcon aria-hidden="true" />,
 };
 
@@ -42,7 +44,16 @@ export function ServicesGroup({ phone }: { phone: PhoneSession }) {
                   {r.verb} {r.literal ? <span className="tabular-nums">{r.to}</span> : r.to}
                 </>
               }
-              note={r.what}
+              note={
+                r.first ? (
+                  <>
+                    {r.what}
+                    <span className="block">{r.first}</span>
+                  </>
+                ) : (
+                  r.what
+                )
+              }
             />
           ))}
         </List>

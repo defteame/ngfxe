@@ -176,6 +176,8 @@ pub struct Ctx<'a> {
     pub mms: Option<&'a mut crate::mms::Mmsc>,
     /// The Java apps offered over the air ([`crate::apps`]).
     pub apps: &'a crate::apps::Apps,
+    /// The network has the streaming server ([`crate::stream`]): the home page links its clip.
+    pub stream: bool,
 }
 
 /// The browser's `Accept` headers joined (a WSP browser sends one per type).
@@ -296,9 +298,9 @@ pub fn handle(r: &Req, wsp: bool, ctx: &mut Ctx<'_>) -> Resp {
         if is_probe(&path) {
             return probe::serve(r, m, &path);
         }
-        // with suites offered, the home page lists them
-        if !ctx.apps.suites.is_empty() && site::is_home(&path) {
-            return own(m, (200, site::home(ctx.name, &ctx.apps.links())));
+        // the home page lists what the network offers
+        if site::is_home(&path) {
+            return own(m, (200, site::home(ctx.name, &ctx.apps.links(), ctx.stream)));
         }
         return own(m, site::page(&path, ctx.name));
     }
@@ -317,6 +319,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
+            stream: false,
         }
     }
 
@@ -343,6 +346,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
+            stream: false,
         };
         // the front page: several pages for either browser, each under the budget
         for (wsp, accept, ct) in [
@@ -416,6 +420,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
+            stream: false,
         };
         let front = sample::fetch("GET", "/", None, b"");
         for (wsp, accept) in [(true, B), (false, A)] {
@@ -477,6 +482,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
+            stream: false,
         };
         assert_eq!(own, handle(&get("http://home.operator/", B), true, &mut adapted));
         assert!(jar.cookies.is_empty(), "the gateway's jar is not used");

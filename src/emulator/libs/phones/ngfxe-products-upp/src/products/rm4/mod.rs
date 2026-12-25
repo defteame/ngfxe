@@ -558,6 +558,7 @@ pub static PRODUCT: Product = Product {
             "survey:runs: 08.11's factory die never shows one sent before its topic was on [C:run]",
         ),
         mail: Fact::c(NetProgram::No, NO_HTML),
+        stream: Fact::c(NetProgram::No, shared::content::NO_STREAM),
     },
     legality: &[],
 };

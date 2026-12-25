@@ -27,6 +27,7 @@ const phone = (
     packet_data,
     battery_charge: true,
     mail,
+    stream: "no",
   },
 });
 

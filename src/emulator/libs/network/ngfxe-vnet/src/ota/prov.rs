@@ -276,6 +276,10 @@ pub const APPID_SMTP: &[u8] = b"25";
 pub const APPID_IMAP: &[u8] = b"143";
 /// **\[S\]** The operator's identifier in both of them (`PROVIDER-ID`), by which a phone joins the two into a mailbox.
 pub const PROVIDER_ID: &[u8] = ngfxe_ipnet::mail::DOMAIN.as_bytes();
+/// The application identifier of a streaming player, RTSP (an OMNA-registered application characteristic).
+pub const APPID_STREAM: &[u8] = b"554";
+/// What the streaming player's name ends in where each part has its own ([`Settings::by_name`]).
+pub const STREAM: &[u8] = b" Streaming";
 /// What the mailbox's name ends in where each part has its own ([`Settings::by_name`]).
 pub const MAIL: &[u8] = b" E-mail";
 /// What the logical proxy's name ends in where each part has its own ([`Settings::by_name`]).
@@ -441,6 +445,9 @@ pub fn document_cp(s: &Settings) -> Vec<u8> {
     if s.mail {
         mail_applications(&mut w, s);
     }
+    if s.stream {
+        stream_application(&mut w, s);
+    }
     w.end(); // wap-provisioningdoc
     w.finish()
 }
@@ -486,6 +493,19 @@ fn mail_applications(w: &mut Writer, s: &Settings) {
         }
         w.end(); // APPLICATION
     }
+}
+
+/// The streaming player's application (OMA's application characteristic for RTSP, `554`): its access point, the set's own,
+/// directly, for the server is on the operator's network. The 7610 (RH-51 7.0642.0) reads of it `NAME`, `TO-NAPID` or
+/// `TO-PROXY`, `MAX-BANDWIDTH`, `MIN-UDP-PORT` and `MAX-UDP-PORT`, and needs the access point alone \[C:fw\]; the others
+/// are left to the player's own.
+fn stream_application(w: &mut Writer, s: &Settings) {
+    let ending = if s.by_name { STREAM } else { b"" };
+    characteristic_p1(w, attr1::TYPE_APPLICATION);
+    parm_str(w, attr1::NAME_APPID, APPID_STREAM);
+    parm_str(w, attr1::NAME_NAME, &[&s.name, ending].concat());
+    parm_str(w, attr1::NAME_TO_NAPID, NAPID);
+    w.end(); // APPLICATION
 }
 
 /// The push-to-talk application, on the set's access point: the server is the operator's gateway (`ADDR`, the client's
@@ -672,6 +692,7 @@ mod tests {
             poc: false,
             mms: false,
             mail: false,
+            stream: false,
             by_name: false,
         };
         let d = document(&s);
@@ -779,6 +800,7 @@ mod tests {
             poc: false,
             mms: false,
             mail: false,
+            stream: false,
             by_name: false,
         };
         let d = document_cp(&s);

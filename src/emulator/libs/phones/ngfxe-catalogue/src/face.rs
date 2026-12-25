@@ -80,7 +80,7 @@ pub struct BoardFace {
 }
 
 /// What a phone can do that not every phone can: an app leaves out the actions its phone can never use. What is not
-/// known counts as able, so an app offers it and the phone answers for itself, but for e-mail.
+/// known counts as able, so an app offers it and the phone answers for itself, but for e-mail and streams.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FaceAbilities {
     /// Multimedia messages ([`Abilities::multimedia`]).
@@ -106,6 +106,8 @@ pub struct FaceAbilities {
     pub battery_charge: bool,
     /// Its e-mail program ([`Abilities::mail`]); none where nobody has looked.
     pub mail: NetProgram,
+    /// Its streaming player ([`Abilities::stream`]); none where nobody has looked.
+    pub stream: NetProgram,
 }
 
 /// What a phone of `product` on `board` can do, in a build that models `caps`; a board no product lists (a test's) is
@@ -124,6 +126,7 @@ fn abilities_of(caps: Union<'_>, product: Option<&Product>, board: &Board) -> Fa
         packet_data: product.is_none_or(packet_data),
         battery_charge: crate::card::has_battery_charge(caps, board),
         mail: product.and_then(|p| p.abilities.mail.value()).unwrap_or_default(),
+        stream: product.and_then(|p| p.abilities.stream.value()).unwrap_or_default(),
     }
 }
 

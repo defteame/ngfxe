@@ -26,6 +26,7 @@ const ALL: FaceAbilities = FaceAbilities {
     packet_data: true,
     battery_charge: true,
     mail: NetProgram::No,
+    stream: NetProgram::No,
 };
 
 fn product(designator: &str) -> &'static Product {
@@ -80,6 +81,38 @@ fn a_model_that_takes_java_apps_runs_them() {
     assert!(n >= 4, "the reference phones at least");
 }
 
+/// Of the phones the apps offer, those with a streaming player, and how each gets its access point: no other is offered
+/// the operator's streaming server.
+#[test]
+fn the_models_with_a_streaming_player() {
+    let mut with: Vec<(&str, bool, bool)> = CATALOGUE
+        .products()
+        .filter_map(|p| p.abilities.stream.value().map(|s| (p.designator, s)))
+        .filter(|(_, s)| *s != NetProgram::No)
+        .map(|(d, s)| (d, s.sent(), s.menu().is_some()))
+        .collect();
+    with.sort_unstable();
+    let mut want = Vec::new();
+    if cfg!(feature = "wd2") {
+        want.push(("NHL-10", false, true));
+    }
+    if cfg!(feature = "tiku") {
+        want.push(("RH-12", true, false));
+    }
+    if cfg!(feature = "wd2") {
+        want.push(("RH-51", true, false));
+    }
+    assert_eq!(with, want);
+    // and every phone offered has been looked at
+    for m in table().models {
+        assert!(
+            product(&m.product).abilities.stream.value().is_some(),
+            "{}: a streaming player",
+            m.product
+        );
+    }
+}
+
 /// A model with a build whose folders are known keeps files.
 #[test]
 fn a_model_with_folders_keeps_files() {
@@ -115,6 +148,7 @@ fn a_face_carries_its_model_s_abilities() {
         packet_data: true,
         battery_charge: true,
         mail: NetProgram::No,
+        stream: NetProgram::No,
     };
     for (designator, want) in [
         ("RH-20", ALL),

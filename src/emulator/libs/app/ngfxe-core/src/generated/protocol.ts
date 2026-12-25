@@ -2349,6 +2349,12 @@ broadcast_menu?: string,
  */
 broadcast_topic_first?: boolean,
 /**
+ * The way the menus reach the access point of the phone's streaming player, in the menus' words (`RealOne › Options ›
+ * Settings › Connection › Network`, the catalogue's fact for the model), where a person has to choose one before it
+ * plays. Omitted for a player that takes it from the operator, and where there is none.
+ */
+stream_menu?: string,
+/**
  * It has a buzzer, whose sound a person may choose (its options' `buzzer`,
  * [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
  */
@@ -2414,7 +2420,11 @@ battery_charge: boolean,
 /**
  * Its own e-mail program, for which the emulated operator has a mailbox. Not known counts as none.
  */
-mail: FaceProgram, };
+mail: FaceProgram,
+/**
+ * Its streaming player, for which the emulated operator's home page has a link to a clip. Not known counts as none.
+ */
+stream: FaceProgram, };
 
 /**
  * An accessory a connector takes: its id, its name, the key that carries it, and the words for it while plugged in.
@@ -2608,7 +2618,8 @@ keys: Array<number>,
 next: Array<number>, };
 
 /**
- * A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`]).
+ * A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`],
+ * [`FaceAbilities::stream`]).
  */
 export type FaceProgram = "no" | "typed" | "sent";
 

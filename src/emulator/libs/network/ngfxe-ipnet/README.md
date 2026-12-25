@@ -35,13 +35,17 @@ A message is MIME (`ngfxe-media`'s `mail`): its text and its attached files, at 
 
 ## Streaming
 
-With `--net stream=on` the gateway is the operator's streaming server: RTSP on TCP 554 and its one clip in RTP over
-UDP from port 6970 (`src/stream.rs`). Streams come from it alone, never from the internet, and it fetches nothing: a
-phone's request names its maker's description of it (`x-wap-profile`), which the server never asks for. The clip is the
-project's four test patterns one after another (counting pips, arpeggio, glide, keypad tones; 32 s), built-in sounds
-the host gives. It goes in the AMR mode the cell's one packet-data timeslot carries in real time: 4.75 kbit/s at CS-1
-(the default, and the stand-in's only scheme), 7.95 at CS-2, 10.2 at CS-3, 12.2 at CS-4, 20 frames a packet. On the
-6230: Menu > Media > Media player > Go to address, `rtsp://operator`.
+With `--net stream=on` the gateway is the operator's streaming server: RTSP on TCP 554 and its one clip in RTP over UDP
+from port 6970 (`src/stream.rs`). The home page has a link to it, *Streaming test*, whose address is
+`rtsp://operator/clip.3gp`: the server gives its clip whatever the path, but the players of the 6600 and the 7610 want
+one. Both need an access point, which is None at first: the 7610 takes the one in the operator's settings (client
+provisioning's application `554`), and on the 6600 a person chooses it. The apps run the server for a phone that has a
+player. Streams come from it alone, never from the internet, and it fetches nothing: a phone's request names its maker's
+description of it (`x-wap-profile`), which the server never asks for. The clip is the project's four test patterns one
+after another (counting pips, arpeggio, glide, keypad tones; 32 s), built-in sounds the host gives. It goes in the AMR
+mode the cell's one packet-data timeslot carries in real time: 4.75 kbit/s at CS-1 (the default, and the stand-in's only
+scheme), 7.95 at CS-2, 10.2 at CS-3, 12.2 at CS-4, 20 frames a packet. On the 6230 an address can be typed in too:
+Menu > Media > Media player > Go to address, `rtsp://operator`.
 
 The clip is audio alone. The 6230's 05.50 refuses every description that holds an AMR track and an H.263 track: about
 a second after the server answers its DESCRIBE it resets the connection, sends no SETUP and shows nothing, and the

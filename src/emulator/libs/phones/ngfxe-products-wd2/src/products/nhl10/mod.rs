@@ -330,6 +330,12 @@ pub static PRODUCT: Product = Product {
              the mailbox the operator's settings made 5.53.0 fetched an e-mail and its picture, answered it, and \
              sent the picture on octet for octet the same [C:run]",
         ),
+        stream: Fact::c(
+            NetProgram::Chosen("RealOne › Options › Settings › Connection › Network"),
+            "survey:wd2-6600: 5.53.0's RealOne Player plays the operator's stream from a link on a page once its \
+             access point is chosen, None at first [C:run]; its ROM has no provisioning adapter for a player (the \
+             access point's, the browser's and e-mail's alone) [C:fw]",
+        ),
     },
     legality: &[],
 };

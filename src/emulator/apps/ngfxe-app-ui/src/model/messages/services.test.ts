@@ -9,11 +9,12 @@ import type { Face } from "../../core/types";
 import { NO_NETWORK, OPERATOR_SERVICES, serviceRows, serviceTitle, spacedNumber } from "./services";
 
 const on = { ...DEFAULT_OPTIONS, network: true, poc: true, far_end: "" };
-/** A phone with the keys `names`, with or without multimedia messages, and an e-mail program. */
+/** A phone with the keys `names`, with or without multimedia messages, an e-mail program and a streaming player. */
 const phone = (
   names: string[],
   multimedia = true,
   mail: Face["abilities"]["mail"] = "no",
+  stream: Face["abilities"]["stream"] = "no",
 ): Pick<Face, "names" | "abilities"> => ({
   names,
   abilities: {
@@ -28,6 +29,7 @@ const phone = (
     packet_data: true,
     battery_charge: true,
     mail,
+    stream,
   },
 });
 const shown = (rows: ReturnType<typeof serviceRows>) => rows.map((r) => `${serviceTitle(r)} | ${r.what}`);
@@ -78,6 +80,20 @@ describe("what the phone can reach", () => {
     ]);
   });
 
+  it("adds the streaming test on a phone with a player for it, and what to do first where it takes no settings", () => {
+    expect(OPERATOR_SERVICES.stream).toEqual({ link: "Streaming test" });
+    const of = (stream: Face["abilities"]["stream"], menu: Pick<Face, "stream_menu"> = {}) =>
+      serviceRows(on, { ...phone(["ptt"], true, "sent", stream), ...menu }).filter((r) => r.kind === "stream");
+    expect(of("no")).toEqual([]);
+    expect(shown(of("sent"))).toEqual(["Play Streaming test | Link on the operator's home page"]);
+    expect(of("sent")[0]?.first).toBeUndefined();
+    const chosen = of("typed", { stream_menu: "Player › Settings › Network" });
+    expect(shown(chosen)).toEqual(shown(of("sent")));
+    expect(chosen[0]?.first).toBe("First choose the access point: Player › Settings › Network.");
+    const kinds = serviceRows(on, phone(["ptt"], true, "sent", "sent")).map((r) => r.kind);
+    expect(kinds.indexOf("stream")).toBe(kinds.indexOf("mail") + 1);
+  });
+
   it("adds push to talk's test peers on a phone with its key and the service on", () => {
     expect(shown(serviceRows(on, phone(["ptt"]))).slice(7)).toEqual([
       "Talk in any group | Push to talk: the echo and talker join",
@@ -105,7 +121,7 @@ describe("what the phone can reach", () => {
 
   it("marks only numbers and addresses as text to use as it is, and keeps every line short", () => {
     for (const far_end of ["", "echo", "idle"]) {
-      for (const r of serviceRows({ ...on, far_end }, phone(["ptt"], true, "sent"))) {
+      for (const r of serviceRows({ ...on, far_end }, phone(["ptt"], true, "sent", "typed"))) {
         expect(r.literal, r.to).toBe(/[\d@]/.test(r.to));
         // one line each in the menu's narrowest panel at the comfortable density
         expect(serviceTitle(r).length, r.to).toBeLessThanOrEqual(24);

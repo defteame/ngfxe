@@ -331,6 +331,7 @@ fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &s
             packet_slots: own
                 .and_then(|n| PdchSlots::from_number(i64::from(n.slots)))
                 .unwrap_or_default(),
+            stream: face.abilities.stream != ngfxe_app_proto::face::FaceProgram::No,
         },
         face,
     }

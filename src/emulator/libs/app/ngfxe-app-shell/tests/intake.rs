@@ -258,6 +258,9 @@ fn a_flash_image_of_the_family_is_taken_where_the_build_holds_it() {
     assert_eq!(held(&tiku_image_of("RH-12")), None);
     let img = judge("images/final.nor", "final.nor", &tiku_image_of("RH-12")).expect("taken");
     assert_eq!(img.product, "RH-12");
+    // the operator's streaming server runs for its player, which takes its access point from the operator
+    let m = img.machine.expect("its machine");
+    assert!(m.traits.stream && m.face.stream_menu.is_none());
 }
 
 #[test]

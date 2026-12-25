@@ -80,6 +80,10 @@ pub struct Asked {
     pub mail_taken: bool,
     /// … and needs something from a person at its first opening.
     pub mail_first: bool,
+    /// The network has the operator's streaming server.
+    pub stream: bool,
+    /// The phone's streaming player takes its access point from the operator.
+    pub stream_taken: bool,
     /// What its firmware takes.
     pub phone: SettingsForm,
     /// Its note in its own words, where they were read on its build.
@@ -111,9 +115,9 @@ pub const NO_PTT_SERVICE: &str = "Nothing was sent: turn on Push-to-talk service
 /// The answer for e-mail settings to a phone without an e-mail program that takes them.
 pub const NO_MAIL: &str = "Nothing was sent: this phone takes no e-mail settings from the operator.";
 
-/// What the settings sent carry: the kind asked, or for every settings what the phone takes here (`ptt`, `mail`: the
-/// push-to-talk client's and the e-mail program's go).
-fn carried(a: &Asked, ptt: bool, mail: bool) -> String {
+/// What the settings sent carry: the kind asked, or for every settings what the phone takes here (`ptt`, `mail`,
+/// `stream`: the push-to-talk client's, the e-mail program's and the streaming player's go).
+fn carried(a: &Asked, ptt: bool, mail: bool, stream: bool) -> String {
     let kinds = match a.what {
         SettingsKind::Internet => vec!["internet"],
         SettingsKind::Mms => vec!["multimedia"],
@@ -124,6 +128,7 @@ fn carried(a: &Asked, ptt: bool, mail: bool) -> String {
             (a.mms, "multimedia"),
             (ptt, "push-to-talk"),
             (mail, "e-mail"),
+            (stream, "streaming"),
         ]
         .into_iter()
         .filter_map(|(goes, kind)| goes.then_some(kind))
@@ -171,7 +176,9 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
     } else {
         " once the phone is on the network"
     };
-    let what = carried(a, ptt && a.poc, mail && a.mail);
+    // the streaming player's go with everything alone
+    let stream = a.stream && a.stream_taken && a.phone == SettingsForm::ClientProvisioning;
+    let what = carried(a, ptt && a.poc, mail && a.mail, stream);
     let mail_sent = mail && a.mail && matches!(a.what, SettingsKind::All | SettingsKind::Mail);
     let say = |how: &str| {
         let mut answer = format!("The operator sends its {what}{when}: {how}");
@@ -228,6 +235,8 @@ mod tests {
         mail: false,
         mail_taken: false,
         mail_first: false,
+        stream: false,
+        stream_taken: false,
         phone: SettingsForm::Ota,
         note: Some(OTA),
         what: SettingsKind::Internet,
@@ -304,6 +313,8 @@ mod tests {
             mail: true,
             mail_taken: true,
             mail_first: true,
+            stream: true,
+            stream_taken: true,
             phone: SettingsForm::ClientProvisioning,
             note: Some(CP),
             what: SettingsKind::Mail,
@@ -332,6 +343,40 @@ mod tests {
             },
         ] {
             assert!(!then(&no), "{no:?}");
+        }
+    }
+
+    /// The streaming player's settings go with everything a phone takes, where the network has the server and the player
+    /// takes them.
+    #[test]
+    fn the_streaming_players_settings_go_with_all() {
+        let all = Asked {
+            stream: true,
+            stream_taken: true,
+            phone: SettingsForm::ClientProvisioning,
+            note: Some(CP),
+            what: SettingsKind::All,
+            ..ON
+        };
+        let said = |a: &Asked| settings(a).1.text.contains(" and streaming settings");
+        assert!(said(&all), "{}", settings(&all).1.text);
+        for no in [
+            Asked { stream: false, ..all },
+            Asked {
+                stream_taken: false,
+                ..all
+            },
+            Asked {
+                what: SettingsKind::Internet,
+                ..all
+            },
+            Asked {
+                phone: SettingsForm::Ota,
+                note: Some(OTA),
+                ..all
+            },
+        ] {
+            assert!(!settings(&no).1.text.contains("streaming"), "{no:?}");
         }
     }
 
@@ -534,6 +579,8 @@ mod tests {
                         mail: cell && internet,
                         mail_taken: true,
                         mail_first: true,
+                        stream: true,
+                        stream_taken: true,
                         poc,
                         ptt: true,
                         phone,

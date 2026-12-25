@@ -497,6 +497,9 @@ pub struct Abilities {
     /// E-mail: a program of its own that fetches from a mailbox and sends over the phone's data connection. E-mail
     /// through a text message centre alone is none.
     pub mail: Fact<NetProgram>,
+    /// A streaming player: a program that plays a clip from a server on the network as it comes (RTSP), from a link on a
+    /// page or an address typed in.
+    pub stream: Fact<NetProgram>,
 }
 
 /// A program of the phone's own that uses a service on the network, and how it gets its settings.
@@ -507,8 +510,11 @@ pub enum NetProgram {
     No,
     /// One whose settings a person types in.
     Typed,
+    /// One a person gives its access point in its menus, by the way there in the menus' words with ` › ` between them:
+    /// an app says it.
+    Chosen(&'static str),
     /// One that also takes the operator's settings over the air: client provisioning's applications for its service
-    /// (e-mail: `25`, and `110` or `143`).
+    /// (e-mail: `25`, and `110` or `143`; a streaming player: `554`).
     Sent,
     /// As [`Self::Sent`], and what a person has to know at the program's first opening, in whole sentences: an app
     /// says them.
@@ -530,6 +536,15 @@ impl NetProgram {
             _ => None,
         }
     }
+
+    /// The way its menus reach the access point a person chooses, where it takes none from the operator.
+    #[must_use]
+    pub const fn menu(self) -> Option<&'static str> {
+        match self {
+            NetProgram::Chosen(way) => Some(way),
+            _ => None,
+        }
+    }
 }
 
 impl FactValue for NetProgram {}
@@ -547,6 +562,7 @@ impl Abilities {
             broadcast_menu: Fact::Unknown(why),
             broadcast_topic_first: Fact::Unknown(why),
             mail: Fact::Unknown(why),
+            stream: Fact::Unknown(why),
         }
     }
 }

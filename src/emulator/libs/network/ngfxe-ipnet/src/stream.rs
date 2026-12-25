@@ -4,7 +4,8 @@
 //! (RFC 2326) on TCP [`PORT`], and its one clip in RTP (RFC 3550) over UDP from [`SERVER_PORT`], RTCP from the port
 //! after it. Streams come from the operator's own server alone, never from the internet: the clip is the project's own
 //! test patterns, built-in sounds the network is given ([`Clip`]). A phone's request names its maker's description of
-//! it on the internet (`x-wap-profile`); the server never asks for it.
+//! it on the internet (`x-wap-profile`); the server never asks for it. The operator's home page has a link to the clip
+//! ([`ADDRESS`], [`crate::site::home`]).
 //!
 //! **What a phone asks** \[C:run: the 6230's 05.50, *Media › Media player › Go to address*, `rtsp://operator`\]:
 //! `DESCRIBE` (no `OPTIONS` first), then `SETUP` of the track with
@@ -43,6 +44,9 @@ use ngfxe_emu_state::{Visit, Visitor};
 use crate::http::{self, header};
 use crate::tcp::Conn;
 
+/// The clip's address: the gateway by the operator's name ([`crate::dns::ZONE`]). The server has one clip and gives it
+/// whatever the path, but a phone may want one: the 6600's and the 7610's players refuse an address without \[C:run\].
+pub const ADDRESS: &str = "rtsp://operator/clip.3gp";
 /// The server's TCP port.
 pub const PORT: u16 = 554;
 /// The section's leaf.

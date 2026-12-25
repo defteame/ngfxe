@@ -2,8 +2,8 @@
 
 //! The phone as the network's operator knows it (`ngfxe_emu_session::open::handset`), by the build its image resolves
 //! to: the form of settings its descriptor says the build takes, none where the phone has no browser, a push-to-talk
-//! client where its board has the push-to-talk key, and an e-mail program that takes the settings. A build no product
-//! lists has no form the operator knows.
+//! client where its board has the push-to-talk key, and an e-mail program and a streaming player that take the settings.
+//! A build no product lists has no form the operator knows.
 
 use ngfxe_assembly::config::{Handset, Takes};
 use ngfxe_emu_session::open::handset;
@@ -25,11 +25,13 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         takes: Some(Takes::Cp),
         poc,
         mail: false,
+        stream: false,
     };
     let ota = Handset {
         takes: Some(Takes::Ota),
         poc: false,
         mail: false,
+        stream: false,
     };
     for (product, version, want) in [
         ("RH-20", "4.08", cp(false)),
@@ -44,8 +46,8 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         assert_eq!(of(product, version), want, "{product} {version}");
     }
     // where the build has their family, the phones that make an access point of each part of the settings, and a
-    // mailbox of its mail part
-    for (product, version) in [("RH-51", "4.0421.4"), ("NHL-10", "5.53.0")] {
+    // mailbox of its mail part; the first gives its player the streaming part's access point
+    for (product, version, stream) in [("RH-51", "4.0421.4", true), ("NHL-10", "5.53.0", false)] {
         if !ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == product) {
             continue;
         }
@@ -53,8 +55,17 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             takes: Some(Takes::CpByName),
             poc: false,
             mail: true,
+            stream,
         };
         assert_eq!(of(product, version), by_name, "{product} {version}");
+    }
+    if ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == "RH-12") {
+        let want = Handset {
+            mail: true,
+            stream: true,
+            ..cp(false)
+        };
+        assert_eq!(of("RH-12", "05.50"), want);
     }
     // a build with no table of content (an early phone's): no form known, so the operator sends its own, the OTA settings
     assert_eq!(of("NHM-7", "6.20").takes, None);
@@ -67,6 +78,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             takes: Some(Takes::Nothing),
             poc: false,
             mail: false,
+            stream: false,
         }
     );
 }

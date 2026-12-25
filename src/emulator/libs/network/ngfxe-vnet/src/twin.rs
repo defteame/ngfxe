@@ -100,6 +100,7 @@ fn config(v: &mut dyn Visitor, c: &mut NetConfig) {
     );
     v.bool(&mut c.handset.poc);
     v.bool(&mut c.handset.mail);
+    v.bool(&mut c.handset.stream);
 }
 
 impl Vnet {
@@ -186,6 +187,7 @@ mod tests {
                 takes: Some(Takes::CpByName),
                 poc: true,
                 mail: true,
+                stream: true,
             },
             ..NetConfig::new(VnetCell::default(), 13_000_000)
         };

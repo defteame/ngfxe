@@ -1009,6 +1009,12 @@ pub static PRODUCT: Product = Product {
              the mailbox the operator's settings made 4.0421.4 fetched an e-mail and its picture, answered it, and \
              sent the picture on octet for octet the same [C:run]",
         ),
+        stream: Fact::c(
+            NetProgram::Sent,
+            "survey:wd2-7610: 4.0421.4's RealPlayer plays the operator's stream from a link on a page once it has an \
+             access point, None at first [C:run]; WPStreamingAdapter.dll gives it the one client provisioning's \
+             application 554 names [C:fw]",
+        ),
     },
     legality: &[],
 };

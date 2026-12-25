@@ -259,6 +259,7 @@ mod tests {
             home_name: Vec::from(&b"Wap"[..]),
             poc: false,
             mail: false,
+            stream: false,
             mms: false,
             by_name: false,
         }

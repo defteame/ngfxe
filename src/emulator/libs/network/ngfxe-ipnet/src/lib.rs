@@ -302,6 +302,7 @@ impl Network {
             room: usize::MAX,
             mms: self.mms.as_deref_mut(),
             apps: &self.apps,
+            stream: self.stream.is_some(),
         };
         (ctx, &mut self.wap, &mut self.tcp.conns)
     }

@@ -296,6 +296,7 @@ fn test_settings_by_what_they_carry() {
         takes: Some(Takes::Cp),
         poc: true,
         mail: false,
+        stream: false,
     };
     assert_eq!(apps(&cp(ptt, Carry::Internet)), (true, false, false));
     assert_eq!(apps(&cp(ptt, Carry::Mms)), (true, true, false));
@@ -307,6 +308,7 @@ fn test_settings_by_what_they_carry() {
         takes: Some(Takes::Cp),
         poc: false,
         mail: false,
+        stream: false,
     };
     assert_eq!(apps(&cp(no_client, Carry::All)), (true, true, false));
     let mut t = network(cell, no_client);
@@ -317,6 +319,7 @@ fn test_settings_by_what_they_carry() {
         takes: Some(Takes::Ota),
         poc: false,
         mail: false,
+        stream: false,
     };
     for (h, c, want) in [
         (ota_phone, Carry::Internet, vec![SettingsFormat::Browser]),
@@ -372,6 +375,7 @@ fn test_each_part_has_a_name_of_its_own_where_the_phone_lists_them() {
             takes: Some(takes),
             poc: false,
             mail: false,
+            stream: false,
         };
         let mut t = network(cell, h);
         assert!(t.n.carry_to_ms(&mut t.fx, c), "{c:?}");
@@ -395,6 +399,60 @@ fn test_each_part_has_a_name_of_its_own_where_the_phone_lists_them() {
     );
 }
 
+/// The streaming player's access point goes to a phone that takes it, on a network with the streaming server, with
+/// everything else and in no message of its own.
+#[test]
+fn test_the_streaming_players_settings() {
+    use ngfxe_vnet::ota::{Carry, Handset, OTA_Q, Takes, prov};
+    let cell = VnetCell {
+        gprs: true,
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        poc: true,
+        mail: true,
+        stream: true,
+        ..VnetCell::default()
+    };
+    let phone = Handset {
+        takes: Some(Takes::CpByName),
+        poc: true,
+        mail: true,
+        stream: true,
+    };
+    let sent = |cell: VnetCell, h: Handset, c: Carry| {
+        let mut t = network(cell, h);
+        assert!(t.n.carry_to_ms(&mut t.fx, c), "{c:?}");
+        let m = held(&t.n);
+        assert_eq!(m.len(), 1, "{c:?}: one document");
+        assert_eq!(m[0].0, prov::PORT);
+        (m[0].1.clone(), t.n.ota.as_deref().unwrap().q_n as usize)
+    };
+    let carries = |d: &[u8]| ["554", "ngfxe Streaming"].map(|x| holds(d, x));
+    let (all, parts) = sent(cell, phone, Carry::All);
+    assert_eq!((carries(&all), apps(&all)), ([true; 2], (true, true, true)));
+    assert!(holds(&all, "143"), "the mail program's beside it");
+    assert!(parts <= OTA_Q, "{parts} short messages");
+    // a phone that lists no part by name: the set's name
+    let (all, _) = sent(
+        cell,
+        Handset {
+            takes: Some(Takes::Cp),
+            ..phone
+        },
+        Carry::All,
+    );
+    assert_eq!(carries(&all), [true, false]);
+    // not with one kind alone, nor to a phone that takes none, nor from a network without the server
+    for (cell, h, c) in [
+        (cell, phone, Carry::Internet),
+        (cell, phone, Carry::Mail),
+        (cell, Handset { stream: false, ..phone }, Carry::All),
+        (VnetCell { stream: false, ..cell }, phone, Carry::All),
+    ] {
+        let (d, _) = sent(cell, h, c);
+        assert_eq!(carries(&d), [false; 2], "{h:?} {c:?}");
+    }
+}
+
 /// The mail program's settings go to a phone that takes them, on a network with the mail service: two applications on
 /// the set's access point under one provider, the server to send by with the phone's address and the one to fetch from
 /// with the mailbox's user. In everything too, whole in what the service centre holds, and nowhere else.
@@ -411,6 +469,7 @@ fn test_the_mail_programs_settings() {
         takes: Some(Takes::CpByName),
         poc: false,
         mail: true,
+        stream: false,
     };
     let sent = |cell: VnetCell, h: Handset, c: Carry| {
         let mut t = network(cell, h);
@@ -458,6 +517,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
         takes: Some(Takes::Cp),
         poc: true,
         mail: false,
+        stream: false,
     };
     let bare = VnetCell {
         internet: ngfxe_emu_core::net_options::Internet::Operator,
@@ -481,6 +541,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
             takes: Some(Takes::Ota),
             poc: false,
             mail: false,
+            stream: false,
         },
     );
     assert!(t.n.carry_to_ms(&mut t.fx, Carry::Internet));
@@ -519,6 +580,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
         takes: Some(Takes::Cp),
         poc,
         mail: false,
+        stream: false,
     };
     let m = welcome(cp(true));
     assert_eq!(m, [(prov::PORT, ota::message(&s, SettingsFormat::CpMms, 0, imsi).pdu)]);
@@ -530,6 +592,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
         takes: Some(Takes::Ota),
         poc: false,
         mail: false,
+        stream: false,
     });
     assert_eq!(
         m,
@@ -549,6 +612,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
             takes: Some(Takes::Nothing),
             poc: false,
             mail: false,
+            stream: false,
         })
         .is_empty()
     );
@@ -568,6 +632,7 @@ fn a_phone_that_has_had_the_settings_gets_them_only_when_asked_for() {
         takes: Some(Takes::Cp),
         poc: false,
         mail: false,
+        stream: false,
     };
     let mut first = network(new, h);
     first.register_ms(false, true);
@@ -661,6 +726,7 @@ fn the_settings_are_due_until_the_phone_has_taken_them() {
         takes: Some(Takes::Nothing),
         poc: false,
         mail: false,
+        stream: false,
     };
     assert_eq!(due(&network(cell, nothing)), Some(false), "no browser");
     assert_eq!(due(&T::fresh(None)), None, "no internet");
@@ -683,6 +749,7 @@ fn test_settings_named_in_the_script() {
             takes: Some(Takes::Cp),
             poc: false,
             mail: false,
+            stream: false,
         },
     );
     for (at, name) in [(100u64, "mms"), (200, "nonsense")] {

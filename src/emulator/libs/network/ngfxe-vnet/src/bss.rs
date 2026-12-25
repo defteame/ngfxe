@@ -516,6 +516,7 @@ impl NetConfig {
                 takes: None,
                 poc: false,
                 mail: false,
+                stream: false,
             },
         }
     }

@@ -493,6 +493,7 @@ pub(crate) mod tests {
             room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
+            stream: false,
         }
     }
 

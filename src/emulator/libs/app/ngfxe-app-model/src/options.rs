@@ -457,6 +457,8 @@ pub struct BoardTraits {
     pub mail: bool,
     /// How many timeslots of the operator network carry the phone's downloads (`--net slots=`).
     pub packet_slots: PdchSlots,
+    /// The phone has a streaming player: the operator's streaming server runs for it, its clip linked on the home page.
+    pub stream: bool,
 }
 
 impl PhoneOptions {
@@ -591,6 +593,10 @@ impl PhoneOptions {
             // the operator's mail service, for a phone with an e-mail program: no other phone's options change
             if board.mail {
                 o.net.cell.mail = true;
+            }
+            // and the operator's streaming server, for a phone with a player for it
+            if board.stream {
+                o.net.cell.stream = true;
             }
             // the operator's push-to-talk service
             o.net.cell.poc = self.poc;
@@ -1364,11 +1370,11 @@ mod tests {
         assert!(!o.to_toml().contains("keep_live_media"), "{}", o.to_toml());
     }
 
-    /// The operator's mail service runs for a phone with an e-mail program, on the operator's network; every other
-    /// phone's options stay as they were.
+    /// The operator's mail service runs for a phone with an e-mail program and its streaming server for one with a player,
+    /// on the operator's network; every other phone's options stay as they were.
     #[test]
-    fn the_mail_service_runs_for_a_phone_with_an_email_program() {
-        let of = |network: bool, mail: bool| {
+    fn a_service_runs_for_a_phone_with_the_program_for_it() {
+        let of = |network: bool, mail: bool, stream: bool| {
             let mut s = SessionOptions::default();
             let p = PhoneOptions {
                 network,
@@ -1378,14 +1384,21 @@ mod tests {
                 &mut s,
                 BoardTraits {
                     mail,
+                    stream,
                     ..BoardTraits::default()
                 },
             );
-            s.net.cell.mail_on()
+            (s.net.cell.mail_on(), s.net.cell.stream_on())
         };
-        assert!(of(true, true), "a phone with a program on the network");
-        assert!(!of(true, false), "a phone without one");
-        assert!(!of(false, true), "no network");
+        assert_eq!(
+            of(true, true, true),
+            (true, true),
+            "a phone with both programs on the network"
+        );
+        assert_eq!(of(true, true, false), (true, false), "e-mail alone");
+        assert_eq!(of(true, false, true), (false, true), "a player alone");
+        assert_eq!(of(true, false, false), (false, false), "a phone without either");
+        assert_eq!(of(false, true, true), (false, false), "no network");
     }
 
     #[test]
@@ -1514,6 +1527,7 @@ mod tests {
                 packet_coding: PdchCoding::Cs4,
                 mail: true,
                 packet_slots: PdchSlots::Three,
+                stream: true,
             },
         );
         assert_eq!(o.machine.dsp, ngfxe_emu_proto::options::DspChoice::Hle);
@@ -1553,6 +1567,7 @@ mod tests {
             packet_coding: PdchCoding::Cs4,
             mail: true,
             packet_slots: PdchSlots::Three,
+            stream: true,
         };
         assert_eq!(o.fitted(whole), (o.clone(), Vec::new()), "a board with the parts");
         // a board with none of them: each left out and reported; the rest unchanged

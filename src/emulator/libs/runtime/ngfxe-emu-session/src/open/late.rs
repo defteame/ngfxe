@@ -373,10 +373,15 @@ pub(super) fn world_options(o: &SessionOptions, r: &Resolved) -> WorldOptions {
 /// The phone `r` resolves, as the operator knows it: the form of settings its build takes (its descriptor's
 /// `settings_ota`; not known for a build no product lists, or one not measured), none where its product has no
 /// browser (`Abilities::browser`), a push-to-talk client where the board has the push-to-talk key \[D\] (the 5140's:
-/// Push to talk › Switch PTT on registers \[C:run\]), and an e-mail program that takes the settings
-/// (`Abilities::mail`).
+/// Push to talk › Switch PTT on registers \[C:run\]), and an e-mail program and a streaming player that take their
+/// settings from the operator (`Abilities::mail`, `stream`).
 pub fn handset(r: &Resolved) -> Handset {
     let browser = r.product.and_then(|p| p.abilities.browser.value());
+    let sent = |of: fn(&ngfxe_desc::Abilities) -> ngfxe_desc::Fact<ngfxe_desc::NetProgram>| {
+        r.product
+            .and_then(|p| of(&p.abilities).value())
+            .is_some_and(ngfxe_desc::NetProgram::sent)
+    };
     Handset {
         takes: if browser == Some(false) {
             Some(Takes::Nothing)
@@ -391,10 +396,8 @@ pub fn handset(r: &Resolved) -> Handset {
                 })
         },
         poc: r.board.keys.key("ptt").is_some(),
-        mail: r
-            .product
-            .and_then(|p| p.abilities.mail.value())
-            .is_some_and(ngfxe_desc::NetProgram::sent),
+        mail: sent(|a| a.mail),
+        stream: sent(|a| a.stream),
     }
 }
 

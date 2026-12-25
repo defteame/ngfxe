@@ -3,11 +3,11 @@
 //! The operator's over-the-air push service: WAP pushes to the phone in binary short messages, held at the service
 //! centre ([`Ota`]) and delivered like its text messages. It carries:
 //! - **the operator's settings**: internet settings (GPRS access point, gateway, home page), MMS settings, the
-//!   push-to-talk client's and the mail program's, as provisioning documents the phone offers to save. With the
-//!   internet option on (`--net internet=`) the operator queues all the settings the phone takes at its first
-//!   registration and sends them [`WELCOME_S`] later (not to a phone that has had them, [`VnetCell::settings`] off),
-//!   and settings on request ([`Vnet::settings_to_ms`] in a named form, [`Vnet::carry_to_ms`] in the form the phone
-//!   takes); [`Vnet::settings_due`] says whether the phone has had them;
+//!   push-to-talk client's, the mail program's and the streaming player's, as provisioning documents the phone offers to
+//!   save. With the internet option on (`--net internet=`) the operator queues all the settings the phone takes at its
+//!   first registration and sends them [`WELCOME_S`] later (not to a phone that has had them, [`VnetCell::settings`]
+//!   off), and settings on request ([`Vnet::settings_to_ms`] in a named form, [`Vnet::carry_to_ms`] in the form the
+//!   phone takes); [`Vnet::settings_due`] says whether the phone has had them;
 //! - **the MMSC's notifications** (`m-notification-ind`, [`crate::mms`]), to the client-provisioning push port;
 //! - **service messages** ([`service`]): a page's address, which the phone shows with a text or opens by itself.
 //!
@@ -33,6 +33,7 @@ pub mod wdp;
 pub mod wsp;
 
 use alloc::format;
+use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::net::Ipv4Addr;
@@ -88,6 +89,9 @@ pub struct Settings {
     /// Carry the mail program's applications (`25` and `143`, the mail service [`ngfxe_ipnet::mail`];
     /// client-provisioning form only, [`prov::document_cp`]).
     pub mail: bool,
+    /// Carry the streaming player's application (`554`, the access point for the streaming server
+    /// [`ngfxe_ipnet::stream`]; client-provisioning form only, [`prov::document_cp`]).
+    pub stream: bool,
     /// Give each part of the document a name of its own ([`Takes::CpByName`]; client-provisioning form only).
     pub by_name: bool,
 }
@@ -118,6 +122,7 @@ impl Settings {
             poc: cell.poc,
             mms: false,
             mail: false,
+            stream: false,
             by_name: false,
         }
     }
@@ -212,6 +217,8 @@ pub struct Handset {
     pub poc: bool,
     /// It has a mail program that takes its settings from the document.
     pub mail: bool,
+    /// It has a streaming player that takes its access point from the document.
+    pub stream: bool,
 }
 
 /// A form of settings a phone takes.
@@ -279,23 +286,26 @@ struct Part {
     mms: bool,
     poc: bool,
     mail: bool,
+    stream: bool,
     by_name: bool,
 }
 
 impl Part {
-    /// Its name in the network's line: the form, plus the push-to-talk and the mail applications where carried.
-    fn name(self) -> &'static str {
-        match (self.format, self.mms, self.poc, self.mail) {
-            (SettingsFormat::Cp(_), false, false, false) => "cp-netwpin",
-            (SettingsFormat::Cp(_), false, true, false) => "cp-netwpin, ptt",
-            (SettingsFormat::Cp(_), true, false, false) => "cp-mms",
-            (SettingsFormat::Cp(_), true, true, false) => "cp-mms, ptt",
-            (SettingsFormat::Cp(_), false, false, true) => "cp-netwpin, mail",
-            (SettingsFormat::Cp(_), false, true, true) => "cp-netwpin, ptt, mail",
-            (SettingsFormat::Cp(_), true, false, true) => "cp-mms, mail",
-            (SettingsFormat::Cp(_), true, true, true) => "cp-mms, ptt, mail",
-            (f, ..) => f.name(),
+    /// Its name in the network's line: the form, plus the push-to-talk, the mail and the streaming applications where
+    /// carried.
+    fn name(self) -> String {
+        let form = match self.format {
+            SettingsFormat::Cp(_) if self.mms => SettingsFormat::CpMms,
+            SettingsFormat::Cp(_) => SettingsFormat::Cp(prov::Sec::NetwPin),
+            f => f,
+        };
+        let mut name = String::from(form.name());
+        for (carried, what) in [(self.poc, ", ptt"), (self.mail, ", mail"), (self.stream, ", stream")] {
+            if carried {
+                name.push_str(what);
+            }
         }
+        name
     }
 }
 
@@ -308,18 +318,26 @@ struct Services {
     poc: bool,
     /// The mail service.
     mail: bool,
+    /// The streaming server.
+    stream: bool,
 }
 
 /// The messages, in order, that carry `c` to `h` on a network with the services `on`, or why there are none. A phone of
 /// unknown form gets the network's own.
 fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
     const NO_MMSC: &str = "this network has no MMSC (--net gprs=1,internet=operator)";
-    let Services { mmsc, poc, mail } = on;
+    let Services {
+        mmsc,
+        poc,
+        mail,
+        stream,
+    } = on;
     let ota = |format| Part {
         format,
         mms: false,
         poc: false,
         mail: false,
+        stream: false,
         by_name: false,
     };
     match h.takes.unwrap_or(Takes::Ota) {
@@ -351,6 +369,8 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
                 mms,
                 poc,
                 mail,
+                // no message of its own: it goes with everything the phone takes
+                stream: c == Carry::All && stream && h.stream,
                 by_name: takes == Takes::CpByName,
             }])
         }
@@ -633,6 +653,7 @@ impl Vnet {
             mmsc: self.user_plane.ip.mms().is_some(),
             poc: self.cell.poc,
             mail: self.user_plane.ip.mail().is_some(),
+            stream: self.user_plane.ip.stream().is_some(),
         };
         let parts = match plan(o.handset, c, on) {
             Ok(p) => p,
@@ -646,6 +667,7 @@ impl Vnet {
             mms: p.mms,
             poc: p.poc,
             mail: p.mail,
+            stream: p.stream,
             by_name: p.by_name,
             ..all.clone()
         };
@@ -662,7 +684,7 @@ impl Vnet {
             return false;
         }
         for p in parts {
-            self.queue_settings(fx, &of(&p), p.format, p.name());
+            self.queue_settings(fx, &of(&p), p.format, &p.name());
         }
         true
     }

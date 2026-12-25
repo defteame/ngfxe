@@ -313,6 +313,7 @@ pub(crate) mod tests {
                     packet_coding: PdchCoding::Cs4,
                     mail: true,
                     packet_slots: PdchSlots::Three,
+                    stream: true,
                 },
                 ..MachineInfo::default()
             }),

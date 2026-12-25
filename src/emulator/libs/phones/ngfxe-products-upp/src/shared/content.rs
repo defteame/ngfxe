@@ -11,7 +11,12 @@
 //! phone parses the content (vCard, vCalendar).
 
 use ngfxe_desc::content::{ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport, UserStep};
-use ngfxe_desc::{Abilities, Ev, Fact, SwVersion};
+use ngfxe_desc::{Abilities, Ev, Fact, NetProgram, SwVersion};
+
+/// Where a phone of the family has no streaming player: read in every build the flash image factory makes.
+pub(crate) const NO_STREAM: &str = "survey:firmware: none of RTSP's requests in its builds' MCU images (DESCRIBE, \
+                                    TEARDOWN), which the images of RH-12, RH-51 and NHL-10 have; a URL's scheme rtsp \
+                                    at most [C:fw]";
 
 /// A model that can do all of it: multimedia messages and files, as run on its builds, Java apps and a browser for HTML.
 /// `java` is where its builds name their Java platform, `html` where its browser is named (a browser for HTML is a
@@ -42,6 +47,7 @@ pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abi
             "survey:runs: the seven models' factory dies show one sent before its topic was on too [C:run]",
         ),
         mail: Fact::Unknown("nobody has looked for an e-mail program in its menus"),
+        stream: Fact::c(NetProgram::No, NO_STREAM),
     }
 }
 

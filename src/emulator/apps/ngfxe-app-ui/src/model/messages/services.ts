@@ -3,7 +3,7 @@
 // Actions, *From the phone*): a row each, what to do and where ("Call 555 0100"), and what happens, in a line short
 // enough to stand on one line in the menu at every density. The numbers, the addresses and the waits are the network's
 // own (`@ngfxe/core/operator-services.json`, written by `cargo xtask gen ts` from ngfxe-vnet's dial plan and default
-// cell and ngfxe-ipnet's push-to-talk service); only the words are the page's.
+// cell and ngfxe-ipnet's push-to-talk service and home page); only the words are the page's.
 
 import services from "@ngfxe/core/operator-services.json" with { type: "json" };
 
@@ -21,14 +21,21 @@ export const SERVICES_TITLE = "From the phone";
 export const NO_NETWORK =
   "No network. Turn on Emulate operator network (Configuration › Network and internet), then restart the phone.";
 
+/** What a person does first where the phone's streaming player takes no access point from the operator: the way to it in
+ *  the phone's menus (`stream_menu`). */
+function chooseFirst(way: string): string {
+  return `First choose the access point: ${way}.`;
+}
+
 /** One thing to reach: its kind (the row's icon), what to do (`verb`) and where (`to`: a number or an address, `literal`;
- *  or words for any), and what happens. */
+ *  or words for any), what happens, and what to do first where there is something (`first`, a sentence). */
 export interface ServiceRow {
-  kind: "call" | "message" | "mail" | "ptt";
+  kind: "call" | "message" | "mail" | "stream" | "ptt";
   verb: string;
   to: string;
   literal: boolean;
   what: string;
+  first?: string;
 }
 
 /** A row's title: what to do and where (`Call 555 0100`). */
@@ -78,11 +85,11 @@ function callRows(farEnd: string): ServiceRow[] {
   }
 }
 
-/** What the phone can reach, in order: calls, messages of the kinds the phone has, then e-mail and push to talk where
- *  the phone has them. None without the network. */
+/** What the phone can reach, in order: calls, messages of the kinds the phone has, then e-mail, a stream and push to talk
+ *  where the phone has them. None without the network. */
 export function serviceRows(
   o: Pick<PhoneOptions, "network" | "poc" | "far_end">,
-  face: Pick<Face, "names" | "abilities">,
+  face: Pick<Face, "names" | "abilities" | "stream_menu">,
 ): ServiceRow[] {
   if (!o.network) return [];
   const rows: ServiceRow[] = [
@@ -99,6 +106,18 @@ export function serviceRows(
   if (hasMail(face)) {
     const what = "Kept under Sent e-mail: no reply";
     rows.push({ kind: "mail", verb: "E-mail", to: "any address", literal: false, what });
+  }
+  if (face.abilities.stream !== "no") {
+    const what = "Link on the operator's home page";
+    const way = face.stream_menu;
+    rows.push({
+      kind: "stream",
+      verb: "Play",
+      to: services.stream.link,
+      literal: false,
+      what,
+      ...(way === undefined ? {} : { first: chooseFirst(way) }),
+    });
   }
   if (pttOn(face.names, o)) {
     const { domain, echo, echo_ms, talker, talker_ms } = services.ptt;

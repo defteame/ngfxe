@@ -15,8 +15,8 @@ use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionPin,
     CompanionSetup, Connector, ConnectorKind, ConnectorPoint, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
     FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyWire, Keypad,
-    LcdView, NavKey, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt,
-    ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
+    LcdView, NavKey, NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput,
+    PointAt, ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, fm, ir, nor, panels, power, rf, uem, upp};
 
@@ -471,6 +471,7 @@ pub static PRODUCT: Product = Product {
             "survey:runs: 06.20's factory die shows one sent before its topic was on too [C:run]",
         ),
         mail: Fact::Unknown("nobody has looked for an e-mail program in its menus"),
+        stream: Fact::c(NetProgram::No, shared::content::NO_STREAM),
     },
     legality: &[],
 };

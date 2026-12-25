@@ -350,6 +350,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
+            stream: false,
         };
         let mut line_of = |req: &[u8]| {
             let mut c = Conn {
@@ -385,6 +386,7 @@ mod tests {
             room: usize::MAX,
             mms: Some(&mut mmsc),
             apps: &crate::apps::NONE,
+            stream: false,
         };
         let mut status_of = |req: String| {
             let mut c = Conn {
@@ -437,6 +439,7 @@ mod tests {
             room: usize::MAX,
             mms: None,
             apps: &crate::apps::NONE,
+            stream: false,
         };
         assert_eq!(
             serve(&mut c, &mut ctx),

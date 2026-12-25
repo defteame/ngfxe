@@ -167,6 +167,7 @@ export const MOCK_FACE: Face = {
     packet_data: true,
     battery_charge: true,
     mail: "no",
+    stream: "no",
   },
 };
 

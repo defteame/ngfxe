@@ -296,6 +296,12 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub broadcast_topic_first: bool,
+    /// The way the menus reach the access point of the phone's streaming player, in the menus' words (`RealOne › Options ›
+    /// Settings › Connection › Network`, the catalogue's fact for the model), where a person has to choose one before it
+    /// plays. Omitted for a player that takes it from the operator, and where there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub stream_menu: Option<String>,
     /// It has a buzzer, whose sound a person may choose (its options' `buzzer`,
     /// [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
@@ -342,9 +348,12 @@ pub struct FaceAbilities {
     pub battery_charge: bool,
     /// Its own e-mail program, for which the emulated operator has a mailbox. Not known counts as none.
     pub mail: FaceProgram,
+    /// Its streaming player, for which the emulated operator's home page has a link to a clip. Not known counts as none.
+    pub stream: FaceProgram,
 }
 
-/// A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`]).
+/// A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`],
+/// [`FaceAbilities::stream`]).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
@@ -352,7 +361,7 @@ pub enum FaceProgram {
     /// None, or none known.
     #[default]
     No,
-    /// One whose settings a person types in.
+    /// One whose settings a person types in or chooses in its menus.
     Typed,
     /// One that also takes the operator's settings over the air.
     Sent,
@@ -372,6 +381,7 @@ impl Default for FaceAbilities {
             packet_data: true,
             battery_charge: true,
             mail: FaceProgram::No,
+            stream: FaceProgram::No,
         }
     }
 }

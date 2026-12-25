@@ -938,6 +938,8 @@ impl<E: Opens> Phone<E> {
                     mail: self.has_mail(),
                     mail_taken: self.s.handset().mail,
                     mail_first: self.s.mail_first_opening().is_some(),
+                    stream: self.s.options().net.cell.stream_on(),
+                    stream_taken: self.s.handset().stream,
                     phone: self.settings_form(),
                     note: self.s.settings_note().map(|n| NoteWords {
                         received: n.received,

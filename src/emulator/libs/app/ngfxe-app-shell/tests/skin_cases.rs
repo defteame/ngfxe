@@ -281,6 +281,7 @@ fn fold_face() -> Face {
         files: false,
         card_slot: false,
         card_menu: None,
+        stream_menu: None,
         buzzer: false,
         abilities: FaceAbilities::default(),
     }

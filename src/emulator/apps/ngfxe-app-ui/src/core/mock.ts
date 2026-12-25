@@ -534,6 +534,7 @@ function face(
       packet_data: true,
       battery_charge: true,
       mail: "sent",
+      stream: "sent",
     },
   };
 }

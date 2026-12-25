@@ -28,6 +28,9 @@ fn named(name: &[u8]) -> String {
 /// The home page's welcome.
 const WELCOME: &str = "Welcome. This page comes from your operator's own network, inside the emulator.";
 
+/// The words of the home page's link to the streaming server's clip ([`crate::stream`]).
+pub const STREAM_LINK: &str = "Streaming test";
+
 /// The home page's link to *About*.
 fn about() -> Block {
     link("/about", "About this network")
@@ -39,24 +42,28 @@ pub fn is_home(path: &str) -> bool {
     matches!(path.split('?').next().unwrap_or("/"), "/" | "/index.html" | "/home")
 }
 
-/// The home page with a link to each Java app offered over the air (`links`: title and URL, [`crate::apps`]). With
-/// none offered the gateway serves [`page`]'s home page.
+/// The home page: a link to each Java app offered over the air (`links`: title and URL, [`crate::apps`]), and one to the
+/// streaming server's clip where the network has the server (`stream`).
 #[must_use]
-pub fn home(name: &[u8], links: &[(String, String)]) -> Doc {
+pub fn home(name: &[u8], links: &[(String, String)], stream: bool) -> Doc {
     let name = named(name);
-    let mut blocks = alloc::vec![text(&name), text(WELCOME), text("Applications offered over the air:")];
-    blocks.extend(links.iter().map(|(title, url)| link(url, title)));
+    let mut blocks = alloc::vec![text(&name), text(WELCOME)];
+    if !links.is_empty() {
+        blocks.push(text("Applications offered over the air:"));
+        blocks.extend(links.iter().map(|(title, url)| link(url, title)));
+    }
+    if stream {
+        blocks.push(link(crate::stream::ADDRESS, STREAM_LINK));
+    }
     blocks.push(about());
     Doc { title: name, blocks }
 }
 
-/// The operator's page at `path` for the network `name`, with status 200 or 404.
+/// The operator's page at `path` for the network `name`, with status 200 or 404; its home page the plain one ([`home`]).
 #[must_use]
 pub fn page(path: &str, name: &[u8]) -> (u16, Doc) {
     if is_home(path) {
-        let name = named(name);
-        let blocks = alloc::vec![text(&name), text(WELCOME), about()];
-        return (200, Doc { title: name, blocks });
+        return (200, home(name, &[], false));
     }
     let (status, title, blocks): (u16, &str, Vec<Block>) = match path.split('?').next().unwrap_or("/") {
         "/about" => (
@@ -138,10 +145,32 @@ mod tests {
     #[test]
     fn the_home_page_lists_the_suites() {
         let links = [(String::from("Game"), String::from("http://apps.operator/g.jad"))];
-        let d = home(b"Net", &links);
+        let d = home(b"Net", &links, false);
         assert_eq!(d.blocks[3], link("http://apps.operator/g.jad", "Game"));
-        let mut plain = home(b"Net", &[]);
-        plain.blocks.remove(2);
+        let plain = home(b"Net", &[], false);
+        assert_eq!(
+            plain.blocks,
+            [text("Net"), text(WELCOME), link("/about", "About this network")]
+        );
         assert_eq!(plain, page("/home", b"Net").1);
+    }
+
+    /// The streaming server's clip is the last link before *About*, its address written whole in either markup.
+    #[test]
+    fn the_home_page_links_the_stream() {
+        let links = [(String::from("Game"), String::from("http://apps.operator/g.jad"))];
+        for links in [&links[..], &[]] {
+            let d = home(b"Net", links, true);
+            let mut without = home(b"Net", links, false);
+            let at = without.blocks.len() - 1;
+            without
+                .blocks
+                .insert(at, link("rtsp://operator/clip.3gp", "Streaming test"));
+            assert_eq!(d, without);
+            for m in [Markup::XhtmlMp, Markup::Wml] {
+                let s = written(m, &d);
+                assert!(s.contains("href=\"rtsp://operator/clip.3gp\""), "{s}");
+            }
+        }
     }
 }

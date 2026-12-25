@@ -1144,6 +1144,12 @@ pub static PRODUCT: Product = Product {
              January 2016 on it says \"Invalid file\", and opened once with an earlier date it opens with a later one \
              too, also after a restart [C:run]",
         ),
+        stream: Fact::c(
+            NetProgram::Sent,
+            "ngfxe:tests/tests/tiku_radio.rs (05.50's Media player plays the operator's stream from its address) \
+             [C:run]; survey:firmware: 05.50's client provisioning knows the application 554, and its browser hands \
+             links to rtsp on [C:fw]",
+        ),
     },
     legality: &[],
 };
