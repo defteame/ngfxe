@@ -333,8 +333,8 @@ export function useFiles(phone: string): Files {
     () => (prebuilt ? everyTemplate : everyTemplate.filter((t) => !t.m.prebuilt)),
     [everyTemplate, prebuilt],
   );
-  const takes = phone === "" && installs;
-  // the running phone's folders take files over its cable, the card's whether the phone runs or not
+  // the running phone's folders take files over a link that reaches them, the card's whether the phone runs or not
+  const takes = phone === "" && installs && !byCard;
   const shown = read ? takesFiles(folderAt(folders, place)) : null;
   const into = shown?.held.card === true ? (cardAdd === undefined ? null : shown) : takes ? shown : null;
   // a file added goes onto the card: not offered where the phone's own memory and its ROM are shown

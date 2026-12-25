@@ -352,7 +352,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
             {files ? (
               <Rows>
                 {byCard ? (
-                  <ActionButton icon={<FilePlusIcon />} onClick={() => act().pick("content")} data-add-files="">
+                  <ActionButton icon={<FilePlusIcon />} onClick={() => act().pick("card")} data-add-files="">
                     {ADD_FILES}
                   </ActionButton>
                 ) : null}

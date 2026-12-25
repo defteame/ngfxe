@@ -209,6 +209,21 @@ pub enum InstallRecipe {
 
 impl FactValue for InstallRecipe {}
 
+impl InstallRecipe {
+    /// Whether it writes into the phone's folders. An inbox gets a message, and the phonebook an entry.
+    pub const fn into_folders(self) -> bool {
+        match self {
+            InstallRecipe::FsSuite { .. }
+            | InstallRecipe::FsFile { .. }
+            | InstallRecipe::FsPathFile { .. }
+            | InstallRecipe::FsPathInto
+            | InstallRecipe::ObexFolderSuite { .. }
+            | InstallRecipe::ObexFolderFile { .. } => true,
+            InstallRecipe::ObexInbox { .. } | InstallRecipe::PhonebookWrite => false,
+        }
+    }
+}
+
 /// Something the person does on the phone: before an install can start, or when the phone asks.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -466,6 +481,16 @@ mod tests {
             assert!(!ContentKind::ALL[..i].contains(k));
         }
         assert_eq!(Transport::Fbus.words(), "the cable (FBUS)");
+    }
+
+    #[test]
+    fn an_inbox_and_the_phonebook_are_no_folders() {
+        assert!(!InstallRecipe::ObexInbox { mime: "image/jpeg" }.into_folders());
+        assert!(!InstallRecipe::PhonebookWrite.into_folders());
+        assert!(InstallRecipe::FsPathInto.into_folders());
+        let folder = FsFolder::Photos;
+        assert!(InstallRecipe::FsPathFile { folder }.into_folders());
+        assert!(InstallRecipe::ObexFolderFile { folder }.into_folders());
     }
 
     #[test]

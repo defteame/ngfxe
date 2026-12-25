@@ -308,6 +308,10 @@ pub struct FaceAbilities {
     /// It takes content a person installs from a computer (*Install content…*, a dropped file): some build of its model
     /// has a way in for some kind.
     pub content: bool,
+    /// A computer reaches its folders over a link while it runs: files are put into them and deleted, and its contacts,
+    /// messages, calendar and calls are read over it. Otherwise a phone with a slot for a memory card has files added
+    /// and deleted there alone, and its lists are read from its files.
+    pub folders: bool,
     /// It has a camera.
     pub camera: bool,
     /// It has packet data, so it reaches the internet: its browser, its Java apps, its multimedia messages. One without
@@ -330,6 +334,7 @@ impl Default for FaceAbilities {
             html: true,
             files: true,
             content: true,
+            folders: true,
             camera: true,
             packet_data: true,
             battery_charge: true,
@@ -877,7 +882,8 @@ mod tests {
             serde_json::from_str::<Face>(&face).expect("a face").abilities
         };
         let all = FaceAbilities::default();
-        assert!(all.multimedia && all.java && all.browser && all.html && all.files && all.content && all.camera);
+        assert!(all.multimedia && all.java && all.browser && all.html && all.files);
+        assert!(all.content && all.folders && all.camera);
         assert_eq!(read(""), all);
         assert_eq!(
             read(r#","abilities":{"java":false}"#),

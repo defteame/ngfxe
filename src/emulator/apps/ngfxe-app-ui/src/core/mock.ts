@@ -517,6 +517,7 @@ function face(
       html: true,
       files: true,
       content: true,
+      folders: true,
       camera: true,
       packet_data: true,
       battery_charge: true,
@@ -814,7 +815,7 @@ function withCompass(f: Face, compass: MockOptions["compass"]): Face {
 const withoutFiles = (f: Face): Face => ({
   ...f,
   files: false,
-  abilities: { ...f.abilities, files: false, content: false },
+  abilities: { ...f.abilities, files: false, content: false, folders: false },
 });
 
 /** The face of a phone whose files go on its memory card alone (`cardonly=1`): none of its links takes any, and its menus'
@@ -823,7 +824,7 @@ const withCardOnly = (f: Face): Face => ({
   ...f,
   send_ways: [],
   card_menu: "Menu › Tools › File mngr., then press right to reach the memory card",
-  abilities: { ...f.abilities, content: false },
+  abilities: { ...f.abilities, content: false, folders: false },
 });
 
 /** How far the page turns a calibrating demo compass before it measures, tenths of a degree: a full circle. */

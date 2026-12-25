@@ -642,7 +642,7 @@
         }
       ],
       "face": {
-        "abilities": {"battery_charge":true,"browser":false,"camera":false,"content":false,"files":false,"html":false,"java":false,"multimedia":false,"packet_data":false,"services":false},
+        "abilities": {"battery_charge":true,"browser":false,"camera":false,"content":false,"files":false,"folders":false,"html":false,"java":false,"multimedia":false,"packet_data":false,"services":false},
         "about": "The phone\n  board       rm4-0532 -- Nokia 2300 (RM-4), HWID 0532-0572\n  silicon     upp2m-v1.0 -- UPP2M v1.0 (F751627, C035; 4377005)\n  companion   uemk-4.4 -- UEMK 4.4 (4370825)\n  firmware    (no identity block)\n  image       synthetic\n",
         "connectors": [
           {

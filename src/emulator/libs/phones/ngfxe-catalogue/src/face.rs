@@ -95,6 +95,8 @@ pub struct FaceAbilities {
     pub files: bool,
     /// Content a person puts on it from a computer ([`Product::takes_content`]).
     pub content: bool,
+    /// Its folders, reached by a computer while it runs ([`Product::opens_folders`]).
+    pub folders: bool,
     /// A camera is fitted.
     pub camera: bool,
     /// Packet data: its radio systems name GPRS ([`Product::radio`]; EGPRS counts, as the network serves it as GPRS).
@@ -115,6 +117,7 @@ fn abilities_of(caps: Union<'_>, product: Option<&Product>, board: &Board) -> Fa
         html: able(|a| a.html),
         files: able(|a| a.files),
         content: product.is_none_or(Product::takes_content),
+        folders: product.is_none_or(Product::opens_folders),
         camera: crate::card::has_camera(board),
         packet_data: product.is_none_or(packet_data),
         battery_charge: crate::card::has_battery_charge(caps, board),

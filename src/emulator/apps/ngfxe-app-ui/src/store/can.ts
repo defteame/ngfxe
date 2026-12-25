@@ -60,12 +60,13 @@ export function faceOf(s: Phones, key: string): Face | null {
   return s.library?.panels.find(([k]) => k === image)?.[1].face ?? null;
 }
 
-/** Whether files for the phone `key` (`""`: the running one) go on its memory card, wherever they are added: its files
- *  can be read, it has a slot for a card, and none of its own links takes content. Nor are its contacts, messages, calendar
- *  and calls read over such a link: it keeps them in its files (`./kept.ts`). */
+/** Whether files for the phone `key` (`""`: the running one) go on its memory card, wherever *Phone content* adds them:
+ *  its files can be read, it has a slot for a card, and no link of its own reaches its folders (one into its Inbox alone
+ *  does not). Nor are its contacts, messages, calendar and calls read over a link: it keeps them in its files
+ *  (`./kept.ts`). */
 export function addsByCard(s: Phones & { info: CoreInfo | null }, key = ""): boolean {
   const face = faceOf(s, key);
-  return face?.files === true && face.card_slot === true && !face.abilities.content && hostCan(s, "phone_files");
+  return face?.files === true && face.card_slot === true && !face.abilities.folders && hostCan(s, "phone_files");
 }
 
 /** Whether a memory card is in the phone `key` (`""`: the running one). */
@@ -92,4 +93,12 @@ export function runningEarly(s: Running): string | null {
  *  (its face's ways; none until its links are). */
 export function runningInstalls(s: Running & { content: { available: boolean } }): boolean {
   return runningEarly(s) === null ? takesContent(s) : s.content.available && (s.phone?.face.send_ways ?? []).length > 0;
+}
+
+/** Whether what a person installs on the running phone goes on its memory card: its files do, and no link of its own
+ *  takes content. */
+export function installsByCard(
+  s: Running & Phones & { info: CoreInfo | null; content: { available: boolean } },
+): boolean {
+  return addsByCard(s) && !runningInstalls(s);
 }

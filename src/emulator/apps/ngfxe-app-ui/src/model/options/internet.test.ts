@@ -17,6 +17,7 @@ const phone = (names: string[], packet_data: boolean, multimedia = true): Pick<F
     html: true,
     files: true,
     content: true,
+    folders: true,
     camera: true,
     packet_data,
     battery_charge: true,

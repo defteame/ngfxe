@@ -162,6 +162,7 @@ export const MOCK_FACE: Face = {
     html: true,
     files: true,
     content: true,
+    folders: true,
     camera: true,
     packet_data: true,
     battery_charge: true,

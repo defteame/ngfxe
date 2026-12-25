@@ -1344,7 +1344,7 @@
         }
       ],
       "face": {
-        "abilities": {"battery_charge":true,"browser":false,"camera":false,"content":false,"files":false,"html":false,"java":false,"multimedia":false,"packet_data":false,"services":false},
+        "abilities": {"battery_charge":true,"browser":false,"camera":false,"content":false,"files":false,"folders":false,"html":false,"java":false,"multimedia":false,"packet_data":false,"services":false},
         "about": "The phone\n  board       rh64-r1 -- Nokia 1600 (RH-64)\n  silicon     upp2m-v2 -- UPP2M v2\n  companion   uemclite-2.2 -- UEMCLite V2.2 WD ENA (TFBGA120)\n  firmware    (no identity block)\n  image       synthetic\n",
         "connectors": [
           {

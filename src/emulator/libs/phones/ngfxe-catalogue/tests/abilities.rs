@@ -21,6 +21,7 @@ const ALL: FaceAbilities = FaceAbilities {
     html: true,
     files: true,
     content: true,
+    folders: true,
     camera: true,
     packet_data: true,
     battery_charge: true,
@@ -107,6 +108,7 @@ fn a_face_carries_its_model_s_abilities() {
         html: false,
         files: false,
         content: false,
+        folders: false,
         camera: false,
         // its radio has GPRS
         packet_data: true,
@@ -133,6 +135,21 @@ fn a_face_carries_its_model_s_abilities() {
         for b in product(designator).boards {
             assert_eq!(board_face(&CATALOGUE, b).map(|f| f.abilities), Ok(want), "{}", b.id);
         }
+    }
+}
+
+/// A computer reaches the folders of a phone that takes content by a route into them; an inbox alone is none, and no
+/// phone has the one without the other.
+#[test]
+fn folders_are_reached_where_a_route_writes_into_them() {
+    for p in CATALOGUE.products() {
+        let into = p
+            .shared_builds()
+            .filter_map(|b| b.content)
+            .flat_map(|c| c.routes)
+            .any(|r| r.recipe.into_folders());
+        assert_eq!(p.opens_folders(), into, "{}", p.designator);
+        assert!(p.takes_content() || !into, "{}", p.designator);
     }
 }
 
@@ -197,6 +214,7 @@ fn what_is_not_known_is_offered() {
         face.abilities,
         FaceAbilities {
             content: false,
+            folders: false,
             camera: false,
             // a family that models nothing runs no battery
             battery_charge: false,

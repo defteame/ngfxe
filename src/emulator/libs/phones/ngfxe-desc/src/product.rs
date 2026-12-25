@@ -556,6 +556,15 @@ impl Product {
             .filter_map(|b| b.content)
             .any(|c| !c.routes.is_empty())
     }
+
+    /// Whether a computer reaches its folders while it runs: a route of a build of its writes into them
+    /// ([`InstallRecipe::into_folders`](crate::content::InstallRecipe::into_folders)). One with an inbox alone takes
+    /// content, but no file into a folder.
+    pub fn opens_folders(&self) -> bool {
+        self.shared_builds()
+            .filter_map(|b| b.content)
+            .any(|c| c.routes.iter().any(|r| r.recipe.into_folders()))
+    }
 }
 
 /// How far a family is brought up.

@@ -230,6 +230,7 @@ const fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities 
         html: a.html,
         files: a.files,
         content: a.content,
+        folders: a.folders,
         camera: a.camera,
         packet_data: a.packet_data,
         battery_charge: a.battery_charge,

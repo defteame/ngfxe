@@ -19,7 +19,7 @@ import type { SendWay } from "@ngfxe/core";
 import type { Core, ImportFile, ItemView, PhoneFolder, Via } from "../core/types";
 import { NO_CARD_TITLE } from "../model/files/words";
 import type { DragGuess } from "../model/input/dropRoute";
-import { addsByCard, cardIn, runningEarly, runningInstalls } from "./can";
+import { addsByCard, cardIn, installsByCard, runningEarly, runningInstalls } from "./can";
 import { folderShown } from "./files";
 import type { AppState, ContentSlice, ContentState } from "./state";
 
@@ -42,12 +42,20 @@ type ContentTarget = "phone" | "card" | "starting" | "none" | "unavailable" | "e
 /** What says where content goes. */
 type Where = Pick<AppState, "phone" | "content"> & Partial<Pick<AppState, "library" | "info">>;
 
-/** Whether the running phone's files go on its memory card. */
-const toCard = (s: Where) => addsByCard({ library: null, info: null, ...s });
+/** Whether content for the running phone goes on its memory card, a folder of the phone's shown (`folder`) or none. */
+function toCard(s: Where, folder: PhoneFolder | null): boolean {
+  const at = { library: null, info: null, ...s };
+  return installsByCard(at) || (addsByCard(at) && folder?.held.card === true);
+}
 
-/** Where content dropped now would go (`ContentTarget`). */
-function contentTarget(s: Where): ContentTarget {
-  if (toCard(s)) return s.phone?.state === "running" ? "card" : "starting";
+/** The folder shown that content can go into: a phone whose folders no link reaches has its memory card's alone. */
+function openFolder(s: Where, folder: PhoneFolder | null): PhoneFolder | null {
+  return addsByCard({ library: null, info: null, ...s }) && folder?.held.card !== true ? null : folder;
+}
+
+/** Where content dropped now would go (`ContentTarget`), a folder of the phone's shown (`folder`) or none. */
+function contentTarget(s: Where, folder: PhoneFolder | null): ContentTarget {
+  if (toCard(s, folder)) return s.phone?.state === "running" ? "card" : "starting";
   if (!s.content.available) return "unavailable";
   if (!s.phone || typeof s.phone.state === "object" || s.phone.state === "closed") return "none";
   if (!runningInstalls(s)) return runningEarly(s) === null ? "never" : "early";
@@ -98,14 +106,15 @@ function packageLine(s: Partial<Pick<AppState, "phone" | "info">>): string | nul
   return "Firmware files (.exe, .pm): to the build";
 }
 
-/** The overlay's words for a drag the browser describes as `guess`, given the page's state; `folder`: the folder of the
+/** The overlay's words for a drag the browser describes as `guess`, given the page's state; `shown`: the folder of the
  *  phone's that Phone content shows, which then takes it. */
 export function dropWords(
   s: Where & Partial<Pick<AppState, "info">>,
   guess: DragGuess,
-  folder: PhoneFolder | null = null,
+  shown: PhoneFolder | null = null,
 ): DropWords {
-  const target = contentTarget(s);
+  const folder = openFolder(s, shown);
+  const target = contentTarget(s, folder);
   // A phone that accepts content takes the entire drop. Otherwise a mixed drop can still import firmware.
   if (target === "phone") {
     return folder !== null
@@ -119,7 +128,7 @@ export function dropWords(
       ? { kind: "install", title: `Drop to put into ${folder.held.words}`, lines: [ONTO_THE_CARD] }
       : { kind: "install", title: "Drop to put on the memory card", lines: [ONTO_THE_CARD] };
   }
-  const takes = s.phone?.face.abilities.content === true || toCard(s);
+  const takes = s.phone?.face.abilities.content === true || toCard(s, folder);
   if (s.phone && takes && typeof s.phone.state !== "object" && s.phone.state !== "closed") {
     if (target === "unavailable") return { kind: "power-on", title: "The demo installs nothing", lines: [] };
     if (target === "early") {
@@ -228,7 +237,7 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
     installFiles(files, folder) {
       if (files.length === 0) return;
       const s = get();
-      if (addsByCard(s)) {
+      if (toCard(s, folder ?? null)) {
         void s.addToCard("", folder?.held.card === true ? folder : null, files);
         return;
       }
@@ -257,7 +266,8 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
       const { content, firmware, skins } = plan;
       // skins imported wherever they are dropped
       if (skins.length > 0) s.importFiles(skins, "skins");
-      const target = contentTarget(s);
+      const shown = openFolder(s, folderShown(s));
+      const target = contentTarget(s, shown);
       const fw = namesWords(firmwareNames(firmware));
       const ct = namesWords(content.map((f) => f.name));
       if (firmware.length > 0) s.importFiles(firmware, "images");
@@ -270,7 +280,6 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
         if (firmware.length > 0 && s.phone) tell(`${fw} added`, false);
         return;
       }
-      const shown = folderShown(get());
       if (target === "card") {
         void get().addToCard("", shown?.held.card === true ? shown : null, content);
         return;

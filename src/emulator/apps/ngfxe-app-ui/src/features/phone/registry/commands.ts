@@ -103,7 +103,15 @@ import { realNear, sizeWords } from "../../../model/skin/size";
 import { offeredSkins, only, showingWords, ticked, viewsOf } from "../../../model/skin/views";
 import { SPEED } from "../../../model/status/meterWords";
 import { notYet } from "../../../model/library/models";
-import { addsByCard, hostCan, runningEarly, runningFiles, runningInstalls, takesContent } from "../../../store/can";
+import {
+  addsByCard,
+  hostCan,
+  installsByCard,
+  runningEarly,
+  runningFiles,
+  runningInstalls,
+  takesContent,
+} from "../../../store/can";
 import { canDo, canPick } from "../../../store/context";
 import { MEDIA_GROUP, menuShown, type AppState, type PhoneSession } from "../../../store/store";
 import { WINDOW_COMMANDS } from "../../../store/windowCommands";
@@ -415,18 +423,16 @@ const PHONE: readonly PhoneRegistration[] = [
     at: ["menubar", "palette"],
     items: (ctx) => {
       // onto its memory card, with no queue
-      if (addsByCard(ctx.s))
-        return [
-          {
-            id: "install",
-            words: ADD_FILES,
-            icon: FilePlusIcon,
-            keywords: ["install content", "memory card", "app", "game", "jar", "sis"],
-            run: () => {
-              ctx.s.pick("content");
-            },
-          },
-        ];
+      const add = (id: string): Item => ({
+        id,
+        words: ADD_FILES,
+        icon: FilePlusIcon,
+        keywords: ["install content", "memory card", "app", "game", "jar", "sis"],
+        run: () => {
+          ctx.s.pick("card");
+        },
+      });
+      if (installsByCard(ctx.s)) return [add("install")];
       if (!ctx.s.content.available || (runningEarly(ctx.s) === null && !takesContent(ctx.s))) return [];
       // a phone still being brought up that takes none yet: greyed, why beside it, with no queue
       const can = runningInstalls(ctx.s);
@@ -450,6 +456,8 @@ const PHONE: readonly PhoneRegistration[] = [
             ctx.s.showContent(true);
           },
         },
+        // a link takes content, and none reaches the phone's folders
+        ...(addsByCard(ctx.s) ? [add("add-files")] : []),
       ];
     },
   },

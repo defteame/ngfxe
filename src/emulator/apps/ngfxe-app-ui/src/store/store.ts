@@ -38,7 +38,7 @@ import { snapshotName } from "../model/library/words";
 import { isTake } from "../model/options/dsp";
 import { takeAt } from "../model/status/takeWords";
 import { keptSounds, soundsKeptOf } from "../model/options/soundsKept";
-import { addsByCard, cardIn, hostCan } from "./can";
+import { cardIn, hostCan, installsByCard } from "./can";
 import { AUDIO_QUEUE_KEY, audioQueueOf, PAGE_DEFAULT, queueMsOf, type AudioQueue } from "./audioQueue";
 import { portsFound } from "../model/options/links";
 import { checkOptions, defaultOptions } from "../model/options/options";
@@ -890,8 +890,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       },
 
       pick(what) {
-        // files for a phone that takes them on its memory card alone: there (no card in said first)
-        if (what === "card" || (what === "content" && addsByCard(get()))) {
+        // files for the memory card, and content for a phone that takes it there alone (no card in said first)
+        if (what === "card" || (what === "content" && installsByCard(get()))) {
           if (hostCan(get(), "host_dialogs") || !cardIn(get(), "")) void get().addToCard("", null);
           else deps.pick("card");
           return;

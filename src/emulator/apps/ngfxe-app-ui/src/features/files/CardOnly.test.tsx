@@ -12,6 +12,7 @@ import { createMockCore, type MockOptions } from "../../core/mock";
 import type { Core, CoreEventName, PhoneFolder } from "../../core/types";
 import { dropWords } from "../../store/content";
 import { runningPhone } from "../../test/app";
+import { itemsFor } from "../phone/registry/commands";
 import { renderIn, started, type Harness } from "../../test/harness";
 import { loadCardAsks, loadExportDialog, loadFilesSection, loadMemoryCardDialog } from ".";
 
@@ -373,6 +374,76 @@ describe("Files dropped on such a phone", () => {
     await user.click(add());
     expect(await screen.findByRole("button", { name: "Switch off and add" })).toBeInTheDocument();
     expect(picked).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Such a phone with a link that takes content, none into its folders", () => {
+  /** The phone's face has a way in, as an Inbox over infrared is. */
+  async function linked() {
+    const install = vi.fn<NonNullable<Core["install"]>>();
+    const { h, user } = await section({ queue: true }, (core) => {
+      core.install = install;
+    });
+    const { phone, content } = h.store.getState();
+    if (phone === null) throw new Error("no phone");
+    const abilities = { ...phone.face.abilities, content: true };
+    const face = { ...phone.face, abilities, send_ways: [{ via: "infrared" as const, before: [] }] };
+    act(() => {
+      h.store.setState({ phone: { ...phone, face }, content: { ...content, available: true } });
+    });
+    return { h, user, install };
+  }
+  const drop = (h: Harness, files: File[]) => {
+    act(() => {
+      h.store.getState().dropFiles({ content: files, firmware: [], skins: [] });
+    });
+  };
+
+  it("installs over the link with the phone running, and adds files to its card", async () => {
+    const { h, user, install } = await linked();
+    const items = itemsFor("menubar", { s: h.store.getState(), immersive: false, narrow: false, links: { site: null } })
+      .flatMap((g) => g.items)
+      .filter((i) => ["install", "queue", "add-files"].includes(i.id));
+    expect(items.map((i) => i.words)).toEqual(["Install content…", "Install queue", "Add files…"]);
+    act(() => {
+      h.store.getState().installFiles([game]);
+    });
+    expect(install).toHaveBeenCalledWith([game], undefined);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const put = vi.spyOn(h.core, "cardAdd");
+    await user.upload(input(), [photo]);
+    await user.click(await screen.findByRole("button", { name: "Switch off and add" }));
+    await waitFor(() => {
+      expect(put).toHaveBeenCalledWith(h.store.getState().phone?.key, null, [photo]);
+    });
+    expect(install).toHaveBeenCalledTimes(1);
+  });
+
+  it("has both in its Actions", async () => {
+    const { h } = await linked();
+    act(() => {
+      h.store.getState().setMenu(true, "actions");
+    });
+    expect(await screen.findByRole("button", { name: "Install content…" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add files…" })).toBeInTheDocument();
+  });
+
+  it("takes a drop over the link, and into a folder of its card on the card", async () => {
+    const { h, install } = await linked();
+    const own: PhoneFolder = {
+      folder: ["Phone memory", "Images"],
+      held: { path: ["Nokia", "Images"], words: "Phone memory › Images" },
+    };
+    const sounds: PhoneFolder = {
+      folder: ["Memory card", "Sound clips"],
+      held: { path: ["Sounds"], words: "Memory card › Sound clips", card: true },
+    };
+    const title = (folder: PhoneFolder | null) => dropWords(h.store.getState(), "unknown", folder).title;
+    expect(title(null)).toBe("Drop to put on the phone");
+    expect(title(own)).toBe("Drop to put on the phone");
+    expect(title(sounds)).toBe("Drop to put into Memory card › Sound clips");
+    drop(h, [game]);
+    expect(install).toHaveBeenCalledWith([game], undefined);
   });
 });
 

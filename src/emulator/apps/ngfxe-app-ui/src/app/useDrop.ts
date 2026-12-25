@@ -8,7 +8,7 @@ import type { Core, PhoneFolder } from "../core/types";
 import { dropEntries, walkEntries } from "../core/files";
 import { guessDrag, planDrop } from "../model/input/dropRoute";
 
-import { addsByCard, hostCan } from "../store/can";
+import { addsByCard, hostCan, installsByCard } from "../store/can";
 import { dropWords, type DropWords } from "../store/content";
 import { folderShown } from "../store/files";
 import type { AppStore } from "../store/store";
@@ -59,9 +59,9 @@ export function useDrop(store: AppStore, core: Core): DropWords | null {
     const tell = () => {
       const s = store.getState();
       const host = hostCan(s, "host_dialogs");
-      const card = host && addsByCard(s);
+      const card = host && installsByCard(s);
       const shown = host ? folderShown(s) : null;
-      const folder = card && shown?.held.card !== true ? null : shown;
+      const folder = addsByCard(s) && shown?.held.card !== true ? null : shown;
       if (folder === told.folder && card === told.card) return;
       told = { folder, card };
       core.dropInto?.(folder, card);
