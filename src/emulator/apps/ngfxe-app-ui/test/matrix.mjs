@@ -2228,8 +2228,8 @@ const SCREENS = {
     });
   },
 
-  // a phone running with its network off: the multimedia message's and the Java app's dialogs, each saying what they
-  // need (`NetworkNeeded`)
+  // a phone running with its network off: the call's, the multimedia message's and the Java app's dialogs, each saying
+  // what they need (`NetworkNeeded`)
   async "phone-no-network"(d) {
     await d.go();
     await d.wait('button[data-product="AB-12"]');
@@ -2247,6 +2247,7 @@ const SCREENS = {
     await until(async () => !(await d.has('[role="dialog"]')) || null, 5000, "Configure closed");
     await startDemo(d);
     for (const [words, name] of [
+      ["Incoming call", "dialog-call-no-network"],
       ["Incoming multimedia message", "dialog-mms-no-network"],
       ["Java app over the air", "dialog-ota-no-network"],
     ])

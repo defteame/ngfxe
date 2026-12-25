@@ -638,6 +638,33 @@ describe("the menus and dialogs", () => {
     expect(cmd).toHaveBeenCalledWith({ cmd: "call", from: "+15550123" });
   });
 
+  it("say before a call that the phone's network is off, with the way to turn it on", async () => {
+    const h = await phone();
+    const network = (on: boolean) => {
+      act(() => {
+        const p = h.store.getState().phone;
+        if (p) h.store.setState({ phone: { ...p, options: { ...p.options, network: on } } });
+      });
+    };
+    network(false);
+    act(() => {
+      h.store.getState().runCommand("call");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming call" });
+    // the focus starts on the number, all of it selected, not on the notice's link above it
+    const from = within(dialog).getByLabelText<HTMLInputElement>("From");
+    expect(from).toHaveFocus();
+    expect([from.selectionStart, from.selectionEnd]).toEqual([0, from.value.length]);
+    network(true);
+    expect(dialog.querySelector("[data-network-needed]")).toBeNull();
+    network(false);
+    expect(dialog.querySelector("[data-network-needed]")).toHaveTextContent(
+      "Emulate operator network is off: turn it on in Configuration.",
+    );
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Configuration" }));
+    expect(h.store.getState()).toMatchObject({ dialog: null, menu: { section: "config" } });
+  });
+
   it("say how many texts a longer one goes in, from the second on, and where it is too long", async () => {
     const h = await phone();
     const user = userEvent.setup();
