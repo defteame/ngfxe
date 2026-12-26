@@ -650,6 +650,7 @@
           "files": false,
           "folders": false,
           "html": false,
+          "infrared": false,
           "java": false,
           "lists": {"calendar":false,"calls":false,"contacts":true,"messages":false},
           "mail": "no",

@@ -244,6 +244,7 @@ fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
         folders: a.folders,
         drives: a.drives,
         camera: a.camera,
+        infrared: a.infrared,
         packet_data: a.packet_data,
         battery_charge: a.battery_charge,
         mail: program_of(a.mail),

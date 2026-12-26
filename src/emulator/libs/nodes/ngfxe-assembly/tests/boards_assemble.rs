@@ -5,6 +5,7 @@
 
 use ngfxe_assembly::AnyNode;
 use ngfxe_catalogue::CATALOGUE;
+use ngfxe_catalogue::face::board_face;
 use ngfxe_emu_core::surface::PhoneIo;
 
 #[test]
@@ -33,6 +34,29 @@ fn every_registered_board_assembles_on_blank_media() {
         boards += 1;
     }
     assert!(boards >= 4, "the catalogue's reference boards: {boards}");
+}
+
+/// A face says a phone has infrared exactly where its machine has the port, so a phone that is off is offered the link
+/// it has while it runs.
+#[test]
+fn a_face_has_infrared_where_the_machine_has_the_port() {
+    let (mut with, mut without) = (0, 0);
+    for b in CATALOGUE.boards() {
+        // a board whose face is not drawn yet is offered to nobody
+        let Ok(face) = board_face(&CATALOGUE, b) else { continue };
+        let (_, s) = ngfxe_assembly::blank_machine(b.id).unwrap_or_else(|e| panic!("board {}: {e}", b.id));
+        let port = s.link("ir").is_some();
+        assert_eq!(face.abilities.infrared, port, "board {}", b.id);
+        if port {
+            with += 1;
+        } else {
+            without += 1;
+        }
+    }
+    assert!(
+        with >= 4 && without >= 4,
+        "phones of either kind: {with} with it, {without} without"
+    );
 }
 
 /// The power key's time at a start told nothing else: one second on every board but the 8310's, whose software looks at

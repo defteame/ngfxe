@@ -2483,6 +2483,10 @@ drives?: boolean,
  */
 camera: boolean,
 /**
+ * It has infrared (IrDA), which a computer's program may reach. One without has the cable alone.
+ */
+infrared: boolean,
+/**
  * It has packet data, so it reaches the internet: its browser, its Java apps, its multimedia messages. One without
  * has the operator's calls and texts alone, and the app offers no internet for it.
  */

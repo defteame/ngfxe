@@ -73,6 +73,11 @@ pub(crate) fn has_camera(board: &Board) -> bool {
     )
 }
 
+/// Whether `board` fits an infrared transceiver, on any node.
+pub(crate) fn has_infrared(board: &Board) -> bool {
+    fits(board, |role| matches!(role, Role::Ir), |p| matches!(p, PartRef::Ir(_)))
+}
+
 /// Whether the battery of `board` can start at a given charge and drain: the board names its pack, and its step node,
 /// which owns the power, is of a line whose node crate runs one (`caps`). Any other battery stays full.
 pub(crate) fn has_battery_charge(caps: Union<'_>, board: &Board) -> bool {
@@ -137,11 +142,7 @@ pub fn card(r: &Resolved) -> Result<BoardCard, String> {
         flash_base: die.base,
         flash_bytes: die.bytes,
         camera: has_camera(r.board),
-        ir: fits(
-            r.board,
-            |role| matches!(role, Role::Ir),
-            |p| matches!(p, PartRef::Ir(_)),
-        ),
+        ir: has_infrared(r.board),
         battery: r.board.battery.is_some(),
         cover: r
             .board

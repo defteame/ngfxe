@@ -51,7 +51,7 @@ export function LogsTab({ phone }: { phone: PhoneSession }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
       {phone.links.length > 0 ? (
-        <Group title="Cable and infrared links">
+        <Group title={phone.face.abilities.infrared ? "Cable and infrared links" : "Cable link"}>
           <CodeBlock height="short">{phone.links.join("\n")}</CodeBlock>
         </Group>
       ) : null}

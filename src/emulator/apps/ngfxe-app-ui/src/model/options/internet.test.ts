@@ -25,6 +25,7 @@ const phone = (
     content: true,
     folders: true,
     camera: true,
+    infrared: true,
     packet_data,
     battery_charge: true,
     mail,

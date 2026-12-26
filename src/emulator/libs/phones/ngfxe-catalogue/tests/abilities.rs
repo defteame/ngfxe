@@ -27,6 +27,7 @@ const ALL: FaceAbilities = FaceAbilities {
     folders: true,
     drives: false,
     camera: true,
+    infrared: true,
     packet_data: true,
     battery_charge: true,
     mail: NetProgram::No,
@@ -136,12 +137,12 @@ fn a_model_with_folders_keeps_files() {
     assert!(n >= 4, "the reference phones at least");
 }
 
-/// Each model's, on every board of it: the five with all of them, one with no camera, one that takes cards alone and has
-/// a browser for WAP pages, packet data and its lists, and the three that have none and give a computer their contacts
-/// alone.
+/// Each model's, on every board of it: the four with all of them, one with no infrared, one with no camera either, one
+/// that takes cards alone and has infrared, a browser for WAP pages, packet data and its lists, and the three that have
+/// none and give a computer their contacts alone.
 #[test]
 fn a_face_carries_its_model_s_abilities() {
-    let no_camera = FaceAbilities { camera: false, ..ALL };
+    let no_infrared = FaceAbilities { infrared: false, ..ALL };
     let none = FaceAbilities {
         multimedia: false,
         java: false,
@@ -154,14 +155,16 @@ fn a_face_carries_its_model_s_abilities() {
         folders: false,
         drives: false,
         camera: false,
+        infrared: true,
         // its radio has GPRS
         packet_data: true,
         battery_charge: true,
         mail: NetProgram::No,
         stream: NetProgram::No,
     };
-    // nor a browser, nor packet data
+    // nor infrared, nor a browser, nor packet data
     let contacts = FaceAbilities {
+        infrared: false,
         browser: false,
         packet_data: false,
         lists: CableLists::CONTACTS,
@@ -171,9 +174,15 @@ fn a_face_carries_its_model_s_abilities() {
         ("RH-20", ALL),
         ("RM-37", ALL),
         ("NHL-4JX", ALL),
-        ("RH-37", ALL),
         ("NPL-5", ALL),
-        ("RH-19", no_camera),
+        ("RH-37", no_infrared),
+        (
+            "RH-19",
+            FaceAbilities {
+                camera: false,
+                ..no_infrared
+            },
+        ),
         // cards from a computer, and no file
         ("NHM-7", FaceAbilities { content: true, ..none }),
         ("RH-64", contacts),

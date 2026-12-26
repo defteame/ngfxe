@@ -1346,6 +1346,7 @@
           "files": false,
           "folders": false,
           "html": false,
+          "infrared": true,
           "java": false,
           "lists": {"calendar":true,"calls":true,"contacts":true,"messages":true},
           "mail": "no",

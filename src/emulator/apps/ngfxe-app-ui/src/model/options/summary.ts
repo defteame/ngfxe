@@ -48,10 +48,10 @@ export const SECTIONS: readonly { id: SectionId; title: string; fields: readonly
   { id: "pc", title: "PC tools", fields: ["fbus_tcp", "ir_tcp", "link_log"] },
 ];
 
-/** What *PC tools* is for, at its top: the programs it serves and what to do. */
-export const PC_TOOLS_NOTE =
-  "For PC programs that talk to a Nokia by its cable or infrared, such as Gammu or gnokii. Turn a link on, then point " +
-  "the program at its port.";
+/** What *PC tools* is for, at its top: the programs it serves and what to do, with `infrared` where the phone has it. */
+export const pcToolsNote = (infrared: boolean): string =>
+  `For PC programs that talk to a Nokia by its cable${infrared ? " or infrared" : ""}, such as Gammu or gnokii. Turn ` +
+  `${infrared ? "a link" : "the cable"} on, then point the program at its port.`;
 
 /** The options no section holds: the hardware revision, chosen above the form, and Send by, chosen in the install
  *  queue's head. */
@@ -63,10 +63,10 @@ export function sectionTitle(id: SectionId): string {
 
 /** What the words depend on beyond the options: where the internet goes (null: the host has none), whether the host has
  *  the relay and the phone Java apps to use it, whether the phone has push to talk, which of the cover's and the
- *  Pop-Port's lines it has, whether it has a camera (it does where none says otherwise), whether its battery can
- *  start at a given charge (likewise), whether its display is a monochrome glass, whether it has a buzzer,
- *  whether it has Bluetooth, the world settings its face lists, and whether it is the desktop app's window (where a
- *  phone that does not say keeps no captured sounds). */
+ *  Pop-Port's lines it has, whether it has a camera (it does where none says otherwise), infrared, and a battery that
+ *  can start at a given charge (likewise), whether its display is a monochrome glass, whether it has a buzzer, whether
+ *  it has Bluetooth, the world settings its face lists, and whether it is the desktop app's window (where a phone that
+ *  does not say keeps no captured sounds). */
 export interface SummaryHost {
   internet: "server" | "computer" | null;
   relay: boolean;
@@ -74,6 +74,7 @@ export interface SummaryHost {
   cover: boolean;
   popPort: boolean;
   camera?: boolean;
+  infrared?: boolean;
   batteryCharge?: boolean;
   glass: boolean;
   buzzer?: boolean;
@@ -93,6 +94,7 @@ function acting(o: PhoneOptions, host: SummaryHost): PhoneOptions {
   const viaHost = network && o.internet_host && host.internet !== null;
   const sounds = soundsOn(o, host.desktop === true);
   const camera = host.camera === false ? d : o;
+  const ir_tcp = host.infrared === false ? d.ir_tcp : o.ir_tcp;
   const battery = host.batteryCharge === false ? d : o;
   return {
     ...o,
@@ -111,7 +113,8 @@ function acting(o: PhoneOptions, host: SummaryHost): PhoneOptions {
     camera: camera.camera,
     camera_file: camera.camera === "file" ? camera.camera_file : d.camera_file,
     camera_access: camera.camera_access,
-    link_log: (o.fbus_tcp !== "" || o.ir_tcp !== "") && o.link_log,
+    ir_tcp,
+    link_log: (o.fbus_tcp !== "" || ir_tcp !== "") && o.link_log,
     cover: host.cover && o.cover,
     pop_port: host.popPort ? o.pop_port : d.pop_port,
     // a card kept removed only where there is a card

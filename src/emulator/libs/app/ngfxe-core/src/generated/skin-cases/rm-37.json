@@ -897,6 +897,7 @@
           "files": true,
           "folders": true,
           "html": true,
+          "infrared": true,
           "java": true,
           "lists": {"calendar":true,"calls":true,"contacts":true,"messages":true},
           "mail": "no",

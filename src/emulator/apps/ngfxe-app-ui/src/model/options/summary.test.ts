@@ -217,6 +217,17 @@ describe("the sections changed from a new phone's defaults", () => {
     expect([changed(o), changed(o, "lle", host)]).toEqual([["media", "network"], []]);
   });
 
+  it("say nothing of infrared on a phone with none, nor of traffic logged for it alone, and count them as no change", () => {
+    const host = { ...WEB, infrared: false };
+    const ir = opts({ ir_tcp: "127.0.0.1:4003", link_log: true });
+    expect(sectionSummary("pc", ir, "lle", WEB)).toBe("infrared on 127.0.0.1:4003 · traffic logged");
+    expect(sectionSummary("pc", ir, "lle", host)).toBe("None");
+    expect([changed(ir), changed(ir, "lle", host)]).toEqual([["pc"], []]);
+    const both = { ...ir, fbus_tcp: "127.0.0.1:4002" };
+    expect(sectionSummary("pc", both, "lle", host)).toBe("FBUS cable on 127.0.0.1:4002 · traffic logged");
+    expect(changed(both, "lle", host)).toEqual(["pc"]);
+  });
+
   it("say a battery that stays full is full, whatever charge is kept, and count it as no change", () => {
     const host = { ...WEB, batteryCharge: false };
     const o = opts({ battery: "cell", battery_percent: 35 });

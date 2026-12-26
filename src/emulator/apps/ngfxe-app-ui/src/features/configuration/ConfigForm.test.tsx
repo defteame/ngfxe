@@ -16,7 +16,7 @@ import { dspAllowed, dspOfferOf, runsFullyOf } from "../../model/library/models"
 import { notFullyWords } from "../../model/options/dsp";
 import { CONTENT, CONTENT_SAMPLE_ONLY } from "../../model/options/internet";
 import { defaultOptions } from "../../model/options/options";
-import { PC_TOOLS_NOTE } from "../../model/options/summary";
+import { pcToolsNote } from "../../model/options/summary";
 import { lookOf, lookValue } from "../../model/skin/looks";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import type { SoundTake } from "../../store/state";
@@ -138,8 +138,8 @@ describe("the configuration form", () => {
     const pc = doc.querySelector<HTMLElement>('[data-config-section="pc"]');
     if (pc === null) throw new Error("no PC tools");
     const note = pc.querySelector('[data-section-note="pc"]');
-    expect(note).toHaveTextContent(PC_TOOLS_NOTE);
-    expect(PC_TOOLS_NOTE).toBe(
+    expect(note).toHaveTextContent(pcToolsNote(true));
+    expect(pcToolsNote(true)).toBe(
       "For PC programs that talk to a Nokia by its cable or infrared, such as Gammu or gnokii. Turn a link on, then " +
         "point the program at its port.",
     );
@@ -634,27 +634,30 @@ describe("the configuration form", () => {
     expect(rows()).not.toContain("camera");
   });
 
-  it("has no infrared row on a running phone whose board has none, also on one still being brought up", async () => {
+  it("offers infrared only on a phone that has it, off as well as running, also on one still being brought up", async () => {
     const h = await runningStore("phone:extra-keys");
     const { phone: p, library } = h.store.getState();
     if (!p || !library) throw new Error("no phone");
     const early = FAMILIES[0]?.table.models[0]?.product;
     if (early === undefined) throw new Error("no model is being brought up");
-    const shown = (ir: "off" | "missing") => (
+    const without: Face = { ...p.face, abilities: { ...p.face.abilities, infrared: false } };
+    const shown = (mode: ConfigMode, face: Face | null) => (
       <TooltipProvider>
         <ConfigForm
-          mode="running"
-          value={defaultOptions()}
+          mode={mode}
+          // an infrared link chosen before its phone was known to have none: nothing of it is offered
+          value={{ ...defaultOptions(), ir_tcp: "127.0.0.1:4003" }}
           onChange={() => undefined}
           dsp="lle"
           onDsp={() => undefined}
-          face={p.face}
-          status={{ ...p.status, links: { ...p.status.links, ir: { ...p.status.links.ir, state: { is: ir } } } }}
+          face={face}
+          status={p.status}
           fixed={{ model: "Demo Phone (AB-12)", revision: "HWID 0100", firmware: "V 01.00" }}
         />
       </TooltipProvider>
     );
     const row = (id: string) => document.querySelector(`[data-config-row="${id}"]`);
+    const note = () => document.querySelector('[data-section-note="pc"]');
     for (const product of [null, early]) {
       if (product !== null) {
         const phones = library.phones.map((c) => (c.key === p.key ? { ...c, product } : c));
@@ -663,13 +666,25 @@ describe("the configuration form", () => {
         });
         expect(runningEarly(h.store.getState())).not.toBeNull();
       }
-      renderIn(h, shown("off"));
-      expect(row("ir_tcp")).not.toBeNull();
-      cleanup();
-      renderIn(h, shown("missing"));
-      expect(row("ir_tcp")).toBeNull();
-      expect(row("fbus_tcp")).not.toBeNull();
-      cleanup();
+      for (const mode of ["stopped", "running"] as const) {
+        // offered before the phone is known, too
+        for (const face of [p.face, null]) {
+          renderIn(h, shown(mode, face));
+          expect(row("ir_tcp")).not.toBeNull();
+          expect(note()).toHaveTextContent("by its cable or infrared, such as");
+          expect(screen.getByRole("checkbox", { name: "Log their traffic" })).toBeEnabled();
+          cleanup();
+        }
+        renderIn(h, shown(mode, without));
+        expect(row("ir_tcp")).toBeNull();
+        expect(row("fbus_tcp")).not.toBeNull();
+        expect(note()).toHaveTextContent(
+          "For PC programs that talk to a Nokia by its cable, such as Gammu or gnokii. Turn the cable on, then point " +
+            "the program at its port.",
+        );
+        expect(screen.getByRole("checkbox", { name: "Log their traffic" })).toBeDisabled();
+        cleanup();
+      }
     }
   });
 

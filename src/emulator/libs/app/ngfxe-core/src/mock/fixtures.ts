@@ -165,6 +165,7 @@ export const MOCK_FACE: Face = {
     content: true,
     folders: true,
     camera: true,
+    infrared: true,
     packet_data: true,
     battery_charge: true,
     mail: "no",

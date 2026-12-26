@@ -58,6 +58,7 @@ export function barFace(w = 128, h = 128, skins: Skin[] = [], names: string[] = 
       content: true,
       folders: true,
       camera: true,
+      infrared: true,
       packet_data: true,
       battery_charge: true,
       mail: "no",

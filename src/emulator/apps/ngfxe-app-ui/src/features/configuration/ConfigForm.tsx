@@ -101,7 +101,7 @@ import { SOUNDS_KEPT_CHOICES, soundsOn } from "../../model/options/soundsKept";
 import {
   changedSections,
   FAR_ENDS,
-  PC_TOOLS_NOTE,
+  pcToolsNote,
   sectionSummary,
   sectionTitle,
   withCard,
@@ -628,6 +628,7 @@ export function ConfigForm({
   // the rows only some phones have a use for: all of them before the phone is known
   const java = face?.abilities.java !== false;
   const camera = face?.abilities.camera !== false;
+  const infrared = face?.abilities.infrared !== false;
   const packetData = face?.abilities.packet_data !== false;
   const batteryCharge = face?.abilities.battery_charge !== false;
   // the PC tools' links: the desktop listens itself; a site that has none says why, and so does a browser that blocks
@@ -635,7 +636,7 @@ export function ConfigForm({
   const linksDirect = useApp((s) => hostCan(s, "tcp_links"));
   const linksNone = useApp((s) => s.info?.unavailable.find((u) => u.capability === "host_links")?.reason ?? null);
   const linksOff = linksNone ?? (linksDirect ? null : browserBlocks(navigator.vendor, window.location.protocol));
-  const links = o.fbus_tcp !== "" || o.ir_tcp !== "";
+  const links = o.fbus_tcp !== "" || (infrared && o.ir_tcp !== "");
   const now = running && status && face ? status : null;
 
   /** The plugs of the `kind` connectors: a check in their row before a start, a switch of their own while running
@@ -1802,7 +1803,7 @@ export function ConfigForm({
 
       {/* the cable and infrared a PC tool reaches on this computer's TCP ports: the desktop app listens itself, a page
           goes through `ngfxe bridge` (`./PcTools.tsx`). What the section is for at its top, then why there are none here */}
-      <Group id="pc" note={PC_TOOLS_NOTE}>
+      <Group id="pc" note={pcToolsNote(infrared)}>
         {linksOff === null ? null : (
           <p className="text-note text-pretty text-warning" data-links-off="">
             {linksOff}
@@ -1824,8 +1825,8 @@ export function ConfigForm({
             />
           )}
         </Row>
-        {/* a board without infrared has no row, whichever phone it is */}
-        {now?.links.ir.state.is === "missing" ? null : (
+        {/* a phone without infrared has no row, running or not */}
+        {infrared ? (
           <Row id="ir_tcp" label="Infrared (IrDA)" labelId={f("ir-l")} waiting={w("ir_tcp")}>
             {(row) => (
               <LinkControl
@@ -1842,7 +1843,7 @@ export function ConfigForm({
               />
             )}
           </Row>
-        )}
+        ) : null}
         <Row id="link_log" label="Traffic" labelId={f("log-l")} waiting={w("link_log")}>
           {(row) => (
             <CheckRow

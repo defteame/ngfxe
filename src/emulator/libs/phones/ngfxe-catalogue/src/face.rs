@@ -105,6 +105,8 @@ pub struct FaceAbilities {
     pub drives: bool,
     /// A camera is fitted.
     pub camera: bool,
+    /// An infrared transceiver is fitted.
+    pub infrared: bool,
     /// Packet data: its radio systems name GPRS ([`Product::radio`]; EGPRS counts, as the network serves it as GPRS).
     pub packet_data: bool,
     /// Its battery can start at a given charge and drain: its board names a pack, and the node that owns its power runs
@@ -133,6 +135,7 @@ fn abilities_of(caps: Union<'_>, product: Option<&Product>, board: &Board) -> Fa
         folders: product.is_none_or(Product::opens_folders),
         drives: product.is_some_and(Product::opens_drives),
         camera: crate::card::has_camera(board),
+        infrared: crate::card::has_infrared(board),
         packet_data: product.is_none_or(packet_data),
         battery_charge: crate::card::has_battery_charge(caps, board),
         mail: product.and_then(|p| p.abilities.mail.value()).unwrap_or_default(),

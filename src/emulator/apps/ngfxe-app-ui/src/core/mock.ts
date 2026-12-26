@@ -622,6 +622,7 @@ function face(
       content: true,
       folders: true,
       camera: true,
+      infrared: true,
       packet_data: true,
       battery_charge: true,
       mail: "sent",

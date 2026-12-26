@@ -361,6 +361,8 @@ pub struct FaceAbilities {
     pub drives: bool,
     /// It has a camera.
     pub camera: bool,
+    /// It has infrared (IrDA), which a computer's program may reach. One without has the cable alone.
+    pub infrared: bool,
     /// It has packet data, so it reaches the internet: its browser, its Java apps, its multimedia messages. One without
     /// has the operator's calls and texts alone, and the app offers no internet for it.
     pub packet_data: bool,
@@ -428,6 +430,7 @@ impl Default for FaceAbilities {
             folders: true,
             drives: false,
             camera: true,
+            infrared: true,
             packet_data: true,
             battery_charge: true,
             mail: FaceProgram::No,
