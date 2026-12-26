@@ -2,7 +2,7 @@
 // Status's camera and microphone, changed while the phone runs:
 // - Camera input, on a phone with a camera: this device's camera on demand, the test card, a picture file or none,
 //   applied at once
-//   (`camera_source`; none waits for a restart), with the core's small preview beside it (twice a second while shown);
+//   (`camera_source`; none waits for a restart), with the core's small preview under it (twice a second while shown);
 // - Microphone input: this device's microphone on demand, the test sound, a sound file or silence; this device's
 //   applies at once, the phone's own sound on restart; while the phone listens, the level it hears.
 //
@@ -125,7 +125,7 @@ function Preview() {
     const g = c.getContext("2d");
     g?.putImageData(new ImageData(previewPixels(preview), preview.width, preview.height), 0, 0);
   }, [preview]);
-  // in the row only once there is a picture: an empty box would push the choice aside
+  // in the row only once there is a picture: an empty box would push the words beside it aside
   return (
     <canvas
       ref={canvas}
@@ -262,30 +262,31 @@ export function MediaInputs({ phone }: { phone: PhoneSession }) {
     <div className="flex flex-col gap-4">
       {phone.face.abilities.camera ? (
         <Input id="camera-input" label="Camera input" kindOf="camera" waiting={pending.camera !== undefined}>
+          {/* the choice as wide as the row, its words whole; what the camera sees under it, with its words beside */}
+          <NativeSelect
+            name="camera-input"
+            aria-labelledby="camera-input-l"
+            width="full"
+            value={o.camera}
+            onChange={(e) => {
+              const v = e.target.value as typeof o.camera;
+              // a picture not yet picked: the picker first (its file then becomes the camera's, `imported`)
+              if (v === "file" && o.camera_file === "") act().pick("camera");
+              else act().changeRunning({ camera: v });
+            }}
+          >
+            {CAMERA_CHOICES.map((c) => (
+              <NativeSelectOption key={c.value} value={c.value}>
+                {c.words}
+              </NativeSelectOption>
+            ))}
+            {o.camera === "live" ? (
+              <NativeSelectOption value="live">Use {whose} camera, always</NativeSelectOption>
+            ) : null}
+          </NativeSelect>
           <div className="flex items-start gap-3">
             <Preview />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <NativeSelect
-                name="camera-input"
-                aria-labelledby="camera-input-l"
-                width="full"
-                value={o.camera}
-                onChange={(e) => {
-                  const v = e.target.value as typeof o.camera;
-                  // a picture not yet picked: the picker first (its file then becomes the camera's, `imported`)
-                  if (v === "file" && o.camera_file === "") act().pick("camera");
-                  else act().changeRunning({ camera: v });
-                }}
-              >
-                {CAMERA_CHOICES.map((c) => (
-                  <NativeSelectOption key={c.value} value={c.value}>
-                    {c.words}
-                  </NativeSelectOption>
-                ))}
-                {o.camera === "live" ? (
-                  <NativeSelectOption value="live">Use {whose} camera, always</NativeSelectOption>
-                ) : null}
-              </NativeSelect>
               {o.camera === "file" ? (
                 <FileLine
                   name={o.camera_file === "" ? "No picture" : baseName(o.camera_file)}
