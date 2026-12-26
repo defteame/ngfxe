@@ -24,7 +24,7 @@
 //!
 //! Not written: the USB device controller (D440 on chip select 3) and the amplifier, for which `Wd2Point` has no point
 //! yet. The RF die sits on the RF control bus, the current gauge on the CBUS beside the UEME, the Bluetooth chip on its
-//! pins and the camera module on the camera port; the node crate has a model of each but the Bluetooth chip. The node's links are the nets
+//! pins and the camera module on the camera port; the node crate has a model of each. The node's links are the nets
 //! the power-up loop tests close between the die and the UEME, and the UEME's setup gives the A/D inputs with nothing
 //! plugged in and with a charger or a headset, the backup cell's bits and the lights' outputs.
 //!
@@ -44,8 +44,8 @@ use ngfxe_desc::{
     Abilities, Attach, Band, BluetoothPart, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Clock,
     ClockGraph, ClockRole, ClockSource, CodeId, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, DspPlace,
     DspProgram, Endpoint, Ev, Fact, FilePin, FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView,
-    Link, LinkKind, MailboxLayout, NetProgram, NetRole, Node, PackageForm, PackageRule, Part, PartRef, ProcedureId,
-    Product, RadioSystem, SlotPath, SwVersion, Variant, VariantBy,
+    Link, LinkKind, MailboxLayout, ModelKey, NetProgram, NetRole, Node, PackageForm, PackageRule, Part, PartRef,
+    ProcedureId, Product, RadioSystem, SlotPath, SwVersion, Variant, VariantBy,
 };
 use ngfxe_parts::{camera, nor, panels, power, ram, rf, rx_tuning, uem, wd2, wireless};
 
@@ -195,19 +195,19 @@ static N130: Part = Part {
     )),
 };
 
-/// ST's TJA4 as the 7610 fits it: the part `ngfxe_parts::wireless::TJA4_4376355` names, whose model there is read from
-/// the 6230's firmware. How the 7610's own software drives it is not read, and its node has no Bluetooth model
-/// (known-limitations row `ngfxe-node-wd2::bluetooth`), so this board names none.
+/// ST's TJA4 as the 7610 fits it: the part `ngfxe_parts::wireless::TJA4_4376355` names, at the interface the 7610's own
+/// software drives.
 static TJA4_4376355: BluetoothPart = BluetoothPart {
-    model: Fact::Unknown(
-        "the 7610's software is not read at the chip's lines; its node has no Bluetooth model (the 6230's firmware \
-         drives the same part as its BC213143A model: survey:tiku-wd2)",
+    model: Fact::c(
+        ModelKey("bluecore2"),
+        "survey:wd2-7610: 7.0642.0's BC02.ldd, BC02_UART1.pdd and H4PlusHci.dll, whose link, start and vendor commands \
+         are CSR's BlueCore2's with Nokia's two packet types (ngfxe-part-wireless's bluecore2)", // not-a-model-name: the survey's id
     ),
     ..wireless::TJA4_4376355
 };
 
 /// D190, ST's TJA4 Bluetooth chip, labelled "BC02 ROM", on its pins: reset, UART, PCM and two wake lines on GenIO.
-/// The sheet gives the lines, not each one's place in the order `PinUse::Bluetooth` lists.
+/// Which PCM line is which is not read, so the list ends before them.
 static D190: Part = Part {
     refdes: Fact::c(
         "D190",
@@ -216,10 +216,20 @@ static D190: Part = Part {
     fit: Fitment::One(PartRef::Bluetooth(&TJA4_4376355)),
     attach: &[Attach::Wd2(Wd2Point::Pins {
         carries: PinUse::Bluetooth,
-        pins: Fact::Unknown(
-            "doc:rh51/Schematics 5.0 sheet A-6 puts the chip's lines on GenIO1 (reset), GenIO19 and 20 (UART TX and \
-             RX, by the chip's names), GenIO10 and 21 (RTS and CTS), GenIO11, 12, 14 and 15 (PCM) and GenIO22 and 25 \
-             (the wake lines); which wake line is the host's and which PCM line is which is not read",
+        pins: Fact::c(
+            &[
+                Wd2Pin::genio(22),
+                Wd2Pin::genio(25),
+                Wd2Pin::genio(1),
+                Wd2Pin::genio(10),
+                Wd2Pin::genio(20),
+                Wd2Pin::genio(19),
+                Wd2Pin::genio(21),
+            ],
+            "doc:rh51/Schematics 5.0 sheet A-6: GenIO1 (reset), GenIO19 and 20 (UART TX and RX, by the chip's names), \
+             GenIO10 and 21 (the chip's RTS and CTS), GenIO11, 12, 14 and 15 (PCM) and GenIO22 and 25 (the wake lines); \
+             7.0642.0's BC02_UART1.pdd sends with GenIO10 low, holds the chip off with GenIO21, raises GenIO25 before \
+             it sends and takes GenIO22's edges",
         ),
     })],
     ev: Ev::c(folder!(

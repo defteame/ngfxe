@@ -44,6 +44,7 @@ use ngfxe_emu_instruments::panic::GuestPeek;
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_subsys_lead3::instance::{DspIoSection, DspMemSection};
 
+use crate::bluetooth::AIR_WAITS;
 use crate::dsp::DspAgent;
 use crate::fabric::{Fab, TPS, ticks};
 
@@ -127,6 +128,8 @@ enum Sec {
     Zocus,
     ZocusPeriod,
     Bluetooth,
+    BluetoothUart,
+    LPort,
     Uif,
     Codec,
     Audio,
@@ -312,6 +315,15 @@ impl Wd2Node {
         // the Bluetooth module where the board has one on the CBUS (crate::bluetooth)
         if self.fab.d.bluetooth.is_some() {
             add(Sec::Bluetooth, Place::ONLY, &ngfxe_part_wireless::lrb5::SECTION);
+        }
+        // the Bluetooth chip and its port's rings where the board has one on the third port (crate::bluetooth::uart)
+        if self.fab.d.bluetooth_uart.is_some() {
+            add(
+                Sec::BluetoothUart,
+                Place::ONLY,
+                &ngfxe_part_wireless::bluecore2::SECTION,
+            );
+            add(Sec::LPort, Place::ONLY, &ngfxe_ip_upp::accif::lport::LPORT_SECTION);
         }
         add(Sec::Uif, Place::ONLY, &ngfxe_ip_upp::uif::SECTION);
         // the codec interface in LLE mode, where UIF's latches don't answer its registers (crate::codec)
@@ -830,6 +842,16 @@ impl Node for Wd2Node {
             Sec::Bluetooth => {
                 if let Some(b) = f.d.bluetooth.as_deref_mut() {
                     b.chip.visit(v);
+                }
+            }
+            Sec::BluetoothUart => {
+                if let Some(b) = f.d.bluetooth_uart.as_deref_mut() {
+                    b.chip.visit(v);
+                }
+            }
+            Sec::LPort => {
+                if let Some(b) = f.d.bluetooth_uart.as_deref_mut() {
+                    b.port.visit(v);
                 }
             }
             Sec::Uif => f.d.uif.visit(v),
@@ -1415,41 +1437,45 @@ impl PhoneIo for Wd2Node {
     }
 
     /// The FBUS cable's UART (ACCIF's F-UART, port 0), as the UPP and TIKU nodes declare it: the factory's steps and a
-    /// PC's tools talk to the cellular software through it. Port 1 is the infrared's, on a board with a transceiver.
+    /// PC's tools talk to the cellular software through it. Then the infrared's, on a board with a transceiver
+    /// ([`crate::IR_PORT`]), and the air of the Bluetooth module where the board fits one ([`crate::BT_PORT`]): the
+    /// frames of `ngfxe_bluetooth::air`.
     fn host_ports(&self, out: &mut Vec<HostPort>) {
-        out.push(HostPort {
-            name: crate::FBUS_PORT,
+        out.extend((0..).map_while(|k| self.port_name(k)).map(|name| HostPort {
+            name,
             kind: PortKind::Uart,
-        });
-        if self.fab.d.ir.is_some() {
-            out.push(HostPort {
-                name: crate::IR_PORT,
-                kind: PortKind::Uart,
-            });
-        }
+        }));
     }
 
     fn port_send(&mut self, port: usize, bytes: &[u8]) -> usize {
+        let name = self.port_name(port);
         let f = &mut self.fab;
-        match port {
-            0 => f.d.accif.host_send(bytes),
-            1 if f.d.ir.is_some() => f.d.accif.ir_host_send(f.cx.now, bytes),
-            _ => 0,
+        match name {
+            Some(crate::FBUS_PORT) => f.d.accif.host_send(bytes),
+            Some(crate::IR_PORT) => f.d.accif.ir_host_send(f.cx.now, bytes),
+            Some(_) => f.d.controller_mut().map_or(0, |c| c.air_in(bytes)),
+            None => 0,
         }
     }
 
     fn port_recv(&mut self, port: usize, out: &mut [u8]) -> usize {
-        match port {
-            0 => self.fab.d.accif.host_recv(out),
-            1 if self.fab.d.ir.is_some() => self.fab.d.accif.ir_host_recv(out),
-            _ => 0,
+        let name = self.port_name(port);
+        let d = &mut self.fab.d;
+        match name {
+            Some(crate::FBUS_PORT) => d.accif.host_recv(out),
+            Some(crate::IR_PORT) => d.accif.ir_host_recv(out),
+            Some(_) => d.controller_mut().map_or(0, |c| c.air_out(out)),
+            None => 0,
         }
     }
 
+    /// The air's: `AIR_WAITS` while a frame waits for the module's time, before which it takes no other.
     fn port_pending(&self, port: usize) -> u32 {
-        match port {
-            0 => self.fab.d.accif.host_pending(),
-            1 if self.fab.d.ir.is_some() => self.fab.d.accif.ir_host_pending(),
+        let d = &self.fab.d;
+        match self.port_name(port) {
+            Some(crate::FBUS_PORT) => d.accif.host_pending(),
+            Some(crate::IR_PORT) => d.accif.ir_host_pending(),
+            Some(_) if d.controller().is_some_and(ngfxe_part_wireless::Controller::air_waits) => AIR_WAITS,
             _ => 0,
         }
     }
@@ -1554,6 +1580,18 @@ impl GuestPeek for CorePeek<'_> {
 }
 
 impl Wd2Node {
+    /// The name of the host port `port`: the FBUS cable's, then the infrared's and the Bluetooth module's air, each where
+    /// the board fits it.
+    fn port_name(&self, port: usize) -> Option<&'static str> {
+        let d = &self.fab.d;
+        let fitted = [
+            Some(crate::FBUS_PORT),
+            d.ir.is_some().then_some(crate::IR_PORT),
+            d.controller().is_some().then_some(crate::BT_PORT),
+        ];
+        fitted.into_iter().flatten().nth(port)
+    }
+
     /// `dsp`: the DSP's lines where it runs its own code: its agent's (gate, pc, counts, release), its views', the MDI
     /// tap's counts, the interrupt logic's, its DMA's and the radio's (`crate::radio`).
     #[must_use]

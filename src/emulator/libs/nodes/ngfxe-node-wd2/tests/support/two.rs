@@ -524,7 +524,7 @@ pub(crate) fn build_on(
     o: &Wd2Options,
     core: Option<Spawner>,
 ) -> Wd2Node {
-    let r = super::board::node(None, false);
+    let r = super::board::node(None, false, &[]);
     let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes()];
     for (k, w) in code.iter().enumerate() {
         die[ENTRY as usize + 4 * k..][..4].copy_from_slice(&w.to_le_bytes());
@@ -710,7 +710,7 @@ fn line() -> Lines {
         Some(pipe::line(&core(), 64, |l| {
             let mut order = Vec::new();
             l.order(&mut order);
-            let r = super::board::node(None, false);
+            let r = super::board::node(None, false, &[]);
             serve(
                 l,
                 &order,

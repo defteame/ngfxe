@@ -46,6 +46,7 @@ use ngfxe_part_power::Zocus;
 use ngfxe_part_rf::RfDie;
 use ngfxe_part_trace::Osmo;
 use ngfxe_part_trace::osmo::CMD_PORT;
+use ngfxe_part_wireless::controller::Controller;
 use ngfxe_pmic_uem::Transfer;
 use ngfxe_pmic_uem::Uem;
 use ngfxe_pmic_uem::dbus::Dbus;
@@ -109,11 +110,11 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
-    // the Bluetooth chip has no model: the accessory interface's third port has nothing on it, nothing waits to be
-    // sent there and nothing answers
+    // the accessory interface's third port, the Bluetooth chip's (crate::bluetooth::uart): a byte-time a byte, its
+    // transmit interrupt as the ring runs empty
     Fidelity {
-        device: "bluetooth",
-        rung: Rung::L0,
+        device: "lport",
+        rung: Rung::L1,
         target: Rung::L2,
     },
 ];
@@ -194,6 +195,9 @@ pub struct Devs {
     pub(crate) gauge_irq: Option<crate::gauge::GaugeIrq>,
     /// The Bluetooth module on the same lines, where the board fits one there ([`crate::bluetooth`]).
     pub(crate) bluetooth: Option<Box<crate::bluetooth::Bluetooth>>,
+    /// The Bluetooth chip on the accessory interface's third port, where the board fits one there
+    /// ([`crate::bluetooth::uart`]).
+    pub(crate) bluetooth_uart: Option<Box<crate::bluetooth::uart::UartBluetooth>>,
     /// The board's lights on the power chip's outputs (`crate::outputs`): wiring, not state.
     pub(crate) lights: Lights,
     /// The DMA: its eight channels' registers; a channel the request select routes to the display port moves at once
@@ -493,6 +497,16 @@ impl Devs {
         cascade(&self.ctsi, &mut self.icv, &mut self.ficv);
     }
 
+    /// The Bluetooth controller of the board's module, where it fits one.
+    pub(crate) fn controller(&self) -> Option<&Controller> {
+        self.bluetooth_uart.as_deref().map(|b| &b.chip.controller)
+    }
+
+    /// [`Devs::controller`], to hand it what the air brings.
+    pub(crate) fn controller_mut(&mut self) -> Option<&mut Controller> {
+        self.bluetooth_uart.as_deref_mut().map(|b| &mut b.chip.controller)
+    }
+
     /// The camera port's line as it stands ([`wiring::CCP_STATUS`]): after every access to the port and every picture's
     /// start and end.
     pub(crate) fn camera_line(&mut self, fx: &mut Effects) {
@@ -558,7 +572,13 @@ impl Devs {
                 self.cascade();
                 v
             }
-            Some(Answer::Accif) => Device::read(&mut *self.accif, a, fx),
+            Some(Answer::Accif) => {
+                let v = Device::read(&mut *self.accif, a, fx);
+                match self.bluetooth_uart.as_deref_mut() {
+                    Some(b) => b.read(a.off, v, &self.accif),
+                    None => v,
+                }
+            }
             Some(Answer::Simif) => Device::read(&mut self.simif, a, fx),
             Some(Answer::Pup) => self.pup_io(a, None, fx),
             Some(Answer::TestIf) => Device::read(&mut self.testif, a, fx),
@@ -635,7 +655,12 @@ impl Devs {
                 }
                 self.cascade();
             }
-            Some(Answer::Accif) => Device::write(&mut *self.accif, a, value, fx),
+            Some(Answer::Accif) => {
+                Device::write(&mut *self.accif, a, value, fx);
+                if let Some(b) = self.bluetooth_uart.as_deref_mut() {
+                    b.port.write(a.off, value as u16, self.accif.lssr());
+                }
+            }
             Some(Answer::Simif) => Device::write(&mut self.simif, a, value, fx),
             Some(Answer::Pup) => {
                 let _ = self.pup_io(a, Some(value), fx);
@@ -723,7 +748,13 @@ impl Devs {
     fn peek_row(&self, row: usize, off: u32, w: Width) -> Option<u32> {
         match of_row(row)? {
             Answer::Ctsi => Device::peek(&*self.ctsi, off, w),
-            Answer::Accif => Device::peek(&*self.accif, off, w),
+            Answer::Accif => {
+                let v = Device::peek(&*self.accif, off, w);
+                match self.bluetooth_uart.as_deref() {
+                    Some(b) => v.map(|v| b.peek(off, v, &self.accif)),
+                    None => v,
+                }
+            }
             Answer::Simif => Device::peek(&self.simif, off, w),
             Answer::Pup => Device::peek(&*self.pup, off, w),
             Answer::TestIf => Device::peek(&self.testif, off, w),

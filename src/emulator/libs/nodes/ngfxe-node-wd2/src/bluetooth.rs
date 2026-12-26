@@ -7,6 +7,14 @@
 //! 4 there and leaves the line's mode 0 \[C:run: `PUPGENIOPISR2` and `PUPGENIOESR` as 5.53.0 leaves them\]; mode 0 as
 //! the rise is read from the driver, which looks for the pin's low after it has served the module (`0x503E2F80`)
 //! \[D\].
+//!
+//! A chip behind a UART is [`uart`]'s.
+
+pub(crate) mod uart;
+
+/// What the air's port says waits while a frame does: as many bytes as a host link keeps ahead in a UART
+/// (`ngfxe-emu-session`'s lead), so that it sends no more.
+pub(crate) const AIR_WAITS: u32 = 64;
 
 use ngfxe_part_wireless::Lrb5;
 

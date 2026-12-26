@@ -3853,6 +3853,7 @@ dependencies = [
 name = "ngfxe-node-wd2"
 version = "0.4.6"
 dependencies = [
+ "ngfxe-bluetooth",
  "ngfxe-bts",
  "ngfxe-card",
  "ngfxe-cpu-arm",

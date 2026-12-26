@@ -230,6 +230,13 @@ pub const IR_SERVED: IrServed = IrServed {
     heard: NetId(0x12),
 };
 
+/// The accessory block's third port's transmit interrupt, the Bluetooth chip's: CTSI source `0x0D` (group 1 bit 10), as
+/// on TIKU \[C:fw: 7.0642.0's `BC02_UART1.pdd` acknowledges `0x400` in the group's pending register before it writes the
+/// next bytes (`0x503EBF64`)\].
+pub const LPORT_TX: NetId = NetId(0x0D);
+/// Its receive interrupt: source `0x0E` (group 1 bit 9) \[C:fw: the same driver, `0x200` (`0x503EBD04`)\].
+pub const LPORT_RX: NetId = NetId(0x0E);
+
 /// ACCIF on a board at `machine_hz`: its UART clocked by the machine clock, as on the UPP \[S\].
 #[must_use]
 pub const fn accif(machine_hz: u64) -> AccifConfig {

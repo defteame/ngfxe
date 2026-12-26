@@ -135,6 +135,8 @@ pub const MMC_SLOT: &str = ngfxe_desc::media::slot::MMC;
 /// as its FBUS port (its driver's FIQs before the kernel's first switch, `tests/tests/wd2_boot.rs`) \[C:run\], on the
 /// board's test pads, where Phoenix flashes the phone (the product catalog's connector fact) \[C:fw\].
 pub const FBUS_PORT: &str = "fbus";
+/// The Bluetooth module's air, port 1 where the board fits a module: the frames of the devices around the phone.
+pub const BT_PORT: &str = "bt";
 
 /// The infrared's host port, port 1, on a board with a transceiver (`infrared`): what stands in front of the phone's
 /// window.

@@ -16,7 +16,7 @@ use ngfxe_parts::{nor, panels, ram, uem, wd2};
 /// What the board leaves unread.
 const UNREAD: &str = "a test's board";
 /// Where its facts come from.
-const HERE: &str = "ngfxe:a test's board";
+pub(crate) const HERE: &str = "ngfxe:a test's board";
 
 /// Four dies of 8 MiB, one on each chip select: the second WD2 board's fitting, the last where the first board has its
 /// USB controller.
@@ -37,7 +37,7 @@ const fn bank(base: u32) -> Attach {
     })
 }
 
-const fn part(refdes: &'static str, fit: PartRef, attach: &'static [Attach]) -> Part {
+pub(crate) const fn part(refdes: &'static str, fit: PartRef, attach: &'static [Attach]) -> Part {
     Part {
         refdes: Fact::c(refdes, HERE),
         fit: Fitment::One(fit),
@@ -184,8 +184,26 @@ fn clocked(board: &'static Board, hz: u64) -> &'static Board {
     Box::leak(Box::new(Board { clocks, ..*board }))
 }
 
-/// The board's node, with its MCU's clock where one is named, and with four dies of 8 MiB where `four`.
-pub(crate) fn node(mcu_hz: Option<u64>, four: bool) -> ResolvedNode {
-    let board = if four { four_dies(&BOARD) } else { &BOARD };
+/// `board` with `more` beside its parts.
+fn fitted(board: &'static Board, more: &[&'static Part]) -> &'static Board {
+    let node: &'static Node = Box::leak(Box::new(Node {
+        parts: Box::leak([board.step_node.parts, more].concat().into_boxed_slice()),
+        ..*board.step_node
+    }));
+    Box::leak(Box::new(Board {
+        nodes: Box::leak(Box::new([node])),
+        step_node: node,
+        ui_node: node,
+        ..*board
+    }))
+}
+
+/// The board's node, with its MCU's clock where one is named, with four dies of 8 MiB where `four`, and with `more`
+/// parts.
+pub(crate) fn node(mcu_hz: Option<u64>, four: bool, more: &[&'static Part]) -> ResolvedNode {
+    let mut board = if four { four_dies(&BOARD) } else { &BOARD };
+    if !more.is_empty() {
+        board = fitted(board, more);
+    }
     ResolvedNode::of(mcu_hz.map_or(board, |hz| clocked(board, hz)), NODE).expect("its node")
 }

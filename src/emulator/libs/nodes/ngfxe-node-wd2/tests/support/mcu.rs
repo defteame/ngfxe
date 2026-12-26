@@ -54,6 +54,8 @@ pub(crate) struct Program {
     pub(crate) mcu_hz: Option<u64>,
     /// The host's threads, for a translator that makes its blocks away; none: made on the node's.
     pub(crate) accel: Accel,
+    /// Parts the board fits beside its own.
+    pub(crate) more: Vec<&'static ngfxe_desc::Part>,
     four: bool,
     coarse: u32,
 }
@@ -112,7 +114,7 @@ impl Program {
     }
     /// The node with this program.
     pub(crate) fn build(&self) -> Wd2Node {
-        let r = super::board::node(self.mcu_hz, self.four);
+        let r = super::board::node(self.mcu_hz, self.four, &self.more);
         let facts = board_facts(&r).unwrap();
         let mut slot = vec![0xFF; facts.nor_bytes()];
         let code = self.code.iter().enumerate().map(|(k, w)| (4 * k as u32, *w));

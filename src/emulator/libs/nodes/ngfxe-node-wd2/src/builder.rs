@@ -60,6 +60,7 @@ use ngfxe_pmic_uem::{BoardLevels, Uem};
 use ngfxe_subsys_radio::RxDelay;
 
 use crate::answer::{Answer, answer};
+use crate::bluetooth::uart::{Pins, UartBluetooth};
 use crate::board::{BoardFacts, RamWindow, board_facts, package};
 use crate::camera::Sensor;
 use crate::catchall::CatchAll;
@@ -551,6 +552,56 @@ pub(crate) fn bluetooth(
     Ok(found)
 }
 
+/// The pins of the Bluetooth chip on GenIO with its UART on the accessory interface's third port, where the board fits one of
+/// that model ([`crate::bluetooth::uart`]). The pins' order is [`PinUse::Bluetooth`]'s: the chip's host wake-up line,
+/// the host's to it, the reset, the chip's CTS, then the UART's own and the host's RTS.
+fn bluetooth_pins(n: &ResolvedNode) -> Result<Option<Pins>, NodeRefusal> {
+    let mut found = None;
+    for part in n.node.parts.iter().copied() {
+        for a in part.attach {
+            let Attach::Wd2(Wd2Point::Pins {
+                carries: PinUse::Bluetooth,
+                pins,
+            }) = a
+            else {
+                continue;
+            };
+            if matches!(part.fit, Fitment::NotFitted) {
+                continue;
+            }
+            let Some(PartRef::Bluetooth(chip)) = part.fit.default_part() else {
+                return Err(err("the Bluetooth pins need a fitted Bluetooth chip"));
+            };
+            if need(&chip.model, "the Bluetooth chip's model")?.0 != crate::capabilities::BLUETOOTH_UART_MODEL {
+                continue;
+            }
+            let pins = need(pins, "the Bluetooth chip's pins")?;
+            let at = |k: usize| match pins.get(k) {
+                Some(p) if p.bank == Wd2Bank::Genio && u32::from(p.line) < ngfxe_ip_upp::pup::LINE_PINS => {
+                    Ok(u32::from(p.line))
+                }
+                _ => Err(err("a line of the Bluetooth chip's is on no GenIO pin")),
+            };
+            let pins = Pins {
+                host_wake: at(0)?,
+                wake: at(1)?,
+                reset: at(2)?,
+                cts: at(3)?,
+            };
+            if found.replace(pins).is_some() {
+                return Err(err("two Bluetooth chips attach to the third port"));
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// The chip on `pins` (in a frame of its own: the model is large).
+#[inline(never)]
+fn bluetooth_uart(pins: Pins) -> Box<UartBluetooth> {
+    Box::new(UartBluetooth::new(pins, ngfxe_part_wireless::bluecore2::VERSION_TJA4))
+}
+
 /// An LP3928 with separate GenIO enables where the board fits one. Otherwise the socket's supply stays on GPIO 1.
 pub(crate) fn card_interface(n: &ResolvedNode) -> Result<Option<crate::card::Lp3928>, NodeRefusal> {
     let mut found = None;
@@ -702,13 +753,12 @@ fn uif(cx: &mut Ctx) -> Result<Box<Uif>, NodeRefusal> {
 }
 
 /// The accessory interface (in a frame of its own: the model is large), its infrared ring served from interrupts on a
-/// board with a transceiver ([`crate::infrared`]), its third port empty: the board's Bluetooth
-/// chip has no model, so nothing waits to be sent on the port (`Accif::set_lport_idle`; row
-/// `ngfxe-node-wd2::bluetooth`).
+/// board with a transceiver ([`crate::infrared`]). `empty`: no chip is on its third port, so nothing waits to be sent
+/// there (`Accif::set_lport_idle`).
 #[inline(never)]
-fn accif(infrared: bool) -> Box<Accif> {
+fn accif(infrared: bool, empty: bool) -> Box<Accif> {
     let mut a = Box::new(Accif::new(&wiring::accif(TIME_BASE.step_hz())));
-    a.set_lport_idle(true);
+    a.set_lport_idle(empty);
     if infrared {
         a.serve_ir(wiring::IR_SERVED);
     }
@@ -874,6 +924,12 @@ fn devs(
         pup.wire_rise();
     }
     let ir = crate::infrared::fitted(n)?.map(|(_, pins)| pins);
+    let mut bluetooth_uart = bluetooth_pins(n)?.map(bluetooth_uart);
+    if let Some(b) = bluetooth_uart.as_deref_mut() {
+        pup.wire_lines(wiring::GENIO_LINES);
+        pup.wire_low_edges();
+        b.power_on(&mut pup);
+    }
     let mut d = Box::new(Devs {
         nor,
         tc: Tc::new(),
@@ -883,7 +939,7 @@ fn devs(
         timers: SysTimers::new(&timers),
         ctsi,
         chip_reset: ChipReset::default(),
-        accif: accif(ir.is_some()),
+        accif: accif(ir.is_some(), bluetooth_uart.is_none()),
         simif,
         card: o.sim.card().map_err(err)?,
         pup,
@@ -907,6 +963,7 @@ fn devs(
         zocus,
         gauge_irq,
         bluetooth,
+        bluetooth_uart,
         lights: Lights::of(n)?,
         sdma: Box::default(),
         dif: Dif::new(),

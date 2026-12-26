@@ -611,6 +611,10 @@ impl Fab {
         if self.d.bluetooth.is_some() {
             self.bluetooth_tick(now);
         }
+        // the Bluetooth chip, where the board has one on the accessory interface's third port (crate::bluetooth::uart)
+        if self.d.bluetooth_uart.is_some() {
+            self.bluetooth_uart_tick(now);
+        }
         self.d
             .uif
             .tick(&mut self.cx.fx, now, None::<&mut ngfxe_ip_upp::uif::NoCamera>);
@@ -708,6 +712,9 @@ impl Fab {
         }
         if let Some(b) = d.bluetooth.as_deref() {
             due = due.min(b.chip.due());
+        }
+        if let Some(b) = d.bluetooth_uart.as_deref() {
+            due = due.min(b.due());
         }
         due.min(self.cx.sched.next())
     }

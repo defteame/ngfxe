@@ -75,7 +75,7 @@ pub static FAMILY: Family = Family {
 /// What the `wd2` family's crates model. The assembly's feature `wd2` bundles `ngfxe-node-wd2` (the assembly's
 /// `node-wd2`), which composes the UPP_WD2 v3.2E die around `ngfxe-cpu-arm`'s TI915T and one Lead3 megacell. The DSP
 /// core runs its own code in an LLE build; the row lists no DSP core and no stand-in. Its models are those its boards
-/// name: the power chip's, the current gauge's, the RF die's and the display's.
+/// name: the power chip's, the current gauge's, the Bluetooth modules', the RF die's and the display's.
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Wd2],
     silicon: &["upp-wd2-v3.2e"],
@@ -87,6 +87,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("uemk-edge"),
         ModelKey("zocus"),
         ModelKey("lrb5"),
+        ModelKey("bluecore2"),
         ModelKey("amplifier"),
         ModelKey("helgo"),
         ModelKey("mjoelner"),
@@ -517,7 +518,7 @@ mod tests {
     /// The board the launch build shipped on: one node, two agents (the core and the DSP); D460's two dies on chip
     /// selects 0 and 1, D462 on chip select 2, 40 MiB in all; the SDRAM at `0x0A000000`; the RF die on the RF control
     /// bus (reset GenIO6, TXP GenIO5), its version the 4 a unit holds; the current gauge at CBUS device 4 with an
-    /// identity whose high byte is 4; the Bluetooth chip on its pins, whose order is not read; and the display module
+    /// identity whose high byte is 4; the Bluetooth chip on its pins, up to the PCM link's; and the display module
     /// on the display port, its 176 x 208 cells shown whole, its reset on GenIO4. The display is lit by DLIGHT's low
     /// side, the keypad by CALLED1. Its media are the NOR alone, found by its parts' roles, and the card slot
     /// [`rh51::MMC`].
@@ -556,7 +557,8 @@ mod tests {
         let Some(Attach::Wd2(Wd2Point::Pins { carries, pins })) = at("D190") else {
             panic!("the Bluetooth chip on its pins")
         };
-        assert_eq!((*carries, pins.is_known()), (PinUse::Bluetooth, false));
+        assert_eq!(*carries, PinUse::Bluetooth);
+        assert_eq!(pins.value().unwrap(), [22, 25, 1, 10, 20, 19, 21].map(Wd2Pin::genio));
         let Some(Attach::Wd2(Wd2Point::Cbus { device, id, interrupt })) = at("N130") else {
             panic!("the current gauge on the CBUS")
         };

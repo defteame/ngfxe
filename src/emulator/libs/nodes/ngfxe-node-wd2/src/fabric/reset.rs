@@ -106,6 +106,9 @@ impl Fab {
             Device::reset(&mut *d.pup, kind, cx);
             Device::reset(&mut d.simif, kind, cx);
             Device::reset(&mut *d.accif, kind, cx);
+            if let Some(b) = d.bluetooth_uart.as_deref_mut() {
+                b.port.reset_state();
+            }
             d.sti.reset_state();
             Device::reset(&mut d.testif, kind, cx);
             if let Some(w) = d.stwire.as_deref_mut() {
@@ -256,6 +259,9 @@ impl Fab {
             if let Some(b) = d.bluetooth.as_deref_mut() {
                 b.chip = Lrb5::new(crate::TIME_BASE.step_hz());
                 d.pup.set_input(b.pin, true, false);
+            }
+            if let Some(b) = d.bluetooth_uart.as_deref_mut() {
+                b.power_on(&mut d.pup);
             }
         }
         self.chip_reset(0);
