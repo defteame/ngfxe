@@ -31,6 +31,8 @@ use ngfxe_emu_state::Visit;
 
 use crate::dspsio::{DRR, DXR, DspSio, SPC};
 
+/// The port's first DSP port \[C:fw\].
+pub const PORT: u32 = 0x3800;
 /// The frames, and so the samples each way, a second \[D\].
 pub const RATE_HZ: u32 = 8_000;
 /// `DSPSIOSPC` bit 0: the port stopped \[D\].

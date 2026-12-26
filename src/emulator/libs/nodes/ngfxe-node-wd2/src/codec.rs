@@ -66,10 +66,12 @@ pub struct Sound {
     pub codec: UifCodec,
     /// The mixer (boxed: no build frame holds it by value).
     pub mixer: Box<Audio>,
-    /// The interface's source in the mixer, its only one (wiring).
+    /// The interface's source in the mixer (wiring).
     source: SourceId,
     /// How loud each way out plays (wiring).
     volume: Volume,
+    /// A Bluetooth headset's, the DSP's serial port's words (`crate::voice`; wiring).
+    headset: SourceId,
 }
 
 /// Whether the codec interface answers UIF's register at `off`: its five, in LLE mode. Without it no DSP serves the
@@ -89,6 +91,7 @@ impl Sound {
     pub(crate) fn new(machine_hz: u64, volume: Volume) -> Result<Sound, ResultCode> {
         let mut mixer = Box::new(Audio::new(u32::try_from(machine_hz).unwrap_or(0))?);
         let source = mixer.source("codec").ok_or(ResultCode::ErrNomem)?;
+        let headset = mixer.source("headset").ok_or(ResultCode::ErrNomem)?;
         let mut codec = UifCodec::new(machine_hz);
         codec.enabled = true;
         Ok(Sound {
@@ -96,6 +99,7 @@ impl Sound {
             mixer,
             source,
             volume,
+            headset,
         })
     }
 
@@ -134,6 +138,12 @@ impl Sound {
         }
         self.codec
             .set_paths(now, control & CODEC_ON != 0, control & MIC_ON != 0);
+    }
+
+    /// A Bluetooth headset's words `clip`, the last of them at node tick `at`.
+    pub(crate) fn headset(&mut self, at: u64, clip: &[i16]) {
+        // a full queue refuses and counts the clip
+        let _ = self.mixer.pcm(self.headset, at, ngfxe_ip_lead3::pcm::RATE_HZ, clip);
     }
 
     /// The running frame's end, in node ticks; never while the interface is stopped.

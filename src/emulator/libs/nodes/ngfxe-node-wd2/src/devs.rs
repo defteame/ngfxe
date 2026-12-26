@@ -13,6 +13,7 @@ use ngfxe_emu_core::visit::visit_fact;
 use ngfxe_emu_core::{Access, AccessCtx, BusChange, Ctx, EffectSink, Effects, NetId, StoreId, TraceRec, Width};
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_lead3::dma::{Dma, LocalMap};
+use ngfxe_ip_lead3::pcm::PcmPort;
 use ngfxe_ip_lead3::rhea::Rhea;
 use ngfxe_ip_tiku::tc::Tc;
 use ngfxe_ip_upp::accif::Accif;
@@ -264,7 +265,8 @@ pub struct Devs {
 ///   `0x01B941`\];
 /// - the megacell's DMA (`ngfxe-ip-lead3`'s at the UPP's ports), its words moved by the node (`crate::dma`) \[C:run:
 ///   with a catch-all there no transfer ends, so the DSP never idles again once it has started one: 4.0421.4 as the
-///   phone first sends or receives packet data\].
+///   phone first sends or receives packet data\];
+/// - the megacell's serial port (`ngfxe-ip-lead3`'s with its frames), a Bluetooth headset's voice (`crate::voice`).
 #[derive(Clone)]
 pub struct DspSide {
     /// MFI.
@@ -287,6 +289,8 @@ pub struct DspSide {
     pub rhea: Rhea,
     /// The DSP's own DMA (`crate::dma`).
     pub dma: Dma,
+    /// The DSP's own serial port (`crate::voice`).
+    pub pcm: PcmPort,
     /// The MDI's interrupt logic: the MCU's `0x405` and `0x406` from the DSP's cursors ([`crate::mdi`]).
     pub irq: MdiIrq,
     /// The MDI's state machines, in LLE mode: the DSP's m2d source from the MCU's posts ([`crate::mdi::sm`]).
@@ -332,6 +336,7 @@ impl DspSide {
             rx_delay: rf.rx_delay.map(|ticks| Box::new(RxDelay::new(ticks))),
             rhea: Rhea::new(crate::masters::DSP),
             dma: Dma::with_map(crate::masters::DSP, crate::fabric::TPS, map),
+            pcm: PcmPort::new(crate::masters::DSP, crate::TIME_BASE.step_hz(), crate::fabric::TPS),
             irq: crate::mdi::irq(layout),
             sm,
             layout,
@@ -626,6 +631,10 @@ impl Devs {
                 Some(l) => Device::read(&mut l.dma, a, fx),
                 None => self.catch.access(row, a, 0, fx),
             },
+            Some(Answer::DspSio) => match self.lle.as_deref_mut() {
+                Some(l) => Device::read(&mut l.pcm, a, fx),
+                None => self.catch.access(row, a, 0, fx),
+            },
             Some(Answer::Coder) => match self.lle.as_deref_mut() {
                 Some(l) => Device::read(&mut l.coder, a, fx),
                 None => self.catch.access(row, a, 0, fx),
@@ -734,6 +743,12 @@ impl Devs {
                     let _ = self.catch.access(row, a, value, fx);
                 }
             },
+            Some(Answer::DspSio) => match self.lle.as_deref_mut() {
+                Some(l) => Device::write(&mut l.pcm, a, value, fx),
+                None => {
+                    let _ = self.catch.access(row, a, value, fx);
+                }
+            },
             Some(Answer::Trace) => match self.osmo.as_mut() {
                 Some(o) => trace_write(o, a, value, fx),
                 None => {
@@ -783,6 +798,7 @@ impl Devs {
             Answer::Scu => self.lle.as_deref().and_then(|l| Device::peek(&l.scu, off, w)),
             Answer::Rhea => self.lle.as_deref().and_then(|l| Device::peek(&l.rhea, off, w)),
             Answer::DspDma => self.lle.as_deref().and_then(|l| Device::peek(&l.dma, off, w)),
+            Answer::DspSio => self.lle.as_deref().and_then(|l| Device::peek(&l.pcm, off, w)),
             Answer::Coder => self.lle.as_deref().and_then(|l| Device::peek(&l.coder, off, w)),
             // the API RAM's bytes are the store's, which a peek of a memory reads
             _ => None,

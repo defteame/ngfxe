@@ -190,6 +190,13 @@ const DSP_PORTS: Ev = Ev::d(census!(
     "[C:fw negative], and whether the MCU's bus shows the private pages at all is not read"
 ));
 
+/// The evidence of the megacell's serial port: the ports the DSP's own program reaches, by the RHEA bus's rule.
+const SIO_PORTS: Ev = Ev::d(census!(
+    "(the DSP program's vector 4 handler and its start and stop of a call's other sound path: ports 0x3800 to 0x3802, ",
+    "used as the received word, the word to send and the control) [C:fw]; port p at 0x0C140000 + 2p, the die's RHEA ",
+    "rule, and the block TIKU's DSPSIO by its three registers' order [D]; no MCU code reaches it [C:fw negative]"
+));
+
 /// The evidence of a block the census places by the registers code reaches, its extent the UPP8M's for the same block.
 const UPP_EXTENT: Ev = Ev::d(census!(
     "(its registers by code, each with its width, unit and sites, at the UPP8M's offsets 0x06140000 higher) ",
@@ -548,7 +555,20 @@ pub const BLOCKS: &[Block] = &[
          reaches it",
         DSP_PORTS,
     ),
-    gap("DSPDMA..DSPPLL", 0x0C14_30A0, 0x0C14_8000),
+    gap("DSPDMA..DSPSIO", 0x0C14_30A0, 0x0C14_7000),
+    row(
+        "DSPSIO",
+        0x0C14_7000,
+        6,
+        Kind::CatchAll,
+        NameBasis::Tiku,
+        0,
+        &[],
+        "the DSP's own serial port in the megacell's private pages (the DSP's ports 0x3800-0x3802), a Bluetooth headset's \
+         voice: no MCU code reaches it",
+        SIO_PORTS,
+    ),
+    gap("DSPSIO..DSPPLL", 0x0C14_7006, 0x0C14_8000),
     row(
         "DSPPLL",
         0x0C14_8000,
@@ -1084,7 +1104,9 @@ mod tests {
             .collect();
         assert_eq!(
             named,
-            ["RHEA", "DSPDMA", "EBUSC", "CODER", "RXMODEM", "SCU", "MFI", "BODYIF"]
+            [
+                "RHEA", "DSPDMA", "DSPSIO", "EBUSC", "CODER", "RXMODEM", "SCU", "MFI", "BODYIF"
+            ]
         );
         let unplaced: Vec<&str> = UNPLACED.iter().map(|u| u.name).collect();
         assert_eq!(unplaced, ["IR4M", "PIPO", "WBCDMA", "RTC"]);

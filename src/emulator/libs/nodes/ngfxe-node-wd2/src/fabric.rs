@@ -639,6 +639,8 @@ impl Fab {
             d.sound.tick(now, control, d.sound_out(), &d.mic, &mut self.cx.fx);
         }
         self.drain();
+        // the serial port's frames, a Bluetooth headset's voice (LLE mode; crate::voice)
+        self.voice_tick(now);
         // the DSP's own DMA: the transfers that ended (LLE mode; crate::dma)
         self.dma_tick(now);
         self.drain();
@@ -700,7 +702,7 @@ impl Fab {
         due = due.min(d.uif.tick_due(None::<&ngfxe_ip_upp::uif::NoCamera>));
         due = due.min(d.accif.tick_due());
         if let Some(l) = d.lle.as_deref() {
-            due = due.min(l.radio_due()).min(l.dma.due());
+            due = due.min(l.radio_due()).min(l.dma.due()).min(l.pcm.due());
         }
         due = due.min(d.sound.due());
         due = due.min(d.slot.run.due());

@@ -291,6 +291,13 @@ impl BlueCore2 {
         self.link == link::STARTED
     }
 
+    /// Whether a voice link is up, whose samples the chip's voice pins carry both ways: never, for the controller refuses
+    /// them \[S\].
+    #[must_use]
+    pub const fn voice(&self) -> bool {
+        false
+    }
+
     /// The host's lines as the chip last saw them: the reset and the wake-up line.
     #[must_use]
     pub const fn saw(&self) -> (bool, bool) {

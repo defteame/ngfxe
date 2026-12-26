@@ -158,8 +158,13 @@ pub const MFI_RX_VECTOR: u8 = 2;
 /// program's v3 reads no IIDR either \[C:fw\]\].
 pub const MFI_TX_VECTOR: u8 = 3;
 
+/// The request of the DSP's own serial port: vector 4 too, beside the codec interface's source, which the program masks
+/// before it starts the port \[C:fw: `0x82E1EE`\]; the megacell's own request, through no controller \[D: the program
+/// acknowledges none\].
+pub const PCM_VECTOR: u8 = 4;
+
 /// The Lead3's interrupt lines at `fab`'s state: the CTSI's DSP-side requests (its masks applied) through
-/// [`DSP_ROUTES`], and the MFI's two requests.
+/// [`DSP_ROUTES`], the MFI's two requests and the serial port's.
 #[must_use]
 pub fn lines(fab: &Fab) -> IrqInputs {
     let requests = fab.d.ctsi.dsp_requests();
@@ -169,7 +174,11 @@ pub fn lines(fab: &Fab) -> IrqInputs {
         ngfxe_cpu_c55x::int_line,
     );
     if let Some(s) = fab.d.lle.as_deref() {
-        for (on, vector) in [(s.mfi.rx_request(), MFI_RX_VECTOR), (s.mfi.tx_request(), MFI_TX_VECTOR)] {
+        for (on, vector) in [
+            (s.mfi.rx_request(), MFI_RX_VECTOR),
+            (s.mfi.tx_request(), MFI_TX_VECTOR),
+            (s.pcm.request(), PCM_VECTOR),
+        ] {
             if on && let Some(v) = ngfxe_cpu_c55x::int_line(vector) {
                 l.set(v, true);
             }

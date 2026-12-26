@@ -91,6 +91,7 @@ mod room;
 mod second;
 pub mod sim;
 mod sounds;
+mod voice;
 mod wire;
 pub mod wiring;
 #[cfg(all(feature = "xlat-wasm", any(test, all(target_arch = "wasm32", target_os = "unknown"))))]

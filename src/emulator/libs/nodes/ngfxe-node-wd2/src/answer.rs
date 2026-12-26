@@ -113,6 +113,9 @@ pub enum Answer {
     /// The DSP's own DMA: in LLE mode `ngfxe-ip-lead3`'s, at the UPP's place in the megacell's private pages, its words
     /// moved by the node ([`crate::devs::DspSide::dma`]); a catch-all without the DSP (no MCU code reaches it).
     DspDma,
+    /// The DSP's own serial port: in LLE mode `ngfxe-ip-lead3`'s with its frames ([`crate::devs::DspSide::pcm`],
+    /// `crate::voice`); a catch-all without the DSP (no MCU code reaches it).
+    DspSio,
     /// The trace window: `ngfxe-part-trace`'s OSMO at the row's place ([`crate::wiring::TRACE`]), unless the run leaves
     /// it unmapped (`--no-osmo`), when it is a catch-all.
     Trace,
@@ -156,6 +159,7 @@ pub const fn answer(b: &Block) -> Answer {
         b"SCU" => Answer::Scu,
         b"RHEA" => Answer::Rhea,
         b"DSPDMA" => Answer::DspDma,
+        b"DSPSIO" => Answer::DspSio,
         b"TRACE" => Answer::Trace,
         _ => Answer::CatchAll,
     }
@@ -279,6 +283,14 @@ mod tests {
                 Some(2 * ngfxe_ip_lead3::dma::WORDS as u32)
             ),
             "the DMA's ports by the RHEA bus's rule"
+        );
+        assert_eq!(
+            (at(Answer::DspSio), size(Answer::DspSio)),
+            (
+                alloc::vec![0x0C14_0000 + 2 * ngfxe_ip_lead3::pcm::PORT],
+                Some(ngfxe_ip_lead3::dspsio::SIZE)
+            ),
+            "the serial port's by the same rule"
         );
         assert_eq!(at(Answer::Trace), [crate::wiring::TRACE.base()]);
         assert_eq!(size(Answer::Trace), Some(crate::wiring::TRACE.window_size()));
