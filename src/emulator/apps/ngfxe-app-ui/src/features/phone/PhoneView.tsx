@@ -46,7 +46,8 @@ import { SoundsDialog } from "./dialogs/SoundsDialog";
 import { WaveDialog } from "./dialogs/WaveDialog";
 import styles from "./face/Face.module.css";
 import { barLift, PEEK_MS, useEscapeLeaves, useFullscreenLeft, useImmersive } from "./immersive";
-import { menuFocus, sectionOver } from "./menu/menuFocus";
+import { focusBack as backFrom } from "./focusBack";
+import { menuFocus } from "./menu/menuFocus";
 import { Failure } from "./panels/Failure";
 import { OldSnapshotDialog } from "./panels/OldSnapshotDialog";
 import { PhoneUiContext, useStageTouch, type PhoneUi } from "./PhoneUi";
@@ -296,11 +297,8 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     [store],
   );
   const focusBack = useCallback(() => {
-    const over = sectionOver();
-    const from = opener.current;
-    if (over === null) focusStage();
-    else (from instanceof HTMLElement && over.contains(from) ? from : over).focus({ preventScroll: true });
-  }, [focusStage]);
+    backFrom(opener.current);
+  }, []);
   // a finger's touch areas (`../../model/skin/touch.ts`): the scene shown and the reach at the stage's density, read at
   // the finger's down
   const touchAt = useRef<{ scene: Scene; reach: Reach } | null>(null);

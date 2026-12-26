@@ -43,7 +43,7 @@ import {
   syncUnsureWhy,
   type SyncLine,
 } from "../../model/messages/sync";
-import { NetworkNeeded } from "../phone";
+import { focusBack, NetworkNeeded } from "../phone";
 import { useApp, useAppStore } from "../../store/context";
 import { Avatar } from "./Avatar";
 import { ContactCard } from "./ContactCard";
@@ -107,6 +107,8 @@ export function SyncDialog() {
   const sync = useApp((s) => s.sync);
   const { kept, at } = sync;
   const [shown, setShown] = useState<Contact | null>(null);
+  // what had the keyboard as it opened: this dialog is there only while it is open
+  const [opener] = useState(() => document.activeElement);
   const input = useRef<HTMLInputElement>(null);
   const add = useRef<HTMLButtonElement>(null);
   const contacts = useMemo(() => contactsInOrder(kept.contacts), [kept]);
@@ -122,6 +124,9 @@ export function SyncDialog() {
       open={open}
       onClose={() => {
         store.getState().closeDialog();
+      }}
+      onCloseFocus={() => {
+        focusBack(opener);
       }}
       beside
       grows={leftOut && nothing ? "form" : true}
