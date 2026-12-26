@@ -954,7 +954,7 @@ fn own_trial(build: &str) {
         let r = p.read(List::Calls);
         assert_eq!((r.no_sim, r.lost, r.found.calls), (None, 1, Some(Vec::new())), "{test}");
         let r = p.read(List::Contacts);
-        assert_eq!((r.no_sim, r.lost), (Some(NoSim::Unread), 0), "{test}");
+        assert_eq!((r.no_sim, r.lost), (Some(NoSim::NotGiven), 0), "{test}");
         r.found
     };
     let first = read(&mut p);

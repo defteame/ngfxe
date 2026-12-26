@@ -191,7 +191,7 @@ impl Reading<'_> {
             List::Contacts => {
                 let held = self.held(Memory::Sim).await?;
                 if held.not_given {
-                    self.out.no_sim = Some(NoSim::Unread);
+                    self.out.no_sim = Some(NoSim::NotGiven);
                     return Ok(true);
                 }
                 held.there

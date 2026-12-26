@@ -383,6 +383,7 @@ fn an_export_holds_the_personal_data_the_page_read() {
     for (why, words) in [
         (NoSim::Out, "there is no card in the phone"),
         (NoSim::Pin, "its PIN has not been given"),
+        (NoSim::NotGiven, "the phone doesn't share it with a computer"),
     ] {
         let short = PersonalData {
             no_sim: Some(why),

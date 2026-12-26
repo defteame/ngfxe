@@ -225,6 +225,13 @@ describe("a read of personal data", () => {
       "The SIM card's PIN has not been given. This is what the phone itself keeps.",
       "1 entry could not be read.",
     ]);
+    // a card that is there and stays the phone's own is no fault
+    expect(shortOf({ no_sim: "not-given", lost: 0 })).toEqual([
+      "This phone doesn't share the contacts on its SIM card with a computer. This is what the phone itself keeps.",
+    ]);
+    expect(exportShort({ no_sim: "not-given", lost: 0 })).toEqual([
+      "This phone doesn't share the contacts on its SIM card with a computer, so they aren't in the export.",
+    ]);
     // one reason, never two
     expect(shortOf({ no_sim: "out", lost: 0 })[0]).not.toContain("PIN");
     expect(exportShort({ no_sim: "unread", lost: 2 })).toEqual([

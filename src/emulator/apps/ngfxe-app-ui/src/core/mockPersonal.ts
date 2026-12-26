@@ -8,6 +8,7 @@ import type {
   CalendarEvent,
   Contact,
   CoreEvents,
+  NoSim,
   Personal,
   PersonalData,
   PersonalKept,
@@ -18,8 +19,9 @@ import type {
 
 /** The states a read may be asked in: `held` stops in the middle of each list, `waiting` waits for a PC tool to let go of the
  *  cable, `failed` is never answered, `empty` finds nothing, `new` what a phone has that is new (the templates that came
- *  with it), `own` a template of one's own among them, `short` misses the SIM card and some entries. */
-export const PERSONAL_STATES = ["held", "waiting", "failed", "empty", "new", "own", "short"] as const;
+ *  with it), `own` a template of one's own among them, `short` misses the SIM card and some entries, `nosim` could not
+ *  read the card. */
+export const PERSONAL_STATES = ["held", "waiting", "failed", "empty", "new", "own", "short", "nosim"] as const;
 export type PersonalDemo = (typeof PERSONAL_STATES)[number];
 
 export function isPersonalDemo(v: string | null): v is PersonalDemo {
@@ -280,6 +282,8 @@ export interface DemoPersonalOptions {
   state?: PersonalDemo | undefined;
   /** Held still: a list is there at once. */
   still?: boolean | undefined;
+  /** The phone gives a computer its own contacts, and not the SIM card's. */
+  cardStays?: boolean | undefined;
 }
 
 type Emit = <E extends "personal" | "personalFound">(event: E, payload: CoreEvents[E]) => void;
@@ -293,6 +297,13 @@ export function demoPersonal(emit: Emit, o: DemoPersonalOptions) {
         : o.state === "own"
           ? { ...ALL, messages: [...MESSAGES, ...OWN] }
           : ALL;
+  /** Why what the card has of `list` is not in it. */
+  const noSim = (list: PersonalList): { no_sim?: NoSim } => {
+    if (list !== "contacts" && list !== "messages") return {};
+    if (o.state === "short") return { no_sim: "pin" };
+    if (o.state === "nosim") return { no_sim: "unread" };
+    return o.cardStays === true ? { no_sim: "not-given" } : {};
+  };
   let rows: PersonalRow[] = [];
   const now = { stopped: false };
   const row = (list: PersonalList, r: Partial<PersonalRow>) => {
@@ -326,7 +337,7 @@ export function demoPersonal(emit: Emit, o: DemoPersonalOptions) {
     emit("personalFound", {
       list,
       found: { ...NONE, [list]: from[list] },
-      ...(o.state === "short" && (list === "contacts" || list === "messages") ? { no_sim: "pin" as const } : {}),
+      ...noSim(list),
       lost: lost ? 2 : 0,
     });
     row(list, { state: "ready", done: total, total });
@@ -346,8 +357,8 @@ export function demoPersonal(emit: Emit, o: DemoPersonalOptions) {
           emit("personal", { rows });
           throw new DOMException("stopped", "AbortError");
         }
+        Object.assign(data, noSim(list));
         data.found = { ...data.found, [list]: from[list] };
-        if (o.state === "short" && (list === "contacts" || list === "messages")) data.no_sim = "pin";
       }
       return data;
     },

@@ -194,6 +194,7 @@ impl Readme {
             let why = match why {
                 NoSim::Out => "there is no card in the phone",
                 NoSim::Pin => "its PIN has not been given",
+                NoSim::NotGiven => "the phone doesn't share it with a computer",
                 NoSim::Unread => "it could not be read",
             };
             self.absent.push(format!("What the SIM card keeps: {why}."));

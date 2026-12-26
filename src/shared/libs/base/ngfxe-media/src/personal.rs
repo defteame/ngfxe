@@ -168,6 +168,8 @@ pub enum NoSim {
     Out,
     /// The phone asks for its PIN.
     Pin,
+    /// The phone gives it to no computer.
+    NotGiven,
     /// The phone could not read it.
     Unread,
 }

@@ -355,6 +355,7 @@ export const IN_ITS_MENU = "Delete it in the phone's own menu.";
 const NO_SIM: Record<NoSim, string> = {
   out: "There is no SIM card in the phone",
   pin: "The SIM card's PIN has not been given",
+  "not-given": "This phone doesn't share the contacts on its SIM card with a computer",
   unread: "The SIM card could not be read",
 };
 
@@ -373,7 +374,9 @@ export function shortOf({ no_sim: why, lost }: Short): string[] {
 /** The same of an export of such lists, at its end. */
 export function exportShort({ no_sim: why, lost }: Short): string[] {
   return [
-    ...(why === undefined ? [] : [`${NO_SIM[why]}, so what the card keeps is not in the export.`]),
+    ...(why === undefined
+      ? []
+      : [`${NO_SIM[why]}, so ${why === "not-given" ? "they aren't" : "what the card keeps is not"} in the export.`]),
     ...(lost > 0 ? [lostWords(lost)] : []),
   ];
 }

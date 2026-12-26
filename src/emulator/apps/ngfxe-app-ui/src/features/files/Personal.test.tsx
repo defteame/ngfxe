@@ -2,7 +2,7 @@
 // The running phone's contacts, messages, calendar and calls on the demo core: read as they are opened, shown, saved and
 // exported.
 
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -307,6 +307,24 @@ describe("Export all content… of a running phone", () => {
     expect(
       dialog.getByText("The SIM card's PIN has not been given, so what the card keeps is not in the export."),
     ).toBeInTheDocument();
+  });
+
+  it("says whether the SIM card's contacts stay on the phone or could not be read", async () => {
+    const stays =
+      "This phone doesn't share the contacts on its SIM card with a computer, so they aren't in the export.";
+    const unread = "The SIM card could not be read, so what the card keeps is not in the export.";
+    for (const [mock, said, not] of [
+      [{ phoneFiles: "contacts" }, stays, unread],
+      [{ phoneFiles: "contacts", personal: "nosim" }, unread, stays],
+      [{ personal: "nosim" }, unread, stays],
+    ] as const) {
+      const { dialog, start } = await open({ ...mock, still: true });
+      await start();
+      expect(await dialog.findByText(/^Exported \d+ files?/)).toBeInTheDocument();
+      expect(dialog.getByText(said)).toBeInTheDocument();
+      expect(dialog.queryByText(not)).toBeNull();
+      cleanup();
+    }
   });
 
   it("is a checklist while the phone is read, and Stop ends it with nothing written", async () => {

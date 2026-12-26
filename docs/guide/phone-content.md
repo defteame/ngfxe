@@ -110,7 +110,8 @@ A phone that has just started takes up to some ten seconds to get to its SIM car
 waits for that. Without a card, or before its PIN is given, you get what the phone itself keeps, and the list says so.
 
 The 1600, the 2300 and the 1100 give a PC the phone's own contacts alone. The contacts on the SIM card, the calls, the
-messages and the calendar stay on the phone, so *Phone content* and an export have only *Contacts* there, and say so.
+messages and the calendar stay on the phone, so *Phone content* and an export have only *Contacts* there, and say so. An
+export's end also says that the SIM card's contacts aren't in it.
 
 Contacts are saved as a vCard and a table, a conversation as a page to read, and the calendar as an iCalendar file.
 

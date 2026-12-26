@@ -373,7 +373,7 @@ fn a_card_that_is_not_there_yet_is_waited_for_and_then_said_why() {
     };
     let (_, end, _) = run(wait, s);
     assert!(
-        matches!(&end, Ok(Outcome::Personal(r)) if r.no_sim == Some(NoSim::Unread)
+        matches!(&end, Ok(Outcome::Personal(r)) if r.no_sim == Some(NoSim::NotGiven)
             && r.found.contacts.as_ref().is_some_and(|c| c.len() == 2)),
         "{end:?}"
     );

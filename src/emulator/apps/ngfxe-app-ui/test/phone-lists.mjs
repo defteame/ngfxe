@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // e2e.mjs's `phone-lists` scene: the lists of a real phone in *Phone content*. Each one the phone gives a computer has a row,
 // opens and is read, right after the start; the others have none, and a line under the rows names them. *Export all
-// content* has the same lists and writes them, with nothing to untick.
+// content* has the same lists and writes them, with nothing to untick; at its end it says of a phone that gives its own
+// contacts alone that the SIM card's stay on it.
 // `shots`: a folder for what the page showed (emulator output: outside the repository).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -71,11 +72,14 @@ export async function phoneListsScene(h) {
     await stop(p);
     const left = LISTS.filter((l) => !has.includes(l));
     const named = (words) => (left.length === 0 ? words === null : left.every((l) => words?.includes(l) === true));
+    // a phone that gives its own contacts alone says that the card's stay on it; one that gives them all misses nothing
+    const card = "This phone doesn't share the contacts on its SIM card with a computer, so they aren't in the export.";
     const checks = {
       each_is_read: has.length > 0 && has.every((l) => seen.read[l].how === "read"),
       the_others_are_named: named(seen.kinds.stays) && named(seen.dialog.stays),
       the_export_has_the_same: JSON.stringify(seen.dialog.lists) === JSON.stringify(has),
       exported: seen.exported.startsWith("Exported "),
+      the_card_is_said: left.length === 0 ? !seen.exported.includes("SIM card") : seen.exported.includes(card),
       no_errors: errors.length === 0,
     };
     return { ok: Object.values(checks).every(Boolean), lists: has, checks, seen, errors };

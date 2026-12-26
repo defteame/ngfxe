@@ -4326,7 +4326,7 @@ export type NetView = "off" | "searching" | "registered";
 /**
  * Why a read of a phone lacks what its SIM card keeps.
  */
-export type NoSim = "out" | "pin" | "unread";
+export type NoSim = "out" | "pin" | "not-given" | "unread";
 
 /**
  * A delete the core refused ([`Notice::not_deleted`]): a phone instance, a flash image or a phone's kept state, and why.

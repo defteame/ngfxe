@@ -833,7 +833,7 @@ fn asked_of_its_own(build: &str) {
     let left = left(&test, build, &die, false);
     let start = left.laid(scratch.path());
     let mut took = Vec::new();
-    for (spec, why) in [("none", NoSim::Out), ("mini", NoSim::Unread)] {
+    for (spec, why) in [("none", NoSim::Out), ("mini", NoSim::NotGiven)] {
         let mut page = Page::open(&test, &start, &left.keys, |o, i| {
             own_dsp(build, o);
             o.sim.spec = String::from(spec);

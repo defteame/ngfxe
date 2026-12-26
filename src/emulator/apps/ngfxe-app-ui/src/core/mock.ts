@@ -2447,7 +2447,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     (event, payload) => {
       ev.emit(event, payload);
     },
-    { state: opts.personal, still: opts.still },
+    { state: opts.personal, still: opts.still, cardStays: opts.phoneFiles === "contacts" },
   );
 
   // with a slot (`card=…`), each demo board has one, as the 6230's

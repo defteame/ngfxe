@@ -274,7 +274,12 @@ fn a_card_that_never_comes_is_said() {
         Some(NoSim::Unread),
         "a card is in, whatever the phone found"
     );
-    for (card, why, said) in [(false, NoSim::Unread, NoSim::Out), (true, NoSim::Pin, NoSim::Pin)] {
+    for (card, why, said) in [
+        (false, NoSim::Unread, NoSim::Out),
+        (false, NoSim::NotGiven, NoSim::Out),
+        (true, NoSim::NotGiven, NoSim::NotGiven),
+        (true, NoSim::Pin, NoSim::Pin),
+    ] {
         let mut b = Bench {
             card,
             ..Bench::default()
