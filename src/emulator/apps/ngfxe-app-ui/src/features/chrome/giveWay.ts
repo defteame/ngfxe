@@ -31,9 +31,11 @@ function itemsOf(el: Element): Element[] {
 }
 
 /** How far the content of the bar `el` passes its end, px: 0 or less where it all fits. Its padding there is room too:
- *  a phone-sized window's bar needs it for its links. */
+ *  a phone-sized window's bar needs it for its links. What an item reaches out of its box with, as a control's hit area
+ *  does, would be cut there too: no box has it, only the bar's scroll width, in whole pixels. */
 function past(el: HTMLElement): number {
-  return Math.max(...itemsOf(el).map((i) => i.getBoundingClientRect().right)) - el.getBoundingClientRect().right;
+  const boxes = Math.max(...itemsOf(el).map((i) => i.getBoundingClientRect().right));
+  return Math.max(boxes - el.getBoundingClientRect().right, el.scrollWidth - el.clientWidth);
 }
 
 /** The bar as it is laid out: its width and each item's. */

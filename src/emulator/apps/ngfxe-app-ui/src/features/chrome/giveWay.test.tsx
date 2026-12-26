@@ -198,6 +198,22 @@ describe("a bar's parts giving way for room", () => {
     expect(level(container)).toBe(0);
   });
 
+  it("gives way for a hit area that reaches past the end, though every box fits", () => {
+    // the boxes end at 380 px, the last control's hit area 2 px on: the bar's scroll width alone has it
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return Number(this.dataset.room ?? 0);
+    });
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      const ends = Number(this.querySelector<HTMLElement>("[data-ends]")?.dataset.ends ?? 0);
+      return Math.max(this.clientWidth, ends + 2);
+    });
+    const { rerender, container } = render(<Bar room={381} />);
+    expect(level(container)).toBe(1);
+    rerender(<Bar room={382} />);
+    windowResized();
+    expect(level(container)).toBe(0);
+  });
+
   it("looks at nothing in a render that changes no width", () => {
     const { rerender } = render(<Bar room={270} />);
     resized();

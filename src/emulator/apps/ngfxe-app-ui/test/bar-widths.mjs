@@ -5,11 +5,13 @@
 // holds the same parts whether it came there wider or narrower; nothing runs past its end.
 //
 // `walk`: the page itself made each width in turn and told so, all in one go, each width with another name at each
-// pixel ratio: 1, 1.1, 1.25, 1.5 and 1.75 under the mouse, else 1 and 1.25. `resized`: the window resized, round the
-// widths where the bar's words come and go (the page's container queries), at 1 and 1.25: the page is never empty, has no
-// scrollbar of the window's, and the first frame at a width has the bar settled. `jumped`: the window made much wider or
-// narrower at once, as one that is maximized or snapped: no frame has the bar past its end, though a phone's window has
-// not the keyboard's tools and the page brings them back in a drawing of their own.
+// pixel ratio: 1, 1.1, 1.25, 1.5 and 1.75 under the mouse, else 1 and 1.25; in a window under 1024 px and in a wide
+// one, each with its own widths, since the window decides whether the mouse gets its smaller controls. `resized`: the
+// window resized, round the widths where the bar's words come and go (the page's container queries), at 1 and 1.25:
+// the page is never empty, has no scrollbar of the window's, and the first frame at a width has the bar settled.
+// `jumped`: the window made much wider or narrower at once, as one that is maximized or snapped: no frame has the bar
+// past its end, though a phone's window has not the keyboard's tools and the page brings them back in a drawing of
+// their own.
 //
 // Three pages, each a browser of its own: a visitor's under the mouse (no badge: prod's environment, which names the
 // demo core itself, so the address sets no flag); the local environment's with a flag in the address and no pointer
@@ -25,6 +27,9 @@ const MOUSE = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,pri
 
 const FROM = 320;
 const TO = 1600;
+/** The window's width from which a mouse has its smaller controls, px: under it they are a finger's, with hit areas
+ *  round them (the theme's density). */
+const COMPACT_FROM = 1024;
 /** The narrowest page with the running phone's bar: under it the phone's shell has none. */
 const RUNNING_FROM = 640;
 /** The widths where a word or a field of the bar comes or goes (`@container/page`), px. */
@@ -61,12 +66,16 @@ function environment(flagged) {
   }`;
 }
 
-/** In the page: the bar, how far its content passes its end, px, and its level. */
+/** In the page: the bar, how far its content passes its end, px (its items' boxes, with their fractions, or what
+ *  reaches out of one, as a control's hit area does: the bar's scroll width), and its level. */
 const BAR = `
   const bar = () => document.querySelector("[data-top-bar]");
   const items = (e) => [...e.children].flatMap((c) => (getComputedStyle(c).display === "contents" ? items(c) : [c]));
   const past = (e) =>
-    Math.max(...items(e).map((i) => i.getBoundingClientRect().right)) - e.getBoundingClientRect().right;
+    Math.max(
+      Math.max(...items(e).map((i) => i.getBoundingClientRect().right)) - e.getBoundingClientRect().right,
+      e.scrollWidth - e.clientWidth,
+    );
   const level = (e) => Number(e.dataset.giveWay);
 `;
 
@@ -219,15 +228,24 @@ export async function barWidths({ page, url, opt }) {
     let deepest = 8;
     let looks = 0;
     let ms = 0;
-    const walked = async (what, from, parts, titles = [], shift = 0) => {
-      const from_ms = Date.now();
-      const r = await p.eval(walk(from, TO, parts, titles, shift));
-      ms += Date.now() - from_ms;
-      looks += r.looks;
-      most = Math.max(most, r.most);
-      deepest = Math.min(deepest, r.deepest);
-      const s = said(r.wrong);
-      if (s !== null) wrong[what] = s;
+    const walked = async (what, from, parts, ratio = 1, titles = [], shift = 0) => {
+      let furthest = 0;
+      for (const [a, z] of [
+        [from, COMPACT_FROM - 1],
+        [COMPACT_FROM, TO],
+      ]) {
+        await p.send("Emulation.setDeviceMetricsOverride", { ...view, width: z, deviceScaleFactor: ratio });
+        await p.eval(DRAWN);
+        const from_ms = Date.now();
+        const r = await p.eval(walk(a, z, parts, titles, shift));
+        ms += Date.now() - from_ms;
+        looks += r.looks;
+        most = Math.max(most, r.most);
+        furthest = Math.max(furthest, r.deepest);
+        const s = said(r.wrong);
+        if (s !== null) wrong[`${what}, in a window of ${z}`] = s;
+      }
+      deepest = Math.min(deepest, furthest);
     };
     try {
       await p.send("Emulation.setDeviceMetricsOverride", view);
@@ -243,11 +261,9 @@ export async function barWidths({ page, url, opt }) {
       await p.eval(`document.querySelector("button[data-product]").click()`);
       await shown("[data-bar-title]");
       for (const [i, ratio] of kind.ratios.entries()) {
-        await p.send("Emulation.setDeviceMetricsOverride", { ...view, deviceScaleFactor: ratio });
-        await p.eval(DRAWN);
         for (let round = 0; round < rounds; round++) {
           const shift = 3 * i + round;
-          await walked(`the titles at ${ratio}, ${shift} on`, FROM, 8, names, shift);
+          await walked(`the titles at ${ratio}, ${shift} on`, FROM, 8, ratio, names, shift);
         }
       }
       for (const ratio of [1, 1.25]) {
