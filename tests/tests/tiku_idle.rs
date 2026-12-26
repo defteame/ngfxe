@@ -99,12 +99,17 @@ fn mcu_stopped(m: &M) -> bool {
 const BEFORE_FIRST_SLEEP: u64 = 228_000_000;
 /// At idle the MCU sleeps between interrupts. On this lay (the image alone: no language pack, no content) the A-DSP
 /// keeps awake for stretches of seconds, never at `IDLE`, its mail unchanged, as it does on the machine before the
-/// ARM9TDMI's cycles (there from about step 500 M to 970 M): here from about 470 M to 725 M and from 840 M to 1,095 M,
-/// the MCU asleep at the idle store meanwhile; between them both DSPs rest and the sleep skip jumps nearly every step
-/// (725–840 M, 1,095–1,200 M) \[C:run\]. The idle stretch is looked at in the first of those rests.
+/// ARM9TDMI's cycles, the MCU asleep at the idle store meanwhile; between them both DSPs rest and the sleep skip jumps
+/// nearly every step. A cycle of the two is about 363 M steps, 100 M of them skipped in one stretch of about 104 M
+/// \[C:run\]. When the first rest falls moves with everything the start does, so a whole cycle is looked at.
 const ASLEEP_FROM: u64 = 730_000_000;
-/// How far the idle stretch is looked at.
-const ASLEEP_FOR: u64 = 60_000_000;
+/// A little more than a cycle, in [`PIECE`]s.
+const PIECES: usize = 37;
+const PIECE: u64 = 10_000_000;
+/// The pieces of the stretch inside a rest that is looked at: 60 M steps.
+const RESTING: usize = 6;
+/// The least steps skipped in a cycle; 100.4 M and 106.0 M measured, by where the rest falls \[C:run\].
+const CYCLE_SKIPS: u64 = 95_000_000;
 
 /// The MCU sleeps once its idle task may: no step is skipped before the first sleep; at idle, while both DSPs rest, the
 /// sleep skip jumps most steps and the MCU's clock is stopped between its interrupts.
@@ -122,15 +127,31 @@ fn sleeps_at_idle(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         "by step {ASLEEP_FROM}: {skips} sleep skip(s), {skipped} step(s) skipped"
     ));
     c.ok("the boot sleeps after its first sleep", skipped > 0)?;
-    run(&mut m, ASLEEP_FROM + ASLEEP_FOR)?;
-    let idle = m.stats().sleep_skipped - skipped;
+    let mut pieces = [0; PIECES];
+    let mut before = skipped;
+    for (k, piece) in (1..).zip(&mut pieces) {
+        run(&mut m, ASLEEP_FROM + k * PIECE)?;
+        *piece = m.stats().sleep_skipped - before;
+        before += *piece;
+    }
+    let cycle: u64 = pieces.iter().sum();
+    let (at, rest) = (0..)
+        .zip(pieces.windows(RESTING).map(|w| w.iter().sum::<u64>()))
+        .max_by_key(|&(_, n)| n)
+        .ok_or_else(|| fail("no stretch to look at"))?;
     say(&format!(
-        "steps {ASLEEP_FROM} to {}: {idle} step(s) skipped",
-        ASLEEP_FROM + ASLEEP_FOR
+        "steps {ASLEEP_FROM} to {}: {cycle} step(s) skipped, {rest} of them in the {} from {}",
+        m.steps(),
+        RESTING as u64 * PIECE,
+        ASLEEP_FROM + at * PIECE
     ));
     c.ok(
         "at idle, both DSPs resting, the sleep skip jumps more than half the steps",
-        idle > ASLEEP_FOR / 2,
+        rest > RESTING as u64 * PIECE / 2,
+    )?;
+    c.ok(
+        "a cycle of rest and work skips as many steps as ever",
+        cycle > CYCLE_SKIPS,
     )?;
     Ok(())
 }
