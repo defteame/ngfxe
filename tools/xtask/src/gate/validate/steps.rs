@@ -1950,14 +1950,15 @@ pub(super) static STEPS: &[Row] = &[
         }),
     ).of("upp"),
     // the desktop's core with a phone's files: listed, saved and exported by the files helper, a file whole though its phone
-    // was stopped as it wrote it; a phone its firmware reset, started again from its kept memory on every shipped model
+    // was stopped as it wrote it; a phone its firmware reset, started again from its kept memory on every shipped model;
+    // a phone let go as it starts for the first time, at its idle screen the next time
     Row::new(
         "desktop-trials",
-        "the desktop's core with a phone's files, a disk that refuses its state, and a phone its firmware reset (native_files, native_kept, tool_links)",
+        "the desktop's core with a phone's files, a disk that refuses its state, a phone its firmware reset, and one let go as it starts (native_files, native_kept, stopped_writes, tool_links)",
         In::Default,
         Run::Trial(Trial {
             package: "ngfxe-app-driver",
-            tests: &["native_files", "native_kept", "tool_links"],
+            tests: &["native_files", "native_kept", "stopped_writes", "tool_links"],
             args: &["--ignored"],
             threads: Threads::QuotaUpTo(3),
             envs: &[],

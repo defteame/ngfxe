@@ -3,7 +3,8 @@
 //! A phone stopped while it writes to its flash, on a computer that runs it far below real time: it may finish first
 //! (`Phone::settle`). A synthetic program writes the "file" (no firmware byte in git); the clock is the test's own, so
 //! the computer is as slow on every machine. The last test runs a die (RH-20 04.08, the newest in the cache of `ngfxe
-//! factory`): it skips loudly without it, and fails instead under `NGFXE_REQUIRE_CORPUS`.
+//! factory`), which it starts twice, so it runs in an optimised build, in the default tier's `desktop-trials` step. It
+//! skips loudly without the die, and fails instead under `NGFXE_REQUIRE_CORPUS`.
 
 #![cfg(all(feature = "native", not(target_arch = "wasm32")))]
 #![allow(
@@ -268,37 +269,45 @@ fn a_phone_that_finishes_its_file_is_neither_heard_nor_shown() {
     }
 }
 
-/// A phone that writes on is let go after fifteen seconds of the wall, a paused one after no more than that; one stopped in
-/// the first seconds after it was switched on after five.
+/// A phone that writes on is stopped, `late` or in the first seconds after it was switched on, running or `paused`: it is
+/// let go after `most` microseconds of the wall.
+fn let_go(late: bool, paused: bool, most: u64) {
+    let mut h = Slow::new();
+    let mut p = writing(&mut h, LONG, late);
+    if paused {
+        p.command(PhoneCmd::Pause(true), &mut h);
+    }
+    let wall = h.now.get();
+    p.settle(&mut h);
+    let wall = h.now.get() - wall;
+    assert!(
+        (most..most + 1_500_000).contains(&wall),
+        "late {late}, paused {paused}: {wall} us"
+    );
+    assert!(
+        written(&p).len() < usize::from(LONG),
+        "late {late}, paused {paused}: still writing"
+    );
+}
+
+/// After fifteen seconds of the wall, a paused one after no more than that.
 #[test]
 fn a_phone_that_writes_on_is_let_go_at_last() {
-    for (late, paused, most) in [
-        (false, false, 5_000_000),
-        (false, true, 5_000_000),
-        (true, true, 15_000_000),
-    ] {
-        let mut h = Slow::new();
-        let mut p = writing(&mut h, LONG, late);
-        if paused {
-            p.command(PhoneCmd::Pause(true), &mut h);
-        }
-        let wall = h.now.get();
-        p.settle(&mut h);
-        let wall = h.now.get() - wall;
-        assert!(
-            (most..most + 1_500_000).contains(&wall),
-            "late {late}, paused {paused}: {wall} us"
-        );
-        assert!(
-            written(&p).len() < usize::from(LONG),
-            "late {late}, paused {paused}: still writing"
-        );
+    let_go(true, true, 15_000_000);
+}
+
+/// One stopped in the first seconds after it was switched on, after five.
+#[test]
+fn a_phone_that_writes_on_as_it_starts_is_let_go_sooner() {
+    for paused in [false, true] {
+        let_go(false, paused, 5_000_000);
     }
 }
 
 /// A phone let go in the first seconds of its first start, as it still sets its memory up, has a memory it starts from: it
 /// comes to the idle screen of a phone that was left alone.
 #[test]
+#[ignore = "a firmware trial: the default tier's desktop-trials step (cargo xtask validate --tier default)"]
 fn a_phone_let_go_as_it_starts_comes_to_its_idle_screen_the_next_time() {
     let Some(die) = support::die_or_skip("a phone let go as it starts") else {
         return;
