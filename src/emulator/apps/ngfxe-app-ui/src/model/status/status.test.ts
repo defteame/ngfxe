@@ -85,6 +85,8 @@ describe("the status card", () => {
       value: "Full (4.00 V, never drains), charging",
       tone: "on",
     });
+    // charging a battery too empty to start: off, as the head says, whatever its power says
+    expect(statusRows(s, null, false, true)[0]).toMatchObject({ label: "Power", value: "Off", tone: "dim" });
     expect(statusRows({ ...s, net: "off" })[6]).toMatchObject({ value: "Off", tone: "dim" });
     expect(statusRows({ ...s, net: "searching" })[6]).toMatchObject({ value: "Searching…", bars: 0 });
     expect(statusRows({ ...s, net: "searching", drawn: false })[6]).toMatchObject({ value: "—", bars: 0 });

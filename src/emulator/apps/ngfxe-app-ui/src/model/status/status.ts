@@ -43,10 +43,17 @@ export function stepsText(steps: number): string {
 
 /** The status card's rows in order, and the steps. `relay`: the site's gateway as the web core last reported it (shown
  *  beside the internet's line while a problem lasts). `secondCore`: a second core was asked for (`?secondcore=on`), so
- *  how long the phone has run on it is a row. */
-export function statusRows(s: PhoneStatus, relay: RelayHealth | null = null, secondCore = false): StatusRow[] {
+ *  how long the phone has run on it is a row. `dark`: it charges a battery too empty to start (`./emptyBattery.ts`),
+ *  so it is off, whatever its power says. */
+export function statusRows(
+  s: PhoneStatus,
+  relay: RelayHealth | null = null,
+  secondCore = false,
+  dark = false,
+): StatusRow[] {
   const rows: StatusRow[] = [];
-  rows.push({ label: "Power", value: s.powered ? "On" : "Off", tone: s.powered ? "on" : "dim" });
+  const on = s.powered && !dark;
+  rows.push({ label: "Power", value: on ? "On" : "Off", tone: on ? "on" : "dim" });
   const light = (l: number) => (s.powered && l !== 0 ? `${l} %` : "Off");
   rows.push({ label: "Screen light", value: light(s.display_light), tone: "text" });
   rows.push({ label: "Keypad light", value: light(s.keypad_light), tone: "text" });

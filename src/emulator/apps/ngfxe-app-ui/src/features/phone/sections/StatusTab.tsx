@@ -12,6 +12,7 @@ import { DSP_NAME } from "../../../model/options/dsp";
 import { useApp } from "../../../store/context";
 import { type PhoneSession } from "../../../store/store";
 import { Bars } from "../meters/Bars";
+import { batteryNote } from "../../../model/status/emptyBattery";
 import { statusRows, type StatusRow } from "../../../model/status/status";
 import { Group } from "./Group";
 import { MediaGroups } from "./MediaGroups";
@@ -28,9 +29,10 @@ const TONE: Record<StatusRow["tone"], string> = {
 function StatusRows({ phone }: { phone: PhoneSession }) {
   const relay = useApp((s) => s.gateway?.health ?? null);
   const dsp = useApp((s) => s.dsp);
+  const dark = batteryNote(phone.status, phone.startAsk) !== null;
   return (
     <KeyValueList>
-      {statusRows(phone.status, relay, asked(pageFlags(), "core.second")).map((r) => (
+      {statusRows(phone.status, relay, asked(pageFlags(), "core.second"), dark).map((r) => (
         <KeyValue key={r.label} label={r.label} data-tone={r.tone}>
           <span className={cn("inline-flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]", TONE[r.tone])}>
             {r.bars === undefined ? null : <Bars n={r.bars} />}
