@@ -67,7 +67,7 @@ fn test_charge_and_voltage() {
     // ...and empty.
     b.advance(1000 + 60 * 3600 * TPS, -1000);
     assert_eq!(b.soc_permille(), 0);
-    assert_eq!(b.ocv_mv(), 3300);
+    assert_eq!(b.ocv_mv(), 3_100);
 
     // The OCV is monotonic in the state of charge.
     let mut last = 0;

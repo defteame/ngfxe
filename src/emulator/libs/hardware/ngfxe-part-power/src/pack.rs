@@ -10,9 +10,7 @@
 //! drains.
 //!
 //! With a charge chosen a [`Battery`] stands behind the converter: it drains by the phone's draw, fills from the
-//! charger, and VBAT and the gauge follow it. Its last percent falls from the cell's own curve to the pack's cut-off,
-//! 3.1 V when it is empty: the BL-5C is "4.2V charging. 3.1V cut-off" (RH-12 System Module p. 20) **\[C\]**, the
-//! straight fall over that percent \[S\].
+//! charger, and VBAT and the gauge follow it.
 
 use alloc::format;
 use alloc::string::String;
@@ -20,27 +18,6 @@ use alloc::string::String;
 use crate::battery::{Battery, BatteryConfig};
 use crate::scale::Scale;
 use crate::wire::{BatteryWire, ChargeSwitch};
-
-/// The charge below which the pack falls to its cut-off, millionths of a full one \[S\].
-const KNEE_PPM: u32 = 10_000;
-/// What the cell's own curve ends at when it is empty, less the pack's cut-off, mV.
-const TO_CUT_OFF_MV: u32 = 3_300 - 3_100;
-
-/// How far the pack stands below its cell's own curve, mV.
-fn below_curve(cell: &Battery) -> u32 {
-    let left = cell.soc_ppm().min(KNEE_PPM);
-    TO_CUT_OFF_MV * (KNEE_PPM - left) / KNEE_PPM
-}
-
-/// The voltage between the terminals with `ma` flowing into the pack, mV.
-fn terminal_mv(cell: &Battery, ma: i32) -> u32 {
-    cell.terminal_mv(ma).saturating_sub(below_curve(cell))
-}
-
-/// The voltage at rest, mV.
-fn at_rest_mv(cell: &Battery) -> u32 {
-    cell.ocv_mv() - below_curve(cell)
-}
 
 /// The pack behind the power chip.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
@@ -99,7 +76,7 @@ impl Pack {
         match self.cell.as_mut() {
             Some(cell) => {
                 cell.advance(now, self.wire.ma(sw, false));
-                self.scale.vbat_count(terminal_mv(cell, self.wire.ma(sw, true)))
+                self.scale.vbat_count(cell.terminal_mv(self.wire.ma(sw, true)))
             }
             None if sw.closed => stored.saturating_add(self.rise),
             None => stored,
@@ -124,7 +101,7 @@ impl Pack {
     #[must_use]
     pub fn millivolts(&self, stored: u16, sw: ChargeSwitch) -> u32 {
         match self.cell.as_ref() {
-            Some(cell) => terminal_mv(cell, self.wire.ma(sw, true)),
+            Some(cell) => cell.terminal_mv(self.wire.ma(sw, true)),
             None if sw.closed => self.scale.vbat_mv(stored.saturating_add(self.rise)),
             None => self.scale.vbat_mv(stored),
         }
@@ -153,7 +130,7 @@ impl Pack {
             self.label.1,
             soc / 10,
             soc % 10,
-            at_rest_mv(cell),
+            cell.ocv_mv(),
             self.wire.charger_ma,
             self.wire.load_ma
         ))
@@ -174,7 +151,7 @@ impl Pack {
             "battery   {}.{}% (OCV {} mV) at the end; {} mAh in, {} mAh out",
             soc / 10,
             soc % 10,
-            at_rest_mv(cell),
+            cell.ocv_mv(),
             mah(cell.in_q()),
             mah(cell.out_q())
         ))
@@ -272,7 +249,7 @@ mod tests {
         );
     }
 
-    /// The last percent falls from the cell's curve to the pack's 3.1 V; above it the curve stands alone.
+    /// The last percent falls from the cell's curve to its cut-off, 3.1 V; above it the curve stands alone.
     #[test]
     fn the_last_percent_falls_to_the_cut_off() {
         let off = ChargeSwitch::default();

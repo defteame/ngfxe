@@ -3,8 +3,9 @@
 //! The cell, in integer arithmetic.
 //!
 //! - The charge integrates the current through the cell in mA × machine ticks, clamped to empty and full.
-//! - The open-circuit voltage follows a generic Li-ion (graphite / LiCoO₂) curve over the state of charge, 3300 mV
-//!   empty to 4180 mV full \[S\]: the chemistry's shape, not a measured pack.
+//! - The open-circuit voltage follows a generic Li-ion (graphite / LiCoO₂) curve over the state of charge, up to
+//!   4180 mV full \[S\]: the chemistry's shape, not a measured pack. Over the last percent it falls from the curve to
+//!   the pack's cut-off, 3.1 V when the cell is empty **\[C\]**, in a straight line \[S\].
 //! - The terminal voltage is OCV + I × R, R the internal resistance \[S\], so a closed charge switch reads higher than
 //!   an open one (the pair the firmware's CSV/OSV measurement compares).
 //! - The phone's own consumption is a constant draw while on \[S\].
@@ -71,6 +72,13 @@ const OCV: [(u32, u32); 12] = [
     (900, 4070),
     (1000, 4180),
 ];
+
+/// The voltage of an empty cell, mV: the "nominal discharge cut-off voltage" Nokia gives for each pack the phones are
+/// sold with, 3.1 V for all four: BLB-2 (NHM-7 System Module p. 24), BLD-3 (RM-37 p. 29), BL-5B (NPL-4/5 p. 35) and
+/// BL-5C (RH-12 p. 20) **\[C\]**.
+const CUT_OFF_MV: u32 = 3_100;
+/// The charge below which the cell leaves the curve for its cut-off, millionths of a full one **\[S\]**.
+const KNEE_PPM: u32 = 10_000;
 
 /// The pack's configuration, which its node supplies: the board's facts and the `--battery` charge a scenario starts
 /// from.
@@ -187,9 +195,16 @@ impl Battery {
             .map_or(0, |s| s.min(1_000_000) as u32)
     }
 
-    /// The open-circuit voltage at the present state of charge, mV: linear between the curve's points.
+    /// The open-circuit voltage at the present state of charge, mV: the curve, and over the last percent the fall to
+    /// the cut-off.
     #[must_use]
     pub fn ocv_mv(&self) -> u32 {
+        let left = self.soc_ppm().min(KNEE_PPM);
+        self.curve_mv() - (OCV[0].1 - CUT_OFF_MV) * (KNEE_PPM - left) / KNEE_PPM
+    }
+
+    /// The curve at the present state of charge, mV: linear between its points.
+    fn curve_mv(&self) -> u32 {
         let s = self.soc_permille();
         for i in 1..OCV.len() {
             let (s1, v1) = OCV[i];
@@ -257,13 +272,14 @@ mod tests {
                 0,
             );
             assert_eq!(b.soc_permille(), s);
-            assert_eq!(b.ocv_mv(), v);
+            assert_eq!(b.curve_mv(), v);
+            assert_eq!(b.ocv_mv(), if s == 0 { CUT_OFF_MV } else { v });
         }
     }
 
     #[test]
     fn a_cell_with_no_capacity_reads_empty() {
         let b = Battery::new(&BatteryConfig::default(), 0, 0);
-        assert_eq!((b.soc_permille(), b.ocv_mv(), b.ticks_per_second()), (0, 3300, 1));
+        assert_eq!((b.soc_permille(), b.ocv_mv(), b.ticks_per_second()), (0, CUT_OFF_MV, 1));
     }
 }
