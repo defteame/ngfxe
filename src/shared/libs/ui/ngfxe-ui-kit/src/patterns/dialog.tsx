@@ -39,8 +39,8 @@ interface DialogProps {
   size?: ComponentProps<typeof DialogContent>["size"];
   /** A reading's width (the log, the credits): `size="reading"`. */
   wide?: boolean;
-  /** Its top kept where it opened while its body grows. */
-  grows?: boolean;
+  /** Its top kept where it opened while its body grows; `form`: a short form's, a phone's sheet no higher than it. */
+  grows?: ComponentProps<typeof DialogContent>["grows"];
   /** No close button, no Escape, no click outside: a choice must be made. */
   blocking?: boolean;
   /** Where the focus goes when it closes, instead of the control that opened it. */
@@ -63,7 +63,7 @@ export function Dialog(p: DialogProps) {
       <DialogContent
         layout="sections"
         size={p.size ?? (p.wide === true ? "reading" : "default")}
-        grows={p.grows === true}
+        grows={p.grows ?? false}
         beside={p.beside === true}
         showCloseButton={p.blocking !== true}
         onEscapeKeyDown={(e) => {

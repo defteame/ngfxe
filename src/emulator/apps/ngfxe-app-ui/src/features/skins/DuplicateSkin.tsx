@@ -102,7 +102,7 @@ function DuplicateForm({
   return (
     <Dialog
       open
-      grows
+      grows="form"
       onClose={close}
       onCloseFocus={onCloseFocus}
       title="Duplicate skin"

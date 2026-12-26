@@ -131,6 +131,10 @@ const LANDSCAPE_SIZES = {
   code: "phone:landscape:max-w-[min(64rem,calc(100vw-2*var(--spacing-pad)))]",
 } as const satisfies Record<keyof typeof DIALOG_SIZES, string>;
 
+/** A dialog whose top stays where it opened: its place, and the most it may grow to. */
+const TOP_KEPT =
+  "mx-auto mt-[max(var(--spacing-pad),8dvh)] mb-auto max-h-[calc(100dvh-max(var(--spacing-pad),8dvh)-var(--spacing-pad)-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]";
+
 const dialogLayout = cva("", {
   variants: {
     /** Its parts in its padding (`plain`), or the frame (`sections`; on a phone, only the home indicator's room under
@@ -142,11 +146,12 @@ const dialogLayout = cva("", {
     },
     /** At the window's left, the page beside it seen (the overlay does not dim it). */
     beside: { false: "", true: "left-4" },
-    /** Keeps its top where it opened while the body grows (a form whose parts open); on a phone, full height from the
-     *  start. */
+    /** Keeps its top where it opened while the body grows (a list, a form whose parts open); on a phone, full height
+     *  from the start, or, a short `form`'s, no higher than the form: a full sheet would stand half empty. */
     grows: {
       false: "m-auto",
-      true: "mx-auto mt-[max(var(--spacing-pad),8dvh)] mb-auto max-h-[calc(100dvh-max(var(--spacing-pad),8dvh)-var(--spacing-pad)-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] phone:h-full",
+      true: `${TOP_KEPT} phone:h-full`,
+      form: TOP_KEPT,
     },
   },
   // at the left: no room shared out on that side (on a phone, the sheet's own place)

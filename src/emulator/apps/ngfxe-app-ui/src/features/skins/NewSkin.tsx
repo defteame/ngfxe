@@ -109,7 +109,7 @@ function NewSkinForm({
   return (
     <Dialog
       open
-      grows
+      grows="form"
       onClose={onClose}
       onCloseFocus={onCloseFocus}
       title="New skin"

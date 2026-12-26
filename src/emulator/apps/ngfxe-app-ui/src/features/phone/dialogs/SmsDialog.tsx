@@ -121,7 +121,7 @@ export function SmsDialog() {
         return first;
       }}
       title="Incoming text message"
-      grows
+      grows="form"
       footer={
         <>
           <Button variant="outline" onClick={close}>

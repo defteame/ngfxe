@@ -177,6 +177,26 @@ describe("the one frame", () => {
   });
 });
 
+describe("a dialog whose top stays where it opened", () => {
+  it("is full height on a phone from the start; a short form's as high as the form, else its foot stands apart", () => {
+    const opened = (grows: boolean | "form") => {
+      render(
+        <PatternDialog open onClose={() => undefined} title="Rename" grows={grows}>
+          <input aria-label="Name" />
+        </PatternDialog>,
+      );
+      const got = classes(slot("dialog-content"));
+      cleanup();
+      return got;
+    };
+    const top = "mt-[max(var(--spacing-pad),8dvh)]";
+    const has = (got: string[]) => [got.includes(top), got.includes("phone:h-full")];
+    expect(has(opened(false))).toEqual([false, false]);
+    expect(has(opened(true))).toEqual([true, true]);
+    expect(has(opened("form"))).toEqual([true, false]);
+  });
+});
+
 describe("a stacked foot", () => {
   // the window's media as the kit's `phone:` and `landscape:` variants read them (the test page's own answer none)
   const real = window.matchMedia.bind(window);

@@ -48,7 +48,7 @@ function RenameForm({
   return (
     <Dialog
       open
-      grows
+      grows="form"
       onClose={close}
       onCloseFocus={onCloseFocus}
       title="Rename skin"

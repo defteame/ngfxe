@@ -602,7 +602,8 @@ one row, its buttons sharing the width.
 
 Sizes run `small`, `default`, `question`, `wide`, `form`, `reading` and `code`. Each has its width on a phone turned on
 its side too, capped by the window less its gutters (width is what that window has). A dialog whose body grows stays
-where it opened (`grows`). The frame itself never scrolls (`overflow-clip`).
+where it opened (`grows`); on a phone it is full height from the start, a short form's (`grows="form"`) as high as the
+form. The frame itself never scrolls (`overflow-clip`).
 
 An info dialog closes by its × at desktop widths and by a full-width *Close* at its foot at phone width, beside an
 action of its own at the start. A confirmation is the `AlertDialog`, in the same frame's room: two buttons, the focus
