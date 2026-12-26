@@ -8,12 +8,16 @@ assembly's configuration names the holder `--sim` fills.
 
 - `SimCard` (`card`): the T=0 character engine in front of an `ApduBackend`; its `sim.card` section.
 - `MiniSim` (`minisim`): the built-in test card behind the engine; its `sim.minisim` section, and what a kept phone
-  keeps of the card between sessions (`MiniSim::kept`, `MiniSim::lay`).
-- `Holder`: what the phone's holder holds (`--sim`: the built-in card, with a PIN, or none).
+  keeps of the card between sessions (`MiniSim::kept`, `MiniSim::lay`). A board's description may ask for a longer
+  phone book. The plain card's section loads onto the full one.
+- `minisim::codes`: the codes of the full card (`--sim full`), as GSM 11.11 states them: PIN and PIN2 verified, changed,
+  blocked and unblocked, the request for the PIN, the files' access conditions, fixed dialling. The codes are made up.
+- `Holder`: what the phone's holder holds (`--sim`: the plain or the full built-in card, each with a PIN or without, or
+  none).
 
 ## Latent defects, kept as they are
 
-Fixing any is a golden move.
+Fixing any is a golden move. The third is not there on the full card.
 
 - PPS: PCK is never verified; a reserved F or D in TA1 gives 372.
 - Case 2: data is sent only with `90 00`; missing bytes up to P3 are `FF`.

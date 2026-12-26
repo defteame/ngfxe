@@ -89,6 +89,7 @@ pub(super) fn late(
         spec::SimCard::None => Holder::Empty,
         spec::SimCard::Mini { pin: None } => Holder::Mini,
         spec::SimCard::Mini { pin: Some(p) } => Holder::Pin(p.into_bytes()),
+        spec::SimCard::Full { pin } => Holder::Full(pin.map(String::into_bytes)),
     });
     let fold_at = o.instruments.fold_at.as_deref().map_or(Ok(Vec::new()), spec::fold_at);
     Late {

@@ -76,7 +76,7 @@ struct Valid;
 
 impl Valid {
     fn sim(r: &mut Rng) -> String {
-        ["mini", "none", "pin:", "pin:1234", "pin:12345678"][r.below(5) as usize].to_owned()
+        ["mini", "none", "pin:", "pin:1234", "pin:12345678", "full", "full:1234"][r.below(7) as usize].to_owned()
     }
     fn battery(r: &mut Rng) -> String {
         ["0", "50", "50.0", " 50", "100", "0x32", "nan", "12.5"][r.below(8) as usize].to_owned()

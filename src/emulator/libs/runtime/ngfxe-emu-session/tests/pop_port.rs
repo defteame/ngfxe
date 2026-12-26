@@ -6,6 +6,9 @@
 //! line's section. A session with the line restores it under the identity it was taken under, says so in its
 //! `restored` line, and makes the line with nothing on it. A snapshot taken after that has the line's section and the
 //! session's identity, and restores like any snapshot of the phone. A snapshot of another phone is still refused.
+//!
+//! The same of the SIM card: the apps make every phone with the full one (`--sim full`), and one made with the plain card
+//! restores onto it.
 
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::HostPath;
@@ -119,4 +122,50 @@ fn a_snapshot_of_a_phone_made_without_the_line_restores_onto_one_with_it() {
     let (theirs, _) = snapshot(&mut other);
     let (o, i) = options(&line, Some(&theirs));
     assert!(Session::open(o, i).is_err(), "another phone's snapshot");
+}
+
+#[test]
+fn a_snapshot_of_a_phone_made_with_the_plain_card_restores_onto_one_with_the_full_card() {
+    let line = [Fitted::new("pop-port", "empty")];
+    let with = |fitted: &[Fitted], sim: &str, restore: Option<&[u8]>| {
+        let (mut o, i) = options(fitted, restore);
+        o.sim.spec = String::from(sim);
+        Session::open(o, i)
+    };
+    let sim = "restored  before.snap: taken on this phone made with the plain SIM card: restored with the full one, what \
+               was on it kept";
+    let port = "restored  before.snap: taken on this phone made without its Pop-Port's accessory line: restored with \
+                the line, nothing on it";
+    // the plain card, with a PIN or without, in a phone with the line, and in one from before it
+    for (plain, full, fitted) in [
+        ("mini", "full", &line[..]),
+        ("pin:2580", "full:2580", &line[..]),
+        ("mini", "full", &[][..]),
+    ] {
+        let mut before = with(fitted, plain, None).expect("the synthetic program opens");
+        let _ = before.run(GuestDuration::Steps(2_000));
+        let (at, card) = (before.steps(), before.sim_card().expect("a card"));
+        let (old, _) = snapshot(&mut before);
+        let mut s = with(&line, full, Some(&old)).expect("the snapshot restores onto the phone with the full card");
+        let said = opened(&mut s);
+        assert_eq!(said.iter().filter(|l| *l == sim).count(), 1, "{said:#?}");
+        assert_eq!(said.iter().any(|l| l == port), fitted.is_empty(), "{said:#?}");
+        assert_eq!(s.steps(), at);
+        // the full card now, which holds more than the plain one
+        assert!(s.sim_card().expect("a card").len() > card.len());
+        let _ = s.run(GuestDuration::Steps(1_000));
+        let later = s.steps();
+        let (new, _) = snapshot(&mut s);
+        let mut again = with(&line, full, Some(&new)).expect("a snapshot of the phone with the full card restores");
+        assert!(!opened(&mut again).iter().any(|l| l.contains("taken on this phone")));
+        assert_eq!(again.steps(), later);
+        assert!(
+            with(&line, plain, Some(&new)).is_err(),
+            "the plain card is not made of the full one"
+        );
+        // another PIN, or no card, is another phone
+        for other in ["full:9999", "none"] {
+            assert!(with(&line, other, Some(&old)).is_err(), "{other}");
+        }
+    }
 }

@@ -15,6 +15,11 @@ pub const TELECOM: u16 = 0x7F10;
 pub const CONTACTS: (u16, u16) = (TELECOM, 0x6F3A);
 /// The messages.
 pub const MESSAGES: (u16, u16) = (TELECOM, 0x6F3C);
+/// The numbers that fixed dialling allows.
+pub const FIXED: (u16, u16) = (TELECOM, 0x6F3B);
+/// Not one of the card's files, whose folders have other ids: its holder's codes, whether they are asked for and how many
+/// tries are left, and whether fixed dialling is on. Only a card that has them writes it, and any other leaves it out.
+pub const CODES: (u16, u16) = (0, 1);
 
 /// One of the card's files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

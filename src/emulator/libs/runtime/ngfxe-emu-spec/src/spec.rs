@@ -241,12 +241,17 @@ pub enum SimCard {
         /// The PIN, when `pin:` gave a non-empty one (up to 8 bytes; the card does not check they are digits).
         pin: Option<String>,
     },
+    /// `full`: the test card whose PIN, PIN2 and fixed dialling work.
+    Full {
+        /// The PIN asked for at power-on, when `full:` gave a non-empty one (as [`SimCard::Mini`]'s).
+        pin: Option<String>,
+    },
 }
 
 /// The longest PIN the built-in card stores.
 pub const SIM_PIN_MAX: usize = 8;
 
-/// `--sim mini|none|pin:NNNN`.
+/// `--sim mini|none|pin:NNNN|full[:NNNN]`.
 ///
 /// # Errors
 /// [`OpenStage::Sim`]: exit 2 for another spelling; exit 4 (`SIM card init failed`) for a PIN longer than
@@ -255,27 +260,50 @@ pub fn sim(spec: &str) -> Result<SimCard, OpenError> {
     if spec == "none" {
         return Ok(SimCard::None);
     }
-    let pin = if let Some(p) = spec.strip_prefix("pin:") {
-        Some(p)
-    } else if spec == "mini" {
-        None
-    } else {
-        return Err(OpenError::new(
-            OpenStage::Sim,
-            ExitKind::Usage,
-            "--sim wants mini, none or pin:NNNN",
-        ));
+    let (full, pin) = match (spec, spec.split_once(':')) {
+        ("mini", _) => (false, ""),
+        ("full", _) => (true, ""),
+        (_, Some(("pin", p))) => (false, p),
+        (_, Some(("full", p))) => (true, p),
+        _ => {
+            return Err(OpenError::new(
+                OpenStage::Sim,
+                ExitKind::Usage,
+                "--sim wants mini, none, pin:NNNN or full[:NNNN]",
+            ));
+        }
     };
-    match pin {
-        Some(p) if p.len() > SIM_PIN_MAX => Err(OpenError::new(
+    if pin.len() > SIM_PIN_MAX {
+        return Err(OpenError::new(
             OpenStage::Sim,
             ExitKind::Internal,
             "SIM card init failed",
-        )),
-        Some("") | None => Ok(SimCard::Mini { pin: None }),
-        Some(p) => Ok(SimCard::Mini {
-            pin: Some(String::from(p)),
-        }),
+        ));
+    }
+    let pin = (!pin.is_empty()).then(|| String::from(pin));
+    Ok(if full {
+        SimCard::Full { pin }
+    } else {
+        SimCard::Mini { pin }
+    })
+}
+
+/// The `--sim` that asks for the plain card where `spec` asks for the full one with the same PIN; `None` for any other.
+#[must_use]
+pub fn plain_sim(spec: &str) -> Option<String> {
+    match spec.strip_prefix("full")? {
+        "" => Some(String::from("mini")),
+        pin => pin.starts_with(':').then(|| format!("pin{pin}")),
+    }
+}
+
+/// The `--sim` that asks for the full card where `spec` asks for the plain one with the same PIN ([`plain_sim`]'s other
+/// way); `None` for any other.
+#[must_use]
+pub fn full_sim(spec: &str) -> Option<String> {
+    match spec {
+        "mini" => Some(String::from("full")),
+        _ => spec.strip_prefix("pin:").map(|pin| format!("full:{pin}")),
     }
 }
 
@@ -600,7 +628,31 @@ mod tests {
                 pin: Some(String::from("abcd"))
             })
         );
+        let full = |pin: Option<&str>| {
+            Ok(SimCard::Full {
+                pin: pin.map(String::from),
+            })
+        };
+        assert_eq!((full_sim("none"), full_sim("full")), (None, None));
+        assert_eq!(sim("full"), full(None));
+        assert_eq!(sim("full:"), full(None));
+        assert_eq!(sim("full:2580"), full(Some("2580")));
+        for (spec, plain) in [
+            ("full", Some("mini")),
+            ("full:2580", Some("pin:2580")),
+            ("fuller", None),
+            ("mini", None),
+            ("pin:2580", None),
+            ("none", None),
+        ] {
+            assert_eq!(plain_sim(spec).as_deref(), plain, "{spec}");
+            if let Some(plain) = plain {
+                assert_eq!(full_sim(plain).as_deref(), Some(spec));
+            }
+        }
         assert_eq!(sim("pin:123456789").unwrap_err().exit, ExitKind::Internal);
+        assert_eq!(sim("full:123456789").unwrap_err().exit, ExitKind::Internal);
+        assert_eq!(sim("fuller").unwrap_err().exit, ExitKind::Usage);
         assert_eq!(sim("Mini").unwrap_err().exit, ExitKind::Usage);
         assert_eq!(fold_at(" , 5 ,"), Ok(alloc::vec![5]));
         assert_eq!(fold_at("1M,2M 0x10"), Ok(alloc::vec![1_000_000, 2_000_000, 16]));

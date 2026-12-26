@@ -534,7 +534,7 @@ pub enum NetHost {
 /// The SIM in the holder.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimOptions {
-    /// `--sim mini|none|pin:NNNN`, as spelled (default `mini`: the built-in test card, PIN disabled).
+    /// `--sim mini|none|pin:NNNN|full[:NNNN]`, as spelled (default `mini`: the built-in test card, PIN disabled).
     pub spec: String,
 }
 

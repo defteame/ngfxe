@@ -44,6 +44,7 @@ pub(crate) mod identity;
 pub mod inputs;
 pub(crate) mod internet;
 pub mod live;
+pub(crate) mod made_before;
 pub(crate) mod mms;
 pub mod open;
 pub mod probes;

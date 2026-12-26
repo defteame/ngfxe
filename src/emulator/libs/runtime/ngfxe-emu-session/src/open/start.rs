@@ -23,9 +23,9 @@ fn restore_in(
             Some(Ok(bytes)) => match dsp_mode_refusal(o, a, bytes, p).or_else(|| card_refusal(a, bytes, p)) {
                 Some(why) => Err((why, None)),
                 None => {
-                    // a snapshot of this phone taken without its Pop-Port's accessory line: restore it under the
-                    // identity it was taken under, then set the machine's back
-                    before = crate::accessory::made_before(o, a, bytes);
+                    // a snapshot of this phone made before its Pop-Port's accessory line or its full SIM card: restore it
+                    // under the identity it was taken under, then set the machine's back
+                    before = crate::made_before::made_before(o, a, bytes);
                     let id = before.as_ref().map_or(a.id, |b| b.id);
                     if before.is_some() {
                         a.machine
@@ -72,8 +72,8 @@ fn restore_in(
             sound_samples(a),
             trace_records(a)
         ));
-        if let Some(b) = &before {
-            h.always(format!("restored  {p}: {}", b.words()));
+        for words in before.iter().flat_map(crate::made_before::MadeBefore::words) {
+            h.always(format!("restored  {p}: {words}"));
         }
         if let Some(t) = &other_id {
             h.always(format!("restored  {p}: {}", t.words()));

@@ -318,6 +318,12 @@ messages and settings a person or the phone put on the built-in card. They are r
 laid back before the phone first reads the card. What the network told the card is left out, since the network starts
 anew with the phone.
 
+There are two built-in cards. The plain one (`--sim mini`, `pin:NNNN`) is the default, which the factory's images and the
+recorded runs are made with. On the full one (`--sim full`, `full:NNNN`) the codes and fixed dialling work as GSM 11.11
+states them. The apps make every phone with it. It has the plain card's files in the same places and one more, so a
+plain card's file is laid on it as on its own. A snapshot of a phone made with the plain card restores onto one made
+with the full card (the session's `made_before`). Both have the phone book that the board asks for.
+
 With no file there, the card is a new one. A run whose card's file is there and cannot be read is refused, since a
 frontend that keeps what the session leaves would write a new card over it.
 

@@ -298,7 +298,8 @@ pub struct SessionArgs {
     /// daylight saving; for --dsp lle's burst-level network ber seed speech codec cs slots); repeatable
     #[arg(long, value_name = "SPEC", help_heading = "The user and the world")]
     pub net: Vec<String>,
-    /// The SIM: mini, none or pin:NNNN
+    /// The SIM: mini, none, pin:NNNN, full or full:NNNN (the card the apps give a phone: its PIN, PIN2 and fixed
+    /// dialling work)
     #[arg(long, value_name = "SPEC", help_heading = "The user and the world")]
     pub sim: Option<String>,
     /// The board's pack as a Li-ion cell PCT % full

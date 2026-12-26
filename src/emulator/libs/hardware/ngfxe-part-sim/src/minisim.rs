@@ -20,18 +20,41 @@ use ngfxe_emu_state::{Visit, Visitor};
 
 use crate::card::{ApduBackend, CMD_MAX, DATA_MAX};
 
+pub mod codes;
+
 /// Files the card can hold.
 pub const MINISIM_FILES: usize = 32;
-/// Every EF's bytes, back to back, on a card with a phone book of [`NAMES`].
+/// Every EF's bytes, back to back, on a card with the phone book of 10 names.
 pub const MINISIM_POOL: usize = 3200;
-/// The names a card's phone book holds unless a board asks for another ([`MiniSim::with_names`]).
+/// The names a card's phone book holds unless a board asks for more ([`Make::names`]).
 pub const NAMES: u16 = 10;
 /// The most names a phone book can hold: a record's number is a byte, and FF is reserved (GSM 11.11 §9.2.5).
 const NAMES_MOST: u16 = 254;
 /// A name's record: 14 bytes of name, then the number (GSM 11.11 §10.5.1).
 const NAME_LEN: u8 = 28;
+/// The numbers that fixed dialling allows, on a card with it.
+const FIXED: u16 = 10;
 /// The `sim.minisim` section's version.
 pub const STATE_VERSION: u32 = 1;
+
+/// How a card is made.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct Make {
+    /// The names its phone book holds as its board asks: 10 to 254.
+    pub names: u16,
+    /// Whether it has its holder's codes and fixed dialling as GSM 11.11 states them ([`codes`]): the full card. The plain
+    /// one takes any code at its commands but a wrong PIN at VERIFY CHV, counts no tries, and does not offer fixed dialling.
+    pub codes: bool,
+}
+
+impl Default for Make {
+    fn default() -> Make {
+        Make {
+            names: NAMES,
+            codes: false,
+        }
+    }
+}
 
 /// Whether `kept` reads as a kept card ([`MiniSim::kept`]'s), whatever of it a card takes.
 ///
@@ -45,8 +68,9 @@ pub fn kept_reads(kept: &[u8]) -> Result<(), &'static str> {
 /// The files a kept card holds, as (parent, id): what a person or the phone's own settings put on it. The network's
 /// files (the location, the keys, the forbidden networks) are left out: the virtual network starts anew with the
 /// phone, and so does what it told the card. The card's facts (its identity, its services) are the build's.
-const KEPT_FILES: [(u16, u16); 8] = [
+const KEPT_FILES: [(u16, u16); 9] = [
     sim::CONTACTS,
+    sim::FIXED,       // on a card with fixed dialling
     (0x7F10, 0x6F40), // the own numbers
     sim::MESSAGES,
     (0x7F10, 0x6F42), // the message settings
@@ -94,6 +118,8 @@ pub struct MiniSim {
     chv1_enabled: bool,
     pin1: [u8; 8],
     n_unsupported: u64,
+    /// The holder's codes and what they open, on a card made with them.
+    codes: Option<codes::Codes>,
 }
 
 // The card's files.
@@ -105,6 +131,10 @@ const AD: [u8; 4] = [0x00, 0x00, 0x00, 0x02];
 /// Phase 2.
 const PHASE: [u8; 1] = [0x02];
 const SST: [u8; 5] = [0xCF, 0x30, 0xC3, 0x00, 0x03];
+/// The file it is in.
+const SERVICES: u16 = 0x6F38;
+/// Its first byte with fixed dialling (service 3) as well.
+const SST_FIXED: u8 = 0xFF;
 /// English.
 const LP: [u8; 4] = [0x01, 0xFF, 0xFF, 0xFF];
 /// 112, 999.
@@ -150,6 +180,7 @@ impl MiniSim {
             chv1_enabled: false,
             pin1: [0; 8],
             n_unsupported: 0,
+            codes: None,
         }
     }
 
@@ -192,28 +223,30 @@ impl MiniSim {
         Some(i)
     }
 
-    /// The card with a phone book of [`NAMES`].
+    /// The plain card where its board asks for nothing more ([`Make::default`]).
     ///
     /// # Errors
     ///
-    /// [`MiniSim::with_names`]'s.
+    /// [`MiniSim::made`]'s.
     pub fn new(pin: Option<&[u8]>) -> Result<MiniSim, ResultCode> {
-        MiniSim::with_names(pin, NAMES)
+        MiniSim::made(pin, Make::default())
     }
 
-    /// The card, its phone book of `names` records: its files, the MF selected, CHV1 disabled unless `pin` gives one (up
-    /// to 8 ASCII digits, read as a NUL-terminated string: the bytes before the first NUL; empty means none).
+    /// The card made as `make` says: its files, the MF selected, CHV1 disabled unless `pin` gives one (up to 8 ASCII
+    /// digits, read as a NUL-terminated string: the bytes before the first NUL; empty means none).
     ///
     /// # Errors
     ///
-    /// `ERR_INVAL` for a PIN longer than 8 bytes, and for a phone book of fewer than [`NAMES`] or more than 254 records;
+    /// `ERR_INVAL` for a PIN longer than 8 bytes, and for a phone book of fewer than 10 or more than 254 records;
     /// `ERR_NOMEM` if the files outgrew the pool (they do not).
-    pub fn with_names(pin: Option<&[u8]>, names: u16) -> Result<MiniSim, ResultCode> {
-        if !(NAMES..=NAMES_MOST).contains(&names) {
+    pub fn made(pin: Option<&[u8]>, make: Make) -> Result<MiniSim, ResultCode> {
+        if !(NAMES..=NAMES_MOST).contains(&make.names) {
             return Err(ResultCode::ErrInval);
         }
-        let book = names * u16::from(NAME_LEN);
-        let mut m = MiniSim::empty(MINISIM_POOL + usize::from(book - NAMES * u16::from(NAME_LEN)));
+        let record = u16::from(NAME_LEN);
+        let fixed = if make.codes { FIXED * record } else { 0 };
+        let book = make.names * record;
+        let mut m = MiniSim::empty(MINISIM_POOL + usize::from(book - NAMES * record + fixed));
         let mut ok = true;
         let mf = m.add(0x3F00, 0x0000, 1, 0, 0, 0, &[], 0);
         ok &= mf.is_some();
@@ -237,7 +270,7 @@ impl MiniSim {
         ok &= m.add(0x6F20, 0x7F20, 4, 0, 0, 9, &KC, 0xFF).is_some();
         ok &= m.add(0x6F30, 0x7F20, 4, 0, 0, 24, &[], 0xFF).is_some(); // PLMNsel
         ok &= m.add(0x6F31, 0x7F20, 4, 0, 0, 1, &HPLMN, 0xFF).is_some();
-        ok &= m.add(0x6F38, 0x7F20, 4, 0, 0, 5, &SST, 0xFF).is_some();
+        ok &= m.add(SERVICES, 0x7F20, 4, 0, 0, 5, &SST, 0xFF).is_some();
         ok &= m.add(0x6F45, 0x7F20, 4, 0, 0, 10, &[], 0xFF).is_some(); // CBMI
         ok &= m.add(0x6F46, 0x7F20, 4, 0, 0, 17, &SPN, 0xFF).is_some();
         ok &= m.add(0x6F48, 0x7F20, 4, 0, 0, 10, &[], 0xFF).is_some(); // CBMID
@@ -250,6 +283,9 @@ impl MiniSim {
         ok &= m.add(0x6FAD, 0x7F20, 4, 0, 0, 4, &AD, 0xFF).is_some();
         ok &= m.add(0x6FAE, 0x7F20, 4, 0, 0, 1, &PHASE, 0xFF).is_some();
         ok &= m.add(0x6FB7, 0x7F20, 4, 0, 0, 6, &ECC, 0xFF).is_some();
+        if make.codes {
+            ok &= m.add(sim::FIXED.1, 0x7F10, 4, 1, NAME_LEN, fixed, &[], 0xFF).is_some();
+        }
         if !ok {
             return Err(ResultCode::ErrNomem); // the tables above outgrew the pool
         }
@@ -258,11 +294,16 @@ impl MiniSim {
         m.pin1 = [0xFF; 8];
         let pin = pin.map(|p| p.split(|&b| b == 0).next().unwrap_or(&[]));
         if let Some(p) = pin.filter(|p| !p.is_empty()) {
-            if p.len() > m.pin1.len() {
-                return Err(ResultCode::ErrInval);
-            }
-            m.pin1[..p.len()].copy_from_slice(p);
+            m.pin1 = codes::code(p).ok_or(ResultCode::ErrInval)?;
             m.chv1_enabled = true;
+        }
+        if make.codes {
+            m.codes = Some(codes::Codes::new(m.pin1, make.names));
+            if !m.chv1_enabled {
+                m.pin1 = codes::code(codes::PIN.as_bytes()).ok_or(ResultCode::ErrInval)?;
+            }
+            let services = m.data_start(m.find(SERVICES, 0x7F20));
+            m.pool[services] = SST_FIXED;
         }
         Ok(m)
     }
@@ -304,10 +345,12 @@ impl MiniSim {
         r[14] = ndf;
         r[15] = nef;
         r[16] = 4; // CHVs, UNBLOCK CHVs, admin
-        r[18] = 0x83; // 3 tries left
-        r[19] = 0x8A;
-        r[20] = 0x83;
-        r[21] = 0x8A;
+        // the tries left: CHV1, its unblocking code, CHV2, its unblocking code
+        let tries = self
+            .codes
+            .as_ref()
+            .map_or([0x83, 0x8A, 0x83, 0x8A], codes::Codes::status);
+        r[18..22].copy_from_slice(&tries);
         22
     }
 
@@ -328,6 +371,9 @@ impl MiniSim {
         r[12] = 2;
         r[13] = f.structure;
         r[14] = f.reclen;
+        if let Some([read, invalidate, status]) = self.access_bytes(i) {
+            (r[8], r[10], r[11]) = (read, invalidate, status);
+        }
         15
     }
 
@@ -379,6 +425,13 @@ impl MiniSim {
             let at = self.data_start(i);
             out.extend_from_slice(&self.pool[at..at + usize::from(f.size)]);
         }
+        if let Some(codes) = self.codes_kept() {
+            for n in [sim::CODES.0, sim::CODES.1, codes.len() as u16] {
+                out.extend_from_slice(&n.to_be_bytes());
+            }
+            out.push(0);
+            out.extend_from_slice(&codes);
+        }
         out
     }
 
@@ -390,8 +443,12 @@ impl MiniSim {
     /// Bytes that are not a kept card, or one cut short; the card is then as it was.
     pub fn lay(&mut self, kept: &[u8]) -> Result<(), &'static str> {
         let mut pool = self.pool.clone();
+        let mut codes = None;
         for f in sim::files(kept)? {
             let File { id, record, bytes } = f?;
+            if id == sim::CODES {
+                codes = Some(bytes);
+            }
             let i = self.find(id.1, id.0);
             if !KEPT_FILES.contains(&id) || i < 0 || self.f[i as usize].reclen != record {
                 continue;
@@ -402,6 +459,9 @@ impl MiniSim {
             pool[at..at + n].copy_from_slice(&bytes[..n]);
         }
         self.pool = pool;
+        if let Some(codes) = codes {
+            self.lay_codes(codes);
+        }
         Ok(())
     }
 }
@@ -413,6 +473,9 @@ impl ApduBackend for MiniSim {
         let d = &cmd[5..];
         if cla != 0xA0 {
             return (0x6E00, 0); // not a GSM SIM command
+        }
+        if let Some(sw) = self.code_command(ins, p2, p3, d) {
+            return (sw, 0);
         }
         match ins {
             0xA4 => {
@@ -478,6 +541,9 @@ impl ApduBackend for MiniSim {
                 if self.cur_ef < 0 {
                     return (0x9400, 0);
                 }
+                if let Some(sw) = self.refused(false) {
+                    return (sw, 0);
+                }
                 let f = self.f[self.cur_ef as usize];
                 if f.structure != 0 {
                     return (0x9408, 0);
@@ -495,6 +561,9 @@ impl ApduBackend for MiniSim {
                 // READ RECORD
                 if self.cur_ef < 0 {
                     return (0x9400, 0);
+                }
+                if let Some(sw) = self.refused(false) {
+                    return (sw, 0);
                 }
                 let f = self.f[self.cur_ef as usize];
                 if f.structure == 0 || f.reclen == 0 {
@@ -523,6 +592,9 @@ impl ApduBackend for MiniSim {
                 if self.cur_ef < 0 {
                     return (0x9400, 0);
                 }
+                if let Some(sw) = self.refused(true) {
+                    return (sw, 0);
+                }
                 let f = self.f[self.cur_ef as usize];
                 let off = (u32::from(p1) << 8) | u32::from(p2);
                 if off + u32::from(p3) > u32::from(f.size) {
@@ -537,6 +609,9 @@ impl ApduBackend for MiniSim {
                 // UPDATE RECORD
                 if self.cur_ef < 0 {
                     return (0x9400, 0);
+                }
+                if let Some(sw) = self.refused(true) {
+                    return (sw, 0);
                 }
                 let f = self.f[self.cur_ef as usize];
                 if f.reclen == 0 {
@@ -583,6 +658,7 @@ impl ApduBackend for MiniSim {
         self.cur_ef = -1;
         self.resp_n = 0;
         self.last_rec = 0;
+        self.codes_at_power_on();
     }
 }
 
@@ -591,7 +667,71 @@ impl ApduBackend for MiniSim {
 impl Visit for MiniSim {
     fn visit(&mut self, v: &mut dyn Visitor) {
         v.field("m->nf");
-        v.fact(u64::from(self.nf), "the card's number of files");
+        if v.loading() && self.codes.is_some() {
+            let mut nf = 0;
+            v.u64(&mut nf);
+            if v.ok() && nf < u64::from(self.nf) {
+                self.load_plain(nf, v);
+                return;
+            }
+            self.same_files(nf, v);
+        } else {
+            v.fact(u64::from(self.nf), "the card's number of files");
+        }
+        self.visit_from_files(v);
+    }
+}
+
+impl MiniSim {
+    /// Refuses a section whose card has another number of files, `nf`, in the words of a build fact.
+    fn same_files(&self, nf: u64, v: &mut dyn Visitor) {
+        if v.ok() && nf != u64::from(self.nf) {
+            let why = alloc::format!(
+                "{}: the card's number of files is {nf} in the snapshot and {} in this machine",
+                v.section(),
+                self.nf
+            );
+            v.fail(ResultCode::ErrMismatch, why);
+        }
+    }
+
+    /// Loads the section of a plain card of `nf` files onto this one, which has codes: a snapshot of a phone made with the
+    /// plain card goes on with the full one. The phone was let in, and what it read of the card so far still holds: the
+    /// files it knows are in the same places, and longer at most.
+    fn load_plain(&mut self, nf: u64, v: &mut dyn Visitor) {
+        let Some((asked, names)) = self.codes.as_ref().map(codes::Codes::made_as) else {
+            return;
+        };
+        let pin = (asked[0] != 0xFF).then_some(&asked[..]);
+        let made = |codes| MiniSim::made(pin, Make { names, codes });
+        let (Ok(mut plain), Ok(mut next)) = (made(false), made(true)) else {
+            v.fail(ResultCode::ErrInval, alloc::format!("{}: no such card", v.section()));
+            return;
+        };
+        plain.same_files(nf, v);
+        plain.visit_from_files(v);
+        if !v.ok() {
+            return;
+        }
+        for i in 0..plain.nf as usize {
+            // its services are its own
+            if plain.f[i].fid != SERVICES {
+                let (from, to) = (plain.data_start(i as i32), next.data_start(i as i32));
+                let n = usize::from(plain.f[i].size);
+                next.pool[to..to + n].copy_from_slice(&plain.pool[from..from + n]);
+            }
+        }
+        (next.cur_df, next.cur_ef, next.last_rec) = (plain.cur_df, plain.cur_ef, plain.last_rec);
+        (next.resp, next.resp_n) = (plain.resp, plain.resp_n);
+        next.n_unsupported = plain.n_unsupported;
+        if let Some(codes) = &mut next.codes {
+            codes.let_in();
+        }
+        *self = next;
+    }
+
+    /// The section past the number of files.
+    fn visit_from_files(&mut self, v: &mut dyn Visitor) {
         let nf = (self.nf as usize).min(MINISIM_FILES);
         for f in &self.f[..nf] {
             v.field("f->fid");
@@ -650,6 +790,10 @@ impl Visit for MiniSim {
         v.bytes(&mut self.pin1);
         v.field("m->n_unsupported");
         v.u64(&mut self.n_unsupported);
+        // on a card made without them the section ends here
+        if let Some(codes) = &mut self.codes {
+            codes.visit(v);
+        }
     }
 }
 
@@ -718,7 +862,11 @@ mod tests {
                 Err(_) => assert_eq!(m, fresh, "{n}"),
             }
         }
-        assert_eq!(whole, KEPT_FILES.len(), "only a cut between two files reads");
+        assert_eq!(
+            whole,
+            KEPT_FILES.len() - 1,
+            "only a cut between two files reads (it has no fixed numbers)"
+        );
         assert_eq!(fresh.clone().lay(b"PK\x03\x04"), Err("not a kept SIM card"));
         let mut later = kept.clone();
         later[4] = 2;
@@ -752,7 +900,8 @@ mod tests {
     /// A longer phone book lengthens that file alone, and takes what a card of ten names kept.
     #[test]
     fn a_phone_book_is_as_long_as_the_board_asks() {
-        let (ten, long) = (MiniSim::new(None).unwrap(), MiniSim::with_names(None, 250).unwrap());
+        let made = |names| MiniSim::made(None, Make { names, codes: false });
+        let (ten, long) = (MiniSim::new(None).unwrap(), made(250).unwrap());
         assert_eq!((ten.pool().len(), long.pool().len()), (3200, 3200 + 240 * 28));
         for (a, b) in ten.files().iter().zip(long.files()) {
             let book = (a.parent, a.fid) == (0x7F10, 0x6F3A);
@@ -766,7 +915,7 @@ mod tests {
         assert!(m.pool()[at..at + 280].iter().all(|b| *b == 0x43));
         assert!(m.pool()[at + 280..at + 250 * 28].iter().all(|b| *b == 0xFF));
         for names in [0, 9, 255] {
-            assert_eq!(MiniSim::with_names(None, names), Err(ResultCode::ErrInval));
+            assert_eq!(made(names), Err(ResultCode::ErrInval));
         }
     }
 }

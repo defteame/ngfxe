@@ -5,6 +5,7 @@
 
 use std::path::PathBuf;
 
+use ngfxe_emu_spec::spec;
 use ngfxe_host::roots;
 
 use crate::defs::{self, Defs};
@@ -91,6 +92,10 @@ pub struct Common {
     /// Add --net SPEC to every phase, after its own options (off: no network); start snapshots use it too
     #[arg(long, value_name = "SPEC")]
     net: Option<String>,
+    /// Give every phase the full SIM card, as the apps do (--sim full, with the phase's own PIN; an empty holder stays
+    /// empty); start snapshots use it too
+    #[arg(long)]
+    full_sim: bool,
     /// Device content folder for a phase's {device-content} (default: NGFXE_DEVICE_CONTENT, else
     /// modules/ngfxe-assets/device-content/); a job whose file is missing is skipped, with a line saying so
     #[arg(long, value_name = "DIR")]
@@ -108,25 +113,36 @@ impl Common {
         job::device_content(self.device_content.as_deref(), roots::repository().as_deref())
     }
 
-    /// The definitions with `--dsp` and `--net` appended to every phase's options, so the runs, the starts' identities
-    /// and their makers see them as the phase's own.
+    /// The definitions with `--dsp` and `--net` appended to every phase's options and `--full-sim`'s card in them, so the
+    /// runs, the starts' identities and their makers see them as the phase's own.
     pub(crate) fn with_options(&self, mut d: Defs) -> Defs {
         let extra: Vec<String> = [("--dsp", &self.dsp), ("--net", &self.net)]
             .into_iter()
             .filter_map(|(flag, v)| v.as_ref().map(|v| [flag.to_owned(), v.clone()]))
             .flatten()
             .collect();
-        if !extra.is_empty() {
-            for s in &mut d.scenarios {
-                for ph in &mut s.phases {
-                    ph.args.extend(extra.iter().cloned());
-                    for args in ph.args_by.values_mut() {
-                        args.extend(extra.iter().cloned());
-                    }
+        for ph in d.scenarios.iter_mut().flat_map(|s| &mut s.phases) {
+            for args in core::iter::once(&mut ph.args).chain(ph.args_by.values_mut()) {
+                args.extend(extra.iter().cloned());
+                if self.full_sim {
+                    with_full_sim(args);
                 }
             }
         }
         d
+    }
+}
+
+/// The card in `args`' holder made the full one ([`spec::full_sim`]); a phase that names none has the plain card.
+fn with_full_sim(args: &mut Vec<String>) {
+    let at = args.iter().position(|a| a == "--sim").map(|i| i + 1);
+    match at.and_then(|i| args.get_mut(i)) {
+        Some(card) => {
+            if let Some(full) = spec::full_sim(card) {
+                *card = full;
+            }
+        }
+        None => args.extend(["--sim", "full"].map(String::from)),
     }
 }
 
@@ -311,5 +327,14 @@ mod tests {
         // the starts' identity: both options shape the machine
         let (machine, _) = start::split(&p[0].args).unwrap();
         assert_eq!(machine, p[0].args);
+        // the full card, with a phase's own PIN; an empty holder stays empty
+        let mut args = ["--steps", "5"].map(String::from).to_vec();
+        with_full_sim(&mut args);
+        assert_eq!(args, ["--steps", "5", "--sim", "full"]);
+        for (own, card) in [("pin:1234", "full:1234"), ("none", "none")] {
+            let mut args = ["--sim", own, "--steps", "5"].map(String::from).to_vec();
+            with_full_sim(&mut args);
+            assert_eq!(args, ["--sim", card, "--steps", "5"]);
+        }
     }
 }

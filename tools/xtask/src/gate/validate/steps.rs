@@ -1806,10 +1806,10 @@ pub(super) static STEPS: &[Row] = &[
         }),
     ).on_builds("upp"),
     // a contact and a text message put on the SIM card in one session, read in the next from the card's file beside the
-    // die, and that session's replay
+    // die, and that session's replay; then the phone goes on with the full card, started and restored
     Row::new(
         "sim-kept",
-        "the SIM card kept between a phone's sessions, with its replay, on the shipped models (sim_kept)",
+        "the SIM card kept between a phone's sessions, replayed, then the full one, on the shipped models (sim_kept)",
         In::Default,
         Run::Trial(Trial {
             package: "ngfxe-tests",

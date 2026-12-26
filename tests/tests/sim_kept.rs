@@ -5,6 +5,11 @@
 //! (`start.nor`, `start.sim`), as the apps keep a phone. The second session's log, replayed by `ngfxe run --replay` with
 //! the file beside the die, is the same machine in every section; without the file, the replay is refused by its name.
 //!
+//! Both sessions have the plain card (`--sim mini`), which a phone made by an earlier version of the apps was kept with.
+//! The phone goes on with the full one (`--sim full`) both ways an app opens it: started from what the first session
+//! left, and restored from the second one's snapshot. The contact and the texts are there, another text comes in, and
+//! the started phone takes another contact.
+//!
 //! The texts are counted in the card's file on every phone. The 1100, the 2300 and the 1600 keep the card from a PC
 //! ([`TO_ITSELF`]): their contact is the phone's own, in its die, and the texts are not asked for over the cable.
 //!
@@ -16,19 +21,26 @@ use std::path::Path;
 use std::time::Duration;
 
 use ngfxe_emu_proto::api::Command;
-use ngfxe_emu_proto::common::MediaSlot;
+use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_emu_session::open::media::SIM;
 use ngfxe_hostlink::virtual_pc::{Job, Outcome};
 use ngfxe_pc::fbus::Memory;
+use ngfxe_pc::fbus::decode::PhonebookEntry;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
-use ngfxe_tests::session::{Linked, Logged, in_process, replay_and_hold};
+use ngfxe_tests::session::{Linked, Logged, in_process, replay_and_hold, steady};
 
 const NAME: &str = "Ada Example";
 const NUMBER: &str = "+15550123";
 const FROM: &str = "+15550100";
-const TEXTS: [&str; 2] = ["Kept on the card", "Came later"];
+const TEXTS: [&str; 3] = ["Kept on the card", "Came later", "Came last"];
+
+/// The cards `--sim` names: the plain one, and the full one.
+const PLAIN: &str = "mini";
+const FULL: &str = "full";
+/// The last place for a contact, on the card of every phone here.
+const LAST: u16 = 10;
 
 /// The builds that refuse a PC the SIM card's contacts, to write (cause 0x29) and to read (0x3D), and give it no texts
 /// \[C:run\].
@@ -44,7 +56,7 @@ fn memory(build: &str) -> Memory {
 }
 
 /// How often each of [`TEXTS`] is in the card's contents, where a message's characters lie packed, seven bits each.
-fn on_card(sim: &[u8]) -> [usize; 2] {
+fn on_card(sim: &[u8]) -> [usize; 3] {
     TEXTS.map(|text| {
         let (mut packed, mut bits, mut held) = (Vec::new(), 0u32, 0);
         for b in text.bytes() {
@@ -64,6 +76,8 @@ fn on_card(sim: &[u8]) -> [usize; 2] {
 /// Steps to a phone at rest on every build, and from a text sent to it to its being taken in.
 const AT_REST: u64 = 600_000_000;
 const DELIVERED: u64 = 150_000_000;
+/// From a phone at rest to a text in [`full_card`]'s started session, on the phones of [`TO_ITSELF`].
+const QUIET: u64 = 60_000_000;
 
 /// The job's answer, within a minute of guest time.
 fn job(d: &mut Linked, job: Job) -> Outcome {
@@ -82,14 +96,20 @@ fn text_in(d: &mut Linked, text: &str) {
     d.run_to(to);
 }
 
-/// A session on `die`, at rest, with the card's contents `sim` laid where given.
-fn open(test: &str, build: &str, die: &Path, sim: Option<Vec<u8>>) -> Linked {
+/// A session on `die` with the card `card`, at rest, with the card's contents `sim` laid where given, restored from
+/// `snapshot` where given.
+fn open(test: &str, build: &str, die: &Path, card: &str, sim: Option<Vec<u8>>, snapshot: Option<&[u8]>) -> Linked {
     let mut d = Linked::open(test, die, |o, i| {
         if ngfxe_tests::builds()
             .get(build)
             .is_some_and(|b| b.recorded_on_own_code())
         {
             o.machine.dsp = DspChoice::Lle;
+        }
+        o.sim.spec = String::from(card);
+        if let Some(bytes) = snapshot {
+            o.snapshots.restore = Some(HostPath(String::from("before.snap")));
+            i.restore = Some(Ok(bytes.to_vec()));
         }
         i.media.extend(sim.map(|b| (MediaSlot(String::from(SIM)), Ok(b))));
     });
@@ -99,7 +119,7 @@ fn open(test: &str, build: &str, die: &Path, sim: Option<Vec<u8>>) -> Linked {
 
 /// The first session: a contact and a text message put on the card, the die and the card's file written into `dir`.
 fn first(test: &str, build: &str, die: &Path, dir: &Path) {
-    let mut d = open(test, build, die, None);
+    let mut d = open(test, build, die, PLAIN, None, None);
     text_in(&mut d, TEXTS[0]);
     let w = job(
         &mut d,
@@ -119,45 +139,127 @@ fn first(test: &str, build: &str, die: &Path, dir: &Path) {
     let sim = end.sim.unwrap_or_else(|| panic!("{test}: nothing was put on the card"));
     assert_eq!(
         on_card(&sim),
-        [1, 0],
+        [1, 0, 0],
         "{test}: the texts on the card after the first session"
     );
     std::fs::write(dir.join("start.sim"), sim).expect("the card's file written");
 }
 
-/// The second session, from what the first left: the contact and the message are there, another message arrives.
-fn second(test: &str, build: &str, dir: &Path) -> Logged {
-    let sim = std::fs::read(dir.join("start.sim")).expect("the card's file");
-    let mut d = open(test, build, &dir.join("start.nor"), Some(sim));
-    text_in(&mut d, TEXTS[1]);
-    let Outcome::Phonebook(book) = job(
-        &mut d,
-        Job::ReadPhonebook {
-            memory: memory(build),
-            first: 1,
-            last: 2,
-        },
-    ) else {
-        panic!("{test}: the card's contacts");
+/// The contacts the card (or the phone, [`TO_ITSELF`]) gives a PC at `first` to `last`.
+fn contacts(d: &mut Linked, build: &str, first: u16, last: u16) -> Vec<PhonebookEntry> {
+    let read = Job::ReadPhonebook {
+        memory: memory(build),
+        first,
+        last,
     };
+    match job(d, read) {
+        Outcome::Phonebook(book) => book,
+        other => panic!("{}: the card's contacts: {other:?}", d.test),
+    }
+}
+
+/// The contact and the first `n` of [`TEXTS`] are on the card, and the phone gives them.
+fn holds(d: &mut Linked, build: &str, n: usize) {
+    let test = d.test.clone();
+    let book = contacts(d, build, 1, 2);
     // a card's name field is filled with spaces
     assert_eq!(book[0].name.as_deref().map(str::trim_end), Some(NAME), "{test}");
     assert_eq!(book[0].numbers.as_deref(), Some(&[String::from(NUMBER)][..]), "{test}");
     assert_eq!(book[1].error.as_deref(), Some("empty"), "{test}");
     if !TO_ITSELF.contains(&build) {
-        let Outcome::Sms(read) = job(&mut d, Job::ReadSms) else {
+        let Outcome::Sms(read) = job(d, Job::ReadSms) else {
             panic!("{test}: the Inbox");
         };
         let mut texts: Vec<&str> = read.messages.iter().filter_map(|m| m.text.as_deref()).collect();
         texts.sort_unstable();
-        assert_eq!(texts, [TEXTS[1], TEXTS[0]], "{test}: {:?}", read.messages);
+        let mut want = TEXTS[..n].to_vec();
+        want.sort_unstable();
+        assert_eq!(texts, want, "{test}: {:?}", read.messages);
     }
-    let sim = d.s.sim_card().unwrap_or_else(|| panic!("{test}: no card"));
-    assert_eq!(
-        on_card(&sim),
-        [1, 1],
-        "{test}: the texts on the card after the second session"
-    );
+    texts_there(d, n);
+}
+
+/// The first `n` of [`TEXTS`] are in the card's contents.
+fn texts_there(d: &Linked, n: usize) {
+    let sim = d.s.sim_card().unwrap_or_else(|| panic!("{}: no card", d.test));
+    let want: [usize; 3] = core::array::from_fn(|k| usize::from(k < n));
+    assert_eq!(on_card(&sim), want, "{}: the texts on the card", d.test);
+}
+
+/// The phone kept with the plain card, given the full one: started from what the first session left, and restored from
+/// `plain`, the second session's end.
+///
+/// A [`TO_ITSELF`] phone is asked over the cable only once, at the end of the started session. With either card, the
+/// 1600 restarts by itself at some moments near a PC's question, and a text message that comes in then is late or lost:
+/// here the text comes [`QUIET`] steps after the phone is at rest, where none of 32 runs met a restart. A restored one
+/// gives the PC its last answer from before the snapshot, and each of the three can restart after that \[C:run\].
+fn full_card(test: &str, build: &str, dir: &Path, plain: &Logged) {
+    let die = dir.join("start.nor");
+    let sim = std::fs::read(dir.join("start.sim")).expect("the card's file");
+    let to_itself = TO_ITSELF.contains(&build);
+
+    let started = format!("{test}: started with the full card");
+    let mut d = open(&started, build, &die, FULL, Some(sim.clone()), None);
+    if to_itself {
+        texts_there(&d, 1);
+        let to = d.s.steps() + QUIET;
+        d.run_to(to);
+    } else {
+        holds(&mut d, build, 1);
+    }
+    text_in(&mut d, TEXTS[1]);
+    if !to_itself {
+        let w = job(
+            &mut d,
+            Job::WritePhonebook {
+                memory: Memory::Sim,
+                location: LAST,
+                name: String::from(NAME),
+                number: String::from(NUMBER),
+            },
+        );
+        assert!(
+            matches!(&w, Outcome::PhonebookWrite(w) if w.ok),
+            "{test}: a contact at {LAST} of the full card: {w:?}"
+        );
+        let there = contacts(&mut d, build, LAST, LAST);
+        assert_eq!(
+            there[0].name.as_deref().map(str::trim_end),
+            Some(NAME),
+            "{test}: at {LAST}"
+        );
+    }
+    holds(&mut d, build, 2);
+    steady(&d.s).unwrap_or_else(|e| panic!("{started}: {e:?}"));
+    d.s.end();
+
+    let restored = format!("{test}: restored with the full card");
+    let mut d = open(&restored, build, &die, FULL, Some(sim), Some(&plain.end));
+    assert_eq!(d.s.steps(), plain.end_at, "{restored}");
+    if to_itself {
+        texts_there(&d, 2);
+    } else {
+        holds(&mut d, build, 2);
+    }
+    text_in(&mut d, TEXTS[2]);
+    if to_itself {
+        texts_there(&d, 3);
+    } else {
+        holds(&mut d, build, 3);
+    }
+    steady(&d.s).unwrap_or_else(|e| panic!("{restored}: {e:?}"));
+    d.s.end();
+    say(&format!(
+        "{test}: kept with the plain card, started and restored with the full one: all there"
+    ));
+}
+
+/// The second session, from what the first left: the contact and the message are there, another message arrives.
+fn second(test: &str, build: &str, dir: &Path) -> Logged {
+    let sim = std::fs::read(dir.join("start.sim")).expect("the card's file");
+    let mut d = open(test, build, &dir.join("start.nor"), PLAIN, Some(sim), None);
+    text_in(&mut d, TEXTS[1]);
+    holds(&mut d, build, 2);
     d.command(Command::SaveSnapshot);
     let (end_at, end) = d.saves.last().cloned().expect("the end snapshot");
     d.s.end();
@@ -181,6 +283,7 @@ fn trial(build: &str) {
     let logged = second(&test, build, dir);
     let start = dir.join("start.nor");
     replay_and_hold(&test, &start, dir, &logged);
+    full_card(&test, build, dir, &logged);
     // without the card's file the logged session cannot be had again
     std::fs::remove_file(dir.join("start.sim")).expect("the card's file removed");
     let (code, _, err) = in_process(&[
