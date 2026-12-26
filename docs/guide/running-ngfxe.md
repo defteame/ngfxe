@@ -509,7 +509,7 @@ Infrared has to be switched on in the phone each time:
 
 | Phone | Where |
 |---|---|
-| 6220, 5140, 6020 | *Menu › Settings › Connectivity › Infrared* |
+| 6220, 5140, 6020, 6230 | *Menu › Settings › Connectivity › Infrared* |
 | 6610i, 7250i | *Menu › Connectivity › Infrared* |
 | 8310 | *Menu › Infrared* |
 | 6600 | *Menu › Connect. › Infrared* |
@@ -545,6 +545,26 @@ and the 7610 (*Menu › Connect. › Bluetooth* on both), and the 6230 (*Menu �
   headset button* in *Actions* takes a call and ends one; with no call, it dials the last number.
 - Your computer's own Bluetooth is not used. PC tools reach the phone by its cable or infrared, not by Bluetooth.
 - On the command line, `ngfxe run --bluetooth STEP:WHAT` does the same at a given step (`ngfxe run --help`).
+
+### The phone as a modem
+
+A phone with infrared is a modem too, as the real one is. A program on the PC dials up through it, and gets on the
+network the phone is on and, when that is on in the phone's *Configuration*, on the internet.
+
+1. Switch infrared on in the phone ([where](#infrared)).
+2. Run `ngfxe irda gateway --tcp PORT --modem 6103`, with `PORT` the infrared link's port.
+3. Connect the program to port 6103 on 127.0.0.1. It speaks to the modem there: AT commands first, then PPP.
+
+| Setting | Value |
+|---|---|
+| Access point | `AT+CGDCONT=1,"IP","internet"` |
+| Number | `*99***1#` |
+| Name and password | leave both empty |
+
+The phone gives the PC its address and the name servers. One program at a time.
+
+ngfxe's own trials make such a call on every phone with infrared and fetch a picture from the operator's site. No
+system's own dialler has been tried.
 
 ### When a tool gets no answer
 
