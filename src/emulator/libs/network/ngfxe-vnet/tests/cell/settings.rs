@@ -902,3 +902,51 @@ fn test_settings_named_in_the_script() {
     );
     assert_eq!(m[1].0, browser::PORT, "the network's own");
 }
+
+/// A phone with a Sync program that takes the OTA settings format gets that program's settings as a message of their
+/// own to port 49996, behind the others with all of them; a phone without the program, or a network without the
+/// service, has the messages it had.
+#[test]
+fn the_sync_settings_of_the_older_form_are_a_message_of_their_own() {
+    use ngfxe_vnet::ota::{self, Carry, Handset, Settings, SettingsFormat, Takes, browser, syncset};
+    let cell = |sync| VnetCell {
+        gprs: true,
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        sync,
+        ..VnetCell::default()
+    };
+    let phone = |sync| Handset {
+        takes: Some(Takes::Ota),
+        poc: false,
+        mail: false,
+        stream: false,
+        port_wait_s: 0,
+        sync,
+    };
+    let s = Settings::of(&cell(true));
+    let all = [
+        (browser::PORT, SettingsFormat::Browser),
+        (browser::PORT, SettingsFormat::OtaMms),
+        (syncset::PORT, SettingsFormat::OtaSync),
+    ];
+    for (service, program, carry, want) in [
+        (true, true, Carry::Sync, &all[2..]),
+        (true, true, Carry::All, &all[..]),
+        (true, false, Carry::All, &all[..2]),
+        (false, true, Carry::All, &all[..2]),
+        (true, false, Carry::Sync, &all[..0]),
+        (false, true, Carry::Sync, &all[..0]),
+    ] {
+        let mut t = network(cell(service), phone(program));
+        assert_eq!(
+            t.n.carry_to_ms(&mut t.fx, carry),
+            !want.is_empty(),
+            "{service} {program} {carry:?}"
+        );
+        let want: Vec<(u16, Vec<u8>)> = (0u8..)
+            .zip(want)
+            .map(|(i, (port, f))| (*port, ota::message(&s, *f, i, b"").pdu))
+            .collect();
+        assert_eq!(held(&t.n), want, "{service} {program} {carry:?}");
+    }
+}

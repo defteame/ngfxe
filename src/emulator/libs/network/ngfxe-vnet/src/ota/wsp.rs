@@ -5,7 +5,7 @@
 
 use alloc::vec::Vec;
 
-use ngfxe_media::wsp::{put_uintvar, put_value_length, short};
+use ngfxe_media::wsp::{put_long, put_uintvar, put_value_length, short};
 
 /// The PDU type of Push (WAP-230 §8.2.1, Table 34).
 pub const PDU_PUSH: u8 = 0x06;
@@ -22,6 +22,8 @@ pub const PARAM_MAC: u8 = 0x12;
 pub enum Media<'a> {
     /// `Well-known-media`, a short integer.
     Known(u8),
+    /// A registered number past the short integers, a long integer.
+    Number(u16),
     /// `Extension-media`, a text string (NUL-terminated on the wire).
     Text(&'a [u8]),
 }
@@ -42,6 +44,7 @@ pub fn content_type(media: Media<'_>, params: &[(u8, Value<'_>)]) -> Vec<u8> {
     let mut body = Vec::new();
     match media {
         Media::Known(c) => body.push(short(c)),
+        Media::Number(n) => put_long(&mut body, u64::from(n)),
         Media::Text(t) => {
             body.extend_from_slice(t);
             body.push(0);

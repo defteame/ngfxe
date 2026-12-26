@@ -15,9 +15,9 @@
 //! **The phone's form** ([`Handset`], from the build's descriptor) is what the operator knows of the phone's type, as
 //! an operator's device database does.
 //!
-//! The layers, each module citing its specification: the document ([`browser`], the OTA settings format, or [`prov`],
-//! OMA client provisioning), its binary form ([`wbxml`]), the push ([`wsp`]) and the datagram over short messages
-//! ([`wdp`]), sent as SMS-DELIVERs (`ngfxe_gsm::sms::deliver_data`; 23.040, 24.011).
+//! The layers, each module citing its specification: the document ([`browser`] and [`syncset`], the OTA settings
+//! format, or [`prov`], OMA client provisioning), its binary form ([`wbxml`]), the push ([`wsp`]) and the datagram over
+//! short messages ([`wdp`]), sent as SMS-DELIVERs (`ngfxe_gsm::sms::deliver_data`; 23.040, 24.011).
 //!
 //! **Delivery.** Each part is a separate SMS-DELIVER, and everything held goes on one connection: paged, then each
 //! message on its own transaction (24.011 s5.4), TP-More-Messages-to-Send clear on all but the last, then released;
@@ -29,6 +29,7 @@ pub mod browser;
 pub mod prov;
 pub mod service;
 pub mod state;
+pub mod syncset;
 pub mod wbxml;
 pub mod wdp;
 pub mod wsp;
@@ -49,7 +50,7 @@ use ngfxe_emu_core::push::NoService;
 use crate::{CStr, Effects, SC_RETRY_S, Vnet, inc, vlog, vout};
 use crate::{Internet, VnetCell};
 
-/// Parts held for the phone at once (two settings messages of four parts).
+/// Parts held for the phone at once (two settings messages of four parts, or three of two or three).
 pub const OTA_Q: usize = 8;
 /// **\[S\]** The settings' sender: the operator's short code, which the phone may show.
 pub const SENDER: &[u8] = b"1515";
@@ -94,7 +95,7 @@ pub struct Settings {
     /// [`ngfxe_ipnet::stream`]; client-provisioning form only, [`prov::document_cp`]).
     pub stream: bool,
     /// Carry the Sync program's application (`w5`, the Sync service [`ngfxe_ipnet::sync`]; client-provisioning form
-    /// only).
+    /// only, the other has a message of its own for it: [`syncset`]).
     pub sync: bool,
     /// Give each part of the document a name of its own ([`Takes::CpByName`]; client-provisioning form only).
     pub by_name: bool,
@@ -160,6 +161,8 @@ pub enum SettingsFormat {
     /// the access point). The 6610i and 7250i announce it as *Multimedia settings received* and save it as their
     /// multimedia settings \[C:run\].
     OtaMms,
+    /// `ota-sync`: the OTA settings format's Sync settings (`SyncSettings`, OTA 7.0 §11.1), to port 49996.
+    OtaSync,
 }
 
 impl SettingsFormat {
@@ -182,6 +185,7 @@ impl SettingsFormat {
             net_options::SettingsFormat::CpUserpin => SettingsFormat::Cp(prov::Sec::UserPin),
             net_options::SettingsFormat::CpMms => SettingsFormat::CpMms,
             net_options::SettingsFormat::OtaMms => SettingsFormat::OtaMms,
+            net_options::SettingsFormat::OtaSync => SettingsFormat::OtaSync,
         })
     }
 
@@ -197,6 +201,7 @@ impl SettingsFormat {
             SettingsFormat::Cp(_) => net_options::SettingsFormat::CpNetwpin,
             SettingsFormat::CpMms => net_options::SettingsFormat::CpMms,
             SettingsFormat::OtaMms => net_options::SettingsFormat::OtaMms,
+            SettingsFormat::OtaSync => net_options::SettingsFormat::OtaSync,
         }
     }
 
@@ -238,8 +243,8 @@ pub struct Handset {
 /// A form of settings a phone takes.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Takes {
-    /// The OTA settings format: internet and MMS settings in separate messages (a document with both is taken as MMS
-    /// settings alone \[C:run, rm37-0440\]); no push-to-talk application.
+    /// The OTA settings format: internet, MMS and Sync settings in separate messages (a document with the first two is
+    /// taken as MMS settings alone \[C:run, rm37-0440\]); no push-to-talk application.
     Ota,
     /// OMA client provisioning in the form the phones take, network PIN: one document carries every application.
     Cp,
@@ -355,6 +360,8 @@ struct Services {
 /// unknown form gets the network's own.
 fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
     const NO_MMSC: &str = "this network has no MMSC (--net gprs=1,internet=operator)";
+    const NO_SYNC_PROGRAM: &str = "the phone takes no Sync settings";
+    const NO_SYNC_SERVICE: &str = "this network has no Sync service (--net sync=on)";
     let Services {
         mmsc,
         poc,
@@ -379,9 +386,15 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
             Carry::Mms => Err(NO_MMSC),
             Carry::Ptt => Err("the phone takes no push-to-talk settings"),
             Carry::Mail => Err("the phone takes no mail settings"),
-            Carry::Sync => Err("the phone takes no Sync settings"),
-            Carry::All if mmsc => Ok(vec![ota(FORMAT), ota(SettingsFormat::OtaMms)]),
-            Carry::All => Ok(vec![ota(FORMAT)]),
+            Carry::Sync if !h.sync => Err(NO_SYNC_PROGRAM),
+            Carry::Sync if !sync => Err(NO_SYNC_SERVICE),
+            Carry::Sync => Ok(vec![ota(SettingsFormat::OtaSync)]),
+            Carry::All => {
+                let mut all = vec![ota(FORMAT)];
+                all.extend(mmsc.then(|| ota(SettingsFormat::OtaMms)));
+                all.extend((sync && h.sync).then(|| ota(SettingsFormat::OtaSync)));
+                Ok(all)
+            }
         },
         Takes::Nothing => Err("the phone has no browser: it takes no settings"),
         takes @ (Takes::Cp | Takes::CpByName | Takes::CpAppAddr) => {
@@ -396,8 +409,8 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
                 Carry::Mail if !h.mail => return Err("the phone takes no mail settings"),
                 Carry::Mail if !mail => return Err("this network has no mail service (--net mail=on)"),
                 Carry::Mail => (false, false, true, false),
-                Carry::Sync if !h.sync => return Err("the phone takes no Sync settings"),
-                Carry::Sync if !sync => return Err("this network has no Sync service (--net sync=on)"),
+                Carry::Sync if !h.sync => return Err(NO_SYNC_PROGRAM),
+                Carry::Sync if !sync => return Err(NO_SYNC_SERVICE),
                 Carry::Sync => (false, false, false, true),
                 Carry::All => (mmsc, poc && h.poc, mail && h.mail, sync && h.sync),
             };
@@ -458,6 +471,11 @@ pub fn message(s: &Settings, format: SettingsFormat, tid: u8, imsi: &[u8]) -> Me
         SettingsFormat::OtaMms => Message {
             pdu: browser::push_mms(s, tid),
             dst: browser::PORT,
+            src: browser::SRC_PORT,
+        },
+        SettingsFormat::OtaSync => Message {
+            pdu: syncset::push(s, tid),
+            dst: syncset::PORT,
             src: browser::SRC_PORT,
         },
         SettingsFormat::Cp(sec) => {

@@ -297,11 +297,13 @@ pub enum SettingsFormat {
     Mail,
     /// `sync`: the settings of the phone's Sync program, likewise (on a network with the Sync service).
     Sync,
+    /// `ota-sync`: the Sync program's settings in the OTA settings format, to port 49996.
+    OtaSync,
 }
 
 impl SettingsFormat {
     /// Every format named on the command line, in refusal order.
-    pub const NAMED: [SettingsFormat; 14] = [
+    pub const NAMED: [SettingsFormat; 15] = [
         SettingsFormat::Ota,
         SettingsFormat::Oma,
         SettingsFormat::OmaNetwpin,
@@ -316,6 +318,7 @@ impl SettingsFormat {
         SettingsFormat::All,
         SettingsFormat::Mail,
         SettingsFormat::Sync,
+        SettingsFormat::OtaSync,
     ];
 
     /// Its name after `--settings-in STEP:` (empty: the network's).
@@ -337,6 +340,7 @@ impl SettingsFormat {
             SettingsFormat::All => "all",
             SettingsFormat::Mail => "mail",
             SettingsFormat::Sync => "sync",
+            SettingsFormat::OtaSync => "ota-sync",
         }
     }
 

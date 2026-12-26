@@ -33,6 +33,7 @@ const fn format_code(f: SettingsFormat) -> u8 {
         SettingsFormat::Cp(_) => 4,
         SettingsFormat::CpMms => 6,
         SettingsFormat::OtaMms => 7,
+        SettingsFormat::OtaSync => 8,
     }
 }
 

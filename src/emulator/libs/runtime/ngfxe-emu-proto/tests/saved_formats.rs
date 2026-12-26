@@ -570,6 +570,7 @@ fn the_settings_formats_are_appended() {
         SettingsFormat::All,
         SettingsFormat::Mail,
         SettingsFormat::Sync,
+        SettingsFormat::OtaSync,
     ];
     for (i, f) in all.into_iter().enumerate() {
         assert_eq!(encode_value(&f).unwrap(), [i as u8], "{f:?}");
@@ -584,6 +585,7 @@ fn the_settings_formats_are_appended() {
     assert_eq!(SettingsFormat::from_name("all"), Some(SettingsFormat::All));
     assert_eq!(SettingsFormat::from_name("mail"), Some(SettingsFormat::Mail));
     assert_eq!(SettingsFormat::from_name("sync"), Some(SettingsFormat::Sync));
+    assert_eq!(SettingsFormat::from_name("ota-sync"), Some(SettingsFormat::OtaSync));
     assert!(SettingsFormat::Ptt.by_content() && !SettingsFormat::CpMms.by_content());
 }
 
