@@ -7,8 +7,11 @@
 //! The lines \[C: the 7610's schematics; C:fw: 7.0642.0's `BC02_UART1.pdd`\]: the chip's reset (low holds it), the host's
 //! wake-up line to it, the host's RTS, and, driven by the chip, its CTS (low for "send") and its host wake-up line. The
 //! driver sends a byte only with CTS low (`0x503ECCA0`). It raises its RTS at a packet's first bytes and lowers it once
-//! it has made room (`0x503EBE34`, `0x503ED518`), so a packet begun goes whole whatever RTS says \[D: a chip that paused
-//! there would wait for the driver's timer in every packet\].
+//! it has made room (`0x503EBE34`, `0x503ED518`). It holds RTS high while the chip sleeps: once the chip's wake-up line
+//! has risen it empties its port's rings, and only then lowers RTS (`0x503EC438`, `0x503EC988`), so what came before is
+//! lost. The chip therefore begins a packet only with RTS low, [`ANSWER_US`] after the one before it, so that the host
+//! has raised its RTS at that one's header; a packet begun goes whole whatever RTS says \[D: a chip that paused there
+//! would wait for the driver's timer in every packet\].
 //!
 //! # The link
 //!
@@ -106,7 +109,7 @@ pub const READY_US: u64 = 50_000;
 
 /// The longest packet from the host the chip keeps: data as long as its buffers take, and its header.
 pub const RX_MAX: usize = 5 + BUFFERS.0 as usize;
-/// The bytes the chip may hold for the host: a packet of the controller's, or its own answers beside each other.
+/// The bytes on their way to the host: a packet, whole.
 pub const TX_MAX: usize = 512;
 
 /// Where the chip is.
@@ -133,6 +136,16 @@ mod link {
     pub(super) const STARTED: u8 = 3;
 }
 
+/// The busy pulse of CTS behind a packet from the host.
+mod busy {
+    /// None to come.
+    pub(super) const NONE: u8 = 0;
+    /// It comes once the host has taken the next packet, the answer, which has not begun.
+    pub(super) const ANSWER: u8 = 1;
+    /// It comes once the host has taken the bytes on their way.
+    pub(super) const NEXT: u8 = 2;
+}
+
 /// The chip.
 #[derive(Visit, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BlueCore2 {
@@ -155,6 +168,9 @@ pub struct BlueCore2 {
     /// The host's wake-up line as last seen.
     #[state]
     wake: bool,
+    /// The host's RTS as last seen (high: hold); it stays high where nobody tells it ([`BlueCore2::set_rts`]).
+    #[state]
+    rts: bool,
     /// CTS as the chip drives it (high: hold).
     #[state]
     cts: bool,
@@ -173,12 +189,12 @@ pub struct BlueCore2 {
     /// The step the ready event goes; 0 when none waits.
     #[state]
     ready_at: u64,
-    /// The step its answer's bytes may start; 0 when none waits.
+    /// The step its next packet's bytes may start; 0 when at once.
     #[state]
     answer_at: u64,
-    /// A packet from the host was taken: CTS goes busy once its answer is out.
+    /// The busy pulse a packet from the host is still to have ([`busy`]).
     #[state]
-    busy_after: bool,
+    pulse: u8,
     /// The host's packet so far.
     #[state]
     rx: [u8; RX_MAX],
@@ -227,6 +243,7 @@ impl BlueCore2 {
             link: link::NONE,
             reset: false,
             wake: false,
+            rts: true,
             cts: true,
             host_wake: false,
             up_at: 0,
@@ -234,7 +251,7 @@ impl BlueCore2 {
             free_at: 0,
             ready_at: 0,
             answer_at: 0,
-            busy_after: false,
+            pulse: busy::NONE,
             rx: [0; RX_MAX],
             rx_n: 0,
             tx: [0; TX_MAX],
@@ -267,7 +284,7 @@ impl BlueCore2 {
         self.cts = true;
         self.host_wake = false;
         (self.up_at, self.busy_at, self.free_at) = (0, 0, 0);
-        (self.ready_at, self.answer_at, self.busy_after) = (0, 0, false);
+        (self.ready_at, self.answer_at, self.pulse) = (0, 0, busy::NONE);
         (self.rx_n, self.tx_n) = (0, 0);
         self.controller.reset();
     }
@@ -308,6 +325,17 @@ impl BlueCore2 {
         (self.reset, self.wake)
     }
 
+    /// The host's RTS as the chip last saw it.
+    #[must_use]
+    pub const fn rts(&self) -> bool {
+        self.rts
+    }
+
+    /// The host's RTS as it stands.
+    pub const fn set_rts(&mut self, high: bool) {
+        self.rts = high;
+    }
+
     /// The host's lines as they stand at `now`: the reset and the wake-up line.
     pub fn lines(&mut self, reset: bool, wake: bool, now: u64) {
         if !reset {
@@ -341,12 +369,13 @@ impl BlueCore2 {
     }
 
     /// Sleeps if started, the host's wake-up line low and nothing waits for the host; a busy CTS pending is dropped.
-    const fn sleep_if_idle(&mut self) {
-        if self.started() && !self.wake && self.awake() && self.tx_n == 0 && self.ready_at == 0 {
+    fn sleep_if_idle(&mut self) {
+        let waits = self.tx_n != 0 || self.controller.next_len() != 0 || self.ready_at != 0;
+        if self.started() && !self.wake && self.awake() && !waits {
             self.phase = phase::ASLEEP;
             self.cts = true;
             self.host_wake = false;
-            self.busy_after = false;
+            self.pulse = busy::NONE;
             self.busy_at = 0;
             self.free_at = 0;
             self.n_sleeps += 1;
@@ -375,10 +404,10 @@ impl BlueCore2 {
         }
         if self.ready_at != 0 && now >= self.ready_at && self.awake() {
             self.ready_at = 0;
-            self.send(&status(0));
+            self.controller.tell(&status(0));
         }
         self.fetch(now);
-        if self.busy_at == 0 && self.free_at == 0 && !self.busy_after {
+        if self.busy_at == 0 && self.free_at == 0 && self.pulse == busy::NONE {
             self.sleep_if_idle();
         }
     }
@@ -389,8 +418,14 @@ impl BlueCore2 {
         if self.phase == phase::RESET {
             return self.controller.due();
         }
-        if self.tx_n == 0 && self.controller.next_len() != 0 {
-            return 0;
+        let mut next = u64::MAX;
+        if self.has_next() {
+            // a sleeping chip starts to wake for it at once
+            let asleep = self.phase == phase::ASLEEP;
+            next = if asleep { 0 } else { self.begins_from().unwrap_or(next) };
+            if next == 0 {
+                return 0;
+            }
         }
         let awake = |at: u64| if self.awake() { at } else { 0 };
         [
@@ -402,18 +437,37 @@ impl BlueCore2 {
         ]
         .into_iter()
         .filter(|&at| at != 0)
-        .fold(self.controller.due(), u64::min)
+        .fold(self.controller.due().min(next), u64::min)
     }
 
-    /// The controller's next packet for the host, once those before it are out; a sleeping chip wakes for it.
+    /// Whether a packet waits for the host and the one before it is out.
+    fn has_next(&self) -> bool {
+        self.tx_n == 0 && self.controller.next_len() != 0
+    }
+
+    /// The step from which the chip may begin that packet, 0 for at once; `None` while a line holds it back.
+    const fn begins_from(&self) -> Option<u64> {
+        if self.awake() && !self.rts && self.pulse != busy::NEXT {
+            Some(self.answer_at)
+        } else {
+            None
+        }
+    }
+
+    /// The next packet for the host on its way, when it may begin; a sleeping chip wakes for it first.
     fn fetch(&mut self, now: u64) {
-        if self.tx_n != 0 || self.controller.next_len() == 0 {
+        if !self.has_next() {
             return;
         }
-        let mut p = [0u8; TX_MAX];
-        let n = self.controller.to_host(&mut p);
-        self.send(&p[..n]);
         self.rouse(now);
+        if self.begins_from().is_some_and(|at| now >= at) {
+            let mut p = [0u8; TX_MAX];
+            let n = self.controller.to_host(&mut p);
+            self.send(&p[..n]);
+            if self.pulse == busy::ANSWER {
+                self.pulse = busy::NEXT;
+            }
+        }
     }
 
     /// The step from which a byte may go to the host: `None` with none, or asleep.
@@ -435,8 +489,11 @@ impl BlueCore2 {
         let b = self.tx[usize::from(self.tx_head) % TX_MAX];
         self.tx_head = ((usize::from(self.tx_head) + 1) % TX_MAX) as u16;
         self.tx_n -= 1;
+        if self.tx_n == 0 {
+            self.answer_at = now + self.steps(ANSWER_US);
+        }
         self.fetch(now);
-        if !self.busy_after {
+        if self.pulse == busy::NONE {
             self.sleep_if_idle();
         }
         Some(b)
@@ -445,13 +502,13 @@ impl BlueCore2 {
     /// Whether the busy CTS waits for the host to take the chip's last bytes.
     #[must_use]
     pub const fn waits_taken(&self) -> bool {
-        self.busy_after && self.tx_n == 0
+        self.pulse == busy::NEXT && self.tx_n == 0
     }
 
     /// The host has taken the chip's bytes by `now` (its port's ring empty): the busy CTS after a packet starts.
     pub const fn taken(&mut self, now: u64) {
         if self.waits_taken() {
-            self.busy_after = false;
+            self.pulse = busy::NONE;
             self.busy_at = now + self.steps(BUSY_US);
             self.free_at = now + 2 * self.steps(BUSY_US);
         }
@@ -509,7 +566,9 @@ impl BlueCore2 {
     /// The host's packet `p`, whole at `now`.
     fn packet(&mut self, p: &[u8], now: u64) {
         self.n_packets += 1;
-        let quiet = self.tx_n == 0;
+        if self.tx_n == 0 {
+            self.answer_at = now + self.steps(ANSWER_US);
+        }
         match p[0] {
             kind::LINK if p.len() >= 8 => {
                 self.echo(p, &[(2, 0x20), (7, 0x44)]);
@@ -528,11 +587,8 @@ impl BlueCore2 {
             kind::COMMAND | kind::ACL => self.controller.from_host(p, now),
             _ => self.n_dropped += 1,
         }
-        self.fetch(now);
-        self.busy_after = true;
-        if p[0] != kind::ACL && quiet && self.tx_n != 0 {
-            self.answer_at = now + self.steps(ANSWER_US);
-        }
+        let answered = self.controller.next_len() != 0;
+        self.pulse = if answered { busy::ANSWER } else { busy::NEXT };
     }
 
     /// The host's packet `p` back to it with `set`'s bytes in their places.
@@ -542,7 +598,7 @@ impl BlueCore2 {
         for &(at, b) in set {
             a[at] = b;
         }
-        self.send(&a[..p.len()]);
+        self.controller.tell(&a[..p.len()]);
     }
 
     /// A vendor command's parameters: Nokia's version query on descriptor `0xF3`, or a CSR BCCMD on `0xC2`.
@@ -551,8 +607,8 @@ impl BlueCore2 {
             [0xF3, a, b, ..] => {
                 let v = self.version;
                 let n = v.len() as u8;
-                self.send(&status(op::VENDOR));
-                self.send(&[
+                self.controller.tell(&status(op::VENDOR));
+                self.controller.tell(&[
                     kind::EVENT,
                     0xFF,
                     6 + n,
@@ -606,7 +662,7 @@ impl BlueCore2 {
         // the message's type: GETRESP
         a[4..6].copy_from_slice(&1u16.to_le_bytes());
         a[12..14].copy_from_slice(&status.to_le_bytes());
-        self.send(&a[..3 + n]);
+        self.controller.tell(&a[..3 + n]);
     }
 }
 

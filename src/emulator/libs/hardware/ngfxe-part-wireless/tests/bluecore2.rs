@@ -2,7 +2,7 @@
 
 //! The 7610's Bluetooth chip as 7.0642.0's driver meets it: the reset and CTS, the link's two packets, the start (ready,
 //! a key, the warm reset, the version, the address's key), the padding, the controller behind it, data both ways, sleep
-//! and wake on the lines, and the section.
+//! and wake on the lines, the host's RTS, and the section.
 
 use ngfxe_bluetooth::air::{self, Body, Frame};
 use ngfxe_emu_state::{load, save};
@@ -31,20 +31,23 @@ struct Host {
     now: u64,
     reset: bool,
     wake: bool,
+    rts: bool,
 }
 
 impl Host {
-    /// The chip and the host at power-on: in reset, the wake-up line low.
+    /// The chip and the host at power-on: in reset, the wake-up line low; RTS low throughout, but where a test says.
     fn new() -> (BlueCore2, Host) {
         let h = Host {
             now: 1,
             reset: false,
             wake: false,
+            rts: false,
         };
         (chip(HZ), h)
     }
 
     fn lines(&self, m: &mut BlueCore2) {
+        m.set_rts(self.rts);
         m.lines(self.reset, self.wake, self.now);
     }
 
@@ -75,11 +78,16 @@ impl Host {
         }
     }
 
-    /// A packet to the chip, and its answer once the chip has had its time.
-    fn ask(&mut self, m: &mut BlueCore2, p: &[u8]) -> Vec<u8> {
-        self.tell(m, p);
+    /// The chip's next packet, once it has had its time.
+    fn next(&mut self, m: &mut BlueCore2) -> Vec<u8> {
         self.wait(m, us(ANSWER_US));
         self.read(m)
+    }
+
+    /// A packet to the chip, and its answer.
+    fn ask(&mut self, m: &mut BlueCore2, p: &[u8]) -> Vec<u8> {
+        self.tell(m, p);
+        self.next(m)
     }
 
     /// The reset released, the host's wake-up line high, and the boot's CTS fall.
@@ -168,7 +176,7 @@ fn cts_is_busy_after_an_answer() {
     let (mut m, mut h) = Host::new();
     h.boot(&mut m);
     h.tell(&mut m, &LINK);
-    assert_eq!((h.read(&mut m), m.sends_from()), (vec![], Some(h.now + us(ANSWER_US))));
+    assert_eq!((h.read(&mut m), m.due()), (vec![], h.now + us(ANSWER_US)));
     h.wait(&mut m, us(ANSWER_US));
     assert_eq!(h.read(&mut m), LINK_ANSWER);
     h.wait(&mut m, us(BUSY_US) - 1);
@@ -187,11 +195,11 @@ fn the_version_has_its_length() {
     h.link(&mut m);
     assert_eq!(
         h.ask(&mut m, &[0x01, 0x00, 0xFC, 0x03, 0xF3, 0x21, 0x01]),
-        [
-            [4, 0x0F, 4, 0, 1, 0x00, 0xFC, 0].as_slice(),
-            &[4, 0xFF, 10, 0xF3, 0, 0x21, 0, 1, 4, b'0', b'6', b'c', b'c', 0],
-        ]
-        .concat()
+        [4, 0x0F, 4, 0, 1, 0x00, 0xFC, 0]
+    );
+    assert_eq!(
+        h.next(&mut m),
+        [4, 0xFF, 10, 0xF3, 0, 0x21, 0, 1, 4, b'0', b'6', b'c', b'c', 0]
     );
     let mut other = CLOCK_KEY;
     other[11] = 0x04;
@@ -218,7 +226,7 @@ fn the_controller_has_the_address_written() {
 }
 
 /// Started, it sleeps while the host's wake-up line is low, wakes 2 ms after its rise, and wakes on its own for what
-/// comes from the air.
+/// comes from the air: its line wakes the host, whose RTS is high until its port is ready for the packet.
 #[test]
 fn sleep_and_wake_on_the_lines_and_from_the_air() {
     let (mut m, mut h) = Host::new();
@@ -233,7 +241,7 @@ fn sleep_and_wake_on_the_lines_and_from_the_air() {
     h.lines(&mut m);
     h.wait(&mut m, us(WAKE_US));
     assert!(m.awake() && !m.cts() && m.host_wake());
-    h.wake = false;
+    (h.wake, h.rts) = (false, true);
     h.lines(&mut m);
     assert_eq!((m.awake(), m.n_sleeps), (false, 2));
 
@@ -254,6 +262,11 @@ fn sleep_and_wake_on_the_lines_and_from_the_air() {
     assert!(!m.awake());
     h.wait(&mut m, us(WAKE_US));
     assert!(m.awake() && m.host_wake() && !m.cts());
+    h.wait(&mut m, us(10_000));
+    assert_eq!((h.read(&mut m), m.host_wake()), (vec![], true), "the host is not ready");
+    h.rts = false;
+    h.lines(&mut m);
+    m.advance(h.now);
     let e = h.read(&mut m);
     // Connection Request: the caller, its class, a data link; padded
     assert_eq!(e, [4, 4, 10, 9, 9, 9, 9, 9, 9, 4, 1, 2, 1, 0]);
@@ -284,6 +297,37 @@ fn the_longest_data_packet_is_taken() {
     m.give(0, h.now);
     assert_eq!(h.ask(&mut m, &READ_ADDRESS)[4..6], [0x09, 0x10]);
     assert_eq!((m.n_packets, m.n_dropped), (before + 1, 0));
+}
+
+/// Two packets behind each other: RTS rises at the first one's header, which goes whole; the second waits for its fall,
+/// and the busy pulse of the packet before them doesn't. With RTS low throughout the second still leaves the host the
+/// time to raise it.
+#[test]
+fn a_packet_begins_only_with_rts_low() {
+    const VERSION_QUERY: [u8; 7] = [0x01, 0x00, 0xFC, 0x03, 0xF3, 0x21, 0x01];
+    let (mut m, mut h) = Host::new();
+    h.link(&mut m);
+    h.tell(&mut m, &VERSION_QUERY);
+    h.wait(&mut m, us(ANSWER_US));
+    assert_eq!([0; 4].map(|_| m.take(h.now)), [4, 0x0F, 4, 0].map(Some));
+    h.rts = true;
+    h.lines(&mut m);
+    assert_eq!(h.read(&mut m), [1, 0x00, 0xFC, 0]);
+    h.wait(&mut m, us(BUSY_US));
+    assert!(m.cts());
+    h.wait(&mut m, us(10_000));
+    assert_eq!((m.cts(), h.read(&mut m)), (false, vec![]));
+    h.rts = false;
+    h.lines(&mut m);
+    assert_eq!(h.next(&mut m).len(), 14);
+
+    h.tell(&mut m, &VERSION_QUERY);
+    h.wait(&mut m, us(ANSWER_US));
+    assert_eq!(h.read(&mut m).len(), 8);
+    h.wait(&mut m, us(ANSWER_US) - 1);
+    assert!(h.read(&mut m).is_empty());
+    h.wait(&mut m, 1);
+    assert_eq!(h.read(&mut m).len(), 14);
 }
 
 /// The section round trip mid-start, and the step rate as a fact compared on load.

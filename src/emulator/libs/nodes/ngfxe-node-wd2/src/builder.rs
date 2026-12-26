@@ -592,6 +592,7 @@ fn bluetooth_pins(n: &ResolvedNode) -> Result<Option<Pins>, NodeRefusal> {
                 wake: at(1)?,
                 reset: at(2)?,
                 cts: at(3)?,
+                rts: at(6)?,
             };
             if found.replace(pins).is_some() {
                 return Err(err("two Bluetooth chips attach to the third port"));

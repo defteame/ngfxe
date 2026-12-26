@@ -327,8 +327,8 @@ fn the_link_s_first_packet_both_ways_through_the_port() {
 }
 
 /// Started, the phone lets the chip be found, and a device's inquiry and page come over the air's port: the answer to
-/// the inquiry goes out of it, the page reaches the phone as a Connection Request. One frame waits at a time, taken by
-/// the time the port has answered.
+/// the inquiry goes out of it, the page reaches the phone as a Connection Request once its RTS (GenIO 21) is low. One
+/// frame waits at a time, taken by the time the port has answered.
 #[test]
 fn the_air_s_frames_go_both_ways_over_the_port() {
     let mut n = started();
@@ -346,7 +346,11 @@ fn the_air_s_frames_go_both_ways_over_the_port() {
         },
     }
     .write();
+    w16(&mut n, PUP + pup::PSR2, 1 << 5);
     assert_eq!(n.port_send(1, &page), page.len());
+    on(&mut n, 5 * MS);
+    assert!(!took(&mut n, RX), "RTS is high");
+    w16(&mut n, PUP + pup::PCR2, 1 << 5);
     let mut d = Driver {
         out: Vec::new(),
         got: Vec::new(),

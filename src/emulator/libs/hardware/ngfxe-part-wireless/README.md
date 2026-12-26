@@ -15,7 +15,7 @@ give it.
 - `bc213143a`: the 6230's Bluetooth module (CSR's BlueCore2 in Nokia's module) at its UART and five lines: the link's
   handshake, the stack's start, the transport's first commands, sleep and wake on the lines, and `hci`'s controller for
   the Bluetooth menus. No links and no other device. Section `bc213143a`.
-- `bluecore2`: the 7610's Bluetooth chip (ST's TJA4, CSR's BlueCore2 at its interface) at its UART and four lines: the
+- `bluecore2`: the 7610's Bluetooth chip (ST's TJA4, CSR's BlueCore2 at its interface) at its UART and five lines: the
   link's handshake, its start with its version and its persistent keys, sleep and wake. Section `bluecore2`.
 - `lrb5`: the 6600's Bluetooth module (Nokia's LRB-5) at its six CBUS registers and its interrupt line: its start, the
   packets both ways, sleep and wake. Section `lrb5`.

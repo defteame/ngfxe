@@ -23,8 +23,7 @@ use ngfxe_part_wireless::bluecore2::Config;
 use crate::fabric::Fab;
 use crate::wiring;
 
-/// The chip's pins on the board, GenIO numbers: wiring. The host's RTS is a pin too, which the chip does not follow
-/// (`ngfxe_part_wireless::bluecore2`).
+/// The chip's pins on the board, GenIO numbers: wiring.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(crate) struct Pins {
     /// Its reset, low holds it.
@@ -35,6 +34,8 @@ pub(crate) struct Pins {
     pub(crate) cts: u32,
     /// Its host wake-up line.
     pub(crate) host_wake: u32,
+    /// The host's RTS.
+    pub(crate) rts: u32,
 }
 
 /// The chip, its pins and the port's rings.
@@ -139,6 +140,7 @@ impl Fab {
             return;
         };
         let p = b.pins;
+        b.chip.set_rts(d.pup.out(p.rts));
         b.chip.lines(d.pup.out(p.reset), d.pup.out(p.wake), now);
         b.chip.advance(now);
         let told = b.pump(now, &d.accif);

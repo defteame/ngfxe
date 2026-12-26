@@ -322,6 +322,11 @@ impl Controller {
         self.to_phone.take_packet(out)
     }
 
+    /// A packet of the module's own for the phone, its type first, behind those that wait.
+    pub fn tell(&mut self, packet: &[u8]) {
+        self.hand(&[packet]);
+    }
+
     /// Bytes from the air. Returns how many it took: at most to the end of one frame, and none while that frame waits
     /// for room; the rest is offered again.
     pub fn air_in(&mut self, bytes: &[u8]) -> usize {

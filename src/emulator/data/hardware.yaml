@@ -1144,7 +1144,7 @@ items:
   - id: "tja4"
     status: "part-model"
     model: null
-    lands_in: "ngfxe-part-wireless: the 7610's at its UART and four lines (bluecore2: its start, its sleep, and a controller with links, data and pairing); on the 6230 from HWID 0720 the BlueCore2 module's model answers it (bc213143a: the firmware tells the two apart nowhere at this interface), then the same controller (survey:tiku-wd2)"
+    lands_in: "ngfxe-part-wireless: the 7610's at its UART and five lines (bluecore2: its start, its sleep, and a controller with links, data and pairing); on the 6230 from HWID 0720 the BlueCore2 module's model answers it (bc213143a: the firmware tells the two apart nowhere at this interface), then the same controller (survey:tiku-wd2)"
     code:
       - "ngfxe-parts::wireless::TJA4_4376355"
       - "ngfxe-part-wireless::bluecore2::BlueCore2"
