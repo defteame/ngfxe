@@ -4,7 +4,8 @@
 //! whichever phone and by whichever way they were read, and the open formats they are exported in.
 //!
 //! - [`vcard`]: contacts as vCard 3.0, and read from it and from 2.1, whose lines are [`versit`]'s;
-//! - [`ical`]: the calendar and the to-do list as iCalendar 2.0;
+//! - [`ical`]: the calendar and the to-do list as iCalendar 2.0; [`vcal`]: both read from it and from vCalendar 1.0;
+//! - [`single`]: a file's contacts and entries apart, each as a phone takes it;
 //! - [`csv`]: each list as a table; [`html`]: the messages as a page to read;
 //! - [`package`]: all of them as the files *Export all content* holds.
 //!
@@ -24,6 +25,8 @@ pub mod csv;
 pub mod html;
 pub mod ical;
 mod package;
+pub mod single;
+pub mod vcal;
 pub mod vcard;
 pub mod versit;
 
