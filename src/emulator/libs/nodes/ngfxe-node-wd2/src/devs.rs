@@ -477,10 +477,15 @@ impl Devs {
         crate::codec::control(&self.uem, self.ctsi.cc2)
     }
 
-    /// How the codec's sound leaves the power chip now, the loudspeaker's amplifier behind HF taken as its pin has it.
+    /// How the codec's sound leaves the power chip now, the loudspeaker's amplifier behind HF taken as its pin has it;
+    /// `None` while nobody hears it: no output on, or HF alone with no headset in the connector. The phones leave HF
+    /// selected as they switch their loudspeaker off at a sound's end, the 7610 the chip's own amplifier, the 6600 the
+    /// one behind HF, and their DSP writes the rest of the sound some 50 ms longer \[C:run\].
     pub(crate) fn sound_out(&self) -> Option<ngfxe_pmic_uem::level::SoundOut> {
         let out = self.uem.sound_out()?;
-        Some(self.loudspeaker.map_or(out, |line| out.amplified(self.pup.out(line))))
+        self.loudspeaker
+            .map_or(out, |line| out.amplified(self.pup.out(line)))
+            .with_headset(self.uem.headset_present)
     }
 
     /// The CTSI's two outputs as levels at their sources of both interrupt controllers (`cascade`).

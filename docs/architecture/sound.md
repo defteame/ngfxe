@@ -71,7 +71,9 @@ Where the gain applies:
 - with the stand-in, to its two sources as the mixer renders them, at the codes of each render (every 10 ms), so a
   tone or a note already sounding follows the volume. The firmware often starts a tone and then writes its code, so
   the level cannot be taken when the tone starts. A call's far end that ngfxe plays itself is on the `dsp` source;
-- on the TIKU and WD2 nodes, to their codec clips.
+- on the TIKU and WD2 nodes, to their codec clips. On the WD2 node a clip is silent while no output leads to an ear: none
+  on, or the headset's alone with no headset in. These phones leave the headset's output selected as they switch the
+  loudspeaker off at a sound's end, and their DSP writes the rest of the sound some 50 ms longer.
 
 The fixed stages after an output are left out. They multiply a sound at its default and at any other volume alike, so
 the difference is the companion's alone. The earpiece and the loudspeaker themselves are not modelled. How loud one is

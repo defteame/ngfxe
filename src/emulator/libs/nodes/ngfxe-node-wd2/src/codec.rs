@@ -16,9 +16,10 @@
 //! | and while a converter of the power chip is powered | \[S\] the UPP's rule; C:run: as S60's first sound begins, `UIFCRCR` holds `0x3C00` and the power chip's second device `0x3440` at `0x15`, the sound's converter (bit 6) on (`ngfxe_pmic_uem::Uem::codec_control`) |
 //!
 //! The host hears what the DSP writes, whichever output the phone plays it on, as loud as the phone's setting of that
-//! output is from its default (`ngfxe_pmic_uem::level`), as on the UPP. Each frame's microphone word is the
-//! microphone's sample through the power chip's microphone path (`ngfxe_ip_upp::uif::codec::mic_word`), the phone's own
-//! or a headset's, whichever it selects (`ngfxe_pmic_uem::Uem::codec_control`). The microphone
+//! output is from its default (`ngfxe_pmic_uem::level`), as on the UPP, and nothing while no output leads to an ear
+//! (`Devs::sound_out`). Each frame's microphone word is the microphone's sample through the power chip's microphone path
+//! (`ngfxe_ip_upp::uif::codec::mic_word`), the phone's own or a headset's, whichever it selects
+//! (`ngfxe_pmic_uem::Uem::codec_control`). The microphone
 //! (`ngfxe_part_audio::Mic`) is a `--mic` file, the built-in "Test phrase" (no `--mic`, `crate::sounds`), the host's
 //! live sound or silence; with the path off, or with silence, the word is 0, as before the microphone was fitted
 //! (known-limitations row `ngfxe-node-wd2::codec`).
@@ -107,13 +108,14 @@ impl Sound {
     }
 
     /// The device phase's codec interface at node tick `now`, its clock and the power chip's converters at `control`
-    /// ([`control`]), its sound leaving the power chip by `out` (`ngfxe_pmic_uem::Uem::sound_out`): each frame ended by
-    /// then joins its clip, which goes to the mixer once full, at the volume the phone's writes set; the microphone's
+    /// ([`control`]), its sound leaving the power chip by `out` (`Devs::sound_out`): each frame ended by then joins its
+    /// clip, which goes to the mixer once full, at the volume the phone's writes set, silent while `out` is `None`, so
+    /// that nothing of it reaches an ear; the microphone's
     /// next sample from `mic` goes in through the power chip's microphone path (`ngfxe_ip_upp::uif::codec::mic_word`,
     /// silence while the path is off), and the frame raises its interrupt; then the interface follows its clock and the
     /// converters.
     pub(crate) fn tick(&mut self, now: u64, control: u16, out: Option<SoundOut>, mic: &Mic, fx: &mut Effects) {
-        let gain = self.volume.gain(out);
+        let gain = out.map_or(level::SILENT, |out| self.volume.gain(Some(out)));
         while self.codec.due() <= now {
             let at = self.codec.due();
             let mut heard = [0i16];
@@ -179,6 +181,13 @@ mod tests {
         fn bus_change(&mut self, _: BusChange) {}
     }
 
+    /// The earpiece on, which the rig's board has no default for: the words are heard as they come.
+    const EAR: SoundOut = SoundOut {
+        output: level::Output::Ear,
+        mic: false,
+        code: 0,
+    };
+
     /// The sound with its context, as the node's device phase runs it.
     struct Rig {
         s: Sound,
@@ -222,7 +231,7 @@ mod tests {
         }
 
         fn tick(&mut self, now: u64, control: u16) {
-            self.tick_to(now, control, None);
+            self.tick_to(now, control, Some(EAR));
         }
 
         fn tick_to(&mut self, now: u64, control: u16, out: Option<SoundOut>) {
@@ -365,6 +374,37 @@ mod tests {
             r.s.mixer.render(100 + 40 * FRAME, |b| heard.extend_from_slice(b));
             assert_eq!(heard.iter().filter(|&&x| x == want).count(), codec::CLIP - 2, "{out:?}");
         }
+    }
+
+    /// A sound ends with its way out: what the DSP still writes once no output leads to an ear is not heard, and never
+    /// at another volume than the phone's.
+    #[test]
+    fn nothing_is_heard_with_no_way_out() {
+        let mut r = Rig::new();
+        r.s.volume.defaults = Box::new([EAR]);
+        r.wr(MCU, CRCR, 0x3C00, 10);
+        // 8 dB below the default, then off, the DSP writing on
+        let quiet = SoundOut { code: 4, ..EAR };
+        let clips = |n: u64| n * codec::BATCH as u64;
+        r.tick_to(100, CODEC_ON, Some(quiet));
+        for n in 1..=clips(6) {
+            for _ in 0..FRAME_WORDS {
+                r.wr(DSP, CRDB, 1_000, 100 + n * FRAME - 600);
+            }
+            let out = (n <= clips(3)).then_some(quiet);
+            r.tick_to(100 + n * FRAME, CODEC_ON, out);
+        }
+        let mut heard = Vec::new();
+        r.s.mixer.render(100 + clips(8) * FRAME, |b| heard.extend_from_slice(b));
+        assert_eq!(
+            heard.iter().map(|x| x.unsigned_abs()).max(),
+            Some(398),
+            "never above its volume"
+        );
+        let sounding = heard.iter().filter(|&&x| x != 0).count();
+        assert_eq!(sounding.div_ceil(codec::CLIP), 3, "three clips of six are heard");
+        let c = r.s.mixer.source_counters(r.s.source).expect("its source");
+        assert_eq!((c.n_clips, c.n_late, c.n_dropped), (6, 0, 0));
     }
 
     /// The interface's five registers are its own in LLE mode; the keyboard's and the CBUS master's are UIF's.

@@ -78,6 +78,17 @@ impl SoundOut {
             _ => self,
         }
     }
+
+    /// This way out if somebody hears it, with a `headset` in the phone's connector or none: HF leads there alone while
+    /// no amplifier is on behind it ([`SoundOut::amplified`]), so with nothing plugged in what leaves on it is not
+    /// heard.
+    #[must_use]
+    pub const fn with_headset(self, headset: bool) -> Option<SoundOut> {
+        match self.output {
+            Output::Hf if !headset => None,
+            _ => Some(self),
+        }
+    }
 }
 
 /// `AudioCtrlR`'s `RXAOSel`, bits 9:8.
@@ -212,6 +223,8 @@ impl Uem {
 
 /// 0 dB in Q16: a sound as its words come.
 pub const AS_IT_COMES: u32 = 1 << 16;
+/// No gain at all: a sound that reaches nobody.
+pub const SILENT: u32 = 0;
 
 /// The gain the codec's sound plays at now against the phone's defaults, Q16: the gain of the code on its way out
 /// (`now`) less the gain of the default on the same output in the same microphone state (`defaults`, a board's
@@ -318,6 +331,24 @@ mod tests {
         for other in [Output::Ear, Output::Xear, Output::Pa] {
             assert_eq!(at(other, 3).amplified(true), at(other, 3));
         }
+    }
+
+    /// HF alone needs a headset in the connector to be heard; the earpiece and a loudspeaker need none.
+    #[test]
+    fn hf_is_heard_in_a_headset_alone() {
+        let at = |output| SoundOut {
+            output,
+            mic: false,
+            code: 5,
+        };
+        assert_eq!(at(Output::Hf).with_headset(false), None);
+        assert_eq!(at(Output::Hf).amplified(false).with_headset(false), None);
+        assert_eq!(at(Output::Hf).with_headset(true), Some(at(Output::Hf)));
+        for other in [Output::Ear, Output::Xear, Output::Pa, Output::Loudspeaker] {
+            assert_eq!(at(other).with_headset(false), Some(at(other)));
+        }
+        let on = at(Output::Hf).amplified(true);
+        assert_eq!(on.with_headset(false), Some(on));
     }
 
     /// The registers the 6230's software leaves with its radio on the loudspeaker, and on the headset before it.

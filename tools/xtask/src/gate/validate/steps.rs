@@ -2943,12 +2943,12 @@ pub(super) static STEPS: &[Row] = &[
     )
     .of("wd2"),
     // the wd2 family's microphone, each phone's die started again with a tone in the microphone: the voice recorder
-    // records it and plays it back (needs the dies in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says
-    // so, without one)
+    // records it and plays it back, and a sound cut off in the middle of it ends without a louder rest (needs the dies
+    // in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without one)
     Row::new(
         "features-wd2-recorder",
         "the wd2 family's voice recorder records the microphone and plays it back, the same with the speed switches an app \
-         sets (wd2_recorder)",
+         sets, and a sound cut off is no louder after its end (wd2_recorder)",
         In::Long,
         Run::Feature(
             &[
@@ -2965,7 +2965,7 @@ pub(super) static STEPS: &[Row] = &[
             ],
             "the wd2 family's microphone is no longer recorded: the DSP read no microphone word while the recorder \
              recorded, the playback did not carry the tone, or the run stopped; or the recording or the machine is another \
-             with the speed switches on",
+             with the speed switches on; or a sound's rest is heard louder once the phone has switched its loudspeaker off",
         ),
     )
     .of("wd2"),
