@@ -93,18 +93,18 @@ impl UartBluetooth {
     /// The bytes moved both ways up to `now`.
     fn pump(&mut self, now: u64, accif: &Accif) -> Told {
         let (byte, lssr) = (accif.l_byte_ticks(), accif.lssr());
-        let [count, threshold] = [LRBTXICWR, LRBRXICWR].map(|r| accif.reg[(r >> 1) as usize]);
+        let [sent, received] = [LRBTXICWR, LRBRXICWR].map(|r| accif.reg[(r >> 1) as usize]);
         let mut told = Told::default();
         while let Some((b, at)) = self.port.sent(now, byte) {
             self.chip.give(b, at);
-            told.sent |= self.port.sent_interrupt(lssr, count);
+            told.sent |= self.port.sent_interrupt(lssr, sent);
         }
         while let Some(from) = self.chip.sends_from()
             && let Some(at) = self.port.receives_at(now.max(from), byte)
             && now >= at
             && let Some(b) = self.chip.take(at)
         {
-            told.received |= self.port.receive(b, byte, lssr, threshold);
+            told.received |= self.port.receive(b, byte, lssr, received);
         }
         if self.chip.sends_from().is_none() {
             self.port.quiet();

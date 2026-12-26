@@ -20,9 +20,10 @@
 //!
 //! The model \[D\]: a byte-time a byte. The transmit interrupt comes after each `LRBTXICWR` + 1 accesses' worth out,
 //! counted from the last or from a flush of that ring: one that came with the ring empty would let its handler send the
-//! bytes behind one the driver has just taken to write itself. The receive interrupt comes at each byte in while at
-//! least `LRBRXICWR` + 1 accesses' worth wait. Fifteen bytes fill the receive ring, for its pointers show sixteen as
-//! none; the chip's next byte waits on the line.
+//! bytes behind one the driver has just taken to write itself. The receive interrupt is counted the same way, after each
+//! `LRBRXICWR` + 1 accesses' worth in: the two registers are a pair, and the driver's own count shows what the transmit
+//! one's number means. How many bytes wait unread doesn't matter, so a late handler isn't called twice for a pair.
+//! Fifteen bytes fill the receive ring, for its pointers show sixteen as none; the chip's next byte waits on the line.
 
 use super::*;
 
@@ -126,6 +127,9 @@ pub struct LPort {
     /// When the chip's next byte is in; 0 while it sends none.
     #[state]
     rx_at: u64,
+    /// The chip's bytes in since the last receive interrupt.
+    #[state]
+    rx_in: u16,
     /// Bytes sent.
     #[state]
     pub n_tx: u64,
@@ -153,6 +157,7 @@ impl LPort {
             tx_at: 0,
             tx_out: 0,
             rx_at: 0,
+            rx_in: 0,
             n_tx: 0,
             n_tx_dropped: 0,
             n_rx: 0,
@@ -229,6 +234,7 @@ impl LPort {
                 }
                 if v & LRB_RXFLUSH != 0 {
                     self.rx.flush();
+                    self.rx_in = 0;
                 }
                 v & (LRB_TXFLUSH | LRB_RXFLUSH) != 0
             }
@@ -265,14 +271,16 @@ impl LPort {
 
     /// Whether the transmit interrupt comes with the byte just out, with `lssr` in `LSSR` and `count` in `LRBTXICWR`.
     pub const fn sent_interrupt(&mut self, lssr: u16, count: u16) -> bool {
-        let out = if lssr & LS_TX8 != 0 {
-            self.tx_out
-        } else {
-            self.tx_out / 2
-        };
-        let comes = out > count;
+        Self::counted(&mut self.tx_out, lssr & LS_TX8 != 0, count)
+    }
+
+    /// Whether the `moved` bytes since a ring's last interrupt make more accesses than `count`, each a byte or a
+    /// half-word; they are counted afresh then.
+    const fn counted(moved: &mut u16, bytes: bool, count: u16) -> bool {
+        let accesses = if bytes { *moved } else { *moved / 2 };
+        let comes = accesses > count;
         if comes {
-            self.tx_out = 0;
+            *moved = 0;
         }
         comes
     }
@@ -290,13 +298,13 @@ impl LPort {
     }
 
     /// The chip's byte `b` in, the next one a byte-time on; whether the receive interrupt comes, with `lssr` in `LSSR`
-    /// and `threshold` in `LRBRXICWR`.
-    pub const fn receive(&mut self, b: u8, byte: u64, lssr: u16, threshold: u16) -> bool {
+    /// and `count` in `LRBRXICWR`.
+    pub const fn receive(&mut self, b: u8, byte: u64, lssr: u16, count: u16) -> bool {
         self.rx.put(b);
         self.n_rx += 1;
         self.rx_at += byte;
-        let waiting = if lssr & LS_RX8 != 0 { self.rx.n } else { self.rx.n / 2 };
-        waiting as u16 > threshold
+        self.rx_in = self.rx_in.saturating_add(1);
+        Self::counted(&mut self.rx_in, lssr & LS_RX8 != 0, count)
     }
 
     /// The chip has no more to send: its next byte starts afresh.
@@ -394,6 +402,18 @@ mod tests {
         assert_eq!([11, 5, 16, 3].map(|n| run(&mut p, n)), [0, 1, 1, 0]);
         assert!(p.write(LRBCSR, LRB_TXFLUSH, BYTES));
         assert_eq!([13, 3].map(|n| run(&mut p, n)), [0, 1]);
+    }
+
+    /// The receive interrupt comes once a pair, whether the bytes before it were read or not; a flush counts afresh.
+    #[test]
+    fn a_receive_interrupt_each_pair() {
+        let mut p = LPort::new();
+        assert_eq!(
+            [1, 2, 3, 4, 5].map(|b| p.receive(b, 10, BYTES, 1)),
+            [false, true, false, true, false]
+        );
+        assert!(p.write(LRBCSR, LRB_RXFLUSH, BYTES));
+        assert_eq!([6, 7].map(|b| p.receive(b, 10, BYTES, 1)), [false, true]);
     }
 
     /// Fifteen bytes fill the receive ring; a flush makes room and leaves the pointers equal.
