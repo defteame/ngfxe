@@ -127,7 +127,7 @@ impl Sound {
     /// converters.
     pub(crate) fn tick(&mut self, now: u64, control: Option<u16>, out: Option<SoundOut>, mic: &Mic, fx: &mut Effects) {
         let power = control.unwrap_or(0);
-        let gain = out.map_or(level::SILENT, |out| self.volume.gain(Some(out)));
+        let gain = self.volume.gain(out);
         while self.codec.due() <= now {
             let at = self.codec.due();
             let mut heard = [0i16];

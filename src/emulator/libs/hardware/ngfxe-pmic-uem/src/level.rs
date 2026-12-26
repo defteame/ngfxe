@@ -360,9 +360,15 @@ pub struct Volume {
 }
 
 impl Volume {
-    /// The gain a sound that leaves by `out` plays at, Q16.
+    /// The gain a sound that leaves by `out` plays at, Q16; [`SILENT`] while no output leads to an ear. From a sound's
+    /// end on the 6230 has its output select at none and its loudspeaker's amplifier off, so that nothing carries a
+    /// sound \[D: the select's documented value 0 and the amplifier's switch\], while its DSP writes the rest of it some
+    /// 50 ms longer \[C:run\].
     #[must_use]
     pub fn gain(&self, out: Option<SoundOut>) -> u32 {
+        if out.is_none() {
+            return SILENT;
+        }
         heard_q16(volume_q16(&self.defaults, out), out, self.earpiece_below_db)
     }
 }
@@ -430,6 +436,7 @@ mod tests {
         assert_eq!(v.gain(Some(at(Output::Hf, 6).amplified(true))), AS_IT_COMES);
         assert_eq!(v.gain(Some(at(Output::Hf, 12).amplified(false))), AS_IT_COMES);
         assert_eq!(v.gain(Some(at(Output::Hf, 12).amplified(true))), q16(-12));
+        assert_eq!(v.gain(None), SILENT, "no output on");
         for other in [Output::Ear, Output::Xear, Output::Pa] {
             assert_eq!(at(other, 3).amplified(true), at(other, 3));
         }

@@ -72,6 +72,8 @@ const BUILD: &str = "rh12-v0550";
 const NAND_SLOT: &str = "tiku.nand";
 /// The steps a guest second takes.
 const SECOND: u64 = 26_000_000;
+/// A millisecond.
+const MS: u64 = SECOND / 1_000;
 /// Steps a slice runs at most before the trial looks at the phone.
 const SLICE: u64 = 2_000_000;
 /// How long a key is held: `ngfxe run --keys`' default.
@@ -281,6 +283,8 @@ const TABLE: (u32, u32, u32) = (0x0074_E780, 0xB49C, 866);
 const FLASH: (u32, usize) = (0x0070_0000, 4 << 21);
 /// How long the trial records before Stop.
 const RECORDING: u64 = 4 * SECOND;
+/// The clips the mixer has already as the phone switches its output off are still heard, some ten ms.
+const ON_ITS_WAY: u64 = 20 * MS;
 
 /// Half a second.
 const HALF: u64 = SECOND / 2;
@@ -859,6 +863,61 @@ impl Phone {
         self.run_to(self.f.s.steps() + after)
     }
 
+    /// Presses `name` for `hold` steps and runs `after` steps more, looking at the power chip every millisecond: each
+    /// time it had no output on, from the first look without one to the last.
+    fn press_watched(&mut self, name: &str, hold: u64, after: u64) -> Result<Vec<(u64, u64)>, Failed> {
+        let key = self.f.key(name);
+        let mut times: Vec<(u64, u64)> = Vec::new();
+        let mut on = true;
+        for (down, steps) in [(true, hold), (false, after)] {
+            self.f.s.command(Command::Key { key, down });
+            self.take();
+            let end = self.f.s.steps() + steps;
+            while self.f.s.steps() < end {
+                self.run_to((self.f.s.steps() + MS).min(end))?;
+                let now = self.f.s.steps();
+                let was = std::mem::replace(&mut on, self.fab(|f| f.d.uem.sound_out().is_some())?);
+                match times.last_mut() {
+                    Some(t) if !on && !was => t.1 = now,
+                    _ if !on => times.push((now, now)),
+                    _ => {}
+                }
+            }
+        }
+        Ok(times)
+    }
+
+    /// Holds that a sound was cut off in one of `times`, in which the phone had no output on, and that nothing was
+    /// heard in any of them.
+    fn silent(&self, c: &mut Checks, times: &[(u64, u64)]) -> Result<(), Failed> {
+        let mut cut = false;
+        for &(from, to) in times {
+            let before = self.peak(from.saturating_sub(40 * MS), from);
+            if from + ON_ITS_WAY >= to || before == 0 {
+                continue;
+            }
+            cut = true;
+            let ms = |step: u64| step as f64 / MS as f64;
+            c.eq(
+                &format!(
+                    "no output from {:.0} ms on, for {:.0} ms, {before} before",
+                    ms(from),
+                    ms(to - from)
+                ),
+                self.peak(from + ON_ITS_WAY, to),
+                0,
+            )?;
+        }
+        c.ok("a sound cut off by its output", cut)
+    }
+
+    /// The stream's loudest sample from step `from` to step `to`.
+    fn peak(&self, from: u64, to: u64) -> u16 {
+        let at = |step: u64| ((step * RATE / SECOND) as usize).min(self.pcm.len());
+        let part = &self.pcm[at(from)..at(to)];
+        part.iter().map(|x| x.unsigned_abs()).max().unwrap_or(0)
+    }
+
     /// The stream's RMS over the last `steps` steps.
     fn rms(&self, steps: u64) -> f64 {
         let n = ((steps * RATE / SECOND) as usize).clamp(1, self.pcm.len().max(1));
@@ -925,7 +984,7 @@ fn old_card() -> Vec<u8> {
 }
 
 /// The phone with [`old_card`] in its holder: the voice key held, then Names, Search, the first name's number and its
-/// Options.
+/// Options. A tag is recorded for it with the built-in sample, up to the tone after it, which ends with its output.
 fn voice_tags(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let mut p = Phone::made(
         "voice tags",
@@ -948,7 +1007,9 @@ fn voice_tags(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     p.press("select", HOLD, 2 * SECOND)?;
     p.press("lsk", HOLD, 0)?;
     p.expect(c, &ADD_TAG, 2 * SECOND)?;
-    Ok(())
+    p.press("select", HOLD, 2 * SECOND)?;
+    let times = p.press_watched("select", HOLD, 6 * SECOND)?;
+    p.silent(c, &times)
 }
 
 /// The phone made as the apps make it, with its Pop-Port's accessory line: each accessory that names itself plugged in at
@@ -1498,7 +1559,8 @@ fn main() {
             plugs,
         ),
         trial::root_trial(
-            "tiku: the 6230's voice tags -- a kept card of ten names in, its names there and the contacts ready",
+            "tiku: the 6230's voice tags -- a kept card of ten names in, its names there and the contacts ready, \
+             a tag's tone silent once its output is off",
             Root::Firmwares,
             &[ZIP],
             voice_tags,
