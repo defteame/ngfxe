@@ -5,7 +5,8 @@
 //! network reads a build's form of the operator's settings from them (the session's `handset`).
 //!
 //! **Series 60's Inbox** (`inbox`) takes a file of any kind by an OBEX PUT, whatever link carries it: it is a message
-//! in Messaging › Inbox, and opening it is what installs an app, saves a card or shows a picture. The phone asks all of it.
+//! in Messaging › Inbox, and opening it is what installs an app, saves a card or shows a picture. The phone asks all of it;
+//! over Bluetooth it asks first whether the file may come.
 
 use ngfxe_desc::Ev;
 use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Route, Transport, UserStep};

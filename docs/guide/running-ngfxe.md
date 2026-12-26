@@ -196,14 +196,15 @@ turn:
 - With several files, the one that is being sent or waits for you is open on a small window. Press another's line to
   open it.
 
-Where the phone takes content by cable and by infrared, *Send by* at the top of the install queue chooses the way
-before anything is sent: *Cable*, *Infrared*, or *Best for each file* (each kind's own first way).
+Where the phone takes content by more than one way, *Send by* at the top of the install queue chooses it before
+anything is sent: *Cable*, *Infrared*, *Bluetooth*, or *Best for each file* (each kind's own first way).
 
 - The phone keeps the choice, and an export takes it along.
-- With *Infrared*, the queue says first what to do on the phone (turn infrared on).
+- With *Infrared* or *Bluetooth*, the queue says first what to do on the phone (turn it on). Over Bluetooth the phone
+  then asks whether the file from "ngfxe PC" may come.
 - A file the chosen way does not take goes by the way that does, and its row says so.
 - A row waiting its turn can still change its way.
-- What waits for infrared does not hold up what goes by cable.
+- What waits for infrared or Bluetooth does not hold up what goes by cable.
 - *Cancel* on a row that waits or is being sent takes it out of the queue, and the next one goes on. What the phone
   already took of it is deleted again. If the phone keeps any of it (a file you changed on the phone meanwhile), the
   row says which file to delete in *Phone content*. *Cancel all* does that for every row that waits or is being sent.
@@ -220,8 +221,8 @@ The phone keeps what it was offered (at most 8 apps, 316 KB each). It is offered
 
 #### Files from the phone
 
-A phone that sends files over infrared finds *ngfxe PC*. Choose *Send* in the phone, as you would beside a real PC. The
-card beside the phone opens with the file's name and size, and a small picture if it is one.
+A phone that sends files over infrared or Bluetooth finds *ngfxe PC*. Choose *Send* in the phone, as you would beside a
+real PC. The card beside the phone opens with the file's name and size, and a small picture if it is one.
 
 - *Save* writes it where the browser puts downloads, or where you say in the desktop app. *Save all* saves several at
   once. Nothing is written before you press it.
@@ -511,6 +512,17 @@ It finds the phone, holds the link, and gives each tool a plain connection:
 - obexftp with `-n HOST:6102`.
 
 Gammu's `proxyobex` does not work with these phones.
+
+### Bluetooth
+
+A phone with Bluetooth finds one device around it, *ngfxe PC*, as soon as its Bluetooth is on. So far that is the 6600
+(*Menu › Connect. › Bluetooth*).
+
+- Files go to the phone with [*Send by*](#installing-content) set to *Bluetooth*, and come from it with *Send › Via
+  Bluetooth* ([files from the phone](#files-from-the-phone)).
+- If the phone asks for a passcode for *ngfxe PC*, it is 1234.
+- Your computer's own Bluetooth is not used. PC tools reach the phone by its cable or infrared, not by Bluetooth.
+- On the command line, `ngfxe run --bluetooth STEP:WHAT` does the same at a given step (`ngfxe run --help`).
 
 ### When a tool gets no answer
 

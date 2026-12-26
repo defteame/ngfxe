@@ -470,19 +470,20 @@ skin](../guide/adding-a-skin.md) says how to make one.
 ## Content install
 
 A Java app, a tone, a picture, a business card or a calendar entry dropped onto a running phone is installed the way a
-PC would install it, over the cable or infrared. The phone's firmware installs it, and the emulator only plays the PC.
-Nothing writes the flash or patches the firmware, so whatever the firmware refuses is said in its own words.
+PC would install it, over the cable, infrared or Bluetooth. The phone's firmware installs it, and the emulator only
+plays the PC. Nothing writes the flash or patches the firmware, so whatever the firmware refuses is said in its own
+words.
 
 | Part | Code | What |
 |---|---|---|
 | content | `ngfxe-content` | recognises a file from its bytes, checks it with bounded parsers, matches it to the build's content caps, and plans the install's route and PC operations |
-| the PC's engines | `ngfxe-pc` | FBUS carrying Phonet, the infrared (IrDA) and Bluetooth stacks with OBEX, and the network a Symbian phone builds to its PC over either (PPP, TCP); each engine takes bytes and the time and answers bytes, with no socket or clock |
+| the PC's engines | `ngfxe-pc` | FBUS carrying Phonet, the infrared stack (IrDA) and a PC with Bluetooth (from the link's packets to SDP and RFCOMM), both with OBEX, and the network a Symbian phone builds to its PC over either (PPP, TCP); each engine takes bytes and the time and answers bytes, with no socket or clock |
 | the virtual PC | `ngfxe_app_model::content::module` (in the browser, the `ngfxe-web-pc` module); for `ngfxe run`, `ngfxe-hostlink`'s `virtual_pc` | the far end of the phone's link, in process, ticked with the machine's time |
 | the flow | `ngfxe_app_model::content` | the queue: checked, waiting for the link, sending, waiting for the phone, installed, sent or refused |
 | the files the phone sent | `ngfxe_app_model::content::received` | what came, held in memory until the person clears it or the phone is closed |
 
-The queue sends one item at a time over each link. What goes by infrared, and waits for the person to turn it on, does
-not hold up what goes over the cable. The phones take content on both at once. An item for a phone that is still
+The queue sends one item at a time over each link. What goes by infrared or Bluetooth, and waits for the person to turn
+it on, does not hold up what goes over the cable. The phones take content on both at once. An item for a phone that is still
 starting asks it again every few seconds and lets the cable go between, so a PC tool can have it.
 
 An item's stage says what the person has to do on the phone, where that is known: a step before the link (`waiting_link`

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What NHL-10's build takes as content (`ngfxe_desc::content`): the form of the operator's settings, its browser's
-//! way to the operator's home page, the files its Inbox takes over infrared ([`crate::content::inbox`]) and the link it
-//! sends files by, as its runs measured them. Its files are not read from its flash.
+//! way to the operator's home page, the files its Inbox takes over infrared and Bluetooth ([`crate::content::inbox`])
+//! and the links it sends files by, as its runs measured them. Its files are not read from its flash.
 
 use ngfxe_desc::content::{
     ContentCaps, ContentLimits, JavaPlatform, Route, SendCaps, SettingsNote, SettingsOta, Transport, TransportCaps,
@@ -47,8 +47,20 @@ const PUSHED: &str = "run: V 5.53.0's factory die, a file of each kind pushed ov
                       menu at once) and started, a business card saved to Contacts, an entry to Calendar, a JPEG, a GIF, a \
                       PNG, a BMP and a WBMP picture shown, a tone and a voice recording played";
 
+/// Bluetooth, and how it goes on.
+const BLUETOOTH: &str = "run: V 5.53.0's factory die, Menu, Connect., Bluetooth: the first time it asks for the phone's name \
+                         (OK), then Bluetooth: On, with the phone shown to all; found by the virtual PC's search, and \
+                         pushed to by the channel its service records name";
+
+/// What came into the Inbox over Bluetooth.
+const PUSHED_BT: &str = "run: V 5.53.0's factory die, a file of each kind pushed over Bluetooth, each once \"Receive \
+                         message via Bluetooth from ngfxe PC?\" had its Yes, then \"1 new message\" as over infrared: a \
+                         Java app installed (its icon in the menu), a business card saved to Contacts, a JPEG, a GIF and a \
+                         BMP picture shown, a voice recording open in the recorder; a PNG and a WBMP picture, a tone and a \
+                         calendar entry in the Inbox beside them";
+
 /// What an Inbox route does not show.
-const NO_BOUND: &str = "not measured: no bound was met over infrared, a Java app of 901 KB the largest file sent";
+const NO_BOUND: &str = "not measured: no bound was met, a Java app of 901 KB over infrared the largest file sent";
 
 /// What only a PC's file browser would meet.
 const NO_FOLDERS: &str = "not measured: files go to the Inbox alone, under the names they are sent by";
@@ -58,27 +70,62 @@ static IR_ON: [UserStep; 1] = [UserStep {
     ev: Ev::c(INFRARED),
 }];
 
-static TRANSPORTS: [TransportCaps; 1] = [TransportCaps {
-    transport: Transport::Irda,
-    before: &IR_ON,
-    ev: Ev::c(INFRARED),
+static BT_ON: [UserStep; 1] = [UserStep {
+    text: "Turn on the phone's Bluetooth: Menu › Connect. › Bluetooth › Bluetooth: On",
+    ev: Ev::c(BLUETOOTH),
 }];
 
-static ROUTES: [Route; 11] = inbox(Transport::Irda, Ev::c(PUSHED));
+static TRANSPORTS: [TransportCaps; 2] = [
+    TransportCaps {
+        transport: Transport::Irda,
+        before: &IR_ON,
+        ev: Ev::c(INFRARED),
+    },
+    TransportCaps {
+        transport: Transport::Bluetooth,
+        before: &BT_ON,
+        ev: Ev::c(BLUETOOTH),
+    },
+];
+
+/// Each kind over infrared, then each over Bluetooth.
+static ROUTES: [Route; 22] = {
+    let (air, bt) = (
+        inbox(Transport::Irda, Ev::c(PUSHED)),
+        inbox(Transport::Bluetooth, Ev::c(PUSHED_BT)),
+    );
+    let mut all = [air[0]; 22];
+    let mut k = 0;
+    while k < air.len() {
+        all[k] = air[k];
+        all[air.len() + k] = bt[k];
+        k += 1;
+    }
+    all
+};
 
 /// The runs in which it sent files to a PC that was there for it.
-const SENDS: &[SendCaps] = &[SendCaps {
-    transport: Transport::Irda,
-    ev: Ev::c(
-        "run: V 5.53.0 beside a PC with its infrared on: a contact (Contacts, Options, Send, Via infrared), a GIF and a \
-         picture just taken with the camera (Options, Send, Via infrared) each arrived whole, and the phone said \
-         \"Data sent\"",
-    ),
-}];
+const SENDS: &[SendCaps] = &[
+    SendCaps {
+        transport: Transport::Irda,
+        ev: Ev::c(
+            "run: V 5.53.0 beside a PC with its infrared on: a contact (Contacts, Options, Send, Via infrared), a GIF \
+             and a picture just taken with the camera (Options, Send, Via infrared) each arrived whole, and the phone \
+             said \"Data sent\"",
+        ),
+    },
+    SendCaps {
+        transport: Transport::Bluetooth,
+        ev: Ev::c(
+            "run: V 5.53.0 beside a PC with its Bluetooth on: a contact (Contacts, Options, Send, Via Bluetooth, the PC \
+             picked from \"Devices found\") arrived whole, and the phone said \"Data sent\"",
+        ),
+    },
+];
 
 /// 6600, V 5.53.0. The operator's settings as authenticated client provisioning, one message for the internet and the
 /// picture messages, saved from the Inbox \[C:run\]; the home page is the browser's first bookmark \[C:run\]. Files over
-/// infrared, to the Inbox \[C:run\].
+/// infrared and Bluetooth, to the Inbox \[C:run\].
 pub(super) static NHL10_5_53_0: ContentCaps = ContentCaps {
     id: "nhl10-v5.53.0",
     title: "Nokia 6600 (NHL-10), V 5.53.0",

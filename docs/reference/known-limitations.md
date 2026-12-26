@@ -116,15 +116,15 @@ The Nokia 6600 (NHL-10, on the 7610's chip) is still being brought up, as one bo
 
 A developer build of the command line (`--features wd2`) runs its first start's questions, the idle screen and the
 menus, with its screen, keys, lights, sound, camera and memory card. On the built-in network it registers, makes and
-takes calls, sends and receives text messages, and opens pages from the web. Over infrared it takes Java and Symbian
-apps, pictures, tones, recordings, business cards and calendar entries into its Inbox, and sends its own files.
-The texts on its SIM card and fixed dialling work as on the 7610.
+takes calls, sends and receives text messages, and opens pages from the web. Over infrared and Bluetooth it takes Java
+and Symbian apps, pictures, tones, recordings, business cards and calendar entries into its Inbox, and sends its own
+files. The texts on its SIM card and fixed dialling work as on the 7610.
 
 What is missing, beside what the 7610 lacks:
 
 - Most of it runs slower than real time.
-- PC Suite does not reach it over infrared.
-- Its Bluetooth module answers the phone but finds no other device.
+- PC Suite does not reach it over infrared or Bluetooth.
+- Over Bluetooth it finds one device, the emulator's own *ngfxe PC*. Two emulated phones do not find each other.
 - After a restart its *Phone and SIM* settings say *Off* for fixed dialling that is on. The page behind that line says
   *Fixed dial active*, and a number off the list is not called. This comes from the phone's own software: the card
   answers it as it answers the 7610, which says *On*.

@@ -46,7 +46,12 @@ fn the_wd2_builds_take_the_operator_s_settings_and_files_into_the_inbox() {
     // the links that carry files to each
     for (designator, version, id, links) in [
         ("RH-51", "4.0421.4", "rh51-v4.0421.4", &[][..]),
-        ("NHL-10", "5.53.0", "nhl10-v5.53.0", &[Transport::Irda][..]),
+        (
+            "NHL-10",
+            "5.53.0",
+            "nhl10-v5.53.0",
+            &[Transport::Irda, Transport::Bluetooth][..],
+        ),
     ] {
         let c = ngfxe_catalogue::content_caps(designator, version)
             .unwrap_or_else(|| panic!("{designator} {version}: no content caps"));
@@ -111,14 +116,18 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
         .map(|c| (c.id, c.sends.iter().map(|s| s.transport).collect()))
         .collect();
     sends.sort_by_key(|(id, _)| *id);
-    let by_infrared = [
-        ("nhl10-v5.53.0", cfg!(feature = "wd2")),
-        ("rh12-v0550", cfg!(feature = "tiku")),
+    let by_air = [
+        (
+            "nhl10-v5.53.0",
+            cfg!(feature = "wd2"),
+            vec![Transport::Irda, Transport::Bluetooth],
+        ),
+        ("rh12-v0550", cfg!(feature = "tiku"), vec![Transport::Irda]),
     ];
-    let want: Vec<_> = by_infrared
+    let want: Vec<_> = by_air
         .into_iter()
-        .filter(|(_, here)| *here)
-        .map(|(id, _)| (id, vec![Transport::Irda]))
+        .filter(|(_, here, _)| *here)
+        .map(|(id, _, links)| (id, links))
         .collect();
     assert_eq!(sends, want);
 }
