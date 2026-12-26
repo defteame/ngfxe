@@ -1127,7 +1127,7 @@ items:
   - id: "bt202-bc3"
     status: "part-model"
     model: null
-    lands_in: "ngfxe-part-wireless: the 6230's BlueCore2 module at its UART and lines (bluecore2 with bc213143a's numbers: its start, its sleep, and a controller with links, data and pairing), then its voice link (survey:tiku-wd2)"
+    lands_in: "ngfxe-part-wireless: the 6230's BlueCore2 module at its UART and lines (bluecore2 with bc213143a's numbers: its start, its sleep, and a controller with links, data, voice and pairing) (survey:tiku-wd2)"
     code:
       - "ngfxe-parts::wireless::BC213143A_4370975"
       - "ngfxe-part-wireless::bluecore2::BlueCore2"
@@ -1144,7 +1144,7 @@ items:
   - id: "tja4"
     status: "part-model"
     model: null
-    lands_in: "ngfxe-part-wireless: the 7610's at its UART and five lines (bluecore2: its start, its sleep, and a controller with links, data and pairing); on the 6230 from HWID 0720 the BlueCore2 module's numbers answer it (bc213143a: the firmware tells the two apart nowhere at this interface), then its voice link (survey:tiku-wd2)"
+    lands_in: "ngfxe-part-wireless: the 7610's at its UART and five lines (bluecore2: its start, its sleep, and a controller with links, data, voice and pairing); on the 6230 from HWID 0720 the BlueCore2 module's numbers answer it (bc213143a: the firmware tells the two apart nowhere at this interface) (survey:tiku-wd2)"
     code:
       - "ngfxe-parts::wireless::TJA4_4376355"
       - "ngfxe-part-wireless::bluecore2::BlueCore2"

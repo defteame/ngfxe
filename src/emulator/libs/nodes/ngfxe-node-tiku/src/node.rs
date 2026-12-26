@@ -62,6 +62,8 @@ enum Sec {
     Hwe,
     DspTimer,
     DspSio,
+    /// The A-DSP's serial port, with the module (optional).
+    Pcm,
     Funcif,
     Tc,
     C349,
@@ -251,6 +253,7 @@ impl TikuNode {
         if self.fab.d.bt.is_some() {
             add(Sec::Bt, Place::ONLY, &ngfxe_part_wireless::bluecore2::SECTION);
             add(Sec::LPort, Place::ONLY, &crate::bluetooth::SECTION);
+            add(Sec::Pcm, Place::instance(DSPS[1]), &ngfxe_ip_lead3::pcm::SECTION);
         }
         if self.fab.d.accline.is_some() {
             add(Sec::AccLine, Place::ONLY, &crate::accline::SECTION);
@@ -314,9 +317,10 @@ impl TikuNode {
         self.secs = secs;
         self.decls = decls;
         // a snapshot of a phone made without the accessory line loads with nothing on it (`crate::accline`)
-        // a snapshot taken before the Bluetooth module, the A-DSP's transfer block or its hardware extensions were
-        // modelled loads with them at their reset (`crate::bluetooth`, `crate::xfer`, `crate::dsp_bus`)
-        for sec in [Sec::Bt, Sec::LPort, Sec::Xfer, Sec::Hwe, Sec::AccLine] {
+        // a snapshot taken before the Bluetooth module, the A-DSP's serial port, its transfer block or its hardware
+        // extensions were modelled loads with them at their reset (`crate::bluetooth`, `crate::voice`, `crate::xfer`,
+        // `crate::dsp_bus`)
+        for sec in [Sec::Bt, Sec::LPort, Sec::Pcm, Sec::Xfer, Sec::Hwe, Sec::AccLine] {
             if let Some(i) = self.secs.iter().position(|s| *s == sec) {
                 self.decls[i] = self.decls[i].or_absent();
             }
@@ -624,6 +628,7 @@ impl Node for TikuNode {
             Sec::Hwe => f.d.hwe.visit(v),
             Sec::DspTimer => f.d.dsptimer.visit(v),
             Sec::DspSio => f.d.dspsio.visit(v),
+            Sec::Pcm => f.d.pcm.visit(v),
             Sec::Funcif => f.d.funcif.visit(v),
             Sec::Tc => f.d.tc.visit(v),
             Sec::C349 => f.d.c349.visit(v),

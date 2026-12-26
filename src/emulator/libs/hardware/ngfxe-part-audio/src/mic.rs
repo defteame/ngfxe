@@ -168,6 +168,19 @@ impl Mic {
         self.level.heard(out);
     }
 
+    /// One sample, at tick `at`: a live sound's as it comes ([`Mic::read_heard`]), else sample `n` of the file
+    /// ([`Mic::read`]).
+    #[must_use]
+    pub fn sample(&self, at: u64, n: u64) -> i16 {
+        let mut s = [0i16];
+        if self.is_live() {
+            self.read_heard(at, 0, &mut s);
+        } else {
+            self.read(u32::try_from(n).unwrap_or(u32::MAX), &mut s);
+        }
+        s[0]
+    }
+
     fn sound(&self, from: u32, out: &mut [i16]) {
         for (i, o) in out.iter_mut().enumerate() {
             let mut k = from as usize + i;

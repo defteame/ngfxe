@@ -4,25 +4,27 @@
 //! the accessory block's third port both ways, its pointers in bytes and its interrupts; the module's start driven
 //! through the port as 05.50's stack drives it; sleep and wake on the lines, which raise GenIO lines 2 and 3 where
 //! routed; SDMA's request 3 from the receive ring, two words left for the driver's timeout; a caller on the air's port,
-//! with RTS holding its packet back; the two sections, optional.
+//! with RTS holding its packet back; a headset's voice on the A-DSP's own serial port (`ngfxe_node_tiku::voice`); the
+//! three sections, optional.
 
 mod support;
 
 use core::slice;
 
 use ngfxe_bluetooth::air::{Body, Frame};
+use ngfxe_cpu_c55x::{C55xBus, int_line};
 use ngfxe_desc::{Board, ResolvedNode};
 use ngfxe_emu_bus::Bus;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
 use ngfxe_emu_core::surface::PhoneIo;
-use ngfxe_emu_core::{AccessCtx, AgentId, Node, StepNode, Time, Visitor};
+use ngfxe_emu_core::{AccessCtx, AgentId, Node, Origin, StepNode, Time, Visitor};
 use ngfxe_emu_state::{Registry, SectionSource};
 use ngfxe_ip_upp::{accif, pup};
 use ngfxe_ip_wd2::brain::Row;
 use ngfxe_ip_wd2::sdma::{START, reg};
 use ngfxe_node_tiku::bluetooth::BtPins;
 use ngfxe_node_tiku::map::ACCIF;
-use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts};
+use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts, dsp};
 use ngfxe_part_wireless::bc213143a::STAYS_US;
 use ngfxe_part_wireless::bluecore2::{ANSWER_US, BOOT_US, BUSY_US, READY_US, WAKE_US};
 use ngfxe_products_tiku::products::rh12::{RH12_0660, RH12_0720};
@@ -208,7 +210,8 @@ const STAYS: u64 = (ANSWER_US + STAYS_US) * MS / 1_000 + MS;
 /// The module's ready event, padded.
 const READY: [u8; 8] = [0x04, 0x0F, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00];
 
-/// Both of the 6230's nodes fit the module on the schematics' lines, with its two sections optional.
+/// Both of the 6230's nodes fit the module on the schematics' lines, with its two sections and the A-DSP's serial
+/// port's optional.
 #[test]
 fn the_6230_s_boards_fit_the_module_on_its_lines() {
     for n in [node(), node_of(&RH12_0720)] {
@@ -229,8 +232,8 @@ fn the_6230_s_boards_fit_the_module_on_its_lines() {
             .filter(|d| d.optional)
             .map(|d| format!("{}", d.name))
             .collect();
-        for s in ["bluecore2", "lport"] {
-            assert!(optional.iter().any(|o| o.ends_with(s)), "{s} optional: {optional:?}");
+        for s in ["bluecore2", "lport", "lead3.pcm"] {
+            assert!(optional.iter().any(|o| o.contains(s)), "{s} optional: {optional:?}");
         }
     }
 }
@@ -324,15 +327,12 @@ fn the_start_then_sleep_and_wake_on_the_lines() {
     assert!(took(&mut n, LINE2) && took(&mut n, LINE3));
 }
 
-/// A caller on the air's port wakes the sleeping module, whose wake-up line tells the phone; the packet waits for the
-/// phone's RTS.
-#[test]
-fn a_caller_wakes_the_module_and_waits_for_rts() {
+/// The phone's address in [`ADDRESS_KEY`], the LAP's low byte first.
+const PHONE: [u8; 6] = [0x33, 0x44, 0x11, 0x55, 0x77, 0x88];
+
+/// The 6230 with its module started as the stack starts it, both scans on.
+fn started() -> TikuNode {
     let mut n = node();
-    let mut ports = Vec::new();
-    n.host_ports(&mut ports);
-    let names: Vec<_> = ports.iter().map(|p| p.name).collect();
-    assert_eq!(names, ["fbus", "ir", "bt"]);
     set_up(&mut n);
     w16(&mut n, PUP + pup::PSR1, 1 << 15);
     run(&mut n, BOOTED);
@@ -352,29 +352,125 @@ fn a_caller_wakes_the_module_and_waits_for_rts() {
         run(&mut n, wait);
         receive(&mut n);
     }
+    n
+}
+
+/// `body` from the other device to the phone, over the air's port.
+fn air(n: &mut TikuNode, body: Body<'_>) {
+    let (to, from) = (PHONE, [9; 6]);
+    let bytes = Frame { to, from, body }.write();
+    assert_eq!(n.port_send(2, &bytes), bytes.len());
+    // as the runner has it after a port's bytes
+    n.end_quiet(false);
+    run(n, AWAKE);
+}
+
+/// A caller on the air's port wakes the sleeping module, whose wake-up line tells the phone; the packet waits for the
+/// phone's RTS.
+#[test]
+fn a_caller_wakes_the_module_and_waits_for_rts() {
+    let mut n = started();
+    let mut ports = Vec::new();
+    n.host_ports(&mut ports);
+    let names: Vec<_> = ports.iter().map(|p| p.name).collect();
+    assert_eq!(names, ["fbus", "ir", "bt"]);
     // RTS high, the wake-up line low
     w16(&mut n, PUP + pup::PSR2, 1 << 6);
     w16(&mut n, PUP + pup::PCR1, 1 << 13);
     run(&mut n, STAYS);
     assert!(level(&n, 16) && !level(&n, 12), "asleep");
-    let page = Frame {
-        to: [0x33, 0x44, 0x11, 0x55, 0x77, 0x88],
-        from: [9; 6],
-        body: Body::Page {
-            class: [0x04, 0x01, 0x02],
-            version: [1, 0, 0, 0, 0],
-            features: [0; 8],
-        },
+    let page = Body::Page {
+        class: [0x04, 0x01, 0x02],
+        version: [1, 0, 0, 0, 0],
+        features: [0; 8],
     };
-    let bytes = page.write();
-    assert_eq!(n.port_send(2, &bytes), bytes.len());
-    // as the runner has it after a port's bytes
-    n.end_quiet(false);
-    run(&mut n, AWAKE);
+    air(&mut n, page);
     assert!(!level(&n, 16) && level(&n, 12), "awake");
     assert_eq!((n.port_pending(2), waiting(&mut n)), (0, 0));
     w16(&mut n, PUP + pup::PCR2, 1 << 6);
     assert_eq!(receive(&mut n)[..3], [0x04, 0x04, 10], "Connection Request");
+}
+
+/// The A-DSP's own serial port, its mask clear of the CTSI's bank 6 and that bank's requests, as its ports.
+const DSPSIO: u16 = 0x2B80;
+const ADSP_IMCR6: u16 = 0x40BD;
+const IIDR6: u16 = 0x4083;
+
+/// The A-DSP's word at its port `at`: `v` written where given, else read.
+fn adsp(n: &mut TikuNode, at: u16, v: Option<u16>) -> u16 {
+    const AT: Origin = Origin { pc: 0, lr: 0, mode: 0 };
+    let f = n.fab_mut();
+    (f.running, f.d.running) = (2, 2);
+    let got = match v {
+        Some(v) => C55xBus::io_write(f, at, v, AT).map(|()| v),
+        None => C55xBus::io_read(f, at, AT),
+    };
+    (f.running, f.d.running) = (0, 0);
+    got.unwrap()
+}
+
+/// What the A-DSP hears at its serial port with the machine's microphone at `0x1230`, `0x0800` said there meanwhile:
+/// the word it reads, whether the machine's loudspeaker had its own, and whether the port's vector was asked for.
+fn talk(n: &mut TikuNode) -> (u16, bool, bool) {
+    assert!(n.mic_push(0, &[0x1230; 960], 0));
+    adsp(n, IIDR6, Some(0xC000));
+    let mut said = false;
+    for _ in 0..40 {
+        adsp(n, DSPSIO + 1, Some(0x0800));
+        run(n, MS);
+        n.render_sound(0, &mut |b| said |= b.contains(&0x4000));
+    }
+    let asked = adsp(n, IIDR6, None) & 0xC000;
+    assert!([0, 0xC000].contains(&asked), "both at once: {asked:04X}");
+    let vector = int_line(5).unwrap().0;
+    assert_eq!(dsp::lines(&n.fab().d, 1).0 & vector != 0, asked != 0);
+    (adsp(n, DSPSIO, None), said, asked != 0)
+}
+
+/// The frames of the A-DSP's own serial port are a headset's voice while the module has a voice link: the machine's
+/// microphone in, thirteen bits of each sample, what the A-DSP says out to the machine's loudspeaker, vector 5 asked
+/// for at each. Without a voice link, or with the port stopped, both ways are silent.
+#[test]
+fn a_headset_s_voice_on_the_a_dsp_s_serial_port() {
+    // Accept Connection Request for the headset, as a slave
+    const ACCEPT: [u8; 11] = [0x01, 0x09, 0x04, 0x07, 9, 9, 9, 9, 9, 9, 1];
+    const SILENT: (u16, bool, bool) = (0, false, false);
+    let mut n = started();
+    // the start as the program makes it
+    adsp(&mut n, DSPSIO + 2, Some(0x0008));
+    adsp(&mut n, ADSP_IMCR6, Some(0x4000));
+    adsp(&mut n, DSPSIO + 2, Some(0x00C8));
+    assert!(n.set_mic_live(0, true));
+    let listening = |n: &TikuNode| n.microphone(0).unwrap().listening;
+    assert_eq!((talk(&mut n), listening(&n)), (SILENT, false));
+    let page = Body::Page {
+        class: [0x04, 0x04, 0x20],
+        version: [1, 0, 0, 0, 0],
+        features: [0xFF; 8],
+    };
+    for (body, want) in [(page, SILENT), (Body::Voice, (0x1230 >> 3, true, true))] {
+        air(&mut n, body);
+        receive(&mut n);
+        send(&mut n, &ACCEPT, 3 * MS);
+        receive(&mut n);
+        assert_eq!((talk(&mut n), listening(&n)), (want, want.1));
+    }
+    // the program's stop, and its start again
+    adsp(&mut n, DSPSIO + 2, Some(0x0009));
+    // the last clip of 2 ms is still to be heard
+    run(&mut n, 5 * MS);
+    n.render_sound(0, &mut |_| {});
+    let (_, said, asked) = talk(&mut n);
+    assert_eq!((said, asked, listening(&n)), (false, false, false), "stopped");
+    adsp(&mut n, DSPSIO + 2, Some(0x00C8));
+    let (_, said, asked) = talk(&mut n);
+    assert_eq!((said, asked, listening(&n)), (true, true, true), "started again");
+    // the headset's end of the voice link
+    air(&mut n, Body::VoiceEnd(0x13));
+    run(&mut n, 5 * MS);
+    n.render_sound(0, &mut |_| {});
+    let (_, said, asked) = talk(&mut n);
+    assert_eq!((said, asked, listening(&n)), (false, false, false), "no voice link");
 }
 
 /// SDMA's request 3 moves the receive ring's words into the memory while three wait: of the link's five, three, the last
@@ -432,6 +528,11 @@ impl SectionSource for Source<'_> {
     }
 }
 
+/// Whether the section `s` is the A-DSP's serial port's.
+fn is_pcm(s: &str) -> bool {
+    s.contains("lead3.pcm")
+}
+
 /// A registry of `n`'s sections that `keep` takes, and the node's indexes of them.
 fn registry(n: &TikuNode, keep: impl Fn(&str) -> bool) -> (Registry, Vec<usize>) {
     let mut r = Registry::new();
@@ -451,12 +552,14 @@ fn registry(n: &TikuNode, keep: impl Fn(&str) -> bool) -> (Registry, Vec<usize>)
     (r, map)
 }
 
-/// A snapshot without the two sections (taken before the module was modelled) restores with the module and the port at
-/// their reset; one with them refuses to load where the machine has no model for them, saying so.
+/// A snapshot without the three sections (taken before the module was modelled) restores with the module and the two
+/// ports at their reset; so does one without the A-DSP's serial port alone. One with them refuses to load where the
+/// machine has no model for them, saying so.
 #[test]
 fn its_sections_may_be_absent_and_a_machine_without_them_refuses_them_plainly() {
-    let is_bt = |s: &str| s.ends_with("bluecore2") || s.ends_with("lport");
+    let is_bt = |s: &str| s.ends_with("bluecore2") || s.ends_with("lport") || is_pcm(s);
     let mut a = node();
+    adsp(&mut a, DSPSIO + 2, Some(0x00C8));
     set_up(&mut a);
     w16(&mut a, PUP + pup::PSR1, 1 << 15);
     run(&mut a, BOOTED);
@@ -467,7 +570,13 @@ fn its_sections_may_be_absent_and_a_machine_without_them_refuses_them_plainly() 
     let (full, map) = registry(&b, |_| true);
     full.load(&mut Source { node: &mut b, map }, &bytes).unwrap();
     let fresh = node();
-    assert_eq!(b.fab().d.bt, fresh.fab().d.bt);
+    assert_eq!((&b.fab().d.bt, &b.fab().d.pcm), (&fresh.fab().d.bt, &fresh.fab().d.pcm));
+    let (without, map) = registry(&a, |s| !is_pcm(s));
+    let bytes = without.save(&mut Source { node: &mut a, map }).unwrap();
+    let mut b = node();
+    let (full, map) = registry(&b, |_| true);
+    full.load(&mut Source { node: &mut b, map }, &bytes).unwrap();
+    assert_eq!((&b.fab().d.bt, &b.fab().d.pcm), (&a.fab().d.bt, &fresh.fab().d.pcm));
     let (full_a, map) = registry(&a, |_| true);
     let bytes = full_a.save(&mut Source { node: &mut a, map }).unwrap();
     let mut c = node();

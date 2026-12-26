@@ -60,12 +60,14 @@ pub(crate) mod block {
     pub(crate) const COUNTERS: u16 = 1 << 12;
     /// The accessory line's engine.
     pub(crate) const ACCLINE: u16 = 1 << 13;
+    /// The A-DSP's serial port.
+    pub(crate) const PCM: u16 = 1 << 14;
     /// Every one.
-    pub(crate) const ALL: u16 = (1 << 14) - 1;
+    pub(crate) const ALL: u16 = (1 << 15) - 1;
 }
 
 /// The blocks with a due.
-pub(crate) const BLOCKS_N: usize = 14;
+pub(crate) const BLOCKS_N: usize = 15;
 
 /// The blocks whose due an access to device `dev` may move (a write where `write`).
 #[must_use]
@@ -98,6 +100,7 @@ pub(crate) fn of(dev: DevId, write: bool) -> u16 {
             // MFI's frames to the power chip's DBUS target
             Some(Answer::Mfi) => RADIO | UEM,
             Some(Answer::Scu | Answer::Coder) => RADIO,
+            Some(Answer::Pcm) if write => PCM,
             Some(
                 Answer::Icv
                 | Answer::Ficv
@@ -109,6 +112,7 @@ pub(crate) fn of(dev: DevId, write: bool) -> u16 {
                 | Answer::Rhea(_)
                 | Answer::DspTimer
                 | Answer::DspSio
+                | Answer::Pcm
                 | Answer::Funcif
                 | Answer::Tc
                 | Answer::Gprscip

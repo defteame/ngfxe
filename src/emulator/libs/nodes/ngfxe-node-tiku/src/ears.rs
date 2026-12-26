@@ -8,6 +8,7 @@
 use alloc::vec::Vec;
 use core::ops::Range;
 
+use crate::devs::Devs;
 use crate::fabric::Fab;
 
 /// The microphone's word, a port of the A-DSP's.
@@ -46,6 +47,18 @@ impl Ears {
     }
 }
 
+impl Devs {
+    /// The sample the phone listens at: a Bluetooth headset's (`crate::voice`), else the codec interface's; `None` while
+    /// it does not listen.
+    fn listened(&self) -> Option<u64> {
+        if self.headset_listens() {
+            Some(self.pcm.frames)
+        } else {
+            self.codec.mic_path().then(|| self.codec.mic_sample())
+        }
+    }
+}
+
 impl Fab {
     /// What the microphone will be heard as from now, `n` samples of a sound.
     pub(crate) fn ears(&self, n: u64) -> Ears {
@@ -53,7 +66,7 @@ impl Fab {
         if let Some((from, pcm)) = mic.live_queued(self.cx.now) {
             return Ears { live: true, from, pcm };
         }
-        let from = self.d.codec.mic_sample();
+        let from = self.d.listened().unwrap_or_else(|| self.d.codec.mic_sample());
         Ears {
             live: false,
             from,
@@ -72,13 +85,13 @@ impl Fab {
         }
     }
 
-    /// After a codec frame: the next stretch, where the phone listens and the one the second node has runs out or is
-    /// another listening's.
+    /// After a codec frame or a headset's: the next stretch, where the phone listens and the one the second node has runs
+    /// out or is another listening's.
     pub(crate) fn beside_hears_on(&mut self) {
-        let c = &self.d.codec;
-        let good = |r: &Range<u64>| r.contains(&c.mic_sample());
-        let runs_out = |b: &crate::beside::Beside| b.out && !b.hears.as_ref().is_none_or(good);
-        if c.mic_path() && self.beside.as_deref().is_some_and(runs_out) {
+        let Some(k) = self.d.listened() else { return };
+        let runs_out =
+            |b: &crate::beside::Beside| b.out && !b.hears.as_ref().is_none_or(|r: &Range<u64>| r.contains(&k));
+        if self.beside.as_deref().is_some_and(runs_out) {
             self.beside_hears();
         }
     }

@@ -2,7 +2,7 @@
 
 //! A DSP's serial port ([`crate::dspsio`]) with its frames running: the voice of a chip beside the phone's own codec,
 //! a Bluetooth headset's. The registers are the port's three latches; this adds what they do. A node that keeps the
-//! latches alone (TIKU's) is not changed by it.
+//! latches alone (TIKU's for its C-DSP) is not changed by it.
 //!
 //! \[C:fw: the UPP_WD2's DSP program, 4.0421.4's addresses\] The port is at DSP ports `0x3800` to `0x3802`:
 //!
@@ -19,9 +19,15 @@
 //! 5 the frame sync made by the DSP, 3 a sync a frame; bit 4 clear, the clock from outside \[S: TI's C54x serial port
 //! has them so\]. Bit 0 holds the port stopped \[D: its use at the start and the stop\].
 //!
-//! The model: a frame every 125 µs while bits 7 and 6 are set and bit 0 is clear, the first one frame after the start
-//! \[S\]. At a frame's end the word in `DSPSIODXR` has gone out, the chip's word is in `DSPSIODRR`, and the request
-//! rises. It falls as the DSP reads the one or writes the other \[S: no code acknowledges it\]. The status bits of
+//! \[C:fw: TIKU's A-DSP program, the 6230's 05.50\] The same port at `0x2B80` to `0x2B82`, with one difference:
+//! `DSPSIOSPC` = `0x00C8` starts it (`0x808D66`, `0x808D8B`), bit 5 clear, so the frame sync comes from the chip. It
+//! stops it as above (`0x808D9E`).
+//!
+//! The model: a frame every 125 µs while bits 7 and 6 are set, bit 0 is clear and somebody makes the sync, the DSP by
+//! bit 5 or the chip ([`PcmPort::sync`]), the first one frame after that \[S\]. At a frame's end the word in
+//! `DSPSIODXR` has gone out, the chip's word is in `DSPSIODRR`, and the request rises. It falls as the DSP reads the
+//! one or writes the other \[S: no WD2 code acknowledges it\]; a node whose DSP hears of the frames through an
+//! interrupt controller raises its lines there instead (TIKU's). The status bits of
 //! `DSPSIOSPC` keep what was written, for no code reads them \[C:fw\]. The words gone out are gathered to clips of
 //! [`CLIP`] frames for the node's mixer.
 
@@ -37,6 +43,8 @@ pub const PORT: u32 = 0x3800;
 pub const RATE_HZ: u32 = 8_000;
 /// `DSPSIOSPC` bit 0: the port stopped \[D\].
 pub const STOPPED: u16 = 0x0001;
+/// `DSPSIOSPC` bit 5: the DSP makes the frame sync; clear, the chip does \[S\].
+pub const OWN_SYNC: u16 = 0x0020;
 /// `DSPSIOSPC` bits 6 and 7: the transmitter and the receiver out of reset \[C:fw for the use, S for each\].
 pub const RELEASED: u16 = 0x00C0;
 
@@ -61,7 +69,10 @@ pub struct PcmPort {
     /// Master ticks a node's tick (an access's time over this is its node tick).
     #[fact("master ticks a node's tick")]
     master_per_tick: u64,
-    /// The running frame's end, in the node's ticks; never while the port is stopped.
+    /// The chip makes a frame sync.
+    #[state]
+    synced: bool,
+    /// The running frame's end, in the node's ticks; never while no frame runs.
     #[state]
     due: u64,
     /// The interrupt request stands.
@@ -87,6 +98,7 @@ impl PcmPort {
             sio: DspSio::new(dsp),
             frame: step_hz / RATE_HZ as u64,
             master_per_tick,
+            synced: false,
             due: u64::MAX,
             request: false,
             frames: 0,
@@ -101,7 +113,21 @@ impl PcmPort {
         self.sio.latch(SPC) & (RELEASED | STOPPED) == RELEASED
     }
 
-    /// The running frame's end, in the node's ticks; `u64::MAX` while the port is stopped.
+    /// Whether the chip makes a frame sync ([`PcmPort::sync`]).
+    #[must_use]
+    pub const fn synced(&self) -> bool {
+        self.synced
+    }
+
+    /// From `now` the chip makes a frame sync, or none, as `made` says. A port whose DSP makes it is not moved.
+    pub fn sync(&mut self, now: u64, made: bool) {
+        if self.synced != made {
+            self.synced = made;
+            self.follow(now);
+        }
+    }
+
+    /// The running frame's end, in the node's ticks; `u64::MAX` while no frame runs.
     #[must_use]
     pub const fn due(&self) -> u64 {
         self.due
@@ -113,9 +139,10 @@ impl PcmPort {
         self.request
     }
 
-    /// Follows `DSPSIOSPC` at `now`: a start begins the first frame, a stop drops the one running.
+    /// Follows `DSPSIOSPC` and the chip's sync at `now`: a start begins the first frame, a stop drops the one running.
     fn follow(&mut self, now: u64) {
-        match (self.on(), self.due != u64::MAX) {
+        let sync = self.synced || self.sio.latch(SPC) & OWN_SYNC != 0;
+        match (self.on() && sync, self.due != u64::MAX) {
             (true, false) => {
                 self.due = now.saturating_add(self.frame);
                 self.frames = 0;
@@ -171,7 +198,7 @@ impl Device for PcmPort {
         Device::peek(&self.sio, off, w)
     }
 
-    /// The registers to 0, the frames stopped; the counts stay.
+    /// The registers to 0, the frames stopped; the counts stay, and what the chip does.
     fn reset(&mut self, kind: ResetKind, cx: &mut Ctx) {
         Device::reset(&mut self.sio, kind, cx);
         self.due = u64::MAX;

@@ -24,6 +24,7 @@ use ngfxe_emu_instruments::probe::{Probe, Probes};
 use ngfxe_ip_lead3::api::Api;
 use ngfxe_ip_lead3::dspsio::DspSio;
 use ngfxe_ip_lead3::dsptimer::DspTimer;
+use ngfxe_ip_lead3::pcm::PcmPort;
 use ngfxe_ip_lead3::rhea::Rhea;
 use ngfxe_ip_tiku::funcif::Funcif;
 use ngfxe_ip_tiku::gprscip::Gprscip;
@@ -809,6 +810,7 @@ fn models(
         hwe: Hwe::new(),
         dsptimer: DspTimer::new(kd),
         dspsio: DspSio::new(kd),
+        pcm: PcmPort::new(ka, TIME_BASE.step_hz(), TPS),
         funcif: Funcif::new(),
         tc: Tc::new(),
         c349: Box::new(C349::new()),

@@ -925,6 +925,7 @@ impl Fab {
         // the radio's paths hear and send up to now in every phase, which moves its due (`crate::dues`)
         self.dues.stale |= crate::dues::block::RADIO;
         self.codec_tick(now);
+        self.voice_tick(now);
         let t = Time(ticks(now));
         for k in 0..self.d.counters.len() {
             let c = &mut self.d.counters[k];
@@ -1101,6 +1102,7 @@ impl Fab {
                 .min()
                 .unwrap_or(u64::MAX),
             13 => d.accline.as_deref().map_or(u64::MAX, crate::accline::AccLineFit::due),
+            14 => d.pcm.due(),
             _ => u64::MAX,
         }
     }
@@ -1146,6 +1148,7 @@ impl Fab {
         d.hwe.reset_state();
         Device::reset(&mut d.dsptimer, kind, &mut self.cx);
         Device::reset(&mut d.dspsio, kind, &mut self.cx);
+        Device::reset(&mut d.pcm, kind, &mut self.cx);
         Device::reset(&mut d.funcif, kind, &mut self.cx);
         Device::reset(&mut d.tc, kind, &mut self.cx);
         Device::reset(&mut *d.c349, kind, &mut self.cx);

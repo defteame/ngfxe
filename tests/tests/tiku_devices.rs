@@ -33,8 +33,12 @@
 //! - the Bluetooth chip at the idle screen: started, asleep, and the stack's holds on the phone's deepest sleep gone;
 //!   with nobody around, Bluetooth on, a search finding no device, the phone hidden and shown, renamed, and off.
 //!
-//! The Bluetooth trial is an ignored one, about ten minutes of run: `--ignored` runs it (`cargo xtask validate`'s long
-//! tier); the others run by default.
+//! - a call at a Bluetooth headset, the emulator's own: found, paired and used by the phone; the call rings there, the
+//!   headset's button takes it and ends it. The far end gives back what it hears, so the headset's microphone is heard
+//!   on it there and back, and the network finds no fault in the phone's speech.
+//!
+//! The two Bluetooth trials are ignored ones, some minutes of run each: `--ignored` runs them (`cargo xtask validate`'s
+//! long tier); the others run by default.
 
 use std::sync::OnceLock;
 
@@ -44,11 +48,15 @@ use ngfxe_emu_core::surface::{Call, SimHolder};
 use ngfxe_emu_factory::procedure::dct4_tiku;
 use ngfxe_emu_factory::{Host, NoLibrary, Options, die_path, ensure, medium_path};
 use ngfxe_emu_proto::api::{Command, Event};
-use ngfxe_emu_proto::common::{AccessoryId, ConnectorId, HostPath, MediaSlot, PlugAction, PlugAt};
+use ngfxe_emu_proto::common::{AccessoryId, ConnectorId, HostPath, LinkId, MediaSlot, PlugAction, PlugAt};
 use ngfxe_emu_proto::options::{Fitted, ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::FrameFormat;
 use ngfxe_emu_session::open::media::SIM;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_hostlink::frontend::guest_of;
+use ngfxe_hostlink::links::pump_steps;
+use ngfxe_pc::bluetooth::{Event as Air, Heard};
+use ngfxe_pc::{Pc, Transport, Update};
 use ngfxe_testkit::trial::{self, Checks, Failed};
 use ngfxe_testkit::{Corpus, Root};
 use ngfxe_tests::factory_host::MemHost;
@@ -329,8 +337,63 @@ enum Act {
     Save,
 }
 
+/// Menu, Settings, Connectivity, Bluetooth, Bluetooth, On; the phone's name asked, OK.
+const TO_BLUETOOTH_ON: [(u64, &str); 13] = [
+    (450, "select"),
+    (483, "4"),
+    (550, "down"),
+    (560, "down"),
+    (570, "down"),
+    (580, "down"),
+    (590, "down"),
+    (600, "select"),
+    (640, "select"),
+    (680, "select"),
+    (720, "up"),
+    (730, "select"),
+    (770, "select"),
+];
+const FOUND: Words = Words {
+    what: "Devices found: ngfxe Headset",
+    at: [0, 14, 122, 18],
+    fnv: 0xB076_1D37_7EBD_DA5E,
+};
+const CONNECTED: Words = Words {
+    what: "Connected to ngfxe Headset",
+    at: [4, 26, 92, 54],
+    fnv: 0x6F24_8F0D_542A_7BB2,
+};
+/// Who calls: the network's echo test, which sounds for a second and then gives back what the phone sends.
+const CALLER: &str = "+15550100";
+
 /// A die and the NAND beside it.
 type Media = (Vec<u8>, Vec<u8>);
+
+/// The apps' computer beside the phone, with a headset beside both.
+struct Near {
+    pc: Pc,
+    /// The phone's bytes since the last slice.
+    air: Vec<u8>,
+    /// What the headset told, in order.
+    told: Vec<Air>,
+    /// The network's lines.
+    net: Vec<String>,
+}
+
+impl Near {
+    /// Both, come near `s`'s phone now.
+    fn with_headset(s: &Session) -> Box<Near> {
+        let now = guest_of(s);
+        let mut pc = Pc::new(Transport::Bluetooth, now, ngfxe_pc::virtual_pc::SEED);
+        pc.set_headset(true, now);
+        Box::new(Near {
+            pc,
+            air: Vec::new(),
+            told: Vec::new(),
+            net: Vec::new(),
+        })
+    }
+}
 
 /// The factory's die and its NAND, made once and shared by the trials.
 static MADE: OnceLock<Result<Media, String>> = OnceLock::new();
@@ -370,6 +433,8 @@ struct Phone {
     sounds: ngfxe_host::sounds::Sounds,
     /// The phone's sound so far, at [`RATE`] from step 0.
     pcm: Vec<i16>,
+    /// Who is near it.
+    near: Option<Box<Near>>,
 }
 
 /// How a session begins: the phone switched on, its battery always full, unless said otherwise.
@@ -449,18 +514,30 @@ impl Phone {
             f: Frontend::new(test, s),
             sounds,
             pcm: Vec::new(),
+            near: None,
         };
         p.take();
         Ok(p)
     }
 
-    /// Takes the session's events: the built-in sounds asked for answered, the sound kept.
+    /// Takes the session's events: the built-in sounds asked for answered, the sound kept, and for who is near what is
+    /// on the air and the network's lines.
     fn take(&mut self) {
         let mut asked = Vec::new();
-        self.f.drain_with(|e| {
-            if let Event::SoundRequest { sha256 } = e {
-                asked.push(*sha256);
-            }
+        let near = &mut self.near;
+        self.f.drain_with(|e| match (e, near.as_mut()) {
+            (Event::SoundRequest { sha256 }, _) => asked.push(*sha256),
+            (
+                Event::LinkBytes {
+                    link: LinkId::BT,
+                    to_phone: false,
+                    bytes,
+                    ..
+                },
+                Some(n),
+            ) => n.air.extend(bytes),
+            (Event::Net(l), Some(n)) => n.net.push(l.line.text.clone()),
+            _ => {}
         });
         for w in asked {
             if let Ok(d) = self.sounds.answer(&w) {
@@ -475,14 +552,86 @@ impl Phone {
     /// Runs to step `to`, on or off.
     fn run_to(&mut self, to: u64) -> Result<(), Failed> {
         while self.f.s.steps() < to {
-            let n = (to - self.f.s.steps()).min(SLICE);
+            let slice = match self.near {
+                Some(_) => pump_steps(self.f.s.machine_hz()),
+                None => SLICE,
+            };
+            let n = (to - self.f.s.steps()).min(slice);
             let stop = self.f.s.run(GuestDuration::Steps(n));
             self.take();
+            self.cross();
             if !matches!(stop, RunStop::Budget | RunStop::Off) {
                 return Err(fail(format!("stopped at step {}: {stop:?}", self.f.s.steps())));
             }
         }
         Ok(())
+    }
+
+    /// The bytes between the phone and who is near it, whose link opens once the phone is on the air.
+    fn cross(&mut self) {
+        let Some(n) = self.near.as_mut() else { return };
+        if !self.f.s.link_open(LinkId::BT) && self.f.s.link_live(LinkId::BT) {
+            self.f.s.command(Command::OpenLink { link: LinkId::BT });
+        }
+        let now = guest_of(&self.f.s);
+        if !n.air.is_empty() {
+            n.pc.input(now, &std::mem::take(&mut n.air));
+        }
+        let bytes = n.pc.output(now);
+        let mut ups = Vec::new();
+        n.pc.drain(&mut ups);
+        n.told.extend(ups.into_iter().filter_map(|u| match u {
+            Update::Headset(e) => Some(e),
+            _ => None,
+        }));
+        if !bytes.is_empty() {
+            let link = LinkId::BT;
+            self.f.s.command(Command::LinkBytes { link, bytes });
+        }
+        self.take();
+    }
+
+    /// Holds that the headset tells `what` within `within` steps.
+    fn tells(&mut self, c: &mut Checks, what: &str, within: u64, is: impl Fn(&Air) -> bool) -> Result<(), Failed> {
+        let at = self.until(within, |p| p.near.as_ref().is_some_and(|n| n.told.iter().any(&is)))?;
+        trial::say(&format!("at the headset, {what}: {at:?}"));
+        c.ok(&format!("at the headset: {what}"), at.is_some())
+    }
+
+    /// Whether a call's sound goes over the headset, by the last word of it: the phone may bring it there for its
+    /// ringing and for a key's tone too.
+    fn sounds(&self) -> bool {
+        let told = self.near.iter().flat_map(|n| n.told.iter().rev());
+        let last = told.filter_map(|e| match e {
+            Air::Headset(Heard::Voice(on)) => Some(*on),
+            _ => None,
+        });
+        last.take(1).any(|on| on)
+    }
+
+    /// Holds that a call's sound is at the headset, or no longer, within `within` steps.
+    fn sound_is(&mut self, c: &mut Checks, on: bool, within: u64) -> Result<(), Failed> {
+        let at = self.until(within, |p| p.sounds() == on)?;
+        let what = if on { "is at the headset" } else { "is off the headset" };
+        trial::say(&format!("the call's sound {what}: {at:?}"));
+        c.ok(&format!("the call's sound {what}"), at.is_some())
+    }
+
+    /// Holds that the network says a line that begins with `line` within `within` steps.
+    fn says(&mut self, c: &mut Checks, line: &str, within: u64) -> Result<(), Failed> {
+        let at = self.until(within, |p| {
+            p.near
+                .as_ref()
+                .is_some_and(|n| n.net.iter().any(|l| l.starts_with(line)))
+        })?;
+        trial::say(&format!("{line}: {at:?}"));
+        c.ok(line, at.is_some())
+    }
+
+    /// Presses the headset's button: whether the phone has a line to it.
+    fn button(&mut self) -> bool {
+        let headset = self.near.as_mut().and_then(|n| n.pc.headset());
+        headset.is_some_and(|h| h.press())
     }
 
     /// The whole machine now.
@@ -1036,22 +1185,7 @@ fn bluetooth(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         let c = &bt.chip.controller;
         Ok((c.scan_enable(), c.local_name().to_vec()))
     };
-    // Menu, Settings, Connectivity, Bluetooth, Bluetooth, On; the phone's name asked, OK
-    p.keys(&[
-        (450, "select"),
-        (483, "4"),
-        (550, "down"),
-        (560, "down"),
-        (570, "down"),
-        (580, "down"),
-        (590, "down"),
-        (600, "select"),
-        (640, "select"),
-        (680, "select"),
-        (720, "up"),
-        (730, "select"),
-        (770, "select"),
-    ])?;
+    p.keys(&TO_BLUETOOTH_ON)?;
     p.expect(c, &BLUETOOTH_ON, 4 * SECOND)?;
     c.eq("the name the chip was given", told(&p)?.1, b"Nokia 6230".to_vec())?;
     // Search for audio enhancements: nobody, once the inquiry's length has passed
@@ -1090,6 +1224,68 @@ fn bluetooth(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     p.expect(c, &BLUETOOTH_OFF, 4 * SECOND)?;
     c.eq("off: no scans", told(&p)?.0, 0x00)?;
     Ok(())
+}
+
+/// The phone's speech frames the network took, and how many of them failed their check.
+fn speech(p: &Phone) -> Result<(u32, u32), Failed> {
+    p.fab(|f| {
+        let s = f.d.radio.cell.as_deref()?.bts.stats();
+        Some((s.ul_speech, s.ul_speech_bad))
+    })?
+    .ok_or_else(|| fail("no cell on the air"))
+}
+
+/// A call at a Bluetooth headset: found and paired by the menu, rung, taken, heard both ways and ended there.
+fn headset(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let mut p = Phone::idle("headset", media_of(fw)?)?;
+    p.near = Some(Near::with_headset(&p.f.s));
+    p.keys(&TO_BLUETOOTH_ON)?;
+    p.expect(c, &BLUETOOTH_ON, 4 * SECOND)?;
+    // Search for audio enhancements: the headset; its code
+    p.keys(&[(880, "down"), (890, "select")])?;
+    p.expect(c, &FOUND, 15 * SECOND)?;
+    p.press("select", HOLD, 5 * SECOND)?;
+    for _ in 0..4 {
+        p.press("0", HOLD, HALF)?;
+    }
+    p.press("select", HOLD, 0)?;
+    p.tells(c, "paired", 20 * SECOND, |e| matches!(e, Air::Paired { .. }))?;
+    p.tells(c, "the phone uses it", 20 * SECOND, |e| {
+        *e == Air::Headset(Heard::Connected)
+    })?;
+    p.expect(c, &CONNECTED, 5 * SECOND)?;
+    // the sound the phone gives at it goes to the headset as well: past it
+    p.run_to(p.f.s.steps() + 8 * SECOND)?;
+
+    p.f.s.command(Command::CallIn {
+        from: String::from(CALLER),
+    });
+    p.take();
+    p.tells(c, "it rings", 20 * SECOND, |e| *e == Air::Headset(Heard::Ring))?;
+    c.ok("the button is pressed", p.button())?;
+    p.says(c, "NET  the phone answers", 10 * SECOND)?;
+    p.sound_is(c, true, 10 * SECOND)?;
+    // past the echo test's own sound
+    p.run_to(p.f.s.steps() + 3 * SECOND)?;
+    let (from, (taken, bad)) = (p.f.s.steps(), speech(&p)?);
+    p.run_to(from + 4 * SECOND)?;
+    let (rms, after) = (p.rms_between(from, from + 4 * SECOND), speech(&p)?);
+    c.ok(
+        &format!("the headset hears its microphone come back: RMS {rms:.0}"),
+        rms > HEARD_RMS,
+    )?;
+    c.ok(
+        &format!(
+            "the phone's speech, frames taken and bad: {} {}",
+            after.0 - taken,
+            after.1 - bad
+        ),
+        after.0 - taken >= 199 && after.1 == bad,
+    )?;
+    c.ok("the call's sound is still at the headset", p.sounds())?;
+    c.ok("the button is pressed again", p.button())?;
+    p.says(c, "NET  call cleared by the phone", 10 * SECOND)?;
+    p.sound_is(c, false, 10 * SECOND)
 }
 
 /// The charging to its end: the phone itself opens its charge switch and says the battery is full.
@@ -1322,6 +1518,13 @@ fn main() {
             Root::Firmwares,
             &[ZIP],
             bluetooth,
+        )
+        .with_ignored_flag(true),
+        trial::root_trial(
+            "tiku: a call at a Bluetooth headset -- found, paired, rung, taken by its button, heard both ways, ended there",
+            Root::Firmwares,
+            &[ZIP],
+            headset,
         )
         .with_ignored_flag(true),
         trial::root_trial(

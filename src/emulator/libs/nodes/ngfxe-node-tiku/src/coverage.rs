@@ -35,7 +35,7 @@ fn block(b: &crate::map::Block) -> Block {
         Answer::Api(_) => Block::of_table(name, base, size, &api::REGS),
         Answer::Rhea(_) => Block::of_table(name, base, size, &rhea::REGS),
         Answer::DspTimer => Block::of_table(name, base, size, &dsptimer::REGS),
-        Answer::DspSio => Block::of_table(name, base, size, &dspsio::REGS),
+        Answer::DspSio | Answer::Pcm => Block::of_table(name, base, size, &dspsio::REGS),
         Answer::Funcif => Block::of_table(name, base, size, &funcif::REGS),
         Answer::Tc => Block::of_table(name, base, size, &tc::REGS),
         Answer::Gprscip => Block::of_table(name, base, size, &gprscip::REGS),

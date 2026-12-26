@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The DSP's serial port with its frames ([`PcmPort`]), driven as the UPP_WD2's DSP program drives it.
+//! The DSP's serial port with its frames ([`PcmPort`]), driven as the UPP_WD2's DSP program drives it, and TIKU's.
 
 use ngfxe_device_bench::Bench;
 use ngfxe_emu_bus::Device;
@@ -102,10 +102,39 @@ fn only_the_dsp_takes_the_request_away() {
     assert_eq!((r.p.due(), r.p.request(), r.p.on()), (u64::MAX, false, false));
 }
 
+/// TIKU's start leaves the frame sync to the chip: the port waits for it, runs as long as the chip makes it, and begins
+/// anew with it. A port whose DSP makes the sync takes no notice.
+#[test]
+fn the_chip_s_sync_runs_a_port_that_makes_none() {
+    let mut r = Rig::new();
+    r.wr(SPC, 0x0008);
+    r.wr(SPC, 0x00C8);
+    assert_eq!((r.p.on(), r.p.due()), (true, u64::MAX));
+    r.p.sync(700, true);
+    assert_eq!((r.p.synced(), r.p.due()), (true, 700 + FRAME));
+    r.wr(DXR, 9);
+    r.p.end_frame(1);
+    r.p.sync(700 + FRAME + 5, false);
+    assert_eq!((r.p.due(), r.p.request()), (u64::MAX, false));
+    r.p.sync(9_000, true);
+    assert_eq!((r.p.due(), r.p.frames, r.p.n_starts), (9_000 + FRAME, 0, 2));
+    // the machine's reset stops the port, not the chip
+    Device::reset(&mut r.p, ResetKind::Purx, &mut r.b.cx);
+    assert_eq!((r.p.synced(), r.p.due()), (true, u64::MAX));
+
+    let mut own = Rig::new();
+    own.start(1_000);
+    for made in [true, false] {
+        own.p.sync(1_500, made);
+        assert_eq!((own.p.due(), own.p.n_starts), (1_000 + FRAME, 1));
+    }
+}
+
 /// The section holds a running port whole.
 #[test]
 fn its_section_resumes_in_a_frame() {
     let mut r = Rig::new();
+    r.p.sync(20, true);
     r.start(50);
     r.p.end_frame(3);
     r.wr(SPC, 0x00E8);

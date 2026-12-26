@@ -107,6 +107,7 @@ mod sounds;
 mod stretch;
 mod surface;
 mod tearing;
+pub mod voice;
 pub mod watch;
 mod wire;
 pub mod wiring;

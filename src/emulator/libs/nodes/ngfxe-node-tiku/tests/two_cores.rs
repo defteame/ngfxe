@@ -15,15 +15,19 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use ngfxe_bluetooth::air::{Body, Frame};
 use ngfxe_desc::ResolvedNode;
+use ngfxe_emu_bus::Bus;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, Spawner};
 use ngfxe_emu_core::inspect::{Inspect, Inspection, names};
 use ngfxe_emu_core::line::{FarLine, Lines, Look, NearLine, Until};
 use ngfxe_emu_core::surface::PhoneIo;
-use ngfxe_emu_core::{AgentId, Node, Plain, StepNode, Time};
+use ngfxe_emu_core::{AccessCtx, AgentId, Node, Plain, StepNode, Time};
 use ngfxe_emu_state::{Loader, Visitor, save};
+use ngfxe_ip_lead3::dspsio::{DRR, DXR, SPC};
 use ngfxe_ip_upp::ctsi::dsp::RTC_TX;
 use ngfxe_ip_upp::ctsi::tdma::LINE_TX;
+use ngfxe_ip_upp::pup;
 use ngfxe_ip_wd2::brain::{self, Row};
 use ngfxe_ip_wd2::{icv, sdma, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
@@ -34,6 +38,7 @@ use ngfxe_node_tiku::map::ADSP_LO;
 use ngfxe_node_tiku::{
     ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, TwoCoresStats, board_facts,
 };
+use ngfxe_part_wireless::BlueCore2;
 use ngfxe_pmic_uem::uemek::{CODEC_MIC, CODEC_REG, CODEC_SOUND, INPUT_REG, INPUT_SHIFT, MIC_GAIN_SHIFT};
 use ngfxe_products_tiku::products::rh12::RH12_0660;
 use ngfxe_xlat_c55x::phone_profile::{entries_of, phone_profile_parts};
@@ -63,6 +68,11 @@ const SHARED_CODE: u32 = 0x40_0000;
 const UIFCTDB: u32 = 0x421B;
 const UIFCRCR: u32 = 0x421D;
 const CTSI_IIDR5: u32 = 0x4082;
+/// The A-DSP's own serial port, its ports in the order of `ngfxe_ip_lead3::dspsio`; its mask clear and its request's
+/// bank.
+const DSPSIO: u32 = 0x2B80;
+const ADSP_IMCR6: u32 = 0x40BD;
+const CTSI_IIDR6: u32 = 0x4083;
 /// Where [`listener`] keeps the words it heard, as a data word.
 const HEARD: u32 = 0x3100;
 
@@ -266,6 +276,8 @@ struct Work {
     core: Arc<(Mutex<bool>, Condvar)>,
     /// What a phone that listens hears; the codec's line then unmasked for the A-DSP.
     sound: Option<Vec<i16>>,
+    /// The Bluetooth module has a link to a headset ([`with_a_headset`]).
+    headset: bool,
     /// What the host does, by the step.
     host: Vec<(u64, Say)>,
     /// The steps the ways are compared at.
@@ -284,6 +296,8 @@ enum Say {
     Live(bool),
     /// Its next samples, so many from this one on, each one more.
     Push(i16, i16),
+    /// The headset takes the voice link asked for, or ends it.
+    Voice(bool),
 }
 
 impl Say {
@@ -303,6 +317,13 @@ impl Say {
                 let samples: Vec<i16> = (from..from + k).map(|s| s * 64).collect();
                 assert!(n.mic_push(0, &samples, 12));
             }
+            Say::Voice(up) => {
+                let body = if up { Body::VoiceIs(0) } else { Body::VoiceEnd(0x13) };
+                let f = from_headset(body);
+                assert_eq!(n.port_send(BT_PORT, &f), f.len());
+                // as the runner has it after a port's bytes
+                n.end_quiet(false);
+            }
         }
     }
 }
@@ -317,6 +338,7 @@ impl Work {
             sends: false,
             core: Arc::new((Mutex::new(true), Condvar::new())),
             sound: None,
+            headset: false,
             host: Vec::new(),
             points: POINTS.to_vec(),
         }
@@ -393,8 +415,94 @@ impl Work {
             f.d.ctsi.part.adsp_mask[4] = !(1 << 5);
             f.d.mic.load_looped(sound, 0);
         }
+        if self.headset {
+            let bt = f.d.bt.as_deref_mut().expect("the module fitted");
+            with_a_headset(&mut bt.chip);
+            // the host's lines as the module has them: out of its reset, its wake-up line high
+            let (lines, ac) = (1 << bt.pins.reset | 1 << bt.pins.wake, AccessCtx::harness(Time::ZERO));
+            let mut bus = Bus {
+                views: core::slice::from_mut(&mut f.view),
+                view: 0,
+                stores: &mut f.stores,
+                devs: &mut *f.d,
+                ctx: &mut f.cx,
+                obs: &mut f.obs,
+            };
+            bus.write16(&ac, PUP + pup::PSR1, lines);
+        }
         n
     }
+}
+
+/// The Bluetooth module's host port, and PUP through the MCU's window.
+const BT_PORT: usize = 2;
+const PUP: u32 = 0x0C34_8200;
+/// The phone's address, made up here, and the headset's.
+const PHONE: [u8; 6] = [0x33, 0x44, 0x11, 0x55, 0x77, 0x88];
+const HEADSET: [u8; 6] = [9; 6];
+
+/// `body` from the headset to the phone.
+fn from_headset(body: Body<'_>) -> Vec<u8> {
+    let (to, from) = (PHONE, HEADSET);
+    Frame { to, from, body }.write().to_vec()
+}
+
+/// Starts the new module `m` as the phone's stack starts it, with a link to a headset, which has been asked for a voice
+/// link.
+fn with_a_headset(m: &mut BlueCore2) {
+    let mut now = 1;
+    m.lines(true, true, now);
+    // the phone takes every packet at once
+    m.set_rts(false);
+    let mut goes_on = |m: &mut BlueCore2| {
+        for _ in 0..40 {
+            now += TIME_BASE.step_hz() / 1_000;
+            m.advance(now);
+            while m.take(now).is_some() {}
+            m.taken(now);
+        }
+        now
+    };
+    let mut at = goes_on(m);
+    // the address, a persistent key
+    let key = [
+        0x01, 0x00, 0xFC, 0x19, 0xC2, 0x02, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x03, 0x70, 0x00, 0x00, 0x01, 0x00, 0x04,
+        0x00, 0x08, 0x00, 0x11, 0x00, 0x33, 0x44, 0x55, 0x00, 0x77, 0x88,
+    ];
+    let warm_reset = [
+        0x01, 0x00, 0xFC, 0x13, 0xC2, 0x02, 0x00, 0x09, 0x00, 0x00, 0x00, 0x02, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
+    let page = from_headset(Body::Page {
+        class: [0x04, 0x04, 0x20],
+        version: [1, 0, 0, 0, 0],
+        features: [0xFF; 8],
+    });
+    let from_the_phone: [&[u8]; 7] = [
+        // the link's configuration, its sleep
+        &[0x06, 0x08, 0x00, 0x27, 0x01, 0x00, 0x00, 0x44, 0x90, 0x65],
+        &[0x07, 0x02, 0x55, 0x00],
+        &key,
+        &warm_reset,
+        // Write Scan Enable, both on
+        &[0x01, 0x1A, 0x0C, 0x01, 0x03],
+        // Accept Connection Request, as a slave
+        &[0x01, 0x09, 0x04, 0x07, 9, 9, 9, 9, 9, 9, 1],
+        // Add SCO Connection
+        &[0x01, 0x07, 0x04, 0x04, 1, 0, 0x80, 0],
+    ];
+    for (k, p) in from_the_phone.into_iter().enumerate() {
+        if k == 5 {
+            assert_eq!(m.controller.air_in(&page), page.len());
+            at = goes_on(m);
+        }
+        for &b in p {
+            m.give(b, at);
+        }
+        at = goes_on(m);
+    }
+    while m.controller.air_out(&mut [0; 64]) != 0 {}
+    assert!(m.started() && m.controller.on_air() && !m.voice());
 }
 
 /// Runs to step `until` as the machine does, batches where it would ask for one, the node's printed lines taken after
@@ -1421,6 +1529,54 @@ fn the_second_node_hears_a_live_microphone() {
     // and where the split is given up while the phone listens
     for s in same_in(&w, &[&["stay", "deaf"], &["line", "stay", "deaf"]]) {
         assert!((10_000..40_000).contains(&s.steps_out), "{s:?}");
+    }
+}
+
+/// The A-DSP of a phone in a call through a Bluetooth headset, as 05.50's: its own serial port started with the frame
+/// sync left to the module, the frame's request unmasked. Each frame's word is kept, one after another from [`HEARD`],
+/// and said back.
+fn talker() -> Vec<u8> {
+    let mut a = Vec::new();
+    stacks(&mut a);
+    put(&mut a, 0, 1 << 5); // IER0: the port's vector
+    put(&mut a, 0x3001, HEARD);
+    ins(&mut a, "1010DDDD MMMMMMMM", &[(b'D', 10), (b'M', ABS23)], Some(0x3001)); // MOV *(#0x3001), AR2
+    port16(&mut a, DSPSIO + SPC / 2, 0x0008);
+    port16(&mut a, ADSP_IMCR6, 1 << 14);
+    port16(&mut a, DSPSIO + SPC / 2, 0x00C8);
+    idle(&mut a);
+    let top = CODE + a.len() as u32;
+    put(&mut a, 1, 1 << 5); // IFR0
+    let (drr, dxr) = (Some(DSPSIO + DRR / 2), Some(DSPSIO + DXR / 2));
+    ins(&mut a, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', PORT16)], drr); // MOV port(#DSPSIODRR), AR1
+    ins(&mut a, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', 0x43)], None); // MOV AR1, *AR2+
+    ins(&mut a, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', PORT16)], dxr); // MOV AR1, port(#DSPSIODXR)
+    port16(&mut a, CTSI_IIDR6, 1 << 14);
+    idle(&mut a);
+    a.extend_from_slice(&far(top));
+    a
+}
+
+/// A call through a Bluetooth headset: frames come only while the voice link stands, each with the microphone's next
+/// sample in the pins' thirteen bits, and the second node hears them ahead; the link's rise and fall alone set it back.
+#[test]
+fn the_second_node_hears_a_headset() {
+    const FRAME: u64 = 26_000_000 / 8_000;
+    let (up, down) = (15_000, 120_007);
+    let mut w = listening(&[(up, Say::Voice(true)), (down, Say::Voice(false))], &[]);
+    w.programs[1] = talker();
+    w.headset = true;
+    w.points = vec![12_000, 60_011, 130_013];
+    let mut one = w.build();
+    w.run(&mut one, 130_013, &mut Vec::new());
+    let words = heard(&one, 40);
+    let n = ((down - up) / FRAME) as usize;
+    let want: Vec<u16> = (1..=n as u16).map(|k| 2 * k).collect();
+    assert_eq!((&words[..n], words[n]), (&want[..], 0), "{words:?}");
+    let s = same(&w);
+    for k in PLAIN {
+        assert!(s[k].ears[1] <= 2, "{:?}: {:?}", WAYS[k], s[k]);
+        assert!(s[k].steps_out > 120_000, "{:?}: {:?}", WAYS[k], s[k]);
     }
 }
 

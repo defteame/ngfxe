@@ -516,15 +516,15 @@ Gammu's `proxyobex` does not work with these phones.
 ### Bluetooth
 
 A phone with Bluetooth finds a computer around it, *ngfxe PC*, as soon as its Bluetooth is on. So far these are the 6600
-and the 7610 (*Menu › Connect. › Bluetooth* on both).
+and the 7610 (*Menu › Connect. › Bluetooth* on both), and the 6230 (*Menu › Settings › Connectivity › Bluetooth*).
 
 - Files go to the phone with [*Send by*](#installing-content) set to *Bluetooth*, and come from it with *Send › Via
   Bluetooth* ([files from the phone](#files-from-the-phone)).
 - If the phone asks for a passcode for *ngfxe PC*, it is 1234.
 - *Bluetooth headset*, in the phone's Configuration, puts a second device beside it, *ngfxe Headset*. Its passcode is
   0000. The phone finds it, pairs with it and connects to it as to a real one (on the 6600, *Bluetooth › Paired
-  devices*). Once it is connected, *Press the Bluetooth headset button* in *Actions* takes a call and ends one; with no
-  call, it dials the last number.
+  devices*; on the 6230, *Bluetooth › Search for audio enhancements*). Once it is connected, *Press the Bluetooth
+  headset button* in *Actions* takes a call and ends one; with no call, it dials the last number.
 - Your computer's own Bluetooth is not used. PC tools reach the phone by its cable or infrared, not by Bluetooth.
 - On the command line, `ngfxe run --bluetooth STEP:WHAT` does the same at a given step (`ngfxe run --help`).
 

@@ -56,6 +56,8 @@ pub enum Answer {
     DspTimer,
     /// The C-DSP's serial port.
     DspSio,
+    /// The A-DSP's serial port, a Bluetooth headset's voice (`crate::voice`).
+    Pcm,
     /// The pin functions.
     Funcif,
     /// The memory controller.
@@ -140,7 +142,7 @@ pub const BLOCKS: &[Block] = &[
     row(0x0C30_5400, 0x1A, "STI", H, Answer::Sti),
     row(0x0C30_5500, 0x08, "DSPMIF.CDSP", H, Answer::DspMif(0)),
     // the C-DSP's timer and serial port [C:fw: Nokia's register tool, device "TikuEdge v1.1"; 05.50's block table lists
-    // the C-DSP's only]; the A-DSP's (0x0C345600 and 0x0C345700 by the tool) have no row
+    // the C-DSP's only]; the A-DSP's timer (0x0C345600 by the tool) has no row
     row(0x0C30_5600, dsptimer::SIZE, "DSPTIMER", H, Answer::DspTimer),
     row(0x0C30_5700, dspsio::SIZE, "DSPSIO", H, Answer::DspSio),
     row(funcif::BASE, funcif::SPAN, "FUNCIF", H, Answer::Funcif),
@@ -154,6 +156,8 @@ pub const BLOCKS: &[Block] = &[
     row(0x0C34_2000, 0x0E, "LEAD3MMI.ADSP", H, Answer::Mmi(1)),
     row(0x0C34_5400, 0x12, "STI.ADSP", H, Answer::Latches(0)),
     row(0x0C34_5500, 0x08, "DSPMIF.ADSP", H, Answer::DspMif(1)),
+    // the A-DSP's ports 0x2B80 to 0x2B82 [C:fw: its program's use; the tool's place]
+    row(0x0C34_5700, dspsio::SIZE, "DSPSIO.ADSP", H, Answer::Pcm),
     row(0x0C34_8000, ngfxe_ip_upp::ctsi::tiku::SIZE, "CTSI", H, Answer::Ctsi),
     row(0x0C34_8200, 0x50, "PUP", H, Answer::Pup),
     row(0x0C34_8300, 0x0C, "CODER", H, Answer::Coder),

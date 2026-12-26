@@ -11,6 +11,7 @@ use ngfxe_emu_core::{Access, AccessCtx, BusChange, Diag, EffectSink, Effects, Ne
 use ngfxe_ip_lead3::api::Api;
 use ngfxe_ip_lead3::dspsio::DspSio;
 use ngfxe_ip_lead3::dsptimer::DspTimer;
+use ngfxe_ip_lead3::pcm::PcmPort;
 use ngfxe_ip_lead3::rhea::Rhea;
 use ngfxe_ip_tiku::funcif::Funcif;
 use ngfxe_ip_tiku::gprscip::Gprscip;
@@ -152,6 +153,8 @@ pub struct Devs {
     pub dsptimer: DspTimer,
     /// The C-DSP's serial port.
     pub dspsio: DspSio,
+    /// The A-DSP's, with its frames: a Bluetooth headset's voice (`crate::voice`).
+    pub pcm: PcmPort,
     /// The pin functions.
     pub funcif: Funcif,
     /// The memory controller.
@@ -430,6 +433,7 @@ impl Devs {
             Answer::Rhea(k) => Device::read(&mut self.rhea[usize::from(k)], a, fx),
             Answer::DspTimer => Device::read(&mut self.dsptimer, a, fx),
             Answer::DspSio => Device::read(&mut self.dspsio, a, fx),
+            Answer::Pcm => Device::read(&mut self.pcm, a, fx),
             Answer::Funcif => Device::read(&mut self.funcif, a, fx),
             Answer::Tc => Device::read(&mut self.tc, a, fx),
             Answer::Brain => Device::read(&mut self.brain, a, fx),
@@ -571,6 +575,7 @@ impl Devs {
             Answer::Rhea(k) => ngfxe_ip_lead3::rhea::tiku::write(&mut self.rhea[usize::from(k)], a, value, fx),
             Answer::DspTimer => Device::write(&mut self.dsptimer, a, value, fx),
             Answer::DspSio => Device::write(&mut self.dspsio, a, value, fx),
+            Answer::Pcm => Device::write(&mut self.pcm, a, value, fx),
             Answer::Funcif => {
                 Device::write(&mut self.funcif, a, value, fx);
                 self.mirror_lines();
@@ -662,6 +667,7 @@ impl Devs {
             Answer::Rhea(k) => Device::peek(&self.rhea[usize::from(k)], off, w),
             Answer::DspTimer => Device::peek(&self.dsptimer, off, w),
             Answer::DspSio => Device::peek(&self.dspsio, off, w),
+            Answer::Pcm => Device::peek(&self.pcm, off, w),
             Answer::Funcif => Device::peek(&self.funcif, off, w),
             Answer::Tc => Device::peek(&self.tc, off, w),
             Answer::Brain => Device::peek(&self.brain, off, w),

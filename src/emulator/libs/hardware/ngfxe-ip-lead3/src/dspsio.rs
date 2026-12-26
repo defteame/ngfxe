@@ -7,10 +7,12 @@
 //!
 //! The tool lists each register as read and written \[C:fw\]. TI's C54x serial port has three registers of these names
 //! in this order (`DRR`, `DXR`, `SPC`: received, to send, the control and its ready bits), an analogy only \[S\]. The
-//! MCU never uses the block: it is in the tables, never in a literal the code loads \[C:fw: the 6230's 05.50\]. The
-//! DSP's use, and what the port is wired to on the board, are not read \[U\].
+//! MCU never uses the block: it is in the tables, never in a literal the code loads \[C:fw: the 6230's 05.50\]. A DSP
+//! uses it for a Bluetooth headset's voice, whose frames are [`crate::pcm`]'s: the UPP_WD2's DSP, and TIKU's A-DSP.
+//! TIKU's C-DSP writes its control alone, `0x00C1` at its start and `0x0001` as it wakes, bit 0 set: stopped \[C:fw: the
+//! 6230's 05.50, `0x8064F9`, `0x80659F`, `0x829EEA`\].
 //!
-//! The model is three latches: nothing is sent or received and no ready bit moves (its known-limitations row,
+//! The model here is three latches: nothing is sent or received and no ready bit moves (its known-limitations row,
 //! `ngfxe-ip-lead3::lead3.dspsio`). Reset values are 0 \[S\].
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};

@@ -109,6 +109,7 @@ pub(crate) struct Truth {
     pub(crate) ctsi: ngfxe_ip_upp::ctsi::tiku::TikuCtsi,
     pub(crate) codec: ngfxe_ip_upp::uif::codec::UifCodec,
     pub(crate) stereo: crate::codec::Stereo,
+    pub(crate) pcm: ngfxe_ip_lead3::pcm::PcmPort,
     pub(crate) uif: ngfxe_ip_upp::uif::Uif,
     pub(crate) mmi: ngfxe_ip_upp::lead3mmi::Lead3Mmi,
     pub(crate) api: ngfxe_ip_lead3::api::Api,
@@ -409,6 +410,7 @@ impl Fab {
             ctsi: d.ctsi.clone(),
             codec: d.codec.clone(),
             stereo: d.stereo,
+            pcm: d.pcm.clone(),
             uif: d.uif.clone(),
             mmi: d.mmi[A].clone(),
             api: d.api[A].clone(),
@@ -435,6 +437,7 @@ impl Fab {
         d.ctsi = t.ctsi;
         d.codec = t.codec;
         d.stereo = t.stereo;
+        d.pcm = t.pcm;
         d.uif = t.uif;
         d.mmi[A] = t.mmi;
         d.api[A] = t.api;
@@ -464,7 +467,8 @@ impl Fab {
     }
 
     fn second_due(&self) -> u64 {
-        self.d.ctsi.ctsi.acting_due().min(self.d.codec.due())
+        let d = &*self.d;
+        d.ctsi.ctsi.acting_due().min(d.codec.due()).min(d.pcm.due())
     }
 
     /// One of the core's accesses outside its own memory, done with value `v`: recorded, or, over known records, answered
@@ -611,7 +615,8 @@ impl TikuNode {
         a.follow(&mut self.agents[1 + A], t);
     }
 
-    /// The second node's device phase: the CTSI and the codec interface, whose dues are all it has.
+    /// The second node's device phase: the CTSI, the codec interface and the A-DSP's serial port, whose dues are all it
+    /// has.
     fn second_phase(&mut self) {
         let f = &mut *self.fab;
         let now = f.cx.now;
@@ -638,6 +643,12 @@ impl TikuNode {
         }
         let (sound, mic) = ngfxe_pmic_uem::audio::paths(audio);
         f.d.codec.set_paths_beside(now, sound, mic);
+        // a headset's voice link stands as the last truth had it (`crate::voice`)
+        while f.d.pcm.due() <= now {
+            let (at, k) = (f.d.pcm.due(), f.d.pcm.frames);
+            let heard = f.second.as_deref().map_or(0, |s| s.ears.heard(at, k));
+            let _ = f.d.voice_frame(heard);
+        }
         f.drain();
         let _ = f.cx.fx.take_touched();
         f.d.due_moved = 0;

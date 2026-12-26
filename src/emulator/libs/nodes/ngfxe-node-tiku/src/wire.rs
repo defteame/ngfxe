@@ -188,6 +188,7 @@ fn truth(v: &mut dyn Visitor, t: &mut Truth) {
     }
     t.codec.visit(v);
     t.stereo.visit(v);
+    t.pcm.visit(v);
     t.uif.visit(v);
     t.uif.cbus.visit(v);
     if let Some(l) = t.uif.lines_mut() {

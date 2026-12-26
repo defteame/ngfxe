@@ -836,7 +836,7 @@ impl TikuNode {
             && (d.ctsi.ctsi.system_select() >> RINGS_BIT[A]) & 1 != 0
             && !held(&d.dspmif[A])
             && d.nor.transparent()
-            && !(b.deaf && d.codec.mic_path())
+            && !(b.deaf && (d.codec.mic_path() || d.headset_listens()))
     }
 
     /// Whether the A-DSP has work enough to go out for, at home: by its instructions over the last [`LOOK`] steps, and

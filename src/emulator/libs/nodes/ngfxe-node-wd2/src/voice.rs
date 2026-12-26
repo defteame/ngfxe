@@ -17,7 +17,6 @@ use ngfxe_emu_bus::DeviceSet;
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_upp::accif::lvoice::LVoice;
 use ngfxe_ip_upp::accif::{LBRSR, LRBCCR, LRXR, LSCR, LSSR, LTXR};
-use ngfxe_part_audio::Mic;
 
 use crate::devs::Devs;
 use crate::fabric::Fab;
@@ -45,17 +44,6 @@ impl VoicePort {
             words.visit(v);
         }
     }
-}
-
-/// What the headset's microphone hears at node tick `at`, sample `n` of the voice's run.
-fn heard(mic: &Mic, at: u64, n: u64) -> i16 {
-    let mut s = [0i16];
-    if mic.is_live() {
-        mic.read_heard(at, 0, &mut s);
-    } else {
-        mic.read(u32::try_from(n).unwrap_or(u32::MAX), &mut s);
-    }
-    s[0]
 }
 
 impl Devs {
@@ -117,7 +105,7 @@ impl Fab {
         let Some(l) = d.lle.as_deref_mut() else { return };
         while l.pcm.due() <= now {
             let at = l.pcm.due();
-            let word = if link { heard(&d.mic, at, l.pcm.frames) } else { 0 };
+            let word = if link { d.mic.sample(at, l.pcm.frames) } else { 0 };
             if let Some(clip) = l.pcm.end_frame(word)
                 && link
             {
@@ -135,7 +123,7 @@ impl Fab {
         };
         while b.voice.due() <= now {
             let at = b.voice.due();
-            let heard = heard(&d.mic, at, b.voice.words);
+            let heard = d.mic.sample(at, b.voice.words);
             let (word, clip) = b.voice.exchange(d.accif.reg[(LTXR >> 1) as usize], heard);
             d.accif.reg[(LRXR >> 1) as usize] = word;
             if let Some(clip) = clip {

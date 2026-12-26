@@ -2172,7 +2172,7 @@ pub(super) static STEPS: &[Row] = &[
                 "--ignored",
             ],
             "the tiku family's phone no longer switches Bluetooth on and off, searches, hides and shows itself or takes \
-             a new name",
+             a new name, or a call no longer goes to a Bluetooth headset, both ways, by the headset's button",
         ),
     )
     .of("tiku"),
