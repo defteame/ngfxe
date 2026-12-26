@@ -25,9 +25,9 @@ impl Vnet {
     /// network's seconds since 1970, as the MMS format counts them (a message's `Date`, a notification's due time), for
     /// calls that may reach either.
     pub(crate) fn ip_now(&mut self) -> (&mut ngfxe_ipnet::Network, u64) {
-        let (s, now) = (self.seconds(), self.now);
+        let (s, now, given) = (self.seconds(), self.now, self.cell.start_given);
         let ip = &mut self.user_plane.ip;
-        ip.mms_clock(s.wrapping_add(UNIX_AT_2000));
+        ip.mms_clock(s.wrapping_add(UNIX_AT_2000), given);
         ip.mail_clock(s.wrapping_add(UNIX_AT_2000));
         (ip, now)
     }

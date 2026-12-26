@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 
 use ngfxe_transcode::image::{self, Image};
 
-use super::{ECHO_DELAY_S, EXPIRY_S, INBOX_MAX, MESSAGE_MAX, Mmsc, PARTS_MAX, PICTURE, SECTION, location};
+use super::{ECHO_DELAY_S, EXPIRY_S, INBOX_MAX, MESSAGE_MAX, Mmsc, PARTS_MAX, PICTURE, SECTION, location, tid_of};
 use crate::gate::{Req, Resp};
 use ngfxe_media::mms::{self as pdu, Envelope, Part, status, ty};
 
@@ -264,6 +264,77 @@ fn a_message_for_the_phone_is_notified_fetched_and_retrieved() {
     assert_eq!(m.n_rejected, 1);
     // no such message
     assert_eq!(m.serve(&get("http://mms.operator/m/99")).status, 404);
+}
+
+/// The names the phone gets at a start with `clock`, given for the run or not: the notification's transaction and
+/// address, the message, and the answer to one the phone sends.
+fn names(clock: u64, clock_given: bool) -> (String, String, Vec<u8>, Vec<u8>) {
+    let mut m = Mmsc {
+        clock,
+        clock_given,
+        ..Mmsc::default()
+    };
+    // the host and the log count from 1 either way
+    assert_eq!(m.deliver("+1", "", alloc::vec![text_part("x")]), Ok(1));
+    let n = pdu::read(&m.take_pushes(1)[0], PARTS_MAX).unwrap();
+    let r = m.serve(&get(&n.location));
+    assert_eq!(r.what, "MMS message 1");
+    let c = m.serve(&post(pdu::send_req("T", &[String::from("1")], "", &[text_part("b")])));
+    assert_eq!(m.take_sent()[0].id, 2);
+    m.serve(&post(pdu::notifyresp(&n.tid, status::RETRIEVED)));
+    assert!(m.inbox.is_empty());
+    let notes = m.take_notes().join("\n");
+    for l in [
+        "message 1 for the phone",
+        "fetched message 1 (",
+        "sent message 2 to 1",
+        "message 1 retrieved",
+    ] {
+        assert!(notes.contains(l), "{l}: {notes}");
+    }
+    (n.tid, n.location, r.body, c.body)
+}
+
+/// With a clock given no number comes at two starts of the phone, in none of its names; without one each start counts
+/// from 1, as every recorded run does.
+#[test]
+fn a_messages_number_is_not_given_again_after_another_start() {
+    let has = |r: &[u8], id: &str| r.windows(id.len()).any(|w| w == id.as_bytes());
+    for (clock, first) in [(1_790_000_000, 843_315_200u32), (1_790_000_060, 843_315_260)] {
+        let (tid, at, message, conf) = names(clock, true);
+        assert_eq!((tid, at), (tid_of(first), location(first)));
+        assert!(has(&message, &alloc::format!("{first}@mms.operator\0")));
+        assert!(has(&conf, &alloc::format!("{}@mms.operator\0", first + 1)));
+        let (tid, at, message, conf) = names(clock, false);
+        assert_eq!((tid.as_str(), at.as_str()), ("mms1", "http://mms.operator/m/1"));
+        assert!(has(&message, "1@mms.operator\0"));
+        assert!(has(&conf, "2@mms.operator\0"));
+    }
+}
+
+/// A snapshot from before the numbers began at the clock: its waiting message keeps its number and its notification
+/// finds it, and the next message counts on from there.
+#[test]
+fn a_message_waiting_in_an_earlier_snapshot_is_still_found() {
+    let mut m = Mmsc::default();
+    m.deliver("+1", "", alloc::vec![text_part("x")]).unwrap();
+    let saved = ngfxe_emu_state::save(SECTION.name, &mut m).unwrap();
+    let mut t = Mmsc {
+        clock: 1_790_000_000,
+        clock_given: true,
+        ..Mmsc::default()
+    };
+    ngfxe_emu_state::load(SECTION.name, &mut t, &saved).unwrap();
+    let n = pdu::read(&t.take_pushes(1)[0], PARTS_MAX).unwrap();
+    assert_eq!(
+        (n.tid.as_str(), n.location.as_str()),
+        ("mms1", "http://mms.operator/m/1")
+    );
+    assert_eq!(t.serve(&get(&n.location)).status, 200);
+    t.serve(&post(pdu::notifyresp(&n.tid, status::RETRIEVED)));
+    assert!(t.inbox.is_empty());
+    assert_eq!(t.deliver("+1", "", alloc::vec![text_part("y")]), Ok(2));
+    assert_eq!(t.inbox[0].msg.id, 2);
 }
 
 /// The SMIL of a message made of `parts`, without its layout.

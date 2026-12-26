@@ -108,6 +108,7 @@ impl Visit for Mmsc {
             v.u32(x);
         }
         v.skip(Skip::Wiring); // clock
+        v.skip(Skip::Wiring); // clock_given
         v.skip(Skip::Transient); // notes
     }
 }

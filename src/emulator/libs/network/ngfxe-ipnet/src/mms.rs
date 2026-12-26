@@ -14,6 +14,12 @@
 //! text below it, its sound with it) and goes as `multipart.related`, which the 6220, 3220 and 5140 send and every
 //! measured phone takes.
 //!
+//! **A message's number** ([`Message::id`]) names it to the phone, in its transaction, its address and its `Message-ID`.
+//! It is never given twice, not after another start of the phone either: a phone keeps the names of what it had, and
+//! doesn't fetch a message with one of them again (5140, 6220, 6610i, 7250i, 3100 \[C:run\]). So the numbers begin at
+//! the clock given for the run ([`Mmsc::clock_given`]); a run without one, each the same, counts from 1. The log and the
+//! host count the messages of this start from 1.
+//!
 //! **State**: the section `net.mms` ([`SECTION`]), beside `net.ip` only on a GPRS cell with the operator's internet on.
 //! No host access, no randomness.
 
@@ -34,6 +40,8 @@ use ngfxe_transcode::image::{self, Format, Formats, Image, Policy};
 
 use crate::gate;
 
+/// Seconds from 1970-01-01 to 2000-01-01, both 00:00 UTC.
+const YEAR_2000: u64 = 946_684_800;
 /// The MMSC's host name (in [`crate::dns::ZONE`]).
 pub const HOST: &str = "mms.operator";
 /// The MMSC's address in the MMS settings (client provisioning `w4` `ADDR`, OTA `MMSURL`) \[C:run\].
@@ -77,7 +85,7 @@ pub const PICTURE: Policy = Policy {
 /// A multimedia message, sent by the phone or kept for it.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Message {
-    /// The MMSC's number, from 1.
+    /// Its number, never given twice; for the host ([`Mmsc::take_sent`]) which of this start's it is, from 1.
     pub id: u32,
     /// Sender: a number (`+15551234`) or an e-mail address; empty for the phone.
     pub from: String,
@@ -129,7 +137,7 @@ pub struct Push {
 pub struct Mmsc {
     /// Send each message the phone sends back to it (a test of both directions).
     pub echo: bool,
-    /// The next message's number.
+    /// The next message's number; 0 until the first.
     pub next_id: u32,
     /// Messages for the phone, oldest first.
     pub inbox: Vec<Waiting>,
@@ -147,8 +155,10 @@ pub struct Mmsc {
     pub n_retrieved: u32,
     /// Messages the phone rejected (or did not recognise).
     pub n_rejected: u32,
-    /// The network's clock, seconds since 2000-01-01 (wiring, not state: the network sets it before each call).
+    /// The network's clock, seconds since 1970-01-01 (wiring, not state: the network sets it before each call).
     pub clock: u64,
+    /// [`Mmsc::clock`] was given for the run, so another start of the phone has a later one (wiring, as the clock).
+    pub clock_given: bool,
     /// Log lines for the host, taken by the network (not state).
     pub notes: Vec<String>,
 }
@@ -352,6 +362,24 @@ pub fn location(id: u32) -> String {
 }
 
 impl Mmsc {
+    /// The number of the message taken now. The first is 1, or with a clock given that clock's seconds since 2000: past
+    /// all those of an earlier start, which counted on by one a message from an earlier second.
+    fn number(&mut self) -> u32 {
+        if self.next_id == 0 && self.clock_given {
+            self.next_id = u32::try_from(self.clock.saturating_sub(YEAR_2000)).unwrap_or(1);
+        }
+        let id = self.next_id.max(1);
+        self.next_id = id.wrapping_add(1);
+        id
+    }
+
+    /// Which message of this start the one numbered `id` is, from 1, both ways together.
+    fn order(&self, id: u32) -> u32 {
+        // the numbers of a start follow one another, and the next is `next_id`
+        let taken = self.n_in.wrapping_add(self.n_sent);
+        taken.wrapping_sub(self.next_id.wrapping_sub(id)).wrapping_add(1)
+    }
+
     fn note(&mut self, f: core::fmt::Arguments<'_>) {
         self.notes.push(alloc::format!("{f}"));
     }
@@ -362,7 +390,7 @@ impl Mmsc {
     }
 
     /// Keeps a message from `from` for the phone, its pictures fitted ([`PICTURE`]), and queues its notification;
-    /// returns its number.
+    /// returns which of this start's it is, from 1.
     ///
     /// # Errors
     ///
@@ -411,7 +439,7 @@ impl Mmsc {
                     let w = self.inbox.remove(i);
                     self.note(format_args!(
                         "the MMSC: message {} dropped to make room (fetched, never answered)",
-                        w.msg.id
+                        self.order(w.msg.id)
                     ));
                 }
                 None => return Err(alloc::format!("the MMSC holds {INBOX_MAX} messages for the phone")),
@@ -431,8 +459,8 @@ impl Mmsc {
                 }
             })
             .collect::<Result<Vec<Part>, String>>()?;
-        let id = self.next_id.max(1);
-        self.next_id = id.wrapping_add(1);
+        let id = self.number();
+        self.n_in = self.n_in.wrapping_add(1);
         let msg = Message {
             id,
             from: String::from(from),
@@ -448,19 +476,19 @@ impl Mmsc {
         } else {
             alloc::format!(" in {delay} s")
         };
+        let nth = self.order(id);
         self.note(format_args!(
-            "the MMSC: message {id} for the phone from {}: {} part(s) ({}), {size} octets; its notification queued for SMS{when}",
+            "the MMSC: message {nth} for the phone from {}: {} part(s) ({}), {size} octets; its notification queued for SMS{when}",
             if from.is_empty() { "the network" } else { from },
             msg.parts.len(),
             msg.types()
         ));
-        self.n_in = self.n_in.wrapping_add(1);
         self.inbox.push(Waiting { msg, fetched: 0 });
         self.pushes.push(Push {
             due: self.clock.saturating_add(delay),
             pdu,
         });
-        Ok(id)
+        Ok(nth)
     }
 
     /// Takes up to `room` notifications that are due, oldest first.
@@ -477,9 +505,13 @@ impl Mmsc {
         out
     }
 
-    /// The messages the phone sent since the last call, oldest first.
+    /// The messages the phone sent since the last call, oldest first, each numbered as the log has it.
     pub fn take_sent(&mut self) -> Vec<Message> {
-        core::mem::take(&mut self.sent)
+        let mut sent = core::mem::take(&mut self.sent);
+        for m in &mut sent {
+            m.id = self.order(m.id);
+        }
+        sent
     }
 
     /// Message `m`'s `m-retrieve-conf`.
@@ -510,7 +542,7 @@ impl Mmsc {
                 let body = self.retrieve_conf(&self.inbox[i].msg);
                 self.inbox[i].fetched = self.inbox[i].fetched.saturating_add(1);
                 self.n_fetched = self.n_fetched.wrapping_add(1);
-                let id = self.inbox[i].msg.id;
+                let id = self.order(self.inbox[i].msg.id);
                 self.note(format_args!(
                     "the MMSC: the phone fetched message {id} ({} octets)",
                     body.len()
@@ -540,8 +572,9 @@ impl Mmsc {
         let mut a = gate::Resp::ok("text/plain", Vec::new());
         match p.kind {
             pdu::ty::SEND_REQ => {
-                let id = self.next_id.max(1);
-                self.next_id = id.wrapping_add(1);
+                let id = self.number();
+                self.n_sent = self.n_sent.wrapping_add(1);
+                let nth = self.order(id);
                 let mut to = p.to.clone();
                 to.extend(p.cc.iter().cloned());
                 to.extend(p.bcc.iter().cloned());
@@ -554,9 +587,8 @@ impl Mmsc {
                     date: self.clock,
                     parts: p.parts.clone(),
                 };
-                self.n_sent = self.n_sent.wrapping_add(1);
                 self.note(format_args!(
-                    "the MMSC: the phone sent message {id} to {}: {} part(s) ({}), {} octets, MMS {}.{}",
+                    "the MMSC: the phone sent message {nth} to {}: {} part(s) ({}), {} octets, MMS {}.{}",
                     if msg.to.is_empty() {
                         String::from("nobody")
                     } else {
@@ -572,7 +604,7 @@ impl Mmsc {
                     let old = self.sent.remove(0);
                     self.note(format_args!(
                         "the MMSC: message {} the phone sent dropped, never taken by the host",
-                        old.id
+                        self.order(old.id)
                     ));
                 }
                 let echo = self
@@ -583,14 +615,14 @@ impl Mmsc {
                     pdu::MEDIA,
                     pdu::send_conf(&p.tid, pdu::RESPONSE_OK, &alloc::format!("{id}@{HOST}")),
                 );
-                a.what = alloc::format!("MMS message {id} sent");
+                a.what = alloc::format!("MMS message {nth} sent");
                 if let Some((from, subject, parts)) = echo {
                     let from = from.unwrap_or_else(|| String::from(ECHO_FROM));
                     match self.deliver_as(&from, &subject, parts, false, ECHO_DELAY_S) {
                         Ok(e) => self.note(format_args!(
-                            "the MMSC: message {id} echoed back to the phone as message {e}"
+                            "the MMSC: message {nth} echoed back to the phone as message {e}"
                         )),
-                        Err(why) => self.note(format_args!("the MMSC: message {id} not echoed: {why}")),
+                        Err(why) => self.note(format_args!("the MMSC: message {nth} not echoed: {why}")),
                     }
                 }
             }
@@ -615,14 +647,14 @@ impl Mmsc {
                             self.n_retrieved = self.n_retrieved.wrapping_add(1);
                             self.note(format_args!(
                                 "the MMSC: message {} retrieved by the phone ({})",
-                                w.msg.id,
+                                self.order(w.msg.id),
                                 pdu::ty::name(p.kind)
                             ));
                         } else {
                             self.n_rejected = self.n_rejected.wrapping_add(1);
                             self.note(format_args!(
                                 "the MMSC: message {} refused by the phone ({}: {})",
-                                w.msg.id,
+                                self.order(w.msg.id),
                                 pdu::ty::name(p.kind),
                                 pdu::status::name(s)
                             ));

@@ -427,15 +427,16 @@ impl Network {
         }
     }
 
-    /// Sets the MMSC's clock before each call that may reach it: the network's clock in seconds since 2000-01-01 00:00
-    /// UTC, which a message's `Date` takes as is.
-    pub fn mms_clock(&mut self, seconds: u64) {
+    /// Sets the MMSC's clock before each call that may reach it: the network's clock in seconds since 1970-01-01 00:00
+    /// UTC, which a message's `Date` takes as is, and whether it was `given` for the run ([`mms::Mmsc::clock_given`]).
+    pub fn mms_clock(&mut self, seconds: u64, given: bool) {
         if let Some(m) = self.mms.as_deref_mut() {
             m.clock = seconds;
+            m.clock_given = given;
         }
     }
 
-    /// Puts a message for the phone into the MMSC ([`mms::Mmsc::deliver`]) and returns its number.
+    /// Puts a message for the phone into the MMSC ([`mms::Mmsc::deliver`]) and returns which it is, from 1.
     ///
     /// # Errors
     ///

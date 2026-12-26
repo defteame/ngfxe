@@ -91,6 +91,35 @@ fn test_mms_notification_to_ms() {
     roundtrip(&mut t);
 }
 
+/// A message's number begins at the clock given for the run, so two starts of the phone give no number twice; without
+/// a clock given it is 1. The host counts from 1.
+#[test]
+fn test_mms_numbers_begin_at_a_given_clock() {
+    let first = |start: Option<u64>| {
+        let cell = VnetCell {
+            gprs: true,
+            internet: ngfxe_emu_core::net_options::Internet::Operator,
+            start: start.unwrap_or(VnetCell::default().start),
+            start_given: start.is_some(),
+            ..VnetCell::default()
+        };
+        let mut n = Vnet::new(&NetConfig::new(cell, 26_000_000));
+        let m = MmsMessage {
+            parts: vec![MmsPart {
+                content_type: String::from("text/plain"),
+                name: String::new(),
+                data: b"Hi".to_vec(),
+            }],
+            ..MmsMessage::default()
+        };
+        assert_eq!((n.mms_in(&m), n.mms_in(&m)), (Ok(1), Ok(2)));
+        n.user_plane.ip.mms_mut().unwrap().inbox[0].msg.id
+    };
+    assert_eq!(first(Some(851_526_732)), 851_526_732);
+    assert_eq!(first(Some(851_526_800)), 851_526_800);
+    assert_eq!(first(None), 1);
+}
+
 /// A retrieved message's `Date` (OMA-TS-MMS-ENC §7.3.12: seconds since 1970-01-01 UTC) is the network's day: at the
 /// default cell's epoch, 2026-01-01.
 #[test]

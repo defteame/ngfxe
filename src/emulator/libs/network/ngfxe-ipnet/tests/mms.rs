@@ -109,7 +109,7 @@ fn a_picture_message_through_the_proxy_is_taken_whole() {
 #[test]
 fn a_message_for_the_phone_is_fetched_through_the_proxy_and_saved_beside_the_network() {
     let mut n = net();
-    n.mms_clock(1_790_000_000);
+    n.mms_clock(1_790_000_000, false);
     let id = n
         .mms_deliver(
             "+15551234",
