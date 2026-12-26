@@ -42,6 +42,13 @@ pub const SECTION: Leaf = leaf!("accline", STATE_VERSION);
 /// The ADC channel the accessory line is converted on: 5.
 pub const LINE_CHANNEL: u8 = ngfxe_pmic_uem::ADC_CH_HEAD;
 
+/// An accessory's inputs with nothing done to it: the first, its button's line, high.
+///
+/// The phone's server takes that line's low as the button pressed, for the headset, the loopset and the music stand
+/// alike \[C:fw: 05.50's at `0xAF6F2`\]. With it low, a headset left in for two seconds began voice dialling by itself
+/// on the 6220, the 5140, the 3220, the 6020 and the 6230 \[C:run\]. The others read 0 \[S\].
+pub const AT_REST: u8 = 0x01;
+
 /// Where the Pop-Port's accessory supply is switched (the board's `VOUT` line).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Vout {
@@ -167,13 +174,15 @@ impl AccLineFit {
     /// unpowered. The node's tick is the 26 MHz system clock's ([`ngfxe_ip_upp::clock`]).
     #[must_use]
     pub fn new(fit: AccessoryFit, vout: Vout, high: u16, fiq: NetId) -> AccLineFit {
+        let mut acc = if fit.is_empty() {
+            Identified::empty(ngfxe_ip_upp::clock::SYSCLK_HZ)
+        } else {
+            Identified::new(fit.class, fit.ty, fit.version, ngfxe_ip_upp::clock::SYSCLK_HZ)
+        };
+        acc.rest_at(AT_REST);
         AccLineFit {
             engine: AccLine::new(fiq),
-            acc: if fit.is_empty() {
-                Identified::empty(ngfxe_ip_upp::clock::SYSCLK_HZ)
-            } else {
-                Identified::new(fit.class, fit.ty, fit.version, ngfxe_ip_upp::clock::SYSCLK_HZ)
-            },
+            acc,
             vout,
             high,
             fit,
@@ -185,13 +194,6 @@ impl AccLineFit {
     #[must_use]
     pub const fn paced(mut self, pace: Pace) -> AccLineFit {
         self.engine.set_pace(pace);
-        self
-    }
-
-    /// The same with an accessory's inputs at `inputs` when nothing is done to it ([`Identified::rest_at`]).
-    #[must_use]
-    pub const fn resting(mut self, inputs: u8) -> AccLineFit {
-        self.acc.rest_at(inputs);
         self
     }
 
@@ -389,6 +391,35 @@ mod tests {
     /// The board's levels: released, and a basic headset's ~0 V.
     const RELEASED: u16 = 0x03F0;
     const BASIC_HEADSET: u16 = 0x0000;
+
+    /// The headset and the loopset.
+    const HEADSET: u16 = aci::word(1, 1, 1);
+    const LOOPSET: AccessoryFit = AccessoryFit {
+        id: "loopset",
+        class: 1,
+        ty: 2,
+        version: 1,
+    };
+
+    /// The inputs as the phone reads them.
+    fn inputs(a: &mut AccLineFit) -> Option<u8> {
+        a.supply(true, 0);
+        a.acc.word_in(0x2A);
+        a.acc.answer()
+    }
+
+    /// The button's line is high at rest, of the accessory there from the start and of one put in later: the phone takes
+    /// its low for the button held.
+    #[test]
+    fn an_accessory_s_button_is_up_at_rest() {
+        let mut a = AccLineFit::new(LOOPSET, Vout::Pin(0), RELEASED, FIQ);
+        assert_eq!(inputs(&mut a), Some(AT_REST));
+        let m = a
+            .plug(HEADSET, PlugHow::In, 100, 7)
+            .expect("the headset in the loopset's place");
+        assert_eq!(m.edges, 2);
+        assert_eq!(inputs(&mut a), Some(AT_REST));
+    }
 
     /// One wire, two pulls: the lower of the power chip's reading and the identified accessory's wins.
     #[test]

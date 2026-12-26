@@ -24,8 +24,8 @@
 //! - Registers 0–7 hold the identity frame: `0x81`, the length 2, the identity word (class << 10, type << 5, version)
 //!   high byte first, a check byte (the complement of the XOR of the four before it), then zeros \[S\]. It is the
 //!   3100's format, and the 6220's server checks the same.
-//! - Register 10 holds the inputs, the byte the firmware's table masks into phone events (a car kit's ignition): 0
-//!   \[S\], as no control reaches them, or what the phone's chip gives them at rest ([`Identified::rest_at`]).
+//! - Register 10 holds the inputs, the byte the firmware's table masks into phone events (a car kit's ignition): what
+//!   the node gives them at rest ([`Identified::rest_at`]), as no control reaches them.
 //! - After identification the phone writes register 9 the table's mask byte for the identity, register 8 `0x83`, and
 //!   register 10 its outputs (`0x85`, `0x84`, `0x04` seen) \[C:run\]. The writes are kept and read back where a read
 //!   asks \[S\]. Register 10's writes are the accessory's outputs ([`Identified::outputs`]; which bit mutes a car

@@ -16,10 +16,6 @@
 //! before it clears the bit, and drops that one; without the edge it drops the accessory's pulling out instead\]. No
 //! edge comes as the bit is set \[D: the server would begin the identification again for ever\].
 //!
-//! An accessory's first input is its button, high while nobody presses it \[C:fw: the server takes the line's low as the
-//! button pressed, for the headset, the loopset and the music stand alike; C:run: with it low the headset left in for a
-//! second and a half began to dial by voice\]. The others read 0, as on the UPP's phones \[S\].
-//!
 //! Without the option there is no engine and no section, and PUP's latches answer as on a board without a Pop-Port.
 
 use alloc::boxed::Box;
@@ -37,9 +33,6 @@ use crate::TikuNode;
 
 /// The UEMEK's device 2 register `0x19` ([`ngfxe_pmic_uem::uemek::VOUT_REG`]): the accessory line taken off HEADINT.
 const LINE_TAKEN: u16 = 0x0400;
-
-/// An accessory's inputs with nothing done to it: the button's line high.
-const AT_REST: u8 = 0x01;
 
 /// Where the Pop-Port's `VOUT` line on `n` switches the accessory supply; `None` without a Pop-Port `VOUT` line on the
 /// power chip's output.
@@ -80,7 +73,7 @@ pub(crate) fn fitted(
         )));
     };
     let line = AccLineFit::new(fit, vout, released, crate::wiring::ACCLINE_FIQ);
-    Ok(Some(Box::new(line.paced(Pace::TIKU).resting(AT_REST))))
+    Ok(Some(Box::new(line.paced(Pace::TIKU))))
 }
 
 impl crate::fabric::Fab {

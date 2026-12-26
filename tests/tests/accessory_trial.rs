@@ -8,6 +8,7 @@
 //! Firmware trials (`--ignored`, the default tier's `accessory` step) on dies from `ngfxe factory`, each build skipped
 //! without its die.
 
+use std::fmt::Write as _;
 use std::path::Path;
 
 use ngfxe_testkit::scratch::TempDir;
@@ -302,6 +303,74 @@ fn the_accessories_plug_in_and_out_while_the_phone_runs_on_every_build() {
         ));
         ran += 1;
     }
+    say(&format!("{test}: PASS on {ran} build(s)"));
+}
+
+/// The accessories left in at the idle screen, one after the other: the screen's hash taken [`LEFT_IN`] times, 40M steps
+/// apart, over more than twelve seconds.
+fn left_in() -> String {
+    let mut s = String::from("screen idle settle=100M timeout=1500M\n");
+    for a in ["identified-headset", "loopset"] {
+        let _ = writeln!(s, "plug {a}\nscreen {a} settle=20M timeout=1500M new");
+        for n in 0..LEFT_IN {
+            let _ = writeln!(s, "wait 40M\nmark {a}-{n}");
+        }
+    }
+    s.push_str("end\n");
+    s
+}
+
+/// The looks at the idle screen with an accessory left in.
+const LEFT_IN: u32 = 8;
+
+/// On each tested UPP build whose accessory table holds the loopset, made as the apps make it: a headset that names
+/// itself, then a loopset, left in at the idle screen for more than twelve seconds shows its icon and nothing else. With
+/// its button's line low at rest, the phone took the button for held and began voice dialling within two seconds.
+#[test]
+#[ignore = "a firmware trial: the default tier's accessory step (cargo xtask validate --tier default)"]
+fn an_accessory_left_in_presses_no_button_on_every_build() {
+    let test = "accessory_trial::an_accessory_left_in_presses_no_button_on_every_build";
+    let builds = ngfxe_tests::builds().family("upp").trialled().selected();
+    let scratch = TempDir::new("accline-left-in").expect("a scratch directory");
+    let scn = scratch.path().join("left.scn");
+    std::fs::write(&scn, left_in()).expect("the script written");
+    let scn = scn.display().to_string();
+    let made = as_the_apps_make_it();
+    let mut ran = 0;
+    let mut wrong = Vec::new();
+    for b in builds.iter() {
+        let id = b.build.id;
+        if !b.build.accessory_ids.is_some_and(|t| t.holds(LOOPSET)) {
+            say(&format!("{test}: {id}: its table holds no loopset, not plugged"));
+            continue;
+        }
+        let Some(die) = ngfxe_tests::die_or_skip(&format!("{test} ({id})"), id) else {
+            continue;
+        };
+        let mut args: Vec<&str> = made.iter().map(String::as_str).collect();
+        args.extend(["--steps", "3G", "--scenario", &scn]);
+        let (rc, out, err) = run(&die, &args);
+        assert_eq!(rc, 0, "{test}: {id}: the run: {err}");
+        for a in ["identified-headset", "loopset"] {
+            let shown = checkpoint_hash(&out, a).unwrap_or_else(|| panic!("{test}: {id}: no {a} checkpoint"));
+            let look = |n: u32| {
+                let l =
+                    line(&out, &format!("SCN mark   {a}-{n} ")).unwrap_or_else(|| panic!("{test}: {id}: no look {n}"));
+                l.contains(&format!(" hash={shown} "))
+            };
+            let other = (0..LEFT_IN).find(|&n| !look(n));
+            say(&format!("{test}: {id}: {a} {shown}, another screen at look {other:?}"));
+            if let Some(n) = other {
+                wrong.push(format!("{id}: {a}, look {n}"));
+            }
+        }
+        ran += 1;
+    }
+    assert!(
+        wrong.is_empty(),
+        "{test}: another screen by itself: {}",
+        wrong.join("; ")
+    );
     say(&format!("{test}: PASS on {ran} build(s)"));
 }
 
