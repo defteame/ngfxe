@@ -8,6 +8,8 @@ import { EllipsisIcon } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { LayoutProvider } from "../layout";
+import { Badge } from "./badge";
+import { cssOf } from "./css-test-utils";
 import { Empty } from "./empty";
 import { ActionList, ActionRow, RowButton, RowIconButton, Rows, RowWords } from "./list";
 import { TooltipProvider } from "./tooltip";
@@ -43,6 +45,20 @@ describe("a list row", () => {
     );
     expect(document.querySelector('[data-slot="action-row-lead"]')).toBeNull();
     expect(classes(document.querySelector('[data-slot="action-row-info"]'))).toContain("col-start-1");
+  });
+
+  it("lit, writes a quiet badge in the text's colour: the muted one is too faint on its tint there", async () => {
+    render(
+      <ActionList aria-label="Flash images">
+        <ActionRow info={<Badge variant="outline">Imported</Badge>} data-highlight="" />
+      </ActionList>,
+    );
+    const css = await cssOf(classes(screen.getByRole("listitem")).filter((c) => c.includes("data-variant")));
+    expect(css).toMatch(
+      /\[data-highlight\] \[data-slot=badge\]\[data-variant=outline\] \{\s*color: var\(--foreground\);/,
+    );
+    // the badge is what the rule names
+    expect(document.querySelector("[data-slot=badge][data-variant=outline]")?.textContent).toBe("Imported");
   });
 
   it("says its words: a strong title, its tag after it, its facts on a muted line, each kept whole with its dot", () => {

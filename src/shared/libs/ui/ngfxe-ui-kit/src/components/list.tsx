@@ -147,6 +147,8 @@ function ActionRow({
       data-slot="action-row"
       className={cn(
         "relative col-span-full grid grid-cols-subgrid items-center gap-y-3 px-row-x py-2.5 hairline-t transition-colors duration-(--dur-linger) first:shadow-none has-[[data-state=open]]:bg-hover data-[highlight]:bg-selected",
+        // a quiet badge's words are too faint on its tint over the lit row
+        "data-[highlight]:[&_[data-slot=badge][data-variant=outline]]:text-foreground",
         className,
       )}
       {...props}
