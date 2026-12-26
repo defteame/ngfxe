@@ -119,6 +119,13 @@ pub enum Body<'a> {
     /// The sender's person is asked for the code of a pairing. No radio says so: it lets the other side's app tell the
     /// person what to enter, at the moment they have to.
     CodeAsked,
+    /// The sender asks for a voice link beside the link's data. Its sound never crosses here: each side has it where
+    /// its person hears and speaks.
+    Voice,
+    /// The answer's status ([`crate::hci::error`]): 0, the voice link is up.
+    VoiceIs(u8),
+    /// The voice link is down, with the reason; the link stays.
+    VoiceEnd(u8),
 }
 
 /// The kinds' numbers.
@@ -145,6 +152,9 @@ mod kind {
     pub(super) const ROLE: u8 = 20;
     pub(super) const ROLE_IS: u8 = 21;
     pub(super) const CODE_ASKED: u8 = 22;
+    pub(super) const VOICE: u8 = 32;
+    pub(super) const VOICE_IS: u8 = 33;
+    pub(super) const VOICE_END: u8 = 34;
 }
 
 /// A frame.
@@ -276,6 +286,15 @@ impl Frame<'_> {
                 kind::ROLE_IS
             }
             Body::CodeAsked => kind::CODE_ASKED,
+            Body::Voice => kind::VOICE,
+            Body::VoiceIs(status) => {
+                o.put(&[status]);
+                kind::VOICE_IS
+            }
+            Body::VoiceEnd(reason) => {
+                o.put(&[reason]);
+                kind::VOICE_END
+            }
         };
         let [l, h] = ((o.n - 3) as u16).to_le_bytes();
         if let Some(head) = o.b.first_chunk_mut::<4>() {
@@ -369,6 +388,9 @@ pub fn read(bytes: &[u8]) -> Option<Frame<'_>> {
         kind::ROLE => Body::Role,
         kind::ROLE_IS => Body::RoleIs(one()?),
         kind::CODE_ASKED => Body::CodeAsked,
+        kind::VOICE => Body::Voice,
+        kind::VOICE_IS => Body::VoiceIs(one()?),
+        kind::VOICE_END => Body::VoiceEnd(one()?),
         _ => return None,
     };
     Some(Frame {

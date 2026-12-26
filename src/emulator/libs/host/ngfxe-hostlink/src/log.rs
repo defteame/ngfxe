@@ -282,6 +282,9 @@ fn air_words(b: &Body<'_>) -> String {
         Body::Role => "ROLE",
         Body::RoleIs(why) => return format!("ROLE IS {why:02X}"),
         Body::CodeAsked => "CODE ASKED",
+        Body::Voice => "VOICE",
+        Body::VoiceIs(why) => return format!("VOICE IS {why:02X}"),
+        Body::VoiceEnd(why) => return format!("VOICE END {why:02X}"),
     };
     String::from(to)
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The controller's links: asked for and answered, their data, their pairing, their roles and modes, and their end.
+//! The controller's links: asked for and answered, their data, their voice, their pairing, their roles and modes, and
+//! their end.
 //!
 //! **A pairing.** Who starts it asks the phone's stack for the key it kept (Link Key Request) and shows it to the other
 //! side ([`Body::Key`]), or, with none kept, asks for the code (PIN Code Request) and sends it ([`Body::Pair`]). The other
@@ -47,6 +48,24 @@ mod wait {
     pub(super) const COMPARE_KEY: u8 = 5;
     /// The phone's code, to compare it with the one sent.
     pub(super) const COMPARE_CODE: u8 = 6;
+}
+
+/// Where a link's voice link is.
+mod voice {
+    /// Nowhere.
+    pub(super) const NONE: u8 = 0;
+    /// The phone has asked the other device for it.
+    pub(super) const ASKING: u8 = 1;
+    /// The other device has asked, and the phone has not answered.
+    pub(super) const ASKED: u8 = 2;
+    /// Up.
+    pub(super) const UP: u8 = 3;
+}
+
+/// The kind of a link in Connection Request and Connection Complete \[C:doc: part H:1, 5.2.3 and 5.2.4\].
+mod carries {
+    pub(super) const VOICE: u8 = 0;
+    pub(super) const DATA: u8 = 1;
 }
 
 /// A link's mode, as Mode Change names it \[C:doc: part H:1, 5.2.20\].
@@ -106,6 +125,12 @@ pub(super) struct Link {
     /// The ACL packets the phone has from it and has not given back.
     #[state]
     pub(super) with_phone: u16,
+    /// Where its voice link is ([`voice`]).
+    #[state]
+    voice: u8,
+    /// The step the question for that ends unanswered; 0 when none is open.
+    #[state]
+    voice_end: u64,
 }
 
 impl Link {
@@ -127,6 +152,8 @@ impl Link {
         encrypting: false,
         switching: false,
         with_phone: 0,
+        voice: voice::NONE,
+        voice_end: 0,
     };
 
     /// Whether the place is free.
@@ -136,6 +163,11 @@ impl Link {
 
     const fn is_up(&self) -> bool {
         self.stage == stage::UP
+    }
+
+    /// Whether its voice link is up.
+    pub(super) const fn has_voice(&self) -> bool {
+        self.voice == voice::UP
     }
 }
 
@@ -147,6 +179,11 @@ fn padded(bytes: &[u8]) -> [u8; 16] {
 /// The handle of the link at place `i`.
 const fn handle(i: usize) -> u16 {
     1 + i as u16
+}
+
+/// The handle of its voice link.
+const fn voice_handle(i: usize) -> u16 {
+    handle(LINKS + i)
 }
 
 impl Controller {
@@ -170,7 +207,7 @@ impl Controller {
     pub(super) fn link_due(&self, i: usize) -> u64 {
         let l = &self.links[i];
         let mut at = u64::MAX;
-        for t in [l.ask_end, l.wait_end] {
+        for t in [l.ask_end, l.wait_end, l.voice_end] {
             if t != 0 {
                 at = at.min(t);
             }
@@ -205,6 +242,14 @@ impl Controller {
             if l.wait_end != 0 && now >= l.wait_end {
                 self.pairing_failed(i, error::ANSWER_TIMEOUT);
             }
+            if l.voice_end != 0 && now >= l.voice_end {
+                if l.voice == voice::ASKED {
+                    self.say(l.peer, Body::VoiceIs(error::HOST_TIMEOUT));
+                    self.voice_answered(i, error::HOST_TIMEOUT);
+                } else {
+                    self.voice_answered(i, error::ANSWER_TIMEOUT);
+                }
+            }
             if !l.is_up() {
                 continue;
             }
@@ -228,20 +273,32 @@ impl Controller {
 
     // --- a link's beginning and end ---------------------------------------------------------------------------------
 
-    /// Connection Complete for the link at `i`.
-    fn connection_complete(&mut self, i: usize, status: u8) {
+    /// Connection Complete for the link at `i`, or for its voice link: what it `carries`.
+    fn connection_complete(&mut self, i: usize, carries: u8, status: u8) {
         let peer = self.links[i].peer;
-        let h = if status == error::NONE { handle(i) } else { 0 };
-        // an ACL link, no encryption
+        let h = match (status, carries) {
+            (error::NONE, carries::DATA) => handle(i),
+            (error::NONE, _) => voice_handle(i),
+            _ => 0,
+        };
+        // no encryption
         self.event(
             event::CONNECTION_COMPLETE,
-            &[&[status], &h.to_le_bytes(), &peer, &[1, 0]],
+            &[&[status], &h.to_le_bytes(), &peer, &[carries, 0]],
+        );
+    }
+
+    /// Disconnection Complete for the link or the voice link `h`.
+    fn disconnected(&mut self, h: u16, reason: u8) {
+        self.event(
+            event::DISCONNECTION_COMPLETE,
+            &[&[error::NONE], &h.to_le_bytes(), &[reason]],
         );
     }
 
     /// The question for the link at `i` has come to nothing.
     fn link_failed(&mut self, i: usize, status: u8) {
-        self.connection_complete(i, status);
+        self.connection_complete(i, carries::DATA, status);
         self.links[i] = Link::NONE;
     }
 
@@ -251,19 +308,69 @@ impl Controller {
         (l.stage, l.slave, l.ask_end) = (stage::UP, slave, 0);
         (l.heard_at, l.polled) = (now, false);
         l.supervision = (air::SUPERVISION_US / SLOT_US) as u16;
-        self.connection_complete(i, error::NONE);
+        self.connection_complete(i, carries::DATA, error::NONE);
     }
 
-    /// The link at `i` is down: what it had under way ends, its data with it.
+    /// The link at `i` is down: what it had under way ends, its voice and its data with it.
     fn link_lost(&mut self, i: usize, reason: u8, now: u64) {
+        self.voice_lost(i, reason);
         self.pairing_failed(i, reason);
-        self.event(
-            event::DISCONNECTION_COMPLETE,
-            &[&[error::NONE], &handle(i).to_le_bytes(), &[reason]],
-        );
+        self.disconnected(handle(i), reason);
         self.links[i] = Link::NONE;
         // the packets still queued are its phone's again
         self.drop_data(handle(i), now);
+    }
+
+    // --- voice ------------------------------------------------------------------------------------------------------
+
+    /// The question for the voice link of the link at `i` has its answer.
+    fn voice_answered(&mut self, i: usize, status: u8) {
+        let l = &mut self.links[i];
+        l.voice = if status == error::NONE { voice::UP } else { voice::NONE };
+        l.voice_end = 0;
+        self.connection_complete(i, carries::VOICE, status);
+    }
+
+    /// The voice link of the link at `i` is down, or the question for it over.
+    fn voice_lost(&mut self, i: usize, reason: u8) {
+        match self.links[i].voice {
+            voice::UP => self.disconnected(voice_handle(i), reason),
+            voice::ASKING => self.connection_complete(i, carries::VOICE, reason),
+            // the phone's answer finds no connection
+            _ => {}
+        }
+        (self.links[i].voice, self.links[i].voice_end) = (voice::NONE, 0);
+    }
+
+    /// The link whose voice link `h` is up.
+    fn voice_place(&self, h: u16) -> Option<usize> {
+        (0..LINKS).find(|&i| voice_handle(i) == h & 0x0FFF && self.links[i].has_voice())
+    }
+
+    /// The phone asks for a voice link beside the link `h`; the status. One at a time: a module has one set of voice pins.
+    fn add_voice(&mut self, h: u16, now: u64) -> u8 {
+        let Some(i) = self.place(h) else {
+            return error::NO_CONNECTION;
+        };
+        if self.links.iter().any(|l| l.voice != voice::NONE) {
+            return error::MAX_VOICE;
+        }
+        self.links[i].voice = voice::ASKING;
+        self.links[i].voice_end = now + self.steps(ANSWER_US);
+        self.say(self.links[i].peer, Body::Voice);
+        error::NONE
+    }
+
+    /// The other side of the link at `i` asks for a voice link.
+    fn voice_asked(&mut self, i: usize, now: u64) {
+        let peer = self.links[i].peer;
+        if self.links.iter().any(|l| l.voice != voice::NONE) {
+            return self.say(peer, Body::VoiceIs(error::LIMITED_RESOURCES));
+        }
+        self.links[i].voice = voice::ASKED;
+        self.links[i].voice_end = now + self.timeout(ACCEPT_TIMEOUT);
+        // of no known class: its link told it, and no phone's stack here asks again
+        self.event(event::CONNECTION_REQUEST, &[&peer, &[0, 0, 0], &[carries::VOICE]]);
     }
 
     // --- data -------------------------------------------------------------------------------------------------------
@@ -452,7 +559,18 @@ impl Controller {
                 }
             }
             op::ACCEPT_CONNECTION | op::REJECT_CONNECTION => {
-                let Some(i) = self.link_with(peer).filter(|&i| self.links[i].stage == stage::ASKED) else {
+                let with = self.link_with(peer);
+                if let Some(i) = with.filter(|&i| self.links[i].voice == voice::ASKED) {
+                    let answer = if opcode == op::REJECT_CONNECTION {
+                        at(6)
+                    } else {
+                        error::NONE
+                    };
+                    self.status(opcode, error::NONE);
+                    self.say(peer, Body::VoiceIs(answer));
+                    return self.voice_answered(i, answer);
+                }
+                let Some(i) = with.filter(|&i| self.links[i].stage == stage::ASKED) else {
                     return self.status(opcode, error::NO_CONNECTION);
                 };
                 self.status(opcode, error::NONE);
@@ -475,7 +593,22 @@ impl Controller {
                 }
                 self.link_up(i, !master, now);
             }
-            op::ADD_SCO => self.status(opcode, error::LIMITED_RESOURCES),
+            op::ADD_SCO => {
+                let status = self.add_voice(word(0), now);
+                self.status(opcode, status);
+            }
+            op::DISCONNECT | op::CHANGE_PACKET_TYPE if self.voice_place(word(0)).is_some() => {
+                self.status(opcode, error::NONE);
+                if let Some(i) = self.voice_place(word(0)).filter(|_| opcode == op::DISCONNECT) {
+                    self.say(self.links[i].peer, Body::VoiceEnd(at(2)));
+                    self.voice_lost(i, error::LOCAL_ENDED);
+                } else {
+                    self.event(
+                        event::PACKET_TYPE_CHANGED,
+                        &[OK, &word(0).to_le_bytes(), &[at(2), at(3)]],
+                    );
+                }
+            }
             op::LINK_KEY_REPLY | op::LINK_KEY_NEGATIVE => {
                 self.complete(opcode, &[OK, &peer]);
                 if let Some(i) = self.link_with(peer) {
@@ -665,7 +798,7 @@ impl Controller {
             ask_end: now + self.timeout(ACCEPT_TIMEOUT),
             ..Link::NONE
         };
-        self.event(event::CONNECTION_REQUEST, &[&peer, &class, &[1]]);
+        self.event(event::CONNECTION_REQUEST, &[&peer, &class, &[carries::DATA]]);
     }
 
     /// A frame on the link at `i`, which is up.
@@ -722,6 +855,10 @@ impl Controller {
                 (self.links[i].switching, self.links[i].slave) = (false, slave);
                 self.event(event::ROLE_CHANGE, &[&[status], &l.peer, &[u8::from(slave)]]);
             }
+            Body::Voice => self.voice_asked(i, now),
+            Body::VoiceIs(status) if l.voice == voice::ASKING => self.voice_answered(i, status),
+            // one it has let go before the phone's answer finds no connection either
+            Body::VoiceEnd(reason) if l.voice != voice::ASKING => self.voice_lost(i, reason),
             _ => {}
         }
     }

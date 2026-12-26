@@ -12,7 +12,8 @@
 //!
 //! What it is not: a radio. There is no hopping and no lost packet, a packet takes its time on the air and is there
 //! ([`air::air_us`]); a pairing crosses as its outcome (the two codes are compared, the key is a number the answering
-//! side makes) with none of the radio's key mathematics, and encryption is a flag \[S\]. Voice links are refused \[S\].
+//! side makes) with none of the radio's key mathematics, and encryption is a flag \[S\]. A voice link is up or down
+//! ([`Controller::voice`]); its sound is the module's, whose voice pins it is on, and never here \[S\].
 //!
 //! The commands known are the ones a phone's stack was read to send \[C:fw: `bt.prt` of the 7610's 7.0642.0 and the
 //! 6600's 5.53.0, and the 6230's 05.50\]. Any other is answered "Unknown HCI Command" and counted.
@@ -301,6 +302,12 @@ impl Controller {
     #[must_use]
     pub fn active(&self) -> bool {
         self.inquiry_end != 0 || self.name_end != 0 || self.links.iter().any(|l| !l.is_free())
+    }
+
+    /// Whether a voice link is up: the module's voice pins carry its sound both ways.
+    #[must_use]
+    pub fn voice(&self) -> bool {
+        self.links.iter().any(Link::has_voice)
     }
 
     /// The length of the next packet for the phone, its type counted; 0 when there is none.

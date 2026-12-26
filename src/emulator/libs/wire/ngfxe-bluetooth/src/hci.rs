@@ -250,6 +250,8 @@ pub mod error {
     pub const CONNECTION_TIMEOUT: u8 = 0x08;
     /// Max Number Of Connections.
     pub const MAX_CONNECTIONS: u8 = 0x09;
+    /// Max Number Of SCO Connections To A Device.
+    pub const MAX_VOICE: u8 = 0x0A;
     /// ACL Connection Already Exists.
     pub const CONNECTION_EXISTS: u8 = 0x0B;
     /// Command Disallowed.

@@ -665,6 +665,95 @@ fn a_controller_that_takes_the_masters_role_with_the_link() {
     assert_eq!(r.ask(false, op::ROLE_DISCOVERY, &[1, 0]), [0, 1, 0, 0]);
 }
 
+/// Two sides with a voice link beside their link, which A has asked for.
+fn talking() -> Room {
+    let mut r = Room::linked();
+    r.send(true, op::ADD_SCO, &[1, 0, 0x80, 0]);
+    r.run(10);
+    assert!(!r.a.c.voice() && !r.b.c.voice(), "not taken yet");
+    assert_eq!(r.b.events(), [ev(event::CONNECTION_REQUEST, &[&A, &[0, 0, 0], &[0]])]);
+    r.send(false, op::ACCEPT_CONNECTION, &[&A[..], &[1]].concat());
+    r.run(10);
+    let up = |peer: [u8; 6]| ev(event::CONNECTION_COMPLETE, &[&[0, 8, 0], &peer, &[0, 0]]);
+    assert_eq!((r.a.events(), r.b.events()), (vec![up(B)], vec![up(A)]));
+    assert!(r.a.c.voice() && r.b.c.voice());
+    r
+}
+
+/// Disconnection Complete of the link `h`.
+fn down(h: u8, reason: u8) -> Vec<u8> {
+    ev(event::DISCONNECTION_COMPLETE, &[&[0, h, 0, reason]])
+}
+
+#[test]
+fn a_voice_link_ends_and_its_link_stays() {
+    for by_a in [true, false] {
+        let mut r = talking();
+        r.send(by_a, op::CHANGE_PACKET_TYPE, &[8, 0, 0x20, 0]);
+        r.send(by_a, op::ADD_SCO, &[1, 0, 0x80, 0]);
+        r.side(by_a).collect();
+        assert_eq!(r.side(by_a).got.pop().unwrap()[3], error::MAX_VOICE);
+        r.side(by_a).events();
+        r.run(60_000);
+        assert!(r.a.c.voice(), "it lasts");
+        r.send(by_a, op::DISCONNECT, &[8, 0, error::USER_ENDED]);
+        r.run(10);
+        assert_eq!(r.side(by_a).events(), [down(8, error::LOCAL_ENDED)]);
+        assert_eq!(r.side(!by_a).events(), [down(8, error::USER_ENDED)]);
+        assert!(!r.a.c.voice() && !r.b.c.voice());
+        assert_eq!(r.ask(true, op::ROLE_DISCOVERY, &[1, 0]), [0, 1, 0, 0], "the link stays");
+        // it is over: its handle is nobody's
+        r.send(by_a, op::DISCONNECT, &[8, 0, error::USER_ENDED]);
+        r.side(by_a).collect();
+        assert_eq!(r.side(by_a).got.pop().unwrap()[3], error::NO_CONNECTION);
+    }
+}
+
+#[test]
+fn a_voice_link_goes_before_its_link() {
+    let mut r = talking();
+    r.send(true, op::DISCONNECT, &[1, 0, error::USER_ENDED]);
+    r.run(10);
+    let both = |reason| [down(8, reason), down(1, reason)];
+    assert_eq!(r.a.events(), both(error::LOCAL_ENDED));
+    assert_eq!(r.b.events(), both(error::USER_ENDED));
+    assert!(!r.a.c.voice() && !r.b.c.voice());
+    // and with a side that hears nothing any more
+    let mut r = talking();
+    r.near = false;
+    r.run(30_000);
+    assert_eq!(r.a.events(), both(error::CONNECTION_TIMEOUT));
+}
+
+#[test]
+fn a_voice_link_not_taken() {
+    let not = |status, peer: [u8; 6]| ev(event::CONNECTION_COMPLETE, &[&[status, 0, 0], &peer, &[0, 0]]);
+    let mut r = Room::linked();
+    r.send(true, op::ADD_SCO, &[2, 0, 0x80, 0]);
+    r.a.collect();
+    assert_eq!(r.a.got.pop().unwrap()[3], error::NO_CONNECTION);
+    // refused
+    r.send(true, op::ADD_SCO, &[1, 0, 0x80, 0]);
+    r.run(10);
+    r.send(false, op::REJECT_CONNECTION, &[&A[..], &[0x0F]].concat());
+    r.run(10);
+    assert_eq!(r.a.events(), [not(0x0F, B)]);
+    assert_eq!(r.b.events()[1..], [not(0x0F, A)]);
+    // unanswered: the phone's connection accept timeout
+    r.send(true, op::ADD_SCO, &[1, 0, 0x80, 0]);
+    r.run(20_000);
+    assert_eq!(r.a.events(), [not(error::HOST_TIMEOUT, B)]);
+    assert_eq!(r.b.events()[1..], [not(error::HOST_TIMEOUT, A)]);
+    // the link goes while it is asked for: only who asked has something to hear of the voice
+    r.send(true, op::ADD_SCO, &[1, 0, 0x80, 0]);
+    r.run(10);
+    r.send(false, op::DISCONNECT, &[1, 0, error::USER_ENDED]);
+    r.run(10);
+    assert_eq!(r.a.events(), [not(error::USER_ENDED, B), down(1, error::USER_ENDED)]);
+    assert_eq!(r.b.events()[1..], [down(1, error::LOCAL_ENDED)]);
+    assert!(!r.a.c.voice() && !r.b.c.voice());
+}
+
 #[test]
 fn an_address_the_phone_gives() {
     let mut r = Room::open();

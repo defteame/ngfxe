@@ -49,6 +49,9 @@ fn bodies() -> Vec<Body<'static>> {
         Body::Role,
         Body::RoleIs(0),
         Body::CodeAsked,
+        Body::Voice,
+        Body::VoiceIs(0x0D),
+        Body::VoiceEnd(0x13),
     ]
 }
 
