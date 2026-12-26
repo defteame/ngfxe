@@ -91,7 +91,7 @@ describe("what the phone can reach", () => {
     expect(of("sent")[0]?.first).toBeUndefined();
     const chosen = of("typed", { stream_menu: "Player › Settings › Network" });
     expect(shown(chosen)).toEqual(shown(of("sent")));
-    expect(chosen[0]?.first).toBe("First choose the access point: Player › Settings › Network.");
+    expect(chosen[0]?.first).toBe("First choose the access point: Player\u00a0› Settings\u00a0› Network.");
     const kinds = serviceRows(on, phone(["ptt"], true, "sent", "sent")).map((r) => r.kind);
     expect(kinds.indexOf("stream")).toBe(kinds.indexOf("mail") + 1);
   });

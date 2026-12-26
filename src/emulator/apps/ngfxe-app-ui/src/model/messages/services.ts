@@ -22,9 +22,9 @@ export const NO_NETWORK =
   "No network. Turn on Emulate operator network (Configuration › Network and internet), then restart the phone.";
 
 /** What a person does first where the phone's streaming player takes no access point from the operator: the way to it in
- *  the phone's menus (`stream_menu`). */
+ *  the phone's menus (`stream_menu`), which breaks after a ›, never before it. */
 function chooseFirst(way: string): string {
-  return `First choose the access point: ${way}.`;
+  return `First choose the access point: ${way.replaceAll(" ›", "\u00a0›")}.`;
 }
 
 /** One thing to reach: its kind (the row's icon), what to do (`verb`) and where (`to`: a number or an address, `literal`;
