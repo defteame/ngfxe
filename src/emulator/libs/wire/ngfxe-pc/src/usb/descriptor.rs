@@ -30,6 +30,8 @@ pub const COMMUNICATIONS: u8 = 0x02;
 pub const DATA: u8 = 0x0A;
 /// The subclass of a modem's control interface (the abstract control model).
 pub const MODEM: u8 = 0x02;
+/// The subclass of Nokia's own function, whose data is Phonet messages (`crate::fbus::packets`) \[C: a 6230\].
+pub const PHONET: u8 = 0xFE;
 /// The subclass of OBEX's.
 pub const OBEX: u8 = 0x0B;
 /// The functional descriptor that names a function's interfaces.

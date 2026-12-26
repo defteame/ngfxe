@@ -26,6 +26,7 @@ use crate::error::Error;
 use crate::fbus::decode::PhonebookEntry;
 use crate::fbus::files::{self, Deleted, FileRead, FileRef};
 use crate::fbus::link::closing_frame;
+use crate::fbus::packets::Packets;
 use crate::fbus::personal::{self, List, PersonalRead};
 use crate::fbus::seq::{
     self, Conformance, Exchange, GammuIdentity, GnokiiIdentity, Script, ScriptResult, SmsRead, WriteResult,
@@ -174,6 +175,14 @@ pub enum Job {
     },
     /// Files deleted, each only while it is the one that was chosen.
     FsDelete(Vec<FileRef>),
+    /// A job of the FBUS cable's done over the USB cable, where the phone gives the same services
+    /// ([`crate::fbus::packets`]). The probes of FBUS itself ([`Job::Conformance`]) have nothing to ask there.
+    OnUsb {
+        /// The job.
+        job: Box<Job>,
+        /// How long to look for the phone.
+        timeout: Duration,
+    },
     /// Finds the phone over infrared for up to `timeout`.
     Discover {
         /// How long to look.
@@ -275,6 +284,7 @@ impl Job {
             Job::Discover { .. } | Job::ObexConnect { .. } | Job::FolderPut(_) | Job::ObexReceive { .. } => {
                 Transport::Irda
             }
+            Job::OnUsb { .. } => Transport::Usb,
             Job::ObexPush { on, .. } | Job::Files { on, .. } | Job::Contacts { on, .. } | Job::Calendar { on, .. } => {
                 *on
             }
@@ -304,6 +314,7 @@ impl Job {
             Job::ReadPersonal { list, .. } => format!("read the phone's {}", list.name()),
             Job::FsRead { file, .. } => format!("read {}", file.at),
             Job::FsDelete(f) => format!("delete {} file(s)", f.len()),
+            Job::OnUsb { job, .. } => format!("{}, over USB", job.what()),
             Job::Discover { .. } => String::from("find the phone over infrared"),
             Job::ObexConnect { .. } => String::from("open an OBEX session with the phone"),
             Job::ObexPush { on, name, data, .. } => {
@@ -916,32 +927,29 @@ impl Pc {
     }
 }
 
-/// A job's future, owning a new session on `io`.
-fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError>> {
+/// The FBUS cable's `job` in the session `l`, over whichever cable it runs.
+fn session(l: &mut Link, job: Job) -> Waiting<'_, Result<Outcome, JobError>> {
     match job {
         Job::Present => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            seq::get_model(&mut l, Duration::ZERO)
+            seq::get_model(l, Duration::ZERO)
                 .await
                 .map(|()| Outcome::Present)
                 .map_err(JobError::Fbus)
         }),
         Job::Identify { dialect, boot_timeout } => Box::pin(async move {
-            let mut l = Link::new(io, dialect);
             match dialect {
-                Dialect::Gnokii => seq::gnokii_identify(&mut l, boot_timeout)
+                Dialect::Gnokii => seq::gnokii_identify(l, boot_timeout)
                     .await
                     .map(Outcome::GnokiiIdentity)
                     .map_err(JobError::Fbus),
-                Dialect::Gammu => seq::gammu_identify(&mut l, boot_timeout)
+                Dialect::Gammu => seq::gammu_identify(l, boot_timeout)
                     .await
                     .map(Outcome::GammuIdentity)
                     .map_err(JobError::Fbus),
             }
         }),
         Job::ReadPhonebook { memory, first, last } => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            seq::read_phonebook(&mut l, memory, first, last)
+            seq::read_phonebook(l, memory, first, last)
                 .await
                 .map(Outcome::Phonebook)
                 .map_err(JobError::Fbus)
@@ -952,65 +960,53 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
             name,
             number,
         } => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            seq::write_phonebook(&mut l, memory, location, &name, &number)
+            seq::write_phonebook(l, memory, location, &name, &number)
                 .await
                 .map(Outcome::PhonebookWrite)
                 .map_err(JobError::Fbus)
         }),
-        Job::ReadSms => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            seq::read_sms(&mut l).await.map(Outcome::Sms).map_err(JobError::Fbus)
-        }),
+        Job::ReadSms => Box::pin(async move { seq::read_sms(l).await.map(Outcome::Sms).map_err(JobError::Fbus) }),
         Job::Conformance => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            seq::conformance(&mut l, Some(seq::SMS_FOLDER_LIST))
+            seq::conformance(l, Some(seq::SMS_FOLDER_LIST))
                 .await
                 .map(Outcome::Conformance)
                 .map_err(JobError::Fbus)
         }),
         Job::Exchange { typ, payload } => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            seq::exchange(&mut l, typ, &payload)
+            seq::exchange(l, typ, &payload)
                 .await
                 .map(Outcome::Exchange)
                 .map_err(JobError::Fbus)
         }),
-        Job::Reset => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            seq::reset(&mut l)
-                .await
-                .map(|()| Outcome::Reset)
-                .map_err(JobError::Fbus)
-        }),
-        Job::Script(s) => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            seq::script(&mut l, &s)
-                .await
-                .map(Outcome::Script)
-                .map_err(JobError::Fbus)
-        }),
+        Job::Reset => Box::pin(async move { seq::reset(l).await.map(|()| Outcome::Reset).map_err(JobError::Fbus) }),
+        Job::Script(s) => {
+            Box::pin(async move { seq::script(l, &s).await.map(Outcome::Script).map_err(JobError::Fbus) })
+        }
         Job::ReadPersonal { list, wait } => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            personal::read(&mut l, list, wait)
+            personal::read(l, list, wait)
                 .await
                 .map(|r| r.map_or(Outcome::CardNotReady, Outcome::Personal))
                 .map_err(JobError::Fbus)
         }),
         Job::FsRead { file, limit } => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            files::read(&mut l, &file, limit)
+            files::read(l, &file, limit)
                 .await
                 .map(Outcome::File)
                 .map_err(JobError::Fbus)
         }),
         Job::FsDelete(list) => Box::pin(async move {
-            let mut l = Link::new(io, Dialect::Gnokii);
-            files::delete(&mut l, &list)
+            files::delete(l, &list)
                 .await
                 .map(Outcome::Deleted)
                 .map_err(JobError::Fbus)
         }),
+        job => Box::pin(async move { Err(not_there(&job)) }),
+    }
+}
+
+/// A job's future, owning a new session on `io`.
+fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError>> {
+    match job {
         Job::Discover { timeout } => Box::pin(async move {
             let mut p = station(io, seed);
             ir::discover(&mut p, timeout)
@@ -1067,6 +1063,13 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
             on: Transport::Irda, ..
         }) => called(io, job, seed),
         job if job.transport() == Transport::Usb => cable(io, job),
+        job if job.transport() == Transport::Fbus => Box::pin(async move {
+            let dialect = match job {
+                Job::Identify { dialect, .. } => dialect,
+                _ => Dialect::Gnokii,
+            };
+            session(&mut Link::new(io, dialect), job).await
+        }),
         job => Box::pin(async move { Err(not_there(&job)) }),
     }
 }
@@ -1144,23 +1147,35 @@ fn air(io: Io, radio: Radio, job: Job) -> Waiting<'static, Result<Outcome, JobEr
     })
 }
 
-/// The future of a job over the USB cable.
+/// The future of a job over the USB cable. Each kind is a future of its own, so that a frame stays small.
 fn cable(io: Io, job: Job) -> Waiting<'static, Result<Outcome, JobError>> {
-    Box::pin(async move {
-        match job {
-            Job::Files {
-                service,
-                steps,
-                obex_max,
-                timeout,
-                ..
-            } => usb::session::files(&io, &service, &steps, timeout, obex_max)
+    match job {
+        Job::Files {
+            service,
+            steps,
+            obex_max,
+            timeout,
+            ..
+        } => Box::pin(async move {
+            usb::session::files(&io, &service, &steps, timeout, obex_max)
                 .await
-                .map(Outcome::Files),
-            job => return Err(not_there(&job)),
+                .map(Outcome::Files)
+                .map_err(JobError::Link)
+        }),
+        Job::OnUsb { job, timeout } if job.transport() == Transport::Fbus && !matches!(*job, Job::Conformance) => {
+            Box::pin(async move {
+                let phone = Packets::open(&io, timeout).await.map_err(JobError::Link)?;
+                let mut l = Link::on_usb(io, phone);
+                let done = session(&mut l, *job).await;
+                match (done, l.close().await) {
+                    // the phone went: that is why it did not answer
+                    (Err(_), Err(e)) => Err(JobError::Link(e)),
+                    (done, _) => done,
+                }
+            })
         }
-        .map_err(JobError::Link)
-    })
+        job => Box::pin(async move { Err(not_there(&job)) }),
+    }
 }
 
 /// A job's infrared station: addresses from `seed`; no protocol log, as its steps are the job's notes.

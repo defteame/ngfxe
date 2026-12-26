@@ -6,7 +6,8 @@
 //! PC: FBUS v2 framing for a DKU-5 or Pop-Port cable ([`frame`]), a session with the tools' sequence numbers and ACKs
 //! ([`link`]), the requests of gnokii 0.6.31 (`nk6510.c`) and Gammu 1.42 (`n6510.c`, `dct4func.c`) byte for byte, the
 //! Level 0–1 probes and caller scripts ([`seq`]), the answers' decoders ([`decode`]), and what a person takes off a phone:
-//! its personal data ([`personal`]) and its files ([`files`]). The scripted PC end that an
+//! its personal data ([`personal`]) and its files ([`files`]). The same services answer on the phone's USB, where a
+//! message needs no frames ([`packets`]): a session is on one or the other. The scripted PC end that an
 //! FBUS script drives lives with the script (`ngfxe_emu_script::fbus::pc`): the browser's factory runs FBUS scripts
 //! without this crate.
 //!
@@ -19,6 +20,7 @@ pub mod decode;
 pub mod files;
 pub mod frame;
 pub mod link;
+pub mod packets;
 pub mod personal;
 pub mod seq;
 

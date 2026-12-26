@@ -14,6 +14,9 @@
 //!
 //! **The waits are the tools'.** [`Link::wait`] reads in slices of at most 200 ms, one read of the wire per slice
 //! ([`Link::pump`]); the virtual PC is polled at the same moments of guest time.
+//!
+//! **On USB** ([`Link::on_usb`]) the same session sends and takes whole messages ([`Packets`]). It has no frames, no
+//! opening that is said again and no last frame, and the bus's own word that a message was taken stands for its ACK.
 
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
@@ -27,6 +30,7 @@ use ngfxe_phonet::fbus::{LAST_FRAME, SEQ_ACK_MASK, SEQ_COUNTER_MASK, SEQ_FIRST_F
 use ngfxe_phonet::isi::BODY_MSG_ID;
 
 use super::frame::{BLOCK_MAX, Scan, TYPE_ACK, build_frame, pc_scan};
+use super::packets::{Packets, message};
 use crate::io::{Io, Waiting, Wake};
 
 /// What one read waits at most while a sequence waits for an answer.
@@ -102,7 +106,7 @@ pub struct Message {
     pub typ: u8,
     /// The payload of every frame, frames-to-go and sequence bytes stripped.
     pub payload: Vec<u8>,
-    /// The frames it came in.
+    /// The frames it came in; none on USB.
     pub frames: Vec<Frame>,
     /// When its first frame arrived.
     pub t: Duration,
@@ -150,6 +154,10 @@ pub struct Link {
     /// The messages sent while the phone has not made a sound: its opening, said again after [`TO_FBUS`]. `None` once it
     /// was heard, or the line was sent.
     opening: Option<Vec<(u8, Vec<u8>)>>,
+    /// The phone's function on USB, where the session is not on the FBUS cable.
+    usb: Option<Packets>,
+    /// Why nothing more comes over USB.
+    lost: Option<crate::error::Error>,
     dialect: Dialect,
     trace: Option<Trace>,
 }
@@ -182,9 +190,36 @@ impl Link {
             acks: Vec::new(),
             frames: Vec::new(),
             opening: Some(Vec::new()),
+            usb: None,
+            lost: None,
             dialect,
             trace: None,
         }
+    }
+
+    /// A session over USB, on the phone's function `usb` at the port `io`.
+    #[must_use]
+    pub fn on_usb(io: Io, usb: Packets) -> Link {
+        Link {
+            opening: None,
+            usb: Some(usb),
+            ..Link::new(io, Dialect::Gnokii)
+        }
+    }
+
+    /// Ends a session over USB: its function closed, unless the phone went; then why it did.
+    ///
+    /// # Errors
+    ///
+    /// The phone went, or refused.
+    pub fn close(self) -> Waiting<'static, Result<(), crate::error::Error>> {
+        Box::pin(async move {
+            match (self.lost, self.usb) {
+                (Some(e), _) => Err(e),
+                (None, Some(u)) => u.close().await.map(|_| ()),
+                (None, None) => Ok(()),
+            }
+        })
     }
 
     /// Traces every frame both ways to `trace`.
@@ -253,6 +288,20 @@ impl Link {
 
     /// [`Link::send`] with the first frame's sequence byte given.
     pub fn send_with(&mut self, typ: u8, payload: &[u8], seq: u8) {
+        if let Some(u) = self.usb.as_mut() {
+            if let Some(t) = self.trace.as_mut() {
+                t(&format!(">> {}", HexSpaced(&message(typ, payload))));
+            }
+            match u.send(typ, payload) {
+                Ok(()) => self.acks.push(Ack {
+                    typ,
+                    seq: seq & SEQ_ACK_MASK,
+                    t: self.io.now(),
+                }),
+                Err(e) => self.lost = Some(e),
+            }
+            return;
+        }
         let chunks: Vec<&[u8]> = if payload.is_empty() {
             alloc::vec![&[][..]]
         } else {
@@ -279,9 +328,12 @@ impl Link {
         self.send_raw(&f);
     }
 
-    /// Ends the session: the phone expects the next one to start at 0 ([`closing_frame`]). Nothing is waited for.
+    /// Ends the session: the phone expects the next one to start at 0 ([`closing_frame`]). Nothing is waited for, and
+    /// nothing is said on USB.
     pub fn finish(&mut self) {
-        self.send_raw(&closing_frame());
+        if self.usb.is_none() {
+            self.send_raw(&closing_frame());
+        }
         self.seq = 0;
     }
 
@@ -305,6 +357,17 @@ impl Link {
     /// One read of the wire: waits up to `timeout` for bytes and takes them; false when the phone's end closed.
     pub async fn pump(&mut self, timeout: Duration) -> bool {
         let deadline = self.io.now() + timeout;
+        if let Some(u) = self.usb.as_mut() {
+            if self.lost.is_some() {
+                return false;
+            }
+            match u.receive(deadline).await {
+                Ok(Some((typ, payload))) => self.whole(typ, payload),
+                Ok(None) => {}
+                Err(e) => self.lost = Some(e),
+            }
+            return self.lost.is_none();
+        }
         match self.io.readable(deadline).await {
             Wake::Bytes => {
                 self.take();
@@ -318,6 +381,9 @@ impl Link {
     /// Asks the phone to speak FBUS on its cable ([`TO_FBUS`]), and gives it the time to change over.
     pub fn to_fbus(&mut self) -> Waiting<'_, ()> {
         Box::pin(async move {
+            if self.usb.is_some() {
+                return; // its modem is a function of its own there
+            }
             self.send_raw(TO_FBUS);
             let t = self.io.now() + CHANGE_OVER;
             while self.io.now() < t {
@@ -338,6 +404,19 @@ impl Link {
         for (typ, payload) in said {
             self.send(typ, &payload);
         }
+    }
+
+    /// A message for the PC over USB.
+    fn whole(&mut self, typ: u8, payload: Vec<u8>) {
+        if let Some(t) = self.trace.as_mut() {
+            t(&format!("<< {typ:02X} {}", HexSpaced(&payload)));
+        }
+        self.messages.push(Message {
+            typ,
+            payload,
+            frames: Vec::new(),
+            t: self.io.now(),
+        });
     }
 
     /// A frame for the PC.

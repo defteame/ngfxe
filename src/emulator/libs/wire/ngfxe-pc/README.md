@@ -11,7 +11,8 @@ time, natively and in the browser's worker. Both give the same bytes.
   `io::Line` is a plain way to the phone and back, whatever link it is on.
 - `fbus`: a Phonet session over a DKU-5 cable, with the identify, phonebook and SMS requests of gnokii 0.6.31 and
   Gammu 1.42, byte for byte; a phone's personal data read into records (`fbus::personal`), and its files read and
-  deleted (`fbus::files`).
+  deleted (`fbus::files`). A phone that gives the same services over USB, by a function of Nokia's own, takes the same
+  jobs there (`fbus::packets`, `Job::OnUsb`): whole messages, with nothing of FBUS around them.
 - `irda`: SIR framing, IrLAP, IrLMP with IAS, Tiny TP and OBEX over them: receiving what the phone pushes, pushing to
   it, and PC Suite's folder browsing.
 - `bluetooth`: a PC with Bluetooth on the air around the phone's controller. The phone finds it, pairs with it and sends
