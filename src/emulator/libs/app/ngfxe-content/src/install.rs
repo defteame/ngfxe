@@ -26,9 +26,9 @@
 //!
 //! Folder browsing is PC Suite's file-transfer service (measured \[C\]): `ngfxe-pc`'s [`Job::FolderPut`], the IrDA
 //! session of [`Job::ObexPush`] with a CONNECT to the Folder Browsing service
-//! ([`ngfxe_pc::irda::obex::FOLDER_BROWSING`]), SETPATH down the phone's aliases, SETPATH making the suite's folder, a
+//! ([`ngfxe_pc::obex::FOLDER_BROWSING`]), SETPATH down the phone's aliases, SETPATH making the suite's folder, a
 //! PUT of each file, DISCONNECT (`ngfxe_pc::irda::session`'s docs give the bytes). The phone shows and asks nothing;
-//! its refusal is an OBEX response code, reported here in words ([`irda::obex::response_words`]). [`Install::next`]
+//! its refusal is an OBEX response code, reported here in words ([`obex::response_words`]). [`Install::next`]
 //! takes the job as done when every file was put.
 
 use alloc::borrow::ToOwned;
@@ -45,6 +45,7 @@ use ngfxe_pc::irda;
 /// The folder-browsing put a plan's folder-browsing route becomes (`ngfxe-pc`'s).
 pub use ngfxe_pc::job::FolderPut;
 use ngfxe_pc::job::{Job, JobError, Outcome};
+use ngfxe_pc::obex;
 
 use ngfxe_bytes::hex::HexSpaced;
 use ngfxe_desc::content::InstallRecipe;
@@ -739,7 +740,7 @@ impl Install {
             JobError::Irda(irda::Error::Refused { what, code }) => format!(
                 "{}: {} (the phone's answer to OBEX {what}: {code:#04x})",
                 self.doing,
-                irda::obex::response_words(*code)
+                obex::response_words(*code)
             ),
             e => format!("{}: {e}", self.doing),
         })?;

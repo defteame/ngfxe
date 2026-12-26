@@ -28,6 +28,7 @@ pub mod fbus;
 pub mod io;
 pub mod irda;
 pub mod job;
+pub mod obex;
 pub mod trace;
 pub mod virtual_pc;
 

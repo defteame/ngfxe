@@ -17,10 +17,9 @@ use std::io;
 use std::time::Duration;
 
 use ngfxe_pc::io::Io;
-pub use ngfxe_pc::irda::{
-    Event, Log, NICKNAME, Options, ReceiveResult, Received, SendResult, Sent, lap, lmp, obex, sir,
-};
+pub use ngfxe_pc::irda::{Event, Log, NICKNAME, Options, ReceiveResult, Received, SendResult, Sent, lap, lmp, sir};
 use ngfxe_pc::irda::{Peer, session};
+pub use ngfxe_pc::obex;
 
 use crate::drive::drive;
 use crate::wire::{TcpWire, Wire};

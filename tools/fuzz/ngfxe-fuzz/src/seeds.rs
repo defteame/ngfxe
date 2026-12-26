@@ -1440,7 +1440,8 @@ pub fn ipnet() -> Vec<Vec<u8>> {
 /// connection as IrLAP frames, for a listening PC and for one that looks.
 pub fn pc_link() -> Vec<Vec<u8>> {
     use ngfxe_pc::fbus::frame::build_frame_to;
-    use ngfxe_pc::irda::{lap, obex, sir};
+    use ngfxe_pc::irda::{lap, sir};
+    use ngfxe_pc::obex;
     let msg = |payload: &[u8], seq: u8| {
         let mut b = payload.to_vec();
         b.extend_from_slice(&[0x01, 0x40 | seq]);

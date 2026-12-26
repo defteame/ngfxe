@@ -17,9 +17,9 @@ use std::time::Duration;
 
 use ngfxe_pc::io::{Io, Task};
 use ngfxe_pc::irda::lmp::OBEX_LSAP;
-use ngfxe_pc::irda::obex::{self, ObexStream, Value};
 use ngfxe_pc::irda::{Error, Event, FolderPutResult, Options, Peer};
 use ngfxe_pc::job::JobError;
+use ngfxe_pc::obex::{self, ObexStream, Value};
 use ngfxe_pc::{FolderPut, Job, Outcome, Pc, Transport, Update};
 use updates::finished;
 

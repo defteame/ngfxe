@@ -406,7 +406,8 @@ pub fn pc_link(data: &[u8]) {
     use ngfxe_pc::fbus::decode;
     use ngfxe_pc::fbus::frame::Scan;
     use ngfxe_pc::io::Task;
-    use ngfxe_pc::irda::{self, Options, Peer, lap, obex, sir};
+    use ngfxe_pc::irda::{self, Options, Peer, lap, sir};
+    use ngfxe_pc::obex;
     let (sel, rest) = pick(data);
     let decoders = |payload: &[u8]| {
         let _ = decode::parse_sms(payload);

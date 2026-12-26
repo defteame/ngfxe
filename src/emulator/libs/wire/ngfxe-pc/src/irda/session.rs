@@ -37,10 +37,10 @@ use serde::Serialize;
 
 use super::lap::Slots;
 use super::lmp::{IAS_GETVALUEBYCLASS, IAS_LSAP, LM_CONNECT, LM_DISC, OBEX_LSAP, OUR_CLIENT_LSAP, TTP_CONNECT, pdu};
-use super::obex::{self, ObexStream, Value};
 use super::stream::Framing;
 use super::{Error, Event, Peer, repr, timed_out};
 use crate::io::secs;
+use crate::obex::{self, ObexStream, Value};
 use ngfxe_bytes::hex::HexSpaced;
 
 /// An object the phone pushed.

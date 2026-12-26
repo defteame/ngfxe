@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! IrOBEX packets and headers (IrOBEX 1.2 §2–§3).
+//! OBEX packets and headers (IrOBEX 1.2 §2–§3), whatever link carries them.
 //!
-//! **A stream.** IrOBEX runs over Tiny TP as a reliable stream here: a packet's length field (bytes 1–2) says where it
-//! ends. Measured: the phone sends a 1,024-byte PUT as three Tiny TP PDUs (509 + 509 + 6 bytes), none with the
+//! **A stream.** OBEX runs over a reliable stream of bytes here: a packet's length field (bytes 1–2) says where it ends.
+//! Measured over infrared: the phone sends a 1,024-byte PUT as three Tiny TP PDUs (509 + 509 + 6 bytes), none with the
 //! segmentation bit.
 //!
 //! **A directed connection** (IrOBEX 1.2 §2.2.11, §3.3.1, §9.1.2 \[R\]): a CONNECT with a Target header reaches the
@@ -200,7 +200,7 @@ pub fn packet(op: u8, body: &[u8]) -> Vec<u8> {
 }
 
 /// A response code as a message, its final bit ignored (IrOBEX 1.2 §3.2.1, read for facts; the phone's answers
-/// measured): what a folder-browsing refusal ([`super::Error::Refused`]) tells the person.
+/// measured): what a folder-browsing refusal ([`crate::irda::Error::Refused`]) tells the person.
 #[must_use]
 pub const fn response_words(code: u8) -> &'static str {
     match code & 0x7F {
