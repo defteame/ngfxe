@@ -125,6 +125,14 @@ describe("the quick guide", () => {
     );
   });
 
+  it("says that the mailbox starts empty, and what that means for e-mails waiting and fetched", () => {
+    const net = text(quickGuide(facts()), "network");
+    expect(net).toContain(
+      "mailbox is empty again each time the phone is switched on: an e-mail it hasn't fetched is gone",
+    );
+    expect(net).toContain("take those they had fetched off their list when they next connect");
+  });
+
   it("gives the keys as the host has them: the key map's own, none where it is the palette's", () => {
     expect(text(quickGuide(facts()), "keys")).toContain("Keyboard map (Alt+Shift+K) shows which key does what");
     expect(text(quickGuide(facts()), "keys")).toContain(

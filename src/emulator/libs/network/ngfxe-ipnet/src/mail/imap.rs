@@ -17,7 +17,7 @@ use super::{HOST, Held, INPUT_MAX, LINE_MAX, MESSAGE_MAX, OUT_FETCH, Service, Se
 
 /// The folder's name.
 const INBOX: &str = "INBOX";
-/// The folder's validity value (§2.3.1.1): one folder that is never made anew.
+/// The folder's validity value (§2.3.1.1): always the same, as no number is given twice ([`Service::at`]).
 const VALIDITY: u32 = 1;
 /// The flags by their names, in the order they are written.
 const FLAGS: [(&str, u8); 6] = [

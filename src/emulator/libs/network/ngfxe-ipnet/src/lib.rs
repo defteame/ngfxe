@@ -469,11 +469,11 @@ impl Network {
     /// 1970-01-01 00:00 UTC, from which a message has its `Date`.
     pub fn mail_clock(&mut self, seconds: u64) {
         if let Some(m) = self.mail.as_deref_mut() {
-            m.clock = seconds;
+            m.at(seconds);
         }
     }
 
-    /// Puts mail `m` for the phone into its mailbox ([`mail::Service::deliver`]) and returns its number.
+    /// Puts mail `m` for the phone into its mailbox ([`mail::Service::deliver`]) and returns which it is, from 1.
     ///
     /// # Errors
     ///

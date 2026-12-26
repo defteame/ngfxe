@@ -12,7 +12,13 @@
 //! | reads by IMAP4rev1 on [`PORT_IMAP`] (RFC 3501) | the one folder, `INBOX`, with its flags |
 //!
 //! **One mailbox** \[S\], [`MAILBOX`], for whoever asks: any user name and password open it, by any login the phone's
-//! program chooses, since nobody else is on this network.
+//! program chooses, since nobody else is on this network. It is empty at each start of the phone: a mail not fetched
+//! before the last one ended is gone.
+//!
+//! **A mail's number** ([`Held::uid`]) is never given twice, not after another start of the phone either: a phone keeps
+//! the numbers of what it fetched, and takes a mail with one of them for the mail it has (RFC 3501 §2.3.1.1, RFC 1939
+//! §7). So the numbers begin at the network's clock ([`Service::at`]). Notes, and the answer to the host, count the
+//! mails of this start from 1.
 //!
 //! **No TLS**: the service offers no `STARTTLS` and refuses it. The phones' own is TLS 1.0 at most \[C:fw\].
 //!
@@ -52,6 +58,8 @@ pub const PORT_POP3: u16 = 110;
 /// IMAP4's port.
 pub const PORT_IMAP: u16 = 143;
 
+/// Seconds from 1970-01-01 to 2000-01-01, both 00:00 UTC.
+const YEAR_2000: u64 = 946_684_800;
 /// Messages the mailbox holds, at most \[S\].
 pub const BOX_MAX: usize = 32;
 /// Their octets together, at most \[S\].
@@ -99,7 +107,7 @@ pub mod flag {
 /// A message in the mailbox.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Held {
-    /// Its number, from 1, never given twice: IMAP's unique identifier and POP3's.
+    /// Its number, never given twice: IMAP's unique identifier and POP3's.
     pub uid: u32,
     /// Its flags ([`flag`]).
     pub flags: u8,
@@ -253,7 +261,7 @@ impl Session {
 /// The operator's mail service.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Service {
-    /// The next message's number.
+    /// The next message's number; 1 until the clock is first set ([`Service::at`]).
     pub next_uid: u32,
     /// The next number of a message the phone sent.
     pub next_id: u32,
@@ -273,7 +281,7 @@ pub struct Service {
     pub n_deleted: u32,
     /// Sessions opened.
     pub n_sessions: u32,
-    /// The network's clock, seconds since 1970-01-01 (wiring, not state: the network sets it before each call).
+    /// The network's clock, seconds since 1970-01-01 (wiring, not state: [`Service::at`] sets it before each call).
     pub clock: u64,
     /// Log lines for the host, taken by the network (not state).
     pub notes: Vec<String>,
@@ -343,7 +351,22 @@ impl Service {
         core::mem::take(&mut self.sent)
     }
 
-    /// Puts a message from the host into the mailbox and returns its number.
+    /// Sets the network's clock, `seconds` since 1970-01-01. The first setting gives the numbers their beginning, the
+    /// seconds since 2000: past all those of an earlier start, which counted on by one a mail from an earlier second.
+    pub fn at(&mut self, seconds: u64) {
+        self.clock = seconds;
+        if self.next_uid == 1 {
+            self.next_uid = u32::try_from(seconds.saturating_sub(YEAR_2000)).unwrap_or(1).max(1);
+        }
+    }
+
+    /// Which mail of this start the one numbered `uid` is, from 1.
+    fn order(&self, uid: u32) -> u32 {
+        // the numbers of a start follow one another, and the next is `next_uid`
+        self.n_in.wrapping_sub(self.next_uid.wrapping_sub(uid)).wrapping_add(1)
+    }
+
+    /// Puts a message from the host into the mailbox and returns which of this start's it is, from 1.
     ///
     /// # Errors
     ///
@@ -368,10 +391,10 @@ impl Service {
             m.to.push(String::from(MAILBOX));
         }
         let raw = mail::write(&m, &alloc::format!("{}.in@{HOST}", self.next_uid), self.clock);
-        self.keep(&from.addr(), raw)
+        self.keep(&from.addr(), raw).map(|uid| self.order(uid))
     }
 
-    /// Keeps `raw` in the mailbox as a message from `from`.
+    /// Keeps `raw` in the mailbox as a message from `from` and returns its number.
     fn keep(&mut self, from: &str, raw: Vec<u8>) -> Result<u32, String> {
         if raw.len() > MESSAGE_MAX {
             return Err(alloc::format!(
@@ -390,7 +413,8 @@ impl Service {
         self.next_uid = uid.wrapping_add(1).max(1);
         self.n_in = self.n_in.wrapping_add(1);
         self.note(format_args!(
-            "the operator's mail service: message {uid} for the phone from {}: {}",
+            "the operator's mail service: message {} for the phone from {}: {}",
+            self.order(uid),
             Text(cut(from).as_bytes()),
             described(&raw)
         ));
@@ -455,7 +479,8 @@ impl Service {
     fn fetched(&mut self, uid: u32) {
         self.n_fetched = self.n_fetched.wrapping_add(1);
         self.note(format_args!(
-            "the operator's mail service: the phone fetched message {uid}"
+            "the operator's mail service: the phone fetched message {}",
+            self.order(uid)
         ));
     }
 

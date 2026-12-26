@@ -265,7 +265,9 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
 
 The 7610, the 6600 and the 6230 have an e-mail program. Their mailbox is inside ngfxe and reaches nobody else.
 *Incoming e-mail…*, under *Network*, puts an e-mail with a file into it, and the phone fetches it when its e-mail
-program connects. What the phone sends is under *Sent e-mail*. The 6230 shows and sends only text.
+program connects. The mailbox is empty again each time the phone is switched on: an e-mail it hasn't fetched is gone,
+and the 7610 and the 6600 take those they had fetched off their list when they next connect. What the phone sends is
+under *Sent e-mail*. The 6230 shows and sends only text.
 
 The 6230's E-mail is Nokia's own Java program, and its certificate ended in January 2016. With a later date it says
 "Invalid file" the first time. Once the operator's settings are saved:

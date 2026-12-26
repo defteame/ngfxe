@@ -10,7 +10,7 @@ use ngfxe_media::mail::{Mail, Part, read};
 
 use super::{
     BOX_MAX, BOX_OCTETS, INPUT_MAX, LINE_MAX, MAILBOX, MESSAGE_MAX, OUT_MAX, PORT_IMAP, PORT_POP3, PORT_SMTP, SECTION,
-    SENT_MAX, Service, TO_MAX, flag,
+    SENT_MAX, Service, TO_MAX, YEAR_2000, flag,
 };
 use crate::tcp::{Conn, State};
 
@@ -247,6 +247,64 @@ fn the_mailbox_by_pop3() {
     assert_eq!(l.say(&mut s, "QUIT\r\n"), "+OK mail.operator closes\r\n");
     assert_eq!(s.inbox.iter().map(|h| h.uid).collect::<Vec<_>>(), [1]);
     assert!(!s.take_lines().iter().any(|t| t.contains("secret")));
+}
+
+/// The phone switched off and on: the mails of the later start have numbers past those of the earlier one, by IMAP4 and
+/// by POP3, and so have their Message-IDs; the host and the log count each start's mails from 1.
+#[test]
+fn a_later_start_gives_no_number_again() {
+    let start = |at: u64| {
+        let mut s = Service::default();
+        s.at(at);
+        assert!(status(&mut s).contains(&alloc::format!("UIDNEXT {}", at - YEAR_2000)));
+        s.at(at + 60); // the clock runs on: the next number stays until a mail comes
+        assert_eq!([s.deliver(&hello()), s.deliver(&picture())], [Ok(1), Ok(2)]);
+        let mut l = pop3(&mut s);
+        let uidl = l.say(&mut s, "UIDL\r\n");
+        l.say(&mut s, "RETR 2\r\n");
+        let notes = s.take_notes().join("\n");
+        assert!(
+            notes.contains("message 2 for the phone from ann@example.org"),
+            "{notes}"
+        );
+        assert!(notes.contains("the phone fetched message 2"), "{notes}");
+        let ids: Vec<String> = s
+            .inbox
+            .iter()
+            .map(|h| {
+                String::from_utf8_lossy(&h.raw)
+                    .lines()
+                    .nth(1)
+                    .map(String::from)
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(
+            ids[1],
+            alloc::format!("Message-ID: <{}.in@mail.operator>", s.inbox[1].uid)
+        );
+        let uids: Vec<u32> = s.inbox.iter().map(|h| h.uid).collect();
+        assert_eq!(
+            uidl,
+            alloc::format!("+OK 2 message(s)\r\n1 {}\r\n2 {}\r\n.\r\n", uids[0], uids[1])
+        );
+        assert!(status(&mut s).contains(&alloc::format!("UIDNEXT {}", uids[1] + 1)));
+        uids
+    };
+    let (first, later) = (start(NOW), start(NOW + 40));
+    assert_eq!(first[0], (NOW - YEAR_2000) as u32);
+    assert!(later[0] > first[1], "{first:?} {later:?}");
+    // a clock from before 2000 leaves the numbers from 1
+    let mut s = Service::default();
+    s.at(5);
+    s.deliver(&hello()).unwrap();
+    assert_eq!(s.inbox[0].uid, 1);
+}
+
+/// What IMAP4 says of the folder's numbers.
+fn status(s: &mut Service) -> String {
+    let mut l = imap(s);
+    l.say(s, "2 STATUS INBOX (UIDNEXT UIDVALIDITY)\r\n")
 }
 
 /// A connection lost before `QUIT` deletes nothing (RFC 1939 §6), and frees its slot.
