@@ -45,6 +45,14 @@ pub const FIFPSR2: u32 = 0x02;
 pub const FIFPSR3: u32 = 0x04;
 /// `FIFPSR7`'s offset.
 pub const FIFPSR7: u32 = 0x0C;
+/// `FIFPSR8`'s offset, with the USB block's sense of a cable ([`Funcif::usb_attached`]).
+pub const FIFPSR8: u32 = 0x0E;
+/// `FIFPSR8`: the USB block is told of a cable by [`USB_TOLD`], not by the cable's voltage \[C:fw: 05.50 sets it at the USB
+/// driver's start\].
+pub const USB_BY_SOFTWARE: u16 = 1 << 9;
+/// `FIFPSR8`: a cable is there, as the software tells the USB block \[C:fw: set 10 ms after the cable's interrupt, cleared
+/// 10 ms after the one of its going\].
+pub const USB_TOLD: u16 = 1 << 10;
 /// `FIFRFIFR`'s offset: the TX loop tests clear its bits 5 and 4.
 pub const FIFRFIFR: u32 = 0x10;
 /// `FIFCTLR`'s offset: each pin's control bit.
@@ -200,6 +208,17 @@ impl Funcif {
     pub fn function(&self, pin: usize) -> Option<u16> {
         let f = PIN_FUNCTION.get(pin).copied().flatten()?;
         Some((self.latch(f.reg) & f.mask) >> f.mask.trailing_zeros())
+    }
+
+    /// Whether the USB block sees a cable, with the voltage of one where `voltage`.
+    #[must_use]
+    pub const fn usb_attached(&self, voltage: bool) -> bool {
+        let v = self.latch(FIFPSR8);
+        if v & USB_BY_SOFTWARE != 0 {
+            v & USB_TOLD != 0
+        } else {
+            voltage
+        }
     }
 
     /// The reset: every latch 0 \[S\], the counts kept.
