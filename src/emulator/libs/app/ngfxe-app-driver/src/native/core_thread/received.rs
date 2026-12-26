@@ -40,7 +40,7 @@ impl Core {
     /// The virtual PC made for a phone that sends files, as it starts: the phone finds it whenever its person looks for a
     /// computer. The next slice lends it the link.
     pub(super) fn pc_there(&mut self) {
-        let Some(p) = self.phone.as_mut().filter(|p| p.face().sends) else {
+        let Some(p) = self.phone.as_mut().filter(|p| p.face().sends.is_some()) else {
             return;
         };
         self.services.pc = Some(Box::new(PcModule::new(&p.pc_ident())));

@@ -578,8 +578,10 @@ impl Host for Services {
 
     /// The PC module's hook, called with the slice's news: the guest time and step (`BigInt`s), the links the PC holds
     /// (bits: 1 FBUS, 2 IrDA, 4 Bluetooth), the phone's bytes on each (`Uint8Array`s), the notes on each (arrays of
-    /// strings), the links a restore re-plugged (bits), and whether there is a SIM card in the phone; it answers
-    /// `{ fbus, ir, bt, want, lines, busy }` (the PC module's `VirtualPc.exchange`). The hook calls nothing of this module: the core is borrowed while it runs.
+    /// strings), the links a restore re-plugged (bits), whether there is a SIM card in the phone, and whether a link the
+    /// PC is there on is opened now ([`PcIn::opens`], which the PC module has no use for); it answers
+    /// `{ fbus, ir, bt, want, lines, busy }` (the PC module's `VirtualPc.exchange`), or `late: true` beside them while that
+    /// module is still loading ([`PcOut::late`]). The hook calls nothing of this module: the core is borrowed while it runs.
     fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
         let hook = self.pc_hook.as_ref()?;
         let bits = |f: fn(&Seen) -> bool| (0..).zip(&x.links).fold(0, |b, (k, l)| b | (u8::from(f(l)) << k));
@@ -596,6 +598,7 @@ impl Host for Services {
         }
         args.push(&JsValue::from(bits(|l| l.replugged)));
         args.push(&JsValue::from_bool(x.card));
+        args.push(&JsValue::from_bool(x.opens));
         let r = match hook.apply(&JsValue::NULL, &args) {
             Ok(r) if r.is_object() => r,
             Ok(_) => return Some(PcOut::default()),
@@ -621,6 +624,7 @@ impl Host for Services {
                 lines,
             },
             busy: field("busy").as_bool().unwrap_or(false),
+            late: field("late").as_bool().unwrap_or(false),
         })
     }
 }

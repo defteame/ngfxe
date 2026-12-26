@@ -26,7 +26,8 @@ use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 use ngfxe_fw_write::lay::{Content, Input as LayInput};
 
 use crate::face;
-use ngfxe_app_model::content::{SendWay, Via};
+use ngfxe_app_model::content::received::PC_NAME;
+use ngfxe_app_model::content::{SendWay, SendsFiles, Via};
 use ngfxe_app_model::folder::ImageStamp;
 use ngfxe_app_model::options::BoardTraits;
 use ngfxe_app_proto::face::Face;
@@ -376,8 +377,8 @@ pub struct ImageMachine {
     pub browser_home: Option<&'static str>,
     /// The ways its build takes content by ([`send_ways`]); none for a build the catalogue does not list.
     pub send_ways: Vec<SendWay>,
-    /// Its software sends files to a computer that is there for it (`ContentCaps::sends`).
-    pub sends: bool,
+    /// How its software sends files to a computer that is there for it ([`sends_files`]); `None` where it does not.
+    pub sends: Option<SendsFiles>,
     /// What its build takes from a computer, in words ([`takes`]); `None` for a build the catalogue does not list.
     pub takes: Option<String>,
     /// Its own files can be read from its flash (*Phone content*): a build whose content facts the catalogue lists and
@@ -411,16 +412,30 @@ pub fn send_ways(caps: &ContentCaps) -> Vec<SendWay> {
         .transports
         .iter()
         .map(|t| SendWay {
-            via: match t.transport {
-                Transport::Fbus => Via::Cable,
-                Transport::Irda => Via::Infrared,
-                Transport::Bluetooth => Via::Bluetooth,
-            },
+            via: via(t.transport),
             before: t.before.iter().map(|s| s.text.to_owned()).collect(),
         })
         .collect();
     ways.sort_by_key(|w| w.via != Via::Cable);
     ways
+}
+
+/// How a build's software sends files to a computer that is there for it, by its content caps; `None` for one of which
+/// no file was seen to arrive.
+#[must_use]
+pub fn sends_files(caps: &ContentCaps) -> Option<SendsFiles> {
+    (!caps.sends.is_empty()).then(|| SendsFiles {
+        pc: PC_NAME.to_owned(),
+        by: caps.sends.iter().map(|s| via(s.transport)).collect(),
+    })
+}
+
+const fn via(t: Transport) -> Via {
+    match t {
+        Transport::Fbus => Via::Cable,
+        Transport::Irda => Via::Infrared,
+        Transport::Bluetooth => Via::Bluetooth,
+    }
 }
 
 /// What a build takes from a computer, as the page says it (`Java apps, ringtones, pictures and business cards`): every
@@ -528,7 +543,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
             .collect(),
         browser_home: r.build.and_then(|b| b.content).and_then(|c| c.browser_home.value()),
         send_ways: r.build.and_then(|b| b.content).map(send_ways).unwrap_or_default(),
-        sends: r.build.and_then(|b| b.content).is_some_and(|c| !c.sends.is_empty()),
+        sends: r.build.and_then(|b| b.content).and_then(sends_files),
         takes: r.build.and_then(|b| b.content).and_then(takes),
         files: r.build.and_then(|b| b.content).is_some(),
         card_slot: false,
@@ -628,7 +643,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.broadcast_topic_first = res.broadcast_topic_first;
     machine.face.special_texts.clone_from(&res.special_texts);
     machine.face.send_ways.clone_from(&res.send_ways);
-    machine.face.sends = res.sends;
+    machine.face.sends.clone_from(&res.sends);
     machine.face.takes.clone_from(&res.takes);
     machine.face.files = res.files;
     machine.face.card_slot = res.card_slot;

@@ -223,6 +223,8 @@ impl<E: Opens> Phone<E> {
                 }
                 Event::Restored { .. } => {
                     let _ = self.links.event(&e, &mut lines);
+                    // what a PC still being made could not take yet is of a time the phone left
+                    self.pc_late = None;
                     // the lights as the restore left them: the next report says them
                     self.lights.restart(&self.s.lights(), self.s.steps());
                     self.input.forget();

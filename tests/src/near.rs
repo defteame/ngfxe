@@ -85,7 +85,11 @@ impl Host for Desk {
         let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links, x.card);
         self.there = exchanged.there.to_vec();
         let busy = pc.busy();
-        Some(PcOut { exchanged, busy })
+        Some(PcOut {
+            exchanged,
+            busy,
+            late: false,
+        })
     }
 }
 

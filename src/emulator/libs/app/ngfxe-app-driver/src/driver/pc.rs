@@ -9,8 +9,8 @@ use ngfxe_emu_session::surface::SimHolder;
 use ngfxe_hostlink::frontend::guest_of;
 use ngfxe_hostlink::{Opens, PcCable};
 
-use super::Phone;
 use super::host::Host;
+use super::{Next, Phone};
 
 /// The links the PC's module may have, in its order.
 const IDS: [LinkId; LINKS] = [LinkId::FBUS, LinkId::IR, LinkId::BT];
@@ -33,6 +33,8 @@ pub struct PcIn {
     pub links: [Seen; LINKS],
     /// There is a SIM card in the phone.
     pub card: bool,
+    /// The phone switched on a link the PC is there on, and it is opened now: what the phone has for the PC may follow.
+    pub opens: bool,
 }
 
 /// What the PC module answers an exchange: its bytes for the phone, the links whose cable it wants, its step lines, and
@@ -43,7 +45,14 @@ pub struct PcOut {
     pub exchanged: Exchanged,
     /// It has work: the next slice exchanges again.
     pub busy: bool,
+    /// The PC is still being made (a page loads its module when the phone first has something for it) and took nothing:
+    /// the phone stands still until it has, so it hears its answer when a PC that was there would give it.
+    pub late: bool,
 }
+
+/// How long the phone stands still before a PC still being made is asked again, microseconds: the host's loop, which
+/// makes it, has its turn.
+const LATE_US: u64 = 4_000;
 
 /// At how many slices' ends in a row the phone has to have a link on before a PC that is only there for it opens it. The
 /// infrared drivers' own test as a phone starts has the port look switched on for some 60 µs \[C:run\]: that is nobody
@@ -82,21 +91,56 @@ impl<E: Opens> Phone<E> {
         if !(met || self.pc_awake || self.links.pc_busy() || self.links.pc_active()) {
             return;
         }
+        let x = PcIn {
+            opens: met,
+            ..self.pc_news()
+        };
+        self.pc_hand(x, h);
+    }
+
+    /// What the phone does instead of its next slice while the PC is still being made: it stands still, and the PC is given
+    /// what it could not take. Once it took it, the poll that follows an exchange, at the same step.
+    pub(super) fn pc_awaited<H: Host>(&mut self, h: &mut H) -> Option<Next> {
+        let x = self.pc_late.take()?;
+        self.pc_hand(*x, h);
+        self.step_end = None;
+        if self.pc_late.is_some() {
+            return Some(Next::Sleep(LATE_US));
+        }
+        let mut lines = Vec::new();
+        self.links.after_events(&mut self.s, h.wall_us(), &mut lines);
+        self.log(h, lines);
+        self.anchor(h);
+        None
+    }
+
+    /// What the cables have for the PC since the last exchange.
+    fn pc_news(&mut self) -> PcIn {
         let guest_ns = u64::try_from(guest_of(&self.s).as_nanos()).unwrap_or(u64::MAX);
         let mut x = PcIn {
             guest_ns,
             steps: self.s.steps(),
             links: Default::default(),
             card: self.s.panel().sim == Some(SimHolder::In),
+            opens: false,
         };
         for (l, id) in x.links.iter_mut().zip(IDS) {
             l.held = self.links.link_ref(id).is_some_and(|link| link.endpoint().pc_holds());
             (l.bytes, l.notes, l.replugged) = self.links.cable_take(id);
         }
+        x
+    }
+
+    /// Gives the PC `x`, and does what it answers.
+    fn pc_hand<H: Host>(&mut self, x: PcIn, h: &mut H) {
         let Some(out) = h.pc(&x) else {
             (self.pc_awake, self.pc_there) = (false, Default::default());
             return;
         };
+        if out.late {
+            self.pc_late = Some(Box::new(x));
+            return;
+        }
         let steps = self.s.steps();
         let Exchanged {
             out: bytes,

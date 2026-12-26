@@ -7,9 +7,10 @@
 // which have the phone delete files of its own.
 //
 // - **The PC's own module** (src/emulator/apps/ngfxe-web-pc: the install flow the desktop and the CLI run, and the PC's
-//   engines) is loaded the first time a page installs something (a page that never does never downloads it), and a
-//   virtual PC is made for the running phone from what the core's handle says of it (`pc_ident`: its image's
-//   identity, its board's links, its number; a phone started again gets a new PC).
+//   engines) is loaded the first time a page needs it: something is installed, or a phone that sends files opens its
+//   infrared or Bluetooth (a page that never does either never downloads it). A virtual PC is made for the running phone
+//   from what the core's handle says of it (`pc_ident`: its image's identity, its board's links, its number; a phone
+//   started again gets a new PC).
 // - **The cable**: the layer gives the core the hook the phone's driver calls once a slice while the PC has work: the
 //   guest time and each cable's news go in (the phone's bytes while the PC holds it, notes on its waiting work, a
 //   restore), and the PC's bytes, the links it wants and its step messages come out, all within the slice on guest
@@ -19,8 +20,10 @@
 //   phone's words); the PC's steps go into the phone's log through the core, as the desktop's do.
 // - **Personal data** goes to the page as `personal` (how far each list is) and `personal_found` (a list, read). This
 //   layer keeps none of it, and none of it is logged.
-// - **A phone that sends files** (its face's `sends`) finds the PC from its start: the PC's module is loaded and the PC
-//   made as the phone runs, and the hook is called only while the two have business.
+// - **A phone that sends files** (its face's `sends`) finds the PC from its start: the hook says that the PC is there on
+//   those links, and is called again only while the two have business. The PC's module is loaded once the phone opens
+//   such a link. What the phone says before the PC is made waits, and the phone with it (the hook answers `late`): a
+//   phone looks for a computer for a few seconds and then says that it couldn't send. It waits `WAIT_MS` at most.
 // - **What the phone sends to the PC** (over infrared) stays in the PC's module and goes to the page as `received`: which
 //   files, how far each is. Their bytes go out only when the page asks for one's (`file_bytes`) or the person saves them
 //   (`save_files`, answered by a download), by ids that no file of the phone's own has (`isReceived`); `clear_received`
@@ -46,6 +49,8 @@ import type {
   PersonalView,
   QueueCmd,
   ReceivedView,
+  SendsFiles,
+  Via,
 } from "../generated/protocol.ts";
 import { PROTOCOL } from "../generated/protocol.ts";
 import { errorText } from "../images/rust-str.ts";
@@ -107,9 +112,17 @@ export type LoadPc = () => Promise<PcModule>;
 /** How long the PC's module may take to load, ms: a slow line's download, not one that stalled (./load.ts). */
 export const LOAD_MS = 120_000;
 
+/** How long the phone stands still at most for a PC still being made, ms. */
+export const WAIT_MS = 5_000;
+/** How long after the PC's module did not load a phone that has something for the PC loads it again, ms. */
+export const AGAIN_MS = 30_000;
+
 /** What the hook answers when there is no PC to ask: nothing to send, nothing wanted. */
 const NONE = new Uint8Array();
 const IDLE = { fbus: NONE, ir: NONE, bt: NONE, want: 0, lines: [] as string[], busy: false };
+
+/** The hook's links, in its bits' order. */
+const LINKS: Via[] = ["cable", "infrared", "bluetooth"];
 
 /** A file's bytes as they travelled with the command: a `Blob` (a `File`), an `ArrayBuffer`, a typed array. */
 async function bytesOf(f: unknown): Promise<Uint8Array> {
@@ -129,6 +142,9 @@ async function bytesOf(f: unknown): Promise<Uint8Array> {
 const NO_PHONE = "Start the phone first: its contacts and messages are read while it runs.";
 /** Why files are not deleted: no phone runs (`words::NO_PHONE`, ngfxe-app-model's src/files.rs). */
 const NO_PHONE_TO_CHANGE = "Start the phone first: its files are changed while it runs.";
+/** What is missing where the PC's module did not load. */
+const NO_FILES = "Files sent from the phone don't arrive here.";
+const NO_HEADSET = "There is no headset near the phone.";
 /** Why a file the phone sent is not given: it was let go, or its phone closed. */
 const NOT_HERE = "This file from the phone is no longer here";
 
@@ -151,10 +167,20 @@ export class Content {
   private broken: string | null = null;
   /** The reads of personal data as the page was last told them. */
   private rows: PersonalRow[] = [];
-  /** The phone that opened last sends files, and waits for the PC that is there for it: none, or being made. */
-  private awaited: "no" | "yes" | "made" = "no";
   /** A headset is near the phone: there with its PC from the moment that is made. */
   private near = false;
+  /** A headset came before the core had its phone in hand: its PC is made once it has. */
+  private nearWaits = false;
+  /** How the phone that opened last sends files; null where it does not. */
+  private sends: SendsFiles | null = null;
+  /** The phone (its number) that was told on which links the PC is there for it. */
+  private told: number | null = null;
+  /** The PC's module is being loaded for the phone. */
+  private coming = false;
+  /** Since when the phone waits for the PC, and whether it was let go on without one. */
+  private waits: { since: number; over: boolean } | null = null;
+  /** The PC's module did not load for the phone: not again before this. */
+  private again = 0;
   /** A delete was asked for, and its end not said yet. */
   private deletes = false;
   /** The page's requests, one after another (a drop reads its files before the next is queued). */
@@ -239,23 +265,76 @@ export class Content {
   fromCore(data: unknown): boolean {
     const e = (data as { event?: Event } | null)?.event;
     if (e?.type === "opened") {
-      this.awaited = e.face.sends === true ? "yes" : "no";
       this.near = false;
+      this.nearWaits = false;
+      this.sends = e.face.sends ?? null;
+      this.told = null;
     }
     // the core has its phone in hand some time after the phone says that it runs: each status asks again
     const runs = e?.type === "status" || (e?.type === "state" && e.state === "running");
-    if (runs && this.awaited === "yes") {
-      this.awaited = "made";
-      this.queue(() => this.beThere());
+    if (runs && this.sends !== null && this.told === null) {
+      this.queue(() => {
+        this.beThere();
+        return Promise.resolve();
+      });
+    }
+    if (runs && this.nearWaits) {
+      this.nearWaits = false;
+      this.queue(() => this.makePc(NO_HEADSET));
     }
     return false;
   }
 
-  /** The running phone's PC, there for the files its person sends. */
-  private async beThere(): Promise<void> {
+  /** The PC is there for the files the running phone's person sends: said to the page, and to the phone by the hook. */
+  private beThere(): void {
+    const id = this.core.pc_ident();
+    if (id === undefined || this.sends === null || this.told !== null) return;
+    this.told = id.phone;
+    // a PC made for the phone meanwhile says all of it itself
+    if (this.pc !== null && this.phone === id.phone) return;
+    this.pc?.free();
+    this.pc = null;
+    this.waits = null;
+    this.core.set_pc_hook(this.hook);
+    this.post({ type: "received", pc: this.sends.pc, files: [] });
+    this.core.pc_wake();
+  }
+
+  /** What the hook answers a phone that sends files while its PC is not made: that it is there on the phone's links. The
+   *  PC's module is loaded once the phone opens one of them (`opens`), and what the phone says on it waits for the PC. */
+  private beforePc(said: Uint8Array[], opens: boolean): unknown {
+    const by = this.sends?.by ?? [];
+    const on = LINKS.map((via) => by.includes(via));
+    const there = { ...IDLE, want: on.reduce((bits, is, k) => bits | (is ? 1 << (k + LINKS.length) : 0), 0) };
+    const speaks = on.some((is, k) => is && (said[k]?.length ?? 0) > 0);
+    const now = performance.now();
+    if (!this.coming && now >= this.again && (opens || speaks)) {
+      this.coming = true;
+      this.queue(() => this.makePc(NO_FILES));
+    }
+    if (!this.coming || !speaks) return there;
+    this.waits ??= { since: now, over: false };
+    if (now - this.waits.since < WAIT_MS) return { ...IDLE, late: true };
+    if (!this.waits.over) {
+      this.waits.over = true;
+      this.say("The virtual PC is still loading. If the phone finds no computer, send the file again.", false);
+    }
+    return there;
+  }
+
+  /** The running phone's PC, made as the phone opened a link it sends files by, or for the headset near it. `without`:
+   *  what is missing where it can't be. */
+  private async makePc(without: string): Promise<void> {
     const pc = await this.virtualPc((why, noPhone) => {
-      if (noPhone === true) this.awaited = "yes";
-      else this.say(`${why}. Files sent from the phone don't arrive here.`, true);
+      if (noPhone === true) {
+        this.nearWaits = this.near;
+        return;
+      }
+      this.again = performance.now() + AGAIN_MS;
+      this.say(`${why}. ${without}`, true);
+    }).finally(() => {
+      this.coming = false;
+      this.waits = null;
     });
     if (!pc) return;
     this.flush();
@@ -267,8 +346,8 @@ export class Content {
   private async headset(cmd: HeadsetCmd): Promise<void> {
     if (this.pc === null && !this.near) return;
     const pc = await this.virtualPc((why, noPhone) => {
-      if (noPhone !== true) this.say(`${why}. There is no headset near the phone.`, true);
-      else if (this.near) this.awaited = "yes";
+      if (noPhone !== true) this.say(`${why}. ${NO_HEADSET}`, true);
+      else this.nearWaits = this.near;
     });
     if (!pc) return;
     pc.headset(JSON.stringify(cmd));
@@ -502,9 +581,15 @@ export class Content {
 
   /** The core's hook (module head): one slice's exchange with the PC, then its queue to the page. */
   private readonly hook = (...args: never[]): unknown => {
-    const pc = this.pc;
-    if (pc === null || this.broken !== null) {
+    if (this.broken !== null) {
       return IDLE;
+    }
+    const pc = this.pc;
+    if (pc === null) {
+      // the guest time and step, the links held; the phone's bytes on each; the notes on each, what a restore
+      // re-plugged and the SIM card; whether a link opens
+      const [, , , fbus, ir, bt, , , , , , opens] = args as unknown[];
+      return this.beforePc([fbus, ir, bt] as Uint8Array[], opens === true);
     }
     try {
       const answer = pc.exchange(...args);

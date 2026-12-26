@@ -500,6 +500,11 @@ until then it doesn't shorten the machine's slices. From that byte on they are s
 the link once the phone has switched its infrared or Bluetooth on (`Session::link_live`), so until then the phone's run
 and its recording are those of a phone with nobody near.
 
+In the browser the PC's module is loaded at that moment, not before. A phone looks for a computer for a few seconds and
+then says that it couldn't send, so what it sends before the module is there waits, and the phone with it
+(`PcOut::late`): no time passes for it, and it hears the PC's answer when a PC that was there would have given it. After
+five seconds it goes on without the PC, and the page says that the file has to be sent again.
+
 A Symbian app's installation file (`.sis`) is a kind of its own. It is called by the name the file gives, and nothing
 else of it is read: the phone's own installer says whether the file is for it, and asks before it installs. A phone that
 takes no such file says so before anything is sent.

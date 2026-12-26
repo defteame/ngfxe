@@ -35,7 +35,7 @@ use ngfxe_emu_proto::common::{KeyId, PlugAt};
 use ngfxe_emu_proto::smart::Smart;
 use serde::{Deserialize, Serialize};
 
-use ngfxe_app_model::content::SendWay;
+use ngfxe_app_model::content::{SendWay, SendsFiles};
 use ngfxe_app_model::input::KeyKind;
 
 pub use crate::glass::{FaceGlass, GlassDetail};
@@ -267,10 +267,10 @@ pub struct Face {
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<SendWay>>", optional))]
     pub send_ways: Vec<SendWay>,
     /// Its person sends files from it to a computer that is there for it (its build's content caps): this app's is, from
-    /// the phone's start, and lists them (`received`).
-    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
-    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
-    pub sends: bool,
+    /// the phone's start, and lists them (`received`). Omitted where none was seen to arrive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub sends: Option<SendsFiles>,
     /// What it takes from a computer (its build's content caps), as the app says it before anything is chosen (`Java apps,
     /// ringtones, pictures and business cards`). Omitted where the build's are not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]

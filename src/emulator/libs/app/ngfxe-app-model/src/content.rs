@@ -169,6 +169,17 @@ pub struct SendWay {
     pub before: Vec<String>,
 }
 
+/// How the phone sends files to a computer that is there for it, as its face says it: this app's is, on these links,
+/// from the phone's start.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SendsFiles {
+    /// What a phone that shows a computer's name calls this one ([`received::PC_NAME`]).
+    pub pc: String,
+    /// The links it sends by.
+    pub by: Vec<Via>,
+}
+
 /// A file the person handed over: its name (the last component is used) and its bytes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContentFile {

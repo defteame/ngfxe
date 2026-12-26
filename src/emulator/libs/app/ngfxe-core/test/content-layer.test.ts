@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The content layer in the core's worker, against a fake core (its handle: the running phone, the hook, the wake) and a
-// fake PC module (a queue that answers exchanges): the PC's module loaded once, when a page first installs something;
+// fake PC module (a queue that answers exchanges): the PC's module loaded once, when a page first installs something or
+// a phone that sends files opens its link, which waits for the PC then, but not for long;
 // its virtual PC made for the running phone and made again for a new one; the files' bytes handed over; the queue
 // posted as `content`; personal data asked for, posted as it comes, stopped, and refused where nothing can read it; a
 // module that never comes said so, and what waits for it stopped; the
@@ -18,6 +19,7 @@ import type {
   PersonalList,
   PersonalRow,
   ReceivedView,
+  SendsFiles,
 } from "../src/generated/protocol.ts";
 import { PROTOCOL } from "../src/generated/protocol.ts";
 import {
@@ -27,6 +29,8 @@ import {
   type PhoneSent,
   type PhoneSentDownload,
   type VirtualPc,
+  AGAIN_MS,
+  WAIT_MS,
   withContent,
 } from "../src/content/layer.ts";
 
@@ -311,52 +315,139 @@ describe("the content layer", () => {
     expect(state.got).toEqual([]);
   });
 
-  it("makes the PC as a phone that sends files starts, and for no other", async () => {
+  /** A phone opens and runs. */
+  const runs = async (event: (e: object) => void, sends?: SendsFiles) => {
+    event({ type: "opened", face: sends === undefined ? {} : { sends }, folder: "" });
+    event({ type: "state", state: "running" });
+    await settle();
+  };
+  const INFRARED: SendsFiles = { pc: "a PC", by: ["infrared"] };
+  /** A slice's exchange: whether the phone opens its infrared, and what it said on it. */
+  const slice = (state: { hook: ((...args: never[]) => unknown) | null }, opens: boolean, ir: number[] = []) =>
+    had(state.hook, "hook")(...([1n, 2n, 0, NONE, new Uint8Array(ir), NONE, [], [], [], 0, true, opens] as never[]));
+  /** The hook's answer that the PC is there on the infrared link, with nothing to do. */
+  const THERE = { want: 16, busy: false, lines: [] };
+
+  it("is there for a phone that sends files, and loads the PC's module once the phone opens the link", async () => {
     FakePc.made = [];
     const { load, loads } = loader();
     const { state, seen, event } = started(load);
-    const opened = (face: object) => {
-      event({ type: "opened", face, folder: "" });
-      event({ type: "state", state: "running" });
-    };
-    opened({});
-    await settle();
-    await settle();
-    expect([loads(), state.hook]).toEqual([0, null]);
+    await runs(event);
+    expect([loads(), state.hook, state.wakes]).toEqual([0, null, 0]);
     // the phone says that it runs before the core has it
     state.phone = null;
-    opened({ sends: true });
-    await settle();
-    await settle();
-    expect(loads()).toBe(0);
+    await runs(event, INFRARED);
+    expect(state.hook).toBeNull();
     state.phone = 2;
     event({ type: "status" });
+    event({ type: "status" });
     // the core is in hand until its message is out
+    expect(state.hook).toBeNull();
+    await settle();
+    expect([loads(), state.wakes]).toEqual([0, 1]);
+    expect(seen.at(-1)).toEqual({ type: "received", pc: "a PC", files: [] });
+    // its infrared is off: nothing is loaded
+    expect(slice(state, false)).toMatchObject(THERE);
+    await settle();
     expect(loads()).toBe(0);
+    // it opens its infrared, and looks for a computer before the PC is made: it waits, and the PC hears it
+    expect(slice(state, true)).toMatchObject(THERE);
+    expect(slice(state, false, [7])).toMatchObject({ late: true });
     await settle();
     await settle();
-    expect([loads(), FakePc.made.length, state.wakes]).toEqual([1, 1, 1]);
-    expect(state.hook).not.toBeNull();
+    expect([loads(), FakePc.made.length, state.wakes]).toEqual([1, 1, 2]);
+    expect(slice(state, false, [7])).toMatchObject({ busy: true });
+    expect(had(FakePc.made[0], "PC module").exchanges.map((x) => x[4])).toEqual([new Uint8Array([7])]);
     // it runs on after a pause: the same PC
     event({ type: "state", state: "running" });
     await settle();
-    expect([FakePc.made.length, state.wakes]).toEqual([1, 1]);
-    // the page had every event
-    const all = ["opened", "state", "opened", "state", "status", "state"];
-    expect(seen.map((e) => e.type)).toEqual(all);
+    expect([FakePc.made.length, state.wakes]).toEqual([1, 2]);
   });
 
-  it("says that files from the phone don't arrive where the PC's module does not load", async () => {
-    const { seen, event } = started(() => Promise.reject(new Error("offline")));
-    event({ type: "opened", face: { sends: true }, folder: "" });
+  it("is there for the next phone without the PC of the one before", async () => {
+    FakePc.made = [];
+    const { load } = loader();
+    const { state, event } = started(load);
+    await runs(event, INFRARED);
+    slice(state, true);
+    await settle();
+    await settle();
+    state.phone = 2;
+    await runs(event, INFRARED);
+    expect(had(FakePc.made[0], "PC module").freed).toBe(true);
+    expect(slice(state, false)).toMatchObject(THERE);
+    slice(state, true);
+    await settle();
+    await settle();
+    expect(FakePc.made.length).toBe(2);
+  });
+
+  it("keeps the PC an install made for a phone that sends files", async () => {
+    FakePc.made = [];
+    const { load } = loader();
+    const { seen, say, event } = started(load);
+    event({ type: "opened", face: { sends: INFRARED }, folder: "" });
+    say({ type: "install", names: ["a.gif"] }, [new Uint8Array([9])]);
+    await settle();
     event({ type: "state", state: "running" });
     await settle();
-    await settle();
-    expect(seen.at(-1)).toEqual({
-      type: "notice",
-      text: "The virtual PC did not load: offline. Files sent from the phone don't arrive here.",
-      error: true,
-    });
+    expect([FakePc.made.length, had(FakePc.made[0], "PC module").freed]).toEqual([1, false]);
+    expect(seen.filter((e) => e.type === "received")).toEqual([]);
+  });
+
+  it("lets the phone go on when the PC's module takes long", async () => {
+    const clock = vi.spyOn(performance, "now");
+    try {
+      clock.mockReturnValue(1_000);
+      const { state, seen, event } = started(() => new Promise(() => undefined));
+      await runs(event, INFRARED);
+      expect(slice(state, false, [7])).toMatchObject({ late: true });
+      clock.mockReturnValue(1_000 + WAIT_MS - 1);
+      expect(slice(state, false, [7])).toMatchObject({ late: true });
+      clock.mockReturnValue(1_000 + WAIT_MS);
+      expect(slice(state, false, [7])).toMatchObject(THERE);
+      expect(slice(state, false, [7])).toMatchObject(THERE);
+      expect(seen.filter((e) => e.type === "notice")).toEqual([
+        {
+          type: "notice",
+          text: "The virtual PC is still loading. If the phone finds no computer, send the file again.",
+          error: false,
+        },
+      ]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("says that files from the phone don't arrive where the PC's module does not load, and tries again later", async () => {
+    const clock = vi.spyOn(performance, "now");
+    try {
+      clock.mockReturnValue(1_000);
+      let n = 0;
+      const { state, seen, event } = started(() => {
+        n++;
+        return Promise.reject(new Error("offline"));
+      });
+      await runs(event, INFRARED);
+      expect(slice(state, false, [7])).toMatchObject({ late: true });
+      await settle();
+      await settle();
+      expect(seen.at(-1)).toEqual({
+        type: "notice",
+        text: "The virtual PC did not load: offline. Files sent from the phone don't arrive here.",
+        error: true,
+      });
+      // the phone isn't held up, and the line isn't asked at each slice
+      expect(slice(state, false, [7])).toMatchObject(THERE);
+      await settle();
+      expect(n).toBe(1);
+      clock.mockReturnValue(1_000 + AGAIN_MS);
+      expect(slice(state, false, [7])).toMatchObject({ late: true });
+      await settle();
+      expect(n).toBe(2);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("exchanges within the slice through the hook, and says the queue after", async () => {

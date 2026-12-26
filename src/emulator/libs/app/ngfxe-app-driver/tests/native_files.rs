@@ -861,7 +861,7 @@ fn a_picture_sent_from_the_phone_comes_to_the_page_and_is_saved() {
     let (phone, options) = app.made(&die.display().to_string(), "Sends", "lle");
     app.send(json!({ "type": "open", "key": phone, "options": options, "from": "kept", "dsp": "lle" }));
     let face = app.next("opened", |e| e["type"] == "opened").0["face"].clone();
-    assert_eq!(face["sends"], true);
+    assert_eq!(face["sends"]["by"], serde_json::json!(["infrared", "bluetooth"]));
     let (none, _) = app.next("the PC is there", |e| e["type"] == "received");
     assert_eq!((&none["pc"], &none["files"]), (&json!("ngfxe PC"), &json!([])));
     app.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));

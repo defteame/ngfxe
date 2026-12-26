@@ -150,7 +150,12 @@ impl<E: Opens> Phone<E> {
 
     /// What the phone does instead of its next slice while a PC tool's acknowledgement is late: the links are polled, and
     /// the host's loop gets its turn, which in a browser is how the tool's bytes come. Never while a key is down.
+    ///
+    /// The same while the PC is still being made ([`Phone::pc_awaited`]).
     pub(super) fn held<H: Host>(&mut self, h: &mut H) -> Option<Next> {
+        if let Some(next) = self.pc_awaited(h) {
+            return Some(next);
+        }
         if !self.links.pacing() {
             return None;
         }

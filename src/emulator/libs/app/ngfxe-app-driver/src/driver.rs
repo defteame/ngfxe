@@ -302,6 +302,9 @@ pub struct Phone<E: Opens> {
     pc_there: [bool; ngfxe_app_model::content::cable::LINKS],
     /// At how many slices' ends in a row the phone could be met on each.
     pc_live: [u8; ngfxe_app_model::content::cable::LINKS],
+    /// What the PC could not take yet, because it is still being made ([`PcOut::late`]): the phone stands still, and it
+    /// is given the same again.
+    pc_late: Option<Box<PcIn>>,
     fast: bool,
     paused: bool,
     /// Guest time stops when it reaches this, µs (`PhoneCmd::RunFor`: a test driver's key held for the machine's time).
@@ -499,6 +502,7 @@ impl<E: Opens> Phone<E> {
             pc_awake: false,
             pc_there: Default::default(),
             pc_live: Default::default(),
+            pc_late: None,
             fast: false,
             paused: false,
             pause_at: None,

@@ -18,7 +18,7 @@ use ngfxe_fw_facade::wd2::{drive, identity, is_dump, rom_layout};
 use ngfxe_fw_mcu::entry::decode_branch;
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 
-use super::{ImageMachine, ResolveError, send_ways, special_texts, takes};
+use super::{ImageMachine, ResolveError, send_ways, sends_files, special_texts, takes};
 
 /// Where WD2's cores are linked: flash address 0, the start of the first NOR die.
 const LINK_BASE: u32 = 0;
@@ -187,7 +187,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
             .collect(),
         browser_home: content.and_then(|c| c.browser_home.value()),
         send_ways: content.map(send_ways).unwrap_or_default(),
-        sends: content.is_some_and(|c| !c.sends.is_empty()),
+        sends: content.and_then(sends_files),
         takes: content.and_then(takes),
         // the drive in its flash and its memory card, whatever a build's links take
         files: true,

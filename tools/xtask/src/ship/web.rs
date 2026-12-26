@@ -16,7 +16,7 @@
 //!   mode's parts in the models). The worker loads it instead of the machine module when the launcher's *DSP* picks
 //!   the phone's own code; it is 26 % larger \[C:run\], so only those visitors download it.
 //! - **The PC module** (`ngfxe-web-pc`): the install flow and the PC's engines, loaded the first time a page installs
-//!   content.
+//!   content, or a phone that sends files opens its infrared or Bluetooth.
 //! - **The factory module** (`ngfxe-web-factory`): the factory that builds a die from a person's firmware package, run
 //!   in its own worker the first time a page builds; no LLE mode. **The factory's LLE module**
 //!   (`ngfxe_web_factory_lle`) adds `dsp-lle` for a build whose factory boots the DSP's own code (the 7250i's), the

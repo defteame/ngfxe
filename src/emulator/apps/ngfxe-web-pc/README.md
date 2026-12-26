@@ -17,7 +17,7 @@ saw and takes back what the PC writes, on the machine's guest time.
   headset beside a phone with Bluetooth comes, goes, or has its button pressed) and `headset_view` (how it stands).
 
 `@ngfxe/core`'s content layer (`src/content/`) loads the module the first time a page installs something or reads
-personal data, and at the start of a phone that sends files to a PC; any other page never downloads it. Its graph holds
-no session and no machine; `cargo xtask web` builds it against its own budget.
+personal data, or a phone that sends files to a PC opens its infrared or Bluetooth; any other page never downloads it.
+Its graph holds no session and no machine; `cargo xtask web` builds it against its own budget.
 
 Design: [content install](../../../../docs/architecture/apps.md#content-install).

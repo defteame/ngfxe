@@ -2354,9 +2354,9 @@ browser_home?: string,
 send_ways?: Array<SendWay>,
 /**
  * Its person sends files from it to a computer that is there for it (its build's content caps): this app's is, from
- * the phone's start, and lists them (`received`).
+ * the phone's start, and lists them (`received`). Omitted where none was seen to arrive.
  */
-sends?: boolean,
+sends?: SendsFiles,
 /**
  * What it takes from a computer (its build's content caps), as the app says it before anything is chosen (`Java apps,
  * ringtones, pictures and business cards`). Omitted where the build's are not known.
@@ -6047,6 +6047,20 @@ via: Via,
  * What the person does on the phone first, in its build's words.
  */
 before: Array<string>, };
+
+/**
+ * How the phone sends files to a computer that is there for it, as its face says it: this app's is, on these links,
+ * from the phone's start.
+ */
+export type SendsFiles = {
+/**
+ * What a phone that shows a computer's name calls this one ([`received::PC_NAME`]).
+ */
+pc: string,
+/**
+ * The links it sends by.
+ */
+by: Array<Via>, };
 
 /**
  * Which of the operator's settings the command asks for.
