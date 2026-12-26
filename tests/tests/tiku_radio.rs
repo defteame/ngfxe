@@ -110,9 +110,10 @@ const TONE_LEVEL: f64 = 12_000.0;
 /// From the far end's answer to the echo: its cue (1 s) and a little more.
 const ECHO_AFTER: u64 = 3 * SECOND / 2;
 /// The tone's strength in a 10 ms block of the earpiece (a Goertzel amplitude, full scale 32767) above which the block
-/// carries the echo \[S\]: the phone's own sidetone of the tone alone measures about 300, the echo with it 800 to 1,300
-/// \[C:run: 05.50\].
-const ECHO_LEVEL: f64 = 600.0;
+/// carries the echo \[S\]: the phone's own sidetone of the tone alone measures 149, the echo with it mostly 300 to 520,
+/// at its loudest 767 \[C:run: 05.50\]. All of that is 6 dB down, as the board's earpiece is (`earpiece_below_db`): as
+/// loud as the other outputs it is twice as much (297, mostly 600 to 1,040, 1,531), and the level between them 600.
+const ECHO_LEVEL: f64 = 300.0;
 /// Blocks of 10 ms with the echo in [`TALK`] for the echo to count as heard: the tone is on 0.4 s of each second, so
 /// about 25 a second come back above [`ECHO_LEVEL`] \[C:run\].
 const ECHO_BLOCKS: usize = 40;
