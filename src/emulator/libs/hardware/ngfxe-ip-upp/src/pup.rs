@@ -20,7 +20,7 @@
 //! `PUPGENIOESR`. Line *n* is the CTSI's source `0x418` − *n*, group 3's bit *n* \[D\]. A line's mode sits at bits
 //! 2(*n* − 2) for lines 2–7 \[C:fw: the routine that sets a source's mode to 2, the 6020's 05.22 `0x0117B0AA`\],
 //! and the 2300's 8.11 writes bits 0–11 in one go, mode 1 for each of its six key lines \[C:fw\]. Lines 0 and 1's
-//! are \[U\]. A pin whose level the board changes ([`Pup::drive`]) raises each line routed to it, in [`MODE_EDGES`]
+//! are \[U\] ([`Pup::wire_low_edges`]). A pin whose level the board changes ([`Pup::drive`]) raises each line routed to it, in [`MODE_EDGES`]
 //! on either edge, in [`MODE_FALL`] when it falls and, where the node says so ([`Pup::wire_rise`]), in [`MODE_RISE`]
 //! when it rises. The seven verified builds write none of the three registers in a 400 M-step boot \[C:run\]; TIKU's
 //! 05.50 routes two lines at its Bluetooth port's start.
@@ -274,6 +274,10 @@ pub struct Pup {
     /// [`MODE_RISE`] raises (the node's wiring); otherwise a line in it raises nothing.
     #[skip(wiring)]
     rise: bool,
+    /// Lines 0 and 1, whose mode field is unknown, raise on either edge (the node's wiring); otherwise they raise
+    /// nothing.
+    #[skip(wiring)]
+    low_edges: bool,
     /// The MBUS USART's interrupt lines' nets (the node's wiring); `None`: not wired, neither line raises.
     #[skip(wiring)]
     mbus: Option<MbusNets>,
@@ -301,6 +305,7 @@ impl Pup {
             owed: Owed::Nothing,
             lines: None,
             rise: false,
+            low_edges: false,
             mbus: None,
         }
     }
@@ -313,6 +318,13 @@ impl Pup {
     /// Has a line in [`MODE_RISE`] raise on its pin's rise.
     pub const fn wire_rise(&mut self) {
         self.rise = true;
+    }
+
+    /// Has lines 0 and 1 raise on either edge of their pins \[D: the 7610's Bluetooth driver takes its chip's CTS on
+    /// line 1, writes no mode for it (`BC02_UART1.pdd`, `0x503EC4E4`), and its handler acts on the pin's level, high or
+    /// low\].
+    pub const fn wire_low_edges(&mut self) {
+        self.low_edges = true;
     }
 
     /// Wires the MBUS USART's two interrupt lines, which a register write raises and lowers as they change and
@@ -407,6 +419,7 @@ impl Pup {
                 Some(MODE_EDGES) => true,
                 Some(MODE_FALL) => !level,
                 Some(MODE_RISE) => level && self.rise,
+                None => self.low_edges,
                 _ => false,
             };
             if takes && self.line_pin(line) == Some(pin) {

@@ -246,6 +246,26 @@ fn what_was_not_read_raises_nothing() {
     );
 }
 
+/// Lines 0 and 1, whose mode is unknown, raise on either edge on a node that says so: the 7610's Bluetooth driver routes
+/// line 1 to GenIO 10 (selector 6) and writes no mode for it.
+#[test]
+fn the_low_lines_raise_on_either_edge_where_the_node_says_so() {
+    for told in [false, true] {
+        let mut f = bench("genio-low-lines");
+        let mut p = Pup::new();
+        p.wire_lines(fixture::wiring::GENIO_LINES);
+        if told {
+            p.wire_low_edges();
+        }
+        pup_wr(&mut f, &mut p, pup::PISR1, 0x0060);
+        assert_eq!((p.line_pin(1), p.line_mode(1)), (Some(10), None));
+        for (level, raises) in [(true, 1), (true, 1), (false, 2), (true, 3)] {
+            drive(&mut f, &mut p, 10, level);
+            assert_eq!(f.fab.raises(0x417), if told { raises } else { 0 });
+        }
+    }
+}
+
 struct T {
     f: Bench,
     uif: Uif,
