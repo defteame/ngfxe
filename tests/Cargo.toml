@@ -417,6 +417,11 @@ name = "tiku_content"        # the 6230's music and clips over the cable and on 
 required-features = ["tiku"]
 
 [[test]]
+name = "tiku_usb"            # the 6230 on a USB cable: files both ways, a file and an app by Nokia's own function
+harness = false
+required-features = ["tiku"]
+
+[[test]]
 name = "tiku_media"          # a machine with a NOR and a NAND saves, loads and replays exactly; no firmware
 required-features = ["tiku"]
 

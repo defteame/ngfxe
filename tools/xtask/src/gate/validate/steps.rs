@@ -2316,6 +2316,31 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("tiku"),
+    // the 6230's USB cable with ngfxe's own PC at its other end: the Gallery's files both ways, a music file and a Java app
+    // by Nokia's own function, the cable pulled out in the middle, the session's log replayed (needs NGFXE_FIRMWARES)
+    Row::new(
+        "features-tiku-usb",
+        "a TIKU phone on a USB cable gives and takes files and does the FBUS cable's work there (tiku_usb)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_usb",
+                "--locked",
+            ],
+            "a TIKU phone no longer serves a PC on its USB cable: a file not written, read back other than it was, a \
+             music file or an application not taken, no service after the cable was out, or the session's log does \
+             not replay to its end",
+        ),
+    )
+    .of("tiku"),
     // the speed bench's TIKU machine is the one `ngfxe run` runs: the 6230's idle, call and recorder states made by both
     // from power-on with the same presses, and a stretch of each class from them, byte for byte (`ngfxe-bench same`;
     // ngfxe built with tiku first; the 6230's die from ngfxe factory's cache, without which the trial fails)

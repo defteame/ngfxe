@@ -1354,6 +1354,7 @@ features-tiku-panel long tiku
 features-tiku-selftest-parts long tiku
 features-tiku-music-clips long tiku
 features-tiku-clock long tiku
+features-tiku-usb long tiku
 bench-same long tiku
 scenarios-long long upp
 scenarios-tiku-long long tiku
@@ -1753,6 +1754,7 @@ parity-tier-ab parity
             "wd2_headset",
             "wd2_mrouter",
             "wd2_usb",
+            "tiku_usb",
         ] {
             assert!(
                 !covers("ngfxe-tests", t, None),
