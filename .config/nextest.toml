@@ -73,6 +73,11 @@ slow-timeout = { period = "60s", terminate-after = 7 }
 filter = "package(ngfxe-tests) & binary(desktop_core) & test(=a_first_sessions_snapshot_outlives_its_flash_image)"
 slow-timeout = { period = "60s", terminate-after = 15 }
 
+# two phones that fail in three sessions each, and the captures they keep: up to 129 s loaded, cut at 120 s
+[[profile.default.overrides]]
+filter = "package(ngfxe-tests) & binary(desktop_core) & test(=a_phone_that_fails_again_keeps_its_newest_two_captures)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
 # the section shapes against the recorded ones: cut at 121 s loaded
 [[profile.default.overrides]]
 filter = "package(ngfxe-tests) & binary(section_shapes) & test(=the_section_shapes_are_the_recorded_ones)"
