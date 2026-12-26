@@ -442,13 +442,14 @@ fn same(c: &mut Checks, what: &str, got: &[u8], want: &[u8]) -> Result<(), Faile
 fn states(c: &mut Checks, build: &'static str, fall: &Fall) -> Result<(), Failed> {
     let (die, idle, _) = idle(build)?;
     let what = format!("wd2_restart {build}: {}, its states", fall.name);
-    let open = |saved: &Vec<u8>, plain| from(&what, die.clone(), saved.clone(), plain);
     let falls = |p: &Phone| {
         let st = p.f.s.assembled().machine.stats();
         (st.power_offs, st.resets)
     };
-    let mut p = open(&idle, false)?;
+    let mut p = from(&what, die.clone(), idle.clone(), false)?;
     let t0 = p.at();
+    // a phone of its own from `saved`, to the last mark
+    let alone = |saved: &Vec<u8>, plain| fall.of(&mut from(&what, die.clone(), saved.clone(), plain)?, t0, 3);
     let before = fall.of(&mut p, t0, 0)?;
     c.eq("no fall before the first mark", falls(&p), (0, 0))?;
     let mut saves = before;
@@ -472,7 +473,7 @@ fn states(c: &mut Checks, build: &'static str, fall: &Fall) -> Result<(), Failed
     }
     drop(p);
     for (i, save) in saves[..3].iter().enumerate() {
-        let got = fall.of(&mut open(save, false)?, t0, 3)?;
+        let got = alone(save, false)?;
         same(
             c,
             &format!("a session of its own from mark {i}"),
@@ -481,7 +482,7 @@ fn states(c: &mut Checks, build: &'static str, fall: &Fall) -> Result<(), Failed
         )?;
     }
     let t = std::time::Instant::now();
-    let plain = fall.of(&mut open(&idle, true)?, t0, 3)?;
+    let plain = alone(&idle, true)?;
     say(&format!(
         "{what}: {} with every speed switch off in {:.0} s of host time",
         secs(fall.marks[3]),

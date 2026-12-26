@@ -74,6 +74,9 @@ ngfxe-emu-script.workspace = true
 ngfxe-emu-session.workspace = true
 # the protocol values the support exchanges with the session, the replay log, the trials' payloads
 ngfxe-emu-proto.workspace = true
+# the packets of a PC that dials up through a phone, and the app model's bounds on over-the-air suites and message
+# pictures, checked against the emulated operator's (the app libraries' layer does not reach the network)
+ngfxe-ipnet.workspace = true
 # the tools crates the chain and factory trials drive, and the facade's sources and context for packages laid loose; with
 # the studio's readers, which the build of the whole workspace has anyway, so a walk's golden holds however it is built
 ngfxe-fw-facade = { workspace = true, features = ["studio"] }
@@ -210,9 +213,6 @@ regex.workspace = true
 ngfxe-app-shell = { workspace = true, features = ["native"] }
 # a phone's files as the apps read them from its flash
 ngfxe-app-files.workspace = true
-# the app model's bounds on over-the-air suites and message pictures, checked against the emulated operator's (the app
-# libraries' layer does not reach the network)
-ngfxe-ipnet.workspace = true
 # the IP blocks wired from the TIKU sketch's die
 ngfxe-parts = { workspace = true, features = ["sketches"] }
 miniz_oxide.workspace = true
@@ -372,6 +372,11 @@ harness = false             # a computer changes the 6600's files, contacts and 
 required-features = ["wd2"]
 
 [[test]]
+name = "wd2_modem"
+harness = false             # a PC dials up through the 6600's infrared
+required-features = ["wd2"]
+
+[[test]]
 name = "wd2_battery"
 harness = false             # the WD2 phones' battery with a chosen charge: its bars, low, empty, and charged full
 required-features = ["wd2"]
@@ -398,6 +403,11 @@ required-features = ["tiku"]
 [[test]]
 name = "tiku_devices"
 harness = false              # the 6230's plugs, its battery, its FM radio and its camera
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_infrared"
+harness = false              # a PC dials up through the 6230's infrared, --ignored (the long tier)
 required-features = ["tiku"]
 
 [[test]]
@@ -656,6 +666,10 @@ harness = false  # the DSP's AMR codec in the kernel harness against 3GPP TS 26.
 [[test]]
 name = "session_links"
 harness = false        # the link pumps under the audit, and a client of ngfxe run: --ignored
+
+[[test]]
+name = "upp_modem"
+harness = false    # a PC dials up through each upp phone, by infrared and over the cable, --ignored
 
 [[test]]
 name = "cable_serial"

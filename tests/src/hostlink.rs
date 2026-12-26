@@ -29,6 +29,14 @@ use phone_time::PhoneTime;
 
 /// The file a run's stdout and stderr go to, in its work directory.
 pub const LOG: &str = "ngfxe.txt";
+/// The builds whose phone has no serial port on its cable: the 8310, which speaks FBUS alone there and leaves the
+/// request for one without even an acknowledgement \[C:run\].
+pub const FBUS_ALONE: &[&str] = &["nhm7-v0620"];
+/// The builds whose router acknowledges the request for a serial port that nothing serves, so their cable stays FBUS:
+/// the 2300 08.11, the 1600 07.02 and the 1100 08.11. Their images hold no modem command (none of `CGMM`, `+CSQ` or
+/// `NOKIAFBUS` among their strings), and after the acknowledgement they never route the ring buffer to the cable, where
+/// the 6610i does 0.1 s after its own; the 1600 answers FBUS again after it \[C:run\].
+pub const NO_SERIAL_PORT: &[&str] = &["rm4-v0811", "rh64-v0702", "rh18-v0811"];
 
 /// A target build as the trials need it.
 #[derive(Clone, Debug)]

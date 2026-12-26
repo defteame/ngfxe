@@ -1352,6 +1352,7 @@ web-live default upp
 metrics default
 audit-sampled default upp
 features-tiku-radio-long long tiku
+features-tiku-infrared-long long tiku
 features-tiku-devices-long long tiku
 features-tiku-dsps long tiku
 features-tiku-idle long tiku
@@ -1374,6 +1375,7 @@ factory-build long upp
 desktop-core-factory long upp
 web-app-unlisted long upp
 hostlink-irda long upp
+upp-modem long upp
 phonetools long upp
 singlestep-all long
 audit-full long upp
@@ -1407,6 +1409,7 @@ features-wd2-headset long wd2
 features-wd2-usb long wd2
 features-wd2-app-card long wd2
 features-wd2-mrouter long wd2
+features-wd2-modem long wd2
 features-wd2-battery long wd2
 features-wd2-restart long wd2
 features-wd2-sim long wd2
@@ -1762,6 +1765,7 @@ parity-tier-ab parity
             "wd2_mrouter",
             "wd2_usb",
             "tiku_usb",
+            "wd2_modem",
         ] {
             assert!(
                 !covers("ngfxe-tests", t, None),

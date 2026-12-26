@@ -8,7 +8,12 @@
 //! No clock and no port of its own: the bytes heard go in with [`Dialup::hear`], those to send come out of
 //! [`Dialup::say`], and [`Dialup::again`] repeats an unanswered request.
 
+pub mod call;
+pub mod page;
+pub mod way;
+
 use ngfxe_gsm::sm::ppp;
+use ngfxe_testkit::scratch::TempDir;
 
 /// LCP's protocol number (RFC 1661).
 const LCP: u16 = 0xC021;
@@ -171,8 +176,7 @@ impl Dialup {
         std::mem::take(&mut self.out)
     }
 
-    /// Repeats the request nothing answered: the modem's command, or the configuration. A modem that dials takes any byte
-    /// for the end of the call (V.250 §5.6.1), so the dial command gets its time, some 30 s, before it is repeated.
+    /// Repeats the request nothing answered: the modem's command, or the configuration.
     pub fn again(&mut self) {
         match self.stage {
             Stage::Command(i) => {
@@ -224,6 +228,10 @@ impl Dialup {
             self.enter(Stage::Link);
         } else if line == "OK" && i + 1 < self.commands.len() {
             self.enter(Stage::Command(i + 1));
+        } else if line == "ERROR" && self.commands[i] == "ATZ" {
+            // a modem that has no profile to go back to: its factory's settings
+            self.commands[i] = String::from("AT&F");
+            self.enter(Stage::Command(i));
         } else if line == "OK" || line == "ERROR" || line.starts_with("NO CARRIER") || line.starts_with("+CME ERROR") {
             self.stage = Stage::Down(format!("{} answered {line}", self.commands[i]));
         }
@@ -352,6 +360,15 @@ impl Dialup {
     }
 }
 
+/// The folder of the call `what`'s files: `modem/<what>` in the one `NGFXE_LINK_KEEP` names, emptied and kept, else a
+/// temporary one removed on drop.
+///
+/// # Errors
+/// `NGFXE_LINK_KEEP` lies in a git tree, or the folder cannot be made.
+pub fn folder(what: &str) -> Result<TempDir, String> {
+    TempDir::in_or_fresh("NGFXE_LINK_KEEP", &format!("modem/{what}"), "modem")
+}
+
 /// A UDP packet from `src` to `dst`, its checksums filled in as a PC's are.
 #[must_use]
 pub fn udp(src: ([u8; 4], u16), dst: ([u8; 4], u16), data: &[u8]) -> Vec<u8> {
@@ -469,8 +486,11 @@ mod tests {
     #[test]
     fn a_refused_command_ends_the_call_with_its_words() {
         let mut d = Dialup::new("x");
+        // no profile to go back to: the factory's settings instead
         d.hear(b"\r\nERROR\r\n");
-        assert_eq!(d.stage, Stage::Down(String::from("ATZ answered ERROR")));
+        assert_eq!((d.stage.clone(), d.say()), (Stage::Command(0), b"ATZ\rAT&F\r".to_vec()));
+        d.hear(b"\r\nERROR\r\n");
+        assert_eq!(d.stage, Stage::Down(String::from("AT&F answered ERROR")));
     }
 
     #[test]

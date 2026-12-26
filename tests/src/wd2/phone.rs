@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A WD2 phone in a session, as an app holds it: the firmware trials' hand on its keys and eye on its screen
-//! (`wd2_battery`, `wd2_clock`, `wd2_infrared`, `wd2_bluetooth`, `wd2_headset`, `wd2_mrouter`, `wd2_restart`,
-//! `wd2_panel`), and what every trial that looks at the screen asks of the panel at its end ([`panel_took_all`]).
+//! (`wd2_battery`, `wd2_clock`, `wd2_infrared`, `wd2_bluetooth`, `wd2_headset`, `wd2_modem`, `wd2_mrouter`,
+//! `wd2_restart`, `wd2_panel`), and what every trial that looks at the screen asks of the panel at its end
+//! ([`panel_took_all`]).
 
 use std::ops::Range;
 
@@ -11,7 +12,7 @@ use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::procedure::dct4_wd2;
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{HostPath, LinkId, MediaSlot, RtcState};
-use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
+use ngfxe_emu_proto::options::{ImageSource, Internet, PdchCoding, SessionOptions};
 use ngfxe_emu_proto::payload::PowerKind;
 use ngfxe_emu_session::open::media::SIM;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
@@ -24,6 +25,7 @@ use ngfxe_testkit::trial::{Checks, Failed, say};
 
 use super::pc::Computer;
 use super::{ASKED_SHA256, PHONES, SCREEN, SCREEN_BUFFERS};
+use crate::dialup::way::Caller;
 use crate::fail;
 use crate::session::Frontend;
 use crate::soak::{SECOND, secs};
@@ -47,6 +49,8 @@ const OFF_BY: u64 = 6 * SECOND;
 /// out at the kernel's next tick keeps the processor awake, and the chip's ready message can then meet the known fault.
 /// The memory card driver's comes every 65 ticks from the trial's first key on; this is the middle of its third turn.
 const READ: u64 = 5 * SECOND / 2;
+/// The seed of a caller's infrared addresses.
+const CALLER: u64 = 1856;
 /// The soft keys' rows of the display.
 pub const SOFT_KEYS: Range<usize> = 190..208;
 /// The kernel's time at its virtual addresses, the same in both phones' kernels \[C:fw\]: its base in microseconds since
@@ -119,6 +123,9 @@ pub struct Start {
     pub heard: bool,
     /// With `heard`, the microphone hears its own phrase too.
     pub speaks: bool,
+    /// The operator's GPRS with its own internet, in the coding scheme the apps give the phone, without the message that
+    /// brings the operator's settings: its note would stand over the idle screen.
+    pub packet_data: bool,
 }
 
 /// A line the trials follow.
@@ -140,6 +147,8 @@ pub struct Phone {
     pub said: Vec<(u64, Said)>,
     /// The computer beside it ([`Phone::meets`]).
     pub pc: Option<Box<Computer>>,
+    /// The PC that dials up through its modem, in the computer's place ([`Phone::is_dialled`]).
+    pub caller: Option<Box<Caller>>,
     /// What it sent the computer since the last slice.
     air: Vec<u8>,
     /// The far end's sounds.
@@ -234,6 +243,12 @@ fn session(what: &str, die: Vec<u8>, start: Start) -> Result<Session, Failed> {
     o.snapshots.restore = start.snapshot.is_some().then(|| HostPath(String::from("idle.snap")));
     o.battery.cell = start.battery.map(String::from);
     o.rtc.file = start.clock.is_some().then(|| HostPath(String::from("rtc.txt")));
+    if start.packet_data {
+        o.net.cell.gprs = true;
+        o.net.cell.internet = Internet::Operator;
+        o.net.cell.settings = false;
+        o.net.cell.air.cs = PdchCoding::Cs4;
+    }
     let inputs = SessionInputs {
         image: Some(Ok(die)),
         restore: start.snapshot.map(Ok),
@@ -270,6 +285,7 @@ impl Phone {
             f: Frontend::new(what, s),
             said: Vec::new(),
             pc: None,
+            caller: None,
             air: Vec::new(),
             sounds,
             speaks,
@@ -355,12 +371,21 @@ impl Phone {
         }
     }
 
+    /// A PC in front of its infrared begins a call through its modem.
+    pub fn is_dialled(&mut self) {
+        self.give(Command::OpenLink { link: LinkId::IR });
+        self.caller = Some(Box::new(Caller::new(guest_of(&self.f.s), CALLER)));
+    }
+
     /// The bytes between it and the computer.
     fn cross(&mut self) {
         self.join();
-        let Some(pc) = self.pc.as_mut() else { return };
-        let bytes = pc.meet(guest_of(&self.f.s), &std::mem::take(&mut self.air));
-        let link = pc.link();
+        let (now, heard) = (guest_of(&self.f.s), std::mem::take(&mut self.air));
+        let (link, bytes) = match (&mut self.caller, &mut self.pc) {
+            (Some(caller), _) => (LinkId::IR, caller.meet(now, &heard)),
+            (None, Some(pc)) => (pc.link(), pc.meet(now, &heard)),
+            (None, None) => return,
+        };
         if !bytes.is_empty() {
             self.give(Command::LinkBytes { link, bytes });
         }
@@ -379,9 +404,10 @@ impl Phone {
     /// The session stops for anything else.
     pub fn run_to(&mut self, to: u64) -> Result<(), Failed> {
         while self.at() < to {
-            let slice = match self.pc {
-                Some(_) => pump_steps(self.f.s.machine_hz()),
-                None => SLICE,
+            let slice = if self.pc.is_some() || self.caller.is_some() {
+                pump_steps(self.f.s.machine_hz())
+            } else {
+                SLICE
             };
             let stop = self.f.s.run(GuestDuration::Steps((to - self.at()).min(slice)));
             self.take();

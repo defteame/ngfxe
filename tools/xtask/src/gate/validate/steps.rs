@@ -2150,6 +2150,31 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("tiku"),
+    // a PC's call through the phone's modem by infrared, on the network with GPRS (needs NGFXE_FIRMWARES)
+    Row::new(
+        "features-tiku-infrared-long",
+        "check-features: a PC dials up through the tiku family's phone by infrared (the long trial)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_infrared",
+                "--locked",
+                "--",
+                "--ignored",
+            ],
+            "the tiku family's phone no longer connects a PC to the internet: the PC did not find its modem, got no \
+             address, the picture came with other octets, or the modem did not hang up",
+        ),
+    )
+    .of("tiku"),
     // the phone's Bluetooth menus with nobody around: on, a search, hidden and shown, renamed, off (about ten minutes of
     // run; needs NGFXE_FIRMWARES)
     Row::new(
@@ -2521,6 +2546,22 @@ pub(super) static STEPS: &[Row] = &[
             threads: Threads::QuotaUpTo(6),
             envs: &[],
             harness: Harness::Libtest,
+            needs: Needs::Die,
+        }),
+    ).on_builds("upp"),
+    // the phones' own modem with a PC that dials up: the network's PPP to an address, a picture of the operator's site
+    // fetched octet for octet, and the modem's word that it hung up
+    Row::new(
+        "upp-modem",
+        "host links: a PC dials up through each phone, by infrared and over the cable (upp_modem)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["upp_modem"],
+            args: &["--ignored"],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[],
+            harness: Harness::Mimic,
             needs: Needs::Die,
         }),
     ).on_builds("upp"),
@@ -3202,6 +3243,30 @@ pub(super) static STEPS: &[Row] = &[
             "a computer no longer gets at a WD2 phone's own data: the phone did not call it or log in, a No on the \
              phone went unnoticed, a file, a contact or a meeting came back as another or was not deleted, or the run \
              stopped",
+        ),
+    )
+    .of("wd2"),
+    // a PC's call through the 6600's modem by infrared, on the network with GPRS, its die started for the first time
+    // (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without one)
+    Row::new(
+        "features-wd2-modem",
+        "a PC dials up through a WD2 phone's infrared (wd2_modem)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_modem",
+                "--locked",
+            ],
+            "a WD2 phone no longer connects a PC to the internet: the PC did not find its modem, got no address, the \
+             picture came with other octets, or the modem did not hang up",
         ),
     )
     .of("wd2"),
