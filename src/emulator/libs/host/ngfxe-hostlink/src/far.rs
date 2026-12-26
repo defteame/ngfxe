@@ -373,6 +373,11 @@ impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
     }
 }
 
+/// How many polls the slices stay short after the phone's last bytes, though the PC is only there: 100 ms at a link
+/// pump's, longer than a slot of a phone's search over infrared (77 ms \[C:run\]). So the PC hears a search as it is
+/// sent, and its answer is over before the next slot.
+const HEARD: u8 = 100;
+
 /// The end of a cable lent to the apps' PC module (in the browser and natively). Its engine's output waits here for
 /// the phone, and the phone's bytes wait for its input; the glue moves both once a slice, and only while
 /// [`Far::pc_holds`], as the native virtual PC's engine runs only while it has the cable. It wants the cable while the
@@ -384,6 +389,8 @@ pub struct PcCable {
     /// The PC module has the cable to be there for the phone, with no work on it.
     there: bool,
     connected: bool,
+    /// The polls left of [`HEARD`].
+    heard: u8,
     to_phone: VecDeque<u8>,
     from_phone: Vec<u8>,
     notes: Vec<String>,
@@ -439,6 +446,7 @@ impl PcCable {
 impl Endpoint for PcCable {
     fn poll(&mut self) -> Polled {
         let mut ev = Polled::default();
+        self.heard = self.heard.saturating_sub(1);
         if self.connected && !self.wanted && self.to_phone.is_empty() {
             self.connected = false;
             ev.gone = true;
@@ -480,6 +488,7 @@ impl Endpoint for PcCable {
             return 0;
         }
         self.from_phone.extend_from_slice(bytes);
+        self.heard = HEARD;
         self.n.bytes_out += bytes.len() as u64;
         bytes.len()
     }
@@ -503,6 +512,7 @@ impl Endpoint for PcCable {
     fn replug(&mut self) {
         self.to_phone.clear();
         self.from_phone.clear();
+        self.heard = 0;
         self.replugged = true;
     }
 
@@ -516,9 +526,10 @@ impl PcSide for PcCable {
         self.wanted || !self.to_phone.is_empty()
     }
 
-    /// The cable has no news for the PC module that is only there.
+    /// The cable has no news for the PC module that is only there, and had none of late (`HEARD`).
     fn idle(&self) -> bool {
-        self.there && self.connected && !self.replugged && self.to_phone.is_empty() && self.from_phone.is_empty()
+        let news = self.replugged || !self.to_phone.is_empty() || !self.from_phone.is_empty();
+        self.there && self.connected && !news && self.heard == 0
     }
 
     fn note_waiting(&mut self, text: &str) {
@@ -741,7 +752,14 @@ mod tests {
         }
         assert!(links.pc_busy() && pump(&links), "the PC module is asked");
         assert_eq!(links.cable_take(LinkId::IR).0, [0xC0, 0xFF]);
-        assert!(!links.pc_busy());
+        assert!(
+            links.pc_busy() && pump(&links),
+            "the rest of its search is heard as it is sent"
+        );
+        for step in 3..3 + u64::from(HEARD) {
+            let _ = links.after_slice(step, step, 0, &mut out);
+        }
+        assert!(!links.pc_busy() && !pump(&links), "it says no more");
         // work under way, and over
         assert_eq!(links.cable_attach(LinkId::IR), None);
         assert!(links.pc_active() && pump(&links));
@@ -758,14 +776,14 @@ mod tests {
         };
         let _ = links.set_tool(LinkId::IR, Some(tool), || PcCable::new("IrDA"));
         assert_eq!(links.cable_there(LinkId::IR), None);
-        let _ = links.after_slice(3, 3, 0, &mut out);
-        let _ = links.after_slice(4, 4, 0, &mut out);
+        let _ = links.after_slice(203, 203, 0, &mut out);
+        let _ = links.after_slice(204, 204, 0, &mut out);
         assert!(!holds(&links) && links.pacing(), "{out:?}");
         // and the PC's again once none may
         let _ = links.set_tool(LinkId::IR, None, || PcCable::new("IrDA"));
         assert_eq!(links.cable_there(LinkId::IR), None);
-        let _ = links.after_slice(5, 5, 0, &mut out);
-        let _ = links.after_slice(6, 6, 0, &mut out);
+        let _ = links.after_slice(205, 205, 0, &mut out);
+        let _ = links.after_slice(206, 206, 0, &mut out);
         assert!(holds(&links) && !pump(&links));
     }
 

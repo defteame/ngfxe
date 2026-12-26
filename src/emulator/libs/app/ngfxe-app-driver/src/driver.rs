@@ -300,6 +300,8 @@ pub struct Phone<E: Opens> {
     /// The links the PC module is there for the phone on, as it last said: one not open yet is opened once the phone can
     /// be met on it ([`Session::link_live`]).
     pc_there: [bool; ngfxe_app_model::content::cable::LINKS],
+    /// At how many slices' ends in a row the phone could be met on each.
+    pc_live: [u8; ngfxe_app_model::content::cable::LINKS],
     fast: bool,
     paused: bool,
     /// Guest time stops when it reaches this, µs (`PhoneCmd::RunFor`: a test driver's key held for the machine's time).
@@ -496,6 +498,7 @@ impl<E: Opens> Phone<E> {
             pressed: false,
             pc_awake: false,
             pc_there: Default::default(),
+            pc_live: Default::default(),
             fast: false,
             paused: false,
             pause_at: None,
@@ -1221,7 +1224,7 @@ impl<E: Opens> Phone<E> {
         let makings = h.makings();
         let budget = if self.links.plan(SliceAsk::default()).pump {
             PUMP
-        } else if self.fast {
+        } else if self.fast && !self.pc_listens() {
             GuestDuration::Steps(match makings {
                 _ if h.storage_waits() => SLICE_IO,
                 Makings::Here => SLICE_MAX,

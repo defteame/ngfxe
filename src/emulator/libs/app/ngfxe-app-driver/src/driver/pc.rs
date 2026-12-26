@@ -45,6 +45,11 @@ pub struct PcOut {
     pub busy: bool,
 }
 
+/// At how many slices' ends in a row the phone has to have a link on before a PC that is only there for it opens it. The
+/// infrared drivers' own test as a phone starts has the port look switched on for some 60 µs \[C:run\]: that is nobody
+/// looking for a PC, and no two slices end in it.
+const MET: u8 = 2;
+
 impl<E: Opens> Phone<E> {
     /// The running phone as the browser's PC module needs it: its image's identity and the links its board has.
     #[must_use]
@@ -70,7 +75,10 @@ impl<E: Opens> Phone<E> {
     /// which takes the PC's bytes out as the session's commands. A PC that is only there for the phone has its link opened
     /// once the phone can be met on it: until then the phone runs as with no PC, and its recording holds no more.
     pub(super) fn pc_exchange<H: Host>(&mut self, h: &mut H) {
-        let met = (0..LINKS).any(|k| self.pc_there[k] && !self.pc_on(IDS[k]) && self.s.link_live(IDS[k]));
+        for (n, id) in self.pc_live.iter_mut().zip(IDS) {
+            *n = if self.s.link_live(id) { n.saturating_add(1) } else { 0 };
+        }
+        let met = (0..LINKS).any(|k| self.pc_there[k] && !self.pc_on(IDS[k]) && self.pc_live[k] >= MET);
         if !(met || self.pc_awake || self.links.pc_busy() || self.links.pc_active()) {
             return;
         }
@@ -97,7 +105,7 @@ impl<E: Opens> Phone<E> {
             mut lines,
         } = out.exchanged;
         for (k, id) in IDS.into_iter().enumerate() {
-            let there = there[k] && (self.pc_on(id) || self.s.link_live(id));
+            let there = there[k] && (self.pc_on(id) || self.pc_live[k] >= MET);
             if (want[k] || there) && self.s.link_available(id) {
                 let open = if want[k] {
                     self.links.cable_attach(id)
@@ -120,6 +128,12 @@ impl<E: Opens> Phone<E> {
         }
         (self.pc_awake, self.pc_there) = (out.busy, there);
         self.log(h, lines);
+    }
+
+    /// The phone has its infrared on beside the PC. It counts the milliseconds until it is answered, so full speed's slices
+    /// are no longer than real time's.
+    pub(super) fn pc_listens(&self) -> bool {
+        self.pc_there[1] && self.s.link_live(IDS[1])
     }
 
     /// Whether `link` has a far end already, a tool's or the PC's.

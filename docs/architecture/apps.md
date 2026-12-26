@@ -494,9 +494,11 @@ The phone may also send the PC a file by itself. Over Bluetooth the PC is always
 listens (`Pc::listen`). A job then begins at once while the phone does nothing with the PC, and otherwise after it. The
 file comes with the engine's updates (`Update::Arrival`), and nothing writes it anywhere until a person saves it.
 The app has its PC there from the start of a phone whose build sends files (`ContentCaps::sends`); for any other phone it
-comes with the first install. Being there costs the phone nothing. The PC isn't asked before the phone's first byte, so it
-doesn't shorten the machine's slices. The driver opens the link once the phone has switched its infrared or Bluetooth on
-(`Session::link_live`), so until then the phone's run and its recording are those of a phone with nobody near.
+comes with the first install. Being there costs the phone nothing. The PC isn't asked before the phone's first byte, so
+until then it doesn't shorten the machine's slices. From that byte on they are short until the phone has been quiet for
+100 ms: a phone that looks for a computer over infrared takes an answer within some milliseconds only. The driver opens
+the link once the phone has switched its infrared or Bluetooth on (`Session::link_live`), so until then the phone's run
+and its recording are those of a phone with nobody near.
 
 A Symbian app's installation file (`.sis`) is a kind of its own. It is called by the name the file gives, and nothing
 else of it is read: the phone's own installer says whether the file is for it, and asks before it installs. A phone that
