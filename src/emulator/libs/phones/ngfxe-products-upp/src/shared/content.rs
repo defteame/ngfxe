@@ -11,12 +11,26 @@
 //! phone parses the content (vCard, vCalendar).
 
 use ngfxe_desc::content::{ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport, UserStep};
-use ngfxe_desc::{Abilities, Ev, Fact, NetProgram, SwVersion};
+use ngfxe_desc::{Abilities, CableLists, Ev, Fact, NetProgram, SwVersion};
 
 /// Where a phone of the family has no streaming player: read in every build the flash image factory makes.
 pub(crate) const NO_STREAM: &str = "survey:firmware: none of RTSP's requests in its builds' MCU images (DESCRIBE, \
                                     TEARDOWN), which the images of RH-12, RH-51 and NHL-10 have; a URL's scheme rtsp \
                                     at most [C:fw]";
+
+/// A model that gives a computer all its lists over the cable, on the runs of its builds.
+pub(crate) const ALL_LISTS: Fact<CableLists> = Fact::c(
+    CableLists::ALL,
+    "ngfxe:tests/tests/personal_data.rs (on the model's builds: contacts, texts, calendar entries and calls made on the \
+     phone, read back over its cable) [C:run]",
+);
+
+/// A model that gives a computer its own contacts alone, on the runs of its build.
+pub(crate) const CONTACTS_ALONE: Fact<CableLists> = Fact::c(
+    CableLists::CONTACTS,
+    "ngfxe:tests/tests/virtual_pc.rs (asked_of_its_own: neither messages nor calendar, asked at the start and later), \
+     ngfxe:tests/tests/personal_data.rs (own_trial: a call it has is counted and refused) [C:run]",
+);
 
 /// A model that can do all of it: multimedia messages and files, as run on its builds, Java apps and a browser for HTML.
 /// `java` is where its builds name their Java platform, `html` where its browser is named (a browser for HTML is a
@@ -36,6 +50,7 @@ pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abi
             "ngfxe:tests/tests/phone_files.rs (on the model's builds: the files read from the flash are those the phone \
              gives over its cable, byte for byte) [C:run]",
         ),
+        lists: ALL_LISTS,
         card_menu: Fact::Unknown("no slot for a memory card"),
         broadcast_menu: Fact::c(
             "Messages › Info messages",

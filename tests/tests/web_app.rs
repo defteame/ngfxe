@@ -1431,6 +1431,52 @@ fn a_phones_own_files_are_listed_shown_and_saved() {
     );
 }
 
+/// The lists of a phone in *Phone content* (`test/phone-lists.mjs`), on the 1100, the 1600 and the 2300, which give a
+/// computer their contacts alone, and on the 3100, which gives all: each list its description states has a row, is read
+/// right after the start and exported, and the others are named under the rows, never asked for.
+#[test]
+#[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
+fn a_phone_offers_the_lists_it_gives_a_computer_and_names_the_others() {
+    let test = "web_app::a_phone_offers_the_lists_it_gives_a_computer_and_names_the_others";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for build in ["rh18-v0811", "rh64-v0702", "rm4-v0811", "rh19-v0631"] {
+        let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
+            continue;
+        };
+        let (product, _) = ngfxe_catalogue::CATALOGUE.build(build).expect("a registered build");
+        let l = product.abilities.lists.value().expect("its lists are stated");
+        let stated: Vec<&str> = [
+            ("contacts", l.contacts),
+            ("messages", l.messages),
+            ("calendar", l.calendar),
+            ("calls", l.calls),
+        ]
+        .into_iter()
+        .filter_map(|(name, given)| given.then_some(name))
+        .collect();
+        let r = on_this_die(
+            &format!("{test} {build}"),
+            &dist,
+            &die,
+            &node,
+            "",
+            &[],
+            &["phone-lists"],
+        );
+        for r in r.iter().flatten() {
+            assert_eq!(r["lists"], serde_json::json!(stated), "{test} {build}: {r}");
+        }
+    }
+}
+
 /// What a person asks of a phone's cable while something else waits (`test/cable-turns.mjs`): the contacts read while cards
 /// wait for infrared; the messages, and an export, asked for as the phone starts, with the text on its SIM card; the
 /// templates apart from the messages.

@@ -45,6 +45,7 @@ import {
   listAt,
   type Listing,
   listOf,
+  listsGiven,
   type Place,
   placeLeft,
   stillThere,
@@ -68,7 +69,8 @@ import {
   type Talk,
   type Text,
 } from "../../model/files/personal";
-import { addsByCard, hostCan, keepsFiles, runningInstalls } from "../../store/can";
+import { staysWords } from "../../model/files/words";
+import { addsByCard, faceOf, hostCan, keepsFiles, runningInstalls } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { keptLists } from "../../store/kept";
 import type { FilesBusy, ListRead, PersonalSlice } from "../../store/state";
@@ -149,6 +151,8 @@ export interface Files {
   lists: PersonalSlice["personal"] | null;
   /** Its lists that are shown; of one whose lists are not there, its multimedia messages. */
   has: readonly PersonalList[];
+  /** Which of its lists it never gives a computer, in words; null where it gives all, or none is read over its cable. */
+  stays: string | null;
   /** Its conversations, the multimedia messages among them. */
   talks: readonly Talk[];
   /** What is shown of its folder of templates: a person's own, and what came with the phone. */
@@ -273,6 +277,8 @@ export function useFiles(phone: string): Files {
   const asks = useApp((s) => hostCan(s, "host_dialogs"));
   const keeps = useApp((s) => phone !== "" || keepsFiles(s));
   const byCard = useApp((s) => addsByCard(s, phone));
+  const face = useApp((s) => faceOf(s, phone));
+  const given = useMemo(() => listsGiven(face), [face]);
   const cardBusy = useApp((s) => s.cardBusy);
   const view = state?.view ?? null;
   const listed = view?.files ?? NO_FILES;
@@ -429,7 +435,8 @@ export function useFiles(phone: string): Files {
     icons,
     pictures,
     lists,
-    has: byCard || lists !== null ? LISTS : ["messages"],
+    has: byCard ? LISTS : lists === null ? ["messages"] : given,
+    stays: byCard || lists === null ? null : staysWords(given),
     talks,
     templates,
     deletes: phone === "" && deleteFiles !== undefined && !byCard,

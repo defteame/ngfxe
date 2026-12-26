@@ -446,6 +446,7 @@ pub static PRODUCT: Product = Product {
         browser: Fact::c(false, TASKS),
         html: Fact::c(false, TASKS),
         files: Fact::c(false, TASKS),
+        lists: shared::content::CONTACTS_ALONE,
         card_menu: Fact::Unknown("no slot for a memory card"),
         broadcast_menu: Fact::c(
             "Messages › Message settings › Info service",

@@ -227,6 +227,25 @@ describe("Phone content of a phone without a file system", () => {
     expect(within(region()).queryByText(said)).toBeNull();
   });
 
+  it("offers the lists it gives a computer alone, and names those that stay on it", async () => {
+    const { h, user, asked } = await at(null, { phoneFiles: "contacts", still: true });
+    const kinds = within(await within(region()).findByRole("group", { name: "Kinds" }));
+    expect(kinds.getAllByRole("button").map((b) => b.textContent)).toEqual(["Contacts"]);
+    const stays = "Its messages, calendar and calls stay on the phone: it doesn't give them to a computer.";
+    expect(within(region()).getByText(stays)).toBeInTheDocument();
+    await user.click(within(region()).getByRole("button", { name: "Export all content…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
+    const what = within(await dialog.findByRole("group", { name: "What to export" }));
+    expect(what.getAllByRole("checkbox")).toHaveLength(1);
+    expect(what.getByRole("checkbox", { name: "Contacts" })).toBeChecked();
+    expect(what.getByText(stays)).toBeInTheDocument();
+    const work = vi.spyOn(h.core, "exportFiles");
+    await user.click(dialog.getByRole("button", { name: "Export" }));
+    expect(asked).toHaveBeenCalledExactlyOnceWith(["contacts"]);
+    expect(await dialog.findByText(/^Exported \d+ files?/)).toBeInTheDocument();
+    expect(work.mock.calls[0]?.[1].personal?.found).toMatchObject({ messages: null, calendar: null, calls: null });
+  });
+
   it("is in the menu and in Actions as any phone's, with nothing to install", async () => {
     const { h } = await at(null, { phoneFiles: "none", still: true });
     expect(await screen.findByRole("button", { name: "Phone content" })).toBeInTheDocument();

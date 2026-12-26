@@ -14,8 +14,8 @@ use ngfxe_catalogue::face::{BoardFace, board_face};
 
 use ngfxe_app_model::input::KeyKind;
 use ngfxe_app_proto::face::{
-    DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind, FaceProgram,
-    KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart,
+    CableLists, DrawnLight, Face, FaceAbilities, FaceAccessory, FaceConnector, FaceEdge, FaceLight, FaceLightKind,
+    FaceProgram, KeyEdge, KeyFunction, KeyHalf, KeyPlace, KeySide, NavKey, NavPart,
 };
 
 /// A key function of the descriptors as the protocol carries it: the protocol has a word for each.
@@ -219,6 +219,16 @@ fn sensor_of(s: &ngfxe_catalogue::face::SensorSetting) -> ngfxe_app_proto::face:
     }
 }
 
+/// The lists the phone gives a computer, as the app's face carries them.
+const fn lists_of(l: ngfxe_desc::CableLists) -> CableLists {
+    CableLists {
+        contacts: l.contacts,
+        messages: l.messages,
+        calendar: l.calendar,
+        calls: l.calls,
+    }
+}
+
 /// What the phone can do, as the app's face carries it.
 fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
     FaceAbilities {
@@ -227,6 +237,7 @@ fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
         browser: a.browser,
         html: a.html,
         files: a.files,
+        lists: lists_of(a.lists),
         content: a.content,
         folders: a.folders,
         camera: a.camera,

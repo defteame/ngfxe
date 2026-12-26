@@ -433,6 +433,28 @@ export type BuzzerChoice = "softer" | "brighter";
 export type By = "magic" | "store-type" | "extension";
 
 /**
+ * Which lists of a person's data a phone gives a computer over its cable, each named as
+ * [`PersonalList`](ngfxe_app_model::personal::PersonalList) names it.
+ */
+export type CableLists = {
+/**
+ * Its contacts, its own at least.
+ */
+contacts: boolean,
+/**
+ * Its text messages.
+ */
+messages: boolean,
+/**
+ * Its calendar.
+ */
+calendar: boolean,
+/**
+ * Its calls.
+ */
+calls: boolean, };
+
+/**
  * The calendar, the to-do list and the notes, which the phone keeps as one.
  */
 export type Calendar = {
@@ -2400,10 +2422,13 @@ browser: boolean,
  */
 html: boolean,
 /**
- * It keeps files: it has a file system. One without has its contacts, messages, calendar and calls alone in *Phone
- * content*.
+ * It keeps files: it has a file system. One without has its lists alone in *Phone content* ([`FaceAbilities::lists`]).
  */
 files: boolean,
+/**
+ * The lists it gives a computer over its cable. An app leaves the others out, and says so.
+ */
+lists: CableLists,
 /**
  * It takes content a person installs from a computer (*Install content…*, a dropped file): some build of its model
  * has a way in for some kind.

@@ -45,6 +45,7 @@ use ngfxe_app_model::content::received::Arriving;
 use ngfxe_app_model::content::{ContentFile, QueueCmd, Stage, Via};
 use ngfxe_app_model::personal::{NoSim, PersonalFound, PersonalList, PersonalState, words};
 use ngfxe_content::fixture;
+use ngfxe_desc::CableLists;
 use ngfxe_desc::content::{ContentKind, InstallRecipe, Transport};
 use ngfxe_emu_proto::api::{Command, ReplayEntry};
 use ngfxe_emu_proto::common::{HostPath, LinkId, MediaSlot};
@@ -589,9 +590,16 @@ fn of_card(found: &[(PersonalFound, Duration)]) -> (usize, usize) {
     )
 }
 
+/// The lists the phone's description says it gives a computer (`Abilities::lists`), by which the page offers them.
+fn stated(build: &str) -> CableLists {
+    let (product, _) = ngfxe_catalogue::CATALOGUE.build(build).expect("a registered build");
+    product.abilities.lists.value().expect("its lists are stated")
+}
+
 /// Lists asked for as the phone starts (module head).
 fn at_start(test: &str, build: &str, die: &Path, left: &Left) -> Page {
     use PersonalList::{Calendar, Calls, Contacts, Messages};
+    assert_eq!(stated(build), CableLists::ALL, "{test}");
     let card = |spec: &str, sim: Option<&[u8]>| {
         Page::open(test, die, &left.keys, |o, i| {
             own_dsp(build, o);
@@ -802,6 +810,7 @@ fn asked_at_start(build: &str) {
 fn asked_of_its_own(build: &str) {
     use PersonalList::{Calendar, Calls, Contacts, Messages};
     let test = format!("virtual_pc::asked_of_its_own::{build}");
+    assert_eq!(stated(build), CableLists::CONTACTS, "{test}");
     let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
         return;
     };

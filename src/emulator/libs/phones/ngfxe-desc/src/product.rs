@@ -484,6 +484,8 @@ pub struct Abilities {
     /// Files: it has a file system, which a computer lists and reads. One without keeps its contacts, texts and notes
     /// as records of its permanent memory.
     pub files: Fact<bool>,
+    /// The lists it gives a computer over its cable.
+    pub lists: Fact<CableLists>,
     /// The way its menus reach the files of its memory card, in the menus' words with ` › ` between them, and the key
     /// that turns to the card where one does, said whole (`Menu › Tools › File mngr., then press right to reach the
     /// memory card`): where a person opens a file an app put on the card, an app to install among them.
@@ -558,6 +560,7 @@ impl Abilities {
             browser: Fact::Unknown(why),
             html: Fact::Unknown(why),
             files: Fact::Unknown(why),
+            lists: Fact::Unknown(why),
             card_menu: Fact::Unknown(why),
             broadcast_menu: Fact::Unknown(why),
             broadcast_topic_first: Fact::Unknown(why),
@@ -566,6 +569,40 @@ impl Abilities {
         }
     }
 }
+
+/// Which lists of a person's data a phone gives a computer that asks for them over its cable, their entries with them. A
+/// phone that says only how many calls it holds does not give its calls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct CableLists {
+    /// Its contacts, its own at least.
+    pub contacts: bool,
+    /// Its text messages.
+    pub messages: bool,
+    /// Its calendar.
+    pub calendar: bool,
+    /// Its missed, received and dialled calls.
+    pub calls: bool,
+}
+
+impl CableLists {
+    /// All of them.
+    pub const ALL: CableLists = CableLists {
+        contacts: true,
+        messages: true,
+        calendar: true,
+        calls: true,
+    };
+    /// The contacts alone.
+    pub const CONTACTS: CableLists = CableLists {
+        contacts: true,
+        messages: false,
+        calendar: false,
+        calls: false,
+    };
+}
+
+impl FactValue for CableLists {}
 
 /// How many parents [`Product::shared_builds`] follows; the catalogue's tests refuse a longer chain (a twin's parent is
 /// a standalone product).

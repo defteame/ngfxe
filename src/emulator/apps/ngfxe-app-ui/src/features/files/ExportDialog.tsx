@@ -6,7 +6,7 @@
 // how far it has come.
 
 import { CheckIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Spinner } from "@ngfxe/ui-kit/components/form";
@@ -22,15 +22,16 @@ import {
   isPrebuilt,
   listName,
   LISTS,
+  listsGiven,
   tally,
   type GroupRow,
   type Tally,
 } from "../../model/files/listing";
 import { onCard } from "../../model/files/memoryCard";
 import { heldOf } from "../../model/files/personal";
-import { listingWords, NOT_INCLUDED, OTHERS, START_TO_INCLUDE } from "../../model/files/words";
+import { listingWords, NOT_INCLUDED, OTHERS, START_TO_INCLUDE, staysWords } from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
-import { addsByCard, hostCan } from "../../store/can";
+import { addsByCard, faceOf, hostCan } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import { keptLists } from "../../store/kept";
 import { cardOf } from "../../store/phones";
@@ -136,6 +137,9 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
   // a phone that keeps its lists in its files has those that are read there
   const byCard = useApp((s) => addsByCard(s, phone));
   const reads = phone === "" && readPersonal !== undefined && !byCard;
+  const face = useApp((s) => faceOf(s, phone));
+  const given = useMemo(() => listsGiven(face), [face]);
+  const stays = byCard ? null : staysWords(given);
   const unread = useApp((s) => LISTS.map((l) => s.personal[l].row).find((r) => r?.state === "failed") ?? null);
   // the kinds taken out (none as it opens), and whether an export was tried
   const [out, setOut] = useState<ReadonlySet<Ticked>>(() => new Set());
@@ -159,14 +163,15 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
   const kept = byCard ? keptLists(view) : null;
   const inFiles = (l: PersonalList) => heldOf(l, kept?.[l].found?.found ?? null);
   const can = (l: PersonalList) => reads || (inFiles(l) ?? 0) > 0;
-  const lists = LISTS.filter((l) => can(l) && !out.has(`list ${l}`));
+  const has = byCard ? LISTS : given;
+  const lists = has.filter((l) => can(l) && !out.has(`list ${l}`));
   const files = taken.reduce((n, r) => n + r.files, 0);
   const bytes = taken.reduce((n, r) => n + r.bytes, 0);
   const nothing = files === 0 && lists.length === 0;
   const others = lists.length > 0 || taken.some((r) => r.group === "messages");
   const why = !ready
     ? null
-    : rows.length === 0 && !LISTS.some(can)
+    : rows.length === 0 && !has.some(can)
       ? "There is nothing to export yet."
       : nothing
         ? "Tick something to export."
@@ -256,7 +261,7 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                   onChange={setOut}
                 />
               ))}
-              {LISTS.map((l) => (
+              {has.map((l) => (
                 <Kind
                   key={l}
                   id={`list ${l}`}
@@ -268,8 +273,13 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                 />
               ))}
               {reads || byCard ? null : <p className="text-note text-muted-foreground">{START_TO_INCLUDE}</p>}
+              {stays === null ? null : (
+                <p className="text-note text-muted-foreground" data-lists-stay="">
+                  {stays}
+                </p>
+              )}
             </div>
-            {rows.length === 0 && !LISTS.some(can) ? null : (
+            {rows.length === 0 && !has.some(can) ? null : (
               <div className="flex flex-col gap-1 border-t pt-3">
                 {!known || reads || view.files.some(isPrebuilt) ? (
                   <PrebuiltSwitch known={known} on={prebuilt} onChange={setPrebuilt} />

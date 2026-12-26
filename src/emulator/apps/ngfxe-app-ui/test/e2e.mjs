@@ -66,6 +66,7 @@
 //   storage-silent  the browser's database answers nothing: said where the phones are kept there, and never where they
 //            are kept in files (`./storage-silent.mjs`)
 //   phone-files  the phone's own files listed, previewed, saved and exported, running and stopped (`./phone-files.mjs`)
+//   phone-lists  the lists the phone gives a computer, read and exported, the others named (`./phone-lists.mjs`)
 //   stopped-save  a phone stopped the moment it says it has a picture, and started again at once: the picture is whole
 //            (`./stopped-save.mjs`)
 //   card-handson  (--shots DIR, --card-mp3 FILE; --die: a 6230's) a person's tasks with the 6230's memory card, a shot after
@@ -202,6 +203,7 @@ import { keptCut } from "./kept.mjs";
 import { coreGone } from "./core-gone.mjs";
 import { cableTurnsScene } from "./cable-turns.mjs";
 import { phoneFilesScene } from "./phone-files.mjs";
+import { phoneListsScene } from "./phone-lists.mjs";
 import { stoppedSave } from "./stopped-save.mjs";
 import { ownerScenes } from "./owner.mjs";
 import { ownerDelete } from "./owner-delete.mjs";
@@ -5571,6 +5573,7 @@ const needsDie = new Set([
   "persist",
   "cable-turns",
   "phone-files",
+  "phone-lists",
   "stopped-save",
   "kept-cut",
   "core-gone",
@@ -5699,6 +5702,7 @@ const all = {
   persist: test_persist,
   "cable-turns": () => cableTurnsScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "phone-files": () => phoneFilesScene({ page, importDie, downloads, shots: opt("--shots", null) }),
+  "phone-lists": () => phoneListsScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "stopped-save": () => stoppedSave({ page, importDie, downloads, withoutNetwork, dragAndDrop, steps }),
   "kept-cut": () => keptCut({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
   "core-gone": () => coreGone({ page, importDie, heard, livePill, FAKE_DEVICES, SOUND_TAP }),

@@ -61,11 +61,11 @@ capabilities. It asks which host it runs on (`inDesktop()`) only for the shell's
 core's wiring and two defaults: whether the families still being brought up are offered, and whether a phone keeps
 its sounds.
 
-What a phone can do comes with its face (`FaceAbilities`): multimedia messages, Java, files, a browser and whether it
-reads HTML from its product's facts, content from a computer from its builds' content caps, a camera from its board.
-The page leaves out the actions a phone can never use: of these the 8310 has the browser alone, for WAP pages. An action
-it cannot use at the moment stays, and says why. Where the browser reads only WAP pages, a new phone starts with page
-conversion on (`defaultsFor`).
+What a phone can do comes with its face (`FaceAbilities`): multimedia messages, Java, files, the lists it gives a
+computer, a browser and whether it reads HTML from its product's facts, content from a computer from its builds' content
+caps, a camera from its board. The page leaves out the actions a phone can never use: of these the 8310 has the lists
+and the browser alone, for WAP pages. An action it cannot use at the moment stays, and says why. Where the browser reads
+only WAP pages, a new phone starts with page conversion on (`defaultsFor`).
 
 ### The app's crates
 
@@ -512,7 +512,9 @@ over its cable. Both read the files from the flash as the app keeps it, never ov
 cost the phone nothing.
 
 A phone without a file system (`Abilities::files`), such as the 8310, has those lists alone, while it runs. Its
-reader is told that there are no files (`FilesFeed::NoFiles`), and no flash is handed over.
+reader is told that there are no files (`FilesFeed::NoFiles`), and no flash is handed over. The page lists what the
+phone gives a computer (`Abilities::lists`). The 1100, the 1600 and the 2300 give their contacts alone. A line under
+the lists names those that stay on the phone, and they are never asked for.
 
 Everything listed can be previewed and saved. *Pre-built* is information. The page's filter leaves what came with the
 phone out of its lists, and an export has its own switch.

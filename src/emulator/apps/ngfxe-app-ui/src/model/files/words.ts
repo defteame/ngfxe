@@ -12,13 +12,14 @@ import type {
   FilesView,
   NoSim,
   PersonalFound,
+  PersonalList,
   PersonalRow,
   PhoneApp,
   PhoneFile,
   PhoneFolder,
 } from "../../core/types";
 import type { Listed } from "./apps";
-import { appsAt, countIn, listName, type Place } from "./listing";
+import { appsAt, countIn, listName, LISTS, type Place } from "./listing";
 import { onCard } from "./memoryCard";
 
 export const FILES_TITLE = "Phone content";
@@ -187,6 +188,14 @@ export function savingWords(p: Pick<FilesSaving, "done" | "of">, doing = "Saving
 /** `a`, `a and b`, `a, b and c`. */
 const andList = (all: readonly string[]): string =>
   all.length < 2 ? (all[0] ?? "") : `${all.slice(0, -1).join(", ")} and ${all.at(-1) ?? ""}`;
+
+/** Under the lists of a phone that gives a computer only the lists `given`: which of them stay on it; null where none does. */
+export function staysWords(given: readonly PersonalList[]): string | null {
+  const names = LISTS.filter((l) => !given.includes(l)).map((l) => listName(l).toLowerCase());
+  if (names.length === 0) return null;
+  const one = names.length === 1 && names[0] === "calendar";
+  return `Its ${andList(names)} ${one ? "stays" : "stay"} on the phone: it doesn't give ${one ? "it" : "them"} to a computer.`;
+}
 
 /** What was put on a memory card (`put`: each file from the card's top) and where a person opens it on the phone (`menu`,
  *  the way through its menus): an app is installed there. By the files' names, as the phone's own list shows them, and the

@@ -460,6 +460,7 @@ pub static PRODUCT: Product = Product {
         browser: Fact::c(true, BROWSER),
         html: Fact::c(false, NO_HTML),
         files: Fact::c(false, NO_FILES),
+        lists: shared::content::ALL_LISTS,
         card_menu: Fact::Unknown("no slot for a memory card"),
         broadcast_menu: Fact::c(
             "Messages › Info messages",

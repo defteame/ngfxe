@@ -35,11 +35,11 @@ use ngfxe_desc::companion::uem::{
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::tiku::{PinUse, TikuPin, TikuPoint};
 use ngfxe_desc::{
-    Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Clock, ClockGraph,
-    ClockRole, ClockSource, CodeId, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, DspPlace, DspProgram,
-    Endpoint, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView,
-    Link, LinkKind, NetProgram, NetRole, Node, PackageForm, PackageRule, Part, PartRef, ProcedureId, Product,
-    RadioSystem, SlotPath, Variant, VariantBy,
+    Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, CableLists, Clock,
+    ClockGraph, ClockRole, ClockSource, CodeId, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, DspPlace,
+    DspProgram, Endpoint, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole,
+    ImageVersion, LcdView, Link, LinkKind, NetProgram, NetRole, Node, PackageForm, PackageRule, Part, PartRef,
+    ProcedureId, Product, RadioSystem, SlotPath, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, camera, fm, ir, nand, nor, panels, power, ram, rf, tiku, uem, usb, wireless};
 
@@ -1120,6 +1120,11 @@ pub static PRODUCT: Product = Product {
         browser: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         html: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         files: Fact::c(true, folder!("memory.user_drive: NAND (file system) + the MMC [C:fw]")),
+        lists: Fact::c(
+            CableLists::ALL,
+            "ngfxe:tests/tests/personal_data.rs (on 05.50: contacts, texts, calendar entries and calls made on the \
+             phone, read back over its cable) [C:run]",
+        ),
         card_menu: Fact::Unknown("the way to the card's files in its Gallery is not measured"),
         broadcast_menu: Fact::c(
             "Messages › Info messages",

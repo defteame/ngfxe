@@ -4,7 +4,7 @@
 // from its folder; nothing here looks at a name. Contacts, messages, the calendar and calls are places of the browser too
 // (`./personal.ts` has what they show).
 
-import type { FileFrom, FileGroup, PersonalList, PhoneFile } from "../../core/types";
+import type { Face, FileFrom, FileGroup, PersonalList, PhoneFile } from "../../core/types";
 import type { Listed } from "./apps";
 import type { FolderAt } from "./drives";
 import { CARD_FOLDER, onCard } from "./memoryCard";
@@ -47,6 +47,10 @@ const LIST_WORDS: Record<PersonalList, { name: string; none: string; one: string
 
 /** The lists of personal data, in order. */
 export const LISTS: readonly PersonalList[] = ["contacts", "messages", "calendar", "calls"];
+
+/** The lists the phone of this face gives a computer over its cable; of one not known, all. */
+export const listsGiven = (face: Pick<Face, "abilities"> | null): readonly PersonalList[] =>
+  face === null ? LISTS : LISTS.filter((l) => face.abilities.lists[l]);
 
 export const listName = (list: PersonalList): string => LIST_WORDS[list].name;
 export const noneIn = (list: PersonalList): string => LIST_WORDS[list].none;

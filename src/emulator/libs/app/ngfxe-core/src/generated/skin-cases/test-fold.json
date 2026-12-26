@@ -219,7 +219,21 @@
         }
       ],
       "face": {
-        "abilities": {"battery_charge":true,"browser":true,"camera":true,"content":true,"files":true,"folders":true,"html":true,"java":true,"mail":"no","multimedia":true,"packet_data":true,"stream":"no"},
+        "abilities": {
+          "battery_charge": true,
+          "browser": true,
+          "camera": true,
+          "content": true,
+          "files": true,
+          "folders": true,
+          "html": true,
+          "java": true,
+          "lists": {"calendar":true,"calls":true,"contacts":true,"messages":true},
+          "mail": "no",
+          "multimedia": true,
+          "packet_data": true,
+          "stream": "no"
+        },
         "about": "",
         "connectors": [],
         "displays": [

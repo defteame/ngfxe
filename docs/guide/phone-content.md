@@ -110,8 +110,7 @@ A phone that has just started takes up to some ten seconds to get to its SIM car
 waits for that. Without a card, or before its PIN is given, you get what the phone itself keeps, and the list says so.
 
 The 1600, the 2300 and the 1100 give a PC the phone's own contacts alone. The contacts on the SIM card, the calls, the
-messages and the calendar stay on the phone: *Calls* says how many could not be read, *Messages* and *Calendar* end with
-"The phone didn't answer", and an export needs these two unticked.
+messages and the calendar stay on the phone, so *Phone content* and an export have only *Contacts* there, and say so.
 
 Contacts are saved as a vCard and a table, a conversation as a page to read, and the calendar as an iCalendar file.
 
@@ -215,7 +214,8 @@ A browser downloads one zip. The desktop app makes a new folder where you say, o
 Notes:
 
 - An export holds other people's names and numbers. Think before you pass it on.
-- An export of the 8310 has only its contacts, text messages, calendar, to-do list and calls.
+- An export of the 8310 has only its contacts, text messages, calendar, to-do list and calls, and one of the 1600, the
+  2300 or the 1100 only the phone's own contacts.
 - Settings and profiles, voice tags, the wallet, bookmarks and composed tunes are not in an export.
 
 *Export all content…* is not *Export phone instance…*, which saves the whole phone for ngfxe to take back

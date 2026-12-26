@@ -31,6 +31,7 @@ import {
   saveWords,
   savingWords,
   shortOf,
+  staysWords,
   exportShort,
   timeLeft,
   undeletable,
@@ -307,6 +308,18 @@ it("keeps every number on one line with its unit", () => {
     `The files need 40.0${nb}MB and the memory card has 27.7${nb}MB free.`,
   );
   expect(unitsKept("512 B, 14.3 KB, 1.2 GB; 3 files")).toBe(`512${nb}B, 14.3${nb}KB, 1.2${nb}GB; 3 files`);
+});
+
+describe("the lists a phone gives a computer", () => {
+  it("names those that stay on it, and nothing where it gives them all", () => {
+    expect(staysWords(["contacts", "messages", "calendar", "calls"])).toBeNull();
+    expect(staysWords(["contacts"])).toBe(
+      "Its messages, calendar and calls stay on the phone: it doesn't give them to a computer.",
+    );
+    expect(staysWords(["contacts", "messages", "calls"])).toBe(
+      "Its calendar stays on the phone: it doesn't give it to a computer.",
+    );
+  });
 });
 
 describe("what was put on the memory card", () => {

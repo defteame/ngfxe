@@ -396,7 +396,7 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
     for img in library::listed(&s.images) {
         let key = img.path.display().to_string();
         let dir = PhoneDir::of(&img.slug());
-        let kept = img.ok && matches!(kept_die(store, &dir.die()).await, KeptDie::Die(_));
+        let kept = img.ok && matches!(Box::pin(kept_die(store, &dir.die())).await, KeptDie::Die(_));
         keys.push(key.clone());
         m.panels.push((
             key.clone(),
@@ -405,7 +405,8 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
         if kept && let Some(b) = other_behaviour(store, &dir, crate::kept::behaviour_of(Some(img))).await {
             m.kept_behaviours.push((key.clone(), b));
         }
-        m.options.push((key, phone_options(store, &dir, &defaults).await));
+        m.options
+            .push((key, Box::pin(phone_options(store, &dir, &defaults)).await));
     }
     for (dir, stamp, img) in library::unlisted(&s.images, &s.phones, |(dir, _, _)| dir.slug().to_owned()) {
         let key = cards::phone_key(dir.slug());
@@ -417,7 +418,7 @@ pub(super) async fn model(w: &Shared, store: &Store) -> Model {
         if let Some(b) = other_behaviour(store, dir, crate::kept::behaviour_of(Some(img))).await {
             m.kept_behaviours.push((key.clone(), b));
         }
-        let mut o = phone_options(store, dir, &defaults).await;
+        let mut o = Box::pin(phone_options(store, dir, &defaults)).await;
         o.keep_state = true;
         m.options.push((key, o));
     }

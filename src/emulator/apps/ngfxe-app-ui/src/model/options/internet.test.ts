@@ -21,6 +21,7 @@ const phone = (
     browser: true,
     html: true,
     files: true,
+    lists: { contacts: true, messages: true, calendar: true, calls: true },
     content: true,
     folders: true,
     camera: true,

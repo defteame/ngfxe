@@ -582,6 +582,7 @@ pub static PRODUCT: Product = Product {
         browser: Fact::c(false, NO_HTML),
         html: Fact::c(false, NO_HTML),
         files: Fact::c(false, NO_FILES),
+        lists: shared::content::CONTACTS_ALONE,
         card_menu: Fact::Unknown("no slot for a memory card"),
         broadcast_menu: Fact::c(
             "Messages › Info service",

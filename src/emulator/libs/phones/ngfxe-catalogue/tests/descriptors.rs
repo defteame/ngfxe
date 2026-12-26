@@ -217,6 +217,7 @@ impl Walker {
             browser,
             html,
             files,
+            lists,
             card_menu,
             broadcast_menu,
             broadcast_topic_first,
@@ -228,6 +229,7 @@ impl Walker {
         self.fact(&format!("{designator}.abilities.browser"), browser);
         self.fact(&format!("{designator}.abilities.html"), html);
         self.fact(&format!("{designator}.abilities.files"), files);
+        self.fact(&format!("{designator}.abilities.lists"), lists);
         self.fact(&format!("{designator}.abilities.card_menu"), card_menu);
         self.fact(&format!("{designator}.abilities.broadcast_menu"), broadcast_menu);
         self.fact(

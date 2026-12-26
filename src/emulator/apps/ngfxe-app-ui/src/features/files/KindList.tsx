@@ -2,8 +2,9 @@
 // What the browser opens on: the kinds of things the phone holds, each with how many and how much; its contacts, messages,
 // calendar and calls, each with how many once they were read from the phone; then *All files* by the phone's own folders.
 // A phone that does not run has its multimedia messages alone of those; one whose links take nothing has those in its files;
-// one without a file system has those alone, and what else saves what is on it is said under them. Under them too, the
-// filter of what came with the phone, which every figure follows, and where the listing stands where that is to be known.
+// one without a file system has those alone, and what else saves what is on it is said under them. A list the phone never
+// gives a computer has no row, and is named under them. Under them too, the filter of what came with the phone, which
+// every figure follows, and where the listing stands where that is to be known.
 
 import {
   BlocksIcon,
@@ -151,6 +152,11 @@ export function KindList({ f }: { f: Files }) {
       </List>
       <ShowPrebuilt f={f} />
       {f.lists === null ? <p className="text-note text-muted-foreground">{START_FOR_LISTS}</p> : null}
+      {f.stays === null ? null : (
+        <p className="text-note text-muted-foreground" data-lists-stay="">
+          {f.stays}
+        </p>
+      )}
       {f.keeps ? null : (
         <p className="text-note text-muted-foreground" data-no-files="">
           {NO_FILE_SYSTEM}

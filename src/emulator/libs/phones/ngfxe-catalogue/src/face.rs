@@ -16,8 +16,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_desc::{
-    Abilities, Board, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, Keypad, LcdView, NetProgram,
-    Node, Part, PartRef, Product, RadioSystem, Role,
+    Abilities, Board, CableLists, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, Keypad, LcdView,
+    NetProgram, Node, Part, PartRef, Product, RadioSystem, Role,
 };
 
 use crate::catalogue::Catalogue;
@@ -93,6 +93,8 @@ pub struct FaceAbilities {
     pub html: bool,
     /// Files ([`Abilities::files`]).
     pub files: bool,
+    /// The lists it gives a computer over its cable ([`Abilities::lists`]).
+    pub lists: CableLists,
     /// Content a person puts on it from a computer ([`Product::takes_content`]).
     pub content: bool,
     /// Its folders, reached by a computer while it runs ([`Product::opens_folders`]).
@@ -120,6 +122,9 @@ fn abilities_of(caps: Union<'_>, product: Option<&Product>, board: &Board) -> Fa
         browser: able(|a| a.browser),
         html: able(|a| a.html),
         files: able(|a| a.files),
+        lists: product
+            .and_then(|p| p.abilities.lists.value())
+            .unwrap_or(CableLists::ALL),
         content: product.is_none_or(Product::takes_content),
         folders: product.is_none_or(Product::opens_folders),
         camera: crate::card::has_camera(board),

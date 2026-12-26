@@ -533,6 +533,7 @@ function face(
       browser: true,
       html: true,
       files: true,
+      lists: { contacts: true, messages: true, calendar: true, calls: true },
       content: true,
       folders: true,
       camera: true,
@@ -829,11 +830,18 @@ function withCompass(f: Face, compass: MockOptions["compass"]): Face {
   return compass === undefined ? f : { ...f, sensors: DEMO_SENSORS };
 }
 
-/** The face of a phone without a file system (`phonefiles=none`), which takes no files either. */
-const withoutFiles = (f: Face): Face => ({
+/** The face of a phone without a file system (`phonefiles=none`), which takes no files either; `contacts`: that gives a
+ *  computer its contacts alone. */
+const withoutFiles = (f: Face, contacts: boolean): Face => ({
   ...f,
   files: false,
-  abilities: { ...f.abilities, files: false, content: false, folders: false },
+  abilities: {
+    ...f.abilities,
+    files: false,
+    content: false,
+    folders: false,
+    ...(contacts ? { lists: { contacts: true, messages: false, calendar: false, calls: false } } : {}),
+  },
 });
 
 /** The face of a phone whose files go on its memory card alone (`cardonly=1`): none of its links takes any, and its menus'
@@ -1497,7 +1505,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   };
   const add = (entry: DemoEntry, baseFace: Face | null, why: string | null, extra: Partial<Row> = {}) => {
     const kept = entry.state.startsWith("kept");
-    const own = baseFace !== null && opts.phoneFiles === "none" ? withoutFiles(baseFace) : baseFace;
+    const contacts = opts.phoneFiles === "contacts";
+    const own =
+      baseFace !== null && (opts.phoneFiles === "none" || contacts) ? withoutFiles(baseFace, contacts) : baseFace;
     const card = own !== null && opts.cardOnly === true ? withCardOnly(own) : own;
     const both = opts.send !== undefined || opts.came !== undefined;
     const f = card !== null && both ? { ...card, send_ways: SEND_DEMO_WAYS } : card;

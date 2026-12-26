@@ -328,9 +328,10 @@ pub struct FaceAbilities {
     /// Its browser reads HTML pages. One that reads WML alone opens hardly a site of today's web as served, so a new
     /// phone with it starts with pages converted.
     pub html: bool,
-    /// It keeps files: it has a file system. One without has its contacts, messages, calendar and calls alone in *Phone
-    /// content*.
+    /// It keeps files: it has a file system. One without has its lists alone in *Phone content* ([`FaceAbilities::lists`]).
     pub files: bool,
+    /// The lists it gives a computer over its cable. An app leaves the others out, and says so.
+    pub lists: CableLists,
     /// It takes content a person installs from a computer (*Install content…*, a dropped file): some build of its model
     /// has a way in for some kind.
     pub content: bool,
@@ -367,6 +368,33 @@ pub enum FaceProgram {
     Sent,
 }
 
+/// Which lists of a person's data a phone gives a computer over its cable, each named as
+/// [`PersonalList`](ngfxe_app_model::personal::PersonalList) names it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(default)]
+pub struct CableLists {
+    /// Its contacts, its own at least.
+    pub contacts: bool,
+    /// Its text messages.
+    pub messages: bool,
+    /// Its calendar.
+    pub calendar: bool,
+    /// Its calls.
+    pub calls: bool,
+}
+
+impl Default for CableLists {
+    fn default() -> CableLists {
+        CableLists {
+            contacts: true,
+            messages: true,
+            calendar: true,
+            calls: true,
+        }
+    }
+}
+
 impl Default for FaceAbilities {
     fn default() -> FaceAbilities {
         FaceAbilities {
@@ -375,6 +403,7 @@ impl Default for FaceAbilities {
             browser: true,
             html: true,
             files: true,
+            lists: CableLists::default(),
             content: true,
             folders: true,
             camera: true,
@@ -931,6 +960,21 @@ mod tests {
         assert_eq!(
             read(r#","abilities":{"java":false}"#),
             FaceAbilities { java: false, ..all }
+        );
+        let CableLists {
+            contacts,
+            messages,
+            calendar,
+            calls,
+        } = all.lists;
+        assert!(contacts && messages && calendar && calls);
+        let lists = read(r#","abilities":{"lists":{"calls":false}}"#).lists;
+        assert_eq!(
+            lists,
+            CableLists {
+                calls: false,
+                ..all.lists
+            }
         );
     }
 }

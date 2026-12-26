@@ -29,7 +29,7 @@ import type {
 type FileMark = PhoneFile["marks"][number];
 
 /** The states a listing may be asked in:
- *  - `none`: the phone has no file system; `empty`: it holds no file; `own`: nothing of its own, only what came with it;
+ *  - `none`: the phone has no file system; `contacts`: nor does it give a computer more than its contacts; `empty`: it holds no file; `own`: nothing of its own, only what came with it;
  *  - `unknown`: what came with it can't be told apart;
  *  - `reading`: never read; `failed`: it cannot be read;
  *  - `snapshot`, `restart`: dropped, and being read again;
@@ -43,6 +43,7 @@ type FileMark = PhoneFile["marks"][number];
  *  - `off`: no phone's files can be read. */
 export const FILES_STATES = [
   "none",
+  "contacts",
   "card",
   "unread",
   "damaged",
@@ -578,12 +579,13 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
     return n === FILES.length ? NEW_PHOTO : (FILES[n] ?? NEW_PHOTO);
   };
   const deleted = new Set<string>();
+  const noFileSystem = o.state === "none" || o.state === "contacts";
   const filesOf = (): PhoneFile[] => {
     const all = FILES.map((f, i) => {
       const { held, ...rest } = listed(f, i);
       return held === undefined || o.cardOnly === true ? rest : { ...rest, held };
     }).filter((f) => !deleted.has(f.id));
-    if (o.state === "empty" || o.state === "none") return [];
+    if (o.state === "empty" || noFileSystem) return [];
     if (o.state === "unread") return [...card];
     if (o.state === "own") return all.filter((f) => f.marks.includes("prebuilt"));
     if (o.state === "unknown") return all.map((f) => ({ ...f, marks: f.marks.filter((m) => m !== "prebuilt") }));
@@ -626,7 +628,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       ...(files.some((f) => f.group === "apps")
         ? { apps: appsOf(files, o.state !== "applist" && o.cardOnly !== true) }
         : {}),
-      folders: (o.state === "none" || o.state === "unread" || o.cardOnly === true
+      folders: (noFileSystem || o.state === "unread" || o.cardOnly === true
         ? []
         : [...new Set(FILES.filter((f) => f.folder[0] === "Gallery").map((f) => f.folder.join("/"))), "Gallery/Music"]
       )
@@ -639,7 +641,7 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       ...(o.state === "card" || o.state === "damaged" || (o.card !== undefined && o.state !== "unread")
         ? { memory: { used: 1_200_000, size: 3_500_000 } }
         : {}),
-      ...(state !== "ready" || ["none", "empty", "own", "unread"].includes(o.state ?? "")
+      ...(state !== "ready" || noFileSystem || ["empty", "own", "unread"].includes(o.state ?? "")
         ? {}
         : { messages: [...MULTIMEDIA] }),
       ...(o.cardOnly === true && state === "ready" && o.state !== "unread"

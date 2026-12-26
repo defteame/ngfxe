@@ -11,7 +11,7 @@ use ngfxe_catalogue::catalogue::Catalogue;
 use ngfxe_catalogue::face::{FaceAbilities, board_face};
 use ngfxe_catalogue::support::table;
 use ngfxe_desc::content::ContentKind;
-use ngfxe_desc::{Abilities, Capabilities, Family, FamilyStatus, NetProgram, Product};
+use ngfxe_desc::{Abilities, CableLists, Capabilities, Family, FamilyStatus, NetProgram, Product};
 
 /// A phone with all of them.
 const ALL: FaceAbilities = FaceAbilities {
@@ -20,6 +20,7 @@ const ALL: FaceAbilities = FaceAbilities {
     browser: true,
     html: true,
     files: true,
+    lists: CableLists::ALL,
     content: true,
     folders: true,
     camera: true,
@@ -46,6 +47,9 @@ fn every_model_the_apps_offer_states_its_abilities() {
         assert!(a.browser.value().is_some(), "{}: a browser", m.product);
         assert!(a.html.value().is_some(), "{}: HTML pages", m.product);
         assert!(a.files.value().is_some(), "{}: files", m.product);
+        // one that keeps files on a card has its lists read there, over no cable
+        let by_files = a.card_menu.value().is_some();
+        assert!(by_files || a.lists.value().is_some(), "{}: its lists", m.product);
     }
 }
 
@@ -130,7 +134,7 @@ fn a_model_with_folders_keeps_files() {
 }
 
 /// Each model's, on every board of it: the five with all of them, one with no camera, one with none but a browser for
-/// WAP pages and packet data, and one with none.
+/// WAP pages, packet data and its lists, and the three that have none and give a computer their contacts alone.
 #[test]
 fn a_face_carries_its_model_s_abilities() {
     let no_camera = FaceAbilities { camera: false, ..ALL };
@@ -141,6 +145,7 @@ fn a_face_carries_its_model_s_abilities() {
         browser: true,
         html: false,
         files: false,
+        lists: CableLists::ALL,
         content: false,
         folders: false,
         camera: false,
@@ -150,6 +155,13 @@ fn a_face_carries_its_model_s_abilities() {
         mail: NetProgram::No,
         stream: NetProgram::No,
     };
+    // nor a browser, nor packet data
+    let contacts = FaceAbilities {
+        browser: false,
+        packet_data: false,
+        lists: CableLists::CONTACTS,
+        ..none
+    };
     for (designator, want) in [
         ("RH-20", ALL),
         ("RM-37", ALL),
@@ -158,15 +170,9 @@ fn a_face_carries_its_model_s_abilities() {
         ("NPL-5", ALL),
         ("RH-19", no_camera),
         ("NHM-7", none),
-        // nor a browser, nor packet data
-        (
-            "RH-64",
-            FaceAbilities {
-                browser: false,
-                packet_data: false,
-                ..none
-            },
-        ),
+        ("RH-64", contacts),
+        ("RM-4", contacts),
+        ("RH-18", contacts),
     ] {
         for b in product(designator).boards {
             assert_eq!(board_face(&CATALOGUE, b).map(|f| f.abilities), Ok(want), "{}", b.id);
