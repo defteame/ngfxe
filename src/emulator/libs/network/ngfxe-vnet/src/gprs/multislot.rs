@@ -102,6 +102,15 @@ pub(crate) fn class_of(v: &[u8]) -> Option<u8> {
 }
 
 impl Vnet {
+    /// How many timeslots the handset's downlink has now: those its TBF was last assigned, one without a TBF or in a
+    /// cell with one.
+    pub(crate) fn dl_slots(&self) -> u8 {
+        match &self.user_plane.multi {
+            Some(m) if self.gprs.dl.state != DlState::None => m.slots.count_ones().max(1) as u8,
+            _ => 1,
+        }
+    }
+
     /// The timeslots a new downlink TBF is assigned, a bit each, kept for its blocks: all its handset's class takes
     /// (`whole`), or the uplink's own alone.
     pub(crate) fn begin_dl_slots(&mut self, whole: bool) -> u8 {

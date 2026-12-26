@@ -26,7 +26,7 @@ impl Vnet {
     /// waiting for it; its packets and lines go at the next network pump (`ggsn_poll`). False when nothing waits.
     pub fn internet_answer(&mut self, a: &ngfxe_ipnet::inet::Answer) -> bool {
         let now = self.now;
-        self.user_plane.ip.internet_answer(now, a)
+        self.ip_out().internet_answer(now, a)
     }
 
     /// The relay's asks for the host, oldest first, each once; none without the relay (`--net relay=on`).
@@ -38,7 +38,7 @@ impl Vnet {
     /// False when no link with its id waits, or without the relay.
     pub fn relay_answer(&mut self, a: &ngfxe_ipnet::relay::Answer) -> bool {
         let now = self.now;
-        self.user_plane.ip.relay_answer(now, a)
+        self.ip_out().relay_answer(now, a)
     }
 
     /// The push-to-talk link's frames for the host, oldest first, each once; none without the service (`--net poc=on`)

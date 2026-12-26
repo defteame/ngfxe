@@ -26,7 +26,7 @@ impl Vnet {
     /// calls that may reach either.
     pub(crate) fn ip_now(&mut self) -> (&mut ngfxe_ipnet::Network, u64) {
         let (s, now, given) = (self.seconds(), self.now, self.cell.start_given);
-        let ip = &mut self.user_plane.ip;
+        let ip = self.ip_out();
         ip.mms_clock(s.wrapping_add(UNIX_AT_2000), given);
         ip.mail_clock(s.wrapping_add(UNIX_AT_2000));
         (ip, now)
