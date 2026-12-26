@@ -4,7 +4,8 @@
 //! its files deleted (`ngfxe_pc::fbus::files`), on a build of each shipped model.
 //!
 //! - Written first, through the phone's own ways: contacts with every detail on the phone and on the SIM card, each kind
-//!   of calendar entry, to-dos and (where the phone has them) a note over its services; two texts from the network, one
+//!   of calendar entry, to-dos and (where the phone has them) a note over its services; a to-do installed from a calendar
+//!   file, where the phone takes one, and saved with the keys; two texts from the network, one
 //!   written and saved with the keys, and one saved so among the templates; a missed, an answered and a dialled call.
 //! - Read, each list holds what was written. Nothing on the phone changes: both texts are still unread and the missed call
 //!   still missed, and a second read is the first again.
@@ -25,7 +26,9 @@
 
 use std::time::Duration;
 
-use ngfxe_desc::content::FsFolder;
+use ngfxe_catalogue::caps;
+use ngfxe_content::{Install, Item, JobOptions, Next, Options, plan_all};
+use ngfxe_desc::content::{ContentKind, FsFolder, Transport};
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_hostlink::virtual_pc::{Job, Outcome};
@@ -40,7 +43,7 @@ use ngfxe_phonet::fs::{self, Answer};
 use ngfxe_phonet::{cal, isi};
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
-use ngfxe_tests::session::Linked;
+use ngfxe_tests::session::{Linked, infrared_on};
 
 /// A phone at rest on every build.
 const AT_REST: u64 = 600_000_000;
@@ -206,11 +209,50 @@ fn write_entry(p: &mut Phone, icon: u8, e: &Entry<'_>) -> u8 {
 /// meeting is refused with each icon from 0 to 94 and taken with 95, and a to-do is refused with 1 and with 95 \[C:run\].
 const NO_TODOS: &[(&str, u8)] = &[("rh19-v0631", 95)];
 
-/// What of the calendar a phone keeps beyond its events: notes, and a to-do list (the 3100 has neither).
+/// What of the calendar a phone keeps beyond its events: notes, a to-do list (the 3100 has neither), and a to-do from a
+/// calendar file.
 #[derive(Clone, Copy)]
 struct Took {
     notes: bool,
     todos: bool,
+    installed: bool,
+}
+
+/// A to-do in a calendar file, as another program writes one.
+const RENEW: &[u8] =
+    b"BEGIN:VCALENDAR\r\nVERSION:1.0\r\nBEGIN:VTODO\r\nSUMMARY:Renew the card\r\nDUE:20260925T120000\r\n\
+                       PRIORITY:2\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+
+/// Installs [`RENEW`] as the app does, by the build's own route, and saves it on the phone; whether the build takes one.
+fn install_todo(p: &mut Phone, build: &str, select: bool) -> bool {
+    let caps = caps::by_id(build).expect("the build's caps");
+    if !caps.takes(ContentKind::VCalendar) {
+        return false;
+    }
+    for k in infrared_on(build) {
+        p.d.press(&k);
+    }
+    p.rest(1);
+    p.press("end");
+    p.rest(3);
+    let options = Options {
+        transports: &[Transport::Irda],
+        ..Options::default()
+    };
+    let plan = plan_all(&[Item::new("renew.vcs", RENEW)], caps, &options).remove(0);
+    let mut install = Install::new(plan.expect("a plan"), JobOptions::default());
+    let mut next = install.start();
+    while let Next::Run(job) = next {
+        next = install.next(&Ok(p.job(job)));
+    }
+    assert!(matches!(next, Next::Done(_)), "{}: {next:?}", p.test);
+    p.rest(4);
+    // "Calendar note received": shown, then saved
+    p.press(if select { "select select" } else { "lsk lsk lsk" });
+    p.rest(3);
+    p.press("end end");
+    p.rest(2);
+    true
 }
 
 /// Puts everything on the phone; what of the calendar it took.
@@ -239,6 +281,7 @@ fn write(p: &mut Phone, build: &str) -> Took {
     // (`NO_TODOS`) refuses it, and its meetings take the icon measured there alone
     let stamps = Entry {
         kind: cal::Kind::Todo,
+        end: [7, 0xEA, 12, 25, 15, 0],
         priority: 0x30,
         text: "Buy stamps",
         ..PLAIN
@@ -283,6 +326,7 @@ fn write(p: &mut Phone, build: &str) -> Took {
     };
     let book = Entry {
         kind: cal::Kind::Todo,
+        what: 0x80,
         priority: 0x10,
         done: 1,
         text: "Return the book",
@@ -339,6 +383,7 @@ fn write(p: &mut Phone, build: &str) -> Took {
         p.press("end end");
         p.rest(2);
     }
+    let installed = install_todo(p, build, select);
     for (from, text) in [("+15550123", "Hello there"), ("+15550177", "=2+2 is <i>four</i>")] {
         p.d.command(Command::SmsIn {
             from: from.to_owned(),
@@ -347,7 +392,11 @@ fn write(p: &mut Phone, build: &str) -> Took {
         p.rest(12);
     }
     calls(p);
-    Took { notes, todos }
+    Took {
+        notes,
+        todos,
+        installed,
+    }
 }
 
 /// A call nobody answers, one that is answered, one that is made.
@@ -494,19 +543,22 @@ fn read(p: &mut Phone, took: Took) -> Personal {
         "{test}"
     );
     assert_eq!(event("Water the plants").kind, EventKind::Reminder, "{test}");
-    let todos: Vec<_> = cal
+    // a to-do is due at its start, whatever its end says, and one written without a day has none
+    let mut todos: Vec<_> = cal
         .todos
         .iter()
-        .map(|t| (t.text.as_str(), t.priority, t.done))
+        .map(|t| (t.text.as_str(), t.due, t.priority, t.done))
         .collect();
-    let want: &[(&str, Priority, bool)] = if took.todos {
-        &[
-            ("Buy stamps", Priority::High, false),
-            ("Return the book", Priority::Low, true),
-        ]
-    } else {
-        &[]
-    };
+    todos.sort_by_key(|t| t.0);
+    let mut want = Vec::new();
+    if took.todos {
+        want.push(("Buy stamps", when(20, 12, 0), Priority::High, false));
+        if took.installed {
+            let due = When::new(2026, 9, 25, 12, 0, 0);
+            want.push(("Renew the card", due, Priority::Medium, false));
+        }
+        want.push(("Return the book", None, Priority::Low, true));
+    }
     assert_eq!(todos, want, "{test}");
     let said: Vec<_> = cal.notes.iter().map(|n| n.text.as_str()).collect();
     assert_eq!(
@@ -586,7 +638,12 @@ fn exported(test: &str, all: &Personal, took: Took, imei: &str, keep: Option<&st
     let ics = text("Calendar.ics");
     for (line, n) in [
         ("BEGIN:VEVENT", 5),
-        ("BEGIN:VTODO", if took.todos { 2 } else { 0 }),
+        (
+            "BEGIN:VTODO",
+            if took.todos { 2 } else { 0 } + usize::from(took.installed),
+        ),
+        ("DUE:20261220T120000", usize::from(took.todos)),
+        ("DUE:20260925T120000", usize::from(took.installed)),
         ("DTSTART:20261208T100000", 1),
         ("DTEND;VALUE=DATE:20261227", 1),
         ("RRULE:FREQ=WEEKLY", 1),
@@ -749,9 +806,10 @@ fn trial(build: &str) {
     exported(&test, &first, took, &who.imei, scratch.kept().then_some(scratch.path()));
     let again = files(&mut p);
     say(&format!(
-        "{test}: PASS ({} its notes, {} its to-dos; {again})",
+        "{test}: PASS ({} its notes, {} its to-dos, {} one from a calendar file; {again})",
         if took.notes { "with" } else { "without" },
-        if took.todos { "with" } else { "without" }
+        if took.todos { "with" } else { "without" },
+        if took.installed { "with" } else { "without" }
     ));
 }
 

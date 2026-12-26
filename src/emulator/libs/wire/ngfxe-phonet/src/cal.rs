@@ -13,7 +13,7 @@
 //! | 10 | its number, 4 bytes |
 //! | 14 | the alarm, minutes before the start, 4 bytes; all ones for none |
 //! | 21 | the icon |
-//! | 27 | what a calendar entry is |
+//! | 27 | what a calendar entry is; `80` for a to-do without a day |
 //! | 28, 34 | the start and the end: the year in 2 bytes, month, day, hour, minute |
 //! | 40 | how often it comes again, in hours, 2 bytes; `FFFE` monthly, `FFFF` yearly, 0 never |
 //! | 42 | the year of birth, 2 bytes; `FFFF` for none |
@@ -23,6 +23,11 @@
 //! | 50 | the text's characters, 2 bytes |
 //! | 52 | the second text's characters: a meeting's place, a call's number |
 //! | 54 | the two texts, UCS-2 |
+//!
+//! A to-do is due at its start. Its end is no day of its own: 6220 04.08 leaves what was in memory there for one that came
+//! by a synchronisation (a day in 2112), and every build shows the start of one written with two different days. One
+//! without a day has the build's first day at both places, 1 January 1980 or 2002, whatever was written, and is shown
+//! with dashes \[C:run on eleven builds of the 6220, 6610i, 7250i, 5140, 3220, 6020 and 6230\].
 
 use alloc::vec::Vec;
 
@@ -39,6 +44,8 @@ pub const PN_CALENDAR: u8 = 0x13;
 pub const LIST: u8 = 0x9E;
 /// One entry (answer `0x7E`).
 pub const READ: u8 = 0x7D;
+/// Byte 27 of a to-do without a day.
+const NO_DAY: u8 = 0x80;
 /// How many numbers an answer holds at most \[C:run\]: more are asked for after its last.
 pub const PER_LIST: usize = 50;
 
@@ -143,7 +150,7 @@ pub fn entry(p: &[u8]) -> Option<Entry> {
         1 => Entry::Todo(Todo {
             location,
             text: words,
-            due: time(p, 34),
+            due: if *p.get(27)? == NO_DAY { None } else { time(p, 28) },
             priority: match *p.get(44)? {
                 0x10 => Priority::Low,
                 0x30 => Priority::High,
@@ -259,10 +266,11 @@ mod tests {
 
     #[test]
     fn a_to_do_and_a_note() {
-        let day = [0x07, 0xEA, 12, 20, 12, 0];
+        // as 6220 04.08 answers one that came by a synchronisation: no end but what was in memory
+        let (day, left) = ([0x07, 0xEA, 12, 20, 12, 0], [0x08, 0x40, 2, 24, 3, 42]);
         let p = answer(
             1,
-            &[(27, &[1]), (28, &day), (34, &day), (44, &[0x30, 1])],
+            &[(27, &[1]), (28, &day), (34, &left), (44, &[0x30, 1])],
             "Buy stamps",
             "",
         );
@@ -294,9 +302,16 @@ mod tests {
                 text: "A first note".to_string()
             }))
         );
-        // a to-do without a day
-        let p = answer(1, &[(34, &[0x07, 0xBC, 1, 1, 0, 0]), (44, &[0x10])], "Some day", "");
-        assert!(matches!(entry(&p), Some(Entry::Todo(t)) if t.due.is_none() && t.priority == Priority::Low));
+        // a to-do without a day, as the builds that count from 1980 and those that count from 2002 answer it
+        for first in [[0x07, 0xBC, 1, 1, 0, 0], [0x07, 0xD2, 1, 1, 0, 0]] {
+            let p = answer(
+                1,
+                &[(27, &[0x80]), (28, &first), (34, &first), (44, &[0x10])],
+                "Some day",
+                "",
+            );
+            assert!(matches!(entry(&p), Some(Entry::Todo(t)) if t.due.is_none() && t.priority == Priority::Low));
+        }
     }
 
     #[test]
