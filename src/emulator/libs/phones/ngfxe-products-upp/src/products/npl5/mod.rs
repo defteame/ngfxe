@@ -221,6 +221,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     thermometer: Some(&THERMOMETER),
     buzzer: None,
     fm_input: None,
+    mic_gain: None,
     volume: &VOLUME,
     scale: None,
 };

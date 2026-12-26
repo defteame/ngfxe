@@ -284,3 +284,19 @@ fn the_codec_control_is_audioctrlr_on_the_uem() {
     assert!(u.uemek().is_none());
     assert_eq!(u.codec_control(), audio::CODEC_ON);
 }
+
+/// A UEM whose board records its own microphone's gain: the input is silence while nothing is on it, and the gain is
+/// the reference where the phone sets the board's.
+#[test]
+fn the_uem_s_microphone_is_the_one_connected() {
+    use ngfxe_pmic_uem::{audio, reg};
+    let mut u = zeroed();
+    u.set_mic_gain(Some(12));
+    // the internal microphone in a recording, then MIC2 with no headset
+    u.reg[reg::AUDIO_CTRL] = 0x3DC7;
+    assert_eq!(u.codec_control(), 0x3DC7);
+    u.reg[reg::AUDIO_CTRL] = 0x3BD7;
+    assert_eq!(u.codec_control(), 0x3BD7 & !audio::MIC_SEL);
+    u.headset_present = true;
+    assert_eq!(u.codec_control(), 0x3BD7, "a headset's microphone, a step louder");
+}

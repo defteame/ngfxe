@@ -530,6 +530,25 @@ fn a_board_s_volume_references_move_no_digest() {
     }
 }
 
+/// No UPP board records its own microphone's gain, so on every one the microphone's gain counts from the UEM's own
+/// reference, whichever input the phone selects.
+#[test]
+fn the_upp_boards_keep_the_uem_s_microphone_reference() {
+    let upp = CATALOGUE
+        .boards()
+        .filter(|b| matches!(b.step_node.silicon.facts, SocFacts::Upp(_)));
+    let mut seen = 0;
+    for b in upp {
+        for c in b.step_node.companions {
+            if let CompanionSetup::Uem(s) = c.setup {
+                assert!(s.mic_gain.is_none(), "{}", b.id);
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 0, "a UPP board with a power chip");
+}
+
 /// Negative control (3): a value changed moves the digest, each to a digest of its own.
 #[test]
 fn a_value_changed_moves_the_digest() {

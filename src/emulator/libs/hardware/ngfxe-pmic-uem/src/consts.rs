@@ -93,8 +93,17 @@ pub mod audio {
     pub const MIC_ON: u16 = 0x2000;
     /// `AudioCtrlR`'s microphone input and gain as the MCU programs them for the internal microphone in a call or a
     /// recording: `MicSel` 3 (MIC1, 20 dB; bits 11 and 10) and `MicGainCtrl` 12 (bits 7–4) \[C: the MCU's writes\].
-    /// A UEMEK's [`crate::Uem::codec_control`] gives these while the part's own microphone fields are unread \[S\].
+    /// A UEMEK's [`crate::Uem::codec_control`] gives these where the board doesn't record its own microphone's gain
+    /// ([`crate::Uem::set_mic_gain`]) \[S\].
     pub const MIC_REFERENCE: u16 = 0x0CC0;
+    /// `AudioCtrlR`'s `MicSel`, bits 14, 11 and 10: the microphone's input and its first amplifier \[C:fw: Phoenix's\].
+    pub const MIC_SEL: u16 = 0x4C00;
+    /// `AudioCtrlR`'s `MicGainCtrl`, bits 7–4: the second amplifier's code, 1.5 dB a step \[C:fw: Phoenix's\].
+    pub const MIC_GAIN: u16 = 0x00F0;
+    /// Where [`MIC_GAIN`]'s code sits.
+    pub const MIC_GAIN_SHIFT: u32 = 4;
+    /// The code of [`MIC_REFERENCE`]'s gain.
+    pub const MIC_GAIN_REFERENCE: u8 = 12;
     /// `AudioCtrlR`'s bits 13–8 (`ADCEna`, `DACEna`, `MicSel` and `RXAOSel`), all 0 while the FM receiver's sound is on
     /// the outputs \[D\]. The radio opening writes `0x1BDC` → `0x3BDC` → `0x33DC` → `0x30DC` → `0x00DC` (6220 06.34;
     /// `0x00D9` on 6610i 03.10 and 7250i 05.41) and its switch-off `0x10DC` → `0x18DC` → `0x1BDC`. A call passes

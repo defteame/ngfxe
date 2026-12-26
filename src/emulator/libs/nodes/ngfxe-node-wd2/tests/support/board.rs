@@ -103,6 +103,7 @@ static POWER: UemSetup = UemSetup {
     thermometer: None,
     buzzer: None,
     fm_input: None,
+    mic_gain: None,
     volume: &[],
     scale: None,
 };

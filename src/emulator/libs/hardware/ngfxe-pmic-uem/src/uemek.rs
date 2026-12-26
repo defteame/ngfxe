@@ -108,7 +108,15 @@ pub const CODEC_SOUND: u16 = 0x0040;
 /// and back at the End key \[C:run\].
 pub const CODEC_MIC: u16 = 0x0080;
 
-/// Device 2's register whose bits 15–13 select the analog input the outputs carry: `0x16`.
+/// Where the second amplifier's code of the microphone's path sits in [`CODEC_REG`], four bits: 1.5 dB a step from
+/// 0 dB, the UEM's `MicGainCtrl` \[C:fw: Phoenix's BB4.5 audio routing for the UEME, the FN's setter of the field,
+/// read for facts\]. The phones' writes agree \[C:run\]: 11 on the 3220 (`0x2C40`), 13 on the 7610 (`0x3440`), 15 on
+/// the 6230 (`0x3C55`).
+pub const MIC_GAIN_SHIFT: u32 = 10;
+
+/// Device 2's register whose bits 15–13 select the analog input, the UEM's `MicSel`: `0x16` \[C:fw: Phoenix's BB4.5
+/// audio routing for the UEME, the FN's setter of the field, read for facts\]. 1 is MIC2 at 0 dB, 2 MIC2 at 20 dB, 3
+/// MIC1 at 20 dB, 4 MIC3 at 0 dB, 5 MIC3 at 20 dB, 0 none, and 7 the FM receiver's ([`INPUT_FM`]).
 pub const INPUT_REG: usize = 0x16;
 /// Where the input's three bits sit in [`INPUT_REG`].
 pub const INPUT_SHIFT: u32 = 13;

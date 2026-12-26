@@ -249,25 +249,46 @@ impl Uem {
     /// (`ngfxe_ip_upp::uif::codec`): its paths, bits 12 and 13 ([`crate::audio::CODEC_ON`], [`crate::audio::MIC_ON`]),
     /// and the microphone's input and gain. On the UEM it is the register itself. A UEMEK's audio driver never writes
     /// `AudioCtrlR` and powers the converters with device 2's `0x15` instead ([`crate::uemek`]) \[C:run, D\]: there
-    /// bit 6 gives bit 12, bit 7 gives bit 13, and the microphone's input and gain are [`crate::audio::MIC_REFERENCE`],
-    /// the internal microphone's as the UEM's driver programs it \[S\].
+    /// bit 6 gives bit 12 and bit 7 gives bit 13.
+    ///
+    /// The microphone's input and gain follow the phone where the board records the gain of its own microphone
+    /// ([`Uem::set_mic_gain`]): the input is the one selected if it has a microphone on it (MIC1 has the phone's own,
+    /// MIC2 a headset's while one is in, MIC3 none), otherwise none; and the gain is as far from
+    /// [`crate::audio::MIC_GAIN_REFERENCE`] as the phone's is from the board's. So a phone hears its own microphone as
+    /// loud as the UEM's reference whatever code its board needs for that, and a headset's as much louder or softer as
+    /// it sets it \[S: a headset's microphone as sensitive as the phone's\]. Without the board's gain a UEMEK gives
+    /// [`crate::audio::MIC_REFERENCE`], the internal microphone's as the UEM's driver programs it \[S\].
     #[must_use]
     pub fn codec_control(&self) -> u16 {
-        let Some(ek) = self.uemek() else {
-            return self.reg[crate::reg::AUDIO_CTRL];
+        use crate::audio::{CODEC_ON, MIC_GAIN, MIC_GAIN_REFERENCE, MIC_GAIN_SHIFT, MIC_ON, MIC_REFERENCE, MIC_SEL};
+        let set = match self.uemek() {
+            None => self.reg[crate::reg::AUDIO_CTRL],
+            Some(ek) => {
+                let (r, input) = (ek.reg[uemek::CODEC_REG], ek.reg[uemek::INPUT_REG] >> uemek::INPUT_SHIFT);
+                let sound = if r & uemek::CODEC_SOUND != 0 { CODEC_ON } else { 0 };
+                let mic = if r & uemek::CODEC_MIC != 0 { MIC_ON } else { 0 };
+                if self.mic_gain.is_none() {
+                    return sound | mic | MIC_REFERENCE;
+                }
+                let gain = (r >> uemek::MIC_GAIN_SHIFT & 0xF) << MIC_GAIN_SHIFT;
+                sound | mic | (input & 4) << 12 | (input & 3) << 10 | gain
+            }
         };
-        let r = ek.reg[uemek::CODEC_REG];
-        let sound = if r & uemek::CODEC_SOUND != 0 {
-            crate::audio::CODEC_ON
-        } else {
-            0
+        let Some(own) = self.mic_gain else {
+            return set;
         };
-        let mic = if r & uemek::CODEC_MIC != 0 {
-            crate::audio::MIC_ON
-        } else {
-            0
+        // MicSel 3 is MIC1, 1 and 2 are MIC2
+        let connected = match set & MIC_SEL {
+            0x0C00 => true,
+            0x0400 | 0x0800 => self.headset_present,
+            _ => false,
         };
-        sound | mic | crate::audio::MIC_REFERENCE
+        let sel = if connected { set & MIC_SEL } else { 0 };
+        let code = (set & MIC_GAIN) >> MIC_GAIN_SHIFT;
+        let gain = (code + u16::from(MIC_GAIN_REFERENCE))
+            .saturating_sub(u16::from(own))
+            .min(15);
+        set & !(MIC_SEL | MIC_GAIN) | sel | gain << MIC_GAIN_SHIFT
     }
 
     /// The vibra.

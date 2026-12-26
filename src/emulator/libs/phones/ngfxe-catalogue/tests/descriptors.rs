@@ -789,6 +789,7 @@ impl Walker {
             buzzer,
             fm_input,
             scale,
+            mic_gain,
             volume,
         } = s;
         for a in *adc {
@@ -836,6 +837,9 @@ impl Walker {
         }
         if let Some(f) = scale {
             self.fact(&format!("{what}.scale"), f);
+        }
+        if let Some(f) = mic_gain {
+            self.fact(&format!("{what}.mic_gain"), f);
         }
         if let Some(t) = thermometer {
             let UemThermometer {

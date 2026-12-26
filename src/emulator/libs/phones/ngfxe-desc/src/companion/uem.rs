@@ -267,6 +267,12 @@ pub struct UemSetup {
     /// early UEM; the 8310's board wires its receiver to MIC3 and gets there by its chip, so it says nothing (saying
     /// [`FmInput::Mic3`] would move its digest). In the machine digest only where it is set.
     pub fm_input: Option<Fact<FmInput>>,
+    /// The gain the phone gives its own microphone in a call, the code of the microphone path's second amplifier
+    /// (`MicGainCtrl`, 1.5 dB a step). With it the machine hears the microphone the phone selects, a headset's too, at
+    /// the gain it sets, its own at this one as the host's sound comes (`ngfxe_pmic_uem::Uem::set_mic_gain`). `None`:
+    /// not recorded, and the companion's model hears its own microphone as the UEM's reference. In the machine digest
+    /// only where it is set.
+    pub mic_gain: Option<Fact<u8>>,
     /// The phone's sounds at their default settings ([`VolumeRef`]); empty where not read, and every sound then plays
     /// as its words come, whatever its setting. Not in the machine digest: the machine never hears itself.
     pub volume: &'static [VolumeRef],
@@ -375,6 +381,7 @@ impl DigestRecord for UemSetup {
             // how the phone's pulses sound: the machine never hears them, so snapshots and dies do not depend on it
             buzzer: _,
             fm_input,
+            mic_gain,
             // how loud its sounds play, likewise
             volume: _,
             scale,
@@ -391,6 +398,9 @@ impl DigestRecord for UemSetup {
         }
         if let Some(scale) = scale {
             w.field("scale", scale);
+        }
+        if let Some(gain) = mic_gain {
+            w.field("mic-gain", gain);
         }
     }
 }

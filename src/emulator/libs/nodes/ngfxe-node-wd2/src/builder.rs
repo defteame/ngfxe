@@ -615,6 +615,12 @@ fn power_chip(n: &ResolvedNode, cx: &mut Ctx, o: &Wd2Options) -> Result<Box<Uem>
     uem.bind_timer(wiring::cb::UEM_WDOG, 0);
     uem.set_destructive(o.run.wdt_strict);
     uem.connect_int(wiring::UEM_INT);
+    // the microphones as the phone selects them, where the board records its own one's gain
+    let own = companion_setup(n)?.mic_gain.as_ref();
+    uem.set_mic_gain(
+        own.map(|g| need(g, "the gain of the phone's own microphone"))
+            .transpose()?,
+    );
     Ok(uem)
 }
 
@@ -1451,6 +1457,7 @@ mod tests {
         thermometer: None,
         buzzer: None,
         fm_input: None,
+        mic_gain: None,
         volume: &[],
         scale: None,
     };

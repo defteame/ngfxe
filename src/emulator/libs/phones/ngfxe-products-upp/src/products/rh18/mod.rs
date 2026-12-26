@@ -155,6 +155,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     // the ringing tones: a buzzer on the UEM's Buzz0 (the engine chapter p.21)
     buzzer: Some(&audio::BUZZER_5140287),
     fm_input: None,
+    mic_gain: None,
     volume: &VOLUME,
     scale: None,
 };

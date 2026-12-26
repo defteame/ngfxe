@@ -114,6 +114,9 @@ pub struct Uem {
     /// Whether the board wires its FM receiver to MIC3 ([`Uem::set_fm_by_mic3`]).
     #[skip(wiring)]
     pub(crate) fm_by_mic3: bool,
+    /// `MicGainCtrl` as the phone sets it for its own microphone, where the board records it ([`Uem::set_mic_gain`]).
+    #[skip(wiring)]
+    pub(crate) mic_gain: Option<u8>,
     /// The last value written to each register's write port.
     #[state]
     pub reg: [u16; NREGS],
@@ -369,6 +372,7 @@ impl Uem {
             light_by_level: false,
             klight_by_level: false,
             fm_by_mic3: false,
+            mic_gain: None,
             reg: [0; NREGS],
             secr: SecurityResponse([0x0001, 0, 0, 0]),
             status_set: 0,
@@ -518,6 +522,14 @@ impl Uem {
     /// no section holds it.
     pub fn set_fm_by_mic3(&mut self, on: bool) {
         self.fm_by_mic3 = on;
+    }
+
+    /// The gain the phone gives its own microphone (MIC1) in a call, `MicGainCtrl`'s code: with it
+    /// [`Uem::codec_control`] follows the input and the gain the phone selects, a headset's microphone on MIC2 and
+    /// nothing on MIC3. `None`, as built: a board that doesn't record it. A board's wiring: no reset moves it and no
+    /// section holds it.
+    pub fn set_mic_gain(&mut self, own: Option<u8>) {
+        self.mic_gain = own;
     }
 
     /// Connects UEMINT to the fabric as `source`. Unconnected, the UEM still latches and answers; it raises nothing.

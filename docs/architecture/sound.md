@@ -69,6 +69,19 @@ The references are the board's. A build that writes another code at a default (t
 above its 05.22) plays by that code against them. They are not in the machine digest: they change no die or
 snapshot, and the guest never sees the level.
 
+## The microphone
+
+The host gives one microphone sound: a file, the built-in phrase or a live microphone. Each codec frame's word is that
+sound's sample through the companion's microphone path (`Uem::codec_control`, `uif::codec::mic_word`): the input the
+phone selects, and its amplifier's gain in 1.5 dB steps.
+
+- MIC1 is the phone's own microphone. MIC2 is a headset's, and hears nothing while none is plugged in. MIC3 is the FM
+  receiver's input on the phones that have one, and never a microphone.
+- A board may name the gain its phone gives its own microphone in a call (`UemSetup::mic_gain`). At that gain the
+  host's sound goes in as it comes, and at any other it is as much louder or softer. A headset's microphone gives a
+  smaller signal and the phone gives it more gain; that difference is heard here, for the host's sound is the same.
+- Without that fact the gain counts from the UEM's own reference, whichever input is selected.
+
 ## The buzzer and the radio
 
 The 8310 rings through its buzzer. Its level is the pulse width the firmware sets (`BPWMR`), and its sound the

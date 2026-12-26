@@ -406,6 +406,52 @@ fn uemek_codec_control_reads_the_converters_from_device_2() {
     b.round_trip_at_end();
 }
 
+/// On a board that records its own microphone's gain, a UEMEK's codec control follows the input and the gain the phone
+/// selects: its own microphone at the board's gain is the reference, a step more or less is 1.5 dB, a headset's is
+/// heard while one is in, and an input with no microphone on it is silence. The values are the 7610's own microphone's
+/// (`0x15` `0x34C0`, input 3) and a headset's a step up \[C:run, S\].
+#[test]
+fn uemek_codec_control_follows_the_microphone_the_phone_selects() {
+    use ngfxe_pmic_uem::audio;
+    let mut b = uemek_bench("uemek-mic");
+    let ctl = |b: &Bench| b.uem[0].codec_control();
+    let (both, own) = (audio::CODEC_ON | audio::MIC_ON, 13);
+    b.wr2(0x15, 0x34C0, PC_AUDIO);
+    b.wr2(0x16, 0x6000 | 0x0400, PC_AUDIO);
+    assert_eq!(ctl(&b), both | audio::MIC_REFERENCE, "a board that doesn't record it");
+    b.uem[0].set_mic_gain(Some(own));
+    assert_eq!(
+        ctl(&b),
+        both | audio::MIC_REFERENCE,
+        "its own microphone at its own gain"
+    );
+    for (code, gain) in [(14, 13), (15, 14), (11, 10), (0, 0)] {
+        b.wr2(0x15, 0x00C0 | code << 10, PC_AUDIO);
+        assert_eq!(ctl(&b), both | 0x0C00 | gain << 4, "code {code}");
+    }
+    b.wr2(0x15, 0x38C0, PC_AUDIO);
+    // the inputs without a headset, then with one: MIC2 at 0 and at 20 dB; none, MIC3's two and the FM receiver's stay
+    // silent
+    for headset in [false, true] {
+        b.uem[0].set_headset(&mut b.ctx, headset);
+        for (sel, want) in [
+            (0, 0),
+            (1, 0x0400),
+            (2, 0x0800),
+            (3, 0x0C00),
+            (4, 0),
+            (5, 0),
+            (6, 0),
+            (7, 0),
+        ] {
+            b.wr2(0x16, sel << 13 | 0x0400, PC_AUDIO);
+            let want = if headset || sel == 3 { want } else { 0 };
+            assert_eq!(ctl(&b), both | want | 0x00D0, "input {sel}, headset {headset}");
+        }
+    }
+    b.round_trip_at_end();
+}
+
 /// The FM receiver's route (`Uem::fm_route`): on the UEMEK, device 2's `0x16` selecting input 7 as 3.17 sets it while
 /// its radio plays, and no other input (the idle's 2, a call's 3, the loop's 0); on the UEM, `AudioCtrlR` with bits
 /// 13-8 clear as 06.34 sets it, and not a call's or the idle's values. Device 1's `AudioCtrlR` is not the UEMEK's
