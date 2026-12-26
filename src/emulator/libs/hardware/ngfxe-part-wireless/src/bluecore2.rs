@@ -25,8 +25,10 @@
 //! - The driver writes the chip's persistent keys, each a CSR BCCMD SETREQ (descriptor `0xC2`, variable `0x7003`) in a
 //!   vendor command (`0xFC00`), answered by the same message as a GETRESP whose status is 0. A warm reset (variable
 //!   `0x4002`) has no answer: the chip restarts and says it is ready again. In between it asks the chip's version
-//!   (parameters `F3 21 01`), and takes a vendor event: `F3 . 21 00 01`, a count and as many characters
-//!   (`0x508419C4`).
+//!   (parameters `F3 21 01`), and takes a Command Status and then a vendor event: `F3 . 21 00 01`, a count and as many
+//!   characters (`0x508419C4`). 4.0421.4's driver needs the status: it reads 8 bytes for the answer and 14 more once they
+//!   are a Command Status, and faults on a vendor event cut to 8 (`btchipman.dll`, `0x50833470`). 7.0642.0's passes it
+//!   over (`0x508422E0`).
 //! - The version chooses the table of keys the driver writes. Seven codes of four characters are known to it, any other
 //!   ends the start with an error \[C:fw\]. Which one the 7610's chip gives is not read; [`Config::version`] names it.
 //!
@@ -372,7 +374,7 @@ impl BlueCore2 {
         }
         if self.ready_at != 0 && now >= self.ready_at && self.awake() {
             self.ready_at = 0;
-            self.send(&READY);
+            self.send(&status(0));
         }
         self.fetch(now);
         if self.busy_at == 0 && self.free_at == 0 && !self.busy_after {
@@ -550,6 +552,7 @@ impl BlueCore2 {
             [0xF3, a, b, ..] => {
                 let v = self.version;
                 let n = v.len() as u8;
+                self.send(&status(op::VENDOR));
                 self.send(&[
                     kind::EVENT,
                     0xFF,
@@ -608,5 +611,8 @@ impl BlueCore2 {
     }
 }
 
-/// The ready event: a Command Status for opcode 0, status 0, one command allowed.
-const READY: [u8; 7] = [kind::EVENT, 0x0F, 4, 0x00, 0x01, 0x00, 0x00];
+/// A Command Status for `opcode`: status 0, one command allowed. For opcode 0 it says that the chip is ready.
+const fn status(opcode: u16) -> [u8; 7] {
+    let [lo, hi] = opcode.to_le_bytes();
+    [kind::EVENT, 0x0F, 4, 0x00, 0x01, lo, hi]
+}

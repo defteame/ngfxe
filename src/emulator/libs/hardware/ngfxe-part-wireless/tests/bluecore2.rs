@@ -179,15 +179,19 @@ fn cts_is_busy_after_an_answer() {
     assert!(!m.cts());
 }
 
-/// The version as the driver takes it: the count of its characters, then one of the codes it knows. A variable it does
-/// not have is refused.
+/// The version as the driver takes it: a Command Status first, then the count of its characters and one of the codes it
+/// knows. A variable it does not have is refused.
 #[test]
 fn the_version_has_its_length() {
     let (mut m, mut h) = Host::new();
     h.link(&mut m);
     assert_eq!(
         h.ask(&mut m, &[0x01, 0x00, 0xFC, 0x03, 0xF3, 0x21, 0x01]),
-        [4, 0xFF, 10, 0xF3, 0, 0x21, 0, 1, 4, b'0', b'6', b'c', b'c', 0]
+        [
+            [4, 0x0F, 4, 0, 1, 0x00, 0xFC, 0].as_slice(),
+            &[4, 0xFF, 10, 0xF3, 0, 0x21, 0, 1, 4, b'0', b'6', b'c', b'c', 0],
+        ]
+        .concat()
     );
     let mut other = CLOCK_KEY;
     other[11] = 0x04;
