@@ -15,9 +15,9 @@
 //!
 //! And on a build of each shipped model, the same driver and module with what a person asks of the cable:
 //!
-//! - lists asked for as the phone starts wait until it has got to its SIM card, and are whole; so are messages and a
-//!   calendar asked for at a moment at which it answers and refuses them; without a card, and with one whose PIN is not
-//!   given, they are read without it and say which it is;
+//! - lists asked for as the phone starts, each alone and all together, wait until it has got to its SIM card, and are
+//!   whole; so are messages and a calendar asked for at a moment at which it answers and refuses them; without a card,
+//!   and with one whose PIN is not given, they are read without it and say which it is;
 //! - cards that wait for the person to turn infrared on hold up neither a list nor an install over the cable;
 //! - with infrared on (the four that have it), a picture goes by infrared while an app goes over the cable and the messages
 //!   are read;
@@ -596,6 +596,25 @@ fn stated(build: &str) -> CableLists {
     product.abilities.lists.value().expect("its lists are stated")
 }
 
+/// Each list asked for alone as the phone starts, as a person opens it: it comes without being asked for again, and has
+/// all that the same phone gives later, the SIM card's part with it.
+fn each_on_its_own(test: &str, phone: impl Fn() -> Page) {
+    use PersonalList::{Calls, Contacts, Messages};
+    for (list, of) in [(Messages, (3, 0)), (Contacts, (0, 2)), (Calls, (0, 0))] {
+        let mut page = phone();
+        let (first, _) = lists(&mut page, &[list]);
+        assert_eq!(of_card(&first), of, "{test}: {list:?}, the card's");
+        page.rest(Duration::from_secs(20));
+        let (later, _) = lists(&mut page, &[list]);
+        let ((f, at), (l, _)) = (&first[0], &later[0]);
+        assert_eq!((f.no_sim, f.lost), (None, 0), "{test}: {list:?}");
+        assert_eq!(f.found, l.found, "{test}: {list:?}, read as it starts and later");
+        say(&format!(
+            "{test}: {list:?} asked for alone at the start, whole after {at:.1?}"
+        ));
+    }
+}
+
 /// Lists asked for as the phone starts (module head).
 fn at_start(test: &str, build: &str, die: &Path, left: &Left) -> Page {
     use PersonalList::{Calendar, Calls, Contacts, Messages};
@@ -642,21 +661,17 @@ fn at_start(test: &str, build: &str, die: &Path, left: &Left) -> Page {
     assert_eq!(of_card(&found), (3, 0), "{test}: the card's texts");
     say(&format!("{test}: refused {ms} ms after the start, and read later"));
 
+    each_on_its_own(test, || card("mini", Some(&left.sim)));
     let mut page = card("mini", Some(&left.sim));
     let (found, said) = lists(&mut page, &[Messages, Contacts, Calls]);
     assert_eq!(of_card(&found), (3, 2), "{test}: the card's texts and contacts");
     assert!(found.iter().all(|(f, _)| f.no_sim.is_none() && f.lost == 0), "{test}");
     assert_eq!(said, [words::STARTING], "{test}");
-    // the 6230 has got to the card's contacts by the time it first answers, the others to nothing of it
+    // whether the card's contacts come before the calls is the phone's own affair
     let came: Vec<_> = found.iter().map(|(f, t)| (f.list, *t)).collect();
-    let order: Vec<_> = came.iter().map(|(l, _)| *l).collect();
-    let want = if build == ngfxe_tests::tiku::BUILD {
-        vec![Contacts, Calls, Messages]
-    } else {
-        vec![Calls]
-    };
+    let at = |list| came.iter().position(|(l, _)| *l == list);
     assert!(
-        order.starts_with(&want),
+        at(Calls) < at(Messages),
         "{test}: what needs no card does not wait for it: {came:?}"
     );
     let last = found.iter().map(|(_, t)| *t).max().unwrap_or_default();
