@@ -268,10 +268,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub sends: bool,
-    /// It installs Symbian apps (its build's content caps): said among what goes onto it.
-    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
-    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
-    pub symbian_apps: bool,
+    /// What it takes from a computer (its build's content caps), as the app says it before anything is chosen (`Java apps,
+    /// ringtones, pictures and business cards`). Omitted where the build's are not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub takes: Option<String>,
     /// Its own files can be read from its flash (*Phone content*, *Export all content…*).
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]

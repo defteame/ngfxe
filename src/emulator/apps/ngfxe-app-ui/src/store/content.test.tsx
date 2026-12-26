@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "../app/App";
 import { ngMock, renderIn, started, until } from "../test/harness";
 import { stageWords } from "../model/content/says";
-import { CONTENT_INSTALLABLE, ended, INSTALLABLE, ON_THE_PHONE } from "./content";
+import { ended, ON_THE_PHONE } from "./content";
 
 const jar = () => new File([new Uint8Array([0x50, 0x4b, 3, 4])], "Game.jar");
 const nor = () => new File([new Uint8Array([0xff, 0xff, 0xff, 0xff])], "phone.nor");
@@ -173,7 +173,7 @@ describe("a phone that takes no content", () => {
 });
 
 describe("what installs on a phone", () => {
-  it("is said in the running phone's Actions, skins aside, and in the drop's overlay, skins with it", async () => {
+  it("is said in the running phone's Actions, in the words the core has for its build", async () => {
     const h = await started(undefined, ngMock());
     await h.store.getState().powerOn();
     renderIn(h, <App />);
@@ -181,31 +181,19 @@ describe("what installs on a phone", () => {
       h.store.getState().setMenu(true, "actions");
     });
     const group = await screen.findByText((_, el) => el?.hasAttribute("data-installable") === true);
-    expect(group).toHaveTextContent(`${CONTENT_INSTALLABLE}. Drop them on the page or choose them here.`);
-    for (const kind of [
-      "Java apps",
-      "music",
-      "video clips",
-      "ringtones",
-      "recordings",
-      "pictures",
-      "business cards",
-      "calendar entries",
-    ]) {
-      expect(CONTENT_INSTALLABLE).toContain(kind);
-      expect(INSTALLABLE).toContain(kind);
-    }
-    expect(CONTENT_INSTALLABLE).not.toContain("skins");
-    expect(INSTALLABLE).toContain("skins");
-    expect(INSTALLABLE).not.toMatch(/amr/i);
-    expect(screen.getByRole("button", { name: "Install content…" })).toBeInTheDocument();
-    // a phone that installs Symbian apps says so
     const { phone } = h.store.getState();
     if (phone === null) throw new Error("no phone");
+    // a build whose table is not known, as the mock's: no kind is named
+    expect(phone.face.takes).toBeUndefined();
+    expect(group.textContent).toBe("Drop files on the page or choose them here.");
+    expect(screen.getByRole("button", { name: "Install content…" })).toBeInTheDocument();
     act(() => {
-      h.store.setState({ phone: { ...phone, face: { ...phone.face, symbian_apps: true } } });
+      const takes = "Java and Symbian apps, music and pictures";
+      h.store.setState({ phone: { ...phone, face: { ...phone.face, takes } } });
     });
-    expect(group).toHaveTextContent(/^Java and Symbian apps, music, video clips/);
+    expect(group.textContent).toBe(
+      "Java and Symbian apps, music and pictures. Drop them on the page or choose them here.",
+    );
     // a skin installs from Look and feel and the Skins page: not among the phone's content
     expect(screen.queryByRole("button", { name: "Install a skin…" })).toBeNull();
     // on the running phone's view the overlay says the rule, not the kinds: what the phone takes it says itself

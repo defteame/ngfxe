@@ -506,7 +506,9 @@ room, not a file for this phone) and whether something written is still on the p
 
 What each build accepts is data: its content caps, read through the catalogue. The engines run on the machine's time,
 so an install is reproducible, and the PC's bytes are in the session's replay log. The desktop runs the flow natively,
-the browser in the `ngfxe-web-pc` module, the command line with `ngfxe run --install`.
+the browser in the `ngfxe-web-pc` module, the command line with `ngfxe run --install`. What the page
+says a phone takes, before anything is chosen, is made from the same data (`ngfxe_app_shell::image::takes`); a kind that
+only goes into a folder a person chose isn't named.
 
 ## A phone's files
 

@@ -530,6 +530,7 @@ function face(
     special_texts: ["card", "entry", "tone", "logo", "group-logo", "picture", "bookmark"],
     lights: lights === undefined ? PLAIN_LIGHTS : DEMO_LIGHTS,
     send_ways: DEMO_WAYS,
+    takes: "Java apps, ringtones, pictures, business cards and calendar entries",
     // a board with keys of its own has files no reader knows
     files: extra.length === 0,
     abilities: {

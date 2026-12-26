@@ -378,8 +378,8 @@ pub struct ImageMachine {
     pub send_ways: Vec<SendWay>,
     /// Its software sends files to a computer that is there for it (`ContentCaps::sends`).
     pub sends: bool,
-    /// Its software installs Symbian apps (`ContentCaps::has_a_place_for`).
-    pub symbian_apps: bool,
+    /// What its build takes from a computer, in words ([`takes`]); `None` for a build the catalogue does not list.
+    pub takes: Option<String>,
     /// Its own files can be read from its flash (*Phone content*): a build whose content facts the catalogue lists and
     /// whose stores are read.
     pub files: bool,
@@ -420,6 +420,37 @@ pub fn send_ways(caps: &ContentCaps) -> Vec<SendWay> {
         .collect();
     ways.sort_by_key(|w| w.via != Via::Cable);
     ways
+}
+
+/// What a build takes from a computer, as the page says it (`Java apps, ringtones, pictures and business cards`): every
+/// kind the phone has a place of its own for ([`ContentCaps::has_a_place_for`]). `None` where there is none.
+#[must_use]
+pub fn takes(caps: &ContentCaps) -> Option<String> {
+    use ContentKind as K;
+    let has = |k: &K| caps.has_a_place_for(*k);
+    let apps = match (has(&K::MidletSuite), has(&K::SymbianApp)) {
+        (true, true) => Some("Java and Symbian apps"),
+        (true, false) => Some("Java apps"),
+        (false, true) => Some("Symbian apps"),
+        (false, false) => None,
+    };
+    let files: [(&[K], &str); 7] = [
+        (&[K::Mp3, K::Aac], "music"),
+        (&[K::ThreeGp], "video clips"),
+        (&[K::Midi, K::NokiaTone], "ringtones"),
+        (&[K::Amr], "recordings"),
+        (&[K::Jpeg, K::Gif, K::Png, K::Bmp, K::Wbmp], "pictures"),
+        (&[K::VCard], "business cards"),
+        (&[K::VCalendar], "calendar entries"),
+    ];
+    let files = files.iter().filter(|(kinds, _)| kinds.iter().any(has));
+    let mut said: Vec<&str> = apps.into_iter().chain(files.map(|(_, words)| *words)).collect();
+    let last = said.pop()?;
+    Some(if said.is_empty() {
+        last.to_owned()
+    } else {
+        format!("{} and {last}", said.join(", "))
+    })
 }
 
 /// Why an image resolves to no machine.
@@ -497,10 +528,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         browser_home: r.build.and_then(|b| b.content).and_then(|c| c.browser_home.value()),
         send_ways: r.build.and_then(|b| b.content).map(send_ways).unwrap_or_default(),
         sends: r.build.and_then(|b| b.content).is_some_and(|c| !c.sends.is_empty()),
-        symbian_apps: r
-            .build
-            .and_then(|b| b.content)
-            .is_some_and(|c| c.has_a_place_for(ContentKind::SymbianApp)),
+        takes: r.build.and_then(|b| b.content).and_then(takes),
         files: r.build.and_then(|b| b.content).is_some(),
         card_slot: false,
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
@@ -600,7 +628,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.special_texts.clone_from(&res.special_texts);
     machine.face.send_ways.clone_from(&res.send_ways);
     machine.face.sends = res.sends;
-    machine.face.symbian_apps = res.symbian_apps;
+    machine.face.takes.clone_from(&res.takes);
     machine.face.files = res.files;
     machine.face.card_slot = res.card_slot;
     machine.face.card_menu = res.card_menu.map(str::to_owned);
