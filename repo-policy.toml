@@ -565,6 +565,7 @@ ngfxe-products-upp = ["products", "ns"]
 ngfxe-products-wd2 = ["products", "ns"]      # behind the catalogue's feature `wd2`, in no default bundle
 ngfxe-scenarios = ["host-adapters", "host"]  # out of the CLI, so the A/B and the trials link it; it starts processes and writes files
 ngfxe-signing = ["base", "std-h"]
+ngfxe-syncml = ["base", "ns"]
 ngfxe-skin = ["app-lib", "std-h"]
 ngfxe-sounds = ["base", "ns"]
 ngfxe-sounds-tool = ["dev", "dev"]
@@ -948,6 +949,7 @@ readers = [
   { crate = "ngfxe-media", reads = "a phone's and a person's files, their names and headers" },
   { crate = "ngfxe-media-image", reads = "a phone's and the web's pictures" },
   { crate = "ngfxe-net-vocab", reads = "the network's options and the relay's words" },
+  { crate = "ngfxe-syncml", reads = "a phone's Sync program's messages" },
   { crate = "ngfxe-fw-core", reads = "a firmware package's entries" },
   { crate = "ngfxe-fw-codec", reads = "compressed streams" },
   { crate = "ngfxe-fw-crypt", reads = "enciphered firmware" },

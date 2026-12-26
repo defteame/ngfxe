@@ -40,6 +40,7 @@ ngfxe-catalog-facts = { path = "src/product-catalog/libs/facts/ngfxe-catalog-fac
 ngfxe-jpeg = { path = "src/shared/libs/base/ngfxe-jpeg" }
 ngfxe-media = { path = "src/shared/libs/base/ngfxe-media" }
 ngfxe-media-image = { path = "src/shared/libs/base/ngfxe-media-image" }
+ngfxe-syncml = { path = "src/shared/libs/base/ngfxe-syncml" }
 ngfxe-signing = { path = "src/shared/libs/base/ngfxe-signing" }
 ngfxe-zip = { path = "src/shared/libs/base/ngfxe-zip" }
 ngfxe-yaml = { path = "src/shared/libs/base/ngfxe-yaml" }

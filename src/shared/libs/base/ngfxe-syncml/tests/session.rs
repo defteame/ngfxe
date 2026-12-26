@@ -1,0 +1,518 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Sessions of a phone with the service, in SyncML's own messages: a small phone keeps contacts, sends what changed
+//! since its last anchor, takes what the service sends and answers it, as the Sync Protocol 1.1 has it.
+
+use std::collections::BTreeMap;
+
+use ngfxe_syncml::message::{self, Command, Message};
+use ngfxe_syncml::tag;
+use ngfxe_syncml::wbxml::{self, Writer};
+use ngfxe_syncml::{ITEMS_MAX, Refused, Service, Stage, Told, Unput};
+
+/// The phone's side: its entries by its own ids, and what it remembers of the last session.
+#[derive(Default)]
+struct Phone {
+    entries: BTreeMap<u32, Vec<u8>>,
+    /// Entries put, changed and deleted since the last session.
+    dirty: Vec<u32>,
+    gone: Vec<u32>,
+    last: String,
+    /// The longest message it takes; 0: it names none.
+    largest: usize,
+    /// The session's number, and its messages.
+    session: u32,
+    message: u32,
+}
+
+const URL: &str = "http://sync.operator/";
+const STORE: &str = "C:Contacts.cdb";
+
+impl Phone {
+    fn put(&mut self, id: u32, card: &str) {
+        self.entries.insert(id, card.as_bytes().to_vec());
+        self.dirty.push(id);
+    }
+
+    fn delete(&mut self, id: u32) {
+        self.entries.remove(&id);
+        self.gone.push(id);
+    }
+
+    /// A message of `body`, `last` the package's.
+    fn message(&mut self, last: bool, body: impl FnOnce(&mut Writer, &mut u32)) -> Vec<u8> {
+        self.message += 1;
+        let mut w = Writer::new(tag::SYNCML_11, "");
+        w.open(tag::SYNC_ML);
+        w.open(tag::SYNC_HDR);
+        w.text(tag::VER_DTD, "1.1");
+        w.text(tag::VER_PROTO, "SyncML/1.1");
+        w.text(tag::SESSION_ID, &self.session.to_string());
+        w.text(tag::MSG_ID, &self.message.to_string());
+        place(&mut w, tag::TARGET, URL);
+        place(&mut w, tag::SOURCE, "a phone");
+        if self.message == 1 {
+            w.open(tag::CRED);
+            w.text(tag::DATA, "cGhvbmU6cGhvbmU=");
+            w.close();
+        }
+        if self.largest > 0 {
+            w.open(tag::META);
+            w.text(tag::MAX_MSG_SIZE, &self.largest.to_string());
+            w.close();
+        }
+        w.close();
+        w.open(tag::SYNC_BODY);
+        let mut n = 0;
+        body(&mut w, &mut n);
+        if last {
+            w.empty(tag::FINAL);
+        }
+        w.close();
+        w.close();
+        w.finish()
+    }
+
+    /// One session: `code` the kind asked for, `each` the entries a message of the phone's carries. Returns the kind
+    /// the service named and the number of messages.
+    fn sync(&mut self, s: &mut Service, code: u32, each: usize) -> (u32, u32) {
+        (self.session, self.message) = (self.session + 1, 0);
+        let next = format!("20261225T{:06}Z", self.session);
+        let last = self.last.clone();
+        let raw = self.message(true, |w, n| {
+            w.open(tag::ALERT);
+            id(w, n);
+            w.text(tag::DATA, &code.to_string());
+            w.open(tag::ITEM);
+            place(w, tag::TARGET, "./Contacts");
+            place(w, tag::SOURCE, STORE);
+            w.open(tag::META);
+            w.open(tag::ANCHOR);
+            if !last.is_empty() {
+                w.text(tag::LAST, &last);
+            }
+            w.text(tag::NEXT, &next);
+            w.close();
+            w.close();
+            w.close();
+            w.close();
+            w.open(tag::GET);
+            id(w, n);
+            w.open(tag::ITEM);
+            place(w, tag::TARGET, "./devinf11");
+            w.close();
+            w.close();
+        });
+        let a = said(s, &raw);
+        assert!(a.last);
+        assert_eq!(a.commands[0].data, "212", "the user is taken for the session");
+        let alert = a.commands.iter().find(|c| c.tag == tag::ALERT).expect("its alert");
+        let how: u32 = alert.data.parse().unwrap();
+        assert_eq!(alert.items[0].target, STORE);
+        assert_eq!(alert.items[0].meta.next, next);
+        let devinf = a
+            .commands
+            .iter()
+            .find(|c| c.tag == tag::RESULTS)
+            .expect("its description");
+        assert!(devinf.items[0].data.windows(11).any(|w| w == b"text/x-vcar"));
+        described(&devinf.items[0].data);
+
+        // its changes, or everything
+        let all = matches!(how, 201 | 203);
+        let mut changes: Vec<(u32, Option<Vec<u8>>)> = if all {
+            self.entries.iter().map(|(k, v)| (*k, Some(v.clone()))).collect()
+        } else if how == 205 || how == 204 {
+            Vec::new()
+        } else {
+            let put = self
+                .dirty
+                .iter()
+                .filter_map(|k| Some((*k, Some(self.entries.get(k)?.clone()))));
+            put.chain(self.gone.iter().map(|k| (*k, None))).collect()
+        };
+        let mut a;
+        loop {
+            let rest = changes.split_off(each.min(changes.len()));
+            let now = std::mem::replace(&mut changes, rest);
+            let raw = self.message(changes.is_empty(), |w, n| {
+                w.open(tag::SYNC);
+                id(w, n);
+                place(w, tag::TARGET, "./Contacts");
+                place(w, tag::SOURCE, STORE);
+                for (k, v) in &now {
+                    w.open(if v.is_some() { tag::REPLACE } else { tag::DELETE });
+                    id(w, n);
+                    w.open(tag::ITEM);
+                    place(w, tag::SOURCE, &k.to_string());
+                    if let Some(v) = v {
+                        w.open(tag::META);
+                        w.text(tag::TYPE, "text/x-vcard");
+                        w.close();
+                        w.opaque(tag::DATA, v);
+                    }
+                    w.close();
+                    w.close();
+                }
+                w.close();
+            });
+            a = said(s, &raw);
+            let statuses = a.commands.iter().filter(|c| c.tag == tag::STATUS).count();
+            assert_eq!(statuses, now.len() + 2, "the header, the Sync and each entry");
+            if changes.is_empty() {
+                break;
+            }
+            // it asks for the rest
+            assert!(!a.last && a.commands.last().unwrap().data == "222");
+        }
+        // the service's changes, as many messages as they take
+        if how == 205 {
+            self.entries.clear();
+        }
+        loop {
+            let sent: Vec<Command> = a.commands.iter().filter(|c| c.tag == tag::SYNC).cloned().collect();
+            let more = !a.last;
+            let theirs = a.header.id.clone();
+            let mut ties = Vec::new();
+            let mut heard = Vec::new();
+            for c in sent.iter().flat_map(|c| &c.commands) {
+                let i = &c.items[0];
+                match c.tag {
+                    tag::ADD => {
+                        let k = self.entries.keys().next_back().copied().unwrap_or(0) + 1;
+                        self.entries.insert(k, i.data.clone());
+                        ties.push((i.source.clone(), k));
+                    }
+                    tag::REPLACE => {
+                        self.entries.insert(i.target.parse().unwrap(), i.data.clone());
+                    }
+                    tag::DELETE => {
+                        self.entries.remove(&i.target.parse().unwrap());
+                    }
+                    t => panic!("{t:?}"),
+                }
+                heard.push(c.id.clone());
+            }
+            let raw = self.message(!more, |w, n| {
+                for about in &heard {
+                    w.open(tag::STATUS);
+                    id(w, n);
+                    w.text(tag::MSG_REF, &theirs);
+                    w.text(tag::CMD_REF, about);
+                    w.text(tag::DATA, "201");
+                    w.close();
+                }
+                if !ties.is_empty() {
+                    w.open(tag::MAP);
+                    id(w, n);
+                    place(w, tag::TARGET, "./Contacts");
+                    place(w, tag::SOURCE, STORE);
+                    for (service, phone) in &ties {
+                        w.open(tag::MAP_ITEM);
+                        place(w, tag::TARGET, service);
+                        place(w, tag::SOURCE, &phone.to_string());
+                        w.close();
+                    }
+                    w.close();
+                }
+                if more {
+                    w.open(tag::ALERT);
+                    id(w, n);
+                    w.text(tag::DATA, "222");
+                    w.close();
+                }
+            });
+            a = said(s, &raw);
+            if !more {
+                break;
+            }
+        }
+        assert!(a.last);
+        assert_eq!(s.session.stage, Stage::Over);
+        self.last = next;
+        self.dirty.clear();
+        self.gone.clear();
+        (how, self.message)
+    }
+}
+
+fn place(w: &mut Writer, t: tag::Tag, uri: &str) {
+    w.open(t);
+    w.text(tag::LOC_URI, uri);
+    w.close();
+}
+
+/// The service's description is in the numbers Device Information 1.1 gives its elements (\[D\], as a 7610's own
+/// description has them \[C:run\]), written here by hand: a phone reads a store's name, types and kinds by them.
+fn described(data: &[u8]) {
+    let d = wbxml::read(data).expect("a document");
+    assert_eq!((d.public, d.root.tag), (0x0FD4, tag::Tag(0, 0x0A)));
+    let tokens = |e: &wbxml::Element| e.children.iter().map(|c| c.tag.1).collect::<Vec<u8>>();
+    // VerDTD, Man, Mod, DevID, DevTyp, SupportNumberOfChanges, DataStore twice
+    assert_eq!(tokens(&d.root), [0x25, 0x11, 0x15, 0x09, 0x0B, 0x29, 0x07, 0x07]);
+    for store in d.root.all(tag::Tag(0, 0x07)) {
+        // SourceRef, DisplayName, Rx-Pref, Tx-Pref, SyncCap; CTType and VerCT; SyncType
+        assert_eq!(tokens(store), [0x1D, 0x0C, 0x1A, 0x22, 0x1F]);
+        assert_eq!(
+            (tokens(&store.children[2]), tokens(&store.children[3])),
+            (vec![0x06, 0x24], vec![0x06, 0x24])
+        );
+        assert_eq!(tokens(&store.children[4]), [0x20; 6]);
+    }
+}
+
+fn id(w: &mut Writer, n: &mut u32) {
+    *n += 1;
+    w.text(tag::CMD_ID, &n.to_string());
+}
+
+/// The service's answer to `raw`, read.
+fn said(s: &mut Service, raw: &[u8]) -> Message {
+    let a = s.answer(raw).expect("an answer");
+    message::read(&a).expect("a message")
+}
+
+fn card(name: &str, tel: &str) -> String {
+    format!("BEGIN:VCARD\r\nVERSION:2.1\r\nN:{name}\r\nTEL;CELL:{tel}\r\nEND:VCARD\r\n")
+}
+
+/// What the service holds, by content.
+fn held(s: &Service) -> Vec<String> {
+    let mut v: Vec<String> = s.stores[0]
+        .entries
+        .iter()
+        .filter(|e| !e.gone)
+        .map(|e| String::from_utf8(e.data.clone()).unwrap())
+        .collect();
+    v.sort();
+    v
+}
+
+/// Puts a contact into the service's store.
+fn put(s: &mut Service, card: &str) {
+    assert_eq!(s.put(&[("text/x-vcard", card.as_bytes())]), Ok(1));
+}
+
+fn told(added: u32, changed: u32, deleted: u32, sent: u32) -> Vec<Told> {
+    vec![Told {
+        store: "Contacts",
+        added,
+        changed,
+        deleted,
+        sent,
+        refused: 0,
+    }]
+}
+
+/// The first session compares everything and leaves both sides with the same entries; the next ones carry only what
+/// changed, either way.
+#[test]
+fn both_sides_have_the_same_after_each_session() {
+    let mut s = Service::default();
+    let mut p = Phone::default();
+    p.put(1, &card("Ann", "100"));
+    p.put(2, &card("Bob", "200"));
+    // both have Bob already: tied, not doubled
+    put(&mut s, &card("Bob", "200"));
+    put(&mut s, &card("Cid", "300"));
+    assert_eq!(p.sync(&mut s, 200, 10).0, 201, "never met: everything is compared");
+    let all = [card("Ann", "100"), card("Bob", "200"), card("Cid", "300")];
+    assert_eq!(held(&s), all);
+    assert_eq!(p.entries.len(), 3);
+    assert_eq!(s.take_told(), told(1, 0, 0, 1));
+    // nothing changed
+    assert_eq!(p.sync(&mut s, 200, 10).0, 200);
+    assert_eq!(s.take_told(), told(0, 0, 0, 0));
+    // one added, one changed, one deleted on the phone; one added at the service
+    p.put(9, &card("Dan", "400"));
+    p.put(1, &card("Ann", "111"));
+    p.delete(2);
+    put(&mut s, &card("Eve", "500"));
+    assert_eq!(p.sync(&mut s, 200, 10).0, 200);
+    assert_eq!(s.take_told(), told(1, 1, 1, 1));
+    let all = [
+        card("Ann", "111"),
+        card("Cid", "300"),
+        card("Dan", "400"),
+        card("Eve", "500"),
+    ];
+    assert_eq!(held(&s), all);
+    let mut there: Vec<_> = p
+        .entries
+        .values()
+        .map(|v| String::from_utf8(v.clone()).unwrap())
+        .collect();
+    there.sort();
+    assert_eq!(there, all);
+}
+
+/// Many entries go in several messages each way, none longer than the phone takes.
+#[test]
+fn many_entries_take_several_messages() {
+    let mut s = Service::default();
+    let mut p = Phone {
+        largest: 2_000,
+        ..Phone::default()
+    };
+    for k in 0..40 {
+        p.put(k + 1, &card(&format!("Mine {k}"), "1"));
+        put(&mut s, &card(&format!("Theirs {k}"), "2"));
+    }
+    let (how, messages) = p.sync(&mut s, 200, 9);
+    assert_eq!(how, 201);
+    assert!(messages > 7, "{messages} messages");
+    assert_eq!((held(&s).len(), p.entries.len()), (80, 80));
+    assert_eq!(s.take_told(), told(40, 0, 0, 40));
+}
+
+/// A phone made anew, or taken back to an earlier state, names another last time: everything is compared, nothing is
+/// doubled, and what it lost comes back.
+#[test]
+fn a_phone_that_lost_its_entries_gets_them_back() {
+    let mut s = Service::default();
+    let mut p = Phone::default();
+    p.put(1, &card("Ann", "100"));
+    p.put(2, &card("Bob", "200"));
+    p.sync(&mut s, 200, 10);
+    s.take_told();
+    let mut new = Phone {
+        session: 7,
+        ..Phone::default()
+    };
+    new.put(5, &card("Ann", "100"));
+    assert_eq!(new.sync(&mut s, 200, 10).0, 201);
+    assert_eq!(new.entries.len(), 2);
+    assert_eq!(held(&s).len(), 2);
+    assert_eq!(s.take_told(), told(0, 0, 0, 1));
+}
+
+/// The one-way kinds: the phone's replace the service's (203), the service's the phone's (205).
+#[test]
+fn one_side_can_replace_the_other() {
+    let mut s = Service::default();
+    let mut p = Phone::default();
+    p.put(1, &card("Ann", "100"));
+    put(&mut s, &card("Old", "1"));
+    assert_eq!(p.sync(&mut s, 203, 10).0, 203);
+    assert_eq!(held(&s), [card("Ann", "100")]);
+    p.put(3, &card("Lost", "3"));
+    assert_eq!(p.sync(&mut s, 205, 10).0, 205);
+    assert_eq!(p.entries.len(), 1);
+    assert_eq!(held(&s), [card("Ann", "100")]);
+}
+
+/// An entry in pieces (`MoreData`) is one entry; a store nobody knows is 404; what is no message is refused.
+#[test]
+fn pieces_strangers_and_nonsense() {
+    let mut s = Service::default();
+    assert_eq!(s.answer(b"<SyncML/>"), Err(Refused::NotSyncml));
+    let mut p = Phone {
+        session: 1,
+        ..Phone::default()
+    };
+    let raw = p.message(true, |w, n| {
+        for (store, code) in [("Contacts", "203"), ("Notes", "200")] {
+            w.open(tag::ALERT);
+            id(w, n);
+            w.text(tag::DATA, code);
+            w.open(tag::ITEM);
+            place(w, tag::TARGET, store);
+            place(w, tag::SOURCE, store);
+            w.close();
+            w.close();
+        }
+    });
+    let a = said(&mut s, &raw);
+    let codes = |a: &Message| {
+        a.commands
+            .iter()
+            .filter(|c| c.tag == tag::STATUS)
+            .map(|c| c.data.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(codes(&a), ["212", "200", "404"]);
+    let piece = |p: &mut Phone, data: &[u8], more: bool| {
+        p.message(!more, |w, n| {
+            w.open(tag::SYNC);
+            id(w, n);
+            place(w, tag::TARGET, "Contacts");
+            place(w, tag::SOURCE, "Contacts");
+            w.open(tag::ADD);
+            id(w, n);
+            w.open(tag::ITEM);
+            place(w, tag::SOURCE, "5");
+            w.opaque(tag::DATA, data);
+            if more {
+                w.empty(tag::MORE_DATA);
+            }
+            w.close();
+            w.close();
+            w.close();
+        })
+    };
+    let (one, two) = (
+        piece(&mut p, b"BEGIN:VCARD\r\nN:A", true),
+        piece(&mut p, b"nn\r\nEND:VCARD", false),
+    );
+    assert_eq!(codes(&said(&mut s, &one)), ["200", "200", "213"]);
+    assert_eq!(codes(&said(&mut s, &two)), ["200", "200", "201"]);
+    assert_eq!(held(&s), ["BEGIN:VCARD\r\nN:Ann\r\nEND:VCARD"]);
+}
+
+/// The phone ends a session before its end (alert 223): it is no longer at it, and what it had sent stays.
+#[test]
+fn the_phone_can_end_a_session() {
+    let mut s = Service::default();
+    put(&mut s, &card("Bob", "200"));
+    let mut p = Phone {
+        session: 1,
+        ..Phone::default()
+    };
+    let begun = p.message(true, |w, n| {
+        w.open(tag::ALERT);
+        id(w, n);
+        w.text(tag::DATA, "200");
+        w.open(tag::ITEM);
+        place(w, tag::TARGET, "Contacts");
+        place(w, tag::SOURCE, STORE);
+        w.close();
+        w.close();
+    });
+    assert!(!s.session.running());
+    said(&mut s, &begun);
+    assert!(s.session.running());
+    let ended = p.message(true, |w, n| {
+        w.open(tag::ALERT);
+        id(w, n);
+        w.text(tag::DATA, "223");
+        w.close();
+    });
+    said(&mut s, &ended);
+    assert_eq!(s.session.stage, Stage::Ended);
+    assert!(!s.session.running());
+    assert_eq!(held(&s), [card("Bob", "200")]);
+    // the next one begins anew
+    p.put(1, &card("Ann", "100"));
+    p.sync(&mut s, 200, 10);
+    assert_eq!((s.session.stage, held(&s).len()), (Stage::Over, 2));
+}
+
+/// Entries are taken all or none, and one the service has already isn't put twice.
+#[test]
+fn entries_are_put_together() {
+    let mut s = Service::default();
+    let (ann, bob) = (card("Ann", "100"), card("Bob", "200"));
+    let vcard = |c: &str| ("text/x-vcard; charset=utf-8", c.as_bytes().to_vec());
+    let all = [vcard(&ann), vcard(&bob), vcard(&ann)];
+    let refs: Vec<(&str, &[u8])> = all.iter().map(|(k, d)| (*k, d.as_slice())).collect();
+    assert_eq!(s.put(&refs), Ok(2));
+    assert_eq!(s.put(&refs), Ok(0));
+    assert_eq!(
+        s.put(&[("text/x-vcard", b"new".as_slice()), ("image/jpeg", b"a picture")]),
+        Err(Unput::Kind)
+    );
+    let many: Vec<String> = (0..ITEMS_MAX).map(|k| card(&format!("{k}"), "1")).collect();
+    let many: Vec<(&str, &[u8])> = many.iter().map(|c| ("text/x-vcard", c.as_bytes())).collect();
+    assert_eq!(s.put(&many), Err(Unput::Full));
+    assert_eq!(held(&s), [ann, bob]);
+}
