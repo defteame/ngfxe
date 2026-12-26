@@ -4265,6 +4265,9 @@ dependencies = [
 [[package]]
 name = "ngfxe-syncml"
 version = "0.4.6"
+dependencies = [
+ "ngfxe-media",
+]
 
 [[package]]
 name = "ngfxe-tcpip"

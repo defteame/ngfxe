@@ -199,6 +199,8 @@ edges = [
   "ngfxe-media -> ngfxe-zip",
   # the kinds it is asked for, and what a preview may spend on a file
   "ngfxe-media-image -> ngfxe-media",
+  # a phone's vCards and vCalendars, by which a synchronisation knows an entry again
+  "ngfxe-syncml -> ngfxe-media",
   # flash images are one kind of registry entry, read through the registry's envelope
   "ngfxe-images -> ngfxe-registry",
   # the publisher writes what the read side reads: manifest, gzip member, checks, die cache

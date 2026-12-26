@@ -11,6 +11,7 @@ use alloc::format;
 use alloc::string::{String, ToString as _};
 use alloc::vec::Vec;
 
+use crate::alike::{Alike, alike, joined, said};
 use crate::message::{self, Command, Header, Item, Message};
 use crate::tag::{self, Tag, devinf};
 use crate::wbxml::Writer;
@@ -35,7 +36,7 @@ const ROOM: usize = 256;
 /// How many stores there are.
 pub const STORES: usize = 3;
 /// The store of notes, which not every phone has.
-const NOTES: usize = 2;
+pub(crate) const NOTES: usize = 2;
 
 /// The stores: contacts, the calendar with its tasks, and notes.
 const KINDS: [StoreKind; STORES] = [
@@ -166,6 +167,31 @@ impl Store {
             (e.gone, e.changed) = (true, changed);
             e.data = Vec::new();
         }
+    }
+
+    /// The entry that is the same as `data`, which the phone calls `phone`, or else the one the phone had by that id
+    /// and has changed; none of those in `had`. `i`: the store's number.
+    fn twin(&self, i: usize, phone: &str, data: &[u8], had: &[u32]) -> Option<(u32, Alike)> {
+        let left = |e: &&Entry| !e.gone && !had.contains(&e.id);
+        let old = self.known(phone);
+        let old = self.entries.iter().filter(left).find(|e| Some(e.id) == old);
+        let old = old.map(|e| (e.id, alike(i, &e.data, data)));
+        let same = || {
+            let e = self.entries.iter().filter(left);
+            let mut e = e.map(|e| (e.id, alike(i, &e.data, data)));
+            e.find(|e| e.1 == Alike::Same)
+        };
+        old.filter(|o| o.1 == Alike::Same)
+            .or_else(same)
+            .or(old.filter(|o| o.1 == Alike::Kin))
+    }
+
+    /// The entry that is the same as `data` and that the phone hasn't got yet: new on both sides since they last met.
+    /// None of those in `had`. `i`: the store's number.
+    fn unmet(&self, i: usize, data: &[u8], had: &[u32]) -> Option<u32> {
+        let left = |e: &&Entry| !e.gone && !had.contains(&e.id) && self.theirs(e.id).is_none();
+        let mut left = self.entries.iter().filter(left);
+        left.find(|e| alike(i, &e.data, data) == Alike::Same).map(|e| e.id)
     }
 
     /// The entry `id`, which the phone has, becomes a new one, whose id is returned: the phone hears of a deletion and
@@ -400,45 +426,6 @@ fn name(tag: Tag) -> &'static str {
         tag::SYNC => "Sync",
         tag::SYNC_HDR => "SyncHdr",
         _ => "Exec",
-    }
-}
-
-/// The value of the property `name` in a vCard or vCalendar, its parameters left out; folded lines are not joined.
-fn property<'a>(data: &'a [u8], name: &str) -> Option<&'a [u8]> {
-    data.split(|b| *b == b'\n').find_map(|l| {
-        let l = l.strip_suffix(b"\r").unwrap_or(l);
-        let head = l.get(..name.len())?;
-        let rest = l.get(name.len()..)?;
-        if !head.eq_ignore_ascii_case(name.as_bytes()) || !matches!(rest.first(), Some(b':' | b';')) {
-            return None;
-        }
-        let colon = rest.iter().position(|b| *b == b':')?;
-        rest.get(colon.checked_add(1)?..)
-    })
-}
-
-/// Whether two entries of the store `i` are the same contact or appointment, as a slow synchronisation asks: the same
-/// name and first number, or the same words, start and end; with none of them, and for two notes, the same octets. A
-/// to-do's end isn't asked: the phone gives it one of its own, its due time again \[C:run: the 6230's 05.50\].
-fn same(i: usize, a: &[u8], b: &[u8]) -> bool {
-    if i == NOTES {
-        return a == b;
-    }
-    let key = |d: &[u8]| -> Vec<Option<Vec<u8>>> {
-        let to_do = d
-            .split(|b| *b == b'\n')
-            .any(|l| l.trim_ascii_end().eq_ignore_ascii_case(b"BEGIN:VTODO"));
-        ["N", "TEL", "SUMMARY", "DESCRIPTION", "DTSTART", "DTEND", "DUE"]
-            .iter()
-            .filter(|&&n| !(to_do && n == "DTEND"))
-            .map(|n| property(d, n).map(<[u8]>::to_vec))
-            .collect()
-    };
-    let (ka, kb) = (key(a), key(b));
-    if ka.iter().all(Option::is_none) {
-        a == b
-    } else {
-        ka == kb
     }
 }
 
@@ -696,9 +683,6 @@ impl Service {
         } else {
             code
         };
-        if how != 200 && how != 202 && how != 204 {
-            store.map.clear();
-        }
         if how == 203 {
             store.entries.clear();
         }
@@ -712,6 +696,14 @@ impl Service {
             Some(&item.meta.next),
         );
         let last = store.anchor.clone();
+        if !matches!(how, 200 | 202 | 204) {
+            // cut off before its end, this session is followed by one that compares everything
+            store.anchor.clear();
+            // the phone's ids from before are the first to compare by
+            if how != 201 {
+                store.map.clear();
+            }
+        }
         a.w.open(tag::ALERT);
         a.number();
         a.w.text(tag::DATA, &how.to_string());
@@ -784,6 +776,7 @@ impl Service {
             self.session.part = Some((u32::try_from(store).unwrap_or(0), id.clone(), data));
             return 213;
         }
+        let had = sync.had.clone();
         let kind = if item.meta.kind.is_empty() {
             &c.meta.kind
         } else {
@@ -792,7 +785,16 @@ impl Service {
         let Some(s) = self.stores.get_mut(store) else {
             return 404;
         };
-        let known = s.known(id);
+        // an entry both have is tied, not doubled: any where everything is compared, else one new on both sides
+        let (known, twin) = match s.known(id) {
+            known if how == 201 && known.is_none_or(|e| !had.contains(&e)) => match s.twin(store, id, &data, &had) {
+                Some((e, Alike::Same)) => (None, Some(e)),
+                found => (found.map(|f| f.0), None),
+            },
+            None => (None, s.unmet(store, &data, &had)),
+            known => (known, None),
+        };
+        let mut owed = false;
         let (n, code, entry) = match (c.tag, known) {
             (tag::DELETE, None) => (None, 211, None),
             (tag::DELETE, Some(e)) => {
@@ -803,26 +805,22 @@ impl Service {
             (tag::ADD | tag::REPLACE, Some(e)) => {
                 let changed = s.change();
                 if let Some(x) = s.entry(e) {
+                    let data = said(&x.data, &data).unwrap_or(data);
                     (x.data, x.changed, x.gone) = (data, changed, false);
                     x.kind.clone_from(kind);
                 }
                 (Some(1), 200, Some(e))
             }
             (tag::ADD | tag::REPLACE, None) => {
-                // a slow synchronisation compares: an entry both have is tied, not doubled
-                let had = &self.session.stores.get(i).map(|x| x.had.clone()).unwrap_or_default();
-                let twin = (how == 201)
-                    .then(|| {
-                        s.entries
-                            .iter()
-                            .find(|e| !e.gone && !had.contains(&e.id) && same(store, &e.data, &data))
-                            .map(|e| e.id)
-                    })
-                    .flatten();
                 let e = match twin {
                     Some(e) => {
+                        // tied for the first time: what the phone's lacks isn't lost, but goes to it
+                        let first = s.known(id) != Some(e);
                         if let Some(x) = s.entry(e) {
-                            x.data = data;
+                            let data = said(&x.data, &data).unwrap_or(data);
+                            let both = (first && x.kind == *kind).then(|| joined(&x.data, &data)).flatten();
+                            owed = both.is_some();
+                            x.data = both.unwrap_or(data);
                         }
                         e
                     }
@@ -836,6 +834,9 @@ impl Service {
         if let Some(sync) = self.session.stores.get_mut(i) {
             if let Some(e) = entry.filter(|e| !sync.had.contains(e)) {
                 sync.had.push(e);
+            }
+            if let Some(e) = entry.filter(|_| owed) {
+                sync.left.push(e);
             }
             if let Some(c) = n.and_then(|n| sync.counts.get_mut(n)) {
                 *c = c.saturating_add(1);
@@ -911,15 +912,22 @@ impl Service {
     fn gather(&mut self) {
         self.session.stage = Stage::Results;
         for s in &mut self.session.stores {
-            let Some(store) = usize::try_from(s.store).ok().and_then(|i| self.stores.get(i)) else {
+            let Some(store) = usize::try_from(s.store).ok().and_then(|i| self.stores.get_mut(i)) else {
                 continue;
             };
+            if s.how == 201 {
+                // an entry the phone didn't send is no longer there
+                store.map.retain(|m| s.had.contains(&m.1));
+            }
+            let owed = core::mem::take(&mut s.left);
             s.left = store
                 .entries
                 .iter()
-                .filter(|e| !s.had.contains(&e.id))
+                .filter(|e| !s.had.contains(&e.id) || owed.contains(&e.id))
                 .filter(|e| match s.how {
-                    200 | 204 => e.changed > store.synced && (!e.gone || store.theirs(e.id).is_some()),
+                    200 | 204 => {
+                        owed.contains(&e.id) || (e.changed > store.synced && (!e.gone || store.theirs(e.id).is_some()))
+                    }
                     201 | 205 => !e.gone,
                     _ => false,
                 })
@@ -1114,23 +1122,4 @@ fn description(id: &str, notes: bool) -> Vec<u8> {
     }
     w.close();
     w.finish()
-}
-
-#[cfg(test)]
-mod tests {
-    use alloc::format;
-
-    use super::same;
-
-    /// A to-do comes back from the phone with an end of its own and is the same one; an appointment's end counts.
-    #[test]
-    fn a_to_dos_end_does_not_count() {
-        let entry = |what: &str, end: &str| {
-            format!("BEGIN:VCALENDAR\r\nBEGIN:{what}\r\nSUMMARY:Stamps\r\n{end}END:{what}\r\nEND:VCALENDAR\r\n")
-        };
-        for (what, alike) in [("VTODO", true), ("VEVENT", false)] {
-            let (a, b) = (entry(what, ""), entry(what, "DTEND:20260925T120000\r\n"));
-            assert_eq!(same(1, a.as_bytes(), b.as_bytes()), alike, "{what}");
-        }
-    }
 }

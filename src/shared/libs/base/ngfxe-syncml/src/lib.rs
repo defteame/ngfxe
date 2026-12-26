@@ -42,6 +42,7 @@
 
 extern crate alloc;
 
+mod alike;
 pub mod message;
 mod octets;
 mod service;

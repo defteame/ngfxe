@@ -10,11 +10,14 @@ use ngfxe_syncml::tag;
 use ngfxe_syncml::wbxml::{self, Writer};
 use ngfxe_syncml::{ITEMS_MAX, Refused, Service, Stage, Told, Unput};
 
+#[path = "session/phones.rs"]
+mod phones;
+
 /// The phone's side: its entries by its own ids, and what it remembers of the last session.
 #[derive(Default)]
 struct Phone {
-    /// It keeps notes, not contacts.
-    notes: bool,
+    /// What it keeps: contacts (0), dates (1) or notes (2), as the service numbers them.
+    keeps: usize,
     /// The link goes once it has the service's changes: neither side hears more of the session.
     cut: bool,
     /// It can't change an entry it has: 500, and the old one stays.
@@ -37,10 +40,10 @@ const STORE: &str = "C:Contacts.cdb";
 impl Phone {
     /// Its store: the service's address for it, its own, and the entries' type.
     fn store(&self) -> (&'static str, &'static str, &'static str) {
-        if self.notes {
-            ("./Notes", "/telecom/note.txt", "text/plain")
-        } else {
-            ("./Contacts", STORE, "text/x-vcard")
+        match self.keeps {
+            0 => ("./Contacts", STORE, "text/x-vcard"),
+            1 => ("./Calendar", "C:Calendar", "text/x-vcalendar"),
+            _ => ("./Notes", "/telecom/note.txt", "text/plain"),
         }
     }
 
@@ -132,7 +135,7 @@ impl Phone {
             .find(|c| c.tag == tag::RESULTS)
             .expect("its description");
         assert!(devinf.items[0].data.windows(11).any(|w| w == b"text/x-vcar"));
-        described(&devinf.items[0].data, self.notes);
+        described(&devinf.items[0].data, self.keeps == 2);
 
         // its changes, or everything
         let all = matches!(how, 201 | 203);
@@ -450,7 +453,7 @@ fn the_service_can_ask_for_a_session() {
 fn notes_are_plain_text() {
     let mut s = Service::default();
     let mut p = Phone {
-        notes: true,
+        keeps: 2,
         ..Phone::default()
     };
     p.put(1, "Milk, bread");
@@ -541,6 +544,113 @@ fn a_session_cut_off_doubles_nothing() {
         assert_eq!(p.sync(&mut s, 200, 10).0, 200);
         assert_eq!(s.take_told(), told(0, 0, 0, 0));
     }
+}
+
+/// The same goes for a contact the phone gives back in its own words, and for one its person changed since: it is the
+/// phone's old one with a change. A session that compares everything, cut off itself, is followed by another.
+#[test]
+fn what_the_phone_wrote_anew_is_not_doubled() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    let (ann, bob) = ("Weber;Ann", "\nN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:B=C3=B6b");
+    put(&mut s, &card(ann, "100"));
+    put(&mut s, &card("", "200").replace("\nN:", bob));
+    p.sync(&mut s, 200, 10);
+    s.take_told();
+    put(&mut s, &card("Cid", "300"));
+    p.cut = true;
+    p.sync(&mut s, 200, 10);
+    assert_eq!(p.entries.len(), 3, "Cid has come");
+    // Bob and Cid in the phone's words, another number for Ann
+    let words = [
+        (1, "Weber;Ann;;;", "111"),
+        (2, "B\u{f6}b;", "200"),
+        (3, ";Cid;;;", "300"),
+    ];
+    for (id, name, tel) in words {
+        p.put(id, &card(name, tel));
+    }
+    assert_eq!(p.sync(&mut s, 200, 10).0, 201);
+    p.cut = false;
+    assert_eq!(p.sync(&mut s, 200, 10).0, 201, "everything again");
+    let mut all = words.map(|(_, name, tel)| card(name, tel));
+    all.sort();
+    assert_eq!(held(&s), all);
+    assert_eq!(p.entries.len(), 3);
+    assert_eq!(
+        s.take_told(),
+        told(0, 0, 0, 0),
+        "Ann's number came with the session cut off"
+    );
+    assert_eq!(p.sync(&mut s, 200, 10).0, 200);
+    p.put(1, &card("Weber;Ann;;;", "112"));
+    p.last.clear();
+    s.take_told();
+    assert_eq!(p.sync(&mut s, 200, 10).0, 201);
+    assert_eq!(s.take_told(), told(0, 1, 0, 0));
+    assert_eq!((held(&s).len(), p.entries.len()), (3, 3));
+}
+
+/// Both have the same contact before they first meet, each with a number of its own: both have both then. What the
+/// phone's person takes out of it later is gone here too.
+#[test]
+fn a_contact_both_had_keeps_the_numbers_of_both() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    let two = |a: &str, b: &str| card("Weber;Ann", a).replace("END:", &format!("TEL:{b}\r\nEND:"));
+    put(&mut s, &two("100", "200"));
+    put(&mut s, &card("Bob", "300"));
+    p.put(1, &two("100", "400"));
+    p.put(2, &card("Bob", "300"));
+    s.take_told();
+    assert_eq!(p.sync(&mut s, 200, 10).0, 201);
+    let all = two("100", "400").replace("END:", "TEL:200\r\nEND:");
+    assert_eq!(s.take_told(), told(0, 0, 0, 1), "Bob is the same");
+    let mut want = [card("Bob", "300"), all.clone()];
+    want.sort();
+    assert_eq!(held(&s), want);
+    assert_eq!((p.entries.len(), &p.entries[&1]), (2, &all.into_bytes()));
+    assert_eq!(p.sync(&mut s, 200, 10).0, 200);
+    assert_eq!(s.take_told(), told(0, 0, 0, 0));
+    p.put(1, &two("100", "400"));
+    p.last.clear();
+    assert_eq!(p.sync(&mut s, 200, 10).0, 201);
+    assert!(
+        held(&s).contains(&two("100", "400")),
+        "the person took it out on the phone"
+    );
+}
+
+/// A contact put on both sides since they last met is one, with the numbers of both. What the phone has twice of its
+/// own stays twice.
+#[test]
+fn a_contact_new_on_both_sides_is_one() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    let two = |a: &str, b: &str| card("Weber;Ann", a).replace("END:", &format!("TEL:{b}\r\nEND:"));
+    put(&mut s, &card("Bob", "300"));
+    assert_eq!(p.sync(&mut s, 200, 10).0, 201);
+    s.take_told();
+    put(&mut s, &card("Ida", "400"));
+    put(&mut s, &two("100", "200"));
+    p.put(2, &card(";Ida;;;", "400"));
+    p.put(3, &two("100", "500"));
+    p.put(4, &card(";Ida;;;", "400"));
+    assert_eq!(p.sync(&mut s, 200, 10).0, 200, "only what changed");
+    assert_eq!(
+        s.take_told(),
+        told(1, 0, 0, 1),
+        "the phone's second Ida, and Ann's number to it"
+    );
+    let ann = two("100", "500").replace("END:", "TEL:200\r\nEND:");
+    let mut all = [
+        card("Bob", "300"),
+        card(";Ida;;;", "400"),
+        card(";Ida;;;", "400"),
+        ann.clone(),
+    ];
+    all.sort();
+    assert_eq!(held(&s), all);
+    assert_eq!((p.entries.len(), &p.entries[&3]), (4, &ann.into_bytes()));
+    assert_eq!(p.sync(&mut s, 200, 10).0, 200);
+    assert_eq!(s.take_told(), told(0, 0, 0, 0));
 }
 
 /// A phone that can't change an entry it has gets it as a new one in the next session, and the old one goes.

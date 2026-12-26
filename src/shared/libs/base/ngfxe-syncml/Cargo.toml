@@ -13,3 +13,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# the phones' vCards and vCalendars, by which an entry is known again
+ngfxe-media = { workspace = true }
