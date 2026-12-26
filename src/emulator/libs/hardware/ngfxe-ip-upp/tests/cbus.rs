@@ -323,6 +323,92 @@ fn test_data_sampled_at_completion() {
     assert_ne!(t.slave.last_val, 0xDEAD, "payload latched at start -- trap 1");
 }
 
+// An FIQ between the start bit and the data, its handler longer than the transfer (6220 04.08, a watchdog write while
+// a file comes by cable): the write waits for its data, where the register's old 0 switched the phone off.
+#[test]
+fn test_write_waits_for_its_data() {
+    let mut t = fx_init();
+    t.issue_write(UEM, 0x1B, 0x0F, 0); // residue
+    let _ = t.poll_ready();
+    assert_eq!((t.slave.n_writes, t.slave.last_val), (1, 0));
+    t.wr(cbus::CBDLR, u32::from(cbus::DLR_WRITE) | 0x07);
+    t.wr(
+        cbus::CBAR,
+        (UEM << cbus::AR_DEV_SHIFT) | 0x12 | u32::from(cbus::AR_START_WRITE),
+    );
+    t.advance(20 * BIT_TICKS);
+    assert_eq!(t.slave.n_writes, 1, "nothing goes out before the data");
+    assert!(!t.cbus.ready());
+    assert_eq!(t.cbus.tick_due(false), u64::MAX, "nothing to do until the store");
+    t.wr(cbus::CBLDR, 0x3F);
+    assert_eq!(t.cbus.completes_at(), t.f.cx.now + 8 * BIT_TICKS);
+    let _ = t.poll_ready();
+    assert_eq!((t.slave.n_writes, t.slave.last_reg, t.slave.last_val), (2, 0x12, 0x3F));
+    // the next write waits for its own data, not for the last one's
+    t.wr(
+        cbus::CBAR,
+        (UEM << cbus::AR_DEV_SHIFT) | 0x12 | u32::from(cbus::AR_START_WRITE),
+    );
+    t.advance(20 * BIT_TICKS);
+    assert_eq!(t.slave.n_writes, 2);
+    // a read needs none
+    t.issue_read(UEM, 0x1B, 0x0F);
+    let _ = t.poll_ready();
+    assert_eq!(t.slave.n_reads, 1);
+}
+
+// A write that waits is kept with a state and goes on from it, before its deadline and after it.
+#[test]
+fn test_waiting_write_is_kept() {
+    for wait in [BIT_TICKS, 20 * BIT_TICKS] {
+        let mut a = fx_init();
+        a.issue_write(UEM, 0x1B, 0x0F, 0);
+        let _ = a.poll_ready();
+        a.wr(cbus::CBDLR, u32::from(cbus::DLR_WRITE) | 0x07);
+        a.wr(
+            cbus::CBAR,
+            (UEM << cbus::AR_DEV_SHIFT) | 0x12 | u32::from(cbus::AR_START_WRITE),
+        );
+        a.advance(wait);
+        let mut b = fx_init();
+        round_trip_bytes("ctx", &mut a.f.cx, &mut b.f.cx);
+        round_trip("upp.cbus", &mut a.cbus, &mut b.cbus);
+        for t in [&mut a, &mut b] {
+            let n = t.slave.n_writes;
+            t.advance(20 * BIT_TICKS);
+            assert!(!t.cbus.ready());
+            assert_eq!(t.slave.n_writes, n, "nothing goes out before the data");
+            t.wr(cbus::CBLDR, 0x3F);
+            let _ = t.poll_ready();
+            assert_eq!(
+                (t.slave.n_writes, t.slave.last_reg, t.slave.last_val),
+                (n + 1, 0x12, 0x3F)
+            );
+        }
+        assert_eq!(a.cbus, b.cbus);
+    }
+}
+
+// A reset ends a write whose data never came: the bus is free, and the next write goes out as ever.
+#[test]
+fn test_reset_ends_a_waiting_write() {
+    let mut t = fx_init();
+    t.wr(cbus::CBDLR, u32::from(cbus::DLR_WRITE) | 0x07);
+    t.wr(
+        cbus::CBAR,
+        (UEM << cbus::AR_DEV_SHIFT) | 0x12 | u32::from(cbus::AR_START_WRITE),
+    );
+    t.advance(20 * BIT_TICKS);
+    assert!(!t.cbus.ready());
+    t.cbus.reset_with(&mut t.f.cx);
+    assert!(t.cbus.ready());
+    t.advance(20 * BIT_TICKS);
+    assert_eq!(t.slave.n_writes, 0, "the write before the reset is lost");
+    t.issue_write(UEM, 0x12, 0x07, 0x20);
+    let _ = t.poll_ready();
+    assert_eq!((t.slave.n_writes, t.slave.last_val), (1, 0x20));
+}
+
 #[test]
 fn test_high_half_not_used_at_16_bits() {
     let mut t = fx_init();

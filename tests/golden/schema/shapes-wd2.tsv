@@ -9,7 +9,7 @@ wd2	-	wd2.api	-	api	-	-	1	ngfxe_node_wd2::api	1	2672505aad51f421	*	*
 wd2	-	wd2.audio	-	audio	-	-	1	ngfxe_part_audio::mixer	160	d5baac6f9d349904	*	*
 wd2	-	wd2.battery	-	battery	-	-	1	ngfxe_part_power::battery	10	671edd4c990e1c48	*	lle+all
 wd2	-	wd2.camera	-	camera	-	-	1	ngfxe_node_wd2::camera	2	1f81b86bbafe7734	*	*
-wd2	-	wd2.cbus	-	cbus	-	-	1	ngfxe_ip_upp::uif::cbus	40	082455e840c80b5a	*	*
+wd2	-	wd2.cbus	-	cbus	-	-	2	ngfxe_ip_upp::uif::cbus	41	f17ffe0f6649bb40	*	*
 wd2	-	wd2.ccp	-	ccp	-	-	2	ngfxe_ip_wd2::ccp	5	a5c790fdb2faded5	*	*
 wd2	-	wd2.chipreset	-	chipreset	-	-	1	ngfxe_node_wd2::devs	3	aa0c02dcf10e9eb6	*	*
 wd2	-	wd2.coder.lle	-	coder	-	lle	1	ngfxe_ip_upp::coder	15	73e642494b2d28eb	*	*

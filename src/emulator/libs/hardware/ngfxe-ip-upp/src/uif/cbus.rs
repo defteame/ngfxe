@@ -12,6 +12,12 @@
 //! does not write UIFCBHDR for a transfer of 16 bits or less, so such a write takes UIFCBLDR alone (masked to the
 //! width). A read fills both halves, the high one zero below 17 bits (`hw_cbus_read` recombines without a width test).
 //!
+//! A write waits for its data: one that reaches its deadline with no store to UIFCBLDR since the last write stays
+//! busy, and its data bits go out from that store on \[D\]. Every image's `hw_cbus_write` masks the IRQs alone
+//! (`0x0010` to the CTSI's `+0x24`), so an FIQ may come between the start bit and the data, and its handler outlasts a
+//! transfer \[C\]; the data register's old value would then go to the power chip, a 0 to its watchdog among them, and
+//! switch the phone off. The bus has no time limit: its master makes the clock.
+//!
 //! `hw_cbus_write` emits a bare `0xA0 | reg` (no start bit) for device 5 in 30 of 30 images, and no caller issues it
 //! \[C, S\]: it is counted, logged once, and starts nothing. Counters survive a reset.
 //!
@@ -80,9 +86,12 @@ pub const CCR_DIVS: [u16; 6] = [0x4B, 0x57, 0x6C, 0x66, 0x66, 0x5D];
 pub const CB_COMPLETE_NAME: &str = "cbus-complete";
 
 /// The section's version.
-pub const STATE_VERSION: u32 = 1;
+pub const STATE_VERSION: u32 = 2;
 /// The section leaf (`upp.cbus` on the UPP node).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("cbus", STATE_VERSION);
+
+/// [`Cbus::completes_at`] of a write that waits for its data.
+const WAITS_FOR_DATA: u64 = u64::MAX;
 
 /// Ticks per CBUS bit: 0 for a degenerate argument.
 #[must_use]
@@ -243,6 +252,9 @@ pub struct Cbus {
     /// UIFCBCCR, latched ([`CCR_DIVS`]).
     #[state]
     pub cbccr: u16,
+    /// UIFCBLDR holds data that no write has sent yet.
+    #[state]
+    pub loaded: bool,
     /// A transfer is in flight (READY clear).
     #[state]
     pub busy: bool,
@@ -337,6 +349,7 @@ impl Cbus {
             cbhdr: 0,
             cbldr: 0,
             cbccr: 0,
+            loaded: false,
             busy: false,
             started: 0,
             completes_at: 0,
@@ -418,12 +431,17 @@ impl Cbus {
     /// posted through the deferred queue inside a callback, and directly otherwise (outside a callback, or a full
     /// ring).
     fn arm(&mut self, now: u64, fx: &mut Effects) {
-        let dur = u64::from(self.txn_bits) * u64::from(self.bit_ticks);
         self.started = now;
-        self.completes_at = now.wrapping_add(dur);
         self.busy = true;
         self.txn_polls = 0;
         self.n_started += 1;
+        self.post(now, fx);
+    }
+
+    /// The data bits go out from `now` on: the deadline, and its barrier.
+    fn post(&mut self, now: u64, fx: &mut Effects) {
+        let dur = u64::from(self.txn_bits) * u64::from(self.bit_ticks);
+        self.completes_at = now.wrapping_add(dur);
         if fx.in_callback()
             && dur <= 0xFFFF_FFFF
             && fx.defer_schedule(u64::from(dur as u32), self.cb, self.inst_id).is_ok()
@@ -470,6 +488,7 @@ impl Cbus {
                 let t = self.transfer();
                 target.write(cx, sink, &t, data);
             }
+            self.loaded = false;
             self.n_writes += 1;
         } else {
             data = if had {
@@ -528,12 +547,16 @@ impl Cbus {
             return;
         }
         if self.busy && now >= self.completes_at {
-            self.retire(cx, sink, target);
+            if self.txn_is_write && !self.loaded {
+                self.completes_at = WAITS_FOR_DATA;
+            } else {
+                self.retire(cx, sink, target);
+            }
         }
     }
 
-    /// The earliest `now` at which [`Cbus::tick`] does anything: the deadline while busy, never when idle, and at once
-    /// while a callback is open (the tick counts that).
+    /// The earliest `now` at which [`Cbus::tick`] does anything: the deadline while busy, never when idle or while a
+    /// write waits for its data, and at once while a callback is open (the tick counts that).
     #[must_use]
     pub const fn tick_due(&self, in_callback: bool) -> u64 {
         if in_callback {
@@ -648,9 +671,16 @@ impl Cbus {
         u32::from(self.cbldr)
     }
 
-    /// In WD2's form, the data's store starts a write whose address register holds no start bit.
+    /// The data's store lets a write go on that waits for it. In WD2's form it starts one whose address register holds
+    /// no start bit.
     fn wr_cbldr(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.cbldr = v as u16;
+        self.loaded = true;
+        if self.busy && self.completes_at == WAITS_FOR_DATA {
+            let now = self.now(a);
+            self.post(now, fx);
+            return;
+        }
         if self.form == CbusForm::Wd2 && self.cbar & (AR_START_READ | AR_START_WRITE) == 0 {
             let dev = ((self.cbar & AR_DEV_MASK) >> AR_DEV_SHIFT) as u8;
             let reg = (self.cbar & AR_REG_MASK) as u8;
@@ -678,6 +708,7 @@ impl Cbus {
         self.cbhdr = 0;
         self.cbldr = 0;
         self.cbccr = 0;
+        self.loaded = false;
         self.busy = false;
         self.started = 0;
         self.completes_at = 0;

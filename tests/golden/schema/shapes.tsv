@@ -107,7 +107,7 @@ upp	-	upp.accif	-	accif	-	-	3	ngfxe_ip_upp::accif	63	6e873c522e3948f7	*	*
 upp	-	upp.accif.lle	-	accif	-	lle	1	ngfxe_ip_upp::accif	10	f6fc288da2aa1c89	*	lle,lle+all,shadow
 upp	-	upp.bootrom	-	bootrom	-	-	1	ngfxe_node_upp::bootrom	60	224dde65e8b1ee6b	*	*
 upp	-	upp.brain	-	brain	-	-	3	ngfxe_ip_upp::brain	44	f4b6ecfa22ca367b	*	*
-upp	-	upp.cbus	-	cbus	-	-	1	ngfxe_ip_upp::uif::cbus	40	082455e840c80b5a	*	*
+upp	-	upp.cbus	-	cbus	-	-	2	ngfxe_ip_upp::uif::cbus	41	f17ffe0f6649bb40	*	*
 upp	-	upp.cdma.lle	-	cdma	-	lle	1	ngfxe_ip_upp::cdma	26	6d2eb5156096d8fc	*	lle,lle+all,shadow
 upp	-	upp.coder.lle	-	coder	-	lle	1	ngfxe_ip_upp::coder	15	73e642494b2d28eb	*	lle,lle+all,shadow
 upp	-	upp.coder.unit	-	coder	-	unit	1	ngfxe_ip_upp::coder	17	5ba0640b8106af41	*	lle,lle+all,shadow
@@ -156,7 +156,7 @@ upp	cmt	cmt.audio	-	audio	-	-	1	ngfxe_part_audio::mixer	466	4d49a0f8daf2eb9f	cmt
 upp	cmt	cmt.bootrom	-	bootrom	-	-	1	ngfxe_node_upp::bootrom	60	224dde65e8b1ee6b	cmt+ape	*
 upp	cmt	cmt.brain	-	brain	-	-	3	ngfxe_ip_upp::brain	44	f4b6ecfa22ca367b	cmt+ape	*
 upp	cmt	cmt.camera	-	camera	-	-	2	ngfxe_part_camera::camhwa	59	85606aba72f1b774	cmt+ape	*
-upp	cmt	cmt.cbus	-	cbus	-	-	1	ngfxe_ip_upp::uif::cbus	40	082455e840c80b5a	cmt+ape	*
+upp	cmt	cmt.cbus	-	cbus	-	-	2	ngfxe_ip_upp::uif::cbus	41	f17ffe0f6649bb40	cmt+ape	*
 upp	cmt	cmt.cdma.lle	-	cdma	-	lle	1	ngfxe_ip_upp::cdma	26	6d2eb5156096d8fc	cmt+ape	lle
 upp	cmt	cmt.coder.lle	-	coder	-	lle	1	ngfxe_ip_upp::coder	15	73e642494b2d28eb	cmt+ape	lle
 upp	cmt	cmt.coder.unit	-	coder	-	unit	1	ngfxe_ip_upp::coder	17	5ba0640b8106af41	cmt+ape	lle

@@ -21,7 +21,7 @@ tiku	-	tiku.bc213143a	-	bc213143a	-	-	1	ngfxe_part_wireless::bc213143a	28	a2de70
 tiku	-	tiku.brain	-	brain	-	-	1	ngfxe_ip_wd2::brain	3	5ae8f3cca9a93f74	*	*
 tiku	-	tiku.c349	-	c349	-	-	1	ngfxe_ip_tiku::unnamed_c349	4	5706d7f79cb522c3	*	*
 tiku	-	tiku.camera	-	camera	-	-	1	ngfxe_node_tiku::camera	2	1f81b86bbafe7734	*	*
-tiku	-	tiku.cbus	-	cbus	-	-	1	ngfxe_ip_upp::uif::cbus	40	082455e840c80b5a	*	*
+tiku	-	tiku.cbus	-	cbus	-	-	2	ngfxe_ip_upp::uif::cbus	41	f17ffe0f6649bb40	*	*
 tiku	-	tiku.ccp	-	ccp	-	-	2	ngfxe_ip_wd2::ccp	5	a5c790fdb2faded5	*	*
 tiku	-	tiku.cdsp.c55x	cdsp	c55x	-	-	6	ngfxe_cpu_c55x::state	105	a7eeb785af6402f4	*	*
 tiku	-	tiku.cdsp.c55x.agent	cdsp	c55x	-	agent	1	ngfxe_subsys_lead3::agent	3	efd68070acd1b29c	*	*

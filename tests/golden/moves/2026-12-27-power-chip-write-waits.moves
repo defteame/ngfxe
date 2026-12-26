@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-27): a write to the power chip waits for its data. It is part of MACHINE_BEHAVIOUR 38 (the UPP
+# node), of the TIKU node's 26 and the WD2 node's 44.
+#
+# The firmware sets a write's start bit before it stores the data, and masks the IRQs alone before it: in all 17
+# registered images `hw_cbus_write` puts 0x0010 into the CTSI's +0x24, stores UIFCBDLR and UIFCBAR, then UIFCBLDR
+# [C:fw]. An FIQ that comes between the two last stores ran longer than the transfer, which then took the data
+# register's old value: a 0 in the watchdog's register, and the phone was off [C:run, the 6220's 04.08 while a file came
+# by cable, at five of 34 moments]. The write now stays busy until its data is stored, and the data bits go out from
+# there [D].
+#
+# Fails without it: ngfxe-ip-upp's `test_write_waits_for_its_data` (tests/cbus.rs).
+#
+# The section `upp.cbus` has one value more, whether the data register holds data no write has sent. A write whose data
+# comes in time ends as before, so no screen, count or log moves.
+
+expect boot/*/*.snap#upp.cbus
+allow scenarios/**/*.snap#upp.cbus
