@@ -178,7 +178,9 @@ function BottomSheetContent({
             "relative flex w-full max-w-lg [transform:translateY(calc(var(--drawer-snap-point-offset)+var(--drawer-swipe-movement-y)))] flex-col transition-transform duration-(--dur-panel) ease-(--ease-spring) outline-none data-[ending-style]:[transform:translateY(100%)] data-[ending-style]:duration-(--dur-panel-out) data-[ending-style]:ease-(--ease-in) data-[starting-style]:[transform:translateY(100%)] data-[swiping]:duration-0 data-[swiping]:select-none phone:max-w-none",
             panel
               ? cn(
-                  "overflow-hidden rounded-t-xl border-x border-t border-edge bg-popover pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-popover-foreground shadow-overlay",
+                  // clipped at its corners, never a scroller of its own: found text brought to the window's middle would
+                  // move its head out of sight, and a finger could not bring it back
+                  "min-w-0 overflow-clip rounded-t-xl border-x border-t border-edge bg-popover pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-popover-foreground shadow-overlay",
                   // tall: at a detent below the window's height it stands lower by its offset and its content is that
                   // much shorter (the sheet's own offset, not inherited), so it ends at the window's foot
                   tall

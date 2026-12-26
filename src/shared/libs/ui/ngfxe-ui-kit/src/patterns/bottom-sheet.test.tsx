@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { classesOf, cssOf } from "../components/css-test-utils";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../components/menu";
 import { LayoutProvider } from "../layout";
 import { openOverlays } from "../overlay";
@@ -32,6 +33,10 @@ describe("the bottom sheet", () => {
     expect(document.querySelector('[data-slot="drawer-handle"]')).not.toBeNull();
     expect(document.querySelector('[data-slot="drawer"]')?.hasAttribute("data-sheet")).toBe(true);
     expect(openOverlays().map((o) => o.kind)).toContain("drawer");
+    // clipped at its corners and no scroller of its own: nothing moves its head out of sight
+    const css = await cssOf(classesOf(document.querySelector('[data-slot="drawer"]')));
+    expect(css).toMatch(/overflow: clip;/);
+    expect(css).not.toMatch(/overflow(-[xy])?: (hidden|auto|scroll);/);
   });
 
   it("stands at once when drawn already open, and moves on the panels' spring after that and whenever it opens", async () => {

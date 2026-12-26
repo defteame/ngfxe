@@ -317,6 +317,14 @@ describe("the menu's rail and panel", () => {
     expect(sheet).not.toContain("mask-image: linear-gradient");
   });
 
+  it("keeps what a row draws past its pad from giving the section room to move sideways", async () => {
+    await phone();
+    const region = screen.getByRole("region", { name: "Actions" });
+    const content = must(region.querySelector<HTMLElement>("[data-menu-content]"));
+    // clipped, not hidden: a hidden side still scrolls as the keyboard goes to a control there
+    expect(content.classList).toContain("overflow-x-clip");
+  });
+
   it("shades an edge of the well that hides more, and none at an end: its sentinels as the browser sees them", async () => {
     // the browser's observer, played by hand: what it watches, in the scroller it was given
     const watched: {
