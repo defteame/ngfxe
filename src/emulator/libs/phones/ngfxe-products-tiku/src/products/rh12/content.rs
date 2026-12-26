@@ -157,7 +157,7 @@ const NO_FILE_MAX: &str = "no bound met on 05.50: a file of 300,000 bytes taken 
 // --- the transports -------------------------------------------------------------------------------------------------
 
 static IR_ON: [UserStep; 1] = [UserStep {
-    text: "Turn on the phone's infrared: Menu › Settings › Connectivity › Infrared",
+    text: "Turn on infrared: Menu › Settings › Connectivity › Infrared",
     ev: Ev::c(INFRARED),
 }];
 

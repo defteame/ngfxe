@@ -25,7 +25,7 @@ const FS_MEDIA_D: &str = "survey:content (not run on 06.34: \
 // --- what the person does ------------------------------------------------------------------------------------------
 
 static IR_ON: [UserStep; 1] = [UserStep {
-    text: "Turn on the phone's infrared: Menu › Settings › Connectivity › Infrared",
+    text: "Turn on infrared: Menu › Settings › Connectivity › Infrared",
     ev: Ev::c(
         "survey:content (04.08 and 06.34: Infrared reception \
                activated); ngfxe:tests/tests/virtual_pc.rs (12 key presses from the idle screen, \

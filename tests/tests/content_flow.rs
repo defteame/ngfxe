@@ -406,7 +406,7 @@ fn infrared_waits_for_the_person_s_step_and_a_retry_goes_again() {
     };
     let seen = drive(&mut flow, &mut port, &mut phone, &mut { off });
     // the person's step alone (the PC looks for the phone meanwhile)
-    let step = "Turn on the phone's infrared: Menu › Connectivity › Infrared";
+    let step = "Turn on infrared: Menu › Connectivity › Infrared";
     assert!(
         seen[&1].contains(&Stage::WaitingLink {
             words: String::from(step),

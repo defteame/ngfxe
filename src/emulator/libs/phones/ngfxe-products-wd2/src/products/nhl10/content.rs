@@ -75,12 +75,12 @@ const NO_BOUND: &str = "not measured: no bound was met, a Java app of 901 KB ove
 const NO_FOLDERS: &str = "not measured: files go to the Inbox alone, under the names they are sent by";
 
 static IR_ON: [UserStep; 1] = [UserStep {
-    text: "Turn on the phone's infrared: Menu › Connect. › Infrared (about a minute without use turns it off again)",
+    text: "Turn on infrared: Menu › Connect. › Infrared. It goes off after a minute.",
     ev: Ev::c(INFRARED),
 }];
 
 static BT_ON: [UserStep; 1] = [UserStep {
-    text: "Turn on the phone's Bluetooth: Menu › Connect. › Bluetooth › Bluetooth: On",
+    text: "Turn on Bluetooth: Menu › Connect. › Bluetooth › Bluetooth: On",
     ev: Ev::c(BLUETOOTH),
 }];
 

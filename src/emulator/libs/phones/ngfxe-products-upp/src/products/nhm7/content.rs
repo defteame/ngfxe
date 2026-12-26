@@ -19,7 +19,7 @@ const SENT: &str = "ngfxe:tests/tests/virtual_pc.rs (nhm7-v0620: a name's busine
                     [C:run]";
 
 static IR_ON: [UserStep; 1] = [UserStep {
-    text: "Turn on the phone's infrared: Menu › Infrared",
+    text: "Turn on infrared: Menu › Infrared",
     ev: Ev::c(
         "ngfxe:tests/tests/hostlink_irda.rs (nhm7-v0620: \"IR reception activated\", then a vCard taken) [C:run]",
     ),

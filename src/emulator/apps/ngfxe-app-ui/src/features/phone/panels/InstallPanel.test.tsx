@@ -16,7 +16,7 @@ import { InstallPanel } from "./InstallPanel";
 
 const WAYS: SendWay[] = [
   { via: "cable", before: [] },
-  { via: "infrared", before: ["turn infrared on (Menu › Connectivity › Infrared)"] },
+  { via: "infrared", before: ["Turn on infrared: Menu › Connectivity › Infrared"] },
 ];
 
 /** A card of a kind the cable alone takes, queued by it. */
@@ -69,7 +69,7 @@ describe("Send by", () => {
     );
     expect(queue).toHaveBeenLastCalledWith({ op: "prefer", via: "infrared" });
     const head = screen.getByRole("complementary", { name: "Install queue" });
-    expect(within(head).getByText(/^First, on the phone: turn infrared on/)).toBeInTheDocument();
+    expect(within(head).getByText(/^First, on the phone: Turn on infrared/)).toBeInTheDocument();
     // back to each kind's own: nothing kept, no step
     fireEvent.change(box, { target: { value: "" } });
     expect(h.store.getState().phone?.options.send_by).toBe("");

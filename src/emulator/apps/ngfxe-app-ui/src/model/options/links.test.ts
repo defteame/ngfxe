@@ -126,11 +126,17 @@ it("says that a tool stopped answering until another comes", () => {
 
 describe("what infrared needs of the phone", () => {
   it("names the phone's own menu where it is known, and any phone's where it is not", () => {
-    const way = { via: "infrared" as const, before: ["Turn on the phone's infrared: Menu › Connectivity › Infrared"] };
-    expect(infraredNote([{ via: "cable", before: [] }, way])).toBe(
-      "Turn on the phone's infrared: Menu › Connectivity › Infrared. It switches itself off about 2 minutes after the " +
-        "last connection.",
+    const by = (step: string) =>
+      infraredNote([
+        { via: "cable", before: [] },
+        { via: "infrared", before: [step] },
+      ]);
+    expect(by("Turn on infrared: Menu › Connectivity › Infrared")).toBe(
+      "Turn on infrared: Menu › Connectivity › Infrared. It goes off about 2 minutes after the last connection.",
     );
-    expect(infraredNote([])).toMatch(/^Turn on the phone's infrared, under Connectivity in its menu\. /);
+    // the 6600's step says its own time
+    const own = "Turn on infrared: Menu › Connect. › Infrared. It goes off after a minute.";
+    expect(by(own)).toBe(own);
+    expect(infraredNote([])).toMatch(/^Turn on infrared, under Connectivity in the phone's menu\. /);
   });
 });

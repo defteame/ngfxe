@@ -220,11 +220,9 @@ export const TOOLS_WHERE =
   "127.0.0.1, or in WSL with mirrored networking.";
 
 /** What infrared needs of the phone: its own menu's way where it is known (`ways`, the running phone's), else words for
- *  any phone. */
+ *  any phone. A step that ends as a sentence has said itself when infrared goes off. */
 export function infraredNote(ways: readonly SendWay[]): string {
-  const first = ways.find((w) => w.via === "infrared")?.before[0];
-  return (
-    `${first ?? "Turn on the phone's infrared, under Connectivity in its menu"}. ` +
-    "It switches itself off about 2 minutes after the last connection."
-  );
+  const own = ways.find((w) => w.via === "infrared")?.before[0];
+  const first = own ?? "Turn on infrared, under Connectivity in the phone's menu";
+  return first.endsWith(".") ? first : `${first}. It goes off about 2 minutes after the last connection.`;
 }

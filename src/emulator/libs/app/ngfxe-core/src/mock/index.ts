@@ -1729,7 +1729,7 @@ export class MockCore implements NgfxeCore {
           {
             via: "infrared",
             words: "the mock's memory (infrared)",
-            before: ["Turn on the phone's infrared"],
+            before: ["Turn on infrared"],
             after: [],
           },
         ],

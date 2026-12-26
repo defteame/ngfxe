@@ -495,7 +495,7 @@ function attachedOf(s: PhoneStatus, line: string | null = null): (string | null)
  *  person's step on the phone. */
 export const DEMO_WAYS: SendWay[] = [
   { via: "cable", before: [] },
-  { via: "infrared", before: ["turn infrared on (Menu › Connectivity › Infrared)"] },
+  { via: "infrared", before: ["Turn on infrared: Menu › Connectivity › Infrared"] },
 ];
 
 /** The card waiting in the demo's queue (`MockOptions.queueCard`): a kind the demo takes by the cable alone. */

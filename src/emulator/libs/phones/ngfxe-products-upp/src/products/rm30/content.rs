@@ -64,7 +64,7 @@ const INBOX_VCAL_0522: &str = "survey:content (the die rm30-v0522: a vCalendar p
 // --- what the person does -------------------------------------------------------------------------------------------
 
 static IR_ON: [UserStep; 1] = [UserStep {
-    text: "Turn on the phone's infrared: Menu › Settings › Connectivity › Infrared",
+    text: "Turn on infrared: Menu › Settings › Connectivity › Infrared",
     ev: Ev::c(
         "ngfxe:tests/tests/hostlink_irda.rs (rm30-v0522: Infrared reception activated by the middle key, a vCard and a \
          picture taken) [C:run]",

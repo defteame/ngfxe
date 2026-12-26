@@ -381,10 +381,7 @@ fn a_game_by_infrared_folder_browsing() {
             "disconnect"
         ]
     );
-    assert_eq!(
-        p.before,
-        ["Turn on the phone's infrared: Menu › Connectivity › Infrared"]
-    );
+    assert_eq!(p.before, ["Turn on infrared: Menu › Connectivity › Infrared"]);
     let _ = ObexTarget::Inbox;
 }
 

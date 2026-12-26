@@ -10,7 +10,8 @@ type Stage = ItemView["stage"];
 type Why = Extract<Stage, { stage: "refused" }>["why"];
 
 const TOTAL = 148_230;
-const STEP_WORDS = "Turn on infrared: Menu › Connect. › Infrared";
+/** The longest step a phone has its person do to turn infrared on. */
+const STEP_WORDS = "Turn on infrared: Menu › Connect. › Infrared. It goes off after a minute.";
 /** The longest step a phone has its person do with a program that came. */
 const OPEN_WORDS = 'At "1 new message", press Exit. Open it in Messaging › Inbox, then answer its questions';
 const INSTALLED_WORDS = "in the phone's menu";

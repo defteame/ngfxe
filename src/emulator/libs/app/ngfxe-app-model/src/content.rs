@@ -573,13 +573,13 @@ mod tests {
         assert!(!taken.ended() && taken.percent().is_none());
         assert_eq!(Stage::Sending { done: 0, total: 0 }.percent(), Some(0));
         let json = serde_json::to_string(&Stage::WaitingLink {
-            words: "Turn on the phone's infrared".to_owned(),
+            words: "Turn on infrared".to_owned(),
             step: true,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"stage":"waiting_link","words":"Turn on the phone's infrared","step":true}"#
+            r#"{"stage":"waiting_link","words":"Turn on infrared","step":true}"#
         );
         let json = serde_json::to_string(&Stage::WaitingPhone {
             words: "the code 1234".to_owned(),

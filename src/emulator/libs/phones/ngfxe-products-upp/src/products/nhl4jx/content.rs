@@ -45,7 +45,7 @@ const HOME: &str = "ngfxe:tests/scenarios/menus/rm37.toml (internet-ota on nhl4j
 // --- what the person does ------------------------------------------------------------------------------------------
 
 static IR_ON: [UserStep; 1] = [UserStep {
-    text: "Turn on the phone's infrared: Menu › Connectivity › Infrared",
+    text: "Turn on infrared: Menu › Connectivity › Infrared",
     ev: Ev::c(
         "survey:dossiers (the 6610i's menu, survey:dossiers: the same screens; the \
          scenario tier's infrared runs on the die)",

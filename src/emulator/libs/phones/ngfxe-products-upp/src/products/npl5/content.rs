@@ -44,7 +44,7 @@ const JAVA_0317: &str = "survey:content (the Java manager's suite check, 04.08's
 // --- what the person does ------------------------------------------------------------------------------------------
 
 static IR_ON: [UserStep; 1] = [UserStep {
-    text: "Turn on the phone's infrared: Menu › Settings › Connectivity › Infrared",
+    text: "Turn on infrared: Menu › Settings › Connectivity › Infrared",
     ev: Ev::c(
         "ngfxe:tests/tests/hostlink_irda.rs (npl5-v0317, survey:dossiers: Infrared reception activated by the \
          five-way key's centre, a vCard and a picture taken) [C:run]",

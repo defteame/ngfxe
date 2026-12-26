@@ -244,13 +244,13 @@ fn without_member(s: &str, key: &str) -> String {
 #[test]
 fn the_seven_builds_caps_serialise_as_they_did() {
     for (id, len, fnv) in [
-        ("rh20-0408", 0x253E, 0x840E_D5EF_DC16_B6F1),
-        ("rh20-0634", 0x26E9, 0x0C1F_BB4F_B44B_AEF7),
-        ("rm37-0310", 0x23A3, 0xD3F2_1D56_BAC2_D66D),
-        ("rm37-0410", 0x25A1, 0x255A_9001_AB1A_35B5),
-        ("rm37-0420", 0x25A1, 0x20C1_7915_7FFB_ABD5),
-        ("rm37-0440", 0x25A1, 0x65C2_B16B_8C00_2DD1),
-        ("nhl4jx-v0541", 0x26A8, 0x747E_5BA0_354F_9DCA),
+        ("rh20-0408", 0x2532, 0xE35D_9675_B33E_5040),
+        ("rh20-0634", 0x26DD, 0x7D9D_8918_EA1B_5952),
+        ("rm37-0310", 0x2397, 0x0AC2_44E5_4B7E_7B9A),
+        ("rm37-0410", 0x2595, 0xDD0B_1091_BA96_7DAE),
+        ("rm37-0420", 0x2595, 0x3BD6_9ED7_F266_2CCE),
+        ("rm37-0440", 0x2595, 0x850D_CE96_678C_561A),
+        ("nhl4jx-v0541", 0x269C, 0xCFD3_6F99_B155_3F85),
     ] {
         let c = ngfxe_catalogue::caps::by_id(id).unwrap_or_else(|| panic!("{id}: its caps"));
         let full = serde_json::to_string(c).expect("serialises");
