@@ -5,6 +5,7 @@
 
 #![allow(dead_code, reason = "not every test binary meets the cores in every way")]
 
+use ngfxe_desc::Part;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, Spawner};
 use ngfxe_emu_core::line::Lines;
 use ngfxe_emu_core::{AgentId, IrqInputs, Node, PhoneIo, Plain, RunExit, StepNode, Time};
@@ -25,7 +26,7 @@ use super::asm::Asm;
 
 /// A thread for a part of the machine that asks for a processor core of its own.
 #[allow(clippy::disallowed_methods, reason = "the test is the host here")]
-fn core() -> Spawner {
+pub(crate) fn core() -> Spawner {
     Spawner::new(|job| {
         let b = std::thread::Builder::new().stack_size(8 << 20);
         b.spawn(job).expect("a thread");
@@ -710,13 +711,14 @@ pub(crate) fn stacked(mut n: Wd2Node, at: u32) -> Wd2Node {
 /// beside this one's.
 pub(crate) const LINE: &str = "line";
 
-fn line() -> Lines {
-    Lines::new(|| {
+/// ... of a board with `more` parts.
+pub(crate) fn line(more: &'static [&'static Part]) -> Lines {
+    Lines::new(move || {
         // a ring of a few items, so that it fills
-        Some(pipe::line(&core(), 64, |l| {
+        Some(pipe::line(&core(), 64, move |l| {
             let mut order = Vec::new();
             l.order(&mut order);
-            let r = super::board::node(None, false, &[]);
+            let r = super::board::node(None, false, more);
             serve(
                 l,
                 &order,
@@ -767,7 +769,7 @@ pub(crate) fn same_doing<const N: usize>(
         };
         for &name in levers::ALL.iter().filter(|all| !left_out(all)).chain(more) {
             let set = match name {
-                LINE => n.lend_line(line()),
+                LINE => n.lend_line(line(&[])),
                 BLOCKS => n.use_dsp_executor(Safe::new(), 1),
                 _ => n.set_speed(name, true),
             };

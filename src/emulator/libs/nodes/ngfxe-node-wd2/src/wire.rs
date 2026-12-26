@@ -281,6 +281,7 @@ impl Wired for Twin {
         w.net(v, &mut *t.net);
         v.u16(&mut t.audio);
         v.bool(&mut t.voice);
+        t.lport.visit(v);
         vec_bytes(v, &mut t.api);
         v.u32(&mut t.sdram.0);
         vec_bytes(v, &mut t.sdram.1);

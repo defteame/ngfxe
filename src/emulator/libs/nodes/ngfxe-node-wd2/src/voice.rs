@@ -14,12 +14,38 @@
 //! silence, and what the DSP says there is lost.
 
 use ngfxe_emu_bus::DeviceSet;
-use ngfxe_ip_upp::accif::{LRXR, LTXR};
+use ngfxe_emu_state::{Visit, Visitor};
+use ngfxe_ip_upp::accif::lvoice::LVoice;
+use ngfxe_ip_upp::accif::{LBRSR, LRBCCR, LRXR, LSCR, LSSR, LTXR};
 use ngfxe_part_audio::Mic;
 
 use crate::devs::Devs;
 use crate::fabric::Fab;
 use crate::wiring;
+
+/// The registers of the accessory interface's third port that the 6600's DSP drives itself
+/// (`ngfxe_ip_upp::accif::lvoice`).
+const PORT: [u32; 6] = [LTXR, LRXR, LSSR, LSCR, LBRSR, LRBCCR];
+
+/// Whether the accessory interface's register at `off` is one of the voice's, which go with the DSP (`crate::second`).
+pub(crate) fn owns(off: u32) -> bool {
+    PORT.contains(&(off & !1))
+}
+
+/// The third port as the DSP finds it, copied: its registers, and the module's words in time where the board has one.
+pub(crate) struct VoicePort([u16; PORT.len()], Option<LVoice>);
+
+impl VoicePort {
+    /// Its bytes, for a DSP's node with memory of its own (`crate::wire`); both sides have the same board.
+    pub(crate) fn visit(&mut self, v: &mut dyn Visitor) {
+        for r in &mut self.0 {
+            v.u16(r);
+        }
+        if let Some(words) = &mut self.1 {
+            words.visit(v);
+        }
+    }
+}
 
 /// What the headset's microphone hears at node tick `at`, sample `n` of the voice's run.
 fn heard(mic: &Mic, at: u64, n: u64) -> i16 {
@@ -36,6 +62,24 @@ impl Devs {
     /// Whether the board's Bluetooth chip has a voice link up on the DSP's serial port.
     fn voice_link(&self) -> bool {
         self.bluetooth_uart.as_deref().is_some_and(|b| b.chip.voice())
+    }
+
+    /// The third port, copied.
+    pub(crate) fn voice_port(&self) -> VoicePort {
+        VoicePort(
+            PORT.map(|r| self.accif.reg[(r >> 1) as usize]),
+            self.bluetooth.as_deref().map(|b| b.voice.clone()),
+        )
+    }
+
+    /// Takes such a copy for its own.
+    pub(crate) fn set_voice_port(&mut self, p: VoicePort) {
+        for (r, v) in PORT.into_iter().zip(p.0) {
+            self.accif.reg[(r >> 1) as usize] = v;
+        }
+        if let (Some(b), Some(v)) = (self.bluetooth.as_deref_mut(), p.1) {
+            b.voice = v;
+        }
     }
 
     /// Whether the DSP listens to a Bluetooth headset's microphone.
@@ -64,7 +108,7 @@ impl Fab {
 
     /// The serial port's frames that ended by `now`: a word each way, the DSP's vector requested by the port
     /// (`crate::dsp::lines`).
-    pub(crate) fn serial_voice(&mut self, now: u64) {
+    fn serial_voice(&mut self, now: u64) {
         if self.d.lle.as_deref().is_none_or(|l| l.pcm.due() > now) {
             return;
         }

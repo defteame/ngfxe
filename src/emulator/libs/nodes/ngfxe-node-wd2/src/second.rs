@@ -6,9 +6,10 @@
 //! Its own memory goes with it: the internal RAM, the 32 KiB, the whole large RAM, whose top the MCU's software leaves
 //! alone once the DSP runs; an access of the MCU's there brings the DSP home first. Every access to the API RAM and to
 //! the SDRAM's window is recorded, as is every access to a port. The blocks that go with it are the CTSI, those only
-//! the DSP reaches ([`DspSide`], its serial port among them), DSPMIF, LEAD3MMI, the codec interface and a copy of the
-//! network ([`ngfxe_bts::Network::twin`]), so it hears what the machine's receiver will hear. A port of any other block,
-//! a read of the flash and code fetched from memory others write are the machine's node's to take ([`Why`]).
+//! the DSP reaches ([`DspSide`], its serial port among them), DSPMIF, LEAD3MMI, the codec interface, the accessory
+//! interface's port for a Bluetooth module's voice and a copy of the network ([`ngfxe_bts::Network::twin`]), so it hears
+//! what the machine's receiver will hear. A port of any other block, a read of the flash and code fetched from memory
+//! others write are the machine's node's to take ([`Why`]).
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
@@ -33,6 +34,7 @@ use crate::dsp_views::{LARGE_RAM, LARGE_RAM_BYTES, RAM40, RESET_IN_RAM, RESET_PA
 use crate::fabric::{Fab, ticks};
 use crate::node::Wd2Node;
 use crate::room::Taken;
+use crate::voice::VoicePort;
 
 /// A page of memory that is compared and copied at a time, in bytes.
 pub(crate) const PAGE: u32 = 256;
@@ -64,6 +66,8 @@ pub(crate) struct Truth {
     pub(crate) audio: u16,
     /// Whether a Bluetooth headset is at the serial port ([`Fab::voice_link`]).
     pub(crate) voice: bool,
+    /// The accessory interface's third port, the voice's on the 6600.
+    pub(crate) lport: VoicePort,
     pub(crate) api: Vec<u8>,
     /// The SDRAM's bytes from an offset.
     pub(crate) sdram: (u32, Vec<u8>),
@@ -207,6 +211,7 @@ impl Fab {
             net: d.net.twin()?,
             audio: d.codec_control(),
             voice: self.voice_link(),
+            lport: d.voice_port(),
             api: self.mem.stores.bytes(d.api_ram).to_vec(),
             sdram: page.map_or((0, Vec::new()), |(s, off)| {
                 let at = off & !(PAGE - 1);
@@ -226,6 +231,7 @@ impl Fab {
         d.lead3mmi = t.mmi;
         d.dspmif = t.dspmif;
         d.sound.codec = t.codec;
+        d.set_voice_port(t.lport);
         d.net = t.net;
         if let Some(mic) = t.mic {
             d.mic = mic;
@@ -275,7 +281,8 @@ impl Fab {
         } else {
             d.ctsi.tick_due()
         };
-        ctsi.min(own).min(d.sound.due())
+        let words = d.bluetooth.as_deref().map_or(u64::MAX, |b| b.voice.due());
+        ctsi.min(own).min(d.sound.due()).min(words)
     }
 
     /// The second node's device phase: the blocks that go with the DSP, in the order of the machine's
@@ -304,7 +311,7 @@ impl Fab {
             d.sound.tick(now, audio, None, &d.mic, &mut self.cx.fx);
         }
         self.drain();
-        self.serial_voice(now);
+        self.voice_tick(now);
         let api = self.d.api_ram;
         if let Some(sm) = self.d.lle.as_deref_mut().and_then(|l| l.sm.as_mut()) {
             sm.look(self.mem.stores.bytes(api), &mut self.cx.fx);
@@ -499,6 +506,7 @@ pub(crate) fn goes_along(dev: DevId, off: u32) -> bool {
             | Answer::DspSio,
         ) => true,
         Some(Answer::Uif) => crate::codec::owns(off),
+        Some(Answer::Accif) => crate::voice::owns(off),
         _ => false,
     }
 }

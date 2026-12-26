@@ -16,16 +16,20 @@ use ngfxe_desc::soc::tiku::PinUse;
 use ngfxe_desc::soc::wd2::{Wd2Pin, Wd2Point};
 use ngfxe_desc::{Attach, BluetoothPart, Fact, ModelKey, Part, PartRef};
 use ngfxe_emu_bus::Bus;
+use ngfxe_emu_core::build::Accel;
 use ngfxe_emu_core::{AccessCtx, Origin, PhoneIo, StepNode, Time};
 use ngfxe_ip_lead3::pcm;
 use ngfxe_ip_upp::uif::cbus;
-use ngfxe_ip_upp::{accif, pup};
+use ngfxe_ip_upp::{accif, ctsi, pup};
+use ngfxe_node_wd2::levers::TWO_CORES;
 use ngfxe_node_wd2::{BT_PORT, Wd2Node};
 use ngfxe_part_wireless::bluecore2::{ANSWER_US, BOOT_US, READY_US};
 use ngfxe_part_wireless::lrb5;
 use ngfxe_parts::wireless;
+use support::asm::Asm;
 use support::board::{HERE, part};
-use support::mcu::{Program, restore, run, state};
+use support::mcu::{Program, restore, state};
+use support::two::{self, run};
 
 /// UIF's base, PUP's and ACCIF's (`ngfxe_node_wd2::map`'s rows).
 const UIF: u32 = 0x0C15_0400;
@@ -550,4 +554,186 @@ fn a_headset_s_voice_on_the_accessory_interface_s_port() {
     n.render_sound(0, &mut |_| {});
     let _ = took(&mut n, RX);
     assert_eq!(talk(&mut n), ((0x3412, false), false, false), "the last word stands");
+}
+
+/// A machine's sections by name ([`two::state`]).
+type Sections = Vec<(String, Vec<u8>)>;
+
+/// A phone's Bluetooth side in a call: its part, how its software starts it and tells it a packet, its address, and the
+/// DSP's interrupt with the ports that start the voice, take a word, give one and acknowledge.
+struct Side {
+    part: &'static [&'static Part],
+    start: fn(&mut Wd2Node),
+    tell: fn(&mut Wd2Node, &[u8]),
+    address: [u8; 6],
+    vector: u32,
+    ports: &'static [(u32, u32)],
+    words: (u32, u32),
+    acknowledge: Option<(u32, u32)>,
+}
+
+const SERIAL: Side = Side {
+    part: &[&BLUETOOTH],
+    start,
+    tell: |n, p| {
+        let _ = Driver::ask(n, p, 5 * MS);
+    },
+    address: ADDRESS,
+    vector: 4,
+    ports: &[
+        (pcm::PORT + 2, 0x0029),
+        (pcm::PORT + 2, 0x00E9),
+        (pcm::PORT + 2, 0x00E8),
+        (pcm::PORT + 1, 0),
+    ],
+    words: (pcm::PORT, pcm::PORT + 1),
+    acknowledge: None,
+};
+const ACCESSORY: Side = Side {
+    part: &[&ON_THE_CBUS],
+    start: start_on_the_cbus,
+    tell,
+    address: lrb5::ADDRESS,
+    vector: 11,
+    ports: &[
+        (0x8000 + ctsi::dsp::dsp_imcr(1) / 2, 1 << 9),
+        (0x8280 + accif::LBRSR / 2, 7),
+        (0x8280 + accif::LSCR / 2, 3),
+    ],
+    words: (LRXR, LTXR),
+    acknowledge: Some((0x8000 + ctsi::iidr_off(1) / 2, 1 << 9)),
+};
+
+impl Side {
+    /// The DSP's program: at each word that comes it gives back that word, and works on a little.
+    fn echo(&self) -> Vec<u8> {
+        let mut a = Vec::new();
+        two::put(&mut a, 0x18, 0x1000); // SP
+        two::put(&mut a, 0x4C, 0x1100); // SSP
+        two::put(&mut a, 0x00, 1 << self.vector); // IER0
+        two::put(&mut a, 0x3B, 1_500); // CSR
+        for &(port, v) in self.ports {
+            two::port16(&mut a, port, v);
+        }
+        two::idle(&mut a);
+        let top = two::CODE + a.len() as u32;
+        two::put(&mut a, 0x01, 1 << self.vector); // IFR0
+        if let Some((port, v)) = self.acknowledge {
+            two::port16(&mut a, port, v);
+        }
+        two::from_port(&mut a, self.words.0, two::FRAMES);
+        two::to_port(&mut a, two::FRAMES, self.words.1);
+        two::ins(&mut a, "0100100E xxxxx000", &[], None); // RPT CSR
+        two::ins(&mut a, "0010000E", &[], None);
+        two::ins(&mut a, "01111010 xxxxxxxx xxxxxxxx xxxx110x", &[], None); // IDLE
+        a.extend_from_slice(&two::far(top));
+        a
+    }
+
+    /// The node with that program, its MCU at rest once it has released the DSP, and the switches `way`.
+    fn node(&self, way: &[&str]) -> Wd2Node {
+        let mut m = Asm::default();
+        two::release(&mut m);
+        let mut p = Program::new(m.label("rest").b(0xEA, "rest").done());
+        p.dsp = self.echo();
+        p.more.extend(self.part);
+        p.accel = Accel::default().with_core(Some(two::core()));
+        let mut n = p.build();
+        for &name in way {
+            let set = match name {
+                two::LINE => n.lend_line(two::line(self.part)),
+                _ => n.set_speed(name, true),
+            };
+            assert!(set, "{name}");
+        }
+        n
+    }
+
+    /// A call by a headset that comes and goes while someone talks: the sections at its height and after it, and the
+    /// machine's sound.
+    fn call(&self, n: &mut Wd2Node) -> ([Sections; 2], Vec<i16>) {
+        let mut said = 0i16;
+        let mut sound = Vec::new();
+        let mut talk = |n: &mut Wd2Node| {
+            let words: Vec<i16> = (said..said + 160).map(|k| 4_000 + 100 * (k % 251)).collect();
+            said += 160;
+            assert!(n.mic_push(0, &words, 320));
+            on(n, 20 * MS);
+            n.render_sound(0, &mut |b| sound.extend_from_slice(b));
+        };
+        assert!(n.set_mic_live(0, true));
+        air(n, self.address, PAGE);
+        (self.tell)(n, &ACCEPT);
+        talk(n);
+        air(n, self.address, Body::Voice);
+        (self.tell)(n, &ACCEPT);
+        talk(n);
+        let height = two::state(n);
+        talk(n);
+        air(n, self.address, Body::VoiceEnd(0x13));
+        talk(n);
+        ([height, two::state(n)], sound)
+    }
+
+    /// With the DSP on a core of its own, each of the `ways`, the voice's port goes along: the call is the same to the
+    /// last bit and sample, and the DSP never comes home for a word of it. Every call begins at the state one start left.
+    fn goes_along(&self, ways: &[&[&str]]) {
+        let mut n = self.node(&[]);
+        (self.start)(&mut n);
+        (self.tell)(&mut n, &SCANS);
+        let (from, started) = (n.clock().steps, two::state(&mut n));
+        let call = |way: &[&str]| {
+            let mut n = self.node(way);
+            restore(&mut n, &started);
+            (self.call(&mut n), n)
+        };
+        let (want, _) = call(&[]);
+        assert!(want.1.iter().any(|&s| s > 4_000), "the echo is heard");
+        for way in ways {
+            let (got, n) = call(&[&[TWO_CORES, "two-cores.idle"], *way].concat());
+            let s = n.two_cores_stats();
+            for (want, got) in want.0.iter().zip(&got.0) {
+                for (w, g) in want.iter().zip(got) {
+                    assert!(w == g, "section {} differs, {way:?}", w.0);
+                }
+            }
+            assert!(want.1 == got.1, "the sound differs, {way:?}");
+            assert_eq!((s.late, s.homes[3]), (0, 0), "{way:?}: {s:?}");
+            assert!(s.steps_out * 2 > n.clock().steps - from, "{way:?}: {s:?}");
+        }
+    }
+}
+
+/// The DSP as far ahead as the apps let it: by turns, on a thread of its own, and there with memory of its own.
+const FAR: &[&[&str]] = &[
+    &["two-cores.turns"],
+    &["two-cores.stay"],
+    &[two::LINE, "two-cores.stay"],
+];
+/// Close ahead, and set back now and then.
+const NEAR: &[&[&str]] = &[&[
+    "two-cores.turns",
+    "two-cores.lead.3000",
+    "two-cores.every.500",
+    "two-cores.back.31",
+]];
+
+#[test]
+fn the_serial_port_s_voice_with_the_dsp_far_ahead() {
+    SERIAL.goes_along(FAR);
+}
+
+#[test]
+fn the_serial_port_s_voice_with_the_dsp_close_ahead() {
+    SERIAL.goes_along(NEAR);
+}
+
+#[test]
+fn the_accessory_interface_s_voice_with_the_dsp_far_ahead() {
+    ACCESSORY.goes_along(FAR);
+}
+
+#[test]
+fn the_accessory_interface_s_voice_with_the_dsp_close_ahead() {
+    ACCESSORY.goes_along(NEAR);
 }

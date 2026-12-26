@@ -47,10 +47,10 @@ slow-timeout = { period = "60s", terminate-after = 21 }
 filter = "package(ngfxe-tests) & (binary(xlat_synth) | binary(xlat_synth_facts))"
 slow-timeout = { period = "60s", terminate-after = 8 }
 
-# the 7610's MCU ahead of the DSP, its writes that ring nothing and its DSP on a core of its own, beside the run by
-# steps, by binary: up to 229 s loaded, six cut at 120 s
+# the 7610's MCU ahead of the DSP, its writes that ring nothing and its DSP on a core of its own, with a Bluetooth
+# headset's voice too, beside the run by steps, by binary: up to 229 s loaded, eight cut at 120 s
 [[profile.default.overrides]]
-filter = "package(ngfxe-node-wd2) & (binary(mcu_lead) | binary(quiet_writes) | binary(two_cores))"
+filter = "package(ngfxe-node-wd2) & (binary(mcu_lead) | binary(quiet_writes) | binary(two_cores) | (binary(bluetooth) & test(/_voice_with_the_dsp_/)))"
 slow-timeout = { period = "60s", terminate-after = 7 }
 
 # the 7610's CTSI beside a tick at every input edge, by steps: 117 s, up to 188 s loaded
