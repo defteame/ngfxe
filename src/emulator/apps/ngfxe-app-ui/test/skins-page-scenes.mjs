@@ -295,9 +295,10 @@ const tileOf = (p) =>
 
 /** Each model picture on the page (Home's cards, a model page's head) as it stands in its tile: its product, whether
  *  its picture names the phone's frame, how far that frame runs past the tile each way (px, positive past), and how
- *  much of the tile's width and height it takes less the inset (the larger the fit's, 1 at best). Not drawn yet:
- *  `drawn` false. */
-const MODEL_PICTURES = `[...document.querySelectorAll("[data-model-picture]")].map((tile) => {
+ *  much of the tile's width and height it takes less the inset (the larger the fit's, 1 at best). The frame is in the
+ *  pixels of the skin's whole picture, so a small copy (its `card/` folder's) is measured by the size of that one, read
+ *  once a page. Not drawn yet: `drawn` false. */
+const MODEL_PICTURES = `Promise.all([...document.querySelectorAll("[data-model-picture]")].map(async (tile) => {
   const img = tile.querySelector("img");
   const t = tile.getBoundingClientRect();
   const product = tile.closest("[data-product]")?.dataset.product ?? "page";
@@ -305,7 +306,16 @@ const MODEL_PICTURES = `[...document.querySelectorAll("[data-model-picture]")].m
     return { product, drawn: false };
   const r = img.getBoundingClientRect();
   const f = img.dataset.frame ? img.dataset.frame.split(",").map(Number) : null;
-  const k = r.width / img.naturalWidth;
+  const whole = img.currentSrc.replace("/card/", "/");
+  const wide = (globalThis.ngfxeWholeWidths ??= {});
+  if (whole !== img.currentSrc)
+    wide[whole] ??= (async () => {
+      const i = new Image();
+      i.src = whole;
+      await i.decode();
+      return i.naturalWidth;
+    })();
+  const k = r.width / ((await wide[whole]) ?? img.naturalWidth);
   const b = f
     ? { left: r.left + f[0] * k, top: r.top + f[1] * k, right: r.left + (f[0] + f[2]) * k, bottom: r.top + (f[1] + f[3]) * k }
     : r;
@@ -317,7 +327,7 @@ const MODEL_PICTURES = `[...document.querySelectorAll("[data-model-picture]")].m
     past: Math.max(t.left - b.left, t.top - b.top, b.right - t.right, b.bottom - t.bottom),
     fit: Math.max((b.right - b.left) / (t.width - 2 * inset), (b.bottom - b.top) / (t.height - 2 * inset)),
   };
-})`;
+}))`;
 
 /** Each model picture whole in its tile and as large as it allows (`MODEL_PICTURES`): at least `count` pictures, each
  *  framed, its frame inside the tile (half a pixel's slack) and filling it one way (to a pixel). */
