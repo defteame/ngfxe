@@ -112,6 +112,8 @@ ngfxe-vnet.workspace = true
 ngfxe-bts.workspace = true
 # the host-link peers the trials drive as the PC, on the phone's time (`hostlink::phone_time`)
 ngfxe-pc-tcp.workspace = true
+# the options of a phone run in the trial's process (`hostlink::air`), read as `ngfxe run` reads them
+ngfxe-args.workspace = true
 # PNGs drawn here
 png.workspace = true
 serde_json.workspace = true
@@ -150,8 +152,7 @@ ngfxe-um.workspace = true
 ngfxe-fw-write.workspace = true
 # step counts as `ngfxe run` reads them, and the scenario language's STEP checked against it
 ngfxe-emu-spec.workspace = true
-# the session's option parsing; scenario definitions and goldens as TOML
-ngfxe-args.workspace = true
+# scenario definitions and goldens as TOML
 toml.workspace = true
 # the tools track's chain, installer -> .dpc -> Phoenix -> DCT4Crypt -> MCU answers, through the facade: format crates
 # never depend on each other, so the chain is tested here (`docs/architecture/overview.md#tools-layering-rule`)

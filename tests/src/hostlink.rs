@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! What the host-link trials share: the tested builds, the emulator run as a child process, and the work directories.
+//! What the host-link trials share: the tested builds, the emulator run as a child process or in this one ([`air`]),
+//! and the work directories.
 //!
 //! The emulator is `ngfxe run --no-landmarks …`, a child process whose stdout and stderr go to one log file the trial
 //! polls. By default it is this test binary run as `ngfxe`, held so that it ends with the trial's process
@@ -11,6 +12,7 @@
 //! - `NGFXE_LINK_BUILDS`: a comma list that narrows the builds; unset, every tested build.
 //! - `NGFXE_LINK_KEEP=DIR`: keeps each run's files there, outside any git tree; unset, they are removed.
 
+pub mod air;
 pub mod phone_time;
 
 use std::fs::File;
