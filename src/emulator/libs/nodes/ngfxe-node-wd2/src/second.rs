@@ -295,7 +295,8 @@ impl Fab {
         let audio = self.second.as_deref().map_or(0, |s| s.audio);
         {
             let d = &mut *self.d;
-            d.sound.tick(now, audio, &d.mic, &mut self.cx.fx);
+            // nobody hears this node's mixer
+            d.sound.tick(now, audio, None, &d.mic, &mut self.cx.fx);
         }
         self.drain();
         let api = self.d.api_ram;

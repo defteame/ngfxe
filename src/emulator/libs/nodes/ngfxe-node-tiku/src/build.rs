@@ -67,7 +67,7 @@ use ngfxe_part_power::Zocus;
 use ngfxe_part_trace::osmo::{Osmo, OsmoConfig};
 use ngfxe_part_wireless::{Cim50m5a, Tea5767, TunerConfig};
 use ngfxe_pmic_uem::dbus::Dbus;
-use ngfxe_pmic_uem::level::{Output, SoundOut};
+use ngfxe_pmic_uem::level::{Output, SoundOut, Volume};
 use ngfxe_pmic_uem::{Backend, Uem};
 use ngfxe_subsys_lead3::instance::{Lead3Instance, RingsGate};
 
@@ -295,29 +295,42 @@ fn companion(n: &ResolvedNode) -> Result<(Backend, Vec<(u8, u16)>), NodeRefusal>
     Ok((backend, setup.adc.iter().map(|r| (r.channel, r.value)).collect()))
 }
 
-/// The board's volume references: the code each sound's way out has with its setting at the default
-/// (`ngfxe_desc::companion::uem::VolumeRef`).
-fn volume(n: &ResolvedNode) -> Result<Box<[SoundOut]>, NodeRefusal> {
-    let c = n.node.companion().ok_or_else(|| err("the node names no companion"))?;
-    let ngfxe_desc::CompanionSetup::Uem(setup) = c.setup else {
-        return Err(err("the board records no setup of its companion"));
-    };
-    setup
-        .volume
-        .iter()
-        .map(|r| {
-            Ok(SoundOut {
-                output: match r.output {
-                    SoundOutput::Ear => Output::Ear,
-                    SoundOutput::Hf => Output::Hf,
-                    SoundOutput::Xear => Output::Xear,
-                    SoundOutput::Pa => Output::Pa,
-                },
-                mic: need(&r.mic, "whether a sound's microphone converter is on")?,
-                code: need(&r.code, "a sound's amplifier code at its default")?,
-            })
+/// The power chip's setup, which the board records.
+fn uem_setup(n: &ResolvedNode) -> Result<&'static ngfxe_desc::companion::uem::UemSetup, NodeRefusal> {
+    match n
+        .node
+        .companion()
+        .ok_or_else(|| err("the node names no companion"))?
+        .setup
+    {
+        ngfxe_desc::CompanionSetup::Uem(setup) => Ok(setup),
+        _ => Err(err("the board records no setup of its companion")),
+    }
+}
+
+/// How loud the board's sounds play: the code each one's way out has with its setting at the default
+/// (`ngfxe_desc::companion::uem::VolumeRef`), and how loud the earpiece is heard.
+fn volume(n: &ResolvedNode) -> Result<Volume, NodeRefusal> {
+    let of = |r: &ngfxe_desc::companion::uem::VolumeRef| {
+        Ok(SoundOut {
+            output: match r.output {
+                SoundOutput::Ear => Output::Ear,
+                SoundOutput::Hf => Output::Hf,
+                SoundOutput::Xear => Output::Xear,
+                SoundOutput::Pa => Output::Pa,
+            },
+            mic: need(&r.mic, "whether a sound's microphone converter is on")?,
+            code: need(&r.code, "a sound's amplifier code at its default")?,
         })
-        .collect()
+    };
+    let setup = uem_setup(n)?;
+    Ok(Volume {
+        defaults: setup.volume.iter().map(of).collect::<Result<_, NodeRefusal>>()?,
+        earpiece_below_db: setup
+            .earpiece_below_db
+            .as_ref()
+            .map_or(Ok(0), |f| need(f, "how loud the earpiece is heard"))?,
+    })
 }
 
 /// The current gauge at its CBUS device, where the board fits one: ZOCUS's register file.

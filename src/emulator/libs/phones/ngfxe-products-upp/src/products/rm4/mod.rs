@@ -188,6 +188,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: None,
     fm_input: Some(Fact::c(FmInput::Mic3, FM_AUDIO)),
     mic_gain: None,
+    earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
 };

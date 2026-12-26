@@ -15,12 +15,13 @@
 //! | it runs on its own clock, `CTSIMCUCCSR2`/`CCCR2` bit 4 | \[C:fw\] the cellular software sets the bit (`0x52A29DA0`, by `0x52A2E230`; the 6600's `0x52A2B078`) for a sound or for its check of the accessories, clears it (`0x52A29DAC`) some time after the last sound, and keeps a byte that says whether it is set (`0x800CC638`; the 6600's `0x800C6DC0`), 0 at power-on. \[D\] that the bit is the interface's clock: from that order, and from the GPRS cipher's bit 7, set only while the cipher works (`0x52A7BB7A` to `0x52A7BC1E`). C:run: the 7610's recorders power the microphone's converter 8 to 9 ms before they set it |
 //! | and while a converter of the power chip is powered | \[S\] the UPP's rule; C:run: as S60's first sound begins, `UIFCRCR` holds `0x3C00` and the power chip's second device `0x3440` at `0x15`, the sound's converter (bit 6) on (`ngfxe_pmic_uem::Uem::codec_control`) |
 //!
-//! The host hears what the DSP writes, whichever output the phone plays it on: the mixer models no routing, as on the
-//! UPP. Each frame's microphone word is the microphone's sample through the power chip's microphone path
-//! (`ngfxe_ip_upp::uif::codec::mic_word`), as in the UPP node's LLE mode. The microphone (`ngfxe_part_audio::Mic`) is a
-//! `--mic` file, the built-in "Test phrase" (no `--mic`, `crate::sounds`), the host's live sound or silence; with the
-//! path off, or with silence, the word is 0, as before the microphone was fitted (known-limitations row
-//! `ngfxe-node-wd2::codec`).
+//! The host hears what the DSP writes, whichever output the phone plays it on, as loud as the phone's setting of that
+//! output is from its default (`ngfxe_pmic_uem::level`), as on the UPP. Each frame's microphone word is the
+//! microphone's sample through the power chip's microphone path (`ngfxe_ip_upp::uif::codec::mic_word`), the phone's own
+//! or a headset's, whichever it selects (`ngfxe_pmic_uem::Uem::codec_control`). The microphone
+//! (`ngfxe_part_audio::Mic`) is a `--mic` file, the built-in "Test phrase" (no `--mic`, `crate::sounds`), the host's
+//! live sound or silence; with the path off, or with silence, the word is 0, as before the microphone was fitted
+//! (known-limitations row `ngfxe-node-wd2::codec`).
 
 use alloc::boxed::Box;
 use core::fmt;
@@ -31,14 +32,15 @@ use ngfxe_ip_upp::uif::codec::{self, UifCodec};
 use ngfxe_part_audio::{Audio, Mic, SourceId};
 use ngfxe_pmic_uem::Uem;
 use ngfxe_pmic_uem::audio::{CODEC_ON, MIC_ON};
+use ngfxe_pmic_uem::level::{self, SoundOut, Volume};
 
 use crate::wiring;
 
 /// The sound's known-limitations row.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
-    // the UPP's codec interface by its node's rule: no routing to the phone's outputs; the microphone through the
-    // UPP's path model
+    // the UPP's codec interface by its node's rule: one stream whatever output is on; the microphone through the UPP's
+    // path model
     Fidelity {
         device: "codec",
         rung: Rung::L1,
@@ -65,6 +67,8 @@ pub struct Sound {
     pub mixer: Box<Audio>,
     /// The interface's source in the mixer, its only one (wiring).
     source: SourceId,
+    /// How loud each way out plays (wiring).
+    volume: Volume,
 }
 
 /// Whether the codec interface answers UIF's register at `off`: its five, in LLE mode. Without it no DSP serves the
@@ -75,17 +79,23 @@ pub(crate) const fn owns(off: u32) -> bool {
 }
 
 impl Sound {
-    /// The interface as at reset ([`Sound::reset`]) and the mixer silent, on a node of `machine_hz` ticks a second.
+    /// The interface as at reset ([`Sound::reset`]) and the mixer silent, on a node of `machine_hz` ticks a second whose
+    /// board plays its sounds as loud as `volume` says.
     ///
     /// # Errors
     ///
     /// The mixer's: it refuses the clock or has no source left.
-    pub(crate) fn new(machine_hz: u64) -> Result<Sound, ResultCode> {
+    pub(crate) fn new(machine_hz: u64, volume: Volume) -> Result<Sound, ResultCode> {
         let mut mixer = Box::new(Audio::new(u32::try_from(machine_hz).unwrap_or(0))?);
         let source = mixer.source("codec").ok_or(ResultCode::ErrNomem)?;
         let mut codec = UifCodec::new(machine_hz);
         codec.enabled = true;
-        Ok(Sound { codec, mixer, source })
+        Ok(Sound {
+            codec,
+            mixer,
+            source,
+            volume,
+        })
     }
 
     /// The chip's reset, or its supplies gone, at node tick `now`: the interface taken as started (the module's table),
@@ -97,11 +107,13 @@ impl Sound {
     }
 
     /// The device phase's codec interface at node tick `now`, its clock and the power chip's converters at `control`
-    /// ([`control`]): each frame ended by then joins its clip, which goes to the mixer once full; the microphone's next
-    /// sample from `mic` goes in through the power chip's microphone path (`ngfxe_ip_upp::uif::codec::mic_word`,
+    /// ([`control`]), its sound leaving the power chip by `out` (`ngfxe_pmic_uem::Uem::sound_out`): each frame ended by
+    /// then joins its clip, which goes to the mixer once full, at the volume the phone's writes set; the microphone's
+    /// next sample from `mic` goes in through the power chip's microphone path (`ngfxe_ip_upp::uif::codec::mic_word`,
     /// silence while the path is off), and the frame raises its interrupt; then the interface follows its clock and the
     /// converters.
-    pub(crate) fn tick(&mut self, now: u64, control: u16, mic: &Mic, fx: &mut Effects) {
+    pub(crate) fn tick(&mut self, now: u64, control: u16, out: Option<SoundOut>, mic: &Mic, fx: &mut Effects) {
+        let gain = self.volume.gain(out);
         while self.codec.due() <= now {
             let at = self.codec.due();
             let mut heard = [0i16];
@@ -111,7 +123,8 @@ impl Sound {
                 mic.read(u32::try_from(self.codec.mic_sample()).unwrap_or(u32::MAX), &mut heard);
             }
             let word = codec::mic_word(heard[0], control);
-            if let Some(clip) = self.codec.end_frame(word) {
+            if let Some(mut clip) = self.codec.end_frame(word) {
+                level::scale(&mut clip, gain);
                 // a full queue refuses and counts the clip
                 let _ = self.mixer.pcm(self.source, at, codec::OUT_RATE_HZ, &clip);
             }
@@ -177,7 +190,7 @@ mod tests {
     impl Rig {
         fn new() -> Rig {
             Rig {
-                s: Sound::new(crate::TIME_BASE.step_hz()).expect("its clock"),
+                s: Sound::new(crate::TIME_BASE.step_hz(), Volume::default()).expect("its clock"),
                 mic: Mic::default(),
                 cx: Ctx::new("t"),
                 raised: Raised::default(),
@@ -209,7 +222,11 @@ mod tests {
         }
 
         fn tick(&mut self, now: u64, control: u16) {
-            self.s.tick(now, control, &self.mic, &mut self.cx.fx);
+            self.tick_to(now, control, None);
+        }
+
+        fn tick_to(&mut self, now: u64, control: u16, out: Option<SoundOut>) {
+            self.s.tick(now, control, out, &self.mic, &mut self.cx.fx);
             self.cx.drain(&mut self.raised);
         }
     }
@@ -316,6 +333,38 @@ mod tests {
         assert_eq!(r.raised.0.len(), 3);
         r.tick(start + 3 * FRAME + 10, off);
         assert_eq!(r.s.due(), u64::MAX, "the clock off, the converter on");
+    }
+
+    /// The host hears each way out as loud as the phone's setting of it is from the board's default: a step of the
+    /// attenuator is 2 dB, and a way out the board has no default for is heard as the DSP's words come.
+    #[test]
+    fn the_volume_is_the_phone_s_setting_from_its_default() {
+        use ngfxe_pmic_uem::level::Output;
+        let at = |output, code| SoundOut {
+            output,
+            mic: false,
+            code,
+        };
+        for (out, want) in [
+            (at(Output::Ear, 6), 1_000),
+            (at(Output::Ear, 9), 501),
+            (at(Output::Ear, 3), 1_995),
+            (at(Output::Hf, 9), 1_000),
+        ] {
+            let mut r = Rig::new();
+            r.s.volume.defaults = Box::new([at(Output::Ear, 6)]);
+            r.wr(MCU, CRCR, 0x3C00, 10);
+            r.tick_to(100, CODEC_ON, Some(out));
+            for n in 1..=codec::BATCH as u64 {
+                for _ in 0..FRAME_WORDS {
+                    r.wr(DSP, CRDB, 1_000, 100 + n * FRAME - 600);
+                }
+                r.tick_to(100 + n * FRAME, CODEC_ON, Some(out));
+            }
+            let mut heard = Vec::new();
+            r.s.mixer.render(100 + 40 * FRAME, |b| heard.extend_from_slice(b));
+            assert_eq!(heard.iter().filter(|&&x| x == want).count(), codec::CLIP - 2, "{out:?}");
+        }
     }
 
     /// The interface's five registers are its own in LLE mode; the keyboard's and the CBUS master's are UIF's.

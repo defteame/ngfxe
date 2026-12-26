@@ -213,9 +213,8 @@ pub struct Devs {
     pub pack: crate::battery::Pack,
     /// The board's lights on the power chip's outputs (`crate::outputs`): wiring, not state.
     pub(crate) lights: crate::outputs::Lights,
-    /// The code each sound's way out has at its default setting (`ngfxe_pmic_uem::level::volume_q16`): the board's,
-    /// not state.
-    pub(crate) volume: Box<[ngfxe_pmic_uem::level::SoundOut]>,
+    /// How loud the sounds play (`ngfxe_pmic_uem::level::Volume`): the board's, not state.
+    pub(crate) volume: ngfxe_pmic_uem::level::Volume,
     /// The current gauge on the power chip's CBUS lines.
     pub zocus: Option<Zocus>,
     /// The FM tuner on the GPIO pins.

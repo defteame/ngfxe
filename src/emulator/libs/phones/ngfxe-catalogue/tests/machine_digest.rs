@@ -492,9 +492,9 @@ fn a_board_s_buzzer_moves_no_digest() {
     }
 }
 
-/// A board's volume references are how loud its sounds play (`ngfxe_desc::companion::uem::VolumeRef`): every registered
-/// board keeps its digest without them and with others, so recording them makes none of its dies or snapshots out of
-/// date.
+/// A board's volume references and its earpiece's level are how loud its sounds play
+/// (`ngfxe_desc::companion::uem::VolumeRef`, `UemSetup::earpiece_below_db`): every registered board keeps its digest
+/// without them and with others, so recording them makes none of its dies or snapshots out of date.
 #[test]
 fn a_board_s_volume_references_move_no_digest() {
     static OTHERS: [VolumeRef; 1] = [VolumeRef {
@@ -505,7 +505,11 @@ fn a_board_s_volume_references_move_no_digest() {
     }];
     let with = |c: &Companion, volume: &'static [VolumeRef]| match c.setup {
         CompanionSetup::Uem(s) => Companion {
-            setup: CompanionSetup::Uem(leak(UemSetup { volume, ..*s })),
+            setup: CompanionSetup::Uem(leak(UemSetup {
+                volume,
+                earpiece_below_db: volume.first().map(|_| Fact::s(4, "ngfxe:test")),
+                ..*s
+            })),
             ..*c
         },
         CompanionSetup::Unrecorded(_) => *c,
@@ -530,8 +534,9 @@ fn a_board_s_volume_references_move_no_digest() {
     }
 }
 
-/// No UPP board records its own microphone's gain, so on every one the microphone's gain counts from the UEM's own
-/// reference, whichever input the phone selects.
+/// No UPP board records its own microphone's gain or its earpiece's level, so on every one the microphone's gain counts
+/// from the UEM's own reference, whichever input the phone selects, and the earpiece plays as loud as the other
+/// outputs.
 #[test]
 fn the_upp_boards_keep_the_uem_s_microphone_reference() {
     let upp = CATALOGUE
@@ -541,7 +546,7 @@ fn the_upp_boards_keep_the_uem_s_microphone_reference() {
     for b in upp {
         for c in b.step_node.companions {
             if let CompanionSetup::Uem(s) = c.setup {
-                assert!(s.mic_gain.is_none(), "{}", b.id);
+                assert!(s.mic_gain.is_none() && s.earpiece_below_db.is_none(), "{}", b.id);
                 seen += 1;
             }
         }

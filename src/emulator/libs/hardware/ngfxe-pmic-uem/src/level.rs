@@ -34,6 +34,8 @@
 //! them as the names say (the 5140's ringing tone on the amplifier at 16, its key tones on EAR at 9, a call's volume
 //! key stepping the attenuator by one) \[C:run\]. No document names the registers.
 
+use alloc::boxed::Box;
+
 use crate::uemek;
 use crate::{Uem, reg};
 
@@ -167,6 +169,33 @@ pub fn volume_q16(defaults: &[SoundOut], now: Option<SoundOut>) -> u32 {
     }
 }
 
+/// `gain` (Q16) as a listener hears the sound that leaves by `now`: the earpiece `below_db` dB below every other output
+/// (a board's `UemSetup::earpiece_below_db`), so the loudspeaker stands out from it as on the phone.
+#[must_use]
+pub fn heard_q16(gain: u32, now: Option<SoundOut>, below_db: u8) -> u32 {
+    if below_db == 0 || now.is_none_or(|n| n.output != Output::Ear) {
+        return gain;
+    }
+    ((u64::from(gain) * u64::from(q16(-i32::from(below_db))) + 0x8000) >> 16) as u32
+}
+
+/// How loud a phone's sounds play: its board's facts.
+#[derive(Clone, Debug, Default)]
+pub struct Volume {
+    /// Each way out at its default ([`volume_q16`]).
+    pub defaults: Box<[SoundOut]>,
+    /// How far below the other outputs the earpiece is heard, dB ([`heard_q16`]).
+    pub earpiece_below_db: u8,
+}
+
+impl Volume {
+    /// The gain a sound that leaves by `out` plays at, Q16.
+    #[must_use]
+    pub fn gain(&self, out: Option<SoundOut>) -> u32 {
+        heard_q16(volume_q16(&self.defaults, out), out, self.earpiece_below_db)
+    }
+}
+
 /// `pcm` at `gain` (Q16), rounded and held within 16 bits; at [`AS_IT_COMES`] it is not touched.
 pub fn scale(pcm: &mut [i16], gain: u32) {
     if gain == AS_IT_COMES {
@@ -193,6 +222,24 @@ pub const fn scale_level(level: u16, gain: u32) -> u16 {
 mod tests {
     use super::*;
     use crate::Backend;
+
+    /// The earpiece stands back by the board's difference on top of its volume; the other outputs don't move.
+    #[test]
+    fn the_earpiece_is_heard_below_the_loudspeaker() {
+        let out = |output| {
+            Some(SoundOut {
+                output,
+                mic: true,
+                code: 6,
+            })
+        };
+        assert_eq!(heard_q16(AS_IT_COMES, out(Output::Ear), 6), q16(-6));
+        assert_eq!(heard_q16(2 * AS_IT_COMES, out(Output::Ear), 6), 2 * q16(-6));
+        assert_eq!(heard_q16(AS_IT_COMES, out(Output::Ear), 0), AS_IT_COMES);
+        for other in [out(Output::Pa), out(Output::Hf), out(Output::Xear), None] {
+            assert_eq!(heard_q16(12_345, other, 6), 12_345);
+        }
+    }
 
     #[test]
     fn the_table_is_two_db_a_step() {

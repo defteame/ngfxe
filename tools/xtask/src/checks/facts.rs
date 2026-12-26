@@ -72,8 +72,8 @@ const DIGEST_SKIPS: &[&str] = &["title", "desc", "refdes", "ev", "bulletins"];
 /// pins and registers, never read back), how a display's glass looks (an app paints by it; the machine keeps the
 /// controller's own cells), how a buzzer sounds (the mixer plays by it; the machine keeps the pulses), how loud a
 /// loudspeaker amplifier plays (the mixer plays by its gain and level; the machine keeps its line), and how loud a
-/// phone's sounds play against their defaults (the mixer plays by the power chip's codes against them; the machine
-/// keeps the registers).
+/// phone's sounds play against their defaults and its earpiece beside its other outputs (the mixer plays by the power
+/// chip's codes against them; the machine keeps the registers).
 const DIGEST_SKIPS_OF: &[&str] = &[
     "Board.id",
     "Board.hwid",
@@ -88,6 +88,7 @@ const DIGEST_SKIPS_OF: &[&str] = &[
     "UemSetup.buzzer",
     "AmplifierPart.gain_q16",
     "AmplifierPart.level_q16",
+    "UemSetup.earpiece_below_db",
     "UemSetup.volume",
 ];
 

@@ -425,6 +425,7 @@ mod tests {
         buzzer: None,
         fm_input: None,
         mic_gain: None,
+        earpiece_below_db: None,
         volume: &[],
         scale: None,
     };

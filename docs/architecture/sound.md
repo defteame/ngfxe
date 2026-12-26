@@ -59,11 +59,13 @@ Where the gain applies:
 - with the stand-in, to its two sources as the mixer renders them, at the codes of each render (every 10 ms), so a
   tone or a note already sounding follows the volume. The firmware often starts a tone and then writes its code, so
   the level cannot be taken when the tone starts. A call's far end that ngfxe plays itself is on the `dsp` source;
-- on the TIKU node, to its codec clips.
+- on the TIKU and WD2 nodes, to their codec clips.
 
 The fixed stages after an output are left out. They multiply a sound at its default and at any other volume alike, so
-the difference is the companion's alone. The earpiece and the loudspeaker themselves are not modelled, nor how loud
-one is against the other.
+the difference is the companion's alone. The earpiece and the loudspeaker themselves are not modelled. How loud one is
+against the other cannot be read from the codes: they set two amplifiers in front of two different parts. A board may
+say how far below its other outputs its earpiece is heard (`UemSetup::earpiece_below_db`). The three boards that do take
+6 dB, chosen so that a call on the loudspeaker stands out [S]; on the others both play alike.
 
 The references are the board's. A build that writes another code at a default (the 6020's 03.52 opens a call 12 dB
 above its 05.22) plays by that code against them. They are not in the machine digest: they change no die or

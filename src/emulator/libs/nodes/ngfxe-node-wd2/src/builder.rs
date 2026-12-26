@@ -13,7 +13,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use ngfxe_cpu_arm::{Arm, Ti915tLe};
-use ngfxe_desc::companion::uem::{StatusBits, UemSetup};
+use ngfxe_desc::companion::uem::{SoundOutput, StatusBits, UemSetup, VolumeRef};
 use ngfxe_desc::soc::wd2::{Wd2Bank, Wd2Point};
 use ngfxe_desc::{
     Attach, ClockGraph, ClockRole, CompanionFacts, CompanionSetup, DmaLocalMap, DspBody, DspWindow, Endpoint, Fact,
@@ -54,6 +54,7 @@ use ngfxe_part_mem::sdram::Sdram;
 use ngfxe_part_power::{Zocus, ZocusConfig};
 use ngfxe_part_trace::Osmo;
 use ngfxe_pmic_uem::Backend;
+use ngfxe_pmic_uem::level::{Output, SoundOut, Volume};
 use ngfxe_pmic_uem::{BoardLevels, Uem};
 use ngfxe_subsys_radio::RxDelay;
 
@@ -313,6 +314,31 @@ fn companion(n: &ResolvedNode) -> Result<(Backend, Vec<(u8, u16)>), NodeRefusal>
         .ok_or_else(|| err(format!("no power chip model {:?} in this build", model.0)))?;
     let setup = companion_setup(n)?;
     Ok((backend, setup.adc.iter().map(|r| (r.channel, r.value)).collect()))
+}
+
+/// The board's sounds at their defaults: the code each one's way out has with its setting there
+/// (`ngfxe_desc::companion::uem::VolumeRef`, as TIKU's node reads them), and how loud the earpiece is heard.
+fn volume(n: &ResolvedNode) -> Result<Volume, NodeRefusal> {
+    let of = |r: &VolumeRef| {
+        Ok(SoundOut {
+            output: match r.output {
+                SoundOutput::Ear => Output::Ear,
+                SoundOutput::Hf => Output::Hf,
+                SoundOutput::Xear => Output::Xear,
+                SoundOutput::Pa => Output::Pa,
+            },
+            mic: need(&r.mic, "whether a sound's microphone converter is on")?,
+            code: need(&r.code, "a sound's amplifier code at its default")?,
+        })
+    };
+    let setup = companion_setup(n)?;
+    Ok(Volume {
+        defaults: setup.volume.iter().map(of).collect::<Result<_, NodeRefusal>>()?,
+        earpiece_below_db: setup
+            .earpiece_below_db
+            .as_ref()
+            .map_or(Ok(0), |f| need(f, "how loud the earpiece is heard"))?,
+    })
 }
 
 /// What the board puts on the power chip's A/D inputs: `adc`, its readings with nothing plugged in, and the levels of a
@@ -829,7 +855,7 @@ fn devs(
         dsp_hold: ngfxe_ip_upp::dspmif::wd2::McuCtrl2::AT_RESET,
         lead3mmi: Lead3Mmi::new(),
         uif,
-        sound: Sound::new(TIME_BASE.step_hz()).map_err(|e| err(format!("the mixer: {e:?}")))?,
+        sound: Sound::new(TIME_BASE.step_hz(), volume(n)?).map_err(|e| err(format!("the mixer: {e:?}")))?,
         mic,
         mic_default: o.mic_sample,
         sounds: ngfxe_emu_core::surface::SoundStore::default(),
@@ -1458,6 +1484,7 @@ mod tests {
         buzzer: None,
         fm_input: None,
         mic_gain: None,
+        earpiece_below_db: None,
         volume: &[],
         scale: None,
     };

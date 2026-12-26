@@ -156,6 +156,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     buzzer: Some(&audio::BUZZER_5140287),
     fm_input: None,
     mic_gain: None,
+    earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
 };

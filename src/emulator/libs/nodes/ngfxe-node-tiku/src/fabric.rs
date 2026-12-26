@@ -981,7 +981,7 @@ impl Fab {
     fn codec_tick(&mut self, now: u64) {
         let audio = self.d.uem.codec_control();
         // the volume the phone's writes set, against its defaults
-        let gain = ngfxe_pmic_uem::level::volume_q16(&self.d.volume, self.d.uem.sound_out());
+        let gain = self.d.volume.gain(self.d.uem.sound_out());
         while self.d.codec.due() <= now {
             let at = self.d.codec.due();
             self.d.stereo.end_frame();

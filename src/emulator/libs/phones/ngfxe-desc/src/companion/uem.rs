@@ -273,6 +273,11 @@ pub struct UemSetup {
     /// not recorded, and the companion's model hears its own microphone as the UEM's reference. In the machine digest
     /// only where it is set.
     pub mic_gain: Option<Fact<u8>>,
+    /// How far below the phone's other outputs its earpiece is heard, each at its default, in dB, an even number: a
+    /// person hears the loudspeaker across a room and the earpiece at the ear alone, and the codes of two amplifiers
+    /// don't tell how two transducers compare. `None`: as loud as the others. Not in the machine digest, as
+    /// [`UemSetup::volume`] is not.
+    pub earpiece_below_db: Option<Fact<u8>>,
     /// The phone's sounds at their default settings ([`VolumeRef`]); empty where not read, and every sound then plays
     /// as its words come, whatever its setting. Not in the machine digest: the machine never hears itself.
     pub volume: &'static [VolumeRef],
@@ -383,6 +388,7 @@ impl DigestRecord for UemSetup {
             fm_input,
             mic_gain,
             // how loud its sounds play, likewise
+            earpiece_below_db: _,
             volume: _,
             scale,
         } = self;
