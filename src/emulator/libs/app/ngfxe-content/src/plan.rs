@@ -14,6 +14,7 @@
 //! | a file over the cable by path (the S40 second edition's Gallery) | check the folder (`0x68` of its path: its entry) and that no file has the name (`0x68`: none); make the file (`0x72`), write it (`0x58`…), close it (`0x74`), and check the phone's entry holds its bytes (`0x68`) |
 //! | a suite by folder browsing | OBEX CONNECT with the Folder Browsing target; SETPATH down the folder's aliases; SETPATH creating the suite's folder; PUT the JAD, PUT the JAR; DISCONNECT |
 //! | a file by folder browsing | CONNECT; SETPATH down the aliases; PUT; DISCONNECT |
+//! | a file onto a drive | one operation ([`PcOp::PcSuiteFile`]), its steps told by the phone's answers ([`crate::drive`]) |
 //! | an inbox push | CONNECT (no target); PUT with the MIME type; DISCONNECT — then the person's steps on the phone |
 //! | a phonebook write | one entry: the name, the first number (the peers' gnokii sequence, at the first free location) |
 //!
@@ -32,6 +33,7 @@ use core::fmt;
 use ngfxe_desc::content::{ContentCaps, ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport};
 
 use crate::audio::{self, Mp3};
+use crate::drive::DriveTo;
 use crate::midlet::Suite;
 use crate::sniff::sniff;
 use crate::versit::{self, VCalendar, VCard};
@@ -448,6 +450,15 @@ pub enum PcOp {
         /// Make it when it is not there.
         create: bool,
     },
+    /// One of the plan's files put on a drive of the phone's by PC Suite's service ([`crate::drive`]).
+    PcSuiteFile {
+        /// Where.
+        to: DriveTo,
+        /// Which file.
+        file: usize,
+        /// The phone opens it there.
+        open: bool,
+    },
     /// OBEX PUT of one of the plan's files: its name, its Length, its bytes; a Type header when `mime` is given.
     ObexPut {
         /// Which file.
@@ -540,6 +551,8 @@ pub struct PutInto {
     pub path: Vec<String>,
     /// The same for a person.
     pub words: String,
+    /// It is on the memory card, its path from the card's top.
+    pub card: bool,
 }
 
 /// How a plan is made: which transports are there, the file system's largest write, and where a file goes.
@@ -569,7 +582,10 @@ impl Default for Options<'_> {
 pub const fn goes_into(recipe: &InstallRecipe) -> bool {
     matches!(
         recipe,
-        InstallRecipe::FsFile { .. } | InstallRecipe::FsPathFile { .. } | InstallRecipe::FsPathInto
+        InstallRecipe::FsFile { .. }
+            | InstallRecipe::FsPathFile { .. }
+            | InstallRecipe::FsPathInto
+            | InstallRecipe::PcSuiteFile { .. }
     )
 }
 
@@ -775,13 +791,13 @@ pub fn plan_route(
                 }
             }
         }
-        // to the inbox the JAR alone: the phone's installer reads the suite's manifest and asks its questions from it
-        (Content::Suite(s), InstallRecipe::ObexInbox { .. }) => {
+        // the JAR alone: the phone's installer reads the suite's manifest and asks its questions from it
+        (Content::Suite(s), InstallRecipe::ObexInbox { .. } | InstallRecipe::PcSuiteFile { .. }) => {
             suite_fits(s, caps)?;
             warnings.extend(s.platform_warnings(&caps.java, caps.title));
             let (_, jar_name) = suite_names(s, forbidden, name_max);
             files.push(PlanFile::new(jar_name.clone(), s.jar.clone()));
-            file_ops(caps, route.recipe, &title, (chunk, None), &jar_name, &mut ops)?;
+            file_ops(caps, route.recipe, &title, (chunk, opts.into), &jar_name, &mut ops)?;
         }
         (Content::VCard(_, c, _), InstallRecipe::PhonebookWrite) => {
             let Some((_, number)) = c.numbers.first() else {
@@ -1023,6 +1039,17 @@ fn file_ops(
             ops.push(PcOp::ObexPut { file: 0, mime: None });
             ops.push(PcOp::ObexDisconnect);
         }
+        InstallRecipe::PcSuiteFile { card, phone, open } => ops.push(PcOp::PcSuiteFile {
+            to: match into {
+                Some(i) => DriveTo::folder(i.card, &i.path),
+                None => DriveTo::Kind {
+                    card: card.map(String::from),
+                    phone: String::from(phone),
+                },
+            },
+            file: 0,
+            open: open && into.is_none(),
+        }),
         InstallRecipe::ObexInbox { mime } => {
             ops.push(PcOp::ObexConnect {
                 target: ObexTarget::Inbox,

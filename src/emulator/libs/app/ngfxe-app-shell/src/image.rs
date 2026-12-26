@@ -435,6 +435,7 @@ const fn via(t: Transport) -> Via {
         Transport::Fbus => Via::Cable,
         Transport::Irda => Via::Infrared,
         Transport::Bluetooth => Via::Bluetooth,
+        Transport::Usb => Via::Usb,
     }
 }
 

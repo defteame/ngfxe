@@ -161,6 +161,8 @@ fn check(c: &ContentCaps) {
             InstallRecipe::ObexFolderSuite { game, other } => has_path(game) && has_path(other),
             InstallRecipe::FsPathFile { folder } | InstallRecipe::ObexFolderFile { folder } => has_path(folder),
             InstallRecipe::ObexInbox { .. } | InstallRecipe::PhonebookWrite | InstallRecipe::FsPathInto => true,
+            // a phone with drives, which none of these is
+            InstallRecipe::PcSuiteFile { .. } => false,
         };
         assert!(
             reaches,
@@ -179,6 +181,7 @@ fn check(c: &ContentCaps) {
                 r.kind != ContentKind::MidletSuite && r.transport == Transport::Irda
             }
             InstallRecipe::PhonebookWrite => r.kind == ContentKind::VCard && r.transport == Transport::Fbus,
+            InstallRecipe::PcSuiteFile { .. } => false,
         };
         assert!(fits, "{}: {:?} over {:?} by {:?}", c.id, r.kind, r.transport, r.recipe);
         assert!(

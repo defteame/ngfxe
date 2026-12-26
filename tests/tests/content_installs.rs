@@ -951,6 +951,7 @@ fn a_file_goes_into_the_folder_a_person_chose() {
             id: (c.folder(FsFolder::Graphics).and_then(|f| f.id)).map(|_| 0x0001_0069),
             path: path.map(String::from).to_vec(),
             words: String::from("Gallery › Images › Holiday"),
+            card: false,
         };
         let dir = phonet::path(&path, "");
         fs.dirs.insert(dir.clone(), String::from("Holiday"));

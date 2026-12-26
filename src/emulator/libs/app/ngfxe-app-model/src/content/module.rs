@@ -52,12 +52,12 @@ fn index(t: Transport) -> Option<usize> {
 }
 
 /// A link as the page names it.
-const fn via(t: Transport) -> Option<Via> {
+const fn via(t: Transport) -> Via {
     match t {
-        Transport::Fbus => Some(Via::Cable),
-        Transport::Irda => Some(Via::Infrared),
-        Transport::Bluetooth => Some(Via::Bluetooth),
-        Transport::Usb => None,
+        Transport::Fbus => Via::Cable,
+        Transport::Irda => Via::Infrared,
+        Transport::Bluetooth => Via::Bluetooth,
+        Transport::Usb => Via::Usb,
     }
 }
 
@@ -406,7 +406,7 @@ impl PcModule {
     /// A file the phone sends by itself, coming, here or broken off. The log has its length and not its name: a business
     /// card's is a person's.
     fn arrival(&mut self, t: Transport, a: Arrival) {
-        let Some(by) = via(t) else { return };
+        let by = via(t);
         let said = match a {
             Arrival::Coming { name, done, total } => return self.received.coming(by, &name, done, total),
             Arrival::Arrived { name, bytes, .. } => {

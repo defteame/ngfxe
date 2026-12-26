@@ -136,9 +136,14 @@ pub enum Via {
     Infrared,
     /// Bluetooth.
     Bluetooth,
+    /// The USB cable.
+    Usb,
 }
 
 impl Via {
+    /// Every way.
+    const ALL: [Via; 4] = [Via::Cable, Via::Infrared, Via::Bluetooth, Via::Usb];
+
     /// Its name as a phone's options keep it ([`crate::options::PhoneOptions::send_by`]).
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -146,15 +151,14 @@ impl Via {
             Via::Cable => "cable",
             Via::Infrared => "infrared",
             Via::Bluetooth => "bluetooth",
+            Via::Usb => "usb",
         }
     }
 
     /// The way a kept name names; `None` for any other.
     #[must_use]
     pub fn named(name: &str) -> Option<Via> {
-        [Via::Cable, Via::Infrared, Via::Bluetooth]
-            .into_iter()
-            .find(|v| v.name() == name)
+        Via::ALL.into_iter().find(|v| v.name() == name)
     }
 }
 

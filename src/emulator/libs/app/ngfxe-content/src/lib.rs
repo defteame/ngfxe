@@ -28,6 +28,7 @@
 extern crate alloc;
 
 pub mod audio;
+pub mod drive;
 #[cfg(feature = "fixture")]
 pub mod fixture;
 pub mod install;
@@ -38,6 +39,7 @@ pub mod versit;
 pub mod why;
 pub mod zip;
 
+pub use drive::DriveTo;
 pub use install::{FolderPut, Install, JobOptions, Next};
 /// What [`sniff()`] gives.
 pub use ngfxe_media::Kind;

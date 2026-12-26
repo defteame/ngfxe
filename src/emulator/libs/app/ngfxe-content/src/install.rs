@@ -16,6 +16,7 @@
 //! | [`PcOp::FsPathWriteFile`] (by path) | a script: the file made, `0x72` (its handle kept); then a script: writes `0x58` of the plan's chunk, the close `0x74`, and the file's entry `0x68`, its size the file's — its progress, the file's bytes |
 //! | a write the phone refuses, or keeps otherwise than it was sent | [`Job::FsDelete`]: what the install made so far, the last first, each only while it is still what it made: its name, its folder, its type and the bytes the phone said it holds; then the refusal |
 //! | [`PcOp::PhonebookWrite`] | [`Job::ReadPhonebook`], ten locations at a time, to the first empty one; [`Job::WritePhonebook`] there |
+//! | [`PcOp::PcSuiteFile`] | [`Job::Files`] with PC Suite's service, one step in each ([`crate::drive`]): the drives, the folder's entries, the file, its opening, the entries again |
 //! | [`PcOp::ObexConnect`] (the inbox), [`PcOp::ObexPut`], [`PcOp::ObexDisconnect`] | [`Job::ObexPush`]: the name, the MIME type, the bytes |
 //! | [`PcOp::ObexConnect`] (folder browsing), [`PcOp::ObexSetPath`]…, [`PcOp::ObexPut`]…, [`PcOp::ObexDisconnect`] | [`Job::FolderPut`] ([`FolderPut`]): down the aliases, the folder made, each file put |
 //!
@@ -42,6 +43,7 @@ use ngfxe_pc::Transport as On;
 use ngfxe_pc::fbus::Memory;
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Script, Step as Request};
+use ngfxe_pc::files::{FileAnswer, FileStep, Service};
 use ngfxe_pc::irda;
 /// The folder-browsing put a plan's folder-browsing route becomes (`ngfxe-pc`'s).
 pub use ngfxe_pc::job::FolderPut;
@@ -51,6 +53,7 @@ use ngfxe_pc::obex;
 use ngfxe_bytes::hex::HexSpaced;
 use ngfxe_desc::content::{InstallRecipe, Transport};
 
+use crate::drive::{DrivePut, Then};
 use crate::plan::{FsRef, InstallPlan, ObexTarget, PcOp, PlanFile};
 use crate::why::Why;
 use ngfxe_phonet::fs::{self as phonet, Answer, FsTime};
@@ -60,6 +63,10 @@ use ngfxe_phonet::fs::{self as phonet, Answer, FsTime};
 pub enum Next {
     /// Run the job on the link it names ([`Job::transport`]); hand its result to [`Install::next`].
     Run(Job),
+    /// Nothing until the person says what becomes of the file of this name that the phone has ([`Install::named`]).
+    Taken(String),
+    /// The phone's installer asks its person. Whether they are done is looked at now and then ([`Install::look`]).
+    Person,
     /// Done: where the content is, and what the person does on the phone now.
     Done(String),
     /// Stopped: why, in the phone's words ([`Install::why`] is the kind of it). What was written of it was taken off the
@@ -121,6 +128,10 @@ enum Wait {
     Cleaned,
     /// A cancelled install's file cut short, measured (by path closed first): the plan's file.
     Measured(usize),
+    /// A step of a file's way onto a drive.
+    Drive,
+    /// What a stopped one of these wrote, deleted.
+    Undone,
     /// An OBEX job: the operations it carried, the files it puts.
     Obex {
         /// The plan's operations the job carries.
@@ -147,6 +158,8 @@ pub struct Install {
     file: Option<u32>,
     /// By path: the handle of the file made and not yet written.
     handle: Option<[u8; 6]>,
+    /// The file on its way onto a drive.
+    drive: Option<DrivePut>,
     /// What was made on the phone, in order, as the phone has it: deleted again when the install stops half way.
     wrote: Vec<FileRef>,
     /// Why it stops, while what it wrote is being deleted.
@@ -182,6 +195,7 @@ impl Install {
             made: Vec::new(),
             file: None,
             handle: None,
+            drive: None,
             wrote: Vec::new(),
             stops: None,
             why: Why::Other,
@@ -240,6 +254,9 @@ impl Install {
         if let Some(end) = &self.end {
             return end.clone();
         }
+        if self.drive.is_some() {
+            return self.driven(result);
+        }
         if self.wait == Some(Wait::Cleaned) {
             // deleted or not: the install stops for what stopped it; a cancelled one says what the phone keeps
             let why = self.stops.take().unwrap_or_default();
@@ -267,6 +284,130 @@ impl Install {
         }
     }
 
+    /// The person said what becomes of the name the phone has ([`Next::Taken`]): its file replaced, or this one under a
+    /// name with a number.
+    pub fn named(&mut self, replace: bool) -> Next {
+        match &mut self.drive {
+            Some(d) if self.wait.is_none() && self.end.is_none() && !d.given() => {
+                d.named(replace);
+                Next::Run(self.drive_job())
+            }
+            _ => self.look(),
+        }
+    }
+
+    /// The job that looks whether the phone's person is done with its installer ([`Next::Person`]).
+    pub fn look(&mut self) -> Next {
+        match (&self.end, &self.drive, self.wait) {
+            (Some(end), ..) => end.clone(),
+            (None, Some(_), None) => Next::Run(self.drive_job()),
+            _ => Next::Person,
+        }
+    }
+
+    /// The job that deletes the file its installer was given and did not install; `None` where nothing is known to be left.
+    #[must_use]
+    pub fn leftover(&self) -> Option<Job> {
+        let d = self.drive.as_ref().filter(|d| d.given())?;
+        Some(self.files(d.undo()?))
+    }
+
+    /// Whether a progress to `whole` bytes in all is of the plan's bytes; the PC tells that of a list it fetches too.
+    #[must_use]
+    pub fn sends(&self, whole: u64) -> bool {
+        self.drive.as_ref().is_none_or(|d| d.sends(whole))
+    }
+
+    /// Steps with PC Suite's service.
+    fn files(&self, steps: Vec<FileStep>) -> Job {
+        Job::Files {
+            on: self.on(),
+            service: Service::PcSuite,
+            steps,
+            obex_max: self.opts.obex_max,
+            timeout: self.opts.discover,
+        }
+    }
+
+    /// The link the plan goes by.
+    const fn on(&self) -> On {
+        match self.plan.transport {
+            Transport::Fbus => On::Fbus,
+            Transport::Irda => On::Irda,
+            Transport::Bluetooth => On::Bluetooth,
+            Transport::Usb => On::Usb,
+        }
+    }
+
+    /// The next step of the file's way onto its drive.
+    fn drive_job(&mut self) -> Job {
+        let bytes = self.plan.files.first().map(|f| f.bytes.as_slice()).unwrap_or_default();
+        let steps = self.drive.as_mut().map(|d| d.steps(bytes)).unwrap_or_default();
+        self.wait = Some(Wait::Drive);
+        self.files(steps)
+    }
+
+    /// A step's `result` taken.
+    fn driven(&mut self, result: &Result<Outcome, JobError>) -> Next {
+        let undone = self.wait.take() == Some(Wait::Undone);
+        let Some(d) = self.drive.as_mut() else {
+            return Next::Person;
+        };
+        if undone {
+            let gone = match result {
+                Ok(Outcome::Files(a)) => match a.first() {
+                    Some(FileAnswer::Done) => true,
+                    // the phone has none of that name (OBEX's Not Found)
+                    Some(FileAnswer::Refused { code, .. }) => code & 0x7F == 0x44,
+                    _ => false,
+                },
+                _ => false,
+            };
+            let mut why = self.stops.take().unwrap_or_default();
+            if self.cancelled && !gone {
+                why = format!("{} is still on the phone: delete it in Phone content", d.path());
+            }
+            self.left = !gone;
+            return self.finish(Next::Stopped(why));
+        }
+        let answers = match result {
+            Ok(Outcome::Files(a)) => a.as_slice(),
+            Ok(_) => &[],
+            // its person is at it, and the phone may be too busy for the PC; its going back to a snapshot ends it
+            Err(e) if d.given() && !matches!(e, JobError::Stopped(_)) => return Next::Person,
+            Err(e) => {
+                self.why = Why::of(e);
+                self.left = !d.given() && d.undo().is_some();
+                let why = format!("{}: {e}", d.doing());
+                return self.finish(Next::Stopped(why));
+            }
+        };
+        match d.take(answers) {
+            Ok(Then::Job) => Next::Run(self.drive_job()),
+            Ok(Then::Taken(name)) => Next::Taken(name),
+            Ok(Then::Person) => Next::Person,
+            Ok(Then::Done) => {
+                self.k += 1;
+                self.advance()
+            }
+            Err((why, words)) => {
+                self.why = why;
+                let undo = d.undo();
+                self.take_back(undo, words)
+            }
+        }
+    }
+
+    /// Stops the way onto a drive for `why`, what it wrote deleted first.
+    fn take_back(&mut self, undo: Option<Vec<FileStep>>, why: String) -> Next {
+        let Some(steps) = undo else {
+            return self.finish(Next::Stopped(why));
+        };
+        self.stops = Some(why);
+        self.wait = Some(Wait::Undone);
+        Next::Run(self.files(steps))
+    }
+
     /// The job that deletes what was made, the last first.
     fn clean_up(&mut self) -> Job {
         self.wait = Some(Wait::Cleaned);
@@ -288,6 +429,10 @@ impl Install {
             return end.clone();
         }
         self.cancelled = true;
+        if let Some(d) = &self.drive {
+            let undo = d.undo();
+            return self.take_back(undo, String::new());
+        }
         self.stops = Some(String::new());
         let wait = self.wait.take();
         self.maybe = match (wait, self.plan.ops.get(self.k)) {
@@ -337,7 +482,7 @@ impl Install {
     /// Whether the job awaited takes back what was written: stopped, it would leave that on the phone.
     #[must_use]
     pub fn cleaning(&self) -> bool {
-        matches!(self.wait, Some(Wait::Cleaned | Wait::Measured(_)))
+        matches!(self.wait, Some(Wait::Cleaned | Wait::Measured(_) | Wait::Undone))
     }
 
     /// The file being written when the install was cancelled, as the phone holds it now (`result`: the measure's
@@ -634,6 +779,11 @@ impl Install {
                     }
                 }
             },
+            PcOp::PcSuiteFile { to, file, open } => {
+                let f = self.plan_file(file)?;
+                self.drive = Some(DrivePut::new(to, (&f.name, f.bytes.len() as u64), open));
+                self.drive_job()
+            }
             PcOp::ObexConnect { target } => self.obex(target)?,
             PcOp::ObexSetPath { .. } | PcOp::ObexPut { .. } | PcOp::ObexDisconnect => {
                 return Err(format!(
@@ -680,14 +830,9 @@ impl Install {
                     return Err(bad("an inbox push is one object, with no folder"));
                 }
                 let (name, data) = objects.remove(0);
-                let t = self.plan.transport;
-                self.doing = format!("pushing {name} over {}", t.words());
+                self.doing = format!("pushing {name} over {}", self.plan.transport.words());
                 Job::ObexPush {
-                    on: match t {
-                        Transport::Fbus => return Err(bad("an inbox push goes over the air")),
-                        Transport::Irda => On::Irda,
-                        Transport::Bluetooth => On::Bluetooth,
-                    },
+                    on: self.on(),
                     name,
                     mime,
                     data,
@@ -972,7 +1117,7 @@ impl Install {
                 self.handle = None;
                 self.k += 1;
             }
-            Wait::Cleaned | Wait::Measured(_) => {}
+            Wait::Cleaned | Wait::Measured(_) | Wait::Drive | Wait::Undone => {}
             Wait::Read(_, last) => {
                 let Outcome::Phonebook(entries) = o else {
                     return Err(format!("{}: the job read no phonebook", self.doing));

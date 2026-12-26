@@ -179,7 +179,20 @@ function firmwareNames(files: ImportFile[]): string[] {
 }
 
 /** A way's word, as Send by offers it. */
-export const VIA_WORDS: Record<Via, string> = { cable: "Cable", infrared: "Infrared", bluetooth: "Bluetooth" };
+export const VIA_WORDS: Record<Via, string> = {
+  cable: "Cable",
+  infrared: "Infrared",
+  bluetooth: "Bluetooth",
+  usb: "USB cable",
+};
+
+/** The same in a sentence: "it goes by infrared". */
+const VIA_IN_WORDS: Record<Via, string> = {
+  cable: "cable",
+  infrared: "infrared",
+  bluetooth: "Bluetooth",
+  usb: "USB cable",
+};
 
 /** Send by's choice that keeps each kind's own first way (nothing kept). */
 export const EACH_OWN = "Best for each file";
@@ -194,7 +207,7 @@ export function sendVia(sendBy: string, ways: readonly SendWay[]): Via | null {
 export function otherWayWords(i: ItemView, chosen: Via | null): string | null {
   if (chosen === null || i.routes.length === 0 || i.routes.some((r) => r.via === chosen)) return null;
   const way = i.routes[i.route ?? 0];
-  return way ? `${VIA_WORDS[chosen]} doesn't take this kind: it goes by ${VIA_WORDS[way.via].toLowerCase()}.` : null;
+  return way ? `${VIA_WORDS[chosen]} doesn't take this kind: it goes by ${VIA_IN_WORDS[way.via]}.` : null;
 }
 
 export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], get: () => AppState): ContentSlice {

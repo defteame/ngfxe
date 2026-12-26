@@ -23,6 +23,11 @@
 //!
 //! What goes into a phone's Inbox is sent, not installed ([`Stage::Sent`]): the phone's person does the rest. A program is
 //! installed once the phone's own list has it, which whoever reads the list says ([`QueueCmd::Listed`]).
+//!
+//! A program put on a drive and opened there by the phone keeps its link until its person is done with the phone's installer
+//! ([`PhoneAsk::Install`]): the phone runs one at a time. That it is installed is seen on the drive, as the phone then
+//! deletes the file. One the phone was left alone with ([`QueueCmd::Listed`], not there) leaves the link to the next item;
+//! its file is deleted when the item is sent again or cleared.
 
 use std::time::Duration;
 
@@ -104,6 +109,8 @@ struct Entry {
     plan: Option<InstallPlan>,
     stage: Stage,
     warnings: Vec<String>,
+    /// The job that deletes what the phone has of it and did not install.
+    leftover: Option<Job>,
     /// Its place in the queue (a retry queues it again, at the end).
     seq: u64,
 }
@@ -111,6 +118,18 @@ struct Entry {
 impl Entry {
     fn bytes(&self) -> u64 {
         self.plan.as_ref().map_or(0, InstallPlan::bytes)
+    }
+
+    /// Whether the phone's own list tells that it is installed ([`RouteView::listed`]).
+    fn listed(&self) -> bool {
+        self.route
+            .and_then(|r| self.routes.get(r))
+            .is_some_and(|r| self.lists(r))
+    }
+
+    /// Whether it would by `route`: not a file for a folder a person chose, which the phone doesn't open.
+    fn lists(&self, route: &Route) -> bool {
+        route.listed() && !(self.into.is_some() && goes_into(&route.recipe))
     }
 }
 
@@ -124,6 +143,8 @@ struct Current {
     /// Over the cable: when the phone was first asked, and when it is asked again.
     asked: Option<Duration>,
     again: Option<Duration>,
+    /// What the person said of a name the phone has: whether its file is replaced.
+    named: Option<bool>,
     /// The job running: its link and its number there.
     job: Option<(Transport, JobId)>,
     /// Whether that job has started (the link is its).
@@ -171,6 +192,7 @@ const fn transport_of(l: Link) -> Transport {
         Link::Fbus => Transport::Fbus,
         Link::Irda => Transport::Irda,
         Link::Bluetooth => Transport::Bluetooth,
+        Link::Usb => Transport::Usb,
     }
 }
 
@@ -179,6 +201,9 @@ const ASK: Next = Next::Run(Job::Identify {
     dialect: Dialect::Gnokii,
     boot_timeout: Duration::ZERO,
 });
+
+/// How long after one look at a phone whose person installs a program comes the next.
+const LOOK: Duration = Duration::from_secs(2);
 
 /// What an item over the cable waits for while the phone does not answer yet.
 const STARTING: &str = "the phone is still starting";
@@ -199,6 +224,11 @@ pub struct Flow {
     changed: bool,
     /// The jobs of cancelled items to stop at the next pump.
     stops: Vec<(Transport, JobId)>,
+    /// What items left on the phone, to be deleted once their link is free, and the job doing so. Nothing is said of it.
+    tidy: Vec<Job>,
+    tidying: Option<(Transport, JobId)>,
+    /// The phone's time at the last pump.
+    now: Duration,
 }
 
 /// A route's link, for people.
@@ -207,6 +237,7 @@ const fn via_of(t: Link) -> Via {
         Link::Fbus => Via::Cable,
         Link::Irda => Via::Infrared,
         Link::Bluetooth => Via::Bluetooth,
+        Link::Usb => Via::Usb,
     }
 }
 
@@ -216,6 +247,7 @@ const fn link_of(v: Via) -> Link {
         Via::Cable => Link::Fbus,
         Via::Infrared => Link::Irda,
         Via::Bluetooth => Link::Bluetooth,
+        Via::Usb => Link::Usb,
     }
 }
 
@@ -226,6 +258,7 @@ fn route_words(r: &Route, into: Option<&PutInto>) -> String {
         Link::Fbus => "cable",
         Link::Irda => "infrared",
         Link::Bluetooth => "Bluetooth",
+        Link::Usb => "USB cable",
     };
     let lands = match into {
         Some(i) if goes_into(&r.recipe) => i.words.as_str(),
@@ -278,6 +311,9 @@ impl Flow {
             lines: Vec::new(),
             changed: false,
             stops: Vec::new(),
+            tidy: Vec::new(),
+            tidying: None,
+            now: Duration::ZERO,
         }
     }
 
@@ -295,14 +331,10 @@ impl Flow {
             QueueCmd::Retry { item } => self.retry(item),
             QueueCmd::Remove { item } => {
                 if !self.installs(item) {
-                    self.items.retain(|e| e.id != item);
-                    self.changed = true;
+                    self.drop_items(|e| e.id == item);
                 }
             }
-            QueueCmd::Clear => {
-                self.items.retain(|e| !e.stage.ended());
-                self.changed = true;
-            }
+            QueueCmd::Clear => self.drop_items(|e| e.stage.ended()),
             QueueCmd::Cancel { item } => self.cancel(item),
             QueueCmd::CancelAll => {
                 let all: Vec<u32> = self.items.iter().filter(|e| !e.stage.ended()).map(|e| e.id).collect();
@@ -310,9 +342,29 @@ impl Flow {
                     self.cancel(item);
                 }
             }
-            // no link of this flow asks about a name
-            QueueCmd::Name { .. } => {}
+            QueueCmd::Name { item, replace } => self.name(item, replace),
             QueueCmd::Listed { item, there } => self.listed(item, there),
+        }
+    }
+
+    /// The items that `which` says off the list, and what the phone still has of them deleted.
+    fn drop_items(&mut self, which: impl Fn(&Entry) -> bool) {
+        let left = self.items.iter_mut().filter(|e| which(e));
+        self.tidy.extend(left.filter_map(|e| e.leftover.take()));
+        self.items.retain(|e| !which(e));
+        self.changed = true;
+    }
+
+    /// What becomes of the name that `item` was told the phone has.
+    fn name(&mut self, item: u32, replace: bool) {
+        let Some(cur) = self.current.iter_mut().flatten().find(|c| c.item == item) else {
+            return;
+        };
+        let e = self.items.iter_mut().find(|e| e.id == item);
+        if let Some(e) = e.filter(|e| matches!(e.stage, Stage::NameTaken { .. })) {
+            cur.named = Some(replace);
+            e.stage = Stage::Connecting;
+            self.changed = true;
         }
     }
 
@@ -321,11 +373,29 @@ impl Flow {
         let Some(e) = self.items.iter_mut().find(|e| e.id == item) else {
             return;
         };
-        let (Stage::Sent { ask, .. }, Some(plan)) = (&e.stage, &e.plan) else {
+        if !e.listed() {
+            return;
+        }
+        let (
+            Stage::Sent { ask, .. }
+            | Stage::WaitingPhone {
+                ask: ask @ Some(PhoneAsk::Install),
+                ..
+            },
+            Some(plan),
+        ) = (&e.stage, &e.plan)
+        else {
             return;
         };
-        if !e.route.and_then(|r| e.routes.get(r)).is_some_and(|r| r.listed()) {
-            return;
+        // its link is the next item's now
+        if let Some(cur) = self
+            .current
+            .iter_mut()
+            .find(|c| c.as_ref().is_some_and(|c| c.item == item))
+        {
+            let cur = cur.take();
+            e.leftover = cur.as_ref().filter(|_| !there).and_then(|c| c.install.leftover());
+            self.stops.extend(cur.and_then(|c| c.job));
         }
         let stage = if there {
             Stage::Installed {
@@ -389,6 +459,7 @@ impl Flow {
             id: f.id,
             path: f.path.clone(),
             words: f.words.clone(),
+            card: f.card,
         });
         // each file's name and bytes moved into the plan's item, never copied
         let items: Vec<Item> = files
@@ -419,6 +490,7 @@ impl Flow {
                 plan: None,
                 stage: Stage::Checked,
                 warnings: Vec::new(),
+                leftover: None,
                 seq: self.seq,
             };
             match r {
@@ -537,6 +609,7 @@ impl Flow {
         let mut e = self.items.remove(k);
         self.seq += 1;
         e.seq = self.seq;
+        self.tidy.extend(e.leftover.take());
         self.plan(&mut e);
         let line = format!("{} {}: again: {}", e.id, e.title, e.stage.words());
         self.lines.push(line);
@@ -546,6 +619,12 @@ impl Flow {
 
     /// A job's update from the virtual PC on `link` (the others' are not the flow's).
     pub fn update(&mut self, link: Transport, u: &Update) {
+        if let Update::Finished { id, .. } = u
+            && self.tidying == Some((link, *id))
+        {
+            self.tidying = None;
+            return;
+        }
         let Some(cur) = self.current[lane(link)].as_mut() else {
             return;
         };
@@ -598,7 +677,10 @@ impl Flow {
                         done: cur.sent_before,
                         total,
                     },
-                    _ => air_waits(e),
+                    // the file is there: its opening, and the looks whether its installer is done, say nothing new
+                    Transport::Bluetooth | Transport::Usb if cur.sent_before > 0 => return,
+                    Transport::Irda | Transport::Bluetooth => air_waits(e),
+                    Transport::Usb => Stage::Connecting,
                 };
             }
             Update::Note { text, .. } => {
@@ -609,6 +691,8 @@ impl Flow {
                     };
                 }
             }
+            // the bytes of what the phone lists are no part of the item
+            Update::Progress { total: whole, .. } if !cur.install.sends(*whole) => {}
             Update::Progress { done, total: whole, .. } => {
                 cur.job_total = *whole;
                 let sent = cur.sent_before.saturating_add(*done).min(total);
@@ -642,7 +726,13 @@ impl Flow {
             }
             // answered
             Update::Asks { what: None, .. } => {
-                if matches!(e.stage, Stage::WaitingPhone { ask: Some(_), .. }) {
+                if matches!(
+                    e.stage,
+                    Stage::WaitingPhone {
+                        ask: Some(PhoneAsk::Accept | PhoneAsk::Code { .. }),
+                        ..
+                    }
+                ) {
                     e.stage = Stage::Sending {
                         done: cur.sent_before,
                         total,
@@ -682,6 +772,7 @@ impl Flow {
     /// Runs what can run at the phone's time `now`, on each link: the job after one that finished, the next item when none is
     /// being installed there.
     pub fn pump(&mut self, port: &mut dyn PcPort, now: Duration) {
+        self.now = now;
         for (link, id) in core::mem::take(&mut self.stops) {
             port.stop(link, id);
         }
@@ -705,9 +796,15 @@ impl Flow {
                 self.follow(link, next, port, RefusedBy::Stopped);
                 return true;
             }
+            if let Some(replace) = cur.named.take() {
+                let next = cur.install.named(replace);
+                self.follow(link, next, port, RefusedBy::Phone);
+                return true;
+            }
             if cur.again.is_some_and(|t| now >= t) {
                 cur.again = None;
-                self.follow(link, ASK, port, RefusedBy::Link);
+                let next = if cur.installing { cur.install.look() } else { ASK };
+                self.follow(link, next, port, RefusedBy::Link);
                 return true;
             }
             let Some(r) = cur.result.take() else {
@@ -741,6 +838,15 @@ impl Flow {
         if self.held && link == Transport::Fbus {
             return false;
         }
+        if self.tidying.is_some_and(|(l, _)| l == link) {
+            return false;
+        }
+        if let Some(k) = self.tidy.iter().position(|j| j.transport() == link)
+            && self.tidying.is_none()
+        {
+            self.tidying = port.run(self.tidy.remove(k)).ok().map(|id| (link, id));
+            return true;
+        }
         let Some(k) = self.next_on(link) else {
             return false;
         };
@@ -765,6 +871,7 @@ impl Flow {
             installing: !cable,
             asked: None,
             again: None,
+            named: None,
             job: None,
             started: false,
             result: None,
@@ -841,7 +948,8 @@ impl Flow {
                                     words: String::from("cable"),
                                     step: false,
                                 },
-                                _ => air_waits(e),
+                                Transport::Irda | Transport::Bluetooth => air_waits(e),
+                                Transport::Usb => Stage::Connecting,
                             };
                             self.changed = true;
                         }
@@ -849,6 +957,20 @@ impl Flow {
                     }
                     Err(why) => Stage::refused(why, RefusedBy::Link),
                 }
+            }
+            Next::Taken(name) => {
+                let stage = Stage::NameTaken { name };
+                self.stays(k, stage);
+                return;
+            }
+            Next::Person => {
+                cur.again = Some(self.now + LOOK);
+                let stage = Stage::WaitingPhone {
+                    words: String::from("its installer asks"),
+                    ask: Some(PhoneAsk::Install),
+                };
+                self.stays(k, stage);
+                return;
             }
             Next::Done(words) => match cur.install.plan() {
                 // into the Inbox: the phone's person does the rest, and installs a program from there
@@ -878,6 +1000,16 @@ impl Flow {
         self.changed = true;
     }
 
+    /// The item `k` goes no further until its person says so: `stage`, said once.
+    fn stays(&mut self, k: usize, stage: Stage) {
+        let e = &mut self.items[k];
+        if e.stage != stage {
+            e.stage = stage;
+            self.lines.push(format!("{} {}: {}", e.id, e.title, e.stage.words()));
+            self.changed = true;
+        }
+    }
+
     /// The queue as the frontends show it.
     #[must_use]
     pub fn view(&self) -> ContentView {
@@ -904,7 +1036,7 @@ impl Flow {
                                 .map(|t| t.before.iter().map(|s| s.text.to_owned()).collect())
                                 .unwrap_or_default(),
                             after: r.after.iter().map(|s| s.text.to_owned()).collect(),
-                            listed: r.listed(),
+                            listed: e.lists(r),
                         })
                         .collect(),
                     route: e.route,
@@ -949,10 +1081,13 @@ impl Flow {
         self.on_cable().is_some() || self.next_on(Transport::Fbus).is_some()
     }
 
-    /// Whether an item waits or is being installed.
+    /// Whether an item waits or is being installed, or what one left on the phone is still to be deleted.
     #[must_use]
     pub fn busy(&self) -> bool {
-        self.current.iter().any(Option::is_some) || self.items.iter().any(|e| e.stage == Stage::Checked)
+        self.current.iter().any(Option::is_some)
+            || self.items.iter().any(|e| e.stage == Stage::Checked)
+            || !self.tidy.is_empty()
+            || self.tidying.is_some()
     }
 
     /// The items installed or sent, and refused, so far.

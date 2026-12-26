@@ -592,6 +592,7 @@ fn chosen(path: &[&str], words: &str) -> plan::PutInto {
         id: None,
         path: path.iter().map(|p| (*p).to_owned()).collect(),
         words: words.to_owned(),
+        card: false,
     }
 }
 

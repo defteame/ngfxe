@@ -31,6 +31,8 @@ pub enum Transport {
     Irda,
     /// Bluetooth: L2CAP, SDP, RFCOMM and OBEX Object Push (`--bluetooth`).
     Bluetooth,
+    /// The USB cable: OBEX over the phone's own function for it.
+    Usb,
 }
 
 impl FactValue for Transport {}
@@ -42,6 +44,7 @@ impl Transport {
             Transport::Fbus => "the cable (FBUS)",
             Transport::Irda => "infrared",
             Transport::Bluetooth => "Bluetooth",
+            Transport::Usb => "the USB cable",
         }
     }
 }
@@ -212,6 +215,17 @@ pub enum InstallRecipe {
         /// The OBEX Type header.
         mime: &'static str,
     },
+    /// A file put on one of the phone's drives by PC Suite's service, which shows them: into `card` on the memory card
+    /// where one is in and has room, else into `phone` in the phone's own memory; or into the folder a person chose.
+    PcSuiteFile {
+        /// The folder on the memory card, from its top (empty: the top itself); `None`: always the phone's own memory.
+        card: Option<&'static str>,
+        /// The folder in the phone's own memory, from the top of its drive.
+        phone: &'static str,
+        /// The phone opens it there (a program: its installer comes up and asks its person). Not in a folder a person
+        /// chose.
+        open: bool,
+    },
     /// A phonebook entry written over FBUS (resource `0x03`): a vCard's name and telephone numbers only.
     PhonebookWrite,
 }
@@ -219,7 +233,12 @@ pub enum InstallRecipe {
 impl FactValue for InstallRecipe {}
 
 impl InstallRecipe {
-    /// Whether it writes into the phone's folders. An inbox gets a message, and the phonebook an entry.
+    /// Whether the apps count it as reaching the phone's folders ([`Product::opens_folders`]). An inbox gets a message,
+    /// and the phonebook an entry. [`InstallRecipe::PcSuiteFile`] does write into a folder a person chose, but isn't
+    /// counted yet: a phone counted here has its folders changed and its personal data read over the link, and one with
+    /// that route has both done on its files and its card.
+    ///
+    /// [`Product::opens_folders`]: crate::product::Product::opens_folders
     pub const fn into_folders(self) -> bool {
         match self {
             InstallRecipe::FsSuite { .. }
@@ -228,7 +247,9 @@ impl InstallRecipe {
             | InstallRecipe::FsPathInto
             | InstallRecipe::ObexFolderSuite { .. }
             | InstallRecipe::ObexFolderFile { .. } => true,
-            InstallRecipe::ObexInbox { .. } | InstallRecipe::PhonebookWrite => false,
+            InstallRecipe::ObexInbox { .. } | InstallRecipe::PcSuiteFile { .. } | InstallRecipe::PhonebookWrite => {
+                false
+            }
         }
     }
 }
@@ -288,7 +309,11 @@ impl Route {
     /// phone's own list tells that it was installed.
     #[must_use]
     pub const fn listed(&self) -> bool {
-        self.kind.is_app() && matches!(self.recipe, InstallRecipe::ObexInbox { .. })
+        let given = matches!(
+            self.recipe,
+            InstallRecipe::ObexInbox { .. } | InstallRecipe::PcSuiteFile { open: true, .. }
+        );
+        self.kind.is_app() && given
     }
 }
 
@@ -531,6 +556,13 @@ mod tests {
     fn an_inbox_and_the_phonebook_are_no_folders() {
         assert!(!InstallRecipe::ObexInbox { mime: "image/jpeg" }.into_folders());
         assert!(!InstallRecipe::PhonebookWrite.into_folders());
+        // written into, but not counted: its folders are changed on the card
+        let suite = InstallRecipe::PcSuiteFile {
+            card: None,
+            phone: "Nokia",
+            open: false,
+        };
+        assert!(!suite.into_folders());
         assert!(InstallRecipe::FsPathInto.into_folders());
         let folder = FsFolder::Photos;
         assert!(InstallRecipe::FsPathFile { folder }.into_folders());

@@ -15,6 +15,7 @@ writes the phone.
 - `plan`: files gathered into content and matched with a build's content caps (`ngfxe-desc`), the plan or a refusal in
   words.
 - `install`: a plan as `ngfxe-pc` jobs, judged answer by answer.
+- `drive`: a file put on a drive of the running phone's, step by step from its answers, and opened there.
 - `why`: the kind of reason an install stopped for, whatever link carried it.
 - `fixture` (feature `fixture`, tests only): the content the tests install, made in code, so no third-party content is
   in git.

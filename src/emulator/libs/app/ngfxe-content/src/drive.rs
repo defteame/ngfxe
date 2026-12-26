@@ -1,0 +1,464 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A file put on a drive of the running phone's by PC Suite's service, which shows the drives ([`ngfxe_pc::files`]),
+//! over whatever link carries it, and opened there by the phone where the plan says so.
+//!
+//! It goes in jobs, since each step rests on the answer to the one before, and a phone may keep a file it has just
+//! taken open until its session ends:
+//!
+//! 1. The drives, for a file that goes by its kind: its folder on the memory card where one is in and has room, else in
+//!    the phone's own memory.
+//! 2. The folder's entries. A name that is there already is the person's to decide (`Then::Taken`). A file the phone
+//!    opens gets a number instead: it goes from the phone again once it is installed.
+//! 3. The file, its folder made where it is missing.
+//! 4. The file opened, as the phone's own list of files does: its installer comes up and asks its person.
+//! 5. The folder's entries now and then (`Then::Person`): the phone deletes the file by itself once it is installed
+//!    (\[C:run\] on the 7610, `.jar` and `.sis`). While its person answers, and after a No, the file is there.
+//!
+//! Until the entries were read nothing is known to be the install's own, so nothing is deleted before that.
+
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_media::names::Taken;
+use ngfxe_pc::files::{Drive, FileAnswer, FileStep};
+use ngfxe_pc::obex;
+
+use crate::why::Why;
+
+/// The memory card's drive on a Series 60 phone.
+const CARD: &str = "E:";
+/// Its own memory's.
+const OWN: &str = "C:";
+
+/// Where a file goes.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum DriveTo {
+    /// By its kind, a folder from the drive's top: on the memory card, or in the phone's own memory where no card is in or
+    /// it has no room.
+    Kind {
+        /// The card's (empty: its top); `None`: not on the card.
+        card: Option<String>,
+        /// The phone's own memory's.
+        phone: String,
+    },
+    /// The folder a person chose, with its drive (`E:\Images`).
+    Folder(String),
+}
+
+impl DriveTo {
+    /// The folder of `path`, its names from the top of the memory card (`card`), else of the phone's own drive.
+    #[must_use]
+    pub fn folder(card: bool, path: &[String]) -> DriveTo {
+        let top = String::from(if card { CARD } else { OWN });
+        DriveTo::Folder(path.iter().fold(top, |at, name| join(&at, name)))
+    }
+}
+
+/// What comes after a job.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) enum Then {
+    /// The next one ([`DrivePut::steps`]).
+    Job,
+    /// Nothing until the person says what becomes of the file of this name ([`DrivePut::named`]).
+    Taken(String),
+    /// The phone's installer has it: the next job after a while.
+    Person,
+    /// The phone has it.
+    Done,
+}
+
+/// Where a put stands: what its next job does.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+enum At {
+    Drives,
+    Entries,
+    Write,
+    Open,
+    Look,
+}
+
+/// A file on its way to a drive.
+#[derive(Clone, Debug)]
+pub(crate) struct DrivePut {
+    to: DriveTo,
+    name: String,
+    size: u64,
+    open: bool,
+    at: At,
+    /// The folder, once it is known.
+    folder: String,
+    /// The names in it.
+    there: Vec<String>,
+    replace: bool,
+    /// The file, or a part of it, may be on the phone, and is this install's.
+    wrote: bool,
+}
+
+/// `folder` and `name` as one path; the folder itself where there is no name.
+fn join(folder: &str, name: &str) -> String {
+    let folder = folder.trim_end_matches('\\');
+    if name.is_empty() {
+        return folder.to_owned();
+    }
+    format!("{folder}\\{name}")
+}
+
+/// Whether a phone's file system takes `a` and `b` for one name: it has no upper and lower case.
+fn same(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
+impl DrivePut {
+    /// The file `name` of `size` bytes, to go to `to` and be opened there where `open`.
+    pub(crate) fn new(to: DriveTo, (name, size): (&str, u64), open: bool) -> DrivePut {
+        let (at, folder) = match &to {
+            DriveTo::Kind { .. } => (At::Drives, String::new()),
+            DriveTo::Folder(f) => (At::Entries, f.clone()),
+        };
+        DrivePut {
+            to,
+            name: name.to_owned(),
+            size,
+            open,
+            at,
+            folder,
+            there: Vec::new(),
+            replace: false,
+            wrote: false,
+        }
+    }
+
+    /// Where the file is, or goes.
+    pub(crate) fn path(&self) -> String {
+        join(&self.folder, &self.name)
+    }
+
+    /// Whether the phone's installer has the file: no failure of a job is the install's any more.
+    pub(crate) fn given(&self) -> bool {
+        self.at == At::Look
+    }
+
+    /// Whether a job's progress to `whole` bytes in all is the file's; the folder it goes to is read first.
+    pub(crate) fn sends(&self, whole: u64) -> bool {
+        self.at == At::Write && whole == self.size
+    }
+
+    /// What the next job does, for its failure's words.
+    pub(crate) fn doing(&self) -> String {
+        match self.at {
+            At::Drives => String::from("looking for the phone's drives"),
+            At::Entries | At::Look => format!("looking into {}", self.folder),
+            At::Write => format!("writing {}", self.path()),
+            At::Open => format!("opening {}", self.path()),
+        }
+    }
+
+    /// The next job's steps; `bytes` are the file's.
+    pub(crate) fn steps(&mut self, bytes: &[u8]) -> Vec<FileStep> {
+        let path = self.path();
+        alloc::vec![match self.at {
+            At::Drives => FileStep::Drives,
+            At::Entries | At::Look => FileStep::List {
+                path: self.folder.clone(),
+            },
+            At::Write => {
+                // the person's own file stays theirs, also where its replacing stopped half way
+                self.wrote = !self.replace;
+                FileStep::Write {
+                    path,
+                    data: bytes.to_vec(),
+                    make: true,
+                    replace: self.replace,
+                    modified: None,
+                }
+            }
+            At::Open => FileStep::Open { path },
+        }]
+    }
+
+    /// Takes the last job's answer.
+    ///
+    /// # Errors
+    ///
+    /// Why the put stops, and the same in words.
+    pub(crate) fn take(&mut self, answers: &[FileAnswer]) -> Result<Then, (Why, String)> {
+        let doing = self.doing();
+        let Some(answer) = answers.first() else {
+            if self.given() {
+                return Ok(Then::Person);
+            }
+            return Err((Why::Other, format!("{doing}: the phone gave no answer")));
+        };
+        let refused = |code: u32| {
+            let code = u8::try_from(code).unwrap_or_default();
+            (
+                Why::of_code(code),
+                format!("{doing}: {} ({code:#04x})", obex::response_words(code)),
+            )
+        };
+        match (self.at, answer) {
+            (At::Drives, FileAnswer::Drives(all)) => {
+                self.folder = self.choose(all)?;
+                self.at = At::Entries;
+                Ok(Then::Job)
+            }
+            // a folder that is not there is made with the file
+            (At::Entries, FileAnswer::Entries(_) | FileAnswer::Refused { .. }) => {
+                if let FileAnswer::Entries(all) = answer {
+                    self.there = all.iter().map(|e| e.name.clone()).collect();
+                }
+                self.at = At::Write;
+                if self.there.iter().any(|n| same(n, &self.name)) {
+                    return Ok(self.taken());
+                }
+                Ok(Then::Job)
+            }
+            (At::Write, FileAnswer::Done) => {
+                if self.open {
+                    self.at = At::Open;
+                    return Ok(Then::Job);
+                }
+                Ok(Then::Done)
+            }
+            // made on the phone since the entries were read
+            (At::Write, FileAnswer::Exists) => {
+                self.wrote = false;
+                self.there.push(self.name.clone());
+                Ok(self.taken())
+            }
+            (At::Open, FileAnswer::Done) => {
+                self.at = At::Look;
+                Ok(Then::Person)
+            }
+            (At::Look, FileAnswer::Entries(all)) if !all.iter().any(|e| same(&e.name, &self.name)) => Ok(Then::Done),
+            (At::Look, _) => Ok(Then::Person),
+            // the phone starts an installer that runs already for nobody (OBEX's Conflict)
+            (At::Open, FileAnswer::Refused { code, .. }) if code & 0x7F == 0x49 => Err((
+                Why::InstallerOpen,
+                String::from("the phone's installer is open already"),
+            )),
+            (_, FileAnswer::InUse) => Err((Why::Other, format!("{doing}: the phone has it open"))),
+            (_, FileAnswer::Refused { code, .. }) => Err(refused(*code)),
+            (_, a) => Err((Why::Other, format!("{doing}: {a}"))),
+        }
+    }
+
+    /// The name is taken: the person says what becomes of it. A file to open gets a number, as it goes again.
+    fn taken(&mut self) -> Then {
+        if !self.open {
+            return Then::Taken(self.name.clone());
+        }
+        self.renumber();
+        Then::Job
+    }
+
+    /// What becomes of the name that is taken: the phone's file replaced, or this one under a name with a number.
+    pub(crate) fn named(&mut self, replace: bool) {
+        self.replace = replace;
+        if !replace {
+            self.renumber();
+        }
+    }
+
+    /// The steps that take back what is this install's; `None` where nothing is.
+    pub(crate) fn undo(&self) -> Option<Vec<FileStep>> {
+        self.wrote.then(|| alloc::vec![FileStep::Delete { path: self.path() }])
+    }
+
+    /// A name no entry of the folder has: `Game (2).jar`.
+    fn renumber(&mut self) {
+        let mut taken = Taken::default();
+        for n in &self.there {
+            let _ = taken.free(n);
+        }
+        self.name = taken.free(&self.name);
+    }
+
+    /// The folder on the drive it goes to.
+    fn choose(&self, all: &[Drive]) -> Result<String, (Why, String)> {
+        let DriveTo::Kind { card, phone } = &self.to else {
+            return Ok(self.folder.clone());
+        };
+        let there = |letter: &str| {
+            all.iter()
+                .find(|d| same(d.path.trim_end_matches('\\'), letter) && d.writable != Some(false))
+        };
+        let mut drives = card.iter().map(|c| (CARD, c)).chain([(OWN, phone)]);
+        let fits = |d: &Drive| d.free.is_none_or(|free| free >= self.size);
+        if let Some((letter, folder)) = drives.clone().find(|(l, _)| there(l).is_some_and(fits)) {
+            return Ok(join(letter, folder));
+        }
+        Err(if drives.any(|(l, _)| there(l).is_some()) {
+            (
+                Why::NoRoom,
+                format!("{} needs {} bytes, more than the phone has free", self.name, self.size),
+            )
+        } else {
+            (Why::Other, String::from("the phone shows none of its drives"))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ngfxe_pc::files::Entry;
+
+    use super::*;
+
+    fn put(open: bool) -> DrivePut {
+        let to = DriveTo::Kind {
+            card: Some("Images".into()),
+            phone: "Nokia\\Images".into(),
+        };
+        DrivePut::new(to, ("Lake.jpg", 5), open)
+    }
+
+    fn drives(all: &[(&str, Option<u64>)]) -> [FileAnswer; 1] {
+        let drive = |&(path, free): &(&str, Option<u64>)| Drive {
+            path: path.into(),
+            free,
+            ..Drive::default()
+        };
+        [FileAnswer::Drives(all.iter().map(drive).collect())]
+    }
+
+    fn entries(names: &[&str]) -> [FileAnswer; 1] {
+        let entry = |n: &&str| Entry {
+            name: (*n).into(),
+            ..Entry::default()
+        };
+        [FileAnswer::Entries(names.iter().map(entry).collect())]
+    }
+
+    const NOT_THERE: FileAnswer = FileAnswer::Refused {
+        what: String::new(),
+        code: 0xC4,
+    };
+
+    #[test]
+    fn a_file_goes_to_the_card_else_to_the_phone() {
+        for (all, folder) in [
+            (&[("C:", None), ("E:", None)][..], "E:\\Images"),
+            (&[("C:", None)], "C:\\Nokia\\Images"),
+            (&[("C:", Some(9)), ("E:", Some(4))], "C:\\Nokia\\Images"),
+        ] {
+            let mut p = put(false);
+            assert_eq!(p.steps(b"bytes"), [FileStep::Drives]);
+            assert_eq!(p.take(&drives(all)), Ok(Then::Job));
+            assert_eq!(p.steps(b"bytes"), [FileStep::List { path: folder.into() }]);
+            assert!(p.undo().is_none(), "nothing is the install's yet");
+            assert_eq!(p.take(&[NOT_THERE]), Ok(Then::Job));
+            let path = format!("{folder}\\Lake.jpg");
+            assert_eq!(
+                p.steps(b"bytes"),
+                [FileStep::Write {
+                    path: path.clone(),
+                    data: b"bytes".to_vec(),
+                    make: true,
+                    replace: false,
+                    modified: None,
+                }]
+            );
+            assert_eq!(p.undo(), Some(alloc::vec![FileStep::Delete { path }]));
+            assert_eq!(p.take(&[FileAnswer::Done]), Ok(Then::Done));
+        }
+    }
+
+    #[test]
+    fn a_folder_a_person_chose_is_on_its_drive() {
+        let path = ["Images", "Holiday"].map(String::from);
+        assert_eq!(
+            DriveTo::folder(true, &path),
+            DriveTo::Folder("E:\\Images\\Holiday".into())
+        );
+        assert_eq!(DriveTo::folder(false, &[]), DriveTo::Folder("C:".into()));
+        let mut p = DrivePut::new(DriveTo::folder(true, &[]), ("a.txt", 1), false);
+        assert_eq!(
+            p.steps(b"a"),
+            [FileStep::List { path: "E:".into() }],
+            "no drives asked for"
+        );
+        assert_eq!(p.path(), "E:\\a.txt");
+    }
+
+    #[test]
+    fn a_kind_goes_to_the_card_s_top_or_never_to_the_card() {
+        for (card, path) in [(Some(""), "E:\\Lake.jpg"), (None, "C:\\Nokia\\Others\\Lake.jpg")] {
+            let to = DriveTo::Kind {
+                card: card.map(String::from),
+                phone: "Nokia\\Others".into(),
+            };
+            let mut p = DrivePut::new(to, ("Lake.jpg", 5), false);
+            assert_eq!(p.take(&drives(&[("C:", None), ("E:", None)])), Ok(Then::Job));
+            assert_eq!(p.path(), path);
+        }
+    }
+
+    #[test]
+    fn no_room_and_no_drive_are_said() {
+        let full = put(false).take(&drives(&[("C:", Some(1)), ("E:", Some(4))]));
+        assert_eq!(full.map_err(|(w, _)| w), Err(Why::NoRoom));
+        let none = put(false).take(&drives(&[("Z:", None)]));
+        assert_eq!(none.map_err(|(w, _)| w), Err(Why::Other));
+    }
+
+    #[test]
+    fn a_taken_name_is_the_persons_to_decide() {
+        let taken = || {
+            let mut p = put(false);
+            p.take(&drives(&[("E:", None)])).expect("the drives");
+            let there = entries(&["LAKE.JPG", "Lake (2).jpg"]);
+            assert_eq!(p.take(&there), Ok(Then::Taken("Lake.jpg".into())));
+            p
+        };
+        let mut p = taken();
+        p.named(false);
+        assert_eq!(p.path(), "E:\\Images\\Lake (3).jpg");
+        let mut p = taken();
+        p.named(true);
+        let steps = p.steps(b"bytes");
+        assert!(matches!(&steps[..], [FileStep::Write { replace: true, path, .. }] if path == "E:\\Images\\Lake.jpg"));
+        assert!(p.undo().is_none(), "the person's file is not deleted");
+    }
+
+    #[test]
+    fn a_file_to_open_gets_a_number_and_is_opened() {
+        let mut p = put(true);
+        p.take(&drives(&[("E:", None)])).expect("the drives");
+        assert_eq!(p.take(&entries(&["Lake.jpg"])), Ok(Then::Job));
+        let _ = p.steps(b"bytes");
+        assert_eq!(p.take(&[FileAnswer::Done]), Ok(Then::Job));
+        let path = String::from("E:\\Images\\Lake (2).jpg");
+        assert_eq!(p.steps(b""), [FileStep::Open { path }]);
+        let busy = FileAnswer::Refused {
+            what: String::new(),
+            code: 0xC9,
+        };
+        assert_eq!(p.clone().take(&[busy]).map_err(|(w, _)| w), Err(Why::InstallerOpen));
+        // its person answers; then it is installed, and the phone has deleted it
+        assert_eq!(p.take(&[FileAnswer::Done]), Ok(Then::Person));
+        let look = [FileStep::List {
+            path: "E:\\Images".into(),
+        }];
+        for still in [entries(&["Lake.jpg", "Lake (2).jpg"]), [NOT_THERE]] {
+            assert_eq!(p.steps(b""), look);
+            assert_eq!(p.take(&still), Ok(Then::Person));
+        }
+        assert_eq!(p.take(&entries(&["Lake.jpg"])), Ok(Then::Done));
+    }
+
+    #[test]
+    fn a_name_taken_meanwhile_is_no_file_of_the_installs() {
+        let mut p = put(false);
+        p.take(&drives(&[("E:", None)])).expect("the drives");
+        p.take(&entries(&[])).expect("free");
+        let _ = p.steps(b"bytes");
+        assert_eq!(p.take(&[FileAnswer::Exists]), Ok(Then::Taken("Lake.jpg".into())));
+        assert!(p.undo().is_none());
+        p.named(false);
+        assert_eq!(p.path(), "E:\\Images\\Lake (2).jpg");
+    }
+}

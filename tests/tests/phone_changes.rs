@@ -181,6 +181,7 @@ impl Phone {
             id: f.id,
             path: f.path.clone(),
             words: f.words.clone(),
+            card: f.card,
         });
         let o = Options {
             transports: &[Link::Fbus],

@@ -14,9 +14,10 @@ use ngfxe_app_model::content::{ContentFile, PhoneAsk, QueueCmd, RefusedBy, Refus
 use ngfxe_bytes::endian::be_u32;
 use ngfxe_catalogue::caps;
 use ngfxe_desc::Ev;
-use ngfxe_desc::content::{ContentCaps, ContentKind, FsFolder, InstallRecipe, Route, Transport as Link};
+use ngfxe_desc::content::{ContentCaps, ContentKind, FsFolder, InstallRecipe, Route, Transport as Link, TransportCaps};
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Exchange, GnokiiIdentity, Script, ScriptResult};
+use ngfxe_pc::files::{Drive, Entry, FileAnswer, FileStep};
 use ngfxe_pc::irda::session::{FolderPutResult, SendResult, Sent};
 use ngfxe_pc::job::{Job, JobError, Outcome};
 use ngfxe_pc::{JobId, Transport, Update, irda};
@@ -28,7 +29,7 @@ use ngfxe_phonet::fs::fs_crc16;
 struct Port {
     jobs: Vec<(Transport, JobId, Job)>,
     stopped: Vec<(Transport, JobId)>,
-    next: [u32; 2],
+    next: [u32; 4],
     /// Why a job cannot run (a phone without the link), when set.
     refuse: Option<String>,
 }
@@ -39,7 +40,7 @@ impl PcPort for Port {
             return Err(why.clone());
         }
         let t = job.transport();
-        let n = &mut self.next[usize::from(t == Transport::Irda)];
+        let n = &mut self.next[t as usize];
         *n += 1;
         let id = JobId(*n);
         self.jobs.push((t, id, job));
@@ -892,5 +893,332 @@ fn a_cancel_stops_an_item_takes_back_its_part_and_the_queue_goes_on() {
     let v = flow.view();
     assert!(v.items.iter().all(|i| i.stage == cancelled), "{:?}", v.items);
     assert_eq!(port.last().unwrap().1, id, "nothing more ran");
+    assert!(!flow.busy());
+}
+
+/// The fake phone's drives as PC Suite's service shows them: the files by their paths, and its installer.
+#[derive(Default)]
+struct Drives {
+    card: bool,
+    files: BTreeMap<String, Vec<u8>>,
+    /// What its installer asks its person about.
+    asks: Option<String>,
+}
+
+impl Drives {
+    fn step(&mut self, s: &FileStep) -> FileAnswer {
+        let refused = |code| FileAnswer::Refused {
+            what: String::new(),
+            code,
+        };
+        match s {
+            FileStep::Drives => {
+                let letters = [("C:", true), ("E:", self.card)].into_iter().filter(|d| d.1);
+                let drive = |(path, _): (&str, bool)| Drive {
+                    path: path.to_owned(),
+                    ..Drive::default()
+                };
+                FileAnswer::Drives(letters.map(drive).collect())
+            }
+            FileStep::List { path } => {
+                let entry = |name: &str| Entry {
+                    name: name.to_owned(),
+                    ..Entry::default()
+                };
+                let here = |p: &String| p.rsplit_once('\\').filter(|(f, _)| f == path).map(|(_, n)| entry(n));
+                FileAnswer::Entries(self.files.keys().filter_map(here).collect())
+            }
+            FileStep::Write {
+                path, data, replace, ..
+            } => {
+                if self.files.contains_key(path) && !replace {
+                    return FileAnswer::Exists;
+                }
+                self.files.insert(path.clone(), data.clone());
+                FileAnswer::Done
+            }
+            FileStep::Open { .. } if self.asks.is_some() => refused(0xC9),
+            FileStep::Open { path } => {
+                self.asks = Some(path.clone());
+                FileAnswer::Done
+            }
+            FileStep::Delete { path } => match self.files.remove(path) {
+                Some(_) => FileAnswer::Done,
+                None => refused(0xC4),
+            },
+            s => panic!("{s:?}"),
+        }
+    }
+
+    /// A job over the cable: it began, the bytes of its file went, and it ended.
+    fn job(&mut self, id: JobId, j: &Job) -> Vec<Update> {
+        let Job::Files { steps, .. } = j else { panic!("{j:?}") };
+        let mut ups = vec![Update::Started {
+            id,
+            what: String::new(),
+        }];
+        for s in steps {
+            // a list's bytes, then a file's
+            let (done, total) = match s {
+                FileStep::Write { data, .. } => (data.len() as u64, data.len() as u64),
+                _ => (91, 91),
+            };
+            ups.push(Update::Progress { id, done, total });
+        }
+        let answers = steps.iter().map(|s| self.step(s)).collect();
+        ups.push(Update::Finished {
+            id,
+            result: Ok(Outcome::Files(answers)),
+        });
+        ups
+    }
+
+    /// Its person said Yes to every question: the phone deletes the file by itself.
+    fn installs(&mut self) {
+        let path = self.asks.take().expect("its installer asks");
+        self.files.remove(&path).expect("the file is there until then");
+    }
+}
+
+/// A phone whose PC Suite service shows its drives, over the USB cable.
+fn with_drives() -> &'static ContentCaps {
+    const fn route(kind: ContentKind, card: Option<&'static str>, phone: &'static str, lands: &'static str) -> Route {
+        let open = kind.is_app();
+        Route {
+            kind,
+            transport: Link::Usb,
+            recipe: InstallRecipe::PcSuiteFile { card, phone, open },
+            lands,
+            after: &[],
+            ev: Ev::d("made for this test"),
+        }
+    }
+    static ROUTES: [Route; 2] = [
+        route(ContentKind::MidletSuite, None, "Nokia\\Installs", "Menu"),
+        route(ContentKind::Gif, Some("Images"), "Nokia\\Images", "Gallery › Images"),
+    ];
+    static CABLE: [TransportCaps; 1] = [TransportCaps {
+        transport: Link::Usb,
+        before: &[],
+        ev: Ev::d("made for this test"),
+    }];
+    Box::leak(Box::new(ContentCaps {
+        transports: &CABLE,
+        routes: &ROUTES,
+        ..*caps::by_id("rh20-0408").unwrap()
+    }))
+}
+
+fn over_usb(caps: &'static ContentCaps) -> Flow {
+    Flow::with(
+        Some(caps),
+        FlowOptions {
+            links: vec![Link::Usb],
+            ..FlowOptions::default()
+        },
+    )
+}
+
+/// Time passes in the queue until no job is left to answer.
+fn pass(flow: &mut Flow, port: &mut Port, drives: &mut Drives, now: Duration) {
+    loop {
+        let jobs = port.jobs.len();
+        flow.pump(port, now);
+        let Some((t, id, job)) = port.jobs.get(jobs).cloned() else {
+            return;
+        };
+        for u in drives.job(id, &job) {
+            flow.update(t, &u);
+        }
+    }
+}
+
+/// Pictures go to the card where one is in, else to the phone. A name that is taken is the person's to decide, and the
+/// phone's own file stays theirs until they say so.
+#[test]
+fn a_picture_goes_to_the_card_and_a_taken_name_is_asked_about() {
+    let caps = with_drives();
+    for (card, path) in [(true, "E:\\Images\\p.gif"), (false, "C:\\Nokia\\Images\\p.gif")] {
+        let mut flow = over_usb(caps);
+        flow.add(vec![file("p.gif", synth::gif())]);
+        let mut drives = Drives {
+            card,
+            ..Drives::default()
+        };
+        let (mut port, mut phone) = (Port::default(), Phone::new(caps));
+        let seen = drive(&mut flow, &mut port, &mut phone, &mut |id, j| drives.job(id, j));
+        let total = synth::gif().len() as u64;
+        assert_eq!(
+            seen[&1],
+            [
+                Stage::Checked,
+                Stage::Connecting,
+                Stage::WaitingPhone {
+                    words: String::from("filing"),
+                    ask: None
+                },
+                Stage::Installed {
+                    words: String::from("p.gif: in Gallery › Images")
+                },
+            ],
+            "{total} bytes, and none of a list's"
+        );
+        assert_eq!(drives.files.keys().collect::<Vec<_>>(), [path]);
+
+        // the same name again
+        let mine = b"the person's own".to_vec();
+        for (replace, kept) in [(true, 1), (false, 2)] {
+            drives.files.insert(path.to_owned(), mine.clone());
+            flow.command(QueueCmd::Clear);
+            let item = flow.add(vec![file("p.gif", synth::gif())])[0];
+            pass(&mut flow, &mut port, &mut drives, Duration::ZERO);
+            let taken = Stage::NameTaken {
+                name: String::from("p.gif"),
+            };
+            assert_eq!(flow.view().items[0].stage, taken);
+            assert_eq!(drives.files[path], mine, "untouched until its person says so");
+            flow.command(QueueCmd::Name { item, replace });
+            pass(&mut flow, &mut port, &mut drives, Duration::ZERO);
+            assert!(matches!(flow.view().items[0].stage, Stage::Installed { .. }));
+            assert_eq!(drives.files.len(), kept);
+            assert_eq!(drives.files[path] == mine, !replace);
+        }
+        assert!(drives.files.keys().any(|p| p.ends_with("\\p (2).gif")));
+        assert!(!flow.busy());
+    }
+}
+
+/// A program goes into the phone's own memory and is opened there: the phone's installer asks its person, and it is
+/// installed once the phone has deleted the file. The next one waits its turn.
+#[test]
+fn a_program_is_given_to_the_phone_s_installer() {
+    let caps = with_drives();
+    let mut flow = over_usb(caps);
+    let app = |n: &str| file(&format!("{n}.jar"), synth::jar(n, 0x00FF00, ""));
+    flow.add(vec![app("One"), app("Two")]);
+    assert!(flow.view().items.iter().all(|i| i.routes[0].listed));
+    let mut drives = Drives {
+        card: true,
+        ..Drives::default()
+    };
+    let mut port = Port::default();
+    let at = Duration::from_secs;
+    let asks = Stage::WaitingPhone {
+        words: String::from("its installer asks"),
+        ask: Some(PhoneAsk::Install),
+    };
+    let stage = |flow: &Flow, k: usize| flow.view().items[k].stage.clone();
+    pass(&mut flow, &mut port, &mut drives, at(1));
+    assert_eq!(stage(&flow, 0), asks);
+    assert_eq!(drives.asks.as_deref(), Some("C:\\Nokia\\Installs\\One.jar"));
+    // its person is not done: a look now and then changes nothing
+    let jobs = port.jobs.len();
+    pass(&mut flow, &mut port, &mut drives, at(2));
+    assert_eq!(port.jobs.len(), jobs, "not at once");
+    pass(&mut flow, &mut port, &mut drives, at(4));
+    assert_eq!((port.jobs.len(), stage(&flow, 0)), (jobs + 1, asks.clone()));
+    assert_eq!(stage(&flow, 1), Stage::Checked, "the phone runs one installer");
+    drives.installs();
+    pass(&mut flow, &mut port, &mut drives, at(7));
+    let installed = |n: &str| Stage::Installed {
+        words: format!("{n}: in Menu"),
+    };
+    assert_eq!((stage(&flow, 0), stage(&flow, 1)), (installed("One"), asks));
+    drives.installs();
+    pass(&mut flow, &mut port, &mut drives, at(10));
+    assert_eq!(stage(&flow, 1), installed("Two"));
+    assert!(drives.files.is_empty() && !flow.busy());
+}
+
+/// The person said No on the phone, which tells nobody: the file stays there until they send it again or clear the list. A
+/// cancel takes it back at once, and an installer that is open says so.
+#[test]
+fn a_program_its_person_did_not_install_leaves_no_file() {
+    let caps = with_drives();
+    let start = || {
+        let mut flow = over_usb(caps);
+        flow.add(vec![file("One.jar", synth::jar("One", 0x00FF00, ""))]);
+        let (mut port, mut drives) = (Port::default(), Drives::default());
+        pass(&mut flow, &mut port, &mut drives, Duration::ZERO);
+        assert_eq!(drives.files.len(), 1);
+        (flow, port, drives)
+    };
+    let end = [
+        QueueCmd::Clear,
+        QueueCmd::Remove { item: 1 },
+        QueueCmd::Retry { item: 1 },
+    ];
+    for cmd in end {
+        let (mut flow, mut port, mut drives) = start();
+        drives.asks = None;
+        flow.command(QueueCmd::Listed { item: 1, there: false });
+        assert_eq!(
+            flow.view().items[0].stage,
+            Stage::Sent {
+                ask: Some(PhoneAsk::Install),
+                late: true
+            }
+        );
+        assert_eq!(drives.files.len(), 1, "they may still install it");
+        let again = matches!(cmd, QueueCmd::Retry { .. });
+        flow.command(cmd);
+        assert!(flow.busy());
+        pass(&mut flow, &mut port, &mut drives, Duration::from_secs(1));
+        assert_eq!(drives.files.len(), usize::from(again), "the old one is gone");
+        if again {
+            assert_eq!(
+                drives.asks.as_deref(),
+                Some("C:\\Nokia\\Installs\\One.jar"),
+                "and its name free"
+            );
+        }
+        assert_eq!(flow.busy(), again);
+    }
+
+    let (mut flow, mut port, mut drives) = start();
+    flow.command(QueueCmd::Cancel { item: 1 });
+    pass(&mut flow, &mut port, &mut drives, Duration::from_secs(1));
+    assert_eq!(flow.view().items[0].stage, Stage::Cancelled { words: String::new() });
+    assert!(drives.files.is_empty());
+
+    let (mut flow, mut port, mut drives) = start();
+    let other = String::from("C:\\Nokia\\Installs\\Other.sis");
+    flow.command(QueueCmd::Listed { item: 1, there: true });
+    assert!(matches!(flow.view().items[0].stage, Stage::Installed { .. }));
+    (drives.asks, drives.files) = (Some(other), BTreeMap::new());
+    flow.add(vec![file("Two.jar", synth::jar("Two", 0x00FF00, ""))]);
+    pass(&mut flow, &mut port, &mut drives, Duration::from_secs(1));
+    assert!(matches!(
+        &flow.view().items[1].stage,
+        Stage::Refused {
+            why: RefusedWhy::InstallerOpen,
+            left: false,
+            ..
+        }
+    ));
+    assert!(drives.files.is_empty(), "taken back");
+}
+
+/// The phone goes back to a snapshot while its installer asks: the item ends, and the queue goes on.
+#[test]
+fn a_snapshot_ends_a_program_whose_installer_asks() {
+    let caps = with_drives();
+    let mut flow = over_usb(caps);
+    flow.add(vec![
+        file("One.jar", synth::jar("One", 0x00FF00, "")),
+        file("p.gif", synth::gif()),
+    ]);
+    let (mut port, mut drives) = (Port::default(), Drives::default());
+    pass(&mut flow, &mut port, &mut drives, Duration::from_secs(9));
+    drives = Drives::default();
+    flow.restored("the phone went back to a snapshot");
+    pass(&mut flow, &mut port, &mut drives, Duration::from_secs(3));
+    let v = flow.view();
+    assert!(
+        matches!(&v.items[0].stage, Stage::Refused { left: false, .. }),
+        "{:?}",
+        v.items
+    );
+    assert!(matches!(v.items[1].stage, Stage::Installed { .. }), "{:?}", v.items);
     assert!(!flow.busy());
 }

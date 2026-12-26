@@ -7384,7 +7384,7 @@ kind?: OfferKind, };
 /**
  * A way to the phone, for people.
  */
-export type Via = "cable" | "infrared" | "bluetooth";
+export type Via = "cable" | "infrared" | "bluetooth" | "usb";
 
 /**
  * A date and time on the phone's own clock, which has no zone. Written as `2026-12-07T10:30:00`.
