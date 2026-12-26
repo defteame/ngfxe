@@ -79,9 +79,9 @@ describe("the bottom sheet", () => {
     });
   });
 
-  it("leaves a press on a toast to the toast: its Dismiss taken at once, the sheet open", async () => {
+  it("leaves a press on a toast to the toast: its button taken at once, the sheet open", async () => {
     const changed: boolean[] = [];
-    const dismissed: string[] = [];
+    const pressed: string[] = [];
     render(
       <>
         <BottomSheet
@@ -100,10 +100,10 @@ describe("the bottom sheet", () => {
             <button
               type="button"
               onClick={() => {
-                dismissed.push("Dismiss");
+                pressed.push("Show");
               }}
             >
-              Dismiss
+              Show
             </button>
           </li>
         </ol>
@@ -115,13 +115,13 @@ describe("the bottom sheet", () => {
       await new Promise((ok) => setTimeout(ok, 10));
     });
     // over the page under a modal sheet: not among the roles the sheet leaves to be read, but under the finger
-    const dismiss = screen.getByText("Dismiss");
-    fireEvent.pointerDown(dismiss);
-    fireEvent.mouseDown(dismiss);
-    fireEvent.pointerUp(dismiss);
-    fireEvent.mouseUp(dismiss);
-    fireEvent.click(dismiss);
-    expect(dismissed).toEqual(["Dismiss"]);
+    const show = screen.getByText("Show");
+    fireEvent.pointerDown(show);
+    fireEvent.mouseDown(show);
+    fireEvent.pointerUp(show);
+    fireEvent.mouseUp(show);
+    fireEvent.click(show);
+    expect(pressed).toEqual(["Show"]);
     expect(changed).toEqual([]);
     expect(screen.getByText("Inside")).toBeTruthy();
   });

@@ -141,7 +141,7 @@ describe("a notice's time", () => {
     expect(screen.queryByText(LONG)).toBeNull();
   });
 
-  it("stays until dismissed where it warns, and Dismiss takes it", async () => {
+  it("stays until closed where it warns, its × the one button on it", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<Toaster theme="dark" />);
     act(() => {
@@ -152,11 +152,34 @@ describe("a notice's time", () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(screen.queryByText("The gateway is busy")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    const close = screen.getByRole("button", { name: "Close" });
+    expect(screen.getAllByRole("button")).toEqual([close]);
+    fireEvent.click(close);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(screen.queryByText("The gateway is busy")).toBeNull();
+  });
+
+  it("has its action and its × where it has an action, and stays until one is pressed", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<Toaster theme="dark" />);
+    const shown = vi.fn();
+    act(() => {
+      notify.info("E-mail 2 sent", { action: { label: "Show", onClick: shown } });
+    });
+    await screen.findByText("E-mail 2 sent");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    const names = screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
+    expect(names.toSorted()).toEqual(["Close", "Show"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(shown).toHaveBeenCalledOnce();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(screen.queryByText("E-mail 2 sent")).toBeNull();
   });
 });
 

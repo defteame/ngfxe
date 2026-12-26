@@ -509,9 +509,9 @@ export async function cardHandsOn(h, { shots, mp3 }) {
     });
     // at a phone's width under a finger: the hit areas of the card's controls (Change… in the configuration, Save card
     // image and Take out in its dialog, Add files… in its folder); a film more than the card holds, refused: the toast
-    // saying so stays until it is dismissed, where it stands with the sheet open, closed and open again (never over
-    // the sheet nor over the phone's bar), and its Dismiss, pressed with the sheet open, takes it at once and leaves
-    // the sheet open. The steps after it go on in the desktop's window, however it ends
+    // saying so stays until it is closed, where it stands with the sheet open, closed and open again (never over the
+    // sheet nor over the phone's bar), and its ×, 44 px under a finger, pressed with the sheet open, takes it at once
+    // and leaves the sheet open. The steps after it go on in the desktop's window, however it ends
     const filmRefused = async () => {
       await phoneWindow(true);
       const hits = {};
@@ -559,15 +559,17 @@ export async function cardHandsOn(h, { shots, mp3 }) {
       await sleep(600);
       const again = await toastAt();
       await shot("refused-sheet-again");
-      await clickSettled(p, '[data-sonner-toast][data-type="error"] [data-cancel]', "Dismiss");
+      const close = '[data-sonner-toast][data-type="error"] [data-close-button]';
+      hits.close = JSON.parse(await p.eval(hitArea(close)));
+      await clickSettled(p, close, "");
       await until(
         () => p.eval(`!document.querySelector('[data-sonner-toast][data-type="error"]') || null`),
         5000,
-        "the refusal dismissed",
+        "the refusal closed",
       );
       const sheetKept = await p.eval(`!!document.querySelector('[data-menu="sheet"]')`);
-      await shot("refused-dismissed");
-      if (!sheetKept) throw new Error("the sheet closed as the toast's Dismiss was pressed");
+      await shot("refused-closed");
+      if (!sheetKept) throw new Error("the sheet closed as the toast's × was pressed");
       const small = Object.entries(hits).filter(([, b]) => b === null || b.w < 44 || b.h < 44);
       if (small.length > 0) throw new Error(`hit areas under 44 px: ${JSON.stringify(Object.fromEntries(small))}`);
       const wrong = [

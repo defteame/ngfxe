@@ -384,7 +384,7 @@ describe("a toast", () => {
     // many lines the words take; one line in a bar's band, centred on it
     const sheet = readFileSync(join(import.meta.dirname, "..", "styles.css"), "utf8");
     expect(sheet).toMatch(
-      /\[data-sonner-toast\]\[data-styled="true"\] > \[data-icon\] \{\s*align-self: flex-start;\s*margin-block-start: calc\(\(var\(--text-body--line-height\) - 1rem\) \/ 2\);/,
+      /\[data-sonner-toast\]\[data-styled="true"\] > \[data-icon\] \{\s*align-self: flex-start;\s*margin-block-start: calc\(\(var\(--toast-first\) - 1rem\) \/ 2\);/,
     );
     expect(sheet).toMatch(
       /\.toast-lane-compact\[data-sonner-toaster\] \[data-sonner-toast\]\[data-styled="true"\] > \[data-icon\] \{\s*align-self: center;\s*margin-block-start: 0;/,

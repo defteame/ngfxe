@@ -443,31 +443,13 @@
   transition: revert-layer;
 }
 
-/* a toast that stays (components/sonner.tsx's `withTime`): its *Dismiss*, sonner's cancel, the kit's ghost button,
-   sonner's own look of it undone as the action's (its dark theme's rule outweighs the action's selector, hence the
-   list's own mark) */
-.toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button][data-cancel] {
-  height: revert-layer;
-  padding: revert-layer;
-  border: revert-layer;
-  border-radius: revert-layer;
-  background: revert-layer;
-  color: revert-layer;
-  font-size: revert-layer;
-  line-height: revert-layer;
-  font-weight: revert-layer;
-  cursor: revert-layer;
-  outline: revert-layer;
-  box-shadow: revert-layer;
-  transition: revert-layer;
-}
-
 /* a toast's icon on its words' first line, however many lines they take (sonner centres it on all of them): at the
-   top of their row, down by half of what the line has over the icon's 1rem; in a bar's band, one line, centred on it
-   as the words are. Its words, as a dialog's, end on a line of more than one word (`text-wrap: pretty`) */
+   top of their row, down by half of what the line (`--toast-first`) has over the icon's 1rem; in a bar's band, one
+   line, centred on it as the words are. Its words, as a dialog's, end on a line of more than one word
+   (`text-wrap: pretty`) */
 .toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] > [data-icon] {
   align-self: flex-start;
-  margin-block-start: calc((var(--text-body--line-height) - 1rem) / 2);
+  margin-block-start: calc((var(--toast-first) - 1rem) / 2);
 }
 
 .toast-lane-compact[data-sonner-toaster] [data-sonner-toast][data-styled="true"] > [data-icon] {
@@ -479,17 +461,22 @@
   text-wrap: pretty;
 }
 
-/* a toast with its buttons (*Dismiss*, an action): beside its words where they keep a column of 16rem, else under
-   them at the end, so the words are never squeezed into a narrow column beside the buttons (a lane measures the
-   toast as laid out, its buttons' row too). The words never leave their icon's line: their column asks at most what
-   the line has beside the icon */
+/* a toast with an action: its button beside its words where both are whole on one line, else under them at the end, so
+   the words are never squeezed into a narrow column beside it (a lane measures the toast as laid out, its button's row
+   too). The words never leave their icon's line: they are at most what the line has beside the icon. Its first line is
+   as tall as the button, so the icon, the words, the button and the close stand on one middle line; the room that
+   gives the words counts in the gap above a button under them */
 .toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has(> [data-button]) {
+  --toast-first: max(var(--text-body--line-height), var(--spacing-control-sm));
+  --toast-spare: calc((var(--toast-first) - var(--text-body--line-height)) / 2);
   flex-wrap: wrap;
-  row-gap: 0.5rem;
+  row-gap: max(0px, 0.5rem - var(--toast-spare));
 }
 
 .toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has(> [data-button]) > [data-content] {
-  flex: 1 1 min(16rem, 100% - 2rem);
+  flex: 1 1 auto;
+  max-width: calc(100% - 2rem);
+  margin-block: var(--toast-spare);
 }
 
 /* a menu's title given the focus back as its menu closes after a pointer's choice shows no ring: the focus came by
@@ -504,8 +491,11 @@
    close never stands over them). Sonner's round badge over the corner is undone: its rules are unlayered and its dark
    theme's hover weighs most, hence the button's own name in the selector */
 .toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  --toast-first: var(--text-body--line-height);
   --toast-close: var(--spacing-control-sm);
-  --toast-close-top: calc(1rem + (var(--text-body--line-height) - var(--toast-close)) / 2);
+  --toast-close-top: calc(1rem + (var(--toast-first) - var(--toast-close)) / 2);
+  /* its hit area the small control's, a finger's 44 px, where a lane makes the close smaller too */
+  --toast-hit: calc(var(--spacing-hit) + (var(--spacing-control-sm) - var(--toast-close)) / 2);
   /* the same room in every lane, so the words a lane measures (in the lane it stood in then) wrap as drawn */
   padding-inline-end: calc(var(--spacing-control-sm) + 0.75rem);
 }
@@ -518,6 +508,7 @@
   transform: none;
   width: var(--toast-close);
   height: var(--toast-close);
+  --spacing-hit: var(--toast-hit);
   padding: revert-layer;
   border: revert-layer;
   border-radius: revert-layer;
@@ -572,7 +563,22 @@
   --toast-words: calc(var(--toast-room) - 0.75rem);
   max-height: var(--toast-room);
   padding-block: 0.375rem;
-  --toast-close-top: calc(0.375rem + (var(--text-body--line-height) - var(--toast-close)) / 2);
+  /* the close inside a toast of one line */
+  --toast-close: min(var(--spacing-control-sm), var(--text-body--line-height) + 0.5rem);
+  --toast-close-top: calc(0.375rem + (var(--toast-first) - var(--toast-close)) / 2);
+}
+
+/* a toast of one line there is less tall than a finger's 44 px: its close's hit area reaches a little past its edges
+   (its words keep inside by their own height). Sonner's strip over a toast, for a stack's gap, would take the presses
+   meant for the phone's keys there: none, a lane having one toast */
+.toast-lane-compact[data-sonner-toaster] [data-sonner-toast],
+.toast-lane-two[data-sonner-toaster] [data-sonner-toast] {
+  overflow: visible;
+}
+
+.toast-lane-compact[data-sonner-toaster] [data-sonner-toast]::after,
+.toast-lane-two[data-sonner-toaster] [data-sonner-toast]::after {
+  content: none;
 }
 
 /* a toast standing on a lane's foot (just above a phone's bar) comes and goes where it stands, fading: sonner slides
@@ -584,7 +590,7 @@
 }
 
 /* a toast over the bar's row (in its band, or across the bar where no lane on the stage is clear): a press outside its
-   own buttons (its close, action, Dismiss) is the bar's, so View and Menu answer while it shows */
+   own buttons (its close, its action) is the bar's, so View and Menu answer while it shows */
 .toast-over-bar[data-sonner-toaster] [data-sonner-toast] {
   pointer-events: none;
 }

@@ -96,16 +96,15 @@ describe("the toasts", () => {
       [...document.querySelectorAll("[data-sonner-toast]")].filter((t) => t.getAttribute("data-removed") !== "true");
     gateway("working");
     gateway("unavailable");
-    expect(await screen.findByText("Gateway not answering: no internet")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Dismiss" })).toBeTruthy();
+    const warned = (await screen.findByText("Gateway not answering: no internet")).closest("[data-sonner-toast]");
+    // its × the one button on it
+    expect([...(warned?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label"))).toEqual(["Close"]);
     gateway("working");
     expect(await screen.findByText("The phone's internet is back")).toBeTruthy();
     await waitFor(() => {
       expect(shown()).toHaveLength(1);
     });
     expect(screen.queryByText("Gateway not answering: no internet")).toBeNull();
-    // back stands its time, with no Dismiss of the warning's left on it
-    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
   });
 
   it("take a camera's error away once the camera works again", async () => {

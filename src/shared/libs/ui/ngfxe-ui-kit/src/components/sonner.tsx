@@ -32,9 +32,8 @@
 // would have a narrow column (`../styles.css`). A notice is never cut: its words wrap, the toast as tall as they are,
 // and only past most of the window's height (`WORDS_MOST`) they scroll, under a wheel, a finger or the keyboard
 // (`../styles.css`). It stays as long as its words take to read (`noticeMs`), longer while the pointer is over it or
-// the keyboard is in it; a warning, an error or one with an action stays until it is dismissed (*Dismiss*, sonner's
-// own cancel). Every notice is also kept, the last `RECENT_MAX`, for
-// a page to show again (`useRecentNotices`).
+// the keyboard is in it; a warning, an error or one with an action stays until it is closed, by its × as every other.
+// Every notice is also kept, the last `RECENT_MAX`, for a page to show again (`useRecentNotices`).
 //
 // shadcn/ui's notice, as its licence asks:
 //
@@ -482,19 +481,12 @@ export function noticeStays(kind: NoticeKind, opts: ExternalToast | undefined): 
   return kind === "warning" || kind === "error" || (opts?.action !== undefined && opts.action !== null);
 }
 
-/** A notice's options with its time: the page's own where it gives one; else until dismissed (with *Dismiss*) where it
- *  stays, else as long as its words take to read. */
+/** A notice's options with its time: the page's own where it gives one; else until dismissed where it stays, else as
+ *  long as its words take to read. */
 function withTime(kind: NoticeKind, title: string, opts: ExternalToast | undefined): ExternalToast {
   if (opts?.duration !== undefined) return opts;
-  if (noticeStays(kind, opts)) {
-    return { ...opts, duration: Infinity, cancel: opts?.cancel ?? { label: "Dismiss", onClick: () => undefined } };
-  }
-  // no Dismiss of its own (posted in a warning's place under its id, it drops the warning's)
-  return {
-    ...opts,
-    cancel: opts?.cancel ?? null,
-    duration: noticeMs(title, typeof opts?.description === "string" ? opts.description : null),
-  };
+  const read = noticeMs(title, typeof opts?.description === "string" ? opts.description : null);
+  return { ...opts, duration: noticeStays(kind, opts) ? Infinity : read };
 }
 
 function say(kind: NoticeKind, title: string, given?: ExternalToast): string | number {
@@ -620,13 +612,13 @@ function frontWords(host: HTMLElement | null): (width: number) => number {
   };
 }
 
-/** Whether the front toast stays until it is dismissed: an error, a warning, or one with an action or its *Dismiss*
- *  (`toastLane`'s `stays`). */
+/** Whether the front toast stays until it is dismissed: an error, a warning, or one with an action (`toastLane`'s
+ *  `stays`). */
 function frontStays(host: HTMLElement | null): boolean {
   const front = host?.querySelector<HTMLElement>('[data-sonner-toast][data-front="true"]:not([data-toast-measure])');
   if (!front) return false;
   const type = front.getAttribute("data-type");
-  return type === "error" || type === "warning" || front.querySelector("[data-cancel], [data-action]") !== null;
+  return type === "error" || type === "warning" || front.querySelector("[data-action]") !== null;
 }
 
 function Toaster({
@@ -816,8 +808,6 @@ function Toaster({
             description: "!text-note !text-muted-foreground",
             // the kit's outline button (`../styles.css` rolls sonner's own look of it back)
             actionButton: cn(buttonVariants({ variant: "outline", size: "xs" })),
-            // *Dismiss*, on a toast that stays: the kit's ghost button, beside the action
-            cancelButton: cn(buttonVariants({ variant: "ghost", size: "xs" })),
           },
         }}
         {...props}

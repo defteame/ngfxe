@@ -713,13 +713,14 @@ const SECTIONS = ["actions", "files", "config", "keyboard", "snapshots", "status
 const LONG_NOTICE =
   'The operator sends its internet and multimedia settings: on "Connection settings received", press Options, then Save.';
 
-/** Says `words` as an information notice through the page's own notices (the kit's `notify`, the module the page
- *  loaded from the development server, found among what it loaded); false where it loaded none (a build). */
-const NOTIFY = (words) => `(async () => {
+/** Says `words` as a notice of `kind`, with a button named `action` where one is given, through the page's own notices
+ *  (the kit's `notify`, the module the page loaded from the development server, found among what it loaded); false
+ *  where it loaded none (a build). */
+const NOTIFY = (words, kind = "info", action = "") => `(async () => {
   const url = performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/components/sonner.tsx"));
   if (!url) return false;
   const m = await import(url);
-  m.notify.info(${JSON.stringify(words)});
+  m.notify.${kind}(${JSON.stringify(words)}, ${action ? `{ action: { label: ${JSON.stringify(action)}, onClick: () => undefined } }` : "undefined"});
   return true;
 })()`;
 
@@ -2033,6 +2034,30 @@ const SCREENS = {
       await answers("Recent notices open over a notice");
       await d.escape();
     });
+    // the notices that stay, each until its × is pressed: a warning, and one with a button of its own
+    const close = async () => {
+      await d.press("[data-sonner-toast][data-front=true] [data-close-button]");
+      await sleep(400);
+    };
+    for (const [name, words, kind, action] of [
+      ["phone-toast-warning", "Gateway not answering: no internet", "warning", ""],
+      ["phone-toast-action", "Multimedia message 1 sent", "info", "Show"],
+      ["phone-toast-action-under", "A new version of ngfxe is ready: it opens after a reload", "info", "Reload"],
+    ])
+      await d.state(name, async () => {
+        while (await d.has("[data-sonner-toast]")) await close();
+        if (!(await d.ctx.page.eval(NOTIFY(words, kind, action))))
+          d.absent("no page module to say a notice through: a build");
+        await d.wait("[data-sonner-toast]", 5000);
+        await sleep(400);
+        await d.shot(name);
+        await close();
+        await until(
+          async () => ((await d.has("[data-sonner-toast]")) ? null : true),
+          5000,
+          "the notice closed by its ×",
+        );
+      });
   },
 
   // a phone instance whose deletion fails (`fail=delete`): the error's toast
