@@ -245,6 +245,7 @@ impl BlueCore2 {
                 buffers: BUFFERS,
                 version: LOCAL_VERSION,
                 features: FEATURES,
+                counts_answers: false,
             }),
         }
     }

@@ -25,6 +25,7 @@ fn config(address: [u8; 6]) -> ControllerConfig {
         buffers: (339, 64, 8, 8),
         version: VERSION,
         features: FEATURES,
+        counts_answers: false,
     }
 }
 
@@ -277,7 +278,7 @@ fn an_empty_room() {
     r.run(2_559);
     assert_eq!(r.a.events(), [[0; 0]; 0], "both still under way");
     r.run(1);
-    assert_eq!(r.a.events(), [ev(event::INQUIRY_COMPLETE, &[&[0, 0]])]);
+    assert_eq!(r.a.events(), [ev(event::INQUIRY_COMPLETE, &[&[0]])]);
     // the page timeout, 0x2000 slots
     r.run(2_560);
     assert_eq!(
@@ -304,7 +305,7 @@ fn a_search_and_a_name() {
                 event::INQUIRY_RESULT,
                 &[&[1], &B, &[1, 0, 0], &[0x0C, 0x02, 0x50], &[0, 0]]
             ),
-            ev(event::INQUIRY_COMPLETE, &[&[0, 1]]),
+            ev(event::INQUIRY_COMPLETE, &[&[0]]),
         ],
         "named once, however often it answers"
     );
@@ -322,7 +323,7 @@ fn a_search_and_a_name() {
         r.ok(false, op::WRITE_SCAN_ENABLE, &[scan]);
         r.send(true, op::INQUIRY, &[0x33, 0x8B, 0x9E, 1, 0]);
         r.run(1_280);
-        assert_eq!(r.a.events(), [ev(event::INQUIRY_COMPLETE, &[&[0, 0]])]);
+        assert_eq!(r.a.events(), [ev(event::INQUIRY_COMPLETE, &[&[0]])]);
         r.send(true, op::REMOTE_NAME, &[&B[..], &[1, 0, 0, 0]].concat());
         r.run(5_120);
         assert_eq!(r.a.events()[0][3], if answers { 0 } else { error::PAGE_TIMEOUT });
@@ -337,6 +338,26 @@ fn a_search_and_a_name() {
     r.ok(true, op::INQUIRY_CANCEL, &[]);
     r.run(10_000);
     assert_eq!(r.a.events(), [[0; 0]; 0]);
+}
+
+/// A search ends with its status alone, or with the number of its answers after it where the module says so.
+#[test]
+fn a_search_s_end_in_the_module_s_form() {
+    for (counts, near, end) in [(false, true, &[0][..]), (true, true, &[0, 1]), (true, false, &[0, 0])] {
+        let mut r = Room::open();
+        r.near = near;
+        r.a.c = Controller::new(ControllerConfig {
+            counts_answers: counts,
+            ..config(A)
+        });
+        for _ in 0..2 {
+            r.send(true, op::INQUIRY, &[&GIAC[..], &[1, 0]].concat());
+            r.run(1_280);
+            assert_eq!(r.a.events().last(), Some(&ev(event::INQUIRY_COMPLETE, &[end])));
+            // the module's form outlives a reset
+            r.ok(true, op::RESET, &[]);
+        }
+    }
 }
 
 #[test]

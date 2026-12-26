@@ -61,6 +61,11 @@ pub struct ControllerConfig {
     pub version: [u8; 8],
     /// Read Local Supported Features' answer.
     pub features: [u8; 8],
+    /// Whether the end of a search carries the number of its answers after its status, as the event's older form does.
+    /// The phone's stack is written for one form alone: the 6600's and the 7610's take a second byte for an error of the
+    /// packet and drop what the search found \[C:fw: 5.53.0 `0x50484954`, 4.0421.4 `0x5082DA18`\], the 6230's overruns a
+    /// heap block without it \[C:run: 05.50\].
+    pub counts_answers: bool,
 }
 
 /// The settings a command writes and another reads back, and nothing else here looks at but those named below: the
@@ -127,6 +132,9 @@ pub struct Controller {
     /// Read Local Supported Features'.
     #[skip(wiring)]
     features: [u8; 8],
+    /// A search's end carries the number of its answers.
+    #[skip(wiring)]
+    counts_answers: bool,
     /// The settings ([`SETTINGS`]).
     #[state]
     settings: [u8; SETTINGS_LEN],
@@ -220,6 +228,7 @@ impl Controller {
             buffers: c.buffers,
             version: c.version,
             features: c.features,
+            counts_answers: c.counts_answers,
             settings: DEFAULTS,
             name: [0; NAME_LEN],
             codes: [[0x33, 0x8B, 0x9E], [0; 3]],
@@ -264,6 +273,7 @@ impl Controller {
             buffers: self.buffers,
             version: self.version,
             features: self.features,
+            counts_answers: self.counts_answers,
         });
         (self.n_unknown, self.n_dropped, self.keys) = (unknown, dropped, keys);
         (self.heard, self.heard_n) = (heard, heard_n);
@@ -464,8 +474,11 @@ impl Controller {
     /// The search ends.
     fn inquiry_over(&mut self) {
         (self.inquiry_end, self.inquiry_again) = (0, 0);
-        // two bytes: the 6230's stack reads the number of answers of the older form [C:run]
-        self.event(event::INQUIRY_COMPLETE, &[&[error::NONE, self.found_n]]);
+        let all = [error::NONE, self.found_n];
+        self.event(
+            event::INQUIRY_COMPLETE,
+            &[&all[..if self.counts_answers { 2 } else { 1 }]],
+        );
     }
 
     // --- from the phone ---------------------------------------------------------------------------------------------

@@ -222,7 +222,7 @@ fn an_inquiry_finds_nobody() {
     }
     assert!(p.now > from + 10 * HZ && p.now < from + 11 * HZ);
     assert_eq!(p.events(), event::WAKE | event::RECEIVE | AWAKE);
-    assert_eq!(p.read(), [0x04, 0x01, 0x02, 0x00, 0x00]);
+    assert_eq!(p.read(), [0x04, 0x01, 0x01, 0x00]);
 }
 
 /// The name is kept; a command the module does not know is answered so; a packet cut short is dropped.
@@ -265,6 +265,7 @@ impl Other {
             buffers: BUFFERS,
             version: VERSION,
             features: FEATURES,
+            counts_answers: false,
         })))
     }
 

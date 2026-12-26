@@ -99,6 +99,7 @@ impl Phone {
                 buffers: (339, 64, BUFFERS, 8),
                 version: [1, 0, 7, 1, 10, 0, 7, 0],
                 features: [0xFF, 0xFF, 5, 0, 0, 0, 0, 0],
+                counts_answers: false,
             })),
             air: Vec::new(),
             handle: None,

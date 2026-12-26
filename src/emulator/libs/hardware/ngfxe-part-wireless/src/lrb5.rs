@@ -230,6 +230,7 @@ impl Lrb5 {
                 buffers: BUFFERS,
                 version: VERSION,
                 features: FEATURES,
+                counts_answers: false,
             }),
             n_packets: 0,
             n_dropped: 0,
