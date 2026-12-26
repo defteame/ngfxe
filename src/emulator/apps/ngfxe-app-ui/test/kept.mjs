@@ -17,8 +17,10 @@ import { zipEntries } from "./zip-entries.mjs";
  *  worker holds open are read as they stand): the die's size and SHA-256, the journal's files and the sequence numbers
  *  of their whole records, the newest one, and the SHA-256 of the state they commit (the die with the newest whole
  *  record laid over it, in `ngfxe_app_shell::journal`'s format), with that of the SIM card and of the clock kept with it:
- *  the newest record's where it has them, else the folder's own files'. A file written to as it is read is refused
- *  (`NotReadableError`): read again, for up to 5 s. */
+ *  the newest record's where it has them, else the folder's own files'. A phone with a NAND beside its die has both in
+ *  one record, the die's bytes first: the NAND's state is told with the card's. A whole record that is not for exactly
+ *  that memory, or is of a kind not known here, is an error, never passed over. A file written to as it is read is
+ *  refused (`NotReadableError`): read again, for up to 5 s. */
 export function committedIn(p, folder) {
   return p.eval(`(async () => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe");
@@ -40,12 +42,14 @@ export function committedIn(p, folder) {
       [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
     const folder = ${JSON.stringify(folder)};
     const die = await file(folder + "/media/upp.nor");
+    const nand = await file(folder + "/media/upp.nand");
+    const memory = die === null || nand === null ? die : new Uint8Array(await new Blob([die, nand]).arrayBuffer());
     const files = {};
     const records = [];
     for (const name of ["die.j0", "die.j1"]) {
       const b = await file(folder + "/" + name);
       files[name] = b === null ? null : b.length;
-      if (b === null || die === null || b.length < 96 || String.fromCharCode(...b.subarray(0, 4)) !== "NGJ2") continue;
+      if (b === null || die === null || b.length < 96) continue;
       const body = b.length - 32;
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", b.subarray(0, body)));
       if (!digest.every((x, i) => x === b[body + i])) continue;
@@ -54,10 +58,12 @@ export function committedIn(p, folder) {
       const len = Number(v.getBigUint64(12, true));
       const block = v.getUint32(20, true);
       const count = v.getUint32(24, true);
-      if (len !== die.length || block === 0) continue;
+      const kind = String.fromCharCode(...b.subarray(0, 4));
+      if ((kind !== "NGJ2" && kind !== "NGJ3") || len !== memory.length || block === 0)
+        throw new Error(name + ": a record " + kind + " for " + len + " bytes, the memory has " + memory.length);
       // a record for one die alone names its digest
       const only = [...b.subarray(32, 64)].map((x) => x.toString(16).padStart(2, "0")).join("");
-      if (!/^0+$/.test(only) && only !== (await hex(die))) continue;
+      if (!/^0+$/.test(only) && only !== (await hex(memory))) continue;
       let at = 64 + 4 * count;
       const blocks = [];
       for (let k = 0; k < count; k++) {
@@ -73,16 +79,26 @@ export function committedIn(p, folder) {
         kept[new TextDecoder().decode(b.subarray(at + 8, from))] = b.subarray(from, to);
         at = to;
       }
-      if (at === body) records.push({ seq, b, blocks, kept });
+      // what a memory card's file got new
+      if (kind === "NGJ3") {
+        const added = v.getUint32(at, true);
+        at += 4;
+        for (let k = 0; k < added; k++) at += 24 + v.getUint32(at, true) + v.getUint32(at + 4, true);
+      }
+      if (at !== body) throw new Error(name + ": a record of " + b.length + " bytes that ends at " + at);
+      records.push({ seq, b, blocks, kept });
     }
     records.sort((x, y) => y.seq - x.seq);
     const newest = records[0] ?? null;
     let committed = die;
+    let committedNand = nand;
     if (die !== null && newest !== null) {
-      committed = die.slice();
-      for (const [start, at, n] of newest.blocks) committed.set(newest.b.subarray(at, at + n), start);
+      const laid = memory.slice();
+      for (const [start, at, n] of newest.blocks) laid.set(newest.b.subarray(at, at + n), start);
+      committed = laid.subarray(0, die.length);
+      if (nand !== null) committedNand = laid.subarray(die.length);
     }
-    const beside = {};
+    const beside = committedNand === null ? {} : { "media/upp.nand": await hex(committedNand) };
     for (const name of ["media/upp.sim", "rtc.txt"]) {
       const f = newest?.kept[name] ?? (await file(folder + "/" + name));
       beside[name] = f === null ? null : await hex(f);
