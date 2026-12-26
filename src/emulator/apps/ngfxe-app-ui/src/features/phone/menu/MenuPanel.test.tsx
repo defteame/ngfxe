@@ -498,7 +498,7 @@ describe("the connectors, a group of Actions", () => {
     expect(group.querySelector("[data-pop-port-pulled]")?.textContent).toBe("The phone notices at its next key press.");
   });
 
-  it("works the headset's button with the basic headset, says which it takes otherwise", async () => {
+  it("works the headset's button with the basic headset and with one that names itself", async () => {
     const h = await phone();
     const group = within(screen.getByRole("region", { name: "Actions" })).getByRole("region", { name: "Connectors" });
     const port = within(group).getByRole<HTMLSelectElement>("combobox", { name: "Pop-Port" });
@@ -523,9 +523,9 @@ describe("the connectors, a group of Actions", () => {
     expect(await button("Held down")).toBeInTheDocument();
     fireEvent.pointerUp(b, { button: 0, pointerId: 3 });
     expect(await button("Up")).toBeInTheDocument();
-    // the identified headset in: its own button is no hook key, so the row says the basic headset's is the one
+    // the identified headset in: its button works alike
     await choose("identified-headset");
-    expect(await button("Basic headset only")).toBeDisabled();
+    expect(await button("Up")).toBeEnabled();
     // an identified accessory that is no headset: no headset
     await choose("car-kit");
     expect(await button("No headset")).toBeDisabled();

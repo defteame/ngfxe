@@ -130,16 +130,15 @@ export function statusRows(s: PhoneStatus, relay: RelayHealth | null = null, sec
   return rows;
 }
 
-/** The headset button's state in words (the plugs' are the configuration's, `PLUG_STATE`): it works with the basic
- *  headset only. */
-const HOOK_WORDS = { none: "No headset", basicOnly: "Basic headset only", down: "Held down", up: "Up" } as const;
+/** The headset button's state in words (the plugs' are the configuration's, `PLUG_STATE`). */
+const HOOK_WORDS = { none: "No headset", down: "Held down", up: "Up" } as const;
 
-/** A connector's state: lit or not, and its words; undefined for a key that is no connector. `identifiedHeadset`: the
- *  identified headset is in, whose button is not the hook key (the headset's button says it takes the basic one). */
+/** A connector's state: lit or not, and its words; undefined for a key that is no connector. `button`: what is plugged
+ *  in has a button for the headset's button to press (`buttonIn`). */
 export function plugState(
   s: PhoneStatus,
   name: string,
-  identifiedHeadset = false,
+  button = s.headset,
 ): { on: boolean; words: string } | undefined {
   const w = { ...PLUG_STATE, hook: HOOK_WORDS };
   switch (name) {
@@ -150,7 +149,7 @@ export function plugState(
     case "hook":
       return {
         on: s.hook,
-        words: s.headset ? (s.hook ? w.hook.down : w.hook.up) : identifiedHeadset ? w.hook.basicOnly : w.hook.none,
+        words: !button ? w.hook.none : s.hook ? w.hook.down : w.hook.up,
       };
     case "simout":
       return { on: s.sim === "in", words: w.sim[s.sim] };

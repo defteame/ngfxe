@@ -25,7 +25,7 @@
 //!   high byte first, a check byte (the complement of the XOR of the four before it), then zeros \[S\]. It is the
 //!   3100's format, and the 6220's server checks the same.
 //! - Register 10 holds the inputs, the byte the firmware's table masks into phone events (a car kit's ignition): what
-//!   the node gives them at rest ([`Identified::rest_at`]), as no control reaches them.
+//!   the node gives them at rest ([`Identified::rest_at`]), or low while one is held ([`Identified::pull_low`]).
 //! - After identification the phone writes register 9 the table's mask byte for the identity, register 8 `0x83`, and
 //!   register 10 its outputs (`0x85`, `0x84`, `0x04` seen) \[C:run\]. The writes are kept and read back where a read
 //!   asks \[S\]. Register 10's writes are the accessory's outputs ([`Identified::outputs`]; which bit mutes a car
@@ -167,6 +167,27 @@ impl Identified {
         if self.present {
             self.inputs = inputs;
         }
+    }
+
+    /// Its inputs `mask` driven low (`true`) or let go to their rest ([`Identified::rest_at`]). Returns whether they
+    /// moved: never with nothing on the line.
+    pub const fn pull_low(&mut self, mask: u8, low: bool) -> bool {
+        let to = if low {
+            self.inputs & !mask
+        } else {
+            (self.inputs & !mask) | (self.rest & mask)
+        };
+        let moved = self.present && to != self.inputs;
+        if moved {
+            self.inputs = to;
+        }
+        moved
+    }
+
+    /// The inputs: register 10 as the phone reads it.
+    #[must_use]
+    pub const fn inputs(&self) -> u8 {
+        self.inputs
     }
 
     /// Its identity word; `None`: nothing is on the line.

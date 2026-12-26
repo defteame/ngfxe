@@ -2190,7 +2190,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       return;
     }
     counters.keyEdges++;
-    if (name === "hook" && p.status.headset) p.status.hook = true;
+    if (name === "hook" && (p.status.headset || p.status.attached[1] === "identified-headset")) p.status.hook = true;
     if (name === "send" && p.status.call === "ringing") {
       p.status.call = "active";
       p.ringFrom = null;

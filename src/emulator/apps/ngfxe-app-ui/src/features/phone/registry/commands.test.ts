@@ -188,10 +188,13 @@ describe("the commands' registry", () => {
     ]);
     expect(group("pop-port-row")).toBeUndefined();
     expect([item("headset-button")?.disabled, item("headset-button")?.hint]).toEqual([true, "No headset"]);
-    // the identified headset on the line: chosen alone; its button no hook key
+    // the identified headset on the line: chosen alone; its button works
     line("identified-headset");
     expect(choices()?.filter(([, on]) => on === true)).toEqual([["Identified headset", true]]);
-    expect([item("headset-button")?.disabled, item("headset-button")?.hint]).toEqual([true, "Basic headset only"]);
+    expect([item("headset-button")?.disabled, item("headset-button")?.hint]).toEqual([false, undefined]);
+    // the car kit has none
+    line("car-kit");
+    expect([item("headset-button")?.disabled, item("headset-button")?.hint]).toEqual([true, "No headset"]);
     // the basic headset: the button works
     line("headset");
     status({ headset: true });

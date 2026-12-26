@@ -182,9 +182,14 @@ fn a_snapshot_mid_identification_restores_to_the_same_machine() {
     say(&format!("{test}: PASS"));
 }
 
-/// The car kit's and the loopset's identities.
+/// The car kit's, the headset's and the loopset's identities.
 const CAR_KIT: ngfxe_desc::AccessoryIdentity = ngfxe_desc::AccessoryIdentity {
     class: 2,
+    ty: 1,
+    version: 1,
+};
+const HEADSET: ngfxe_desc::AccessoryIdentity = ngfxe_desc::AccessoryIdentity {
+    class: 1,
     ty: 1,
     version: 1,
 };
@@ -371,6 +376,59 @@ fn an_accessory_left_in_presses_no_button_on_every_build() {
         "{test}: another screen by itself: {}",
         wrong.join("; ")
     );
+    say(&format!("{test}: PASS on {ran} build(s)"));
+}
+
+/// The step the network calls the phone at: every build has its idle screen and the headset by then.
+const CALL_AT: &str = "1600M:+15550123";
+/// The headset that names itself put in at the idle screen; the phone rings, and the headset's button is pressed.
+const ANSWER: &str = "\
+screen idle settle=100M timeout=1500M
+plug identified-headset
+screen headset settle=20M timeout=1500M new
+screen ringing timeout=1500M new
+key hook hold=5M
+wait 60M
+end
+";
+
+/// On each tested UPP build whose accessory table holds the headset that names itself, made as the apps make it: the
+/// headset's own button, the hook key, answers a call.
+#[test]
+#[ignore = "a firmware trial: the default tier's accessory step (cargo xtask validate --tier default)"]
+fn the_button_of_a_headset_that_names_itself_answers_a_call_on_every_build() {
+    let test = "accessory_trial::the_button_of_a_headset_that_names_itself_answers_a_call_on_every_build";
+    let builds = ngfxe_tests::builds().family("upp").trialled().selected();
+    let scratch = TempDir::new("accline-answer").expect("a scratch directory");
+    let scn = scratch.path().join("answer.scn");
+    std::fs::write(&scn, ANSWER).expect("the script written");
+    let scn = scn.display().to_string();
+    let made = as_the_apps_make_it();
+    let mut ran = 0;
+    let mut wrong = Vec::new();
+    for b in builds.iter() {
+        let id = b.build.id;
+        if !b.build.accessory_ids.is_some_and(|t| t.holds(HEADSET)) {
+            say(&format!("{test}: {id}: its table holds no such headset, not plugged"));
+            continue;
+        }
+        let Some(die) = ngfxe_tests::die_or_skip(&format!("{test} ({id})"), id) else {
+            continue;
+        };
+        let mut args: Vec<&str> = made.iter().map(String::as_str).collect();
+        args.extend(["--steps", "3G", "--call-in", CALL_AT, "--scenario", &scn]);
+        let (rc, out, err) = run(&die, &args);
+        assert_eq!(rc, 0, "{test}: {id}: the run: {err}");
+        let of_call = |l: &&str| l.starts_with("NET ") && l.contains("call");
+        let said: Vec<&str> = out.lines().filter(of_call).collect();
+        let answered = said.iter().any(|l| l.contains("the phone answers: call active"));
+        say(&format!("{test}: {id}: answered {answered}: {}", said.join(" | ")));
+        if !answered {
+            wrong.push(id);
+        }
+        ran += 1;
+    }
+    assert!(wrong.is_empty(), "{test}: not answered: {}", wrong.join(", "));
     say(&format!("{test}: PASS on {ran} build(s)"));
 }
 

@@ -49,6 +49,17 @@ pub const LINE_CHANNEL: u8 = ngfxe_pmic_uem::ADC_CH_HEAD;
 /// on the 6220, the 5140, the 3220, the 6020 and the 6230 \[C:run\]. The others read 0 \[S\].
 pub const AT_REST: u8 = 0x01;
 
+/// The button's line among the inputs.
+const BUTTON: u8 = 0x01;
+
+/// Whether an accessory of identity `word` has a button: one whose first input the phone reads as one \[C:fw: the
+/// headset's, the loopset's and the music stand's rows of 05.50's table; the handsfree's has no input, and the car
+/// kit's first is an output\].
+const fn has_button(word: u16) -> bool {
+    let (class, ty) = (word >> 10, (word >> 5) & 0x1F);
+    class == 1 || (class == 2 && ty == 2)
+}
+
 /// Where the Pop-Port's accessory supply is switched (the board's `VOUT` line).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Vout {
@@ -264,6 +275,25 @@ impl AccLineFit {
         })
     }
 
+    /// The button of the accessory on the line pressed (`down`) or let go. `None`: what is on the line has none, or
+    /// nothing is there. `Some`: whether its input moved, which the accessory tells by an edge of the line, and the
+    /// phone reads the inputs again \[C:fw: 05.50's server at `0xAFB6A`, an edge with the line still low\].
+    pub const fn button(&mut self, down: bool) -> Option<bool> {
+        match self.on_line() {
+            Some(word) if has_button(word) => Some(self.acc.pull_low(BUTTON, down)),
+            _ => None,
+        }
+    }
+
+    /// Whether the button of the accessory on the line is held ([`AccLineFit::button`]).
+    #[must_use]
+    pub const fn button_held(&self) -> bool {
+        match self.on_line() {
+            Some(word) => has_button(word) && self.acc.inputs() & BUTTON == 0,
+            None => false,
+        }
+    }
+
     /// Puts the accessory of identity `word` on the line (pulling out any other first), or with `None` pulls out the
     /// one there, at the node's tick `now`. Returns whether the line changed and what came out.
     const fn set_on_line(&mut self, word: Option<u16>, now: u64) -> (bool, Option<u16>) {
@@ -419,6 +449,30 @@ mod tests {
             .expect("the headset in the loopset's place");
         assert_eq!(m.edges, 2);
         assert_eq!(inputs(&mut a), Some(AT_REST));
+    }
+
+    /// The button moves the first input of an accessory that has one, once a press and once a release; the handsfree
+    /// and the car kit have none, nor has an empty line.
+    #[test]
+    fn a_press_moves_the_first_input_of_an_accessory_with_a_button() {
+        let mut a = AccLineFit::new(AccessoryFit::EMPTY, Vout::Pin(0), RELEASED, FIQ);
+        assert_eq!(a.button(true), None, "nothing on the line");
+        for (class, ty, has) in [(1, 1, true), (1, 2, true), (2, 2, true), (2, 0, false), (2, 1, false)] {
+            let _ = a.plug(aci::word(class, ty, 1), PlugHow::In, 100, 7);
+            assert_eq!(a.button(true), has.then_some(true), "{class}.{ty} pressed");
+            assert_eq!(inputs(&mut a), Some(if has { 0 } else { AT_REST }));
+            assert_eq!(a.button(true), has.then_some(false), "held already");
+            assert_eq!(a.button_held(), has);
+            assert_eq!(a.button(false), has.then_some(true), "let go");
+            assert!(!a.button_held());
+            assert_eq!(inputs(&mut a), Some(AT_REST));
+        }
+        // held as it is pulled out: the next one in comes with its button up
+        let _ = a.plug(HEADSET, PlugHow::In, 100, 7);
+        assert_eq!(a.button(true), Some(true));
+        let _ = a.plug(0, PlugHow::Out, 200, 8);
+        let _ = a.plug(HEADSET, PlugHow::In, 300, 9);
+        assert_eq!(a.button(false), Some(false));
     }
 
     /// One wire, two pulls: the lower of the power chip's reading and the identified accessory's wins.

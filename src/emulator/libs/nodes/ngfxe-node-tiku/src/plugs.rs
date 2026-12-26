@@ -85,7 +85,12 @@ impl TikuNode {
                 d.uem.set_charger(&mut f.cx, &mut peers, down);
             }
             Plug::Headset => f.d.uem.set_headset(&mut f.cx, down),
-            Plug::Hook => f.d.uem.set_hook(&mut f.cx, down),
+            // the accessory's own button where one with a button is on the line, else the basic headset's
+            Plug::Hook => match f.d.accline.as_deref_mut().and_then(|a| a.button(down)) {
+                Some(true) => f.d.uem.accessory_line_event(&mut f.cx),
+                Some(false) => {}
+                None => f.d.uem.set_hook(&mut f.cx, down),
+            },
             Plug::SimOut => {
                 f.d.simif.card_out(down);
                 let present = f.d.card.is_some() && !down;

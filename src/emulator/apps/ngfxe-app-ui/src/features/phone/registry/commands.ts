@@ -95,7 +95,7 @@ import { MemoryCardIcon } from "../../../shared/picture/cardIcon";
 import { SEND as SEND_SETTINGS, settingsOffered, type SettingsKind } from "../../../model/options/internet";
 import { mediaTitle } from "../../../model/options/mediaLive";
 import { POP_PORT_NONE, popPortChoices } from "../../../model/options/connectorWords";
-import { identifiedHeadsetOn, pinIn, popPortNow } from "../../../model/options/plugs";
+import { buttonIn, pinIn, popPortNow } from "../../../model/options/plugs";
 import { hangUps } from "../../../model/status/calls";
 import { plugState } from "../../../model/status/status";
 import { shortcutOf } from "../../../model/input/shortcuts";
@@ -344,13 +344,14 @@ const PHONE: readonly PhoneRegistration[] = [
               run: send(ctx, { cmd: "plug", connector: c.id, accessory: o.id }),
             })),
         );
-      // the headset's button: the hook key, which the basic headset alone carries; greyed, said why, without it
+      // the headset's button: the hook key; greyed, said why, with nothing in that has a button
       const hook = p.face.names.includes("hook");
+      const pressable = buttonIn(p.face, s);
       const button: Item = {
         id: "headset-button",
         words: "Press the headset button",
-        disabled: !s.headset,
-        hint: s.headset ? undefined : plugState(s, "hook", identifiedHeadsetOn(p.face, s))?.words,
+        disabled: !pressable,
+        hint: pressable ? undefined : plugState(s, "hook", false)?.words,
         run: send(ctx, { cmd: "headset_button" }),
       };
       return [...plugs, ...(hook ? [button] : [])];

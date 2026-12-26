@@ -60,7 +60,7 @@ import { shownPose, shownViews } from "../../../model/skin/views";
 import { holdHandlers, usePhoneUi } from "../PhoneUi";
 import { hangUps } from "../../../model/status/calls";
 import { keyDown, plugState } from "../../../model/status/status";
-import { identifiedHeadsetOn } from "../../../model/options/plugs";
+import { buttonIn } from "../../../model/options/plugs";
 import { PopPortChoice } from "../../configuration";
 import { SPEED, SPEED_NOTE } from "../../../model/status/meterWords";
 import { Group } from "./Group";
@@ -95,13 +95,14 @@ function PanelButton({ face, status, k }: { face: Face; status: PhoneStatus; k: 
   );
   const name = face.names[k.key] ?? "";
   const down = keyDown(status, k.key) || ui.held.has(k.key);
-  const plug = plugState(status, name, identifiedHeadsetOn(face, status));
+  const button = buttonIn(face, status);
+  const plug = plugState(status, name, button);
   const on = plug ? plug.on : down;
   const words = plug ? plug.words : down ? "Held" : "";
   const Icon = PLUG_ICONS[name];
   const dot = <StatusDot tone={on ? "live" : "quiet"} hollow={!on} />;
-  // the headset's button, the hook key, which the basic headset alone carries: greyed without it, as the menus' item
-  const off = name === "hook" && !status.headset;
+  // the headset's button, the hook key: greyed with nothing in that has a button, as the menus' item
+  const off = name === "hook" && !button;
   return (
     <RowButton
       className="[-webkit-touch-callout:none]"

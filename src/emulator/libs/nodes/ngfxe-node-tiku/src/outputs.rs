@@ -172,7 +172,10 @@ impl TikuNode {
             }),
             headset: Some(Headset {
                 present: u.headset_present,
-                hook: u.hook_pressed,
+                hook: u.hook_pressed
+                    || d.accline
+                        .as_deref()
+                        .is_some_and(crate::accline::AccLineFit::button_held),
             }),
             sim: Some(match d.simif.card {
                 CardSlot::In => SimHolder::In,

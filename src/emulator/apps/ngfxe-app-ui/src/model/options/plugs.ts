@@ -66,8 +66,8 @@ export function pinIn(kind: string, s: PhoneStatus | null, o: PhoneOptions): boo
 /** The basic headset among the Pop-Port's choices (no identity: plugged in by its key while the phone runs). */
 export const BASIC_HEADSET = "headset";
 
-/** The identified headset's id: its own button is no hook key, so the headset's button works with the basic one only. */
-const IDENTIFIED_HEADSET = "identified-headset";
+/** The identified accessories with a button of their own, which the hook key presses as it does the basic headset's. */
+const WITH_BUTTON: readonly string[] = ["identified-headset", "loopset", "music-stand"];
 
 /** The Pop-Port's one choice as the options keep it: none (""), the basic headset, or an identified accessory's id. */
 export function popPortChoiceOf(o: Pick<PhoneOptions, "headset" | "pop_port">): string {
@@ -101,10 +101,10 @@ export function popPortSteps(face: Face, s: PhoneStatus, want: string): string[]
   return steps;
 }
 
-/** Whether the identified headset is on the Pop-Port's line: the headset's button, the hook key, works with the basic
- *  headset only (on the 6220's 06.34 a call is answered by it with the basic one in, not with the identified one). */
-export function identifiedHeadsetOn(face: Face, s: PhoneStatus): boolean {
-  return onLine(face, s) === IDENTIFIED_HEADSET;
+/** Whether the headset's button, the hook key, has something to press: the basic headset, or an identified accessory
+ *  with a button of its own. */
+export function buttonIn(face: Face, s: PhoneStatus): boolean {
+  return s.headset || WITH_BUTTON.includes(onLine(face, s));
 }
 
 /** Whether a phone key (no plug's) is down: the press the phone notices a pulled-out identified accessory at. */

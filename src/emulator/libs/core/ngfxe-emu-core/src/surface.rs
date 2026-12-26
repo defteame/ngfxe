@@ -242,9 +242,9 @@ pub struct Supply {
 /// The headset on the accessory connector.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Headset {
-    /// A headset is in.
+    /// A basic headset is in.
     pub present: bool,
-    /// Its button is held.
+    /// The button is held: the basic headset's, or that of an accessory that names itself.
     pub hook: bool,
 }
 

@@ -59,6 +59,7 @@ ngfxe builds its flash image from Nokia's package.
 - *Picture file*, for the phone's camera, takes a JPEG too, turned the way the photo was taken.
 - A headset that names itself, or a loopset, left in the phone no longer starts voice dialling by itself on the 6220,
   the 5140, the 3220 and the 6020.
+- *Headset button* also presses the button of a headset that names itself, of a loopset and of a music stand.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.

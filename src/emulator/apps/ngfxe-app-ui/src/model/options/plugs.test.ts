@@ -10,8 +10,8 @@ import { popPortChoices } from "./connectorWords";
 import { defaultOptions } from "./options";
 import {
   BASIC_HEADSET,
+  buttonIn,
   keptAfter,
-  identifiedHeadsetOn,
   keyPressed,
   onLine,
   pinField,
@@ -141,11 +141,11 @@ describe("the Pop-Port's one choice", () => {
     expect(popPortSteps(face, headset, BASIC_HEADSET)).toEqual([]);
   });
 
-  it("knows the identified headset on the line, whose button is not the headset button's", () => {
-    expect(identifiedHeadsetOn(face, status({}))).toBe(false);
-    expect(identifiedHeadsetOn(face, status({ headset: true }))).toBe(false);
-    expect(identifiedHeadsetOn(face, status({ attached: [null, "identified-headset", "sim-card"] }))).toBe(true);
-    expect(identifiedHeadsetOn(face, status({ attached: [null, "car-kit", "sim-card"] }))).toBe(false);
+  it("knows what has a button for the headset's button to press", () => {
+    const on = (id: string) => buttonIn(face, status({ attached: [null, id, "sim-card"] }));
+    expect(buttonIn(face, status({}))).toBe(false);
+    expect(buttonIn(face, status({ headset: true }))).toBe(true);
+    expect([on("identified-headset"), on("loopset"), on("car-kit")]).toEqual([true, true, false]);
   });
 
   it("notices a pulled-out identified accessory at a phone key's press, not a plug's", () => {
