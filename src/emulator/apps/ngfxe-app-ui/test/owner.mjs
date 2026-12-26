@@ -13,6 +13,8 @@ import { join } from "node:path";
 import { openPage, sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import {
   altShift,
+  answerStop,
+  askStop,
   click,
   clickSettled,
   exportCard,
@@ -25,6 +27,7 @@ import {
   startTaken,
   state,
   stop,
+  stopDialog,
   zipNames,
 } from "./drive.mjs";
 import { committedIn, zipEntry } from "./kept.mjs";
@@ -169,6 +172,7 @@ const WORDS = [
   /^This phone is open in another tab: take it over from Home, or close it there\.$/,
   /^The phone's state could not be kept \(.+\)\. Save a snapshot to keep this moment\.$/,
   /^The phone's state is kept again\.$/,
+  /^The browser deleted this phone's files\. It (runs until you stop it, then it )?is gone\.$/,
   /^The phone's last changes could not be kept \(.+\)\. It starts again as it was kept before them\.$/,
   /^This phone's state can't be kept here \(.+\): it runs, but nothing it does will be kept\. Save a snapshot to keep a moment: it comes as a download\.$/,
   /^This phone's state is kept from now on\.$/,
@@ -707,6 +711,10 @@ export function ownerScenes(h) {
       await sleep(20000);
       const still = await mark();
       const said = await toasts(p);
+      // Stop's dialog says it too, and promises nothing: a snapshot first, no switching off
+      await askStop(p);
+      const asked = await stopDialog(p);
+      await answerStop(p, "Cancel");
       // a snapshot: a download, whatever the storage
       await click(p, '[role="menuitem"]', "Emulator");
       await click(p, '[role="menuitem"]', "Save snapshot");
@@ -724,6 +732,10 @@ export function ownerScenes(h) {
         runs: run.phone.state === "running",
         marked: marked !== null && marked.includes("Save a snapshot") && still !== null,
         said_once: count(said, "can't be kept here") === 1,
+        stop_says_it:
+          asked?.unsaved?.startsWith("This phone isn't being saved (") === true &&
+          asked.rows.map((r) => r.choice).join() === "snapshot,now,delete" &&
+          asked.focus === "snapshot",
         snapshot_downloaded: snapBytes > 0,
         kept_from_now_on_once: count(after, "kept from now on") === 1,
         // and that is the end of it
@@ -738,6 +750,7 @@ export function ownerScenes(h) {
         checks,
         said: after,
         mark: marked,
+        asked,
         snapshot: snapBytes,
         errors,
       };

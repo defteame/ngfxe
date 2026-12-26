@@ -7,6 +7,7 @@
 import type { Slot } from "@ngfxe/ui-kit/registry";
 import type { PhoneStatus, DspMode } from "../../../core/types";
 import type { SoundOut } from "../../../model/status/status";
+import { notKept } from "../../../model/status/storageWords";
 import type { BarShape } from "../../../shared/layout/shell";
 import { Clock } from "../meters/Clock";
 import { DspMeter } from "../meters/DspMeter";
@@ -34,9 +35,12 @@ export interface MeterProps {
 /** This device's camera or microphone is the phone's now. */
 const liveNow = ({ status }: Pick<MeterProps, "status">) => status.live_camera !== null || status.live_mic !== null;
 
+/** The running phone isn't being saved now. */
+const unsavedNow = ({ status }: Pick<MeterProps, "status">) => notKept(status) !== "";
+
 /** On a phone's narrow bar (no room for the cell's name) the network and sound give way to the camera and microphone
- *  lamps while either is in use: the speed and what is live first, on one line. */
-const roomBeside = (p: MeterProps) => p.place !== "line" || p.shape.cell || !liveNow(p);
+ *  lamps while either is in use, and to *Not saved*: the speed and what is live or wrong first, on one line. */
+const roomBeside = (p: MeterProps) => p.place !== "line" || p.shape.cell || !(liveNow(p) || unsavedNow(p));
 
 /** A meter's registration: the kit's slot, its group, and whether it shows now (none: always). */
 export type Meter = Slot<MeterPlace, MeterProps> & {
@@ -77,11 +81,8 @@ function Live({ status, shape }: MeterProps) {
 function Lamps({ status }: MeterProps) {
   return <LiveLamps camera={status.live_camera} mic={status.live_mic} />;
 }
-/** Why the state is not kept: none from a core older than the field. */
-export const notKept = (status: PhoneStatus) => (status.not_kept as string | undefined) ?? "";
-
 function NotKept({ status }: MeterProps) {
-  return <NotKeptMark why={notKept(status)} />;
+  return <NotKeptMark status={status} />;
 }
 function Time({ status, shape }: MeterProps) {
   return <Clock ms={status.guest_ms} count={status.steps} steps={shape.steps} />;
@@ -99,6 +100,6 @@ export const METERS: readonly Meter[] = [
   { id: "vibra", group: "lamps", at: ["bar"], View: Vibra },
   { id: "sound", group: "lamps", at: ["bar", "line"], View: Sound, shows: roomBeside },
   { id: "live", group: "live", at: ["bar"], View: Live, shows: liveNow },
-  { id: "not-kept", group: "live", at: ["bar", "line"], View: NotKept, shows: ({ status }) => notKept(status) !== "" },
+  { id: "not-kept", group: "live", at: ["bar", "line"], View: NotKept, shows: unsavedNow },
   { id: "clock", group: "clock", at: ["bar", "line"], View: Time, shows: ({ shape }) => shape.clock },
 ];

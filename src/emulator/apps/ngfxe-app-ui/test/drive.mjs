@@ -1242,7 +1242,8 @@ export const STOP_CHOICES = {
 
 /** Stop's dialog as it stands: its choices in order (each one's name, title, the line saying what is kept, whether it
  *  is the default or the one that keeps nothing, and its row's place), which has the keyboard's focus, and whether
- *  anything scrolls sideways; null while there is none. */
+ *  anything scrolls sideways, and what it says of a snapshot not saved and of a phone that isn't being saved; null while
+ *  there is none. */
 export function stopDialog(p) {
   return p.eval(`(() => {
     const d = document.querySelector("[data-stop-dialog]");
@@ -1267,6 +1268,7 @@ export function stopDialog(p) {
       focus: document.activeElement?.dataset?.stopChoice ?? (document.activeElement?.textContent ?? "").trim(),
       sideways: d.scrollWidth > d.clientWidth + 1,
       problem: d.querySelector("[data-stop-problem]")?.textContent ?? null,
+      unsaved: d.querySelector("[data-stop-unsaved]")?.textContent ?? null,
     };
   })()`);
 }

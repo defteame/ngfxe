@@ -1,22 +1,27 @@
 // SPDX-License-Identifier: MPL-2.0
-// Not kept, while the running phone's state is not being kept (its keep did not open: the status's `not_kept`): never
+// Not saved, while the running phone's state is not being kept (its keep did not open, or its writes are refused one after
+// another: the status's `not_kept`): never
 // hidden while it lasts; its title says why and what keeps a moment all the same, and so does a tap (a notice).
 
 import { cn } from "@ngfxe/ui-kit/utils";
 import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import { Badge } from "@ngfxe/ui-kit/components/badge";
 
-import { useAppStore } from "../../../store/context";
-
-/** What keeps a moment while the state is not kept: a snapshot, which comes as a download too. */
-const KEEP_A_MOMENT = "Save a snapshot to download this moment.";
+import type { PhoneStatus } from "../../../core/types";
+import { unsavedOf, unsavedWords } from "../../../model/status/storageWords";
+import { hostCan } from "../../../store/can";
+import { useApp, useAppStore } from "../../../store/context";
 
 /** The phone's state not kept (`why`: the storage's words): a mark on the bar while it lasts. Its title says why and
  *  what keeps a moment; tapped or clicked, a notice says the same (a finger has no title). */
-export function NotKeptMark({ why }: { why: string }) {
+export function NotKeptMark({ status }: { status: PhoneStatus }) {
   const store = useAppStore();
-  if (why === "") return null;
-  const words = `This phone's state isn't kept (${why}). ${KEEP_A_MOMENT}`;
+  const files = useApp((s) => hostCan(s, "host_files"));
+  const unsaved = unsavedOf(status, false);
+  if (unsaved === null) return null;
+  // what keeps a moment meanwhile: a snapshot, which a browser downloads too; nothing does once the files are gone
+  const words =
+    unsavedWords(unsaved) + (unsaved.gone ? "" : ` Save a snapshot to ${files ? "keep" : "download"} this moment.`);
   return (
     <Badge variant="warning" size="note" bare className="shrink-0" role="status" title={words} data-not-kept="">
       <button
@@ -30,7 +35,7 @@ export function NotKeptMark({ why }: { why: string }) {
           store.getState().say(words, true);
         }}
       >
-        Not kept
+        Not saved
       </button>
     </Badge>
   );

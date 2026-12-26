@@ -15,7 +15,7 @@ pub(crate) fn browser(raw: &str) -> &'static str {
     if says(&["quota", "space", "full", "wrote "]) {
         "this browser's storage is full"
     } else if says(&["not found", "not be found", "can be found", "is not open", "is gone"]) {
-        "its file is gone"
+        crate::driver::GONE
     } else if says(&["access handle", "locked", "modifications are not allowed"]) {
         "another tab holds its files"
     } else {

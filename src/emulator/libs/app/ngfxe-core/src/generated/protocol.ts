@@ -5431,6 +5431,11 @@ internet: InternetView | null,
  */
 not_kept: string,
 /**
+ * The browser deleted the phone's files under it: nothing of it is kept any more, no snapshot brings it back, and
+ * it is gone once it stops.
+ */
+files_gone: boolean,
+/**
  * Why the phone's sound is heard nowhere now: this computer has no sound output, or none that opens. Empty while
  * it has one, and in a browser, which has its own say.
  */

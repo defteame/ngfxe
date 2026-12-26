@@ -43,6 +43,7 @@ import { where } from "../model/library/words";
 import { hasPowerKey } from "../model/skin/keys";
 import type { SummaryHost } from "../model/options/summary";
 import { oldSnapshot } from "../model/status/status";
+import { unsavedOf } from "../model/status/storageWords";
 import { familyOfPhone, familyOfferedFor } from "../model/library/families";
 
 /** How long *Switch off and stop* waits for the phone to switch itself off, in the machine's time (the power key held
@@ -707,23 +708,37 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       if (!p) return;
       set({ ask: null, stopProblem: null, stopSaving: true });
       // the phone stops once the core lists the snapshot (its file written), five seconds at most, and not at all where
-      // the core says the snapshot could not be saved: the moment asked to be kept is not thrown away
-      const failed = await new Promise<string | null>((done) => {
-        const finish = (why: string | null) => {
+      // the core says the snapshot could not be saved: the moment asked to be kept is not thrown away. A browser
+      // downloads it first: refused by the storage it is kept all the same, and of a phone that isn't being saved the
+      // download is what is waited for (with none it doesn't stop, since nothing else of it is kept)
+      const unsaved = p.options.keep_state && unsavedOf(p.status, get().storageSilent) !== null;
+      let file = false;
+      // `only`: the download is all there is of it, as far as is known
+      const { failed, only } = await new Promise<{ failed: string | null; only: boolean }>((done) => {
+        const finish = (why: string | null, alone = false) => {
           clearTimeout(t);
           off();
           offNotice();
+          offFile();
           set({ stopSaving: false });
-          done(why);
+          done({ failed: why, only: alone });
         };
-        const t = setTimeout(() => {
-          finish(null);
-        }, 5000);
+        const t = setTimeout(
+          () => {
+            finish(unsaved ? "The phone took too long" : null);
+          },
+          unsaved ? 15_000 : 5000,
+        );
         const off = core.on("snapshots", () => {
           finish(null);
         });
         const offNotice = core.on("notice", (n) => {
-          if (n.error) finish(n.text);
+          if (n.error) finish(file ? null : n.text, file);
+        });
+        const offFile = core.on("download", (d) => {
+          if (!d.name.endsWith(".snap")) return;
+          file = true;
+          if (unsaved) finish(null, true);
         });
         get().saveSnapshot(`Before it stopped (${momentNow()})`);
       });
@@ -740,11 +755,13 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
           ask: { kind: "stop", key: p.key },
           stopProblem:
             `Snapshot not saved${again}. ${failed}` +
-            (snapshotFails.n > 1 ? ". Stop now or Switch off and stop still keeps what the phone saved itself." : ""),
+            (snapshotFails.n > 1 && !unsaved
+              ? ". Stop now or Switch off and stop still keeps what the phone saved itself."
+              : ""),
         });
         return;
       }
-      get().stop(true);
+      get().stop(true, only ? "The snapshot is in your downloads" : undefined);
     },
 
     restoreSnapshot(file) {

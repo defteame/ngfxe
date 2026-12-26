@@ -6,7 +6,14 @@ import { describe, expect, it } from "vitest";
 
 import { STOP_ARM_MS, stopRows, type StopFacts } from "./stopChoices";
 
-const RUNNING: StopFacts = { keeps: true, powered: true, powerKey: true, instance: true };
+const RUNNING: StopFacts = {
+  keeps: true,
+  unsaved: false,
+  downloads: true,
+  powered: true,
+  powerKey: true,
+  instance: true,
+};
 
 /** A table of the rows: each choice, whether it is the default. */
 function order(f: StopFacts): [string, boolean][] {
@@ -40,7 +47,11 @@ describe("Stop's choices", () => {
     for (const keeps of [true, false]) {
       for (const powered of [true, false]) {
         for (const powerKey of [true, false]) {
-          for (const instance of [true, false]) states.push({ keeps, powered, powerKey, instance });
+          for (const instance of [true, false]) {
+            for (const unsaved of [false, "refused"] as const) {
+              states.push({ keeps, unsaved, downloads: true, powered, powerKey, instance });
+            }
+          }
         }
       }
     }
@@ -56,7 +67,7 @@ describe("Stop's choices", () => {
       expect(rows.some((r) => r.choice === "now")).toBe(true);
       expect(rows.some((r) => r.choice === "snapshot")).toBe(true);
       // the firmware's own switching off: where it is on, has the key, and keeps what it writes
-      expect(rows.some((r) => r.choice === "off")).toBe(f.keeps && f.powered && f.powerKey);
+      expect(rows.some((r) => r.choice === "off")).toBe(f.keeps && f.unsaved === false && f.powered && f.powerKey);
     }
   });
 
@@ -75,6 +86,37 @@ describe("Stop's choices", () => {
     const rows = stopRows({ ...RUNNING, keeps: false });
     expect(rows.map((r) => r.choice)).toEqual(["now", "snapshot", "delete"]);
     expect(rows[0]?.words).toBe("Everything since it started is lost; snapshots stay.");
+  });
+
+  it("puts a snapshot first for a phone that isn't being saved, promises nothing kept, and always has a way to stop", () => {
+    for (const powered of [true, false]) {
+      const rows = stopRows({ ...RUNNING, unsaved: "refused", powered });
+      expect(rows.map((r) => [r.choice, r.title, r.words, r.recommended])).toEqual([
+        ["snapshot", "Save snapshot and stop", "Downloads a snapshot of this moment, then stops.", true],
+        ["now", "Stop without saving", "Everything that isn't saved is lost.", false],
+        ["delete", "Stop and delete this phone instance", rows[2]?.words, false],
+      ]);
+    }
+    // on a computer a snapshot goes where the phone isn't being saved: it is tried, not promised
+    expect(stopRows({ ...RUNNING, unsaved: "refused", downloads: false })[0]?.words).toBe(
+      "Saves a snapshot of this moment if it can, then stops.",
+    );
+    // one that keeps no memory by its configuration has nothing to be saved
+    expect(stopRows({ ...RUNNING, keeps: false, unsaved: "refused" })).toEqual(stopRows({ ...RUNNING, keeps: false }));
+  });
+
+  it("has one way out for a phone whose files are gone, never as the default, and offers no snapshot of it", () => {
+    for (const powered of [true, false]) {
+      expect(stopRows({ ...RUNNING, unsaved: "gone", powered })).toEqual([
+        {
+          choice: "now",
+          title: "Stop without saving",
+          words: "Everything in it is lost.",
+          recommended: false,
+          destructive: false,
+        },
+      ]);
+    }
   });
 
   it("offers no deleting for a flash image run as it is, and no switching off without a power key", () => {

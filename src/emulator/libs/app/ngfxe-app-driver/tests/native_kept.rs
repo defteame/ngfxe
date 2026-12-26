@@ -247,7 +247,12 @@ fn a_refused_state_is_said_once_and_the_folder_keeps_one_moment() {
     send(json!({ "type": "phone", "cmd": "pause" }));
     send(json!({ "type": "phone", "cmd": "resume" }));
     std::thread::sleep(Duration::from_secs(3));
-    said.next("a status", |e| e["type"] == "status");
+    let marked = said.next("a status", |e| e["type"] == "status" && e["not_kept"] != "");
+    assert!(
+        marked["not_kept"].is_string(),
+        "the page's mark: {}",
+        marked["not_kept"]
+    );
     assert_eq!(said.kept(), Vec::<String>::new());
     assert!(state(&dir) == before, "the state before, whole");
     assert!(!holds(before[1].as_ref(), TEXT));
@@ -262,6 +267,7 @@ fn a_refused_state_is_said_once_and_the_folder_keeps_one_moment() {
     std::fs::remove_dir(&refused).unwrap();
     send(json!({ "type": "phone", "cmd": "persist" }));
     assert_eq!(said.told("kept again"), ["The phone's state is kept again."]);
+    said.next("no mark", |e| e["type"] == "status" && e["not_kept"] == "");
     let second = changed(&dir, &before);
     assert!(holds(second[1].as_ref(), TEXT), "the text is on the card");
     assert!(second[0] != first[0] || second[2] != first[2]);

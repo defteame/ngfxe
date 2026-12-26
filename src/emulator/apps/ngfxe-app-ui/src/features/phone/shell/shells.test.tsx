@@ -386,6 +386,21 @@ describe("the phone's shell", () => {
       h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status } }));
     });
     expect(band.querySelector("[data-live-lamp]")).toBeNull();
+    // a phone that isn't being saved: the mark whole beside the speed, the network and the sound giving way to it too
+    act(() => {
+      h.store.setState((s) => ({
+        phone: s.phone && { ...s.phone, status: { ...status, not_kept: "the disk is full" } },
+      }));
+    });
+    expect(
+      within(band)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual([expect.stringContaining("%"), "Not saved"]);
+    act(() => {
+      h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status } }));
+    });
+    expect(band.querySelector("[data-not-kept]")).toBeNull();
     // the View sheet: the registry's view placement drawn compactly — the immersive view a switch, the size a
     // stepper, the theme a segmented control —, the same commands
     await user.click(within(controls).getByRole("button", { name: "View" }));

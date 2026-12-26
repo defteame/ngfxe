@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
 import { createMockCore, type MockOptions } from "../../core/mock";
+import type { Core, CoreEvents } from "../../core/types";
 import { freeze, onTestsClock, person, runningOn, settle, settled } from "../../test/clock";
 import { renderIn, started, type Harness } from "../../test/harness";
 import { STOP_ARM_MS } from "./stopChoices";
@@ -16,8 +17,12 @@ import { STOP_ARM_MS } from "./stopChoices";
 onTestsClock();
 
 /** The demo's phone `key` running, the page on it, on the tests' clock. */
-async function phone(key = "phone:everyday", opts: MockOptions = { tickMs: 20 }): Promise<Harness> {
-  const h = await started(opts, createMockCore(opts));
+async function phone(
+  key = "phone:everyday",
+  opts: MockOptions = { tickMs: 20 },
+  core: Core = createMockCore(opts),
+): Promise<Harness> {
+  const h = await started(opts, core);
   renderIn(h, <App />);
   freeze();
   await settled(() => h.store.getState().powerOn(key));
@@ -36,6 +41,33 @@ function choices(dialog: HTMLElement): string[] {
   return [...dialog.querySelectorAll<HTMLElement>("[data-stop-choice]")].map(
     (b) => document.getElementById(b.getAttribute("aria-labelledby") ?? "")?.textContent ?? "",
   );
+}
+
+/** A demo core whose phone isn't being saved for `why` while that says something, and whose storage refuses its
+ *  snapshots; as in a browser, each comes as a download first where `downloads`. */
+function refusing(opts: MockOptions, downloads: boolean) {
+  const core = createMockCore({ ...opts, fail: "snapshot" });
+  const refusal = { why: "this browser's storage is full", gone: false };
+  const files: ((d: CoreEvents["download"]) => void)[] = [];
+  const on = core.on.bind(core);
+  const command = core.command.bind(core);
+  const taught: Core = Object.assign(core, {
+    on<K extends keyof CoreEvents>(event: K, cb: (e: CoreEvents[K]) => void) {
+      if (event === "status") {
+        return on("status", (s) => {
+          cb({ ...s, not_kept: refusal.why, files_gone: refusal.gone } as CoreEvents[K]);
+        });
+      }
+      if (event === "download") files.push(cb as (d: CoreEvents["download"]) => void);
+      return on(event, cb);
+    },
+    command(c: Parameters<Core["command"]>[0]) {
+      if (downloads && c.cmd === "save_snapshot")
+        for (const f of files) f({ name: "snap-lle-20261226-100000.snap", blob: new Blob(["s"]) });
+      command(c);
+    },
+  });
+  return { core: taught, refusal };
 }
 
 describe("Stop's dialog", () => {
@@ -319,6 +351,118 @@ describe("Stop's dialog", () => {
     expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
     expect(h.store.getState().stopProblem).toBeNull();
     expect(h.store.getState().library?.phones.some((p) => p.key === "phone:everyday")).toBe(true);
+  });
+
+  it("says that a phone isn't being saved, and stops it once the browser has the snapshot, though its storage refuses it", async () => {
+    const t = refusing({ tickMs: 20 }, true);
+    const h = await phone("phone:everyday", { tickMs: 20 }, t.core);
+    const user = person();
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.not_kept).toBe("this browser's storage is full");
+    });
+    const ask = await asked(user);
+    expect(within(ask).getByRole("alert")).toHaveTextContent(
+      "This phone isn't being saved (this browser's storage is full).",
+    );
+    expect(choices(ask)).toEqual([
+      "Save snapshot and stop",
+      "Stop without saving",
+      "Stop and delete this phone instance",
+    ]);
+    const first = within(ask).getByRole("button", { name: "Save snapshot and stop" });
+    expect(document.activeElement).toBe(first);
+    await user.click(first);
+    expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
+    expect(h.store.getState().downloads.map((d) => d.name)).toEqual(["snap-lle-20261226-100000.snap"]);
+    // and Home promises nothing either
+    await waitFor(() => {
+      expect(h.store.getState().message?.text).toBe(
+        "Stopped: Everyday phone wasn't being saved. The snapshot is in your downloads",
+      );
+    });
+  });
+
+  it("always has a way to stop a phone that isn't being saved, its snapshot refused too", async () => {
+    const t = refusing({ tickMs: 20, desktop: true }, false);
+    const h = await phone("phone:everyday", { tickMs: 20, desktop: true }, t.core);
+    const user = person();
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.not_kept).toBe("this browser's storage is full");
+    });
+    const ask = await asked(user);
+    for (const tries of ["Snapshot not saved.", "Snapshot not saved again (2 tries)."]) {
+      await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Save snapshot and stop" }));
+      await waitFor(() => {
+        expect(screen.getByRole("alert")).toHaveTextContent(`${tries} The storage is full: nothing was written`);
+      });
+      // nothing said to be kept that isn't
+      expect(screen.getByRole("alert")).not.toHaveTextContent("still keeps");
+    }
+    expect(ask).not.toHaveTextContent("everything saved is kept");
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Stop without saving" }));
+    expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
+    expect(h.store.getState().phone).toBeNull();
+  });
+
+  it("has one way to stop a phone whose files the browser deleted, the focus on Cancel", async () => {
+    const t = refusing({ tickMs: 20 }, true);
+    t.refusal.gone = true;
+    const h = await phone("phone:everyday", { tickMs: 20 }, t.core);
+    const user = person();
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.files_gone).toBe(true);
+    });
+    const ask = await asked(user);
+    expect(within(ask).getByRole("alert")).toHaveTextContent(
+      "The browser deleted this phone's files. It runs until you stop it, then it is gone.",
+    );
+    expect(choices(ask)).toEqual(["Stop without saving"]);
+    expect(within(ask).queryByText("Recommended")).toBeNull();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Cancel" }));
+    });
+    // the bar's mark says the same, and advises no snapshot
+    expect(document.querySelector("[data-not-kept]")).toHaveAttribute(
+      "title",
+      "The browser deleted this phone's files. It runs until you stop it, then it is gone.",
+    );
+    await user.click(within(ask).getByRole("button", { name: "Stop without saving" }));
+    await waitFor(() => {
+      expect(h.store.getState().message?.text).toBe(
+        "Stopped: Everyday phone is gone, its files deleted by the browser",
+      );
+    });
+  });
+
+  it("stops a phone that is saved once the browser has the snapshot, though its storage refuses that", async () => {
+    const t = refusing({ tickMs: 20 }, true);
+    t.refusal.why = "";
+    const h = await phone("phone:everyday", { tickMs: 20 }, t.core);
+    const user = person();
+    await user.click(within(await asked(user)).getByRole("button", { name: "Save snapshot and stop" }));
+    expect(await screen.findByRole("list", { name: "Phone instances" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(h.store.getState().message?.text).toBe(
+        "Stopped: Everyday phone is saved. The snapshot is in your downloads",
+      );
+    });
+  });
+
+  it("has its usual choices again once the phone is saved again", async () => {
+    const t = refusing({ tickMs: 20 }, true);
+    const h = await phone("phone:everyday", { tickMs: 20 }, t.core);
+    const user = person();
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.not_kept).toBe("this browser's storage is full");
+    });
+    await user.click(within(await asked(user)).getByRole("button", { name: "Cancel" }));
+    t.refusal.why = "";
+    await waitFor(() => {
+      expect(h.store.getState().phone?.status.not_kept).toBe("");
+    });
+    const ask = await asked(user);
+    expect(within(ask).queryByRole("alert")).toBeNull();
+    expect(choices(ask)[0]).toBe("Switch off and stop");
   });
 
   it("opens with its choices at their top, the default whole in sight, whatever the focus ring's scroll did", async () => {

@@ -97,29 +97,54 @@ pub(super) const PERIODIC: &str = "periodic";
 pub(super) const RETRY_FIRST_US: u64 = 10_000_000;
 pub(super) const RETRY_MOST_US: u64 = 160_000_000;
 
+/// Why a file is refused that is no longer there: a browser deletes a site's files all at once, under a running phone too.
+pub(crate) const GONE: &str = "its file is gone";
+
 /// An episode of writes the folder refused.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Unkept {
     /// When the state the folder holds was kept (seconds since 1970), while it is the state that is refused; `None`
     /// while the state is kept and another of the phone's files is refused.
     since_unix: Option<i64>,
+    /// Why the last write was refused, and how many in a row left the state unkept: the state's own, and another file's
+    /// that is gone.
+    why: String,
+    lost: u32,
+    /// Another of the phone's files is gone ([`GONE`]), one that is made where it isn't there: so its folder is, and
+    /// all in it. The state's own files are open, and take what is written after their browser deleted them.
+    gone: bool,
+    /// The person was told of it.
+    told: bool,
     /// The wait before the next periodic write, and when it is due (wall microseconds).
     wait_us: u64,
     due_us: u64,
 }
 
-/// The notice that begins an episode (`why`: the host's words; none said, its own); of a phone that is `closing`, whose
-/// moment nothing can keep any more.
-fn not_kept(why: &str, closing: bool) -> Notice {
-    let why = if why.trim().is_empty() {
+/// A refusal's reason as it is said (`why`: the host's words; none said, its own).
+fn said(why: &str) -> &str {
+    if why.trim().is_empty() {
         "the storage refused it"
     } else {
         why
-    };
+    }
+}
+
+/// The notice that begins an episode; of a phone that is `closing`, whose moment nothing can keep any more.
+fn not_kept(why: &str, closing: bool) -> Notice {
+    let why = said(why);
     Notice::error(if closing {
         format!("The phone's last changes could not be kept ({why}). It starts again as it was kept before them.")
     } else {
         format!("The phone's state could not be kept ({why}). Save a snapshot to keep this moment.")
+    })
+}
+
+/// The notice of a phone whose files its browser deleted; of one that is `closing`.
+fn files_deleted(closing: bool) -> Notice {
+    Notice::error(if closing {
+        "The browser deleted this phone's files. It is gone."
+    } else {
+        "The browser deleted this phone's files. It runs until you stop it, then it is gone."
     })
 }
 
@@ -165,27 +190,39 @@ fn still_at(now: u64, changes: &[(usize, u64)]) -> bool {
     changes.iter().all(|(_, at)| now.saturating_sub(*at) >= STILL_US)
 }
 
-/// A write refused at `now_us`, the state's (`state`: when the one the folder holds was kept) or another file's: whether
-/// an episode begins with it. One already under way has its wait doubled for the state's.
-fn refused(unkept: &mut Option<Unkept>, now_us: u64, state: Option<i64>) -> bool {
-    let begins = unkept.is_none();
-    let u = unkept.get_or_insert(Unkept {
-        since_unix: None,
-        wait_us: 0,
-        due_us: 0,
-    });
+impl Unkept {
+    /// Whether the state is not kept: once two writes in a row left it so. One that the next makes good marks nothing.
+    fn lasts(&self) -> bool {
+        self.lost > 1
+    }
+}
+
+/// A write refused at `now_us` for `why`, the state's (`state`: when the one the folder holds was kept) or another
+/// file's, of a phone that is `closing` or runs: whether the person is told now, as an episode begins, or once its files
+/// are found gone a second time (the closing one's at once). An episode under way has its wait doubled for the state's.
+fn refused(unkept: &mut Option<Unkept>, now_us: u64, state: Option<i64>, why: &str, closing: bool) -> bool {
+    let u = unkept.get_or_insert_with(Unkept::default);
+    said(why).clone_into(&mut u.why);
+    u.gone = state.is_none() && why == GONE;
+    u.lost = if state.is_some() || u.gone { u.lost + 1 } else { 0 };
     u.wait_us = match state {
         Some(_) if u.since_unix.is_some() => (u.wait_us * 2).min(RETRY_MOST_US),
         _ => RETRY_FIRST_US,
     };
     u.due_us = now_us + u.wait_us;
     u.since_unix = state.map(|s| u.since_unix.unwrap_or(s));
-    begins
+    let tells = if u.gone {
+        u.lost == if closing { 1 } else { 2 }
+    } else {
+        !u.told
+    };
+    u.told |= tells;
+    tells
 }
 
-/// A write kept: the episode, if any, ended — its notice.
+/// A write kept: the episode, if any, ended — its notice, where the person was told of it.
 fn kept(unkept: &mut Option<Unkept>) -> Option<Notice> {
-    unkept.take().map(|_| kept_again())
+    unkept.take().filter(|u| u.told).map(|_| kept_again())
 }
 
 /// The log's line of a sound kept whole: where it is, and how long it lasts in machine time.
@@ -312,9 +349,18 @@ impl Kept {
         }
     }
 
-    /// Why the state is not kept now ([`Phone::keep_off`]), empty while it is: the status's `not_kept`.
+    /// Why the state is not kept now, its keep not open ([`Phone::keep_off`]) or its writes refused one after another;
+    /// empty while it is: the status's `not_kept`.
     pub(super) fn why_not_kept(&self) -> &str {
-        &self.not_kept
+        match &self.unkept {
+            Some(u) if u.lasts() => &u.why,
+            _ => &self.not_kept,
+        }
+    }
+
+    /// Whether the browser deleted the phone's files under it: the status's `files_gone`.
+    pub(super) fn files_gone(&self) -> bool {
+        self.unkept.as_ref().is_some_and(|u| u.gone && u.lasts())
     }
 
     /// Takes the copy the die's changed blocks are found against, where the state is kept: the die as the session `s`
@@ -680,8 +726,16 @@ impl<E: Opens> Phone<E> {
             self.beside.forget();
         }
         let since = state.then_some(self.kept.unix);
-        if refused(&mut self.kept.unkept, h.wall_us(), since) {
-            Self::notice(h, not_kept(why, self.closed));
+        if refused(&mut self.kept.unkept, h.wall_us(), since, why, self.closed) {
+            let gone = self.kept.unkept.as_ref().is_some_and(|u| u.gone);
+            Self::notice(
+                h,
+                if gone {
+                    files_deleted(self.closed)
+                } else {
+                    not_kept(why, self.closed)
+                },
+            );
         }
     }
 
@@ -882,16 +936,21 @@ impl<E: Opens> Phone<E> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Finishing, PERIODIC, RETRY_FIRST_US, RETRY_MOST_US, STILL_US, due, kept, not_kept, profile_due, refused,
-        still_at, take_line,
+        Finishing, GONE, PERIODIC, RETRY_FIRST_US, RETRY_MOST_US, STILL_US, Unkept, due, kept, not_kept, profile_due,
+        refused, still_at, take_line,
     };
 
     #[test]
     fn a_write_not_kept_is_said_once_tried_again_ever_later_and_its_end_said() {
         let mut u = None;
         // the first refusal: one notice, which says how to keep the moment
-        assert!(refused(&mut u, 1_000, Some(1_700_000_000)), "the episode begins");
-        let n = not_kept("the disk is full", false);
+        let full = "the disk is full";
+        assert!(
+            refused(&mut u, 1_000, Some(1_700_000_000), full, false),
+            "the episode begins"
+        );
+        assert!(!u.as_ref().unwrap().lasts(), "the next may be kept");
+        let n = not_kept(full, false);
         assert!(n.error);
         assert_eq!(
             n.text,
@@ -908,7 +967,8 @@ mod tests {
             assert!(due(u.as_ref(), PERIODIC, at));
             waits.push(at - now);
             now = at;
-            assert!(!refused(&mut u, now, Some(0)), "no notice while it lasts");
+            assert!(!refused(&mut u, now, Some(0), full, false), "no notice while it lasts");
+            assert!(u.as_ref().is_some_and(|u| u.lasts() && u.why == full && !u.gone));
         }
         assert_eq!(
             waits,
@@ -988,15 +1048,44 @@ mod tests {
     #[test]
     fn whatever_is_refused_is_one_episode() {
         let mut u = None;
-        assert!(refused(&mut u, 0, None));
+        assert!(refused(&mut u, 0, None, "full", false));
+        assert!(!refused(&mut u, 0, None, "full", false));
+        assert!(!u.as_ref().unwrap().lasts(), "only the log is refused");
         assert!(due(u.as_ref(), PERIODIC, 1), "the state is kept as ever");
         assert!(u.as_ref().is_some_and(|u| u.since_unix.is_none()));
-        assert!(!refused(&mut u, 10, Some(99)));
+        assert!(!refused(&mut u, 10, Some(99), "", false));
+        assert!(!u.as_ref().unwrap().lasts(), "once");
         assert_eq!(u.as_ref().and_then(|u| u.since_unix), Some(99));
         assert!(!due(u.as_ref(), PERIODIC, 11));
-        assert!(!refused(&mut u, 20, None));
+        assert!(!refused(&mut u, 15, Some(99), " ", false));
+        assert!(u.as_ref().unwrap().lasts(), "the state, twice in a row");
+        assert_eq!(u.as_ref().unwrap().why, "the storage refused it");
+        assert!(!refused(&mut u, 20, None, "full", false));
+        assert!(!u.as_ref().unwrap().lasts(), "the state is kept again");
         assert!(u.as_ref().is_some_and(|u| u.since_unix.is_none()) && due(u.as_ref(), PERIODIC, 21));
         assert!(kept(&mut u).is_some());
+    }
+
+    /// The browser deleted the phone's files: those that are open take what is written, the log is refused each time.
+    #[test]
+    fn a_phone_whose_files_the_browser_deleted_is_said_to_be_gone() {
+        let gone = |u: &Option<Unkept>| u.as_ref().is_some_and(|u| u.gone && u.lasts());
+        let mut u = None;
+        assert!(!refused(&mut u, 0, None, GONE, false), "the next may be written");
+        assert!(!gone(&u));
+        assert!(kept(&mut u).is_none(), "nothing was said that ends");
+        assert!(!refused(&mut u, 10, None, GONE, false));
+        assert!(refused(&mut u, 20, None, GONE, false) && gone(&u));
+        assert!(!refused(&mut u, 30, None, GONE, false), "said once");
+        // a phone that is stopped has no next write
+        assert!(refused(&mut None, 0, None, GONE, true));
+        // told of a full storage first, then that the files are gone
+        let mut u = None;
+        assert!(refused(&mut u, 0, None, "full", false));
+        assert!(!refused(&mut u, 10, None, GONE, false));
+        assert!(refused(&mut u, 20, None, GONE, false) && gone(&u));
+        // the state's own file that isn't open says nothing of the others
+        assert!(refused(&mut None, 0, Some(1), GONE, false));
     }
 
     /// Of the periodic writes, one every ten seconds: at 10, 20, 40 and 60 s, then once a minute.

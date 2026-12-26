@@ -3,7 +3,7 @@
 // is the most it holds; where that does not fit (the hint narrower than its 120 px floor, or an item past the bar's
 // end) the next item in the table's order is dropped (`BAR_FIT`) and the bar measured again before the frame is drawn,
 // until it fits or nothing is left: at most one pass per droppable item (`barDropsLeft`), never adding one back. Every
-// meter counts as drawn (the gateway's words, LIVE, Not kept, a long cell name), at any density, pointer, zoom and
+// meter counts as drawn (the gateway's words, LIVE, Not saved, a long cell name), at any density, pointer, zoom and
 // font.
 //
 // The table's shape is tried again (a reset) only where what the bar holds or its room may have grown, never because of

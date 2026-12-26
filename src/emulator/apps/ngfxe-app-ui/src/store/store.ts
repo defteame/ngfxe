@@ -73,6 +73,7 @@ import { drawnAsLights } from "../model/status/wave";
 import { askAfter, startAsked } from "../model/status/emptyBattery";
 import { emptyStatus, failed, notStarted } from "../model/status/status";
 import { relayBanner } from "../model/status/relayWords";
+import { unsavedOf } from "../model/status/storageWords";
 import { liveSlice } from "./live";
 import { logSlice } from "./log";
 import type { PickWhat } from "../core/files";
@@ -1465,12 +1466,19 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         // the phone stops at once; its files are written after (a snapshot or a screenshot just taken among them), and
         // the core lists the library again when they are: said until then (a page reloaded meanwhile loses them)
         const name = get().library?.phones.find((x) => x.key === p.key)?.name ?? null;
+        const unsaved = unsavedOf(p.status, get().storageSilent);
         closedWords = {
           text: deleting
             ? `Stopped: deleting ${name ?? "the phone instance"}…`
-            : p.options.keep_state
-              ? `Stopped: ${name ?? "the phone"} is saved`
-              : `Stopped: ${name ?? "the phone"} keeps no memory`,
+            : `Stopped: ${name ?? "the phone"} ${
+                !p.options.keep_state
+                  ? "keeps no memory"
+                  : unsaved === null
+                    ? "is saved"
+                    : unsaved.gone
+                      ? "is gone, its files deleted by the browser"
+                      : "wasn't being saved"
+              }`,
           error: false,
         };
         if (note !== undefined) closedWords = { text: `${closedWords.text}. ${note}`, error: true };

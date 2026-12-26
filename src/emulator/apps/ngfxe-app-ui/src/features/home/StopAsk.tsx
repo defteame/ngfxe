@@ -20,6 +20,8 @@ import { Callout, Separator, Spinner } from "@ngfxe/ui-kit/components/form";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import { focusRoom } from "@ngfxe/ui-kit/focus-room";
 import { hasPowerKey } from "../../model/skin/keys";
+import { unsavedOf, unsavedWords, type Unsaved } from "../../model/status/storageWords";
+import { hostCan } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { cardOf } from "../../store/phones";
 import { STOP_ARM_MS, stopRows, type StopChoice, type StopRow } from "./stopChoices";
@@ -76,8 +78,10 @@ function StopRowButton({
  *  window's close). Each choice is a row that says what is kept (`./stopChoices.ts`): *Switch off and stop* (the power
  *  key held so the firmware shuts down, where the phone keeps its memory, is on and has the key), *Stop now* (as if the
  *  battery were taken out), *Save snapshot and stop*, and, apart and red, *Stop and delete this phone instance* (its
- *  flash image stays). The recommended one is first, marked and focused: Enter takes it. *Cancel* and Escape keep the
- *  phone running, the keyboard back on what asked where it still stands, else on the top bar's Home.
+ *  flash image stays). Of a phone that isn't being saved the dialog says so and why over them, the snapshot is first and
+ *  *Stop now* is *Stop without saving*, the only choice once its files are gone, the focus then on *Cancel*. The
+ *  recommended one is first, marked and focused: Enter takes it. *Cancel* and Escape keep the phone running, the
+ *  keyboard back on what asked where it still stands, else on the top bar's Home.
  *
  *  The rows are those of the moment the dialog opened: a phone that switches itself off meanwhile moves no row, so the
  *  destructive one never comes under a pointer where a safe one was. It takes no click in the first STOP_ARM_MS, is
@@ -93,13 +97,19 @@ function StopDialog() {
   // the rows as the phone was when the dialog opened (each asking anew)
   const [seen, setSeen] = useState<object | null>(null);
   const [rows, setRows] = useState<StopRow[]>([]);
+  const [unsaved, setUnsaved] = useState<Unsaved | null>(null);
   if (ask !== null && ask !== seen) {
     const s = store.getState();
     const p = s.phone;
+    const keeps = p?.options.keep_state !== false;
+    const lost = keeps && p !== null ? unsavedOf(p.status, s.storageSilent) : null;
     setSeen(ask);
+    setUnsaved(lost);
     setRows(
       stopRows({
-        keeps: p?.options.keep_state !== false,
+        keeps,
+        unsaved: lost !== null && (lost.gone ? "gone" : "refused"),
+        downloads: !hostCan(s, "host_files"),
         powered: p?.status.powered === true,
         powerKey: p != null && hasPowerKey(p.face),
         instance: cardOf(s, ask.key) !== undefined,
@@ -196,6 +206,10 @@ function StopDialog() {
           <Callout variant="destructive" role="alert" className="shrink-0" data-stop-problem="">
             {problem}
           </Callout>
+        ) : unsaved !== null ? (
+          <Callout variant="warning" role="alert" className="shrink-0" data-stop-unsaved="">
+            {unsavedWords(unsaved)}
+          </Callout>
         ) : null}
         {switching ? (
           <p className="flex shrink-0 items-center gap-2 text-body text-muted-foreground" role="status">
@@ -210,14 +224,18 @@ function StopDialog() {
           className="-mx-6 -my-1 flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-6 py-1 phone:-mx-pad phone:px-pad"
           data-stop-choices=""
         >
-          <div className="flex flex-col gap-2" role="group" aria-label="Stop and keep this phone instance">
-            {safe.map((r, i) => (
+          <div
+            className="flex flex-col gap-2"
+            role="group"
+            aria-label={unsaved === null ? "Stop and keep this phone instance" : "Stop"}
+          >
+            {safe.map((r) => (
               <StopRowButton
                 key={r.choice}
                 row={r}
                 disabled={switching}
                 onChoose={choose}
-                {...(i === 0 ? { at: first } : {})}
+                {...(r.recommended ? { at: first } : {})}
               />
             ))}
           </div>

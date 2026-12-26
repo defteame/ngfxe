@@ -80,6 +80,8 @@ mod vibra;
 pub use self::files::{FilesFeed, Flash, Memory};
 pub(crate) use self::files::{differing, same};
 pub use self::host::{FrameHeader, Given, Host, Job, Makings, Persist};
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) use self::keep::GONE;
 pub use self::keep::StorePlace;
 #[cfg(target_arch = "wasm32")]
 pub use self::keep::last_changes_not_kept;
@@ -1498,6 +1500,7 @@ impl<E: Opens> Phone<E> {
         self.live.say(&mut st);
         // the state not kept, while it is not: the bar's mark
         self.kept.why_not_kept().clone_into(&mut st.not_kept);
+        st.files_gone = self.kept.files_gone();
         self.no_sound.clone_into(&mut st.no_sound);
         // the phone's use of its camera and microphone, where the page asks for them on demand
         let live = self.s.live_status();

@@ -18,7 +18,7 @@ import { DiagSlot, StatusBar } from "../../chrome";
 import { useApp, useAppStore } from "../../../store/context";
 import { keyTitle } from "../../../model/skin/keys";
 import { StatusItems } from "../meters/StatusItems";
-import { notKept } from "../registry/meters";
+import { notKept } from "../../../model/status/storageWords";
 import { relayItem } from "../../../model/status/relayWords";
 import { clockText, soundOut } from "../../../model/status/status";
 import { stepsShort } from "../../../model/status/meterWords";

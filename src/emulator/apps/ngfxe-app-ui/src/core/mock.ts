@@ -1374,6 +1374,7 @@ function status0(o: PhoneOptions): PhoneStatus {
     mic_level: 0,
     internet: null,
     not_kept: "",
+    files_gone: false,
     no_sound: "",
     links: {
       fbus: { state: { is: "off" }, web_requests: 0, tool_stopped: false },

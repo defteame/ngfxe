@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone's bar on a phone's window (`docs/architecture/ui.md`, the shells): one finger-high line under the stage,
 // over the home indicator's room. At its start the running phone's live status (`../meters/StatusItems.tsx`: the speed,
-// the camera and microphone while in use, the network and sound giving way to those on a narrow window, the machine
-// time and cell name where there is room: `lineShape`; each opens its section), then after a rule the phone's controls
-// (View, Menu) and the bar's toggle (`./BarToggle.tsx`). The status's place is the toasts' band: what needs the person
-// (an error, an answer to their act, the sound not heard) is a toast over it (`../../../app/Toasts.tsx`), never over
-// the keys or the bar's controls; other news is read out.
+// the camera and microphone while in use and *Not saved*, the network and sound giving way to those on a narrow window,
+// the machine time and cell name where there is room: `lineShape`; each opens its section), then after a rule the
+// phone's controls (View, Menu) and the bar's toggle (`./BarToggle.tsx`). The status's place is the toasts' band: what
+// needs the person (an error, an answer to their act, the sound not heard) is a toast over it
+// (`../../../app/Toasts.tsx`), never over the keys or the bar's controls; other news is read out.
 //
 // Hidden (the toggle, kept), the bar gives its row to the stage but for the home indicator's safe area: its face slides
 // out of the window (the kit's `Stow`, inert while away) and only the toggle's tab stays, floating over the stage's
