@@ -33,7 +33,8 @@
 //! and one retail unit measured with a probe (`survey:rh51-handset`).
 
 use ngfxe_desc::companion::uem::{
-    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, StatusBits, UemSetup,
+    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, SoundOutput, StatusBits, UemSetup,
+    VolumeRef,
 };
 use ngfxe_desc::light::{self, Light, LightKind, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
@@ -516,9 +517,9 @@ static UEM_SETUP: UemSetup = UemSetup {
     thermometer: None,
     buzzer: None,
     fm_input: None,
-    mic_gain: None,
-    earpiece_below_db: None,
-    volume: &[],
+    mic_gain: Some(Fact::c(13, SOUND_RUN)),
+    earpiece_below_db: Some(Fact::s(6, EARPIECE)),
+    volume: &VOLUME,
     scale: Some(Fact::c(
         AdcScale {
             vbat_uv: 2_508_392,
@@ -533,6 +534,62 @@ static UEM_SETUP: UemSetup = UemSetup {
         ),
     )),
 };
+
+/// Where the board's gains and volumes were read.
+const SOUND_RUN: &str = "ngfxe:src/emulator/apps/ngfxe-cli (`ngfxe run --uem-log 0x15-0x18` on 4.0421.4 from its \
+                         idle screen, device 2's audio registers: a key, a call answered at the defaults on the phone, \
+                         on its loudspeaker and through a headset; the recorder recording and playing, with the \
+                         headset and without). The microphone's gain code is 13 in a call on the phone's own \
+                         microphone and while it records, 10 on the headset's; the software lowers it while the \
+                         other side is loud [C:run]";
+
+/// Why the earpiece is heard below the other outputs.
+const EARPIECE: &str = "ngfxe:src/emulator/libs/hardware/ngfxe-pmic-uem/src/level.rs (chosen as the 6230's: a \
+                        call on the loudspeaker is to stand out from one at the ear; the levels of the 7610's earpiece \
+                        and loudspeaker are in no document read, and the codes set two different amplifiers) [S]";
+
+/// The 7610's sounds at their defaults (`ngfxe_pmic_uem::level`), as 4.0421.4 writes them: device 2's `0x16` output
+/// select and left attenuator for the earpiece and a headset, its `0x17` for the loudspeaker's amplifier (the gain in
+/// bits 5:1). It writes both registers at each change, the amplifier's code 23 less the attenuator's. The recorder
+/// plays on the amplifier at 22, a step above the ringing tone \[C:run\].
+static VOLUME: [VolumeRef; 6] = [
+    VolumeRef {
+        name: "key tones",
+        output: SoundOutput::Ear,
+        mic: Fact::c(false, SOUND_RUN),
+        code: Fact::c(8, SOUND_RUN),
+    },
+    VolumeRef {
+        name: "ringing tone",
+        output: SoundOutput::Pa,
+        mic: Fact::c(false, SOUND_RUN),
+        code: Fact::c(21, SOUND_RUN),
+    },
+    VolumeRef {
+        name: "a call",
+        output: SoundOutput::Ear,
+        mic: Fact::c(true, SOUND_RUN),
+        code: Fact::c(9, SOUND_RUN),
+    },
+    VolumeRef {
+        name: "a call on the loudspeaker",
+        output: SoundOutput::Pa,
+        mic: Fact::c(true, SOUND_RUN),
+        code: Fact::c(17, SOUND_RUN),
+    },
+    VolumeRef {
+        name: "a call through a headset",
+        output: SoundOutput::Hf,
+        mic: Fact::c(true, SOUND_RUN),
+        code: Fact::c(13, SOUND_RUN),
+    },
+    VolumeRef {
+        name: "a recording through a headset",
+        output: SoundOutput::Hf,
+        mic: Fact::c(false, SOUND_RUN),
+        code: Fact::c(10, SOUND_RUN),
+    },
+];
 
 /// D250, the UEME v2.0 in its lead-free order code, with the board's setup.
 const UEME: Companion = Companion {

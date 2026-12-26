@@ -1,4 +1,4 @@
 # RH-51's boards' machine digests (ngfxe_catalogue::machine_digest; docs/formats/hash-folds.md#the-machine-digest),
 # pinned beside them: `board<TAB>16 hex digits`. Written by `cargo xtask new-product RH-51 --pin`; a row moves only with
 # a value that reaches the machine, named in its commit (`--pin --repin`).
-rh51-r1	71fd9c4f18690c6b
+rh51-r1	3d1f759cab6736cd
