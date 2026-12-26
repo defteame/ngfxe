@@ -5,15 +5,13 @@
 //! or none.
 //!
 //! Each round runs the app's core in a process of its own (this program again, told where by [`CHILD`]), which starts the
-//! phone for the first time and stops it; the test looks at the phone's folder meanwhile and ends that process the moment a
-//! file is there: each file beside its place, the note that names them all, each file in its place.
+//! phone for the first time and stops it; the test looks at the phone's folder meanwhile and ends that process at one step
+//! of the write: each memory file beside its place, the note that names them all, each memory file in its place. From the
+//! note on, a folder that lies where a file goes keeps the app at its step, on a fast computer as on a slow one.
 //!
 //! And a phone made from the NOR alone, which its page says starts without its Gallery: it starts with an erased NAND, that
 //! it formats and keeps, and goes on from what it kept, from a snapshot of its first session and on another computer; a
 //! phone whose memory, or whose image, had a NAND and lost it is refused in plain words, and nothing of it changes.
-//!
-//! The tests run one at a time (`--test-threads=1` in the gate's row): a process is ended the moment a file is seen,
-//! which another phone at full speed beside it would make late.
 //!
 //! Skips loudly without the die, and fails instead under `NGFXE_REQUIRE_CORPUS`.
 
@@ -41,17 +39,52 @@ use serde_json::{Value, json};
 
 /// The folder a process that is to be ended works in.
 const CHILD: &str = "NGFXE_FIRST_STOP";
+/// The file such a process cannot put in its place ([`Cut::held`]).
+const HELD: &str = "NGFXE_FIRST_STOP_HELD";
 const LONG: Duration = Duration::from_secs(300);
-/// How many apps may be through before a file is seen.
+/// How many apps may be past a step before one is ended at it.
 const TRIES: usize = 20;
 
-/// What is in the phone's folder when the process is ended, in the order the files come.
-const CUTS: [&str; 5] = [
-    "media/upp.nor.next.tmp",
-    "media/upp.nand.next.tmp",
-    "kept.commit",
-    "media/upp.nor",
-    "media/upp.nand",
+/// The note that names the files of a write: they are the phone's from the moment it is there.
+const NOTE: &str = "kept.commit";
+
+/// A step of the first Stop, where the process is ended.
+struct Cut {
+    /// The files that are there then.
+    there: &'static [&'static str],
+    /// The file whose place a folder takes, so that the app gets no further than this step.
+    held: Option<&'static str>,
+    /// Whether the phone has its memory then: from the note on. Before it the note is not there yet.
+    kept: bool,
+}
+
+/// The steps, in the order they come: the NOR is the first file that takes its place, the NAND the last.
+const CUTS: [Cut; 5] = [
+    Cut {
+        there: &["media/upp.nor.next.tmp"],
+        held: None,
+        kept: false,
+    },
+    Cut {
+        there: &["media/upp.nand.next.tmp"],
+        held: None,
+        kept: false,
+    },
+    Cut {
+        there: &[NOTE, "media/upp.nor.next.tmp", "media/upp.nand.next.tmp"],
+        held: Some("media/upp.nor"),
+        kept: true,
+    },
+    Cut {
+        there: &[NOTE, "media/upp.nor", "media/upp.nand.next.tmp"],
+        held: Some("media/upp.nand"),
+        kept: true,
+    },
+    Cut {
+        there: &["media/upp.nor", "media/upp.nand"],
+        held: None,
+        kept: true,
+    },
 ];
 
 struct Tap(Mutex<Sender<Value>>);
@@ -173,11 +206,13 @@ fn phone_in(at: &Path) -> Option<PathBuf> {
     all.flatten().map(|e| e.path()).find(|p| p.is_dir())
 }
 
-/// This program again, as the app that is to be ended: it starts the phone for the first time and stops it.
-fn app_apart(test: &str, at: &Path) -> Child {
+/// This program again, as the app that is to be ended: it starts the phone for the first time and stops it, with a folder
+/// in the place of the file `held`.
+fn app_apart(test: &str, at: &Path, held: Option<&str>) -> Child {
     Command::new(std::env::current_exe().expect("this program"))
         .args(["--exact", test, "--ignored"])
         .env(CHILD, at)
+        .envs(held.map(|f| (HELD, f)))
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -201,28 +236,36 @@ fn left(dir: &Path) -> Vec<String> {
     all
 }
 
-/// The folder of an app ended the moment the file `at` was in its phone's folder. The note that names the files is there
-/// for a moment only: an app that was through before it was seen is followed by another.
-fn ended_at(test: &str, at: &str) -> TempDir {
+/// The folder of an app ended at the step `cut`. What it left says whether it was: before the note nothing holds the app,
+/// which may have gone on after the look at its folder, and is followed by another then.
+fn ended_at(test: &str, cut: &Cut) -> TempDir {
+    let there = cut.there;
     for _ in 0..TRIES {
         let scratch = TempDir::new("native-stop").expect("a scratch directory");
-        let mut app = app_apart(test, scratch.path());
+        let at_it = || {
+            phone_in(scratch.path())
+                .filter(|d| there.iter().all(|f| d.join(f).is_file()) && (cut.kept || !d.join(NOTE).exists()))
+        };
+        let mut app = app_apart(test, scratch.path(), cut.held);
         let t = Instant::now();
-        loop {
-            if phone_in(scratch.path()).is_some_and(|d| d.join(at).exists()) {
-                app.kill().expect("the process ended");
-                app.wait().expect("the process gone");
-                return scratch;
-            }
+        while at_it().is_none() {
             if let Some(code) = app.try_wait().expect("the process") {
-                assert!(code.success(), "{at}: the app ended by itself with {code}");
-                eprintln!("{test}: {at}: not seen before the app was through, once more");
+                assert!(code.success(), "{there:?}: the app ended by itself with {code}");
                 break;
             }
-            assert!(t.elapsed() < LONG, "{at}: never there");
+            assert!(t.elapsed() < LONG, "{there:?}: never there");
         }
+        app.kill().expect("the process ended");
+        app.wait().expect("the process gone");
+        if let Some(dir) = at_it() {
+            if let Some(held) = cut.held {
+                std::fs::remove_dir(dir.join(held)).expect("the folder in its place");
+            }
+            return scratch;
+        }
+        eprintln!("{test}: {there:?}: the app was past it, once more");
     }
-    panic!("{at}: not seen in {TRIES} apps");
+    panic!("{there:?}: no app of {TRIES} was ended there");
 }
 
 #[test]
@@ -234,33 +277,30 @@ fn a_phone_starts_again_wherever_its_first_stop_was_cut() {
     };
     if let Some(at) = std::env::var_os(CHILD) {
         let app = App::new(Path::new(&at), &die);
-        app.start().expect("its first start");
+        let dir = app.start().expect("its first start");
+        if let Some(held) = std::env::var_os(HELD) {
+            std::fs::create_dir_all(dir.join("media")).expect("its media folder");
+            std::fs::create_dir(dir.join(held)).expect("a folder in the file's place");
+        }
         app.stop();
         return;
     }
-    let mut cut = 0;
-    for at in CUTS {
-        let scratch = ended_at(test, at);
+    for cut in &CUTS {
+        let at = cut.there;
+        let scratch = ended_at(test, cut);
         let dir = phone_in(scratch.path()).expect("the phone's folder");
         let there = left(&dir);
-        cut += usize::from(!there.contains(&"media/upp.nand".to_owned()) || there.contains(&"kept.commit".to_owned()));
         let app = App::new(scratch.path(), &die);
         let started = app.start();
-        eprintln!("{test}: ended at {at}: left {there:?}: {started:?}");
-        assert_eq!(started.as_ref(), Ok(&dir), "ended at {at}, which left {there:?}");
-        // its memory is both files, where the note that names them was written or both were in place, or none, until this
-        // session's first state
+        eprintln!("{test}: ended at {at:?}: left {there:?}: {started:?}");
+        assert_eq!(started.as_ref(), Ok(&dir), "ended at {at:?}, which left {there:?}");
+        // its memory is both files, where the note that names them was written, or none, until this session's first state
         let now = left(&dir);
-        let media = |of: &[String]| ["media/upp.nor", "media/upp.nand"].map(|f| of.iter().any(|n| n == f));
-        let kept = there.iter().any(|n| n == "kept.commit") || media(&there) == [true; 2];
-        assert_eq!(media(&now), [kept; 2], "ended at {at}: {now:?}");
+        let media = ["media/upp.nor", "media/upp.nand"].map(|f| now.iter().any(|n| n == f));
+        assert_eq!(media, [cut.kept; 2], "ended at {at:?}: {now:?}");
         app.stop();
         assert!(dir.join("media/upp.nor").exists() && dir.join("media/upp.nand").exists());
     }
-    assert!(
-        cut >= 3,
-        "the process was ended before its state was whole {cut} times only"
-    );
 }
 
 /// How far a first start runs: the phone has formatted its NAND.
