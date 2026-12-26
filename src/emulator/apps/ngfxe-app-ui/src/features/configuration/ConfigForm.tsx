@@ -75,7 +75,7 @@ import {
   SIM_NONE_REASON,
   plugRow,
 } from "../../model/options/connectorWords";
-import { LLE_NOTE, notFullyWords, OFFERS } from "../../model/options/dsp";
+import { DSP_NAME, lleNote, notFullyWords, OFFERS } from "../../model/options/dsp";
 import { BUZZ_SOUND_OFF, buzzLevelSpoken, buzzLevelWords, feelLine } from "../../model/options/feelWords";
 import {
   CONTENT,
@@ -542,6 +542,8 @@ export function ConfigForm({
   const offer = useApp((s) => dspOfferOf(s, image));
   const offers = offer === null ? OFFERS : OFFERS.filter((x) => offer.includes(x.dsp));
   const fallback = offer?.[0];
+  // one alone is no choice: said, not offered
+  const alone = offers.length === 1 ? offers[0] : undefined;
   useEffect(() => {
     if (fallback !== undefined && offer !== null && !offer.includes(dsp)) onDsp(fallback);
   }, [dsp, fallback, offer, onDsp]);
@@ -646,8 +648,9 @@ export function ConfigForm({
             : c.options
                 .filter((a) => a.key !== null && a.key !== undefined)
                 .map((a) => {
-                  const on = pinIn(kind, now, o);
                   const none = kind === "sim-holder" && (now ? now.sim === "none" : o.sim === "none");
+                  // no card chosen: none is in, whatever the options keep for the next one
+                  const on = !none && pinIn(kind, now, o);
                   const r = plugRow(kind, a.title);
                   const input = f(r.id === "sim_holder" ? "holder" : r.id);
                   const field = pinField(kind);
@@ -787,24 +790,30 @@ export function ConfigForm({
             )}
           </Row>
         ) : null}
-        <Row id="dsp" label="DSP" labelId={f("dsp-l")} waiting={w("dsp")}>
+        <Row id="dsp" label="DSP" labelId={f("dsp-l")} waiting={w("dsp")} settable={alone === undefined}>
           {(row) => (
             <>
-              <RadioCards
-                name="dsp"
-                className="@2xl:grid-cols-2"
-                aria-labelledby={row.labelId}
-                aria-describedby={row.describedBy}
-                value={dsp}
-                onValueChange={(v) => {
-                  onDsp(v as DspMode);
-                }}
-              >
-                {offers.map((x) => {
-                  const { title, note } = offerParts(x.words);
-                  return <RadioCard key={x.dsp} value={x.dsp} title={title} note={note} />;
-                })}
-              </RadioCards>
+              {alone !== undefined ? (
+                <p className="flex min-h-input items-center text-body text-muted-foreground" data-dsp-alone={alone.dsp}>
+                  {DSP_NAME[alone.dsp]}
+                </p>
+              ) : (
+                <RadioCards
+                  name="dsp"
+                  className="@2xl:grid-cols-2"
+                  aria-labelledby={row.labelId}
+                  aria-describedby={row.describedBy}
+                  value={dsp}
+                  onValueChange={(v) => {
+                    onDsp(v as DspMode);
+                  }}
+                >
+                  {offers.map((x) => {
+                    const { title, note } = offerParts(x.words);
+                    return <RadioCard key={x.dsp} value={x.dsp} title={title} note={note} />;
+                  })}
+                </RadioCards>
+              )}
               {notFully !== null ? (
                 <Warning role="note" data-dsp-limit="">
                   {notFully}
@@ -816,7 +825,7 @@ export function ConfigForm({
                     className="mt-1.5 flex list-disc flex-col gap-1 pl-4 text-note text-muted-foreground"
                     aria-label="About LLE"
                   >
-                    {LLE_NOTE.map((l) => (
+                    {lleNote(alone !== undefined).map((l) => (
                       <li key={l}>{l}</li>
                     ))}
                   </ul>

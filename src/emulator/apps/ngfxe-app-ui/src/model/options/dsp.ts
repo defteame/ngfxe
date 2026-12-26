@@ -27,6 +27,9 @@ export { DEFAULT_DSP };
 
 const SHORT: Record<DspMode, string> = { hle: "HLE", lle: "LLE" };
 
+/** What each is, where nothing stands beside it to compare it with: a phone that has the one alone, and Status. */
+export const DSP_NAME: Record<DspMode, string> = { lle: "LLE (exact DSP code)", hle: "HLE (stand-in)" };
+
 /** The DSP row's words where the phone's image does not run fully with the DSP chosen (the factory's
  *  `DieSupport.runs_fully_with`, via `runsFullyOf`): it runs but does not reach the network, and which DSP to use
  *  instead. Null where it runs fully, or where the table says nothing. */
@@ -45,9 +48,9 @@ export function running(d: DspMode): string | null {
 /** A line of the LLE note: what its network does. */
 export const LLE_NETWORK = "With LLE, calls, text messages and browsing work.";
 
-/** The launcher's note with LLE chosen, a line each. */
-export const LLE_NOTE: readonly string[] = [
-  "About 1.8 MB to download (HLE less).",
+/** The launcher's note with LLE chosen, a line each; `alone`: the phone has no other. */
+export const lleNote = (alone: boolean): readonly string[] => [
+  alone ? "About 1.8 MB to download." : "About 1.8 MB to download (HLE less).",
   "A busy DSP slows the phone and breaks up its sound; Captured sounds keeps clean copies.",
   LLE_NETWORK,
   "The recorder and voice tags work.",

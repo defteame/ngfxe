@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // A file chosen in a dialog (a multimedia message's picture, a Java app, a skin's picture): before a choice an outline
-// Choose…; after it, the file's name and size, an outline Replace… and a ghost Remove, a picture with its thumbnail
-// first. Either button opens the system's file picker; the name wraps, never cut. `words` overrides the words.
+// Choose…; after it, the file's name and size (its bytes in the size's tooltip), an outline Replace… and a ghost Remove,
+// a picture with its thumbnail first. Either button opens the system's file picker; the name wraps, never cut. `words`
+// overrides the words.
 
 import { useRef, type ReactNode } from "react";
 
-import { formatBytes } from "../format";
+import { formatBytes, formatSize } from "../format";
 import { cn } from "../utils";
 import { Button } from "./button";
 
@@ -81,7 +82,9 @@ function FilePick({
             <span className="text-muted-foreground" aria-hidden="true">
               {" · "}
             </span>
-            <span className="whitespace-nowrap text-muted-foreground tabular-nums">{formatBytes(file.size)}</span>
+            <span className="whitespace-nowrap text-muted-foreground tabular-nums" title={formatBytes(file.size)}>
+              {formatSize(file.size)}
+            </span>
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-2">

@@ -68,7 +68,9 @@ describe("a file chosen", () => {
         thumbnail="data:image/png;base64,AA=="
       />,
     );
-    expect(document.querySelector('[data-slot="file-pick-name"]')?.textContent).toMatch(/^game\.jar\u00a0· /);
+    // in the unit a limit is said in, its bytes at hand
+    expect(document.querySelector('[data-slot="file-pick-name"]')?.textContent).toMatch(/^game\.jar\u00a0· 2\.0 KB$/);
+    expect(screen.getByTitle("2,048 bytes")).toBeTruthy();
     expect(document.querySelector('[data-slot="file-pick-thumbnail"]')).not.toBeNull();
     expect(screen.getByRole("button", { name: "Replace…" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));

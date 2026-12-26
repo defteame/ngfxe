@@ -1700,21 +1700,22 @@ function shapeOf(png) {
   return lum.map((l) => (l > mid ? "1" : "0")).join("");
 }
 
-/** The Configure sheet's DSP set to `dsp` (`lle`, `hle`) or, where the phone does not offer that, to the one it does (LLE
- *  alone for a program the stand-in does not admit, as the Nokia 1100's); returns the one chosen. */
+/** The Configure sheet's DSP set to `dsp` (`lle`, `hle`), or the one it says where the phone has no choice (LLE alone for
+ *  a program the stand-in does not admit, as the Nokia 1100's); returns the one it runs. */
 async function chooseDsp(p, dsp) {
-  const offered = await until(
+  const has = await until(
     () =>
       p.eval(`(() => {
-        const all = [...document.querySelectorAll('[role="dialog"] [data-config-row="dsp"] [role="radio"]')];
-        return all.length > 0 ? all.map((e) => e.value) : null;
+        const row = document.querySelector('[role="dialog"] [data-config-row="dsp"]');
+        const alone = row?.querySelector("[data-dsp-alone]")?.dataset.dspAlone;
+        return alone ? { alone } : row?.querySelector('[role="radio"]') ? {} : null;
       })()`),
     10000,
-    "the DSPs the phone offers",
+    "the DSPs the phone has",
   );
-  const runs = offered.includes(dsp) ? dsp : offered[0];
-  await clickSettled(p, `[data-config-row="dsp"] [role="radio"][value="${runs}"]`, "");
-  return runs;
+  if (has.alone) return has.alone;
+  await clickSettled(p, `[data-config-row="dsp"] [role="radio"][value="${dsp}"]`, "");
+  return dsp;
 }
 
 /** A captured sound saved where the host's save dialog says: A in LLE mode keeping its sounds, a call rung and ended,

@@ -241,7 +241,7 @@ describe("Incoming multimedia message", () => {
     ]);
     expect(close).toHaveBeenCalled();
     // what goes: the picture's name and the fitted size
-    expect(dialog.querySelector('[data-slot="file-pick-name"]')).toHaveTextContent("photo.png · 3 bytes");
+    expect(dialog.querySelector('[data-slot="file-pick-name"]')).toHaveTextContent("photo.png · 3 B");
     // a picture alone is a message
     const send = within(dialog).getByRole("button", { name: "Send" });
     expect(send).toBeEnabled();

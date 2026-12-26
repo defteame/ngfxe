@@ -167,8 +167,9 @@ describe("the retired configuration links", () => {
     act(() => {
       h.store.getState().setBanner(RETIRED);
     });
-    expect(screen.getByText(RETIRED)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Dismiss" }));
+    const said = screen.getByText(RETIRED).closest<HTMLElement>('[role="status"]');
+    if (said === null) throw new Error("no notice");
+    await userEvent.setup().click(within(said).getByRole("button", { name: "Close" }));
     expect(screen.queryByText(RETIRED)).toBeNull();
   });
 });

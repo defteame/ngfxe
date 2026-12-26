@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The menu's Status section: the phone's readouts (the status card's rows and the DSP in the configuration's words) as
+// The menu's Status section: the phone's readouts (the status card's rows and the DSP by the configuration's name) as
 // one key/value list, then what the phone sees and hears (`./MediaGroups.tsx`). Asked for at a group (`menu.group`: the
 // camera and microphone), the menu's own scroller brings that group to the top (the page never moves).
 
@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 import { KeyValue, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { asked, pageFlags } from "../../../core/flags";
-import { OFFERS } from "../../../model/options/dsp";
+import { DSP_NAME } from "../../../model/options/dsp";
 import { useApp } from "../../../store/context";
 import { type PhoneSession } from "../../../store/store";
 import { Bars } from "../meters/Bars";
@@ -22,12 +22,6 @@ const TONE: Record<StatusRow["tone"], string> = {
   on: "text-success",
   warn: "text-warning",
 };
-
-/** The DSP in the configuration's words: its offer's name, before what it lacks. */
-function dspWords(dsp: string): string {
-  const offer = OFFERS.find((o) => o.dsp === dsp)?.words ?? dsp;
-  return offer.split(":")[0] ?? offer;
-}
 
 /** The phone's readouts: the status card's rows in order (the second core's where the page was asked for one), then the
  *  DSP. */
@@ -45,7 +39,7 @@ function StatusRows({ phone }: { phone: PhoneSession }) {
         </KeyValue>
       ))}
       <KeyValue label="DSP" data-tone="text">
-        {dspWords(dsp)}
+        {DSP_NAME[dsp]}
       </KeyValue>
     </KeyValueList>
   );

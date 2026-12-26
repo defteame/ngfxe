@@ -143,7 +143,7 @@ export async function closedPage(h) {
 
     const checks = {
       said: said.words === `The browser closed this page while ${name} was running.`,
-      offers_start: said.buttons[0] === `Start ${name}` && said.buttons[1] === "Dismiss",
+      offers_start: said.buttons[0] === `Start ${name}` && said.buttons[1] === "Close",
       within_the_page: said.within,
       said_once: twice === null,
       starts_the_phone: run.phone.state === "running",

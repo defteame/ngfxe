@@ -48,7 +48,7 @@ export function ClosedLine() {
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label="Dismiss"
+          aria-label="Close"
           onClick={() => {
             store.getState().dismissClosed();
           }}

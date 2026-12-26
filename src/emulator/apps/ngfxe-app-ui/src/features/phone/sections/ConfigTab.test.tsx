@@ -80,7 +80,7 @@ describe("the running phone's Configuration", () => {
 const IMAGE = "dies/ab12-0100/r3/final.nor";
 
 describe("the Configuration of a phone started from its image", () => {
-  it("says what the phone is, and offers only the DSP its image runs", async () => {
+  it("says what the phone is, and the one DSP its image runs", async () => {
     const h = await runningPhone(IMAGE, { mock: { tickMs: 20, still: true } });
     const user = userEvent.setup();
     expect(h.store.getState().library?.phones.some((p) => p.key === IMAGE)).toBe(false);
@@ -100,10 +100,7 @@ describe("the Configuration of a phone started from its image", () => {
     expect(fact("board")).toBe("Hardware revisionHWID 0100");
     // the version kept whole on its line
     expect(fact("firmware")).toBe("FirmwareV 01.00");
-    const group = within(section).getByRole("radiogroup", { name: "DSP" });
-    const choices = within(group).getAllByRole("radio");
-    expect(choices).toHaveLength(1);
-    expect(choices[0]).toHaveTextContent(/^LLE /);
-    expect(choices[0]).toBeChecked();
+    expect(section.querySelector("[data-dsp-alone]")).toHaveTextContent(/^LLE \(exact DSP code\)$/);
+    expect(within(section).queryByRole("radiogroup", { name: "DSP" })).toBeNull();
   });
 });

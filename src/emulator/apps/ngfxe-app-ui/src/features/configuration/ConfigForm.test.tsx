@@ -337,7 +337,7 @@ describe("the configuration form", () => {
     expect(document.querySelector("[data-dsp-limit]")).toBeNull();
   });
 
-  it("offers the phone's own DSP code alone where the build does not offer the stand-in, and moves the choice to it", async () => {
+  it("says the phone's own DSP code, no choice, where the build does not offer the stand-in, and moves the choice to it", async () => {
     // a table whose V 01.00 build is of a program the stand-in has not admitted (the 7250i's case)
     const core = createMockCore({ tickMs: 20 });
     const firmware = core.firmware.bind(core);
@@ -386,10 +386,11 @@ describe("the configuration form", () => {
         />
       </TooltipProvider>,
     );
-    await screen.findAllByRole("radio");
-    const radios = document.querySelectorAll('[data-config-row="dsp"] [role="radio"]');
-    expect(radios).toHaveLength(1);
-    expect(radios[0]).toHaveAttribute("value", "lle");
+    // nothing to compare it with: neither a choice of one nor "slower"
+    await waitFor(() => {
+      expect(document.querySelector('[data-config-row="dsp"] p')).toHaveTextContent(/^LLE \(exact DSP code\)$/);
+    });
+    expect(document.querySelector('[data-config-row="dsp"] [role="radio"]')).toBeNull();
     expect(chosen).toContain("lle");
   });
 
@@ -518,9 +519,10 @@ describe("the configuration form", () => {
     expect(screen.getByRole("combobox", { name: "Pop-Port" })).toHaveValue("headset");
     expect(document.querySelector('[data-config-row="pop_port"] [data-accessory-words]')).toBeNull();
     cleanup();
-    // no SIM card: its plug off, said why
+    // no SIM card: its plug off and not ticked, said why
     renderIn(h, shown("stopped", { sim: "none" }));
     expect(screen.getByRole("checkbox", { name: "SIM card inserted" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "SIM card inserted" })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "SIM card inserted" })).toHaveAccessibleDescription(
       "Choose a SIM card above first",
     );

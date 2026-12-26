@@ -598,10 +598,8 @@ describe("Home", () => {
       });
     });
     const sheet = await configure(user, "Everyday phone");
-    const choices = within(within(sheet).getByRole("radiogroup", { name: "DSP" })).getAllByRole("radio");
-    expect(choices).toHaveLength(1);
-    expect(choices[0]).toHaveTextContent(/^LLE /);
-    await waitFor(() => expect(choices[0]).toBeChecked());
+    await waitFor(() => expect(sheet.querySelector("[data-dsp-alone]")).toHaveTextContent("LLE (exact DSP code)"));
+    expect(within(sheet).queryByRole("radiogroup", { name: "DSP" })).toBeNull();
     expect(within(sheet).getByRole("button", { name: "Save" })).toBeEnabled();
     await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(sheet).not.toBeInTheDocument());

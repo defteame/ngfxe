@@ -323,7 +323,7 @@ export function Home() {
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  aria-label="Dismiss"
+                  aria-label="Close"
                   onClick={() => {
                     act().setBanner(null);
                   }}
