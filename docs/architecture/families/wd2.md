@@ -99,6 +99,11 @@ time was set the software loads the power chip's clock once more, through the re
 writes the alarm back two of the chip's seconds later. A phone switched off in between keeps the time loaded as its
 alarm: the one that was set doesn't start it [C:fw: both phones, C:run].
 
+At the same minute the software changes a note in its memory, and puts it right again some four seconds later. Its power
+key doesn't wait for that. A phone switched off in between asks for the time and the date at its next start, whatever
+the power chip holds: the memory of six moments around that minute was started with the chip of each, and the memory
+alone decides [C:run: both phones].
+
 With no alarm set the software leaves the clock's alarm at midnight, to count the day. A phone that is off then is on
 for 3.4 s, with no light, sound or picture, and switches itself off; the apps show it as running for that time [C:run:
 both phones]. Its clock driver writes the power chip's day counter (`RTCDR`) back as it read it and waits until it reads

@@ -105,9 +105,10 @@ What is missing:
 - Bluetooth sometimes stays Off when you switch it on. Choose On again.
 - If Bluetooth is off when you send something and you let the phone switch it on, the phone can go back without sending.
   Send it again.
-- Its software sets its clock once more about a minute after the first start's questions, and stores that some four
-  seconds later. Switched off or restarted in between, it asks for the time and the date again. An alarm set before
-  that doesn't switch it on.
+- Switched off soon after its first start's questions, it can ask for the time and date again, also when you use its own
+  key: in the first seconds after you answer them, and for about four seconds at its clock's first full minute. Leave it
+  on for about a minute and a half first, or just set the time again. Switched off in those four seconds, it also misses
+  an alarm set before.
 - On a new phone's very first start, a key pressed or let go about 16 seconds in, just before the start-up animation
   appears, can bring up the note "App. closed". OK closes the note and the phone goes on to its idle screen. It doesn't
   ask for the time and the date then, so its clock runs from 1 January 2004, and the first message shows only an
