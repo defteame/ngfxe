@@ -44,7 +44,7 @@ const back = async (user: User) => {
 };
 const add = () => within(region()).getByRole("button", { name: "Add files…" });
 const input = () => screen.getByLabelText<HTMLInputElement>("Files for the memory card");
-const KEPT = "Files in the phone's memory are deleted on the phone.";
+const KEPT = "To delete files in the phone's memory, use the phone's own menus.";
 
 describe("Phone content of a phone whose files go on its memory card", () => {
   it("adds from anywhere, any file, and lists what its files hold", async () => {
@@ -96,14 +96,14 @@ describe("Phone content of a phone whose files go on its memory card", () => {
       expect(h.store.getState().phone?.state).toBe("running");
     });
     expect(said).toBeInTheDocument();
-    expect(screen.queryByText("Put Game.jar on the memory card")).toBeNull();
+    expect(screen.queryByText("Game.jar is on the memory card")).toBeNull();
     await user.click(within(region()).getByRole("button", { name: "Close" }));
     expect(within(region()).queryByText(/is on the memory card/)).toBeNull();
     // it is listed beside the apps, as the file it is, and is none of them
-    await open(user, /^Apps and games ?\d+ apps and 1 file · /);
+    await open(user, /^Apps and games ?\d+ apps, 1 file · /);
     const file = await within(region()).findByRole("listitem", { name: "Game.jar" });
     expect(file).toHaveTextContent(/Memory card.*Java app installer/);
-    expect(within(region()).getByText(/^\d+ apps and 1 file · /)).toBeInTheDocument();
+    expect(within(region()).getByText(/^\d+ apps, 1 file · /)).toBeInTheDocument();
   });
 
   it("names the card's folder as the phone does", async () => {

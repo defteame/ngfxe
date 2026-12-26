@@ -214,7 +214,9 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
         const known = faceOf(s, key)?.card_menu !== undefined && put.length > 0;
         if (known) set({ cardPut: { key, put } });
         const shown = s.phone?.key === key ? contentShown(s) : s.filesOpen === key;
-        return known && shown ? null : `Put ${n} on the memory card`;
+        if (known && shown) return null;
+        const there = files === undefined ? "The files are" : files.length === 1 ? `${n} is` : `${n} are`;
+        return `${there} on the memory card`;
       },
       `Putting ${n} on the memory card…`,
       `Phone off while ${n} ${files?.length === 1 ? "goes" : "go"} on its memory card. It starts again by itself.`,

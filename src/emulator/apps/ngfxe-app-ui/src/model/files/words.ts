@@ -58,7 +58,7 @@ export const CARD_STOPPED = "The phone was stopped, so its memory card was not c
 /** Why a file of a phone's memory has no *Delete…*, where its card's files have one. */
 /** Under the top of a phone's ROM drive. */
 export const BUILT_IN = "Built into the phone. Programs are saved as they are in its ROM.";
-export const DELETED_ON_PHONE = "Files in the phone's memory are deleted on the phone.";
+export const DELETED_ON_PHONE = "To delete files in the phone's memory, use the phone's own menus.";
 export const EXPORT_INSTANCE = "Export phone instance";
 /** Under the lists of a phone without a file system: what else saves what is on it. */
 export const NO_FILE_SYSTEM = `This phone has no file system, so there are no files to save. ${EXPORT_INSTANCE}… saves the whole phone, Screenshot saves its screen, and Captured sounds keeps what it plays.`;
@@ -142,10 +142,10 @@ export function listedWords(view: FilesView | null, now: number, running: boolea
   return running ? lastReadWords(view.at, now, true) : `Last kept ${momentWords(view.at, now, false)}`;
 }
 
-/** So many apps, and files beside them: `4 apps`, `1 app and 2 files`, `2 files`. */
+/** So many apps, and files beside them: `4 apps`, `1 app, 2 files`, `2 files`. */
 export function appsWords(apps: number, files: number): string {
   const said = [...(files > 0 && apps === 0 ? [] : [count(apps, "app")]), ...(files > 0 ? [count(files, "file")] : [])];
-  return said.join(" and ");
+  return said.join(", ");
 }
 
 /** How many a place's `rows` are: `4 files`, in *Apps and games* `4 apps`, a file that is no app counted as one. */

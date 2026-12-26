@@ -175,8 +175,8 @@ asked first.
 - To install a Java app (`.jar`) or a Symbian app (`.sis`), add it, then open it on the phone:
   *Menu › Tools › File mngr.*, then press right to reach the memory card. *Phone content* tells you so after you add one.
 - With no card in the phone, *Add files…* says so and offers *Memory card…*.
-- *Delete…* deletes the files of the card, with the phone switched off for it, several in one go. Files in the phone's
-  own memory are deleted on the phone.
+- *Delete…* deletes the files of the card, with the phone switched off for it, several in one go. To delete files in the
+  phone's own memory, use the phone's own menus.
 
 *All files* has every file of these phones, the system's and the hidden ones too, on the drives the phone knows them by:
 *Phone memory (C:)*, *Memory card (E:)* and *Built-in files (Z:)*, its ROM, which counts as pre-built content. Each can

@@ -97,7 +97,7 @@ describe("an action's words", () => {
       countAt(ALL_FILES, [one, file, file]),
     ]).toEqual(["Save 1 app", "3 apps", "0 apps", "3 files"]);
     // beside the apps, a file one is installed from is a file
-    expect([countAt(apps, [one, file]), countAt(apps, [file, file])]).toEqual(["1 app and 1 file", "2 files"]);
+    expect([countAt(apps, [one, file]), countAt(apps, [file, file])]).toEqual(["1 app, 1 file", "2 files"]);
     expect([saveAllWords(false), saveAllWords(true)]).toEqual(["Save all", "Save all…"]);
   });
 

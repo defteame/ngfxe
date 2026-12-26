@@ -972,7 +972,7 @@ describe("The memory card", () => {
       ]);
     });
     expect(await screen.findByRole("listitem", { name: "New clip.3gp" })).toBeInTheDocument();
-    expect(await screen.findByText("Put New clip.3gp on the memory card")).toBeInTheDocument();
+    expect(await screen.findByText("New clip.3gp is on the memory card")).toBeInTheDocument();
   });
 
   it("deletes its files while the phone is off, and none of the phone memory's", async () => {
@@ -1065,7 +1065,7 @@ describe("The memory card", () => {
     await answers(true);
     // what the toast says: a loaded computer looks for it once it is gone again
     await waitFor(() => {
-      expect(h.store.getState().filesSaid?.text).toBe("Put New clip.3gp on the memory card");
+      expect(h.store.getState().filesSaid?.text).toBe("New clip.3gp is on the memory card");
     });
     expect(restart).toHaveBeenCalledTimes(1);
   });
@@ -1110,7 +1110,7 @@ describe("The memory card", () => {
       done?.();
     });
     // the card changed: what was done said at once, the phone starting again by itself
-    expect(await screen.findByText("Put New clip.3gp on the memory card")).toBeInTheDocument();
+    expect(await screen.findByText("New clip.3gp is on the memory card")).toBeInTheDocument();
     expect(screen.queryByText(words)).toBeNull();
     await waitFor(() => {
       expect(h.store.getState().phone?.off).toBeUndefined();

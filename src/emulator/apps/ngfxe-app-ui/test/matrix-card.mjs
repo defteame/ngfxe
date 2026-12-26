@@ -349,7 +349,7 @@ export function cardScreens({ start, section }) {
         await until(() => d.has('li[data-file][aria-label="Summer.mp3"]'), 30000, "the song on the card");
         // what was done, said
         await until(
-          () => d.ctx.page.eval(`document.body.innerText.includes("Put Summer.mp3 on the memory card") || null`),
+          () => d.ctx.page.eval(`document.body.innerText.includes("Summer.mp3 is on the memory card") || null`),
           10000,
           "what was done, said",
         );
