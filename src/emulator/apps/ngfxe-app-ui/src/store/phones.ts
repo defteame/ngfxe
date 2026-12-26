@@ -498,7 +498,8 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     async switchOffAndStop() {
       const p = get().phone;
       if (!p) return;
-      if (!p.status.powered || !hasPowerKey(p.face)) {
+      // off already, or only charging: its power key would switch it on
+      if (!p.status.powered || p.startAsk?.charges === true || !hasPowerKey(p.face)) {
         get().stop(true);
         return;
       }
@@ -531,7 +532,9 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       const p = get().phone;
       if (!p) return;
       get().phoneCommand({ cmd: "power" });
-      if (p.status.powered) set({ phone: { ...p, poweringOff: p.status.guest_ms } });
+      // with its charger in, a phone that is off has power too: whether it is on, and takes the key yet, its status
+      // doesn't say
+      if (p.status.powered && !p.status.charger) set({ phone: { ...p, poweringOff: p.status.guest_ms } });
       else get().showNotice({ text: "Power key held", error: false });
     },
 

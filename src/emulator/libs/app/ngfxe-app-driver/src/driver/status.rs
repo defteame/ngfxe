@@ -32,6 +32,44 @@ pub(super) fn call_lost(before: u32, now: u32) -> Option<Notice> {
     })
 }
 
+/// Whether the phone has drawn a picture since it was switched on ([`PhoneStatus::drawn`]), looked at with each status.
+#[derive(Default)]
+pub(super) struct Drawn {
+    /// The replay epoch the answer is of: another machine (a snapshot loaded) is looked at anew.
+    epoch: u32,
+    drawn: bool,
+    /// The panel's generation last looked at, no picture in it.
+    blank: Option<u64>,
+}
+
+impl Drawn {
+    /// The answer for the machine of `epoch` as it is now: whether its outputs have power, and its display's `frame`
+    /// (the panel's generation and the pixels, RGB).
+    pub(super) fn look(&mut self, epoch: u32, powered: bool, frame: Option<(u64, &[u8])>) -> bool {
+        if !powered || self.epoch != epoch {
+            *self = Drawn {
+                epoch,
+                ..Drawn::default()
+            };
+        }
+        if powered
+            && !self.drawn
+            && let Some((generation, rgb)) = frame
+            && self.blank != Some(generation)
+        {
+            self.drawn = pictured(rgb);
+            self.blank = Some(generation);
+        }
+        self.drawn
+    }
+}
+
+/// Whether the pixels `rgb` are of more than one colour: a display just switched on, or cleared, is of one.
+fn pictured(rgb: &[u8]) -> bool {
+    let mut pixels = rgb.chunks_exact(3);
+    pixels.next().is_some_and(|first| pixels.any(|p| p != first))
+}
+
 /// A call as the status names it.
 fn call_view(c: Call) -> CallView {
     match c {
@@ -231,6 +269,40 @@ mod tests {
             other_peer: String::from("+15559999"),
             calls_lost: 0,
         }
+    }
+
+    /// The display's pixels: `n` black ones, the last of them `last`.
+    fn pixels(n: usize, last: [u8; 3]) -> Vec<u8> {
+        let mut rgb = vec![0; 3 * (n - 1)];
+        rgb.extend(last);
+        rgb
+    }
+
+    /// A phone has drawn from its first picture of more than one colour, until it is switched off.
+    #[test]
+    fn a_phone_has_drawn_from_its_first_picture_until_it_is_off() {
+        let (blank, picture) = (pixels(4, [0; 3]), pixels(4, [0, 0, 8]));
+        let white = [0xFF; 12];
+        let mut d = Drawn::default();
+        assert!(!d.look(1, false, Some((1, &picture))), "off");
+        assert!(!d.look(1, true, None), "no display's picture yet");
+        assert!(!d.look(1, true, Some((1, &blank))));
+        assert!(!d.look(1, true, Some((2, &white))), "cleared");
+        assert!(d.look(1, true, Some((3, &picture))));
+        assert!(d.look(1, true, Some((4, &blank))), "it drew before");
+        assert!(!d.look(1, false, Some((4, &blank))), "off again");
+        assert!(!d.look(1, true, Some((4, &blank))), "on, and dark");
+        assert!(d.look(1, true, Some((5, &picture))));
+    }
+
+    /// Another machine (a snapshot loaded) is looked at anew, by the picture it holds.
+    #[test]
+    fn a_machine_restored_has_drawn_by_the_picture_it_holds() {
+        let (blank, picture) = (pixels(4, [0; 3]), pixels(4, [9, 0, 0]));
+        let mut d = Drawn::default();
+        assert!(d.look(1, true, Some((7, &picture))));
+        assert!(!d.look(2, true, Some((7, &blank))), "restored dark");
+        assert!(d.look(3, true, Some((7, &picture))), "restored with its picture");
     }
 
     /// A call the network gave up is said once; the count of a machine begun anew is no call.

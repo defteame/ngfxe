@@ -5278,6 +5278,11 @@ export type PhoneStatus = {
  */
 powered: boolean,
 /**
+ * The phone has drawn a picture since it was switched on: until then its display is blank, or cleared to one
+ * colour.
+ */
+drawn: boolean,
+/**
  * The display LEDs' level, percent.
  */
 display_light: number,

@@ -51,6 +51,7 @@ describe("the status card", () => {
     const s = {
       ...emptyStatus(),
       powered: true,
+      drawn: true,
       display_light: 100,
       vbat_mv: 3950,
       net: "registered" as const,
@@ -86,6 +87,7 @@ describe("the status card", () => {
     });
     expect(statusRows({ ...s, net: "off" })[6]).toMatchObject({ value: "Off", tone: "dim" });
     expect(statusRows({ ...s, net: "searching" })[6]).toMatchObject({ value: "Searching…", bars: 0 });
+    expect(statusRows({ ...s, net: "searching", drawn: false })[6]).toMatchObject({ value: "—", bars: 0 });
     expect(statusRows({ ...s, call: "ringing", call_peer: "+1555" })[7]?.value).toBe("Ringing: +1555");
     expect(
       statusRows({ ...s, call: "active", call_peer: "+1555", other_call: "ringing", other_call_peer: "+1666" }).slice(

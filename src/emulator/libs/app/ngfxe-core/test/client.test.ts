@@ -105,6 +105,7 @@ const MODEL: Model = {
 /** A running phone's status as the core sends it (the values are made up). */
 const STATUS: PhoneStatus = {
   powered: true,
+  drawn: true,
   display_light: 100,
   keypad_light: 0,
   vibra: false,

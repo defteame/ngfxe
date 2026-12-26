@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-// The phone asked to start whose battery is empty: said only once it was asked and stays dark, never of one that is on,
-// charges, has enough in its battery or was left off.
+// The phone that stays dark with its battery empty: said once it was asked to start and stays dark, never of one that
+// is on, has enough in its battery or was left off; its charger in, that it charges, until its first picture.
 
 import { describe, expect, it } from "vitest";
 
 import type { Face, KeyFunction, PhoneStatus } from "../../core/types";
-import { askAfter, batteryEmpty, plugCharger, startAsked, type StartAsk } from "./emptyBattery";
+import { askAfter, batteryNote, plugCharger, startAsked, type BatteryNote, type StartAsk } from "./emptyBattery";
 import { emptyStatus } from "./status";
 
 /** A phone whose second key switches it on. */
@@ -17,11 +17,11 @@ function phone(from?: Parameters<typeof startAsked>[0]) {
   let was: PhoneStatus = { ...emptyStatus(), battery_cell: true, battery_permille: 4 };
   let ask: StartAsk = startAsked(from);
   return {
-    says(next: Partial<PhoneStatus>): boolean {
+    says(next: Partial<PhoneStatus>): BatteryNote {
       const now = { ...was, ...next };
       ask = askAfter(face, was, now, ask);
       was = now;
-      return batteryEmpty(now, ask);
+      return batteryNote(now, ask);
     },
     ask: () => ask,
   };
@@ -30,65 +30,152 @@ function phone(from?: Parameters<typeof startAsked>[0]) {
 describe("a phone asked to start with its battery empty", () => {
   it("is said once it has stayed dark, after a moment on or none", () => {
     const p = phone();
-    expect(p.says({ guest_ms: 0 })).toBe(false);
-    expect(p.says({ guest_ms: 50, powered: true })).toBe(false);
-    expect(p.says({ guest_ms: 250, powered: false })).toBe(false);
-    expect(p.says({ guest_ms: 1_400 })).toBe(false);
-    expect(p.says({ guest_ms: 1_500 })).toBe(true);
-    expect(p.says({ guest_ms: 600_000 })).toBe(true);
-    // the charger in: what the phone shows is its own; out again, nobody has asked since
-    expect(p.says({ guest_ms: 600_250, charger: true })).toBe(false);
-    expect(p.says({ guest_ms: 600_500, charger: false })).toBe(false);
+    expect(p.says({ guest_ms: 0 })).toBeNull();
+    expect(p.says({ guest_ms: 50, powered: true })).toBeNull();
+    expect(p.says({ guest_ms: 250, powered: false })).toBeNull();
+    expect(p.says({ guest_ms: 1_400 })).toBeNull();
+    expect(p.says({ guest_ms: 1_500 })).toBe("empty");
+    expect(p.says({ guest_ms: 600_000 })).toBe("empty");
   });
 
   it("is said again after its power key was held, not while it is held", () => {
     const p = phone("kept");
-    expect(p.says({ guest_ms: 2_000 })).toBe(true);
-    expect(p.says({ guest_ms: 3_000, keys_down: POWER })).toBe(false);
-    expect(p.says({ guest_ms: 3_100, powered: true })).toBe(false);
-    expect(p.says({ guest_ms: 3_300, powered: false })).toBe(false);
-    expect(p.says({ guest_ms: 4_500, keys_down: 0 })).toBe(false);
-    expect(p.says({ guest_ms: 6_000 })).toBe(true);
+    expect(p.says({ guest_ms: 2_000 })).toBe("empty");
+    expect(p.says({ guest_ms: 3_000, keys_down: POWER })).toBeNull();
+    expect(p.says({ guest_ms: 3_100, powered: true })).toBeNull();
+    expect(p.says({ guest_ms: 3_300, powered: false })).toBeNull();
+    expect(p.says({ guest_ms: 4_500, keys_down: 0 })).toBeNull();
+    expect(p.says({ guest_ms: 6_000 })).toBe("empty");
   });
 
   it("is not said of one left off, until its power key is held; a tap or another key asks nothing", () => {
     const p = phone("newest_snapshot");
-    expect(p.says({ guest_ms: 60_000 })).toBe(false);
+    expect(p.says({ guest_ms: 60_000 })).toBeNull();
     p.says({ guest_ms: 61_000, keys_down: POWER });
     p.says({ guest_ms: 61_250, keys_down: 0 });
     p.says({ guest_ms: 62_000, keys_down: 2 ** 2 });
     p.says({ guest_ms: 64_000, keys_down: 0 });
-    expect(p.says({ guest_ms: 70_000 })).toBe(false);
+    expect(p.says({ guest_ms: 70_000 })).toBeNull();
     p.says({ guest_ms: 71_000, keys_down: POWER });
     p.says({ guest_ms: 72_500, keys_down: 0 });
-    expect(p.says({ guest_ms: 74_000 })).toBe(true);
-    expect(phone({ snapshot: "a.snap" }).says({ guest_ms: 60_000 })).toBe(false);
+    expect(p.says({ guest_ms: 74_000 })).toBe("empty");
+    expect(phone({ snapshot: "a.snap" }).says({ guest_ms: 60_000 })).toBeNull();
   });
 
   it("is not said of one that started and went off later, by itself or by its key", () => {
     const alone = phone();
     alone.says({ guest_ms: 200, powered: true });
+    alone.says({ guest_ms: 2_000, drawn: true });
     alone.says({ guest_ms: 10_000 });
-    expect(alone.ask()).toEqual({ held: null, asked: null });
-    expect(alone.says({ guest_ms: 90_000, powered: false })).toBe(false);
+    expect(alone.ask()).toEqual({ held: null, asked: null, charges: false });
+    expect(alone.says({ guest_ms: 90_000, powered: false, drawn: false })).toBeNull();
     const byKey = phone();
-    byKey.says({ guest_ms: 200, powered: true });
+    byKey.says({ guest_ms: 200, powered: true, drawn: true });
     byKey.says({ guest_ms: 5_000, keys_down: POWER });
-    byKey.says({ guest_ms: 7_000, keys_down: 0, powered: false });
-    expect(byKey.says({ guest_ms: 20_000 })).toBe(false);
+    byKey.says({ guest_ms: 7_000, keys_down: 0, powered: false, drawn: false });
+    expect(byKey.says({ guest_ms: 20_000 })).toBeNull();
   });
 
   it("is not said where the battery has what a phone starts at, or never drains", () => {
-    expect(phone().says({ guest_ms: 5_000, battery_permille: 29 })).toBe(true);
-    expect(phone().says({ guest_ms: 5_000, battery_permille: 30 })).toBe(false);
-    expect(phone().says({ guest_ms: 5_000, battery_cell: false })).toBe(false);
-    expect(batteryEmpty({ ...emptyStatus(), battery_cell: true, guest_ms: 5_000 }, undefined)).toBe(false);
+    expect(phone().says({ guest_ms: 5_000, battery_permille: 29 })).toBe("empty");
+    expect(phone().says({ guest_ms: 5_000, battery_permille: 30 })).toBeNull();
+    expect(phone().says({ guest_ms: 5_000, battery_cell: false })).toBeNull();
+    const unasked = { ...emptyStatus(), battery_cell: true, battery_permille: 4, guest_ms: 5_000 };
+    expect(batteryNote(unasked, undefined)).toBeNull();
   });
 
   it("keeps the same asking where a report changes nothing", () => {
     const ask = startAsked();
     const s = emptyStatus();
     expect(askAfter(face, s, { ...s, guest_ms: 250 }, ask)).toBe(ask);
+  });
+});
+
+describe("a phone with its battery empty and its charger in", () => {
+  it("is said to charge until its first picture, however long that takes, on or off meanwhile", () => {
+    const p = phone();
+    expect(p.says({ guest_ms: 5_000 })).toBe("empty");
+    expect(p.says({ guest_ms: 5_250, charger: true })).toBe("charging");
+    expect(p.says({ guest_ms: 5_500, powered: true })).toBe("charging");
+    expect(p.says({ guest_ms: 6_000, powered: false })).toBe("charging");
+    expect(p.says({ guest_ms: 6_250, powered: true })).toBe("charging");
+    expect(p.says({ guest_ms: 3_600_000, battery_permille: 9 })).toBe("charging");
+    expect(p.says({ guest_ms: 3_600_250, drawn: true })).toBeNull();
+    // pulled out after it: the phone has shown that it charges, and that it goes off
+    expect(p.says({ guest_ms: 3_700_000, charger: false })).toBeNull();
+    expect(p.says({ guest_ms: 3_700_250, powered: false, drawn: false })).toBeNull();
+    expect(p.says({ guest_ms: 3_800_000 })).toBeNull();
+  });
+
+  it("is said to be empty again where the charger is pulled out before that picture", () => {
+    const p = phone();
+    p.says({ guest_ms: 5_000 });
+    p.says({ guest_ms: 5_250, charger: true, powered: true });
+    expect(p.says({ guest_ms: 20_000 })).toBe("charging");
+    expect(p.says({ guest_ms: 20_250, charger: false, powered: false })).toBe("empty");
+    // and in again
+    expect(p.says({ guest_ms: 30_000, charger: true })).toBe("charging");
+  });
+
+  it("is said to charge all the same after its power key was pressed on the dark screen", () => {
+    const p = phone();
+    p.says({ guest_ms: 5_000 });
+    p.says({ guest_ms: 5_250, charger: true, powered: true });
+    expect(p.says({ guest_ms: 8_000, keys_down: POWER })).toBe("charging");
+    expect(p.says({ guest_ms: 10_000, keys_down: 0 })).toBe("charging");
+    expect(p.says({ guest_ms: 12_000, charger: false, powered: false })).toBe("empty");
+  });
+
+  it("is said to charge as a session goes on from a snapshot, or starts, with the charger in", () => {
+    for (const from of ["newest_snapshot", "kept", undefined] as const) {
+      const p = phone(from);
+      expect(p.says({ guest_ms: 0, charger: true, powered: true })).toBeNull();
+      expect(p.says({ guest_ms: 9_000 })).toBe("charging");
+      expect(p.says({ guest_ms: 12_000, charger: false, powered: false }) ?? p.says({ guest_ms: 14_000 })).toBe(
+        "empty",
+      );
+    }
+    // one that has its picture says it itself
+    const shown = phone("newest_snapshot");
+    expect(shown.says({ guest_ms: 9_000, charger: true, powered: true, drawn: true })).toBeNull();
+  });
+
+  it("is not said to charge where the battery has what a phone starts at, or never drains", () => {
+    const charging = { guest_ms: 5_000, charger: true, powered: true };
+    expect(phone().says({ ...charging, battery_permille: 30 })).toBeNull();
+    expect(phone().says({ ...charging, battery_cell: false })).toBeNull();
+  });
+
+  it("only charges from the charger's coming in until a key is pressed or the charger is out", () => {
+    const p = phone();
+    p.says({ guest_ms: 5_000 });
+    p.says({ guest_ms: 5_250, charger: true, powered: true });
+    expect(p.ask().charges).toBe(true);
+    p.says({ guest_ms: 9_000_000, drawn: true, battery_permille: 700 });
+    expect(p.ask().charges).toBe(true);
+    p.says({ guest_ms: 9_000_250, keys_down: POWER });
+    p.says({ guest_ms: 9_002_000, keys_down: 0 });
+    expect(p.ask().charges).toBe(false);
+    const out = phone();
+    out.says({ guest_ms: 5_000 });
+    out.says({ guest_ms: 5_250, charger: true, powered: true });
+    out.says({ guest_ms: 6_000, charger: false, powered: false });
+    expect(out.ask().charges).toBe(false);
+  });
+
+  it("isn't known to only charge where it was on, had enough to start, or began its session with the charger in", () => {
+    const on = phone();
+    on.says({ guest_ms: 5_000, powered: true, drawn: true });
+    on.says({ guest_ms: 5_250, charger: true });
+    expect(on.ask().charges).toBe(false);
+    const enough = phone();
+    enough.says({ guest_ms: 5_000, battery_permille: 400 });
+    enough.says({ guest_ms: 5_250, charger: true, powered: true });
+    expect(enough.ask().charges).toBe(false);
+    const began = phone("kept");
+    began.says({ guest_ms: 100, charger: true, powered: true });
+    began.says({ guest_ms: 9_000, drawn: true });
+    expect(began.ask().charges).toBe(false);
   });
 
   it("has its charger's plug by the phone's own socket, none without one", () => {

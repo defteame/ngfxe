@@ -323,6 +323,8 @@ pub struct Phone<E: Opens> {
     /// The status as last made (boxed like the counters).
     last_status: Box<PhoneStatus>,
     last_status_at: u64,
+    /// Whether the phone has drawn a picture since it was switched on.
+    drawn: status::Drawn,
     /// The calls the network gave up, as last looked at (`status::call_lost`).
     calls_lost: u32,
     /// The lights' envelope over the window since the last report (`lights`).
@@ -514,6 +516,7 @@ impl<E: Opens> Phone<E> {
             frame: FrameOut::default(),
             last_status: Box::default(),
             last_status_at: 0,
+            drawn: status::Drawn::default(),
             calls_lost: 0,
             lights: lights::Envelope::new(&s.lights(), s.steps()),
             last_stats_at: 0,
@@ -1491,6 +1494,9 @@ impl<E: Opens> Phone<E> {
             Self::notice(h, n);
         }
         let mut st = phone_status(&self.s);
+        let frame = self.s.frames().into_iter().next().map(|f| (f.generation, f.rgb));
+        let epoch = self.s.status().epoch;
+        st.drawn = self.drawn.look(epoch, st.powered, frame);
         st.speed_pct = self.pacer.speed_pct().unwrap_or(0);
         st.paused = self.paused;
         st.fast = self.fast;

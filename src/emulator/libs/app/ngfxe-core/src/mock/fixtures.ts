@@ -223,6 +223,7 @@ export const MOCK_OPTIONS: PhoneOptions = { ...DEFAULT_OPTIONS, look: "drawn" };
 
 export const IDLE: PhoneStatus = {
   powered: false,
+  drawn: false,
   display_light: 0,
   keypad_light: 0,
   vibra: false,

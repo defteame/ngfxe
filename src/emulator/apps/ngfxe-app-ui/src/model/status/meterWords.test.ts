@@ -30,12 +30,15 @@ describe("the status bar's words", () => {
     expect(speedWidest(at(42), true)).toBe("100 %");
   });
 
-  it("say the network: the cell's name, registered, searching, none, the phone off", () => {
-    expect(networkWords({ net: "registered", net_name: "ngfxe", powered: true })).toBe("ngfxe");
-    expect(networkWords({ net: "registered", net_name: "", powered: true })).toBe("Registered");
-    expect(networkWords({ net: "searching", net_name: "", powered: true })).toBe("Searching…");
-    expect(networkWords({ net: "searching", net_name: "", powered: false })).toBe("—");
-    expect(networkWords({ net: "off", net_name: "", powered: true })).toBe("No network");
+  it("say the network: the cell's name, registered, searching, none, the phone off or dark", () => {
+    const on = { powered: true, drawn: true };
+    expect(networkWords({ net: "registered", net_name: "ngfxe", ...on })).toBe("ngfxe");
+    expect(networkWords({ net: "registered", net_name: "", ...on })).toBe("Registered");
+    expect(networkWords({ net: "searching", net_name: "", ...on })).toBe("Searching…");
+    expect(networkWords({ net: "searching", net_name: "", ...on, powered: false })).toBe("—");
+    // its charger powers it, and it shows nothing yet
+    expect(networkWords({ net: "searching", net_name: "", ...on, drawn: false })).toBe("—");
+    expect(networkWords({ net: "off", net_name: "", ...on })).toBe("No network");
   });
 });
 

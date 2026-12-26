@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
-// Over a phone that was asked to start and stays dark with its battery empty (`../../../model/status/emptyBattery.ts`),
-// as a real one does: what is wrong, and the charger beside it. Gone once the charger is in (what the phone shows while
-// it charges is its own) or the phone is on.
+// Over a phone that stays dark because its battery is too empty (`../../../model/status/emptyBattery.ts`): what is
+// wrong, and the charger beside it; the charger in, that it charges, until the phone draws its first picture (its own
+// battery as it charges). A phone takes most of a minute to that one, and doesn't switch itself on after it.
 
 import type { RefObject } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Callout } from "@ngfxe/ui-kit/components/form";
 
-import { batteryEmpty, plugCharger } from "../../../model/status/emptyBattery";
+import { batteryNote, plugCharger } from "../../../model/status/emptyBattery";
 import { useApp, useAppStore } from "../../../store/context";
 import { StageNote } from "./StageNote";
 
 /** The note over the phone (`box`: the phone's box, which it stands over); none while the menu's sheet lies over the
- *  page (`covered`). `onPlugged`: the charger is in by its button, which goes with the note: the phone has the keys. */
+ *  page (`covered`). `onPlugged`: the charger is in by its button, which goes: the phone has the keys. */
 export function EmptyBattery({
   box,
   covered,
@@ -24,15 +24,19 @@ export function EmptyBattery({
   onPlugged: () => void;
 }) {
   const store = useAppStore();
-  const empty = useApp((s) => s.phone?.state === "running" && batteryEmpty(s.phone.status, s.phone.startAsk));
+  const note = useApp((s) => (s.phone?.state === "running" ? batteryNote(s.phone.status, s.phone.startAsk) : null));
   const face = useApp((s) => s.phone?.face);
-  if (!empty || covered || face === undefined) return null;
-  const plug = plugCharger(face);
+  if (note === null || covered || face === undefined) return null;
+  const plug = note === "empty" ? plugCharger(face) : null;
   return (
-    <StageNote box={box} data-battery-empty="">
-      <Callout variant="warning">
+    <StageNote box={box} data-battery-note={note}>
+      <Callout variant={note === "empty" ? "warning" : "info"} {...(note === "empty" ? {} : { icon: false })}>
         <div className="flex flex-col items-start gap-2">
-          <span role="status">The battery is empty.</span>
+          <span role="status">
+            {note === "empty"
+              ? "The battery is empty."
+              : "The battery is charging. Switch the phone on with its power key when it shows the battery."}
+          </span>
           {plug === null ? null : (
             <Button
               variant="secondary"

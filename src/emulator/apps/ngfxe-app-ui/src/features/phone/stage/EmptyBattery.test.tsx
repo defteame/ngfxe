@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// The note over a phone whose battery is too empty to start: there once the phone was asked and stays dark, its button
-// plugs the charger in and hands the keys back to the phone; the power key works again once the battery has enough.
+// The note over a phone whose battery is too empty to start: there once the phone was asked and stays dark; its button
+// plugs the charger in and hands the keys back to the phone; then that it charges, until the phone draws its battery
+// itself; the first words again where the charger is pulled out before that; the power key works once there is enough.
 
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,30 +10,37 @@ import { describe, expect, it, vi } from "vitest";
 import { DARK_MS, STARTS_AT } from "../../../model/status/emptyBattery";
 import { runningPhone } from "../../../test/app";
 
-const WORDS = "The battery is empty.";
+const EMPTY = "The battery is empty.";
+const CHARGING = /^The battery is charging\./;
+const PLUG = { cmd: "plug", connector: "charger-jack", accessory: "charger" } as const;
+const KEY = "phone:everyday";
 /** For a wait on the phone's own time, which a loaded host makes slowly. */
 const LOADED = { timeout: 30_000 };
 
+const note = () => document.querySelector<HTMLElement>("[data-battery-note]");
+
 describe("the note of an empty battery", () => {
-  it("stands over the phone beside its keys, and goes as its button plugs the charger in", async () => {
-    const h = await runningPhone("phone:everyday", { mock: { tickMs: 100, battery: "empty" } });
+  it("stands over the phone beside its keys, then says that it charges until the phone draws its battery", async () => {
+    const h = await runningPhone(KEY, { mock: { tickMs: 100, battery: "empty" } });
     const phone = () => h.store.getState().phone;
     expect(phone()?.status.powered).toBe(false);
     // nothing until it had its time to start
-    expect(screen.queryByText(WORDS)).toBeNull();
-    const words = await screen.findByText(WORDS, undefined, LOADED);
+    expect(note()).toBeNull();
+    const words = await screen.findByText(EMPTY, undefined, LOADED);
     expect(words).toHaveAttribute("role", "status");
+    expect(note()?.querySelector("svg")).not.toBeNull();
     // not among the phone's keys: a press on the button is no key's
     expect(words.closest("[data-phone-keys]")).toBeNull();
     const cmd = vi.spyOn(h.core, "command");
     await userEvent.setup().click(screen.getByRole("button", { name: "Plug in the charger" }));
-    expect(cmd.mock.calls.filter(([c]) => c.cmd === "plug")).toEqual([
-      [{ cmd: "plug", connector: "charger-jack", accessory: "charger" }],
-    ]);
-    await waitFor(() => {
-      expect(screen.queryByText(WORDS)).toBeNull();
-    });
+    expect(cmd.mock.calls.filter(([c]) => c.cmd === "plug")).toEqual([[PLUG]]);
     expect(document.querySelector("[data-phone-keys]")).toHaveFocus();
+    // gone with the phone's own picture, which it charges on under
+    await waitFor(() => {
+      expect(phone()?.status.drawn).toBe(true);
+      expect(note()).toBeNull();
+    }, LOADED);
+    expect(phone()?.status.battery_permille).toBeLessThan(STARTS_AT);
     // charged a while: its power key switches it on, and no note since
     await waitFor(() => {
       expect(phone()?.status.battery_permille).toBeGreaterThanOrEqual(STARTS_AT);
@@ -40,18 +48,67 @@ describe("the note of an empty battery", () => {
     act(() => {
       h.store.getState().pressPower();
     });
+    expect(h.store.getState().notice?.text).toBe("Power key held");
+    expect(phone()?.poweringOff ?? null).toBeNull();
     await waitFor(() => {
-      expect(phone()?.status.powered).toBe(true);
+      expect(phone()?.status.net).toBe("registered");
     }, LOADED);
-    expect(screen.queryByText(WORDS)).toBeNull();
+    expect(note()).toBeNull();
+  }, 60_000);
+
+  it("says that it charges without a sign or a button, and that it is empty again with the charger out", async () => {
+    // held still: the phone stays dark, whatever the host's speed
+    const h = await runningPhone(KEY, { mock: { still: true, battery: "empty" } });
+    expect(screen.getByText(EMPTY)).toBeVisible();
+    const plug = () => {
+      act(() => {
+        h.store.getState().phoneCommand(PLUG);
+      });
+    };
+    plug();
+    expect(screen.getByText(CHARGING)).toHaveAttribute("role", "status");
+    expect(screen.queryByText(EMPTY)).toBeNull();
+    expect(note()?.querySelector("svg, button")).toBeNull();
+    // it takes no pointer: the keys and the screen under it stay the phone's
+    expect(note()).toHaveClass("pointer-events-none");
+    // *Switch on or off* says no more than that the key is held
+    act(() => {
+      h.store.getState().pressPower();
+    });
+    expect(h.store.getState().phone?.poweringOff ?? null).toBeNull();
+    expect(h.store.getState().notice?.text).toBe("Power key held");
+    plug();
+    expect(screen.getByText(EMPTY)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Plug in the charger" })).toBeVisible();
+  });
+
+  it("says that it charges in the phone's next session too, its charger left in", async () => {
+    const h = await runningPhone(KEY, { mock: { still: true, battery: "empty" } });
+    act(() => {
+      h.store.getState().phoneCommand(PLUG);
+    });
+    act(() => {
+      h.store.getState().stop(true);
+    });
+    await waitFor(() => {
+      expect(h.store.getState().phone).toBeNull();
+    });
+    await act(async () => {
+      await h.store.getState().powerOn(KEY);
+    });
+    expect(await screen.findByText(CHARGING)).toBeVisible();
+    act(() => {
+      h.store.getState().phoneCommand(PLUG);
+    });
+    expect(screen.getByText(EMPTY)).toBeVisible();
   });
 
   it("isn't there for a phone that starts", async () => {
     // held still three seconds of its time after its start, longer than one may be dark on its way up
-    const h = await runningPhone("phone:everyday", { mock: { still: true } });
+    const h = await runningPhone(KEY, { mock: { still: true } });
     const status = h.store.getState().phone?.status;
     expect(status?.powered).toBe(true);
     expect(status?.guest_ms).toBeGreaterThan(DARK_MS);
-    expect(screen.queryByText(WORDS)).toBeNull();
+    expect(note()).toBeNull();
   });
 });

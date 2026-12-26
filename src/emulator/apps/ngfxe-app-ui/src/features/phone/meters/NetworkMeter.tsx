@@ -29,5 +29,6 @@ export const NetworkMeter = memo(
     a.status.net === b.status.net &&
     a.status.net_name === b.status.net_name &&
     a.status.net_dbm === b.status.net_dbm &&
-    a.status.powered === b.status.powered,
+    a.status.powered === b.status.powered &&
+    a.status.drawn === b.status.drawn,
 );

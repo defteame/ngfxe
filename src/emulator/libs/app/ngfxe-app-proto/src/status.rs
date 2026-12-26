@@ -85,6 +85,10 @@ pub enum CallView {
 pub struct PhoneStatus {
     /// The UEM keeps the phone on.
     pub powered: bool,
+    /// The phone has drawn a picture since it was switched on: until then its display is blank, or cleared to one
+    /// colour.
+    #[serde(default)]
+    pub drawn: bool,
     /// The display LEDs' level, percent.
     pub display_light: u8,
     /// The keypad LEDs' level, percent.

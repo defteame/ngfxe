@@ -33,4 +33,15 @@ describe("Switch on or off", () => {
     expect(h.store.getState().phone?.poweringOff ?? null).toBeNull();
     expect(h.store.getState().notice?.text).toBe("Power key held");
   });
+
+  it("says only that the key is held with the charger in, which powers a phone that is off too", async () => {
+    const h = await started();
+    await h.store.getState().powerOn(KEY);
+    await running(h);
+    h.store.getState().phoneCommand({ cmd: "plug", connector: "charger-jack", accessory: "charger" });
+    expect(h.store.getState().phone?.status).toMatchObject({ powered: true, charger: true });
+    h.store.getState().pressPower();
+    expect(h.store.getState().phone?.poweringOff ?? null).toBeNull();
+    expect(h.store.getState().notice?.text).toBe("Power key held");
+  });
 });

@@ -835,6 +835,7 @@ export class MockCore implements NgfxeCore {
     this.status = {
       ...IDLE,
       powered: true,
+      drawn: true,
       display_light: 100,
       keypad_light: 100,
       net: "registered",
@@ -1156,6 +1157,7 @@ export class MockCore implements NgfxeCore {
         this.status = {
           ...this.status,
           powered: !this.status.powered,
+          drawn: !this.status.powered,
           display_light: this.status.powered ? 0 : 100,
         };
         this.echo = this.status.powered ? "POWER ON" : "";

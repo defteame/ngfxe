@@ -71,7 +71,7 @@ export function statusRows(s: PhoneStatus, relay: RelayHealth | null = null, sec
       rows.push({ label: "Network", value: "Off", tone: "dim" });
       break;
     case "searching":
-      rows.push({ label: "Network", value: s.powered ? "Searching…" : "—", tone: "dim", bars: 0 });
+      rows.push({ label: "Network", value: s.powered && s.drawn ? "Searching…" : "—", tone: "dim", bars: 0 });
       break;
     case "registered":
       rows.push({
@@ -244,6 +244,7 @@ export function keyDown(s: Pick<PhoneStatus, "keys_down">, index: number): boole
 export function emptyStatus(): PhoneStatus {
   return {
     powered: false,
+    drawn: false,
     display_light: 0,
     keypad_light: 0,
     vibra: false,

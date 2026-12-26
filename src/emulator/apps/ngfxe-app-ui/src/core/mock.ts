@@ -366,7 +366,8 @@ export interface MockOptions {
   /** How long a change of the card takes, ms (`cardwait=…`): the wait while a running phone is off for it. */
   cardWait?: number;
   /** The demo phones' battery empty (`battery=empty`): a phone started stays dark, as a real one does whose battery is
-   *  under what it starts at, until its charger has been in for a while. Without it the battery is the options'. */
+   *  under what it starts at. Its charger in, it stays dark a while longer, then shows its battery as it charges; its
+   *  power key starts it once it has enough. Without it the battery is the options'. */
   battery?: "empty";
   /** The demo phones take files on that card alone (`cardonly=1`), none over a link, as the 7610 and the 6600. */
   cardOnly?: boolean;
@@ -875,14 +876,18 @@ const LCD = { off: "#000", ground: "#c9d6b0", bar: "#8fa276", ink: "#1d2616" };
 
 /** A demo display other than the main one (the two-pose phone's sub display, `Core.attachSubDisplay`) drawn on `c` at
  *  its own size: dark while the phone is off; on, a frame, its name, the guest seconds and a crossing bar. */
-function drawSub(p: { face: Face; status: PhoneStatus; frame: number }, c: HTMLCanvasElement, display: number): void {
+function drawSub(
+  p: { face: Face; on: boolean; status: PhoneStatus; frame: number },
+  c: HTMLCanvasElement,
+  display: number,
+): void {
   const d = p.face.displays[display];
   if (!d) return;
   if (c.width !== d.w) c.width = d.w;
   if (c.height !== d.h) c.height = d.h;
   const g = c.getContext("2d");
   if (!g) return;
-  if (!p.status.powered) {
+  if (!p.on) {
     g.fillStyle = LCD.off;
     g.fillRect(0, 0, d.w, d.h);
     return;
@@ -898,6 +903,17 @@ function drawSub(p: { face: Face; status: PhoneStatus; frame: number }, c: HTMLC
   g.textBaseline = "top";
   g.fillText(`${d.id} display`, 4, 4);
   g.fillText(`t ${Math.floor(p.status.guest_ms / 1000)} s`, 4, 16);
+}
+
+/** The demo phone's battery as it charges, `w` by `h`: its outline, the bars in it filling one after another. */
+function drawCharging(g: CanvasRenderingContext2D, w: number, h: number, frame: number): void {
+  const x = w / 2 - 20;
+  const y = h / 2 - 10;
+  g.strokeStyle = LCD.ink;
+  g.strokeRect(x + 0.5, y + 0.5, 40, 20);
+  g.fillStyle = LCD.ink;
+  g.fillRect(x + 41, y + 6, 3, 9);
+  for (let i = 0; i <= Math.floor(frame / 5) % 4; i++) g.fillRect(x + 4 + i * 9, y + 4, 6, 13);
 }
 
 /** The two-pose phone's flash image. */
@@ -1338,6 +1354,7 @@ function defaults(): PhoneOptions {
 function status0(o: PhoneOptions): PhoneStatus {
   return {
     powered: false,
+    drawn: false,
     display_light: 0,
     keypad_light: 0,
     vibra: false,
@@ -1391,6 +1408,9 @@ const stampOf = (unix: number): string =>
 /** Whether the demo phone's battery has what it starts at: 3 %, as the phones the app runs. */
 const starts = (s: PhoneStatus) => !s.battery_cell || s.battery_permille >= 30;
 
+/** The charge at which the demo phone, its battery empty and its charger in, draws its battery, ‰. */
+const DEMO_DRAWS_AT = 15;
+
 /** An empty zip: the end-of-central-directory record alone. */
 function emptyZip(): Blob {
   const b = new Uint8Array(22);
@@ -1415,6 +1435,8 @@ interface Running {
   lastKey: string;
   snapshots: number;
   lightUntil: number;
+  /** The phone is switched on: its own screens, not its battery as it charges. */
+  on: boolean;
   /** The phone it runs; null for a flash image powered on as it is. */
   phoneKey: string | null;
   /** Its compass calibration (`MockOptions.compass`): the last heading the page sent, how far it has turned (tenths of
@@ -2178,13 +2200,17 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     if (!g) return;
     const { lcd_w: w, lcd_h: h } = p.face;
     counters.frames++;
-    if (!p.status.powered) {
+    if (!p.status.drawn) {
       g.fillStyle = LCD.off;
       g.fillRect(0, 0, w, h);
       return;
     }
     g.fillStyle = LCD.ground;
     g.fillRect(0, 0, w, h);
+    if (!p.on) {
+      drawCharging(g, w, h, p.frame);
+      return;
+    }
     g.fillStyle = LCD.bar;
     g.fillRect((p.frame * 2) % w, 0, 6, h);
     for (let i = 0; i < w; i += 16) g.fillRect(i, h - 10, 8, 4);
@@ -2211,6 +2237,16 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     return bits;
   };
 
+  /** What the status says of the phone's power: a cell's charger runs the phone while it is off too, dark as long as
+   *  the cell is nearly empty, then drawing its battery. */
+  const power = (p: Running) => {
+    const s = p.status;
+    const charges = s.battery_cell && s.charger;
+    s.powered = p.on || charges;
+    s.drawn = p.on || (charges && s.battery_permille >= DEMO_DRAWS_AT);
+    if (!s.drawn) s.display_light = 0;
+  };
+
   /** An accessory by id plugged in or out: the demo board's three. */
   const plug = (p: Running, accessory: string) => {
     counters.keyEdges++;
@@ -2218,6 +2254,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     if (accessory === "charger") {
       s.charger = !s.charger;
       s.charging = s.charger;
+      power(p);
     } else if (accessory === "headset") {
       s.headset = !s.headset;
       if (!s.headset) s.hook = false;
@@ -2287,19 +2324,20 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       p.status.steps += p.status.fast ? stepsPerTick * 3 : stepsPerTick;
       p.status.speed_pct = p.status.fast ? 300 : 100;
       // the demo board's grips play their script over the tick's guest time
-      if (lightScript !== undefined && p.status.powered) {
+      if (lightScript !== undefined && p.on) {
         const to = p.status.guest_ms;
         const from = to - (p.status.fast ? tickMs * 3 : tickMs);
         ev.emit("lights", { levels: envelope(lightScript, from, to) });
       }
       // a cell charges, a thousandth a tick
       if (p.status.charging && p.status.battery_cell && p.status.battery_permille < 1000) p.status.battery_permille++;
+      power(p);
       // a ringing call: its vibrating alert, on and off
       if (p.ringFrom !== null && p.status.call === "ringing") {
         p.status.vibra = ringVibra(p.status.guest_ms - p.ringFrom);
       }
-      if (p.status.powered) {
-        p.status.display_light = 100;
+      if (p.status.drawn) p.status.display_light = 100;
+      if (p.on) {
         if (p.status.net !== "off") {
           p.status.net = p.status.guest_ms > 2000 ? "registered" : "searching";
           p.status.net_name = p.status.net === "registered" ? "ngfxe" : "";
@@ -2313,7 +2351,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     emitStatus();
     draw();
     if (logBurst > 0 && p.status.fast && !p.status.paused) burst(p);
-    if (checks && p.status.powered && !p.status.paused) wakeUp(p);
+    if (checks && p.on && !p.status.paused) wakeUp(p);
   };
 
   // `checks`' lines: the hardware models' check of a register written with bits its model does not keep, as the core
@@ -2366,8 +2404,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       setTimeout(() => {
         p.holds.delete(key);
         if (name === "power" && ms >= 1000) {
-          p.status.powered = !p.status.powered && starts(p.status);
-          if (!p.status.powered) p.status.display_light = 0;
+          p.on = !p.on && starts(p.status);
+          power(p);
         }
         if (!holds(p, key)) release(p, key);
         draw();
@@ -2720,6 +2758,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         ringFrom: null,
         snapshots: 0,
         lightUntil: 0,
+        on: false,
         phoneKey: made ? key : null,
         turned: { last: options.sensors.heading ?? 0, done: 0, rate: 0, since: 0 },
       };
@@ -2748,7 +2787,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           if (phone !== p) return;
           // nothing comes of its files: it stays at its start
           if (opts.storage === "silent") return;
-          p.status.powered = starts(p.status);
+          p.on = starts(p.status);
+          power(p);
           // the vibra motor on and held, where asked (`vibra`)
           if (opts.vibra === "on") {
             p.status.vibra = true;

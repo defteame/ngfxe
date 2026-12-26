@@ -193,8 +193,8 @@ export interface PhoneSession {
   popPortNext?: PopPortNext | null;
   /** The phone has been on in this session: off after that, its state says Off (before, it is still starting). */
   wasOn?: boolean;
-  /** Whether it was asked to start, and hasn't yet (`../model/status/emptyBattery.ts`): what stays dark after that with
-   *  an empty battery has the page say so. */
+  /** Whether it was asked to start, and shows nothing yet (`../model/status/emptyBattery.ts`): what stays dark after
+   *  that with an empty battery has the page say so. And whether it only charges since. */
   startAsk?: StartAsk;
 }
 
@@ -424,8 +424,8 @@ export interface PhonesSlice {
    *  the machine stands still (`switchOffWaits`). */
   switchOffAndStop(): Promise<void>;
   /** *Switch on or off*: the power key pressed by the core, as long and as late as the phone takes it. On a phone that
-   *  is on, its state says "Switching off…" until it is off (`PhoneSession.poweringOff`); otherwise a notice says the
-   *  key is held. */
+   *  is on, its state says "Switching off…" until it is off (`PhoneSession.poweringOff`); otherwise, and with the charger
+   *  in, where the page can't know which, a notice says the key is held. */
   pressPower(): void;
   /** Stop's *Switch off and stop* under way (the dialog says so). */
   switchingOff: boolean;

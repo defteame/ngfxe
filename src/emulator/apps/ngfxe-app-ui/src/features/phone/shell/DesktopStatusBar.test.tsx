@@ -39,6 +39,7 @@ function phone(width = 1440): Promise<Harness> {
 const ON: PhoneStatus = {
   ...emptyStatus(),
   powered: true,
+  drawn: true,
   display_light: 100,
   keypad_light: 100,
   net: "registered",
@@ -471,7 +472,8 @@ describe("the status bar's items and their states", () => {
   });
 
   it("say the network: its bars live and the cell's name; searching; none, its bars struck through", async () => {
-    const n = (net: PhoneStatus["net"], net_name = "", powered = true) => networkWords({ net, net_name, powered });
+    const n = (net: PhoneStatus["net"], net_name = "", powered = true) =>
+      networkWords({ net, net_name, powered, drawn: true });
     expect([n("registered", "ngfxe"), n("registered"), n("searching"), n("searching", "", false), n("off")]).toEqual([
       "ngfxe",
       "Registered",
