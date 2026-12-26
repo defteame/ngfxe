@@ -5,7 +5,8 @@
 // the bars' colour) reads the theme's, never a copy.
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach, beforeEach } from "vitest";
+import { toast } from "sonner";
+import { afterAll, afterEach, beforeEach } from "vitest";
 
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -34,4 +35,13 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+/** The page's own clock, whatever a test puts in its place. */
+const later = globalThis.setTimeout;
+
+// sonner takes a dismissed toast off its list 200 ms later, by a timer that no unmount clears: a file that showed toasts
+// ends after it, or on a busy host it comes when the page is gone ("window is not defined", with every test passed)
+afterAll(async () => {
+  if (toast.getHistory().length > 0) await new Promise((done) => later(done, 250));
 });
