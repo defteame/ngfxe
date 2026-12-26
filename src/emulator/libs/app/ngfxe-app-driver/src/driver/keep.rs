@@ -42,7 +42,9 @@ const LOOK_US: u64 = 100_000;
 /// own time: as for the files read from it (`ngfxe_app_files::reader::QUIET_US`) and for its card
 /// ([`Phone::card_busy`]).
 const STILL_US: u64 = 7_000_000;
-/// How often it is looked at meanwhile, microseconds of the wall.
+/// How often it is looked at meanwhile, microseconds of the wall and of the phone's own time, whichever is over first: a
+/// change counts from the look that sees it, and at full speed a phone that does nothing lives through most of a minute in
+/// one second of the wall.
 const FINISH_LOOK_US: u64 = 1_000_000;
 /// How long it is waited for at most: microseconds of the phone's own time, so that a slow host waits as long for it, and
 /// of the wall.
@@ -52,12 +54,40 @@ const FINISH_WALL_US: u64 = 300_000_000;
 /// A wait for the phone to finish what it writes ([`Phone::finish_writing`]).
 #[derive(Copy, Clone, Debug)]
 pub(super) struct Finishing {
-    /// When its memory is looked at next, wall microseconds.
+    /// When its memory is looked at next: wall microseconds, and microseconds of the phone's own time.
     look_us: u64,
+    look_guest_us: u64,
     /// When the wait is given up, wall microseconds.
     until_us: u64,
     /// When the wait is given up, microseconds of the phone's own time.
     until_guest_us: u64,
+}
+
+impl Finishing {
+    /// Asked for at `now`, the wall's time, and at `guest`, the phone's own: its first look is due.
+    fn asked(now: u64, guest: u64) -> Finishing {
+        Finishing {
+            look_us: now,
+            look_guest_us: guest,
+            until_us: now + FINISH_WALL_US,
+            until_guest_us: guest.saturating_add(FINISH_MOST_US),
+        }
+    }
+
+    /// Whether a look is due. The next one is counted from it.
+    fn looks(&mut self, now: u64, guest: u64) -> bool {
+        let due = now >= self.look_us || guest >= self.look_guest_us;
+        if due {
+            self.look_us = now + FINISH_LOOK_US;
+            self.look_guest_us = guest.saturating_add(FINISH_LOOK_US);
+        }
+        due
+    }
+
+    /// Whether it has been waited for long enough.
+    fn late(&self, now: u64, guest: u64) -> bool {
+        now >= self.until_us || guest >= self.until_guest_us
+    }
 }
 
 /// The periodic write's reason (the loop's, every `PERSIST_EVERY_US`): the one an episode's wait holds back.
@@ -686,12 +716,7 @@ impl<E: Opens> Phone<E> {
     /// of it at most. A phone switched off in the middle of a write is left as by a battery pulled out: a file cut
     /// short, or a file system the phone does not start from. A paused phone runs on meanwhile.
     pub(super) fn finish_writing<H: Host>(&mut self, h: &mut H) {
-        let now = h.wall_us();
-        self.finishing = Some(Finishing {
-            look_us: now,
-            until_us: now + FINISH_WALL_US,
-            until_guest_us: self.s.status().guest_us.saturating_add(FINISH_MOST_US),
-        });
+        self.finishing = Some(Finishing::asked(h.wall_us(), self.s.status().guest_us));
         self.finish_due(h);
         if self.finishing.is_some() {
             self.pause_quietly(false, h);
@@ -701,13 +726,12 @@ impl<E: Opens> Phone<E> {
     /// The look of [`Phone::finish_writing`] that is due.
     pub(super) fn finish_due<H: Host>(&mut self, h: &mut H) {
         let Some(f) = self.finishing.as_mut() else { return };
-        let now = h.wall_us();
+        let (now, guest) = (h.wall_us(), self.s.status().guest_us);
         let over = self.ended || self.closed;
-        if now < f.look_us && !over {
+        if !f.looks(now, guest) && !over {
             return;
         }
-        f.look_us = now + FINISH_LOOK_US;
-        let late = now >= f.until_us || self.s.status().guest_us >= f.until_guest_us;
+        let late = f.late(now, guest);
         if over || self.still(h) {
             self.finished(h, true);
         } else if late {
@@ -858,8 +882,8 @@ impl<E: Opens> Phone<E> {
 #[cfg(test)]
 mod tests {
     use super::{
-        PERIODIC, RETRY_FIRST_US, RETRY_MOST_US, STILL_US, due, kept, not_kept, profile_due, refused, still_at,
-        take_line,
+        Finishing, PERIODIC, RETRY_FIRST_US, RETRY_MOST_US, STILL_US, due, kept, not_kept, profile_due, refused,
+        still_at, take_line,
     };
 
     #[test]
@@ -917,6 +941,46 @@ mod tests {
         assert!(!still_at(10_000_000, &changes));
         assert!(!still_at(10_000_000 + STILL_US - 1, &changes), "the newest counts");
         assert!(still_at(10_000_000 + STILL_US, &changes));
+    }
+
+    /// A phone that has written what it was writing is said so at the same moment of its own time however fast it runs, and
+    /// one that writes on is given up at the same.
+    #[test]
+    fn a_phone_has_finished_writing_at_the_same_moment_at_any_speed() {
+        /// The phone's own time between two calls, microseconds.
+        const SLICE_US: u64 = 40_000;
+        // the answer, and the phone's own time then: asked at 20 s, with a slice taking `wall_us` of the wall
+        let answer = |wall_us: u64, writes: &[u64]| {
+            let (mut now, mut guest) = (0, 20_000_000);
+            let mut f = Finishing::asked(now, guest);
+            let (mut seen, mut changes) = (0, vec![(0, guest)]);
+            loop {
+                if f.looks(now, guest) {
+                    let n = writes.iter().filter(|at| **at <= guest).count();
+                    if n != seen {
+                        (seen, changes) = (n, vec![(0, guest)]);
+                    }
+                    if still_at(guest, &changes) {
+                        return (true, guest);
+                    }
+                    if f.late(now, guest) {
+                        return (false, guest);
+                    }
+                }
+                (now, guest) = (now + wall_us, guest + SLICE_US);
+            }
+        };
+        // the end of a file at 26 s; at 62 s the phone writes something of its own
+        let writes = [21_000_000, 26_000_000, 62_000_000];
+        let writes_on: Vec<u64> = (10..60).map(|n| n * 2_000_000).collect();
+        // its normal speed, and forty times that
+        for wall_us in [SLICE_US, SLICE_US / 40] {
+            assert_eq!(answer(wall_us, &writes), (true, 33_000_000), "{wall_us}");
+            assert_eq!(answer(wall_us, &writes_on), (false, 80_000_000), "{wall_us}");
+        }
+        // a third of it: looked at more often in its own time
+        let (still, at) = answer(SLICE_US * 3, &writes);
+        assert!(still && (33_000_000..34_000_000).contains(&at), "{at}");
     }
 
     /// The log refused, then the state, then the log alone again: one episode, and while the state is kept its writes
