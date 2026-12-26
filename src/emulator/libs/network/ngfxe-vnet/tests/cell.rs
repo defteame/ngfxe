@@ -78,6 +78,7 @@ struct T {
     ms: [MsLink; 2],
     ch: UmChan,
     tn: u8,
+    sub: u8,
     pfn: u32,
 }
 
@@ -95,6 +96,7 @@ impl T {
             ms: [MsLink::new(), MsLink::new()],
             ch: UmChan::Sdcch,
             tn: 1,
+            sub: 0,
             pfn: 0,
         }
     }
@@ -255,8 +257,8 @@ impl T {
         f[1] = ctl;
         f[2] = ((info.len() as u8) << 2) | 0x01;
         f[3..3 + info.len()].copy_from_slice(info);
-        let (ch, tn) = (self.ch, self.tn);
-        self.ul(ch, tn, 0, fn_, &f);
+        let (ch, tn, sub) = (self.ch, self.tn, self.sub);
+        self.ul(ch, tn, sub, fn_, &f);
     }
 
     fn ms_i(&mut self, sapi: u8, l3: &[u8], fn_: u32) {
@@ -276,8 +278,8 @@ impl T {
         for _ in 0..60 {
             let mut b = [0u8; 23];
             *fn_ += if self.ch == UmChan::Facch { 4 } else { 51 };
-            let (ch, tn) = (self.ch, self.tn);
-            if !self.dl(ch, tn, 0, *fn_, &mut b) {
+            let (ch, tn, sub) = (self.ch, self.tn, self.sub);
+            if !self.dl(ch, tn, sub, *fn_, &mut b) {
                 if self.ch == UmChan::Facch {
                     continue; // speech: no FACCH here
                 }
@@ -327,14 +329,36 @@ impl T {
         let mut b = [0u8; 23];
         self.rach(62, rach, ra);
         assert!(self.find_ia(ra, rach, &mut b), "granted");
+        assert_eq!(b[4] & 0xC7, 0x41, "an SDCCH/8 on TN 1");
         self.ms = [MsLink::new(), MsLink::new()];
         self.ch = UmChan::Sdcch;
         self.tn = 1;
+        self.sub = (b[4] >> 3) & 7;
         *fn_ = (rach / 51 + 6) * 51;
         self.ms_send(0, 0x3F, l3, *fn_ + 15);
         *fn_ += 51;
-        assert!(self.dl(UmChan::Sdcch, 1, 0, *fn_, &mut b));
+        assert!(self.dl(UmChan::Sdcch, 1, self.sub, *fn_, &mut b));
         assert!(b[1] == 0x73 && b[3..3 + l3.len()] == *l3);
+    }
+
+    /// The phone starts anew without a word on any channel it was on, and registers (access in frame `rach`): its
+    /// LOCATION UPDATING REQUEST, the network's ACCEPT, MM INFORMATION and CHANNEL RELEASE, and the MS's DISC.
+    fn ms_restarts(&mut self, rach: u32) {
+        const LUR: [u8; 18] = [
+            0x05, 0x08, 0x70, 0x00, 0xF1, 0x10, 0xFF, 0xFE, 0x33, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+        ];
+        let mut fn_ = 0;
+        self.ms_access(0x05, rach, &LUR, &mut fn_);
+        for mt in [0x02, 0x32, 0x0D] {
+            let l3 = self.ms_wait(0, &mut fn_).unwrap();
+            assert_eq!(l3[1], mt, "{l3:02X?}");
+        }
+        self.ms_send(0, 0x53, &[], fn_ + 15);
+        let mut b = [0u8; 23];
+        for _ in 0..3 {
+            fn_ += 51;
+            self.dl(UmChan::Sdcch, 1, self.sub, fn_, &mut b);
+        }
     }
 
     /// The IMMEDIATE ASSIGNMENT for access burst `ra` in frame `rach`, on the CCCH within five multiframes.

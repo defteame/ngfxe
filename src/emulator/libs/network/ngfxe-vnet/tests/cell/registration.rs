@@ -55,6 +55,51 @@ fn test_registration() {
     roundtrip(&mut t);
 }
 
+/// A phone that restarts with a text on its way to it says nothing more on that channel, and registers anew on another.
+/// The network then gives the old channel up, and the text comes.
+#[test]
+fn a_text_under_way_comes_after_the_phone_restarts() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi there"));
+    let mut fn_ = t.ms_sms_connect(51 * 43 + 5);
+    let first = t.ms_wait(3, &mut fn_).unwrap();
+    t.ms_restarts(51 * 120 + 5);
+    assert!(t.n.ded.iter().all(|d| !d.active), "every channel is free");
+    assert_eq!((t.n.mt_n, t.n.page_left), (1, PAGE_TRIES), "the text held, and paged");
+    let again = t.ms_take_sms(51 * 200 + 5);
+    assert!(first.ends_with(&again), "the same text");
+    assert_eq!((t.n.mt_n, t.n.n_sms_mt), (0, 1));
+    roundtrip(&mut t);
+}
+
+/// The same in a call: it is dropped when the phone registers anew, and the next one comes.
+#[test]
+fn a_call_is_dropped_when_the_phone_restarts() {
+    const PR: [u8; 16] = [
+        0x06, 0x27, 0x07, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+    ];
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    assert!(t.n.call_to_ms(&mut t.fx, b"+15551234"));
+    let mut fn_ = 0;
+    t.ms_access(0x80, 51 * 43 + 5, &PR, &mut fn_);
+    let _setup = t.ms_wait(0, &mut fn_).unwrap();
+    t.ms_i(0, &[0x83, 0x08], fn_ + 15); // CALL CONFIRMED
+    t.ms_assignment(&mut fn_);
+    t.ms_i(0, &[0x83, 0x01], fn_); // ALERTING
+    t.ms_i(0, &[0x83, 0x47], fn_); // CONNECT
+    assert_eq!(t.n.call.state, CallState::Active);
+    t.ms_restarts(51 * 300 + 5);
+    assert_eq!(t.n.call.state, CallState::Null);
+    assert!(t.n.ded.iter().all(|d| !d.active), "every channel is free");
+    assert!(t.n.call_to_ms(&mut t.fx, b"+15551234"));
+    t.ms_access(0x80, 51 * 400 + 5, &PR, &mut fn_);
+    let setup = t.ms_wait(0, &mut fn_).unwrap();
+    assert!(setup[0] == 0x03 && setup[1] == 0x05, "SETUP: {setup:02X?}");
+    roundtrip(&mut t);
+}
+
 #[test]
 fn test_authentication() {
     let c = VnetCell {

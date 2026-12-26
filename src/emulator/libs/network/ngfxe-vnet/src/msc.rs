@@ -220,8 +220,30 @@ impl Vnet {
         self.say(fx, "CM SERVICE ACCEPT");
     }
 
+    /// The MS is known on `di`. It has one RR connection at a time, so another that is still open for it, neither
+    /// released nor the one it is being assigned to or from, ended without a word: the phone restarted on it. That
+    /// channel is freed, its call dropped. A message it was taking stays held, and is paged once `di` is over.
+    fn only_connection(&mut self, fx: &mut Effects, di: usize) {
+        if !self.ded[di].has_imsi {
+            return;
+        }
+        for i in 0..self.ded.len() {
+            let (d, o) = (&self.ded[di], &self.ded[i]);
+            let moves = d.moving_to == i as i32 || o.moving_to == di as i32;
+            if i == di || moves || !o.active || !o.has_imsi || cstr(&o.imsi) != cstr(&d.imsi) {
+                continue;
+            }
+            if o.disconnected || o.wait == Wait::Release {
+                continue; // released: its own end is under way
+            }
+            self.say(fx, "the MS is on another channel: the one before it is lost");
+            self.ded_free(fx, i);
+        }
+    }
+
     /// Acts on the connection's purpose once the MS is known (and authenticated).
     fn proceed(&mut self, fx: &mut Effects, di: usize) {
+        self.only_connection(fx, di);
         match self.ded[di].purpose {
             Purpose::MtSms => self.sms_mt_start(fx, di),
             Purpose::MoSms => self.cm_service_accept(fx, di),
