@@ -152,6 +152,22 @@ impl Uem {
     }
 }
 
+impl Uem {
+    /// Whether a UEMEK plays its third microphone pair from the loudspeaker: the pair selected as the input (4 or 5),
+    /// both converters on and the loudspeaker's amplifier on. The 6230's 05.50 sets this when its radio goes to the
+    /// loudspeaker (`0x15` 0x00D5, `0x16` 0x816B, `0x17` 0x0FEB), and its DSP reads and writes no sound meanwhile, so
+    /// the way from the one converter to the other is the chip's own \[C:run, D\].
+    #[must_use]
+    pub fn mic3_to_loudspeaker(&self) -> bool {
+        const BOTH: u16 = uemek::CODEC_SOUND | uemek::CODEC_MIC;
+        self.uemek().is_some_and(|ek| {
+            matches!(ek.reg[uemek::INPUT_REG] >> uemek::INPUT_SHIFT, 4 | 5)
+                && ek.reg[uemek::CODEC_REG] & BOTH == BOTH
+                && ek.reg[EK_PA_REG] & EK_PA_ON != 0
+        })
+    }
+}
+
 /// 0 dB in Q16: a sound as its words come.
 pub const AS_IT_COMES: u32 = 1 << 16;
 
@@ -239,6 +255,25 @@ mod tests {
         for other in [out(Output::Pa), out(Output::Hf), out(Output::Xear), None] {
             assert_eq!(heard_q16(12_345, other, 6), 12_345);
         }
+    }
+
+    /// The registers the 6230's software leaves with its radio on the loudspeaker, and on the headset before it.
+    #[test]
+    fn the_third_microphone_pair_reaches_the_loudspeaker() {
+        let mut u = uem(Backend::Uemek);
+        let mut set = |r15, r16, r17| {
+            let ek = u.uemek_mut().expect("its second device");
+            (ek.reg[uemek::CODEC_REG], ek.reg[uemek::INPUT_REG], ek.reg[EK_PA_REG]) = (r15, r16, r17);
+            u.mic3_to_loudspeaker()
+        };
+        assert!(set(0x00D5, 0x816B, 0x0FEB));
+        assert!(!set(0x00D5, 0x816B, 0x0FEA), "the amplifier off");
+        assert!(!set(0x0015, 0x816B, 0x0FEB), "the converters off");
+        assert!(
+            !set(0x24D5, 0x6339, 0x0FE3),
+            "a call on the loudspeaker hears the phone's own microphone"
+        );
+        assert!(!set(0x3C15, 0xF96B, 0x0FE6), "the receiver's own input, to a headset");
     }
 
     #[test]

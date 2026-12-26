@@ -89,5 +89,8 @@ phone selects, and its amplifier's gain in 1.5 dB steps.
 The 8310 rings through its buzzer. Its level is the pulse width the firmware sets (`BPWMR`), and its sound the
 buzzer's response (`BuzzerPart`).
 
-The FM station follows the early UEM's radio route (`Uem::fm_gain`), on the 8310. On the other phones it plays as it
-comes at every volume ([known limitations](../reference/known-limitations.md)).
+The FM station follows the early UEM's radio route (`Uem::fm_gain`), on the 8310. On the 6230 it plays by the code of
+the way out it takes, as the codec's sounds do. To a headset that is the receiver's own input. To the loudspeaker the
+software sends it another way: the receiver's sound comes in at the third microphone pair and crosses the chip's
+converters to the amplifier, past the DSP (`Uem::mic3_to_loudspeaker`). On the other phones it plays as it comes at
+every volume ([known limitations](../reference/known-limitations.md)).

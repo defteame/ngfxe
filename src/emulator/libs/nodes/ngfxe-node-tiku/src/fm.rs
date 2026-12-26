@@ -7,8 +7,12 @@
 //! its station, level and stereo flag there. Its sound is analog, from the tuner into the UEME's third microphone pair
 //! and out through its earpiece or headset paths, and never through the DSPs, so it is played here from the host's
 //! built-in sounds (the node's [`SoundStore`](ngfxe_emu_core::surface::SoundStore)), as the UPP node plays it: a
-//! function of the guest's time alone, at the files' level and in mono. The route's gains, the volume and the stereo
-//! pair are not modelled.
+//! function of the guest's time alone, in mono, at the files' level with the phone's setting at its default. The
+//! stereo pair is not modelled.
+//!
+//! The phone sends it two ways: the receiver's own input to a headset's outputs (`Uem::fm_route`), and with the
+//! loudspeaker chosen the third microphone pair through the chip's converters to the loudspeaker
+//! (`Uem::mic3_to_loudspeaker`). The volume keys set the way out's amplifier as they do for the codec's sounds.
 //!
 //! The stream is posted up to [`AHEAD`] past now from where its last clip ends, so nothing here is state: a restored
 //! machine goes on from the mixer's saved clips and its own time. A piece the host has not given is quiet and asked
@@ -19,6 +23,7 @@ use alloc::vec::Vec;
 
 use ngfxe_part_audio::{AUDIO_RATE, Audio, SourceId};
 use ngfxe_part_wireless::air;
+use ngfxe_pmic_uem::level::{SoundOut, scale};
 use ngfxe_sounds::Item;
 
 use crate::devs::Devs;
@@ -36,7 +41,7 @@ const PREFETCH_S: u64 = 30;
 /// The station heard now: the tuner's, while the power chip carries the receiver to its outputs.
 fn station(d: &Devs) -> Option<usize> {
     let tuner = d.tuner.as_ref()?;
-    if d.uem.fm_route() {
+    if d.uem.fm_route() || d.uem.mic3_to_loudspeaker() {
         air::playing_at(tuner.tuner.registers())
     } else {
         None
@@ -102,7 +107,13 @@ pub(crate) fn tick(d: &mut Devs, now: u64) {
         let pcm = given.iter().find(|(id, _)| *id == piece.id)?.1.as_ref()?;
         pcm.get(usize::try_from(at).ok()?).copied()
     };
-    let clip: Vec<i16> = (from..to).map(|s| sample(s).unwrap_or(0)).collect();
+    let mut clip: Vec<i16> = (from..to).map(|s| sample(s).unwrap_or(0)).collect();
+    // the receiver's sound needs the microphone's converter only to reach the loudspeaker: it is played by the way
+    // out's default without one
+    let gain = d
+        .volume
+        .gain(d.uem.sound_out().map(|out| SoundOut { mic: false, ..out }));
+    scale(&mut clip, gain);
     // a full queue refuses the clip and counts it
     let at = d.audio.tick_of(from);
     let _ = d.audio.pcm(SOURCE, at, AUDIO_RATE, &clip);
