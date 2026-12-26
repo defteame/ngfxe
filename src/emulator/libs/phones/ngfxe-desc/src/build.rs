@@ -157,8 +157,9 @@ pub struct BuildPins {
     /// ngfxe's own settings, which the factory writes on every die of the build (the reference die and the one laid
     /// without a product file) after its factory set: each a whole record, written again over the one of its id and
     /// sub-index as the phone writes it. Where ngfxe chooses otherwise than Nokia's factory did: Auto-update of date
-    /// and time On. Each value is the firmware's own record with the one item set, never a phone's; empty where there
-    /// is none, unknown where none is measured.
+    /// and time On, the firmware's own record with the one item set. And what a new phone has and the factory set does
+    /// not write: the 8310's record of the card whose names have voice tags, none yet. Never a phone's; empty where
+    /// there is none, unknown where none is measured.
     pub settings: Fact<&'static [MadeRecord]>,
     /// How the pins are known.
     pub ev: Ev,

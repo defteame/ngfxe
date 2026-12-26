@@ -10,7 +10,7 @@
 //! | the check | — | `ngfxe_fw_facade::fm::compare` |
 //! | FINAL — the window erased, the language pack laid | `--flash stageA.nor --ppm ppm.win --steps 0 --nor-out laid.nor` | [`final_lay`] |
 //! | C — the factory set, the switch-off | `--flash laid.nor --net off --steps 1500000000 --fbus-send 900000000:43:00010001000000000002 --fbus-send 1100000000:15:000100050000 --nor-out final.nor` | [`stage_c`] |
-//! | ngfxe's own settings | — on the die stage C left, each record written again as the phone writes it (Auto-update of date and time On) | `crate::make::settings` |
+//! | ngfxe's own settings | — on the die stage C left, each record written as the phone writes it (Auto-update of date and time On; the 8310's record of its voice tags' SIM card) | `crate::make::settings` |
 //!
 //! Pinned machine options: no landmark set (panic interception off), IRQ delivery on, the built-in SIM, and no network
 //! in stage C (a phone in a factory fixture camps on no cell, so the die does not depend on the virtual cell). Each

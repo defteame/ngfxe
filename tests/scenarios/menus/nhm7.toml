@@ -512,6 +512,66 @@ screen idle-after region={softkeys} timeout=1500M new
 end
 """
 
+[scenario.voice-tag-sim]
+# As voice-tag, after Names > Settings (the seventh) > Memory in use > SIM card (it is Phone and SIM, which saves a new
+# name in the phone). The saved number has the card's mark at its top right.
+log-nhm7 = ['^NET  call from the phone to 5551234$',
+            '^NET  5551234 answers$',
+            '^NET  call cleared by the phone after ']
+script-nhm7 = """
+screen idle region={softkeys} settle=100M timeout=1500M
+key rsk
+screen names new
+key down*6
+screen settings-item new
+key lsk
+screen memory-in-use new
+key lsk
+screen memory-both new
+key down*2
+screen memory-sim new
+key lsk
+screen memory-sim-set settle=60M timeout=600M new
+key end
+screen idle-memory-set region={softkeys} settle=60M timeout=600M new
+key rsk
+screen names new
+key down
+screen add-name new
+key lsk
+screen name-prompt region={softkeys} still={softkeys} timeout=600M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key lsk
+screen number-prompt region=0,0,84,16 still=0,0,84,16 timeout=600M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=600M new
+key lsk
+screen number-on-sim settle=60M timeout=1500M new
+key lsk
+screen number-options new
+key lsk
+screen tag-prompt new
+key lsk
+screen tag-speak region=0,0,60,40 still=0,0,60,40 timeout=600M new
+screen tag-playing region=0,16,84,22 still=0,16,84,22 settle=8M timeout=600M new
+screen tag-saved region=0,0,60,40 still=0,0,60,40 settle=8M timeout=600M new
+screen tagged-on-sim settle=60M timeout=1500M new
+key end
+screen idle-tagged region={softkeys} timeout=600M new
+key rsk hold=40M
+screen dial-speak region=0,0,60,40 still=0,0,60,40 timeout=600M new
+screen dial-found settle=30M timeout=900M new
+wait 250M
+screen in-call timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
 [scenario.browser-home]
 script-nhm7 = """
 use welcome

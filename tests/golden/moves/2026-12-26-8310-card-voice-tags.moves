@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-26): a name on the 8310's SIM card keeps its voice tag, and calling by voice finds it. The
+# machine does not change: MACHINE_BEHAVIOUR stays 36.
+#
+# 06.20 keeps the serial number of the card whose names have its voice tags in permanent-memory record 66/26, ten
+# bytes, and compares it with the card in the phone. Each byte FF is "none yet", and the first tag of a card's name puts
+# that card's number there. Without the record it takes every card for another one: it keeps no tag for the card's names
+# and never writes the record. Nokia's full factory set writes the record, each byte FF; the set of user data, which the
+# factory sends the 8310, does not [C:run: the store after each]. After stage C the factory now writes the record as the
+# full set does, behind Auto-update's (2026-12-21-8310-auto-update).
+#
+# The die differs from the one before in that record alone: 9 bytes of its header at 0x01677A84, behind Auto-update's;
+# its ten bytes of FF and the header's erased ones are as the store had them.
+#
+# [C:run] voice-tag-sim is new: Memory in use set to the SIM card, a name saved there, tagged and called by voice. It
+# fails on the die before: the phone says "Voice tag saved", but the number comes back without the tag's mark
+# (tagged-on-sim), and no call goes out. voice-tag, a name in the phone's own memory, passes on both.
+#
+# The A/B runs both sides on the same dies, so it sees none of this: no line here.
+#
+# Re-recorded, old -> new (SHA-256, the first 16 hex digits, unless said):
+#
+# src/emulator/libs/phones/ngfxe-products-upp/src/products/nhm7/mod.rs, the build's `die` (`ngfxe factory build`), and
+# @ngfxe/core's generated firmware.json with it (`cargo xtask gen ts`):
+#   nhm7-v0620 die: b3d4c2eeaa3094de -> 4e074854996aa621
+#   the other dies: not touched (the factory writes the 8310's alone anew)
+#
+# tests/golden/scenarios/upp/nhm7.json (`ngfxe scenario record`, looked at, `ngfxe scenario accept`):
+#   _dies nhm7-v0620: b3d4c2eeaa3094de -> 4e074854996aa621
+#   _behaviour nhm7-v0620: 35 -> 36, the number it is accepted at
+#   voice-tag-sim: new (settings-item, memory-in-use, memory-both, memory-sim, memory-sim-set, idle-memory-set,
+#     number-on-sim and tagged-on-sim: the number with the card's mark, then with the tag's too); its other 16 are
+#     voice-tag's
+#   the other scenarios: no screen moves
+#
+# tests/golden/schema/boot-layout.tsv: none move (schema_rows on the new die: each layout the recorded one).

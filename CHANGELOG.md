@@ -86,6 +86,8 @@ ngfxe builds its flash image from Nokia's package.
   emulated phone keeps its size while the queue is open.
 - With a headset in and *Use text phone* on in the phone's enhancement settings, an incoming call ended the emulator.
   The call now rings and can be answered.
+- Calling by voice on the 8310 finds the names on the SIM card too. Before, it found only those in the phone's own
+  memory. An 8310 you already have stays as it is; a new one has it.
 
 ### Project
 

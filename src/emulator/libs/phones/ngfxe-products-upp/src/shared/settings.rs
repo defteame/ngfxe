@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! ngfxe's own settings, which the factory writes on every die of a build (`BuildPins::settings`): where ngfxe
-//! chooses otherwise than Nokia's factory did.
+//! chooses otherwise than Nokia's factory did, and a record a new phone has that the factory set does not write.
 //!
 //! Auto-update of date and time, On. The network sends its time after each registration (MM INFORMATION's 10.5.3.9),
 //! and a phone takes it where this setting says so: On sets the clock silently, Confirm first asks, Off (the firmware's
@@ -29,6 +29,14 @@
 //! first copy then, in its store's one page, each other word its own default \[C:run: the store after the setting is
 //! changed in the menus, against a run that opens the setting and leaves it\]. The factory writes that first copy, On.
 //! The 6230 keeps Nokia's Off: its store is little-endian.
+//!
+//! The 8310's card of the voice tags, none yet. 06.20 keeps the serial number of the SIM card whose names have the
+//! phone's voice tags in record 66/26, ten bytes as EF_ICCID holds them, and compares it with the card in the phone. It
+//! keeps a tag for a name on the card, and finds the name by it, only where the two are the same or the record names
+//! none yet, each byte FF; the first such tag puts the card's number there. Without the record it takes every card for
+//! another one, and never writes the record itself. Nokia's full factory set writes it, none yet; the set of user data
+//! that the factory sends the 8310 does not \[C:run: the store after each\]. So the factory writes it. The names in the
+//! phone's own memory do not ask for it.
 
 use ngfxe_desc::{MadePayload, MadeRecord};
 
@@ -57,23 +65,34 @@ pub static AUTO_UPDATE_12: [MadeRecord; 1] = [MadeRecord {
     ]),
 }];
 
-/// Why the setting is written on the 8310: the evidence its build's `settings` carries.
-pub const AUTO_UPDATE_NHM7_WHY: &str = "set On so the phone takes the network's time, ngfxe's choice; Nokia's default \
-                                        is Off: record 96/0's item 8 (Off 3, On 1, Confirm first 2), which 06.20 \
-                                        writes the first time the setting is changed, its other words the \
-                                        firmware's own; the store before and after the setting is changed in the \
-                                        menus written out and compared, against a run that opens the setting and \
-                                        leaves it [C:run] (ngfxe:tests/scenarios/scenarios.toml, network-time; \
-                                        ngfxe_products_upp::shared::settings)";
+/// Why the 8310's two records are written: the evidence its build's `settings` carries.
+pub const SETTINGS_NHM7_WHY: &str = "set On so the phone takes the network's time, ngfxe's choice; Nokia's default is \
+                                     Off: record 96/0's item 8 (Off 3, On 1, Confirm first 2), which 06.20 writes \
+                                     the first time the setting is changed, its other words the firmware's own; the \
+                                     store before and after the setting is changed in the menus written out and \
+                                     compared, against a run that opens the setting and leaves it [C:run] \
+                                     (ngfxe:tests/scenarios/scenarios.toml, network-time). Record 66/26, the card \
+                                     whose names have voice tags: none yet, each byte FF, as Nokia's full factory \
+                                     set writes it and the set of user data does not; without it no voice tag of a \
+                                     name on the card is kept [C:run] (ngfxe:tests/scenarios/scenarios.toml, \
+                                     voice-tag-sim). ngfxe_products_upp::shared::settings";
 
-/// *Auto-update of date and time* On, in the 8310's record of ten words: its first copy, as 06.20 writes it.
-pub static AUTO_UPDATE_NHM7: [MadeRecord; 1] = [MadeRecord {
-    id: 96,
-    sub: 0,
-    payload: MadePayload::Words(&[
-        0x0000, 0x0001, 0x0001, 0x0001, 0x0001, 0x0001, 0x0005, 0x0005, 0x0001, 0x001E,
-    ]),
-}];
+/// The 8310's records. *Auto-update of date and time* On, in ten words: its first copy, as 06.20 writes it. Then the
+/// SIM card whose names have the phone's voice tags: none yet.
+pub static SETTINGS_NHM7: [MadeRecord; 2] = [
+    MadeRecord {
+        id: 96,
+        sub: 0,
+        payload: MadePayload::Words(&[
+            0x0000, 0x0001, 0x0001, 0x0001, 0x0001, 0x0001, 0x0005, 0x0005, 0x0001, 0x001E,
+        ]),
+    },
+    MadeRecord {
+        id: 66,
+        sub: 26,
+        payload: MadePayload::Bytes(&[0xFF; 10]),
+    },
+];
 
 /// Why the setting is written on a phone of the older store: the evidence its build's `settings` carries.
 pub const AUTO_UPDATE_OLDER_WHY: &str = "set On so the phone takes the network's time, ngfxe's choice; Nokia's default \
@@ -133,7 +152,7 @@ mod tests {
         for (r, words) in [
             (&AUTO_UPDATE_10[0], 10),
             (&AUTO_UPDATE_12[0], 12),
-            (&AUTO_UPDATE_NHM7[0], 10),
+            (&SETTINGS_NHM7[0], 10),
         ] {
             assert_eq!((r.id, r.sub, r.len()), (96, 0, words * 2));
             assert_eq!(
@@ -142,6 +161,14 @@ mod tests {
                 "item 8: On"
             );
         }
+    }
+
+    /// The 8310's card of the voice tags: a card's serial number long, and none.
+    #[test]
+    fn a_new_8310_knows_no_card_of_voice_tags() {
+        let r = &SETTINGS_NHM7[1];
+        assert_eq!((r.id, r.sub, r.len()), (66, 26, 10));
+        assert!(r.bytes().all(|b| b == 0xFF), "no card yet");
     }
 
     /// The older store's records: On in the setting's word, and each the length its build's record is.

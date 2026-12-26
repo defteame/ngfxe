@@ -2513,6 +2513,15 @@ screen card-tagged timeout=600M new
 end
 """
 
+[scenario.voice-tag-sim]
+title       = "Contacts: Add voice tag for a contact on the SIM card, and a call by voice"
+builds      = ["nhm7-v0620"]
+long        = true
+goldens-from = "voice-tag"
+# As voice-tag, with the contact saved to the SIM card. The 8310 keeps tags for one card's names, by the card's serial
+# number in its permanent memory, where a new phone has none yet; without that record it keeps no tag of any card's.
+args = ["--mic", "{word}"]
+
 [scenario.voice-tag-silent]
 title       = "Contacts: Add voice tag, and nothing said"
 builds      = ["rh20-0408", "rh20-0634"]

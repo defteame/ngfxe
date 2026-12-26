@@ -381,10 +381,7 @@ static PINS_0620: BuildPins = BuildPins {
         sha256: "fc125c78f490dd7a20c8f032d95ef4cbd3420dee9a8e9fcfe333a367bc6ee45a",
     }),
     board: &NHM7_0801,
-    settings: Fact::d(
-        &shared::settings::AUTO_UPDATE_NHM7,
-        shared::settings::AUTO_UPDATE_NHM7_WHY,
-    ),
+    settings: Fact::d(&shared::settings::SETTINGS_NHM7, shared::settings::SETTINGS_NHM7_WHY),
     ev: Ev::c(
         "survey:boards (the package as the library holds it, its members for 0504485.ini; the MCU image decrypted, its \
          SHA-256 the catalog's key) [C:run]",
@@ -412,7 +409,7 @@ pub static V0620: Build = Build {
     )],
     accessory_ids: None,
     status: BuildStatus::Verified {
-        die: "b3d4c2eeaa3094deb362f8768cf4e5870c6cc6f6ea195545f59118de2b67fb42",
+        die: "4e074854996aa621692fc2f430a34d6282a487b79860925693d8f1a136b84087",
         shard: SHARD,
         bare_die: None,
         dsp: DspDefaults::All(DspImpl::Lle),
