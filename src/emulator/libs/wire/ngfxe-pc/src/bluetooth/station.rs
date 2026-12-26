@@ -23,7 +23,7 @@ use ngfxe_digest::mix::SplitMix64;
 
 use super::l2cap::{self, Channels, PSM_RFCOMM, PSM_SDP};
 use super::rfcomm::{self, Mux};
-use super::sdp::{self, Record};
+use super::sdp::{self, Record, Uuid};
 use super::written;
 use crate::error::repr;
 use crate::obex::server::{Happened, Inbox, Received};
@@ -43,6 +43,8 @@ const FEATURES: [u8; 8] = [0xFF, 0x07, 0x04, 0, 0, 0, 0, 0];
 const PAGE: Duration = Duration::from_secs(12);
 /// How long a link this side asked for stays without a channel on it.
 const IDLE: Duration = Duration::from_secs(2);
+/// How long a line stays open for the next job: a person reads a folder before the next click.
+const KEPT: Duration = Duration::from_secs(60);
 
 /// What the other device is.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -194,6 +196,15 @@ struct End {
     got: VecDeque<Vec<u8>>,
 }
 
+/// A line of a job's that stays open for the next one.
+#[derive(Copy, Clone, Debug)]
+struct Kept {
+    /// The phone's service it is to.
+    service: Uuid,
+    id: u32,
+    until: Duration,
+}
+
 /// A link.
 #[derive(Clone, Debug)]
 struct Link {
@@ -233,6 +244,7 @@ pub struct Station {
     link: Option<Link>,
     ends: Vec<End>,
     next_end: u32,
+    kept: Option<Kept>,
     keys: u64,
     /// The outcome of the last pairing on this link: 0, or the reason it failed.
     pub(super) pairing: Option<u8>,
@@ -255,6 +267,7 @@ impl Station {
             link: None,
             ends: Vec::new(),
             next_end: 0,
+            kept: None,
             keys: 0,
             pairing: None,
             records,
@@ -338,6 +351,9 @@ impl Station {
         if let Some(t) = l.idle {
             at = at.min(t + IDLE);
         }
+        if let Some(k) = self.kept {
+            at = at.min(k.until);
+        }
         Some(at)
     }
 
@@ -382,6 +398,12 @@ impl Station {
             let phone = l.phone;
             self.say(phone, Body::Poll);
         }
+        if self
+            .kept
+            .is_some_and(|k| now >= k.until || self.state(k.id) != State::Open)
+        {
+            self.drop_kept();
+        }
         self.settle();
         let Some(l) = self.link.as_ref() else { return };
         if l.idle.is_some_and(|t| now >= t + IDLE) {
@@ -409,6 +431,7 @@ impl Station {
             }
             self.events.push(Event::Unlinked { phone: l.phone });
         }
+        self.drop_kept();
     }
 
     /// A link with `phone`.
@@ -886,9 +909,43 @@ impl Station {
         self.settle();
     }
 
-    /// A job is over, however it ended: its ends are closed.
+    /// Leaves the line `id` to the phone's `service` open for the next job that wants it, for [`KEPT`]: the phone asks
+    /// its person at each new one.
+    pub(super) fn keep(&mut self, service: Uuid, id: u32) {
+        self.drop_kept();
+        let until = self.now + KEPT;
+        self.kept = Some(Kept { service, id, until });
+    }
+
+    /// The line an earlier job left open to the phone's `service`, this job's from now on.
+    pub(super) fn take_kept(&mut self, service: Uuid) -> Option<u32> {
+        let k = self
+            .kept
+            .filter(|k| k.service == service && self.state(k.id) == State::Open)?;
+        self.kept = None;
+        Some(k.id)
+    }
+
+    fn drop_kept(&mut self) {
+        if let Some(k) = self.kept.take() {
+            self.close(k.id);
+        }
+    }
+
+    /// Whether nothing is under way on the link: it is there for a kept line alone.
+    #[must_use]
+    pub fn rests(&self) -> bool {
+        let kept = self.kept.is_some() && self.ends.len() == 1;
+        kept && self
+            .link
+            .as_ref()
+            .is_some_and(|l| l.out.is_empty() && l.inboxes.is_empty() && !l.code_asked)
+    }
+
+    /// A job is over, however it ended: its ends are closed, but for a line it kept.
     pub fn end_job(&mut self) {
-        while let Some(id) = self.ends.first().map(|e| e.id) {
+        let kept = self.kept.map(|k| k.id);
+        while let Some(id) = self.ends.iter().map(|e| e.id).find(|id| Some(*id) != kept) {
             self.close(id);
         }
         // a call nobody waits for any more

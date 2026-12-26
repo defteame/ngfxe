@@ -62,6 +62,12 @@ impl<L: Line> OnLine<L> {
             packets: VecDeque::new(),
         }
     }
+
+    /// The line without the session.
+    #[must_use]
+    pub fn into_line(self) -> L {
+        self.line
+    }
 }
 
 impl<L: Line> Carrier for OnLine<L> {

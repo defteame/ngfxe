@@ -5,6 +5,7 @@
 //! A service is always looked up in the phone's own records ([`services`]): the RFCOMM server it is at differs from
 //! phone to phone and from build to build. [`Rfcomm`] is the way to one, a [`Line`], and carries OBEX.
 
+use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -328,15 +329,39 @@ pub struct Rfcomm {
     io: Io,
     radio: Radio,
     id: u32,
+    /// The phone's service it is to.
+    service: Uuid,
+    /// It stays open though this is dropped.
+    kept: bool,
 }
 
 impl Drop for Rfcomm {
     fn drop(&mut self) {
-        self.radio.with(|s| s.close(self.id));
+        if !self.kept {
+            self.radio.with(|s| s.close(self.id));
+        }
     }
 }
 
 impl Rfcomm {
+    /// The line an earlier job left open to the service of the class `u`, when there is one.
+    fn kept(io: &Io, radio: &Radio, u: Uuid) -> Option<Rfcomm> {
+        let id = radio.with(|s| s.take_kept(u))?;
+        Some(Rfcomm {
+            io: io.clone(),
+            radio: radio.clone(),
+            id,
+            service: u,
+            kept: false,
+        })
+    }
+
+    /// Leaves it open for the next job that wants the same service, for a while.
+    fn keep(mut self) {
+        self.kept = true;
+        self.radio.with(|s| s.keep(self.service, self.id));
+    }
+
     /// Opens the service of the class `u`, over the link there is.
     ///
     /// # Errors
@@ -357,6 +382,8 @@ impl Rfcomm {
             io: io.clone(),
             radio: radio.clone(),
             id,
+            service: u,
+            kept: false,
         };
         if opened(io, radio, id).await {
             Ok(line)
@@ -404,16 +431,27 @@ impl Line for Rfcomm {
 ///
 /// The phone has no such service, or refused it; the link's.
 pub async fn obex(io: &Io, radio: &Radio, service: &Service, max: u16) -> Result<(OnLine<Rfcomm>, Client), Error> {
-    let u = match service {
+    let mut line = OnLine::new(Rfcomm::open(io, radio, class(service), service.name()).await?);
+    let client = Client::connect(&mut line, target(service), max).await?;
+    Ok((line, client))
+}
+
+/// The same by the line an earlier job left open; none when there is none, or the phone ended it since.
+async fn again(io: &Io, radio: &Radio, service: &Service, max: u16) -> Option<(OnLine<Rfcomm>, Client)> {
+    let mut line = OnLine::new(Rfcomm::kept(io, radio, class(service))?);
+    let client = Client::connect(&mut line, target(service), max).await.ok()?;
+    Some((line, client))
+}
+
+/// The class a service has in the phone's records.
+const fn class(service: &Service) -> Uuid {
+    match service {
         Service::PcSuite => PC_SUITE,
         Service::FileTransfer => sdp::short(uuid::FILE_TRANSFER),
         Service::ObjectPush => sdp::short(uuid::OBJECT_PUSH),
         Service::MRouter => sdp::short(uuid::SERIAL_PORT),
         Service::Other { uuid, .. } => *uuid,
-    };
-    let mut line = OnLine::new(Rfcomm::open(io, radio, u, service.name()).await?);
-    let client = Client::connect(&mut line, target(service), max).await?;
-    Ok((line, client))
+    }
 }
 
 /// `steps` on the phone's contacts with its PC Suite service, the phone looked for up to `timeout`.
@@ -428,7 +466,7 @@ pub async fn contacts(
     timeout: Duration,
 ) -> Result<Vec<ContactAnswer>, Error> {
     connect(io, radio, timeout).await?;
-    mrouter::contacts::on(serial(io, radio).await?, 1, steps, timeout).await
+    mrouter::contacts::on(Box::pin(serial(io, radio)).await?, 1, steps, timeout).await
 }
 
 /// `steps` on the phone's calendar, as [`contacts`].
@@ -443,7 +481,7 @@ pub async fn calendar(
     timeout: Duration,
 ) -> Result<Vec<CalendarAnswer>, Error> {
     connect(io, radio, timeout).await?;
-    mrouter::calendar::on(serial(io, radio).await?, 1, steps, timeout).await
+    mrouter::calendar::on(Box::pin(serial(io, radio)).await?, 1, steps, timeout).await
 }
 
 /// The line to the phone's PC Suite service. The phone makes it: a line to its serial port only tells it who wants the
@@ -453,6 +491,8 @@ async fn serial(io: &Io, radio: &Radio) -> Result<Rfcomm, Error> {
         io: io.clone(),
         radio: radio.clone(),
         id: radio.with(super::station::Station::offer_serial),
+        service: sdp::short(uuid::SERIAL_PORT),
+        kept: false,
     };
     let asked = Rfcomm::open(io, radio, sdp::short(uuid::SERIAL_PORT), Service::MRouter.name()).await;
     match asked {
@@ -497,7 +537,8 @@ pub async fn push(
     })
 }
 
-/// Does `steps` with the phone's `service` in one session, the phone looked for up to `timeout`.
+/// Does `steps` with the phone's `service` in one session, the phone looked for up to `timeout`. The line under it stays
+/// open a while for the next such job.
 ///
 /// # Errors
 ///
@@ -510,14 +551,20 @@ pub async fn files(
     timeout: Duration,
     obex_max: usize,
 ) -> Result<Vec<FileAnswer>, Error> {
-    connect(io, radio, timeout).await?;
     if *service == Service::MRouter {
-        return mrouter::files::on(serial(io, radio).await?, 1, steps, timeout).await;
+        connect(io, radio, timeout).await?;
+        return mrouter::files::on(Box::pin(serial(io, radio)).await?, 1, steps, timeout).await;
     }
     let max = u16::try_from(obex_max).unwrap_or(u16::MAX);
-    let (mut line, client) = obex(io, radio, service, max).await?;
+    let (mut line, client) = if let Some(s) = again(io, radio, service, max).await {
+        s
+    } else {
+        connect(io, radio, timeout).await?;
+        obex(io, radio, service, max).await?
+    };
     let done = run(&mut line, &client, service, steps, obex_max).await?;
-    // the phone writes a file out when the session ends
+    // the phone writes a file out when the session ends; the line stays, or its person is asked again at each look
     client.disconnect(&mut line).await?;
+    line.into_line().keep();
     Ok(done)
 }

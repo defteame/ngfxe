@@ -626,6 +626,33 @@ fn the_phones_folders_in_one_session() {
 }
 
 #[test]
+fn the_line_for_files_stays_open_for_the_next_look() {
+    let mut r = Room::new();
+    let look = || files(vec![FileStep::Drives]);
+    let lines = |r: &Room| r.notes().iter().filter(|n| n.contains("RFCOMM server 12")).count();
+    assert!(matches!(r.job(look()), Ok(Outcome::Files(_))));
+    assert!(!r.pc.active(), "nothing is under way on it");
+    assert!(!r.run(30_000, |r| r.phone.handle.is_none()));
+    assert!(matches!(r.job(look()), Ok(Outcome::Files(_))));
+    assert_eq!((lines(&r), r.phone.links), (1, 1), "the phone was asked once");
+    // a file for the Inbox goes beside it, by a line of its own
+    assert!(matches!(r.job(push("a.vcf", b"1")), Ok(Outcome::Pushed(_))));
+    assert!(matches!(r.job(look()), Ok(Outcome::Files(_))));
+    assert_eq!((lines(&r), r.phone.links), (1, 1));
+    // nobody looks any more
+    assert!(!r.run(55_000, |r| r.phone.handle.is_none()));
+    assert!(r.run(10_000, |r| r.phone.handle.is_none()));
+    assert!(matches!(r.job(look()), Ok(Outcome::Files(_))));
+    assert_eq!((lines(&r), r.phone.links), (2, 2));
+    // out of reach meanwhile
+    r.near = false;
+    assert!(r.run(40_000, |r| r.phone.handle.is_none()));
+    r.near = true;
+    assert!(matches!(r.job(look()), Ok(Outcome::Files(_))));
+    assert_eq!((lines(&r), r.phone.links), (3, 3));
+}
+
+#[test]
 fn what_the_phone_offers() {
     let mut r = Room::new();
     let Ok(Outcome::Services(s)) = r.job(Job::Services { timeout: LOOK }) else {

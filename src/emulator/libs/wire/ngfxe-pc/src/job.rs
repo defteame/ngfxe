@@ -597,10 +597,11 @@ impl Pc {
         self.radio.is_some() || self.listening
     }
 
-    /// Whether something is under way with the phone, a job or not: a call, a link.
+    /// Whether something is under way with the phone, a job or not: a call, a link with more on it than a line kept for
+    /// the next job.
     #[must_use]
     pub fn active(&self) -> bool {
-        self.busy() || self.io.held() || self.radio.as_ref().is_some_and(|r| r.with(|s| s.busy()))
+        self.busy() || self.io.held() || self.radio.as_ref().is_some_and(|r| r.with(|s| s.busy() && !s.rests()))
     }
 
     /// Whether a job runs or waits.
