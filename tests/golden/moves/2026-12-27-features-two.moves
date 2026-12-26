@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-27): MACHINE_BEHAVIOUR 36 -> 38 (the UPP node). 37 is left out: nothing was made under it. What
+# the number stands for is in docs/architecture/machine.md; here, what the A/B sees of it, from 607ae9a52c, over the
+# default legs and the 17 builds [C:run].
+#
+# 1. The number itself, in every snapshot.
+# 2. The radio front end's receive run ends at its program's last entry (2026-12-26-receive-program-end.moves). Ten
+#    builds answer a search for a network about 20 to 35 steps earlier or count their runs otherwise, so their radio's
+#    and their DSP's sections, the DSP's log and the runs' counts differ; on 05.22 of the RM-30 and on the RH-37 the
+#    transmit and receive programs' own section and count line alone. No screen moves. With that one change taken out
+#    of the head, the ten differ from the base in the number alone.
+# 3. The camera's photo (2026-12-25-camera-photo-layout.moves and -photo-quality.moves name its screens): the count of
+#    the values a loop reads, in `run.err`, beside them.
+# 4. An accessory that names itself answers as one whose button is up. On the base voice dialling began by itself with
+#    a car kit or a headset attached, so the scenarios `accessory-plug`, `car-kit` and `loopset` stop there; here they
+#    run to their end.
+#
+# The rest of the number (the charging of an empty phone, a battery's last percent, a restart into a kept mode, night
+# mode) is outside these legs; the tests of the parts and the long tier's trials hold it.
+#
+# The A/B of these screens runs with `--scenario-mode record`.
+
+expect boot/*/*.snap#machine,header
+allow scenarios/**/*.snap#machine,header
+
+expect boot/nhl4jx-v0541/boot.out
+expect boot/nhl4jx-v0541/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.helgo,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+expect dsp/nhl4jx-v0541/dsp.out
+allow scenarios/*/nhl4jx-v0541/**/run.out
+allow scenarios/starts/nhl4jx-v0541/**/maker-*.txt
+allow scenarios/starts/nhl4jx-v0541/**/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.helgo,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+expect boot/nhm7-v0620/boot.out
+expect boot/nhm7-v0620/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,mfi.cell,rf.hagar,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+expect dsp/nhm7-v0620/dsp.out
+allow scenarios/*/nhm7-v0620/**/run.out
+allow scenarios/starts/nhm7-v0620/**/maker-*.txt
+allow scenarios/starts/nhm7-v0620/**/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,mfi.cell,rf.hagar,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+allow scenarios/*/nhm7-v0620/**/run.err
+expect boot/npl5-v0317/boot.out
+expect boot/npl5-v0317/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.helgo,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle,upp.pll.MCUPLL.lle
+expect dsp/npl5-v0317/dsp.out
+allow scenarios/*/npl5-v0317/**/run.out
+allow scenarios/starts/npl5-v0317/**/maker-*.txt
+allow scenarios/starts/npl5-v0317/**/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.helgo,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle,upp.pll.MCUPLL.lle
+expect boot/rh18-v0811/boot.out
+expect boot/rh18-v0811/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,polldet,rf.mjoelner,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+expect dsp/rh18-v0811/dsp.out
+allow scenarios/*/rh18-v0811/**/run.out
+allow scenarios/starts/rh18-v0811/**/maker-*.txt
+allow scenarios/starts/rh18-v0811/**/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,polldet,rf.mjoelner,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+expect boot/rh19-v0310/boot.out
+expect boot/rh19-v0310/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.mjoelner,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+expect dsp/rh19-v0310/dsp.out
+allow scenarios/*/rh19-v0310/**/run.out
+allow scenarios/starts/rh19-v0310/**/maker-*.txt
+allow scenarios/starts/rh19-v0310/**/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.mjoelner,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+expect boot/rh19-v0631/boot.out
+expect boot/rh19-v0631/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.mjoelner,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+expect dsp/rh19-v0631/dsp.out
+allow scenarios/*/rh19-v0631/**/run.out
+allow scenarios/starts/rh19-v0631/**/maker-*.txt
+allow scenarios/starts/rh19-v0631/**/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.mjoelner,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+expect boot/rh37-v0622/boot.out
+expect boot/rh37-v0622/*.snap#upp.mfi.fsm
+expect dsp/rh37-v0622/dsp.out
+allow scenarios/*/rh37-v0622/**/run.out
+allow scenarios/starts/rh37-v0622/**/maker-*.txt
+allow scenarios/starts/rh37-v0622/**/*.snap#upp.mfi.fsm
+expect boot/rm30-v0352/boot.out
+expect boot/rm30-v0352/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.helgo,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle,upp.pll.MCUPLL.lle
+expect dsp/rm30-v0352/dsp.out
+allow scenarios/*/rm30-v0352/**/run.out
+allow scenarios/starts/rm30-v0352/**/maker-*.txt
+allow scenarios/starts/rm30-v0352/**/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.helgo,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle,upp.pll.MCUPLL.lle
+expect boot/rm30-v0522/boot.out
+expect boot/rm30-v0522/*.snap#upp.mfi.fsm
+expect dsp/rm30-v0522/dsp.out
+allow scenarios/*/rm30-v0522/**/run.out
+allow scenarios/starts/rm30-v0522/**/maker-*.txt
+allow scenarios/starts/rm30-v0522/**/*.snap#upp.mfi.fsm
+expect boot/rm4-v0811/boot.out
+expect boot/rm4-v0811/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.mjoelner,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+expect dsp/rm4-v0811/dsp.out
+allow scenarios/*/rm4-v0811/**/run.out
+allow scenarios/starts/rm4-v0811/**/maker-*.txt
+allow scenarios/starts/rm4-v0811/**/*.snap#lead3,lead3.io,lead3.rhea,lead3.space,rf.mjoelner,upp.ctsi,upp.ctsi.dsp,upp.mfi.fsm,upp.mfi.lle
+
+allow scenarios/camera/*/**/run.err
+allow scenarios/accessory-plug/*/**
+allow scenarios/car-kit/*/**
+allow scenarios/loopset/*/**
