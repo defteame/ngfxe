@@ -630,11 +630,12 @@ impl Fab {
             }
         }
         self.drain();
-        // the codec interface's frames, as the power chip's converters stand, the microphone's words through its path
+        // the codec interface's frames, as its clock and the power chip stand, the microphone's words through its path
         // (LLE mode starts it; crate::codec)
         {
             let d = &mut *self.d;
-            d.sound.tick(now, d.uem.codec_control(), &d.mic, &mut self.cx.fx);
+            let control = d.codec_control();
+            d.sound.tick(now, control, &d.mic, &mut self.cx.fx);
         }
         self.drain();
         // the DSP's own DMA: the transfers that ended (LLE mode; crate::dma)

@@ -11,8 +11,9 @@
 //! | `HW_AudioInt` ([`wiring::UIF_CODEC`]) announces each frame | \[C:fw\] the DSP's vector 4 handler (`0x019EAC`) serves it and acknowledges its bit (`0x01A288`) |
 //! | five words a frame each way | \[C:fw\] the handler reads five of `UIFCTDB` (`0x019F28`) and writes five to `UIFCRDB` (`0x01A27C`); the program names no other register of the interface |
 //! | the MCU writes `UIFCRCR` ← `0x3C00` | \[C:fw\] the cellular software's `0x52A29DAC`, the one routine that names the register, once it has switched the interface's clock off |
-//! | it is taken as started from reset | \[S\] in place of its clock, `CTSIMCUCCSR2` bit 4, which the node latches and does not follow. \[C:fw\] the cellular software sets the bit (`0x52A29DA0`, by `0x52A2E230`; the 6600's `0x52A2B078`) before it powers a converter for a sound or for its check of the accessories, clears it (`0x52A29DAC`) some time after the last sound, and keeps a byte that says whether it is set (`0x800CC638`; the 6600's `0x800C6DC0`), 0 at power-on. \[D\] that the bit is the interface's clock: from that order, and from the GPRS cipher's bit 7, set only while the cipher works (`0x52A7BB7A` to `0x52A7BC1E`). So a phone's first sound needs no write to `UIFCRCR`: a 6600 that an alarm switches on plays the alarm before there is one \[C:run\] |
-//! | it runs while a converter of the power chip is powered | \[S\] the UPP's rule; C:run: as S60's first sound begins, `UIFCRCR` holds `0x3C00` and the power chip's second device `0x3440` at `0x15`, the sound's converter (bit 6) on (`ngfxe_pmic_uem::Uem::codec_control`) |
+//! | it is taken as started from reset | \[S\] a phone's first sound needs no write to `UIFCRCR`: a 6600 that an alarm switches on plays the alarm before there is one \[C:run\] |
+//! | it runs on its own clock, `CTSIMCUCCSR2`/`CCCR2` bit 4 | \[C:fw\] the cellular software sets the bit (`0x52A29DA0`, by `0x52A2E230`; the 6600's `0x52A2B078`) for a sound or for its check of the accessories, clears it (`0x52A29DAC`) some time after the last sound, and keeps a byte that says whether it is set (`0x800CC638`; the 6600's `0x800C6DC0`), 0 at power-on. \[D\] that the bit is the interface's clock: from that order, and from the GPRS cipher's bit 7, set only while the cipher works (`0x52A7BB7A` to `0x52A7BC1E`). C:run: the 7610's recorders power the microphone's converter 8 to 9 ms before they set it |
+//! | and while a converter of the power chip is powered | \[S\] the UPP's rule; C:run: as S60's first sound begins, `UIFCRCR` holds `0x3C00` and the power chip's second device `0x3440` at `0x15`, the sound's converter (bit 6) on (`ngfxe_pmic_uem::Uem::codec_control`) |
 //!
 //! The host hears what the DSP writes, whichever output the phone plays it on: the mixer models no routing, as on the
 //! UPP. Each frame's microphone word is the microphone's sample through the power chip's microphone path
@@ -28,6 +29,7 @@ use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_core::{Effects, ResultCode, lle};
 use ngfxe_ip_upp::uif::codec::{self, UifCodec};
 use ngfxe_part_audio::{Audio, Mic, SourceId};
+use ngfxe_pmic_uem::Uem;
 use ngfxe_pmic_uem::audio::{CODEC_ON, MIC_ON};
 
 use crate::wiring;
@@ -43,6 +45,17 @@ const DEBT: &[Fidelity] = &[
         target: Rung::L2,
     },
 ];
+
+/// The codec interface's clock in `CTSIMCUCCSR2`/`CCCR2`'s word.
+pub(crate) const CLOCK: u16 = 0x0010;
+
+/// What the codec interface runs by: the power chip's converters and microphone path as `uem` has them
+/// (`ngfxe_pmic_uem::Uem::codec_control`), both converters off to it while its clock is, in the CTSI's word `clocks`
+/// ([`CLOCK`]).
+pub(crate) fn control(uem: &Uem, clocks: u16) -> u16 {
+    let run = if clocks & CLOCK != 0 { 0 } else { CODEC_ON | MIC_ON };
+    uem.codec_control() & !run
+}
 
 /// The codec interface and the mixer behind it.
 pub struct Sound {
@@ -83,11 +96,11 @@ impl Sound {
         self.mixer.stop_all(now);
     }
 
-    /// The device phase's codec interface at node tick `now`, the power chip's converters at `control`
-    /// (`ngfxe_pmic_uem::Uem::codec_control`): each frame ended by then joins its clip, which goes to the mixer once
-    /// full, the microphone's next sample from `mic` goes in through the power chip's microphone path
-    /// (`ngfxe_ip_upp::uif::codec::mic_word`, silence while the path is off), and the frame raises its interrupt; then
-    /// the interface follows the converters.
+    /// The device phase's codec interface at node tick `now`, its clock and the power chip's converters at `control`
+    /// ([`control`]): each frame ended by then joins its clip, which goes to the mixer once full; the microphone's next
+    /// sample from `mic` goes in through the power chip's microphone path (`ngfxe_ip_upp::uif::codec::mic_word`,
+    /// silence while the path is off), and the frame raises its interrupt; then the interface follows its clock and the
+    /// converters.
     pub(crate) fn tick(&mut self, now: u64, control: u16, mic: &Mic, fx: &mut Effects) {
         while self.codec.due() <= now {
             let at = self.codec.due();
@@ -279,6 +292,30 @@ mod tests {
         for k in 0..FRAME_WORDS {
             assert_eq!(r.rd(CTDB, end + 10 + k as u64), 0, "the path off");
         }
+    }
+
+    /// The interface runs on its clock: a recorder powers the microphone's converter some milliseconds before it, and
+    /// until the clock is on no frame ends and the DSP is asked for nothing. It stops with the clock, the converter
+    /// still on.
+    #[test]
+    fn no_frame_runs_without_its_clock() {
+        use ngfxe_pmic_uem::{Backend, uemek};
+        let mut uem = Uem::new(Backend::Uemek, crate::TIME_BASE.step_hz()).expect("a power chip");
+        uem.uemek_mut().expect("its second device").reg[uemek::CODEC_REG] |= uemek::CODEC_MIC;
+        // the clock's word: other clocks on, its own off, then on
+        let [off, on] = [0xFFEF, 0x0010].map(|clocks| control(&uem, clocks));
+        assert_eq!([off, on].map(|c| c & (CODEC_ON | MIC_ON)), [0, MIC_ON]);
+        let mut r = Rig::new();
+        r.wr(MCU, CRCR, 0x3C00, 10);
+        let start = 100 + 208_000; // 8 ms
+        r.tick(100, off);
+        assert_eq!(r.s.due(), u64::MAX, "the converter alone");
+        r.tick(start, on);
+        assert_eq!((r.s.due(), r.raised.0.len()), (start + FRAME, 0));
+        r.tick(start + 3 * FRAME, on);
+        assert_eq!(r.raised.0.len(), 3);
+        r.tick(start + 3 * FRAME + 10, off);
+        assert_eq!(r.s.due(), u64::MAX, "the clock off, the converter on");
     }
 
     /// The interface's five registers are its own in LLE mode; the keyboard's and the CBUS master's are UIF's.

@@ -60,7 +60,7 @@ pub(crate) struct Truth {
     pub(crate) dspmif: DspMif,
     pub(crate) codec: UifCodec,
     pub(crate) net: Box<dyn Network>,
-    /// The power chip's converters (`ngfxe_pmic_uem::Uem::codec_control`).
+    /// The codec interface's clock and the power chip's converters ([`crate::codec::control`]).
     pub(crate) audio: u16,
     pub(crate) api: Vec<u8>,
     /// The SDRAM's bytes from an offset.
@@ -202,7 +202,7 @@ impl Fab {
             dspmif: d.dspmif.clone(),
             codec: d.sound.codec.clone(),
             net: d.net.twin()?,
-            audio: d.uem.codec_control(),
+            audio: d.codec_control(),
             api: self.mem.stores.bytes(d.api_ram).to_vec(),
             sdram: page.map_or((0, Vec::new()), |(s, off)| {
                 let at = off & !(PAGE - 1);

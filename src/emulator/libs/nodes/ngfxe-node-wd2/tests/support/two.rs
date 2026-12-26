@@ -889,6 +889,7 @@ pub(crate) fn sounding(code: &[u32], program: &[u8]) -> Wd2Node {
 /// The node with the sound's converter powered.
 pub(crate) fn powered(mut n: Wd2Node) -> Wd2Node {
     n.fab_mut().d.uem.uemek_mut().unwrap().reg[uemek::CODEC_REG] |= uemek::CODEC_SOUND;
+    n.fab_mut().d.ctsi.cc2 |= 0x0010; // the codec interface's clock, as the cellular software sets it before a sound
     n
 }
 

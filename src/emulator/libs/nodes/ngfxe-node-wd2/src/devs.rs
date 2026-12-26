@@ -466,6 +466,11 @@ impl CtsiPorts for CtsiPeers<'_> {
 }
 
 impl Devs {
+    /// What the codec interface runs by, its clock and the power chip ([`crate::codec::control`]).
+    pub(crate) fn codec_control(&self) -> u16 {
+        crate::codec::control(&self.uem, self.ctsi.cc2)
+    }
+
     /// The CTSI's two outputs as levels at their sources of both interrupt controllers (`cascade`).
     pub fn cascade(&mut self) {
         cascade(&self.ctsi, &mut self.icv, &mut self.ficv);
