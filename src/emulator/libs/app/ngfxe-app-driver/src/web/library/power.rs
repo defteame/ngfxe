@@ -17,7 +17,7 @@ use ngfxe_emu_proto::api::BlobKind;
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::ImageSource;
 use ngfxe_emu_session::SessionInputs;
-use ngfxe_emu_session::inputs::{InputError, InputWhy};
+use ngfxe_emu_session::inputs::InputError;
 use ngfxe_emu_session::snapshot;
 use ngfxe_hostlink::frontend::inputs as host_inputs;
 
@@ -27,6 +27,7 @@ use super::scan::{dir_of, nand_lost, nand_of, put_with, refresh, row, settle};
 use super::{keeper_caught_up, now_unix, sleep_ms, store_of, zone};
 use crate::driver::{KeptSuite, Launch, Live, Phone};
 use crate::dsp;
+use crate::kept::DieFrom;
 use crate::web::host::{Kept, plain};
 use crate::web::owner;
 use crate::web::{Shared, answer, display_blank, failed, kick_keeper, notice, schedule, serve_requests};
@@ -717,10 +718,12 @@ pub(in crate::web) async fn power_on(
     for note in l.notes {
         notice(w, Notice::info(note));
     }
-    // what the phone was made as, where today's defaults differ
+    // what the phone was made as, where today's defaults differ, and what its image came without
+    let mut without = None;
     if is_phone && let Some(r) = record_of(&store, &dir).await {
         let resolved = img.machine.as_ref().map_or("", |m| m.board_id.as_str());
         ngfxe_app_shell::pins::apply(&r, &mut so, resolved);
+        without = Some(r.without);
     }
     // the page's DSP is the session's machine option, never the phone's `options.toml`; in LLE mode the cell and the
     // microphone follow the options as for the stand-in
@@ -768,15 +771,25 @@ pub(in crate::web) async fn power_on(
     }
     let own = snap.is_none().then_some(own_card.as_str());
     let card_job = super::media::read_beside(&store, &so, &start_from, own, &newer, &mut inputs).await;
-    // the same phone where its image is gone: said in plain words, since the session would name files
-    if from_kept_die
-        && snap.is_none()
-        && inputs.media.iter().any(|(slot, m)| {
-            slot.0.ends_with(crate::kept::NAND) && m.as_ref().is_err_and(|e| e.why == InputWhy::Missing)
-        })
-    {
+    // a medium that is not there is laid erased where the phone never had it; lost, the start is refused in plain words,
+    // since the session would name files
+    let from = match (&snap, from_kept_die) {
+        (Some(_), _) => DieFrom::Snapshot,
+        (None, true) => DieFrom::Kept,
+        (None, false) => DieFrom::Image {
+            without: without.as_deref(),
+        },
+    };
+    if let Err(why) = crate::kept::lay_missing(&mut inputs, from) {
+        // the phone whose first session was cut short (`nand_lost`), its image gone too
+        let image_gone = from == DieFrom::Kept && img_path == die;
+        let why = if image_gone {
+            crate::kept::NAND_LOST_IMAGE_TOO.to_owned()
+        } else {
+            why
+        };
         w.borrow_mut().opening = None;
-        refuse(w, vec![crate::kept::NAND_LOST_IMAGE_TOO.to_owned()]);
+        refuse(w, vec![why]);
         return;
     }
     sweep_cards(&store, &dir).await;

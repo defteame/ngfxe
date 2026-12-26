@@ -307,9 +307,9 @@ and `tiku.nand`.
 
 A die is a set of files sharing a stem. `--flash` names the image's medium, and each other medium is the file beside it
 named by its slot (`final.nor`, `final.nand`). A missing medium stops the run with a message naming it. The
-factory requests an erased NAND for the phone to format on its first boot. An MCU image (`--firmware`) also starts
-with erased NAND. Both paths report this. A replay checks the SHA-256 of every medium and names a missing or
-mismatched file.
+factory requests an erased NAND for the phone to format on its first boot, and the apps do so for a phone made from
+its NOR alone. An MCU image (`--firmware`) also starts with erased NAND. Each path reports this. A replay checks the
+SHA-256 of every medium and names a missing or mismatched file.
 
 #### The SIM card
 

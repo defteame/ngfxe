@@ -1134,11 +1134,11 @@ pub(super) static STEPS: &[Row] = &[
     )
     .of("tiku"),
     // the desktop's core with the family's phone, whose memory is two files: its process ended at each step of the
-    // first Stop, and the phone started again (needs its die in NGFXE_CACHE); half a minute. The browser's is
-    // web-core's
+    // first Stop, and the phone started again; and the phone made from one of the two, the NOR (needs its die in
+    // NGFXE_CACHE); a minute. The browser's are web-core's
     Row::new(
         "features-tiku-app-stop",
-        "the desktop's core ended in the middle of the tiku family's phone's first Stop (native_stop)",
+        "the desktop's core ended in the tiku family's phone's first Stop, and a phone made from its NOR alone (native_stop)",
         In::Default,
         Run::Feature(
             &[
@@ -1154,9 +1154,11 @@ pub(super) static STEPS: &[Row] = &[
                 "--locked",
                 "--",
                 "--ignored",
+                "--test-threads=1",
             ],
             "a phone of the tiku family no longer starts again in the desktop's core whose process was ended while it wrote \
-             the phone's first state: one of its two memory files was kept without the other",
+             the phone's first state (one of its two memory files was kept without the other), or no longer starts where it \
+             was made from its NOR alone",
         ),
     )
     .of("tiku"),

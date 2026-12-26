@@ -1626,6 +1626,49 @@ fn cut_session(test: &str, build: &str, family: Option<(&str, &str)>) {
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 
+/// A 6230 made from its NOR alone (`opfs-nor-alone.ts`), which its page says starts without its Gallery: it starts with an
+/// erased NAND, formats it and keeps it, and goes on from what it kept and from a snapshot. A phone whose memory, or whose
+/// image, had a NAND and lost it is refused in plain words, nothing of it changed.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_6230_made_from_its_nor_alone_starts_with_an_erased_nand() {
+    let test = "web_core::a_6230_made_from_its_nor_alone_starts_with_an_erased_nand";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh12-v0550") else {
+        return;
+    };
+    let nand = die.with_file_name("final.nand");
+    if !nand.is_file() {
+        skip(test, &format!("no NAND beside {}", die.display()));
+        return;
+    }
+    let Some(dist) = dist_or_skip(test, &["ngfxe_web_machine_tiku_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-nor-alone.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--image")
+        .arg(&die)
+        .arg("--nand")
+        .arg(&nand)
+        .args(["--family", "tiku"])
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from opfs-nor-alone.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
+    assert_eq!(r["first"], "running", "{test}: its first start: {r}");
+    assert_eq!(r["ok"], true, "{test}: {r}");
+}
+
 /// A phone's options the storage refuses (`QuotaExceededError`) while a Save keeps them (`opfs-options.ts`), at each
 /// step of their whole-file write. The move over the file refused: the new options are written in place, the Save kept,
 /// nothing said. The temporary's write refused, or the move and the write in place (a full storage): reported with the

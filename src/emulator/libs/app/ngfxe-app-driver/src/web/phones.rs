@@ -27,6 +27,7 @@ use ngfxe_app_shell::phones as ops;
 use ngfxe_app_shell::storage::Storage as _;
 use ngfxe_app_shell::web::phones::{names, place, record_of, write_record};
 use ngfxe_app_shell::web::store::Store;
+use ngfxe_emu_session::open::media::beside;
 
 /// A phone's folder by its key (`phone:<slug>`).
 fn dir_of_key(key: &str) -> Option<PhoneDir> {
@@ -50,7 +51,13 @@ pub(super) async fn make(w: &Shared, image: &str, name: &str, options: PhoneOpti
     }
     let (name, dir) = place(&store, name, &cards::new_name(&img)).await;
     // its record, with what it is made as: its board, its DSP per slot, its fitted parts
-    let record = ops::made(name, now_unix(), dsp, image, &img, &options);
+    let mut record = ops::made(name, now_unix(), dsp, image, &img, &options);
+    // what its image came without starts erased, as its page says
+    for slot in ops::beside_image(&record) {
+        if store.missing(&beside(image, slot)).await == Ok(true) {
+            record.without.push(slot.to_owned());
+        }
+    }
     let written = async {
         write_record(&store, &dir, &record).await?;
         store.write(&dir.stamp_path(), img.stamp().to_toml().as_bytes()).await?;

@@ -5,6 +5,11 @@
 
 use std::borrow::Cow;
 
+use ngfxe_app_model::folder::PhoneRecord;
+use ngfxe_emu_session::SessionInputs;
+use ngfxe_emu_session::inputs::InputWhy;
+use ngfxe_emu_session::open::media::{MMC, SIM};
+
 /// The medium a kept phone saves (its die): the running phone's first, as the session reads it (through `PhoneIo`'s
 /// read side, never a node); a phone's folder keeps one medium (`upp.nor` on the UPP boards). Whole, since the kept
 /// state compares it block by block with what it wrote last: the view's slice where the medium is in memory (the NOR's
@@ -54,7 +59,7 @@ pub fn behaviour_of(img: Option<&ngfxe_app_shell::image::PhoneImage>) -> u32 {
 /// small, and go into each write of the kept state whole, with the clock.
 #[must_use]
 pub(crate) fn card(s: &ngfxe_emu_session::Session, die_path: &str) -> Option<(String, Vec<u8>)> {
-    use ngfxe_emu_session::open::media::{SIM, beside};
+    use ngfxe_emu_session::open::media::beside;
     s.sim_card().map(|c| (beside(die_path, SIM), c))
 }
 
@@ -93,6 +98,77 @@ pub(crate) const NAND_LOST: &str = "Last session lost. Starts as new.";
 pub(crate) const NAND_LOST_IMAGE_TOO: &str = "This phone's last session was not saved, and the flash image it was made from \
                                               is not here. Add the image again, then start the phone.";
 
+/// What a start takes its die from, for the media beside it that are not there ([`lay_missing`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DieFrom<'a> {
+    /// The phone's own memory: it was kept with all its media.
+    Kept,
+    /// A flash image. `without`: what it came without as the phone was made of it, which the page said
+    /// (`PhoneRecord::without`); `None` where the image is started itself, its row saying what it holds.
+    Image { without: Option<&'a [String]> },
+    /// The one a snapshot was taken on. The snapshot has every medium of the phone whole, but for the die's and a memory
+    /// card's.
+    Snapshot,
+}
+
+/// Names each medium of the die that is not there (the 6230's NAND beside its NOR; a SIM card or a memory card is none)
+/// as one the session lays erased ([`SessionInputs::erased`]), where the phone never had it or its snapshot brings it.
+///
+/// # Errors
+/// What the start is refused with: the phone, or the image it was made of, had that medium and lost it.
+pub(crate) fn lay_missing(inputs: &mut SessionInputs, from: DieFrom<'_>) -> Result<(), String> {
+    for (slot, read) in &inputs.media {
+        let name = own(&slot.0);
+        if name == SIM || name == MMC || !read.as_ref().is_err_and(|e| e.why == InputWhy::Missing) {
+            continue;
+        }
+        let told = match from {
+            DieFrom::Kept => false,
+            DieFrom::Image { without } => without.is_none_or(|w| w.iter().any(|w| w == name)),
+            DieFrom::Snapshot => true,
+        };
+        if !told {
+            return Err(lost(name, from == DieFrom::Kept));
+        }
+        inputs.erased.push(slot.clone());
+    }
+    Ok(())
+}
+
+/// What the phone of `record`, which never ran, starts with in the slot `name` where its flash image has nothing there,
+/// as a file: an erased medium where the phone was made without it; `None` for a board that has none there. `board`: the
+/// slots its board has beside the image (`ngfxe_app_shell::phones::beside_image`).
+///
+/// # Errors
+/// In a person's words: the image had it, and lost it.
+pub(crate) fn first_medium(record: &PhoneRecord, board: &[&str], name: &str) -> Result<Option<Vec<u8>>, String> {
+    if record.without.iter().any(|w| w == name) {
+        return Ok(ngfxe_emu_session::open::media::erased(name));
+    }
+    if board.contains(&name) {
+        return Err(format!(
+            "it has never run and the {name} beside its flash image is not here"
+        ));
+    }
+    Ok(None)
+}
+
+/// What a start is refused with whose medium `name` was lost: the phone's own (`kept`), or its flash image's.
+fn lost(name: &str, kept: bool) -> String {
+    let name = name.to_uppercase();
+    if kept {
+        format!(
+            "A part of this phone's memory is missing, its {name}, so it wasn't started and nothing was changed. Start it \
+             from a snapshot, or reset it to its factory state."
+        )
+    } else {
+        format!(
+            "A part of the flash image this phone was made from is missing, its {name}, so it wasn't started and nothing \
+             was changed. Add both files of the image together, or make a new phone from it."
+        )
+    }
+}
+
 /// What lies beside a kept die that a person has put something on, each made sure of before a start: its slot, whether a file's
 /// bytes hold one, what a start is refused with, and what is said of one that was moved aside.
 pub(crate) struct Own {
@@ -108,7 +184,7 @@ pub(crate) struct Own {
 
 /// The SIM card's contents.
 pub(crate) const SIM_CARD: Own = Own {
-    slot: ngfxe_emu_session::open::media::SIM,
+    slot: SIM,
     holds: |b| ngfxe_emu_session::open::media::card(b).is_ok(),
     unread: CARD_UNREAD,
     aside: card_is_new,
@@ -116,7 +192,7 @@ pub(crate) const SIM_CARD: Own = Own {
 
 /// The memory card.
 pub(crate) const MEMORY_CARD: Own = Own {
-    slot: ngfxe_emu_session::open::media::MMC,
+    slot: MMC,
     holds: |b| ngfxe_emu_session::open::media::memory_card(b).is_ok(),
     unread: MEMORY_CARD_UNREAD,
     aside: |name| {
@@ -151,7 +227,7 @@ impl CardAtStart {
 /// # Errors
 /// What the start is refused with: there is no place to keep the card that is in.
 pub(crate) fn card_at_start(
-    inputs: &ngfxe_emu_session::SessionInputs,
+    inputs: &SessionInputs,
     now: Option<&[u8]>,
     is_out: bool,
 ) -> Result<CardAtStart, &'static str> {
@@ -267,11 +343,11 @@ pub(crate) struct Changed {
 /// called (`ngfxe_desc::media::slot::MMC`): kept apart from the other media, its changed pieces at its file's end
 /// ([`Beside::changed`]), as a card can be as large as its file allows and is never read whole at a start.
 fn is_card(slot: &str) -> bool {
-    own(slot) == ngfxe_emu_session::open::media::MMC
+    own(slot) == MMC
 }
 
 /// The memory card's file among `inputs`, as it lies in the folder, where a phone is kept.
-pub(crate) fn card_written(inputs: &ngfxe_emu_session::SessionInputs) -> Option<ngfxe_card::Written> {
+pub(crate) fn card_written(inputs: &SessionInputs) -> Option<ngfxe_card::Written> {
     let (_, file) = inputs.media.iter().find(|(slot, _)| is_card(&slot.0))?;
     ngfxe_card::Written::of(file.as_ref().ok()?)
 }
@@ -332,7 +408,7 @@ impl Beside {
         if changes != self.card
             && let Some(now) = s.memory_card()
         {
-            use ngfxe_emu_session::open::media::{MMC, beside};
+            use ngfxe_emu_session::open::media::beside;
             self.card(&now, beside(die_path, MMC), adds, &mut out);
         }
         self.card = changes;
@@ -446,7 +522,69 @@ impl Beside {
 
 #[cfg(test)]
 mod tests {
-    use super::{Beside, CARD_QUIET_US, Changed, Last, at_start};
+    use ngfxe_app_model::folder::PhoneRecord;
+    use ngfxe_emu_proto::api::BlobKind;
+    use ngfxe_emu_proto::common::MediaSlot;
+    use ngfxe_emu_session::SessionInputs;
+    use ngfxe_emu_session::inputs::InputError;
+
+    use super::{Beside, CARD_QUIET_US, Changed, DieFrom, Last, NAND, at_start, first_medium, lay_missing};
+
+    /// A start's inputs with the slot `name` as it was read.
+    fn with(name: &str, read: Result<Vec<u8>, InputError>) -> SessionInputs {
+        SessionInputs {
+            media: vec![(MediaSlot(name.to_owned()), read)],
+            ..SessionInputs::default()
+        }
+    }
+
+    /// A die's medium that is not there is laid erased only where the phone never had it, or its snapshot brings it: the
+    /// phone's own, and one its image had, were lost.
+    #[test]
+    fn only_a_medium_the_phone_never_had_is_laid_erased() {
+        let missing = |name: &str| with(name, Err(InputError::missing(BlobKind::Image, "final.nand")));
+        let (whole, half) = ([], ["nand".to_owned()]);
+        let made_of = |without| DieFrom::Image { without };
+        for from in [made_of(Some(&half[..])), made_of(None), DieFrom::Snapshot] {
+            let mut i = missing("node.nand");
+            assert_eq!(lay_missing(&mut i, from), Ok(()), "{from:?}");
+            assert_eq!(i.erased, [MediaSlot("node.nand".to_owned())], "{from:?}");
+        }
+        for (from, way_on) in [
+            (DieFrom::Kept, "reset it to its factory state"),
+            (made_of(Some(&whole[..])), "Add both files of the image together"),
+        ] {
+            let mut i = missing("node.nand");
+            let why = lay_missing(&mut i, from).unwrap_err();
+            assert!(
+                why.contains("its NAND, so it wasn't started") && why.contains(way_on),
+                "{why}"
+            );
+            assert!(i.erased.is_empty(), "{from:?}");
+        }
+        // one that is there is laid as it is, one that did not read is the session's to refuse, and a phone starts with
+        // no memory card and a new SIM card
+        let unread = Err(InputError::cannot_open(BlobKind::Image, "final.nand"));
+        let there = [with("node.nand", Ok(vec![1])), with("node.nand", unread)];
+        for mut i in there.into_iter().chain([missing("node.sim"), missing("node.mmc")]) {
+            assert_eq!(lay_missing(&mut i, DieFrom::Kept), Ok(()));
+            assert!(i.erased.is_empty(), "{:?}", i.media);
+        }
+    }
+
+    /// The export of a phone that never ran has the medium its image came without, erased; one its image lost is said.
+    #[test]
+    fn a_phone_that_never_ran_goes_out_with_the_medium_it_starts_with() {
+        let whole = PhoneRecord::default();
+        let half = PhoneRecord {
+            without: vec![NAND.to_owned()],
+            ..PhoneRecord::default()
+        };
+        let blank = first_medium(&half, &[NAND], NAND).unwrap().expect("a medium");
+        assert!(!blank.is_empty() && blank.iter().all(|&b| b == 0xFF));
+        assert!(first_medium(&whole, &[NAND], NAND).unwrap_err().contains(NAND));
+        assert_eq!(first_medium(&whole, &[], NAND), Ok(None));
+    }
 
     /// A card is taken for whole once the phone has not written to it for a while, and at once where it never did.
     #[test]

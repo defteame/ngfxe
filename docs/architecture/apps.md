@@ -251,6 +251,10 @@ On the desktop the driver writes the whole NAND on the first save and on later s
 start on, written before the NOR, and then changes by blocks. A phone's folder with a NOR and no NAND, although its image
 has one, holds no memory: the phone starts from its image and the page says that the last session was lost.
 
+A phone made from the NOR alone starts with an erased NAND, as its page says. The phone formats it on its first start,
+and it is kept from then on. The phone's record names what its image came without (`without` in `phone.toml`). Any other
+medium that is missing was lost: the start is refused, the app says which one, and nothing is changed.
+
 The die's build runs minutes of the phone's first boot, so the factory tells it by the phone's own steps
 (`ngfxe_emu_factory::watch`). The build's card shows each step, how far it is and how long it has run.
 

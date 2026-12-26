@@ -27,8 +27,8 @@ pub(crate) fn placement() -> Policy {
 /// since it was written, the threads LLE mode's translator compiles on; the asking thread is the core's, where the
 /// session opens), then the app's own: the image's bytes (read by the caller), what lies beside its die as `ngfxe run`
 /// reads it (the files beside the image named by their slots: the SIM card's contents, a 6230's NAND beside its NOR;
-/// without one, the session starts with a new SIM card, and refuses a die whose medium is missing, by its name) and the
-/// built-in landmark set when no file names one.
+/// without one, the session starts with a new SIM card, and refuses a die whose medium is missing unless the start has
+/// it laid erased, `crate::kept::lay_missing`) and the built-in landmark set when no file names one.
 #[must_use]
 pub(crate) fn host_inputs(options: &SessionOptions, image: Vec<u8>) -> SessionInputs {
     let now = i64::try_from(unix_now()).unwrap_or(i64::MAX);

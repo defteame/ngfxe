@@ -109,8 +109,8 @@ pub fn file(kind: BlobKind, path: &str, limit: Option<u64>) -> Input<Vec<u8>> {
 
 /// A file that lies beside a die and may be missing (`ngfxe_emu_session::open::media`), or its copy kept packed beside
 /// its name ([`files::read_again_or_packed`], as a replay keeps the media its session started with): not there is
-/// [`InputWhy::Missing`] and starts with a new card or an erased medium; there and not to be read, after a moment's
-/// patience, is a refusal.
+/// [`InputWhy::Missing`] and starts with a new card, or is refused where the die needs it; there and not to be read,
+/// after a moment's patience, is a refusal.
 ///
 /// [`InputWhy::Missing`]: ngfxe_emu_session::inputs::InputWhy::Missing
 #[cfg(not(target_arch = "wasm32"))]

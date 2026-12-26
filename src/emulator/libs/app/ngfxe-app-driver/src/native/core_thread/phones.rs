@@ -226,7 +226,15 @@ impl Core {
         let (name, dir) = self.place(name, &cards::new_name(&img));
         // its record, with what it is made as: its board, its DSP per slot, its fitted parts
         let now = i64::try_from(ngfxe_app_shell::native::folders::unix_now()).unwrap_or(0);
-        let record = ops::made(name, now, dsp, &img.path.display().to_string(), &img, options);
+        let at = img.path.display().to_string();
+        let mut record = ops::made(name, now, dsp, &at, &img, options);
+        // what its image came without starts erased, as its page says
+        for slot in ops::beside_image(&record) {
+            let medium = std::fs::metadata(ngfxe_emu_session::open::media::beside(&at, slot));
+            if medium.is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+                record.without.push(slot.to_owned());
+            }
+        }
         let r = write_record(&dir, &record)
             .and_then(|()| dir.save_stamp(&img.stamp()))
             .and_then(|()| dir.save_options(options));

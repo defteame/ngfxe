@@ -26,6 +26,7 @@ use super::phones;
 use super::{Core, KEEPER_WAIT, Pace, slash};
 use crate::driver;
 use crate::dsp;
+use crate::kept::DieFrom;
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::launch as plan;
 use ngfxe_app_shell::native::launch;
@@ -191,10 +192,12 @@ impl Core {
         let (offset, dst) = ngfxe_host::local::zone();
         let now = i64::try_from(ngfxe_app_shell::native::folders::unix_now()).unwrap_or(0);
         l.options.net.cell.time = computer_time(now, offset, dst);
-        // what the phone was made as, where today's defaults differ
+        // what the phone was made as, where today's defaults differ, and what its image came without
+        let mut without = None;
         if is_phone && let Some(r) = phones::record_of(&dir) {
             let resolved = img.machine.as_ref().map_or("", |m| m.board_id.as_str());
             ngfxe_app_shell::pins::apply(&r, &mut l.options, resolved);
+            without = Some(r.without);
         }
         // the page's DSP (the launcher's choice): the session's machine option, never the phone's `options.toml`
         l.options.machine.dsp = dsp_choice.clone();
@@ -302,6 +305,17 @@ impl Core {
             &l.from,
             snap.is_none().then(|| dir.card()).as_deref(),
         );
+        // a medium that is not there is laid erased where the phone never had it; lost, the start is refused
+        let from = match (&snap, l.from_kept_die) {
+            (Some(_), _) => DieFrom::Snapshot,
+            (None, true) => DieFrom::Kept,
+            (None, false) => DieFrom::Image {
+                without: without.as_deref(),
+            },
+        };
+        if let Err(why) = crate::kept::lay_missing(&mut inputs, from) {
+            return self.refuse(vec![why]);
+        }
         // the replays' cards no folder names any more, now that this start's names its own
         launch::sweep_cards(&dir);
         if let Some(s) = &snap {

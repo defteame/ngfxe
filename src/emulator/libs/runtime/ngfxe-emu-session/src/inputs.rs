@@ -121,9 +121,10 @@ pub struct SessionInputs {
     /// What lies beside the image, by slot ([`media_beside`](crate::open::media::media_beside)): a die's other media and
     /// the kept SIM card's contents.
     pub media: Vec<(MediaSlot, Input<Vec<u8>>)>,
-    /// A die's other media laid erased on purpose, by their board names (`tiku.nand`): the factory's first boot, whose
-    /// NAND the phone formats itself. Each is laid with a line that says so. A die's medium neither given in
-    /// [`SessionInputs::media`] nor named here is refused by its name, never laid erased unasked.
+    /// A die's other media laid erased on purpose, by their board names (`tiku.nand`): the factory's first boot, and the
+    /// apps' phone made from an image that came without its NAND; the phone formats it itself. Each is laid with a line
+    /// that says so. A die's medium neither given in [`SessionInputs::media`] nor named here is refused by its name,
+    /// never laid erased unasked.
     pub erased: Vec<MediaSlot>,
     /// `--rtc`: the backup cell the file held, advanced by the host time that passed; an inner `None`: no file, a new
     /// cell.

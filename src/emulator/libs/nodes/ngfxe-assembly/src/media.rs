@@ -6,11 +6,13 @@
 
 use alloc::format;
 use alloc::string::{String, ToString as _};
+use alloc::vec;
 use alloc::vec::Vec;
 
 use ngfxe_emu_bus::{MEDIUM_SECTION, MEDIUM_STATE_VERSION};
 use ngfxe_emu_state::d4sn;
 use ngfxe_part_mem::mmc;
+use ngfxe_part_mem::nand;
 use ngfxe_part_mem::nor::state as nor;
 
 /// The node whose format keeps the NOR's section under the part's name alone (`nor`, not `upp.nor`).
@@ -65,6 +67,13 @@ pub fn of(file: &d4sn::File<'_>, laid: &[u8]) -> Result<Vec<Medium>, String> {
     }
     out.insert(0, flash.ok_or_else(|| "there is no flash in it".to_string())?);
     Ok(out)
+}
+
+/// A medium of the slot `slot` that nothing was laid in, as its file: what its node makes of one that is erased. `None`
+/// for a slot whose medium is never laid so (the NOR, a memory card).
+#[must_use]
+pub fn erased(slot: &str) -> Option<Vec<u8>> {
+    (slot == ngfxe_desc::media::slot::NAND).then(|| vec![nand::ERASED; nand::ARRAY_BYTES])
 }
 
 /// Whether `leaf` is a NOR die's section: the part's name, alone or with the die's place behind it.

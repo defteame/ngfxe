@@ -9,11 +9,11 @@
 //! [`SessionInputs::media`](crate::SessionInputs::media), a missing file included. The open lays each medium given
 //! (`lay_others`); one the die needs and the frontend could not find, or did not give, refuses the open by its name: a
 //! die's other medium is part of the die and is never laid erased unasked. One given under a name the board does not
-//! give a medium is refused too. A medium laid erased on purpose (the factory's first boot) is named in
-//! [`SessionInputs::erased`](crate::SessionInputs::erased), with a line that says so. A `--firmware` image is an MCU
-//! image, not a die: its board's other media are laid erased, with a line too. The replay log's header pins each medium
-//! given by its SHA-256 beside the image's (`start_media`), so a replay with another file beside the image, or with
-//! none where one was, is refused.
+//! give a medium is refused too. A medium laid erased on purpose (the factory's first boot; the apps' phone made from an
+//! image that came without it) is named in [`SessionInputs::erased`](crate::SessionInputs::erased), with a line that
+//! says so. A `--firmware` image is an MCU image, not a die: its board's other media are laid erased, with a line too.
+//! The replay log's header pins each medium given by its SHA-256 beside the image's (`start_media`), so a replay with
+//! another file beside the image, or with none where one was, is refused.
 //!
 //! The SIM card is kept the same way, though it is no medium of the node's: what a person put on the built-in card
 //! (`PhoneIo::sim_card`) is the file [`SIM`] beside the die (`final.sim`, a phone folder's `upp.sim`). [`media_beside`]
@@ -31,6 +31,8 @@
 //! first.
 
 use super::*;
+
+pub use ngfxe_assembly::media::erased;
 
 /// The slot the SIM card's contents are given under, and the last part of its file's name.
 pub const SIM: &str = ngfxe_emu_proto::SIM_SLOT;

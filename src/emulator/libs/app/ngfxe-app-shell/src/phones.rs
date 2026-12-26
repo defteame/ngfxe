@@ -50,6 +50,14 @@ pub fn made(name: String, now: i64, dsp: DspMode, key: &str, img: &PhoneImage, o
     record
 }
 
+/// The media that lie beside the flash image of a phone made as `record` says, by slot: those the factory lays on its
+/// board (`ngfxe_desc::media::laid_on`: the 6230's NAND). None for a board of one medium.
+#[must_use]
+pub fn beside_image(record: &PhoneRecord) -> Vec<&'static str> {
+    let board = ngfxe_catalogue::CATALOGUE.board(&record.board);
+    board.into_iter().flat_map(ngfxe_desc::media::laid_on).collect()
+}
+
 /// Renames the phone of `record` to `name` as typed, unique among the other phones' `names` (its own name, compared
 /// without regard to case, does not count).
 ///
@@ -183,6 +191,22 @@ mod tests {
         let r = made("Mine".to_owned(), 1, DspMode::Hle, "k", &img, &o);
         assert_eq!(r.board, board.id);
         assert!(!r.slots.is_empty() && r.slots.values().all(|d| d == "hle"));
+    }
+
+    /// What lies beside a phone's image is its board's to say: nothing for a board of one medium, or one not known.
+    #[test]
+    fn a_board_says_which_media_lie_beside_its_image() {
+        let of = |board: &str| {
+            beside_image(&PhoneRecord {
+                board: board.to_owned(),
+                ..PhoneRecord::default()
+            })
+        };
+        assert!(of("").is_empty() && of("no such board").is_empty());
+        for board in ngfxe_catalogue::CATALOGUE.boards() {
+            let laid: Vec<_> = ngfxe_desc::media::laid_on(board).collect();
+            assert_eq!(of(board.id), laid, "{}", board.id);
+        }
     }
 
     #[test]

@@ -213,6 +213,11 @@ pub struct PhoneRecord {
     /// It was imported: what is in it came by a file, perhaps someone else's.
     #[serde(skip_serializing_if = "core::ops::Not::not")]
     pub imported: bool,
+    /// The media its flash image came without as the phone was made, by slot (`nand`: a 6230 made from its NOR alone).
+    /// The page said so, and each starts erased until the phone has a memory of its own; one missing that is not named
+    /// here was lost.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub without: Vec<String>,
 }
 
 impl PhoneRecord {
@@ -611,6 +616,13 @@ mod tests {
         assert!(r.lle() && !PhoneRecord::default().lle());
         // a record without pins writes no pins (as it did before them); one with them keeps them
         assert!(!r.to_toml().contains("board") && !r.to_toml().contains("slots") && !r.to_toml().contains("fitted"));
+        // the media its image came without, where there are any
+        let half = PhoneRecord {
+            without: vec!["nand".into()],
+            ..r.clone()
+        };
+        assert_eq!(PhoneRecord::from_toml(&half.to_toml()), Some(half));
+        assert!(!r.to_toml().contains("without"));
         let mut pinned = PhoneRecord {
             board: "ab12-0200".into(),
             slots: [("n.dsp".to_owned(), "lle".to_owned())].into(),

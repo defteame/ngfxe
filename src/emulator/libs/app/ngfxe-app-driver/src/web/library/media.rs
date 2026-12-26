@@ -27,7 +27,8 @@ use ngfxe_app_shell::web::store::Store;
 
 /// What lies beside the die of the session `so` opens, into `inputs` (which holds its image): each read from beside
 /// `from`, the die the phone starts from, and written beside the image the session opens where that is a copy of `from`.
-/// One not in storage is given as missing: the session starts with a new SIM card, and lays a medium erased and says so.
+/// One not in storage is given as missing: the session starts with a new SIM card and no memory card, and refuses a die
+/// whose medium is missing unless the start has it laid erased (`crate::kept::lay_missing`).
 /// `card`: the phone's own memory card, wherever it starts from (a snapshot's lies beside `from`).
 /// `held`: files of the folder that are newer in its journal (`super::scan::settle`), each by its path in storage.
 ///

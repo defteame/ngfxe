@@ -620,8 +620,9 @@ async fn kept_with(store: &Store, dir: &PhoneDir, with: &[With], path: &str) -> 
 
 /// What the zip of a phone that never ran adds, by its path in the folder: the memory it would start with, its flash
 /// image laid as its first die (`ngfxe_app_shell::startdie::first_die`), and each medium lying beside the image (a
-/// 6230's NAND, `layout::MEDIA_BESIDE_IMAGE`) beside that die, where a session reads it, so the zip brings the phone
-/// back, whole, in a browser without that image. Nothing for a phone with no image named.
+/// 6230's NAND, `layout::MEDIA_BESIDE_IMAGE`) beside that die, where a session reads it, erased where the phone was made
+/// of an image without it (`crate::kept::first_medium`), so the zip brings the phone back, whole, in a browser without
+/// that image. Nothing for a phone with no image named.
 ///
 /// # Errors
 /// Its image or a medium beside it does not read, or the image does not lay: an export without it would not bring the
@@ -651,12 +652,15 @@ async fn first_memory(store: &Store, dir: &PhoneDir) -> Result<Vec<(String, Vec<
         .map(str::to_owned)
         .ok_or_else(|| "its memory's place is outside its folder".to_owned())?;
     let mut first = vec![(rel.clone(), die)];
+    let board = ngfxe_app_shell::phones::beside_image(&record);
     for slot in layout::MEDIA_BESIDE_IMAGE {
         let at = ngfxe_emu_session::open::media::beside(&record.image, slot);
         match read_any(store, &at).await {
             Ok(Some(b)) => first.push((ngfxe_emu_session::open::media::beside(&rel, slot), b)),
-            // none there: the phone starts with that medium erased, here as there
-            Ok(None) => {}
+            Ok(None) => first.extend(
+                crate::kept::first_medium(&record, &board, slot)?
+                    .map(|b| (ngfxe_emu_session::open::media::beside(&rel, slot), b)),
+            ),
             Err(e) => {
                 return Err(format!(
                     "it has never run and the {slot} beside its flash image does not read ({e})"

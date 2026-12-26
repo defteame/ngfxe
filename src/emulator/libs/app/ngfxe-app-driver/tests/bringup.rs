@@ -156,7 +156,7 @@ fn launch(die: &Path, bytes: &[u8], nand: Option<&Vec<u8>>, dir: &TempDir) -> La
 }
 
 /// The driver's phone runs the die: frames are handed on, the medium the folder keeps is its NOR (the whole die), and
-/// its NAND is the session's second medium, laid from the die's `final.nand` (erased where there is none), kept whole
+/// its NAND is the session's second medium, laid from the die's `final.nand` (without it the start is refused), kept whole
 /// beside the kept die, as it is then, with the first write of the kept state and with each one it changed before.
 #[test]
 fn the_driver_runs_the_6230() {
