@@ -27,8 +27,10 @@ use ngfxe_emu_proto::common::LinkId;
 use ngfxe_emu_session::Session;
 use ngfxe_pc::Pc;
 pub use ngfxe_pc::job::JobError;
+pub use ngfxe_pc::virtual_pc::line;
 use ngfxe_pc::virtual_pc::{RESTORED, SEED};
-pub use ngfxe_pc::{Job, JobId, Outcome, Transport, Update};
+/// What the virtual PC's jobs are made of and what they bring, for the frontends.
+pub use ngfxe_pc::{Job, JobId, Outcome, Transport, Update, bluetooth, files};
 
 use crate::endpoint::{Counts, Endpoint, Polled};
 /// What the virtual PC calls itself, as a tool's client is named by its address.

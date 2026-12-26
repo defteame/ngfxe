@@ -46,6 +46,21 @@ pub(crate) struct Front {
     /// as Phone content shows them (`Gallery/Music files`) or as the phone has them (`predefgallery/predefmusic`)
     #[arg(long, value_name = "FOLDER", requires = "install", help_heading = "Install")]
     pub(super) install_into: Option<String>,
+    /// ngfxe's own PC with Bluetooth in the phone's reach from STEP on (repeatable): `near` only waits there (the phone
+    /// finds it, pairs with it, sends it files); find, services, pair (its code is 1234); push=FILE to the phone's
+    /// inbox; and with the phone's PC Suite service drives, list=FOLDER, read=PATH, write=FILE=FOLDER, delete=PATH,
+    /// open=PATH, PATH as the phone writes it (`E:\\Images\\a.jpg`)
+    #[arg(
+        long,
+        value_name = "STEP:WHAT",
+        conflicts_with = "replay",
+        help_heading = "Bluetooth"
+    )]
+    pub(super) bluetooth: Vec<String>,
+    /// The folder for what the phone sends over Bluetooth, and for read=PATH (made if missing; a name that is taken gets
+    /// a number)
+    #[arg(long, value_name = "DIR", requires = "bluetooth", help_heading = "Bluetooth")]
+    pub(super) bluetooth_out: Option<String>,
     /// A Java app in the cover's memory (its JAD, with the JAR its MIDlet-Jar-URL names beside it), installed once the
     /// cover links; needs --fit cover=fun-shell, not with --log or --replay
     #[arg(long, value_name = "FILE.jad", conflicts_with_all = ["replay", "log"], help_heading = "Install")]

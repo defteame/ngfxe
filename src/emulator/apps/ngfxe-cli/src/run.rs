@@ -52,6 +52,7 @@ use ngfxe_hostlink::{FarEnd, Links, SliceAsk, TcpEndpoint};
 use serde_json::json;
 
 use crate::exit;
+use bluetooth::Air;
 use front::Front;
 use install::Installing;
 use out::{Outputs, Printer, drain, to};
@@ -65,6 +66,7 @@ const SLICE: u64 = 1 << 22;
 /// Steps per slice while a trace is written.
 const SLICE_TRACED: u64 = 1 << 20;
 
+mod bluetooth;
 #[cfg(feature = "tiku")]
 pub(crate) mod bringup;
 mod due;
@@ -94,6 +96,8 @@ struct Out {
     lines: Vec<String>,
     /// `--install`'s flow.
     install: Option<Box<Installing>>,
+    /// `--bluetooth`'s PC.
+    air: Option<Box<Air>>,
     /// The host's ports: the internet through this computer, the relay, the push-to-talk link, the built-in sounds.
     ports: Ports,
     /// What the world gives the phone: messages, suites over the air, accessories.
@@ -133,6 +137,17 @@ fn install_after(con: &mut Console, s: &mut Session, out: &mut Out) {
     };
     let mut lines = Vec::new();
     i.after_slice(s, &mut out.links, &mut lines);
+    out.print.say_lines(con, lines);
+}
+
+/// `--bluetooth` after a slice ([`bluetooth`]): what is due, what became of the rest; the lines are printed even under
+/// `--quiet`.
+fn air_after(con: &mut Console, s: &mut Session, out: &mut Out) {
+    let Some(a) = out.air.as_mut() else {
+        return;
+    };
+    let mut lines = Vec::new();
+    a.after_slice(s, &mut out.links, &mut lines);
     out.print.say_lines(con, lines);
 }
 
@@ -182,10 +197,14 @@ fn run_to(
         // --ota-offer's suites before the first slice
         out.world.give(s);
         // a slice ends at the next step each queue names: --install-at's (the files are queued there exactly),
-        // --mms-in's and --mail-in's (its message is given there exactly) and --plug's (the accessory moves there
-        // exactly)
+        // --bluetooth's, --mms-in's and --mail-in's (its message is given there exactly) and --plug's (the accessory moves
+        // there exactly)
         let now = s.steps();
-        let ends = [out.install.as_ref().and_then(|i| i.due(now)), out.world.next(now)];
+        let ends = [
+            out.install.as_ref().and_then(|i| i.due(now)),
+            out.air.as_ref().and_then(|a| a.due(now)),
+            out.world.next(now),
+        ];
         let n = ends
             .into_iter()
             .flatten()
@@ -215,6 +234,7 @@ fn run_to(
         links_after(con, s, out, &clock);
         ports::poc_after(con, s, out, &clock);
         install_after(con, s, out);
+        air_after(con, s, out);
     }
     Ok(())
 }
@@ -287,6 +307,7 @@ fn new_out(o: &SessionOptions, front: &Front, quiet: bool) -> Box<Out> {
         links: Links::default(),
         lines: Vec::new(),
         install: None,
+        air: None,
         ports: Ports::new(front),
         world: World::default(),
     })
@@ -405,6 +426,14 @@ fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<
     // --mms-in's pictures, --mail-in's files, --ota-offer's suites and --plug's accessories, read before anything runs
     match World::read(&o, front) {
         Ok(w) => out.world = w,
+        Err(why) => {
+            con.line(To::Err, &format!("ngfxe run: {why}"));
+            return exit::REJECTED;
+        }
+    }
+    // --bluetooth's files, read before anything runs
+    match bluetooth::parse(&front.bluetooth, front.bluetooth_out.as_deref()) {
+        Ok(a) => out.air = a,
         Err(why) => {
             con.line(To::Err, &format!("ngfxe run: {why}"));
             return exit::REJECTED;
@@ -804,6 +833,14 @@ fn finish(
     // --install: what became of the files; a refusal fails the run, items not done make it partial
     if let Some(i) = &out.install {
         let (line, c) = i.summary();
+        out.print.say(con, Stream::Stdout, &line);
+        if code == exit::OK {
+            code = c;
+        }
+    }
+    // --bluetooth: the same
+    if let Some(a) = &out.air {
+        let (line, c) = a.summary();
         out.print.say(con, Stream::Stdout, &line);
         if code == exit::OK {
             code = c;

@@ -92,7 +92,7 @@ pub struct SlicePlan {
 pub(crate) const KINDS: [(&str, Option<LogKind>); LinkId::COUNT] = [
     ("FBUS", Some(LogKind::Fbus)),
     ("IR", Some(LogKind::Sir)),
-    ("BT", None),
+    ("BT", Some(LogKind::Air)),
     ("USB", None),
 ];
 

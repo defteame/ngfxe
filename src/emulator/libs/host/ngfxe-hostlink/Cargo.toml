@@ -22,6 +22,8 @@ sounds = ["ngfxe-host/sounds"]
 workspace = true
 
 [dependencies]
+# the link log's frames of the air around a Bluetooth controller
+ngfxe-bluetooth = { workspace = true }
 # the link log's SIR frame check sequence (CRC-16/X.25)
 ngfxe-digest = { workspace = true }
 # the link log's FBUS frames (already in the session's graph)

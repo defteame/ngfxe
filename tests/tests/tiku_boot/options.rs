@@ -97,6 +97,11 @@ const CASES: &[(&str, &[Case])] = &[
     ("fbus-walk", &[(&["img", "--fbus-walk", "100M"], Takes)]),
     ("fbus-tcp", &[(&["img", "--fbus-tcp", "6000"], Takes)]),
     ("ir-tcp", &[(&["img", "--ir-tcp", "6001"], Takes)]),
+    ("bluetooth", &[(&["img", "--bluetooth", "100M:near"], Takes)]),
+    (
+        "bluetooth-out",
+        &[(&["img", "--bluetooth", "100M:near", "--bluetooth-out", "d"], Takes)],
+    ),
     ("link-log", &[(&["img", "--fbus-tcp", "6000", "--link-log"], Takes)]),
     // outputs
     ("screenshot", &[(&["img", "--screenshot", "s.png"], Takes)]),

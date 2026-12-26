@@ -3546,6 +3546,7 @@ name = "ngfxe-hostlink"
 version = "0.4.6"
 dependencies = [
  "js-sys",
+ "ngfxe-bluetooth",
  "ngfxe-digest",
  "ngfxe-emu-proto",
  "ngfxe-emu-session",

@@ -9,6 +9,10 @@
 //! IR   << @234567890 9.021880s SNRM a=FF c=93 len 24: 34 56 ... fcs ok
 //! ```
 //!
+//! ```text
+//! BT   >> @234567890 9.021880s DATA channel 0041, 24 of 24 byte(s)
+//! ```
+//!
 //! FBUS frames are found by their sync byte (0x1E on the cable, 0x1C over IrDA). SIR frames lie between a BOF and an
 //! EOF; they are unescaped, their FCS checked and the IrLAP control byte named. Bytes outside a frame (FBUS's 0x55
 //! preamble, SIR's extra BOFs and the pad after an EOF) are skipped. `>>` is towards the phone (logged when the pump
@@ -22,6 +26,7 @@
 //! feature `virtual-pc`, and the web core, which logs its links too, is built without it. A test with the feature on
 //! holds the copy equal to the original for every control byte.
 
+use ngfxe_bluetooth::air::{self, Body};
 use ngfxe_digest::crc::crc16_x25;
 use ngfxe_phonet::fbus;
 
@@ -32,6 +37,8 @@ pub enum LogKind {
     Fbus,
     /// IrDA SIR frames, IrLAP named (`--ir-tcp`).
     Sir,
+    /// The frames on the air around the Bluetooth controller.
+    Air,
 }
 
 /// How much of a frame a line shows.
@@ -140,6 +147,7 @@ impl LinkLog {
         match self.kind {
             LogKind::Fbus => fbus_feed(s, bytes, &head, out),
             LogKind::Sir => sir_feed(s, bytes, &head, out),
+            LogKind::Air => air_feed(s, bytes, &head, out),
         }
     }
 }
@@ -217,6 +225,64 @@ fn fbus_feed(s: &mut Split, p: &[u8], h: &Head, out: &mut Vec<String>) {
             s.b.clear();
         }
     }
+}
+
+/// A byte stream split into the air's frames, each named; the payload of a data frame never shown, nor a pairing's code.
+fn air_feed(s: &mut Split, p: &[u8], h: &Head, out: &mut Vec<String>) {
+    for &x in p {
+        let mut b = [0; air::FRAME_MAX];
+        let n = s.b.len().min(b.len() - 1);
+        b[..n].copy_from_slice(&s.b[..n]);
+        let n = air::hear(&mut b, n, x);
+        s.b.clear();
+        s.b.extend_from_slice(&b[..n]);
+        if air::length(&s.b) != Some(n) {
+            continue;
+        }
+        if let Some(f) = air::read(&s.b) {
+            out.push(format!("{} {}", h.start(), air_words(&f.body)));
+        }
+        s.b.clear();
+    }
+}
+
+/// What a frame of the air says.
+fn air_words(b: &Body<'_>) -> String {
+    let to = match b {
+        Body::Hello => "HELLO",
+        Body::Inquiry(_) => "INQUIRY",
+        Body::Found(_) => "FOUND",
+        Body::NameAsk => "NAME?",
+        Body::Name(_) => "NAME",
+        Body::Page { .. } => "PAGE",
+        Body::Accept { .. } => "ACCEPT",
+        Body::Refuse(why) => return format!("REFUSE {why:02X}"),
+        Body::Detach(why) => return format!("DETACH {why:02X}"),
+        // an L2CAP packet's beginning names its length and its channel
+        Body::Data { first: true, bytes } if bytes.len() >= 4 => {
+            let word = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+            let (whole, channel) = (word(0), word(2));
+            let mut s = format!("DATA channel {channel:04X}, {} of {whole} byte(s)", bytes.len() - 4);
+            // signalling: which command, and its number
+            if let (1, Some([code, id])) = (channel, bytes.get(4..6)) {
+                s.push_str(&format!(", signal {code:02X} number {id}"));
+            }
+            return s;
+        }
+        Body::Data { bytes, .. } => return format!("DATA goes on, {} byte(s)", bytes.len()),
+        Body::Poll => "POLL",
+        Body::Alive => "ALIVE",
+        Body::Pair(_) => "PAIR",
+        Body::Paired(_) => "PAIRED",
+        Body::Key(_) => "KEY",
+        Body::KeyOk => "KEY OK",
+        Body::No(why) => return format!("NO {why:02X}"),
+        Body::Encrypt(on) => return format!("ENCRYPT {}", u8::from(*on)),
+        Body::EncryptIs(on) => return format!("ENCRYPT IS {}", u8::from(*on)),
+        Body::Role => "ROLE",
+        Body::RoleIs(why) => return format!("ROLE IS {why:02X}"),
+    };
+    String::from(to)
 }
 
 /// One SIR frame's line.
