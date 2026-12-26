@@ -312,7 +312,8 @@ fn the_accessories_plug_in_and_out_while_the_phone_runs_on_every_build() {
 }
 
 /// The accessories left in at the idle screen, one after the other: the screen's hash taken [`LEFT_IN`] times, 40M steps
-/// apart, over more than twelve seconds; then pulled out, which the phone notices by itself.
+/// apart, over more than twelve seconds; then pulled out, which the phone notices by itself. The same looks at the end,
+/// with nothing in the port.
 fn left_in() -> String {
     let mut s = String::from("screen idle settle=100M timeout=1500M\n");
     for a in ["identified-headset", "loopset"] {
@@ -322,16 +323,22 @@ fn left_in() -> String {
         }
         let _ = writeln!(s, "unplug pop-port\nscreen no-{a} settle=50M timeout=1500M new");
     }
+    for n in 0..LEFT_IN {
+        let _ = writeln!(s, "wait 40M\nmark no-loopset-{n}");
+    }
     s.push_str("end\n");
     s
 }
 
-/// The looks at the idle screen with an accessory left in.
+/// The looks at the idle screen with an accessory left in, and with none.
 const LEFT_IN: u32 = 8;
 
 /// On each tested UPP build whose accessory table holds the loopset, made as the apps make it: a headset that names
 /// itself, then a loopset, left in at the idle screen for more than twelve seconds shows its icon and nothing else. With
 /// its button's line low at rest, the phone took the button for held and began voice dialling within two seconds.
+///
+/// A phone may have a screen saver, as the 6020's 03.52 has ten seconds after the last event: where the idle screen with
+/// nothing in the port turns into another by itself, the looks from the one before that on say nothing.
 #[test]
 #[ignore = "a firmware trial: the default tier's accessory step (cargo xtask validate --tier default)"]
 fn an_accessory_left_in_presses_no_button_on_every_build() {
@@ -357,16 +364,23 @@ fn an_accessory_left_in_presses_no_button_on_every_build() {
         args.extend(["--steps", "3G", "--scenario", &scn]);
         let (rc, out, err) = run(&die, &args);
         assert_eq!(rc, 0, "{test}: {id}: the run: {err}");
-        for a in ["identified-headset", "loopset"] {
-            let shown = checkpoint_hash(&out, a).unwrap_or_else(|| panic!("{test}: {id}: no {a} checkpoint"));
+        // the first look at another screen than the one `at` stopped at
+        let other = |at: &str| {
+            let shown = checkpoint_hash(&out, at).unwrap_or_else(|| panic!("{test}: {id}: no {at} checkpoint"));
             let look = |n: u32| {
                 let l =
-                    line(&out, &format!("SCN mark   {a}-{n} ")).unwrap_or_else(|| panic!("{test}: {id}: no look {n}"));
+                    line(&out, &format!("SCN mark   {at}-{n} ")).unwrap_or_else(|| panic!("{test}: {id}: no look {n}"));
                 l.contains(&format!(" hash={shown} "))
             };
             let other = (0..LEFT_IN).find(|&n| !look(n));
-            say(&format!("{test}: {id}: {a} {shown}, another screen at look {other:?}"));
-            if let Some(n) = other {
+            say(&format!("{test}: {id}: {at} {shown}, another screen at look {other:?}"));
+            other
+        };
+        let saver = other("no-loopset");
+        for a in ["identified-headset", "loopset"] {
+            if let Some(n) = other(a)
+                && saver.is_none_or(|s| n + 1 < s)
+            {
                 wrong.push(format!("{id}: {a}, look {n}"));
             }
         }
