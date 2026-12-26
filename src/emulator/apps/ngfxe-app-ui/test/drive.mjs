@@ -1382,12 +1382,19 @@ export function listedOnce(lists, id, key) {
 }
 
 /** Answers Stop's dialog (every Stop asks): `answer` ("Stop", "Switch off and stop", "Save snapshot and stop", "Stop
- *  and delete this phone instance", or "Cancel"), its row clicked once the dialog stands still (the row that keeps
- *  nothing takes no click in the dialog's first moments). */
+ *  and delete this phone instance", or "Cancel": done once the dialog is gone, as its fade takes the clicks meant for
+ *  the page), its row clicked once the dialog stands still (the row that keeps nothing takes no click in the dialog's
+ *  first moments). */
 export async function answerStop(p, answer = "Stop") {
   await until(() => p.eval(`!!document.querySelector("[data-stop-dialog]")`), 10000, "Stop's dialog");
   if (answer === "Cancel") {
     await clickSettled(p, '[data-stop-dialog] [data-slot="alert-dialog-footer"] button', "Cancel");
+    await until(
+      () =>
+        p.eval(`!document.querySelector("[data-stop-dialog]") && document.body.style.pointerEvents !== "none" || null`),
+      10000,
+      "Stop's dialog gone",
+    );
     return;
   }
   const choice = STOP_CHOICES[answer];
