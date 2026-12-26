@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The 6600 as the maker's PC software had it, over infrared: a computer looks at its files, contacts and calendar and
-//! changes them (mRouter, `ngfxe_pc::mrouter`). Needs `--features wd2` and the die in the die cache (`NGFXE_CACHE`;
+//! The 6600 as the maker's PC software had it: a computer looks at its files, contacts and calendar over infrared and
+//! changes them, and works on its files over Bluetooth (mRouter, `ngfxe_pc::mrouter`). Needs `--features wd2` and the die in the die cache (`NGFXE_CACHE`;
 //! `ngfxe factory build nhl10-v5.53.0` makes it): a loud skip without it.
 //!
-//! The die its build pins, started for the first time as an app starts it, with a memory card, the network on the air
-//! and the DSP's own code running (LLE mode). The computer is the apps' ([`Computer`]). Infrared goes on by the menu;
-//! from there the phone calls the computer by itself. The trial holds:
+//! The die its build pins, started for the first time as an app starts it, with the network on the air and the DSP's own
+//! code running (LLE mode). The computer is the apps' ([`Computer`]). Infrared goes on by the menu; from there the phone
+//! calls the computer by itself. With a memory card in the phone, the first trial holds:
 //!
 //! - the drives are the phone's own and the card, and what was on the card is read with its time;
 //! - on either drive a file longer than a packet comes back byte for byte, is renamed and deleted, and a folder that is
@@ -14,21 +14,28 @@
 //! - a contact is added, read, changed so that nothing of the old one stays, and deleted;
 //! - a meeting that comes every week, with an alarm, is added, changed and deleted.
 //!
+//! The second has Bluetooth on by the menu. The computer rings, and the phone calls it back once its person says yes:
+//!
+//! - it asks for the computer's code the first time, and with No the computer says at once that it was not accepted;
+//! - with Yes, and no code asked any more, a file goes both ways on the phone's own drive.
+//!
 //! It prints the counts, never a pixel. No firmware byte is kept.
 
 use std::time::Duration;
 
 use ngfxe_app_files::PhoneTime;
 use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
+use ngfxe_emu_proto::common::LinkId;
 use ngfxe_media::personal::{Event, EventKind, Number, NumberKind, Repeat, When};
 use ngfxe_pc::files::{FileAnswer, FileStep, Service};
+use ngfxe_pc::job::JobError;
 use ngfxe_pc::mrouter::calendar::{CalendarAnswer, CalendarStep};
 use ngfxe_pc::mrouter::contacts::{ContactAnswer, ContactStep};
 use ngfxe_pc::{Job, Outcome, Transport};
 use ngfxe_testkit::trial::{self, Checks, Failed};
 use ngfxe_tests::soak::SECOND;
 use ngfxe_tests::wd2::pc::Computer;
-use ngfxe_tests::wd2::phone::{HOLD, Phone, Start, panel_took_all};
+use ngfxe_tests::wd2::phone::{HOLD, Phone, SOFT_KEYS, Start, panel_took_all};
 use ngfxe_tests::{fail, read_image};
 
 /// The build.
@@ -36,27 +43,58 @@ const BUILD: &str = "nhl10-v5.53.0";
 /// How long the phone may take to call the computer, and for all of a job's steps.
 const LOOK: Duration = Duration::from_secs(60);
 const DONE_BY: u64 = 240 * SECOND;
+/// What S60 writes over the soft keys when it asks for the computer's code (nothing, "Cancel"), ...
+const CODE_SHA256: &str = "b544a9f9a7e675ddc2543a1bf311ef6f6fe6a7b7cc8139ea193aa22d959e16c5";
+/// ... and for a question ("Yes", "No").
+const YES_SHA256: &str = "b8d76cfb2232548675db3804d091087f788cb93ccdce4d56da7d58b523fb71d5";
 
-/// Runs `job` on the computer in front of the phone, to its end.
+/// The computer beside the phone.
+fn computer(p: &mut Phone) -> Result<&mut Computer, Failed> {
+    p.pc.as_deref_mut().ok_or_else(|| fail("no computer"))
+}
+
+/// The end of the computer's job `what`.
+fn end(p: &mut Phone, what: &str) -> Result<Result<Outcome, JobError>, Failed> {
+    p.until(what, DONE_BY, |p| p.pc.as_ref().is_some_and(|pc| !pc.ended.is_empty()))?;
+    Ok(computer(p)?.ended.remove(0))
+}
+
+/// Runs `job` on the computer beside the phone, to its end. Over Bluetooth the phone's person says yes to it.
 fn done(p: &mut Phone, job: Job) -> Result<Outcome, Failed> {
     let what = job.what();
-    let pc = p.pc.as_mut().ok_or_else(|| fail("no computer"))?;
-    pc.job(job);
-    p.until(&what, DONE_BY, |p| p.pc.as_ref().is_some_and(|pc| !pc.ended.is_empty()))?;
-    let pc = p.pc.as_mut().ok_or_else(|| fail("no computer"))?;
-    let ended = pc.ended.remove(0);
+    let asks = job.transport() == Transport::Bluetooth;
+    computer(p)?.job(job);
+    if asks {
+        answer(p, "lsk")?;
+    }
+    let ended = end(p, &what)?;
+    let pc = computer(p)?;
     ended.map_err(|e| fail(format!("{what}: {e}; it said {:?}", pc.said)))
 }
 
-fn files(p: &mut Phone, steps: Vec<FileStep>) -> Result<Vec<FileAnswer>, Failed> {
-    let job = Job::Files {
-        on: Transport::Irda,
+/// Answers "Accept connection request from ngfxe PC?" with `key`.
+fn answer(p: &mut Phone, key: &str) -> Result<(), Failed> {
+    p.until_drawn("whether the computer may connect", DONE_BY, SOFT_KEYS, YES_SHA256)?;
+    p.press(key, HOLD)
+}
+
+/// The job of `steps` on the phone's files.
+fn file_job(on: Transport, steps: Vec<FileStep>) -> Job {
+    Job::Files {
+        on,
         service: Service::MRouter,
         steps,
         obex_max: 0,
         timeout: LOOK,
+    }
+}
+
+fn files(p: &mut Phone, steps: Vec<FileStep>) -> Result<Vec<FileAnswer>, Failed> {
+    let on = match computer(p)?.link() {
+        LinkId::BT => Transport::Bluetooth,
+        _ => Transport::Irda,
     };
-    match done(p, job)? {
+    match done(p, file_job(on, steps))? {
         Outcome::Files(all) => Ok(all),
         o => Err(fail(format!("another outcome: {o:?}"))),
     }
@@ -310,11 +348,51 @@ fn what_a_computer_does(c: &mut Checks) -> Result<(), Failed> {
     panel_took_all(c, &p.f.s)
 }
 
+fn over_bluetooth(c: &mut Checks) -> Result<(), Failed> {
+    let mut p = Phone::first_start("wd2_mrouter", BUILD, read_image(BUILD)?)?;
+    let pc = Computer::with_bluetooth(&p.f.s);
+    p.meets(pc);
+    // Connect., Bluetooth: Bluetooth on; the phone's name is asked for first
+    for k in "menu down down down down right right select select lsk select".split(' ') {
+        p.press_drawn(k)?;
+    }
+    p.until("the phone on the air", DONE_BY, |p| p.f.s.link_open(LinkId::BT))?;
+    p.press("end", HOLD)?;
+    p.on(2 * SECOND)?;
+
+    computer(&mut p)?.job(file_job(Transport::Bluetooth, vec![FileStep::Drives]));
+    p.until_drawn("\"Passcode for ngfxe PC:\"", DONE_BY, SOFT_KEYS, CODE_SHA256)?;
+    for k in ["1", "2", "3", "4", "lsk"] {
+        p.press(k, HOLD)?;
+        p.on(SECOND)?;
+    }
+    answer(&mut p, "rsk")?;
+    let no = p.at();
+    let refused = end(&mut p, "the end of a job that the phone's person refused")?;
+    let took = p.at() - no;
+    c.eq(
+        "No: the computer says so",
+        refused.map_err(|e| e.to_string()),
+        Err(String::from("the connection was not accepted on the phone")),
+    )?;
+    c.ok("it says so at once", took < 5 * SECOND)?;
+    a_folder(c, &mut p, "C:")?;
+    panel_took_all(c, &p.f.s)
+}
+
 fn main() {
-    trial::run(vec![trial::on_die(
-        "wd2: a computer changes the 6600's files, contacts and calendar over infrared",
-        BUILD,
-        false,
-        what_a_computer_does,
-    )]);
+    trial::run(vec![
+        trial::on_die(
+            "wd2: a computer changes the 6600's files, contacts and calendar over infrared",
+            BUILD,
+            false,
+            what_a_computer_does,
+        ),
+        trial::on_die(
+            "wd2: the 6600 calls a computer back over Bluetooth once its person says yes, and its files go both ways",
+            BUILD,
+            false,
+            over_bluetooth,
+        ),
+    ]);
 }

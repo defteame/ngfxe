@@ -3129,7 +3129,7 @@ pub(super) static STEPS: &[Row] = &[
     // time (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without one)
     Row::new(
         "features-wd2-mrouter",
-        "a computer changes a WD2 phone's files, contacts and calendar over infrared (wd2_mrouter)",
+        "a computer changes a WD2 phone's own data over infrared, and its files over Bluetooth (wd2_mrouter)",
         In::Long,
         Run::Feature(
             &[
@@ -3144,8 +3144,9 @@ pub(super) static STEPS: &[Row] = &[
                 "wd2_mrouter",
                 "--locked",
             ],
-            "a computer no longer gets at a WD2 phone's own data over infrared: the phone did not call it or log \
-             in, a file, a contact or a meeting came back as another or was not deleted, or the run stopped",
+            "a computer no longer gets at a WD2 phone's own data: the phone did not call it or log in, a No on the \
+             phone went unnoticed, a file, a contact or a meeting came back as another or was not deleted, or the run \
+             stopped",
         ),
     )
     .of("wd2"),
