@@ -148,16 +148,12 @@ struct Driver {
 }
 
 impl Driver {
-    /// The packet `p` out, padded, then `steps` run; what came back meanwhile.
+    /// The packet `p` out, then `steps` run; what came back meanwhile.
     fn ask(n: &mut Wd2Node, p: &[u8], steps: u64) -> Vec<u8> {
         let mut d = Driver {
-            out: p.to_vec(),
+            out: p.iter().rev().copied().collect(),
             got: Vec::new(),
         };
-        if p.len() % 2 == 1 {
-            d.out.push(0);
-        }
-        d.out.reverse();
         assert_ne!(r16(n, ACCIF + accif::LSSR) & 0x80, 0, "nothing waits");
         d.fill(n);
         let end = n.clock().steps + p.len() as u64 * 2_500 + steps;

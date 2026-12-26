@@ -12,9 +12,9 @@
 //!
 //! # The link
 //!
-//! The specification's UART transport with two packet types more ([`kind`]), every packet padded to an even length
-//! \[C:fw: `H4PlusHci.dll`'s receiver takes one byte more where a packet's length is odd\]. What the 7610's driver
-//! does, and what the chip answers:
+//! The specification's UART transport with two packet types more ([`kind`]). A packet to the host is padded to an even
+//! length \[C:fw: `H4PlusHci.dll`'s receiver takes one byte more where a packet's length is odd\], one from it comes as
+//! it is \[C:run\]. What the 7610's driver does, and what the chip answers:
 //!
 //! - The driver holds the reset, releases it and waits for CTS's fall (`0x503ED050`). It sends a packet of type 6, the
 //!   link's configuration, and takes a packet of type 6 whose second byte is `0x20`. It moves its port to 1.18 Mbit/s and
@@ -100,8 +100,8 @@ pub const ANSWER_US: u64 = 500;
 /// The link's answer, or a restart, to the ready event \[D: after the host has taken the answer to its type 7\].
 pub const READY_US: u64 = 50_000;
 
-/// The longest packet from the host the chip keeps: data as long as its buffers take, its header and pad byte.
-pub const RX_MAX: usize = 5 + BUFFERS.0 as usize + 1;
+/// The longest packet from the host the chip keeps: data as long as its buffers take, and its header.
+pub const RX_MAX: usize = 5 + BUFFERS.0 as usize;
 /// The bytes the chip may hold for the host: a packet of the controller's, or its own answers beside each other.
 pub const TX_MAX: usize = 512;
 
@@ -462,7 +462,8 @@ impl BlueCore2 {
 
     /// A byte from the host, at `now`. Ignored in reset.
     pub fn give(&mut self, b: u8, now: u64) {
-        if self.phase == phase::RESET {
+        // no packet's type is 0: a pad byte after the last one
+        if self.phase == phase::RESET || self.rx_n == 0 && b == 0 {
             return;
         }
         if let Some(at) = self.rx.get_mut(usize::from(self.rx_n)) {
@@ -470,7 +471,7 @@ impl BlueCore2 {
         }
         self.rx_n = self.rx_n.saturating_add(1);
         let Some(n) = self.whole() else { return };
-        if usize::from(self.rx_n) < n.next_multiple_of(2) {
+        if usize::from(self.rx_n) < n {
             return;
         }
         self.rx_n = 0;
@@ -482,15 +483,15 @@ impl BlueCore2 {
         self.packet(&p[..n], now);
     }
 
-    /// The host's packet's whole length once its header is in, without its pad byte.
+    /// The host's packet's whole length once its header is in.
     fn whole(&self) -> Option<usize> {
         let at = |i: usize| (i < usize::from(self.rx_n)).then(|| usize::from(self.rx[i]));
         match self.rx[0] {
             kind::LINK | kind::SLEEP => Some(2 + at(1)?),
             kind::COMMAND => Some(4 + at(3)?),
             kind::ACL => Some(5 + (at(3)? | at(4)? << 8)),
-            // anything else is out of step: a pair of bytes, dropped
-            _ => Some(2),
+            // anything else is out of step: a byte, dropped
+            _ => Some(1),
         }
     }
 

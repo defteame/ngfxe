@@ -68,13 +68,10 @@ impl Host {
         out
     }
 
-    /// A packet to the chip, padded as the driver pads it.
+    /// A packet to the chip.
     fn tell(&self, m: &mut BlueCore2, p: &[u8]) {
         for &b in p {
             m.give(b, self.now);
-        }
-        if p.len() % 2 == 1 {
-            m.give(0, self.now);
         }
     }
 
@@ -271,7 +268,8 @@ fn the_longest_data_packet_is_taken() {
     h.tell(&mut m, &p);
     let before = m.n_packets;
     assert_eq!(m.n_dropped, 0);
-    // the next command is read from its own first byte
+    // the next command is read from its own first byte, with a pad byte before it too
+    m.give(0, h.now);
     assert_eq!(h.ask(&mut m, &READ_ADDRESS)[4..6], [0x09, 0x10]);
     assert_eq!((m.n_packets, m.n_dropped), (before + 1, 0));
 }
