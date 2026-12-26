@@ -33,34 +33,15 @@ use ngfxe_syncml::Service;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_testkit::{Corpus, Root};
 use ngfxe_tests::fail;
+use ngfxe_tests::pc_sync::{
+    self, ALL, ANN, BOB, CALENDAR, CARD, CARL, DORA, Did, LONGEST, LOOK, LUNCH, MILK, PN_CLOCK, SET_CLOCK, STAMPS, TEXT,
+};
 use ngfxe_tests::session::{self, Linked};
 use ngfxe_tests::tiku::{self, AT_REST};
 
 /// A second of the phone's time in steps.
 const SECOND: u64 = 26_000_000;
-/// How long a job looks for the phone.
-const LOOK: Duration = Duration::from_secs(30);
-/// The longest a job is waited for.
-const LONGEST: Duration = Duration::from_secs(300);
 
-const CARD: &str = "text/x-vcard";
-const CALENDAR: &str = "text/x-vcalendar";
-const ANN: &str =
-    "BEGIN:VCARD\r\nVERSION:2.1\r\nN:Sample;Ann\r\nTEL;HOME:5550100\r\nEMAIL:ann@example.com\r\nEND:VCARD\r\n";
-const BOB: &str = "BEGIN:VCARD\r\nVERSION:2.1\r\nN:Tester;Bob\r\nTEL;CELL:5550200\r\nEND:VCARD\r\n";
-const CARL: &str = "BEGIN:VCARD\r\nVERSION:2.1\r\nN:Model;Carl\r\nTEL;WORK:5550300\r\nEND:VCARD\r\n";
-const DORA: &str = "BEGIN:VCARD\r\nVERSION:2.1\r\nN:Pattern;Dora\r\nTEL;CELL:5550400\r\nEND:VCARD\r\n";
-const LUNCH: &str = "BEGIN:VCALENDAR\r\nVERSION:1.0\r\nBEGIN:VEVENT\r\nSUMMARY:Lunch\r\nCATEGORIES:MEETING\r\n\
-                     DTSTART:20260925T120000\r\nDTEND:20260925T130000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
-const STAMPS: &str = "BEGIN:VCALENDAR\r\nVERSION:1.0\r\nBEGIN:VTODO\r\nSUMMARY:Buy stamps\r\nDUE:20260925T120000\r\n\
-                      PRIORITY:1\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
-const MILK: &str = "Milk and bread";
-
-/// The phone's clock service, and what sets it: message 01, block 01 of 12 octets with 10:30 on 7 December 2026
-/// \[C:run: 05.50 answers 02 with status 1, and its clock is set\].
-const PN_CLOCK: u8 = 0x19;
-/// See [`PN_CLOCK`].
-const SET_CLOCK: [u8; 14] = [0, 1, 1, 0x0C, 1, 3, 0x07, 0xEA, 12, 7, 10, 30, 0, 0];
 /// From the idle screen, the first contact's number with a 9 put to its end.
 const NUMBER: &str = "rsk select select lsk down select rsk 9 select end";
 /// From the idle screen, the first contact deleted.
@@ -71,10 +52,6 @@ const NOTE: &str = "select down down down down down down select down down down s
 const TO_DO: &str = "select down down down down down down select down down select lsk select 2 2 2 select select end";
 /// A session's result acknowledged, and the idle screen after it.
 const ACKNOWLEDGED: &str = "select end";
-const ALL: &[&str] = &["contacts", "calendar", "notes"];
-
-/// What a session did to a store: entries the phone added, changed and deleted, and the PC's that went to it.
-type Did = (&'static str, [u32; 4]);
 
 /// The phone and the PC.
 struct Walk {
@@ -101,16 +78,6 @@ impl Walk {
             action,
         });
         self.on(6 * SECOND);
-    }
-
-    fn job(&self, on: Transport, stores: &[&str]) -> Job {
-        Job::Sync {
-            on,
-            service: self.pc.clone(),
-            stores: stores.iter().map(|s| String::from(*s)).collect(),
-            obex_max: if on == Transport::Usb { 0x2000 } else { 0x400 },
-            timeout: LOOK,
-        }
     }
 
     /// The phone's clock set by Nokia's own function on the cable.
@@ -142,7 +109,7 @@ impl Walk {
 
     /// The phone takes no session now, `why`.
     fn refused(&mut self, c: &mut Checks, why: &str) -> Result<(), Failed> {
-        let r = self.l.job(self.job(Transport::Usb, ALL), LONGEST).1;
+        let r = self.l.job(pc_sync::job(&self.pc, Transport::Usb, ALL), LONGEST).1;
         c.ok(
             &format!("no synchronisation {why} ({r:?})"),
             matches!(r, Ok(Outcome::Synced(Synced::NotNow))),
@@ -152,18 +119,10 @@ impl Walk {
     /// A session to its end, which did `did`, and its result acknowledged on the phone.
     fn synced(&mut self, c: &mut Checks, on: Transport, stores: &[&str], did: &[Did]) -> Result<(), Failed> {
         let from = guest_of(&self.l.s);
-        let mut pc = match self.l.job(self.job(on, stores), LONGEST).1 {
-            Ok(Outcome::Synced(Synced::Done(pc))) => pc,
-            other => return Err(fail(format!("the synchronisation of {stores:?} ended with {other:?}"))),
-        };
+        let r = self.l.job(pc_sync::job(&self.pc, on, stores), LONGEST).1;
+        let told = pc_sync::done("tiku_sync", &mut self.pc, r)?;
         let took = guest_of(&self.l.s) - from;
-        let told = pc.take_told();
-        say(&format!("tiku_sync: {stores:?} over {on:?} in {took:.1?}: {told:?}"));
-        self.pc = pc;
-        let told: Vec<Did> = told
-            .iter()
-            .map(|t| (t.store, [t.added, t.changed, t.deleted, t.sent]))
-            .collect();
+        say(&format!("tiku_sync: {stores:?} over {on:?} in {took:.1?}"));
         c.eq("what the synchronisation did", told, did.to_vec())?;
         self.on(SECOND);
         self.keys(ACKNOWLEDGED);
@@ -174,7 +133,7 @@ impl Walk {
     fn cut(&mut self, c: &mut Checks, after: u64) -> Result<(), Failed> {
         let n = self.l.ups.len();
         let now = guest_of(&self.l.s);
-        let job = self.job(Transport::Usb, ALL);
+        let job = pc_sync::job(&self.pc, Transport::Usb, ALL);
         let Ok((id, None)) = self.l.links.job(job, now) else {
             return Err(fail("the job is not taken on the open link"));
         };
@@ -193,77 +152,32 @@ impl Walk {
             "the synchronisation ends with an error when the cable goes",
             matches!(ended, Some(Err(_))),
         )?;
-        let had = self.l.ups[n..].iter().rev().find_map(|(_, u)| match u {
-            Update::Service { service, .. } => Some(service.0.clone()),
-            _ => None,
-        });
-        if let Some(pc) = had {
-            self.pc = pc;
-        }
-        self.pc.left();
+        pc_sync::broken_off(&mut self.pc, &self.l.ups[n..]);
         self.keys(ACKNOWLEDGED);
         self.cable(PlugAction::In);
         Ok(())
     }
 
-    /// The phone's contacts with their numbers, or what its calendar and its notes say, in order.
     fn lists(&mut self, list: List) -> Result<Vec<String>, Failed> {
-        let job = Job::OnUsb {
-            job: Box::new(Job::ReadPersonal { list, wait: true }),
-            timeout: LOOK,
-        };
-        let found = match self.l.job(job, LONGEST).1 {
-            Ok(Outcome::Personal(p)) => p.found,
-            other => return Err(fail(format!("the phone's {list:?} are not read: {other:?}"))),
-        };
-        let mut all: Vec<String> = Vec::new();
-        for x in found.contacts.iter().flatten() {
-            let numbers: Vec<&str> = x.numbers.iter().map(|n| n.number.as_str()).collect();
-            all.push(format!("{} {}", x.name, numbers.join(" ")));
-        }
-        if let Some(x) = &found.calendar {
-            all.extend(x.events.iter().map(|e| e.text.clone()));
-            all.extend(x.todos.iter().map(|e| e.text.clone()));
-            all.extend(x.notes.iter().map(|e| e.text.clone()));
-        }
-        all.sort();
-        Ok(all)
+        pc_sync::lists(&mut self.l, list, true)
     }
 
-    /// The PC's cards that hold `text`.
     fn cards(&self, text: &str) -> usize {
-        let held = self.pc.stores[0].entries.iter().filter(|e| !e.gone);
-        held.filter(|e| String::from_utf8_lossy(&e.data).contains(text)).count()
-    }
-
-    fn put(&mut self, entries: &[(&str, &str)]) -> Result<(), Failed> {
-        let entries: Vec<(&str, &[u8])> = entries.iter().map(|(k, d)| (*k, d.as_bytes())).collect();
-        self.pc
-            .put(&entries)
-            .map(|_| ())
-            .map_err(|why| fail(format!("the PC's store takes no entry: {why:?}")))
-    }
-
-    /// The PC's card with `text` deleted there.
-    fn delete(&mut self, text: &str) {
-        let s = &mut self.pc.stores[0];
-        s.count += 1;
-        for e in &mut s.entries {
-            if String::from_utf8_lossy(&e.data).contains(text) {
-                (e.gone, e.changed) = (true, s.count);
-            }
-        }
+        pc_sync::cards(&self.pc, text)
     }
 }
 
 fn both_ways(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
-    w.put(&[
-        (CARD, ANN),
-        (CARD, BOB),
-        (CALENDAR, LUNCH),
-        (CALENDAR, STAMPS),
-        ("text/plain", MILK),
-    ])?;
+    pc_sync::put(
+        &mut w.pc,
+        &[
+            (CARD, ANN),
+            (CARD, BOB),
+            (CALENDAR, LUNCH),
+            (CALENDAR, STAMPS),
+            (TEXT, MILK),
+        ],
+    )?;
     w.refused(c, "while its clock is not set")?;
     w.set_clock(c)?;
     w.keys(NOTE);
@@ -296,7 +210,7 @@ fn both_ways(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
     // both sides at once
     w.keys(NUMBER);
     w.keys(TO_DO);
-    w.delete("Tester;Bob");
+    pc_sync::change(&mut w.pc, 0, "Tester;Bob", None);
     w.synced(
         c,
         Transport::Usb,
@@ -320,21 +234,16 @@ fn both_ways(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
 }
 
 fn pulled_out(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
-    w.put(&[(CARD, CARL)])?;
+    pc_sync::put(&mut w.pc, &[(CARD, CARL)])?;
     for after in [SECOND / 2, 2 * SECOND] {
         w.cut(c, after)?;
     }
-    let r = w.l.job(w.job(Transport::Usb, ALL), LONGEST).1;
-    let Ok(Outcome::Synced(Synced::Done(pc))) = r else {
-        return Err(fail(format!(
-            "the synchronisation after the cable was out ended with {r:?}"
-        )));
-    };
-    w.pc = pc;
+    let r = w.l.job(pc_sync::job(&w.pc, Transport::Usb, ALL), LONGEST).1;
+    pc_sync::done("tiku_sync: after the cable was out", &mut w.pc, r)?;
     // its result still stands on the phone's screen
     w.refused(c, "until the last one's result is acknowledged")?;
     w.keys(ACKNOWLEDGED);
-    if w.pc.stores[0].entries.iter().any(|e| e.sent) && w.lists(List::Contacts)?.len() == 1 {
+    if pc_sync::unsure(&w.pc) && w.lists(List::Contacts)?.len() == 1 {
         w.pc.send_unsure();
         w.synced(c, Transport::Usb, &["contacts"], &[("Contacts", [0, 0, 0, 1])])?;
     }
@@ -377,7 +286,7 @@ fn another_pc(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
 }
 
 fn infrared(c: &mut Checks, w: &mut Walk) -> Result<(), Failed> {
-    w.put(&[(CARD, DORA)])?;
+    pc_sync::put(&mut w.pc, &[(CARD, DORA)])?;
     w.cable(PlugAction::Out);
     w.keys(tiku::INFRARED_ON);
     w.keys("end");

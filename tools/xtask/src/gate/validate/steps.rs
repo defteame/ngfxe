@@ -1791,11 +1791,11 @@ pub(super) static STEPS: &[Row] = &[
     // file of the Gallery read, deleted, and its number's next file left alone
     Row::new(
         "personal-data",
-        "personal data read over the cable and exported, and files put and deleted, on the shipped models (personal_data, phone_changes)",
+        "personal data read over the cable and exported, and files put and deleted, on the shipped models, and what they have kept the same as a PC (personal_data, phone_changes, phone_sync)",
         In::Default,
         Run::Trial(Trial {
             package: "ngfxe-tests",
-            tests: &["personal_data", "phone_changes"],
+            tests: &["personal_data", "phone_changes", "phone_sync"],
             args: &["--ignored"],
             threads: Threads::QuotaUpTo(5),
             envs: &[],

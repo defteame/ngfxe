@@ -27,6 +27,7 @@ pub mod lle;
 pub mod loose;
 pub mod near;
 pub mod offers;
+pub mod pc_sync;
 pub mod premade;
 pub mod rf;
 pub mod rig;
