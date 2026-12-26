@@ -6,7 +6,7 @@
 // or dropped on Home (its two files, or a die cache's folder) loads the family's module before it is taken in: today's
 // modules read none of its images.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { FAMILIES } from "@ngfxe/core";
 
@@ -67,6 +67,24 @@ describe("a family of models still being brought up", () => {
     h.store.getState().openModel("RH-20");
     await wait(20);
     expect(asked).toEqual([FAMILY]);
+  });
+
+  it("takes back what today's core said of the family's phones, until its own core has listed them", async () => {
+    const { core, list } = withFamilies([FAMILY]);
+    const h = await started({ tickMs: 20 }, core);
+    const lib = h.store.getState().library;
+    const one = lib?.phones[0];
+    if (!lib || !one) throw new Error("the demo core lists a phone");
+    const mine = { ...one, key: "phone:apart", product: PRODUCT, why: "not in this version" };
+    const refresh = vi.spyOn(core, "refresh").mockResolvedValue(undefined);
+    h.store.setState({ library: { ...lib, phones: [mine] } });
+    await h.store.getState().setFamily(FAMILY);
+    const card = () => h.store.getState().library?.phones.find((p) => p.key === mine.key);
+    expect(card()?.why).toBeNull();
+    // what the family's own core says stands
+    list({ ...lib, phones: [{ ...mine, why: "its flash image is gone" }] });
+    expect(card()?.why).toBe("its flash image is gone");
+    refresh.mockRestore();
   });
 
   it("asks the family's module for the firmware list where today's was ended before it answered", async () => {

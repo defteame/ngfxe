@@ -33,6 +33,15 @@ export function whyNot(card: Pick<PhoneCard, "product" | "why">, s: Apart): stri
   return elsewhere(card, s) ? null : (card.why ?? null);
 }
 
+/** The library `lib` as another module's core listed it, for the page whose core runs `family`'s module from now on: what that
+ *  core said of the family's phones and images, which it could not read, is not said until this one has listed them. */
+export function unjudged(lib: Library, family: string | null): Library {
+  if (family === null) return lib;
+  const card = <T extends Pick<PhoneCard, "product" | "why">>(c: T): T =>
+    familyOfProduct(c.product) === family && c.why != null ? { ...c, why: null } : c;
+  return { ...lib, phones: lib.phones.map(card), images: lib.images.map(card) };
+}
+
 /** Whether the library holds a phone or an image of `family`: by its model, by the build its factory made (a core
  *  that runs today's modules identifies none of the family's images, but lists their builds), or by the board a phone
  *  was made as (one brought in whose image is not here: today's core names it from the phone's record). */

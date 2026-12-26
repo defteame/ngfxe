@@ -13,7 +13,16 @@ import { resolveFlags } from "../../core/flags";
 import { DEMO_SUPPORT } from "../../core/mock";
 import type { ImageCard, Library, PhoneCard } from "../../core/types";
 import { guideFacts, partText, quickGuide } from "../guide/quickGuide";
-import { elsewhere, familyHeld, familyModel, familyOfPhone, familyOfferedFor, isEarly, whyNot } from "./families";
+import {
+  elsewhere,
+  familyHeld,
+  familyModel,
+  familyOfPhone,
+  familyOfferedFor,
+  isEarly,
+  unjudged,
+  whyNot,
+} from "./families";
 import { modelChip, modelsOf, modelSummary, notOffered, offers } from "./models";
 
 const FAMILY = FAMILIES[0]?.name ?? "";
@@ -106,6 +115,17 @@ describe("the families of models still being brought up", () => {
     const today = lib([], [phone("phone:t", "", null, "rh20-0901")]);
     expect(familyHeld(today, FAMILY)).toBe(false);
     expect(familyOfPhone(today, "phone:t", [FAMILY])).toBeNull();
+  });
+
+  it("are not judged by what another module's core said of them", () => {
+    const why = "The 6230 isn't available in this version of ngfxe yet.";
+    const mine = { ...phone("phone:p", PRODUCT, "a"), why };
+    const today = { ...phone("phone:t", "RH-20", null), why: "its flash image is gone" };
+    const listed = lib([{ ...image("a", PRODUCT, BUILD), why }], [mine, today]);
+    const now = unjudged(listed, FAMILY);
+    expect(now.phones.map((p) => p.why)).toEqual([null, "its flash image is gone"]);
+    expect(now.images.map((i) => i.why)).toEqual([null]);
+    expect(unjudged(listed, null)).toBe(listed);
   });
 
   it("word the family by its model's name", () => {

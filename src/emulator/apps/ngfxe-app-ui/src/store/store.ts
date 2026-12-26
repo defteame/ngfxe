@@ -88,7 +88,7 @@ import { runWindowCommand } from "./windowCommands";
 import { freeWithin, heldElsewhere, lockOfKey, takeOver } from "../core/owner";
 import { DSP_KEY } from "../core/dsp";
 import { FAMILY_KEY } from "../core/family";
-import { familyHeld, familyModel, familyOfferedFor } from "../model/library/families";
+import { familyHeld, familyModel, familyOfferedFor, unjudged } from "../model/library/families";
 import { skinsSlice } from "./skins";
 import { uiSlice } from "./ui";
 import { diag, diagNow } from "../shared/lib/diag";
@@ -1313,7 +1313,14 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           await core.setFamily(family);
           deps.prefs.set(FAMILY_KEY, family ?? "");
           const info = await core.ready();
-          set({ family, dspBusy: false, info, message: { text: `Ready for the ${model}`, error: false } });
+          const lib = get().library;
+          set({
+            family,
+            dspBusy: false,
+            info,
+            message: { text: `Ready for the ${model}`, error: false },
+            library: lib && unjudged(lib, family),
+          });
           set({ keymap: await core.keymap() });
           // the new core lists the library itself, and has its own registry's listing to make
           get().refresh();
