@@ -88,12 +88,11 @@ fn circ_buffer(t: &mut Tx, k: usize, v: Val) -> Translated<(i64, i64, Val)> {
     Ok((bk, mask, index))
 }
 
-/// Pointer `v` of a circular buffer of `bk` words moved by `d` (`ea::circ_step`), the step guarded by
-/// `ea::circ_check`'s rule: `|d|` at most `bk` − 1 for a programmed step (`prog`), else `bk`.
-fn circ_step(t: &mut Tx, v: Val, index: Val, mask: i64, bk: i64, d: Val, prog: bool) -> Translated<Val> {
-    let limit = if prog { bk - 1 } else { bk };
-    let lo_ok = t.b.ge_s(d, Val::C(-limit));
-    let hi_ok = t.b.les(d, Val::C(limit));
+/// Pointer `v` of a circular buffer of `bk` words moved by `d` (`ea::circ_step`), the step guarded by the Lead3's rule
+/// of `ea::circ_check`: `|d|` at most `bk`, whoever gives it (`L3-CIRC-STEP`).
+fn circ_step(t: &mut Tx, v: Val, index: Val, mask: i64, bk: i64, d: Val) -> Translated<Val> {
+    let lo_ok = t.b.ge_s(d, Val::C(-bk));
+    let hi_ok = t.b.les(d, Val::C(bk));
     let ok = t.b.and(lo_ok, hi_ok);
     t.guard(ok)?;
     // the index the buffer's guard took (not formed again)
@@ -222,48 +221,48 @@ pub(super) fn stage(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> 
     }
     let (bk, mask, index) = circ_buffer(t, k, v)?;
     let signed = |t: &mut Tx, x: Val| t.b.sext(x, 16);
-    let step = |t: &mut Tx, d: Val, prog: bool| circ_step(t, v, index, mask, bk, d, prog);
+    let step = |t: &mut Tx, d: Val| circ_step(t, v, index, mask, bk, d);
     let (idx_v, update) = match m {
         Modifier::None => unreachable!(),
-        Modifier::PostInc => (v, Some(step(t, Val::C(unit), false)?)),
-        Modifier::PostDec => (v, Some(step(t, Val::C(-unit), false)?)),
+        Modifier::PostInc => (v, Some(step(t, Val::C(unit))?)),
+        Modifier::PostDec => (v, Some(step(t, Val::C(-unit))?)),
         Modifier::PostAddT0 => {
             let d = signed(t, t0);
-            (v, Some(step(t, d, true)?))
+            (v, Some(step(t, d)?))
         }
         Modifier::PostSubT0 => {
             let d = signed(t, t0);
             let d = t.b.sub(Val::C(0), d);
-            (v, Some(step(t, d, true)?))
+            (v, Some(step(t, d)?))
         }
         Modifier::PostAddT1 => {
             let d = signed(t, t1);
-            (v, Some(step(t, d, true)?))
+            (v, Some(step(t, d)?))
         }
         Modifier::PostSubT1 => {
             let d = signed(t, t1);
             let d = t.b.sub(Val::C(0), d);
-            (v, Some(step(t, d, true)?))
+            (v, Some(step(t, d)?))
         }
         Modifier::IndexT0 => {
             let d = signed(t, t0);
-            (step(t, d, true)?, None)
+            (step(t, d)?, None)
         }
         Modifier::IndexT1 => {
             let d = signed(t, t1);
-            (step(t, d, true)?, None)
+            (step(t, d)?, None)
         }
-        Modifier::Index(k) => (step(t, Val::C(i64::from(k as i16)), true)?, None),
+        Modifier::Index(k) => (step(t, Val::C(i64::from(k as i16)))?, None),
         Modifier::PreInc => {
-            let n = step(t, Val::C(unit), false)?;
+            let n = step(t, Val::C(unit))?;
             (n, Some(n))
         }
         Modifier::PreDec => {
-            let n = step(t, Val::C(-unit), false)?;
+            let n = step(t, Val::C(-unit))?;
             (n, Some(n))
         }
         Modifier::PreAdd(k) => {
-            let n = step(t, Val::C(i64::from(k as i16)), true)?;
+            let n = step(t, Val::C(i64::from(k as i16)))?;
             (n, Some(n))
         }
         Modifier::PostAddT0B | Modifier::PostSubT0B => unreachable!(),
@@ -280,7 +279,7 @@ fn based(t: &mut Tx, ptr: Ptr, bsa: Field, v: Val, update: Option<Val>) -> Trans
     Ok(Stage { ptr, offset, update })
 }
 
-/// `a::move_ta`'s move of a circular ARn (ARnLC set) by the signed value `d`, a programmed step inside its buffer
+/// `a::move_ta`'s move of a circular ARn (ARnLC set) by the signed value `d`, a step of at most its buffer
 /// ([`circ_step`]).
 ///
 /// # Errors
@@ -288,7 +287,7 @@ fn based(t: &mut Tx, ptr: Ptr, bsa: Field, v: Val, update: Option<Val>) -> Trans
 pub(super) fn circ_move(t: &mut Tx, n: u8, v: Val, d: Val) -> Translated<Val> {
     let c54cm = t.mode(Mode::C54cm)?;
     let (bk, mask, index) = circ_buffer(t, bk_index(n, c54cm), v)?;
-    circ_step(t, v, index, mask, bk, d, true)
+    circ_step(t, v, index, mask, bk, d)
 }
 
 /// The instruction's `.CR` (`Some(true)`) or `.LR` (`Some(false)`) (`ea::quals`).

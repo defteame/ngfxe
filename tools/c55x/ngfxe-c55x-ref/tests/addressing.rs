@@ -193,8 +193,9 @@ fn circular_fixed_steps_and_the_index_on_every_use() {
 
 /// The delta register's `L3-CIRC-INDEX` (adopted [D]): under the Lead3 a circular pointer's index may be anywhere.
 /// `*AR1` is BSA01 + AR1 for index 41 of 32 words, index 9 of 8 and a buffer of none; a move corrects once (US
-/// 6,363,470's Table 2 [R]): 41 + 1 - 32 = 10, 41 - 1 = 40 left alone, a step of 0 compared too (41 - 32 = 9). What
-/// still stops: a move with BK = 0, and a step past BK - 1.
+/// 6,363,470's Table 2 [R]): 41 + 1 - 32 = 10, 41 - 1 = 40 left alone, a step of 0 compared too (41 - 32 = 9). A step
+/// of the whole buffer, up or down, is corrected back to where it began (`L3-CIRC-STEP`). What still stops: a move with
+/// BK = 0, and a step past BK.
 #[test]
 fn the_lead3_holds_a_circular_pointer_to_no_range() {
     let run = |bk: u16, t0: u16, ar1: u16, mode: u32| {
@@ -218,6 +219,8 @@ fn the_lead3_holds_a_circular_pointer_to_no_range() {
         (32, 0xFFFF, 0x29, ar_t0(1), 40),
         (32, 0, 0x29, ar_t0(1), 9),
         (33, 32, 0x123F, ar_t0(1), 0x123E),
+        (41, 41, 0x1200, ar_t0(1), 0x1200),
+        (41, 0xFFD7, 0x1200, ar_t0(1), 0x1200),
     ] {
         assert_eq!(
             run(bk, t0, from, mode),
@@ -225,7 +228,7 @@ fn the_lead3_holds_a_circular_pointer_to_no_range() {
             "BK {bk}, T0 {t0:04X}, AR1 {from:04X}"
         );
     }
-    for (bk, t0, mode) in [(0, 0, ar_inc(1)), (32, 32, ar_t0(1))] {
+    for (bk, t0, mode) in [(0, 0, ar_inc(1)), (32, 33, ar_t0(1))] {
         assert!(
             matches!(run(bk, t0, 0x29, mode).0, Outcome::Stop(Stop::Unspecified { .. })),
             "BK {bk}, T0 {t0}"

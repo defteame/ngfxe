@@ -76,6 +76,8 @@ ngfxe builds its flash image from Nokia's package.
   says, 1.5 seconds unless changed, and then played that much behind the picture.
 - The install queue says what to do on the phone when it is your turn, and why a file did not go. In a phone's browser the
   emulated phone keeps its size while the queue is open.
+- With a headset in and *Use text phone* on in the phone's enhancement settings, an incoming call ended the emulator.
+  The call now rings and can be answered.
 
 ### Project
 

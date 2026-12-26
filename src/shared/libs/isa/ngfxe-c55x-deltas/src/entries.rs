@@ -1769,6 +1769,55 @@ pub const ENTRIES: &[Entry] = &[
         knob: "",
     },
     Entry {
+        id: "L3-CIRC-STEP",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "a programmed step may be the whole circular buffer, which brings the pointer back to where it was",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU371F",
+                "section 6.11.2 asks the programmer for less ('make sure that the absolute value of that amount is \
+                less than or equal to (buffer size - 1)') and says nothing of what more does",
+            ),
+            ev(
+                Tag::R,
+                "US6363470",
+                "Table 2, the circular unit's algorithm: one sum of index and step, one comparison and one correction \
+                by BKxx, with no condition on the step: a step of BKxx up reaches it and loses it again, one down \
+                falls below 0 and gains it",
+            ),
+            ev(
+                Tag::C,
+                "firmware",
+                "the text phone's sound code in a two-DSP die's firmware (05.50, its A-DSP at 0x8473BA): a ring of \
+                BK47 = 29h words with its start, size, fill and write index in memory; the reader loads the write \
+                index into AR4 and the fill into T0 and finds the oldest word by ASUB T0, AR4 (0x8473E3), with no \
+                case for a full ring; as a call is answered with the text phone in use, the fill is 29h",
+            ),
+            ev(
+                Tag::C,
+                "firmware",
+                "the same reader in a one-DSP die's firmware (06.34, 0x860786), which makes the step as the phone \
+                rings with the text phone in use",
+            ),
+            ev(
+                Tag::D,
+                "firmware",
+                "the oldest word of a full ring lies at its write index, which the one correction gives",
+            ),
+        ],
+        hypothesis: "under the Lead3 a programmed step (an offset, a constant, T0, AR0, T1) of BKxx is corrected once \
+            as any other, so the index stays; a longer one still stops; revision 2 keeps the manual's rule, its \
+            silicon unmeasured [U]",
+        test: "the core's tests/a_unit.rs (the ring's reader at every fill to the full one, one more and revision 2 \
+            stopping) and tests/addressing.rs, the reference's tests/addressing.rs, and the N-version suites' mode \
+            matrices with steps of the whole buffer",
+        knob: "",
+    },
+    Entry {
         id: "L3-PAIR-ONE-WORD",
         kind: Kind::Behaviour,
         standing: Standing::Adopted,

@@ -433,6 +433,39 @@ fn nested_calls_return_under_every_stack_configuration() {
     }
 }
 
+/// A step back by the whole circular buffer leaves the pointer, in a block as in the core (L3-CIRC-STEP); one word less
+/// moves it, one word more is beyond the rule and stops.
+#[test]
+fn a_step_of_the_whole_circular_buffer_runs_in_a_block() {
+    let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+    // ASUB T0, AR4; ADD T0, AC0; B back
+    let at = synth::CODE as usize;
+    let code = [0x14, 0x40, 0xC2, 0x24, 0x40, 0x4A, 0x79];
+    for bus in [&mut ba, &mut bb] {
+        bus.ram[at..at + code.len()].copy_from_slice(&code);
+    }
+    for c in [&mut a, &mut b] {
+        let r = c.regs_mut();
+        (r.bk[1], r.ar[4], r.t[0]) = (41, 7, 41);
+        assert!(c.set_mode(ngfxe_cpu_c55x::Mode::arlc(4), true));
+    }
+    let mut xl: Dispatcher<Safe, Ram64K> = Dispatcher::of(
+        Safe::new(),
+        DispatchOptions {
+            hot: 1,
+            ..DispatchOptions::default()
+        },
+    );
+    let translated = lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 300).unwrap();
+    assert!(translated > 280, "{translated} of 300 bundles in blocks");
+    assert_eq!(a.regs().ar[4], 7);
+    for c in [&mut a, &mut b] {
+        c.regs_mut().t[0] = 40;
+    }
+    let translated = lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 300).unwrap();
+    assert!(translated > 280, "{translated} of 300 bundles in blocks");
+}
+
 /// Lead3 uses BSA plus an unmoved circular pointer even for an empty buffer or an index past its end (L3-CIRC-INDEX).
 #[test]
 fn an_unmoved_circular_pointer_ignores_the_buffer_size_but_checks_the_sum() {

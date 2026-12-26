@@ -21,7 +21,8 @@
 //! - Under `Lead3Mdp` the index may be anywhere (the delta register's `L3-CIRC-INDEX` \[D\], adopted): an operand that
 //!   leaves its pointer alone reads `BSA + pointer` whatever BK holds, 0 included; one that moves or offsets it adds
 //!   its step to the index and corrects once by BK, as US 6,363,470's Table 2 writes it \[R\]. What a move still needs:
-//!   BK != 0 and an amount the manual allows; the sum past FFFFh stops as before.
+//!   BK != 0 and an amount of at most BK, a programmed one too (`L3-CIRC-STEP` \[D\], adopted: the whole buffer brings
+//!   the index back to where it was); the sum past FFFFh stops as before.
 //! - Bit-reverse modes on a circular pointer: the address is `BSA + ARn` and ARn is not modified (p. 3-10) \[C\];
 //!   under `Lead3Mdp` ARn moves with reverse carry as a linear pointer does and is held to no buffer -- BK and the
 //!   index rules do not apply, a sum past FFFFh still stops (the delta register's `L3-REV-CIRC` \[D\]).
@@ -309,8 +310,7 @@ impl Ctx<'_> {
 }
 
 /// Circular pointer arithmetic: `p` stepped by `step` inside a buffer of `bk` words (see the module notes); a
-/// `programmed` step (an offset, a constant, T0, AR0, T1) of at most BK - 1, an increment's or decrement's of at most
-/// BK.
+/// `programmed` step (an offset, a constant, T0, AR0, T1) of at most BK - 1 under `Rev2`, any other of at most BK.
 ///
 /// # Errors
 /// When the manuals' contract is broken (BK = 0, a step past its limit, under `Rev2` an index outside the buffer).
@@ -330,7 +330,8 @@ fn circ_at(model: PageModel, p: u16, step: i32, bk: u16, programmed: bool, late:
     if model == PageModel::Rev2 && idx >= u32::from(bk) {
         return Err("a circular pointer outside its buffer");
     }
-    let limit = if programmed { u32::from(bk) - 1 } else { u32::from(bk) };
+    let short = programmed && model == PageModel::Rev2;
+    let limit = u32::from(bk) - u32::from(short);
     if step.unsigned_abs() > limit {
         return Err("a circular step larger than the buffer");
     }

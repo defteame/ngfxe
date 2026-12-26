@@ -738,7 +738,8 @@ pub fn memory_rows() -> Vec<u16> {
 }
 
 /// Sets every pointer's linear/circular bit and, for circular, puts every pointer inside a valid buffer; one state in
-/// four under the Lead3 anywhere its index's bits reach (the delta register's `L3-CIRC-INDEX`).
+/// four under the Lead3 anywhere its index's bits reach (the delta register's `L3-CIRC-INDEX`). T0 and T1 are steps the
+/// model allows: up to the whole buffer under the Lead3 (`L3-CIRC-STEP`), a word less under revision 2.
 fn circular(rng: &mut Rng, model: PageModel, st: &mut MachineState, on: bool) {
     for n in 0..8 {
         set_flag(model, st, Flag::Arlc(n), on);
@@ -756,8 +757,9 @@ fn circular(rng: &mut Rng, model: PageModel, st: &mut MachineState, on: bool) {
         for b in &mut st.bsa {
             *b &= 0x7FFF;
         }
+        let longest = if model == PageModel::Lead3Mdp { bk } else { bk - 1 };
         for t in &mut st.t[0..2] {
-            *t = (rng.below(u64::from(2 * bk - 1)) as i16 - (bk as i16 - 1)) as u16;
+            *t = (rng.below(u64::from(2 * longest + 1)) as i16 - longest as i16) as u16;
         }
     }
     synth::canonical(model, st);

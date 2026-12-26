@@ -41,8 +41,9 @@
 //! pointer where it is addresses BSAxx plus the pointer, whatever the pointer and the buffer's size, as two firmwares'
 //! speech filters need (their `*AR7` is the MMR AC3H, its BK47 another routine's or never written); one that moves it
 //! makes the one comparison and the one correction of US 6,363,470's Table 2 \[R\] from wherever the index is. A move
-//! still needs a buffer of a word and a step the rules allow: from any index of N bits, one correction then leaves an
-//! index of N bits.
+//! still needs a buffer of a word and a step of at most the whole buffer, a programmed one too (`L3-CIRC-STEP` \[D\]: a
+//! ring's reader steps back by its fill, which is BK when the ring is full): from any index of N bits, one correction
+//! then leaves an index of N bits.
 //!
 //! BOFxx or BSAxx: the Lead3's era names the start registers BOFxx (US 6,363,470, TI's 1998 filing), where the physical
 //! address is the offset added to the pointer, whose high bits are kept \[R\]. That is revision 2's BSAxx rule
@@ -254,8 +255,8 @@ fn circ_step_at(v: u16, step: i32, bk: u16, late: bool) -> u16 {
 /// holds a word ("initialize the … buffer size register"), the index ([`circ_step`]) is inside it ("load the selected
 /// pointer … with a value from 0 to (buffer size − 1)"; revision 2 only: the Lead3 holds it to no range,
 /// `L3-CIRC-INDEX`), a programmed step is at most `bk` − 1 in absolute value ("make sure that the absolute value of
-/// that amount is less than or equal to (buffer size − 1)"), a fixed one at most `bk` (one subtraction or addition
-/// moves an index inside the buffer back inside).
+/// that amount is less than or equal to (buffer size − 1)"; revision 2 only: the Lead3's may be `bk`, `L3-CIRC-STEP`),
+/// a fixed one at most `bk` (one subtraction or addition moves an index inside the buffer back inside).
 ///
 /// # Errors
 /// [`Stop::Invalid`] naming the broken rule: the ISS stops where no source decides.
@@ -272,7 +273,11 @@ pub fn circ_check(page: PageModel, v: u16, step: i32, bk: u16, programmed: bool)
             "a circular pointer whose index is outside its buffer (SPRU371F §6.11.2: undefined)",
         ));
     }
-    let limit = if programmed { u32::from(bk) - 1 } else { u32::from(bk) };
+    let limit = if programmed && page == PageModel::Rev2 {
+        u32::from(bk) - 1
+    } else {
+        u32::from(bk)
+    };
     if step.unsigned_abs() > limit {
         return Err(Stop::Invalid(
             "a circular step larger than the buffer allows (SPRU371F §6.11.2: undefined)",

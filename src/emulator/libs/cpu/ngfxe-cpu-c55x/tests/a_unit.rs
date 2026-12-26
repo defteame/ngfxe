@@ -138,6 +138,35 @@ fn aadd_and_asub_move_a_circular_destination_inside_its_buffer() {
 }
 
 #[test]
+fn the_reader_of_a_full_ring_steps_back_by_the_whole_buffer() {
+    // L3-CIRC-STEP: a ring of 41 words keeps its write index and its fill; its reader finds the oldest word by
+    // ASUB T0, AR4 with T0 the fill. Full, the fill is BK47 and the oldest word lies at the write index
+    for write in [0u16, 17, 40] {
+        for fill in [0u16, 1, 40, 41] {
+            let (mut c, mut bus) = one("0001010E SSSSxxxx DDDD0010", &[(b'S', 4), (b'D', 12)], None, &[]);
+            set(&mut c, Mode::Ar4lc, true);
+            let r = c.regs_mut();
+            (r.bk, r.ar[4], r.t[0]) = ([10, 41, 0], write, fill);
+            step(&mut c, &mut bus);
+            assert_eq!(c.regs().ar[4], (write + 41 - fill) % 41, "write {write}, fill {fill}");
+        }
+    }
+    // a word more is beyond one correction and still stops, and so does the whole buffer under revision 2
+    for (cfg, fill) in [(Config::lead3(), 42u16), (Config::rev2(), 41)] {
+        let mut a = Asm::default();
+        a.ins("0001010E SSSSxxxx DDDD0010", &[(b'S', 4), (b'D', 12)], None, &[]);
+        let (mut c, mut bus) = core(cfg, &a);
+        set(&mut c, Mode::Ar4lc, true);
+        let r = c.regs_mut();
+        (r.bk, r.ar[4], r.t[0]) = ([10, 41, 0], 0, fill);
+        assert!(
+            matches!(stop(&mut c, &mut bus), Stop::Invalid(w) if w.contains("§6.11.2")),
+            "a step of {fill} in 41 words"
+        );
+    }
+}
+
+#[test]
 fn aadd_k8_sp_moves_ssp_in_revision_2s_32_bit_stack_only() {
     // p. 5-6: SP + K8 sign-extended; SSP too in revision 2's 32-bit configuration. The Lead3 moves SP alone: its SSP
     // follows the stack operations only (the firmware's vector-9 and vector-10 handlers and main's large frame; a push

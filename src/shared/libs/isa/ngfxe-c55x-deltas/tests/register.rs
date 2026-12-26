@@ -273,6 +273,26 @@ fn the_rows_added_since_are_there() {
         );
     }
     assert!(ci.hypothesis.contains("revision 2 keeps the manual's rule"));
+    // A programmed step of the whole buffer -- the manual's bound and the patent's algorithm against a ring's reader,
+    // which steps back by the fill of a full ring
+    let cs = entry("L3-CIRC-STEP").expect("L3-CIRC-STEP");
+    assert_eq!(
+        (cs.kind, cs.standing, cs.tag),
+        (Kind::Behaviour, Standing::Adopted, Tag::D)
+    );
+    for (source, tag) in [
+        ("SPRU371F", Tag::C),
+        ("US6363470", Tag::R),
+        ("firmware", Tag::C),
+        ("firmware", Tag::D),
+    ] {
+        assert!(
+            cs.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "L3-CIRC-STEP: no {source} [{tag:?}]"
+        );
+    }
+    assert!(cs.hypothesis.contains("a longer one still stops"));
+    assert!(cs.hypothesis.contains("revision 2 keeps the manual's rule"));
     // A pair writing one data word in one phase with one value writes it once -- the manual's rule against the downlink
     // speech processing's clearing loop, whose two pointers meet in the middle
     let ow = entry("L3-PAIR-ONE-WORD").expect("L3-PAIR-ONE-WORD");

@@ -267,10 +267,11 @@ fn the_buffer_sizes_at_their_edges() {
         [(0xFFFF, 7)]
     );
     // breaking a rule SPRU371F §6.11.2 states, and leaves undefined when broken, stops the core: a move with BK = 0, a
-    // programmed step larger than BK - 1, BSAxx plus the pointer past FFFFh (an index outside the buffer: next test)
+    // programmed step larger than BK (the Lead3's bound, L3-CIRC-STEP; revision 2's is BK - 1), BSAxx plus the pointer
+    // past FFFFh (an index outside the buffer: next test)
     for (bk, ar2, t0, bsa, mode) in [
         (0u16, 7u16, 0u16, 0x2000u16, ar(2, 0b0001)),
-        (5, 1, 7, 0x2000, ar(2, 0b0011)),
+        (5, 1, 6, 0x2000, ar(2, 0b0011)),
         (5, 6, 7, 0x2000, ar(2, 0b0011)),
         (8, 7, 0, 0xFFFC, ar(2, 0b0000)),
     ] {
@@ -319,6 +320,9 @@ fn the_lead3_holds_a_circular_pointers_index_to_no_range() {
     assert_eq!(circle(ar(2, 0b0101), None, 32, 0x29, 1, t0(3)), [(0x200C, 0x29)]);
     // the last index of N bits and the longest step: BK03 = 33, 63 + 32 - 33 = 62, the high bits kept
     assert_eq!(circle(ar(2, 0b0011), None, 33, 0x123F, 1, t0(32)), [(0x323F, 0x123E)]);
+    // the whole buffer (L3-CIRC-STEP), up and down: back where it began
+    assert_eq!(circle(ar(2, 0b0011), None, 41, 7, 1, t0(41)), [(0x2007, 7)]);
+    assert_eq!(circle(ar(2, 0b0100), None, 41, 7, 1, t0(41)), [(0x2007, 7)]);
     // revision 2 keeps the manual's rule: a pointer outside its buffer stops, moved or not
     for (bk, mode) in [(32u16, 0b0000), (32, 0b0001), (0, 0b0000)] {
         let (mut c, mut bus) = core(Config::rev2(), &read_word(ar(2, mode), None, &[]));
