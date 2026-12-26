@@ -743,7 +743,7 @@ fn an_item_lets_the_cable_go_while_the_phone_starts() {
     }
     assert!(free * 3 > held, "held {held}, free {free} quarters of a second");
     assert!(
-        matches!(&m.view().items[0].stage, Stage::WaitingLink { words } if words == "the phone is still starting"),
+        matches!(&m.view().items[0].stage, Stage::WaitingLink { words, .. } if words == "the phone is still starting"),
         "{:?}",
         m.view().items[0].stage
     );

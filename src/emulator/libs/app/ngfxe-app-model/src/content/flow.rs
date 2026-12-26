@@ -288,6 +288,8 @@ impl Flow {
                     self.cancel(item);
                 }
             }
+            // no link of this flow asks about a name
+            QueueCmd::Name { .. } => {}
         }
     }
 
@@ -389,10 +391,7 @@ impl Flow {
                 }
                 Err(refusal) => {
                     e.title = refusal.what.clone();
-                    e.stage = Stage::Refused {
-                        words: refusal.why,
-                        by: RefusedBy::Check,
-                    };
+                    e.stage = Stage::refused(refusal.why, RefusedBy::Check);
                 }
             }
             let line = match &e.stage {
@@ -421,10 +420,7 @@ impl Flow {
 
     /// Plans an item by its route: [`Stage::Checked`] with its plan, or refused by the check.
     fn plan(&mut self, e: &mut Entry) {
-        let refuse = |why: String| Stage::Refused {
-            words: why,
-            by: RefusedBy::Check,
-        };
+        let refuse = |why: String| Stage::refused(why, RefusedBy::Check);
         let Some(content) = &e.content else { return };
         let Some(caps) = self.caps else {
             e.stage = refuse(String::from(
@@ -538,6 +534,7 @@ impl Flow {
             Update::Queued { .. } => {
                 e.stage = Stage::WaitingLink {
                     words: String::from("busy"),
+                    step: false,
                 };
             }
             Update::Started { .. } => {
@@ -546,19 +543,21 @@ impl Flow {
                     // the virtual PC asks the phone who it is (a phone still starting is waited for)
                     Transport::Fbus if !cur.installing => Stage::WaitingLink {
                         words: String::from(if cur.asked.is_some() { STARTING } else { "identifying" }),
+                        step: false,
                     },
                     Transport::Fbus => Stage::Sending {
                         done: cur.sent_before,
                         total,
                     },
-                    _ => Stage::WaitingLink {
-                        words: infrared_words(e),
-                    },
+                    _ => infrared_waits(e),
                 };
             }
             Update::Note { text, .. } => {
                 if !cur.started && text.starts_with("waiting") {
-                    e.stage = Stage::WaitingLink { words: text.clone() };
+                    e.stage = Stage::WaitingLink {
+                        words: text.clone(),
+                        step: false,
+                    };
                 }
             }
             Update::Progress { done, total: whole, .. } => {
@@ -568,6 +567,7 @@ impl Flow {
                 e.stage = if total > 0 && sent >= total {
                     Stage::WaitingPhone {
                         words: String::from("filing"),
+                        ask: None,
                     }
                 } else {
                     Stage::Sending { done: sent, total }
@@ -597,10 +597,10 @@ impl Flow {
         }
         if e.stage != before {
             self.changed = true;
-            if let Stage::WaitingLink { words } | Stage::WaitingPhone { words } = &e.stage
+            if let Stage::WaitingLink { words, .. } | Stage::WaitingPhone { words, .. } = &e.stage
                 && !matches!(
                     (&before, &e.stage),
-                    (Stage::WaitingLink { words: a }, Stage::WaitingLink { words: b }) if a == b
+                    (Stage::WaitingLink { words: a, .. }, Stage::WaitingLink { words: b, .. }) if a == b
                 )
             {
                 let what = if matches!(e.stage, Stage::WaitingLink { .. }) {
@@ -737,6 +737,7 @@ impl Flow {
         };
         let stage = Stage::WaitingLink {
             words: words.to_owned(),
+            step: false,
         };
         if e.stage != stage {
             e.stage = stage;
@@ -764,26 +765,24 @@ impl Flow {
                         cur.started = false;
                         let e = &mut self.items[k];
                         if e.stage == Stage::Checked {
-                            e.stage = Stage::WaitingLink {
-                                words: match link {
-                                    // the virtual PC takes the cable
-                                    Transport::Fbus => String::from("cable"),
-                                    _ => infrared_words(e),
+                            e.stage = match link {
+                                // the virtual PC takes the cable
+                                Transport::Fbus => Stage::WaitingLink {
+                                    words: String::from("cable"),
+                                    step: false,
                                 },
+                                _ => infrared_waits(e),
                             };
                             self.changed = true;
                         }
                         return;
                     }
-                    Err(why) => Stage::Refused {
-                        words: why,
-                        by: RefusedBy::Link,
-                    },
+                    Err(why) => Stage::refused(why, RefusedBy::Link),
                 }
             }
             Next::Done(words) => Stage::Installed { words },
             Next::Stopped(words) if cur.cancelled => Stage::Cancelled { words },
-            Next::Stopped(words) => Stage::Refused { words, by },
+            Next::Stopped(words) => Stage::refused(words, by),
         };
         let e = &mut self.items[k];
         e.stage = end;
@@ -882,11 +881,14 @@ impl Flow {
 
 /// What an infrared route waits for: the person's step (turning the phone's infrared on), else the PC looking for the
 /// phone (which it does meanwhile too).
-fn infrared_words(e: &Entry) -> String {
+fn infrared_waits(e: &Entry) -> Stage {
     let steps: Vec<&str> = e.plan.as_ref().map(|p| p.before.clone()).unwrap_or_default();
-    if steps.is_empty() {
-        String::from("searching")
-    } else {
-        steps.join(" ")
+    Stage::WaitingLink {
+        words: if steps.is_empty() {
+            String::from("searching")
+        } else {
+            steps.join(" ")
+        },
+        step: !steps.is_empty(),
     }
 }

@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: MPL-2.0
+// What the install queue says of a file on its way (`./says.ts`), in every state: the person's step set apart, what
+// helps after a refusal, no way to the phone named, and nothing called installed that the phone's list doesn't have.
+
+import { describe, expect, it } from "vitest";
+
+import type { ItemView } from "../../core/types";
+import { brief, says, stageWords } from "./says";
+
+type Stage = ItemView["stage"];
+
+const APP: ItemView = {
+  id: 1,
+  files: ["Bomber.sis"],
+  title: "Bomber 2",
+  kind: "a Symbian app",
+  bytes: 148_230,
+  routes: [],
+  route: null,
+  stage: { stage: "checked" },
+  warnings: [],
+};
+const PICTURE: ItemView = { ...APP, files: ["Harbour.jpg"], title: "Harbour.jpg", kind: "a picture" };
+
+type Asked = NonNullable<Extract<Stage, { stage: "waiting_phone" }>["ask"]>;
+type Why = Extract<Stage, { stage: "refused" }>["why"];
+
+const at = (stage: Stage, i = APP) => says({ ...i, stage });
+const asked = (ask: Asked | null, i = APP) => at({ stage: "waiting_phone", words: "", ask }, i);
+const no = (why: Why, words = "", left = false) => at({ stage: "refused", by: "phone", why, words, left });
+
+describe("a file on its way to the phone", () => {
+  it("sets the person's step on the phone apart, and says that the rest goes by itself", () => {
+    const menu = "Turn on infrared: Menu › Connect. › Infrared";
+    expect(at({ stage: "waiting_link", words: menu, step: true })).toEqual({
+      tone: "step",
+      line: "On the phone",
+      // a line ends after an arrow, never before one
+      step: "Turn on infrared: Menu\u00a0› Connect.\u00a0› Infrared",
+      note: "The file goes by itself once it is on.",
+    });
+    expect(at({ stage: "waiting_link", words: "busy", step: false })).toEqual({ tone: "quiet", line: "Waiting: busy" });
+  });
+
+  it("says what the phone may be asking, as the page can't see it", () => {
+    expect(asked({ what: "accept" }).step).toBe("If the phone asks, accept the message from “ngfxe PC”.");
+    expect(asked({ what: "code", code: "1234" })).toMatchObject({
+      step: "If the phone asks for a code, enter",
+      code: "1234",
+    });
+    expect(asked({ what: "install" }).step).toBe("Answer its questions to install Bomber 2.");
+    // nothing for the person to do
+    for (const ask of [{ what: "list" } as const, null]) expect(asked(ask)).toMatchObject({ tone: "quiet" });
+  });
+
+  it("counts what is sent", () => {
+    const s = at({ stage: "sending", done: 63_739, total: 148_230 });
+    expect(s.line).toBe("Sending Bomber.sis…");
+    expect(s.note).toMatch(/^43 % \(63\.7 KB of 148 KB\)$/);
+  });
+
+  it("calls a program installed only where the phone's list has it", () => {
+    expect(at({ stage: "installed", words: "in the phone's menu" }).line).toBe("Installed: in the phone's menu");
+    expect(at({ stage: "installed", words: "Gallery › Images" }, PICTURE).line).toBe("Saved: Gallery\u00a0› Images");
+    // sent, and nobody touched the phone since: not said while its person may still be answering
+    const inbox: Stage = { stage: "sent", ask: { what: "inbox" }, late: false };
+    expect(at(inbox)).toEqual({
+      tone: "step",
+      line: "Sent. Now, on the phone",
+      step: "At “1 new message”, press Show, then answer to install Bomber 2.",
+      note: "Not on the screen? Look in the phone's Inbox.",
+    });
+    expect(at({ ...inbox, late: true })).toEqual({
+      tone: "warn",
+      line: "Sent, but the phone doesn't list Bomber 2 yet",
+      note: "To install it, open the message in the phone's Inbox.",
+    });
+    expect(at({ stage: "sent", ask: { what: "install" }, late: true }).note).toBe(
+      "If the phone still asks something, answer it.",
+    );
+  });
+
+  it("calls sent what went into the phone's inbox, and says what its person does there", () => {
+    const routes: ItemView["routes"] = [
+      { via: "infrared", words: "Inbox (infrared)", before: [], after: ["Show", "then Save."] },
+    ];
+    const s = says({
+      ...PICTURE,
+      routes,
+      route: 0,
+      stage: { stage: "installed", words: "Harbour.jpg: sent to the phone" },
+    });
+    expect(s).toEqual({ tone: "good", line: "Sent", note: "On the phone: Show then Save." });
+  });
+
+  it("doesn't speak of installing what is no program", () => {
+    const sent = (ask: Asked | null): Stage => ({ stage: "sent", ask, late: false });
+    expect(at(sent({ what: "inbox" }), PICTURE)).toEqual({ tone: "good", line: "Sent: in the phone's Inbox" });
+    expect(at(sent(null), PICTURE)).toEqual({ tone: "good", line: "Sent" });
+    expect(brief({ ...PICTURE, stage: sent({ what: "inbox" }) })).toBe("Sent");
+    expect(brief({ ...PICTURE, stage: { stage: "installed", words: "" } })).toBe("Saved");
+  });
+
+  it("says why it is not on the phone, what helps, and what is left there", () => {
+    for (const [why, line] of [
+      ["phone_off", "The phone is off"],
+      ["no_answer", "The phone didn't answer"],
+      ["no_room", "No room for it on the phone"],
+      ["installer_open", "The phone is still installing something else"],
+      ["declined", "Not accepted on the phone"],
+    ] as const) {
+      const s = no(why);
+      expect(s.line).toBe(line);
+      // each has its way on
+      expect(s.note).toMatch(/end (it|this) again/);
+    }
+    expect(no("no_room").note).toContain("It needs 148 KB.");
+    expect(no("other", "The phone takes no such file.")).toEqual({
+      tone: "bad",
+      line: "Not installed",
+      note: "The phone takes no such file.",
+    });
+    expect(no("stopped", "The phone was switched off.", true).note).toBe(
+      "The phone was switched off. Part of it is still on the phone.",
+    );
+  });
+
+  it("names no way to the phone of its own", () => {
+    const every: Stage[] = [
+      { stage: "checked" },
+      { stage: "connecting" },
+      { stage: "name_taken", name: "Bomber.sis" },
+      { stage: "sent", ask: null, late: true },
+      { stage: "sent", ask: { what: "inbox" }, late: false },
+      { stage: "cancelling" },
+      { stage: "cancelled", words: "" },
+      { stage: "installed", words: "" },
+      ...[null, { what: "accept" }, { what: "install" }, { what: "list" }].map(
+        (ask) => ({ stage: "waiting_phone", words: "", ask }) as Stage,
+      ),
+      ...(
+        ["phone_off", "no_answer", "no_room", "not_taken", "installer_open", "declined", "stopped", "other"] as const
+      ).map((why): Stage => ({ stage: "refused", by: "link", why, words: "", left: false })),
+    ];
+    for (const stage of every) {
+      expect(stageWords({ ...APP, stage }), stage.stage).toMatch(/\S/);
+      expect(stageWords({ ...APP, stage }), stage.stage).not.toMatch(/infrared|bluetooth|usb|cable|obex|link/i);
+      // and a word or two for its line
+      expect(brief({ ...APP, stage }), stage.stage).toMatch(/^[A-Z][\w ]{2,16}$/);
+    }
+  });
+
+  it("is one line where one has to do", () => {
+    expect(
+      stageWords({ ...APP, stage: { stage: "waiting_phone", words: "", ask: { what: "code", code: "1234" } } }),
+    ).toBe("On the phone: If the phone asks for a code, enter · 1234");
+    expect(stageWords({ ...APP, stage: { stage: "cancelled", words: "Bomber.sis is still there" } })).toBe(
+      "Cancelled: Bomber.sis is still there",
+    );
+  });
+});

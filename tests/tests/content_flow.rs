@@ -284,10 +284,12 @@ fn a_suite_is_checked_sent_and_installed_over_the_cable() {
         [
             // the virtual PC takes the cable, then asks the phone who it is (a phone still starting is waited for)
             Stage::WaitingLink {
-                words: String::from("cable")
+                words: String::from("cable"),
+                step: false
             },
             Stage::WaitingLink {
-                words: String::from("identifying")
+                words: String::from("identifying"),
+                step: false
             }
         ]
     );
@@ -406,17 +408,18 @@ fn infrared_waits_for_the_person_s_step_and_a_retry_goes_again() {
     let step = "Turn on the phone's infrared: Menu › Connectivity › Infrared";
     assert!(
         seen[&1].contains(&Stage::WaitingLink {
-            words: String::from(step)
+            words: String::from(step),
+            step: true
         }),
         "{:?}",
         seen[&1]
     );
     assert_eq!(
         seen[&1].last(),
-        Some(&Stage::Refused {
-            words: String::from("putting 1 file(s) over infrared: no device answered the discovery (is infrared on?)"),
-            by: RefusedBy::Link
-        })
+        Some(&Stage::refused(
+            String::from("putting 1 file(s) over infrared: no device answered the discovery (is infrared on?)"),
+            RefusedBy::Link
+        ))
     );
     let Job::FolderPut(put) = &port.jobs[0].2 else {
         panic!("{:?}", port.jobs)
@@ -486,7 +489,7 @@ fn refusals_are_said_in_words_and_send_nothing() {
         .items
         .iter()
         .map(|i| match &i.stage {
-            Stage::Refused { words, by } => (format!("{}: {words}", i.title), *by),
+            Stage::Refused { words, by, .. } => (format!("{}: {words}", i.title), *by),
             s => panic!("{} not refused: {s:?}", i.title),
         })
         .collect();
@@ -523,7 +526,7 @@ fn refusals_are_said_in_words_and_send_nothing() {
     flow.add(vec![file("t.mid", synth::midi(&[60]))]);
     assert!(matches!(
         &flow.view().items[0].stage,
-        Stage::Refused { words, by: RefusedBy::Check } if words.contains("content caps are not known")
+        Stage::Refused { words, by: RefusedBy::Check, .. } if words.contains("content caps are not known")
     ));
     assert_eq!(flow.view().phone, "");
 }
@@ -555,23 +558,23 @@ fn the_phone_s_refusal_the_link_s_and_a_snapshot_s_stop() {
                 code: 0xC4
             }))
         ),
-        Stage::Refused {
-            words: String::from(
+        Stage::refused(
+            String::from(
                 "putting 1 file(s) over infrared: the phone has no such folder (Not Found) (the phone's answer to \
                  OBEX SETPATH 'predeftones': 0xc4)"
             ),
-            by: RefusedBy::Phone
-        }
+            RefusedBy::Phone
+        )
     );
     assert_eq!(
         one(
             true,
             Err(JobError::Stopped(String::from("the phone went back to a snapshot")))
         ),
-        Stage::Refused {
-            words: String::from("putting 1 file(s) over infrared: the phone went back to a snapshot"),
-            by: RefusedBy::Stopped
-        }
+        Stage::refused(
+            String::from("putting 1 file(s) over infrared: the phone went back to a snapshot"),
+            RefusedBy::Stopped
+        )
     );
     // a phone without the link: the port says so
     let mut flow = Flow::new(Some(c));
@@ -583,10 +586,7 @@ fn the_phone_s_refusal_the_link_s_and_a_snapshot_s_stop() {
     flow.pump(&mut port, Duration::ZERO);
     assert_eq!(
         flow.view().items[0].stage,
-        Stage::Refused {
-            words: String::from("This phone has no FBUS link"),
-            by: RefusedBy::Link
-        }
+        Stage::refused(String::from("This phone has no FBUS link"), RefusedBy::Link)
     );
 }
 

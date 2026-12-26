@@ -20,7 +20,7 @@ import { sizeText } from "../model/skin/size";
 import { boxOf } from "../model/skin/touch";
 import { shownPose } from "../model/skin/views";
 import { stateName } from "../model/status/status";
-import { stageWords } from "../store/content";
+import { stageWords } from "../model/content/says";
 import { markUnasked } from "../model/options/mediaWhere";
 import type { LiveKind, MediaDeps } from "../store/state";
 import { panelOf, type AppState, type AppStore, type Deps } from "../store/store";

@@ -4504,6 +4504,16 @@ icon?: FileView,
 held?: FileHeld, };
 
 /**
+ * What the phone may be asking of the person while an item waits for it. The PC does not see the phone's screen: it
+ * knows what the phone asks at this step, not that the question is still open.
+ */
+export type PhoneAsk = { "what": "accept" } | { "what": "code",
+/**
+ * The code to enter.
+ */
+code: string, } | { "what": "install" } | { "what": "inbox" } | { "what": "list" };
+
+/**
  * A phone as *Phone instances* lists it: every phone folder, named.
  */
 export type PhoneCard = {
@@ -5468,12 +5478,25 @@ item: number, } | { "op": "clear" } | { "op": "cancel",
 /**
  * The item.
  */
-item: number, } | { "op": "cancel_all" };
+item: number, } | { "op": "cancel_all" } | { "op": "name",
+/**
+ * The item.
+ */
+item: number,
+/**
+ * Whether the phone's file is replaced.
+ */
+replace: boolean, };
 
 /**
  * Who said no.
  */
 export type RefusedBy = "check" | "phone" | "link" | "stopped";
+
+/**
+ * Why an item was refused, for a frontend that says it in its own words and with what helps.
+ */
+export type RefusedWhy = "phone_off" | "no_answer" | "no_room" | "not_taken" | "installer_open" | "declined" | "stopped" | "other";
 
 /**
  * One change of a host's list of registries ([`crate::protocol::Command::ImageOffer`]'s `change`).
@@ -6607,11 +6630,15 @@ on: boolean, };
 /**
  * Where an item stands.
  */
-export type Stage = { "stage": "checked" } | { "stage": "waiting_link",
+export type Stage = { "stage": "checked" } | { "stage": "connecting" } | { "stage": "waiting_link",
 /**
  * The words.
  */
-words: string, } | { "stage": "sending",
+words: string,
+/**
+ * Whether they are the person's step on the phone (its menu's way to infrared), not what the PC waits for.
+ */
+step: boolean, } | { "stage": "sending",
 /**
  * Bytes taken.
  */
@@ -6619,11 +6646,29 @@ done: number,
 /**
  * Of.
  */
-total: number, } | { "stage": "waiting_phone",
+total: number, } | { "stage": "name_taken",
+/**
+ * The name.
+ */
+name: string, } | { "stage": "waiting_phone",
 /**
  * The words.
  */
-words: string, } | { "stage": "installed",
+words: string,
+/**
+ * What it may be asking; `None` while it works by itself.
+ */
+ask: PhoneAsk | null, } | { "stage": "sent",
+/**
+ * What is left to the person, whenever they like (the message in the Inbox); `None` when nothing is known of
+ * it.
+ */
+ask: PhoneAsk | null,
+/**
+ * Whether the phone was left alone since (no key pressed for a while) and its list still has no such program:
+ * not while the person may still be answering it.
+ */
+late: boolean, } | { "stage": "installed",
 /**
  * The words.
  */
@@ -6635,7 +6680,15 @@ words: string,
 /**
  * Who said no.
  */
-by: RefusedBy, } | { "stage": "cancelling" } | { "stage": "cancelled",
+by: RefusedBy,
+/**
+ * Why.
+ */
+why: RefusedWhy,
+/**
+ * Whether something it wrote is still on the phone.
+ */
+left: boolean, } | { "stage": "cancelling" } | { "stage": "cancelled",
 /**
  * The words.
  */

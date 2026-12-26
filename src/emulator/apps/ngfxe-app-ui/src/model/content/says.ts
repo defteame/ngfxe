@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: MPL-2.0
+// What the install queue says of a file on its way to the phone: one line of what happens now, the person's step on the
+// phone set apart, a quieter line of what comes next or what helps. The person sees the phone, not how a file gets
+// there, so no way to the phone is named. The page doesn't see the phone's questions either: what the phone may be
+// asking is said with an *if*, and a program is installed only once the phone's own list has it.
+
+import { formatPercent, formatSize } from "@ngfxe/ui-kit/format";
+
+import type { ItemView } from "../../core/types";
+
+type PhoneAsk = NonNullable<Extract<ItemView["stage"], { stage: "waiting_phone" }>["ask"]>;
+type Refused = Extract<ItemView["stage"], { stage: "refused" }>;
+
+/** An item's stage in words. */
+export interface Says {
+  /** The person's turn (`step`), done (`good`), done as far as can be seen (`warn`), not done (`bad`), or none. */
+  tone: "quiet" | "step" | "good" | "warn" | "bad";
+  /** What happens now; with a `step`, whose turn it is. */
+  line: string;
+  /** What the person does on the phone. */
+  step?: string;
+  /** A code to enter on the phone, shown large. */
+  code?: string;
+  /** What comes next, or what helps. */
+  note?: string;
+}
+
+/** Whether the item is a program the phone installs, by its files' names: the phone asks about those alone. */
+export const isApp = (i: ItemView) => i.files.some((f) => /\.(?:sisx?|jar|jad)$/i.test(f));
+
+/** Whether the item's route puts it into the phone's inbox, not where the phone keeps it. */
+const pushed = (i: ItemView) => i.routes[i.route ?? 0]?.via === "infrared";
+
+/** Whose turn it is, over the step. */
+const ON_THE_PHONE_NOW = "On the phone";
+/** The same once the phone has the file: the person opens it there whenever they like. */
+const SENT_NOW = "Sent. Now, on the phone";
+
+/** The share sent, percent, while sending (100 once the phone has it all); null before. */
+export function percent(i: ItemView): number | null {
+  const s = i.stage;
+  if (s.stage === "sending") return s.total > 0 ? Math.floor((Math.min(s.done, s.total) * 100) / s.total) : 0;
+  if (s.stage === "waiting_phone" || s.stage === "sent" || s.stage === "installed") return 100;
+  return null;
+}
+
+/** A menu's way in words that wrap after its arrows, never before one. */
+const wayWords = (s: string) => s.replaceAll(" › ", "\u00a0› ");
+
+/** Why it is not on the phone, and what helps. */
+function refusedSays(i: ItemView, s: Refused): Says {
+  const bad = (line: string, note?: string): Says => ({ tone: "bad", line, ...(note ? { note } : {}) });
+  switch (s.why) {
+    case "phone_off":
+      return bad("The phone is off", "Switch it on, then send it again.");
+    case "no_answer":
+      return bad("The phone didn't answer", "Wait until it has started, then send it again.");
+    case "no_room":
+      return bad(
+        "No room for it on the phone",
+        `It needs ${formatSize(i.bytes)}. Delete something on the phone, then send it again.`,
+      );
+    case "not_taken":
+      return bad("The phone doesn't take this file", s.words);
+    case "installer_open":
+      return bad("The phone is still installing something else", "Finish that on the phone, then send this again.");
+    case "declined":
+      return bad("Not accepted on the phone", s.words === "" ? "Send it again, and answer the phone." : s.words);
+    case "stopped":
+      return bad("Stopped before all of it was sent", s.words);
+    case "other":
+      return bad("Not installed", s.words);
+  }
+}
+
+/** The person's turn on the phone. */
+const step = (what: string, more: Partial<Says> = {}): Says => ({
+  tone: "step",
+  line: ON_THE_PHONE_NOW,
+  step: what,
+  ...more,
+});
+
+/** What the phone may be asking. */
+function askSays(i: ItemView, ask: PhoneAsk): Says {
+  switch (ask.what) {
+    case "accept":
+      return step("If the phone asks, accept the message from “ngfxe PC”.");
+    case "code":
+      return step("If the phone asks for a code, enter", { code: ask.code });
+    case "install":
+      return step(`Answer its questions to install ${i.title}.`);
+    case "inbox":
+      return step(`At “1 new message”, press Show, then answer to install ${i.title}.`, {
+        note: "Not on the screen? Look in the phone's Inbox.",
+      });
+    case "list":
+      return { tone: "quiet", line: `Looking for ${i.title} in the phone's list of programs…` };
+  }
+}
+
+/** What the queue says of an item. */
+export function says(i: ItemView): Says {
+  const s = i.stage;
+  switch (s.stage) {
+    case "checked":
+      return { tone: "quiet", line: "Waiting its turn" };
+    case "connecting":
+      return { tone: "quiet", line: "Looking for the phone…" };
+    case "waiting_link":
+      return s.step
+        ? step(wayWords(s.words), { note: "The file goes by itself once it is on." })
+        : { tone: "quiet", line: `Waiting: ${s.words}` };
+    case "sending":
+      return {
+        tone: "quiet",
+        line: `Sending ${i.files[0] ?? i.title}…`,
+        note: `${formatPercent(percent(i) ?? 0)} (${formatSize(s.done)} of ${formatSize(s.total)})`,
+      };
+    case "name_taken":
+      return {
+        tone: "step",
+        line: `The phone already has a file named ${s.name}`,
+        note: "Keep both gives the new one another name.",
+      };
+    case "waiting_phone":
+      return s.ask ? askSays(i, s.ask) : { tone: "quiet", line: "Sent. The phone is saving it…" };
+    case "sent":
+      // what isn't a program is not installed: sent is its good end
+      if (!isApp(i)) return { tone: "good", line: s.ask?.what === "inbox" ? "Sent: in the phone's Inbox" : "Sent" };
+      if (s.ask && !s.late) return { ...askSays(i, s.ask), line: SENT_NOW };
+      return {
+        tone: "warn",
+        line: `Sent, but the phone doesn't list ${i.title} yet`,
+        note:
+          s.ask?.what === "inbox"
+            ? "To install it, open the message in the phone's Inbox."
+            : "If the phone still asks something, answer it.",
+      };
+    case "installed": {
+      // what went into an inbox is there, and the phone asks its person the rest
+      if (pushed(i)) {
+        const after = i.routes[i.route ?? 0]?.after ?? [];
+        return {
+          tone: "good",
+          line: "Sent",
+          ...(after.length > 0 ? { note: `On the phone: ${after.join(" ")}` } : {}),
+        };
+      }
+      const done = isApp(i) ? "Installed" : "Saved";
+      return { tone: "good", line: s.words === "" ? done : `${done}: ${wayWords(s.words)}` };
+    }
+    case "refused": {
+      const r = refusedSays(i, s);
+      return s.left ? { ...r, note: [r.note, "Part of it is still on the phone."].filter(Boolean).join(" ") } : r;
+    }
+    case "cancelling":
+      return { tone: "quiet", line: "Cancelling…" };
+    case "cancelled":
+      return s.words === "" ? { tone: "quiet", line: "Cancelled" } : { tone: "warn", line: `Cancelled: ${s.words}` };
+  }
+}
+
+/** An item's state in a word or two, for its line in a queue where another file is open. */
+export function brief(i: ItemView): string {
+  const s = i.stage;
+  switch (s.stage) {
+    case "checked":
+    case "waiting_link":
+      return "Waiting";
+    case "connecting":
+      return "Starting";
+    case "name_taken":
+      return "Name taken";
+    case "sending":
+      return `Sending ${formatPercent(percent(i) ?? 0)}`;
+    case "waiting_phone":
+      return s.ask === null ? "Saving" : "On the phone";
+    case "sent":
+      return !isApp(i) ? "Sent" : s.late ? "Not listed yet" : "On the phone";
+    case "installed":
+      return pushed(i) ? "Sent" : isApp(i) ? "Installed" : "Saved";
+    case "refused":
+      return isApp(i) ? "Not installed" : "Not sent";
+    case "cancelling":
+      return "Cancelling";
+    case "cancelled":
+      return "Cancelled";
+  }
+}
+
+/** An item's stage in one line: for the test drivers, and where one line has to do. */
+export function stageWords(i: ItemView): string {
+  const s = says(i);
+  return [s.step === undefined ? s.line : `${s.line}: ${s.step}`, s.code, s.note].filter(Boolean).join(" · ");
+}

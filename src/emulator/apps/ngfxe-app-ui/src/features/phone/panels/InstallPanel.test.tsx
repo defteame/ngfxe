@@ -9,7 +9,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ContentView, ItemView, SendWay } from "@ngfxe/core";
 import { renderIn, running, started } from "../../../test/harness";
-import { EACH_OWN, otherWayWords, sendVia, stageWords } from "../../../store/content";
+import { stageWords } from "../../../model/content/says";
+import { EACH_OWN, otherWayWords, sendVia } from "../../../store/content";
 import { InstallPanel } from "./InstallPanel";
 
 const WAYS: SendWay[] = [

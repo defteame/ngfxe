@@ -20,6 +20,15 @@
 //! ([`QueueCmd::Route`]). The way new items take is the phone's kept *Send by* where their kind has it
 //! ([`QueueCmd::Prefer`], `options::PhoneOptions::send_by`), else that first route.
 
+#![cfg_attr(
+    feature = "ts",
+    allow(
+        clippy::large_stack_frames,
+        reason = "ts-rs's derive builds a large type's declaration in one frame (Stage, more than 16 KiB); the feature \
+                  is the generator's alone"
+    )
+)]
+
 use serde::{Deserialize, Serialize};
 
 pub mod cable;
@@ -212,6 +221,14 @@ pub enum QueueCmd {
     },
     /// Every item that has not ended cancelled: the queue stops.
     CancelAll,
+    /// The answer to a taken name ([`Stage::NameTaken`]): the phone's file replaced, or both kept (the item then goes
+    /// under a name of its own). An item that asks nothing keeps going as it does.
+    Name {
+        /// The item.
+        item: u32,
+        /// Whether the phone's file is replaced.
+        replace: bool,
+    },
 }
 
 /// One of the routes the build offers for an item's kind.
@@ -244,6 +261,50 @@ pub enum RefusedBy {
     Stopped,
 }
 
+/// Why an item was refused, for a frontend that says it in its own words and with what helps.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum RefusedWhy {
+    /// The phone is off, or was switched off meanwhile.
+    PhoneOff,
+    /// The phone did not answer.
+    NoAnswer,
+    /// No room for it where it goes.
+    NoRoom,
+    /// The phone does not take a file of this kind.
+    NotTaken,
+    /// The phone's installer is open with something else.
+    InstallerOpen,
+    /// It was not accepted on the phone: the person said no, or did not answer.
+    Declined,
+    /// It stopped on the way: the link ended, the phone went back to a snapshot.
+    Stopped,
+    /// Another reason: the item's words say it.
+    Other,
+}
+
+/// What the phone may be asking of the person while an item waits for it. The PC does not see the phone's screen: it
+/// knows what the phone asks at this step, not that the question is still open.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case", tag = "what")]
+pub enum PhoneAsk {
+    /// To accept what comes in.
+    Accept,
+    /// For a code, the same as the PC's.
+    Code {
+        /// The code to enter.
+        code: String,
+    },
+    /// Its installer's questions.
+    Install,
+    /// The message in its Inbox to be opened.
+    Inbox,
+    /// Nothing: its list of programs is read for the new one.
+    List,
+}
+
 /// Where an item stands.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -251,10 +312,14 @@ pub enum RefusedBy {
 pub enum Stage {
     /// Checked and planned: waits its turn.
     Checked,
+    /// The PC looks for the phone: nothing for the person to do.
+    Connecting,
     /// Waiting for the link: why (the person's step; a PC tool holding the cable).
     WaitingLink {
         /// The words.
         words: String,
+        /// Whether they are the person's step on the phone (its menu's way to infrared), not what the PC waits for.
+        step: bool,
     },
     /// Sending: the content's bytes the phone has taken, of how many.
     Sending {
@@ -263,10 +328,26 @@ pub enum Stage {
         /// Of.
         total: u64,
     },
-    /// Everything sent: the phone checks and files it.
+    /// The phone has a file of that name: nothing is written until [`QueueCmd::Name`] says what becomes of it.
+    NameTaken {
+        /// The name.
+        name: String,
+    },
+    /// Waiting for the phone: it checks and files what it got, or asks the person something.
     WaitingPhone {
         /// The words.
         words: String,
+        /// What it may be asking; `None` while it works by itself.
+        ask: Option<PhoneAsk>,
+    },
+    /// The phone has the file. A program is not in the phone's list yet: the item is [`Stage::Installed`] once it is.
+    Sent {
+        /// What is left to the person, whenever they like (the message in the Inbox); `None` when nothing is known of
+        /// it.
+        ask: Option<PhoneAsk>,
+        /// Whether the phone was left alone since (no key pressed for a while) and its list still has no such program:
+        /// not while the person may still be answering it.
+        late: bool,
     },
     /// Installed: where it is, and what the phone asks of the person now.
     Installed {
@@ -279,6 +360,10 @@ pub enum Stage {
         words: String,
         /// Who said no.
         by: RefusedBy,
+        /// Why.
+        why: RefusedWhy,
+        /// Whether something it wrote is still on the phone.
+        left: bool,
     },
     /// Being cancelled: the link stops and the phone's side is cleaned up.
     Cancelling,
@@ -290,12 +375,23 @@ pub enum Stage {
 }
 
 impl Stage {
-    /// Whether the item ended (installed, refused or cancelled).
+    /// An item refused in words alone ([`RefusedWhy::Other`]), nothing of it left on the phone.
+    #[must_use]
+    pub const fn refused(words: String, by: RefusedBy) -> Stage {
+        Stage::Refused {
+            words,
+            by,
+            why: RefusedWhy::Other,
+            left: false,
+        }
+    }
+
+    /// Whether the item ended (installed, sent, refused or cancelled).
     #[must_use]
     pub const fn ended(&self) -> bool {
         matches!(
             self,
-            Stage::Installed { .. } | Stage::Refused { .. } | Stage::Cancelled { .. }
+            Stage::Installed { .. } | Stage::Sent { .. } | Stage::Refused { .. } | Stage::Cancelled { .. }
         )
     }
 
@@ -307,7 +403,7 @@ impl Stage {
                 Some(u8::try_from((done.min(total) * 100) / total).unwrap_or(100))
             }
             Stage::Sending { .. } => Some(0),
-            Stage::WaitingPhone { .. } | Stage::Installed { .. } => Some(100),
+            Stage::WaitingPhone { .. } | Stage::Sent { .. } | Stage::Installed { .. } => Some(100),
             _ => None,
         }
     }
@@ -317,11 +413,18 @@ impl Stage {
     pub fn words(&self) -> String {
         match self {
             Stage::Checked => "waiting".to_owned(),
-            Stage::WaitingLink { words } => format!("waiting for the link: {words}"),
+            Stage::Connecting => "connecting".to_owned(),
+            Stage::WaitingLink { words, .. } => format!("waiting for the link: {words}"),
             Stage::Sending { done, total } => {
                 format!("sending: {} % ({done} of {total} bytes)", self.percent().unwrap_or(0))
             }
-            Stage::WaitingPhone { words } => format!("waiting for the phone: {words}"),
+            Stage::NameTaken { name } => format!("the phone has a file named {name}"),
+            Stage::WaitingPhone { words, .. } => format!("waiting for the phone: {words}"),
+            Stage::Sent {
+                ask: Some(PhoneAsk::Inbox),
+                ..
+            } => "sent: a message in the phone's Inbox".to_owned(),
+            Stage::Sent { .. } => "sent".to_owned(),
             Stage::Installed { words } => format!("installed: {words}"),
             Stage::Refused { words, .. } => format!("refused: {words}"),
             Stage::Cancelling => "cancelling".to_owned(),
@@ -416,21 +519,32 @@ mod tests {
         assert_eq!(s.percent(), Some(43));
         assert_eq!(s.words(), "sending: 43 % (600 of 1391 bytes)");
         assert!(!s.ended());
-        assert!(
-            Stage::Refused {
-                words: "x".to_owned(),
-                by: RefusedBy::Check
-            }
-            .ended()
-        );
+        assert!(Stage::refused("x".to_owned(), RefusedBy::Check).ended());
+        assert!(Stage::Sent { ask: None, late: false }.ended() && !Stage::Connecting.ended());
+        let taken = Stage::NameTaken {
+            name: "Game.jar".to_owned(),
+        };
+        assert!(!taken.ended() && taken.percent().is_none());
         assert_eq!(Stage::Sending { done: 0, total: 0 }.percent(), Some(0));
         let json = serde_json::to_string(&Stage::WaitingLink {
             words: "Turn on the phone's infrared".to_owned(),
+            step: true,
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"stage":"waiting_link","words":"Turn on the phone's infrared"}"#
+            r#"{"stage":"waiting_link","words":"Turn on the phone's infrared","step":true}"#
+        );
+        let json = serde_json::to_string(&Stage::WaitingPhone {
+            words: "the code 1234".to_owned(),
+            ask: Some(PhoneAsk::Code {
+                code: "1234".to_owned(),
+            }),
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            r#"{"stage":"waiting_phone","words":"the code 1234","ask":{"what":"code","code":"1234"}}"#
         );
     }
 }

@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../app/App";
 import { ngMock, renderIn, started, until } from "../test/harness";
-import { CONTENT_INSTALLABLE, ended, INSTALLABLE, ON_THE_PHONE, stageWords } from "./content";
+import { stageWords } from "../model/content/says";
+import { CONTENT_INSTALLABLE, ended, INSTALLABLE, ON_THE_PHONE } from "./content";
 
 const jar = () => new File([new Uint8Array([0x50, 0x4b, 3, 4])], "Game.jar");
 const nor = () => new File([new Uint8Array([0xff, 0xff, 0xff, 0xff])], "phone.nor");

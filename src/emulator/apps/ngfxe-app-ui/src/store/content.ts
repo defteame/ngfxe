@@ -15,8 +15,6 @@
 
 import type { StoreApi } from "zustand/vanilla";
 
-import { formatPercent, formatSize } from "@ngfxe/ui-kit/format";
-
 import type { SendWay } from "@ngfxe/core";
 import type { Core, ImportFile, ItemView, PhoneFolder, Via } from "../core/types";
 import { NO_CARD_TITLE } from "../model/files/words";
@@ -25,46 +23,16 @@ import { addsByCard, cardIn, runningEarly, runningInstalls } from "./can";
 import { folderShown } from "./files";
 import type { AppState, ContentSlice, ContentState } from "./state";
 
-/** Whether an item ended (installed or refused). */
+const ENDS: ReadonlySet<ItemView["stage"]["stage"]> = new Set(["installed", "sent", "refused", "cancelled"]);
+
+/** Whether an item ended (installed, sent, refused or cancelled). */
 export function ended(i: ItemView): boolean {
-  return i.stage.stage === "installed" || i.stage.stage === "refused" || i.stage.stage === "cancelled";
+  return ENDS.has(i.stage.stage);
 }
 
 /** Whether a person may cancel the item: it waits its turn or is being sent, and no cancel is under way. */
 export function cancellable(i: ItemView): boolean {
   return !ended(i) && i.stage.stage !== "cancelling";
-}
-
-/** An item's stage in a few words, for the panel and the test drivers (the Rust's `Stage::words`, in sentence case, the
- *  sizes in the kit's units). */
-export function stageWords(i: ItemView): string {
-  const s = i.stage;
-  switch (s.stage) {
-    case "checked":
-      return "Waiting";
-    case "waiting_link":
-      return `Waiting: ${s.words}`;
-    case "sending":
-      return `Sending: ${formatPercent(percent(i) ?? 0)} (${formatSize(s.done)} of ${formatSize(s.total)})`;
-    case "waiting_phone":
-      return `Waiting for the phone: ${s.words}`;
-    case "installed":
-      return `Installed: ${s.words}`;
-    case "refused":
-      return `Refused: ${s.words}`;
-    case "cancelling":
-      return "Cancelling…";
-    case "cancelled":
-      return s.words === "" ? "Cancelled" : `Cancelled: ${s.words}`;
-  }
-}
-
-/** The share sent, percent, while sending (100 once the phone has it all); null before. */
-export function percent(i: ItemView): number | null {
-  const s = i.stage;
-  if (s.stage === "sending") return s.total > 0 ? Math.floor((Math.min(s.done, s.total) * 100) / s.total) : 0;
-  if (s.stage === "waiting_phone" || s.stage === "installed") return 100;
-  return null;
 }
 
 /** Where a drop's content can go now: the running phone, its memory card, a phone still starting, none, no install at all

@@ -18,16 +18,8 @@ import { FLOATING } from "@ngfxe/ui-kit/components/surface";
 import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import type { ItemView, Via } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
-import {
-  cancellable,
-  EACH_OWN,
-  ended,
-  otherWayWords,
-  percent,
-  sendVia,
-  stageWords,
-  VIA_WORDS,
-} from "../../../store/content";
+import { percent, stageWords } from "../../../model/content/says";
+import { cancellable, EACH_OWN, ended, otherWayWords, sendVia, VIA_WORDS } from "../../../store/content";
 import { useApp, useAppStore } from "../../../store/context";
 
 function Item({ item, chosen }: { item: ItemView; chosen: Via | null }) {

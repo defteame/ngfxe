@@ -546,10 +546,10 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
         ),
         None => assert_eq!(
             words[2].1,
-            &Stage::Refused {
-                words: format!("{} does not take an AMR recording", caps.title),
-                by: RefusedBy::Check
-            },
+            &Stage::refused(
+                format!("{} does not take an AMR recording", caps.title),
+                RefusedBy::Check
+            ),
             "{test}: {}",
             stage_words(&items)
         ),
@@ -560,6 +560,7 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
             Stage::Refused {
                 words,
                 by: RefusedBy::Check,
+                ..
             } => (i.title.as_str(), words.as_str()),
             s => panic!("{test}: {} not refused by the check: {s:?}", i.title),
         })
@@ -638,7 +639,7 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
     assert!(
         tone_stages
             .iter()
-            .any(|s| matches!(s, Stage::WaitingLink { words } if words.contains("Infrared"))),
+            .any(|s| matches!(s, Stage::WaitingLink { words, step: true } if words.contains("Infrared"))),
         "{test}: the person's step never said: {tone_stages:?}"
     );
     let over = ngfxe_desc::content::Transport::Irda;
