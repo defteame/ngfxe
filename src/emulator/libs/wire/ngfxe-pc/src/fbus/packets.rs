@@ -74,15 +74,24 @@ impl Packets {
     pub fn open(io: &Io, timeout: Duration) -> Waiting<'_, Result<Packets, Error>> {
         Box::pin(async move {
             let (host, phone) = connect(io, timeout).await?;
-            let function = phone.configuration.functions(PHONET).next();
-            let function = function
-                .ok_or_else(|| Error::Protocol(String::from("the phone has no service of its own on its USB")))?;
-            Ok(Packets {
-                pair: Pair::open(host, &phone, &function).await?,
-                phone,
-                function,
-                part: Vec::new(),
-            })
+            Packets::on(host, phone).await
+        })
+    }
+
+    /// Opens the function of `phone`, found on the PC's port `host`.
+    ///
+    /// # Errors
+    ///
+    /// The phone has no such function; it went.
+    pub async fn on(host: Host, phone: Phone) -> Result<Packets, Error> {
+        let function = phone.configuration.functions(PHONET).next();
+        let function =
+            function.ok_or_else(|| Error::Protocol(String::from("the phone has no service of its own on its USB")))?;
+        Ok(Packets {
+            pair: Pair::open(host, &phone, &function).await?,
+            phone,
+            function,
+            part: Vec::new(),
         })
     }
 

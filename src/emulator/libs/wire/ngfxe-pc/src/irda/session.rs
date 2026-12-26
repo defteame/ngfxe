@@ -23,6 +23,7 @@
 //! The phone shows nothing and asks nothing. Any other answer is a refusal ([`Error::Refused`], with the request and
 //! its response code); files put before it stay on the phone.
 
+use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -35,7 +36,7 @@ use serde::Serialize;
 
 use super::lap::Slots;
 use super::lmp::{IAS_GETVALUEBYCLASS, IAS_LSAP, LM_CONNECT, LM_DISC, OBEX_LSAP, OUR_CLIENT_LSAP, TTP_CONNECT, pdu};
-use super::stream::Framing;
+use super::stream::{Framing, Stream};
 use super::{Error, Event, Peer, repr, timed_out};
 use crate::io::{Arrival, Io, secs};
 pub use crate::obex::client::Sent;
@@ -43,7 +44,12 @@ use crate::obex::client::{ANSWER, Carrier, Client, Object, Progress, outline};
 pub use crate::obex::server::Received;
 use crate::obex::server::{Happened, Inbox};
 use crate::obex::{self, ObexStream};
+use crate::sync::{self, Synced};
 use ngfxe_bytes::hex::HexSpaced;
+use ngfxe_phonet::fbus::{DEV_PC, DEV_PHONE};
+
+/// The first byte of a Phonet message over infrared, as FBUS has its frame id \[C:run\].
+const PHONET_MEDIUM: u8 = 0x14;
 
 /// What [`receive`] got.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -457,11 +463,22 @@ async fn open(p: &mut Peer, timeout: Duration) -> Result<Session, Error> {
 }
 
 /// [`open`] with a CONNECT to the service `target` (folder browsing), else to the inbox.
-async fn open_to(p: &mut Peer, timeout: Duration, target: Option<&[u8; 16]>) -> Result<Session, Error> {
+async fn open_to(p: &mut Peer, timeout: Duration, target: Option<&[u8]>) -> Result<Session, Error> {
+    let found = link(p, timeout).await?;
+    obex_to(p, found, target).await
+}
+
+/// Finds the phone and connects IrLAP.
+async fn link(p: &mut Peer, timeout: Duration) -> Result<Discovery, Error> {
     let found = discover(p, timeout).await?;
     if !p.connect(secs(20.0)).await? {
         return Err(timed_out("the phone did not answer SNRM"));
     }
+    Ok(found)
+}
+
+/// [`open_to`] on the link to the phone `found`.
+async fn obex_to(p: &mut Peer, found: Discovery, target: Option<&[u8]>) -> Result<Session, Error> {
     // IAS: where is the phone's OBEX server?
     let Some(obex_lsap) = service(p, Framing::Obex.classes()).await? else {
         return Err(timed_out("the phone's IAS names no OBEX server"));
@@ -488,7 +505,7 @@ async fn open_to(p: &mut Peer, timeout: Duration, target: Option<&[u8; 16]>) -> 
     };
     // the measured CONNECT to folder browsing offers 1,024-byte packets
     let max = if target.is_some() { 0x0400 } else { 0x0800 };
-    let client = Client::connect(&mut tp, target.map(|t| &t[..]), max).await?;
+    let client = Client::connect(&mut tp, target, max).await?;
     Ok(Session {
         phone_nickname: found.phone_nickname,
         lsap,
@@ -503,6 +520,11 @@ async fn open_to(p: &mut Peer, timeout: Duration, target: Option<&[u8; 16]>) -> 
 async fn close(p: &mut Peer, s: &mut Session) -> Result<(), Error> {
     let (mut tp, client) = s.over(p);
     client.disconnect(&mut tp).await?;
+    leave(p, s).await
+}
+
+/// Tiny TP's, IrLMP's and IrLAP's disconnection, OBEX's own said already.
+async fn leave(p: &mut Peer, s: &Session) -> Result<(), Error> {
     p.send_ctrl(s.obex_lsap, s.lsap, LM_DISC, 0x01, &[]);
     p.pump(
         &mut |p: &mut Peer| {
@@ -629,6 +651,60 @@ pub async fn connect_obex(p: &mut Peer, timeout: Duration) -> Result<ObexConnect
         response: s.client.response,
         max_packet: s.client.max,
     })
+}
+
+/// Whether the phone on the connected link `p` has a hardware version, asked over its own service; `None` where it has
+/// no such service or does not say.
+async fn has_version(p: &mut Peer) -> Result<Option<bool>, Error> {
+    // its own end of the link, beside the ones of the IAS and of OBEX
+    let mut own = match Stream::open(p, OUR_CLIENT_LSAP + 2, Framing::Phonet).await {
+        Ok(own) => own,
+        Err(Error::Timeout(_)) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let ask = &sync::ASK_VERSION;
+    let mut m = vec![PHONET_MEDIUM, DEV_PHONE, DEV_PC, sync::PN_PHONE_INFO];
+    m.extend_from_slice(&(ask.len() as u16).to_be_bytes());
+    m.extend_from_slice(ask);
+    own.send(p, &m)?;
+    let until = p.now() + secs(5.0);
+    let mut has = None;
+    while has.is_none() && p.now() < until {
+        // one message in a packet, as the phone takes them
+        let (b, gone) = own.pump(p, until.saturating_sub(p.now())).await?;
+        if b.get(3) == Some(&sync::PN_PHONE_INFO) {
+            has = b.get(6..).and_then(sync::has_version);
+        }
+        if gone {
+            break;
+        }
+    }
+    own.close(p).await?;
+    Ok(has)
+}
+
+/// Synchronises `stores` of `service` with the phone. `timeout` bounds the discovery.
+///
+/// # Errors
+///
+/// As [`send`]; [`sync::run`]'s.
+pub async fn synchronise(
+    p: &mut Peer,
+    service: Box<ngfxe_syncml::Service>,
+    stores: &[String],
+    timeout: Duration,
+    obex_max: usize,
+) -> Result<Synced, Error> {
+    let found = link(p, timeout).await?;
+    if has_version(p).await? == Some(false) {
+        p.disconnect().await?;
+        return Ok(Synced::NoVersion);
+    }
+    let mut s = obex_to(p, found, Some(sync::TARGET)).await?;
+    let client = s.client.clone();
+    let done = sync::run(&mut s.over(p).0, client, service, stores, obex_max).await?;
+    leave(p, &s).await?;
+    Ok(done)
 }
 
 #[cfg(test)]

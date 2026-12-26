@@ -25,6 +25,7 @@ use core::task::{Context, Poll, Waker};
 use core::time::Duration;
 
 use crate::error::{Error, repr};
+use crate::sync::Standing;
 
 /// The port both sides share.
 #[derive(Debug, Default)]
@@ -42,6 +43,8 @@ struct Port {
     counted: Option<(u64, u64)>,
     /// What the phone wants of its person now; `Some(None)`: nothing any more.
     asked: Option<Option<Ask>>,
+    /// The PC's stores as a synchronisation has them now.
+    standing: Option<Standing>,
     /// What the phone sent by itself.
     arrivals: Vec<Arrival>,
     /// The file it is sending.
@@ -222,6 +225,12 @@ impl Io {
         self.0.borrow_mut().asked.take()
     }
 
+    /// The PC's stores as a synchronisation has them, when that changed since the last call.
+    #[must_use]
+    pub fn take_standing(&self) -> Option<Standing> {
+        self.0.borrow_mut().standing.take()
+    }
+
     /// What the phone sent by itself since the last call.
     #[must_use]
     pub fn take_arrivals(&self) -> Vec<Arrival> {
@@ -285,6 +294,11 @@ impl Io {
     /// The phone waits for its person; `None`: it goes on.
     pub fn ask(&self, what: Option<Ask>) {
         self.0.borrow_mut().asked = Some(what);
+    }
+
+    /// The PC's stores as a synchronisation has them now.
+    pub fn stand(&self, now: Standing) {
+        self.0.borrow_mut().standing = Some(now);
     }
 
     /// What the USB cable's port says of a phone on it; `None` as a job takes the port up.

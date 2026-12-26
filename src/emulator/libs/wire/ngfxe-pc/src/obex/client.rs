@@ -421,7 +421,11 @@ impl Client {
     }
 
     /// GETs the object of the type `mime`, whole.
-    async fn get_type<C: Carrier>(&self, c: &mut C, mime: &str) -> Result<Vec<u8>, Error> {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Refused`] when the phone has none to give; the carrier's.
+    pub async fn get_type<C: Carrier>(&self, c: &mut C, mime: &str) -> Result<Vec<u8>, Error> {
         let mut ty = mime.as_bytes().to_vec();
         ty.push(0);
         let head = super::bytes(super::HI_TYPE, &ty);

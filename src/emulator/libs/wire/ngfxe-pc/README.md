@@ -27,6 +27,8 @@ time, natively and in the browser's worker. Both give the same bytes.
   descriptors, a bulk pair as an `io::Line` for OBEX, and its modem as a serial port. A phone that is set up stays so
   from job to job.
 - `files`: work on a phone's files, one set of words for every link and service.
+- `sync`: a phone's contacts, calendar and notes kept the same as the PC's, by SyncML (`ngfxe-syncml` is the service),
+  over USB and infrared (`Job::Sync`).
 - `obex`: OBEX for every link that carries it: packets and headers, one client (`obex::client`), the phone's folders
   with it (`obex::files`), and the PC's inbox (`obex::server`).
 - `job`: PC operations as data, run one at a time; content install plans land here. `trace` is the line sink and

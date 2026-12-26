@@ -11,6 +11,7 @@ use std::time::Duration;
 use ngfxe_pc::fbus::packets::message;
 use ngfxe_pc::fbus::seq::{Script, Step};
 use ngfxe_pc::job::JobError;
+use ngfxe_pc::sync::{self, Synced};
 use ngfxe_pc::usb::descriptor::{Configuration, PHONET};
 use ngfxe_pc::{Error, Job, Outcome, Pc, Transport, Update};
 use ngfxe_usb::cable::{self, Outcome as End, Report, Request};
@@ -200,11 +201,16 @@ const LOOK: Duration = Duration::from_secs(10);
 
 /// Runs `job` over USB against `plug` to its end, the clock moved to each deadline: the updates and its result.
 fn run(plug: &mut Plug, job: Job) -> (Vec<Update>, Result<Outcome, JobError>) {
-    let mut pc = Pc::new(Transport::Usb, Duration::ZERO, 7);
-    let job = Job::OnUsb {
+    let on_usb = Job::OnUsb {
         job: Box::new(job),
         timeout: LOOK,
     };
+    work(plug, on_usb)
+}
+
+/// Runs `job` against `plug` to its end, as [`run`] does.
+fn work(plug: &mut Plug, job: Job) -> (Vec<Update>, Result<Outcome, JobError>) {
+    let mut pc = Pc::new(Transport::Usb, Duration::ZERO, 7);
     let id = pc.push(job).expect("a job of this cable");
     let (mut now, mut ups) = (Duration::ZERO, Vec::new());
     for _ in 0..10_000 {
@@ -344,4 +350,30 @@ fn fbus_probes_are_not_for_usb() {
     let (_, result) = run(&mut plug, Job::Conformance);
     assert!(result.is_err());
     assert_eq!(plug.heard, []);
+}
+
+/// A synchronisation asks for the phone's hardware version before anything else: a phone without one would start again
+/// in the middle, and hears no more. One with it is gone on with, to its OBEX, which this one doesn't have.
+#[test]
+fn a_phone_without_a_hardware_version_is_not_synchronised() {
+    let job = || Job::Sync {
+        on: Transport::Usb,
+        service: Box::default(),
+        stores: vec![String::from("contacts")],
+        obex_max: 0x2000,
+        timeout: LOOK,
+    };
+    let asked = [(sync::PN_PHONE_INFO, sync::ASK_VERSION.to_vec())];
+    let mut plug = Plug::new(Box::new(|_, _| vec![(0x1B, vec![0x01, 0x43, 0x00, 0x08, 0x01, 0x00])]));
+    let (_, result) = work(&mut plug, job());
+    assert_eq!(result, Ok(Outcome::Synced(Synced::NoVersion)));
+    assert_eq!((plug.heard.as_slice(), plug.open), (&asked[..], false));
+    let answer = b"\x01\x43\x00\x08\x00\x01\x49\x0C\x00\x051234\0\0\0\0";
+    let mut plug = Plug::new(Box::new(|_, _| vec![(0x1B, answer.to_vec())]));
+    let (_, result) = work(&mut plug, job());
+    assert!(
+        matches!(&result, Err(JobError::Link(Error::Protocol(w))) if w.contains("OBEX")),
+        "{result:?}"
+    );
+    assert_eq!((plug.heard.as_slice(), plug.open), (&asked[..], false));
 }

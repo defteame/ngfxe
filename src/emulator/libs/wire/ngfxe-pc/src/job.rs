@@ -41,6 +41,7 @@ use crate::irda::{Options, Peer};
 use crate::mrouter;
 use crate::mrouter::calendar::{CalendarAnswer, CalendarStep};
 use crate::mrouter::contacts::{ContactAnswer, ContactStep};
+use crate::sync::{Standing, Synced};
 use crate::usb;
 
 /// The link a job needs.
@@ -254,6 +255,19 @@ pub enum Job {
         /// How long to look for the phone.
         timeout: Duration,
     },
+    /// The phone's contacts and calendar synchronised with the PC's.
+    Sync {
+        /// The link: USB or infrared, where the phone can also be asked for its version first.
+        on: Transport,
+        /// The PC's stores.
+        service: Box<ngfxe_syncml::Service>,
+        /// Those to synchronise, by their addresses (`contacts`, `calendar`).
+        stores: Vec<String>,
+        /// The largest OBEX packet; the phone's limit also applies.
+        obex_max: usize,
+        /// How long to look for the phone.
+        timeout: Duration,
+    },
     /// Finds the phone over Bluetooth, while it shows itself, for up to `timeout`.
     Find {
         /// How long to look.
@@ -293,9 +307,11 @@ impl Job {
                 Transport::Irda
             }
             Job::OnUsb { .. } => Transport::Usb,
-            Job::ObexPush { on, .. } | Job::Files { on, .. } | Job::Contacts { on, .. } | Job::Calendar { on, .. } => {
-                *on
-            }
+            Job::ObexPush { on, .. }
+            | Job::Files { on, .. }
+            | Job::Contacts { on, .. }
+            | Job::Calendar { on, .. }
+            | Job::Sync { on, .. } => *on,
             Job::Find { .. } | Job::Services { .. } | Job::Pair { .. } => Transport::Bluetooth,
         }
     }
@@ -336,6 +352,7 @@ impl Job {
             }
             Job::Contacts { on, steps, .. } => format!("{} step(s) on the contacts over {}", steps.len(), on.words()),
             Job::Calendar { on, steps, .. } => format!("{} step(s) on the calendar over {}", steps.len(), on.words()),
+            Job::Sync { on, stores, .. } => format!("synchronise {} over {}", stores.join(" and "), on.words()),
             Job::Find { .. } => String::from("find the phone over Bluetooth"),
             Job::Services { .. } => String::from("ask the phone for its services over Bluetooth"),
             Job::Pair { .. } => String::from("pair with the phone"),
@@ -396,6 +413,8 @@ pub enum Outcome {
     Contacts(Vec<ContactAnswer>),
     /// What came of each change to the calendar, in order.
     Calendar(Vec<CalendarAnswer>),
+    /// How a synchronisation ended.
+    Synced(Synced),
     /// The phone, found over Bluetooth.
     Found(Found),
     /// The phone's services.
@@ -491,6 +510,14 @@ pub enum Update {
         id: JobId,
         /// What the person has to do; `None`: nothing any more.
         what: Option<Ask>,
+    },
+    /// The PC's stores as a synchronisation has them so far, before its next answer to the phone: what to keep if it
+    /// does not come to its end. None of a synchronisation: the phone has said nothing, and nothing went to it.
+    Service {
+        /// The job.
+        id: JobId,
+        /// The stores.
+        service: Standing,
     },
     /// Something happened between the phone and the PC over Bluetooth, whether a job runs or not: a link, a pairing.
     Bluetooth(Event),
@@ -925,6 +952,9 @@ impl Pc {
             if let Some(what) = self.io.take_asked() {
                 self.updates.push(Update::Asks { id, what });
             }
+            if let Some(service) = self.io.take_standing() {
+                self.updates.push(Update::Service { id, service });
+            }
             match done {
                 Some(result) => {
                     self.running = None;
@@ -1079,6 +1109,19 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
         | Job::Calendar {
             on: Transport::Irda, ..
         }) => called(io, job, seed),
+        Job::Sync {
+            on: Transport::Irda,
+            service,
+            stores,
+            obex_max,
+            timeout,
+        } => Box::pin(async move {
+            let mut p = station(io, seed);
+            ir::synchronise(&mut p, service, &stores, timeout, obex_max)
+                .await
+                .map(Outcome::Synced)
+                .map_err(JobError::Irda)
+        }),
         job if job.transport() == Transport::Usb => cable(io, job),
         job if job.transport() == Transport::Fbus => Box::pin(async move {
             let dialect = match job {
@@ -1177,6 +1220,18 @@ fn cable(io: Io, job: Job) -> Waiting<'static, Result<Outcome, JobError>> {
             usb::session::files(&io, &service, &steps, timeout, obex_max)
                 .await
                 .map(Outcome::Files)
+                .map_err(JobError::Link)
+        }),
+        Job::Sync {
+            service,
+            stores,
+            obex_max,
+            timeout,
+            ..
+        } => Box::pin(async move {
+            usb::session::synchronise(&io, service, &stores, timeout, obex_max)
+                .await
+                .map(Outcome::Synced)
                 .map_err(JobError::Link)
         }),
         Job::OnUsb { job, timeout } if job.transport() == Transport::Fbus && !matches!(*job, Job::Conformance) => {

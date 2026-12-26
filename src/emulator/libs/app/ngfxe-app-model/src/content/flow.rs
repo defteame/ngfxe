@@ -840,8 +840,8 @@ impl Flow {
             | Update::Counted { id, .. }
             | Update::Asks { id, .. }
             | Update::Finished { id, .. } => *id,
-            // the air around the phone is no install's, nor what the phone sends by itself
-            Update::Bluetooth(_) | Update::Headset(_) | Update::Arrival(_) => return,
+            // the air around the phone is no install's, nor what the phone sends by itself, nor a synchronisation
+            Update::Bluetooth(_) | Update::Headset(_) | Update::Arrival(_) | Update::Service { .. } => return,
         };
         if link != jl || id != jid {
             return;
@@ -947,7 +947,11 @@ impl Flow {
                 }
             }
             // no install counts entries
-            Update::Counted { .. } | Update::Bluetooth(_) | Update::Headset(_) | Update::Arrival(_) => {}
+            Update::Counted { .. }
+            | Update::Bluetooth(_)
+            | Update::Headset(_)
+            | Update::Arrival(_)
+            | Update::Service { .. } => {}
             Update::Finished { result, .. } => {
                 if result.is_ok() {
                     cur.met = true;

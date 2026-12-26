@@ -4066,6 +4066,7 @@ dependencies = [
  "ngfxe-digest",
  "ngfxe-media",
  "ngfxe-phonet",
+ "ngfxe-syncml",
  "ngfxe-tcpip",
  "ngfxe-usb",
  "serde",

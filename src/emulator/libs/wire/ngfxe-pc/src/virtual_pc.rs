@@ -45,6 +45,7 @@ pub fn line(steps: u64, on: Transport, u: &Update) -> String {
             }
             None => format!("PC        step {steps} {on} job {id}: the phone goes on"),
         },
+        Update::Service { id, service } => format!("PC        step {steps} {on} job {id}: {service:?}"),
         Update::Bluetooth(e) => format!("PC        step {steps} {on}: {e}"),
         Update::Arrival(a) => format!("PC        step {steps} {on}: {a}"),
         Update::Headset(e) => format!("PC        step {steps} {on}, headset: {e}"),

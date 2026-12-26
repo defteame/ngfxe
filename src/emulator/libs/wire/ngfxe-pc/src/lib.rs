@@ -36,6 +36,7 @@ pub mod job;
 pub mod mrouter;
 pub mod obex;
 pub mod ppp;
+pub mod sync;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod trace;

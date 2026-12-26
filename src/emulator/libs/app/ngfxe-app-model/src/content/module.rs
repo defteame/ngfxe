@@ -123,7 +123,8 @@ impl Engines {
             | Update::Note { id, .. }
             | Update::Progress { id, .. }
             | Update::Counted { id, .. }
-            | Update::Asks { id, .. } => (*id, false),
+            | Update::Asks { id, .. }
+            | Update::Service { id, .. } => (*id, false),
             Update::Finished { id, .. } => (*id, true),
             Update::Bluetooth(_) | Update::Arrival(_) | Update::Headset(_) => return t,
         };

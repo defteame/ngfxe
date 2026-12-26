@@ -31,6 +31,8 @@ ngfxe-phonet = { workspace = true }
 miniz_oxide = { workspace = true }
 # the packets, TCP and the DNS answer of the PC at the end of a phone's PPP line (`mrouter`)
 ngfxe-tcpip = { workspace = true }
+# the server's side of a synchronisation, its stores with it
+ngfxe-syncml = { workspace = true }
 # the frames between the phone's end of the USB cable and the PC
 ngfxe-usb = { workspace = true }
 # job results as `ngfxe fbus --json` and `ngfxe irda --json` print them
