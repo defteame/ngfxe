@@ -35,11 +35,11 @@
             }
           ],
           "no_content": true,
-          "die": "34658af67cbdcb0b601bb60f23cae593d4667f3f1fc0c5953263cb2f959b8ab3",
+          "die": "3781ead5e47ee3e4354ae88856cf97939306b27ed808b0805ff5b9312642cbc2",
           "dies": [
             {
               "id": "nhl10-v5.53.0",
-              "sha256": "34658af67cbdcb0b601bb60f23cae593d4667f3f1fc0c5953263cb2f959b8ab3",
+              "sha256": "3781ead5e47ee3e4354ae88856cf97939306b27ed808b0805ff5b9312642cbc2",
               "product_file": false,
               "runs_fully_with": null
             }
@@ -80,11 +80,11 @@
             }
           ],
           "no_content": true,
-          "die": "2a447865b9dbb8f2ecdc6201f08b01985e719cf5158a75d97f6704b821918394",
+          "die": "5071912a831d99e26a78b19cad158ce10180ed15840ff27ede38f431714c4e28",
           "dies": [
             {
               "id": "rh51-v4.0421.4",
-              "sha256": "2a447865b9dbb8f2ecdc6201f08b01985e719cf5158a75d97f6704b821918394",
+              "sha256": "5071912a831d99e26a78b19cad158ce10180ed15840ff27ede38f431714c4e28",
               "product_file": false,
               "runs_fully_with": null
             }

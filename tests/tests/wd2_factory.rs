@@ -54,7 +54,7 @@ const BUILD: &str = "rh51-v4.0421.4";
 /// \[C:run: 2026-12-24\].
 const LAID: &str = "d0b59228681fc0181ee8cb537d45bc80423716879e912088078d84fc17d2a61a";
 /// Its factory state's answers on the FBUS cable, in order: (what, step, the first 20 bytes as the PC received them)
-/// \[C:run: behaviour 43\]. A made record's read-back is longer: the factory itself holds it to the record whole.
+/// \[C:run: behaviour 44\]. A made record's read-back is longer: the factory itself holds it to the record whole.
 const FACTORY_STATE: [(&str, u64, &str); 10] = [
     (
         "factory set Full: NVD_SET_DEFAULT_RESP, status 0",
@@ -95,7 +95,7 @@ const FACTORY_STATE: [(&str, u64, &str); 10] = [
 const MADE_WRITTEN: &str = "a record the factory makes written: PERM's answer, status 0";
 const MADE_READ: &str = "the record read back: status 0, the bytes written";
 /// The phone off after the power-off: its step and the power chip's reason, the cellular software's own power-off from
-/// its shutdown timer \[C:run: behaviour 43\].
+/// its shutdown timer \[C:run: behaviour 44\].
 const FACTORY_STATE_OFF: (u64, &str) = (
     613_951_201,
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
@@ -104,23 +104,23 @@ const FACTORY_STATE_OFF: (u64, &str) = (
 const FACTORY_STATE_DIE: &str = "78219971a2a4bbc4ec5f3bb72f29f2a9993eef99ddf75d37ee657f2a5a99fd76";
 /// The first boot as recorded: the step the kernel side asked the start-up reason (found), the bytes the phone wrote
 /// on its C: drive's die, the phone's answers (PERM's read-back of the reason the phone wrote itself, then the
-/// power-off) by their steps, then the phone off and the power chip's reason \[C:run: behaviour 43\].
+/// power-off) by their steps, then the phone off and the power chip's reason \[C:run: behaviour 44\].
 const FIRST_BOOT: (u64, u64, [u64; 2], u64, &str) = (
-    100_666_323,
-    364_185,
+    100_666_324,
+    364_697,
     [5_600_194_560, 5_700_133_888],
-    5_721_275_672,
+    5_721_529_579,
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
 );
 /// The next boot's budget: past S60's start to its first question, the time, which stands from about 500 M \[C:run\].
 const NEXT_TICKS: u64 = 1_000_000_000;
 /// Where EStart asks the start-up reason after a failed mount of the C: drive: at about 101 M steps (the first boot's
-/// question) \[C:run: behaviour 43\]. The start's own first read comes at about 133 M once the SIM card is modelled
-/// \[C:run: behaviour 43\], so a question past this step is another program's.
+/// question) \[C:run: behaviour 44\]. The start's own first read comes at about 133 M once the SIM card is modelled
+/// \[C:run: behaviour 44\], so a question past this step is another program's.
 const NEXT_ESTART: u64 = 110_000_000;
 /// The next boot's questions of the start-up reason, all past EStart's point: the first the start's later read, which
-/// finds the phone's own 100, so no restore of factory settings follows, and how many in all \[C:run: behaviour 43\].
-const NEXT_REASONS: (u64, usize) = (133_087_915, 6);
+/// finds the phone's own 100, so no restore of factory settings follows, and how many in all \[C:run: behaviour 44\].
+const NEXT_REASONS: (u64, usize) = (133_088_198, 6);
 /// The start-up note's screen, "Phone start-up failed. Contact the retailer.", by its digest (`tests/src/wd2.rs`'s
 /// `SCREEN_SHA256`).
 const START_UP_NOTE: &str = ngfxe_tests::wd2::SCREEN_SHA256;
@@ -137,15 +137,15 @@ const MEMBER_6600: &str = "6600 NHL-10/NHL-10_dp_EUR_v_5_0_MCUSW5_53_0.exe";
 const VARIANT_MEMBER_6600: &str = "6600 NHL-10/NHL-10_dp_EUR_v_5_06_MCUSW5_53_0.exe";
 /// Its lay alone: the core and the variant `.02`, on the board's four dies end to end \[C:run: `dct4-wd2` r6\].
 const LAID_6600: &str = "ad1a684b854556a4d51e05d0cc788fb5a3d59e2f74281cf9aafc9d492517d092";
-/// Its factory state: the phone off after the power-off, and its die, the first boot's input \[C:run: behaviour 43\].
+/// Its factory state: the phone off after the power-off, and its die, the first boot's input \[C:run: behaviour 44\].
 const FACTORY_STATE_6600: (u64, &str) = (
-    613_951_513,
+    613_951_511,
     "2d0a214351e9240e3526a8a2de0660b4e538eec839790c5c67c2b0b231571e90",
 );
 /// Its first boot: the step the kernel side asked the start-up reason, the bytes the phone wrote on its C: drive, the
-/// steps of the read-back of its own reason and of the power-off's answer, and the phone off \[C:run: behaviour 43\].
+/// steps of the read-back of its own reason and of the power-off's answer, and the phone off \[C:run: behaviour 44\].
 const FIRST_BOOT_6600: (u64, u64, [u64; 2], u64) =
-    (106_178_475, 476_943, [5_600_195_328, 5_700_134_400], 5_719_625_688);
+    (106_178_408, 476_954, [5_600_195_328, 5_700_134_400], 5_719_625_686);
 /// Its C: drive in the boot slot: from the first whole block past the variant's extension ROM to the second die's end.
 const C_DRIVE_6600: std::ops::Range<usize> = 0x0094_0000..0x0100_0000;
 

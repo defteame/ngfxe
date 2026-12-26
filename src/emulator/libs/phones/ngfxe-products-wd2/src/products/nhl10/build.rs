@@ -89,7 +89,7 @@ static PINS: BuildPins = BuildPins {
 };
 
 /// The global release dated 30 December 2004. `Bringup`: the die `dct4-wd2` r6 makes from its pins is pinned
-/// (`tests/tests/wd2_factory.rs`) \[C:run: behaviour 43\]. No screen goldens are recorded yet.
+/// (`tests/tests/wd2_factory.rs`) \[C:run: behaviour 44\]. No screen goldens are recorded yet.
 pub static V5_53_0: Build = Build {
     id: "nhl10-v5.53.0",
     kind: BuildKind::Retail,
@@ -135,7 +135,7 @@ pub static V5_53_0: Build = Build {
     }],
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("34658af67cbdcb0b601bb60f23cae593d4667f3f1fc0c5953263cb2f959b8ab3"),
+        die: Some("3781ead5e47ee3e4354ae88856cf97939306b27ed808b0805ff5b9312642cbc2"),
         bare_die: None,
     },
     ev: Ev::c(BUILD),

@@ -866,7 +866,7 @@ static PINS_V4_0421_4: BuildPins = BuildPins {
 
 /// V 4.0421.4 (dated 22-05-04), the launch build the measured unit runs. `Bringup`; its pins name the installer, the
 /// members and the key a die is laid from, on the first board, and the die `dct4-wd2` r6 makes from them is pinned
-/// (`tests/tests/wd2_factory.rs`) \[C:run: behaviour 43\]: the core and `.02` laid, Nokia's two ROM digests matching
+/// (`tests/tests/wd2_factory.rs`) \[C:run: behaviour 44\]: the core and `.02` laid, Nokia's two ROM digests matching
 /// over them, then booted for its factory state (the factory set, the start-up reason and the receive tuning written,
 /// the phone switched off, each answered by the phone) and its first boot, in which the phone formats its C: drive and
 /// sets it up, switched off once the drive has settled. Its one DSP program runs its own code.
@@ -928,7 +928,7 @@ pub static V4_0421_4: Build = Build {
     }],
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("2a447865b9dbb8f2ecdc6201f08b01985e719cf5158a75d97f6704b821918394"),
+        die: Some("5071912a831d99e26a78b19cad158ce10180ed15840ff27ede38f431714c4e28"),
         bare_die: None,
     },
     ev: Ev::c(folder!(

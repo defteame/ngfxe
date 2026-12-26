@@ -558,10 +558,10 @@ pub const EXTENSIONS_WALK: u32 = 0x5032_7CF4;
 /// writes; D: report 2026-12-10 §4.2\].
 pub const TICK_PERIOD: u32 = 0x75C75;
 /// The instructions the node runs from reset to the kernel's first thread switch, its reschedule routine's store of a
-/// new thread \[C:run: `wd2_boot`\]: 87,902,368 into the kernel's start, called from the cellular software's start. No
+/// new thread \[C:run: `wd2_boot`\]: 87,902,433 into the kernel's start, called from the cellular software's start. No
 /// TLB lockdown access comes before it: the cellular software's pair at `0x528A3AC4`, which Unicorn's TI925T takes as a
 /// no-op where the core reads back its lockdown, is not reached on the way, nor on to the node's stop \[C:run\].
-pub const NODE_STEPS_TO_SWITCH: u64 = 414_792_945;
+pub const NODE_STEPS_TO_SWITCH: u64 = 414_793_010;
 /// The thread the kernel switches to first, its reschedule routine's choice \[C:run: `wd2_boot`\].
 pub const SWITCH_THREAD: u32 = 0x8030_9890;
 /// Where a Thumb `BX PC` at a halfword address runs from reset to the kernel's first thread switch, in order, none in
@@ -577,7 +577,7 @@ pub const BX_PCS_TO_SWITCH: [u32; 3] = [0x528A_E35E, 0x528A_E3BE, 0x528A_E3E2];
 /// The kernel's software interrupts (exec calls), IRQs and FIQs from its entry to its first thread switch, taken by
 /// the core and the reference alike \[C:run: `wd2_boot`\]: the tick's and the 2G body's interrupts, the MDI's among
 /// them, and the FIQs of the cellular software's FBUS port through the CTSI.
-pub const EXCEPTIONS_TO_SWITCH: (u64, u64, u64) = (1079, 49, 7);
+pub const EXCEPTIONS_TO_SWITCH: (u64, u64, u64) = (1079, 50, 7);
 /// The calls of the on-chip ROM's declared entries from the kernel's entry to its first switch, in the order the node
 /// declares them (`ngfxe_node_wd2::rom::ENTRIES`: the preparation, the deciphering, the status) \[C:run: `wd2_boot`\].
 pub const ROM_CALLS_TO_SWITCH: [u64; 3] = [1, 1, 1];
@@ -589,7 +589,7 @@ pub const NODE_STEPS_TO_STOP: u64 = 1_015_201_214;
 /// for `0x15C0`, `MTC_STATE_INFO_IND`, whose action byte `0x0C` calls the variant's setter with 3, `0x52A420CC`\].
 pub const NOS_READY_TEXT: &str = "EKIFTask_RecvMessage: MTC_STATE_INFO_IND";
 /// The instruction its close followed \[C:run: `wd2_boot`\].
-pub const NOS_READY_AT: u64 = 414_399_302;
+pub const NOS_READY_AT: u64 = 414_399_375;
 /// The ISA tap's frame lines a session prints in its budget, the last at 206.1 M node ticks \[C:run: `wd2_boot`, behaviour
 /// 31; the CLI on the laid die, 14 alike to 330 M\]. Under behaviour 30 there were 16, the last at 157.7 M: the same
 /// lines in the same order, and two more, resource `0x09`'s indications (message `0xEF`) to the Symbian side's object
@@ -714,16 +714,16 @@ pub const ISA_VERSION_REQ: u8 = 0x01;
 pub const ISA_VERSION: u8 = 0x5B;
 /// STI at the bound: `STICR0`'s reads and the halfwords \[C:run: `wd2_boot`\].
 pub const STI_AT_BOUND: (u64, [u16; 11]) = (1, [2, 0x300, 0x205, 0, 0, 0, 0, 0, 0, 0, 0]);
-/// The kernel's software interrupts, IRQs and FIQs past the switch to that bound \[C:run: `wd2_boot`, behaviour 43\].
-pub const EXCEPTIONS_TO_STOP: (u64, u64, u64) = (773_098, 686, 133);
+/// The kernel's software interrupts, IRQs and FIQs past the switch to that bound \[C:run: `wd2_boot`, behaviour 44\].
+pub const EXCEPTIONS_TO_STOP: (u64, u64, u64) = (773_098, 687, 133);
 /// The register accesses past the switch to the bound, by row, (row, reads, writes) \[C:run: `wd2_boot`,
-/// behaviour 43\]: Symbian's start among them, the display port's driver and the card's; the display driver's DMA
+/// behaviour 44\]: Symbian's start among them, the display port's driver and the card's; the display driver's DMA
 /// transfers (`SDMA`), each completion served, and what its driver does after them (`TESTIF`, `GPIO`); the cellular
 /// software's SIM server (`SIMIF`).
 pub const AFTER_SWITCH_ROWS: [(&str, u64, u64); 17] = [
-    ("CTSI", 251_194, 984),
-    ("ICV", 2_529_234, 440),
-    ("TIMER", 637_131, 832_628),
+    ("CTSI", 251_209, 984),
+    ("ICV", 2_529_211, 440),
+    ("TIMER", 637_122, 832_603),
     ("TRACE", 0, 1889),
     ("TESTIF", 246, 246),
     ("PUP", 2, 4),
@@ -731,8 +731,8 @@ pub const AFTER_SWITCH_ROWS: [(&str, u64, u64); 17] = [
     ("UIF", 144_005, 3558),
     ("API", 19, 19),
     ("SIMIF", 880, 720),
-    ("BRAIN", 133, 97_964),
-    ("FICV", 2_526_946, 4),
+    ("BRAIN", 133, 97_962),
+    ("FICV", 2_526_919, 4),
     ("GPIO", 177, 119),
     ("TC", 13, 13),
     ("MMC", 64, 108),
@@ -774,7 +774,7 @@ pub const NOS_TEXT: [(u64, u8, &str); 4] = [
     (329_595_490, 0xEF, "MTC:SU:main()"),
     (355_815_190, 0x6B, "MTC:SU:RUN_SELFTESTS"),
     (408_295_460, 0x60, "EKIFTask_Activate: No midnight alarm"),
-    (414_399_302, 0x60, "EKIFTask_RecvMessage: MTC_STATE_INFO_IND"),
+    (414_399_375, 0x60, "EKIFTask_RecvMessage: MTC_STATE_INFO_IND"),
 ];
 /// The cellular software's binary blocks to the bound, each with the instruction its close followed and its port
 /// \[C:run: `wd2_boot`\]: the accessory server's (its task's port `0x4C`), each after its own text line, its ACI pin's
@@ -799,11 +799,11 @@ pub const INIT_THREADS: [u32; 2] = [0x8030_3CF0, 0x8030_4FC0];
 /// The register accesses from the kernel's entry to its first switch, by row of the die's SoC table in the order first
 /// reached, (row, reads, writes) \[C:run: `wd2_boot`\].
 pub const KERNEL_ROWS: [(&str, u64, u64); 20] = [
-    ("TIMER", 114, 140),
+    ("TIMER", 115, 140),
     ("BRAIN", 9, 12),
     ("CTSI", 6847, 145),
     ("UIF", 41_731, 1043),
-    ("ICV", 2134, 43),
+    ("ICV", 2137, 43),
     ("PUP", 60, 76),
     ("TESTIF", 117, 75),
     ("GPIO", 9, 11),
@@ -882,13 +882,13 @@ pub const DSP_CATCH: [(&str, u64, u64); 2] = [("RHEA..LEAD3MMI", 0, 1), ("DSPDMA
 /// in its second word's high byte, the resource `0xD0` in its low byte, the length 1 \[C: the UPP's Lead3 announces
 /// itself so, `ngfxe-dsp-hle-mdi`'s evidence\].
 pub const DSP_FIRST_D2M: [u16; 4] = [0x1200, 0x7CD0, 0x0001, 0x0400];
-/// The DSP's instructions from its reset to its idle at the kernel's first switch \[C:run: `wd2_boot`, behaviour 42\].
-pub const DSP_TO_IDLE: u64 = 500_278;
-/// Its `IDLE`s to then: its first, and one after each of the interrupts it takes \[C:run: `wd2_boot`, behaviour 42\].
-pub const DSP_IDLES: u64 = 17;
+/// The DSP's instructions from its reset to its idle at the kernel's first switch \[C:run: `wd2_boot`, behaviour 44\].
+pub const DSP_TO_IDLE: u64 = 500_252;
+/// Its `IDLE`s to then: its first, and one after each of the interrupts it takes \[C:run: `wd2_boot`, behaviour 44\].
+pub const DSP_IDLES: u64 = 16;
 /// The interrupts it takes to then, through the routes its handlers serve: the step the trial's watch counts and the
 /// vector, the frame timing's (10, group 6), the MCU's mail's (14, the MDI's m2d source) and the codec interface's (4)
-/// \[C:run: `wd2_boot`, behaviour 42\]. The codec's frame comes as the cellular software powers the sound's converter
+/// \[C:run: `wd2_boot`, behaviour 44\]. The codec's frame comes as the cellular software powers the sound's converter
 /// to check for accessories; it has switched the interface's clock on right before (`ngfxe_node_wd2`'s `codec`).
 pub const DSP_TAKEN: &[(u64, u8)] = &[
     (464_043, 10),
@@ -899,14 +899,14 @@ pub const DSP_TAKEN: &[(u64, u8)] = &[
     (481_715, 10),
     (482_655, 14),
     (482_711, 10),
-    (483_983, 14),
-    (484_039, 10),
-    (485_477, 14),
-    (485_533, 10),
-    (486_141, 10),
-    (493_147, 14),
-    (494_275, 4),
-    (495_009, 10),
+    (483_965, 14),
+    (484_013, 10),
+    (485_451, 14),
+    (485_507, 10),
+    (486_115, 10),
+    (493_121, 14),
+    (494_249, 4),
+    (494_983, 10),
 ];
 /// The API RAM, the SoC table's `API` row: its base and size, the MDI's memory in the DSP's order
 /// (`ngfxe_node_wd2::api`).
