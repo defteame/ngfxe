@@ -19,11 +19,11 @@
 //!
 //! A cell passes when its run passes as the scenario runner judges one (every checkpoint on its golden hash, no reset,
 //! no starvation; `ngfxe_scenarios::report::run_problems`), its log patterns are met (the gateway's 200 OK lines, with
-//! the content setting's own words for a page), and it ends within its step budget and the wall-clock cap. The budget
-//! is the cell's own end, measured on the build's die (`ngfxe_trial_builds::upp::Internet`), and [`MARGIN`]: less than
-//! one TCP retransmission stall, so a fetch that stalls fails its cell however the screens come out. The scripts end
-//! when the page or the app is in, with no fixed wait after it. The cap ([`cap`]) only bounds a run gone wrong on a
-//! loaded machine.
+//! the content setting's own words for a page), and it ends within its step budget and its cap. The budget is the
+//! cell's own end, measured on the build's die (`ngfxe_trial_builds::upp::Internet`), and [`MARGIN`]: less than one TCP
+//! retransmission stall, so a fetch that stalls fails its cell however the screens come out. The scripts end when the
+//! page or the app is in, with no fixed wait after it. The cap ([`cap`]) bounds the processor time the emulator takes
+//! for those steps; how long the computer keeps the cell waiting, busy with other work, fails nothing.
 //!
 //! The cells are `--ignored` trials named `internet_row <dsp> <build> <cell>`, which `cargo xtask validate`'s row
 //! `internet` runs in the default tier, built in the `gate` profile: a cell takes 15 to 55 s on either DSP. They run
@@ -39,6 +39,7 @@ use ngfxe_scenarios::defs::Status;
 use ngfxe_scenarios::job::decode;
 use ngfxe_scenarios::{defs, midlets, report, shards};
 use ngfxe_testkit::corpus::repo_root;
+use ngfxe_testkit::cpu::thread_cpu_ns;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
 use ngfxe_tests::builds::upp::{Internet, InternetEnds};
@@ -85,9 +86,9 @@ const STEPS_PER_S: u64 = 26_000_000;
 const MARGIN: u64 = 2 * STEPS_PER_S;
 
 /// The cargo profiles the cells run in: the optimised builds, `gate` (as validate builds the trials), `firmware` (the
-/// firmware trials' build) and `release`. In another an unoptimised emulator can outlast a cell's wall-clock cap on a
-/// busy computer though the cell passes on its steps (the 3100's page cells: 243 to 282 s built in `debug`, 36 to 55 s
-/// in `gate`, measured on one busy computer), so a busy host never turns a cell red there.
+/// firmware trials' build) and `release`. In another an unoptimised emulator can outlast a cell's cap though the cell
+/// passes on its steps (the 3100's page cells: 243 to 282 s of wall time built in `debug`, 36 to 55 s in `gate`,
+/// measured on one busy computer).
 const PROFILES: [&str; 3] = ["gate", "firmware", "release"];
 
 /// The cargo profile this binary was built in, by its folder (`<target>/<profile>/deps/<binary>`); `None` where the
@@ -101,7 +102,9 @@ fn profile() -> Option<String> {
     deps.parent()?.file_name()?.to_str().map(str::to_owned)
 }
 
-/// A cell's wall-clock cap on `dsp`: four times the slowest cell measured on it, on a machine running four at once.
+/// A cell's cap on `dsp`, in processor time of the thread the machine runs on ([`thread_cpu_ns`]): four times the wall
+/// time of the slowest cell measured on it, on a computer running four at once. Not wall time: on a computer with more
+/// work than processors two cells within their budgets took 240 and 282 s of it.
 fn cap(dsp: &str) -> Duration {
     match dsp {
         "hle" => Duration::from_secs(120),
@@ -352,9 +355,14 @@ impl Run<'_> {
         }));
         argv.extend(["--dsp".into(), self.dsp.to_owned()]);
         argv.extend(extra.iter().cloned());
-        let t0 = Instant::now();
+        let (t0, c0) = (Instant::now(), thread_cpu_ns());
         let (code, out, err) = in_process(&argv);
         let wall = t0.elapsed();
+        // none where the host has no such clock: there the budget alone bounds the cell
+        let took = c0
+            .zip(thread_cpu_ns())
+            .map(|(a, b)| Duration::from_nanos(b.saturating_sub(a)));
+        let cpu = took.map_or_else(|| String::from("-"), |t| format!("{:.1}", t.as_secs_f64()));
         // the streams as the scenario runner reads a run's (`job::decode`): every line ending in a line feed alone, as
         // the log patterns' `$` wants
         let (out, err) = (decode(out.as_bytes()), decode(err.as_bytes()));
@@ -381,13 +389,13 @@ impl Run<'_> {
             say(&format!("{name}: {l}"));
         }
         say(&format!(
-            "{name}: {} at step {}, the budget {budget} ({:.1} guest s over its measured end); {:.1} s of wall time, \
-             the cap {} s; tcp {tcp}",
+            "{name}: {} at step {}, the budget {budget} ({:.1} guest s over its measured end); {cpu} s of processor \
+             time, the cap {} s; {:.1} s of wall time; tcp {tcp}",
             if why.is_empty() { "passed" } else { "failed" },
             at.map_or_else(|| String::from("-"), |n| n.to_string()),
             MARGIN as f64 / STEPS_PER_S as f64,
-            wall.as_secs_f64(),
-            cap.as_secs()
+            cap.as_secs(),
+            wall.as_secs_f64()
         ));
         c.eq(
             &format!("the run within its budget of {budget} steps, as the scenario runner judges it"),
@@ -399,12 +407,8 @@ impl Run<'_> {
             at.is_some_and(|n| n <= budget),
         )?;
         c.ok(
-            &format!(
-                "it ends within {} s of wall time (took {:.1} s)",
-                cap.as_secs(),
-                wall.as_secs_f64()
-            ),
-            wall <= cap,
+            &format!("it ends within {} s of processor time (took {cpu} s)", cap.as_secs()),
+            took.is_none_or(|t| t <= cap),
         )
     }
 }
@@ -446,7 +450,7 @@ fn main() {
             if let Some(p) = &unoptimised {
                 let n = name.clone();
                 let why = format!(
-                    "built in `{p}`, where a cell can outlast its wall-clock cap; the cells run in an optimised build: \
+                    "built in `{p}`, where a cell can outlast its cap; the cells run in an optimised build: \
                      `cargo test --profile gate -p ngfxe-tests --test internet_row -- --ignored`, as validate's row \
                      `internet` runs them"
                 );
