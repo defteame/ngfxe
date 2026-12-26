@@ -897,7 +897,7 @@ async function test_ui() {
         answer.length > 0 &&
         basename(zip).endsWith(".zip") &&
         !!lost &&
-        /^(Stopping…|Stopped: )/.test(back.message?.text ?? "") &&
+        /^(Closing .+…$|Stopped: )/.test(back.message?.text ?? "") &&
         generic.ok &&
         errors.length === 0,
       listed,

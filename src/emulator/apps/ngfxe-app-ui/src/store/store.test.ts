@@ -904,7 +904,7 @@ describe("power on", () => {
     expect(h.store.getState().phone).toBeNull();
     // a snapshot or a screenshot just taken may still be being written: said until the core lists the library again
     expect(h.store.getState().closing).toBe(true);
-    expect(h.store.getState().message?.text).toBe("Stopping…");
+    expect(h.store.getState().message?.text).toBe("Closing the phone…");
     for (let i = 0; i < 200 && h.store.getState().closing; i++) await wait(10);
     expect(h.store.getState().closing).toBe(false);
     expect(h.store.getState().message?.text).toBe("Stopped: the phone is saved");
@@ -931,7 +931,7 @@ describe("power on", () => {
     store.getState().closePhone();
     await wait(300);
     expect(store.getState().closing).toBe(true);
-    expect(store.getState().message?.text).toBe("Stopping…");
+    expect(store.getState().message?.text).toBe("Closing the phone…");
     for (const give of held.splice(0)) give();
     expect(store.getState().closing).toBe(false);
     expect(store.getState().message?.text).toMatch(/^Stopped: the phone (is saved|keeps no memory)$/);

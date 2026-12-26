@@ -34,14 +34,28 @@ async function closing() {
   const s = h.store.getState();
   const phones = (s.library?.phones ?? []).filter((p) => p.why === null);
   const mine = phones.find((p) => p.key === KEY);
-  const other = phones.find((p) => p.key !== KEY);
-  if (!mine || !other) throw new Error("the demo core lists two phones that start");
+  const other = phones.find((p) => p.key !== KEY && p.memory);
+  if (!mine || !other) throw new Error("the demo core lists two phones with a memory that start");
   renderIn(h, <App />);
   await screen.findByRole("list", { name: "Phone instances" });
   h.store.setState({ closing: true });
   const button = (name: string) => screen.getByRole("button", { name });
-  return { h, open, reset, mine, other, button, user: userEvent.setup() };
+  return { h, core, open, reset, mine, other, button, user: userEvent.setup() };
 }
+
+describe("a phone's Stop", () => {
+  it("is named in Home's bottom line, so a Start pressed meanwhile doesn't contradict it", async () => {
+    const h = await started({ tickMs: 20 });
+    const mine = h.store.getState().library?.phones.find((p) => p.key === KEY);
+    if (!mine) throw new Error("the demo core lists the phone");
+    await h.store.getState().startPhone(KEY);
+    await until(() => h.store.getState().phone?.state === "running");
+    h.store.getState().stop(true);
+    expect(h.store.getState().message?.text).toBe(`Closing ${mine.name}…`);
+    await until(() => !h.store.getState().closing);
+    expect(h.store.getState().message?.text).toBe(`Stopped: ${mine.name} is saved`);
+  });
+});
 
 describe("a phone's Start", () => {
   it("says so at once on the row pressed, and starts once however often it is pressed", async () => {
@@ -76,10 +90,29 @@ describe("a phone's Start", () => {
     expect(menu).toHaveTextContent(`${mine.name} is starting. Wait a moment.`);
     for (const item of within(menu).getAllByRole("menuitem"))
       expect(item, item.textContent).toHaveAttribute("aria-disabled", "true");
+    // a phone that has a memory has the item, greyed with the others
+    expect(other.memory).toBe(true);
+    expect(within(menu).getByRole("menuitem", { name: "Reset to factory state…" })).toBeInTheDocument();
     // asked all the same, it is refused in words
     expect(await h.store.getState().reset(other.key)).toBe(false);
     expect(reset).not.toHaveBeenCalled();
     expect(h.store.getState().message?.text).toBe(`${other.name} was not reset: ${mine.name} is starting`);
+  });
+
+  // the phone's module may take the place of the one that would have been given the files
+  it("holds an import until it is through, and says so in one line", async () => {
+    const { h, core, open, mine, button, user } = await closing();
+    const taken = vi.spyOn(core, "importFiles");
+    await user.click(button(`Start ${mine.name}`));
+    const zip = { file: new File(["x"], "mine.zip"), path: "mine.zip" };
+    h.store.getState().importFiles([zip], "images");
+    expect(h.store.getState().message?.text).toBe(`The import begins once ${mine.name} has started`);
+    await new Promise((ok) => setTimeout(ok, 200));
+    expect(taken).not.toHaveBeenCalled();
+    h.store.setState({ closing: false });
+    await until(() => taken.mock.calls.length > 0);
+    expect(taken.mock.calls).toEqual([[[zip], "images"]]);
+    expect(open.mock.calls.map(([key]) => key)).toEqual([mine.key]);
   });
 
   it("opens no Configure meanwhile, and says why", async () => {

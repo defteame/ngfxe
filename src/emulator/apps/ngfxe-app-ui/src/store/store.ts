@@ -716,12 +716,19 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       if (held !== undefined && !s.phone && !s.dspBusy) void get().setFamily(held);
     };
 
+    /** Once no start is under way: the core may be replaced by another module's meanwhile, and what the one before was
+     *  given would be lost. */
+    const startOver = async () => {
+      while (get().starting !== null) await new Promise((ok) => setTimeout(ok, 50));
+    };
+
     /** An import of images on a page that offers families apart, wherever it was picked or dropped: today's modules
      *  read none of a family's images, so where one of `files` is one (the marks at its head, `familyOfFiles`), that
      *  family's module is loaded first, as its model's page loads it, and the import follows. While a phone runs the
      *  module cannot change: nothing is taken in, and the person is told why. */
     const importApart = async (files: ImportFile[]) => {
       const family = await familyOfFiles(files.map((f) => f.file));
+      await startOver();
       if (family !== null && (core.families?.() ?? []).includes(family) && family !== get().family) {
         const model = familyModel(get().support, family);
         const stop = (text: string | null) => {
@@ -739,6 +746,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         // a module being loaded (the DSP's or a family's) first
         const until = Date.now() + FAMILY_WAIT_MS;
         while (get().dspBusy && Date.now() < until) await new Promise((ok) => setTimeout(ok, 50));
+        await startOver();
         const said = get().message;
         await get().setFamily(family);
         if (get().family !== family) {
@@ -910,6 +918,15 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
 
       importFiles(given, purpose) {
         let files = given;
+        // while a phone starts they wait for it, which is said
+        const starts = get().starting;
+        if (starts !== null && files.length > 0 && (purpose === "images" || purpose === "skins")) {
+          get().say(`The import begins once ${cardOf(get(), starts.key)?.name ?? "the phone"} has started`);
+          void startOver().then(() => {
+            get().importFiles(given, purpose);
+          });
+          return;
+        }
         // a skin goes to the skins' own import whatever picker chose it, as a drop's does (`dropRoute.ts`); the import
         // of images would leave it out
         if (purpose === "images") {
@@ -1421,7 +1438,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           savesWaiting: startedOrStopped(get().savesWaiting, p.key),
           // no phone: the whole app's stage
           stage: stageFor((k) => deps.prefs.get(k), null, false, stageRule()),
-          message: refused ? null : { text: deleting ? "Deleting…" : "Stopping…", error: false },
+          message: refused ? null : { text: deleting ? "Deleting…" : `Closing ${name ?? "the phone"}…`, error: false },
         });
         if (!refused) {
           closesAsked++;
