@@ -683,6 +683,68 @@ pub struct MmsPart {
     pub data: Vec<u8>,
 }
 
+/// An entry of the operator's Sync service: a contact, an appointment or a task ([`crate::Command::SyncIn`],
+/// [`SyncReport`]).
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct SyncEntry {
+    /// Its media type (`text/x-vcard`, `text/x-vcalendar`).
+    pub content_type: String,
+    /// The card or the calendar that holds it alone.
+    pub data: Vec<u8>,
+}
+
+/// Which store of the Sync service.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SyncStore {
+    /// The contacts.
+    Contacts,
+    /// The calendar, with the tasks.
+    Calendar,
+}
+
+/// What a synchronisation did to one store so far.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SyncCounts {
+    /// The store.
+    pub store: SyncStore,
+    /// Entries that came from the phone.
+    pub added: u32,
+    /// Entries the phone changed.
+    pub changed: u32,
+    /// Entries the phone deleted.
+    pub deleted: u32,
+    /// Changes the phone took.
+    pub sent: u32,
+    /// Changes it refused.
+    pub refused: u32,
+}
+
+/// Where a synchronisation stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SyncStage {
+    /// The phone has not synchronised.
+    None,
+    /// It is at it.
+    Running,
+    /// It finished.
+    Done,
+    /// It said it stops, before the end.
+    Ended,
+    /// It fell silent before the end.
+    Silent,
+}
+
+/// What the operator's Sync service tells the host ([`crate::Event::Sync`]).
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SyncReport {
+    /// Where the last synchronisation stands.
+    pub stage: SyncStage,
+    /// What it did, for each store it is about.
+    pub counts: Vec<SyncCounts>,
+    /// Every entry the service keeps, contacts first, where they may have changed; `None` while the phone is at it.
+    pub entries: Option<Vec<SyncEntry>>,
+}
+
 /// The result of a suite offered over the air ([`crate::Command::OtaOffer`]): its descriptor's address on the
 /// operator, or why it was not offered, and the line printed.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

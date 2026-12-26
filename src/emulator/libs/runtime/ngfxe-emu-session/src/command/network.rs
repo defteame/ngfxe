@@ -13,7 +13,7 @@ use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_proto::api::{Command, Event, ReplayRecord};
 use ngfxe_emu_proto::common::Stream;
 use ngfxe_emu_proto::options::NetHost;
-use ngfxe_emu_proto::payload::{Line, MmsPart, NetAnswer, RelayAnswer, SoundAnswer};
+use ngfxe_emu_proto::payload::{Line, MmsPart, NetAnswer, RelayAnswer, SoundAnswer, SyncEntry};
 use ngfxe_emu_script::net;
 
 use super::unsupported;
@@ -133,6 +133,29 @@ impl Session {
         self.offered(c, steps, took, || {
             Some(format!("session: the mail for the phone was not taken: {why}"))
         });
+    }
+
+    /// Entries for the phone's Sync program: applied at this stop, logged only when a Sync service took them.
+    pub(super) fn sync_in(&mut self, c: &Command, entries: &[SyncEntry], steps: u64) {
+        let all = crate::sync::entries(entries);
+        let mut why = String::from("this phone's network has no Sync service (--net gprs=1,internet=operator,sync=on)");
+        let mut took = false;
+        for n in self.assembled.machine.nodes_mut() {
+            match n.world().sync_in(&all) {
+                Ok(_) => {
+                    took = true;
+                    break;
+                }
+                Err(w) => why = w,
+            }
+        }
+        self.offered(c, steps, took, || {
+            Some(format!(
+                "session: the entries for the phone's Sync program were not taken: {why}"
+            ))
+        });
+        // the host hears what the service keeps now, not only after the phone's next slice
+        self.sync_report();
     }
 
     /// The MMSC's echo on or off: logged only when an MMSC took it.

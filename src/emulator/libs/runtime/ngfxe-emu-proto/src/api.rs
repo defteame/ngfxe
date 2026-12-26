@@ -14,9 +14,9 @@
 //! names its slot; "the top of the step" is the stop the command was given at.
 //!
 //! The host's answers for the network ([`Command::InternetAnswer`], [`Command::RelayAnswer`], [`Command::PocFrame`],
-//! [`Command::MmsIn`], [`Command::OtaOffer`], [`Command::MailIn`]) are live sources. Each is logged whole when the
-//! network takes it, so the log alone replays with no network or link; one it does not take is dropped with a line and
-//! not logged.
+//! [`Command::MmsIn`], [`Command::OtaOffer`], [`Command::MailIn`], [`Command::SyncIn`]) are live sources. Each is logged
+//! whole when the network takes it, so the log alone replays with no network or link; one it does not take is dropped
+//! with a line and not logged.
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -29,7 +29,7 @@ use crate::options::{BatteryOptions, SessionOptions, SettingsFormat};
 use crate::payload::{
     Diagnostic, FrameFormat, HostPoint, InputKind, InputSupply, Line, MmsPart, NetAnswer, NetEvent, NetRequest,
     OsmoLine, OtaAnswer, PowerEvent, RelayAnswer, RelayAsk, ReportSection, RewindFailure, ScenarioEvent, ShadowEvent,
-    Shot, SnapshotTaken, SoundAnswer,
+    Shot, SnapshotTaken, SoundAnswer, SyncEntry, SyncReport,
 };
 
 /// A command from the frontend to the session. Commands are applied in the order given, each in its slot.
@@ -285,6 +285,13 @@ pub enum Command {
         /// What it holds.
         content: String,
     },
+    /// Contacts, appointments and tasks for the phone: the operator's Sync service keeps them, and the phone gets them
+    /// when its Sync program next synchronises. Slot: the top of the step. All of them or none: without the service
+    /// (`--net sync=on` not given), or past what it keeps, they are dropped with a line saying why.
+    SyncIn {
+        /// The entries, each a card or a calendar of its own.
+        entries: Vec<SyncEntry>,
+    },
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact
@@ -432,6 +439,10 @@ pub enum Event {
         /// Its parts, in order, decoded; a text in UTF-8.
         parts: Vec<MmsPart>,
     },
+    /// What the operator's Sync service has to tell: how the phone's synchronisation goes, and what the service keeps.
+    /// Emitted at a stop when that changed during the slice before it, and after [`Command::SyncIn`]. A replay emits it
+    /// too.
+    Sync(SyncReport),
 }
 
 impl Event {
@@ -475,6 +486,7 @@ impl Event {
             | Event::PocFrame(_)
             | Event::MmsSent { .. }
             | Event::MailSent { .. }
+            | Event::Sync(_)
             | Event::SoundRequest { .. }
             | Event::RelayAsk(_) => Vec::new(),
         }

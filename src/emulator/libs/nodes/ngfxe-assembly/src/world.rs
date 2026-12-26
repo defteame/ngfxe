@@ -17,6 +17,7 @@
 //! | the push-to-talk link's frames both ways | [`World::poc_frames`], [`World::poc_frame`] |
 //! | the MMSC: messages in and out, the echo | [`World::mms_in`], [`World::mms_sent`], [`World::mms_echo`] |
 //! | the mail service: mails in and out | [`World::mail_in`], [`World::mail_sent`] |
+//! | the Sync service: entries in, its report | [`World::sync_in`], [`World::sync_report`] |
 //! | a suite offered over the air | [`World::ota_offer`] |
 //!
 //! The network as a person sees it (the cell, the registration, the call) is [`AnyNode::network`]; whether the phone has
@@ -33,6 +34,7 @@ use ngfxe_emu_core::internet::{Answer, Request};
 use ngfxe_emu_core::mms::MmsMessage;
 use ngfxe_emu_core::relay;
 use ngfxe_emu_core::surface::{Call, HostEvent, Network};
+use ngfxe_emu_core::sync::{SyncEntry, SyncReport};
 #[cfg(feature = "node-tiku")]
 use ngfxe_node_tiku::TikuOptions;
 #[cfg(feature = "node-upp")]
@@ -309,6 +311,24 @@ impl World<'_> {
         if let Some(l) = &mut self.0 {
             out.extend(l.net.mail_sent());
         }
+    }
+
+    /// Puts entries into the operator's Sync service for the phone's next synchronisation; returns how many it had not
+    /// yet.
+    ///
+    /// # Errors
+    ///
+    /// No Sync service ("this phone has no network" when there is no network), or the service's refusal.
+    pub fn sync_in(&mut self, entries: &[SyncEntry]) -> Result<u32, String> {
+        match &mut self.0 {
+            Some(l) => l.net.sync_in(entries),
+            None => Err(String::from(NO_NETWORK)),
+        }
+    }
+
+    /// What the Sync service has to tell since the last call.
+    pub fn sync_report(&mut self) -> Option<SyncReport> {
+        self.0.as_mut()?.net.sync_report()
     }
 }
 

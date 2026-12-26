@@ -14,7 +14,7 @@ use ngfxe_emu_proto::options::{
     NetHostEvent, NetTime, PdchCoding, PhoneFolderRef, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec,
 };
 use ngfxe_emu_proto::payload::{
-    InputKind, MmsPart, NetAnswer, NetFailure, NetMethod, NetOutcome, RelayAnswer, RelayFailure,
+    InputKind, MmsPart, NetAnswer, NetFailure, NetMethod, NetOutcome, RelayAnswer, RelayFailure, SyncEntry,
 };
 use ngfxe_emu_proto::{
     BlobKind, Command, HostPath, KeyId, MediaSlot, OPTIONS_FORMAT, ProtoError, REPLAY_FORMAT, ReplayEntry,
@@ -1134,6 +1134,42 @@ fn a_log_with_the_mail_service_names_it() {
                 content_type: String::from("text/plain; charset=utf-8"),
                 name: String::new(),
                 data: b"At one?".to_vec(),
+            }],
+        }),
+    });
+    assert_eq!(decode_replay(&log_of(&header, &records)).unwrap(), (header, records));
+}
+
+/// The operator's Sync service is held the same way, and with the mail service both are named, in the names' order. The
+/// entries put into it read back.
+#[test]
+fn a_log_with_the_sync_service_names_it() {
+    let (mut header, mut records) = kept_log();
+    header.options = SessionOptions::default();
+    header.options.net.cell.gprs = true;
+    header.options.net.cell.internet = Internet::Operator;
+    let without = encode_replay_header(&header).unwrap();
+    header.options.net.cell.sync = true;
+    let head = encode_replay_header(&header).unwrap();
+    assert_eq!(
+        head[6..],
+        [&without[6..], b"\x01\x01\x08net.sync\x01\x01"].concat(),
+        "one name after the earlier header"
+    );
+    header.options.net.cell.mail = true;
+    let head = encode_replay_header(&header).unwrap();
+    assert_eq!(
+        head[6..],
+        [&without[6..], b"\x01\x02\x08net.mail\x01\x01\x08net.sync\x01\x01"].concat(),
+        "both names, in order"
+    );
+    records.push(ReplayRecord {
+        epoch: 1,
+        step: 196_608,
+        entry: ReplayEntry::Command(Command::SyncIn {
+            entries: vec![SyncEntry {
+                content_type: String::from("text/x-vcard"),
+                data: b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Ann\r\nEND:VCARD\r\n".to_vec(),
             }],
         }),
     });

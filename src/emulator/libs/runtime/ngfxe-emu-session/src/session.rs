@@ -446,6 +446,7 @@ impl Session {
         self.poc_frames();
         self.mms_sent();
         self.mail_sent();
+        self.sync_report();
         self.sound_requests();
         self.relay_asks();
     }
@@ -530,6 +531,15 @@ impl Session {
             n.world().mail_sent(&mut sent);
         }
         self.drivers.events.extend(sent.into_iter().map(crate::mms::mail_sent));
+    }
+
+    /// What the operator's Sync service has to tell (nothing without one).
+    pub(crate) fn sync_report(&mut self) {
+        for n in self.assembled.machine.nodes_mut() {
+            if let Some(r) = n.world().sync_report() {
+                self.drivers.events.push(Event::Sync(crate::sync::report(r)));
+            }
+        }
     }
 
     /// The push-to-talk service's frames for the link (none without `--net poc=on`, or before the far side's hello).

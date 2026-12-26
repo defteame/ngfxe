@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The host's access to the operator's services: internet requests and answers, relay asks and answers, push-to-talk
-//! frames, multimedia messages both ways with the MMSC's echo, mail both ways, and Java apps offered over the air. Each
-//! enters the operator's IP network (`ngfxe_ipnet`) at the network's clock ([`Vnet::now`]); its packets, lines and
-//! notes go out at the next pump ([`Vnet::pump`]). Packets cross at the Gi reference point (`gprs::ggsn`); the MMSC's
-//! notifications reach the phone through the service centre (`crate::mms`).
+//! frames, multimedia messages both ways with the MMSC's echo, mail both ways, the Sync service's entries, and Java
+//! apps offered over the air. Each enters the operator's IP network (`ngfxe_ipnet`) at the network's clock
+//! ([`Vnet::now`]); its packets, lines and notes go out at the next pump ([`Vnet::pump`]). Packets cross at the Gi
+//! reference point (`gprs::ggsn`); the MMSC's notifications reach the phone through the service centre (`crate::mms`).
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_emu_core::mms::{MmsMessage, MmsPart};
+use ngfxe_emu_core::sync::{SyncEntry, SyncReport};
 use ngfxe_ipnet::mms::Part;
 use ngfxe_media::mail;
 
@@ -119,6 +120,28 @@ impl Vnet {
                 }
             })
             .collect()
+    }
+
+    /// Puts entries into the operator's Sync service for the phone's next synchronisation, all of them or none, and
+    /// returns how many it had not yet.
+    ///
+    /// # Errors
+    ///
+    /// Why they were not taken: no Sync service (`--net sync=on` not given, or a cell without GPRS or the operator's
+    /// internet), or the service's refusal.
+    pub fn sync_in(&mut self, entries: &[SyncEntry]) -> Result<u32, String> {
+        match self.user_plane.ip.sync_mut() {
+            Some(s) => s.put(entries),
+            None => Err(String::from(
+                "this network has no Sync service (--net gprs=1,internet=operator,sync=on)",
+            )),
+        }
+    }
+
+    /// What the Sync service has to tell the host since the last call: how a synchronisation goes, and its entries
+    /// where they may have changed.
+    pub fn sync_report(&mut self) -> Option<SyncReport> {
+        self.user_plane.ip.sync_mut()?.take_report()
     }
 
     /// Turns the MMSC's echo on or off: what the phone sends comes back to it. False without an MMSC.

@@ -28,7 +28,8 @@ use crate::payload::{
     Diagnostic, FrameFormat, HostPoint, InputKind, InputSupply, Line, MmsPart, NetAnswer, NetAsk, NetEvent, NetFailure,
     NetMethod, NetOutcome, NetRequest, OsmoLine, OtaAnswer, Pcm, PowerEvent, PowerKind, RelayAnswer, RelayAsk,
     RelayFailure, ReportSection, ReportValue, RewindCapture, RewindFailure, ScenarioEvent, ScenarioKind, Scene,
-    ShadowEvent, ShadowKind, Shot, ShotCause, SnapshotCause, SnapshotTaken, SoundAnswer, SoundData,
+    ShadowEvent, ShadowKind, Shot, ShotCause, SnapshotCause, SnapshotTaken, SoundAnswer, SoundData, SyncCounts,
+    SyncEntry, SyncReport, SyncStage, SyncStore,
 };
 
 /// The seeded source of every value: `ngfxe-digest`'s SplitMix64.
@@ -439,7 +440,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 33;
+pub const COMMAND_VARIANTS: u64 = 34;
 
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
@@ -553,10 +554,13 @@ pub fn command(g: &mut G) -> Command {
             subject: g.s(),
             parts: mms_parts(g),
         },
-        _ => Command::SmartIn {
+        32 => Command::SmartIn {
             from: g.s(),
             kind: g.pick(&crate::smart::Smart::ALL),
             content: g.s(),
+        },
+        _ => Command::SyncIn {
+            entries: sync_entries(g),
         },
     }
 }
@@ -568,6 +572,38 @@ fn mms_parts(g: &mut G) -> Vec<MmsPart> {
         name: g.s(),
         data: g.bytes(64),
     })
+}
+
+fn sync_entries(g: &mut G) -> Vec<SyncEntry> {
+    g.vec(4, |g| SyncEntry {
+        content_type: g.s(),
+        data: g.bytes(64),
+    })
+}
+
+fn sync_report(g: &mut G) -> SyncReport {
+    SyncReport {
+        stage: match g.u() % 5 {
+            0 => SyncStage::None,
+            1 => SyncStage::Running,
+            2 => SyncStage::Done,
+            3 => SyncStage::Ended,
+            _ => SyncStage::Silent,
+        },
+        counts: g.vec(2, |g| SyncCounts {
+            store: if g.b() {
+                SyncStore::Contacts
+            } else {
+                SyncStore::Calendar
+            },
+            added: g.u() as u32,
+            changed: g.u() as u32,
+            deleted: g.u() as u32,
+            sent: g.u() as u32,
+            refused: g.u() as u32,
+        }),
+        entries: g.b().then(|| sync_entries(g)),
+    }
 }
 
 /// A command's variant, numbered as [`command`] draws them. The match is exhaustive, so a variant added to [`Command`]
@@ -608,6 +644,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::PortIn { .. } => 30,
         Command::MailIn { .. } => 31,
         Command::SmartIn { .. } => 32,
+        Command::SyncIn { .. } => 33,
     }
 }
 
@@ -648,7 +685,7 @@ pub fn report(g: &mut G) -> Report {
 }
 
 /// How many variants [`Event`] has: [`event`] draws each, numbered as [`event_variant`] numbers them.
-pub const EVENT_VARIANTS: u64 = 29;
+pub const EVENT_VARIANTS: u64 = 30;
 
 /// An event, any of its [`EVENT_VARIANTS`] variants.
 pub fn event(g: &mut G) -> Event {
@@ -777,13 +814,14 @@ pub fn event(g: &mut G) -> Event {
             offered: if g.b() { Ok(g.s()) } else { Err(g.s()) },
             line: g.line(),
         }),
-        _ => Event::MailSent {
+        28 => Event::MailSent {
             id: g.u() as u32,
             from: g.s(),
             to: g.vec(3, G::s),
             subject: g.s(),
             parts: mms_parts(g),
         },
+        _ => Event::Sync(sync_report(g)),
     }
 }
 
@@ -820,6 +858,7 @@ pub fn event_variant(e: &Event) -> u64 {
         Event::RelayAsk(_) => 26,
         Event::OtaOffered(_) => 27,
         Event::MailSent { .. } => 28,
+        Event::Sync(_) => 29,
     }
 }
 

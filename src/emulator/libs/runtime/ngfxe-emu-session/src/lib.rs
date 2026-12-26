@@ -55,6 +55,7 @@ mod session;
 pub mod snapshot;
 pub(crate) mod sounds;
 pub mod surface;
+pub(crate) mod sync;
 pub mod trace;
 mod xlat;
 
