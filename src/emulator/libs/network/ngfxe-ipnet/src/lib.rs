@@ -599,6 +599,11 @@ impl Network {
         self.mms.as_deref_mut().map(mms::Mmsc::take_sent).unwrap_or_default()
     }
 
+    /// The messages the phone would not take since the last call, oldest first, for the host.
+    pub fn mms_take_refused(&mut self) -> Vec<mms::Refused> {
+        self.mms.as_deref_mut().map(mms::Mmsc::take_refused).unwrap_or_default()
+    }
+
     /// Sends ICMP destination unreachable (RFC 792 type 3) with `code`, quoting `p`'s header and first eight octets.
     fn unreachable(&mut self, p: &[u8], ip: &wire::Ipv4<'_>, code: u8) {
         let ihl = usize::from(p[0] & 0x0F) * 4;

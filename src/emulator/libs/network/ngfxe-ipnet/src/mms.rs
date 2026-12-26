@@ -124,6 +124,17 @@ pub struct Waiting {
     pub fetched: u32,
 }
 
+/// A message the phone would not take, as the phone itself said.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Refused {
+    /// The message's number.
+    pub id: u32,
+    /// Its parts' octets.
+    pub octets: u32,
+    /// The phone did not know what it was asked to fetch (Unrecognised), where it otherwise rejected the message.
+    pub unknown: bool,
+}
+
 /// A notification waiting for the network.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Push {
@@ -161,6 +172,8 @@ pub struct Mmsc {
     pub clock: u64,
     /// [`Mmsc::clock`] was given for the run, so another start of the phone has a later one (wiring, as the clock).
     pub clock_given: bool,
+    /// Messages the phone would not take, until the host is told (not state: told at the stop that follows).
+    pub refused: Vec<Refused>,
     /// Log lines for the host, taken by the network (not state).
     pub notes: Vec<String>,
 }
@@ -548,6 +561,11 @@ impl Mmsc {
         (n, size)
     }
 
+    /// The messages the phone would not take since the last call, oldest first.
+    pub fn take_refused(&mut self) -> Vec<Refused> {
+        core::mem::take(&mut self.refused)
+    }
+
     /// Message `m`'s `m-retrieve-conf`.
     fn retrieve_conf(&self, m: &Message) -> Vec<u8> {
         let mid = alloc::format!("{}@{HOST}", m.id);
@@ -696,6 +714,14 @@ impl Mmsc {
                                 pdu::ty::name(p.kind),
                                 pdu::status::name(s)
                             ));
+                            // expired is no refusal
+                            if matches!(s, pdu::status::REJECTED | pdu::status::UNRECOGNISED) {
+                                self.refused.push(Refused {
+                                    id: self.order(w.msg.id),
+                                    octets: u32::try_from(w.msg.octets()).unwrap_or(u32::MAX),
+                                    unknown: s == pdu::status::UNRECOGNISED,
+                                });
+                            }
                         }
                     }
                 }

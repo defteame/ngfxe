@@ -259,9 +259,27 @@ fn a_message_for_the_phone_is_notified_fetched_and_retrieved() {
     let id = m.deliver("+15551234", "", alloc::vec![text_part("2")]).unwrap();
     m.serve(&post(pdu::notifyresp(&alloc::format!("mms{id}"), status::DEFERRED)));
     assert_eq!(m.inbox.len(), 1);
+    let octets = m.inbox[0].msg.octets() as u32;
+    assert!(
+        m.take_refused().is_empty(),
+        "neither a message taken nor one deferred is a refusal"
+    );
     m.serve(&post(pdu::notifyresp(&alloc::format!("mms{id}"), status::REJECTED)));
     assert!(m.inbox.is_empty());
     assert_eq!(m.n_rejected, 1);
+    let told = m.take_refused();
+    assert_eq!(told.len(), 1);
+    assert_eq!((told[0].id, told[0].octets, told[0].unknown), (id, octets, false));
+    assert!(m.take_refused().is_empty(), "each is told once");
+    // one it does not know is refused too; one that ran out is not
+    for (s, told) in [(status::UNRECOGNISED, 1), (status::EXPIRED, 0)] {
+        let id = m.deliver("+15551234", "", alloc::vec![text_part("3")]).unwrap();
+        m.serve(&post(pdu::notifyresp(&alloc::format!("mms{id}"), s)));
+        assert_eq!(
+            m.take_refused().iter().filter(|r| r.id == id && r.unknown).count(),
+            told
+        );
+    }
     // no such message
     assert_eq!(m.serve(&get("http://mms.operator/m/99")).status, 404);
 }

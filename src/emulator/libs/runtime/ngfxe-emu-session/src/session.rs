@@ -466,6 +466,7 @@ impl Session {
         self.mail_sent();
         self.mailbox();
         self.sync_report();
+        self.mms_refused();
         self.sound_requests();
         self.relay_asks();
     }
@@ -578,6 +579,21 @@ impl Session {
                 self.drivers.events.push(Event::Sync(crate::sync::report(r)));
             }
         }
+    }
+
+    /// The messages the phone would not take, as it told the network's MMSC (none without one).
+    fn mms_refused(&mut self) {
+        let mut refused = Vec::new();
+        for n in self.assembled.machine.nodes_mut() {
+            n.world().mms_refused(&mut refused);
+        }
+        self.drivers
+            .events
+            .extend(refused.into_iter().map(|r| Event::MmsRefused {
+                id: r.id,
+                octets: r.octets,
+                unknown: r.unknown,
+            }));
     }
 
     /// The push-to-talk service's frames for the link (none without `--net poc=on`, or before the far side's hello).

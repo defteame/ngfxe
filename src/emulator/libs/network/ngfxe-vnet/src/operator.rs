@@ -10,7 +10,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_emu_core::mailbox::Mailbox;
-use ngfxe_emu_core::mms::{MmsMessage, MmsPart};
+use ngfxe_emu_core::mms::{MmsMessage, MmsPart, MmsRefused};
 use ngfxe_emu_core::sync::{SyncEntry, SyncReport};
 use ngfxe_ipnet::mms::Part;
 use ngfxe_media::mail;
@@ -184,6 +184,18 @@ impl Vnet {
     /// Turns the MMSC's echo on or off: what the phone sends comes back to it. False without an MMSC.
     pub fn mms_echo(&mut self, on: bool) -> bool {
         self.user_plane.ip.mms_echo(on)
+    }
+
+    /// The messages the phone would not take since the last call, oldest first, each once.
+    pub fn mms_refused(&mut self) -> Vec<MmsRefused> {
+        let told = self.user_plane.ip.mms_take_refused();
+        told.into_iter()
+            .map(|r| MmsRefused {
+                id: r.id,
+                octets: r.octets,
+                unknown: r.unknown,
+            })
+            .collect()
     }
 
     /// The messages the phone sent since the last call, oldest first, each once.

@@ -75,6 +75,24 @@ pub fn sent_notice(id: u32, to: &[String]) -> Notice {
     Notice::info(format!("Multimedia message {id} sent to {to}"))
 }
 
+/// What every phone with multimedia messages has room for: 30 KB, the smallest class of the MMS conformance document
+/// (OMA-MMS-CONF 1.2, *Image Basic*). A message within it that a phone rejects was not too large.
+const EVERY_PHONE_TAKES: u32 = 30 * 1024;
+
+/// What a message the phone would not take becomes. The phone says that it rejected it, not why: its size is a guess,
+/// made only for a message larger than every phone takes. In thousands of octets, as the apps write a file's size, so it
+/// is never less than the size the window gave the file in it.
+#[must_use]
+pub fn refused_notice(octets: u32, unknown: bool) -> Notice {
+    let size = octets.div_ceil(1000);
+    let guess = if octets > EVERY_PHONE_TAKES && !unknown {
+        " It may be too large for this phone."
+    } else {
+        ""
+    };
+    Notice::error(format!("The phone refused the multimedia message ({size} KB).{guess}"))
+}
+
 /// A sound or a video as a message's part, its media type by its octets.
 ///
 /// # Errors
@@ -191,6 +209,24 @@ mod tests {
         let s = sent_notice(3, &[String::from("5550100")]);
         assert_eq!(s.text, "Multimedia message 3 sent to 5550100");
         assert_eq!(sent_notice(4, &[]).text, "Multimedia message 4 sent to nobody");
+    }
+
+    #[test]
+    fn a_refused_message_has_its_size_and_a_guess_only_where_it_can_be_the_size() {
+        let n = refused_notice(169_956, false);
+        assert!(n.error);
+        assert_eq!(
+            n.text,
+            "The phone refused the multimedia message (170 KB). It may be too large for this phone."
+        );
+        assert_eq!(
+            refused_notice(2000, false).text,
+            "The phone refused the multimedia message (2 KB)."
+        );
+        assert_eq!(
+            refused_notice(169_956, true).text,
+            "The phone refused the multimedia message (170 KB)."
+        );
     }
 
     #[test]

@@ -267,6 +267,8 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
   in [Known limitations](../reference/known-limitations.md#by-feature). A text may come from a number or from a name of
   up to 11 characters (letters, digits, spaces and signs such as - & @), as a bank's or an operator's does; a call comes
   from a number.
+- *Incoming multimedia message…* sends a text with a picture, a sound or a video. When the phone refuses one, ngfxe says
+  so, with the message's size. The 7610 and the 6600 show nothing themselves when a video is too large for them.
 - *Incoming call…* works during a call too: the second caller waits, and the phone can answer, hold and swap the two.
   Each call has an item that ends it from the other side, such as *+15550123 hangs up*.
 - Calls can be diverted to the voice mailbox, 555 0103, in the phone's own call settings. The caller leaves a message

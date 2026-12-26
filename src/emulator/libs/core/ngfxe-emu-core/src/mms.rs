@@ -33,3 +33,14 @@ pub struct MmsMessage {
     /// Its parts, in order.
     pub parts: Vec<MmsPart>,
 }
+
+/// A message for the phone that the phone would not take, as the phone itself told the MMSC.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct MmsRefused {
+    /// The MMSC's number for it.
+    pub id: u32,
+    /// Its parts' octets.
+    pub octets: u32,
+    /// The phone did not know what it was asked to fetch, where it otherwise rejected the message.
+    pub unknown: bool,
+}

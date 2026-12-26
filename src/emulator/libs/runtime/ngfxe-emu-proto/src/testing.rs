@@ -716,7 +716,7 @@ pub fn report(g: &mut G) -> Report {
 }
 
 /// How many variants [`Event`] has: [`event`] draws each, numbered as [`event_variant`] numbers them.
-pub const EVENT_VARIANTS: u64 = 31;
+pub const EVENT_VARIANTS: u64 = 32;
 
 /// An event, any of its [`EVENT_VARIANTS`] variants.
 pub fn event(g: &mut G) -> Event {
@@ -853,7 +853,12 @@ pub fn event(g: &mut G) -> Event {
             parts: mms_parts(g),
         },
         29 => Event::Sync(sync_report(g)),
-        _ => Event::Mailbox(mailbox(g)),
+        30 => Event::Mailbox(mailbox(g)),
+        _ => Event::MmsRefused {
+            id: g.u() as u32,
+            octets: g.u() as u32,
+            unknown: g.b(),
+        },
     }
 }
 
@@ -892,6 +897,7 @@ pub fn event_variant(e: &Event) -> u64 {
         Event::MailSent { .. } => 28,
         Event::Sync(_) => 29,
         Event::Mailbox(_) => 30,
+        Event::MmsRefused { .. } => 31,
     }
 }
 

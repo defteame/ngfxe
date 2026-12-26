@@ -37,6 +37,8 @@ ngfxe builds its flash image from Nokia's package.
   buffer* says. It now keeps to it.
 - *Incoming multimedia message…* takes a sound or a video beside the picture and the text, and *Sent multimedia messages*
   saves and sends back the sounds and videos of the messages the phone sent.
+- When the phone refuses a multimedia message, ngfxe says so, with the message's size. Some phones say nothing
+  themselves when one is too large for them.
 - In the desktop app, a flash image that is a read-only file can be exported, a phone instance's folder with read-only
   files in it can be brought in, and an instance with such files can be duplicated. All three ended with an error.
 - The network offers its call services: a second caller waits during a call, calls can be diverted to a voice mailbox or

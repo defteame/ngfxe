@@ -313,6 +313,9 @@ impl<E: Opens> Phone<E> {
                 } => self.mail_sent(h, id, to, subject, parts),
                 Event::Mailbox(now) => self.mailbox_told(h, &now),
                 Event::Sync(r) => Self::sync_told(h, r),
+                Event::MmsRefused { octets, unknown, .. } => {
+                    Self::notice(h, ngfxe_app_model::mms::refused_notice(octets, unknown));
+                }
                 Event::SoundRequest { sha256 } => self.sound_ask(h, sha256),
                 // what the network made of a suite offered over the air: said, and kept where the person's was taken
                 Event::OtaOffered(a) => self.ota_answered(h, &a),

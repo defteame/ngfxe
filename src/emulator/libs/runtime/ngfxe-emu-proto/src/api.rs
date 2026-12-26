@@ -469,6 +469,17 @@ pub enum Event {
     /// a stop when that changed during the slice before it, after [`Command::MailboxBack`], and whole after a load. A
     /// replay emits it too.
     Mailbox(Mailbox),
+    /// A multimedia message the phone would not take, as the phone itself told the network's MMSC (its
+    /// `m-notifyresp-ind`). Emitted at the stop after it said so, oldest first, each once; never for a message the
+    /// phone has not answered. A replay emits them too.
+    MmsRefused {
+        /// The MMSC's number for it.
+        id: u32,
+        /// Its parts' octets.
+        octets: u32,
+        /// The phone did not know what it was asked to fetch, where it otherwise rejected the message.
+        unknown: bool,
+    },
 }
 
 impl Event {
@@ -514,6 +525,7 @@ impl Event {
             | Event::MailSent { .. }
             | Event::Sync(_)
             | Event::Mailbox(_)
+            | Event::MmsRefused { .. }
             | Event::SoundRequest { .. }
             | Event::RelayAsk(_) => Vec::new(),
         }
