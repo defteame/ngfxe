@@ -17,6 +17,8 @@ struct Phone {
     notes: bool,
     /// The link goes once it has the service's changes: neither side hears more of the session.
     cut: bool,
+    /// It can't change an entry it has: 500, and the old one stays.
+    fixed: bool,
     entries: BTreeMap<u32, Vec<u8>>,
     /// Entries put, changed and deleted since the last session.
     dirty: Vec<u32>,
@@ -191,12 +193,14 @@ impl Phone {
             let mut heard = Vec::new();
             for c in sent.iter().flat_map(|c| &c.commands) {
                 let i = &c.items[0];
+                let mut code = 201;
                 match c.tag {
                     tag::ADD => {
                         let k = self.entries.keys().next_back().copied().unwrap_or(0) + 1;
                         self.entries.insert(k, i.data.clone());
                         ties.push((i.source.clone(), k));
                     }
+                    tag::REPLACE if self.fixed => code = 500,
                     tag::REPLACE => {
                         self.entries.insert(i.target.parse().unwrap(), i.data.clone());
                     }
@@ -205,18 +209,18 @@ impl Phone {
                     }
                     t => panic!("{t:?}"),
                 }
-                heard.push(c.id.clone());
+                heard.push((c.id.clone(), code));
             }
             if self.cut {
                 return (how, self.message);
             }
             let raw = self.message(!more, |w, n| {
-                for about in &heard {
+                for (about, code) in &heard {
                     w.open(tag::STATUS);
                     id(w, n);
                     w.text(tag::MSG_REF, &theirs);
                     w.text(tag::CMD_REF, about);
-                    w.text(tag::DATA, "201");
+                    w.text(tag::DATA, &code.to_string());
                     w.close();
                 }
                 if !ties.is_empty() {
@@ -537,6 +541,32 @@ fn a_session_cut_off_doubles_nothing() {
         assert_eq!(p.sync(&mut s, 200, 10).0, 200);
         assert_eq!(s.take_told(), told(0, 0, 0, 0));
     }
+}
+
+/// A phone that can't change an entry it has gets it as a new one in the next session, and the old one goes.
+#[test]
+fn a_change_refused_comes_as_a_new_entry() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    p.fixed = true;
+    p.put(1, &card("Ann", "100"));
+    p.sync(&mut s, 200, 10);
+    s.take_told();
+    let store = &mut s.stores[0];
+    store.count += 1;
+    (store.entries[0].data, store.entries[0].changed) = (card("Ann", "101").into_bytes(), store.count);
+    p.sync(&mut s, 200, 10);
+    assert_eq!(p.entries[&1], card("Ann", "100").into_bytes());
+    let refused = told(0, 0, 0, 0).into_iter().map(|t| Told { refused: 1, ..t });
+    assert_eq!(s.take_told(), refused.collect::<Vec<_>>());
+    // the old one's deletion, and the new one
+    p.sync(&mut s, 200, 10);
+    assert_eq!(s.take_told(), told(0, 0, 0, 2));
+    assert_eq!(
+        p.entries.into_values().collect::<Vec<_>>(),
+        [card("Ann", "101").into_bytes()]
+    );
+    assert_eq!(held(&s), [card("Ann", "101")]);
+    assert_eq!(s.stores[0].entries.len(), 1);
 }
 
 /// The one-way kinds: the phone's replace the service's (203), the service's the phone's (205).

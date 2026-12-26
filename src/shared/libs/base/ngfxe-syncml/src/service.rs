@@ -154,6 +154,19 @@ impl Store {
             e.data = Vec::new();
         }
     }
+
+    /// The entry `id`, which the phone has, becomes a new one, whose id is returned: the phone hears of a deletion and
+    /// an addition.
+    fn renew(&mut self, id: u32) -> Option<u32> {
+        self.theirs(id)?;
+        if self.entries.len() >= ITEMS_MAX {
+            return None;
+        }
+        let e = self.entry(id).filter(|e| !e.gone)?;
+        let (kind, data) = (e.kind.clone(), e.data.clone());
+        self.remove(id);
+        Some(self.put(&kind, &data))
+    }
 }
 
 /// One store's part in a session.
@@ -830,15 +843,22 @@ impl Service {
             return;
         };
         let w = self.session.waited.swap_remove(at);
+        let code = c.data.parse::<u32>();
         // taken, there already, or gone already
-        let taken = matches!(c.data.parse::<u32>(), Ok(200..=299 | 418));
+        let taken = matches!(code, Ok(200..=299 | 418));
         if let Some(s) = self.session.stores.iter_mut().find(|s| s.store == w.store) {
             if taken {
                 if let Some(n) = s.counts.get_mut(3) {
                     *n = n.saturating_add(1);
                 }
             } else {
+                // a change the phone can't make, as a 5140 with a contact that lost its e-mail address \[C:run\]
+                let store = usize::try_from(w.store).ok().filter(|_| code == Ok(500));
+                let anew = store
+                    .and_then(|i| self.stores.get_mut(i))
+                    .and_then(|t| t.renew(w.entry));
                 s.refused.push(w.entry);
+                s.refused.extend(anew);
                 if let Some(n) = s.counts.get_mut(4) {
                     *n = n.saturating_add(1);
                 }
