@@ -55,10 +55,10 @@ pub const LCD_GRAIN_MAX: u32 = 150;
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum SimChoice {
-    /// The built-in test SIM, no PIN (`--sim mini`, the default).
+    /// The built-in test SIM, no PIN asked for (`--sim full`, the default).
     #[default]
     Test,
-    /// The test SIM with a PIN (`--sim pin:NNNN`).
+    /// The test SIM with a PIN (`--sim full:NNNN`).
     Pin,
     /// An empty holder (`--sim none`).
     None,
@@ -562,11 +562,11 @@ impl PhoneOptions {
     }
 
     /// The session options these choices set: only what differs from `ngfxe run`'s defaults (`--net off` or
-    /// `--net name=…`, `--sim pin:NNNN` or `--sim none`, `--battery N` on a board with a pack, `--camera none`,
-    /// `--camera FILE` or `--camera live` on a board with a camera, `--mic live` or `--mic FILE`, `--mute`), and an
-    /// interactive session. The spellings are the command line's because the options identity hashes them (a snapshot
-    /// taken here restores under `ngfxe run` with the same flags). The image, the kept die and the RTC file are the
-    /// caller's.
+    /// `--net name=…`, `--sim full`, `--sim full:NNNN` or `--sim none`, `--battery N` on a board with a pack,
+    /// `--camera none`, `--camera FILE` or `--camera live` on a board with a camera, `--mic live` or `--mic FILE`,
+    /// `--mute`), and an interactive session. The spellings are the command line's because the options identity hashes
+    /// them (a snapshot taken here restores under `ngfxe run` with the same flags). The image, the kept die and the RTC
+    /// file are the caller's.
     pub fn apply(&self, o: &mut SessionOptions, board: BoardTraits) {
         if !self.network {
             o.net.cell.on = false;
@@ -606,11 +606,12 @@ impl PhoneOptions {
             // the direct connections: with the internet beyond the operator only
             o.net.cell.relay = self.relay && self.internet_host;
         }
-        match self.sim {
-            SimChoice::Test => {}
-            SimChoice::Pin => o.sim.spec = format!("pin:{}", self.pin),
-            SimChoice::None => o.sim.spec = "none".to_owned(),
-        }
+        // every phone gets the full card; a phone kept from before gets it at its next start, with what was on its own
+        o.sim.spec = match self.sim {
+            SimChoice::Test => "full".to_owned(),
+            SimChoice::Pin => format!("full:{}", self.pin),
+            SimChoice::None => "none".to_owned(),
+        };
         if self.battery == BatteryChoice::Cell && board.battery_pack {
             o.battery.cell = Some(self.battery_percent.to_string());
         }
@@ -1217,7 +1218,11 @@ mod tests {
         cell.internet = ngfxe_emu_proto::options::Internet::Host;
         cell.content = ngfxe_emu_proto::options::Content::Served;
         (cell.poc, cell.broadcast, cell.relay, cell.push) = (true, true, true, true);
-        assert_eq!(none, base, "the defaults but the network's say nothing new");
+        base.sim.spec = "full".into();
+        assert_eq!(
+            none, base,
+            "the defaults but the network's and the full card say nothing new"
+        );
         let bad = PhoneOptions {
             codec: "gsm".into(),
             ..PhoneOptions::default()
@@ -1225,6 +1230,25 @@ mod tests {
         assert!(bad.check(|_| true).is_some_and(|w| w.contains("speech codec")));
         let old = PhoneOptions::from_toml("scale = 2", &PhoneOptions::default()).unwrap();
         assert_eq!((old.board.as_str(), old.codec.as_str()), ("", ""));
+    }
+
+    /// Every phone has the full SIM card, with the chosen PIN where one is asked for, or an empty holder.
+    #[test]
+    fn the_sim_choice_is_the_full_card_or_none() {
+        for (sim, spec) in [
+            (SimChoice::Test, "full"),
+            (SimChoice::Pin, "full:2468"),
+            (SimChoice::None, "none"),
+        ] {
+            let mut o = SessionOptions::default();
+            PhoneOptions {
+                sim,
+                pin: "2468".into(),
+                ..PhoneOptions::default()
+            }
+            .apply(&mut o, BoardTraits::default());
+            assert_eq!(o.sim.spec, spec);
+        }
     }
 
     #[test]

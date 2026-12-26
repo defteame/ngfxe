@@ -138,7 +138,7 @@ fn the_session_options_a_phone_runs_with() {
     assert_eq!(l.options.rtc.file, Some(image(&dir.rtc())));
     assert!(l.keeps() && !l.from_kept_die);
     assert!(l.options.run.interactive);
-    assert!(l.options.net.cell.on && l.options.sim.spec == "mini" && !l.options.outputs.mute);
+    assert!(l.options.net.cell.on && l.options.sim.spec == "full" && !l.options.outputs.mute);
     assert_eq!(l.options.battery.cell, None);
     assert_eq!(l.options.camera.scene, None);
     assert!(l.options.media.nor_out.is_none(), "the image is never an output");
@@ -162,7 +162,7 @@ fn the_session_options_a_phone_runs_with() {
     assert_eq!(l.options.media.image, Some(ImageSource::Flash(image(&p))));
     assert!(l.options.rtc.file.is_none() && l.options.keep.is_none() && !l.keeps());
     assert!(!l.options.net.cell.on);
-    assert_eq!(l.options.sim.spec, "pin:4321");
+    assert_eq!(l.options.sim.spec, "full:4321");
     assert_eq!(l.options.battery.cell.as_deref(), Some("35"));
     assert_eq!(l.options.camera.scene.as_deref(), Some("none"), "RH-20 has a camera");
     assert!(l.options.outputs.mute);
