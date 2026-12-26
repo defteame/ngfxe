@@ -27,18 +27,9 @@ import { Skeleton } from "@ngfxe/ui-kit/components/form";
 import { List, ListButton } from "@ngfxe/ui-kit/components/list";
 
 import type { FileGroup, PersonalList } from "../../core/types";
-import {
-  ALL_FILES,
-  ALL_FILES_WORDS,
-  groupName,
-  listName,
-  tally,
-  type GroupRow,
-  type Tally,
-} from "../../model/files/listing";
-import { filesSize } from "../../model/files/memoryCard";
+import { ALL_FILES, ALL_FILES_WORDS, groupName, listName, tally, type GroupRow } from "../../model/files/listing";
 import { heldOf } from "../../model/files/personal";
-import { appsWords, listingWords, NO_FILE_SYSTEM, START_FOR_LISTS } from "../../model/files/words";
+import { heldWords, listingWords, NO_FILE_SYSTEM, START_FOR_LISTS } from "../../model/files/words";
 import { ShowPrebuilt } from "./ShowPrebuilt";
 import type { Files } from "./useFiles";
 
@@ -60,13 +51,8 @@ export const LIST_ICONS: Record<PersonalList, LucideIcon> = {
   calls: PhoneCallIcon,
 };
 
-/** What a kind holds, at its row's end, in words where some of the apps' are files; nothing where a memory that can't
- *  be read may hold some. */
-function held(f: Files, t: Tally & Pick<GroupRow, "apps">): string {
-  if (t.files === 0) return f.unread ? "" : "None";
-  const { apps = t.files } = t;
-  return `${apps === t.files ? t.files : appsWords(apps, t.files - apps)} · ${filesSize(t.bytes)}`;
-}
+/** What a kind holds, at its row's end; nothing where a memory that can't be read may hold some. */
+const held = (f: Files, t: Omit<GroupRow, "group">): string => (t.files === 0 && f.unread ? "" : heldWords(t));
 
 /** `end`: what it holds (empty: not read); null: it is being read. */
 function Row({

@@ -64,12 +64,12 @@ describe("the kinds", () => {
   });
 
   it("are exported where the phone holds any, counted as the switch stands", () => {
-    expect(exportRows(ALL, true).map((r) => [r.group, r.files])).toEqual([
+    expect(exportRows(ALL, [], true).map((r) => [r.group, r.files])).toEqual([
       ["photos", 5],
       ["sounds", 1],
       ["other", 1],
     ]);
-    expect(exportRows(ALL, false).map((r) => [r.group, r.files])).toEqual([
+    expect(exportRows(ALL, [], false).map((r) => [r.group, r.files])).toEqual([
       ["photos", 4],
       ["sounds", 0],
       ["other", 1],

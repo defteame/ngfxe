@@ -4,8 +4,8 @@
 // from its folder; nothing here looks at a name. Contacts, messages, the calendar and calls are places of the browser too
 // (`./personal.ts` has what they show).
 
-import type { Face, FileFrom, FileGroup, PersonalList, PhoneFile } from "../../core/types";
-import type { Listed } from "./apps";
+import type { Face, FileFrom, FileGroup, PersonalList, PhoneApp, PhoneFile } from "../../core/types";
+import { withApps, type Listed } from "./apps";
 import type { FolderAt } from "./drives";
 import { CARD_FOLDER, onCard } from "./memoryCard";
 
@@ -123,23 +123,40 @@ export interface GroupRow extends Tally {
   apps?: number;
 }
 
+/** A kind's row, `rows` a phone's with its apps as apps: how many there are, and how much. */
+function rowOf(group: FileGroup, rows: readonly Listed[]): GroupRow {
+  const own = rows.filter((f) => f.group === group);
+  const apps = group === "apps" ? { apps: own.filter((f) => f.app !== undefined).length } : {};
+  return { group, ...tally(own), ...apps };
+}
+
 /** The kinds' rows: those always listed, and the others where the phone holds any (`files`), each with what is `shown` of
  *  it. */
 export function groupRows(files: readonly Listed[], shown: readonly Listed[] = files): GroupRow[] {
-  return ROWS.filter((g) => ALWAYS.includes(g) || files.some((f) => f.group === g)).map((group) => {
-    const rows = shown.filter((f) => f.group === group);
-    const apps = group === "apps" ? { apps: rows.filter((f) => f.app !== undefined).length } : {};
-    return { group, ...tally(rows), ...apps };
-  });
+  return ROWS.filter((g) => ALWAYS.includes(g) || files.some((f) => f.group === g)).map((g) => rowOf(g, shown));
 }
 
 export const isPrebuilt = (f: Pick<PhoneFile, "marks">): boolean => f.marks.includes("prebuilt");
 
-/** The kinds *Export all content…* offers: those the phone holds, each counted as the switch stands. */
-export function exportRows(files: readonly PhoneFile[], prebuilt: boolean): GroupRow[] {
-  return EXPORTED.filter((g) => files.some((f) => f.group === g)).map((group) => ({
-    group,
-    ...tally(files.filter((f) => f.group === group && (prebuilt || !isPrebuilt(f)))),
+/** A phone's files and apps as its kinds list them; without `prebuilt`, what came with the phone is left out. What a person
+ *  saved in an app that came with it is theirs, and stays there as files. */
+export function rowsOf(files: readonly PhoneFile[], apps: readonly PhoneApp[], prebuilt: boolean): Listed[] {
+  const shown = (x: Pick<PhoneFile, "marks">) => prebuilt || !isPrebuilt(x);
+  return withApps(files.filter(shown), apps.filter(shown));
+}
+
+export interface ExportRow extends GroupRow {
+  /** How many files it writes: an app has a few. */
+  written: number;
+}
+
+/** The kinds *Export all content…* offers: those the phone holds, each counted as the list of kinds counts it, as the switch
+ *  stands. */
+export function exportRows(files: readonly PhoneFile[], apps: readonly PhoneApp[], prebuilt: boolean): ExportRow[] {
+  const rows = rowsOf(files, apps, prebuilt);
+  return EXPORTED.filter((g) => files.some((f) => f.group === g)).map((g) => ({
+    ...rowOf(g, rows),
+    written: files.filter((f) => f.group === g && (prebuilt || !isPrebuilt(f))).length,
   }));
 }
 

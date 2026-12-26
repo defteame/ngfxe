@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PhoneApp, PhoneFile } from "../../core/types";
 import { idsOf, inItsMenuAlone, installerWords, searchedIn, withApps } from "./apps";
-import { ALL_FILES, groupRows, listAt } from "./listing";
+import { ALL_FILES, exportRows, groupRows, listAt, rowsOf } from "./listing";
 import { DEFAULT_SORT, shownOf } from "./order";
 
 const file = (id: string, f: Partial<PhoneFile> = {}): PhoneFile => ({
@@ -55,6 +55,31 @@ describe("a phone's apps", () => {
       bytes: 40,
       apps: 2,
     });
+  });
+
+  it("are counted for an export as in the list of kinds, one an app, whatever files it has", () => {
+    const saved = file("scores", { kind: "java-data" });
+    const golf = app("Golf", ["Golf.jar", "scores"], { marks: ["prebuilt"] });
+    for (const [files, apps] of [
+      [FILES, APPS],
+      [
+        [...FILES, saved],
+        [...APPS.slice(0, 1), golf],
+      ],
+    ] as const)
+      for (const prebuilt of [true, false]) {
+        const kinds = groupRows(rowsOf(files, apps, prebuilt));
+        for (const { written: _, ...row } of exportRows(files, apps, prebuilt)) expect(kinds).toContainEqual(row);
+      }
+    expect(exportRows(FILES, APPS, true).map((r) => [r.group, r.files, r.written])).toEqual([
+      ["photos", 1, 1],
+      ["apps", 2, 4],
+    ]);
+    // without what came with the phone
+    expect(exportRows(FILES, APPS, false).at(1)).toEqual({ group: "apps", files: 1, bytes: 30, apps: 1, written: 3 });
+    // what a person saved in an app that came with the phone goes too
+    const left = exportRows([...FILES, saved], [...APPS.slice(0, 1), golf], false).at(1);
+    expect(left).toEqual({ group: "apps", files: 2, bytes: 40, apps: 1, written: 4 });
   });
 
   it("are saved with all their files, and gone with their first", () => {

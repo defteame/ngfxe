@@ -19,8 +19,8 @@ import type {
   PhoneFolder,
 } from "../../core/types";
 import type { Listed } from "./apps";
-import { appsAt, countIn, listName, LISTS, type Place } from "./listing";
-import { onCard } from "./memoryCard";
+import { appsAt, countIn, listName, LISTS, type GroupRow, type Place } from "./listing";
+import { filesSize, onCard } from "./memoryCard";
 
 export const FILES_TITLE = "Phone content";
 /** The memory card's dialog and the menu items that open it. */
@@ -148,6 +148,13 @@ export function listedWords(view: FilesView | null, now: number, running: boolea
 export function appsWords(apps: number, files: number): string {
   const said = [...(files > 0 && apps === 0 ? [] : [count(apps, "app")]), ...(files > 0 ? [count(files, "file")] : [])];
   return said.join(", ");
+}
+
+/** What a kind holds, at the end of its row: `6 · 356 KB`, in words where some of the apps' are files. */
+export function heldWords(t: Omit<GroupRow, "group">): string {
+  if (t.files === 0) return "None";
+  const { apps = t.files } = t;
+  return `${apps === t.files ? String(t.files) : appsWords(apps, t.files - apps)} · ${filesSize(t.bytes)}`;
 }
 
 /** How many a place's `rows` are: `4 files`, in *Apps and games* `4 apps`, a file that is no app counted as one. */

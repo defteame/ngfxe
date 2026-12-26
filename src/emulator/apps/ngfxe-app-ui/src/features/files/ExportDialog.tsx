@@ -24,12 +24,11 @@ import {
   LISTS,
   listsGiven,
   tally,
-  type GroupRow,
-  type Tally,
+  type ExportRow,
 } from "../../model/files/listing";
 import { onCard } from "../../model/files/memoryCard";
 import { heldOf } from "../../model/files/personal";
-import { listingWords, NOT_INCLUDED, OTHERS, START_TO_INCLUDE, staysWords } from "../../model/files/words";
+import { heldWords, listingWords, NOT_INCLUDED, OTHERS, START_TO_INCLUDE, staysWords } from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
 import { addsByCard, faceOf, hostCan } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
@@ -86,7 +85,7 @@ const listTitle = (list: PersonalList): string =>
 /** How many records a list in the phone's files has, as its row says it. */
 const keptWords = (n: number | null): string => (n === null ? "Can't be read" : n === 0 ? "None" : String(n));
 
-/** A kind to export or not, with how many and how much the switch leaves of it. */
+/** A kind to export or not, with what the switch leaves of it. */
 function Kind({
   id,
   name,
@@ -97,18 +96,13 @@ function Kind({
 }: {
   id: Ticked;
   name: string;
-  /** What there is of it, or how it is said; null where only the phone can say. */
-  held: Tally | string | null;
+  /** What there is of it, in words; null where only the phone can say. */
+  held: string | null;
   can: boolean;
   out: ReadonlySet<Ticked>;
   onChange: (out: ReadonlySet<Ticked>) => void;
 }) {
-  const end =
-    held === null ? undefined : (
-      <span className="text-note text-muted-foreground tabular-nums">
-        {typeof held === "string" ? held : held.files === 0 ? "None" : `${held.files} · ${formatSize(held.bytes)}`}
-      </span>
-    );
+  const end = held === null ? undefined : <span className="text-note text-muted-foreground tabular-nums">{held}</span>;
   return (
     <CheckRow
       checked={can && !out.has(id)}
@@ -153,11 +147,11 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
   const ready = view?.state === "ready";
   const known = view?.prebuilt === true;
   const messages = tally(view?.messages ?? []);
-  const rows: GroupRow[] = !ready
+  const rows: ExportRow[] = !ready
     ? []
     : [
-        ...exportRows(view.files, prebuilt || !known),
-        ...(messages.files === 0 ? [] : [{ group: "messages", ...messages } as const]),
+        ...exportRows(view.files, view.apps ?? [], prebuilt || !known),
+        ...(messages.files === 0 ? [] : [{ group: "messages", ...messages, written: messages.files } as const]),
       ];
   const taken = rows.filter((r) => r.files > 0 && !out.has(r.group));
   const kept = byCard ? keptLists(view) : null;
@@ -165,7 +159,7 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
   const can = (l: PersonalList) => reads || (inFiles(l) ?? 0) > 0;
   const has = byCard ? LISTS : given;
   const lists = has.filter((l) => can(l) && !out.has(`list ${l}`));
-  const files = taken.reduce((n, r) => n + r.files, 0);
+  const files = taken.reduce((n, r) => n + r.written, 0);
   const bytes = taken.reduce((n, r) => n + r.bytes, 0);
   const nothing = files === 0 && lists.length === 0;
   const others = lists.length > 0 || taken.some((r) => r.group === "messages");
@@ -255,7 +249,7 @@ function Export({ phone, open, onClose }: { phone: string; open: boolean; onClos
                   key={r.group}
                   id={r.group}
                   name={groupName(r.group)}
-                  held={r}
+                  held={heldWords(r)}
                   can={r.files > 0}
                   out={out}
                   onChange={setOut}

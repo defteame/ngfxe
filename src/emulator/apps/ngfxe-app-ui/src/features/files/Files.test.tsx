@@ -820,6 +820,32 @@ describe("Export all content…", () => {
     expect(h.store.getState().exportOpen).toBeNull();
   });
 
+  it("says of every kind what the list of kinds says of it, the apps too, with what came with the phone and without", async () => {
+    const { h, user } = await section();
+    await within(region()).findByRole("button", { name: /^Photos and videos ?\d/ });
+    const KINDS = ["photos", "pictures", "sounds", "apps", "themes"];
+    /** What each kind's row says after its name. */
+    const said = (row: (kind: string) => Element | null | undefined) =>
+      KINDS.map((k) => `${k} ${row(k)?.textContent.replace(/^[A-Z][a-z ]+(?=\d|None)/, "") ?? "is not there"}`);
+    const listed = () => said((k) => region().querySelector(`[data-files-kind="${k}"]`));
+    const all = listed();
+    await user.click(within(region()).getByRole("switch", { name: SHOWN }));
+    const own = listed();
+    expect(all.at(3)).toMatch(/^apps 6 · /);
+    // what a person saved in an app that came with the phone is theirs
+    expect(own.at(3)).toMatch(/^apps 3 apps, 1 file · /);
+    act(() => {
+      h.store.getState().showExport("");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Export all content" });
+    await within(dialog).findByRole("checkbox", { name: /^Apps and games/ });
+    const exported = () =>
+      said((k) => dialog.querySelector(`[data-export-kind="${k}"]`)?.closest('[data-slot="check-row"]'));
+    expect(exported()).toEqual(all);
+    await user.click(within(dialog).getByRole("switch", { name: "Include pre-built content" }));
+    expect(exported()).toEqual(own);
+  });
+
   it("goes on while it is closed, and opens again at how far it has come", async () => {
     const { h, user } = await fromHome("Export all content…", { saveHeld: true });
     const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));

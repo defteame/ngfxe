@@ -49,7 +49,8 @@ Open a picture to see it. Other kinds have no preview. Save the file to open it 
 - The button beside it sorts the list by name, date or size, in *All files* by kind too. Choose the same again to turn
   it round, or *Default* for the list's own order.
 - The same button has *From the camera* and *Received*, which show only those, and *Show pre-built content*. With
-  that off, what came with the phone is in none of the lists, and the numbers beside the kinds leave it out too.
+  that off, what came with the phone is in none of the lists, and the numbers beside the kinds leave it out too. What
+  you saved in an app that came with it stays in *Apps and games*, as files.
 
 The order and *Show pre-built content* hold for every list until you close *Phone content*.
 

@@ -20,7 +20,7 @@ import type {
   PhoneFile,
   PhoneFolder,
 } from "../../core/types";
-import { filesOf, idsOf, withApps, type Listed } from "../../model/files/apps";
+import { filesOf, idsOf, type Listed } from "../../model/files/apps";
 import {
   driveAt,
   driveRows,
@@ -48,6 +48,7 @@ import {
   listsGiven,
   type Place,
   placeLeft,
+  rowsOf,
   stillThere,
   tally,
   type Tally,
@@ -288,8 +289,8 @@ export function useFiles(phone: string): Files {
   const files = useMemo(() => (prebuilt ? all : all.filter((x) => !isPrebuilt(x))), [all, prebuilt]);
   // in the kinds the apps are apps, and everywhere else their files
   const apps = view?.apps ?? NO_APPS;
-  const rows = useMemo(() => withApps(all, apps), [all, apps]);
-  const shownRows = useMemo(() => (prebuilt ? rows : rows.filter((x) => !isPrebuilt(x))), [rows, prebuilt]);
+  const rows = useMemo(() => rowsOf(all, apps, true), [all, apps]);
+  const shownRows = useMemo(() => (prebuilt ? rows : rowsOf(all, apps, false)), [rows, all, apps, prebuilt]);
   const groups = useMemo(() => groupRows(rows, shownRows), [rows, shownRows]);
   const kept = state?.place ?? KINDS;
   // *All files* of a phone with drives begins with them; their lists are read as it is opened, and again as they change
