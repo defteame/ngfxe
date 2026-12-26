@@ -65,6 +65,7 @@ pub const FLAT: &[(&str, &str)] = &[
     ("sim.minisim", "sim.minisim"),
     ("cover", "cover"),
     ("accline", "accline"),
+    ("lm4855", "lm4855"),
     ("magic", "magic"),
     ("tea5767", "tea5767"),
     ("three_wire", "three_wire"),

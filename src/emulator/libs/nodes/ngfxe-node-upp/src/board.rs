@@ -19,7 +19,7 @@ mod wiring;
 
 use dsp::dsp_map;
 use keys::keys;
-use parts::{camera, compass, fm, ir, lights, memory, outputs, pack, panels, rf, speaker_amp};
+use parts::{camera, compass, fm, headset_amp, ir, lights, memory, outputs, pack, panels, rf, speaker_amp};
 use wiring::wiring;
 
 use alloc::boxed::Box;
@@ -374,6 +374,8 @@ pub struct BoardFacts {
     pub ir: Option<IrFacts>,
     /// The loudspeaker amplifier on a GenIO line whose level the mix plays, if fitted and its level known.
     pub speaker_amp: Option<SpeakerAmp>,
+    /// The lines of the amplifier that takes the FM receiver's left and right to a headset, if fitted.
+    pub headset_amp: Option<crate::headset::HeadsetAmpPins>,
     /// The compass on the CBUS, if fitted.
     pub compass: Option<CompassFacts>,
     /// The functional cover's `SCL`, `SDA`, `INT` and `VOUT` lines on this node's GenIO pins, if the board has the
@@ -750,6 +752,7 @@ pub fn board_facts(
         camera,
         ir,
         speaker_amp: speaker_amp(node)?,
+        headset_amp: headset_amp(node)?,
         compass: compass(node)?,
         cover,
         pop_port,

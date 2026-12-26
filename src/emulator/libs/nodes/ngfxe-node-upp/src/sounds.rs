@@ -4,7 +4,8 @@
 //! played at the outputs' cadence:
 //!
 //! - the FM receiver's station ([`ngfxe_part_wireless::air`]) on the mixer's buzzer source, while the power chip
-//!   routes the receiver to the outputs;
+//!   routes the receiver to the outputs; with a second mixer (`crate::headset`), a stereo station's half difference
+//!   there while a headset gets both channels;
 //! - the call's far end, by its number's [`Plan`]: in LLE mode as frames for the call's codec, given to the
 //!   [`Network`] for the burst front end; with the stand-in, which has no decoder, as 8 kHz samples played here
 //!   ([`far_with_the_stand_in`]);
@@ -101,6 +102,52 @@ fn fm_air(d: &mut Devs, now: u64) {
         })
         .collect();
     post(a, src, from, &samples);
+    // on a headset's left and right, half their difference beside it
+    if let Some(forms) = fm_stereo_forms(d, i, from, to)
+        && let Some(s) = d.stereo.as_deref_mut()
+    {
+        let given: Vec<(&'static str, Option<Arc<[i16]>>)> = forms
+            .into_iter()
+            .map(|(id, form)| (id, d.sounds.pcm(&form.sha256)))
+            .collect();
+        let side: Vec<i16> = (from..to)
+            .map(|s| {
+                air::programme_at(i, s)
+                    .and_then(|(piece, at)| {
+                        let p = given.iter().find(|(id, _)| *id == piece.id)?.1.as_ref()?;
+                        half_apart(p, usize::try_from(at).ok()?)
+                    })
+                    .map_or(0, |x| at_gain(x, gain))
+            })
+            .collect();
+        if side.iter().any(|&x| x != 0) {
+            post(&mut s.side.mixer, src, from, &side);
+        }
+    }
+}
+
+/// The decodings in two channels of the pieces station `i` plays over `from..to`, by the piece's id, and of the next as
+/// [`fm_pieces`] names it; `None` unless a headset gets both channels: the station is broadcast so, the phone has not
+/// told the receiver to give mono, and the headset's amplifier, or the power chip where the board has none, sends the
+/// receiver's left and right out.
+fn fm_stereo_forms(d: &Devs, i: usize, from: u64, to: u64) -> Option<Vec<(&'static str, &'static ngfxe_sounds::Form)>> {
+    let stereo = d.stereo.as_deref()?;
+    let two = match &stereo.amp {
+        Some(a) => a.chip().paths().pair,
+        None => d.uem.fm_stereo(),
+    };
+    (two && d.tuner.as_ref()?.in_stereo(i)).then(|| {
+        fm_pieces(i, from, to)
+            .into_iter()
+            .filter_map(|piece| Some((piece.id, air::piece_form_stereo(piece)?)))
+            .collect()
+    })
+}
+
+/// Half of what sample `at` of `pcm`, in two channels with the left first, has more on the left than on the right.
+fn half_apart(pcm: &[i16], at: usize) -> Option<i16> {
+    let (l, r) = (i32::from(*pcm.get(2 * at)?), i32::from(*pcm.get(2 * at + 1)?));
+    Some(((l - r) >> 1) as i16)
 }
 
 /// `sample` at `gain`, Q16 and at most 1 (65,536), which leaves it as it is.
@@ -152,6 +199,9 @@ fn fm_wants(d: &mut Devs, now: u64) {
         if let Some(form) = air::piece_form(piece) {
             let _ = d.sounds.pcm(&form.sha256);
         }
+    }
+    for (_, form) in fm_stereo_forms(d, i, from, to).into_iter().flatten() {
+        let _ = d.sounds.pcm(&form.sha256);
     }
 }
 
@@ -375,6 +425,16 @@ mod tests {
         }
         assert_eq!(at_gain(20_000, 1 << 15), 10_000);
         assert_eq!(at_gain(-20_000, 1 << 15), -10_000);
+    }
+
+    #[test]
+    fn half_the_channels_difference() {
+        let pcm = [300, 100, -5, 6, i16::MAX, i16::MIN, 9];
+        let of = |at| half_apart(&pcm, at);
+        assert_eq!(
+            [of(0), of(1), of(2), of(3)],
+            [Some(100), Some(-6), Some(i16::MAX), None]
+        );
     }
 
     /// The echo's window heard once (no period): half-way values round toward zero, and past its end is quiet.

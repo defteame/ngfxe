@@ -15,7 +15,7 @@ const SET_RS: &str = "src/emulator/libs/sound/ngfxe-sounds/src/set.rs";
 /// (10.2, 7.95 and 4.75 kbit/s frames of the four test patterns): the SHA-256 of the records as JSON. A change of the
 /// manifest's format leaves it; only a change of the sounds moves it. The set before it, `7f3723…`, is kept in
 /// `history/` and still verifies (`tests/extends.rs`).
-const IDENTITY: &str = "4153a38027e37288bd61bbf565cc385953b96e8b45f0f8b8cf5e3611a8599352";
+const IDENTITY: &str = "70e028f2f2a2d2a62442878f41ef843cce95747679d2196ce6a1e09408bf48c1";
 
 /// The manifest, read.
 fn manifest() -> Manifest {

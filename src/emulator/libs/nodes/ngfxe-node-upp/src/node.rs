@@ -295,6 +295,8 @@ pub(crate) enum Sec {
     Cover,
     /// The Pop-Port's identified accessory and the accessory line's engine.
     AccLine,
+    /// The headset's amplifier (`crate::headset`).
+    HeadsetAmp,
     Magic,
     /// The FM tuner chip's registers and counts.
     Tuner,
@@ -310,6 +312,8 @@ pub(crate) enum Sec {
     Polldet,
     Panic,
     Audio,
+    /// Half the difference of the phone's left and right (`crate::headset`).
+    AudioSide,
     Outputs,
     Power,
     Cpu,
@@ -603,7 +607,10 @@ impl UppNode {
             d.audio.set_gain(crate::build::DSP_SOURCE, gain);
             d.audio.set_gain(crate::build::MIDI_SOURCE, gain);
         }
-        d.audio.render(now, sink);
+        match d.stereo.as_deref_mut() {
+            Some(s) => ngfxe_part_audio::render_pairs(&mut d.audio, &mut s.side.mixer, now, sink),
+            None => d.audio.render(now, sink),
+        }
     }
 
     // --- power -----------------------------------------------------------------------------------------------------

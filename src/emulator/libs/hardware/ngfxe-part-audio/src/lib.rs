@@ -8,6 +8,7 @@
 //! - [`Mic`] is the microphone: a sound the host supplies, resampled to 8 kHz, or a live stream the host feeds between
 //!   steps ([`Mic::live_push`]), read by the DSP's speech server (a query port). It is the world outside the phone, not
 //!   in a snapshot. A headset's has a faint noise of its own besides ([`headset_mic`]).
+//! - [`lm4855`] is an amplifier for a loudspeaker and a stereo headset: its three-line port and what plays where.
 //!
 //! Every call carries the guest time at which a sound starts or changes, and the stream depends on the events and
 //! their times alone: rendering in one call or in a thousand gives the same stream. Integer arithmetic throughout
@@ -25,11 +26,13 @@
 
 extern crate alloc;
 
+pub mod lm4855;
 mod mic;
 pub mod mixer;
 
+pub use lm4855::Lm4855;
 pub use mic::{HEADSET_NOISE, LIVE_HISTORY, LivePush, MIC_RATE, Mic, headset_mic, sample_time};
 pub use mixer::{
     AUDIO_BLOCK, AUDIO_CLIPS, AUDIO_EVENTS, AUDIO_RAMP, AUDIO_RATE, AUDIO_SOURCES, AUDIO_VOICES, Audio, GAIN_UNITY,
-    SourceCounters, SourceId, Tone, Wave,
+    SourceCounters, SourceId, Tone, Wave, render_pairs,
 };

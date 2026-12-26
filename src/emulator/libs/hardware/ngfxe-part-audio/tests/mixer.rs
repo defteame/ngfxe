@@ -7,6 +7,7 @@ use ngfxe_emu_core::ResultCode;
 use ngfxe_emu_state::save;
 use ngfxe_part_audio::{
     AUDIO_EVENTS, AUDIO_RAMP, AUDIO_RATE, AUDIO_SOURCES, AUDIO_VOICES, Audio, GAIN_UNITY, SourceId, Tone, Wave,
+    render_pairs,
 };
 
 /// The RH-20 machine clock.
@@ -623,4 +624,49 @@ fn a_gain_follows_a_sounding_tone_and_is_not_state() {
     let d: Vec<i16> = xa.iter().zip(&xb).map(|(&x, &y)| x - y).collect();
     let q = peak_of(&d, one + 2 * RAMP, RATE * 3 / 2);
     assert!((pa * 3 / 4 - 2..=pa * 3 / 4 + 2).contains(&q), "{q} for {pa}");
+}
+
+/// Two mixers, the mean's and half the difference's, make a phone's left and right.
+#[test]
+fn a_mean_and_half_a_difference_render_as_left_and_right() {
+    // a tick a sample
+    let mut mean = Audio::new(AUDIO_RATE).unwrap();
+    let a = mean.source("codec").unwrap();
+    let mut side = mean.beside();
+    mean.pcm(a, 0, AUDIO_RATE, &[2_000; 1_200]).unwrap();
+    side.pcm(a, 600, AUDIO_RATE, &[500; 100]).unwrap();
+    let (mut out, mut blocks) = (Vec::new(), 0);
+    render_pairs(&mut mean, &mut side, 1_000, |b| {
+        blocks += 1;
+        out.extend_from_slice(b);
+    });
+    assert_eq!((out.len(), blocks), (2_000, 2));
+    for (k, lr) in out.chunks_exact(2).enumerate() {
+        let want = if (600..700).contains(&k) {
+            [2_500, 1_500]
+        } else {
+            [2_000; 2]
+        };
+        assert_eq!(lr, want, "sample {k}");
+    }
+    assert_eq!((mean.pos(), side.pos()), (1_000, 1_000));
+}
+
+/// A mixer beside one already under way has its sources and its place in the stream, and none of its sound.
+#[test]
+fn a_mixer_beside_another_starts_where_it_stands() {
+    let mut mean = Audio::new(AUDIO_RATE).unwrap();
+    let a = mean.source("buzzer").unwrap();
+    let b = mean.source("dsp").unwrap();
+    mean.pcm(a, 0, AUDIO_RATE, &[900; 700]).unwrap();
+    let mut alone = Vec::new();
+    mean.render(500, |x| alone.extend_from_slice(x));
+    let mut side = mean.beside();
+    assert_eq!((side.pos(), side.clips_end(a), side.clips_end(b)), (500, None, None));
+    assert!(side.pcm(b, 500, AUDIO_RATE, &[1]).is_ok(), "the same sources");
+    let mut side = mean.beside();
+    let mut out = Vec::new();
+    render_pairs(&mut mean, &mut side, 800, |x| out.extend_from_slice(x));
+    let want: Vec<i16> = (500..800).flat_map(|k| [if k < 700 { 900 } else { 0 }; 2]).collect();
+    assert_eq!(out, want);
 }

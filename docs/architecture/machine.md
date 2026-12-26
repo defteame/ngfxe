@@ -342,10 +342,12 @@ A section of another version is refused, never migrated. The one exception: a ve
 the same (a section's fields named, which moves its shape) reads the version before it as its own (`Leaf::reading_from`),
 so the snapshots saved before still load: `net.air` 4 reads 3.
 
-A section may be optional, so that a snapshot without it still restores: a scenario's section, and the Pop-Port's
-accessory line (`accline`). A snapshot of a phone made without the line lacks it. The node then makes the line as a
-phone made with it would have it, nothing on it. So may the section of the subscriber's services (`net.services`): the
-network then keeps them as a new one does, nothing diverted or barred.
+A section may be optional, so that a snapshot without it still restores: a scenario's section, the Pop-Port's accessory
+line (`accline`), and what plays the FM radio in stereo on a phone with that line (`lm4855`, the headset's amplifier,
+and `audio.side`, the second mixer). A snapshot of a phone made without the line, or before the radio's stereo, lacks
+them. The node then makes each as a phone made with it would have it: nothing on the line, and the amplifier silent
+until the phone next sets it, so a radio playing in the snapshot is heard in mono until then. So may the section of the
+subscriber's services (`net.services`): the network then keeps them as a new one does, nothing diverted or barred.
 
 A landmark (the address of a routine the emulator watches, found by the software's
 [signatures](../formats/signatures.md)) may be unknown to the version that saved a snapshot. The snapshot then holds 0

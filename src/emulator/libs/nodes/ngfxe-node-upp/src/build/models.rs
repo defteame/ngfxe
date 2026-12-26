@@ -150,6 +150,10 @@ fn models(
     d.wave = bf.mcu_sound.then(|| Box::new(UifWave::new(bf.machine_hz)));
     // the loudspeaker amplifier the mix plays louder while it is on
     d.speaker_amp = bf.speaker_amp;
+    // the radio in stereo: with the accessory line, on a board whose headset gets the receiver's left and right
+    if d.accline.is_some() && d.tuner.is_some() && (bf.headset_amp.is_some() || d.uem.uemek().is_some()) {
+        d.stereo = Some(crate::headset::Stereo::new(bf.headset_amp, &d.pup, &d.audio));
+    }
     // the phone's sounds at their defaults, against which the mix plays the codec's sound
     d.volume = bf.volume.clone();
     // LLE mode's blocks and the MDI's interrupt logic, over the API RAM as it stands (crate::lle)
@@ -747,6 +751,7 @@ fn devs(
         net_on: net.on_air(),
         net,
         audio: p.audio,
+        stereo: None,
         outputs: p.outputs,
         mic: p.mic,
         mic_default: p.mic_default,

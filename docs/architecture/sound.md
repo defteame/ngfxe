@@ -6,9 +6,9 @@ What the host hears of a phone, and how loud. The machine's other parts are on [
 
 ## One stream
 
-A node gives the host one 16 kHz stream in guest time, its mixer (`ngfxe-part-audio`'s `Audio`, with its
-`audio` section), mono on every node but TIKU's. The guest never reads it. The runner renders it every 10 ms and at a run's end, and `--audio-out`
-writes it to a WAV file.
+A node gives the host one 16 kHz stream in guest time, its mixer (`ngfxe-part-audio`'s `Audio`, with its `audio`
+section). It is mono but for the phones under [Two channels](#two-channels). The guest never reads it. The runner
+renders it every 10 ms and at a run's end, and `--audio-out` writes it to a WAV file.
 
 Its sources on a UPP phone:
 
@@ -27,6 +27,13 @@ mixers: one of the channels' mean, one of half their difference. It gives the ho
 less that half. The difference plays only while the companion sends two channels out: both converters on, both
 headset outputs selected, the loudspeaker's amplifier off (`Uem::stereo_out`; `Uem::fm_stereo` for the station, which
 needs no converter). On any other way out left and right are the same, sample for sample.
+
+On the 6220, the 6610i, the 7250i and the 5140 the DSP's sound is one channel, and only the FM radio has two. The
+receiver's left and right reach the headset without the DSP: through the LM4855, the amplifier of the headset and the
+loudspeaker, on the first three, and through the UEMEK on the 5140. With the accessory line fitted (`--fit pop-port=`,
+as the apps make a phone) their node keeps the second mixer too, for the station alone (`ngfxe-node-upp`'s `headset`).
+Its difference plays while the station is broadcast in stereo, the phone has not told the receiver to give mono, and the
+amplifier has the receiver's pair on the headset's outputs (`Lm4855::paths`; on the 5140 `Uem::fm_stereo`).
 
 The session keeps the mean and the difference apart. The mean alone is what a frontend with one channel plays and what
 `--audio-out` writes. An app gets the difference beside it only while there is one, so a phone in mono costs what it

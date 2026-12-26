@@ -213,7 +213,7 @@ impl PhoneIo for TikuNode {
         }
     }
 
-    /// One: the mixers', at `ngfxe-part-audio`'s rate, in stereo (`crate::codec::render`).
+    /// One: the mixers', at `ngfxe-part-audio`'s rate, in stereo (`ngfxe_part_audio::render_pairs`).
     fn sounds(&self) -> usize {
         1
     }
@@ -231,7 +231,7 @@ impl PhoneIo for TikuNode {
         if stream == 0 {
             let f = self.fab_mut();
             let now = f.cx.now;
-            crate::codec::render(&mut f.d.audio, &mut f.d.side, now, sink);
+            ngfxe_part_audio::render_pairs(&mut f.d.audio, &mut f.d.side, now, sink);
         }
     }
 

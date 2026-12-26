@@ -610,6 +610,7 @@ fn a_value_changed_moves_the_digest() {
                 ..*b
             }
         };
+        let seen_parts: Vec<&Part> = n.parts.iter().filter(|p| !p.unseen()).copied().collect();
         let with_silicon = |s: SiliconRev| with_node(Node { silicon: leak(s), ..*n });
         let changed = [
             (
@@ -624,7 +625,7 @@ fn a_value_changed_moves_the_digest() {
             (
                 "a part dropped",
                 with_node(Node {
-                    parts: n.parts.split_last().map_or(n.parts, |(_, rest)| rest),
+                    parts: leak_all(seen_parts.split_last().map_or(vec![], |(_, rest)| rest.to_vec())),
                     ..*n
                 }),
             ),
@@ -642,6 +643,12 @@ fn a_value_changed_moves_the_digest() {
             ),
         ];
         let mut seen = vec![machine_digest(b)];
+        // a part the machine reads nothing of (`Part::unseen`) moves none
+        let without = with_node(Node {
+            parts: leak_all(seen_parts.clone()),
+            ..*n
+        });
+        assert_eq!(machine_digest(&without), seen[0], "{}: a part nothing is read of", b.id);
         for (what, c) in &changed {
             let d = machine_digest(c);
             assert!(

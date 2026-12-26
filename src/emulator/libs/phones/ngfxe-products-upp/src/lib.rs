@@ -132,6 +132,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("hugin"),
         ModelKey("magic"),
         ModelKey("amplifier"),
+        ModelKey("lm4855"),
     ],
     bands: &[Band::Pgsm900, Band::Egsm900, Band::Dcs1800, Band::Pcs1900],
     procedures: &[

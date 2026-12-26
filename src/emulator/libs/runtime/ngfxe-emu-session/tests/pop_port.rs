@@ -3,9 +3,10 @@
 //! A snapshot of a phone made without its Pop-Port's accessory line, on the synthetic test program (no firmware byte
 //! in git). The apps make every phone whose Pop-Port takes identified accessories with the line and nothing on it
 //! (`--fit pop-port=empty`); a snapshot of a phone made without the line has another options identity and lacks the
-//! line's section. A session with the line restores it under the identity it was taken under, says so in its
-//! `restored` line, and makes the line with nothing on it. A snapshot taken after that has the line's section and the
-//! session's identity, and restores like any snapshot of the phone. A snapshot of another phone is still refused.
+//! line's section, and those of what comes with the line. A session with the line restores it under the identity it was
+//! taken under, says so in its `restored` line, and makes the line with nothing on it. A snapshot taken after that has
+//! these sections and the session's identity, and restores like any snapshot of the phone. A snapshot of another phone
+//! is still refused.
 //!
 //! The same of the SIM card: the apps make every phone with the full one (`--sim full`), and one made with the plain card
 //! restores onto it.
@@ -98,13 +99,16 @@ fn a_snapshot_of_a_phone_made_without_the_line_restores_onto_one_with_it() {
     );
     let _ = s.run(GuestDuration::Steps(1_000));
     let later = s.steps();
-    // a snapshot taken now has the line's section and restores like any of the phone's
+    // a snapshot taken now has the line's section and those of what comes with it on this board, the headset's
+    // amplifier and the radio's second side, and restores like any of the phone's
     let (new, _) = snapshot(&mut s);
     let (before, after) = (sections(&old), sections(&new));
+    let mut added: Vec<&String> = after.iter().filter(|n| !before.contains(n)).collect();
+    added.sort();
     assert_eq!(
-        after.iter().filter(|n| !before.contains(n)).count(),
-        1,
-        "the line's section, which the snapshot made without it lacked: {after:?}"
+        added,
+        ["accline", "audio.side", "lm4855"],
+        "what the snapshot made without the line lacked"
     );
     assert!(before.iter().all(|n| after.contains(n)));
     let (o, i) = options(&line, Some(&new));

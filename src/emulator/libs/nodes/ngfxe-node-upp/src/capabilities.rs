@@ -60,7 +60,8 @@ const AMPLIFIER: &str = "amplifier";
 
 /// The part models its builder resolves, by key: the companion's register models, panels, camera accelerators, the RF
 /// dies (`ngfxe_part_rf::MODEL_KEYS`, LLE mode only), the compass (MagIC) and a loudspeaker amplifier on a GenIO line
-/// (any amplifier part at a board's amplifier point: the mix plays at its level while the line is high).
+/// (any amplifier part at a board's amplifier point: the mix plays at its level while the line is high) and the amplifier
+/// of a stereo headset (the LM4855).
 #[must_use]
 pub fn model_keys() -> Vec<&'static str> {
     let mut keys: Vec<&'static str> = Backend::ALL.iter().map(|b| b.model_key()).collect();
@@ -69,6 +70,7 @@ pub fn model_keys() -> Vec<&'static str> {
     keys.extend(ngfxe_part_rf::MODEL_KEYS);
     keys.push(ngfxe_part_sensor::MODEL_KEY);
     keys.push(AMPLIFIER);
+    keys.push(ngfxe_part_audio::lm4855::MODEL_KEY);
     keys
 }
 
@@ -105,7 +107,8 @@ mod tests {
                 || ngfxe_part_camera::cam_part(k).is_some()
                 || ngfxe_part_rf::MODEL_KEYS.contains(k)
                 || *k == ngfxe_part_sensor::MODEL_KEY
-                || *k == AMPLIFIER;
+                || *k == AMPLIFIER
+                || *k == ngfxe_part_audio::lm4855::MODEL_KEY;
             assert!(answered, "{k}");
         }
         for s in ngfxe_catalogue::CATALOGUE.silicon_revs() {

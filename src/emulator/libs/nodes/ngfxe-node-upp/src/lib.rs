@@ -38,6 +38,7 @@ mod coverage;
 pub mod devs;
 mod dsp_batch;
 pub mod fabric;
+pub mod headset;
 #[doc(hidden)]
 pub mod inspect;
 pub mod lle;

@@ -14,6 +14,7 @@
 
 pub mod accessories;
 pub mod accessory_ids;
+pub mod audio;
 pub mod builds;
 pub mod clocks;
 pub mod connectors;

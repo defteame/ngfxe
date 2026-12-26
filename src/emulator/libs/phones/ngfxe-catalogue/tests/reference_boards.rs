@@ -491,8 +491,9 @@ fn reassemble(board: &Board) -> RefBoard {
                     let status = v(&p.status);
                     fm = (true, v(wr), v(clk), v(data), v(&p.write_level), status[0], status[1]);
                 }
-                // the RF die: the record has none
-                (UppPoint::RfBus { .. }, Some(PartRef::Rf(_))) => {}
+                // the RF die and the headset's amplifier: the record has none
+                (UppPoint::RfBus { .. }, Some(PartRef::Rf(_)))
+                | (UppPoint::HeadsetAmp { .. }, Some(PartRef::Amplifier(_))) => {}
                 (point, part) => panic!("{}: unexpected {point:?} / {part:?}", board.id),
             }
         }

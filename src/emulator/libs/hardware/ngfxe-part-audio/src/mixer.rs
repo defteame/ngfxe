@@ -311,6 +311,23 @@ impl PartialEq for Audio {
 
 impl Eq for Audio {}
 
+/// Renders a phone's sound to `now` in pairs, the left first: the mean's mixer more and less the half difference's
+/// (left less right). With no difference both are the mean, sample for sample.
+pub fn render_pairs(mean: &mut Audio, side: &mut Audio, now: u64, mut sink: impl FnMut(&[i16])) {
+    let mut apart = Vec::new();
+    side.render(now, |b| apart.extend_from_slice(b));
+    let mut apart = apart.into_iter();
+    let mut pairs = [0i16; 2 * AUDIO_BLOCK];
+    mean.render(now, |b| {
+        let out = &mut pairs[..2 * b.len()];
+        for (lr, &m) in out.chunks_exact_mut(2).zip(b) {
+            let s = apart.next().unwrap_or(0);
+            lr.copy_from_slice(&[m.saturating_add(s), m.saturating_sub(s)]);
+        }
+        sink(out);
+    });
+}
+
 fn wave_sine(phase: u32) -> i32 {
     // quadrant, then 8 bits of table index and 22 bits of interpolation
     let q = phase >> 30;
@@ -511,6 +528,29 @@ impl Audio {
             n_clipped: 0,
             peak: 0,
         })
+    }
+
+    /// An empty mixer beside this one, for half the difference of a phone's two channels ([`render_pairs`]): of the same
+    /// clock and sources, and rendered as far.
+    #[must_use]
+    pub fn beside(&self) -> Audio {
+        let mut src = Vec::with_capacity(AUDIO_SOURCES);
+        src.extend(self.src.iter().map(|s| Source {
+            name: s.name,
+            ..Source::new("")
+        }));
+        Audio {
+            machine_hz: self.machine_hz,
+            pos: self.pos,
+            seq: 0,
+            src,
+            block: [0; AUDIO_BLOCK],
+            sounder: Sounder::default(),
+            gain: [GAIN_UNITY; AUDIO_SOURCES],
+            sounding: 0,
+            n_clipped: 0,
+            peak: 0,
+        }
     }
 
     /// The sounder that [`Wave::Sounder`] tones play through, by its response: points of (Hz, dB below its loudest),

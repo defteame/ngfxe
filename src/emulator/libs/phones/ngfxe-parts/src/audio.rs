@@ -105,6 +105,26 @@ pub static TPA2010D1: AmplifierPart = AmplifierPart {
     ),
 };
 
+/// National's LM4855, the loudspeaker's and the stereo headset's amplifier (N150 on three boards): its paths and its
+/// volume are set over three GenIO lines (`ngfxe_part_audio::lm4855`). The FM receiver's left and right go straight
+/// into it.
+pub static LM4855: AmplifierPart = AmplifierPart {
+    name: "LM4855",
+    nokia_code: Fact::c(
+        4_341_417,
+        "survey:boards (a board's level 3/4 parts list: N150 4341417, 'AF AMP 85MW 5V LM4855ITLX USMD18')",
+    ),
+    model: Fact::d(
+        ModelKey("lm4855"),
+        "doc:TI LM4855 data sheet (SNAS164C), tables 2 to 4 and \"SPI operational description\"",
+    ),
+    gain_q16: Fact::c(
+        260_904,
+        "doc:TI LM4855 data sheet (SNAS164C), table 4: the loudspeaker's gain is fixed at 12 dB",
+    ),
+    level_q16: Fact::Unknown("the other phones' loudspeakers are set to be as loud as these phones' (LM4890_RM4)"),
+};
+
 const fn down(hz: u16, down_db: u8) -> BuzzerPoint {
     BuzzerPoint { hz, down_db }
 }

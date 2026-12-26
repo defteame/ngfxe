@@ -58,11 +58,14 @@ impl Node for UppNode {
         // a save sees agent 1 as the interpreter leaves it, so settle the repeated-NOP wait first
         if !v.loading() {
             self.settle_nops();
-        } else if index == 0
-            && let Some(a) = self.fab.d.accline.as_deref_mut()
-        {
-            // a load begins; whether it holds the accessory line's section is known at its end
-            a.loading(false);
+        } else if index == 0 {
+            // a load begins; whether it holds the optional parts' sections is known at its end
+            if let Some(a) = self.fab.d.accline.as_deref_mut() {
+                a.loading(false);
+            }
+            if let Some(s) = self.fab.d.stereo.as_deref_mut() {
+                s.loading();
+            }
         }
         let f = &mut self.fab;
         match s {
@@ -329,6 +332,11 @@ impl Node for UppNode {
                     }
                 }
             }
+            Sec::HeadsetAmp => {
+                if let Some(a) = f.d.stereo.as_deref_mut().and_then(|s| s.amp.as_mut()) {
+                    a.visit(v);
+                }
+            }
             Sec::Magic => {
                 if let Some(m) = f.d.magic.as_mut() {
                     m.visit(v);
@@ -355,6 +363,11 @@ impl Node for UppNode {
             Sec::Polldet => f.obs.poll.visit(v),
             Sec::Panic => f.panic.visit(v),
             Sec::Audio => f.d.audio.visit(v),
+            Sec::AudioSide => {
+                if let Some(s) = f.d.stereo.as_deref_mut() {
+                    s.side.visit(v);
+                }
+            }
             Sec::Outputs => f.d.outputs.visit(v),
             Sec::Power => f.power.visit(v),
             Sec::Cpu => Processor::visit(&mut self.cpu, v),
@@ -415,6 +428,13 @@ impl Node for UppNode {
             {
                 let on = a.vout().on(&d.pup, &d.uem);
                 a.restored_without(&mut d.pup.reg, on, now);
+            }
+        }
+        // a snapshot without a stereo headset's amplifier or second mixer (`crate::headset`)
+        {
+            let d = &mut self.fab.d;
+            if let Some(s) = d.stereo.as_deref_mut() {
+                s.loaded(&d.pup, &d.audio);
             }
         }
         // the probes count from the restored clock; --swi-log restarts at the CPU's SWI count

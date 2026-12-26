@@ -886,7 +886,7 @@ The rules behind the table:
 | `ngfxe-part-camera` | in the workspace | `camera` 4, `accelerator` 7 | — | 11 |
 | `ngfxe-part-wireless` | in the workspace | `bluetooth` 10, `fm` 5, `irda` 2, `gps` 1, `wlan` 7, `nfc` 1, `broadcast` 1 | `bt-driver-ollie` (driver), `bt-driver-lprf` (driver) | 29 |
 | `ngfxe-part-usb` | in the workspace | `usb` 4 | — | 4 |
-| `ngfxe-part-audio` | in the workspace | `audio` 5 | — | 5 |
+| `ngfxe-part-audio` | in the workspace | `audio` 6 | — | 6 |
 | `ngfxe-part-input` | in the workspace | `input` 6 | `hall-sensor` (sensor) | 7 |
 | `ngfxe-part-sensor` | in the workspace | `sensor` 6 | — | 6 |
 | `ngfxe-cpu-c54x` | designed: design:architecture; at the family's start | — | `c54x-mask-rom` (dsp) | 1 |
@@ -895,7 +895,7 @@ The rules behind the table:
 | `ngfxe-ip-wd2` | in the workspace | — | `cam-driver-ccp` (driver) | 1 |
 | `ngfxe-node-da250` | designed: design:architecture; design:aux-nodes | — | `da250` (dsp) | 1 |
 | `ngfxe-node-rap` | designed: design:architecture; at the family's start | — | `rap-ldsp` (dsp) | 1 |
-| — | no model: nothing the software sees | — | `core-smps` (power), `pa-fem` (rf-frontend), `display-mono-640x200` (display), `usb-nut` (usb), `lm4855` (audio), `led-driver` (light) | 6 |
+| — | no model: nothing the software sees | — | `core-smps` (power), `pa-fem` (rf-frontend), `display-mono-640x200` (display), `usb-nut` (usb), `led-driver` (light) | 5 |
 | — | out of the implementation scope | — | `bcm21351` (soc), `mad1` (soc), `mad4` (soc), `lead3-head-00b7` (dsp), `lead3-head-006b` (dsp), `lead3-head-006c` (dsp), `loviisa` (pmic), `cdma-rf` (rf), `tdma-rf` (rf), `ruim` (card), `gps-twl5001` (gps), `cafe` (audio) | 12 |
 | — | unknown: not read well enough to place | — | `display-unread` (display) | 1 |
 | **all** | | 29 kinds | | **283** |

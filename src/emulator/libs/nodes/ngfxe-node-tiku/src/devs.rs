@@ -249,7 +249,7 @@ pub struct Devs {
     /// The mixer the host hears (`ngfxe_part_audio::Audio`), the mean of the two channels: the codec interface
     /// (`crate::codec`) and the FM radio (`crate::fm`).
     pub audio: Box<ngfxe_part_audio::Audio>,
-    /// Half the two channels' difference, on a mixer with the same sources (`crate::codec::render`).
+    /// Half the two channels' difference, on a mixer with the same sources (`ngfxe_part_audio::render_pairs`).
     pub side: Box<ngfxe_part_audio::Audio>,
     /// The microphone (`crate::codec`): a `--mic` file, the built-in sample, the host's live sound, or silence. Not
     /// state: a file or the sample is heard by the codec's frame count, a live sound as it comes.

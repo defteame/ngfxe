@@ -1280,10 +1280,14 @@ items:
       first: "part-model"
       later: "a controller with a host peer"
   - id: "lm4855"
-    status: "no-model"
-    model: null
+    status: "modelled"
+    model: "ngfxe-part-audio::lm4855: its three-line port, what plays where and the volume's step; fitted with the accessory line, on the 6220, the 6610i and the 7250i, where it says whether a headset gets the radio's left and right; the volume isn't heard"
     lands_in: null
-    note: "no model of it is in the tree; both reference phones carry it, and they run without one [D]"
+    code:
+      - "ngfxe-parts::audio::LM4855"
+      - "ModelKey:lm4855"
+      - "ngfxe-part-audio::lm4855::Lm4855"
+      - "ngfxe-node-upp::headset::HeadsetAmp"
   - id: "audio-amp"
     status: "modelled"
     model: "ngfxe-node-upp: a loudspeaker amplifier on a GenIO line, the mix played at its level while the line is high; AmplifierPart LM4890_RM4 (the 2300's) and TPA2010D1 (the 1600's) in ngfxe-parts; ngfxe-node-wd2: the power chip's HF output is the loudspeaker while the line is high and the headset's otherwise; LM4890_HF (the 6600's); the 6230's and the 7610's have none yet"

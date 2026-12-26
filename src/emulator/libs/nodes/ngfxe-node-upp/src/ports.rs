@@ -32,6 +32,7 @@ use ngfxe_part_wireless::{Tea5767, TunerConfig, air, tea5757::Tea5757};
 
 use crate::accline::{AccLineFit, Vout};
 use crate::board::{FmFacts, FmModel};
+use crate::headset::HeadsetAmp;
 use ngfxe_part_power::{Battery, BatteryWire};
 use ngfxe_part_sim::{MiniSim, SimCard};
 use ngfxe_pmic_uem::{ChargeSwitch, Transfer, Uem, UemPorts};
@@ -296,6 +297,15 @@ impl TunerPins {
         }
     }
 
+    /// Whether the receiver has station `i` in both channels ([`air::in_stereo`]). The TEA5757's left and right leave on
+    /// no board that has the accessory line.
+    pub(crate) fn in_stereo(&self, i: usize) -> bool {
+        match &self.tuner {
+            FmTuner::Tea5757 { .. } => false,
+            FmTuner::Tea5767(tuner) => air::in_stereo(tuner.registers(), i),
+        }
+    }
+
     /// The tuner's `fm3wire:` report line: frames, registers and, tuned to a station, which one and whether it plays.
     ///
     /// # Errors
@@ -363,6 +373,8 @@ pub struct PupPeers<'a> {
     pub cover: Option<&'a mut Cover>,
     /// The identified accessory at the Pop-Port, when fitted.
     pub accline: Option<&'a mut AccLineFit>,
+    /// The headset's amplifier, when fitted.
+    pub amp: Option<&'a mut HeadsetAmp>,
 }
 
 impl PupPorts for PupPeers<'_> {
@@ -390,6 +402,9 @@ impl PupPorts for PupPeers<'_> {
     fn on_pin_wiring(&mut self, pin: u32, _: bool, pup: &mut Pup, fx: &mut Effects) {
         if let Some(t) = self.tuner.as_deref_mut() {
             t.pin(pin, pup, fx);
+        }
+        if let Some(a) = self.amp.as_deref_mut() {
+            a.pin(pin, pup);
         }
     }
     fn rd_filter(&mut self, off: u32, v: u16, pup: &Pup) -> Option<u16> {

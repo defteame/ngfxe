@@ -47,6 +47,12 @@ impl UppNode {
         if let Some(i) = self.secs.iter().position(|s| *s == Sec::AccLine) {
             self.decls[i] = self.decls[i].or_absent();
         }
+        // so may a stereo headset's amplifier's and second mixer's (`crate::headset`)
+        for (i, s) in self.secs.iter().enumerate() {
+            if matches!(s, Sec::HeadsetAmp | Sec::AudioSide) {
+                self.decls[i] = self.decls[i].or_absent();
+            }
+        }
         // so may the receive delay line's: a snapshot saved before the board's RF part named its delay (0.4.5's of the
         // 8310, `ngfxe_catalogue::corrections::RX_DELAYS`) restores with the line empty
         if let Some(i) = self.secs.iter().position(|s| *s == Sec::MfiDelay) {
@@ -182,6 +188,9 @@ impl UppNode {
         if f.d.accline.is_some() {
             t.add(Sec::AccLine, &crate::accline::SECTION);
         }
+        if f.d.stereo.as_ref().is_some_and(|s| s.amp.is_some()) {
+            t.add(Sec::HeadsetAmp, &ngfxe_part_audio::lm4855::SECTION);
+        }
         if f.d.magic.is_some() {
             t.add(Sec::Magic, &ngfxe_part_sensor::magic::SECTION);
         }
@@ -228,6 +237,9 @@ impl UppNode {
         t.add(Sec::Polldet, &polldet::SECTION);
         t.add(Sec::Panic, &panic::SECTION);
         t.add(Sec::Audio, &ngfxe_part_audio::mixer::SECTION);
+        if f.d.stereo.is_some() {
+            t.add(Sec::AudioSide, &crate::headset::SIDE_SECTION);
+        }
         t.add(Sec::Outputs, &crate::outputs::SECTION);
         t.add(Sec::Power, &crate::power::SECTION);
         t.add_at(Sec::Cpu, Place::core(MCU), &ngfxe_cpu_arm::mgba::SECTION);

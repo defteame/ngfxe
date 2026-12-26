@@ -438,18 +438,29 @@ fn the_fun_shell_adds_its_section_only_when_fitted() {
 }
 
 /// An identified accessory at the Pop-Port adds the flat section `accline` (the line's engine and the accessory) after
-/// the SIM card's, in the cover's place (the 6220 has no cover); every other section is the same either way.
+/// the SIM card's, in the cover's place (the 6220 has no cover), and what plays its radio in stereo two more: `lm4855`
+/// after it and `audio.side` after the mixer's. A snapshot may lack all three; every other section is the same either
+/// way.
 #[test]
-fn an_identified_accessory_adds_its_section_only_when_fitted() {
+fn an_identified_accessory_adds_its_sections_only_when_fitted() {
     let (with, without) = (accessory_decls(true), accessory_decls(false));
     let (w, wo) = (names(&with), names(&without));
-    assert!(!wo.contains(&"accline"), "{wo:?}");
-    let at = w.iter().position(|n| *n == "accline").expect("the accessory's section");
-    assert_eq!(w[at - 1], "sim.minisim");
-    let mut back = w.clone();
-    back.remove(at);
+    let added = [
+        ("accline", "sim.minisim", ngfxe_node_upp::accline::STATE_VERSION),
+        ("lm4855", "accline", ngfxe_part_audio::lm4855::STATE_VERSION),
+        ("audio.side", "audio", ngfxe_part_audio::mixer::STATE_VERSION),
+    ];
+    for (name, after, version) in added {
+        assert!(!wo.contains(&name), "{wo:?}");
+        let at = w.iter().position(|n| *n == name).expect(name);
+        assert_eq!(w[at - 1], after, "{name}");
+        assert_eq!((with[at].version, with[at].optional), (version, true), "{name}");
+    }
+    let back: Vec<&str> = w
+        .into_iter()
+        .filter(|n| added.iter().all(|(name, ..)| n != name))
+        .collect();
     assert_eq!(back, wo, "every other section as it was");
-    assert_eq!(with[at].version, ngfxe_node_upp::accline::STATE_VERSION);
 }
 
 /// The 5140's compass adds the section `magic` after the SIM card's, in the cover's place (the 5140 has no cover); the

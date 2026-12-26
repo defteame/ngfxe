@@ -176,7 +176,16 @@ static NODE: Node = Node {
         part: &uem::UEMK_4_4,
         setup: CompanionSetup::Uem(&UEM_SETUP),
     }],
-    parts: &[&COMBO, &PANELS, &CAMERA_HWA, &CAMERA_MODULE, &IRDA, &FM, &RF],
+    parts: &[
+        &COMBO,
+        &PANELS,
+        &CAMERA_HWA,
+        &CAMERA_MODULE,
+        &IRDA,
+        &FM,
+        &RF,
+        &shared::audio::HEADSET_AMP,
+    ],
     links: &shared::selftest::SELFTEST_NETS,
     lights: &[],
 };

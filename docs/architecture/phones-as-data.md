@@ -335,7 +335,9 @@ Four boards and six builds are frozen in the form they were first hashed in (`ng
 A board's machine digest (`machine_digest`) is FNV-1a-64 over every value of the board that reaches the machine: its
 nodes, links, clocks, bands, key set, battery and the like. No title, citation or Rust type, field or variant name
 enters it (a part's `id` or `name` does), and an absent value writes nothing. So renaming a type or adding an optional
-field moves no board. Changing a value does.
+field moves no board. Changing a value does. A part that only takes what the phone sends and answers nothing, the
+headset's amplifier of the 6220, the 6610i and the 7250i, writes nothing either (`Part::unseen`). It stands last among
+its node's parts, since the digest holds the places of the others.
 
 Each board's digest is pinned in its product's `machine-digests.tsv` (`ngfxe-catalogue`'s `tests/machine_digest.rs`).
 For every board but the four above, the digest is folded into the configuration hash and the die cache's key. A

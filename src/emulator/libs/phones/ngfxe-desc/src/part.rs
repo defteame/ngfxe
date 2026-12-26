@@ -29,7 +29,7 @@ pub use power::{BatteryPack, ChargerPart, CurrentGaugePart, MmcInterfacePart};
 pub use rf::RfPart;
 pub use role::Role;
 
-use crate::digest::{DigestRecord, DigestWriter, Key as DigestKey, MachineDigest, digest_fields, digest_record};
+use crate::digest::{DigestRecord, DigestWriter, Key as DigestKey, MachineDigest, digest_record};
 use crate::fact::{Ev, Fact, FactValue};
 use crate::silicon::SiliconRev;
 use crate::soc::mad::MadPoint;
@@ -221,6 +221,13 @@ impl Part {
         self.attach.iter().any(pred)
     }
 
+    /// Whether nothing the machine reads tells it the part is there: the part only takes what the phone sends, as a
+    /// headset's amplifier does ([`UppPoint::HeadsetAmp`]). It is not in the machine digest, so describing one moves no
+    /// board's snapshots or dies; it comes after the node's other parts, whose places the digest writes.
+    pub fn unseen(&self) -> bool {
+        self.attaches(|a| matches!(a, Attach::Upp(UppPoint::HeadsetAmp { .. })))
+    }
+
     /// Every role the part's points have, in point order ([`Attach::role`]).
     pub fn roles(&self) -> impl Iterator<Item = Role> + '_ {
         self.attach.iter().map(Attach::role)
@@ -367,7 +374,22 @@ impl DigestRecord for Attach {
     }
 }
 
-// The position on the parts list (`refdes`) and the evidence only document the part.
-digest_fields!(Part { fit => "fit", attach => "attach" } skip { refdes, ev });
+/// A part the machine reads nothing of writes nothing ([`Part::unseen`]). The position on the parts list (`refdes`)
+/// and the evidence only document the part.
+impl DigestRecord for Part {
+    fn entries(&self, w: &mut DigestWriter<'_>) {
+        let Part {
+            refdes: _,
+            fit,
+            attach,
+            ev: _,
+        } = self;
+        if self.unseen() {
+            return;
+        }
+        w.field("fit", fit);
+        w.field("attach", attach);
+    }
+}
 
-digest_record!(PartRef, Fitment, Attach);
+digest_record!(Part, PartRef, Fitment, Attach);

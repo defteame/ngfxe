@@ -948,58 +948,67 @@ impl Walker {
         self.ev(what, ev);
     }
 
+    fn upp_point(&mut self, what: &str, point: &UppPoint) {
+        match point {
+            UppPoint::FlashCs0 | UppPoint::CameraSensor | UppPoint::RfBusNoReset => {}
+            UppPoint::ExtRam { base, window } => {
+                self.fact(&format!("{what}.ram.base"), base);
+                self.fact(&format!("{what}.ram.window"), window);
+            }
+            UppPoint::Lcd { reset_genio, view } => {
+                self.fact(&format!("{what}.lcd.reset_genio"), reset_genio);
+                self.fact(&format!("{what}.lcd.view"), view);
+            }
+            UppPoint::Camera { ce_genio } => self.fact(&format!("{what}.camera.ce_genio"), ce_genio),
+            UppPoint::Ir {
+                sd_genio,
+                sd_active_high,
+            } => {
+                self.fact(&format!("{what}.ir.sd_genio"), sd_genio);
+                self.fact(&format!("{what}.ir.sd_active_high"), sd_active_high);
+            }
+            UppPoint::Cbus { device } => self.fact(&format!("{what}.cbus.device"), device),
+            UppPoint::Amplifier { shutdown_genio } => {
+                self.fact(&format!("{what}.amplifier.shutdown_genio"), shutdown_genio);
+            }
+            UppPoint::HeadsetAmp { enable, clk, data } => {
+                self.fact(&format!("{what}.headset_amp.enable"), enable);
+                self.fact(&format!("{what}.headset_amp.clk"), clk);
+                self.fact(&format!("{what}.headset_amp.data"), data);
+            }
+            UppPoint::Genio3Wire { wr, clk, data } => {
+                self.fact(&format!("{what}.3wire.wr"), wr);
+                self.fact(&format!("{what}.3wire.clk"), clk);
+                self.fact(&format!("{what}.3wire.data"), data);
+            }
+            UppPoint::FmWithStatus {
+                wr,
+                clk,
+                data,
+                status,
+                reference,
+                reference_hz,
+            } => {
+                self.fact(&format!("{what}.fm.wr"), wr);
+                self.fact(&format!("{what}.fm.clk"), clk);
+                self.fact(&format!("{what}.fm.data"), data);
+                self.fact(&format!("{what}.fm.status"), status);
+                self.fact(&format!("{what}.fm.reference"), reference);
+                self.fact(&format!("{what}.fm.reference_hz"), reference_hz);
+            }
+            UppPoint::RfBus {
+                reset_genio,
+                reset_active_high,
+            } => {
+                self.fact(&format!("{what}.rfbus.reset_genio"), reset_genio);
+                self.fact(&format!("{what}.rfbus.reset_active_high"), reset_active_high);
+            }
+        }
+    }
+
     fn attach(&mut self, what: &str, a: &Attach) {
         match a {
-            Attach::Upp(point) => match point {
-                UppPoint::FlashCs0 | UppPoint::CameraSensor | UppPoint::RfBusNoReset => {}
-                UppPoint::ExtRam { base, window } => {
-                    self.fact(&format!("{what}.ram.base"), base);
-                    self.fact(&format!("{what}.ram.window"), window);
-                }
-                UppPoint::Lcd { reset_genio, view } => {
-                    self.fact(&format!("{what}.lcd.reset_genio"), reset_genio);
-                    self.fact(&format!("{what}.lcd.view"), view);
-                }
-                UppPoint::Camera { ce_genio } => self.fact(&format!("{what}.camera.ce_genio"), ce_genio),
-                UppPoint::Ir {
-                    sd_genio,
-                    sd_active_high,
-                } => {
-                    self.fact(&format!("{what}.ir.sd_genio"), sd_genio);
-                    self.fact(&format!("{what}.ir.sd_active_high"), sd_active_high);
-                }
-                UppPoint::Cbus { device } => self.fact(&format!("{what}.cbus.device"), device),
-                UppPoint::Amplifier { shutdown_genio } => {
-                    self.fact(&format!("{what}.amplifier.shutdown_genio"), shutdown_genio);
-                }
-                UppPoint::Genio3Wire { wr, clk, data } => {
-                    self.fact(&format!("{what}.3wire.wr"), wr);
-                    self.fact(&format!("{what}.3wire.clk"), clk);
-                    self.fact(&format!("{what}.3wire.data"), data);
-                }
-                UppPoint::FmWithStatus {
-                    wr,
-                    clk,
-                    data,
-                    status,
-                    reference,
-                    reference_hz,
-                } => {
-                    self.fact(&format!("{what}.fm.wr"), wr);
-                    self.fact(&format!("{what}.fm.clk"), clk);
-                    self.fact(&format!("{what}.fm.data"), data);
-                    self.fact(&format!("{what}.fm.status"), status);
-                    self.fact(&format!("{what}.fm.reference"), reference);
-                    self.fact(&format!("{what}.fm.reference_hz"), reference_hz);
-                }
-                UppPoint::RfBus {
-                    reset_genio,
-                    reset_active_high,
-                } => {
-                    self.fact(&format!("{what}.rfbus.reset_genio"), reset_genio);
-                    self.fact(&format!("{what}.rfbus.reset_active_high"), reset_active_high);
-                }
-            },
+            Attach::Upp(point) => self.upp_point(what, point),
             Attach::Wd2(point) => match point {
                 Wd2Point::FlashBank { base } | Wd2Point::Sdram { base } => self.fact(&format!("{what}.base"), base),
                 Wd2Point::Mmc => {}

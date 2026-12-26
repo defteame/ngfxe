@@ -440,7 +440,8 @@ impl PhoneIo for UppNode {
         Some(MediaView::new(NOR, f.stores.source(f.ids.nor)?))
     }
 
-    /// One: the mixer's, at `ngfxe-part-audio`'s rate, mono.
+    /// One: the mixer's, at `ngfxe-part-audio`'s rate: mono, or in stereo where the phone has a second mixer
+    /// (`crate::headset`).
     fn sounds(&self) -> usize {
         1
     }
@@ -449,7 +450,7 @@ impl PhoneIo for UppNode {
         (i == 0).then_some(SoundStream {
             name: SOUND,
             rate: ngfxe_part_audio::AUDIO_RATE,
-            channels: 1,
+            channels: if self.fab.d.stereo.is_some() { 2 } else { 1 },
         })
     }
 

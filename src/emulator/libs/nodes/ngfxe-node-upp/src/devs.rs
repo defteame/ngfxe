@@ -184,6 +184,8 @@ pub struct Devs {
     pub(crate) net_on: bool,
     /// The mixer.
     pub(crate) audio: Box<Audio>,
+    /// What plays the FM radio in stereo beside it, with the accessory line fitted (`crate::headset`).
+    pub(crate) stereo: Option<Box<crate::headset::Stereo>>,
     /// The outputs binding.
     pub(crate) outputs: Outputs,
     /// The microphone.
@@ -390,6 +392,7 @@ impl Devs {
             now: ngfxe_ip_upp::clock::ticks(a.time),
             cover: self.cover.as_deref_mut(),
             accline: self.accline.as_deref_mut(),
+            amp: self.stereo.as_deref_mut().and_then(|s| s.amp.as_mut()),
         };
         match value {
             Some(v) => {

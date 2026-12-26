@@ -61,6 +61,9 @@ impl UppNode {
         if let Some(a) = &d.accline {
             a.report(f)?;
         }
+        if let Some(s) = &d.stereo {
+            s.report(f)?;
+        }
         if let Some(w) = &d.stwire {
             w.report(f)?;
         }

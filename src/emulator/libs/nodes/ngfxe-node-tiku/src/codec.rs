@@ -14,20 +14,17 @@
 //! pair is taken as the left \[S\]: nothing played before the idle screen tells the two apart.
 //!
 //! The phone's sound is two channels on this node: the mean's mixer (`Devs::audio`) and the half difference's
-//! (`Devs::side`), rendered together as left and right (`render`). The difference is played while the power chip
-//! sends two channels out, to a stereo headset (`ngfxe_pmic_uem::Uem::stereo_out`); on every other way out both
-//! channels are the mean.
+//! (`Devs::side`), rendered together as left and right ([`ngfxe_part_audio::render_pairs`]). The difference is played
+//! while the power chip sends two channels out, to a stereo headset (`ngfxe_pmic_uem::Uem::stereo_out`); on every
+//! other way out both channels are the mean.
 //!
 //! The host hears ([`SOURCE`]) whatever the A-DSP writes once the interface starts (`UIFCRCR`): the power chip's
 //! converters (the fabric's codec tick), the loudspeaker amplifier's enable (GenIO 30) and the ear-data lines do not
 //! gate it.
 
-use alloc::vec::Vec;
-
 use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_upp::uif::codec::{BATCH, CLIP, FRAME_WORDS, earpiece_pair};
-use ngfxe_part_audio::{AUDIO_BLOCK, Audio};
 
 /// The codec interface's known-limitations row.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -129,23 +126,6 @@ impl Stereo {
     }
 }
 
-/// Renders the phone's sound to `now` in pairs, the left first: the mean's mixer more and less the half difference's.
-/// With no difference both are the mean, sample for sample.
-pub(crate) fn render(mean: &mut Audio, side: &mut Audio, now: u64, sink: &mut dyn FnMut(&[i16])) {
-    let mut apart = Vec::new();
-    side.render(now, |b| apart.extend_from_slice(b));
-    let mut apart = apart.into_iter();
-    let mut pairs = [0i16; 2 * AUDIO_BLOCK];
-    mean.render(now, |b| {
-        let out = &mut pairs[..2 * b.len()];
-        for (lr, &m) in out.chunks_exact_mut(2).zip(b) {
-            let s = apart.next().unwrap_or(0);
-            lr.copy_from_slice(&[m.saturating_add(s), m.saturating_sub(s)]);
-        }
-        sink(out);
-    });
-}
-
 impl Visit for Stereo {
     fn visit(&mut self, v: &mut dyn Visitor) {
         v.field("left");
@@ -171,10 +151,7 @@ impl Visit for Stereo {
 
 #[cfg(test)]
 mod tests {
-    use alloc::vec::Vec;
-
-    use super::{BATCH, CLIP, FRAME_WORDS, Stereo, render};
-    use ngfxe_part_audio::{AUDIO_RATE, Audio};
+    use super::{BATCH, CLIP, FRAME_WORDS, Stereo};
 
     #[test]
     fn a_pair_folds_to_its_mean() {
@@ -223,29 +200,5 @@ mod tests {
         );
         s.reset();
         assert_eq!((s.side_prev, s.side_clip, s.n_lone), ([0; FRAME_WORDS], [0; CLIP], 0));
-    }
-
-    #[test]
-    fn the_two_mixers_render_as_left_and_right() {
-        // a tick a sample
-        let [mut mean, mut side] = [0; 2].map(|_| Audio::new(AUDIO_RATE).expect("a clock"));
-        let [a, b] = [&mut mean, &mut side].map(|m| m.source("codec").expect("a source"));
-        mean.pcm(a, 0, AUDIO_RATE, &[2_000; 1_200]).expect("room");
-        side.pcm(b, 600, AUDIO_RATE, &[500; 100]).expect("room");
-        let (mut out, mut blocks) = (Vec::new(), 0);
-        render(&mut mean, &mut side, 1_000, &mut |b| {
-            blocks += 1;
-            out.extend_from_slice(b);
-        });
-        assert_eq!((out.len(), blocks), (2_000, 2));
-        for (k, lr) in out.chunks_exact(2).enumerate() {
-            let want = if (600..700).contains(&k) {
-                [2_500, 1_500]
-            } else {
-                [2_000; 2]
-            };
-            assert_eq!(lr, want, "sample {k}");
-        }
-        assert_eq!((mean.pos(), side.pos()), (1_000, 1_000));
     }
 }

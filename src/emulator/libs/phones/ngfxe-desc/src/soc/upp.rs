@@ -154,6 +154,16 @@ pub enum UppPoint {
         /// The GenIO line on its shutdown input.
         shutdown_genio: Fact<u8>,
     },
+    /// An amplifier for the loudspeaker and a stereo headset, its paths and volume set over three GenIO lines. It
+    /// answers nothing, so the machine can't tell it is there ([`Part::unseen`](crate::part::Part::unseen)).
+    HeadsetAmp {
+        /// Enable, high while a word is sent.
+        enable: Fact<u8>,
+        /// Clock.
+        clk: Fact<u8>,
+        /// Data.
+        data: Fact<u8>,
+    },
     /// A three-wire FM receiver with a separate tune/stereo output and external reference.
     FmWithStatus {
         /// W/R (write/read select).
@@ -201,7 +211,7 @@ impl UppPoint {
             UppPoint::RfBus { .. } | UppPoint::RfBusNoReset => Role::RfBus,
             UppPoint::Genio3Wire { .. } | UppPoint::FmWithStatus { .. } => Role::Fm,
             UppPoint::Cbus { .. } => Role::Sensor,
-            UppPoint::Amplifier { .. } => Role::Amplifier,
+            UppPoint::Amplifier { .. } | UppPoint::HeadsetAmp { .. } => Role::Amplifier,
         }
     }
 }
@@ -292,6 +302,12 @@ impl DigestRecord for UppPoint {
             UppPoint::Amplifier { shutdown_genio } => {
                 w.variant("amplifier");
                 w.field("shutdown-genio", shutdown_genio);
+            }
+            UppPoint::HeadsetAmp { enable, clk, data } => {
+                w.variant("headset-amp");
+                w.field("enable", enable);
+                w.field("clk", clk);
+                w.field("data", data);
             }
             UppPoint::Genio3Wire { wr, clk, data } => {
                 w.variant("genio-3wire");
