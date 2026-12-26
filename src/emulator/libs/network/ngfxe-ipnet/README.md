@@ -2,11 +2,11 @@
 
 # ngfxe-ipnet
 
-The operator's IP network behind the GGSN: IPv4, UDP, a deterministic TCP, DNS, the operator's gateway over HTTP and
-WAP 1.x with its built-in sites, the MMSC, push-to-talk, the suites offered over the air, the internet port, the
-relay, the operator's streaming server and its mail service. Layer `world`, `no_std`; the virtual network's GGSN
-(`ngfxe-vnet`) hands it every packet a phone's PDP context sends, and the session's host side serves what it asks of
-the internet.
+The operator's IP network behind the GGSN: IPv4, UDP, a deterministic TCP, DNS, the operator's gateway over HTTP and WAP
+1.x with its built-in sites, the MMSC, push-to-talk, the suites offered over the air, the internet port, the relay, the
+operator's streaming server, its mail service and its Sync service. Layer `world`, `no_std`; the virtual network's GGSN
+(`ngfxe-vnet`) hands it every packet a phone's PDP context sends, and the session's host side serves what it asks of the
+internet.
 
 The network is `10.64.0.0/16`, inside the machine, with the gateway at `10.64.0.1`. There a phone finds the
 operator's names (`home.operator`, `wap.operator`, `mms.operator`, `apps.operator` …): the home page, test pages of
@@ -32,6 +32,13 @@ the ports of secure mail (465, 993, 995): the phones speak SSL 3.0 or TLS 1.0 at
 refuse.
 
 A message is MIME (`ngfxe-media`'s `mail`): its text and its attached files, at most 360 KB of them.
+
+## Synchronisation
+
+With `--net sync=on` the operator has a Sync service, `http://sync.operator/` (`src/sync.rs`): SyncML 1.1 over HTTP
+(`ngfxe-syncml`), with the contacts and the calendar, to-dos among it. The phone's own Sync program starts every
+session. The host puts entries in and hears, whenever that may have changed, how the last session went and what the
+service keeps. A phone that says nothing for two minutes in the middle of a session has left it.
 
 ## Streaming
 
@@ -78,8 +85,8 @@ control:
 
 Written from the IETF's RFC 791, 792, 768, 9293, 6298, 1035, 9110, 9112, 6265 and 3261, RFC 2326 (RTSP), 3550 (RTP and
 RTCP), 4566 (SDP) and 4867 (AMR's RTP payload), the WAP Forum's WAP-224 (WTP), WAP-230 (WSP) and WAP-192 (WBXML), and
-OMA's MMS encapsulation; for e-mail RFC 5321 (SMTP), 1939 (POP3), 3501 (IMAP4rev1), 5322 and 2045 to 2049 (MIME); the
-push-to-talk service follows what the 5140's client was measured to send [C:run], and the streaming server what the
-6230's player asks [C:run].
+OMA's MMS encapsulation; for e-mail RFC 5321 (SMTP), 1939 (POP3), 3501 (IMAP4rev1), 5322 and 2045 to 2049 (MIME); for
+synchronisation SyncML 1.1; the push-to-talk service follows what the 5140's client was measured to send [C:run], and
+the streaming server what the 6230's player asks [C:run].
 
 Design: [the phone's internet](../../../../../docs/architecture/apps.md#the-phones-internet).

@@ -6,7 +6,7 @@
 //! The network is `10.64.0.0/16`, inside the machine. The GGSN (`ngfxe-vnet`) hands it every IPv4 packet a handset
 //! sends and collects its packets for the handsets ([`Network::pop`]). All of it is state: the core in `ngfxe-vnet`'s
 //! `net.ip` section ([`state`]), each optional service in its own (`net.inet`, `net.poc`, `net.mms`, `net.relay`,
-//! `net.stream`, `net.mail`).
+//! `net.stream`, `net.mail`, `net.sync`).
 //!
 //! **On the gateway** ([`GATEWAY`], `10.64.0.1`):
 //!
@@ -25,6 +25,9 @@
 //!
 //! With `--net mail=on` it is the operator's mail service as well: SMTP, POP3 and IMAP4 on TCP 25, 110 and 143, one
 //! mailbox ([`mail`]). Mail goes nowhere outside the machine.
+//!
+//! With `--net sync=on` it is the operator's Sync service too: SyncML over HTTP, for a phone's contacts, calendar and
+//! tasks ([`sync`]).
 //!
 //! With `--net relay=on` the host carries a phone's own connections to addresses outside the network ([`relay`]).
 //! Otherwise such a packet gets ICMP network unreachable (RFC 792); a UDP datagram to a port nobody serves gets port
@@ -63,6 +66,7 @@ pub mod sample;
 pub mod site;
 pub mod state;
 pub mod stream;
+pub mod sync;
 pub mod wsp;
 pub mod wsph;
 pub mod wtp;
@@ -116,6 +120,8 @@ pub struct Services {
     pub stream: bool,
     /// The operator's mail service ([`mail`], `--net mail=on`).
     pub mail: bool,
+    /// The operator's Sync service ([`sync`], `--net sync=on`).
+    pub sync: bool,
 }
 
 /// The operator's network.
@@ -172,6 +178,8 @@ pub struct Network {
     stream: Option<alloc::boxed::Box<stream::Stream>>,
     /// The mail service ([`mail`], `--net mail=on`), saved in `net.mail`.
     mail: Option<alloc::boxed::Box<mail::Service>>,
+    /// The Sync service ([`sync`], `--net sync=on`), saved in `net.sync`.
+    sync: Option<alloc::boxed::Box<sync::Sync>>,
     /// The suites offered over the air ([`apps`]): content outside the phone, in no section (a restoring session
     /// offers its own).
     pub apps: apps::Apps,
@@ -218,6 +226,7 @@ impl Network {
             relay: services.relay.then(alloc::boxed::Box::default),
             stream: services.stream.then(alloc::boxed::Box::default),
             mail: services.mail.then(alloc::boxed::Box::default),
+            sync: services.sync.then(alloc::boxed::Box::default),
             apps: apps::Apps::default(),
             notes: Vec::new(),
             say: false,
@@ -235,6 +244,7 @@ impl Network {
             relay: self.relay.is_some(),
             stream: self.stream.is_some(),
             mail: self.mail.is_some(),
+            sync: self.sync.is_some(),
         }
     }
 
@@ -287,6 +297,17 @@ impl Network {
         self.mail.as_deref_mut()
     }
 
+    /// The Sync service, if offered.
+    #[must_use]
+    pub fn sync(&self) -> Option<&sync::Sync> {
+        self.sync.as_deref()
+    }
+
+    /// The Sync service, if offered.
+    pub fn sync_mut(&mut self) -> Option<&mut sync::Sync> {
+        self.sync.as_deref_mut()
+    }
+
     /// Machine ticks per millisecond, every service's time base (a build fact, saved with TCP's state).
     #[must_use]
     pub(crate) fn ticks_ms(&self) -> u64 {
@@ -301,6 +322,7 @@ impl Network {
             content: self.content,
             room: usize::MAX,
             mms: self.mms.as_deref_mut(),
+            sync: self.sync.as_deref_mut(),
             apps: &self.apps,
             stream: self.stream.is_some(),
         };
@@ -390,6 +412,7 @@ impl Network {
             self.poc.as_ref().and_then(|p| p.next_due()),
             self.relay_next_due(),
             self.stream.as_ref().and_then(|s| s.next_due(ms)),
+            self.sync.as_ref().and_then(|s| s.next_due(ms)),
         ]
         .into_iter()
         .flatten()
@@ -503,6 +526,14 @@ impl Network {
             .as_deref_mut()
             .map(mail::Service::take_sent)
             .unwrap_or_default()
+    }
+
+    /// Moves the Sync service's notes into the network's, in order.
+    fn sync_said(&mut self) {
+        let notes = self.sync.as_deref_mut().map(sync::Sync::take_notes).unwrap_or_default();
+        for n in notes {
+            self.note(format_args!("{n}"));
+        }
     }
 
     /// Offers a suite over the air at `apps.operator` ([`apps::Apps::offer`]) and returns its descriptor's URL.
@@ -765,6 +796,7 @@ impl Network {
             wsp::Did::Answered(uri, status, len, trace) => {
                 self.n_http = self.n_http.wrapping_add(1);
                 self.mms_said();
+                self.sync_said();
                 let method = trace.split(' ').next().unwrap_or("GET");
                 self.note(format_args!(
                     "the operator's gateway: WSP {method} {} -> {status}",
@@ -805,6 +837,7 @@ impl Network {
                 self.svc[i].answered = true;
                 self.n_http = self.n_http.wrapping_add(1);
                 self.mms_said();
+                self.sync_said();
                 if !all.is_empty() {
                     self.line(format_args!("HTTP head: {all}"));
                 }
@@ -880,6 +913,10 @@ impl Network {
                 };
                 self.send_udp(&e, &o.data);
             }
+        }
+        if let Some(s) = self.sync.as_deref_mut() {
+            s.poll(now, ms);
+            self.sync_said();
         }
         self.poll_tcp(now);
         if let Some(m) = self.mail.as_deref_mut() {

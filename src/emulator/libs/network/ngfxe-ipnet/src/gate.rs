@@ -174,6 +174,8 @@ pub struct Ctx<'a> {
     pub room: usize,
     /// The operator's MMSC, when the network has one.
     pub mms: Option<&'a mut crate::mms::Mmsc>,
+    /// The operator's Sync service, when the network has one.
+    pub sync: Option<&'a mut crate::sync::Sync>,
     /// The Java apps offered over the air ([`crate::apps`]).
     pub apps: &'a crate::apps::Apps,
     /// The network has the streaming server ([`crate::stream`]): the home page links its clip.
@@ -291,6 +293,11 @@ pub fn handle(r: &Req, wsp: bool, ctx: &mut Ctx<'_>) -> Resp {
     {
         return mmsc.serve(r);
     }
+    if host == crate::sync::HOST
+        && let Some(sync) = ctx.sync.as_deref_mut()
+    {
+        return sync.serve(r);
+    }
     if host == crate::apps::HOST {
         return ctx.apps.serve(r).unwrap_or_else(|| Resp::not_found(m));
     }
@@ -318,6 +325,7 @@ mod tests {
             content: Content::Adapted,
             room: usize::MAX,
             mms: None,
+            sync: None,
             apps: &crate::apps::NONE,
             stream: false,
         }
@@ -345,6 +353,7 @@ mod tests {
             content: Content::Adapted,
             room: usize::MAX,
             mms: None,
+            sync: None,
             apps: &crate::apps::NONE,
             stream: false,
         };
@@ -419,6 +428,7 @@ mod tests {
             content: Content::Served,
             room: usize::MAX,
             mms: None,
+            sync: None,
             apps: &crate::apps::NONE,
             stream: false,
         };
@@ -481,6 +491,7 @@ mod tests {
             content: Content::Adapted,
             room: usize::MAX,
             mms: None,
+            sync: None,
             apps: &crate::apps::NONE,
             stream: false,
         };

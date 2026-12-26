@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What the operator's Sync service tells the host, as plain data: the entries it keeps, and what a synchronisation
+//! with the phone is doing and did. The service holds them (`ngfxe-ipnet`'s `sync`); the assembly that owns the network
+//! passes them to and from the host (`ngfxe-assembly`'s `World`), and the session carries them in its protocol.
+
+use alloc::string::String;
+use alloc::vec::Vec;
+
+/// An entry: a contact, an appointment or a task.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct SyncEntry {
+    /// Its media type (`text/x-vcard`, `text/x-vcalendar`).
+    pub content_type: String,
+    /// The card or the calendar that holds it alone.
+    pub data: Vec<u8>,
+}
+
+/// Which of the service's stores.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SyncStore {
+    /// The contacts.
+    Contacts,
+    /// The calendar, with the tasks.
+    Calendar,
+}
+
+/// What a synchronisation did to one store so far.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct SyncCounts {
+    /// The store.
+    pub store: SyncStore,
+    /// Entries that came from the phone.
+    pub added: u32,
+    /// Entries the phone changed.
+    pub changed: u32,
+    /// Entries the phone deleted.
+    pub deleted: u32,
+    /// Changes the phone took.
+    pub sent: u32,
+    /// Changes it refused.
+    pub refused: u32,
+}
+
+/// Where a synchronisation stands.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum SyncStage {
+    /// The phone has not synchronised.
+    #[default]
+    None,
+    /// It is at it.
+    Running,
+    /// It finished.
+    Done,
+    /// It said it stops, before the end.
+    Ended,
+    /// It fell silent before the end: its connection is gone, or its person went on to something else.
+    Silent,
+}
+
+/// The service's report to the host.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct SyncReport {
+    /// Where the last synchronisation stands.
+    pub stage: SyncStage,
+    /// What it did, for each store it is about.
+    pub counts: Vec<SyncCounts>,
+    /// The entries the service keeps, contacts first, where they may have changed; `None` while the phone is at it.
+    pub entries: Option<Vec<SyncEntry>>,
+}

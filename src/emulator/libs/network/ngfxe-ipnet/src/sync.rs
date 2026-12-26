@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The operator's Sync service, `http://sync.operator/`: a phone's Sync program keeps its contacts, and its calendar
+//! with the tasks, the same as the service's (SyncML 1.1 over HTTP, `ngfxe-syncml`).
+//!
+//! The phone posts each of its messages in WBXML and reads the service's in the answer, over the gateway or without it.
+//! The service takes any user name and password. Entries for the phone come from the host ([`Sync::put`]); what the
+//! service keeps and what a synchronisation does goes to it ([`Sync::take_report`]). Nothing leaves the machine. The
+//! stores and the session are state ([`state`]).
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_emu_core::sync::{SyncCounts, SyncEntry, SyncReport, SyncStage, SyncStore};
+pub use ngfxe_syncml::OCTETS_MAX;
+use ngfxe_syncml::{Refused, Service, Stage, TYPE_WBXML, Unput};
+
+use crate::gate;
+
+pub mod state;
+pub use state::{SECTION, STATE_VERSION};
+
+/// The service's host name.
+pub const HOST: &str = "sync.operator";
+/// Its address as a phone's settings give it.
+pub const URL: &str = "http://sync.operator/";
+/// The contacts' store at it, as a phone's settings name it.
+pub const CONTACTS: &str = "contacts";
+/// The calendar's, the tasks in it.
+pub const CALENDAR: &str = "calendar";
+/// The user name in the settings the operator sends.
+pub const LOGIN: &str = "phone";
+/// The password in them.
+pub const PASSWORD: &str = "phone";
+
+/// How long a phone in the middle of a synchronisation may say nothing before the host hears that it stopped, ms \[S\]:
+/// a slow phone writes a message's contacts for tens of seconds. It may still go on after that.
+const SILENT_MS: u64 = 120_000;
+
+/// What the host has to hear.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
+enum News {
+    #[default]
+    Nothing,
+    /// How far the synchronisation is.
+    Progress,
+    /// That, and the entries.
+    Entries,
+}
+
+/// The service.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Sync {
+    /// The stores, and the session with the phone.
+    pub service: Service,
+    /// Messages answered.
+    pub n_answered: u32,
+    /// Requests that were no SyncML message.
+    pub n_refused: u32,
+    /// The tick the phone was last heard at, once [`Sync::poll`] has seen its message.
+    heard: Option<u64>,
+    /// The phone has said nothing for [`SILENT_MS`] in the middle of a synchronisation.
+    silent: bool,
+    /// What it did, for the network's notes.
+    notes: Vec<String>,
+    /// What the host has to hear.
+    news: News,
+}
+
+impl Sync {
+    /// Puts entries (vCards, and vCalendars of one event or task each) into the stores of their media types, for the
+    /// phone's next synchronisation: all of them or none. Returns how many the service had not yet.
+    ///
+    /// # Errors
+    ///
+    /// Why it took none.
+    pub fn put(&mut self, entries: &[SyncEntry]) -> Result<u32, String> {
+        let all: Vec<(&str, &[u8])> = entries
+            .iter()
+            .map(|e| (e.content_type.as_str(), e.data.as_slice()))
+            .collect();
+        let n = self.service.put(&all).map_err(|why| match why {
+            Unput::Kind => String::from("the Sync service keeps vCards and vCalendars alone"),
+            Unput::Full => format!(
+                "the Sync service has no room for them: it keeps {} contacts and {} calendar entries at most",
+                ngfxe_syncml::ITEMS_MAX,
+                ngfxe_syncml::ITEMS_MAX
+            ),
+        })?;
+        self.news = News::Entries;
+        Ok(n)
+    }
+
+    /// Where the last synchronisation stands.
+    #[must_use]
+    pub fn stage(&self) -> SyncStage {
+        let session = &self.service.session;
+        match session.stage {
+            _ if session.messages == 0 => SyncStage::None,
+            Stage::Over => SyncStage::Done,
+            Stage::Ended => SyncStage::Ended,
+            _ if self.silent => SyncStage::Silent,
+            Stage::Alerts | Stage::Changes | Stage::Results => SyncStage::Running,
+        }
+    }
+
+    /// What the host has to hear since the last call: how the synchronisation goes, and the entries where they may have
+    /// changed.
+    pub fn take_report(&mut self) -> Option<SyncReport> {
+        let news = core::mem::take(&mut self.news);
+        if news == News::Nothing {
+            return None;
+        }
+        let counts = self.service.session.stores.iter().map(|s| {
+            let [added, changed, deleted, sent, refused] = s.counts;
+            SyncCounts {
+                store: if s.store == 0 {
+                    SyncStore::Contacts
+                } else {
+                    SyncStore::Calendar
+                },
+                added,
+                changed,
+                deleted,
+                sent,
+                refused,
+            }
+        });
+        let entry = |(kind, data): (&str, &[u8])| SyncEntry {
+            content_type: String::from(kind),
+            data: data.to_vec(),
+        };
+        Some(SyncReport {
+            stage: self.stage(),
+            counts: counts.collect(),
+            entries: (news == News::Entries).then(|| {
+                [CONTACTS, CALENDAR]
+                    .iter()
+                    .flat_map(|u| self.entries(u))
+                    .map(entry)
+                    .collect()
+            }),
+        })
+    }
+
+    /// When [`Sync::poll`] is due, with `ms` ticks a millisecond: only in the middle of a synchronisation.
+    #[must_use]
+    pub fn next_due(&self, ms: u64) -> Option<u64> {
+        (self.stage() == SyncStage::Running).then(|| match self.heard {
+            Some(t) => t.saturating_add(SILENT_MS.saturating_mul(ms)),
+            None => 0,
+        })
+    }
+
+    /// Watches at tick `now` whether the phone goes on.
+    pub fn poll(&mut self, now: u64, ms: u64) {
+        if self.stage() != SyncStage::Running {
+            return;
+        }
+        let since = *self.heard.get_or_insert(now);
+        if now.saturating_sub(since) >= SILENT_MS.saturating_mul(ms) {
+            self.silent = true;
+            self.news = News::Entries;
+            self.notes.push(String::from(
+                "the operator's Sync service: the phone has stopped in the middle of its synchronisation",
+            ));
+        }
+    }
+
+    /// The entries of the store `uri` ([`CONTACTS`], [`CALENDAR`]): each with its media type and its content.
+    pub fn entries(&self, uri: &str) -> impl Iterator<Item = (&str, &[u8])> {
+        let i = usize::from(uri == CALENDAR);
+        let store = self.service.stores.get(i).into_iter();
+        store
+            .flat_map(|s| &s.entries)
+            .filter(|e| !e.gone)
+            .map(|e| (e.kind.as_str(), e.data.as_slice()))
+    }
+
+    /// The notes since the last call.
+    pub fn take_notes(&mut self) -> Vec<String> {
+        core::mem::take(&mut self.notes)
+    }
+
+    /// Answers the phone's request `r` to [`HOST`].
+    pub fn serve(&mut self, r: &gate::Req) -> gate::Resp {
+        let plain = |status, text: &str| {
+            let mut a = gate::Resp::ok("text/plain", Vec::from(text.as_bytes()));
+            a.status = status;
+            a
+        };
+        if r.method != "POST" {
+            return plain(405, "a phone's Sync program posts here\n");
+        }
+        match self.service.answer(&r.body) {
+            Ok(body) => {
+                self.n_answered = self.n_answered.wrapping_add(1);
+                (self.heard, self.silent) = (None, false);
+                self.news = self.news.max(if self.service.session.running() {
+                    News::Progress
+                } else {
+                    News::Entries
+                });
+                for t in self.service.take_told() {
+                    self.notes.push(format!(
+                        "the operator's Sync service: {} synchronised: from the phone {} new, {} changed, {} deleted; \
+                         {} to it, {} it refused",
+                        t.store, t.added, t.changed, t.deleted, t.sent, t.refused
+                    ));
+                }
+                let mut a = gate::Resp::ok(TYPE_WBXML, body);
+                a.what = format!("SyncML message {}", self.service.session.messages);
+                a
+            }
+            Err(Refused::NotSyncml) => {
+                self.n_refused = self.n_refused.wrapping_add(1);
+                self.notes.push(format!(
+                    "the operator's Sync service: the phone posted {} octets of {} that are no SyncML 1.1 message",
+                    r.body.len(),
+                    if r.content_type.is_empty() {
+                        "no type"
+                    } else {
+                        &r.content_type
+                    }
+                ));
+                plain(400, "not a SyncML 1.1 message\n")
+            }
+        }
+    }
+}

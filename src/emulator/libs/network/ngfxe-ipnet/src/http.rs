@@ -349,6 +349,7 @@ mod tests {
             content: ngfxe_emu_core::net_options::Content::Adapted,
             room: usize::MAX,
             mms: None,
+            sync: None,
             apps: &crate::apps::NONE,
             stream: false,
         };
@@ -385,6 +386,7 @@ mod tests {
             content: ngfxe_emu_core::net_options::Content::Served,
             room: usize::MAX,
             mms: Some(&mut mmsc),
+            sync: None,
             apps: &crate::apps::NONE,
             stream: false,
         };
@@ -438,6 +440,7 @@ mod tests {
             content: ngfxe_emu_core::net_options::Content::Adapted,
             room: usize::MAX,
             mms: None,
+            sync: None,
             apps: &crate::apps::NONE,
             stream: false,
         };

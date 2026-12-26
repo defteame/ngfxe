@@ -38,6 +38,7 @@ pub mod result;
 pub mod sched;
 pub mod section;
 pub mod surface;
+pub mod sync;
 pub mod time;
 pub mod trace;
 pub mod visit;

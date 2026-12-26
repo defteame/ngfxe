@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The operator's Sync service through the proxy, against a scripted handset: a contact each way, the network and the
+//! service saved and loaded between two messages, and the operator's site at its name without the service.
+
+#[path = "support/handset.rs"]
+mod handset;
+
+use handset::{MS, ask_proxy, net_with, read_answer, split};
+use ngfxe_emu_core::sync::{SyncEntry, SyncReport, SyncStage, SyncStore};
+use ngfxe_ipnet::sync::{self, CONTACTS, URL};
+use ngfxe_ipnet::{Network, Services};
+use ngfxe_syncml::message::{self, Message};
+use ngfxe_syncml::tag::{self, Tag};
+use ngfxe_syncml::wbxml::Writer;
+
+const ANN: &[u8] = b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Ann\r\nTEL;CELL:100\r\nEND:VCARD\r\n";
+const BOB: &[u8] = b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Bob\r\nTEL;CELL:200\r\nEND:VCARD\r\n";
+
+fn net(sync: bool) -> Network {
+    let mut n = net_with(Services {
+        sync,
+        ..Services::default()
+    });
+    n.set_output(false, true);
+    n
+}
+
+fn contact(card: &[u8]) -> SyncEntry {
+    SyncEntry {
+        content_type: String::from("text/x-vcard"),
+        data: card.to_vec(),
+    }
+}
+
+/// What the service has to tell the host.
+fn report(n: &mut Network) -> SyncReport {
+    n.sync_mut().unwrap().take_report().expect("something to tell")
+}
+
+fn place(w: &mut Writer, t: Tag, uri: &str) {
+    w.open(t);
+    w.text(tag::LOC_URI, uri);
+    w.close();
+}
+
+/// A phone's message number `number` with `body`, the last of its package.
+fn said(number: u32, body: impl FnOnce(&mut Writer)) -> Vec<u8> {
+    let mut w = Writer::new(tag::SYNCML_11, "");
+    w.open(tag::SYNC_ML);
+    w.open(tag::SYNC_HDR);
+    w.text(tag::VER_DTD, "1.1");
+    w.text(tag::VER_PROTO, "SyncML/1.1");
+    w.text(tag::SESSION_ID, "1");
+    w.text(tag::MSG_ID, &number.to_string());
+    place(&mut w, tag::TARGET, URL);
+    place(&mut w, tag::SOURCE, "a phone");
+    w.close();
+    w.open(tag::SYNC_BODY);
+    body(&mut w);
+    w.empty(tag::FINAL);
+    w.close();
+    w.close();
+    w.finish()
+}
+
+/// Posts `body` on a connection of its own from `sport`; the answer's head and body.
+fn post(n: &mut Network, sport: u16, body: &[u8]) -> (String, Vec<u8>) {
+    let mut r = format!(
+        "POST {URL} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/vnd.syncml+wbxml\r\nContent-Length: {}\r\n\r\n",
+        sync::HOST,
+        body.len()
+    )
+    .into_bytes();
+    r.extend_from_slice(body);
+    let next = ask_proxy(n, sport, &r);
+    split(&read_answer(n, sport, r.len(), next, 2 * MS))
+}
+
+fn read(answer: &(String, Vec<u8>)) -> Message {
+    let head = &answer.0;
+    assert!(head.starts_with("HTTP/1.1 200 OK"), "{head}");
+    assert!(
+        head.contains("Content-Type: application/vnd.syncml+wbxml\r\n"),
+        "{head}"
+    );
+    message::read(&answer.1).expect("a SyncML message")
+}
+
+#[test]
+fn a_contact_goes_each_way_across_a_snapshot() {
+    let mut n = net(true);
+    assert_eq!(n.sync_mut().unwrap().take_report(), None);
+    assert_eq!(n.sync_mut().unwrap().put(&[contact(BOB)]), Ok(1));
+    let r = report(&mut n);
+    assert_eq!((r.stage, r.counts.len()), (SyncStage::None, 0));
+    assert_eq!(r.entries, Some(vec![contact(BOB)]));
+    let asked = said(1, |w| {
+        w.open(tag::ALERT);
+        w.text(tag::CMD_ID, "1");
+        w.text(tag::DATA, "200");
+        w.open(tag::ITEM);
+        place(w, tag::TARGET, CONTACTS);
+        place(w, tag::SOURCE, "C:Contacts.cdb");
+        w.open(tag::META);
+        w.open(tag::ANCHOR);
+        w.text(tag::NEXT, "1");
+        w.close();
+        w.close();
+        w.close();
+        w.close();
+    });
+    let a = read(&post(&mut n, 1030, &asked));
+    let alert = a.commands.iter().find(|c| c.tag == tag::ALERT).expect("its alert");
+    assert_eq!(alert.data, "201", "never met: everything is compared");
+    let r = report(&mut n);
+    assert_eq!((r.stage, r.entries), (SyncStage::Running, None));
+
+    let (ip, stores) = (
+        ngfxe_emu_state::save("net.ip", &mut n).unwrap(),
+        ngfxe_emu_state::save(sync::SECTION.name, n.sync_mut().unwrap()).unwrap(),
+    );
+    let mut n = net(true);
+    ngfxe_emu_state::load("net.ip", &mut n, &ip).unwrap_or_else(|e| panic!("load: {}", e.why));
+    ngfxe_emu_state::load(sync::SECTION.name, n.sync_mut().unwrap(), &stores)
+        .unwrap_or_else(|e| panic!("load: {}", e.why));
+    let r = report(&mut n);
+    assert_eq!(
+        (r.stage, r.entries),
+        (SyncStage::Running, Some(vec![contact(BOB)])),
+        "what was loaded is told"
+    );
+
+    let ann = said(2, |w| {
+        w.open(tag::SYNC);
+        w.text(tag::CMD_ID, "1");
+        place(w, tag::TARGET, CONTACTS);
+        place(w, tag::SOURCE, "C:Contacts.cdb");
+        w.open(tag::REPLACE);
+        w.text(tag::CMD_ID, "2");
+        w.open(tag::ITEM);
+        place(w, tag::SOURCE, "7");
+        w.open(tag::META);
+        w.text(tag::TYPE, "text/x-vcard");
+        w.close();
+        w.opaque(tag::DATA, ANN);
+        w.close();
+        w.close();
+        w.close();
+    });
+    let a = read(&post(&mut n, 1031, &ann));
+    let sent = a
+        .commands
+        .iter()
+        .find(|c| c.tag == tag::SYNC)
+        .expect("the service's entries");
+    assert_eq!(sent.commands[0].items[0].data, BOB);
+    let r = report(&mut n);
+    assert_eq!(
+        (r.stage, r.counts[0].store, r.counts[0].added),
+        (SyncStage::Running, SyncStore::Contacts, 1)
+    );
+
+    // the phone says no more: two minutes later the host hears that it stopped, and what the service has by then
+    let mut now = n.next_due().expect("the phone is waited for");
+    n.poll(now);
+    let end = n.sync().unwrap().next_due(MS).expect("the phone is waited for");
+    assert!(
+        end > now + 100_000 * MS && end <= now + 120_000 * MS,
+        "{end} from {now}"
+    );
+    while let Some(t) = n.next_due().filter(|t| *t < end) {
+        now = now.max(t);
+        n.poll(now);
+        assert_eq!(n.sync_mut().unwrap().take_report(), None, "at {now}");
+    }
+    n.poll(end);
+    let r = report(&mut n);
+    assert_eq!(
+        (r.stage, r.entries),
+        (SyncStage::Silent, Some(vec![contact(BOB), contact(ANN)]))
+    );
+    assert_eq!(n.sync().unwrap().next_due(MS), None);
+}
+
+#[test]
+fn what_is_no_message_is_refused_and_noted() {
+    let mut n = net(true);
+    let (head, _) = post(&mut n, 1032, b"hello");
+    assert!(head.starts_with("HTTP/1.1 400 "), "{head}");
+    let notes = n.take_notes();
+    assert!(notes.iter().any(|l| l.contains("no SyncML 1.1 message")), "{notes:?}");
+}
+
+#[test]
+fn without_the_service_its_name_is_the_operators_site() {
+    let mut n = net(false);
+    let (head, _) = post(&mut n, 1033, b"hello");
+    assert!(
+        head.contains("Content-Type: application/vnd.wap.xhtml+xml\r\n"),
+        "{head}"
+    );
+}

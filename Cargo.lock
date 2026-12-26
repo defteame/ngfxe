@@ -3667,6 +3667,7 @@ dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
  "ngfxe-media",
+ "ngfxe-syncml",
  "ngfxe-tcpip",
  "ngfxe-transcode",
 ]
