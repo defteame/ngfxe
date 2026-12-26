@@ -786,6 +786,7 @@ dependencies = [
  "ngfxe-digest",
  "ngfxe-fw-media",
  "ngfxe-media",
+ "ngfxe-phonet",
  "ngfxe-zip",
  "serde_json",
 ]
@@ -855,6 +856,10 @@ dependencies = [
  "ngfxe-pmic-uem",
  "ngfxe-vnet",
 ]
+
+[[package]]
+name = "ngfxe-bluetooth"
+version = "0.4.6"
 
 [[package]]
 name = "ngfxe-bts"
@@ -1232,6 +1237,7 @@ dependencies = [
  "ngfxe-phonet",
  "ngfxe-registry",
  "ngfxe-skin",
+ "ngfxe-tcpip",
  "ngfxe-testkit",
  "ngfxe-transcode",
  "ngfxe-ws",
@@ -1448,6 +1454,7 @@ dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-state",
  "ngfxe-media",
+ "ngfxe-tcpip",
  "ngfxe-transcode",
 ]
 
@@ -1690,6 +1697,7 @@ dependencies = [
 name = "ngfxe-part-sim"
 version = "0.4.6"
 dependencies = [
+ "ngfxe-card",
  "ngfxe-emu-core",
  "ngfxe-emu-state",
 ]
@@ -1708,6 +1716,8 @@ dependencies = [
 name = "ngfxe-part-wireless"
 version = "0.4.6"
 dependencies = [
+ "ngfxe-bluetooth",
+ "ngfxe-digest",
  "ngfxe-emu-core",
  "ngfxe-emu-state",
  "ngfxe-sounds",
@@ -1724,6 +1734,7 @@ dependencies = [
 name = "ngfxe-pc"
 version = "0.4.6"
 dependencies = [
+ "ngfxe-bluetooth",
  "ngfxe-bytes",
  "ngfxe-digest",
  "ngfxe-media",
@@ -1831,6 +1842,10 @@ dependencies = [
  "ngfxe-subsys-lead3",
  "ngfxe-um",
 ]
+
+[[package]]
+name = "ngfxe-tcpip"
+version = "0.4.6"
 
 [[package]]
 name = "ngfxe-testkit"
