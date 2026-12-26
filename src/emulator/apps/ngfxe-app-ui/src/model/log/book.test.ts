@@ -119,6 +119,24 @@ describe("the log's book", () => {
     expect(b.droppedDev).toBe(0);
   });
 
+  it("keeps a person's lines through a flood of a developer's, whose oldest go", () => {
+    const b = new LogBook();
+    const person = ["firmware  NHL-10  V 5.53.0", "NET  the phone rings (call from +15550100)"];
+    for (const l of person) b.add(l, 0);
+    const message = (i: number) => `DSP d2m @${i} 3C/86 len=6 obj=03<-08: 80 00`;
+    for (let i = 0; i < 3 * ENTRIES_KEPT; i++) b.add(message(i), i);
+    expect(b.entries().length).toBeLessThanOrEqual(ENTRIES_KEPT);
+    expect(
+      b
+        .entries()
+        .filter((e) => !e.dev)
+        .map((e) => e.text),
+    ).toEqual(person);
+    expect(b.entries().at(-1)?.text).toBe(message(3 * ENTRIES_KEPT - 1));
+    expect(b.dropped).toBeGreaterThan(0);
+    expect(b.droppedDev).toBe(b.dropped);
+  });
+
   it("keeps every line as it came for Copy and Save, up to its cap, the oldest let go and counted", () => {
     const b = new LogBook();
     b.add("a", 0);

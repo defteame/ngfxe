@@ -25,6 +25,9 @@ const starts =
 const TRACE_MESSAGE = /^[A-Z]+ ts=\d+ port=0x[0-9A-Fa-f]+ /;
 /** A DSP trace word: an upper-case tag, then `dsp trace` (`…  dsp trace 0x0040 [4] 0C00 …`). */
 const DSP_TRACE = /^[A-Z]+\s+dsp trace[ :]/;
+/** A message between the phone's own processors, by its way and its moment: one of the DSP's mailbox (`DSP d2m @…`),
+ *  one across the firmware's message boundary (`ISA  up   @…`). */
+const MESSAGE = /^(?:DSP (?:d2m|m2d)|ISA {2}(?:up|down)) +@\d+ /;
 
 /** The developer families, in the order the switch's help names them. */
 export const DEV_FAMILIES: readonly DevFamily[] = [
@@ -37,6 +40,8 @@ export const DEV_FAMILIES: readonly DevFamily[] = [
   // the firmware's own debugging trace, told by form whatever the transport is called: a transport message (tag, time
   // stamp, port) or a DSP trace word (tag, then `dsp trace`)
   { id: "trace", words: "the firmware's trace", is: (l) => TRACE_MESSAGE.test(l) || DSP_TRACE.test(l) },
+  // what the phone's processors say to each other, byte by byte: the WD2 phones print each message, dozens a second
+  { id: "messages", words: "the messages between the phone's processors", is: (l) => MESSAGE.test(l) },
   // the poll detector's sites (a loop reading a register until it changes), and its summary
   { id: "poll", words: "the poll detector", is: (l) => l.startsWith("POLL ") || l.startsWith("poll: ") },
   // the DSP's own code checked against the stand-in's prediction (`--dsp shadow`)

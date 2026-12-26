@@ -4,8 +4,9 @@
 // developer's; and every line as it came, for Copy and Save.
 //
 // Cheap at any rate: a line costs a map look-up and a count (the store tells the view once a frame, `flush`). The book
-// keeps at most ENTRIES_KEPT different lines (the least recently seen dropped first, counted) and RAW_KEPT raw lines
-// (the oldest dropped first, counted).
+// keeps at most ENTRIES_KEPT different lines (the least recently seen dropped first, counted; the developer's while they
+// are over half of it, so a flood of them takes no person's line with it) and RAW_KEPT raw lines (the oldest dropped
+// first, counted).
 
 import { groupOf, isDevLine } from "./lines";
 
@@ -160,9 +161,11 @@ export class LogBook {
     this.rawAt = (this.rawAt + 1) % RAW_KEPT;
   }
 
-  /** Drops the EVICT_AT_ONCE least recently seen entries, counted. */
+  /** Drops the EVICT_AT_ONCE least recently seen entries, counted: the developer's while they are over half the book. */
   private evict(): void {
-    const old = [...this.list].sort((a, b) => a.seen - b.seen).slice(0, EVICT_AT_ONCE);
+    const devs = this.list.filter((e) => e.dev);
+    const from = devs.length > ENTRIES_KEPT / 2 ? devs : [...this.list];
+    const old = from.sort((a, b) => a.seen - b.seen).slice(0, EVICT_AT_ONCE);
     const gone = new Set(old);
     for (const e of old) {
       this.dropped += e.count;

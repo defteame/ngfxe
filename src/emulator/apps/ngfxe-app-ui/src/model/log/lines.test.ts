@@ -23,10 +23,14 @@ describe("which lines are a developer's", () => {
     expect(devFamilyOf(INV)?.id).toBe("invariant");
   });
 
-  it("are the firmware's trace (by its form), the poll detector, the DSP's comparison and translator, the record", () => {
+  it("are the firmware's trace (by its form), the processors' messages, the poll detector, the DSP's comparison and translator, the record", () => {
     const dev = [
       'TRC ts=208524 port=0xEF ch=(unbound)(0) text "HW init done, entering main()."',
       "DTR  dsp trace 0x0040 [4] 0C00 4A34 2E36 3020",
+      "DSP d2m @10475455 DA/01 len=4 obj=00<-00: 00 00 00 00",
+      "DSP m2d @1372312419 F0/1B len=32 obj=08<-03: 00 80 00 00",
+      "ISA  down @1375545405 res 0x09 len 6 dev 0x00<-0x00 obj 0x00<-0x45 tid 0x00 msg 0x1D: 00 00",
+      "ISA  up   @1375548292 res 0x09 len 18 dev 0x00<-0x00 obj 0x45<-0x2B tid 0x00 msg 0x1E: 00 00",
       "POLL pc=0134c1ae addr=06010112 mask=???????? want=00000018 after=1000 reads  [D1, 4 distinct value(s)]",
       "poll: 64 site(s), 5 D1, 0 D2, threshold K=1000",
       "SHADOW mismatch tone 3: level",
@@ -36,7 +40,9 @@ describe("which lines are a developer's", () => {
       "WINDOW    step 528039306 running again",
     ];
     for (const l of dev) expect(devFamilyOf(l), l).not.toBeNull();
-    expect(new Set(dev.map((l) => devFamilyOf(l)?.id))).toEqual(new Set(["trace", "poll", "shadow", "xlat", "record"]));
+    expect(new Set(dev.map((l) => devFamilyOf(l)?.id))).toEqual(
+      new Set(["trace", "messages", "poll", "shadow", "xlat", "record"]),
+    );
   });
 
   it("leave the person's lines alone: the phone starting, the network, the links, the person's files, warnings", () => {
@@ -64,6 +70,8 @@ describe("which lines are a developer's", () => {
       "TRC a word, no time stamp nor port",
       "the dsp trace said nothing",
       "[L1] nothing of the core's",
+      "DSP       the phone's own code (LLE)",
+      "ISA  the boundary was not found",
     ];
     for (const l of person) expect(isDevLine(l), l).toBe(false);
   });
