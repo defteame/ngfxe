@@ -30,7 +30,6 @@ use ngfxe_emu_instruments::panic;
 use ngfxe_ip_upp::dspmif::wd2::McuCtrl2;
 use ngfxe_ip_upp::reset_latch;
 use ngfxe_part_power::zocus::Period;
-use ngfxe_part_wireless::Lrb5;
 use ngfxe_pmic_uem::{UemPorts, reg};
 
 use super::{Fab, FetchCache, RESET_REASON};
@@ -257,7 +256,7 @@ impl Fab {
                 d.gpio.drive(u32::from(g.line), Some(false));
             }
             if let Some(b) = d.bluetooth.as_deref_mut() {
-                b.chip = Lrb5::new(crate::TIME_BASE.step_hz());
+                b.chip.power_on();
                 d.pup.set_input(b.pin, true, false);
             }
             if let Some(b) = d.bluetooth_uart.as_deref_mut() {

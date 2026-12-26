@@ -499,12 +499,14 @@ impl Devs {
 
     /// The Bluetooth controller of the board's module, where it fits one.
     pub(crate) fn controller(&self) -> Option<&Controller> {
-        self.bluetooth_uart.as_deref().map(|b| &b.chip.controller)
+        let uart = self.bluetooth_uart.as_deref().map(|b| &b.chip.controller);
+        uart.or_else(|| self.bluetooth.as_deref().map(|b| &b.chip.controller))
     }
 
     /// [`Devs::controller`], to hand it what the air brings.
     pub(crate) fn controller_mut(&mut self) -> Option<&mut Controller> {
-        self.bluetooth_uart.as_deref_mut().map(|b| &mut b.chip.controller)
+        let uart = self.bluetooth_uart.as_deref_mut().map(|b| &mut b.chip.controller);
+        uart.or_else(|| self.bluetooth.as_deref_mut().map(|b| &mut b.chip.controller))
     }
 
     /// The camera port's line as it stands ([`wiring::CCP_STATUS`]): after every access to the port and every picture's

@@ -505,13 +505,13 @@ pub(crate) fn zocus(n: &ResolvedNode) -> Result<Option<(Zocus, Option<GaugeIrq>)
     Ok(Some((gauge, line.map(GaugeIrq::new))))
 }
 
-/// The Bluetooth module at its CBUS device and its interrupt's GenIO pin, where the board fits one there
-/// ([`crate::bluetooth`]). A module on pins alone has no point here and no model.
-pub(crate) fn bluetooth(
+/// The Bluetooth module's CBUS device and its interrupt's GenIO pin, where the board fits one there
+/// ([`crate::bluetooth`]). A module on pins alone has no point here.
+pub(crate) fn bluetooth_place(
     n: &ResolvedNode,
     uem: &Uem,
     gauge: Option<&Zocus>,
-) -> Result<Option<Box<crate::bluetooth::Bluetooth>>, NodeRefusal> {
+) -> Result<Option<(u8, u32)>, NodeRefusal> {
     let mut found = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
@@ -543,13 +543,18 @@ pub(crate) fn bluetooth(
                     "the Bluetooth module's interrupt is on a pin without a GenIO interrupt line",
                 ));
             }
-            let module = crate::bluetooth::Bluetooth::new(device, u32::from(pin.line));
-            if found.replace(Box::new(module)).is_some() {
+            if found.replace((device, u32::from(pin.line))).is_some() {
                 return Err(err("two Bluetooth modules attach to the CBUS"));
             }
         }
     }
     Ok(found)
+}
+
+/// The module at `place` (in a frame of its own: the model is large).
+#[inline(never)]
+fn bluetooth((device, pin): (u8, u32)) -> Box<crate::bluetooth::Bluetooth> {
+    Box::new(crate::bluetooth::Bluetooth::new(device, pin))
 }
 
 /// The pins of the Bluetooth chip on GenIO with its UART on the accessory interface's third port, where the board fits one of
@@ -917,7 +922,7 @@ fn devs(
     }
     let pack = crate::battery::pack(n, board_levels(n, &[])?.ichar_on, o.battery_permille)?;
     let (zocus, gauge_irq) = zocus(n)?.map_or((None, None), |(z, g)| (Some(z), g));
-    let bluetooth = bluetooth(n, &uem, zocus.as_ref())?;
+    let bluetooth = bluetooth_place(n, &uem, zocus.as_ref())?.map(bluetooth);
     let mut pup = pup();
     if bluetooth.is_some() {
         pup.wire_lines(wiring::GENIO_LINES);

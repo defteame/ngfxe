@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The 6600's Bluetooth module (N430: Nokia's LRB-5, BT202E, 0700101) as the phone's software reaches it: six
-//! registers on the CBUS and one interrupt line, with the Bluetooth controller ([`crate::hci`]) behind them. The module
+//! registers on the CBUS and one interrupt line, with the Bluetooth controller ([`Controller`]) behind them. The module
 //! is a processor with its own program in its own flash \[C:fw: the 6600's packages carry that program for the service
 //! tools to write\]; this is a model of what it does at its registers, taken from the phone's side.
 //!
@@ -29,6 +29,7 @@
 //! The bytes are the specification's UART transport with a zero after each packet's type: `hci.dll` writes the two
 //! (`0x5048757C`), and reads the type as two bytes (`0x5048713E`, `0x50487992`), then a header and the rest. It takes
 //! types 2 and 4 (`0x5048783C`), and a type 0 with five bytes of a use not read \[U\], which this module never sends.
+//! A block is one packet here \[D\], and so is a write: a data packet of [`BUFFERS`]' length fits the driver's longest.
 //!
 //! Chosen, for nothing in the phone's software tells \[S\]: every time here ([`BOOT_US`], [`ANSWER_US`], [`WAKE_US`],
 //! [`IDLE_US`]), the buffer's size ([`BUFFER`]) and the module's address ([`ADDRESS`]).
@@ -38,13 +39,14 @@
 use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 
-use crate::hci::{self, Controller, Event, NAME_LEN, kind, op};
+use crate::controller::{Controller, ControllerConfig};
+use crate::hci::{self, kind};
 
 /// The model's key, which the parts' descriptions name.
 pub const MODEL_KEY: &str = "lrb5";
 
 /// The section's version.
-pub const STATE_VERSION: u32 = 1;
+pub const STATE_VERSION: u32 = 2;
 /// The module's section leaf (`wd2.lrb5` on the WD2 node).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("lrb5", STATE_VERSION);
 
@@ -115,8 +117,8 @@ pub const WAKE_US: u64 = 5_000;
 /// The time with nothing to do after which the module falls asleep \[S\].
 pub const IDLE_US: u64 = 100_000;
 
-/// The bytes the module may hold for the phone.
-pub const TX_MAX: usize = 512;
+/// The bytes the module holds for the phone at once: the longest data packet, its type, a zero and its header first.
+pub const TX_MAX: usize = 6 + ngfxe_bluetooth::air::DATA_MAX;
 
 /// Where the module is.
 mod phase {
@@ -162,42 +164,33 @@ pub struct Lrb5 {
     /// The step the module falls asleep if nothing comes; 0 while it is not awake.
     #[state]
     sleep_at: u64,
-    /// The step the inquiry under way ends, with no device found; 0 when none is under way.
-    #[state]
-    inquiry_done_at: u64,
-    /// The scans the phone last enabled (Write Scan Enable: bit 0 inquiry scan, bit 1 page scan).
-    #[state]
-    scan: u8,
-    /// The name the phone last wrote (Write Local Name), NUL-padded.
-    #[state]
-    name: [u8; NAME_LEN],
     /// The phone's bytes of the write under way.
     #[state]
     rx: [u8; BUFFER as usize],
     /// How many.
     #[state]
     rx_n: u16,
-    /// The bytes for the phone, a ring.
+    /// The packet the phone takes, or is about to be told of.
     #[state]
     tx: [u8; TX_MAX],
-    /// The ring's oldest.
+    /// Its next byte.
     #[state]
     tx_head: u16,
-    /// Its bytes.
+    /// Its bytes left; 0 without one.
     #[state]
     tx_n: u16,
-    /// Of them, those named to the phone and not taken yet.
+    /// Those named to the phone and not taken yet: 0 before the interrupt tells of them.
     #[state]
     named: u16,
+    /// The controller behind the registers.
+    #[state]
+    pub controller: Controller,
     /// Packets taken from the phone.
     #[state]
     pub n_packets: u64,
-    /// Packets dropped: of a type no phone sends, cut short, or their answer too long for the ring.
+    /// Packets dropped: of a type no phone sends, or cut short.
     #[state]
     pub n_dropped: u64,
-    /// Commands answered "Unknown HCI Command".
-    #[state]
-    pub n_unknown: u64,
     /// Times it slept.
     #[state]
     pub n_sleeps: u64,
@@ -205,7 +198,7 @@ pub struct Lrb5 {
 
 impl Lrb5 {
     /// Its known-limitations row (`ngfxe-part-wireless::lrb5`): its registers as the phone's driver uses them, its times
-    /// chosen, a controller with nobody around.
+    /// chosen.
     pub const FIDELITY: Fidelity = Fidelity {
         device: "lrb5",
         rung: Rung::L1,
@@ -225,18 +218,21 @@ impl Lrb5 {
             answer_at: 0,
             name_at: 0,
             sleep_at: 0,
-            inquiry_done_at: 0,
-            scan: 0,
-            name: [0; NAME_LEN],
             rx: [0; BUFFER as usize],
             rx_n: 0,
             tx: [0; TX_MAX],
             tx_head: 0,
             tx_n: 0,
             named: 0,
+            controller: Controller::new(ControllerConfig {
+                step_hz,
+                address: ADDRESS,
+                buffers: BUFFERS,
+                version: VERSION,
+                features: FEATURES,
+            }),
             n_packets: 0,
             n_dropped: 0,
-            n_unknown: 0,
             n_sleeps: 0,
         }
     }
@@ -264,19 +260,6 @@ impl Lrb5 {
         self.phase == phase::ASLEEP
     }
 
-    /// The scans the phone last enabled: bit 0 inquiry scan (seen by a search), bit 1 page scan.
-    #[must_use]
-    pub const fn scan_enable(&self) -> u8 {
-        self.scan
-    }
-
-    /// The name the phone last wrote, to its first NUL.
-    #[must_use]
-    pub fn local_name(&self) -> &[u8] {
-        let n = self.name.iter().position(|&b| b == 0).unwrap_or(self.name.len());
-        &self.name[..n]
-    }
-
     /// The step the module falls asleep if nothing comes after `now`.
     const fn busy(&mut self, now: u64) {
         self.sleep_at = now + self.steps(IDLE_US);
@@ -293,9 +276,7 @@ impl Lrb5 {
                 self.busy(now);
                 let hi = self.pop();
                 let lo = if self.named > 0 { self.pop() } else { 0 };
-                if self.named == 0 && self.tx_n > 0 {
-                    self.name_at = now + self.steps(ANSWER_US);
-                }
+                self.fetch(now);
                 u16::from_be_bytes([hi, lo])
             }
             reg::RECEIVE_COUNT => self.named,
@@ -331,21 +312,32 @@ impl Lrb5 {
                 let n = usize::from((v & LENGTH).min(self.rx_n));
                 self.rx_n = 0;
                 self.reply(SENT | v & LENGTH, now);
-                let rx = self.rx;
-                self.take(&rx[..n], now);
+                let mut rx = self.rx;
+                self.take(&mut rx[..n], now);
             }
             _ => {}
         }
     }
 
-    /// The reset the phone asks for: everything afresh but the counts.
-    const fn start(&mut self, now: u64) {
-        let (p, d, u, s) = (self.n_packets, self.n_dropped, self.n_unknown, self.n_sleeps);
-        *self = Lrb5::new(self.step_hz);
-        self.n_packets = p;
-        self.n_dropped = d;
-        self.n_unknown = u;
-        self.n_sleeps = s;
+    /// The power gone and back: off until the phone resets it. The counts stay, and what the controller keeps
+    /// ([`Controller::reset`]).
+    pub fn power_on(&mut self) {
+        self.controller.reset();
+        self.phase = phase::OFF;
+        self.events = 0;
+        self.transmit = 0;
+        self.up_at = 0;
+        self.answer_at = 0;
+        self.name_at = 0;
+        self.sleep_at = 0;
+        self.rx_n = 0;
+        self.tx_n = 0;
+        self.named = 0;
+    }
+
+    /// The reset the phone asks for.
+    fn start(&mut self, now: u64) {
+        self.power_on();
         self.phase = phase::STARTING;
         self.up_at = now + self.steps(BOOT_US);
     }
@@ -390,10 +382,8 @@ impl Lrb5 {
             self.transmit = self.answer;
             self.events |= event::TRANSMIT;
         }
-        if self.inquiry_done_at != 0 && now >= self.inquiry_done_at {
-            self.inquiry_done_at = 0;
-            self.send(&hci::INQUIRY_COMPLETE, now);
-        }
+        self.controller.advance(now);
+        self.fetch(now);
         if self.name_at != 0 && now >= self.name_at && self.awake() {
             self.name_at = 0;
             self.named = self.tx_n;
@@ -415,49 +405,41 @@ impl Lrb5 {
         [
             self.up_at,
             self.answer_at,
-            self.inquiry_done_at,
             awake(self.name_at, self.awake()),
             awake(self.sleep_at, self.awake() && self.tx_n == 0 && self.answer_at == 0),
         ]
         .into_iter()
         .filter(|&at| at != 0)
-        .min()
-        .unwrap_or(u64::MAX)
+        .fold(self.controller.due(), u64::min)
     }
 
-    /// The oldest byte for the phone, of those named to it.
+    /// The next byte of those named to the phone.
     const fn pop(&mut self) -> u8 {
         let b = self.tx[self.tx_head as usize];
-        self.tx_head = ((self.tx_head as usize + 1) % TX_MAX) as u16;
+        self.tx_head += 1;
         self.tx_n -= 1;
         self.named -= 1;
         b
     }
 
-    /// A packet for the phone, its type first, named to it once those before it are taken; a sleeping module wakes.
-    /// Dropped whole when it does not fit.
-    fn send(&mut self, bytes: &[u8], now: u64) {
-        let Some((&t, rest)) = bytes.split_first() else {
-            return;
-        };
-        if usize::from(self.tx_n) + bytes.len() + 1 > TX_MAX {
-            self.n_dropped += 1;
+    /// The controller's next packet once the one before it is taken, a zero after its type; named to the phone
+    /// [`ANSWER_US`] on. A sleeping module wakes for it.
+    fn fetch(&mut self, now: u64) {
+        if self.tx_n != 0 || self.controller.next_len() == 0 {
             return;
         }
-        for &b in [t, 0].iter().chain(rest) {
-            self.tx[(usize::from(self.tx_head) + usize::from(self.tx_n)) % TX_MAX] = b;
-            self.tx_n += 1;
-        }
-        if self.named == 0 && self.name_at == 0 {
-            self.name_at = now + self.steps(ANSWER_US);
-        }
+        let n = self.controller.to_host(&mut self.tx[1..]);
+        self.tx[0] = core::mem::take(&mut self.tx[1]);
+        self.tx_head = 0;
+        self.tx_n = n as u16 + 1;
+        self.name_at = now + self.steps(ANSWER_US);
         if self.asleep() {
             self.wake(now);
         }
     }
 
-    /// The packets of one write, each a type, a zero and the rest.
-    fn take(&mut self, mut p: &[u8], now: u64) {
+    /// The packets of one write, each a type, a zero and the rest: the controller's, the type in the zero's place.
+    fn take(&mut self, mut p: &mut [u8], now: u64) {
         while let Some(&t) = p.first() {
             let at = |i: usize| p.get(i).map(|&b| usize::from(b));
             let n = match t {
@@ -465,44 +447,15 @@ impl Lrb5 {
                 kind::ACL => at(4).zip(at(5)).map(|(l, h)| 6 + (l | h << 8)),
                 _ => None,
             };
-            let Some((packet, rest)) = n.and_then(|n| p.split_at_checked(n)) else {
+            let Some((packet, rest)) = n.and_then(|n| p.split_at_mut_checked(n)) else {
                 self.n_dropped += 1;
                 return;
             };
             self.n_packets += 1;
-            // no link carries data [S]
-            if t == kind::COMMAND {
-                self.command(u16::from_le_bytes([packet[2], packet[3]]), &packet[5..], now);
-            }
+            packet[1] = t;
+            self.controller.from_host(&packet[1..], now);
             p = rest;
         }
-    }
-
-    /// An HCI command: what the phone's stack sends at its start is answered here, the menus' by the controller.
-    fn command(&mut self, opcode: u16, params: &[u8], now: u64) {
-        let e = match opcode {
-            op::READ_BUFFER_SIZE => Event::buffers(BUFFERS),
-            op::READ_LOCAL_VERSION => Event::read(opcode, &VERSION),
-            op::READ_LOCAL_FEATURES => Event::read(opcode, &FEATURES),
-            op::READ_LOCAL_NAME => Event::read(opcode, &self.name),
-            op::HOST_BUFFER_SIZE
-            | op::HOST_FLOW_CONTROL
-            | op::WRITE_ACCEPT_TIMEOUT
-            | op::WRITE_PAGE_TIMEOUT
-            | op::WRITE_CLASS_OF_DEVICE => Event::complete(opcode, &[0x00]),
-            _ => {
-                let step_hz = self.step_hz;
-                let mut c = Controller {
-                    scan: &mut self.scan,
-                    name: &mut self.name,
-                    inquiry_done_at: &mut self.inquiry_done_at,
-                };
-                c.answer(opcode, params, ADDRESS, now, step_hz).unwrap_or_else(|| {
-                    self.n_unknown += 1;
-                    Event::complete(opcode, &[0x01])
-                })
-            }
-        };
-        self.send(e.bytes(), now);
+        self.fetch(now);
     }
 }

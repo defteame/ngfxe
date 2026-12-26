@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The Bluetooth controller behind each module's own host interface, with nobody around: it answers what the phone's
+//! The Bluetooth controller behind the 6230's module, with nobody around: it answers what the phone's
 //! Bluetooth menus send as the Bluetooth specification has a controller answer when no other device is in range, and an
 //! inquiry ends after its own length with no device found. It has no links, no radio and no peers \[S\]; a device in
-//! range would be answered for here.
+//! range would be answered for by [`crate::controller`], which the other modules have.
 //!
 //! The packets are the specification's UART transport's: a type ([`kind`]), then the command, data or event. What the
 //! controller keeps ([`Controller`]) lies in the module's own state.

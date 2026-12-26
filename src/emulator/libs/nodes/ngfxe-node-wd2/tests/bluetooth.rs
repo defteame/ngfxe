@@ -61,11 +61,26 @@ static BLUETOOTH: Part = part(
     })],
 );
 
-/// A node with the chip, on a program that branches to itself.
-fn node() -> Wd2Node {
+/// The 6600's module, on the CBUS and the pin of its interrupt.
+static ON_THE_CBUS: Part = part(
+    "N430",
+    PartRef::Bluetooth(&wireless::LRB5_0700101),
+    &[Attach::Wd2(Wd2Point::CbusBluetooth {
+        device: Fact::c(5, HERE),
+        interrupt: Fact::c(Wd2Pin::genio(22), HERE),
+    })],
+);
+
+/// A node with `part`, on a program that branches to itself.
+fn with(part: &'static Part) -> Wd2Node {
     let mut p = Program::new(vec![0xEAFF_FFFE]);
-    p.more.push(&BLUETOOTH);
+    p.more.push(part);
     p.build()
+}
+
+/// A node with the chip.
+fn node() -> Wd2Node {
+    with(&BLUETOOTH)
 }
 
 /// `steps` more.
@@ -221,9 +236,9 @@ fn started() -> Wd2Node {
     n
 }
 
-/// A board without the chip has the FBUS cable's port alone; with it, the air's too.
+/// A board without a Bluetooth module has the FBUS cable's port alone; with the 7610's or the 6600's, the air's too.
 #[test]
-fn the_air_s_port_comes_with_the_chip() {
+fn the_air_s_port_comes_with_the_module() {
     let names = |n: &Wd2Node| {
         let mut out = Vec::new();
         n.host_ports(&mut out);
@@ -236,7 +251,12 @@ fn the_air_s_port_comes_with_the_chip() {
         0,
         "nothing waits on an empty port"
     );
-    assert_eq!(names(&node())[1], BT_PORT);
+    for part in [&BLUETOOTH, &ON_THE_CBUS] {
+        let mut n = with(part);
+        assert_eq!(names(&n)[1..], [BT_PORT]);
+        // a frame half in is taken, and waits for nothing
+        assert_eq!((n.port_send(1, &[0; 3]), n.port_pending(1)), (3, 0));
+    }
 }
 
 /// The reset's release: CTS falls and the chip's wake-up line rises 2 ms later, raising lines 1 and 4. The link's

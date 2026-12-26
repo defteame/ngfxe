@@ -22,5 +22,5 @@ give it.
 - `controller`: the Bluetooth controller itself, for any module's transport: searches, names, links and their data with
   both flow controls, pairing's outcome, roles and modes, with the other device a station on the air
   (`ngfxe-bluetooth`). Nested in its module's section.
-- `hci`: what both modules' controllers do behind their registers: the standard commands a phone sends with nobody
-  around. No state of its own.
+- `hci`: what the 6230's module does behind its UART instead of `controller`: the standard commands a phone sends with
+  nobody around. No state of its own.

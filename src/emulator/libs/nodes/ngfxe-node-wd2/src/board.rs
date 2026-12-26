@@ -391,9 +391,8 @@ mod tests {
             id: 0x0400,
             interrupt: false,
         });
-        let select = |parts: &'static [&'static Part]| {
-            crate::builder::bluetooth(&board(parts), &uem, Some(&gauge)).map(|b| b.map(|b| (b.device, b.pin)))
-        };
+        let select =
+            |parts: &'static [&'static Part]| crate::builder::bluetooth_place(&board(parts), &uem, Some(&gauge));
         let bt = PartRef::Bluetooth(&wireless::LRB5_0700101);
         let at = |device, interrupt| Box::leak(Box::new([Attach::Wd2(Wd2Point::CbusBluetooth { device, interrupt })]));
         let d = |d| Fact::d(d, "ngfxe:a test's device");

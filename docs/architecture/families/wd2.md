@@ -162,8 +162,8 @@ for the time and the date; then it registers on the built-in network, shows its 
 network's pages.
 
 The 6600's Bluetooth module is not on the accessory interface's port as the 7610's is, but on the CBUS, with an
-interrupt on GenIO 22: `ngfxe-part-wireless::lrb5`, a controller with nobody around. Without an answer from the module
-the phone's Bluetooth software tries again without end and the phone hardly sleeps \[C:run\].
+interrupt on GenIO 22: `ngfxe-part-wireless::lrb5`. Behind both is the same controller (`controller`). Without an answer
+from the module the phone's Bluetooth software tries again without end and the phone hardly sleeps \[C:run\].
 
 The assembly test `wd2_board` runs a synthetic ARM program on each board. It checks the power-key release,
 timer reloads, display writes and the rocker input levels the MCU reads. The 7610 reads its rocker
