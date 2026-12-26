@@ -4,8 +4,9 @@
 //! vCalendar 1.0 §2; RFC 2425 §5.8 and RFC 2426 for 3.0; read for facts).
 //!
 //! Lines are unfolded (a line starting with a space or a tab continues the one before, RFC 2425 §5.8.1; vCard 2.1's
-//! folding is the same whitespace rule), and a quoted-printable one continues where it ends in `=`. Property names and
-//! what parameters say compare without case; parameters (`TEL;CELL;TYPE=…`) are kept as written.
+//! folding is the same whitespace rule), and a quoted-printable one continues where it ends in `=`; some phones begin
+//! such a line with a space of their own \[C:run: 3220 06.22, 6020 05.22\]. Property names and what parameters say
+//! compare without case; parameters (`TEL;CELL;TYPE=…`) are kept as written.
 
 use alloc::borrow::Cow;
 use alloc::string::String;
@@ -138,6 +139,8 @@ impl Property {
                     out.push_str("=\r\n");
                     line = 0;
                 }
+                // a space at a line's beginning is read as a phone's own
+                let some = if line == 0 && some == " " { "=20" } else { some };
                 out.push_str(some);
                 line = line.saturating_add(some.len());
                 rest = more;
@@ -151,11 +154,19 @@ impl Property {
     /// `value`, all of this property's or a part of it, in its character set.
     fn decoded(&self, value: &str) -> String {
         if !self.says("QUOTED-PRINTABLE") {
-            return String::from(value);
+            // `readable` gave each octet as the character of its number
+            let own = |c: char| u8::try_from(c).map_or(c, cyrillic);
+            return if self.says("ISO-8859-5") {
+                value.chars().map(own).collect()
+            } else {
+                String::from(value)
+            };
         }
         let b = unquote(value);
         if self.says("ISO-8859-1") {
             latin(&b)
+        } else if self.says("ISO-8859-5") {
+            b.iter().map(|c| cyrillic(*c)).collect()
         } else {
             readable(&b).into_owned()
         }
@@ -191,6 +202,16 @@ fn latin(b: &[u8]) -> String {
     b.iter().map(|c| char::from(*c)).collect()
 }
 
+/// An octet's character in ISO 8859-5, a 6610i's character set for Cyrillic \[C:run\].
+fn cyrillic(c: u8) -> char {
+    match c {
+        0xF0 => '\u{2116}', // not-a-model-name: the numero sign
+        0xFD => '\u{A7}',
+        0xA1..=0xAC | 0xAE.. => char::from_u32(u32::from(c).saturating_add(0x360)).unwrap_or(char::from(c)),
+        _ => char::from(c),
+    }
+}
+
 /// Octets as text: UTF-8 where they are that, else ISO 8859-1, the older phones' other character set.
 #[must_use]
 pub fn readable(b: &[u8]) -> Cow<'_, str> {
@@ -204,12 +225,15 @@ pub fn properties(text: &str) -> Vec<Property> {
     let mut lines: Vec<String> = Vec::new();
     // what the last line's value is written in, as far as it says how it goes on
     let (mut quoted, mut base64) = (false, false);
+    // where the last line's value goes on after an `=`
+    let mut soft: Vec<usize> = Vec::new();
     for raw in text.split('\n') {
         let line = raw.strip_suffix('\r').unwrap_or(raw);
         if let Some(last) = lines.last_mut() {
             // quoted-printable soft line breaks (vCard 2.1): a value ending in '=' continues on the next line
             if quoted && last.ends_with('=') {
                 last.pop();
+                soft.push(last.len());
                 last.push_str(line);
                 continue;
             }
@@ -219,11 +243,13 @@ pub fn properties(text: &str) -> Vec<Property> {
                 continue;
             }
         }
+        unfold(lines.last_mut(), &mut soft);
         let head = line.split(':').next().unwrap_or("").to_ascii_uppercase();
         quoted = head.contains("QUOTED-PRINTABLE");
         base64 = head.contains("BASE64") || head.contains("ENCODING=B");
         lines.push(String::from(line));
     }
+    unfold(lines.last_mut(), &mut soft);
     let mut out = Vec::new();
     for l in lines {
         let Some((head, value)) = l.split_once(':') else {
@@ -240,6 +266,19 @@ pub fn properties(text: &str) -> Vec<Property> {
         });
     }
     out
+}
+
+/// Takes the phone's own spaces out of `line`, a value in quoted-printable that went on at each of `soft`: every one of
+/// its lines begins with one then.
+fn unfold(line: Option<&mut String>, soft: &mut Vec<usize>) {
+    let at = core::mem::take(soft);
+    if let Some(line) = line
+        && at.iter().all(|k| line.get(*k..).is_some_and(|l| l.starts_with(' ')))
+    {
+        for k in at.iter().rev() {
+            line.remove(*k);
+        }
+    }
 }
 
 /// Whether `text` is one line of ASCII.
@@ -300,6 +339,25 @@ mod tests {
         assert_eq!(one("NOTE:one \r\n two\r\n\tthree").value, "one twothree");
         let q = one("NOTE;ENCODING=QUOTED-PRINTABLE:a=C3=\r\n=B6b=\r\n c");
         assert_eq!(q.text(), "a\u{f6}b c");
+        // a phone's own space at each line's beginning, in the midst of a letter and of a word
+        let q = one("N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D0=9F=D0=\r\n =B5=\r\n  a;b");
+        assert_eq!(q.parts(false), ["\u{41f}\u{435} a", "b"]);
+        assert_eq!(
+            one("SUMMARY;QUOTED-PRINTABLE:the fenc=\r\n e and").text(),
+            "the fence and"
+        );
+        // a file of ours: each space reads back, wherever its line ends
+        for n in 0..80 {
+            let text = alloc::format!("{} {}\u{e4}", "a".repeat(n), "b c ".repeat(40));
+            let p = Property {
+                name: String::from("NOTE"),
+                params: alloc::vec![String::from("VERSION=3.0")],
+                value: text.clone(),
+            };
+            let mut file = String::new();
+            p.older().put(&mut file);
+            assert_eq!(one(&file).text(), text);
+        }
         // base64 with and without its indent, up to an empty line
         for sep in ["\r\n ", "\r\n"] {
             let all = alloc::format!("PHOTO;BASE64:QUJD{sep}REVG\r\n\r\nTEL:1");
@@ -314,6 +372,15 @@ mod tests {
         assert_eq!(one("N;CHARSET=ISO-8859-1;QUOTED-PRINTABLE:J=F6rg").text(), "J\u{f6}rg");
         assert_eq!(one("N;QUOTED-PRINTABLE:J=F6rg").text(), "J\u{f6}rg");
         assert_eq!(one("N;CHARSET=UTF-8;QUOTED-PRINTABLE:=D0=9E").text(), "\u{41e}");
+        let q = one("SUMMARY;CHARSET=ISO-8859-5;QUOTED-PRINTABLE:=BA=E3=DF=D8=E2=D8 =E5=DB=F6=D1 =F01");
+        assert_eq!(
+            q.text(),
+            "\u{41a}\u{443}\u{43f}\u{438}\u{442}\u{438} \u{445}\u{43b}\u{456}\u{431} \u{2116}1" // not-a-model-name: the numero sign
+        );
+        // as a 6610i writes it, and in UTF-8 whatever it says
+        let raw = readable(b"N;CHARSET=ISO-8859-5:\xBF\xD5\xE2;\xBE a");
+        assert_eq!(one(&raw).parts(false), ["\u{41f}\u{435}\u{442}", "\u{41e} a"]);
+        assert_eq!(one("N;CHARSET=ISO-8859-5:\u{41f}").text(), "\u{41f}");
         assert_eq!(readable(b"\xEF\xBB\xBFx"), "x");
         // no escape at the end, and none that is no number
         assert_eq!(one("N;QUOTED-PRINTABLE:a=4").text(), "a=4");

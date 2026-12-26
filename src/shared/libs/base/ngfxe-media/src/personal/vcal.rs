@@ -197,7 +197,7 @@ fn kind(body: &[&Property]) -> Option<EventKind> {
     if text(body, "CATEGORIES", false).eq_ignore_ascii_case("SPECIAL OCCASION") {
         return Some(EventKind::Birthday);
     }
-    const WORDS: [(&str, EventKind); 9] = [
+    const WORDS: [(&str, EventKind); 10] = [
         ("MEETING", EventKind::Meeting),
         ("APPOINTMENT", EventKind::Meeting),
         ("PHONE CALL", EventKind::Call),
@@ -207,6 +207,7 @@ fn kind(body: &[&Property]) -> Option<EventKind> {
         ("REMINDER", EventKind::Reminder),
         ("MEMO", EventKind::Memo),
         ("EVENT", EventKind::Memo),
+        ("MISCELLANEOUS", EventKind::Memo),
     ];
     ["X-EPOCAGENDAENTRYTYPE", "CATEGORIES"].iter().find_map(|name| {
         let said = find(body, name)?.value.to_ascii_uppercase();
@@ -325,8 +326,8 @@ fn todo(body: &[&Property], newer: bool) -> Todo {
     let due = find(body, "DUE")
         .or_else(|| find(body, "DTSTART"))
         .and_then(|p| time(&p.value))
-        // the 6220 gives a to-do without a day the first of its calendar [C:run]
-        .filter(|&d| When::new(1980, 1, 1, 0, 0, 0) != Some(d));
+        // a to-do without a day has the first of the phone's calendar: the 6220's, the 5140's [C:run]
+        .filter(|&d| ![1980, 2002].contains(&d.year) || (d.month, d.day, d.hour, d.minute) != (1, 1, 0, 0));
     let summary = text(body, "SUMMARY", newer);
     let number = find(body, "PRIORITY").and_then(|p| p.value.trim().parse::<u8>().ok());
     Todo {
@@ -515,6 +516,8 @@ mod tests {
             (e.kind, e.text.as_str(), e.repeat),
             (EventKind::Anniversary, "Mum", Some(Repeat::Yearly))
         );
+        let e = one("DTSTART:20261229T000000\r\nCATEGORIES:MISCELLANEOUS\r\nSUMMARY:Holiday");
+        assert_eq!((e.kind, e.text.as_str()), (EventKind::Memo, "Holiday"));
         let e = one(
             "SUMMARY:Ann\r\nDTSTART:20261224T000000\r\nCATEGORIES:SPECIAL OCCASION\r\n\
              X-EPOCAGENDAENTRYTYPE:ANNIVERSARY\r\nAALARM:20261224T080000;;0;\r\n\

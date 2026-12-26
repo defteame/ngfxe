@@ -215,3 +215,138 @@ fn what_was_read_is_added_to() {
     });
     assert!(p.calls.is_some() && p.contacts.is_some() && p.messages.is_none());
 }
+
+/// A Cyrillic name and a to-do without a day in Cyrillic, a long text and a memo, in each phone's own words \[C:run\]:
+/// what somebody saved here and synchronised, as the phone gives it back. The 6220's older software has nothing in
+/// place of letters it can't write.
+#[test]
+fn what_each_phone_writes_is_read_whole() {
+    let phones: [(&str, bool, [&[u8]; 4]); 6] = [
+        // the 6220's 06.34
+        (
+            "quoted, its clock's first day",
+            true,
+            [
+                b"N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D0=9F=D0=B5=D1=82=D1=80=D0=B5=D0=\r\n\
+              =BD=D0=BA=D0=BE;=D0=9E=D0=BA=D1=81=D0=B0=D0=BD=D0=B0\r\n",
+                b"DUE:19800101T000000\r\nDTEND:19800101T000000\r\nPRIORITY:2\r\nSTATUS:NEEDS ACTION\r\n\
+              SUMMARY;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D0=9A=D1=83=D0=BF=D0=B8=D1=\r\n\
+              =82=D0=B8 =D1=85=D0=BB=D1=96=D0=B1\r\n",
+                b"DTSTART:20261230T180000\r\nDTEND:20261230T190000\r\nCATEGORIES:MEETING\r\n\
+              SUMMARY;ENCODING=QUOTED-PRINTABLE:The meeting about the garden and the fenc=\r\n\
+              e and who pays for the new gate in spring\r\n",
+                b"DTSTART:20261229T000000\r\nDTEND:20261229T000000\r\nCATEGORIES:MISCELLANEOUS\r\nSUMMARY:Holiday\r\n",
+            ],
+        ),
+        // the 6220's 04.08
+        (
+            "without the letters it can't write",
+            false,
+            [
+                b"N\r\n",
+                b"DUE:20020101T252500\r\nPRIORITY:2\r\nSTATUS:ACTION\r\nSUMMARY\r\nDESCRIPTION:\r\n",
+                b"DTSTART:20261230T180000\r\nDTEND:20261230T190000\r\n\
+              SUMMARY:The meeting about the garden and the fence and who pays for the new gate in spring\r\n\
+              DESCRIPTION:\r\nCATEGORIES:MEETING\r\n",
+                b"DTSTART:20261229T000000\r\nDTEND:20261229T000000\r\nSUMMARY:Holiday\r\nDESCRIPTION:\r\n\
+              CATEGORIES:MISCELLANEOUS\r\n",
+            ],
+        ),
+        // the 5140's 03.17
+        (
+            "quoted, a later first day",
+            true,
+            [
+                b"N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D0=9F=D0=B5=D1=82=D1=80=D0=B5=D0=\r\n\
+              =BD=D0=BA=D0=BE;=D0=9E=D0=BA=D1=81=D0=B0=D0=BD=D0=B0\r\n",
+                b"DUE:20020101T000000\r\nDTEND:20020101T000000\r\nPRIORITY:2\r\nSTATUS:NEEDS ACTION\r\n\
+              SUMMARY;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D0=9A=D1=83=D0=BF=D0=B8=D1=\r\n\
+              =82=D0=B8 =D1=85=D0=BB=D1=96=D0=B1\r\n",
+                b"DTSTART:20261230T180000\r\nDTEND:20261230T190000\r\nCATEGORIES:MEETING\r\n\
+              SUMMARY;ENCODING=QUOTED-PRINTABLE:The meeting about the garden and the fenc=\r\n\
+              e and who pays for the new gate in spring\r\n",
+                b"DTSTART:20261229T000000\r\nDTEND:20261229T000000\r\nCATEGORIES:MISCELLANEOUS\r\nSUMMARY:Holiday\r\n",
+            ],
+        ),
+        // the 3220's 06.22 and the 6020's 05.22
+        (
+            "quoted, a space before a line's rest",
+            true,
+            [
+                b"N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D0=9F=D0=B5=D1=82=D1=80=D0=B5=D0=\r\n\
+              \x20=BD=D0=BA=D0=BE;=D0=9E=D0=BA=D1=81=D0=B0=D0=BD=D0=B0\r\n",
+                b"PRIORITY:2\r\nSTATUS:NEEDS ACTION\r\n\
+              SUMMARY;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D0=9A=D1=83=D0=BF=D0=B8=D1=\r\n\
+              \x20=82=D0=B8 =D1=85=D0=BB=D1=96=D0=B1\r\n",
+                b"DTSTART:20261230T180000\r\nDTEND:20261230T190000\r\nCATEGORIES:MEETING\r\n\
+              SUMMARY;ENCODING=QUOTED-PRINTABLE:The meeting about the garden and the fenc=\r\n\
+              \x20e and who pays for the new gate in spring\r\n",
+                b"DTSTART:20261229T000000\r\nDTEND:20261229T000000\r\nCATEGORIES:MISCELLANEOUS\r\nSUMMARY:Holiday\r\n",
+            ],
+        ),
+        // the 6610i's 04.40 and the 7250i's 05.41
+        (
+            "ISO 8859-5",
+            true,
+            [
+                b"N;CHARSET=ISO-8859-5:\xbf\xd5\xe2\xe0\xd5\xdd\xda\xde;\xbe\xda\xe1\xd0\xdd\xd0\r\n",
+                b"DUE:20020101T252500\r\nPRIORITY:2\r\nSTATUS:ACTION\r\n\
+              SUMMARY;CHARSET=ISO-8859-5:\xba\xe3\xdf\xd8\xe2\xd8 \xe5\xdb\xf6\xd1\r\nDESCRIPTION:\r\n",
+                b"DTSTART:20261230T180000\r\nDTEND:20261230T190000\r\n\
+              SUMMARY:The meeting about the garden and the fence and who pays for the new gate in spring\r\n\
+              DESCRIPTION:\r\nCATEGORIES:MEETING\r\n",
+                b"DTSTART:20261229T000000\r\nDTEND:20261229T000000\r\nSUMMARY:Holiday\r\nDESCRIPTION:\r\n\
+              CATEGORIES:MISCELLANEOUS\r\n",
+            ],
+        ),
+        // the 6230's 05.50
+        (
+            "quoted, a to-do without a day",
+            true,
+            [
+                b"N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D0=9F=D0=B5=D1=82=D1=80=D0=B5=D0=\r\n\
+              =BD=D0=BA=D0=BE;=D0=9E=D0=BA=D1=81=D0=B0=D0=BD=D0=B0\r\n",
+                b"PRIORITY:2\r\nSTATUS:NEEDS ACTION\r\n\
+              SUMMARY;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D0=9A=D1=83=D0=BF=D0=B8=D1=\r\n\
+              =82=D0=B8 =D1=85=D0=BB=D1=96=D0=B1\r\n",
+                b"DTSTART:20261230T180000\r\nDTEND:20261230T190000\r\nCATEGORIES:MEETING\r\n\
+              SUMMARY;ENCODING=QUOTED-PRINTABLE:The meeting about the garden and the fenc=\r\n\
+              e and who pays for the new gate in spring\r\n",
+                b"DTSTART:20261229T000000\r\nDTEND:20261229T000000\r\nCATEGORIES:MISCELLANEOUS\r\nSUMMARY:Holiday\r\n",
+            ],
+        ),
+    ];
+    for (phone, cyrillic, [name, to_do, long, memo]) in phones {
+        let card = [&b"BEGIN:VCARD\r\nVERSION:2.1\r\n"[..], name, b"TEL:1\r\nEND:VCARD\r\n"].concat();
+        let c = vcard::read(&card).remove(0).contact;
+        let (person, task) = if cyrillic {
+            (
+                "\u{41e}\u{43a}\u{441}\u{430}\u{43d}\u{430} \u{41f}\u{435}\u{442}\u{440}\u{435}\u{43d}\u{43a}\u{43e}",
+                "\u{41a}\u{443}\u{43f}\u{438}\u{442}\u{438} \u{445}\u{43b}\u{456}\u{431}",
+            )
+        } else {
+            ("", "")
+        };
+        assert_eq!((c.name.as_str(), c.numbers.len()), (person, 1), "{phone}");
+        let calendar = |what: &str, of: &[u8]| {
+            let head = alloc::format!("BEGIN:VCALENDAR\r\nVERSION:1.0\r\nBEGIN:{what}\r\n");
+            let end = alloc::format!("END:{what}\r\nEND:VCALENDAR\r\n");
+            vcal::read(&[head.as_bytes(), of, end.as_bytes()].concat())
+        };
+        let c = calendar("VTODO", to_do).todos.remove(0);
+        assert_eq!((c.text.as_str(), c.due), (task, None), "{phone}");
+        let c = calendar("VEVENT", long).events.remove(0);
+        assert_eq!(
+            c.text, "The meeting about the garden and the fence and who pays for the new gate in spring",
+            "{phone}"
+        );
+        assert_eq!(
+            (c.kind, c.start),
+            (EventKind::Meeting, Some(at("2026-12-30T18:00:00"))),
+            "{phone}"
+        );
+        let c = calendar("VEVENT", memo).events.remove(0);
+        assert_eq!((c.kind, c.text.as_str()), (EventKind::Memo, "Holiday"), "{phone}");
+        assert_eq!(c.start, Some(at("2026-12-29T00:00:00")), "{phone}");
+    }
+}
