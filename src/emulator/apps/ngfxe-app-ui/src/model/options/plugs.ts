@@ -6,7 +6,6 @@
 // own).
 
 import type { Face, PhoneOptions, PhoneStatus } from "../../core/types";
-import { keyDown } from "../status/status";
 
 /** The plugs of a phone's options. */
 type Plugs = Pick<PhoneOptions, "charger" | "headset" | "sim_holder" | "pop_port">;
@@ -105,11 +104,6 @@ export function popPortSteps(face: Face, s: PhoneStatus, want: string): string[]
  *  with a button of its own. */
 export function buttonIn(face: Face, s: PhoneStatus): boolean {
   return s.headset || WITH_BUTTON.includes(onLine(face, s));
-}
-
-/** Whether a phone key (no plug's) is down: the press the phone notices a pulled-out identified accessory at. */
-export function keyPressed(face: Face, s: Pick<PhoneStatus, "keys_down">): boolean {
-  return face.kinds.some((kind, i) => kind !== "plug" && keyDown(s, i));
 }
 
 /** The option a `kind` connector's row keeps (the Pop-Port's: `popPortOptions`). */

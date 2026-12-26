@@ -485,7 +485,7 @@ describe("the connectors, a group of Actions", () => {
     expect(cmd).toHaveBeenLastCalledWith({ cmd: "plug", connector: "pop-port", accessory: "headset" });
     expect(await within(group).findByRole("button", { name: /^Headset button ?, No headset$/ })).toBeInTheDocument();
     expect(port.value).toBe("");
-    // an identified accessory chosen, then None: pulled out, said until the phone's next key press
+    // an identified accessory chosen, then None: pulled out
     fireEvent.change(port, { target: { value: "car-kit" } });
     await waitFor(() => {
       expect(port.value).toBe("car-kit");
@@ -495,7 +495,6 @@ describe("the connectors, a group of Actions", () => {
     await waitFor(() => {
       expect(port.value).toBe("");
     });
-    expect(group.querySelector("[data-pop-port-pulled]")?.textContent).toBe("The phone notices at its next key press.");
   });
 
   it("works the headset's button with the basic headset and with one that names itself", async () => {

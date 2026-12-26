@@ -4,11 +4,9 @@
 //! and the like on the Pop-Port's accessory line, which every phone whose Pop-Port takes them has
 //! ([`crate::options::PhoneOptions::pop_port`] keeps the one plugged in). A page shows the core's text as given.
 //!
-//! What the phone does \[C:run, RH-20 06.34\]: one plugged in is identified at once, its icon on the idle screen within
-//! about 3 s; one pulled out is noticed when the phone next talks to it (after a key press its measurements fail, it
-//! switches the accessory's supply off and the icon goes). Without a key press it does not look again: pulled out at
-//! the idle screen, the supply stayed on and no measurement came in 15 G steps, about 9.6 min of phone time (06.34 and
-//! the 6610i's 04.40 alike) \[C:run\].
+//! What the phone does \[C:run, every released build whose Pop-Port takes them\]: one plugged in is identified at once,
+//! its icon on the idle screen within about 3 s; one pulled out is noticed at once too, by the edge of the line, and its
+//! icon goes.
 
 use crate::command::Notice;
 
@@ -23,7 +21,7 @@ pub fn unknown(title: &str) -> Notice {
 }
 
 /// The answer when the accessory `title` goes in (`going_in`: the phone identifies it and shows its icon) or comes out
-/// (noticed when the phone next talks to it: after a key press, its icon goes).
+/// (its icon goes).
 #[must_use]
 pub fn plugged(title: &str, going_in: bool) -> Notice {
     Notice::info(if going_in {

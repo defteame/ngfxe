@@ -183,9 +183,6 @@ export interface PhoneSession {
   pose?: number;
   /** Counts the power-ons: each has its own screen canvas (a restarted core draws on a new one). */
   session: number;
-  /** An identified accessory pulled out of the Pop-Port that the phone has not noticed yet: it does at its next key
-   *  press (`../model/options/connectorWords.ts`'s `POP_PORT_PULLED`). */
-  popPortPulled?: boolean;
   /** *Switch on or off* pressed while the phone is on: the machine's time then (ms), kept until the phone is off, or
    *  until [[SWITCH_OFF_MS]] of its time went by without that (`pressPower`). The phone's state says "Switching off…":
    *  the core presses once the phone takes it, the start's own hold over, which on some phones is seconds later. */

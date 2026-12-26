@@ -347,8 +347,7 @@ The other phones' Pop-Port takes one accessory at a time. It is one choice, in b
   stand.
 
 Choose it before a start or while the phone runs. *Headset button* presses the button of either headset, of the loopset
-and of the music stand; the handsfree and the car kit have none. The phone notices an identified accessory pulled out
-at its next key press, and the row says so until then.
+and of the music stand; the handsfree and the car kit have none.
 
 ### Skins
 

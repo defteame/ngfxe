@@ -527,21 +527,11 @@ describe("the configuration form", () => {
     await waitFor(() => {
       expect(h.store.getState().phone?.options.pop_port).toBe("car-kit");
     });
-    // None after an identified one: pulled out, and the phone notices at its next key press, said until then
+    // None after an identified one: pulled out
     cmd.mockClear();
     await choose("", "");
     expect(cmd.mock.calls).toEqual([[{ cmd: "plug", connector: "pop-port", accessory: "car-kit" }]]);
-    const pulled = () => document.querySelector('[data-config-row="pop_port"] [data-pop-port-pulled]');
-    expect(pulled()?.textContent).toBe("The phone notices at its next key press.");
-    const key = face.names.findIndex((n, i) => face.kinds[i] === "press" && n !== "power");
-    act(() => {
-      h.store.getState().phoneCommand({ cmd: "press", key, down: true });
-      h.store.getState().phoneCommand({ cmd: "press", key, down: false });
-    });
-    await waitFor(() => {
-      expect(pulled()).toBeNull();
-    });
-    // the basic headset, then None after it: its plug in, then out, no note
+    // the basic headset, then None after it: its plug in, then out
     cmd.mockClear();
     await choose("headset", "headset");
     await choose("", "");
@@ -549,7 +539,6 @@ describe("the configuration form", () => {
       [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
       [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
     ]);
-    expect(pulled()).toBeNull();
     // from the basic headset to an identified one: the headset out, the other in
     await choose("headset", "headset");
     cmd.mockClear();

@@ -48,10 +48,6 @@ export const POP_PORT_NONE = "None";
 /** The Pop-Port row's help. */
 export const POP_PORT_NOTE = "Plug in or pull out while the phone runs.";
 
-/** What a row says after an identified accessory is pulled out, until the phone's next key press: the phone notices it
- *  only when it next talks to it (`ngfxe_app_model::accessory`). */
-export const POP_PORT_PULLED = "The phone notices at its next key press.";
-
 /** The Pop-Port's choices: none, the basic headset where the phone takes one, then each identified accessory by its
  *  title, one whose title another has already named apart (`Headset, identified`), so no two share a label. */
 export function popPortChoices(

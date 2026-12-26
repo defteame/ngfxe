@@ -221,14 +221,13 @@ fn as_the_apps_make_it() -> Vec<String> {
     args
 }
 
-/// At the idle screen: the car kit in (its icon), out and a key pressed (the phone notices at its next exchange: the
-/// plain idle screen), the loopset in (another icon).
+/// At the idle screen: the car kit in (its icon), out (the plain idle screen, no key pressed), the loopset in (another
+/// icon).
 const LIVE: &str = "\
 screen idle settle=100M timeout=1500M
 plug car-kit
 screen idle-car-kit settle=50M timeout=1500M new
 unplug pop-port
-key end
 screen idle-out settle=50M timeout=1500M new
 plug loopset
 screen idle-loopset settle=50M timeout=1500M new
@@ -313,7 +312,7 @@ fn the_accessories_plug_in_and_out_while_the_phone_runs_on_every_build() {
 }
 
 /// The accessories left in at the idle screen, one after the other: the screen's hash taken [`LEFT_IN`] times, 40M steps
-/// apart, over more than twelve seconds.
+/// apart, over more than twelve seconds; then pulled out, which the phone notices by itself.
 fn left_in() -> String {
     let mut s = String::from("screen idle settle=100M timeout=1500M\n");
     for a in ["identified-headset", "loopset"] {
@@ -321,6 +320,7 @@ fn left_in() -> String {
         for n in 0..LEFT_IN {
             let _ = writeln!(s, "wait 40M\nmark {a}-{n}");
         }
+        let _ = writeln!(s, "unplug pop-port\nscreen no-{a} settle=50M timeout=1500M new");
     }
     s.push_str("end\n");
     s
@@ -382,23 +382,30 @@ fn an_accessory_left_in_presses_no_button_on_every_build() {
 
 /// The step the network calls the phone at: every build has its idle screen and the headset by then.
 const CALL_AT: &str = "1600M:+15550123";
-/// The headset that names itself put in at the idle screen; the phone rings, and the headset's button is pressed.
+/// The headset that names itself put in at the idle screen; the phone rings, and the headset's button is pressed, and
+/// once more eight seconds on. The ringing screen never stands still on some phones, so the script waits a time that is
+/// past the call on every build.
 const ANSWER: &str = "\
 screen idle settle=100M timeout=1500M
 plug identified-headset
 screen headset settle=20M timeout=1500M new
-screen ringing timeout=1500M new
+wait 1700M
+mark ringing
 key hook hold=5M
-wait 60M
+wait 200M
+mark talking
+key hook hold=5M
+wait 200M
+mark ended
 end
 ";
 
 /// On each tested UPP build whose accessory table holds the headset that names itself, made as the apps make it: the
-/// headset's own button, the hook key, answers a call.
+/// headset's own button, the hook key, answers a call and ends it.
 #[test]
 #[ignore = "a firmware trial: the default tier's accessory step (cargo xtask validate --tier default)"]
-fn the_button_of_a_headset_that_names_itself_answers_a_call_on_every_build() {
-    let test = "accessory_trial::the_button_of_a_headset_that_names_itself_answers_a_call_on_every_build";
+fn the_button_of_a_headset_that_names_itself_answers_and_ends_a_call_on_every_build() {
+    let test = "accessory_trial::the_button_of_a_headset_that_names_itself_answers_and_ends_a_call_on_every_build";
     let builds = ngfxe_tests::builds().family("upp").trialled().selected();
     let scratch = TempDir::new("accline-answer").expect("a scratch directory");
     let scn = scratch.path().join("answer.scn");
@@ -423,13 +430,21 @@ fn the_button_of_a_headset_that_names_itself_answers_a_call_on_every_build() {
         let of_call = |l: &&str| l.starts_with("NET ") && l.contains("call");
         let said: Vec<&str> = out.lines().filter(of_call).collect();
         let answered = said.iter().any(|l| l.contains("the phone answers: call active"));
-        say(&format!("{test}: {id}: answered {answered}: {}", said.join(" | ")));
-        if !answered {
+        let ended = said.iter().any(|l| l.contains("cleared by the phone"));
+        say(&format!(
+            "{test}: {id}: answered {answered}, ended {ended}: {}",
+            said.join(" | ")
+        ));
+        if !(answered && ended) {
             wrong.push(id);
         }
         ran += 1;
     }
-    assert!(wrong.is_empty(), "{test}: not answered: {}", wrong.join(", "));
+    assert!(
+        wrong.is_empty(),
+        "{test}: not answered, or not ended: {}",
+        wrong.join(", ")
+    );
     say(&format!("{test}: PASS on {ran} build(s)"));
 }
 

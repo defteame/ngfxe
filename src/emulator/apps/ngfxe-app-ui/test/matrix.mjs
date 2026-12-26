@@ -2264,8 +2264,7 @@ const SCREENS = {
           await d.shot(`phone-tablet-menu-${menu.toLowerCase()}`);
           await d.escape();
         });
-    // the Pop-Port's one choice: a headset in, in Actions' Connectors (its button up); an identified accessory just
-    // pulled out, the configuration's row saying the phone notices at its next key press
+    // the Pop-Port's one choice: a headset in, in Actions' Connectors (its button up)
     const popPort = async (where, value) => {
       const sel = `[data-section-body="${where}"] select[name="${where === "actions" ? "actions_pop_port" : "pop_port"}"]`;
       if (!(await d.has(sel))) d.absent("no Pop-Port on this phone");
@@ -2288,14 +2287,6 @@ const SCREENS = {
       d.undo(() => popPort("actions", ""));
       await d.reveal('[data-section-body="actions"] [data-menu-group="connectors"]');
       await d.shot("phone-actions-headset");
-    });
-    await d.state("config-pop-port-pulled", async () => {
-      await section(d, "config");
-      await popPort("config", "car-kit");
-      await popPort("config", "");
-      await d.wait('[data-config-row="pop_port"] [data-pop-port-pulled]', 5000);
-      await d.reveal('[data-config-row="pop_port"]');
-      await d.shot("config-pop-port-pulled");
     });
     await d.state("phone-developer", async () => {
       await section(d, "config");

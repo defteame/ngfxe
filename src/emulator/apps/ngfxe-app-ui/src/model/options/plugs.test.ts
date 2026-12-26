@@ -12,7 +12,6 @@ import {
   BASIC_HEADSET,
   buttonIn,
   keptAfter,
-  keyPressed,
   onLine,
   pinField,
   pinIn,
@@ -146,13 +145,6 @@ describe("the Pop-Port's one choice", () => {
     expect(buttonIn(face, status({}))).toBe(false);
     expect(buttonIn(face, status({ headset: true }))).toBe(true);
     expect([on("identified-headset"), on("loopset"), on("car-kit")]).toEqual([true, true, false]);
-  });
-
-  it("notices a pulled-out identified accessory at a phone key's press, not a plug's", () => {
-    expect(keyPressed(face, { keys_down: 0 })).toBe(false);
-    expect(keyPressed(face, { keys_down: 2 ** 1 })).toBe(false);
-    expect(keyPressed(face, { keys_down: 2 ** 3 })).toBe(true);
-    expect(keyPressed(face, { keys_down: 2 ** 1 + 2 ** 3 })).toBe(true);
   });
 });
 

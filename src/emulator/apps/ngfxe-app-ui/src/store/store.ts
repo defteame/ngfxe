@@ -85,7 +85,7 @@ import { closedPageSlice } from "./closedPage";
 import { voteCardSlice } from "./voteCard";
 import { tryItSlice } from "./tryIt";
 import { COUNTS_KEY } from "./counts";
-import { keptAfter, keyPressed, onLine, popPortSteps } from "../model/options/plugs";
+import { keptAfter, popPortSteps } from "../model/options/plugs";
 import { failed as failedSaves, listed, startedOrStopped, takenOver } from "../model/options/saved";
 import { feelSlice, followMotor, followVibra } from "./feel";
 import { runWindowCommand } from "./windowCommands";
@@ -536,8 +536,6 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         if (since != null && (!status.powered || status.guest_ms - since > SWITCH_OFF_MS)) {
           patchPhone({ poweringOff: null });
         }
-        // an identified accessory pulled out: noticed at the phone's next key press (a plug's is none)
-        if (p?.popPortPulled === true && keyPressed(p.face, status)) patchPhone({ popPortPulled: false });
         // a link that asked for a free port has one: the phone keeps it
         const ports = p ? portsFound(p.options, status.links) : null;
         if (p && ports !== null) {
@@ -1508,13 +1506,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const p = get().phone;
         const port = p?.face.connectors.find((c) => c.kind === "pop-port");
         if (!p || port === undefined) return;
-        const line = onLine(p.face, p.status);
-        const steps = popPortSteps(p.face, p.status, want);
-        for (const accessory of steps) get().phoneCommand({ cmd: "plug", connector: port.id, accessory });
-        // the identified accessory on the line pulled out (nothing or the basic headset in its place): the phone notices
-        // at its next key press
-        if (line !== "" && steps.includes(line)) patchPhone({ popPortPulled: true });
-        else if (steps.length > 0) patchPhone({ popPortPulled: false });
+        for (const accessory of popPortSteps(p.face, p.status, want))
+          get().phoneCommand({ cmd: "plug", connector: port.id, accessory });
       },
 
       runCommand(c) {

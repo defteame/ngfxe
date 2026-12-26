@@ -161,6 +161,7 @@ impl Fab {
         self.drain();
         self.d.uem.tick_adc(&mut self.cx);
         self.drain();
+        let line_taken = self.d.line_taken();
         {
             let d = &mut self.d;
             let mut target = UemOnCbus {
@@ -174,6 +175,11 @@ impl Fab {
                 lines: &mut d.lines,
             };
             d.uif.cbus.tick(&mut self.cx, &mut sink, now, &mut target);
+        }
+        if let Some(a) = self.d.accline.as_deref()
+            && a.given_back(line_taken, &self.d.uem)
+        {
+            self.d.uem.accessory_line_event(&mut self.cx);
         }
         // a retired read's `--uem-log` line: nothing prints between the UEM's observer and here
         self.obs.probe.flush(&mut self.cx.fx);

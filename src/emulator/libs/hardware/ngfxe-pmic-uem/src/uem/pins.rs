@@ -103,6 +103,23 @@ impl Uem {
         self.input_event(&mut cx.fx, true, int::HEAD);
     }
 
+    /// Whether the phone has the accessory line off HEADINT, for the UPP's serial engine that reads an identified
+    /// accessory: a UEMEK's second device's register `0x19` bit 10, else CBCtrl3R (the write side of `0x1B`) bit 13
+    /// \[C:run: 05.50 and the released builds set it before the engine's first measurement and clear it once the
+    /// accessory has answered, the 6220, the 6610i and the 7250i in CBCtrl3R, the 5140 and the 3220 in the UEMEK\].
+    ///
+    /// An accessory holds the line low, so its coming back is an edge of HEADINT
+    /// ([`Uem::accessory_line_event`]) \[D: the phone's server marks the next HEAD event as its own doing just before it
+    /// clears the bit, and drops that one; without the edge it drops the accessory's button or its pulling out
+    /// instead\]. None comes as the bit is set \[D: the server would begin the identification again for ever\].
+    #[must_use]
+    pub fn line_taken(&self) -> bool {
+        match self.uemek() {
+            Some(ek) => ek.reg[uemek::VOUT_REG] & uemek::LINE_TAKEN != 0,
+            None => self.reg[0x1B] & 0x2000 != 0,
+        }
+    }
+
     /// The headset's button: channel 13 and `UEMID1R` bit 14 (HOOK) on the change; with no headset in, nothing.
     pub fn set_hook(&mut self, cx: &mut Ctx, pressed: bool) {
         let pressed = pressed && self.headset_present;

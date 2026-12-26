@@ -14,7 +14,6 @@ import {
   menuAway,
   menuSection,
   powerOn,
-  pressPhone,
   screen,
   settledCentre,
   state,
@@ -69,10 +68,9 @@ async function rowShots(p, dir) {
  *  cover the idle screen (the network sends them at first registration; every check is held to the idle screen under
  *  them), their machine times kept (`settings_note`). At the idle screen, the *Pop-Port* choice set to the car kit while
  *  the phone runs: the screen changes (the car icon), and the Phone menu's Car kit status (what ticks its item) and the
- *  phone's options keep it. Set to None: the row says the phone notices at its next key press; End pressed: the idle
- *  screen again (the phone notices a pulled accessory at its next exchange) and the row's words gone. The loopset:
- *  another icon. Then the phone is stopped and started from its memory: the loopset kept and back on the line, its icon
- *  on the idle screen. Screens are compared by shape, whatever the display's light (`sameScreen`, `changedScreen`).
+ *  phone's options keep it. Set to None: the idle screen again, no key pressed. The loopset: another icon. Then the
+ *  phone is stopped and started from its memory: the loopset kept and back on the line, its icon on the idle screen.
+ *  Screens are compared by shape, whatever the display's light (`sameScreen`, `changedScreen`).
  *  With `shots` (a folder), the row and the idle screen with the car kit are kept there. */
 export async function popPort({
   page,
@@ -129,25 +127,16 @@ export async function popPort({
     if (shots) writeFileSync(join(shots, "pop-port-idle-car-kit.png"), Buffer.from(carShown, "base64"));
     // what the Phone menu ticks its Car kit by: the status's accessory at the Pop-Port
     const menuTicked = ((await state(p))?.phone.attached ?? []).includes("car-kit");
-    // pulled out by the row, noticed at the next key: the row says so until then
+    // pulled out by the row, which the phone notices by itself
     await set("");
     await kept("");
-    const pulled = `document.querySelector('[data-config-row="pop_port"] [data-pop-port-pulled]')?.textContent ?? null`;
-    const noted = await p.eval(pulled);
     await menuAway(p);
-    await pressPhone(p, "end");
     const out = await untilMachine(
       p,
       async () => (sameScreen(await screen(p), idle) ? true : null),
       "the idle screen without the car kit",
       { guest: 15000 },
     );
-    await menuSection(p, "config");
-    const noteGone = await until(
-      async () => ((await p.eval(pulled)) === null ? true : null),
-      10000,
-      "the pulled note gone after the key",
-    ).catch(() => false);
     // the loopset
     await set("loopset");
     await kept("loopset");
@@ -179,9 +168,7 @@ export async function popPort({
         ticked &&
         !!car &&
         menuTicked &&
-        noted === "The phone notices at its next key press." &&
         !!out &&
-        noteGone === true &&
         !!loop &&
         !!again &&
         errors.length === 0,
@@ -189,7 +176,6 @@ export async function popPort({
       settings_note: settingsNote,
       row,
       menu_ticked: menuTicked,
-      pulled_note: noted,
       errors,
     };
   } finally {

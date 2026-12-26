@@ -1858,9 +1858,8 @@ async function test_pop_port(p) {
     again = await screen(p);
   }
   await keep(p, "pop-port-started-again");
-  // pulled out, noticed at the next key
+  // pulled out, which the phone notices by itself
   await set("");
-  await pressPhone(p, "end");
   const out = await waitScreen(p, again, "the idle screen without the car kit").catch(() => null);
   await closePhone(p);
   return {

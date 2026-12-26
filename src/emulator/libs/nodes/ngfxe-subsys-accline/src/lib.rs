@@ -16,7 +16,8 @@
 //! Without the option there is no engine and no section. Fitted, the engine and the accessory are the `accline`
 //! section ([`SECTION`]), and what is on the line is state. An accessory can be plugged in or pulled
 //! out while the phone runs ([`AccLineFit::plug`]); the power chip then raises its HEAD event, the line being
-//! HEADINT's \[S\].
+//! HEADINT's \[S\]. The phone takes the line off HEADINT for the engine; given back with an accessory on it, it raises
+//! the event too ([`AccLineFit::given_back`]).
 //!
 //! The section is optional: a snapshot of a phone made without the line restores onto one with it, and
 //! [`AccLineFit::restored_without`] makes it the machine such a phone would be, with nothing on the line.
@@ -241,6 +242,13 @@ impl AccLineFit {
     #[must_use]
     pub const fn on_line(&self) -> Option<u16> {
         self.acc.identity()
+    }
+
+    /// Whether the line came back to HEADINT with an accessory holding it low, which is an edge of HEADINT: `taken` as
+    /// [`ngfxe_pmic_uem::Uem::line_taken`] was before the CBUS's transfers, `uem` after them.
+    #[must_use]
+    pub fn given_back(&self, taken: bool, uem: &ngfxe_pmic_uem::Uem) -> bool {
+        taken && !uem.line_taken() && self.on_line().is_some()
     }
 
     /// The accessory of identity `word` put in or pulled out as `how` says, at the node's tick `now` and step `steps`,

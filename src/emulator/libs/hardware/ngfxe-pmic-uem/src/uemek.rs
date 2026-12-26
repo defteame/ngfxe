@@ -80,6 +80,9 @@ pub const AUX_SELECT: u16 = 0x1000;
 pub const VOUT_REG: usize = 0x19;
 /// The supply's bit.
 pub const VOUT_BIT: u16 = 0x0080;
+/// The same register's bit that takes the accessory line off HEADINT for the UPP's serial engine
+/// ([`crate::Uem::line_taken`]).
+pub const LINE_TAKEN: u16 = 0x0400;
 
 /// Device 2's register of the trim comparator.
 pub const CAL_REG: usize = 0x17;

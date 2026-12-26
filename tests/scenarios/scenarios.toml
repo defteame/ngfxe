@@ -1030,11 +1030,11 @@ args = ["--fit", "pop-port=loopset"]
 log = ['^accline   accessory 1\.2 v1: powered=1 power-ups=[0-9]+ measured=[0-9]+ registers read=9 written=[0-9]+ inputs=0x01 outputs=0x[0-9A-F]{2}$']
 
 [scenario.accessory-plug]
-title       = "a car kit plugged in while the phone runs: identified at once; pulled out, gone at the next key; a loopset in its place"
+title       = "a car kit plugged in while the phone runs: identified at once; pulled out, gone at once; a loopset in its place"
 builds      = ["rh20-0634", "rm37-0440"]
 # The Pop-Port's accessory line ready and empty (--fit pop-port=empty). A car kit plugged in at the idle pulls the line
-# low, the power chip raises HEAD, and the phone identifies it as at power-on (the car icon). Pulled out, it is noticed
-# at the next key (End): the measurements fail, the supply goes off and the icon goes. A loopset then shows its icon.
+# low, the power chip raises HEAD, and the phone identifies it as at power-on (the car icon). Pulled out, the line's
+# edge is noticed by itself: the measurements fail, the supply goes off and the icon goes. A loopset then shows its icon.
 # The ACCESSORY lines log each plug; the report counts them.
 args = ["--fit", "pop-port=empty"]
 log = ['^ACCESSORY step [0-9]+ 2\.1 v1 in$',
@@ -1046,7 +1046,6 @@ screen idle region={softkeys} settle=100M timeout=1500M
 plug car-kit
 screen idle-car-kit region=40,68,48,20 settle=50M timeout=1500M new
 unplug pop-port
-key end
 screen idle-unplugged region=40,68,48,20 settle=50M timeout=1500M new
 plug loopset
 screen idle-loopset region=40,68,48,20 settle=50M timeout=1500M new

@@ -10,11 +10,8 @@
 //! The supply is the UEMEK's output, its second device's register `0x19` bit 7 \[C:run: 05.50 sets it after its six reads
 //! of the line with a headset put in, and clears it once it knows the headset for a plain one\].
 //!
-//! The same register's bit 10 takes the line off the power chip's HEADINT for the engine and gives it back: 05.50 sets
-//! it before the engine's measurement and clears it once the accessory has answered \[C:run\]. An accessory in holds
-//! the line low, so its coming back is an edge of HEADINT \[D: the server marks the next HEAD event as its own doing just
-//! before it clears the bit, and drops that one; without the edge it drops the accessory's pulling out instead\]. No
-//! edge comes as the bit is set \[D: the server would begin the identification again for ever\].
+//! The same register's bit 10 takes the line off the power chip's HEADINT for the engine and gives it back, an edge of
+//! HEADINT with an accessory on the line ([`ngfxe_pmic_uem::Uem::line_taken`]).
 //!
 //! Without the option there is no engine and no section, and PUP's latches answer as on a board without a Pop-Port.
 
@@ -30,9 +27,6 @@ use ngfxe_subsys_accline::Vout;
 pub use ngfxe_subsys_accline::{AccLineFit, AccessoryFit, SECTION};
 
 use crate::TikuNode;
-
-/// The UEMEK's device 2 register `0x19` ([`ngfxe_pmic_uem::uemek::VOUT_REG`]): the accessory line taken off HEADINT.
-const LINE_TAKEN: u16 = 0x0400;
 
 /// Where the Pop-Port's `VOUT` line on `n` switches the accessory supply; `None` without a Pop-Port `VOUT` line on the
 /// power chip's output.
@@ -92,13 +86,9 @@ impl crate::fabric::Fab {
 }
 
 impl crate::devs::Devs {
-    /// Whether an accessory line is fitted and taken off HEADINT for the engine ([`LINE_TAKEN`]).
+    /// Whether an accessory line is fitted and taken off HEADINT for the engine.
     pub(crate) fn line_taken(&self) -> bool {
-        self.accline.is_some()
-            && self
-                .uem
-                .uemek()
-                .is_some_and(|ek| ek.reg[ngfxe_pmic_uem::uemek::VOUT_REG] & LINE_TAKEN != 0)
+        self.accline.is_some() && self.uem.line_taken()
     }
 }
 
@@ -107,7 +97,7 @@ impl crate::fabric::Fab {
     /// with an accessory on it is an edge of HEADINT.
     pub(crate) fn line_given_back(&mut self, taken: bool) {
         let d = &mut *self.d;
-        if taken && !d.line_taken() && d.accline.as_deref().is_some_and(|a| a.on_line().is_some()) {
+        if d.accline.as_deref().is_some_and(|a| a.given_back(taken, &d.uem)) {
             d.uem.accessory_line_event(&mut self.cx);
         }
     }
