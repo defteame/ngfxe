@@ -14,9 +14,9 @@ use ngfxe_assembly::{AnyNode, Assembled, LaidImage, Request, assemble};
 use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{LaidMedia, LaidMedium};
-use ngfxe_emu_core::surface::{Applied, Input, PhoneIo, PlugHow};
-use ngfxe_emu_core::{PowerMode, StepNode};
-use ngfxe_emu_machine::{Audit, RunStop};
+use ngfxe_emu_core::surface::{Applied, Input, PhoneIo, PlugHow, Switch};
+use ngfxe_emu_core::{Diag, DiagEvent, NodeId, PowerMode, StepNode};
+use ngfxe_emu_machine::{Audit, Fire, Flow, MachineEvent, RunStop, Runner};
 use ngfxe_node_wd2::levers::ALL;
 use ngfxe_node_wd2::{MMC_SLOT, NOR_SLOT, Wd2Node, board_facts};
 
@@ -184,12 +184,17 @@ impl Program {
 
     /// A program that resets the chip by `value` at its first start and stays at its second, and the store's address.
     fn resets_once(value: u16) -> (Program, u32) {
+        Program::resets_once_for(value, 0x04)
+    }
+
+    /// ... with `reason` left before the reset.
+    fn resets_once_for(value: u16, reason: u16) -> (Program, u32) {
         let mut p = Program::new();
         let mut at = 0;
         p.unless(STARTS, 0xE351_0002, EQ, |p| {
             // CMP R1, #2
             p.set_up();
-            at = p.reset(value, 0x04);
+            at = p.reset(value, reason);
             p.stay();
         });
         p.stay();
@@ -343,6 +348,90 @@ fn a_reset_of_the_chip_starts_the_program_again() {
                 (d.uem.wd_timeout_s, d.uem.n_power_ons),
                 (17, 0),
                 "{board}: the power chip"
+            );
+        }
+    }
+}
+
+/// What a run hands the rewind ring: each failure with its step and whether an app starts the phone anew for it, and the
+/// steps of its resets.
+#[derive(Default)]
+struct Failures {
+    said: Vec<(String, u64, bool)>,
+    resets: Vec<u64>,
+}
+
+impl Failures {
+    /// Those of a run of `a` to step `until`, the ring armed or not.
+    fn of(a: &mut Assembled, armed: bool, until: u64) -> Failures {
+        assert!(a.machine.step_node_mut().set_switch(Switch::RewindTriggers(armed)));
+        let mut f = Failures::default();
+        assert_eq!(a.machine.run(&mut f, until), RunStop::Reached);
+        f
+    }
+}
+
+impl Runner<AnyNode> for Failures {
+    fn fire(&mut self, _: &mut [AnyNode], _: &mut Fire<'_>) -> Flow {
+        Flow::Go
+    }
+
+    fn diag(&mut self, _: NodeId, d: &DiagEvent) {
+        if let Diag::Rewind { what, step, reset } = &d.diag {
+            self.said.push((what.clone(), *step, *reset));
+        }
+    }
+
+    fn event(&mut self, e: &MachineEvent<'_>) {
+        if let MachineEvent::Reset { step, .. } = e {
+            self.resets.push(*step);
+        }
+    }
+}
+
+/// With the rewind ring armed, a reset the software did not plan is a failure the ring goes back before, named by its
+/// reason, and a state saved before it, loaded into a new machine, runs into the same one. The phone's own restart goes
+/// on after it. The resets the software plans, to start in another mode or after its settings were put back, are none;
+/// without the ring no reset is, and the run ends in the same state.
+#[test]
+fn an_unplanned_reset_is_a_failure_for_the_rewind_ring() {
+    let end = 2 * ROOM;
+    for board in BOARDS {
+        for (reason, armed, what) in [
+            (0x1A, true, Some("reset 0x1A")),
+            (0x0D, true, Some("reset 0x0D ASSERTION_FAILED")),
+            (0x0C, true, None),
+            (0x02, true, None),
+            (0x15, true, None),
+            (0x1A, false, None),
+        ] {
+            let case = format!("{board}: reason 0x{reason:02X}, armed {armed}");
+            let (p, _) = Program::resets_once_for(8, reason);
+            let mut a = machine(board, &p, false);
+            let f = Failures::of(&mut a, armed, end);
+            assert_eq!(seen(&a, STARTS), 2, "{case}: the run goes on");
+            let [at] = f.resets[..] else {
+                panic!("{case}: {:?}", f.resets)
+            };
+            let want: Vec<_> = what.map(|w| (String::from(w), at, false)).into_iter().collect();
+            assert_eq!(f.said, want, "{case}");
+            // the ring is no part of the run: a recording, replayed without one, ends in the same state
+            let mut plain = machine(board, &p, false);
+            assert!(Failures::of(&mut plain, false, end).said.is_empty(), "{case}");
+            assert!(
+                state(&mut a) == state(&mut plain),
+                "{case}: the same end without the ring"
+            );
+
+            let mut saver = machine(board, &p, false);
+            assert!(Failures::of(&mut saver, armed, at / 2).resets.is_empty(), "{case}");
+            let saved = state(&mut saver);
+            let mut again = machine(board, &p, false);
+            again.machine.load(&saved).unwrap();
+            assert_eq!(
+                Failures::of(&mut again, armed, end).said,
+                want,
+                "{case}: from a saved state"
             );
         }
     }

@@ -144,6 +144,8 @@ pub struct Fab {
     pub abort_source: &'static str,
     /// What stops the run at the step's tail.
     pub stop: Option<String>,
+    /// `--rewind`: a reset the software does not plan goes to the runner as `Diag::Rewind`. Not state.
+    pub(crate) rewind: bool,
     /// The phone has power: false from the power chip's switch-off to the end of its power-up sequence, read again from
     /// the power chip at a restore.
     pub on: bool,
@@ -219,6 +221,7 @@ impl Fab {
             code: crate::code::CodePages::default(),
             abort_source: "",
             stop: None,
+            rewind: false,
             on: true,
             isa: None,
             isa_print: false,

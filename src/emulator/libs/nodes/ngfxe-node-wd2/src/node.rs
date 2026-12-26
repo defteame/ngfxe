@@ -34,7 +34,7 @@ use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, TraceCounts, TraceStart, names};
 use ngfxe_emu_core::surface::{
     Applied, Camera, CameraScene, FrameSource, HostPort, Input, Light, MediaView, Microphone, Panel, PhoneIo, PortKind,
-    ReportAsk, ReportSection, RtcBackup, SoundStream, SurfaceParts,
+    ReportAsk, ReportSection, RtcBackup, SoundStream, SurfaceParts, Switch,
 };
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, Jump, Node, NodeClock, Place, PowerMode, PowerNote, PowerWake, Processor, ResetKind,
@@ -1109,6 +1109,7 @@ impl StepNode for Wd2Node {
     fn sw_reset(&mut self) -> Option<ResetNote> {
         let r = self.fab.d.chip_reset.take()?;
         let note = self.fab.reset_note(&r, self.cpu.is_thumb());
+        self.fab.rewind_reset(&note);
         self.fab.chip_reset(r.value);
         self.reset_cores();
         self.refresh_agents();
@@ -1162,6 +1163,14 @@ impl PhoneIo for Wd2Node {
             self.fab.quiet_until = 0;
         }
         self.fab.levers.set(name, on)
+    }
+
+    fn set_switch(&mut self, switch: Switch) -> bool {
+        let Switch::RewindTriggers(on) = switch else {
+            return false;
+        };
+        self.fab.rewind = on;
+        true
     }
 
     fn take_xlat_caches(&mut self) -> Option<ngfxe_emu_core::XlatCaches> {

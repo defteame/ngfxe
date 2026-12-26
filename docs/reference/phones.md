@@ -571,7 +571,7 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 | Battery and charger | untested | a charger gives it another phone's readings |
 | Accessories | untested | a headset gives it another phone's readings |
 | Snapshots | partial | one taken in a call, and started again in a session of its own with the call still up. The rest is seen outside the gate only |
-| Rewind | untested | |
+| Rewind | partial | a reset its software did not plan is a failure the ring goes back before, and a state saved before it reaches the same one again: shown on a test program, not on the phone's own software ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | The phone's own extras | partial | the alarm rings at its time. The voice recorder records the microphone and plays it back; a clip recorded while the phone searches for a network misses some of its sound ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
 
 ## Nokia 6600 (NHL-10)
@@ -610,5 +610,5 @@ The 6600 is still being brought up. The apps offer it marked *Early* only where 
 | Battery and charger | untested | outside the gate, it charges, by another phone's readings |
 | Accessories | untested | outside the gate, the headset's button answers and ends a call, by another phone's readings |
 | Snapshots | partial | one taken in a call, and started again in a session of its own with the call still up. The rest is seen outside the gate only |
-| Rewind | untested | |
+| Rewind | partial | a reset its software did not plan is a failure the ring goes back before, and a state saved before it reaches the same one again: shown on a test program, not on the phone's own software ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | The phone's own extras | partial | the alarm rings at its time, and the voice recorder records the microphone and plays it back. Outside the gate, contacts, the calendar, to-do and the calculator work |

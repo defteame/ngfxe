@@ -21,8 +21,11 @@
 //! not move \[C: the two phones' schematics\]. What an SDRAM keeps while the chip is in reset is read from the boot
 //! alone, whose memory test puts back what it found \[D\].
 
+use alloc::format;
+use alloc::string::String;
+
 use ngfxe_emu_bus::{Device, DeviceSet};
-use ngfxe_emu_core::{ResetKind, ResetNote};
+use ngfxe_emu_core::{Diag, ResetKind, ResetNote};
 use ngfxe_emu_instruments::panic;
 use ngfxe_ip_upp::dspmif::wd2::McuCtrl2;
 use ngfxe_ip_upp::reset_latch;
@@ -56,6 +59,31 @@ impl Fab {
             pc: u64::from(r.pc.wrapping_sub(if thumb { 4 } else { 8 })),
             reason: code.map(u32::from).map(|c| (c, panic::ftd_reason_str(c))),
         }
+    }
+
+    /// Hands the reset `note` tells of to the rewind ring, where one is armed: a failure the ring can go back before,
+    /// unless its reason is one of the resets the software plans. It is the kernel's fault or a failed assertion, which
+    /// this family says by its reset alone: so no reset an app starts the phone anew for (`reset`), as the phone's own
+    /// restart goes on.
+    pub(crate) fn rewind_reset(&mut self, note: &ResetNote) {
+        let planned = note.reason.is_some_and(|(code, _)| panic::reset_is_planned(code));
+        if !self.rewind || planned {
+            return;
+        }
+        let mut what = String::from("reset");
+        if let Some((code, name)) = note.reason {
+            what.push_str(&format!(" 0x{code:02X}"));
+            if let Some(name) = name {
+                what.push(' ');
+                what.push_str(name);
+            }
+        }
+        let step = self.cx.steps;
+        self.cx.fx.diag(Diag::Rewind {
+            what,
+            step,
+            reset: false,
+        });
     }
 
     /// Resets the chip: its blocks, and the lines they drove. `cause`, the reset command the software stored, is what
