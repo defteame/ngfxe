@@ -10,8 +10,8 @@
 //! display (`Tones`, `Graphics`), and refuses the aliases the other phones go down by (`predefgallery`): no route here.
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsNote,
-    SettingsOta, Transport, TransportCaps, UserStep,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
+    SettingsNote, SettingsOta, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -100,6 +100,12 @@ static TRANSPORTS: [TransportCaps; 2] = [
         ev: Ev::c(INBOX_0522),
     },
 ];
+
+/// A picture of its Gallery, sent by a person.
+static SENDS: [SendCaps; 1] = sent_by_infrared(
+    "ngfxe:tests/tests/virtual_pc.rs (rm30-v0522: a picture's Options, Send, Via infrared, whole at the PC under its name, \
+     twice) [C:run]",
+);
 
 // --- the routes -----------------------------------------------------------------------------------------------------
 
@@ -222,7 +228,7 @@ pub static RM30_0522: ContentCaps = ContentCaps {
     designator: "RM-30",
     sw: sw(5, 22, "survey:content (the die rm30-v0522, factory revision 3)"),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: &SENDS,
     routes: &ROUTES_0522,
     folders: &FOLDERS_0522,
     limits: LIMITS,

@@ -142,7 +142,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Java apps | works | the built-in games, and on 03.10 its apps; apps installed over the cable and by infrared; and over the air, from the operator and from a site with page conversion on and off, in both DSP modes |
 | Camera | works | photos ([Camera](known-limitations.md#by-feature)) |
 | FM radio | works | the tuner and a station found by search (03.10); heard with a headset plugged in on every build ([FM radio](known-limitations.md#by-feature)) |
-| Infrared | works | a card and a picture received (the picture into a Gallery folder, as PC Suite sends one); content installed. Sending is untested: Gallery's *Send* makes a multimedia message on this phone ([Infrared](known-limitations.md#by-feature)) |
+| Infrared | works | a card and a picture received (the picture into a Gallery folder, as PC Suite sends one); a contact's business card sent; content installed. Gallery's *Send* makes a multimedia message on this phone ([Infrared](known-limitations.md#by-feature)) |
 | The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages; content installed ([FBUS cable](known-limitations.md#by-feature)) |
 | Phone content | works | its files read from its flash memory, its contacts, messages, calendar and calls over the cable (04.40), all saved and exported; files put into its Gallery and deleted (04.40) ([phone content](../guide/phone-content.md)) |
 | SIM | works | the built-in test SIM, its PIN asked at power-on; contacts in SIM memory (03.10) ([SIM](known-limitations.md#by-feature)) |
@@ -266,7 +266,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Java apps | works | the built-in games; apps installed over the cable; and over the air, from the operator and from a site with page conversion on and off. Installing by infrared is untested |
 | Camera | works | photos; video clips untested ([Camera](known-limitations.md#by-feature)) |
 | FM radio | works | a station found by search, heard with a headset plugged in ([FM radio](known-limitations.md#by-feature)) |
-| Infrared | works | a card and a picture received; sending untested ([Infrared](known-limitations.md#by-feature)) |
+| Infrared | works | a card and a picture received; a contact's business card sent ([Infrared](known-limitations.md#by-feature)) |
 | The cable (FBUS) and PC tools | works | gnokii and Gammu identify the phone, write and read the phonebook and read text messages ([FBUS cable](known-limitations.md#by-feature)) |
 | Phone content | works | its files read from its flash memory, its contacts, messages, calendar and calls over the cable, all saved and exported; files put into its Gallery and deleted ([phone content](../guide/phone-content.md)) |
 | SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |

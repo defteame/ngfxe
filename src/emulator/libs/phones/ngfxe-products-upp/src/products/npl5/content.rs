@@ -11,8 +11,8 @@
 //! run), `MIDlet-Data-Size` 32,768. The file's bound is RH-20 06.34's, derived.
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsNote,
-    SettingsOta, Transport, TransportCaps, UserStep,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
+    SettingsNote, SettingsOta, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -76,6 +76,12 @@ static TRANSPORTS: [TransportCaps; 2] = [
         ev: Ev::c("ngfxe:tests/tests/hostlink_irda.rs (npl5-v0317, survey:dossiers) [C:run]"),
     },
 ];
+
+/// A picture of its Gallery, sent by a person.
+static SENDS: [SendCaps; 1] = sent_by_infrared(
+    "ngfxe:tests/tests/virtual_pc.rs (npl5-v0317: a picture's Options, Send, Via infrared, whole at the PC under its name, \
+     twice) [C:run]",
+);
 
 // --- the routes -----------------------------------------------------------------------------------------------------
 
@@ -165,7 +171,7 @@ pub static NPL5_0317: ContentCaps = ContentCaps {
         "survey:dossiers (the die npl5-v0317, factory revision 3; survey:dossiers)",
     ),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: &SENDS,
     routes: &ROUTES_0317,
     folders: &FOLDERS_0317,
     limits: LIMITS_0317,

@@ -122,11 +122,20 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
             cfg!(feature = "wd2"),
             vec![Transport::Irda, Transport::Bluetooth],
         ),
+        ("nhl4jx-v0541", true, vec![Transport::Irda]),
+        ("npl5-v0317", true, vec![Transport::Irda]),
         (
             "rh12-v0550",
             cfg!(feature = "tiku"),
             vec![Transport::Irda, Transport::Bluetooth],
         ),
+        ("rh20-0408", true, vec![Transport::Irda]),
+        ("rh20-0634", true, vec![Transport::Irda]),
+        ("rm30-v0522", true, vec![Transport::Irda]),
+        ("rm37-0310", true, vec![Transport::Irda]),
+        ("rm37-0410", true, vec![Transport::Irda]),
+        ("rm37-0420", true, vec![Transport::Irda]),
+        ("rm37-0440", true, vec![Transport::Irda]),
     ];
     let want: Vec<_> = by_air
         .into_iter()
@@ -196,25 +205,25 @@ fn the_index_is_the_catalogue_s() {
     assert_eq!(n, ngfxe_catalogue::caps::all().count());
 }
 
-/// The JSON `s` without its member `"key":{…}` (an object; strings in it hold no unbalanced brace that matters, quotes
-/// and escapes are followed).
+/// The JSON `s` without its member `"key":{…}` or `"key":[…]` (strings in it hold no unbalanced brace that matters,
+/// quotes and escapes are followed).
 fn without_member(s: &str, key: &str) -> String {
-    let head = format!(",\"{key}\":{{");
+    let head = format!(",\"{key}\":");
     let Some(at) = s.find(&head) else {
         return s.to_owned();
     };
     let (mut depth, mut in_str, mut esc) = (0u32, false, false);
-    for (i, c) in s[at + head.len() - 1..].char_indices() {
+    for (i, c) in s[at + head.len()..].char_indices() {
         match (in_str, esc, c) {
             (true, true, _) => esc = false,
             (true, false, '\\') => esc = true,
             (true, false, '"') => in_str = false,
             (false, _, '"') => in_str = true,
-            (false, _, '{') => depth += 1,
-            (false, _, '}') => {
+            (false, _, '{' | '[') => depth += 1,
+            (false, _, '}' | ']') => {
                 depth -= 1;
                 if depth == 0 {
-                    let end = at + head.len() - 1 + i + 1;
+                    let end = at + head.len() + i + 1;
                     return format!("{}{}", &s[..at], &s[end..]);
                 }
             }
@@ -228,8 +237,8 @@ fn without_member(s: &str, key: &str) -> String {
 /// the evidence's citations included), so a field added, renamed or moved, or a value changed, shows here. `java` (each
 /// build's Java platform) is taken out before the pin and checked on its own: MIDP-1.0 and CLDC-1.0 on all seven, each
 /// tagged `C`; so is `browser_home` (the way to the operator's home page): Services › Home on all seven, tagged `C`;
-/// and `settings_note` (the note the operator's settings bring up): each build's own title, then Options and Save, tagged
-/// `C`.
+/// `settings_note` (the note the operator's settings bring up): each build's own title, then Options and Save, tagged
+/// `C`; and `sends` (the links it sends files by): infrared on all seven, tagged `C`.
 #[test]
 fn the_seven_builds_caps_serialise_as_they_did() {
     for (id, len, fnv) in [
@@ -270,19 +279,16 @@ fn the_seven_builds_caps_serialise_as_they_did() {
             "{id}: settings_note: {}",
             v["settings_note"]
         );
-        let s = without_member(
-            &without_member(&without_member(&full, "java"), "browser_home"),
-            "settings_note",
-        );
-        assert!(!s.contains("\"java\""), "{id}: the java member taken out");
+        let sends = v["sends"].as_array().expect("its links");
         assert!(
-            !s.contains("\"browser_home\""),
-            "{id}: the browser_home member taken out"
+            sends.len() == 1 && sends[0]["transport"] == "Irda" && sends[0]["ev"]["tag"] == "C",
+            "{id}: sends: {sends:?}"
         );
-        assert!(
-            !s.contains("\"settings_note\""),
-            "{id}: the settings_note member taken out"
-        );
+        let mut s = full;
+        for part in ["java", "browser_home", "settings_note", "sends"] {
+            s = without_member(&s, part);
+            assert!(!s.contains(&format!("\"{part}\"")), "{id}: the {part} member taken out");
+        }
         assert_eq!(
             (s.len(), ngfxe_digest::fnv::fnv1a64_of(s.as_bytes())),
             (len, fnv),

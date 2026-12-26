@@ -49,7 +49,7 @@ use ngfxe_emu_factory::procedure::dct4_tiku;
 use ngfxe_emu_factory::{Host, NoLibrary, Options, die_path, ensure, medium_path};
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{AccessoryId, ConnectorId, HostPath, LinkId, MediaSlot, PlugAction, PlugAt};
-use ngfxe_emu_proto::options::{Fitted, ImageSource, SessionOptions};
+use ngfxe_emu_proto::options::{DspChoice, Fitted, ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::FrameFormat;
 use ngfxe_emu_session::open::media::SIM;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
@@ -1478,6 +1478,7 @@ fn nothing_moves(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let media = near::Media {
         die,
         beside: vec![(MediaSlot(String::from(NAND_SLOT)), nand)],
+        dsp: DspChoice::default(),
     };
     near::nothing_moves(c, &media, [false, true, true], IDLE_AT)
 }

@@ -60,7 +60,8 @@ fn a_headset_comes_and_goes() {
     });
     m.headset(near(false));
     assert_eq!(m.headset_changed(), None, "there was none");
-    assert_eq!(m.exchange(MS, 100, &idle(), true).there, [false; LINKS]);
+    let sends = [false, true, false];
+    assert_eq!(m.exchange(MS, 100, &idle(), true).there, sends, "for its files alone");
 
     m.headset(near(true));
     let here = HeadsetView {
@@ -74,7 +75,7 @@ fn a_headset_comes_and_goes() {
     let x = m.exchange(MS * 2, 200, &idle(), true);
     assert_eq!(
         (x.want, x.there),
-        ([false; LINKS], [false, false, true]),
+        ([false; LINKS], [false, true, true]),
         "it waits for the phone"
     );
     assert!(!m.busy() && x.lines.is_empty(), "{:?}", x.lines);
@@ -93,12 +94,23 @@ fn nothing_queued_nothing_wanted() {
     );
     assert_eq!(
         x.there,
-        [false, false, false],
-        "no file was seen to come from this build"
+        [false, true, false],
+        "it is there for the files the phone sends"
     );
     assert!(x.lines.is_empty() && !m.busy());
-    assert!(m.received_changed().is_none());
+    let r = m.received_changed().expect("the PC says that it listens");
+    assert!(r.files.is_empty(), "{r:?}");
     assert!(m.view_changed().is_none(), "no view before anything was added");
+
+    // the 3220 has no infrared, and no file was seen to come from it
+    let mut m = PcModule::new(&PcIdent {
+        product: String::from("RH-37"),
+        version: String::from("06.22"),
+        links: [true, false, false],
+    });
+    let x = m.exchange(MS, 26_000, &idle(), true);
+    assert_eq!((x.want, x.there), ([false; LINKS], [false; LINKS]));
+    assert!(m.received_changed().is_none());
 }
 
 #[test]

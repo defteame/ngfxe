@@ -4,8 +4,8 @@
 //! (`survey:content`). The family's shared routes, steps and limits are in [`crate::shared::content`].
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsNote,
-    SettingsOta, Transport, TransportCaps, UserStep,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
+    SettingsNote, SettingsOta, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -59,6 +59,12 @@ static TRANSPORTS: [TransportCaps; 2] = [
         ev: Ev::c("survey:content"),
     },
 ];
+
+/// A picture of its Gallery, sent by a person.
+static SENDS: [SendCaps; 1] = sent_by_infrared(
+    "ngfxe:tests/tests/virtual_pc.rs (rh20-0408 and rh20-0634: a picture's Options, Send, Via infrared, whole at the PC \
+     under its name, twice) [C:run]",
+);
 
 // --- the routes -----------------------------------------------------------------------------------------------------
 
@@ -176,7 +182,7 @@ pub static RH20_0408: ContentCaps = ContentCaps {
     designator: "RH-20",
     sw: sw(4, 8, "survey:content (the die rh20-0408, factory revision 3)"),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: &SENDS,
     routes: &ROUTES_0408,
     folders: &FOLDERS_0408,
     limits: LIMITS_0408,
@@ -195,7 +201,7 @@ pub static RH20_0634: ContentCaps = ContentCaps {
     designator: "RH-20",
     sw: sw(6, 34, "survey:content (the die rh20-0634, factory revision 3)"),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: &SENDS,
     routes: &ROUTES_0634,
     folders: &FOLDERS_0634,
     limits: LIMITS_0634,

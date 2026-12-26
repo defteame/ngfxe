@@ -10,7 +10,7 @@
 //! it files the content as the phone does (Java suites, pictures, tones), the phone's own reader first where only the
 //! phone parses the content (vCard, vCalendar).
 
-use ngfxe_desc::content::{ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport, UserStep};
+use ngfxe_desc::content::{ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, SendCaps, Transport, UserStep};
 use ngfxe_desc::{Abilities, CableLists, Ev, Fact, NetProgram, SwVersion};
 
 /// Where a phone of the family has no streaming player: read in every build the flash image factory makes.
@@ -404,6 +404,14 @@ pub(crate) const WRITE_MAX_D: &str = "survey:content (not run on 06.34, 04.10, \
                                       03.10, which each took one 0x0C write of 30,000 bytes)";
 
 // --- the builds -----------------------------------------------------------------------------------------------------
+
+/// The files a person sends from the phone by infrared, seen to arrive whole at a PC that was there for them (`src`).
+pub(crate) const fn sent_by_infrared(src: &'static str) -> [SendCaps; 1] {
+    [SendCaps {
+        transport: Transport::Irda,
+        ev: Ev::c(src),
+    }]
+}
 
 pub(crate) const fn sw(major: u16, minor: u16, src: &'static str) -> Fact<SwVersion> {
     Fact::c(SwVersion::MajorMinor { major, minor }, src)

@@ -16,28 +16,31 @@ use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_proto::face::Face;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_proto::common::{HostPath, LinkId, MediaSlot};
-use ngfxe_emu_proto::options::{ImageSource, SessionOptions, SnapshotPoint};
+use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions, SnapshotPoint};
 use ngfxe_emu_session::SessionInputs;
 use ngfxe_hostlink::TcpEndpoint;
 use ngfxe_testkit::trial::{Checks, Failed};
 
 use crate::fail;
 
-/// What a phone runs from: its die, and the memories beside it by their slots.
+/// What a phone runs from: its die, the memories beside it by their slots, and the DSP it runs on.
 #[derive(Clone)]
 pub struct Media {
     /// The die.
     pub die: Vec<u8>,
     /// The other memories.
     pub beside: Vec<(MediaSlot, Vec<u8>)>,
+    /// The DSP: an image's own where the stand-in does not run it.
+    pub dsp: DspChoice,
 }
 
 impl From<Vec<u8>> for Media {
-    /// A phone with nothing beside its die.
+    /// A phone with nothing beside its die, on the DSP it starts with by itself.
     fn from(die: Vec<u8>) -> Media {
         Media {
             die,
             beside: Vec::new(),
+            dsp: DspChoice::default(),
         }
     }
 }
@@ -98,6 +101,7 @@ impl Host for Desk {
 fn launch(media: Media, from: Option<Vec<u8>>, steps: u64) -> Box<Launch> {
     let mut options = SessionOptions::default();
     options.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
+    options.machine.dsp = media.dsp;
     if from.is_some() {
         options.snapshots.restore = Some(HostPath(String::from("on.snap")));
     } else {

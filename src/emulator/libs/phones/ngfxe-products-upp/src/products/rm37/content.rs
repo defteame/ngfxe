@@ -4,8 +4,8 @@
 //! (`survey:content`). The family's shared routes, steps and limits are in [`crate::shared::content`].
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsNote,
-    SettingsOta, Transport, TransportCaps, UserStep,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
+    SettingsNote, SettingsOta, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -50,6 +50,12 @@ static TRANSPORTS: [TransportCaps; 2] = [
         ev: Ev::c("survey:content"),
     },
 ];
+
+/// A contact's business card, sent by a person: its Gallery sends a picture as a multimedia message.
+static SENDS: [SendCaps; 1] = sent_by_infrared(
+    "ngfxe:tests/tests/virtual_pc.rs (rm37-0440: a contact's Options, Send bus. card, Via infrared, whole at the PC, twice) \
+     [C:run]; the same walked by hand on 03.10, 04.10 and 04.20 [C:run]",
+);
 
 // --- the routes -----------------------------------------------------------------------------------------------------
 
@@ -144,7 +150,7 @@ pub static RM37_0310: ContentCaps = ContentCaps {
     designator: "RM-37",
     sw: sw(3, 10, "survey:content (the die rm37-0310, factory revision 3)"),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: &SENDS,
     routes: &ROUTES_0310,
     folders: &FOLDERS,
     limits: LIMITS_0310,
@@ -163,7 +169,7 @@ pub static RM37_0410: ContentCaps = ContentCaps {
     designator: "RM-37",
     sw: sw(4, 10, "survey:content (the die rm37-0410, factory revision 3)"),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: &SENDS,
     routes: &ROUTES_LATER,
     folders: &FOLDERS,
     limits: LIMITS_LATER,
@@ -182,7 +188,7 @@ pub static RM37_0420: ContentCaps = ContentCaps {
     designator: "RM-37",
     sw: sw(4, 20, "survey:content (the die rm37-0420, factory revision 3)"),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: &SENDS,
     routes: &ROUTES_LATER,
     folders: &FOLDERS,
     limits: LIMITS_LATER,
@@ -201,7 +207,7 @@ pub static RM37_0440: ContentCaps = ContentCaps {
     designator: "RM-37",
     sw: sw(4, 40, "survey:content (the die rm37-0440, factory revision 3)"),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: &SENDS,
     routes: &ROUTES_LATER,
     folders: &FOLDERS,
     limits: LIMITS_LATER,

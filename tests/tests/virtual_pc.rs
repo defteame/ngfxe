@@ -25,10 +25,12 @@
 //!   the SIM card's are not among them; a call they have is counted as one that could not be read; their messages and their
 //!   calendar end without an answer, and hold up nothing after them.
 //!
-//! And on the 6230: a picture its person sends from the Gallery by infrared comes to the module, of which nothing was
-//! asked, whole and under its name; so does a second one. Over Bluetooth, with *Send by* set to it, a picture and a
-//! business card go to the phone once its person accepts, are saved there, and come back when sent from the phone; a
-//! refused file says so, and a Java app takes the cable.
+//! And on the phones with infrared: what their person sends by it, a picture of the Gallery or a name's business card,
+//! comes to the module, of which nothing was asked, whole and under its name; so does a second one. With the module made
+//! only once the phone has its infrared on, as a page loads it, each is there at the same time of the phone's. Until then
+//! the phone's start, its state and its record alike, is that of a phone with no PC near. On the 6230, over Bluetooth
+//! with *Send by* set to it, a picture and a business card go to the phone once its person accepts, are saved there, and
+//! come back when sent from the phone; a refused file says so, and a Java app takes the cable.
 //!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip. `NGFXE_BUILDS`
 //! narrows the builds; `NGFXE_VPC_KEEP=DIR` keeps each build's log and snapshots in `DIR/<build>`, emptied first
@@ -42,7 +44,6 @@ use std::time::{Duration, Instant};
 
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::content::module::PcModule;
-#[cfg(feature = "tiku")]
 use ngfxe_app_model::content::received::Arriving;
 use ngfxe_app_model::content::{ContentFile, QueueCmd, Stage, Via};
 #[cfg(feature = "tiku")]
@@ -58,13 +59,13 @@ use ngfxe_emu_session::SessionInputs;
 use ngfxe_emu_session::open::media::SIM;
 use ngfxe_hostlink::TcpEndpoint;
 use ngfxe_hostlink::virtual_pc::{Job, JobId, Outcome, Update};
-#[cfg(feature = "tiku")]
 use ngfxe_media::Kind;
 use ngfxe_media::personal::Keeper;
 use ngfxe_pc::fbus::{Dialect, Memory};
 use ngfxe_testkit::scratch::TempDir;
-use ngfxe_testkit::trial::say;
+use ngfxe_testkit::trial::{Checks, say};
 use ngfxe_tests::hostlink;
+use ngfxe_tests::near;
 use ngfxe_tests::session::infrared_on;
 use ngfxe_tests::session::{Linked, Logged, in_process, in_thread, lay_beside, replay_and_hold};
 
@@ -252,6 +253,8 @@ struct PageHost {
     wall: u64,
     log: Vec<String>,
     pc: Option<PcModule>,
+    /// The module is not made yet: the phone it is for, and how often the phone asks for it in vain once it needs it.
+    loads: Option<(ngfxe_app_model::content::cable::PcIdent, u32)>,
 }
 
 impl ngfxe_app_driver::driver::Host for PageHost {
@@ -281,6 +284,21 @@ impl ngfxe_app_driver::driver::Host for PageHost {
         false
     }
     fn pc(&mut self, x: &ngfxe_app_driver::driver::PcIn) -> Option<ngfxe_app_driver::driver::PcOut> {
+        if let Some((ident, turns)) = &mut self.loads {
+            let mut out = ngfxe_app_driver::driver::PcOut::default();
+            if !x.opens {
+                // nothing yet to answer: the PC is there on infrared, as a page says before it loads the module
+                out.exchanged.there[1] = true;
+                return Some(out);
+            }
+            if *turns > 0 {
+                *turns -= 1;
+                out.late = true;
+                return Some(out);
+            }
+            self.pc = Some(PcModule::new(ident));
+            self.loads = None;
+        }
         let pc = self.pc.as_mut()?;
         let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links, x.card);
         Some(ngfxe_app_driver::driver::PcOut {
@@ -290,6 +308,9 @@ impl ngfxe_app_driver::driver::Host for PageHost {
         })
     }
 }
+
+/// From the start to the idle screen, on every phone that sends here.
+const IDLE: Duration = Duration::from_secs(50);
 
 /// The apps' driver on a phone.
 struct Page {
@@ -882,53 +903,176 @@ fn asked_of_its_own(build: &str) {
     say(&format!("{test}: PASS ({})", took.join("; ")));
 }
 
-/// Files the person sends from the phone (module head): the first clip art of the Gallery, twice.
-#[cfg(feature = "tiku")]
+/// What a person sends from a phone by infrared, and what of it arrives.
+struct Sent {
+    /// The keys from the idle screen to what is sent.
+    to: &'static str,
+    /// The keys that send it.
+    send: &'static str,
+    name: Option<&'static str>,
+    kind: Kind,
+    size: u64,
+    /// The file's first and last bytes.
+    ends: [&'static [u8]; 2],
+}
+
+/// A GIF of a phone's Gallery.
+const fn gif(to: &'static str, send: &'static str, name: &'static str, size: u64) -> Sent {
+    Sent {
+        to,
+        send,
+        name: Some(name),
+        kind: Kind::Gif,
+        size,
+        ends: [b"GIF8", b";"],
+    }
+}
+
+/// The business card of a name just saved (`note`: until the phone's note on it has gone).
+const fn card(to: &'static str, send: &'static str, size: u64) -> Sent {
+    Sent {
+        to,
+        send,
+        name: Some("Nokia.vcf"),
+        kind: Kind::VCard,
+        size,
+        ends: [b"BEGIN:VCARD\r\n", b"END:VCARD\r\n"],
+    }
+}
+
+/// Each phone's own: a picture of the Gallery by Options, Send, Via infrared where it has one there; a name's business
+/// card on the others.
+fn sent_by(build: &str) -> Sent {
+    match build {
+        "nhl4jx-v0541" | "rm37-0440" => card(
+            "lsk down down lsk down lsk 2 lsk 5 5 5 1 2 3 4 lsk note",
+            "lsk down down down down down down down down down down lsk lsk",
+            66,
+        ),
+        "npl5-v0317" => gif(
+            "select down down down down select down down select select",
+            "lsk down select down select",
+            "Presence01.gif",
+            2_681,
+        ),
+        "rh12-v0550" => gif(
+            "select down down down down select down down down select select",
+            "lsk down select down select",
+            "Clip-art01.gif",
+            1_019,
+        ),
+        "rh20-0408" => Sent {
+            to: "lsk down down down down lsk lsk down down lsk",
+            send: "lsk down down lsk down lsk",
+            name: Some("Abstract3.jpg"),
+            kind: Kind::Jpeg,
+            size: 7_934,
+            ends: [b"\xFF\xD8\xFF", b"\xFF\xD9"],
+        },
+        "rh20-0634" => gif(
+            "lsk down down down down lsk lsk lsk",
+            "lsk down down lsk down lsk",
+            "Clip-art04.gif",
+            1_062,
+        ),
+        "rm30-v0522" => gif(
+            "select down down down down select down down down select down select",
+            "lsk down down select down select",
+            "Clip-art01.gif",
+            1_019,
+        ),
+        _ => panic!("{build}: what it sends is not written down"),
+    }
+}
+
+/// Files the person sends from the phone (module head), twice the same; `late`: the PC's module is loaded only once the
+/// phone has its infrared on. When each was there, after its last key.
+fn sends(test: &str, build: &str, die: &Path, keys: &[String], late: bool) -> Vec<Duration> {
+    let sent = sent_by(build);
+    let mut page = Page::open(test, die, keys, |o, _| own_dsp(build, o));
+    let press = |page: &mut Page, keys: &str| {
+        for k in keys.split_whitespace() {
+            if k == "note" {
+                page.rest(Duration::from_secs(10));
+            } else {
+                page.press(&[String::from(k)]);
+            }
+        }
+    };
+    if late {
+        page.h.loads = Some((page.p.pc_ident(), 40));
+        page.p.pc_wake();
+    } else {
+        let none = page.pc().received_changed().expect("the PC is there from the start");
+        assert_eq!((none.pc.as_str(), none.files.len()), ("ngfxe PC", 0), "{test}");
+    }
+    // asked nothing from here on: what comes is read where the module keeps it
+    let kept = |page: &Page| page.h.pc.as_ref().map(|pc| pc.received().clone());
+    page.rest(IDLE);
+    press(&mut page, sent.to);
+    assert_eq!(
+        page.h.pc.is_none(),
+        late,
+        "{test}: the module waits for the phone's infrared"
+    );
+    let took = (1..=2_usize)
+        .map(|n| {
+            press(&mut page, sent.send);
+            let began = page.now();
+            while kept(&page).is_none_or(|k| k.view().files.len() < n || k.coming_now()) {
+                page.step();
+                assert!(page.now() - began < Duration::from_secs(40), "{test}: file {n}");
+            }
+            let took = page.now() - began;
+            let received = kept(&page).expect("the module");
+            let f = received.view().files.swap_remove(n - 1);
+            assert_eq!(
+                (f.name.as_deref(), f.kind, f.size, f.stage),
+                (sent.name, sent.kind, sent.size, Arriving::Here),
+                "{test}"
+            );
+            let whole = received.file(&f.id).expect("its bytes").bytes;
+            assert!(
+                u64::try_from(whole.len()) == Ok(sent.size)
+                    && whole.starts_with(sent.ends[0])
+                    && whole.ends_with(sent.ends[1]),
+                "{test}: not the file"
+            );
+            // the phone says it is sent, and shows the list again
+            page.rest(Duration::from_secs(6));
+            took
+        })
+        .collect();
+    assert!(page.pc().view().items.is_empty(), "{test}: nothing was asked for");
+    took
+}
+
+/// What the person sends from the phone comes to the PC, there from its start or made late; until then nothing moves.
 fn sent_from_it(build: &str) {
     let test = format!("virtual_pc::sent_from_it::{build}");
     let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
         return;
     };
-    let keys = keys_of(&Linked::open(&test, &die, |o, _| own_dsp(build, o)));
-    let mut page = Page::open(&test, &die, &keys, |o, _| own_dsp(build, o));
-    let press = |page: &mut Page, keys: &str| {
-        page.press(&keys.split_whitespace().map(String::from).collect::<Vec<_>>());
-    };
-    let none = page.pc().received_changed().expect("the PC is there from the start");
-    assert_eq!((none.pc.as_str(), none.files.len()), ("ngfxe PC", 0), "{test}");
-    // asked nothing from here on: what comes is read where the module keeps it
-    let kept = |page: &Page| page.h.pc.as_ref().expect("the module").received().clone();
-    page.run_to(625_000_000);
-    // Menu, Gallery, Graphics, Clip-arts; on its first picture Options, Send, Via infrared
-    press(
-        &mut page,
-        "select down down down down select down down down select select",
-    );
-    for n in 1..=2_usize {
-        press(&mut page, "lsk down select down select");
-        let began = page.now();
-        while kept(&page).view().files.len() < n || kept(&page).coming_now() {
-            page.step();
-            assert!(page.now() - began < Duration::from_secs(40), "{test}: picture {n}");
-        }
-        let took = page.now() - began;
-        let received = kept(&page);
-        let f = received.view().files.swap_remove(n - 1);
-        assert_eq!(
-            (f.name.as_deref(), f.kind, f.size, f.stage),
-            (Some("Clip-art01.gif"), Kind::Gif, 1_019, Arriving::Here),
-            "{test}"
-        );
-        let whole = received.file(&f.id).expect("its bytes").bytes;
-        assert!(
-            whole.len() == 1_019 && whole.starts_with(b"GIF89a") && whole.ends_with(b";"),
-            "{test}: not the picture"
-        );
-        say(&format!("{test}: picture {n} here {took:.1?} after its last key"));
-        // "Sent", and the folder again
-        page.rest(Duration::from_secs(4));
+    // the 6230's start needs its other memory and has a trial of its own (`tiku_devices`)
+    if build != "rh12-v0550" {
+        let mut options = SessionOptions::default();
+        own_dsp(build, &mut options);
+        let media = near::Media {
+            dsp: options.machine.dsp,
+            ..near::Media::from(std::fs::read(&die).expect("the die"))
+        };
+        near::nothing_moves(&mut Checks::new(&test), &media, [false, true, false], 300_000_000)
+            .unwrap_or_else(|e| panic!("{test}: a PC near it: {e:?}"));
     }
-    assert!(page.pc().view().items.is_empty(), "{test}: nothing was asked for");
+    let keys = keys_of(&Linked::open(&test, &die, |o, _| own_dsp(build, o)));
+    let there = sends(&test, build, &die, &keys, false);
+    say(&format!("{test}: here {there:.1?} after the last key"));
+    // a page loads the module when the phone opens its infrared: the phone notices nothing
+    assert_eq!(
+        sends(&test, build, &die, &keys, true),
+        there,
+        "{test}: the PC's module made late"
+    );
     say(&format!("{test}: PASS"));
 }
 
@@ -1147,6 +1291,12 @@ asked! {
     what_is_asked_of_the_cable_on_rm30_v0522 => asked("rm30-v0522");
     what_is_asked_of_the_cable_on_rm37_0440 => asked("rm37-0440");
     what_is_asked_of_the_cable_on_rm4_v0811 => asked_of_its_own("rm4-v0811");
+    what_is_sent_from_nhl4jx_v0541 => sent_from_it("nhl4jx-v0541");
+    what_is_sent_from_npl5_v0317 => sent_from_it("npl5-v0317");
+    what_is_sent_from_rh20_0408 => sent_from_it("rh20-0408");
+    what_is_sent_from_rh20_0634 => sent_from_it("rh20-0634");
+    what_is_sent_from_rm30_v0522 => sent_from_it("rm30-v0522");
+    what_is_sent_from_rm37_0440 => sent_from_it("rm37-0440");
 }
 
 #[cfg(feature = "tiku")]

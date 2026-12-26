@@ -6,8 +6,8 @@
 //! its installs over the cable and by infrared run as theirs.
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsNote,
-    SettingsOta, Transport, TransportCaps, UserStep,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
+    SettingsNote, SettingsOta, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -67,6 +67,12 @@ static TRANSPORTS: [TransportCaps; 2] = [
     },
 ];
 
+/// A contact's business card, sent by a person: its Gallery sends a picture as a multimedia message.
+static SENDS: [SendCaps; 1] = sent_by_infrared(
+    "ngfxe:tests/tests/virtual_pc.rs (nhl4jx-v0541: a contact's Options, Send bus. card, Via infrared, whole at the PC, \
+     twice) [C:run]",
+);
+
 // --- the routes -----------------------------------------------------------------------------------------------------
 
 /// The shared routes, the media's over the cable run on the die; the vCalendar's derived (not pushed here).
@@ -122,7 +128,7 @@ pub static NHL4JX_0541: ContentCaps = ContentCaps {
     designator: "NHL-4JX",
     sw: sw(5, 41, "survey:dossiers (the die nhl4jx-v0541, factory revision 3)"),
     transports: &TRANSPORTS,
-    sends: &[],
+    sends: &SENDS,
     routes: &ROUTES_0541,
     folders: &FOLDERS,
     limits: LIMITS_0541,
