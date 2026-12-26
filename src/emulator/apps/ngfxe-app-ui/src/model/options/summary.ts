@@ -260,7 +260,7 @@ export function sectionSummary(
       break;
     case "sim":
       parts.push(
-        a.sim === "none" ? "No SIM card" : a.sim === "pin" ? `Test SIM, PIN ${a.pin}` : "Test SIM, no PIN",
+        a.sim === "none" ? "No SIM card" : a.sim === "pin" ? `Test SIM, PIN ${a.pin}` : "Test SIM",
         !a.sim_holder && "SIM card removed",
         a.battery === "cell" ? `battery charged to ${a.battery_percent} %` : "full battery",
         a.charger && "charger plugged in",
@@ -344,7 +344,7 @@ export function changeWords(id: string, o: PhoneOptions, dsp: DspMode): string |
     }
     case "sim":
     case "pin":
-      return `SIM card: ${o.sim === "none" ? "none" : o.sim === "pin" ? `test SIM, PIN ${o.pin}` : "test SIM, no PIN"}`;
+      return `SIM card: ${o.sim === "none" ? "none" : o.sim === "pin" ? `test SIM, PIN ${o.pin}` : "test SIM"}`;
     case "battery":
     case "battery_percent":
       return `Battery: ${o.battery === "cell" ? `charged to ${o.battery_percent} %` : "full"}`;

@@ -298,9 +298,9 @@ A text message the phone receives goes to its SIM card first. The card is kept w
 its contacts and messages. *Reset to factory state…*, in the phone's ⋯ menu on Home, puts a new one in.
 
 The card holds 10 names, on the 6230 100. Its codes are PIN 1234, PIN2 5678, PUK 12345678 and PUK2 87654321. The PIN is
-asked for once you switch that on in the phone, or with *Test SIM with a PIN* in its *Configuration*, where you choose
-the PIN. Choosing another one there also replaces a forgotten PIN. A phone kept from before gets this card at its next
-start, with the contacts and messages of its own. `ngfxe run` has it with `--sim full`.
+asked for once you switch that on in the phone, or with *Test SIM, asks for its PIN* in its *Configuration*, where you
+choose the PIN. Choosing another one there also replaces a forgotten PIN. A phone kept from before gets this card at its
+next start, with the contacts and messages of its own. `ngfxe run` has it with `--sim full`.
 
 ### Service codes
 

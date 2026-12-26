@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMockCore, type MockOptions } from "../../core/mock";
 import { NO_FEEL, type Feel } from "../../core/haptics";
 import type { DspMode, Face, PhoneOptions } from "../../core/types";
+import { GUIDE_URL } from "../../model/guide/quickGuide";
 import { dspAllowed, dspOfferOf, runsFullyOf } from "../../model/library/models";
 import { notFullyWords } from "../../model/options/dsp";
 import { CONTENT, CONTENT_SAMPLE_ONLY } from "../../model/options/internet";
@@ -890,6 +891,30 @@ describe("Realistic LCD", () => {
     await formOf(monoFace(), { realistic_lcd: false, lcd_strength: 150 });
     expect(screen.getByRole("checkbox", { name: "Realistic LCD" })).not.toBeChecked();
     expect(screen.queryByRole("slider", { name: "Strength" })).toBeNull();
+  });
+});
+
+describe("SIM card", () => {
+  const card = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "SIM card" });
+  const note = () => document.querySelector('[data-config-row="sim"] [data-note="sim"]');
+
+  it("says the codes the test SIM starts with, and where its PUK codes are", async () => {
+    await formOf(barFace());
+    expect([...card().options].map((o) => o.text)).toEqual(["Test SIM", "Test SIM, asks for its PIN", "None"]);
+    expect(note()).toBeVisible();
+    expect(note()?.textContent).toBe("At first the PIN is 1234 and PIN2 is 5678. The PUK codes are in the guide.");
+    expect(card()).toHaveAccessibleDescription(/At first the PIN is 1234 and PIN2 is 5678\./);
+    expect(screen.getByRole("link", { name: "the guide" })).toHaveAttribute("href", `${GUIDE_URL}#calls-and-messages`);
+  });
+
+  it("says the second code alone where the PIN is chosen, and nothing without a card", async () => {
+    await formOf(barFace(), { sim: "pin", pin: "4321" });
+    expect(screen.getByRole("textbox", { name: "SIM PIN" })).toHaveValue("4321");
+    expect(note()?.textContent).toBe("At first PIN2 is 5678. The PUK codes are in the guide.");
+    cleanup();
+    await formOf(barFace(), { sim: "none" });
+    expect(card()).toHaveValue("none");
+    expect(note()).toBeNull();
   });
 });
 

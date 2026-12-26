@@ -11,6 +11,14 @@ export const PLUG_STATE = {
 
 export const SIM_NONE_REASON = "Choose a SIM card above first";
 
+/** The codes the test SIM starts with (`ngfxe-part-sim`'s `minisim::codes`), said under its choice: a phone whose PIN
+ *  request is on asks for the PIN at every start. "At first", as both can be changed in the phone. Where the row's field
+ *  gives the PIN, the second code alone. */
+export const SIM_CODES = {
+  test: "At first the PIN is 1234 and PIN2 is 5678.",
+  pin: "At first PIN2 is 5678.",
+} as const;
+
 /** A plug's row by its connector's kind, the SIM card holder's, the charger jack's or the headset socket's: its
  *  configuration item and label (`SIM card inserted`, `Charger plugged in`). The Pop-Port's is its one choice
  *  (`popPortChoices`). */

@@ -64,7 +64,7 @@ describe("the options' sections", () => {
     expect(line("network", opts({ internet_host: false, poc: false }))).toBe(
       "Test network · operator services only · no push-to-talk",
     );
-    expect(line("sim")).toBe("Test SIM, no PIN · full battery");
+    expect(line("sim")).toBe("Test SIM · full battery");
     expect(line("sim", opts({ sim: "pin", pin: "4321", battery: "cell", battery_percent: 35 }))).toBe(
       "Test SIM, PIN 4321 · battery charged to 35 %",
     );
@@ -175,7 +175,7 @@ describe("the sections changed from a new phone's defaults", () => {
     const o = opts({ charger: true, sim_holder: false, pop_port: "car-kit" });
     expect(changed(o, "lle", host)).toEqual(["media", "sim"]);
     expect(sectionSummary("sim", o, "lle", host)).toBe(
-      "Test SIM, no PIN · SIM card removed · full battery · charger plugged in",
+      "Test SIM · SIM card removed · full battery · charger plugged in",
     );
     expect(sectionSummary("media", o, "lle", host)).toBe(
       "Sound on · car kit plugged in · microphone: ask when used · camera: ask when used",
@@ -211,8 +211,8 @@ describe("the sections changed from a new phone's defaults", () => {
   it("say a battery that stays full is full, whatever charge is kept, and count it as no change", () => {
     const host = { ...WEB, batteryCharge: false };
     const o = opts({ battery: "cell", battery_percent: 35 });
-    expect(sectionSummary("sim", o, "lle", WEB)).toBe("Test SIM, no PIN · battery charged to 35 %");
-    expect(sectionSummary("sim", o, "lle", host)).toBe("Test SIM, no PIN · full battery");
+    expect(sectionSummary("sim", o, "lle", WEB)).toBe("Test SIM · battery charged to 35 %");
+    expect(sectionSummary("sim", o, "lle", host)).toBe("Test SIM · full battery");
     expect([changed(o), changed(o, "lle", host)]).toEqual([["sim"], []]);
   });
 });

@@ -51,6 +51,7 @@ import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@ngfxe/u
 import { RadioCard, RadioCards } from "@ngfxe/ui-kit/components/radio-card";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { PercentSlider, ValueSlider } from "@ngfxe/ui-kit/components/slider";
+import { TextLink } from "@ngfxe/ui-kit/components/text-link";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { LEVEL } from "../../core/buzz";
 import { internetViaServer } from "../../core/flags";
@@ -65,8 +66,9 @@ import type {
   PhoneStatus,
   SimChoice,
 } from "../../core/types";
+import { GUIDE_URL } from "../../model/guide/quickGuide";
 import { dspOfferOf, runsFullyOf } from "../../model/library/models";
-import { POP_PORT_NOTE, SIM_NONE_REASON, plugRow } from "../../model/options/connectorWords";
+import { POP_PORT_NOTE, SIM_CODES, SIM_NONE_REASON, plugRow } from "../../model/options/connectorWords";
 import { LLE_NOTE, notFullyWords, OFFERS } from "../../model/options/dsp";
 import { BUZZ_SOUND_OFF, buzzLevelSpoken, buzzLevelWords, feelLine } from "../../model/options/feelWords";
 import {
@@ -1045,14 +1047,18 @@ export function ConfigForm({
                 name="sim"
                 id={f("sim")}
                 width="field"
-                aria-describedby={row.describedBy}
+                aria-describedby={
+                  o.sim === "none"
+                    ? row.describedBy
+                    : [row.describedBy, f("sim-note")].filter((id) => id !== undefined).join(" ")
+                }
                 value={o.sim}
                 onChange={(e) => {
                   set({ sim: e.target.value as SimChoice });
                 }}
               >
-                <NativeSelectOption value="test">Test SIM, no PIN</NativeSelectOption>
-                <NativeSelectOption value="pin">Test SIM with a PIN</NativeSelectOption>
+                <NativeSelectOption value="test">Test SIM</NativeSelectOption>
+                <NativeSelectOption value="pin">Test SIM, asks for its PIN</NativeSelectOption>
                 <NativeSelectOption value="none">None</NativeSelectOption>
               </NativeSelect>
               {o.sim === "pin" ? (
@@ -1073,6 +1079,15 @@ export function ConfigForm({
                   />
                 </div>
               ) : null}
+              {o.sim === "none" ? null : (
+                <RowHelp id={f("sim-note")} data-note="sim">
+                  {SIM_CODES[o.sim]} The PUK codes are in{" "}
+                  <TextLink href={`${GUIDE_URL}#calls-and-messages`} target="_blank" rel="noreferrer">
+                    the guide
+                  </TextLink>
+                  .
+                </RowHelp>
+              )}
               {plugCheck("sim-holder")}
             </>
           )}
