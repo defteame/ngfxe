@@ -2,11 +2,12 @@
 // The running phone's state in a word or two and a tone, as the top bar's badge, the status bar's first words and the
 // phone sheet's head say it.
 
+import { batteryEmpty } from "../../../model/status/emptyBattery";
 import type { PhoneSession } from "../../../store/store";
 
 /** The phone's state: Running, Paused, Starting, Switching off (*Switch on or off* pressed, the phone still on), Off
- *  (switched off after it was on, the machine running on, or off for a change of its memory card), or Stopped by a
- *  failure. */
+ *  (switched off after it was on, the machine running on, dark with its battery too empty to start, or off for a
+ *  change of its memory card), or Stopped by a failure. */
 type PhoneStateWords = "Running" | "Paused" | "Starting" | "Switching off…" | "Off" | "Stopped";
 
 /** The tone each state is said in (the kit's `PanelHeader`'s live, warn, quiet; a failure's error). */
@@ -20,7 +21,7 @@ export const STATE_TONE: Record<PhoneStateWords, "live" | "warn" | "quiet" | "er
 };
 
 export function phoneState(
-  phone: Pick<PhoneSession, "state" | "status" | "poweringOff" | "wasOn" | "off">,
+  phone: Pick<PhoneSession, "state" | "status" | "poweringOff" | "wasOn" | "off" | "startAsk">,
 ): PhoneStateWords {
   const st = phone.state;
   if (typeof st === "object") return "Stopped";
@@ -29,5 +30,6 @@ export function phoneState(
   if (st === "opening") return "Starting";
   if (phone.poweringOff != null && phone.status.powered) return "Switching off…";
   if (phone.wasOn === true && !phone.status.powered) return "Off";
+  if (batteryEmpty(phone.status, phone.startAsk)) return "Off";
   return phone.status.paused ? "Paused" : "Running";
 }

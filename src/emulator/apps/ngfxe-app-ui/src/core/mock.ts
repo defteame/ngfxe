@@ -365,6 +365,9 @@ export interface MockOptions {
   card?: CardDemo;
   /** How long a change of the card takes, ms (`cardwait=…`): the wait while a running phone is off for it. */
   cardWait?: number;
+  /** The demo phones' battery empty (`battery=empty`): a phone started stays dark, as a real one does whose battery is
+   *  under what it starts at, until its charger has been in for a while. Without it the battery is the options'. */
+  battery?: "empty";
   /** The demo phones take files on that card alone (`cardonly=1`), none over a link, as the 7610 and the 6600. */
   cardOnly?: boolean;
   /** The demo phones' own files in another state (`phonefiles=…`, `./mockFiles.ts`'s `FILES_STATES`). Without it they are
@@ -1383,6 +1386,9 @@ function status0(o: PhoneOptions): PhoneStatus {
 const stampOf = (unix: number): string =>
   new Date(unix * 1000).toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
 
+/** Whether the demo phone's battery has what it starts at: 3 %, as the phones the app runs. */
+const starts = (s: PhoneStatus) => !s.battery_cell || s.battery_permille >= 30;
+
 /** An empty zip: the end-of-central-directory record alone. */
 function emptyZip(): Blob {
   const b = new Uint8Array(22);
@@ -2284,6 +2290,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         const from = to - (p.status.fast ? tickMs * 3 : tickMs);
         ev.emit("lights", { levels: envelope(lightScript, from, to) });
       }
+      // a cell charges, a thousandth a tick
+      if (p.status.charging && p.status.battery_cell && p.status.battery_permille < 1000) p.status.battery_permille++;
       // a ringing call: its vibrating alert, on and off
       if (p.ringFrom !== null && p.status.call === "ringing") {
         p.status.vibra = ringVibra(p.status.guest_ms - p.ringFrom);
@@ -2356,7 +2364,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       setTimeout(() => {
         p.holds.delete(key);
         if (name === "power" && ms >= 1000) {
-          p.status.powered = !p.status.powered;
+          p.status.powered = !p.status.powered && starts(p.status);
           if (!p.status.powered) p.status.display_light = 0;
         }
         if (!holds(p, key)) release(p, key);
@@ -2682,6 +2690,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         folder: made ? `this browser's phones/${slugOf(key)}` : `this browser's phones/${row.entry.name}`,
         status: {
           ...status0(options),
+          ...(opts.battery === "empty" ? { battery_cell: true, battery_permille: 4 } : {}),
           ...(f.sensors?.length && opts.compass !== undefined ? { compass: opts.compass } : {}),
           live_camera: live.camera,
           live_mic: live.mic,
@@ -2737,7 +2746,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           if (phone !== p) return;
           // nothing comes of its files: it stays at its start
           if (opts.storage === "silent") return;
-          p.status.powered = true;
+          p.status.powered = starts(p.status);
           // the vibra motor on and held, where asked (`vibra`)
           if (opts.vibra === "on") {
             p.status.vibra = true;

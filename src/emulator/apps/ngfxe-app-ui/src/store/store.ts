@@ -70,6 +70,7 @@ import { LightsHub, signals } from "../model/lights/lights";
 import { RELEASE_STAGE, stageByDefault } from "../model/stage/rule";
 import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
 import { drawnAsLights } from "../model/status/wave";
+import { askAfter, startAsked } from "../model/status/emptyBattery";
 import { emptyStatus, failed, notStarted } from "../model/status/status";
 import { relayBanner } from "../model/status/relayWords";
 import { liveSlice } from "./live";
@@ -525,7 +526,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       });
       core.on("status", (status) => {
         const p = get().phone;
-        patchPhone({ status });
+        const ask = p?.startAsk === undefined ? undefined : askAfter(p.face, p.status, status, p.startAsk);
+        patchPhone(ask === undefined ? { status } : { status, startAsk: ask });
         if (status.powered && p?.wasOn !== true) patchPhone({ wasOn: true });
         // *Switch on or off*'s switching off: said until the phone is off, or until it had its time to be
         const since = p?.poweringOff;
@@ -1172,6 +1174,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             measure: null,
             photo: photoShown(panel.face, options.look, options.skin),
             session: ++sessions,
+            startAsk: startAsked(from),
           },
           starting: null,
         });
@@ -1227,6 +1230,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             links: [],
             rewind: null,
             session: ++sessions,
+            startAsk: startAsked(from),
             options,
             photo: photoShown(p.face, options.look, options.skin),
           },

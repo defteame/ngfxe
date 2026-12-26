@@ -1786,6 +1786,23 @@ const SCREENS = {
     await configSections(d, "new-phone");
   },
 
+  // a phone started with its battery empty: dark, and said over it, with its charger's button
+  async "battery-empty"(d) {
+    await d.go({ battery: "empty" });
+    await startDemo(d);
+    await d.state("battery-empty", async () => {
+      await d.wait("[data-battery-empty]", 10000);
+      await d.shot("battery-empty");
+    });
+    // the charger in by that button: the note gone, the phone's own dark screen left
+    await d.state("battery-empty-charger", async () => {
+      await d.press("[data-battery-empty] button");
+      await until(() => d.ctx.page.eval(`!document.querySelector("[data-battery-empty]") || null`), 5000, "it gone");
+      await sleep(300);
+      await d.shot("battery-empty-charger");
+    });
+  },
+
   async phone(d) {
     await d.go();
     await startDemo(d);

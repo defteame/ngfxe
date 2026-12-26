@@ -8757,6 +8757,10 @@ export const PARAMS: readonly AddressParam[] = [
     "what": "the demo core: the demo phones take files on their memory card alone (`1`, with `card`), as a phone whose links take none"
   },
   {
+    "name": "battery",
+    "what": "the demo core: the demo phones' battery empty (`empty`), so that a phone stays dark when it is started"
+  },
+  {
     "name": "kept",
     "what": "the demo core: a phone made before was last run by an older ngfxe (`older`), which Start asks about"
   },

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // The running phone's state word: Off while it is switched off for a change of its memory card, not Starting;
 // Switching off from *Switch on or off*'s press on a phone that is on until it is off, then Off; never Off before it
-// was on (a start).
+// was on (a start), but of a phone asked to start that stays dark with its battery empty.
 import { describe, expect, it } from "vitest";
 
+import { startAsked } from "../../../model/status/emptyBattery";
 import type { PhoneSession } from "../../../store/store";
 import { phoneState, STATE_TONE } from "./phoneState";
 
@@ -33,5 +34,14 @@ describe("the phone's state", () => {
     expect(phoneState({ state: "running", status: statusOf(false) })).toBe("Running");
     expect(phoneState({ state: "running", status: statusOf(true), poweringOff: null })).toBe("Running");
     expect(phoneState({ state: "running", status: statusOf(true, true) })).toBe("Paused");
+  });
+
+  it("says Off of a phone that stays dark with its battery empty, once it had its time to start", () => {
+    const at = (guest_ms: number) => {
+      const status = { ...statusOf(false), charger: false, battery_cell: true, battery_permille: 4, guest_ms };
+      return phoneState({ state: "running", status, startAsk: startAsked() });
+    };
+    expect(at(500)).toBe("Running");
+    expect(at(2_000)).toBe("Off");
   });
 });

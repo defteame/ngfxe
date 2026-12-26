@@ -90,6 +90,7 @@ import { useBarStowed } from "../shell/BarToggle";
 import { HeldBadge } from "../shell/HeldBadge";
 import { CardOff, cardOffScreens, useCardOff } from "./CardOff";
 import { asksSpan, sameDocks, useWhenQuiet } from "./docks";
+import { EmptyBattery } from "./EmptyBattery";
 import { StorageNote, useStorageSilent } from "./StorageNote";
 import { SceneView } from "./SceneView";
 import { useDensity, useRealStep, useSizeGestures } from "./SizeControl";
@@ -623,6 +624,8 @@ export function StageArea({
               {touchAreas ? <TouchAreas scene={scene} reach={reach} /> : null}
               {silent ? <StorageNote box={box} /> : <CardOff box={box} covered={sheetOver} />}
             </div>
+            {/* beside the phone's keys, not among them: a finger on its button presses no key */}
+            <EmptyBattery box={box} covered={sheetOver} onPlugged={phoneUi.focusStage} />
           </div>
         </div>
       </div>

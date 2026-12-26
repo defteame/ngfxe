@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // A note over the phone, centred on its main screen, else a third of the way down the phone: what the phone waits for
-// while it is off for its memory card (`./CardOff.tsx`) or cannot start (`./StorageNote.tsx`). It takes no room of the
-// phone's, and no pointer.
+// while it is off for its memory card (`./CardOff.tsx`) or cannot start (`./StorageNote.tsx`, `./EmptyBattery.tsx`). It
+// takes no room of the phone's, and no pointer but on a button of its own.
 
 import { useEffect, useState, type ComponentProps, type RefObject } from "react";
 

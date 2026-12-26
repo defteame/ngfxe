@@ -75,6 +75,7 @@ import type { DropPlan } from "../model/input/dropRoute";
 import type { TryFailure } from "../model/library/tryIt";
 import type { TryTable } from "../model/library/tryPhones";
 import type { ModelView } from "../model/library/views";
+import type { StartAsk } from "../model/status/emptyBattery";
 import type { VibraMotor } from "../model/feel/motor";
 import type { LightsHub } from "../model/lights/lights";
 import type { LogBook } from "../model/log/book";
@@ -191,6 +192,9 @@ export interface PhoneSession {
   poweringOff?: number | null;
   /** The phone has been on in this session: off after that, its state says Off (before, it is still starting). */
   wasOn?: boolean;
+  /** Whether it was asked to start, and hasn't yet (`../model/status/emptyBattery.ts`): what stays dark after that with
+   *  an empty battery has the page say so. */
+  startAsk?: StartAsk;
 }
 
 /** One decision of the key listener (the test drivers read the last 64). */

@@ -62,6 +62,7 @@ either way.
 | `card` | the demo core: the demo phones with a slot for a memory card, and what is in it at the start: an empty slot (`none`), an empty card of 32 MB (`empty`), one with a song and a clip (`songs`), a full one of 128 MB (`full`), or one with a song and a clip and another taken out before (`out`) |
 | `cardwait` | the demo core: how long a change of the memory card takes, in milliseconds (at most 120000), the wait while a running phone is off for it |
 | `cardonly` | the demo core: the demo phones take files on their memory card alone (`1`, with `card`), as a phone whose links take none |
+| `battery` | the demo core: the demo phones' battery empty (`empty`), so that a phone stays dark when it is started |
 | `kept` | the demo core: a phone made before was last run by an older ngfxe (`older`), which Start asks about |
 | `personal` | the demo core: the phone's contacts, messages, calendar and calls read in another state (held half way, waiting, failed, empty, cut short) |
 | `save` | the demo core: a save of the phone's files that stops half way (`held`) |
