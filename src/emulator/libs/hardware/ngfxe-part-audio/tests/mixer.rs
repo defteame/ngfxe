@@ -452,6 +452,31 @@ fn clips_streamed_from_where_the_last_ends_join_up() {
     assert_eq!(h.clips_end(s), Some(6));
 }
 
+/// A sound at half the mixer's rate that comes in stretches, each with the last sample before it, is one sound: a level
+/// stays level over the joints, where clips of their own dip.
+#[test]
+fn stretches_at_half_the_rate_join_up() {
+    let heard = |play: &dyn Fn(&mut Audio, SourceId, u64, u64)| {
+        let mut a = Audio::new(HZ).unwrap();
+        let s = a.source("s").unwrap();
+        for n in 0..4 {
+            let at = a.tick_of(n * 32);
+            play(&mut a, s, at, n);
+        }
+        let mut b: Vec<i16> = Vec::new();
+        a.render(a.tick_of(129), |x| b.extend_from_slice(x));
+        b
+    };
+    let whole = heard(&|a, s, at, n| {
+        let mut p = [1_000; 17];
+        p[0] = if n == 0 { 0 } else { 1_000 };
+        a.stream(s, at, &p).unwrap();
+    });
+    assert_eq!((whole[0], whole[1..].iter().all(|&x| x == 1_000)), (500, true));
+    let apart = heard(&|a, s, at, _| a.pcm(s, at, AUDIO_RATE / 2, &[1_000; 16]).unwrap());
+    assert_eq!(apart.iter().filter(|&&x| x == 500).count(), 4);
+}
+
 /// A response like a small buzzer's: loudest at 3 kHz.
 const RESPONSE: [(u16, u8); 5] = [(500, 12), (1500, 9), (3000, 0), (4000, 8), (8000, 26)];
 

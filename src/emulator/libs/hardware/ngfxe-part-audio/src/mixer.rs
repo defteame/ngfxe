@@ -653,6 +653,18 @@ impl Audio {
         Ok(())
     }
 
+    /// The next stretch of a sound that comes in at half of [`AUDIO_RATE`], mixed in from tick `at`: `pcm` begins with
+    /// the last sample of the stretch before, and each sample after it is heard behind the mean of itself and the one
+    /// before. So the stretches join; by [`Audio::pcm`] each would end halfway to silence.
+    ///
+    /// # Errors
+    ///
+    /// As [`Audio::pcm`].
+    pub fn stream(&mut self, src: SourceId, at: u64, pcm: &[i16]) -> Result<(), ResultCode> {
+        let doubled: Vec<i16> = pcm.windows(2).flat_map(|w| [w[0].midpoint(w[1]), w[1]]).collect();
+        self.pcm(src, at, AUDIO_RATE, &doubled)
+    }
+
     /// From tick `at`, source `src` falls silent (its producer stopped). Its changes for samples after `at`'s are
     /// withdrawn, so are its clips not yet started by then, and each voice that would still sound at `at` is turned
     /// off there, counted as an off.

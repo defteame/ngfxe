@@ -148,10 +148,11 @@ impl Sound {
             .set_clocked(now, control.is_some(), power & CODEC_ON != 0, power & MIC_ON != 0);
     }
 
-    /// A Bluetooth headset's words `clip`, the last of them at node tick `at`.
+    /// A Bluetooth headset's words `clip` behind the one before them, the last of them at node tick `at`.
     pub(crate) fn headset(&mut self, at: u64, clip: &[i16]) {
+        const { assert!(2 * ngfxe_ip_lead3::pcm::RATE_HZ == ngfxe_part_audio::AUDIO_RATE) }
         // a full queue refuses and counts the clip
-        let _ = self.mixer.pcm(self.headset, at, ngfxe_ip_lead3::pcm::RATE_HZ, clip);
+        let _ = self.mixer.stream(self.headset, at, clip);
     }
 
     /// The running frame's end, in node ticks; never while the interface is stopped.

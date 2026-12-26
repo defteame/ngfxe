@@ -28,7 +28,7 @@
 //! bit 5 or the chip ([`PcmPort::sync`]), the first one frame after that \[S\]. At a frame's end the word in
 //! `DSPSIODXR` has gone out and the chip's word is in `DSPSIODRR`; a node whose DSP hears of it raises the lines there
 //! (TIKU's). The status bits of `DSPSIOSPC` keep what was written, for no code reads them \[C:fw\]. The words gone out
-//! are gathered to clips of [`CLIP`] frames for the node's mixer.
+//! are gathered to clips of [`CLIP`] frames for the node's mixer, each with the word before it, to join them by.
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung};
 use ngfxe_emu_core::{Access, Ctx, Effects, MasterId, ResetKind, Width};
@@ -135,6 +135,7 @@ impl PcmPort {
             (true, false) => {
                 self.due = now.saturating_add(self.frame);
                 self.frames = 0;
+                self.clip = [0; CLIP];
                 self.n_starts = self.n_starts.wrapping_add(1);
             }
             (false, true) => self.due = u64::MAX,
@@ -143,14 +144,16 @@ impl PcmPort {
     }
 
     /// Ends the running frame with the chip's word `heard`; the next frame follows on. The clip the DSP's words made, once
-    /// this frame's fills it.
-    pub fn end_frame(&mut self, heard: i16) -> Option<[i16; CLIP]> {
+    /// this frame's fills it, behind the last word of the clip before (0 for the first since the port's start).
+    pub fn end_frame(&mut self, heard: i16) -> Option<[i16; CLIP + 1]> {
         let at = (self.frames % CLIP as u64) as usize;
+        let mut clip = [self.clip[CLIP - 1]; CLIP + 1];
         self.clip[at] = self.sio.latch(DXR).cast_signed();
         self.sio.reg[(DRR >> 1) as usize] = heard.cast_unsigned();
         self.frames = self.frames.wrapping_add(1);
         self.due = self.due.saturating_add(self.frame);
-        (at + 1 == CLIP).then_some(self.clip)
+        clip[1..].copy_from_slice(&self.clip);
+        (at + 1 == CLIP).then_some(clip)
     }
 }
 

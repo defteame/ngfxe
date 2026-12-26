@@ -55,7 +55,7 @@ impl Rig {
 }
 
 /// A frame every 125 µs from the start on: each takes the DSP's word out and brings the chip's in. The words out come in
-/// clips of sixteen. The stop ends the frames.
+/// clips of sixteen, each behind the word before it. The stop ends the frames.
 #[test]
 fn a_word_each_way_a_frame_while_it_runs() {
     let mut r = Rig::new();
@@ -70,7 +70,8 @@ fn a_word_each_way_a_frame_while_it_runs() {
         r.wr(DXR, u32::from((100 + n).cast_unsigned()));
     }
     // the start's own 0, then each frame's word in the frame after it
-    let said: Vec<i16> = clips.concat();
+    assert_eq!((clips[0][0], clips[1][0]), (0, clips[0][CLIP]));
+    let said: Vec<i16> = clips.iter().flat_map(|c| c[1..].to_vec()).collect();
     let want: Vec<i16> = core::iter::once(0).chain(101..100 + 2 * CLIP as i16).collect();
     assert_eq!((clips.len(), said), (2, want));
     // a handler that only writes, as while the phone plays a ring
@@ -83,6 +84,22 @@ fn a_word_each_way_a_frame_while_it_runs() {
     r.wr(SPC, v | 1);
     assert_eq!(r.p.due(), u64::MAX);
     assert_eq!((r.p.frames, r.p.n_starts), (2 * CLIP as u64 + 2, 1));
+}
+
+/// A port started again carries nothing over from its last sound.
+#[test]
+fn a_new_start_joins_on_to_silence() {
+    let mut r = Rig::new();
+    for at in [0, 1_000_000] {
+        r.start(at);
+        r.wr(DXR, 5);
+        let clips: Vec<_> = (0..CLIP).filter_map(|_| r.p.end_frame(0)).collect();
+        let mut want = [5; CLIP + 1];
+        want[0] = 0;
+        assert_eq!(clips, [want]);
+        let v = r.rd(SPC) & 0xFF3F;
+        r.wr(SPC, v);
+    }
 }
 
 /// A reset stops the frames.

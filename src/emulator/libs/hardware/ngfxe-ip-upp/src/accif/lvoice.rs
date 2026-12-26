@@ -81,6 +81,7 @@ impl LVoice {
             (true, false) => {
                 self.due = now.saturating_add(self.word);
                 self.words = 0;
+                self.clip = [0; CLIP];
             }
             (false, true) => self.due = u64::MAX,
             _ => {}
@@ -88,19 +89,24 @@ impl LVoice {
     }
 
     /// The due word's moment, with `ltxr` in `LTXR` and the module's sample `heard`: the word for `LRXR`, and the clip
-    /// the phone's samples made once this one fills it. The next word follows on.
-    pub fn exchange(&mut self, ltxr: u16, heard: i16) -> (u16, Option<[i16; CLIP]>) {
+    /// the phone's samples made once this one fills it, behind the last sample of the clip before (0 for the link's
+    /// first). The next word follows on.
+    pub fn exchange(&mut self, ltxr: u16, heard: i16) -> (u16, Option<[i16; CLIP + 1]>) {
         let at = (self.words % CLIP as u64) as usize;
+        let mut clip = [self.clip[CLIP - 1]; CLIP + 1];
         self.clip[at] = (ltxr.swap_bytes() & SAMPLE).cast_signed();
         self.words = self.words.wrapping_add(1);
         self.due = self.due.saturating_add(self.word);
         let word = (heard.cast_unsigned() & SAMPLE).swap_bytes();
-        (word, (at + 1 == CLIP).then_some(self.clip))
+        clip[1..].copy_from_slice(&self.clip);
+        (word, (at + 1 == CLIP).then_some(clip))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use alloc::vec::Vec;
+
     use super::*;
 
     /// No word without a link; with one a word every 125 µs from its rise on, until its fall.
@@ -131,9 +137,19 @@ mod tests {
             assert_eq!(p.exchange(0, 0), (0, None));
         }
         let (_, clip) = p.exchange(0xF07F, 0);
-        let mut want = [0; CLIP];
-        (want[0], want[1], want[CLIP - 1]) = (0x1234, -256, 0x7FF0);
+        let mut want = [0; CLIP + 1];
+        (want[1], want[2], want[CLIP]) = (0x1234, -256, 0x7FF0);
         assert_eq!(clip, Some(want));
-        assert_eq!(p.exchange(0, 0).1, None);
+        // the next clip comes behind that last sample, a new link's first behind silence
+        for (again, before) in [(false, 0x7FF0), (true, 0)] {
+            if again {
+                p.follow(false, 0);
+                p.follow(true, 0);
+            }
+            let clips: Vec<_> = (0..CLIP).filter_map(|_| p.exchange(0x0400, 0).1).collect();
+            let mut want = [4; CLIP + 1];
+            want[0] = before;
+            assert_eq!(clips, [want]);
+        }
     }
 }

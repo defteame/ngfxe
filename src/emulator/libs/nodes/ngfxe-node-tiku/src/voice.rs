@@ -17,7 +17,7 @@
 //! section), and the microphone's samples to the A-DSP as they are, for no part of the phone amplifies them. So the voice
 //! never crosses the air's port (`crate::bluetooth`), only the voice link's rise and fall do.
 
-use ngfxe_ip_lead3::pcm::RATE_HZ;
+use ngfxe_ip_lead3::pcm::{CLIP, RATE_HZ};
 
 use crate::devs::Devs;
 use crate::fabric::Fab;
@@ -47,8 +47,8 @@ impl Devs {
     }
 
     /// Ends the port's running frame with the headset's sample `heard`, and raises its two interrupts. The clip of what
-    /// the headset says, once this frame fills it.
-    pub(crate) fn voice_frame(&mut self, heard: i16) -> Option<[i16; ngfxe_ip_lead3::pcm::CLIP]> {
+    /// the headset says, once this frame fills it, behind the sample before.
+    pub(crate) fn voice_frame(&mut self, heard: i16) -> Option<[i16; CLIP + 1]> {
         let clip = self.pcm.end_frame(to_pins(heard));
         for (bank, bit) in [RECEIVED, SENT] {
             let _ = self.ctsi.raise_at(bank, bit);
@@ -60,6 +60,7 @@ impl Devs {
 impl Fab {
     /// The voice's words both ways up to `now`, and the module's voice link followed. A board without a module has none.
     pub(crate) fn voice_tick(&mut self, now: u64) {
+        const { assert!(2 * RATE_HZ == ngfxe_part_audio::AUDIO_RATE) }
         let d = &mut *self.d;
         let Some(link) = d.bt.as_deref().map(|b| b.chip.voice()) else {
             return;
@@ -70,7 +71,7 @@ impl Fab {
             let heard = d.mic.sample(at, d.pcm.frames);
             if let Some(clip) = d.voice_frame(heard) {
                 // a full queue refuses the clip and counts it
-                let _ = d.audio.pcm(crate::codec::SOURCE, at, RATE_HZ, &clip);
+                let _ = d.audio.stream(crate::codec::SOURCE, at, &clip);
             }
             any = true;
         }
