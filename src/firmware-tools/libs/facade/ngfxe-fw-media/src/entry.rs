@@ -327,6 +327,12 @@ impl Marks {
         self.0 &= !mark.bit();
     }
 
+    /// Marks a file the phone came with: the factory wrote it whole, whatever its format's end says.
+    pub(crate) const fn came_with_the_phone(&mut self) {
+        self.remove(Mark::CutShort);
+        self.add(Mark::Prebuilt);
+    }
+
     /// The marks, in [`Mark::ALL`]'s order.
     pub fn iter(self) -> impl Iterator<Item = Mark> {
         Mark::ALL.into_iter().filter(move |m| self.has(*m))

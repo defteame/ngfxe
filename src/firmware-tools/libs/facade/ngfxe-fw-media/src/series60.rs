@@ -10,6 +10,9 @@
 //! browser's `cache`), and of `System` the installed Java apps' JARs and descriptors; of the ROM, the tones the phone offers
 //! beside a person's own. [`DriveNode`]s are every file and folder of either drive.
 //!
+//! At its first start a phone copies pictures and other files out of its ROM to C: \[C:run: the 7610's `Rose.jpg`, the 6600's
+//! `Slide.mix`, the `1.ota` to `4.ota` of both\]. A file on C: with the bytes of one in the ROM came with the phone.
+//!
 //! What a person keeps in the system's databases is given as records ([`Kept`]). A record with something in it that is not
 //! understood is left out and counted.
 
@@ -70,6 +73,8 @@ pub(crate) struct Series60<'a> {
     /// Where the drive is in the image.
     at: usize,
     tones: Vec<DriveNode>,
+    /// The drive's listed files that are copies of the ROM's.
+    copies: Vec<EntryId>,
     clock: Clock,
 }
 
@@ -117,12 +122,39 @@ impl<'a> Series60<'a> {
             drive,
             at: at.start,
             tones: rom.nodes().iter().filter(|n| n.is_tone()).cloned().collect(),
+            copies: Vec::new(),
             clock: Clock::of(None),
         };
+        phone.copies = phone.copied(rom);
         if let Some(set) = phone.file(&clock::FILE) {
             phone.clock = Clock::of(Some(&phone.drive.read(set.number).unwrap_or_default()));
         }
         Ok(phone)
+    }
+
+    /// The listed files that have the bytes of one in `rom`; only those of a size that one there has are read for it.
+    fn copied(&self, rom: &Rom) -> Vec<EntryId> {
+        let is_copy = |n: &&Node| {
+            let mut alike = rom
+                .nodes()
+                .iter()
+                .filter(|r| r.size == n.size && !r.is_folder)
+                .peekable();
+            if n.is_folder || n.size == 0 || alike.peek().is_none() {
+                return false;
+            }
+            let bytes = self.drive.read(n.number);
+            bytes.is_some_and(|b| alike.any(|r| r.bytes(self.image).is_some_and(|own| own[..] == b[..])))
+        };
+        self.nodes()
+            .filter(is_copy)
+            .map(|n| EntryId::in_drive(n.number))
+            .collect()
+    }
+
+    /// Whether `file` is in the ROM, or a copy of one there.
+    pub(crate) fn of_rom(&self, file: &Entry) -> bool {
+        file.store == Store::Rom || self.copies.contains(&file.id)
     }
 
     /// The drive's file at `path`, the names of its folders and its own.
@@ -325,12 +357,16 @@ impl<'a> Series60<'a> {
                 });
                 continue;
             }
-            files.push(self.entry(n));
+            let mut file = self.entry(n);
+            if self.of_rom(&file) {
+                file.marks.came_with_the_phone();
+            }
+            files.push(file);
         }
         for t in &self.tones {
             let bytes = self.read_data(t.id).unwrap_or_default();
             let mut marks = Marks::default();
-            marks.add(Mark::Prebuilt);
+            marks.came_with_the_phone();
             files.push(Entry {
                 id: t.id,
                 store: Store::Rom,

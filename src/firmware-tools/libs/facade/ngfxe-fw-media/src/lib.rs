@@ -411,13 +411,12 @@ impl<'a> Media<'a> {
         window.get(range)
     }
 
-    /// Marks the files that are in `set` as ones the phone came with, as those in its ROM are.
+    /// Marks the files that are in `set` as ones the phone came with, as those in its ROM are, and those it copies out of it.
     pub fn mark(&mut self, set: &PrebuiltSet) {
+        let rom = self.series60.as_ref();
         for e in &mut self.entries {
-            if e.store == Store::Rom || set.has(e) {
-                // a file the factory wrote is whole, whatever its format's end says
-                e.marks.remove(Mark::CutShort);
-                e.marks.add(Mark::Prebuilt);
+            if rom.is_some_and(|s| s.of_rom(e)) || set.has(e) {
+                e.marks.came_with_the_phone();
             } else {
                 e.marks.remove(Mark::Prebuilt);
             }

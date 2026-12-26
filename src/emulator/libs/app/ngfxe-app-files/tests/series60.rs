@@ -65,8 +65,12 @@ fn half_damaged() -> Drive {
 }
 
 fn phone(d: &Drive) -> Vec<u8> {
-    let tones: [(&str, &[u8]); 1] = [("Nokia/Sounds/Digital/Nokia tune.mid", MIDI)];
-    wd2::phone(&wd2::core(7), &tones, &d.bytes)
+    phone_with(d, &[("Nokia/Sounds/Digital/Nokia tune.mid", MIDI)])
+}
+
+/// The phone of drive `d` with the files `rom` in its ROM.
+fn phone_with(d: &Drive, rom: &[(&str, &[u8])]) -> Vec<u8> {
+    wd2::phone(&wd2::core(7), rom, &d.bytes)
 }
 
 fn whole(running: bool, guest_us: u64) -> Head {
@@ -195,6 +199,35 @@ fn what_came_with_the_phone_is_what_its_image_had() {
     let mut d = drive();
     d.copy_block(0);
     assert!(Reader::new("k").prebuilt_of(&phone(&d), MadeFrom::Factory).is_err());
+}
+
+#[test]
+fn what_the_phone_copied_out_of_its_rom_came_with_it() {
+    let (rose, tune) = (jpeg(1), "Nokia/Sounds/Digital/Nokia tune.mid");
+    let rom: [(&str, &[u8]); 2] = [(tune, MIDI), ("Nokia/Images/Pictures/Rose.jpg", &rose)];
+    let mut r = Reader::new("k");
+    // made before its first start, when it had no drive yet
+    r.prebuilt_of(&phone_with(&blank(), &rom), MadeFrom::Factory)
+        .expect("the image's files");
+    r.flash(whole(false, 0), phone_with(&drive(), &rom));
+    let came = |r: &Reader| -> Vec<String> {
+        let v = r.view();
+        let came = v.files.iter().filter(|f| f.view.marks.contains(&FileMark::Prebuilt));
+        came.filter_map(|f| f.view.name.clone()).collect()
+    };
+    assert_eq!(came(&r), ["Photo.jpg", "Nokia tune.mid"]);
+    // an export without what came with the phone leaves it out
+    let (names, _) = export(&r, false);
+    assert!(
+        !names.is_empty() && names.iter().all(|n| !n.ends_with("Photo.jpg")),
+        "{names:?}"
+    );
+    // another picture in its place is a person's
+    let mut d = drive();
+    d.file_at("Nokia/Images/New.jpg", &jpeg(2));
+    d.list();
+    r.flash(whole(false, 0), phone_with(&d, &rom));
+    assert_eq!(came(&r), ["Photo.jpg", "Nokia tune.mid"]);
 }
 
 #[test]

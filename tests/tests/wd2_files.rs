@@ -11,8 +11,8 @@
 //! manager copies the card's file into the phone's memory. The flash goes to the reader as it goes to the page's: whole, then
 //! the blocks that changed, every [`EVERY`] of the phone's own time. The trial holds:
 //!
-//! - before the copy: the phone's memory reads whole, the tones of its ROM are all there as pre-built, and no system file is
-//!   listed;
+//! - before the copy: the phone's memory reads whole, the tones of its ROM and the files it copied out of it at its first
+//!   start are all there as pre-built, and no system file is listed;
 //! - while the phone writes: the listing stands at every look, and the file is taken only as it is on the card, byte for byte;
 //! - after it: the file is listed at the top of the phone's memory, and the same flash read at rest gives it too;
 //! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer.
@@ -22,7 +22,7 @@
 use ngfxe_app_files::PhoneTime;
 use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
 use ngfxe_app_files::reader::{BLOCK, Head, Reader};
-use ngfxe_app_proto::protocol::{FileMark, FilesState, Space};
+use ngfxe_app_proto::protocol::{FileGroup, FileMark, FilesState, Space};
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::procedure::dct4_wd2;
 use ngfxe_emu_proto::api::Command;
@@ -58,6 +58,8 @@ const NAME: &str = "Copied.bin";
 const LEN: u32 = 200_001;
 /// The tones in the ROM drive of each of [`PHONES`], in the variant its die has \[C:run\].
 const TONES: [usize; 2] = [44, 42];
+/// The files each of them copies out of its ROM at its first start: four picture messages, and a picture or two \[C:run\].
+const COPIED: [usize; 2] = [5, 6];
 
 /// How far down the main menu the folder Tools is, on each of [`PHONES`]; it is the row's second.
 const TO_TOOLS: [usize; 2] = [6, 5];
@@ -247,8 +249,13 @@ fn begun(c: &mut Checks, build: &'static str, phone: usize, bytes: &[u8]) -> Res
         (FilesState::Ready, None),
         (v.state, v.error),
     )?;
-    let tones = v.files.iter().filter(|f| f.view.marks.contains(&FileMark::Prebuilt));
-    c.eq("the ROM's tones, pre-built", TONES[phone], tones.count())?;
+    let (tones, copied): (Vec<_>, Vec<_>) = v
+        .files
+        .iter()
+        .filter(|f| f.view.marks.contains(&FileMark::Prebuilt))
+        .partition(|f| f.group == FileGroup::Sounds);
+    c.eq("the ROM's tones, pre-built", TONES[phone], tones.len())?;
+    c.eq("copied out of the ROM, pre-built", COPIED[phone], copied.len())?;
     c.eq("files of the system listed", 0, p.of_the_system())?;
     let room = v.memory.ok_or_else(|| fail("how full the memory is"))?;
     say(&format!(

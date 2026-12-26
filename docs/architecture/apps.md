@@ -591,7 +591,8 @@ phone out of its lists, and an export has its own switch.
 ### Pre-built files, Java apps and multimedia messages
 
 - Which files came with the phone is kept in its folder (`prebuilt.tsv`), made from its flash image as the phone is
-  made.
+  made. A Series 60 phone makes its C: drive at its first start and copies pictures and other files there out of its ROM.
+  A file on C: with the bytes of one in the ROM came with the phone too (`Media::mark`).
 - The Java apps are listed as apps too (`FilesView.apps`, `ngfxe_app_files::apps`). An app is a JAR, its descriptor
   and what the app saved. It has the suite's name, maker and version from the descriptor, else from the JAR's manifest
   (`ngfxe_media::midlet`, which an install reads by as well). Every Java file of *Apps and games* is in one app. What

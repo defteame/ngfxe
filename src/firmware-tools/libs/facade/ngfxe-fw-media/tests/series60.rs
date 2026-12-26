@@ -11,6 +11,8 @@ use ngfxe_testkit::synth::{wd2, zip};
 
 const JPEG: &[u8] = b"\xFF\xD8\xFF\xE0\0\x04JF\xFF\xDA\0\x02\x01\xFF\0\xFF\xD9";
 const AMR: &[u8] = b"#!AMR\n\x7C\x7C";
+/// A person's own recording.
+const CLIP: &[u8] = b"#!AMR\n\x7C\x7D";
 const MIDI: &[u8] = b"MThd\0\0\0\x06\0\0\0\x01\0\x60MTrk\0\0\0\x04\0\xFF\x2F\0";
 
 /// What stands before the drive in the image.
@@ -30,7 +32,7 @@ fn drive() -> Drive {
     let mut d = Drive::new(8);
     d.file_at("Nokia/Images/Backgrounds/Rose.jpg", JPEG);
     d.file_at("Nokia/Images/_PAlbTN/Rose.jpg", JPEG);
-    d.file_at("Nokia/Sounds/Digital/Clip.amr", AMR);
+    d.file_at("Nokia/Sounds/Digital/Clip.amr", CLIP);
     d.file_at("Nokia/Others/Copy.jar", &jar());
     for f in ["Contacts.cdb", "Applications.dat"] {
         d.file_at(&format!("System/Data/{f}"), b"the phone's own");
@@ -69,7 +71,8 @@ fn a_person_s_files_and_the_phone_s_tones_are_listed() {
     assert_eq!(
         rows,
         [
-            row("/Nokia/Images/Backgrounds/Rose.jpg", Store::Drive, Kind::Jpeg, false),
+            // the phone copied it out of its ROM
+            row("/Nokia/Images/Backgrounds/Rose.jpg", Store::Drive, Kind::Jpeg, true),
             row("/Nokia/Others/Copy.jar", Store::Drive, Kind::Jar, false),
             row("/Nokia/Sounds/Digital/Clip.amr", Store::Drive, Kind::Amr, false),
             row("/Nokia/Sounds/Digital/Nokia tune.mid", Store::Rom, Kind::Midi, true),
@@ -130,7 +133,7 @@ fn the_same_files_came_with_the_phone_after_a_block_moved() {
     let mut d = drive();
     let factory = phone(&d);
     let set = PrebuiltSet::of(&Media::open(&factory).unwrap());
-    let photo = d.file_at("Nokia/Images/Photo.jpg", JPEG);
+    let photo = d.file_at("Nokia/Images/Photo.jpg", &[JPEG, b"a photo"].concat());
     d.next_block();
     d.list();
     d.clean(0);
@@ -144,10 +147,10 @@ fn the_same_files_came_with_the_phone_after_a_block_moved() {
         .map(ngfxe_fw_media::Entry::path)
         .collect();
     assert_eq!(own, ["/Nokia/Images/Photo.jpg"]);
-    // the tones are the phone's whatever the set says
+    // the tones, and the picture copied out of the ROM, are the phone's whatever the set says
     m.mark(&PrebuiltSet::default());
     let kept = m.entries().iter().filter(|e| e.marks.has(Mark::Prebuilt)).count();
-    assert_eq!((kept, m.entries().len()), (2, 7));
+    assert_eq!((kept, m.entries().len()), (3, 7));
     // a file written on is cut short, and says so
     let next = d.piece(photo, 1, &[1; 512]);
     let at = d.at(next);
@@ -157,7 +160,49 @@ fn the_same_files_came_with_the_phone_after_a_block_moved() {
     let m = Media::open(&image).unwrap();
     assert_eq!((m.integrity().cut_short, m.integrity().unfinished), (1, 1));
     let cut = m.entries().iter().find(|e| e.marks.has(Mark::CutShort)).unwrap();
-    assert_eq!((cut.name.as_str(), cut.size), ("Photo.jpg", JPEG.len() as u64));
+    assert_eq!((cut.name.as_str(), cut.size), ("Photo.jpg", JPEG.len() as u64 + 7));
+}
+
+#[test]
+fn a_file_with_the_bytes_of_one_in_the_rom_came_with_the_phone() {
+    // cut short by its format's end, as the factory wrote it
+    let cut = &JPEG[..JPEG.len() - 2];
+    let mut other = JPEG.to_vec();
+    other[6] ^= 1;
+    let mut d = Drive::new(8);
+    d.file_at("Nokia/Images/Rose.jpg", JPEG);
+    d.file_at("Nokia/Images/Renamed.jpg", JPEG);
+    d.file_at("Nokia/Images/Cut.jpg", cut);
+    // of the same size, longer, and empty as one in the ROM is
+    d.file_at("Nokia/Images/Changed.jpg", &other);
+    d.file_at("Nokia/Images/Longer.jpg", &[JPEG, b"+"].concat());
+    d.file_at("Nokia/Images/Empty.jpg", b"");
+    d.list();
+    let of = |rom: &[(&str, &[u8])]| {
+        let image = wd2::phone(&wd2::core(7), rom, &d.bytes);
+        let mut m = Media::open(&image).unwrap();
+        let came = |m: &Media<'_>| -> Vec<String> {
+            let came = m.entries().iter().filter(|e| e.marks.has(Mark::Prebuilt));
+            came.map(|e| {
+                assert!(!e.marks.has(Mark::CutShort));
+                e.name.clone()
+            })
+            .collect()
+        };
+        let first = came(&m);
+        // a set of the phone's own files takes none of them away
+        m.mark(&PrebuiltSet::default());
+        assert_eq!(came(&m), first);
+        first
+    };
+    let rom: [(&str, &[u8]); 3] = [
+        ("System/Apps/Photos/first.jpg", JPEG),
+        ("System/Apps/Photos/second.jpg", cut),
+        ("System/Apps/Photos/none.jpg", b""),
+    ];
+    assert_eq!(of(&rom), ["Cut.jpg", "Renamed.jpg", "Rose.jpg"]);
+    assert_eq!(of(&rom[1..]), ["Cut.jpg"]);
+    assert!(of(&rom[2..]).is_empty());
 }
 
 #[test]
