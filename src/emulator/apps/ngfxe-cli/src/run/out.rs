@@ -354,6 +354,14 @@ fn event(con: &mut Console, o: &SessionOptions, out: &mut Out, e: &Event) {
                 print.say(con, Stream::Stdout, &l);
             }
         }
+        // what the Sync service keeps after a synchronisation: saved under --sync-out
+        Event::Sync(r) => {
+            if let Some(l) = world.sync_told(r)
+                && !print.quiet
+            {
+                print.say(con, Stream::Stdout, &l);
+            }
+        }
         // the push-to-talk link: the service's frames to the far side
         Event::PocFrame(f) => {
             ports.poc_frame(con, print, f);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Commands a flag gives the session at a step it names (`--plug`, `--unplug`, `--mms-in`, `--mail-in`): a slice ends
-//! at each one's step exactly, so a run is the same each time, and each is given at that stop.
+//! Commands a flag gives the session at a step it names (`--plug`, `--unplug`, `--mms-in`, `--mail-in`, `--sync-in`): a
+//! slice ends at each one's step exactly, so a run is the same each time, and each is given at that stop.
 
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_session::Session;

@@ -34,6 +34,7 @@ pub mod settings;
 pub mod shortcuts;
 pub mod sms;
 pub mod store;
+pub mod sync;
 pub mod tap;
 pub mod travel;
 

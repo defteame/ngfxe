@@ -132,6 +132,16 @@ pub(crate) fn event(e: &Event) -> Option<Value> {
             "subject": subject,
             "parts": parts.iter().map(part).collect::<Vec<_>>(),
         }})),
+        // the Sync service's report: its entries by their types, lengths and hashes (`--sync-out` saves them)
+        Event::Sync(r) => Some(json!({"Sync": {
+            "stage": serde_json::to_value(r.stage).unwrap_or(Value::Null),
+            "counts": serde_json::to_value(&r.counts).unwrap_or(Value::Null),
+            "entries": r.entries.as_ref().map(|all| all.iter().map(|e| json!({
+                "content_type": e.content_type,
+                "bytes": e.data.len(),
+                "sha256": ngfxe_digest::sha256_hex(&e.data).to_string(),
+            })).collect::<Vec<_>>()),
+        }})),
         // a live input's media are personal data: its kind and its hash, never its samples or pixels
         Event::LiveInput { sha256, input } => Some(json!({"LiveInput": {
             "kind": serde_json::to_value(input.kind()).unwrap_or(Value::Null),

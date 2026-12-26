@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A message's files on the command line's side: the file a flag names, read before anything runs (`--mms-in`'s
-//! picture, `--mail-in`'s file), and the parts of a message the phone sent, saved in a folder of its own
-//! (`--mms-out`, `--mail-out`).
+//! picture, `--mail-in`'s and `--sync-in`'s files), and the parts of a message the phone sent, saved in a folder of its
+//! own (`--mms-out`, `--mail-out`).
 
 use std::path::Path;
 

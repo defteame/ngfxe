@@ -26,7 +26,7 @@
 //!   the content (`--net content=…`) is the machine's own.
 //!
 //! The slice, link and snapshot plumbing is `ngfxe_hostlink`'s, shared with the apps' driver. Parts: [`front`] flags,
-//! [`open`] inputs, [`out`] outputs, [`ports`] host ports, [`world`] ([`mms`], [`mail`], [`ota`], [`plug`]),
+//! [`open`] inputs, [`out`] outputs, [`ports`] host ports, [`world`] ([`mms`], [`mail`], [`sync`], [`ota`], [`plug`]),
 //! [`install`], [`replay`], [`speed`].
 
 use std::ffi::OsString;
@@ -82,6 +82,7 @@ mod plug;
 mod ports;
 mod replay;
 mod speed;
+mod sync;
 mod world;
 
 /// What a run keeps between its slices.
@@ -193,12 +194,12 @@ fn run_to(
         ports::poc_gate(con, s, out, &clock);
         let poc = out.ports.poc_joined();
         let budget = if plan.pump || poc { link_budget } else { slice };
-        // --mms-in's messages due by now and --mms-echo, --mail-in's mails, --plug's and --unplug's accessories,
-        // --ota-offer's suites before the first slice
+        // --mms-in's messages due by now and --mms-echo, --mail-in's mails, --sync-in's entries, --plug's and
+        // --unplug's accessories, --ota-offer's suites before the first slice
         out.world.give(s);
         // a slice ends at the next step each queue names: --install-at's (the files are queued there exactly),
-        // --bluetooth's, --mms-in's and --mail-in's (its message is given there exactly) and --plug's (the accessory moves
-        // there exactly)
+        // --bluetooth's, --mms-in's, --mail-in's and --sync-in's (what it gives is given there exactly) and --plug's (the
+        // accessory moves there exactly)
         let now = s.steps();
         let ends = [
             out.install.as_ref().and_then(|i| i.due(now)),
@@ -423,7 +424,8 @@ fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<
         con.line(To::Err, &format!("ngfxe run: {why}"));
         return exit::USAGE;
     }
-    // --mms-in's pictures, --mail-in's files, --ota-offer's suites and --plug's accessories, read before anything runs
+    // --mms-in's pictures, --mail-in's and --sync-in's files, --ota-offer's suites and --plug's accessories, read
+    // before anything runs
     match World::read(&o, front) {
         Ok(w) => out.world = w,
         Err(why) => {

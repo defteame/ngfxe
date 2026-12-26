@@ -2,8 +2,8 @@
 
 //! The apps' bounds on what a person gives the emulated operator, held equal to the operator's (`ngfxe-ipnet`). The
 //! app layer cannot reach the network's, so `ngfxe-app-model` keeps copies that the page's protocol and `ngfxe run`
-//! check a file against: a Java app offered over the air, a multimedia message's picture with room for its text, and a
-//! mail's files.
+//! check a file against: a Java app offered over the air, a multimedia message's picture with room for its text, a mail's
+//! files, and the contacts and calendar files for the Sync service.
 
 /// A Java app's descriptor and archive: the operator's server takes what the app takes.
 #[test]
@@ -44,4 +44,10 @@ fn a_file_the_app_takes_fits_a_mail_the_service_takes() {
         "files of {written} octets as written: the service takes {} at most",
         ngfxe_ipnet::mail::MESSAGE_MAX
     );
+}
+
+/// The files of contacts and calendar entries: the app takes as many octets as the Sync service keeps.
+#[test]
+fn the_files_the_app_takes_are_what_the_sync_service_keeps() {
+    assert_eq!(ngfxe_app_model::sync::FILES_MAX, ngfxe_ipnet::sync::OCTETS_MAX);
 }
