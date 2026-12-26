@@ -541,10 +541,15 @@ fn no_route_over_the_links_at_hand_is_refused_in_words() {
         let why = &r[0].as_ref().unwrap_err().why;
         assert!(routes_for(c, k, FBUS).is_empty(), "{}", c.id);
         if c.takes(k) {
-            // only the inbox takes one, by infrared
-            assert!(c.routes_of(k).all(|r| r.transport == Transport::Irda), "{}", c.id);
-            assert_eq!(routes_for(c, k, IRDA).len(), c.routes_of(k).count(), "{}", c.id);
-            let only = format!("{} takes a calendar entry (vCalendar) only over infrared", c.title);
+            // only the inbox takes one, by infrared and, where the phone's content goes over it, by Bluetooth
+            let over: Vec<Transport> = c.routes_of(k).map(|r| r.transport).collect();
+            let by = match over[..] {
+                [Transport::Irda] => "infrared",
+                [Transport::Irda, Transport::Bluetooth] => "infrared or Bluetooth",
+                _ => panic!("{}: {over:?}", c.id),
+            };
+            assert_eq!(routes_for(c, k, IRDA).len(), 1, "{}", c.id);
+            let only = format!("{} takes a calendar entry (vCalendar) only over {by}", c.title);
             assert_eq!(*why, format!("{only}, which is not open here"));
             assert_eq!(
                 no_route(c, k, "which this phone has not"),

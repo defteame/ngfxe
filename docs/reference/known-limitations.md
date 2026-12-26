@@ -40,8 +40,9 @@ the phone's words. 05.50 checks every frame of an MP3 against its first. A file 
 or Xing) with other header flags than its audio's, as ffmpeg writes it, fails that check: a short one resets the
 phone and a longer one stops after a second or so; the install says so. Files without a tag frame, or with LAME's
 own, play.
-No Java app goes by infrared: the phone takes none that
-way. gnokii and Gammu know it over the cable; Nokia PC Suite 5.62's request for a serial port is refused by the phone,
+No Java app goes by infrared or Bluetooth: by infrared the phone takes none, and over Bluetooth it keeps one as a file
+it doesn't open.
+gnokii and Gammu know it over the cable; Nokia PC Suite 5.62's request for a serial port is refused by the phone,
 as a real one's would be: its firmware has no serial port to turn the cable into, whatever the cable. The charger, a
 headset with its button and the SIM card's holder can be plugged in and out while it runs; it takes no car kit
 or loopset. Its battery starts full or with a charge you choose, and runs down and is charged from there. Its FM radio
@@ -51,7 +52,8 @@ battery: the phone formats it, reads and writes it at the card's pace, and a car
 on it. Files go onto the card and come off it as with a card reader while the phone is off (a running phone is
 switched off and on again for them), and a running phone's are deleted over its cable. Its Bluetooth
 chip starts with the phone and sleeps as on a real one, so the phone sleeps deeply too. Bluetooth switches on and off
-and finds the emulator's own *ngfxe PC* and *ngfxe Headset*, and no other device; a call goes to the headset, whose
+and finds the emulator's own *ngfxe PC* and *ngfxe Headset*, and no other device; files, cards and calendar entries go
+to the PC and come from it, and the phone asks before it takes one; a call goes to the headset, whose
 button takes it and ends it, and both ends are heard. Its factory image comes from the package's first boot without the
 variant's own settings (wallpaper, bookmarks, download links, menu shortcuts, certificates): the phone keeps its
 firmware's. The apps offer it marked *Early* only where set for it: the web app with the flag `models.early` (on in

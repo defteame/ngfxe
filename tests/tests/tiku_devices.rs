@@ -1479,7 +1479,7 @@ fn nothing_moves(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         die,
         beside: vec![(MediaSlot(String::from(NAND_SLOT)), nand)],
     };
-    near::nothing_moves(c, &media, [false, true, false], IDLE_AT)
+    near::nothing_moves(c, &media, [false, true, true], IDLE_AT)
 }
 
 fn main() {

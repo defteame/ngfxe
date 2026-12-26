@@ -26,7 +26,9 @@
 //!   calendar end without an answer, and hold up nothing after them.
 //!
 //! And on the 6230: a picture its person sends from the Gallery by infrared comes to the module, of which nothing was
-//! asked, whole and under its name; so does a second one.
+//! asked, whole and under its name; so does a second one. Over Bluetooth, with *Send by* set to it, a picture and a
+//! business card go to the phone once its person accepts, are saved there, and come back when sent from the phone; a
+//! refused file says so, and a Java app takes the cable.
 //!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip. `NGFXE_BUILDS`
 //! narrows the builds; `NGFXE_VPC_KEEP=DIR` keeps each build's log and snapshots in `DIR/<build>`, emptied first
@@ -43,6 +45,8 @@ use ngfxe_app_model::content::module::PcModule;
 #[cfg(feature = "tiku")]
 use ngfxe_app_model::content::received::Arriving;
 use ngfxe_app_model::content::{ContentFile, QueueCmd, Stage, Via};
+#[cfg(feature = "tiku")]
+use ngfxe_app_model::content::{PhoneAsk, RefusedWhy};
 use ngfxe_app_model::personal::{NoSim, PersonalFound, PersonalList, PersonalState, words};
 use ngfxe_content::fixture;
 use ngfxe_desc::CableLists;
@@ -384,6 +388,21 @@ impl Page {
             let key = key.unwrap_or_else(|| panic!("{}: no key {n}", self.test));
             self.p.command(PhoneCmd::Hold { key, ms: 120 }, &mut self.h);
             self.rest(Duration::from_millis(1_700));
+        }
+    }
+
+    /// The queue's item `k` (the items by their age), once its stage is as `there` has it; at most `within` from now.
+    #[cfg(feature = "tiku")]
+    fn stage_of(&mut self, k: usize, within: Duration, there: impl Fn(&Stage) -> bool) -> Stage {
+        let end = self.now() + within;
+        loop {
+            self.step();
+            let v = self.pc().view();
+            let s = v.items.into_iter().nth(k).expect("the item").stage;
+            if there(&s) {
+                return s;
+            }
+            assert!(self.now() < end, "{}: item {k}: {s:?}: {:?}", self.test, self.h.log);
         }
     }
 
@@ -912,6 +931,171 @@ fn sent_from_it(build: &str) {
     say(&format!("{test}: PASS"));
 }
 
+/// A file put into the queue as its item `k`, and the phone's question whether it may come answered with `answer`: the
+/// stage it ends in.
+#[cfg(feature = "tiku")]
+fn over_the_air(page: &mut Page, k: usize, file: ContentFile, answer: &str) -> Stage {
+    let _ = page.pc().add(vec![file]);
+    answered(page, k, answer)
+}
+
+/// The phone's question about the queue's item `k` answered with the key `answer`: the stage the item ends in.
+#[cfg(feature = "tiku")]
+fn answered(page: &mut Page, k: usize, answer: &str) -> Stage {
+    let _ = page.stage_of(k, Duration::from_secs(60), |s| {
+        matches!(
+            s,
+            Stage::WaitingPhone {
+                ask: Some(PhoneAsk::Accept),
+                ..
+            }
+        )
+    });
+    page.press(&[answer.to_owned()]);
+    page.stage_of(k, Duration::from_secs(900), Stage::ended)
+}
+
+/// What the phone sends from here on, the PC's `n`th: its keys pressed, the PC picked once the phone has found it, and
+/// the file whole here.
+#[cfg(feature = "tiku")]
+fn sent_to_the_pc(page: &mut Page, n: usize, keys: &str) -> (String, Kind, Vec<u8>) {
+    page.press(&keys.split_whitespace().map(String::from).collect::<Vec<_>>());
+    page.rest(Duration::from_secs(16));
+    page.press(&[String::from("select")]);
+    let kept = |page: &Page| page.h.pc.as_ref().expect("the module").received().clone();
+    let began = page.now();
+    while kept(page).view().files.len() < n || kept(page).coming_now() {
+        page.step();
+        assert!(
+            page.now() - began < Duration::from_secs(40),
+            "{}: file {n} did not come",
+            page.test
+        );
+    }
+    let received = kept(page);
+    let f = received.view().files.swap_remove(n - 1);
+    assert_eq!(f.stage, Arriving::Here, "{}: file {n}", page.test);
+    let bytes = received.file(&f.id).expect("its bytes").bytes.to_vec();
+    (f.name.unwrap_or_default(), f.kind, bytes)
+}
+
+/// Files both ways over Bluetooth (module head).
+#[cfg(feature = "tiku")]
+fn over_bluetooth(build: &str) {
+    let test = format!("virtual_pc::over_bluetooth::{build}");
+    let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
+        return;
+    };
+    let keys = keys_of(&Linked::open(&test, &die, |o, _| own_dsp(build, o)));
+    let mut page = Page::open(&test, &die, &keys, |o, _| own_dsp(build, o));
+    let press = |page: &mut Page, keys: &str| {
+        page.press(&keys.split_whitespace().map(String::from).collect::<Vec<_>>());
+    };
+    let file = |n: &str, b: Vec<u8>| ContentFile::new(n, b);
+    page.pc().command(QueueCmd::Prefer {
+        via: Some(Via::Bluetooth),
+    });
+    page.run_to(625_000_000);
+
+    // Bluetooth is off: the picture waits for the person's step
+    let _ = page.pc().add(vec![file("Ball.jpg", fixture::jpeg())]);
+    let s = page.stage_of(0, Duration::from_secs(5), |s| matches!(s, Stage::WaitingLink { .. }));
+    let Stage::WaitingLink { words, step: true } = &s else {
+        panic!("{test}: {s:?}");
+    };
+    assert!(words.contains("Bluetooth"), "{test}: {words}");
+    say(&format!("{test}: Bluetooth off: {words}"));
+
+    // Menu, Settings, Connectivity, Bluetooth, Bluetooth, On, the phone's name OK
+    press(
+        &mut page,
+        "select down down down select down down down down down select select select up select select",
+    );
+    let s = answered(&mut page, 0, "select");
+    assert!(matches!(s, Stage::Sent { .. }), "{test}: {s:?}");
+    // out of the menu, where the phone says that a file came: Show, Save, and once it lists the Gallery's folders
+    // Images, and the name OK
+    press(&mut page, "end select select");
+    page.rest(Duration::from_secs(3));
+    press(&mut page, "select select");
+    page.rest(Duration::from_secs(3));
+    press(&mut page, "end end");
+
+    // the next one refused: Reject
+    let s = over_the_air(&mut page, 1, file("Now.gif", fixture::gif()), "rsk");
+    let declined = matches!(
+        s,
+        Stage::Refused {
+            why: RefusedWhy::Declined,
+            left: false,
+            ..
+        }
+    );
+    assert!(declined, "{test}: {s:?}");
+    say(&format!("{test}: rejected: {}", s.words()));
+
+    // a Java app has no way over Bluetooth: it goes by the cable
+    let jar = fixture::jar("NgAir", 1, "Nokia-MIDlet-Category: Game\r\n");
+    let _ = page.pc().add(vec![file("NgAir.jar", jar)]);
+    let s = page.stage_of(2, Duration::from_secs(60), Stage::ended);
+    assert!(matches!(s, Stage::Installed { .. }), "{test}: {s:?}");
+    say(&format!("{test}: the Java app: {}", s.words()));
+
+    // a business card: Show, Save; it is among the phone's contacts
+    press(&mut page, "end end");
+    let card = file("Bea.vcf", fixture::vcard("Bea", "Example", "+15550123"));
+    let s = over_the_air(&mut page, 3, card, "select");
+    assert!(matches!(s, Stage::Sent { .. }), "{test}: {s:?}");
+    page.rest(Duration::from_secs(2));
+    press(&mut page, "select select");
+    page.rest(Duration::from_secs(3));
+    press(&mut page, "end end");
+    let (found, _) = lists(&mut page, &[PersonalList::Contacts]);
+    let names: Vec<_> = found
+        .iter()
+        .flat_map(|(f, _)| f.found.contacts.iter().flatten())
+        .collect();
+    let bea = names.iter().find(|c| c.name.contains("Bea"));
+    assert!(bea.is_some_and(|c| c.keeper == Keeper::Phone), "{test}: {names:?}");
+
+    // back to the PC. Menu, Gallery, Images; on the saved picture Options, Send, Via Bluetooth
+    let picture = "select down down down down select select lsk down select down down select";
+    let (name, kind, bytes) = sent_to_the_pc(&mut page, 1, picture);
+    assert_eq!((name.as_str(), kind), ("Ball.jpg", Kind::Jpeg), "{test}");
+    assert!(
+        bytes == fixture::jpeg(),
+        "{test}: not the picture: {} bytes",
+        bytes.len()
+    );
+    // Names, Search; on the number's Options the sixth from the end, Send bus. card, Via Bluetooth
+    press(&mut page, "end end");
+    let card = "rsk select select lsk up up up up up up select down down down select";
+    let (name, kind, bytes) = sent_to_the_pc(&mut page, 2, card);
+    let text = String::from_utf8_lossy(&bytes);
+    assert_eq!(kind, Kind::VCard, "{test}: {name}: {text}");
+    assert!(text.contains("Bea") && text.contains("+15550123"), "{test}: {text}");
+    say(&format!("{test}: the saved picture and {name} back at the PC"));
+
+    // more than the phone has room for
+    press(&mut page, "end end");
+    let began = page.now();
+    let mut long = fixture::jpeg();
+    long.resize(9_000_000, 0);
+    let s = over_the_air(&mut page, 4, file("Long.jpg", long), "select");
+    say(&format!("{test}: too long, {:.0?} later: {s:?}", page.now() - began));
+    assert!(
+        matches!(
+            s,
+            Stage::Refused {
+                why: RefusedWhy::NoRoom,
+                ..
+            }
+        ),
+        "{test}: {s:?}"
+    );
+    say(&format!("{test}: PASS"));
+}
+
 /// The trial on one build; the apps' driver on rh20-0634 only.
 fn trial(build: &str) {
     let test = format!("virtual_pc::{build}");
@@ -968,6 +1152,7 @@ asked! {
 asked! {
     what_is_asked_of_the_cable_on_rh12_v0550 => asked("rh12-v0550");
     what_is_sent_from_rh12_v0550 => sent_from_it("rh12-v0550");
+    files_over_bluetooth_on_rh12_v0550 => over_bluetooth("rh12-v0550");
 }
 
 macro_rules! trials {

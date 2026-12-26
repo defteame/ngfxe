@@ -7,8 +7,8 @@
 //! suites (`java/games`, `java/applications`); the one by path has the NAND's FAT volume, with the Gallery
 //! (`A:\predefgallery\…`; `C:` names it too, `B:` the memory card). So over the cable a suite goes by id, a picture, a tone or a
 //! recording by path. Infrared's folder browsing starts in the Gallery, so it takes pictures, tones and recordings and
-//! no Java app, and the inbox a card and a calendar entry. A Java app sent to the inbox is a file in the Gallery that
-//! the phone does not open.
+//! no Java app, and the inbox a card and a calendar entry. Over Bluetooth the inbox takes them all, once the phone's person
+//! accepts. A Java app sent to the inbox is a file in the Gallery that the phone does not open.
 //!
 //! Music (MP3, AAC in ADTS frames) goes into Music files and a 3GP clip into Video clips, as Nokia's Audio Manager and PC
 //! Suite put them there. Any other file goes only into a Gallery folder a person chose, as a PC's file browser puts it:
@@ -105,6 +105,26 @@ const INBOX: &str = "run: 05.50's factory die, a vCard and a vCalendar pushed ov
                       Show, Save: \"Business card saved to phone memory\"; \"Calendar note received\", Show asks for the clock \
                       where it is not set, then shows the note, Save";
 
+/// Bluetooth, and how it goes on.
+const BLUETOOTH: &str = "run: 05.50's factory die, Menu, Settings, Connectivity, Bluetooth, Bluetooth, On, the phone's name \
+                         asked for the first time (OK): \"Bluetooth switched on\"; found by the virtual PC's search, and \
+                         pushed to by the channel its service records name";
+
+/// What came over Bluetooth.
+const PUSHED_BT: &str = "run: 05.50's factory die, a file of each kind pushed over Bluetooth, each once \"Receive data from? \
+                         ngfxe PC\" was accepted. A picture (JPEG, GIF, PNG, BMP, WBMP), a tone (MIDI), a recording (AMR), \
+                         music (MP3, AAC) and a 3GP clip: \"File received\", Show, \"Received files\", Save, a folder of the \
+                         Gallery and a name: \"Saved to Images\" and the like; each opened or played. A vCard: \"Business card \
+                         received\", Show, Save, then in Contacts; a vCalendar: \"Calendar note received\". A file that is \
+                         too long: \"Not enough memory to receive file\", answered with 0xE0. A Java app is kept as a file \
+                         it does not open (\"File format not supported\")";
+
+/// What the phone sends over Bluetooth.
+const SENT_BT: &str = "run: 05.50's factory die beside a PC with Bluetooth: Menu, Gallery, Graphics, Clip-arts, its first \
+                       picture, Options, Send, Via Bluetooth, the PC picked from \"Devices found\": \"Sending file\", the GIF \
+                       whole at the PC under its name, \"Sent\"; Names, a contact, Options, Send bus. card, Via Bluetooth: \
+                       \"Business card sent\", the card whole at the PC as Nokia.vcf";
+
 /// The folders' trees.
 const TREE: &str = "run: 05.50's factory die, the FileManager's tree by 0x14 and the Gallery's volume by 0x68";
 
@@ -141,7 +161,12 @@ static IR_ON: [UserStep; 1] = [UserStep {
     ev: Ev::c(INFRARED),
 }];
 
-static TRANSPORTS: [TransportCaps; 2] = [
+static BT_ON: [UserStep; 1] = [UserStep {
+    text: "Turn on Bluetooth: Menu › Settings › Connectivity › Bluetooth › Bluetooth: On",
+    ev: Ev::c(BLUETOOTH),
+}];
+
+static TRANSPORTS: [TransportCaps; 3] = [
     TransportCaps {
         transport: Transport::Fbus,
         before: &[],
@@ -152,12 +177,23 @@ static TRANSPORTS: [TransportCaps; 2] = [
         before: &IR_ON,
         ev: Ev::c(INFRARED),
     },
+    TransportCaps {
+        transport: Transport::Bluetooth,
+        before: &BT_ON,
+        ev: Ev::c(BLUETOOTH),
+    },
 ];
 
-static SENDS: [SendCaps; 1] = [SendCaps {
-    transport: Transport::Irda,
-    ev: Ev::c(SENT),
-}];
+static SENDS: [SendCaps; 2] = [
+    SendCaps {
+        transport: Transport::Irda,
+        ev: Ev::c(SENT),
+    },
+    SendCaps {
+        transport: Transport::Bluetooth,
+        ev: Ev::c(SENT_BT),
+    },
+];
 
 // --- the routes -----------------------------------------------------------------------------------------------------
 
@@ -171,12 +207,19 @@ static VCAL_AFTER: [UserStep; 1] = [UserStep {
     ev: Ev::c(INBOX),
 }];
 
+static FILE_AFTER: [UserStep; 1] = [UserStep {
+    text: "The phone says \"File received\": Show, then Save, and choose a folder",
+    ev: Ev::c(PUSHED_BT),
+}];
+
 /// The folders a kind's pictures, tones and recordings go into, in the phone's words.
 const GRAPHICS: &str = "Gallery › Graphics";
 const TONES: &str = "Gallery › Tones";
 const RECORDINGS: &str = "Gallery › Recordings";
 const MUSIC_FILES: &str = "Gallery › Music files";
 const VIDEO_CLIPS: &str = "Gallery › Video clips";
+/// The phone's list of what came over Bluetooth, until its person saves it into a folder.
+const RECEIVED: &str = "Received files";
 const APPS: &str = "Applications › Games or Applications › Collection";
 
 const fn route(kind: ContentKind, transport: Transport, recipe: InstallRecipe, lands: &'static str, ev: Ev) -> Route {
@@ -206,8 +249,27 @@ const fn infrared(kind: ContentKind, folder: FsFolder, lands: &'static str, ev: 
     )
 }
 
+/// A file over Bluetooth, into the phone's inbox.
+const fn bluetooth(kind: ContentKind, mime: &'static str, lands: &'static str, after: &'static [UserStep]) -> Route {
+    Route {
+        after,
+        ..route(
+            kind,
+            Transport::Bluetooth,
+            InstallRecipe::ObexInbox { mime },
+            lands,
+            Ev::c(PUSHED_BT),
+        )
+    }
+}
+
+/// A picture, a tone, music or a clip over Bluetooth: the phone lists it as received, and its person saves it.
+const fn received(kind: ContentKind, mime: &'static str) -> Route {
+    bluetooth(kind, mime, RECEIVED, &FILE_AFTER)
+}
+
 /// 05.50's routes, the cable's first but for what only the phone's own reader takes whole.
-static ROUTES_0550: [Route; 28] = [
+static ROUTES_0550: [Route; 40] = [
     route(
         ContentKind::MidletSuite,
         Transport::Fbus,
@@ -222,26 +284,36 @@ static ROUTES_0550: [Route; 28] = [
     ),
     cable(ContentKind::Jpeg, FsFolder::Graphics, GRAPHICS, Ev::c(PICTURES)),
     infrared(ContentKind::Jpeg, FsFolder::Graphics, GRAPHICS, Ev::c(FTP)),
+    received(ContentKind::Jpeg, "image/jpeg"),
     cable(ContentKind::Gif, FsFolder::Graphics, GRAPHICS, Ev::c(PICTURES)),
     infrared(ContentKind::Gif, FsFolder::Graphics, GRAPHICS, Ev::c(FTP)),
+    received(ContentKind::Gif, "image/gif"),
     cable(ContentKind::Png, FsFolder::Graphics, GRAPHICS, Ev::c(PICTURES)),
     infrared(ContentKind::Png, FsFolder::Graphics, GRAPHICS, Ev::c(FTP)),
+    received(ContentKind::Png, "image/png"),
     cable(ContentKind::Bmp, FsFolder::Graphics, GRAPHICS, Ev::c(PICTURES)),
     infrared(ContentKind::Bmp, FsFolder::Graphics, GRAPHICS, Ev::c(FTP)),
+    received(ContentKind::Bmp, "image/bmp"),
     cable(ContentKind::Wbmp, FsFolder::Graphics, GRAPHICS, Ev::c(PICTURES)),
     infrared(ContentKind::Wbmp, FsFolder::Graphics, GRAPHICS, Ev::c(FTP)),
+    received(ContentKind::Wbmp, "image/vnd.wap.wbmp"),
     cable(ContentKind::Midi, FsFolder::Tones, TONES, Ev::c(TONE)),
     infrared(ContentKind::Midi, FsFolder::Tones, TONES, Ev::c(FTP)),
+    received(ContentKind::Midi, "audio/midi"),
     cable(ContentKind::NokiaTone, FsFolder::Tones, TONES, Ev::d(NOKIA_TONE)),
     infrared(ContentKind::NokiaTone, FsFolder::Tones, TONES, Ev::d(NOKIA_TONE)),
     cable(ContentKind::Amr, FsFolder::Recordings, RECORDINGS, Ev::c(RECORDING)),
     infrared(ContentKind::Amr, FsFolder::Recordings, RECORDINGS, Ev::c(RECORDING_FTP)),
+    received(ContentKind::Amr, "audio/amr"),
     cable(ContentKind::Mp3, FsFolder::Music, MUSIC_FILES, Ev::c(MUSIC)),
     infrared(ContentKind::Mp3, FsFolder::Music, MUSIC_FILES, Ev::d(MEDIA_FTP)),
+    received(ContentKind::Mp3, "audio/mpeg"),
     cable(ContentKind::Aac, FsFolder::Music, MUSIC_FILES, Ev::c(MUSIC)),
     infrared(ContentKind::Aac, FsFolder::Music, MUSIC_FILES, Ev::d(MEDIA_FTP)),
+    received(ContentKind::Aac, "audio/aac"),
     cable(ContentKind::ThreeGp, FsFolder::Videos, VIDEO_CLIPS, Ev::c(VIDEO)),
     infrared(ContentKind::ThreeGp, FsFolder::Videos, VIDEO_CLIPS, Ev::d(MEDIA_FTP)),
+    received(ContentKind::ThreeGp, "video/3gpp"),
     route(
         ContentKind::File,
         Transport::Fbus,
@@ -274,6 +346,7 @@ static ROUTES_0550: [Route; 28] = [
         "Contacts (the name and the numbers)",
         Ev::c(PHONEBOOK),
     ),
+    bluetooth(ContentKind::VCard, "text/x-vcard", "Contacts", &VCARD_AFTER),
     Route {
         after: &VCAL_AFTER,
         ..route(
@@ -286,6 +359,12 @@ static ROUTES_0550: [Route; 28] = [
             Ev::c(INBOX),
         )
     },
+    bluetooth(
+        ContentKind::VCalendar,
+        "text/x-vcalendar",
+        "Organiser › Calendar",
+        &VCAL_AFTER,
+    ),
 ];
 
 // --- the folders ----------------------------------------------------------------------------------------------------

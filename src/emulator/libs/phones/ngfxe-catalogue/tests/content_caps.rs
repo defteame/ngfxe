@@ -122,7 +122,11 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
             cfg!(feature = "wd2"),
             vec![Transport::Irda, Transport::Bluetooth],
         ),
-        ("rh12-v0550", cfg!(feature = "tiku"), vec![Transport::Irda]),
+        (
+            "rh12-v0550",
+            cfg!(feature = "tiku"),
+            vec![Transport::Irda, Transport::Bluetooth],
+        ),
     ];
     let want: Vec<_> = by_air
         .into_iter()
