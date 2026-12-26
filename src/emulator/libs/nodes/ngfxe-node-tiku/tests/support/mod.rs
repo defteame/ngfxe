@@ -7,6 +7,7 @@
 //! `net`, saved empty.
 
 pub(crate) mod asm;
+pub(crate) mod phone;
 
 use ngfxe_bts::speech::{FarForm, Plan};
 use ngfxe_bts::{Engine, Layout, Network};

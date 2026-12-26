@@ -8,7 +8,8 @@
 //! The lights are the board's list (`ngfxe_desc::light::node_lights`: its own, or the display and keypad lights on
 //! the outputs its power chip's setup routes them to), each at its output's level while the rails are up. A light on a
 //! SoC pin is refused at the build: no board of the family wires one. No change is recorded between reads
-//! (`PhoneIo::light_edges`): a reader sees each light as lit when it asks.
+//! (`PhoneIo::light_edges`): a reader sees each light as lit when it asks. The vibra's changes are printed as the UPP
+//! node prints them ([`VibraLine`]).
 
 use alloc::vec::Vec;
 
@@ -17,6 +18,7 @@ use ngfxe_desc::companion::uem::LightOutput;
 use ngfxe_desc::light::{LightSource, PmicLight, node_lights};
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::surface::{Headset, Light, LightKind, Panel, SimHolder, Supply, SurfaceParts, Tone, Vibra};
+use ngfxe_emu_core::{Effects, Stream};
 use ngfxe_ip_upp::simif::CardSlot;
 use ngfxe_pmic_uem::Uem;
 
@@ -100,6 +102,46 @@ impl Lights {
             },
             rgb: r.rgb,
         }));
+    }
+}
+
+/// The vibra as last printed, for a `VIBRA` line at each change: on (and its level) or off. The host's, not state: a
+/// loaded machine takes it from its registers ([`VibraLine::restand`]).
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
+pub struct VibraLine {
+    on: bool,
+    level: u8,
+}
+
+impl VibraLine {
+    /// The vibra of `uem` as it stands, printed where it changed at step `steps`.
+    pub(crate) fn follow(&mut self, uem: &Uem, steps: u64, fx: &mut Effects) {
+        let was = *self;
+        self.restand(uem);
+        if self.on && *self != was {
+            fx.print(
+                Stream::Stdout,
+                format_args!("VIBRA    step {steps}  on, level {}", self.level),
+            );
+        } else if was.on && !self.on {
+            fx.print(Stream::Stdout, format_args!("VIBRA    step {steps}  off"));
+        }
+    }
+
+    /// The phone goes off at step `steps`, and the vibra with it.
+    pub(crate) fn cut(&mut self, steps: u64, fx: &mut Effects) {
+        if core::mem::take(&mut self.on) {
+            fx.print(Stream::Stdout, format_args!("VIBRA    step {steps}  off"));
+        }
+    }
+
+    /// The vibra of `uem` as it stands, nothing printed.
+    pub(crate) fn restand(&mut self, uem: &Uem) {
+        let v = uem.vibra();
+        *self = VibraLine {
+            on: v.on,
+            level: v.level,
+        };
     }
 }
 

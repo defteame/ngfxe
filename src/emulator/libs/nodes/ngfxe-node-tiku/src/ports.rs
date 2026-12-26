@@ -78,6 +78,8 @@ pub(crate) struct UemPeers<'a> {
     pub card: Option<&'a mut Card>,
     /// The battery (`crate::battery`).
     pub pack: crate::battery::Pack,
+    /// The vibra as last printed (`crate::outputs`).
+    pub vibra: &'a mut crate::outputs::VibraLine,
     /// The probe, for accesses from the CBUS.
     pub probe: Option<&'a mut Probe>,
 }
@@ -91,7 +93,8 @@ impl UemPorts for UemPeers<'_> {
         self.simif.supply(cx, sugr, cbcreg, k.as_mut());
     }
     fn output(&mut self, cx: &mut Ctx, uem: &Uem, reg: u8) {
-        let _ = (uem, reg);
+        let _ = reg;
+        self.vibra.follow(uem, cx.steps, &mut cx.fx);
         if let Some(p) = self.probe.as_deref_mut() {
             p.flush(&mut cx.fx);
         }

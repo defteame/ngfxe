@@ -765,6 +765,8 @@ impl Node for TikuNode {
         self.fab.grid_point = false;
         self.fab.levers.dsp_stale = true;
         self.fab.sync_flash();
+        let d = &mut *self.fab.d;
+        d.vibra.restand(&d.uem);
         if let Some(ag) = self.dsps.as_deref_mut() {
             for a in ag.iter_mut() {
                 a.agent.loaded();
@@ -874,6 +876,7 @@ impl StepNode for TikuNode {
                 simif: &mut d.simif,
                 card: d.card.as_deref_mut(),
                 pack: d.pack,
+                vibra: &mut d.vibra,
                 probe: None,
             };
             d.uem.power_tick(&mut f.cx, &mut peers)
@@ -898,7 +901,8 @@ impl StepNode for TikuNode {
         self.settle_ctsi();
         self.on = false;
         self.fab.levers.dsp_stale = true;
-        let f = &self.fab;
+        let f = &mut *self.fab;
+        f.d.vibra.cut(f.cx.steps, &mut f.cx.fx);
         PowerNote {
             off_cause: f.d.uem.off_cause_str(),
             on_cause: f.d.uem.on_cause_str(),

@@ -78,6 +78,7 @@ impl TikuNode {
                     simif: &mut d.simif,
                     card: d.card.as_deref_mut(),
                     pack: d.pack,
+                    vibra: &mut d.vibra,
                     probe: None,
                 };
                 d.uem.set_charger(&mut f.cx, &mut peers, down);

@@ -223,6 +223,8 @@ pub struct Devs {
     pub ir: Option<IrPins>,
     /// The Bluetooth module on the accessory block's third port and its GenIO lines (`crate::bluetooth`).
     pub bt: Option<Box<crate::bluetooth::Bt>>,
+    /// The vibra as last printed (`crate::outputs`).
+    pub vibra: crate::outputs::VibraLine,
     /// The camera's sensor on its pins (`crate::camera`).
     pub(crate) camera: crate::camera::Fitted,
     /// The panel on the display port.

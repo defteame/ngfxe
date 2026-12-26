@@ -848,6 +848,7 @@ fn models(
         tuner: tuner(n)?,
         ir: ir(n)?,
         bt: bluetooth(n)?,
+        vibra: crate::outputs::VibraLine::default(),
         panel: panel(n)?,
         stwire: None,
         codec: ngfxe_ip_upp::uif::codec::UifCodec::new(hz),

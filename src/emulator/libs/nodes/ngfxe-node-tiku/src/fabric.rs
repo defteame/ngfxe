@@ -888,6 +888,7 @@ impl Fab {
                     simif: &mut d.simif,
                     card: d.card.as_deref_mut(),
                     pack: d.pack,
+                    vibra: &mut d.vibra,
                     probe: self.obs.probe.get_mut(),
                 },
                 gauge: d.zocus.as_mut(),
@@ -1031,6 +1032,7 @@ impl Fab {
                         simif: &mut d.simif,
                         card: d.card.as_deref_mut(),
                         pack: d.pack,
+                        vibra: &mut d.vibra,
                         probe: None,
                     };
                     d.uem.wdog_service(cx, &mut peers);
