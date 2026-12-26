@@ -180,11 +180,11 @@
               "optional": true
             }
           ],
-          "die": "05eb5611b58e40260ab3e281931fd0f569ea472bb0563d07fde629c05af9a7d6",
+          "die": "41bee2c26440783049490e04c4b05761c4287ca93b3b0ff803fe4eb3a1e270d9",
           "dies": [
             {
               "id": "rh19-v0631",
-              "sha256": "05eb5611b58e40260ab3e281931fd0f569ea472bb0563d07fde629c05af9a7d6",
+              "sha256": "41bee2c26440783049490e04c4b05761c4287ca93b3b0ff803fe4eb3a1e270d9",
               "product_file": true,
               "runs_fully_with": [
                 "lle"
@@ -794,7 +794,7 @@
             },
             {
               "id": "nhl4jx-v0541-bare",
-              "sha256": "daba312521ce7ccc075d1e83d48f32c7c53a829b7b212cbf7976a83bdaf47055",
+              "sha256": "84f69542cd8f83293b2be25c066188d0b919dc5dce472393bf7844de62f63ab6",
               "product_file": false,
               "runs_fully_with": [
                 "lle"

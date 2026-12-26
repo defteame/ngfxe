@@ -474,7 +474,7 @@ pub static V0541: Build = Verified {
     )],
     accessory_ids: &shared::accessory_ids::RM37_NHL4,
     die: "7ff62994bfacfe6589b9910a3ebe9b8d38e0f5010a3d0f9c4d698875077e8326",
-    bare_die: Some("daba312521ce7ccc075d1e83d48f32c7c53a829b7b212cbf7976a83bdaf47055"),
+    bare_die: Some("84f69542cd8f83293b2be25c066188d0b919dc5dce472393bf7844de62f63ab6"),
     shard: builds::SHARD_RM37,
     ev: Ev::c(
         "the product catalog, its folder dct4/7250i-nhl4jx, builds.yaml: the build \

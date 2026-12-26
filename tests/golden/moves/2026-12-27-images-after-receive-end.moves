@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-27): two flash images of released phones, made anew after the radio front end's receive run
+# ends at its program's last entry (2026-12-26-receive-program-end). No machine changes with it.
+#
+# ngfxe's factory makes an image by running the phone's own first start. Since that change two images come out
+# otherwise, in their permanent memory alone [C:run: at the commit before it each has its old sum, at it the new one;
+# compared record by record]. By which way the change reaches these bytes is not known.
+# - the 7250i's 05.41 laid without a product file: one byte, at 0x01ACC997, in a record of 8 bytes. All its 1,941
+#   records are there as before, the others byte for byte.
+# - the 3100's 06.31: two records, at 0x0168F7C6 (8 bytes, 3 of them) and 0x0168F7F0 (2 bytes, 1 of them), and one
+#   outdated copy of a record fewer, so the eight records behind it stand 0x130 bytes earlier. Both images have 1,277
+#   records in use; none but these two has other bytes.
+#
+# [C:run] A contact saved on a new phone is there after a restart and its number is called; a phone made by 0.4.6 from
+# the old image opens with its contact. All recorded runs of the two builds hold over the new images, the internet's
+# among them.
+#
+# The A/B runs both sides on the same dies, so it sees none of this: no line here.
+#
+# Re-recorded, old -> new (SHA-256, the first 16 hex digits):
+#
+# src/emulator/libs/phones/ngfxe-products-upp/src/products/{rh19,nhl4jx}/mod.rs, and @ngfxe/core's generated
+# firmware.json with them (`cargo xtask gen ts`):
+#   rh19-v0631 die: 05eb5611b58e4026 -> 41bee2c264407830
+#   nhl4jx-v0541 bare_die: daba312521ce7ccc -> 84f69542cd8f8329
+#   the other dies: not touched
+#
+# tests/golden/scenarios/upp/rh19.json:
+#   _dies rh19-v0631: 05eb5611b58e4026 -> 41bee2c264407830
+#   the scenarios: no screen moves

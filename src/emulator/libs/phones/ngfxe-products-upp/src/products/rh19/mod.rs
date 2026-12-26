@@ -390,7 +390,7 @@ pub static V0631: Build = Build {
     )],
     accessory_ids: None,
     status: BuildStatus::Verified {
-        die: "05eb5611b58e40260ab3e281931fd0f569ea472bb0563d07fde629c05af9a7d6",
+        die: "41bee2c26440783049490e04c4b05761c4287ca93b3b0ff803fe4eb3a1e270d9",
         shard: builds::SHARD_RH19,
         bare_die: Some("b018f6cfb23e178d1d38bf2754929e1269f7828431c0bd73bab3094217f5d0dc"),
         dsp: builds::OWN_CODE,
