@@ -19,6 +19,8 @@
 //!   second\].
 //! - A status word ([`STATUS`]) read by one boot-block routine ([`STATUS_VALUE`]). Bit 7 set takes the check of a
 //!   saved block, and bit 8 clear makes the security data read as `0xFF`, the only path a boot reaches.
+//! - An entry whose purpose is unread ([`F9A`]), called when the phone opens a protected file (OMA DRM) a page sent it
+//!   \[C:run\]. It returns at once with nothing computed, and what the phone then does with the file is its own.
 //! - A number ([`NUMBER`]) the phone puts into its answer to a PC that asks for the SIM lock's state, as Gammu's identify
 //!   does; it answers "none" where the number is 0 \[C:fw: 05.50's routine at `0x4CB8`\]. No start of the phone asks.
 
@@ -39,6 +41,11 @@ const DEBT: &[Fidelity] = &[
     },
     Fidelity {
         device: "rom.encrypt",
+        rung: Rung::L0,
+        target: Rung::L1,
+    },
+    Fidelity {
+        device: "rom.f9a",
         rung: Rung::L0,
         target: Rung::L1,
     },
@@ -90,6 +97,13 @@ pub const ENCRYPT: Entry = Entry {
     body: &[BX_LR],
 };
 
+/// The entry a protected file's opening calls, named by its offset, its purpose unread: returns at once.
+pub const F9A: Entry = Entry {
+    off: 0x0F9A,
+    name: "rom_f9a",
+    body: &[BX_LR],
+};
+
 /// The status word.
 pub const STATUS: Entry = Entry {
     off: 0x0F9C,
@@ -113,7 +127,7 @@ pub const CIPHER_INIT: Entry = Entry {
 };
 
 /// The entries a run has reached.
-pub const ENTRIES: [Entry; 5] = [DECRYPT, ENCRYPT, STATUS, NUMBER, CIPHER_INIT];
+pub const ENTRIES: [Entry; 6] = [DECRYPT, ENCRYPT, F9A, STATUS, NUMBER, CIPHER_INIT];
 
 /// The index of the entry whose body holds the word at `off`.
 #[must_use]
@@ -159,11 +173,13 @@ mod tests {
     /// An address no entry declares has no body: the node stops there.
     #[test]
     fn only_a_declared_entry_answers() {
-        assert_eq!(entry_at(0xF9C), Some(2));
-        assert_eq!(entry_at(0xF9E), Some(2));
+        assert_eq!(entry_at(0xF9A), Some(2));
+        assert_eq!(entry_at(0xF98), None, "the word's other half");
+        assert_eq!(entry_at(0xF9C), Some(3));
+        assert_eq!(entry_at(0xF9E), Some(3));
         assert_eq!(entry_at(0xF90), Some(1));
         assert_eq!(entry_at(0xF8C), None, "the word's other half");
-        assert_eq!(entry_at(0xFA6), Some(3));
+        assert_eq!(entry_at(0xFA6), Some(4));
         assert_eq!(entry_at(0xFA0), None);
         assert_eq!(entry_at(0x000), None);
     }

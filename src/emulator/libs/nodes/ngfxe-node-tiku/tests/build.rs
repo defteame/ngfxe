@@ -14,7 +14,7 @@ use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, Node
 use ngfxe_emu_core::surface::{Applied, Input, PhoneIo, RtcBackup};
 use ngfxe_emu_core::{AccessCtx, AgentId, Node, StepNode, Time};
 use ngfxe_ip_wd2::brain::Row;
-use ngfxe_node_tiku::bootrom::{self, STATUS, STATUS_VALUE};
+use ngfxe_node_tiku::bootrom::{self, F9A, STATUS, STATUS_VALUE};
 use ngfxe_node_tiku::dsp_views::{
     ADSP, API_RAM, CDSP, FLASH_BASE, FLASH_BYTES, RESET_PAGE, SDRAM_WINDOW, SDRAM_WINDOW_BYTES, SHARED_RAM,
 };
@@ -169,6 +169,27 @@ fn the_boot_rom_runs_its_declared_entries_and_stops_at_any_other() {
     assert!(stop.contains("0x0C000F80"), "{stop}");
     assert_eq!(n.core().gpr(4), u32::from(STATUS_VALUE));
     let k = bootrom::ENTRIES.iter().position(|e| *e == STATUS).unwrap();
+    assert_eq!(n.fab().rom_calls[k], 1);
+}
+
+/// The entry a protected file's opening calls returns at once, with the caller's registers as they were, and the code
+/// after the call runs.
+#[test]
+fn the_boot_rom_entry_of_a_protected_file_returns_and_the_code_goes_on() {
+    let code = [
+        0xE3A0_0055, // mov r0, #0x55
+        0xE59F_4010, // ldr r4, =the entry | thumb
+        0xE1A0_E00F, // mov lr, pc
+        0xE12F_FF14, // bx r4
+        0xE3A0_5001, // mov r5, #1
+        0xEAFF_FFFE, // b .
+        0xE1A0_0000, // nop
+        0x0C00_0000 + u32::from(F9A.off) + 1,
+    ];
+    let mut n = build(Some(&die(&code))).unwrap();
+    assert_eq!(run(&mut n, 100), None);
+    assert_eq!((n.core().gpr(0), n.core().gpr(5)), (0x55, 1));
+    let k = bootrom::ENTRIES.iter().position(|e| *e == F9A).unwrap();
     assert_eq!(n.fab().rom_calls[k], 1);
 }
 
