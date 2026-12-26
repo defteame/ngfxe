@@ -47,6 +47,8 @@ pub enum Happened {
     },
     /// An object, whole.
     Object(Received),
+    /// The phone gave up the object under way, of this name.
+    GivenUp(String),
     /// DISCONNECT.
     Disconnected,
     /// Something else, refused or without a meaning here.
@@ -61,6 +63,8 @@ pub struct Inbox {
     kind: Option<Vec<u8>>,
     length: Option<u32>,
     body: Vec<u8>,
+    /// An object is under way: a part has come and its last has not.
+    under_way: bool,
 }
 
 impl Inbox {
@@ -80,6 +84,22 @@ impl Inbox {
     fn clear(&mut self) {
         (self.name, self.kind, self.length) = (None, None, None);
         self.body.clear();
+        self.under_way = false;
+    }
+
+    /// The object's name.
+    fn named(&self) -> String {
+        match self.name.as_deref() {
+            Some(s) if !s.is_empty() => String::from(s),
+            _ => String::from("object.bin"),
+        }
+    }
+
+    /// The object under way given up, as its line or its link ends: its name; `None` when there was none.
+    pub fn give_up(&mut self) -> Option<String> {
+        let name = self.under_way.then(|| self.named());
+        self.clear();
+        name
     }
 
     fn request(&mut self, p: &[u8]) -> (Vec<u8>, Happened) {
@@ -102,11 +122,9 @@ impl Inbox {
                     self.length = Some(*n);
                 }
                 self.body.extend(h.body.unwrap_or_default());
-                let name = match self.name.as_deref() {
-                    Some(s) if !s.is_empty() => String::from(s),
-                    _ => String::from("object.bin"),
-                };
+                let name = self.named();
                 if op == super::PUT {
+                    self.under_way = true;
                     let part = Happened::Part {
                         name,
                         done: self.body.len(),
@@ -132,8 +150,8 @@ impl Inbox {
             }
             super::DISCONNECT => (packet(super::SUCCESS, &[]), Happened::Disconnected),
             super::ABORT => {
-                self.clear();
-                (packet(super::SUCCESS, &[]), Happened::Other(super::ABORT))
+                let what = self.give_up().map_or(Happened::Other(super::ABORT), Happened::GivenUp);
+                (packet(super::SUCCESS, &[]), what)
             }
             op => (packet(super::NOT_IMPLEMENTED, &[]), Happened::Other(op)),
         }
@@ -192,7 +210,13 @@ mod tests {
         assert_eq!((o.body.as_slice(), o.bytes, o.length), (&b"abcde"[..], 5, Some(5)));
         // one given up leaves nothing for the next
         inbox.feed(&packet(super::super::PUT, &first));
-        assert_eq!(inbox.feed(&[0xFF, 0, 3])[0].0, [0xA0, 0, 3]);
+        assert_eq!(
+            inbox.feed(&[0xFF, 0, 3])[0],
+            ([0xA0, 0, 3].to_vec(), Happened::GivenUp(String::from("a.jpg")))
+        );
+        assert_eq!(inbox.give_up(), None);
+        inbox.feed(&packet(super::super::PUT, &first));
+        assert_eq!(inbox.give_up().as_deref(), Some("a.jpg"));
         let got = inbox.feed(&packet(super::super::PUT_FINAL, &bytes(HI_END_OF_BODY, b"x")));
         let Happened::Object(o) = &got[0].1 else {
             panic!("{got:?}");

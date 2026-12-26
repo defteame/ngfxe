@@ -103,6 +103,11 @@ pub enum Event {
     },
     /// A file has come from the phone.
     Received(Received),
+    /// A file that was coming from the phone will not: the phone gave it up, or its line or the link ended.
+    Broken {
+        /// Its name.
+        name: String,
+    },
 }
 
 impl fmt::Display for Event {
@@ -119,6 +124,7 @@ impl fmt::Display for Event {
                 None => write!(f, "receiving {}: {done} bytes", repr(name)),
             },
             Event::Received(o) => write!(f, "received {} ({} bytes)", repr(&o.name), o.bytes),
+            Event::Broken { name } => write!(f, "{} broke off", repr(name)),
         }
     }
 }
@@ -378,7 +384,10 @@ impl Station {
         for e in &mut self.ends {
             e.state = State::Closed;
         }
-        if let Some(l) = self.link.take().filter(|l| l.up) {
+        if let Some(mut l) = self.link.take().filter(|l| l.up) {
+            for name in l.inboxes.values_mut().filter_map(Inbox::give_up) {
+                self.events.push(Event::Broken { name });
+            }
             self.events.push(Event::Unlinked { phone: l.phone });
         }
     }
@@ -610,6 +619,9 @@ impl Station {
             l2cap::Event::Closed { channel, .. } => {
                 l.asked.retain(|&c| c != channel);
                 l.muxes.remove(&channel);
+                for (_, inbox) in l.inboxes.iter_mut().filter(|((c, _), _)| *c == channel) {
+                    self.events.extend(inbox.give_up().map(|name| Event::Broken { name }));
+                }
                 l.inboxes.retain(|&(c, _), _| c != channel);
                 for e in &mut self.ends {
                     if matches!(e.at, At::Channel(c) | At::Server { channel: c, .. } | At::Line { channel: c, .. } if c == channel)
@@ -642,6 +654,7 @@ impl Station {
                                 self.events.push(Event::Receiving { name, done, length });
                             }
                             Happened::Object(o) => self.events.push(Event::Received(o)),
+                            Happened::GivenUp(name) => self.events.push(Event::Broken { name }),
                             _ => {}
                         }
                     }
@@ -650,7 +663,8 @@ impl Station {
                 }
             }
             rfcomm::Event::Closed { dlci } => {
-                l.inboxes.remove(&(channel, dlci));
+                let broken = l.inboxes.remove(&(channel, dlci)).and_then(|mut inbox| inbox.give_up());
+                self.events.extend(broken.map(|name| Event::Broken { name }));
                 if let Some(e) = self.end_at(At::Line { channel, dlci }) {
                     e.state = State::Closed;
                 }

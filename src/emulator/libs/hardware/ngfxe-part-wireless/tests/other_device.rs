@@ -692,6 +692,22 @@ fn a_file_from_the_phone_while_no_job_runs() {
 }
 
 #[test]
+fn a_file_from_the_phone_that_breaks_off() {
+    let mut r = Room::new();
+    r.phone.send = Some(("Image(002).jpg", bytes(400_000)));
+    let to = [&Device::default().address[..], &[0x18, 0xCC, 1, 0, 0, 0, 1]].concat();
+    r.phone.command(1, op::CREATE_CONNECTION, &to);
+    let coming = |r: &Room| r.air().iter().any(|e| matches!(e, Event::Receiving { .. }));
+    assert!(r.run(10_000, coming), "{:?}", r.ups);
+    r.near = false;
+    let broken = Event::Broken {
+        name: String::from("Image(002).jpg"),
+    };
+    assert!(r.run(60_000, |r| r.air().contains(&&broken)), "{:?}", r.air().last());
+    assert!(!r.air().iter().any(|e| matches!(e, Event::Received(_))));
+}
+
+#[test]
 fn the_phone_out_of_reach_and_back() {
     let mut r = Room::new();
     let id = r.pc.push(push("big.jar", &bytes(400_000))).unwrap();
