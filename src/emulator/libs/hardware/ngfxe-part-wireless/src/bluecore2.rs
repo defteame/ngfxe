@@ -34,8 +34,10 @@
 //!
 //! # Busy, sleep and wake
 //!
-//! Once a packet other than data is answered and the host has taken the answer, the chip raises CTS 1 ms later and
-//! lowers it 1 ms after that, as a chip busy \[D: the 6230's stack waits for that pulse before it sends on\].
+//! Once a packet is answered and the host has taken the answer, or at once with none, as for data, the chip raises CTS
+//! 1 ms later and lowers it 1 ms after that, as a chip busy \[D: the times; the 7610's driver sends on after a packet
+//! only at an edge of CTS (`0x503EC374`), unless that packet ended with a whole run of sixteen bytes, and the 6230's
+//! stack waits for that pulse too\].
 //!
 //! Started, the chip sleeps while the host's wake-up line is low and it has nothing to send: CTS high, its host wake-up
 //! line low. The driver lowers its line after 3 s without a packet and raises it before the next. The chip wakes
@@ -528,11 +530,9 @@ impl BlueCore2 {
             _ => self.n_dropped += 1,
         }
         self.fetch(now);
-        if p[0] != kind::ACL {
-            self.busy_after = true;
-            if quiet && self.tx_n != 0 {
-                self.answer_at = now + self.steps(ANSWER_US);
-            }
+        self.busy_after = true;
+        if p[0] != kind::ACL && quiet && self.tx_n != 0 {
+            self.answer_at = now + self.steps(ANSWER_US);
         }
     }
 

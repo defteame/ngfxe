@@ -260,7 +260,8 @@ fn sleep_and_wake_on_the_lines_and_from_the_air() {
     assert!(!m.awake(), "asleep again, the host's line still low");
 }
 
-/// Data goes through whole and unpadded inside: the longest packet the buffers name, from the host to the air.
+/// Data goes through whole and unpadded inside: the longest packet the buffers name, from the host to the air. CTS is
+/// busy after it too, for the driver waits for that before its next packet.
 #[test]
 fn the_longest_data_packet_is_taken() {
     let (mut m, mut h) = Host::new();
@@ -272,6 +273,13 @@ fn the_longest_data_packet_is_taken() {
     h.tell(&mut m, &p);
     let before = m.n_packets;
     assert_eq!(m.n_dropped, 0);
+    assert!(h.read(&mut m).is_empty());
+    let mut cts = Vec::new();
+    for _ in 0..3 {
+        cts.push(m.cts());
+        h.wait(&mut m, us(BUSY_US));
+    }
+    assert_eq!(cts, [false, true, false]);
     // the next command is read from its own first byte, with a pad byte before it too
     m.give(0, h.now);
     assert_eq!(h.ask(&mut m, &READ_ADDRESS)[4..6], [0x09, 0x10]);
