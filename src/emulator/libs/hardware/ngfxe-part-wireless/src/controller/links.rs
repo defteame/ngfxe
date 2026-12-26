@@ -354,11 +354,12 @@ impl Controller {
         self.event(event::LINK_KEY_REQUEST, &[&peer]);
     }
 
-    /// The phone is asked for the code.
+    /// The phone is asked for the code, and the other side told that it is.
     fn ask_code(&mut self, i: usize, what: u8) {
         self.links[i].wait = what;
         let peer = self.links[i].peer;
         self.event(event::PIN_REQUEST, &[&peer]);
+        self.say(peer, Body::CodeAsked);
     }
 
     /// The phone has the key it keeps with the link at `i`, or none.

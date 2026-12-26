@@ -146,23 +146,43 @@ async fn page(io: &Io, radio: &Radio, phone: Address) -> bool {
     let up = io.when(io.now() + secs(PERSON), up).await == Some(true);
     if up {
         io.note(&format!("connected to {}", written(phone)));
+        // its name, for what is told of it later
+        radio.with(|s| s.ask_name(phone));
     }
     up
 }
 
-/// Waits until `ready` gives something, for as long as a person may take. A phone that takes longer than a moment asks
-/// its person: whether the PC may connect, and for the code when the two are not paired.
+/// Waits until `ready` gives something, for as long as a person may take. A phone that asks its person for the code says
+/// so ([`Body::CodeAsked`](ngfxe_bluetooth::air::Body::CodeAsked)); one that takes longer than a moment without it asks
+/// whether the PC may connect.
 async fn person<T>(io: &Io, radio: &Radio, mut ready: impl FnMut() -> Option<T> + Unpin) -> Option<T> {
-    let end = io.now() + secs(PERSON);
-    if let Some(v) = io.when(io.now() + secs(MOMENT), &mut ready).await {
-        return Some(v);
+    let (mut moment, end) = (io.now() + secs(MOMENT), io.now() + secs(PERSON));
+    let asks = || radio.with(|s| s.asks_code());
+    let mut told = false;
+    let v = loop {
+        let (code, late) = (asks(), io.now() >= moment);
+        if code {
+            io.ask(Some(Ask::Code(radio.with(|s| s.device().code.clone()))));
+        } else if late {
+            io.ask(Some(Ask::Accept));
+        } else if told {
+            io.ask(None);
+        }
+        told = code || late;
+        let next = || ready().map(Some).or_else(|| (asks() != code).then_some(None));
+        match io.when(if told { end } else { moment.min(end) }, next).await {
+            Some(Some(v)) => break Some(v),
+            None if io.now() >= end => break None,
+            _ => {}
+        }
+        if code {
+            // the code is entered: what comes of it takes a moment
+            moment = io.now() + secs(MOMENT);
+        }
+    };
+    if told {
+        io.ask(None);
     }
-    io.ask(Some(radio.with(|s| match s.linked() {
-        Some(a) if s.paired_with(a) => Ask::Accept,
-        _ => Ask::Code(s.device().code.clone()),
-    })));
-    let v = io.when(end, ready).await;
-    io.ask(None);
     v
 }
 
@@ -251,6 +271,15 @@ pub async fn services(io: &Io, radio: &Radio, timeout: Duration) -> Result<Vec<O
     Ok(offered)
 }
 
+/// The PC waits for the code no longer when this is dropped, as when its job is stopped.
+struct Asking<'a>(&'a Radio);
+
+impl Drop for Asking<'_> {
+    fn drop(&mut self) {
+        self.0.with(|s| s.code_asked(false));
+    }
+}
+
 /// Pairs with the phone, looked for up to `timeout`, by the PC's code: the phone asks its person for it.
 ///
 /// # Errors
@@ -262,6 +291,7 @@ pub async fn pair(io: &Io, radio: &Radio, timeout: Duration) -> Result<(), Error
         s.pair();
         s.device().code.clone()
     });
+    let _asking = Asking(radio);
     io.note(&format!("enter the code {code} on the phone"));
     io.ask(Some(Ask::Code(code)));
     let outcome = || {

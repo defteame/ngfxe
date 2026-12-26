@@ -87,6 +87,13 @@ pub enum Event {
         /// The phone's address.
         phone: Address,
     },
+    /// The phone asks its person for the code of a pairing: this device's is `code`.
+    CodeAsked {
+        /// The phone's address.
+        phone: Address,
+        /// The code to enter there.
+        code: String,
+    },
     /// A pairing came to nothing: the codes differ, or the phone would not.
     NotPaired {
         /// The phone's address.
@@ -118,6 +125,9 @@ impl fmt::Display for Event {
             Event::Linked { phone } => write!(f, "linked with {}", written(*phone)),
             Event::Unlinked { phone } => write!(f, "the link with {} is over", written(*phone)),
             Event::Paired { phone } => write!(f, "paired with {}", written(*phone)),
+            Event::CodeAsked { phone, code } => {
+                write!(f, "{} asks for the code: {code}", written(*phone))
+            }
             Event::NotPaired { phone, reason } => {
                 write!(f, "not paired with {} (reason {reason:#04x})", written(*phone))
             }
@@ -195,7 +205,7 @@ struct Link {
     ask_end: Duration,
     heard_at: Duration,
     polled: bool,
-    /// Since when it has had no channel.
+    /// Since when it has had no channel, and no code to wait for.
     idle: Option<Duration>,
     /// Pieces of packets for the phone, the first of each marked.
     out: VecDeque<(bool, Vec<u8>)>,
@@ -207,6 +217,8 @@ struct Link {
     muxes: BTreeMap<u16, Mux>,
     /// The phone's lines to the inbox.
     inboxes: BTreeMap<(u16, u8), Inbox>,
+    /// The phone asks its person for the code, or is about to: the link stays for the answer.
+    code_asked: bool,
 }
 
 /// The device on the air.
@@ -415,6 +427,7 @@ impl Station {
             asked: Vec::new(),
             muxes: BTreeMap::new(),
             inboxes: BTreeMap::new(),
+            code_asked: false,
         }
     }
 
@@ -496,6 +509,11 @@ impl Station {
                 self.say(phone, answer);
             }
             Body::KeyOk => self.pairing = Some(error::NONE),
+            Body::CodeAsked if up == Some(true) => {
+                self.code_asked(true);
+                let code = self.device.code.clone();
+                self.events.push(Event::CodeAsked { phone, code });
+            }
             Body::No(reason) => self.not_paired(phone, reason),
             Body::Encrypt(on) => self.say(phone, Body::EncryptIs(on)),
             Body::Role => self.say(phone, Body::RoleIs(error::NONE)),
@@ -518,12 +536,27 @@ impl Station {
     fn paired(&mut self, phone: Address, key: [u8; 16]) {
         self.known.entry(phone).or_default().key = Some(key);
         self.pairing = Some(error::NONE);
+        self.code_asked(false);
         self.events.push(Event::Paired { phone });
     }
 
     fn not_paired(&mut self, phone: Address, reason: u8) {
         self.pairing = Some(reason);
+        self.code_asked(false);
         self.events.push(Event::NotPaired { phone, reason });
+    }
+
+    /// The phone's person is asked for the code, or no more: this device had the answer or waits no longer.
+    pub(super) fn code_asked(&mut self, asked: bool) {
+        if let Some(l) = &mut self.link {
+            l.code_asked = asked;
+        }
+    }
+
+    /// Whether the phone asks its person for the code now.
+    #[must_use]
+    pub fn asks_code(&self) -> bool {
+        self.link.as_ref().is_some_and(|l| l.code_asked)
     }
 
     /// A number for a new pairing: another each time, the same in every run.
@@ -576,7 +609,8 @@ impl Station {
             l.free_at += Duration::from_micros(air::air_us(bytes.len()));
             self.say(l.phone, Body::Data { first, bytes: &bytes });
         }
-        let used = !l.ours || !l.channels.is_empty() || !self.ends.is_empty() || !l.out.is_empty();
+        let carries = !l.channels.is_empty() || !self.ends.is_empty() || !l.out.is_empty();
+        let used = !l.ours || carries || l.code_asked;
         l.idle = if used { None } else { l.idle.or(Some(self.now)) };
         self.link = Some(l);
     }
@@ -722,6 +756,7 @@ impl Station {
         if let Some(phone) = self.linked() {
             let code = self.device.code.clone();
             self.say(phone, Body::Pair(code.as_bytes()));
+            self.code_asked(true);
         }
     }
 

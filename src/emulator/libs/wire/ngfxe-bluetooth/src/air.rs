@@ -116,6 +116,9 @@ pub enum Body<'a> {
     Role,
     /// The answer's status: 0, they have changed.
     RoleIs(u8),
+    /// The sender's person is asked for the code of a pairing. No radio says so: it lets the other side's app tell the
+    /// person what to enter, at the moment they have to.
+    CodeAsked,
 }
 
 /// The kinds' numbers.
@@ -141,6 +144,7 @@ mod kind {
     pub(super) const ENCRYPT_IS: u8 = 19;
     pub(super) const ROLE: u8 = 20;
     pub(super) const ROLE_IS: u8 = 21;
+    pub(super) const CODE_ASKED: u8 = 22;
 }
 
 /// A frame.
@@ -271,6 +275,7 @@ impl Frame<'_> {
                 o.put(&[status]);
                 kind::ROLE_IS
             }
+            Body::CodeAsked => kind::CODE_ASKED,
         };
         let [l, h] = ((o.n - 3) as u16).to_le_bytes();
         if let Some(head) = o.b.first_chunk_mut::<4>() {
@@ -363,6 +368,7 @@ pub fn read(bytes: &[u8]) -> Option<Frame<'_>> {
         kind::ENCRYPT_IS => Body::EncryptIs(one()? != 0),
         kind::ROLE => Body::Role,
         kind::ROLE_IS => Body::RoleIs(one()?),
+        kind::CODE_ASKED => Body::CodeAsked,
         _ => return None,
     };
     Some(Frame {

@@ -48,6 +48,7 @@ fn bodies() -> Vec<Body<'static>> {
         Body::EncryptIs(false),
         Body::Role,
         Body::RoleIs(0),
+        Body::CodeAsked,
     ]
 }
 

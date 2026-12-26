@@ -68,6 +68,9 @@ struct Phone {
     /// The file to send, and how far that is.
     send: Option<(&'static str, Vec<u8>)>,
     push: Option<Push>,
+    /// It asks its person whether the PC may connect, and what came meanwhile.
+    asks: bool,
+    unread: Vec<(u16, Vec<u8>)>,
     /// What it wants of the PC.
     wants: u16,
     /// The servers it lets the PC use.
@@ -117,6 +120,8 @@ impl Phone {
             key: None,
             send: None,
             push: None,
+            asks: false,
+            unread: Vec::new(),
             wants: uuid::OBJECT_PUSH,
             servers: vec![9, 12],
             calls_back: None,
@@ -224,6 +229,11 @@ impl Phone {
             self.wants = uuid::SERIAL_PORT;
             self.channels.open(PSM_SDP);
         }
+        if !self.asks {
+            for (channel, bytes) in std::mem::take(&mut self.unread) {
+                self.muxes.get_mut(&channel).unwrap().hears(&bytes);
+            }
+        }
         while let Some(e) = self.channels.next_event() {
             moved = true;
             match e {
@@ -244,7 +254,11 @@ impl Phone {
                 },
                 l2cap::Event::Data { channel, bytes } => {
                     if let Some(m) = self.muxes.get_mut(&channel) {
-                        m.hears(&bytes);
+                        if self.asks {
+                            self.unread.push((channel, bytes));
+                        } else {
+                            m.hears(&bytes);
+                        }
                     } else if self.asked.contains(&channel) {
                         let a = sdp::answer(&self.records, &bytes, 100).unwrap();
                         self.channels.send(channel, &a);
@@ -710,10 +724,36 @@ fn a_pairing_the_pc_asks_for() {
     let mut r = Room::new();
     r.phone.code = Some(b"12345");
     assert_eq!(r.job(Job::Pair { timeout: LOOK }), trouble(Trouble::WrongCode));
-    // nobody looks at the phone
+    // nobody looks at the phone, for as long as a person may take: the link goes with the question
     let mut r = Room::new();
     r.phone.code = None;
+    let from = r.now;
     assert_eq!(r.job(Job::Pair { timeout: LOOK }), trouble(Trouble::NotPaired));
+    assert!(r.now - from > 100 * HZ);
+    assert!(r.run(4_000, |r| r.phone.handle.is_none()));
+}
+
+#[test]
+fn a_person_who_types_the_code_slowly() {
+    let mut r = Room::new();
+    r.phone.code = None;
+    let id = r.pc.push(Job::Pair { timeout: LOOK }).unwrap();
+    assert!(!r.run(15_000, |r| r.end(id).is_some()));
+    assert!(r.phone.handle.is_some(), "the link waits with the PC");
+    let mut pin = [0; 16];
+    pin[..4].copy_from_slice(CODE);
+    let pc = Device::default().address;
+    let now = r.now;
+    r.phone.command(now, op::PIN_REPLY, &[&pc[..], &[4], &pin].concat());
+    assert!(r.run(5_000, |r| r.end(id).is_some()));
+    assert_eq!(r.end(id), Some(Ok(Outcome::Paired)));
+    // a stopped job waits no longer either
+    let mut r = Room::new();
+    r.phone.code = None;
+    let id = r.pc.push(Job::Pair { timeout: LOOK }).unwrap();
+    assert!(!r.run(8_000, |r| r.end(id).is_some()));
+    r.pc.stop(id, "stopped");
+    assert!(r.run(4_000, |r| r.phone.handle.is_none()));
 }
 
 #[test]
@@ -724,6 +764,11 @@ fn a_person_who_takes_a_while_is_asked() {
     let id = r.pc.push(push("a.vcf", b"1")).unwrap();
     assert!(!r.run(8_000, |r| r.end(id).is_some()));
     assert_eq!(r.asked(), [Some(&Ask::Code(String::from("1234")))]);
+    let asked = Event::CodeAsked {
+        phone: PHONE,
+        code: String::from("1234"),
+    };
+    assert!(r.air().contains(&&asked));
     // the code at last
     let now = r.now;
     let mut pin = [0; 16];
@@ -736,6 +781,24 @@ fn a_person_who_takes_a_while_is_asked() {
     let sent = |u: &Update| matches!(u, Update::Progress { .. });
     let first = |f: &dyn Fn(&Update) -> bool| r.ups.iter().position(f).unwrap();
     assert!(first(&on) < first(&sent), "the phone goes on before the file does");
+}
+
+#[test]
+fn a_person_asked_to_let_the_pc_connect() {
+    let mut r = Room::new();
+    r.phone.asks = true;
+    let id = r.pc.push(push("a.vcf", b"1")).unwrap();
+    assert!(!r.run(8_000, |r| r.end(id).is_some()));
+    assert_eq!(r.asked(), [Some(&Ask::Accept)], "no code: the phone asks for none");
+    r.phone.asks = false;
+    assert!(r.run(5_000, |r| r.end(id).is_some()));
+    let Some(Ok(Outcome::Pushed(sent))) = r.end(id) else {
+        panic!("{:?}", r.end(id));
+    };
+    assert_eq!(sent.phone_nickname, "Nokia 7610");
+    assert_eq!(r.asked(), [Some(&Ask::Accept), None]);
+    let code = |e: &&Event| matches!(e, Event::CodeAsked { .. });
+    assert!(!r.air().iter().any(code));
 }
 
 #[test]

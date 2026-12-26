@@ -281,6 +281,7 @@ fn air_words(b: &Body<'_>) -> String {
         Body::EncryptIs(on) => return format!("ENCRYPT IS {}", u8::from(*on)),
         Body::Role => "ROLE",
         Body::RoleIs(why) => return format!("ROLE IS {why:02X}"),
+        Body::CodeAsked => "CODE ASKED",
     };
     String::from(to)
 }
