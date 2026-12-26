@@ -53,6 +53,7 @@ mod clock;
 mod fuart;
 mod host;
 mod ir;
+pub mod lport;
 mod ring;
 
 use alloc::boxed::Box;
@@ -861,8 +862,9 @@ impl Device for Accif {
 }
 
 // The fast infrared block and the third port ("L"), named as in Nokia's register tool (TIKU's "TikuEdge v1.1", the
-// UPP's offsets): storage only. TIKU's firmware drives them for the 6230's 1.152 Mbit/s infrared and its Bluetooth
-// chip's port, whose rings TIKU's node models (`ngfxe-node-tiku`'s `bluetooth`).
+// UPP's offsets): storage only. The third port's rings are [`lport`]'s, beside the block where a node has a chip on
+// them; TIKU's firmware drives the block for the 6230's 1.152 Mbit/s infrared and its Bluetooth chip's port, whose
+// rings TIKU's node models (`ngfxe-node-tiku`'s `bluetooth`).
 
 /// ACCIFFIRRXR: fast infrared's received word (read-only in the tool).
 pub const FIRRXR: u32 = 0x2E;
