@@ -9,7 +9,8 @@ use ngfxe_emu_core::ResultCode;
 use ngfxe_emu_state::{load, save};
 use ngfxe_part_camera::{
     CAMHWA_FRAME_MAX, CAMHWA_JPEG_MAX, CAMHWA_QUALITY, CamConfig, CamHwa, CamProbe, ImageScene, PATTERN_BARS, Scene,
-    cam_part, jpeg,
+    cam_part,
+    jpeg::{self, Layout},
 };
 
 /// The RH-20 machine clock.
@@ -324,7 +325,7 @@ fn jpeg_walk(j: &[u8]) -> Option<(u32, u32)> {
         }
         q += 1;
     }
-    (sof == 1 && sos == 1 && dht == 4 && dqt == 2).then_some((w, h))
+    (sof == 1 && sos == 1 && matches!((dqt, dht), (1, 1) | (2, 4))).then_some((w, h))
 }
 
 /// `1A` takes a still and interrupts when it is ready; every `1C` + transfer is a status byte and at most 4,096 bytes;
@@ -408,8 +409,8 @@ fn a_still_has_the_quality_the_host_wrote() {
         g.cam.xfer_start(g.now);
         let mut head = [0u8; 9];
         assert_eq!(pull(&mut g.cam, &mut g.now, &mut head, 9), 9);
-        // the status byte, SOI, the first table's marker, length and number, its first entry
-        assert_eq!(head, [0, 0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0, first], "{scale:02X?}");
+        // the status byte, SOI, the tables' marker and length, the first one's number and first entry
+        assert_eq!(head, [0, 0xFF, 0xD8, 0xFF, 0xDB, 0, 132, 0, first], "{scale:02X?}");
         let len = g.cam.probe().st_len as usize;
         if quality < 75 {
             assert!(len < last, "a lower quality is a shorter photo");
@@ -423,6 +424,33 @@ fn a_still_has_the_quality_the_host_wrote() {
         g.send(&[0xD0, 0xC2, 0x0D, v]);
         assert!((1..=100).contains(&g.cam.quality()), "{v:02X}");
     }
+}
+
+/// A photo's segments are those of photos of a real 5140: both quantisation tables in one, the size with colour at half
+/// width and full height, the four code tables in another (luma's DC and AC, then chroma's), the scan's head.
+#[test]
+fn a_photo_is_laid_out_as_a_real_phones_is() {
+    let mut g = Rig::setup();
+    g.cam.ce(true);
+    g.send(&[0xA0, 0xB4, 0x27, 0x36, 0x14, 0x1A]);
+    g.now += u64::from(g.cam.probe().still_ticks);
+    assert!(g.cam.attention(g.now));
+    g.send(&[0x1C]);
+    g.cam.xfer_start(g.now);
+    let mut head = [0u8; 1 + 2 + 134 + 19 + 420 + 14];
+    let n = head.len();
+    assert_eq!(pull(&mut g.cam, &mut g.now, &mut head, n), n);
+    let (tables, rest) = head[3..].split_at(134);
+    assert_eq!((&tables[..5], tables[5 + 64]), (&[0xFF, 0xDB, 0, 132, 0][..], 1));
+    let (size, rest) = rest.split_at(19);
+    let (h, w) = (288u16.to_be_bytes(), 352u16.to_be_bytes());
+    assert_eq!(size[..10], [0xFF, 0xC0, 0, 17, 8, h[0], h[1], w[0], w[1], 3]);
+    assert_eq!(size[10..], [1, 0x21, 0, 2, 0x11, 1, 3, 0x11, 1]);
+    let (codes, scan) = rest.split_at(420);
+    assert_eq!(codes[..4], [0xFF, 0xC4, 1, 162]);
+    let at = [0, 29, 29 + 179, 29 + 179 + 29].map(|k| codes[4 + k]);
+    assert_eq!(at, [0x00, 0x10, 0x01, 0x11]);
+    assert_eq!(scan, [0xFF, 0xDA, 0, 12, 3, 1, 0x00, 2, 0x11, 3, 0x11, 0, 63, 0]);
 }
 
 /// The encoder is deterministic and refuses a buffer it cannot fill and arguments out of range.
@@ -439,19 +467,19 @@ fn test_encoder() {
     }
     let mut out = [0u8; 4096];
     let mut out2 = [0u8; 4096];
-    let n = jpeg::encode(&rgb, 17, 9, 75, &mut out);
+    let n = jpeg::encode(&rgb, 17, 9, 75, Layout::Half, &mut out);
     assert!(n > 600);
     assert_eq!(jpeg_walk(&out[..n]), Some((17, 9)));
     // deterministic, byte for byte
-    assert_eq!(jpeg::encode(&rgb, 17, 9, 75, &mut out2), n);
+    assert_eq!(jpeg::encode(&rgb, 17, 9, 75, Layout::Half, &mut out2), n);
     assert_eq!(out[..n], out2[..n]);
     assert_eq!(fnv1a64_of(&out[..n]), fnv1a64_of(&out2[..n]));
     // a buffer it cannot fill, and nonsense arguments, are refused
-    assert_eq!(jpeg::encode(&rgb, 17, 9, 75, &mut out[..100]), 0);
-    assert_eq!(jpeg::encode(&rgb, 0, 9, 75, &mut out), 0);
-    assert_eq!(jpeg::encode(&rgb, 17, 9, 0, &mut out), 0);
+    assert_eq!(jpeg::encode(&rgb, 17, 9, 75, Layout::Half, &mut out[..100]), 0);
+    assert_eq!(jpeg::encode(&rgb, 0, 9, 75, Layout::Half, &mut out), 0);
+    assert_eq!(jpeg::encode(&rgb, 17, 9, 0, Layout::Half, &mut out), 0);
     // quality moves the tables
-    assert!(jpeg::encode(&rgb, 17, 9, 95, &mut out2) > n);
+    assert!(jpeg::encode(&rgb, 17, 9, 95, Layout::Half, &mut out2) > n);
 }
 
 /// A picture that reaches every path of the encoder: a gradient in its left third, noise in the middle (long codes, `FF`
@@ -477,20 +505,41 @@ fn busy_picture(w: u32, h: u32) -> Vec<u8> {
 }
 
 /// The encoder's bytes, pinned: three sizes (a picture smaller than one MCU, one whose edges cut an MCU both ways, the
-/// CIF still) at qualities 1, 50, the camera's and 100: each stream's length and FNV-1a.
+/// CIF still) at qualities 1, 50, the camera's and 100, in each layout: each stream's length and FNV-1a.
 #[test]
 fn the_encoders_bytes_are_pinned() {
     let mut out = vec![0u8; CAMHWA_JPEG_MAX];
-    let mut got = Vec::new();
-    for (w, h) in [(17u32, 9u32), (33, 47), (352, 288)] {
-        let rgb = busy_picture(w, h);
-        for q in [1, 50, CAMHWA_QUALITY, 100] {
-            let n = jpeg::encode(&rgb, w, h, q, &mut out);
-            got.push((n, fnv1a64_of(&out[..n])));
+    let mut pins = |layout| {
+        let mut got = Vec::new();
+        for (w, h) in [(17u32, 9u32), (33, 47), (352, 288)] {
+            let rgb = busy_picture(w, h);
+            for q in [1, 50, CAMHWA_QUALITY, 100] {
+                let n = jpeg::encode(&rgb, w, h, q, layout, &mut out);
+                got.push((n, fnv1a64_of(&out[..n])));
+            }
         }
-    }
+        got
+    };
     assert_eq!(
-        got,
+        pins(Layout::Half),
+        [
+            (612, 0xFF14_83F7_52D1_5CEB),
+            (686, 0x91D0_53EF_F725_EFE8),
+            (733, 0xD550_B2F7_6142_2100),
+            (995, 0x7C5F_F692_C868_A3C6),
+            (700, 0xB6F0_3CE8_D205_8E78),
+            (1234, 0x51D3_5B80_C79B_5B72),
+            (1558, 0x844E_1725_88CE_2E38),
+            (4113, 0x2CCB_A0D7_069F_2ABB),
+            (5528, 0x5A8A_DA7E_F374_ED93),
+            (36_025, 0x4110_5659_0261_D3C5),
+            (51_803, 0xA6F5_D29C_E875_DBBC),
+            (169_810, 0x5E55_9204_FC53_3468),
+        ],
+        "the encoder's bytes moved"
+    );
+    assert_eq!(
+        pins(Layout::Quarter),
         [
             (625, 0x2ABC_FEA8_F418_301E),
             (693, 0xD4AF_CCCD_87F2_B9F7),

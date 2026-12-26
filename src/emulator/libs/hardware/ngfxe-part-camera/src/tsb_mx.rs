@@ -47,6 +47,7 @@ use ngfxe_emu_core::{Effects, Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 
 use crate::exposure::Exposure;
+use crate::jpeg::{self, Layout};
 use crate::scene::{Part, Scene};
 
 /// The model's name, as a board's part gives it (`ngfxe_desc::CameraModulePart::sensor`): the driver's for it.
@@ -303,7 +304,7 @@ impl TsbMx {
     /// The JPEG coder: the stream of `rgb` (`w` × `h`) after the header in `out`, its length and state told.
     fn jpeg(&mut self, rgb: &[u8], w: u32, h: u32, out: &mut Vec<u8>) {
         let mut stream = vec![0u8; LONGEST];
-        let len = crate::jpeg::encode(rgb, w, h, quality(self.reg[reg::QUALITY]), &mut stream);
+        let len = jpeg::encode(rgb, w, h, quality(self.reg[reg::QUALITY]), Layout::Quarter, &mut stream);
         let start = out.len();
         stuffed(&stream[..len], out);
         if len == 0 || out.len() > LONGEST {

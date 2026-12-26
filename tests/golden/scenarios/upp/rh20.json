@@ -892,7 +892,7 @@
     "29EA24737AFEBE11"
    ],
    "folders": [
-    "C49EC7266BBA04A8"
+    "BA4273BA8E53B8A9"
    ],
    "gallery": [
     "C3ACBE55AC163AB5"
@@ -901,7 +901,7 @@
     "CB371C1099B1ECC4"
    ],
    "images": [
-    "48C769AED3C2AE7C"
+    "1A8D9CB49D843D17"
    ],
    "media-after": [
     "A91AF47EAC4FB4BD"
@@ -910,10 +910,10 @@
     "247DE6558C4364CA"
    ],
    "photo": [
-    "5320A7C34CCB3602"
+    "A6F755BE29161391"
    ],
    "photo-open": [
-    "53330CD199D38BD6"
+    "FBBD3352FCCBA4D5"
    ],
    "photo-options": [
     "426BBAF9E042E3BC"
@@ -930,10 +930,10 @@
     "285D27341F29D8A5"
    ],
    "folders": [
-    "E13592B2B83F0804"
+    "4E94C12817401F80"
    ],
    "folders-images": [
-    "8B5129F491B0D816"
+    "CADF6F5390FAA9A3"
    ],
    "gallery": [
     "CE1BF4DACDDAA0CC"
@@ -942,7 +942,7 @@
     "4C31B0CAF7D92A9C"
    ],
    "images": [
-    "18ADB45604BF3B5F"
+    "E8B005EECDAEFAA2"
    ],
    "media-after": [
     "38A76D8F82C4C43D"
@@ -978,7 +978,7 @@
   },
   "rh20-0408": {
    "photo-night": [
-    "1635B33AF9E8FB12"
+    "CE3DB1C778AB0341"
    ],
    "viewfinder-dusk": [
     "C91B8CB5EAAD7EE8"
@@ -987,7 +987,7 @@
     "2FDF20E9F8E102BA"
    ],
    "viewfinder-night-after": [
-    "2FDF20E9F8E102BA"
+    "0F6657A3842F472E"
    ]
   },
   "rh20-0634": {
@@ -1033,10 +1033,16 @@
    "camera-settings-2": [
     "8296A8F16B95E667"
    ],
+   "camera-settings-3": [
+    "8296A8F16B95E667"
+   ],
    "camera-settings-4": [
     "8296A8F16B95E667"
    ],
    "camera-standard": [
+    "86B1ABF0F29E71D1"
+   ],
+   "camera-standard-2": [
     "86B1ABF0F29E71D1"
    ],
    "camera-standard-3": [
@@ -1045,10 +1051,19 @@
    "camera-standard-4": [
     "86B1ABF0F29E71D1"
    ],
+   "quality-basic": [
+    "0FBBA5C55F61CBF1"
+   ],
+   "quality-high-2": [
+    "F26FB42FD6B47513"
+   ],
    "settings-basic": [
     "95E2F29965D41F29"
    ],
    "settings-high": [
+    "9873856D71AC4AB7"
+   ],
+   "settings-high-2": [
     "9873856D71AC4AB7"
    ]
   },
@@ -1056,14 +1071,8 @@
    "camera-settings": [
     "C717C5FD14E12F2F"
    ],
-   "camera-settings-3": [
-    "8296A8F16B95E667"
-   ],
-   "camera-standard-2": [
-    "86B1ABF0F29E71D1"
-   ],
    "folders": [
-    "ABB1BC9E69225768"
+    "08CC4E138CE90498"
    ],
    "gallery": [
     "E2E05C7E82942DAD"
@@ -1078,28 +1087,19 @@
     "CD0F6E234EC90216"
    ],
    "photo-basic": [
-    "F3C4738939E74C05"
+    "1F0219275939C6C3"
    ],
    "photo-high": [
-    "009CE0FC37F6F752"
+    "3A8495B1A735A46C"
    ],
    "photos-three": [
-    "1015379A05EA571F"
-   ],
-   "quality-basic": [
-    "0FBBA5C55F61CBF1"
+    "367FF59DE8D017B7"
    ],
    "quality-high": [
     "F922B5CD5E57BBAB"
    ],
-   "quality-high-2": [
-    "F26FB42FD6B47513"
-   ],
    "quality-normal": [
     "692353503A4F8CAD"
-   ],
-   "settings-high-2": [
-    "9873856D71AC4AB7"
    ],
    "settings-normal": [
     "42C88E557EF68E02"
@@ -1121,41 +1121,26 @@
    "camera-settings": [
     "8296A8F16B95E667"
    ],
-   "camera-settings-3": [
-    "C717C5FD14E12F2F"
-   ],
-   "camera-standard-2": [
-    "5D0D6630F8DEFD55"
-   ],
    "folders": [
-    "5CAF06F63D0F322C"
+    "2EAF7FAF1087D278"
    ],
    "folders-images": [
-    "A99523F98881336E"
+    "4A88880A2D16BFC6"
    ],
    "photo-basic": [
     "8E4B006FAFB6067D"
    ],
    "photo-high": [
-    "5EF6318C60326FDB"
+    "D254C1B3F45D57BB"
    ],
    "photos-three": [
-    "50E356913500C6ED"
-   ],
-   "quality-basic": [
-    "1BE4410CA3676969"
+    "4BC0A246EB9CEA00"
    ],
    "quality-high": [
     "F26FB42FD6B47513"
    ],
-   "quality-high-2": [
-    "F922B5CD5E57BBAB"
-   ],
    "quality-normal": [
     "EB28C4E6FB75D3F5"
-   ],
-   "settings-high-2": [
-    "F32E1269E7C824C7"
    ],
    "settings-normal": [
     "EC4D86EDAE530716"
@@ -1164,13 +1149,13 @@
     "CCD455FC1459F0F1"
    ],
    "viewfinder-basic-after": [
-    "CCD455FC1459F0F1"
+    "E93EE2F74EA33B09"
    ],
    "viewfinder-high": [
     "62CEFC2253A97A0D"
    ],
    "viewfinder-high-after": [
-    "A809B5C2BC63B011"
+    "62CEFC2253A97A0D"
    ]
   }
  },

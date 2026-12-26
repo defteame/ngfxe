@@ -57,7 +57,7 @@ use ngfxe_emu_core::{Fidelity, ResultCode, Rung};
 use ngfxe_emu_state::{Visit, Visitor};
 
 use crate::exposure::Exposure;
-use crate::jpeg;
+use crate::jpeg::{self, Layout};
 use crate::scene::{Scene, fit};
 
 /// The `D0` register space.

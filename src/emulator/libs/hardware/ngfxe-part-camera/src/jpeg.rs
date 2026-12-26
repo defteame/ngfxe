@@ -6,12 +6,13 @@
 //! checks that the stream starts `FF D8` and replaces that SOI with its own SOI and JFIF APP0; after the last it looks
 //! for `FF D9` to cut the length (04.08 `0x0139364C`, `0x01394148`) \[C\]. So this is a minimal real JPEG encoder.
 //!
-//! It writes SOI, DQT (two tables), SOF0 (8-bit, three components, YCbCr 4:2:0), DHT (the four Annex K tables), SOS,
-//! the entropy-coded scan and EOI; no APP0 (the phone writes its own). The quantisation tables are Annex K.1 scaled by
-//! the IJG quality rule. Which tables and sampling the accelerator really uses is \[U\]; every choice here is \[S\] and
-//! decodes with any baseline decoder. The Annex K tables, the quality scale, the Huffman codes, the bit writer and the
-//! block's entropy coding are `ngfxe-jpeg`'s; the DCT, the colour conversion, the quality's range and the segments are
-//! this file's.
+//! It writes SOI, DQT (two tables), SOF0 (8-bit, three components, YCbCr), DHT (the four Annex K tables), SOS, the
+//! entropy-coded scan and EOI; no APP0 (the phone writes its own). The quantisation tables are Annex K's scaled by the
+//! IJG quality rule. For the accelerator these tables, colour at half width and the order of the segments
+//! ([`Layout::Half`]) are what photos of a real 5140 hold \[C:hw\]. The layout of the 7610's module is \[U\]
+//! ([`Layout::Quarter`], \[S\]). Either decodes with any baseline decoder. The Annex K tables, the quality scale, the
+//! Huffman codes, the bit writer and the block's entropy coding are `ngfxe-jpeg`'s; the DCT, the colour conversion, the
+//! quality's range and the segments are this file's.
 //!
 //! Integer arithmetic only (the IJG "islow" forward DCT, JFIF's integer colour conversion), so a picture gives the
 //! same bytes on every host. The DCT's products are 32-bit and wrapping; for 8-bit samples they never leave 32 bits
@@ -67,23 +68,62 @@
 //! ```
 
 use ngfxe_jpeg::{
-    AC_CHROMA, AC_LUMA, BitWriter, Bounded, CHROMA_QUANT, Codes, DC_CHROMA, DC_LUMA, HuffmanTable, LUMA_QUANT, Quality,
-    Sink, ZIGZAG, put_block,
+    AC_CHROMA, AC_LUMA, BitWriter, Bounded, CHROMA_QUANT, Codes, DC_CHROMA, DC_LUMA, LUMA_QUANT, Quality, Sink, ZIGZAG,
+    put_block,
 };
 
 /// The scan's bits, into the caller's buffer.
 type Bits<'a> = BitWriter<Bounded<'a>>;
 
-fn put_dht(s: &mut Bounded<'_>, cls_id: u8, t: &HuffmanTable) {
-    let n: u16 = t.bits.iter().map(|&b| u16::from(b)).sum();
-    s.put16(0xFFC4);
-    s.put16(2 + 1 + 16 + n);
-    s.put(cls_id);
-    for &b in &t.bits {
-        s.put(b);
+/// How a stream carries its colour and its tables.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    /// Colour at half the width and the full height (4:2:2); the two quantisation tables in one segment and the four
+    /// code tables in another.
+    Half,
+    /// Colour at half the width and half the height (4:2:0); each table in a segment of its own.
+    Quarter,
+}
+
+impl Layout {
+    /// The rows of 8×8 blocks in an MCU, which is two blocks wide.
+    fn rows(self) -> usize {
+        match self {
+            Self::Half => 1,
+            Self::Quarter => 2,
+        }
     }
-    for &v in t.values {
-        s.put(v);
+
+    /// Opens a segment of `marker` before its table `at`, where one starts: `lengths` are its tables' bytes.
+    fn open(self, s: &mut Bounded<'_>, marker: u16, lengths: &[u16], at: usize) {
+        let length = match self {
+            Self::Half if at == 0 => lengths.iter().sum(),
+            Self::Half => return,
+            Self::Quarter => lengths[at],
+        };
+        s.put16(marker);
+        s.put16(2 + length);
+    }
+}
+
+/// The code tables' segments (DHT).
+fn put_code_tables(s: &mut Bounded<'_>, layout: Layout) {
+    let tables = [
+        (0x00, &DC_LUMA),
+        (0x10, &AC_LUMA),
+        (0x01, &DC_CHROMA),
+        (0x11, &AC_CHROMA),
+    ];
+    let lengths = tables.map(|(_, t)| 1 + 16 + t.bits.iter().map(|&b| u16::from(b)).sum::<u16>());
+    for (at, (cls_id, t)) in tables.into_iter().enumerate() {
+        layout.open(s, 0xFFC4, &lengths, at);
+        s.put(cls_id);
+        for &b in &t.bits {
+            s.put(b);
+        }
+        for &v in t.values {
+            s.put(v);
+        }
     }
 }
 
@@ -201,13 +241,20 @@ fn ycc(px: &[u8]) -> (i32, i32, i32) {
     (y, cb, cr)
 }
 
-/// One 16×16 MCU at `(mx, my)`: four Y blocks, then Cb and Cr subsampled 2×2; past the picture's edge the last row and
-/// column repeat.
-fn encode_mcu(e: &mut Enc, s: &mut Bits<'_>, rgb: &[u8], wu: usize, hu: usize, mx: usize, my: usize) {
+/// One MCU of `rows` rows of two blocks at `(mx, my)`: the Y blocks, then Cb and Cr, each sample the mean of the two or
+/// four it stands for; past the picture's edge the last row and column repeat.
+fn encode_mcu(
+    e: &mut Enc,
+    s: &mut Bits<'_>,
+    rgb: &[u8],
+    (wu, hu): (usize, usize),
+    (mx, my): (usize, usize),
+    rows: usize,
+) {
     let mut y = [[0i32; 64]; 4];
     let mut cbs = [[0i32; 16]; 16];
     let mut crs = [[0i32; 16]; 16];
-    for yy in 0..16 {
+    for yy in 0..8 * rows {
         let sy = if my + yy < hu { my + yy } else { hu - 1 };
         for xx in 0..16 {
             let sx = if mx + xx < wu { mx + xx } else { wu - 1 };
@@ -222,12 +269,16 @@ fn encode_mcu(e: &mut Enc, s: &mut Bits<'_>, rgb: &[u8], wu: usize, hu: usize, m
     let mut cr = [0i32; 64];
     for yy in 0..8 {
         for xx in 0..8 {
-            let (a, b) = (2 * yy, 2 * xx);
-            cb[yy * 8 + xx] = ((cbs[a][b] + cbs[a][b + 1] + cbs[a + 1][b] + cbs[a + 1][b + 1] + 2) >> 2) - 128;
-            cr[yy * 8 + xx] = ((crs[a][b] + crs[a][b + 1] + crs[a + 1][b] + crs[a + 1][b + 1] + 2) >> 2) - 128;
+            let mean = |c: &[[i32; 16]; 16]| {
+                let lines = &c[rows * yy..rows * (yy + 1)];
+                let sum: i32 = lines.iter().map(|l| l[2 * xx] + l[2 * xx + 1]).sum();
+                (sum + rows as i32) / (2 * rows as i32) - 128
+            };
+            cb[yy * 8 + xx] = mean(&cbs);
+            cr[yy * 8 + xx] = mean(&crs);
         }
     }
-    for block in &mut y {
+    for block in &mut y[..2 * rows] {
         encode_block(e, s, block, 0);
     }
     encode_block(e, s, &mut cb, 1);
@@ -258,10 +309,10 @@ fn new_enc(q8: [[u16; 64]; 2]) -> Enc {
 }
 
 /// Encodes `rgb` (`w` × `h`, RGB888 row-major, `w` and `h` 1..=4095) at `quality` (1..=100, IJG scaling of the Annex K
-/// tables) into `out` (its capacity `out.len()`). Returns the stream's length, or 0 when it does not fit or an
-/// argument is out of range (`rgb` shorter than `w × h × 3` included).
+/// tables) and in `layout` into `out` (its capacity `out.len()`). Returns the stream's length, or 0 when it does not
+/// fit or an argument is out of range (`rgb` shorter than `w × h × 3` included).
 #[must_use]
-pub fn encode(rgb: &[u8], w: u32, h: u32, quality: u32, out: &mut [u8]) -> usize {
+pub fn encode(rgb: &[u8], w: u32, h: u32, quality: u32, layout: Layout, out: &mut [u8]) -> usize {
     if w == 0 || h == 0 || w > 4095 || h > 4095 {
         return 0;
     }
@@ -277,8 +328,7 @@ pub fn encode(rgb: &[u8], w: u32, h: u32, quality: u32, out: &mut [u8]) -> usize
     let mut s = Bounded::new(out);
     s.put16(0xFFD8); // SOI
     for (t, qt) in q.iter().enumerate() {
-        s.put16(0xFFDB); // DQT
-        s.put16(67);
+        layout.open(&mut s, 0xFFDB, &[1 + 64; 2], t); // DQT
         s.put(t as u8);
         for &z in &ZIGZAG {
             s.put(qt[usize::from(z)]);
@@ -290,15 +340,13 @@ pub fn encode(rgb: &[u8], w: u32, h: u32, quality: u32, out: &mut [u8]) -> usize
     s.put16(h as u16); // 1..=4095
     s.put16(w as u16);
     s.put(3);
-    for (id, samp, tq) in [(1, 0x22, 0), (2, 0x11, 1), (3, 0x11, 1)] {
-        s.put(id); // Y 2x2 table 0; Cb, Cr 1x1 table 1
+    let rows = layout.rows();
+    for (id, samp, tq) in [(1, 0x20 | rows as u8, 0), (2, 0x11, 1), (3, 0x11, 1)] {
+        s.put(id); // Y 2x1 or 2x2 table 0; Cb, Cr 1x1 table 1
         s.put(samp);
         s.put(tq);
     }
-    put_dht(&mut s, 0x00, &DC_LUMA);
-    put_dht(&mut s, 0x10, &AC_LUMA);
-    put_dht(&mut s, 0x01, &DC_CHROMA);
-    put_dht(&mut s, 0x11, &AC_CHROMA);
+    put_code_tables(&mut s, layout);
     s.put16(0xFFDA); // SOS
     s.put16(12);
     s.put(3);
@@ -312,9 +360,9 @@ pub fn encode(rgb: &[u8], w: u32, h: u32, quality: u32, out: &mut [u8]) -> usize
 
     let mut bits = BitWriter::new(s);
     let (wu, hu) = (w as usize, h as usize);
-    for my in (0..hu).step_by(16) {
+    for my in (0..hu).step_by(8 * rows) {
         for mx in (0..wu).step_by(16) {
-            encode_mcu(&mut e, &mut bits, rgb, wu, hu, mx, my);
+            encode_mcu(&mut e, &mut bits, rgb, (wu, hu), (mx, my), rows);
         }
     }
     let mut s = bits.finish();

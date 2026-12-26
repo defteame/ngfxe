@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-25): the layout of the camera accelerator's photos (6220, 6610i, 7250i, 3220, 5140, 6020). The
+# behaviour number is raised.
+#
+# Photos of a real 5140 have their colour at half the width and the full height, both quantisation tables in one
+# segment and the four code tables in another [C:hw]. The model's had colour at half the height too and a segment a
+# table, which was a guess. The other five phones write the accelerator the same registers and commands for a photo as
+# the 5140 does [C:run], so their photos have the same layout [D].
+#
+# Fails without it: ngfxe-part-camera's `a_photo_is_laid_out_as_a_real_phones_is` (tests/camhwa.rs).
+#
+# A photo's pixels, its size in Gallery (about a tenth more), its small picture there and the number of photos that
+# still fit move. After a photo the screen's edge keeps a line of it, which some of the screens after it show.
+#
+# Moved, old -> new (a line a screen; builds with the same screen together):
+#   camera:folders 1154F69A2C4FA9D6 -> 91B512385C5157F6 rh37-v0622
+#   camera:folders 70423ED41B96C4B3 -> 299BA931ED627B2B npl5-v0317
+#   camera:folders 7E33E03C783B2D55 -> E22049A223AB0A90 nhl4jx-v0541
+#   camera:folders 979A497263B58DDA -> 62E3A30AAD891E42 rm30-v0522
+#   camera:folders A9B28FF646C8AB75 -> ED3FB4A7A90876E8 rm37-0310, rm37-0410, rm37-0420, rm37-0440
+#   camera:folders C49EC7266BBA04A8 -> BA4273BA8E53B8A9 rh20-0408
+#   camera:folders E13592B2B83F0804 -> 4E94C12817401F80 rh20-0634
+#   camera:folders-images 8B5129F491B0D816 -> CADF6F5390FAA9A3 rh20-0634
+#   camera:images 18ADB45604BF3B5F -> E8B005EECDAEFAA2 rh20-0634
+#   camera:images 48C769AED3C2AE7C -> 1A8D9CB49D843D17 rh20-0408
+#   camera:images 4C077BBA2BCF50C5 -> 9FD161944943B135 rh37-v0622
+#   camera:images 8CE499750AAFC18A -> 8BB9ED663688DA22 npl5-v0317
+#   camera:images BAAA97F34D48CDD6 -> A508F440E0E7A89E rm30-v0522
+#   camera:photo 2B628F028BDC41BD -> 114BF4B2F8FF7963 rm30-v0522
+#   camera:photo 5320A7C34CCB3602 -> A6F755BE29161391 rh20-0408
+#   camera:photo 6D63BF32629C4A2A -> 157880D57E659195 nhl4jx-v0541, rm37-0310, rm37-0410, rm37-0420, rm37-0440
+#   camera:photo AF2119A9A050B161 -> C6816BAE493D24C7 rh37-v0622
+#   camera:photo-open 0572734B4B4C8D52 -> EE2358A507034208 rh37-v0622
+#   camera:photo-open 53330CD199D38BD6 -> FBBD3352FCCBA4D5 rh20-0408
+#   camera:photo-open CD53B8709CDAA166 -> 62A6A197F0FA8521 nhl4jx-v0541, rm37-0310, rm37-0410, rm37-0420, rm37-0440
+#   camera:photo-open CFBFEDF932C14CAA -> 84D6C2BEEC914070 rm30-v0522
+#   camera:photos F413E0EF2076309C -> 11D21D3810CDE23B nhl4jx-v0541, rm37-0310, rm37-0410, rm37-0420, rm37-0440
+#   camera:viewfinder-after 2D358032259E31D9 -> 97E00E9DAC14F11D rm37-0310, rm37-0410, rm37-0420, rm37-0440
+#   camera-night:photo-night 1635B33AF9E8FB12 -> CE3DB1C778AB0341 nhl4jx-v0541, rh20-0408, rm37-0440
+#   camera-night:photo-night 41E84F3B82D95769 -> 96A4B526CB09D8F1 rh37-v0622
+#   camera-night:photo-night 89BD202DF4020898 -> DCFF63DB84A82024 npl5-v0317
+#   camera-night:photo-night BC955EBB4456D211 -> 7AC5BA181674E725 rm30-v0522
+#   camera-night:viewfinder-night-after 2FDF20E9F8E102BA -> 0F6657A3842F472E rh20-0408
+#   camera-quality:camera-settings-3 C717C5FD14E12F2F -> 8296A8F16B95E667 rh20-0634
+#   camera-quality:camera-standard-2 5D0D6630F8DEFD55 -> 86B1ABF0F29E71D1 rh20-0634
+#   camera-quality:folders 5CAF06F63D0F322C -> 2EAF7FAF1087D278 rh20-0634
+#   camera-quality:folders ABB1BC9E69225768 -> 08CC4E138CE90498 rh20-0408
+#   camera-quality:folders-images A99523F98881336E -> 4A88880A2D16BFC6 rh20-0634
+#   camera-quality:folders-three 0A1DF34F1983BA55 -> C658D6689B6F1671 nhl4jx-v0541
+#   camera-quality:folders-three 2B04BC7E7C54049E -> 819CB17A946F7B10 rm30-v0522
+#   camera-quality:folders-three 59533D88ADB5B7F1 -> AE5064346EB84A5C npl5-v0317
+#   camera-quality:folders-three 6224C9EE9BE3E211 -> D08ED94882990A8D rm37-0440
+#   camera-quality:folders-three B0CC83C5470626D4 -> A7D8476370B4E41B rh37-v0622
+#   camera-quality:photo-basic 3F2836776F6B622F -> 3F505C6307997378 rh37-v0622
+#   camera-quality:photo-basic B0778330E299E465 -> 1EC99725DE5794EF rm37-0440
+#   camera-quality:photo-basic F3C4738939E74C05 -> 1F0219275939C6C3 nhl4jx-v0541, rh20-0408
+#   camera-quality:photo-basic F6C4A733A20814B8 -> FAE4E29F0FF783FF rm30-v0522
+#   camera-quality:photo-high 009CE0FC37F6F752 -> 3A8495B1A735A46C nhl4jx-v0541, rh20-0408, rm37-0440
+#   camera-quality:photo-high 0137F50046B82D6F -> EE94D58AF568CC30 rm30-v0522
+#   camera-quality:photo-high 099D35EFFF4CD2DE -> 44B32CD9B13D9065 rh37-v0622
+#   camera-quality:photo-high 5EF6318C60326FDB -> D254C1B3F45D57BB rh20-0634
+#   camera-quality:photos-three 1015379A05EA571F -> 367FF59DE8D017B7 rh20-0408
+#   camera-quality:photos-three 464DB431F29B67AF -> BC7E86268FBF0E76 rh37-v0622
+#   camera-quality:photos-three 50E356913500C6ED -> 4BC0A246EB9CEA00 rh20-0634
+#   camera-quality:photos-three 79D30BFB1F93B363 -> DAFE8AFB098E6333 nhl4jx-v0541
+#   camera-quality:photos-three 933A80122C5DAC8F -> 172305FF073AE537 rm37-0440
+#   camera-quality:photos-three B403FA88FF65DB78 -> 1B570E47127E17C4 rm30-v0522
+#   camera-quality:photos-three D0075B22A6A9ABB4 -> 80DA871F33870326 npl5-v0317
+#   camera-quality:quality-basic 1BE4410CA3676969 -> 0FBBA5C55F61CBF1 rh20-0634
+#   camera-quality:quality-high-2 F922B5CD5E57BBAB -> F26FB42FD6B47513 rh20-0634
+#   camera-quality:settings-high-2 F32E1269E7C824C7 -> 9873856D71AC4AB7 rh20-0634
+#   camera-quality:viewfinder-basic-after 15F928B1057C98FA -> 4029462BD547DDE2 rh37-v0622
+#   camera-quality:viewfinder-basic-after 196A7130E103C34A -> AB56DB0D1C616494 npl5-v0317
+#   camera-quality:viewfinder-basic-after 3DBF0057C59E6521 -> 24215453A85D9371 rm37-0440
+#   camera-quality:viewfinder-basic-after 670859A2FD6F43A1 -> CF6CD94D31BE7B95 nhl4jx-v0541
+#   camera-quality:viewfinder-basic-after CCD455FC1459F0F1 -> E93EE2F74EA33B09 rh20-0634
+#   camera-quality:viewfinder-high-after A809B5C2BC63B011 -> 62CEFC2253A97A0D rh20-0634
+
+allow checkpoint:camera-night:photo-night
+allow checkpoint:camera-night:viewfinder-night-after
+allow checkpoint:camera-quality:camera-settings-3
+allow checkpoint:camera-quality:camera-standard-2
+allow checkpoint:camera-quality:folders
+allow checkpoint:camera-quality:folders-images
+allow checkpoint:camera-quality:folders-three
+allow checkpoint:camera-quality:photo-basic
+allow checkpoint:camera-quality:photo-high
+allow checkpoint:camera-quality:photos-three
+allow checkpoint:camera-quality:quality-basic
+allow checkpoint:camera-quality:quality-high-2
+allow checkpoint:camera-quality:settings-high-2
+allow checkpoint:camera-quality:viewfinder-basic-after
+allow checkpoint:camera-quality:viewfinder-high-after
+expect checkpoint:camera:folders
+allow checkpoint:camera:folders-images
+expect checkpoint:camera:images
+allow checkpoint:camera:photo
+allow checkpoint:camera:photo-open
+expect checkpoint:camera:photos
+allow checkpoint:camera:viewfinder-after
+allow scenarios/camera/**/run.out
+allow scenarios/camera-night/**/run.out
+allow scenarios/camera-quality/**/run.out

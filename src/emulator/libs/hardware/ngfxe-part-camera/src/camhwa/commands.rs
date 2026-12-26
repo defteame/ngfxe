@@ -88,7 +88,14 @@ impl CamHwa {
         self.render_into(w, h, Buf::Out); // RGB888 scratch at still size
         self.frames = self.frames.wrapping_add(1);
         if self.st_fmt == FMT_JPEG {
-            let mut n = jpeg::encode(&self.out, w, h, self.quality(), &mut self.st_img[..CAMHWA_JPEG_MAX - 2]);
+            let mut n = jpeg::encode(
+                &self.out,
+                w,
+                h,
+                self.quality(),
+                Layout::Half,
+                &mut self.st_img[..CAMHWA_JPEG_MAX - 2],
+            );
             if n >= 2 {
                 let r = (n as u32) % self.part.block_bytes;
                 let pad = match r {

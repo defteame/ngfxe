@@ -54,6 +54,8 @@ ngfxe builds its flash image from Nokia's package.
   by day.
 - *Image quality* in the same phones' Camera counts. Normal, which the phones start with, is now coarser than High and
   takes less of the phone's memory, as the menu promises, and Basic more so. High is what every photo was before.
+- The same phones' photos keep colour at the full height, as photos of a real 5140 do. Colour edges are a little finer
+  and a photo is about a tenth larger.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.
