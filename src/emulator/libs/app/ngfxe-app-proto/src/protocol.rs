@@ -55,6 +55,11 @@ mod caps;
 mod choices;
 mod command;
 pub mod envelope;
+#[allow(
+    clippy::large_stack_frames,
+    reason = "serde's derive reads an Event with one arm for each of its kinds in one frame, a little over 16 KiB in an \
+              unoptimised build; a page reads the JSON itself, only tests read an Event back"
+)]
 mod event;
 mod files;
 mod handle;
