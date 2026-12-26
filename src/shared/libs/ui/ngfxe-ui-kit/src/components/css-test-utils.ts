@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // For the components' tests: the CSS Tailwind writes for a list of classes (its theme and utilities, with the kit's
-// own variants), and a length the page would lay out from a CSS expression in either density (Monolith's sizes, the
-// derived tokens' formulas from the token contract).
+// own variants and utilities), and a length the page would lay out from a CSS expression in either density
+// (Monolith's sizes, the derived tokens' formulas from the token contract).
 
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -13,16 +13,19 @@ import { compile } from "tailwindcss";
 const require = createRequire(import.meta.url);
 
 /** The CSS Tailwind writes for `classes` with its own theme (its spacing, its container sizes) and the token contract
- *  (`bg-selected`, `h-control-sm` …), the kit's own variants (`pressed:`, `demo-hover:` …) known to it. */
+ *  (`bg-selected`, `h-control-sm` …), the kit's own variants (`pressed:`, `demo-hover:` …) and utilities
+ *  (`auto-cols-words` …) known to it. */
 export async function cssOf(classes: string[]): Promise<string> {
   const sheet = readFileSync(join(import.meta.dirname, "..", "styles.css"), "utf8");
   const variants = sheet.match(/@custom-variant [\w-]+ \([^\n]*\);/g) ?? [];
+  const utilities = sheet.match(/^@utility [\w-]+ \{.*?^\}/gms) ?? [];
   const c = await compile(
     [
       '@import "tailwindcss/theme";',
       '@import "tailwindcss/utilities";',
       '@import "@ngfxe/ui-tokens/contract.css";',
       ...variants,
+      ...utilities,
     ].join("\n"),
     {
       base: ".",

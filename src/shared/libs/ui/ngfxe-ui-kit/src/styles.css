@@ -362,6 +362,19 @@
   -webkit-touch-callout: none;
 }
 
+/* equal columns in a row (`grid-flow-col`), none narrower than its words: one that needs more takes it and the others
+   share the rest */
+@utility auto-cols-words {
+  grid-auto-columns: minmax(min-content, 1fr);
+}
+
+/* the columns inside one of those: its words between two of space, 12 px each where the row has the room and no less
+   than `--words-side` where it hasn't (12 px in a window of 29 rem and wider, 5 px at 320) */
+@utility grid-cols-words {
+  --words-side: clamp(0.25rem, 5vw - 0.7rem, 0.75rem);
+  grid-template-columns: minmax(var(--words-side), 0.75rem) auto minmax(var(--words-side), 0.75rem);
+}
+
 /* a greyed control at the disabled strength, its note apart (a `…-note` slot: why it is off, or its state): the note
    keeps the secondary words at their full strength, readable (`docs/architecture/ui.md`, States: "its reason in
    sight"); each part that neither is the note nor holds it is dimmed once, and a control with no note is dimmed whole */

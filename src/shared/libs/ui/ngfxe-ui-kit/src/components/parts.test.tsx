@@ -160,6 +160,25 @@ describe("the choices", () => {
     expect(classesOf(track)).not.toContain("border");
   });
 
+  it("share a segmented control's width equally, no segment narrower than its words and some space", async () => {
+    render(
+      <Segmented aria-label="Kind" defaultValue="text">
+        <SegmentedItem value="text">Text</SegmentedItem>
+        <SegmentedItem value="service">Service message</SegmentedItem>
+      </Segmented>,
+    );
+    const css = await cssOf(classesOf(screen.getByRole("radiogroup", { name: "Kind" })));
+    expect(css).toMatch(/grid-auto-columns:\s*minmax\(min-content,\s*1fr\)/);
+    // the words stand between two columns of space that give way in a narrow window alone
+    const item = screen.getByRole("radio", { name: "Service message" });
+    const sides = await cssOf(classesOf(item));
+    expect(sides).toMatch(/--words-side:\s*clamp\(0\.25rem,\s*5vw - 0\.7rem,\s*0\.75rem\)/);
+    expect(sides).toMatch(
+      /grid-template-columns:\s*minmax\(var\(--words-side\),\s*0\.75rem\) auto minmax\(var\(--words-side\),\s*0\.75rem\)/,
+    );
+    expect(classesOf(item.firstElementChild)).toContain("col-start-2");
+  });
+
   it("give a select a choice's width in a two-column form, the column's when stacked", async () => {
     render(
       <NativeSelect aria-label="Codec" width="field">

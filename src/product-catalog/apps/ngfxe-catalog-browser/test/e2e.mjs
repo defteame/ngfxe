@@ -437,6 +437,27 @@ const NARROW = {
     if (wide.length > 0) throw new Error(`wider than its box: ${js(wide)}`);
     return bar;
   },
+
+  /** The four views' names fit their row down to a 320 px window: no segment past its track, no name past its segment,
+   *  the longest one chosen (stronger words are wider). */
+  async views() {
+    const { width: usual, height, mobile } = WINDOWS[pointer];
+    const wrong = [];
+    try {
+      for (const width of [320, 344, 360, 375, 390]) {
+        await setWindow({ width, height, mobile });
+        await go("/products?view=search&q=radio");
+        const over = await wait(
+          `(() => { const t = ${sel("[role=radiogroup][aria-label=View]")}; if (t?.querySelector("[aria-checked=true]")?.textContent !== "Sentences") return null; const end = t.getBoundingClientRect(); return [...t.children].flatMap((s) => { const r = s.getBoundingClientRect(); const words = document.createRange(); words.selectNodeContents(s); const w = words.getBoundingClientRect(); return r.right > end.right + 0.5 || w.left < r.left + 2 || w.right > r.right - 2 ? [s.textContent] : []; }); })()`,
+          `${width}: the views`,
+        );
+        if (over.length > 0) wrong.push({ width, over });
+      }
+    } finally {
+      await setWindow({ width: usual, height, mobile });
+    }
+    if (wrong.length > 0) throw new Error(`a view's name runs past its segment: ${js(wrong)}`);
+  },
 };
 
 /** The reading pages' checks, the same for the mouse and a finger. */
@@ -2122,6 +2143,7 @@ const FINGER_STEPS = {
   "390 finger: Settings": NARROW.settings,
   "390 finger: the facets": NARROW.facets,
   "390 finger: the top bar fits": NARROW.topBar,
+  "390 finger: the views' names fit": NARROW.views,
   "390 finger: the panel as a sheet": NARROW.panel,
   "390 finger: the palette": NARROW.palette,
   "390 finger: Back from a page keeps the list's scroll and filters": NARROW.backToList,
