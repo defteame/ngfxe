@@ -21,6 +21,7 @@
 //! | `replays/images/` | the library's flash images a kept snapshot was taken on, once the library's own gave way to another: `<die's hash>.nor.gz` and the media beside it; each gone with the last snapshot that names it (`ngfxe_app_shell::startdie::KEPT_IMAGES`) |
 //! | `sounds/` | natively, in LLE mode: `sound-lle-….wav`, each sound the phone made, whole in machine time |
 //! | `mms/` | the multimedia messages the phone sent, `mms/<time>-<number>/<part>` ([`crate::mms::SENT_DIR`]) |
+//! | `mail/` | the e-mails the phone sent, `mail/<time>-<number>/<file>` ([`crate::mail::SENT_DIR`]) |
 //! | `ota/` | the Java apps offered to it over the air (*Java app over the air…*), each `<name>.jad` and `<name>.jar` by the name the operator's server gave it: offered again at every start ([`OTA_DIR`]) |
 //! | `session.log` | what the last session printed; in no export ([`crate::travel`]) |
 //! | `dsp-xlat.xlp` | in LLE mode, the DSP translator's profile: the next session's warm start ([`XLAT_PROFILE`]) |

@@ -408,7 +408,7 @@ describe("Home", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Export phone instance" }));
     const recoverable = "Files deleted on the phone can still be recovered from its memory.";
     expect(dialog.getByText(`Snapshots and replays keep files deleted since. ${recoverable}`)).toBeInTheDocument();
-    const without = "Leave out snapshots, replays, screenshots, captured sounds and sent multimedia messages";
+    const without = "Leave out snapshots, replays, screenshots, captured sounds, sent multimedia messages and e-mails";
     await user.click(dialog.getByRole("checkbox", { name: without }));
     expect(dialog.getByText(recoverable)).toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: "Export" }));

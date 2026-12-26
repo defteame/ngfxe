@@ -31,12 +31,19 @@ use crate::folder::{
     COMMIT_FILE, OPTIONS_FILE, PREBUILT_FILE, RECORD_FILE, REPLAY_LOG, REPLAYS_DIR, SCREENSHOTS_DIR, SESSION_LOG,
     SNAPSHOTS_DIR, SOUNDS_DIR, STAMP_FILE, card_aside,
 };
-use crate::mms::SENT_DIR;
 use crate::options::{CameraChoice, MicSource, PhoneOptions};
 use crate::store::layout::JOURNAL;
+use crate::{mail, mms};
 
 /// The folders an export may leave out (module docs).
-const HISTORY: [&str; 5] = [SNAPSHOTS_DIR, REPLAYS_DIR, SCREENSHOTS_DIR, SOUNDS_DIR, SENT_DIR];
+const HISTORY: [&str; 6] = [
+    SNAPSHOTS_DIR,
+    REPLAYS_DIR,
+    SCREENSHOTS_DIR,
+    SOUNDS_DIR,
+    mms::SENT_DIR,
+    mail::SENT_DIR,
+];
 
 /// The files of an imported phone's folder that are looked at once it is all there ([`settled`]).
 pub const CHECKED: [&str; 4] = [OPTIONS_FILE, RECORD_FILE, STAMP_FILE, PREBUILT_FILE];
@@ -480,6 +487,8 @@ mod tests {
             ("sounds/sound-lle-1.wav", false, false),
             ("mms/20261207-1/text.txt", true, true),
             ("mms/20261207-1/text.txt", false, false),
+            ("mail/20261226-1/text.txt", true, true),
+            ("mail/20261226-1/text.txt", false, false),
             ("ota/Hello.jar", false, true),
             ("prebuilt.tsv", false, true),
             ("media/die.nor.tmp", true, false),

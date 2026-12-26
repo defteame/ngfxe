@@ -64,7 +64,8 @@ export const EXPORT_INSTANCE = "Export phone instance";
 /** Under the lists of a phone without a file system: what else saves what is on it. */
 export const NO_FILE_SYSTEM = `This phone has no file system, so there are no files to save. ${EXPORT_INSTANCE}… saves the whole phone, Screenshot saves its screen, and Captured sounds keeps what it plays.`;
 /** The one tick of an exported instance: what the phone did, beside what it is. */
-export const LEAVE_HISTORY = "Leave out snapshots, replays, screenshots, captured sounds and sent multimedia messages";
+export const LEAVE_HISTORY =
+  "Leave out snapshots, replays, screenshots, captured sounds, sent multimedia messages and e-mails";
 /** What an exported instance holds that its person may have deleted: with its history, and always. */
 export const HOLDS_HISTORY = "Snapshots and replays keep files deleted since.";
 export const RECOVERABLE = "Files deleted on the phone can still be recovered from its memory.";

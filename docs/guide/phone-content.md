@@ -220,8 +220,8 @@ Notes:
 
 *Export all content…* is not *Export phone instance…*, which saves the whole phone for ngfxe to take back
 ([keeping your phones](running-ngfxe.md#keeping-your-phones)). Before you give that zip to someone else, tick
-*Leave out snapshots, replays, screenshots, captured sounds and sent multimedia messages*. Snapshots and replays keep
-files deleted since. Files deleted on the phone can still be recovered from its memory and its memory card, which are always in the zip.
+*Leave out snapshots, replays, screenshots, captured sounds, sent multimedia messages and e-mails*. Snapshots and
+replays keep files deleted since. Files deleted on the phone can still be recovered from its memory and its memory card, which are always in the zip.
 
 ## Without the app
 

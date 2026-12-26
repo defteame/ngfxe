@@ -619,7 +619,7 @@ the paths of this computer. One tick leaves out its history:
   ran (the network's time is the computer's);
 - the screenshots;
 - the captured sounds;
-- the multimedia messages sent;
+- the multimedia messages and e-mails sent;
 - a SIM card moved aside.
 
 The phone's memory goes as it is, so what was deleted and not written over since can be recovered from it.
