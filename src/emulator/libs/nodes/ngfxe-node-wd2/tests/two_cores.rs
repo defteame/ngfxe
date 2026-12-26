@@ -160,6 +160,7 @@ in_every_group! {
     both_find_what_the_steps_give_them
     both_find_it_beside_a_waiting_mcu
     a_frame_wakes_it_there
+    a_frame_ends_as_it_acknowledges_the_last
     a_sound_the_host_gives_late_is_heard
     a_live_microphone_is_heard
     a_copy_finds_what_the_dsp_wrote
@@ -281,6 +282,19 @@ fn a_frame_wakes_it_there(ways: &[&[&str]]) {
     in_each_way(ways, &make, &[2_001, 40 * FRAME_STEPS + 7], &[], &|n, s| {
         out(s, 40 * FRAME_STEPS);
         assert!(own(n, FRAMES) > 30, "{}", own(n, FRAMES));
+    });
+}
+
+/// ... its acknowledge of each moving a cycle a frame over the end of the next (`ngfxe_cpu_c55x::LineFall`).
+fn a_frame_ends_as_it_acknowledges_the_last(ways: &[&[&str]]) {
+    let (code, cycles) = (mcu_meets(4_001, 30, Meets::Waited, false), frame_cycles());
+    let make = || sounding(&code, &at_the_codec_with(CODE, cycles as u32 - 90, &|_| {}));
+    in_each_way(ways, &make, &[2_001, 120 * FRAME_STEPS + 7], &[], &|n, _| {
+        let (frames, delay) = (own(n, FRAMES), csr(n));
+        assert!(
+            frames > 60 && delay > cycles,
+            "{frames} frames of 120, CSR {delay} of {cycles}"
+        );
     });
 }
 

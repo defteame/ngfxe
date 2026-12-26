@@ -851,6 +851,19 @@ pub(crate) fn at_the_codec_with(at: u32, delay: u32, more: &dyn Fn(&mut Vec<u8>)
     a
 }
 
+/// The cycles of a codec frame at the rate the DSP has once its PLL is locked.
+pub(crate) fn frame_cycles() -> u64 {
+    let mut n = codec(0);
+    run(&mut n, 100_000);
+    let k = *n.dsp().lead3().unwrap().agent.core().clock();
+    FRAME_STEPS * TPS * k.den / k.num
+}
+
+/// The DSP's `CSR`.
+pub(crate) fn csr(n: &Wd2Node) -> u64 {
+    u64::from(n.dsp().lead3().unwrap().agent.core().regs().csr)
+}
+
 /// A transfer of the DSP's own DMA on channel `ch`, started as the firmware's driver starts one: `count` words between the
 /// local address `local` and the data word `ext`, which way by the control `ctrl`.
 pub(crate) fn transfer(p: &mut Vec<u8>, ch: u32, count: u32, local: u32, ext: u32, ctrl: u32) {

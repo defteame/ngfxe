@@ -101,6 +101,24 @@ fn an_interrupt_is_taken_at_the_end_of_its_step() {
     assert!(own(&n, FRAMES) > 40 && own(&n, 0x3000) > 50);
 }
 
+/// The DSP's acknowledge of a codec frame moving a cycle a frame over the end of the next: in one of the steps the line
+/// falls with the acknowledge and rises with the frame between two of its bundles, and that is a request like any other
+/// (`ngfxe_cpu_c55x::LineFall`), so the frames go on. A core that missed it would wait in its `IDLE` for good: no later
+/// frame can raise a source still pending.
+#[test]
+fn a_codec_frame_that_ends_in_the_step_of_the_last_one_s_acknowledge_is_a_request() {
+    let cycles = frame_cycles();
+    let make = || codec_beside(&at_the_timer(200_003, 9, Meets::Waited), cycles as u32 - 150);
+    let n = same(&make, &[100_003, 400 * FRAME_STEPS]);
+    // each turn past the frame's end misses one, no more
+    let (frames, delay) = (own(&n, FRAMES), csr(&n));
+    assert!(frames > 200, "{frames} frames of 400, CSR {delay} of {cycles}");
+    assert!(
+        delay > cycles,
+        "the acknowledge went past the frame's end: CSR {delay} of {cycles}"
+    );
+}
+
 /// The batch covers the wait: one call takes it to the line that ends it, and none without the switch.
 #[test]
 fn one_call_takes_the_wait() {

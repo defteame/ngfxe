@@ -15,7 +15,7 @@
 //! memory between masters), the lines quiet once drained.
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
-use ngfxe_cpu_c55x::{BusFault, C55xBus, CoreFacts, Quiet};
+use ngfxe_cpu_c55x::{BusFault, C55xBus, CoreFacts, LineFall, Quiet};
 use ngfxe_emu_bus::{Bus, NoObserver, Stores, words};
 use ngfxe_emu_core::{AccessAttrs, AccessCtx, Origin, StepCrossing, StoreId, Stream, Time};
 use ngfxe_subsys_lead3::bus::{self as lead3, Lead3Host, Lead3Side, Parts, PartsRef};
@@ -327,7 +327,14 @@ impl C55xBus for Fab {
     /// they clear MDP05 (`0x019EAC`), so in the page the interrupted code left there; its copy of a sound's blocks into
     /// the SDRAM (`0x0442EA`) runs with MDP05 `0x48` and takes interrupts. With memory in those words, an interrupt
     /// there restored DPH and MDP05 as `0x55`, and the DSP stopped at the recorder's start \[C:run\].
-    const CORE: CoreFacts = CoreFacts::REFERENCE;
+    ///
+    /// The one fact that isn't the reference's: an interrupt input that falls and rises again between two instructions is
+    /// a new request ([`LineFall`]). The codec interface ends a frame every 3,250 steps, and one that ends in the step in
+    /// which the DSP acknowledges the last must still raise the next, or the DSP hears of no frame any more.
+    const CORE: CoreFacts = CoreFacts {
+        line_fall: LineFall::AtOnce,
+        ..CoreFacts::REFERENCE
+    };
 
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         let a = addr & PROG_MASK;
