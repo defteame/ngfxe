@@ -776,9 +776,11 @@ impl<E: Opens> Phone<E> {
         use ngfxe_emu_session::SettingsOta;
         match self.s.settings_ota() {
             Some(SettingsOta::OtaSettings) => SettingsForm::Ota,
-            Some(SettingsOta::ClientProvisioning | SettingsOta::ClientProvisioningByName) => {
-                SettingsForm::ClientProvisioning
-            }
+            Some(
+                SettingsOta::ClientProvisioning
+                | SettingsOta::ClientProvisioningByName
+                | SettingsOta::ClientProvisioningAppAddr,
+            ) => SettingsForm::ClientProvisioning,
             None => SettingsForm::Unmeasured,
         }
     }

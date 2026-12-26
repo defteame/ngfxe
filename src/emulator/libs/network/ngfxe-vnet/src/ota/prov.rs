@@ -254,6 +254,8 @@ pub mod attr1 {
     pub const NAME_ADDR: u8 = 0x34;
     /// `name=PROVIDER-ID`.
     pub const NAME_PROVIDER_ID: u8 = 0x38;
+    /// `type=APPADDR`.
+    pub const TYPE_APPADDR: u8 = 0x56;
     /// `type=APPAUTH`.
     pub const TYPE_APPAUTH: u8 = 0x57;
 }
@@ -471,7 +473,10 @@ fn mms_application(w: &mut Writer, s: &Settings, proxy: &[u8]) {
 /// the server to fetch from with the mailbox's user and password. The 7610 (RH-51 7.0642.0) reads of them `NAME`,
 /// `PROVIDER-ID`, `ADDR`, `PORTNBR`, `SERVICE` (`STARTTLS` alone), `FROM`, `AAUTHNAME` and `AAUTHSECRET`, takes the two
 /// for one mailbox where their `PROVIDER-ID` is the same, and needs a name, both addresses and `FROM` \[C:fw\]. The
-/// servers are on their protocols' own ports, so no port is named.
+/// servers are on their protocols' own ports, so no port is named. A server's address stands in the application itself,
+/// where the 5140, the 6230, the 7610 and the 6600 read it, or in an `APPADDR` ([`Settings::appaddr`]): the 3220's and
+/// the 6020's program is given one from the application under another name than it reads (`APPLICATION/ADDR`, 3220 06.22
+/// at 0x010FDD56 \[C:fw\]) and says "E-mail settings are incomplete" \[C:run\].
 fn mail_applications(w: &mut Writer, s: &Settings) {
     use ngfxe_ipnet::mail;
     let ending = if s.by_name { MAIL } else { b"" };
@@ -482,7 +487,13 @@ fn mail_applications(w: &mut Writer, s: &Settings) {
         parm_str(w, attr1::NAME_PROVIDER_ID, PROVIDER_ID);
         parm_str(w, attr1::NAME_NAME, &name);
         parm_str(w, attr1::NAME_TO_NAPID, NAPID);
+        if s.appaddr {
+            characteristic(w, attr1::TYPE_APPADDR);
+        }
         parm_str(w, attr1::NAME_ADDR, mail::HOST.as_bytes());
+        if s.appaddr {
+            w.end(); // APPADDR
+        }
         if appid == APPID_SMTP {
             parm_named(w, b"FROM", mail::MAILBOX.as_bytes());
         } else {
@@ -694,6 +705,7 @@ mod tests {
             mail: false,
             stream: false,
             by_name: false,
+            appaddr: false,
         };
         let d = document(&s);
         assert_eq!(&d[..7], &[0x03, 0x0B, 0x6A, 0x00, 0xC5, attr::VERSION_1_0, 0x01]);
@@ -802,6 +814,7 @@ mod tests {
             mail: false,
             stream: false,
             by_name: false,
+            appaddr: false,
         };
         let d = document_cp(&s);
         let has = |x: &[u8]| d.windows(x.len()).any(|w| w == x);

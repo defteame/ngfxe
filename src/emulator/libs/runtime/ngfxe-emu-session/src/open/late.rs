@@ -395,6 +395,7 @@ pub fn handset(r: &Resolved) -> Handset {
                     ngfxe_desc::content::SettingsOta::OtaSettings => Takes::Ota,
                     ngfxe_desc::content::SettingsOta::ClientProvisioning => Takes::Cp,
                     ngfxe_desc::content::SettingsOta::ClientProvisioningByName => Takes::CpByName,
+                    ngfxe_desc::content::SettingsOta::ClientProvisioningAppAddr => Takes::CpAppAddr,
                 })
         },
         poc: r.board.keys.key("ptt").is_some(),

@@ -167,7 +167,9 @@ const LIMITS: ContentLimits = ContentLimits {
 /// 06.22 takes OMA client provisioning, authenticated by the network PIN: announced and saved.
 const SETTINGS_0622: &str = "survey:dossiers (the document authenticated \
                              by the network PIN announced, Configuration sett. received, and saved on the die \
-                             rh37-v0622, the scenario settings-cp to its home page, which waits on GPRS) [C:run]";
+                             rh37-v0622, the scenario settings-cp to its home page, which waits on GPRS) [C:run]; \
+                             survey:runs: its e-mail program fetches and sends with a server's address in an APPADDR, \
+                             and says that its settings are incomplete with one in the application itself [C:run]";
 
 /// The operator's home page in its browser: Web's first item, once the settings are saved.
 const HOME: &str = "ngfxe:tests/scenarios/menus/rh37.toml (browser-home and internet-ota on rh37-v0622: the settings \
@@ -205,7 +207,7 @@ pub static RH37_0622: ContentCaps = ContentCaps {
     folders: &FOLDERS_0622,
     limits: LIMITS,
     java: JAVA,
-    settings_ota: Fact::c(SettingsOta::ClientProvisioning, SETTINGS_0622),
+    settings_ota: Fact::c(SettingsOta::ClientProvisioningAppAddr, SETTINGS_0622),
     settings_note: Fact::c(NOTE, NOTE_EV),
     browser_home: Fact::c("Web › Home", HOME),
     unopened: &[],

@@ -94,6 +94,8 @@ pub struct Settings {
     pub stream: bool,
     /// Give each part of the document a name of its own ([`Takes::CpByName`]; client-provisioning form only).
     pub by_name: bool,
+    /// Put a mail server's address in an `APPADDR` of its own ([`Takes::CpAppAddr`]; client-provisioning form only).
+    pub appaddr: bool,
 }
 
 /// **\[S\]** The access point's name.
@@ -124,6 +126,7 @@ impl Settings {
             mail: false,
             stream: false,
             by_name: false,
+            appaddr: false,
         }
     }
 
@@ -235,6 +238,8 @@ pub enum Takes {
     /// As [`Takes::Cp`], by a phone that makes an access point of each part of the document and lists them by name
     /// where a person chooses one: each part carries a name of its own.
     CpByName,
+    /// As [`Takes::Cp`], by a phone whose mail program finds a server's address only in an `APPADDR` characteristic.
+    CpAppAddr,
     /// None: the phone has no browser, so the operator sends it no settings, and a request for them is refused.
     Nothing,
 }
@@ -291,6 +296,7 @@ struct Part {
     mail: bool,
     stream: bool,
     by_name: bool,
+    appaddr: bool,
 }
 
 impl Part {
@@ -342,6 +348,7 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
         mail: false,
         stream: false,
         by_name: false,
+        appaddr: false,
     };
     match h.takes.unwrap_or(Takes::Ota) {
         Takes::Ota => match c {
@@ -354,7 +361,7 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
             Carry::All => Ok(vec![ota(FORMAT)]),
         },
         Takes::Nothing => Err("the phone has no browser: it takes no settings"),
-        takes @ (Takes::Cp | Takes::CpByName) => {
+        takes @ (Takes::Cp | Takes::CpByName | Takes::CpAppAddr) => {
             let (mms, poc, mail) = match c {
                 Carry::Internet => (false, false, false),
                 Carry::Mms if mmsc => (true, false, false),
@@ -375,6 +382,7 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
                 // no message of its own: it goes with everything the phone takes
                 stream: c == Carry::All && stream && h.stream,
                 by_name: takes == Takes::CpByName,
+                appaddr: takes == Takes::CpAppAddr,
             }])
         }
     }
@@ -677,6 +685,7 @@ impl Vnet {
             mail: p.mail,
             stream: p.stream,
             by_name: p.by_name,
+            appaddr: p.appaddr,
             ..all.clone()
         };
         let imsi = self.sub.imsi;

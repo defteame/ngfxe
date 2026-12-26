@@ -94,6 +94,7 @@ fn config(v: &mut dyn Visitor, c: &mut NetConfig) {
             Some(Takes::Ota),
             Some(Takes::Cp),
             Some(Takes::CpByName),
+            Some(Takes::CpAppAddr),
             Some(Takes::Nothing),
         ],
         &mut c.handset.takes,

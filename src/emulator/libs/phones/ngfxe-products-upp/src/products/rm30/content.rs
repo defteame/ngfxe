@@ -199,7 +199,9 @@ static LIMITS: ContentLimits = ContentLimits {
 /// 05.22 takes OMA client provisioning, authenticated by the network PIN: announced, shown and saved.
 const SETTINGS_0522: &str = "ngfxe:tests/scenarios/menus/rm30.toml (settings-cp on rm30-v0522: the document \
                              authenticated by the network PIN announced, \"Configuration sett. received\", shown and \
-                             saved) [C:run]";
+                             saved) [C:run]; survey:runs: its e-mail program fetches and sends with a server's address \
+                             in an APPADDR, and says that its settings are incomplete with one in the application \
+                             itself [C:run]";
 
 /// The note the settings arrive with, and the way to *Save* from it: the 3220's words.
 const NOTE: SettingsNote = SettingsNote {
@@ -233,7 +235,7 @@ pub static RM30_0522: ContentCaps = ContentCaps {
     folders: &FOLDERS_0522,
     limits: LIMITS,
     java: JAVA,
-    settings_ota: Fact::c(SettingsOta::ClientProvisioning, SETTINGS_0522),
+    settings_ota: Fact::c(SettingsOta::ClientProvisioningAppAddr, SETTINGS_0522),
     settings_note: Fact::c(NOTE, SETTINGS_0522),
     browser_home: Fact::c("Web › Home", HOME),
     unopened: &[],

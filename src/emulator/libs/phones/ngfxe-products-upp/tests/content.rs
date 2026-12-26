@@ -446,7 +446,7 @@ fn the_3220_takes_by_id_and_by_path_over_the_cable_alone() {
         ],
         [Some(524_288), Some(140_000), Some(10_240), Some(32_768), Some(30_000)]
     );
-    assert_eq!(c.settings_ota.value(), Some(SettingsOta::ClientProvisioning));
+    assert_eq!(c.settings_ota.value(), Some(SettingsOta::ClientProvisioningAppAddr));
 }
 
 /// The note each build shows when the operator's settings arrive, as its screen spells it, and the presses to Save:

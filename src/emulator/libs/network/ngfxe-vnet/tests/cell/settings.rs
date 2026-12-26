@@ -498,8 +498,45 @@ fn test_the_mail_programs_settings() {
     ]
     .concat();
     assert_eq!(mail.windows(from.len()).filter(|w| *w == from).count(), 1);
+    // each server's address in its application, and for a phone that finds it nowhere else inside an APPADDR: four octets
+    // more a server, and nothing but that
+    let addr = [
+        &[0x87, prov::attr1::NAME_ADDR, prov::attr::VALUE, 0x03][..],
+        b"mail.operator\0\x01",
+    ]
+    .concat();
+    let within = [&[0xC6, prov::attr1::TYPE_APPADDR, 0x01][..], &addr, b"\x01"].concat();
+    let count = |d: &[u8], x: &[u8]| d.windows(x.len()).filter(|w| *w == x).count();
+    let form = |takes| {
+        let (d, _) = sent(
+            cell,
+            Handset {
+                takes: Some(takes),
+                ..phone
+            },
+            Carry::Mail,
+        );
+        (count(&d, &addr), count(&d, &within), d.len())
+    };
+    assert_eq!((count(&mail, &addr), count(&mail, &within)), (2, 0));
+    let plain = form(Takes::Cp);
+    assert_eq!((plain.0, plain.1), (2, 0));
+    assert_eq!(form(Takes::CpAppAddr), (2, 2, plain.2 + 8));
     let (all, parts) = sent(cell, phone, Carry::All);
     assert_eq!((carries(&all), apps(&all)), ([true; 4], (true, true, false)));
+    assert!(parts <= OTA_Q, "{parts} short messages");
+    // with the push-to-talk client's beside them, the most a phone takes, still in one set
+    let every = Handset {
+        takes: Some(Takes::CpAppAddr),
+        poc: true,
+        ..phone
+    };
+    let (all, parts) = sent(VnetCell { poc: true, ..cell }, every, Carry::All);
+    // (named as the set is, without the ending of a phone that takes it by name)
+    assert_eq!(
+        (carries(&all), apps(&all)),
+        ([true, true, true, false], (true, true, true))
+    );
     assert!(parts <= OTA_Q, "{parts} short messages");
     // a phone that takes none, and a network without the service: everything as before, the mail settings refused
     for (cell, h) in [

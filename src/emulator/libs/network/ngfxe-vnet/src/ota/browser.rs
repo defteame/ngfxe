@@ -280,6 +280,7 @@ mod tests {
             stream: false,
             mms: false,
             by_name: false,
+            appaddr: false,
         }
     }
 

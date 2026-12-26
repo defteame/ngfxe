@@ -35,6 +35,11 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         stream: false,
         port_wait_s: 0,
     };
+    // its e-mail program finds a server's address only in an APPADDR
+    let apart = |poc| Handset {
+        takes: Some(Takes::CpAppAddr),
+        ..cp(poc)
+    };
     let waits = Handset {
         port_wait_s: 15,
         ..cp(false)
@@ -42,7 +47,8 @@ fn each_phone_is_sent_the_form_its_build_takes() {
     for (product, version, want) in [
         ("RH-20", "4.08", waits),
         ("RH-20", "6.34", waits),
-        ("RH-37", "6.22", cp(false)),
+        ("RH-37", "6.22", apart(false)),
+        ("RM-30", "5.22", apart(true)),
         ("NPL-5", "3.17", cp(true)),
         ("RM-37", "4.40", ota),
         ("NHL-4JX", "5.41", ota),
