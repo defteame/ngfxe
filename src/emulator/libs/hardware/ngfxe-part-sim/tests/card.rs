@@ -204,6 +204,28 @@ fn a_section_that_would_index_out_of_bounds_is_refused() {
     assert_eq!(c.backend().selection(), (0, -1), "the refused selection was not stored");
 }
 
+/// A card whose phone book has another length is another card: its section is refused by that file's size, and the card
+/// here is as it was.
+#[test]
+fn a_section_of_a_shorter_phone_book_is_refused() {
+    let mut ten = MiniSim::new(None).unwrap();
+    let mut long = MiniSim::made(
+        None,
+        minisim::Make {
+            names: 100,
+            codes: false,
+        },
+    )
+    .unwrap();
+    let as_built = long.clone();
+    let section = save("sim.minisim", &mut ten).unwrap();
+    let e = load("sim.minisim", &mut long, &section).unwrap_err();
+    assert_eq!(e.code, ResultCode::ErrMismatch);
+    let sizes = "a file's size is 280 (0x118) in the snapshot and 2800 (0xAF0) in this machine";
+    assert!(e.why.contains(sizes), "{}", e.why);
+    assert_eq!(long, as_built);
+}
+
 /// The rest of the card's commands: STATUS pads to P3, UPDATE BINARY and RECORD land in the pool, READ RECORD walks
 /// next/previous, RUN GSM ALGORITHM answers the fixed SRES/Kc through GET RESPONSE, and the acknowledged and refused
 /// commands answer.
