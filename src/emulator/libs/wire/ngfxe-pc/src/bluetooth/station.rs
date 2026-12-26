@@ -10,7 +10,9 @@
 //! would be without it.
 //!
 //! **Pairing** is the outcome alone: a code from the phone is compared with this device's own, and equal ones give both
-//! sides a number to keep as their key. None of the radio's key mathematics is here.
+//! sides a number to keep as their key. None of the radio's key mathematics is here. A phone keeps its pairings while
+//! this device is made anew with each start of the app: a key it shows that is not known here is from an earlier start,
+//! and is kept again.
 
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::string::String;
@@ -595,10 +597,11 @@ impl Station {
             }
             Body::Paired(key) if up == Some(true) => self.paired(phone, key),
             Body::Key(key) if up == Some(true) => {
-                let answer = match known.key {
-                    Some(k) if k == key => Body::KeyOk,
-                    Some(_) => Body::No(error::AUTHENTICATION),
-                    None => Body::No(error::KEY_MISSING),
+                let same = *known.key.get_or_insert(key) == key;
+                let answer = if same {
+                    Body::KeyOk
+                } else {
+                    Body::No(error::AUTHENTICATION)
                 };
                 self.say(phone, answer);
             }

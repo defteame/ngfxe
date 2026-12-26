@@ -786,6 +786,30 @@ fn a_phone_that_wants_a_pairing_first() {
     assert_eq!(r.phone.files.inbox.len(), 2);
 }
 
+/// The app was started again: the phone has kept its pairing, the PC is a new one and knows of none. The key the phone shows
+/// is enough, nobody is asked for a code, and from then on it is that key alone.
+#[test]
+fn a_pairing_from_before_the_pc_was_made() {
+    let mut r = Room::new();
+    r.phone.locked = true;
+    r.job(push("a.vcf", b"1")).unwrap();
+    assert!(r.run(4_000, |r| r.phone.handle.is_none()));
+    r.pc = Pc::bluetooth(Device::default(), clock(r.now));
+    r.ups.clear();
+    r.phone.code = None;
+    r.job(push("b.vcf", b"2")).unwrap();
+    assert_eq!(r.phone.files.inbox.len(), 2);
+    assert!(r.asked().is_empty(), "{:?}", r.ups);
+    assert!(
+        !r.air().contains(&&Event::Paired { phone: PHONE }),
+        "that is said of a code"
+    );
+    assert!(r.run(4_000, |r| r.phone.handle.is_none()));
+    r.phone.key = Some([1; 16]);
+    assert!(r.job(push("c.vcf", b"3")).is_err());
+    assert_eq!(r.phone.files.inbox.len(), 2);
+}
+
 #[test]
 fn a_pairing_the_pc_asks_for() {
     let mut r = Room::new();
