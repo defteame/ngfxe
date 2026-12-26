@@ -1527,6 +1527,102 @@ fn written_to(folder: &Path, n: usize) {
     std::fs::write(&memory, &own).unwrap();
 }
 
+/// The running phone run until it fails, past the first capture of its ring: the capture's file, once the phone's
+/// snapshots are listed with it, and that list.
+fn failed(p: &mut Page) -> (String, Vec<Value>) {
+    p.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+    let said = p.typed("rewind", T);
+    let file = said["path"].as_str().unwrap().to_owned();
+    let l = p.typed("snapshots", T);
+    let list = l["list"].as_array().unwrap().clone();
+    assert!(list.iter().any(|s| s["file"] == file), "{file} in {l}");
+    (file, list)
+}
+
+/// A phone that fails again and again keeps the newest two captures from before its failures, each named for when it
+/// failed. The older one goes once the new one is there, and the flash image kept for it alone goes with it; one that a
+/// snapshot the person saved in the same session was taken on too stays, and that snapshot starts. A capture an earlier
+/// version left, named for its step, stays whatever comes. No firmware: the phone is the synthetic one that fails.
+#[test]
+fn a_phone_that_fails_again_keeps_its_newest_two_captures() {
+    use ngfxe_tests::premade;
+    let test = "a_phone_that_fails_again_keeps_its_newest_two_captures";
+    let scratch = TempDir::new("desktop-core-captures").expect("a scratch directory");
+    let d = scratch.path();
+    let (old, new) = (premade::failing_die(1), premade::failing_die(2));
+    let kept_as = vec![format!("{:016x}.nor.gz", ngfxe_app_shell::startdie::die_hash(&old))];
+    let (served, first, second) = (d.join("served"), d.join("first"), d.join("second"));
+    let (id, newer) = (listed_as(&first, &old), listed_as(&second, &new));
+    let mut p = start_with(d, None, None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = identified(&mut p);
+    if !asks(&mut p, &served, &first) {
+        p.core.stop();
+        return skip(test, "NGFXE_IMAGE_SERVER is set: the server cannot be named here");
+    }
+    let image = fetched(&mut p, &id, false)["key"].as_str().unwrap().to_owned();
+    p.send(json!({ "type": "refresh" }));
+    p.until("the image listed", T, |e| {
+        e["type"] == "library" && row(e, &image).is_some()
+    });
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+
+    // the first session of each, from the library's image itself: it fails, and in one a snapshot is saved too
+    let mut phones = Vec::new();
+    for (name, saves) in [("Saves", true), ("Saves none", false)] {
+        p.send(json!({ "type": "make_phone", "image": image, "name": name, "options": options, "dsp": "hle" }));
+        let (key, _) = made(&mut p);
+        let folder = d.join("data").join("phones").join(key.trim_start_matches("phone:"));
+        power_on(&mut p, &key, &options, json!("kept"), "hle");
+        let (capture, list) = failed(&mut p);
+        let row = list.iter().find(|s| s["file"] == capture.as_str()).unwrap();
+        assert!(row["rewind"] == true && row["taken"].as_i64().unwrap() > 0, "{row}");
+        let saved = saves.then(|| saved_snapshot(&mut p, "Mine"));
+        close(&mut p);
+        phones.push((key, folder, capture, saved));
+    }
+    // the library's image updated: each phone keeps the one its first session started from
+    assert!(asks(&mut p, &served, &second));
+    assert_eq!(fetched(&mut p, &newer, true)["kind"], "done");
+
+    let there = |f: &str| Path::new(f).is_file();
+    for (key, folder, capture, saved) in &phones {
+        assert_eq!(kept_images(folder), kept_as);
+        // a second session, from a memory of its own, and a second failure: both captures are there, and what an
+        // earlier version left
+        written_to(folder, 1);
+        power_on(&mut p, key, &options, json!("kept"), "hle");
+        let (again, list) = failed(&mut p);
+        close(&mut p);
+        assert!(there(capture) && there(&again) && again != *capture, "{list:?}");
+        assert_eq!(kept_images(folder), kept_as);
+        let earlier = folder.join("snapshots").join("rewind-100000000.snap");
+        std::fs::copy(&again, &earlier).unwrap();
+
+        // a third: the first one goes, and the image with it where nothing else was taken on it
+        power_on(&mut p, key, &options, json!("kept"), "hle");
+        let (third, list) = failed(&mut p);
+        close(&mut p);
+        assert!(!there(capture) && there(&again) && there(&third) && earlier.is_file());
+        assert_eq!(list.len(), 3 + usize::from(saved.is_some()), "{list:?}");
+        assert!(!list.iter().any(|s| s["file"] == capture.as_str()), "{list:?}");
+        if let Some(saved) = saved {
+            assert_eq!(kept_images(folder), kept_as);
+            assert_eq!(refusal(&mut p, key, &options, saved), None);
+        } else {
+            assert_eq!(kept_images(folder), Vec::<String>::new());
+        }
+        // those kept start
+        for f in [&again, &third] {
+            assert_eq!(refusal(&mut p, key, &options, f), None);
+        }
+        assert_eq!(kept_images(folder).is_empty(), saved.is_none());
+    }
+    p.core.stop();
+}
+
 /// A duplicate's snapshots start and export as the original's do, whichever session each was taken in: the first, which
 /// started from the library's image, or a later one, whose start only the phone's replays keep. It takes the starts its
 /// snapshots need and no other, and no log; so it holds them once the original is deleted, and is duplicated in its

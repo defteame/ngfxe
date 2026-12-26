@@ -497,6 +497,36 @@ impl Core {
         self.snapshots(&cards::phone_key(&dir.slug()));
     }
 
+    /// The running phone kept a capture from before a failure: once it is on disk, the folder's oldest beyond those
+    /// kept go (`folder::captures_let_go`), as a snapshot the person deletes does, with the image kept for them alone;
+    /// then the phone's snapshots to the page again. One that did not reach the disk lets none go.
+    pub(super) fn captured(&mut self) {
+        let Some(dir) = self.snapshot_folder("") else { return };
+        let _ = self.services.keeper.flush(KEEPER_WAIT);
+        let newest = self.with_phone(|p, _| p.last_capture().map(PathBuf::from)).flatten();
+        if let Some(newest) = newest.filter(|p| p.is_file()) {
+            let names: Vec<String> = std::fs::read_dir(dir.snapshots())
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            let written = newest.file_name().unwrap_or_default().to_string_lossy();
+            let gone = folder::captures_let_go(&names, &written);
+            for name in &gone {
+                let file = dir.snapshots().join(name);
+                let _ = self.with_phone(|p, _| p.forget_snapshot(&super::slash(&file)));
+                // one that stays is no loss: it goes with the next
+                let _ = std::fs::remove_file(&file);
+            }
+            if !gone.is_empty() {
+                self.images.kept.sweep(&dir);
+            }
+        }
+        self.snapshots("");
+    }
+
     /// `remove_snapshot`.
     pub(super) fn remove_snapshot(&mut self, key: &str, file: &str) {
         let Some(dir) = self.snapshot_folder(key).filter(|d| Self::snapshot_in(d, file)) else {

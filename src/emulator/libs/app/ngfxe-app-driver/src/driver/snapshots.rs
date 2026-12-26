@@ -2,11 +2,12 @@
 
 //! The running phone's record of its folder's snapshots: those the folder holds (*Load the last snapshot*), the names
 //! the person gave the next ones and whether one was written, and the stamped names of the files the phone writes into
-//! its folder, none used twice in a session.
+//! its folder, none used twice in a session: the captures from before its failures too.
 
 use std::collections::{BTreeSet, VecDeque};
 
-use ngfxe_hostlink::Opens;
+use ngfxe_emu_proto::payload::RewindCapture;
+use ngfxe_hostlink::{Opens, frontend};
 
 use super::Phone;
 use super::host::Host;
@@ -22,11 +23,17 @@ pub(super) struct SnapshotBook {
     asked: VecDeque<Option<String>>,
     /// A snapshot of the person's was written since [`Phone::take_snapshot_saved`].
     saved: bool,
+    /// The options name a rewind ring of their own, whose captures go where they say.
+    own_ring: bool,
+    /// The rewind ring's last capture given a file: its number and the file.
+    capture: Option<(u64, String)>,
+    /// A capture was given to the keeper since [`Phone::take_captured`].
+    pub(super) captured: bool,
 }
 
 impl SnapshotBook {
-    /// The book of a folder holding `snapshots`, oldest first.
-    pub(super) fn new(snapshots: Vec<String>) -> SnapshotBook {
+    /// The book of a folder holding `snapshots`, oldest first; `own_ring`: the options name a rewind ring.
+    pub(super) fn new(snapshots: Vec<String>, own_ring: bool) -> SnapshotBook {
         let names = snapshots
             .iter()
             .map(|p| ngfxe_app_model::store::layout::name_of(p).to_owned())
@@ -36,6 +43,9 @@ impl SnapshotBook {
             names,
             asked: VecDeque::new(),
             saved: false,
+            own_ring,
+            capture: None,
+            captured: false,
         }
     }
 
@@ -77,6 +87,33 @@ impl<E: Opens> Phone<E> {
     /// once its keeper wrote it).
     pub fn take_snapshot_saved(&mut self) -> bool {
         core::mem::take(&mut self.book.saved)
+    }
+
+    /// Whether a capture from before a failure was given to the keeper since the last call (the host lets the folder's
+    /// oldest go once it is written, `Job::Capture`, and lists the phone's snapshots again).
+    pub fn take_captured(&mut self) -> bool {
+        core::mem::take(&mut self.book.captured)
+    }
+
+    /// The file of the rewind ring's capture `c`: named for the time of the first failure that names it, as a snapshot
+    /// is for its own, and the same for a later one; where the options' own ring puts it, if they name one.
+    pub(super) fn capture_file<H: Host>(&mut self, h: &H, c: &RewindCapture) -> String {
+        if self.book.own_ring {
+            return frontend::rewind_file(self.s.options(), c.step);
+        }
+        if let Some((_, file)) = self.book.capture.as_ref().filter(|(seq, _)| *seq == c.seq) {
+            return file.clone();
+        }
+        let prefix = format!("rewind{}", dsp::mark(&self.dsp));
+        let file = self.stamped(h, ngfxe_app_model::folder::SNAPSHOTS_DIR, &prefix, ".snap");
+        self.book.capture = Some((c.seq, file.clone()));
+        file
+    }
+
+    /// The file of the last capture from before a failure this session kept, if any.
+    #[must_use]
+    pub fn last_capture(&self) -> Option<&str> {
+        self.book.capture.as_ref().map(|(_, file)| file.as_str())
     }
 
     /// A snapshot of the folder deleted: *Load the last snapshot* no longer finds it.

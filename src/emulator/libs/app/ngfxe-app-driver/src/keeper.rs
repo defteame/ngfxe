@@ -18,7 +18,8 @@ fn remakes(job: &Job, path: &str) -> bool {
         | Job::Cache { path: p, .. }
         | Job::ReplayOpen { path: p, .. }
         | Job::Remove { path: p }
-        | Job::Snapshot { path: p, .. } => p == path,
+        | Job::Snapshot { path: p, .. }
+        | Job::Capture { path: p, .. } => p == path,
         Job::Log { .. } | Job::Replay(_) | Job::Add { .. } => false,
     }
 }
@@ -111,7 +112,8 @@ impl Queue {
             | Job::Add { .. }
             | Job::ReplayOpen { .. }
             | Job::Remove { .. }
-            | Job::Snapshot { .. } => {}
+            | Job::Snapshot { .. }
+            | Job::Capture { .. } => {}
         }
         Some((job, n))
     }

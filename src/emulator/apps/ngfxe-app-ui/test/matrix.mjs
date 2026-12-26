@@ -2385,7 +2385,7 @@ const SCREENS = {
     });
     await d.state("phone-failed-snapshots", async () => {
       await d.press("[data-sonner-toast] button", "Open Snapshots");
-      await d.wait('[data-menu-group="rewind"]', 5000);
+      await d.wait('[data-menu-group="rewind"] [data-snapshot]', 5000);
       await d.shot("phone-failed-snapshots");
       await d.press("[data-failure-details] summary");
       await d.wait("[data-failure-details][open]", 5000);

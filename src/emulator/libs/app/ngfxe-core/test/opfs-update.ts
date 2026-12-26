@@ -20,10 +20,14 @@
 // after a later session too.
 // `--case older`: a snapshot as another version of ngfxe took it: refused by the state the page offers a phone from, with
 // nothing of its phone changed; the phone made from it has the memory in the snapshot, not the first one's of today.
+// `--case captures` (images whose phone fails again and again): a phone keeps the newest two captures from before its
+// failures, each named for when it failed; the oldest goes once the new one is stored, and the image kept for it alone
+// with it, but not one that a snapshot saved in the same session needs, which starts; one an earlier version left,
+// named for its step, stays; and with no room for the new one, those there stay.
 // `--case cut`: the page gone once the image was kept, before the new one's file was asked for, and while it was moved
 // over the old: after the next start the library has an image whole, and the snapshots start.
 //
-//   node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own|older
+//   node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case NAME
 
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
@@ -42,10 +46,10 @@ if (
   !second ||
   !oldId ||
   !newId ||
-  !["whole", "full", "cut", "copied", "own", "older"].includes(which)
+  !["whole", "full", "cut", "copied", "own", "older", "captures"].includes(which)
 ) {
   console.error(
-    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own|older",
+    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut|copied|own|older|captures",
   );
   process.exit(2);
 }
@@ -405,6 +409,77 @@ if (which === "whole") {
   check("runs_on", (core.status?.steps ?? 0) > steps, core.status?.steps);
   await closed();
   same("its_memory_starts", await failure(ran(one)), "");
+} else if (which === "captures") {
+  /** A session of `p` from what it kept, which fails: its capture's file, once the list after it came, and that list's
+   *  files. `full`: no room for the capture. `name`: a snapshot is saved too. */
+  const failed = async (p: Phone, full = false, name?: string) => {
+    let capture = "";
+    const listed = new Promise<string[]>((ok) => {
+      const offs = [
+        core.on("rewind", (e) => {
+          capture = e.path;
+        }),
+        core.on("snapshots", (e) => {
+          if (capture === "") return;
+          for (const off of offs) off();
+          ok(e.list.map((s) => s.file));
+        }),
+      ];
+    });
+    await core.open(p.key, options);
+    core.command({ cmd: "full_speed", on: true });
+    if (full) {
+      await until(() => (core.status?.steps ?? 0) > 0);
+      room = 0;
+    }
+    const list = await listed;
+    room = Infinity;
+    const file = name === undefined ? "" : await saved(name);
+    await closed();
+    return { capture, list, file };
+  };
+  const captures = (p: Phone): string[] =>
+    [...opfsFiles().keys()].filter((f) => f.startsWith(`${p.folder}/snapshots/rewind-`)).map((f) => basename(f));
+  const six = await phone("Six");
+  const seven = await phone("Seven");
+  // the first session of each, from the library's image itself: in one a snapshot is saved too
+  const mine = await failed(six, false, "Mine");
+  const none = await failed(seven);
+  check("named_for_when", /\/rewind-\d{8}-\d{6}\.snap$/.test(mine.capture), mine.capture);
+  await fetched(second, newId, true);
+  const image = images(six);
+  check("kept_for_the_capture", image.length === 1, image);
+  same("kept_for_each", images(seven), image);
+  for (const [p, start] of [
+    [six, mine],
+    [seven, none],
+  ] as const) {
+    const name = p === six ? "saves" : "saves_none";
+    // from a memory of its own, twice more, with what an earlier version left
+    await again((m) => {
+      written(m, p, 1);
+    });
+    const next = await failed(p);
+    same(`${name}: both_there`, captures(p).sort(), [start, next].map((x) => basename(x.capture)).sort());
+    await again((m) => {
+      m.set(`${p.folder}/snapshots/rewind-100000000.snap`, m.get(`ngfxe/${next.capture}`) ?? new Uint8Array(0));
+    });
+    // no room for a new one: none goes
+    await failed(p, true);
+    const three = [start, next].map((x) => basename(x.capture)).concat("rewind-100000000.snap");
+    same(`${name}: all_stay_with_no_room`, captures(p).sort(), three.sort());
+    const last = await failed(p);
+    const wanted = [next, last].map((x) => basename(x.capture)).concat("rewind-100000000.snap");
+    same(`${name}: the_newest_two`, captures(p).sort(), wanted.sort());
+    check(
+      `${name}: listed_without_it`,
+      !last.list.includes(start.capture) && last.list.includes(last.capture),
+      last.list,
+    );
+    same(`${name}: the_image`, images(p), p === six ? image : []);
+    if (p === six) same("the_saved_one_starts", await refusal(p, mine.file), "");
+    same(`${name}: they_start`, [await refusal(p, next.capture), await refusal(p, last.capture)], ["", ""]);
+  }
 } else if (which === "full") {
   const before = files(one);
   const said: string[] = [];

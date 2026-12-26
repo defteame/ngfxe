@@ -16,8 +16,8 @@
 //! GPRS data, not yet a test). The page states what its network does
 //! (`src/emulator/apps/ngfxe-app-ui/src/model/options/dsp.ts`).
 //!
-//! An LLE phone's snapshots are `snap-lle-…` and its rewind captures `rewind-lle-<step>.snap`: a snapshot restores in
-//! the mode it was taken in ([`snapshot_of`]). Saved phones of both DSPs follow `MACHINE_BEHAVIOUR` alike: a saved
+//! An LLE phone's snapshots are `snap-lle-…` and its rewind captures `rewind-lle-…`: a snapshot restores in the
+//! mode it was taken in ([`snapshot_of`]). Saved phones of both DSPs follow `MACHINE_BEHAVIOUR` alike: a saved
 //! phone loads only on the machine behaviour it was saved on. As LLE mode runs below real time while the DSP is busy,
 //! each sound is also kept whole in machine time (`crate::driver::takes`).
 

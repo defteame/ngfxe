@@ -62,6 +62,30 @@ pub fn running_die(n: u8) -> Vec<u8> {
     die
 }
 
+/// A [`running_die`] whose phone fails again and again and runs on, as a real one does whose software goes on after a
+/// data abort: it counts for some 109 million steps, past the first capture of the ring every window's phone has
+/// (`--rewind 100M:4`), reads an address nothing answers at, and starts over when the abort returns.
+#[must_use]
+pub fn failing_die(n: u8) -> Vec<u8> {
+    const PROGRAM: [u32; 10] = [
+        0xE3A0_0030, //        mov  r0, #0x30        the data abort's handler, in the table the boot ROM's vectors read
+        0xE28F_1018, //        add  r1, pc, #0x18    `handler`
+        0xE580_1000, //        str  r1, [r0]
+        0xE3A0_250D, // again: mov  r2, #0x03400000
+        0xE252_2001, // count: subs r2, r2, #1
+        0x1AFF_FFFD, //        bne  count
+        0xE3A0_340F, //        mov  r3, #0x0F000000  no memory or chip select decodes it
+        0xE593_4000, //        ldr  r4, [r3]
+        0xEAFF_FFF9, //        b    again
+        0xE25E_F004, // handler: subs pc, lr, #4
+    ];
+    let mut die = running_die(n);
+    for (i, word) in PROGRAM.iter().enumerate() {
+        die[0x1000 + 4 * i..][..4].copy_from_slice(&word.to_be_bytes());
+    }
+    die
+}
+
 /// What an image is published as. [`Default`]: an RH-20 on `rh20-0901`, `t0.09`, the trials' date.
 #[derive(Clone, Copy, Debug)]
 pub struct PublishedAs<'a> {

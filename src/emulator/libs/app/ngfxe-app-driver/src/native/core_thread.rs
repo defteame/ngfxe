@@ -445,6 +445,9 @@ impl Core {
         if self.with_phone(|p, _| p.take_snapshot_saved()) == Some(true) {
             self.snapshots("");
         }
+        if self.with_phone(|p, _| p.take_captured()) == Some(true) {
+            self.captured();
+        }
         self.pace = match next {
             Next::Yield => Pace::Run,
             Next::Sleep(us) => Pace::Until(Instant::now() + Duration::from_micros(us)),

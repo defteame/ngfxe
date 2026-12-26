@@ -1371,17 +1371,9 @@ function status0(o: PhoneOptions): PhoneStatus {
   };
 }
 
-/** The capture a failure of the demo's phone leaves, 400 M steps of a 26 MHz machine before it. */
-function captureOf(p: Running): FailureCapture {
-  const step = p.status.steps;
-  return {
-    step,
-    path: `${p.folder}/snapshots/rewind-1.snap`,
-    failed: step + 400_000_000,
-    what: "reset 0x1A",
-    before_ms: 15_385,
-  };
-}
+/** A time as a snapshot's file name has it: `YYYYMMDD-HHMMSS`, UTC. */
+const stampOf = (unix: number): string =>
+  new Date(unix * 1000).toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
 
 /** An empty zip: the end-of-central-directory record alone. */
 function emptyZip(): Blob {
@@ -1621,6 +1613,31 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     lle: false,
     rewind: false,
   });
+  /** A capture from before a failure at `at`, in a phone's folder. */
+  const captureAt = (folder: string, at: number): SnapshotInfo => ({
+    file: `${folder}/snapshots/rewind${dsp === "lle" ? "-lle" : ""}-${stampOf(at)}.snap`,
+    name: "",
+    taken: at,
+    size: 2_197_504,
+    lle: dsp === "lle",
+    rewind: true,
+  });
+  /** The capture a failure of the running phone leaves, 400 M steps of a 26 MHz machine before it: listed among its
+   *  phone's snapshots with the one before it, as the core keeps the newest two. */
+  const captureOf = (p: Running): FailureCapture => {
+    const k = p.phoneKey;
+    const made = k === null ? undefined : phoneOf(k);
+    const c = captureAt(k === null || !made ? p.folder : `phones/${slugOf(k)}`, now());
+    if (k !== null && made) {
+      const newest = made.snapshots.filter((s) => s.rewind).sort((a, b) => b.taken - a.taken)[0];
+      made.snapshots = made.snapshots.filter((s) => !s.rewind || s === newest).concat(c);
+      later(() => {
+        ev.emit("snapshots", snapshotsEvent(k));
+      });
+    }
+    const step = p.status.steps;
+    return { step, path: c.file, failed: step + 400_000_000, what: "reset 0x1A", before_ms: 15_385 };
+  };
   phones.set("phone:everyday", {
     name: "Everyday phone",
     image: "dies/cd34-0200/r1/final.nor",
@@ -2693,6 +2710,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         ev.emit("gateway", { health: { state: "unavailable", seconds: 34 }, internetOff: null, relayOff: null });
       }
       if (opts.still !== true) p.timer = setInterval(tick, tickMs);
+      // a phone that fails has done so the day before
+      if (made && opts.fail === "phone" && !made.snapshots.some((s) => s.rewind))
+        made.snapshots.push(captureAt(`phones/${slugOf(key)}`, now() - 86_400));
       if (row.failAfter !== undefined) {
         p.failTimer = setTimeout(() => {
           if (phone !== p) return;

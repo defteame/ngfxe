@@ -536,25 +536,7 @@ pub(super) fn kick_keeper(w: &Shared) {
                         file_refused(&w2, &path, &e);
                     }
                 },
-                Job::Log { path, lines } => {
-                    let (mut text, missing) = w2.borrow_mut().services.refusals.gap(&path);
-                    for l in &lines {
-                        text.push_str(l);
-                        text.push('\n');
-                    }
-                    let r = if text.is_empty() {
-                        Ok(())
-                    } else {
-                        store.append(&path, text.as_bytes()).await
-                    };
-                    let lost = missing + lines.len() as u64;
-                    let raw = r.as_ref().err().cloned();
-                    let r = r.map_err(|e| crate::refusals::browser(&e).to_owned());
-                    let new = w2.borrow_mut().services.refusals.log(&path, lost, r);
-                    if let Some(raw) = raw.filter(|_| new) {
-                        noted(&path, &raw);
-                    }
-                }
+                Job::Log { path, lines } => Box::pin(kept_lines(&w2, &store, &path, &lines)).await,
                 Job::ReplayOpen { path, header } => match store.write(&path, &header).await {
                     Ok(()) => w2.borrow_mut().replay_path = Some(path),
                     Err(e) => {
@@ -579,6 +561,7 @@ pub(super) fn kick_keeper(w: &Shared) {
                 Job::Snapshot { path, bytes, name } => {
                     Box::pin(kept_snapshot(&w2, &store, &path, &bytes, name)).await;
                 }
+                Job::Capture { path, bytes } => Box::pin(kept_capture(&w2, &store, &path, &bytes)).await,
             }
             let mut wb = w2.borrow_mut();
             wb.jobs_done += n;
@@ -597,6 +580,28 @@ fn beside_die(path: &str) -> bool {
 fn file_refused(w: &Shared, path: &str, raw: &str) {
     let why = plain(path, raw);
     w.borrow_mut().services.refusals.file(why);
+}
+
+/// A log's lines written by the keeper, after what it says of those that were refused before them; lines refused are
+/// counted, and the first refusal is noted in the console.
+async fn kept_lines(w: &Shared, store: &Store, path: &str, lines: &[String]) {
+    let (mut text, missing) = w.borrow_mut().services.refusals.gap(path);
+    for l in lines {
+        text.push_str(l);
+        text.push('\n');
+    }
+    let r = if text.is_empty() {
+        Ok(())
+    } else {
+        store.append(path, text.as_bytes()).await
+    };
+    let lost = missing + lines.len() as u64;
+    let raw = r.as_ref().err().cloned();
+    let r = r.map_err(|e| crate::refusals::browser(&e).to_owned());
+    let new = w.borrow_mut().services.refusals.log(path, lost, r);
+    if let Some(raw) = raw.filter(|_| new) {
+        noted(path, &raw);
+    }
 }
 
 /// The person's snapshot written by the keeper: the file, then its name; "Snapshot saved" said only once the file is
@@ -622,14 +627,25 @@ async fn kept_snapshot(w: &Shared, store: &Store, path: &str, bytes: &[u8], name
             notice(w, Notice::error(format!("The snapshot was not saved: {why}")));
         }
     }
-    // `phones/<folder>/snapshots/<file>`
-    let folder = layout::name_of(layout::parent_of(layout::parent_of(path)));
-    w.borrow_mut().requests.push_back((
-        Command::Snapshots {
-            key: cards::phone_key(folder),
-        },
-        Extras::default(),
-    ));
+    list_again(w, path);
+}
+
+/// The capture from before a failure written by the keeper; once it is in storage the oldest go (`phones::captured`).
+/// The phone's snapshots go to the page again, as [`kept_snapshot`]'s do.
+async fn kept_capture(w: &Shared, store: &Store, path: &str, bytes: &[u8]) {
+    match store.write(path, bytes).await {
+        Ok(()) => super::phones::captured(w, store, path).await,
+        Err(e) => file_refused(w, path, &e),
+    }
+    list_again(w, path);
+}
+
+/// The snapshots of the phone whose snapshot `path` is go to the page again, in their turn.
+fn list_again(w: &Shared, path: &str) {
+    let key = cards::phone_key(super::phones::folder_holding(path).slug());
+    w.borrow_mut()
+        .requests
+        .push_back((Command::Snapshots { key }, Extras::default()));
     serve_requests(w);
 }
 

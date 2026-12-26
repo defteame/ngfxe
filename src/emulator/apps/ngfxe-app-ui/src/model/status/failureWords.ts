@@ -6,6 +6,11 @@
 /** The name of a capture a failure left. */
 export const BEFORE_FAILURE = "Before the failure";
 
+/** What the captures from before a failure are, and which stay (`CAPTURES_KEPT` in the core); `earlier`: some are an
+ *  earlier version's, which the count leaves alone. */
+export const capturesHint = (earlier: boolean): string =>
+  `The phone as it was shortly before it failed. The newest two are kept${earlier ? "; those from an earlier version stay until you delete them" : ""}.`;
+
 /** The notice's title. */
 export const PHONE_FAILED = "The phone failed";
 

@@ -1865,8 +1865,26 @@ fn another_versions_snapshot_gives_a_new_phone_its_memory() {
     );
 }
 
+/// A phone that fails again and again (`opfs-update.ts`, `captures`) keeps the newest two captures from before its
+/// failures: the oldest goes once the new one is stored, with the image kept for it alone, but not one that a snapshot
+/// the person saved needs.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn a_phone_that_fails_again_keeps_its_newest_two_captures() {
+    flash_image_updates_of(
+        "web_core::a_phone_that_fails_again_keeps_its_newest_two_captures",
+        &["captures"],
+        premade::failing_die,
+    );
+}
+
 /// `opfs-update.ts`'s `cases` for `test`, each over two registries with an image each of one build.
 fn flash_image_updates(test: &str, cases: &[&'static str]) {
+    flash_image_updates_of(test, cases, premade::running_die);
+}
+
+/// [`flash_image_updates`], over the images `die` makes.
+fn flash_image_updates_of(test: &str, cases: &[&'static str], die: fn(u8) -> Vec<u8>) {
     let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
         return;
     };
@@ -1878,7 +1896,7 @@ fn flash_image_updates(test: &str, cases: &[&'static str]) {
             firmware: "04.08",
             ..premade::PublishedAs::default()
         };
-        let id = premade::publish_as(&dir, "zz-update", &release, &premade::running_die(n));
+        let id = premade::publish_as(&dir, "zz-update", &release, &die(n));
         (format!("{}/images/", premade::serve(None, &dir)), id)
     };
     let (first, second) = (registry("first", 1), registry("second", 2));

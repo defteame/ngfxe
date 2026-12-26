@@ -15,7 +15,7 @@
 //! | `image.stamp` | the source image's path, size, SHA-256 and factory stamp ([`ImageStamp`]) |
 //! | `prebuilt.tsv` | the files that came with the phone, made from its flash image as the phone is made ([`PREBUILT_FILE`]) |
 //! | `machine.txt` | the machine behaviour its state was last written under, and whether the operator's settings have yet to reach it ([`MACHINE_FILE`], `ngfxe_app_shell::kept`) |
-//! | `snapshots/` | `snap-YYYYMMDD-HHMMSS.snap`, the window's saves (`--snapshot-in` files); in LLE mode `snap-lle-…` and the rewind ring's `rewind-lle-<step>.snap` (each restores in its own mode) |
+//! | `snapshots/` | `snap-YYYYMMDD-HHMMSS.snap`, the window's saves (`--snapshot-in` files); `rewind-YYYYMMDD-HHMMSS.snap`, the captures from before a failure, named for when it was, the newest [`CAPTURES_KEPT`] kept (an earlier version's, `rewind-<step>.snap`, stays until it is deleted); in LLE mode `snap-lle-…` and `rewind-lle-…` (each restores in its own mode) |
 //! | `screenshots/` | `window-….png` (the whole window) and `screen-….png` (the screen alone, exact) |
 //! | `replays/<n>/` | each logged session's replay log (`session.ngrl`, [`REPLAY_LOG`]) and its start media (`start.nor`, [`START_DIE`]: the die it opened from, where it kept a copy, with `start.sim` beside it), each copy a gzip member beside its name (`start.nor.gz`: [`GZ`]) with the die's hash (`start.hash`, [`START_HASH`]); the newest [`REPLAYS_KEPT`] kept, and any older a kept snapshot restores onto |
 //! | `replays/images/` | the library's flash images a kept snapshot was taken on, once the library's own gave way to another: `<die's hash>.nor.gz` and the media beside it; each gone with the last snapshot that names it (`ngfxe_app_shell::startdie::KEPT_IMAGES`) |
@@ -302,25 +302,53 @@ pub fn snapshot_name_file(snap: &str) -> String {
     format!("{snap}{SNAPSHOT_NAME_EXT}")
 }
 
-/// When a snapshot or a rewind capture was taken, from its file's name (`snap-YYYYMMDD-HHMMSS.snap`, `-N` before the
-/// extension when one second held several; `snap-lle-…` in LLE mode): seconds since 1970, `None` for another name.
+/// When a snapshot was taken, or a rewind capture's failure was, from its file's name (`snap-YYYYMMDD-HHMMSS.snap`,
+/// `rewind-…`, `-N` before the extension when one second held several; `snap-lle-…`, `rewind-lle-…` in LLE mode):
+/// seconds since 1970, `None` for another name (an earlier version's capture, named for its step).
 #[must_use]
 pub fn snapshot_time(file: &str) -> Option<i64> {
+    snapshot_stamp(file).map(|(time, _)| time)
+}
+
+/// [`snapshot_time`], and the file's place among those of its second.
+fn snapshot_stamp(file: &str) -> Option<(i64, u32)> {
     let stem = file.strip_suffix(".snap")?;
-    let stem = stem.strip_prefix("snap-lle-").or_else(|| stem.strip_prefix("snap-"))?;
-    let digits: Vec<char> = stem.chars().collect();
+    let stem = stem.strip_prefix("snap-").or_else(|| stem.strip_prefix("rewind-"))?;
+    let digits: Vec<char> = stem.strip_prefix("lle-").unwrap_or(stem).chars().collect();
     if digits.len() < 15 || digits.get(8) != Some(&'-') {
         return None;
     }
     let num = |a: usize, b: usize| -> Option<u32> { digits.get(a..b)?.iter().collect::<String>().parse().ok() };
-    unix_of((
+    let time = unix_of((
         num(0, 4)?,
         num(4, 6)?,
         num(6, 8)?,
         num(9, 11)?,
         num(11, 13)?,
         num(13, 15)?,
-    ))
+    ))?;
+    Some((time, num(16, digits.len()).unwrap_or(1)))
+}
+
+/// How many of the captures from before a failure a phone's folder keeps, the newest: a phone that fails again and
+/// again fills no storage with them.
+pub const CAPTURES_KEPT: usize = 2;
+
+/// The captures from before a failure that go once `written` is kept, of the files `names` in the phone's
+/// `snapshots/`: the oldest beyond [`CAPTURES_KEPT`], `written` being the newest whatever the clock says. Those a
+/// person named are theirs, and those an earlier version left, named for a step and not a time, were never bounded:
+/// neither counts, and neither goes.
+#[must_use]
+pub fn captures_let_go<'a>(names: &[&'a str], written: &str) -> Vec<&'a str> {
+    let named = |n: &str| names.contains(&snapshot_name_file(n).as_str());
+    let mut dated: Vec<(bool, (i64, u32), &str)> = names
+        .iter()
+        .filter(|n| n.starts_with("rewind-") && !named(n))
+        .filter_map(|n| Some((*n == written, snapshot_stamp(n)?, *n)))
+        .collect();
+    dated.sort_unstable();
+    let extra = dated.len().saturating_sub(CAPTURES_KEPT);
+    dated.into_iter().take(extra).map(|(_, _, n)| n).collect()
 }
 
 /// The source image's record in a phone folder (`image.stamp`): what the phone was made from, so the launcher can tell
@@ -613,8 +641,41 @@ mod tests {
         );
         assert_eq!(snapshot_time("snap-20260921-141320.snap"), Some(1_790_000_000));
         assert_eq!(snapshot_time("snap-lle-20260921-141320-2.snap"), Some(1_790_000_000));
+        assert_eq!(snapshot_time("rewind-20260921-141320.snap"), Some(1_790_000_000));
+        assert_eq!(snapshot_time("rewind-lle-20260921-141320-2.snap"), Some(1_790_000_000));
         assert_eq!(snapshot_time("rewind-lle-100.snap"), None);
         assert_eq!(snapshot_time("snap-2026.snap"), None);
+    }
+
+    #[test]
+    fn a_folder_keeps_its_newest_captures_and_those_that_are_the_persons() {
+        let old = "rewind-lle-20260919-080000.snap";
+        let hle = "rewind-20260920-080000.snap";
+        let last = "rewind-lle-20260921-141320.snap";
+        let again = "rewind-lle-20260921-141320-2.snap";
+        let saved = "snap-lle-20260101-000000.snap";
+        // the newest two stay, of both modes, and a snapshot the person saved is none of them
+        assert_eq!(captures_let_go(&[last, old], last), Vec::<&str>::new());
+        assert_eq!(captures_let_go(&[last, saved, old, hle], last), [old]);
+        // of one second, the one numbered after is the newer
+        assert_eq!(captures_let_go(&[again, hle, last], again), [hle]);
+        assert_eq!(
+            captures_let_go(&[again, "rewind-lle-20260921-141320-10.snap", last], again),
+            [last]
+        );
+        // more than one goes where more are left over
+        assert_eq!(captures_let_go(&[old, hle, last, again], again), [old, hle]);
+        // the one just written stays though the clock went back
+        assert_eq!(captures_let_go(&[last, old, hle], old), [hle]);
+        // one the person named, and those of an earlier version, neither count nor go
+        let named = format!("{old}.name");
+        assert_eq!(captures_let_go(&[last, old, &named, hle], last), Vec::<&str>::new());
+        let steps = ["rewind-lle-100000000.snap", "rewind-5900000000.snap"];
+        assert_eq!(
+            captures_let_go(&[steps[0], steps[1], hle, last], last),
+            Vec::<&str>::new()
+        );
+        assert_eq!(captures_let_go(&[steps[0], steps[1], old, hle, last], last), [old]);
     }
 
     #[test]

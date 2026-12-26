@@ -305,6 +305,15 @@ pub enum Job {
         /// The name the person gave it, if any.
         name: Option<String>,
     },
+    /// A capture from before a failure: written whole; only then do the folder's oldest go, so that it keeps
+    /// [`ngfxe_app_model::folder::CAPTURES_KEPT`] ([`ngfxe_app_model::folder::captures_let_go`]), and the phone's
+    /// snapshots are listed again.
+    Capture {
+        /// Its path in storage.
+        path: String,
+        /// Its bytes.
+        bytes: Vec<u8>,
+    },
 }
 
 impl Job {
@@ -325,7 +334,8 @@ impl Job {
             | Job::Log { path, .. }
             | Job::ReplayOpen { path, .. }
             | Job::Remove { path }
-            | Job::Snapshot { path, .. } => Some(path),
+            | Job::Snapshot { path, .. }
+            | Job::Capture { path, .. } => Some(path),
             Job::Replay(_) => None,
         }
     }
@@ -352,7 +362,7 @@ impl ngfxe_host::files::Store for JobStore {
     }
 
     fn write(&self, path: &str, bytes: &[u8]) -> std::io::Result<()> {
-        self.jobs.borrow_mut().push(Job::Write {
+        self.jobs.borrow_mut().push(Job::Capture {
             path: path.to_owned(),
             bytes: bytes.to_vec(),
         });

@@ -336,7 +336,8 @@ impl Writer {
 
     fn job(&mut self, j: Job) {
         match j {
-            Job::Write { path, bytes } => {
+            // a capture's oldest go once the core thread finds it on disk (`Core::captured`)
+            Job::Write { path, bytes } | Job::Capture { path, bytes } => {
                 if let Err(e) = whole(&path, &bytes) {
                     self.file(&path, &e);
                 }

@@ -979,6 +979,64 @@ describe("the menus and dialogs", () => {
     expect(await screen.findByRole("listitem", { name: "At the call" })).toBeInTheDocument();
   });
 
+  it("list the captures from before a failure apart, each with one way to start from it", async () => {
+    const h = await runningPhone("phone:everyday", { mock: { tickMs: 20, fail: "phone" }, feel: NO_FEEL });
+    const user = userEvent.setup();
+    const groups = () =>
+      [...document.querySelectorAll("[data-menu-group]")].map((g) => g.getAttribute("data-menu-group"));
+    await user.click(screen.getByRole("menuitem", { name: "Emulator" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Snapshots" }));
+    await waitFor(() => {
+      expect(h.store.getState().phone?.rewind).toBeTruthy();
+    });
+    const list = await screen.findByRole("list", { name: "Before the failure" });
+    // the one just left and the one of the day before, by when the phone failed
+    const rows = await waitFor(() => {
+      const all = within(list).getAllByRole("listitem", { name: /^Failed \d{4}-\d\d-\d\d \d\d:\d\d UTC$/ });
+      expect(all).toHaveLength(2);
+      return all;
+    });
+    expect(rows[0]).toHaveTextContent("about 15 seconds before");
+    expect(rows[1]).not.toHaveTextContent("seconds before");
+    expect(
+      screen.getByText("The phone as it was shortly before it failed. The newest two are kept."),
+    ).toBeInTheDocument();
+    expect(groups()[0]).toBe("rewind");
+    // nowhere else: the saved ones are the person's alone, and theirs are restored
+    const saved = screen.getByRole("list", { name: "Snapshots" });
+    expect(within(saved).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByText(/an unknown time/)).toBeNull();
+    for (const row of rows) {
+      expect(within(row).queryByRole("button", { name: /Restore/ })).toBeNull();
+      expect(within(row).getAllByRole("button")).toHaveLength(2);
+    }
+    // one an earlier version left has no time, and stays until it is deleted
+    act(() => {
+      const of = h.store.getState().snapshotsOf;
+      const all = of["phone:everyday"] ?? [];
+      const first = all.find((s) => s.rewind);
+      if (!first) throw new Error("no capture");
+      const earlier = { ...first, file: "phones/everyday/snapshots/rewind-100000000.snap", taken: 0 };
+      h.store.setState({ snapshotsOf: { ...of, "phone:everyday": [...all, earlier] } });
+    });
+    expect(within(list).getByRole("listitem", { name: "From an earlier version" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The phone as it was shortly before it failed. The newest two are kept; those from an earlier version stay until you delete them.",
+      ),
+    ).toBeInTheDocument();
+    const restart = vi.spyOn(h.store.getState(), "restart").mockResolvedValue(undefined);
+    const file = rows[1]?.getAttribute("data-snapshot") ?? "";
+    await user.click(within(rows[1] ?? list).getByRole("button", { name: "Start from it" }));
+    expect(restart).toHaveBeenCalledWith({ snapshot: file });
+    restart.mockRestore();
+    // with no failure in this session they stand after the person's own
+    act(() => {
+      h.store.setState((s) => ({ phone: s.phone && { ...s.phone, rewind: null } }));
+    });
+    expect(groups()).toEqual(["save", "saved", "rewind"]);
+  });
+
   it("edit the key map: checked as typed, refused with its errors, saved", async () => {
     // the machine held still once it runs: the dialog's checks are the page's and the core's, and a phone ticking
     // every 20 ms would only crowd them out on a busy host

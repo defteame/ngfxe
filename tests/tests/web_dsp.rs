@@ -91,7 +91,10 @@ impl ngfxe_app_driver::driver::Host for PageHost {
     fn job(&mut self, j: ngfxe_app_driver::driver::Job) {
         use ngfxe_app_driver::driver::Job;
         match j {
-            Job::Write { path, .. } | Job::Cache { path, .. } | Job::Snapshot { path, .. } => self.files.push(path),
+            Job::Write { path, .. }
+            | Job::Cache { path, .. }
+            | Job::Snapshot { path, .. }
+            | Job::Capture { path, .. } => self.files.push(path),
             Job::ReplayOpen { path, header } => {
                 self.files.push(path);
                 self.replay = header;
@@ -120,7 +123,8 @@ const DELIVERED: &str = "NET  sms delivered to the phone";
 /// The web core's LLE phone on RH-20 04.08 with the cell names its files as the desktop does: only the log's `DSP`
 /// line reports the mode; no note beside the replay log; it registers and takes a text message through its own DSP
 /// code; *Save snapshot* writes `snap-lle-*`; the start-up tune (the DSP's synthesiser) is kept whole as a WAV in
-/// `sounds/`; a data abort at `ABORT_AT` makes the rewind ring write `rewind-lle-<step>.snap`. The page gets each.
+/// `sounds/`; a data abort at `ABORT_AT` makes the rewind ring write `rewind-lle-*`, named for the time. The page gets
+/// each.
 #[test]
 #[ignore = "gate: a real die (cargo xtask validate --tier default)"]
 #[allow(
@@ -292,13 +296,13 @@ fn the_web_cores_lle_phone_names_its_artefacts_and_keeps_its_sounds_as_the_deskt
         "{test}: {:?}",
         h.files
     );
-    let (step, path) = h
+    let (_, path) = h
         .rewinds
         .first()
         .cloned()
         .unwrap_or_else(|| panic!("{test}: no rewind capture"));
     assert!(
-        path.starts_with("phone/snapshots/rewind-lle-") && path.ends_with(&format!("-{step}.snap")),
+        path == "phone/snapshots/rewind-lle-20260921-141320.snap",
         "{test}: {path}"
     );
     assert!(h.files.contains(&path), "{test}: {:?}", h.files);

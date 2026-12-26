@@ -50,19 +50,31 @@ pub struct RewindSaid {
     pub written: Option<String>,
 }
 
+/// The file `--rewind-out` gives a capture taken at step `step`: its own, named for the step.
+#[must_use]
+pub fn rewind_file(o: &SessionOptions, step: u64) -> String {
+    snap_path(o.snapshots.rewind_out.as_str(), step)
+}
+
 /// A failure the session reports with the rewind ring's oldest capture (`Event::Rewind`): writes the capture through
-/// `store` to `--rewind-out`'s file named for its step, once (`files` remembers what was written), and returns the
-/// lines about it.
+/// `store` to `--rewind-out`'s file named for its step ([`rewind_file`]), once (`files` remembers what was written),
+/// and returns the lines about it.
 pub fn rewind_failure<S: Store + ?Sized>(
     files: &mut RewindFiles,
     store: &S,
     o: &SessionOptions,
     r: &RewindFailure,
 ) -> RewindSaid {
-    let path = r
-        .capture
-        .as_ref()
-        .map(|c| snap_path(o.snapshots.rewind_out.as_str(), c.step));
+    rewind_failure_to(files, store, r.capture.as_ref().map(|c| rewind_file(o, c.step)), r)
+}
+
+/// [`rewind_failure`], the capture written to `path`: a frontend that names its files itself.
+pub fn rewind_failure_to<S: Store + ?Sized>(
+    files: &mut RewindFiles,
+    store: &S,
+    path: Option<String>,
+    r: &RewindFailure,
+) -> RewindSaid {
     let capture = r.capture.as_ref().zip(path.as_deref()).map(|(c, path)| Capture {
         step: c.step,
         seq: c.seq,

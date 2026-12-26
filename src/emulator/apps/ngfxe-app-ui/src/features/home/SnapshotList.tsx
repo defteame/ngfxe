@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone's snapshots, newest first, a row each in the kit's action list: its name (else its time), its time where the
 // name is not already that, its size and DSP; its action (Restore on the running phone, Start from it on Home) and its
-// ⋯ with *Rename…* (in place), *Export flash image…* (the phone's memory as it was then) and *Delete…* (asked first). Shown by Home's Snapshots sheet and the running phone's
-// Snapshots section. With none: on the running phone a line on how to save one; on Home an empty state that starts the
-// phone.
+// ⋯ with *Rename…* (in place), *Export flash image…* (the phone's memory as it was then) and *Delete…* (asked first).
+// Shown by Home's Snapshots sheet and the running phone's Snapshots section, which lists the captures from before a
+// failure apart: each by when the phone failed, and its action is to start from it. With none: on the running phone a
+// line on how to save one; on Home an empty state that starts the phone.
 
 import {
   CheckIcon,
@@ -48,7 +49,8 @@ import { exportImageWords } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { cardOf } from "../../store/phones";
 import { whyNot } from "../../model/library/families";
-import { moment, snapshotName } from "../../model/library/words";
+import { failedAt, moment, snapshotName } from "../../model/library/words";
+import { BEFORE_FAILURE, beforeWords } from "../../model/status/failureWords";
 
 const NONE: SnapshotInfo[] = [];
 
@@ -106,15 +108,23 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
   const giveBack = useOpenerFocus(deleting);
   // Rename… chosen: the closing menu leaves the keyboard in the field, not on its trigger
   const renaming = useRef(false);
-  const name = snapshotName(s);
+  // the running phone's captures stand under their own name: each is told by when the phone failed
+  const capture = running && s.rewind;
+  const name = capture ? failedAt(s) : snapshotName(s);
+  // in the one list on Home, two captures are told apart by it too
+  const label = s.rewind && !capture ? `${name}: ${failedAt(s)}` : name;
   const act = store.getState;
   const exportWords = useApp(exportImageWords);
+  // how long before the failure, for the one this session left
+  const before = useApp((a) =>
+    capture && a.phone?.rewind?.path === s.file ? beforeWords(a.phone.rewind.before_ms) : null,
+  );
   // the time where it is known and the name is not already it (the rewind capture has its own words)
-  const timed = (s.name !== "" || s.rewind) && s.taken > 0;
+  const timed = (s.name !== "" || s.rewind) && s.taken > 0 && !capture;
   const size = <span title={formatBytes(s.size)}>{formatSize(s.size)}</span>;
   return (
     <ActionRow
-      aria-label={name}
+      aria-label={label}
       data-snapshot={s.file}
       info={
         editing === null ? (
@@ -125,7 +135,7 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
                 <CpuIcon /> {s.lle ? "LLE DSP" : "HLE DSP"}
               </Badge>
             }
-            meta={timed ? [moment(s.taken), size] : [size]}
+            meta={timed ? [moment(s.taken), size] : before === null ? [size] : [before, size]}
           />
         ) : (
           <RenameField
@@ -139,7 +149,17 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
         )
       }
       action={
-        running ? (
+        capture ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void act().restart({ snapshot: s.file });
+            }}
+          >
+            <HistoryIcon /> Start from it
+          </Button>
+        ) : running ? (
           <Button
             variant="outline"
             size="sm"
@@ -153,7 +173,7 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
           <Button
             variant="outline"
             size="sm"
-            aria-label={`Start from ${name}`}
+            aria-label={`Start from ${label}`}
             onClick={() => {
               act().openSheet(null);
               void act().startPhone(phone, { snapshot: s.file });
@@ -166,13 +186,13 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
       icons={
         <Menu>
           <MenuTrigger>
-            <RowIconButton label={`Actions for ${name}`}>
+            <RowIconButton label={`Actions for ${label}`}>
               <EllipsisIcon />
             </RowIconButton>
           </MenuTrigger>
           <MenuContent
             align="end"
-            title={name}
+            title={label}
             onCloseAutoFocus={(e) => {
               if (!renaming.current) return;
               renaming.current = false;
@@ -215,7 +235,7 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this snapshot?</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong className="font-strong break-words text-foreground">{name}</strong>
+              <strong className="font-strong break-words text-foreground">{label}</strong>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -267,16 +287,27 @@ function NoneYet({ phone }: { phone: string }) {
   );
 }
 
-/** A phone's snapshots (`running`: the running phone's, restored in place); `without`: a file shown elsewhere. */
-export function SnapshotList({ phone, running, without }: { phone: string; running: boolean; without?: string }) {
+/** A phone's snapshots (`running`: the running phone's, restored in place); `only`: those the person saved, or the
+ *  captures from before a failure. */
+export function SnapshotList({
+  phone,
+  running,
+  only,
+}: {
+  phone: string;
+  running: boolean;
+  only?: "saved" | "captures";
+}) {
   const store = useAppStore();
   const all = useApp((s) => s.snapshotsOf[phone] ?? NONE);
-  const list = without === undefined ? all : all.filter((s) => s.file !== without);
+  const list = only === undefined ? all : all.filter((s) => s.rewind === (only === "captures"));
   const known = useApp((s) => phone in s.snapshotsOf);
   useEffect(() => {
     void store.getState().listSnapshots(phone);
   }, [store, phone]);
   if (!known) return <p className="text-body text-muted-foreground">Loading…</p>;
+  // a capture just left is listed once it is written
+  if (list.length === 0 && only === "captures") return null;
   if (list.length === 0)
     return running ? (
       <Empty variant="row" data-empty="snapshots">
@@ -286,7 +317,7 @@ export function SnapshotList({ phone, running, without }: { phone: string; runni
       <NoneYet phone={phone} />
     );
   return (
-    <ActionList aria-label="Snapshots">
+    <ActionList aria-label={only === "captures" ? BEFORE_FAILURE : "Snapshots"}>
       {list.map((s) => (
         <Row key={s.file} phone={phone} s={s} running={running} />
       ))}

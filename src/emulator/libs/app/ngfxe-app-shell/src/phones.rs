@@ -268,6 +268,12 @@ mod tests {
             ),
             snapshot_info("rewind-123.snap", "s/rewind-123.snap".to_owned(), 30, None),
             snapshot_info(
+                "rewind-lle-20261003-080000.snap",
+                "s/rewind-lle-20261003-080000.snap".to_owned(),
+                50,
+                None,
+            ),
+            snapshot_info(
                 "snap-20261001-101500-2.snap",
                 "s/snap-20261001-101500-2.snap".to_owned(),
                 40,
@@ -276,11 +282,14 @@ mod tests {
         ];
         assert!(list[1].lle && !list[1].rewind && list[1].name == "before the call" && list[1].taken > 0);
         assert!(list[2].rewind && list[2].taken == 0 && !list[0].lle);
+        // a capture from before a failure says when that was
+        assert!(list[3].rewind && list[3].lle && list[3].taken > list[1].taken);
         newest_first(&mut list);
         let files: Vec<&str> = list.iter().map(|s| s.file.as_str()).collect();
         assert_eq!(
             files,
             [
+                "s/rewind-lle-20261003-080000.snap",
                 "s/snap-lle-20261002-080000.snap",
                 "s/snap-20261001-101500.snap",
                 "s/snap-20261001-101500-2.snap",

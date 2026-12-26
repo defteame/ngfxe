@@ -52,6 +52,11 @@ export function snapshotName(s: SnapshotInfo): string {
   return s.name !== "" ? s.name : `Snapshot of ${moment(s.taken)}`;
 }
 
+/** What tells a capture from before a failure from the others: when the phone failed, which an earlier version did not
+ *  say. */
+export const failedAt = (s: SnapshotInfo): string =>
+  s.taken > 0 ? `Failed ${moment(s.taken)}` : "From an earlier version";
+
 /** Where a flash image came from: the registry, a build from firmware files, or imported (a file); none for a die read
  *  where it lies (the factory's own, or a folder the person gave the app), which was never imported. */
 export function sourceWords(source: ImageSource): string | null {

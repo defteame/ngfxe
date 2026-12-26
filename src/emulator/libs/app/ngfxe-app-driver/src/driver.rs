@@ -439,7 +439,8 @@ impl<E: Opens> Phone<E> {
         // every window's phone keeps a rewind ring unless its options name one, so a failure leaves a capture to start
         // from; LLE mode's captures are marked with their mode
         let dsp_choice = options.machine.dsp.clone();
-        if options.snapshots.rewind.is_none() {
+        let own_ring = options.snapshots.rewind.is_some();
+        if !own_ring {
             options.snapshots.rewind = Some(REWIND);
             options.snapshots.rewind_out =
                 ngfxe_emu_proto::common::HostPath(format!("{dir}/snapshots/rewind{}.snap", dsp::mark(&dsp_choice)));
@@ -517,7 +518,7 @@ impl<E: Opens> Phone<E> {
             last_slice_end: None,
             step_end: None,
             yield_cost_us: 0,
-            book: SnapshotBook::new(snapshots),
+            book: SnapshotBook::new(snapshots, own_ring),
             stats: Box::default(),
             state: PhoneState::Running,
             live: LiveState::new(replay.as_deref(), keep_live),

@@ -486,6 +486,36 @@ pub(super) async fn name(w: &Shared, key: &str, file: &str, name: &str) {
     Box::pin(snapshots(w, &cards::phone_key(dir.slug()))).await;
 }
 
+/// The folder of the phone whose snapshot `file` is (`phones/<folder>/snapshots/<file>`).
+pub(super) fn folder_holding(file: &str) -> PhoneDir {
+    PhoneDir::of(layout::name_of(layout::parent_of(layout::parent_of(file))))
+}
+
+/// The capture from before a failure `file` is in storage: its folder's oldest beyond those kept go
+/// (`folder::captures_let_go`), as a snapshot the person deletes does, with the image kept for them alone. In the
+/// keeper's turn, so what was given before is written.
+pub(super) async fn captured(w: &Shared, store: &Store, file: &str) {
+    let dir = folder_holding(file);
+    let names: Vec<String> = store
+        .list(&dir.snapshots())
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(n, _)| n)
+        .collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let gone = folder::captures_let_go(&names, layout::name_of(file));
+    for name in &gone {
+        let old = format!("{}/{name}", dir.snapshots());
+        let _ = super::with_phone(w, |p, _| p.forget_snapshot(&old));
+        // one that stays is no loss: it goes with the next
+        let _ = store.remove(&old).await;
+    }
+    if !gone.is_empty() {
+        library::sweep_after(w, store, &dir).await;
+    }
+}
+
 /// `remove_snapshot`.
 pub(super) async fn remove_snapshot(w: &Shared, key: &str, file: &str) {
     let Some(store) = store_of(w) else { return };

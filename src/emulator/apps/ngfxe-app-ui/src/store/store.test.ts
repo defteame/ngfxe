@@ -954,7 +954,7 @@ describe("power on", () => {
     await wait(1400);
     const ph = h.store.getState().phone;
     expect(ph?.state).toEqual({ panicked: "demo: the machine stopped on purpose (crash.nor (fails on purpose))" });
-    expect(ph?.rewind?.path).toMatch(/rewind-1\.snap$/);
+    expect(ph?.rewind?.path).toMatch(/rewind-(lle-)?\d{8}-\d{6}\.snap$/);
     const open = vi.spyOn(h.core, "open");
     const session = ph?.session ?? 0;
     await h.store.getState().restart({ snapshot: ph?.rewind?.path ?? "" });

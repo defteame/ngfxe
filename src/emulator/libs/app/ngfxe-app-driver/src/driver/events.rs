@@ -192,9 +192,11 @@ impl<E: Opens> Phone<E> {
                 // the phone restarts (`Phone::restart_after_reset`): no failure to go back before
                 Event::Rewind(r) if r.reset => self.reset = true,
                 Event::Rewind(r) => {
-                    // the capture's file and the lines are every frontend's; the file is written by the keeper
+                    // the lines are every frontend's; the file is this phone's to name, and the keeper writes it
+                    let file = r.capture.as_ref().map(|c| self.capture_file(h, c));
                     let jobs = JobStore::default();
-                    let said = frontend::rewind_failure(&mut self.rewind_written, &jobs, self.s.options(), &r);
+                    let said = frontend::rewind_failure_to(&mut self.rewind_written, &jobs, file, &r);
+                    self.book.captured |= said.written.is_some();
                     lines.extend(said.lines);
                     for j in jobs.take() {
                         h.job(j);
