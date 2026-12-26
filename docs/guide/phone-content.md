@@ -173,6 +173,9 @@ asked first.
   goes to the top of the card. In a folder of the card, files go into that folder.
 - To install a Java app (`.jar`) or a Symbian app (`.sis`), add it, then open it on the phone:
   *Menu › Tools › File mngr.*, then press right to reach the memory card. *Phone content* tells you so after you add one.
+- If the 6600 breaks off an installation, nothing of it stays: open the same file again. If a new Java app shows a number
+  instead of its name in the 6600's menu, restart the phone. Do not install the file over it: if that breaks off, the app
+  is gone from the menu.
 - With no card in the phone, *Add files…* says so and offers *Memory card…*.
 - *Delete…* deletes the files of the card, with the phone switched off for it, several in one go. To delete files in the
   phone's own memory, use the phone's own menus.

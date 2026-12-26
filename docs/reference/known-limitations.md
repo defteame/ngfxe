@@ -128,6 +128,10 @@ What is missing, beside what the 7610 lacks:
 - After a restart its *Phone and SIM* settings say *Off* for fixed dialling that is on. The page behind that line says
   *Fixed dial active*, and a number off the list is not called. This comes from the phone's own software: the card
   answers it as it answers the 7610, which says *On*.
+- A newly installed Java app can show a number instead of its name in the menu. Restarting the phone puts it right. Do
+  not install the same file over it: that installation can break off, and the app is then gone from the menu.
+- Installing a Java or Symbian app can break off without a message. It leaves nothing behind, and the same file installs
+  when you open it again, with or without a restart.
 - Only its global software with its European variant (English, French and German) is tried. Its image is built from two
   installers, one with the software and one with the variant.
 
