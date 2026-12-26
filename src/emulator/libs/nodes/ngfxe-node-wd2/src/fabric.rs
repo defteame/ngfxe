@@ -635,7 +635,7 @@ impl Fab {
         {
             let d = &mut *self.d;
             let control = d.codec_control();
-            d.sound.tick(now, control, d.uem.sound_out(), &d.mic, &mut self.cx.fx);
+            d.sound.tick(now, control, d.sound_out(), &d.mic, &mut self.cx.fx);
         }
         self.drain();
         // the DSP's own DMA: the transfers that ended (LLE mode; crate::dma)

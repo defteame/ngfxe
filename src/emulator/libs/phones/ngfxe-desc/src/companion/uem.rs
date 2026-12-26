@@ -219,6 +219,10 @@ pub enum SoundOutput {
     Xear,
     /// A UEMEK's IHF power amplifier, PAOUTP/PAOUTN.
     Pa,
+    /// HF into the loudspeaker, on a board that feeds its loudspeaker's amplifier from HF and shuts it down by a pin
+    /// ([`PinUse::Amplifier`](crate::soc::tiku::PinUse::Amplifier)): HF while that amplifier is on. [`Hf`](Self::Hf)
+    /// is then what is left to the headset alone.
+    Loudspeaker,
 }
 
 /// One of the phone's sounds with its own setting at the phone's default: the output it leaves the power chip on, with

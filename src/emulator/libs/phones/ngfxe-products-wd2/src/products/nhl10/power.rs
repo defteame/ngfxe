@@ -3,7 +3,8 @@
 //! D190 and its connections. The readings describe a charged BL-5C with no accessory inserted.
 
 use ngfxe_desc::companion::uem::{
-    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, StatusBits, UemSetup,
+    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, SoundOutput, StatusBits, UemSetup,
+    VolumeRef,
 };
 use ngfxe_desc::light::{self, Light, LightKind, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::{Companion, CompanionSetup, Endpoint, Ev, Fact, Link, LinkKind, NetRole};
@@ -106,9 +107,9 @@ static SETUP: UemSetup = UemSetup {
     thermometer: None,
     buzzer: None,
     fm_input: None,
-    mic_gain: None,
-    earpiece_below_db: None,
-    volume: &[],
+    mic_gain: Some(Fact::c(13, SOUND_RUN)),
+    earpiece_below_db: Some(Fact::s(6, EARPIECE)),
+    volume: &VOLUME,
     scale: Some(Fact::c(
         AdcScale {
             vbat_uv: 2_526_379,
@@ -119,6 +120,60 @@ static SETUP: UemSetup = UemSetup {
         SCALE,
     )),
 };
+
+/// Where the board's gains and volumes were read.
+const SOUND_RUN: &str = "ngfxe:src/emulator/apps/ngfxe-cli (`ngfxe run --uem-log 0x15-0x18` on 5.53.0 from its idle \
+                         screen: a key, a call answered at the defaults on the phone, on its loudspeaker and through a \
+                         headset; the recorder recording and playing, with the headset and without). The microphone's \
+                         gain code is 13 in a call on the phone's own microphone and while it records, 15 on the \
+                         headset's [C:run]";
+
+/// Why the earpiece is heard below the other outputs.
+const EARPIECE: &str = "ngfxe:src/emulator/libs/hardware/ngfxe-pmic-uem/src/level.rs (chosen as the 6230's: a \
+                        call on the loudspeaker is to stand out from one at the ear; the levels of the 6600's earpiece \
+                        and loudspeaker are in no document read, and the loudspeaker has an amplifier of its own) [S]";
+
+/// The 6600's sounds at their defaults (`ngfxe_pmic_uem::level`), as 5.53.0 writes them to `AudioCtrlR`. HF carries the
+/// loudspeaker's sound while N330 is on and the headset's while it is off. The recorder plays on the loudspeaker at 1,
+/// a step above the ringing tone \[C:run\].
+static VOLUME: [VolumeRef; 6] = [
+    VolumeRef {
+        name: "key tones",
+        output: SoundOutput::Ear,
+        mic: Fact::c(false, SOUND_RUN),
+        code: Fact::c(8, SOUND_RUN),
+    },
+    VolumeRef {
+        name: "ringing tone",
+        output: SoundOutput::Loudspeaker,
+        mic: Fact::c(false, SOUND_RUN),
+        code: Fact::c(2, SOUND_RUN),
+    },
+    VolumeRef {
+        name: "a call",
+        output: SoundOutput::Ear,
+        mic: Fact::c(true, SOUND_RUN),
+        code: Fact::c(9, SOUND_RUN),
+    },
+    VolumeRef {
+        name: "a call on the loudspeaker",
+        output: SoundOutput::Loudspeaker,
+        mic: Fact::c(true, SOUND_RUN),
+        code: Fact::c(6, SOUND_RUN),
+    },
+    VolumeRef {
+        name: "a call through a headset",
+        output: SoundOutput::Hf,
+        mic: Fact::c(true, SOUND_RUN),
+        code: Fact::c(12, SOUND_RUN),
+    },
+    VolumeRef {
+        name: "a recording through a headset",
+        output: SoundOutput::Hf,
+        mic: Fact::c(false, SOUND_RUN),
+        code: Fact::c(7, SOUND_RUN),
+    },
+];
 
 /// The power chip, 4370825 \[C:fw: level 3/4 parts list, issue 4, D190\].
 pub(super) const D190: Companion = Companion {

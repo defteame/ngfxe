@@ -833,6 +833,7 @@ fn volume_ref(r: &VolumeRef) -> Result<SoundOut, Missing> {
             SoundOutput::Hf => Output::Hf,
             SoundOutput::Xear => Output::Xear,
             SoundOutput::Pa => Output::Pa,
+            SoundOutput::Loudspeaker => Output::Loudspeaker,
         },
         mic: need(&r.mic, "whether a sound's microphone converter is on")?,
         code: need(&r.code, "a sound's amplifier code at its default")?,

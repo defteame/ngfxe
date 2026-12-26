@@ -318,6 +318,7 @@ fn volume(n: &ResolvedNode) -> Result<Volume, NodeRefusal> {
                 SoundOutput::Hf => Output::Hf,
                 SoundOutput::Xear => Output::Xear,
                 SoundOutput::Pa => Output::Pa,
+                SoundOutput::Loudspeaker => Output::Loudspeaker,
             },
             mic: need(&r.mic, "whether a sound's microphone converter is on")?,
             code: need(&r.code, "a sound's amplifier code at its default")?,

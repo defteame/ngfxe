@@ -167,6 +167,7 @@ const fn output(o: SoundOutput) -> Output {
         SoundOutput::Hf => Output::Hf,
         SoundOutput::Xear => Output::Xear,
         SoundOutput::Pa => Output::Pa,
+        SoundOutput::Loudspeaker => Output::Loudspeaker,
     }
 }
 

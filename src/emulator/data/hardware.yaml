@@ -1280,14 +1280,16 @@ items:
     note: "no model of it is in the tree; both reference phones carry it, and they run without one [D]"
   - id: "audio-amp"
     status: "modelled"
-    model: "ngfxe-node-upp: a loudspeaker amplifier on a GenIO line, the mix played at its level while the line is high; AmplifierPart LM4890_RM4 (the 2300's) and TPA2010D1 (the 1600's) in ngfxe-parts; the 6230's LM4890 has none yet"
+    model: "ngfxe-node-upp: a loudspeaker amplifier on a GenIO line, the mix played at its level while the line is high; AmplifierPart LM4890_RM4 (the 2300's) and TPA2010D1 (the 1600's) in ngfxe-parts; ngfxe-node-wd2: the power chip's HF output is the loudspeaker while the line is high and the headset's otherwise; LM4890_HF (the 6600's); the 6230's and the 7610's have none yet"
     lands_in: "ngfxe-part-audio::lm4890 where a self-test reads it (survey:tiku-wd2)"
     code:
       - "ngfxe-parts::audio::LM4890"
       - "ngfxe-parts::audio::LM4890_RM4"
+      - "ngfxe-parts::audio::LM4890_HF"
       - "ngfxe-parts::audio::TPA2010D1"
       - "ModelKey:amplifier"
       - "ngfxe-node-upp::board::SpeakerAmp"
+      - "ngfxe-node-wd2::devs::Devs"
   - id: "codec-tlv320aic23"
     status: "node"
     model: null

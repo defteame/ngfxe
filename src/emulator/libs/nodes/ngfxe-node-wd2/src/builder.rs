@@ -14,6 +14,7 @@ use alloc::vec::Vec;
 
 use ngfxe_cpu_arm::{Arm, Ti915tLe};
 use ngfxe_desc::companion::uem::{SoundOutput, StatusBits, UemSetup, VolumeRef};
+use ngfxe_desc::soc::tiku::PinUse;
 use ngfxe_desc::soc::wd2::{Wd2Bank, Wd2Point};
 use ngfxe_desc::{
     Attach, ClockGraph, ClockRole, CompanionFacts, CompanionSetup, DmaLocalMap, DspBody, DspWindow, Endpoint, Fact,
@@ -326,6 +327,7 @@ fn volume(n: &ResolvedNode) -> Result<Volume, NodeRefusal> {
                 SoundOutput::Hf => Output::Hf,
                 SoundOutput::Xear => Output::Xear,
                 SoundOutput::Pa => Output::Pa,
+                SoundOutput::Loudspeaker => Output::Loudspeaker,
             },
             mic: need(&r.mic, "whether a sound's microphone converter is on")?,
             code: need(&r.code, "a sound's amplifier code at its default")?,
@@ -339,6 +341,42 @@ fn volume(n: &ResolvedNode) -> Result<Volume, NodeRefusal> {
             .as_ref()
             .map_or(Ok(0), |f| need(f, "how loud the earpiece is heard"))?,
     })
+}
+
+/// The GenIO line that has the loudspeaker's amplifier on while it is high, where the board fits one behind the power
+/// chip's HF output; `None` where it fits none on a pin.
+fn loudspeaker_line(n: &ResolvedNode) -> Result<Option<u32>, NodeRefusal> {
+    let mut line = None;
+    for part in n.node.parts.iter().copied() {
+        for a in part.attach {
+            let Attach::Wd2(Wd2Point::Pins {
+                carries: PinUse::Amplifier,
+                pins,
+            }) = a
+            else {
+                continue;
+            };
+            let Some(PartRef::Amplifier(amp)) = part.fit.default_part() else {
+                return Err(err("the part on the amplifier's pin is not a fitted amplifier"));
+            };
+            if need(&amp.model, "the loudspeaker amplifier's model")?.0 != crate::capabilities::AMPLIFIER_MODEL {
+                return Err(err(format!(
+                    "no model of the loudspeaker amplifier {:?} in this build",
+                    amp.name
+                )));
+            }
+            let &[pin] = need(pins, "the pin on the loudspeaker amplifier's shutdown")? else {
+                return Err(err("a loudspeaker amplifier has one pin, its shutdown"));
+            };
+            if pin.bank != Wd2Bank::Genio || usize::from(pin.line) >= ngfxe_ip_upp::pup::PINS {
+                return Err(err("the loudspeaker amplifier's shutdown needs a GenIO pin"));
+            }
+            if line.replace(u32::from(pin.line)).is_some() {
+                return Err(err("two loudspeaker amplifiers on pins, and the WD2 node models one"));
+            }
+        }
+    }
+    Ok(line)
 }
 
 /// What the board puts on the power chip's A/D inputs: `adc`, its readings with nothing plugged in, and the levels of a
@@ -859,6 +897,7 @@ fn devs(
         mic,
         mic_default: o.mic_sample,
         sounds: ngfxe_emu_core::surface::SoundStore::default(),
+        loudspeaker: loudspeaker_line(n)?,
         uem,
         zocus,
         gauge_irq,
@@ -1647,6 +1686,56 @@ mod tests {
         ] {
             let e = board_levels(&board(&[], alloc::vec![input], &SETUP), &adc).expect_err("unread");
             assert!(e.0.contains(what), "{}", e.0);
+        }
+    }
+
+    /// The loudspeaker's amplifier is on the GenIO line the board gives it, and a board may have none. A part that is no
+    /// amplifier, a pin of the other bank and a second amplifier are refused in words.
+    #[test]
+    fn the_loudspeaker_s_amplifier_is_on_its_pin() {
+        use ngfxe_desc::Part;
+        use ngfxe_desc::soc::wd2::Wd2Pin;
+        use ngfxe_parts::{audio, nor};
+
+        const EV: &str = "ngfxe:a test's part";
+        const AMP: PartRef = PartRef::Amplifier(&audio::LM4890_HF);
+        const fn on(fit: PartRef, attach: &'static [Attach]) -> Part {
+            Part {
+                refdes: Fact::c("N330", EV),
+                fit: Fitment::One(fit),
+                attach,
+                ev: Ev::c(EV),
+            }
+        }
+        const fn at(pins: &'static [Wd2Pin]) -> Attach {
+            Attach::Wd2(Wd2Point::Pins {
+                carries: PinUse::Amplifier,
+                pins: Fact::c(pins, EV),
+            })
+        }
+        static FITTED: Part = on(AMP, &[at(&[Wd2Pin::genio(8)])]);
+        static SECOND: Part = on(AMP, &[at(&[Wd2Pin::genio(9)])]);
+        static ASTRAY: Part = on(AMP, &[at(&[Wd2Pin::gpio(8)])]);
+        static OTHER: Part = on(PartRef::Mem(&nor::NOR_4347113), &[at(&[Wd2Pin::genio(8)])]);
+        let line = |parts: Vec<&'static Part>| {
+            let n = node(&[]);
+            loudspeaker_line(&ResolvedNode {
+                node: Box::leak(Box::new(Node {
+                    parts: parts.leak(),
+                    ..*n.node
+                })),
+                ..n
+            })
+        };
+        assert_eq!(line(Vec::new()), Ok(None));
+        assert_eq!(line(alloc::vec![&FITTED]), Ok(Some(8)));
+        for (parts, why) in [
+            (alloc::vec![&OTHER], "not a fitted amplifier"),
+            (alloc::vec![&ASTRAY], "needs a GenIO pin"),
+            (alloc::vec![&FITTED, &SECOND], "two loudspeaker amplifiers"),
+        ] {
+            let e = line(parts).expect_err(why);
+            assert!(e.0.contains(why), "{}", e.0);
         }
     }
 }

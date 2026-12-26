@@ -50,6 +50,8 @@ pub enum Output {
     Xear,
     /// A UEMEK's IHF power amplifier, PAOUTP/PAOUTN.
     Pa,
+    /// HF into a loudspeaker's amplifier beside the chip, while the board's pin has it on ([`SoundOut::amplified`]).
+    Loudspeaker,
 }
 
 /// Where the codec's sound goes now and the code of its amplifier.
@@ -61,6 +63,21 @@ pub struct SoundOut {
     pub mic: bool,
     /// The amplifier's code ([`gain_db`]).
     pub code: u8,
+}
+
+impl SoundOut {
+    /// This way out on a board whose loudspeaker has an amplifier of its own behind HF, `on` or shut down by the
+    /// board's pin: with it on, what leaves on HF is heard from the loudspeaker.
+    #[must_use]
+    pub const fn amplified(self, on: bool) -> SoundOut {
+        match self.output {
+            Output::Hf if on => SoundOut {
+                output: Output::Loudspeaker,
+                ..self
+            },
+            _ => self,
+        }
+    }
 }
 
 /// `AudioCtrlR`'s `RXAOSel`, bits 9:8.
@@ -81,7 +98,7 @@ const EK_PA_ON: u16 = 0x0001;
 pub const fn gain_db(output: Output, code: u8) -> i32 {
     match output {
         Output::Pa => -40 + 2 * code as i32,
-        Output::Ear | Output::Hf | Output::Xear => -2 * code as i32,
+        Output::Ear | Output::Hf | Output::Xear | Output::Loudspeaker => -2 * code as i32,
     }
 }
 
@@ -254,6 +271,27 @@ mod tests {
         assert_eq!(heard_q16(AS_IT_COMES, out(Output::Ear), 0), AS_IT_COMES);
         for other in [out(Output::Pa), out(Output::Hf), out(Output::Xear), None] {
             assert_eq!(heard_q16(12_345, other, 6), 12_345);
+        }
+    }
+
+    /// HF is the loudspeaker while its amplifier is on and the headset's while it is shut down, each with its own
+    /// default; every other output stays what it is.
+    #[test]
+    fn hf_is_the_loudspeaker_while_its_amplifier_is_on() {
+        let at = |output, code| SoundOut {
+            output,
+            mic: true,
+            code,
+        };
+        let v = Volume {
+            defaults: Box::new([at(Output::Loudspeaker, 6), at(Output::Hf, 12)]),
+            earpiece_below_db: 6,
+        };
+        assert_eq!(v.gain(Some(at(Output::Hf, 6).amplified(true))), AS_IT_COMES);
+        assert_eq!(v.gain(Some(at(Output::Hf, 12).amplified(false))), AS_IT_COMES);
+        assert_eq!(v.gain(Some(at(Output::Hf, 12).amplified(true))), q16(-12));
+        for other in [Output::Ear, Output::Xear, Output::Pa] {
+            assert_eq!(at(other, 3).amplified(true), at(other, 3));
         }
     }
 

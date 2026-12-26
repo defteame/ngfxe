@@ -5,8 +5,9 @@
 //! printed circuit with two possible die revisions, are outside this record.
 //!
 //! The ROM occupies three chip selects. The extension and the 6 MiB C: drive share the fourth (CS1).
-//! The camera uses the TCM8100MD model on CCP. The Bluetooth module is on the CBUS. The amplifier N330
-//! is not wired yet. The infrared transceiver is recorded only. The serial service pads have no user socket.
+//! The camera uses the TCM8100MD model on CCP. The Bluetooth module is on the CBUS. The loudspeaker's amplifier N330
+//! hangs on the power chip's HF output with the headset. The infrared transceiver is recorded only. The serial service
+//! pads have no user socket.
 //! The 5.53.0 global core and its Euro-A variant are the reference pair for tests.
 
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
@@ -16,7 +17,7 @@ use ngfxe_desc::{
     Abilities, Attach, Band, Board, Clock, ClockGraph, ClockRole, ClockSource, DspDefaults, DspImpl, Ev, Fact,
     FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, LcdView, Node, Part, PartRef, Product, RadioSystem,
 };
-use ngfxe_parts::{camera, ir, nor, panels, ram, rf, wd2, wireless};
+use ngfxe_parts::{audio, camera, ir, nor, panels, ram, rf, wd2, wireless};
 
 mod build;
 mod connectors;
@@ -180,13 +181,28 @@ static V370: Part = Part {
     ev: Ev::c("doc:nhl10/Iss4/07-nhl10-sysmod p. 13 and parts list (V370, 4860101)"),
 };
 
+/// The loudspeaker's amplifier. 5.53.0 has its pin high while a sound goes to the loudspeaker and low while one goes to
+/// the headset, both on the power chip's HF \[C:run\].
+static N330: Part = Part {
+    refdes: Fact::c("N330", PARTS),
+    fit: Fitment::One(PartRef::Amplifier(&audio::LM4890_HF)),
+    attach: &[Attach::Wd2(Wd2Point::Pins {
+        carries: PinUse::Amplifier,
+        pins: Fact::c(
+            &[Wd2Pin::genio(8)],
+            "doc:nhl10/Schematics_4.0 p. 2 (its shutdown over J330 to GenIO 8)",
+        ),
+    })],
+    ev: Ev::c("doc:nhl10/Iss4/07-nhl10-sysmod p. 7 and pp. 14–16 (the integrated handsfree's amplifier)"),
+};
+
 /// D100. The RoHS change introduces v3.2E (4377007). The later flash bulletin keeps the die \[C:fw\].
 pub static NODE: Node = Node {
     id: "wd2",
     silicon: &wd2::UPP_WD2_V3_2E,
     companions: &[power::D190],
     parts: &[
-        &D314, &D316, &D315, &D317, &D312, &N601, &N380, &I005, &I015, &N430, &V370, &N470,
+        &D314, &D316, &D315, &D317, &D312, &N601, &N380, &I005, &I015, &N430, &V370, &N470, &N330,
     ],
     links: &power::NETS,
     lights: &power::LIGHTS,

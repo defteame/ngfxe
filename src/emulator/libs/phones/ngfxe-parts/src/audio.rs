@@ -18,6 +18,24 @@ pub static LM4890: AmplifierPart = AmplifierPart {
     level_q16: Fact::Unknown("no model plays through it yet"),
 };
 
+/// National's LM4890 as the Nokia 6600's board has it (N330): between the power chip's HF output and the loudspeaker, on
+/// while its shutdown input is high. Its sources: the parts list (`doc:nhl10/Iss2/02-nhl10-partslist`) and the
+/// schematics (`doc:nhl10/Schematics_4.0` p. 2).
+pub static LM4890_HF: AmplifierPart = AmplifierPart {
+    name: "LM4890",
+    nokia_code: Fact::c(
+        4_341_221,
+        "survey:boards (the board's parts list, Issue 2: N330 4341221, 'AF AMP 0.4W/2.6V LM4890 USMD9')",
+    ),
+    model: Fact::d(
+        ModelKey("amplifier"),
+        "doc:TI LM4890 data sheet (SNAS138L) p.1 (the shutdown pin, active low); survey:boards (the board's schematics \
+         4.0 p. 2: J330 from GenIO 8 to its shutdown)",
+    ),
+    gain_q16: Fact::Unknown("the board's gain resistors are not read"),
+    level_q16: Fact::Unknown("its sounds play by the board's own volume references"),
+};
+
 /// National's LM4890 as the Nokia 2300's board sets it (N180, the same part as [`LM4890`]): bridged between the power
 /// chip's HF and HFCM outputs and the loudspeaker, on while its shutdown input is high.
 ///

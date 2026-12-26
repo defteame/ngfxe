@@ -180,6 +180,9 @@ pub struct Devs {
     pub mic_default: bool,
     /// The built-in sounds the host gave (`crate::sounds`): never state.
     pub sounds: ngfxe_emu_core::surface::SoundStore,
+    /// The GenIO line that has the loudspeaker's amplifier on, where one is behind the power chip's HF output: wiring,
+    /// not state.
+    pub(crate) loudspeaker: Option<u32>,
     /// The power chip, on the CBUS.
     pub uem: Box<Uem>,
     /// The current gauge beside it on the CBUS, where the board fits one.
@@ -469,6 +472,12 @@ impl Devs {
     /// What the codec interface runs by, its clock and the power chip ([`crate::codec::control`]).
     pub(crate) fn codec_control(&self) -> u16 {
         crate::codec::control(&self.uem, self.ctsi.cc2)
+    }
+
+    /// How the codec's sound leaves the power chip now, the loudspeaker's amplifier behind HF taken as its pin has it.
+    pub(crate) fn sound_out(&self) -> Option<ngfxe_pmic_uem::level::SoundOut> {
+        let out = self.uem.sound_out()?;
+        Some(self.loudspeaker.map_or(out, |line| out.amplified(self.pup.out(line))))
     }
 
     /// The CTSI's two outputs as levels at their sources of both interrupt controllers (`cascade`).
