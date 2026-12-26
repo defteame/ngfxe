@@ -15,6 +15,9 @@
 // - the browser's storage answering nothing while a phone runs, which isn't being saved then: gone when an answer comes
 //   (`../model/status/storageWords.ts`);
 // - a phone's files saved where the host's own dialog said, and any file that could not be;
+// - the phone failing and running on (where it stops, the failure dialog says it): what can be done about it, with *Open
+//   Snapshots* leading to the capture from before the failure (`../model/status/failureWords.ts`); gone once the phone
+//   starts again or stops;
 // - a skin draft kept on the editor's way back (the Skins page shows the draft, not that nothing was lost). The lines
 //   stay the app's record (the tests read them); a toast repeats one. Shown through the kit's `notify`: in the
 //   immersive view a notice that is no error waits for the menu's badge instead.
@@ -31,10 +34,12 @@ import { useEffect, useRef } from "react";
 
 import { notify as toast, Toaster } from "@ngfxe/ui-kit/components/sonner";
 import { formatSize } from "@ngfxe/ui-kit/format";
+import type { FailureCapture } from "../core/types";
 import type { AppState } from "../store/state";
 import { useApp, useAppStore } from "../store/context";
 import { noticeMs } from "../store/store";
 import { importWords } from "../model/library/importWords";
+import { failureHint, PHONE_FAILED } from "../model/status/failureWords";
 import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
 import { HELD_TOAST_MS, heldHint, heldToast, NO_OUTPUT } from "../model/status/heldWords";
 import { noticeSubject } from "../model/status/noticeSubject";
@@ -51,6 +56,12 @@ const NO_OUTPUT_TOAST = "sound-none";
 
 /** The toast while the browser's storage answers nothing and a phone runs: let go by its id. */
 const STORAGE_TOAST = "storage-silent";
+
+/** The toast of a phone that failed and runs on: the last failure's alone, let go by its id. */
+const FAILED_TOAST = "phone-failed";
+
+/** How long after a failure the phone is seen to run on before its toast shows, ms: one that stops has its dialog. */
+const FAILED_WAIT_MS = 300;
 
 /** The gateway's toast: its warning, and *back* in its place. */
 export const GATEWAY_TOAST = "gateway";
@@ -74,6 +85,9 @@ const SCREENSHOT = /^screen-.*\.png$/;
 /** A phone with its sound on, on a computer that has no sound output. */
 const unheard = (s: AppState) => s.phone?.options.sound === true && s.phone.status.no_sound !== "";
 
+/** The capture a failure left, while the phone runs on. */
+const failedOf = (s: AppState): FailureCapture | null => (s.phone?.state === "running" ? s.phone.rewind : null);
+
 /** A phone runs that isn't being saved: the browser's storage answers nothing. */
 const unsaved = (s: AppState) => s.storageSilent && s.phone?.state === "running";
 
@@ -96,6 +110,7 @@ export function Toasts() {
     let saved: number | null = null;
     let said: { id: number; at: number } | null = null;
     const errors = new Set<ReturnType<typeof setTimeout>>();
+    let failing: ReturnType<typeof setTimeout> | undefined;
     /** The held sound's toast let go: at the next tap after it was shown. */
     const gone = () => {
       toast.dismiss(HELD_TOAST);
@@ -120,6 +135,26 @@ export function Toasts() {
       if (unsaved(s) !== unsaved(before)) {
         if (unsaved(s)) toast.warning(STORAGE_UNSAVED, { id: STORAGE_TOAST });
         else toast.dismiss(STORAGE_TOAST);
+      }
+      const failed = failedOf(s);
+      if (failed !== failedOf(before)) {
+        clearTimeout(failing);
+        if (failed === null) toast.dismiss(FAILED_TOAST);
+        else {
+          failing = setTimeout(() => {
+            toast.error(PHONE_FAILED, {
+              id: FAILED_TOAST,
+              description: failureHint(failed.before_ms),
+              action: {
+                label: "Open Snapshots",
+                onClick: () => {
+                  // the capture is the running phone's: a toast outliving it opens nothing
+                  if (store.getState().phone) store.getState().setMenu(true, "snapshots", "rewind");
+                },
+              },
+            });
+          }, FAILED_WAIT_MS);
+        }
       }
       if (s.downloads !== before.downloads && s.downloads.length > 0) {
         const d = s.downloads.at(-1);
@@ -213,6 +248,7 @@ export function Toasts() {
     return () => {
       off();
       offTap();
+      clearTimeout(failing);
       for (const t of errors) clearTimeout(t);
     };
   }, [store]);

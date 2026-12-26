@@ -75,7 +75,7 @@ impl ngfxe_app_driver::driver::Host for PageHost {
                 }
                 self.notices.push(n.text);
             }
-            PageEvent::Rewind { step, path } => self.rewinds.push((step, path)),
+            PageEvent::Rewind { step, path, .. } => self.rewinds.push((step, path)),
             _ => {}
         }
     }

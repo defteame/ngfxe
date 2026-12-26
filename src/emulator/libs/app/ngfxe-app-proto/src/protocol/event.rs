@@ -115,6 +115,12 @@ pub enum Event {
         step: u64,
         /// Its file.
         path: String,
+        /// The step the phone failed at.
+        failed: u64,
+        /// What failed, as the log names it (`reset 0x1A`, `data abort`).
+        what: String,
+        /// How long before the failure it was taken, by the phone's clock, ms.
+        before_ms: u64,
     },
     /// A file for the person: its name; the `Blob` travels beside the message (`blob`).
     Download {

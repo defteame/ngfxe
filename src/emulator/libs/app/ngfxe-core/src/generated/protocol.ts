@@ -1938,7 +1938,19 @@ step: number,
 /**
  * Its file.
  */
-path: string, } | { "type": "download",
+path: string,
+/**
+ * The step the phone failed at.
+ */
+failed: number,
+/**
+ * What failed, as the log names it (`reset 0x1A`, `data abort`).
+ */
+what: string,
+/**
+ * How long before the failure it was taken, by the phone's clock, ms.
+ */
+before_ms: number, } | { "type": "download",
 /**
  * Its name.
  */

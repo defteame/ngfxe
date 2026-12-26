@@ -391,6 +391,20 @@ export interface CoreInfo {
   audioQueue: number | "adaptive" | null;
 }
 
+/** The rewind ring's capture a failure left in the phone's folder, and the failure. */
+export interface FailureCapture {
+  /** The step it was taken at. */
+  step: number;
+  /** Its file. */
+  path: string;
+  /** The step the phone failed at. */
+  failed: number;
+  /** What failed, as the log names it (`reset 0x1A`, `data abort`). */
+  what: string;
+  /** How long before the failure it was taken, by the phone's clock, ms. */
+  before_ms: number;
+}
+
 /** What the core tells the app, by event name. */
 export interface CoreEvents {
   /** The launcher's model changed. */
@@ -408,7 +422,7 @@ export interface CoreEvents {
   /** Lines the session printed. */
   log: string[];
   /** The rewind ring's capture a failure left in the folder. */
-  rewind: { step: number; path: string };
+  rewind: FailureCapture;
   /** A file for the person (a screenshot, a snapshot, an exported phone). */
   download: Download;
   /** A multimedia message the phone sent: its parts are in the phone's folder too. */

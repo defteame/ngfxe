@@ -622,12 +622,12 @@ const PHONE: readonly PhoneRegistration[] = [
         shortcut: sc(ctx, "load-last"),
         run: run(ctx, "load-last"),
       },
-      // the rewind capture a failure left
+      // the capture a failure left
       ...(p.rewind
         ? [
             {
               id: "rewind",
-              words: `Start from the rewind capture (step ${p.rewind.step.toLocaleString("en-US")})`,
+              words: "Start from before the failure",
               icon: HistoryIcon,
               keywords: ["rewind"],
               at: ["palette"] as const,

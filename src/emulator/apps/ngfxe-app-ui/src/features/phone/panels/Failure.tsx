@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // A failed session: what happened and the recovery on offer: start again from the kept state (the primary action), or
-// from the last snapshot or the rewind capture (a row each, right under what happened, so a short window shows them
+// from the last snapshot or the capture from before the failure (a row each, right under what happened, so a short window shows them
 // with the foot's buttons); the end of the emulator's log under them; or back to Home, stopped as Stop stops a failed
 // phone. A refused start (the options, an image that cannot run) says why the same way; one from another version's
 // snapshot offers a new phone made from the memory in it. On a phone's window the log is a few lines tall and the body
@@ -14,14 +14,13 @@ import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { ChoiceRow } from "@ngfxe/ui-kit/components/choice-row";
 import { Callout } from "@ngfxe/ui-kit/components/form";
-import { PathLine } from "@ngfxe/ui-kit/components/path-line";
 import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
 import type { SnapshotInfo } from "../../../core/types";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
 import { failureText, notStarted, oldSnapshot } from "../../../model/status/status";
 import { snapshotName } from "../../../model/library/words";
-import { folderPlace } from "../../../model/status/aboutFacts";
+import { beforeWords } from "../../../model/status/failureWords";
 
 export function Failure() {
   const store = useAppStore();
@@ -112,7 +111,7 @@ export function Failure() {
         {refused ? null : (
           <>
             <div className="flex flex-col gap-2">
-              <p className="text-body text-muted-foreground">Its memory, snapshots and rewind captures are kept.</p>
+              <p className="text-body text-muted-foreground">Its memory and snapshots are kept.</p>
               <ChoiceRow
                 icon={<HistoryIcon />}
                 title="Start from the last snapshot"
@@ -124,8 +123,8 @@ export function Failure() {
               {phone.rewind ? (
                 <ChoiceRow
                   icon={<RewindIcon />}
-                  title="Start from the rewind capture"
-                  description={<PathLine inline {...folderPlace(phone.rewind.path)} />}
+                  title="Start from before the failure"
+                  description={`From ${beforeWords(phone.rewind.before_ms)} it`}
                   onClick={() => {
                     if (phone.rewind) void act().restart({ snapshot: phone.rewind.path });
                   }}

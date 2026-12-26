@@ -233,6 +233,57 @@ describe("the toasts", () => {
     off();
   });
 
+  it("say that the phone failed and what can be done, one press from the capture, and let go as it starts again", async () => {
+    const h = await phone();
+    const capture = {
+      step: 5_900_000_000,
+      path: "phones/demo/snapshots/rewind-lle-5900000000.snap",
+      failed: 6_234_458_948,
+      what: "reset 0x1A",
+      before_ms: 12_863,
+    };
+    const fails = (rewind: typeof capture | null) => {
+      act(() => {
+        h.store.setState((s) => ({ phone: s.phone && { ...s.phone, rewind } }));
+      });
+    };
+    fails(capture);
+    const said = (await screen.findByText("The phone failed")).closest("[data-sonner-toast]");
+    expect(said).toHaveTextContent("You can start it again from about 13 seconds before.");
+    // the steps and the file are for a report: the Snapshots section's Details
+    expect(said).not.toHaveTextContent(/5900000000|6234458948|0x1A|\.snap/);
+    act(() => {
+      screen.getByRole("button", { name: "Open Snapshots" }).click();
+    });
+    expect(h.store.getState().menu).toMatchObject({ section: "snapshots", group: "rewind" });
+    // a later failure says it again; the phone started again takes it away
+    fails({ ...capture, failed: 7_000_000_000, before_ms: 900 });
+    expect(await screen.findByText("You can start it again from just before.")).toBeTruthy();
+    fails(null);
+    await waitFor(() => {
+      expect(screen.queryByText("The phone failed")).toBeNull();
+    });
+  });
+
+  it("leave a failure that stops the phone to its dialog", async () => {
+    const h = await phone();
+    act(() => {
+      h.store.setState((s) => ({
+        phone: s.phone && {
+          ...s.phone,
+          rewind: { step: 1, path: "phones/demo/snapshots/rewind-1.snap", failed: 2, what: "assert", before_ms: 9000 },
+        },
+      }));
+    });
+    act(() => {
+      h.store.setState((s) => ({ phone: s.phone && { ...s.phone, state: { ended: "assert" } } }));
+    });
+    await act(async () => {
+      await new Promise((ok) => setTimeout(ok, 400));
+    });
+    expect(screen.queryByText("The phone failed")).toBeNull();
+  });
+
   it("leave an error the open stop dialog states to it: no toast, no status line", async () => {
     const h = await phone();
     act(() => {

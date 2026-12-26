@@ -210,6 +210,7 @@ import type {
   CoreInfo,
   Download,
   Face,
+  FailureCapture,
   FaceSensor,
   FaceConnector,
   ItemView,
@@ -259,10 +260,13 @@ import type {
 const slotSize = (mb: number): number => ({ 32: 32_112_640, 64: 64_225_280, 128: 128_450_560 })[mb] ?? 32_112_640;
 
 /** What the demo can be asked to fail at (`MockOptions.fail`). */
-const FAILS = ["snapshot", "older", "delete", "remove", "reset", "clear", "start"] as const;
+const FAILS = ["snapshot", "older", "delete", "remove", "reset", "clear", "start", "phone"] as const;
 type Fail = (typeof FAILS)[number];
 
 export const isFail = (s: string | null): s is Fail => FAILS.some((f) => f === s);
+
+/** How long the phone runs before it fails (`fail=phone`), ms. */
+const FAIL_AFTER_MS = 500;
 
 /** The demo's options (the tests' clock runs it). */
 export interface MockOptions {
@@ -291,7 +295,8 @@ export interface MockOptions {
    *  older version's (a phone made from its memory starts); `delete`, a phone not deleted; `remove`, a flash image not
    *  removed (a file of it open); `reset`, a phone not reset, and `clear`, nothing cleared (a phone open
    *  in another tab), each said as the core says it; `start`, the core does not start, in the words of a browser lacking
-   *  what the core needs. */
+   *  what the core needs; `phone`, the phone itself a moment after it runs, which goes on, a capture from before it
+   *  kept. */
   fail?: Fail;
   /** The core's start held, never answered (`start=held`: the starting page of a slow start). */
   start?: "held";
@@ -1363,6 +1368,18 @@ function status0(o: PhoneOptions): PhoneStatus {
       ir: { state: { is: "off" }, web_requests: 0, tool_stopped: false },
     },
     compass: "none",
+  };
+}
+
+/** The capture a failure of the demo's phone leaves, 400 M steps of a 26 MHz machine before it. */
+function captureOf(p: Running): FailureCapture {
+  const step = p.status.steps;
+  return {
+    step,
+    path: `${p.folder}/snapshots/rewind-1.snap`,
+    failed: step + 400_000_000,
+    what: "reset 0x1A",
+    before_ms: 15_385,
   };
 }
 
@@ -2681,7 +2698,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           if (phone !== p) return;
           stop(p);
           ev.emit("log", ["demo: the machine stops here, on purpose", "demo: a rewind capture was written"]);
-          ev.emit("rewind", { step: p.status.steps, path: `${p.folder}/snapshots/rewind-1.snap` });
+          ev.emit("rewind", captureOf(p));
           setState({ panicked: `demo: the machine stopped on purpose (${row.entry.name})` });
         }, row.failAfter);
       }
@@ -2700,6 +2717,15 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           p.status.camera_in_use = opts.uses === "camera" || opts.uses === "both";
           p.status.mic_in_use = opts.uses === "mic" || opts.uses === "both";
           setState("running");
+          // the phone failing and going on, where asked
+          if (opts.fail === "phone") {
+            p.failTimer = setTimeout(() => {
+              if (phone !== p) return;
+              const c = captureOf(p);
+              ev.emit("log", [`demo: the phone failed (${c.what}) and goes on, on purpose`]);
+              ev.emit("rewind", c);
+            }, FAIL_AFTER_MS);
+          }
           // a card waiting in the install queue, where asked
           if (opts.queueCard === true) ev.emit("content", { phone: "Demo Phone", items: [DEMO_CARD] });
           sends?.start();

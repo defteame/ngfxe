@@ -33,6 +33,7 @@ import type {
   PersonalRow,
   PhoneFolder,
   Face,
+  FailureCapture,
   FilesSaved,
   FilesView,
   FirmwareFile,
@@ -164,8 +165,8 @@ export interface PhoneSession {
   log: string[];
   /** The host links' own lines (a client connected, gone), kept apart: the log's tail may have moved past them. */
   links: string[];
-  /** The rewind ring's capture a failure left. */
-  rewind: { step: number; path: string } | null;
+  /** The rewind ring's capture its last failure left. */
+  rewind: FailureCapture | null;
   /** The screen's scale shown, 1..`MAX_SCALE`: its size's (`../model/skin/size.ts`). */
   scale: number;
   /** The size the person chose (kept in this browser per stage orientation), else the options'. */

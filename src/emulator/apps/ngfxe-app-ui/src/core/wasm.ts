@@ -266,7 +266,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         });
       case "rewind":
         return ng.on("rewind", (e) => {
-          emit({ step: e.step, path: e.path });
+          emit({ step: e.step, path: e.path, failed: e.failed, what: e.what, before_ms: e.before_ms });
         });
       case "download":
         return ng.on("download", (e) => {

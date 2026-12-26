@@ -2374,6 +2374,25 @@ const SCREENS = {
     });
   },
 
+  // the phone failed and runs on (`fail=phone`): the notice, and the capture its button leads to, with its details
+  async "phone-fails"(d) {
+    await d.go({ fail: "phone" });
+    await startDemo(d);
+    await d.state("phone-failed-notice", async () => {
+      await d.wait("[data-sonner-toast]", 8000);
+      await sleep(400);
+      await d.shot("phone-failed-notice");
+    });
+    await d.state("phone-failed-snapshots", async () => {
+      await d.press("[data-sonner-toast] button", "Open Snapshots");
+      await d.wait('[data-menu-group="rewind"]', 5000);
+      await d.shot("phone-failed-snapshots");
+      await d.press("[data-failure-details] summary");
+      await d.wait("[data-failure-details][open]", 5000);
+      await d.shot("phone-failed-details");
+    });
+  },
+
   // Stop's choice that fails (`fail=snapshot`: the snapshot not saved), its problem said in the dialog
   async "phone-stop-fails"(d) {
     await d.go({ fail: "snapshot" });

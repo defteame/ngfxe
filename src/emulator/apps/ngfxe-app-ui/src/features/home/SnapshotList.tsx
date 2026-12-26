@@ -109,8 +109,8 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
   const name = snapshotName(s);
   const act = store.getState;
   const exportWords = useApp(exportImageWords);
-  // the time where the name is not already it (the rewind capture has its own words)
-  const named = s.name !== "" || s.rewind;
+  // the time where it is known and the name is not already it (the rewind capture has its own words)
+  const timed = (s.name !== "" || s.rewind) && s.taken > 0;
   const size = <span title={formatBytes(s.size)}>{formatSize(s.size)}</span>;
   return (
     <ActionRow
@@ -125,7 +125,7 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
                 <CpuIcon /> {s.lle ? "LLE DSP" : "HLE DSP"}
               </Badge>
             }
-            meta={named ? [moment(s.taken), size] : [size]}
+            meta={timed ? [moment(s.taken), size] : [size]}
           />
         ) : (
           <RenameField
@@ -267,10 +267,11 @@ function NoneYet({ phone }: { phone: string }) {
   );
 }
 
-/** A phone's snapshots (`running`: the running phone's, restored in place). */
-export function SnapshotList({ phone, running }: { phone: string; running: boolean }) {
+/** A phone's snapshots (`running`: the running phone's, restored in place); `without`: a file shown elsewhere. */
+export function SnapshotList({ phone, running, without }: { phone: string; running: boolean; without?: string }) {
   const store = useAppStore();
-  const list = useApp((s) => s.snapshotsOf[phone] ?? NONE);
+  const all = useApp((s) => s.snapshotsOf[phone] ?? NONE);
+  const list = without === undefined ? all : all.filter((s) => s.file !== without);
   const known = useApp((s) => phone in s.snapshotsOf);
   useEffect(() => {
     void store.getState().listSnapshots(phone);

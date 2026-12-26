@@ -2,6 +2,7 @@
 // Home's words: when a phone last started, a snapshot's time and name, a flash image's size and source.
 
 import type { ImageRefusal, ImageSource, SnapshotInfo } from "../../core/types";
+import { BEFORE_FAILURE } from "../status/failureWords";
 
 /** Where the person's things are: *this computer* where the host keeps them in its own files (the desktop app), else
  *  *this browser*; never "this machine", which names the emulated machine. */
@@ -47,7 +48,7 @@ export function moment(unix: number): string {
 
 /** A snapshot's name: its own, else its time. */
 export function snapshotName(s: SnapshotInfo): string {
-  if (s.rewind) return "Before the failure";
+  if (s.rewind) return BEFORE_FAILURE;
   return s.name !== "" ? s.name : `Snapshot of ${moment(s.taken)}`;
 }
 

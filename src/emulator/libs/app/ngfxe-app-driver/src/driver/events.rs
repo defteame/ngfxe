@@ -200,17 +200,14 @@ impl<E: Opens> Phone<E> {
                         h.job(j);
                     }
                     if let (Some(c), Some(p)) = (&r.capture, said.written) {
+                        // the page says it, and how to go back to it
                         h.post(PageEvent::Rewind {
                             step: c.step,
-                            path: p.clone(),
+                            path: p,
+                            failed: r.step,
+                            before_ms: r.step.saturating_sub(c.step).saturating_mul(1000) / self.s.machine_hz().max(1),
+                            what: r.what,
                         });
-                        Self::notice(
-                            h,
-                            Notice::error(format!(
-                                "The phone failed ({}) at step {}: the rewind capture from step {} is {p}",
-                                r.what, r.step, c.step
-                            )),
-                        );
                     }
                 }
                 Event::Host(HostPoint::LinksEnd) => {

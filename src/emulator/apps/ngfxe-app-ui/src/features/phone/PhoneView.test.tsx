@@ -1400,7 +1400,7 @@ describe("a failure", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Start again" }));
     });
-    expect(within(dialog).getByRole("button", { name: "Start from the rewind capture" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Start from before the failure" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Start from the last snapshot" })).toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(within(dialog).getByRole("button", { name: "Start again" }));

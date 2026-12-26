@@ -638,6 +638,11 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       });
       core.on("rewind", (r) => {
         takeLog();
+        // the page's notice says it in plain words (`../app/Toasts.tsx`): the steps and the file for a report
+        if (get().phone) {
+          const text = `The phone failed (${r.what}) at step ${r.failed}: the capture from step ${r.step} is ${r.path}`;
+          diag.notices.push({ at: diagNow(), text, error: true });
+        }
         patchPhone({ rewind: r });
       });
       core.on("download", (d) => {
