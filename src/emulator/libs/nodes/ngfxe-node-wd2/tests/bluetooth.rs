@@ -3,26 +3,32 @@
 //! The Bluetooth chip on the accessory interface's third port and on GenIO lines (`ngfxe_node_wd2::bluetooth::uart`):
 //! the port both ways a byte an access, its interrupts; the chip's CTS and wake-up line raising GenIO lines 1 and 4
 //! where routed; its start driven through the port as the 7610's software drives it; the air's port; a state saved
-//! while a packet is half out.
+//! while a packet is half out; a headset's voice between the DSP's port and the machine's sound, for this chip and for
+//! the module on the CBUS.
 
 mod support;
 
 use core::slice;
 
 use ngfxe_bluetooth::air::{Body, Frame};
+use ngfxe_cpu_c55x::C55xBus;
 use ngfxe_desc::soc::tiku::PinUse;
 use ngfxe_desc::soc::wd2::{Wd2Pin, Wd2Point};
 use ngfxe_desc::{Attach, BluetoothPart, Fact, ModelKey, Part, PartRef};
 use ngfxe_emu_bus::Bus;
-use ngfxe_emu_core::{AccessCtx, PhoneIo, StepNode, Time};
+use ngfxe_emu_core::{AccessCtx, Origin, PhoneIo, StepNode, Time};
+use ngfxe_ip_lead3::pcm;
+use ngfxe_ip_upp::uif::cbus;
 use ngfxe_ip_upp::{accif, pup};
 use ngfxe_node_wd2::{BT_PORT, Wd2Node};
 use ngfxe_part_wireless::bluecore2::{ANSWER_US, BOOT_US, READY_US};
+use ngfxe_part_wireless::lrb5;
 use ngfxe_parts::wireless;
 use support::board::{HERE, part};
 use support::mcu::{Program, restore, run, state};
 
-/// PUP's base and ACCIF's (`ngfxe_node_wd2::map`'s rows).
+/// UIF's base, PUP's and ACCIF's (`ngfxe_node_wd2::map`'s rows).
+const UIF: u32 = 0x0C15_0400;
 const PUP: u32 = 0x0C15_0200;
 const ACCIF: u32 = 0x0C15_0500;
 /// A millisecond in steps.
@@ -221,20 +227,25 @@ const WARM_RESET: [u8; 23] = [
 const READY: [u8; 8] = [0x04, 0x0F, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00];
 
 /// The whole start, to the ready event after the warm reset.
-fn started() -> Wd2Node {
-    let mut n = node();
-    set_up(&mut n);
-    release(&mut n);
-    assert_eq!(Driver::ask(&mut n, &LINK, 3 * MS).len(), LINK.len());
+fn start(n: &mut Wd2Node) {
+    set_up(n);
+    release(n);
+    assert_eq!(Driver::ask(n, &LINK, 3 * MS).len(), LINK.len());
     let ready = (BOOT_US + READY_US) * MS / 1_000 + 2 * MS;
-    let got = Driver::ask(&mut n, &SLEEP, ready);
+    let got = Driver::ask(n, &SLEEP, ready);
     assert_eq!(got, [&[0x07, 0x02, 0xCC, 0x00][..], &READY].concat());
     assert_eq!(
-        Driver::ask(&mut n, &ADDRESS_KEY, 5 * MS).len(),
+        Driver::ask(n, &ADDRESS_KEY, 5 * MS).len(),
         28,
         "the key's GETRESP, more than the ring holds"
     );
-    assert_eq!(Driver::ask(&mut n, &WARM_RESET, ready), READY);
+    assert_eq!(Driver::ask(n, &WARM_RESET, ready), READY);
+}
+
+/// A node with the chip started.
+fn started() -> Wd2Node {
+    let mut n = node();
+    start(&mut n);
     n
 }
 
@@ -371,4 +382,172 @@ fn a_state_saved_with_a_packet_half_out() {
     d.empty(&mut b);
     assert_eq!(d.got[..7], [4, 0x0E, 10, 1, 0x09, 0x10, 0]);
     assert_eq!(d.got[7..13], ADDRESS);
+}
+
+/// A headset, the other device.
+const HEADSET: [u8; 6] = [9; 6];
+
+/// `body` from the headset to the phone at `to`, over the air's port.
+fn air(n: &mut Wd2Node, to: [u8; 6], body: Body<'_>) {
+    let f = Frame {
+        to,
+        from: HEADSET,
+        body,
+    }
+    .write();
+    assert_eq!(n.port_send(1, &f), f.len());
+    on(n, 5 * MS);
+}
+
+/// The headset's page.
+const PAGE: Body<'_> = Body::Page {
+    class: [0x04, 0x04, 0x20],
+    version: [1, 0, 0, 0, 0],
+    features: [0xFF; 8],
+};
+/// Write Scan Enable, both on, and Accept Connection Request for the headset, as a slave.
+const SCANS: [u8; 5] = [0x01, 0x1A, 0x0C, 0x01, 0x03];
+const ACCEPT: [u8; 11] = [0x01, 0x09, 0x04, 0x07, 9, 9, 9, 9, 9, 9, 1];
+
+/// The DSP's word at its port `at`: `v` written where given, else read.
+fn dsp(n: &mut Wd2Node, at: u32, v: Option<u16>) -> u16 {
+    const HANDLER: Origin = Origin {
+        pc: 0x01_9EAC,
+        lr: 0,
+        mode: 0,
+    };
+    let f = n.fab_mut();
+    f.running = true;
+    let got = match v {
+        Some(v) => C55xBus::io_write(f, at as u16, v, HANDLER).map(|()| v),
+        None => C55xBus::io_read(f, at as u16, HANDLER),
+    };
+    f.running = false;
+    got.unwrap()
+}
+
+/// What the DSP reads at port `from` with the machine's microphone at `0x1234`, `0x4000` said at port `to` meanwhile;
+/// then whether the machine's loudspeaker had it.
+fn talks(n: &mut Wd2Node, from: u32, to: u32, says: u16) -> (u16, bool) {
+    assert!(n.mic_push(0, &[0x1234; 960], 0));
+    let mut heard = false;
+    for _ in 0..40 {
+        dsp(n, to, Some(says));
+        on(n, MS);
+        n.render_sound(0, &mut |b| heard |= b.contains(&0x4000));
+    }
+    (dsp(n, from, None), heard)
+}
+
+/// The frames of the DSP's own serial port are the voice of a headset while the chip has a voice link: the machine's
+/// microphone in, what the DSP says out to the machine's loudspeaker. Without one both ways are silent.
+#[test]
+fn a_headset_s_voice_on_the_dsp_s_serial_port() {
+    let mut n = started();
+    let _ = Driver::ask(&mut n, &SCANS, 2 * MS);
+    for v in [0x0029, 0x00E9, 0x00E8] {
+        dsp(&mut n, pcm::PORT + 2, Some(v));
+    }
+    assert!(n.set_mic_live(0, true));
+    let talk = |n: &mut Wd2Node| {
+        (
+            talks(n, pcm::PORT, pcm::PORT + 1, 0x4000),
+            n.microphone(0).unwrap().listening,
+        )
+    };
+    assert_eq!(talk(&mut n), ((0, false), false));
+    air(&mut n, ADDRESS, PAGE);
+    let _ = Driver::ask(&mut n, &ACCEPT, 5 * MS);
+    assert_eq!(talk(&mut n), ((0, false), false), "a link for data alone");
+    air(&mut n, ADDRESS, Body::Voice);
+    let _ = Driver::ask(&mut n, &ACCEPT, 5 * MS);
+    assert_eq!(talk(&mut n), ((0x1234, true), true));
+    air(&mut n, ADDRESS, Body::VoiceEnd(0x13));
+    on(&mut n, 100 * MS);
+    n.render_sound(0, &mut |_| {});
+    assert_eq!(talk(&mut n), ((0, false), false));
+}
+
+/// The CBUS master's transfer with the module's register `r`, as `cbus.dll` makes one: `v` written where given, else
+/// read.
+fn cbus16(n: &mut Wd2Node, r: u8, v: Option<u16>) -> u16 {
+    let at = 5 << cbus::AR_DEV_SHIFT | u16::from(r);
+    match v {
+        Some(v) => {
+            w16(n, UIF + cbus::CBDLR, cbus::DLR_WRITE | 15);
+            w16(n, UIF + cbus::CBAR, at);
+            w16(n, UIF + cbus::CBLDR, v);
+        }
+        None => {
+            w16(n, UIF + cbus::CBDLR, 15);
+            w16(n, UIF + cbus::CBAR, at | cbus::AR_START_READ);
+        }
+    }
+    while r16(n, UIF + cbus::CBAR) & cbus::AR_READY == 0 {
+        on(n, 100);
+    }
+    r16(n, UIF + cbus::CBLDR)
+}
+
+/// The packet `p` to the module, in the driver's three steps; what it has for the phone is read and left.
+fn tell(n: &mut Wd2Node, p: &[u8]) {
+    let mut p = p.to_vec();
+    p.insert(1, 0);
+    let len = p.len() as u16;
+    cbus16(n, lrb5::reg::TRANSMIT, Some(lrb5::ASK | len));
+    on(n, 2 * MS);
+    for pair in p.chunks(2) {
+        let low = pair.get(1).copied().unwrap_or(0);
+        cbus16(n, lrb5::reg::DATA, Some(u16::from_be_bytes([pair[0], low])));
+    }
+    cbus16(n, lrb5::reg::TRANSMIT, Some(lrb5::ASK | lrb5::SENT | len));
+    for _ in 0..10 {
+        on(n, 2 * MS);
+        cbus16(n, lrb5::reg::STATUS, None);
+        for _ in 0..cbus16(n, lrb5::reg::RECEIVE_COUNT, None).div_ceil(2) {
+            cbus16(n, lrb5::reg::DATA, None);
+        }
+    }
+}
+
+/// The module started as the driver starts it.
+fn start_on_the_cbus(n: &mut Wd2Node) {
+    on(n, 100);
+    for v in [0, lrb5::COMMAND_RESET] {
+        cbus16(n, lrb5::reg::STATUS, Some(v));
+    }
+    on(n, lrb5::BOOT_US * MS / 1_000 + MS);
+    cbus16(n, lrb5::reg::BUFFER, Some(lrb5::ASK));
+    on(n, 2 * MS);
+}
+
+/// The DSP's ports of the third port's two words.
+const LRXR: u32 = 0x8280 + accif::LRXR / 2;
+const LTXR: u32 = 0x8280 + accif::LTXR / 2;
+
+/// The words of the accessory interface's third port are the voice of the 6600's headset: the module sends one every
+/// 125 µs while its voice link is up, the high byte last, and the DSP's answers sound on the machine.
+#[test]
+fn a_headset_s_voice_on_the_accessory_interface_s_port() {
+    let mut n = with(&ON_THE_CBUS);
+    start_on_the_cbus(&mut n);
+    tell(&mut n, &SCANS);
+    assert!(n.set_mic_live(0, true));
+    let _ = took(&mut n, RX);
+    let talk = |n: &mut Wd2Node| {
+        let t = talks(n, LRXR, LTXR, 0x0040);
+        (t, n.microphone(0).unwrap().listening, took(n, RX))
+    };
+    assert_eq!(talk(&mut n), ((0, false), false, false));
+    air(&mut n, lrb5::ADDRESS, PAGE);
+    tell(&mut n, &ACCEPT);
+    assert_eq!(talk(&mut n), ((0, false), false, false), "a link for data alone");
+    air(&mut n, lrb5::ADDRESS, Body::Voice);
+    tell(&mut n, &ACCEPT);
+    assert_eq!(talk(&mut n), ((0x3412, true), true, true));
+    air(&mut n, lrb5::ADDRESS, Body::VoiceEnd(0x13));
+    on(&mut n, 100 * MS);
+    n.render_sound(0, &mut |_| {});
+    let _ = took(&mut n, RX);
+    assert_eq!(talk(&mut n), ((0x3412, false), false, false), "the last word stands");
 }
