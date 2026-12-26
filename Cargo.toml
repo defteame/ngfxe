@@ -284,6 +284,11 @@ opt-level = 2
 [profile.dev.package.ngfxe-cpu-arm]
 opt-level = 3
 
+# The skins' check scores every built-in outline on its picture, four times in one fast tier (its step, its steps with a
+# family on, xtask's test): about a fifth of the unoptimised time.
+[profile.dev.package.ngfxe-skin]
+opt-level = 2
+
 [profile.release]
 opt-level = 3
 lto = "fat"
