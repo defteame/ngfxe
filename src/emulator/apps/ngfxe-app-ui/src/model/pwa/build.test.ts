@@ -3,13 +3,24 @@
 // moves, and the description as the worker reads it back.
 
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { BUILD_PLACEHOLDER, describeBuild, kindOf, PAGE, readBuild, type BuildFile } from "./build";
+import {
+  BUILD_PLACEHOLDER,
+  describeBuild,
+  KEPT_UNSUMMED,
+  kindOf,
+  PAGE,
+  readBuild,
+  scriptName,
+  unsummed,
+  type BuildFile,
+} from "./build";
 import { THEME_COLOURS } from "./offer";
+import { KEPT_ON_USE } from "./routes";
 
 const sha = (parts: (string | Uint8Array)[]) => {
   const h = createHash("sha256");
@@ -29,7 +40,7 @@ const FILES: BuildFile[] = [
   { name: "assets/ngfxe_web_factory_lle_bg-GGGG.wasm", bytes: new Uint8Array([4]) },
   { name: "pass/index.html", bytes: "pass" },
   { name: "pass/pass.js", bytes: "pass" },
-  { name: "pass/code.js", bytes: "code" },
+  { name: "pass/code-CCCCCCCC.js", bytes: "code" },
   { name: "try/rh-20/index.html", bytes: "try" },
   { name: ".vite/manifest.json", bytes: "{}" },
   { name: "sw.js", bytes: BUILD_PLACEHOLDER },
@@ -49,7 +60,7 @@ describe("the installable page's offline copy", () => {
       "assets/ngfxe_web_core_lle_bg-EEEE.wasm",
       "icon-192.png",
       "manifest.webmanifest",
-      "pass/code.js",
+      "pass/code-CCCCCCCC.js",
     ]);
     expect(b.later).toEqual(["assets/ngfxe_web_factory_bg-FFFF.wasm", "assets/ngfxe_web_factory_lle_bg-GGGG.wasm"]);
     // never: the worker, the build's records, the access link's page, Try it's pages, the licence and the notices
@@ -99,6 +110,43 @@ describe("the installable page's offline copy", () => {
     expect(describeBuild(changed(8, "another pass page"), sha).version).toBe(v);
     const renamed = FILES.map((f, k) => (k === 2 ? { ...f, name: "assets/main-ZZZZ.css" } : f));
     expect(describeBuild(renamed, sha).version).not.toBe(v);
+  });
+
+  it("names every script by a sum of its bytes, but for the worker's and the access link's own", () => {
+    expect([scriptName("sw", true), scriptName("pass", true)]).toEqual(["sw.js", "pass/pass.js"]);
+    for (const name of ["sw.js", "pass/pass.js"]) expect(kindOf(name), name).toBeNull();
+    for (const [chunk, entry] of [
+      ["main", true],
+      ["pass-code", false],
+      ["PhoneView", false],
+    ] as const)
+      expect(scriptName(chunk, entry), chunk).toMatch(/-\[hash\]\.js$/);
+    // what the access link's page shares with the app stays in its folder, and is kept for the app
+    const shared = scriptName("pass-code", false).replace("[hash]", "BHP0Apfb");
+    expect(shared).toBe("pass/code-BHP0Apfb.js");
+    expect(kindOf(shared)).toBe("shell");
+  });
+
+  it("finds a kept file without a sum in its name, which the worker of the build before would answer for", () => {
+    const summed = FILES.map((f) => ({ ...f, name: f.name.replace(/-(([A-Z])\2{3})\./, "-$1$1.") }));
+    expect(unsummed(summed)).toEqual([]);
+    const fixed = (name: string, more: Partial<BuildFile> = {}) => unsummed([...summed, { name, bytes: "", ...more }]);
+    expect(fixed("pass/code.js")).toEqual(["pass/code.js"]);
+    expect(fixed("assets/ngfxe_web_factory_bg.wasm")).toEqual(["assets/ngfxe_web_factory_bg.wasm"]);
+    expect(fixed("assets/worker-fam.js")).toEqual(["assets/worker-fam.js"]);
+    // a word of eight letters reads as a sum: of a script, the bundler's word is taken
+    expect(fixed("assets/the-language.js", { summed: false })).toEqual(["assets/the-language.js"]);
+    // what no worker keeps may have any name
+    expect(fixed("pass/pass.js", { summed: false })).toEqual([]);
+  });
+
+  it("keeps a file under a fixed name only for a reason written down, and no script that imports", () => {
+    const pub = join(import.meta.dirname, "..", "..", "..", "public");
+    for (const name of [...readdirSync(pub), ...KEPT_ON_USE]) expect(KEPT_UNSUMMED[name], name).toMatch(/\w/);
+    const scripts = Object.keys(KEPT_UNSUMMED).filter((n) => n.endsWith(".js"));
+    expect(scripts).toEqual(["appearance.js"]);
+    for (const name of scripts)
+      expect(readFileSync(join(pub, name), "utf8"), name).not.toMatch(/^\s*(?:import|export)\b|\bimport\s*\(/m);
   });
 
   it("is read back by the worker as written, and refused when it is not a build's", () => {

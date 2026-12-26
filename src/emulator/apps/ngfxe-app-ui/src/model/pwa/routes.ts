@@ -80,7 +80,7 @@ export function staleCache(name: string, version: string): boolean {
   return name.startsWith(CACHE_PREFIX) && name !== cacheName(version);
 }
 
-/** The files a kept page names (`./assets/…`, `./pass/code.js`): each must be a file of the same build, else the page
+/** The files a kept page names (`./assets/…`, `./pass/code-….js`): each must be a file of the same build, else the page
  *  and build came from two deploys and nothing is kept. */
 export function namedFiles(html: string): string[] {
   const out = new Set<string>();

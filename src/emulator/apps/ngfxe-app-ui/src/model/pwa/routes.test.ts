@@ -22,7 +22,13 @@ import {
 
 const BUILD: Build = {
   version: "0123456789abcdef",
-  shell: ["./", "assets/main-AAAA.js", "assets/ngfxe_web_core_lle_bg-EEEE.wasm", "pass/code.js", "icon-192.png"],
+  shell: [
+    "./",
+    "assets/main-AAAA.js",
+    "assets/ngfxe_web_core_lle_bg-EEEE.wasm",
+    "pass/code-CCCCCCCC.js",
+    "icon-192.png",
+  ],
   later: ["assets/ngfxe_web_factory_bg-FFFF.wasm"],
 };
 
@@ -49,7 +55,7 @@ describe("the worker's routes", () => {
   });
 
   it("serves the build's files, the skins' pictures and a development build's themes from the cache", () => {
-    for (const path of ["assets/main-AAAA.js", "assets/ngfxe_web_core_lle_bg-EEEE.wasm", "pass/code.js"])
+    for (const path of ["assets/main-AAAA.js", "assets/ngfxe_web_core_lle_bg-EEEE.wasm", "pass/code-CCCCCCCC.js"])
       expect(routeOf(asked(path), BUILD)).toBe("file");
     expect(routeOf(asked("assets/ngfxe_web_factory_bg-FFFF.wasm"), BUILD)).toBe("file");
     expect(routeOf(asked("skins/rh-20/grey-front.webp"), BUILD)).toBe("file");
@@ -106,8 +112,8 @@ describe("the worker's routes", () => {
     expect(staleCache("another-page-cache", BUILD.version)).toBe(false);
     const html =
       '<link rel="icon" href="./favicon.svg"><script type="module" crossorigin src="./assets/main-AAAA.js"></script>' +
-      '<link rel="modulepreload" href="./pass/code.js"><a href="https://ngfxe.com/">';
-    expect(namedFiles(html)).toEqual(["favicon.svg", "assets/main-AAAA.js", "pass/code.js"]);
+      '<link rel="modulepreload" href="./pass/code-CCCCCCCC.js"><a href="https://ngfxe.com/">';
+    expect(namedFiles(html)).toEqual(["favicon.svg", "assets/main-AAAA.js", "pass/code-CCCCCCCC.js"]);
   });
 
   it("refuses a page naming files its build does not hold, but for what it keeps on use: a development build's themes", () => {
@@ -116,7 +122,7 @@ describe("the worker's routes", () => {
     // a release's page: what it names, all the build's; and one of another deploy: refused, as the check had it before
     const release =
       '<link rel="icon" href="./icon-192.png"><script type="module" crossorigin src="./assets/main-AAAA.js"></script>' +
-      '<link rel="modulepreload" href="./pass/code.js">';
+      '<link rel="modulepreload" href="./pass/code-CCCCCCCC.js">';
     const stale = release.replace("main-AAAA", "main-BBBB");
     for (const page of [release, stale]) expect(foreignFiles(page, BUILD)).toEqual(before(page));
     expect(foreignFiles(release, BUILD)).toEqual([]);

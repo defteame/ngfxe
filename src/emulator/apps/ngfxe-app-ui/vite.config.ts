@@ -27,7 +27,15 @@ import { notices } from "../../../shared/libs/ui/ngfxe-ui-kit/build/notices.ts";
 import { themes } from "../../../shared/libs/ui/ngfxe-ui-tokens/src/vite.ts";
 import { diag } from "./build/diag.ts";
 import { isTryId, TRY_PHONES, tryPage } from "./src/model/library/tryPhones.ts";
-import { BUILD_PLACEHOLDER, describeBuild, WORKER_FILE, type BuildFile } from "./src/model/pwa/build.ts";
+import {
+  BUILD_PLACEHOLDER,
+  describeBuild,
+  PASS_DIR,
+  scriptName,
+  unsummed,
+  WORKER_FILE,
+  type BuildFile,
+} from "./src/model/pwa/build.ts";
 
 const keymaps = fileURLToPath(new URL("../../libs/app/ngfxe-app-model/keymaps", import.meta.url));
 
@@ -67,10 +75,6 @@ const FAMILIES: string[] = readdirSync(
 
 /** The worker's placeholder as the bundle writes it: a string in quotes of any kind (the minifier's are backticks). */
 const QUOTED_PLACEHOLDER = new RegExp(`(["'\`])${BUILD_PLACEHOLDER}\\1`, "g");
-
-/** The access link's page's folder in the build: everything its page loads (outside the hosted site's gate, only this
- *  is served). */
-const PASS_DIR = "pass/";
 
 /** Keeps the access link's page to its folder: the page (`pass/index.html`) and everything it loads at any depth (its
  *  scripts' static and dynamic imports, the stylesheets and assets they bring, Vite's `importedCss` and
@@ -139,7 +143,8 @@ function passAlone(): Plugin {
 /** The installable page's service worker (`src/sw/sw.ts`, a build entry emitted as `sw.js`): once the bundle is made,
  *  the build's description (`src/model/pwa/build.ts`: its version, the files kept) replaces the worker's placeholder. A
  *  worker with an import or an export left in it (a classic script has none), or without the placeholder exactly once,
- *  is a build error. */
+ *  is a build error; so is a file the worker keeps, or a script another one imports, whose name carries no sum of its
+ *  bytes (`unsummed`): the worker of the build before would answer the new page with its own copy. */
 function pwa(): Plugin {
   return {
     name: "ngfxe-pwa",
@@ -154,9 +159,27 @@ function pwa(): Plugin {
           throw new Error(`${WORKER_FILE}: an import or an export is left in it, where a classic script has none`);
         const files: BuildFile[] = Object.values(bundle)
           .filter((o) => o.fileName !== WORKER_FILE)
-          .map((o) => ({ name: o.fileName, bytes: o.type === "chunk" ? o.code : o.source }));
+          .map((o) =>
+            o.type === "chunk"
+              ? { name: o.fileName, bytes: o.code, summed: o.preliminaryFileName !== o.fileName }
+              : { name: o.fileName, bytes: o.source },
+          );
         for (const name of readdirSync(PUBLIC_DIR)) files.push({ name, bytes: readFileSync(join(PUBLIC_DIR, name)) });
         if (!files.some((f) => f.name === "index.html")) throw new Error(`the build has no page for ${WORKER_FILE}`);
+        const imported = new Set(
+          Object.values(bundle).flatMap((o) => (o.type === "chunk" ? [...o.imports, ...o.dynamicImports] : [])),
+        );
+        const fixed = [
+          ...new Set([
+            ...unsummed(files, FAMILIES),
+            ...files.filter((f) => f.summed === false && imported.has(f.name)).map((f) => f.name),
+          ]),
+        ];
+        if (fixed.length > 0)
+          throw new Error(
+            `no sum of the bytes in the name of ${fixed.join(", ")}: the service worker of the build before would ` +
+              `answer the new page with its own copy (src/model/pwa/build.ts)`,
+          );
         const build = describeBuild(
           files,
           (parts) => {
@@ -215,9 +238,8 @@ export default defineConfig({
         sw: fileURLToPath(new URL("src/sw/sw.ts", import.meta.url)),
       },
       output: {
-        entryFileNames: (chunk) =>
-          chunk.name === "pass" ? `${PASS_DIR}pass.js` : chunk.name === "sw" ? WORKER_FILE : "assets/[name]-[hash].js",
-        chunkFileNames: (chunk) => (chunk.name === "pass-code" ? `${PASS_DIR}code.js` : "assets/[name]-[hash].js"),
+        entryFileNames: (chunk) => scriptName(chunk.name, true),
+        chunkFileNames: (chunk) => scriptName(chunk.name, false),
         codeSplitting: {
           groups: [
             {
