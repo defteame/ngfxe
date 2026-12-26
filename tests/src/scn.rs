@@ -18,6 +18,7 @@ use ngfxe_emu_machine::{Cadence, Fire, Flow, MachineEvent, RunStop, Runner};
 use ngfxe_emu_script::keys;
 use ngfxe_emu_script::scenario::{Board, Scenario, ScenarioIo, ScnStatus, ScnView};
 use ngfxe_node_upp::lle::one_fabric::DspTiming;
+use ngfxe_part_display::dcs16::dcs16_panel_by_name;
 use ngfxe_part_display::panel::{panel_by_name, parallel_panel_by_name};
 use ngfxe_scenarios::defs::{self, Defs};
 use ngfxe_scenarios::shards;
@@ -79,7 +80,8 @@ pub fn expanded(script: &str, build: &str) -> Result<Vec<String>, String> {
 
 /// The view a script is read against on `board`, as a session reads it on the board's machine: the screen its UI
 /// node's main display shows (the view fact), with the firmware's frame in it (the display's `LcdView::frame_rect`),
-/// where the script's regions start. `None` for a board whose main display records no view.
+/// where the script's regions start: the whole view on a panel that has no frame of its own (the WD2 phones').
+/// `None` for a board whose main display records no view.
 #[must_use]
 pub fn view_of(board: &ngfxe_desc::Board) -> Option<ScnView> {
     let (part, v) = board.ui_node.roles().find_map(|(part, role)| match role {
@@ -90,6 +92,9 @@ pub fn view_of(board: &ngfxe_desc::Board) -> Option<ScnView> {
         return None;
     };
     let model = fitted.model.value()?.0;
+    if dcs16_panel_by_name(model).is_some() {
+        return Some(ScnView::whole(v.cols, v.rows));
+    }
     let panel = panel_by_name(model).or_else(|| parallel_panel_by_name(model))?;
     let lcd = ngfxe_part_display::LcdView {
         org_row: v.org_row,

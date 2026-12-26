@@ -551,30 +551,32 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 - A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image. With none in,
   the phone says so.
 - It has no FM radio and no infrared. Its Bluetooth and the Pop-Port's USB have no model.
+- After a copy of about 235 to 250 kB in its File manager, the note *Opening* can stay. The End key closes it, and the
+  files are whole.
 - Its skin is Nokia's press photograph of the front, in black and red.
 
 | Feature | On the 7610 | Notes |
 |---|---|---|
-| Start-up, menus, keys and screen | works | switched on to the idle screen, the first start's questions answered; the main menu and Extras opened, Camera and Recorder from them; a key of each kind read by the keyboard driver |
+| Start-up, menus, keys and screen | works | switched on to the idle screen, the first start's questions answered; the main menu walked from end to end and shown as a list, a theme applied; a key of each kind read by the keyboard driver |
 | Lights | untested | |
 | Vibra | untested | outside the gate, a call and a text make it vibrate |
 | Tones and ringtones | untested | outside the gate, an incoming call rings |
 | Calls with voice | works | in and out on the built-in network; a call held for a minute, the far end heard throughout |
-| Text messages | partial | one received. Sending is seen outside the gate only |
+| Text messages | works | one received and opened, one written and sent, a note sent as a text |
 | Multimedia messages | untested | outside the gate, received and sent on the built-in network |
-| The browser and GPRS | works | the operator's home page and a page from the web, with page conversion on and off, and with direct connections on and off. The operator's settings arrive over the air |
+| The browser and GPRS | works | the operator's home page and a page from the web, with page conversion on and off, and with direct connections on and off. The operator's settings arrive over the air; a page is saved and opened again without a connection |
 | Java apps | untested | outside the gate, apps from a card and from a web page install and start, and `http://` answers. A connection goes straight to the site, never through the proxy of the access point chosen |
 | Camera | works | the viewfinder shows the built-in test card, and a picture taken keeps it. Its settings change nothing in the picture ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
 | FM radio | not on this phone | |
 | Infrared | not on this phone | |
 | The cable (FBUS) and PC tools | partial | FBUS is on the board's test pads alone: the phone's broadcast at its start received, its start-up reason read and its power-off answered. PC tools are untested |
 | Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, outside the gate. Its contacts and messages, the SIM card's too, its calendar, to-do list and notes, and its lists of calls are read ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
-| SIM | works | the built-in test SIM: the phone registers on the built-in network with it. It also starts with no SIM card |
+| SIM | works | the built-in test SIM: the phone registers on the built-in network with it, and a network is searched for and chosen by hand. Its directory is opened from the contacts. The phone also starts with no SIM card |
 | Battery and charger | untested | a charger gives it another phone's readings |
 | Accessories | untested | a headset gives it another phone's readings |
 | Snapshots | partial | one taken in a call, and started again in a session of its own with the call still up. The rest is seen outside the gate only |
-| Rewind | partial | a reset its software did not plan is a failure the ring goes back before, and a state saved before it reaches the same one again: shown on a test program, not on the phone's own software ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
-| The phone's own extras | partial | the alarm rings at its time. The voice recorder records the microphone and plays it back |
+| Rewind | partial | a reset its software did not plan is a failure the ring goes back before, and a state saved before it reaches the same one again: shown on a test program and on the phone's own software ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| The phone's own extras | works | the alarm is set, changed, rings and is stopped; contacts, the calendar, to-do, notes, the calculator, profiles, folders and the clock's settings are used as a person uses them. The voice recorder records the microphone and plays it back |
 
 ## Nokia 6600 (NHL-10)
 

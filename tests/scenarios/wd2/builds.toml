@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# The builds of the WD2 family its own scenarios run on (scenarios.toml beside this file), read as
+# tests/scenarios/builds.toml is: `menus` is the menu set. A program built without the feature `wd2` does not know
+# them, so they are not in that file.
+
+# 7610 RH-51, 4.0421.4
+["rh51-v4.0421.4"]
+menus      = "rh51"

@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# The scenarios of the WD2 family's phone, the Nokia 7610 (RH-51), in the language and with the fields
+# tests/scenarios/scenarios.toml describes. The family is in no default bundle, so they are a folder of their own:
+#
+#   ngfxe scenario run --defs tests/scenarios/wd2        with a program built with `--features wd2`
+#
+# A scenario named as one of ../scenarios.toml is that scenario on this phone: what it does not say here (the title,
+# the options, the tier, the step budget) it takes from there.
+#
+# The phone's menus are Series 60's: `select` is the centre of the navigation key, `lsk` and `rsk` the soft keys
+# ("Options" and "Exit" or "Back"), `menu` the menu key, `clear` C, `edit` the pencil key. The first start asks for the
+# time and the date, and the operator's settings arrive as a message.
+
+shared = "../scenarios.toml"
+
+[regions]
+softkeys = "0,188,176,20"   # the soft keys' labels: idle is "Camera  Go to"
+main = "0,44,176,164"       # everything below the title and the status line, whose signs change by themselves
+date = "60,29,90,14"        # the idle screen's date
+list = "0,44,176,114"       # the contacts without the search field under them, whose cursor blinks
+signs = "0,30,12,12"        # the aerial, or G while a data connection is open
+
+[scenario.boot-idle]
+steps = 6000000000
+
+[scenario.menu-tour]
+steps = 9000000000
+args = []
+
+[scenario.sms-in]
+steps = 6000000000
+args = ["--sms-in", "1800M:+15551234:See you at five"]
+
+[scenario.call-in]
+steps = 6000000000
+args = ["--call-in", "1800M:+15551234"]
+
+[scenario.sms-out]
+steps = 6000000000
+args = []
+log = ['^NET  sms from the phone to 5550123 via \+15550100: "Hello"$']
+
+[scenario.contacts]
+title = "a contact is made, copied, changed, looked at and deleted"
+long = true
+steps = 9000000000
+args = []
+log = []
+
+[scenario.sim-memory]
+title = "the SIM card's directory is opened from the contacts"
+builds = ["rh51-v4.0421.4"]
+long = true
+steps = 9000000000
+args = []
+
+[scenario.calendar]
+title = "a memo and an anniversary are made"
+long = true
+steps = 9000000000
+args = []
+
+[scenario.todo]
+title = "a note of high priority is made, marked as done and deleted"
+long = true
+steps = 9000000000
+args = []
+
+[scenario.notes]
+title = "a note is written, sent as a text and stands in Sent"
+long = true
+steps = 9000000000
+args = []
+
+[scenario.calculator]
+title = "a sum in the calculator, and a currency's rate set in the converter"
+builds = ["rh51-v4.0421.4"]
+long = true
+steps = 9000000000
+args = []
+
+[scenario.alarm]
+title = "the alarm clock is set, changed, rings and is stopped"
+long = true
+steps = 9000000000
+args = []
+
+[scenario.profiles]
+title = "a profile's settings are looked at; a profile is made and deleted"
+long = true
+steps = 9000000000
+args = []
+
+[scenario.files]
+title = "a folder is made and deleted"
+long = true
+steps = 12000000000
+args = []
+
+[scenario.clock-settings]
+title = "the date's form is changed, the idle screen follows"
+long = true
+steps = 9000000000
+args = []
+
+[scenario.theme]
+title = "another theme is applied, the idle screen and the menu follow"
+long = true
+steps = 9000000000
+args = []
+
+[scenario.menu-order]
+title = "the menu as a list and as pictures again"
+long = true
+steps = 9000000000
+args = []
+
+[scenario.network-by-hand]
+title = "a network is searched for and chosen by hand"
+long = true
+steps = 12000000000
+args = []
+
+[scenario.browser-home]
+title = "the operator's settings are saved, their page is opened, saved and opened again without a connection"
+long = true
+steps = 12000000000
+args = ["--net", "gprs=1,internet=operator"]

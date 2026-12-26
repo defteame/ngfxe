@@ -840,7 +840,9 @@ fn the_builds() {
 fn the_own_builds_of_a_family() {
     let (main, _) = loaded();
     let own = ngfxe_tests::scn::families().unwrap();
-    assert!(own.iter().any(|(f, _)| f == "tiku"), "tests/scenarios/tiku/");
+    for family in ["tiku", "wd2"] {
+        assert!(own.iter().any(|(f, _)| f == family), "tests/scenarios/{family}/");
+    }
     for (family, d) in &own {
         for b in &d.builds {
             assert!(main.build(&b.name).is_none(), "{}: in both", b.name);
@@ -856,6 +858,7 @@ fn the_own_builds_of_a_family() {
             }
         } else {
             assert!(cfg!(not(feature = "tiku")) || family != "tiku", "{family}: no family");
+            assert!(cfg!(not(feature = "wd2")) || family != "wd2", "{family}: no family");
         }
         for s in &d.scenarios {
             assert!(!s.title.is_empty(), "{family}/{}: no title", s.name);

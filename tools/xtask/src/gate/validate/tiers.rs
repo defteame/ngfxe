@@ -1190,6 +1190,7 @@ features-factory-with-wd2 fast
 features-wd2-trials fast
 features-session-with-wd2 fast
 features-wd2-identify-trial fast
+features-wd2-scenarios fast
 features-shell-with-wd2 fast
 features-wd2-alike fast
 features-model-names-with-wd2 fast
@@ -1299,6 +1300,7 @@ firmware-trials default
 golden-trials default upp
 scenarios-default default upp
 scenarios-tiku default tiku
+scenarios-wd2 default wd2
 midlets default
 features-tiku-load default tiku
 phone-media default upp
@@ -1354,6 +1356,7 @@ features-tiku-clock long tiku
 bench-same long tiku
 scenarios-long long upp
 scenarios-tiku-long long tiku
+scenarios-wd2-long long wd2
 scenarios-bare long upp
 scenarios-bare-long long upp
 internet-replay long upp

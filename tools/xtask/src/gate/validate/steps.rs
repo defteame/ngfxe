@@ -645,6 +645,16 @@ pub(super) static STEPS: &[Row] = &[
              or a package of versions no build registers is not offered by its own cores",
         ),
     ),
+    // the committed scenarios with the family's own (tests/scenarios/wd2/) parsed with its boards' keys
+    Row::new(
+        "features-wd2-scenarios",
+        "check-features: the wd2 family's scenarios read, and each golden names a checkpoint",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-tests", "--features", "wd2", "--test", "scenarios", "--locked"],
+            "a scenario of the wd2 family's does not parse, or its goldens and scripts differ in their checkpoints",
+        ),
+    ),
     // the shell with the wd2 family: its reading of a die as its board's boot slot, the family's marks and its models
     // offered as early, which the apps' web module and the desktop take
     Row::new(
@@ -1456,6 +1466,14 @@ pub(super) static STEPS: &[Row] = &[
         Run::Step(|root| family_scenario_step(root, "scenarios-tiku", "tiku", &[])),
     )
     .on_builds("tiku"),
+    // the wd2 family's own (tests/scenarios/wd2/), the same way
+    Row::new(
+        "scenarios-wd2",
+        "scenario tier (default) on the wd2 family's phones",
+        In::Default,
+        Run::Step(|root| family_scenario_step(root, "scenarios-wd2", "wd2", &[])),
+    )
+    .on_builds("wd2"),
     // the test MIDlets (tests/midlets) for the trials that offer them, ahead of those rows: the internet row's Java
     // cells and the web app's own connections
     Row::new(
@@ -2311,6 +2329,13 @@ pub(super) static STEPS: &[Row] = &[
         Run::Step(|root| family_scenario_step(root, "scenarios-tiku-long", "tiku", &["--only-long"])),
     )
     .on_builds("tiku"),
+    Row::new(
+        "scenarios-wd2-long",
+        "scenario tier (long) on the wd2 family's phones",
+        In::Long,
+        Run::Step(|root| family_scenario_step(root, "scenarios-wd2-long", "wd2", &["--only-long"])),
+    )
+    .on_builds("wd2"),
     // the same scripts and goldens on each build's die laid from its installer alone (`<build>-bare`), so such a build
     // stays one the tests run; about 7 and 19 minutes at two runs at once
     Row::new(
