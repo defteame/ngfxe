@@ -185,15 +185,23 @@ pub(super) fn bare_keys_are_their_own() -> Result<(), Failed> {
 
 /// Each recipe's pinned die is the golden shards' `_dies` entry (`tests/golden/scenarios/`). A registered build nobody
 /// verified has a recipe but no pinned die and no goldens (`Trust::Unverified`), so no entry either. A family's own
-/// builds (`tests/scenarios/<family>/`) count where this program has the family.
+/// builds (`tests/scenarios/<family>/`) are made by name only, so no recipe of the list is theirs: where this program
+/// has the family, the recipe of the name pins the entry's die.
 pub(super) fn dies_are_the_goldens() -> Result<(), Failed> {
     let mut c = Checks::new("dies");
     let repo = ngfxe_testkit::corpus::repo_root();
     let mut dies = ngfxe_scenarios::shards::load_repo(&repo).map_err(fail)?.dies;
     for (family, own) in ngfxe_tests::scn::families().map_err(fail)? {
-        if !ngfxe_catalogue::CATALOGUE.families.iter().any(|f| f.name == family) {
-            dies.retain(|build, _| own.build(build).is_none());
+        if ngfxe_catalogue::CATALOGUE.families.iter().any(|f| f.name == family) {
+            for (build, die) in dies.iter().filter(|(build, _)| own.build(build).is_some()) {
+                c.eq(
+                    &format!("{build}: the die of its recipe by name"),
+                    library::recipe(build).as_ref().and_then(BuildRecipe::die),
+                    Some(die.as_str()),
+                )?;
+            }
         }
+        dies.retain(|build, _| own.build(build).is_none());
     }
     c.eq("builds", dies.len(), all().iter().filter(|r| r.die().is_some()).count())?;
     for r in all() {
