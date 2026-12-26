@@ -378,7 +378,7 @@ pub struct ImageMachine {
     pub send_ways: Vec<SendWay>,
     /// Its software sends files to a computer that is there for it (`ContentCaps::sends`).
     pub sends: bool,
-    /// Its software installs Symbian apps (`ContentCaps::takes`).
+    /// Its software installs Symbian apps (`ContentCaps::has_a_place_for`).
     pub symbian_apps: bool,
     /// Its own files can be read from its flash (*Phone content*): a build whose content facts the catalogue lists and
     /// whose stores are read.
@@ -500,7 +500,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         symbian_apps: r
             .build
             .and_then(|b| b.content)
-            .is_some_and(|c| c.takes(ContentKind::SymbianApp)),
+            .is_some_and(|c| c.has_a_place_for(ContentKind::SymbianApp)),
         files: r.build.and_then(|b| b.content).is_some(),
         card_slot: false,
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),

@@ -483,6 +483,13 @@ impl ContentCaps {
         self.routes_of(kind).next().is_some()
     }
 
+    /// Whether the phone has a place of its own for `kind`: it installs it, plays it or files it. What only goes into a
+    /// folder a person chose, as any file does, has none.
+    pub fn has_a_place_for(&self, kind: ContentKind) -> bool {
+        self.routes_of(kind)
+            .any(|r| !matches!(r.recipe, InstallRecipe::FsPathInto))
+    }
+
     /// The phone by its model's name, as a person calls it (`Nokia 6230`): the title before its type designator.
     pub fn model(&self) -> &'static str {
         match self.title.split_once(" (") {

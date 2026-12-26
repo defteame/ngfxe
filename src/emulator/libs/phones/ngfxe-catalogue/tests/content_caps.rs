@@ -4,7 +4,7 @@
 //! the enabled families: the builds whose caps were measured (the six tested builds, the 7250i's 5.41, the 3220's
 //! 06.22, the 6020's 05.22, the 3100's 06.31 and 03.10), and nothing else.
 
-use ngfxe_desc::content::Transport;
+use ngfxe_desc::content::{ContentKind, Transport};
 
 #[test]
 fn a_build_is_found_by_its_identity_s_spelling() {
@@ -42,7 +42,7 @@ fn a_build_is_found_by_its_identity_s_spelling() {
 #[cfg(feature = "wd2")]
 #[test]
 fn the_wd2_builds_take_the_operator_s_settings_and_files_into_the_inbox() {
-    use ngfxe_desc::content::{ContentKind, InstallRecipe, SettingsOta, Transport};
+    use ngfxe_desc::content::{InstallRecipe, SettingsOta};
     // the links that carry files to each
     for (designator, version, id, links) in [
         ("RH-51", "4.0421.4", "rh51-v4.0421.4", &[][..]),
@@ -93,7 +93,7 @@ fn the_wd2_builds_take_the_operator_s_settings_and_files_into_the_inbox() {
 #[cfg(feature = "tiku")]
 #[test]
 fn no_link_puts_a_java_app_into_an_inbox_that_doesn_t_open_it() {
-    use ngfxe_desc::content::{ContentKind, InstallRecipe};
+    use ngfxe_desc::content::InstallRecipe;
     let c = ngfxe_catalogue::content_caps("RH-12", "05.50").expect("its caps");
     let ways: Vec<&InstallRecipe> = c.routes_of(ContentKind::MidletSuite).map(|r| &r.recipe).collect();
     assert!(!ways.is_empty(), "it takes Java apps");
@@ -121,6 +121,26 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
         .map(|(id, _)| (id, vec![Transport::Irda]))
         .collect();
     assert_eq!(sends, want);
+}
+
+/// The page says of these builds alone that they install Symbian apps. The 7610 is one once a link carries files to it.
+#[test]
+fn the_builds_that_install_symbian_apps_are_series_60_s() {
+    let install: Vec<&str> = ngfxe_catalogue::caps::all()
+        .filter(|c| c.has_a_place_for(ContentKind::SymbianApp))
+        .map(|c| c.id)
+        .collect();
+    let want: &[&str] = if cfg!(feature = "wd2") { &["nhl10-v5.53.0"] } else { &[] };
+    assert_eq!(install, want);
+}
+
+/// A Symbian app is a file to this phone: it goes into a folder a person chose, and is not installed.
+#[cfg(feature = "tiku")]
+#[test]
+fn a_symbian_app_kept_as_a_file_is_not_installed() {
+    let c = ngfxe_catalogue::content_caps("RH-12", "05.50").expect("its caps");
+    assert!(c.takes(ContentKind::SymbianApp));
+    assert!(!c.has_a_place_for(ContentKind::SymbianApp));
 }
 
 /// The caps serialise (`ngfxe-desc`'s `serde` feature), so a family's caps can be shipped as data: each build's id,
