@@ -122,6 +122,24 @@ fn no_link_puts_a_java_app_into_an_inbox_that_doesn_t_open_it() {
     );
 }
 
+/// A build that takes its links in order has the cable's routes before Bluetooth's, for every kind; one with the FBUS
+/// cable leaves the choice to its person, whatever else it has.
+#[test]
+fn usb_comes_before_bluetooth() {
+    use ngfxe_desc::content::Transport as Link;
+    for c in ngfxe_catalogue::caps::all() {
+        let own = |l| c.transport(l).is_some();
+        let newer = own(Link::Usb) || own(Link::Bluetooth);
+        assert_eq!(c.in_order(), newer && !own(Link::Fbus), "{}", c.id);
+        for r in c.routes.iter().filter(|r| r.transport == Link::Usb) {
+            let first = c
+                .routes_of(r.kind)
+                .find(|r| matches!(r.transport, Link::Usb | Link::Bluetooth));
+            assert_eq!(first.map(|r| r.transport), Some(Link::Usb), "{}: {:?}", c.id, r.kind);
+        }
+    }
+}
+
 /// The builds whose files were seen to arrive at a PC, and by which link; no other build has a PC there for it.
 #[test]
 fn the_builds_that_send_files_are_the_ones_seen_to() {

@@ -498,7 +498,8 @@ pub struct ItemView {
     pub kind: String,
     /// The bytes sent.
     pub bytes: u64,
-    /// The routes the build offers for its kind.
+    /// The routes the build offers for its kind; the one it goes by alone where the build takes its links in order (one with
+    /// USB or Bluetooth), nobody asked.
     pub routes: Vec<RouteView>,
     /// The route taken: an index in `routes`.
     pub route: Option<usize>,

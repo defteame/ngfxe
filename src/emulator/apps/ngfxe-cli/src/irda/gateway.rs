@@ -178,7 +178,7 @@ async fn hold(p: &mut Peer, ports: &[Port]) -> Result<(), Error> {
     let phone = loop {
         match Box::pin(session::discover(p, LOOK)).await {
             Ok(d) => break d.phone_nickname,
-            Err(Error::Timeout(_)) => say(super::LOOKING),
+            Err(Error::NotFound(_)) => say(super::LOOKING),
             Err(e) => return Err(e),
         }
     };

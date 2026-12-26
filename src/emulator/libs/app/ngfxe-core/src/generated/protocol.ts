@@ -3774,7 +3774,8 @@ kind: string,
  */
 bytes: number,
 /**
- * The routes the build offers for its kind.
+ * The routes the build offers for its kind; the one it goes by alone where the build takes its links in order (one with
+ * USB or Bluetooth), nobody asked.
  */
 routes: Array<RouteView>,
 /**

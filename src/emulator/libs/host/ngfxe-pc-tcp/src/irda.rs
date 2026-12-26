@@ -85,7 +85,7 @@ impl From<io::Error> for Error {
 impl From<ngfxe_pc::irda::Error> for Error {
     fn from(e: ngfxe_pc::irda::Error) -> Self {
         match e {
-            ngfxe_pc::irda::Error::Timeout(s) => Error::Timeout(s),
+            ngfxe_pc::irda::Error::Timeout(s) | ngfxe_pc::irda::Error::NotFound(s) => Error::Timeout(s),
             ngfxe_pc::irda::Error::Closed => Error::Closed,
             ngfxe_pc::irda::Error::Protocol(s) => Error::Protocol(s),
             // no infrared session says so

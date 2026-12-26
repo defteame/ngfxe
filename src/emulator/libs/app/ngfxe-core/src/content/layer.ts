@@ -594,9 +594,9 @@ export class Content {
     }
     const pc = this.pc;
     if (pc === null) {
-      // the guest time and step, the links held; the phone's bytes on each; the notes on each, what a restore
-      // re-plugged and the SIM card; whether a link opens
-      const [, , , said, , , , opens] = args as unknown[];
+      // the guest time and step, the links the phone can be met on and those held; the phone's bytes on each; the notes
+      // on each, what a restore re-plugged and the SIM card; whether a link opens
+      const [, , , , said, , , , opens] = args as unknown[];
       return this.beforePc(said as Uint8Array[], opens === true);
     }
     try {

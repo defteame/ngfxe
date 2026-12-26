@@ -486,6 +486,14 @@ The queue sends one item at a time over each link. What goes by infrared or Blue
 it on, does not hold up what goes over the cable. The phones take content on both at once. An item for a phone that is still
 starting asks it again every few seconds and lets the cable go between, so a PC tool can have it.
 
+A phone with the FBUS cable leaves the link to its person (*Send by*). What they send by Bluetooth waits, with the step,
+until the phone has it on. A phone with USB or Bluetooth and no FBUS cable (`ContentCaps::in_order`) takes its links in
+the order of its routes, and nobody is asked. A link that has to be turned on
+in the phone counts only while it is on, which the driver says of each link once a slice (`Seen::live`). With none on, the
+item asks for the first of them and goes by whichever comes on. The next link is tried only where the one before never came
+up (`Install::unmet`). Once the phone answered, asked its person or took a part, the item stops there instead, and sent
+again it goes the same way.
+
 An item's stage says what the person has to do on the phone, where that is known: a step before the link (`waiting_link`
 with `step`), or what the phone may be asking (`ask`). The PC sees no screen, so the page's words say *if the phone
 asks* (`model/content/says.ts`).

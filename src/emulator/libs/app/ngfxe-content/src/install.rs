@@ -40,11 +40,11 @@ use core::time::Duration;
 
 use ngfxe_media::personal::When;
 use ngfxe_pc::Transport as On;
+use ngfxe_pc::error::{Error, Trouble};
 use ngfxe_pc::fbus::Memory;
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Script, Step as Request};
 use ngfxe_pc::files::{FileAnswer, FileStep, Service};
-use ngfxe_pc::irda;
 /// The folder-browsing put a plan's folder-browsing route becomes (`ngfxe-pc`'s).
 pub use ngfxe_pc::job::FolderPut;
 use ngfxe_pc::job::{Job, JobError, Outcome};
@@ -319,6 +319,18 @@ impl Install {
     #[must_use]
     pub fn sends(&self, whole: u64) -> bool {
         self.drive.as_ref().is_none_or(|d| d.sends(whole))
+    }
+
+    /// Whether the job under way, its first, never reached the phone where it ends with `e`: the phone has nothing of the
+    /// plan, and its person was shown nothing. An error that may come later too, with the file on its way, doesn't say so.
+    #[must_use]
+    pub fn unmet(&self, e: &JobError) -> bool {
+        match e {
+            JobError::Irda(Error::NotFound(_))
+            | JobError::Link(Error::Bluetooth(Trouble::NotFound | Trouble::NotTaken)) => true,
+            JobError::Link(Error::Timeout(_)) => self.drive.as_ref().is_some_and(DrivePut::looks),
+            _ => false,
+        }
     }
 
     /// Steps with PC Suite's service.
@@ -930,8 +942,8 @@ impl Install {
         if let Err(e) = r {
             self.why = match e {
                 // into its Inbox a phone lets a file by its person's word
-                JobError::Irda(irda::Error::Refused { code: 0xC1 | 0xC3, .. })
-                | JobError::Link(irda::Error::Refused { code: 0xC1 | 0xC3, .. })
+                JobError::Irda(Error::Refused { code: 0xC1 | 0xC3, .. })
+                | JobError::Link(Error::Refused { code: 0xC1 | 0xC3, .. })
                     if matches!(self.plan.recipe, InstallRecipe::ObexInbox { .. }) =>
                 {
                     Why::Declined
@@ -941,7 +953,7 @@ impl Install {
         }
         let o = r.as_ref().map_err(|e| match e {
             // folder browsing's refusal: the phone's response code in words
-            JobError::Irda(irda::Error::Refused { what, code }) => format!(
+            JobError::Irda(Error::Refused { what, code }) => format!(
                 "{}: {} (the phone's answer to OBEX {what}: {code:#04x})",
                 self.doing,
                 obex::response_words(*code)

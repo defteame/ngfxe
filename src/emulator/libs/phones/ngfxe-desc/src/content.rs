@@ -486,6 +486,13 @@ impl ContentCaps {
         self.transports.iter().find(|c| c.transport == t)
     }
 
+    /// Whether its links are taken in the order of its routes, nobody asked for one: a build with USB or Bluetooth and
+    /// no FBUS cable. That cable is always there, so every file would go by it, and a person may choose another.
+    pub fn in_order(&self) -> bool {
+        let any = |t| self.transport(t).is_some();
+        !any(Transport::Fbus) && (any(Transport::Usb) || any(Transport::Bluetooth))
+    }
+
     /// Whether the build sends files by the transport.
     pub fn sends_by(&self, t: Transport) -> bool {
         self.sends.iter().any(|c| c.transport == t)

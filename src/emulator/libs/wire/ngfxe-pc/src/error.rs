@@ -11,6 +11,8 @@ use core::fmt;
 pub enum Error {
     /// The phone did not do what the flow waited for; the message says what.
     Timeout(String),
+    /// Nobody answered the search for the phone over infrared; the message says so. The phone has nothing from the PC.
+    NotFound(String),
     /// The far end closed the air.
     Closed,
     /// The phone sent something the peer cannot continue from.
@@ -65,7 +67,7 @@ impl fmt::Display for Trouble {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Timeout(s) | Error::Protocol(s) | Error::Keep(s) => f.write_str(s),
+            Error::Timeout(s) | Error::NotFound(s) | Error::Protocol(s) | Error::Keep(s) => f.write_str(s),
             Error::Closed => f.write_str("the emulator closed the air"),
             Error::Bluetooth(t) => write!(f, "{t}"),
             Error::Refused { what, code } => write!(f, "OBEX {what}: the phone answered {code:#04x}"),

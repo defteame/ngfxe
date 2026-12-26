@@ -197,9 +197,18 @@ const VIA_IN_WORDS: Record<Via, string> = {
 /** Send by's choice that keeps each kind's own first way (nothing kept). */
 export const EACH_OWN = "Best for each file";
 
-/** The way a phone's kept Send by names among the ways its face offers; null: none kept, each kind its own first. */
+/** Whether a phone takes its ways in order by itself, nobody asked for one: it has USB or Bluetooth, and not the FBUS
+ *  cable, by which every file would go. */
+const inOrder = (ways: readonly SendWay[]): boolean =>
+  !ways.some((w) => w.via === "cable") && ways.some((w) => w.via === "usb" || w.via === "bluetooth");
+
+/** Whether a person chooses among the ways a phone's face offers. */
+export const choosesWay = (ways: readonly SendWay[]): boolean => ways.length > 1 && !inOrder(ways);
+
+/** The way a phone's kept Send by names among the ways its face offers; null: none kept, each kind its own first, or the
+ *  phone takes its ways in order. */
 export function sendVia(sendBy: string, ways: readonly SendWay[]): Via | null {
-  return ways.find((w) => w.via === sendBy)?.via ?? null;
+  return inOrder(ways) ? null : (ways.find((w) => w.via === sendBy)?.via ?? null);
 }
 
 /** Why an item goes another way than the one chosen: the chosen way does not take its kind (null where it does, or

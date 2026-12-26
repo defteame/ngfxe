@@ -85,6 +85,35 @@ describe("Send by", () => {
     expect(screen.queryByLabelText("Send by")).toBeNull();
   });
 
+  it("offers Bluetooth beside the FBUS cable", async () => {
+    const { queue } = await panel([...WAYS, { via: "bluetooth", before: ["Turn on Bluetooth"] }]);
+    const box = screen.getByLabelText<HTMLSelectElement>("Send by");
+    expect([...box.options].map((o) => o.textContent)).toEqual([EACH_OWN, "Cable", "Infrared", "Bluetooth"]);
+    fireEvent.change(box, { target: { value: "bluetooth" } });
+    expect(queue).toHaveBeenLastCalledWith({ op: "prefer", via: "bluetooth" });
+  });
+
+  it("is not offered where the phone has only USB or Bluetooth: it goes by the first that comes up, which its card says", async () => {
+    const words = "Gallery › Images, over the USB cable";
+    const { h, queue } = await panel(
+      [
+        { via: "usb", before: [] },
+        { via: "bluetooth", before: [] },
+      ],
+      { phone: "Demo Phone", items: [{ ...CARD, routes: [{ via: "usb", words, before: [], after: [] }] }] },
+    );
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByText(words)).toBeInTheDocument();
+    // a way kept from before is none of its own
+    h.core.install = vi.fn();
+    act(() => {
+      const p = h.store.getState().phone;
+      if (p) h.store.setState({ phone: { ...p, options: { ...p.options, send_by: "bluetooth" } } });
+      h.store.getState().installFiles([new File(["x"], "a.jar")]);
+    });
+    expect(queue).toHaveBeenLastCalledWith({ op: "prefer", via: null });
+  });
+
   it("tells the queue the way before each install", async () => {
     const { h, queue } = await panel(WAYS);
     h.core.install = vi.fn();

@@ -35,7 +35,9 @@ impl Why {
             JobError::Fbus(fbus::Error::NoAnswer(_)) => Why::NoAnswer,
             JobError::Fbus(fbus::Error::Malformed(_) | fbus::Error::NotServed(_)) => Why::Other,
             JobError::Irda(e) | JobError::Link(e) => match e {
-                Error::Timeout(_) | Error::Bluetooth(Trouble::NotFound | Trouble::NotTaken) => Why::NoAnswer,
+                Error::Timeout(_) | Error::NotFound(_) | Error::Bluetooth(Trouble::NotFound | Trouble::NotTaken) => {
+                    Why::NoAnswer
+                }
                 Error::Closed => Why::Stopped,
                 Error::Refused { code, .. } => Why::of_code(*code),
                 Error::Bluetooth(Trouble::NotAccepted | Trouble::WrongCode | Trouble::NotPaired) => Why::Declined,
@@ -81,6 +83,7 @@ mod tests {
         assert_eq!(refused(0xD0), Why::Other);
         let link = |e| Why::of(&JobError::Link(e));
         assert_eq!(link(Error::Timeout(String::new())), Why::NoAnswer);
+        assert_eq!(link(Error::NotFound(String::new())), Why::NoAnswer);
         assert_eq!(link(Error::Bluetooth(Trouble::NotFound)), Why::NoAnswer);
         assert_eq!(link(Error::Bluetooth(Trouble::WrongCode)), Why::Declined);
         assert_eq!(link(Error::Closed), Why::Stopped);

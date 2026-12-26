@@ -151,6 +151,11 @@ impl DrivePut {
         self.at == At::Look
     }
 
+    /// Whether the job under way only looks where the file would go: it carries nothing of it.
+    pub(crate) fn looks(&self) -> bool {
+        matches!(self.at, At::Drives | At::Entries)
+    }
+
     /// Whether a job's progress to `whole` bytes in all is the file's; the folder it goes to is read first.
     pub(crate) fn sends(&self, whole: u64) -> bool {
         self.at == At::Write && whole == self.size

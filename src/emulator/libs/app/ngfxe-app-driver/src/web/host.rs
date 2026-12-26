@@ -576,13 +576,13 @@ impl Host for Services {
         out.extend(self.sounds_ready.borrow_mut().drain(..));
     }
 
-    /// The PC module's hook, called with the slice's news: the guest time and step (`BigInt`s), the links the PC holds
-    /// (bits: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB), the phone's bytes on each (an array of `Uint8Array`s in that order), the
-    /// notes on each (an array of arrays of strings), the links a restore re-plugged (bits), whether there is a SIM card in
-    /// the phone, and whether a link the PC is there on is opened now ([`PcIn::opens`], which the PC module has no use for);
-    /// it answers `{ out, want, there, cable_in, cable_again, cable_free, lines, busy }` (the PC module's
-    /// `VirtualPc.exchange`), or `late: true` beside them while that module is still loading ([`PcOut::late`]). The hook calls
-    /// nothing of this module: the core is borrowed while it runs.
+    /// The PC module's hook, called with the slice's news: the guest time and step (`BigInt`s), the links the phone can be
+    /// met on and those the PC holds (bits: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB), the phone's bytes on each (an array of
+    /// `Uint8Array`s in that order), the notes on each (an array of arrays of strings), the links a restore re-plugged
+    /// (bits), whether there is a SIM card in the phone, and whether a link the PC is there on is opened now
+    /// ([`PcIn::opens`], which the PC module has no use for); it answers `{ out, want, there, cable_in, cable_again,
+    /// cable_free, lines, busy }` (the PC module's `VirtualPc.exchange`), or `late: true` beside them while that module is
+    /// still loading ([`PcOut::late`]). The hook calls nothing of this module: the core is borrowed while it runs.
     fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
         let hook = self.pc_hook.as_ref()?;
         let bits = |f: fn(&Seen) -> bool| x.links.iter().rev().fold(0, |b, l| (b << 1) | u8::from(f(l)));
@@ -592,6 +592,7 @@ impl Host for Services {
         let args = Array::new();
         args.push(&js_sys::BigInt::from(x.guest_ns).into());
         args.push(&js_sys::BigInt::from(x.steps).into());
+        args.push(&JsValue::from(bits(|l| l.live)));
         args.push(&JsValue::from(bits(|l| l.held)));
         args.push(&bytes);
         args.push(&notes);

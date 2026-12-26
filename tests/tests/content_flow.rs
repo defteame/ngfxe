@@ -401,7 +401,7 @@ fn infrared_waits_for_the_person_s_step_and_a_retry_goes_again() {
             },
             Update::Finished {
                 id,
-                result: Err(JobError::Irda(irda::Error::Timeout(String::from(
+                result: Err(JobError::Irda(irda::Error::NotFound(String::from(
                     "no device answered the discovery (is infrared on?)",
                 )))),
             },

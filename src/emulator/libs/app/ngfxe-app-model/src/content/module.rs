@@ -77,6 +77,8 @@ struct Engines {
     pcs: [Option<Box<Pc>>; cable::LINKS],
     now: Duration,
     links: [bool; cable::LINKS],
+    /// The links the phone can be met on now ([`Seen::live`]).
+    live: [bool; cable::LINKS],
 }
 
 impl Engines {
@@ -103,6 +105,10 @@ impl PcPort for Engines {
         if let Some(pc) = self.pcs[index(link)].as_mut() {
             pc.stop(id, CANCELLED);
         }
+    }
+
+    fn live(&self, link: Transport) -> bool {
+        self.live[index(link)]
     }
 }
 
@@ -168,6 +174,7 @@ impl PcModule {
                 pcs,
                 now: Duration::ZERO,
                 links: phone.links,
+                live: Default::default(),
             },
             lines: Vec::new(),
             steps: 0,
@@ -350,6 +357,7 @@ impl PcModule {
         // the guest time went back: a snapshot was loaded (its restore says so too, `Seen::replugged`)
         let back = guest < self.engines.now;
         self.engines.now = guest;
+        self.engines.live = core::array::from_fn(|k| seen[k].live);
         self.steps = steps;
         let mut ups: Vec<(Transport, Update)> = Vec::new();
         for (k, s) in seen.iter().enumerate() {

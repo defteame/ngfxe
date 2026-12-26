@@ -1161,6 +1161,11 @@ fn over_bluetooth(build: &str) {
     assert!(words.contains("Bluetooth"), "{test}: {words}");
     say(&format!("{test}: Bluetooth off: {words}"));
 
+    // it waits for as long as the person takes, and nothing of it goes another way
+    page.rest(Duration::from_secs(70));
+    let s = page.stage_of(0, Duration::from_secs(1), |_| true);
+    assert!(matches!(s, Stage::WaitingLink { step: true, .. }), "{test}: {s:?}");
+
     // Menu, Settings, Connectivity, Bluetooth, Bluetooth, On, the phone's name OK
     press(
         &mut page,

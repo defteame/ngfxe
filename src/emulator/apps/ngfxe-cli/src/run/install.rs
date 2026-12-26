@@ -191,6 +191,10 @@ impl Installing {
         if s.link_available(LinkId::BT) {
             links.push(ngfxe_desc::content::Transport::Bluetooth);
         }
+        if let Some(over) = prefer.filter(|_| caps.is_some_and(ngfxe_desc::content::ContentCaps::in_order)) {
+            // its links go in order, nobody asked; a command names one
+            links.retain(|l| *l == over);
+        }
         let opts = FlowOptions {
             links,
             prefer,

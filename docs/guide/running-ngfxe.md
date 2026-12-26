@@ -200,14 +200,23 @@ Where the phone takes content by more than one way, *Send by* at the top of the 
 anything is sent: *Cable*, *Infrared*, *Bluetooth*, or *Best for each file* (each kind's own first way).
 
 - The phone keeps the choice, and an export takes it along.
-- With *Infrared* or *Bluetooth*, the queue says first what to do on the phone (turn it on). Over Bluetooth the phone
-  then asks whether the file from "ngfxe PC" may come.
+- With *Infrared* or *Bluetooth*, the queue says first what to do on the phone (turn it on). What goes by Bluetooth
+  waits until it is on.
 - A file the chosen way does not take goes by the way that does, and its row says so.
 - A row waiting its turn can still change its way.
-- What waits for infrared or Bluetooth does not hold up what goes by cable.
+- What waits for infrared does not hold up what goes by cable.
 - *Cancel* on a row that waits or is being sent takes it out of the queue, and the next one goes on. What the phone
   already took of it is deleted again. If the phone keeps any of it (a file you changed on the phone meanwhile), the
   row says which file to delete in *Phone content*. *Cancel all* does that for every row that waits or is being sent.
+
+The 7610 and the 6600 have no *Send by*: the file goes by what the phone has on, and its row says which way.
+
+- The 7610 takes the USB cable, with nothing to turn on.
+- The 6600 takes infrared or Bluetooth, whichever is on in the phone, and infrared if both are. With neither on, the row
+  asks for infrared; turn Bluetooth on instead, and the file goes that way.
+- Over Bluetooth the phone asks whether the file from "ngfxe PC" may come.
+- Another way is tried only if the first did not come up at all. Once the phone has answered or asked you something, the
+  file is not sent by another way: the row says why it stopped, and *Send again* goes the same way.
 
 The 7610 takes files and apps over its USB cable. ngfxe puts the cable into the phone by itself and takes it out again
 afterwards. A headset comes out for it and goes back in. An app brings up the phone's own installer: answer its
@@ -525,8 +534,8 @@ Gammu's `proxyobex` does not work with these phones.
 A phone with Bluetooth finds a computer around it, *ngfxe PC*, as soon as its Bluetooth is on. So far these are the 6600
 and the 7610 (*Menu › Connect. › Bluetooth* on both), and the 6230 (*Menu › Settings › Connectivity › Bluetooth*).
 
-- Files go to the phone with [*Send by*](#installing-content) set to *Bluetooth*, and come from it with *Send › Via
-  Bluetooth* ([files from the phone](#files-from-the-phone)).
+- Files go to the phone by it [as any content does](#installing-content), and come from it with *Send › Via Bluetooth*
+  ([files from the phone](#files-from-the-phone)).
 - If the phone asks for a passcode for *ngfxe PC*, it is 1234.
 - *Bluetooth headset*, in the phone's Configuration, puts a second device beside it, *ngfxe Headset*. Its passcode is
   0000. The phone finds it, pairs with it and connects to it as to a real one (on the 6600, *Bluetooth › Paired

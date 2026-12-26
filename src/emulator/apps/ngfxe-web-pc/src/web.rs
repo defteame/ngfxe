@@ -105,9 +105,10 @@ impl VirtualPc {
     }
 
     /// One slice's exchange (`ngfxe_app_model::content::module::PcModule::exchange`): the machine's guest time
-    /// (nanoseconds) and step; the links whose cable the PC holds (`held`, bits as the constructor's `links`); the phone's
-    /// `bytes` (a `Uint8Array` a link) and the `notes` on waiting work (an array of strings a link), both in the bits'
-    /// order; the links a restore re-plugged (`replugged`, bits); whether there is a SIM `card` in the phone. Returns
+    /// (nanoseconds) and step; the links the phone can be met on (`live`, bits as the constructor's `links`) and those whose
+    /// cable the PC holds (`held`, bits); the phone's `bytes` (a `Uint8Array` a link) and the `notes` on waiting work (an
+    /// array of strings a link), both in the bits' order; the links a restore re-plugged (`replugged`, bits); whether there
+    /// is a SIM `card` in the phone. Returns
     /// `{ out, want, there, cable_in, cable_again, cable_free, lines, busy }`: the PC's bytes for each link, the links it
     /// wants and those it is there on with no work (bits), whether the USB cable goes into the phone now, whether it goes
     /// out and in again because the phone has not noticed it, whether nothing needs it any more, lines for the phone's log,
@@ -123,6 +124,7 @@ impl VirtualPc {
         &mut self,
         guest_ns: u64,
         steps: u64,
+        live: u8,
         held: u8,
         bytes: &Array,
         notes: &Array,
@@ -132,6 +134,7 @@ impl VirtualPc {
         let seen: [Seen; LINKS] = core::array::from_fn(|k| {
             let (at, bit) = (k as u32, 1 << k);
             Seen {
+                live: live & bit != 0,
                 held: held & bit != 0,
                 bytes: bytes
                     .get(at)

@@ -24,6 +24,8 @@ pub struct PcIdent {
 /// What the machine's far end of one link saw since the last exchange.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Seen {
+    /// The phone can be met on it: a cable always, infrared or Bluetooth while the phone has it on.
+    pub live: bool,
     /// The PC holds the cable: its engine runs, and the phone's bytes are its input.
     pub held: bool,
     /// The phone's bytes.

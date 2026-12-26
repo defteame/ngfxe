@@ -24,6 +24,13 @@
 //! What goes into a phone's Inbox is sent, not installed ([`Stage::Sent`]): the phone's person does the rest. A program is
 //! installed once the phone's own list has it, which whoever reads the list says ([`QueueCmd::Listed`]).
 //!
+//! A build with USB or Bluetooth and no FBUS cable takes its links in the order of its routes
+//! ([`ContentCaps::in_order`]), and an item's view has the one it goes by. Of those that a person switches on in the
+//! phone it is the first that is on; with none on, the item asks for its first, and goes by whichever comes on. The
+//! next is tried only where the one before never came up: once the phone answered, asked its person or took a part, the
+//! item stops there and isn't sent again by another way. An item whose person chose Bluetooth goes by it alone, and
+//! waits until the phone has it on.
+//!
 //! A program put on a drive and opened there by the phone keeps its link until its person is done with the phone's installer
 //! ([`PhoneAsk::Install`]): the phone runs one at a time. That it is installed is seen on the drive, as the phone then
 //! deletes the file. One the phone was left alone with ([`QueueCmd::Listed`], not there) leaves the link to the next item;
@@ -57,6 +64,13 @@ pub trait PcPort {
 
     /// Stops the job `id` on `link`, whether it runs or waits its turn: it ends [`JobError::Stopped`] as its update says.
     fn stop(&mut self, link: Transport, id: JobId);
+
+    /// Whether the phone can be met on `link` now: over a cable always, over infrared or Bluetooth while the phone has it
+    /// on. A port that can't tell says yes.
+    fn live(&self, link: Transport) -> bool {
+        let _ = link;
+        true
+    }
 }
 
 /// Why the virtual PC stopped an item's job that the person cancelled.
@@ -67,7 +81,8 @@ pub const CANCELLED: &str = "cancelled";
 pub struct FlowOptions {
     /// The links a route may take (every one by default: the virtual PC opens each on demand).
     pub links: Vec<Link>,
-    /// The link a new item's route takes where the build offers one over it; `None`: the build's first route.
+    /// The link a new item's route takes where the build offers one over it; `None`: the build's first route, as for a
+    /// build that takes its links in order.
     pub prefer: Option<Link>,
     /// How the jobs are made: the file system's patience, how long the infrared jobs look for the phone.
     pub jobs: JobOptions,
@@ -104,6 +119,12 @@ struct Entry {
     content: Option<Content>,
     routes: Vec<&'static Route>,
     route: Option<usize>,
+    /// The phone answered to it by that route: sent again, it goes by no other.
+    met: bool,
+    /// The links that never came up for it though they were on, by their lanes.
+    tried: [bool; LANES.len()],
+    /// None of the links it may go by is on in the phone: it waits for its person to switch one on.
+    off: bool,
     /// The folder a person put it into.
     into: Option<PutInto>,
     plan: Option<InstallPlan>,
@@ -118,6 +139,11 @@ struct Entry {
 impl Entry {
     fn bytes(&self) -> u64 {
         self.plan.as_ref().map_or(0, InstallPlan::bytes)
+    }
+
+    /// Whether it waits its turn, or for a link to come on.
+    fn queued(&self) -> bool {
+        self.stage == Stage::Checked || self.off
     }
 
     /// Whether the phone's own list tells that it is installed ([`RouteView::listed`]).
@@ -149,6 +175,10 @@ struct Current {
     job: Option<(Transport, JobId)>,
     /// Whether that job has started (the link is its).
     started: bool,
+    /// The phone answered a job of it, asked its person, or took a part of it.
+    met: bool,
+    /// Its link never came up ([`Install::unmet`]).
+    unmet: bool,
     /// The job's result once it finished: the next job is made from it at the next pump.
     result: Option<Result<Outcome, JobError>>,
     /// Why the phone never came to answer who it is; else the install says why it stopped ([`Install::why`]).
@@ -255,19 +285,21 @@ const fn link_of(v: Via) -> Link {
 }
 
 /// A route: where the content lands, the folder `into` where a person chose one and the route takes it there, and the link
-/// the PC hands it over by.
-fn route_words(r: &Route, into: Option<&PutInto>) -> String {
-    let via = match r.transport {
-        Link::Fbus => "cable",
-        Link::Irda => "infrared",
-        Link::Bluetooth => "Bluetooth",
-        Link::Usb => "USB cable",
+/// the PC hands it over by: a choice's, or the one taken (`one`).
+fn route_words(r: &Route, into: Option<&PutInto>, one: bool) -> String {
+    let by = match r.transport {
+        Link::Fbus if one => ", over the cable",
+        Link::Irda if one => ", over infrared",
+        Link::Fbus => " (cable)",
+        Link::Irda => " (infrared)",
+        Link::Bluetooth => ", over Bluetooth",
+        Link::Usb => ", over the USB cable",
     };
     let lands = match into {
         Some(i) if goes_into(&r.recipe) => i.words.as_str(),
         _ => r.lands,
     };
-    format!("{lands} ({via})")
+    format!("{lands}{by}")
 }
 
 /// Why an install stopped, for the frontends.
@@ -442,6 +474,7 @@ impl Flow {
             }
             None => Stage::Cancelled { words: String::new() },
         };
+        e.off = false;
         e.stage = stage;
         self.lines.push(format!("{} {}: {}", e.id, e.title, e.stage.words()));
         self.changed = true;
@@ -475,6 +508,7 @@ impl Flow {
                 bytes: f.bytes,
             })
             .collect();
+        let one = self.in_order();
         let mut ids = Vec::new();
         for (from, r) in gather_from(&items) {
             let names: Vec<String> = from
@@ -492,6 +526,9 @@ impl Flow {
                 content: None,
                 routes: Vec::new(),
                 route: None,
+                met: false,
+                tried: Default::default(),
+                off: false,
                 into: None,
                 plan: None,
                 stage: Stage::Checked,
@@ -512,6 +549,7 @@ impl Flow {
                         let preferred = self
                             .opts
                             .prefer
+                            .filter(|_| !caps.in_order())
                             .and_then(|p| e.routes.iter().position(|r| r.transport == p));
                         e.route = (!e.routes.is_empty()).then(|| preferred.unwrap_or(0));
                     }
@@ -533,7 +571,7 @@ impl Flow {
                     e.bytes(),
                     e.route
                         .and_then(|k| e.routes.get(k))
-                        .map_or_else(String::new, |r| route_words(r, e.into.as_ref()))
+                        .map_or_else(String::new, |r| route_words(r, e.into.as_ref(), one))
                 ),
             };
             self.lines.push(line);
@@ -577,9 +615,96 @@ impl Flow {
         }
     }
 
+    /// Whether the build takes its links in order, nobody asked.
+    fn in_order(&self) -> bool {
+        self.caps.is_some_and(ContentCaps::in_order)
+    }
+
+    /// Which links the phone can be met on, by their lanes: one with nothing to switch on in the phone always.
+    fn on(&self, port: &dyn PcPort) -> [bool; LANES.len()] {
+        let mut on = LANES.map(|t| port.live(t));
+        for c in self.caps.map_or(&[][..], |c| c.transports) {
+            on[lane(transport_of(c.transport))] |= c.before.is_empty();
+        }
+        on
+    }
+
+    /// The queued items, each on its way: the build's links in order, or the one its person chose.
+    fn ways(&mut self, port: &dyn PcPort) {
+        if !self.items.iter().any(Entry::queued) {
+            return;
+        }
+        let (one, on) = (self.in_order(), self.on(port));
+        for k in 0..self.items.len() {
+            if !self.items[k].queued() {
+                continue;
+            }
+            if one {
+                self.way(k, on);
+            } else {
+                self.chosen_way(k, on);
+            }
+        }
+    }
+
+    /// The item `k` goes by its route and no other. By Bluetooth it waits, with the step, until the phone has it on.
+    fn chosen_way(&mut self, k: usize, on: [bool; LANES.len()]) {
+        let e = &mut self.items[k];
+        let route = e.route.and_then(|n| e.routes.get(n));
+        let off = route.is_some_and(|r| r.transport == Link::Bluetooth) && !on[lane(Transport::Bluetooth)];
+        if e.off == off {
+            return;
+        }
+        e.off = off;
+        e.stage = if off { step_of(e) } else { Stage::Checked };
+        self.lines.push(format!("{} {}: {}", e.id, e.title, e.stage.words()));
+        self.changed = true;
+    }
+
+    /// The item `k` goes by the first of its routes whose link is on in the phone (`on`), one that was tried in vain left
+    /// out; an item the phone answered to, by its own alone. With none on it asks for the first. Where every one was tried
+    /// it stays as it is.
+    fn way(&mut self, k: usize, on: [bool; LANES.len()]) {
+        let e = &mut self.items[k];
+        // a link that went off may be switched on again
+        for (tried, on) in e.tried.iter_mut().zip(on) {
+            *tried &= on;
+        }
+        let link = |n: usize| lane(transport_of(e.routes[n].transport));
+        let mut open = (0..e.routes.len()).filter(|&n| !e.tried[link(n)] && (!e.met || e.route == Some(n)));
+        let is_on = |&n: &usize| on[link(n)];
+        let (n, off) = match (open.clone().find(is_on), open.next()) {
+            (Some(n), _) => (n, false),
+            (None, Some(n)) => (n, true),
+            (None, None) => return,
+        };
+        if e.route == Some(n) && e.off == off && e.queued() {
+            return;
+        }
+        let mut e = self.items.remove(k);
+        e.route = Some(n);
+        self.plan(&mut e);
+        e.off = off && e.stage == Stage::Checked;
+        if e.off {
+            e.stage = step_of(&e);
+        }
+        let line = match &e.stage {
+            Stage::Checked => format!(
+                "{} {}: goes {}",
+                e.id,
+                e.title,
+                route_words(e.routes[n], e.into.as_ref(), true)
+            ),
+            stage => format!("{} {}: {}", e.id, e.title, stage.words()),
+        };
+        self.lines.push(line);
+        self.changed = true;
+        self.items.insert(k, e);
+    }
+
     /// Another route for an item that is not running ([`crate::content`]).
     fn choose(&mut self, item: u32, route: usize) {
-        if self.installs(item) {
+        if self.installs(item) || self.in_order() {
             return;
         }
         let Some(k) = self.items.iter().position(|e| e.id == item) else {
@@ -588,7 +713,7 @@ impl Flow {
         let mut e = self.items.remove(k);
         if route < e.routes.len() && e.route != Some(route) {
             e.route = Some(route);
-            if e.stage == Stage::Checked
+            if e.queued()
                 || matches!(
                     e.stage,
                     Stage::Refused {
@@ -597,6 +722,7 @@ impl Flow {
                     }
                 )
             {
+                e.off = false;
                 self.plan(&mut e);
             }
             self.changed = true;
@@ -616,6 +742,10 @@ impl Flow {
         self.seq += 1;
         e.seq = self.seq;
         self.tidy.extend(e.leftover.take());
+        if self.in_order() && !e.met && !e.routes.is_empty() {
+            e.route = Some(0);
+        }
+        e.tried = Default::default();
         self.plan(&mut e);
         let line = format!("{} {}: again: {}", e.id, e.title, e.stage.words());
         self.lines.push(line);
@@ -631,6 +761,8 @@ impl Flow {
             self.tidying = None;
             return;
         }
+        // its job began once the phone had the link on
+        let is_on = self.in_order() || link == Transport::Bluetooth;
         let Some(cur) = self.current[lane(link)].as_mut() else {
             return;
         };
@@ -684,9 +816,9 @@ impl Flow {
                         total,
                     },
                     // the file is there: its opening, and the looks whether its installer is done, say nothing new
-                    Transport::Bluetooth | Transport::Usb if cur.sent_before > 0 => return,
-                    Transport::Irda | Transport::Bluetooth => air_waits(e),
-                    Transport::Usb => Stage::Connecting,
+                    _ if is_on && cur.sent_before > 0 => return,
+                    _ if is_on => Stage::Connecting,
+                    _ => step_of(e),
                 };
             }
             Update::Note { text, .. } => {
@@ -700,6 +832,7 @@ impl Flow {
             // the bytes of what the phone lists are no part of the item
             Update::Progress { total: whole, .. } if !cur.install.sends(*whole) => {}
             Update::Progress { done, total: whole, .. } => {
+                cur.met = true;
                 cur.job_total = *whole;
                 let sent = cur.sent_before.saturating_add(*done).min(total);
                 // everything sent: the phone checks and files what it got
@@ -724,6 +857,7 @@ impl Flow {
             }
             // over Bluetooth the phone asks its person before it takes anything
             Update::Asks { what: Some(what), .. } => {
+                cur.met = true;
                 let (words, ask) = match what {
                     Ask::Accept => (String::from("to be accepted"), PhoneAsk::Accept),
                     Ask::Code(code) => (format!("the code {code}"), PhoneAsk::Code { code: code.clone() }),
@@ -749,6 +883,7 @@ impl Flow {
             Update::Counted { .. } | Update::Bluetooth(_) | Update::Headset(_) | Update::Arrival(_) => {}
             Update::Finished { result, .. } => {
                 if result.is_ok() {
+                    cur.met = true;
                     cur.sent_before = cur.sent_before.saturating_add(cur.job_total);
                 }
                 cur.job_total = 0;
@@ -782,6 +917,7 @@ impl Flow {
         for (link, id) in core::mem::take(&mut self.stops) {
             port.stop(link, id);
         }
+        self.ways(&*port);
         for link in LANES {
             while self.pump_link(link, port, now) {}
         }
@@ -817,6 +953,7 @@ impl Flow {
                 return false; // a job runs, or the phone is let start
             };
             if cur.installing {
+                cur.unmet = !cur.met && r.as_ref().is_err_and(|e| cur.install.unmet(e));
                 let next = cur.install.next(&r);
                 self.follow(link, next, port, refused_by(&r));
                 return true;
@@ -857,6 +994,7 @@ impl Flow {
         let Some(k) = self.next_on(link) else {
             return false;
         };
+        let one = self.in_order();
         let e = &mut self.items[k];
         let Some(plan) = e.plan.clone() else { return false };
         let cable = link == Transport::Fbus;
@@ -869,7 +1007,7 @@ impl Flow {
             e.title,
             e.route
                 .and_then(|r| e.routes.get(r))
-                .map_or_else(String::new, |r| route_words(r, e.into.as_ref()))
+                .map_or_else(String::new, |r| route_words(r, e.into.as_ref(), one))
         );
         self.lines.push(line);
         self.begun[lane(link)] = true;
@@ -882,6 +1020,8 @@ impl Flow {
             named: None,
             job: None,
             started: false,
+            met: false,
+            unmet: false,
             result: None,
             why: None,
             cancel: false,
@@ -934,6 +1074,7 @@ impl Flow {
 
     /// What the install said next: its job to the port, or its end.
     fn follow(&mut self, on: Transport, next: Next, port: &mut dyn PcPort, by: RefusedBy) {
+        let one = self.in_order();
         let Some(cur) = self.current[lane(on)].as_mut() else {
             return;
         };
@@ -956,14 +1097,17 @@ impl Flow {
                                     words: String::from("cable"),
                                     step: false,
                                 },
-                                Transport::Irda | Transport::Bluetooth => air_waits(e),
-                                Transport::Usb => Stage::Connecting,
+                                _ if one || link == Transport::Bluetooth => Stage::Connecting,
+                                _ => step_of(e),
                             };
                             self.changed = true;
                         }
                         return;
                     }
-                    Err(why) => Stage::refused(why, RefusedBy::Link),
+                    Err(why) => {
+                        cur.unmet = !cur.met;
+                        Stage::refused(why, RefusedBy::Link)
+                    }
                 }
             }
             Next::Taken(name) => {
@@ -1009,12 +1153,19 @@ impl Flow {
                 left: cur.install.left(),
             },
         };
+        let (met, unmet) = (cur.met, cur.unmet && matches!(end, Stage::Refused { .. }));
         let e = &mut self.items[k];
         e.stage = end;
+        e.met |= met;
         let line = format!("{} {}: {}", e.id, e.title, e.stage.words());
         self.lines.push(line);
         self.current[lane(on)] = None;
         self.changed = true;
+        if unmet && self.in_order() {
+            self.items[k].tried[lane(on)] = true;
+            let on = self.on(&*port);
+            self.way(k, on);
+        }
     }
 
     /// The item `k` goes no further until its person says so: `stage`, said once.
@@ -1030,6 +1181,7 @@ impl Flow {
     /// The queue as the frontends show it.
     #[must_use]
     pub fn view(&self) -> ContentView {
+        let one = self.in_order();
         ContentView {
             phone: self.caps.map_or_else(String::new, |c| c.title.to_owned()),
             items: self
@@ -1044,9 +1196,11 @@ impl Flow {
                     routes: e
                         .routes
                         .iter()
-                        .map(|r| RouteView {
+                        .enumerate()
+                        .filter(|&(n, _)| !one || Some(n) == e.route)
+                        .map(|(_, r)| RouteView {
                             via: via_of(r.transport),
-                            words: route_words(r, e.into.as_ref()),
+                            words: route_words(r, e.into.as_ref(), one),
                             before: self
                                 .caps
                                 .and_then(|c| c.transport(r.transport))
@@ -1056,7 +1210,7 @@ impl Flow {
                             listed: e.lists(r),
                         })
                         .collect(),
-                    route: e.route,
+                    route: if one { e.route.map(|_| 0) } else { e.route },
                     stage: e.stage.clone(),
                     warnings: e.warnings.clone(),
                 })
@@ -1124,7 +1278,7 @@ impl Flow {
     #[must_use]
     pub fn busy(&self) -> bool {
         self.current.iter().any(Option::is_some)
-            || self.items.iter().any(|e| e.stage == Stage::Checked)
+            || self.items.iter().any(Entry::queued)
             || !self.tidy.is_empty()
             || self.tidying.is_some()
     }
@@ -1145,9 +1299,8 @@ const fn sent(s: &Stage) -> bool {
     matches!(s, Stage::Sending { done, .. } if *done > 0)
 }
 
-/// What a route over the air waits for: the person's step (turning the phone's infrared or Bluetooth on), else the PC
-/// looking for the phone (which it does meanwhile too).
-fn air_waits(e: &Entry) -> Stage {
+/// The person's step that a route over the air waits for: turning the phone's infrared or Bluetooth on.
+fn step_of(e: &Entry) -> Stage {
     let steps: Vec<&str> = e.plan.as_ref().map(|p| p.before.clone()).unwrap_or_default();
     Stage::WaitingLink {
         words: if steps.is_empty() {

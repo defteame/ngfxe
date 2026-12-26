@@ -59,6 +59,7 @@ export class VirtualPc {
   exchange(
     guest_ns: bigint,
     steps: bigint,
+    live: number,
     held: number,
     bytes: Uint8Array[],
     notes: string[][],

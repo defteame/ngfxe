@@ -64,6 +64,10 @@ required-features = ["content"]
 name = "cable_tasks"
 required-features = ["content"]
 
+[[test]]
+name = "links_in_order"
+required-features = ["content", "wd2"]
+
 [dev-dependencies]
 # synthetic content for the PC module's tests
 ngfxe-content = { workspace = true, features = ["fixture"] }

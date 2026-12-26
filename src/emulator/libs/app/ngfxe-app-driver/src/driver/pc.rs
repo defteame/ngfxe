@@ -152,6 +152,7 @@ impl<E: Opens> Phone<E> {
             opens: false,
         };
         for (l, id) in x.links.iter_mut().zip(IDS) {
+            l.live = self.s.link_live(id);
             l.held = self.links.link_ref(id).is_some_and(|link| link.endpoint().pc_holds());
             (l.bytes, l.notes, l.replugged) = self.links.cable_take(id);
         }

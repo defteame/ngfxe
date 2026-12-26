@@ -32,7 +32,7 @@ import type { ItemView, QueueCmd, Via } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { brief, inTurn, isApp, percent, says, type Says } from "../../../model/content/says";
 import { FROM_THE_PHONE, howItComes, queueWords } from "../../../model/content/came";
-import { cancellable, EACH_OWN, ended, otherWayWords, sendVia, VIA_WORDS } from "../../../store/content";
+import { cancellable, choosesWay, EACH_OWN, ended, otherWayWords, sendVia, VIA_WORDS } from "../../../store/content";
 import { useApp, useAppStore } from "../../../store/context";
 import { Received } from "./Received";
 import { SaveAllCame } from "./SaveAllCame";
@@ -294,7 +294,7 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
         "pointer-events-auto flex min-h-0 w-full shrink flex-col gap-3 p-3",
         !band && "max-h-[min(100%,560px)]",
       )}
-      style={band ? { height: `${String(BAND_HEIGHT[ways.length > 1 ? "ways" : "plain"])}px` } : undefined}
+      style={band ? { height: `${String(BAND_HEIGHT[choosesWay(ways) ? "ways" : "plain"])}px` } : undefined}
       aria-label={title}
       data-install-panel=""
       data-toast-clear=""
@@ -335,7 +335,7 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
           <XIcon />
         </Button>
       </header>
-      {ways.length > 1 && !fromPhone ? (
+      {choosesWay(ways) && !fromPhone ? (
         <div className="flex shrink-0 flex-col gap-1.5" data-send-by="">
           <Label size="note" htmlFor={id}>
             Send by

@@ -349,12 +349,14 @@ impl Carrier for Tp<'_> {
 ///
 /// # Errors
 ///
-/// [`Error::Timeout`] when no device answered (is infrared on?); the air's.
+/// [`Error::NotFound`] when no device answered (is infrared on?); the air's.
 pub async fn discover(p: &mut Peer, timeout: Duration) -> Result<Discovery, Error> {
     let deadline = p.now() + timeout;
     p.log_info("looking for the phone");
     if !p.discover(deadline.saturating_sub(p.now()), Slots::Six).await? {
-        return Err(timed_out("no device answered the discovery (is infrared on?)"));
+        return Err(Error::NotFound(String::from(
+            "no device answered the discovery (is infrared on?)",
+        )));
     }
     let phone_nickname = p.phone_nickname();
     let hints: String = p.peer_info.iter().take(2).map(|b| format!("{b:02x}")).collect();
