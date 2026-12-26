@@ -798,7 +798,8 @@ export async function screen(p) {
 /** The operator's settings notes each phone the scenes start shows on its first start (ngfxe-vnet's `ota_registered`,
  *  on the app's GPRS cell), by product, and the keys that save each: the 6610i's (RM-37) two (internet and MMS
  *  settings, OTA format), each Options › View › Save; the 6220's (RH-20) and the 5140's (NPL-5) one (client
- *  provisioning), Options › Save; the 3220's (RH-37) one, Show, then Save in its details. */
+ *  provisioning), Options › Save; the 3220's (RH-37) one, Show, then Save in its details; the 6230's (RH-12) one,
+ *  Options › Show, then Save in its details. */
 export const SETTINGS_NOTE = {
   "RM-37": [
     ["lsk", "lsk", "lsk"],
@@ -807,6 +808,7 @@ export const SETTINGS_NOTE = {
   "RH-20": [["lsk", "down", "lsk"]],
   "NPL-5": [["lsk", "down", "select"]],
   "RH-37": [["select", "select"]],
+  "RH-12": [["lsk", "select", "select"]],
 };
 
 /** The operator's settings notes a phone of `product` shows and their keys (`SETTINGS_NOTE`), given by each caller of

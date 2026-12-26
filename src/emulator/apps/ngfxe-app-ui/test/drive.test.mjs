@@ -387,7 +387,7 @@ test("a flat screen has no shape and is never another: a blank, a uniform grey, 
   assert.equal(otherShape(picture([faint]), idle), true);
 });
 
-test("the operator's settings notes a phone shows: the 6610i's two, the 6220's, the 5140's and the 3220's one, another not known, in words", () => {
+test("the operator's settings notes a phone shows: the 6610i's two, the 6220's, the 5140's, the 3220's and the 6230's one, another not known, in words", () => {
   assert.deepEqual(takesSettingsNote("RM-37"), [
     ["lsk", "lsk", "lsk"],
     ["lsk", "lsk", "lsk"],
@@ -395,9 +395,10 @@ test("the operator's settings notes a phone shows: the 6610i's two, the 6220's, 
   assert.deepEqual(takesSettingsNote("RH-20"), [["lsk", "down", "lsk"]]);
   assert.deepEqual(takesSettingsNote("NPL-5"), [["lsk", "down", "select"]]);
   assert.deepEqual(takesSettingsNote("RH-37"), [["select", "select"]]);
+  assert.deepEqual(takesSettingsNote("RH-12"), [["lsk", "select", "select"]]);
   // the phones the scenes that answer the note start (pop-port, headset, the radio's journey, Try it, the sound's
   // return, the 5140's world, the 3220's stage layers)
-  assert.deepEqual(Object.keys(SETTINGS_NOTE).sort(), ["NPL-5", "RH-20", "RH-37", "RM-37"]);
+  assert.deepEqual(Object.keys(SETTINGS_NOTE).sort(), ["NPL-5", "RH-12", "RH-20", "RH-37", "RM-37"]);
   for (const other of ["AB-12", "", undefined, "toString"]) {
     assert.throws(() => takesSettingsNote(other), {
       message: `${other}: whether it takes the operator's settings note is not known (takesSettingsNote)`,
