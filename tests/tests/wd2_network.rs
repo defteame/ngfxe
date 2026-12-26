@@ -37,6 +37,9 @@
 //! here, decoded by the DSP. A snapshot taken at its end, started in a session of its own, still hears it. The phone then
 //! ends the call and dials: the far end answers and is heard again.
 //!
+//! The phone ends that call too, and somebody calls it right after: 300 ms after the key the network is still clearing the
+//! ended call, so the caller hears busy, and the phone calls out as before; 500 ms after the key it rings.
+//!
 //! It prints the counts and the step of the network's acceptance, never a block's bytes. No firmware byte is kept.
 
 use ngfxe_assembly::any::AnyNode;
@@ -85,6 +88,12 @@ const ANSWERS: u64 = 10 * SECOND;
 const CALL: u64 = 60 * SECOND;
 /// How long the phone rings before the call is answered: it takes the key once it shows the call \[S\].
 const RINGS: u64 = 2 * SECOND;
+/// A call that comes in so long after the End key finds the ended one still being cleared: the caller hears busy \[C:run\].
+const STILL_BUSY: u64 = 300 * SECOND / 1_000;
+/// So long after the key it is cleared, and the phone rings \[C:run\].
+const FREE_AGAIN: u64 = 500 * SECOND / 1_000;
+/// How long the network calls a phone that doesn't answer it.
+const PAGED: u64 = 15 * SECOND;
 /// The network's assignment of the traffic channel and the phone's first speech on it \[S\].
 const SETTLES: u64 = 2 * SECOND;
 /// Speech frames a second on a full-rate channel.
@@ -284,6 +293,21 @@ fn heard(s: &mut Session, ear: &mut Ear, line: &str, within: u64) -> Result<Opti
     }
 }
 
+/// Everything the network says in the next `steps` steps.
+fn lines(s: &mut Session, ear: &mut Ear, steps: u64) -> Result<Vec<String>, Failed> {
+    let (by, mut events, mut said) = (s.steps() + steps, Vec::new(), Vec::new());
+    while s.steps() < by {
+        on(s, SECOND / 10)?;
+        s.drain_events(&mut events);
+        ear.answer(s, &events);
+        said.extend(events.drain(..).filter_map(|e| match e {
+            Event::Net(n) => Some(n.line.text),
+            _ => None,
+        }));
+    }
+    Ok(said)
+}
+
 /// Runs until the question `asked` (its frame's RGB888 SHA-256) has stood [`STANDS`] on the screen, then answers it with
 /// OK.
 fn answers(s: &mut Session, asked: &str) -> Result<(), Failed> {
@@ -444,17 +468,52 @@ fn calls_out(c: &mut Checks, s: &mut Session, ear: &mut Ear, die: Vec<u8>) -> Re
         heard(s, ear, "NET  call cleared by the phone", ANSWERS)?.is_some(),
     )?;
     on(s, 5 * SECOND)?;
+    dials(c, s, ear, "the phone calls out and the far end answers")?;
+    let sound = ear.listen(s, 2 * TALK)?;
+    is_heard(c, "in the call out", sound)?;
+    called_after(c, s, ear)
+}
+
+/// The idle phone calls [`DIALLED`], which answers.
+fn dials(c: &mut Checks, s: &mut Session, ear: &mut Ear, what: &str) -> Result<(), Failed> {
     for digit in DIALLED.chars() {
         press(s, &digit.to_string(), HOLD)?;
     }
     press(s, "send", 0)?;
     c.ok(
-        "the phone calls out and the far end answers",
+        what,
         heard(s, ear, &format!("NET  {DIALLED} answers"), ANSWERS)?.is_some(),
     )?;
-    on(s, SETTLES)?;
-    let sound = ear.listen(s, 2 * TALK)?;
-    is_heard(c, "in the call out", sound)
+    on(s, SETTLES)
+}
+
+/// The phone ends its call and [`PEER`] calls it `after` steps later: everything the network then says.
+fn ended_and_called(s: &mut Session, ear: &mut Ear, after: u64) -> Result<Vec<String>, Failed> {
+    press(s, "end", after - HOLD)?;
+    s.command(Command::CallIn {
+        from: String::from(PEER),
+    });
+    lines(s, ear, PAGED)
+}
+
+/// The phone ends its call and somebody calls it right after, twice (the module's text).
+fn called_after(c: &mut Checks, s: &mut Session, ear: &mut Ear) -> Result<(), Failed> {
+    let has = |said: &[String], line: &str| said.iter().any(|l| l.starts_with(line));
+    let (busy, rings) = (
+        format!("NET  call for the phone from {PEER}: a call is in progress"),
+        format!("NET  the phone rings (call from {PEER})"),
+    );
+    let said = ended_and_called(s, ear, STILL_BUSY)?;
+    c.ok(
+        &format!("a call 300 ms after End: the caller hears busy, the ended call is cleared, nothing rings ({said:?})"),
+        has(&said, &busy) && has(&said, "NET  call cleared by the phone") && !has(&said, &rings),
+    )?;
+    dials(c, s, ear, "the phone calls out after it as before")?;
+    let said = ended_and_called(s, ear, FREE_AGAIN)?;
+    c.ok(
+        &format!("a call 500 ms after End rings ({said:?})"),
+        has(&said, &rings) && !has(&said, &busy),
+    )
 }
 
 /// The session on `die` with the built-in card in and the default cell, started again as [`registers`] says, or from

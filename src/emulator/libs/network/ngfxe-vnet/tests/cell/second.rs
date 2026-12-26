@@ -79,6 +79,7 @@ impl Phone {
     /// The phone hangs up the call on `tr`, which the network writes as `net`.
     fn hangs_up(&mut self, tr: u8, net: u8) {
         self.cc(tr, 0x25, &NORMAL);
+        self.t.waits(250);
         assert_eq!(self.hear(), [net << 4 | 0x03, 0x2D], "RELEASE");
         self.cc(tr, 0x2A, &[]);
     }
@@ -175,6 +176,91 @@ fn a_waiting_call_follows_the_first() {
     p.channel_released();
 }
 
+/// The call waiting is answered while the first is still being cleared: the first gets its RELEASE all the same.
+#[test]
+fn a_waiting_call_is_answered_before_the_first_is_cleared() {
+    let mut p = Phone::new();
+    p.in_a_call();
+    p.one_waits();
+    p.cc(8, 0x25, &NORMAL);
+    p.t.waits(100);
+    p.cc(9, 0x07, &[]);
+    assert_eq!(p.hear(), [0x13, 0x0F], "CONNECT ACKNOWLEDGE");
+    assert_eq!(p.spoken(), "+15559999");
+    both_round_trip(&mut p.t);
+    p.t.waits(150);
+    assert_eq!(p.hear(), [0x03, 0x2D], "RELEASE of the first");
+    p.cc(8, 0x2A, &[]);
+    assert_eq!(p.t.n.status().other, None);
+    p.hangs_up(9, 1);
+    p.channel_released();
+}
+
+/// A call that is gone before its RELEASE is due gets none: the phone's RELEASE COMPLETE came first, or the channel was
+/// lost.
+#[test]
+fn a_call_gone_before_its_release_gets_none() {
+    let mut p = Phone::new();
+    p.in_a_call();
+    p.cc(8, 0x25, &NORMAL);
+    p.t.waits(100);
+    p.cc(8, 0x2A, &[]);
+    p.channel_released();
+    p.t.waits(1000);
+    assert_eq!(p.hear(), [0u8; 0]);
+
+    let mut p = Phone::new();
+    p.in_a_call();
+    p.cc(8, 0x25, &NORMAL);
+    p.t.waits(100);
+    p.t.ms_send(0, 0x53, &[], p.fn_); // DISC
+    for _ in 0..12 {
+        p.fn_ += 4;
+        p.t.dl(UmChan::Facch, 2, 0, p.fn_, &mut [0u8; 23]);
+    }
+    assert_eq!(p.t.n.call.state, CallState::Null);
+    p.t.waits(1000);
+    assert_eq!(p.t.n.call.state, CallState::Null);
+    assert!(!p.t.n.ded.iter().any(|d| d.active));
+}
+
+/// An earlier version's snapshot of a call the phone made and hung up: its RELEASE has gone, and the tick the far end
+/// answered at is still with the call. One RELEASE more goes to the phone, and the call ends as ever.
+#[test]
+fn a_call_an_earlier_version_was_clearing_ends() {
+    let mut p = Phone::new();
+    p.t.ms_access(0xE0, p.rach, &CSR_CALL, &mut p.fn_);
+    assert_eq!(p.hear(), [0x05, 0x21]);
+    p.cc(0, 0x05, &[0x04, 0x01, 0xA0, 0x5E, 0x04, 0x81, 0x21, 0x43, 0xF5]);
+    assert_eq!(p.hear(), [0x83, 0x02]);
+    let mut f = p.fn_;
+    p.t.ms_assignment(&mut f);
+    p.fn_ = f;
+    assert_eq!(p.hear(), [0x83, 0x01], "ALERTING");
+    let answered = p.t.n.call.answer_at;
+    p.t.waits(3000);
+    assert_eq!(p.hear(), [0x83, 0x07], "CONNECT");
+    p.cc(0, 0x0F, &[]);
+    p.cc(0, 0x25, &NORMAL);
+    p.t.waits(250);
+    assert_eq!(p.hear(), [0x83, 0x2D], "RELEASE");
+
+    assert!(answered != 0 && answered < p.t.n.now);
+    assert_eq!((p.t.n.call.state, p.t.n.call.answer_at), (CallState::Release, 0));
+    p.t.n.call.answer_at = answered;
+    both_round_trip(&mut p.t);
+    p.t.waits(1);
+    assert_eq!(p.hear(), [0x83, 0x2D], "once more");
+    p.t.waits(1000);
+    assert_eq!(p.hear(), [0u8; 0], "and not again");
+    // the phone answers both, the second as a call it no longer knows (cause 81)
+    p.cc(0, 0x2A, &[]);
+    p.cc(0, 0x2A, &[0x08, 0x02, 0xE0, 0xD1]);
+    p.channel_released();
+    p.t.waits(1000);
+    assert_eq!(p.hear(), [0u8; 0]);
+}
+
 /// The call waiting is turned away, or gives up; the first goes on. A third caller hears the busy tone.
 #[test]
 fn a_waiting_call_is_turned_away_or_gives_up() {
@@ -187,6 +273,7 @@ fn a_waiting_call_is_turned_away_or_gives_up() {
         "{lines:?}"
     );
     p.cc(9, 0x25, &[0x02, 0xE0, 0x91]);
+    p.t.waits(250);
     assert_eq!(p.hear(), [0x13, 0x2D]);
     p.cc(9, 0x2A, &[]);
     assert_eq!(p.spoken(), "+15551234");

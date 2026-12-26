@@ -315,6 +315,12 @@ impl T {
         Ok(Vec::new())
     }
 
+    /// `ms` milliseconds go by; what is due then is done.
+    fn waits(&mut self, ms: u64) {
+        let _ = self.n.clock(self.n.now + ms * 26_000);
+        self.n.cc_tick(&mut self.fx);
+    }
+
     /// The access burst `ra` in frame `rach`, its grant, and the SABM carrying `l3`, answered by the UA that echoes
     /// it.
     fn ms_access(&mut self, ra: u8, rach: u32, l3: &[u8], fn_: &mut u32) {

@@ -200,10 +200,17 @@ fn test_call_from_ms() {
     t.ms_i(0, &[0x03, 0x0F], fn_);
     assert_eq!(t.n.call.state, CallState::Active);
 
-    // The phone hangs up: DISCONNECT -> RELEASE -> RELEASE COMPLETE.
+    // The phone hangs up: DISCONNECT, 250 ms, RELEASE (once), RELEASE COMPLETE. The time left is saved with the call.
     t.ms_i(0, &[0x03, 0x25, 0x02, 0xE0, 0x90], fn_);
+    assert_eq!(t.n.call.state, CallState::Release);
+    t.waits(249);
+    assert_eq!(t.ms_wait(0, &mut fn_).unwrap(), [0u8; 0], "nothing yet");
+    roundtrip(&mut t);
+    t.waits(1);
     let l3 = t.ms_wait(0, &mut fn_).unwrap();
     assert!(l3 == [0x83, 0x2D]); // RELEASE
+    t.waits(1000);
+    assert_eq!(t.ms_wait(0, &mut fn_).unwrap(), [0u8; 0], "no second one");
     t.ms_i(0, &[0x03, 0x6A], fn_); // RELEASE COMPLETE, N(SD)
     assert_eq!(t.n.call.state, CallState::Null);
     let l3 = t.ms_wait(0, &mut fn_).unwrap();

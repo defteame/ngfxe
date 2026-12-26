@@ -275,7 +275,8 @@ pub struct Call {
     pub peer: [u8; ADDR_MAX + 2],
     /// The connection carrying it; −1 = none.
     pub ded: i32,
-    /// MO: the tick the far end answers; 0 = never.
+    /// MO: the tick the far end answers; 0 = never. In [`CallState::Release`]: the tick RELEASE goes to the phone; 0 = it
+    /// has gone.
     pub answer_at: u64,
     /// The tick it became active.
     pub active_at: u64,

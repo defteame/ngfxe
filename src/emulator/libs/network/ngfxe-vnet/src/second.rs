@@ -356,7 +356,8 @@ impl Vnet {
         }
     }
 
-    /// The far ends' timed actions: answering, and a call nobody answers going on to the number it is diverted to.
+    /// The calls' timed actions: the RELEASE of one the phone hung up, a far end's answer, and a call nobody answers going
+    /// on to the number it is diverted to.
     pub fn cc_tick(&mut self, fx: &mut Effects) {
         self.far_acts(fx);
         if self.other_call().is_some() {
@@ -366,6 +367,7 @@ impl Vnet {
     }
 
     fn far_acts(&mut self, fx: &mut Effects) {
+        self.releases(fx);
         self.far_answers(fx);
         let on_at = self.beside().map_or(0, |b| b.aux[0].on_at);
         if self.call.state != CallState::MtReceived || on_at == 0 || self.now < on_at {

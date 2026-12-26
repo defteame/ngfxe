@@ -7,7 +7,7 @@
 //! |---|---|
 //! | to the phone | paged → PAGING RESPONSE → SETUP → CALL CONFIRMED → ASSIGNMENT COMMAND (TCH/F) → ASSIGNMENT COMPLETE; ALERTING (the phone rings), CONNECT (answered) → CONNECT ACKNOWLEDGE: active |
 //! | from the phone | CM SERVICE REQUEST → CM SERVICE ACCEPT → SETUP → CALL PROCEEDING and the ASSIGNMENT → ALERTING (the far end rings) → CONNECT, `answer_ms` later → CONNECT ACKNOWLEDGE: active |
-//! | clearing | by the phone: DISCONNECT → RELEASE → RELEASE COMPLETE; by the far end: DISCONNECT → RELEASE → RELEASE COMPLETE; then CHANNEL RELEASE (44.018 s3.4.13) |
+//! | clearing | by the phone: DISCONNECT → RELEASE, [`CLEARING_MS`] later → RELEASE COMPLETE; by the far end: DISCONNECT → RELEASE → RELEASE COMPLETE; then CHANNEL RELEASE (44.018 s3.4.13) |
 //!
 //! The transaction identifier's flag (24.007 §11.2.3.1.3) is set by the side that did not originate the transaction:
 //! the network sends flag 0 on a call it set up and flag 1 on the phone's. Message types from the phone carry N(SD) in
@@ -18,6 +18,11 @@ use ngfxe_gsm::l3::{PD_CC, cc};
 use ngfxe_gsm::ss::{self, Component, op};
 
 use crate::{CStr, Call, CallState, DED, Effects, Vnet, farend, inc, vlog, vout};
+
+/// The wait between the phone's DISCONNECT and the network's RELEASE. 24.008 s5.4.3.2 has the network clear the connection
+/// and then send RELEASE, and names no time. 3GPP TS 43.005 s3.2.3.5, table 8, has one for the clearing of a connection
+/// in the exchange, 250 ms on average at normal load; it is taken here for the answer to the phone.
+const CLEARING_MS: u64 = 250;
 
 /// The state names, in the order of [`CallState`].
 const STATE_NAME: [&str; 12] = [
@@ -385,6 +390,15 @@ impl Vnet {
         }
     }
 
+    /// The RELEASE that answers the phone's DISCONNECT, once the connection is cleared ([`CLEARING_MS`]).
+    pub(crate) fn releases(&mut self, fx: &mut Effects) {
+        if self.call.state == CallState::Release && self.call.answer_at != 0 && self.now >= self.call.answer_at {
+            self.cc_send(cc::RELEASE, &[]); // 9.3.18: no cause needed in answer to a DISCONNECT
+            self.call.answer_at = 0;
+            self.cc_say(fx, "DISCONNECT -> RELEASE");
+        }
+    }
+
     /// The connection carrying the call is gone (released or lost).
     pub(crate) fn cc_lost(&mut self, fx: &mut Effects) {
         if self.call.state == CallState::Null {
@@ -441,10 +455,8 @@ impl Vnet {
                 let cause = cause_of(m);
                 vout!(self, fx, "NET  the phone hangs up (cause {cause})");
                 self.turned_away(fx, cause);
-                // RELEASE, 9.3.18: no cause needed in answer to a DISCONNECT.
-                self.cc_send(cc::RELEASE, &[]);
                 self.call.state = CallState::Release;
-                self.cc_say(fx, "DISCONNECT -> RELEASE");
+                self.call.answer_at = self.now.wrapping_add(self.ms_ticks(CLEARING_MS));
                 return;
             }
             cc::RELEASE => {
