@@ -41,10 +41,13 @@ export async function cssOf(classes: string[]): Promise<string> {
 /** An element's classes, split. */
 export const classesOf = (el: Element | null): string[] => (el?.getAttribute("class") ?? "").split(/\s+/);
 
-/** The two densities' sizes a form's arithmetic reads (Monolith's), in px. */
+/** The two densities' sizes a form's and a list's arithmetic reads (Monolith's), in px. */
 export const DENSITY = {
   compact: {
     "--spacing-input": 32,
+    "--spacing-control": 32,
+    "--spacing-card": 44,
+    "--spacing-row-y": 6,
     "--spacing-control-sm": 28,
     "--spacing-target": 28,
     "--spacing-finger": 44,
@@ -56,6 +59,9 @@ export const DENSITY = {
   },
   comfortable: {
     "--spacing-input": 44,
+    "--spacing-control": 44,
+    "--spacing-card": 56,
+    "--spacing-row-y": 11,
     "--spacing-control-sm": 40,
     "--spacing-target": 44,
     "--spacing-finger": 44,

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // The one list row: a lead before its words where the list has one, its words (a strong title, a tag after it, a muted
 // line of facts joined by dots that never start a line: one line under a mouse, two under a finger or in a narrow
-// list), its action and its icon button; the slots its rows share; an empty list's own row.
+// list), its action and its icon button; the slots its rows share; an empty list's own row; the room over and under a
+// row's words, which wrap.
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EllipsisIcon } from "lucide-react";
@@ -9,9 +10,9 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { LayoutProvider } from "../layout";
 import { Badge } from "./badge";
-import { cssOf } from "./css-test-utils";
+import { cssOf, lengthOf } from "./css-test-utils";
 import { Empty } from "./empty";
-import { ActionList, ActionRow, RowButton, RowIconButton, Rows, RowWords } from "./list";
+import { ActionList, ActionRow, List, ListButton, ListRow, RowButton, RowIconButton, Rows, RowWords } from "./list";
 import { TooltipProvider } from "./tooltip";
 
 afterEach(cleanup);
@@ -132,6 +133,40 @@ describe("a list row", () => {
     );
     const b = screen.getByRole("button", { name: "Actions for My 6220" });
     expect(b.getAttribute("data-slot")).toBe("row-icon-button");
+  });
+});
+
+describe("a row whose words wrap", () => {
+  /** What one line of words, or a title and a line of its note, takes in the row, px, with the room round it. */
+  const whole = async (el: Element | null | undefined, note: boolean, d: "compact" | "comfortable") => {
+    const room = /padding-block:\s*([^;]+);/.exec(await cssOf(classes(el)))?.[1] ?? "";
+    const line = lengthOf("var(--text-body--line-height)", d);
+    return line + (note ? lengthOf("var(--text-note--line-height)", d) : 0) + 2 * lengthOf(room, d);
+  };
+
+  it("keeps the room a whole row has over and under its words, which a row of one line has as its height", async () => {
+    render(
+      <>
+        <List>
+          <ListButton title="Apps and games" end="6 apps, 1 file" />
+          <ListRow title="Call 555 0103" note="Voice mailbox for diverted calls" />
+        </List>
+        <Rows>
+          <RowButton>Sent multimedia messages</RowButton>
+        </Rows>
+      </>,
+    );
+    const [one, two] = [...document.querySelectorAll('[data-slot="list-row"]')];
+    const words = (row: Element | undefined) => row?.querySelector('[data-slot="list-row-words"]');
+    const bare = document.querySelector('[data-slot="row-button"]');
+    expect(classes(one)).toContain("min-h-control");
+    expect(classes(two)).toContain("min-h-card");
+    expect(classes(bare)).toContain("min-h-control");
+    for (const d of ["compact", "comfortable"] as const) {
+      expect(await whole(words(one), false, d), d).toBeCloseTo(lengthOf("var(--spacing-control)", d), 5);
+      expect(await whole(words(two), true, d), d).toBeCloseTo(lengthOf("var(--spacing-card)", d), 5);
+      expect(await whole(bare, false, d), d).toBeCloseTo(lengthOf("var(--spacing-control)", d), 5);
+    }
   });
 });
 

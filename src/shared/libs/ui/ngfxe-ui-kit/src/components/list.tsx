@@ -2,8 +2,9 @@
 // Lists of rows.
 //
 // - `List`: one bordered group, rows divided by hairlines that take no height. A row is a control's height with one
-//   line, the card token's with two: an icon, its words (wrapping, never cut) and an end (a value, a switch, a key, a
-//   chevron). A row that does something is a button (`onClick`), its focus ring inside the list, which clips outside.
+//   line, the card token's with two: an icon, its words (wrapping, never cut, a wrapped row taller by its lines) and an
+//   end (a value, a switch, a key, a chevron). A row that does something is a button (`onClick`), its focus ring inside
+//   the list, which clips outside.
 // - `ActionList`, `ActionRow` (a model's flash images, the phone instances): one grid the rows share (CSS subgrid), so
 //   the main actions and icon buttons line up whatever their words: a lead picture or icon (`lead`), the words, the
 //   main action's column as wide as the widest action, the icon buttons' column kept on rows without them. In a narrow
@@ -48,13 +49,20 @@ type RowProps = {
 
 const ROW = `flex w-full min-w-0 items-center gap-3 px-row-x text-left ${LIST_ROW_LINE} [&>svg]:shrink-0`;
 
+/** The room over and under a row's words: what the row's height leaves beside its one line, or its title and one line
+ *  of its note, so words that wrap keep it and never reach the lines between rows. */
+const ROOM = {
+  line: "py-row-y",
+  note: "py-[calc((var(--spacing-card)-var(--text-body--line-height)-var(--text-note--line-height))/2)]",
+} as const;
+
 function body(icon: ReactNode, title: ReactNode, note: ReactNode, end: ReactNode) {
   return (
     <>
       {icon ? (
         <span className="flex shrink-0 text-muted-foreground [&_svg:not([class*='size-'])]:size-icon-sm">{icon}</span>
       ) : null}
-      <span className="flex min-w-0 flex-1 flex-col">
+      <span data-slot="list-row-words" className={cn("flex min-w-0 flex-1 flex-col", note ? ROOM.note : ROOM.line)}>
         <span className="text-body wrap-break-word text-foreground">{title}</span>
         {note ? <span className="text-note text-muted-foreground">{note}</span> : null}
       </span>
@@ -312,7 +320,7 @@ function RowButton({
       className={cn(
         interactive({ focus: "inside", fill: "quiet", icon: "none", dim: false }),
         "disabled:*:not-data-[slot=row-aside]:opacity-(--opacity-disabled)",
-        "flex min-h-control w-full min-w-0 items-center gap-3 rounded-md px-2 py-1 text-left text-body font-control text-foreground transition-colors duration-(--dur-fast) select-none data-[down]:overlay-pressed",
+        "flex min-h-control w-full min-w-0 items-center gap-3 rounded-md px-2 py-row-y text-left text-body font-control text-foreground transition-colors duration-(--dur-fast) select-none data-[down]:overlay-pressed",
         className,
       )}
       {...props}
