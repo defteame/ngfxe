@@ -85,12 +85,18 @@ A developer build of the command line (`--features wd2`) runs:
 - the texts on its SIM card, listed, copied to the phone and deleted, and fixed dialling, switched on with PIN2;
 - its power key, a charger and the clock's alarm, which start it again once it has switched itself off, and the restarts
   its software asks for, such as after a factory reset;
+- its Bluetooth, with the emulator's own *ngfxe PC* and *ngfxe Headset* beside it: it finds them and pairs with them,
+  files and apps arrive in its Inbox, it sends its own, and a call goes to the headset;
 - the built-in network: the phone registers, shows the network's name and full bars, calls in and out hold with the
   far end heard, and text messages and pages from the web go through.
 
 What is missing:
 
-- It has no Bluetooth or USB.
+- It has no USB.
+- Over Bluetooth it finds no other devices than those two. Two emulated phones do not find each other.
+- Bluetooth sometimes stays Off when you switch it on. Choose On again.
+- If Bluetooth is off when you send something and you let the phone switch it on, the phone can go back without sending.
+  Send it again.
 - Its software sets its clock once more about a minute after the first start's questions, and stores that some four
   seconds later. Switched off or restarted in between, it asks for the time and the date again. An alarm set before
   that doesn't switch it on.

@@ -30,6 +30,9 @@ ngfxe-testkit.workspace = true
 ngfxe-digest.workspace = true
 # console, library index, placement, files
 ngfxe-host.workspace = true
+# the built-in sounds (a caller's, `wd2::phone`) and their decoder, checked against the set's digests natively, in the
+# web's sounds module and in the AVX2 and simd128 builds
+ngfxe-sounds = { workspace = true, features = ["decode"] }
 # the canned internet in process
 ngfxe-host-fetch.workspace = true
 # the UPP node, the machine it runs in and its assembly
@@ -143,9 +146,6 @@ ngfxe-dsp-hle-mdi = { workspace = true, features = ["trial"] }
 ngfxe-phonet.workspace = true
 ngfxe-gsm.workspace = true
 ngfxe-um.workspace = true
-# the built-in sounds and their decoder, checked against the set's digests natively, in the web's sounds module and in
-# the AVX2 and simd128 builds
-ngfxe-sounds = { workspace = true, features = ["decode"] }
 # the image writer, checked against the laid dies' golden
 ngfxe-fw-write.workspace = true
 # step counts as `ngfxe run` reads them, and the scenario language's STEP checked against it
@@ -346,7 +346,12 @@ required-features = ["wd2"]
 
 [[test]]
 name = "wd2_bluetooth"
-harness = false             # the 6600 takes a file by Bluetooth, once asked, and sends it back
+harness = false             # the WD2 phones take a file by Bluetooth, once asked, and send one
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_headset"
+harness = false             # a call on each WD2 phone, taken and ended at a Bluetooth headset
 required-features = ["wd2"]
 
 [[test]]

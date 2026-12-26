@@ -14,6 +14,7 @@ use ngfxe_catalogue::content_caps;
 use ngfxe_emu_proto::common::LinkId;
 use ngfxe_emu_session::Session;
 use ngfxe_hostlink::frontend::guest_of;
+use ngfxe_pc::bluetooth::{Event, Station};
 use ngfxe_pc::irda::lap::SNRM;
 use ngfxe_pc::job::JobError;
 use ngfxe_pc::{Arrival, Job, JobId, Outcome, Pc, Transport, Update};
@@ -46,6 +47,8 @@ pub struct Computer {
     pub came: Vec<Arrival>,
     /// What the flow and the jobs said, in order.
     pub said: Vec<String>,
+    /// What the headset beside it told, in order.
+    pub calls: Vec<Event>,
     /// When the phone asked for a connection of its own over infrared, on its time.
     pub asked: Vec<Duration>,
     /// When it said something itself.
@@ -69,6 +72,14 @@ impl Computer {
         Computer::with(s, Transport::Bluetooth, ngfxe_desc::content::Transport::Bluetooth)
     }
 
+    /// A computer with Bluetooth beside `s`'s phone, and a headset beside both.
+    #[must_use]
+    pub fn with_headset(s: &Session) -> Computer {
+        let mut c = Computer::with_bluetooth(s);
+        c.pc.set_headset(true, guest_of(s));
+        c
+    }
+
     fn with(s: &Session, on: Transport, link: ngfxe_desc::content::Transport) -> Computer {
         let caps = s.image_identity().and_then(|id| content_caps(&id.product, &id.version));
         let opts = FlowOptions {
@@ -82,6 +93,7 @@ impl Computer {
             ended: Vec::new(),
             came: Vec::new(),
             said: Vec::new(),
+            calls: Vec::new(),
             asked: Vec::new(),
             spoke: Vec::new(),
             crossed: (0, 0),
@@ -134,6 +146,11 @@ impl Computer {
         assert!(self.pc.push(job).is_ok(), "no link for {what}");
     }
 
+    /// The headset beside it: its button.
+    pub const fn headset(&mut self) -> Option<&mut Station> {
+        self.pc.headset()
+    }
+
     /// Whether no job runs or waits.
     #[must_use]
     pub fn idle(&self) -> bool {
@@ -164,6 +181,7 @@ impl Computer {
             match u {
                 Update::Note { text, .. } => self.said.push(text),
                 Update::Finished { result, .. } => self.ended.push(result),
+                Update::Headset(e) => self.calls.push(e),
                 Update::Arrival(a) => {
                     self.said.push(a.to_string());
                     if !matches!(a, Arrival::Coming { .. }) {

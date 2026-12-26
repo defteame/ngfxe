@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A WD2 phone in a session, as an app holds it: the firmware trials' hand on its keys and eye on its screen
-//! (`wd2_battery`, `wd2_clock`, `wd2_infrared`, `wd2_bluetooth`, `wd2_mrouter`, `wd2_restart`, `wd2_panel`), and what
-//! every trial that looks at the screen asks of the panel at its end ([`panel_took_all`]).
+//! (`wd2_battery`, `wd2_clock`, `wd2_infrared`, `wd2_bluetooth`, `wd2_headset`, `wd2_mrouter`, `wd2_restart`,
+//! `wd2_panel`), and what every trial that looks at the screen asks of the panel at its end ([`panel_took_all`]).
 
 use std::ops::Range;
 
@@ -15,11 +15,12 @@ use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::PowerKind;
 use ngfxe_emu_session::open::media::SIM;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
-use ngfxe_hostlink::frontend::guest_of;
+use ngfxe_host::sounds::Sounds;
+use ngfxe_hostlink::frontend::{guest_of, inputs};
 use ngfxe_hostlink::links::pump_steps;
 use ngfxe_node_wd2::Wd2Node;
 use ngfxe_node_wd2::panel::PanelOnDif;
-use ngfxe_testkit::trial::{Checks, Failed};
+use ngfxe_testkit::trial::{Checks, Failed, say};
 
 use super::pc::Computer;
 use super::{ASKED_SHA256, PHONES, SCREEN, SCREEN_BUFFERS};
@@ -42,6 +43,10 @@ const DRAWN_BY: u64 = 20 * SECOND;
 pub const ASKED_BY: u64 = 60 * SECOND;
 /// How long the power key is held at most to switch the phone off \[C:run: about 2.4 s\].
 const OFF_BY: u64 = 6 * SECOND;
+/// How long the Bluetooth view is read before On, clear of the timer that can keep a 7610's Bluetooth off: one that runs
+/// out at the kernel's next tick keeps the processor awake, and the chip's ready message can then meet the known fault.
+/// The memory card driver's comes every 65 ticks from the trial's first key on; this is the middle of its third turn.
+const READ: u64 = 5 * SECOND / 2;
 /// The soft keys' rows of the display.
 pub const SOFT_KEYS: Range<usize> = 190..208;
 /// The kernel's time at its virtual addresses, the same in both phones' kernels \[C:fw\]: its base in microseconds since
@@ -52,6 +57,47 @@ const TICK_US: u64 = 15_625;
 /// When the phone's time is over its first minute, in steps from power-on, with room: it is set by 32 s \[C:run\], and
 /// its chip's clock is loaded with it, whole minutes alone, at the minute after.
 pub const MINUTE_OVER: u64 = 100 * SECOND;
+
+/// What S60 writes over the soft keys, by the SHA-256 of their rows ([`SOFT_KEYS`]).
+pub struct Soft {
+    /// "OK", "Cancel": a line to enter stands there.
+    pub ok: &'static str,
+    /// "Cancel" alone: nothing is entered in it yet.
+    pub empty: &'static str,
+    /// "Yes", "No": a question.
+    pub yes: &'static str,
+    /// "Show", "Exit": a new message.
+    pub show: &'static str,
+    /// "Stop": it searches for Bluetooth devices.
+    pub stop: &'static str,
+    /// "Select", "Cancel": that search is over and devices stand in the list.
+    pub found: &'static str,
+}
+
+/// Each of [`PHONES`]' soft keys.
+pub const SOFT: [Soft; 2] = [
+    Soft {
+        ok: "ae532c7325a28bd87c741be4fb1cd174c0d414156cf5012c7eb8c0e0b8be3f23",
+        empty: "07258feb407e0604060d731588dd259b99f980038f2dc7a27c5b9c7f5be67768",
+        yes: "f0d1e601cd527995877c472ce03a15d0615fa024b72e1a73660600e55d726f97",
+        show: "cc5a3e506432439c1d5779e23f6cfc49905e4334336aede1bbef70f6c41956d9",
+        stop: "22f56700ab42856a96853af65f056c322eadff5b045bd6eba0462dc0fecd0684",
+        found: "1000711e78347dc23249a549487f5ebf8b96b96b492061cb9b98a61659bd5ed1",
+    },
+    Soft {
+        ok: "06ae91cca0f705ac2f466475b3036be83b22aed57df56f772c018aa987bb1b00",
+        empty: "b544a9f9a7e675ddc2543a1bf311ef6f6fe6a7b7cc8139ea193aa22d959e16c5",
+        yes: "b8d76cfb2232548675db3804d091087f788cb93ccdce4d56da7d58b523fb71d5",
+        show: "9840c72d8a23a954ce07dc8b89a75cc6d1cabd649f6cf55e58bc30f99c8ca53f",
+        stop: "1857ad1c35e9f0e22214586055d5469a34c1b9dd8418c24d9b38d3078e19d75f",
+        found: "bc82b257e4945dda9e5daa88efeaf6ddfe9c6bf648c2058ad13416ba4cd23f37",
+    },
+];
+/// The keys from the idle screen to each of [`PHONES`]' *Bluetooth*, in *Connect.*
+const TO_BLUETOOTH: [&str; 2] = [
+    "menu down down down down down right right select",
+    "menu down down down down right right select",
+];
 
 /// What a phone starts with, beside its die.
 #[derive(Clone, Debug, Default)]
@@ -68,6 +114,11 @@ pub struct Start {
     pub battery: Option<&'static str>,
     /// The full SIM card, as an app gives a phone, with what a kept phone's file has on it; otherwise the factory's.
     pub sim: Option<Vec<u8>>,
+    /// Who calls is heard: the far end's sound is given when the machine asks for it, and no other (the microphone's own
+    /// phrase would come back in the earpiece).
+    pub heard: bool,
+    /// With `heard`, the microphone hears its own phrase too.
+    pub speaks: bool,
 }
 
 /// A line the trials follow.
@@ -91,6 +142,10 @@ pub struct Phone {
     pub pc: Option<Box<Computer>>,
     /// What it sent the computer since the last slice.
     air: Vec<u8>,
+    /// The far end's sounds.
+    sounds: Option<Sounds>,
+    /// The microphone's too.
+    speaks: bool,
 }
 
 /// `build`'s place in [`PHONES`].
@@ -187,6 +242,7 @@ fn session(what: &str, die: Vec<u8>, start: Start) -> Result<Session, Failed> {
             .into_iter()
             .filter_map(|(slot, file)| Some((MediaSlot(String::from(slot)), Ok(file?))))
             .collect(),
+        sounds: start.heard,
         ..SessionInputs::default()
     };
     // the speed switches as an app sets them, or none: the node starts with them off
@@ -205,12 +261,18 @@ impl Phone {
     ///
     /// It does not open.
     pub fn open(what: &str, die: Vec<u8>, start: Start) -> Result<Phone, Failed> {
+        let sounds = start
+            .heard
+            .then(|| Sounds::find(None).ok_or_else(|| fail("no built-in sounds' folder")));
+        let (sounds, speaks) = (sounds.transpose()?, start.speaks);
         let s = session(what, die, start)?;
         let mut p = Phone {
             f: Frontend::new(what, s),
             said: Vec::new(),
             pc: None,
             air: Vec::new(),
+            sounds,
+            speaks,
         };
         p.take();
         Ok(p)
@@ -250,7 +312,7 @@ impl Phone {
 
     /// Takes the session's events.
     fn take(&mut self) {
-        let (said, air) = (&mut self.said, &mut self.air);
+        let (said, air, mut asked) = (&mut self.said, &mut self.air, Vec::new());
         self.f.drain_with(|e| match e {
             Event::LinkBytes {
                 link: LinkId::IR | LinkId::BT,
@@ -263,8 +325,18 @@ impl Phone {
                 said.push((o.step, Said::Software(o.line.text.clone())));
             }
             Event::Net(n) => said.push((n.step, Said::Net(n.line.text.clone()))),
+            Event::SoundRequest { sha256 } => asked.push(*sha256),
             _ => {}
         });
+        let Some(sounds) = &mut self.sounds else { return };
+        for sha256 in asked {
+            if (self.speaks || matches!(ngfxe_sounds::find(&sha256), Some(ngfxe_sounds::Want::Frames { .. })))
+                && let Ok(d) = sounds.answer(&sha256)
+            {
+                let a = inputs::sound_answer(sha256, d);
+                self.f.s.command(Command::SoundAnswer(Box::new(a)));
+            }
+        }
     }
 
     /// A computer comes beside it, and stays: while the phone runs, so does the computer.
@@ -382,12 +454,16 @@ impl Phone {
             if self.at() >= by {
                 return Err(fail(format!(
                     "{}: by step {by} ({}), not {what}: the display's sha256 is {}, its last 18 rows' {}, the last \
-                     lines {:?}",
+                     lines {:?}, the computer's {:?}",
                     self.f.test,
                     secs(by),
                     self.rows(0..208),
                     self.rows(SOFT_KEYS),
-                    self.said.iter().rev().take(4).collect::<Vec<_>>()
+                    self.said.iter().rev().take(4).collect::<Vec<_>>(),
+                    self.pc
+                        .iter()
+                        .flat_map(|pc| pc.said.iter().rev().take(6))
+                        .collect::<Vec<_>>()
                 )));
             }
             self.on(LOOK)?;
@@ -430,6 +506,83 @@ impl Phone {
             last = now;
             drawn
         })
+    }
+
+    /// Presses each of `keys`, a word each, once the view before it is drawn.
+    ///
+    /// # Errors
+    ///
+    /// As [`Phone::press_drawn`]'s.
+    pub fn keys(&mut self, keys: &str) -> Result<(), Failed> {
+        keys.split(' ').try_for_each(|k| self.press_drawn(k))
+    }
+
+    /// Chooses On in the Bluetooth menu of `build`'s phone, from the idle screen, and leaves it at the Bluetooth view;
+    /// what that view was before, with Bluetooth off. The first time it asks for its name, and OK takes the one it
+    /// stands with; the view is left alone for `rest` steps before On.
+    fn choose_on(&mut self, build: &str, rest: u64) -> Result<String, Failed> {
+        let at = place(build)?;
+        self.keys(TO_BLUETOOTH[at])?;
+        self.press("select", HOLD)?;
+        // a cursor blinks in the name: the view never stands still
+        self.until_drawn("the question for its name", DRAWN_BY, SOFT_KEYS, SOFT[at].ok)?;
+        self.keys("lsk")?;
+        let off = self.rows(48..208);
+        self.on(rest)?;
+        self.keys("select")?;
+        Ok(off)
+    }
+
+    /// Runs until the phone is on the air.
+    fn on_the_air(&mut self) -> Result<(), Failed> {
+        self.until("the phone on the air", DRAWN_BY, |p| p.f.s.link_live(LinkId::BT))
+    }
+
+    /// Switches the Bluetooth of `build`'s phone on by its menu, from the idle screen, and leaves it at the Bluetooth
+    /// view.
+    ///
+    /// # Errors
+    ///
+    /// A view does not come.
+    pub fn bluetooth_on(&mut self, build: &str) -> Result<(), Failed> {
+        self.choose_on(build, 0)?;
+        self.on_the_air()
+    }
+
+    /// As [`Phone::bluetooth_on`], round a known fault: a 7610's Bluetooth can stay off there (known-limitations.md,
+    /// the row `ngfxe-node-wd2::lport`). On comes after [`READ`]. Where it still stays off, and the phone shows the
+    /// view it had before, On is chosen once more, as a person does, and a line says so with its step.
+    ///
+    /// # Errors
+    ///
+    /// A view does not come, or Bluetooth stays off a second time.
+    pub fn bluetooth_on_or_again(&mut self, build: &str) -> Result<(), Failed> {
+        let off = self.choose_on(build, READ)?;
+        let Err(why) = self.on_the_air() else {
+            return Ok(());
+        };
+        if self.rows(48..208) != off {
+            return Err(why);
+        }
+        say(&format!(
+            "{}: Bluetooth stayed off, On chosen a second time at step {}",
+            self.f.test,
+            self.at()
+        ));
+        self.keys("select")?;
+        self.on_the_air()
+    }
+
+    /// Searches for Bluetooth devices after `key`, to the end of the search.
+    ///
+    /// # Errors
+    ///
+    /// It does not search, or finds none.
+    pub fn finds(&mut self, build: &str, key: &str) -> Result<(), Failed> {
+        let soft = &SOFT[place(build)?];
+        self.press(key, HOLD)?;
+        self.until_drawn("a search for devices", DRAWN_BY, SOFT_KEYS, soft.stop)?;
+        self.until_drawn("the devices found", ASKED_BY, SOFT_KEYS, soft.found)
     }
 
     /// Runs until the network has the phone.

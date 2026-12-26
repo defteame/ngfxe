@@ -39,7 +39,8 @@ On this page:
 
 ## On every phone
 
-None of these phones has Bluetooth or a memory card. (The 6230, still being brought up, has a card slot that works: [memory card](../guide/phone-content.md#the-memory-card).)
+Only the three phones still being brought up, the 6230, the 7610 and the 6600, have
+[Bluetooth](../guide/running-ngfxe.md#bluetooth) and a [memory card](../guide/phone-content.md#the-memory-card).
 
 GPRS gets one packet-data timeslot ([Data](known-limitations.md#by-feature)); in the two apps the 6230's downloads have
 four and the 6600's three. The apps give the 6230, the 7610 and the 6600 coding scheme CS-4, more than twice as fast as
@@ -550,7 +551,8 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
   side keys.
 - A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image. With none in,
   the phone says so.
-- It has no FM radio and no infrared. Its Bluetooth and the Pop-Port's USB have no model.
+- Its Bluetooth finds the emulator's own *ngfxe PC* and *ngfxe Headset*, and no other device.
+- It has no FM radio and no infrared. The Pop-Port's USB has no model.
 - After a copy of about 235 to 250 kB in its File manager, the note *Opening* can stay. The End key closes it, and the
   files are whole.
 - Its skin is Nokia's press photograph of the front, in black and red.
@@ -569,6 +571,7 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 | Camera | works | the viewfinder shows the built-in test card, and a picture taken keeps it. Its settings change nothing in the picture ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
 | FM radio | not on this phone | |
 | Infrared | not on this phone | |
+| Bluetooth | partial | a business card comes from *ngfxe PC* and goes back to it. A call rings at *ngfxe Headset*, whose button takes it and ends it, and both ends are heard. A Java app finds *ngfxe PC*, its name and its services |
 | The cable (FBUS) and PC tools | partial | FBUS is on the board's test pads alone: the phone's broadcast at its start received, its start-up reason read and its power-off answered. PC tools are untested |
 | Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, outside the gate. Its contacts and messages, the SIM card's too, its calendar, to-do list and notes, and its lists of calls are read ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
 | SIM | works | the built-in test SIM: the phone registers on the built-in network with it, and a network is searched for and chosen by hand. Its directory is opened from the contacts. The phone also starts with no SIM card |
@@ -591,7 +594,8 @@ The 6600 is still being brought up. The apps offer it marked *Early* only where 
 - Its keys: two selection keys, the Menu, Edit and C keys, the call keys, the joystick and the keypad.
 - A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image. With none in,
   the phone says so.
-- It has no FM radio. Its Bluetooth module finds no other device, and its infrared has no model.
+- Its Bluetooth finds the emulator's own *ngfxe PC* and *ngfxe Headset*, and no other device.
+- It has no FM radio.
 - Its skin is Nokia's press photograph of the front, in champagne.
 
 | Feature | On the 6600 | Notes |
@@ -608,6 +612,7 @@ The 6600 is still being brought up. The apps offer it marked *Early* only where 
 | Camera | works | the viewfinder shows the built-in test card, and a picture taken keeps it. Its settings change nothing in the picture ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
 | FM radio | not on this phone | |
 | Infrared | untested | its transceiver has no model |
+| Bluetooth | partial | a picture comes from *ngfxe PC*, refused once and taken once, and goes back to it. A call rings at *ngfxe Headset*, whose button takes it and ends it, and both ends are heard. A Java app finds *ngfxe PC*, its name and its services |
 | The cable (FBUS) and PC tools | partial | the phone's start-up reason read and its power-off answered. PC tools are untested |
 | Phone content | partial | its files are listed and saved, and files are put on its memory card and deleted from it, outside the gate. Its contacts and messages, the SIM card's too, its calendar, to-do list and notes, and its lists of calls are read ([phone content](../guide/phone-content.md#the-7610-and-the-6600)) |
 | SIM | works | the built-in test SIM: the phone registers on the built-in network with it, and a network is searched for and chosen by hand |

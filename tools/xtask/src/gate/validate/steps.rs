@@ -3039,8 +3039,9 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
-    // the 6600's Bluetooth with a computer beside it, its die started for the first time: a picture is refused, then taken,
-    // and goes back (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without one)
+    // the 6600's and the 7610's Bluetooth with a computer beside them, their dies started for the first time: a picture is
+    // refused, then taken, and goes back; a business card is taken and sent on from the contacts (needs the dies in
+    // NGFXE_CACHE, which features-wd2-factory makes; it skips a phone, and says so, without its die)
     Row::new(
         "features-wd2-bluetooth",
         "the wd2 family's Bluetooth takes a picture from a computer once its person says yes and sends it back \
@@ -3062,6 +3063,32 @@ pub(super) static STEPS: &[Row] = &[
             "files no longer go both ways over the wd2 family's Bluetooth: something passed while it was off, the \
              computer did not find the phone or the phone the computer, a refused file was taken for sent, a file came \
              with another name, length or content, or the run stopped",
+        ),
+    )
+    .of("wd2"),
+    // a call on each WD2 phone, its die started for the first time, with a Bluetooth headset beside it: paired, connected,
+    // rung, taken and ended by its button, the far end heard on it (needs the dies in NGFXE_CACHE, which
+    // features-wd2-factory makes; it skips a phone, and says so, without its die)
+    Row::new(
+        "features-wd2-headset",
+        "a call on the wd2 family's Bluetooth headset is taken by its button, heard, and ended (wd2_headset)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_headset",
+                "--locked",
+            ],
+            "a call no longer goes to the wd2 family's Bluetooth headset: the phone did not find it, pair with it or open \
+             its line, the call did not ring there, its button did not take or end it, the voice link did not come up or \
+             nobody was heard on it, a speech frame failed its check, or the run stopped",
         ),
     )
     .of("wd2"),
