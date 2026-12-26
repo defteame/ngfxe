@@ -13,7 +13,7 @@ use ngfxe_part_wireless::{Controller, ControllerConfig};
 use ngfxe_pc::bluetooth::l2cap::{self, Channels, PSM_RFCOMM, PSM_SDP};
 use ngfxe_pc::bluetooth::rfcomm::{self, Mux};
 use ngfxe_pc::bluetooth::sdp::{self, Answer, Element, Query, Record, attribute, uuid};
-use ngfxe_pc::bluetooth::{Device, Event};
+use ngfxe_pc::bluetooth::{Device, Event, Heard};
 use ngfxe_pc::files::{Drive, FileAnswer, FileStep, Service};
 use ngfxe_pc::io::{Io, Task};
 use ngfxe_pc::job::{Arrival, Ask, JobError};
@@ -37,10 +37,10 @@ enum Push {
     Asking(Query),
     /// The multiplexer, for the server the record named.
     Opening(u8),
+    /// The line to a headset or a serial port, and what was said on it.
+    Headset(u16, u8, Vec<u8>),
     /// The line, and the session on it.
     Line(u16, u8, Io, Task<Result<(), Error>>),
-    /// The line to the PC's serial port, and what the PC said on it.
-    Called(Vec<u8>),
 }
 
 /// The phone: its controller and its host.
@@ -67,12 +67,14 @@ struct Phone {
     key: Option<[u8; 16]>,
     /// The file to send, and how far that is.
     send: Option<(&'static str, Vec<u8>)>,
+    /// It wants the service of this class at a headset, not the place for its file.
+    calls: Option<u16>,
+    /// The voice link's handle.
+    voice: Option<u16>,
     push: Option<Push>,
     /// It asks its person whether the PC may connect, and what came meanwhile.
     asks: bool,
     unread: Vec<(u16, Vec<u8>)>,
-    /// What it wants of the PC.
-    wants: u16,
     /// The servers it lets the PC use.
     servers: Vec<u8>,
     /// How long after its bell it calls the PC back, in steps, and when that is.
@@ -119,10 +121,11 @@ impl Phone {
             code: Some(CODE),
             key: None,
             send: None,
+            calls: None,
+            voice: None,
             push: None,
             asks: false,
             unread: Vec::new(),
-            wants: uuid::OBJECT_PUSH,
             servers: vec![9, 12],
             calls_back: None,
             calls_at: None,
@@ -170,6 +173,12 @@ impl Phone {
             (_, event::CONNECTION_REQUEST) => {
                 self.command(now, op::ACCEPT_CONNECTION, &[&of(3)[..], &[1]].concat());
             }
+            (_, event::CONNECTION_COMPLETE) if p[3] == 0 && p[12] == 0 => {
+                self.voice = Some(u16::from_le_bytes([p[4], p[5]]));
+            }
+            (_, event::DISCONNECTION_COMPLETE) if self.voice == Some(u16::from_le_bytes([p[4], p[5]])) => {
+                self.voice = None;
+            }
             (_, event::CONNECTION_COMPLETE) if p[3] == 0 => {
                 self.handle = Some(u16::from_le_bytes([p[4], p[5]]));
                 self.links += 1;
@@ -177,7 +186,7 @@ impl Phone {
                     self.held = Some(Vec::new());
                     self.command(now, op::AUTHENTICATE, &[p[4], p[5]]);
                 }
-                if self.send.is_some() {
+                if self.send.is_some() || self.calls.is_some() {
                     self.channels.open(PSM_SDP);
                 }
             }
@@ -226,7 +235,7 @@ impl Phone {
         let mut moved = false;
         if self.calls_at.is_some_and(|t| t <= now) {
             self.calls_at = None;
-            self.wants = uuid::SERIAL_PORT;
+            self.calls = Some(uuid::SERIAL_PORT);
             self.channels.open(PSM_SDP);
         }
         if !self.asks {
@@ -240,7 +249,8 @@ impl Phone {
                 l2cap::Event::Opened { channel, psm, theirs } => match (psm, theirs) {
                     (PSM_SDP, true) => self.asked.push(channel),
                     (PSM_SDP, false) => {
-                        let (q, first) = Query::new(sdp::short(self.wants));
+                        let class = self.calls.unwrap_or(uuid::OBJECT_PUSH);
+                        let (q, first) = Query::new(sdp::short(class));
                         self.push = Some(Push::Asking(q));
                         self.channels.send(channel, &first);
                     }
@@ -327,11 +337,11 @@ impl Phone {
                 self.muxes.get_mut(&channel).unwrap().close(dlci);
                 self.calls_at = self.calls_back.map(|t| now + t);
             }
-            rfcomm::Event::Opened { theirs: false, .. } if self.wants == uuid::SERIAL_PORT => {
-                self.push = Some(Push::Called(Vec::new()));
-            }
             rfcomm::Event::Opened { dlci, theirs: true } => {
                 self.lines.insert((channel, dlci), ObexStream::new());
+            }
+            rfcomm::Event::Opened { dlci, theirs: false } if self.calls.is_some() => {
+                self.push = Some(Push::Headset(channel, dlci, Vec::new()));
             }
             rfcomm::Event::Opened { dlci, theirs: false } => {
                 let (name, data) = self.send.clone().unwrap();
@@ -351,7 +361,7 @@ impl Phone {
                         let a = self.files.answer(&p);
                         self.muxes.get_mut(&channel).unwrap().send(dlci, &a);
                     }
-                } else if let Some(Push::Called(said)) = &mut self.push {
+                } else if let Some(Push::Headset(_, _, said)) = &mut self.push {
                     said.extend(bytes);
                 } else if let Some(Push::Line(_, _, io, _)) = &self.push {
                     io.input(clock(now), &bytes);
@@ -364,6 +374,24 @@ impl Phone {
                     self.channels.close(channel);
                 }
             }
+        }
+    }
+}
+
+impl Phone {
+    /// Says `text` on the line to the headset.
+    fn tell(&mut self, text: &str) {
+        let Some(Push::Headset(channel, dlci, _)) = self.push else {
+            panic!("no line to a headset");
+        };
+        self.muxes.get_mut(&channel).unwrap().send(dlci, text.as_bytes());
+    }
+
+    /// What the headset said since the last time.
+    fn told(&mut self) -> String {
+        match &mut self.push {
+            Some(Push::Headset(_, _, said)) => String::from_utf8(std::mem::take(said)).unwrap(),
+            _ => String::new(),
         }
     }
 }
@@ -722,7 +750,7 @@ fn a_phone_that_calls_back() {
     r.phone.calls_back = Some(3 * HZ);
     let id = r.pc.push(look()).unwrap();
     let said = |r: &Room| match &r.phone.push {
-        Some(Push::Called(said)) => said.first().copied(),
+        Some(Push::Headset(_, _, said)) => said.first().copied(),
         _ => None,
     };
     assert!(r.run(20_000, |r| said(r).is_some()), "{:?}", r.ups);
@@ -928,4 +956,134 @@ fn a_link_from_an_earlier_moment() {
     assert!(r.run(10_000, |r| r.phone.handle.is_none()));
     r.job(push("small.jar", &bytes(4_000))).unwrap();
     assert_eq!(r.phone.files.inbox.len(), 1);
+}
+
+/// What the headset has told since the start.
+fn at(r: &Room) -> Vec<Event> {
+    let ups = r.ups.iter().filter_map(|u| match u {
+        Update::Headset(e) => Some(e.clone()),
+        _ => None,
+    });
+    ups.collect()
+}
+
+/// A headset beside the PC: the phone finds both, pairs with the headset, rings it, and the call's sound has its link.
+#[test]
+fn a_call_at_the_headset() {
+    let mut r = Room::new();
+    assert!(r.pc.set_headset(true, clock(r.now)));
+    assert!(!r.pc.headset().unwrap().press(), "nobody is at its line");
+    r.phone.command(1, op::INQUIRY, &[0x33, 0x8B, 0x9E, 4, 0]);
+    assert!(r.run(6_000, |r| r.phone.found.len() == 2));
+    let ear = Device::headset();
+    assert_eq!(r.phone.found, [Device::default().address, ear.address]);
+    let to = |sco: bool| [&ear.address[..], &[0x18, 0xCC, 1, 0, 0, 0, u8::from(sco)]].concat();
+    (r.phone.calls, r.phone.locked, r.phone.code) = (Some(uuid::HEADSET), true, Some(&b"0000"[..]));
+    r.phone.command(r.now, op::CREATE_CONNECTION, &to(true));
+    let line = |r: &Room| at(r).contains(&Event::Headset(Heard::Connected));
+    assert!(r.run(10_000, line), "{:?}", at(&r));
+    assert_eq!(
+        at(&r),
+        [
+            Event::Linked { phone: PHONE },
+            Event::CodeAsked {
+                phone: PHONE,
+                code: String::from("0000")
+            },
+            Event::Paired { phone: PHONE },
+            Event::Headset(Heard::Connected)
+        ]
+    );
+    assert!(r.air().is_empty(), "the PC has no part in it");
+    r.run(100, |_| false);
+    r.phone.tell("\r\n+VGS=9\r\n");
+    r.phone.tell("\r\nRING\r\n");
+    r.run(100, |_| false);
+    assert_eq!(
+        at(&r)[4..],
+        [Event::Headset(Heard::Speaker(9)), Event::Headset(Heard::Ring)]
+    );
+    assert!(r.pc.headset().unwrap().press());
+    assert!(r.pc.headset().unwrap().turn_speaker(12));
+    r.run(100, |_| false);
+    assert_eq!(r.phone.told(), "AT+CKPD=200\r");
+    r.phone.tell("\r\nOK\r\n");
+    r.run(100, |_| false);
+    assert_eq!(r.phone.told(), "AT+VGS=12\r");
+    // the call's sound
+    let h = r.phone.handle.unwrap().to_le_bytes();
+    r.phone.command(r.now, op::ADD_SCO, &[h[0], h[1], 0x80, 0]);
+    assert!(r.run(1_000, |r| r.phone.voice.is_some()));
+    assert!(r.phone.c.voice());
+    let v = r.phone.voice.unwrap().to_le_bytes();
+    r.phone.command(r.now, op::DISCONNECT, &[v[0], v[1], 0x13]);
+    assert!(r.run(1_000, |r| r.phone.voice.is_none()));
+    r.run(100, |_| false);
+    assert_eq!(
+        at(&r)[6..],
+        [Event::Headset(Heard::Voice(true)), Event::Headset(Heard::Voice(false))]
+    );
+    // taken away, it says so itself
+    assert!(r.pc.set_headset(false, clock(r.now)));
+    assert!(r.run(100, |r| r.phone.handle.is_none()));
+    assert_eq!(
+        at(&r)[8..],
+        [Event::Headset(Heard::Gone), Event::Unlinked { phone: PHONE }]
+    );
+}
+
+/// A phone that asks for Hands-Free alone, as S60's do: it gets the headset's other server, is asked there about its calls,
+/// and by what it tells of them the one button takes a call, ends it, and dials the last number.
+#[test]
+fn a_call_by_hands_free() {
+    let mut r = Room::new();
+    assert!(r.pc.set_headset(true, clock(r.now)));
+    let to = [&Device::headset().address[..], &[0x18, 0xCC, 1, 0, 0, 0, 1]].concat();
+    r.phone.calls = Some(uuid::HANDS_FREE);
+    r.phone.command(1, op::CREATE_CONNECTION, &to);
+    let line = |r: &Room| at(r).contains(&Event::Headset(Heard::Connected));
+    assert!(r.run(10_000, line), "{:?}", at(&r));
+    let Some(Push::Headset(_, dlci, _)) = &r.phone.push else {
+        panic!("no line to the headset");
+    };
+    assert_eq!(dlci >> 1, 2, "the server the record names");
+    // what the phone says, and the headset after it
+    let says = |r: &mut Room, words: &str| {
+        if !words.is_empty() {
+            r.phone.tell(words);
+        }
+        r.run(100, |_| false);
+        r.phone.told()
+    };
+    assert_eq!(says(&mut r, ""), "AT+BRSF=16\r");
+    assert_eq!(says(&mut r, "\r\n+BRSF: 0\r\n\r\nOK\r\n"), "AT+CIND=?\r");
+    let names = "\r\n+CIND: (\"service\",(0,1)),(\"call\",(0,1)),(\"callsetup\",(0-3))\r\n\r\nOK\r\n";
+    assert_eq!(says(&mut r, names), "AT+CIND?\r");
+    assert_eq!(says(&mut r, "\r\n+CIND: 1,0,0\r\n\r\nOK\r\n"), "AT+CMER=3,0,0,1\r");
+    assert_eq!(says(&mut r, "\r\nOK\r\n"), "");
+    let pressed = |r: &mut Room, words: &str| {
+        assert_eq!(says(r, words), "");
+        assert!(r.pc.headset().unwrap().press());
+        let said = says(r, "");
+        assert_eq!(says(r, "\r\nOK\r\n"), "");
+        said
+    };
+    assert_eq!(pressed(&mut r, "\r\n+CIEV: 3,1\r\n\r\nRING\r\n"), "ATA\r");
+    assert_eq!(pressed(&mut r, "\r\n+CIEV: 2,1\r\n\r\n+CIEV: 3,0\r\n"), "AT+CHUP\r");
+    assert_eq!(pressed(&mut r, "\r\n+CIEV: 2,0\r\n"), "AT+BLDN\r");
+    assert_eq!(at(&r).last(), Some(&Event::Headset(Heard::Ring)));
+}
+
+/// A computer has no sound: the phone's call for a voice link is refused.
+#[test]
+fn no_voice_with_the_pc() {
+    let mut r = Room::new();
+    let to = [&Device::default().address[..], &[0x18, 0xCC, 1, 0, 0, 0, 1]].concat();
+    r.phone.command(1, op::CREATE_CONNECTION, &to);
+    assert!(r.run(1_000, |r| r.phone.handle.is_some()));
+    let h = r.phone.handle.unwrap().to_le_bytes();
+    r.phone.command(r.now, op::ADD_SCO, &[h[0], h[1], 0x80, 0]);
+    r.run(2_000, |_| false);
+    assert_eq!((r.phone.voice, r.phone.c.voice()), (None, false));
+    assert!(r.phone.handle.is_some());
 }

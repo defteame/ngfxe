@@ -21,7 +21,7 @@ use core::time::Duration;
 use serde::Serialize;
 
 use crate::bluetooth::session::{self as bt, Found, Offered};
-use crate::bluetooth::{Device, Event, Radio};
+use crate::bluetooth::{Device, Event, Radio, Station};
 use crate::error::Error;
 use crate::fbus::decode::PhonebookEntry;
 use crate::fbus::files::{self, Deleted, FileRead, FileRef};
@@ -474,6 +474,8 @@ pub enum Update {
     /// The phone sends the PC a file by itself: over Bluetooth, or over infrared while the PC listens
     /// ([`Pc::listen`]).
     Arrival(Arrival),
+    /// The same between the phone and the headset beside the PC ([`Pc::set_headset`]).
+    Headset(Event),
     /// Done: what it found, or why it failed.
     Finished {
         /// The job.
@@ -491,6 +493,10 @@ pub struct Pc {
     io: Io,
     /// The device on the phone's air, over Bluetooth.
     radio: Option<Radio>,
+    /// A headset on the same air; few links have one.
+    headset: Option<Box<Station>>,
+    /// What a headset that has gone still said.
+    farewell: Vec<u8>,
     seed: u64,
     next: u32,
     queue: VecDeque<(JobId, Job)>,
@@ -534,6 +540,8 @@ impl Pc {
             transport,
             io,
             radio,
+            headset: None,
+            farewell: Vec::new(),
             seed,
             next: 1,
             queue: VecDeque::new(),
@@ -636,6 +644,9 @@ impl Pc {
     pub fn input(&mut self, now: Duration, bytes: &[u8]) {
         if let Some(r) = &self.radio {
             r.with(|s| s.hears(now, bytes));
+            if let Some(h) = &mut self.headset {
+                h.hears(now, bytes);
+            }
             return self.tick(now);
         }
         if self.running.is_none() && self.queue.is_empty() && !self.listening {
@@ -650,6 +661,9 @@ impl Pc {
         self.io.tick(now);
         if let Some(r) = &self.radio {
             r.with(|s| s.advance(now));
+        }
+        if let Some(h) = &mut self.headset {
+            h.advance(now);
         }
         self.advance();
         if let Some(r) = &self.radio {
@@ -668,13 +682,50 @@ impl Pc {
                 e => Update::Bluetooth(e),
             }));
         }
+        if let Some(h) = &mut self.headset {
+            self.updates.extend(h.events().into_iter().map(Update::Headset));
+        }
+    }
+
+    /// A headset comes into the phone's reach, or goes. It is there beside the PC and needs no job; the phone finds it,
+    /// pairs with it and calls it. False on a link without Bluetooth.
+    pub fn set_headset(&mut self, there: bool, now: Duration) -> bool {
+        if self.radio.is_none() {
+            return false;
+        }
+        if there != self.headset.is_some() {
+            match self.headset.take() {
+                // its frames are the last thing the phone hears of it
+                Some(mut h) => {
+                    h.leave();
+                    self.updates.extend(h.events().into_iter().map(Update::Headset));
+                    self.farewell.extend(h.output());
+                }
+                None => self.headset = Some(Box::new(Station::new(Device::headset(), now))),
+            }
+        }
+        true
+    }
+
+    /// The headset, when it is there: its button and its volumes ([`Station::press`]).
+    pub const fn headset(&mut self) -> Option<&mut Station> {
+        match &mut self.headset {
+            Some(h) => Some(h),
+            None => None,
+        }
     }
 
     /// The bytes for the phone, as of `now`.
     pub fn output(&mut self, now: Duration) -> Vec<u8> {
         self.tick(now);
         match &self.radio {
-            Some(r) => r.with(|s| s.output()),
+            // whole frames from each, one after the other
+            Some(r) => {
+                let mut out = core::mem::take(&mut self.farewell);
+                out.extend(r.with(|s| s.output()));
+                out.extend(self.headset.iter_mut().flat_map(|h| h.output()));
+                out
+            }
             None => self.io.output(),
         }
     }
@@ -682,7 +733,10 @@ impl Pc {
     /// Whether bytes wait to go out.
     #[must_use]
     pub fn has_output(&self) -> bool {
-        self.io.has_output() || self.radio.as_ref().is_some_and(|r| r.with(|s| s.has_output()))
+        self.io.has_output()
+            || self.radio.as_ref().is_some_and(|r| r.with(|s| s.has_output()))
+            || self.headset.as_ref().is_some_and(|h| h.has_output())
+            || !self.farewell.is_empty()
     }
 
     /// When the engine must be ticked again though nothing arrives.
@@ -691,7 +745,8 @@ impl Pc {
         let polled = self.running.is_some() || self.listener.is_some();
         let job = self.io.deadline().filter(|_| polled);
         let radio = self.radio.as_ref().and_then(|r| r.with(|s| s.deadline()));
-        job.into_iter().chain(radio).min()
+        let headset = self.headset.as_ref().and_then(|h| h.deadline());
+        job.into_iter().chain(radio).chain(headset).min()
     }
 
     /// Stops the running job and the queued ones, each finished with `why` ([`JobError::Stopped`]); pending input and
@@ -727,6 +782,10 @@ impl Pc {
         if let Some(r) = &self.radio {
             r.with(|s| s.replug());
         }
+        if let Some(h) = &mut self.headset {
+            h.replug();
+        }
+        self.farewell.clear();
     }
 
     /// An FBUS session that has begun (`talking`) ends with its closing frame; what a job left open over Bluetooth is

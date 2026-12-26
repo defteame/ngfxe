@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The other device itself, a station on the phone's air ([`ngfxe_bluetooth::air`]): it is found and has a name, takes
-//! and asks for a link, pairs, keeps the services a phone may use ([`super::sdp`], the inbox) and carries the channels
-//! and lines a PC's jobs open.
+//! and asks for a link, pairs, keeps the services a phone may use ([`super::sdp`]; a computer's inbox, a headset's line)
+//! and carries the channels and lines a PC's jobs open.
 //!
 //! It is moved by its caller alone: frames in ([`Station::hears`]), the clock ([`Station::advance`]), frames out
 //! ([`Station::output`]). What it sends of data it paces as the air would ([`air::air_us`]), so a file takes the time a
@@ -22,6 +22,7 @@ use ngfxe_bluetooth::air::{self, Address, Body, EVERYONE, FRAME_MAX, Frame, QUIE
 use ngfxe_bluetooth::hci::error;
 use ngfxe_digest::mix::SplitMix64;
 
+use super::headset::{Headset, Heard};
 use super::l2cap::{self, Channels, PSM_RFCOMM, PSM_SDP};
 use super::rfcomm::{self, Mux};
 use super::sdp::{self, Record, Uuid};
@@ -31,14 +32,20 @@ use crate::obex::server::{Happened, Inbox, Received};
 
 /// The general inquiry access code: the search every device in range answers.
 const GENERAL: [u8; 3] = [0x33, 0x8B, 0x9E];
-/// The RFCOMM server the inbox is at.
+/// The RFCOMM server a computer's inbox is at.
 const INBOX: u8 = 9;
+/// The RFCOMM server a headset is at by its older profile ...
+const HEADSET: u8 = 1;
+/// ... and by Hands-Free.
+const HANDS_FREE: u8 = 2;
 /// The RFCOMM server the serial port is at, while a job waits there for the phone.
 const SERIAL: u8 = 3;
 /// This side's link manager: version 1.1, the maker number for internal use, revision 0.
 const VERSION: air::Version = [1, 0xFF, 0xFF, 0, 0];
-/// Its features: long packets, encryption, the roles changed, hold, sniff and park; no voice.
+/// Its features: long packets, encryption, the roles changed, hold, sniff and park.
 const FEATURES: [u8; 8] = [0xFF, 0x07, 0x04, 0, 0, 0, 0, 0];
+/// A headset's: the same, and voice links with their packets and their CVSD (part C, 3.3).
+const VOICE_FEATURES: [u8; 8] = [0xFF, 0x3F, 0x05, 0, 0, 0, 0, 0];
 
 /// How long the phone may take to answer the call for a link: a person's word on it included.
 const PAGE: Duration = Duration::from_secs(12);
@@ -47,9 +54,21 @@ const IDLE: Duration = Duration::from_secs(2);
 /// How long a line stays open for the next job: a person reads a folder before the next click.
 const KEPT: Duration = Duration::from_secs(60);
 
+/// What kind of device it is: what it offers a phone.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Kind {
+    /// It takes files.
+    #[default]
+    Computer,
+    /// It takes calls.
+    Headset,
+}
+
 /// What the other device is.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Device {
+    /// What it offers.
+    pub kind: Kind,
     /// Its address, the low byte first.
     pub address: Address,
     /// Its name.
@@ -64,10 +83,25 @@ impl Default for Device {
     /// A desktop computer that takes objects, its address one that no maker has.
     fn default() -> Device {
         Device {
+            kind: Kind::Computer,
             address: [0x0A, 0xC1, 0x00, 0x00, 0x00, 0x02],
             name: String::from("ngfxe PC"),
             class: [0x04, 0x01, 0x10],
             code: String::from("1234"),
+        }
+    }
+}
+
+impl Device {
+    /// A headset as they were sold: worn on the ear, its code fixed.
+    #[must_use]
+    pub fn headset() -> Device {
+        Device {
+            kind: Kind::Headset,
+            address: [0x0B, 0xC1, 0x00, 0x00, 0x00, 0x02],
+            name: String::from("ngfxe Headset"),
+            class: [0x04, 0x04, 0x20],
+            code: String::from("0000"),
         }
     }
 }
@@ -120,6 +154,8 @@ pub enum Event {
         /// Its name.
         name: String,
     },
+    /// Something at the headset.
+    Headset(Heard),
 }
 
 impl fmt::Display for Event {
@@ -140,6 +176,15 @@ impl fmt::Display for Event {
             },
             Event::Received(o) => write!(f, "received {} ({} bytes)", repr(&o.name), o.bytes),
             Event::Broken { name } => write!(f, "{} broke off", repr(name)),
+            Event::Headset(h) => match h {
+                Heard::Connected => f.write_str("the phone uses it"),
+                Heard::Gone => f.write_str("the phone uses it no more"),
+                Heard::Ring => f.write_str("it rings"),
+                Heard::Speaker(n) => write!(f, "its volume is {n}"),
+                Heard::Microphone(n) => write!(f, "its microphone is at {n}"),
+                Heard::Voice(true) => f.write_str("the call's sound is on it"),
+                Heard::Voice(false) => f.write_str("the call's sound is off it"),
+            },
         }
     }
 }
@@ -206,6 +251,23 @@ struct Kept {
     until: Duration,
 }
 
+/// What serves a line the phone opened.
+#[derive(Clone, Debug)]
+enum Served {
+    Files(Inbox),
+    Calls(Headset),
+}
+
+impl Served {
+    /// The line is over: what the person is told of it.
+    fn end(&mut self) -> Option<Event> {
+        match self {
+            Served::Files(inbox) => inbox.give_up().map(|name| Event::Broken { name }),
+            Served::Calls(_) => Some(Event::Headset(Heard::Gone)),
+        }
+    }
+}
+
 /// A link.
 #[derive(Clone, Debug)]
 struct Link {
@@ -227,8 +289,10 @@ struct Link {
     /// The channels a service discovery of the phone's is on.
     asked: Vec<u16>,
     muxes: BTreeMap<u16, Mux>,
-    /// The phone's lines to the inbox.
-    inboxes: BTreeMap<(u16, u8), Inbox>,
+    /// The phone's lines to this device's service.
+    served: BTreeMap<(u16, u8), Served>,
+    /// A call's sound has its link beside this one.
+    voice: bool,
     /// The phone asks its person for the code, or is about to: the link stays for the answer.
     code_asked: bool,
 }
@@ -259,7 +323,14 @@ impl Station {
     /// `device`, coming on the air at `now`.
     #[must_use]
     pub fn new(device: Device, now: Duration) -> Station {
-        let records = [Record::object_push(INBOX, "Object Push")].into();
+        let records = match device.kind {
+            Kind::Computer => [Record::object_push(INBOX, "Object Push")].into(),
+            Kind::Headset => [
+                Record::headset(HEADSET, "Headset"),
+                Record::hands_free(HANDS_FREE, "Hands-Free unit"),
+            ]
+            .into(),
+        };
         Station {
             device,
             now,
@@ -426,9 +497,8 @@ impl Station {
             e.state = State::Closed;
         }
         if let Some(mut l) = self.link.take().filter(|l| l.up) {
-            for name in l.inboxes.values_mut().filter_map(Inbox::give_up) {
-                self.events.push(Event::Broken { name });
-            }
+            self.voice(&mut l, false);
+            self.events.extend(l.served.values_mut().filter_map(Served::end));
             self.events.push(Event::Unlinked { phone: l.phone });
         }
         self.drop_kept();
@@ -449,7 +519,8 @@ impl Station {
             channels: Channels::new(),
             asked: Vec::new(),
             muxes: BTreeMap::new(),
-            inboxes: BTreeMap::new(),
+            served: BTreeMap::new(),
+            voice: false,
             code_asked: false,
         }
     }
@@ -489,7 +560,7 @@ impl Station {
                     phone,
                     Body::Accept {
                         version: VERSION,
-                        features: FEATURES,
+                        features: self.features(),
                         master: false,
                     },
                 );
@@ -540,18 +611,47 @@ impl Station {
             Body::No(reason) => self.not_paired(phone, reason),
             Body::Encrypt(on) => self.say(phone, Body::EncryptIs(on)),
             Body::Role => self.say(phone, Body::RoleIs(error::NONE)),
+            // a computer has no sound to give
+            Body::Voice if up == Some(true) => {
+                let takes = self.device.kind == Kind::Headset;
+                let status = if takes { error::NONE } else { error::LIMITED_RESOURCES };
+                self.say(phone, Body::VoiceIs(status));
+                self.voice_is(takes);
+            }
+            Body::VoiceEnd(_) if up == Some(true) => self.voice_is(false),
             _ => {}
         }
     }
 
+    /// The call's sound has its link, or no more.
+    fn voice(&mut self, l: &mut Link, on: bool) {
+        if core::mem::replace(&mut l.voice, on) != on {
+            self.events.push(Event::Headset(Heard::Voice(on)));
+        }
+    }
+
+    fn voice_is(&mut self, on: bool) {
+        if let Some(mut l) = self.link.take() {
+            self.voice(&mut l, on);
+            self.link = Some(l);
+        }
+    }
+
+    const fn features(&self) -> [u8; 8] {
+        match self.device.kind {
+            Kind::Computer => FEATURES,
+            Kind::Headset => VOICE_FEATURES,
+        }
+    }
+
     fn page(&mut self, phone: Address) {
-        let class = self.device.class;
+        let (class, features) = (self.device.class, self.features());
         self.say(
             phone,
             Body::Page {
                 class,
                 version: VERSION,
-                features: FEATURES,
+                features,
             },
         );
     }
@@ -650,7 +750,11 @@ impl Station {
                     (PSM_SDP, true) => l.asked.push(channel),
                     (PSM_RFCOMM, _) => {
                         let offered = self.end_at(At::Offered(SERIAL)).is_some();
-                        let servers: &[u8] = if offered { &[INBOX, SERIAL] } else { &[INBOX] };
+                        let servers: &[u8] = match self.device.kind {
+                            Kind::Computer if offered => &[INBOX, SERIAL],
+                            Kind::Computer => &[INBOX],
+                            Kind::Headset => &[HEADSET, HANDS_FREE],
+                        };
                         let m = Mux::new(!theirs, l.channels.mtu(channel), servers);
                         let m = l.muxes.entry(channel).or_insert(m);
                         for e in &mut self.ends {
@@ -685,10 +789,10 @@ impl Station {
             l2cap::Event::Closed { channel, .. } => {
                 l.asked.retain(|&c| c != channel);
                 l.muxes.remove(&channel);
-                for (_, inbox) in l.inboxes.iter_mut().filter(|((c, _), _)| *c == channel) {
-                    self.events.extend(inbox.give_up().map(|name| Event::Broken { name }));
+                for (_, served) in l.served.iter_mut().filter(|((c, _), _)| *c == channel) {
+                    self.events.extend(served.end());
                 }
-                l.inboxes.retain(|&(c, _), _| c != channel);
+                l.served.retain(|&(c, _), _| c != channel);
                 for e in &mut self.ends {
                     if matches!(e.at, At::Channel(c) | At::Server { channel: c, .. } | At::Line { channel: c, .. } if c == channel)
                     {
@@ -703,19 +807,35 @@ impl Station {
     fn line(&mut self, l: &mut Link, channel: u16, e: rfcomm::Event) {
         match e {
             rfcomm::Event::Opened { dlci, theirs } => {
-                if theirs && Mux::server(dlci) == SERIAL {
+                if theirs && self.device.kind == Kind::Computer && Mux::server(dlci) == SERIAL {
                     if let Some(e) = self.end_at(At::Offered(SERIAL)) {
                         (e.at, e.state) = (At::Line { channel, dlci }, State::Open);
                     }
                     self.withdraw();
                 } else if theirs {
-                    l.inboxes.insert((channel, dlci), Inbox::new());
+                    let served = match self.device.kind {
+                        Kind::Computer => Served::Files(Inbox::new()),
+                        Kind::Headset => {
+                            self.events.push(Event::Headset(Heard::Connected));
+                            // a line's number is its server's and a bit for the side
+                            if dlci >> 1 == HANDS_FREE {
+                                let (headset, first) = Headset::hands_free();
+                                if let Some(m) = l.muxes.get_mut(&channel) {
+                                    m.send(dlci, &first);
+                                }
+                                Served::Calls(headset)
+                            } else {
+                                Served::Calls(Headset::default())
+                            }
+                        }
+                    };
+                    l.served.insert((channel, dlci), served);
                 } else if let Some(e) = self.end_at(At::Line { channel, dlci }) {
                     e.state = State::Open;
                 }
             }
-            rfcomm::Event::Data { dlci, bytes } => {
-                if let Some(inbox) = l.inboxes.get_mut(&(channel, dlci)) {
+            rfcomm::Event::Data { dlci, bytes } => match l.served.get_mut(&(channel, dlci)) {
+                Some(Served::Files(inbox)) => {
                     for (answer, what) in inbox.feed(&bytes) {
                         if let Some(m) = l.muxes.get_mut(&channel) {
                             m.send(dlci, &answer);
@@ -729,13 +849,23 @@ impl Station {
                             _ => {}
                         }
                     }
-                } else if let Some(e) = self.end_at(At::Line { channel, dlci }) {
-                    e.got.push_back(bytes);
                 }
-            }
+                Some(Served::Calls(headset)) => {
+                    let (heard, command) = headset.feed(&bytes);
+                    self.events.extend(heard.into_iter().map(Event::Headset));
+                    if let (Some(c), Some(m)) = (command, l.muxes.get_mut(&channel)) {
+                        m.send(dlci, &c);
+                    }
+                }
+                None => {
+                    if let Some(e) = self.end_at(At::Line { channel, dlci }) {
+                        e.got.push_back(bytes);
+                    }
+                }
+            },
             rfcomm::Event::Closed { dlci, taken } => {
-                let broken = l.inboxes.remove(&(channel, dlci)).and_then(|mut inbox| inbox.give_up());
-                self.events.extend(broken.map(|name| Event::Broken { name }));
+                let ended = l.served.remove(&(channel, dlci)).and_then(|mut s| s.end());
+                self.events.extend(ended);
                 if let Some(e) = self.end_at(At::Line { channel, dlci }) {
                     (e.state, e.taken) = (State::Closed, taken);
                 }
@@ -748,6 +878,40 @@ impl Station {
                 }
             }
         }
+    }
+
+    // --- what the person does with the headset ----------------------------------------------------------------------
+
+    /// What `f` makes of the headset's line, sent; whether the phone has a line to it.
+    fn with_headset(&mut self, f: impl FnOnce(&mut Headset) -> Option<Vec<u8>>) -> bool {
+        let Some(l) = self.link.as_mut().filter(|l| l.up) else {
+            return false;
+        };
+        let line = l.served.iter_mut().find_map(|(&(channel, dlci), s)| match s {
+            Served::Calls(h) => Some((channel, dlci, h)),
+            Served::Files(_) => None,
+        });
+        let Some((channel, dlci, h)) = line else { return false };
+        if let (Some(command), Some(m)) = (f(h), l.muxes.get_mut(&channel)) {
+            m.send(dlci, &command);
+        }
+        self.settle();
+        true
+    }
+
+    /// The headset's button: it takes a call and ends one. False without a line from the phone.
+    pub fn press(&mut self) -> bool {
+        self.with_headset(Headset::press)
+    }
+
+    /// The headset's volume, turned at the headset to `volume` of [`super::headset::VOLUME_MAX`].
+    pub fn turn_speaker(&mut self, volume: u8) -> bool {
+        self.with_headset(|h| h.speaker(volume))
+    }
+
+    /// The gain of the headset's microphone, turned at the headset.
+    pub fn turn_microphone(&mut self, gain: u8) -> bool {
+        self.with_headset(|h| h.microphone(gain))
     }
 
     // --- what a job asks --------------------------------------------------------------------------------------------
@@ -939,7 +1103,7 @@ impl Station {
         kept && self
             .link
             .as_ref()
-            .is_some_and(|l| l.out.is_empty() && l.inboxes.is_empty() && !l.code_asked)
+            .is_some_and(|l| l.out.is_empty() && l.served.is_empty() && !l.code_asked)
     }
 
     /// A job is over, however it ended: its ends are closed, but for a line it kept.

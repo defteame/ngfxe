@@ -58,6 +58,12 @@ pub mod uuid {
     pub const OBJECT_PUSH: u16 = 0x1105;
     /// File Transfer.
     pub const FILE_TRANSFER: u16 = 0x1106;
+    /// Headset.
+    pub const HEADSET: u16 = 0x1108;
+    /// Hands-Free.
+    pub const HANDS_FREE: u16 = 0x111E;
+    /// Whatever carries sound.
+    pub const AUDIO: u16 = 0x1203;
 }
 
 /// The attributes this module knows (part E, 5.1).
@@ -76,8 +82,12 @@ pub mod attribute {
     pub const PROFILES: u16 = 0x0009;
     /// Its name in the first language.
     pub const NAME: u16 = 0x0100;
+    /// Headset's: whether its volume can be set from the phone.
+    pub const REMOTE_VOLUME: u16 = 0x0302;
     /// Object Push's formats.
     pub const FORMATS: u16 = 0x0303;
+    /// Hands-Free's: what the unit can do.
+    pub const FEATURES: u16 = 0x0311;
 }
 
 /// Requests and answers (part E, 4.3).
@@ -377,6 +387,51 @@ impl Record {
                 seq(vec![Element::word(0x656E), Element::word(106), Element::word(0x0100)]),
             ),
             (attribute::NAME, Element::Text(name.as_bytes().to_vec())),
+        ]))
+    }
+
+    /// Headset at the RFCOMM server `channel` (part K:6, 5.3).
+    #[must_use]
+    pub fn headset(channel: u8, name: &str) -> Record {
+        let volume = (attribute::REMOTE_VOLUME, Element::Bool(true));
+        Record::sound(0x0001_0001, (uuid::HEADSET, 0x0100), channel, name, volume)
+    }
+
+    /// Hands-Free's unit at the RFCOMM server `channel` (Hands-Free 1.0, 5.3): its volumes can be set from the phone.
+    #[must_use]
+    pub fn hands_free(channel: u8, name: &str) -> Record {
+        let features = (attribute::FEATURES, Element::word(0x0010));
+        Record::sound(0x0001_0002, (uuid::HANDS_FREE, 0x0101), channel, name, features)
+    }
+
+    /// The record `handle` of a line that goes with a call's sound: the profile `is` with its version, and `own`, what
+    /// that profile alone has.
+    fn sound(handle: u128, is: (u16, u16), channel: u8, name: &str, own: (u16, Element)) -> Record {
+        let seq = Element::Sequence;
+        Record(BTreeMap::from([
+            (attribute::HANDLE, Element::Uint(handle, 4)),
+            (
+                attribute::CLASSES,
+                seq(vec![Element::uuid(is.0), Element::uuid(uuid::AUDIO)]),
+            ),
+            (
+                attribute::PROTOCOLS,
+                seq(vec![
+                    seq(vec![Element::uuid(uuid::L2CAP)]),
+                    seq(vec![Element::uuid(uuid::RFCOMM), Element::byte(channel)]),
+                ]),
+            ),
+            (attribute::GROUPS, seq(vec![Element::uuid(uuid::BROWSE_ROOT)])),
+            (
+                attribute::LANGUAGES,
+                seq(vec![Element::word(0x656E), Element::word(106), Element::word(0x0100)]),
+            ),
+            (
+                attribute::PROFILES,
+                seq(vec![seq(vec![Element::uuid(is.0), Element::word(is.1)])]),
+            ),
+            (attribute::NAME, Element::Text(name.as_bytes().to_vec())),
+            own,
         ]))
     }
 }

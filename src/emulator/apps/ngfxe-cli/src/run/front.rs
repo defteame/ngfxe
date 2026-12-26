@@ -49,7 +49,8 @@ pub(crate) struct Front {
     /// ngfxe's own PC with Bluetooth in the phone's reach from STEP on (repeatable): `near` only waits there (the phone
     /// finds it, pairs with it, sends it files); find, services, pair (its code is 1234); push=FILE to the phone's
     /// inbox; and with the phone's PC Suite service drives, list=FOLDER, read=PATH, write=FILE=FOLDER, delete=PATH,
-    /// open=PATH, PATH as the phone writes it (`E:\\Images\\a.jpg`)
+    /// open=PATH, PATH as the phone writes it (`E:\\Images\\a.jpg`). Beside the PC a headset: headset, headset-off (its
+    /// code is 0000), press its button, volume=0 to 15
     #[arg(
         long,
         value_name = "STEP:WHAT",

@@ -14,9 +14,9 @@ use std::time::Duration;
 use ngfxe_emu_proto::common::LinkId;
 use ngfxe_emu_session::Session;
 use ngfxe_host::files::{process_tmp, write_atomic};
-use ngfxe_hostlink::virtual_pc::bluetooth::Event;
+use ngfxe_hostlink::virtual_pc::bluetooth::headset::VOLUME_MAX;
 use ngfxe_hostlink::virtual_pc::files::{self, FileAnswer, FileStep, Service};
-use ngfxe_hostlink::virtual_pc::{self, Job, JobId, Outcome, Transport, Update};
+use ngfxe_hostlink::virtual_pc::{self, Arrival, Job, JobId, Outcome, Transport, Update};
 use ngfxe_hostlink::{FarEnd, Links, TcpEndpoint};
 
 use crate::exit;
@@ -28,11 +28,23 @@ const FILE_MAX: u64 = 64 << 20;
 /// The largest OBEX packet the PC offers.
 const PACKET: usize = 0x2000;
 
+/// What is done at the headset.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Headset {
+    /// In the phone's reach, or out of it.
+    There(bool),
+    /// Its button.
+    Press,
+    /// Its volume.
+    Volume(u8),
+}
+
 /// One of the flag's values.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum What {
     /// In the phone's reach, no more.
     Near,
+    Headset(Headset),
     Job(Job),
 }
 
@@ -70,6 +82,13 @@ fn one(v: &str) -> Result<(u64, What), String> {
     };
     let what = match word {
         "near" => What::Near,
+        "headset" => What::Headset(Headset::There(true)),
+        "headset-off" => What::Headset(Headset::There(false)),
+        "press" => What::Headset(Headset::Press),
+        "volume" => {
+            let n = value.and_then(|v| v.parse().ok()).filter(|n| *n <= VOLUME_MAX);
+            What::Headset(Headset::Volume(n.ok_or("volume= wants 0 to 15")?))
+        }
         "find" => What::Job(Job::Find { timeout: LOOK }),
         "services" => What::Job(Job::Services { timeout: LOOK }),
         "pair" => What::Job(Job::Pair { timeout: LOOK }),
@@ -107,7 +126,8 @@ fn one(v: &str) -> Result<(u64, What), String> {
         }
         _ => {
             return Err(format!(
-                "{word} is none of near, find, services, pair, push, drives, list, read, write, delete, open"
+                "{word} is none of near, find, services, pair, push, drives, list, read, write, delete, open, headset, \
+                 headset-off, press, volume"
             ));
         }
     };
@@ -182,6 +202,25 @@ fn write(at: &Path, bytes: &[u8]) -> std::io::Result<()> {
     write_atomic(at, &process_tmp(at), bytes).map_err(|e| e.error)
 }
 
+/// Does `what` at the headset, or why not.
+fn at_headset(links: &mut Links<FarEnd<TcpEndpoint>>, what: Headset) -> Result<(), String> {
+    let pc = links.air().ok_or("the Bluetooth link is not open")?;
+    if let Headset::There(there) = what {
+        pc.set_headset(there);
+        return Ok(());
+    }
+    let h = pc.headset().ok_or("no headset is there (headset comes first)")?;
+    let done = match what {
+        Headset::Volume(n) => h.turn_speaker(n),
+        _ => h.press(),
+    };
+    if done {
+        Ok(())
+    } else {
+        Err(String::from("the phone is not connected to the headset"))
+    }
+}
+
 impl Air {
     /// Keeps `bytes` as `name`; the words for it.
     fn keep(&self, name: &str, bytes: &[u8]) -> String {
@@ -207,6 +246,7 @@ impl Air {
             let (_, what) = self.due.remove(0);
             let given = match what {
                 What::Near => virtual_pc::near(s, links),
+                What::Headset(h) => virtual_pc::near(s, links).and_then(|()| at_headset(links, h)),
                 What::Job(job) => {
                     let reads = match &job {
                         Job::Files { steps, .. } => match steps.first() {
@@ -230,8 +270,8 @@ impl Air {
         for (_, u) in &ups {
             out.push(virtual_pc::line(steps, Transport::Bluetooth, u));
             match u {
-                Update::Bluetooth(Event::Received(o)) => {
-                    out.push(format!("bluetooth step {steps} {}", self.keep(&o.name, &o.body)));
+                Update::Arrival(Arrival::Arrived { name, bytes, .. }) => {
+                    out.push(format!("bluetooth step {steps} {}", self.keep(name, bytes)));
                 }
                 Update::Finished { id, result } => {
                     let reads = self.jobs.remove(id).flatten();
@@ -311,6 +351,7 @@ mod tests {
             "1G:list=",
             "1G:write=a.jpg",
             "1G:push=no/such/file.jar",
+            "1G:volume=16",
         ] {
             assert!(parse(&[String::from(bad)], None).is_err(), "{bad}");
         }

@@ -6,12 +6,14 @@
 //! this module is the device at the other end. [`station`] is the device on the air, there whether a job runs or not: a
 //! phone finds it, pairs with it and sends it files. [`session`] is what a job does with it: find the phone, ask for
 //! its services, open one. Between them lie the host's layers, each in its own module: [`l2cap`], [`sdp`] and
-//! [`rfcomm`]; OBEX is [`crate::obex`], the same as over infrared and USB.
+//! [`rfcomm`]; OBEX is [`crate::obex`], the same as over infrared and USB. A [`headset`] is the same station with
+//! another service.
 //!
 //! Everything follows the published specifications (the Bluetooth core specification 1.1 and 1.2 and its profiles,
 //! GSM TS 07.10 for RFCOMM's frames). Pairing is the outcome alone: a code entered on both sides, equal or not. No key
 //! is computed and nothing is ciphered.
 
+pub mod headset;
 pub mod l2cap;
 pub mod rfcomm;
 pub mod sdp;
@@ -26,7 +28,8 @@ use core::time::Duration;
 
 use ngfxe_bluetooth::air::Address;
 
-pub use station::{Device, Event, Station};
+pub use headset::Heard;
+pub use station::{Device, Event, Kind, Station};
 
 /// The device, shared by its caller and the running job on one thread; no borrow is held across a wait.
 #[derive(Clone, Debug)]

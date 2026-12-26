@@ -47,6 +47,7 @@ pub fn line(steps: u64, on: Transport, u: &Update) -> String {
         },
         Update::Bluetooth(e) => format!("PC        step {steps} {on}: {e}"),
         Update::Arrival(a) => format!("PC        step {steps} {on}: {a}"),
+        Update::Headset(e) => format!("PC        step {steps} {on}, headset: {e}"),
         // a file's bytes are not for the log
         Update::Finished {
             id,

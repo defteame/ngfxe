@@ -30,7 +30,7 @@ pub use ngfxe_pc::job::JobError;
 pub use ngfxe_pc::virtual_pc::line;
 use ngfxe_pc::virtual_pc::{RESTORED, SEED};
 /// What the virtual PC's jobs are made of and what they bring, for the frontends.
-pub use ngfxe_pc::{Job, JobId, Outcome, Transport, Update, bluetooth, files};
+pub use ngfxe_pc::{Arrival, Job, JobId, Outcome, Transport, Update, bluetooth, files};
 
 use crate::endpoint::{Counts, Endpoint, Polled};
 /// What the virtual PC calls itself, as a tool's client is named by its address.
@@ -107,6 +107,16 @@ impl VirtualPc {
     pub fn stop_all(&mut self, why: &str) {
         self.pc.stop_all(why);
         self.to_phone.clear();
+    }
+
+    /// A headset beside the PC, or none ([`Pc::set_headset`]).
+    pub fn set_headset(&mut self, there: bool) -> bool {
+        self.pc.set_headset(there, self.now)
+    }
+
+    /// The headset, when it is there.
+    pub const fn headset(&mut self) -> Option<&mut bluetooth::Station> {
+        self.pc.headset()
     }
 
     /// Done with the cable: nothing to run, nothing left to send.
@@ -259,6 +269,11 @@ impl<E: Endpoint> Links<FarEnd<E>> {
     /// session at once.
     pub fn near(&mut self, now: Duration) -> Option<Command> {
         self.open_for_pc(LinkId::BT, || VirtualPc::new(Transport::Bluetooth, now))
+    }
+
+    /// The virtual PC on the Bluetooth link, when that is open.
+    pub fn air(&mut self) -> Option<&mut VirtualPc> {
+        Some(self.link(LinkId::BT)?.endpoint_mut().pc_mut())
     }
 
     /// Stops the virtual PC's job `id` on the link of `t` with `why`, running or queued; one that ended stays as it ended.
