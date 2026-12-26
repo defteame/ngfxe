@@ -189,9 +189,9 @@ fn test_rx_unread_byte() {
     assert_eq!(t.acc.n_rx_bytes, 3);
 }
 
-/// The third port with nothing on it (the WD2 node's Bluetooth port): `LSSR` reads "nothing waits to be sent" (bit 7)
-/// whatever was written, its other bits as stored; a block not so told reads the bit as written. The flag is wiring: the
-/// section's bytes do not change.
+/// The third port with nothing on its rings: `LSSR` reads "nothing waits to be sent" (bit 7) and "nothing is on the
+/// line" (bit 9) whatever was written, its other bits as stored; a block not so told reads them as written. The flag is
+/// wiring: the section's bytes do not change.
 #[test]
 fn test_lport_idle() {
     let mut t = setup();
@@ -199,11 +199,11 @@ fn test_lport_idle() {
     let before = ngfxe_emu_state::save(accif::SECTION.name, &mut t.acc).unwrap();
     t.acc.set_lport_idle(true);
     assert_eq!(ngfxe_emu_state::save(accif::SECTION.name, &mut t.acc).unwrap(), before);
-    assert_eq!(t.rd(accif::LSSR), u32::from(accif::LS_TXNONE));
+    assert_eq!(t.rd(accif::LSSR), u32::from(accif::LS_TXNONE | accif::LS_LINE_EMPTY));
     t.wr(accif::LSSR, 0x0003);
-    assert_eq!(t.rd(accif::LSSR), 0x0083);
+    assert_eq!(t.rd(accif::LSSR), 0x0283);
     t.wr(accif::LSCR, 0x0081);
-    assert_eq!(t.rd(accif::LSSR), 0x0082, "still nothing waiting, bit 0 cleared");
+    assert_eq!(t.rd(accif::LSSR), 0x0282, "still nothing waiting, bit 0 cleared");
     t.acc.set_lport_idle(false);
     assert_eq!(t.rd(accif::LSSR), 0x0002);
 }

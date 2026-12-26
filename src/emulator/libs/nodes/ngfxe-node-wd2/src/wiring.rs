@@ -234,7 +234,8 @@ pub const IR_SERVED: IrServed = IrServed {
 /// on TIKU \[C:fw: 7.0642.0's `BC02_UART1.pdd` acknowledges `0x400` in the group's pending register before it writes the
 /// next bytes (`0x503EBF64`)\].
 pub const LPORT_TX: NetId = NetId(0x0D);
-/// Its receive interrupt: source `0x0E` (group 1 bit 9) \[C:fw: the same driver, `0x200` (`0x503EBD04`)\].
+/// Its receive interrupt, of its rings and of its words alike: source `0x0E` (group 1 bit 9) \[C:fw: the same driver,
+/// `0x200` (`0x503EBD04`); the 6600's DSP program, `0x01A83F`\].
 pub const LPORT_RX: NetId = NetId(0x0E);
 
 /// ACCIF on a board at `machine_hz`: its UART clocked by the machine clock, as on the UPP \[S\].
@@ -389,6 +390,9 @@ mod tests {
                 "vector {vector}"
             );
         }
+        assert_eq!((at(LPORT_TX), at(LPORT_RX)), (Some((1, 10)), Some((1, 9))));
+        let words = crate::dsp::DSP_ROUTES.iter().find(|r| r.vector == 11);
+        assert!(words.is_some_and(|r| r.group == 1 && r.bits & (1 << 9) != 0));
     }
 
     /// The trace window is the SoC table's `TRACE` row, byte for byte: OSMOCMD at `0x0DFD0000`, the kernel's text port

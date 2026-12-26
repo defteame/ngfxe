@@ -111,8 +111,9 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
-    // the accessory interface's third port, the Bluetooth chip's (crate::bluetooth::uart): a byte-time a byte, its
-    // transmit interrupt as the ring runs empty
+    // the accessory interface's third port: the 7610's Bluetooth chip's (crate::bluetooth::uart), a byte-time a byte,
+    // its transmit interrupt as the ring runs empty; the 6600's Bluetooth module's voice (crate::voice), a word every
+    // 125 µs
     Fidelity {
         device: "lport",
         rung: Rung::L1,

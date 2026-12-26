@@ -90,16 +90,24 @@ const fn bits(from: u8, to: u8) -> u16 {
 /// bits 2–4), v9 `0x01AA58` (masks group 4's `0x4FC0`, dispatches on bits 8–11), v10 `0x01A5BE` (masks group 6's
 /// `0x37FF`), v12 `0x0446BC` (tests group 1 bits 0–2), v13 `0x01A95C` (masks group 5's `0x3003`), v14 `0x01ABD8` (masks
 /// group 4's `0x0003`: bit 0 the m2d ring's, whose cursors it compares), v15 `0x01A7EC` (masks group 5's `0x0180`);
-/// 7.0642.0's the same, those in the internal RAM `0x12` or `0x18` bytes on. v2, v3, v24 and v27 read no IIDR.
+/// 7.0642.0's the same, those in the internal RAM `0x12` or `0x18` bytes on. v2, v3, v24 and v27 read no IIDR. v11 is
+/// the 6600's (5.53.0, `0x01A7BE`): it masks group 1's `0x0E00` and dispatches on bits 10, 9 and 11, a Bluetooth
+/// headset's voice on the accessory interface's third port (`crate::voice`); the 7610's program unmasks none of them.
 ///
 /// The sources are named as the UPP8M's at the same bits; this software numbers its sources one lower from the UPP's
 /// group 2 bit 6 on (known-limitations row `ngfxe-node-wd2::ctsi`), so no id is given here.
-pub const DSP_ROUTES: [Route; 9] = [
+pub const DSP_ROUTES: [Route; 10] = [
     Route {
         group: 1,
         bits: bits(0, 2),
         vector: 12,
         sources: "HW_AccFBusRxInt, HW_AccFBusTxInt, HW_AccFBusActivityInt",
+    },
+    Route {
+        group: 1,
+        bits: bits(9, 11),
+        vector: 11,
+        sources: "the accessory interface's third port's three",
     },
     Route {
         group: 4,

@@ -130,6 +130,7 @@ enum Sec {
     Bluetooth,
     BluetoothUart,
     LPort,
+    LVoice,
     Uif,
     Codec,
     Audio,
@@ -313,9 +314,10 @@ impl Wd2Node {
         if self.fab.d.gauge_irq.is_some() {
             add(Sec::ZocusPeriod, Place::ONLY, &ngfxe_part_power::zocus::PERIOD_SECTION);
         }
-        // the Bluetooth module where the board has one on the CBUS (crate::bluetooth)
+        // the Bluetooth module where the board has one on the CBUS, and its voice (crate::bluetooth)
         if self.fab.d.bluetooth.is_some() {
             add(Sec::Bluetooth, Place::ONLY, &ngfxe_part_wireless::lrb5::SECTION);
+            add(Sec::LVoice, Place::ONLY, &ngfxe_ip_upp::accif::lvoice::SECTION);
         }
         // the Bluetooth chip and its port's rings where the board has one on the third port (crate::bluetooth::uart)
         if self.fab.d.bluetooth_uart.is_some() {
@@ -844,6 +846,11 @@ impl Node for Wd2Node {
             Sec::Bluetooth => {
                 if let Some(b) = f.d.bluetooth.as_deref_mut() {
                     b.chip.visit(v);
+                }
+            }
+            Sec::LVoice => {
+                if let Some(b) = f.d.bluetooth.as_deref_mut() {
+                    b.voice.visit(v);
                 }
             }
             Sec::BluetoothUart => {

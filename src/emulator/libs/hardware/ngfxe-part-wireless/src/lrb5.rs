@@ -243,6 +243,13 @@ impl Lrb5 {
         hci::steps(us, self.step_hz)
     }
 
+    /// Whether a voice link is up, whose samples go over the phone's accessory interface: never, for the controller
+    /// refuses them \[S\].
+    #[must_use]
+    pub const fn voice(&self) -> bool {
+        false
+    }
+
     /// The interrupt line: high while an event waits for the phone's read \[D\].
     #[must_use]
     pub const fn interrupt(&self) -> bool {

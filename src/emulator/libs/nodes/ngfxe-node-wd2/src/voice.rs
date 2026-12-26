@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A call's sound through a Bluetooth headset, in LLE mode: the frames of the DSP's own serial port
-//! (`ngfxe_ip_lead3::pcm`), which the 7610's board wires to its Bluetooth chip's voice pins \[C: the schematics, GenIO
-//! 11, 12, 14 and 15\].
+//! A call's sound through a Bluetooth headset, in LLE mode, a word a sample both ways, by the board's Bluetooth part:
+//!
+//! - the frames of the DSP's own serial port (`ngfxe_ip_lead3::pcm`), which the 7610's board wires to its Bluetooth
+//!   chip's voice pins \[C: the schematics, GenIO 11, 12, 14 and 15\]. The DSP makes them, link or no link;
+//! - the words of the accessory interface's third port (`ngfxe_ip_upp::accif::lvoice`), which the 6600's DSP exchanges
+//!   with its Bluetooth module \[C:fw: 5.53.0\]. The module makes them, while its voice link is up.
 //!
 //! The headset's loudspeaker and microphone are the host's, as the phone's own are: while the chip has a voice link up
 //! the DSP's words go to the node's mixer, on a source beside the codec interface's, and the microphone's samples to the
 //! DSP as they are, for no part of the phone amplifies them. So the voice never crosses the air's port
-//! (`crate::bluetooth`), only the voice link's rise and fall do. Without a voice link the pins carry silence, and what
-//! the DSP says is lost.
-//!
-//! The 6600's DSP uses no serial port: its Bluetooth module's voice comes over the accessory interface's third port
-//! \[C:fw: 5.53.0\], which is not joined to the module here.
+//! (`crate::bluetooth`), only the voice link's rise and fall do. Without a voice link the serial port's pins carry
+//! silence, and what the DSP says there is lost.
 
+use ngfxe_emu_bus::DeviceSet;
+use ngfxe_ip_upp::accif::{LRXR, LTXR};
 use ngfxe_part_audio::Mic;
 
 use crate::devs::Devs;
 use crate::fabric::Fab;
+use crate::wiring;
 
-/// What the headset's microphone hears at node tick `at`, sample `n` of the port's run.
+/// What the headset's microphone hears at node tick `at`, sample `n` of the voice's run.
 fn heard(mic: &Mic, at: u64, n: u64) -> i16 {
     let mut s = [0i16];
     if mic.is_live() {
@@ -38,14 +41,21 @@ impl Devs {
     /// Whether the DSP listens to a Bluetooth headset's microphone.
     #[must_use]
     pub(crate) fn headset_listens(&self) -> bool {
-        self.lle.as_deref().is_some_and(|l| l.pcm.on()) && self.voice_link()
+        let port = self.lle.as_deref().is_some_and(|l| l.pcm.on()) && self.voice_link();
+        port || self.bluetooth.as_deref().is_some_and(|b| b.chip.voice())
     }
 }
 
 impl Fab {
+    /// The voice's words both ways up to `now`.
+    pub(crate) fn voice_tick(&mut self, now: u64) {
+        self.serial_voice(now);
+        self.accessory_voice(now);
+    }
+
     /// The serial port's frames that ended by `now`: a word each way, the DSP's vector requested by the port
     /// (`crate::dsp::lines`).
-    pub(crate) fn voice_tick(&mut self, now: u64) {
+    fn serial_voice(&mut self, now: u64) {
         if self.d.lle.as_deref().is_none_or(|l| l.pcm.due() > now) {
             return;
         }
@@ -61,5 +71,25 @@ impl Fab {
                 d.sound.headset(at, &clip);
             }
         }
+    }
+
+    /// The third port's words that came by `now`, each in `LRXR` with the port's receive interrupt, `LTXR`'s taken for
+    /// it.
+    fn accessory_voice(&mut self, now: u64) {
+        let d = &mut *self.d;
+        let Some(b) = d.bluetooth.as_deref_mut().filter(|b| b.voice.due() <= now) else {
+            return;
+        };
+        while b.voice.due() <= now {
+            let at = b.voice.due();
+            let heard = heard(&d.mic, at, b.voice.words);
+            let (word, clip) = b.voice.exchange(d.accif.reg[(LTXR >> 1) as usize], heard);
+            d.accif.reg[(LRXR >> 1) as usize] = word;
+            if let Some(clip) = clip {
+                d.sound.headset(at, &clip);
+            }
+        }
+        self.d.raise(wiring::LPORT_RX);
+        self.drain();
     }
 }

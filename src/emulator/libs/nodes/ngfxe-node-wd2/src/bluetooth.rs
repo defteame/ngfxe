@@ -8,6 +8,8 @@
 //! the rise is read from the driver, which looks for the pin's low after it has served the module (`0x503E2F80`)
 //! \[D\].
 //!
+//! Its voice comes over the accessory interface's third port ([`LVoice`], `crate::voice`).
+//!
 //! A chip behind a UART is [`uart`]'s.
 
 pub(crate) mod uart;
@@ -16,6 +18,7 @@ pub(crate) mod uart;
 /// (`ngfxe-emu-session`'s lead), so that it sends no more.
 pub(crate) const AIR_WAITS: u32 = 64;
 
+use ngfxe_ip_upp::accif::lvoice::LVoice;
 use ngfxe_part_wireless::Lrb5;
 
 use crate::fabric::Fab;
@@ -29,6 +32,8 @@ pub(crate) struct Bluetooth {
     pub(crate) pin: u32,
     /// The module.
     pub(crate) chip: Lrb5,
+    /// Its voice's words on the accessory interface's third port.
+    pub(crate) voice: LVoice,
 }
 
 impl Bluetooth {
@@ -38,6 +43,7 @@ impl Bluetooth {
             device,
             pin,
             chip: Lrb5::new(crate::TIME_BASE.step_hz()),
+            voice: LVoice::new(crate::TIME_BASE.step_hz()),
         }
     }
 
@@ -47,6 +53,12 @@ impl Bluetooth {
         line(self.chip.interrupt());
         self.chip.advance(now);
         line(self.chip.interrupt());
+        self.voice.follow(self.chip.voice(), now);
+    }
+
+    /// The next step the module or its voice has work at.
+    pub(crate) fn due(&self) -> u64 {
+        self.chip.due().min(self.voice.due())
     }
 }
 

@@ -639,7 +639,7 @@ impl Fab {
             d.sound.tick(now, control, d.sound_out(), &d.mic, &mut self.cx.fx);
         }
         self.drain();
-        // the serial port's frames, a Bluetooth headset's voice (LLE mode; crate::voice)
+        // a Bluetooth headset's voice, by the serial port or the accessory interface's third (LLE mode; crate::voice)
         self.voice_tick(now);
         // the DSP's own DMA: the transfers that ended (LLE mode; crate::dma)
         self.dma_tick(now);
@@ -713,7 +713,7 @@ impl Fab {
             due = due.min(g.period.due());
         }
         if let Some(b) = d.bluetooth.as_deref() {
-            due = due.min(b.chip.due());
+            due = due.min(b.due());
         }
         if let Some(b) = d.bluetooth_uart.as_deref() {
             due = due.min(b.due());

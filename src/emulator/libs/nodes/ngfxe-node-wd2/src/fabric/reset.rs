@@ -258,6 +258,7 @@ impl Fab {
             }
             if let Some(b) = d.bluetooth.as_deref_mut() {
                 b.chip.power_on();
+                b.voice.follow(false, 0);
                 d.pup.set_input(b.pin, true, false);
             }
             if let Some(b) = d.bluetooth_uart.as_deref_mut() {
