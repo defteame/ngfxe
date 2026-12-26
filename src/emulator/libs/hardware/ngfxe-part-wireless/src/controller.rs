@@ -304,6 +304,13 @@ impl Controller {
         self.inquiry_end != 0 || self.name_end != 0 || self.links.iter().any(|l| !l.is_free())
     }
 
+    /// Whether the phone is on the air: it can be found or connected to, looks for others, or has said something there
+    /// that nobody has heard yet. Before that nobody else can know of it.
+    #[must_use]
+    pub fn on_air(&self) -> bool {
+        self.scan_enable() != 0 || self.to_air.len() != 0 || self.active()
+    }
+
     /// Whether a voice link is up: the module's voice pins carry its sound both ways.
     #[must_use]
     pub fn voice(&self) -> bool {

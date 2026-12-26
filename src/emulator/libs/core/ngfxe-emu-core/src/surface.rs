@@ -611,6 +611,13 @@ pub trait PhoneIo {
         0
     }
 
+    /// Whether anybody at port `port`'s far end can meet the phone now: a cable's port always, an infrared's while the
+    /// phone has it on, a radio's once the phone itself is on the air.
+    fn port_live(&self, port: usize) -> bool {
+        let _ = port;
+        true
+    }
+
     // --- the built-in sounds -----------------------------------------------------------------------------------------
 
     /// The built-in sounds (by SHA-256) this node's consumers asked for that the host has not been asked for yet, each
@@ -954,6 +961,7 @@ mod tests {
             (n.port_send(0, b"x"), n.port_recv(0, &mut [0; 4]), n.port_pending(0)),
             (0, 0, 0)
         );
+        assert!(n.port_live(0), "a cable's");
         assert!(!n.sound_supply([0; 32], &SoundContent::Frames(alloc::sync::Arc::from([0u8; 1]))));
         assert!(!n.set_mic_live(0, true) && !n.mic_push(0, &[0; 8], 480));
         assert_eq!((n.rtc(), n.camera_reads(0)), (None, 0));

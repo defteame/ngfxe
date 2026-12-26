@@ -297,6 +297,9 @@ pub struct Phone<E: Opens> {
     pressed: bool,
     /// The PC module has work, or was just given some: the next slice exchanges with it ([`Host::pc`]).
     pc_awake: bool,
+    /// The links the PC module is there for the phone on, as it last said: one not open yet is opened once the phone can
+    /// be met on it ([`Session::link_live`]).
+    pc_there: [bool; ngfxe_app_model::content::cable::LINKS],
     fast: bool,
     paused: bool,
     /// Guest time stops when it reaches this, µs (`PhoneCmd::RunFor`: a test driver's key held for the machine's time).
@@ -492,6 +495,7 @@ impl<E: Opens> Phone<E> {
             told_at: None,
             pressed: false,
             pc_awake: false,
+            pc_there: Default::default(),
             fast: false,
             paused: false,
             pause_at: None,

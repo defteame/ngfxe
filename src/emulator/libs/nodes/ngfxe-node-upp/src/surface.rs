@@ -558,6 +558,10 @@ impl PhoneIo for UppNode {
         }
     }
 
+    fn port_live(&self, port: usize) -> bool {
+        !matches!(self.port(port), Some(Port::Ir)) || self.fab.d.accif.ir_hears()
+    }
+
     fn set_mic_live(&mut self, mic: usize, live: bool) -> bool {
         if mic != 0 {
             return false;

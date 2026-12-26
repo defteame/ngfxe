@@ -207,6 +207,17 @@ impl Session {
         link.port().is_some_and(|p| self.assembled.surface.link(p).is_some())
     }
 
+    /// Whether anybody at host link `link`'s far end can meet the phone now: over a cable always, over infrared or
+    /// Bluetooth once the phone has switched it on. Who is only there for the phone opens the link no sooner, so a run
+    /// in which the phone never does is the run it has with nobody there, its recording too.
+    #[must_use]
+    pub fn link_live(&self, link: LinkId) -> bool {
+        link.port()
+            .and_then(|p| self.assembled.surface.link(p))
+            .and_then(|l| Some(self.assembled.machine.nodes().get(l.node)?.port_live(l.port)))
+            .unwrap_or(false)
+    }
+
     /// The machine as assembled, for tools and tests; a frontend uses the accessors ([`Session::machine_hz`] and the
     /// rest).
     #[must_use]

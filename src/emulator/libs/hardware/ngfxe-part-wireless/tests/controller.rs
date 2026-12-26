@@ -249,6 +249,24 @@ fn a_phones_switch_on() {
     assert_eq!(r.a.c.due(), u64::MAX, "nothing to do by itself");
 }
 
+/// On the air by the phone's own doing alone: its scans or its search, not its settings.
+#[test]
+fn on_the_air_once_the_phone_is() {
+    let mut r = Room::new();
+    r.ok(true, op::RESET, &[]);
+    r.ok(true, op::WRITE_LOCAL_NAME, b"Nokia");
+    r.ok(true, op::WRITE_CLASS_OF_DEVICE, &[0x04, 0x02, 0x50]);
+    assert!(!r.a.c.on_air());
+    for (scans, on) in [(2, true), (0, false), (3, true), (0, false)] {
+        r.ok(true, op::WRITE_SCAN_ENABLE, &[scans]);
+        assert_eq!(r.a.c.on_air(), on, "scans {scans}");
+    }
+    r.send(true, op::INQUIRY, &[0x33, 0x8B, 0x9E, 1, 0]);
+    assert!(r.a.c.on_air(), "it looks for others");
+    r.run(1_280);
+    assert!(!r.a.c.on_air());
+}
+
 #[test]
 fn what_it_does_not_know() {
     let mut r = Room::new();

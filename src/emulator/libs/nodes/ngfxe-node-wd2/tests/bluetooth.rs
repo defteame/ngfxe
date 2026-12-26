@@ -332,9 +332,11 @@ fn the_link_s_first_packet_both_ways_through_the_port() {
 #[test]
 fn the_air_s_frames_go_both_ways_over_the_port() {
     let mut n = started();
+    assert_eq!((n.port_live(0), n.port_live(1)), (true, false), "not on the air yet");
     // both scans on
     let done = Driver::ask(&mut n, &[0x01, 0x1A, 0x0C, 0x01, 0x03], 2 * MS);
     assert_eq!(done, [4, 0x0E, 4, 1, 0x1A, 0x0C, 0, 0]);
+    assert!(n.port_live(1));
     let from = [9; 6];
     let page = Frame {
         to: ADDRESS,

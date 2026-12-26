@@ -424,6 +424,11 @@ impl PhoneIo for TikuNode {
         }
     }
 
+    fn port_live(&self, port: usize) -> bool {
+        let d = &self.fab().d;
+        port != 1 || d.ir.is_none() || d.accif.ir_hears()
+    }
+
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {
         match ask {
             ReportAsk::Run { top } => {

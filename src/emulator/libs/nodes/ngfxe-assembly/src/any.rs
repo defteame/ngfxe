@@ -219,6 +219,9 @@ impl PhoneIo for AnyNode {
     fn port_pending(&self, port: usize) -> u32 {
         each!(self, n => PhoneIo::port_pending(&**n, port))
     }
+    fn port_live(&self, port: usize) -> bool {
+        each!(self, n => PhoneIo::port_live(&**n, port))
+    }
     fn sound_wants(&mut self, out: &mut Vec<[u8; 32]>) {
         each!(self, n => PhoneIo::sound_wants(&mut **n, out));
     }

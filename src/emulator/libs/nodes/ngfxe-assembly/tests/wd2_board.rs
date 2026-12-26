@@ -481,7 +481,7 @@ fn the_infrared_passes_while_the_transceiver_is_on() {
         }
         p.write_half(ACCIF + 0x18, 0x200E); // the rate
         p.write_half(ACCIF + 0x6C, 0x001E); // the ring to infrared
-        p.write_half(ACCIF + 0x10, 0x000B); // a byte a word, deaf to its own light
+        p.write_half(ACCIF + 0x10, 0x020B); // a byte a word, deaf to its own light, switched on
         p.write_half(ACCIF + 0x60, 0); // every byte's interrupt
         p.write_half(ACCIF + 0x3C, 0x0002); // slow infrared on
         p.write_half(CTSI_GROUP1, 0x0138);
@@ -496,10 +496,12 @@ fn the_infrared_passes_while_the_transceiver_is_on() {
     };
     for (sd, on) in [(Some(false), true), (Some(true), false), (None, false)] {
         let mut a = on_board("nhl10-8414", program(sd), 0, RELEASE);
-        assert_eq!(ports(&mut a), ["fbus", "ir"]);
+        assert_eq!(ports(&mut a), ["fbus", "ir", "bt"]);
         assert_eq!(a.facts.ir, Some("TFDU5102"));
         let group1 = |a: &Assembled| board(a).fab().devs().ctsi.pending_of(1) & 0x0138;
         run(&mut a, RELEASE + 2 * BYTE);
+        let live = [0, 1, 2].map(|k| a.machine.step_node().port_live(k));
+        assert_eq!(live, [true, on, false], "{sd:?}");
         let mut got = [0; 4];
         assert_eq!(
             a.machine.step_node_mut().port_recv(1, &mut got),
@@ -521,9 +523,8 @@ fn the_infrared_passes_while_the_transceiver_is_on() {
         );
     }
     let mut a = on_board("rh51-r1", program(Some(false)), 0, RELEASE);
-    assert_eq!(ports(&mut a), ["fbus"]);
+    assert_eq!(ports(&mut a), ["fbus", "bt"]);
     assert_eq!(a.facts.ir, None);
-    assert_eq!(a.machine.step_node_mut().port_send(1, &[0x42]), 0);
 }
 
 /// Read and both WD2 write forms on every CBUS select. Both boards have a power chip and gauge. The UEME has a second

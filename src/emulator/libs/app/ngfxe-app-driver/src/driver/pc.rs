@@ -67,9 +67,11 @@ impl<E: Opens> Phone<E> {
     }
 
     /// The exchange with the PC's module: between a slice's events (the phone's bytes are in the cables) and its poll,
-    /// which takes the PC's bytes out as the session's commands.
+    /// which takes the PC's bytes out as the session's commands. A PC that is only there for the phone has its link opened
+    /// once the phone can be met on it: until then the phone runs as with no PC, and its recording holds no more.
     pub(super) fn pc_exchange<H: Host>(&mut self, h: &mut H) {
-        if !(self.pc_awake || self.links.pc_busy() || self.links.pc_active()) {
+        let met = (0..LINKS).any(|k| self.pc_there[k] && !self.pc_on(IDS[k]) && self.s.link_live(IDS[k]));
+        if !(met || self.pc_awake || self.links.pc_busy() || self.links.pc_active()) {
             return;
         }
         let guest_ns = u64::try_from(guest_of(&self.s).as_nanos()).unwrap_or(u64::MAX);
@@ -84,7 +86,7 @@ impl<E: Opens> Phone<E> {
             (l.bytes, l.notes, l.replugged) = self.links.cable_take(id);
         }
         let Some(out) = h.pc(&x) else {
-            self.pc_awake = false;
+            (self.pc_awake, self.pc_there) = (false, Default::default());
             return;
         };
         let steps = self.s.steps();
@@ -95,7 +97,8 @@ impl<E: Opens> Phone<E> {
             mut lines,
         } = out.exchanged;
         for (k, id) in IDS.into_iter().enumerate() {
-            if (want[k] || there[k]) && self.s.link_available(id) {
+            let there = there[k] && (self.pc_on(id) || self.s.link_live(id));
+            if (want[k] || there) && self.s.link_available(id) {
                 let open = if want[k] {
                     self.links.cable_attach(id)
                 } else {
@@ -115,7 +118,12 @@ impl<E: Opens> Phone<E> {
                 self.links.cable_give(id, &bytes[k]);
             }
         }
-        self.pc_awake = out.busy;
+        (self.pc_awake, self.pc_there) = (out.busy, there);
         self.log(h, lines);
+    }
+
+    /// Whether `link` has a far end already, a tool's or the PC's.
+    fn pc_on(&self, link: LinkId) -> bool {
+        self.links.link_ref(link).is_some()
     }
 }

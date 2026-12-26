@@ -1491,6 +1491,17 @@ impl PhoneIo for Wd2Node {
         }
     }
 
+    /// The infrared's while the phone listens on it, the air's once it has switched its Bluetooth on
+    /// ([`ngfxe_part_wireless::Controller::on_air`]).
+    fn port_live(&self, port: usize) -> bool {
+        let d = &self.fab.d;
+        match self.port_name(port) {
+            Some(crate::IR_PORT) => d.accif.ir_hears(),
+            Some(crate::BT_PORT) => d.controller().is_some_and(ngfxe_part_wireless::Controller::on_air),
+            _ => true,
+        }
+    }
+
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {
         match ask {
             ReportAsk::TraceWindow => out.push(ReportSection::of("osmo", alloc::vec![self.osmo_line()])),
