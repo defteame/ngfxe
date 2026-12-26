@@ -375,9 +375,9 @@ pub(super) fn world_options(o: &SessionOptions, r: &Resolved) -> WorldOptions {
 /// The phone `r` resolves, as the operator knows it: the form of settings its build takes (its descriptor's
 /// `settings_ota`; not known for a build no product lists, or one not measured), none where its product has no
 /// browser (`Abilities::browser`), a push-to-talk client where the board has the push-to-talk key \[D\] (the 5140's:
-/// Push to talk › Switch PTT on registers \[C:run\]), and an e-mail program and a streaming player that take their
-/// settings from the operator (`Abilities::mail`, `stream`), and how long its programs take to be up after it registers
-/// (`Abilities::port_wait_s`).
+/// Push to talk › Switch PTT on registers \[C:run\]), and an e-mail program, a streaming player and a Sync program that
+/// take their settings from the operator (`Abilities::mail`, `stream`, `sync`), and how long its programs take to be up
+/// after it registers (`Abilities::port_wait_s`).
 pub fn handset(r: &Resolved) -> Handset {
     let browser = r.product.and_then(|p| p.abilities.browser.value());
     let sent = |of: fn(&ngfxe_desc::Abilities) -> ngfxe_desc::Fact<ngfxe_desc::NetProgram>| {
@@ -403,6 +403,10 @@ pub fn handset(r: &Resolved) -> Handset {
         mail: sent(|a| a.mail),
         stream: sent(|a| a.stream),
         port_wait_s: r.product.and_then(|p| p.abilities.port_wait_s.value()).unwrap_or(0),
+        sync: r
+            .product
+            .and_then(|p| p.abilities.sync.value())
+            .is_some_and(ngfxe_desc::NetProgram::sent),
     }
 }
 

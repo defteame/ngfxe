@@ -234,6 +234,8 @@ pub mod attr1 {
     pub const NAME_NAME: u8 = 0x07;
     /// `name=STARTPAGE`.
     pub const NAME_STARTPAGE: u8 = 0x1C;
+    /// `name=AACCEPT`.
+    pub const NAME_AACCEPT: u8 = 0x2E;
     /// `name=APPID`.
     pub const NAME_APPID: u8 = 0x36;
     /// `name=TO-PROXY`.
@@ -284,6 +286,10 @@ pub const APPID_STREAM: &[u8] = b"554";
 pub const STREAM: &[u8] = b" Streaming";
 /// What the mailbox's name ends in where each part has its own ([`Settings::by_name`]).
 pub const MAIL: &[u8] = b" E-mail";
+/// The application identifier of a Sync service by SyncML (an OMNA-registered application characteristic).
+pub const APPID_SYNC: &[u8] = b"w5";
+/// What the Sync profile's name ends in where each part has its own.
+pub const SYNC: &[u8] = b" Sync";
 /// What the logical proxy's name ends in where each part has its own ([`Settings::by_name`]).
 pub const WEB: &[u8] = b" Web";
 /// What the name of the MMS client's application ends in there.
@@ -450,6 +456,9 @@ pub fn document_cp(s: &Settings) -> Vec<u8> {
     if s.stream {
         stream_application(&mut w, s);
     }
+    if s.sync {
+        sync_application(&mut w, s);
+    }
     w.end(); // wap-provisioningdoc
     w.finish()
 }
@@ -516,6 +525,32 @@ fn stream_application(w: &mut Writer, s: &Settings) {
     parm_str(w, attr1::NAME_APPID, APPID_STREAM);
     parm_str(w, attr1::NAME_NAME, &[&s.name, ending].concat());
     parm_str(w, attr1::NAME_TO_NAPID, NAPID);
+    w.end(); // APPLICATION
+}
+
+/// The Sync program's application (OMA's application characteristic for SyncML data synchronisation, `w5`), on the
+/// set's access point, directly: the service's address, the user and the password, and a store for each kind of entry
+/// with its media type. The 7610 (RH-51 7.0642.0) reads of it `NAME`, `ADDR`, `PORTNBR` (80 without one), `AAUTHNAME`
+/// before `AAUTHSECRET`, and in each `RESOURCE` the `URI` before the `AACCEPT`, at which it switches its own entries of
+/// that type on \[C:fw\].
+fn sync_application(w: &mut Writer, s: &Settings) {
+    use ngfxe_ipnet::sync;
+    let ending = if s.by_name { SYNC } else { b"" };
+    characteristic_p1(w, attr1::TYPE_APPLICATION);
+    parm_str(w, attr1::NAME_APPID, APPID_SYNC);
+    parm_str(w, attr1::NAME_NAME, &[&s.name, ending].concat());
+    parm_str(w, attr1::NAME_TO_NAPID, NAPID);
+    parm_str(w, attr1::NAME_ADDR, sync::URL.as_bytes());
+    characteristic(w, attr1::TYPE_APPAUTH);
+    parm_str(w, attr1::NAME_AAUTHNAME, sync::LOGIN.as_bytes());
+    parm_str(w, attr1::NAME_AAUTHSECRET, sync::PASSWORD.as_bytes());
+    w.end(); // APPAUTH
+    for (store, kind) in [(sync::CONTACTS, "text/x-vcard"), (sync::CALENDAR, "text/x-vcalendar")] {
+        characteristic(w, attr1::TYPE_RESOURCE);
+        parm_str(w, attr1::NAME_URI, store.as_bytes());
+        parm_str(w, attr1::NAME_AACCEPT, kind.as_bytes());
+        w.end(); // RESOURCE
+    }
     w.end(); // APPLICATION
 }
 
@@ -704,6 +739,7 @@ mod tests {
             mms: false,
             mail: false,
             stream: false,
+            sync: false,
             by_name: false,
             appaddr: false,
         };
@@ -813,6 +849,7 @@ mod tests {
             mms: false,
             mail: false,
             stream: false,
+            sync: false,
             by_name: false,
             appaddr: false,
         };

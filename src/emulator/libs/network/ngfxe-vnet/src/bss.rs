@@ -534,6 +534,7 @@ impl NetConfig {
                 mail: false,
                 stream: false,
                 port_wait_s: 0,
+                sync: false,
             },
         }
     }

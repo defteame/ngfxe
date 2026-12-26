@@ -278,6 +278,7 @@ mod tests {
             poc: false,
             mail: false,
             stream: false,
+            sync: false,
             mms: false,
             by_name: false,
             appaddr: false,

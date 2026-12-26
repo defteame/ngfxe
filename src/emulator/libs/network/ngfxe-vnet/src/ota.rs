@@ -3,7 +3,8 @@
 //! The operator's over-the-air push service: WAP pushes to the phone in binary short messages, held at the service
 //! centre ([`Ota`]) and delivered like its text messages. It carries:
 //! - **the operator's settings**: internet settings (GPRS access point, gateway, home page), MMS settings, the
-//!   push-to-talk client's, the mail program's and the streaming player's, as provisioning documents the phone offers to
+//!   push-to-talk client's, the mail program's, the Sync program's and the streaming player's, as provisioning
+//!   documents the phone offers to
 //!   save. With the internet option on (`--net internet=`) the operator queues all the settings the phone takes at its
 //!   first registration and sends them [`WELCOME_S`] later (not to a phone that has had them, [`VnetCell::settings`]
 //!   off), and settings on request ([`Vnet::settings_to_ms`] in a named form, [`Vnet::carry_to_ms`] in the form the
@@ -92,6 +93,9 @@ pub struct Settings {
     /// Carry the streaming player's application (`554`, the access point for the streaming server
     /// [`ngfxe_ipnet::stream`]; client-provisioning form only, [`prov::document_cp`]).
     pub stream: bool,
+    /// Carry the Sync program's application (`w5`, the Sync service [`ngfxe_ipnet::sync`]; client-provisioning form
+    /// only).
+    pub sync: bool,
     /// Give each part of the document a name of its own ([`Takes::CpByName`]; client-provisioning form only).
     pub by_name: bool,
     /// Put a mail server's address in an `APPADDR` of its own ([`Takes::CpAppAddr`]; client-provisioning form only).
@@ -125,6 +129,7 @@ impl Settings {
             mms: false,
             mail: false,
             stream: false,
+            sync: false,
             by_name: false,
             appaddr: false,
         }
@@ -167,7 +172,8 @@ impl SettingsFormat {
             | net_options::SettingsFormat::Mms
             | net_options::SettingsFormat::Ptt
             | net_options::SettingsFormat::All
-            | net_options::SettingsFormat::Mail => return None,
+            | net_options::SettingsFormat::Mail
+            | net_options::SettingsFormat::Sync => return None,
             net_options::SettingsFormat::Ota => SettingsFormat::Browser,
             net_options::SettingsFormat::Oma => SettingsFormat::Prov(prov::Sec::None),
             net_options::SettingsFormat::OmaNetwpin => SettingsFormat::Prov(prov::Sec::NetwPin),
@@ -225,6 +231,8 @@ pub struct Handset {
     /// Seconds after it registers in which it takes a message for one of its programs and loses it, as the program is
     /// not up yet; the service centre holds one that long. 0: it loses none, or it is not known.
     pub port_wait_s: u8,
+    /// It has a Sync program that does.
+    pub sync: bool,
 }
 
 /// A form of settings a phone takes.
@@ -244,8 +252,8 @@ pub enum Takes {
     Nothing,
 }
 
-/// Settings named by what they carry (`--settings-in STEP:internet|mms|ptt|mail|all`): sent in the form the phone
-/// takes.
+/// Settings named by what they carry (`--settings-in STEP:internet|mms|ptt|mail|sync|all`): sent in the form the
+/// phone takes.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Carry {
     /// The internet settings: the access point, the gateway, the browser's home page.
@@ -256,6 +264,8 @@ pub enum Carry {
     Ptt,
     /// The mail program's settings: the operator's mail service and the phone's mailbox.
     Mail,
+    /// The Sync program's settings: the operator's Sync service, its contacts and its calendar.
+    Sync,
     /// Everything the phone takes on this network.
     All,
 }
@@ -269,6 +279,7 @@ impl Carry {
             net_options::SettingsFormat::Mms => Some(Carry::Mms),
             net_options::SettingsFormat::Ptt => Some(Carry::Ptt),
             net_options::SettingsFormat::Mail => Some(Carry::Mail),
+            net_options::SettingsFormat::Sync => Some(Carry::Sync),
             net_options::SettingsFormat::All => Some(Carry::All),
             _ => None,
         }
@@ -282,6 +293,7 @@ impl Carry {
             Carry::Mms => "mms",
             Carry::Ptt => "ptt",
             Carry::Mail => "mail",
+            Carry::Sync => "sync",
             Carry::All => "all",
         }
     }
@@ -295,13 +307,14 @@ struct Part {
     poc: bool,
     mail: bool,
     stream: bool,
+    sync: bool,
     by_name: bool,
     appaddr: bool,
 }
 
 impl Part {
-    /// Its name in the network's line: the form, plus the push-to-talk, the mail and the streaming applications where
-    /// carried.
+    /// Its name in the network's line: the form, plus the push-to-talk, the mail, the streaming and the Sync
+    /// applications where carried.
     fn name(self) -> String {
         let form = match self.format {
             SettingsFormat::Cp(_) if self.mms => SettingsFormat::CpMms,
@@ -309,7 +322,12 @@ impl Part {
             f => f,
         };
         let mut name = String::from(form.name());
-        for (carried, what) in [(self.poc, ", ptt"), (self.mail, ", mail"), (self.stream, ", stream")] {
+        for (carried, what) in [
+            (self.poc, ", ptt"),
+            (self.mail, ", mail"),
+            (self.stream, ", stream"),
+            (self.sync, ", sync"),
+        ] {
             if carried {
                 name.push_str(what);
             }
@@ -329,6 +347,8 @@ struct Services {
     mail: bool,
     /// The streaming server.
     stream: bool,
+    /// The Sync service.
+    sync: bool,
 }
 
 /// The messages, in order, that carry `c` to `h` on a network with the services `on`, or why there are none. A phone of
@@ -339,6 +359,7 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
         mmsc,
         poc,
         mail,
+        sync,
         stream,
     } = on;
     let ota = |format| Part {
@@ -347,6 +368,7 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
         poc: false,
         mail: false,
         stream: false,
+        sync: false,
         by_name: false,
         appaddr: false,
     };
@@ -357,22 +379,27 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
             Carry::Mms => Err(NO_MMSC),
             Carry::Ptt => Err("the phone takes no push-to-talk settings"),
             Carry::Mail => Err("the phone takes no mail settings"),
+            Carry::Sync => Err("the phone takes no Sync settings"),
             Carry::All if mmsc => Ok(vec![ota(FORMAT), ota(SettingsFormat::OtaMms)]),
             Carry::All => Ok(vec![ota(FORMAT)]),
         },
         Takes::Nothing => Err("the phone has no browser: it takes no settings"),
         takes @ (Takes::Cp | Takes::CpByName | Takes::CpAppAddr) => {
-            let (mms, poc, mail) = match c {
-                Carry::Internet => (false, false, false),
-                Carry::Mms if mmsc => (true, false, false),
+            let none = (false, false, false, false);
+            let (mms, poc, mail, sync) = match c {
+                Carry::Internet => none,
+                Carry::Mms if mmsc => (true, false, false, false),
                 Carry::Mms => return Err(NO_MMSC),
                 Carry::Ptt if !h.poc => return Err("the phone has no push-to-talk client"),
                 Carry::Ptt if !poc => return Err("this network has no push-to-talk service (--net poc=on)"),
-                Carry::Ptt => (false, true, false),
+                Carry::Ptt => (false, true, false, false),
                 Carry::Mail if !h.mail => return Err("the phone takes no mail settings"),
                 Carry::Mail if !mail => return Err("this network has no mail service (--net mail=on)"),
-                Carry::Mail => (false, false, true),
-                Carry::All => (mmsc, poc && h.poc, mail && h.mail),
+                Carry::Mail => (false, false, true, false),
+                Carry::Sync if !h.sync => return Err("the phone takes no Sync settings"),
+                Carry::Sync if !sync => return Err("this network has no Sync service (--net sync=on)"),
+                Carry::Sync => (false, false, false, true),
+                Carry::All => (mmsc, poc && h.poc, mail && h.mail, sync && h.sync),
             };
             Ok(vec![Part {
                 format: SettingsFormat::Cp(prov::Sec::NetwPin),
@@ -381,6 +408,7 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
                 mail,
                 // no message of its own: it goes with everything the phone takes
                 stream: c == Carry::All && stream && h.stream,
+                sync,
                 by_name: takes == Takes::CpByName,
                 appaddr: takes == Takes::CpAppAddr,
             }])
@@ -670,6 +698,7 @@ impl Vnet {
             poc: self.cell.poc,
             mail: self.user_plane.ip.mail().is_some(),
             stream: self.user_plane.ip.stream().is_some(),
+            sync: self.user_plane.ip.sync().is_some(),
         };
         let parts = match plan(o.handset, c, on) {
             Ok(p) => p,
@@ -684,6 +713,7 @@ impl Vnet {
             poc: p.poc,
             mail: p.mail,
             stream: p.stream,
+            sync: p.sync,
             by_name: p.by_name,
             appaddr: p.appaddr,
             ..all.clone()

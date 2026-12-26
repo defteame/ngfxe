@@ -2,8 +2,9 @@
 
 //! The phone as the network's operator knows it (`ngfxe_emu_session::open::handset`), by the build its image resolves
 //! to: the form of settings its descriptor says the build takes, none where the phone has no browser, a push-to-talk
-//! client where its board has the push-to-talk key, an e-mail program and a streaming player that take the settings,
-//! and how long its programs take to be up after it registers. A build no product lists has no form the operator knows.
+//! client where its board has the push-to-talk key, an e-mail program, a Sync program and a streaming player that take
+//! the settings, and how long its programs take to be up after it registers. A build no product lists has no form the
+//! operator knows.
 
 use ngfxe_assembly::config::{Handset, Takes};
 use ngfxe_emu_session::open::handset;
@@ -27,6 +28,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         mail,
         stream: false,
         port_wait_s: 0,
+        sync: false,
     };
     let ota = Handset {
         takes: Some(Takes::Ota),
@@ -34,6 +36,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         mail: false,
         stream: false,
         port_wait_s: 0,
+        sync: false,
     };
     // its e-mail program finds a server's address only in an APPADDR
     let apart = |poc| Handset {
@@ -60,7 +63,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         assert_eq!(of(product, version), want, "{product} {version}");
     }
     // where the build has their family, the phones that make an access point of each part of the settings, and a
-    // mailbox of its mail part; the first gives its player the streaming part's access point
+    // mailbox and a Sync profile of theirs; the first gives its player the streaming part's access point
     for (product, version, stream, port_wait_s) in [("RH-51", "4.0421.4", true, 15), ("NHL-10", "5.53.0", false, 0)] {
         if !ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == product) {
             continue;
@@ -71,12 +74,14 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             mail: true,
             stream,
             port_wait_s,
+            sync: true,
         };
         assert_eq!(of(product, version), by_name, "{product} {version}");
     }
     if ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == "RH-12") {
         let want = Handset {
             stream: true,
+            sync: true,
             ..cp(false, true)
         };
         assert_eq!(of("RH-12", "05.50"), want);
@@ -94,6 +99,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             mail: false,
             stream: false,
             port_wait_s: 0,
+            sync: false,
         }
     );
 }
