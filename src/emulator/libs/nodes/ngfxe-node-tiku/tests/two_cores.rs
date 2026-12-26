@@ -34,7 +34,7 @@ use ngfxe_node_tiku::map::ADSP_LO;
 use ngfxe_node_tiku::{
     ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, TwoCoresStats, board_facts,
 };
-use ngfxe_pmic_uem::uemek::{CODEC_MIC, CODEC_REG};
+use ngfxe_pmic_uem::uemek::{CODEC_MIC, CODEC_REG, INPUT_REG, INPUT_SHIFT, MIC_GAIN_SHIFT};
 use ngfxe_products_tiku::products::rh12::RH12_0660;
 use ngfxe_xlat_c55x::phone_profile::{entries_of, phone_profile_parts};
 
@@ -275,7 +275,8 @@ struct Work {
 /// What a host does between two steps.
 #[derive(Clone, Copy)]
 enum Say {
-    /// The phone listens to its microphone, or no more.
+    /// The phone listens to its own microphone (MIC1 at 20 dB, the second amplifier's code 15, as in a call), or no
+    /// more.
     Listen(bool),
     /// A live microphone allowed, or taken away.
     Live(bool),
@@ -288,7 +289,8 @@ impl Say {
         match self {
             Say::Listen(on) => {
                 let ek = n.fab_mut().d.uem.uemek_mut().expect("the 6230's power chip");
-                ek.reg[CODEC_REG] = if on { CODEC_MIC } else { 0 };
+                ek.reg[INPUT_REG] = 3 << INPUT_SHIFT;
+                ek.reg[CODEC_REG] = 15 << MIC_GAIN_SHIFT | if on { CODEC_MIC } else { 0 };
             }
             Say::Live(on) => assert!(n.set_mic_live(0, on)),
             Say::Push(from, k) => {

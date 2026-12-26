@@ -716,6 +716,12 @@ fn models(
     uem.bind_timer(wiring::cb::UEM_WDOG, 0);
     uem.set_destructive(o.run.wdt_strict);
     uem.connect_int(wiring::UEM_INT);
+    let own_mic = uem_setup(n)?
+        .mic_gain
+        .as_ref()
+        .map(|g| need(g, "the gain of the phone's own microphone"))
+        .transpose()?;
+    uem.set_mic_gain(own_mic);
     let mut uif = Uif::new(&wiring::uif(hz, CBUS_HZ)).map_err(|e| err(format!("the UIF: {e:?}")))?;
     // on every line a set IER bit is a rising edge: 05.50's keypad handler sets a direct key's bit after the press and
     // clears it at the release; the acknowledge clears the ports' six lines (`crate::ports::KBD_ACK_LINES`)

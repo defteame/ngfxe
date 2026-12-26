@@ -405,8 +405,8 @@ static UEM_SETUP: UemSetup = UemSetup {
     thermometer: None,
     buzzer: None,
     fm_input: None,
-    mic_gain: None,
-    earpiece_below_db: None,
+    mic_gain: Some(Fact::c(15, CALL_RUN)),
+    earpiece_below_db: Some(Fact::s(6, EARPIECE)),
     volume: &VOLUME,
     scale: None,
 };
@@ -416,10 +416,22 @@ const VOLUME_RUN: &str = "ngfxe:src/emulator/apps/ngfxe-cli (`ngfxe run --uem-lo
                           power-on at its defaults: a key tone, a ringing tone and a call answered, the UEME's audio \
                           registers logged) [C:run]";
 
+/// Where the call's outputs and microphones were read.
+const CALL_RUN: &str = "ngfxe:src/emulator/apps/ngfxe-cli (`ngfxe run --uem-log 0x15-0x18` on 05.50 from its idle \
+                        screen: a call answered, given to the loudspeaker and back, a headset plugged in and pulled \
+                        during it, the FM radio and an MP3 through the headset; device 2's audio registers logged). \
+                        The microphone's gain code is 15 in the call on the phone's own microphone and on the \
+                        headset's, 9 on the loudspeaker [C:run]";
+
+/// Why the earpiece is heard below the other outputs.
+const EARPIECE: &str = "ngfxe:src/emulator/libs/hardware/ngfxe-pmic-uem/src/level.rs (chosen: a call on the \
+                        loudspeaker is to stand out from one at the ear; the levels of the 6230's earpiece and \
+                        loudspeaker are in no document read, and the codes set two different amplifiers) [S]";
+
 /// The 6230's sounds at their defaults (`ngfxe_pmic_uem::level`), as 05.50 writes them: device 2's `0x16` output
-/// select and left attenuator for the earpiece, its `0x17` for the loudspeaker's amplifier (the gain in bits 5:1). Its
-/// start-up tune goes out on the amplifier at 19, below the ringing tone's 21 \[C:run\].
-static VOLUME: [VolumeRef; 3] = [
+/// select and left attenuator for the earpiece and a headset, its `0x17` for the loudspeaker's amplifier (the gain in
+/// bits 5:1). Its start-up tune goes out on the amplifier at 19, below the ringing tone's 21 \[C:run\].
+static VOLUME: [VolumeRef; 6] = [
     VolumeRef {
         name: "key tones",
         output: SoundOutput::Ear,
@@ -437,6 +449,24 @@ static VOLUME: [VolumeRef; 3] = [
         output: SoundOutput::Ear,
         mic: Fact::c(true, VOLUME_RUN),
         code: Fact::c(6, VOLUME_RUN),
+    },
+    VolumeRef {
+        name: "a call on the loudspeaker",
+        output: SoundOutput::Pa,
+        mic: Fact::c(true, CALL_RUN),
+        code: Fact::c(17, CALL_RUN),
+    },
+    VolumeRef {
+        name: "a call through a headset",
+        output: SoundOutput::Hf,
+        mic: Fact::c(true, CALL_RUN),
+        code: Fact::c(6, CALL_RUN),
+    },
+    VolumeRef {
+        name: "music and the radio through a headset",
+        output: SoundOutput::Hf,
+        mic: Fact::c(false, CALL_RUN),
+        code: Fact::c(11, CALL_RUN),
     },
 ];
 
