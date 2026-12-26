@@ -1811,7 +1811,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   phones.set("phone:demo-phone", {
     name: "Demo phone",
     image: "dies/ab12-0100/r3/final.nor",
-    options: defaults(),
+    options: options(),
     // the sounds it kept before are LLE mode's (`sounds`), so it runs in LLE mode
     lle: opts.sounds !== undefined,
     made: now() - 3_600,
