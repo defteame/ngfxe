@@ -114,8 +114,19 @@ phone selects, and its amplifier's gain in 1.5 dB steps.
 The 8310 rings through its buzzer. Its level is the pulse width the firmware sets (`BPWMR`), and its sound the
 buzzer's response (`BuzzerPart`).
 
-The FM station follows the early UEM's radio route (`Uem::fm_gain`), on the 8310. On the 6230 it plays by the code of
-the way out it takes, as the codec's sounds do. To a headset that is the receiver's own input. To the loudspeaker the
-software sends it another way: the receiver's sound comes in at the third microphone pair and crosses the chip's
-converters to the amplifier, past the DSP (`Uem::mic3_to_loudspeaker`). On the other phones it plays as it comes at
-every volume ([known limitations](../reference/known-limitations.md)).
+The FM station follows the early UEM's radio route on the 8310 and the 2300, at the gains of that route's two
+amplifiers (`Uem::fm_gain`). On the 6230 it plays by the code of the way out it takes, as the codec's sounds do.
+
+To a headset, the 6230, the 6220, the 6610i, the 7250i and the 5140 use the receiver's own input or the LM4855. To the
+loudspeaker their software sends it another way: the receiver's sound comes in at the third microphone pair and
+crosses the chip's converters to the output, past the DSP (`Uem::mic3_to_loudspeaker`). On the four UPP phones the
+volume keys then set two amplifiers at once, the microphone path's second one and the output's, 3.5 dB a press by the
+parts' steps. The board names both codes where the radio starts, and how far below its file a station plays there
+(`UemSetup::radio`):
+
+- the 6220, the 6610i and the 7250i start at the fourth of ten volumes, 21 dB under the loudest. There a station plays
+  12 dB below its file, so the loudest is 9 dB above it, and under 1 % of its samples are cut at full scale [S];
+- the 5140 starts at the loudest, which plays the file as it is [S].
+
+To a headset these four play the station as it comes at every volume
+([known limitations](../reference/known-limitations.md)).

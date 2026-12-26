@@ -105,6 +105,7 @@ static CMT_UEM_SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &[],
     scale: None,
+    radio: &[],
 };
 
 /// Why the accessory's levels are not recorded, though the lines are the CMT's.

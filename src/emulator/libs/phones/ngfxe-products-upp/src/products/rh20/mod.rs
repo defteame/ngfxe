@@ -198,6 +198,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
+    radio: &volume::RADIO_BY_XEAR,
 };
 
 /// The pack every RH-20 board is sold with: the BLD-3, 780 mAh.

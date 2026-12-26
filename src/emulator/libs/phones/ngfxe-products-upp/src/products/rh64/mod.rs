@@ -157,6 +157,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
+    radio: &[],
 };
 
 /// HEADINT at XEARP's bias: 0.8 V on the converter's 2.78 V scale.

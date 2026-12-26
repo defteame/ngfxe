@@ -107,6 +107,7 @@ static POWER: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &[],
     scale: None,
+    radio: &[],
 };
 
 static WD2: Node = Node {

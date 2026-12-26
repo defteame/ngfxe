@@ -425,6 +425,7 @@ static UEM_SETUP: UemSetup = UemSetup {
          no calibration: 2.8283 mV a count of a reading, then 2,500 mV + 1.0163 times that of VBAT and 0.47 mA a mV of \
          ICHAR) [C:fw]",
     )),
+    radio: &[],
 };
 
 /// Where [`VOLUME`] was read.

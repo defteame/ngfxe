@@ -132,6 +132,7 @@ static SETUP: UemSetup = UemSetup {
         },
         SCALE,
     )),
+    radio: &[],
 };
 
 /// Where the board's gains and volumes were read.

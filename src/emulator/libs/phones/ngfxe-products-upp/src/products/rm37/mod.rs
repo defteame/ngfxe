@@ -166,6 +166,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
+    radio: &volume::RADIO_BY_XEAR,
 };
 
 /// The UPP node: UPP8M v2.2 with UEMK 4.4.

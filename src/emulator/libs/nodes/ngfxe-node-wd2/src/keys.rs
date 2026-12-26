@@ -436,6 +436,7 @@ mod tests {
         earpiece_below_db: None,
         volume: &[],
         scale: None,
+        radio: &[],
     };
 
     /// A key of a test's set on the node.

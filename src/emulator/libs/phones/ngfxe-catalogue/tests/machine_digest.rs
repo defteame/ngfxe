@@ -18,7 +18,7 @@
 use ngfxe_catalogue::{
     CATALOGUE, Catalogue, FirmwareIdentity, is_reference, machine_config_id, machine_digest, pinned_digest,
 };
-use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
+use ngfxe_desc::companion::uem::{RadioRef, SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::digest::{DigestRecord, DigestWriter, FORMAT, Sink, encode};
 use ngfxe_desc::media::MediaSlot;
 use ngfxe_desc::soc::tiku::TikuRevFacts;
@@ -492,8 +492,8 @@ fn a_board_s_buzzer_moves_no_digest() {
     }
 }
 
-/// A board's volume references and its earpiece's level are how loud its sounds play
-/// (`ngfxe_desc::companion::uem::VolumeRef`, `UemSetup::earpiece_below_db`): every registered board keeps its digest
+/// A board's volume references, its radio's and its earpiece's level are how loud its sounds play
+/// (`ngfxe_desc::companion::uem::{VolumeRef, RadioRef}`, `UemSetup::earpiece_below_db`): every registered board keeps its digest
 /// without them and with others, so recording them makes none of its dies or snapshots out of date.
 #[test]
 fn a_board_s_volume_references_move_no_digest() {
@@ -503,10 +503,18 @@ fn a_board_s_volume_references_move_no_digest() {
         mic: Fact::c(false, "ngfxe:test"),
         code: Fact::c(3, "ngfxe:test"),
     }];
+    static RADIO: [RadioRef; 1] = [RadioRef {
+        name: "the radio on the loudspeaker",
+        output: SoundOutput::Hf,
+        input: Fact::c(3, "ngfxe:test"),
+        code: Fact::c(5, "ngfxe:test"),
+        below_db: Fact::s(8, "ngfxe:test"),
+    }];
     let with = |c: &Companion, volume: &'static [VolumeRef]| match c.setup {
         CompanionSetup::Uem(s) => Companion {
             setup: CompanionSetup::Uem(leak(UemSetup {
                 volume,
+                radio: if volume.is_empty() { &[] } else { &RADIO },
                 earpiece_below_db: volume.first().map(|_| Fact::s(4, "ngfxe:test")),
                 ..*s
             })),

@@ -1650,6 +1650,7 @@ mod tests {
         earpiece_below_db: None,
         volume: &[],
         scale: None,
+        radio: &[],
     };
 
     /// A net of `role` from the die's `die` to the companion's `uem`.

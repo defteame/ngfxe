@@ -590,6 +590,7 @@ static UEM_SETUP: UemSetup = UemSetup {
             "times that of VBAT and 0.5100 mA a mV of ICHAR) [C:fw]"
         ),
     )),
+    radio: &[],
 };
 
 /// Where the board's gains and volumes were read.

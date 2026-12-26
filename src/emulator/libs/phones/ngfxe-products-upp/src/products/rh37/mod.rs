@@ -156,6 +156,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
+    radio: &[],
 };
 
 /// The red grip LEDs: about 630 nm (`survey:dossiers`: the part types \[C:fw\], their colours \[W\]); that CIE 1931

@@ -31,7 +31,8 @@ use ngfxe_desc::companion::ccont::CcontFacts;
 use ngfxe_desc::companion::retu::RetuFacts;
 use ngfxe_desc::companion::tahvo::TahvoFacts;
 use ngfxe_desc::companion::uem::{
-    AdcReading, ChargerLevels, HeadsetLevels, MicGain, SoundOutput, UemFacts, UemSetup, UemThermometer, VolumeRef,
+    AdcReading, ChargerLevels, HeadsetLevels, MicGain, RadioRef, SoundOutput, UemFacts, UemSetup, UemThermometer,
+    VolumeRef,
 };
 use ngfxe_desc::media::{MediaKind, MediaSlot};
 use ngfxe_desc::soc::mad::{MadPoint, MadRevFacts};
@@ -808,6 +809,7 @@ impl Walker {
             mic_gain,
             earpiece_below_db,
             volume,
+            radio,
         } = s;
         for a in *adc {
             let AdcReading {
@@ -919,6 +921,27 @@ impl Walker {
                     .iter()
                     .all(|o| (o.output, o.mic.value()) != (*output, mic.value())),
                 "{what}.volume.{name}: one reference for each way out"
+            );
+        }
+        for (i, r) in radio.iter().enumerate() {
+            let RadioRef {
+                name,
+                output,
+                input,
+                code,
+                below_db,
+            } = r;
+            assert!(!name.is_empty(), "{what}.radio[{i}]: names its way out");
+            self.fact(&format!("{what}.radio.{name}.input"), input);
+            self.fact(&format!("{what}.radio.{name}"), code);
+            self.fact(&format!("{what}.radio.{name}.below_db"), below_db);
+            assert!(
+                below_db.value().is_some_and(|d| d % 2 == 0),
+                "{what}.radio.{name}: an even number of dB"
+            );
+            assert!(
+                radio[..i].iter().all(|o| o.output != *output),
+                "{what}.radio.{name}: one reference for each way out"
             );
         }
     }

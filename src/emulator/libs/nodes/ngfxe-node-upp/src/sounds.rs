@@ -62,26 +62,38 @@ pub(crate) fn post(a: &mut Audio, src: SourceId, from: u64, pcm: &[i16]) {
     let _ = a.pcm(src, a.tick_of(from), AUDIO_RATE, pcm);
 }
 
-/// The station the FM receiver plays and its mixer source ([`crate::outputs::Outputs::fm_source`]); `None` unless the
-/// board has the receiver, the phone is on and the power chip routes the receiver to the outputs
-/// (`ngfxe_pmic_uem::Uem::fm_route`).
-fn fm_station(d: &Devs) -> Option<(usize, SourceId)> {
+/// The station the FM receiver plays, its mixer source ([`crate::outputs::Outputs::fm_source`]) and how loud it plays,
+/// Q16 ([`fm_level`]); `None` unless the board has the receiver, the phone is on and the power chip lets the receiver
+/// through to an output.
+fn fm_station(d: &Devs) -> Option<(usize, SourceId, u32)> {
     let fm = d.tuner.as_ref()?;
     let src = d.outputs.fm_source()?;
-    if !d.uem.fm_route() {
-        return None;
-    }
-    Some((fm.playing()?, src))
+    let gain = fm_level(d)?;
+    Some((fm.playing()?, src, gain))
+}
+
+/// How loud the power chip lets the FM receiver through, Q16; `None` while it does not. Two ways lead to an output:
+///
+/// - through the chip's microphone input to the loudspeaker ([`level::Uem::radio_out`]), on a board that describes the
+///   way (`d.radio`): as far from its reference as the codes written now are ([`level::radio_q16`]);
+/// - the chip's route for the receiver (`ngfxe_pmic_uem::Uem::fm_route`), at its own gain
+///   (`ngfxe_pmic_uem::Uem::fm_gain`).
+///
+/// Both are read from the registers, so a restored phone plays on as loud as it was.
+fn fm_level(d: &Devs) -> Option<u32> {
+    d.uem
+        .radio_out()
+        .and_then(|now| level::radio_q16(&d.radio, now))
+        .or_else(|| d.uem.fm_route().then(|| d.uem.fm_gain()))
 }
 
 /// Streams the FM station onto the buzzer's source. Its programme is a function of the guest's time alone, as loud as
-/// the power chip lets it through ([`ngfxe_pmic_uem::Uem::fm_gain`]). A piece the host has not given is quiet and asked
-/// for, as is the next once the playing one has [`FM_PREFETCH_S`] left.
+/// the power chip lets it through ([`fm_level`]). A piece the host has not given is quiet and asked for, as is the next
+/// once the playing one has [`FM_PREFETCH_S`] left.
 fn fm_air(d: &mut Devs, now: u64) {
-    let Some((i, src)) = fm_station(d) else {
+    let Some((i, src, gain)) = fm_station(d) else {
         return;
     };
-    let gain = d.uem.fm_gain();
     let a = &mut *d.audio;
     let Some((from, to)) = window(a, src, now) else {
         return;
@@ -150,9 +162,10 @@ fn half_apart(pcm: &[i16], at: usize) -> Option<i16> {
     Some(((l - r) >> 1) as i16)
 }
 
-/// `sample` at `gain`, Q16 and at most 1 (65,536), which leaves it as it is.
+/// `sample` at `gain`, Q16: 65,536 leaves it as it is, and above that it is held within 16 bits.
 fn at_gain(sample: i16, gain: u32) -> i16 {
-    ((i64::from(sample) * i64::from(gain) + 0x8000) >> 16) as i16
+    let y = (i64::from(sample) * i64::from(gain) + 0x8000) >> 16;
+    y.clamp(i64::from(i16::MIN), i64::from(i16::MAX)) as i16
 }
 
 /// The known-limitations row of the loudspeaker amplifier's level in the mix (`ngfxe-node-upp::speaker-amp`): a board's
@@ -189,7 +202,7 @@ pub(crate) fn louder(clip: &mut [i16], level_q16: u32) {
 
 /// Asks the store for the pieces [`fm_air`] would ask for now, posting nothing.
 fn fm_wants(d: &mut Devs, now: u64) {
-    let Some((i, src)) = fm_station(d) else {
+    let Some((i, src, _)) = fm_station(d) else {
         return;
     };
     let Some((from, to)) = window(&d.audio, src, now) else {
@@ -425,6 +438,10 @@ mod tests {
         }
         assert_eq!(at_gain(20_000, 1 << 15), 10_000);
         assert_eq!(at_gain(-20_000, 1 << 15), -10_000);
+        assert_eq!(
+            (at_gain(20_000, 2 << 16), at_gain(-20_000, 2 << 16)),
+            (i16::MAX, i16::MIN)
+        );
     }
 
     #[test]

@@ -29,7 +29,7 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use ngfxe_desc::companion::uem::{
-    LightOutput, LightRouting, SoundOutput, StatusBits, UemSetup, UemThermometer, VolumeRef,
+    LightOutput, LightRouting, RadioRef, SoundOutput, StatusBits, UemSetup, UemThermometer, VolumeRef,
 };
 use ngfxe_desc::light::{LightSource, PmicLight};
 use ngfxe_desc::soc::upp::{UppPoint, UppRevFacts};
@@ -44,7 +44,7 @@ use ngfxe_part_display::LcdView;
 use ngfxe_part_mem::nor::geometry::NOR_MAX_REGIONS;
 use ngfxe_part_mem::nor::{NorGeometry, NorJedec, NorRegion, NorTiming};
 use ngfxe_pmic_uem::Backend;
-use ngfxe_pmic_uem::level::{Output, SoundOut};
+use ngfxe_pmic_uem::level::{self, Output, SoundOut};
 
 use crate::outputs::LightRow;
 
@@ -402,6 +402,9 @@ pub struct BoardFacts {
     /// The phone's sounds at their default settings (`ngfxe_desc::companion::uem::VolumeRef`), against which the mix
     /// plays the codec's sound (`crate::sounds::volume_q16`); empty: every sound as its words come.
     pub volume: Box<[SoundOut]>,
+    /// The FM radio on the ways out through the companion's microphone input, at the volume it starts with
+    /// (`ngfxe_desc::companion::uem::RadioRef`); on a way that is not here the radio is not heard.
+    pub radio: Box<[level::RadioRef]>,
     /// The power-up self-tests' wiring; `None` when the node has no self-test nets, and TESTIF stays scratch.
     pub wiring: Option<PinWiring>,
     /// The FM tuner, if fitted.
@@ -661,6 +664,7 @@ pub fn board_facts(
     let thermometer = setup.thermometer.map(thermometer).transpose()?;
     let buzzer = setup.buzzer.map(buzzer).transpose()?;
     let volume = volume(setup.volume)?;
+    let radio = radio(setup.radio)?;
     let [
         vchar_in,
         vchar_out,
@@ -768,6 +772,7 @@ pub fn board_facts(
         lights: lights(node, uem_backend)?,
         buzzer,
         volume,
+        radio,
         wiring,
         fm,
         rf: rf(node).map_err(Box::new),
@@ -831,16 +836,42 @@ fn volume(refs: &[VolumeRef]) -> Result<Box<[SoundOut]>, Missing> {
 /// [`Missing`] for an unrecorded code.
 fn volume_ref(r: &VolumeRef) -> Result<SoundOut, Missing> {
     Ok(SoundOut {
-        output: match r.output {
-            SoundOutput::Ear => Output::Ear,
-            SoundOutput::Hf => Output::Hf,
-            SoundOutput::Xear => Output::Xear,
-            SoundOutput::Pa => Output::Pa,
-            SoundOutput::Loudspeaker => Output::Loudspeaker,
-        },
+        output: output(r.output),
         mic: need(&r.mic, "whether a sound's microphone converter is on")?,
         code: need(&r.code, "a sound's amplifier code at its default")?,
     })
+}
+
+/// The board's radio references, as the companion's model reads their ways out.
+///
+/// # Errors
+///
+/// [`Missing`] for an unrecorded code.
+#[inline(never)]
+fn radio(refs: &[RadioRef]) -> Result<Box<[level::RadioRef]>, Missing> {
+    refs.iter()
+        .map(|r| {
+            Ok(level::RadioRef {
+                out: level::RadioOut {
+                    output: output(r.output),
+                    input: need(&r.input, "the radio's input amplifier's code at its default")?,
+                    code: need(&r.code, "the radio's output amplifier's code at its default")?,
+                },
+                below_db: need(&r.below_db, "how loud the radio plays at its default")?,
+            })
+        })
+        .collect()
+}
+
+/// A way out as the companion's model names it.
+const fn output(o: SoundOutput) -> Output {
+    match o {
+        SoundOutput::Ear => Output::Ear,
+        SoundOutput::Hf => Output::Hf,
+        SoundOutput::Xear => Output::Xear,
+        SoundOutput::Pa => Output::Pa,
+        SoundOutput::Loudspeaker => Output::Loudspeaker,
+    }
 }
 
 /// The board's thermometer.

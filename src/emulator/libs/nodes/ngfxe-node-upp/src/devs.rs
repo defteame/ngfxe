@@ -214,6 +214,8 @@ pub struct Devs {
     /// The phone's sounds at their default settings, against which the mix plays the codec's sound
     /// ([`crate::sounds::volume_q16`]): the board's, not state.
     pub(crate) volume: Box<[ngfxe_pmic_uem::level::SoundOut]>,
+    /// The FM radio at the volume it starts with ([`crate::sounds::fm_level`]): the board's, not state.
+    pub(crate) radio: Box<[ngfxe_pmic_uem::level::RadioRef]>,
 }
 
 /// The fabric a drain applies to: the CTSI's latch and the MCU's view (which the NOR flips).

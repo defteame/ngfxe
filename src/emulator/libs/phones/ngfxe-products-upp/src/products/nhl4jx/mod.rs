@@ -214,6 +214,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
+    radio: &volume::RADIO_BY_XEAR,
 };
 
 /// D200, UEMK 4.4 (4370825), on every board.

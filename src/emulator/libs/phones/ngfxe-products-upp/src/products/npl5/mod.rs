@@ -28,7 +28,7 @@
 //! **One board**: the boards before HWID 1705, with UPP8M v3.5. The documents print only 1705, from which UPP8M v4.2E
 //! (4377011) is fitted with UEMEK v2.0 (SB-025), a die revision with no block row here.
 
-use ngfxe_desc::companion::uem::{LightOutput, SoundOutput, UemSetup, UemThermometer, VolumeRef};
+use ngfxe_desc::companion::uem::{LightOutput, RadioRef, SoundOutput, UemSetup, UemThermometer, VolumeRef};
 use ngfxe_desc::light::{self, Edge, Light, LightKind, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
@@ -206,6 +206,9 @@ static VOLUME: [VolumeRef; 3] = [
     volume::call(4),
 ];
 
+/// The FM radio on the loudspeaker: device 2's `0x15` 0x38C0 and `0x17` 0x0FDF.
+static RADIO: [RadioRef; 1] = [volume::radio_loudspeaker(SoundOutput::Pa, 14, 15, 0)];
+
 /// The board's UEMEK setup: the family's scenario and levels ([`shared::uem`]), as on the 3220, and DLIGHT on both LED
 /// groups, whose sinks hang on the VLED converter CALLED1 enables (the system module chapter pp.68–70; the schematic's
 /// UI page, traced by eye) \[C:fw, D\].
@@ -225,6 +228,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
+    radio: &RADIO,
 };
 
 /// The thermometer: the NTC at the foot of a divider from VANA, its ends on channel 7 and the UEMEK's slot 14, read by

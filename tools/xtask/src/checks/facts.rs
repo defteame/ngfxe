@@ -90,6 +90,7 @@ const DIGEST_SKIPS_OF: &[&str] = &[
     "AmplifierPart.level_q16",
     "UemSetup.earpiece_below_db",
     "UemSetup.volume",
+    "UemSetup.radio",
 ];
 
 const LABELS: &[&str] = &["id", "title", "name", "names", "designator", "default_skin"];

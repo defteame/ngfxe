@@ -258,6 +258,26 @@ pub struct MicGain {
     pub clip: Option<Fact<u8>>,
 }
 
+/// The FM radio at the volume a new phone starts with, on one way out: the codes the firmware writes to the amplifiers on
+/// the way, and how loud a station plays then. The model plays it as far from that as the codes written now are from
+/// these, in the parts' own dB a code (`ngfxe_pmic_uem::level::radio_q16`).
+///
+/// The codes are read from the firmware's own writes \[C:run\]. How far below its file a station starts is chosen
+/// \[S\]: what is louder than the file is cut at full scale.
+#[derive(Clone, Copy, Debug)]
+pub struct RadioRef {
+    /// Which way, for people (`"the radio on the loudspeaker"`).
+    pub name: &'static str,
+    /// The output.
+    pub output: SoundOutput,
+    /// The code of the microphone path's second amplifier (`MicGainCtrl`, 1.5 dB a step).
+    pub input: Fact<u8>,
+    /// The code of the output's amplifier.
+    pub code: Fact<u8>,
+    /// How far below its file a station plays then, dB, an even number.
+    pub below_db: Fact<u8>,
+}
+
 /// A board's setup of its UEM; the default scenario is a charged battery with nothing plugged in. The battery and the
 /// phone's draw are the board's ([`Board::battery`](crate::board::Board::battery),
 /// [`Board::draw_ma`](crate::board::Board::draw_ma)).
@@ -299,6 +319,9 @@ pub struct UemSetup {
     /// The lines this phone's software reads the battery's voltage and the charge current by. `None` on the UPP boards:
     /// their node's battery keeps that family's. In the machine digest only where it is set.
     pub scale: Option<Fact<AdcScale>>,
+    /// The FM radio at the volume it starts with ([`RadioRef`]), a row a way out; on a way without one a station plays
+    /// as the companion's model has it (`ngfxe_pmic_uem::Uem::fm_gain`). Not in the machine digest, as `volume` is not.
+    pub radio: &'static [RadioRef],
 }
 
 /// A thermometer on the power chip's A/D (the 5140's NTC): an NTC at the foot of a divider from a supply, both ends of
@@ -406,6 +429,7 @@ impl DigestRecord for UemSetup {
             earpiece_below_db: _,
             volume: _,
             scale,
+            radio: _,
         } = self;
         w.field("adc", adc);
         w.field("charger", charger);

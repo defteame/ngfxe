@@ -4,7 +4,7 @@
 //!
 //! The 6220's schematic draws them; the 6610i's and the 7250i's draw the same three on the same part. The power chip's
 //! XEAR feeds the inputs of both the headset and the loudspeaker, and the FM receiver's left and right the headset's
-//! pair, so a radio in stereo passes the power chip by.
+//! pair: a radio in stereo passes the power chip by, and one on the loudspeaker goes through it.
 
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{Attach, Ev, Fact, Fitment, Part, PartRef};

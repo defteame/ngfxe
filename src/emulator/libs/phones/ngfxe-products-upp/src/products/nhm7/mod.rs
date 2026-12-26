@@ -161,6 +161,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
+    radio: &[],
 };
 
 const UPP: &str = "upp";

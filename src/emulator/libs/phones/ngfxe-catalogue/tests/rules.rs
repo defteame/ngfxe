@@ -39,6 +39,7 @@ static SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &[],
     scale: None,
+    radio: &[],
 };
 
 static NODE_V35: Node = Node {

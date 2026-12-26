@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The FM radio in stereo (`ngfxe_node_upp::headset`), on nodes built from registered boards on a blank die: the tuner
-//! and the headset's amplifier are sent their words over the GenIO lines, the power chip's route is poked, and the
-//! phone's sound is rendered as a host takes it. The host's sounds here are made up: a mono decoding, and one in two
-//! channels whose left and right lie as far to either side of it.
+//! The FM radio in stereo (`ngfxe_node_upp::headset`) and on the loudspeaker, on nodes built from registered boards on a
+//! blank die: the tuner and the headset's amplifier are sent their words over the GenIO lines, the power chip's route is
+//! poked, and the phone's sound is rendered as a host takes it. The host's sounds here are made up: a mono decoding, and
+//! one in two channels whose left and right lie as far to either side of it.
 
 mod support;
 
@@ -87,6 +87,41 @@ fn radio(board: &str, line: bool, third: u8) -> UppNode {
     }
     tune(&mut n, third);
     n
+}
+
+/// Sends `n`'s radio to the loudspeaker with the registers its software writes, at the volume it starts with or one
+/// press of the volume key below it.
+fn to_the_loudspeaker(n: &mut UppNode, board: &str, quieter: bool) {
+    let u = n.fab_mut().devs_mut().uem_mut();
+    if board == UEMEK {
+        let ek = u.uemek_mut().expect("a UEMEK");
+        (ek.reg[uemek::CODEC_REG], ek.reg[uemek::CAL_REG]) = if quieter { (0x30C0, 0x0FDB) } else { (0x38C0, 0x0FDF) };
+        ek.reg[uemek::INPUT_REG] = 0x80E7;
+    } else {
+        u.reg[reg::AUDIO_CTRL] = if quieter { 0x736D } else { 0x737C };
+    }
+}
+
+/// How much louder `a` is than `b`: their RMS, one over the other.
+fn louder(a: &[i16], b: &[i16]) -> f64 {
+    let power = |s: &[i16]| s.iter().map(|&x| f64::from(x) * f64::from(x)).sum::<f64>() / s.len() as f64;
+    (power(a) / power(b)).sqrt()
+}
+
+/// `halves` half dB as such a ratio.
+fn half_db(halves: i32) -> f64 {
+    // 10^(0.5/20)
+    let up = (0..halves.abs()).fold(1.0, |ratio, _| ratio * 1.059_253_725_177_288_9);
+    if halves < 0 { 1.0 / up } else { up }
+}
+
+/// `got` is `halves` half dB, within 0.1 dB.
+fn assert_db(got: f64, halves: i32, what: &str) {
+    let want = half_db(halves);
+    assert!(
+        (got / want - 1.0).abs() < 0.011,
+        "{what}: {got:.4} times as loud for {want:.4}"
+    );
 }
 
 /// The made-up station's sample `k`, and how far its left and right are from it.
@@ -253,4 +288,62 @@ fn a_snapshot_without_the_sections_restores() {
     assert!(apart(&two) >= mono.len() - 480);
     let mean: Vec<i16> = two.iter().map(|&(l, r)| l.midpoint(r)).collect();
     assert_eq!(mean, mono);
+}
+
+/// On the loudspeaker the radio plays by the power chip's two amplifiers: 12 dB under its file where the phone starts it
+/// on the boards with the LM4855, as the file on the 5140, and a press of the volume key 3.5 dB or 7 dB from that. One
+/// loudspeaker has one channel.
+#[test]
+fn the_loudspeaker_follows_the_volume() {
+    for board in LM4855.into_iter().chain([UEMEK]) {
+        let (starts, press) = if board == UEMEK { (0, 14) } else { (-24, 7) };
+        // each from power-on to the same time, so the programme is the same; the file as it is from a phone without
+        // the line, to a headset
+        let heard = |quieter: Option<bool>| {
+            let mut n = radio(board, quieter.is_some(), STEREO);
+            if let Some(quieter) = quieter {
+                to_the_loudspeaker(&mut n, board, quieter);
+            }
+            play(&mut n, 2);
+            let pcm = play(&mut n, 2);
+            if quieter.is_none() {
+                return pcm;
+            }
+            let two = sides(&pcm);
+            assert_eq!(apart(&two), 0, "{board}: one channel");
+            two.into_iter().map(|(l, _)| l).collect()
+        };
+        let (file, default, quieter) = (heard(None), heard(Some(false)), heard(Some(true)));
+        assert!(file.iter().all(|&x| x >= 1_000), "{board}: the station");
+        assert_db(
+            louder(&default, &file),
+            starts,
+            &format!("{board}: the volume it starts with"),
+        );
+        assert_db(louder(&default, &quieter), press, &format!("{board}: a press louder"));
+    }
+}
+
+/// A phone saved while its radio plays on the loudspeaker, at another volume than it starts with, goes on as loud in
+/// another phone: the level is read from the registers, and is no state of its own.
+#[test]
+fn a_radio_on_the_loudspeaker_goes_on_as_loud_in_a_phone_it_is_carried_to() {
+    for board in [LM4855[0], UEMEK] {
+        let mut n = radio(board, true, STEREO);
+        to_the_loudspeaker(&mut n, board, true);
+        play(&mut n, 2);
+        let mut twin = radio(board, true, STEREO);
+        // the host's sounds are no state: the twin asks for them, and has them, before the load
+        to_the_loudspeaker(&mut twin, board, false);
+        let before = play(&mut twin, 1);
+        carry(&mut n, &mut twin);
+        let (a, b) = (play(&mut n, 2), play(&mut twin, 2));
+        assert!(a.iter().any(|&x| x != 0), "{board}: the station");
+        assert_eq!(a, b, "{board}");
+        assert!(
+            louder(&before[before.len() / 2..], &b) > half_db(6),
+            "{board}: the twin was louder before"
+        );
+        assert!(sections_of(&mut n) == sections_of(&mut twin), "{board}");
+    }
 }

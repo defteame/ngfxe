@@ -156,6 +156,8 @@ fn models(
     }
     // the phone's sounds at their defaults, against which the mix plays the codec's sound
     d.volume = bf.volume.clone();
+    // and its radio at the volume it starts with
+    d.radio = bf.radio.clone();
     // LLE mode's blocks and the MDI's interrupt logic, over the API RAM as it stands (crate::lle)
     if o.dsp.runs_own_code() {
         let testif = d.stwire.is_none();
@@ -765,5 +767,6 @@ fn devs(
         wave: None,
         speaker_amp: None,
         volume: Box::default(),
+        radio: Box::default(),
     })
 }

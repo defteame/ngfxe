@@ -188,6 +188,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
+    radio: &[],
 };
 
 /// The board's lights: the display's three white LEDs on DLIGHT, and the keypad's two, switched by GenIO 19 and lit

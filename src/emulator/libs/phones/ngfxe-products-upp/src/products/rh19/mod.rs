@@ -169,6 +169,7 @@ static UEM_SETUP: UemSetup = UemSetup {
     earpiece_below_db: None,
     volume: &VOLUME,
     scale: None,
+    radio: &[],
 };
 
 /// D200, UEMK 4376001 "W-DOG ENA", answered as UEMK 4.4 (4370825): its builds' UEM driver tables are the 6610i's.
