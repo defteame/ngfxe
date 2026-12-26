@@ -161,6 +161,9 @@ impl Vnet {
                         vout!(self, fx, "NET  PDP context {nsapi} deactivated by the phone");
                     }
                 }
+                if !self.user_plane.sm.pdp.iter().any(|p| p.active) {
+                    self.user_plane.ip.phone_left();
+                }
                 vlog!(self, fx, "VNET sgsn: -> DEACTIVATE PDP CONTEXT ACCEPT ti={ti}");
                 self.send_l3(fx, llc::SAPI_GMM, &[msg::answer_octet(ti), msg::DEACTIVATE_ACCEPT]);
             }

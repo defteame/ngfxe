@@ -528,6 +528,14 @@ impl Network {
             .unwrap_or_default()
     }
 
+    /// The phone has closed its last data connection, or left GPRS: a synchronisation it was in the middle of has ended.
+    pub fn phone_left(&mut self) {
+        if let Some(s) = self.sync.as_deref_mut() {
+            s.phone_left();
+            self.sync_said();
+        }
+    }
+
     /// Moves the Sync service's notes into the network's, in order.
     fn sync_said(&mut self) {
         let notes = self.sync.as_deref_mut().map(sync::Sync::take_notes).unwrap_or_default();

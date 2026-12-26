@@ -543,7 +543,7 @@ pub enum SyncStage {
     Running,
     /// It finished.
     Done,
-    /// It said it stops, before the end.
+    /// It stopped before the end: it said so, or closed its connection.
     Ended,
     /// It fell silent before the end.
     Silent,

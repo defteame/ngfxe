@@ -14,7 +14,7 @@ use ngfxe_emu_state::{Skip, Visit, Visitor};
 use ngfxe_syncml::message::WORD_MAX;
 use ngfxe_syncml::{Entry, ITEMS_MAX, OCTETS_MAX, STORES, Session, Stage, Store, Syncing, Waited};
 
-use super::{News, Sync};
+use super::{News, Sync, Wait};
 
 /// The section's leaf (`net.sync`).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("net.sync", STATE_VERSION);
@@ -184,8 +184,21 @@ impl Visit for Sync {
         v.field("heard_at");
         v.u64(&mut at);
         self.heard = heard.then_some(at);
-        v.field("silent");
-        v.bool(&mut self.silent);
+        let mut wait = self.wait as u8;
+        v.field("wait");
+        v.u8(&mut wait);
+        if v.ok() && v.loading() {
+            self.wait = match wait {
+                0 => Wait::Yes,
+                1 => Wait::Silent,
+                2 => Wait::Left,
+                _ => {
+                    let why = format!("section {}: a wait for the phone {wait}", v.section());
+                    v.fail(ResultCode::ErrFormat, why);
+                    return;
+                }
+            };
+        }
         v.skip(Skip::Transient); // told, notes, news
         if v.ok()
             && v.loading()

@@ -54,9 +54,9 @@ pub enum SyncStage {
     Running,
     /// It finished.
     Done,
-    /// It said it stops, before the end.
+    /// It stopped before the end: it said so, or closed its connection.
     Ended,
-    /// It fell silent before the end: its connection is gone, or its person went on to something else.
+    /// It fell silent before the end, its connection still open.
     Silent,
 }
 

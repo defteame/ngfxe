@@ -64,6 +64,23 @@ fn said(number: u32, body: impl FnOnce(&mut Writer)) -> Vec<u8> {
     w.finish()
 }
 
+/// The phone's alert to synchronise the store `uri` with its changes.
+fn alert(w: &mut Writer, uri: &str) {
+    w.open(tag::ALERT);
+    w.text(tag::CMD_ID, "1");
+    w.text(tag::DATA, "200");
+    w.open(tag::ITEM);
+    place(w, tag::TARGET, uri);
+    place(w, tag::SOURCE, "C:Contacts.cdb");
+    w.open(tag::META);
+    w.open(tag::ANCHOR);
+    w.text(tag::NEXT, "1");
+    w.close();
+    w.close();
+    w.close();
+    w.close();
+}
+
 /// Posts `body` on a connection of its own from `sport`; the answer's head and body.
 fn post(n: &mut Network, sport: u16, body: &[u8]) -> (String, Vec<u8>) {
     let mut r = format!(
@@ -95,21 +112,7 @@ fn a_contact_goes_each_way_across_a_snapshot() {
     let r = report(&mut n);
     assert_eq!((r.stage, r.counts.len()), (SyncStage::None, 0));
     assert_eq!(r.entries, Some(vec![contact(BOB)]));
-    let asked = said(1, |w| {
-        w.open(tag::ALERT);
-        w.text(tag::CMD_ID, "1");
-        w.text(tag::DATA, "200");
-        w.open(tag::ITEM);
-        place(w, tag::TARGET, CONTACTS);
-        place(w, tag::SOURCE, "C:Contacts.cdb");
-        w.open(tag::META);
-        w.open(tag::ANCHOR);
-        w.text(tag::NEXT, "1");
-        w.close();
-        w.close();
-        w.close();
-        w.close();
-    });
+    let asked = said(1, |w| alert(w, CONTACTS));
     let a = read(&post(&mut n, 1030, &asked));
     let alert = a.commands.iter().find(|c| c.tag == tag::ALERT).expect("its alert");
     assert_eq!(alert.data, "201", "never met: everything is compared");
@@ -181,6 +184,37 @@ fn a_contact_goes_each_way_across_a_snapshot() {
         (SyncStage::Silent, Some(vec![contact(BOB), contact(ANN)]))
     );
     assert_eq!(n.sync().unwrap().next_due(MS), None);
+}
+
+/// A synchronisation cancelled on the phone: it closes its connection with no word to the service.
+#[test]
+fn a_phone_that_hangs_up_has_stopped_until_it_speaks_again() {
+    let mut n = net(true);
+    n.phone_left();
+    assert_eq!(n.sync_mut().unwrap().take_report(), None, "nothing to stop");
+    let asked = |number| said(number, |w| alert(w, CONTACTS));
+    let _ = read(&post(&mut n, 1030, &asked(1)));
+    assert_eq!(report(&mut n).stage, SyncStage::Running);
+    let _ = n.take_notes();
+    n.phone_left();
+    let r = report(&mut n);
+    assert_eq!((r.stage, r.entries), (SyncStage::Ended, Some(vec![])));
+    assert_eq!(
+        n.take_notes(),
+        ["the operator's Sync service: the phone closed its connection in the middle of its synchronisation"]
+    );
+    assert_eq!(n.sync().unwrap().next_due(MS), None);
+    n.phone_left();
+    assert_eq!(n.sync_mut().unwrap().take_report(), None, "told once");
+
+    let stores = ngfxe_emu_state::save(sync::SECTION.name, n.sync_mut().unwrap()).unwrap();
+    let mut n = net(true);
+    ngfxe_emu_state::load(sync::SECTION.name, n.sync_mut().unwrap(), &stores)
+        .unwrap_or_else(|e| panic!("load: {}", e.why));
+    assert_eq!(report(&mut n).stage, SyncStage::Ended, "saved with the service");
+
+    let _ = read(&post(&mut n, 1031, &asked(2)));
+    assert_eq!(report(&mut n).stage, SyncStage::Running, "it goes on after all");
 }
 
 #[test]

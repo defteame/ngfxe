@@ -54,6 +54,18 @@ enum News {
     Entries,
 }
 
+/// Whether the service still waits for the phone in the middle of a synchronisation. The phone's next message makes it
+/// [`Wait::Yes`] again.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum Wait {
+    #[default]
+    Yes = 0,
+    /// The phone has said nothing for [`SILENT_MS`].
+    Silent = 1,
+    /// The phone closed its data connection.
+    Left = 2,
+}
+
 /// The service.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Sync {
@@ -65,8 +77,8 @@ pub struct Sync {
     pub n_refused: u32,
     /// The tick the phone was last heard at, once [`Sync::poll`] has seen its message.
     heard: Option<u64>,
-    /// The phone has said nothing for [`SILENT_MS`] in the middle of a synchronisation.
-    silent: bool,
+    /// Whether it waits for the phone in the middle of a synchronisation.
+    wait: Wait,
     /// What it did, for the network's notes.
     notes: Vec<String>,
     /// What the host has to hear.
@@ -107,7 +119,7 @@ impl Sync {
     pub fn put_back(&mut self, octets: &[u8]) -> Result<(), String> {
         let s = Service::of_octets(octets).ok_or_else(|| String::from("it is no service this build knows"))?;
         let had = core::mem::replace(&mut self.service, s);
-        (self.heard, self.silent) = (None, false);
+        (self.heard, self.wait) = (None, Wait::Yes);
         let mut stores = had.stores.iter().zip(&self.service.stores);
         if had.session != self.service.session || stores.any(|(a, b)| a.entries != b.entries) {
             self.news = News::Entries;
@@ -123,8 +135,11 @@ impl Sync {
             _ if session.messages == 0 => SyncStage::None,
             Stage::Over => SyncStage::Done,
             Stage::Ended => SyncStage::Ended,
-            _ if self.silent => SyncStage::Silent,
-            Stage::Alerts | Stage::Changes | Stage::Results => SyncStage::Running,
+            Stage::Alerts | Stage::Changes | Stage::Results => match self.wait {
+                Wait::Yes => SyncStage::Running,
+                Wait::Silent => SyncStage::Silent,
+                Wait::Left => SyncStage::Ended,
+            },
         }
     }
 
@@ -177,12 +192,29 @@ impl Sync {
         }
         let since = *self.heard.get_or_insert(now);
         if now.saturating_sub(since) >= SILENT_MS.saturating_mul(ms) {
-            self.silent = true;
-            self.news = News::Entries;
-            self.notes.push(String::from(
-                "the operator's Sync service: the phone has stopped in the middle of its synchronisation",
-            ));
+            self.stops(
+                Wait::Silent,
+                "the phone has stopped in the middle of its synchronisation",
+            );
         }
+    }
+
+    /// The phone has closed its data connection, as it does when its person cancels a synchronisation: one it was in the
+    /// middle of has ended.
+    pub fn phone_left(&mut self) {
+        if matches!(self.stage(), SyncStage::Running | SyncStage::Silent) {
+            self.stops(
+                Wait::Left,
+                "the phone closed its connection in the middle of its synchronisation",
+            );
+        }
+    }
+
+    /// Waits no more for the phone, as `wait` says; the host hears `why`, and what the service has by now.
+    fn stops(&mut self, wait: Wait, why: &str) {
+        self.wait = wait;
+        self.news = News::Entries;
+        self.notes.push(format!("the operator's Sync service: {why}"));
     }
 
     /// The entries of the store `uri` ([`CONTACTS`], [`CALENDAR`], [`NOTES`]): each with its media type and its content.
@@ -213,7 +245,7 @@ impl Sync {
         match self.service.answer(&r.body) {
             Ok(body) => {
                 self.n_answered = self.n_answered.wrapping_add(1);
-                (self.heard, self.silent) = (None, false);
+                (self.heard, self.wait) = (None, Wait::Yes);
                 self.news = self.news.max(if self.service.session.running() {
                     News::Progress
                 } else {

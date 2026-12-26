@@ -255,6 +255,7 @@ impl Vnet {
                 let g = &mut self.gprs.sgsn;
                 g.gmm = GmmState::Detached;
                 inc(&mut g.n_detach);
+                self.user_plane.ip.phone_left();
                 if !off {
                     self.send_l3(fx, llc::SAPI_GMM, &[PD_GMM, gmm::DETACH_ACCEPT, 0x00]);
                 }

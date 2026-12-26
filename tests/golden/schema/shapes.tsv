@@ -74,7 +74,7 @@ upp	-	net.poc	-	net.poc	-	-	2	ngfxe_ipnet::poc::state	23	6df5eea6986f92da	*	hle+
 upp	-	net.relay	-	net.relay	-	-	1	ngfxe_ipnet::relay::state	11	4463298c62a58a89	*	hle+all,lle+all
 upp	-	net.services	-	net.services	-	-	1	ngfxe_vnet::services	115	89386d5dff9fb3bd	*	hle+all,lle+all
 upp	-	net.stream	-	net.stream	-	-	1	ngfxe_ipnet::stream	17	e148e62fba73e640	*	hle+all,lle+all
-upp	-	net.sync	-	net.sync	-	-	1	ngfxe_ipnet::sync::state	41	6351b87425d418b0	*	hle+all,lle+all
+upp	-	net.sync	-	net.sync	-	-	1	ngfxe_ipnet::sync::state	41	0ae52370ede773ad	*	hle+all,lle+all
 upp	-	nor	-	nor	-	-	1	ngfxe_part_mem::nor::state	70	88946a9ca823f210	nhl4jx-1040,nhl4jx-1455,nhl4jx-1465,nhm7-0801,npl5-r1,rh19-2701,rh20-0901,rh20-0910,rh20-0913,rh37-6253,rm30-r1,rm37	*
 upp	-	nor	-	nor	-	-	1	ngfxe_part_mem::nor::state	71	16e1834597d86c6f	rh18-0881,rh64-r1,rm4-0532	*
 upp	-	osmo	-	osmo	-	-	1	ngfxe_part_trace::osmo	1801	cadef0725e6a3ddb	*	*

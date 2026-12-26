@@ -6,6 +6,7 @@
 
 use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::net_options::Internet;
+use ngfxe_emu_core::sync::SyncStage;
 use ngfxe_gsm::sndcp::{self, UnitHeader};
 use ngfxe_gsm::{llc, tdma};
 use ngfxe_um::Cs;
@@ -455,6 +456,30 @@ fn the_context_and_a_name_through_the_user_plane() {
         ngfxe_emu_state::save(ngfxe_vnet::gprs::user::SECTION.name, &mut *twin.n.user_plane).unwrap(),
         a
     );
+}
+
+/// A handset that deactivates its context, or leaves GPRS, has stopped the synchronisation it was in the middle of.
+#[test]
+fn a_handset_that_hangs_up_ends_its_synchronisation() {
+    // DEACTIVATE PDP CONTEXT REQUEST, regular deactivation; DETACH REQUEST, power switched off
+    for (what, l3) in [("deactivated", [0x0A, 0x46, 36]), ("detached", [0x08, 0x05, 0x09])] {
+        let mut ms = Ms::in_cell(VnetCell {
+            gprs: true,
+            internet: Internet::Operator,
+            sync: true,
+            ..VnetCell::default()
+        });
+        let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+        ms.send_one_phase(&f);
+        ms.listen(30);
+        let sync = ms.n.user_plane.ip.sync_mut().expect("sync=on");
+        sync.service.session.messages = 1;
+        assert_eq!(sync.stage(), SyncStage::Running);
+        let f = ms.llc(llc::SAPI_GMM, &l3);
+        ms.send_one_phase(&f);
+        let told = ms.n.sync_report().map(|r| r.stage);
+        assert_eq!(told, Some(SyncStage::Ended), "{what}");
+    }
 }
 
 /// With the internet option off (the default) the SGSN rejects the context (cause 33).
