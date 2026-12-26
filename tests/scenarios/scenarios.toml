@@ -1019,7 +1019,7 @@ builds      = ["rh20-0634", "rm37-0440"]
 # with Handsfree: Default profile, Automatic answer, Ignition detector (On, Off); the 6610i adds Lights before the
 # detector.
 args = ["--fit", "pop-port=car-kit"]
-log = ['^accline   accessory 2\.1 v1: powered=1 power-ups=[0-9]+ measured=[0-9]+ registers read=9 written=[0-9]+ inputs=0x00 outputs=0x[0-9A-F]{2}$']
+log = ['^accline   accessory 2\.1 v1: powered=1 power-ups=[0-9]+ measured=[0-9]+ registers read=9 written=[0-9]+ inputs=0x01 outputs=0x[0-9A-F]{2}$']
 
 [scenario.loopset]
 title       = "a loopset fitted at the Pop-Port: its icon, and its settings in the phone's own word"
@@ -1027,7 +1027,7 @@ builds      = ["rh20-0634", "rm37-0440"]
 # The loopset (class 1, type 2, version 1), fitted when the phone is made: its idle icon, and Settings > Enhancement
 # settings > Loopset with Default profile (opening on Current profile) and Automatic answer.
 args = ["--fit", "pop-port=loopset"]
-log = ['^accline   accessory 1\.2 v1: powered=1 power-ups=[0-9]+ measured=[0-9]+ registers read=9 written=[0-9]+ inputs=0x00 outputs=0x[0-9A-F]{2}$']
+log = ['^accline   accessory 1\.2 v1: powered=1 power-ups=[0-9]+ measured=[0-9]+ registers read=9 written=[0-9]+ inputs=0x01 outputs=0x[0-9A-F]{2}$']
 
 [scenario.accessory-plug]
 title       = "a car kit plugged in while the phone runs: identified at once; pulled out, gone at the next key; a loopset in its place"

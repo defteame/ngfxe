@@ -50,7 +50,7 @@ fn line<'a>(text: &'a str, head: &str) -> Option<&'a str> {
 
 /// The car kit fitted on each tested UPP build whose accessory table holds it, on its recorded DSP: the build line
 /// names where the board switches the supply; the report shows it powered, the identity registers and the inputs
-/// read, and the three writes taken.
+/// read (the first one high, as at rest), and the three writes taken.
 #[test]
 #[ignore = "a firmware trial: the default tier's accessory step (cargo xtask validate --tier default)"]
 fn the_car_kit_is_identified_on_every_build() {
@@ -92,7 +92,7 @@ fn the_car_kit_is_identified_on_every_build() {
         assert!(
             report.starts_with("accline   accessory 2.1 v1: powered=1 ")
                 && report.contains(" registers read=9 written=")
-                && report.contains(" inputs=0x00 "),
+                && report.contains(" inputs=0x01 "),
             "{test}: {id}: {report}"
         );
         let written: u32 = report
