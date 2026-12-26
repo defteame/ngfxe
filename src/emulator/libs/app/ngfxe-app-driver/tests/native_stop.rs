@@ -35,6 +35,8 @@ use serde_json::{Value, json};
 /// The folder a process that is to be ended works in.
 const CHILD: &str = "NGFXE_FIRST_STOP";
 const LONG: Duration = Duration::from_secs(300);
+/// How many apps may be through before a file is seen.
+const TRIES: usize = 20;
 
 /// What is in the phone's folder when the process is ended, in the order the files come.
 const CUTS: [&str; 5] = [
@@ -161,6 +163,30 @@ fn left(dir: &Path) -> Vec<String> {
     all
 }
 
+/// The folder of an app ended the moment the file `at` was in its phone's folder. The note that names the files is there
+/// for a moment only: an app that was through before it was seen is followed by another.
+fn ended_at(test: &str, at: &str) -> TempDir {
+    for _ in 0..TRIES {
+        let scratch = TempDir::new("native-stop").expect("a scratch directory");
+        let mut app = app_apart(test, scratch.path());
+        let t = Instant::now();
+        loop {
+            if phone_in(scratch.path()).is_some_and(|d| d.join(at).exists()) {
+                app.kill().expect("the process ended");
+                app.wait().expect("the process gone");
+                return scratch;
+            }
+            if let Some(code) = app.try_wait().expect("the process") {
+                assert!(code.success(), "{at}: the app ended by itself with {code}");
+                eprintln!("{test}: {at}: not seen before the app was through, once more");
+                break;
+            }
+            assert!(t.elapsed() < LONG, "{at}: never there");
+        }
+    }
+    panic!("{at}: not seen in {TRIES} apps");
+}
+
 #[test]
 #[ignore = "a firmware trial: the default tier's features-tiku-app-stop step (cargo xtask validate --tier default)"]
 fn a_phone_starts_again_wherever_its_first_stop_was_cut() {
@@ -176,22 +202,7 @@ fn a_phone_starts_again_wherever_its_first_stop_was_cut() {
     }
     let mut cut = 0;
     for at in CUTS {
-        let scratch = TempDir::new("native-stop").expect("a scratch directory");
-        let mut app = app_apart(test, scratch.path());
-        let t = Instant::now();
-        let ended = loop {
-            if phone_in(scratch.path()).is_some_and(|d| d.join(at).exists()) {
-                app.kill().expect("the process ended");
-                app.wait().expect("the process gone");
-                break true;
-            }
-            if let Some(code) = app.try_wait().expect("the process") {
-                assert!(code.success(), "{at}: the app ended by itself with {code}");
-                break false;
-            }
-            assert!(t.elapsed() < LONG, "{at}: never there");
-        };
-        assert!(ended, "{at}: it was not seen before the app was through");
+        let scratch = ended_at(test, at);
         let dir = phone_in(scratch.path()).expect("the phone's folder");
         let there = left(&dir);
         cut += usize::from(!there.contains(&"media/upp.nand".to_owned()) || there.contains(&"kept.commit".to_owned()));
