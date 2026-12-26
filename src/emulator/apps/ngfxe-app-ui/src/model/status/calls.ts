@@ -35,20 +35,25 @@ export function callWords({ call, peer }: PhoneCall, beside: boolean): string {
   }
 }
 
+/** Why the item that hangs up is off. */
+export const NO_CALL = "No call";
+
 /** An item that hangs up: its words, the number its command names, and whether the shortcut (no number) ends this one. */
 export interface HangUp {
   words: string;
   from: string;
   first: boolean;
+  /** Why it is off; none: it hangs up. */
+  off?: string;
 }
 
-/** The items that hang up: one a call, by its far end's number; with no call the one item, which says so when used. */
+/** The items that hang up: one a call, by its far end's number; with no call the one item, off, saying so. */
 export function hangUps(s: PhoneStatus): HangUp[] {
   const calls = callsOf(s).filter((c) => c.call !== "clearing");
   // the network's own choice of two (`Vnet::call_hangup`): a call not through yet, else the one the phone speaks on
   const other = calls[1]?.call;
   const first = other === "ringing" || other === "calling" ? 1 : 0;
-  if (calls.length === 0) return [{ words: "The caller hangs up", from: "", first: true }];
+  if (calls.length === 0) return [{ words: "The caller hangs up", from: "", first: true, off: NO_CALL }];
   return calls.map((c, i) => ({
     words: c.peer === "" ? "The caller hangs up" : `${c.peer} hangs up`,
     from: c.peer,

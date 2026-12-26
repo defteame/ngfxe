@@ -307,6 +307,8 @@ const PHONE: readonly PhoneRegistration[] = [
           icon: PhoneOffIcon,
           keywords: ["caller", "hang up", "call"],
           shortcut: h.first ? sc(ctx, "hangup") : undefined,
+          disabled: h.off !== undefined,
+          hint: h.off,
           run: send(ctx, { cmd: "hangup", from: h.from }),
         })),
         // the operator's settings again, in the phone's form; the core refuses with a notice where the phone's network

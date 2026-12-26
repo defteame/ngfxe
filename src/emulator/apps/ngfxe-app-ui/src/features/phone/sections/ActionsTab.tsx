@@ -443,9 +443,12 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
             <ActionButton
               key={h.from}
               icon={<PhoneOffIcon />}
+              disabled={h.off !== undefined}
+              aside={h.off}
               onClick={() => act().phoneCommand({ cmd: "hangup", from: h.from })}
             >
               {h.words}
+              {h.off === undefined ? null : <span className="sr-only">,</span>}
             </ActionButton>
           ))}
           {settingsOffered(phone.face, phone.options).map((what) => (

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { describe, expect, it } from "vitest";
 
-import { callWords, callsOf, hangUps, nextCaller } from "./calls";
+import { callWords, callsOf, hangUps, nextCaller, NO_CALL } from "./calls";
 import { emptyStatus } from "./status";
 
 const two = (call: "active" | "held", other: "ringing" | "calling" | "held" | "active" | "clearing") => ({
@@ -28,7 +28,8 @@ describe("the phone's calls", () => {
   });
 
   it("are hung up by their numbers; the shortcut's is the one not through yet, else the one spoken on", () => {
-    expect(hangUps(emptyStatus())).toEqual([{ words: "The caller hangs up", from: "", first: true }]);
+    // nobody to hang up: the item is off and says why
+    expect(hangUps(emptyStatus())).toEqual([{ words: "The caller hangs up", from: "", first: true, off: NO_CALL }]);
     expect(hangUps({ ...emptyStatus(), call: "ringing", call_peer: "+1555" })).toEqual([
       { words: "+1555 hangs up", from: "+1555", first: true },
     ]);
