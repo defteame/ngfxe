@@ -3050,6 +3050,7 @@
           "mail": "no",
           "multimedia": true,
           "packet_data": true,
+          "pages_end_browser": false,
           "stream": "no"
         },
         "about": "The phone\n  board       rh37-6253 -- Nokia 3220 (RH-37), HWID 6253\n  silicon     upp8m-v3.5-pbga173 -- UPP8M v3.5 LF (F751542I, C035, PBGA173; 4371105)\n  companion   uemek-2.0 -- UEMEK v2.0 (4376371)\n  firmware    (no identity block)\n  image       synthetic\n",

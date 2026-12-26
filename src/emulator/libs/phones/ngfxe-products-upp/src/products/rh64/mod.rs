@@ -447,6 +447,7 @@ pub static PRODUCT: Product = Product {
         java: Fact::c(false, TASKS),
         browser: Fact::c(false, TASKS),
         html: Fact::c(false, TASKS),
+        pages_end_browser: Fact::c(false, TASKS),
         files: Fact::c(false, TASKS),
         lists: shared::content::CONTACTS_ALONE,
         card_menu: Fact::Unknown("no slot for a memory card"),

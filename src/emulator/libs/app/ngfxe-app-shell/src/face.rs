@@ -238,6 +238,7 @@ fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
         java: a.java,
         browser: a.browser,
         html: a.html,
+        pages_end_browser: a.pages_end_browser,
         files: a.files,
         lists: lists_of(a.lists),
         content: a.content,

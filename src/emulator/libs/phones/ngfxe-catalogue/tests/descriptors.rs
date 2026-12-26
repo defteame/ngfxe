@@ -223,6 +223,7 @@ impl Walker {
             java,
             browser,
             html,
+            pages_end_browser,
             files,
             lists,
             card_menu,
@@ -237,6 +238,7 @@ impl Walker {
         self.fact(&format!("{designator}.abilities.java"), java);
         self.fact(&format!("{designator}.abilities.browser"), browser);
         self.fact(&format!("{designator}.abilities.html"), html);
+        self.fact(&format!("{designator}.abilities.pages_end_browser"), pages_end_browser);
         self.fact(&format!("{designator}.abilities.files"), files);
         self.fact(&format!("{designator}.abilities.lists"), lists);
         self.fact(&format!("{designator}.abilities.card_menu"), card_menu);

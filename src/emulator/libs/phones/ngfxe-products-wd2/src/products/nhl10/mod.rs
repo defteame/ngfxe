@@ -309,6 +309,14 @@ pub static PRODUCT: Product = Product {
         java: Fact::c(true, GENERAL),
         browser: Fact::c(true, GENERAL),
         html: Fact::c(true, GENERAL),
+        pages_end_browser: Fact::c(
+            true,
+            "survey:wd2-6600: 5.53.0 in coding scheme CS-4: a page of 122 KB as its site sends it, which it lays out for \
+             some two minutes, ended its browser 80 s after the last key, 20 s after the screen saver came: in 11 of 11 \
+             loads on three timeslots and in one on one; with a key every 25 s it stayed, and with the screen saver on \
+             before the page was whole; pages of 20 and 40 KB ended it in none of 20; converted, that of 122 KB in none \
+             of 10 [C:run]",
+        ),
         files: Fact::c(true, "doc:nhl10/Repair_Hints_3.0 p. 9 (C: drive on flash)"),
         lists: Fact::Unknown("its lists are read from its files, none was asked for over a cable"),
         card_menu: Fact::c(

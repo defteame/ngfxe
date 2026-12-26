@@ -481,6 +481,10 @@ pub struct Abilities {
     /// HTML pages: its browser reads them, XHTML's among them. One that reads WML alone opens hardly a site of
     /// today's web as served, so an app starts a new phone of it with pages converted.
     pub html: Fact<bool>,
+    /// Some HTML pages, as their sites send them, end its browser by themselves: the phone goes back to where it was
+    /// opened from, and everything else goes on. An app starts a new phone of it with pages converted. `Unknown`: none
+    /// that anyone has seen.
+    pub pages_end_browser: Fact<bool>,
     /// Files: it has a file system, which a computer lists and reads. One without keeps its contacts, texts and notes
     /// as records of its permanent memory.
     pub files: Fact<bool>,
@@ -566,6 +570,7 @@ impl Abilities {
             java: Fact::Unknown(why),
             browser: Fact::Unknown(why),
             html: Fact::Unknown(why),
+            pages_end_browser: Fact::Unknown(why),
             files: Fact::Unknown(why),
             lists: Fact::Unknown(why),
             card_menu: Fact::Unknown(why),

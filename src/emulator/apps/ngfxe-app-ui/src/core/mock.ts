@@ -618,6 +618,7 @@ function face(
       java: true,
       browser: true,
       html: true,
+      pages_end_browser: false,
       files: true,
       lists: { contacts: true, messages: true, calendar: true, calls: true },
       content: true,

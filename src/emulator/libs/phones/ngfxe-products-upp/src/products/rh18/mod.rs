@@ -583,6 +583,7 @@ pub static PRODUCT: Product = Product {
         java: Fact::c(false, NO_JAVA),
         browser: Fact::c(false, NO_HTML),
         html: Fact::c(false, NO_HTML),
+        pages_end_browser: Fact::c(false, NO_HTML),
         files: Fact::c(false, NO_FILES),
         lists: shared::content::CONTACTS_ALONE,
         card_menu: Fact::Unknown("no slot for a memory card"),

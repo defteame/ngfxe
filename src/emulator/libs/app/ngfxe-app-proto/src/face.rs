@@ -343,6 +343,9 @@ pub struct FaceAbilities {
     /// Its browser reads HTML pages. One that reads WML alone opens hardly a site of today's web as served, so a new
     /// phone with it starts with pages converted.
     pub html: bool,
+    /// Some HTML pages, as their sites send them, end its browser by themselves, so a new phone with it starts with
+    /// pages converted. Not known counts as none.
+    pub pages_end_browser: bool,
     /// It keeps files: it has a file system. One without has its lists alone in *Phone content* ([`FaceAbilities::lists`]).
     pub files: bool,
     /// The lists it gives a computer over its cable. An app leaves the others out, and says so.
@@ -424,6 +427,7 @@ impl Default for FaceAbilities {
             java: true,
             browser: true,
             html: true,
+            pages_end_browser: false,
             files: true,
             lists: CableLists::default(),
             content: true,

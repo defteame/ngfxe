@@ -2455,6 +2455,11 @@ browser: boolean,
  */
 html: boolean,
 /**
+ * Some HTML pages, as their sites send them, end its browser by themselves, so a new phone with it starts with
+ * pages converted. Not known counts as none.
+ */
+pages_end_browser: boolean,
+/**
  * It keeps files: it has a file system. One without has its lists alone in *Phone content* ([`FaceAbilities::lists`]).
  */
 files: boolean,

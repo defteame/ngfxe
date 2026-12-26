@@ -1151,6 +1151,7 @@ pub static PRODUCT: Product = Product {
         java: Fact::c(true, folder!("firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]")),
         browser: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         html: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
+        pages_end_browser: Fact::Unknown("nobody has looked for such a page; no page of its runs ended it"),
         files: Fact::c(true, folder!("memory.user_drive: NAND (file system) + the MMC [C:fw]")),
         lists: Fact::c(
             CableLists::ALL,

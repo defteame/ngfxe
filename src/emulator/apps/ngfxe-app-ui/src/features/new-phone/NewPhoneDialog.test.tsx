@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { App } from "../../app/App";
+import type { Face } from "../../core/types";
 import { defaultOptions } from "../../model/options/options";
 import { type Harness, renderIn, running, started } from "../../test/harness";
 import { modelPage as openModelPage } from "../../test/app";
@@ -48,12 +49,13 @@ function asNew() {
   return { sound: d.sound, scale: d.scale, sim: d.sim, look: d.look, keep_state: d.keep_state };
 }
 
-/** The listed image's phone with a browser that reads HTML, or WML alone (its face's `abilities.html`). */
-function readsHtml(h: Harness, html: boolean) {
+/** The listed image's phone with a browser that differs so from one that reads HTML and stays open (its face's
+ *  `abilities`). */
+function browser(h: Harness, differs: Partial<Face["abilities"]>) {
   const lib = h.store.getState().library;
   if (!lib) throw new Error("no library");
   const panels = lib.panels.map(([k, p]): (typeof lib.panels)[number] =>
-    k === IMAGE && p.face ? [k, { ...p, face: { ...p.face, abilities: { ...p.face.abilities, html } } }] : [k, p],
+    k === IMAGE && p.face ? [k, { ...p, face: { ...p.face, abilities: { ...p.face.abilities, ...differs } } }] : [k, p],
   );
   act(() => {
     h.store.setState({ library: { ...lib, panels } });
@@ -118,7 +120,7 @@ describe("Start's dialog", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
-    readsHtml(h, false);
+    browser(h, { html: false });
     dialog = await configure(user, row);
     expect(content()).toBe("adapted");
     // its default: no section is marked and nothing is to reset, and the closed section says it
@@ -136,6 +138,21 @@ describe("Start's dialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Start" }));
     await running(h);
     expect(h.store.getState().phone?.options.internet_content).toBe("adapted");
+  });
+
+  it("has pages converted at first for a phone whose browser some pages end", async () => {
+    const { h, user, row } = await modelPage();
+    browser(h, { pages_end_browser: true });
+    const dialog = await configure(user, row);
+    expect(h.store.getState().draft.internet_content).toBe("adapted");
+    expect(dialog.querySelectorAll("[data-config-section][data-changed]")).toHaveLength(0);
+    // turned off by the person, the phone starts with it off
+    act(() => {
+      h.store.getState().setDraft({ internet_content: "served" });
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    expect(h.store.getState().phone?.options.internet_content).toBe("served");
   });
 
   it("gives the keyboard back to the row's Start when it closes with no phone made, by Cancel or by Escape", async () => {

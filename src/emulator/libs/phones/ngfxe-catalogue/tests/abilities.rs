@@ -21,6 +21,7 @@ const ALL: FaceAbilities = FaceAbilities {
     java: true,
     browser: true,
     html: true,
+    pages_end_browser: false,
     files: true,
     lists: CableLists::ALL,
     content: true,
@@ -121,6 +122,32 @@ fn the_models_with_a_streaming_player() {
     }
 }
 
+/// The models whose browser some pages end, whose new phones the apps start with pages converted: each reads HTML,
+/// as no other page was seen to do it.
+#[test]
+fn the_models_whose_browser_some_pages_end() {
+    let mut with: Vec<&str> = CATALOGUE
+        .products()
+        .filter(|p| p.abilities.pages_end_browser.value() == Some(true))
+        .inspect(|p| assert_eq!(p.abilities.html.value(), Some(true), "{}", p.designator))
+        .map(|p| p.designator)
+        .collect();
+    with.sort_unstable();
+    let want: &[&str] = if cfg!(feature = "wd2") {
+        &["NHL-10", "RH-51"]
+    } else {
+        &[]
+    };
+    assert_eq!(with, want);
+    // and its faces say so
+    for p in CATALOGUE.products() {
+        for b in p.boards {
+            let says = board_face(&CATALOGUE, b).is_ok_and(|f| f.abilities.pages_end_browser);
+            assert_eq!(says, with.contains(&p.designator), "{}", b.id);
+        }
+    }
+}
+
 /// A model with a build whose folders are known keeps files.
 #[test]
 fn a_model_with_folders_keeps_files() {
@@ -149,6 +176,7 @@ fn a_face_carries_its_model_s_abilities() {
         // WAP pages alone
         browser: true,
         html: false,
+        pages_end_browser: false,
         files: false,
         lists: CableLists::ALL,
         content: false,

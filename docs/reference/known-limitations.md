@@ -114,6 +114,9 @@ What is missing:
   envelope. This comes from the phone's own software.
 - *Phone content* changes the files in its own memory only while it runs, over its USB cable. While it is off, files go
   onto its memory card alone. It lists contacts without their birthdays.
+- Its browser can close by itself on some web pages as their sites send them, short ones too, and usually does so again
+  when the page is loaded again. A new 7610 in the apps starts with *Convert pages to be viewable on the phone* on
+  (*Configuration*, *Network*), and no converted page was seen to close it.
 
 Its flash image:
 
@@ -153,6 +156,10 @@ What is missing, beside what the 7610 lacks:
   when you open it again, with or without a restart.
 - Only its global software with its European variant (English, French and German) is tried. Its image is built from two
   installers, one with the software and one with the variant.
+- Its own browser is slow with long pages. A 120 KB web page, as its site sends it, takes the phone about two minutes to
+  lay out after it has loaded. If the screen saver comes on in that time, a minute after the last key, the browser
+  closes some 20 seconds later. A key pressed now and then keeps it open. A new 6600 in the apps starts with *Convert
+  pages to be viewable on the phone* on (*Configuration*, *Network*): pages come shortened and appear within seconds.
 
 Its image is made as the 7610's is, from the package's own first start. The apps offer it marked *Early* in the same
 places as the 7610. Its ready-made image is listed on dev alone.

@@ -17,11 +17,13 @@ export function defaultOptions(): PhoneOptions {
   return { ...DEFAULT_OPTIONS };
 }
 
-/** What a new phone with `face` starts with: the defaults, with pages converted where its browser reads WML alone (the
- *  face's `abilities`), as hardly a site of today's web opens on it as served. */
+/** What a new phone with `face` starts with: the defaults, with pages converted where its browser reads WML alone, as
+ *  hardly a site of today's web opens on it as served, and where some pages as served end its browser (the face's
+ *  `abilities`). */
 export function defaultsFor(face: Pick<Face, "abilities"> | null): PhoneOptions {
   const o = defaultOptions();
-  return face?.abilities.html === false ? { ...o, internet_content: "adapted" } : o;
+  const can = face?.abilities;
+  return can?.html === false || can?.pages_end_browser === true ? { ...o, internet_content: "adapted" } : o;
 }
 
 /** A speech codec's words by its options name (`--net codec=`): an AMR mode by its rate, others in capitals (FR, EFR).

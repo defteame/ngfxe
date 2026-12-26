@@ -1663,6 +1663,7 @@
           "mail": "no",
           "multimedia": true,
           "packet_data": true,
+          "pages_end_browser": false,
           "stream": "no"
         },
         "about": "The phone\n  board       rh20-0901 -- Nokia 6220 (RH-20), HWID 0901\n  silicon     upp8m-v3.01b2 -- UPP8M v3.01B2 (F751542A, C035; 4375017)\n  companion   uemk-edge -- UEMK_EDGE (4370959)\n  firmware    (no identity block)\n  image       synthetic\n",

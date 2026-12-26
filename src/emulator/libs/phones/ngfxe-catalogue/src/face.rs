@@ -93,6 +93,8 @@ pub struct FaceAbilities {
     pub browser: bool,
     /// HTML pages in its browser ([`Abilities::html`]).
     pub html: bool,
+    /// Some HTML pages end its browser ([`Abilities::pages_end_browser`]); none where nobody has seen one.
+    pub pages_end_browser: bool,
     /// Files ([`Abilities::files`]).
     pub files: bool,
     /// The lists it gives a computer over its cable ([`Abilities::lists`]).
@@ -127,6 +129,9 @@ fn abilities_of(caps: Union<'_>, product: Option<&Product>, board: &Board) -> Fa
         java: able(|a| a.java),
         browser: able(|a| a.browser),
         html: able(|a| a.html),
+        pages_end_browser: product
+            .and_then(|p| p.abilities.pages_end_browser.value())
+            .unwrap_or(false),
         files: able(|a| a.files),
         lists: product
             .and_then(|p| p.abilities.lists.value())

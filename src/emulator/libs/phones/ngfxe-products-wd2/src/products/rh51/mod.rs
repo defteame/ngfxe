@@ -1035,6 +1035,12 @@ pub static PRODUCT: Product = Product {
         ),
         browser: Fact::c(true, "doc:rh51/Iss3/01-rh51-gen p. 8 ('WAP 2.0 xHTML browser')"),
         html: Fact::c(true, "doc:rh51/Iss3/01-rh51-gen p. 8 ('WAP 2.0 xHTML browser')"),
+        pages_end_browser: Fact::c(
+            true,
+            "survey:wd2-7610: 4.0421.4 in coding scheme CS-4 on one timeslot: a page as its site sends it, cut to 10, \
+             20, 40 and 80 KB, ended its browser in 1, 7, 6 and 5 of 20 loads each, whole at 122 KB in 3 of 20; \
+             loaded again after that, in 15 of 15; converted, those of 10 and 20 KB in none of 18 [C:run]",
+        ),
         files: Fact::c(
             true,
             unit!(
