@@ -27,7 +27,7 @@ use ngfxe_assembly::Assembled;
 use ngfxe_emu_machine::RunStop;
 use ngfxe_ip_upp::uif::codec::{self, FRAME_WORDS, UifCodec};
 use ngfxe_mdi::isi;
-use ngfxe_mdi::msg::{audio, midi, res};
+use ngfxe_mdi::msg::{audio, midi, res, speech};
 use ngfxe_mdi::transcript::{Dir, Record, Transcript};
 use ngfxe_mdi::{self as api, MACHINE_MASK};
 use ngfxe_node_upp::config::DspSetup;
@@ -311,13 +311,17 @@ fn word(level_dbfs: f64) -> Vec<i16> {
 /// The word's active speech level (`lle_speech`'s `WORD_DBOV`).
 const WORD_DBFS: f64 = -19.1;
 
+/// The comparator's class of the DSP's answer to a block to play (`E8/27`).
+const BLOCK_TAKEN: &str = "E8/27 frames taken";
+
 // --- the dialogues in Shadow -----------------------------------------------------------------------------------------
 
 /// `F3`, `E8` and `E9` in `Shadow`: each flow under `--dsp shadow`. The comparator's `E8` and `E9` classes have no
 /// field mismatched, none outside a window, missing or extra, and no DSP record on them falls outside the classes; the
-/// pending counts at the end are pinned as measured (the song's end `E9/14` is unpredicted). On `F3` every m2d record
-/// is taken (the ring empty at the end), and the DSP posts one `F3/02` for each set-up and nothing else, each paired
-/// with HLE mode's (the class `F3/02 set-up answered`).
+/// pending counts at the end are pinned as measured (the song's end `E9/14` is unpredicted), but for `E8/27`: the DSP
+/// posts one for each block the phone gave it to play (`E8/26`). On `F3` every m2d record is taken (the ring empty at
+/// the end), and the DSP posts one `F3/02` for each set-up and nothing else, each paired with HLE mode's (the class
+/// `F3/02 set-up answered`).
 fn dialogues(b: &Build, c: &mut Checks) -> Result<(), Failed> {
     let image = read_image(b.name)?;
     let mut flows = vec![Flow::Tones(b.gallery)];
@@ -351,14 +355,19 @@ fn dialogues(b: &Build, c: &mut Checks) -> Result<(), Failed> {
             .records()
             .filter(|r| r.dir == Dir::M2d && r.as_entry().resource() == res::DSP_AUDIO)
             .count();
-        let speech = run
+        let e8 = run
             .transcript
             .records()
             .filter(|r| r.as_entry().resource() == res::DSP_SPEECH)
             .count();
+        let blocks = run
+            .transcript
+            .records()
+            .filter(|r| is(r, Dir::M2d, res::DSP_SPEECH, speech::PLAY_DATA))
+            .count() as u64;
         say(&format!(
             "{}: lle_sound dialogues, {} under --dsp shadow, to step {} ({:?}) in {:.0} s of host time; the DSP's stop: {}; F3: \
-             {f3_taken} record(s) taken ({f3_01} set-up(s), F3/01), {f3_posted} posted by the DSP ({f3_02} F3/02); E8 records {speech}; the m2d ring head/tail \
+             {f3_taken} record(s) taken ({f3_01} set-up(s), F3/01), {f3_posted} posted by the DSP ({f3_02} F3/02); E8 records {e8}; the m2d ring head/tail \
              {:?}\n  the comparator (predicted, posted, paired, mismatched, out of window, missing, extra, pending \
              predicted, pending posted):{t}\n  the records of no class: {extras:?}",
             b.name,
@@ -413,6 +422,16 @@ fn dialogues(b: &Build, c: &mut Checks) -> Result<(), Failed> {
                 [v[3], v[4], v[5], v[6]],
                 [0, 0, 0, 0],
             )?;
+            // the HLE owes at most one `E8/27`: two blocks that come before it answers get one, the DSP's two stay
+            // unpaired by when the blocks came. What the phone waits for is an answer to each block
+            if name == BLOCK_TAKEN {
+                c.eq(
+                    &what("the DSP's E8/27, one for each block to play (E8/26)"),
+                    v[1],
+                    blocks,
+                )?;
+                continue;
+            }
             let pin = b
                 .pending
                 .iter()
