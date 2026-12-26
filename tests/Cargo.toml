@@ -114,6 +114,8 @@ ngfxe-bts.workspace = true
 ngfxe-pc-tcp.workspace = true
 # the options of a phone run in the trial's process (`hostlink::air`), read as `ngfxe run` reads them
 ngfxe-args.workspace = true
+# the configuration options of a dial-up link (`dialup`)
+ngfxe-gsm.workspace = true
 # PNGs drawn here
 png.workspace = true
 serde_json.workspace = true
@@ -146,7 +148,6 @@ ngfxe-part-trace.workspace = true
 # the audio path's tap for `hle_audio` (`trial`)
 ngfxe-dsp-hle-mdi = { workspace = true, features = ["trial"] }
 ngfxe-phonet.workspace = true
-ngfxe-gsm.workspace = true
 ngfxe-um.workspace = true
 # the image writer, checked against the laid dies' golden
 ngfxe-fw-write.workspace = true

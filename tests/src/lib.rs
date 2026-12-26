@@ -16,6 +16,7 @@
 
 pub mod analysis;
 pub mod cli_runs;
+pub mod dialup;
 pub mod dsp_trace;
 pub mod factory_host;
 pub mod gprs;
