@@ -31,19 +31,16 @@ mod text;
 
 use text::list_lines;
 
-/// The `upp` family and the sketches side by side.
+/// The families this build registers and the sketches side by side.
 static WITH_SKETCHES: Catalogue = Catalogue {
     families: &[
         &ngfxe_products_upp::FAMILY,
         #[cfg(feature = "tiku")]
         &ngfxe_products_tiku::FAMILY,
+        #[cfg(feature = "wd2")]
+        &ngfxe_products_wd2::FAMILY,
         &sketches::FAMILY,
     ],
-};
-
-/// The `upp` family alone: the boards of record beside the sketches, whatever else this build registers.
-static UPP_ALONE: Catalogue = Catalogue {
-    families: &[&ngfxe_products_upp::FAMILY],
 };
 
 /// Every board of a catalogue modelled by its families' capabilities; the boards seen.
@@ -220,9 +217,15 @@ const AT_THE_READERS: [AtTheReaders; 8] = [
             "             memory: 4 x NOR 8 MiB answering an id not read, SDRAM 16384 KiB\n",
             "             legal for: no registered product\n",
         ),
-        support: "no row: the table lists a model only with a revision that runs, and board nhl10-8214 (Nokia 6600 \
-                  (NHL-10), HWID 8214 (a sketch)) cannot run in this build: its node 'wd2' is WD2 silicon \
-                  (upp-wd2-v3.2), and no node crate models that SoC line",
+        support: if cfg!(feature = "wd2") {
+            "no row: the table lists a model only with a revision that runs, and board nhl10-8214 (Nokia 6600 \
+             (NHL-10), HWID 8214 (a sketch)) cannot run in this build: its node 'wd2' is WD2 silicon, and its die \
+             upp-wd2-v3.2 has no block revision in this build"
+        } else {
+            "no row: the table lists a model only with a revision that runs, and board nhl10-8214 (Nokia 6600 \
+             (NHL-10), HWID 8214 (a sketch)) cannot run in this build: its node 'wd2' is WD2 silicon \
+             (upp-wd2-v3.2), and no node crate models that SoC line"
+        },
     },
     AtTheReaders {
         board: "nhm5",
@@ -379,7 +382,7 @@ fn the_face_refuses_every_sketch_in_words() {
 fn the_list_reads_every_sketch_by_its_roles() {
     let list = WITH_SKETCHES.board_list();
     // the registered boards' lines come first, unchanged; then each sketch's, and nothing else
-    let ours = UPP_ALONE.board_list();
+    let ours = CATALOGUE.board_list();
     assert!(list.starts_with(&ours), "the sketches change no line of record");
     let mut sketched = String::new();
     for ((b, _), row) in sketches::BOARDS.iter().zip(&AT_THE_READERS) {
