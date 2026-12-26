@@ -134,10 +134,11 @@ pub const RBCCR: u32 = 0x6C;
 pub const IR_RX8: u16 = 0x0001;
 /// IRCSR bit 1: a byte per TX word.
 pub const IR_TX8: u16 = 0x0002;
-/// IRCSR bit 3: deaf to its own LED.
+/// IRCSR bit 3: deaf to its own LED. Switching infrared on sets it; only the driver's tests of the transceiver clear it,
+/// to count what they send themselves \[C:fw: RH-12's 05.50 at `0x9E604` and `0x9E714`\].
 pub const IR_NOECHO: u16 = 0x0008;
-/// IRCSR bit 9: set by the driver of an interrupt-served ring each time it starts to receive, and never cleared by it
-/// \[C:fw\] ([`Accif::ir_hears`]).
+/// IRCSR bit 9: every driver sets it as it switches infrared on, and none clears it \[C:fw: RH-12's 05.50 at `0x9E60E`,
+/// RH-20's 06.34 at `0x113F06`, NHM-7's 06.20 at `0x2B1E14`, the NHL-10's `euart1.pdd`\] ([`Accif::ir_hears`]).
 pub const IR_RXON: u16 = 0x0200;
 /// ACCIFCSR bit 1: SIR off.
 pub const CS_SIROFF: u16 = 0x0002;

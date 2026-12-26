@@ -13,12 +13,14 @@ impl Accif {
             && self.reg[(RBCSR >> 1) as usize] & RB_ROUTE == 0
     }
 
-    /// Whether the phone listens for another device: infrared is on, and in a ring served from interrupts its driver has
-    /// started to receive. That driver powers the transceiver as it is loaded, with SIR on since the reset, long before
-    /// anyone switches infrared on; switching off sets [`CS_SIROFF`] and leaves [`IR_RXON`] \[C:fw: `euart1.pdd`\].
+    /// Whether the phone listens for another device: infrared has power, SIR and the ring, the driver has switched it on,
+    /// and it is deaf to its own LED. The first three hold from the reset and as a driver loads, long before anyone switches
+    /// infrared on; the start's own test of the transceiver switches it on too, to hear itself ([`IR_NOECHO`]). Switching
+    /// off sets [`CS_SIROFF`] and leaves [`IR_RXON`] \[C:fw\].
     #[must_use]
     pub const fn ir_hears(&self) -> bool {
-        self.ir_on() && (self.ir_served.is_none() || self.reg[(IRCSR >> 1) as usize] & IR_RXON != 0)
+        const LISTENS: u16 = IR_RXON | IR_NOECHO;
+        self.ir_on() && self.reg[(IRCSR >> 1) as usize] & LISTENS == LISTENS
     }
 
     /// One entry into the RX ring; HW_AccIRRxInt1 pulses for every entry, the ring full or not. In a ring served from
