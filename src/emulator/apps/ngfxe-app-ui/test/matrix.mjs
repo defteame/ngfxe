@@ -2397,17 +2397,21 @@ const SCREENS = {
     });
   },
 
-  // the notices the immersive view holds: a screenshot's, shown in the menu its handle opens
+  // the notices the immersive view holds, shown in the menu its handle opens: one said through the page's own notices
+  // (a screenshot's file, a download, makes a browser with no window leave the full screen, and the view with it)
   async "phone-notices"(d) {
     await d.go();
     await startDemo(d);
     await d.state("phone-held-notices", async () => {
       await d.command("Immersive view");
       await d.wait('[data-immersive="on"]', 15000);
-      await d.command("Screenshot");
-      await sleep(600);
-      await d.wait("[data-bars-handle]", 5000);
-      await d.press("[data-bars-handle]");
+      if (!(await d.ctx.page.eval(NOTIFY("Text message from +15550100 on its way"))))
+        d.absent("no page module to say a notice through: a build");
+      // a menu docked beside the stage lists it at once; else the handle counts it and opens the menu on it
+      if (!(await d.has('[data-menu="expanded"]'))) {
+        await d.wait("[data-bars-handle] [data-held-notices]", 5000);
+        await d.press("[data-bars-handle]");
+      }
       await d.wait("[data-held-list]", 5000);
       await d.shot("phone-held-notices");
     });
