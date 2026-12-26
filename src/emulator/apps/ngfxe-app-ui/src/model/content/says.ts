@@ -47,6 +47,9 @@ export function percent(i: ItemView): number | null {
 /** A menu's way in words that wrap after its arrows, never before one. */
 const wayWords = (s: string) => s.replaceAll(" › ", "\u00a0› ");
 
+/** A step in the phone's own words, as a sentence with the page's quotation marks. */
+const ownWords = (s: string) => `${wayWords(s).replaceAll(/"([^"]*)"/g, "“$1”")}${s.endsWith(".") ? "" : "."}`;
+
 /** Why it is not on the phone, and what helps. */
 function refusedSays(i: ItemView, s: Refused): Says {
   const bad = (line: string, note?: string): Says => ({ tone: "bad", line, ...(note ? { note } : {}) });
@@ -93,10 +96,11 @@ function askSays(i: ItemView, ask: PhoneAsk): Says {
       });
     case "install":
       return step("Answer its questions to install it.");
-    case "inbox":
-      return step("At “1 new message”, press Show, then answer its questions.", {
-        note: "Not on the screen? Look in the phone's Inbox.",
-      });
+    case "inbox": {
+      const own = after(i).at(-1);
+      const what = own ? ownWords(own) : "At “1 new message”, press Show, then answer its questions.";
+      return step(what, what.includes("Inbox") ? {} : { note: "Not on the screen? Look in the phone's Inbox." });
+    }
     case "list":
       return { tone: "quiet", line: `Looking for ${i.title} in the phone's list of apps…` };
   }
@@ -132,7 +136,7 @@ export function says(i: ItemView): Says {
       // what isn't a program is not installed: sent is its good end, and the phone asks its person the rest
       if (!isApp(i)) {
         const rest = after(i).join(" ");
-        return { tone: "good", line: "Sent", ...(rest === "" ? {} : { note: `On the phone: ${rest}` }) };
+        return { tone: "good", line: "Sent", ...(rest === "" ? {} : { note: `On the phone: ${ownWords(rest)}` }) };
       }
       if (s.ask && !s.late) return { ...askSays(i, s.ask), line: SENT_NOW };
       return {

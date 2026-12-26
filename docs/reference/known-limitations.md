@@ -123,6 +123,9 @@ files. The texts on its SIM card and fixed dialling work as on the 7610.
 What is missing, beside what the 7610 lacks:
 
 - Most of it runs slower than real time.
+- A Symbian app sent to it is best opened from *Messaging › Inbox*. On a phone whose Inbox was empty, *Show* at "1 new
+  message" can leave its installer standing at "Installation". *Cancel* ends it, and the app stays in the Inbox.
+  Whether a real 6600 does this too is not known.
 - PC Suite does not reach it over infrared or Bluetooth.
 - Over Bluetooth it finds the emulator's own two devices, *ngfxe PC* and, switched on, *ngfxe Headset*. Two emulated
   phones do not find each other.

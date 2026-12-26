@@ -59,6 +59,15 @@ const PUSHED_BT: &str = "run: V 5.53.0's factory die, a file of each kind pushed
                          BMP picture shown, a voice recording open in the recorder; a PNG and a WBMP picture, a tone and a \
                          calendar entry in the Inbox beside them";
 
+/// How a Symbian app is opened, counted.
+const SYMBIAN: &str = "run: V 5.53.0's factory die, a Symbian app pushed over Bluetooth and begun at twelve times after \
+                       it, half a second apart: by the note's Show, which starts the message centre and its installer \
+                       together, the installer of a phone's first message ended with a fault in 8 to 12 of 12 (\"Installation\" \
+                       stays, Cancel gives the Inbox back), with older messages there in none of 12; from Messaging, Inbox \
+                       in none of 12. Over infrared the same message centre opens it: by Show the installer stopped in \
+                       none of 12 in one run, but in one of three walks on the page; from Messaging, Inbox one walk \
+                       on the page installed to the end";
+
 /// What an Inbox route does not show.
 const NO_BOUND: &str = "not measured: no bound was met, a Java app of 901 KB over infrared the largest file sent";
 
@@ -88,11 +97,16 @@ static TRANSPORTS: [TransportCaps; 2] = [
     },
 ];
 
+static SYMBIAN_AFTER: [UserStep; 1] = [UserStep {
+    text: "At \"1 new message\", press Exit. Open it in Messaging › Inbox, then answer its questions",
+    ev: Ev::c(SYMBIAN),
+}];
+
 /// Each kind over infrared, then each over Bluetooth.
 static ROUTES: [Route; 22] = {
     let (air, bt) = (
-        inbox(Transport::Irda, Ev::c(PUSHED)),
-        inbox(Transport::Bluetooth, Ev::c(PUSHED_BT)),
+        inbox(Transport::Irda, Ev::c(PUSHED), &SYMBIAN_AFTER),
+        inbox(Transport::Bluetooth, Ev::c(PUSHED_BT), &SYMBIAN_AFTER),
     );
     let mut all = [air[0]; 22];
     let mut k = 0;

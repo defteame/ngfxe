@@ -81,6 +81,24 @@ describe("a file on its way to the phone", () => {
     );
   });
 
+  it("has the phone's own way to open a program that came into its Inbox", () => {
+    const inbox: Stage = { stage: "sent", ask: { what: "inbox" }, late: false };
+    const by = (own: string) =>
+      says({
+        ...APP,
+        routes: [{ via: "bluetooth", words: "Menu (Bluetooth)", before: [], after: [own] }],
+        route: 0,
+        stage: inbox,
+      });
+    expect(by('At "1 new message", press Show, then answer its questions')).toEqual(at(inbox));
+    // the way through the Inbox says itself where the file is
+    expect(by('At "1 new message", press Exit. Open it in Messaging › Inbox, then answer its questions')).toEqual({
+      tone: "step",
+      line: "Sent. Now, on the phone",
+      step: "At “1 new message”, press Exit. Open it in Messaging\u00a0› Inbox, then answer its questions.",
+    });
+  });
+
   it("calls sent what went into the phone's inbox, and says what its person does there", () => {
     const routes: ItemView["routes"] = [
       { via: "infrared", words: "Inbox (infrared)", before: [], after: ["Show", "then Save."] },

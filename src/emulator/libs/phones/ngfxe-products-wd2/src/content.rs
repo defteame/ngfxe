@@ -21,32 +21,25 @@ const OPENED: &str = "run: V 5.53.0's factory die, files pushed over infrared: o
                       opens it; with a program open only the envelope sign comes, and the file waits in Messaging, Inbox";
 
 static APP_AFTER: [UserStep; 1] = step(
-    "The phone says \"1 new message\": Show, then answer its questions (Yes, OK, Yes) until \"Installation complete\"",
-    Ev::c(OPENED),
-);
-static SYMBIAN_AFTER: [UserStep; 1] = step(
-    "The phone says \"1 new message\": Show, then answer its questions (Yes, Yes, OK) and the app's own pages (OK) until \
-     \"Installation complete\"",
+    "At \"1 new message\", press Show, then answer its questions",
     Ev::c(OPENED),
 );
 static CARD_AFTER: [UserStep; 1] = step(
-    "The phone says \"1 new message\": Show, then Options › Save business card",
+    "At \"1 new message\", press Show, then Options › Save business card",
     Ev::c(OPENED),
 );
 static ENTRY_AFTER: [UserStep; 1] = step(
-    "The phone says \"1 new message\": Show, then Options › Save to Calendar",
+    "At \"1 new message\", press Show, then Options › Save to Calendar",
     Ev::c(OPENED),
 );
-static FILE_AFTER: [UserStep; 1] = step(
-    "The phone says \"1 new message\": Show opens it, and its Options save it",
-    Ev::c(OPENED),
-);
+static FILE_AFTER: [UserStep; 1] = step("At \"1 new message\", press Show; its Options save it", Ev::c(OPENED));
 
 /// Where a file waits.
 const INBOX: &str = "Messaging › Inbox";
 
-/// The routes of Series 60's Inbox over `transport`: how each is known is the build's (`ev`).
-pub(crate) const fn inbox(transport: Transport, ev: Ev) -> [Route; 11] {
+/// The routes of Series 60's Inbox over `transport`: how each is known is the build's (`ev`), and so is how its person
+/// opens a Symbian app (`symbian`), whose installer the note's *Show* doesn't serve well on every build.
+pub(crate) const fn inbox(transport: Transport, ev: Ev, symbian: &'static [UserStep]) -> [Route; 11] {
     const fn to(
         kind: ContentKind,
         (transport, ev): (Transport, Ev),
@@ -77,7 +70,7 @@ pub(crate) const fn inbox(transport: Transport, ev: Ev) -> [Route; 11] {
             by,
             "application/vnd.symbian.install",
             "Menu",
-            &SYMBIAN_AFTER,
+            symbian,
         ),
         to(ContentKind::Jpeg, by, "image/jpeg", INBOX, &FILE_AFTER),
         to(ContentKind::Gif, by, "image/gif", INBOX, &FILE_AFTER),

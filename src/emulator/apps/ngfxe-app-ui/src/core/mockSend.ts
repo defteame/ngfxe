@@ -11,6 +11,8 @@ type Why = Extract<Stage, { stage: "refused" }>["why"];
 
 const TOTAL = 148_230;
 const STEP_WORDS = "Turn on infrared: Menu › Connect. › Infrared";
+/** The longest step a phone has its person do with a program that came. */
+const OPEN_WORDS = 'At "1 new message", press Exit. Open it in Messaging › Inbox, then answer its questions';
 const INSTALLED_WORDS = "in the phone's menu";
 
 /** The stand-in phone's one way: nothing to choose. */
@@ -81,7 +83,7 @@ function item(id: number, name: string, title: string, kind: string, bytes: numb
     title,
     kind,
     bytes,
-    routes: [{ via: "infrared", words: "", before: [STEP_WORDS], after: [] }],
+    routes: [{ via: "infrared", words: "", before: [STEP_WORDS], after: name.endsWith(".sis") ? [OPEN_WORDS] : [] }],
     route: 0,
     stage,
     warnings: [],
