@@ -328,13 +328,13 @@ const PREVIEW_WASM_DIR: &str = "src/shared/libs/ui/ngfxe-preview/wasm";
 /// Where `@ngfxe/fw-studio-client` finds the firmware studio's two modules, from the repository's root.
 const STUDIO_WASM_DIR: &str = "src/firmware-tools/libs/facade/ngfxe-fw-studio-client/wasm";
 
-/// The machine module's budget by the budget rule (module docs of `web`): 1,736,743 B brotli after `wasm-opt` (133),
-/// with the 6230's line and what came with it (the adaptive sound buffer, the warm modules, the profile minute), most of
-/// the growth from 0.4.5's 1,601,306 B, and the 0.4.6 phones and changes after it.
-const MACHINE_BUDGET_BR: u64 = 1_911_000;
-/// The PC module's budget: 311,523 B brotli after `wasm-opt -O3` (133), 57,046 B of them the PC's Bluetooth and the
-/// jobs over it.
-const PC_BUDGET_BR: u64 = 343_000;
+/// The machine module's budget by the budget rule (module docs of `web`): 1,972,237 B brotli after `wasm-opt` (133),
+/// with the network's mail service, the special text messages, cell broadcasts, second calls, the SIM card's phone
+/// book, the accessories and the battery by each board's scale.
+const MACHINE_BUDGET_BR: u64 = 2_170_000;
+/// The PC module's budget: 395,001 B brotli after `wasm-opt -O3` (133), with the PC's Bluetooth and the jobs over it,
+/// the PC by infrared, and the 7610's and the 6600's own link to a PC (PPP and mRouter: files, contacts, calendar).
+const PC_BUDGET_BR: u64 = 435_000;
 /// The sounds module's budget: 108,923 B brotli after `wasm-opt -O3` (133).
 const SOUNDS_BUDGET_BR: u64 = 120_000;
 /// The files module's budget: 379,607 B brotli after `wasm-opt -O3` (133), with every store's reader, the multimedia messages,
@@ -343,29 +343,32 @@ const SOUNDS_BUDGET_BR: u64 = 120_000;
 const FILES_BUDGET_BR: u64 = 418_000;
 /// The preview module's budget: 11,300 B brotli before `wasm-opt`.
 const PREVIEW_BUDGET_BR: u64 = 13_000;
-/// The LLE module's budget: 2,396,992 B brotli after `wasm-opt` (133), with the same.
-const LLE_BUDGET_BR: u64 = 2_637_000;
+/// The LLE module's budget: 2,637,642 B brotli after `wasm-opt` (133), with the same.
+const LLE_BUDGET_BR: u64 = 2_902_000;
 /// The factory module's budget: 1,449,985 B brotli after `wasm-opt -O3` (133), with the reader of a phone's files its check
 /// is made by, and a package's NAI file read by its content.
 const FACTORY_BUDGET_BR: u64 = 1_595_000;
-/// The factory's LLE module's budget: 1,708,406 B brotli after `wasm-opt -O3` (133) with the shared DSP changes, and
-/// 1,692,681 B with a Series 30 product, its factory procedure and the later DSP head it unpacks, each measured alone.
-const FACTORY_LLE_BUDGET_BR: u64 = 1_880_000;
+/// The factory's LLE module's budget: 1,894,052 B brotli after `wasm-opt -O3` (133), with the shared DSP changes, a
+/// Series 30 product with its factory procedure and the later DSP head it unpacks, and the accessories and the battery
+/// every phone has.
+const FACTORY_LLE_BUDGET_BR: u64 = 2_084_000;
 /// The firmware studio's core module's budget: 176,693 B brotli after `wasm-opt -Oz` (133), with a phone's files and
 /// records, and two images compared.
 const STUDIO_BUDGET_BR: u64 = 195_000;
 /// The firmware studio's engine module's budget: 643,404 B brotli after `wasm-opt -O3` (133), with every reader of
 /// a phone's memory and the 7610's die and installer read as the command line reads them.
 const STUDIO_ENGINE_BUDGET_BR: u64 = 708_000;
-/// The TIKU machine module's budget: 2,699,354 B brotli after `wasm-opt -O3` (133), with the 6230's line as 0.4.6 takes
-/// it (its Bluetooth chip, MCU lead and memory card among it).
-const TIKU_BUDGET_BR: u64 = 2_970_000;
+/// The TIKU machine module's budget: 2,995,846 B brotli after `wasm-opt -O3` (133), with the 6230's sound in two
+/// channels, its accessories, battery, infrared and kept clock, and the network's mail service, the special text
+/// messages, cell broadcasts, second calls and the SIM card's phone book.
+const TIKU_BUDGET_BR: u64 = 3_296_000;
 /// The TIKU factory module's budget: 2,112,862 B brotli after `wasm-opt -O3` (133), with the translators' store, the DSPs
 /// run apart, the MCU's lead over both, and the 6230's changes since.
 const FACTORY_TIKU_BUDGET_BR: u64 = 2_325_000;
-/// The WD2 machine module's budget: 2,872,279 B brotli after `wasm-opt -O3` (133), with the 7610's line as it lands and
-/// the readers its session's opener reads a die with.
-const WD2_BUDGET_BR: u64 = 3_160_000;
-/// The WD2 factory module's budget: 1,926,910 B brotli after `wasm-opt -O3` (133), with the 7610's lay from its
-/// installer and the boots for its factory state and its first boot.
-const FACTORY_WD2_BUDGET_BR: u64 = 2_120_000;
+/// The WD2 machine module's budget: 3,247,075 B brotli after `wasm-opt -O3` (133), with the 6600 beside the 7610, their
+/// infrared, battery, chargers and sound levels, and the network's mail service, the special text messages, cell
+/// broadcasts, second calls and the SIM card's phone book.
+const WD2_BUDGET_BR: u64 = 3_572_000;
+/// The WD2 factory module's budget: 2,129,017 B brotli after `wasm-opt -O3` (133), with the 7610's and the 6600's lay
+/// from their installers, the boots for their factory state and first boot, and the image's translator profile.
+const FACTORY_WD2_BUDGET_BR: u64 = 2_342_000;
