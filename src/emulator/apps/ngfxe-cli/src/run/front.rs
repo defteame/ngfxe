@@ -37,8 +37,8 @@ pub(crate) struct Front {
     /// Queue the --install files at this step (default: at once; over the cable they wait for the phone to answer)
     #[arg(long, value_name = "STEP", value_parser = p_step, requires = "install", help_heading = "Install")]
     pub(super) install_at: Option<u64>,
-    /// cable or infrared: the link --install prefers when the phone takes the content over both (infrared must be
-    /// switched on in the phone's menu)
+    /// cable, infrared or bluetooth: the link --install prefers when the phone takes the content over more than one
+    /// (infrared and Bluetooth must be switched on in the phone's menu)
     #[arg(long, value_name = "LINK", value_parser = p_link, requires = "install", help_heading = "Install")]
     pub(super) install_over: Option<ngfxe_desc::content::Transport>,
     /// Put the --install files into this folder of the phone's Gallery, as Phone content's Add files… does: any file
@@ -166,6 +166,7 @@ fn p_link(s: &str) -> Result<ngfxe_desc::content::Transport, String> {
     match s {
         "cable" | "fbus" => Ok(ngfxe_desc::content::Transport::Fbus),
         "infrared" | "irda" | "ir" => Ok(ngfxe_desc::content::Transport::Irda),
-        _ => Err(String::from("want cable or infrared")),
+        "bluetooth" | "bt" => Ok(ngfxe_desc::content::Transport::Bluetooth),
+        _ => Err(String::from("want cable, infrared or bluetooth")),
     }
 }

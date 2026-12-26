@@ -1273,7 +1273,7 @@ impl Core {
         };
         let Some(p) = self.phone.as_mut() else { return };
         let ident = p.pc_ident();
-        let pc = self.services.pc.get_or_insert_with(|| PcModule::new(&ident));
+        let pc = self.services.pc.get_or_insert_with(|| Box::new(PcModule::new(&ident)));
         // by the phone's Send by, where their kind has it
         pc.command(QueueCmd::Prefer {
             via: self.services.send_by,
@@ -1320,7 +1320,7 @@ impl Core {
             return;
         };
         let ident = p.pc_ident();
-        let pc = self.services.pc.get_or_insert_with(|| PcModule::new(&ident));
+        let pc = self.services.pc.get_or_insert_with(|| Box::new(PcModule::new(&ident)));
         pc.read_personal(lists);
         let view = pc.personal_changed();
         p.pc_wake();
@@ -1350,7 +1350,7 @@ impl Core {
         let ident = p.pc_ident();
         self.services
             .pc
-            .get_or_insert_with(|| PcModule::new(&ident))
+            .get_or_insert_with(|| Box::new(PcModule::new(&ident)))
             .delete_files(files);
         p.pc_wake();
         self.said_of_deletes();

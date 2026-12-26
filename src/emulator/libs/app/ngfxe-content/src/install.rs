@@ -49,7 +49,7 @@ use ngfxe_pc::job::{Job, JobError, Outcome};
 use ngfxe_pc::obex;
 
 use ngfxe_bytes::hex::HexSpaced;
-use ngfxe_desc::content::InstallRecipe;
+use ngfxe_desc::content::{InstallRecipe, Transport};
 
 use crate::plan::{FsRef, InstallPlan, ObexTarget, PcOp, PlanFile};
 use crate::why::Why;
@@ -680,9 +680,14 @@ impl Install {
                     return Err(bad("an inbox push is one object, with no folder"));
                 }
                 let (name, data) = objects.remove(0);
-                self.doing = format!("pushing {name} over infrared");
+                let t = self.plan.transport;
+                self.doing = format!("pushing {name} over {}", t.words());
                 Job::ObexPush {
-                    on: On::Irda,
+                    on: match t {
+                        Transport::Fbus => return Err(bad("an inbox push goes over the air")),
+                        Transport::Irda => On::Irda,
+                        Transport::Bluetooth => On::Bluetooth,
+                    },
                     name,
                     mime,
                     data,

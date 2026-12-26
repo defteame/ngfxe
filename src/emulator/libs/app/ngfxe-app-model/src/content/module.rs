@@ -21,7 +21,7 @@
 
 use std::time::Duration;
 
-use crate::content::cable::{Exchanged, PcIdent, Seen};
+use crate::content::cable::{self, Exchanged, PcIdent, Seen};
 use crate::content::flow::{CANCELLED, Flow, FlowOptions, OnCable, PcPort};
 use crate::content::received::{Received, ReceivedView};
 use crate::content::tasks::Tasks;
@@ -32,13 +32,16 @@ use ngfxe_desc::content::Transport as Link;
 use ngfxe_pc::virtual_pc::{RESTORED, SEED};
 use ngfxe_pc::{Arrival, Job, JobId, Pc, Transport, Update};
 
-/// The links in the machine module's order: FBUS 0, IrDA 1.
-pub const LINKS: [Transport; 2] = [Transport::Fbus, Transport::Irda];
+/// The links in the machine module's order.
+pub const LINKS: [Transport; cable::LINKS] = [Transport::Fbus, Transport::Irda, Transport::Bluetooth];
+
+/// The links the content caps name, in that order.
+const CAPS_LINKS: [Link; cable::LINKS] = [Link::Fbus, Link::Irda, Link::Bluetooth];
 
 /// The cable's place in [`LINKS`].
 const CABLE: usize = 0;
 
-/// A link's index here (the machine module's order); `None` for one the module does not have yet.
+/// A link's index here (the machine module's order); `None` for one the module does not have.
 fn index(t: Transport) -> Option<usize> {
     LINKS.iter().position(|l| *l == t)
 }
@@ -48,16 +51,18 @@ const fn via(t: Transport) -> Option<Via> {
     match t {
         Transport::Fbus => Some(Via::Cable),
         Transport::Irda => Some(Via::Infrared),
-        _ => None,
+        Transport::Bluetooth => Some(Via::Bluetooth),
+        Transport::Usb => None,
     }
 }
 
-/// The engines, one per link, made when a job first needs one; the links the board has.
+/// The engines, one per link, made when a job first needs one (boxed: an engine is large, and the module is made on the
+/// stack); the links the board has.
 #[derive(Debug)]
 struct Engines {
-    pcs: [Option<Pc>; 2],
+    pcs: [Option<Box<Pc>>; cable::LINKS],
     now: Duration,
-    links: [bool; 2],
+    links: [bool; cable::LINKS],
 }
 
 impl PcPort for Engines {
@@ -67,7 +72,7 @@ impl PcPort for Engines {
             return Err(format!("this phone has no {} link", t.name()));
         };
         let now = self.now;
-        let pc = self.pcs[k].get_or_insert_with(|| Pc::new(t, now, SEED));
+        let pc = self.pcs[k].get_or_insert_with(|| Box::new(Pc::new(t, now, SEED)));
         pc.push(job)
             .map_err(|j| format!("the {} link cannot take {}", t.name(), j.what()))
     }
@@ -103,19 +108,20 @@ impl PcModule {
     #[must_use]
     pub fn new(phone: &PcIdent) -> PcModule {
         let caps = ngfxe_catalogue::content_caps(&phone.product, &phone.version);
-        let links = [Link::Fbus, Link::Irda]
+        let links = CAPS_LINKS
             .into_iter()
             .zip(phone.links)
             .filter_map(|(l, has)| has.then_some(l))
             .collect();
-        let mut pcs = [None, None];
+        let mut pcs = [const { None }; cable::LINKS];
         let mut received = Received::default();
-        let there = caps.is_some_and(|c| c.sends_by(Link::Irda));
-        if let Some(k) = index(Transport::Irda).filter(|&k| there && phone.links[k]) {
-            pcs[k]
-                .insert(Pc::new(Transport::Irda, Duration::ZERO, SEED))
-                .listen(true);
-            received.listens();
+        for (k, l) in CAPS_LINKS.into_iter().enumerate() {
+            // over the cable a phone sends nothing by itself
+            if l != Link::Fbus && phone.links[k] && caps.is_some_and(|c| c.sends_by(l)) {
+                let pc = Pc::new(LINKS[k], Duration::ZERO, SEED);
+                pcs[k].insert(Box::new(pc)).listen(true);
+                received.listens();
+            }
         }
         PcModule {
             flow: Flow::with(
@@ -254,7 +260,7 @@ impl PcModule {
 
     /// One slice's exchange: the machine's guest time and step, what each link's far end saw and whether there is a SIM `card`
     /// in the phone in; the PC's bytes, the links it wants and the step lines out.
-    pub fn exchange(&mut self, guest: Duration, steps: u64, seen: &[Seen; 2], card: bool) -> Exchanged {
+    pub fn exchange(&mut self, guest: Duration, steps: u64, seen: &[Seen; cable::LINKS], card: bool) -> Exchanged {
         // the guest time went back: a snapshot was loaded (its restore says so too, `Seen::replugged`)
         let back = guest < self.engines.now;
         self.engines.now = guest;

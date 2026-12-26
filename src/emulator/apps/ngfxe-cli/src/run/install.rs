@@ -188,6 +188,9 @@ impl Installing {
         if s.link_available(LinkId::IR) {
             links.push(ngfxe_desc::content::Transport::Irda);
         }
+        if s.link_available(LinkId::BT) {
+            links.push(ngfxe_desc::content::Transport::Bluetooth);
+        }
         let opts = FlowOptions {
             links,
             prefer,
@@ -219,14 +222,14 @@ impl Installing {
             let _ = self.flow.add_into(files, self.into.as_ref());
         }
         self.ups.clear();
-        for link in [LinkId::FBUS, LinkId::IR] {
+        for link in [LinkId::FBUS, LinkId::IR, LinkId::BT] {
             links.updates_of(link, &mut self.ups);
         }
         for (link, u) in &self.ups {
-            let t = if *link == LinkId::FBUS {
-                Transport::Fbus
-            } else {
-                Transport::Irda
+            let t = match *link {
+                LinkId::FBUS => Transport::Fbus,
+                LinkId::BT => Transport::Bluetooth,
+                _ => Transport::Irda,
             };
             self.flow.update(t, u);
         }

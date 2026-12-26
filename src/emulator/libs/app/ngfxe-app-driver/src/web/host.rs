@@ -577,21 +577,23 @@ impl Host for Services {
     }
 
     /// The PC module's hook, called with the slice's news: the guest time and step (`BigInt`s), the links the PC holds
-    /// (bits: 1 FBUS, 2 IrDA), the phone's bytes on each (`Uint8Array`s), the notes on each (arrays of strings), the
-    /// links a restore re-plugged (bits), and whether there is a SIM card in the phone; it answers `{ fbus, ir, want, lines, busy }` (the PC module's
-    /// `VirtualPc.exchange`). The hook calls nothing of this module: the core is borrowed while it runs.
+    /// (bits: 1 FBUS, 2 IrDA, 4 Bluetooth), the phone's bytes on each (`Uint8Array`s), the notes on each (arrays of
+    /// strings), the links a restore re-plugged (bits), and whether there is a SIM card in the phone; it answers
+    /// `{ fbus, ir, bt, want, lines, busy }` (the PC module's `VirtualPc.exchange`). The hook calls nothing of this module: the core is borrowed while it runs.
     fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
         let hook = self.pc_hook.as_ref()?;
-        let bits = |f: fn(&Seen) -> bool| u8::from(f(&x.links[0])) | (u8::from(f(&x.links[1])) << 1);
+        let bits = |f: fn(&Seen) -> bool| (0..).zip(&x.links).fold(0, |b, (k, l)| b | (u8::from(f(l)) << k));
         let notes = |l: &Seen| -> Array { l.notes.iter().map(|n| JsValue::from_str(n)).collect() };
         let args = Array::new();
         args.push(&js_sys::BigInt::from(x.guest_ns).into());
         args.push(&js_sys::BigInt::from(x.steps).into());
         args.push(&JsValue::from(bits(|l| l.held)));
-        args.push(&Uint8Array::from(x.links[0].bytes.as_slice()));
-        args.push(&Uint8Array::from(x.links[1].bytes.as_slice()));
-        args.push(&notes(&x.links[0]));
-        args.push(&notes(&x.links[1]));
+        for l in &x.links {
+            args.push(&Uint8Array::from(l.bytes.as_slice()));
+        }
+        for l in &x.links {
+            args.push(&notes(l));
+        }
         args.push(&JsValue::from(bits(|l| l.replugged)));
         args.push(&JsValue::from_bool(x.card));
         let r = match hook.apply(&JsValue::NULL, &args) {
@@ -613,9 +615,9 @@ impl Host for Services {
         };
         Some(PcOut {
             exchanged: Exchanged {
-                out: [bytes(field("fbus")), bytes(field("ir"))],
-                want: [want & 1 != 0, want & 2 != 0],
-                there: [want & 4 != 0, want & 8 != 0],
+                out: ["fbus", "ir", "bt"].map(|n| bytes(field(n))),
+                want: [1, 2, 4].map(|b| want & b != 0),
+                there: [8, 16, 32].map(|b| want & b != 0),
                 lines,
             },
             busy: field("busy").as_bool().unwrap_or(false),

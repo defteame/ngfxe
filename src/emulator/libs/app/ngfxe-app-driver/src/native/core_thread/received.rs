@@ -42,7 +42,7 @@ impl Core {
         let Some(p) = self.phone.as_mut().filter(|p| p.face().sends) else {
             return;
         };
-        self.services.pc = Some(PcModule::new(&p.pc_ident()));
+        self.services.pc = Some(Box::new(PcModule::new(&p.pc_ident())));
         p.pc_wake();
     }
 

@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use ngfxe_app_model::content::cable::{PcIdent, Seen};
+use ngfxe_app_model::content::cable::{LINKS, PcIdent, Seen};
 use ngfxe_app_model::content::flow::PcPort;
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::tasks::Tasks;
@@ -400,14 +400,15 @@ fn a_snapshot_between_two_tries_ends_the_wait() {
     let mut m = PcModule::new(&PcIdent {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
-        links: [true, true],
+        links: [true, true, false],
     });
-    let idle = [Seen::default(), Seen::default()];
+    let idle = <[Seen; LINKS]>::default();
     let on = [
         Seen {
             held: true,
             ..Seen::default()
         },
+        Seen::default(),
         Seen::default(),
     ];
     m.read_personal(&[Contacts]);
@@ -702,9 +703,9 @@ fn installs_and_lists_take_turns() {
     let mut m = PcModule::new(&PcIdent {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
-        links: [true, true],
+        links: [true, true, false],
     });
-    let idle = [Seen::default(), Seen::default()];
+    let idle = <[Seen; LINKS]>::default();
     let _ = m.add(vec![
         ContentFile::new("One.gif", synth::gif()),
         ContentFile::new("Two.gif", synth::gif()),
@@ -713,7 +714,7 @@ fn installs_and_lists_take_turns() {
     // the list was asked for while nothing was under way: it goes first, and no item begins
     let begun = |lines: &[String]| lines.iter().filter(|l| l.contains(": installing ")).count();
     let x = m.exchange(S, 100, &idle, true);
-    assert_eq!((x.want, begun(&x.lines)), ([true, false], 0));
+    assert_eq!((x.want, begun(&x.lines)), ([true, false, false], 0));
     // stopped: the installs go on
     m.stop_personal();
     let x = m.exchange(2 * S, 200, &idle, true);
@@ -732,16 +733,16 @@ fn what_waits_for_infrared_holds_nothing_up_on_the_cable() {
     let mut m = PcModule::new(&PcIdent {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
-        links: [true, true],
+        links: [true, true, false],
     });
-    let idle = [Seen::default(), Seen::default()];
+    let idle = <[Seen; LINKS]>::default();
     let card = |n: &str| ContentFile::new(&format!("{n}.vcf"), synth::vcard(n, "Example", "+15550123"));
     let _ = m.add(vec![card("Ada"), card("Bob")]);
     let x = m.exchange(S, 100, &idle, true);
-    assert_eq!(x.want, [false, true], "the card goes by infrared");
+    assert_eq!(x.want, [false, true, false], "the card goes by infrared");
     m.read_personal(&[Contacts]);
     let x = m.exchange(2 * S, 200, &idle, true);
-    assert_eq!(x.want, [true, true], "the phone is asked over the cable at once");
+    assert_eq!(x.want, [true, true, false], "the phone is asked over the cable at once");
     let v = m.personal_changed().expect("a row");
     assert_eq!(v.rows[0].why, None, "nothing is in its way");
     m.stop_personal();
@@ -767,14 +768,15 @@ fn an_item_lets_the_cable_go_while_the_phone_starts() {
     let mut m = PcModule::new(&PcIdent {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
-        links: [true, true],
+        links: [true, true, false],
     });
-    let idle = [Seen::default(), Seen::default()];
+    let idle = <[Seen; LINKS]>::default();
     let on = [
         Seen {
             held: true,
             ..Seen::default()
         },
+        Seen::default(),
         Seen::default(),
     ];
     let _ = m.add(vec![ContentFile::new("One.gif", synth::gif())]);

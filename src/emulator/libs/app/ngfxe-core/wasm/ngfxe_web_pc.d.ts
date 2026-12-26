@@ -21,6 +21,7 @@ export function initSync(
 export interface PcAnswer {
   fbus: Uint8Array;
   ir: Uint8Array;
+  bt: Uint8Array;
   want: number;
   lines: string[];
   busy: boolean;
@@ -57,8 +58,10 @@ export class VirtualPc {
     held: number,
     fbus: Uint8Array,
     ir: Uint8Array,
+    bt: Uint8Array,
     fbus_notes: string[],
     ir_notes: string[],
+    bt_notes: string[],
     replugged: number,
     card: boolean,
   ): PcAnswer;

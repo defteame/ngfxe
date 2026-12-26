@@ -32,7 +32,7 @@ use ngfxe_content::{
 };
 use ngfxe_desc::content::{ContentCaps, InstallRecipe, Route, Transport as Link};
 use ngfxe_pc::fbus::Dialect;
-use ngfxe_pc::job::{Job, JobError, Outcome};
+use ngfxe_pc::job::{Ask, Job, JobError, Outcome};
 use ngfxe_pc::{JobId, Transport, Update, irda};
 
 use super::tasks::BETWEEN;
@@ -60,7 +60,7 @@ pub const CANCELLED: &str = "cancelled";
 /// How the flow plans and runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlowOptions {
-    /// The links a route may take (both by default: the virtual PC opens either on demand).
+    /// The links a route may take (every one by default: the virtual PC opens each on demand).
     pub links: Vec<Link>,
     /// The link a new item's route takes where the build offers one over it; `None`: the build's first route.
     pub prefer: Option<Link>,
@@ -75,7 +75,7 @@ pub struct FlowOptions {
 impl Default for FlowOptions {
     fn default() -> Self {
         FlowOptions {
-            links: vec![Link::Fbus, Link::Irda],
+            links: vec![Link::Fbus, Link::Irda, Link::Bluetooth],
             prefer: None,
             jobs: JobOptions {
                 // the person may be turning infrared on meanwhile [S]
@@ -170,6 +170,7 @@ const fn transport_of(l: Link) -> Transport {
     match l {
         Link::Fbus => Transport::Fbus,
         Link::Irda => Transport::Irda,
+        Link::Bluetooth => Transport::Bluetooth,
     }
 }
 
@@ -205,6 +206,7 @@ const fn via_of(t: Link) -> Via {
     match t {
         Link::Fbus => Via::Cable,
         Link::Irda => Via::Infrared,
+        Link::Bluetooth => Via::Bluetooth,
     }
 }
 
@@ -213,6 +215,7 @@ const fn link_of(v: Via) -> Link {
     match v {
         Via::Cable => Link::Fbus,
         Via::Infrared => Link::Irda,
+        Via::Bluetooth => Link::Bluetooth,
     }
 }
 
@@ -222,6 +225,7 @@ fn route_words(r: &Route, into: Option<&PutInto>) -> String {
     let via = match r.transport {
         Link::Fbus => "cable",
         Link::Irda => "infrared",
+        Link::Bluetooth => "Bluetooth",
     };
     let lands = match into {
         Some(i) if goes_into(&r.recipe) => i.words.as_str(),
@@ -594,7 +598,7 @@ impl Flow {
                         done: cur.sent_before,
                         total,
                     },
-                    _ => infrared_waits(e),
+                    _ => air_waits(e),
                 };
             }
             Update::Note { text, .. } => {
@@ -628,12 +632,25 @@ impl Flow {
                     ));
                 }
             }
-            // no install counts entries, and none goes by a link whose phone asks its person
-            Update::Counted { .. }
-            | Update::Asks { .. }
-            | Update::Bluetooth(_)
-            | Update::Headset(_)
-            | Update::Arrival(_) => {}
+            // over Bluetooth the phone asks its person before it takes anything
+            Update::Asks { what: Some(what), .. } => {
+                let (words, ask) = match what {
+                    Ask::Accept => (String::from("to be accepted"), PhoneAsk::Accept),
+                    Ask::Code(code) => (format!("the code {code}"), PhoneAsk::Code { code: code.clone() }),
+                };
+                e.stage = Stage::WaitingPhone { words, ask: Some(ask) };
+            }
+            // answered
+            Update::Asks { what: None, .. } => {
+                if matches!(e.stage, Stage::WaitingPhone { ask: Some(_), .. }) {
+                    e.stage = Stage::Sending {
+                        done: cur.sent_before,
+                        total,
+                    };
+                }
+            }
+            // no install counts entries
+            Update::Counted { .. } | Update::Bluetooth(_) | Update::Headset(_) | Update::Arrival(_) => {}
             Update::Finished { result, .. } => {
                 if result.is_ok() {
                     cur.sent_before = cur.sent_before.saturating_add(cur.job_total);
@@ -824,7 +841,7 @@ impl Flow {
                                     words: String::from("cable"),
                                     step: false,
                                 },
-                                _ => infrared_waits(e),
+                                _ => air_waits(e),
                             };
                             self.changed = true;
                         }
@@ -954,9 +971,9 @@ const fn sent(s: &Stage) -> bool {
     matches!(s, Stage::Sending { done, .. } if *done > 0)
 }
 
-/// What an infrared route waits for: the person's step (turning the phone's infrared on), else the PC looking for the
-/// phone (which it does meanwhile too).
-fn infrared_waits(e: &Entry) -> Stage {
+/// What a route over the air waits for: the person's step (turning the phone's infrared or Bluetooth on), else the PC
+/// looking for the phone (which it does meanwhile too).
+fn air_waits(e: &Entry) -> Stage {
     let steps: Vec<&str> = e.plan.as_ref().map(|p| p.before.clone()).unwrap_or_default();
     Stage::WaitingLink {
         words: if steps.is_empty() {

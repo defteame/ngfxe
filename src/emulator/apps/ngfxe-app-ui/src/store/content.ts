@@ -179,7 +179,7 @@ function firmwareNames(files: ImportFile[]): string[] {
 }
 
 /** A way's word, as Send by offers it. */
-export const VIA_WORDS: Record<Via, string> = { cable: "Cable", infrared: "Infrared" };
+export const VIA_WORDS: Record<Via, string> = { cable: "Cable", infrared: "Infrared", bluetooth: "Bluetooth" };
 
 /** Send by's choice that keeps each kind's own first way (nothing kept). */
 export const EACH_OWN = "Best for each file";

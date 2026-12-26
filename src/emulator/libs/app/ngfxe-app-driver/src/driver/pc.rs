@@ -3,7 +3,7 @@
 //! The virtual PC at a running phone's far ends: the cable lent to the PC's module, and the exchange with it once a
 //! slice ([`PcIn`], [`PcOut`]).
 
-use ngfxe_app_model::content::cable::{Exchanged, PcIdent, Seen};
+use ngfxe_app_model::content::cable::{Exchanged, LINKS, PcIdent, Seen};
 use ngfxe_emu_proto::common::LinkId;
 use ngfxe_emu_session::surface::SimHolder;
 use ngfxe_hostlink::frontend::guest_of;
@@ -11,6 +11,11 @@ use ngfxe_hostlink::{Opens, PcCable};
 
 use super::Phone;
 use super::host::Host;
+
+/// The links the PC's module may have, in its order.
+const IDS: [LinkId; LINKS] = [LinkId::FBUS, LinkId::IR, LinkId::BT];
+/// Their names in the log.
+const NAMES: [&str; LINKS] = ["FBUS", "IrDA", "Bluetooth"];
 
 /// A link's far end in the driver: a tool's endpoint `E` and the cable lent to the PC's module, one at a time.
 pub type Far<E> = ngfxe_hostlink::Far<E, PcCable>;
@@ -24,8 +29,8 @@ pub struct PcIn {
     pub guest_ns: u64,
     /// The machine's step (the PC module's lines say it).
     pub steps: u64,
-    /// FBUS's news since the last exchange, then IrDA's.
-    pub links: [Seen; 2],
+    /// Each link's news since the last exchange.
+    pub links: [Seen; LINKS],
     /// There is a SIM card in the phone.
     pub card: bool,
 }
@@ -51,7 +56,7 @@ impl<E: Opens> Phone<E> {
         PcIdent {
             product,
             version,
-            links: [self.s.link_available(LinkId::FBUS), self.s.link_available(LinkId::IR)],
+            links: IDS.map(|id| self.s.link_available(id)),
         }
     }
 
@@ -67,13 +72,11 @@ impl<E: Opens> Phone<E> {
         if !(self.pc_awake || self.links.pc_busy() || self.links.pc_active()) {
             return;
         }
-        const IDS: [LinkId; 2] = [LinkId::FBUS, LinkId::IR];
-        const NAMES: [&str; 2] = ["FBUS", "IrDA"];
         let guest_ns = u64::try_from(guest_of(&self.s).as_nanos()).unwrap_or(u64::MAX);
         let mut x = PcIn {
             guest_ns,
             steps: self.s.steps(),
-            links: [Seen::default(), Seen::default()],
+            links: Default::default(),
             card: self.s.panel().sim == Some(SimHolder::In),
         };
         for (l, id) in x.links.iter_mut().zip(IDS) {

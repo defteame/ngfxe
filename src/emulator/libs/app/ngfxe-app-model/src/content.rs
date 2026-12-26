@@ -133,6 +133,8 @@ pub enum Via {
     Cable,
     /// Infrared.
     Infrared,
+    /// Bluetooth.
+    Bluetooth,
 }
 
 impl Via {
@@ -142,13 +144,16 @@ impl Via {
         match self {
             Via::Cable => "cable",
             Via::Infrared => "infrared",
+            Via::Bluetooth => "bluetooth",
         }
     }
 
     /// The way a kept name names; `None` for any other.
     #[must_use]
     pub fn named(name: &str) -> Option<Via> {
-        [Via::Cable, Via::Infrared].into_iter().find(|v| v.name() == name)
+        [Via::Cable, Via::Infrared, Via::Bluetooth]
+            .into_iter()
+            .find(|v| v.name() == name)
     }
 }
 
@@ -334,7 +339,8 @@ pub enum Stage {
     WaitingLink {
         /// The words.
         words: String,
-        /// Whether they are the person's step on the phone (its menu's way to infrared), not what the PC waits for.
+        /// Whether they are the person's step on the phone (its menu's way to infrared or Bluetooth), not what the PC waits
+        /// for.
         step: bool,
     },
     /// Sending: the content's bytes the phone has taken, of how many.

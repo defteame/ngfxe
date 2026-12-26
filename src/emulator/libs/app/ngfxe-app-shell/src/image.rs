@@ -404,7 +404,7 @@ pub fn special_texts(product: &Product) -> Option<Vec<Smart>> {
 }
 
 /// The ways a build's content caps take content by, the cable first, each with the person's steps on the phone first
-/// (turning infrared on): what the face offers the install queue's *Send by*.
+/// (turning infrared or Bluetooth on): what the face offers the install queue's *Send by*.
 #[must_use]
 pub fn send_ways(caps: &ContentCaps) -> Vec<SendWay> {
     let mut ways: Vec<SendWay> = caps
@@ -414,6 +414,7 @@ pub fn send_ways(caps: &ContentCaps) -> Vec<SendWay> {
             via: match t.transport {
                 Transport::Fbus => Via::Cable,
                 Transport::Irda => Via::Infrared,
+                Transport::Bluetooth => Via::Bluetooth,
             },
             before: t.before.iter().map(|s| s.text.to_owned()).collect(),
         })

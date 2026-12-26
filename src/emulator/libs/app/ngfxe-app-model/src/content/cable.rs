@@ -6,6 +6,9 @@
 //! driver (`ngfxe-app-driver`, whose web build leaves `content` off) hands them over, natively to the module itself, in
 //! the browser to the PC's wasm module through its hook.
 
+/// The links between them: FBUS, IrDA and Bluetooth, in this order everywhere.
+pub const LINKS: usize = 3;
+
 /// The running phone as the PC module needs it (the driver's `pc_ident`): the image's identity and its board's links.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PcIdent {
@@ -13,8 +16,8 @@ pub struct PcIdent {
     pub product: String,
     /// Its firmware version, as the identity spells it.
     pub version: String,
-    /// The board has each link (FBUS, IrDA).
-    pub links: [bool; 2],
+    /// The board has each link.
+    pub links: [bool; LINKS],
 }
 
 /// What the machine's far end of one link saw since the last exchange.
@@ -33,15 +36,15 @@ pub struct Seen {
 /// What one exchange gives back.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Exchanged {
-    /// The bytes for the phone, FBUS then IrDA (only on a link whose cable the PC holds): the far end's client's bytes
-    /// at the next pump.
-    pub out: [Vec<u8>; 2],
+    /// The bytes for the phone on each link (only on one whose cable the PC holds): the far end's client's bytes at the
+    /// next pump.
+    pub out: [Vec<u8>; LINKS],
     /// Whether the PC wants each link's cable: a job running or queued there, the phone's own business with the PC under
     /// way, or bytes still to go.
-    pub want: [bool; 2],
+    pub want: [bool; LINKS],
     /// Whether the PC is there for the phone on each link though it has nothing to do there: it takes a cable no tool
     /// may use, and is asked again once the phone sends something.
-    pub there: [bool; 2],
+    pub there: [bool; LINKS],
     /// The steps, for the phone's log.
     pub lines: Vec<String>,
 }

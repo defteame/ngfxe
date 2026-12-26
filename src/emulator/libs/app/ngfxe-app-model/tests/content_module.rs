@@ -12,7 +12,7 @@ use ngfxe_content::fixture as synth;
 
 use std::time::Duration;
 
-use ngfxe_app_model::content::cable::{PcIdent, Seen};
+use ngfxe_app_model::content::cable::{LINKS, PcIdent, Seen};
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::{ContentFile, QueueCmd, RefusedBy, Stage, Via};
 use ngfxe_pc::Job;
@@ -23,20 +23,21 @@ fn phone() -> PcIdent {
     PcIdent {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
-        links: [true, true],
+        links: [true, true, false],
     }
 }
 
-fn idle() -> [Seen; 2] {
-    [Seen::default(), Seen::default()]
+fn idle() -> [Seen; LINKS] {
+    Default::default()
 }
 
-fn held_fbus() -> [Seen; 2] {
+fn held_fbus() -> [Seen; LINKS] {
     [
         Seen {
             held: true,
             ..Seen::default()
         },
+        Seen::default(),
         Seen::default(),
     ]
 }
@@ -47,8 +48,15 @@ const MS: Duration = Duration::from_millis(1);
 fn nothing_queued_nothing_wanted() {
     let mut m = PcModule::new(&phone());
     let x = m.exchange(MS, 26_000, &idle(), true);
-    assert_eq!((x.want, x.out.clone()), ([false, false], [Vec::new(), Vec::new()]));
-    assert_eq!(x.there, [false, false], "no file was seen to come from this build");
+    assert_eq!(
+        (x.want, x.out.clone()),
+        ([false, false, false], <[Vec<u8>; LINKS]>::default())
+    );
+    assert_eq!(
+        x.there,
+        [false, false, false],
+        "no file was seen to come from this build"
+    );
     assert!(x.lines.is_empty() && !m.busy());
     assert!(m.received_changed().is_none());
     assert!(m.view_changed().is_none(), "no view before anything was added");
@@ -65,7 +73,7 @@ fn a_picture_wants_the_cable_and_speaks_only_once_it_holds_it() {
     assert!(m.busy());
     // the first exchange: the flow's first job queued (who the phone is, on FBUS), the cable wanted, nothing sent yet
     let x = m.exchange(MS, 100, &idle(), true);
-    assert_eq!(x.want, [true, false]);
+    assert_eq!(x.want, [true, false, false]);
     assert!(x.out[0].is_empty(), "the PC does not hold the cable yet");
     assert!(
         x.lines
@@ -78,7 +86,7 @@ fn a_picture_wants_the_cable_and_speaks_only_once_it_holds_it() {
     // the far end gave it the cable: the job starts, its request goes out framed as FBUS frames it (0x1E, to the phone
     // 0x00 from the PC 0x0C)
     let x = m.exchange(2 * MS, 200, &held_fbus(), true);
-    assert_eq!(x.want, [true, false]);
+    assert_eq!(x.want, [true, false, false]);
     assert!(x.out[0].starts_with(&[0x1E, 0x00, 0x0C]), "{:02X?}", x.out[0]);
     assert!(x.out[1].is_empty());
     assert!(
@@ -103,6 +111,7 @@ fn a_tool_s_hold_is_said_and_a_restore_stops_the_job_with_the_reason() {
             ..Seen::default()
         },
         Seen::default(),
+        Seen::default(),
     ];
     let x = m.exchange(2 * MS, 200, &waiting, true);
     assert!(
@@ -120,6 +129,7 @@ fn a_tool_s_hold_is_said_and_a_restore_stops_the_job_with_the_reason() {
             ..Seen::default()
         },
         Seen::default(),
+        Seen::default(),
     ];
     let x = m.exchange(4 * MS, 400, &restored, true);
     assert!(
@@ -136,11 +146,11 @@ fn a_phone_whose_caps_are_not_known_is_refused_in_words() {
     let mut m = PcModule::new(&PcIdent {
         product: String::from("XX-9"),
         version: String::from("9.99"),
-        links: [true, false],
+        links: [true, false, false],
     });
     let _ = m.add(vec![ContentFile::new("NgPic.gif", synth::gif())]);
     let x = m.exchange(MS, 100, &idle(), true);
-    assert_eq!(x.want, [false, false], "nothing to send");
+    assert_eq!(x.want, [false, false, false], "nothing to send");
     let v = m.view();
     assert!(
         matches!(
@@ -172,7 +182,7 @@ mod sent {
         PcIdent {
             product: String::from("NHL-10"),
             version: String::from("5.53.0"),
-            links: [true, true],
+            links: [true, true, false],
         }
     }
 
@@ -213,8 +223,8 @@ mod sent {
                 bytes: self.io.output(),
                 ..Seen::default()
             };
-            let x = m.exchange(now, self.at * 13_000, &[Seen::default(), ir], true);
-            assert_eq!(x.there, [false, true], "it stays there for the phone");
+            let x = m.exchange(now, self.at * 13_000, &[Seen::default(), ir, Seen::default()], true);
+            assert_eq!(x.there, [false, true, false], "it stays there for the phone");
             self.heard.clone_from(&x.out[1]);
             self.lines.extend_from_slice(&x.lines);
             self.busy += u32::from(m.busy());
@@ -228,7 +238,7 @@ mod sent {
         let v = m.received_changed().expect("the PC says that it listens");
         assert_eq!((v.pc.as_str(), v.files.len()), ("ngfxe PC", 0));
         let x = m.exchange(MS, 100, &idle(), true);
-        assert_eq!((x.want, x.there), ([false, false], [false, true]));
+        assert_eq!((x.want, x.there), ([false, false, false], [false, true, false]));
         assert!(!m.busy() && x.lines.is_empty(), "nothing is under way");
 
         // its person sends a business card
@@ -279,13 +289,16 @@ mod sent {
             ..Seen::default()
         };
         let now = MS * u32::try_from(phone.at + 1).unwrap_or(u32::MAX);
-        let x = m.exchange(now, 9, &[Seen::default(), restored], true);
+        let x = m.exchange(now, 9, &[Seen::default(), restored, Seen::default()], true);
         let v = m.received_changed().expect("it broke off");
         assert_eq!(
             v.files.iter().map(|f| f.stage.clone()).collect::<Vec<_>>(),
             [Arriving::Here, Arriving::Broken]
         );
-        assert_eq!((x.want, x.there, m.busy()), ([false, false], [false, true], false));
+        assert_eq!(
+            (x.want, x.there, m.busy()),
+            ([false, false, false], [false, true, false], false)
+        );
     }
 }
 
@@ -294,7 +307,7 @@ mod sent {
 #[test]
 fn a_job_of_its_own_wants_its_link_and_its_steps_are_said() {
     let mut fbus_only = PcModule::new(&PcIdent {
-        links: [true, false],
+        links: [true, false, false],
         ..phone()
     });
     assert_eq!(
@@ -311,7 +324,7 @@ fn a_job_of_its_own_wants_its_link_and_its_steps_are_said() {
         })
         .expect("the FBUS link takes it");
     let x = m.exchange(MS, 100, &idle(), true);
-    assert_eq!(x.want, [true, false], "{x:?}");
+    assert_eq!(x.want, [true, false, false], "{x:?}");
     assert!(x.out[0].is_empty(), "nothing sent before the PC holds the cable");
     assert!(m.busy());
     let mut lines = x.lines;
@@ -324,6 +337,7 @@ fn a_job_of_its_own_wants_its_link_and_its_steps_are_said() {
             replugged: true,
             ..Seen::default()
         },
+        Seen::default(),
         Seen::default(),
     ];
     lines.extend(m.exchange(3 * MS, 300, &restored, true).lines);

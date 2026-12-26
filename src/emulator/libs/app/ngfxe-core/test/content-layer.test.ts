@@ -28,6 +28,8 @@ import {
   withContent,
 } from "../src/content/layer.ts";
 
+const NONE = new Uint8Array();
+
 /** A PC the fake module made: what it was given, what it answers. */
 class FakePc implements VirtualPc {
   static made: FakePc[] = [];
@@ -76,7 +78,7 @@ class FakePc implements VirtualPc {
     }
     this.exchanges.push(args);
     this.changed = true;
-    return { fbus: new Uint8Array([1, 2]), ir: new Uint8Array(), want: 1, lines: ["PC        a line"], busy: true };
+    return { fbus: new Uint8Array([1, 2]), ir: NONE, bt: NONE, want: 1, lines: ["PC        a line"], busy: true };
   }
 
   view(): string | undefined {

@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
-use ngfxe_app_model::content::cable::{PcIdent, Seen};
+use ngfxe_app_model::content::cable::{LINKS, PcIdent, Seen};
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::{ContentFile, QueueCmd};
 use ngfxe_app_model::files::{FileHeld, FolderHeld};
@@ -52,7 +52,8 @@ pub struct VirtualPc {
 #[wasm_bindgen]
 impl VirtualPc {
     /// The virtual PC of the running phone: its image's identity (`product`, `version`, as the machine module's
-    /// `pc_ident` spells them) and the links its board has (`links`: bit 0 FBUS, bit 1 IrDA).
+    /// `pc_ident` spells them) and the links its board has (`links`: bit 0 FBUS, bit 1 IrDA, bit 2
+    /// Bluetooth).
     #[wasm_bindgen(constructor)]
     #[must_use]
     pub fn new(product: &str, version: &str, links: u8) -> VirtualPc {
@@ -63,7 +64,7 @@ impl VirtualPc {
             m: PcModule::new(&PcIdent {
                 product: product.to_owned(),
                 version: version.to_owned(),
-                links: [links & 1 != 0, links & 2 != 0],
+                links: [1, 2, 4].map(|b| links & b != 0),
             }),
         }
     }
@@ -103,10 +104,10 @@ impl VirtualPc {
     }
 
     /// One slice's exchange (`ngfxe_app_model::content::module::PcModule::exchange`): the machine's guest time
-    /// (nanoseconds) and step; the links whose cable the PC holds (`held`: bit 0 FBUS, bit 1 IrDA); the phone's bytes
+    /// (nanoseconds) and step; the links whose cable the PC holds (`held`, the same bits); the phone's bytes
     /// and the notes on waiting work (string arrays) on each link; the links a restore re-plugged (`replugged`, the
-    /// same bits); whether there is a SIM `card` in the phone. Returns `{ fbus, ir, want, lines, busy }`: the PC's bytes for
-    /// each link, the links it wants (the same bits, and bit 2 FBUS, bit 3 IrDA where it is there for the phone with no
+    /// same bits); whether there is a SIM `card` in the phone. Returns `{ fbus, ir, bt, want, lines, busy }`: the PC's bytes
+    /// for each link, the links it wants (the same bits, and three bits higher where it is there for the phone with no
     /// work), lines for the phone's log, and whether it has work left (then the machine module calls it again next slice).
     ///
     /// # Errors
@@ -122,8 +123,10 @@ impl VirtualPc {
         held: u8,
         fbus: &[u8],
         ir: &[u8],
+        bt: &[u8],
         fbus_notes: &Array,
         ir_notes: &Array,
+        bt_notes: &Array,
         replugged: u8,
         card: bool,
     ) -> Result<Object, JsValue> {
@@ -136,14 +139,19 @@ impl VirtualPc {
         let x = self.m.exchange(
             Duration::from_nanos(guest_ns),
             steps,
-            &[seen(1, fbus, fbus_notes), seen(2, ir, ir_notes)],
+            &[seen(1, fbus, fbus_notes), seen(2, ir, ir_notes), seen(4, bt, bt_notes)],
             card,
         );
         let o = Object::new();
         Reflect::set(&o, &"fbus".into(), &Uint8Array::from(x.out[0].as_slice()))?;
         Reflect::set(&o, &"ir".into(), &Uint8Array::from(x.out[1].as_slice()))?;
-        let bits = |l: [bool; 2]| u8::from(l[0]) | (u8::from(l[1]) << 1);
-        Reflect::set(&o, &"want".into(), &JsValue::from(bits(x.want) | (bits(x.there) << 2)))?;
+        Reflect::set(&o, &"bt".into(), &Uint8Array::from(x.out[2].as_slice()))?;
+        let bits = |l: [bool; LINKS]| (0..).zip(l).fold(0u8, |b, (k, on)| b | (u8::from(on) << k));
+        Reflect::set(
+            &o,
+            &"want".into(),
+            &JsValue::from(bits(x.want) | (bits(x.there) << LINKS)),
+        )?;
         let lines: Array = x.lines.iter().map(|l| JsValue::from_str(l)).collect();
         Reflect::set(&o, &"lines".into(), &lines)?;
         Reflect::set(&o, &"busy".into(), &JsValue::from_bool(self.m.busy()))?;

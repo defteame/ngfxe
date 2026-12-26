@@ -4496,7 +4496,8 @@ product: string,
  */
 version: string,
 /**
- * The board's links, bits: [`PcPhone::FBUS`], [`PcPhone::IRDA`] (as the PC module's `VirtualPc` has them).
+ * The board's links, bits: [`PcPhone::FBUS`], [`PcPhone::IRDA`], [`PcPhone::BLUETOOTH`] (as the PC module's
+ * `VirtualPc` has them).
  */
 links: number,
 /**
@@ -5229,9 +5230,9 @@ sensors: { [key in string]: number },
 sounds_kept: number,
 /**
  * *Send by*: the way the install queue sends files where the phone offers more than one, kept with the phone
- * (`cable`, `infrared`; [`crate::content::Via::named`]); empty: the build's first for each kind. An item whose
- * kind the way does not take goes by the first way that does. It never reaches the session: the queue takes it
- * ([`crate::content::QueueCmd::Prefer`]).
+ * (`cable`, `infrared`, `bluetooth`; [`crate::content::Via::named`]); empty: the build's first for each kind. An
+ * item whose kind the way does not take goes by the first way that does. It never reaches the session: the queue
+ * takes it ([`crate::content::QueueCmd::Prefer`]).
  */
 send_by: string,
 /**
@@ -6948,7 +6949,8 @@ export type Stage = { "stage": "checked" } | { "stage": "connecting" } | { "stag
  */
 words: string,
 /**
- * Whether they are the person's step on the phone (its menu's way to infrared), not what the PC waits for.
+ * Whether they are the person's step on the phone (its menu's way to infrared or Bluetooth), not what the PC waits
+ * for.
  */
 step: boolean, } | { "stage": "sending",
 /**
@@ -7317,7 +7319,7 @@ kind?: OfferKind, };
 /**
  * A way to the phone, for people.
  */
-export type Via = "cable" | "infrared";
+export type Via = "cable" | "infrared" | "bluetooth";
 
 /**
  * A date and time on the phone's own clock, which has no zone. Written as `2026-12-07T10:30:00`.

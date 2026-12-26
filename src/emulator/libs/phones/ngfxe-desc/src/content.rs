@@ -29,6 +29,8 @@ pub enum Transport {
     Fbus,
     /// Infrared: IrLAP, IrLMP, Tiny TP and IrOBEX (`--ir-tcp`).
     Irda,
+    /// Bluetooth: L2CAP, SDP, RFCOMM and OBEX Object Push (`--bluetooth`).
+    Bluetooth,
 }
 
 impl FactValue for Transport {}
@@ -39,6 +41,7 @@ impl Transport {
         match self {
             Transport::Fbus => "the cable (FBUS)",
             Transport::Irda => "infrared",
+            Transport::Bluetooth => "Bluetooth",
         }
     }
 }

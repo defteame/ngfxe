@@ -557,7 +557,7 @@ pub struct Options<'a> {
 impl Default for Options<'_> {
     fn default() -> Self {
         Options {
-            transports: &[Transport::Fbus, Transport::Irda],
+            transports: &[Transport::Fbus, Transport::Irda, Transport::Bluetooth],
             chunk: 4096,
             into: None,
         }

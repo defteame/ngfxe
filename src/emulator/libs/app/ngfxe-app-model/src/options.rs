@@ -252,9 +252,9 @@ pub struct PhoneOptions {
     /// [`SOUNDS_KEPT`].
     pub sounds_kept: u32,
     /// *Send by*: the way the install queue sends files where the phone offers more than one, kept with the phone
-    /// (`cable`, `infrared`; [`crate::content::Via::named`]); empty: the build's first for each kind. An item whose
-    /// kind the way does not take goes by the first way that does. It never reaches the session: the queue takes it
-    /// ([`crate::content::QueueCmd::Prefer`]).
+    /// (`cable`, `infrared`, `bluetooth`; [`crate::content::Via::named`]); empty: the build's first for each kind. An
+    /// item whose kind the way does not take goes by the first way that does. It never reaches the session: the queue
+    /// takes it ([`crate::content::QueueCmd::Prefer`]).
     pub send_by: String,
     /// *Keep captured sounds*: whether the phone keeps LLE mode's whole sounds at all ([`PhoneOptions::sounds_on`]);
     /// unset, its host's default ([`KEEP_SOUNDS_WEB`], [`KEEP_SOUNDS_DESKTOP`]), a phone kept before the choice

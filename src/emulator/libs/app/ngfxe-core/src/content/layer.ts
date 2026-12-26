@@ -102,7 +102,8 @@ export type LoadPc = () => Promise<PcModule>;
 export const LOAD_MS = 120_000;
 
 /** What the hook answers when there is no PC to ask: nothing to send, nothing wanted. */
-const IDLE = { fbus: new Uint8Array(), ir: new Uint8Array(), want: 0, lines: [] as string[], busy: false };
+const NONE = new Uint8Array();
+const IDLE = { fbus: NONE, ir: NONE, bt: NONE, want: 0, lines: [] as string[], busy: false };
 
 /** A file's bytes as they travelled with the command: a `Blob` (a `File`), an `ArrayBuffer`, a typed array. */
 async function bytesOf(f: unknown): Promise<Uint8Array> {

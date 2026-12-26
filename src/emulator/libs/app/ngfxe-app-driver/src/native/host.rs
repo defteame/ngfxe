@@ -97,8 +97,9 @@ pub(super) struct Services {
     pub(super) live: HostDevices,
     /// The files helpers the running phone's flash goes to, each by the key its files were opened with.
     pub(super) files: Vec<(String, Way)>,
-    /// The virtual PC's own module of the running phone, once something was installed on it.
-    pub(super) pc: Option<PcModule>,
+    /// The virtual PC's own module of the running phone, once something was installed on it, or from the start for a phone
+    /// that sends files (boxed: the core thread's frame holds this).
+    pub(super) pc: Option<Box<PcModule>>,
     /// The way the running phone's install queue sends new items (its kept *Send by*, or the page's change of it),
     /// given to its module before each add (`QueueCmd::Prefer`).
     pub(super) send_by: Option<Via>,
