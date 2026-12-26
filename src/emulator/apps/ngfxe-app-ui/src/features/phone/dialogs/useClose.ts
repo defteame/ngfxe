@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// A phone's dialog closed: the store's dialog none, the focus back to the stage by the dialog's own close.
+// A phone's dialog closed: the store's dialog none, the focus back (`PhoneUi`'s `focusBack`) by the dialog's own close.
 
 import { useAppStore } from "../../../store/context";
 

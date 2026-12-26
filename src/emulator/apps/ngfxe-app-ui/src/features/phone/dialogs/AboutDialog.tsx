@@ -97,7 +97,7 @@ export function AboutDialog() {
   ];
   const sections = [...machine, { title: "This window", facts: windowFacts }];
   return (
-    <Dialog open={open} onClose={close} onCloseFocus={ui2.focusStage} wide title="About this phone">
+    <Dialog open={open} onClose={close} onCloseFocus={ui2.focusBack} wide title="About this phone">
       <div className="@container flex flex-col gap-6">
         <KeyValueGrid className="gap-y-1" data-about-facts="">
           {sections.map((sec, i) => (

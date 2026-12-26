@@ -55,7 +55,7 @@ export function MailSentDialog() {
     <Dialog
       open={open}
       onClose={close}
-      onCloseFocus={ui2.focusStage}
+      onCloseFocus={ui2.focusBack}
       wide
       title="Sent e-mail"
       description="Newest first. Nobody else receives these: the emulated operator keeps them here."

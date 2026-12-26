@@ -35,6 +35,7 @@ import { FilesHead } from "./FilesHead";
 import { KindList } from "./KindList";
 import { PersonalView } from "./PersonalView";
 import { TalkView } from "./TalkView";
+import { useOwnFocus } from "./useOwnFocus";
 import { useOwnScroll } from "./useOwnScroll";
 import type { Files } from "./useFiles";
 
@@ -151,6 +152,7 @@ export function FilesBrowser({ f }: { f: Files }) {
   const { place } = f;
   const box = useRef<HTMLDivElement>(null);
   useOwnScroll(box, place);
+  useOwnFocus(box, place);
   const talk = place.at === "talk" ? talkAt(f.talks, place.id) : null;
   const list = listOf(place);
   // what the arrows go through in a preview: the files listed, or the parts of the conversation's messages

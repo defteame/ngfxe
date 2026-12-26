@@ -12,7 +12,7 @@ import { oldSnapshotWords } from "../../../model/status/status";
 import { useApp, useAppStore } from "../../../store/context";
 import { dspBack } from "../../../store/phones";
 
-export function OldSnapshotDialog({ focusStage }: { focusStage: () => void }) {
+export function OldSnapshotDialog({ focusBack }: { focusBack: () => void }) {
   const store = useAppStore();
   const old = useApp((s) => (s.phone === null ? null : s.oldSnapshot));
   const back = useApp((s) => dspBack(s, s.oldSnapshot));
@@ -27,7 +27,7 @@ export function OldSnapshotDialog({ focusStage }: { focusStage: () => void }) {
       onClose={() => {
         act().closeOldSnapshot();
       }}
-      onCloseFocus={focusStage}
+      onCloseFocus={focusBack}
       title="This snapshot can't be loaded"
       initialFocus={() => make.current}
       footer={

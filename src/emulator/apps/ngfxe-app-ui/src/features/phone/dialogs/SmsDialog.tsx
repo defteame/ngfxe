@@ -111,7 +111,7 @@ export function SmsDialog() {
     <Dialog
       open={open}
       onClose={close}
-      onCloseFocus={ui2.focusStage}
+      onCloseFocus={ui2.focusBack}
       // the form's first control: a notice of the network above it holds a link, and a number is selected, so that typing
       // replaces it
       initialFocus={() => {

@@ -36,7 +36,7 @@ export function CallDialog() {
     <Dialog
       open={open}
       onClose={close}
-      onCloseFocus={ui2.focusStage}
+      onCloseFocus={ui2.focusBack}
       // the number given selected: typing replaces it
       initialFocus={() => {
         fromField.current?.select();

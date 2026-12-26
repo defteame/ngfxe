@@ -18,7 +18,7 @@ export function SoundsDialog() {
     <Dialog
       open={open}
       onClose={close}
-      onCloseFocus={ui2.focusStage}
+      onCloseFocus={ui2.focusBack}
       title="Captured sounds"
       description="Every sound the phone plays, whole, as a WAV file."
     >

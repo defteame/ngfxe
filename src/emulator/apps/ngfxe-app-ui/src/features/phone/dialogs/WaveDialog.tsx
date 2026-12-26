@@ -305,7 +305,7 @@ export function WaveDialog() {
     <Dialog
       open={open}
       onClose={close}
-      onCloseFocus={ui2.focusStage}
+      onCloseFocus={ui2.focusBack}
       beside
       title="Wave a message"
       description="Drawn by the emulator, not the cover's software."

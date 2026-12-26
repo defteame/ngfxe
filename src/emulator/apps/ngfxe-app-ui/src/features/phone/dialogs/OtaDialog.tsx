@@ -33,7 +33,7 @@ export function OtaDialog() {
     <Dialog
       open={open}
       onClose={close}
-      onCloseFocus={ui2.focusStage}
+      onCloseFocus={ui2.focusBack}
       // the first file's button, where the focus starts (a network notice above it holds a link)
       initialFocus={() => document.getElementById(`${id}-jad`)}
       title="Java app over the air"

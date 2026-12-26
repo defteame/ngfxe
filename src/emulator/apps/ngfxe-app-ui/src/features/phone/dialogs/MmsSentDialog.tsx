@@ -60,7 +60,7 @@ export function MmsSentDialog() {
     <Dialog
       open={open}
       onClose={close}
-      onCloseFocus={ui2.focusStage}
+      onCloseFocus={ui2.focusBack}
       wide
       title="Sent multimedia messages"
       description="Newest first. Save downloads the pictures, sounds, videos and texts."

@@ -40,6 +40,9 @@ import { useAppStore } from "../../store/context";
 export interface PhoneUi {
   canvas: HTMLCanvasElement;
   focusStage: () => void;
+  /** Where the keyboard goes as a window over the phone closes: to the phone; where the menu's sheet stands open over the
+   *  phone, to its row that opened the window. */
+  focusBack: () => void;
   hover: (key: number | null) => void;
   /** The keys the pointers hold, as last drawn. */
   held: ReadonlySet<number>;

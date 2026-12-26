@@ -98,7 +98,7 @@ export function MailDialog() {
     <Dialog
       open={open}
       onClose={close}
-      onCloseFocus={ui2.focusStage}
+      onCloseFocus={ui2.focusBack}
       // the sender given selected, as the other messages' dialogs have it: typing replaces it
       initialFocus={() => {
         fromField.current?.select();

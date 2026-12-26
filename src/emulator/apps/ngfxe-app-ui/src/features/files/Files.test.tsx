@@ -337,6 +337,35 @@ it("each place opens at its top, and the one gone back to stands as it was left"
   expect(scroller.scrollTop).toBe(0);
 });
 
+it("each place opened has the keyboard on its first row, and the one gone back to on the row one came from", async () => {
+  const { user } = await section();
+  const kind = await screen.findByRole("button", { name: /^Photos and videos ?\d/ });
+  kind.focus();
+  await user.keyboard("{Enter}");
+  const list = await screen.findByRole("list", { name: "Files" });
+  expect(list.querySelector("[data-row]")).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Back to Phone content" }));
+  expect(screen.getByRole("button", { name: /^Photos and videos/ })).toHaveFocus();
+  // a folder's folder, and up by a way back that stays: the keyboard stays on it
+  screen.getByRole("button", { name: /^All files/ }).focus();
+  await user.keyboard("{Enter}");
+  await user.click(await screen.findByRole("button", { name: /^Gallery/ }));
+  await screen.findByRole("heading", { name: "Gallery" });
+  expect(document.querySelector("[data-files] [data-row]")).toHaveFocus();
+  const up = screen.getByRole("button", { name: /^Back to / });
+  await user.click(up);
+  expect(up).toHaveFocus();
+  await user.click(up);
+  expect(screen.getByRole("button", { name: /^All files/ })).toHaveFocus();
+  // a list with no row yet: the way back
+  screen.getByRole("button", { name: /^Contacts/ }).focus();
+  await user.keyboard("{Enter}");
+  await waitFor(() => {
+    expect(region()).toContainElement(document.activeElement as HTMLElement);
+  });
+  expect(document.activeElement).not.toHaveAttribute("data-section-body");
+});
+
 describe("Show pre-built content", () => {
   const filter = () => screen.getByRole("switch", { name: SHOWN });
   const kind = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) }).textContent;

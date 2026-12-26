@@ -528,6 +528,34 @@ describe("the phone's shell", () => {
     expect(screen.queryByRole("alert", { name: /camera/ })).toBeNull();
   });
 
+  it("gives the keyboard back to the menu's row that opened a window, the menu open over the phone still", async () => {
+    mediaLists();
+    viewport(390, 844);
+    await phone();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Menu" }));
+    const sheet = await screen.findByRole("dialog", { name: "Menu" });
+    for (const name of ["Incoming call…", "Incoming text message…"]) {
+      const row = within(sheet).getByRole("button", { name });
+      row.focus();
+      await user.keyboard("{Enter}");
+      const window = await screen.findByRole("dialog", { name: name.slice(0, -1) });
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(window).not.toBeInTheDocument();
+      });
+      expect(row).toHaveFocus();
+    }
+    // no menu over it: the phone, for its keys
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(sheet).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("application")).toHaveFocus();
+    });
+  });
+
   it("under a finger alone has the same five tabs, the logs and the key map the ⋯'s, opened in the sheet as from every other way in", async () => {
     // a phone's own pointer: coarse, none that hovers, no fine one
     mediaLists({ "(pointer: coarse)": true, "(hover: hover)": false, "(any-pointer: fine)": false });

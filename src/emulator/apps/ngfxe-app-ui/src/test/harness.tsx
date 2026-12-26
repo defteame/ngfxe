@@ -271,6 +271,7 @@ export function testPhoneUi(): PhoneUi {
   return {
     canvas: document.createElement("canvas"),
     focusStage: () => undefined,
+    focusBack: () => undefined,
     hover: () => undefined,
     get held() {
       return new Set(pointers.values());

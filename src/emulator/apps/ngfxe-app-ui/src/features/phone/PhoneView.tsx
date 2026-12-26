@@ -30,6 +30,7 @@ import { barsOf } from "../../shared/layout/shell";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import type { Rock } from "../../model/input/rock";
+import type { AppState } from "../../store/state";
 import type { PhoneSession } from "../../store/store";
 import { StopAsk } from "../home";
 import { KeymapEditor } from "../keymap";
@@ -45,7 +46,7 @@ import { SoundsDialog } from "./dialogs/SoundsDialog";
 import { WaveDialog } from "./dialogs/WaveDialog";
 import styles from "./face/Face.module.css";
 import { barLift, PEEK_MS, useEscapeLeaves, useFullscreenLeft, useImmersive } from "./immersive";
-import { menuFocus } from "./menu/menuFocus";
+import { menuFocus, sectionOver } from "./menu/menuFocus";
 import { Failure } from "./panels/Failure";
 import { OldSnapshotDialog } from "./panels/OldSnapshotDialog";
 import { PhoneUiContext, useStageTouch, type PhoneUi } from "./PhoneUi";
@@ -68,8 +69,11 @@ function makeCanvas(): HTMLCanvasElement {
   return c;
 }
 
+/** Whether a window stands over the phone's page. */
+const windowed = (s: AppState): boolean => s.dialog !== null || s.oldSnapshot !== null;
+
 /** The dialogs: each follows its own part of the state, not every status report. */
-const Overlays = memo(function Overlays({ focusStage }: { focusStage: () => void }) {
+const Overlays = memo(function Overlays({ focusBack }: { focusBack: () => void }) {
   return (
     <>
       <SmsDialog />
@@ -82,8 +86,8 @@ const Overlays = memo(function Overlays({ focusStage }: { focusStage: () => void
       <AboutDialog />
       <SoundsDialog />
       <WaveDialog />
-      <KeymapEditor onCloseFocus={focusStage} />
-      <OldSnapshotDialog focusStage={focusStage} />
+      <KeymapEditor onCloseFocus={focusBack} />
+      <OldSnapshotDialog focusBack={focusBack} />
       <StopAsk />
       <Failure />
     </>
@@ -282,6 +286,21 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   const focusStage = useCallback(() => {
     box.current?.focus({ preventScroll: true });
   }, []);
+  // what had the keyboard as a window opened
+  const opener = useRef<Element | null>(null);
+  useEffect(
+    () =>
+      store.subscribe((s, was) => {
+        if (windowed(s) && !windowed(was)) opener.current = document.activeElement;
+      }),
+    [store],
+  );
+  const focusBack = useCallback(() => {
+    const over = sectionOver();
+    const from = opener.current;
+    if (over === null) focusStage();
+    else (from instanceof HTMLElement && over.contains(from) ? from : over).focus({ preventScroll: true });
+  }, [focusStage]);
   // a finger's touch areas (`../../model/skin/touch.ts`): the scene shown and the reach at the stage's density, read at
   // the finger's down
   const touchAt = useRef<{ scene: Scene; reach: Reach } | null>(null);
@@ -317,6 +336,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
     return {
       canvas,
       focusStage,
+      focusBack,
       hover: setHover,
       held: down,
       holding: (pointer) => heldRef.current.get(pointer) ?? null,
@@ -345,7 +365,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
       },
       lift: tapTick,
     };
-  }, [canvas, focusStage, down, flash, kinds, names, nav, rocked, rocks, store, tapTick]);
+  }, [canvas, focusStage, focusBack, down, flash, kinds, names, nav, rocked, rocks, store, tapTick]);
   // a finger on the phone, and the mouse on its navigation key, is its box's (`./PhoneUi.tsx`'s `stageTouch`)
   const fingers = useStageTouch(core, phoneUi);
   // where the menu stands, for what opens it (a command, a meter, the handle): its panel while docked, else its sheet;
@@ -382,7 +402,7 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
           <Shell
             phone={phone}
             stage={stage}
-            overlays={<Overlays focusStage={focusStage} />}
+            overlays={<Overlays focusBack={focusBack} />}
             focus={focus}
             focusStage={focusStage}
             hover={hover}

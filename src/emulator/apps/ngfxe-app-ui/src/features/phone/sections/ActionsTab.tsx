@@ -33,7 +33,7 @@ import {
   SendIcon,
   WifiIcon,
 } from "lucide-react";
-import { useEffect, useRef, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useRef, type ComponentType } from "react";
 
 import { FormRow, RowHelp } from "@ngfxe/ui-kit/components/form-row";
 import { RowButton, Rows } from "@ngfxe/ui-kit/components/list";
@@ -42,6 +42,7 @@ import { StatusDot } from "@ngfxe/ui-kit/components/status";
 import type { Face, PhoneStatus, WindowCommand } from "../../../core/types";
 import { ADD_FILES, CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
 import { queueWords } from "../../../model/content/came";
+import { useFocusLost } from "../../../shared/lib/useFocusLost";
 import { MemoryCardIcon } from "../../../shared/picture/cardIcon";
 import { SEND as SEND_SETTINGS, settingsOffered } from "../../../model/options/internet";
 import { contentNotYet } from "../../../model/library/models";
@@ -223,8 +224,15 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
   const s = phone.status;
   const { multimedia, java } = phone.face.abilities;
   const keys = panelKeys(phone);
+  const box = useRef<HTMLDivElement>(null);
+  const lost = useFocusLost(box);
+  // the row that hung up goes, or is off, as its call ends: the keyboard on it goes to the call's own row over it
+  useLayoutEffect(() => {
+    if (lost()?.matches("[data-hang-up]") === true)
+      box.current?.querySelector<HTMLElement>("[data-incoming-call]")?.focus({ preventScroll: true });
+  });
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={box} className="flex flex-col gap-5">
       <Group title="Emulator" name="emulator">
         <div className="flex flex-col gap-2">
           <Rows>
@@ -453,7 +461,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
               {OTA_OFFER}
             </ActionButton>
           ) : null}
-          <ActionButton icon={<PhoneIcon />} onClick={run("call")}>
+          <ActionButton icon={<PhoneIcon />} onClick={run("call")} data-incoming-call="">
             Incoming call…
           </ActionButton>
           {hangUps(s).map((h) => (
@@ -463,6 +471,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
               disabled={h.off !== undefined}
               aside={h.off}
               onClick={() => act().phoneCommand({ cmd: "hangup", from: h.from })}
+              data-hang-up=""
             >
               {h.words}
               {h.off === undefined ? null : <span className="sr-only">,</span>}
