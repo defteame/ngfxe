@@ -1005,6 +1005,12 @@ impl Vnet {
                     self.gprs.dl.tfi
                 );
             }
+            if p.chreq && self.gprs.ul.active && self.gprs.ul.fin {
+                // The MS asks here only when it has no uplink TBF (§8.1.2.5): the old one, whose final ack was sent,
+                // is over for it. It leaves that ack's poll unanswered while it changes to the timeslots of the
+                // downlink TBF assigned a block earlier (3100, 5140, 6230 \[C\]).
+                self.release_ul(fx, "the MS asks for another");
+            }
             if p.chreq && !self.gprs.ul.active && self.user_plane.chreq_wait == 0 {
                 // answered after the BSC's reaction time, as a PACKET RESOURCE REQUEST is
                 self.user_plane.chreq_wait = twophase::PUA_AFTER_BLOCKS;

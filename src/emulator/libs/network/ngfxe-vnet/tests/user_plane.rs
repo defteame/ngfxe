@@ -1010,6 +1010,54 @@ fn a_channel_request_is_answered_a_reaction_time_later() {
     );
 }
 
+/// The handset changes to its new downlink TBF's timeslots as the network polls the final PACKET UPLINK ACK/NACK, and
+/// leaves the poll unanswered. Its next PACKET DOWNLINK ACK/NACK asks for another uplink TBF: the old one ends there, and
+/// the new one is assigned after the reaction time and carries the handset's next frame.
+#[test]
+fn a_channel_request_ends_the_uplink_tbf_whose_final_ack_was_not_answered() {
+    for cs in [Cs::Cs1, Cs::Cs4] {
+        let mut ms = Ms::new();
+        ms.n.pdch_cs = cs;
+        ms.access();
+        let f = ms.llc(llc::SAPI_GMM, &ACTIVATE);
+        for b in Ms::ul_blocks(&f, Some(0xC000_0001)) {
+            let _ = ms.pdch(Some(&b));
+        }
+        let next = ms.llc(llc::SAPI_GMM, &[0x08, 0x20, 0x6F]); // a GMM STATUS: one block
+        let (mut up, mut asked, mut assigned) = (None, None, None);
+        for k in 0..60 {
+            let d = ms.pdch(up.take().as_ref());
+            if d[0] >> 6 == 1 && d[1] >> 2 == 0x0A {
+                assigned = Some(k);
+                break;
+            }
+            // the first poll on the downlink TBF; the final ack's go unanswered
+            if asked.is_none() && d[0] >> 6 == 0 && d[0] & 0x08 != 0 {
+                assert!(
+                    ms.n.gprs.ul.active && ms.n.gprs.ul.fin,
+                    "{cs:?}: the old TBF, its final ack sent"
+                );
+                up = Some(PDAN_CHREQ);
+                asked = Some(k + 1); // the block the answer goes up in
+            }
+        }
+        let (asked, assigned) = (asked.expect("a poll"), assigned.expect("a PACKET UPLINK ASSIGNMENT"));
+        assert_eq!(
+            assigned - asked,
+            usize::from(ngfxe_vnet::gprs::twophase::PUA_AFTER_BLOCKS) - 1,
+            "{cs:?}: the reaction time"
+        );
+        assert_eq!(
+            (ms.n.gprs.n_ul_tbf, ms.n.gprs.n_pca),
+            (1, 0),
+            "{cs:?}: the old TBF ended"
+        );
+        let before = ms.n.gprs.n_llc_ul;
+        let _ = ms.pdch(Some(&Ms::ul_blocks(&next, None)[0]));
+        assert_eq!(ms.n.gprs.n_llc_ul - before, 1, "{cs:?}: the next frame");
+    }
+}
+
 /// The handset asks for an uplink TBF in its answer to a poll, and misses the first `missed` assignments (the 6600 does
 /// now and then as it reads a neighbour cell). In CS-4 the same goes again every 12 blocks, three times; then the
 /// TBF ends, and the handset's next request, 65 blocks (1.2 s) after the first, gets another. In CS-1 it goes once, as in
