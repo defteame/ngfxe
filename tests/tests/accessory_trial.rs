@@ -3,7 +3,8 @@
 //! Identified accessories at the Pop-Port on each tested UPP build, fitted when the phone is made (`--fit
 //! pop-port=car-kit`) or plugged in while it runs. The phone switches the accessory's supply on (a GenIO pin on the UEM
 //! boards, the UEMEK's output on the 3220 and the 5140), measures the line, reads the car kit's eight identity
-//! registers and its inputs through the UPP's accessory-line engine, and writes three registers.
+//! registers and its inputs through the UPP's accessory-line engine, and writes three registers. And the charger, in a
+//! phone that is off.
 //!
 //! Firmware trials (`--ignored`, the default tier's `accessory` step) on dies from `ngfxe factory`, each build skipped
 //! without its die.
@@ -485,4 +486,72 @@ fn a_snapshot_of_a_phone_made_without_the_line_runs_on_with_it() {
         scn_lines()
     );
     say(&format!("{test}: PASS (idle {idle:?}, the car kit {car:?})"));
+}
+
+/// A phone switched off by its key and charging, one build of each way its mode manager restarts it: the reason kept in
+/// memory (the 1100, the 1600, the 2300), the constant 0x0C (the 6220).
+const CHARGED_OFF: [&str; 4] = ["rh18-v0811", "rh64-v0702", "rm4-v0811", "rh20-0634"];
+
+/// How often the network took the phone in, in `ngfxe run`'s report.
+fn taken_in(out: &str) -> Option<u32> {
+    let cell = out.lines().find(|l| l.starts_with("vnet: cell "))?;
+    let n = cell.split("lu-accept=").nth(1)?;
+    n.split_whitespace().next()?.parse().ok()
+}
+
+/// Switched off, the charger put in, then its power key pressed at the charging picture: the phone restarts into its
+/// normal mode by a reset, which the machine performs as one the firmware planned; it comes up, the network takes it in
+/// again and it runs on. (Up first: it ends the 1600's screen saver.)
+#[test]
+#[ignore = "a firmware trial: the default tier's accessory step (cargo xtask validate --tier default)"]
+fn a_phone_that_charges_while_off_switches_on_at_its_key() {
+    let test = "accessory_trial::a_phone_that_charges_while_off_switches_on_at_its_key";
+    let scratch = TempDir::new("charged-off").expect("a scratch directory");
+    let builds = ngfxe_tests::builds().family("upp").trialled().selected();
+    let mut ran = 0;
+    for b in builds.iter().filter(|b| CHARGED_OFF.contains(&b.build.id)) {
+        let id = b.build.id;
+        let Some(die) = ngfxe_tests::die_or_skip(&format!("{test} ({id})"), id) else {
+            continue;
+        };
+        let keys = b.board().expect("its board").keys;
+        let (_, power) = keys.with(ngfxe_desc::KeyFunction::Power).expect("its power key");
+        let power = power.name;
+        let scn = scratch.path().join(format!("{id}.scn"));
+        std::fs::write(
+            &scn,
+            format!(
+                "wait 900M\nkey up\nwait 100M\nkey {power} hold=80M\noff timeout=2000M\nwait 100M\n\
+                 plug charger into charger-jack\nwait 1000M\nmark charging\nkey {power} hold=80M\nwait 1000M\n\
+                 mark on\nend\n"
+            ),
+        )
+        .expect("the script written");
+        let scn = scn.display().to_string();
+        let (rc, out, err) = run(&die, &["--steps", "8G", "--scenario", &scn]);
+        let told = || {
+            out.lines()
+                .filter(|l| ["SCN", "power", "RESET"].iter().any(|h| l.starts_with(h)))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert_eq!(rc, 0, "{test}: {id}: the run: {err}\n{}", told());
+        let resets = out.lines().filter(|l| l.starts_with("RESET ")).count();
+        let planned = out.lines().filter(|l| l.contains("a planned reset")).count();
+        assert_eq!(
+            (resets, planned),
+            (1, 1),
+            "{test}: {id}: one planned reset:\n{}",
+            told()
+        );
+        assert_eq!(
+            taken_in(&out),
+            Some(2),
+            "{test}: {id}: the network took it in before and after:\n{}",
+            told()
+        );
+        say(&format!("{test}: {id}: on again at {power}"));
+        ran += 1;
+    }
+    say(&format!("{test}: PASS on {ran} build(s)"));
 }

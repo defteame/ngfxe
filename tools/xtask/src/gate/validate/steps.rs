@@ -1902,10 +1902,10 @@ pub(super) static STEPS: &[Row] = &[
     ).on_builds("upp"),
     // a car kit identified at the Pop-Port (`--fit pop-port=car-kit`) through the accessory-line engine, a snapshot
     // mid-identification restored; a car kit and a loopset plugged in and out while the phone runs; a snapshot made
-    // without the line restored with it
+    // without the line restored with it; phones charged while off, switched on by their key
     Row::new(
         "accessory",
-        "an identified accessory: fitted, plugged in and out while the phone runs, a phone made before its line restored with it (accessory_trial)",
+        "an identified accessory: fitted, plugged in and out while the phone runs, a phone made before its line restored with it; the charger in a phone that is off (accessory_trial)",
         In::Default,
         Run::Trial(Trial {
             package: "ngfxe-tests",

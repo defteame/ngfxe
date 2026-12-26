@@ -60,7 +60,7 @@ pub const fn ftd_reason_str(code: u32) -> Option<&'static str> {
     }
 }
 
-/// Whether the firmware plans this reset. Only the **low byte** is matched, unlike [`ftd_reason_str`]; keep both as
+/// Whether the firmware plans a reset with this reason, whoever asks for it. Only the **low byte** is matched, unlike [`ftd_reason_str`]; keep both as
 /// they are.
 #[must_use]
 pub const fn reset_is_planned(reason: u32) -> bool {
@@ -68,6 +68,23 @@ pub const fn reset_is_planned(reason: u32) -> bool {
         reason & 0xFF,
         HWRESET_POWER_OFF_CHARGER | HWRESET_POWER_OFF_RTC | HWRESET_MTC_RESTART
     )
+}
+
+/// Whether the reset at the landmark takes its reason from memory (`ldrb r0, [rn, #imm]` right before the `bl`): it was
+/// asked for earlier, with the mode the phone is to come up in, and the boot takes that mode up. So the mode manager of
+/// the 1100, the 1600 and the 2300 restarts the phone where the others' passes [`HWRESET_MTC_RESTART`]; the reason it
+/// kept is 0x04 or 0x1F. A handler that found a fault passes its own reason, a constant [C:fw].
+fn reason_was_kept(regs: &PanicRegs, peek: &dyn GuestPeek) -> bool {
+    /// `ldrb r0, [rn, #imm]`, its register and offset left out.
+    const LDRB_R0: u16 = 0x7800;
+    const LDRB_R0_MASK: u16 = 0xF807;
+    // a Thumb `bl` is four bytes, and bit 0 of the address it leaves in lr is set
+    let before = (regs.lr & !1).wrapping_sub(6);
+    regs.lr & 1 == 1
+        && peek
+            .peek8(before)
+            .zip(peek.peek8(before.wrapping_add(1)))
+            .is_some_and(|(hi, lo)| u16::from_be_bytes([hi, lo]) & LDRB_R0_MASK == LDRB_R0)
 }
 
 /// What was intercepted (stored as a `u32`).
@@ -333,7 +350,7 @@ impl Panic {
 
         let mut lines = self.report();
         let reset = kind == PanicKind::Reset;
-        let planned = reset && reset_is_planned(self.last.reason);
+        let planned = reset && (reset_is_planned(self.last.reason) || reason_was_kept(regs, peek));
         if planned {
             lines.push(String::from(
                 "         a planned reset (a mode change the firmware makes by resetting): the machine performs it and \
@@ -542,6 +559,44 @@ mod tests {
             Panic::bind(0, 0).report(),
             ["panic: interception DISABLED -- neither assert_fail nor hw_reset_generate resolved from signatures"]
         );
+    }
+
+    /// A reset whose reason comes from memory is the mode manager's restart, whatever the reason; the same reason as a
+    /// constant is a handler's.
+    #[test]
+    fn a_reset_with_a_kept_reason_is_planned() {
+        /// Two calls of the reset: `ldrb r0, [r0]` then `bl` at 0x0100_1000, `movs r0, #4` then `bl` at 0x0100_2000.
+        struct Calls;
+        impl GuestPeek for Calls {
+            fn peek8(&self, addr: u32) -> Option<u8> {
+                match addr & !0xF {
+                    0x0100_1000 => [0x78, 0x00, 0xF0, 0x17, 0xFC, 0xE1].get((addr & 0xF) as usize).copied(),
+                    0x0100_2000 => [0x20, 0x04, 0xF0, 0x17, 0xFC, 0xE1].get((addr & 0xF) as usize).copied(),
+                    _ => None,
+                }
+            }
+        }
+        let mut p = Panic::bind(0, 0x0134_CF3C);
+        let mut at = |lr, r0| {
+            let regs = PanicRegs {
+                pc: 0x0134_CF3C,
+                lr,
+                r0,
+                ..PanicRegs::default()
+            };
+            p.check(&regs, &Calls, 7).unwrap()
+        };
+        for reason in [0x04, 0x1F] {
+            let hit = at(0x0100_1007, reason);
+            assert!(hit.planned && !hit.halt && hit.rewind_what.is_none(), "{reason:#04X}");
+            assert_eq!(hit.note_reason, Some(reason));
+            assert!(hit.lines[3].starts_with("         a planned reset"));
+        }
+        let hit = at(0x0100_2007, 0x04);
+        assert!(!hit.planned && hit.halt, "a constant");
+        assert_eq!(hit.rewind_what.as_deref(), Some("reset 0x04 SW_RESET"));
+        assert!(at(0x0100_1006, 0x04).halt, "not from Thumb");
+        assert!(at(0x0100_3007, 0x04).halt, "nothing there to read");
     }
 
     #[test]
