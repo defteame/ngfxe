@@ -57,6 +57,7 @@ ngfxe-app-proto.workspace = true
 # the PC's engines, for the plans' and install flow's tests over the registered builds' caps (out of reach of
 # ngfxe-content's and ngfxe-app-model's layers)
 ngfxe-pc.workspace = true
+ngfxe-syncml.workspace = true
 # a JAD's attributes, held equal to the network's and the cover's readers
 ngfxe-media.workspace = true
 ngfxe-dsp.workspace = true
@@ -430,6 +431,11 @@ required-features = ["tiku"]
 
 [[test]]
 name = "tiku_usb"            # the 6230 on a USB cable: files both ways, a file and an app by Nokia's own function
+harness = false
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_sync"           # the 6230 and a PC keep the same contacts, calendar and notes, over USB and infrared
 harness = false
 required-features = ["tiku"]
 

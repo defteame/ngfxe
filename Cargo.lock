@@ -4385,6 +4385,7 @@ dependencies = [
  "ngfxe-skin",
  "ngfxe-sounds",
  "ngfxe-subsys-lead3",
+ "ngfxe-syncml",
  "ngfxe-testkit",
  "ngfxe-trial-builds",
  "ngfxe-um",

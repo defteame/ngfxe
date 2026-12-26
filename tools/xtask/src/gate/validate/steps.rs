@@ -2367,6 +2367,31 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("tiku"),
+    // the 6230 and ngfxe's own PC synchronised over the USB cable and over infrared: entries both ways, one changed with
+    // the phone's keys, the cable pulled out in the middle, an empty PC, the session's log replayed (needs
+    // NGFXE_FIRMWARES)
+    Row::new(
+        "features-tiku-sync",
+        "a TIKU phone and a PC keep the same contacts, calendar and notes (tiku_sync)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_sync",
+                "--locked",
+            ],
+            "a TIKU phone no longer synchronises with a PC: an entry that did not go over, one doubled after the cable \
+             was out, a session taken when the phone takes none, or the session's log does not replay to its end",
+        ),
+    )
+    .of("tiku"),
     // the speed bench's TIKU machine is the one `ngfxe run` runs: the 6230's idle, call and recorder states made by both
     // from power-on with the same presses, and a stretch of each class from them, byte for byte (`ngfxe-bench same`;
     // ngfxe built with tiku first; the 6230's die from ngfxe factory's cache, without which the trial fails)
