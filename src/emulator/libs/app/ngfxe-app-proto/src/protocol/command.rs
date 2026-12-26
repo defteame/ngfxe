@@ -172,6 +172,12 @@ pub enum PhoneCommand {
         #[serde(default)]
         files: Vec<MailFile>,
     },
+    /// Contacts and calendar entries for the phone: the emulated operator's Sync service keeps them, and the phone gets
+    /// them when its own Sync program next synchronises.
+    SyncIn {
+        /// The files they are in (.vcf, .vcs, .ics; at most `ngfxe_app_model::sync::FILES_MAX` octets together).
+        files: Vec<MailFile>,
+    },
     /// A Java app offered over the air: the emulated operator's home page lists it, and the phone's browser and
     /// installer take it. Both files travel as `data:` URLs (at most `ngfxe_app_model::ota::JAD_MAX` and `JAR_MAX`
     /// octets); a notice follows once the network has it.
@@ -394,16 +400,7 @@ impl PhoneCommand {
                 files,
             } => {
                 use ngfxe_app_model::mail::{DEFAULT_FROM, FILES_MAX};
-                let mut taken = Vec::with_capacity(files.len());
-                let mut octets = 0;
-                for f in files {
-                    let (_, data) = ngfxe_app_model::data_url::decode(&f.data_url, "file", FILES_MAX)?;
-                    octets += data.len();
-                    if octets > FILES_MAX {
-                        return Err(ngfxe_app_model::data_url::larger("file", FILES_MAX));
-                    }
-                    taken.push((f.name.clone(), data));
-                }
+                let taken = taken(files, FILES_MAX)?;
                 if taken.is_empty() && text.is_empty() && subject.is_empty() {
                     return Err(String::from("An e-mail needs a subject, a text or a file"));
                 }
@@ -417,6 +414,10 @@ impl PhoneCommand {
                     text: text.clone(),
                     files: taken,
                 }
+            }
+            PhoneCommand::SyncIn { files } => {
+                use ngfxe_app_model::sync::{FILES_MAX, entries};
+                PhoneCmd::Sync(entries(&taken(files, FILES_MAX)?)?)
             }
             PhoneCommand::OtaOffer { jad, jar } => {
                 use ngfxe_app_model::ota::{JAD_MAX, JAR_MAX, from_data_url};
@@ -1451,4 +1452,19 @@ impl Command {
         let v: serde_json::Value = serde_json::from_str(text).map_err(|e| JsonError(e.to_string()))?;
         Command::from_value(&v)
     }
+}
+
+/// The octets of `files` under their names, `max` altogether, or why not.
+fn taken(files: &[MailFile], max: usize) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut taken = Vec::with_capacity(files.len());
+    let mut octets = 0;
+    for f in files {
+        let (_, data) = ngfxe_app_model::data_url::decode(&f.data_url, "file", max)?;
+        octets += data.len();
+        if octets > max {
+            return Err(ngfxe_app_model::data_url::larger("file", max));
+        }
+        taken.push((f.name.clone(), data));
+    }
+    Ok(taken)
 }

@@ -33,6 +33,7 @@ const phone = (
     battery_charge: true,
     mail,
     stream,
+    sync: "no",
   },
 });
 const shown = (rows: ReturnType<typeof serviceRows>) => rows.map((r) => `${serviceTitle(r)} | ${r.what}`);

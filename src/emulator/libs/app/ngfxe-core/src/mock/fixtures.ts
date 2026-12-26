@@ -171,6 +171,7 @@ export const MOCK_FACE: Face = {
     battery_charge: true,
     mail: "no",
     stream: "no",
+    sync: "no",
   },
 };
 

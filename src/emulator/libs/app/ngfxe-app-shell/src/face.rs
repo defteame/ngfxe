@@ -250,6 +250,7 @@ fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities {
         battery_charge: a.battery_charge,
         mail: program_of(a.mail),
         stream: program_of(a.stream),
+        sync: program_of(a.sync),
     }
 }
 

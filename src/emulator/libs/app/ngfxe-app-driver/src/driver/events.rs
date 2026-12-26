@@ -6,7 +6,7 @@
 
 use ngfxe_app_model::command::Notice;
 use ngfxe_emu_proto::api::Event;
-use ngfxe_emu_proto::payload::{HostPoint, InputKind, PowerKind, ShotCause, SnapshotCause};
+use ngfxe_emu_proto::payload::{HostPoint, InputKind, PowerKind, ShotCause, SnapshotCause, SyncReport};
 use ngfxe_hostlink::Opens;
 use ngfxe_hostlink::frontend::{self};
 
@@ -115,6 +115,54 @@ impl<E: Opens> Phone<E> {
             files,
         })));
         Self::notice(h, notice);
+    }
+
+    /// What the operator's Sync service tells, for the page: the entries it keeps as records, and as files to save.
+    fn sync_told<H: Host>(h: &mut H, r: SyncReport) {
+        use ngfxe_app_model::{data_url, sync};
+        use ngfxe_app_proto::protocol::{MailFile, SyncCounts, SyncKept, SyncStage, SyncStore, SyncView};
+        use ngfxe_emu_proto::payload;
+        let unix = u64::try_from(h.unix()).unwrap_or(0);
+        let kept = r.entries.map(|entries| {
+            let k = sync::kept(&entries);
+            let files = sync::files(&k, unix);
+            SyncKept {
+                files: files
+                    .into_iter()
+                    .map(|(name, media, text)| MailFile {
+                        name: String::from(name),
+                        data_url: data_url::encode(media, text.as_bytes()),
+                    })
+                    .collect(),
+                contacts: k.contacts,
+                calendar: k.calendar,
+            }
+        });
+        h.post(PageEvent::Sync(Box::new(SyncView {
+            stage: match r.stage {
+                payload::SyncStage::None => SyncStage::None,
+                payload::SyncStage::Running => SyncStage::Running,
+                payload::SyncStage::Done => SyncStage::Done,
+                payload::SyncStage::Ended => SyncStage::Ended,
+                payload::SyncStage::Silent => SyncStage::Silent,
+            },
+            counts: r
+                .counts
+                .iter()
+                .map(|c| SyncCounts {
+                    store: match c.store {
+                        payload::SyncStore::Contacts => SyncStore::Contacts,
+                        payload::SyncStore::Calendar => SyncStore::Calendar,
+                    },
+                    added: c.added,
+                    changed: c.changed,
+                    deleted: c.deleted,
+                    sent: c.sent,
+                    refused: c.refused,
+                })
+                .collect(),
+            kept,
+        })));
     }
 
     pub(super) fn drain<H: Host>(&mut self, h: &mut H) {
@@ -257,6 +305,7 @@ impl<E: Opens> Phone<E> {
                 Event::MailSent {
                     id, to, subject, parts, ..
                 } => self.mail_sent(h, id, to, subject, parts),
+                Event::Sync(r) => Self::sync_told(h, r),
                 Event::SoundRequest { sha256 } => self.sound_ask(h, sha256),
                 // what the network made of a suite offered over the air: said, and kept where the person's was taken
                 Event::OtaOffered(a) => self.ota_answered(h, &a),

@@ -64,6 +64,9 @@ import type {
   SkinOpened,
   SnapshotInfo,
   Support,
+  SyncCounts,
+  SyncKept,
+  SyncStage,
   VariantOffer,
   Via,
   DspMode,
@@ -736,6 +739,29 @@ export interface MailSlice {
   forgetMail(): void;
 }
 
+// The operator's Sync service (`./sync.ts`)
+
+/** What the Sync service of the running phone's operator told last. */
+export interface SyncShown {
+  stage: SyncStage;
+  counts: SyncCounts[];
+  /** What it keeps. */
+  kept: SyncKept;
+  /** When the last synchronisation ended, by the page's clock, where the page saw it end. */
+  at: number | null;
+}
+
+/** The slice's fields and actions. */
+export interface SyncSlice {
+  sync: SyncShown;
+  /** Contacts and calendar files put into the service (`sync_in`), or a word why not. */
+  addToSync(files: readonly File[]): Promise<void>;
+  /** All it keeps handed to the browser to save, as the files address books and calendars import. */
+  saveSync(): void;
+  /** Forgets it: the phone closed, or another opened. */
+  forgetSync(): void;
+}
+
 // A phone's own files (`./files.ts`)
 
 /** A save or an export of a phone's files under way, and how far it has come (`of` 0: not known yet). */
@@ -1093,6 +1119,7 @@ export interface AppState
     ContentSlice,
     PhonesSlice,
     MailSlice,
+    SyncSlice,
     MmsSlice,
     FilesSlice,
     PersonalSlice,

@@ -308,12 +308,17 @@ link on the operator's home page, plays 32 seconds of test sounds from inside ng
 7610 gets its access point with the operator's settings. On the 6600 choose it once: open RealOne, then *Options*,
 *Settings*, *Connection*, *Network*, and set *Default access point* to *ngfxe*.
 
-Browsing, multimedia messages, e-mail and streams need the operator's settings. The network sends them to a new phone
-once, about 15 seconds after it first registers. Save them when the phone shows them. If the phone is switched off
-before they arrive, or its network is off, they come at a later start. Once they have arrived, they don't come by
-themselves again: to get them again, choose *Send all settings* in the *Phone* menu. That is also the way for a phone
-kept from an earlier version. A phone reset to its factory state gets them as a new one does, and so does one started
-from a snapshot from before they arrived.
+The same three phones have a Sync program. *Synchronisation…*, under *Network* too, holds contacts, calendar entries and
+to-dos inside ngfxe: add .vcf, .vcs or .ics files there, then synchronise on the phone, and both have the same. The
+phone's own entries come there too, and *Save all* saves them as files address books and calendars import. To delete
+an entry, delete it on the phone: the next synchronisation takes it away here too.
+
+Browsing, multimedia messages, e-mail, streams and synchronisation need the operator's settings. The network sends them
+to a new phone once, about 15 seconds after it first registers. Save them when the phone shows them. If the phone is
+switched off before they arrive, or its network is off, they come at a later start. Once they have arrived, they don't
+come by themselves again: to get them again, choose *Send all settings* in the *Phone* menu. That is also the way for a
+phone kept from an earlier version. A phone reset to its factory state gets them as a new one does, and so does one
+started from a snapshot from before they arrived.
 
 A text message the phone receives goes to its SIM card first. The card is kept with the phone between starts, with
 its contacts and messages. *Reset to factory state…*, in the phone's ⋯ menu on Home, puts a new one in.

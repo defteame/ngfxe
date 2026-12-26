@@ -63,6 +63,7 @@ export {
   SOUNDS_KEPT_MAX,
   SOUNDS_KEPT_MIN,
   SPEECH_CODECS,
+  SYNC_FILES_MAX,
   WEB_CAPABILITIES,
   WEB_DEFAULT_KEYS,
 } from "./generated/protocol.ts";

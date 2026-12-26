@@ -13,3 +13,5 @@ export const loadInstanceDialog = () => import("./InstanceDialog").then((m) => m
 /** What is asked before files go on a memory card. */
 export const loadCardAsks = () => import("./CardAsks").then((m) => m.CardAsks);
 export const loadMemoryCardDialog = () => import("./MemoryCardDialog").then((m) => m.MemoryCardDialog);
+/** *Synchronisation…* of the running phone. */
+export const loadSyncDialog = () => import("./SyncDialog").then((m) => m.SyncDialog);

@@ -432,6 +432,12 @@ fn every_phone_command() -> Vec<PhoneCommand> {
                 data_url: "data:image/jpeg;base64,/9g=".into(),
             }],
         },
+        PhoneCommand::SyncIn {
+            files: vec![MailFile {
+                name: "Ann.vcf".into(),
+                data_url: "data:text/vcard;base64,QkVHSU46VkNBUkQKTjpBbm4KRU5EOlZDQVJECg==".into(),
+            }],
+        },
         PhoneCommand::OtaOffer {
             jad: "data:text/vnd.sun.j2me.app-descriptor;base64,TUlEbGV0LU5hbWU6IEE=".into(),
             jar: "data:application/java-archive;base64,UEsDBA==".into(),
@@ -496,6 +502,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::Settings { .. }
             | PhoneCommand::MmsIn { .. }
             | PhoneCommand::MailIn { .. }
+            | PhoneCommand::SyncIn { .. }
             | PhoneCommand::OtaOffer { .. }
             | PhoneCommand::Pause
             | PhoneCommand::Resume
@@ -1518,14 +1525,19 @@ fn the_settings_command_asks_for_all_when_it_names_no_kind() {
         SettingsKind::Mms,
         SettingsKind::Ptt,
         SettingsKind::Mail,
+        SettingsKind::Sync,
     ] {
         // a kind added fails to compile here until it is listed in `read::SETTINGS_KINDS`
         match k {
-            SettingsKind::All | SettingsKind::Internet | SettingsKind::Mms | SettingsKind::Ptt | SettingsKind::Mail => {
-            }
+            SettingsKind::All
+            | SettingsKind::Internet
+            | SettingsKind::Mms
+            | SettingsKind::Ptt
+            | SettingsKind::Mail
+            | SettingsKind::Sync => {}
         }
     }
-    assert_eq!(read::SETTINGS_KINDS.len(), 5, "every kind's name");
+    assert_eq!(read::SETTINGS_KINDS.len(), 6, "every kind's name");
     assert!(Command::from_json(r#"{"type":"phone","cmd":"settings","what":"wap"}"#).is_err());
 }
 

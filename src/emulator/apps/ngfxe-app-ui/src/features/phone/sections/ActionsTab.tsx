@@ -27,6 +27,7 @@ import {
   PauseIcon,
   PhoneIcon,
   PhoneOffIcon,
+  RefreshCwIcon,
   PlayIcon,
   PowerIcon,
   RadioIcon,
@@ -50,6 +51,7 @@ import { addsByCard, hostCan, runningEarly, runningFiles, runningInstalls } from
 import { useApp, useAppStore, useCan, useCore } from "../../../store/context";
 import { type PhoneSession } from "../../../store/store";
 import { hasMail, MAIL_IN, MAIL_NONE, mailSentWords } from "../../../model/messages/mail";
+import { hasSync, SYNC } from "../../../model/messages/sync";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
 import { connectorsOf, hasPowerKey, keyTitle } from "../../../model/skin/keys";
@@ -456,6 +458,11 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
               </ActionButton>
             </>
           ) : null}
+          {hasSync(phone.face) ? (
+            <ActionButton icon={<RefreshCwIcon />} onClick={() => act().openDialog("sync")}>
+              {SYNC}
+            </ActionButton>
+          ) : null}
           {java ? (
             <ActionButton icon={<CloudDownloadIcon />} onClick={() => act().openDialog("ota")}>
               {OTA_OFFER}
@@ -486,6 +493,7 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
                   mms: <ImageIcon />,
                   ptt: <RadioIcon />,
                   mail: <MailIcon />,
+                  sync: <RefreshCwIcon />,
                   all: <LayersIcon />,
                 }[what]
               }

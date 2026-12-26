@@ -234,7 +234,8 @@
           "multimedia": true,
           "packet_data": true,
           "pages_end_browser": false,
-          "stream": "no"
+          "stream": "no",
+          "sync": "no"
         },
         "about": "",
         "connectors": [],

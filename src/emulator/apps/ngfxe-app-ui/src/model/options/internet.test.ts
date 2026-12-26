@@ -13,6 +13,7 @@ const phone = (
   packet_data: boolean,
   multimedia = true,
   mail: Face["abilities"]["mail"] = "no",
+  sync: Face["abilities"]["sync"] = "no",
 ): Pick<Face, "names" | "abilities"> => ({
   names,
   abilities: {
@@ -31,6 +32,7 @@ const phone = (
     battery_charge: true,
     mail,
     stream: "no",
+    sync,
   },
 });
 
@@ -43,6 +45,11 @@ describe("the settings offered", () => {
   it("the e-mail program's to a phone that takes them, not to one they are typed into", () => {
     expect(settingsOffered(phone(["send"], true, true, "sent"), on)).toEqual(["internet", "mms", "mail", "all"]);
     expect(settingsOffered(phone(["send"], true, true, "typed"), on)).toEqual(["internet", "mms", "all"]);
+  });
+
+  it("the Sync program's after them", () => {
+    const all = settingsOffered(phone(["send"], true, true, "sent", "sent"), on);
+    expect(all).toEqual(["internet", "mms", "mail", "sync", "all"]);
   });
 
   it("none to a phone without packet data", () => {

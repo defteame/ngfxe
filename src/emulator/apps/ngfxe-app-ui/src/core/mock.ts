@@ -192,7 +192,7 @@ import { checkDemoSkin, type DemoFace } from "./mockSkinCheck";
 import { exportDemoSvg, importDemoSvg } from "./mockSvg";
 import { leftOutWhy } from "./mockIntake";
 import { CARD_ROOMS, demoFiles, mbDown, mbUp, type CardDemo, type DemoCardHeld, type FilesDemo } from "./mockFiles";
-import { demoPersonal, type PersonalDemo } from "./mockPersonal";
+import { DEMO_SYNCED, demoPersonal, type PersonalDemo } from "./mockPersonal";
 import { receivedFiles, type ReceivedDemo } from "./mockReceived";
 import { SEND_DEMO_WAYS, sendQueue, type SendDemo } from "./mockSend";
 import { browserPictures } from "./pictures";
@@ -258,6 +258,7 @@ import type {
   DspMode,
   StorageReport,
   LinkStatus,
+  SyncTold,
 } from "./types";
 
 /** A card's size in bytes, by its size in megabytes as cards are sold (the sectors a new one of each has). */
@@ -629,6 +630,7 @@ function face(
       battery_charge: true,
       mail: "sent",
       stream: "sent",
+      sync: "sent",
     },
   };
 }
@@ -1566,6 +1568,8 @@ export type DemoCore = Core & {
   emitReceived(v: ReceivedView): void;
   /** The phone sent an e-mail, as the core says it. */
   emitMailSent(m: MailSent): void;
+  /** The operator's Sync service tells how the phone's synchronisation goes, as the core says it. */
+  emitSync(e: SyncTold): void;
   /** The demo phone starts or stops using its camera or microphone (its status says so, as a machine's does). */
   useMedia(kind: "camera" | "mic", on: boolean): void;
   /** The words on the camera card the page gave last. */
@@ -2585,6 +2589,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       ev.emit("mailSent", m);
       notice(`E-mail ${m.id} sent to ${m.to.join(", ") || "nobody"}`);
     },
+    emitSync(e) {
+      ev.emit("sync", e);
+    },
     ready(): Promise<CoreInfo> {
       if (opts.start === "held") return new Promise<CoreInfo>(() => undefined);
       if (opts.fail === "start")
@@ -3124,6 +3131,10 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
             `E-mail from ${c.from === "" ? "friend@example.com" : c.from} is in the phone's mailbox (the demo machine ` +
               "has no program to fetch it)",
           );
+          break;
+        case "sync_in":
+          ev.emit("sync", { stage: "none", counts: [], kept: DEMO_SYNCED });
+          notice("The contacts and the calendar are added (the demo machine has no program to synchronise them)");
           break;
         case "ota_offer":
           notice("The operator offers the suite on its home page (the demo machine shows nothing of it)");

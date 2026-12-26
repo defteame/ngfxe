@@ -347,17 +347,18 @@ describe("the commands' registry", () => {
       ["settings", "Send internet settings"],
       ["settings-mms", "Send multimedia settings"],
       ["settings-mail", "Send e-mail settings"],
+      ["settings-sync", "Send Sync settings"],
       ["settings-all", "Send all settings"],
     ];
     expect(settings(as(p.face.names, true))).toEqual(plain);
     expect(settings(as([...p.face.names, "ptt"], false))).toEqual(plain);
     const ptt = as([...p.face.names, "ptt"], true);
-    expect(settings(ptt)).toEqual([plain[0], plain[1], ["settings-ptt", "Send PTT settings"], plain[2], plain[3]]);
+    expect(settings(ptt)).toEqual([plain[0], plain[1], ["settings-ptt", "Send PTT settings"], ...plain.slice(2)]);
     // each asks for its own, in the palette too
     for (const i of itemsFor("palette", ptt).flatMap((g) => g.items.filter((x) => x.id.startsWith("settings")))) {
       i.run();
     }
-    expect(sent).toEqual(["internet", "mms", "ptt", "mail", "all"].map((what) => ({ cmd: "settings", what })));
+    expect(sent).toEqual(["internet", "mms", "ptt", "mail", "sync", "all"].map((what) => ({ cmd: "settings", what })));
   });
 
   it("leaves out what the phone can never use, by its face's abilities, and nothing else", async () => {
@@ -391,8 +392,12 @@ describe("the commands' registry", () => {
       ["mail", "mail-sent", "settings-mail"],
       ["mail", "mail-sent", "settings-mail"],
     ]);
+    expect(lost({ sync: "no" })).toEqual([
+      ["sync", "settings-sync"],
+      ["sync", "settings-sync"],
+    ]);
     // one kind left: no command for them all
-    expect(lost({ multimedia: false, mail: "no" })[0]).toContain("settings-all");
+    expect(lost({ multimedia: false, mail: "no", sync: "no" })[0]).toContain("settings-all");
     expect(lost({ java: false })).toEqual([["ota"], ["ota"]]);
     expect(lost({ content: false })).toEqual([
       ["install", "queue"],

@@ -28,6 +28,7 @@ use ngfxe_app_model::content::received::ReceivedView;
 use ngfxe_app_model::files::FolderHeld;
 use ngfxe_app_model::files::{FilesDeleted, FilesDeleting, FolderMade};
 use ngfxe_app_model::personal::{PersonalFound, PersonalView};
+use ngfxe_media::personal::{Calendar, Contact};
 
 /// What the core sends a page: `{ type: … }` on the wire.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -144,6 +145,9 @@ pub enum Event {
     },
     /// A mail the phone sent through the emulated operator's mail service, which hands it to nobody else.
     MailSent(Box<MailSentView>),
+    /// What the emulated operator's Sync service has to tell: how the phone's synchronisation goes, and what the
+    /// service keeps.
+    Sync(Box<SyncView>),
     /// A file taken into storage for the camera, the microphone or a snapshot: what for, and its path now.
     Imported {
         /// What for.
@@ -515,7 +519,79 @@ pub struct MailSentView {
     pub files: Vec<MailFile>,
 }
 
-/// A file attached to a mail, either way ([`MailSentView`], `PhoneCommand::MailIn`).
+/// How the phone's synchronisation goes and what the operator's Sync service keeps, as a page shows it
+/// ([`Event::Sync`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SyncView {
+    /// Where the last synchronisation stands.
+    pub stage: SyncStage,
+    /// What it did, for each of the service's stores it is about.
+    pub counts: Vec<SyncCounts>,
+    /// What the service keeps, where that may have changed; nothing while the phone is at it.
+    pub kept: Option<SyncKept>,
+}
+
+/// Where a synchronisation of the phone's Sync program stands ([`SyncView`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum SyncStage {
+    /// The phone has not synchronised.
+    None,
+    /// It is at it.
+    Running,
+    /// It finished.
+    Done,
+    /// It said it stops, before the end.
+    Ended,
+    /// It fell silent before the end.
+    Silent,
+}
+
+/// Which of the Sync service's stores.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum SyncStore {
+    /// The contacts.
+    Contacts,
+    /// The calendar, with the to-dos.
+    Calendar,
+}
+
+/// What a synchronisation did to one store so far ([`SyncView`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SyncCounts {
+    /// The store.
+    pub store: SyncStore,
+    /// Entries that came from the phone.
+    pub added: u32,
+    /// Entries the phone changed.
+    pub changed: u32,
+    /// Entries the phone deleted.
+    pub deleted: u32,
+    /// Changes the phone took.
+    pub sent: u32,
+    /// Changes it refused.
+    pub refused: u32,
+}
+
+/// What the Sync service keeps ([`SyncView`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SyncKept {
+    /// The contacts.
+    pub contacts: Vec<Contact>,
+    /// The calendar's entries and the to-dos.
+    pub calendar: Calendar,
+    /// All of them as files address books and calendars import, for *Save all*: none for an empty list.
+    pub files: Vec<MailFile>,
+}
+
+/// A file with its name: attached to a mail, either way ([`MailSentView`], `PhoneCommand::MailIn`), or with contacts
+/// and calendar entries (`PhoneCommand::SyncIn`, [`SyncKept`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MailFile {

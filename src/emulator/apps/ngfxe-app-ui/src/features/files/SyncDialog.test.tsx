@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: MPL-2.0
+// *Synchronisation…* on the demo core: the lists of the operator's Sync service with their true counts, long ones cut
+// to their first rows, files added and all of it saved, and the line on how the phone's synchronisation goes.
+
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import type { DemoCore } from "../../core/mock";
+import type { Contact, SyncKept } from "../../core/types";
+import type { Harness } from "../../test/harness";
+import { runningPhone } from "../../test/app";
+import { SYNC_EMPTY } from "../../model/messages/sync";
+
+const contact = (location: number, name: string): Contact => ({
+  keeper: "phone",
+  location,
+  name,
+  numbers: [{ kind: "mobile", number: `+1555${String(location).padStart(4, "0")}` }],
+  emails: [],
+  addresses: [],
+  urls: [],
+  chats: [],
+  notes: [],
+  group: "",
+});
+
+const FILE = { name: "contacts.vcf", data_url: "data:text/vcard;base64,QkVHSU4=" };
+
+const kept = (contacts: Contact[]): SyncKept => ({
+  contacts,
+  calendar: {
+    events: [],
+    todos: [{ location: 1, text: "Buy bread", due: null, priority: "medium", done: false, alarm: null }],
+    notes: [],
+  },
+  files: [FILE],
+});
+
+const NONE = { added: 0, changed: 0, deleted: 0, sent: 0, refused: 0 };
+
+async function opened(): Promise<{ h: Harness; core: DemoCore; dialog: HTMLElement }> {
+  const h = await runningPhone("dies/ab12-0100/r3/final.nor");
+  act(() => {
+    h.store.getState().openDialog("sync");
+  });
+  return { h, core: h.core as DemoCore, dialog: await screen.findByRole("dialog", { name: "Synchronisation" }) };
+}
+
+describe("Synchronisation", () => {
+  it("opens from the Phone menu, empty, with the settings sent from its own line", async () => {
+    const h = await runningPhone("dies/ab12-0100/r3/final.nor");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("menuitem", { name: "Phone" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Synchronisation…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Synchronisation" });
+    expect(within(dialog).getByText(SYNC_EMPTY)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Add files…" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Save all" })).toBeDisabled();
+    const cmd = vi.spyOn(h.core, "command");
+    await user.click(within(dialog).getByRole("button", { name: "send them first" }));
+    expect(cmd).toHaveBeenCalledWith({ cmd: "settings", what: "sync" });
+  });
+
+  it("shows each list under its own count, a long one by its first rows until all are asked for", async () => {
+    const { core, dialog } = await opened();
+    const user = userEvent.setup();
+    const many = Array.from({ length: 240 }, (_, i) => contact(i + 1, `Name ${String(i + 1).padStart(3, "0")}`));
+    act(() => {
+      core.emitSync({ stage: "none", counts: [], kept: kept(many) });
+    });
+    const contacts = within(dialog).getByRole("region", { name: "Contacts (240)" });
+    expect(within(contacts).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(within(dialog).getByRole("region", { name: "To-do (1)" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(dialog).queryByRole("region", { name: /Calendar/ })).toBeNull();
+    await user.click(within(contacts).getByRole("button", { name: "Show all (240)" }));
+    expect(within(contacts).getAllByRole("listitem")).toHaveLength(240);
+    await user.click(within(contacts).getByRole("button", { name: "Show fewer" }));
+    expect(within(contacts).getAllByRole("listitem")).toHaveLength(5);
+    // a contact whole: it is in no phone's memory here
+    await user.click(within(contacts).getByRole("button", { name: /Name 001/ }));
+    const card = await screen.findByRole("dialog", { name: "Name 001" });
+    expect(within(card).getByText("+15550001")).toBeInTheDocument();
+    expect(within(card).queryByText("Kept in")).toBeNull();
+  });
+
+  it("says how the phone's synchronisation goes, and at its end what changed", async () => {
+    const { core, dialog } = await opened();
+    const line = within(dialog).getByRole("status");
+    expect(line).toBeEmptyDOMElement();
+    act(() => {
+      core.emitSync({ stage: "running", counts: [{ store: "contacts", ...NONE }], kept: null });
+    });
+    expect(line).toHaveTextContent("The phone is synchronising its contacts…");
+    act(() => {
+      core.emitSync({
+        stage: "done",
+        counts: [{ store: "contacts", ...NONE, added: 2, changed: 1 }],
+        kept: kept([contact(1, "Ann"), contact(2, "Bob")]),
+      });
+    });
+    expect(line).toHaveTextContent(/^Synchronised at \d\d:\d\d\. From the phone: 2 contacts added, 1 changed\.$/);
+    expect(within(dialog).getByRole("region", { name: "Contacts (2)" })).toBeInTheDocument();
+  });
+
+  it("adds the files chosen and saves all it keeps", async () => {
+    const { h, dialog } = await opened();
+    const user = userEvent.setup();
+    const cmd = vi.spyOn(h.core, "command");
+    const input = dialog.querySelector<HTMLInputElement>('input[name="sync"]');
+    if (input === null) throw new Error("no file input");
+    fireEvent.change(input, { target: { files: [new File(["BEGIN"], "ann.vcf", { type: "text/vcard" })] } });
+    await waitFor(() => {
+      expect(cmd).toHaveBeenCalledWith({
+        cmd: "sync_in",
+        files: [{ name: "ann.vcf", data_url: "data:text/vcard;base64,QkVHSU4=" }],
+      });
+    });
+    // the demo's service keeps its own phone's contacts then
+    const save = within(dialog).getByRole("button", { name: "Save all" });
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+    const saved = h.store.getState().sync.kept.files.map((f) => f.name);
+    await user.click(save);
+    expect(saved).toEqual(["contacts.vcf", "calendar.ics"]);
+  });
+});

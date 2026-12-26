@@ -117,6 +117,9 @@ export type {
   Space,
   SnapshotInfo,
   Support,
+  SyncCounts,
+  SyncKept,
+  SyncStage,
   Capability,
   CallView,
   CameraChoice,
@@ -215,6 +218,9 @@ import type {
   SkinSaveFiles,
   SkinSaved,
   SnapshotInfo,
+  SyncCounts,
+  SyncKept,
+  SyncStage,
   Unavailable,
   DspMode,
 } from "@ngfxe/core";
@@ -315,6 +321,14 @@ export interface MailSent {
   text: string;
   folder: string;
   files: MailFile[];
+}
+
+/** What the operator's Sync service tells (the protocol's `sync`): how the phone's last synchronisation went, and what
+ *  the service keeps, where that may have changed. */
+export interface SyncTold {
+  stage: SyncStage;
+  counts: SyncCounts[];
+  kept: SyncKept | null;
 }
 
 /** The phone's command that puts an e-mail into its mailbox (`mail_in`). */
@@ -434,6 +448,7 @@ export interface CoreEvents {
   /** A multimedia message the phone sent: its parts are in the phone's folder too. */
   mmsSent: MmsSent;
   mailSent: MailSent;
+  sync: SyncTold;
   /** What is in front of the running phone's camera, small, while previews are wanted (`previewCamera`): `width ×
    *  height` pixels, RGB888 in base64. */
   cameraPreview: CameraPreview;

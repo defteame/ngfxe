@@ -77,6 +77,7 @@ export const SEND: Record<SettingsKind, string> = {
   mms: "Send multimedia settings",
   ptt: "Send PTT settings",
   mail: "Send e-mail settings",
+  sync: "Send Sync settings",
   all: "Send all settings",
 };
 
@@ -96,8 +97,8 @@ export function pttOn(keys: readonly string[], o: Pick<PhoneOptions, "network" |
 }
 
 /** The settings commands offered: none on a phone without packet data; else the internet's, the multimedia messages'
- *  on a phone that has them, push-to-talk's on one with push to talk, the e-mail program's on one that takes them, and
- *  all at once where there is more than one. */
+ *  on a phone that has them, push-to-talk's on one with push to talk, the e-mail and Sync programs' on one that takes
+ *  them, and all at once where there is more than one. */
 export function settingsOffered(
   face: Pick<Face, "names" | "abilities">,
   o: Pick<PhoneOptions, "network" | "poc">,
@@ -107,6 +108,7 @@ export function settingsOffered(
   if (face.abilities.multimedia) kinds.push("mms");
   if (pttOn(face.names, o)) kinds.push("ptt");
   if (face.abilities.mail === "sent") kinds.push("mail");
+  if (face.abilities.sync === "sent") kinds.push("sync");
   return kinds.length > 1 ? [...kinds, "all"] : kinds;
 }
 

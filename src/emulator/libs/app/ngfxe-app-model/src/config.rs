@@ -389,6 +389,7 @@ mod tests {
                 mail: true,
                 stream: true,
                 packet_slots: PdchSlots::Three,
+                sync: true,
             },
         );
         s

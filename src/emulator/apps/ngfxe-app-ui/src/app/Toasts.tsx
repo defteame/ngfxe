@@ -5,7 +5,8 @@
 // - an error the launcher's line or the phone's hint line says while the person looks elsewhere;
 // - the core's answer to a command just given (a text message, a call, a hang-up, the operator's settings), for as long
 //   as its words take to read; news that answers nothing is left to a phone's window, whose bar keeps its live status;
-// - a multimedia message the phone sent, with *Show* opening the sent messages;
+// - a multimedia message or an e-mail the phone sent, with *Show* opening the sent ones;
+// - how the phone's synchronisation ended, with *Show* opening its dialog;
 // - the site's gateway failing a phone that uses it (busy, used up, not answering, offline), at most one in 30 s, and
 //   *back* once it works again (`../model/status/relayWords.ts`), in the warning's place (one id, `GATEWAY_TOAST`),
 //   or the warning taken away where no *back* is said;
@@ -34,7 +35,8 @@
 // One channel an event: a file sent is its toast, and the core's notice of it (`ONE_EVENT_MS`, `SAME_STEP_MS`) leaves
 // the status line. A snapshot the browser's storage refused after its file was saved says so in the file's place, never
 // beside it. An error the open dialog states (the stop dialog's problem) is neither a toast nor on the status line. A
-// multimedia message sent while the sent messages are open shows in their list, with no toast.
+// multimedia message sent while the sent messages are open shows in their list, with no toast; so do an e-mail and a
+// synchronisation.
 
 import { useEffect, useRef } from "react";
 
@@ -49,6 +51,7 @@ import { endSays, waitsForPerson } from "../model/content/says";
 import { EXPORT_INSTANCE } from "../model/files/words";
 import { importWords } from "../model/library/importWords";
 import { failureHint, PHONE_FAILED } from "../model/status/failureWords";
+import { syncLine } from "../model/messages/sync";
 import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
 import { HELD_TOAST_MS, heldHint, heldToast, NO_OUTPUT } from "../model/status/heldWords";
 import { noticeSubject } from "../model/status/noticeSubject";
@@ -74,6 +77,9 @@ const FAILED_WAIT_MS = 300;
 
 /** The gateway's toast: its warning, and *back* in its place. */
 export const GATEWAY_TOAST = "gateway";
+
+/** How a phone's synchronisation ended: the next one's in its place. */
+const SYNC_TOAST = "sync";
 
 /** An import's report's toast: the next import's in its place (a NAND added to the image just imported says so where
  *  the image's own words were), never a stack of them. */
@@ -274,6 +280,20 @@ export function Toasts() {
             },
           },
         });
+      }
+      // the phone's synchronisation seen to end, unless its dialog says so
+      if (s.sync !== before.sync && before.sync.stage === "running" && s.sync.stage !== "running" && s.phone) {
+        const line = s.dialog === "sync" ? null : syncLine(s.sync.stage, s.sync.counts, null);
+        if (line !== null)
+          (line.tone === "done" ? toast.info : toast.warning)(line.text, {
+            id: SYNC_TOAST,
+            action: {
+              label: "Show",
+              onClick: () => {
+                if (store.getState().phone) store.getState().openDialog("sync");
+              },
+            },
+          });
       }
       // an import that left a file out is a warning: the person picked that file
       if (s.report !== before.report && s.report !== null) {

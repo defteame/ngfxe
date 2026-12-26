@@ -313,6 +313,7 @@ pub(crate) mod tests {
                     mail: true,
                     stream: true,
                     packet_slots: PdchSlots::Three,
+                    sync: true,
                 },
                 ..MachineInfo::default()
             }),

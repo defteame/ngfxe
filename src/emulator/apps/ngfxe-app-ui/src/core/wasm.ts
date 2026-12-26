@@ -281,6 +281,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         return ng.on("mail_sent", (e) => {
           emit({ id: e.id, to: e.to, subject: e.subject, text: e.text, folder: e.folder, files: e.files });
         });
+      case "sync":
+        return ng.on("sync", (e) => {
+          emit({ stage: e.stage, counts: e.counts, kept: e.kept ?? null });
+        });
       case "cameraPreview":
         return ng.on("camera_preview", (e) => {
           emit({ width: e.width, height: e.height, rgb: e.rgb });

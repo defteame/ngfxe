@@ -775,6 +775,8 @@ const IOS_SAFARI =
 const PHONE_DIALOGS = [
   ["Incoming text message", "dialog-sms"],
   ["Incoming multimedia message", "dialog-mms"],
+  ["Incoming e-mail", "dialog-mail"],
+  ["Synchronisation", "dialog-sync"],
   ["Java app over the air", "dialog-ota"],
   ["Incoming call", "dialog-call"],
   ["About this phone", "dialog-about"],

@@ -2018,7 +2018,7 @@ folder: string,
 /**
  * Its parts, in order.
  */
-parts: Array<MmsPartView>, } | { "type": "mail_sent" } & MailSentView | { "type": "imported",
+parts: Array<MmsPartView>, } | { "type": "mail_sent" } & MailSentView | { "type": "sync" } & SyncView | { "type": "imported",
 /**
  * What for.
  */
@@ -2508,7 +2508,11 @@ mail: FaceProgram,
 /**
  * Its streaming player, for which the emulated operator's home page has a link to a clip. Not known counts as none.
  */
-stream: FaceProgram, };
+stream: FaceProgram,
+/**
+ * Its own Sync program, for which the emulated operator has a service. Not known counts as none.
+ */
+sync: FaceProgram, };
 
 /**
  * An accessory a connector takes: its id, its name, the key that carries it, and the words for it while plugged in.
@@ -2703,7 +2707,7 @@ next: Array<number>, };
 
 /**
  * A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`],
- * [`FaceAbilities::stream`]).
+ * [`FaceAbilities::stream`], [`FaceAbilities::sync`]).
  */
 export type FaceProgram = "no" | "typed" | "sent";
 
@@ -4089,7 +4093,8 @@ ir: LinkView, };
 export type Look = "photo" | "drawn";
 
 /**
- * A file attached to a mail, either way ([`MailSentView`], `PhoneCommand::MailIn`).
+ * A file with its name: attached to a mail, either way ([`MailSentView`], `PhoneCommand::MailIn`), or with contacts
+ * and calendar entries (`PhoneCommand::SyncIn`, [`SyncKept`]).
  */
 export type MailFile = {
 /**
@@ -5001,6 +5006,10 @@ subject: string,
 text: string,
 /**
  * The files attached (at most `ngfxe_app_model::mail::FILES_MAX` octets together); left out: none.
+ */
+files: Array<MailFile>, } | { "cmd": "sync_in",
+/**
+ * The files they are in (.vcf, .vcs, .ics; at most `ngfxe_app_model::sync::FILES_MAX` octets together).
  */
 files: Array<MailFile>, } | { "cmd": "ota_offer",
 /**
@@ -6139,7 +6148,7 @@ by: Array<Via>, };
 /**
  * Which of the operator's settings the command asks for.
  */
-export type SettingsKind = "all" | "internet" | "mms" | "ptt" | "mail";
+export type SettingsKind = "all" | "internet" | "mms" | "ptt" | "mail" | "sync";
 
 /**
  * A window shortcut, as [`KeyBindings`] lists it.
@@ -7221,6 +7230,80 @@ models: Array<ModelSupport>,
  * The forms a firmware package comes in, and whether a build takes each (the factory's list).
  */
 forms: Array<FormSupport>, };
+
+/**
+ * What a synchronisation did to one store so far ([`SyncView`]).
+ */
+export type SyncCounts = {
+/**
+ * The store.
+ */
+store: SyncStore,
+/**
+ * Entries that came from the phone.
+ */
+added: number,
+/**
+ * Entries the phone changed.
+ */
+changed: number,
+/**
+ * Entries the phone deleted.
+ */
+deleted: number,
+/**
+ * Changes the phone took.
+ */
+sent: number,
+/**
+ * Changes it refused.
+ */
+refused: number, };
+
+/**
+ * What the Sync service keeps ([`SyncView`]).
+ */
+export type SyncKept = {
+/**
+ * The contacts.
+ */
+contacts: Array<Contact>,
+/**
+ * The calendar's entries and the to-dos.
+ */
+calendar: Calendar,
+/**
+ * All of them as files address books and calendars import, for *Save all*: none for an empty list.
+ */
+files: Array<MailFile>, };
+
+/**
+ * Where a synchronisation of the phone's Sync program stands ([`SyncView`]).
+ */
+export type SyncStage = "none" | "running" | "done" | "ended" | "silent";
+
+/**
+ * Which of the Sync service's stores.
+ */
+export type SyncStore = "contacts" | "calendar";
+
+/**
+ * How the phone's synchronisation goes and what the operator's Sync service keeps, as a page shows it
+ * ([`Event::Sync`]).
+ */
+export type SyncView = {
+/**
+ * Where the last synchronisation stands.
+ */
+stage: SyncStage,
+/**
+ * What it did, for each of the service's stores it is about.
+ */
+counts: Array<SyncCounts>,
+/**
+ * What the service keeps, where that may have changed; nothing while the phone is at it.
+ */
+kept: SyncKept | null, };
 
 /**
  * A text message.
@@ -9123,6 +9206,9 @@ export const MAIL_FILES_MAX = 368640;
 
 /** The phone's mailbox at the operator, as a person types it into a phone that takes no settings for it: the phone's address, the server it sends by and fetches from, the user name and a password (`mail::ADDRESS`, `SERVER`, `USER`). */
 export const MAIL_ACCOUNT = { address: "phone@operator", server: "mail.operator", user: "phone", password: "phone" } as const;
+
+/** The octets of the contact and calendar files given to the Sync service at once, at most (`ngfxe_app_model::sync::FILES_MAX`). */
+export const SYNC_FILES_MAX = 4194304;
 
 /** A text to the phone (`ngfxe_net_vocab::sms`): the alphabet it goes in where it can, a place a character (the escape, U+001B, is none); the characters that take two places of it; the places in a message that is a text's only one and in one of several, in that alphabet and in UCS-2; the most messages a text goes in; the most digits of the number and characters of the name it comes from. */
 export const SMS_GSM7 = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\u001bÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";

@@ -359,7 +359,7 @@ pub fn protocol_ts() -> String {
         serde_json::Value::from(ngfxe_app_model::options::POP_PORT_LINE)
     ));
     {
-        use ngfxe_app_model::{mail, mms, ota};
+        use ngfxe_app_model::{mail, mms, ota, sync};
         out.push_str(&format!(
             "\n/** A Java app over the air: a descriptor's and an archive's octets at most, the operator's server's \
              (`ngfxe_app_model::ota::JAD_MAX`, `JAR_MAX`). */\nexport const OTA_JAD_MAX = {};\nexport const \
@@ -398,6 +398,11 @@ pub fn protocol_ts() -> String {
             serde_json::Value::from(mail::SERVER),
             serde_json::Value::from(mail::USER),
             serde_json::Value::from(mail::USER)
+        ));
+        out.push_str(&format!(
+            "\n/** The octets of the contact and calendar files given to the Sync service at once, at most \
+             (`ngfxe_app_model::sync::FILES_MAX`). */\nexport const SYNC_FILES_MAX = {};\n",
+            sync::FILES_MAX
         ));
     }
     {

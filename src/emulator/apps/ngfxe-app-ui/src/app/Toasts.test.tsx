@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clearRecentNotices, useRecentNotices } from "@ngfxe/ui-kit/components/sonner";
 
+import type { DemoCore } from "../core/mock";
 import type { ItemView } from "../core/types";
 import { unsavedWords } from "../model/status/storageWords";
 import type { SentMail, SentMms } from "../store/state";
@@ -459,6 +460,26 @@ describe("the toasts", () => {
     say(false, item(6, first));
     say(false, item(6, { stage: "cancelled", words: "" }));
     await quiet();
+  });
+
+  it("say how the phone's synchronisation ended, unless its dialog does", async () => {
+    const h = await phone();
+    const core = h.core as DemoCore;
+    const counts = [{ store: "contacts" as const, added: 2, changed: 0, deleted: 0, sent: 0, refused: 0 }];
+    act(() => {
+      core.emitSync({ stage: "running", counts: [], kept: null });
+      core.emitSync({ stage: "done", counts, kept: null });
+    });
+    expect(await screen.findByText("Synchronised. From the phone: 2 contacts added.")).toBeTruthy();
+    act(() => {
+      h.store.setState({ dialog: "sync" });
+      core.emitSync({ stage: "running", counts: [], kept: null });
+      core.emitSync({ stage: "ended", counts: [], kept: null });
+    });
+    await act(async () => {
+      await new Promise((ok) => setTimeout(ok, 50));
+    });
+    expect(screen.queryByText(/^The phone stopped before the end/)).toBeNull();
   });
 
   it("keep an answer as long as its words take to read, a short one six seconds", () => {

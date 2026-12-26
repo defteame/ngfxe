@@ -89,6 +89,7 @@ import {
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import type { PhoneCommand, WindowCommand } from "../../../core/types";
 import { hasMail, MAIL_IN, MAIL_NONE, mailSentWords } from "../../../model/messages/mail";
+import { hasSync, SYNC } from "../../../model/messages/sync";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
 import { ADD_FILES, CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
@@ -183,6 +184,7 @@ const SETTINGS_ICONS: Record<SettingsKind, NonNullable<KitItem["icon"]>> = {
   mms: ImageIcon,
   ptt: RadioIcon,
   mail: MailIcon,
+  sync: RefreshCwIcon,
   all: LayersIcon,
 };
 
@@ -276,6 +278,20 @@ const PHONE: readonly PhoneRegistration[] = [
                 hint: mailed === 0 ? MAIL_NONE : undefined,
                 run: () => {
                   ctx.s.openDialog("mail-sent");
+                },
+              },
+            ]
+          : []),
+        // the operator's Sync service: what it keeps, files added to it, and how the phone's synchronisation went
+        ...(hasSync(p.face)
+          ? [
+              {
+                id: "sync",
+                words: SYNC,
+                icon: RefreshCwIcon,
+                keywords: ["sync", "synchronise", "synchronize", "contacts", "calendar", "syncml"],
+                run: () => {
+                  ctx.s.openDialog("sync");
                 },
               },
             ]

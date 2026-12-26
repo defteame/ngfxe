@@ -29,6 +29,7 @@ import {
   loadFilesDialog,
   loadInstanceDialog,
   loadMemoryCardDialog,
+  loadSyncDialog,
 } from "../features/files";
 import { PhoneScreen } from "../features/phone/PhoneScreen";
 import { TryIt } from "../features/try/TryIt";
@@ -94,6 +95,7 @@ const ExportDialog = chunk(loadExportDialog);
 const InstanceDialog = chunk(loadInstanceDialog);
 const MemoryCardDialog = chunk(loadMemoryCardDialog);
 const CardAsks = chunk(loadCardAsks);
+const SyncDialog = chunk(loadSyncDialog);
 
 /** What stands in the place of a part of the page that failed as it was drawn. */
 const failed = (again: () => void) => <PageFailure again={again} />;
@@ -160,6 +162,7 @@ function AppBody() {
   const instanceOpen = useOpenedOnce(useApp((s) => s.instanceOpen !== null));
   const cardOpen = useOpenedOnce(useApp((s) => s.cardOpen !== null));
   const cardAsks = useOpenedOnce(useApp((s) => s.cardAsk !== null || s.cardMissing !== null));
+  const syncOpen = useOpenedOnce(useApp((s) => s.dialog === "sync"));
   const privacyOpen = useOpenedOnce(useApp((s) => s.dialog === "privacy"));
   const [warm, setWarm] = useState(false);
   useEffect(() => {
@@ -317,6 +320,11 @@ function AppBody() {
       {cardAsks ? (
         <Suspense fallback={null}>
           <CardAsks />
+        </Suspense>
+      ) : null}
+      {syncOpen ? (
+        <Suspense fallback={null}>
+          <SyncDialog />
         </Suspense>
       ) : null}
       {sourceOpen ? <ImageSourceDialog /> : null}

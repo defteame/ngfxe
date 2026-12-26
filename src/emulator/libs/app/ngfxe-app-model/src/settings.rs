@@ -29,6 +29,8 @@ pub enum SettingsKind {
     Ptt,
     /// The e-mail program's settings: the operator's mail service and the phone's mailbox.
     Mail,
+    /// The Sync program's settings: the operator's Sync service.
+    Sync,
 }
 
 /// The form of the operator's settings the running phone's firmware takes.
@@ -84,6 +86,10 @@ pub struct Asked {
     pub stream: bool,
     /// The phone's streaming player takes its access point from the operator.
     pub stream_taken: bool,
+    /// The network has the operator's Sync service.
+    pub sync: bool,
+    /// The phone's Sync program takes its settings from the operator.
+    pub sync_taken: bool,
     /// What its firmware takes.
     pub phone: SettingsForm,
     /// Its note in its own words, where they were read on its build.
@@ -115,20 +121,26 @@ pub const NO_PTT_SERVICE: &str = "Nothing was sent: turn on Push-to-talk service
 /// The answer for e-mail settings to a phone without an e-mail program that takes them.
 pub const NO_MAIL: &str = "Nothing was sent: this phone takes no e-mail settings from the operator.";
 
+/// The answer for Sync settings to a phone without a Sync program that takes them.
+pub const NO_SYNC: &str = "Nothing was sent: this phone takes no Sync settings from the operator.";
+
 /// What the settings sent carry: the kind asked, or for every settings what the phone takes here (`ptt`, `mail`,
-/// `stream`: the push-to-talk client's, the e-mail program's and the streaming player's go).
-fn carried(a: &Asked, ptt: bool, mail: bool, stream: bool) -> String {
+/// `stream`, `sync`: the push-to-talk client's, the e-mail program's, the streaming player's and the Sync program's
+/// go).
+fn carried(a: &Asked, ptt: bool, mail: bool, stream: bool, sync: bool) -> String {
     let kinds = match a.what {
         SettingsKind::Internet => vec!["internet"],
         SettingsKind::Mms => vec!["multimedia"],
         SettingsKind::Ptt => vec!["push-to-talk"],
         SettingsKind::Mail => vec!["e-mail"],
+        SettingsKind::Sync => vec!["Sync"],
         SettingsKind::All => [
             (true, "internet"),
             (a.mms, "multimedia"),
             (ptt, "push-to-talk"),
             (mail, "e-mail"),
             (stream, "streaming"),
+            (sync, "Sync"),
         ]
         .into_iter()
         .filter_map(|(goes, kind)| goes.then_some(kind))
@@ -171,6 +183,16 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
             return (false, Notice::error(crate::mail::NO_SERVICE));
         }
     }
+    // and the Sync program's
+    let sync = a.sync_taken && a.phone == SettingsForm::ClientProvisioning;
+    if a.what == SettingsKind::Sync {
+        if !sync {
+            return (false, Notice::error(NO_SYNC));
+        }
+        if !a.sync {
+            return (false, Notice::error(crate::mail::NO_SERVICE));
+        }
+    }
     let when = if a.registered {
         ""
     } else {
@@ -178,7 +200,7 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
     };
     // the streaming player's go with everything alone
     let stream = a.stream && a.stream_taken && a.phone == SettingsForm::ClientProvisioning;
-    let what = carried(a, ptt && a.poc, mail && a.mail, stream);
+    let what = carried(a, ptt && a.poc, mail && a.mail, stream, sync && a.sync);
     let mail_sent = mail && a.mail && matches!(a.what, SettingsKind::All | SettingsKind::Mail);
     let say = |how: &str| {
         let mut answer = format!("The operator sends its {what}{when}: {how}");
@@ -237,6 +259,8 @@ mod tests {
         mail_first: false,
         stream: false,
         stream_taken: false,
+        sync: false,
+        sync_taken: false,
         phone: SettingsForm::Ota,
         note: Some(OTA),
         what: SettingsKind::Internet,
@@ -563,6 +587,7 @@ mod tests {
                 SettingsKind::Internet,
                 SettingsKind::Mms,
                 SettingsKind::Mail,
+                SettingsKind::Sync,
                 SettingsKind::Ptt,
             ] {
                 for (cell, internet, registered, poc) in [
@@ -581,6 +606,8 @@ mod tests {
                         mail_first: true,
                         stream: true,
                         stream_taken: true,
+                        sync: cell && internet,
+                        sync_taken: true,
                         poc,
                         ptt: true,
                         phone,

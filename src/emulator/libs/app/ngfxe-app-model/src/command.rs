@@ -11,7 +11,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use ngfxe_emu_proto::payload::MmsPart;
+use ngfxe_emu_proto::payload::{MmsPart, SyncEntry};
 
 use crate::keycode::{Code, Mods};
 use crate::keymap::KeyMap;
@@ -149,6 +149,8 @@ pub enum PhoneCmd {
         /// The files, each its name and its octets.
         files: Vec<(String, Vec<u8>)>,
     },
+    /// Contacts, calendar entries and to-dos into the operator's Sync service, for the phone's next synchronisation.
+    Sync(Vec<SyncEntry>),
     /// An identified accessory put on the Pop-Port's accessory line or pulled from it, as the machine has it when
     /// applied: both by id.
     Accessory {

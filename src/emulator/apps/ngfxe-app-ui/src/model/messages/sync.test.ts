@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MPL-2.0
+// Synchronisation's words: what it changed, on either side, and why it stopped.
+
+import { describe, expect, it } from "vitest";
+
+import type { SyncCounts } from "../../core/types";
+import { changesWords, hasSync, syncLine } from "./sync";
+
+const counts = (store: SyncCounts["store"], some: Partial<SyncCounts>): SyncCounts => ({
+  store,
+  added: 0,
+  changed: 0,
+  deleted: 0,
+  sent: 0,
+  refused: 0,
+  ...some,
+});
+
+describe("synchronisation's words", () => {
+  it("count what the phone did here, what went to it, and what it did not take", () => {
+    expect(changesWords([counts("contacts", { added: 2, changed: 1 })])).toBe(
+      "From the phone: 2 contacts added, 1 changed.",
+    );
+    expect(changesWords([counts("contacts", { deleted: 1, sent: 3 }), counts("calendar", { added: 1, sent: 1 })])).toBe(
+      "From the phone: 1 contact deleted; 1 calendar entry added. To the phone: 3 contacts, 1 calendar entry.",
+    );
+    expect(changesWords([counts("contacts", { refused: 1 }), counts("calendar", { refused: 2 })])).toBe(
+      "The phone did not take 1 contact and 2 calendar entries.",
+    );
+    expect(changesWords([counts("contacts", {})])).toBe("");
+  });
+
+  it("say how the last one stands", () => {
+    expect(syncLine("none", [], null)).toBeNull();
+    expect(syncLine("running", [], null)?.text).toBe("The phone is synchronising…");
+    expect(syncLine("running", [counts("contacts", {}), counts("calendar", {})], null)?.text).toBe(
+      "The phone is synchronising its contacts and calendar…",
+    );
+    expect(syncLine("done", [counts("contacts", {})], "16:42")).toEqual({
+      tone: "done",
+      text: "Synchronised at 16:42. Nothing had changed.",
+    });
+    expect(syncLine("done", [counts("contacts", { sent: 1 })], null)?.text).toBe(
+      "Synchronised. To the phone: 1 contact.",
+    );
+    const cut = syncLine("silent", [counts("contacts", { added: 1 })], "16:42");
+    expect(cut?.tone).toBe("stopped");
+    expect(cut?.text).toMatch(/^The phone has not answered for two minutes\..* From the phone: 1 contact added\.$/);
+    expect(syncLine("ended", [], null)?.text).toMatch(/^The phone stopped before the end\./);
+  });
+
+  it("are for a phone with a Sync program", () => {
+    const of = (sync: "no" | "sent") => hasSync({ abilities: { sync } as never });
+    expect([of("no"), of("sent")]).toEqual([false, true]);
+  });
+});

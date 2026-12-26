@@ -29,6 +29,7 @@ export type DialogName =
   | "mms-sent"
   | "mail"
   | "mail-sent"
+  | "sync"
   | "ota"
   | "call"
   | "editor"

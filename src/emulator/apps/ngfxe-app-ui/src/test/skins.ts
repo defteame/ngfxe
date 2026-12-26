@@ -64,6 +64,7 @@ export function barFace(w = 128, h = 128, skins: Skin[] = [], names: string[] = 
       battery_charge: true,
       mail: "no",
       stream: "no",
+      sync: "no",
     },
   };
 }

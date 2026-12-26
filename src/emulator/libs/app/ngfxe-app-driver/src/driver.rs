@@ -796,6 +796,11 @@ impl<E: Opens> Phone<E> {
         self.s.options().net.cell.mail_on()
     }
 
+    /// Whether the phone's network has the operator's Sync service.
+    fn has_sync(&self) -> bool {
+        self.s.options().net.cell.sync_on()
+    }
+
     /// The network and the phone as a text or a call to the phone finds them.
     fn asked(&self) -> ngfxe_app_model::sms::Asked {
         ngfxe_app_model::sms::Asked {
@@ -996,6 +1001,8 @@ impl<E: Opens> Phone<E> {
                     mail_first: self.s.mail_first_opening().is_some(),
                     stream: self.s.options().net.cell.stream_on(),
                     stream_taken: self.s.handset().stream,
+                    sync: self.has_sync(),
+                    sync_taken: self.s.handset().sync,
                     phone: self.settings_form(),
                     note: self.s.settings_note().map(|n| NoteWords {
                         received: n.received,
@@ -1010,6 +1017,7 @@ impl<E: Opens> Phone<E> {
                         SettingsKind::Mms => SettingsFormat::Mms,
                         SettingsKind::Ptt => SettingsFormat::Ptt,
                         SettingsKind::Mail => SettingsFormat::Mail,
+                        SettingsKind::Sync => SettingsFormat::Sync,
                     };
                     self.s.command(Command::SettingsIn { format });
                 }
@@ -1047,6 +1055,14 @@ impl<E: Opens> Phone<E> {
                 if send {
                     let parts = ngfxe_app_model::mail::parts(&text, files);
                     self.s.command(Command::MailIn { from, subject, parts });
+                }
+                Self::notice(h, notice);
+            }
+            // entries for the phone's Sync program: with the operator's Sync service until the phone synchronises
+            PhoneCmd::Sync(entries) => {
+                let (send, notice) = ngfxe_app_model::sync::sync_in(self.has_sync(), &entries);
+                if send {
+                    self.s.command(Command::SyncIn { entries });
                 }
                 Self::notice(h, notice);
             }

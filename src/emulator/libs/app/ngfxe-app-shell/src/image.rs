@@ -331,6 +331,7 @@ fn machine_info(facts: &BoardCard, config: String, ident: Option<(&str, &str, &s
             mail: face.abilities.mail != ngfxe_app_proto::face::FaceProgram::No,
             stream: face.abilities.stream != ngfxe_app_proto::face::FaceProgram::No,
             packet_slots: slots_of_board(facts.board_id),
+            sync: face.abilities.sync != ngfxe_app_proto::face::FaceProgram::No,
         },
         face,
     }

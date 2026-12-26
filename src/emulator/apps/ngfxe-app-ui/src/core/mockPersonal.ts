@@ -14,6 +14,7 @@ import type {
   PersonalKept,
   PersonalList,
   PersonalRow,
+  SyncKept,
   TextMessage,
 } from "./types";
 
@@ -237,6 +238,15 @@ const ALL: Personal = {
   messages: [...MESSAGES, ...TEMPLATES],
   calendar: CALENDAR,
   calls: CALLS,
+};
+/** What the operator's Sync service keeps once files are added on the demo: the phone's own contacts and calendar. */
+export const DEMO_SYNCED: SyncKept = {
+  contacts: CONTACTS.filter((c) => c.keeper === "phone"),
+  calendar: { ...CALENDAR, notes: [] },
+  files: [
+    { name: "contacts.vcf", data_url: `data:text/vcard;base64,${btoa("BEGIN:VCARD\r\nEND:VCARD\r\n")}` },
+    { name: "calendar.ics", data_url: `data:text/calendar;base64,${btoa("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")}` },
+  ],
 };
 const NONE: Personal = { contacts: null, messages: null, calendar: null, calls: null };
 

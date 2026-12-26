@@ -376,10 +376,12 @@ pub struct FaceAbilities {
     pub mail: FaceProgram,
     /// Its streaming player, for which the emulated operator's home page has a link to a clip. Not known counts as none.
     pub stream: FaceProgram,
+    /// Its own Sync program, for which the emulated operator has a service. Not known counts as none.
+    pub sync: FaceProgram,
 }
 
 /// A program of the phone's own that uses a service on the network ([`FaceAbilities::mail`],
-/// [`FaceAbilities::stream`]).
+/// [`FaceAbilities::stream`], [`FaceAbilities::sync`]).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
@@ -439,6 +441,7 @@ impl Default for FaceAbilities {
             battery_charge: true,
             mail: FaceProgram::No,
             stream: FaceProgram::No,
+            sync: FaceProgram::No,
         }
     }
 }

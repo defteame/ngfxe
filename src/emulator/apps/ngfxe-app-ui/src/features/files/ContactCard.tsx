@@ -20,7 +20,7 @@ const NUMBER: Record<ContactNumberKind, string> = {
   fax: "Fax",
 };
 
-function factsOf(c: Contact): { name: string; value: string }[] {
+function factsOf(c: Contact, keeper: boolean): { name: string; value: string }[] {
   const of = (name: string, values: readonly string[]) => values.map((value) => ({ name, value }));
   return [
     ...c.numbers.map((n) => ({ name: NUMBER[n.kind], value: n.number })),
@@ -30,18 +30,21 @@ function factsOf(c: Contact): { name: string; value: string }[] {
     ...of("Chat", c.chats),
     ...of("Note", c.notes),
     ...of("Group", c.group === "" ? [] : [c.group]),
-    { name: "Kept in", value: c.keeper === "sim" ? "SIM card" : "Phone" },
+    ...of("Kept in", keeper ? [c.keeper === "sim" ? "SIM card" : "Phone"] : []),
   ];
 }
 
 export function ContactCard({
   contact,
   beside,
+  keeper = true,
   onClose,
 }: {
   contact: Contact | null;
   /** A running phone stays in sight beside it. */
   beside: boolean;
+  /** Whether it says where the contact is kept: a phone's own does. */
+  keeper?: boolean;
   onClose: () => void;
 }) {
   // the contact as it was, while the dialog closes
@@ -64,7 +67,7 @@ export function ContactCard({
       <div className="@container flex flex-col gap-4" data-contact-card="">
         <Avatar id={`${c.keeper} ${c.location}`} name={c.name} picture={c.picture} />
         <KeyValueList>
-          {factsOf(c).map((f, i) => (
+          {factsOf(c, keeper).map((f, i) => (
             <KeyValue key={`${i} ${f.name}`} label={f.name}>
               <span className="wrap-anywhere whitespace-pre-wrap select-text" dir="auto">
                 {f.value}
