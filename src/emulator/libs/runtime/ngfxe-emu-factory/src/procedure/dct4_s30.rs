@@ -91,7 +91,8 @@ pub(crate) fn build(
     key: Key,
 ) -> Result<Box<Stamp>, FactoryError> {
     dct4_ppm::build_with(r, host, opts, files, key, (PROCEDURE, REVISION), |laid, store, say| {
-        let stage = (stage_c_on(r.board.id), FACTORY_SET_AT, POWER_OFF_AT, FACTORY_SET_ANSWER);
+        let times = (FACTORY_SET_AT, POWER_OFF_AT);
+        let stage = (stage_c_on(r.board.id), times, FACTORY_SET_ANSWER, &[][..]);
         make::stage_c_media(r, host, opts, stage, (laid, store), Vec::new(), None, say)
     })
 }

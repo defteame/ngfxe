@@ -77,8 +77,8 @@ fn blocks_written(nand: &[u8]) -> usize {
 /// The die, made in an in-memory cache from 05.50's installer (found by its pins' name), by the first boot:
 ///
 /// - the stamp: the procedure's revision, the DSPs' own code and the content member in the key; stage A's answer
-///   (`0x45`, result 1) and the content found in what the phone wrote, file by file; FINAL; stage C's three answers
-///   (the boot, the full factory set, the power-off) and the phone off; the NAND named beside the die; no bring-up
+///   (`0x45`, result 1) and the content found in what the phone wrote, file by file; FINAL; stage C's four answers
+///   (the boot, the full factory set, the hardware version, the power-off) and the phone off; the NAND named beside the die; no bring-up
 ///   mark. A second request is served from the cache.
 /// - the NOR: the MCU image the pins name at 0, the language pack over the window, its area's rest erased, the
 ///   phone's own storage written; the NAND: the stamp's, its blocks formatted and the content's pages written.
@@ -145,7 +145,7 @@ fn first_boot(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     c.ok("FINAL", s.final_lay.is_some())?;
     let sc = s.stage_c.as_ref().ok_or_else(|| fail("no stage C"))?;
     c.eq(
-        "stage C: the boot, the full factory set and the power-off answered, the phone off after",
+        "stage C: the boot, the full factory set, the hardware version and the power-off answered, the phone off after",
         (
             sc.answers.iter().map(|x| x.what.as_str()).collect::<Vec<_>>(),
             sc.answers
@@ -156,6 +156,7 @@ fn first_boot(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
             vec![
                 "the boot: NORMAL mode announced (C0 01)",
                 dct4_tiku::FACTORY_SET_ANSWER,
+                dct4_tiku::VERSION_ANSWER,
                 "power off: 68 00",
             ],
             true,

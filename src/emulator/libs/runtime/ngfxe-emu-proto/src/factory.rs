@@ -33,7 +33,7 @@ pub const PROCEDURE_REVISIONS: [(&str, u32, bool); 7] = [
     ("dct4-areas", 1, false),
     ("dct4-ppm", 1, false),
     ("dct4-s30", 1, false),
-    ("dct4-tiku", 3, false),
+    ("dct4-tiku", 4, false),
     ("dct4-wd2", 6, true),
 ];
 

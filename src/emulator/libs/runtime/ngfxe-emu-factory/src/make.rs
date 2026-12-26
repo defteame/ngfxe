@@ -666,7 +666,7 @@ pub(crate) fn answered(
 }
 
 /// Stage C on a board of several media: the procedure's options `o` with its factory set at `set_at` and its power-off
-/// at `off_at` (answered as `set`), the NOR `laid` and the other media `media` by slot, the recipe's DSP; the
+/// at `off_at` (answered as `set`), what it asks between them (`asked`), the NOR `laid` and the other media `media` by slot, the recipe's DSP; the
 /// factory set, the switch-off, the answers checked, then ngfxe's own settings written into the die's `store`. `warm`
 /// as [`stage_c`]'s.
 #[allow(
@@ -679,7 +679,12 @@ pub(crate) fn stage_c_media(
     r: &BuildRecipe,
     host: &dyn Host,
     opts: &Options,
-    (o, set_at, off_at, set): (ngfxe_emu_proto::options::SessionOptions, u64, u64, &'static str),
+    (o, times, set, asked): (
+        ngfxe_emu_proto::options::SessionOptions,
+        (u64, u64),
+        &'static str,
+        &[stages::Asked],
+    ),
     (laid, store): (&[u8], Store),
     media: Vec<(ngfxe_emu_proto::common::MediaSlot, ngfxe_emu_session::Input<Vec<u8>>)>,
     warm: Option<Vec<u8>>,
@@ -701,7 +706,7 @@ pub(crate) fn stage_c_media(
     if opts.keep_work {
         write(host, &work(&r.build, "stageC.log"), c.log().as_bytes())?;
     }
-    let (answers, at, why) = stages::factory_set_check_at(&c, (set_at, off_at), set)?;
+    let (answers, at, why) = stages::factory_set_check_at(&c, times, set, asked)?;
     let mut c = answered(c, answers, (at, why), say);
     settings(r, &mut c.die, store, say)?;
     Ok(c)

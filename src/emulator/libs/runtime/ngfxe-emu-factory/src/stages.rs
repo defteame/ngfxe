@@ -206,6 +206,19 @@ pub struct Answer {
     pub bytes: Vec<u8>,
 }
 
+/// A request a stage C sends between the factory set and the power-off, and the answer it wants.
+#[derive(Clone, Copy, Debug)]
+pub struct Asked {
+    /// The step it is sent at.
+    pub at: u64,
+    /// The type of the message that answers it.
+    pub msg_type: u8,
+    /// Whether that message's payload is the answer wanted.
+    pub ok: fn(&[u8]) -> bool,
+    /// The answer, as the stamp names it.
+    pub what: &'static str,
+}
+
 /// Stage C's answers in order: the boot announced NORMAL (`C0 01`), the factory set answered `NVD_SET_DEFAULT_RESP`
 /// with status 0, the power-off answered `68 00`, and the phone switched itself off after the request.
 ///
@@ -217,11 +230,12 @@ pub fn factory_set_check(run: &Run) -> Result<(Vec<Answer>, u64, String), Factor
         run,
         (FACTORY_SET_AT, POWER_OFF_AT),
         "factory set User Data: NVD_SET_DEFAULT_RESP, status 0",
+        &[],
     )
 }
 
 /// [`factory_set_check`] for a stage C that sends the factory set at step `set_at` and the power-off at `off_at`, its
-/// answer named `set`.
+/// answer named `set`, and `asked` between the two, in the order of their steps.
 ///
 /// # Errors
 /// [`FactoryError::Failed`] naming the first answer missing or wrong.
@@ -229,13 +243,14 @@ pub fn factory_set_check_at(
     run: &Run,
     (set_at, off_at): (u64, u64),
     set: &'static str,
+    asked: &[Asked],
 ) -> Result<(Vec<Answer>, u64, String), FactoryError> {
     use crate::procedure::dct4::{PN_MTC, PN_NVD};
     let mode_normal = |b: &[u8]| b.len() > 4 && b.get(3) == Some(&0xC0) && b.get(4) == Some(&1);
     let nvd_ok = |b: &[u8]| b.len() > 7 && b.get(3) == Some(&0x02) && b.get(4..8) == Some(&[0u8; 4][..]);
     let off_ok = |b: &[u8]| b.len() > 4 && b.get(3) == Some(&0x68) && b.get(4) == Some(&0);
     type Check<'a> = (u64, u64, u8, &'a dyn Fn(&[u8]) -> bool, &'static str);
-    let checks: [Check<'_>; 3] = [
+    let mut checks: Vec<Check<'_>> = vec![
         (
             0,
             set_at,
@@ -244,8 +259,13 @@ pub fn factory_set_check_at(
             "the boot: NORMAL mode announced (C0 01)",
         ),
         (set_at, off_at, PN_NVD, &nvd_ok, set),
-        (off_at, 1 << 62, PN_MTC, &off_ok, "power off: 68 00"),
     ];
+    checks.extend(
+        asked
+            .iter()
+            .map(|a| -> Check<'_> { (a.at, off_at, a.msg_type, &a.ok, a.what) }),
+    );
+    checks.push((off_at, 1 << 62, PN_MTC, &off_ok, "power off: 68 00"));
     let mut out = Vec::new();
     for (after, before, ty, ok, what) in checks {
         let hit = run

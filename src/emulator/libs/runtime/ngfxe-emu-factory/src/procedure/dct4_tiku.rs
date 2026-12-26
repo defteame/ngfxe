@@ -13,7 +13,8 @@
 //! | 3 | the content pack into the window; the phone extracts it (`BeforeExtractDelay`, `ContentExtractingTimeOut`) | [`lay_content`], then stage A: `--flash laidA.nor --steps <delay + timeout> --fbus-send <delay>:6D:00010044 --fbus-until 6D:45:20M --nor-out stageA.nor`, the NAND laid erased; the content's files then found in what the phone wrote (`ngfxe_fw_facade::fm::in_media`) |
 //! | 4 | the language pack over the window | FINAL ([`final_lay`]): stage A's NOR with the pack's areas erased and the language pack laid, at once |
 //! | 5 | the factory defaults (`FactorySetLevel=0`: the full factory set; `FactorySetTimeOut`), then a mode change | stage C's boot ([`stage_c_boot`]): `--flash laid.nor` (its NAND `laid.nand` beside) `--fbus-until 15:C0:0`, the step N the phone announces its NORMAL mode at; then stage C ([`stage_c`]) from the same start: `--steps <N + 530M> --fbus-send <N + 130M>:43:00010001000000000001 --fbus-send <N + 330M>:15:000100050000 --nor-out final.nor`; the phone switched off in place of the mode change |
-//! | 6 | the variant's settings through the phone's services (`[Settings]` of the product code's file) | not done: the die has the firmware's own settings (`docs/reference/known-limitations.md#the-phones`) |
+//! | 6 | the hardware version, which the factory line gives a phone and no package holds | stage C's third send, between the set and the power-off: `--fbus-send <N + 290M>:1B:000100090001490C0000<the board's HWID>00000000`, answered with status 0 |
+//! | 7 | the variant's settings through the phone's services (`[Settings]` of the product code's file) | not done: the die has the firmware's own settings (`docs/reference/known-limitations.md#the-phones`) |
 //!
 //! Every point is in the phone's time: a millisecond is 26,000 steps of the 26 MHz board (`dct4::MACHINE_HZ`), and the
 //! package's own delays are read where it states them. Where the package states none, the point is read from the
@@ -44,7 +45,7 @@ use crate::host::{Host, Progress};
 use crate::inputs::{At, Files, Inputs};
 use crate::make::{self, Options, Say, Stages};
 use crate::recipe::{BuildRecipe, Library, Trust, installers};
-use crate::stages::{self, Run, extraction_answer};
+use crate::stages::{self, Asked, Run, extraction_answer};
 use crate::stamp::{Final, Key, LayStamp, StageA, Stamp};
 
 // The full factory set and its answer: the S40 procedure's message, sent with the level *Full*.
@@ -106,10 +107,46 @@ pub const BOOT_WITHIN: u64 = 800_000_000;
 /// screen by then and answers the set within 6 M steps \[C:run: 05.50's first-boot NAND: the announce at 378.6 M, the
 /// answer 5.5 M after the set\].
 pub const SET_AFTER_NORMAL: u64 = 130_000_000;
+/// When stage C sends the hardware version: past the package's `FactorySetTimeOut`, so that the set is over.
+pub const VERSION_AFTER_SET: u64 = 160_000_000;
 /// When stage C sends the power-off: after the set, past the package's `FactorySetTimeOut` (6 s, 156 M steps).
 pub const OFF_AFTER_SET: u64 = 200_000_000;
 /// Stage C's budget past the power-off: the phone is off well before.
 pub const OFF_WITHIN: u64 = 200_000_000;
+
+/// PN_PHONE_INFO, the phone's word on itself.
+pub const PN_PHONE_INFO: u8 = 0x1B;
+/// `INFO_VERSION_WRITE_REQ` with one block, and its answer's message id \[C:fw: 05.50's version service, 0x160492\].
+const VERSION_WRITE: [u8; 6] = [0x00, 0x01, 0x00, 0x09, 0x00, 0x01];
+/// See [`VERSION_WRITE`].
+const VERSION_WRITTEN: u8 = 0x0A;
+/// The hardware version's block and its length: four octets of its own, the version's four characters, zeros
+/// \[C:fw: the service reads four characters and no other length, 0x15FEEC\].
+const HARDWARE: [u8; 4] = [0x49, 0x0C, 0x00, 0x00];
+
+/// Stage C's answer to the hardware version, as the stamp names it.
+pub const VERSION_ANSWER: &str = "hardware version: INFO_VERSION_WRITE_RESP, status 0";
+
+/// The message that gives a phone on `board` its hardware version: the board's first HWID, as Nokia's service bulletins
+/// name it. `None` for a board whose HWID is unknown or no four characters: its phone then has none, as before.
+///
+/// A phone without one restarts itself when a PC synchronises with it: it puts the version into its own description
+/// without asking whether there is one \[C:run: 05.50, the assertion at 0x000BE06D\].
+#[must_use]
+pub fn hardware_version(board: &ngfxe_desc::Board) -> Option<Vec<u8>> {
+    let hwid = board.hwid.value()?.first.as_bytes();
+    (hwid.len() == 4).then(|| [&VERSION_WRITE[..], &HARDWARE, hwid, &[0; 4]].concat())
+}
+
+/// The hardware version's answer, held after the run: sent at `at`, written with status 0.
+fn version_written(at: u64) -> Asked {
+    Asked {
+        at,
+        msg_type: PN_PHONE_INFO,
+        ok: |b| b.get(3) == Some(&VERSION_WRITTEN) && b.get(4) == Some(&0),
+        what: VERSION_ANSWER,
+    }
+}
 
 /// Stage C's two sends for the phone's NORMAL announce at `normal`: the factory set's step and the power-off's.
 #[must_use]
@@ -399,10 +436,10 @@ pub fn stage_c_boot() -> SessionOptions {
 }
 
 /// Stage C's options (step 5): FINAL's NOR and stage A's NAND, the factory set at the package's level at step `set`
-/// ([`stage_c_sends`] of the phone's NORMAL announce), then the power-off; the run ends when the phone switches itself
-/// off.
+/// ([`stage_c_sends`] of the phone's NORMAL announce), `version` ([`hardware_version`]) after it, then the power-off;
+/// the run ends when the phone switches itself off.
 #[must_use]
-pub fn stage_c(set: u64) -> SessionOptions {
+pub fn stage_c(set: u64, version: Option<Vec<u8>>) -> SessionOptions {
     let mut o = SessionOptions {
         media: MediaOptions {
             image: Some(ImageSource::Flash(path(names::LAID))),
@@ -413,19 +450,23 @@ pub fn stage_c(set: u64) -> SessionOptions {
     };
     o.machine.dsp = DspChoice::Lle;
     o.run.steps = set + OFF_AFTER_SET + OFF_WITHIN;
+    let mut sends = vec![FbusSend {
+        at: set,
+        msg_type: PN_NVD,
+        payload: NVD_FACTORY_SET.to_vec(),
+    }];
+    sends.extend(version.map(|payload| FbusSend {
+        at: set + VERSION_AFTER_SET,
+        msg_type: PN_PHONE_INFO,
+        payload,
+    }));
+    sends.push(FbusSend {
+        at: set + OFF_AFTER_SET,
+        msg_type: PN_MTC,
+        payload: MTC_POWER_OFF.to_vec(),
+    });
     o.links.fbus_script = Some(FbusScript {
-        sends: vec![
-            FbusSend {
-                at: set,
-                msg_type: PN_NVD,
-                payload: NVD_FACTORY_SET.to_vec(),
-            },
-            FbusSend {
-                at: set + OFF_AFTER_SET,
-                msg_type: PN_MTC,
-                payload: MTC_POWER_OFF.to_vec(),
-            },
-        ],
+        sends,
         until: None,
         walk: None,
     });
@@ -570,7 +611,7 @@ fn run_stage_c_boot(
 }
 
 /// Stage C on FINAL's NOR `laid` and stage A's NAND (`a`'s): its boot to the phone's NORMAL announce
-/// ([`run_stage_c_boot`]), then the factory set and the power-off at the steps that announce sets
+/// ([`run_stage_c_boot`]), then the factory set, the hardware version and the power-off at the steps that announce sets
 /// ([`stage_c_sends`]), in a frame of its own (a session's options are large).
 #[inline(never)]
 fn run_stage_c(
@@ -588,13 +629,22 @@ fn run_stage_c(
     let normal = run_stage_c_boot(r, laid, media(), a.profile.clone(), say)?;
     make::check_cancel(host, Stage::StageC)?;
     let (set, off) = stage_c_sends(normal);
+    let version = hardware_version(r.board);
+    say.line(match r.board.hwid.value() {
+        Some(h) if version.is_some() => format!("stage C: the hardware version {}, the board's", h.first),
+        _ => String::from("stage C: no hardware version, the board's HWID unknown"),
+    });
+    let asked: Vec<Asked> = version
+        .iter()
+        .map(|_| version_written(set + VERSION_AFTER_SET))
+        .collect();
     #[cfg(feature = "tiku")]
     crate::watch::parts(&told::STAGE_C);
     make::stage_c_media(
         r,
         host,
         opts,
-        (stage_c(set), set, off, FACTORY_SET_ANSWER),
+        (stage_c(set, version), (set, off), FACTORY_SET_ANSWER, &asked),
         (laid, make::Store::Pmm),
         media(),
         a.profile.clone(),
@@ -942,7 +992,8 @@ mod tests {
 
     /// The stages' options: stage A's extraction at the package's delay, run to the phone's answer or the package's
     /// timeout; stage C's boot run to the phone's mode announce, nothing sent; stage C's factory set at the package's
-    /// level and its power-off past the package's `FactorySetTimeOut`, both after the announce its boot read.
+    /// level, the hardware version past the package's `FactorySetTimeOut` and the power-off after it, all after the
+    /// announce its boot read.
     #[test]
     fn the_stages_are_the_package_s_steps() {
         let a = stage_a(at_ms(6500));
@@ -962,18 +1013,57 @@ mod tests {
         let normal = 378_613_504;
         let (set, off) = stage_c_sends(normal);
         assert_eq!((set, off), (normal + 130_000_000, normal + 330_000_000));
-        let c = stage_c(set);
+        let version = vec![0x5A; 18];
+        let c = stage_c(set, Some(version.clone()));
         let f = c.links.fbus_script.as_ref().unwrap();
+        let written = set + VERSION_AFTER_SET;
+        assert_eq!(
+            f.sends.iter().map(|s| (s.at, s.msg_type)).collect::<Vec<_>>(),
+            [(set, PN_NVD), (written, PN_PHONE_INFO), (off, PN_MTC)]
+        );
+        assert_eq!(f.sends[0].payload[6..], [0, 0, 0, 1], "the full factory set");
+        assert_eq!(f.sends[1].payload, version);
+        assert!(written - set >= at_ms(6000), "the package's FactorySetTimeOut");
+        assert!(off > written, "the phone writes it before it is switched off");
+        let without = stage_c(set, None);
+        let f = without.links.fbus_script.as_ref().unwrap();
         assert_eq!(
             f.sends.iter().map(|s| (s.at, s.msg_type)).collect::<Vec<_>>(),
             [(set, PN_NVD), (off, PN_MTC)]
         );
-        assert_eq!(f.sends[0].payload[6..], [0, 0, 0, 1], "the full factory set");
-        assert!(off - set >= at_ms(6000), "the package's FactorySetTimeOut");
         assert!(c.run.steps > off, "the run goes past the power-off");
         for o in [a, boot, c] {
             assert_eq!(o.machine.dsp, DspChoice::Lle);
         }
+    }
+
+    /// A board's phone gets the board's own HWID, its first where it has a range, in the version service's words; a
+    /// board without one sends nothing. The answer counts when it says that the version was written.
+    #[test]
+    fn the_hardware_version_is_the_board_s_hwid() {
+        use ngfxe_desc::{Board, Ev, Fact, HwidRange};
+        let (_, b) = ngfxe_catalogue::CATALOGUE.builds().next().expect("a registered build");
+        let on = |hwid| {
+            hardware_version(&Board {
+                hwid,
+                ..*b.pins.expect("its pins").board
+            })
+        };
+        let range = HwidRange {
+            first: "0123",
+            last: "0456",
+        };
+        assert_eq!(
+            HexSpaced(&on(Fact::Known(range, Ev::d("a test's"))).unwrap()).to_string(),
+            "00 01 00 09 00 01 49 0c 00 00 30 31 32 33 00 00 00 00"
+        );
+        assert_eq!(on(Fact::Unknown("a test's")), None);
+        assert_eq!(on(Fact::Known(HwidRange::one("12"), Ev::d("a test's"))), None);
+        let ok = version_written(5).ok;
+        assert!(ok(&[0x01, 0x43, 0x00, 0x0A, 0x00]));
+        assert!(!ok(&[0x01, 0x43, 0x00, 0x0A, 0x01]), "refused");
+        assert!(!ok(&[0x01, 0x43, 0x00, 0x08, 0x00]), "another message");
+        assert!(!ok(&[0x01, 0x43]), "a short one");
     }
 
     /// The NORMAL announce is the first PN_MTC message `C0 01`: another mode, another message or a short one is passed
