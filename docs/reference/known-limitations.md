@@ -124,7 +124,8 @@ What is missing, beside what the 7610 lacks:
 
 - Most of it runs slower than real time.
 - PC Suite does not reach it over infrared or Bluetooth.
-- Over Bluetooth it finds one device, the emulator's own *ngfxe PC*. Two emulated phones do not find each other.
+- Over Bluetooth it finds the emulator's own two devices, *ngfxe PC* and, switched on, *ngfxe Headset*. Two emulated
+  phones do not find each other.
 - After a restart its *Phone and SIM* settings say *Off* for fixed dialling that is on. The page behind that line says
   *Fixed dial active*, and a number off the list is not called. This comes from the phone's own software: the card
   answers it as it answers the 7610, which says *On*.

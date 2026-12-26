@@ -13,7 +13,7 @@ use crate::fact::{Ev, Fact, FactValue};
 use crate::keys::Keypad;
 use crate::link::Link;
 use crate::node::Node;
-use crate::part::{BatteryPack, BuzzerPart};
+use crate::part::{BatteryPack, BluetoothPart, BuzzerPart, PartRef};
 use crate::product::Legality;
 use crate::radio::Band;
 
@@ -114,6 +114,15 @@ impl Board {
             .iter()
             .flat_map(|n| n.companions)
             .find_map(|c| c.setup.buzzer())
+    }
+
+    /// The phone's Bluetooth chip: the first a node fits; `None` where the board has none described.
+    pub fn bluetooth(&self) -> Option<&'static BluetoothPart> {
+        let fitted = self.nodes.iter().flat_map(|n| n.parts);
+        fitted.into_iter().find_map(|p| match p.fit.default_part() {
+            Some(PartRef::Bluetooth(b)) => Some(b),
+            _ => None,
+        })
     }
 }
 

@@ -284,6 +284,7 @@ fn fold_face() -> Face {
         card_menu: None,
         stream_menu: None,
         buzzer: false,
+        bluetooth: false,
         abilities: FaceAbilities::default(),
     }
 }

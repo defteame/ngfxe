@@ -314,6 +314,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub buzzer: bool,
+    /// It has Bluetooth: a wireless headset may be near it (its options' `bluetooth_headset`,
+    /// [`crate::protocol::Command::Headset`]). Omitted where it has none.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub bluetooth: bool,
     /// What the phone can do that not every phone can.
     #[serde(default)]
     pub abilities: FaceAbilities,

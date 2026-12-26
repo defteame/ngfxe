@@ -30,6 +30,7 @@ import type {
   PhoneFolder,
   PhoneOptions,
   PhoneState,
+  HeadsetCmd,
   PhoneStatus,
   ProbeRequest,
   ProbeResult,
@@ -577,6 +578,9 @@ export interface NgfxeCore {
   /** Lets files the running phone sent go (the `received` event's, which follows); one that is coming stays. `fileBytes`,
    *  `filePicture` and `saveFiles` take them by their ids too, with no key. */
   clearReceived(ids: readonly string[]): void;
+  /** The wireless headset beside the running phone (one whose face has `bluetooth`) comes near it, goes, or has its button
+   *  pressed; `headset` events say how it stands. A phone just opened has none near it. */
+  headset(cmd: HeadsetCmd): void;
   /** *Export all content…*: a phone's files of the kinds given with a README, in the phone's own folders; resolves as
    *  `saveFiles` does. The files need not be open. */
   exportFiles(key: string, what: FilesExport): Promise<FilesSaved>;

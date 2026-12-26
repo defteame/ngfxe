@@ -6,7 +6,7 @@
 // bar's Settings has it).
 
 import { UsersIcon } from "lucide-react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PHONE_VOTE, REPOSITORY, ROADMAP_URL } from "@ngfxe/brand/project";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
@@ -207,6 +207,33 @@ describe("the commands' registry", () => {
     }
     group("pop-port-row", { flat: true })?.items[0]?.run();
     expect(s.store.getState().menu).toMatchObject({ section: "actions" });
+  });
+
+  it("has a phone with Bluetooth's headset near it at a click, and its button once the phone took it up", async () => {
+    const s = await phone();
+    const cmd = vi.fn();
+    s.core.headset = cmd;
+    const items = () => {
+      const group = itemsFor("menubar", ctx(s)).find((g) => g.id === "connectors");
+      return group?.items.filter((i) => i.id.startsWith("bluetooth-")) ?? [];
+    };
+    expect(items()).toEqual([]);
+    const p = s.store.getState().phone;
+    if (p) s.store.setState({ phone: { ...p, face: { ...p.face, bluetooth: true } } });
+    expect(items().map((i) => [i.words, i.on])).toEqual([["Bluetooth headset", false]]);
+    items()[0]?.run();
+    expect(cmd.mock.calls).toEqual([[{ op: "near", on: true }]]);
+    expect(s.store.getState().phone?.options.bluetooth_headset).toBe(true);
+    const button = () => items()[1];
+    expect([items()[0]?.on, button()?.disabled, button()?.hint]).toEqual([true, true, "Not connected"]);
+    const { content } = s.store.getState();
+    s.store.setState({ content: { ...content, headset: { near: true, connected: true, call: false } } });
+    expect([button()?.disabled, button()?.hint]).toEqual([false, undefined]);
+    button()?.run();
+    expect(cmd).toHaveBeenLastCalledWith({ op: "press" });
+    items()[0]?.run();
+    expect(cmd).toHaveBeenLastCalledWith({ op: "near", on: false });
+    expect(items()).toHaveLength(1);
   });
 
   it("keeps a registration placed in one placement out of the others, and an item to its own", async () => {

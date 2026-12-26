@@ -634,6 +634,11 @@ pub const PARAMS: &[Param] = &[
                `broken`, `several`)",
     },
     Param {
+        name: "headset",
+        what: "the demo core: a headset near a phone with Bluetooth (`near`), taken up by the phone (`connected`), or \
+               with a call on it (`call`)",
+    },
+    Param {
         name: "lights",
         what: "the demo core: its board's lights and the script they play",
     },

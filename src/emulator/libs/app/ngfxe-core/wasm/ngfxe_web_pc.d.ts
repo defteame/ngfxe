@@ -87,6 +87,11 @@ export class VirtualPc {
   received(): string | undefined;
   /** Lets files the phone sent go. */
   clear_received(ids: string[]): void;
+  /** The headset beside the phone comes, goes, or has its button pressed (the protocol's `HeadsetCmd`, JSON). Throws when
+   *  it does not read. */
+  headset(cmd: string): void;
+  /** How it stands (the protocol's `HeadsetView`, JSON) when that changed since the last call. */
+  headset_view(): string | undefined;
   /** A file the phone sent; none where it is not here. */
   received_file(id: string): PhoneSent | undefined;
   /** Files the phone sent as one download, a zip of several named by `today` (`2026-12-25`); none where none is here. Throws

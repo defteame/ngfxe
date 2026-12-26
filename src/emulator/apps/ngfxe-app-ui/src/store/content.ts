@@ -242,6 +242,9 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
     patch({ came });
     if (came.files.some((f) => !before.some((b) => b.id === f.id))) show();
   });
+  core.on("headset", (headset) => {
+    patch({ headset });
+  });
   return {
     content: {
       available: core.install !== undefined,
@@ -249,6 +252,7 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
       reading: null,
       came: null,
       savedCame: new Set(),
+      headset: null,
       open: false,
     },
 
@@ -349,8 +353,12 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
       core.clearReceived?.(ids);
     },
 
+    pressHeadset() {
+      core.headset?.({ op: "press" });
+    },
+
     forgetContent() {
-      patch({ view: null, reading: null, came: null, savedCame: new Set(), open: false });
+      patch({ view: null, reading: null, came: null, savedCame: new Set(), headset: null, open: false });
     },
   };
 }

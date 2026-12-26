@@ -241,6 +241,8 @@ import type {
   PhoneOptions,
   PhoneState,
   PhoneStatus,
+  HeadsetCmd,
+  HeadsetView,
   ReceivedView,
   RestartFrom,
   ShortcutInfo,
@@ -314,6 +316,9 @@ export interface MockOptions {
   send?: SendDemo;
   /** A phone that sends files to the PC (`came=<state>`, `./mockReceived.ts`). */
   came?: ReceivedDemo;
+  /** A phone with Bluetooth and a headset near it (`headset=…`): `near`, the phone has not taken it up; `connected`, it
+   *  has, and the headset's button takes a call and ends it; `call`, a call is on it. */
+  headset?: "near" | "connected" | "call";
   /** The demo board's own lights and the script its grips play (`lights=ring|strobe|fade|steady`, `./mockLights.ts`).
    *  Without it the board has the display's and keypad's lights alone. */
   lights?: LightScript;
@@ -1507,6 +1512,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       : receivedFiles(opts.came, opts.still === true, (view) => {
           ev.emit("received", view);
         });
+  let stands: HeadsetView = { near: false, connected: false, call: false };
   const rows: Row[] = [];
   /** The demo's slot (one for every demo phone, `card=…`): the card in it and the one taken out, their sizes, bytes. */
   const slot: CardSlot =
@@ -1534,6 +1540,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     if (card !== undefined) slot.card = card;
     if (out !== undefined) slot.out = out;
   };
+  // a demo with a headset has it near its phones from their start
+  const options = () => ({ ...defaults(), bluetooth_headset: opts.headset !== undefined });
   const add = (entry: DemoEntry, baseFace: Face | null, why: string | null, extra: Partial<Row> = {}) => {
     const kept = entry.state.startsWith("kept");
     const contacts = opts.phoneFiles === "contacts";
@@ -1541,8 +1549,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       baseFace !== null && (opts.phoneFiles === "none" || contacts) ? withoutFiles(baseFace, contacts) : baseFace;
     const card = own !== null && opts.cardOnly === true ? withCardOnly(own) : own;
     const both = opts.send !== undefined || opts.came !== undefined;
-    const f = card !== null && both ? { ...card, send_ways: SEND_DEMO_WAYS } : card;
-    rows.push({ entry, panel: panelOf(entry, f, why, kept), options: defaults(), ...extra });
+    const ways = card !== null && both ? { ...card, send_ways: SEND_DEMO_WAYS } : card;
+    const f = ways !== null && opts.headset !== undefined ? { ...ways, bluetooth: true } : ways;
+    rows.push({ entry, panel: panelOf(entry, f, why, kept), options: options(), ...extra });
   };
   const entry = (
     key: string,
@@ -3884,6 +3893,18 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       : {
           clearReceived: (ids: readonly string[]) => {
             came.clear(ids);
+          },
+        }),
+    ...(opts.headset === undefined
+      ? {}
+      : {
+          headset: (cmd: HeadsetCmd) => {
+            if (cmd.op === "press" && !stands.connected) return;
+            const here = { near: true, connected: opts.headset !== "near" };
+            if (cmd.op === "press") stands = { ...stands, call: !stands.call };
+            else if (cmd.on) stands = { ...here, call: opts.headset === "call" };
+            else stands = { near: false, connected: false, call: false };
+            ev.emit("headset", stands);
           },
         }),
     exportFiles: (key, what) => ownFiles.exportAll(key, what),

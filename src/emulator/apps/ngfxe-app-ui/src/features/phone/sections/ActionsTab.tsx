@@ -59,6 +59,7 @@ import { shownPose, shownViews } from "../../../model/skin/views";
 import { holdHandlers, usePhoneUi } from "../PhoneUi";
 import { hangUps } from "../../../model/status/calls";
 import { keyDown, plugState } from "../../../model/status/status";
+import { BLUETOOTH_HEADSET, headsetWords } from "../../../model/options/connectorWords";
 import { buttonIn } from "../../../model/options/plugs";
 import { PopPortChoice } from "../../configuration";
 import { SPEED, SPEED_NOTE } from "../../../model/status/meterWords";
@@ -200,6 +201,9 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
   const installs = useApp(runningInstalls);
   // what the phone sent, where it can send to the PC: the queue's entry is for both ways then
   const came = useApp((s) => s.content.came);
+  // the button of a wireless headset near a phone with Bluetooth
+  const airHeadset = useApp((s) => s.content.headset);
+  const airButton = phone.face.bluetooth === true && phone.options.bluetooth_headset;
   const exports = useCan("export");
   // the running phone's row, where its model has a slot for a memory card
   const cardKey = useApp((s) => (s.phone?.face.card_slot === true ? s.phone.key : null));
@@ -250,14 +254,27 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
         </Group>
       ) : null}
       {/* after Power: what one does to the phone's body, before the emulator's and the network's commands */}
-      {keys.connectors.length === 0 && !keys.popPort ? null : (
+      {keys.connectors.length === 0 && !keys.popPort && !airButton ? null : (
         <Group title="Connectors" name="connectors">
           <div className="flex flex-col gap-2">
-            {keys.connectors.length === 0 ? null : (
+            {keys.connectors.length === 0 && !airButton ? null : (
               <Rows>
                 {keys.connectors.map((k) => (
                   <PanelButton key={k.key} face={phone.face} status={s} k={k} />
                 ))}
+                {/* greyed, and why at its end, until the phone is connected to it */}
+                {airButton ? (
+                  <ActionButton
+                    icon={<HeadsetIcon />}
+                    aside={headsetWords(airHeadset)}
+                    disabled={airHeadset?.connected !== true}
+                    onClick={() => act().pressHeadset()}
+                    data-bluetooth-headset=""
+                  >
+                    {BLUETOOTH_HEADSET.press}
+                    <span className="sr-only">,</span>
+                  </ActionButton>
+                ) : null}
               </Rows>
             )}
             {/* what is in the Pop-Port, and the same one choice as the configuration's */}

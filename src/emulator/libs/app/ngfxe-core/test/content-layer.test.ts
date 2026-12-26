@@ -12,6 +12,8 @@ import { describe, expect, it, vi } from "vitest";
 import type {
   ContentView,
   Event,
+  HeadsetCmd,
+  HeadsetView,
   PersonalFound,
   PersonalList,
   PersonalRow,
@@ -166,6 +168,22 @@ class FakePc implements VirtualPc {
   clear_received(ids: string[]): void {
     for (const id of ids) this.sent.delete(id);
     this.sentMoved = true;
+  }
+
+  /** The headset's commands, and how it stands where that is not told yet. */
+  readonly heard: HeadsetCmd[] = [];
+  private stands: HeadsetView | undefined;
+
+  headset(cmd: string): void {
+    const c = JSON.parse(cmd) as HeadsetCmd;
+    this.heard.push(c);
+    if (c.op === "near") this.stands = { near: c.on, connected: false, call: false };
+  }
+
+  headset_view(): string | undefined {
+    const s = this.stands;
+    this.stands = undefined;
+    return s === undefined ? undefined : JSON.stringify(s);
   }
 
   received_file(id: string): PhoneSent | undefined {
@@ -618,6 +636,40 @@ describe("the content layer", () => {
     // the phone's own files are not the layer's
     say({ type: "save_files", key: "", ids: ["a/1"] });
     expect(state.got).toHaveLength(1);
+  });
+
+  it("has a headset near the phone with its PC, made for it where there is none", async () => {
+    FakePc.made = [];
+    const { load } = loader();
+    const { state, seen, say, event } = started(load);
+    const near = (on: boolean) => ({ type: "headset", cmd: { op: "near", on } });
+    // nothing near and no PC: a button or a going away needs none
+    say({ type: "headset", cmd: { op: "press" } });
+    say(near(false));
+    await settle();
+    expect(FakePc.made).toEqual([]);
+    // asked before the core has its phone in hand: there with the PC made then
+    const phone = state.phone;
+    state.phone = null;
+    say(near(true));
+    await settle();
+    await settle();
+    expect(FakePc.made).toEqual([]);
+    state.phone = phone;
+    event({ type: "state", state: "running" });
+    await settle();
+    await settle();
+    const pc = had(FakePc.made[0], "PC module");
+    expect(pc.heard).toEqual([{ op: "near", on: true }]);
+    const stands = () => seen.filter((e) => e.type === "headset");
+    expect(stands()).toEqual([{ type: "headset", near: true, connected: false, call: false }]);
+    say({ type: "headset", cmd: { op: "press" } });
+    say(near(false));
+    await settle();
+    await settle();
+    expect(pc.heard.slice(1)).toEqual([{ op: "press" }, { op: "near", on: false }]);
+    expect(stands().at(-1)).toMatchObject({ near: false });
+    expect(state.got).toEqual([]);
   });
 
   it("hands an install the folder a person chose", async () => {

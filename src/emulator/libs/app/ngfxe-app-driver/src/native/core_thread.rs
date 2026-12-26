@@ -908,6 +908,8 @@ impl Core {
             Command::CloseFiles { key } => self.close_files(&key),
             // what the running phone sent (`received`)
             Command::ClearReceived { ids } => self.clear_received(&ids),
+            // the headset beside it, which the virtual PC's module holds
+            Command::Headset { cmd } => self.headset(cmd),
             Command::FileBytes { id, max, picture, .. } if received::is(&id) => self.received_bytes(id, max, picture),
             Command::SaveFiles { ids, .. } if ids.iter().any(|id| received::is(id)) => self.save_received(ids),
             Command::FileBytes { key, id, max, picture } => self.file_bytes(&key, id, max, picture),

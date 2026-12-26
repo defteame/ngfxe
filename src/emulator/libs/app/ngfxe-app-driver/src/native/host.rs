@@ -337,6 +337,9 @@ impl Host for Services {
         if let Some(v) = pc.received_changed() {
             self.outlet.event(event_json(&Event::Received(Box::new(v)), None));
         }
+        if let Some(v) = pc.headset_changed() {
+            self.outlet.event(event_json(&Event::Headset(v), None));
+        }
         Some(PcOut {
             exchanged,
             busy: pc.busy(),

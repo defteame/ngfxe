@@ -19,6 +19,7 @@ use crate::library::RestartFrom;
 use crate::premade::RegistryChange;
 use ngfxe_app_model::command::{PhoneCmd, hold_ms};
 use ngfxe_app_model::content::QueueCmd;
+use ngfxe_app_model::content::headset::HeadsetCmd;
 use ngfxe_app_model::files::{FileHeld, FolderHeld};
 use ngfxe_app_model::folder::CardFrom;
 use ngfxe_app_model::keycode::{Code, Mods};
@@ -1108,6 +1109,13 @@ pub enum Command {
     ClearReceived {
         /// Their ids.
         ids: Vec<String>,
+    },
+    /// The wireless headset beside the running phone, one with Bluetooth ([`Face::bluetooth`]): it comes near or goes, or
+    /// its button is pressed ([`Event::Headset`] answers). A phone just opened has none near: the page says so again as
+    /// each opens, by the phone's options.
+    Headset {
+        /// What.
+        cmd: HeadsetCmd,
     },
     /// The host's own file dialog ([`Capability::HostDialogs`]): what is picked is taken in by path as [`PickFor`] says
     /// and ends as the page's picker does: images and folders with [`Event::ImportReport`] and the library, a picture

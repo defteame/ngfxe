@@ -9,6 +9,7 @@
 use std::path::PathBuf;
 
 use ngfxe_app_files::native::disk::{Given, To, save_given};
+use ngfxe_app_model::content::headset::HeadsetCmd;
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::received::{ID, Whole};
 use ngfxe_app_proto::protocol::envelope::event_json;
@@ -56,6 +57,18 @@ impl Core {
         pc.clear_received(ids);
         if let Some(v) = pc.received_changed() {
             self.post(&Event::Received(Box::new(v)));
+        }
+    }
+
+    /// `headset`: the headset is on the phone's air beside the virtual PC.
+    pub(super) fn headset(&mut self, cmd: HeadsetCmd) {
+        let Some(p) = self.phone.as_mut() else { return };
+        let ident = p.pc_ident();
+        let pc = self.services.pc.get_or_insert_with(|| Box::new(PcModule::new(&ident)));
+        pc.headset(cmd);
+        p.pc_wake();
+        if let Some(v) = pc.headset_changed() {
+            self.post(&Event::Headset(v));
         }
     }
 

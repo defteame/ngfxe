@@ -2,6 +2,8 @@
 // A connector's words for the configuration and the status: a plug's row (the SIM card holder, the charger, a headset
 // socket's headset), its state, and the Pop-Port's one choice (none, the basic headset, an identified accessory).
 
+import type { HeadsetView } from "../../core/types";
+
 /** A plug's state in words: a SIM card's, a charger's (with its charging), a headset's. */
 export const PLUG_STATE = {
   sim: { in: "Inserted", out: "Removed", none: "None" },
@@ -41,6 +43,22 @@ const ACCESSORY_WORDS: Readonly<Record<string, string>> = {
 export function accessoryWords(id: string, title: string): string {
   const words = ACCESSORY_WORDS[id];
   return words === undefined ? title : `${title}: ${words}`;
+}
+
+/** The wireless headset near a phone with Bluetooth: its row, its switch while the phone runs, and what a person needs
+ *  to pair it (`Device::headset`, ngfxe-pc's src/bluetooth/station.rs). */
+export const BLUETOOTH_HEADSET = {
+  title: "Bluetooth headset",
+  near: "Near the phone",
+  running: "Bluetooth headset near the phone",
+  note: "The phone finds it as ngfxe Headset. Its code is 0000.",
+  press: "Press the Bluetooth headset button",
+} as const;
+
+/** How that headset stands, beside its button: a call on it, taken up by the phone, or why the button does nothing. */
+export function headsetWords(v: HeadsetView | null): string {
+  if (v?.call === true) return "In a call";
+  return v?.connected === true ? "Connected" : "Not connected";
 }
 
 export const POP_PORT_NONE = "None";

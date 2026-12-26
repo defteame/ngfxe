@@ -23,6 +23,7 @@ use crate::status::PhoneStatus;
 use crate::support::{BuildProgress, FirmwareFile, Support, VariantOffer};
 use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::content::ContentView;
+use ngfxe_app_model::content::headset::HeadsetView;
 use ngfxe_app_model::content::received::ReceivedView;
 use ngfxe_app_model::files::FolderHeld;
 use ngfxe_app_model::files::{FilesDeleted, FilesDeleting};
@@ -293,6 +294,9 @@ pub enum Event {
     /// memory until they are let go ([`Command::ClearReceived`]) or the phone closes, and writes none by itself:
     /// [`Command::FileBytes`] gives one's bytes and [`Command::SaveFiles`] saves them, with no key.
     Received(Box<ReceivedView>),
+    /// How the wireless headset beside the running phone stands ([`Command::Headset`]), when that changes: near it or not,
+    /// the phone connected to it, a call's sound on it.
+    Headset(HeadsetView),
     /// The host's cameras and microphones ([`Command::Devices`], [`Capability::HostCapture`]) by the names
     /// [`Command::LiveCamera`] and [`Command::LiveMic`] take, in the host's order (its default microphone first).
     Devices {

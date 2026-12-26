@@ -86,6 +86,7 @@ import type {
   PhoneFolder,
   PhoneOptions,
   PhoneState,
+  HeadsetCmd,
   PhoneStatus,
   PickFor,
   ProbeRequest,
@@ -978,6 +979,10 @@ export class Client implements NgfxeCore {
 
   clearReceived(ids: readonly string[]): void {
     this.send({ type: "clear_received", ids: [...ids] });
+  }
+
+  headset(cmd: HeadsetCmd): void {
+    this.send({ type: "headset", cmd });
   }
 
   exportFiles(key: string, what: FilesExport): Promise<FilesSaved> {

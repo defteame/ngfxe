@@ -226,6 +226,11 @@ pub struct PhoneOptions {
     /// A basic headset in the Pop-Port or a headset socket, kept like the charger ([`PhoneOptions::charger`]). A file
     /// without the key reads as out.
     pub headset: bool,
+    /// *Bluetooth headset*: a wireless headset near a phone with Bluetooth, there when the phone starts and changed at
+    /// once while it runs (Live). It never reaches the session: it stands beside the virtual PC
+    /// ([`crate::content::headset`]), and the phone knows of it only what it finds on the air. A file without the key
+    /// reads as none.
+    pub bluetooth_headset: bool,
     /// The SIM card in its holder, kept like the charger ([`PhoneOptions::charger`]): taken out, the phone starts with
     /// it out. A file without the key reads as in.
     pub sim_holder: bool,
@@ -338,6 +343,7 @@ impl Default for PhoneOptions {
             cover: false,
             charger: false,
             headset: false,
+            bluetooth_headset: false,
             sim_holder: true,
             pop_port: String::new(),
             camera_access: String::new(),
@@ -782,9 +788,10 @@ impl PhoneOptions {
     /// `far_end`, the far end is `idle` and the built-in sample becomes silence; without `camera` or `mic_file`, `ask`
     /// becomes the test card or the built-in sample; without one of the internet's keys, that option is off (pages
     /// converted); without `charger`, `headset` or `sim_holder`, charger and headset out and SIM in; without
-    /// `pop_port`, or with `empty`, nothing plugged in; without `realistic_lcd`, it is on; without `lcd_strength`, it is
-    /// the display part's own; without `buzzer`, it is brighter. `internet = false` (no longer written), or no `internet`
-    /// and no `internet_host` key, means no internet beyond the operator and no push-to-talk.
+    /// `bluetooth_headset`, none near; without `pop_port`, or with `empty`, nothing plugged in; without `realistic_lcd`,
+    /// it is on; without `lcd_strength`, it is the display part's own; without `buzzer`, it is brighter.
+    /// `internet = false` (no longer written), or no `internet` and no `internet_host` key, means no internet beyond the
+    /// operator and no push-to-talk.
     ///
     /// # Errors
     /// The TOML parser's message.
@@ -801,6 +808,8 @@ impl PhoneOptions {
         let mic_had = table.contains_key("mic_file");
         // no plug keys: the charger and the headset out, the SIM card in
         let plugs_had = ["charger", "headset", "sim_holder"].map(|k| table.contains_key(k));
+        // no `bluetooth_headset`: none near, whatever the base says
+        let near_said = table.contains_key("bluetooth_headset");
         // no `keep_sounds`: captured sounds kept as the host keeps them, whatever the base says
         let sounds_said = table.contains_key("keep_sounds");
         // no `realistic_lcd`: on, whatever the base says
@@ -847,6 +856,7 @@ impl PhoneOptions {
         o.charger &= charger;
         o.headset &= headset;
         o.sim_holder |= !sim_holder;
+        o.bluetooth_headset &= near_said;
         if !sounds_said {
             o.keep_sounds = None;
         }

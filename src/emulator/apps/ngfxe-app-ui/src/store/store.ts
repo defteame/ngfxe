@@ -522,6 +522,10 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         get().lights.open(face.lights);
         get().wave.open(drawnAsLights(face.drawn_lights ?? []));
         patchPhone({ face, folder });
+        // its headset is near it again: a phone just opened has none
+        if (face.bluetooth === true && get().phone?.options.bluetooth_headset === true) {
+          core.headset?.({ op: "near", on: true });
+        }
       });
       // the phone's lights: told to the hub's listeners, never a render (`../model/lights/lights.ts`)
       core.on("lights", (r) => {

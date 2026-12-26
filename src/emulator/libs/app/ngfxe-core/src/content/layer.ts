@@ -25,6 +25,8 @@
 //   files, how far each is. Their bytes go out only when the page asks for one's (`file_bytes`) or the person saves them
 //   (`save_files`, answered by a download), by ids that no file of the phone's own has (`isReceived`); `clear_received`
 //   lets them go.
+// - **The headset** beside a phone with Bluetooth (`headset`) is on the phone's air with the PC, in the PC's module: how it
+//   stands goes to the page as `headset`. The phone's PC is made for it where there is none.
 // - A failure of the PC's module (it did not load, or it trapped) is reported as a notice; the machine runs on. A load
 //   that does not end is a failure too, and the next request loads it again.
 // - The requests are taken one after another, but a stop: it is taken at once, and ends what still waits for its turn.
@@ -35,6 +37,8 @@ import type {
   FilesDeleted,
   FilesDeleting,
   FilesSaved,
+  HeadsetCmd,
+  HeadsetView,
   PcPhone,
   PersonalFound,
   PersonalList,
@@ -72,6 +76,8 @@ export interface VirtualPc {
   deleted(): string[];
   received(): string | undefined;
   clear_received(ids: string[]): void;
+  headset(cmd: string): void;
+  headset_view(): string | undefined;
   received_file(id: string): PhoneSent | undefined;
   received_download(ids: string[], today: string): PhoneSentDownload | undefined;
   free(): void;
@@ -147,6 +153,8 @@ export class Content {
   private rows: PersonalRow[] = [];
   /** The phone that opened last sends files, and waits for the PC that is there for it: none, or being made. */
   private awaited: "no" | "yes" | "made" = "no";
+  /** A headset is near the phone: there with its PC from the moment that is made. */
+  private near = false;
   /** A delete was asked for, and its end not said yet. */
   private deletes = false;
   /** The page's requests, one after another (a drop reads its files before the next is queued). */
@@ -203,6 +211,12 @@ export class Content {
       this.queue(() => this.remove(ask));
       return true;
     }
+    if (c?.type === "headset") {
+      const cmd = c.cmd as HeadsetCmd;
+      if (cmd.op === "near") this.near = cmd.on;
+      this.queue(() => this.headset(cmd));
+      return true;
+    }
     const req = (data as { req?: unknown }).req;
     if (c?.type === "file_bytes" && typeof c.id === "string" && isReceived(c.id)) {
       this.giveReceived(c.id, c.picture === true, req);
@@ -224,7 +238,10 @@ export class Content {
   /** A message from the core: all of them are the page's. A phone that sends files is given its PC as it runs. */
   fromCore(data: unknown): boolean {
     const e = (data as { event?: Event } | null)?.event;
-    if (e?.type === "opened") this.awaited = e.face.sends === true ? "yes" : "no";
+    if (e?.type === "opened") {
+      this.awaited = e.face.sends === true ? "yes" : "no";
+      this.near = false;
+    }
     // the core has its phone in hand some time after the phone says that it runs: each status asks again
     const runs = e?.type === "status" || (e?.type === "state" && e.state === "running");
     if (runs && this.awaited === "yes") {
@@ -241,6 +258,20 @@ export class Content {
       else this.say(`${why}. Files sent from the phone don't arrive here.`, true);
     });
     if (!pc) return;
+    this.flush();
+    this.core.pc_wake();
+  }
+
+  /** The headset comes, goes or has its button pressed. One that comes before the core has its phone in hand is there with
+   *  the PC made then. */
+  private async headset(cmd: HeadsetCmd): Promise<void> {
+    if (this.pc === null && !this.near) return;
+    const pc = await this.virtualPc((why, noPhone) => {
+      if (noPhone !== true) this.say(`${why}. There is no headset near the phone.`, true);
+      else if (this.near) this.awaited = "yes";
+    });
+    if (!pc) return;
+    pc.headset(JSON.stringify(cmd));
     this.flush();
     this.core.pc_wake();
   }
@@ -351,6 +382,10 @@ export class Content {
     if (r !== undefined) {
       this.post({ type: "received", ...(JSON.parse(r) as ReceivedView) });
     }
+    const h = this.pc?.headset_view();
+    if (h !== undefined) {
+      this.post({ type: "headset", ...(JSON.parse(h) as HeadsetView) });
+    }
   }
 
   /** What a delete did, to the page. */
@@ -399,6 +434,7 @@ export class Content {
     this.pc?.free();
     this.pc = new m.VirtualPc(id.product, id.version, id.links);
     this.phone = id.phone;
+    if (this.near) this.pc.headset(JSON.stringify({ op: "near", on: true } satisfies HeadsetCmd));
     this.core.set_pc_hook(this.hook);
     return this.pc;
   }

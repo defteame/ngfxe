@@ -30,6 +30,7 @@ import {
   FolderIcon,
   FolderSearchIcon,
   GlobeIcon,
+  HeadsetIcon,
   HistoryIcon,
   ImageIcon,
   KeyboardIcon,
@@ -94,7 +95,7 @@ import { ADD_FILES, CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from 
 import { MemoryCardIcon } from "../../../shared/picture/cardIcon";
 import { SEND as SEND_SETTINGS, settingsOffered, type SettingsKind } from "../../../model/options/internet";
 import { mediaTitle } from "../../../model/options/mediaLive";
-import { POP_PORT_NONE, popPortChoices } from "../../../model/options/connectorWords";
+import { BLUETOOTH_HEADSET, POP_PORT_NONE, headsetWords, popPortChoices } from "../../../model/options/connectorWords";
 import { buttonIn, pinIn, popPortNow } from "../../../model/options/plugs";
 import { hangUps } from "../../../model/status/calls";
 import { plugState } from "../../../model/status/status";
@@ -356,7 +357,30 @@ const PHONE: readonly PhoneRegistration[] = [
         hint: pressable ? undefined : plugState(s, "hook", false)?.words,
         run: send(ctx, { cmd: "headset_button" }),
       };
-      return [...plugs, ...(hook ? [button] : [])];
+      // a wireless headset, of a phone with Bluetooth: near it or not, and its button while it is
+      const near = p.options.bluetooth_headset;
+      const stands = ctx.s.content.headset;
+      const air: Item[] = [
+        {
+          id: "bluetooth-headset",
+          words: BLUETOOTH_HEADSET.title,
+          icon: HeadsetIcon,
+          on: near,
+          run: () => {
+            ctx.s.changeRunning({ bluetooth_headset: !near });
+          },
+        },
+        {
+          id: "bluetooth-headset-button",
+          words: BLUETOOTH_HEADSET.press,
+          disabled: stands?.connected !== true,
+          hint: stands?.connected === true ? undefined : headsetWords(stands),
+          run: () => {
+            ctx.s.pressHeadset();
+          },
+        },
+      ];
+      return [...plugs, ...(hook ? [button] : []), ...(p.face.bluetooth === true ? air.slice(0, near ? 2 : 1) : [])];
     },
   },
   {

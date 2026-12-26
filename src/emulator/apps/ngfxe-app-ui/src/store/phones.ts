@@ -1003,6 +1003,16 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
           set({ phone: { ...phone, options } });
         }
       }
+      // the wireless headset near it: on its air at once, kept with the phone
+      if (nowPatch.bluetooth_headset !== undefined) {
+        const phone = get().phone;
+        if (phone) {
+          const options = { ...phone.options, bluetooth_headset: nowPatch.bluetooth_headset };
+          core.headset?.({ op: "near", on: nowPatch.bluetooth_headset });
+          core.remember(phone.key, options);
+          set({ phone: { ...phone, options } });
+        }
+      }
       const running: DspMode = get().dsp;
       const d = dsp === undefined ? get().pending.dsp : dsp === running ? null : dsp;
       set({ pending: { options: later, dsp: d } });

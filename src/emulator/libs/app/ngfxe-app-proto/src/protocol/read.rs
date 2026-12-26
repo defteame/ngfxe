@@ -17,6 +17,7 @@ use super::skins::SkinDraftOp;
 use super::{Command, DspMode, JsonError, PhoneCommand, PickFor, StoreChoice};
 use crate::library::RestartFrom;
 use ngfxe_app_model::content::QueueCmd;
+use ngfxe_app_model::content::headset::HeadsetCmd;
 use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_model::settings::SettingsKind;
 use ngfxe_emu_proto::smart::Smart;
@@ -307,7 +308,7 @@ impl Command {
             "catalog" | "fetch_image" | "cancel_image" | "install" | "content" | "pick" | "drop" | "drop_into"
             | "open_folder" | "save_sound" | "save_text" | "devices" | "close_window" | "hold_close" | "dsp"
             | "audio_queue" | "online" | "storage" | "remove_leftovers" | "clear_data" | "clear_cache"
-            | "read_personal" | "stop_personal" | "delete_files" | "stop_delete" | "clear_received" => {
+            | "read_personal" | "stop_personal" | "delete_files" | "stop_delete" | "clear_received" | "headset" => {
                 return services(&f);
             }
             "make_phone" | "edit_phone" | "copy_phone" | "snapshots" | "name_snapshot" | "remove_snapshot"
@@ -533,6 +534,9 @@ fn services(f: &Fields<'_>) -> Result<Command, JsonError> {
         },
         "stop_delete" => Command::StopDelete,
         "clear_received" => Command::ClearReceived { ids: f.strings("ids")? },
+        "headset" => Command::Headset {
+            cmd: headset_cmd(f.get("cmd")?)?,
+        },
         "pick" => Command::Pick {
             what: f.unit("what", &PICKS)?,
             folder: f.opt_serde("folder")?,
@@ -654,6 +658,16 @@ fn phone_files(f: &Fields<'_>) -> Result<Command, JsonError> {
         },
         "cancel_files" => Command::CancelFiles { key },
         other => return Err(JsonError(format!("unknown variant `{other}` of `type`"))),
+    })
+}
+
+/// What is done with the headset, from its JSON value (its tag `op`).
+fn headset_cmd(v: &Value) -> Result<HeadsetCmd, JsonError> {
+    let f = tagged(v, "op")?;
+    Ok(match f.tag {
+        "near" => HeadsetCmd::Near { on: f.boolean("on")? },
+        "press" => HeadsetCmd::Press,
+        other => return Err(JsonError(format!("unknown variant `{other}` of `op`"))),
     })
 }
 

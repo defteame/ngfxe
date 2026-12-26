@@ -69,6 +69,7 @@ either way.
 | `host` | the demo core as the desktop app's host (`desktop`): a save asks where first |
 | `queue` | the demo core: the install queue's corner |
 | `came` | the demo core: what a phone sent to the PC beside the install queue (`empty`, `coming`, `picture`, `card`, `broken`, `several`) |
+| `headset` | the demo core: a headset near a phone with Bluetooth (`near`), taken up by the phone (`connected`), or with a call on it (`call`) |
 | `lights` | the demo core: its board's lights and the script they play |
 | `vibra` | the demo core: its vibra's motor on from a phone's start and held (`on`) |
 | `nav` | the demo core: the Demo phone's navigation key with a key in its middle (`middle`), or a small stick with one (`stick`) |

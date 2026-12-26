@@ -46,8 +46,8 @@ const PART_OF: Record<string, string> = {
 const RUNNING_ONLY = new Set(["sim_holder", "charger"]);
 
 /** The rows only a phone with the part has (the 3220's functional cover, the 5140's sensors and push to talk, the
- *  8310's buzzer): the demo's has none. */
-const A_PART_S = new Set(["cover", "sensors", "poc", "buzzer"]);
+ *  8310's buzzer, the headset of one with Bluetooth): the demo's has none. */
+const A_PART_S = new Set(["cover", "sensors", "poc", "buzzer", "bluetooth_headset"]);
 
 /** The rows only a skin of more than one view has (the demo's has one). */
 const MANY_VIEWS = new Set(["views"]);
@@ -972,6 +972,35 @@ describe("Navigation key", () => {
     cleanup();
     await form("stopped");
     expect(document.querySelector('[data-config-row="nav_slide"]')).toBeNull();
+  });
+});
+
+describe("Bluetooth headset", () => {
+  const row = () => document.querySelector('[data-config-row="bluetooth_headset"]');
+  const note = "The phone finds it as ngfxe Headset. Its code is 0000.";
+
+  it("is near a phone with Bluetooth from its start or while it runs, and says how it is paired", async () => {
+    const changes = await formOf({ ...barFace(), bluetooth: true }, {}, "stopped");
+    const check = screen.getByRole("checkbox", { name: "Near the phone" });
+    expect(check).not.toBeChecked();
+    expect(check).toHaveAccessibleDescription(note);
+    fireEvent.click(check);
+    expect(changes.mock.calls).toEqual([[{ bluetooth_headset: true }]]);
+    cleanup();
+    const again = await formOf({ ...barFace(), bluetooth: true }, { bluetooth_headset: true });
+    const toggle = screen.getByRole("switch", { name: "Bluetooth headset near the phone" });
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(note);
+    fireEvent.click(toggle);
+    expect(again.mock.calls).toEqual([[{ bluetooth_headset: false }]]);
+  });
+
+  it("is not there for a phone without Bluetooth, however it is kept", async () => {
+    await formOf(barFace(), { bluetooth_headset: true });
+    expect(row()).toBeNull();
+    cleanup();
+    await formOf(barFace(), { bluetooth_headset: true }, "stopped");
+    expect(row()).toBeNull();
   });
 });
 

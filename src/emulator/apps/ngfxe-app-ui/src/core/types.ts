@@ -17,6 +17,8 @@ import type {
   FilesSaved,
   FilesSaving,
   FilesView,
+  HeadsetCmd,
+  HeadsetView,
   ImageTransfer,
   KeyInput as CoreKeyInput,
   Model,
@@ -124,6 +126,8 @@ export type {
   RegistryChange,
   RegistryRow,
   ContentView,
+  HeadsetCmd,
+  HeadsetView,
   ImageTransfer,
   ItemView,
   ReceivedFile,
@@ -444,6 +448,8 @@ export interface CoreEvents {
   /** What the running phone sent to the PC changed: a file comes, is here, broke off or was cleared; first sent, empty,
    *  once the PC listens to the phone. */
   received: ReceivedView;
+  /** The wireless headset beside the running phone came, went, or the phone took it up or let it go. */
+  headset: HeadsetView;
   /** Files dragged over the host's window (the desktop's shell, whose own drop handling hides the page's drag events):
    *  what their drop would do, or null once they left or were dropped. */
   drag: DragGuess | null;
@@ -677,6 +683,8 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   /** `NgfxeCore.clearReceived`: files the phone sent, no longer kept. They are read and saved as the running phone's own
    *  (`fileBytes`, `saveFiles`), by their ids. */
   clearReceived?: (ids: readonly string[]) => void;
+  /** `NgfxeCore.headset`: the wireless headset beside the running phone comes, goes, or has its button pressed. */
+  headset?: (cmd: HeadsetCmd) => void;
   /** The host's cameras and microphones (`host_capture`). */
   devices?: () => Promise<HostDevices>;
   /** A phone's snapshots, newest first (`""`: the running phone's): also a `snapshots` event. */

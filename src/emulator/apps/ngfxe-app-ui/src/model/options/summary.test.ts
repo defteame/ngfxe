@@ -100,6 +100,12 @@ describe("the options' sections", () => {
     expect(line("media", opts(media), { ...WEB, buzzer: true })).toBe(
       "Sound on · microphone: test sound · camera: test card",
     );
+    // a wireless headset near a phone with Bluetooth
+    const near = opts({ ...media, bluetooth_headset: true });
+    expect(line("media", near, { ...WEB, bluetooth: true })).toBe(
+      "Sound on · Bluetooth headset · microphone: test sound · camera: test card",
+    );
+    expect(line("media", near)).toBe("Sound on · microphone: test sound · camera: test card");
     expect(line("looks")).toBe("Phone photo · Fit");
     expect(line("looks", opts({ look: "drawn", scale: 3 }))).toBe("Generic · 3×");
     expect(sectionSummary("looks", opts({ views: ["front", "back"] }), "lle", WEB, "Photo: the press photo")).toBe(
@@ -144,6 +150,8 @@ describe("the sections changed from a new phone's defaults", () => {
     expect(changed(opts({ lcd_strength: 50 }))).toEqual([]);
     expect(changed(opts({ buzzer: "softer" }), "lle", { ...WEB, buzzer: true })).toEqual(["media"]);
     expect(changed(opts({ buzzer: "softer" }))).toEqual([]);
+    expect(changed(opts({ bluetooth_headset: true }), "lle", { ...WEB, bluetooth: true })).toEqual(["media"]);
+    expect(changed(opts({ bluetooth_headset: true }))).toEqual([]);
     expect(changed(opts({ keep_sounds: false, sounds_kept: 50 }), "lle", DESKTOP)).toEqual([]);
     expect(changed(opts({ keep_sounds: true }), "lle", DESKTOP)).toEqual(["media"]);
     // the DSP is the Phone section's

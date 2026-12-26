@@ -49,6 +49,7 @@ export async function createCore(
     const card = q.get("card");
     const queue = q.get("queue");
     const came = q.get("came");
+    const headset = q.get("headset");
     const personal = q.get("personal");
     const nav = q.get("nav");
     return createMockCore({
@@ -73,6 +74,8 @@ export async function createCore(
       ...(isSendDemo(queue) ? { send: queue } : {}),
       // Files the phone sent to the PC
       ...(isReceivedDemo(came) ? { came } : {}),
+      // A phone with Bluetooth, a headset near it: not taken up by the phone, taken up, or with a call on it
+      ...(headset === "near" || headset === "connected" || headset === "call" ? { headset } : {}),
       // The way to the site's gateway down while the phone uses it
       ...(q.get("relay") === "down" ? { relay: "down" as const } : {}),
       // The demo board's lights of its own and the script its grips play

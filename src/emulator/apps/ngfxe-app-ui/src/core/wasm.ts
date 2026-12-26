@@ -308,6 +308,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         return ng.on("received", (e) => {
           emit(untag(e));
         });
+      case "headset":
+        return ng.on("headset", (e) => {
+          emit(untag(e));
+        });
       case "drag":
         return ng.on("drag", (e) => {
           emit(e.guess);
@@ -731,6 +735,9 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     },
     clearReceived: (ids) => {
       ng.clearReceived(ids);
+    },
+    headset: (cmd) => {
+      ng.headset(cmd);
     },
     readPersonal: (lists) => ng.readPersonal(lists),
     stopPersonal: () => {

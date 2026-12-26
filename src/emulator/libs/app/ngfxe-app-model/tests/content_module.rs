@@ -13,6 +13,7 @@ use ngfxe_content::fixture as synth;
 use std::time::Duration;
 
 use ngfxe_app_model::content::cable::{LINKS, PcIdent, Seen};
+use ngfxe_app_model::content::headset::{HeadsetCmd, HeadsetView};
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::{ContentFile, QueueCmd, RefusedBy, Stage, Via};
 use ngfxe_pc::Job;
@@ -43,6 +44,44 @@ fn held_fbus() -> [Seen; LINKS] {
 }
 
 const MS: Duration = Duration::from_millis(1);
+
+/// A headset comes beside the PC and goes again, each told once; its button does nothing with no phone at it. A board
+/// without Bluetooth has none.
+#[test]
+fn a_headset_comes_and_goes() {
+    let near = |on| HeadsetCmd::Near { on };
+    let mut m = PcModule::new(&phone());
+    m.headset(near(true));
+    assert_eq!(m.headset_changed(), None, "no Bluetooth");
+
+    let mut m = PcModule::new(&PcIdent {
+        links: [true; LINKS],
+        ..phone()
+    });
+    m.headset(near(false));
+    assert_eq!(m.headset_changed(), None, "there was none");
+    assert_eq!(m.exchange(MS, 100, &idle(), true).there, [false; LINKS]);
+
+    m.headset(near(true));
+    let here = HeadsetView {
+        near: true,
+        ..HeadsetView::default()
+    };
+    assert_eq!((m.headset_changed(), m.headset_changed()), (Some(here), None));
+    m.headset(near(true));
+    m.headset(HeadsetCmd::Press);
+    assert_eq!(m.headset_changed(), None);
+    let x = m.exchange(MS * 2, 200, &idle(), true);
+    assert_eq!(
+        (x.want, x.there),
+        ([false; LINKS], [false, false, true]),
+        "it waits for the phone"
+    );
+    assert!(!m.busy() && x.lines.is_empty(), "{:?}", x.lines);
+
+    m.headset(near(false));
+    assert_eq!(m.headset_changed(), Some(HeadsetView::default()));
+}
 
 #[test]
 fn nothing_queued_nothing_wanted() {

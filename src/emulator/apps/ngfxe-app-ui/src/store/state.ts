@@ -55,6 +55,7 @@ import type {
   PhoneState,
   PhoneStatus,
   QueueCmd,
+  HeadsetView,
   ReceivedView,
   RestartFrom,
   ShortcutInfo,
@@ -524,6 +525,8 @@ export interface ContentState {
   came: ReceivedView | null;
   /** The ids of those a person saved. */
   savedCame: ReadonlySet<string>;
+  /** How the wireless headset beside the phone stands; null while the core has said nothing of one. */
+  headset: HeadsetView | null;
   /** The panel is open. */
   open: boolean;
 }
@@ -546,6 +549,8 @@ export interface ContentSlice {
   saveReceived(ids: readonly string[]): Promise<void>;
   /** Lets files the phone sent go. */
   clearReceived(ids: readonly string[]): void;
+  /** The wireless headset's button: it takes a call and ends one. */
+  pressHeadset(): void;
   /** Opens or closes the panel. */
   showContent(open: boolean): void;
   /** Forgets the queue: the phone it was for closed, or another opened (the core's PC is the new phone's). */

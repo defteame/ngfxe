@@ -68,7 +68,13 @@ import type {
 } from "../../core/types";
 import { GUIDE_URL } from "../../model/guide/quickGuide";
 import { dspOfferOf, runsFullyOf } from "../../model/library/models";
-import { POP_PORT_NOTE, SIM_CODES, SIM_NONE_REASON, plugRow } from "../../model/options/connectorWords";
+import {
+  BLUETOOTH_HEADSET,
+  POP_PORT_NOTE,
+  SIM_CODES,
+  SIM_NONE_REASON,
+  plugRow,
+} from "../../model/options/connectorWords";
 import { LLE_NOTE, notFullyWords, OFFERS } from "../../model/options/dsp";
 import { BUZZ_SOUND_OFF, buzzLevelSpoken, buzzLevelWords, feelLine } from "../../model/options/feelWords";
 import {
@@ -1262,6 +1268,36 @@ export function ConfigForm({
             <RowHelp data-note="pop_port">{POP_PORT_NOTE}</RowHelp>
           </Row>
         ) : null}
+        {/* a wireless headset, of a phone with Bluetooth: near it from its start, or from now on while it runs */}
+        {face?.bluetooth !== true ? null : running ? (
+          <div data-config-row="bluetooth_headset">
+            <ToggleRow
+              id={f("bluetooth-headset")}
+              data-option="bluetooth_headset"
+              checked={o.bluetooth_headset}
+              note={BLUETOOTH_HEADSET.note}
+              onCheckedChange={(on) => {
+                set({ bluetooth_headset: on });
+              }}
+            >
+              {BLUETOOTH_HEADSET.running}
+            </ToggleRow>
+          </div>
+        ) : (
+          <Row id="bluetooth_headset" label={BLUETOOTH_HEADSET.title} labelId={f("bluetooth-headset-l")}>
+            <CheckRow
+              id={f("bluetooth-headset")}
+              data-option="bluetooth_headset"
+              checked={o.bluetooth_headset}
+              note={BLUETOOTH_HEADSET.note}
+              onCheckedChange={(on) => {
+                set({ bluetooth_headset: on === true });
+              }}
+            >
+              {BLUETOOTH_HEADSET.near}
+            </CheckRow>
+          </Row>
+        )}
         <Row id="mic_file" label="Microphone input" htmlFor={f("mic")} waiting={w("mic_file")}>
           {(row) => (
             <div className="flex min-w-0 flex-col gap-2" data-source="mic">

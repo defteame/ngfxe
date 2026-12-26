@@ -5,6 +5,7 @@
 
 use crate::library::RestartFrom;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState, hold_ms};
+use ngfxe_app_model::content::headset::{HeadsetCmd, HeadsetView};
 use ngfxe_app_model::content::{QueueCmd, Via};
 use ngfxe_app_model::folder::CardFrom;
 use ngfxe_app_model::keycode::{Code, Mods};
@@ -231,6 +232,7 @@ fn page_json(c: &Command) -> serde_json::Value {
         Command::DeleteFiles { files } => json!({"type": "delete_files", "files": files}),
         Command::StopDelete => json!({"type": "stop_delete"}),
         Command::ClearReceived { ids } => json!({"type": "clear_received", "ids": ids}),
+        Command::Headset { cmd } => json!({"type": "headset", "cmd": cmd}),
         Command::CancelFiles { key } => json!({"type": "cancel_files", "key": key}),
     }
 }
@@ -583,6 +585,10 @@ fn every_files_command() -> Vec<Command> {
         Command::ClearReceived {
             ids: vec!["received/1".into(), "received/2".into()],
         },
+        Command::Headset {
+            cmd: HeadsetCmd::Near { on: true },
+        },
+        Command::Headset { cmd: HeadsetCmd::Press },
         Command::CancelFiles { key: key() },
     ]
 }
@@ -1359,6 +1365,7 @@ fn every_command() -> Vec<Command> {
             | Command::DeleteFiles { .. }
             | Command::StopDelete
             | Command::ClearReceived { .. }
+            | Command::Headset { .. }
             | Command::CancelFiles { .. } => {}
         }
     }
@@ -1757,6 +1764,15 @@ fn the_forms_carry_their_words() {
 
 #[test]
 fn events_write_the_json_a_page_reads() {
+    let e = Event::Headset(HeadsetView {
+        near: true,
+        connected: true,
+        call: false,
+    });
+    assert_eq!(
+        e.to_json().unwrap(),
+        r#"{"type":"headset","near":true,"connected":true,"call":false}"#
+    );
     let e = Event::State {
         state: PhoneState::Refused(vec!["why".into()]),
     };

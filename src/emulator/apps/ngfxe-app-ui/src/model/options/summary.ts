@@ -30,6 +30,7 @@ export const SECTIONS: readonly { id: SectionId; title: string; fields: readonly
     fields: [
       "sound",
       "headset",
+      "bluetooth_headset",
       "pop_port",
       "mic_file",
       "camera",
@@ -62,9 +63,9 @@ export function sectionTitle(id: SectionId): string {
 /** What the words depend on beyond the options: where the internet goes (null: the host has none), whether the host has
  *  the relay and the phone Java apps to use it, whether the phone has push to talk, which of the cover's and the
  *  Pop-Port's lines it has, whether it has a camera (it does where none says otherwise), whether its battery can
- *  start at a given charge (likewise), whether its display is a monochrome glass, whether it has a buzzer, the world
- *  settings its face lists, and whether it is the desktop app's window (where a phone that does not say keeps no
- *  captured sounds). */
+ *  start at a given charge (likewise), whether its display is a monochrome glass, whether it has a buzzer,
+ *  whether it has Bluetooth, the world settings its face lists, and whether it is the desktop app's window (where a
+ *  phone that does not say keeps no captured sounds). */
 export interface SummaryHost {
   internet: "server" | "computer" | null;
   relay: boolean;
@@ -75,6 +76,7 @@ export interface SummaryHost {
   batteryCharge?: boolean;
   glass: boolean;
   buzzer?: boolean;
+  bluetooth?: boolean;
   sensors?: readonly FaceSensor[];
   desktop?: boolean;
 }
@@ -121,6 +123,8 @@ function acting(o: PhoneOptions, host: SummaryHost): PhoneOptions {
     lcd_strength: host.glass && o.realistic_lcd ? lcdStrengthOf(o) : d.lcd_strength,
     // a phone without a buzzer sounds the same either way
     buzzer: host.buzzer === true ? o.buzzer : d.buzzer,
+    // nor does one without Bluetooth know of a wireless headset
+    bluetooth_headset: host.bluetooth === true ? o.bluetooth_headset : d.bluetooth_headset,
   };
 }
 
@@ -272,6 +276,7 @@ export function sectionSummary(
         a.buzzer === "softer" && "softer buzzer",
         // the Pop-Port's one choice: the basic headset or an identified accessory
         popPortChoiceOf(a) !== "" && `${popPortChoiceOf(a).replaceAll("-", " ")} plugged in`,
+        a.bluetooth_headset && "Bluetooth headset",
         `microphone: ${micWords(a.mic_file)}`,
         host.camera !== false && `camera: ${cameraWords(a.camera)}`,
         // captured sounds where they differ from the host's way: none kept, or how many

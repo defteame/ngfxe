@@ -159,6 +159,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         drawn_lights: f.drawn_lights.iter().map(drawn_light_of).collect(),
         sensors: f.sensors.iter().map(sensor_of).collect(),
         buzzer: f.buzzer,
+        bluetooth: f.bluetooth,
         abilities: abilities_of(f.abilities),
         stream_menu: f.abilities.stream.menu().map(str::to_owned),
         ..Face::default()

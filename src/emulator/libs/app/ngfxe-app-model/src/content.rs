@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 pub mod cable;
 #[cfg(feature = "content")]
 pub mod flow;
+pub mod headset;
 #[cfg(feature = "content")]
 pub mod module;
 pub mod received;

@@ -233,6 +233,8 @@ pub const ITEMS: &[Item] = &[
     live_field("keep_sounds", Group::Audio, "Keep captured sounds", Applies::Sounds),
     live_field("sounds_kept", Group::Audio, "Captured sounds kept", Applies::Sounds),
     plug("headset", Group::Audio, "Headset"),
+    // beside the virtual PC, not in the machine: no session reads it
+    live_field("bluetooth_headset", Group::Audio, "Bluetooth headset", Applies::View),
     plug("pop_port", Group::Audio, "Pop-Port accessory"),
     field("mic_file", Group::Audio, "Microphone input", Kind::OnRestart)
         .with_why("read when the phone starts; asking for this device's microphone changes at once"),
@@ -350,6 +352,7 @@ mod tests {
             "cover" => o.cover = true,
             "charger" => o.charger = !o.charger,
             "headset" => o.headset = !o.headset,
+            "bluetooth_headset" => o.bluetooth_headset = !o.bluetooth_headset,
             "sim_holder" => o.sim_holder = !o.sim_holder,
             "pop_port" => o.pop_port = "car-kit".into(),
             "camera_access" => o.camera_access = "deny".into(),

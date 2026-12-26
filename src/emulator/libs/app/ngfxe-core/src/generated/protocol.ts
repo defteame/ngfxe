@@ -1131,7 +1131,11 @@ cmd: QueueCmd, } | { "type": "clear_received",
 /**
  * Their ids.
  */
-ids: Array<string>, } | { "type": "pick",
+ids: Array<string>, } | { "type": "headset",
+/**
+ * What.
+ */
+cmd: HeadsetCmd, } | { "type": "pick",
 /**
  * What for.
  */
@@ -2126,7 +2130,7 @@ id: string,
 /**
  * Where it stands.
  */
-transfer: ImageTransfer, } | { "type": "content" } & ContentView | { "type": "received" } & ReceivedView | { "type": "devices",
+transfer: ImageTransfer, } | { "type": "content" } & ContentView | { "type": "received" } & ReceivedView | { "type": "headset" } & HeadsetView | { "type": "devices",
 /**
  * The cameras.
  */
@@ -2399,6 +2403,11 @@ special_texts?: SmartKind[],
  * [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
  */
 buzzer?: boolean,
+/**
+ * It has Bluetooth: a wireless headset may be near it (its options' `bluetooth_headset`,
+ * [`crate::protocol::Command::Headset`]). Omitted where it has none.
+ */
+bluetooth?: boolean,
 /**
  * What the phone can do that not every phone can.
  */
@@ -3306,6 +3315,32 @@ grain: number,
  * How strong the grain is: the standard deviation of the light from above, in points a grain wide, per mille.
  */
 grain_light: number, };
+
+/**
+ * What a person does with the headset: the protocol's `headset` command (`ngfxe_app_proto::protocol`).
+ */
+export type HeadsetCmd = { "op": "near",
+/**
+ * It is near.
+ */
+on: boolean, } | { "op": "press" };
+
+/**
+ * How the headset stands.
+ */
+export type HeadsetView = {
+/**
+ * It is near the phone.
+ */
+near: boolean,
+/**
+ * The phone is connected to it: its button works.
+ */
+connected: boolean,
+/**
+ * A call's sound is on it.
+ */
+call: boolean, };
 
 /**
  * A flash image as the model pages, *Files no phone can run* and *New phone* show it.
@@ -5191,6 +5226,13 @@ charger: boolean,
  * without the key reads as out.
  */
 headset: boolean,
+/**
+ * *Bluetooth headset*: a wireless headset near a phone with Bluetooth, there when the phone starts and changed at
+ * once while it runs (Live). It never reaches the session: it stands beside the virtual PC
+ * ([`crate::content::headset`]), and the phone knows of it only what it finds on the air. A file without the key
+ * reads as none.
+ */
+bluetooth_headset: boolean,
 /**
  * The SIM card in its holder, kept like the charger ([`PhoneOptions::charger`]): taken out, the phone starts with
  * it out. A file without the key reads as in.
@@ -8177,6 +8219,15 @@ export const CONFIG_ITEMS: readonly ConfigItem[] = [
     "applies": "plug"
   },
   {
+    "id": "bluetooth_headset",
+    "field": true,
+    "group": "audio",
+    "label": "Bluetooth headset",
+    "kind": "live",
+    "why": "",
+    "applies": "view"
+  },
+  {
     "id": "pop_port",
     "field": true,
     "group": "audio",
@@ -8816,6 +8867,10 @@ export const PARAMS: readonly AddressParam[] = [
     "what": "the demo core: what a phone sent to the PC beside the install queue (`empty`, `coming`, `picture`, `card`, `broken`, `several`)"
   },
   {
+    "name": "headset",
+    "what": "the demo core: a headset near a phone with Bluetooth (`near`), taken up by the phone (`connected`), or with a call on it (`call`)"
+  },
+  {
     "name": "lights",
     "what": "the demo core: its board's lights and the script they play"
   },
@@ -8901,6 +8956,7 @@ export const DEFAULT_OPTIONS: PhoneOptions = {
   "cover": false,
   "charger": false,
   "headset": false,
+  "bluetooth_headset": false,
   "sim_holder": true,
   "pop_port": "",
   "camera_access": "",

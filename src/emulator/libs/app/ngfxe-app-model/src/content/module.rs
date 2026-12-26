@@ -17,18 +17,21 @@
 //!
 //! On a link the build sends files by (`ContentCaps::sends`) the PC is there for the phone from its start: it answers when
 //! the phone looks for one and takes what it sends ([`Received`]). That costs the machine nothing while the phone is
-//! quiet: the PC keeps the cable without work ([`Exchanged::there`]).
+//! quiet: the PC keeps the cable without work ([`Exchanged::there`]). Over Bluetooth a headset may be there beside it
+//! ([`PcModule::headset`]).
 
 use std::time::Duration;
 
 use crate::content::cable::{self, Exchanged, PcIdent, Seen};
 use crate::content::flow::{CANCELLED, Flow, FlowOptions, OnCable, PcPort};
+use crate::content::headset::{HeadsetCmd, HeadsetView};
 use crate::content::received::{Received, ReceivedView};
 use crate::content::tasks::Tasks;
 use crate::content::{ContentFile, ContentView, QueueCmd, Via};
 use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld};
 use crate::personal::{PersonalFound, PersonalList, PersonalView, words};
 use ngfxe_desc::content::Transport as Link;
+use ngfxe_pc::bluetooth::{Event as Air, Heard};
 use ngfxe_pc::virtual_pc::{RESTORED, SEED};
 use ngfxe_pc::{Arrival, Job, JobId, Pc, Transport, Update};
 
@@ -40,6 +43,8 @@ const CAPS_LINKS: [Link; cable::LINKS] = [Link::Fbus, Link::Irda, Link::Bluetoot
 
 /// The cable's place in [`LINKS`].
 const CABLE: usize = 0;
+/// Bluetooth's.
+const AIR: usize = 2;
 
 /// A link's index here (the machine module's order); `None` for one the module does not have.
 fn index(t: Transport) -> Option<usize> {
@@ -65,15 +70,22 @@ struct Engines {
     links: [bool; cable::LINKS],
 }
 
+impl Engines {
+    /// The engine at `k`, made when it is first needed.
+    fn at(&mut self, k: usize) -> &mut Pc {
+        let now = self.now;
+        self.pcs[k].get_or_insert_with(|| Box::new(Pc::new(LINKS[k], now, SEED)))
+    }
+}
+
 impl PcPort for Engines {
     fn run(&mut self, job: Job) -> Result<JobId, String> {
         let t = job.transport();
         let Some(k) = index(t).filter(|&k| self.links[k]) else {
             return Err(format!("this phone has no {} link", t.name()));
         };
-        let now = self.now;
-        let pc = self.pcs[k].get_or_insert_with(|| Box::new(Pc::new(t, now, SEED)));
-        pc.push(job)
+        self.at(k)
+            .push(job)
             .map_err(|j| format!("the {} link cannot take {}", t.name(), j.what()))
     }
 
@@ -91,6 +103,10 @@ pub struct PcModule {
     tasks: Tasks,
     /// The files the phone sent.
     received: Received,
+    /// How the headset stands.
+    headset: HeadsetView,
+    /// It is not told since it changed.
+    headset_moved: bool,
     /// A task ran since the last item: the next turn at the cable is an install's.
     task_last: bool,
     engines: Engines,
@@ -133,6 +149,8 @@ impl PcModule {
             ),
             tasks: Tasks::default(),
             received,
+            headset: HeadsetView::default(),
+            headset_moved: false,
             task_last: false,
             engines: Engines {
                 pcs,
@@ -170,6 +188,61 @@ impl PcModule {
     /// Files the phone sent, no longer kept ([`Received::clear`]).
     pub fn clear_received(&mut self, ids: &[String]) {
         self.received.clear(ids);
+    }
+
+    /// The headset beside the phone comes, goes, or has its button pressed. On a board without Bluetooth there is none.
+    pub fn headset(&mut self, c: HeadsetCmd) {
+        if !self.engines.links[AIR] {
+            return;
+        }
+        match c {
+            HeadsetCmd::Near { on } => {
+                // one that never came has nothing to leave
+                if on || self.headset.near {
+                    let now = self.engines.now;
+                    self.engines.at(AIR).set_headset(on, now);
+                }
+                if on != self.headset.near {
+                    self.headset_is(HeadsetView {
+                        near: on,
+                        ..HeadsetView::default()
+                    });
+                }
+            }
+            HeadsetCmd::Press => {
+                if let Some(h) = self.engines.pcs[AIR].as_mut().and_then(|pc| pc.headset()) {
+                    h.press();
+                }
+            }
+        }
+    }
+
+    fn headset_is(&mut self, v: HeadsetView) {
+        self.headset_moved |= v != self.headset;
+        self.headset = v;
+    }
+
+    /// Something happened at the headset: how it stands then. What it still says as it goes changes nothing.
+    fn heard(&mut self, h: Heard) {
+        if !self.headset.near {
+            return;
+        }
+        let v = self.headset;
+        self.headset_is(match h {
+            Heard::Connected => HeadsetView { connected: true, ..v },
+            Heard::Gone => HeadsetView {
+                connected: false,
+                call: false,
+                ..v
+            },
+            Heard::Voice(call) => HeadsetView { call, ..v },
+            Heard::Ring | Heard::Speaker(_) | Heard::Microphone(_) => v,
+        });
+    }
+
+    /// How the headset stands, when that changed since the last call.
+    pub fn headset_changed(&mut self) -> Option<HeadsetView> {
+        core::mem::take(&mut self.headset_moved).then_some(self.headset)
     }
 
     /// Lists of the phone's personal data to read ([`Tasks::read`]).
@@ -321,6 +394,9 @@ impl PcModule {
                 self.arrival(t, a);
                 continue;
             }
+            if let Update::Headset(Air::Headset(h)) = u {
+                self.heard(h);
+            }
             self.note(t, &u);
             self.flow.update(t, &u);
             self.tasks.update(t, &u, self.engines.now);
@@ -348,7 +424,7 @@ impl PcModule {
     }
 
     /// A job's step as the native session thread logs it (`PC        step N FBUS job #1: …`,
-    /// `ngfxe_pc::virtual_pc::line`): its start, steps and failure, and a standalone job's end.
+    /// `ngfxe_pc::virtual_pc::line`): its start, steps and failure, and a standalone job's end; and what the headset hears.
     fn note(&mut self, t: Transport, u: &Update) {
         let own_end = match u {
             Update::Finished { id, .. } => self
@@ -362,7 +438,10 @@ impl PcModule {
         if own_end
             || matches!(
                 u,
-                Update::Started { .. } | Update::Note { .. } | Update::Finished { result: Err(_), .. }
+                Update::Started { .. }
+                    | Update::Note { .. }
+                    | Update::Headset(Air::Headset(_))
+                    | Update::Finished { result: Err(_), .. }
             )
         {
             self.lines.push(ngfxe_pc::virtual_pc::line(self.steps, t, u));
@@ -402,5 +481,33 @@ impl PcModule {
                 .iter()
                 .flatten()
                 .any(|pc| pc.active() || pc.has_output())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How the headset stands follows what is heard at it, and nothing heard brings back one that went.
+    #[test]
+    fn a_headset_stands_as_it_hears() {
+        let mut m = PcModule::new(&PcIdent {
+            links: [true; cable::LINKS],
+            ..PcIdent::default()
+        });
+        m.headset(HeadsetCmd::Near { on: true });
+        let _ = m.headset_changed();
+        let mut stands = |h| {
+            m.heard(h);
+            m.headset_changed().map(|v| (v.near, v.connected, v.call))
+        };
+        assert_eq!(stands(Heard::Connected), Some((true, true, false)));
+        assert_eq!(stands(Heard::Ring), None);
+        assert_eq!(stands(Heard::Voice(true)), Some((true, true, true)));
+        assert_eq!(stands(Heard::Gone), Some((true, false, false)));
+        m.headset(HeadsetCmd::Near { on: false });
+        let _ = m.headset_changed();
+        m.heard(Heard::Connected);
+        assert_eq!(m.headset_changed(), None);
     }
 }

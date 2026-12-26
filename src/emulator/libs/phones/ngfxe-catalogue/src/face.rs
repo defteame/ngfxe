@@ -75,6 +75,8 @@ pub struct BoardFace {
     pub sensors: Vec<SensorSetting>,
     /// It has a buzzer ([`Board::buzzer`]), whose sound a person may choose.
     pub buzzer: bool,
+    /// It has a Bluetooth chip ([`Board::bluetooth`]): a headset can be near it.
+    pub bluetooth: bool,
     /// What the phone can do that not every phone can.
     pub abilities: FaceAbilities,
 }
@@ -378,6 +380,7 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         drawn_lights: drawn_lights_of(board),
         sensors: sensors_of(board),
         buzzer: board.buzzer().is_some(),
+        bluetooth: board.bluetooth().is_some(),
         abilities: abilities_of(catalogue.capabilities(), product, board),
     })
 }

@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
 use ngfxe_app_model::content::cable::{LINKS, PcIdent, Seen};
+use ngfxe_app_model::content::headset::HeadsetCmd;
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::{ContentFile, QueueCmd};
 use ngfxe_app_model::files::{FileHeld, FolderHeld};
@@ -231,6 +232,22 @@ impl VirtualPc {
     /// Lets files the phone sent go, by their ids (a string array).
     pub fn clear_received(&mut self, ids: &Array) {
         self.m.clear_received(&strings(ids));
+    }
+
+    /// The headset beside the phone comes, goes, or has its button pressed (the protocol's `HeadsetCmd` as JSON).
+    ///
+    /// # Errors
+    /// The command does not read.
+    pub fn headset(&mut self, cmd: &str) -> Result<(), JsValue> {
+        let c: HeadsetCmd = serde_json::from_str(cmd).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        self.m.headset(c);
+        Ok(())
+    }
+
+    /// How the headset stands (the protocol's `HeadsetView` as JSON), when that changed since the last call.
+    #[must_use]
+    pub fn headset_view(&mut self) -> Option<String> {
+        self.m.headset_changed().and_then(|v| serde_json::to_string(&v).ok())
     }
 
     /// A file the phone sent, `{ name, mime, bytes }`: none where it is not here.

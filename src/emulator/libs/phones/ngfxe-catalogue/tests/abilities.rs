@@ -6,6 +6,8 @@
 
 #![cfg(feature = "upp")] // the pinned entries are the upp family's
 
+use std::collections::BTreeSet;
+
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::catalogue::Catalogue;
 use ngfxe_catalogue::face::{FaceAbilities, board_face};
@@ -211,6 +213,25 @@ fn a_face_says_whether_the_phone_has_a_buzzer() {
         .map(|p| p.designator)
         .collect();
     assert_eq!(with, ["RH-18", "NHM-7"]);
+}
+
+/// A face says whether its board has Bluetooth, where a wireless headset can be near the phone.
+#[test]
+fn a_face_says_whether_the_phone_has_bluetooth() {
+    let with: BTreeSet<&str> = CATALOGUE
+        .boards()
+        .filter(|b| board_face(&CATALOGUE, b).is_ok_and(|f| f.bluetooth))
+        .filter_map(|b| CATALOGUE.product_of(b.id))
+        .map(|p| p.designator)
+        .collect();
+    let mut want = BTreeSet::new();
+    if cfg!(feature = "tiku") {
+        want.insert("RH-12");
+    }
+    if cfg!(feature = "wd2") {
+        want.extend(["NHL-10", "RH-51"]);
+    }
+    assert_eq!(with, want);
 }
 
 /// A phone's battery can start at a given charge where its family's node crate runs one, and stays full everywhere

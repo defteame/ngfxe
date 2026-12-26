@@ -13,7 +13,8 @@ saw and takes back what the PC writes, on the machine's guest time.
 - `web` (wasm32): `VirtualPc`, with `add` (files dropped or picked), `command`, `exchange` (a slice's bytes both ways)
   and `view` (the install queue for the page); `read_personal`, `stop_personal`, `personal` (how far each list is) and
   `personal_found` (the lists read); `delete_files`, `stop_delete`, `deleting` and `deleted`; `received` (the files the
-  phone sent, kept here until they are cleared), `received_file`, `received_download` and `clear_received`.
+  phone sent, kept here until they are cleared), `received_file`, `received_download` and `clear_received`; `headset` (a
+  headset beside a phone with Bluetooth comes, goes, or has its button pressed) and `headset_view` (how it stands).
 
 `@ngfxe/core`'s content layer (`src/content/`) loads the module the first time a page installs something or reads
 personal data, and at the start of a phone that sends files to a PC; any other page never downloads it. Its graph holds

@@ -2542,6 +2542,29 @@ const SCREENS = {
     }
   },
 
+  // a headset near a phone with Bluetooth (`headset=<state>`): its button in Actions, greyed until the phone took the
+  // headset up, and its switch in the running phone's Configuration
+  async "phone-headset"(d) {
+    for (const headset of ["near", "connected", "call"]) {
+      await d.go({ headset });
+      await startDemo(d);
+      await d.state(`phone-headset-${headset}`, async () => {
+        await section(d, "actions");
+        await d.wait("[data-bluetooth-headset]", 5000);
+        await d.reveal("[data-bluetooth-headset]");
+        await d.shot(`phone-headset-${headset}`);
+      });
+    }
+    await d.state("phone-headset-config", async () => {
+      await section(d, "config");
+      await openSections(d, RUNNING_CONFIG);
+      const row = `${RUNNING_CONFIG}[data-config-row="bluetooth_headset"]`;
+      await d.wait(row, 5000);
+      await d.reveal(row);
+      await d.shot("phone-headset-config");
+    });
+  },
+
   // Try it with a phone no table names: its failure page
   async "try-failed"(d) {
     await d.go({ try: "no-such-phone" });

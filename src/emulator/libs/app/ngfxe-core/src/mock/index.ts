@@ -447,6 +447,10 @@ export class MockCore implements NgfxeCore {
     // the mock's phones send nothing
   }
 
+  headset(): void {
+    // the mock's phones have no Bluetooth
+  }
+
   exportFiles(): Promise<FilesSaved> {
     return Promise.reject(new Error("the mock's phones have no files"));
   }
