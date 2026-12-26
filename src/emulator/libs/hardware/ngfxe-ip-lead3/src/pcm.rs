@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A DSP's serial port ([`crate::dspsio`]) with its frames running: the voice of a chip beside the phone's own codec,
+//! a Bluetooth headset's. The registers are the port's three latches; this adds what they do. A node that keeps the
+//! latches alone (TIKU's) is not changed by it.
+//!
+//! \[C:fw: the UPP_WD2's DSP program, 4.0421.4's addresses\] The port is at DSP ports `0x3800` to `0x3802`:
+//!
+//! | The program | Where |
+//! |---|---|
+//! | sets the port up: `DSPSIOSPC` = `0x0029` | `0x82DCF8` |
+//! | starts it: masks the codec interface's interrupt, sets `DSPSIOSPC` bits 6 and 7, clears bit 0, waits 625 instructions, writes 0 to `DSPSIODXR` | `0x82E1EE` |
+//! | stops it: clears bits 6 and 7, sets bit 0 | `0x82E22E` |
+//! | serves vector 4 as at a frame of the codec interface, by a flag of its own for each of the two: one word from `DSPSIODRR` where it reads five from the codec interface, one to `DSPSIODXR` where it writes five there | `0x019F0F`, `0x01A113`, `0x01A234` |
+//!
+//! So a frame is one sample each way, 8,000 a second as the codec interface's \[D: the same handler moves the same
+//! speech buffers by one sample a frame\], and the port requests vector 4 itself, for the codec interface's source is
+//! masked. `DSPSIOSPC`'s bits are then the C54x serial port's: 7 and 6 the receiver and the transmitter out of reset,
+//! 5 the frame sync made by the DSP, 3 a sync a frame; bit 4 clear, the clock from outside \[S: TI's C54x serial port
+//! has them so\]. Bit 0 holds the port stopped \[D: its use at the start and the stop\].
+//!
+//! The model: a frame every 125 µs while bits 7 and 6 are set and bit 0 is clear, the first one frame after the start
+//! \[S\]. At a frame's end the word in `DSPSIODXR` has gone out, the chip's word is in `DSPSIODRR`, and the request
+//! rises. It falls as the DSP reads the one or writes the other \[S: no code acknowledges it\]. The status bits of
+//! `DSPSIOSPC` keep what was written, for no code reads them \[C:fw\]. The words gone out are gathered to clips of
+//! [`CLIP`] frames for the node's mixer.
+
+use ngfxe_emu_bus::{Device, Fidelity, Rung, Side};
+use ngfxe_emu_core::{Access, Ctx, Effects, MasterId, ResetKind, Width};
+use ngfxe_emu_state::Visit;
+
+use crate::dspsio::{DRR, DXR, DspSio, SPC};
+
+/// The frames, and so the samples each way, a second \[D\].
+pub const RATE_HZ: u32 = 8_000;
+/// `DSPSIOSPC` bit 0: the port stopped \[D\].
+pub const STOPPED: u16 = 0x0001;
+/// `DSPSIOSPC` bits 6 and 7: the transmitter and the receiver out of reset \[C:fw for the use, S for each\].
+pub const RELEASED: u16 = 0x00C0;
+
+/// The frames of a clip: 2 ms, as the codec interface's.
+pub const CLIP: usize = 16;
+
+/// The section's version.
+pub const STATE_VERSION: u32 = 1;
+/// The section's leaf.
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("lead3.pcm", STATE_VERSION);
+
+/// The port with its frames.
+#[derive(Visit, Clone, PartialEq, Eq, Hash, Debug)]
+#[schema(prefix = "p->")]
+pub struct PcmPort {
+    /// Its registers.
+    #[state]
+    pub sio: DspSio,
+    /// A frame in the node's ticks.
+    #[fact("a frame of the DSP's serial port in the node's ticks")]
+    frame: u64,
+    /// Master ticks a node's tick (an access's time over this is its node tick).
+    #[fact("master ticks a node's tick")]
+    master_per_tick: u64,
+    /// The running frame's end, in the node's ticks; never while the port is stopped.
+    #[state]
+    due: u64,
+    /// The interrupt request stands.
+    #[state]
+    request: bool,
+    /// Frames ended since the port started.
+    #[state]
+    pub frames: u64,
+    /// The words gone out that no clip has taken yet, the first [`PcmPort::frames`] modulo [`CLIP`] of them.
+    #[state]
+    clip: [i16; CLIP],
+    /// Starts of the port.
+    #[state]
+    pub n_starts: u64,
+}
+
+impl PcmPort {
+    /// The port at reset, for a node whose DSP agent is bus master `dsp`, on ticks of `step_hz` a second, each
+    /// `master_per_tick` master ticks.
+    #[must_use]
+    pub const fn new(dsp: MasterId, step_hz: u64, master_per_tick: u64) -> PcmPort {
+        PcmPort {
+            sio: DspSio::new(dsp),
+            frame: step_hz / RATE_HZ as u64,
+            master_per_tick,
+            due: u64::MAX,
+            request: false,
+            frames: 0,
+            clip: [0; CLIP],
+            n_starts: 0,
+        }
+    }
+
+    /// Whether `DSPSIOSPC` lets the frames run.
+    #[must_use]
+    pub fn on(&self) -> bool {
+        self.sio.latch(SPC) & (RELEASED | STOPPED) == RELEASED
+    }
+
+    /// The running frame's end, in the node's ticks; `u64::MAX` while the port is stopped.
+    #[must_use]
+    pub const fn due(&self) -> u64 {
+        self.due
+    }
+
+    /// The request of vector 4.
+    #[must_use]
+    pub const fn request(&self) -> bool {
+        self.request
+    }
+
+    /// Follows `DSPSIOSPC` at `now`: a start begins the first frame, a stop drops the one running.
+    fn follow(&mut self, now: u64) {
+        match (self.on(), self.due != u64::MAX) {
+            (true, false) => {
+                self.due = now.saturating_add(self.frame);
+                self.frames = 0;
+                self.n_starts = self.n_starts.wrapping_add(1);
+            }
+            (false, true) => {
+                self.due = u64::MAX;
+                self.request = false;
+            }
+            _ => {}
+        }
+    }
+
+    /// Ends the running frame with the chip's word `heard`; the next frame follows on. The clip the DSP's words made, once
+    /// this frame's fills it.
+    pub fn end_frame(&mut self, heard: i16) -> Option<[i16; CLIP]> {
+        let at = (self.frames % CLIP as u64) as usize;
+        self.clip[at] = self.sio.latch(DXR).cast_signed();
+        self.sio.reg[(DRR >> 1) as usize] = heard.cast_unsigned();
+        self.request = true;
+        self.frames = self.frames.wrapping_add(1);
+        self.due = self.due.saturating_add(self.frame);
+        (at + 1 == CLIP).then_some(self.clip)
+    }
+
+    /// The DSP's own access to the register at `off` takes the request away.
+    fn served(&mut self, a: &Access, off: u32) {
+        if a.off == off && matches!(Side::of(a, self.sio.dsp), Side::Dsp) {
+            self.request = false;
+        }
+    }
+}
+
+impl Device for PcmPort {
+    const FIDELITY: Fidelity = Fidelity {
+        device: "lead3.pcm",
+        rung: Rung::L1,
+        target: Rung::L2,
+    };
+
+    fn read(&mut self, a: &Access, fx: &mut Effects) -> u32 {
+        self.served(a, DRR);
+        Device::read(&mut self.sio, a, fx)
+    }
+
+    fn write(&mut self, a: &Access, value: u32, fx: &mut Effects) {
+        self.served(a, DXR);
+        Device::write(&mut self.sio, a, value, fx);
+        self.follow(a.time.0 / self.master_per_tick);
+    }
+
+    fn peek(&self, off: u32, w: Width) -> Option<u32> {
+        Device::peek(&self.sio, off, w)
+    }
+
+    /// The registers to 0, the frames stopped; the counts stay.
+    fn reset(&mut self, kind: ResetKind, cx: &mut Ctx) {
+        Device::reset(&mut self.sio, kind, cx);
+        self.due = u64::MAX;
+        self.request = false;
+        self.frames = 0;
+    }
+}
