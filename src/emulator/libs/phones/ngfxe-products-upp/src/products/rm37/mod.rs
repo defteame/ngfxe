@@ -25,8 +25,9 @@ use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView, Node, PackageForm, PackageRule, Part,
-    PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, SwTypeRule, Variant, VariantBy,
+    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView, NetProgram, Node, PackageForm,
+    PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, SwTypeRule, Variant,
+    VariantBy,
 };
 use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
 
@@ -537,6 +538,11 @@ pub static PRODUCT: Product = Product {
         "the product catalog, its folder dct4/6610i-rm37, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
         "the product catalog, its folder dct4/6610i-rm37, spec.media: an XHTML browser [W]",
         3,
+        Fact::c(
+            NetProgram::No,
+            "survey:firmware: 03.10, 04.10, 04.20 and 04.40's images name no protocol of an e-mail program (SMTP, \
+             POP3, IMAP4) and no Java suite for e-mail [C:fw]",
+        ),
     ),
     legality: &[],
 };

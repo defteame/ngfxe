@@ -40,8 +40,8 @@ use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionSetup, Digest,
     DspDefaults, DspImpl, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole,
-    ImageVersion, LcdView, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product,
-    RadioSystem, SetKey, Variant, VariantBy,
+    ImageVersion, LcdView, NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse,
+    ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{combo, panels, power, rf, uem, upp};
 
@@ -469,6 +469,11 @@ pub static PRODUCT: Product = Product {
         "the product catalog, its folder dct4/3100-rh19, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
         "the product catalog, its folder dct4/3100-rh19, spec.media: an XHTML browser [W]",
         3,
+        Fact::c(
+            NetProgram::No,
+            "survey:firmware: 03.10 and 06.31's images name no protocol of an e-mail program (SMTP, POP3, IMAP4) and \
+             no Java suite for e-mail [C:fw]",
+        ),
     ),
     legality: &[],
 };

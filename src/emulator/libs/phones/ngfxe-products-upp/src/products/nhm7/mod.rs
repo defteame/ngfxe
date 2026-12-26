@@ -479,7 +479,11 @@ pub static PRODUCT: Product = Product {
             false,
             "survey:runs: 06.20's factory die shows one sent before its topic was on too [C:run]",
         ),
-        mail: Fact::Unknown("nobody has looked for an e-mail program in its menus"),
+        mail: Fact::c(
+            NetProgram::No,
+            "survey:firmware: 06.20's image names no protocol of an e-mail program (SMTP, POP3, IMAP4) [C:fw]; it runs \
+             no Java",
+        ),
         stream: Fact::c(NetProgram::No, shared::content::NO_STREAM),
         special_texts: Fact::c(
             &["card", "entry", "tone", "logo", "group-logo", "picture", "bookmark"],

@@ -120,9 +120,11 @@ describe("the quick guide", () => {
 
   it("has the steps for an e-mail program that opens only with an earlier date", () => {
     // (the notice after the settings sends the person here: `ngfxe_app_model::mail::FIRST_OPENING`)
-    expect(text(quickGuide(facts()), "network")).toContain(
-      'if E-mail says "Invalid file": set the phone\'s date to 2015, open E-mail, set the date back, then switch the phone off and on.',
+    const net = text(quickGuide(facts()), "network");
+    expect(net).toContain(
+      'if E-mail says "Invalid file" or "Invalid application": set the phone\'s date to 2015, open E-mail, then set the date back.',
     );
+    expect(net).toContain("If it then says that its settings are incomplete, switch the phone off and on.");
   });
 
   it("says that the mailbox starts empty, and what that means for e-mails waiting and fetched", () => {

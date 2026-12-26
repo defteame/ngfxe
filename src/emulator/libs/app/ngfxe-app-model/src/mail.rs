@@ -35,8 +35,7 @@ pub const NO_SERVICE: &str = "Nothing was sent: turn on Emulate operator network
 /// The end of the answer to e-mail settings sent to a phone whose e-mail program needs something at its first opening:
 /// the app's *Quick guide* has the steps (its `model/guide/quickGuide.ts`), and the guide (docs/guide/running-ngfxe.md,
 /// *Calls and messages*).
-pub(crate) const FIRST_OPENING: &str =
-    "The first time, E-mail says \"Invalid file\": the steps are in the Quick guide.";
+pub(crate) const FIRST_OPENING: &str = "The first time, E-mail says it is invalid: see the Quick guide.";
 
 /// Whether a mail goes to the phone's mailbox, and what the command answers: `service`, the phone's network has the
 /// mail service; `first`, what a person has to know at the first opening of its e-mail program, where its description

@@ -324,7 +324,7 @@ mod tests {
         assert_eq!(
             settings(&sent).1.text,
             "The operator sends its e-mail settings: on \"Connection settings received\", press Options, then Save. \
-             The first time, E-mail says \"Invalid file\": the steps are in the Quick guide."
+             The first time, E-mail says it is invalid: see the Quick guide."
         );
         let all = Asked {
             what: SettingsKind::All,

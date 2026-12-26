@@ -30,8 +30,9 @@ use ngfxe_desc::light::{self, Edge, Light, LightKind, LightPin, LightPlace, Ligh
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Band, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView, Node, PackageForm,
-    PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
+    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView, NetProgram, Node,
+    PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, Variant,
+    VariantBy,
 };
 use ngfxe_parts::{camera, combo, panels, power, rf, uem, upp};
 
@@ -589,6 +590,15 @@ pub static PRODUCT: Product = Product {
         "the product catalog, its folder dct4/3220-rh37, firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]",
         "the product catalog, its folder dct4/3220-rh37, spec.media: an XHTML browser [W]",
         3,
+        Fact::c(
+            NetProgram::SentWith(
+                "If E-mail says it is invalid, set the phone's date to 2015, open it once, then set the date back.",
+            ),
+            "survey:firmware: 06.22's preinstalled Java program E-mail 5.05, by POP3 and IMAP4, sending by SMTP, \
+             signed, its maker's certificate ended on 2 January 2016 [C:fw]; with a later date its first opening says \
+             \"Invalid application\", and opened once with an earlier one it opens with a later one too; with the \
+             operator's settings saved it fetches a mail by IMAP4, shows it and sends an answer by SMTP [C:run]",
+        ),
     ),
     legality: &[],
 };

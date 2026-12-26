@@ -34,8 +34,13 @@ pub(crate) const CONTACTS_ALONE: Fact<CableLists> = Fact::c(
 
 /// A model that can do all of it: multimedia messages and files, as run on its builds, Java apps and a browser for HTML.
 /// `java` is where its builds name their Java platform, `html` where its browser is named (a browser for HTML is a
-/// browser), `slots` on how many timeslots its downloads go.
-pub(crate) const fn all_abilities(java: &'static str, html: &'static str, slots: u8) -> Abilities {
+/// browser), `slots` on how many timeslots its downloads go, `mail` its e-mail program.
+pub(crate) const fn all_abilities(
+    java: &'static str,
+    html: &'static str,
+    slots: u8,
+    mail: Fact<NetProgram>,
+) -> Abilities {
     Abilities {
         multimedia: Fact::c(
             true,
@@ -62,7 +67,7 @@ pub(crate) const fn all_abilities(java: &'static str, html: &'static str, slots:
             false,
             "survey:runs: the seven models' factory dies show one sent before its topic was on too [C:run]",
         ),
-        mail: Fact::Unknown("nobody has looked for an e-mail program in its menus"),
+        mail,
         stream: Fact::c(NetProgram::No, NO_STREAM),
         special_texts: Fact::c(
             &["card", "entry", "tone", "logo", "picture", "bookmark"],

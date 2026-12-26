@@ -284,26 +284,29 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
 - It also sends what phones sent each other as special texts: a business card, a calendar entry, a ringtone, a logo,
   a picture message or a bookmark. The list has those the phone takes.
 
-The 7610, the 6600 and the 6230 have an e-mail program. Their mailbox is inside ngfxe and reaches nobody else.
-*Incoming e-mail…*, under *Network*, puts an e-mail with a file into it, and the phone fetches it when its e-mail
-program connects. The mailbox is empty again each time the phone is switched on: an e-mail it hasn't fetched is gone,
-and the 7610 and the 6600 take those they had fetched off their list when they next connect. What the phone sends is
-under *Sent e-mail*. The 6230 shows and sends only text.
+The 7610, the 6600, the 6230, the 6220, the 5140, the 3220 and the 6020 have an e-mail program. Their mailbox is inside
+ngfxe and reaches nobody else. *Incoming e-mail…*, under *Network*, puts an e-mail with a file into it, and the phone
+fetches it when its e-mail program connects. The mailbox is empty again each time the phone is switched on: an e-mail it
+hasn't fetched is gone, and the 7610 and the 6600 take those they had fetched off their list when they next connect.
+What the phone sends is under *Sent e-mail*. Only the 7610 and the 6600 show and send files; the others have text only.
 
-The 6230's E-mail is Nokia's own Java program, and its certificate ended in January 2016. With a later date it says
-"Invalid file" the first time. Once the operator's settings are saved:
+The 6220's mailbox is typed in on the phone, and *Incoming e-mail…* shows what to type: *Messages*, *E-mail*, *Open*,
+then *Other options*, *Settings*, *Edit active mailbox*. The others take it from the operator's settings.
+
+On the 6230, the 3220 and the 6020, E-mail is Nokia's own Java program, and its certificate ended in January 2016. With
+a later date it says "Invalid file" or "Invalid application" the first time. Once the operator's settings are saved:
 
 1. Set the phone's date to 2015: *Settings*, then *Time and date settings*.
-2. Open E-mail. It says that its settings are incomplete.
+2. Open E-mail once.
 3. Set the date back.
-4. Switch the phone off and on, and open E-mail again.
+4. On the 6230, switch the phone off and on. Until then its E-mail says that its settings are incomplete.
 
-After that it opens with any date. A real 6230 most likely does the same (not tried).
+After that it opens with any date. The real phones most likely do the same (not tried).
 
-The same three phones play a stream, sound that comes from the network while it plays. *Streaming test*, a link on the
-operator's home page, plays 32 seconds of test sounds from inside ngfxe. The player of the 6230 and of the 7610 gets its
-access point with the operator's settings. On the 6600 choose it once: open RealOne, then *Options*, *Settings*,
-*Connection*, *Network*, and set *Default access point* to *ngfxe*.
+The 7610, the 6600 and the 6230 play a stream, sound that comes from the network while it plays. *Streaming test*, a
+link on the operator's home page, plays 32 seconds of test sounds from inside ngfxe. The player of the 6230 and of the
+7610 gets its access point with the operator's settings. On the 6600 choose it once: open RealOne, then *Options*,
+*Settings*, *Connection*, *Network*, and set *Default access point* to *ngfxe*.
 
 Browsing, multimedia messages, e-mail and streams need the operator's settings. The network sends them to a new phone
 once, about 15 seconds after it first registers. Save them when the phone shows them. If the phone is switched off

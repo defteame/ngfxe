@@ -178,8 +178,9 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
           " sends them again. Save them when the phone shows them.",
         ],
         [
-          'After that, if E-mail says "Invalid file": set the phone\'s date to 2015, open E-mail, set the date back, ' +
-            "then switch the phone off and on. It is needed once.",
+          'After that, if E-mail says "Invalid file" or "Invalid application": set the phone\'s date to 2015, open ' +
+            "E-mail, then set the date back. If it then says that its settings are incomplete, switch the phone off " +
+            "and on. It is needed once.",
         ],
         [
           "The phone's mailbox is empty again each time the phone is switched on: an e-mail it hasn't fetched is gone, " +

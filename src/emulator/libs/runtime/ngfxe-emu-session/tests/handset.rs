@@ -21,10 +21,10 @@ fn of(product: &str, version: &str) -> Handset {
 
 #[test]
 fn each_phone_is_sent_the_form_its_build_takes() {
-    let cp = |poc| Handset {
+    let cp = |poc, mail| Handset {
         takes: Some(Takes::Cp),
         poc,
-        mail: false,
+        mail,
         stream: false,
         port_wait_s: 0,
     };
@@ -38,19 +38,20 @@ fn each_phone_is_sent_the_form_its_build_takes() {
     // its e-mail program finds a server's address only in an APPADDR
     let apart = |poc| Handset {
         takes: Some(Takes::CpAppAddr),
-        ..cp(poc)
+        ..cp(poc, true)
     };
     let waits = Handset {
         port_wait_s: 15,
-        ..cp(false)
+        ..cp(false, false)
     };
     for (product, version, want) in [
+        // (its e-mail program takes none: a person types them in)
         ("RH-20", "4.08", waits),
         ("RH-20", "6.34", waits),
         ("RH-37", "6.22", apart(false)),
         ("RM-30", "3.52", apart(true)),
         ("RM-30", "5.22", apart(true)),
-        ("NPL-5", "3.17", cp(true)),
+        ("NPL-5", "3.17", cp(true, true)),
         ("RM-37", "4.40", ota),
         ("NHL-4JX", "5.41", ota),
         ("RH-19", "6.31", ota),
@@ -75,9 +76,8 @@ fn each_phone_is_sent_the_form_its_build_takes() {
     }
     if ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == "RH-12") {
         let want = Handset {
-            mail: true,
             stream: true,
-            ..cp(false)
+            ..cp(false, true)
         };
         assert_eq!(of("RH-12", "05.50"), want);
     }

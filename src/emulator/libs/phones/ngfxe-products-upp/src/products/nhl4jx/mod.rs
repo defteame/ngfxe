@@ -33,9 +33,9 @@ use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Band, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView, Legality, Node, PackageForm,
-    PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, SwTypeRule, Variant,
-    VariantBy,
+    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView, Legality, NetProgram, Node,
+    PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey,
+    SwTypeRule, Variant, VariantBy,
 };
 use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
 
@@ -545,6 +545,11 @@ pub static PRODUCT: Product = Product {
         "the product catalog, its folder dct4/7250i-nhl4jx, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
         "the product catalog, its folder dct4/7250i-nhl4jx, spec.media: a browser for WML and XHTML pages [W]",
         3,
+        Fact::c(
+            NetProgram::No,
+            "survey:firmware: 05.41's image names no protocol of an e-mail program (SMTP, POP3, IMAP4) and no Java \
+             suite for e-mail [C:fw]",
+        ),
     ),
     legality: &[],
 };

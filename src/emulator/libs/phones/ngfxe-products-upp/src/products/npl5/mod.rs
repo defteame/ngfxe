@@ -33,8 +33,9 @@ use ngfxe_desc::light::{self, Edge, Light, LightKind, LightPlace, LightSource, P
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Band, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
-    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView, MadeRecord, Node, PackageForm,
-    PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
+    FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, LcdView, MadeRecord, NetProgram, Node,
+    PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, Variant,
+    VariantBy,
 };
 use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, sensor, uem, upp};
 
@@ -553,6 +554,12 @@ pub static PRODUCT: Product = Product {
         "the product catalog, its folder dct4/5140-npl5, firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]",
         "the product catalog, its folder dct4/5140-npl5, spec.media: an XHTML browser [W]",
         3,
+        Fact::c(
+            NetProgram::Sent,
+            "survey:firmware: 03.17's preinstalled Java program E-mail 5.01, by POP3 and IMAP4, sending by SMTP \
+             [C:fw]; with the operator's settings saved it fetches a mail by IMAP4, shows it and sends an answer by \
+             SMTP, at a date in 2026 too [C:run]",
+        ),
     ),
     legality: &[],
 };

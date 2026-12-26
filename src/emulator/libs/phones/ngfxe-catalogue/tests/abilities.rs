@@ -218,7 +218,12 @@ fn a_face_carries_its_model_s_abilities() {
         ("RH-18", contacts),
     ] {
         for b in product(designator).boards {
-            assert_eq!(board_face(&CATALOGUE, b).map(|f| f.abilities), Ok(want), "{}", b.id);
+            // its e-mail program: `a_face_says_which_e_mail_program_the_phone_has`
+            let has = board_face(&CATALOGUE, b).map(|f| FaceAbilities {
+                mail: want.mail,
+                ..f.abilities
+            });
+            assert_eq!(has, Ok(want), "{}", b.id);
         }
     }
 }
@@ -312,21 +317,32 @@ fn a_battery_starts_at_a_given_charge_where_the_family_runs_one() {
     assert!(can >= 4, "the reference phones at least");
 }
 
-/// The phones whose own e-mail program is known: whether it takes its settings over the air, and whether a person has
-/// to know something at its first opening.
+/// Which phones have an e-mail program of their own, whether it takes its settings over the air, and whether a person
+/// has to know something at its first opening.
 #[test]
 fn a_face_says_which_e_mail_program_the_phone_has() {
-    for (designator, sent, first) in [
-        ("RH-51", true, false),
-        ("NHL-10", true, false),
-        ("RH-12", true, true),
-        ("RH-18", false, false),
+    for (designator, has, sent, first) in [
+        ("RH-51", true, true, false),
+        ("NHL-10", true, true, false),
+        ("RH-12", true, true, true),
+        ("RH-37", true, true, true),
+        ("RM-30", true, true, true),
+        ("NPL-5", true, true, false),
+        ("RH-20", true, false, false),
+        ("RH-18", false, false, false),
+        ("RM-37", false, false, false),
+        ("NHM-7", false, false, false),
     ] {
         // a build without its family lists no such phone
         for p in CATALOGUE.products().filter(|p| p.designator == designator) {
             for b in p.boards {
                 let mail = board_face(&CATALOGUE, b).unwrap().abilities.mail;
-                assert_eq!((mail.sent(), mail.first_opening().is_some()), (sent, first), "{}", b.id);
+                assert_eq!(
+                    (mail != NetProgram::No, mail.sent(), mail.first_opening().is_some()),
+                    (has, sent, first),
+                    "{}",
+                    b.id
+                );
             }
         }
     }

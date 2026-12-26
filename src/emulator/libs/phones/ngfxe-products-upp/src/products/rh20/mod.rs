@@ -29,8 +29,8 @@ use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Abilities, Attach, Band, BatteryPack, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults,
     DspImpl, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView,
-    Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey,
-    Variant, VariantBy,
+    NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product,
+    RadioSystem, SetKey, Variant, VariantBy,
 };
 use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
 
@@ -577,6 +577,13 @@ pub static PRODUCT: Product = Product {
             "the product catalog, its folder dct4/6220-rh20, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
             "the product catalog, its folder dct4/6220-rh20, spec.media: an XHTML browser [W]",
             3,
+            Fact::c(
+                NetProgram::Typed,
+                "survey:firmware: 04.08's and 06.34's preinstalled Java program E-mail 4.12, by POP3 and IMAP4, \
+                 sending by SMTP [C:fw]; its settings are its own, typed into one of five mailboxes: the operator's \
+                 e-mail settings, saved, leave them empty; with a mailbox typed in it fetches a mail by IMAP4, shows \
+                 it and sends an answer by SMTP, on both versions and at a date in 2026 too [C:run]",
+            ),
         )
     },
     legality: &[],
