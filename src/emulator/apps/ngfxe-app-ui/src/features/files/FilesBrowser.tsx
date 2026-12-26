@@ -94,6 +94,7 @@ function CardPut({ f }: { f: Files }) {
         variant="ghost"
         size="icon-sm"
         pull="end"
+        flush
         aria-label="Close"
         onClick={() => {
           store.getState().closeCardPut();

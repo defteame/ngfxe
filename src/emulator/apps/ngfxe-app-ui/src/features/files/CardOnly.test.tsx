@@ -355,6 +355,49 @@ describe("Files dropped on such a phone", () => {
     });
   });
 
+  it("are said not to be added while the card is being changed", async () => {
+    let done: () => void = () => undefined;
+    const { h, user } = await section();
+    const put = vi.spyOn(h.core, "cardAdd").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          done = () => {
+            resolve([]);
+          };
+        }),
+    );
+    const drop = (content: File[]) => {
+      act(() => {
+        h.store.getState().dropFiles({ content, firmware: [], skins: [] });
+      });
+    };
+    drop([game]);
+    await user.click(await screen.findByRole("button", { name: "Switch off and add" }));
+    await waitFor(() => {
+      expect(put).toHaveBeenCalledTimes(1);
+    });
+    expect(words(h)).toEqual({
+      kind: "power-on",
+      title: "The memory card is being changed",
+      lines: ["Drop again once the phone runs"],
+    });
+    drop([photo]);
+    expect(await screen.findByText("Lake.jpg was not added")).toBeInTheDocument();
+    expect(screen.getByText("The memory card is being changed. Add it again once the phone runs.")).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    drop([photo, game]);
+    expect(await screen.findByText("2 files were not added")).toBeInTheDocument();
+    act(() => {
+      done();
+    });
+    await waitFor(() => {
+      expect(h.store.getState().cardBusy).toBe(false);
+    });
+    expect(put).toHaveBeenCalledTimes(1);
+    drop([photo]);
+    expect(await screen.findByRole("button", { name: "Switch off and add" })).toBeInTheDocument();
+  });
+
   it("are turned down where no card is in, and why", async () => {
     const { h } = await section({ card: "none" });
     expect(words(h)).toEqual({

@@ -514,7 +514,16 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
 
     async addToCard(key, folder, files, held = false) {
       const s = get();
-      if (s.cardBusy || !core.cardAdd) return;
+      if (!core.cardAdd) return;
+      if (s.cardBusy) {
+        // one change at a time. In a toast: the phone's start clears a notice
+        const one = files?.length === 1 ? files[0] : undefined;
+        const n =
+          files === undefined ? "No files were" : one ? `${one.name} was not` : `${files.length} files were not`;
+        const more = `The memory card is being changed. Add ${one ? "it" : "them"} again once the phone runs.`;
+        set({ filesSaid: { text: `${n} added`, more, left: true } });
+        return;
+      }
       const phone = key === "" ? (s.phone?.key ?? "") : key;
       if (folder === null && !cardIn(s, phone)) {
         if (s.phone) core.focusLost();

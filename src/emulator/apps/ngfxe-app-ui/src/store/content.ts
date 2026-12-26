@@ -112,11 +112,13 @@ function packageLine(s: Partial<Pick<AppState, "phone" | "info">>): string | nul
 /** The overlay's words for a drag the browser describes as `guess`, given the page's state; `shown`: the folder of the
  *  phone's that Phone content shows, which then takes it. */
 export function dropWords(
-  s: Where & Partial<Pick<AppState, "info">>,
+  s: Where & Partial<Pick<AppState, "info" | "cardBusy">>,
   guess: DragGuess,
   shown: PhoneFolder | null = null,
 ): DropWords {
   const folder = openFolder(s, shown);
+  if (s.cardBusy === true && toCard(s, folder))
+    return { kind: "power-on", title: "The memory card is being changed", lines: ["Drop again once the phone runs"] };
   const target = contentTarget(s, folder);
   // A phone that accepts content takes the entire drop. Otherwise a mixed drop can still import firmware.
   if (target === "phone") {
@@ -306,7 +308,8 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
         if (firmware.length > 0 && s.phone) tell(`${fw} added`, false);
         return;
       }
-      if (target === "card") {
+      // while the card is being changed too, which says so
+      if (target === "card" || (s.cardBusy && toCard(s, shown))) {
         void get().addToCard("", shown?.held.card === true ? shown : null, content);
         return;
       }
