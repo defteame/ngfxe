@@ -32,6 +32,11 @@ fn one(items: &[Item], c: &ContentCaps, o: &Options<'_>) -> InstallPlan {
     v.remove(0).unwrap_or_else(|r| panic!("{r}"))
 }
 
+/// The builds whose phone keeps files, apps and tones among them; the 8310 keeps none, and takes a card alone.
+fn keeping_files() -> impl Iterator<Item = &'static &'static ContentCaps> {
+    caps::all().filter(|c| !c.folders.is_empty())
+}
+
 #[test]
 fn the_midlet_class_files_are_well_formed() {
     for (name, b) in synth::midlet_classes(0x00FF00) {
@@ -179,9 +184,9 @@ fn what_the_java_manager_lists_as_broken_is_refused_in_words() {
     let s11 = Suite::check(&jar11, None).unwrap();
     assert_eq!(s11.platform_warnings(&first.java, first.title).len(), 2);
     assert!(s11.platform_warnings(&second.java, second.title).is_empty());
-    // a MIDP-1.0 suite asks for no more than any build runs
+    // a MIDP-1.0 suite asks for no more than any build with Java runs
     let s1 = Suite::check(&jar, None).unwrap();
-    for c in caps::all() {
+    for c in keeping_files() {
         assert!(s1.platform_warnings(&c.java, c.title).is_empty(), "{}", c.id);
     }
 }
@@ -222,7 +227,7 @@ fn the_six_builds_are_found_and_take_every_kind() {
     for (_, b) in ngfxe_catalogue::CATALOGUE.reference().builds() {
         assert!(caps::by_id(b.id).is_some(), "{}: its caps", b.id);
     }
-    for c in caps::all() {
+    for c in keeping_files() {
         let sw = c.sw.value().unwrap();
         assert!(std::ptr::eq(caps::for_build(c.designator, sw).unwrap(), *c));
         assert!(std::ptr::eq(caps::by_id(c.id).unwrap(), *c));
@@ -426,7 +431,7 @@ fn the_limits_of_each_build_refuse_in_words() {
     let big = synth::jar_padded("Big", 70_000 - 1400);
     let n = big.len();
     assert!((66_000..79_000).contains(&n), "{n}");
-    for c in caps::all() {
+    for c in keeping_files() {
         let r = plan_all(&[Item::new("Big.jar", &big)], c, &Options::default());
         // refused where the caps' bound (not the product's) is below the suite
         let below = c.limits.jar_max.value().is_some_and(|m| (m as usize) < n);
@@ -568,7 +573,7 @@ fn a_plan_is_the_same_twice() {
         Item::new("NgTest.jar", &synth::jar("NgTest", 1, "")),
         Item::new("t.mid", &synth::midi(&[60])),
     ];
-    for c in caps::all() {
+    for c in keeping_files() {
         assert_eq!(
             plan_all(&items, c, &Options::default()),
             plan_all(&items, c, &Options::default())
@@ -711,7 +716,7 @@ fn the_upp_builds_still_refuse_music_clips_and_other_files() {
     let wav = b"RIFF\0\0\0\0WAVEfmt something else".to_vec();
     let sis = synth::sis("Chess");
     let mut checked = Vec::new();
-    for c in caps::all().filter(|c| c.folder(ngfxe_desc::content::FsFolder::Music).is_none()) {
+    for c in keeping_files().filter(|c| c.folder(ngfxe_desc::content::FsFolder::Music).is_none()) {
         checked.push(c.id);
         for (name, bytes, why) in [
             ("Tone.mp3", MP3, format!("{} does not take an MP3 music file", c.title)),

@@ -42,7 +42,13 @@ fn every_build_says_what_its_table_takes() {
     every.dedup();
     for c in caps::all() {
         let said = takes(c).unwrap_or_default();
-        let found: Vec<&str> = every.iter().copied().filter(|w| said.contains(w)).collect();
+        // its first word is written with a capital, whichever it is
+        let low = said.to_lowercase();
+        let found: Vec<&str> = every
+            .iter()
+            .copied()
+            .filter(|w| low.contains(&w.to_lowercase()))
+            .collect();
         assert_eq!(found, by_table(c), "{}: {said:?}", c.id);
         assert_eq!(said.is_empty(), c.routes.is_empty(), "{}", c.id);
         // it stands at the head of a sentence
@@ -60,6 +66,7 @@ fn the_words_as_they_read() {
     let cable = "Java apps, ringtones, pictures and business cards";
     let mut want = vec![
         ("nhl4jx-v0541", infrared),
+        ("nhm7-v0620", "Business cards"),
         ("npl5-v0317", infrared),
         ("rh19-v0310", cable),
         ("rh20-0634", infrared),

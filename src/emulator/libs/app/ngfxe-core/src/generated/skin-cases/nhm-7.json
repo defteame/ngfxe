@@ -1342,7 +1342,7 @@
           "battery_charge": true,
           "browser": true,
           "camera": false,
-          "content": false,
+          "content": true,
           "files": false,
           "folders": false,
           "html": false,

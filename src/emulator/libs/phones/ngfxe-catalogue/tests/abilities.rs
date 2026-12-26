@@ -135,8 +135,9 @@ fn a_model_with_folders_keeps_files() {
     assert!(n >= 4, "the reference phones at least");
 }
 
-/// Each model's, on every board of it: the five with all of them, one with no camera, one with none but a browser for
-/// WAP pages, packet data and its lists, and the three that have none and give a computer their contacts alone.
+/// Each model's, on every board of it: the five with all of them, one with no camera, one that takes cards alone and has
+/// a browser for WAP pages, packet data and its lists, and the three that have none and give a computer their contacts
+/// alone.
 #[test]
 fn a_face_carries_its_model_s_abilities() {
     let no_camera = FaceAbilities { camera: false, ..ALL };
@@ -171,7 +172,8 @@ fn a_face_carries_its_model_s_abilities() {
         ("RH-37", ALL),
         ("NPL-5", ALL),
         ("RH-19", no_camera),
-        ("NHM-7", none),
+        // cards from a computer, and no file
+        ("NHM-7", FaceAbilities { content: true, ..none }),
         ("RH-64", contacts),
         ("RM-4", contacts),
         ("RH-18", contacts),
@@ -296,7 +298,6 @@ fn what_is_not_known_is_offered() {
     assert_eq!(
         face.abilities,
         FaceAbilities {
-            content: false,
             folders: false,
             camera: false,
             // a family that models nothing runs no battery

@@ -100,6 +100,7 @@ fn has_camera(c: &ContentCaps) -> bool {
         })
 }
 
+/// What a phone that keeps files takes.
 fn check(c: &ContentCaps) {
     // the build's product and version, found both ways
     let sw = c.sw.value().unwrap();
@@ -256,9 +257,27 @@ fn the_index_is_the_builds_caps() {
     }
 }
 
+/// The 8310 has no file system: it takes a card by infrared, and nothing else by any link.
+#[test]
+fn a_phone_that_keeps_no_files_takes_a_card_alone() {
+    let bare: Vec<_> = CAPS.iter().filter(|c| c.folders.is_empty()).collect();
+    assert_eq!(bare.iter().map(|c| c.id).collect::<Vec<_>>(), ["nhm7-v0620"]);
+    for c in bare {
+        let takes: Vec<_> = ContentKind::ALL.into_iter().filter(|k| c.takes(*k)).collect();
+        assert_eq!(takes, [ContentKind::VCard], "{}", c.id);
+        assert!(
+            matches!(c.routes, [r] if r.transport == Transport::Irda
+                && matches!(r.recipe, InstallRecipe::ObexInbox { .. })),
+            "{}",
+            c.id
+        );
+        assert!(c.transport(Transport::Fbus).is_none() && c.transport(Transport::Irda).is_some());
+    }
+}
+
 #[test]
 fn every_build_has_its_folders_routes_and_limits() {
-    for c in CAPS {
+    for c in CAPS.iter().filter(|c| !c.folders.is_empty()) {
         check(c);
     }
     // the first six: the file systems' bounds, the JAD's 5,000, and the operator's settings (the WAP 1.x phone takes

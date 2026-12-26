@@ -406,7 +406,7 @@ pub static V0620: Build = Build {
     title: "8310 NHM-7, MCU 06.20",
     identity: BuildIdentity::Images(&[ImageVersion::mcu("NHM-7", 6, 20)]),
     variants: &[&EURO_C_DARK],
-    content: None,
+    content: Some(&content::NHM7_0620),
     pins: Some(&PINS_0620),
     landmarks: None,
     dsp: None,

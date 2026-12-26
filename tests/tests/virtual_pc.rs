@@ -949,6 +949,11 @@ fn sent_by(build: &str) -> Sent {
             "lsk down down down down down down down down down down lsk lsk",
             66,
         ),
+        "nhm7-v0620" => card(
+            "rsk down lsk 2 lsk 5 5 5 1 2 3 4 lsk note",
+            "lsk down down down down down down down down down lsk lsk",
+            70,
+        ),
         "npl5-v0317" => gif(
             "select down down down down select down down select select",
             "lsk down select down select",
@@ -1292,6 +1297,7 @@ asked! {
     what_is_asked_of_the_cable_on_rm37_0440 => asked("rm37-0440");
     what_is_asked_of_the_cable_on_rm4_v0811 => asked_of_its_own("rm4-v0811");
     what_is_sent_from_nhl4jx_v0541 => sent_from_it("nhl4jx-v0541");
+    what_is_sent_from_nhm7_v0620 => sent_from_it("nhm7-v0620");
     what_is_sent_from_npl5_v0317 => sent_from_it("npl5-v0317");
     what_is_sent_from_rh20_0408 => sent_from_it("rh20-0408");
     what_is_sent_from_rh20_0634 => sent_from_it("rh20-0634");

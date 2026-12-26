@@ -63,9 +63,9 @@ its sounds.
 
 What a phone can do comes with its face (`FaceAbilities`): multimedia messages, Java, files, the lists it gives a
 computer, a browser and whether it reads HTML from its product's facts, content from a computer from its builds' content
-caps, a camera from its board. The page leaves out the actions a phone can never use: of these the 8310 has the lists
-and the browser alone, for WAP pages. An action it cannot use at the moment stays, and says why. Where the browser reads
-only WAP pages, a new phone starts with page conversion on (`defaultsFor`).
+caps, a camera from its board. The page leaves out the actions a phone can never use: of these the 8310 has the lists,
+the browser, for WAP pages, and content, of that business cards alone. An action it cannot use at the moment stays, and
+says why. Where the browser reads only WAP pages, a new phone starts with page conversion on (`defaultsFor`).
 
 ### The app's crates
 

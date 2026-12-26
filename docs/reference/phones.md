@@ -348,7 +348,8 @@ The desktop app uses your computer's own connection, camera and microphone. Each
   parts, each ending in a link to the next, and pictures come in black and white, no wider than the screen. With it
   off the phone answers most sites with *File format unknown* or *File too large to be loaded*.
 - The headset has a socket of its own beside the charger's.
-- The two apps leave out what it cannot do: multimedia messages, Java apps, *Install content…* and the camera.
+- The two apps leave out what it cannot do: multimedia messages, Java apps and the camera. *Install content…* takes
+  business cards alone, over infrared.
 - It has no file system. While it runs, *Phone content* has its contacts, messages, calendar, to-do list and calls.
 
 | Feature | On the 8310 | Notes |

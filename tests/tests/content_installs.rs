@@ -361,13 +361,18 @@ fn drive_from(
     }
 }
 
+/// The builds whose phone keeps files, apps and tones among them; the 8310 keeps none, and takes a card alone.
+fn keeping_files() -> impl Iterator<Item = &'static &'static ContentCaps> {
+    caps::all().filter(|c| !c.folders.is_empty())
+}
+
 #[test]
 fn a_suite_over_the_cable_is_a_script_a_step_the_ids_carried() {
     // a JAR of three 4,096-byte writes
     let jar = synth::jar_padded("NgBig", 9_000);
     let chunks = jar.len().div_ceil(4096);
     assert_eq!(chunks, 3);
-    for c in caps::all() {
+    for c in keeping_files() {
         let plan = one(&[Item::new("NgBig.jar", &jar)], c, FBUS);
         let jad = plan.files[0].bytes.clone();
         // "Games or Applications" on the six
@@ -409,7 +414,7 @@ fn a_suite_over_the_cable_is_a_script_a_step_the_ids_carried() {
 #[test]
 fn a_game_goes_to_games_and_a_picture_or_a_tone_to_its_gallery_folder() {
     let game = synth::jar("NgTest", 0x00FF00, "Nokia-MIDlet-Category: Game\r\n");
-    for c in caps::all() {
+    for c in keeping_files() {
         let mut fs = Fs::of(c);
         let mut inst = Install::new(one(&[Item::new("NgTest.jar", &game)], c, FBUS), JobOptions::default());
         let (_, end) = drive(&mut inst, &mut fs);
@@ -789,7 +794,7 @@ fn a_suite_to_the_inbox_is_its_jar() {
 #[test]
 fn the_same_answers_make_the_same_jobs() {
     let items = [Item::new("t.mid", &synth::midi(&[60]))];
-    for c in caps::all() {
+    for c in keeping_files() {
         let run = || {
             let mut fs = Fs::of(c);
             let mut inst = Install::new(one(&items, c, FBUS), JobOptions::default());
@@ -939,7 +944,7 @@ fn a_file_by_path_is_checked_made_written_closed_and_its_entry_read() {
 fn a_file_goes_into_the_folder_a_person_chose() {
     let gif = synth::gif();
     let game = synth::jar("NgTest", 1, "Nokia-MIDlet-Category: Game\r\n");
-    for c in caps::all() {
+    for c in keeping_files() {
         let mut fs = Fs::of(c);
         let path = ["predefgallery", "predefphotos", "Holiday"];
         let into = PutInto {

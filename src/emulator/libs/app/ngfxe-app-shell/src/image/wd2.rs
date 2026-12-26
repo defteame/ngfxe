@@ -275,6 +275,7 @@ mod tests {
                 );
                 assert!(m.entry.is_some(), "the reset vector decodes");
                 assert!(m.card_slot, "{}", board.id);
+                assert!(m.files, "{}: its drive is read, whatever its links take", board.id);
                 assert_eq!(m.card_menu, product.abilities.card_menu.value(), "{}", board.id);
                 assert!(m.card_menu.is_some(), "{}: the way to its card's files", board.id);
                 assert_eq!(

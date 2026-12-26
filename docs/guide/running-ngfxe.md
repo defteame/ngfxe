@@ -165,8 +165,8 @@ first how to stop the phone and what to keep.
 
 ### Installing content
 
-A running phone takes these files. The 8310, the 1600, the 2300 and the 1100 take none, so the apps leave the actions
-below out on them.
+A running phone takes these files. The 8310 takes business cards alone, over infrared. The 1600, the 2300 and the 1100
+take none, so the apps leave the actions below out on them.
 
 | Content | Files |
 |---|---|
@@ -229,8 +229,8 @@ real PC. The card beside the phone opens with the file's name and size, and a sm
 - A contact or a calendar entry is saved as the file the phone sent (`.vcf`, `.vcs`).
 - Files you have not saved are kept until the phone is closed.
 - The 6610i sends a contact this way (*Send bus. card*). *Send* in its Gallery makes a picture message instead.
-- On these phones the menu's entry is *Send and receive files*, for both ways. Today these are the
-  6220, 6610i, 5140, 7250i, 6020, 6230 and 6600.
+- On these phones the menu's entry is *Send and receive files*, for both ways. They are the phones with infrared: the
+  6220, 6610i, 5140, 7250i, 8310, 6020, 6230 and 6600.
 
 ### The phone's content
 

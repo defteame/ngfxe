@@ -98,6 +98,34 @@ fn idents() -> Vec<String> {
         .collect()
 }
 
+/// A phone's own files are offered where its model keeps any, whatever a computer sends it: a build that takes cards
+/// alone has none to read.
+#[test]
+fn a_phones_files_are_offered_where_its_model_keeps_any() {
+    let (mut keep, mut cards_alone) = (0, 0);
+    for p in CATALOGUE.products() {
+        for b in p.builds.iter().filter(|b| b.content.is_some()) {
+            let Some(v) = b.mcu_version() else { continue };
+            let id = format!(
+                "V {}\n23-09-26\n{}\n(test)",
+                ngfxe_catalogue::support::version_text(v),
+                p.designator
+            );
+            // an image of another family's form is read by its own rule
+            let Ok(m) = image_machine("mcu.bin", &image(&[&id], 0x4000, None)) else {
+                continue;
+            };
+            assert!(!m.send_ways.is_empty(), "{}: its content facts", b.id);
+            assert_eq!(m.files, p.abilities.files.value() == Some(true), "{}", b.id);
+            *(if m.files { &mut keep } else { &mut cards_alone }) += 1;
+        }
+    }
+    assert!(
+        keep >= 6 && cards_alone >= 1,
+        "{keep} keep files, {cards_alone} take cards alone"
+    );
+}
+
 /// What the image's opener resolves — the session's first step — of the same bytes; a refusal by its words.
 fn by_the_opener(name: &str, bytes: &[u8]) -> Result<(BoardCard, Option<String>, String, u64), String> {
     let r = dct4::resolve(&Spec::flash(name, bytes), None).map_err(|e| e.to_string())?;

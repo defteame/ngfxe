@@ -20,6 +20,7 @@ fn a_build_is_found_by_its_identity_s_spelling() {
         ("RM-30", "05.22", "rm30-v0522"),
         ("RH-19", "6.31", "rh19-v0631"),
         ("RH-19", "03.10", "rh19-v0310"),
+        ("NHM-7", "06.20", "nhm7-v0620"),
     ] {
         let c = ngfxe_catalogue::content_caps(designator, version)
             .unwrap_or_else(|| panic!("{designator} {version}: no content caps"));
@@ -123,6 +124,7 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
             vec![Transport::Irda, Transport::Bluetooth],
         ),
         ("nhl4jx-v0541", true, vec![Transport::Irda]),
+        ("nhm7-v0620", true, vec![Transport::Irda]),
         ("npl5-v0317", true, vec![Transport::Irda]),
         (
             "rh12-v0550",

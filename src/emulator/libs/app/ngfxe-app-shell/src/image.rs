@@ -462,11 +462,16 @@ pub fn takes(caps: &ContentCaps) -> Option<String> {
     let files = files.iter().filter(|(kinds, _)| kinds.iter().any(has));
     let mut said: Vec<&str> = apps.into_iter().chain(files.map(|(_, words)| *words)).collect();
     let last = said.pop()?;
-    Some(if said.is_empty() {
+    let mut text = if said.is_empty() {
         last.to_owned()
     } else {
         format!("{} and {last}", said.join(", "))
-    })
+    };
+    // it stands at the head of a sentence, and a phone may take no app
+    if let Some(first) = text.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    Some(text)
 }
 
 /// Why an image resolves to no machine.
@@ -545,7 +550,8 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         send_ways: r.build.and_then(|b| b.content).map(send_ways).unwrap_or_default(),
         sends: r.build.and_then(|b| b.content).and_then(sends_files),
         takes: r.build.and_then(|b| b.content).and_then(takes),
-        files: r.build.and_then(|b| b.content).is_some(),
+        // a phone that keeps none takes a card all the same
+        files: r.build.and_then(|b| b.content).is_some_and(|c| !c.folders.is_empty()),
         card_slot: false,
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
