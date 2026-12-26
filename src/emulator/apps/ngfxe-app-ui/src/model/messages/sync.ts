@@ -38,7 +38,8 @@ export function hasSync(face: Pick<Face, "abilities">): boolean {
 
 /** Whether the service keeps nothing. */
 export function keepsNothing(k: SyncKept): boolean {
-  return k.contacts.length + k.calendar.events.length + k.calendar.todos.length === 0;
+  const { events, todos, notes } = k.calendar;
+  return k.contacts.length + events.length + todos.length + notes.length === 0;
 }
 
 /** How the last synchronisation went, for its line: its tone, and its words. */
@@ -51,10 +52,16 @@ export interface SyncLine {
 const NOUN: Record<SyncCounts["store"], readonly [string, string]> = {
   contacts: ["contact", "contacts"],
   calendar: ["calendar entry", "calendar entries"],
+  notes: ["note", "notes"],
 };
 
 function counted(store: SyncCounts["store"], n: number): string {
   return `${n} ${NOUN[store][n === 1 ? 0 : 1]}`;
+}
+
+/** `contacts, calendar and notes`. */
+function listed(all: readonly string[]): string {
+  return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1] ?? ""}`;
 }
 
 /** `2 contacts added, 1 changed`: what the phone did to one store; nothing where it did nothing. */
@@ -79,7 +86,7 @@ export function changesWords(counts: readonly SyncCounts[]): string {
   return [
     here.length === 0 ? null : `From the phone: ${here.join("; ")}.`,
     there.length === 0 ? null : `To the phone: ${there.join(", ")}.`,
-    refused.length === 0 ? null : `The phone did not take ${refused.join(" and ")}.`,
+    refused.length === 0 ? null : `The phone did not take ${listed(refused)}.`,
   ]
     .filter((x) => x !== null)
     .join(" ");
@@ -91,11 +98,10 @@ export function syncLine(stage: SyncStage, counts: readonly SyncCounts[], at: st
     case "none":
       return null;
     case "running": {
-      const what = counts.map((c) => (c.store === "contacts" ? "contacts" : "calendar"));
+      const what = counts.map((c) => c.store);
       return {
         tone: "running",
-        text:
-          what.length === 0 ? "The phone is synchronising…" : `The phone is synchronising its ${what.join(" and ")}…`,
+        text: what.length === 0 ? "The phone is synchronising…" : `The phone is synchronising its ${listed(what)}…`,
       };
     }
     case "done": {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Synchronisation…* of a running phone: what the emulated operator's Sync service keeps, which the phone's own Sync
-// program makes the same as its contacts and calendar: how the last synchronisation went, the contacts, the calendar
-// and the to-dos, files added to them, and all of them saved. A long list shows its first rows until all are asked for;
-// only the dialog's body scrolls. The phone stays in sight beside it: its own menu starts the synchronising.
+// program makes the same as its contacts and calendar: how the last synchronisation went, the contacts, the calendar,
+// the to-dos and the notes, files added to them, and all of them saved. A long list shows its first rows until all are
+// asked for; only the dialog's body scrolls. The phone stays in sight beside it: its own menu starts the synchronising.
 
 import { CircleCheckIcon, FilePlusIcon, TriangleAlertIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -36,6 +36,7 @@ import { useApp, useAppStore } from "../../store/context";
 import { Avatar } from "./Avatar";
 import { ContactCard } from "./ContactCard";
 import { EventRow } from "./EventRow";
+import { NoteRow } from "./NoteRow";
 import { PersonRow } from "./PersonRow";
 import { TodoRow } from "./TodoRow";
 
@@ -183,6 +184,7 @@ export function SyncDialog() {
         />
         <Part name="Calendar" all={events} row={(e) => <EventRow key={e.location} event={e} />} />
         <Part name="To-do" all={todos} row={(t) => <TodoRow key={t.location} todo={t} />} />
+        <Part name="Notes" all={kept.calendar.notes} row={(n) => <NoteRow key={n.location} note={n} />} />
         <input
           ref={input}
           type="file"

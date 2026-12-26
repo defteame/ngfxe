@@ -13,6 +13,8 @@ use ngfxe_syncml::{ITEMS_MAX, Refused, Service, Stage, Told, Unput};
 /// The phone's side: its entries by its own ids, and what it remembers of the last session.
 #[derive(Default)]
 struct Phone {
+    /// It keeps notes, not contacts.
+    notes: bool,
     entries: BTreeMap<u32, Vec<u8>>,
     /// Entries put, changed and deleted since the last session.
     dirty: Vec<u32>,
@@ -29,6 +31,15 @@ const URL: &str = "http://sync.operator/";
 const STORE: &str = "C:Contacts.cdb";
 
 impl Phone {
+    /// Its store: the service's address for it, its own, and the entries' type.
+    fn store(&self) -> (&'static str, &'static str, &'static str) {
+        if self.notes {
+            ("./Notes", "/telecom/note.txt", "text/plain")
+        } else {
+            ("./Contacts", STORE, "text/x-vcard")
+        }
+    }
+
     fn put(&mut self, id: u32, card: &str) {
         self.entries.insert(id, card.as_bytes().to_vec());
         self.dirty.push(id);
@@ -79,13 +90,14 @@ impl Phone {
         (self.session, self.message) = (self.session + 1, 0);
         let next = format!("20261225T{:06}Z", self.session);
         let last = self.last.clone();
+        let (there, here, media) = self.store();
         let raw = self.message(true, |w, n| {
             w.open(tag::ALERT);
             id(w, n);
             w.text(tag::DATA, &code.to_string());
             w.open(tag::ITEM);
-            place(w, tag::TARGET, "./Contacts");
-            place(w, tag::SOURCE, STORE);
+            place(w, tag::TARGET, there);
+            place(w, tag::SOURCE, here);
             w.open(tag::META);
             w.open(tag::ANCHOR);
             if !last.is_empty() {
@@ -108,7 +120,7 @@ impl Phone {
         assert_eq!(a.commands[0].data, "212", "the user is taken for the session");
         let alert = a.commands.iter().find(|c| c.tag == tag::ALERT).expect("its alert");
         let how: u32 = alert.data.parse().unwrap();
-        assert_eq!(alert.items[0].target, STORE);
+        assert_eq!(alert.items[0].target, here);
         assert_eq!(alert.items[0].meta.next, next);
         let devinf = a
             .commands
@@ -116,7 +128,7 @@ impl Phone {
             .find(|c| c.tag == tag::RESULTS)
             .expect("its description");
         assert!(devinf.items[0].data.windows(11).any(|w| w == b"text/x-vcar"));
-        described(&devinf.items[0].data);
+        described(&devinf.items[0].data, self.notes);
 
         // its changes, or everything
         let all = matches!(how, 201 | 203);
@@ -138,8 +150,8 @@ impl Phone {
             let raw = self.message(changes.is_empty(), |w, n| {
                 w.open(tag::SYNC);
                 id(w, n);
-                place(w, tag::TARGET, "./Contacts");
-                place(w, tag::SOURCE, STORE);
+                place(w, tag::TARGET, there);
+                place(w, tag::SOURCE, here);
                 for (k, v) in &now {
                     w.open(if v.is_some() { tag::REPLACE } else { tag::DELETE });
                     id(w, n);
@@ -147,7 +159,7 @@ impl Phone {
                     place(w, tag::SOURCE, &k.to_string());
                     if let Some(v) = v {
                         w.open(tag::META);
-                        w.text(tag::TYPE, "text/x-vcard");
+                        w.text(tag::TYPE, media);
                         w.close();
                         w.opaque(tag::DATA, v);
                     }
@@ -205,8 +217,8 @@ impl Phone {
                 if !ties.is_empty() {
                     w.open(tag::MAP);
                     id(w, n);
-                    place(w, tag::TARGET, "./Contacts");
-                    place(w, tag::SOURCE, STORE);
+                    place(w, tag::TARGET, there);
+                    place(w, tag::SOURCE, here);
                     for (service, phone) in &ties {
                         w.open(tag::MAP_ITEM);
                         place(w, tag::TARGET, service);
@@ -243,13 +255,20 @@ fn place(w: &mut Writer, t: tag::Tag, uri: &str) {
 }
 
 /// The service's description is in the numbers Device Information 1.1 gives its elements (\[D\], as a 7610's own
-/// description has them \[C:run\]), written here by hand: a phone reads a store's name, types and kinds by them.
-fn described(data: &[u8]) {
+/// description has them \[C:run\]), written here by hand: a phone reads a store's name, types and kinds by them. The
+/// store of notes is told of only to a phone that asks for its notes.
+fn described(data: &[u8], notes: bool) {
     let d = wbxml::read(data).expect("a document");
     assert_eq!((d.public, d.root.tag), (0x0FD4, tag::Tag(0, 0x0A)));
     let tokens = |e: &wbxml::Element| e.children.iter().map(|c| c.tag.1).collect::<Vec<u8>>();
-    // VerDTD, Man, Mod, DevID, DevTyp, SupportNumberOfChanges, DataStore twice
-    assert_eq!(tokens(&d.root), [0x25, 0x11, 0x15, 0x09, 0x0B, 0x29, 0x07, 0x07]);
+    // VerDTD, Man, Mod, DevID, DevTyp, SupportNumberOfChanges, DataStore twice or three times
+    let (all, stores) = (
+        [0x25, 0x11, 0x15, 0x09, 0x0B, 0x29, 0x07, 0x07, 0x07],
+        8 + usize::from(notes),
+    );
+    assert_eq!(tokens(&d.root), all[..stores]);
+    let text = data.windows(10).any(|w| w == b"text/plain");
+    assert_eq!(text, notes);
     for store in d.root.all(tag::Tag(0, 0x07)) {
         // SourceRef, DisplayName, Rx-Pref, Tx-Pref, SyncCap; CTType and VerCT; SyncType
         assert_eq!(tokens(store), [0x1D, 0x0C, 0x1A, 0x22, 0x1F]);
@@ -276,9 +295,14 @@ fn card(name: &str, tel: &str) -> String {
     format!("BEGIN:VCARD\r\nVERSION:2.1\r\nN:{name}\r\nTEL;CELL:{tel}\r\nEND:VCARD\r\n")
 }
 
-/// What the service holds, by content.
+/// The contacts the service holds, by content.
 fn held(s: &Service) -> Vec<String> {
-    let mut v: Vec<String> = s.stores[0]
+    held_in(s, 0)
+}
+
+/// What the service's store `i` holds, by content.
+fn held_in(s: &Service, i: usize) -> Vec<String> {
+    let mut v: Vec<String> = s.stores[i]
         .entries
         .iter()
         .filter(|e| !e.gone)
@@ -352,7 +376,7 @@ fn both_sides_have_the_same_after_each_session() {
 fn the_service_can_ask_for_a_session() {
     let mut s = Service::default();
     put(&mut s, &card("Bob", "200"));
-    assert_eq!(s.notify("1", &["notes"]), None);
+    assert_eq!(s.notify("1", &["bookmarks"]), None);
     assert_eq!(s.session, ngfxe_syncml::Session::default());
     let raw = s.notify("1", &["contacts", "calendar"]).expect("its message");
     let m = message::read(&raw).expect("a message");
@@ -409,6 +433,31 @@ fn the_service_can_ask_for_a_session() {
     );
     assert_eq!((held(&s).len(), p.entries.len()), (3, 3));
     assert_eq!(s.take_told(), told(0, 0, 0, 1));
+}
+
+/// A phone that keeps notes has them the same as the service's: plain text, and two notes are one only where their
+/// whole text is the same, whatever their lines begin with.
+#[test]
+fn notes_are_plain_text() {
+    let mut s = Service::default();
+    let mut p = Phone {
+        notes: true,
+        ..Phone::default()
+    };
+    p.put(1, "Milk, bread");
+    p.put(2, "TEL:100\nAsk Ann");
+    for note in ["Milk, bread", "TEL:100\nAsk Bob"] {
+        assert_eq!(s.put(&[("text/plain; charset=utf-8", note.as_bytes())]), Ok(1));
+    }
+    assert!(s.notify("1", &["notes"]).is_some());
+    assert_eq!(p.sync(&mut s, 206, 10).0, 201);
+    let all = ["Milk, bread", "TEL:100\nAsk Ann", "TEL:100\nAsk Bob"];
+    assert_eq!(held_in(&s, 2), all);
+    assert_eq!(p.entries.len(), 3);
+    assert!(held(&s).is_empty() && s.take_told()[0].store == "Notes");
+    p.delete(1);
+    assert_eq!(p.sync(&mut s, 200, 10).0, 200);
+    assert_eq!(held_in(&s, 2), all[1..]);
 }
 
 /// Many entries go in several messages each way, none longer than the phone takes.
@@ -476,7 +525,7 @@ fn pieces_strangers_and_nonsense() {
         ..Phone::default()
     };
     let raw = p.message(true, |w, n| {
-        for (store, code) in [("Contacts", "203"), ("Notes", "200")] {
+        for (store, code) in [("Contacts", "203"), ("Bookmarks", "200")] {
             w.open(tag::ALERT);
             id(w, n);
             w.text(tag::DATA, code);

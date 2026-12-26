@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The section `net.sync`: the operator's Sync service ([`Sync`]): its two stores and the session with the phone. Each
+//! The section `net.sync`: the operator's Sync service ([`Sync`]): its stores and the session with the phone. Each
 //! text, buffer and list is saved as a length and its items; a load checks each length against its bound before reading
 //! the items. The notes and the host's news are not
 //! state.

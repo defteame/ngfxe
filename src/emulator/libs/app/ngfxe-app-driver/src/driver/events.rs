@@ -130,7 +130,7 @@ impl<E: Opens> Phone<E> {
                 files: files
                     .into_iter()
                     .map(|(name, media, text)| MailFile {
-                        name: String::from(name),
+                        name,
                         data_url: data_url::encode(media, text.as_bytes()),
                     })
                     .collect(),
@@ -153,6 +153,7 @@ impl<E: Opens> Phone<E> {
                     store: match c.store {
                         payload::SyncStore::Contacts => SyncStore::Contacts,
                         payload::SyncStore::Calendar => SyncStore::Calendar,
+                        payload::SyncStore::Notes => SyncStore::Notes,
                     },
                     added: c.added,
                     changed: c.changed,

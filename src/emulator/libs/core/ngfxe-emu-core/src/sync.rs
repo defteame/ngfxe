@@ -7,12 +7,12 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-/// An entry: a contact, an appointment or a task.
+/// An entry: a contact, an appointment, a task or a note.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct SyncEntry {
-    /// Its media type (`text/x-vcard`, `text/x-vcalendar`).
+    /// Its media type (`text/x-vcard`, `text/x-vcalendar`, `text/plain`).
     pub content_type: String,
-    /// The card or the calendar that holds it alone.
+    /// The card or the calendar that holds it alone, or a note's text.
     pub data: Vec<u8>,
 }
 
@@ -23,6 +23,8 @@ pub enum SyncStore {
     Contacts,
     /// The calendar, with the tasks.
     Calendar,
+    /// The notes.
+    Notes,
 }
 
 /// What a synchronisation did to one store so far.

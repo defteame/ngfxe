@@ -82,7 +82,7 @@ tiku	-	tiku.net.poc	-	net.poc	-	-	2	ngfxe_ipnet::poc::state	23	6df5eea6986f92da	
 tiku	-	tiku.net.relay	-	net.relay	-	-	1	ngfxe_ipnet::relay::state	11	4463298c62a58a89	*	lle+all
 tiku	-	tiku.net.services	-	net.services	-	-	1	ngfxe_vnet::services	115	89386d5dff9fb3bd	*	lle+all
 tiku	-	tiku.net.stream	-	net.stream	-	-	1	ngfxe_ipnet::stream	17	e148e62fba73e640	*	lle+all
-tiku	-	tiku.net.sync	-	net.sync	-	-	1	ngfxe_ipnet::sync::state	34	6d7f334a1801543d	*	lle+all
+tiku	-	tiku.net.sync	-	net.sync	-	-	1	ngfxe_ipnet::sync::state	41	6351b87425d418b0	*	lle+all
 tiku	-	tiku.nor	-	nor	-	-	1	ngfxe_part_mem::nor::state	70	88946a9ca823f210	*	*
 tiku	-	tiku.osmo	-	osmo	-	-	1	ngfxe_part_trace::osmo	1801	cadef0725e6a3ddb	*	*
 tiku	-	tiku.pll.ACCPLL	-	pll	ACCPLL	-	2	ngfxe_ip_upp::pll	14	8468f46dbb0475c6	*	*

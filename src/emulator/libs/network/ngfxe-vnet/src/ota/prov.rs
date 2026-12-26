@@ -532,7 +532,8 @@ fn stream_application(w: &mut Writer, s: &Settings) {
 /// set's access point, directly: the service's address, the user and the password, and a store for each kind of entry
 /// with its media type. The 7610 (RH-51 7.0642.0) reads of it `NAME`, `ADDR`, `PORTNBR` (80 without one), `AAUTHNAME`
 /// before `AAUTHSECRET`, and in each `RESOURCE` the `URI` before the `AACCEPT`, at which it switches its own entries of
-/// that type on \[C:fw\].
+/// that type on \[C:fw\]. The Sync programs of the 6230, 5140, 3220 and 6020 list the kinds they have a store for, and
+/// keep notes too \[C:run\]; those of the phones whose parts have names have no notes.
 fn sync_application(w: &mut Writer, s: &Settings) {
     use ngfxe_ipnet::sync;
     let ending = if s.by_name { SYNC } else { b"" };
@@ -545,7 +546,12 @@ fn sync_application(w: &mut Writer, s: &Settings) {
     parm_str(w, attr1::NAME_AAUTHNAME, sync::LOGIN.as_bytes());
     parm_str(w, attr1::NAME_AAUTHSECRET, sync::PASSWORD.as_bytes());
     w.end(); // APPAUTH
-    for (store, kind) in [(sync::CONTACTS, "text/x-vcard"), (sync::CALENDAR, "text/x-vcalendar")] {
+    let stores = [
+        (sync::CONTACTS, "text/x-vcard"),
+        (sync::CALENDAR, "text/x-vcalendar"),
+        (sync::NOTES, "text/plain"),
+    ];
+    for (store, kind) in &stores[..if s.by_name { 2 } else { 3 }] {
         characteristic(w, attr1::TYPE_RESOURCE);
         parm_str(w, attr1::NAME_URI, store.as_bytes());
         parm_str(w, attr1::NAME_AACCEPT, kind.as_bytes());

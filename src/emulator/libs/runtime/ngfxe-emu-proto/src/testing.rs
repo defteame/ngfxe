@@ -591,10 +591,10 @@ fn sync_report(g: &mut G) -> SyncReport {
             _ => SyncStage::Silent,
         },
         counts: g.vec(2, |g| SyncCounts {
-            store: if g.b() {
-                SyncStore::Contacts
-            } else {
-                SyncStore::Calendar
+            store: match g.u() % 3 {
+                0 => SyncStore::Contacts,
+                1 => SyncStore::Calendar,
+                _ => SyncStore::Notes,
             },
             added: g.u() as u32,
             changed: g.u() as u32,

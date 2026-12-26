@@ -7269,11 +7269,12 @@ export type SyncKept = {
  */
 contacts: Array<Contact>,
 /**
- * The calendar's entries and the to-dos.
+ * The calendar's entries, the to-dos and the notes.
  */
 calendar: Calendar,
 /**
- * All of them as files address books and calendars import, for *Save all*: none for an empty list.
+ * All of them as files, for *Save all*: the contacts and the calendar as address books and calendars import them,
+ * none for an empty list, and a text for each note.
  */
 files: Array<MailFile>, };
 
@@ -7285,7 +7286,7 @@ export type SyncStage = "none" | "running" | "done" | "ended" | "silent";
 /**
  * Which of the Sync service's stores.
  */
-export type SyncStore = "contacts" | "calendar";
+export type SyncStore = "contacts" | "calendar" | "notes";
 
 /**
  * How the phone's synchronisation goes and what the operator's Sync service keeps, as a page shows it

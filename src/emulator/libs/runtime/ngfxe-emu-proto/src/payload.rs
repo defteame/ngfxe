@@ -683,13 +683,13 @@ pub struct MmsPart {
     pub data: Vec<u8>,
 }
 
-/// An entry of the operator's Sync service: a contact, an appointment or a task ([`crate::Command::SyncIn`],
-/// [`SyncReport`]).
+/// An entry of the operator's Sync service: a contact, an appointment, a task or a note
+/// ([`crate::Command::SyncIn`], [`SyncReport`]).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct SyncEntry {
-    /// Its media type (`text/x-vcard`, `text/x-vcalendar`).
+    /// Its media type (`text/x-vcard`, `text/x-vcalendar`, `text/plain`).
     pub content_type: String,
-    /// The card or the calendar that holds it alone.
+    /// The card or the calendar that holds it alone, or a note's text.
     pub data: Vec<u8>,
 }
 
@@ -700,6 +700,8 @@ pub enum SyncStore {
     Contacts,
     /// The calendar, with the tasks.
     Calendar,
+    /// The notes.
+    Notes,
 }
 
 /// What a synchronisation did to one store so far.

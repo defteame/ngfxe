@@ -36,9 +36,10 @@ A message is MIME (`ngfxe-media`'s `mail`): its text and its attached files, at 
 ## Synchronisation
 
 With `--net sync=on` the operator has a Sync service, `http://sync.operator/` (`src/sync.rs`): SyncML 1.1 over HTTP
-(`ngfxe-syncml`), with the contacts and the calendar, to-dos among it. The phone's own Sync program starts every
-session. The host puts entries in and hears, whenever that may have changed, how the last session went and what the
-service keeps. A phone that says nothing for two minutes in the middle of a session has left it.
+(`ngfxe-syncml`), with the contacts, the calendar, to-dos among it, and the notes of a phone that synchronises them.
+The phone's own Sync program starts every session. The host puts entries in and hears, whenever that may have changed,
+how the last session went and what the service keeps. A phone that says nothing for two minutes in the middle of a
+session has left it.
 
 ## Streaming
 

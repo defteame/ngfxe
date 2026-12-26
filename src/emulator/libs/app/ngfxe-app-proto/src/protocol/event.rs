@@ -558,6 +558,8 @@ pub enum SyncStore {
     Contacts,
     /// The calendar, with the to-dos.
     Calendar,
+    /// The notes.
+    Notes,
 }
 
 /// What a synchronisation did to one store so far ([`SyncView`]).
@@ -584,9 +586,10 @@ pub struct SyncCounts {
 pub struct SyncKept {
     /// The contacts.
     pub contacts: Vec<Contact>,
-    /// The calendar's entries and the to-dos.
+    /// The calendar's entries, the to-dos and the notes.
     pub calendar: Calendar,
-    /// All of them as files address books and calendars import, for *Save all*: none for an empty list.
+    /// All of them as files, for *Save all*: the contacts and the calendar as address books and calendars import them,
+    /// none for an empty list, and a text for each note.
     pub files: Vec<MailFile>,
 }
 

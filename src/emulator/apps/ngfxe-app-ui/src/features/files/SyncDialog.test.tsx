@@ -84,6 +84,17 @@ describe("Synchronisation", () => {
     expect(within(card).queryByText("Kept in")).toBeNull();
   });
 
+  it("shows the notes of a phone that synchronises them", async () => {
+    const { core, dialog } = await opened();
+    const some = kept([]);
+    const notes = [{ location: 1, text: "The bakery shuts at six" }];
+    act(() => {
+      core.emitSync({ stage: "none", counts: [], kept: { ...some, calendar: { ...some.calendar, notes } } });
+    });
+    const part = within(dialog).getByRole("region", { name: "Notes (1)" });
+    expect(within(part).getByText("The bakery shuts at six")).toBeInTheDocument();
+  });
+
   it("says how the phone's synchronisation goes, and at its end what changed", async () => {
     const { core, dialog } = await opened();
     const line = within(dialog).getByRole("status");

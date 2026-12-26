@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The service: two stores, and a session with one phone (Sync Protocol 1.1).
+//! The service: its stores, and a session with one phone (Sync Protocol 1.1).
 //!
 //! A session is three packages from the phone: which stores to synchronise and how (`Alert`), what changed on it
 //! (`Sync`), and what became of the service's changes (`Status`, `Map`); each is answered by one of the service's. The
-//! service takes any user name and password. An entry's content is the phone's own: a vCard 2.1 or a vCalendar 1.0,
-//! kept as it came.
+//! service takes any user name and password. An entry's content is the phone's own: a vCard 2.1, a vCalendar 1.0 or a
+//! note's plain text, kept as it came.
 
 use alloc::format;
 use alloc::string::{String, ToString as _};
@@ -25,7 +25,7 @@ const DEVINF: &str = "./devinf11";
 const SERVICE: &str = "ngfxe";
 /// The entries a store holds, at most \[S\].
 pub const ITEMS_MAX: usize = 2_000;
-/// The octets of the entries both stores hold, at most \[S\].
+/// The octets of the entries all stores hold, at most \[S\].
 pub const OCTETS_MAX: usize = 4 * 1024 * 1024;
 /// The longest message sent to a phone that names no bound, octets \[S\].
 const LARGEST: usize = 8_000;
@@ -33,9 +33,11 @@ const LARGEST: usize = 8_000;
 const ROOM: usize = 256;
 
 /// How many stores there are.
-pub const STORES: usize = 2;
+pub const STORES: usize = 3;
+/// The store of notes, which not every phone has.
+const NOTES: usize = 2;
 
-/// The stores: contacts, and the calendar with its tasks.
+/// The stores: contacts, the calendar with its tasks, and notes.
 const KINDS: [StoreKind; STORES] = [
     StoreKind {
         uri: "contacts",
@@ -48,6 +50,12 @@ const KINDS: [StoreKind; STORES] = [
         title: "Calendar",
         types: &[("text/x-vcalendar", "1.0")],
         words: &["calen", "agenda", "event", "task", "todo", "to-do"],
+    },
+    StoreKind {
+        uri: "notes",
+        title: "Notes",
+        types: &[("text/plain", "1.0")],
+        words: &["note", "memo"],
     },
 ];
 
@@ -278,7 +286,7 @@ pub enum Refused {
 /// The service.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Service {
-    /// Contacts, and the calendar with its tasks.
+    /// Contacts, the calendar with its tasks, and notes.
     pub stores: [Store; STORES],
     /// The session with the phone.
     pub session: Session,
@@ -383,9 +391,12 @@ fn property<'a>(data: &'a [u8], name: &str) -> Option<&'a [u8]> {
     })
 }
 
-/// Whether two entries are the same contact or appointment, as a slow synchronisation asks: the same name and first
-/// number, or the same words, start and end; with none of them, the same octets.
-fn same(a: &[u8], b: &[u8]) -> bool {
+/// Whether two entries of the store `i` are the same contact or appointment, as a slow synchronisation asks: the same
+/// name and first number, or the same words, start and end; with none of them, and for two notes, the same octets.
+fn same(i: usize, a: &[u8], b: &[u8]) -> bool {
+    if i == NOTES {
+        return a == b;
+    }
     let key = |d: &[u8]| -> Vec<Option<Vec<u8>>> {
         ["N", "TEL", "SUMMARY", "DESCRIPTION", "DTSTART", "DTEND", "DUE"]
             .iter()
@@ -521,8 +532,9 @@ impl Service {
         self.session.messages = self.session.messages.saturating_add(1);
         let mut a = self.begin(&m);
         let mut next_wanted = false;
+        let notes = m.commands.iter().any(asks_for_notes);
         for c in &m.commands {
-            next_wanted |= self.command(&mut a, h, c);
+            next_wanted |= self.command(&mut a, h, c, notes);
         }
         let done = self.advance(&m, next_wanted);
         self.send(&mut a);
@@ -561,8 +573,8 @@ impl Service {
         a
     }
 
-    /// Takes one command; whether it asks for the service's next message.
-    fn command(&mut self, a: &mut Answer, h: &Header, c: &Command) -> bool {
+    /// Takes one command; whether it asks for the service's next message. `notes`: its message asks for the notes.
+    fn command(&mut self, a: &mut Answer, h: &Header, c: &Command, notes: bool) -> bool {
         match c.tag {
             tag::ALERT => return self.alert(a, h, c),
             tag::STATUS => {
@@ -570,7 +582,7 @@ impl Service {
                 return false;
             }
             tag::PUT | tag::RESULTS => a.status(&h.id, &c.id, c.tag, refs(c), 200, None),
-            tag::GET => describe(a, h, c),
+            tag::GET => describe(a, h, c, notes),
             tag::SYNC => {
                 // a session that is over keeps its stores for their counts alone
                 let i = self.session.stores.iter().position(|s| {
@@ -749,7 +761,7 @@ impl Service {
                     .then(|| {
                         s.entries
                             .iter()
-                            .find(|e| !e.gone && !had.contains(&e.id) && same(&e.data, &data))
+                            .find(|e| !e.gone && !had.contains(&e.id) && same(store, &e.data, &data))
                             .map(|e| e.id)
                     })
                     .flatten();
@@ -981,8 +993,14 @@ fn refs(c: &Command) -> (&str, &str) {
         .map_or(("", ""), |i| (i.target.as_str(), i.source.as_str()))
 }
 
+/// Whether the command asks to synchronise the notes.
+fn asks_for_notes(c: &Command) -> bool {
+    let notes = |i: &Item| store_of(&i.target, &i.source) == Some(NOTES);
+    c.tag == tag::ALERT && c.items.iter().any(notes)
+}
+
 /// Answers a `Get`: the service's description, where that is what the phone asks for.
-fn describe(a: &mut Answer, h: &Header, c: &Command) {
+fn describe(a: &mut Answer, h: &Header, c: &Command, notes: bool) {
     let asked = c.items.iter().any(|i| i.target.contains("devinf"));
     a.status(&h.id, &c.id, tag::GET, refs(c), if asked { 200 } else { 404 }, None);
     if !asked {
@@ -997,14 +1015,15 @@ fn describe(a: &mut Answer, h: &Header, c: &Command) {
     a.w.close();
     a.w.open(tag::ITEM);
     a.place(tag::SOURCE, DEVINF);
-    a.w.opaque(tag::DATA, &description(&h.target));
+    a.w.opaque(tag::DATA, &description(&h.target, notes));
     a.w.close();
     a.w.close();
 }
 
-/// The service's description (Device Information 1.1): its two stores, the types they take, every kind of
-/// synchronisation.
-fn description(id: &str) -> Vec<u8> {
+/// The service's description (Device Information 1.1): its stores, the types they take, every kind of
+/// synchronisation. The notes are in it for a phone that asks for them (`notes`): the others are told of what they
+/// know, contacts and a calendar.
+fn description(id: &str, notes: bool) -> Vec<u8> {
     let mut w = Writer::new(tag::DEVINF_11, "");
     w.open(devinf::DEV_INF);
     w.text(devinf::VER_DTD, "1.1");
@@ -1013,7 +1032,7 @@ fn description(id: &str) -> Vec<u8> {
     w.text(devinf::DEV_ID, id);
     w.text(devinf::DEV_TYP, "server");
     w.empty(devinf::SUPPORT_NUMBER_OF_CHANGES);
-    for k in &KINDS {
+    for k in KINDS.iter().take(if notes { STORES } else { NOTES }) {
         w.open(devinf::DATA_STORE);
         w.text(devinf::SOURCE_REF, k.uri);
         w.text(devinf::DISPLAY_NAME, k.title);

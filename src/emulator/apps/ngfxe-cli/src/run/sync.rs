@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The operator's Sync service from the command line: `--sync-in STEP:FILE` puts a file's contacts and calendar entries
-//! into it at STEP (a slice ends there exactly, so a test is deterministic) as `Command::SyncIn`, logged whole so a
-//! replay needs no file; `--sync-out DIR` saves what the service keeps after each synchronisation, as the phone wrote
-//! it, in `DIR/contacts.vcf` and `DIR/calendar.vcs`.
+//! The operator's Sync service from the command line: `--sync-in STEP:FILE` puts a file's contacts and calendar entries,
+//! or a text as a note, into it at STEP (a slice ends there exactly, so a test is deterministic) as `Command::SyncIn`,
+//! logged whole so a replay needs no file; `--sync-out DIR` saves what the service keeps after each synchronisation, as
+//! the phone wrote it, in `DIR/contacts.vcf`, `DIR/calendar.vcs` and `DIR/notes.txt`.
 
 use std::path::Path;
 
@@ -33,7 +33,7 @@ fn one(v: &str) -> Result<(u64, Command), String> {
     let at = ngfxe_args::values::step_count(step)
         .ok_or_else(|| format!("--sync-in {v}: {step} is no step count (421080000, 250M, 1.5G)"))?;
     let file = parts::read("--sync-in", path, sync::FILES_MAX)?;
-    let entries = sync::entries(&[file]).map_err(|why| format!("--sync-in {v}: {why}"))?;
+    let entries = sync::entries(&[file], true).map_err(|why| format!("--sync-in {v}: {why}"))?;
     Ok((at, Command::SyncIn { entries }))
 }
 
@@ -68,9 +68,13 @@ impl Sync {
         if std::fs::create_dir_all(dir).is_err() {
             return Some(format!("ngfxe run: sync: cannot create {dir}"));
         }
-        for (name, kind) in [("contacts.vcf", "text/x-vcard"), ("calendar.vcs", "text/x-vcalendar")] {
+        for (name, kind, end) in [
+            ("contacts.vcf", "text/x-vcard", ""),
+            ("calendar.vcs", "text/x-vcalendar", ""),
+            ("notes.txt", "text/plain", "\r\n\r\n"),
+        ] {
             let path = Path::new(dir).join(name);
-            if files::write(&path.to_string_lossy(), &of(entries, kind)).is_err() {
+            if files::write(&path.to_string_lossy(), &of(entries, kind, end)).is_err() {
                 return Some(format!("ngfxe run: sync: cannot write {}", path.display()));
             }
         }
@@ -83,16 +87,17 @@ impl Sync {
     }
 }
 
-/// The octets of the entries of media type `kind`, one after the other.
-fn of(entries: &[SyncEntry], kind: &str) -> Vec<u8> {
+/// The octets of the entries of media type `kind`, one after the other, each with `end` after it.
+fn of(entries: &[SyncEntry], kind: &str, end: &str) -> Vec<u8> {
     let of = entries.iter().filter(|e| e.content_type.eq_ignore_ascii_case(kind));
-    of.flat_map(|e| e.data.iter().copied()).collect()
+    of.flat_map(|e| e.data.iter().copied().chain(end.bytes())).collect()
 }
 
 fn count(c: &SyncCounts) -> String {
     let store = match c.store {
         SyncStore::Contacts => "contacts",
         SyncStore::Calendar => "calendar",
+        SyncStore::Notes => "notes",
     };
     format!(
         "{store}: from the phone {} new, {} changed, {} deleted, to it {}",

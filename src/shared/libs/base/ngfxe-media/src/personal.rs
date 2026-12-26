@@ -30,7 +30,7 @@ pub mod vcal;
 pub mod vcard;
 pub mod versit;
 
-pub use package::{ExportFile, package};
+pub use package::{ExportFile, notes, package};
 
 /// A date and time on the phone's own clock, which has no zone. Written as `2026-12-07T10:30:00`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]

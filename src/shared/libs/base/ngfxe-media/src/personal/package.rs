@@ -6,7 +6,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use super::{Names, Personal, When, csv, html, ical, plain, vcard};
+use super::{Names, Note, Personal, When, csv, html, ical, plain, vcard};
 use crate::kind::Kind;
 use crate::names::{self, Taken};
 
@@ -54,20 +54,8 @@ pub fn package(p: &Personal, made: When, prebuilt: bool) -> Vec<ExportFile> {
             let about = "the calendar and the to-do list, for a calendar";
             put("Calendar.ics".into(), about, ical::write(c, made));
         }
-        let mut taken = Taken::default();
-        for n in &c.notes {
-            let text = plain(&n.text);
-            let first: String = text
-                .trim()
-                .lines()
-                .next()
-                .unwrap_or_default()
-                .chars()
-                .take(40)
-                .collect();
-            let title = if first.trim().is_empty() { "Note" } else { first.trim() };
-            let path = names::zip_path(["Notes"], &format!("{title}.txt"), Kind::Text);
-            put(taken.free(&path), "a note", text.replace('\n', "\r\n"));
+        for (path, text) in notes(&c.notes, &["Notes"]) {
+            put(path, "a note", text);
         }
     }
     let messages: Vec<_> = p
@@ -102,13 +90,34 @@ pub fn package(p: &Personal, made: When, prebuilt: bool) -> Vec<ExportFile> {
     out
 }
 
+/// Each note as a text file in the folder `within`, by a name of its own made of what it begins with.
+#[must_use]
+pub fn notes(all: &[Note], within: &[&str]) -> Vec<(String, String)> {
+    let mut taken = Taken::default();
+    let one = |n: &Note| {
+        let text = plain(&n.text);
+        let first: String = text
+            .trim()
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .take(40)
+            .collect();
+        let title = if first.trim().is_empty() { "Note" } else { first.trim() };
+        let path = names::zip_path(within.iter().copied(), &format!("{title}.txt"), Kind::Text);
+        (taken.free(&path), text.replace('\n', "\r\n"))
+    };
+    all.iter().map(one).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use alloc::string::ToString;
     use alloc::vec;
 
+    use super::super::Calendar;
     use super::super::tests::{at, sample};
-    use super::super::{Calendar, Note};
     use super::*;
 
     fn paths(p: &Personal, prebuilt: bool) -> Vec<String> {

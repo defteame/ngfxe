@@ -27,6 +27,14 @@ describe("synchronisation's words", () => {
     expect(changesWords([counts("contacts", { refused: 1 }), counts("calendar", { refused: 2 })])).toBe(
       "The phone did not take 1 contact and 2 calendar entries.",
     );
+    const all = [
+      counts("contacts", { refused: 1 }),
+      counts("calendar", { refused: 2 }),
+      counts("notes", { added: 1, refused: 3 }),
+    ];
+    expect(changesWords(all)).toBe(
+      "From the phone: 1 note added. The phone did not take 1 contact, 2 calendar entries and 3 notes.",
+    );
     expect(changesWords([counts("contacts", {})])).toBe("");
   });
 
@@ -36,6 +44,8 @@ describe("synchronisation's words", () => {
     expect(syncLine("running", [counts("contacts", {}), counts("calendar", {})], null)?.text).toBe(
       "The phone is synchronising its contacts and calendar…",
     );
+    const three = [counts("contacts", {}), counts("calendar", {}), counts("notes", {})];
+    expect(syncLine("running", three, null)?.text).toBe("The phone is synchronising its contacts, calendar and notes…");
     expect(syncLine("done", [counts("contacts", {})], "16:42")).toEqual({
       tone: "done",
       text: "Synchronised at 16:42. Nothing had changed.",

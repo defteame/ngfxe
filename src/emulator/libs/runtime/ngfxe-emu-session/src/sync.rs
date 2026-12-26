@@ -38,6 +38,7 @@ pub(crate) fn report(r: core_sync::SyncReport) -> SyncReport {
                 store: match c.store {
                     core_sync::SyncStore::Contacts => SyncStore::Contacts,
                     core_sync::SyncStore::Calendar => SyncStore::Calendar,
+                    core_sync::SyncStore::Notes => SyncStore::Notes,
                 },
                 added: c.added,
                 changed: c.changed,

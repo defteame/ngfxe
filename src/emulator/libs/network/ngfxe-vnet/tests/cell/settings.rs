@@ -559,7 +559,8 @@ fn test_the_mail_programs_settings() {
 }
 
 /// The Sync program's settings go to a phone that takes them, on a network with the Sync service: one application with
-/// the service's address and its two stores, each store's address before its media type, as the 7610 reads them.
+/// the service's address and its stores, each store's address before its media type, as the 7610 reads them: contacts
+/// and the calendar, and notes for a phone that isn't a Series 60 one.
 #[test]
 fn test_the_sync_programs_settings() {
     use ngfxe_vnet::ota::{Carry, Handset, OTA_Q, Takes, prov};
@@ -597,6 +598,14 @@ fn test_the_sync_programs_settings() {
         let s = store(uri, kind);
         assert_eq!(sync.windows(s.len()).filter(|w| *w == s).count(), 1, "{uri}");
     }
+    let notes = store("notes", "text/plain");
+    let names_notes = |d: &[u8]| d.windows(notes.len()).any(|w| w == notes);
+    assert!(!names_notes(&sync));
+    let plain = Handset {
+        takes: Some(Takes::Cp),
+        ..phone
+    };
+    assert!(names_notes(&sent(cell, plain, Carry::Sync).0));
     let (all, parts) = sent(cell, phone, Carry::All);
     assert_eq!(carries(&all), [true; 3]);
     assert!(holds(&all, "mail.operator"));

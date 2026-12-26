@@ -3,17 +3,20 @@
 //! The operator's Sync service as the apps and the command line give and report it: the contacts, calendar entries and
 //! to-dos in the files a person adds, what the service keeps for a list and as files of today, and what
 //! *Synchronisation…* answers. The service (`ngfxe-ipnet`'s `sync`) keeps them the same as the phone's whenever the
-//! phone's own Sync program synchronises.
+//! phone's own Sync program synchronises. Notes come from a phone that synchronises them.
 
 use ngfxe_emu_proto::payload::SyncEntry;
 use ngfxe_media::kind::Kind;
-use ngfxe_media::personal::{self, Calendar, Contact, When};
+use ngfxe_media::personal::{self, Calendar, Contact, Note, When};
 
 use crate::command::Notice;
 
 /// The octets of the files a person adds at once, at most: what the service keeps altogether (`ngfxe_syncml`'s
 /// `OCTETS_MAX`, which this layer does not reach; `tests/tests/operator_bounds.rs` holds it equal).
 pub const FILES_MAX: usize = 4 * 1024 * 1024;
+
+/// The media type of a note.
+const NOTE: &str = "text/plain";
 
 /// The time in a file made when nobody knew the time.
 const LONG_AGO: When = When {
@@ -29,14 +32,23 @@ const LONG_AGO: When = When {
 pub const NO_SERVICE: &str = "Nothing was added: turn on Emulate operator network (Configuration › Network and \
                               internet), then restart the phone.";
 
-/// The entries in `files`, each its name and its octets.
+/// The entries in `files`, each its name and its octets. `notes`: a `.txt` file of UTF-8 is a note. An app leaves it
+/// out: not every phone synchronises notes.
 ///
 /// # Errors
 ///
 /// A file that holds none, by name.
-pub fn entries(files: &[(String, Vec<u8>)]) -> Result<Vec<SyncEntry>, String> {
+pub fn entries(files: &[(String, Vec<u8>)], notes: bool) -> Result<Vec<SyncEntry>, String> {
     let mut out = Vec::new();
     for (name, data) in files {
+        let text = notes && name.to_ascii_lowercase().ends_with(".txt") && !data.is_empty();
+        if text && std::str::from_utf8(data).is_ok() {
+            out.push(SyncEntry {
+                content_type: String::from(NOTE),
+                data: data.clone(),
+            });
+            continue;
+        }
         let all = personal::single::split(data);
         if all.is_empty() {
             return Err(format!(
@@ -59,7 +71,7 @@ pub fn entries(files: &[(String, Vec<u8>)]) -> Result<Vec<SyncEntry>, String> {
 pub struct Kept {
     /// The contacts.
     pub contacts: Vec<Contact>,
-    /// The calendar's entries and the to-dos; no notes.
+    /// The calendar's entries, the to-dos and the notes.
     pub calendar: Calendar,
 }
 
@@ -71,6 +83,11 @@ pub fn kept(entries: &[SyncEntry]) -> Kept {
         if e.content_type.eq_ignore_ascii_case("text/x-vcard") {
             k.contacts
                 .extend(personal::vcard::read(&e.data).into_iter().map(|c| c.contact));
+        } else if e.content_type.eq_ignore_ascii_case(NOTE) {
+            k.calendar.notes.push(Note {
+                location: 0,
+                text: String::from_utf8_lossy(&e.data).into_owned(),
+            });
         } else {
             let mut c = personal::vcal::read(&e.data);
             k.calendar.events.append(&mut c.events);
@@ -86,16 +103,24 @@ pub fn kept(entries: &[SyncEntry]) -> Kept {
     for (n, t) in (1..).zip(&mut k.calendar.todos) {
         t.location = n;
     }
+    for (n, t) in (1..).zip(&mut k.calendar.notes) {
+        t.location = n;
+    }
     k
 }
 
-/// What the service keeps as files address books and calendars of today import (vCard 3.0, iCalendar 2.0), made `unix`
-/// seconds after 1970: each its name, its media type and its text, none for a list with nothing in it.
+/// What the service keeps as files, made `unix` seconds after 1970: the contacts and the calendar as address books and
+/// calendars of today import them (vCard 3.0, iCalendar 2.0), none for a list with nothing in it, and a text for each
+/// note. Each file is its name, its media type and its text.
 #[must_use]
-pub fn files(k: &Kept, unix: u64) -> Vec<(&'static str, &'static str, String)> {
+pub fn files(k: &Kept, unix: u64) -> Vec<(String, &'static str, String)> {
     let mut out = Vec::new();
     if !k.contacts.is_empty() {
-        out.push(("contacts.vcf", "text/vcard", personal::vcard::write(&k.contacts)));
+        out.push((
+            String::from("contacts.vcf"),
+            "text/vcard",
+            personal::vcard::write(&k.contacts),
+        ));
     }
     if !(k.calendar.events.is_empty() && k.calendar.todos.is_empty()) {
         let (y, mo, d, h, mi, s) = crate::folder::civil(unix);
@@ -103,11 +128,13 @@ pub fn files(k: &Kept, unix: u64) -> Vec<(&'static str, &'static str, String)> {
         let made = When::new(u16::try_from(y).unwrap_or(0), two(mo), two(d), two(h), two(mi), two(s));
         let made = made.unwrap_or(LONG_AGO);
         out.push((
-            "calendar.ics",
+            String::from("calendar.ics"),
             "text/calendar",
             personal::ical::write(&k.calendar, made),
         ));
     }
+    let notes = personal::notes(&k.calendar.notes, &[]);
+    out.extend(notes.into_iter().map(|(name, text)| (name, NOTE, text)));
     out
 }
 
@@ -122,6 +149,7 @@ pub fn sync_in(service: bool, entries: &[SyncEntry]) -> (bool, Notice) {
         (k.contacts.len(), "contact", "contacts"),
         (k.calendar.events.len(), "calendar entry", "calendar entries"),
         (k.calendar.todos.len(), "to-do", "to-dos"),
+        (k.calendar.notes.len(), "note", "notes"),
     ];
     let all: Vec<String> = counted
         .iter()
@@ -152,11 +180,11 @@ mod tests {
         END:VEVENT\r\nBEGIN:VTODO\r\nSUMMARY:Milk\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
 
     fn both() -> Vec<SyncEntry> {
-        entries(&[
+        let files = [
             (String::from("Anna.vcf"), ANN.to_vec()),
             (String::from("day.ics"), DAY.to_vec()),
-        ])
-        .unwrap()
+        ];
+        entries(&files, false).unwrap()
     }
 
     #[test]
@@ -175,15 +203,44 @@ mod tests {
             [1, 2]
         );
         let all = files(&k, 1_798_200_000);
-        let names: Vec<_> = all.iter().map(|(n, t, _)| (*n, *t)).collect();
+        let names: Vec<_> = all.iter().map(|(n, t, _)| (n.as_str(), *t)).collect();
         assert_eq!(
             names,
             [("contacts.vcf", "text/vcard"), ("calendar.ics", "text/calendar")]
         );
         assert!(all[1].2.contains("DTSTAMP:20261225T120000Z\r\n"), "{}", all[1].2);
         assert_eq!(files(&Kept::default(), 0), []);
-        let why = entries(&[(String::from("Sky.jpg"), vec![0xFF, 0xD8])]).unwrap_err();
+        let why = entries(&[(String::from("Sky.jpg"), vec![0xFF, 0xD8])], true).unwrap_err();
         assert!(why.starts_with("Sky.jpg holds no contacts"), "{why}");
+    }
+
+    #[test]
+    fn notes_come_as_text_and_go_as_files() {
+        let two = [
+            (String::from("a.txt"), b"Milk, bread".to_vec()),
+            (String::from("b.TXT"), b"Milk, bread\nand tea".to_vec()),
+        ];
+        assert!(entries(&two, false).unwrap_err().starts_with("a.txt holds no contacts"));
+        let all = entries(&two, true).unwrap();
+        assert!(all.iter().all(|e| e.content_type == NOTE));
+        let k = kept(&all);
+        let notes: Vec<_> = k.calendar.notes.iter().map(|n| (n.location, n.text.as_str())).collect();
+        assert_eq!(notes, [(1, "Milk, bread"), (2, "Milk, bread\nand tea")]);
+        assert_eq!(
+            files(&k, 0),
+            [
+                (String::from("Milk, bread.txt"), NOTE, String::from("Milk, bread")),
+                (
+                    String::from("Milk, bread (2).txt"),
+                    NOTE,
+                    String::from("Milk, bread\r\nand tea")
+                ),
+            ]
+        );
+        assert_eq!(
+            sync_in(true, &all).1.text,
+            "2 notes added. The phone gets them when it next synchronises."
+        );
     }
 
     #[test]

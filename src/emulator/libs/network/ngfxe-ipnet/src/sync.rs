@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The operator's Sync service, `http://sync.operator/`: a phone's Sync program keeps its contacts, and its calendar
-//! with the tasks, the same as the service's (SyncML 1.1 over HTTP, `ngfxe-syncml`).
+//! with the tasks, the same as the service's (SyncML 1.1 over HTTP, `ngfxe-syncml`), and its notes where it has them.
 //!
 //! The phone posts each of its messages in WBXML and reads the service's in the answer, over the gateway or without it.
 //! The service takes any user name and password. Entries for the phone come from the host ([`Sync::put`]); what the
@@ -29,6 +29,10 @@ pub const URL: &str = "http://sync.operator/";
 pub const CONTACTS: &str = "contacts";
 /// The calendar's, the tasks in it.
 pub const CALENDAR: &str = "calendar";
+/// The notes'.
+pub const NOTES: &str = "notes";
+/// The stores' addresses, in the engine's order.
+const ALL: [&str; ngfxe_syncml::STORES] = [CONTACTS, CALENDAR, NOTES];
 /// The user name in the settings the operator sends.
 pub const LOGIN: &str = "phone";
 /// The password in them.
@@ -69,8 +73,9 @@ pub struct Sync {
 }
 
 impl Sync {
-    /// Puts entries (vCards, and vCalendars of one event or task each) into the stores of their media types, for the
-    /// phone's next synchronisation: all of them or none. Returns how many the service had not yet.
+    /// Puts entries (vCards, vCalendars of one event or task each, and notes as plain text) into the stores of their
+    /// media types, for the phone's next synchronisation: all of them or none. Returns how many the service had not
+    /// yet.
     ///
     /// # Errors
     ///
@@ -81,10 +86,10 @@ impl Sync {
             .map(|e| (e.content_type.as_str(), e.data.as_slice()))
             .collect();
         let n = self.service.put(&all).map_err(|why| match why {
-            Unput::Kind => String::from("the Sync service keeps vCards and vCalendars alone"),
+            Unput::Kind => String::from("the Sync service keeps vCards, vCalendars and plain texts alone"),
             Unput::Full => format!(
-                "the Sync service has no room for them: it keeps {} contacts and {} calendar entries at most",
-                ngfxe_syncml::ITEMS_MAX,
+                "the Sync service has no room for them: it keeps at most {} contacts, as many calendar entries and as \
+                 many notes",
                 ngfxe_syncml::ITEMS_MAX
             ),
         })?;
@@ -115,10 +120,10 @@ impl Sync {
         let counts = self.service.session.stores.iter().map(|s| {
             let [added, changed, deleted, sent, refused] = s.counts;
             SyncCounts {
-                store: if s.store == 0 {
-                    SyncStore::Contacts
-                } else {
-                    SyncStore::Calendar
+                store: match s.store {
+                    0 => SyncStore::Contacts,
+                    1 => SyncStore::Calendar,
+                    _ => SyncStore::Notes,
                 },
                 added,
                 changed,
@@ -134,13 +139,7 @@ impl Sync {
         Some(SyncReport {
             stage: self.stage(),
             counts: counts.collect(),
-            entries: (news == News::Entries).then(|| {
-                [CONTACTS, CALENDAR]
-                    .iter()
-                    .flat_map(|u| self.entries(u))
-                    .map(entry)
-                    .collect()
-            }),
+            entries: (news == News::Entries).then(|| ALL.iter().flat_map(|u| self.entries(u)).map(entry).collect()),
         })
     }
 
@@ -168,10 +167,10 @@ impl Sync {
         }
     }
 
-    /// The entries of the store `uri` ([`CONTACTS`], [`CALENDAR`]): each with its media type and its content.
+    /// The entries of the store `uri` ([`CONTACTS`], [`CALENDAR`], [`NOTES`]): each with its media type and its content.
     pub fn entries(&self, uri: &str) -> impl Iterator<Item = (&str, &[u8])> {
-        let i = usize::from(uri == CALENDAR);
-        let store = self.service.stores.get(i).into_iter();
+        let i = ALL.iter().position(|u| *u == uri);
+        let store = i.and_then(|i| self.service.stores.get(i)).into_iter();
         store
             .flat_map(|s| &s.entries)
             .filter(|e| !e.gone)

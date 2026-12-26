@@ -417,7 +417,7 @@ impl PhoneCommand {
             }
             PhoneCommand::SyncIn { files } => {
                 use ngfxe_app_model::sync::{FILES_MAX, entries};
-                PhoneCmd::Sync(entries(&taken(files, FILES_MAX)?)?)
+                PhoneCmd::Sync(entries(&taken(files, FILES_MAX)?, false)?)
             }
             PhoneCommand::OtaOffer { jad, jar } => {
                 use ngfxe_app_model::ota::{JAD_MAX, JAR_MAX, from_data_url};

@@ -8,7 +8,7 @@ mod handset;
 
 use handset::{MS, ask_proxy, net_with, read_answer, split};
 use ngfxe_emu_core::sync::{SyncEntry, SyncReport, SyncStage, SyncStore};
-use ngfxe_ipnet::sync::{self, CONTACTS, URL};
+use ngfxe_ipnet::sync::{self, CALENDAR, CONTACTS, NOTES, URL};
 use ngfxe_ipnet::{Network, Services};
 use ngfxe_syncml::message::{self, Message};
 use ngfxe_syncml::tag::{self, Tag};
@@ -181,6 +181,31 @@ fn a_contact_goes_each_way_across_a_snapshot() {
         (SyncStage::Silent, Some(vec![contact(BOB), contact(ANN)]))
     );
     assert_eq!(n.sync().unwrap().next_due(MS), None);
+}
+
+#[test]
+fn a_note_is_kept_beside_the_contacts() {
+    let mut n = net(true);
+    let note = SyncEntry {
+        content_type: String::from("text/plain"),
+        data: b"Milk, bread".to_vec(),
+    };
+    let s = n.sync_mut().unwrap();
+    assert_eq!(s.put(&[note.clone(), contact(BOB)]), Ok(2));
+    assert_eq!(
+        s.entries(NOTES).collect::<Vec<_>>(),
+        [("text/plain", &b"Milk, bread"[..])]
+    );
+    assert_eq!((s.entries(CONTACTS).count(), s.entries(CALENDAR).count()), (1, 0));
+    assert_eq!(s.put(std::slice::from_ref(&note)), Ok(0), "it has it");
+    let r = report(&mut n);
+    assert_eq!((r.stage, r.entries), (SyncStage::None, Some(vec![contact(BOB), note])));
+    let picture = SyncEntry {
+        content_type: String::from("image/jpeg"),
+        data: vec![0xFF, 0xD8],
+    };
+    let why = n.sync_mut().unwrap().put(&[picture]).unwrap_err();
+    assert!(why.contains("plain texts"), "{why}");
 }
 
 #[test]
