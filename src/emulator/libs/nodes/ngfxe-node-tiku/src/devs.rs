@@ -219,6 +219,9 @@ pub struct Devs {
     pub(crate) lights: crate::outputs::Lights,
     /// How loud the sounds play (`ngfxe_pmic_uem::level::Volume`): the board's, not state.
     pub(crate) volume: ngfxe_pmic_uem::level::Volume,
+    /// The FM radio at the volume it starts with, on the ways out through the power chip's microphone input
+    /// (`crate::fm`): the board's, not state.
+    pub(crate) fm_starts: Box<[ngfxe_pmic_uem::level::RadioRef]>,
     /// The current gauge on the power chip's CBUS lines.
     pub zocus: Option<Zocus>,
     /// The FM tuner on the GPIO pins.

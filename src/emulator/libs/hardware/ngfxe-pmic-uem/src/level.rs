@@ -479,8 +479,8 @@ mod tests {
         assert!(!set(0x3C15, 0xF96B, 0x0FE6), "the receiver's own input, to a headset");
     }
 
-    /// The registers the software of the 5140 and of the three UEMK phones leaves with the radio on the loudspeaker, at
-    /// each of its ten volumes from the quietest, and the 5140's with the radio on a headset.
+    /// The registers the software of the 5140, the 6230 and the three UEMK phones leaves with the radio on the
+    /// loudspeaker, at each of its ten volumes from the quietest, and the 5140's with the radio on a headset.
     #[test]
     fn the_radio_s_volumes() {
         let mut u = uem(Backend::Uemek);
@@ -517,6 +517,27 @@ mod tests {
         });
         assert_eq!(heard[9], AS_IT_COMES, "a new phone's volume, the loudest");
         steps(&heard, &[8, 8, 4, 4, 8, 4, 8, 8, 8]);
+        // the 6230: the output's amplifier up to its loudest there, then the microphone path's
+        let refs = [at(Output::Pa, Some(0), 21)];
+        let heard = [
+            (0x00D5, 0x0FE5),
+            (0x00D5, 0x0FE7),
+            (0x00D5, 0x0FE9),
+            (0x00D5, 0x0FEB),
+            (0x00D5, 0x0FED),
+            (0x00D5, 0x0FEF),
+            (0x04D5, 0x0FEF),
+            (0x08D5, 0x0FEF),
+            (0x0CD5, 0x0FEF),
+            (0x10D5, 0x0FEF),
+        ]
+        .map(|(r15, r17)| {
+            let ek = u.uemek_mut().expect("its second device");
+            (ek.reg[uemek::CODEC_REG], ek.reg[uemek::INPUT_REG], ek.reg[EK_PA_REG]) = (r15, 0x8210, r17);
+            radio_q16(&refs, u.radio_out().expect("on the loudspeaker")).expect("a reference")
+        });
+        assert_eq!(heard[3], AS_IT_COMES, "a new phone's volume, the fourth");
+        steps(&heard, &[4, 4, 4, 4, 4, 3, 3, 3, 3]);
 
         let mut u = uem(Backend::UemkEdge);
         let refs = [RadioRef {

@@ -29,8 +29,8 @@ pub mod content;
 pub mod keypad;
 
 use ngfxe_desc::companion::uem::{
-    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, MicGain, SoundOutput, StatusBits,
-    UemSetup, VolumeRef,
+    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, MicGain, RadioRef, SoundOutput,
+    StatusBits, UemSetup, VolumeRef,
 };
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::tiku::{PinUse, TikuPin, TikuPoint};
@@ -425,7 +425,7 @@ static UEM_SETUP: UemSetup = UemSetup {
          no calibration: 2.8283 mV a count of a reading, then 2,500 mV + 1.0163 times that of VBAT and 0.47 mA a mV of \
          ICHAR) [C:fw]",
     )),
-    radio: &[],
+    radio: &RADIO,
 };
 
 /// Where [`VOLUME`] was read.
@@ -494,6 +494,25 @@ static VOLUME: [VolumeRef; 6] = [
         code: Fact::c(11, CALL_RUN),
     },
 ];
+
+/// Where [`RADIO`] was read.
+const RADIO_RUN: &str = "ngfxe:src/emulator/apps/ngfxe-cli (`ngfxe run --uem-log 0x15-0x18` on 05.50: the FM radio on \
+                         the loudspeaker at its ten volumes, device 2's audio registers logged). It starts at device \
+                         2's 0x15 0x00D5 and 0x17 0x0FEB; two presses up add 2 dB each by 0x17, and the four after \
+                         them 1.5 dB each by 0x15's microphone gain, up to 0x10D5 [C:run]";
+
+/// The FM radio on the loudspeaker as it starts. Through a headset it plays by [`VOLUME`]'s row.
+static RADIO: [RadioRef; 1] = [RadioRef {
+    name: "the radio on the loudspeaker",
+    output: SoundOutput::Pa,
+    input: Some(Fact::c(0, RADIO_RUN)),
+    code: Fact::c(21, RADIO_RUN),
+    below_db: Fact::s(
+        0,
+        "ngfxe:docs/architecture/sound.md (as its file, as every sound at its default; the loudest is 10 dB above it) \
+         [S]",
+    ),
+}];
 
 /// Evidence for [`SELFTEST_NETS`], the nets the power-up loop tests close between the die and its UEME. Their pins
 /// carry the names of the UPP8M–UEM interface, which the TIKU EDGE die keeps: the pads the pin-function block's

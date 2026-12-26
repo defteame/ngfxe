@@ -11,7 +11,8 @@
 //!
 //! The phone sends it two ways: the receiver's own input to a headset's outputs (`Uem::fm_route`), and with the
 //! loudspeaker chosen the third microphone pair through the chip's converters to the loudspeaker
-//! (`Uem::mic3_to_loudspeaker`). The volume keys set the way out's amplifier as they do for the codec's sounds.
+//! (`Uem::mic3_to_loudspeaker`). The volume keys set the way out's amplifier as they do for the codec's sounds, and on
+//! the way to the loudspeaker the microphone path's too ([`level_q16`]).
 //!
 //! A piece that is in stereo is heard so while the station is broadcast so, the tuner is not told to give mono
 //! (`air::in_stereo`) and the power chip sends the receiver to both of a headset's outputs (`Uem::fm_stereo`); on any
@@ -26,7 +27,7 @@ use alloc::vec::Vec;
 
 use ngfxe_part_audio::{AUDIO_RATE, Audio, SourceId};
 use ngfxe_part_wireless::air;
-use ngfxe_pmic_uem::level::{SoundOut, scale};
+use ngfxe_pmic_uem::level::{SoundOut, radio_q16, scale};
 use ngfxe_sounds::{Form, Item};
 
 use crate::devs::Devs;
@@ -49,6 +50,19 @@ fn station(d: &Devs) -> Option<usize> {
     } else {
         None
     }
+}
+
+/// How loud the station plays, Q16: on a way out the board has its codes for (`Devs::fm_starts`, the loudspeaker), as
+/// far from them as the phone's are now, in the amplifiers' own steps. On any other it plays as a sound of the codec's
+/// does there without the microphone's converter.
+fn level_q16(d: &Devs) -> u32 {
+    d.uem
+        .radio_out()
+        .and_then(|now| radio_q16(&d.fm_starts, now))
+        .unwrap_or_else(|| {
+            d.volume
+                .gain(d.uem.sound_out().map(|out| SoundOut { mic: false, ..out }))
+        })
 }
 
 /// The stream samples to post now: from the last clip's end (or now) to [`AHEAD`] past now; `None` when posted.
@@ -120,11 +134,7 @@ pub(crate) fn tick(d: &mut Devs, now: u64) {
         halves(pcm.as_ref()?, *channels, usize::try_from(at).ok()?)
     };
     let (mut clip, mut side): (Vec<i16>, Vec<i16>) = (from..to).map(|s| sample(s).unwrap_or_default()).unzip();
-    // the receiver's sound needs the microphone's converter only to reach the loudspeaker: it is played by the way
-    // out's default without one
-    let gain = d
-        .volume
-        .gain(d.uem.sound_out().map(|out| SoundOut { mic: false, ..out }));
+    let gain = level_q16(d);
     scale(&mut clip, gain);
     // a full queue refuses the clip and counts it
     let at = d.audio.tick_of(from);

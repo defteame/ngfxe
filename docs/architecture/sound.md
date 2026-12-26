@@ -115,18 +115,22 @@ The 8310 rings through its buzzer. Its level is the pulse width the firmware set
 buzzer's response (`BuzzerPart`).
 
 The FM station follows the early UEM's radio route on the 8310 and the 2300, at the gains of that route's two
-amplifiers (`Uem::fm_gain`). On the 6230 it plays by the code of the way out it takes, as the codec's sounds do.
+amplifiers (`Uem::fm_gain`). To a headset on the 6230 it plays by the code of the way out it takes, as the codec's
+sounds do.
 
 To a headset, the 6230, the 6220, the 6610i, the 7250i and the 5140 use the receiver's own input or the LM4855. To the
 loudspeaker their software sends it another way: the receiver's sound comes in at the third microphone pair and
-crosses the chip's converters to the output, past the DSP (`Uem::mic3_to_loudspeaker`). On the four UPP phones the
-volume keys then set two amplifiers at once, the microphone path's second one and the output's, 3.5 dB a press by the
-parts' steps. The board names both codes where the radio starts, and how far below its file a station plays there
-(`UemSetup::radio`):
+crosses the chip's converters to the output, past the DSP (`Uem::mic3_to_loudspeaker`). The volume keys then set two
+amplifiers, the microphone path's second one, 1.5 dB a code, and the output's, 2 dB a code: on the four UPP phones both
+at once, 3.5 dB a press, on the 6230 one after the other. The board names both codes where the radio starts, and how far
+below its file a station plays there (`UemSetup::radio`):
 
 - the 6220, the 6610i and the 7250i start at the fourth of ten volumes, 21 dB under the loudest. There a station plays
   12 dB below its file, so the loudest is 9 dB above it, and under 1 % of its samples are cut at full scale [S];
-- the 5140 starts at the loudest, which plays the file as it is [S].
+- the 5140 starts at the loudest, which plays the file as it is [S];
+- the 6230 starts at the fourth of ten volumes, which plays the file as it is [S]. Two presses up add 2 dB each and the
+  last four 1.5 dB each, so the loudest is 10 dB above the file, and under 1 % of the samples are cut, measured on
+  music, which is all the built-in stations play.
 
 To a headset the volume keys set one amplifier. On the 5140 it is the UEMEK's attenuator, 2 dB a code, and the board
 names its code as above: the phone starts at the loudest, which plays the file as it is. On the other three it is the

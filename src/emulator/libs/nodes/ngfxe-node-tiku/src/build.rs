@@ -68,7 +68,7 @@ use ngfxe_part_sim::minisim;
 use ngfxe_part_trace::osmo::{Osmo, OsmoConfig};
 use ngfxe_part_wireless::{Cim50m5a, Tea5767, TunerConfig};
 use ngfxe_pmic_uem::dbus::Dbus;
-use ngfxe_pmic_uem::level::{Output, SoundOut, Volume};
+use ngfxe_pmic_uem::level::{Output, RadioOut, RadioRef, SoundOut, Volume};
 use ngfxe_pmic_uem::{Backend, Uem};
 use ngfxe_subsys_lead3::instance::{Lead3Instance, RingsGate};
 
@@ -314,13 +314,7 @@ fn uem_setup(n: &ResolvedNode) -> Result<&'static ngfxe_desc::companion::uem::Ue
 fn volume(n: &ResolvedNode) -> Result<Volume, NodeRefusal> {
     let of = |r: &ngfxe_desc::companion::uem::VolumeRef| {
         Ok(SoundOut {
-            output: match r.output {
-                SoundOutput::Ear => Output::Ear,
-                SoundOutput::Hf => Output::Hf,
-                SoundOutput::Xear => Output::Xear,
-                SoundOutput::Pa => Output::Pa,
-                SoundOutput::Loudspeaker => Output::Loudspeaker,
-            },
+            output: output(r.output),
             mic: need(&r.mic, "whether a sound's microphone converter is on")?,
             code: need(&r.code, "a sound's amplifier code at its default")?,
         })
@@ -333,6 +327,36 @@ fn volume(n: &ResolvedNode) -> Result<Volume, NodeRefusal> {
             .as_ref()
             .map_or(Ok(0), |f| need(f, "how loud the earpiece is heard"))?,
     })
+}
+
+/// A way out as the companion's model names it.
+const fn output(o: SoundOutput) -> Output {
+    match o {
+        SoundOutput::Ear => Output::Ear,
+        SoundOutput::Hf => Output::Hf,
+        SoundOutput::Xear => Output::Xear,
+        SoundOutput::Pa => Output::Pa,
+        SoundOutput::Loudspeaker => Output::Loudspeaker,
+    }
+}
+
+/// The FM radio at the volume it starts with, a row a way out (`ngfxe_desc::companion::uem::RadioRef`).
+fn fm_starts(n: &ResolvedNode) -> Result<Box<[RadioRef]>, NodeRefusal> {
+    let of = |r: &ngfxe_desc::companion::uem::RadioRef| {
+        Ok(RadioRef {
+            out: RadioOut {
+                output: output(r.output),
+                input: r
+                    .input
+                    .as_ref()
+                    .map(|f| need(f, "the radio's input amplifier's code at its default"))
+                    .transpose()?,
+                code: need(&r.code, "the radio's output amplifier's code at its default")?,
+            },
+            below_db: need(&r.below_db, "how loud the radio plays at its default")?,
+        })
+    };
+    uem_setup(n)?.radio.iter().map(of).collect()
 }
 
 /// The current gauge at its CBUS device, where the board fits one: ZOCUS's register file.
@@ -870,6 +894,7 @@ fn models(
         pack: crate::battery::pack(n, crate::plugs::levels(n, &[])?.ichar_on, o.battery_permille)?,
         lights: crate::outputs::Lights::of(n)?,
         volume: volume(n)?,
+        fm_starts: fm_starts(n)?,
         zocus: zocus(n)?,
         tuner: tuner(n)?,
         ir: ir(n)?,

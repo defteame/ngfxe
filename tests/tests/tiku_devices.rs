@@ -13,7 +13,8 @@
 //! - each accessory that names itself: its icon, and nothing else for as long as it is left in; the button of a headset,
 //!   a loopset and a music stand answers a call; a call to the echo test, the phone's microphone heard in it; out again,
 //!   the icon gone;
-//! - the radio with a headset in: it opens on 87.5 MHz, heard, and a search up stops on 91.5 MHz, heard;
+//! - the radio with a headset in: it opens on 87.5 MHz, heard, and a search up stops on 91.5 MHz, heard; on the phone's
+//!   own loudspeaker, louder by the parts' steps with each press of its volume key;
 //! - the camera: a picture the host gives is in the viewfinder; taken, the phone saves and shows it, and the Gallery
 //!   opens it, its colours where the host's were;
 //! - a video clip: recorded from a picture the host gives (the A-DSP's encoder takes its table from the flash through
@@ -59,6 +60,7 @@ use ngfxe_pc::bluetooth::{Event as Air, Heard};
 use ngfxe_pc::{Pc, Transport, Update};
 use ngfxe_testkit::trial::{self, Checks, Failed};
 use ngfxe_testkit::{Corpus, Root};
+use ngfxe_tests::analysis;
 use ngfxe_tests::factory_host::MemHost;
 use ngfxe_tests::fail;
 use ngfxe_tests::near;
@@ -1088,6 +1090,53 @@ fn radio(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
+/// The radio given to the phone's own loudspeaker by its Options: heard at the volume it starts with, and each press of
+/// the volume key louder by the parts' steps, two of 2 dB and four of 1.5 dB. The same run twice, the volume key pressed
+/// in the second only: what a station plays depends on the time alone, so the same seconds differ by the presses.
+fn radio_volume(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    const PRESSES_DB: [f64; 6] = [2.0, 2.0, 1.5, 1.5, 1.5, 1.5];
+    let media = media_of(fw)?;
+    let mut runs = Vec::new();
+    for louder in [false, true] {
+        let mut p = Phone::idle("radio volume", media.clone())?;
+        p.plug("pop-port", "headset", PlugAction::In)?;
+        p.run_to(p.f.s.steps() + 2 * SECOND)?;
+        for (key, after) in [("select", SECOND), ("6", SECOND), ("4", 8 * SECOND)] {
+            p.press(key, HOLD, after)?;
+        }
+        c.ok(MHZ_87_5.what, p.shows(&MHZ_87_5))?;
+        for (key, after) in [("lsk", SECOND), ("up", HALF), ("up", HALF), ("select", 5 * SECOND)] {
+            p.press(key, HOLD, after)?;
+        }
+        let mut heard = vec![p.rms(SECOND)];
+        for _ in PRESSES_DB {
+            let at = p.f.s.steps();
+            if louder {
+                p.press("volup", HOLD, 0)?;
+            }
+            p.run_to(at + 2 * SECOND)?;
+            heard.push(p.rms(SECOND));
+        }
+        runs.push(heard);
+    }
+    let [start, pressed] = [&runs[0], &runs[1]];
+    c.eq(
+        "the same up to the first press",
+        start[0].to_bits(),
+        pressed[0].to_bits(),
+    )?;
+    c.ok(&format!("heard: RMS {:.0}", start[0]), start[0] > HEARD_RMS)?;
+    let db = |k: usize| analysis::db(pressed[k] * pressed[k] / (start[k] * start[k]));
+    for (k, want) in PRESSES_DB.into_iter().enumerate() {
+        let got = db(k + 1) - if k == 0 { 0.0 } else { db(k) };
+        c.ok(
+            &format!("press {}: {got:.2} dB for {want}", k + 1),
+            (got - want).abs() < 0.3,
+        )?;
+    }
+    Ok(())
+}
+
 /// Menu, Media, Camera, Standard photo: the host's picture in the viewfinder, taken, saved, and opened in the Gallery.
 fn camera(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let mut p = Phone::idle("camera", media_of(fw)?)?;
@@ -1577,6 +1626,12 @@ fn main() {
             Root::Firmwares,
             &[ZIP],
             radio,
+        ),
+        trial::root_trial(
+            "tiku: the 6230's FM radio on its loudspeaker -- heard, and louder by the parts' steps with each press",
+            Root::Firmwares,
+            &[ZIP],
+            radio_volume,
         ),
         trial::root_trial(
             "tiku: the 6230's camera -- the host's picture seen, taken, saved and opened in the Gallery",
