@@ -207,6 +207,43 @@ describe("the menu's rail and panel", () => {
     expect(shown()).toBe("Configuration");
   });
 
+  it("hidden with the pointer gives the keyboard back to the phone, hidden with the keyboard leaves it on the button", async () => {
+    await phone();
+    const user = userEvent.setup();
+    const stage = must(document.querySelector<HTMLElement>("[data-phone-keys]"));
+    // every section by its own icon, then the toggle
+    for (const name of NAMES) {
+      const icon = within(rail()).getByRole("button", { name });
+      if (shown() !== name) await user.click(icon);
+      expect(shown()).toBe(name);
+      await user.click(icon);
+      expect(shown()).toBeNull();
+      expect(document.activeElement).toBe(stage);
+      // shown with Enter the section has the keyboard: back to the icon, and Enter again
+      for (const then of [name, null]) {
+        act(() => {
+          icon.focus();
+        });
+        await user.keyboard("{Enter}");
+        expect(shown()).toBe(then);
+      }
+      expect(document.activeElement).toBe(icon);
+    }
+    const toggle = must(rail().querySelector<HTMLElement>("[data-menu-toggle]"));
+    await user.click(toggle);
+    await user.click(toggle);
+    expect(shown()).toBeNull();
+    expect(document.activeElement).toBe(stage);
+    for (const key of ["{Enter}", " "]) {
+      act(() => {
+        toggle.focus();
+      });
+      await user.keyboard(key);
+    }
+    expect(shown()).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it("shows a section asked for from elsewhere, the keyboard's focus on its body", async () => {
     const h = await phone();
     const user = userEvent.setup();
@@ -833,5 +870,67 @@ describe("the menu on a narrower window", () => {
     // no rail beside it: a rail of its own, at the window's edge
     expect(within(alone).getByRole("navigation", { name: "Menu sections" })).toBeInTheDocument();
     expect(alone.style.left).toBe("");
+  });
+
+  it("gives the keyboard back as its drawer closes: to the button a key opened it at where a key closes it, else to the phone", async () => {
+    setWindowWidth(800);
+    await phone();
+    const user = userEvent.setup();
+    const stage = must(document.querySelector<HTMLElement>("[data-phone-keys]"));
+    const drawer = () => screen.findByRole("dialog", { name: "Menu" });
+    const gone = async (to: HTMLElement) => {
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+      });
+      expect(document.activeElement).toBe(to);
+    };
+    /** Opened with the keyboard at `from` and closed with it, then each with the pointer. */
+    const each = async (from: HTMLElement) => {
+      const byKey = async () => {
+        act(() => {
+          from.focus();
+        });
+        await user.keyboard("{Enter}");
+        return drawer();
+      };
+      await byKey();
+      await user.keyboard("{Escape}");
+      await gone(from);
+      const close = within(await byKey()).getByRole("button", { name: "Close" });
+      act(() => {
+        close.focus();
+      });
+      await user.keyboard("{Enter}");
+      await gone(from);
+      await user.click(within(await byKey()).getByRole("button", { name: "Close" }));
+      await gone(stage);
+      await user.click(from);
+      await drawer();
+      await user.keyboard("{Escape}");
+      await gone(stage);
+    };
+    // the rail's icon and its toggle
+    await each(within(rail()).getByRole("button", { name: "Status" }));
+    await each(must(rail().querySelector<HTMLElement>("[data-menu-toggle]")));
+    // narrower still, the top bar's toggle; the drawer's own rail hides it too
+    setWindowWidth(600);
+    await waitFor(() => {
+      expect(screen.queryByRole("navigation", { name: "Menu sections" })).toBeNull();
+    });
+    const bar = must(document.querySelector<HTMLElement>("[data-menu-toggle='bar']"));
+    await each(bar);
+    act(() => {
+      bar.focus();
+    });
+    await user.keyboard("{Enter}");
+    const inside = within(await drawer()).getByRole("button", { name: "Hide menu" });
+    act(() => {
+      inside.focus();
+    });
+    await user.keyboard("{Enter}");
+    await gone(bar);
+    await user.click(bar);
+    await user.click(within(await drawer()).getByRole("button", { name: "Hide menu" }));
+    await gone(stage);
   });
 });

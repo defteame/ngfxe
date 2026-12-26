@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogTitle } from "./components/dialog";
 import { Input } from "./components/form";
 import { MENU_ITEM } from "./components/menu-row";
 import { NativeSelect, NativeSelectOption } from "./components/native-select";
+import { pointerLast } from "./open-focus";
+import { outsidePress } from "./outsidePress";
 
 afterEach(cleanup);
 
@@ -82,6 +84,23 @@ describe("a row the pointer moved to", () => {
       </Command>,
     );
     expect(screen.getByText("Pause").className).toContain("in-data-[input=pointer]:data-[selected=true]:outline-none");
+  });
+});
+
+describe("a press outside an open sheet or menu", () => {
+  it("is the pointer's, though it goes no further", async () => {
+    let closed = false;
+    const stop = outsidePress(() => {
+      closed = true;
+    });
+    // it listens from the next task on
+    await new Promise((done) => setTimeout(done, 0));
+    fireEvent.keyDown(document, { key: "Enter" });
+    expect(pointerLast()).toBe(false);
+    fireEvent.pointerDown(document.body);
+    stop();
+    expect(closed).toBe(true);
+    expect(pointerLast()).toBe(true);
   });
 });
 

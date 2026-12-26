@@ -5,10 +5,12 @@
 // `SlideMark`, a grey that moves between them, the others in the secondary colour (navigation takes no hue). Under the
 // comfortable density each icon has its short word, so no section is named by a tooltip alone. While the panel is
 // hidden, a quiet mark at the rail's left edge stands by the section it would show. A click on a section shows the
-// panel there; on the one shown, hides it. Up and Down move between icons, Home and End to the ends.
+// panel there; on the one shown, hides it. Up and Down move between icons, Home and End to the ends. Hidden with the
+// pointer, the panel gives the keyboard back to the phone, whose keys come next; hidden with the keyboard, the button
+// keeps it (`./useMenuClosed.ts`: the drawer's and the sheet's).
 
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
-import { memo, type KeyboardEvent } from "react";
+import { memo, type KeyboardEvent, type MouseEvent } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { interactive } from "@ngfxe/ui-kit/components/interactive";
@@ -21,8 +23,8 @@ import { useApp, useAppStore } from "../../../store/context";
 import { HeldBadge } from "../shell/HeldBadge";
 import { useSections, useSectionShown } from "./useSections";
 
-/** The rail; `shown`: the panel stands beside it (docked, or in its sheet). */
-export const MenuRail = memo(function MenuRail({ shown }: { shown: boolean }) {
+/** The rail; `shown`: the panel stands beside it (docked, or in its sheet); `focusStage`: the keyboard to the phone. */
+export const MenuRail = memo(function MenuRail({ shown, focusStage }: { shown: boolean; focusStage: () => void }) {
   const store = useAppStore();
   const section = useSectionShown();
   const running = useApp((s) => s.phone !== null);
@@ -32,6 +34,11 @@ export const MenuRail = memo(function MenuRail({ shown }: { shown: boolean }) {
   if (!running) return null;
   const words = shown ? "Hide menu" : "Show menu";
   const named = unseen > 0 ? `${words} (${String(unseen)} new ${unseen === 1 ? "notice" : "notices"})` : words;
+  const hide = (e: MouseEvent) => {
+    store.getState().setMenu(false);
+    // a click of the pointer's: a key's has no count
+    if (e.detail > 0) focusStage();
+  };
   const move = (e: KeyboardEvent<HTMLElement>) => {
     const to =
       e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : e.key === "Home" ? "first" : e.key === "End" ? "last" : 0;
@@ -64,8 +71,9 @@ export const MenuRail = memo(function MenuRail({ shown }: { shown: boolean }) {
               aria-label={named}
               aria-expanded={shown}
               data-menu-toggle=""
-              onClick={() => {
-                store.getState().setMenu(!shown);
+              onClick={(e) => {
+                if (shown) hide(e);
+                else store.getState().setMenu(true);
               }}
             >
               {shown ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
@@ -79,8 +87,8 @@ export const MenuRail = memo(function MenuRail({ shown }: { shown: boolean }) {
         {shown ? <SlideMark /> : null}
         {sections.map(({ id: s, words: name, short, icon: Icon }) => {
           const current = s === section;
-          const pick = () => {
-            if (current && shown) store.getState().setMenu(false);
+          const pick = (e: MouseEvent) => {
+            if (current && shown) hide(e);
             else store.getState().setMenu(true, s);
           };
           return (

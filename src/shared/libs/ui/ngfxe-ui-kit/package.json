@@ -27,6 +27,7 @@
     "./env": "./src/env.ts",
     "./storage": "./src/storage.ts",
     "./overlay": "./src/overlay.ts",
+    "./open-focus": "./src/open-focus.ts",
     "./opener-focus": "./src/opener-focus.ts",
     "./registry": "./src/registry.ts",
     "./gallery": "./src/gallery/Gallery.tsx",

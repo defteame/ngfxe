@@ -26,6 +26,7 @@ import { STAGE } from "../registry/stage";
 import { DesktopStatusBar } from "./DesktopStatusBar";
 import { MenuPanel } from "../menu/MenuPanel";
 import { MenuRail } from "../menu/MenuRail";
+import { useMenuClosed } from "../menu/useMenuClosed";
 import { PhoneTopBar } from "./PhoneTopBar";
 import type { ShellProps } from "./shellProps";
 
@@ -84,6 +85,7 @@ export function DesktopShell({
   const store = useAppStore();
   const menu = useApp((s) => s.menu);
   const { menu: mode, bar, widePanel } = useShellLayout();
+  const closed = useMenuClosed(focusStage);
   const docked = mode === "dock";
   const shown = docked ? menu.panelOpen : menu.sheetOpen;
   // the docked panel, shown and while it slides away: its room set at once as it comes and given back once gone (the
@@ -117,7 +119,7 @@ export function DesktopShell({
             }}
             aria-label="Menu"
           >
-            <MenuRail shown={menu.panelOpen} />
+            <MenuRail shown={menu.panelOpen} focusStage={focusStage} />
             {/* the panel slides in from under the rail as it is shown and back as it is hidden (its room taken and
                 given back at the start of both; leaving, it slides over the stage), ground, edge, scrollbar and content
                 moving as one; kept on the page while hidden (React's `Activity`: drawn ahead, no effects, out of the
@@ -132,7 +134,7 @@ export function DesktopShell({
           </aside>
         ) : mode === "rail" ? (
           <div className="flex min-h-0 shrink-0" style={between}>
-            <MenuRail shown={menu.sheetOpen} />
+            <MenuRail shown={menu.sheetOpen} focusStage={focusStage} />
           </div>
         ) : null
       }
@@ -187,7 +189,7 @@ export function DesktopShell({
                 }}
                 onCloseAutoFocus={(e) => {
                   e.preventDefault();
-                  focusStage();
+                  closed();
                 }}
               >
                 <SheetTitle className="sr-only">Menu</SheetTitle>
@@ -195,7 +197,7 @@ export function DesktopShell({
                   The running phone&apos;s actions, configuration, status, keys, snapshots and log
                 </SheetDescription>
                 <div className="flex min-h-0 flex-1">
-                  {mode === "rail" ? null : <MenuRail shown />}
+                  {mode === "rail" ? null : <MenuRail shown focusStage={focusStage} />}
                   <MenuPanel
                     focus={focus}
                     actions={

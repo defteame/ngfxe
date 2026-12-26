@@ -554,6 +554,18 @@ describe("the phone's shell", () => {
     await waitFor(() => {
       expect(screen.getByRole("application")).toHaveFocus();
     });
+    // the sheet a key opened at its button and a key closes: that button again
+    const menu = screen.getByRole("button", { name: "Menu" });
+    menu.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("dialog", { name: "Menu" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull();
+    });
+    await waitFor(() => {
+      expect(menu).toHaveFocus();
+    });
   });
 
   it("under a finger alone has the same five tabs, the logs and the key map the ⋯'s, opened in the sheet as from every other way in", async () => {

@@ -25,6 +25,7 @@ import type { MenuSection, PhoneSession } from "../../../store/store";
 import { HeldNotices } from "../menu/HeldNotices";
 import { Scroller } from "../menu/Scroller";
 import { SectionBody } from "../menu/SectionBody";
+import { useMenuClosed } from "../menu/useMenuClosed";
 import { useSections, useSectionShown } from "../menu/useSections";
 import { sectionOf, sheetTabs } from "../registry/sections";
 import { PlacedItems } from "./PlacedItems";
@@ -35,10 +36,12 @@ import { phoneState, STATE_TONE } from "./phoneState";
 const DETENTS = [0.62, 1] as const;
 const TURNED = [1] as const;
 
-/** The phone's menu sheet while `phone` runs; `focusStage`: where the keyboard goes as it closes. */
+/** The phone's menu sheet while `phone` runs; `focusStage`: the keyboard to the phone, as it closes
+ *  (`../menu/useMenuClosed.ts`). */
 export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusStage: () => void }) {
   const store = useAppStore();
   const open = useApp((s) => s.menu.sheetOpen);
+  const closed = useMenuClosed(focusStage);
   const { turned } = useShellLayout();
   const section = useSectionShown();
   const name = useApp((s) => phoneName(s, phone.key));
@@ -72,9 +75,9 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
           tall
           data-menu="sheet"
           finalFocus={() => {
-            // back to the phone, unless what the head's action opened has the keyboard already
+            // the keyboard back, unless what the head's action opened has it already
             const at = document.activeElement;
-            if (at === null || at === document.body || at.closest('[data-menu="sheet"]')) focusStage();
+            if (at === null || at === document.body || at.closest('[data-menu="sheet"]')) closed();
             return false;
           }}
         >

@@ -27,7 +27,8 @@ function watch(doc: Document): void {
     },
     true,
   );
-  doc.addEventListener(
+  // on the window: a press outside an open sheet or menu is swallowed there (`./outsidePress.ts`), and is a press
+  (doc.defaultView ?? doc).addEventListener(
     "pointerdown",
     () => {
       set("pointer");

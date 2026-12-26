@@ -717,6 +717,10 @@ icon.
 Each shell is the kit's `AppFrame` filled (`features/phone/shell/DesktopShell.tsx`, `TabletShell.tsx`,
 `PhoneShell.tsx`) around the one stage.
 
+Closed with the pointer, the menu gives the keyboard back to the phone, whose keys come next. Closed with the keyboard,
+the panel leaves it on the button that closed it; a drawer or a sheet gives it back to the button that a key opened it at
+(`features/phone/menu/useMenuClosed.ts`).
+
 *Fit* keeps every key and screen clear of what each shell floats on the stage, measured as it is drawn
 (`shared/layout/occluders.ts`). The restart card and the install queue stand beside the phone instead, never over it nor
 over each other. The phone is laid out in the room they leave (`StageArea.tsx`'s docks).
