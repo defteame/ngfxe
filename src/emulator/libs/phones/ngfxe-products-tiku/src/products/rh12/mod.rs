@@ -722,6 +722,7 @@ static PACKAGE: PackageRule = PackageRule {
          records start one is a trial's to say",
     ),
     made: Fact::Unknown("what a die laid without a product file lacks is a trial's to say"),
+    settings: None,
     procedure: ProcedureId("dct4-tiku"),
     content_id: None,
     ev: Ev::c(

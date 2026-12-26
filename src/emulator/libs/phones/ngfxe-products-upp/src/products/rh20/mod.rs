@@ -353,6 +353,7 @@ static PACKAGE: PackageRule = PackageRule {
          receiver never locks under --dsp lle; made from the emulated board's model and the service manual's \
          typical AFC values (survey:boards), each value's basis in shared::tuning [C:run, D, R]",
     ),
+    settings: None,
     procedure: ProcedureId("dct4"),
     content_id: None,
     ev: Ev::c(

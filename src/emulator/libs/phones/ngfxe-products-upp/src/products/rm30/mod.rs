@@ -288,6 +288,7 @@ static PACKAGE: PackageRule = PackageRule {
         "survey:boards (the later DSP generation asks PM record 1 for its receive tuning, as the 3220's and the 5140's \
          builds do; made from the emulated board's model, shared::tuning)",
     ),
+    settings: None,
     procedure: ProcedureId("dct4-image"),
     content_id: None,
     ev: Ev::c(

@@ -30,6 +30,7 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
          0x13F2C) and starts from the same values 0x0945, 0xFE88 and 0x0C5A (flash 0xA720, 0xA726, 0x4C1C2) [C:fw], so \
          it takes RH-19's records, made from the emulated board's model (rx_tuning) [D]",
     ),
+    settings: None,
     procedure: ProcedureId("dct4-wd2"),
     content_id: None,
     ev: Ev::c(INI),

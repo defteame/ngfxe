@@ -400,6 +400,7 @@ static PACKAGE: PackageRule = PackageRule {
          without them, every level from -50 to -90 dBm registers with them; RH-20's law, made from the emulated \
          board's model (shared::tuning) [C:run, D]",
     ),
+    settings: None,
     procedure: ProcedureId("dct4-image"),
     content_id: None,
     ev: Ev::c(

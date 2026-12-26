@@ -341,6 +341,13 @@ static PACKAGE: PackageRule = PackageRule {
          without them keeps the gain tables in its own data; a cell at -62 dBm reads -61 with those tables and with \
          records made from the Hagar model, and the phone registers in both cases [C:run]",
     ),
+    settings: Some(Fact::d(
+        &shared::settings::SETTINGS_NHM7,
+        "ngfxe:tests/tests/factory/unregistered.rs, early_built (06.04's image, both records in its store). Both are \
+         06.20's own (ngfxe_products_upp::shared::settings). With them 06.04, 06.01, 05.80 and 05.57 take the \
+         network's time and call by the voice tag of a name on the card; 06.04 without them does neither, and its \
+         full factory set writes both in the same form; 05.57 writes 66/26 itself, the same [C:run]",
+    )),
     procedure: ProcedureId("dct4-ppm"),
     content_id: None,
     ev: Ev::c(

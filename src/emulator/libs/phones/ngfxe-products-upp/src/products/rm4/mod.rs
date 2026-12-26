@@ -414,6 +414,7 @@ static PACKAGE: PackageRule = PackageRule {
         "survey:boards (the phone finds the cell, registers and takes a call without a tuning record in its store \
          [C:run])",
     ),
+    settings: None,
     procedure: ProcedureId("dct4-s30"),
     content_id: None,
     ev: Ev::c(

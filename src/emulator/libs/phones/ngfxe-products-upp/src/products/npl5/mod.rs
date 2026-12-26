@@ -410,6 +410,7 @@ static PACKAGE: PackageRule = PackageRule {
          0514552 (euro.pp), read item by item from the package; its item 15 chooses the 5140's names where the \
          default chooses the 5140b's (profile) [C, C:run]",
     ),
+    settings: None,
     procedure: ProcedureId("dct4-areas"),
     content_id: None,
     ev: Ev::c(

@@ -110,8 +110,8 @@ pub struct BuildRecipe {
     pub made: &'static [MadeRecord],
     /// ngfxe's own settings (`BuildPins::settings`), each written again on the die after stage C, over the record of
     /// its id and sub-index that the factory set left (`crate::make::settings`): *Auto-update of date and time* On,
-    /// and the 8310's record of its voice tags' SIM card, none yet. Empty for a build that pins none, and for a version
-    /// no build registers.
+    /// and the 8310's record of its voice tags' SIM card, none yet. A version no build registers has its package rule's
+    /// (`PackageRule::settings`). Empty for a build that pins none, and where the rule states none.
     pub settings: &'static [MadeRecord],
     /// How far its die is trusted.
     pub trust: Trust,

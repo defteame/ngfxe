@@ -266,6 +266,7 @@ static PACKAGE: PackageRule = PackageRule {
          in 600 M steps; made from the Mjoelner model (shared::tuning::mjoelner, each word's basis there), with them \
          06.31's and 03.10's dies register by 175 M steps, inside the scenario tier's timeouts [C:run, D]",
     ),
+    settings: None,
     procedure: ProcedureId("dct4-areas"),
     content_id: Some(Fact::c(
         "x?1",

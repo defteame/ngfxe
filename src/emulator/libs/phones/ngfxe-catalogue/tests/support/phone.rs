@@ -73,6 +73,7 @@ pub(crate) static PACKAGE: PackageRule = PackageRule {
     sw_type: Some(SwTypeRule::FromImage),
     pm_sources: Fact::Unknown("not laid here"),
     made: Fact::Unknown("not laid here"),
+    settings: None,
     procedure: ProcedureId("dct4"),
     content_id: None,
     ev: Ev::c("survey:dossiers (RM-37's package rule with FromImage)"),

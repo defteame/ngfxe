@@ -28,7 +28,7 @@ use ngfxe_catalogue::support::{
 };
 use ngfxe_catalogue::{CATALOGUE, FirmwareIdentity, held, ids};
 use ngfxe_desc::{
-    Board, BuildPins, FirmwarePairing, ImageRole, PackageForm, PackageRule, PmSource, Product, SwVersion,
+    Board, BuildPins, Fact, FirmwarePairing, ImageRole, PackageForm, PackageRule, PmSource, Product, SwVersion,
 };
 use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_fw_core::ctx::{DefaultCtx, OpCtx};
@@ -272,8 +272,8 @@ impl Unlisted {
             } else {
                 self.rule.made.value().unwrap_or_default()
             },
-            // ngfxe's own settings are each build's record, measured on a registered build: none here
-            settings: &[],
+            // ngfxe's own settings: the rule's, where it states what a version not measured takes
+            settings: self.rule.settings.as_ref().and_then(Fact::value).unwrap_or_default(),
             trust: Trust::Unverified,
             board,
             dsp,
@@ -783,6 +783,8 @@ pub fn installer_product(name: &str, bytes: &[u8]) -> Option<(String, Option<Str
 
 #[cfg(test)]
 mod tests {
+    use ngfxe_desc::{MadePayload, MadeRecord};
+
     use super::*;
 
     /// A version known not to start here is no such build, by its id and by what its files state: it is named, with the
@@ -1005,6 +1007,67 @@ mod tests {
                     assert!(e.contains("needs its product file"), "{e}");
                 }
             }
+        }
+        assert!(n >= 2, "{n}");
+    }
+
+    /// ngfxe's own settings of a version no product lists are its package rule's, in every form of its recipe and in
+    /// its key: a made-up set where a rule states it, none where a rule states none.
+    #[test]
+    fn its_own_settings_are_its_rule_s() {
+        static MADE_UP: [MadeRecord; 2] = [
+            MadeRecord {
+                id: 7,
+                sub: 1,
+                payload: MadePayload::Words(&[0x0001, 0x0203]),
+            },
+            MadeRecord {
+                id: 7,
+                sub: 2,
+                payload: MadePayload::Bytes(&[0xFF; 3]),
+            },
+        ];
+        let v = SwVersion::MajorMinor { major: 99, minor: 98 };
+        let mut n = 0;
+        for p in CATALOGUE.products() {
+            let Some(u) = p.pairings.iter().find_map(|f| Unlisted::new(p, f, v)) else {
+                continue;
+            };
+            let Ok(_) = u.machine() else { continue };
+            n += 1;
+            let recipe = |settings| {
+                let rule: &'static PackageRule = Box::leak(Box::new(PackageRule { settings, ..*u.rule }));
+                let m = Members {
+                    installer: String::from("mine.exe"),
+                    dpc: None,
+                    mcu: String::from("main.000"),
+                    ucp: String::new(),
+                    ppm: String::from("x.e"),
+                    nai: None,
+                };
+                let var = Variant {
+                    code: Some(String::from("0599999")),
+                    group: None,
+                    letter: Some(String::from("E")),
+                    languages: Vec::new(),
+                    mcu: None,
+                    ppm: String::from("x.e"),
+                    content: String::new(),
+                    nai: None,
+                };
+                Unlisted { rule, ..u }.recipe(m, var, true).expect("its recipe")
+            };
+            let (with, without) = (recipe(Some(Fact::u(&MADE_UP, "made up"))), recipe(None));
+            assert_eq!((with.settings, without.settings), (&MADE_UP[..], &[][..]), "{}", u.id());
+            assert_eq!(recipe(Some(Fact::Unknown("not measured"))), without, "{}", u.id());
+            for (r, keyed) in [(&with, true), (&without, false)] {
+                assert_eq!(r.key_fields().settings.is_some(), keyed, "{}", u.id());
+                if let Ok(b) = bare(r) {
+                    assert_eq!(b.settings, r.settings, "{}: laid without a product file", u.id());
+                }
+            }
+            let rule = u.rule.settings.as_ref().and_then(Fact::value).unwrap_or_default();
+            assert_eq!(recipe(u.rule.settings).settings, rule, "{}", u.id());
         }
         assert!(n >= 2, "{n}");
     }

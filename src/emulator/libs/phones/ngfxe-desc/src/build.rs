@@ -457,6 +457,10 @@ pub struct PackageRule {
     /// The records the factory makes for a die laid without a product file, beside [`PackageRule::sw_type`]'s; empty
     /// where the firmware writes all it needs at first start.
     pub made: Fact<&'static [MadeRecord]>,
+    /// ngfxe's own settings of a version no product lists, written on its die as a listed build's
+    /// ([`BuildPins::settings`]) are. `None` where no record is known to be right for a version not measured: it gets
+    /// none.
+    pub settings: Option<Fact<&'static [MadeRecord]>>,
     /// The lay procedure.
     pub procedure: ProcedureId,
     /// The id a retail content pack's file name carries, `?` in the place of the letters of the language pack it goes

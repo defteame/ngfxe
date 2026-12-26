@@ -319,6 +319,7 @@ static PACKAGE: PackageRule = PackageRule {
         "survey:runs (the phone finds the cell, reads a -62 dBm cell as -62 and registers without a tuning record in \
          its store: its DSP keeps its own level tables [C:run])",
     ),
+    settings: None,
     procedure: ProcedureId("dct4-s30"),
     content_id: None,
     ev: Ev::c(

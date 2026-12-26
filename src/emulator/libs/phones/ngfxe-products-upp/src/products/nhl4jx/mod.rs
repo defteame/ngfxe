@@ -393,6 +393,7 @@ static PACKAGE: PackageRule = PackageRule {
          emulated board's model (shared::tuning), it registers by 400 M steps and its bare die meets the goldens \
          [C:run, D, R]",
     ),
+    settings: None,
     procedure: ProcedureId("dct4"),
     content_id: None,
     ev: Ev::c(

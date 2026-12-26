@@ -240,6 +240,7 @@ static PACKAGE: PackageRule = PackageRule {
          zero gain tables too; its receiver locks nonetheless, after a longer search, and its dies meet the scenario \
          goldens: nothing is made [C:run]",
     ),
+    settings: None,
     procedure: ProcedureId("dct4"),
     content_id: None,
     ev: Ev::c(

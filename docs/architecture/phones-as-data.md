@@ -256,6 +256,8 @@ After the factory state is set, the factory writes ngfxe's own settings on the d
 record written as the phone writes it: the new copy at the free end of a page, any old one marked as replaced.
 There is one so far, Auto-update of date and time On, where Nokia's phones left the factory with it Off. The 8310 also
 gets a record a new phone has and its factory set does not write: which SIM card's names have voice tags, none yet.
+A version no product lists gets them only where its phone's package rule states them (`PackageRule::settings`), as the
+8310's does.
 
 The die goes into `NGFXE_CACHE/dies/<die id>/r<N>/` as `final.nor`, beside `stamp.json`. The stamp holds the recipe,
 the inputs' SHA-256s, the procedure's revision and the behaviour number, which key the cache. Where the factory booted

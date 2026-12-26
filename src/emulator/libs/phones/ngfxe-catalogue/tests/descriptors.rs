@@ -177,6 +177,7 @@ impl Walker {
                     sw_type: _,
                     pm_sources,
                     made,
+                    settings,
                     procedure: _,
                     content_id,
                     ev,
@@ -191,6 +192,9 @@ impl Walker {
                 }
                 self.fact(&format!("{designator}.package.pm_sources"), pm_sources);
                 self.fact(&format!("{designator}.package.made"), made);
+                if let Some(s) = settings {
+                    self.fact(&format!("{designator}.package.settings"), s);
+                }
                 self.ev(&format!("{designator}.package"), ev);
             }
             self.ev(designator, ev);

@@ -770,6 +770,7 @@ static PACKAGE: PackageRule = PackageRule {
             "model's noise at some +20 dBm [D]"
         ),
     ),
+    settings: None,
     procedure: ProcedureId("dct4-wd2"),
     content_id: None,
     ev: Ev::c(concat!(

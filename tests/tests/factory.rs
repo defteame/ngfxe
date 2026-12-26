@@ -44,7 +44,7 @@ use forms::built_from_form;
 use gathers::loose_files_gather;
 use loose::{Loose, built_from_set, persons_archive_built, persons_rar, set_cases, set_identified};
 use own_package::{built_from_package, identified, package, personal_rules};
-use unregistered::{EARLY, UNREGISTERED, early_identified, unregistered_built, unregistered_identified};
+use unregistered::{EARLY, UNREGISTERED, early_built, early_identified, unregistered_built, unregistered_identified};
 use variants::{acceptance_case, offers_of_packages, variants_of_packages};
 use whole_build::{delay_from, inputs, progress_of, roots_host, whole_build};
 use wire::wire_of_packages;
@@ -193,6 +193,9 @@ fn main() {
     trials.push(trial::root_trial(name, Root::Firmwares, &[EARLY], |_, c| {
         early_identified(c)
     }));
+    let name = "factory: an early package no product lists made into an image, with ngfxe's own settings in its store";
+    let t = trial::root_trial(name, Root::Firmwares, &[EARLY], |_, c| early_built(c));
+    trials.push(t.with_ignored_flag(true));
     // the forms a package comes in, each on one build
     for (build, form) in [
         ("rh20-0634", Form::ZipOfInstaller),

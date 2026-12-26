@@ -3,7 +3,8 @@
 //! A build no product lists, an untested version (`ngfxe_emu_factory::unlisted`): RH-20's MCU 05.15 package
 //! identified; its recipe, variants and table row derived; its die built from the installer and from the loose flash
 //! files, with and without a product file. Two early packages of the 8310 ([`EARLY`]): one identified, its recipe,
-//! variants and row derived; one of a version known not to start, named and refused.
+//! variants and row derived, its die built with ngfxe's own settings; one of a version known not to start, named and
+//! refused.
 
 use super::*;
 
@@ -214,15 +215,71 @@ fn loose_of(c: &mut Checks, installer: &[u8]) -> Result<(), Failed> {
 /// The early packages (firmware tier) are identified: the last an untested version, the first a version that is named
 /// and not built.
 pub(super) fn early_identified(c: &mut Checks) -> Result<(), Failed> {
+    refused(c, early_package(EARLY_FIRST.0)?)?;
+    early(c, EARLY_LAST.0, early_package(EARLY_LAST.0)?, EARLY_LAST.1)
+}
+
+/// The package `name` of the archive of the early ones.
+fn early_package(name: &str) -> Result<Vec<u8>, Failed> {
     let packages = roots_host(PathBuf::from("unused"))?
         .firmware(EARLY)
         .map_err(|e| fail(format!("{e:?}")))?;
-    let one = |name: &str| -> Result<Vec<u8>, Failed> {
-        let mut m = ngfxe_tests::loose::members(&packages, None, &[name]).map_err(fail)?;
-        m.pop().map(|(_, b)| b).ok_or_else(|| fail(name))
-    };
-    refused(c, one(EARLY_FIRST.0)?)?;
-    early(c, EARLY_LAST.0, one(EARLY_LAST.0)?, EARLY_LAST.1)
+    let mut m = ngfxe_tests::loose::members(&packages, None, &[name]).map_err(fail)?;
+    m.pop().map(|(_, b)| b).ok_or_else(|| fail(name))
+}
+
+/// The last early package's image made (long tier): laid and booted by the factory from its installer alone, with
+/// ngfxe's own settings of the phone's registered build in its permanent memory, each record whole and live.
+pub(super) fn early_built(c: &mut Checks) -> Result<(), Failed> {
+    let (name, id) = EARLY_LAST;
+    let installer = early_package(name)?;
+    let r = unlisted::from_installer(name, &installer, id, None, None).map_err(fail)?;
+    let tmp = TempDir::new("early").map_err(fail)?;
+    let cache = roots_host(tmp.path().to_path_buf())?;
+    let t = std::time::Instant::now();
+    let got = personal::build(&r, installer, None, &cache).map_err(fail)?;
+    let secs = t.elapsed().as_secs_f64();
+    let stamp = ngfxe_emu_factory::read_stamp(&cache, id).ok_or_else(|| fail("no stamp"))?;
+    c.eq(
+        &format!("{id}: stamped unverified"),
+        stamp.die.golden.as_str(),
+        "unverified",
+    )?;
+    c.ok(
+        &format!("{id}: stage C answered"),
+        stamp.stage_c.as_ref().is_some_and(|s| s.answered),
+    )?;
+    let mut die = cache.read(&got.die).ok_or_else(|| fail("no die"))?;
+    let area = stamp.lay.as_ref().and_then(|l| area_of(&l.pmm_area));
+    let area = area.ok_or_else(|| fail("the permanent memory's area"))?;
+    let settings = settings_of_registered(&r)?;
+    for m in settings {
+        let payload: Vec<u8> = m.bytes().collect();
+        // written again where the store holds it already, a record stays where it is
+        let again = ngfxe_fw_facade::pm::write_again_pmmcat(&mut die, area, (m.id, m.sub), &payload);
+        c.ok(
+            &format!("{id}: record {}/{} in its store ({again:?})", m.id, m.sub),
+            matches!(again, Ok(ngfxe_fw_facade::pm::Again::Same { .. })),
+        )?;
+    }
+    println!("factory: {id} (untested version) built from its installer in {secs:.1} s");
+    Ok(())
+}
+
+/// ngfxe's own settings of the registered build of `r`'s phone; an error where it has none.
+fn settings_of_registered(r: &BuildRecipe) -> Result<&'static [ngfxe_desc::MadeRecord], Failed> {
+    let of = all().iter().find(|x| x.product == r.product);
+    of.map(|x| x.settings)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| fail(format!("{}: no registered build with settings", r.product)))
+}
+
+/// The first and the last address of an area as a lay's stamp writes it (`0x01820000 + 2228224 (containers)`).
+fn area_of(text: &str) -> Option<(u32, u32)> {
+    let mut words = text.split(' ');
+    let first = u32::from_str_radix(words.next()?.strip_prefix("0x")?, 16).ok()?;
+    let bytes: u32 = words.nth(1)?.parse().ok()?;
+    Some((first, first.checked_add(bytes)?.checked_sub(1)?))
 }
 
 /// The package of a version known not to start here ([`EARLY_FIRST`]) is named, with the words a person reads in place
@@ -285,6 +342,11 @@ fn early(c: &mut Checks, name: &str, installer: Vec<u8>, id: &str) -> Result<(),
         &format!("{name}: its recipe, the build's id, no content, no product file"),
         (r.build.as_str(), r.ucp.as_str(), r.pm.clone()),
         (id, "", None),
+    )?;
+    c.eq(
+        &format!("{name}: ngfxe's own settings, the registered build's"),
+        r.settings,
+        settings_of_registered(&r)?,
     )?;
     let offers = personal::offers(id, &[(name.to_owned(), installer)]).map_err(fail)?;
     c.ok(
