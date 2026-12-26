@@ -86,6 +86,8 @@ struct App {
     out: PathBuf,
     data: PathBuf,
     req: std::cell::Cell<u32>,
+    /// The last list of the phone's files: a wait for something else passes its event over.
+    received: std::cell::RefCell<Value>,
     _scratch: TempDir,
 }
 
@@ -128,6 +130,7 @@ impl App {
             out,
             data,
             req: std::cell::Cell::new(0),
+            received: std::cell::RefCell::default(),
             _scratch: scratch,
         };
         app.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
@@ -156,6 +159,9 @@ impl App {
                         !(e["type"] == "state" && e["state"].get("refused").is_some()),
                         "{what}: {e}"
                     );
+                    if e["type"] == "received" {
+                        *self.received.borrow_mut() = e.clone();
+                    }
                     if pick(e) {
                         return (e.clone(), b);
                     }
@@ -876,9 +882,14 @@ fn a_picture_sent_from_the_phone_comes_to_the_page_and_is_saved() {
     walk.wait(3_000);
     walk.keys("lsk down down select down down select");
 
-    let (v, _) = app.next("the picture", |e| {
-        e["type"] == "received" && e["files"][0]["stage"]["stage"] == "here"
-    });
+    // it may have come while the last key's wait went on
+    let here = |e: &Value| e["type"] == "received" && e["files"][0]["stage"]["stage"] == "here";
+    let last = app.received.borrow().clone();
+    let v = if here(&last) {
+        last
+    } else {
+        app.next("the picture", here).0
+    };
     let f = &v["files"][0];
     assert_eq!((&f["name"], &f["kind"]), (&json!("Image.jpg"), &json!("jpeg")), "{v}");
     let size = f["size"].as_u64().expect("its length");
