@@ -505,6 +505,11 @@ pub static PRODUCT: Product = Product {
             NetProgram::No,
             "survey:firmware: the texts of 06.20's menus: none of a Sync program [C:fw]",
         ),
+        flash_texts: Fact::c(
+            true,
+            "survey:runs: a text of class 0 stands on the screen with its words as it comes, with no key pressed; \
+             Read opens it [C:run]",
+        ),
     },
     legality: &[],
 };

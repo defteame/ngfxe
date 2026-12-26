@@ -54,6 +54,20 @@ describe("Incoming text message", () => {
     expect(cmd).toHaveBeenCalledWith({ cmd: "sms", from: "MyBank", text: "Hello" });
   });
 
+  it("sends a flash message, which the phone shows as it comes", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    const cmd = vi.spyOn(h.core, "command");
+    const dialog = await dialogOf(h);
+    await user.selectOptions(kinds(dialog), "Flash message");
+    expect(within(dialog).getByText("The phone shows it as soon as it comes.")).toBeVisible();
+    type(dialog, "Text", "x".repeat(161));
+    expect(within(dialog).getByText("2 texts")).toBeVisible();
+    type(dialog, "Text", "Look up");
+    await user.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(cmd).toHaveBeenCalledWith({ cmd: "sms", from: "+15550100", text: "Look up", flash: true });
+  });
+
   it("sends a service message that the phone shows, with its page and text", async () => {
     const h = await phone();
     const user = userEvent.setup();
@@ -222,7 +236,7 @@ describe("Incoming text message", () => {
   });
 
   /** The phone with a face that lacks some of what the dialog goes by. */
-  const without = (h: Phone, ...names: ("browser" | "broadcast_menu" | "special_texts")[]) => {
+  const without = (h: Phone, ...names: ("browser" | "broadcast_menu" | "special_texts" | "flash_texts")[]) => {
     act(() => {
       const p = h.store.getState().phone;
       if (!p) return;
@@ -234,7 +248,7 @@ describe("Incoming text message", () => {
 
   it("offers a phone what it takes", async () => {
     const h = await phone();
-    without(h, "broadcast_menu", "special_texts");
+    without(h, "broadcast_menu", "special_texts", "flash_texts");
     const dialog = await dialogOf(h);
     expect(
       within(kinds(dialog))
@@ -245,7 +259,7 @@ describe("Incoming text message", () => {
 
   it("gives a phone that takes none of them texts alone, and no choice", async () => {
     const h = await phone();
-    without(h, "browser", "broadcast_menu", "special_texts");
+    without(h, "browser", "broadcast_menu", "special_texts", "flash_texts");
     networkOff(h);
     const dialog = await dialogOf(h);
     expect(within(dialog).queryByRole("combobox")).toBeNull();

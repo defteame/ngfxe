@@ -483,6 +483,11 @@ pub static PRODUCT: Product = Product {
         ),
         download_slots: Fact::Unknown(shared::content::NO_PACKET_DATA),
         sync: Fact::c(NetProgram::No, TASKS),
+        flash_texts: Fact::c(
+            true,
+            "survey:runs: a text of class 0 stands on the screen with its words as it comes, with no key pressed; \
+             Read opens it [C:run]",
+        ),
     },
     legality: &[],
 };

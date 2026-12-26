@@ -609,6 +609,7 @@ function face(
     connectors: connectorsOf(names),
     browser_home: "Services › Home",
     broadcast_menu: "Messages › Info messages",
+    flash_texts: true,
     special_texts: ["card", "entry", "tone", "logo", "group-logo", "picture", "bookmark"],
     lights: lights === undefined ? PLAIN_LIGHTS : DEMO_LIGHTS,
     send_ways: DEMO_WAYS,
@@ -3111,7 +3112,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
           }
           break;
         case "sms":
-          notice(`Text message from ${c.from} on its way`);
+          notice(`${c.flash ? "Flash" : "Text"} message from ${c.from} on its way`);
           p.status.vibra = true;
           p.status.vibra_level = 9;
           emitStatus();

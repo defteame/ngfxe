@@ -73,6 +73,8 @@ pub enum PhoneCmd {
         from: String,
         /// The text.
         text: String,
+        /// A flash text, which the phone shows as it comes.
+        flash: bool,
     },
     /// The operator's push server has a service message for the phone.
     Service {

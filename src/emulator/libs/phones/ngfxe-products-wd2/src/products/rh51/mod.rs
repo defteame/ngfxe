@@ -1102,6 +1102,11 @@ pub static PRODUCT: Product = Product {
              provisioning's application w5 [C:fw]; with the profile the operator's settings made 4.0421.4 exchanged \
              contacts, meetings and to-dos both ways, new, changed and deleted ones [C:run]",
         ),
+        flash_texts: Fact::c(
+            true,
+            "survey:runs: a text of class 0 opens on the screen with its sender and its words as it comes, with no \
+             key pressed; after Exit it isn't in the Inbox, and Options has Save [C:run]",
+        ),
     },
     legality: &[],
 };

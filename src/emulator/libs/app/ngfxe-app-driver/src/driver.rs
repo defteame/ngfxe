@@ -957,10 +957,14 @@ impl<E: Opens> Phone<E> {
             }
             // the network reaches the phone in either mode the web runs (LLE mode's radio is the DSP's own code)
             // what the network would not take is not sent, and the answer says why (`ngfxe_app_model::sms`)
-            PhoneCmd::Sms { from, text } => {
-                let (send, notice) = ngfxe_app_model::sms::text_in(&self.asked(), &from, &text);
+            PhoneCmd::Sms { from, text, flash } => {
+                let (send, notice) = ngfxe_app_model::sms::text_in(&self.asked(), &from, &text, flash);
                 if send {
-                    self.s.command(Command::SmsIn { from, text });
+                    self.s.command(if flash {
+                        Command::FlashIn { from, text }
+                    } else {
+                        Command::SmsIn { from, text }
+                    });
                 }
                 Self::notice(h, notice);
             }

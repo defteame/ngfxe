@@ -136,12 +136,12 @@ Beside it is the product's reference variant: the product code (a sales package,
 the reference die is built with.
 
 The product also says whether its phone has multimedia messages, Java, a browser and files, whether its browser reads
-HTML and whether some pages close it by themselves, where its menus take cell broadcasts, which special texts it takes,
-each tried on it, and which of its contacts, messages, calendar and calls it gives a computer over the cable
-(`abilities`), each a fact with its basis. The apps leave out what a phone can never use, and a new phone whose browser
-reads only WAP pages, or closes by itself on some, starts with page conversion on. The network's operator sends a phone
-without a browser no settings. What is not read yet counts as able; a menu's place and special texts that are not known
-are not offered.
+HTML and whether some pages close it by themselves, where its menus take cell broadcasts, which special texts it takes
+and whether it shows a flash text as it comes, the last two each tried on it, and which of its contacts, messages,
+calendar and calls it gives a computer over the cable (`abilities`), each a fact with its basis. The apps leave out what
+a phone can never use, and a new phone whose browser reads only WAP pages, or closes by itself on some, starts with page
+conversion on. The network's operator sends a phone without a browser no settings. What is not read yet counts as able;
+a menu's place, special texts and flash texts that are not known are not offered.
 
 Before a value is `Fact::c`, read it in the firmware or run it:
 

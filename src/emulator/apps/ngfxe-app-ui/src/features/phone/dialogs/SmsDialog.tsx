@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // Incoming text message (the network's commands): a text from a number or a name; a service message, the operator's word
-// of a page, which the phone shows with a text or opens by itself; a cell broadcast, a text on a topic; and the special
-// texts, which the phone takes for what they hold: a business card, a calendar entry, a tone, a logo, a picture, a
-// bookmark (`./SpecialText.tsx`). A phone is offered what its software takes: a service message with a browser, a
-// broadcast where its menus have a place for them, the special texts its description names; one with none of them gets
-// texts alone, and no choice. Each goes through the emulated network; the dialog holds no machine. A text longer than
-// one message goes in several, which the phone joins: the line under it counts them, from the second on. What the
-// network would not take (`@ngfxe/core`'s `sms.ts`) is said under its field, and Send waits.
+// of a page, which the phone shows with a text or opens by itself; a cell broadcast, a text on a topic; a flash message,
+// a text the phone shows as it comes; and the special texts, which the phone takes for what they hold: a business card,
+// a calendar entry, a tone, a logo, a picture, a bookmark (`./SpecialText.tsx`). A phone is offered what its software
+// takes: a service message with a browser, a broadcast where its menus have a place for them, a flash message where it
+// shows one, the special texts its description names; one with none of them gets texts alone, and no choice. Each goes
+// through the emulated network; the dialog holds no machine. A text longer than one message goes in several, which the
+// phone joins: the line under it counts them, from the second on. What the network would not take (`@ngfxe/core`'s
+// `sms.ts`) is said under its field, and Send waits.
 
 import { Suspense, useId, useState } from "react";
 
@@ -37,10 +38,11 @@ import { useClose } from "./useClose";
 const SpecialText = chunk<SpecialTextProps>(() => import("./SpecialText").then((m) => m.SpecialText));
 
 /** What the message is. */
-type Kind = "text" | "service" | "broadcast" | SmartKind;
+type Kind = "text" | "flash" | "service" | "broadcast" | SmartKind;
 
 const KINDS: readonly [Exclude<Kind, SmartKind>, string][] = [
   ["text", "Text"],
+  ["flash", "Flash message"],
   ["service", "Service message"],
   ["broadcast", "Cell broadcast"],
 ];
@@ -56,6 +58,15 @@ const SERVICE_IS: Record<Arrival, string> = {
   show: "A link from the operator. The phone offers to open the page.",
   open: "A link from the operator. The phone opens the page by itself if its settings allow it.",
 };
+
+/** What is said under the text: how many messages it goes in from the second on, else what a flash message is. A text
+ *  that is too long says so itself. */
+function helpOf(kind: "text" | "flash" | "service" | "broadcast", messages: number): string | undefined {
+  if (kind !== "text" && kind !== "flash") return undefined;
+  if (messages > SMS_PARTS_MAX) return undefined;
+  if (messages > 1) return `${String(messages)} texts`;
+  return kind === "flash" ? "The phone shows it as soon as it comes." : undefined;
+}
 
 /** Why the sender can't be, in words: the character a name can't hold, its length, or what a sender is. */
 function senderWords(why: NonNullable<ReturnType<typeof smsNoSender>>): string {
@@ -75,7 +86,9 @@ export function SmsDialog() {
   // where the phone's own menu chooses a broadcast's topics, and whether it shows only what comes after that
   const topicsAt = useApp((s) => s.phone?.face.broadcast_menu);
   const topicFirst = useApp((s) => s.phone?.face.broadcast_topic_first === true);
-  const kinds = KINDS.filter(([k]) => (k !== "service" || browser) && (k !== "broadcast" || topicsAt !== undefined));
+  const flashes = useApp((s) => s.phone?.face.flash_texts === true);
+  const offered = { text: true, flash: flashes, service: browser, broadcast: topicsAt !== undefined };
+  const kinds = KINDS.filter(([k]) => offered[k]);
   const specials = useApp((s) => s.phone?.face.special_texts) ?? NONE;
   const smart = specials.find((k) => k === picked) ?? null;
   const kind = smart === null ? (kinds.find(([k]) => k === picked)?.[0] ?? "text") : "special";
@@ -97,12 +110,15 @@ export function SmsDialog() {
   const whyBroadcast = noBroadcast(onTopic, text);
   const can = {
     text: why === null && !textTooLong,
+    flash: why === null && !textTooLong,
     service: whyService === null,
     broadcast: whyBroadcast === null,
     special: why === null && content !== null,
   }[kind];
+  const longText = textTooLong ? `Too long: ${String(SMS_PARTS_MAX)} texts at most` : undefined;
   const long = {
-    text: textTooLong ? `Too long: ${String(SMS_PARTS_MAX)} texts at most` : undefined,
+    text: longText,
+    flash: longText,
     service: whyService === "long" ? "Too long for a service message" : undefined,
     broadcast: whyBroadcast === "long" ? "Too long for a cell broadcast" : undefined,
     special: undefined,
@@ -143,7 +159,8 @@ export function SmsDialog() {
           else if (kind === "service")
             app.phoneCommand({ cmd: "service", opens: arrival === "open", url, text: words });
           else if (kind === "broadcast") app.phoneCommand({ cmd: "broadcast", topic: onTopic, text });
-          else app.phoneCommand({ cmd: "sms", from, text });
+          else
+            app.phoneCommand(kind === "flash" ? { cmd: "sms", from, text, flash: true } : { cmd: "sms", from, text });
           close();
         }}
       >
@@ -196,7 +213,7 @@ export function SmsDialog() {
               />
             </FormField>
           ) : null}
-          {kind === "text" || kind === "special" ? (
+          {kind === "text" || kind === "flash" || kind === "special" ? (
             <FormField label="From" error={why === null ? undefined : senderWords(why)}>
               <Input
                 mono
@@ -248,11 +265,7 @@ export function SmsDialog() {
             </Suspense>
           ) : null}
           {kind === "special" || (kind === "service" && arrival === "open") ? null : (
-            <FormField
-              label="Text"
-              help={kind === "text" && messages > 1 && !textTooLong ? `${String(messages)} texts` : undefined}
-              error={long}
-            >
+            <FormField label="Text" help={helpOf(kind, messages)} error={long}>
               <Textarea
                 name="text"
                 rows={4}

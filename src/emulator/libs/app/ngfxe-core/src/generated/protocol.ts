@@ -2417,6 +2417,11 @@ stream_menu?: string,
  */
 special_texts?: SmartKind[],
 /**
+ * The phone shows a flash text as it comes (the catalogue's fact for the model). Omitted where it keeps one as any
+ * other text, or it is not known.
+ */
+flash_texts?: boolean,
+/**
  * It has a buzzer, whose sound a person may choose (its options' `buzzer`,
  * [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
  */
@@ -4929,7 +4934,11 @@ from: string,
 /**
  * The text.
  */
-text: string, } | { "cmd": "service",
+text: string,
+/**
+ * A flash text, which the phone shows as it comes (left out: one it keeps).
+ */
+flash?: boolean, } | { "cmd": "service",
 /**
  * The phone opens the page by itself; else it shows the text, and the page when its user asks for it.
  */

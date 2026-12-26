@@ -281,6 +281,7 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
   reaches. The phone shows it once cell broadcast is on in its messages menu (some phones call it *Info messages* or
   *Info service*) and the topic is among those it reads. The 1100, 2300, 6600 and 7610 show only what you send after
   that. Topic 50 carries the area's name.
+- A flash message is a text the phone shows as soon as it comes. The list has it where the phone does so.
 - It also sends what phones sent each other as special texts: a business card, a calendar entry, a ringtone, a logo,
   a picture message or a bookmark. The list has those the phone takes.
 

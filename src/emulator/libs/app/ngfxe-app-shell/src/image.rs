@@ -397,6 +397,8 @@ pub struct ImageMachine {
     pub broadcast_topic_first: bool,
     /// The special texts it takes ([`special_texts`]); `None` where they are not known.
     pub special_texts: Option<Vec<Smart>>,
+    /// It shows a flash text as it comes (`Abilities::flash_texts`).
+    pub flash_texts: bool,
 }
 
 /// The special texts `product`'s software takes, by its fact (`Abilities::special_texts`).
@@ -614,6 +616,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
         broadcast_topic_first: r.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
         special_texts: r.product.and_then(special_texts),
+        flash_texts: r.product.and_then(|p| p.abilities.flash_texts.value()) == Some(true),
     })
 }
 
@@ -705,6 +708,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.broadcast_menu = res.broadcast_menu.map(str::to_owned);
     machine.face.broadcast_topic_first = res.broadcast_topic_first;
     machine.face.special_texts.clone_from(&res.special_texts);
+    machine.face.flash_texts = res.flash_texts;
     machine.face.send_ways.clone_from(&res.send_ways);
     machine.face.sends.clone_from(&res.sends);
     machine.face.takes.clone_from(&res.takes);

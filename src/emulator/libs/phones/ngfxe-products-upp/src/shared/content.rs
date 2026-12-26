@@ -95,6 +95,11 @@ pub(crate) const fn all_abilities(
              pictures no later; four gain nothing clear over three [C:run]",
         ),
         sync,
+        flash_texts: Fact::c(
+            true,
+            "survey:runs: a text of class 0 stands on the screen with its words as it comes, with no key pressed; \
+             Read opens it [C:run]",
+        ),
     }
 }
 

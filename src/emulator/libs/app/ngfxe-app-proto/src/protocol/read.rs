@@ -744,6 +744,7 @@ impl PhoneCommand {
             "sms" => PhoneCommand::Sms {
                 from: f.string("from")?,
                 text: f.string("text")?,
+                flash: f.opt_boolean("flash")?.unwrap_or_default(),
             },
             "service" => PhoneCommand::Service {
                 opens: f.boolean("opens")?,

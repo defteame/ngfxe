@@ -93,6 +93,10 @@ pub enum PhoneCommand {
         from: String,
         /// The text.
         text: String,
+        /// A flash text, which the phone shows as it comes (left out: one it keeps).
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        flash: bool,
     },
     /// The operator's push server has a service message for the phone: a page, and the text the phone shows for it.
     Service {
@@ -334,9 +338,10 @@ impl PhoneCommand {
                 key: plug_key(face, connector, accessory)?,
                 ms: 1,
             },
-            PhoneCommand::Sms { from, text } => PhoneCmd::Sms {
+            PhoneCommand::Sms { from, text, flash } => PhoneCmd::Sms {
                 from: from.clone(),
                 text: text.clone(),
+                flash: *flash,
             },
             PhoneCommand::Service { opens, url, text } => PhoneCmd::Service {
                 opens: *opens,

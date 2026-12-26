@@ -1987,12 +1987,15 @@ const SCREENS = {
         await sleep(200);
       });
     // the text message's window for what else a phone takes
-    for (const kind of ["service", "broadcast", "card", "picture", "bookmark"])
+    for (const kind of ["flash", "service", "broadcast", "card", "picture", "bookmark"])
       await d.state(`dialog-sms-${kind}`, async () => {
         await d.command("Incoming text message");
         await d.choose('[role="dialog"] select[name="kind"]', kind);
         // a special text's fields come with a script of their own
-        await d.wait('[role="dialog"] form :is([name="url"], [name="topic"], [name="file"], [name="picture"])', 5000);
+        await d.wait(
+          '[role="dialog"] form :is([name="url"], [name="topic"], [name="file"], [name="picture"], [name="text"])',
+          5000,
+        );
         if (kind === "picture") {
           await d.pickPicture('[role="dialog"] input[type="file"]');
           await d.wait('[role="dialog"] img');

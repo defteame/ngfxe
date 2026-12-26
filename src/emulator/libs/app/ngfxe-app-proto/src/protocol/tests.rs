@@ -384,6 +384,12 @@ fn every_phone_command() -> Vec<PhoneCommand> {
         PhoneCommand::Sms {
             from: "+100".into(),
             text: "hi \"there\"\n".into(),
+            flash: false,
+        },
+        PhoneCommand::Sms {
+            from: "Ann".into(),
+            text: "Look up".into(),
+            flash: true,
         },
         PhoneCommand::Service {
             opens: true,

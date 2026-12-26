@@ -92,6 +92,7 @@ fn resolved(
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
         broadcast_topic_first: r.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
         special_texts: r.product.and_then(special_texts),
+        flash_texts: r.product.and_then(|p| p.abilities.flash_texts.value()) == Some(true),
     })
 }
 

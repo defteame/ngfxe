@@ -199,6 +199,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
         broadcast_menu: res.product.and_then(|p| p.abilities.broadcast_menu.value()),
         broadcast_topic_first: res.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
         special_texts: res.product.and_then(special_texts),
+        flash_texts: res.product.and_then(|p| p.abilities.flash_texts.value()) == Some(true),
     })
 }
 

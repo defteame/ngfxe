@@ -218,6 +218,7 @@ fn the_web_cores_lle_phone_names_its_artefacts_and_keeps_its_sounds_as_the_deskt
                 PhoneCmd::Sms {
                     from: "+15550100".to_owned(),
                     text: "hello".to_owned(),
+                    flash: false,
                 },
                 &mut h,
             );

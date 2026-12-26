@@ -322,6 +322,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional, type = "SmartKind[]"))]
     pub special_texts: Option<Vec<Smart>>,
+    /// The phone shows a flash text as it comes (the catalogue's fact for the model). Omitted where it keeps one as any
+    /// other text, or it is not known.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub flash_texts: bool,
     /// It has a buzzer, whose sound a person may choose (its options' `buzzer`,
     /// [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]

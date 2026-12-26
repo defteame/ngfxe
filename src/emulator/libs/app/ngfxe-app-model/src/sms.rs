@@ -58,10 +58,10 @@ pub fn no_sender(no: NoSender) -> String {
     }
 }
 
-/// Whether a text from `from` goes to the network, and what the command answers.
+/// Whether a text from `from`, a `flash` one or one the phone keeps, goes to the network, and what the command answers.
 #[must_use]
-pub fn text_in(a: &Asked, from: &str, text: &str) -> (bool, Notice) {
-    if !a.cell {
+pub fn text_in(a: &Asked, from: &str, text: &str, flash: bool) -> (bool, Notice) {
+    if !a.cell || (flash && !a.push) {
         return (false, Notice::error(NO_NETWORK_TEXT));
     }
     if let Err(no) = sender_of(from) {
@@ -73,9 +73,10 @@ pub fn text_in(a: &Asked, from: &str, text: &str) -> (bool, Notice) {
             Notice::error(format!("Not sent: a text takes {PARTS_MAX} messages at most")),
         );
     }
+    let what = if flash { "Flash" } else { "Text" };
     (
         true,
-        Notice::info(format!("Text message from {from} on its way{}", once(a))),
+        Notice::info(format!("{what} message from {from} on its way{}", once(a))),
     )
 }
 
@@ -211,11 +212,11 @@ mod tests {
     #[test]
     fn a_text_goes_where_the_network_takes_it() {
         assert_eq!(
-            said(text_in(&ON, "+15551234", "hi")),
+            said(text_in(&ON, "+15551234", "hi", false)),
             (true, String::from("Text message from +15551234 on its way"))
         );
         assert_eq!(
-            said(text_in(&ON, "MyBank", "hi")),
+            said(text_in(&ON, "MyBank", "hi", false)),
             (true, String::from("Text message from MyBank on its way"))
         );
         let later = Asked {
@@ -223,13 +224,16 @@ mod tests {
             ..ON
         };
         assert!(
-            said(text_in(&later, "123", "hi"))
+            said(text_in(&later, "123", "hi", false))
                 .1
                 .ends_with("on its way once the phone is on the network")
         );
         let off = Asked { cell: false, ..ON };
-        assert_eq!(said(text_in(&off, "123", "hi")), (false, String::from(NO_NETWORK_TEXT)));
-        assert!(text_in(&ON, "My-Bank", "hi").0, "a name with a sign");
+        assert_eq!(
+            said(text_in(&off, "123", "hi", false)),
+            (false, String::from(NO_NETWORK_TEXT))
+        );
+        assert!(text_in(&ON, "My-Bank", "hi", false).0, "a name with a sign");
         for (from, why) in [
             ("My€Bank", "Not sent: \"€\" can't be in a sender's name"),
             ("Abcdefghijkl", "Not sent: a sender's name is 11 characters at most"),
@@ -238,12 +242,30 @@ mod tests {
                 "Not sent: a text comes from a number, or a name of up to 11 characters",
             ),
         ] {
-            assert_eq!(said(text_in(&ON, from, "hi")), (false, String::from(why)), "{from:?}");
+            assert_eq!(
+                said(text_in(&ON, from, "hi", false)),
+                (false, String::from(why)),
+                "{from:?}"
+            );
         }
         let longest = "a".repeat(153 * PARTS_MAX);
-        assert!(text_in(&ON, "123", &longest).0);
-        let (sent, words) = said(text_in(&ON, "123", &format!("{longest}a")));
+        assert!(text_in(&ON, "123", &longest, false).0);
+        let (sent, words) = said(text_in(&ON, "123", &format!("{longest}a"), false));
         assert!(!sent && words.starts_with("Not sent: a text takes"), "{words}");
+    }
+
+    #[test]
+    fn a_flash_text_is_named_and_needs_the_push_server() {
+        assert_eq!(
+            said(text_in(&ON, "123", "hi", true)),
+            (true, String::from("Flash message from 123 on its way"))
+        );
+        let off = Asked { push: false, ..ON };
+        assert_eq!(
+            said(text_in(&off, "123", "hi", true)),
+            (false, String::from(NO_NETWORK_TEXT))
+        );
+        assert!(text_in(&off, "123", "hi", false).0);
     }
 
     #[test]

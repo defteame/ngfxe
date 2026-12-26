@@ -236,6 +236,7 @@ impl Walker {
             port_wait_s,
             download_slots,
             sync,
+            flash_texts,
         } = abilities;
         self.fact(&format!("{designator}.abilities.multimedia"), multimedia);
         self.fact(&format!("{designator}.abilities.java"), java);
@@ -257,6 +258,7 @@ impl Walker {
         self.fact(&format!("{designator}.abilities.port_wait_s"), port_wait_s);
         self.fact(&format!("{designator}.abilities.download_slots"), download_slots);
         self.fact(&format!("{designator}.abilities.sync"), sync);
+        self.fact(&format!("{designator}.abilities.flash_texts"), flash_texts);
         for l in *legality {
             self.legality(designator, l);
         }

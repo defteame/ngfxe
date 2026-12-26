@@ -522,6 +522,8 @@ pub struct Abilities {
     /// Synchronising: a program of its own that keeps its contacts and calendar the same as a service's on the network
     /// (SyncML over HTTP).
     pub sync: Fact<NetProgram>,
+    /// It shows a flash text as it comes; false: it keeps one as any other text.
+    pub flash_texts: Fact<bool>,
 }
 
 /// A program of the phone's own that uses a service on the network, and how it gets its settings.
@@ -621,6 +623,7 @@ impl Abilities {
             port_wait_s: Fact::Unknown(why),
             download_slots: Fact::Unknown(why),
             sync: Fact::Unknown(why),
+            flash_texts: Fact::Unknown(why),
         }
     }
 }
