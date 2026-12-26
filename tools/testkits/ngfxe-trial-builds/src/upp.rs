@@ -297,14 +297,14 @@ pub struct Soak {
     pub background: Option<Background>,
 }
 
-/// 04.08 at 30 minutes \[C:run\]: 28 band scans (the pins' last move:
-/// `tests/golden/moves/2026-10-19-gd3-soak-pins.moves`), 19 `PN_ALIVE` probes answered, the start-up tune once, no
-/// field mismatched; its end posted and unpredicted.
+/// 04.08 at 30 minutes \[C:run\]: 27 band scans (the pins' last move:
+/// `tests/golden/moves/2026-12-26-receive-program-end.moves`), 19 `PN_ALIVE` probes answered, the start-up tune once,
+/// no field mismatched; its end posted and unpredicted.
 const A0408_SOAK: &[Row] = &[
     ("announcement", [1, 1, 1, 0, 0, 0, 0, 0, 0]),
     ("PN_ALIVE answer", [19, 19, 19, 0, 0, 0, 0, 0, 0]),
     ("NO_PSW_FOUND", [1, 1, 1, 0, 0, 0, 0, 0, 0]),
-    ("ALL_RSSI_RESULTS", [28, 28, 28, 0, 0, 0, 0, 0, 0]),
+    ("ALL_RSSI_RESULTS", [27, 27, 27, 0, 0, 0, 0, 0, 0]),
     ("E9/01 open", [1, 1, 1, 0, 0, 0, 0, 0, 0]),
     ("E9/05 load", [1, 1, 1, 0, 0, 0, 0, 0, 0]),
     ("E9/07 play", [1, 1, 1, 0, 0, 0, 0, 0, 0]),
@@ -331,8 +331,9 @@ const A0634_SOAK: &[Row] = &[
 ];
 const A0634_EXTRAS_SOAK: &[NoClass] = &[(0x23, Some(0x04), 18)];
 /// Family B at 30 minutes \[C, as 04.08's\]: the tune as family A's, and the band scans and probes build by build —
-/// 27 scans on 03.10, 04.10 and 04.20, 26 on 04.40; 17 probes on 03.10, 18 on 04.10 and 04.20, 19 on 04.40, moved
-/// with 0.4.6's machine changes, not bisected \[C:run\] (the move before:
+/// 27 scans on 03.10, 26 on 04.10, 04.20 and 04.40 (04.10's and 04.20's last move:
+/// `tests/golden/moves/2026-12-26-receive-program-end.moves`); 17 probes on 03.10, 18 on 04.10 and 04.20, 19 on 04.40,
+/// moved with 0.4.6's machine changes, not bisected \[C:run\] (the move before:
 /// `tests/golden/moves/2026-10-19-gd3-soak-pins.moves`).
 const fn family_b_soak(scans: u64, probes: u64) -> [Row; 9] {
     [
@@ -348,7 +349,7 @@ const fn family_b_soak(scans: u64, probes: u64) -> [Row; 9] {
     ]
 }
 const RM37_0310_SOAK: &[Row] = &family_b_soak(27, 17);
-const RM37_0410_SOAK: &[Row] = &family_b_soak(27, 18);
+const RM37_0410_SOAK: &[Row] = &family_b_soak(26, 18);
 const RM37_0440_SOAK: &[Row] = &family_b_soak(26, 19);
 const FAMILY_B_EXTRAS_SOAK: &[NoClass] = &[(0x23, Some(0x04), 15)];
 

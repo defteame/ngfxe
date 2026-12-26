@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# The radio front end's receive run ends at its program's last entry (2026-12-26): the pins of the 30-minute soaks that
+# move with it. The soaks (`tests/tests/lle_soak.rs`, the long tier's `lle-soaks`) are outside the A/B's legs.
+#
+# The pins in `tools/testkits/ngfxe-trial-builds/src/upp.rs`, old -> new (`rows_soak`, soak shadow):
+# - RH-20 04.08: `ALL_RSSI_RESULTS` [28, 28, 28, ...] -> [27, 27, 27, ...].
+# - RM-37 04.10 and 04.20: `ALL_RSSI_RESULTS` [27, 27, 27, ...] -> [26, 26, 26, ...].
+# Every other row, every `extras_soak` and every `probes_soak` hold, and so do the rows of 03.10, 04.40 and 06.34.
+#
+# The DSP's answer to a band scan comes 20 steps earlier on 04.08 and 33 or 34 on 04.10 and 04.20 (about 1 us). The
+# soak has no network, and the MCU searches for one again after 48 or 92 s. Up to 884 s (04.10, 04.20) and 1546 s
+# (04.08) it waits as before; there it waits 92 s where it waited 48 s, so one search less fits into the 30 minutes.
+# Every search it asks for is answered, after the same 3.00 or 3.44 s and with the same levels [C:run].
+#
+# Which of the two it waits hangs on microseconds without the change too: with the DSP's access to the shared RAM one
+# clock faster, 04.08 waits 92 s in place of 48 s at the same 1546 s and asks 27 times; one clock slower, it asks 30
+# times [C:run].
+#
+# These settings move the DSP's answers further than the change does (3 to 20 us and more), so they show how little it
+# takes, not that a move as small as the change's own does it. None of the scenarios' recorded runs moves with the
+# change, 433 of the default tier and 236 of the long one [C:run]. MACHINE_BEHAVIOUR stays.
