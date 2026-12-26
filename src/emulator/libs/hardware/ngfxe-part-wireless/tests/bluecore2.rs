@@ -7,7 +7,7 @@
 use ngfxe_bluetooth::air::{self, Body, Frame};
 use ngfxe_emu_state::{load, save};
 use ngfxe_part_wireless::bluecore2::{
-    ANSWER_US, BOOT_US, BUFFERS, BUSY_US, BlueCore2, Config, READY_US, STATE_VERSION, VERSION_TJA4, WAKE_US,
+    ANSWER_US, BOOT_US, BUFFERS, BUSY_US, BlueCore2, Config, READY_US, STATE_VERSION, VERSION_TJA4, WAKE_US, WAKES_US,
 };
 
 /// The WD2 node's steps a second.
@@ -149,6 +149,23 @@ const WARM_RESET: [u8; 23] = [
 /// Read BD_ADDR.
 const READ_ADDRESS: [u8; 4] = [0x01, 0x09, 0x10, 0x00];
 
+/// Another device's page to the phone.
+fn page(m: &mut BlueCore2) {
+    let page = Frame {
+        to: ADDRESS,
+        from: [9, 9, 9, 9, 9, 9],
+        body: Body::Page {
+            class: [0x04, 0x01, 0x02],
+            version: [1, 0, 0, 0, 0],
+            features: [0; 8],
+        },
+    };
+    let bytes = page.write();
+    assert_eq!(m.controller.air_in(&bytes), bytes.len());
+}
+/// Its Connection Request: the caller, its class, a data link; padded.
+const REQUEST: [u8; 14] = [4, 4, 10, 9, 9, 9, 9, 9, 9, 4, 1, 2, 1, 0];
+
 /// In reset the chip holds CTS high and its wake-up line low and takes nothing; 2 ms after the release both change.
 #[test]
 fn the_reset_holds_it_and_its_boot_lowers_cts() {
@@ -243,17 +260,7 @@ fn sleep_and_wake_on_the_lines_and_from_the_air() {
     assert_eq!((m.awake(), m.n_sleeps), (false, 2));
 
     // another device asks for a link: its request wakes the chip, and the phone
-    let page = Frame {
-        to: ADDRESS,
-        from: [9, 9, 9, 9, 9, 9],
-        body: Body::Page {
-            class: [0x04, 0x01, 0x02],
-            version: [1, 0, 0, 0, 0],
-            features: [0; 8],
-        },
-    };
-    let bytes = page.write();
-    assert_eq!(m.controller.air_in(&bytes), bytes.len());
+    page(&mut m);
     assert_eq!(m.due(), 0);
     m.advance(h.now);
     assert!(!m.awake());
@@ -264,10 +271,29 @@ fn sleep_and_wake_on_the_lines_and_from_the_air() {
     h.rts = false;
     h.lines(&mut m);
     m.advance(h.now);
-    let e = h.read(&mut m);
-    // Connection Request: the caller, its class, a data link; padded
-    assert_eq!(e, [4, 4, 10, 9, 9, 9, 9, 9, 9, 4, 1, 2, 1, 0]);
+    assert_eq!(h.read(&mut m), REQUEST);
     assert!(!m.awake(), "asleep again, the host's line still low");
+}
+
+/// The first time after the driver opened its port its RTS stays low while the chip sleeps, and it empties the port at
+/// the chip's line's rise: the packet comes a while behind that.
+#[test]
+fn a_host_at_rest_is_woken_before_the_packet() {
+    let (mut m, mut h) = Host::new();
+    h.start(&mut m);
+    h.ask(&mut m, &[0x01, 0x1A, 0x0C, 0x01, 0x03]);
+    h.wait(&mut m, us(2 * BUSY_US));
+    h.wake = false;
+    h.lines(&mut m);
+    h.wait(&mut m, us(100_000));
+    page(&mut m);
+    m.advance(h.now);
+    h.wait(&mut m, us(WAKE_US));
+    assert_eq!((m.host_wake(), m.due()), (true, h.now + us(WAKES_US)));
+    h.wait(&mut m, us(WAKES_US) - 1);
+    assert!(h.read(&mut m).is_empty());
+    h.wait(&mut m, 1);
+    assert_eq!(h.read(&mut m), REQUEST);
 }
 
 /// Data goes through whole and unpadded inside: the longest packet the buffers name, from the host to the air. CTS is

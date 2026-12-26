@@ -54,6 +54,12 @@
 //! time\]. The driver holds the phone's deep sleep off while that line is high (`0x503EC438`). The 6230's module stays
 //! awake a while after its last byte ([`Config::stays_us`]).
 //!
+//! A chip that wakes a host at rest, its wake-up line low, gives it a while before the packet ([`Config::wakes_us`]).
+//! The 7610's driver sets its port up afresh at the chip's line's rise, what the port held gone (4.0421.4's
+//! `0x503E9CE8`, `0x503EA238`). It raises its RTS for that at the chip's falling asleep, but not at the first time after
+//! it opened its port: it passes over the first edge of the line (`0x503E9CC0`), so a packet at once would be lost
+//! \[C:fw, C:run\].
+//!
 //! Time is the node's step ([`Config::step_hz`]). The chip's state is [`SECTION`].
 
 use ngfxe_bluetooth::hci::op;
@@ -94,6 +100,8 @@ pub struct Config {
     pub restart_shows: bool,
     /// How long it stays awake after a packet either way, in microseconds; 0: it sleeps as soon as it may.
     pub stays_us: u64,
+    /// How long after it woke a host at rest its packet begins, in microseconds; 0: at once.
+    pub wakes_us: u64,
 }
 
 impl Config {
@@ -107,6 +115,7 @@ impl Config {
             counts_answers: false,
             restart_shows: false,
             stays_us: 0,
+            wakes_us: WAKES_US,
         }
     }
 }
@@ -130,6 +139,10 @@ pub const FEATURES: [u8; 8] = [0xFF, 0xFF, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00];
 pub const BOOT_US: u64 = 2_000;
 /// A packet's answer out to CTS's rise, that rise to its fall, and that fall to a restart \[D\].
 pub const BUSY_US: u64 = 1_000;
+/// The 7610's chip's host wake-up line's rise to the packet it woke its host for ([`Config::wakes_us`]) \[D: a chosen
+/// value. The driver's code only bounds it from below: the packet comes after the port is set up, a fraction of a
+/// millisecond. What the chip's datasheet gives between the two, or both lines measured on a real 7610, replaces it\].
+pub const WAKES_US: u64 = 5_000;
 /// The host's wake-up line's rise to CTS's fall \[D\].
 pub const WAKE_US: u64 = 2_000;
 /// A packet taken to its answer's first byte \[D: the 6230's stack flushes its port's ring just after it sends\].
@@ -194,6 +207,9 @@ pub struct BlueCore2 {
     /// How long it stays awake after a packet, in microseconds.
     #[skip(wiring)]
     stays_us: u64,
+    /// How long after it woke a host at rest its packet begins, in microseconds.
+    #[skip(wiring)]
+    wakes_us: u64,
     /// Where it is ([`phase`]).
     #[state]
     phase: u8,
@@ -280,6 +296,7 @@ impl BlueCore2 {
             version: cfg.version,
             restart_shows: cfg.restart_shows,
             stays_us: cfg.stays_us,
+            wakes_us: cfg.wakes_us,
             phase: phase::RESET,
             link: link::NONE,
             reset: false,
@@ -461,6 +478,9 @@ impl BlueCore2 {
             self.phase = phase::AWAKE;
             self.cts = false;
             self.host_wake = true;
+            if !self.wake && self.wakes_us != 0 {
+                self.answer_at = now + self.steps(self.wakes_us);
+            }
         }
         if self.busy_at != 0 && now >= self.busy_at && self.awake() {
             self.busy_at = 0;

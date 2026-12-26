@@ -74,5 +74,6 @@ pub const fn config(step_hz: u64) -> Config {
         counts_answers: true,
         restart_shows: true,
         stays_us: STAYS_US,
+        wakes_us: 0,
     }
 }
