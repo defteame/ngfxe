@@ -24,7 +24,8 @@ time, natively and in the browser's worker. Both give the same bytes.
 - `job`: PC operations as data, run one at a time; content install plans land here. `trace` is the line sink and
   `virtual_pc` what the virtual PC's two hosts share.
 
-The tests run the jobs against scripted phones on a test clock.
+The tests run the jobs against scripted phones on a test clock; Bluetooth's run against the phones' controller
+(`ngfxe-part-wireless`, `tests/other_device.rs`).
 
 ## Sources
 

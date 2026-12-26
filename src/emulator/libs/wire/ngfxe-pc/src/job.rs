@@ -20,6 +20,9 @@ use core::time::Duration;
 
 use serde::Serialize;
 
+use crate::bluetooth::session::{self as bt, Found, Offered};
+use crate::bluetooth::{Device, Event, Radio};
+use crate::error::Error;
 use crate::fbus::decode::PhonebookEntry;
 use crate::fbus::files::{self, Deleted, FileRead, FileRef};
 use crate::fbus::link::closing_frame;
@@ -28,9 +31,11 @@ use crate::fbus::seq::{
     self, Conformance, Exchange, GammuIdentity, GnokiiIdentity, Script, ScriptResult, SmsRead, WriteResult,
 };
 use crate::fbus::{self, Dialect, Link, Memory};
+use crate::files::{FileAnswer, FileStep, Service};
+pub use crate::io::Ask;
 use crate::io::{Io, Task, Waiting};
 use crate::irda::session::{self as ir, Discovery, FolderPutResult, ObexConnection, ReceiveResult, SendResult};
-use crate::irda::{self, Options, Peer};
+use crate::irda::{Options, Peer};
 
 /// The link a job needs.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
@@ -39,6 +44,10 @@ pub enum Transport {
     Fbus,
     /// Infrared.
     Irda,
+    /// Bluetooth.
+    Bluetooth,
+    /// The USB cable.
+    Usb,
 }
 
 impl Transport {
@@ -48,6 +57,18 @@ impl Transport {
         match self {
             Transport::Fbus => "FBUS",
             Transport::Irda => "IrDA",
+            Transport::Bluetooth => "Bluetooth",
+            Transport::Usb => "USB",
+        }
+    }
+
+    /// Its name in a sentence.
+    const fn words(self) -> &'static str {
+        match self {
+            Transport::Fbus => "the cable",
+            Transport::Irda => "infrared",
+            Transport::Bluetooth => "Bluetooth",
+            Transport::Usb => "USB",
         }
     }
 }
@@ -160,6 +181,8 @@ pub enum Job {
     },
     /// Pushes a named object to the phone's OBEX inbox (an install plan's OBEX push).
     ObexPush {
+        /// The link it goes over: infrared or Bluetooth.
+        on: Transport,
         /// Its OBEX Name (RM-37 files a picture only under a Gallery folder).
         name: String,
         /// Its OBEX Type; `None`: from the name's extension.
@@ -176,6 +199,34 @@ pub enum Job {
     /// Infrared on, waiting for what the phone pushes, for up to `timeout`.
     ObexReceive {
         /// How long the whole exchange may take.
+        timeout: Duration,
+    },
+    /// Work on the phone's files, step by step in one session with one of its services.
+    Files {
+        /// The link.
+        on: Transport,
+        /// The service.
+        service: Service,
+        /// What to do, in order.
+        steps: Vec<FileStep>,
+        /// The largest OBEX packet; the phone's limit also applies.
+        obex_max: usize,
+        /// How long to look for the phone.
+        timeout: Duration,
+    },
+    /// Finds the phone over Bluetooth, while it shows itself, for up to `timeout`.
+    Find {
+        /// How long to look.
+        timeout: Duration,
+    },
+    /// Reads what the phone offers over Bluetooth, from its service records.
+    Services {
+        /// How long to look for the phone.
+        timeout: Duration,
+    },
+    /// Pairs with the phone over Bluetooth: its person enters the PC's code.
+    Pair {
+        /// How long to look for the phone.
         timeout: Duration,
     },
 }
@@ -197,11 +248,11 @@ impl Job {
             | Job::ReadPersonal { .. }
             | Job::FsRead { .. }
             | Job::FsDelete(_) => Transport::Fbus,
-            Job::Discover { .. }
-            | Job::ObexConnect { .. }
-            | Job::ObexPush { .. }
-            | Job::FolderPut(_)
-            | Job::ObexReceive { .. } => Transport::Irda,
+            Job::Discover { .. } | Job::ObexConnect { .. } | Job::FolderPut(_) | Job::ObexReceive { .. } => {
+                Transport::Irda
+            }
+            Job::ObexPush { on, .. } | Job::Files { on, .. } => *on,
+            Job::Find { .. } | Job::Services { .. } | Job::Pair { .. } => Transport::Bluetooth,
         }
     }
 
@@ -229,9 +280,17 @@ impl Job {
             Job::FsDelete(f) => format!("delete {} file(s)", f.len()),
             Job::Discover { .. } => String::from("find the phone over infrared"),
             Job::ObexConnect { .. } => String::from("open an OBEX session with the phone"),
-            Job::ObexPush { name, data, .. } => format!("push '{name}' ({} bytes) over infrared", data.len()),
+            Job::ObexPush { on, name, data, .. } => {
+                format!("push '{name}' ({} bytes) over {}", data.len(), on.words())
+            }
             Job::FolderPut(f) => format!("put {} file(s) into {} over infrared", f.objects.len(), f.folder()),
             Job::ObexReceive { .. } => String::from("receive what the phone sends over infrared"),
+            Job::Files { on, service, steps, .. } => {
+                format!("{} step(s) with {} over {}", steps.len(), service.name(), on.words())
+            }
+            Job::Find { .. } => String::from("find the phone over Bluetooth"),
+            Job::Services { .. } => String::from("ask the phone for its services over Bluetooth"),
+            Job::Pair { .. } => String::from("pair with the phone"),
         }
     }
 }
@@ -281,6 +340,14 @@ pub enum Outcome {
     FolderPut(FolderPutResult),
     /// What the phone pushed.
     Received(ReceiveResult),
+    /// What became of each step with the phone's files.
+    Files(Vec<FileAnswer>),
+    /// The phone, found over Bluetooth.
+    Found(Found),
+    /// The phone's services.
+    Services(Vec<Offered>),
+    /// The phone and the PC are paired.
+    Paired,
 }
 
 /// Why a job failed.
@@ -289,7 +356,9 @@ pub enum JobError {
     /// An FBUS failure (no answer, or a short one).
     Fbus(fbus::Error),
     /// An IrDA failure (phone not found, a refusal, silence).
-    Irda(irda::Error),
+    Irda(Error),
+    /// A failure over Bluetooth or USB.
+    Link(Error),
     /// Stopped before it ended, with the reason (a snapshot restored, the queue cleared).
     Stopped(String),
 }
@@ -298,7 +367,7 @@ impl fmt::Display for JobError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             JobError::Fbus(e) => write!(f, "{e}"),
-            JobError::Irda(e) => write!(f, "{e}"),
+            JobError::Irda(e) | JobError::Link(e) => write!(f, "{e}"),
             JobError::Stopped(s) => f.write_str(s),
         }
     }
@@ -362,6 +431,16 @@ pub enum Update {
         /// Of how many.
         total: u64,
     },
+    /// The phone waits for its person.
+    Asks {
+        /// The job.
+        id: JobId,
+        /// What the person has to do.
+        what: Ask,
+    },
+    /// Something happened between the phone and the PC over Bluetooth, whether a job runs or not: a link, a pairing, a
+    /// file from the phone.
+    Bluetooth(Event),
     /// Done: what it found, or why it failed.
     Finished {
         /// The job.
@@ -377,6 +456,8 @@ type Running = (JobId, Task<Result<Outcome, JobError>>);
 pub struct Pc {
     transport: Transport,
     io: Io,
+    /// The device on the phone's air, over Bluetooth.
+    radio: Option<Radio>,
     seed: u64,
     next: u32,
     queue: VecDeque<(JobId, Job)>,
@@ -399,11 +480,23 @@ impl Pc {
     /// the job's number.
     #[must_use]
     pub fn new(transport: Transport, now: Duration, seed: u64) -> Pc {
+        let radio = (transport == Transport::Bluetooth).then(|| Radio::new(Device::default(), now));
+        Pc::on(transport, now, seed, radio)
+    }
+
+    /// A PC with Bluetooth that is `device`, on the phone's air from `now` on.
+    #[must_use]
+    pub fn bluetooth(device: Device, now: Duration) -> Pc {
+        Pc::on(Transport::Bluetooth, now, 0, Some(Radio::new(device, now)))
+    }
+
+    fn on(transport: Transport, now: Duration, seed: u64, radio: Option<Radio>) -> Pc {
         let io = Io::new(now);
         io.keep_notes(true);
         Pc {
             transport,
             io,
+            radio,
             seed,
             next: 1,
             queue: VecDeque::new(),
@@ -436,6 +529,19 @@ impl Pc {
         Ok(id)
     }
 
+    /// Whether it is there for the phone though no job runs: over Bluetooth the phone finds the PC, pairs with it and
+    /// sends it files.
+    #[must_use]
+    pub const fn present(&self) -> bool {
+        self.radio.is_some()
+    }
+
+    /// Whether something is under way with the phone, a job or not: a call, a link.
+    #[must_use]
+    pub fn active(&self) -> bool {
+        self.busy() || self.radio.as_ref().is_some_and(|r| r.with(|s| s.busy()))
+    }
+
     /// Whether a job runs or waits.
     #[must_use]
     pub fn busy(&self) -> bool {
@@ -466,6 +572,10 @@ impl Pc {
 
     /// Bytes from the phone that arrived at `now`.
     pub fn input(&mut self, now: Duration, bytes: &[u8]) {
+        if let Some(r) = &self.radio {
+            r.with(|s| s.hears(now, bytes));
+            return self.tick(now);
+        }
         if self.running.is_none() && self.queue.is_empty() {
             return; // nobody listens: an open cable
         }
@@ -476,30 +586,37 @@ impl Pc {
     /// Runs what is due at `now`.
     pub fn tick(&mut self, now: Duration) {
         self.io.tick(now);
+        if let Some(r) = &self.radio {
+            r.with(|s| s.advance(now));
+        }
         self.advance();
+        if let Some(r) = &self.radio {
+            self.updates
+                .extend(r.with(|s| s.events()).into_iter().map(Update::Bluetooth));
+        }
     }
 
     /// The bytes for the phone, as of `now`.
     pub fn output(&mut self, now: Duration) -> Vec<u8> {
-        self.io.tick(now);
-        self.advance();
-        self.io.output()
+        self.tick(now);
+        match &self.radio {
+            Some(r) => r.with(|s| s.output()),
+            None => self.io.output(),
+        }
     }
 
     /// Whether bytes wait to go out.
     #[must_use]
     pub fn has_output(&self) -> bool {
-        self.io.has_output()
+        self.io.has_output() || self.radio.as_ref().is_some_and(|r| r.with(|s| s.has_output()))
     }
 
     /// When the engine must be ticked again though nothing arrives.
     #[must_use]
     pub fn deadline(&self) -> Option<Duration> {
-        if self.running.is_some() {
-            self.io.deadline()
-        } else {
-            None
-        }
+        let job = self.running.as_ref().and_then(|_| self.io.deadline());
+        let radio = self.radio.as_ref().and_then(|r| r.with(|s| s.deadline()));
+        job.into_iter().chain(radio).min()
     }
 
     /// Stops the running job and the queued ones, each finished with `why` ([`JobError::Stopped`]); pending input and
@@ -523,8 +640,23 @@ impl Pc {
         self.close_session(talking);
     }
 
-    /// An FBUS session that has begun (`talking`) ends with its closing frame.
+    /// The phone went back to an earlier moment: what was between it and the PC is lost. The running job stops with
+    /// `why`; the queued ones stay.
+    pub fn restored(&mut self, why: &str) {
+        if self.running.is_some() {
+            self.stop_running(why);
+        }
+        if let Some(r) = &self.radio {
+            r.with(|s| s.replug());
+        }
+    }
+
+    /// An FBUS session that has begun (`talking`) ends with its closing frame; what a job left open over Bluetooth is
+    /// closed.
     fn close_session(&mut self, talking: bool) {
+        if let Some(r) = &self.radio {
+            r.with(|s| s.end_job());
+        }
         if talking && self.transport == Transport::Fbus {
             self.io.send(&closing_frame());
         }
@@ -572,7 +704,11 @@ impl Pc {
                 self.io.clear_input();
                 self.updates.push(Update::Started { id, what: job.what() });
                 let seed = self.seed ^ u64::from(id.0).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-                self.running = Some((id, Task::boxed(run(self.io.clone(), job, seed))));
+                let task = match self.radio.clone() {
+                    Some(radio) => air(self.io.clone(), radio, job),
+                    None => run(self.io.clone(), job, seed),
+                };
+                self.running = Some((id, Task::boxed(task)));
             }
             let Some((id, task)) = self.running.as_mut() else {
                 return;
@@ -587,6 +723,9 @@ impl Pc {
             }
             if let Some((done, total)) = self.io.take_counted() {
                 self.updates.push(Update::Counted { id, done, total });
+            }
+            if let Some(what) = self.io.take_asked() {
+                self.updates.push(Update::Asks { id, what });
             }
             match done {
                 Some(result) => {
@@ -710,6 +849,7 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
                 .map_err(JobError::Irda)
         }),
         Job::ObexPush {
+            on: Transport::Irda,
             name,
             mime,
             data,
@@ -738,7 +878,49 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
                 .map(Outcome::Received)
                 .map_err(JobError::Irda)
         }),
+        job => Box::pin(async move { Err(not_there(&job)) }),
     }
+}
+
+/// `job` cannot be done on its link.
+fn not_there(job: &Job) -> JobError {
+    JobError::Link(Error::Protocol(format!(
+        "the PC cannot do this over {} yet: {}",
+        job.transport().words(),
+        job.what()
+    )))
+}
+
+/// The future of a job over Bluetooth, by the device `radio`.
+fn air(io: Io, radio: Radio, job: Job) -> Waiting<'static, Result<Outcome, JobError>> {
+    Box::pin(async move {
+        match job {
+            Job::Find { timeout } => bt::find(&io, &radio, timeout).await.map(Outcome::Found),
+            Job::Services { timeout } => bt::services(&io, &radio, timeout).await.map(Outcome::Services),
+            Job::Pair { timeout } => bt::pair(&io, &radio, timeout).await.map(|()| Outcome::Paired),
+            Job::ObexPush {
+                name,
+                mime,
+                data,
+                obex_max,
+                timeout,
+                ..
+            } => bt::push(&io, &radio, &data, &name, mime.as_deref(), timeout, obex_max)
+                .await
+                .map(Outcome::Pushed),
+            Job::Files {
+                service,
+                steps,
+                obex_max,
+                timeout,
+                ..
+            } => bt::files(&io, &radio, &service, &steps, timeout, obex_max)
+                .await
+                .map(Outcome::Files),
+            job => return Err(not_there(&job)),
+        }
+        .map_err(JobError::Link)
+    })
 }
 
 /// A job's infrared station: addresses from `seed`; no protocol log, as its steps are the job's notes.

@@ -219,7 +219,9 @@ impl Installing {
             let _ = self.flow.add_into(files, self.into.as_ref());
         }
         self.ups.clear();
-        links.updates(&mut self.ups);
+        for link in [LinkId::FBUS, LinkId::IR] {
+            links.updates_of(link, &mut self.ups);
+        }
         for (link, u) in &self.ups {
             let t = if *link == LinkId::FBUS {
                 Transport::Fbus

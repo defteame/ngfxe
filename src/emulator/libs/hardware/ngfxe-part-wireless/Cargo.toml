@@ -23,3 +23,7 @@ ngfxe-sounds = { workspace = true }
 ngfxe-bluetooth = { workspace = true }
 # the numbers its pairings hand out as keys
 ngfxe-digest = { workspace = true }
+
+[dev-dependencies]
+# the other device at the far end of the air, against the controller (`tests/other_device.rs`)
+ngfxe-pc = { workspace = true, features = ["testing"] }

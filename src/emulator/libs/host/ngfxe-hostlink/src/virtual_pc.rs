@@ -42,6 +42,8 @@ pub const fn link_of(t: Transport) -> LinkId {
     match t {
         Transport::Fbus => LinkId::FBUS,
         Transport::Irda => LinkId::IR,
+        Transport::Bluetooth => LinkId::BT,
+        Transport::Usb => LinkId::USB,
     }
 }
 
@@ -107,7 +109,7 @@ impl VirtualPc {
 
     /// Done with the cable: nothing to run, nothing left to send.
     fn done(&self) -> bool {
-        !self.pc.busy() && !self.pc.has_output() && self.to_phone.is_empty()
+        !PcSide::busy(self) && !self.pc.has_output() && self.to_phone.is_empty()
     }
 }
 
@@ -118,7 +120,7 @@ impl Endpoint for VirtualPc {
             self.connected = false;
             ev.gone = true;
         }
-        if !self.connected && self.pc.busy() {
+        if !self.connected && PcSide::busy(self) {
             self.connected = true;
             self.n.clients += 1;
             ev.new = true;
@@ -176,7 +178,7 @@ impl Endpoint for VirtualPc {
     fn tick(&mut self, guest: Duration) {
         if guest < self.now {
             // the session went back (a snapshot loaded): the running job's exchange with the phone is lost
-            self.pc.stop_running(RESTORED);
+            self.pc.restored(RESTORED);
             self.to_phone.clear();
         }
         self.now = guest;
@@ -190,9 +192,7 @@ impl Endpoint for VirtualPc {
     }
 
     fn replug(&mut self) {
-        if self.pc.running().is_some() {
-            self.pc.stop_running(RESTORED);
-        }
+        self.pc.restored(RESTORED);
         self.to_phone.clear();
     }
 
@@ -202,8 +202,13 @@ impl Endpoint for VirtualPc {
 }
 
 impl PcSide for VirtualPc {
+    /// Over Bluetooth it is there for the phone though it has no job.
     fn busy(&self) -> bool {
-        self.pc.busy()
+        self.pc.busy() || self.pc.present()
+    }
+
+    fn idle(&self) -> bool {
+        !self.pc.active() && !self.pc.has_output() && self.to_phone.is_empty()
     }
 
     fn note_waiting(&mut self, text: &str) {
@@ -247,6 +252,13 @@ impl<E: Endpoint> Links<FarEnd<E>> {
         Ok((id, open))
     }
 
+    /// The virtual PC with its Bluetooth on, in the phone's reach though it has no job: the phone finds it, pairs with it
+    /// and sends it files. Returns the command that opens the link, when it was not open, for the frontend to give the
+    /// session at once.
+    pub fn near(&mut self, now: Duration) -> Option<Command> {
+        self.open_for_pc(LinkId::BT, || VirtualPc::new(Transport::Bluetooth, now))
+    }
+
     /// Stops the virtual PC's job `id` on the link of `t` with `why`, running or queued; one that ended stays as it ended.
     pub fn stop_job(&mut self, t: Transport, id: JobId, why: &str) {
         if let Some(l) = self.link(link_of(t)) {
@@ -256,14 +268,33 @@ impl<E: Endpoint> Links<FarEnd<E>> {
 
     /// Everything the virtual PC's jobs did since the last call, each with its link, FBUS's first.
     pub fn updates(&mut self, out: &mut Vec<(LinkId, Update)>) {
-        let mut ups = Vec::new();
         for id in LinkId::ALL {
-            if let Some(l) = self.link(id) {
-                l.endpoint_mut().pc_mut().drain(&mut ups);
-                out.extend(ups.drain(..).map(|u| (id, u)));
-            }
+            self.updates_of(id, out);
         }
     }
+
+    /// [`Links::updates`] of the link `id` alone.
+    pub fn updates_of(&mut self, id: LinkId, out: &mut Vec<(LinkId, Update)>) {
+        if let Some(l) = self.link(id) {
+            let mut ups = Vec::new();
+            l.endpoint_mut().pc_mut().drain(&mut ups);
+            out.extend(ups.into_iter().map(|u| (id, u)));
+        }
+    }
+}
+
+/// Puts the virtual PC in reach of the phone's Bluetooth ([`Links::near`]).
+///
+/// # Errors
+/// The board has no Bluetooth.
+pub fn near<E: Endpoint>(s: &mut Session, links: &mut Links<FarEnd<E>>) -> Result<(), String> {
+    if !s.link_available(LinkId::BT) {
+        return Err(String::from("this phone has no Bluetooth"));
+    }
+    if let Some(c) = links.near(crate::frontend::guest_of(s)) {
+        s.command(c);
+    }
+    Ok(())
 }
 
 /// Gives the virtual PC `job` on the link the job names, which the board must have. When the session was not opened

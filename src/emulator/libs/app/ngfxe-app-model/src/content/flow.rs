@@ -148,13 +148,15 @@ pub enum OnCable {
 }
 
 /// The links in order.
-const LANES: [Transport; 2] = [Transport::Fbus, Transport::Irda];
+const LANES: [Transport; 4] = [Transport::Fbus, Transport::Irda, Transport::Bluetooth, Transport::Usb];
 
 /// A link's place in [`LANES`].
 const fn lane(t: Transport) -> usize {
     match t {
         Transport::Fbus => 0,
         Transport::Irda => 1,
+        Transport::Bluetooth => 2,
+        Transport::Usb => 3,
     }
 }
 
@@ -184,7 +186,7 @@ pub struct Flow {
     next_id: u32,
     seq: u64,
     /// The item being installed on each link.
-    current: [Option<Box<Current>>; 2],
+    current: [Option<Box<Current>>; LANES.len()],
     /// No item begins on the cable: another has its turn.
     held: bool,
     lines: Vec<String>,
@@ -249,7 +251,7 @@ impl Flow {
             items: Vec::new(),
             next_id: 1,
             seq: 0,
-            current: [None, None],
+            current: Default::default(),
             held: false,
             lines: Vec::new(),
             changed: false,
@@ -509,7 +511,10 @@ impl Flow {
             | Update::Note { id, .. }
             | Update::Progress { id, .. }
             | Update::Counted { id, .. }
+            | Update::Asks { id, .. }
             | Update::Finished { id, .. } => *id,
+            // the air around the phone is no install's
+            Update::Bluetooth(_) => return,
         };
         if link != jl || id != jid {
             return;
@@ -546,7 +551,7 @@ impl Flow {
                         done: cur.sent_before,
                         total,
                     },
-                    Transport::Irda => Stage::WaitingLink {
+                    _ => Stage::WaitingLink {
                         words: infrared_words(e),
                     },
                 };
@@ -578,8 +583,8 @@ impl Flow {
                     ));
                 }
             }
-            // no install counts entries
-            Update::Counted { .. } => {}
+            // no install counts entries, and none goes by a link whose phone asks its person
+            Update::Counted { .. } | Update::Asks { .. } | Update::Bluetooth(_) => {}
             Update::Finished { result, .. } => {
                 if result.is_ok() {
                     cur.sent_before = cur.sent_before.saturating_add(cur.job_total);
@@ -763,7 +768,7 @@ impl Flow {
                                 words: match link {
                                     // the virtual PC takes the cable
                                     Transport::Fbus => String::from("cable"),
-                                    Transport::Irda => infrared_words(e),
+                                    _ => infrared_words(e),
                                 },
                             };
                             self.changed = true;

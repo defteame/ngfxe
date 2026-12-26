@@ -4009,6 +4009,7 @@ dependencies = [
  "ngfxe-digest",
  "ngfxe-emu-core",
  "ngfxe-emu-state",
+ "ngfxe-pc",
  "ngfxe-sounds",
 ]
 

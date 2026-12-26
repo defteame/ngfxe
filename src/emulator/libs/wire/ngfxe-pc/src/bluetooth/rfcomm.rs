@@ -3,7 +3,7 @@
 //! RFCOMM, serial lines side by side on one L2CAP channel (Bluetooth 1.1, part F:1, with TS 07.10 \[R\]).
 //!
 //! A frame: the address (which line, and who speaks), the control byte, the length of the information in one byte or
-//! two, in a line with credits the credits given, the information, and a check sum (TS 07.10, 5.2.1, §5.2.1.6). Line 0
+//! two, in a line with credits the credits given, the information, and a check sum (TS 07.10, 5.2.1 and 5.2.1.6). Line 0
 //! carries the multiplexer's own commands (§5.4.6).
 //!
 //! **A line opens** in four steps: the multiplexer itself (SABM on line 0, UA), the line's parameters (PN: the frame's

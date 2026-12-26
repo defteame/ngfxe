@@ -4,9 +4,10 @@
 //! log are the same in both (`docs/architecture/apps.md#content-install`).
 
 use alloc::format;
-use alloc::string::String;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 
-use crate::job::{Transport, Update};
+use crate::job::{Ask, Outcome, Transport, Update};
 
 /// The seed of the virtual PC's infrared station addresses ([`crate::Pc::new`] derives each job's): fixed, so a run's
 /// bytes are the same every time, natively and in the browser.
@@ -35,6 +36,19 @@ pub fn line(steps: u64, on: Transport, u: &Update) -> String {
             tenth(*done, *total) * 10
         ),
         Update::Counted { id, done, total } => format!("PC        step {steps} {on} job {id}: {done} of {total}"),
+        Update::Asks { id, what } => match what {
+            Ask::Accept => format!("PC        step {steps} {on} job {id}: the phone may ask to let the PC connect"),
+            Ask::Code(code) => format!("PC        step {steps} {on} job {id}: the phone may ask for the code {code}"),
+        },
+        Update::Bluetooth(e) => format!("PC        step {steps} {on}: {e}"),
+        // a file's bytes are not for the log
+        Update::Finished {
+            id,
+            result: Ok(Outcome::Files(answers)),
+        } => {
+            let each: Vec<String> = answers.iter().map(ToString::to_string).collect();
+            format!("PC        step {steps} {on} job {id} done: {}", each.join("; "))
+        }
         Update::Finished { id, result: Ok(o) } => format!("PC        step {steps} {on} job {id} done: {o:?}"),
         Update::Finished { id, result: Err(e) } => format!("PC        step {steps} {on} job {id} failed: {e}"),
     }

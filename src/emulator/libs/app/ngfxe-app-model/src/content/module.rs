@@ -30,12 +30,12 @@ use ngfxe_pc::{Job, JobId, Pc, Transport, Update};
 /// The links in the machine module's order: FBUS 0, IrDA 1.
 pub const LINKS: [Transport; 2] = [Transport::Fbus, Transport::Irda];
 
-/// A link's index here (the machine module's order).
-const fn index(t: Transport) -> usize {
-    match t {
-        Transport::Fbus => 0,
-        Transport::Irda => 1,
-    }
+/// The cable's place in [`LINKS`].
+const CABLE: usize = 0;
+
+/// A link's index here (the machine module's order); `None` for one the module does not have yet.
+fn index(t: Transport) -> Option<usize> {
+    LINKS.iter().position(|l| *l == t)
 }
 
 /// The engines, one per link, made when a job first needs one; the links the board has.
@@ -49,10 +49,9 @@ struct Engines {
 impl PcPort for Engines {
     fn run(&mut self, job: Job) -> Result<JobId, String> {
         let t = job.transport();
-        let k = index(t);
-        if !self.links[k] {
+        let Some(k) = index(t).filter(|&k| self.links[k]) else {
             return Err(format!("this phone has no {} link", t.name()));
-        }
+        };
         let now = self.now;
         let pc = self.pcs[k].get_or_insert_with(|| Pc::new(t, now, SEED));
         pc.push(job)
@@ -60,7 +59,7 @@ impl PcPort for Engines {
     }
 
     fn stop(&mut self, link: Transport, id: JobId) {
-        if let Some(pc) = self.pcs[index(link)].as_mut() {
+        if let Some(pc) = index(link).and_then(|k| self.pcs[k].as_mut()) {
             pc.stop(id, CANCELLED);
         }
     }
@@ -168,7 +167,7 @@ impl PcModule {
     }
 
     fn stop(&mut self, id: Option<JobId>) {
-        if let (Some(id), Some(pc)) = (id, self.engines.pcs[index(Transport::Fbus)].as_mut()) {
+        if let (Some(id), Some(pc)) = (id, self.engines.pcs[CABLE].as_mut()) {
             pc.stop(id, "stopped by the person");
         }
     }
@@ -241,7 +240,7 @@ impl PcModule {
             ups.extend(u.into_iter().map(|u| (LINKS[k], u)));
         }
         self.updates(&ups);
-        if back || seen[index(Transport::Fbus)].replugged {
+        if back || seen[CABLE].replugged {
             self.tasks.restored();
             self.flow.restored(RESTORED);
         }

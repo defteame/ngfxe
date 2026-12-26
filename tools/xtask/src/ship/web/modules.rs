@@ -332,8 +332,9 @@ const STUDIO_WASM_DIR: &str = "src/firmware-tools/libs/facade/ngfxe-fw-studio-cl
 /// with the 6230's line and what came with it (the adaptive sound buffer, the warm modules, the profile minute), most of
 /// the growth from 0.4.5's 1,601,306 B, and the 0.4.6 phones and changes after it.
 const MACHINE_BUDGET_BR: u64 = 1_911_000;
-/// The PC module's budget: 254,688 B brotli after `wasm-opt -O3` (133), with the WD2 builds' content descriptions.
-const PC_BUDGET_BR: u64 = 281_000;
+/// The PC module's budget: 311,523 B brotli after `wasm-opt -O3` (133), 57,046 B of them the PC's Bluetooth and the
+/// jobs over it.
+const PC_BUDGET_BR: u64 = 343_000;
 /// The sounds module's budget: 108,923 B brotli after `wasm-opt -O3` (133).
 const SOUNDS_BUDGET_BR: u64 = 120_000;
 /// The files module's budget: 379,607 B brotli after `wasm-opt -O3` (133), with every store's reader, the multimedia messages,

@@ -30,6 +30,11 @@ pub const NAME: &str = "virtual PC";
 pub trait PcSide: Endpoint {
     /// Whether it has work: it wants the cable.
     fn busy(&self) -> bool;
+    /// Whether nothing is under way though it has the cable or wants it: it is there for the phone, as a PC with
+    /// Bluetooth is.
+    fn idle(&self) -> bool {
+        false
+    }
     /// A note on its work that waits for the cable while a tool has it.
     fn note_waiting(&mut self, text: &str);
     /// Its link's name (`FBUS`, `IrDA`).
@@ -305,7 +310,8 @@ impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
         LinkId::ALL
             .into_iter()
             .filter_map(|id| self.link_ref(id))
-            .any(|l| l.endpoint().pc().busy())
+            .map(|l| l.endpoint().pc())
+            .any(|pc| pc.busy() && !pc.idle())
     }
 
     /// Whether a port is open for a tool on any link.
@@ -327,13 +333,13 @@ impl<E: Endpoint, P: PcSide> Links<Far<E, P>> {
         }
     }
 
-    /// Whether the PC's side has a cable: the slices are then a link pump's (1 ms), unpaced.
+    /// Whether the PC's side has a cable, and something is under way on it: the slices are then a link pump's (1 ms), unpaced.
     #[must_use]
     pub fn pc_active(&self) -> bool {
         LinkId::ALL
             .into_iter()
             .filter_map(|id| self.link_ref(id))
-            .any(|l| l.endpoint().pc_holds())
+            .any(|l| l.endpoint().pc_holds() && !l.endpoint().pc().idle())
     }
 
     /// The tool's endpoint of `link` from now on: `tool`, or none. When the session has no such link yet its far end is

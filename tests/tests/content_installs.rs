@@ -634,6 +634,7 @@ fn an_inbox_push_is_an_obex_push_and_folder_browsing_a_folder_put() {
     assert_eq!(
         first,
         Next::Run(Job::ObexPush {
+            on: ngfxe_pc::Transport::Irda,
             name: String::from("iris.vcf"),
             mime: Some(String::from("text/x-vcard")),
             data: card.clone(),

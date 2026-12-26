@@ -182,6 +182,7 @@ fn a_script_runs_its_requests_in_order_with_its_progress() {
 fn the_queue_runs_one_job_at_a_time_and_refuses_the_other_link() {
     let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 1);
     let push = Job::ObexPush {
+        on: Transport::Irda,
         name: String::from("a.vcf"),
         mime: None,
         data: vec![1],
@@ -412,6 +413,7 @@ fn a_push_over_the_air_arrives_whole_with_its_progress() {
     let mut pc = Pc::new(Transport::Irda, Duration::ZERO, 5);
     let id = pc
         .push(Job::ObexPush {
+            on: Transport::Irda,
             name: String::from("pictures/test.bin"),
             mime: Some(String::from("application/x-test")),
             data: data.clone(),

@@ -38,6 +38,7 @@ use alloc::vec::Vec;
 use core::time::Duration;
 
 use ngfxe_media::personal::When;
+use ngfxe_pc::Transport as On;
 use ngfxe_pc::fbus::Memory;
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Script, Step as Request};
@@ -654,6 +655,7 @@ impl Install {
                 let (name, data) = objects.remove(0);
                 self.doing = format!("pushing {name} over infrared");
                 Job::ObexPush {
+                    on: On::Irda,
                     name,
                     mime,
                     data,
