@@ -151,7 +151,7 @@ const noSubmenus = (ctx: Ctx) => ctx.narrow || ctx.flat === true;
 function popPortOf(p: PhoneSession): { choices: { value: string; label: string }[]; now: string } | null {
   const port = p.face.connectors.find((c) => c.kind === "pop-port");
   if (port === undefined || port.options.length === 0) return null;
-  return { choices: popPortChoices(port.options), now: popPortNow(p.face, p.status) };
+  return { choices: popPortChoices(port.options), now: p.popPortNext?.accessory ?? popPortNow(p.face, p.status) };
 }
 
 /** A command as a placement shows it now. */

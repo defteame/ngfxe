@@ -10,6 +10,7 @@ import { popPortChoices } from "./connectorWords";
 import { defaultOptions } from "./options";
 import {
   BASIC_HEADSET,
+  POP_PORT_FREE_MS,
   buttonIn,
   keptAfter,
   onLine,
@@ -20,6 +21,7 @@ import {
   popPortNow,
   popPortOptions,
   popPortSteps,
+  popPortWaits,
 } from "./plugs";
 
 /** The reference boards' three connectors, the Pop-Port taking a basic headset and three identified accessories; their
@@ -126,18 +128,33 @@ describe("the Pop-Port's one choice", () => {
     const car = status({ attached: [null, "car-kit", "sim-card"] });
     const both = status({ headset: true, attached: [null, "car-kit", "sim-card"] });
     // None after each kind: what is in pulled, both where both are
-    expect(popPortSteps(face, headset, "")).toEqual([BASIC_HEADSET]);
-    expect(popPortSteps(face, car, "")).toEqual(["car-kit"]);
-    expect(popPortSteps(face, both, "")).toEqual([BASIC_HEADSET, "car-kit"]);
-    expect(popPortSteps(face, status({}), "")).toEqual([]);
+    expect(popPortSteps(face, headset, "")).toEqual({ out: [BASIC_HEADSET], into: null });
+    expect(popPortSteps(face, car, "")).toEqual({ out: ["car-kit"], into: null });
+    expect(popPortSteps(face, both, "")).toEqual({ out: [BASIC_HEADSET, "car-kit"], into: null });
+    expect(popPortSteps(face, status({}), "")).toEqual({ out: [], into: null });
+    // into a free port: nothing to pull
+    expect(popPortSteps(face, status({}), "loopset")).toEqual({ out: [], into: "loopset" });
     // the basic headset after an identified accessory, and back
-    expect(popPortSteps(face, car, BASIC_HEADSET)).toEqual(["car-kit", BASIC_HEADSET]);
-    expect(popPortSteps(face, headset, "car-kit")).toEqual([BASIC_HEADSET, "car-kit"]);
-    // one identified accessory for another: it takes the other's place on the line
-    expect(popPortSteps(face, car, "loopset")).toEqual(["loopset"]);
+    expect(popPortSteps(face, car, BASIC_HEADSET)).toEqual({ out: ["car-kit"], into: BASIC_HEADSET });
+    expect(popPortSteps(face, headset, "car-kit")).toEqual({ out: [BASIC_HEADSET], into: "car-kit" });
+    // one identified accessory for another
+    expect(popPortSteps(face, car, "loopset")).toEqual({ out: ["car-kit"], into: "loopset" });
     // the same again: nothing
-    expect(popPortSteps(face, car, "car-kit")).toEqual([]);
-    expect(popPortSteps(face, headset, BASIC_HEADSET)).toEqual([]);
+    expect(popPortSteps(face, car, "car-kit")).toEqual({ out: [], into: null });
+    expect(popPortSteps(face, headset, BASIC_HEADSET)).toEqual({ out: [], into: null });
+  });
+
+  it("puts the next one in once the port has been free for a while of the phone's time", () => {
+    const car = status({ attached: [null, "car-kit", "sim-card"], guest_ms: 1000 });
+    const next = { accessory: "loopset", since: null };
+    expect(popPortWaits(face, car, next)).toBe(next);
+    const free = popPortWaits(face, status({ guest_ms: 1100 }), next);
+    expect(free).toEqual({ accessory: "loopset", since: 1100 });
+    if (free === null) return;
+    // paused, or not long enough yet
+    expect(popPortWaits(face, status({ guest_ms: 1100 }), free)).toBe(free);
+    expect(popPortWaits(face, status({ guest_ms: 1100 + POP_PORT_FREE_MS - 1 }), free)).toBe(free);
+    expect(popPortWaits(face, status({ guest_ms: 1100 + POP_PORT_FREE_MS }), free)).toBeNull();
   });
 
   it("knows what has a button for the headset's button to press", () => {

@@ -68,10 +68,10 @@ async function rowShots(p, dir) {
  *  cover the idle screen (the network sends them at first registration; every check is held to the idle screen under
  *  them), their machine times kept (`settings_note`). At the idle screen, the *Pop-Port* choice set to the car kit while
  *  the phone runs: the screen changes (the car icon), and the Phone menu's Car kit status (what ticks its item) and the
- *  phone's options keep it. Set to None: the idle screen again, no key pressed. The loopset: another icon. Then the
- *  phone is stopped and started from its memory: the loopset kept and back on the line, its icon on the idle screen.
- *  Screens are compared by shape, whatever the display's light (`sameScreen`, `changedScreen`).
- *  With `shots` (a folder), the row and the idle screen with the car kit are kept there. */
+ *  phone's options keep it. The loopset in its place: another icon. Set to None: the idle screen again, no key pressed.
+ *  The loopset once more. Then the phone is stopped and started from its memory: the loopset kept and back on the line,
+ *  its icon on the idle screen. Screens are compared by shape, whatever the display's light (`sameScreen`,
+ *  `changedScreen`). With `shots` (a folder), the row and the idle screen with the car kit are kept there. */
 export async function popPort({
   page,
   importDie,
@@ -127,6 +127,19 @@ export async function popPort({
     if (shots) writeFileSync(join(shots, "pop-port-idle-car-kit.png"), Buffer.from(carShown, "base64"));
     // what the Phone menu ticks its Car kit by: the status's accessory at the Pop-Port
     const menuTicked = ((await state(p))?.phone.attached ?? []).includes("car-kit");
+    // the loopset in the car kit's place
+    await set("loopset");
+    await kept("loopset");
+    await menuAway(p);
+    const swapped = await untilMachine(
+      p,
+      async () => {
+        const now = await screen(p);
+        return changedScreen(now, idle) && changedScreen(now, carShown) ? now : null;
+      },
+      "the loopset's icon in the car kit's place",
+      { guest: 15000 },
+    );
     // pulled out by the row, which the phone notices by itself
     await set("");
     await kept("");
@@ -134,10 +147,10 @@ export async function popPort({
     const out = await untilMachine(
       p,
       async () => (sameScreen(await screen(p), idle) ? true : null),
-      "the idle screen without the car kit",
+      "the idle screen with nothing in the Pop-Port",
       { guest: 15000 },
     );
-    // the loopset
+    // the loopset once more
     await set("loopset");
     await kept("loopset");
     await menuAway(p);
@@ -168,6 +181,7 @@ export async function popPort({
         ticked &&
         !!car &&
         menuTicked &&
+        !!swapped &&
         !!out &&
         !!loop &&
         !!again &&

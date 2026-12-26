@@ -87,17 +87,34 @@ export function popPortNow(face: Face, s: PhoneStatus): string {
   return line !== "" ? line : s.headset ? BASIC_HEADSET : "";
 }
 
-/** The accessories plugged in or pulled out (each a toggle, the core's `plug`) that take the running phone's Pop-Port to
- *  `want`: what is there and not wanted pulled first; an identified accessory put on the line takes the place of
- *  another there. */
-export function popPortSteps(face: Face, s: PhoneStatus, want: string): string[] {
+/** What takes the running phone's Pop-Port to `want` (each a toggle, the core's `plug`): `out`, what is there and not
+ *  wanted, pulled out; `into`, what is put in once the port has been free for [[POP_PORT_FREE_MS]], or at once where
+ *  nothing came out (null: nothing, or it is in already). */
+export function popPortSteps(face: Face, s: PhoneStatus, want: string): { out: string[]; into: string | null } {
   const line = onLine(face, s);
-  const steps: string[] = [];
-  if (s.headset && want !== BASIC_HEADSET) steps.push(BASIC_HEADSET);
-  if (line !== "" && line !== want && (want === "" || want === BASIC_HEADSET)) steps.push(line);
-  if (want === BASIC_HEADSET && !s.headset) steps.push(BASIC_HEADSET);
-  if (want !== "" && want !== BASIC_HEADSET && want !== line) steps.push(want);
-  return steps;
+  const out: string[] = [];
+  if (s.headset && want !== BASIC_HEADSET) out.push(BASIC_HEADSET);
+  if (line !== "" && line !== want) out.push(line);
+  const there = want === BASIC_HEADSET ? s.headset : want === line;
+  return { out, into: want === "" || there ? null : want };
+}
+
+/** How long the Pop-Port stays free between what is pulled out and what is put in its place, ms of the phone's time. In
+ *  no time the phones notice neither and keep the first one's icon; after 0.3 s every phone names the second. */
+export const POP_PORT_FREE_MS = 500;
+
+/** What waits to be put in the Pop-Port, and since when the port is free (the phone's time; null: not seen free yet). */
+export interface PopPortNext {
+  accessory: string;
+  since: number | null;
+}
+
+/** What waits, after the running phone's `s`: `next` still (`since` as `s` shows the port free), or null once it is to be
+ *  put in. */
+export function popPortWaits(face: Face, s: PhoneStatus, next: PopPortNext): PopPortNext | null {
+  if (popPortNow(face, s) !== "") return next;
+  if (next.since === null) return { ...next, since: s.guest_ms };
+  return s.guest_ms - next.since >= POP_PORT_FREE_MS ? null : next;
 }
 
 /** Whether the headset's button, the hook key, has something to press: the basic headset, or an identified accessory

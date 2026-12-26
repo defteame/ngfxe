@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 // The Pop-Port's one choice, in the configuration and in Actions' Connectors alike: none, the basic headset where the
 // phone takes one, or an identified accessory (`../../model/options/plugs.ts`'s mapping onto the options' `headset` and
-// `pop_port`). Before a start it sets the options; while the phone runs it plugs in and pulls out.
+// `pop_port`). Before a start it sets the options; while the phone runs it plugs in and pulls out, and
+// shows what was chosen while the one before is on its way out.
 
 import { NativeSelect, NativeSelectOption } from "@ngfxe/ui-kit/components/native-select";
 
 import type { Face, PhoneOptions, PhoneStatus } from "../../core/types";
 import { accessoryWords, popPortChoices } from "../../model/options/connectorWords";
 import { popPortChoiceOf, popPortNow, popPortOptions } from "../../model/options/plugs";
-import { useAppStore } from "../../store/context";
+import { useApp, useAppStore } from "../../store/context";
 
 /** The Pop-Port's choice; `now`: the running phone's status (its choice plugs and pulls), else `onSet` takes the
  *  options; `name`: the field's (the configuration's option, else a place's own). Nothing where the face has no
@@ -29,10 +30,11 @@ export function PopPortChoice({
   onSet?: (o: Pick<PhoneOptions, "headset" | "pop_port">) => void;
 }) {
   const store = useAppStore();
+  const next = useApp((s) => (now !== null ? (s.phone?.popPortNext?.accessory ?? null) : null));
   const port = face.connectors.find((c) => c.kind === "pop-port");
   if (port === undefined) return null;
   const choices = popPortChoices(port.options);
-  const value = now !== null ? popPortNow(face, now) : popPortChoiceOf(options);
+  const value = now !== null ? (next ?? popPortNow(face, now)) : popPortChoiceOf(options);
   const chosen = port.options.find((a) => a.identified && a.id === value);
   return (
     <>

@@ -539,14 +539,22 @@ describe("the configuration form", () => {
       [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
       [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
     ]);
-    // from the basic headset to an identified one: the headset out, the other in
+    // from the basic headset to an identified one: the headset out, shown as chosen, the other in once the port has
+    // been free for a while
     await choose("headset", "headset");
     cmd.mockClear();
     await choose("car-kit", "car-kit");
-    expect(cmd.mock.calls).toEqual([
-      [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
-      [{ cmd: "plug", connector: "pop-port", accessory: "car-kit" }],
-    ]);
+    expect(cmd.mock.calls).toEqual([[{ cmd: "plug", connector: "pop-port", accessory: "headset" }]]);
+    await waitFor(
+      () => {
+        expect(cmd.mock.calls).toEqual([
+          [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
+          [{ cmd: "plug", connector: "pop-port", accessory: "car-kit" }],
+        ]);
+      },
+      { timeout: 5000 },
+    );
+    expect(live.value).toBe("car-kit");
     expect(h.store.getState().phone?.status.headset).toBe(false);
   });
 

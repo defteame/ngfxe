@@ -522,10 +522,13 @@ describe("the connectors, a group of Actions", () => {
     expect(await button("Held down")).toBeInTheDocument();
     fireEvent.pointerUp(b, { button: 0, pointerId: 3 });
     expect(await button("Up")).toBeInTheDocument();
-    // the identified headset in: its button works alike
+    // the identified headset in, the port free before it (the demo machine's time stands still here): its button works
+    // alike
+    await choose("");
     await choose("identified-headset");
     expect(await button("Up")).toBeEnabled();
     // an identified accessory that is no headset: no headset
+    await choose("");
     await choose("car-kit");
     expect(await button("No headset")).toBeDisabled();
   });

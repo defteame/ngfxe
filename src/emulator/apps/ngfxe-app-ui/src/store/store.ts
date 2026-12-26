@@ -85,7 +85,7 @@ import { closedPageSlice } from "./closedPage";
 import { voteCardSlice } from "./voteCard";
 import { tryItSlice } from "./tryIt";
 import { COUNTS_KEY } from "./counts";
-import { keptAfter, popPortSteps } from "../model/options/plugs";
+import { keptAfter, popPortSteps, popPortWaits } from "../model/options/plugs";
 import { failed as failedSaves, listed, startedOrStopped, takenOver } from "../model/options/saved";
 import { feelSlice, followMotor, followVibra } from "./feel";
 import { runWindowCommand } from "./windowCommands";
@@ -535,6 +535,13 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const since = p?.poweringOff;
         if (since != null && (!status.powered || status.guest_ms - since > SWITCH_OFF_MS)) {
           patchPhone({ poweringOff: null });
+        }
+        // the Pop-Port's next one, put in once the phone has seen the port free
+        const next = p?.popPortNext;
+        if (p && next != null) {
+          const waits = popPortWaits(p.face, status, next);
+          if (waits !== next) patchPhone({ popPortNext: waits });
+          if (waits === null) get().choosePopPort(next.accessory);
         }
         // a link that asked for a free port has one: the phone keeps it
         const ports = p ? portsFound(p.options, status.links) : null;
@@ -1229,6 +1236,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             log: [],
             links: [],
             rewind: null,
+            popPortNext: null,
             session: ++sessions,
             startAsk: startAsked(from),
             options,
@@ -1506,8 +1514,18 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const p = get().phone;
         const port = p?.face.connectors.find((c) => c.kind === "pop-port");
         if (!p || port === undefined) return;
-        for (const accessory of popPortSteps(p.face, p.status, want))
+        // the one before is on its way out: only what goes in is chosen anew
+        if (p.popPortNext != null) {
+          patchPhone({ popPortNext: want === "" ? null : { ...p.popPortNext, accessory: want } });
+          return;
+        }
+        const plug = (accessory: string) => {
           get().phoneCommand({ cmd: "plug", connector: port.id, accessory });
+        };
+        const { out, into } = popPortSteps(p.face, p.status, want);
+        if (into !== null && out.length > 0) patchPhone({ popPortNext: { accessory: into, since: null } });
+        out.forEach(plug);
+        if (into !== null && out.length === 0) plug(into);
       },
 
       runCommand(c) {

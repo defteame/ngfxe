@@ -774,14 +774,16 @@ describe("the menus and dialogs", () => {
     await waitFor(() => {
       expect(h.store.getState().phone?.status.attached[1]).toBe("car-kit");
     });
-    // the headset takes the car kit's place, chosen alone; None pulls it out
+    // the headset takes the car kit's place, chosen alone: the car kit out, and the headset in once the port has been
+    // free for a moment, its choice shown at once; None pulls it out
     cmd.mockClear();
     await choices();
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Headset" }));
-    expect(cmd.mock.calls).toEqual([
-      [{ cmd: "plug", connector: "pop-port", accessory: "car-kit" }],
-      [{ cmd: "plug", connector: "pop-port", accessory: "headset" }],
-    ]);
+    expect(cmd.mock.calls).toEqual([[{ cmd: "plug", connector: "pop-port", accessory: "car-kit" }]]);
+    expect(h.store.getState().phone?.popPortNext?.accessory).toBe("headset");
+    await waitFor(() => {
+      expect(cmd).toHaveBeenLastCalledWith({ cmd: "plug", connector: "pop-port", accessory: "headset" });
+    });
     await waitFor(() => {
       expect(h.store.getState().phone?.status.headset).toBe(true);
     });

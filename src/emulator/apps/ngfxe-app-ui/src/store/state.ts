@@ -80,6 +80,7 @@ import type { VibraMotor } from "../model/feel/motor";
 import type { LightsHub } from "../model/lights/lights";
 import type { LogBook } from "../model/log/book";
 import type { MediaStart } from "../model/options/mediaLive";
+import type { PopPortNext } from "../model/options/plugs";
 import type { SavedOf } from "../model/options/saved";
 import type { SeenAt } from "../model/privacy/seen";
 import type { ThemeStage } from "@ngfxe/ui-tokens/theme";
@@ -187,6 +188,9 @@ export interface PhoneSession {
    *  until [[SWITCH_OFF_MS]] of its time went by without that (`pressPower`). The phone's state says "Switching off…":
    *  the core presses once the phone takes it, the start's own hold over, which on some phones is seconds later. */
   poweringOff?: number | null;
+  /** What was chosen for the Pop-Port while something else was in it, put in once the port has been free for a while
+   *  (`../model/options/plugs.ts`'s `popPortWaits`). Its choice shows it at once. */
+  popPortNext?: PopPortNext | null;
   /** The phone has been on in this session: off after that, its state says Off (before, it is still starting). */
   wasOn?: boolean;
   /** Whether it was asked to start, and hasn't yet (`../model/status/emptyBattery.ts`): what stays dark after that with
