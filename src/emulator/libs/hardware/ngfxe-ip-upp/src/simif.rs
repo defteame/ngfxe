@@ -8,7 +8,8 @@
 //! - `+02 SIMIFSER`: b1:0 etu = {372, 64, 32, 16} SIM clocks.
 //! - `+04 SIMIFDMAICVR`: storage.
 //! - `+06 SIMIFRAMCR`: b0 TX, b1 RX; b3..b5 are FIFO-reset strobes that self-clear.
-//! - `+08 SIMIFICVR`: arms a one-shot "unread ≥ ICVR + 1" RX interrupt.
+//! - `+08 SIMIFICVR`: a count less one. In RX it arms a one-shot "unread ≥ ICVR + 1" interrupt; in TX it announces the
+//!   first chunk's characters.
 //! - `+0A SIMIFRAMPAR`, `+0C SIMIFRAMPBR`: port A and port B data (on B a write pushes a TX byte, a read pops an RX
 //!   byte); `+0E/+10` the two port addresses.
 //! - `+12 SIMIFCOSR / +14 SIMIFCOCR`: a control set/clear pair; b11 is "the last TX chunk is queued".
@@ -17,6 +18,11 @@
 //! fix\]. A character takes 12 etu \[D, validated\]. The SIM clock comes from CTSISFSSR (8 → 3.25 MHz, 2 → 1.083 MHz
 //! on the 13 MHz CTSI clock) and runs only while CTSIMCUCC1 bit 9 is set. The card may answer ≥ 16 etu after the
 //! phone's last character began (ISO 7816-3). VCC is the UEM's (SUGR bit 3).
+//!
+//! In TX the driver writes ICVR as well, its first chunk's characters less one, and only then the characters \[C:fw\].
+//! That the block waits for so many before it raises a TX interrupt is read from the driver, not measured \[D: the
+//! write has no other use there, and the driver takes TX complete as the whole command sent\]: work that interrupts the
+//! driver between two characters lets the FIFO run empty with the command half written.
 //!
 //! Its time is scheduler events, handled by [`Simif::event`] when due. Its other inputs are the CTSI's clock
 //! ([`Simif::clock`]) and the UEM's supply ([`Simif::supply`]). The card is a port, [`SimContacts`], matching
@@ -178,7 +184,7 @@ pub struct Simif {
     pub rx_busy: bool,
     /// TX complete owed at the drain.
     pub turn_pending: bool,
-    /// The one-shot RX count is armed.
+    /// The one-shot RX count is armed; in TX, a count has been written since the FIFO's reset.
     pub icvr_armed: bool,
     /// The TX half-empty watermark fired since the last push.
     pub tx_wm_fired: bool,
@@ -409,6 +415,12 @@ impl Simif {
         self.paa.wrapping_sub(self.pba)
     }
 
+    /// In TX: the phone hasn't written all the characters it announced (ICVR + 1). Without a count of this turn's there
+    /// is nothing to wait for.
+    const fn tx_awaits_more(&self) -> bool {
+        self.icvr_armed && self.pba <= self.icvr
+    }
+
     // --- the engines -----------------------------------------------------------------------------------------------
 
     /// In RX, the count interrupt: when the unread bytes reach ICVR + 1 (armed, once), or half the FIFO (unarmed).
@@ -427,14 +439,14 @@ impl Simif {
         }
     }
 
-    /// Starts the next TX character when the transmitter is idle, in TX and clocked; with the FIFO empty, a queued last
-    /// chunk raises TX complete (once a turn).
+    /// Starts the next TX character when the transmitter is idle, in TX and clocked; with the FIFO empty, a last chunk
+    /// written whole raises TX complete (once a turn).
     fn tx_kick(&mut self, cx: &mut SimifCx<'_>) {
         if self.tx_busy || self.dir != 1 || !self.clk_on {
             return;
         }
         if self.fifo_level() == 0 {
-            if self.cos & COS_LAST_CHUNK != 0 && self.turn_pending {
+            if self.cos & COS_LAST_CHUNK != 0 && self.turn_pending && !self.tx_awaits_more() {
                 self.turn_pending = false;
                 self.gisr_set(cx.fx, GISR_TX_DONE);
             }
@@ -483,16 +495,19 @@ impl Simif {
                     c.rx(b);
                 }
                 let lvl = self.fifo_level();
+                let whole = !self.tx_awaits_more();
                 // TX half-empty watermark: the RAM refill handler pushes exactly 16 bytes per refill.
-                if lvl <= (RAM / 2) as u16 && lvl > 0 && self.cos & COS_LAST_CHUNK == 0 && !self.tx_wm_fired {
+                if whole && lvl <= (RAM / 2) as u16 && lvl > 0 && self.cos & COS_LAST_CHUNK == 0 && !self.tx_wm_fired {
                     self.tx_wm_fired = true;
                     self.gisr_set(cx.fx, GISR_TX_REFILL);
                 }
                 if lvl == 0 {
-                    if self.cos & COS_LAST_CHUNK != 0 {
+                    // Not written whole: the driver was interrupted between two characters, and the turn goes on with
+                    // its next one.
+                    if whole && self.cos & COS_LAST_CHUNK != 0 {
                         self.turn_pending = false;
                         self.gisr_set(cx.fx, GISR_TX_DONE);
-                    } else {
+                    } else if whole {
                         self.turn_pending = true;
                         self.gisr_set(cx.fx, GISR_TX_REFILL);
                     }
@@ -657,6 +672,10 @@ impl Simif {
             self.paa = 0;
             self.pba = 0;
             self.turn_pending = false;
+            // a count left over from receiving says nothing about this turn
+            if v & 3 == 1 {
+                self.icvr_armed = false;
+            }
         }
         self.ramcr = (v & !0x0038) as u16;
         self.dir = if v & 2 != 0 {
@@ -675,10 +694,11 @@ impl Simif {
     fn rd_icvr(&mut self, _: &Access, _: &mut Effects) -> u32 {
         u32::from(self.icvr)
     }
-    fn wr_icvr(&mut self, _: &Access, fx: &mut Effects, v: u32) {
+    fn wr_icvr(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.icvr = v as u16;
         self.icvr_armed = true;
         self.rx_check(fx);
+        self.tx_over(a, fx);
     }
     fn rd_rampar(&mut self, _: &Access, _: &mut Effects) -> u32 {
         u32::from(self.rampar)
@@ -718,12 +738,19 @@ impl Simif {
     }
     fn wr_cosr(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.cos |= v as u16;
-        // "last chunk queued" set after the FIFO already drained: complete now.
-        if v & u32::from(COS_LAST_CHUNK) != 0
+        if v & u32::from(COS_LAST_CHUNK) != 0 {
+            self.tx_over(a, fx);
+        }
+    }
+    /// Completes a turn whose FIFO drained before the phone had said that nothing follows ("last chunk queued", or a
+    /// new count that is reached).
+    fn tx_over(&mut self, a: &Access, fx: &mut Effects) {
+        if self.cos & COS_LAST_CHUNK != 0
             && self.dir == 1
             && self.fifo_level() == 0
             && !self.tx_busy
             && self.turn_pending
+            && !self.tx_awaits_more()
         {
             self.turn_pending = false;
             self.gisr_set(fx, GISR_TX_DONE);

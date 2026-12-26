@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The SIM UART's half of the SIM device test, driven as the RH-20 SIM driver drives it: nothing moves until VSIM and
-//! the SIM clock are on, TX is paced one character-time apart, the ATR raises FIQ id 9 on the ICVR count, and GISR is
-//! write-1-to-clear. The card's half is `src/emulator/libs/hardware/ngfxe-part-sim/tests/card.rs`.
+//! the SIM clock are on, TX is paced one character-time apart, the ATR raises FIQ id 9 on the ICVR count, a turn ends
+//! only once the characters it announced are out, and GISR is write-1-to-clear. The card's half is
+//! `src/emulator/libs/hardware/ngfxe-part-sim/tests/card.rs`.
 //!
 //! Neither `ngfxe-ip-upp::simif` nor `ngfxe-part-sim` depends on the other, so the test lives here, with the node's
 //! wrapper putting the card behind SIMIF's `SimContacts`.
@@ -16,6 +17,11 @@ use ngfxe_part_sim::{MiniSim, SimCard};
 
 /// The machine clock.
 const MACHINE_HZ: u64 = 26_000_000;
+/// One character on the line and a little more: 12 etu of 372 clocks of 8 ticks.
+const CHARACTER: u64 = 12 * 372 * 8 + 100;
+/// GISR: more characters wanted, and the turn's last one out.
+const REFILL: u32 = 0x0004;
+const TX_DONE: u32 = 0x0008;
 
 /// The built-in card, no PIN.
 fn card_fresh() -> Card {
@@ -91,6 +97,158 @@ impl Fix {
         self.sif
             .clock(&mut SimifCx::of(&mut self.bench.cx), sfssr, on, Some(&mut port));
     }
+
+    /// The card in the holder, powered and clocked, its answer to reset read.
+    fn with_card() -> Fix {
+        let mut b = Fix::new();
+        b.sif.attach_card(true);
+        b.wr(0x06, 0x0038 | 0x0002);
+        b.wr(0x08, 4);
+        b.uem(0x0008, 0x0000);
+        b.clock(8, true);
+        b.run_ticks(250_000);
+        for _ in 0..5 {
+            let _ = b.rd(0x0C);
+        }
+        b.wr(0x00, 0x0010);
+        assert_eq!((b.sif.n_rx, b.rd(0x00)), (5, 0));
+        b
+    }
+
+    /// The start of a turn as the driver makes it: the FIFO reset into TX, whether the first chunk is all, and its
+    /// `count`, if it is announced.
+    fn send(&mut self, last: bool, count: Option<u32>) {
+        self.wr(0x06, 0x0079);
+        self.wr(if last { 0x12 } else { 0x14 }, 0x0800);
+        if let Some(n) = count {
+            self.wr(0x08, n - 1);
+        }
+    }
+
+    /// Characters written one behind the other.
+    fn push(&mut self, bytes: &[u8]) {
+        for &x in bytes {
+            self.wr(0x0C, u32::from(x));
+        }
+    }
+
+    /// The turn round to RX for one character, and that character.
+    fn answer(&mut self) -> u32 {
+        self.wr(0x00, TX_DONE);
+        self.wr(0x06, 0x000E);
+        self.wr(0x08, 0);
+        self.run_ticks(3 * CHARACTER);
+        assert_eq!(self.rd(0x00), 0x0010, "one character read");
+        self.wr(0x00, 0x0010);
+        self.rd(0x0C)
+    }
+}
+
+/// Work that interrupts the driver between two characters of a command, for longer than one takes on the line, ends
+/// nothing: the FIFO is empty, and the command goes on with its next character. Both of a command's turns: the five
+/// characters of its header and the two that follow the card's answer to it.
+#[test]
+fn a_pause_within_a_command_does_not_end_it() {
+    let mut b = Fix::with_card();
+    let raised = b.fiq().raises(wiring::SIMIF_FIQ.0);
+
+    b.send(true, Some(5));
+    b.push(&[0xA0]);
+    b.run_ticks(2 * CHARACTER);
+    assert_eq!(
+        (b.sif.n_tx, b.rd(0x00)),
+        (1, 0),
+        "the first is out, the turn isn't over"
+    );
+    b.push(&[0xA4, 0x00]);
+    b.run_ticks(5 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (3, 0), "nor after another pause");
+    assert_eq!(
+        b.fiq().raises(wiring::SIMIF_FIQ.0),
+        raised,
+        "nothing asks for the driver"
+    );
+    b.push(&[0x00, 0x02]);
+    b.run_ticks(CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (4, 0), "written whole, one character left");
+    b.run_ticks(CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (5, TX_DONE));
+    assert_eq!(b.fiq().raises(wiring::SIMIF_FIQ.0), raised + 1);
+    assert_eq!(b.answer(), 0xA4, "the card has the whole header");
+
+    b.send(true, Some(2));
+    b.push(&[0x3F]);
+    b.run_ticks(2 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (6, 0));
+    assert_eq!(b.card.engine().n_apdu(), 0);
+    b.push(&[0x00]);
+    b.run_ticks(2 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (7, TX_DONE));
+    assert_eq!(b.card.engine().n_apdu(), 1, "the card has the whole command");
+}
+
+/// A driver that announces no count: the FIFO running empty ends the turn. A count left over from receiving is none.
+#[test]
+fn without_a_count_the_empty_fifo_ends_the_turn() {
+    let mut b = Fix::with_card();
+    b.wr(0x06, 0x0038 | 0x0002);
+    b.wr(0x08, 4); // five characters that never come
+    b.send(true, None);
+    b.push(&[0xA0]);
+    b.run_ticks(2 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (1, TX_DONE));
+}
+
+/// A count written anew within a turn takes the first one's place, for the whole turn: a smaller one that is reached
+/// ends it at once, a larger one keeps it open.
+#[test]
+fn a_new_count_within_a_turn_is_the_one_that_counts() {
+    let mut b = Fix::with_card();
+    b.send(true, Some(5));
+    b.push(&[0xA0, 0xA4]);
+    b.run_ticks(3 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (2, 0));
+    b.wr(0x08, 1); // two in all
+    assert_eq!(b.rd(0x00), TX_DONE);
+
+    b.wr(0x00, TX_DONE);
+    b.send(true, Some(1));
+    b.push(&[0xA0]);
+    b.wr(0x08, 1); // two after all
+    b.run_ticks(2 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (3, 0));
+    b.push(&[0xA4]);
+    b.run_ticks(2 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (4, TX_DONE));
+}
+
+/// A command longer than the FIFO: the driver announces the first chunk, 16 to 31 characters, and answers each request
+/// for more with 16. The first request waits until the first chunk is written, or those 16 would go into a FIFO that
+/// has no room for them. The rest is as it was: at half the FIFO, then at its end, and "that was all" ends the turn.
+#[test]
+fn a_long_command_asks_for_more_only_once_its_first_chunk_is_written() {
+    let mut b = Fix::new(); // no card: the line alone
+    b.clock(8, true);
+    let bytes: Vec<u8> = (0..36).collect();
+    b.send(false, Some(20));
+    b.push(&bytes[..1]);
+    b.run_ticks(2 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (1, 0), "nothing asked for yet");
+    b.push(&bytes[1..20]);
+    b.run_ticks(2 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (3, 0), "17 left");
+    b.run_ticks(CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (4, REFILL), "16 left: half the FIFO");
+    b.wr(0x00, REFILL);
+    b.push(&bytes[20..]);
+    b.run_ticks(16 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (20, REFILL));
+    b.wr(0x00, REFILL);
+    b.wr(0x12, 0x0800); // that was all
+    b.run_ticks(15 * CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (35, 0));
+    b.run_ticks(CHARACTER);
+    assert_eq!((b.sif.n_tx, b.rd(0x00)), (36, TX_DONE));
 }
 
 #[test]
