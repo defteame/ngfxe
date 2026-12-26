@@ -10,7 +10,8 @@
 //! writes a fresh table there. A golden move names each line it moves old → new.
 //!
 //! With the TIKU trials enabled, a second table (shapes-tiku.tsv) checks those boards on a synthetic little-endian
-//! image, with their own DSP modes. The original UPP table and the two-node proof run in both builds.
+//! image, with their own DSP modes; with the WD2 trials a third (shapes-wd2.tsv) checks theirs on a synthetic core. The
+//! original UPP table and the two-node proof run in every build.
 
 #![allow(clippy::print_stderr)]
 
@@ -128,6 +129,31 @@ const TIKU: Cases = Cases {
              # Modes are null, lle and lle+all (GPRS, host internet, push to talk, relay, streaming, services,\n\
              # broadcast and mail).\n\
              # Re-record with NGFXE_TRIAL_RECORD and the tiku feature on tests/tests/section_shapes.rs.\n",
+    two_nodes: false,
+};
+
+#[cfg(feature = "wd2")]
+const WD2: Cases = Cases {
+    family: "wd2",
+    modes: &[
+        ("lle", &["--dsp", "lle"]),
+        (
+            "lle+all",
+            &[
+                "--dsp",
+                "lle",
+                "--battery",
+                "50",
+                "--net",
+                "gprs=1,internet=host,poc=on,relay=on,stream=on,services=on,mail=on",
+            ],
+        ),
+    ],
+    image: || ngfxe_testkit::synth::wd2::core(7).file,
+    header: "# WD2 section shapes at reset on a synthetic core. Columns and order as in shapes.tsv.\n\
+             # Modes are lle and lle+all (a modelled cell, GPRS, host internet, push to talk, relay, streaming,\n\
+             # services and mail).\n\
+             # Re-record with NGFXE_TRIAL_RECORD and the wd2 feature on tests/tests/section_shapes.rs.\n",
     two_nodes: false,
 };
 
@@ -734,6 +760,8 @@ fn the_tables_cover_every_registered_board() {
         &UPP,
         #[cfg(feature = "tiku")]
         &TIKU,
+        #[cfg(feature = "wd2")]
+        &WD2,
     ];
     let mut tested = cases.into_iter().flat_map(Cases::boards).collect::<Vec<_>>();
     let mut boards = CATALOGUE.boards().map(|b| b.id).collect::<Vec<_>>();
@@ -756,6 +784,12 @@ fn the_tiku_section_shapes_are_the_recorded_ones() {
         "shapes-tiku.tsv",
         include_str!("../golden/schema/shapes-tiku.tsv"),
     );
+}
+
+#[cfg(feature = "wd2")]
+#[test]
+fn the_wd2_section_shapes_are_the_recorded_ones() {
+    check_table(&WD2, "shapes-wd2.tsv", include_str!("../golden/schema/shapes-wd2.tsv"));
 }
 
 fn check_table(cases: &Cases, record: &str, golden: &str) {

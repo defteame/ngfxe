@@ -599,6 +599,25 @@ pub(super) static STEPS: &[Row] = &[
              procedure table with its row, or what it says of and makes from a build's two installers",
         ),
     ),
+    // as the tiku family's row: it needs no firmware
+    Row::new(
+        "features-wd2-tables",
+        "check-features: the section shapes with the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "section_shapes",
+                "--locked",
+            ],
+            "with the wd2 family on (ngfxe-tests' feature wd2) a section of a phone's snapshot is not its recorded line",
+        ),
+    ),
     // the wd2 family's factory trial, its synthetic pair (the 7610's legs, ignored, are the default tier's), and the
     // restart trial's synthetic phone (its legs on the phones' dies, ignored, are the long tier's)
     Row::new(

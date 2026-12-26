@@ -1187,6 +1187,7 @@ features-catalogue-with-tiku fast
 features-assembly-with-wd2 fast
 features-assembly-wd2-lle fast
 features-factory-with-wd2 fast
+features-wd2-tables fast
 features-wd2-trials fast
 features-session-with-wd2 fast
 features-wd2-identify-trial fast
