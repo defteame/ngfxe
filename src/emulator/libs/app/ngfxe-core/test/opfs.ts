@@ -35,9 +35,9 @@
 // requests it names (a folder or a file looked up, a file's access handle or its `File`, a folder's listing, a
 // move), as a browser whose storage has stopped answering: how a test holds back a stage of the core's work; each
 // request held is in the tally. Given `slow`, a move or a file's access handle is answered only after the time it
-// names, or once the promise it gives settles (a storage slow to answer). Given `unreadable`, a file it names is there
-// and gives neither an access handle nor its bytes, and with `"lookup"` is not even looked up (`NotReadableError`,
-// `UnknownError`: a storage that fails for a moment).
+// names, or once the promise it gives settles (a storage slow to answer), and given `slowLookup`, so is a file's
+// look-up. Given `unreadable`, a file it names is there and gives neither an access handle nor its bytes, and with
+// `"lookup"` is not even looked up (`NotReadableError`, `UnknownError`: a storage that fails for a moment).
 // Two cores on one stand-in are two tabs of one browser: what `getDirectory()` gives belongs to the tab named last
 // (`asTab`), every request says whose it is, and `changed` is told of each change and its tab. `bytesRead` is told of
 // each read through an access handle. `askedOpen` answers for the `File` of a file that has an access handle open: it is
@@ -108,6 +108,9 @@ const lateness = (late: Late): Promise<unknown> =>
 
 /** When the stand-in answers a move or an access handle (`installOpfs`'s `slow`), by the path (a move's, where to). */
 let slowRequest: (path: string, what: "move" | "handle", tab: string) => Late = () => 0;
+
+/** When the stand-in answers a file's look-up (`installOpfs`'s `slowLookup`), by the path and whether it is to be made. */
+let slowLook: (path: string, create: boolean, tab: string) => Late = () => 0;
 
 /** The files that do not read (`installOpfs`'s `unreadable`): by the path from the root, and whether it is the lookup. */
 let unread: (path: string, lookup: boolean, tab: string) => boolean = () => false;
@@ -517,6 +520,10 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
     if (held(this.#tally, this.#child(name), "file", this.tab)) {
       return never();
     }
+    const late = slowLook(this.#child(name), options.create === true, this.tab);
+    if (late !== 0) {
+      await lateness(late);
+    }
     await turn();
     checkRead(this.#child(name), true, this.tab);
     this.#check();
@@ -634,6 +641,7 @@ export function installOpfs(
     refuse = () => false,
     hold = () => false,
     slow = () => 0,
+    slowLookup = () => 0,
     unreadable = () => false,
     changed: told = () => undefined,
     bytesRead: toldOfRead = () => undefined,
@@ -652,6 +660,8 @@ export function installOpfs(
     /** How long a move to the path given, or an access handle of the file there, waits for its answer, ms, or what it
      *  waits for (a storage slow to answer). */
     slow?: (path: string, what: "move" | "handle", tab: string) => Late;
+    /** The same for a file's look-up: its path, and whether a missing one is to be made. */
+    slowLookup?: (path: string, create: boolean, tab: string) => Late;
     /** The files given last written an hour ago (a browser's storage from a session before). */
     aged?: boolean;
   } = {},
@@ -659,6 +669,7 @@ export function installOpfs(
   refuseWrite = refuse;
   holdRequest = hold;
   slowRequest = slow;
+  slowLook = slowLookup;
   unread = unreadable;
   changed = told;
   bytesRead = toldOfRead;

@@ -919,11 +919,12 @@ impl Store {
     pub async fn connect(choice: StoreChoice, silent: impl Fn(bool) + 'static) -> Result<Store, String> {
         let heard = Heard::new(Rc::new(silent));
         match choice {
-            StoreChoice::Opfs => Store::opfs().await,
+            // boxed, here and below, so a caller's frame stays small
+            StoreChoice::Opfs => Box::pin(Store::opfs()).await,
             StoreChoice::Idb => Store::idb(heard).await,
             StoreChoice::Memory => Ok(Store::Memory(MemoryStorage::new())),
             StoreChoice::Auto => {
-                match Store::opfs().await {
+                match Box::pin(Store::opfs()).await {
                     Ok(s) => return Ok(s),
                     Err(e) => web_sys::console::warn_1(&JsValue::from_str(&format!(
                         "ngfxe core: OPFS unavailable ({e}); trying IndexedDB"
@@ -992,14 +993,33 @@ impl Store {
             started: js_sys::Date::now(),
         };
         // a synchronous handle must open here (a worker of a secure context): tried on a scratch file, whose file
-        // handle also says whether files can be moved here
+        // handle also says whether files can be moved here. It is one of this core's temporaries: under a name all cores
+        // share, another that starts at this moment removes it between the look-up and the opening, and this one would
+        // go on without the phones, in IndexedDB, or take it that no file can be moved. One left by a page closed here
+        // goes at a later start, as any temporary does (`clear_stale`)
         let s = Store::Opfs(o.clone());
-        let f = s.open(".probe").await?;
+        let scratch = o.temp();
+        let f = match s.open(&scratch).await {
+            Ok(f) => f,
+            Err(e) => {
+                // the file is made by then, and empty: removed as it is, since no handle opens to empty it through, and
+                // beside the start, which goes on in IndexedDB however long the storage takes
+                let root = o.root.clone();
+                wasm_bindgen_futures::spawn_local(async move {
+                    if let Some((folder, name)) = scratch.rsplit_once('/')
+                        && let Ok(d) = Store::dir(&root, &[folder], false).await
+                    {
+                        let _ = JsFuture::from(d.remove_entry(name)).await;
+                    }
+                });
+                return Err(e);
+            }
+        };
         f.close();
-        o.moves = Store::file(&o.root, ".probe", false)
+        o.moves = Store::file(&o.root, &scratch, false)
             .await
             .is_ok_and(|fh| Reflect::get(&fh, &JsValue::from_str("move")).is_ok_and(|m| m.is_function()));
-        let _ = s.remove(".probe").await;
+        let _ = s.remove(&scratch).await;
         o.clear_stale().await;
         Ok(Store::Opfs(o))
     }

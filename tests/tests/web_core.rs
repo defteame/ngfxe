@@ -2125,6 +2125,40 @@ fn no_file_the_browser_has_deleted_is_closed() {
     }
 }
 
+/// Pages opened at the same moment all have the phones, as a browser restores its tabs (`opfs-together.ts`): each core
+/// tries the storage on a scratch file of its own, however slow the browser is to answer one of them, and each writes
+/// its files whole, moved into place. A scratch file that a closed page left goes at a later start.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn pages_opened_at_once_all_have_the_phones() {
+    let test = "web_core::pages_opened_at_once_all_have_the_phones";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-together.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--image")
+        .arg(&die)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from opfs-together.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
+    assert_eq!(r["ok"], true, "{test}: {r}");
+}
+
 /// What a tab still writes into a phone's folder as another tab takes the phone over (`opfs-take-over.ts`): each write a
 /// page makes by itself, a start's and a stop's, on its way to a slow storage at that moment. It ends before the other
 /// tab's start reads the folder, which says that it waits; so that tab runs the memory its folder holds, never one

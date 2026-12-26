@@ -45,6 +45,20 @@ describe("partial files", () => {
     expect(tally.stuck).toEqual([]);
   });
 
+  it("tabs that start at once all keep their parts, and leave no scratch file", async () => {
+    const tally = installOpfs();
+    const stores = await Promise.all([partials(), partials(), partials()]);
+    expect(stores.map((s) => s.kind)).toEqual(["OPFS", "OPFS", "OPFS"]);
+    expect([...opfsFiles().keys()]).toEqual([]);
+    expect(tally.refused).toEqual([]);
+  });
+
+  it("where no handle opens, parts are kept in memory and no scratch file stays", async () => {
+    installOpfs(new Map(), { unreadable: (_, lookup) => !lookup });
+    expect((await partials()).kind).toBe("memory");
+    expect([...opfsFiles().keys()]).toEqual([]);
+  });
+
   it("a part already gone is no error", async () => {
     const tally = installOpfs();
     const store = await partials();

@@ -152,6 +152,28 @@ class OpfsPartials implements Partials {
   }
 }
 
+/** Whether a synchronous handle opens at `root` (a worker of a secure context), tried on a scratch file, as the core's
+ *  storage tries. The file is this worker's own: under a name all tabs share, one tab removes the file another is
+ *  opening. It is among the core's temporaries (`store.rs`'s `WRITING`), so one a closed page left goes at a later
+ *  start. */
+async function opensAt(root: DirHandle, p: OpfsPartials): Promise<boolean> {
+  const folder = ".writing";
+  const name = `${Date.now().toString(16)}-${Math.floor(Math.random() * 2 ** 32).toString(16)}-part`;
+  try {
+    const f = await p.open(`${folder}/${name}`);
+    await f.close();
+    await p.remove(`${folder}/${name}`);
+    return true;
+  } catch {
+    // the file is made by then, and empty: removed as it is, since no handle opens to empty it through
+    await root
+      .getDirectoryHandle(folder)
+      .then((d) => d.removeEntry(name))
+      .catch(() => undefined);
+    return false;
+  }
+}
+
 class MemoryPartials implements Partials {
   readonly kind = "memory";
   private readonly files = new Map<string, Uint8Array>();
@@ -190,21 +212,18 @@ export function memoryPartials(): Partials {
   return new MemoryPartials();
 }
 
-/** Partial files in the origin-private file system when a synchronous handle opens here (tried on a scratch file,
- *  as the core's storage tries), else in memory. */
+/** Partial files in the origin-private file system when a synchronous handle opens here, else in memory. */
 export async function partials(): Promise<Partials> {
   const storage = (globalThis as { navigator?: { storage?: { getDirectory?: () => Promise<unknown> } } }).navigator
     ?.storage;
   if (storage?.getDirectory) {
     try {
       const top = (await storage.getDirectory()) as DirHandle;
-      const p = new OpfsPartials(await top.getDirectoryHandle(ROOT, { create: true }));
-      const f = await p.open("dies/.partial/.probe");
-      await f.close();
-      await p.remove("dies/.partial/.probe");
-      return p;
+      const root = await top.getDirectoryHandle(ROOT, { create: true });
+      const p = new OpfsPartials(root);
+      if (await opensAt(root, p)) return p;
     } catch {
-      // no synchronous handles here: memory
+      // no file system here: memory
     }
   }
   return new MemoryPartials();
