@@ -1678,6 +1678,10 @@ impl crate::journal::JournalFile for SyncFile {
         SyncFile::read_all(self)
     }
 
+    fn read_at(&self, at: u64, n: usize) -> Result<Vec<u8>, String> {
+        SyncFile::read_at(self, at, n)
+    }
+
     fn write_at(&self, at: u64, bytes: &[u8]) -> Result<(), String> {
         SyncFile::write_at(self, at, bytes)
     }

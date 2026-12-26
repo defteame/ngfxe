@@ -30,6 +30,10 @@ name = "native_image"
 required-features = ["tiku", "native"]
 
 [[test]]
+name = "native_stop"
+required-features = ["tiku", "native"]
+
+[[test]]
 name = "xlat_store"
 required-features = ["tiku"]
 

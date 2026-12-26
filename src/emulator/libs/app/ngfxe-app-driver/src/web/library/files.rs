@@ -13,7 +13,7 @@ use wasm_bindgen::JsValue;
 use super::config::save_recent;
 use super::kept_images;
 use super::power::{read_kept, snapshot_start};
-use super::scan::{refresh, row};
+use super::scan::{nand_lost, nand_of, refresh, row};
 use super::{
     FILE_MS, NO_STORE, STAGE_MS, keeper_caught_up, not_answered, now_unix, storage_silent, store_of, wait_for_keeper,
     within,
@@ -28,7 +28,7 @@ use ngfxe_app_model::travel;
 use ngfxe_app_proto::protocol::ImportFor;
 use ngfxe_app_shell::cards::{RowKey, phone_key};
 use ngfxe_app_shell::intake;
-use ngfxe_app_shell::journal::Committed;
+use ngfxe_app_shell::journal::{Committed, MediaRead};
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::startdie::NO_START_DIE;
 use ngfxe_app_shell::storage::Storage as _;
@@ -457,6 +457,16 @@ async fn forget_state(w: &Shared, store: &Store, d: &PhoneDir) -> Result<(), Str
         return Err("stop it first.".to_owned());
     }
     let own = owner::claim(w, d, owner::CLAIM_MS).await.ok_or(owner::OPEN_ELSEWHERE)?;
+    let gone = forget_files(w, store, d).await;
+    own.let_go().await;
+    gone
+}
+
+/// The files of the kept state in `d`, which this tab holds, removed.
+///
+/// # Errors
+/// Why it stays, with nothing of it gone: the storage's words for its die.
+pub(super) async fn forget_files(w: &Shared, store: &Store, d: &PhoneDir) -> Result<(), String> {
     // the die first: while it is there the phone is as it was, its journal and clock with it
     let gone = store.remove(&d.die()).await;
     if gone.is_ok() {
@@ -469,7 +479,6 @@ async fn forget_state(w: &Shared, store: &Store, d: &PhoneDir) -> Result<(), Str
         }
         super::media::forget_beside(store, &d.die()).await;
     }
-    own.let_go().await;
     gone
 }
 
@@ -511,8 +520,8 @@ async fn read_sure(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String>
     }
 }
 
-/// A phone folder's die and journal as Export reads them ([`ngfxe_app_shell::journal::read_committed`]), each by
-/// `read_sure`: a file open here through its one handle (it is shared), one another tab holds as it stands.
+/// A phone folder's die, its NAND and its journal as Export reads them ([`ngfxe_app_shell::journal::read_committed`]),
+/// each by `read_sure`: a file open here through its one handle (it is shared), one another tab holds as it stands.
 pub(in crate::web) struct Kept<'a> {
     pub(in crate::web) store: &'a Store,
     pub(in crate::web) dir: &'a PhoneDir,
@@ -531,15 +540,29 @@ impl ngfxe_app_shell::journal::FolderReads for Kept<'_> {
         Ok(out)
     }
 
-    async fn die(&self) -> Result<Option<Vec<u8>>, String> {
-        let path = self.dir.die();
-        let b = read_sure(self.store, &path).await;
-        b.map_err(|e| format!("{}: {e}", layout::name_of(&path)))
+    async fn media(&self) -> Result<Option<MediaRead>, String> {
+        let read = async |path: String| {
+            let b = read_sure(self.store, &path).await;
+            b.map_err(|e| format!("{}: {e}", layout::name_of(&path)))
+        };
+        let die = self.dir.die();
+        let Some(bytes) = read(die.clone()).await? else {
+            return Ok(None);
+        };
+        if let Some(nand) = read(nand_of(&die)).await? {
+            return Ok(Some((bytes, nand)));
+        }
+        let record = ngfxe_app_shell::web::phones::record_of(self.store, self.dir).await;
+        let lost = match record.filter(|r| !r.image.is_empty()) {
+            Some(r) => nand_lost(self.store, &die, &r.image).await,
+            None => false,
+        };
+        Ok((!lost).then(|| (bytes, Vec::new())))
     }
 }
 
-/// A phone folder's memory as it was last kept (the running phone's of another tab too: [`Kept`]), and when, in
-/// milliseconds since 1970 where its clock's file says; `None`: it has none.
+/// A phone folder's memory as it was last kept (the running phone's of another tab too: [`Kept`]), its NAND after its
+/// die, and when, in milliseconds since 1970 where its clock's file says; `None`: it has none.
 ///
 /// # Errors
 /// The storage's words.
@@ -549,7 +572,13 @@ pub(in crate::web) async fn kept_state(
 ) -> Result<Option<(Vec<u8>, Option<f64>)>, String> {
     let kept = Kept { store, dir };
     let read = within(STAGE_MS, ngfxe_app_shell::journal::read_committed(&kept)).await;
-    let Some(Committed { die, with }) = read.ok_or_else(|| not_answered("reading the phone's memory"))?? else {
+    let Some(Committed {
+        mut die,
+        mut nand,
+        with,
+        ..
+    }) = read.ok_or_else(|| not_answered("reading the phone's memory"))??
+    else {
         return Ok(None);
     };
     // the clock kept with it, newer than its file while the phone runs
@@ -567,6 +596,7 @@ pub(in crate::web) async fn kept_state(
     let at = clock
         .and_then(|b| ngfxe_host::rtc::parse(&b).ok())
         .map(|s| s.saved_unix as f64 * 1_000.0);
+    die.append(&mut nand);
     Ok((!die.is_empty()).then_some((die, at)))
 }
 
@@ -719,6 +749,7 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
     // read through its one handle)
     let journal_paths = dir.journal();
     let die_path = dir.die();
+    let nand_path = nand_of(&die_path);
     let kept = Kept {
         store: &store,
         dir: &dir,
@@ -741,7 +772,7 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
     };
     let with = state.as_ref().map_or(&[][..], |s| s.with.as_slice());
     // a phone that never ran (no memory kept, none committed) carries the memory it would start with
-    let first = if state.is_none() && !files.iter().any(|r| format!("{}/{r}", dir.path) == die_path) {
+    let first = if state.is_none() {
         // boxed: its reads' future is large and would otherwise sit in this frame
         match within(STAGE_MS, Box::pin(first_memory(&store, &dir))).await {
             Some(Ok(first)) => first,
@@ -792,10 +823,10 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
         // a file open here (the running phone's kept die, the log the keeper is writing) is read through its one handle
         // (`store`'s owners), never a second
         let newer = with.iter().find(|(r, _)| *r == rel).map(|(_, b)| b.clone());
-        let read = if path == die_path {
-            // gone since the walk (the phone reset)
+        let read = if path == die_path || path == nand_path {
+            // gone since the walk (the phone reset), or a die without its NAND
             let Some(s) = &state else { continue };
-            Some(Ok(Some(s.die.clone())))
+            Some(Ok(Some(if path == die_path { &s.die } else { &s.nand }.clone())))
         } else if newer.is_some() {
             Some(Ok(newer))
         } else {
@@ -806,7 +837,11 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
             return;
         };
         let b = match read {
-            Ok(Some(b)) => b,
+            Ok(Some(mut b)) => {
+                let added = state.iter().flat_map(|s| &s.added).filter(|a| a.path == rel);
+                added.for_each(|a| a.lay_on(&mut b));
+                b
+            }
             // gone since the walk (a replay pruned)
             Ok(None) => continue,
             Err(e) => {

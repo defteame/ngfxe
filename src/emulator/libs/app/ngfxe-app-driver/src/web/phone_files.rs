@@ -210,16 +210,12 @@ pub(super) async fn read(w: &Shared, key: &str) {
         card(&port, &b, 0);
     }
     match Box::pin(library::kept_state(&store, &dir)).await {
-        Ok(Some((mut die, at))) => {
+        Ok(Some((die, at))) => {
             let at_sim = ngfxe_emu_session::open::media::beside(&dir.die(), ngfxe_emu_session::open::media::SIM);
             let Ok(read) = answered(&port, store.read(&at_sim)).await else {
                 return;
             };
             sim(&port, read.ok().flatten().as_deref());
-            let Ok(mut nand) = answered(&port, nand_beside(&store, &dir.die())).await else {
-                return;
-            };
-            die.append(&mut nand);
             let Ok(elsewhere) = answered(&port, owner::held(w, &dir)).await else {
                 return;
             };
@@ -285,15 +281,10 @@ async fn image_of(
     let Some(mut image) = answered(port, store.read(&key)).await?.ok().flatten() else {
         return Ok(None);
     };
-    image.append(&mut answered(port, nand_beside(store, &key)).await?);
+    // the NAND beside it, which the reader takes after it
+    let nand = answered(port, store.read(&library::nand_of(&key))).await?;
+    image.append(&mut nand.ok().flatten().unwrap_or_default());
     Ok(Some((image, factory)))
-}
-
-/// The NAND kept beside the die `die` (`upp.nand` beside `upp.nor`), which the reader takes after it; empty for a phone that
-/// has none.
-async fn nand_beside(store: &Store, die: &str) -> Vec<u8> {
-    let at = ngfxe_emu_session::open::media::beside(die, crate::kept::NAND);
-    store.read(&at).await.ok().flatten().unwrap_or_default()
 }
 
 /// What tells the phone's pre-built files: its folder's `prebuilt.tsv`, else the flash image it was made from, whose

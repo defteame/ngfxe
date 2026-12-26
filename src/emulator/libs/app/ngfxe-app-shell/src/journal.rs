@@ -7,6 +7,10 @@
 //! wrote, nor one it is made to survive, and a SIM card or a clock of another moment than the die is none the phone was
 //! ever in.
 //!
+//! A phone with a NAND beside its die (the 6230's `upp.nand`) has its blocks in the same records, after the die's, as
+//! if the two files were one ([`Media`]): neither is ever of another moment than the other. A memory card's file is
+//! added to at its end ([`Added`]): what a state adds is in its record too, and goes into the file with the blocks.
+//!
 //! Two journal files beside the die ([`FILES`]), used in turn. A commit ([`Journal::commit`]):
 //!
 //! 1. the record (the blocks that changed since the last commit, plus those of a commit not seen to finish reaching the
@@ -25,7 +29,10 @@
 //!
 //! A phone that starts from another state than the folder's (a snapshot) has its die written whole and at once. The files
 //! that go with it are in a record made before that, for that die alone ([`Journal::begin`]: it names the die's digest):
-//! until the die is there the record is none, and from then on it is the newest.
+//! until the die is there the record is none, and from then on it is the newest. A NAND can't change at that one moment
+//! with the die, so a phone that has one is given such a state as any other: what differs from the folder's is a
+//! commit. Where the folder has no die yet, the NAND is written first and the die last, since a NAND alone is no
+//! memory.
 
 use ngfxe_digest::Sha256;
 
@@ -34,6 +41,8 @@ pub const FILES: [&str; 2] = ngfxe_app_model::store::layout::JOURNAL;
 
 /// A record's first bytes.
 const MAGIC: &[u8; 4] = b"NGJ2";
+/// Those of a record with additions to a file's end.
+const MAGIC_3: &[u8; 4] = b"NGJ3";
 /// Those of a record of blocks alone, as ngfxe 0.3.1 and before wrote them.
 const MAGIC_1: &[u8; 4] = b"NGJ1";
 
@@ -48,6 +57,46 @@ const DIGEST: usize = 32;
 /// A small file kept with the die: its path in the phone's folder, and its bytes whole.
 pub type With = (String, Vec<u8>);
 
+/// What a state adds at the end of a file kept with the die (a memory card's changed pieces: `ngfxe_card::Addition`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Added {
+    /// The file's path in the phone's folder.
+    pub path: String,
+    /// Where: the end of all it held. What lies there already is the rest of a write that was cut short.
+    pub at: u64,
+    /// The eight bytes before that, as a number: it is the file this was made for.
+    pub after: u64,
+    /// The bytes.
+    pub bytes: Vec<u8>,
+}
+
+impl Added {
+    /// Where those eight bytes lie.
+    fn before(&self) -> u64 {
+        self.at.saturating_sub(8)
+    }
+
+    /// Lays it on `file`, the file's bytes read whole, where that is the file it was made for.
+    pub fn lay_on(&self, file: &mut Vec<u8>) {
+        let [from, at] = [self.before(), self.at].map(|n| usize::try_from(n).unwrap_or(usize::MAX));
+        if file.get(from..at).is_some_and(|b| b == self.after.to_le_bytes()) {
+            file.truncate(at);
+            file.extend_from_slice(&self.bytes);
+        }
+    }
+
+    /// Lays it on the open `file`; whether that is the file it was made for.
+    fn lay<F: JournalFile>(&self, file: &F) -> Result<bool, String> {
+        if file.read_at(self.before(), 8)? != self.after.to_le_bytes() {
+            return Ok(false);
+        }
+        file.truncate(self.at)?;
+        file.write_at(self.at, &self.bytes)?;
+        file.flush()?;
+        Ok(true)
+    }
+}
+
 /// A file the journal works on: the kept die, a journal file (the web storage's open file; a test's own).
 pub trait JournalFile {
     /// Its size.
@@ -60,6 +109,11 @@ pub trait JournalFile {
     /// # Errors
     /// The storage's.
     fn read_all(&self) -> Result<Vec<u8>, String>;
+    /// Its `n` bytes from `at` on, fewer where it ends before.
+    ///
+    /// # Errors
+    /// The storage's.
+    fn read_at(&self, at: u64, n: usize) -> Result<Vec<u8>, String>;
     /// `bytes` written at `at`.
     ///
     /// # Errors
@@ -77,6 +131,72 @@ pub trait JournalFile {
     fn flush(&self) -> Result<(), String>;
 }
 
+/// A phone's kept media, open: its die, and the NAND beside it where it has one, whose bytes go on where the die's end.
+/// A die with a NAND after it is a whole number of blocks long.
+#[derive(Debug)]
+pub struct Media<'a, F> {
+    /// The die.
+    pub die: &'a F,
+    /// Its NAND.
+    pub nand: Option<&'a F>,
+    /// The memory card in its slot, whose file is added to.
+    pub card: Option<&'a F>,
+}
+
+impl<F> Clone for Media<'_, F> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<F> Copy for Media<'_, F> {}
+
+impl<F: JournalFile> Media<'_, F> {
+    /// The lengths a record for these may name: with the NAND, and the die's alone (ngfxe 0.4.6 and before kept a
+    /// NAND beside them).
+    fn lens(&self) -> Result<Vec<u64>, String> {
+        let die = self.die.size()?;
+        Ok(match self.nand {
+            Some(n) => vec![die, die + n.size()?],
+            None => vec![die],
+        })
+    }
+
+    /// The digest of the first `len` bytes, one of [`Media::lens`].
+    fn digest(&self, len: u64) -> Result<[u8; DIGEST], String> {
+        let die = self.die.read_all()?;
+        let nand = match self.nand {
+            Some(n) if len > die.len() as u64 => n.read_all()?,
+            _ => Vec::new(),
+        };
+        Ok(digest_of(&[&die, &nand]))
+    }
+
+    /// Writes blocks, each at its offset, into the files they are of.
+    fn lay<'b>(&self, blocks: impl Iterator<Item = (u64, &'b [u8])>) -> Result<(), String> {
+        let die = self.die.size()?;
+        let mut into = [false; 2];
+        for (at, b) in blocks {
+            match self.nand {
+                Some(n) if at >= die => {
+                    n.write_at(at - die, b)?;
+                    into[1] = true;
+                }
+                _ => {
+                    self.die.write_at(at, b)?;
+                    into[0] = true;
+                }
+            }
+        }
+        for (f, written) in [Some(self.die), self.nand].into_iter().zip(into) {
+            if let Some(f) = f.filter(|_| written) {
+                f.flush()?;
+            }
+        }
+        Ok(())
+    }
+}
+
 /// The bytes of block `i` of a die of `len` bytes, by blocks of `block`.
 fn span(i: usize, block: usize, len: usize) -> core::ops::Range<usize> {
     let at = (i * block).min(len);
@@ -88,27 +208,44 @@ fn span(i: usize, block: usize, len: usize) -> core::ops::Range<usize> {
 pub struct State<'a> {
     /// The die whole.
     pub image: &'a [u8],
-    /// The size its changes are told in.
+    /// The NAND beside it, whole; empty for a phone that has none.
+    pub nand: &'a [u8],
+    /// The size their changes are told in.
     pub block: usize,
-    /// The blocks that differ from the last state kept, rising.
+    /// The blocks that differ from the last state kept, rising: the die's, then the NAND's, numbered on from them.
     pub changed: &'a [usize],
     /// The files kept with it, all of them whole.
     pub with: &'a [With],
+    /// What it adds to the memory card's file.
+    pub added: &'a [Added],
+}
+
+impl<'a> State<'a> {
+    /// The bytes of block `i`, and where they lie.
+    fn at(&self, i: usize) -> (u64, &'a [u8]) {
+        let at = i * self.block;
+        let bytes = match at.checked_sub(self.image.len()) {
+            Some(n) if !self.nand.is_empty() => &self.nand[span(n / self.block, self.block, self.nand.len())],
+            _ => &self.image[span(i, self.block, self.image.len())],
+        };
+        (at as u64, bytes)
+    }
 }
 
 /// The record of commit `seq`: `s.changed` (rising, each a block of `s.image`) and `s.with`; for the die whose digest
 /// `only` is alone, where it is given.
 #[must_use]
 pub fn encode(seq: u64, s: &State<'_>, only: Option<&[u8; DIGEST]>) -> Vec<u8> {
-    let (image, block, blocks) = (s.image, s.block, s.changed);
+    let blocks = s.changed;
     let small = |n: usize| u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes();
-    let data: usize = blocks.iter().map(|&i| span(i, block, image.len()).len()).sum();
+    let data: usize = blocks.iter().map(|&i| s.at(i).1.len()).sum();
     let files: usize = s.with.iter().map(|(n, b)| 8 + n.len() + b.len()).sum();
-    let mut out = Vec::with_capacity(HEAD_2 + 4 * blocks.len() + data + files + DIGEST);
-    out.extend_from_slice(MAGIC);
+    let added: usize = s.added.iter().map(|a| 24 + a.path.len() + a.bytes.len()).sum();
+    let mut out = Vec::with_capacity(HEAD_2 + 4 * blocks.len() + data + files + 4 + added + DIGEST);
+    out.extend_from_slice(if s.added.is_empty() { MAGIC } else { MAGIC_3 });
     out.extend_from_slice(&seq.to_le_bytes());
-    out.extend_from_slice(&(image.len() as u64).to_le_bytes());
-    out.extend_from_slice(&small(block));
+    out.extend_from_slice(&((s.image.len() + s.nand.len()) as u64).to_le_bytes());
+    out.extend_from_slice(&small(s.block));
     out.extend_from_slice(&small(blocks.len()));
     out.extend_from_slice(&small(s.with.len()));
     out.extend_from_slice(only.unwrap_or(&[0; DIGEST]));
@@ -116,13 +253,24 @@ pub fn encode(seq: u64, s: &State<'_>, only: Option<&[u8; DIGEST]>) -> Vec<u8> {
         out.extend_from_slice(&small(i));
     }
     for &i in blocks {
-        out.extend_from_slice(&image[span(i, block, image.len())]);
+        out.extend_from_slice(s.at(i).1);
     }
     for (name, bytes) in s.with {
         out.extend_from_slice(&small(name.len()));
         out.extend_from_slice(&small(bytes.len()));
         out.extend_from_slice(name.as_bytes());
         out.extend_from_slice(bytes);
+    }
+    if !s.added.is_empty() {
+        out.extend_from_slice(&small(s.added.len()));
+    }
+    for a in s.added {
+        out.extend_from_slice(&small(a.path.len()));
+        out.extend_from_slice(&small(a.bytes.len()));
+        out.extend_from_slice(&a.at.to_le_bytes());
+        out.extend_from_slice(&a.after.to_le_bytes());
+        out.extend_from_slice(a.path.as_bytes());
+        out.extend_from_slice(&a.bytes);
     }
     let sum = digest(&out);
     out.extend_from_slice(&sum);
@@ -131,8 +279,15 @@ pub fn encode(seq: u64, s: &State<'_>, only: Option<&[u8; DIGEST]>) -> Vec<u8> {
 
 /// The digest of `bytes`.
 fn digest(bytes: &[u8]) -> [u8; DIGEST] {
+    digest_of(&[bytes])
+}
+
+/// The digest of `parts`, one after another.
+fn digest_of(parts: &[&[u8]]) -> [u8; DIGEST] {
     let mut h = Sha256::new();
-    h.update(bytes);
+    for p in parts {
+        h.update(p);
+    }
     let mut out = [0; DIGEST];
     out.copy_from_slice(&h.finalize()[..]);
     out
@@ -143,7 +298,7 @@ fn digest(bytes: &[u8]) -> [u8; DIGEST] {
 pub struct Record<'a> {
     /// Its commit's sequence number.
     pub seq: u64,
-    /// The die's length it was written for.
+    /// The die's length it was written for, with its NAND's.
     pub die_len: u64,
     /// The digest of the die it is for alone; `None`: for the folder's, whatever it has taken of it.
     pub only: Option<[u8; DIGEST]>,
@@ -151,6 +306,8 @@ pub struct Record<'a> {
     pub blocks: Vec<(u64, &'a [u8])>,
     /// The files, each its path in the phone's folder and its bytes.
     pub with: Vec<(&'a str, &'a [u8])>,
+    /// What it adds to the memory card's file, in order.
+    pub added: Vec<Added>,
 }
 
 impl Record<'_> {
@@ -180,7 +337,8 @@ pub fn parse(bytes: &[u8]) -> Option<Record<'_>> {
     let magic = bytes.get(..4)?;
     let old = magic == MAGIC_1;
     let head = if old { HEAD } else { HEAD_2 };
-    if bytes.len() < head + DIGEST || (!old && magic != MAGIC) {
+    let adds = magic == MAGIC_3;
+    if bytes.len() < head + DIGEST || (!old && !adds && magic != MAGIC) {
         return None;
     }
     let seq = u64_at(bytes, 4)?;
@@ -221,29 +379,46 @@ pub fn parse(bytes: &[u8]) -> Option<Record<'_>> {
             at = to;
         }
     }
+    let mut added = Vec::new();
+    if adds {
+        let n = u32_at(bytes, at)?;
+        at += 4;
+        for _ in 0..n {
+            let [name, data] = [u32_at(bytes, at)?, u32_at(bytes, at + 4)?].map(|n| n as usize);
+            let from = (at + 24).checked_add(name)?;
+            let to = from.checked_add(data)?;
+            added.push(Added {
+                path: core::str::from_utf8(bytes.get(at + 24..from)?).ok()?.to_owned(),
+                at: u64_at(bytes, at + 8)?,
+                after: u64_at(bytes, at + 16)?,
+                bytes: bytes.get(from..to)?.to_vec(),
+            });
+            at = to;
+        }
+    }
     (at == body).then_some(Record {
         seq,
         die_len,
         only,
         blocks,
         with,
+        added,
     })
 }
 
-/// The newest whole record of the journal files' `contents` for a die of `die_len` bytes: its file's index and the
-/// record. A record for one die alone is taken only where that is the die (`die`: the digest of the one there). `None`:
-/// none holds one.
+/// The newest whole record of the journal files' `contents` for a die of one of the lengths `lens` ([`Media`]): its
+/// file's index and the record. A record for one die alone is taken only where that is the die (`die`: the digest of
+/// that many bytes of the one there). `None`: none holds one.
 pub fn newest<'a>(
     contents: &[&'a [u8]],
-    die_len: u64,
-    mut die: impl FnMut() -> Option<[u8; DIGEST]>,
+    lens: &[u64],
+    mut die: impl FnMut(u64) -> Option<[u8; DIGEST]>,
 ) -> Option<(usize, Record<'a>)> {
     let mut best: Option<(usize, Record<'a>)> = None;
-    let mut sum = None;
     for (slot, &b) in contents.iter().enumerate() {
-        if let Some(r) = parse(b).filter(|r| r.die_len == die_len)
+        if let Some(r) = parse(b).filter(|r| lens.contains(&r.die_len))
             && best.as_ref().is_none_or(|(_, n)| r.seq > n.seq)
-            && (r.only.is_none() || r.only == *sum.get_or_insert_with(&mut die))
+            && (r.only.is_none() || r.only == die(r.die_len))
         {
             best = Some((slot, r));
         }
@@ -251,34 +426,52 @@ pub fn newest<'a>(
     best
 }
 
-/// The record's blocks laid over `image` (a die read whole): the state it commits, as an export takes it.
-pub fn overlay(r: &Record<'_>, image: &mut [u8]) {
+/// The record's blocks laid over `image` and the `nand` after it (a phone's media read whole): the state it commits, as
+/// an export takes it.
+pub fn overlay(r: &Record<'_>, image: &mut [u8], nand: &mut [u8]) {
     for &(at, b) in &r.blocks {
         let at = usize::try_from(at).unwrap_or(usize::MAX);
-        if let Some(d) = image.get_mut(at..at + b.len()) {
+        let to = match at.checked_sub(image.len()) {
+            Some(at) => nand.get_mut(at..at.saturating_add(b.len())),
+            None => image.get_mut(at..at + b.len()),
+        };
+        if let Some(d) = to {
             d.copy_from_slice(b);
         }
     }
 }
 
-/// The state a die read whole commits (`image`, read as it stands, for example while the phone commits, between two
-/// reads of the journal's files, `before` and `after`): when the two reads agree, the newest whole record laid over it
-/// ([`overlay`]) and the files kept with it; when they do not, `None` and the image untouched, to be read again. A
-/// record's blocks reach the die only after it is committed, so a die read while no record was being committed holds
-/// nothing newer than the newest record then, and that record laid over it is the committed state, whatever part of it
-/// the die had taken. A record committed between the reads may have reached the die part-way, and the older one laid over
-/// it would leave a mix of two states.
+/// The state a die read whole commits (`image`, and the `nand` beside it, read as they stand, for example while the
+/// phone commits, between two reads of the journal's files, `before` and `after`): when the two reads agree, the newest
+/// whole record laid over it ([`overlay`]), the files kept with it and what it adds to the memory card's; when they do
+/// not, `None` and the image untouched, to be read again. A record's blocks reach the die only after it is committed,
+/// so a die read while no record was being committed holds nothing newer than the newest record then, and that record
+/// laid over it is the committed state, whatever part of it the die had taken. A record committed between the reads may
+/// have reached the die part-way, and the older one laid over it would leave a mix of two states.
 #[must_use]
-pub fn committed(before: &[&[u8]], image: &mut [u8], after: &[&[u8]]) -> Option<Vec<With>> {
+pub fn committed(
+    before: &[&[u8]],
+    image: &mut [u8],
+    nand: &mut [u8],
+    after: &[&[u8]],
+) -> Option<(Vec<With>, Vec<Added>)> {
     if before != after {
         return None;
     }
-    let found = newest(before, image.len() as u64, || Some(digest(image)));
-    Some(found.map_or_else(Vec::new, |(_, r)| {
-        overlay(&r, image);
-        r.files()
+    let die = image.len() as u64;
+    let lens = [die, die + nand.len() as u64];
+    let found = newest(before, &lens, |len| {
+        let nand: &[u8] = if len > die { nand } else { &[] };
+        Some(digest_of(&[image, nand]))
+    });
+    Some(found.map_or_else(Default::default, |(_, r)| {
+        overlay(&r, image, nand);
+        (r.files(), r.added)
     }))
 }
+
+/// A phone's die read whole, and the NAND beside it (empty for a phone that has none).
+pub type MediaRead = (Vec<u8>, Vec<u8>);
 
 /// A folder's kept die and journal as a reader of its committed state reads them ([`read_committed`]): the storage's
 /// own reads (the web's OPFS or IndexedDB, a test's files).
@@ -288,11 +481,12 @@ pub trait FolderReads {
     /// # Errors
     /// The storage's. A file that is there and does not read may hold the newest record: never told as an empty one.
     fn journal(&self) -> impl Future<Output = Result<Vec<Vec<u8>>, String>>;
-    /// The die whole as it stands; `None` where there is none.
+    /// The die and its NAND as they stand; `None` where there is no die, or one that is no memory without the NAND that is
+    /// not there.
     ///
     /// # Errors
     /// The storage's.
-    fn die(&self) -> impl Future<Output = Result<Option<Vec<u8>>, String>>;
+    fn media(&self) -> impl Future<Output = Result<Option<MediaRead>, String>>;
 }
 
 /// How many times [`read_committed`] reads a die between two reads of its journal before it gives up, each time because
@@ -304,8 +498,12 @@ pub const COMMITTED_TRIES: u32 = 5;
 pub struct Committed {
     /// Its die.
     pub die: Vec<u8>,
+    /// The NAND beside it; empty for a phone that has none.
+    pub nand: Vec<u8>,
     /// The files kept with it that are newer than the folder's own, or not there yet.
     pub with: Vec<With>,
+    /// What the memory card's file may not have yet ([`Added::lay_on`]).
+    pub added: Vec<Added>,
 }
 
 /// A folder's state as last committed (what *Export phone instance* zips): its die read whole between two reads of its
@@ -318,14 +516,14 @@ pub struct Committed {
 pub async fn read_committed<F: FolderReads>(folder: &F) -> Result<Option<Committed>, String> {
     for _ in 0..COMMITTED_TRIES {
         let before = folder.journal().await?;
-        let Some(mut die) = folder.die().await? else {
+        let Some((mut die, mut nand)) = folder.media().await? else {
             return Ok(None);
         };
         let after = folder.journal().await?;
         let b: Vec<&[u8]> = before.iter().map(Vec::as_slice).collect();
         let a: Vec<&[u8]> = after.iter().map(Vec::as_slice).collect();
-        if let Some(with) = committed(&b, &mut die, &a) {
-            return Ok(Some(Committed { die, with }));
+        if let Some((with, added)) = committed(&b, &mut die, &mut nand, &a) {
+            return Ok(Some(Committed { die, nand, with, added }));
         }
     }
     Err(format!(
@@ -342,18 +540,19 @@ pub struct Recovered {
     pub with: Vec<With>,
 }
 
-/// A die opened: the newest whole record of the `journal` files is written into `die` and flushed. Returns that record's
-/// place and its files, or `None` when there was none. The caller writes the files, and empties the journal after.
+/// A die opened: the newest whole record of the `journal` files is written into `media` and flushed. Returns that
+/// record's place and its files, or `None` when there was none. The caller writes the files, and empties the journal
+/// after.
 ///
 /// # Errors
 /// The storage's: the die is then as it was, or part-way to the record's state, written again at the next opening.
-pub fn recover<F: JournalFile>(die: &F, journal: &[&F]) -> Result<Option<Recovered>, String> {
-    let die_len = die.size()?;
+pub fn recover<F: JournalFile>(media: Media<'_, F>, journal: &[&F]) -> Result<Option<Recovered>, String> {
+    let lens = media.lens()?;
     let contents = journal.iter().map(|f| f.read_all()).collect::<Result<Vec<_>, _>>()?;
     let views: Vec<&[u8]> = contents.iter().map(Vec::as_slice).collect();
     let mut unread = None;
-    let found = newest(&views, die_len, || match die.read_all() {
-        Ok(b) => Some(digest(&b)),
+    let found = newest(&views, &lens, |len| match media.digest(len) {
+        Ok(d) => Some(d),
         Err(e) => {
             unread = Some(e);
             None
@@ -365,11 +564,14 @@ pub fn recover<F: JournalFile>(die: &F, journal: &[&F]) -> Result<Option<Recover
     let Some((slot, r)) = found else {
         return Ok(None);
     };
-    for &(at, b) in &r.blocks {
-        die.write_at(at, b)?;
-    }
-    if !r.blocks.is_empty() {
-        die.flush()?;
+    media.lay(r.blocks.iter().copied())?;
+    // a card's file that is another now (the card taken out, or written anew since) is not what they were made for
+    if let Some(card) = media.card {
+        for a in &r.added {
+            if !a.lay(card)? {
+                break;
+            }
+        }
     }
     Ok(Some(Recovered {
         newest: (r.seq, slot),
@@ -396,6 +598,8 @@ pub struct Journal {
     newest: Option<(u64, usize)>,
     /// The newest record's blocks the die was not seen to take (its application failed or was cut short).
     behind: Vec<usize>,
+    /// The newest record's additions the memory card's file was not seen to take.
+    unlaid: Vec<Added>,
     /// The newest record's files.
     with: Vec<With>,
 }
@@ -421,6 +625,7 @@ impl Journal {
         Journal {
             newest: Some(r.newest),
             behind: Vec::new(),
+            unlaid: Vec::new(),
             with: r.with,
         }
     }
@@ -431,62 +636,81 @@ impl Journal {
     }
 
     /// A die about to be written whole over the folder's, with the files `with`: a record of them for that die alone
-    /// (`image`), made before it is there, so die and files change at one moment.
+    /// (`image`, with the `nand` there already), made before it is there, so die and files change at one moment.
     ///
     /// # Errors
     /// The storage's: the folder holds the last state, whole.
-    pub fn begin<F: JournalFile>(&mut self, journal: [&F; 2], image: &[u8], with: Vec<With>) -> Result<(), String> {
+    pub fn begin<F: JournalFile>(
+        &mut self,
+        journal: [&F; 2],
+        (image, nand): (&[u8], &[u8]),
+        with: Vec<With>,
+    ) -> Result<(), String> {
         let (seq, slot) = self.next();
         let s = State {
             image,
+            nand,
             block: 1,
             changed: &[],
             with: &with,
+            added: &[],
         };
-        let record = encode(seq, &s, Some(&digest(image)));
+        let record = encode(seq, &s, Some(&digest_of(&[image, nand])));
         put(journal[slot], &record).inspect_err(|_| {
             let _ = journal[slot].truncate(0);
         })?;
         *self = Journal {
             newest: Some((seq, slot)),
             behind: Vec::new(),
+            unlaid: Vec::new(),
             with,
         };
         Ok(())
     }
 
     /// Commits the state `s`: its changed blocks, plus the blocks the die is behind on, and its files, recorded into the
-    /// file not holding the newest record; then its blocks written into `die`.
-    pub fn commit<F: JournalFile>(&mut self, die: &F, journal: [&F; 2], s: &State<'_>) -> Commit {
+    /// file not holding the newest record; then its blocks written into `media`.
+    pub fn commit<F: JournalFile>(&mut self, media: Media<'_, F>, journal: [&F; 2], s: &State<'_>) -> Commit {
+        if !s.nand.is_empty() && !s.image.len().is_multiple_of(s.block) {
+            return Commit::NotKept(String::from("the die is no whole number of blocks long"));
+        }
         let mut blocks: Vec<usize> = s.changed.iter().chain(&self.behind).copied().collect();
         blocks.sort_unstable();
         blocks.dedup();
-        if blocks.is_empty() && self.with == s.with {
+        let added: Vec<Added> = self.unlaid.iter().chain(s.added).cloned().collect();
+        if blocks.is_empty() && added.is_empty() && self.with == s.with {
             return Commit::Kept;
         }
         let (seq, slot) = self.next();
-        let (image, block) = (s.image, s.block);
-        let record = encode(seq, &State { changed: &blocks, ..*s }, None);
+        let record = encode(
+            seq,
+            &State {
+                changed: &blocks,
+                added: &added,
+                ..*s
+            },
+            None,
+        );
         if let Err(e) = put(journal[slot], &record) {
             return Commit::NotKept(e);
         }
         // the commit point
         self.newest = Some((seq, slot));
         self.with = s.with.to_vec();
-        if blocks.is_empty() {
-            return Commit::Kept;
-        }
         self.behind = blocks;
-        for &i in &self.behind {
-            let s = span(i, block, image.len());
-            if let Err(e) = die.write_at(s.start as u64, &image[s]) {
-                return Commit::KeptBehind(e);
-            }
-        }
-        if let Err(e) = die.flush() {
+        self.unlaid = added;
+        if let Err(e) = media.lay(self.behind.iter().map(|&i| s.at(i))) {
             return Commit::KeptBehind(e);
         }
         self.behind.clear();
+        for a in &self.unlaid {
+            match media.card.map_or(Ok(false), |c| a.lay(c)) {
+                Ok(true) => {}
+                Ok(false) => return Commit::KeptBehind(format!("{}: another file than it was", a.path)),
+                Err(e) => return Commit::KeptBehind(e),
+            }
+        }
+        self.unlaid.clear();
         Commit::Kept
     }
 
@@ -496,11 +720,22 @@ impl Journal {
         &self.with
     }
 
-    /// Whether the die is behind the newest record (its journal files then hold state the die lacks, which an opening
-    /// writes).
+    /// Whether the die, or the memory card's file, is behind the newest record (its journal files then hold state they
+    /// lack, which an opening writes).
     #[must_use]
     pub fn behind(&self) -> bool {
-        !self.behind.is_empty()
+        !self.behind.is_empty() || self.card_behind()
+    }
+
+    /// Whether the memory card's file is.
+    #[must_use]
+    pub fn card_behind(&self) -> bool {
+        !self.unlaid.is_empty()
+    }
+
+    /// The memory card's file is written whole: nothing is left to add to it.
+    pub fn card_anew(&mut self) {
+        self.unlaid.clear();
     }
 }
 

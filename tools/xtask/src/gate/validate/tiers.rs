@@ -1248,6 +1248,7 @@ features-tiku-alone default tiku
 features-tiku-boot default tiku
 features-tiku-content default tiku
 features-tiku-radio default tiku
+features-tiku-app-stop default tiku
 features-wd2-alone default wd2
 features-wd2-factory default wd2
 features-wd2-identify default wd2

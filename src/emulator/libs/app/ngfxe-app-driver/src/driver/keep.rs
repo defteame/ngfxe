@@ -427,6 +427,20 @@ impl<E: Opens> Phone<E> {
         crate::kept::medium(&self.s)
     }
 
+    /// The NAND beside it, as the session holds it now, which the host writes with it ([`crate::kept::nand`]); empty
+    /// for a phone that has none.
+    #[must_use]
+    pub fn kept_nand(&self) -> std::borrow::Cow<'_, [u8]> {
+        crate::kept::nand(&self.s)
+    }
+
+    /// The folder has the NAND as the phone opened with it: the host wrote it with the die, or the phone opened from
+    /// it.
+    #[cfg(target_arch = "wasm32")]
+    pub fn nand_kept(&mut self) {
+        self.beside.nand_kept();
+    }
+
     /// A whole sound (LLE mode): into the folder's `sounds/` (deleting the oldest beyond the phone's count), to the
     /// page (which lists it to play and save) and the log (`take_line`); no notice, since it is no news to interrupt
     /// the person for.
@@ -501,9 +515,9 @@ impl<E: Opens> Phone<E> {
         self.kept.cache_cleared();
     }
 
-    /// Keeps the state from now on: the host opened its keep after all, writing its die whole as `medium` (the base
-    /// each commit is diffed against). Reported once; `false` where nothing waited to be kept.
-    pub fn keep_on<H: Host>(&mut self, h: &mut H, medium: Vec<u8>) -> bool {
+    /// Keeps the state from now on: the host opened its keep after all, writing its die whole as `medium` and its NAND
+    /// as `nand` (the base each commit is diffed against). Reported once; `false` where nothing waited to be kept.
+    pub fn keep_on<H: Host>(&mut self, h: &mut H, (medium, nand): (Vec<u8>, Vec<u8>)) -> bool {
         let Some(k) = self.kept.wanted.take() else {
             return false;
         };
@@ -511,8 +525,9 @@ impl<E: Opens> Phone<E> {
         self.kept.shadow = Some(medium);
         self.kept.whole = false;
         self.kept.catching_up = 2;
-        // what lies beside the die written whole at the next write
+        // what else lies beside the die written whole at the next write
         self.beside.forget();
+        self.beside.nand_kept_as(nand);
         self.kept.not_kept.clear();
         self.kept.unix = h.unix();
         self.kept.at = h.wall_us();
@@ -566,7 +581,7 @@ impl<E: Opens> Phone<E> {
         let blocks = self.kept.dirty(&die);
         // once a keep: the files a medium beside the die is written whole in, the NAND's blocks for the reader of the files,
         // and a memory card's pieces for its file's end
-        let beside = self.beside.changed(&self.s, &die_path, h.adds());
+        let beside = self.beside.changed(&self.s, &die_path, (h.adds(), h.nand_by_blocks()));
         // the NAND's blocks go on from the die's, for the reader of the files
         let of_die = die.len().div_ceil(BLOCK);
         let all: Vec<usize> = blocks
@@ -583,12 +598,16 @@ impl<E: Opens> Phone<E> {
             blocks: &blocks,
             with: &self.kept_with(unix),
             media: &beside.files,
+            nand: self.beside.nand().filter(|_| h.nand_by_blocks()),
             added: &beside.added,
             unix,
         });
         match given {
             Ok(given) => {
                 self.kept.written(&die, &blocks);
+                if h.nand_by_blocks() {
+                    self.beside.nand_kept();
+                }
                 self.kept.changes.seen(&all, self.s.status().guest_us);
                 self.stats.persists += 1;
                 self.stats.blocks += blocks.len() as u64;

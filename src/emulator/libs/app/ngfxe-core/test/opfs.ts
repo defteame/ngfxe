@@ -582,13 +582,13 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
 let installed: DirNode | null = null;
 
 /** Every file of the stand-in now, by its path from the root, with its bytes: what a browser keeps of an origin's
- *  storage when a page goes away that moment (a write done is there, one not yet made is not). */
-export function opfsFiles(): Map<string, Uint8Array> {
+ *  storage when a page goes away that moment (a write done is there, one not yet made is not). `only`: those it names. */
+export function opfsFiles(only: (path: string) => boolean = () => true): Map<string, Uint8Array> {
   const out = new Map<string, Uint8Array>();
   const walk = (d: DirNode, at: string) => {
     for (const [name, n] of d.entries) {
       if (n instanceof DirNode) walk(n, `${at}${name}/`);
-      else out.set(`${at}${name}`, n.data.slice(0, n.size));
+      else if (only(`${at}${name}`)) out.set(`${at}${name}`, n.data.slice(0, n.size));
     }
   };
   if (installed) walk(installed, "");

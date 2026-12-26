@@ -268,8 +268,25 @@ async fn kept_files(
     };
     let mut files: BTreeSet<String> = files.into_iter().collect();
     let mut newer = Vec::new();
-    if let Some(s) = state {
-        newer.push((from.die(), s.die));
+    let [die, nand] = [from.die(), library::nand_of(&from.die())];
+    let Some(s) = state else {
+        // no memory of its own: a die without its NAND is none
+        files.retain(|rel| ![&die, &nand].contains(&&format!("{}/{rel}", from.path)));
+        return Ok((files, newer));
+    };
+    {
+        newer.push((die, s.die));
+        if !s.nand.is_empty() {
+            newer.push((nand, s.nand));
+        }
+        // the memory card with what its file may not have yet
+        if let Some(a) = s.added.first() {
+            let at = format!("{}/{}", from.path, a.path);
+            if let Some(Ok(Some(mut b))) = within(STAGE_MS, read_known(store, &at)).await {
+                s.added.iter().for_each(|a| a.lay_on(&mut b));
+                newer.push((at, b));
+            }
+        }
         for (rel, b) in s.with {
             newer.push((format!("{}/{rel}", from.path), b));
             files.insert(rel);

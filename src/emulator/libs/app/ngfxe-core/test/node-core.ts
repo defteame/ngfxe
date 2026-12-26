@@ -82,8 +82,8 @@ const glueUrl = (wasmDir: string, file: string, tab: string): string =>
 
 /** A core in this process from the module in `wasmDir` (`ngfxe_web_core.js` and `ngfxe_web_core_bg.wasm`, as
  *  `cargo xtask web` leaves them — with `options.dsp` `lle`, the LLE module's `ngfxe_web_core_lle.js` and
- *  `ngfxe_web_core_lle_bg.wasm`; with `options.family` `tiku`, the family's `ngfxe_web_machine_tiku.js` and
- *  `ngfxe_web_machine_tiku_bg.wasm`, its phones not run here): its client. `dispose()` closes the channel, so the
+ *  `ngfxe_web_core_lle_bg.wasm`; with `options.family` (`tiku`), the family's `ngfxe_web_machine_tiku.js` and
+ *  `ngfxe_web_machine_tiku_bg.wasm`): its client. `dispose()` closes the channel, so the
  *  process can end. `images` gives the pre-built images layer another `fetch` or place for partial files (tests).
  *  `build`: the build's identity the core is handed as the worker script hands it (the module's SHA-256), so it keeps
  *  the translators' stores; none without. `tab`: a name for each core where a test runs two as two tabs of one browser
@@ -95,10 +95,10 @@ export async function startNodeCore(
   build?: string,
   tab = "",
 ): Promise<NgfxeCore> {
-  // the TIKU family's machine module holds the whole library in place of the others, as a page's core for the family does
+  // a family's machine module holds the whole library in place of the others, as a page's core for the family does
   const name =
-    options.family === "tiku"
-      ? "ngfxe_web_machine_tiku"
+    options.family !== undefined
+      ? `ngfxe_web_machine_${options.family}`
       : options.dsp === "lle"
         ? "ngfxe_web_core_lle"
         : "ngfxe_web_core";

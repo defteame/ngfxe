@@ -7,23 +7,25 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::{
-    COMMITTED_TRIES, Commit, Committed, FILES, FolderReads, HEAD, Journal, JournalFile, Recovered, State, With, digest,
-    newest, overlay, parse, read_committed, recover,
+    Added, COMMITTED_TRIES, Commit, Committed, FILES, FolderReads, HEAD, Journal, JournalFile, Media, MediaRead,
+    Recovered, State, With, committed, digest, newest, overlay, parse, read_committed, recover,
 };
 
 /// The record of commit `seq` of `blocks` of `image`, as a commit with no files makes it.
 fn encode(seq: u64, image: &[u8], block: usize, blocks: &[usize]) -> Vec<u8> {
     let s = State {
         image,
+        nand: &[],
         block,
         changed: blocks,
         with: &[],
+        added: &[],
     };
     super::encode(seq, &s, None)
 }
 
 /// No die to compare with: the records of one die alone are none.
-fn none() -> Option<[u8; 32]> {
+fn none(_len: u64) -> Option<[u8; 32]> {
     None
 }
 
@@ -99,6 +101,12 @@ impl JournalFile for Fake {
         Ok(self.bytes())
     }
 
+    fn read_at(&self, at: u64, n: usize) -> Result<Vec<u8>, String> {
+        let all = self.data.borrow();
+        let rest = all.get(at as usize..).unwrap_or_default();
+        Ok(rest[..n.min(rest.len())].to_vec())
+    }
+
     fn write_at(&self, at: u64, bytes: &[u8]) -> Result<(), String> {
         let at = usize::try_from(at).unwrap();
         let fault = self.faults.tick();
@@ -145,7 +153,7 @@ fn state(seed: u8) -> Vec<u8> {
 fn with(base: &[u8], from: &[u8], blocks: &[usize]) -> Vec<u8> {
     let mut d = base.to_vec();
     for &i in blocks {
-        let s = i * B..((i + 1) * B).min(LEN);
+        let s = i * B..((i + 1) * B).min(d.len());
         d[s.clone()].copy_from_slice(&from[s]);
     }
     d
@@ -192,6 +200,14 @@ impl Folder {
         [&self.journal[0], &self.journal[1]]
     }
 
+    fn media(&self) -> Media<'_, Fake> {
+        Media {
+            die: &self.die,
+            nand: None,
+            card: None,
+        }
+    }
+
     /// A commit of `now` over the state `kept` the session last committed.
     fn commit(&self, j: &mut Journal, kept: &[u8], now: &[u8]) -> Commit {
         self.commit_with(j, kept, now, &[])
@@ -201,17 +217,19 @@ impl Folder {
     fn commit_with(&self, j: &mut Journal, kept: &[u8], now: &[u8], with: &[With]) -> Commit {
         let s = State {
             image: now,
+            nand: &[],
             block: B,
             changed: &diff(kept, now),
             with,
+            added: &[],
         };
-        j.commit(&self.die, self.files(), &s)
+        j.commit(self.media(), self.files(), &s)
     }
 
     /// The folder reopened: no fault, the newest whole record written into the die; the die then.
     fn reopened(&self) -> Vec<u8> {
         self.faults.clear();
-        recover(&self.die, &self.files()).unwrap();
+        recover(self.media(), &self.files()).unwrap();
         self.die.bytes()
     }
 
@@ -249,7 +267,7 @@ fn a_record_reads_back_whole_and_nothing_else_reads_as_one() {
     assert!(parse(&encode(1, &now, B, &[3, 1])).is_none());
     assert!(parse(&encode(1, &now, 0, &[])).is_none(), "no block size");
     let mut image = state(0);
-    overlay(&p, &mut image);
+    overlay(&p, &mut image, &mut []);
     assert_eq!(image, with(&state(0), &now, &[0, 2, 5]));
 }
 
@@ -259,22 +277,22 @@ fn the_newest_whole_record_is_taken_and_one_for_another_die_never() {
     let a = encode(3, &now, B, &[1]);
     let b = encode(4, &now, B, &[2]);
     assert_eq!(
-        newest(&[&a[..], &b[..]], LEN as u64, none).map(|(s, r)| (s, r.seq)),
+        newest(&[&a[..], &b[..]], &[LEN as u64], none).map(|(s, r)| (s, r.seq)),
         Some((1, 4))
     );
     assert_eq!(
-        newest(&[&b[..], &a[..]], LEN as u64, none).map(|(s, r)| (s, r.seq)),
+        newest(&[&b[..], &a[..]], &[LEN as u64], none).map(|(s, r)| (s, r.seq)),
         Some((0, 4))
     );
     assert_eq!(
-        newest(&[&a[..], &b[..b.len() - 1]], LEN as u64, none).map(|(s, r)| (s, r.seq)),
+        newest(&[&a[..], &b[..b.len() - 1]], &[LEN as u64], none).map(|(s, r)| (s, r.seq)),
         Some((0, 3))
     );
     assert!(
-        newest(&[&a[..], &b[..]], LEN as u64 + 1, none).is_none(),
+        newest(&[&a[..], &b[..]], &[LEN as u64 + 1], none).is_none(),
         "a die of another length"
     );
-    assert!(newest(&[&[][..], &[][..]], LEN as u64, none).is_none());
+    assert!(newest(&[&[][..], &[][..]], &[LEN as u64], none).is_none());
     assert_eq!(FILES, ["die.j0", "die.j1"]);
 }
 
@@ -446,7 +464,7 @@ impl FolderReads for Committing {
         Ok(vec![self.f.journal[0].bytes(), self.f.journal[1].bytes()])
     }
 
-    async fn die(&self) -> Result<Option<Vec<u8>>, String> {
+    async fn media(&self) -> Result<Option<MediaRead>, String> {
         let at = self.at.get();
         if let Some(next) = self.states.get(at + 1) {
             // the record's three operations and the die's first block, then cut
@@ -456,7 +474,7 @@ impl FolderReads for Committing {
             assert!(matches!(c, Commit::KeptBehind(_)), "{c:?}");
             self.at.set(at + 1);
         }
-        Ok(Some(self.f.die.bytes()))
+        Ok(Some((self.f.die.bytes(), Vec::new())))
     }
 }
 
@@ -464,10 +482,10 @@ impl FolderReads for Committing {
 /// never read again.
 async fn read_once<F: FolderReads>(folder: &F) -> Option<Vec<u8>> {
     let journal = folder.journal().await.ok()?;
-    let mut die = folder.die().await.ok()??;
+    let (mut die, _) = folder.media().await.ok()??;
     let views: Vec<&[u8]> = journal.iter().map(Vec::as_slice).collect();
-    if let Some((_, r)) = newest(&views, die.len() as u64, none) {
-        overlay(&r, &mut die);
+    if let Some((_, r)) = newest(&views, &[die.len() as u64], none) {
+        overlay(&r, &mut die, &mut []);
     }
     Some(die)
 }
@@ -494,8 +512,8 @@ fn a_die_read_mid_application_with_the_newest_record_laid_over_it_is_the_committ
             // read as it stands: the die and the journal's files, nothing written back
             let mut die = f.die.bytes();
             let contents = [f.journal[0].bytes(), f.journal[1].bytes()];
-            let (_, r) = newest(&[&contents[0][..], &contents[1][..]], LEN as u64, none).expect("a whole record");
-            overlay(&r, &mut die);
+            let (_, r) = newest(&[&contents[0][..], &contents[1][..]], &[LEN as u64], none).expect("a whole record");
+            overlay(&r, &mut die, &mut []);
             assert_eq!(die, s1, "read mid-application at {at} (torn: {torn})");
         }
     }
@@ -512,7 +530,9 @@ fn a_die_read_across_a_commit_is_read_again_never_laid_over_with_the_older_recor
     let read = now(read_committed(&Committing::new(&states))).expect("read");
     let want = Committed {
         die: s2.clone(),
+        nand: Vec::new(),
         with: Vec::new(),
+        added: Vec::new(),
     };
     assert_eq!(read, Some(want));
     // the same folder read in Export's order before it (the journal, then the die, never again): neither state
@@ -564,7 +584,10 @@ fn card_and_clock(n: u8) -> Vec<With> {
 /// The folder reopened as an opening leaves it: its die, and the files the journal has for it.
 fn opened(f: &Folder) -> (Vec<u8>, Vec<With>) {
     f.faults.clear();
-    let with = recover(&f.die, &f.files()).unwrap().map(|r| r.with).unwrap_or_default();
+    let with = recover(f.media(), &f.files())
+        .unwrap()
+        .map(|r| r.with)
+        .unwrap_or_default();
     (f.die.bytes(), with)
 }
 
@@ -629,7 +652,7 @@ fn a_die_written_whole_brings_its_files_with_it() {
             let start = f.faults.ops.get();
             f.faults.at.set(at.map(|n| start + n));
             f.faults.torn.set(true);
-            let r = j.begin(f.files(), &new, card_and_clock(2));
+            let r = j.begin(f.files(), (&new, &[]), card_and_clock(2));
             assert_eq!(r.is_ok(), at.is_none());
             // the die not there yet: the state before, whole
             assert_eq!(opened(&f), before, "held: {journal_held}, cut at {at:?}");
@@ -655,7 +678,7 @@ fn a_journal_whose_files_the_folder_did_not_take_goes_on() {
         f.commit_with(&mut Journal::new(), &s0, &s1, &card_and_clock(1)),
         Commit::Kept
     );
-    let r = recover(&f.die, &f.files()).unwrap().expect("a record");
+    let r = recover(f.media(), &f.files()).unwrap().expect("a record");
     assert_eq!((r.newest, r.with.clone()), ((1, 0), card_and_clock(1)));
     let mut j = Journal::resumed(r);
     // the next record goes into the other file: the first stays until it is whole
@@ -685,4 +708,263 @@ fn a_record_of_blocks_alone_is_still_read() {
     for n in 0..one.len() {
         assert!(parse(&one[..n]).is_none(), "cut at {n}");
     }
+}
+
+/// The NAND's length in these tests: a short last block, as a die's may be.
+const NAND: usize = 3 * B + 5;
+
+/// A folder of a phone with a NAND beside its die, both as `die` and `nand` are.
+fn folder_of_two(die: &[u8], nand: &[u8]) -> (Folder, Fake) {
+    let f = Folder::new(die);
+    let n = Fake::new(nand, &f.faults);
+    (f, n)
+}
+
+/// A commit of the die and the NAND of `now` over those of `kept`, with the card and the clock of the moment `n`.
+fn commit_two((f, nand): (&Folder, &Fake), j: &mut Journal, kept: &[Vec<u8>; 2], now: &[Vec<u8>; 2], n: u8) -> Commit {
+    let of_die = now[0].len() / B;
+    let mut changed = diff(&kept[0], &now[0]);
+    changed.extend(diff(&kept[1], &now[1]).iter().map(|b| of_die + b));
+    let with = card_and_clock(n);
+    let s = State {
+        image: &now[0],
+        nand: &now[1],
+        block: B,
+        changed: &changed,
+        with: &with,
+        added: &[],
+    };
+    let media = Media {
+        die: &f.die,
+        nand: Some(nand),
+        card: None,
+    };
+    j.commit(media, f.files(), &s)
+}
+
+/// The folder reopened as an opening leaves it: its die, its NAND, and the files the journal has for it.
+fn opened_two(f: &Folder, nand: &Fake) -> ([Vec<u8>; 2], Vec<With>) {
+    f.faults.clear();
+    let media = Media {
+        die: &f.die,
+        nand: Some(nand),
+        card: None,
+    };
+    let with = recover(media, &f.files()).unwrap().map(|r| r.with).unwrap_or_default();
+    ([f.die.bytes(), nand.bytes()], with)
+}
+
+/// A NAND is of the die's own moment, wherever a commit is cut, with a change in both, in the NAND alone or in the die
+/// alone.
+#[test]
+fn a_nand_is_never_of_another_moment_than_the_die() {
+    let die = |n: u8| state(n)[..4 * B].to_vec();
+    let nand = |n: u8| state(n)[..NAND].to_vec();
+    let s0 = [die(0), nand(10)];
+    let s1 = [with(&s0[0], &die(100), &[1]), with(&s0[1], &nand(110), &[0, 3])];
+    let both = [with(&s1[0], &die(200), &[1, 3]), with(&s1[1], &nand(210), &[2, 3])];
+    for s2 in [
+        both.clone(),
+        [s1[0].clone(), both[1].clone()],
+        [both[0].clone(), s1[1].clone()],
+    ] {
+        let run = |at: Option<usize>, torn: bool| {
+            let (f, n) = folder_of_two(&s0[0], &s0[1]);
+            let mut j = Journal::new();
+            assert_eq!(commit_two((&f, &n), &mut j, &s0, &s1, 1), Commit::Kept);
+            let start = f.faults.ops.get();
+            f.faults.at.set(at.map(|n| start + n));
+            f.faults.torn.set(torn);
+            let c = commit_two((&f, &n), &mut j, &s1, &s2, 2);
+            let ops = f.faults.ops.get() - start;
+            // as a reader finds it that writes nothing: the same state
+            let (mut d, mut m) = (f.die.bytes(), n.bytes());
+            let journal = [f.journal[0].bytes(), f.journal[1].bytes()];
+            let views: Vec<&[u8]> = journal.iter().map(Vec::as_slice).collect();
+            let read = committed(&views, &mut d, &mut m, &views)
+                .expect("no commit between the reads")
+                .0;
+            let now = opened_two(&f, &n);
+            assert_eq!(([d, m], read), now, "read and opened, cut at {at:?} (torn: {torn})");
+            (c, now, ops)
+        };
+        let (c, now, ops) = run(None, false);
+        assert_eq!((c, &now), (Commit::Kept, &(s2.clone(), card_and_clock(2))));
+        for torn in [false, true] {
+            for at in 0..ops {
+                let (c, now, _) = run(Some(at), torn);
+                let old = (s1.clone(), card_and_clock(1));
+                let new = (s2.clone(), card_and_clock(2));
+                let kept = matches!(c, Commit::Kept | Commit::KeptBehind(_));
+                assert!(now == new || (!kept && now == old), "cut at {at} (torn: {torn}): {c:?}");
+            }
+        }
+    }
+}
+
+/// A phone with a NAND started for the first time: the NAND is there first, then the record of the files, and the die
+/// last.
+#[test]
+fn a_first_state_with_a_nand_is_whole_once_its_die_is_there() {
+    let (die, nand) = (state(7)[..4 * B].to_vec(), state(90)[..NAND].to_vec());
+    let (f, n) = folder_of_two(&die, &nand);
+    let mut j = Journal::new();
+    j.begin(f.files(), (&die, &nand), card_and_clock(1)).unwrap();
+    assert_eq!(opened_two(&f, &n), ([die.clone(), nand.clone()], card_and_clock(1)));
+    // with another NAND beside the die, or another die, the record is none
+    n.data.borrow_mut()[0] ^= 1;
+    assert_eq!(opened_two(&f, &n).1, Vec::new());
+}
+
+/// A record of the die alone, left by a build that kept the NAND beside the journal, still reaches its die.
+#[test]
+fn a_record_of_the_die_alone_is_taken_beside_a_nand() {
+    let die = state(0)[..4 * B].to_vec();
+    let next = with(&die, &state(100)[..4 * B], &[2]);
+    let (f, n) = folder_of_two(&die, &state(50)[..NAND]);
+    f.faults.at.set(Some(f.faults.ops.get() + 3));
+    assert!(matches!(
+        f.commit_with(&mut Journal::new(), &die, &next, &card_and_clock(1)),
+        Commit::KeptBehind(_)
+    ));
+    assert_eq!(
+        opened_two(&f, &n),
+        ([next, state(50)[..NAND].to_vec()], card_and_clock(1))
+    );
+    // a die that is no whole number of blocks long has no place for a NAND after it
+    let odd = [die[..B + 1].to_vec(), n.bytes()];
+    assert!(matches!(
+        commit_two((&f, &n), &mut Journal::new(), &odd, &odd, 2),
+        Commit::NotKept(_)
+    ));
+}
+
+/// A card's file as these tests have one: every piece ends in eight bytes that say which it is.
+fn piece(n: u8) -> Vec<u8> {
+    let mut b = vec![n; 11];
+    b.extend_from_slice(&u64::from(n).to_le_bytes());
+    b
+}
+
+/// The piece `n` added to a card's file of the pieces before it.
+fn adds(n: u8) -> Added {
+    Added {
+        path: "media/card.mmc".to_owned(),
+        at: piece(0).len() as u64 * u64::from(n),
+        after: u64::from(n - 1),
+        bytes: piece(n),
+    }
+}
+
+fn card_of(pieces: u8) -> Vec<u8> {
+    (0..=pieces).flat_map(piece).collect()
+}
+
+/// A memory card's file is of the die's own moment, wherever a commit is cut, once and twice, and a card that is
+/// another one by then is left as it is.
+#[test]
+fn a_memory_card_is_never_of_another_moment_than_the_die() {
+    let s: Vec<Vec<u8>> = vec![
+        state(0),
+        with(&state(0), &state(100), &[1]),
+        with(&with(&state(0), &state(100), &[1]), &state(200), &[2]),
+    ];
+    let commit = |f: &Folder, card: &Fake, j: &mut Journal, n: usize| {
+        let files = card_and_clock(n as u8);
+        let state = State {
+            image: &s[n],
+            nand: &[],
+            block: B,
+            changed: &diff(&s[n - 1], &s[n]),
+            with: &files,
+            added: &[adds(n as u8)],
+        };
+        let media = Media {
+            card: Some(card),
+            ..f.media()
+        };
+        j.commit(media, f.files(), &state)
+    };
+    let opened = |f: &Folder, card: &Fake| {
+        f.faults.clear();
+        let mut read = card.bytes();
+        let journal = [f.journal[0].bytes(), f.journal[1].bytes()];
+        let views: Vec<&[u8]> = journal.iter().map(Vec::as_slice).collect();
+        let (_, added) = committed(&views, &mut f.die.bytes(), &mut [], &views).expect("no commit between the reads");
+        added.iter().for_each(|a| a.lay_on(&mut read));
+        let media = Media {
+            card: Some(card),
+            ..f.media()
+        };
+        recover(media, &f.files()).unwrap();
+        assert_eq!(read, card.bytes(), "read as it is opened");
+        (f.die.bytes(), card.bytes())
+    };
+    let ops = |cuts: &[usize], torn: bool| {
+        let f = Folder::new(&s[0]);
+        let card = Fake::new(&card_of(0), &f.faults);
+        let mut j = Journal::new();
+        let mut kept = 0;
+        let mut ops = 0;
+        for n in 1..=2 {
+            f.faults.clear();
+            let start = f.faults.ops.get();
+            f.faults.at.set(cuts.get(n - 1).map(|c| start + c));
+            f.faults.torn.set(torn);
+            // a state that is not kept is given again with the next: here the session ends with it
+            if matches!(commit(&f, &card, &mut j, n), Commit::NotKept(_)) {
+                break;
+            }
+            kept = n;
+            ops = f.faults.ops.get() - start;
+        }
+        let now = opened(&f, &card);
+        let whole = |n: usize| (s[n].clone(), card_of(n as u8));
+        assert!(
+            now == whole(kept) || (kept < 2 && now == whole(kept + 1)),
+            "cut at {cuts:?} (torn: {torn}), {kept} kept"
+        );
+        assert_eq!(opened(&f, &card), now, "opened twice");
+        ops
+    };
+    let n = ops(&[], false);
+    for torn in [false, true] {
+        for a in 0..=n {
+            for b in 0..=n + 3 {
+                ops(&[a, b], torn);
+            }
+        }
+    }
+    // another card in the slot
+    let f = Folder::new(&s[0]);
+    let other = Fake::new(&[9; 40], &f.faults);
+    let mut j = Journal::new();
+    assert!(matches!(commit(&f, &other, &mut j, 1), Commit::KeptBehind(_)));
+    assert!(j.behind() && j.card_behind());
+    assert_eq!(opened(&f, &other), (s[1].clone(), vec![9; 40]));
+    j.card_anew();
+    assert!(!j.behind());
+}
+
+/// A record with additions reads back whole, and nothing else reads as one; without, it is written as it always was.
+#[test]
+fn a_record_s_additions_read_back() {
+    let now = state(40);
+    let files = card_and_clock(3);
+    let s = State {
+        image: &now,
+        nand: &[],
+        block: B,
+        changed: &[1],
+        with: &files,
+        added: &[adds(1), adds(2)],
+    };
+    let r = super::encode(9, &s, None);
+    let p = parse(&r).expect("a whole record");
+    assert_eq!((p.seq, p.with.len()), (9, 2));
+    assert_eq!(p.added, [adds(1), adds(2)]);
+    for n in 0..r.len() {
+        assert!(parse(&r[..n]).is_none(), "cut at {n}");
+    }
+    assert_eq!(super::encode(9, &State { added: &[], ..s }, None)[..4], *b"NGJ2");
 }

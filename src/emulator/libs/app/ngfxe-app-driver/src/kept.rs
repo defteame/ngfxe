@@ -82,6 +82,16 @@ pub(crate) const MEMORY_CARD_UNREAD: &str = "This phone's memory card can't be r
 pub(crate) const MEMORY_CARD_UNREAD: &str = "This phone's memory card can't be read now, so it wasn't started and nothing \
                                              was changed. Start it again in a moment.";
 
+/// What is said of a phone whose die was kept without its NAND (ngfxe 0.4.6 and before wrote them one after the other,
+/// and the page was closed in between, in the phone's first session).
+#[cfg(target_arch = "wasm32")]
+pub(crate) const NAND_LOST: &str = "This phone's last session was not saved, so it starts from its flash image.";
+
+/// What such a phone is refused for when its image is not here to start from.
+#[cfg(target_arch = "wasm32")]
+pub(crate) const NAND_LOST_IMAGE_TOO: &str = "This phone's last session was not saved, and the flash image it was made from \
+                                              is not here. Add the image again, then start the phone.";
+
 /// What lies beside a kept die that a person has put something on, each made sure of before a start: its slot, whether a file's
 /// bytes hold one, what a start is refused with, and what is said of one that was moved aside.
 pub(crate) struct Own {
@@ -212,13 +222,16 @@ pub(crate) fn card_is_new(aside: &str) -> ngfxe_app_model::command::Notice {
 }
 
 /// The die's other media (the 6230's NAND beside its NOR, a memory card), each as last written: written whole into the file
-/// beside the kept die (`upp.nand`, `upp.mmc`) with the kept state, whenever it changed since. Whole, not block by block: the
-/// firmware writes its NAND seldom, and a whole file is never left half old and half new. A memory card may be much longer, so what
-/// changed goes to its file's end where the host does that ([`ngfxe_card::Written`]).
+/// beside the kept die (`upp.nand`, `upp.mmc`) with the kept state, whenever it changed since. A host that writes its
+/// files in place is given the NAND's changed blocks instead, to keep with the die's
+/// (`crate::driver::Host::nand_by_blocks`). A memory card may be much longer, so what changed goes to its file's end
+/// where the host does that ([`ngfxe_card::Written`]).
 #[derive(Debug, Default)]
 pub(crate) struct Beside {
     /// Each of the media but a memory card, as it was last seen.
     last: Vec<Last>,
+    /// The NAND's blocks that changed since the last state the host kept, rising: for one that keeps it by them.
+    due: Vec<usize>,
     /// The memory card's count of changes as last written: its file is made only where that moved, and no copy of it is held.
     card: Option<u64>,
     /// Its file, where it can be added to.
@@ -272,6 +285,7 @@ impl Beside {
     pub(crate) fn new(s: &ngfxe_emu_session::Session, as_kept: bool, written: Option<ngfxe_card::Written>) -> Beside {
         Beside {
             last: Vec::new(),
+            due: Vec::new(),
             card: s.memory_card_changes().filter(|_| as_kept),
             written: written.filter(|_| as_kept),
             seen: s.memory_card_changes(),
@@ -297,15 +311,21 @@ impl Beside {
     }
 
     /// The other media of `s` that changed since they were last written (all of them the first time), for the files beside
-    /// the kept die `die_path`, taken as written; a memory card's pieces where the host adds to a file's end (`adds`).
-    pub(crate) fn changed(&mut self, s: &ngfxe_emu_session::Session, die_path: &str, adds: bool) -> Changed {
+    /// the kept die `die_path`, taken as written; a memory card's pieces where the host adds to a file's end (`adds`),
+    /// and no file of the NAND's where it keeps that by its blocks (`by_blocks`: [`Beside::nand`]).
+    pub(crate) fn changed(
+        &mut self,
+        s: &ngfxe_emu_session::Session,
+        die_path: &str,
+        (adds, by_blocks): (bool, bool),
+    ) -> Changed {
         let mut out = Changed::default();
         for (slot, m) in s.media().into_iter().skip(1) {
             if is_card(m.name) {
                 continue;
             }
             let Ok(now) = m.whole() else { continue };
-            self.write(&slot.0, &now, die_path, &mut out);
+            self.write(&slot.0, &now, (die_path, by_blocks), &mut out);
         }
         let changes = s.memory_card_changes();
         if changes != self.card
@@ -351,8 +371,33 @@ impl Beside {
             .any(|l| own(&l.slot) == NAND && !crate::driver::same(&l.bytes, nand))
     }
 
-    /// Takes `now` as what `slot` holds, and adds it to `out` with its file where that has something else.
-    fn write(&mut self, slot: &str, now: &[u8], die_path: &str, out: &mut Changed) {
+    /// The NAND as last looked at, whole, and its blocks that changed since the last state the host kept
+    /// ([`Beside::nand_kept`]); `None` for a phone that has none.
+    pub(crate) fn nand(&self) -> Option<(&[u8], &[usize])> {
+        let l = self.last.iter().find(|l| own(&l.slot) == NAND)?;
+        Some((&l.bytes, &self.due))
+    }
+
+    /// The folder has the NAND as it was last looked at.
+    pub(crate) fn nand_kept(&mut self) {
+        self.due.clear();
+        for l in self.last.iter_mut().filter(|l| own(&l.slot) == NAND) {
+            l.written = true;
+        }
+    }
+
+    /// The folder has the NAND as it is in `bytes`; the phone may have written to it since.
+    pub(crate) fn nand_kept_as(&mut self, bytes: Vec<u8>) {
+        if let Some(l) = self.last.iter_mut().find(|l| own(&l.slot) == NAND) {
+            l.bytes = bytes;
+        }
+        self.nand_kept();
+    }
+
+    /// Takes `now` as what `slot` holds, and adds it to `out` with its file where that has something else (a NAND the
+    /// host keeps `by_blocks` is given no file).
+    fn write(&mut self, slot: &str, now: &[u8], (die_path, by_blocks): (&str, bool), out: &mut Changed) {
+        let by_blocks = by_blocks && own(slot) == NAND;
         match self.last.iter_mut().find(|l| l.slot == slot) {
             Some(l) => {
                 let same = crate::driver::same(&l.bytes, now);
@@ -365,6 +410,12 @@ impl Beside {
                     }
                     l.bytes = now.to_vec();
                 }
+                if by_blocks {
+                    self.due.extend(&out.nand);
+                    self.due.sort_unstable();
+                    self.due.dedup();
+                    return;
+                }
                 l.written = true;
             }
             None => self.last.push(Last {
@@ -372,6 +423,10 @@ impl Beside {
                 bytes: now.to_vec(),
                 written: true,
             }),
+        }
+        if by_blocks {
+            self.due = (0..now.len().div_ceil(crate::driver::BLOCK)).collect();
+            return;
         }
         let file = ngfxe_emu_session::open::media::beside(die_path, own(slot));
         out.files.push((file, now.to_vec()));
@@ -483,7 +538,7 @@ mod tests {
                 b.forget();
             }
             let mut out = Changed::default();
-            b.write(slot, now, "p/media/die.nor", &mut out);
+            b.write(slot, now, ("p/media/die.nor", false), &mut out);
             out.files
         };
         assert_eq!(
@@ -512,12 +567,52 @@ mod tests {
         };
         let mut look = |now: &[u8]| {
             let mut out = Changed::default();
-            b.write("node.nand", now, "die.nor", &mut out);
+            b.write("node.nand", now, ("die.nor", false), &mut out);
             (out.files.len(), out.nand)
         };
         assert_eq!(look(&nand), (1, vec![]));
         nand[2 * BLOCK + 5] = 0;
         assert_eq!(look(&nand), (1, vec![2]));
         assert_eq!(look(&nand), (0, vec![]));
+    }
+
+    /// A host that keeps the NAND by its blocks is given no file of it, and the blocks that changed until it says it
+    /// has them, those of a state it refused with the next one's.
+    #[test]
+    fn a_nand_kept_by_its_blocks_owes_them_until_they_are_kept() {
+        use crate::driver::BLOCK;
+        let mut nand = vec![0xFF_u8; 3 * BLOCK];
+        let mut b = Beside {
+            last: vec![Last {
+                slot: "node.nand".to_owned(),
+                bytes: nand.clone(),
+                written: false,
+            }],
+            ..Beside::default()
+        };
+        let look = |b: &mut Beside, now: &[u8]| {
+            let mut out = Changed::default();
+            b.write("node.nand", now, ("die.nor", true), &mut out);
+            assert!(out.files.is_empty());
+            let (whole, due) = b.nand().expect("its NAND");
+            assert_eq!(whole, now);
+            (out.nand, due.to_vec())
+        };
+        // the folder has it as the phone opened with it: nothing is due
+        assert_eq!(look(&mut b, &nand), (vec![], vec![]));
+        nand[2 * BLOCK + 5] = 0;
+        assert_eq!(look(&mut b, &nand), (vec![2], vec![2]));
+        // refused: still due, with what changed since
+        b.forget();
+        nand[1] = 0;
+        assert_eq!(look(&mut b, &nand), (vec![0], vec![0, 2]));
+        b.nand_kept();
+        assert_eq!(look(&mut b, &nand), (vec![], vec![]));
+        // written whole by the host as it was a while ago
+        let then = nand.clone();
+        nand[BLOCK] = 0;
+        look(&mut b, &nand);
+        b.nand_kept_as(then);
+        assert_eq!(look(&mut b, &nand), (vec![1], vec![1]));
     }
 }

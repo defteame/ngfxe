@@ -25,15 +25,21 @@ use crate::display::Screen;
 use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, PcIn, PcOut, Persist, Phone, RingCarry};
 use crate::posted::Posted;
 use crate::refusals::{self, Refusals};
-use ngfxe_app_shell::journal::{Commit, Journal, State, With};
-use ngfxe_app_shell::web::store::{SyncFile, js_err};
+use ngfxe_app_model::folder;
+use ngfxe_app_shell::journal::{Added, Commit, Journal, Media, State, With};
+use ngfxe_app_shell::web::store::{Store, SyncFile, js_err};
 
-/// The running phone's kept files (`library::power`'s `open_kept`): its die, open for its changing blocks, and in OPFS
-/// the journal they are committed through first, with the SIM card's contents and the clock (`ngfxe_app_shell::journal`:
-/// the folder then holds the last state kept or the new one, never a mix).
+/// The running phone's kept files (`library::power`'s `open_kept`): its die and in OPFS the NAND beside it, open for
+/// their changing blocks, and the journal they are committed through first, with the SIM card's contents, the clock and
+/// what the memory card got new (`ngfxe_app_shell::journal`: the folder then holds the last state kept or the new one,
+/// never a mix).
 pub(super) struct Kept {
     /// The kept die.
     pub(super) die: SyncFile,
+    /// The NAND beside it, where the phone has one and a journal.
+    pub(super) nand: Option<SyncFile>,
+    /// The memory card in its slot, where there is a journal and its file can be added to ([`card_open`]).
+    pub(super) card: Option<SyncFile>,
     /// The journal's two files; none in IndexedDB, whose die is put whole, with its card and its clock, in one
     /// transaction.
     pub(super) journal: Option<[SyncFile; 2]>,
@@ -44,6 +50,14 @@ pub(super) struct Kept {
 }
 
 impl Kept {
+    /// Its files closed: another context may open them.
+    pub(super) fn close(&self) {
+        self.die.close();
+        for f in self.nand.iter().chain(&self.card).chain(self.journal.iter().flatten()) {
+            f.close();
+        }
+    }
+
     /// What became of a state IndexedDB was given, once the browser has answered: when it was given, or why it was not
     /// kept (the storage's words, for the console too).
     pub(super) fn answered(&mut self) -> Option<Result<i64, String>> {
@@ -357,24 +371,57 @@ impl Host for Services {
             return Ok(Given::Later);
         };
         // OPFS: the changed blocks, the card and the clock committed through the journal, then the blocks written into
-        // the die in place (a die behind its committed state is brought up to it by the next commit or opening)
+        // the die and its NAND in place (files behind their committed state are brought up to it by the next commit or
+        // opening)
+        let (nand, changed) = match p.nand {
+            Some((nand, blocks)) => {
+                let of_die = p.die.len().div_ceil(crate::driver::BLOCK);
+                let after = blocks.iter().map(|b| of_die + b);
+                (nand, p.blocks.iter().copied().chain(after).collect())
+            }
+            None => (&[][..], p.blocks.to_vec()),
+        };
         let with: Vec<With> = p
             .with
             .iter()
             .map(|(path, b)| (p.within(path).to_owned(), b.clone()))
             .collect();
+        // a card's pieces go in the record too, where its file is open
+        let pieces = p.added.iter().filter(|_| k.card.is_some());
+        let added: Vec<Added> = pieces
+            .map(|(path, a)| Added {
+                path: p.within(path).to_owned(),
+                at: a.at,
+                after: a.after,
+                bytes: a.bytes.clone(),
+            })
+            .collect();
         let state = State {
             image: p.die,
+            nand,
             block: crate::driver::BLOCK,
-            changed: p.blocks,
+            changed: &changed,
             with: &with,
+            added: &added,
         };
-        match k.state.commit(&k.die, [&journal[0], &journal[1]], &state) {
+        let media = Media {
+            die: &k.die,
+            nand: k.nand.as_ref(),
+            card: k.card.as_ref(),
+        };
+        match k.state.commit(media, [&journal[0], &journal[1]], &state) {
             Commit::Kept | Commit::KeptBehind(_) => {
-                // the die's other media are too large for a record: each a whole file through the keeper, after it, and a
-                // memory card's pieces at its file's end after them
+                // a card's file that is to be written whole is too large for a record: through the keeper, after it,
+                // and what is added until that is done after it (`card_open`)
+                if k.state.card_behind() || !p.media.is_empty() {
+                    if let Some(c) = k.card.take() {
+                        c.close();
+                    }
+                    self.beside_lost |= k.state.card_behind() && p.media.is_empty();
+                    k.state.card_anew();
+                }
                 whole(&mut self.jobs, p.media);
-                for (path, add) in p.added {
+                for (path, add) in p.added.iter().filter(|_| added.is_empty()) {
                     self.jobs.push(Job::Add {
                         path: path.clone(),
                         add: add.clone(),
@@ -389,6 +436,10 @@ impl Host for Services {
     fn adds(&self) -> bool {
         // IndexedDB puts a file whole, with the state it belongs to
         self.keep.as_ref().is_some_and(|k| k.journal.is_some())
+    }
+
+    fn nand_by_blocks(&self) -> bool {
+        self.keep.as_ref().is_some_and(|k| k.nand.is_some())
     }
 
     fn beside_lost(&mut self) -> bool {
@@ -559,6 +610,36 @@ impl Host for Services {
             },
             busy: field("busy").as_bool().unwrap_or(false),
         })
+    }
+}
+
+/// The file `path` was written by the keeper: where it is the running phone's memory card and nothing more waits for
+/// it, it is opened, so what is added to it goes with the state it belongs to from now on ([`Host::persist`]).
+pub(super) async fn card_open(w: &Shared, store: &Store, path: &str) {
+    let due = || {
+        let wb = w.borrow();
+        let here = wb
+            .phone
+            .as_ref()
+            .is_some_and(|p| *path == format!("{}/{}/{}", p.dir(), folder::MEDIA_DIR, folder::CARD_FILE));
+        let keep = wb.services.keep.as_ref();
+        here && keep.is_some_and(|k| k.journal.is_some() && k.card.is_none())
+            && !wb.services.beside_lost
+            && !wb.services.jobs.iter().any(|j| j.path() == Some(path))
+    };
+    if !due() {
+        return;
+    }
+    let Some(f) = store.open_existing(path).await else {
+        return;
+    };
+    // the phone went on meanwhile
+    if !due() {
+        f.close();
+        return;
+    }
+    if let Some(k) = w.borrow_mut().services.keep.as_mut() {
+        k.card = Some(f);
     }
 }
 

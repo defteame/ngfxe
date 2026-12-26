@@ -112,9 +112,10 @@ move, or one held open (the running phone's kept die), is written in place.
 
 The app saves the phone's memory, SIM card and clock every 10 s, at a pause, at power-off and at close.
 
-- In a browser the changed blocks, SIM card and clock form one journal record (`ngfxe_app_shell::journal`). OPFS
-  uses two files and IndexedDB uses one transaction. The 6230's NAND and memory card follow that write. They can
-  lag by one save if the browser closes during it.
+- In a browser the changed blocks, the SIM card, the clock and what a memory card got new form one journal record
+  (`ngfxe_app_shell::journal`). OPFS uses two files and IndexedDB uses one transaction. The blocks of the 6230's NAND
+  are in the same record as its NOR's. A memory card's file that has to be written whole follows that write and can lag
+  by one save if the browser closes during it.
 - On the desktop the app stages the files and any changes to the memory card beside their destinations.
   `ngfxe_host::files::write_and_add_together` commits them together.
 
@@ -233,8 +234,10 @@ same image again (same SHA-256 in a browser, same file on the desktop) can add a
 the additional media (`ImportReport::media`). The image card shows which files it has and their combined size
 (`ImageCard::media`).
 
-The driver writes the whole NAND on the first save and on later saves when it changes (`crate::kept::Beside` in
-`ngfxe-app-driver`).
+On the desktop the driver writes the whole NAND on the first save and on later saves when it changes
+(`crate::kept::Beside` in `ngfxe-app-driver`), together with the NOR. In a browser it is there from the phone's first
+start on, written before the NOR, and then changes by blocks. A phone's folder with a NOR and no NAND, although its image
+has one, holds no memory: the phone starts from its image and the page says that the last session was not saved.
 
 The die's build runs minutes of the phone's first boot, so the factory tells it by the phone's own steps
 (`ngfxe_emu_factory::watch`). The build's card shows each step, how far it is and how long it has run.

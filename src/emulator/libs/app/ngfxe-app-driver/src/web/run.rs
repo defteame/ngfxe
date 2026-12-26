@@ -514,24 +514,26 @@ pub(super) fn kick_keeper(w: &Shared) {
             // what is refused is the phone's to say, once for all its files (`Phone::look_kept`); the person's snapshot
             // is answered here
             match job {
-                Job::Write { path, bytes } => {
-                    if let Err(e) = store.write(&path, &bytes).await {
+                Job::Write { path, bytes } => match store.write(&path, &bytes).await {
+                    Ok(()) => super::host::card_open(&w2, &store, &path).await,
+                    Err(e) => {
                         w2.borrow_mut().services.beside_lost |= beside_die(&path);
                         file_refused(&w2, &path, &e);
                     }
-                }
+                },
                 // a cache's file: one refused is no loss, noted in the console alone
                 Job::Cache { path, bytes } => {
                     if let Err(e) = store.write(&path, &bytes).await {
                         noted(&path, &e);
                     }
                 }
-                Job::Add { path, add } => {
-                    if let Err(e) = store.add(&path, (add.at, add.after), &add.bytes).await {
+                Job::Add { path, add } => match store.add(&path, (add.at, add.after), &add.bytes).await {
+                    Ok(()) => super::host::card_open(&w2, &store, &path).await,
+                    Err(e) => {
                         w2.borrow_mut().services.beside_lost = true;
                         file_refused(&w2, &path, &e);
                     }
-                }
+                },
                 Job::Log { path, lines } => {
                     let (mut text, missing) = w2.borrow_mut().services.refusals.gap(&path);
                     for l in &lines {

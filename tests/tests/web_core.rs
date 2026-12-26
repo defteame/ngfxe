@@ -1516,6 +1516,66 @@ fn a_phone_left_in_its_first_second_starts_again() {
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 
+/// A 6230 whose page goes away at any moment of its first session starts again (`opfs-stop.ts`, the TIKU family's
+/// module on the OPFS stand-in): before and after each file its start, its run and its Stop change, from a memory whose
+/// NOR and NAND are of one moment (its image, or a state kept whole). One whose NAND was never written, as an earlier
+/// ngfxe could leave it, starts from its image and says that its last session was not saved; no other says so.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_starts_again_wherever_its_first_session_was_cut() {
+    let test = "web_core::a_phone_starts_again_wherever_its_first_session_was_cut";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh12-v0550") else {
+        return;
+    };
+    let nand = die.with_file_name("final.nand");
+    if !nand.is_file() {
+        skip(test, &format!("no NAND beside {}", die.display()));
+        return;
+    }
+    let Some(dist) = dist_or_skip(test, &["ngfxe_web_machine_tiku_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let scratch = TempDir::new("web-stop").expect("a scratch directory");
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-stop.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--image")
+        .arg(&die)
+        .arg("--nand")
+        .arg(&nand)
+        .args(["--family", "tiku"])
+        .env("NGFXE_TEST_TMP", scratch.path())
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from opfs-stop.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    let cuts = r["cuts"].as_array().map_or(&[][..], Vec::as_slice);
+    say(&format!("{test}: {} cuts: {}", cuts.len(), r["checks"]));
+    let of = |c: &serde_json::Value| format!("{} {}: {} from {}", c["stage"], c["at"], c["opened"], c["from"]);
+    let bad: Vec<String> = cuts.iter().filter(|c| c["opened"] != "running").map(of).collect();
+    assert!(
+        bad.is_empty(),
+        "{test}: the phone does not start again after these: {bad:#?}"
+    );
+    assert_eq!(
+        r["checks"]["whole"], true,
+        "{test}: a start from a memory of two moments: {r}"
+    );
+    assert_eq!(
+        r["checks"]["said"], true,
+        "{test}: a phone without its NAND does not say that its session was not saved, or another does: {r}"
+    );
+    assert_eq!(r["ok"], true, "{test}: {r}");
+}
+
 /// A phone's options the storage refuses (`QuotaExceededError`) while a Save keeps them (`opfs-options.ts`), at each
 /// step of their whole-file write. The move over the file refused: the new options are written in place, the Save kept,
 /// nothing said. The temporary's write refused, or the move and the write in place (a full storage): reported with the

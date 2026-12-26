@@ -20,14 +20,14 @@ use super::store_of;
 use crate::web::{Shared, notice, owner, post};
 use ngfxe_app_model::store::layout::{self, DIES, IMAGES, PHONES, PhoneDir};
 use ngfxe_app_shell::cards::{self, FolderFacts, ImageFacts, RowKey};
-use ngfxe_app_shell::journal::{self, Recovered};
+use ngfxe_app_shell::journal::{self, Media, Recovered};
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::library;
 use ngfxe_app_shell::web::library::{
     KeptDie, current_die, folder_facts, kept_die, phone_options, size_of, source_of, stamp_of,
 };
 use ngfxe_app_shell::web::phones::record_of;
-use ngfxe_app_shell::web::store::Store;
+use ngfxe_app_shell::web::store::{Store, SyncFile};
 use ngfxe_emu_proto::factory::STAMP;
 
 /// The files of `with` written into the phone's folder `dir`, each whole.
@@ -49,11 +49,36 @@ pub(in crate::web) async fn put_with(store: &Store, dir: &PhoneDir, with: &[jour
     Ok(())
 }
 
+/// The NAND beside the kept die `die`, open; `None` for a phone that has none.
+///
+/// # Errors
+/// It is there, or may be, and does not open.
+async fn nand_open(store: &Store, die: &str, wait: f64) -> Result<Option<SyncFile>, String> {
+    let path = nand_of(die);
+    match store.open_existing_waiting(&path, wait).await {
+        Some(f) => Ok(Some(f)),
+        None if store.missing(&path).await? => Ok(None),
+        None => Err("the kept NAND does not open".to_owned()),
+    }
+}
+
+/// The NAND's file beside the die `die` (`upp.nand` beside `upp.nor`).
+pub(in crate::web) fn nand_of(die: &str) -> String {
+    ngfxe_emu_session::open::media::beside(die, crate::kept::NAND)
+}
+
+/// Whether the kept die `die` lies there without its NAND, which the image `image` its phone was made from has beside
+/// it: a first session of ngfxe 0.4.6 or before, whose page was closed before the NAND was written. It is no memory.
+pub(in crate::web) async fn nand_lost(store: &Store, die: &str, image: &str) -> bool {
+    let [own, from] = [die, image].map(nand_of);
+    own != from && store.exists(&from).await && store.missing(&own).await == Ok(true)
+}
+
 /// A phone folder's kept state as last committed (`ngfxe_app_shell::journal`): the newest whole record of its journal
-/// written into its die, the files it has (the SIM card, the clock) into theirs, then the journal released, so a write cut
-/// short by a closed page or browser is finished before the die is read. Nothing to do where the folder has no journal (a
-/// phone kept by IndexedDB, or closed whole). A storage with no room for those files leaves them in the journal, which
-/// stays: what it still holds is returned, and is the phone's card and clock.
+/// written into its die and its NAND, the files it has (the SIM card, the clock) into theirs, then the journal
+/// released, so a write cut short by a closed page or browser is finished before the die is read. Nothing to do where
+/// the folder has no journal (a phone kept by IndexedDB, or closed whole). A storage with no room for those files
+/// leaves them in the journal, which stays: what it still holds is returned, and is the phone's card and clock.
 ///
 /// `wait`: how long a file another context holds is waited for, ms (a start's; a listing's none past the core's first
 /// moments).
@@ -85,7 +110,20 @@ pub(in crate::web) async fn settle(store: &Store, dir: &PhoneDir, wait: f64) -> 
     let found = match store.open_existing_waiting(&dir.die(), wait).await {
         Some(die) => {
             let files: Vec<_> = journal.iter().map(|(_, f)| f).collect();
-            let r = journal::recover(&die, &files);
+            let nand = nand_open(store, &dir.die(), wait).await;
+            let card = store.open_existing_waiting(&super::media::own_card(dir), wait).await;
+            let r = nand.and_then(|nand| {
+                let media = Media {
+                    die: &die,
+                    nand: nand.as_ref(),
+                    card: card.as_ref(),
+                };
+                let r = journal::recover(media, &files);
+                for f in nand.iter().chain(&card) {
+                    f.close();
+                }
+                r
+            });
             die.close();
             r
         }

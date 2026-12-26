@@ -56,10 +56,10 @@ pub trait Host {
     fn audio_flush(&mut self);
     /// The kept state now, all of it or none: the die (its changed blocks, 64 KiB each, or whole) with the SIM card's
     /// contents, the clock, the die's other media and a memory card's pieces. Whatever stops it, the folder holds the last
-    /// state kept, whole, and the phone starts from that. In the browser's OPFS the die's blocks, the SIM card and the clock
-    /// are one record of the journal, written at once, and the other media and the memory card follow it; in IndexedDB all
-    /// are one transaction, and natively one write together by the keeper (the memory card's pieces laid in it), both
-    /// answered later ([`Host::kept_late`]).
+    /// state kept, whole, and the phone starts from that. In the browser's OPFS the die's blocks, the NAND's, the SIM
+    /// card, the clock and the memory card's pieces are one record of the journal, written at once (a card's file that
+    /// has to be written whole follows it); in IndexedDB all are one transaction, and natively one write together by
+    /// the keeper (the memory card's pieces laid in it), both answered later ([`Host::kept_late`]).
     ///
     /// # Errors
     /// Why it was not kept, in a person's words.
@@ -72,6 +72,11 @@ pub trait Host {
     /// Whether this host adds to the end of a file beside the die ([`Persist::added`]), where the file is long and little of
     /// it changed.
     fn adds(&self) -> bool {
+        false
+    }
+    /// Whether this host keeps a NAND by its changed blocks, with the die's ([`Persist::nand`]): the folder has it
+    /// whole from the phone's start on.
+    fn nand_by_blocks(&self) -> bool {
         false
     }
     /// Whether a file beside the die given before was not written, once: what was given is not in the folder.
@@ -214,6 +219,9 @@ pub struct Persist<'a> {
     pub with: &'a [(String, Vec<u8>)],
     /// The die's other media that changed, each whole by its path in storage.
     pub media: &'a [(String, Vec<u8>)],
+    /// The NAND whole, and its 64 KiB blocks that changed since the last state kept, where the host keeps it by them
+    /// ([`Host::nand_by_blocks`]): it is none of [`Persist::media`] then.
+    pub nand: Option<(&'a [u8], &'a [usize])>,
     /// What changed on a memory card since its file was written, for that file's end, by its path in storage: kept with the
     /// rest, where the host adds to a file ([`Host::adds`]).
     pub added: &'a [(String, ngfxe_card::Addition)],

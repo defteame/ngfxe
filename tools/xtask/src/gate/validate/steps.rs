@@ -1202,6 +1202,33 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("tiku"),
+    // the desktop's core with the family's phone, whose memory is two files: its process ended at each step of the
+    // first Stop, and the phone started again (needs its die in NGFXE_CACHE); half a minute. The browser's is
+    // web-core's
+    Row::new(
+        "features-tiku-app-stop",
+        "the desktop's core ended in the middle of the tiku family's phone's first Stop (native_stop)",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-app-driver",
+                "--features",
+                "tiku,native",
+                "--test",
+                "native_stop",
+                "--locked",
+                "--",
+                "--ignored",
+            ],
+            "a phone of the tiku family no longer starts again in the desktop's core whose process was ended while it wrote \
+             the phone's first state: one of its two memory files was kept without the other",
+        ),
+    )
+    .of("tiku"),
     Row::new(
         "features-wd2-alone",
         "check-features: the wd2 family's bundle alone",
