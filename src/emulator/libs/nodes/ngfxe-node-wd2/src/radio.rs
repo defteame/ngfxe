@@ -33,7 +33,7 @@ use ngfxe_emu_core::{Access, Effects};
 use ngfxe_ip_upp::clock;
 use ngfxe_ip_upp::ctsi::{Ctsi, dsp, tdma};
 use ngfxe_ip_upp::mfi::DbusTarget;
-use ngfxe_ip_upp::mfi::fsm::{FsmFacts, RunEnd, RxPc, TxRun};
+use ngfxe_ip_upp::mfi::fsm::{FsmFacts, RxPc, TxRun};
 use ngfxe_ip_upp::scu::RfBusTarget;
 use ngfxe_part_rf::RfDie;
 use ngfxe_pmic_uem::dbus::Dbus;
@@ -42,13 +42,12 @@ use ngfxe_subsys_radio::{Events, Join};
 use crate::devs::DspSide;
 use crate::wiring;
 
-/// The modem front end's sequencers on this die: the receive one's program counter a register, a run ended by the
-/// control entry too, as on TIKU's \[C:fw: 4.0421.4's programs end their runs so\]; the transmit one runs its program
+/// The modem front end's sequencers on this die: the receive one's program counter a register, as on TIKU's (4.0421.4's
+/// programs end their runs by the control entry, as every chip's do \[C:fw\]); the transmit one runs its program
 /// as the instructions its entries are, so a call's run passes the entries that the DSP leaves unwritten behind a jump
 /// (`ngfxe_ip_upp::mfi::fsm`, "The TX program's instructions").
 pub const MFI_FSM: FsmFacts = FsmFacts {
     rx_pc: RxPc::ProgramCounter,
-    run_end: RunEnd::Control,
     tx_run: TxRun::Instructions,
 };
 

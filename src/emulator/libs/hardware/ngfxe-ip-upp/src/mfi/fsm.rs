@@ -108,14 +108,14 @@
 //! (`0x8008B1`)\]. Every TX run starts at [`TX_BASE`] and `MFITXFSMPCR` is a latch on both. RF-bus transfers take no
 //! time.
 //!
-//! A run's end is the other fact: TIKU's end at the control entry [`CONTROL_END`] as well ([`RunEnd::Control`]), the
-//! UPP's go on past it ([`RunEnd::EventOnly`]) \[D: the word is the last of 05.50's RX program at `0x1E`, after the
-//! receiver's power-down, and of its TX program at `0x7F`, the memory's last. C:run: going on, the RX run takes the
-//! three one-timeslot waits that follow (`0x1F`–`0x25`); the C-DSP's packet frame work polls `MFIFSMCR` bit 10 after the
-//! idle frame's measurement (`0x82171F`), so it missed the next frame's window, its multiframe of 13 frames took 14 and
-//! a quarter of its uplink blocks fell in other frames. Ended there, it keeps the network's multiframe\]. RH-20 06.34's
-//! packet program holds the same words \[C:run\]; the UPP's packet transfers keep the multiframe with the run going on,
-//! so its fact stays as it was.
+//! A run ends at the control entry [`CONTROL_END`] as well \[D: the word is the last of TIKU 05.50's RX program at `0x1E`,
+//! after the receiver's power-down, and of its TX program at `0x7F`, the memory's last; RH-20 06.34's and RM-37 04.40's
+//! packet programs hold the same words at `0x1E`. C:run: going on, the RX run takes the three one-timeslot waits that
+//! follow (`0x1F`–`0x25`), while the packet frame work polls `MFIFSMCR` bit 10 after a frame's neighbour measurement
+//! (05.50 `0x82171F`). TIKU's C-DSP so missed the frame after the idle one: its multiframe of 13 frames took 14 and a
+//! quarter of its uplink blocks fell in other frames. RH-20 06.34 and RM-37 04.40 missed one where a downlink on two
+//! timeslots, whose measurement comes later in the frame, went on without its uplink: every block after it was put
+//! together a frame off, and the packet attach never ended. Ended there, all of them keep the network's multiframe\].
 //!
 //! # The programs of a die that takes whole words
 //!
@@ -193,15 +193,6 @@ pub enum RxPc {
     ProgramCounter,
 }
 
-/// What ends a run besides its stop bit and an event with [`EVENT_END`] (see the module doc).
-#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
-pub enum RunEnd {
-    /// Nothing: the run goes on past [`CONTROL_END`] (the UPP's).
-    EventOnly,
-    /// The control entry [`CONTROL_END`] too (TIKU's).
-    Control,
-}
-
 /// How the TX FSM takes its program (see the module doc).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TxRun {
@@ -218,17 +209,14 @@ pub enum TxRun {
 pub struct FsmFacts {
     /// What `MFIRXFSMPCR` is.
     pub rx_pc: RxPc,
-    /// What ends a run.
-    pub run_end: RunEnd,
     /// How the TX FSM takes its program.
     pub tx_run: TxRun,
 }
 
 impl FsmFacts {
-    /// The UPP's: `MFIRXFSMPCR` a latch, a run ended by its last event alone.
+    /// The UPP's: `MFIRXFSMPCR` a latch.
     pub const UPP: FsmFacts = FsmFacts {
         rx_pc: RxPc::Latch,
-        run_end: RunEnd::EventOnly,
         tx_run: TxRun::Fitted,
     };
 
@@ -236,12 +224,6 @@ impl FsmFacts {
     #[must_use]
     pub const fn rx_pc_register(self) -> bool {
         matches!(self.rx_pc, RxPc::ProgramCounter)
-    }
-
-    /// Whether [`CONTROL_END`] ends a run.
-    #[must_use]
-    pub const fn ends_at_control(self) -> bool {
-        matches!(self.run_end, RunEnd::Control)
     }
 }
 
@@ -278,7 +260,7 @@ pub const EVENT_END: u32 = 1 << 27;
 /// the companion\]: past it the run goes on to its end ([`RX_DONE`]).
 pub const EVENT_WINDOW: u8 = 1;
 
-/// The control entry that ends a run where the chip's facts say so ([`RunEnd::Control`]): code `0x1F`, bits 31–21 the
+/// The control entry that ends a run (see the module doc): code `0x1F`, bits 31–21 the
 /// number 3, bits 20–5 the value 1 \[C: the word; D: its reading\].
 pub const CONTROL_END: u32 = (3 << 21) | (1 << 5) | 0x1F;
 
@@ -791,12 +773,12 @@ impl Fsm {
             .is_some_and(|&w| matches!(Op::of(w), Op::Event { id: EVENT_WINDOW }))
     }
 
-    /// Whether the RX program from entry `pc` has another event before this chip's end marker.
+    /// Whether the RX program from entry `pc` has another event before its end.
     fn event_before_end(&self, pc: u16) -> bool {
         let mut k = pc;
         while k < TX_BASE {
             let w = self.program[usize::from(k)];
-            if w == CONTROL_END && self.facts.ends_at_control() {
+            if w == CONTROL_END {
                 return false;
             }
             if let Op::Event { .. } = Op::of(w) {
@@ -1016,8 +998,8 @@ impl Fsm {
                 // the edge has passed, or the wait is the other FSM's
                 Some(_) => {}
             },
-            // the program's end by its control entry, where the chip's runs end there
-            _ if word == CONTROL_END && facts.ends_at_control() => {
+            // the program's end by its control entry
+            _ if word == CONTROL_END => {
                 *r.n_other = r.n_other.wrapping_add(1);
                 *r.n_ends = r.n_ends.wrapping_add(1);
                 r.end(facts);

@@ -56,11 +56,9 @@ const DEBT: &[Fidelity] = &[
 ];
 
 /// The MFI's FSMs on TIKU (`ngfxe_ip_upp::mfi::fsm`, which gives the evidence): `MFIRXFSMPCR` is the RX FSM's program
-/// counter \[C:fw\], and a run ends at its program's control entry too \[D; C:run: otherwise the phone's packet multiframe
-/// takes a frame too many\]. The UPP's keeps the register a latch and goes on past the entry.
+/// counter \[C:fw\]. The UPP's keeps the register a latch.
 pub const MFI_FSM: mfi::fsm::FsmFacts = mfi::fsm::FsmFacts {
     rx_pc: mfi::fsm::RxPc::ProgramCounter,
-    run_end: mfi::fsm::RunEnd::Control,
     tx_run: mfi::fsm::TxRun::Fitted,
 };
 

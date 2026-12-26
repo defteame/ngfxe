@@ -8,7 +8,7 @@ use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Effe
 use ngfxe_emu_state::{load, save};
 use ngfxe_ip_upp::clock;
 use ngfxe_ip_upp::mfi::fsm::{
-    self, Fsm, FsmFacts, IDLE, Op, RUN, RX_CLOSE, RX_DONE, RX_STROBE, Raised, RunEnd, RxPc, TxRun, Wait,
+    self, Fsm, FsmFacts, IDLE, Op, RUN, RX_CLOSE, RX_DONE, RX_STROBE, Raised, RxPc, TxRun, Wait,
 };
 use ngfxe_ip_upp::mfi::{self, Mfi, NoTarget};
 use ngfxe_ip_upp::scu::RfBusTarget;
@@ -667,10 +667,10 @@ fn mfirxfsmpcr_is_a_latch_or_the_rx_fsms_program_counter_as_the_chip_states() {
     assert_eq!(read_pc(&mut m), 0, "a stop sets it back to 0");
 }
 
-/// The control entry at a program's end, as the chip states it: the UPP's runs go on past it to the next event with bit
-/// 27; TIKU's end there, the RX FSM's and the TX FSM's, with no event raised and the entries after it not run.
+/// The control entry at a program's end stops the RX FSM's run and the TX FSM's, with no event raised and the entries
+/// after it not run: a run that went on would hold `MFIFSMCR`'s bit 10 through the waits that follow.
 #[test]
-fn a_control_entry_ends_the_run_where_the_chip_states_it() {
+fn a_control_entry_ends_the_run() {
     let program = [
         rf(2, 1),
         fsm::CONTROL_END,
@@ -678,42 +678,27 @@ fn a_control_entry_ends_the_run_where_the_chip_states_it() {
         rf(2, 2),
         event(0) | fsm::EVENT_END,
     ];
-    for (facts, ends) in [
-        (FsmFacts::UPP, false),
-        (
-            FsmFacts {
-                run_end: RunEnd::Control,
-                ..FsmFacts::UPP
-            },
-            true,
-        ),
-    ] {
-        // both FSMs on the same program, the TX FSM's at its own base
-        let mut f = fsm();
-        f.facts = facts;
-        load_program(&mut f, &program);
-        for (k, &w) in program.iter().enumerate() {
-            f.program[usize::from(fsm::TX_BASE) + k] = w;
-        }
-        f.write(fsm::FSMCR, fsm::CR_RX_START | fsm::CR_TX_START, 0);
-        let mut die = Die::default();
-        let ran = run_to(&mut f, 0, &mut die);
-        assert_eq!((f.rx == IDLE, f.tx == IDLE), (ends, ends), "{facts:?}");
-        assert!(ran.iter().all(|s| s.raised().is_none()), "no event raised");
-        let _ = run_to(&mut f, 100_000, &mut die);
-        assert_eq!(die.0.len(), if ends { 2 } else { 4 }, "the writes after it");
-        assert_eq!(
-            (f.rx, f.tx, f.n_ends, f.n_tx_ends),
-            (IDLE, IDLE, 1, 1),
-            "each run ended once"
-        );
+    // both FSMs on the same program, the TX FSM's at its own base
+    let mut f = fsm();
+    load_program(&mut f, &program);
+    for (k, &w) in program.iter().enumerate() {
+        f.program[usize::from(fsm::TX_BASE) + k] = w;
     }
+    f.write(fsm::FSMCR, fsm::CR_RX_START | fsm::CR_TX_START, 0);
+    let mut die = Die::default();
+    let ran = run_to(&mut f, 0, &mut die);
+    assert_eq!((f.rx, f.tx), (IDLE, IDLE), "ended at once");
+    assert_eq!(f.control(0) & (fsm::CR_RX_START | fsm::CR_TX_START), 0, "the run bits");
+    assert!(ran.iter().all(|s| s.raised().is_none()), "no event raised");
+    let _ = run_to(&mut f, 100_000, &mut die);
+    assert_eq!(die.0.len(), 2, "no write after it");
+    assert_eq!((f.n_ends, f.n_tx_ends), (1, 1), "each run ended once");
 }
 
-/// A later program in the same memory cannot extend the current receive window on a part whose
-/// control entry ends the run. With the UPP rules that same entry is passed over.
+/// What a later program left behind the control entry doesn't belong to the run: at its window's close the run goes on
+/// to its own end, not past its window.
 #[test]
-fn the_receive_window_looks_only_as_far_as_the_chips_run_end() {
+fn the_receive_window_looks_only_as_far_as_the_run_s_end() {
     let program = [
         event(1),
         event(1),
@@ -721,22 +706,19 @@ fn the_receive_window_looks_only_as_far_as_the_chips_run_end() {
         event(2),
         event(0) | fsm::EVENT_END,
     ];
-    for (run_end, expected) in [(RunEnd::Control, RUN), (RunEnd::EventOnly, RX_DONE)] {
-        let mut f = fsm();
-        f.facts.run_end = run_end;
-        load_program(&mut f, &program);
-        let mut die = Die::default();
-        f.write(fsm::FSMCR, fsm::CR_RX_START, 0);
-        let _ = run_to(&mut f, 0, &mut die);
-        f.rx_window(true, 1_000);
-        f.strobe(1, 1_000);
-        let _ = run_to(&mut f, 1_000, &mut die);
-        assert_eq!((f.rx, f.pc), (RX_STROBE, 2));
-        f.rx_window(false, 6_000);
-        assert_eq!(f.rx, expected, "{run_end:?}");
-        let _ = run_to(&mut f, 6_000, &mut die);
-        assert_eq!((f.rx, f.n_ends), (IDLE, 1));
-    }
+    let mut f = fsm();
+    load_program(&mut f, &program);
+    let mut die = Die::default();
+    f.write(fsm::FSMCR, fsm::CR_RX_START, 0);
+    let _ = run_to(&mut f, 0, &mut die);
+    f.rx_window(true, 1_000);
+    f.strobe(1, 1_000);
+    let _ = run_to(&mut f, 1_000, &mut die);
+    assert_eq!((f.rx, f.pc), (RX_STROBE, 2));
+    f.rx_window(false, 6_000);
+    assert_eq!(f.rx, RUN);
+    let _ = run_to(&mut f, 6_000, &mut die);
+    assert_eq!((f.rx, f.n_ends), (IDLE, 1));
 }
 
 /// The RX FSM's event raises its interrupt with its id in `MFIFSMIIDR` bits 7–4; the TX FSM's its own with its id in
