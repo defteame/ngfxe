@@ -56,7 +56,7 @@ pub mod config {
     pub use ngfxe_part_sim::Holder;
     pub use ngfxe_part_sim::minisim::kept_reads;
     pub use ngfxe_pmic_uem::RtcState;
-    pub use ngfxe_vnet::{AirConfig, Handset, HostEv, SettingsFormat, Takes, VnetCell};
+    pub use ngfxe_vnet::{AirConfig, Handset, HostEv, SettingsFormat, SyncService, Takes, VnetCell};
 }
 
 pub use any::AnyNode;

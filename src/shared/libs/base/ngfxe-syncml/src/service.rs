@@ -78,7 +78,7 @@ fn store_of(target: &str, source: &str) -> Option<usize> {
 }
 
 /// An entry of a store.
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, PartialEq, Eq, Default)]
 pub struct Entry {
     /// The service's id for it.
     pub id: u32,
@@ -90,6 +90,19 @@ pub struct Entry {
     pub kind: String,
     /// Its content.
     pub data: Vec<u8>,
+}
+
+/// Its content's length alone: somebody's contact has no place in a log.
+impl core::fmt::Debug for Entry {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Entry")
+            .field("id", &self.id)
+            .field("changed", &self.changed)
+            .field("gone", &self.gone)
+            .field("kind", &self.kind)
+            .field("octets", &self.data.len())
+            .finish()
+    }
 }
 
 /// A store: its entries, and what the phone and the service know of each other's.

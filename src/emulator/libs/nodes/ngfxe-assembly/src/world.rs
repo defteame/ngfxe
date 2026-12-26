@@ -18,6 +18,7 @@
 //! | the MMSC: messages in and out, the echo | [`World::mms_in`], [`World::mms_sent`], [`World::mms_echo`] |
 //! | the mail service: mails in and out | [`World::mail_in`], [`World::mail_sent`] |
 //! | the Sync service: entries in, its report | [`World::sync_in`], [`World::sync_report`] |
+//! | the Sync service lent to a computer, and back | [`World::sync_service`], [`World::sync_back`] |
 //! | a suite offered over the air | [`World::ota_offer`] |
 //!
 //! The network as a person sees it (the cell, the registration, the call) is [`AnyNode::network`]; whether the phone has
@@ -41,7 +42,7 @@ use ngfxe_node_tiku::TikuOptions;
 use ngfxe_node_upp::config::UppOptions;
 #[cfg(feature = "node-wd2")]
 use ngfxe_node_wd2::Wd2Options;
-use ngfxe_vnet::{CallState, Handset, HostEv, Vnet, VnetCell};
+use ngfxe_vnet::{CallState, Handset, HostEv, SyncService, Vnet, VnetCell};
 #[cfg(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2"))]
 use {
     alloc::boxed::Box,
@@ -322,6 +323,25 @@ impl World<'_> {
     pub fn sync_in(&mut self, entries: &[SyncEntry]) -> Result<u32, String> {
         match &mut self.0 {
             Some(l) => l.net.sync_in(entries),
+            None => Err(String::from(NO_NETWORK)),
+        }
+    }
+
+    /// A copy of the operator's Sync service, for a computer that synchronises the phone with its entries; none without
+    /// one.
+    #[must_use]
+    pub fn sync_service(&self) -> Option<SyncService> {
+        self.0.as_ref()?.net.sync_service()
+    }
+
+    /// Puts the Sync service in `octets` (`SyncService::octets`) in place of the operator's: what became of the copy.
+    ///
+    /// # Errors
+    ///
+    /// No Sync service ("this phone has no network" when there is no network), or the octets are none.
+    pub fn sync_back(&mut self, octets: &[u8]) -> Result<(), String> {
+        match &mut self.0 {
+            Some(l) => l.net.sync_back(octets),
             None => Err(String::from(NO_NETWORK)),
         }
     }

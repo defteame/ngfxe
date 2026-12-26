@@ -14,7 +14,8 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_core::sync::{SyncCounts, SyncEntry, SyncReport, SyncStage, SyncStore};
 pub use ngfxe_syncml::OCTETS_MAX;
-use ngfxe_syncml::{Refused, Service, Stage, TYPE_WBXML, Unput};
+pub use ngfxe_syncml::Service;
+use ngfxe_syncml::{Refused, Stage, TYPE_WBXML, Unput};
 
 use crate::gate;
 
@@ -95,6 +96,23 @@ impl Sync {
         })?;
         self.news = News::Entries;
         Ok(n)
+    }
+
+    /// Puts the service a computer synchronised the phone with, as its octets, in place of this one. The host hears of it
+    /// where its entries or its last session differ.
+    ///
+    /// # Errors
+    ///
+    /// The octets are no service's: this one stays as it is.
+    pub fn put_back(&mut self, octets: &[u8]) -> Result<(), String> {
+        let s = Service::of_octets(octets).ok_or_else(|| String::from("it is no service this build knows"))?;
+        let had = core::mem::replace(&mut self.service, s);
+        (self.heard, self.silent) = (None, false);
+        let mut stores = had.stores.iter().zip(&self.service.stores);
+        if had.session != self.service.session || stores.any(|(a, b)| a.entries != b.entries) {
+            self.news = News::Entries;
+        }
+        Ok(())
     }
 
     /// Where the last synchronisation stands.

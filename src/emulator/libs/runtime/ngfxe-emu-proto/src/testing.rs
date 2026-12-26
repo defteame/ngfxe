@@ -440,7 +440,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 34;
+pub const COMMAND_VARIANTS: u64 = 35;
 
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
@@ -559,9 +559,10 @@ pub fn command(g: &mut G) -> Command {
             kind: g.pick(&crate::smart::Smart::ALL),
             content: g.s(),
         },
-        _ => Command::SyncIn {
+        33 => Command::SyncIn {
             entries: sync_entries(g),
         },
+        _ => Command::SyncBack(g.bytes(64)),
     }
 }
 
@@ -645,6 +646,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::MailIn { .. } => 31,
         Command::SmartIn { .. } => 32,
         Command::SyncIn { .. } => 33,
+        Command::SyncBack(_) => 34,
     }
 }
 

@@ -84,6 +84,8 @@ pub use gprs::{DlState, DlTbf, Gprs, Poll, UlTbf};
 pub use host::{BadEvent, HostEv};
 pub use ngfxe_bts::AirConfig;
 pub use ngfxe_bts::speech::{Codec, Speech};
+/// The operator's Sync service, as a computer at the phone has it for a while.
+pub use ngfxe_ipnet::sync::Service as SyncService;
 pub use ota::{Carry, Handset, Ota, Settings, SettingsFormat, Takes};
 pub use sections::NetSection;
 use smsc::SMS_Q;

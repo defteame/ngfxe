@@ -19,6 +19,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_assembly::Assembled;
+use ngfxe_assembly::config::SyncService;
 use ngfxe_desc::Keypad;
 use ngfxe_desc::content::{SettingsNote, SettingsOta};
 use ngfxe_emu_core::inspect::{Inspect, TraceStart, names};
@@ -531,6 +532,13 @@ impl Session {
             n.world().mail_sent(&mut sent);
         }
         self.drivers.events.extend(sent.into_iter().map(crate::mms::mail_sent));
+    }
+
+    /// A copy of the operator's Sync service, for a computer that synchronises the phone with its entries
+    /// ([`Command::SyncBack`]); none without one.
+    pub fn sync_service(&mut self) -> Option<SyncService> {
+        let mut nodes = self.assembled.machine.nodes_mut().iter_mut();
+        nodes.find_map(|n| n.world().sync_service())
     }
 
     /// What the operator's Sync service has to tell (nothing without one).

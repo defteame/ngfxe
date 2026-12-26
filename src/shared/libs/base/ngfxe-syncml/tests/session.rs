@@ -699,3 +699,15 @@ fn entries_are_put_together() {
     assert_eq!(s.put(&many), Err(Unput::Full));
     assert_eq!(held(&s), [ann, bob]);
 }
+
+#[test]
+fn what_is_said_of_a_service_has_no_entry_of_anybody() {
+    let mut s = Service::default();
+    assert_eq!(
+        s.put(&[("text/x-vcard", b"BEGIN:VCARD\r\nN:Rowan;Alma\r\nEND:VCARD\r\n")]),
+        Ok(1)
+    );
+    let said = format!("{s:?}");
+    assert!(said.contains("octets: 38"), "{said}");
+    assert!(!said.contains("Rowan") && !said.contains("82, 111, 119"), "{said}");
+}

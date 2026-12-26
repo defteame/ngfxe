@@ -5,7 +5,8 @@
 //! - [`wbxml`]: the binary form of its messages (WAP-192) as a tree, read and written; [`tag`]: SyncML's own tags.
 //! - [`message`]: a message's header and commands, read from the tree.
 //! - [`Service`]: the service: the stores of contacts, of the calendar and tasks and of notes, and a session with one
-//!   phone. [`Service::answer`] takes the phone's message and gives the service's.
+//!   phone. [`Service::answer`] takes the phone's message and gives the service's. [`Service::octets`] carries it to
+//!   another program.
 //!
 //! The service holds no connection: the emulated operator's server carries its messages over HTTP (`ngfxe-ipnet`), a
 //! PC's side would carry them over a cable, infrared or Bluetooth.
@@ -42,6 +43,7 @@
 extern crate alloc;
 
 pub mod message;
+mod octets;
 mod service;
 pub mod tag;
 pub mod wbxml;

@@ -208,6 +208,32 @@ fn a_note_is_kept_beside_the_contacts() {
     assert!(why.contains("plain texts"), "{why}");
 }
 
+/// A computer has the service for a while and brings it back: the host hears what changed, and nothing where nothing
+/// did.
+#[test]
+fn the_service_goes_and_comes_back() {
+    let mut n = net(true);
+    let s = n.sync_mut().unwrap();
+    assert_eq!(s.put(&[contact(BOB)]), Ok(1));
+    report(&mut n);
+    let s = n.sync_mut().unwrap();
+    let mut away = s.service.clone();
+    assert_eq!(s.put_back(&away.octets()), Ok(()));
+    assert_eq!(s.take_report(), None, "as it was");
+    assert_eq!(away.put(&[("text/x-vcard", ANN)]), Ok(1));
+    let octets = away.octets();
+    assert_eq!(s.put_back(&octets), Ok(()));
+    assert_eq!(s.service, away);
+    assert_eq!(report(&mut n).entries, Some(vec![contact(BOB), contact(ANN)]));
+
+    let s = n.sync_mut().unwrap();
+    for (what, bad) in [("nothing", vec![]), ("cut short", octets[..octets.len() - 1].to_vec())] {
+        assert!(s.put_back(&bad).is_err(), "{what}");
+        assert_eq!(s.service, away, "{what}");
+        assert_eq!(s.take_report(), None, "{what}");
+    }
+}
+
 #[test]
 fn what_is_no_message_is_refused_and_noted() {
     let mut n = net(true);

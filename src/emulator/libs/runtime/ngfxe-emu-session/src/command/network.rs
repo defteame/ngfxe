@@ -158,6 +158,27 @@ impl Session {
         self.sync_report();
     }
 
+    /// The Sync service as a computer at the phone brings it back: applied at this stop, logged only when it was taken.
+    pub(super) fn sync_put_back(&mut self, c: &Command, octets: &[u8], steps: u64) {
+        let mut why = String::from("this phone has no network");
+        let mut took = false;
+        for n in self.assembled.machine.nodes_mut() {
+            match n.world().sync_back(octets) {
+                Ok(()) => {
+                    took = true;
+                    break;
+                }
+                Err(w) => why = w,
+            }
+        }
+        self.offered(c, steps, took, || {
+            Some(format!(
+                "session: what the computer synchronised was not kept by the Sync service: {why}"
+            ))
+        });
+        self.sync_report();
+    }
+
     /// The MMSC's echo on or off: logged only when an MMSC took it.
     pub(super) fn mms_echo(&mut self, c: &Command, on: bool, steps: u64) {
         let taken = self

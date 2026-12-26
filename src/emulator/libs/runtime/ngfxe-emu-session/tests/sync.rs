@@ -2,7 +2,8 @@
 
 //! Entries given to a phone's Sync program, on the synthetic test program (no firmware byte in git): a session whose
 //! network has the Sync service takes them, logs the command and tells the host at once what the service keeps; one
-//! without the service drops them, says why, and logs nothing, so no log holds them without the option.
+//! without the service drops them, says why, and logs nothing, so no log holds them without the option. The service
+//! goes to a computer and comes back the same way.
 
 use ngfxe_emu_proto::api::{Command, Event, ReplayEntry};
 use ngfxe_emu_proto::common::HostPath;
@@ -20,9 +21,8 @@ fn entry(content_type: &str) -> SyncEntry {
     }
 }
 
-/// What a session with the operator's internet, and with its Sync service or without, does with `entries`: the
-/// commands it logs, what the service told and the lines it prints.
-fn given(service: bool, entries: Vec<SyncEntry>) -> (Vec<Command>, Vec<SyncReport>, Vec<String>) {
+/// A session with the operator's internet, and with its Sync service or without.
+fn session(service: bool) -> Session {
     let mut o = SessionOptions::default();
     o.media.image = Some(ImageSource::Firmware(HostPath(String::from("synthetic.img"))));
     o.board.id = Some(String::from("rm37"));
@@ -35,7 +35,11 @@ fn given(service: bool, entries: Vec<SyncEntry>) -> (Vec<Command>, Vec<SyncRepor
     };
     let mut s = Session::open(o, inputs).expect("the synthetic program opens");
     s.drain_events(&mut Vec::new());
-    s.command(Command::SyncIn { entries });
+    s
+}
+
+/// The commands `s` logged since it was last asked, what the service told and the lines it printed.
+fn said(s: &mut Session) -> (Vec<Command>, Vec<SyncReport>, Vec<String>) {
     let mut events = Vec::new();
     s.drain_events(&mut events);
     let (mut logged, mut told, mut lines) = (Vec::new(), Vec::new(), Vec::new());
@@ -51,6 +55,13 @@ fn given(service: bool, entries: Vec<SyncEntry>) -> (Vec<Command>, Vec<SyncRepor
         }
     }
     (logged, told, lines)
+}
+
+/// What a session with the service or without does with `entries`.
+fn given(service: bool, entries: Vec<SyncEntry>) -> (Vec<Command>, Vec<SyncReport>, Vec<String>) {
+    let mut s = session(service);
+    s.command(Command::SyncIn { entries });
+    said(&mut s)
 }
 
 #[test]
@@ -78,4 +89,29 @@ fn entries_are_logged_and_told_only_where_the_service_took_them() {
         lines.iter().any(|l| l.contains("Sync program were not taken")),
         "{lines:?}"
     );
+}
+
+/// A computer synchronises a copy of the service and brings it back: one command in the log and the entries told. What is
+/// no service is dropped with a line, as is a service brought to a phone without one.
+#[test]
+fn the_service_goes_to_a_computer_and_back() {
+    let mut s = session(true);
+    let mut away = s.sync_service().expect("a copy");
+    assert_eq!(away.put(&[("text/x-vcard", CARD)]), Ok(1));
+    s.command(Command::SyncBack(away.octets()));
+    let (logged, told, _) = said(&mut s);
+    assert!(matches!(&logged[..], [Command::SyncBack(_)]), "{logged:?}");
+    let last = told.last().expect("the service tells what it keeps");
+    assert_eq!(last.entries.as_ref(), Some(&vec![entry("text/x-vcard")]));
+    assert_eq!(s.sync_service(), Some(away.clone()));
+
+    s.command(Command::SyncBack(vec![1, 2, 3]));
+    let (logged, told, lines) = said(&mut s);
+    assert_eq!((logged, told), (vec![], vec![]));
+    assert!(lines.iter().any(|l| l.contains("was not kept")), "{lines:?}");
+
+    let mut s = session(false);
+    assert_eq!(s.sync_service(), None);
+    s.command(Command::SyncBack(away.octets()));
+    assert_eq!(said(&mut s).0, []);
 }

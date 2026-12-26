@@ -1143,7 +1143,7 @@ fn a_log_with_the_mail_service_names_it() {
 }
 
 /// The operator's Sync service is held the same way, and with the mail service both are named, in the names' order. The
-/// entries put into it read back.
+/// entries put into it, and the service as a computer brings it back, read back.
 #[test]
 fn a_log_with_the_sync_service_names_it() {
     let (mut header, mut records) = kept_log();
@@ -1174,6 +1174,11 @@ fn a_log_with_the_sync_service_names_it() {
                 data: b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Ann\r\nEND:VCARD\r\n".to_vec(),
             }],
         }),
+    });
+    records.push(ReplayRecord {
+        epoch: 1,
+        step: 262_144,
+        entry: ReplayEntry::Command(Command::SyncBack(vec![1, 0, 0, 0, 7])),
     });
     assert_eq!(decode_replay(&log_of(&header, &records)).unwrap(), (header, records));
 }

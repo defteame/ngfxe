@@ -16,6 +16,9 @@ use ngfxe_media::mail;
 
 use crate::Vnet;
 
+/// The refusal where the network has no Sync service.
+const NO_SYNC: &str = "this network has no Sync service (--net gprs=1,internet=operator,sync=on)";
+
 impl Vnet {
     /// The internet port's requests not yet handed to the host, each once (after a load, every waiting one again); none
     /// without `--net internet=host`.
@@ -132,9 +135,26 @@ impl Vnet {
     pub fn sync_in(&mut self, entries: &[SyncEntry]) -> Result<u32, String> {
         match self.user_plane.ip.sync_mut() {
             Some(s) => s.put(entries),
-            None => Err(String::from(
-                "this network has no Sync service (--net gprs=1,internet=operator,sync=on)",
-            )),
+            None => Err(String::from(NO_SYNC)),
+        }
+    }
+
+    /// A copy of the operator's Sync service, for a computer that synchronises the phone with its entries; none without
+    /// one.
+    #[must_use]
+    pub fn sync_service(&self) -> Option<crate::SyncService> {
+        self.user_plane.ip.sync().map(|s| s.service.clone())
+    }
+
+    /// Puts the Sync service in `octets` (`SyncService::octets`) in place of the operator's: what became of the copy.
+    ///
+    /// # Errors
+    ///
+    /// Why it was not taken: no Sync service here, or the octets are none.
+    pub fn sync_back(&mut self, octets: &[u8]) -> Result<(), String> {
+        match self.user_plane.ip.sync_mut() {
+            Some(s) => s.put_back(octets),
+            None => Err(String::from(NO_SYNC)),
         }
     }
 

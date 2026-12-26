@@ -14,9 +14,9 @@
 //! names its slot; "the top of the step" is the stop the command was given at.
 //!
 //! The host's answers for the network ([`Command::InternetAnswer`], [`Command::RelayAnswer`], [`Command::PocFrame`],
-//! [`Command::MmsIn`], [`Command::OtaOffer`], [`Command::MailIn`], [`Command::SyncIn`]) are live sources. Each is logged
-//! whole when the network takes it, so the log alone replays with no network or link; one it does not take is dropped
-//! with a line and not logged.
+//! [`Command::MmsIn`], [`Command::OtaOffer`], [`Command::MailIn`], [`Command::SyncIn`], [`Command::SyncBack`]) are live
+//! sources. Each is logged whole when the network takes it, so the log alone replays with no network or link; one it
+//! does not take is dropped with a line and not logged.
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -292,6 +292,11 @@ pub enum Command {
         /// The entries, each a card or a calendar of its own.
         entries: Vec<SyncEntry>,
     },
+    /// The operator's Sync service as a computer at the phone brings it back from synchronising it
+    /// (`Session::sync_service` gave the copy): its stores and its last session in its own octets, in place of what the
+    /// service has. Slot: the top of the step. Without the service, or where the octets are none, it is dropped with a
+    /// line saying why.
+    SyncBack(Vec<u8>),
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact
