@@ -14,8 +14,8 @@
 //! - Receive: the module's bytes come into the ring as half-words, the first in the low half. `LRBRXR` gives the
 //!   oldest, `LRBRXCR` the pointers as `LRBTXCR`'s. Each word raises the receive interrupt (id 0x15,
 //!   [`wiring::LPORT_RX`]). SDMA's request 3 moves words from `LRBRXR` into a buffer: a packet's header first, then the
-//!   rest as the header's callback sizes it. The driver's receive timeout (`0x54A974`) takes by hand the words the
-//!   request left in the ring.
+//!   rest as the header's callback sizes it. The driver's receive timeout (`0x54A974`), 9 to 14 ms after the last word's
+//!   interrupt, takes by hand the words the request left in the ring.
 //! - The rate: `LBRSR`, read as the F-UART's `FBRSR` ([`Accif::l_byte_ticks`]).
 //! - `LRBCSR` bits 3 and 4 flush the transmit and the receive ring, as `RBCSR`'s do the accessory ring's \[S\].
 //!
@@ -23,8 +23,8 @@
 //! with the ring idle; its two bytes reach the module then. The transmit interrupt comes as the ring runs empty: in
 //! every send 05.50 makes that is when the driver's count runs out, and an interrupt at each word would let the driver
 //! send a chunk before the one in front of it is written. The module's bytes arrive a byte-time apart while it sends
-//! and the ring has room. SDMA's request is up while two words wait, so a packet's last word waits for the driver's
-//! timeout \[D: the request's level; `LRBRXDCWR`, which the driver writes 0, is storage\].
+//! and the ring has room. SDMA's request is up while three words wait ([`RX_REQUEST_WORDS`]), so a packet's last two wait
+//! for the driver's timeout. `LRBRXDCWR`, which the driver writes 0, is storage.
 //!
 //! The lines: the module's reset, the host's wake-up line and RTS are the PUP's latches as they stand (a write to one
 //! touches the node, so the module sees it at once); its CTS and host wake-up line are driven, raising the GenIO lines
@@ -73,10 +73,16 @@ pub(crate) const AIR_WAITS: u32 = 64;
 /// A ring's half-words: sixteen bytes \[C:fw: the driver's pointers are four bits of bytes, its chunks seven words\].
 pub const RING_WORDS: usize = 8;
 
-/// The words in the receive ring that hold SDMA's request up, so a packet's last word waits in the ring \[D: the driver
-/// stops the channel short of a packet's end and takes what is left by hand, at the channel's end (`0x54A26C`) or at
-/// its receive timeout (`0x54A974`); a short packet, all of it in its header's two words, completes only so\].
-pub const RX_REQUEST_WORDS: u8 = 2;
+/// The words in the receive ring that hold SDMA's request up; fewer wait there until the driver takes them by hand.
+///
+/// \[D: the least level at which 05.50's driver takes a packet of every length whole. Once two words are moved it reads
+/// the header (`0x549E54`), stops the channel and starts it again for the rest but the last word; where no more than
+/// that word is left it doesn't (`0x54A7F4`), and its timeout then finds a count it takes for an error (`0x54A9FC`) and
+/// restarts the module. So of a packet of two words (the answer to the link's sleep packet) or three (the end of a
+/// search, of a pairing) no more than one may be moved. At a level of one the two-word packet fails, at two the
+/// three-word one. What waits at the timeout it takes in a loop, from the packet's end (`0x54AA14`). The 6230i's 3.88
+/// has the same routines.\] The level itself is not read from the hardware, and a level above three would do as well.
+pub const RX_REQUEST_WORDS: u8 = 3;
 
 /// The words the receive ring holds: seven, its pointers showing sixteen bytes as none, so the module's next byte waits
 /// on the line \[D: as the accessory ring's\].
@@ -222,10 +228,10 @@ impl LRing {
         (self.rx_wp as u16) << 4 | self.rx_rp as u16
     }
 
-    /// The words waiting in the receive ring.
+    /// Whether the receive ring asks SDMA for a word.
     #[must_use]
-    pub const fn rx_words(&self) -> u8 {
-        self.rx_n
+    pub const fn rx_asks(&self) -> bool {
+        self.rx_n >= RX_REQUEST_WORDS
     }
 
     /// A write of `LRBTXR`: a word to send, dropped when the ring is full.
@@ -486,11 +492,7 @@ impl Fab {
 
     /// Moves the receive ring's words SDMA's request 3 asks for now.
     pub(crate) fn lport_transfers(&mut self) {
-        while self
-            .d
-            .bt
-            .as_ref()
-            .is_some_and(|b| b.ring.rx_words() >= RX_REQUEST_WORDS)
+        while self.d.bt.as_ref().is_some_and(|b| b.ring.rx_asks())
             && let Some(ch) = self.lport_channel()
             && self.lport_word(ch)
         {}
@@ -577,5 +579,71 @@ mod tests {
         assert_eq!(r.rx_byte(0x33), Some(false));
         r.control(FLUSH_RX);
         assert!(!r.rx_has_part);
+    }
+
+    /// A packet of `words` half-words, `level` holding SDMA's request up, as 05.50's driver receives it: the words it
+    /// has at the end, or `None` where its timeout finds an error.
+    fn received(words: usize, level: u8) -> Option<usize> {
+        /// The channel's first count: 348 bytes, less one word.
+        const COUNT: usize = 173;
+        let mut r = LRing::new();
+        // the channel's count while it runs, the count it was left with, the words it moved
+        let (mut runs, mut count, mut moved) = (true, COUNT, 0);
+        let (mut header, mut again) = (false, false);
+        for _ in 0..2 * words {
+            if r.rx_byte(0) != Some(true) {
+                continue;
+            }
+            while runs && r.rx_n >= level {
+                r.rx_read();
+                moved += 1;
+                match count.checked_sub(1) {
+                    Some(left) => count = left,
+                    None => runs = false,
+                }
+            }
+            if again && !runs {
+                // the channel's end: the last word by hand, waited for
+                return Some(moved + 1);
+            }
+            // the word's interrupt, until the header is in
+            let m = COUNT - count;
+            if !header && m >= 2 {
+                header = true;
+                again = m < words - 1;
+                runs = again;
+                if again {
+                    count = words - m - 2;
+                }
+            }
+        }
+        // the timeout: every word where the header isn't read yet, else what must be left at least
+        let left = usize::from(r.rx_n);
+        (!header || left > count).then_some(moved + left)
+    }
+
+    /// The driver has a packet of every length whole, one of a single half-word and one of an odd length (padded) among
+    /// them. A request at one word would lose the packets of two, one at two words those of three.
+    #[test]
+    fn the_driver_takes_a_packet_of_every_length() {
+        for words in 1..=170 {
+            assert_eq!(received(words, RX_REQUEST_WORDS), Some(words), "{words}");
+        }
+        let lost = |level| (1..=170).filter(move |&w| received(w, level) != Some(w));
+        assert!(lost(1).eq([2, 3]) && lost(2).eq([3]));
+    }
+
+    /// Fewer words than the level ask for nothing, whatever the time; a byte without its pair is no word.
+    #[test]
+    fn a_rest_below_the_level_waits() {
+        let mut r = LRing::new();
+        for k in 0..2 * RX_REQUEST_WORDS {
+            assert!(!r.rx_asks(), "{k} bytes");
+            let _ = r.rx_byte(k);
+        }
+        assert!(r.rx_asks());
+        assert_eq!(r.rx_read(), 0x0100);
+        assert!(!r.rx_asks());
+        assert_eq!(r.rx_pointers(), 0x62);
     }
 }

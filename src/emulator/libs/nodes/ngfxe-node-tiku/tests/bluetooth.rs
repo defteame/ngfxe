@@ -3,7 +3,7 @@
 //! The Bluetooth module on TIKU's node (`ngfxe_node_tiku::bluetooth`): fitted on the 6230's boards on its GenIO lines;
 //! the accessory block's third port both ways, its pointers in bytes and its interrupts; the module's start driven
 //! through the port as 05.50's stack drives it; sleep and wake on the lines, which raise GenIO lines 2 and 3 where
-//! routed; SDMA's request 3 from the receive ring, a word left for the driver's timeout; a caller on the air's port,
+//! routed; SDMA's request 3 from the receive ring, two words left for the driver's timeout; a caller on the air's port,
 //! with RTS holding its packet back; the two sections, optional.
 
 mod support;
@@ -377,10 +377,10 @@ fn a_caller_wakes_the_module_and_waits_for_rts() {
     assert_eq!(receive(&mut n)[..3], [0x04, 0x04, 10], "Connection Request");
 }
 
-/// SDMA's request 3 moves the receive ring's words into the memory while two wait: of the link's five, four, the fifth
-/// left for the driver's timeout.
+/// SDMA's request 3 moves the receive ring's words into the memory while three wait: of the link's five, three, the last
+/// two left for the driver's timeout.
 #[test]
-fn request_3_moves_words_and_leaves_the_last() {
+fn request_3_moves_words_and_leaves_the_last_two() {
     let mut n = node();
     set_up(&mut n);
     w16(&mut n, PUP + pup::PSR1, 1 << 15);
@@ -408,13 +408,13 @@ fn request_3_moves_words_and_leaves_the_last() {
         s.set_word(0, reg::COMMAND, START);
     }
     send(&mut n, &LINK, 5 * 400 + ANSWER_US * MS / 1_000 + 10 * 200 + 400);
-    assert_eq!(r16(&mut n, ACCIF + accif::LRBRXCR), 0xA8, "one word left");
-    assert_eq!(n.fab().d.sdma.word(0, reg::COUNT), 5);
+    assert_eq!(r16(&mut n, ACCIF + accif::LRBRXCR), 0xA6, "two words left");
+    assert_eq!(n.fab().d.sdma.word(0, reg::COUNT), 6);
     let f = n.fab();
     let at = (dst - sdram) as usize;
     assert_eq!(
         &f.stores.bytes(f.ids.sdram)[at..at + 8],
-        &[0x06, 0x08, 0x20, 0x27, 0x01, 0x00, 0x00, 0x44]
+        &[0x06, 0x08, 0x20, 0x27, 0x01, 0x00, 0x00, 0x00]
     );
 }
 
