@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A WD2 phone in a session, as an app holds it: the firmware trials' hand on its keys and eye on its screen
-//! (`wd2_battery`, `wd2_clock`, `wd2_infrared`, `wd2_mrouter`, `wd2_restart`, `wd2_panel`), and what every trial that
-//! looks at the screen asks of the panel at its end ([`panel_took_all`]).
+//! (`wd2_battery`, `wd2_clock`, `wd2_infrared`, `wd2_bluetooth`, `wd2_mrouter`, `wd2_restart`, `wd2_panel`), and what
+//! every trial that looks at the screen asks of the panel at its end ([`panel_took_all`]).
 
 use std::ops::Range;
 
@@ -87,9 +87,9 @@ pub struct Phone {
     pub f: Frontend,
     /// What was said, each with its step.
     pub said: Vec<(u64, Said)>,
-    /// The computer in front of its infrared ([`Phone::meets`]).
+    /// The computer beside it ([`Phone::meets`]).
     pub pc: Option<Box<Computer>>,
-    /// What it sent by infrared since the last slice.
+    /// What it sent the computer since the last slice.
     air: Vec<u8>,
 }
 
@@ -168,6 +168,36 @@ pub fn s60_frame_buffer(s: &Session, build: &str) -> Result<Vec<u16>, Failed> {
     Ok(b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect())
 }
 
+/// The session `what` on `die`, the built-in SIM card in and the default cell on the air.
+fn session(what: &str, die: Vec<u8>, start: Start) -> Result<Session, Failed> {
+    let mut o = SessionOptions::default();
+    o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
+    // off, it waits for its keys as in an app
+    o.run.interactive = true;
+    o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
+    o.sim.spec = String::from(if start.sim.is_some() { "full" } else { dct4_wd2::SIM });
+    o.snapshots.restore = start.snapshot.is_some().then(|| HostPath(String::from("idle.snap")));
+    o.battery.cell = start.battery.map(String::from);
+    o.rtc.file = start.clock.is_some().then(|| HostPath(String::from("rtc.txt")));
+    let inputs = SessionInputs {
+        image: Some(Ok(die)),
+        restore: start.snapshot.map(Ok),
+        rtc: start.clock.map(|c| Ok(Some(c))),
+        media: [("wd2.mmc", start.card), (SIM, start.sim)]
+            .into_iter()
+            .filter_map(|(slot, file)| Some((MediaSlot(String::from(slot)), Ok(file?))))
+            .collect(),
+        ..SessionInputs::default()
+    };
+    // the speed switches as an app sets them, or none: the node starts with them off
+    let opened = if start.plain {
+        Session::open(o, inputs)
+    } else {
+        Session::open_app(o, inputs)
+    };
+    opened.map_err(|e| fail(format!("{what}: the session: {:?}", e.lines)))
+}
+
 impl Phone {
     /// The session `what` on `die`, the built-in SIM card in and the default cell on the air.
     ///
@@ -175,32 +205,7 @@ impl Phone {
     ///
     /// It does not open.
     pub fn open(what: &str, die: Vec<u8>, start: Start) -> Result<Phone, Failed> {
-        let mut o = SessionOptions::default();
-        o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
-        // off, it waits for its keys as in an app
-        o.run.interactive = true;
-        o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
-        o.sim.spec = String::from(if start.sim.is_some() { "full" } else { dct4_wd2::SIM });
-        o.snapshots.restore = start.snapshot.is_some().then(|| HostPath(String::from("idle.snap")));
-        o.battery.cell = start.battery.map(String::from);
-        o.rtc.file = start.clock.is_some().then(|| HostPath(String::from("rtc.txt")));
-        let inputs = SessionInputs {
-            image: Some(Ok(die)),
-            restore: start.snapshot.map(Ok),
-            rtc: start.clock.map(|c| Ok(Some(c))),
-            media: [("wd2.mmc", start.card), (SIM, start.sim)]
-                .into_iter()
-                .filter_map(|(slot, file)| Some((MediaSlot(String::from(slot)), Ok(file?))))
-                .collect(),
-            ..SessionInputs::default()
-        };
-        // the speed switches as an app sets them, or none: the node starts with them off
-        let opened = if start.plain {
-            Session::open(o, inputs)
-        } else {
-            Session::open_app(o, inputs)
-        };
-        let s = opened.map_err(|e| fail(format!("{what}: the session: {:?}", e.lines)))?;
+        let s = session(what, die, start)?;
         let mut p = Phone {
             f: Frontend::new(what, s),
             said: Vec::new(),
@@ -248,7 +253,7 @@ impl Phone {
         let (said, air) = (&mut self.said, &mut self.air);
         self.f.drain_with(|e| match e {
             Event::LinkBytes {
-                link: LinkId::IR,
+                link: LinkId::IR | LinkId::BT,
                 to_phone: false,
                 bytes,
                 ..
@@ -262,21 +267,30 @@ impl Phone {
         });
     }
 
-    /// A computer with infrared comes in front of it, and stays: while the phone runs, so does the computer.
+    /// A computer comes beside it, and stays: while the phone runs, so does the computer.
     pub fn meets(&mut self, pc: Computer) {
-        self.give(Command::OpenLink { link: LinkId::IR });
         self.pc = Some(Box::new(pc));
+        self.join();
+    }
+
+    /// Opens the computer's link once the phone can be met on it, as the apps do.
+    fn join(&mut self) {
+        let Some(link) = self.pc.as_deref().map(Computer::link) else {
+            return;
+        };
+        if !self.f.s.link_open(link) && self.f.s.link_live(link) {
+            self.give(Command::OpenLink { link });
+        }
     }
 
     /// The bytes between it and the computer.
     fn cross(&mut self) {
+        self.join();
         let Some(pc) = self.pc.as_mut() else { return };
         let bytes = pc.meet(guest_of(&self.f.s), &std::mem::take(&mut self.air));
+        let link = pc.link();
         if !bytes.is_empty() {
-            self.give(Command::LinkBytes {
-                link: LinkId::IR,
-                bytes,
-            });
+            self.give(Command::LinkBytes { link, bytes });
         }
     }
 

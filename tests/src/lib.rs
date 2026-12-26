@@ -24,6 +24,7 @@ pub mod lead3;
 pub mod library;
 pub mod lle;
 pub mod loose;
+pub mod near;
 pub mod offers;
 pub mod premade;
 pub mod rf;

@@ -1396,6 +1396,7 @@ features-wd2-files long wd2
 features-wd2-recorder long wd2
 features-wd2-camera long wd2
 features-wd2-infrared long wd2
+features-wd2-bluetooth long wd2
 features-wd2-app-card long wd2
 features-wd2-mrouter long wd2
 features-wd2-battery long wd2
@@ -1746,6 +1747,7 @@ parity-tier-ab parity
             "wd2_battery",
             "wd2_camera",
             "wd2_infrared",
+            "wd2_bluetooth",
             "wd2_mrouter",
         ] {
             assert!(

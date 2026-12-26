@@ -48,6 +48,9 @@ ngfxe-c55x-kit.workspace = true
 ngfxe-content = { workspace = true, features = ["fixture"] }
 # content installed on tested builds: the install flow and the file system's messages
 ngfxe-app-model = { workspace = true, features = ["content"] }
+# a phone in the apps' own driver, with the PC near it (`near`)
+ngfxe-app-driver = { workspace = true, features = ["native"] }
+ngfxe-app-proto.workspace = true
 # the PC's engines, for the plans' and install flow's tests over the registered builds' caps (out of reach of
 # ngfxe-content's and ngfxe-app-model's layers)
 ngfxe-pc.workspace = true
@@ -200,13 +203,11 @@ ngfxe-fw-kb.workspace = true
 
 # the checkers' patterns for the runs' output
 regex.workspace = true
-# the web core's probe, the site policy, the app driver with its cables lent to the PC module, the desktop core over its
-# folders, input and key maps on the boards' faces, phone folders and pre-built images, all natively
-ngfxe-app-driver = { workspace = true, features = ["native"] }
+# the web core's probe, the site policy, the desktop core over its folders, input and key maps on the boards' faces,
+# phone folders and pre-built images, all natively
 ngfxe-app-shell = { workspace = true, features = ["native"] }
 # a phone's files as the apps read them from its flash
 ngfxe-app-files.workspace = true
-ngfxe-app-proto.workspace = true
 # the app model's bounds on over-the-air suites and message pictures, checked against the emulated operator's (the app
 # libraries' layer does not reach the network)
 ngfxe-ipnet.workspace = true
@@ -341,6 +342,11 @@ required-features = ["wd2"]
 [[test]]
 name = "wd2_panel"
 harness = false             # a program in 4,096 colours is on each phone's screen as it draws it
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_bluetooth"
+harness = false             # the 6600 takes a file by Bluetooth, once asked, and sends it back
 required-features = ["wd2"]
 
 [[test]]

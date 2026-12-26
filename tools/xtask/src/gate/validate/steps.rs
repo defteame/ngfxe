@@ -3039,6 +3039,32 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the 6600's Bluetooth with a computer beside it, its die started for the first time: a picture is refused, then taken,
+    // and goes back (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without one)
+    Row::new(
+        "features-wd2-bluetooth",
+        "the wd2 family's Bluetooth takes a picture from a computer once its person says yes and sends it back \
+         (wd2_bluetooth)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_bluetooth",
+                "--locked",
+            ],
+            "files no longer go both ways over the wd2 family's Bluetooth: something passed while it was off, the \
+             computer did not find the phone or the phone the computer, a refused file was taken for sent, a file came \
+             with another name, length or content, or the run stopped",
+        ),
+    )
+    .of("wd2"),
     // the desktop's core with each phone's die started again: files put on the running phone's memory card and deleted from
     // it, the phone switched off for it and on again; and every file of its drives saved as the die has it (needs the dies in
     // NGFXE_CACHE, which features-wd2-factory makes; it skips a phone, and says so, without its die)
