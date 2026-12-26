@@ -18,10 +18,15 @@
 //!   prescaler, the clock). The prescaler is `⌊t / max⌋` when the wanted count is too large, and the count then
 //!   `t / (p + 1)`. `MODE ← 1` runs and `0` stops; `COUNT` is read back for the time left.
 //! - Timer4's handler (`0x5F4`) is registered on interrupt id `0x47E`, the IRQ controller's bank 0 bit 7, at the
-//!   dispatcher's priority slot 58 \[C:fw: its own registration\]. The table's numbers beside it, 54–57 for Timer0–3
-//!   and 59–60 for the RTCs, are read as slots too; the lines they stand for are unread \[D\]. The handler acknowledges
-//!   nothing at the controller: at a zero it writes `DELTA` while its queue holds an entry, and when the queue empties
-//!   it disables the source and stops the counter.
+//!   dispatcher's priority slot 58 \[C:fw: its own registration\]. The handler acknowledges nothing at the controller:
+//!   at a zero it writes `DELTA` while its queue holds an entry, and when the queue empties it disables the source and
+//!   stops the counter.
+//! - The timer table gives each of the others its slot and its interrupt id: Timer0–3 slots 54–57 and ids `0x482` down
+//!   to `0x47F`, bank 0 bits 3 to 6; the RTCs slots 59–60 and ids `0x4E5` and `0x4E4`, whose handler goes on at a third
+//!   id, `0x4E3` \[C:fw\]. A timer is one-shot or periodic. Its handler (`0x25DC`) calls the timer's routine, writes the
+//!   next count to `DELTA` and only then acknowledges; a routine that stops its timer leaves the request
+//!   unacknowledged, and the next start writes `PRESCALER`, `COUNT` and `MODE` and enables the source \[C:fw\]. Timer0
+//!   paces the accessory line's driver, Timer3 the USB cable's coming and going \[C:fw\].
 //!
 //! The model:
 //!

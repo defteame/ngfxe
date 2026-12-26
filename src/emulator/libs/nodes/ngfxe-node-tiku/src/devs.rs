@@ -717,8 +717,8 @@ fn raise_into(ctsi: &mut TikuCtsi, icv: &mut Icv, ficv: &mut Icv, lines: &mut Ve
 }
 
 /// Raises a controller's line. An edge line's block raises a command, so the line is raised and lowered at once and
-/// each raise latches its request; a level line stays high until its block lowers it (Timer4's,
-/// [`wiring::TIMER4_LINE`]). The CTSI's cascades are levels too, driven by `Fab::lines`.
+/// each raise latches its request; a level line stays high until its block lowers it (the timers',
+/// [`wiring::timer`]). The CTSI's cascades are levels too, driven by `Fab::lines`.
 fn raise_line(c: &mut Icv, bank: u32, bit: u32) -> Result<(), alloc::string::String> {
     c.raise(bank, bit).map_err(|e| alloc::format!("{e}"))?;
     if c.edge[bank as usize] & (1 << bit) != 0 {

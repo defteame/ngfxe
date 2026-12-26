@@ -119,6 +119,21 @@ pub const MFI_TX_VECTOR: u8 = 3;
 pub const TIMER4_LINE: (u32, u32) = (0, 7);
 /// Timer4's net, its line ([`TIMER4_LINE`]).
 pub const TIMER4: NetId = icv(TIMER4_LINE.0 as u16, TIMER4_LINE.1 as u16);
+/// Where Timer0–3 enter the IRQ controller: bank 0 bits 3 to 6, interrupt ids `0x482` down to `0x47F` \[C:fw: the timer
+/// table's ids, through the id table; C:run: 05.50's accessory driver goes on at Timer0's\]. Levels, as Timer4's is
+/// \[D: a call from the handler may stop the counter, which leaves the request unacknowledged, and the next start enables
+/// the source without an acknowledge; a latched request would then come at once\].
+pub const TIMER_LINES: [(u32, u32); 4] = [(0, 3), (0, 4), (0, 5), (0, 6)];
+
+/// Timer `k`'s net, 0 to 4.
+#[must_use]
+pub const fn timer(k: usize) -> Option<NetId> {
+    match k {
+        0..=3 => Some(icv(TIMER_LINES[k].0 as u16, TIMER_LINES[k].1 as u16)),
+        4 => Some(TIMER4),
+        _ => None,
+    }
+}
 /// The card port's response end: interrupt id `0x4DD` \[C:fw: the driver's handlers, through the id table\].
 pub const MMC_RESPONSE: NetId = icv(3, 8);
 /// The card port's data-phase end: id `0x4DF` \[C:fw\].
@@ -186,13 +201,18 @@ pub const GENIO_LINES: [NetId; 8] = [
 
 // --- the blocks' configurations -----------------------------------------------------------------------------------
 
-/// The IRQ controller: every line latches its rising edge except two levels, the CTSI cascade \[D\], which follows the
-/// CTSI's output and falls when its sources are served, and Timer4's ([`TIMER4_LINE`]).
+/// The IRQ controller: every line latches its rising edge except the levels: the CTSI cascade \[D\], which follows the
+/// CTSI's output and falls when its sources are served, and the timers' ([`TIMER_LINES`], [`TIMER4_LINE`]).
 #[must_use]
 pub const fn icv_config() -> IcvConfig {
     let mut c = IcvConfig::tiku();
     c.edge[CASCADE_IRQ.0 as usize] &= !(1 << CASCADE_IRQ.1);
     c.edge[TIMER4_LINE.0 as usize] &= !(1 << TIMER4_LINE.1);
+    let mut k = 0;
+    while k < TIMER_LINES.len() {
+        c.edge[TIMER_LINES[k].0 as usize] &= !(1 << TIMER_LINES[k].1);
+        k += 1;
+    }
     c
 }
 

@@ -3,7 +3,8 @@
 //! Timer4 driven as 05.50's deadline queue drives it (`ngfxe_ip_wd2::timer`, the node's wiring): its handler never
 //! acknowledges at the IRQ controller. A periodic entry re-arms the counter with `DELTA` at each zero; the queue's last
 //! entry disables the source and stops the counter, and the next first deadline arms it again with `COUNT`. Neither
-//! keeps the core in its interrupt, and a deadline armed again is taken at its zero, not at once.
+//! keeps the core in its interrupt, and a deadline armed again is taken at its zero, not at once. Timer0–3, which the
+//! firmware runs through its timer table, come at theirs the same way.
 
 mod support;
 
@@ -13,7 +14,7 @@ use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
 use ngfxe_emu_core::{AgentId, Node, StepNode, Time};
 use ngfxe_ip_wd2::timer;
-use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts};
+use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts, wiring};
 use ngfxe_products_tiku::products::rh12::RH12_0660;
 
 const TPS: u64 = TIME_BASE.master_hz() / TIME_BASE.step_hz();
@@ -199,4 +200,66 @@ fn a_deadline_armed_again_after_the_queue_emptied_is_taken_at_its_zero() {
         "the second taken just past its zero, not at once: the count {count:#X}"
     );
     assert!(passes > 100, "the main loop waited for it: {passes} passes");
+}
+
+/// Timer0–3 as the timer table's driver runs them: the source masked and the counter stopped, then `PRESCALER`, `COUNT`
+/// and `MODE` written and the source enabled, with no acknowledge. The timer's routine stops it from its handler, which
+/// leaves the request unacknowledged, and starts it again later. Each start is taken once, at its zero.
+#[test]
+fn each_timer_of_the_table_is_taken_at_its_zero_each_time_it_is_started() {
+    for (k, &(bank, bit)) in wiring::TIMER_LINES.iter().enumerate() {
+        assert_eq!(bank, 0, "the test drives bank 0");
+        let mask = 1u32 << bit; // an immediate of its own below: bits 3 to 6
+        let base = timer::base(k);
+        let arm = |a: &mut Asm| {
+            a.op(0xE3A0_1000) // MOV r1, #0
+                .op(0xE586_100C) // STR r1, [r6, #0xC]: PRESCALER ← 0
+                .lit(1, PERIOD)
+                .op(0xE586_1010) // STR r1, [r6, #0x10]: COUNT ← n
+                .op(0xE3A0_1001) // MOV r1, #1
+                .op(0xE586_1004) // STR r1, [r6, #4]: MODE ← 1
+                .op(0xE3A0_1000 | mask) // MOV r1, #mask
+                .op(0xE585_1008); // STR r1, [r5, #8]: the source enabled
+        };
+        let s = sdram();
+        let mut a = Asm::default();
+        a.lit(13, s + 0x8000)
+            .op(0xE321_F0D2) // MSR CPSR_c, #0xD2: IRQ mode, masked
+            .lit(13, s + 0x9000)
+            .op(0xE321_F0D3) // MSR CPSR_c, #0xD3: SVC, masked
+            .lit(6, base)
+            .lit(5, ICV)
+            .op(0xE3A0_8000) // MOV r8, #0
+            .op(0xE3A0_A000); // MOV r10, #0
+        arm(&mut a);
+        a.op(0xE321_F013) // MSR CPSR_c, #0x13: SVC, interrupts on
+            .label("first")
+            .op(0xE358_0000) // CMP r8, #0
+            .b(BEQ, "first");
+        arm(&mut a);
+        a.label("second")
+            .op(0xE28A_A001) // ADD r10, r10, #1
+            .op(0xE358_0002) // CMP r8, #2
+            .b(BNE, "second")
+            .label("end")
+            .b(B, "end")
+            .label("irq")
+            .op(0xE92D_400F) // STMDB sp!, {r0-r3, lr}
+            .op(0xE288_8001) // ADD r8, r8, #1
+            .op(0xE596_7010) // LDR r7, [r6, #0x10]: the count
+            .op(0xE3A0_2000 | mask) // MOV r2, #mask
+            .op(0xE585_200C) // STR r2, [r5, #0xC]: the source disabled
+            .op(0xE3A0_2000) // MOV r2, #0
+            .op(0xE586_2004); // STR r2, [r6, #4]: MODE ← 0, the counter stopped
+        irq_out(&mut a);
+        let mut n = build(&mut a);
+        run(&mut n, STEPS);
+        let (entries, count, passes) = (n.core().gpr(8), n.core().gpr(7), n.core().gpr(10));
+        assert_eq!(entries, 2, "timer {k}: both starts taken, each once");
+        assert!(
+            count >= 0x00FF_FF00,
+            "timer {k}: the second taken just past its zero, not at once: the count {count:#X}"
+        );
+        assert!(passes > 100, "timer {k}: the main loop waited for it: {passes} passes");
+    }
 }

@@ -17,9 +17,7 @@ use ngfxe_desc::{Endpoint, LinkKind, NetRole};
 use ngfxe_emu_bus::{Backing, Bus, DecodeGeometry, Fidelity, Le, Order, Region, Rung, Stores, View, kind, widths};
 use ngfxe_emu_core::StoreId;
 use ngfxe_emu_core::build::{LaidMedia, NodeBuildOptions, NodeRefusal};
-use ngfxe_emu_core::{
-    AddrSpace, AgentId, AgentInfo, Ctx, FaultPolicy, GateReasons, MasterId, NetId, ResetKind, Time, ViewId,
-};
+use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, Ctx, FaultPolicy, GateReasons, MasterId, ResetKind, Time, ViewId};
 use ngfxe_emu_instruments::bootguard::BootGuard;
 use ngfxe_emu_instruments::observer::Observer;
 use ngfxe_emu_instruments::probe::{Probe, Probes};
@@ -736,8 +734,7 @@ fn models(
     Simif::register(&mut cx.sched, wiring::cb::SIMIF).map_err(|e| err(format!("scheduler: {e:?}")))?;
     let mif = DspMifConfig { asic_id: asic_id(n)? };
     let timers = |k: usize| {
-        let net = if k == 4 { Some(wiring::TIMER4) } else { None::<NetId> };
-        timer::config(master, net)
+        timer::config(master, wiring::timer(k))
             .map(Counter::new)
             .ok_or_else(|| err("the timers' clock is no domain of the master"))
     };

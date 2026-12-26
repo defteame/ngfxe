@@ -23,8 +23,8 @@
 //!   \[D\]. The SDMA's completions disable and acknowledge first and service after, the card port's disable first and
 //!   acknowledge last, and the panel's tearing line is disabled at entry, then acknowledged and enabled again when its
 //!   next frame is wanted \[C:fw: 05.50's `0x3354`, `0x11ACD2`, `0x11AD0E`, `0x11AD74`, `0x95E32`, `0x95E56`\].
-//!   Timer4's handler acknowledges nothing: its line is a level, high from the counter's zero until the count is set
-//!   again ([`crate::timer`]).
+//!   Timer4's handler acknowledges nothing, and the other timers' not where its routine stops the counter: their lines
+//!   are levels, high from the counter's zero until the count is set again ([`crate::timer`]).
 //! - The handlers of the other sources, the cascades among them (CTSI's lines into bank 0 bits 26 and 27), were not
 //!   read \[U\]. Each line's sense is the node's wiring ([`IcvConfig::edge`]: 1 = edge, 0 = level). A level line's
 //!   `REQUEST` bit follows its input: set while high, cleared when it falls; an acknowledge while it is high leaves it
