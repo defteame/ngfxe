@@ -11,7 +11,7 @@
 //! |---|---|
 //! | answers, the words it takes | the engine's registers, in place of PUP's latches |
 //! | the line's level | the power chip's ADC channel 5 at each conversion ([`AccLineFit::adc`]) |
-//! | supply | the Pop-Port's `VOUT` switch: a GenIO pin (RH-20, RM-37, NHL-4JX) or a UEMEK's second device's register `0x19` bit 7 (RH-37, NPL-5) \[C:run\] |
+//! | supply | the Pop-Port's `VOUT` switch: a GenIO pin (RH-20, RM-37, NHL-4JX) or a UEMEK's second device's register `0x19` bit 7 (RH-37, NPL-5, RH-12) \[C:run\] |
 //!
 //! Without the option there is no engine and no section. Fitted, the engine and the accessory are the `accline`
 //! section ([`SECTION`]), and what is on the line is state. An accessory can be plugged in or pulled
@@ -31,7 +31,7 @@ use alloc::string::String;
 use ngfxe_emu_core::surface::PlugHow;
 use ngfxe_emu_core::{Effects, Leaf, NetId, leaf};
 use ngfxe_emu_state::Visit;
-use ngfxe_ip_upp::pup::accline::{self, AccLine, AccLinePort};
+use ngfxe_ip_upp::pup::accline::{self, AccLine, AccLinePort, Pace};
 use ngfxe_part_input::aci::{self, Identified, Line};
 
 /// The `accline` section's version.
@@ -179,6 +179,20 @@ impl AccLineFit {
             fit,
             loaded: false,
         }
+    }
+
+    /// The same with the engine at `pace` (the chip's).
+    #[must_use]
+    pub const fn paced(mut self, pace: Pace) -> AccLineFit {
+        self.engine.set_pace(pace);
+        self
+    }
+
+    /// The same with an accessory's inputs at `inputs` when nothing is done to it ([`Identified::rest_at`]).
+    #[must_use]
+    pub const fn resting(mut self, inputs: u8) -> AccLineFit {
+        self.acc.rest_at(inputs);
+        self
     }
 
     /// A load begins (`false`) or visits the section (`true`).

@@ -25,7 +25,7 @@
 //!   high byte first, a check byte (the complement of the XOR of the four before it), then zeros \[S\]. It is the
 //!   3100's format, and the 6220's server checks the same.
 //! - Register 10 holds the inputs, the byte the firmware's table masks into phone events (a car kit's ignition): 0
-//!   \[S\], as no control reaches them.
+//!   \[S\], as no control reaches them, or what the phone's chip gives them at rest ([`Identified::rest_at`]).
 //! - After identification the phone writes register 9 the table's mask byte for the identity, register 8 `0x83`, and
 //!   register 10 its outputs (`0x85`, `0x84`, `0x04` seen) \[C:run\]. The writes are kept and read back where a read
 //!   asks \[S\]. Register 10's writes are the accessory's outputs ([`Identified::outputs`]; which bit mutes a car
@@ -135,6 +135,9 @@ pub struct Identified {
     /// The rise's delay in the node's ticks ([`RISE_MS`]).
     #[skip(wiring)]
     rise: u64,
+    /// The inputs of an accessory put in, with nothing done to it ([`Identified::rest_at`]).
+    #[skip(wiring)]
+    rest: u8,
 }
 
 impl Identified {
@@ -158,6 +161,14 @@ impl Identified {
         }
     }
 
+    /// The inputs at rest: of the accessory in now, and of each put in later.
+    pub const fn rest_at(&mut self, inputs: u8) {
+        self.rest = inputs;
+        if self.present {
+            self.inputs = inputs;
+        }
+    }
+
     /// Its identity word; `None`: nothing is on the line.
     #[must_use]
     pub const fn identity(&self) -> Option<u16> {
@@ -170,7 +181,7 @@ impl Identified {
         self.present = true;
         self.word = word;
         self.regs = [0; 32];
-        self.inputs = 0;
+        self.inputs = self.rest;
         self.measured = false;
         self.value_next = false;
         self.read_due = false;
@@ -349,6 +360,24 @@ mod tests {
         a.supply(false, 9_000_000);
         a.supply(true, 10_000_000);
         assert_eq!(a.line(10_000_000 + rise), Line::High);
+    }
+
+    /// The inputs at rest are the accessory's that is in and each later one's, 0 until they are given.
+    #[test]
+    fn the_inputs_rest_where_they_are_told_for_each_accessory_put_in() {
+        let read = |a: &mut Identified| {
+            a.supply(true, 0);
+            a.word_in(0x2A);
+            a.answer()
+        };
+        let mut a = Identified::new(1, 1, 1, 26_000_000);
+        assert_eq!(read(&mut a), Some(0));
+        a.rest_at(0x01);
+        assert_eq!(read(&mut a), Some(0x01));
+        a.inputs = 0;
+        a.pull();
+        a.plug(word(1, 2, 1), 0);
+        assert_eq!(read(&mut a), Some(0x01));
     }
 
     /// The identity's eight reads, the three writes and the inputs' read, as the 6220's server makes them.

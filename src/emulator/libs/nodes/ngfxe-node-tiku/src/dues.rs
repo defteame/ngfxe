@@ -58,12 +58,14 @@ pub(crate) mod block {
     pub(crate) const SLOT: u16 = 1 << 11;
     /// The counters (timers).
     pub(crate) const COUNTERS: u16 = 1 << 12;
+    /// The accessory line's engine.
+    pub(crate) const ACCLINE: u16 = 1 << 13;
     /// Every one.
-    pub(crate) const ALL: u16 = (1 << 13) - 1;
+    pub(crate) const ALL: u16 = (1 << 14) - 1;
 }
 
 /// The blocks with a due.
-pub(crate) const BLOCKS_N: usize = 13;
+pub(crate) const BLOCKS_N: usize = 14;
 
 /// The blocks whose due an access to device `dev` may move (a write where `write`).
 #[must_use]
@@ -76,8 +78,9 @@ pub(crate) fn of(dev: DevId, write: bool) -> u16 {
         d if d == id::API_RAM[0] || d == id::API_RAM[1] => 0,
         _ => match BLOCKS.get(usize::from(dev.0)).map(|b| b.answer) {
             Some(Answer::Ctsi) => CTSI,
-            // the GENIO lines: the infrared's shutdown, the panel, the radio's lines, the camera, the Bluetooth module
-            Some(Answer::Pup) => ACCIF | TEARING | RADIO | CAMERA | BT,
+            // the GENIO lines: the infrared's shutdown, the panel, the radio's lines, the camera, the Bluetooth module;
+            // the accessory line's engine
+            Some(Answer::Pup) => ACCIF | TEARING | RADIO | CAMERA | BT | ACCLINE,
             Some(Answer::Uif) => UIF | CBUS | CODEC,
             Some(Answer::Accif) => ACCIF | BT,
             Some(Answer::Pll(_)) => PLL,

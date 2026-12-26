@@ -67,6 +67,10 @@ impl TikuNode {
         if let Some(c) = f.d.camera.as_deref() {
             let _ = c.report(&f.d.ccp, &mut part);
         }
+        if let Some(a) = f.d.accline.as_deref() {
+            lines.push(a.words());
+            let _ = a.report(&mut part);
+        }
         // the radio: MFI's paths, the RF die, the cell's air, the wires
         let _ = f.d.mfi.rx.report(&mut part);
         let _ = f.d.mfi.fsm.report(&mut part);
@@ -131,11 +135,13 @@ impl PhoneIo for TikuNode {
         self.lights_now(out);
     }
 
-    /// A key of the board's set moved (`crate::keys`) or a plug (`crate::plugs`); any other input is unsupported.
+    /// A key of the board's set moved (`crate::keys`), a plug (`crate::plugs`) or an identified accessory
+    /// (`crate::accline`); any other input is unsupported.
     fn input(&mut self, input: &Input) -> Applied {
         match *input {
             Input::Key { id, down } => self.key_input(id, down),
             Input::Plug { id, how } => self.plug_input(id, how),
+            Input::Accessory { word, how } => self.accessory_input(word, how),
             _ => Applied::Unsupported,
         }
     }

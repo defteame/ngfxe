@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! An identified accessory at the Pop-Port (`--fit pop-port=ACCESSORY`): the line's engine and the accessory on it are
-//! `ngfxe_subsys_accline`'s. Here PUP's accesses of the engine's registers and the power
+//! `ngfxe_subsys_accline`'s, shared with TIKU's node. Here PUP's accesses of the engine's registers and the power
 //! chip's conversions of the line reach it (`crate::ports`), the engine is ticked at its due (`crate::fabric`), and its
 //! section comes after the cover's.
 

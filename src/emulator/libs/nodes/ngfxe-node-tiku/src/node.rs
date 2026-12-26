@@ -94,6 +94,8 @@ enum Sec {
     Stereo,
     Audio,
     Side,
+    /// The Pop-Port's accessory line, where an accessory is fitted.
+    AccLine,
     StWire,
     Latches,
     Nor,
@@ -245,6 +247,9 @@ impl TikuNode {
             add(Sec::Bt, Place::ONLY, &ngfxe_part_wireless::bc213143a::SECTION);
             add(Sec::LPort, Place::ONLY, &crate::bluetooth::SECTION);
         }
+        if self.fab.d.accline.is_some() {
+            add(Sec::AccLine, Place::ONLY, &crate::accline::SECTION);
+        }
         add(Sec::Sti, Place::ONLY, &ngfxe_ip_upp::sti::tiku::SECTION);
         for k in 0..2u8 {
             let at = Place::instance(DSPS[usize::from(k)]);
@@ -303,9 +308,10 @@ impl TikuNode {
             .map_err(|e| NodeRefusal(format!("the node's sections: {e}")))?;
         self.secs = secs;
         self.decls = decls;
+        // a snapshot of a phone made without the accessory line loads with nothing on it (`crate::accline`)
         // a snapshot taken before the Bluetooth module, the A-DSP's transfer block or its hardware extensions were
         // modelled loads with them at their reset (`crate::bluetooth`, `crate::xfer`, `crate::dsp_bus`)
-        for sec in [Sec::Bt, Sec::LPort, Sec::Xfer, Sec::Hwe] {
+        for sec in [Sec::Bt, Sec::LPort, Sec::Xfer, Sec::Hwe, Sec::AccLine] {
             if let Some(i) = self.secs.iter().position(|s| *s == sec) {
                 self.decls[i] = self.decls[i].or_absent();
             }
@@ -524,6 +530,13 @@ impl Node for TikuNode {
             );
             return;
         }
+        // a load begins; whether it holds the accessory line's section is known at its end (`crate::accline`)
+        if v.loading()
+            && index == 0
+            && let Some(a) = self.fab.d.accline.as_deref_mut()
+        {
+            a.loading(false);
+        }
         // a save holds the CTSI as a tick at every input edge leaves it (`crate::levers::CTSI_EDGES`)
         if !v.loading() {
             self.settle_ctsi();
@@ -581,6 +594,14 @@ impl Node for TikuNode {
                     match s {
                         Sec::Bt => bt.chip.visit(v),
                         _ => bt.ring.visit(v),
+                    }
+                }
+            }
+            Sec::AccLine => {
+                if let Some(a) = f.d.accline.as_deref_mut() {
+                    a.visit(v);
+                    if v.loading() {
+                        a.loading(true);
                     }
                 }
             }
@@ -765,6 +786,7 @@ impl Node for TikuNode {
         self.fab.grid_point = false;
         self.fab.levers.dsp_stale = true;
         self.fab.sync_flash();
+        self.fab.accline_loaded();
         let d = &mut *self.fab.d;
         d.vibra.restand(&d.uem);
         if let Some(ag) = self.dsps.as_deref_mut() {
@@ -877,6 +899,7 @@ impl StepNode for TikuNode {
                 card: d.card.as_deref_mut(),
                 pack: d.pack,
                 vibra: &mut d.vibra,
+                accline: d.accline.as_deref_mut(),
                 probe: None,
             };
             d.uem.power_tick(&mut f.cx, &mut peers)

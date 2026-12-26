@@ -5,15 +5,16 @@
 //! accessories have (`charger-jack`, `pop-port`, `sim`; `charger`, `headset`, `sim-card`), so a script, a replay log
 //! and the apps name them alike.
 //!
-//! The three accessories are each one input of the power chip, held by the plug key of that function
-//! ([`super::keypad`]). The accessories that identify themselves on the accessory line are not offered: the node does
-//! not answer on that line yet. Nor is a line of the Pop-Port's USB and FBUS pair written here: both run through the
-//! USB transceiver, which no model has.
+//! The three pin accessories are each one input of the power chip, held by the plug key of that function
+//! ([`super::keypad`]). Five more name themselves on the accessory line ([`super::accessories`]). No line of the
+//! Pop-Port's USB and FBUS pair is written here: both run through the USB transceiver, which no model has.
 
 use ngfxe_desc::companion::uem::UemPin;
 use ngfxe_desc::{
     Accessory, AccessoryKind, CompanionPin, Connector, ConnectorKind, ConnectorPoint, Ev, KeyFunction, PointAt,
 };
+
+use super::accessories::{CAR_KIT, HANDSFREE, IDENTIFIED_HEADSET, LOOPSET, MUSIC_STAND};
 
 /// A line to a pin of the node's UEME, its first companion.
 const fn ueme(line: &'static str, pin: UemPin, ev: Ev) -> ConnectorPoint {
@@ -96,8 +97,24 @@ pub static CONNECTORS_RH12: [Connector; 3] = [
                      the UEM family's HookInt",
                 ),
             ),
+            ueme(
+                "VOUT",
+                UemPin::Vout,
+                Ev::c(
+                    "doc:rh12/SM pp.28-30 (Vout, the accessory's supply); survey:firmware: the power chip's second \
+                     device's register 0x19 bit 7, set right after 05.50's six reads of the accessory line and \
+                     cleared when the accessory is given up, no GenIO moving [C:run]",
+                ),
+            ),
         ],
-        options: &[&HEADSET],
+        options: &[
+            &HEADSET,
+            &IDENTIFIED_HEADSET,
+            &LOOPSET,
+            &HANDSFREE,
+            &CAR_KIT,
+            &MUSIC_STAND,
+        ],
         default: None,
         ev: Ev::c("doc:rh12/SM pp.28-30 (the Pop-Port: the accessory line, Vout, FBUS and USB)"),
     },
@@ -120,11 +137,15 @@ mod tests {
     use super::CONNECTORS_RH12;
     use crate::products::rh12::keypad::KEYPAD_RH12;
 
-    /// Each accessory is carried by a plug key of the board, and every plug key by one accessory.
+    /// Each pin accessory is carried by a plug key of the board, and every plug key by one accessory.
     #[test]
     fn every_plug_has_its_key() {
         let mut carried = 0;
-        for a in CONNECTORS_RH12.iter().flat_map(|c| c.options) {
+        for a in CONNECTORS_RH12
+            .iter()
+            .flat_map(|c| c.options)
+            .filter(|a| !a.kind.is_model())
+        {
             let f = a.kind.function().expect("a pin accessory");
             let (_, k) = KEYPAD_RH12.with(f).expect("a key holds the function");
             assert!(k.is_plug(), "{}", k.name);

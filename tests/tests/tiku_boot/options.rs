@@ -35,7 +35,13 @@ const CASES: &[(&str, &[Case])] = &[
     ("board", &[(&["img", "--board", "rh12"], Takes)]),
     ("flash-id", &[(&["img", "--flash-id", "0089:8876:0001"], Refuses)]),
     ("lcd", &[(&["img", "--lcd", "none"], Refuses)]),
-    ("fit", &[(&["img", "--fit", "cover=fun-shell"], Refuses)]),
+    (
+        "fit",
+        &[
+            (&["img", "--fit", "pop-port=car-kit"], Takes),
+            (&["img", "--fit", "cover=fun-shell"], Refuses),
+        ],
+    ),
     ("nor-instant", &[(&["img", "--nor-instant"], Refuses)]),
     ("signatures", &[(&["img", "--signatures", "s.toml"], Refuses)]),
     ("no-osmo", &[(&["img", "--no-osmo"], Refuses)]),
@@ -183,11 +189,8 @@ const CASES: &[(&str, &[Case])] = &[
     ),
     ("mail-out", &[(&["img", "--mail-out", "d"], Takes)]),
     ("ota-offer", &[(&["img", "--ota-offer", "a.jad"], Takes)]),
-    ("plug", &[(&["img", "--plug", "100M:charger-jack=charger"], Refuses)]),
-    (
-        "unplug",
-        &[(&["img", "--unplug", "100M:charger-jack=charger"], Refuses)],
-    ),
+    ("plug", &[(&["img", "--plug", "100M:pop-port=car-kit"], Takes)]),
+    ("unplug", &[(&["img", "--unplug", "100M:pop-port=car-kit"], Takes)]),
     ("poc-link", &[(&["img", "--poc-link", "6002"], Refuses)]),
     ("sounds", &[(&["img", "--sounds", "none"], Refuses)]),
     ("placement", &[(&["img", "--placement", "off"], Takes)]),

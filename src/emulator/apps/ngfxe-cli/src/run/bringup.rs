@@ -5,21 +5,21 @@
 //!
 //! The family's node runs the firmware to its idle screen and on the network: its panel, its keys and the SIM card, its
 //! DSPs on their own code, its sound to the host, its radio on the virtual cell (calls, short messages and GPRS), the
-//! FBUS cable and infrared with what is installed over them, the microphone, its camera, its FM radio and its plugs; no
-//! card, no identified accessory. An option it cannot honour is refused here by name with the reason, so none is
-//! dropped silently. The family's boot test walks every option [`run_command`] has and holds each to one side, so a new
-//! option fails until it is sorted.
+//! FBUS cable and infrared with what is installed over them, the microphone, its camera, its FM radio, its plugs and the
+//! identified accessories of its Pop-Port; no card. An option it cannot honour is refused here by name with the reason,
+//! so none is dropped silently. The family's boot test walks every option [`run_command`] has and holds each to one
+//! side, so a new option fails until it is sorted.
 //!
 //! It takes: the image, the board, `--nor-out`, `--expect-flash-sha256`, `--power-hold`, `--sim`, `--keys`, the
 //! scripted user (`--scenario`, `--scenario-shots`), the network (`--net`, `--sms-in`, `--call-in`, `--hangup`,
 //! `--settings-in`, `--mms-in`, `--mms-echo`, `--mms-out`, `--mail-in`, `--mail-out`, `--ota-offer`, `--internet-from`,
 //! `--internet-late`), the screenshots (`--screenshot`, `--shot-every`, `--shot-scale`), the sound (`--audio-out`), the
-//! microphone (`--mic`), the camera's scene (`--camera`), the run's length and pacing, the kept clock (`--rtc`), the
-//! snapshots, the replay log, the FBUS cable and infrared (`--fbus-send`, `--fbus-until`, `--fbus-log`, `--fbus-walk`,
-//! `--fbus-tcp`, `--ir-tcp`, `--link-log`), the installs (`--install`, `--install-at`, `--install-over`), the
-//! instruments (`--trace`, `--fold-at`, `--watch`, `--watch-pc`, `--pc-hist`, `--mmio-*`, `--coverage`, `--uem-log`,
-//! `--swi-log`, `--poll-k`, `--report-top`), the watchdog's mode, `--quiet`, `--mute`, `--json`, `--no-landmarks` and
-//! `--placement`.
+//! microphone (`--mic`), the camera's scene (`--camera`), the accessories (`--fit pop-port=…`, `--plug`, `--unplug`),
+//! the run's length and pacing, the kept clock (`--rtc`), the snapshots, the replay log, the FBUS cable and infrared
+//! (`--fbus-send`, `--fbus-until`, `--fbus-log`, `--fbus-walk`, `--fbus-tcp`, `--ir-tcp`, `--link-log`), the installs
+//! (`--install`, `--install-at`, `--install-over`), the instruments (`--trace`, `--fold-at`, `--watch`, `--watch-pc`,
+//! `--pc-hist`, `--mmio-*`, `--coverage`, `--uem-log`, `--swi-log`, `--poll-k`, `--report-top`), the watchdog's mode,
+//! `--quiet`, `--mute`, `--json`, `--no-landmarks` and `--placement`.
 
 use std::ffi::OsString;
 
@@ -31,9 +31,8 @@ use ngfxe_host::console::{Console, To};
 
 use super::front::Front;
 
-/// Nothing but the PC's links and the plain plugs is connected at the node's ports.
-const NO_LINK: &str =
-    "only the FBUS cable, infrared and the plain plugs (--keys) connect at this family's node's ports yet";
+/// The one connector fitted when a phone of the family is made.
+const NO_FIT: &str = "of this family's connectors only the Pop-Port is fitted when the phone is made (pop-port=…)";
 /// What lies beside the phone.
 const NO_FOLDER: &str = "this family's runs keep no phone's folder yet";
 /// A cover's own software: the family has none.
@@ -130,7 +129,11 @@ fn refused(o: &SessionOptions, front: &Front, dsp: &DspRequest) -> Vec<String> {
         "--lcd",
         "this family's panel is its board's own, on its display port: no other panel is fitted",
     );
-    no(!o.board.fitted.is_empty(), "--fit", NO_LINK);
+    no(
+        o.board.fitted.iter().any(|f| f.connector.0 != "pop-port"),
+        "--fit",
+        NO_FIT,
+    );
     no(o.machine.nor_instant, "--nor-instant", OTHER_DEBUG);
     no(
         o.instruments.signatures.is_some(),
@@ -192,8 +195,6 @@ fn refused(o: &SessionOptions, front: &Front, dsp: &DspRequest) -> Vec<String> {
     );
     // `ngfxe`'s own
     no(front.cover_suite.is_some(), "--cover-suite", NO_COVER);
-    no(!front.plug.is_empty(), "--plug", NO_LINK);
-    no(!front.unplug.is_empty(), "--unplug", NO_LINK);
     no(
         front.poc_link.is_some(),
         "--poc-link",

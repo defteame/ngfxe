@@ -1534,6 +1534,7 @@ dependencies = [
  "ngfxe-part-wireless",
  "ngfxe-pmic-uem",
  "ngfxe-sounds",
+ "ngfxe-subsys-accline",
  "ngfxe-subsys-lead3",
  "ngfxe-um",
  "ngfxe-xlat",

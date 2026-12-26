@@ -8,6 +8,7 @@ use ngfxe_emu_core::{AccessCtx, Ctx, EffectSink, Effects};
 use ngfxe_emu_instruments::probe::Probe;
 use ngfxe_ip_upp::accif::Accif;
 use ngfxe_ip_upp::ctsi::{AckPort, CC1_SIM_CLOCK, SimClockPort};
+use ngfxe_ip_upp::pup::accline::AccLinePort;
 use ngfxe_ip_upp::pup::{Pup, PupPorts};
 use ngfxe_ip_upp::simif::{SimContacts, Simif, SimifCx};
 use ngfxe_ip_upp::uif::Uif;
@@ -80,12 +81,19 @@ pub(crate) struct UemPeers<'a> {
     pub pack: crate::battery::Pack,
     /// The vibra as last printed (`crate::outputs`).
     pub vibra: &'a mut crate::outputs::VibraLine,
+    /// The Pop-Port's accessory line, where one is fitted (`crate::accline`): its level at a conversion, its supply's
+    /// switch.
+    pub accline: Option<&'a mut crate::accline::AccLineFit>,
     /// The probe, for accesses from the CBUS.
     pub probe: Option<&'a mut Probe>,
 }
 
 impl UemPorts for UemPeers<'_> {
-    fn adc_input(&mut self, _: &Ctx, channel: u8, stored: u16, charge: ngfxe_pmic_uem::ChargeSwitch) -> u16 {
+    fn adc_input(&mut self, cx: &Ctx, channel: u8, stored: u16, charge: ngfxe_pmic_uem::ChargeSwitch) -> u16 {
+        let stored = match self.accline.as_deref() {
+            Some(a) => a.adc(channel, stored, cx.now),
+            None => stored,
+        };
         self.pack.reading(channel, stored, charge)
     }
     fn sim_supply(&mut self, cx: &mut Ctx, sugr: u16, cbcreg: u16) {
@@ -115,6 +123,13 @@ impl UemPorts for UemPeers<'_> {
     ) {
         if let Some(p) = self.probe.as_deref_mut() {
             p.uem_reg(cx.steps, origin, reg, name, value, write);
+        }
+        // the accessory's supply, which the UEMEK's output switches
+        if write
+            && usize::from(reg) == ngfxe_pmic_uem::uemek::VOUT_REG
+            && let Some(a) = self.accline.as_deref_mut()
+        {
+            a.supply(value & u32::from(ngfxe_pmic_uem::uemek::VOUT_BIT) != 0, cx.now);
         }
     }
 }
@@ -278,6 +293,8 @@ pub(crate) struct Genio<'a> {
     /// The Bluetooth module's pins, where the board fits one: a write moving the host's lines to it touches the node,
     /// so the module sees them at once (`crate::bluetooth`).
     pub bt: Option<crate::bluetooth::BtPins>,
+    /// The Pop-Port's accessory line, where one is fitted: PUP's engine for it (`crate::accline`).
+    pub accline: Option<&'a mut crate::accline::AccLineFit>,
 }
 
 /// The power chip's registers for the loops' enables (`stwire::UemPort`): its own file and a UEMEK's second device.
@@ -322,6 +339,9 @@ impl PupPorts for Genio<'_> {
             c.follow(pup, fx);
         }
     }
+    fn accline(&mut self) -> Option<&mut dyn AccLinePort> {
+        self.accline.as_deref_mut().map(|a| a as &mut dyn AccLinePort)
+    }
 }
 
 #[cfg(test)]
@@ -349,6 +369,7 @@ mod tests {
             radio: &mut radio,
             camera: None,
             bt: None,
+            accline: None,
         };
         g.on_pin(23, true, &mut fx);
         assert!(!g.accif.ir.powered);

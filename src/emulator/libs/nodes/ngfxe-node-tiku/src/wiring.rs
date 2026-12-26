@@ -83,6 +83,9 @@ pub mod cb {
 pub const UEM_INT: NetId = NetId(0x400);
 /// SIMIF's line, as on the UPP \[S\].
 pub const SIMIF_FIQ: NetId = NetId(9);
+/// The accessory line's engine in PUP (`crate::accline`), as on the UPP \[S; C:run: 05.50 identifies an accessory
+/// through it\].
+pub const ACCLINE_FIQ: NetId = NetId(11);
 /// UIF's keypad line, as on the UPP \[S\].
 pub const UIF_KBD: NetId = NetId(0x40D);
 /// UIF's codec interface, `HW_AudioInt` (`CTSIIIDR5` bit 5), as on the UPP \[S; C:fw: the A-DSP's handler

@@ -3,8 +3,8 @@
 # ngfxe-subsys-accline
 
 The Pop-Port's accessory line as nodes compose it: the engine behind it (`ngfxe_ip_upp::pup::accline`), the accessory
-on it (`ngfxe_part_input::aci`) and the switch of the accessory's supply. Layer `subsystems`, `no_std`; the UPP's node
-uses it.
+on it (`ngfxe_part_input::aci`) and the switch of the accessory's supply. Layer `subsystems`, `no_std`; the UPP's and
+TIKU's nodes use it.
 
 - `AccLineFit`: both ends of the line and their state (the section `accline`). The node hands it PUP's accesses of the
   engine's registers, asks it for the line's reading at a conversion, tells it when the supply is switched, and ticks

@@ -39,6 +39,7 @@ extern crate alloc;
 use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_core::TimeBase;
 
+pub mod accline;
 mod battery;
 mod beside;
 pub mod bluetooth;

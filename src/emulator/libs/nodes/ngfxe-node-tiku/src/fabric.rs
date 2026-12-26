@@ -880,6 +880,7 @@ impl Fab {
         self.drain();
         self.d.uem.tick_adc(&mut self.cx);
         self.drain();
+        let line_taken = self.d.line_taken();
         {
             let d = &mut *self.d;
             let mut target = UemOnCbus {
@@ -889,6 +890,7 @@ impl Fab {
                     card: d.card.as_deref_mut(),
                     pack: d.pack,
                     vibra: &mut d.vibra,
+                    accline: d.accline.as_deref_mut(),
                     probe: self.obs.probe.get_mut(),
                 },
                 gauge: d.zocus.as_mut(),
@@ -902,6 +904,7 @@ impl Fab {
             };
             d.uif.cbus.tick(&mut self.cx, &mut sink, now, &mut target);
         }
+        self.line_given_back(line_taken);
         // a retired read's `--uem-log` line; nothing prints between the UEM's observer and here
         self.obs.probe.flush(&mut self.cx.fx);
         self.drain();
@@ -912,6 +915,11 @@ impl Fab {
         self.d.accif.tick(&mut self.cx.fx, now);
         self.drain();
         self.ir_transfers();
+        // the accessory line's engine, where an accessory is fitted
+        if let Some(a) = self.d.accline.as_deref_mut() {
+            a.tick(now, &mut self.cx.fx);
+            self.drain();
+        }
         self.bt_tick(now);
         self.radio_tick(now);
         // the radio's paths hear and send up to now in every phase, which moves its due (`crate::dues`)
@@ -1033,6 +1041,7 @@ impl Fab {
                         card: d.card.as_deref_mut(),
                         pack: d.pack,
                         vibra: &mut d.vibra,
+                        accline: d.accline.as_deref_mut(),
                         probe: None,
                     };
                     d.uem.wdog_service(cx, &mut peers);
@@ -1091,6 +1100,7 @@ impl Fab {
                 .map(|t| t.0.div_ceil(TPS))
                 .min()
                 .unwrap_or(u64::MAX),
+            13 => d.accline.as_deref().map_or(u64::MAX, crate::accline::AccLineFit::due),
             _ => u64::MAX,
         }
     }

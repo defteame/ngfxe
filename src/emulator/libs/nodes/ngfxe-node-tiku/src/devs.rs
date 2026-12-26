@@ -25,6 +25,7 @@ use ngfxe_ip_upp::lead3mmi::Lead3Mmi;
 use ngfxe_ip_upp::mfi::{self, Mfi};
 use ngfxe_ip_upp::pll::Pll;
 use ngfxe_ip_upp::pup::Pup;
+use ngfxe_ip_upp::pup::accline::AccLinePort;
 use ngfxe_ip_upp::reset_latch::ResetLatch;
 use ngfxe_ip_upp::scu::Scu;
 use ngfxe_ip_upp::simif::Simif;
@@ -225,6 +226,8 @@ pub struct Devs {
     pub bt: Option<Box<crate::bluetooth::Bt>>,
     /// The vibra as last printed (`crate::outputs`).
     pub vibra: crate::outputs::VibraLine,
+    /// The Pop-Port's accessory line and the accessory on it, where one is fitted (`crate::accline`).
+    pub accline: Option<Box<crate::accline::AccLineFit>>,
     /// The camera's sensor on its pins (`crate::camera`).
     pub(crate) camera: crate::camera::Fitted,
     /// The panel on the display port.
@@ -362,6 +365,7 @@ impl Devs {
             radio: &mut self.radio,
             camera: self.camera.as_deref_mut(),
             bt: self.bt.as_deref().map(|b| b.pins),
+            accline: self.accline.as_deref_mut(),
         };
         match value {
             Some(v) => {
@@ -640,7 +644,10 @@ impl Devs {
                 .part
                 .peek(off)
                 .or_else(|| Device::peek(&self.ctsi.ctsi, off, w)),
-            Answer::Pup => Device::peek(&self.pup, off, w),
+            Answer::Pup => {
+                let line = self.accline.as_deref().map(|l| l as &dyn AccLinePort);
+                Some(self.pup.peek_with(off, line))
+            }
             Answer::Uif if ngfxe_ip_upp::uif::codec::owns(off) => Some(self.codec.peek(off)),
             Answer::Uif => Some(self.uif.peek_with::<ngfxe_ip_upp::uif::NoPanel>(off, None)),
             Answer::Accif => {

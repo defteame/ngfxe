@@ -79,6 +79,7 @@ impl TikuNode {
                     card: d.card.as_deref_mut(),
                     pack: d.pack,
                     vibra: &mut d.vibra,
+                    accline: d.accline.as_deref_mut(),
                     probe: None,
                 };
                 d.uem.set_charger(&mut f.cx, &mut peers, down);

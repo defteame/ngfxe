@@ -849,6 +849,7 @@ fn models(
         ir: ir(n)?,
         bt: bluetooth(n)?,
         vibra: crate::outputs::VibraLine::default(),
+        accline: crate::accline::fitted(n, o.accessory, crate::plugs::levels(n, &[])?.detect_out)?,
         panel: panel(n)?,
         stwire: None,
         codec: ngfxe_ip_upp::uif::codec::UifCodec::new(hz),

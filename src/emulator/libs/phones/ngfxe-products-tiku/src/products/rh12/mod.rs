@@ -23,6 +23,7 @@
 //! there are written here and on the die: the SDRAM's base, the MMC host, the DSPs' windows, the core and the CBUS
 //! devices. The ADC tables and the NOR's identity are unread and stay unknown.
 
+pub mod accessories;
 pub mod connectors;
 pub mod content;
 pub mod keypad;
@@ -860,7 +861,7 @@ pub static V0550: Build = Build {
         393_216,
         PLACE_READ,
     ),
-    accessory_ids: None,
+    accessory_ids: Some(&accessories::V0550),
     status: BuildStatus::Bringup {
         die: Some("42cd155f24d93cb19516ed5f1b91c7e10940fab53867bcb4a048bcf911d76964"),
         bare_die: None,

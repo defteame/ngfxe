@@ -61,7 +61,7 @@ ngfxe-dsp-hle-mdi = { workspace = true }
 ngfxe-mdi = { workspace = true }
 # CodeId of the DSP program the stand-in is asked about (`slot::hle_knows`); FNV-1a-64 pins in tests
 ngfxe-digest = { workspace = true }
-# the Pop-Port's accessory line
+# the Pop-Port's accessory line, shared with TIKU's node
 ngfxe-subsys-accline = { workspace = true }
 # the Lead3 subsystem: LLE mode's agent 1 (a stand-in without `dsp-lle`)
 ngfxe-subsys-lead3 = { workspace = true }

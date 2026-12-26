@@ -17,6 +17,9 @@ pub struct TikuOptions {
     pub sim: ngfxe_part_sim::Holder,
     /// What the camera sees (`--camera`); `None`: no camera module answers.
     pub camera: Option<ngfxe_part_camera::Scene>,
+    /// The identified accessory fitted at the Pop-Port (`--fit pop-port=`, `crate::accline`); `None`: the port has no
+    /// line.
+    pub accessory: Option<crate::accline::AccessoryFit>,
     /// The burst front end's settings from the network options (`--net ber=`, `seed=`, `speech=`, `codec=`, `cs=`),
     /// for the cell's air (`crate::radio`).
     pub air: ngfxe_bts::AirConfig,
@@ -44,6 +47,7 @@ impl Default for TikuOptions {
             },
             sim: ngfxe_part_sim::Holder::default(),
             camera: Some(ngfxe_part_camera::Scene::Pattern),
+            accessory: None,
             air: ngfxe_bts::AirConfig::default(),
             mic: None,
             mic_sample: false,

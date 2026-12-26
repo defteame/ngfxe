@@ -32,7 +32,8 @@
 //! Timing: a byte takes ten bit times at the line's 1 kbit/s, 10 ms \[D\]: Nokia's manual gives 1 kbit/s, and ten bits
 //! a byte is the usual framing. The firmware's timeouts allow an identification's eight bytes at that rate \[C:run\]. A
 //! send's readiness, the turnaround and an answer's end take one bit time (1 ms), and a measurement one byte's time
-//! \[S\].
+//! \[S\]. That is [`Pace::UPP`]. TIKU's PUP has the same engine, driven the same way \[C:fw: the 6230's 05.50\], and
+//! another pace ([`Pace::TIKU`]): its software reads 32 registers in one go.
 
 use ngfxe_emu_core::{Effects, NetId};
 use ngfxe_emu_state::Visit;
@@ -148,6 +149,9 @@ pub struct AccLine {
     /// The interrupt's net.
     #[skip(wiring)]
     net: Option<NetId>,
+    /// Its times.
+    #[skip(wiring)]
+    pace: Pace,
 }
 
 /// One bit time (1 ms at 1 kbit/s) in the node's ticks (the 26 MHz system clock, [`crate::clock`]).
@@ -155,8 +159,39 @@ pub const BIT_TICKS: u64 = crate::clock::SYSCLK_HZ / 1000;
 /// One byte's time, ten bits, 10 ms.
 pub const BYTE_TICKS: u64 = BIT_TICKS * 10;
 
+/// How long the engine takes, in the node's ticks.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Pace {
+    /// A word on the line, either way; a measurement.
+    pub byte: u64,
+    /// Each of a send's readiness, the turnaround and an answer's end.
+    pub step: u64,
+}
+
+impl Pace {
+    /// The UPP phones': ten bit times a byte, a bit time a step.
+    pub const UPP: Pace = Pace {
+        byte: BYTE_TICKS,
+        step: BIT_TICKS,
+    };
+    /// The TIKU phone's: a byte in its eight bit times and next to nothing between \[D: 05.50 reads 32 registers at once
+    /// and gives them 563 ms, waiting 3 ms before the first and 1 ms before each answer, which leaves 16.5 ms for a
+    /// register's two bytes; at [`Pace::UPP`] it gave up at the 24th and began again \[C:run\]\]. The steps' length is
+    /// \[S\].
+    pub const TIKU: Pace = Pace {
+        byte: BIT_TICKS * 8,
+        step: BIT_TICKS / 10,
+    };
+}
+
+impl Default for Pace {
+    fn default() -> Pace {
+        Pace::UPP
+    }
+}
+
 impl AccLine {
-    /// An engine raising its interrupt on `net`.
+    /// An engine raising its interrupt on `net`, at the UPP's pace.
     #[must_use]
     pub fn new(net: NetId) -> AccLine {
         AccLine {
@@ -165,14 +200,19 @@ impl AccLine {
         }
     }
 
-    /// One bit time, in ticks.
-    const fn bit(&self) -> u64 {
-        BIT_TICKS
+    /// Sets its pace (wiring).
+    pub const fn set_pace(&mut self, pace: Pace) {
+        self.pace = pace;
+    }
+
+    /// One step's time, in ticks.
+    const fn step(&self) -> u64 {
+        self.pace.step
     }
 
     /// One byte's time, in ticks.
     const fn byte(&self) -> u64 {
-        BYTE_TICKS
+        self.pace.byte
     }
 
     /// A read of the engine's register `off`.
@@ -228,17 +268,17 @@ impl AccLine {
                 }
             }
             mode::SEND => {
-                let at = now + self.bit();
+                let at = now + self.step();
                 self.push(at, ev::SENT, None);
             }
             mode::RECEIVE => {
                 if let Some(b) = peer.answer() {
                     self.n_answers = self.n_answers.wrapping_add(1);
-                    let turn = now + self.bit();
+                    let turn = now + self.step();
                     let byte = turn + self.byte();
                     self.push(turn, ev::TURN, None);
                     self.push(byte, ev::BYTE, Some(u16::from(b)));
-                    self.push(byte + self.bit(), ev::END, None);
+                    self.push(byte + self.step(), ev::END, None);
                 }
             }
             _ => {}
@@ -393,6 +433,41 @@ mod tests {
         assert_eq!(e.read(EVENTS), ev::END);
         assert_eq!(a.words, [0x0C]);
         assert_eq!(e.counts().0, 1);
+    }
+
+    /// 05.50's 32 registers at TIKU's pace: with the 3 ms the driver waits before the first and the 1 ms before each
+    /// answer they are through before its 563 ms are over; at the UPP's they are not.
+    #[test]
+    fn the_tiku_pace_reads_32_registers_in_time() {
+        let read = |pace: Pace| {
+            let mut e = AccLine::new(NetId(11));
+            e.set_pace(pace);
+            let mut a = Acc {
+                last: None,
+                words: alloc::vec::Vec::new(),
+            };
+            let mut f = fx();
+            let mut now = 3 * BIT_TICKS;
+            for reg in 0..32u16 {
+                e.write(CTRL, mode::SEND, now, &mut a, &mut f);
+                now = e.due();
+                e.tick(now, &mut f);
+                e.write(TX, reg << 2, now, &mut a, &mut f);
+                now = e.due();
+                e.tick(now, &mut f);
+                e.write(CTRL, mode::IDLE, now, &mut a, &mut f);
+                now += BIT_TICKS;
+                e.write(CTRL, mode::RECEIVE, now, &mut a, &mut f);
+                while e.due() != u64::MAX {
+                    now = e.due();
+                    e.tick(now, &mut f);
+                }
+                assert_eq!(e.read(RX), reg + 0x80);
+            }
+            now / BIT_TICKS
+        };
+        assert!(read(Pace::TIKU) < 563, "{} ms", read(Pace::TIKU));
+        assert!(read(Pace::UPP) > 563, "{} ms", read(Pace::UPP));
     }
 
     /// A machine saved without the engine: the writes PUP latched become the engine's registers, with the events cleared

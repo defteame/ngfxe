@@ -179,7 +179,7 @@ impl TikuNode {
                 CardSlot::Out => SimHolder::Out,
                 CardSlot::Empty => SimHolder::Empty,
             }),
-            accessory: None,
+            accessory: d.accline.as_deref().and_then(crate::accline::AccLineFit::on_line),
         }
     }
 
