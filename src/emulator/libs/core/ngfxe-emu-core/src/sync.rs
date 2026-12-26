@@ -69,4 +69,11 @@ pub struct SyncReport {
     pub counts: Vec<SyncCounts>,
     /// The entries the service keeps, contacts first, where they may have changed; `None` while the phone is at it.
     pub entries: Option<Vec<SyncEntry>>,
+    /// Those of `entries` that went to the phone without a word of it since, by their places there: it may have them.
+    pub unsure: Vec<u32>,
+    /// What the phone didn't take in the last synchronisation: it hasn't it, or not as it is here.
+    pub refused: Vec<SyncEntry>,
+    /// The phone went off in the middle of a synchronisation and no longer knows what is new or changed on it: what is here
+    /// may lack some of its entries.
+    pub short: bool,
 }

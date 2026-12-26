@@ -175,8 +175,13 @@ pub enum PhoneCommand {
     /// Contacts and calendar entries for the phone: the emulated operator's Sync service keeps them, and the phone gets
     /// them when its own Sync program next synchronises.
     SyncIn {
-        /// The files they are in (.vcf, .vcs, .ics; at most `ngfxe_app_model::sync::FILES_MAX` octets together).
+        /// The files they are in (.vcf, .vcs, .ics; at most `ngfxe_app_model::sync::FILES_MAX` octets together); none with
+        /// `again` alone.
         files: Vec<MailFile>,
+        /// The entries that may be at the phone already (`SyncKept::unsure`) go to it too; left out: they don't.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        again: bool,
     },
     /// A Java app offered over the air: the emulated operator's home page lists it, and the phone's browser and
     /// installer take it. Both files travel as `data:` URLs (at most `ngfxe_app_model::ota::JAD_MAX` and `JAR_MAX`
@@ -415,9 +420,12 @@ impl PhoneCommand {
                     files: taken,
                 }
             }
-            PhoneCommand::SyncIn { files } => {
+            PhoneCommand::SyncIn { files, again } => {
                 use ngfxe_app_model::sync::{FILES_MAX, entries};
-                PhoneCmd::Sync(entries(&taken(files, FILES_MAX)?, false)?)
+                PhoneCmd::Sync {
+                    entries: entries(&taken(files, FILES_MAX)?, false)?,
+                    again: *again,
+                }
             }
             PhoneCommand::OtaOffer { jad, jar } => {
                 use ngfxe_app_model::ota::{JAD_MAX, JAR_MAX, from_data_url};

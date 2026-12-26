@@ -1175,6 +1175,7 @@ fn a_log_with_the_sync_service_names_it() {
                 content_type: String::from("text/x-vcard"),
                 data: b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Ann\r\nEND:VCARD\r\n".to_vec(),
             }],
+            again: true,
         }),
     });
     records.push(ReplayRecord {

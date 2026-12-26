@@ -125,6 +125,8 @@ impl<E: Opens> Phone<E> {
         let unix = u64::try_from(h.unix()).unwrap_or(0);
         let kept = r.entries.map(|entries| {
             let k = sync::kept(&entries);
+            let at = |i: &u32| usize::try_from(*i).ok().and_then(|i| entries.get(i));
+            let unsure = r.unsure.iter().filter_map(at).map(sync::name).collect();
             let files = sync::files(&k, unix);
             SyncKept {
                 files: files
@@ -136,6 +138,9 @@ impl<E: Opens> Phone<E> {
                     .collect(),
                 contacts: k.contacts,
                 calendar: k.calendar,
+                unsure,
+                refused: r.refused.iter().map(sync::name).collect(),
+                short: r.short,
             }
         });
         h.post(PageEvent::Sync(Box::new(SyncView {

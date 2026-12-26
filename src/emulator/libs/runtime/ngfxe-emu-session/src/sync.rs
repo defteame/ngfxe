@@ -23,6 +23,13 @@ pub(crate) fn entries(all: &[SyncEntry]) -> Vec<core_sync::SyncEntry> {
 /// The service's report, as the session's event carries it.
 #[must_use]
 pub(crate) fn report(r: core_sync::SyncReport) -> SyncReport {
+    let entries = |all: Vec<core_sync::SyncEntry>| -> Vec<SyncEntry> {
+        let one = |e: core_sync::SyncEntry| SyncEntry {
+            content_type: e.content_type,
+            data: e.data,
+        };
+        all.into_iter().map(one).collect()
+    };
     SyncReport {
         stage: match r.stage {
             core_sync::SyncStage::None => SyncStage::None,
@@ -47,13 +54,9 @@ pub(crate) fn report(r: core_sync::SyncReport) -> SyncReport {
                 refused: c.refused,
             })
             .collect(),
-        entries: r.entries.map(|all| {
-            all.into_iter()
-                .map(|e| SyncEntry {
-                    content_type: e.content_type,
-                    data: e.data,
-                })
-                .collect()
-        }),
+        entries: r.entries.map(entries),
+        unsure: r.unsure,
+        refused: entries(r.refused),
+        short: r.short,
     }
 }

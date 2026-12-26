@@ -34,7 +34,7 @@ fn one(v: &str) -> Result<(u64, Command), String> {
         .ok_or_else(|| format!("--sync-in {v}: {step} is no step count (421080000, 250M, 1.5G)"))?;
     let file = parts::read("--sync-in", path, sync::FILES_MAX)?;
     let entries = sync::entries(&[file], true).map_err(|why| format!("--sync-in {v}: {why}"))?;
-    Ok((at, Command::SyncIn { entries }))
+    Ok((at, Command::SyncIn { entries, again: false }))
 }
 
 /// The flags read (their files too), or why not; `None` when none is given.
@@ -126,6 +126,9 @@ mod tests {
             stage,
             counts: Vec::new(),
             entries,
+            unsure: Vec::new(),
+            refused: Vec::new(),
+            short: false,
         };
         assert_eq!(s.told(&report(SyncStage::None, Some(Vec::new()))), None);
         assert_eq!(s.told(&report(SyncStage::Running, None)), None);

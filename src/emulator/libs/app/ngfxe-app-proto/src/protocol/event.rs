@@ -591,6 +591,14 @@ pub struct SyncKept {
     /// All of them as files, for *Save all*: the contacts and the calendar as address books and calendars import them,
     /// none for an empty list, and a text for each note.
     pub files: Vec<MailFile>,
+    /// Those of them that may be at the phone though it hasn't said so, by name (a contact's, a calendar entry's words;
+    /// empty: it has none): they go there only once a person asks for it (`PhoneCommand::SyncIn`'s `again`).
+    pub unsure: Vec<String>,
+    /// What the phone didn't take in the last synchronisation, by name: it isn't there, or not as it is here.
+    pub refused: Vec<String>,
+    /// The phone went off in the middle of a synchronisation and no longer knows what is new or changed on it: what is here
+    /// may lack some of its contacts.
+    pub short: bool,
 }
 
 /// A file with its name: attached to a mail, either way ([`MailSentView`], `PhoneCommand::MailIn`), or with contacts

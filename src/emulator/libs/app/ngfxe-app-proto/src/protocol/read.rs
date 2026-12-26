@@ -778,6 +778,7 @@ impl PhoneCommand {
             },
             "sync_in" => PhoneCommand::SyncIn {
                 files: f.serde("files")?,
+                again: f.opt_boolean("again")?.unwrap_or_default(),
             },
             "ota_offer" => PhoneCommand::OtaOffer {
                 jad: f.string("jad")?,

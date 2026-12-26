@@ -150,7 +150,12 @@ pub enum PhoneCmd {
         files: Vec<(String, Vec<u8>)>,
     },
     /// Contacts, calendar entries and to-dos into the operator's Sync service, for the phone's next synchronisation.
-    Sync(Vec<SyncEntry>),
+    Sync {
+        /// The entries.
+        entries: Vec<SyncEntry>,
+        /// Those that may be at the phone already go to it too.
+        again: bool,
+    },
     /// An identified accessory put on the Pop-Port's accessory line or pulled from it, as the machine has it when
     /// applied: both by id.
     Accessory {

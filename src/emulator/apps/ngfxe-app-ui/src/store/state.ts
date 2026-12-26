@@ -756,6 +756,8 @@ export interface SyncSlice {
   sync: SyncShown;
   /** Contacts and calendar files put into the service (`sync_in`), or a word why not. */
   addToSync(files: readonly File[]): Promise<void>;
+  /** The entries that may be at the phone already (`SyncKept.unsure`) go to it with the next synchronisation. */
+  sendUnsure(): void;
   /** All it keeps handed to the browser to save, as the files address books and calendars import. */
   saveSync(): void;
   /** Forgets it: the phone closed, or another opened. */

@@ -1059,10 +1059,10 @@ impl<E: Opens> Phone<E> {
                 Self::notice(h, notice);
             }
             // entries for the phone's Sync program: with the operator's Sync service until the phone synchronises
-            PhoneCmd::Sync(entries) => {
+            PhoneCmd::Sync { entries, again } => {
                 let (send, notice) = ngfxe_app_model::sync::sync_in(self.has_sync(), &entries);
                 if send {
-                    self.s.command(Command::SyncIn { entries });
+                    self.s.command(Command::SyncIn { entries, again });
                 }
                 Self::notice(h, notice);
             }

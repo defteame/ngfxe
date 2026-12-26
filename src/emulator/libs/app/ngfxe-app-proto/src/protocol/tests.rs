@@ -437,6 +437,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
                 name: "Ann.vcf".into(),
                 data_url: "data:text/vcard;base64,QkVHSU46VkNBUkQKTjpBbm4KRU5EOlZDQVJECg==".into(),
             }],
+            again: true,
         },
         PhoneCommand::OtaOffer {
             jad: "data:text/vnd.sun.j2me.app-descriptor;base64,TUlEbGV0LU5hbWU6IEE=".into(),

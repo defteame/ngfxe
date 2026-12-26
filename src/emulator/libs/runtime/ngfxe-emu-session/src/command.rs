@@ -173,7 +173,7 @@ impl Session {
                 ref subject,
                 ref parts,
             } => self.mail_in(&c, from, subject, parts, steps),
-            Command::SyncIn { ref entries } => self.sync_in(&c, entries, steps),
+            Command::SyncIn { ref entries, again } => self.sync_in(&c, entries, again, steps),
             Command::SyncBack(ref octets) => self.sync_put_back(&c, octets, steps),
             Command::OtaOffer { ref jad, ref jar } => self.ota_offer(&c, jad, jar, steps),
             Command::MmsEcho(on) => self.mms_echo(&c, on, steps),

@@ -4,7 +4,7 @@
 // the to-dos and the notes, files added to them, and all of them saved. A long list shows its first rows until all are
 // asked for; only the dialog's body scrolls. The phone stays in sight beside it: its own menu starts the synchronising.
 
-import { CircleCheckIcon, FilePlusIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleCheckIcon, CircleHelpIcon, FilePlusIcon, TriangleAlertIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -25,16 +25,23 @@ import {
   SYNC_FEW,
   SYNC_FIRST,
   SYNC_HOLDS,
+  SYNC_REFUSED,
+  SYNC_SHORT,
   SYNC_SETTINGS_IF,
   SYNC_SETTINGS_SEND,
   SYNC_TITLE,
   syncLine,
+  syncRefusedWhy,
+  syncUnsure,
+  syncUnsureSend,
+  syncUnsureWhy,
   type SyncLine,
 } from "../../model/messages/sync";
 import { NetworkNeeded } from "../phone";
 import { useApp, useAppStore } from "../../store/context";
 import { Avatar } from "./Avatar";
 import { ContactCard } from "./ContactCard";
+import { EntryRow } from "./EntryRow";
 import { EventRow } from "./EventRow";
 import { NoteRow } from "./NoteRow";
 import { PersonRow } from "./PersonRow";
@@ -165,6 +172,41 @@ export function SyncDialog() {
             </>
           )}
         </p>
+        {kept.unsure.length === 0 ? null : (
+          <div className="flex flex-col items-start gap-1.5 *:data-sync-part:w-full" data-sync-unsure="">
+            <Part
+              name={syncUnsure(kept.unsure.length)}
+              all={kept.unsure.map((name, k) => ({ name, k }))}
+              row={({ name, k }) => <EntryRow key={k} icon={CircleHelpIcon} text={name || NO_NAME} />}
+            />
+            <p className="text-note text-muted-foreground">{syncUnsureWhy(kept.unsure.length)}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!network || stage === "running"}
+              onClick={() => {
+                store.getState().sendUnsure();
+              }}
+            >
+              {syncUnsureSend(kept.unsure.length)}
+            </Button>
+          </div>
+        )}
+        {kept.refused.length === 0 ? null : (
+          <div className="flex flex-col gap-1.5" data-sync-refused="">
+            <Part
+              name={SYNC_REFUSED}
+              all={kept.refused.map((name, k) => ({ name, k }))}
+              row={({ name, k }) => <EntryRow key={k} icon={TriangleAlertIcon} text={name || NO_NAME} />}
+            />
+            <p className="text-note text-muted-foreground">{syncRefusedWhy(kept.refused.length)}</p>
+          </div>
+        )}
+        {kept.short ? (
+          <p className="text-note text-muted-foreground" data-sync-short="">
+            {SYNC_SHORT}
+          </p>
+        ) : null}
         {nothing ? <Empty variant="row">{SYNC_EMPTY}</Empty> : null}
         <Part
           name="Contacts"

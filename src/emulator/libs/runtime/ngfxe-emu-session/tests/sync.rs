@@ -60,7 +60,7 @@ fn said(s: &mut Session) -> (Vec<Command>, Vec<SyncReport>, Vec<String>) {
 /// What a session with the service or without does with `entries`.
 fn given(service: bool, entries: Vec<SyncEntry>) -> (Vec<Command>, Vec<SyncReport>, Vec<String>) {
     let mut s = session(service);
-    s.command(Command::SyncIn { entries });
+    s.command(Command::SyncIn { entries, again: false });
     said(&mut s)
 }
 
@@ -68,7 +68,8 @@ fn given(service: bool, entries: Vec<SyncEntry>) -> (Vec<Command>, Vec<SyncRepor
 fn entries_are_logged_and_told_only_where_the_service_took_them() {
     let one = vec![entry("text/x-vcard")];
     let (logged, told, _) = given(true, one.clone());
-    assert_eq!(logged, [Command::SyncIn { entries: one.clone() }]);
+    let entries = one.clone();
+    assert_eq!(logged, [Command::SyncIn { entries, again: false }]);
     let last = told.last().expect("the service tells what it keeps");
     assert_eq!(last.stage, SyncStage::None);
     assert_eq!(last.entries.as_ref(), Some(&one));
@@ -104,6 +105,21 @@ fn the_service_goes_to_a_computer_and_back() {
     let last = told.last().expect("the service tells what it keeps");
     assert_eq!(last.entries.as_ref(), Some(&vec![entry("text/x-vcard")]));
     assert_eq!(s.sync_service(), Some(away.clone()));
+
+    // one that may be at the phone is named by its place, until it goes there again
+    away.stores[0].entries[0].sent = true;
+    s.command(Command::SyncBack(away.octets()));
+    let (_, told, _) = said(&mut s);
+    assert_eq!(told.last().expect("told").unsure, [0]);
+    let again = Command::SyncIn {
+        entries: Vec::new(),
+        again: true,
+    };
+    s.command(again.clone());
+    let (logged, told, _) = said(&mut s);
+    assert_eq!(logged, [again]);
+    assert!(told.last().expect("told").unsure.is_empty());
+    away.send_unsure();
 
     s.command(Command::SyncBack(vec![1, 2, 3]));
     let (logged, told, lines) = said(&mut s);

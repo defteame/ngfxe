@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SyncCounts } from "../../core/types";
-import { changesWords, hasSync, syncLine } from "./sync";
+import { changesWords, hasSync, syncLine, syncRefusedWhy, syncUnsure, syncUnsureSend, syncUnsureWhy } from "./sync";
 
 const counts = (store: SyncCounts["store"], some: Partial<SyncCounts>): SyncCounts => ({
   store,
@@ -17,6 +17,20 @@ const counts = (store: SyncCounts["store"], some: Partial<SyncCounts>): SyncCoun
 });
 
 describe("synchronisation's words", () => {
+  it("name what may be at the phone, one or more", () => {
+    expect([syncUnsure(1), syncUnsureSend(1)]).toEqual(["Not certain whether this is on the phone", "Send it anyway"]);
+    expect([syncUnsure(2), syncUnsureSend(2)]).toEqual([
+      "Not certain whether these are on the phone",
+      "Send them anyway",
+    ]);
+    expect(syncUnsureWhy(1)).toContain("if it is missing there, send it.");
+    expect(syncUnsureWhy(3)).toContain("if they are missing there, send them.");
+    expect([syncRefusedWhy(1), syncRefusedWhy(2)].map((t) => t.split(",")[0])).toEqual([
+      "It is not on the phone",
+      "They are not on the phone",
+    ]);
+  });
+
   it("count what the phone did here, what went to it, and what it did not take", () => {
     expect(changesWords([counts("contacts", { added: 2, changed: 1 })])).toBe(
       "From the phone: 2 contacts added, 1 changed.",

@@ -5009,9 +5009,14 @@ text: string,
  */
 files: Array<MailFile>, } | { "cmd": "sync_in",
 /**
- * The files they are in (.vcf, .vcs, .ics; at most `ngfxe_app_model::sync::FILES_MAX` octets together).
+ * The files they are in (.vcf, .vcs, .ics; at most `ngfxe_app_model::sync::FILES_MAX` octets together); none with
+ * `again` alone.
  */
-files: Array<MailFile>, } | { "cmd": "ota_offer",
+files: Array<MailFile>,
+/**
+ * The entries that may be at the phone already (`SyncKept::unsure`) go to it too; left out: they don't.
+ */
+again?: boolean, } | { "cmd": "ota_offer",
 /**
  * The descriptor (the `.jad` file) as a `data:` URL.
  */
@@ -7276,7 +7281,21 @@ calendar: Calendar,
  * All of them as files, for *Save all*: the contacts and the calendar as address books and calendars import them,
  * none for an empty list, and a text for each note.
  */
-files: Array<MailFile>, };
+files: Array<MailFile>,
+/**
+ * Those of them that may be at the phone though it hasn't said so, by name (a contact's, a calendar entry's words;
+ * empty: it has none): they go there only once a person asks for it (`PhoneCommand::SyncIn`'s `again`).
+ */
+unsure: Array<string>,
+/**
+ * What the phone didn't take in the last synchronisation, by name: it isn't there, or not as it is here.
+ */
+refused: Array<string>,
+/**
+ * The phone went off in the middle of a synchronisation and no longer knows what is new or changed on it: what is here
+ * may lack some of its contacts.
+ */
+short: boolean, };
 
 /**
  * Where a synchronisation of the phone's Sync program stands ([`SyncView`]).

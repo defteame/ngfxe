@@ -136,12 +136,12 @@ impl Session {
     }
 
     /// Entries for the phone's Sync program: applied at this stop, logged only when a Sync service took them.
-    pub(super) fn sync_in(&mut self, c: &Command, entries: &[SyncEntry], steps: u64) {
+    pub(super) fn sync_in(&mut self, c: &Command, entries: &[SyncEntry], again: bool, steps: u64) {
         let all = crate::sync::entries(entries);
         let mut why = String::from("this phone's network has no Sync service (--net gprs=1,internet=operator,sync=on)");
         let mut took = false;
         for n in self.assembled.machine.nodes_mut() {
-            match n.world().sync_in(&all) {
+            match n.world().sync_in(&all, again) {
                 Ok(_) => {
                     took = true;
                     break;

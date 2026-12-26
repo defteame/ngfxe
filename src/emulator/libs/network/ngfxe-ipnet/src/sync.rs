@@ -88,12 +88,12 @@ pub struct Sync {
 impl Sync {
     /// Puts entries (vCards, vCalendars of one event or task each, and notes as plain text) into the stores of their
     /// media types, for the phone's next synchronisation: all of them or none. Returns how many the service had not
-    /// yet.
+    /// yet. `again`: what may be at the phone already ([`SyncReport::unsure`]) goes to it too.
     ///
     /// # Errors
     ///
     /// Why it took none.
-    pub fn put(&mut self, entries: &[SyncEntry]) -> Result<u32, String> {
+    pub fn put(&mut self, entries: &[SyncEntry], again: bool) -> Result<u32, String> {
         let all: Vec<(&str, &[u8])> = entries
             .iter()
             .map(|e| (e.content_type.as_str(), e.data.as_slice()))
@@ -106,6 +106,10 @@ impl Sync {
                 ngfxe_syncml::ITEMS_MAX
             ),
         })?;
+        // in the middle of a synchronisation nobody knows yet which these are
+        if again && self.stage() != SyncStage::Running {
+            self.service.send_unsure();
+        }
         self.news = News::Entries;
         Ok(n)
     }
@@ -169,10 +173,27 @@ impl Sync {
             content_type: String::from(kind),
             data: data.to_vec(),
         };
+        let told = news == News::Entries;
+        // what is on its way in the middle of a synchronisation is no question yet
+        let unsure = (0..).zip(self.service.stores.iter().flat_map(|s| &s.entries).filter(|e| !e.gone));
+        let over = told && self.stage() != SyncStage::Running;
+        let unsure = unsure.filter(|(_, e)| over && e.sent);
+        let stores = self.service.session.stores.iter().filter(|_| over);
+        let refused = stores.flat_map(|s| {
+            let i = usize::try_from(s.store).ok();
+            let all = i
+                .and_then(|i| self.service.stores.get(i))
+                .into_iter()
+                .flat_map(|x| &x.entries);
+            all.filter(|e| s.refused.contains(&e.id))
+        });
         Some(SyncReport {
             stage: self.stage(),
             counts: counts.collect(),
-            entries: (news == News::Entries).then(|| ALL.iter().flat_map(|u| self.entries(u)).map(entry).collect()),
+            unsure: unsure.map(|(i, _)| i).collect(),
+            refused: refused.map(|e| entry((&e.kind, &e.data))).collect(),
+            short: over && self.service.stores.iter().any(|s| s.short),
+            entries: told.then(|| ALL.iter().flat_map(|u| self.entries(u)).map(entry).collect()),
         })
     }
 

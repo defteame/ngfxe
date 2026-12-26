@@ -24,6 +24,28 @@ export const SYNC_SETTINGS_SEND = "send them first";
 export const SYNC_EMPTY =
   "Nothing here yet. Add contacts and calendar files, or synchronise the phone to have its own here.";
 
+/** Above the names of the entries that went to the phone when the synchronisation stopped, for `n` of them. */
+export const syncUnsure = (n: number): string =>
+  n === 1 ? "Not certain whether this is on the phone" : "Not certain whether these are on the phone";
+
+/** Under the names: what to do about it, and the button that does it. */
+export const syncUnsureWhy = (n: number): string =>
+  n === 1
+    ? "The phone may have it from a synchronisation that stopped. Look on the phone: if it is missing there, send it."
+    : "The phone may have them from a synchronisation that stopped. Look on the phone: if they are missing there, send them.";
+export const syncUnsureSend = (n: number): string => (n === 1 ? "Send it anyway" : "Send them anyway");
+
+/** Above the names of the entries the phone did not take, and under them. */
+export const SYNC_REFUSED = "Not taken by the phone";
+export const syncRefusedWhy = (n: number): string =>
+  n === 1
+    ? "It is not on the phone, or not as it is here. Synchronise once more; if it is still named then, put it right on the phone by hand."
+    : "They are not on the phone, or not as they are here. Synchronise once more; put right on the phone by hand those still named then.";
+
+/** After a phone went off in the middle of one: its own part of the list may not be whole. */
+export const SYNC_SHORT =
+  "The phone went off in the middle of a synchronisation and no longer knows which of its contacts are new, changed or deleted. Each comes here once it is changed on the phone again.";
+
 /** The files a person adds. */
 export const SYNC_ACCEPT = ".vcf,.vcs,.ics,text/vcard,text/x-vcard,text/calendar,text/x-vcalendar";
 

@@ -17,7 +17,14 @@ import type { AppState, SyncShown, SyncSlice } from "./state";
 export const NO_SYNC: SyncShown = {
   stage: "none",
   counts: [],
-  kept: { contacts: [], calendar: { events: [], todos: [], notes: [] }, files: [] },
+  kept: {
+    contacts: [],
+    calendar: { events: [], todos: [], notes: [] },
+    files: [],
+    unsure: [],
+    refused: [],
+    short: false,
+  },
   at: null,
 };
 
@@ -64,6 +71,10 @@ export function syncSlice(
       } catch (e) {
         get().say(errorText(e), true);
       }
+    },
+
+    sendUnsure() {
+      get().phoneCommand({ cmd: "sync_in", files: [], again: true });
     },
 
     saveSync() {

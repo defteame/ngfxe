@@ -109,6 +109,24 @@ pub fn kept(entries: &[SyncEntry]) -> Kept {
     k
 }
 
+/// What a person knows an entry by: a contact's name, or its number or address where it has none; what a calendar entry,
+/// a to-do or a note says, its first line.
+#[must_use]
+pub fn name(e: &SyncEntry) -> String {
+    let k = kept(std::slice::from_ref(e));
+    let contact = k.contacts.into_iter().next().map(|c| {
+        let number = c.numbers.into_iter().map(|n| n.number);
+        let all = std::iter::once(c.name).chain(number).chain(c.emails);
+        all.into_iter().find(|s| !s.trim().is_empty()).unwrap_or_default()
+    });
+    let c = k.calendar;
+    let said = (c.events.into_iter().map(|e| e.text))
+        .chain(c.todos.into_iter().map(|t| t.text))
+        .chain(c.notes.into_iter().map(|n| n.text));
+    let line = |s: String| s.lines().map(str::trim).find(|l| !l.is_empty()).map(String::from);
+    contact.or_else(|| said.filter_map(line).next()).unwrap_or_default()
+}
+
 /// What the service keeps as files, made `unix` seconds after 1970: the contacts and the calendar as address books and
 /// calendars of today import them (vCard 3.0, iCalendar 2.0), none for a list with nothing in it, and a text for each
 /// note. Each file is its name, its media type and its text.
@@ -143,6 +161,10 @@ pub fn files(k: &Kept, unix: u64) -> Vec<(String, &'static str, String)> {
 pub fn sync_in(service: bool, entries: &[SyncEntry]) -> (bool, Notice) {
     if !service {
         return (false, Notice::error(NO_SERVICE));
+    }
+    if entries.is_empty() {
+        // those it keeps already, which may be at the phone
+        return (true, Notice::info("They go to the phone when it next synchronises."));
     }
     let k = kept(entries);
     let counted = [
@@ -196,6 +218,10 @@ mod tests {
         assert_eq!(k.contacts[0].name, "Anna Virtanen");
         assert_eq!(k.calendar.events[0].text, "Lunch");
         assert_eq!(k.calendar.todos[0].text, "Milk");
+        assert_eq!(
+            all.iter().map(name).collect::<Vec<_>>(),
+            ["Anna Virtanen", "Lunch", "Milk"]
+        );
         let twice = kept(&[all.clone(), all.clone()].concat());
         assert_eq!(twice.contacts.iter().map(|c| c.location).collect::<Vec<_>>(), [1, 2]);
         assert_eq!(
@@ -223,6 +249,12 @@ mod tests {
         assert!(entries(&two, false).unwrap_err().starts_with("a.txt holds no contacts"));
         let all = entries(&two, true).unwrap();
         assert!(all.iter().all(|e| e.content_type == NOTE));
+        assert_eq!(all.iter().map(name).collect::<Vec<_>>(), ["Milk, bread", "Milk, bread"]);
+        let number = SyncEntry {
+            content_type: String::from("text/x-vcard"),
+            data: b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:\r\nTEL:+358401\r\nEND:VCARD\r\n".to_vec(),
+        };
+        assert_eq!(name(&number), "+358401");
         let k = kept(&all);
         let notes: Vec<_> = k.calendar.notes.iter().map(|n| (n.location, n.text.as_str())).collect();
         assert_eq!(notes, [(1, "Milk, bread"), (2, "Milk, bread\nand tea")]);
@@ -256,6 +288,10 @@ mod tests {
         assert_eq!(
             sync_in(true, &both()[..1]).1.text,
             "1 contact added. The phone gets it when it next synchronises."
+        );
+        assert_eq!(
+            sync_in(true, &[]).1.text,
+            "They go to the phone when it next synchronises."
         );
     }
 }

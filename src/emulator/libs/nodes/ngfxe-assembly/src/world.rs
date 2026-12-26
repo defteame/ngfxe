@@ -315,14 +315,14 @@ impl World<'_> {
     }
 
     /// Puts entries into the operator's Sync service for the phone's next synchronisation; returns how many it had not
-    /// yet.
+    /// yet. `again`: what may be at the phone already goes to it too.
     ///
     /// # Errors
     ///
     /// No Sync service ("this phone has no network" when there is no network), or the service's refusal.
-    pub fn sync_in(&mut self, entries: &[SyncEntry]) -> Result<u32, String> {
+    pub fn sync_in(&mut self, entries: &[SyncEntry], again: bool) -> Result<u32, String> {
         match &mut self.0 {
-            Some(l) => l.net.sync_in(entries),
+            Some(l) => l.net.sync_in(entries, again),
             None => Err(String::from(NO_NETWORK)),
         }
     }

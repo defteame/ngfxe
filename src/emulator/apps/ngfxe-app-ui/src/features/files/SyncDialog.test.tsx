@@ -35,6 +35,9 @@ const kept = (contacts: Contact[]): SyncKept => ({
     notes: [],
   },
   files: [FILE],
+  unsure: [],
+  refused: [],
+  short: false,
 });
 
 const NONE = { added: 0, changed: 0, deleted: 0, sent: 0, refused: 0 };
@@ -112,6 +115,42 @@ describe("Synchronisation", () => {
     });
     expect(line).toHaveTextContent(/^Synchronised at \d\d:\d\d\. From the phone: 2 contacts added, 1 changed\.$/);
     expect(within(dialog).getByRole("region", { name: "Contacts (2)" })).toBeInTheDocument();
+  });
+
+  it("names what may be at the phone, and sends it there when asked to", async () => {
+    const { h, core, dialog } = await opened();
+    const user = userEvent.setup();
+    const some = kept([contact(1, "Ann"), contact(2, "Bob"), contact(3, "Cid")]);
+    act(() => {
+      core.emitSync({ stage: "ended", counts: [], kept: { ...some, unsure: ["Bob", ""] } });
+    });
+    const part = within(dialog).getByRole("region", { name: "Not certain whether these are on the phone (2)" });
+    const names = within(part).getAllByRole("listitem");
+    expect(names.map((n) => n.textContent)).toEqual(["Bob", "No name"]);
+    const cmd = vi.spyOn(h.core, "command");
+    await user.click(within(dialog).getByRole("button", { name: "Send them anyway" }));
+    expect(cmd).toHaveBeenCalledWith({ cmd: "sync_in", files: [], again: true });
+    act(() => {
+      core.emitSync({ stage: "ended", counts: [], kept: some });
+    });
+    expect(within(dialog).queryByRole("region", { name: /Not certain/ })).toBeNull();
+  });
+
+  it("names what the phone did not take", async () => {
+    const { core, dialog } = await opened();
+    const counts = [{ store: "contacts" as const, added: 0, changed: 0, deleted: 0, sent: 0, refused: 1 }];
+    act(() => {
+      core.emitSync({ stage: "done", counts, kept: { ...kept([contact(1, "Ann")]), refused: ["Ann"] } });
+    });
+    expect(within(dialog).getByRole("status").textContent).toContain("The phone did not take 1 contact.");
+    const part = within(dialog).getByRole("region", { name: "Not taken by the phone (1)" });
+    const names = within(part).getAllByRole("listitem");
+    expect(names.map((n) => n.textContent)).toEqual(["Ann"]);
+    expect(within(dialog).queryByText(/^The phone went off/)).toBeNull();
+    act(() => {
+      core.emitSync({ stage: "done", counts, kept: { ...kept([contact(1, "Ann")]), short: true } });
+    });
+    expect(within(dialog).getByText(/^The phone went off in the middle/)).toBeTruthy();
   });
 
   it("adds the files chosen and saves all it keeps", async () => {

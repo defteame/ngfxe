@@ -247,6 +247,9 @@ export const DEMO_SYNCED: SyncKept = {
     { name: "contacts.vcf", data_url: `data:text/vcard;base64,${btoa("BEGIN:VCARD\r\nEND:VCARD\r\n")}` },
     { name: "calendar.ics", data_url: `data:text/calendar;base64,${btoa("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")}` },
   ],
+  unsure: [],
+  refused: [],
+  short: false,
 };
 const NONE: Personal = { contacts: null, messages: null, calendar: null, calls: null };
 

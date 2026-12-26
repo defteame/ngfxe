@@ -561,6 +561,7 @@ pub fn command(g: &mut G) -> Command {
         },
         33 => Command::SyncIn {
             entries: sync_entries(g),
+            again: g.b(),
         },
         _ => Command::SyncBack(g.bytes(64)),
     }
@@ -604,6 +605,9 @@ fn sync_report(g: &mut G) -> SyncReport {
             refused: g.u() as u32,
         }),
         entries: g.b().then(|| sync_entries(g)),
+        unsure: g.vec(2, |g| g.u() as u32),
+        refused: sync_entries(g),
+        short: g.b(),
     }
 }
 

@@ -745,6 +745,14 @@ pub struct SyncReport {
     pub counts: Vec<SyncCounts>,
     /// Every entry the service keeps, contacts first, where they may have changed; `None` while the phone is at it.
     pub entries: Option<Vec<SyncEntry>>,
+    /// Those of `entries`, by their places there, that went to the phone without a word of it since: it may have them,
+    /// and they go again only when asked to ([`crate::Command::SyncIn`]'s `again`).
+    pub unsure: Vec<u32>,
+    /// What the phone didn't take in the last synchronisation: it hasn't it, or not as it is here.
+    pub refused: Vec<SyncEntry>,
+    /// The phone went off in the middle of a synchronisation and no longer knows what is new or changed on it: what is here
+    /// may lack some of its entries.
+    pub short: bool,
 }
 
 /// The result of a suite offered over the air ([`crate::Command::OtaOffer`]): its descriptor's address on the

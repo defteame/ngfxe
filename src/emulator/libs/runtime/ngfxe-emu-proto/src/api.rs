@@ -291,6 +291,8 @@ pub enum Command {
     SyncIn {
         /// The entries, each a card or a calendar of its own.
         entries: Vec<SyncEntry>,
+        /// What may be at the phone already ([`SyncReport::unsure`]) goes to it too.
+        again: bool,
     },
     /// The operator's Sync service as a computer at the phone brings it back from synchronising it
     /// (`Session::sync_service` gave the copy): its stores and its last session in its own octets, in place of what the

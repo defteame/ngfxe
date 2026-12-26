@@ -314,6 +314,9 @@ phone's own entries come there too, its notes among them if its Sync program has
 files: what address books and calendars import, and a text for each note. To delete an entry, delete it on the phone:
 the next synchronisation takes it away here too.
 
+Let a synchronisation come to its end, or stop it with *Quit*. A phone switched off in the middle of one no longer says
+which of its contacts are new or changed: each comes once it is changed on the phone again.
+
 Browsing, multimedia messages, e-mail, streams and synchronisation need the operator's settings. The network sends them
 to a new phone once, about 15 seconds after it first registers. Save them when the phone shows them. If the phone is
 switched off before they arrive, or its network is off, they come at a later start. Once they have arrived, they don't

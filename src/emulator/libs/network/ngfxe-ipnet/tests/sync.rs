@@ -108,7 +108,7 @@ fn read(answer: &(String, Vec<u8>)) -> Message {
 fn a_contact_goes_each_way_across_a_snapshot() {
     let mut n = net(true);
     assert_eq!(n.sync_mut().unwrap().take_report(), None);
-    assert_eq!(n.sync_mut().unwrap().put(&[contact(BOB)]), Ok(1));
+    assert_eq!(n.sync_mut().unwrap().put(&[contact(BOB)], false), Ok(1));
     let r = report(&mut n);
     assert_eq!((r.stage, r.counts.len()), (SyncStage::None, 0));
     assert_eq!(r.entries, Some(vec![contact(BOB)]));
@@ -225,21 +225,79 @@ fn a_note_is_kept_beside_the_contacts() {
         data: b"Milk, bread".to_vec(),
     };
     let s = n.sync_mut().unwrap();
-    assert_eq!(s.put(&[note.clone(), contact(BOB)]), Ok(2));
+    assert_eq!(s.put(&[note.clone(), contact(BOB)], false), Ok(2));
     assert_eq!(
         s.entries(NOTES).collect::<Vec<_>>(),
         [("text/plain", &b"Milk, bread"[..])]
     );
     assert_eq!((s.entries(CONTACTS).count(), s.entries(CALENDAR).count()), (1, 0));
-    assert_eq!(s.put(std::slice::from_ref(&note)), Ok(0), "it has it");
+    assert_eq!(s.put(std::slice::from_ref(&note), false), Ok(0), "it has it");
     let r = report(&mut n);
     assert_eq!((r.stage, r.entries), (SyncStage::None, Some(vec![contact(BOB), note])));
     let picture = SyncEntry {
         content_type: String::from("image/jpeg"),
         data: vec![0xFF, 0xD8],
     };
-    let why = n.sync_mut().unwrap().put(&[picture]).unwrap_err();
+    let why = n.sync_mut().unwrap().put(&[picture], false).unwrap_err();
     assert!(why.contains("plain texts"), "{why}");
+}
+
+/// A contact went to the phone and the phone left: it is named once the service waits no more, and goes again only when
+/// asked to.
+#[test]
+fn what_may_be_at_the_phone_is_named() {
+    let mut n = net(true);
+    assert_eq!(n.sync_mut().unwrap().put(&[contact(ANN), contact(BOB)], false), Ok(2));
+    let _ = read(&post(&mut n, 1030, &said(1, |w| alert(w, CONTACTS))));
+    let nothing = said(2, |w| {
+        w.open(tag::SYNC);
+        w.text(tag::CMD_ID, "1");
+        place(w, tag::TARGET, CONTACTS);
+        place(w, tag::SOURCE, "C:Contacts.cdb");
+        w.close();
+    });
+    let a = read(&post(&mut n, 1031, &nothing));
+    let sync = a.commands.iter().find(|c| c.tag == tag::SYNC).expect("its entries");
+    assert_eq!(sync.commands.len(), 2);
+    assert_eq!(n.sync_mut().unwrap().put(&[], true), Ok(0));
+    let r = report(&mut n);
+    assert_eq!((r.stage, r.unsure), (SyncStage::Running, vec![]), "on their way");
+    n.phone_left();
+    let r = report(&mut n);
+    assert_eq!((r.stage, r.unsure), (SyncStage::Ended, vec![0, 1]));
+    assert_eq!(n.sync_mut().unwrap().put(&[], true), Ok(0));
+    assert!(report(&mut n).unsure.is_empty());
+}
+
+/// What the phone refuses is told with the end of the synchronisation.
+#[test]
+fn what_the_phone_refused_is_named() {
+    let mut n = net(true);
+    assert_eq!(n.sync_mut().unwrap().put(&[contact(ANN), contact(BOB)], false), Ok(2));
+    let _ = read(&post(&mut n, 1030, &said(1, |w| alert(w, CONTACTS))));
+    let nothing = said(2, |w| {
+        w.open(tag::SYNC);
+        w.text(tag::CMD_ID, "1");
+        place(w, tag::TARGET, CONTACTS);
+        place(w, tag::SOURCE, "C:Contacts.cdb");
+        w.close();
+    });
+    let a = read(&post(&mut n, 1031, &nothing));
+    let sync = a.commands.iter().find(|c| c.tag == tag::SYNC).expect("its entries");
+    let answers = said(3, |w| {
+        for (c, code) in sync.commands.iter().zip(["201", "420"]) {
+            w.open(tag::STATUS);
+            w.text(tag::CMD_ID, &c.id);
+            w.text(tag::MSG_REF, &a.header.id);
+            w.text(tag::CMD_REF, &c.id);
+            w.text(tag::DATA, code);
+            w.close();
+        }
+    });
+    let _ = report(&mut n);
+    post(&mut n, 1032, &answers);
+    let r = report(&mut n);
+    assert_eq!((r.stage, r.refused), (SyncStage::Done, vec![contact(BOB)]));
 }
 
 /// A computer has the service for a while and brings it back: the host hears what changed, and nothing where nothing
@@ -248,7 +306,7 @@ fn a_note_is_kept_beside_the_contacts() {
 fn the_service_goes_and_comes_back() {
     let mut n = net(true);
     let s = n.sync_mut().unwrap();
-    assert_eq!(s.put(&[contact(BOB)]), Ok(1));
+    assert_eq!(s.put(&[contact(BOB)], false), Ok(1));
     report(&mut n);
     let s = n.sync_mut().unwrap();
     let mut away = s.service.clone();

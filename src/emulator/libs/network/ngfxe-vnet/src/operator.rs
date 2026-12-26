@@ -126,15 +126,15 @@ impl Vnet {
     }
 
     /// Puts entries into the operator's Sync service for the phone's next synchronisation, all of them or none, and
-    /// returns how many it had not yet.
+    /// returns how many it had not yet. `again`: what may be at the phone already goes to it too.
     ///
     /// # Errors
     ///
     /// Why they were not taken: no Sync service (`--net sync=on` not given, or a cell without GPRS or the operator's
     /// internet), or the service's refusal.
-    pub fn sync_in(&mut self, entries: &[SyncEntry]) -> Result<u32, String> {
+    pub fn sync_in(&mut self, entries: &[SyncEntry], again: bool) -> Result<u32, String> {
         match self.user_plane.ip.sync_mut() {
-            Some(s) => s.put(entries),
+            Some(s) => s.put(entries, again),
             None => Err(String::from(NO_SYNC)),
         }
     }
