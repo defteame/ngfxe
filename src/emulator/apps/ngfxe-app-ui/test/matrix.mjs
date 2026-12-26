@@ -2047,9 +2047,6 @@ const SCREENS = {
       ]);
       if (drawn !== true) throw new Error(`the page stopped answering with ${what}: no two frames in 5 s`);
     };
-    await d.ctx.page.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: "try { performance.setResourceTimingBufferSize(20000); } catch {}",
-    });
     await d.go();
     await d.wait('button[data-product="AB-12"]');
     const recent = async () => {
@@ -3562,6 +3559,10 @@ async function runWindow(base, ctx) {
         // the page's audio contexts seen by the harness, for a hold met at a shot (`holdSeen`)
         await p.send("Page.addScriptToEvaluateOnNewDocument", { source: AUDIO_SEEN });
         await p.send("Page.addScriptToEvaluateOnNewDocument", { source: SEED(ctx.mode, theme, density) });
+        // everything the page loads listed, not a browser's first 250: `NOTIFY` finds its module there
+        await p.send("Page.addScriptToEvaluateOnNewDocument", {
+          source: "try { performance.setResourceTimingBufferSize(20000); } catch {}",
+        });
         await p.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
         await p.send("Emulation.setDeviceMetricsOverride", metrics);
         if (finger) await p.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
