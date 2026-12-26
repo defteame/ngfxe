@@ -328,7 +328,10 @@ fn attribute(el: &Element, a: &xml::Attr, named: &mut Vec<Named>) -> Result<(), 
     if local == "href" {
         return href(el, a, named);
     }
-    if local.len() > 2 && local[..2].eq_ignore_ascii_case("on") && local[2..].bytes().all(|b| b.is_ascii_alphabetic()) {
+    // a name may begin with a letter of more than one byte, so it is cut only where one ends
+    if local.split_at_checked(2).is_some_and(|(on, event)| {
+        on.eq_ignore_ascii_case("on") && !event.is_empty() && event.bytes().all(|b| b.is_ascii_alphabetic())
+    }) {
         return Err(format!(
             "gives its `{name}` (line {line}) the event attribute `{local}`: an SVG picture is a static drawing, with \
              no script"

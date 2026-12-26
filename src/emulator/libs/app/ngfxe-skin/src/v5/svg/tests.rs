@@ -120,6 +120,13 @@ fn scripts_events_foreign_objects_and_animation_are_refused() {
         "gives its `rect` (line 2) the event attribute `onclick`: an SVG picture is a static drawing, with no script"
     );
     assert!(refusal(&pic("<g ONLOAD=\"x()\"/>")).starts_with("gives its `g` (line 2) the event attribute `ONLOAD`"));
+    // names whose second byte is inside a letter, and one no longer than `on`
+    for a in ["\u{feff}", "o\u{e9}n", "on"] {
+        assert_eq!(
+            refusal(&pic(&format!("<rect {a}=\"6\"/>"))),
+            format!("gives its `rect` (line 2) the attribute `{a}`, which an SVG picture may not give")
+        );
+    }
     assert_eq!(
         refusal(&pic("<foreignObject width=\"9\" height=\"9\"/>")),
         "holds a `foreignObject` element (line 2): an SVG picture holds SVG alone"
