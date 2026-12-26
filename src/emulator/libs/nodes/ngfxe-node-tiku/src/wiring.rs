@@ -163,6 +163,21 @@ pub const LPORT_TX: NetId = NetId(0x0D);
 /// Its receive interrupt: source `0x0E` (group 1 bit 9) \[C:fw: id 0x15\].
 pub const LPORT_RX: NetId = NetId(0x0E);
 
+/// The USB controller's requests on `DRSR`: its channels to the host from this one up, those from the host from the next one
+/// \[C:fw: rows 7 to 9 of the same table, `DATA_DMA` both ways, on requests 0x08 to 0x0A and 0x0B to 0x0D; the USB driver
+/// takes row 7 + *n* for its channel *n*\].
+pub const SDMA_USB_TO_HOST: u32 = 0x08;
+/// See [`SDMA_USB_TO_HOST`].
+pub const SDMA_USB_FROM_HOST: u32 = 0x0B;
+/// Where the USB controller's line enters the IRQ controller, (bank, bit): id `0x467` \[C:fw: its driver's handler, through
+/// the id table\]. A level: the handler clears the block's sources only.
+pub const USB_LINE: (u32, u32) = (0, 30);
+/// A cable at the connector: id `0x486` \[C:fw: the handler that turns this one off and [`USB_OUT_LINE`] on, then tells the
+/// block of the cable\].
+pub const USB_IN_LINE: (u32, u32) = (1, 31);
+/// No cable there: id `0x487` \[C:fw: the handler that does the reverse\].
+pub const USB_OUT_LINE: (u32, u32) = (1, 30);
+
 /// Where the panel's tearing line enters the IRQ controller, (bank, bit): id `0x4BA` \[C:fw: the display driver's
 /// handler for it, through the id table\]. A latched edge: its handler acknowledges it.
 pub const TEARING_LINE: (u32, u32) = (2, 11);
@@ -205,7 +220,8 @@ pub const GENIO_LINES: [NetId; 8] = [
 // --- the blocks' configurations -----------------------------------------------------------------------------------
 
 /// The IRQ controller: every line latches its rising edge except the levels: the CTSI cascade \[D\], which follows the
-/// CTSI's output and falls when its sources are served, and the timers' ([`TIMER_LINES`], [`TIMER4_LINE`]).
+/// CTSI's output and falls when its sources are served, the timers' ([`TIMER_LINES`], [`TIMER4_LINE`]) and USB's three
+/// ([`USB_LINE`]).
 #[must_use]
 pub const fn icv_config() -> IcvConfig {
     let mut c = IcvConfig::tiku();
@@ -216,6 +232,9 @@ pub const fn icv_config() -> IcvConfig {
         c.edge[TIMER_LINES[k].0 as usize] &= !(1 << TIMER_LINES[k].1);
         k += 1;
     }
+    c.edge[USB_LINE.0 as usize] &= !(1 << USB_LINE.1);
+    c.edge[USB_IN_LINE.0 as usize] &= !(1 << USB_IN_LINE.1);
+    c.edge[USB_OUT_LINE.0 as usize] &= !(1 << USB_OUT_LINE.1);
     c
 }
 

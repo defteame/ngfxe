@@ -27,13 +27,17 @@ ngfxe-desc = { workspace = true }
 ngfxe-cpu-arm = { workspace = true }
 # the DSPs' bus, configuration and interrupt lines
 ngfxe-cpu-c55x = { workspace = true }
-# the 2G body's blocks in TIKU's revisions, the PDA generation's, TIKU's own and the DSP pages
+# the 2G body's blocks in TIKU's revisions, the PDA generation's, TIKU's own, the DSP pages and TI's USB controller
 ngfxe-ip-upp = { workspace = true }
 ngfxe-ip-wd2 = { workspace = true }
 ngfxe-ip-tiku = { workspace = true }
 ngfxe-ip-lead3 = { workspace = true }
 # the Pop-Port's accessory line, shared with the UPP's node
 ngfxe-subsys-accline = { workspace = true }
+ngfxe-ip-omap = { workspace = true }
+# the PC's end of the USB cable, and the bus between it and the controller
+ngfxe-part-usb = { workspace = true }
+ngfxe-usb = { workspace = true }
 # the two DSPs, each a Lead3 agent over the node's bus
 ngfxe-subsys-lead3 = { workspace = true }
 # memories, the trace window, the power chip, the current gauge, the FM tuner, the IrDA transceiver, the panel, the

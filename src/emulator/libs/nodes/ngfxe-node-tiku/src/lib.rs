@@ -107,6 +107,7 @@ mod sounds;
 mod stretch;
 mod surface;
 mod tearing;
+mod usb;
 pub mod voice;
 pub mod watch;
 mod wire;
@@ -121,6 +122,7 @@ pub use build::{BoardFacts, board_facts};
 pub use builder::TikuBuilder;
 pub use config::TikuOptions;
 pub use node::TikuNode;
+pub use usb::USB_PORT;
 
 /// The node's id on a TIKU board (the descriptors' `Node::id`): the first part of its DSP slots' paths.
 pub const NODE: &str = "tiku";

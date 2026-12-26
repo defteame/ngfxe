@@ -62,12 +62,14 @@ pub(crate) mod block {
     pub(crate) const ACCLINE: u16 = 1 << 13;
     /// The A-DSP's serial port.
     pub(crate) const PCM: u16 = 1 << 14;
+    /// USB: the bus and the controller's DMA requests.
+    pub(crate) const USB: u16 = 1 << 15;
     /// Every one.
-    pub(crate) const ALL: u16 = (1 << 15) - 1;
+    pub(crate) const ALL: u16 = u16::MAX;
 }
 
 /// The blocks with a due.
-pub(crate) const BLOCKS_N: usize = 15;
+pub(crate) const BLOCKS_N: usize = 16;
 
 /// The blocks whose due an access to device `dev` may move (a write where `write`).
 #[must_use]
@@ -80,17 +82,19 @@ pub(crate) fn of(dev: DevId, write: bool) -> u16 {
         d if d == id::API_RAM[0] || d == id::API_RAM[1] => 0,
         _ => match BLOCKS.get(usize::from(dev.0)).map(|b| b.answer) {
             Some(Answer::Ctsi) => CTSI,
-            // the GENIO lines: the infrared's shutdown, the panel, the radio's lines, the camera, the Bluetooth module;
-            // the accessory line's engine
-            Some(Answer::Pup) => ACCIF | TEARING | RADIO | CAMERA | BT | ACCLINE,
+            // the GENIO lines: the infrared's shutdown, the panel, the radio's lines, the camera, the Bluetooth module,
+            // the accessory line's engine, the USB pull-up
+            Some(Answer::Pup) => ACCIF | TEARING | RADIO | CAMERA | BT | ACCLINE | USB,
             Some(Answer::Uif) => UIF | CBUS | CODEC,
             Some(Answer::Accif) => ACCIF | BT,
             Some(Answer::Pll(_)) => PLL,
             // the clock's selection and the SDMA's routing
             Some(Answer::Brain) => ALL,
             Some(Answer::Icv) if write => TEARING,
-            // the SDMA's channels: the display port's, the infrared's rings, the card's blocks, the camera's picture
-            Some(Answer::Sdma) => ACCIF | TEARING | CAMERA | SLOT,
+            // the SDMA's channels: the display port's, the infrared's rings, the card's blocks, the camera's picture, USB's
+            Some(Answer::Sdma) => ACCIF | TEARING | CAMERA | SLOT | USB,
+            // FUNCIF tells the controller of the cable
+            Some(Answer::Usb | Answer::Funcif) => USB,
             Some(Answer::Counter(_)) => COUNTERS,
             // the FM tuner's lines and the card's supply
             Some(Answer::Gpio(_)) => SLOT,
@@ -113,7 +117,6 @@ pub(crate) fn of(dev: DevId, write: bool) -> u16 {
                 | Answer::DspTimer
                 | Answer::DspSio
                 | Answer::Pcm
-                | Answer::Funcif
                 | Answer::Tc
                 | Answer::Gprscip
                 | Answer::C349

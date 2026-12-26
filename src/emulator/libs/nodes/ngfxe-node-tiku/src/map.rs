@@ -9,6 +9,7 @@
 
 use ngfxe_emu_bus::{Fidelity, Rung, widths};
 use ngfxe_ip_lead3::{api, dspsio, dsptimer};
+use ngfxe_ip_omap::w2fc;
 use ngfxe_ip_tiku::{funcif, gprscip, tc, unnamed_c349};
 use ngfxe_ip_wd2::{brain, ccp, dif, gpio, icv, mmc, rtc, sdma, timer};
 
@@ -80,6 +81,8 @@ pub enum Answer {
     Ccp,
     /// The display port.
     Dif,
+    /// The USB controller.
+    Usb,
     /// The packet cipher.
     Gprscip,
     /// The unnamed 16-bit block.
@@ -127,7 +130,7 @@ const H: u8 = widths::W16;
 const W: u8 = widths::ALL;
 
 /// The number of latch blocks; [`Answer::Latches`] indexes them in their section's order.
-pub const LATCHES: usize = 4;
+pub const LATCHES: usize = 3;
 
 /// The blocks by base: the image table's rows with a driver or a place, plus the C-DSP's window onto the 2G body, which
 /// the table leaves out and the reset stub's first store goes through. Both DSPs' RHEA windows show the same body and
@@ -191,7 +194,7 @@ pub const BLOCKS: &[Block] = &[
     row(0x0C3C_9000, 0x3C, "IR4M", W, Answer::Refused("the fast infrared block")),
     row(ccp::BASE, ccp::SPAN, "CCP", W, Answer::Ccp),
     row(dif::BASE, dif::SPAN, "DIF", W, Answer::Dif),
-    row(0x0C3C_C000, 0x100, "USB", W, Answer::Latches(3)),
+    row(w2fc::BASE, w2fc::SIZE, "USB", W, Answer::Usb),
     row(gprscip::BASE, gprscip::SIZE, "GPRSCIP", W, Answer::Gprscip),
     // the cipher group's KASUMI block, WCDMA's [C:fw]
     row(

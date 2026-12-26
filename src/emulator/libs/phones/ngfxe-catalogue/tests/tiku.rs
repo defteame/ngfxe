@@ -201,7 +201,7 @@ fn a_family_being_brought_up_reaches_no_table() {
     assert_eq!(WITH_TIKU.modelled(&rh12::RH12_0660), Ok(()));
 }
 
-/// The readers read it by its roles: a face on each board (its display's 128 × 128 view, its key set's 28 keys in
+/// The readers read it by its roles: a face on each board (its display's 128 × 128 view, its key set's 29 keys in
 /// order, the power key's and the plugs' functions, its connectors each with the plug key it goes by), its `--board
 /// list` lines after the `upp` boards', and no support table row; the `upp` family's lines and rows are unchanged
 /// beside it.
@@ -215,7 +215,7 @@ fn the_readers_read_it_by_its_roles() {
             face.keys,
             [
                 "volup", "voldown", "left", "lsk", "1", "2", "3", "send", "up", "4", "5", "6", "end", "down", "7", "8",
-                "9", "right", "rsk", "*", "0", "#", "select", "power", "charger", "headset", "hook", "simout",
+                "9", "right", "rsk", "*", "0", "#", "select", "power", "charger", "headset", "hook", "simout", "usb",
             ]
         );
         let functions: Vec<(&str, &[ngfxe_catalogue::face::KeyFunction])> = face
@@ -234,13 +234,14 @@ fn the_readers_read_it_by_its_roles() {
                 ("headset", &[F::Headset][..]),
                 ("hook", &[F::Hook][..]),
                 ("simout", &[F::SimOut][..]),
+                ("usb", &[F::UsbCable][..]),
             ]
         );
         let plugs: Vec<&str> = (face.keys.iter().zip(&face.plugs))
             .filter(|(_, p)| **p)
             .map(|(k, _)| *k)
             .collect();
-        assert_eq!(plugs, ["charger", "headset", "simout"]);
+        assert_eq!(plugs, ["charger", "headset", "simout", "usb"]);
         assert_eq!(ngfxe_catalogue::connectors::check(board), Vec::<String>::new());
     }
     let list = WITH_TIKU.board_list();

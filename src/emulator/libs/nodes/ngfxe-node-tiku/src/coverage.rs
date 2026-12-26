@@ -9,6 +9,7 @@ use alloc::vec::Vec;
 use ngfxe_emu_bus::Device;
 use ngfxe_emu_instruments::coverage::Block;
 use ngfxe_ip_lead3::{api, dspsio, dsptimer, rhea};
+use ngfxe_ip_omap::w2fc;
 use ngfxe_ip_tiku::{funcif, gprscip, tc};
 use ngfxe_ip_upp::{coder, ctsi, dspmif, lead3mmi, mfi, pll, pup, scu, simif, sti, uif};
 use ngfxe_ip_wd2::{brain, ccp, dif, gpio, icv, mmc, sdma, timer};
@@ -38,6 +39,7 @@ fn block(b: &crate::map::Block) -> Block {
         Answer::DspSio | Answer::Pcm => Block::of_table(name, base, size, &dspsio::REGS),
         Answer::Funcif => Block::of_table(name, base, size, &funcif::REGS),
         Answer::Tc => Block::of_table(name, base, size, &tc::REGS),
+        Answer::Usb => Block::of_table(name, base, size, &w2fc::REGS),
         Answer::Gprscip => Block::of_table(name, base, size, &gprscip::REGS),
         Answer::Brain => Block::of_table(name, base, size, &brain::REGS),
         Answer::Icv | Answer::Ficv => Block::of_table(name, base, size, &icv::REGS),

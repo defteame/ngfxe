@@ -374,7 +374,7 @@ fn a_caller_wakes_the_module_and_waits_for_rts() {
     let mut ports = Vec::new();
     n.host_ports(&mut ports);
     let names: Vec<_> = ports.iter().map(|p| p.name).collect();
-    assert_eq!(names, ["fbus", "ir", "bt"]);
+    assert_eq!(names, ["fbus", "ir", "bt", "usb"]);
     // RTS high, the wake-up line low
     w16(&mut n, PUP + pup::PSR2, 1 << 6);
     w16(&mut n, PUP + pup::PCR1, 1 << 13);

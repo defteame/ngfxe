@@ -10,6 +10,7 @@
 //! | `KeyWire::Pin { bank, line }` | a PDA GPIO line (`KeyWire::pin_index`) switched to ground: low pressed, high released \[D: an open switch reads high through its pull-up\]; no board of the family wires one, and 05.50 reads neither GPIO bank after boot \[C:run\] |
 //! | `KeyWire::Pmic(Pwronx)` | the power chip's power key |
 //! | `KeyWire::Pmic` of a plug | the charger's jack, the accessory connector or the SIM holder (`crate::plugs`) |
+//! | `KeyWire::UsbCable` | the USB cable's voltage at the connector, a plug as well |
 //!
 //! A line key grounds one of the UIF's held lines (`ngfxe_ip_upp::uif::Uif::ground`, as the UPP node drives the 3220's
 //! Left and Right): a press latches in the port's edge register and raises the keypad interrupt \[C:fw: 05.50's
@@ -103,12 +104,7 @@ pub(crate) fn keys(n: &ResolvedNode) -> Result<Vec<(u16, KeyLine)>, NodeRefusal>
                         ),
                     ));
                 }
-                KeyWire::UsbCable => {
-                    return Err(refuse(
-                        key,
-                        String::from("is a USB cable, and the node has no USB controller"),
-                    ));
-                }
+                KeyWire::UsbCable => KeyLine::Plug(Plug::Usb),
                 KeyWire::Line { port, bit } if port <= 1 && bit <= 7 => KeyLine::Line { port, bit },
                 KeyWire::Line { port, bit } => {
                     return Err(refuse(

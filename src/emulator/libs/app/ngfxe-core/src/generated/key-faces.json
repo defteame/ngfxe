@@ -114,9 +114,9 @@
   {
     "product": "RH-12",
     "title": "Nokia 6230",
-    "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","power","charger","headset","hook","simout"],
-    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug"],
-    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"]],
+    "names": ["volup","voldown","left","lsk","1","2","3","send","up","4","5","6","end","down","7","8","9","right","rsk","*","0","#","select","power","charger","headset","hook","simout","usb"],
+    "kinds": ["press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","press","plug","plug","press","plug","plug"],
+    "functions": [[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],[],["power"],["charger"],["headset"],["hook"],["sim_out"],["usb_cable"]],
     "nav": "pad",
     "lcd_w": 128,
     "lcd_h": 128

@@ -72,6 +72,10 @@ enum Sec {
     Icv,
     Ficv,
     Sdma,
+    /// The USB controller.
+    W2fc,
+    /// The PC's end of its cable.
+    UsbPort,
     Timer(u8),
     Rtc(u8),
     Gpio(u8),
@@ -342,6 +346,10 @@ impl TikuNode {
         add(Sec::Icv, Place::instance("icv"), &ngfxe_ip_wd2::icv::SECTION);
         add(Sec::Ficv, Place::instance("ficv"), &ngfxe_ip_wd2::icv::SECTION);
         add(Sec::Sdma, Place::ONLY, &ngfxe_ip_wd2::sdma::SECTION);
+        add(Sec::W2fc, Place::ONLY, &ngfxe_ip_omap::w2fc::SECTION);
+        if self.fab.d.usb.fitted() {
+            add(Sec::UsbPort, Place::ONLY, &ngfxe_part_usb::port::SECTION);
+        }
         for (k, n) in TIMERS.iter().enumerate() {
             add(Sec::Timer(k as u8), Place::instance(n), &ngfxe_ip_wd2::timer::SECTION);
         }
@@ -664,6 +672,8 @@ impl Node for TikuNode {
             Sec::Icv => f.d.icv.visit(v),
             Sec::Ficv => f.d.ficv.visit(v),
             Sec::Sdma => f.d.sdma.visit(v),
+            Sec::W2fc => f.d.usb.chip.visit(v),
+            Sec::UsbPort => f.d.usb.port.visit(v),
             Sec::Timer(k) => f.d.counters[usize::from(k)].visit(v),
             Sec::Rtc(k) => f.d.counters[5 + usize::from(k)].visit(v),
             Sec::Gpio(k) => f.d.gpio[usize::from(k)].visit(v),
@@ -939,6 +949,8 @@ impl StepNode for TikuNode {
         self.settle_ctsi();
         self.on = false;
         self.fab.levers.dsp_stale = true;
+        let now = self.fab.cx.now;
+        self.fab.d.usb.power_off(now);
         let f = &mut *self.fab;
         f.d.vibra.cut(f.cx.steps, &mut f.cx.fx);
         PowerNote {

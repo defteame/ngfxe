@@ -444,6 +444,28 @@ fn ir(n: &ResolvedNode) -> Result<Option<IrPins>, NodeRefusal> {
     }))
 }
 
+/// The GENIO pin that lets the USB pull-up reach D+ where the board fits a USB transceiver ([`crate::usb`]); `None`
+/// where it has none.
+fn usb(n: &ResolvedNode) -> Result<Option<u32>, NodeRefusal> {
+    const USB: &str = "the USB transceiver";
+    let Some((part, p)) = at(n, USB, |t| match t {
+        TikuPoint::Usb { control } => Some(*control),
+        _ => None,
+    })?
+    else {
+        return Ok(None);
+    };
+    match fitted(part, USB)? {
+        None => Ok(None),
+        // full speed both ways, with nothing of its own to model
+        Some(PartRef::UsbTransceiver(_)) => {
+            let p = need(&p, "the USB transceiver's control pins")?;
+            pin_of(p, 1, TikuBank::Genio, "the USB pull-up's enable").map(Some)
+        }
+        Some(_) => Err(err("the part on the USB block's pins is not a USB transceiver")),
+    }
+}
+
 /// The Bluetooth module on its GENIO pins, where the board fits one: the list's order is the schematics' (host wake-up
 /// GENIO12, wake-up 13, reset 15, CTS 16, the UART's receive and transmit 20 and 21, RTS 22; the PCM link's GPIOs
 /// after), the UART itself the accessory block's third port.
@@ -854,6 +876,7 @@ fn models(
         bt: bluetooth(n)?,
         vibra: crate::outputs::VibraLine::default(),
         accline: crate::accline::fitted(n, o.accessory, crate::plugs::levels(n, &[])?.detect_out)?,
+        usb: Box::new(crate::usb::Usb::new(usb(n)?)),
         panel: panel(n)?,
         stwire: None,
         codec: ngfxe_ip_upp::uif::codec::UifCodec::new(hz),
@@ -892,6 +915,7 @@ fn models(
     if let Some(c) = dv.camera.as_deref_mut() {
         c.follow(&mut dv.pup, &mut cx.fx);
     }
+    dv.usb_follow();
     if let Some((w, backup)) = stwire(n)? {
         dv.stwire = Some(Box::new(StWire::new(w)));
         dv.uem.status_set = backup.set;

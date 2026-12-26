@@ -231,6 +231,8 @@ pub struct Devs {
     pub vibra: crate::outputs::VibraLine,
     /// The Pop-Port's accessory line and the accessory on it, where one is fitted (`crate::accline`).
     pub accline: Option<Box<crate::accline::AccLineFit>>,
+    /// The USB controller and its connector (`crate::usb`).
+    pub(crate) usb: Box<crate::usb::Usb>,
     /// The camera's sensor on its pins (`crate::camera`).
     pub(crate) camera: crate::camera::Fitted,
     /// The panel on the display port.
@@ -449,6 +451,11 @@ impl Devs {
                 v
             }
             Answer::Dif => self.dif.read_with(a, fx, &mut PanelPort(self.panel.as_deref_mut())),
+            Answer::Usb => {
+                let v = Device::read(&mut self.usb.chip, a, fx);
+                self.usb.lines(&mut self.icv);
+                v
+            }
             Answer::Gprscip => Device::read(&mut self.gprscip, a, fx),
             Answer::C349 => Device::read(&mut *self.c349, a, fx),
             Answer::Mfi => Device::read(&mut *self.mfi, a, fx),
@@ -551,6 +558,7 @@ impl Devs {
                 if let Some(p) = self.panel.as_deref() {
                     p.drive_tearing(&mut self.gpio);
                 }
+                self.usb_follow();
             }
             Answer::Uif if ngfxe_ip_upp::uif::codec::owns(a.off) => {
                 // A-DSP earpiece words come in pairs; the codec takes each pair's mean (`crate::codec`)
@@ -579,6 +587,7 @@ impl Devs {
             Answer::Funcif => {
                 Device::write(&mut self.funcif, a, value, fx);
                 self.mirror_lines();
+                self.usb_follow();
             }
             Answer::Tc => Device::write(&mut self.tc, a, value, fx),
             Answer::Brain => Device::write(&mut self.brain, a, value, fx),
@@ -608,6 +617,10 @@ impl Devs {
                 if let Some(p) = self.panel.as_deref() {
                     p.drive_tearing(&mut self.gpio);
                 }
+            }
+            Answer::Usb => {
+                Device::write(&mut self.usb.chip, a, value, fx);
+                self.usb.lines(&mut self.icv);
             }
             Answer::Gprscip => Device::write(&mut self.gprscip, a, value, fx),
             Answer::C349 => Device::write(&mut *self.c349, a, value, fx),
@@ -679,6 +692,7 @@ impl Devs {
             Answer::Mmc => Device::peek(&self.mmc, off, w),
             Answer::Ccp => Device::peek(&self.ccp, off, w),
             Answer::Dif => Device::peek(&self.dif, off, w),
+            Answer::Usb => Device::peek(&self.usb.chip, off, w),
             Answer::Gprscip => Device::peek(&self.gprscip, off, w),
             Answer::C349 => Device::peek(&*self.c349, off, w),
             Answer::Mfi => Device::peek(&*self.mfi, off, w),

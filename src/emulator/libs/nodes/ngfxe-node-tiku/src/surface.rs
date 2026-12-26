@@ -18,7 +18,7 @@ use ngfxe_emu_core::surface::{
 use ngfxe_emu_instruments::probe::Probe;
 
 use crate::bluetooth::{AIR_WAITS, BT_PORT};
-use crate::{NAND_SLOT, NOR_SLOT, TikuNode};
+use crate::{NAND_SLOT, NOR_SLOT, TikuNode, USB_PORT};
 
 /// The microphone's name.
 const MIC: &str = "mic";
@@ -32,14 +32,15 @@ pub(crate) const FBUS_PORT: &str = "fbus";
 pub(crate) const IR_PORT: &str = "ir";
 
 impl TikuNode {
-    /// The host's ports, in their order: the cable's, then the infrared's and the Bluetooth module's where the board fits
-    /// one.
+    /// The host's ports, in their order: the cable's, then the infrared's, the Bluetooth module's and the USB's where the
+    /// board fits one.
     fn ports(&self) -> impl Iterator<Item = &'static str> {
         let d = &self.fab().d;
         let fitted = [
             Some(FBUS_PORT),
             d.ir.is_some().then_some(IR_PORT),
             d.bt.is_some().then_some(BT_PORT),
+            d.usb.fitted().then_some(USB_PORT),
         ];
         fitted.into_iter().flatten()
     }
@@ -396,12 +397,16 @@ impl PhoneIo for TikuNode {
         true
     }
 
-    /// The FBUS cable's UART (ACCIF's), which the factory's first boot talks to the phone through, the infrared's, and
-    /// the Bluetooth module's air: the frames of `ngfxe_bluetooth::air`.
+    /// The FBUS cable's UART (ACCIF's), which the factory's first boot talks to the phone through, the infrared's, the
+    /// Bluetooth module's air (the frames of `ngfxe_bluetooth::air`) and the USB cable's (`crate::usb`).
     fn host_ports(&self, out: &mut Vec<HostPort>) {
         out.extend(self.ports().map(|name| HostPort {
             name,
-            kind: PortKind::Uart,
+            kind: if name == USB_PORT {
+                PortKind::Usb
+            } else {
+                PortKind::Uart
+            },
         }));
     }
 
@@ -412,6 +417,7 @@ impl PhoneIo for TikuNode {
             Some(FBUS_PORT) => f.d.accif.host_send(bytes),
             Some(IR_PORT) => f.d.accif.ir_host_send(f.cx.now, bytes),
             Some(BT_PORT) => f.d.bt.as_deref_mut().map_or(0, |b| b.chip.controller.air_in(bytes)),
+            Some(USB_PORT) => f.d.usb.port.offer(bytes),
             _ => 0,
         }
     }
@@ -423,6 +429,7 @@ impl PhoneIo for TikuNode {
             Some(FBUS_PORT) => d.accif.host_recv(out),
             Some(IR_PORT) => d.accif.ir_host_recv(out),
             Some(BT_PORT) => d.bt.as_deref_mut().map_or(0, |b| b.chip.controller.air_out(out)),
+            Some(USB_PORT) => d.usb.port.collect(out),
             _ => 0,
         }
     }
@@ -458,6 +465,16 @@ impl PhoneIo for TikuNode {
                 let mut net = String::new();
                 let _ = self.fab().d.net.report(&mut net);
                 out.push(ReportSection::of("vnet", net.lines().map(String::from).collect()));
+                // the USB cable, where a PC spoke through it (`crate::usb`)
+                let u = &self.fab().d.usb;
+                if u.port.n_transactions != 0 {
+                    let line = format!(
+                        "usb       {} transaction(s); {} packet(s) taken, {} sent; {} use(s) of what has no model, {} \
+                         frame(s) of the PC's refused",
+                        u.port.n_transactions, u.chip.n_in, u.chip.n_out, u.chip.n_unmodelled, u.port.n_refused
+                    );
+                    out.push(ReportSection::of("usb", alloc::vec![line]));
+                }
                 // the DSPs' runs by how they ended (`crate::run_ends`), in LLE mode
                 if self.dsp_agents().is_some() {
                     let mut lines = self.fab().ends.lines();

@@ -2,9 +2,8 @@
 
 //! A latch block: a block with no model on this rung's path, served as counted 16-bit cells that keep what is written.
 //! A block that forgot what the firmware wrote would be wrong, not unmodelled. The first time the firmware reaches one
-//! is a finding, so the first access prints a line on stderr from inside the access. On the path to the scheduler the
-//! MCU reaches none of them but the USB block's three words \[C:run\]; the rest are the C-DSP's RHEA bridge, the
-//! A-DSP's trace interface and the radio DSP's blocks of the 2G body.
+//! is a finding, so the first access prints a line on stderr from inside the access. The MCU reaches none of them on the
+//! path to the scheduler \[C:run\]: they are the A-DSP's trace interface and two of the radio DSP's blocks of the 2G body.
 //!
 //! The section is [`SECTION`]: every latch block of the node in order, each block's cells saved whole.
 
@@ -31,7 +30,7 @@ pub(crate) struct Latches {
 }
 
 /// The section's version.
-pub(crate) const STATE_VERSION: u32 = 1;
+pub(crate) const STATE_VERSION: u32 = 2;
 /// The section's leaf.
 pub(crate) const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("latches", STATE_VERSION);
 

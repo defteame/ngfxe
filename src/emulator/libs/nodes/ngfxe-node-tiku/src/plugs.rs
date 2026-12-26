@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The plugs: the charger, a headset and its button, and the SIM card's holder, each an input of the power chip that
-//! the board names as a key (`KeyWire::Pmic`). The levels they put on the power chip's A/D are the board's
-//! ([`levels`], from its UEM setup).
+//! the board names as a key (`KeyWire::Pmic`), and the USB cable (`KeyWire::UsbCable`), which the power chip has no part
+//! in \[C:doc: the 6230's service manual has the connector's voltage at the USB transceiver alone\]. The levels the
+//! others put on the power chip's A/D are the board's ([`levels`], from its UEM setup).
 //!
 //! What each moves is the UPP node's, through the same power chip model (`ngfxe_pmic_uem`): the charger its status
 //! bit, VCHAR and `UEMID1R` bit 4 on both edges; a headset channels 5 and 13 and bit 13; the button channel 13 and bit
@@ -33,6 +34,8 @@ pub(crate) enum Plug {
     Hook,
     /// The SIM card's holder: held = the card out.
     SimOut,
+    /// The USB cable: held = in, with a PC or a charger's voltage behind it (`crate::usb`).
+    Usb,
 }
 
 /// The levels the board's charger input and accessory connector put on the power chip's A/D, with its readings `adc`.
@@ -96,6 +99,10 @@ impl TikuNode {
                 let present = f.d.card.is_some() && !down;
                 f.d.uem.set_sim_card(&mut f.cx, present);
             }
+            Plug::Usb => {
+                f.d.usb.chip.cable = down;
+                f.d.usb_follow();
+            }
         }
     }
 
@@ -107,6 +114,7 @@ impl TikuNode {
             Plug::Charger => (d.uem.charger_present, true),
             Plug::Headset => (d.uem.headset_present, true),
             Plug::SimOut => (d.simif.card == CardSlot::Out, d.simif.card != CardSlot::Empty),
+            Plug::Usb => (d.usb.chip.cable, true),
             Plug::Hook => return None,
         };
         // In and Out name the plug: for the SIM card "in" is back in its holder, the key released
@@ -150,5 +158,6 @@ pub(crate) fn edge_line(p: Plug, down: bool, steps: u64) -> String {
             "SIM       step {steps} card {} the holder",
             if down { "out of" } else { "back in" }
         ),
+        Plug::Usb => format!("USB       step {steps} {in_out}"),
     }
 }

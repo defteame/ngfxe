@@ -18,7 +18,8 @@
 //! - **The power key** is the power chip's `PWRONX`, as on every phone with a UEM.
 //!
 //! - **The plugs**, power chip inputs named as keys so that scripts and the apps can work them: the charger, a headset
-//!   and its button, and the SIM card out of its holder, as on every phone with a UEM.
+//!   and its button, and the SIM card out of its holder, as on every phone with a UEM; and the USB cable, at the die's
+//!   USB block ([`super::connectors`]).
 //!
 //! Every key is wired to the board's node, `tiku`; the three boards share the set.
 
@@ -139,6 +140,15 @@ pub static KEYPAD_RH12: Keypad = Keypad {
             SimOut,
             Ev::c("doc:rh12/SM p.25: the card on the UEME's SIMCardDet (held: the card out)")
         ),
+        Key {
+            name: "usb",
+            functions: &[KeyFunction::UsbCable],
+            wires: &[(TIKU, KeyWire::UsbCable)],
+            ev: Ev::c(
+                "doc:rh12/schematics, sheet A-29 (the Pop-Port X102's pins 5 to 7, Vbus, D+ and D-, on the USB \
+                 transceiver N100 alone)",
+            ),
+        },
     ],
     titles: &[],
     places: &[],
@@ -177,13 +187,13 @@ mod tests {
         assert_eq!(seen, 20, "every position of the table is a key");
     }
 
-    /// Twenty-eight keys, each named and wired once to the board's node. The three direct keys use keypad port lines
-    /// the matrix leaves free; the power key and the four after it, on the power chip, are the only ones with a
-    /// function, and three of those are plugs.
+    /// Twenty-nine keys, each named and wired once to the board's node. The three direct keys use keypad port lines
+    /// the matrix leaves free; the power key and the four after it, on the power chip, and the USB cable are the only
+    /// ones with a function, and four of those are plugs.
     #[test]
     fn the_set_s_shape() {
         let keys = KEYPAD_RH12.keys;
-        assert_eq!(keys.len(), 28);
+        assert_eq!(keys.len(), 29);
         for (i, k) in keys.iter().enumerate() {
             assert!(keys[..i].iter().all(|o| o.name != k.name), "{} twice", k.name);
             assert_eq!(k.wires.len(), 1, "{}", k.name);
@@ -206,6 +216,6 @@ mod tests {
         assert!(keys[..23].iter().all(|k| k.functions.is_empty()));
         assert!(keys[23..].iter().all(|k| k.functions.len() == 1));
         let plugs: Vec<&str> = keys.iter().filter(|k| k.is_plug()).map(|k| k.name).collect();
-        assert_eq!(plugs, ["charger", "headset", "simout"]);
+        assert_eq!(plugs, ["charger", "headset", "simout", "usb"]);
     }
 }

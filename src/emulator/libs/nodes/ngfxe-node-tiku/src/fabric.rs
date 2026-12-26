@@ -943,6 +943,7 @@ impl Fab {
         if self.d.slot.is_some() {
             self.card_tick(now);
         }
+        self.usb_tick(now);
         self.run_due();
         let _ = self.cx.fx.take_touched();
         self.quiet_until = self.tick_due();
@@ -1103,6 +1104,7 @@ impl Fab {
                 .unwrap_or(u64::MAX),
             13 => d.accline.as_deref().map_or(u64::MAX, crate::accline::AccLineFit::due),
             14 => d.pcm.due(),
+            15 => self.usb_due(),
             _ => u64::MAX,
         }
     }
@@ -1192,6 +1194,9 @@ impl Fab {
             Device::reset(l, kind, &mut self.cx);
         }
         d.nand.reset();
+        // no power chip's business: the cable's voltage stays where it is
+        d.usb.chip.reset_state();
+        d.usb_follow();
         self.rhea_latch = Default::default();
         self.shared_past = Default::default();
         self.d.mail = Default::default();

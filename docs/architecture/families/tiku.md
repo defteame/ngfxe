@@ -16,12 +16,13 @@ The family is being brought up. Its code:
 - its products crate `ngfxe-products-tiku` (the 6230, `RH-12`, with three boards and the library's eleven builds, each
   `Bringup`);
 - its node crate `ngfxe-node-tiku`;
-- its block crates `ngfxe-ip-tiku` and `ngfxe-ip-wd2`;
+- its block crates `ngfxe-ip-tiku` and `ngfxe-ip-wd2`, and `ngfxe-ip-omap`, whose USB controller is on its die;
 - the assembly's feature `tiku`, which no default bundle turns on.
 
 The node runs the 6230's firmware to its idle screen, with both DSPs running their own code. The phone plays tones,
 camps on the virtual network, makes calls, sends and receives messages and browses over GPRS. You can install and read
-content over the cable or by infrared. The phone also takes a memory card. See
+content over the cable or by infrared. The phone also takes a memory card, and gives a PC on its USB cable its modem,
+its files and Nokia's own services. See
 [the node's README](../../../src/emulator/libs/nodes/ngfxe-node-tiku/README.md).
 
 A phone after the 6230 is data where its die, its parts and its lay procedure are the 6230's.
