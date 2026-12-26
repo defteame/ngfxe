@@ -73,8 +73,17 @@ const TOAST = `(() => {
     const b = k.getBoundingClientRect();
     return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
   });
-  return { words: e.textContent.trim(), over: over.length, within: r.left >= 0 && r.right <= innerWidth };
+  return { words: e.textContent.trim(), over: over.length, within: r.left >= 0 && r.right <= innerWidth, top: r.top };
 })()`;
+
+/** The toast once it stands still: it slides into its place, over the phone's lower keys on its way. */
+async function toast(p) {
+  const first = await p.eval(TOAST);
+  if (!first) return null;
+  await sleep(200);
+  const now = await p.eval(TOAST);
+  return now?.top === first.top ? now : null;
+}
 
 /** How long the line took to come after \`since\`, seconds, and the line. */
 async function line(p, since) {
@@ -124,7 +133,7 @@ export async function storageSilent(h) {
     // running, it is said that nothing of it is saved, and no more once it is
     await p.eval(HOLD);
     await until(() => p.eval("window.__held === true || null"), 30000, "the database held as the phone runs");
-    const running = await until(() => p.eval(TOAST), 180000, "the words for a phone that isn't saved");
+    const running = await until(() => toast(p), 180000, "the words for a phone that isn't saved");
     await shoot("running");
     await p.eval("window.__free()");
     await until(async () => ((await p.eval(TOAST)) === null ? true : null), 30000, "those words gone");
