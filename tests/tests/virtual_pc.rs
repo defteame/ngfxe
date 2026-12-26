@@ -21,6 +21,7 @@
 //! - cards that wait for the person to turn infrared on hold up neither a list nor an install over the cable;
 //! - with infrared on (the four that have it), a picture goes by infrared while an app goes over the cable and the messages
 //!   are read;
+//! - a phone that goes back to a snapshot has its contacts read again, over the cable, over USB and from its memory;
 //! - the 1100, the 2300 and the 1600 give their own contacts, asked for as the phone starts and again later, and say that
 //!   the SIM card's are not among them; a call they have is counted as one that could not be read; their messages and their
 //!   calendar end without an answer, and hold up nothing after them. The 1600, which a question for its contacts can
@@ -256,7 +257,9 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, reference: &serde_json
 struct PageHost {
     wall: u64,
     log: Vec<String>,
-    pc: Option<PcModule>,
+    /// The snapshot saved last.
+    snapshot: Option<Vec<u8>>,
+    pc: Option<Box<PcModule>>,
     /// The module is not made yet: the phone it is for, and how often the phone asks for it in vain once it needs it.
     loads: Option<(ngfxe_app_model::content::cable::PcIdent, u32)>,
 }
@@ -282,7 +285,11 @@ impl ngfxe_app_driver::driver::Host for PageHost {
     ) -> Result<ngfxe_app_driver::driver::Given, String> {
         Ok(ngfxe_app_driver::driver::Given::Kept)
     }
-    fn job(&mut self, _: ngfxe_app_driver::driver::Job) {}
+    fn job(&mut self, j: ngfxe_app_driver::driver::Job) {
+        if let ngfxe_app_driver::driver::Job::Snapshot { bytes, .. } = j {
+            self.snapshot = Some(bytes);
+        }
+    }
     fn download(&mut self, _: &str, _: Vec<u8>) {}
     fn storage_waits(&self) -> bool {
         false
@@ -300,7 +307,7 @@ impl ngfxe_app_driver::driver::Host for PageHost {
                 out.late = true;
                 return Some(out);
             }
-            self.pc = Some(PcModule::new(ident));
+            self.pc = Some(Box::new(PcModule::new(ident)));
             self.loads = None;
         }
         let pc = self.pc.as_mut()?;
@@ -468,7 +475,7 @@ impl Page {
     fn pc(&mut self) -> &mut PcModule {
         let ident = self.p.pc_ident();
         self.p.pc_wake();
-        self.h.pc.get_or_insert_with(|| PcModule::new(&ident))
+        self.h.pc.get_or_insert_with(|| Box::new(PcModule::new(&ident)))
     }
 }
 
@@ -633,6 +640,29 @@ fn lists(page: &mut Page, ask: &[PersonalList]) -> (Vec<(PersonalFound, Duration
         }
     }
     (found, said)
+}
+
+/// The phone goes back to a snapshot saved after its contacts were read, by a person who has them open: asked for at once
+/// and by a PC that was idle, they are read again, and are the same. How long that took.
+fn after_a_snapshot(page: &mut Page) -> Duration {
+    let contacts = |page: &mut Page| {
+        let (found, _) = lists(page, &[PersonalList::Contacts]);
+        let (f, took) = found.into_iter().next().expect("the list");
+        (f.found.contacts.expect("contacts"), took)
+    };
+    let (was, _) = contacts(page);
+    assert!(!was.is_empty(), "{}: a list to compare", page.test);
+    page.rest(Duration::from_secs(2));
+    page.p.command(PhoneCmd::SaveSnapshot, &mut page.h);
+    let snapshot = page.h.snapshot.take().expect("the snapshot");
+    page.rest(Duration::from_secs(5));
+    let refused = page.p.load("test.snap", snapshot, &mut page.h);
+    assert!(refused.is_none(), "{}", page.test);
+    let back = |l: &String| l.contains("restored  test.snap");
+    assert!(page.h.log.iter().any(back), "{}: it did not go back", page.test);
+    let (is, took) = contacts(page);
+    assert_eq!(is, was, "{}", page.test);
+    took
 }
 
 /// Lists asked for that the phone does not give: each ends without an answer. How long that took.
@@ -883,7 +913,8 @@ fn asked(build: &str) {
     let mut page = at_start(&test, build, &start, &left);
     page.run_to(600_000_000);
     both_links(&mut page, build);
-    say(&format!("{test}: PASS"));
+    let again = after_a_snapshot(&mut page);
+    say(&format!("{test}: PASS (after a snapshot the contacts in {again:.1?})"));
 }
 
 /// A phone that takes no installs: its lists as it starts.
@@ -936,6 +967,8 @@ fn asked_of_its_own(build: &str) {
             let refused = not_given(&mut page, &[Messages, Calendar]);
             took.push(format!("no messages and no calendar after {refused:.1?}"));
         }
+        let again = after_a_snapshot(&mut page);
+        took.push(format!("after a snapshot: {again:.1?}"));
         let (product, _) = ngfxe_catalogue::CATALOGUE.build(build).expect("a registered build");
         let in_memory = product.abilities.contacts_in.value().flatten().is_some();
         let said = |what: &str| page.h.log.iter().any(|l| l.contains(what));
@@ -1383,6 +1416,7 @@ fn asked_over_usb(build: &str) {
     let put = picture(&mut page, "Over USB.gif");
     let (found, _) = lists(&mut page, &[Contacts]);
     assert!(found[0].1 < Duration::from_secs(10), "{test}: {:?}", found[0].1);
+    let again = after_a_snapshot(&mut page);
     assert!(!opened(&mut page)[0], "{test}: nothing over FBUS");
 
     // the plug goes in the middle of a list, which ends; what is asked then goes over the other cable
@@ -1438,8 +1472,8 @@ fn asked_over_usb(build: &str) {
     let s = page.stage_of(0, Duration::from_secs(120), Stage::ended);
     assert!(matches!(s, Stage::Installed { .. }), "{test}: sent again: {s:?}");
     say(&format!(
-        "{test}: PASS (over USB the lists from the start in {first:.1?} ({said:?}) and a picture in {put:.1?}; over \
-         FBUS after it a picture in {old:.1?})"
+        "{test}: PASS (over USB the lists from the start in {first:.1?} ({said:?}) and a picture in {put:.1?}, \
+         after a snapshot the contacts in {again:.1?}; over FBUS after it a picture in {old:.1?})"
     ));
 }
 

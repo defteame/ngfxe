@@ -7,6 +7,9 @@
 //! the SIM card keeps a part of waits in the same way until the phone has got to the card, and what needs no card goes on
 //! meanwhile. So does a list the phone refuses while it starts: it may not have got to it yet.
 //!
+//! A phone that goes back to a snapshot is read from there on: the lists that wait, and the one under way, are begun
+//! anew ([`Tasks::restored`]). A delete, or a folder to make, ends there: it was meant for the phone as it was.
+//!
 //! The contacts of a phone that a question for them can restart are no job: they are read from its memory
 //! ([`Tasks::memory`]), whoever has the cable. A phone that is writing them is looked at again shortly after.
 
@@ -574,16 +577,59 @@ impl Tasks {
         }
     }
 
-    /// The phone went back to a snapshot, and its time with it. A job under way is stopped and says so itself; what waits
-    /// was asked of another time, and the moment it waited for may be long off.
+    /// The phone went back to a snapshot, and its time with it. A job under way is stopped and says so itself.
     pub fn restored(&mut self) {
-        if self.look.take().is_some() {
-            self.end(PersonalList::Contacts, PersonalState::Failed, Some(words::RESTORED));
-        }
         if self.running.is_none() {
-            self.fail_all(words::RESTORED, words::RESTORED);
-            (self.up, self.asked, self.again) = (false, None, None);
+            self.went_back(None);
         }
+    }
+
+    /// The phone is as it was at another time, and no job runs any more; `cut`: the list that was being read. The lists
+    /// asked for are read from the phone as it is now, begun anew: the moment one waited for may be long off. An idle PC
+    /// hears of the snapshot with the first question after it, so a list may also have been asked for since. Where one of
+    /// them was read before, the others would be another time's, and fail. What changes the phone ends.
+    fn went_back(&mut self, cut: Option<PersonalList>) {
+        let read = self.rows.iter().any(|r| r.state == PersonalState::Ready);
+        let left = std::mem::take(&mut self.left);
+        let first = cut.map(|l| Waiting {
+            task: Task::List(l),
+            card: None,
+        });
+        for w in first.into_iter().chain(left) {
+            match w.task {
+                Task::List(l) if self.anew_or_fails(l, read) => self.left.push_back(Waiting {
+                    task: Task::List(l),
+                    card: None,
+                }),
+                Task::List(_) => {}
+                Task::Delete(_) => self.delete_ended(Some(words::RESTORED)),
+                Task::Make(..) => self.made.push(FolderMade::not(words::RESTORED)),
+            }
+        }
+        if self.look.take().is_some() && self.anew_or_fails(PersonalList::Contacts, read) {
+            self.look = Some(Look::default());
+        }
+        (self.up, self.asked, self.again) = (false, None, None);
+    }
+
+    /// Whether `l` is read anew after a snapshot: not one the person stopped, nor where another was `read` before.
+    fn anew_or_fails(&mut self, l: PersonalList, read: bool) -> bool {
+        if read {
+            self.end(l, PersonalState::Failed, Some(words::RESTORED));
+            return false;
+        }
+        self.changed = true;
+        let Some(r) = self.row(l).filter(|r| r.state != PersonalState::Stopped) else {
+            return false;
+        };
+        *r = PersonalRow {
+            list: l,
+            state: PersonalState::Waiting,
+            done: 0,
+            total: 0,
+            why: None,
+        };
+        true
     }
 
     /// Everything left fails: the lists for `list`, a delete or a folder to make for `delete`.
@@ -704,7 +750,7 @@ impl Tasks {
     fn answered(&mut self, result: &Result<Outcome, JobError>, now: Duration) {
         match result {
             Ok(_) => self.up = true,
-            Err(JobError::Stopped(why)) if why == RESTORED => self.fail_all(words::RESTORED, words::RESTORED),
+            Err(JobError::Stopped(why)) if why == RESTORED => self.went_back(None),
             // stopped by the person: what is left, if anything, asks again
             Err(JobError::Stopped(_)) => {}
             Err(_) if self.asked.is_some_and(|t| now.saturating_sub(t) < START) => {
@@ -735,11 +781,7 @@ impl Tasks {
                 }
                 self.end(l, PersonalState::Ready, None);
             }
-            Err(JobError::Stopped(why)) if why == RESTORED => {
-                // what is left would be another time's
-                self.end(l, PersonalState::Failed, Some(words::RESTORED));
-                self.fail_all(words::RESTORED, words::RESTORED);
-            }
+            Err(JobError::Stopped(why)) if why == RESTORED => self.went_back(Some(l)),
             Err(JobError::Stopped(_)) => self.end(l, PersonalState::Stopped, None),
             _ => {
                 self.end(l, PersonalState::Failed, Some(words::SILENT));
@@ -759,7 +801,7 @@ impl Tasks {
             Ok(Outcome::FolderMade(FolderDone::Gone)) => FolderMade::not(files::words::INTO_GONE),
             Ok(_) => FolderMade::not(files::words::NOT_MADE),
             Err(JobError::Stopped(why)) if why == RESTORED => {
-                self.fail_all(words::RESTORED, words::RESTORED);
+                self.went_back(None);
                 FolderMade::not(words::RESTORED)
             }
             Err(JobError::Stopped(_)) => FolderMade::not(files::words::STOPPED),
@@ -788,7 +830,7 @@ impl Tasks {
                 }
             }
             Err(JobError::Stopped(why)) if why == RESTORED => {
-                self.fail_all(words::RESTORED, words::RESTORED);
+                self.went_back(None);
                 Some(words::RESTORED)
             }
             Err(JobError::Stopped(_)) => Some(files::words::STOPPED),

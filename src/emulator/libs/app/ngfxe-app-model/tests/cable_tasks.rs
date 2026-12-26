@@ -381,7 +381,7 @@ fn what_is_waited_for_is_said() {
 }
 
 #[test]
-fn a_stop_and_a_snapshot_end_them() {
+fn a_stop_ends_them() {
     let mut b = Bench::default();
     b.r.read(&[Contacts, Calls]);
     b.pump();
@@ -393,19 +393,91 @@ fn a_stop_and_a_snapshot_end_them() {
     let stopped = (PersonalState::Stopped, None);
     assert_eq!(b.states(), [stopped.clone(), stopped]);
     assert!(b.r.take_found().is_empty() && !b.r.busy());
+}
 
+/// A phone that goes back to a snapshot while its lists are read: they are begun anew, the one under way first. Where one
+/// was read before it went back, the others fail, as the two would be from two times. One stopped stays stopped.
+#[test]
+fn a_snapshot_begins_them_anew() {
+    let restored = || Err(JobError::Stopped(RESTORED.to_owned()));
     let mut b = Bench::default();
     b.r.read(&[Contacts, Calls]);
     b.pump();
     b.end(up());
     b.pump();
-    b.end(Err(JobError::Stopped(RESTORED.to_owned())));
+    b.end(restored());
+    b.r.restored();
+    let waits = (PersonalState::Waiting, None);
+    assert_eq!(b.states(), [waits.clone(), waits]);
+    // the phone is asked first whether it is there, as any new one
+    b.pump();
+    assert!(matches!(b.port.0.last(), Some(Job::Present)));
+    b.end(up());
+    for list in [fbus::personal::List::Contacts, fbus::personal::List::Calls] {
+        b.pump().expect("a list");
+        assert!(matches!(b.port.0.last(), Some(Job::ReadPersonal { list: l, .. }) if *l == list));
+        b.end(found());
+    }
+    assert_eq!(b.r.take_found().len(), 2);
+    assert!(!b.r.busy());
+
+    b.r.read(&[Contacts, Calls]);
+    b.pump();
+    b.end(up());
+    b.pump();
+    b.end(found());
+    b.pump();
+    b.end(restored());
+    b.r.restored();
     let back = (PersonalState::Failed, Some(words::RESTORED.to_owned()));
-    assert_eq!(b.states(), [back.clone(), back]);
+    assert_eq!(b.states(), [(PersonalState::Ready, None), back]);
+    assert!(!b.r.busy());
+
+    b.r.read(&[Contacts]);
+    b.pump();
+    b.end(up());
+    b.pump();
+    b.r.stop_reads();
+    b.end(restored());
+    b.r.restored();
+    assert_eq!(b.states(), [(PersonalState::Stopped, None)]);
+    assert!(!b.r.busy());
 }
 
-/// A snapshot loaded between two tries of a starting phone, whose time goes back with it: the list says so at once, and
-/// does not wait for the moment of the next try, which may be hours off.
+/// A PC with nothing to do hears of a snapshot with the first question after it: a list asked for then is read, a delete
+/// is not done, nor a folder made.
+#[test]
+fn what_is_asked_for_after_a_snapshot() {
+    let mut m = PcModule::new(&PcIdent {
+        product: String::from("RH-20"),
+        version: String::from("a4.08"),
+        links: links(&[FBUS, IRDA]),
+        memory: false,
+    });
+    let idle = <[Seen; LINKS]>::default();
+    let mut back = idle.clone();
+    back[FBUS].replugged = true;
+    let _ = m.exchange(7200 * S, 100, &idle, true);
+    m.read_personal(&[Contacts]);
+    let x = m.exchange(5 * S, 200, &back, true);
+    let v = m.personal_changed().expect("a row");
+    assert_eq!(
+        (v.rows[0].state, v.rows[0].why.as_deref()),
+        (PersonalState::Waiting, None)
+    );
+    assert_eq!((x.want, m.busy()), (links(&[FBUS]), true), "it is asked");
+    m.stop_personal();
+
+    let mut r = Tasks::default();
+    r.delete(vec![held("a.jpg", Some(1))], Vec::new());
+    r.restored();
+    let d = r.take_deleted().remove(0);
+    assert_eq!((d.files, d.error.as_deref()), (0, Some(words::RESTORED)));
+    assert!(!r.busy());
+}
+
+/// A snapshot loaded between two tries of a starting phone, whose time goes back with it: the list is asked for at once,
+/// and does not wait for the moment of the next try, which may be hours off.
 #[test]
 fn a_snapshot_between_two_tries_ends_the_wait() {
     let mut m = PcModule::new(&PcIdent {
@@ -434,13 +506,13 @@ fn a_snapshot_between_two_tries_ends_the_wait() {
     let v = m.personal_changed().expect("a row");
     assert_eq!(v.rows[0].why.as_deref(), Some(words::STARTING));
     assert!(m.busy());
-    let _ = m.exchange(5 * S, steps + 1, &idle, true);
+    let x = m.exchange(5 * S, steps + 1, &idle, true);
     let v = m.personal_changed().expect("it moved");
     assert_eq!(
         (v.rows[0].state, v.rows[0].why.as_deref()),
-        (PersonalState::Failed, Some(words::RESTORED))
+        (PersonalState::Waiting, None)
     );
-    assert!(!m.busy(), "nothing waits for the old time");
+    assert_eq!(x.want, links(&[FBUS]), "nothing waits for the old time");
 }
 
 fn held(name: &str, id: Option<u32>) -> FileHeld {
@@ -917,7 +989,7 @@ fn contacts_kept_in_memory_take_no_cable() {
     assert!(b.r.memory(&whole, b.now).is_some());
 }
 
-/// What is no store of contacts is said after a while; a stop and a snapshot end the wait at once.
+/// What is no store of contacts is said after a while; a stop ends the wait at once, and a snapshot begins it anew.
 #[test]
 fn contacts_that_cannot_be_read_from_memory_are_said() {
     let half = memory(0xFC);
@@ -942,7 +1014,11 @@ fn contacts_that_cannot_be_read_from_memory_are_said() {
     assert_eq!(ended(r), (PersonalState::Stopped, None));
     let mut r = asked();
     r.restored();
-    assert_eq!(ended(r), (PersonalState::Failed, Some(words::RESTORED.to_owned())));
+    assert!(r.wants_memory(Duration::ZERO), "looked at at once");
+    assert!(r.memory(&half, Duration::ZERO).is_none());
+    assert!(r.memory(&memory(0xF4), S).is_some());
+    let row = r.view_changed().expect("a row").rows.remove(0);
+    assert_eq!((row.state, r.take_found().len()), (PersonalState::Ready, 1));
 }
 
 /// An install's item and a list take the cable in turn, and neither comes between the jobs of the other.
