@@ -1395,6 +1395,7 @@ features-wd2-app-card long wd2
 features-wd2-mrouter long wd2
 features-wd2-battery long wd2
 features-wd2-restart long wd2
+features-wd2-sim long wd2
 long-sounds-variants long
 long-lle-codecs long upp
 long-lle-shadow long upp

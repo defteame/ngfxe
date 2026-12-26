@@ -13,6 +13,7 @@ use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{HostPath, LinkId, MediaSlot, RtcState};
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::PowerKind;
+use ngfxe_emu_session::open::media::SIM;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_hostlink::frontend::guest_of;
 use ngfxe_hostlink::links::pump_steps;
@@ -65,6 +66,8 @@ pub struct Start {
     pub card: Option<Vec<u8>>,
     /// The battery's charge in percent (`--battery`), as an app's Configuration gives it; none: always full.
     pub battery: Option<&'static str>,
+    /// The full SIM card, as an app gives a phone, with what a kept phone's file has on it; otherwise the factory's.
+    pub sim: Option<Vec<u8>>,
 }
 
 /// A line the trials follow.
@@ -177,7 +180,7 @@ impl Phone {
         // off, it waits for its keys as in an app
         o.run.interactive = true;
         o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
-        o.sim.spec = String::from(dct4_wd2::SIM);
+        o.sim.spec = String::from(if start.sim.is_some() { "full" } else { dct4_wd2::SIM });
         o.snapshots.restore = start.snapshot.is_some().then(|| HostPath(String::from("idle.snap")));
         o.battery.cell = start.battery.map(String::from);
         o.rtc.file = start.clock.is_some().then(|| HostPath(String::from("rtc.txt")));
@@ -185,10 +188,9 @@ impl Phone {
             image: Some(Ok(die)),
             restore: start.snapshot.map(Ok),
             rtc: start.clock.map(|c| Ok(Some(c))),
-            media: start
-                .card
-                .map(|c| (MediaSlot(String::from("wd2.mmc")), Ok(c)))
+            media: [("wd2.mmc", start.card), (SIM, start.sim)]
                 .into_iter()
+                .filter_map(|(slot, file)| Some((MediaSlot(String::from(slot)), Ok(file?))))
                 .collect(),
             ..SessionInputs::default()
         };

@@ -3191,6 +3191,33 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    // the wd2 family's phones with the full SIM card, each one's die started for the first time (needs the dies in
+    // NGFXE_CACHE, which features-wd2-factory makes; each skips, and says so, without its own)
+    Row::new(
+        "features-wd2-sim",
+        "the wd2 family's phones with the full SIM card: its texts, and fixed dialling (wd2_sim)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_sim",
+                "--locked",
+                "--",
+                "--ignored",
+            ],
+            "a phone of the wd2 family no longer copies a text from the full SIM card, deletes it there or lists the \
+             rest after a restart, or fixed dialling is not switched on with PIN2, lets a number off the card's list \
+             be called, or refuses one on it, or is off after a restart",
+        ),
+    )
+    .of("wd2"),
     // the decoder built for AVX2 and for wasm's simd128 (two builds of their own): every decoding equal to the native
     // one
     Row::new(

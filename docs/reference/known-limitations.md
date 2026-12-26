@@ -82,6 +82,7 @@ A developer build of the command line (`--features wd2`) runs:
   holds;
 - its battery, full or with a charge you choose: its bars, its warnings and its charging follow it;
 - a charger and a headset plugged in while it runs, and its SIM card taken out;
+- the texts on its SIM card, listed, copied to the phone and deleted, and fixed dialling, switched on with PIN2;
 - its power key, a charger and the clock's alarm, which start it again once it has switched itself off, and the restarts
   its software asks for, such as after a factory reset;
 - the built-in network: the phone registers, shows the network's name and full bars, calls in and out hold with the
@@ -117,12 +118,16 @@ A developer build of the command line (`--features wd2`) runs its first start's 
 menus, with its screen, keys, lights, sound, camera and memory card. On the built-in network it registers, makes and
 takes calls, sends and receives text messages, and opens pages from the web. Over infrared it takes Java and Symbian
 apps, pictures, tones, recordings, business cards and calendar entries into its Inbox, and sends its own files.
+The texts on its SIM card and fixed dialling work as on the 7610.
 
 What is missing, beside what the 7610 lacks:
 
 - Most of it runs slower than real time.
 - PC Suite does not reach it over infrared.
 - Its Bluetooth module answers the phone but finds no other device.
+- After a restart its *Phone and SIM* settings say *Off* for fixed dialling that is on. The page behind that line says
+  *Fixed dial active*, and a number off the list is not called. This comes from the phone's own software: the card
+  answers it as it answers the 7610, which says *On*.
 - Only its global software with its European variant (English, French and German) is tried. Its image is built from two
   installers, one with the software and one with the variant.
 
