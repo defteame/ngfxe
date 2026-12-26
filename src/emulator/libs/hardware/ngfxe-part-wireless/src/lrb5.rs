@@ -36,11 +36,11 @@
 //!
 //! Time is the node's step: [`Lrb5::new`] takes the step rate. The module's state is [`SECTION`].
 
+use ngfxe_bluetooth::hci::kind;
 use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 
 use crate::controller::{Controller, ControllerConfig};
-use crate::hci::{self, kind};
 
 /// The model's key, which the parts' descriptions name.
 pub const MODEL_KEY: &str = "lrb5";
@@ -240,7 +240,7 @@ impl Lrb5 {
 
     /// `us` microseconds in steps.
     const fn steps(&self, us: u64) -> u64 {
-        hci::steps(us, self.step_hz)
+        crate::steps(us, self.step_hz)
     }
 
     /// Whether a voice link is up, whose samples go over the phone's accessory interface.

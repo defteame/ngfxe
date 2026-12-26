@@ -249,7 +249,7 @@ impl TikuNode {
         add(Sec::Simif, Place::ONLY, &ngfxe_ip_upp::simif::SECTION);
         add(Sec::Accif, Place::ONLY, &ngfxe_ip_upp::accif::SECTION);
         if self.fab.d.bt.is_some() {
-            add(Sec::Bt, Place::ONLY, &ngfxe_part_wireless::bc213143a::SECTION);
+            add(Sec::Bt, Place::ONLY, &ngfxe_part_wireless::bluecore2::SECTION);
             add(Sec::LPort, Place::ONLY, &crate::bluetooth::SECTION);
         }
         if self.fab.d.accline.is_some() {

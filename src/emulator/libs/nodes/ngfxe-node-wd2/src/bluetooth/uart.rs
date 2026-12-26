@@ -63,10 +63,7 @@ impl UartBluetooth {
     pub(crate) const fn new(pins: Pins, version: [u8; 4]) -> UartBluetooth {
         UartBluetooth {
             pins,
-            chip: BlueCore2::new(Config {
-                step_hz: crate::TIME_BASE.step_hz(),
-                version,
-            }),
+            chip: BlueCore2::new(Config::tja4(crate::TIME_BASE.step_hz(), version)),
             port: LPort::new(),
         }
     }

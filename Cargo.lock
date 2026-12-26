@@ -3763,6 +3763,7 @@ dependencies = [
 name = "ngfxe-node-tiku"
 version = "0.4.6"
 dependencies = [
+ "ngfxe-bluetooth",
  "ngfxe-bts",
  "ngfxe-card",
  "ngfxe-cpu-arm",

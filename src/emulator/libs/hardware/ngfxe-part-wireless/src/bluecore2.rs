@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! CSR's BlueCore2 as Nokia's phones fit it, reached over a UART with Nokia's own link on it: the 7610's D190, ST's
-//! TJA4 labelled "BC02 ROM". The chip answers its link, its start and its vendor commands here; the Bluetooth
-//! controller behind them is [`crate::controller`].
+//! TJA4 labelled "BC02 ROM", and the 6230's module ([`crate::bc213143a`]). The chip answers its link, its start and its
+//! vendor commands here; the Bluetooth controller behind them is [`crate::controller`]. What is one phone's own is in
+//! its [`Config`].
 //!
 //! The lines \[C: the 7610's schematics; C:fw: 7.0642.0's `BC02_UART1.pdd`\]: the chip's reset (low holds it), the host's
 //! wake-up line to it, the host's RTS, and, driven by the chip, its CTS (low for "send") and its host wake-up line. The
@@ -42,18 +43,24 @@
 //! only at an edge of CTS (`0x503EC374`), unless that packet ended with a whole run of sixteen bytes, and the 6230's
 //! stack waits for that pulse too\].
 //!
+//! A warm reset has that pulse as any packet, and 1 ms after it the chip restarts: its lines as the reset's hold leaves
+//! them, then as at the end of its boot, and the ready event [`READY_US`] later. The 6230's stack counts on both falls
+//! of CTS ([`crate::bc213143a`]). Whether the 7610's driver looks at its lines there is not read; its chip says no more
+//! than that it is ready ([`Config::restart_shows`]) \[D\].
+//!
 //! Started, the chip sleeps while the host's wake-up line is low and it has nothing to send: CTS high, its host wake-up
 //! line low. The driver lowers its line after 3 s without a packet and raises it before the next. The chip wakes
 //! 2 ms after that line's rise, or on its own with something to send: CTS low, its host wake-up line high \[D: the
-//! time\]. The driver holds the phone's deep sleep off while that line is high (`0x503EC438`).
+//! time\]. The driver holds the phone's deep sleep off while that line is high (`0x503EC438`). The 6230's module stays
+//! awake a while after its last byte ([`Config::stays_us`]).
 //!
 //! Time is the node's step ([`Config::step_hz`]). The chip's state is [`SECTION`].
 
+use ngfxe_bluetooth::hci::op;
 use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 
 use crate::controller::{Controller, ControllerConfig};
-use crate::hci::{self, op};
 
 /// The model's key, which the parts' descriptions name.
 pub const MODEL_KEY: &str = "bluecore2";
@@ -65,7 +72,7 @@ pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("bluecore2", STA
 
 /// Packet types on the link, the packet's first byte.
 pub mod kind {
-    pub use crate::hci::kind::{ACL, COMMAND, EVENT};
+    pub use ngfxe_bluetooth::hci::kind::{ACL, COMMAND, EVENT};
     /// The link's configuration (Nokia's).
     pub const LINK: u8 = 6;
     /// The link's sleep (Nokia's).
@@ -79,6 +86,29 @@ pub struct Config {
     pub step_hz: u64,
     /// The version code the chip answers, four characters.
     pub version: [u8; 4],
+    /// The buffers Read Buffer Size answers: ACL data length, SCO data length, ACL packets, SCO packets.
+    pub buffers: (u16, u8, u16, u16),
+    /// Whether a search's end carries the number of its answers ([`ControllerConfig::counts_answers`]).
+    pub counts_answers: bool,
+    /// Whether its lines show the restart a warm reset asks for: CTS and the host wake-up line fall back and return.
+    pub restart_shows: bool,
+    /// How long it stays awake after a packet either way, in microseconds; 0: it sleeps as soon as it may.
+    pub stays_us: u64,
+}
+
+impl Config {
+    /// ST's TJA4, the 7610's chip, with the version code `version`.
+    #[must_use]
+    pub const fn tja4(step_hz: u64, version: [u8; 4]) -> Config {
+        Config {
+            step_hz,
+            version,
+            buffers: BUFFERS,
+            counts_answers: false,
+            restart_shows: false,
+            stays_us: 0,
+        }
+    }
 }
 
 /// The 7610's chip's version code: of the seven its driver knows, the one whose table of keys it writes without
@@ -86,8 +116,8 @@ pub struct Config {
 /// the seven\].
 pub const VERSION_TJA4: [u8; 4] = *b"06cc";
 
-/// The buffers Read Buffer Size answers: ACL data length, SCO data length, ACL packets, SCO packets \[D: CSR's
-/// BlueCore chips' usual counts; the ACL length is the largest packet of five slots\].
+/// The 7610's chip's buffers ([`Config::buffers`]) \[D: CSR's BlueCore chips' usual counts; the ACL length is the
+/// largest packet of five slots\].
 pub const BUFFERS: (u16, u8, u16, u16) = (339, 64, 8, 8);
 /// Read Local Version Information's answer: Bluetooth 1.1, the link manager's too, CSR as its maker, both revisions 0
 /// \[S\].
@@ -98,7 +128,7 @@ pub const FEATURES: [u8; 8] = [0xFF, 0xFF, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00];
 
 /// The reset's release to CTS's fall: the chip's boot \[D\].
 pub const BOOT_US: u64 = 2_000;
-/// A packet's answer out to CTS's rise, and that rise to its fall \[D\].
+/// A packet's answer out to CTS's rise, that rise to its fall, and that fall to a restart \[D\].
 pub const BUSY_US: u64 = 1_000;
 /// The host's wake-up line's rise to CTS's fall \[D\].
 pub const WAKE_US: u64 = 2_000;
@@ -107,7 +137,7 @@ pub const ANSWER_US: u64 = 500;
 /// The link's answer, or a restart, to the ready event \[D: after the host has taken the answer to its type 7\].
 pub const READY_US: u64 = 50_000;
 
-/// The longest packet from the host the chip keeps: data as long as its buffers take, and its header.
+/// The longest packet from the host the chip keeps: data as long as any of the chips' buffers take, and its header.
 pub const RX_MAX: usize = 5 + BUFFERS.0 as usize;
 /// The bytes on their way to the host: a packet, whole.
 pub const TX_MAX: usize = 512;
@@ -134,6 +164,8 @@ mod link {
     pub(super) const UP: u8 = 2;
     /// The start done: ready after the warm reset.
     pub(super) const STARTED: u8 = 3;
+    /// The warm reset taken, the restart to come behind its busy pulse ([`super::Config::restart_shows`]).
+    pub(super) const RESTARTS: u8 = 4;
 }
 
 /// The busy pulse of CTS behind a packet from the host.
@@ -156,6 +188,12 @@ pub struct BlueCore2 {
     #[fact("the chip's version code")]
     #[wire(bytes)]
     pub version: [u8; 4],
+    /// Its lines show a restart.
+    #[skip(wiring)]
+    restart_shows: bool,
+    /// How long it stays awake after a packet, in microseconds.
+    #[skip(wiring)]
+    stays_us: u64,
     /// Where it is ([`phase`]).
     #[state]
     phase: u8,
@@ -177,7 +215,7 @@ pub struct BlueCore2 {
     /// Its host wake-up line as it drives it.
     #[state]
     host_wake: bool,
-    /// The step its boot or wake ends, CTS falling; 0 when none waits.
+    /// The step its boot or wake ends, CTS falling, or, awake, the step it restarts; 0 when none waits.
     #[state]
     up_at: u64,
     /// The step CTS rises, busy after a packet; 0 when none waits.
@@ -236,9 +274,12 @@ impl BlueCore2 {
     /// The chip held in reset.
     #[must_use]
     pub const fn new(cfg: Config) -> BlueCore2 {
+        assert!(5 + cfg.buffers.0 as usize <= RX_MAX, "the chip keeps the longest data");
         BlueCore2 {
             step_hz: cfg.step_hz,
             version: cfg.version,
+            restart_shows: cfg.restart_shows,
+            stays_us: cfg.stays_us,
             phase: phase::RESET,
             link: link::NONE,
             reset: false,
@@ -263,17 +304,17 @@ impl BlueCore2 {
             controller: Controller::new(ControllerConfig {
                 step_hz: cfg.step_hz,
                 address: [0; 6],
-                buffers: BUFFERS,
+                buffers: cfg.buffers,
                 version: LOCAL_VERSION,
                 features: FEATURES,
-                counts_answers: false,
+                counts_answers: cfg.counts_answers,
             }),
         }
     }
 
     /// `us` microseconds in steps.
     const fn steps(&self, us: u64) -> u64 {
-        hci::steps(us, self.step_hz)
+        crate::steps(us, self.step_hz)
     }
 
     /// The chip held in reset, by its line or without its supply: everything afresh but the counts.
@@ -355,7 +396,7 @@ impl BlueCore2 {
             if wake {
                 self.rouse(now);
             } else {
-                self.sleep_if_idle();
+                self.sleep_if_idle(now);
             }
         }
     }
@@ -368,10 +409,29 @@ impl BlueCore2 {
         }
     }
 
-    /// Sleeps if started, the host's wake-up line low and nothing waits for the host; a busy CTS pending is dropped.
-    fn sleep_if_idle(&mut self) {
+    /// Whether it is started and awake with the host's wake-up line low and nothing for the host.
+    fn idle(&self) -> bool {
         let waits = self.tx_n != 0 || self.controller.next_len() != 0 || self.ready_at != 0;
-        if self.started() && !self.wake && self.awake() && !waits {
+        self.started() && !self.wake && self.awake() && !waits
+    }
+
+    /// The step until which the last packet keeps it awake ([`Config::stays_us`]); 0 for none.
+    const fn stays_until(&self) -> u64 {
+        if self.stays_us == 0 || self.answer_at == 0 {
+            0
+        } else {
+            self.answer_at + self.steps(self.stays_us)
+        }
+    }
+
+    /// Whether no busy pulse of CTS is under way or to come.
+    const fn free(&self) -> bool {
+        self.busy_at == 0 && self.free_at == 0 && self.pulse == busy::NONE
+    }
+
+    /// Sleeps if idle and no longer kept awake at `now`; a busy CTS pending is dropped.
+    fn sleep_if_idle(&mut self, now: u64) {
+        if self.idle() && now >= self.stays_until() {
             self.phase = phase::ASLEEP;
             self.cts = true;
             self.host_wake = false;
@@ -388,6 +448,14 @@ impl BlueCore2 {
         if self.phase == phase::RESET {
             return;
         }
+        if self.up_at != 0 && now >= self.up_at && self.awake() {
+            self.phase = phase::BOOTING;
+            self.link = link::STARTED;
+            self.cts = true;
+            self.host_wake = false;
+            self.up_at = now + self.steps(BOOT_US);
+            self.ready_at = self.up_at + self.steps(READY_US);
+        }
         if self.up_at != 0 && now >= self.up_at {
             self.up_at = 0;
             self.phase = phase::AWAKE;
@@ -401,14 +469,17 @@ impl BlueCore2 {
         if self.free_at != 0 && now >= self.free_at && self.awake() {
             self.free_at = 0;
             self.cts = false;
+            if self.link == link::RESTARTS {
+                self.up_at = now + self.steps(BUSY_US);
+            }
         }
         if self.ready_at != 0 && now >= self.ready_at && self.awake() {
             self.ready_at = 0;
             self.controller.tell(&status(0));
         }
         self.fetch(now);
-        if self.busy_at == 0 && self.free_at == 0 && self.pulse == busy::NONE {
-            self.sleep_if_idle();
+        if self.free() {
+            self.sleep_if_idle(now);
         }
     }
 
@@ -428,12 +499,18 @@ impl BlueCore2 {
             }
         }
         let awake = |at: u64| if self.awake() { at } else { 0 };
+        let sleeps = if self.idle() && self.free() {
+            self.stays_until()
+        } else {
+            0
+        };
         [
             self.up_at,
             awake(self.busy_at),
             awake(self.free_at),
             // the ready event waits for the chip to be awake, which `up_at` brings
             awake(self.ready_at),
+            sleeps,
         ]
         .into_iter()
         .filter(|&at| at != 0)
@@ -494,7 +571,7 @@ impl BlueCore2 {
         }
         self.fetch(now);
         if self.pulse == busy::NONE {
-            self.sleep_if_idle();
+            self.sleep_if_idle(now);
         }
         Some(b)
     }
@@ -627,8 +704,12 @@ impl BlueCore2 {
             [0xC2, _, _, _, _, _, _, id0, id1, _, _, ..] => match u16::from_le_bytes([id0, id1]) {
                 // the warm reset: no answer; the chip restarts and says it is ready again
                 0x4002 => {
-                    self.link = link::STARTED;
-                    self.ready_at = now + self.steps(BOOT_US + READY_US);
+                    if self.restart_shows {
+                        self.link = link::RESTARTS;
+                    } else {
+                        self.link = link::STARTED;
+                        self.ready_at = now + self.steps(BOOT_US + READY_US);
+                    }
                     self.controller.reset();
                 }
                 0x7003 => {

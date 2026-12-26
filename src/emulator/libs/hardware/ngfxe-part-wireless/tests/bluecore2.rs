@@ -19,10 +19,7 @@ const fn us(us: u64) -> u64 {
 }
 
 const fn chip(step_hz: u64) -> BlueCore2 {
-    BlueCore2::new(Config {
-        step_hz,
-        version: VERSION_TJA4,
-    })
+    BlueCore2::new(Config::tja4(step_hz, VERSION_TJA4))
 }
 
 /// The host's lines and the time.

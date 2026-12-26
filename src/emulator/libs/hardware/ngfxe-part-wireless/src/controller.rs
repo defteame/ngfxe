@@ -413,8 +413,7 @@ impl Controller {
 
     /// `us` microseconds in steps, at least one.
     const fn steps(&self, us: u64) -> u64 {
-        let s = us * self.step_hz / 1_000_000;
-        if s == 0 { 1 } else { s }
+        crate::steps(us, self.step_hz)
     }
 
     /// The timeout kept at `at` among the settings, in steps; a zero is the longest.

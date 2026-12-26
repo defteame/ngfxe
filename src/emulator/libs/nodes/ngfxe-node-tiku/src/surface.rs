@@ -17,6 +17,7 @@ use ngfxe_emu_core::surface::{
 };
 use ngfxe_emu_instruments::probe::Probe;
 
+use crate::bluetooth::{AIR_WAITS, BT_PORT};
 use crate::{NAND_SLOT, NOR_SLOT, TikuNode};
 
 /// The microphone's name.
@@ -25,12 +26,24 @@ const MIC: &str = "mic";
 /// The node's only sound stream, the mixer's (`crate::codec`).
 pub(crate) const SOUND: &str = "sound";
 
-/// The FBUS cable's host port (port 0): ACCIF's UART, the 2G body's, as the UPP node's.
+/// The FBUS cable's host port, the first: ACCIF's UART, the 2G body's, as the UPP node's.
 pub(crate) const FBUS_PORT: &str = "fbus";
-/// The infrared's (port 1), where the board fits a transceiver: ACCIF's too.
+/// The infrared's, where the board fits a transceiver: ACCIF's too.
 pub(crate) const IR_PORT: &str = "ir";
 
 impl TikuNode {
+    /// The host's ports, in their order: the cable's, then the infrared's and the Bluetooth module's where the board fits
+    /// one.
+    fn ports(&self) -> impl Iterator<Item = &'static str> {
+        let d = &self.fab().d;
+        let fitted = [
+            Some(FBUS_PORT),
+            d.ir.is_some().then_some(IR_PORT),
+            d.bt.is_some().then_some(BT_PORT),
+        ];
+        fitted.into_iter().flatten()
+    }
+
     /// The run's counts, the `steps` section's lines: the core's (its time among them), the ROM's entries and the second
     /// flash's.
     fn steps_lines(&self) -> Vec<String> {
@@ -383,50 +396,55 @@ impl PhoneIo for TikuNode {
         true
     }
 
-    /// The FBUS cable's UART (ACCIF's), which the factory's first boot talks to the phone through, and the infrared's.
+    /// The FBUS cable's UART (ACCIF's), which the factory's first boot talks to the phone through, the infrared's, and
+    /// the Bluetooth module's air: the frames of `ngfxe_bluetooth::air`.
     fn host_ports(&self, out: &mut Vec<HostPort>) {
-        out.push(HostPort {
-            name: FBUS_PORT,
+        out.extend(self.ports().map(|name| HostPort {
+            name,
             kind: PortKind::Uart,
-        });
-        if self.fab().d.ir.is_some() {
-            out.push(HostPort {
-                name: IR_PORT,
-                kind: PortKind::Uart,
-            });
-        }
+        }));
     }
 
     fn port_send(&mut self, port: usize, bytes: &[u8]) -> usize {
+        let name = self.ports().nth(port);
         let f = self.fab_mut();
-        match port {
-            0 => f.d.accif.host_send(bytes),
-            1 if f.d.ir.is_some() => f.d.accif.ir_host_send(f.cx.now, bytes),
+        match name {
+            Some(FBUS_PORT) => f.d.accif.host_send(bytes),
+            Some(IR_PORT) => f.d.accif.ir_host_send(f.cx.now, bytes),
+            Some(BT_PORT) => f.d.bt.as_deref_mut().map_or(0, |b| b.chip.controller.air_in(bytes)),
             _ => 0,
         }
     }
 
     fn port_recv(&mut self, port: usize, out: &mut [u8]) -> usize {
+        let name = self.ports().nth(port);
         let d = &mut self.fab_mut().d;
-        match port {
-            0 => d.accif.host_recv(out),
-            1 if d.ir.is_some() => d.accif.ir_host_recv(out),
+        match name {
+            Some(FBUS_PORT) => d.accif.host_recv(out),
+            Some(IR_PORT) => d.accif.ir_host_recv(out),
+            Some(BT_PORT) => d.bt.as_deref_mut().map_or(0, |b| b.chip.controller.air_out(out)),
             _ => 0,
         }
     }
 
+    /// The air's: `AIR_WAITS` while a frame waits for the module's time, before which it takes no other.
     fn port_pending(&self, port: usize) -> u32 {
         let d = &self.fab().d;
-        match port {
-            0 => d.accif.host_pending(),
-            1 if d.ir.is_some() => d.accif.ir_host_pending(),
+        match self.ports().nth(port) {
+            Some(FBUS_PORT) => d.accif.host_pending(),
+            Some(IR_PORT) => d.accif.ir_host_pending(),
+            Some(BT_PORT) if d.bt.as_deref().is_some_and(|b| b.chip.controller.air_waits()) => AIR_WAITS,
             _ => 0,
         }
     }
 
     fn port_live(&self, port: usize) -> bool {
         let d = &self.fab().d;
-        port != 1 || d.ir.is_none() || d.accif.ir_hears()
+        match self.ports().nth(port) {
+            Some(IR_PORT) => d.accif.ir_hears(),
+            Some(BT_PORT) => d.bt.as_deref().is_some_and(|b| b.chip.controller.on_air()),
+            _ => true,
+        }
     }
 
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {

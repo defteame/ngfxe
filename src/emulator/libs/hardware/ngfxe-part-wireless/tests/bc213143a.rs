@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The 6230's Bluetooth module as 05.50's stack meets it: the reset and CTS, the link's two packets, the start (ready,
-//! version, a persistent key, the warm reset), the transport's first commands, sleep and wake on the lines, RTS holding
-//! nothing, the padding, and the section.
+//! The 6230's Bluetooth module as 05.50's stack meets it, where it is not the 7610's chip (`tests/bluecore2.rs`): its
+//! lines pace each packet, both ways, asleep too, and show its restart; it stays awake behind a packet; its version, its
+//! buffers and the end of a search; and the section with RTS in it.
 
+use ngfxe_bluetooth::air::{Body, Frame};
 use ngfxe_emu_state::{load, save};
-use ngfxe_part_wireless::bc213143a::{
-    ANSWER_US, BOOT_US, BUFFERS, BUSY_US, Bc213143a, READY_US, SECTION, STATE_VERSION, VERSION, WAKE_US, kind,
-};
+use ngfxe_part_wireless::BlueCore2;
+use ngfxe_part_wireless::bc213143a::{BUFFERS, STAYS_US, VERSION, config};
+use ngfxe_part_wireless::bluecore2::{ANSWER_US, BOOT_US, BUSY_US, READY_US, WAKE_US};
 
 /// The TIKU node's steps a second.
 const HZ: u64 = 26_000_000;
@@ -18,6 +19,7 @@ const fn us(us: u64) -> u64 {
 }
 
 /// The host's lines and the time, as 05.50's stack drives them.
+#[derive(Copy, Clone)]
 struct Host {
     now: u64,
     reset: bool,
@@ -27,93 +29,115 @@ struct Host {
 
 impl Host {
     /// The module and the host at power-on: in reset, the wake-up line and RTS high.
-    fn new() -> (Bc213143a, Host) {
-        (
-            Bc213143a::new(HZ),
-            Host {
-                now: 1,
-                reset: false,
-                wake: true,
-                rts: true,
-            },
-        )
+    fn new() -> (BlueCore2, Host) {
+        let h = Host {
+            now: 1,
+            reset: false,
+            wake: true,
+            rts: true,
+        };
+        (BlueCore2::new(config(HZ)), h)
     }
 
-    fn lines(&self, m: &mut Bc213143a) {
-        m.lines(self.reset, self.wake, self.rts, self.now);
+    fn lines(&self, m: &mut BlueCore2) {
+        m.set_rts(self.rts);
+        m.lines(self.reset, self.wake, self.now);
     }
 
-    /// `steps` on.
-    fn wait(&mut self, m: &mut Bc213143a, steps: u64) {
-        self.now += steps;
-        m.advance(self.now);
+    /// RTS at `high`.
+    fn set_rts(&mut self, m: &mut BlueCore2, high: bool) {
+        self.rts = high;
+        self.lines(m);
     }
 
-    /// The module's bytes for the host while it may send, all taken.
-    fn read(&mut self, m: &mut Bc213143a) -> Vec<u8> {
+    /// `steps` on, through every step the module has work at.
+    fn wait(&mut self, m: &mut BlueCore2, steps: u64) {
+        let end = self.now + steps;
+        while m.due() <= end {
+            self.now = self.now.max(m.due());
+            m.advance(self.now);
+        }
+        self.now = end;
+    }
+
+    /// One packet of the module's, if it has begun one, with RTS raised at its header; what is on its way is taken.
+    fn read(&mut self, m: &mut BlueCore2) -> Vec<u8> {
         let mut out = Vec::new();
         while let Some(b) = m.take(self.now) {
             out.push(b);
+            if out.len() == 4 {
+                self.set_rts(m, true);
+            }
         }
         m.taken(self.now);
         out
     }
 
-    /// A packet to the module, padded as the stack pads it; its answer once the module has had its time.
-    fn ask(&mut self, m: &mut Bc213143a, p: &[u8]) -> Vec<u8> {
-        self.rts = false;
-        self.lines(m);
+    /// A packet to the module, padded as the stack pads it.
+    fn tell(&self, m: &mut BlueCore2, p: &[u8]) {
         for &b in p {
             m.give(b, self.now);
         }
         if p.len() % 2 == 1 {
             m.give(0, self.now);
         }
+        m.taken(self.now);
+    }
+
+    /// The module's next packet, the host's receive set up for it.
+    fn next(&mut self, m: &mut BlueCore2) -> Vec<u8> {
+        self.set_rts(m, false);
         self.wait(m, us(ANSWER_US));
         self.read(m)
     }
 
-    /// The reset held, released, and the boot's CTS fall.
-    fn boot(&mut self, m: &mut Bc213143a) {
+    /// A packet to the module, and its answer.
+    fn ask(&mut self, m: &mut BlueCore2, p: &[u8]) -> Vec<u8> {
+        self.tell(m, p);
+        self.next(m)
+    }
+
+    /// The reset released, and the boot's CTS fall.
+    fn boot(&mut self, m: &mut BlueCore2) {
         self.lines(m);
-        self.wait(m, us(6_000));
+        self.now += us(6_000);
         self.reset = true;
         self.lines(m);
         self.wait(m, us(BOOT_US));
     }
 
-    /// The link's two packets, the rate's change between them.
-    fn link(&mut self, m: &mut Bc213143a) {
+    /// The start: the link's two packets, ready, the version, the address's key, the warm reset, ready again.
+    fn start(&mut self, m: &mut BlueCore2) {
         self.boot(m);
-        let _ = self.ask(m, &LINK);
-        self.wait(m, us(2 * BUSY_US));
-        let _ = self.ask(m, &SLEEP);
-    }
-
-    /// The start: ready, version, the address's key, the warm reset, ready again.
-    fn start(&mut self, m: &mut Bc213143a) {
-        self.link(m);
+        assert_eq!(self.ask(m, &LINK), LINK_ANSWER);
+        assert_eq!(self.ask(m, &SLEEP), SLEEP_ANSWER);
         self.wait(m, us(READY_US));
-        let _ = self.read(m);
-        let _ = self.ask(m, &VERSION_QUERY);
-        let _ = self.ask(m, &ADDRESS_KEY);
-        let _ = self.ask(m, &WARM_RESET);
-        self.wait(m, us(BOOT_US + READY_US));
-        let _ = self.read(m);
+        assert_eq!(self.next(m), READY);
+        let _ = (self.ask(m, &VERSION_QUERY), self.next(m));
+        assert_eq!(self.ask(m, &ADDRESS_KEY).len(), 28);
+        assert!(self.ask(m, &WARM_RESET).is_empty());
+        self.wait(m, us(3 * BUSY_US + BOOT_US + READY_US));
+        assert_eq!(self.next(m), READY);
+        assert!(m.started());
+        self.wait(m, us(2 * BUSY_US));
     }
 }
 
 /// The stack's type 6, its link's configuration \[C:fw: 05.50's at `0x734DC4`\].
 const LINK: [u8; 10] = [0x06, 0x08, 0x00, 0x27, 0x01, 0x00, 0x00, 0x44, 0x90, 0x65];
+const LINK_ANSWER: [u8; 10] = [0x06, 0x08, 0x20, 0x27, 0x01, 0x00, 0x00, 0x44, 0x90, 0x65];
 /// Its type 7, the link's sleep \[C:fw: `0x734DBE`\].
 const SLEEP: [u8; 4] = [0x07, 0x02, 0x55, 0x00];
+const SLEEP_ANSWER: [u8; 4] = [0x07, 0x02, 0xCC, 0x00];
 /// Its version query: the vendor command on descriptor `0xF3`.
 const VERSION_QUERY: [u8; 7] = [0x01, 0x00, 0xFC, 0x03, 0xF3, 0x21, 0x01];
 /// A BCCMD SETREQ of persistent key 1, the Bluetooth address (four words; the address here is made up).
 const ADDRESS_KEY: [u8; 29] = [
     0x01, 0x00, 0xFC, 0x19, 0xC2, 0x02, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x03, 0x70, 0x00, 0x00, 0x01, 0x00, 0x04, 0x00,
-    0x08, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+    0x08, 0x00, 0x11, 0x00, 0x33, 0x44, 0x55, 0x00, 0x77, 0x88,
 ];
+/// That address, the LAP's low byte first.
+const ADDRESS: [u8; 6] = [0x33, 0x44, 0x11, 0x55, 0x77, 0x88];
 /// The BCCMD warm reset.
 const WARM_RESET: [u8; 23] = [
     0x01, 0x00, 0xFC, 0x13, 0xC2, 0x02, 0x00, 0x09, 0x00, 0x00, 0x00, 0x02, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -122,267 +146,200 @@ const WARM_RESET: [u8; 23] = [
 /// The ready event: a Command Status for opcode 0, padded.
 const READY: [u8; 8] = [0x04, 0x0F, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00];
 
-/// In reset the module holds CTS high and its wake-up line low, and takes nothing; 2 ms after the release CTS falls and
-/// its wake-up line rises.
+/// The busy pulse of CTS comes once the answer is taken, not before it, and after a packet with no answer at once.
 #[test]
-fn the_reset_holds_it_and_its_boot_lowers_cts() {
-    let (mut m, mut h) = Host::new();
-    h.lines(&mut m);
-    assert!(m.cts() && !m.host_wake());
-    m.give(0x06, h.now);
-    assert_eq!(h.ask(&mut m, &LINK), Vec::<u8>::new());
-    h.reset = true;
-    h.lines(&mut m);
-    h.wait(&mut m, us(BOOT_US) - 1);
-    assert!(m.cts(), "still booting");
-    h.wait(&mut m, 1);
-    assert!(!m.cts() && m.host_wake() && m.awake());
-    // the reset again: back to the start, its counts kept
-    h.reset = false;
-    h.lines(&mut m);
-    assert!(m.cts() && !m.host_wake() && !m.awake());
-}
-
-/// The link: the type 6 back with its bytes 2 and 7 set; CTS busy 1 ms after that answer is out and free 1 ms later,
-/// which sends the stack's queued type 7, back with byte 2 set to 0xCC; and busy again after it.
-#[test]
-fn the_link_s_two_packets_and_cts_busy_after_each() {
+fn a_pulse_of_cts_follows_every_packet() {
     let (mut m, mut h) = Host::new();
     h.boot(&mut m);
-    let a = h.ask(&mut m, &LINK);
-    assert_eq!(a, [0x06, 0x08, 0x20, 0x27, 0x01, 0x00, 0x00, 0x44, 0x90, 0x65]);
-    assert!(!m.cts());
+    h.tell(&mut m, &LINK);
+    // the host's receive is not set up yet: no answer, and no pulse
+    h.wait(&mut m, us(10_000));
+    assert_eq!((m.cts(), h.read(&mut m)), (false, vec![]));
+    assert_eq!(h.next(&mut m), LINK_ANSWER);
     h.wait(&mut m, us(BUSY_US));
     assert!(m.cts(), "busy");
     h.wait(&mut m, us(BUSY_US));
     assert!(!m.cts(), "free");
-    assert_eq!(h.ask(&mut m, &SLEEP), [0x07, 0x02, 0xCC, 0x00]);
+
+    let (mut m, mut h) = Host::new();
+    h.start(&mut m);
+    // data, for a link that is not there
+    h.tell(&mut m, &[0x02, 0x01, 0x20, 0x02, 0x00, 0xAA, 0xBB]);
     h.wait(&mut m, us(BUSY_US));
-    assert!(m.cts(), "busy after the type 7 too");
+    assert!(m.cts(), "busy after data");
     h.wait(&mut m, us(BUSY_US));
     assert!(!m.cts());
 }
 
-/// The start: ready 2 ms after the link is up; the version; the address's key, which the module keeps; the warm reset
-/// unanswered, then ready again.
+/// The warm reset as 05.50's stack follows it: CTS falls twice, once behind the packet's pulse, once as the restart
+/// ends. The stack raises its RTS at the first fall and lowers it at the second, then the ready event comes and the
+/// module can sleep.
 #[test]
-fn the_start_ready_version_key_and_warm_reset() {
-    let (mut m, mut h) = Host::new();
-    h.link(&mut m);
-    assert_eq!(h.read(&mut m), Vec::<u8>::new());
-    h.wait(&mut m, us(READY_US));
-    assert_eq!(h.read(&mut m), READY);
-    let v = h.ask(&mut m, &VERSION_QUERY);
-    let mut want = vec![0x04, 0xFF, 10, 0xF3, 0x00, 0x21, 0x00, 0x01, 0x00];
-    want.extend_from_slice(&VERSION);
-    want.push(0);
-    assert_eq!(v, want, "the echo, the code, a pad");
-    let k = h.ask(&mut m, &ADDRESS_KEY);
-    assert_eq!(&k[..4], &[0x04, 0xFF, 0x19, 0xC2]);
-    assert_eq!(
-        (k[4], k[5], k[12], k[13]),
-        (0x01, 0x00, 0x00, 0x00),
-        "a GETRESP, status 0"
-    );
-    assert_eq!(&k[6..12], &ADDRESS_KEY[7..13]);
-    assert_eq!((k.len(), &k[14..28]), (28, &ADDRESS_KEY[15..29]), "even: no pad");
-    assert_eq!(m.bdaddr(), [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]);
-    assert!(!m.started());
-    assert_eq!(
-        h.ask(&mut m, &WARM_RESET),
-        Vec::<u8>::new(),
-        "the warm reset is not answered"
-    );
-    assert!(m.started());
-    h.wait(&mut m, us(BOOT_US + READY_US) - us(ANSWER_US) - 1);
-    assert_eq!(h.read(&mut m), Vec::<u8>::new());
-    h.wait(&mut m, 1);
-    assert_eq!(h.read(&mut m), READY);
-}
-
-/// The transport's first commands, each a Command Complete: Read Buffer Size with the buffers, three with status 0; any
-/// other command "Unknown HCI Command".
-#[test]
-fn the_transport_s_first_commands() {
-    let (mut m, mut h) = Host::new();
-    h.start(&mut m);
-    let (acl, sco, nacl, nsco) = BUFFERS;
-    let mut want = vec![0x04, 0x0E, 11, 0x01, 0x05, 0x10, 0x00];
-    want.extend_from_slice(&acl.to_le_bytes());
-    want.push(sco);
-    want.extend_from_slice(&nacl.to_le_bytes());
-    want.extend_from_slice(&nsco.to_le_bytes());
-    assert_eq!(h.ask(&mut m, &[0x01, 0x05, 0x10, 0x00]), want, "even: no pad");
-    for (cmd, op) in [
-        (
-            &[0x01, 0x33, 0x0C, 0x07, 0x53, 0x01, 0x40, 0x05, 0x00, 0x01, 0x00][..],
-            [0x33, 0x0C],
-        ),
-        (&[0x01, 0x31, 0x0C, 0x01, 0x01][..], [0x31, 0x0C]),
-        (&[0x01, 0x24, 0x0C, 0x03, 0x04, 0x02, 0x40][..], [0x24, 0x0C]),
-    ] {
-        assert_eq!(h.ask(&mut m, cmd), [0x04, 0x0E, 0x04, 0x01, op[0], op[1], 0x00, 0x00]);
-    }
-    // Reset: not known
-    assert_eq!(
-        h.ask(&mut m, &[0x01, 0x03, 0x0C, 0x00]),
-        [0x04, 0x0E, 0x04, 0x01, 0x03, 0x0C, 0x01, 0x00]
-    );
-}
-
-/// The controller with nobody around: Read BD_ADDR gives the address the stack wrote (the key's words read as CSR's
-/// LAP, UAP and NAP); Write Local Name, Write Current IAC LAP and Write Scan Enable take status 0.
-#[test]
-fn the_controller_s_address_and_settings() {
-    let (mut m, mut h) = Host::new();
-    h.start(&mut m);
-    // the key's words 0x2211 0x4433 0x6655 0x8877: LAP 0x114433 (its top byte the first word's low one), UAP 0x55,
-    // NAP 0x8877
-    assert_eq!(
-        h.ask(&mut m, &[0x01, 0x09, 0x10, 0x00]),
-        [
-            0x04, 0x0E, 0x0A, 0x01, 0x09, 0x10, 0x00, 0x33, 0x44, 0x11, 0x55, 0x77, 0x88, 0x00
-        ]
-    );
-    let mut name = vec![0x01, 0x13, 0x0C, 0xF8];
-    name.extend_from_slice(b"Nokia 6230");
-    name.resize(4 + 248, 0);
-    for cmd in [
-        &name[..],
-        &[0x01, 0x3A, 0x0C, 0x04, 0x01, 0x33, 0x8B, 0x9E][..],
-        &[0x01, 0x1A, 0x0C, 0x01, 0x03][..],
-    ] {
-        let a = h.ask(&mut m, cmd);
-        assert_eq!(
-            a,
-            [0x04, 0x0E, 0x04, 0x01, cmd[1], cmd[2], 0x00, 0x00],
-            "{:02X}{:02X}",
-            cmd[2],
-            cmd[1]
-        );
-    }
-    assert_eq!(m.n_dropped, 0);
-    assert_eq!(
-        (m.local_name(), m.scan_enable()),
-        (&b"Nokia 6230"[..], 0x03),
-        "what the host wrote, kept"
-    );
-}
-
-/// Inquiry: a Command Status at once, an Inquiry Complete with no device (its status and no responses) once its length
-/// (here 8 × 1.28 s) has passed, the host interface asleep meanwhile and waking for it; Inquiry Cancel ends one at once,
-/// with no Inquiry Complete.
-#[test]
-fn an_inquiry_finds_nobody() {
-    let (mut m, mut h) = Host::new();
-    h.start(&mut m);
-    let inquiry = [0x01, 0x01, 0x04, 0x05, 0x33, 0x8B, 0x9E, 0x08, 0x00];
-    assert_eq!(
-        h.ask(&mut m, &inquiry),
-        [0x04, 0x0F, 0x04, 0x00, 0x01, 0x01, 0x04, 0x00]
-    );
-    // the stack lets the module sleep meanwhile: its host interface does
-    h.wake = false;
-    h.lines(&mut m);
-    assert!(!m.awake() && m.cts() && !m.host_wake());
-    // the ask waited the answer's time already
-    h.wait(&mut m, us(8 * 1_280_000) - us(ANSWER_US) - 1);
-    assert_eq!(h.read(&mut m), Vec::<u8>::new());
-    h.wait(&mut m, 1);
-    assert!(!m.awake(), "waking for the end");
-    h.wait(&mut m, us(WAKE_US));
-    assert!(m.awake() && !m.cts() && m.host_wake());
-    // its status and its count of responses, as Bluetooth 1.1 has them, padded
-    assert_eq!(h.read(&mut m), [0x04, 0x01, 0x02, 0x00, 0x00, 0x00]);
-    assert!(!m.awake(), "asleep again once its end is out, the host's line low");
-    // the host wakes it for the next one; cancelled, no end comes
-    h.wake = true;
-    h.lines(&mut m);
-    h.wait(&mut m, us(WAKE_US));
-    assert_eq!(h.ask(&mut m, &inquiry).len(), 8);
-    assert_eq!(
-        h.ask(&mut m, &[0x01, 0x02, 0x04, 0x00]),
-        [0x04, 0x0E, 0x04, 0x01, 0x02, 0x04, 0x00, 0x00]
-    );
-    h.wait(&mut m, us(20 * 1_280_000));
-    assert_eq!(h.read(&mut m), Vec::<u8>::new());
-}
-
-/// Started, it sleeps while the host's wake-up line is low and nothing waits: CTS high, its own line low. The line's
-/// rise wakes it 2 ms later, when a type 7 is answered again; the line's fall sends it back to sleep.
-#[test]
-fn sleep_and_wake_on_the_lines() {
-    let (mut m, mut h) = Host::new();
-    h.start(&mut m);
-    assert!(m.awake(), "awake while the host's line is high");
-    h.wake = false;
-    h.lines(&mut m);
-    assert!(!m.awake() && m.cts() && !m.host_wake());
-    assert_eq!(m.n_sleeps, 1);
-    h.wait(&mut m, us(1_000_000));
-    h.wake = true;
-    h.lines(&mut m);
-    h.wait(&mut m, us(WAKE_US) - 1);
-    assert!(m.cts());
-    h.wait(&mut m, 1);
-    assert!(!m.cts() && m.host_wake());
-    assert_eq!(h.ask(&mut m, &SLEEP), [0x07, 0x02, 0xCC, 0x00]);
-    h.wake = false;
-    h.lines(&mut m);
-    assert!(m.cts() && !m.host_wake());
-    assert_eq!(m.n_sleeps, 2);
-}
-
-/// Before the start, the host's wake-up line does not send it to sleep.
-#[test]
-fn it_does_not_sleep_before_its_start() {
-    let (mut m, mut h) = Host::new();
-    h.link(&mut m);
-    h.wake = false;
-    h.lines(&mut m);
-    assert!(m.awake() && !m.cts());
-}
-
-/// RTS holds nothing: the stack raises it at each packet's header, and the packet comes whole.
-#[test]
-fn rts_holds_nothing() {
+fn a_warm_reset_s_restart_shows_on_the_lines() {
     let (mut m, mut h) = Host::new();
     h.boot(&mut m);
-    for &b in &LINK {
-        m.give(b, h.now);
-    }
-    assert!(h.rts, "the stack's RTS high");
-    assert_eq!(h.read(&mut m), Vec::<u8>::new(), "not before its time");
-    h.wait(&mut m, us(ANSWER_US));
-    assert_eq!(h.read(&mut m).len(), LINK.len());
+    h.ask(&mut m, &LINK);
+    h.ask(&mut m, &SLEEP);
+    h.wait(&mut m, us(READY_US));
+    assert_eq!(h.next(&mut m), READY);
+    h.wait(&mut m, us(2 * BUSY_US));
+    h.wake = false;
+    h.lines(&mut m);
+    assert!(m.awake(), "no sleep before the start is done");
+    h.tell(&mut m, &WARM_RESET);
+    h.wait(&mut m, us(BUSY_US));
+    assert_eq!((m.cts(), m.host_wake()), (true, true), "the packet's pulse");
+    h.wait(&mut m, us(BUSY_US));
+    assert_eq!((m.cts(), m.started()), (false, false), "its fall");
+    h.set_rts(&mut m, true);
+    h.wait(&mut m, us(BUSY_US));
+    assert_eq!((m.cts(), m.host_wake()), (true, false), "the restart");
+    h.wait(&mut m, us(BOOT_US));
+    assert_eq!((m.cts(), m.host_wake()), (false, true), "its end");
+    h.set_rts(&mut m, false);
+    h.wait(&mut m, us(READY_US));
+    assert_eq!((h.read(&mut m), m.n_sleeps), (READY.to_vec(), 0), "ready");
+    h.wait(&mut m, us(1_000_000));
+    assert_eq!((m.awake(), m.n_sleeps), (false, 1), "asleep, and no other restart");
 }
 
-/// An odd packet's pad is skipped: the next packet starts after it.
+/// The host's wake-up line low, the module stays awake [`STAYS_US`] behind a packet's last byte, either way, for the
+/// stack takes a short packet's end that late; a next packet has it start over.
 #[test]
-fn a_pad_follows_an_odd_packet() {
+fn it_stays_awake_behind_a_packet() {
     let (mut m, mut h) = Host::new();
     h.start(&mut m);
-    let a = h.ask(&mut m, &[0x01, 0x31, 0x0C, 0x01, 0x01]);
-    let b = h.ask(&mut m, &[0x01, 0x24, 0x0C, 0x03, 0x04, 0x02, 0x40]);
-    assert_eq!((a[4], b[4]), (0x31, 0x24));
-    assert_eq!(m.n_dropped, 0);
+    h.wake = false;
+    h.lines(&mut m);
+    let ends = us(ANSWER_US) + us(STAYS_US);
+    for _ in 0..2 {
+        assert_eq!(h.ask(&mut m, &[1, 0x1A, 0x0C, 1, 3])[..2], [4, 0x0E]);
+        h.wait(&mut m, ends - 1);
+        assert!(m.awake() && m.host_wake() && !m.cts());
+    }
+    h.wait(&mut m, 1);
+    assert_eq!((m.awake(), m.host_wake(), m.cts()), (false, false, true));
+    assert_eq!(m.n_sleeps, 1);
 }
 
-/// The section round trip mid-start, and the step rate as a fact compared on load.
+/// Two packets behind each other wait for RTS one by one: the version's Command Status and its event, with a code
+/// outside the six the firmware knows.
 #[test]
-fn its_section_resumes_mid_start() {
+fn a_packet_begins_only_with_rts_low() {
     let (mut m, mut h) = Host::new();
-    h.link(&mut m);
-    let bytes = save("bc213143a", &mut m).unwrap();
-    let mut back = Bc213143a::new(HZ);
-    load("bc213143a", &mut back, &bytes).unwrap();
-    assert_eq!(back, m);
+    h.boot(&mut m);
+    h.ask(&mut m, &LINK);
+    h.ask(&mut m, &SLEEP);
     h.wait(&mut m, us(READY_US));
-    back.advance(h.now);
-    let mut h2 = Host { ..h };
-    assert_eq!(h.read(&mut m), h2.read(&mut back));
-    let mut other = Bc213143a::new(HZ / 2);
-    assert!(load("bc213143a", &mut other, &bytes).is_err());
-    assert_eq!(STATE_VERSION, 1);
-    let _ = (SECTION, kind::EVENT);
+    assert_eq!(h.next(&mut m), READY);
+    assert_eq!(h.ask(&mut m, &VERSION_QUERY), [4, 0x0F, 4, 0, 1, 0x00, 0xFC, 0]);
+    // RTS rose at its header: the next one waits, and the busy pulse behind the first goes on
+    h.wait(&mut m, us(BUSY_US));
+    assert!(m.cts());
+    h.wait(&mut m, us(10_000));
+    assert_eq!((m.cts(), m.sends_from()), (false, None));
+    let mut want = vec![4, 0xFF, 10, 0xF3, 0, 0x21, 0, 1, 4];
+    want.extend(VERSION);
+    want.push(0);
+    assert_eq!(h.next(&mut m), want);
+    // RTS left low, the next packet still leaves the host the time to raise it
+    h.tell(&mut m, &VERSION_QUERY);
+    h.set_rts(&mut m, false);
+    h.wait(&mut m, us(ANSWER_US));
+    while m.take(h.now).is_some() {}
+    m.taken(h.now);
+    assert_eq!(m.sends_from(), None);
+    h.wait(&mut m, us(ANSWER_US) - 1);
+    assert_eq!(m.sends_from(), None);
+    h.wait(&mut m, 1);
+    assert!(m.sends_from().is_some());
+}
+
+/// Read Buffer Size has the module's own buffers, and the longest data they name is taken.
+#[test]
+fn its_buffers() {
+    let (mut m, mut h) = Host::new();
+    h.start(&mut m);
+    let (acl, sco, acl_n, sco_n) = BUFFERS;
+    let mut want = vec![4, 0x0E, 11, 1, 0x05, 0x10, 0];
+    want.extend(acl.to_le_bytes());
+    want.push(sco);
+    want.extend(acl_n.to_le_bytes());
+    want.extend(sco_n.to_le_bytes());
+    assert_eq!(h.ask(&mut m, &[1, 0x05, 0x10, 0]), want);
+    let mut p = vec![2, 1, 0x20];
+    p.extend(acl.to_le_bytes());
+    p.resize(5 + usize::from(acl), 7);
+    h.tell(&mut m, &p);
+    assert_eq!(m.n_dropped, 0);
+    assert_eq!(h.ask(&mut m, &[1, 0x09, 0x10, 0])[7..13], ADDRESS);
+}
+
+/// A search in an empty room ends with its status and the count of its answers, and wakes the module for that.
+#[test]
+fn the_end_of_a_search_carries_its_count() {
+    let (mut m, mut h) = Host::new();
+    h.start(&mut m);
+    // the general code, 8 units of 1.28 s
+    let a = h.ask(&mut m, &[1, 0x01, 0x04, 5, 0x33, 0x8B, 0x9E, 8, 0]);
+    assert_eq!(a, [4, 0x0F, 4, 0, 1, 0x01, 0x04, 0]);
+    h.wake = false;
+    h.lines(&mut m);
+    h.wait(&mut m, us(2 * STAYS_US));
+    assert!(!m.awake());
+    h.wait(&mut m, us(8 * 1_280_000));
+    assert!(m.awake() && m.host_wake());
+    assert_eq!(h.next(&mut m), [4, 0x01, 2, 0, 0, 0]);
+    h.wait(&mut m, us(2 * STAYS_US));
+    assert!(!m.awake(), "asleep again, the host's line still low");
+}
+
+/// Asleep with RTS high, the module wakes for what comes from the air and waits for the host's receive.
+#[test]
+fn it_wakes_with_rts_high_and_waits() {
+    let (mut m, mut h) = Host::new();
+    h.start(&mut m);
+    h.ask(&mut m, &[1, 0x1A, 0x0C, 1, 3]);
+    h.wake = false;
+    h.set_rts(&mut m, true);
+    h.wait(&mut m, us(2 * STAYS_US));
+    assert!(!m.awake() && m.cts() && !m.host_wake());
+    let page = Frame {
+        to: ADDRESS,
+        from: [9; 6],
+        body: Body::Page {
+            class: [0x04, 0x01, 0x02],
+            version: [1, 0, 0, 0, 0],
+            features: [0; 8],
+        },
+    };
+    let bytes = page.write();
+    assert_eq!(m.controller.air_in(&bytes), bytes.len());
+    h.wait(&mut m, us(WAKE_US));
+    assert!(m.awake() && m.host_wake() && !m.cts());
+    h.wait(&mut m, us(100_000));
+    assert!(m.awake(), "a packet waits");
+    assert_eq!((m.sends_from(), h.read(&mut m)), (None, vec![]));
+    assert_eq!(h.next(&mut m)[..3], [4, 4, 10]);
+    h.wait(&mut m, us(2 * STAYS_US));
+    assert!(!m.awake());
+}
+
+/// The section, with an answer that waits for RTS, goes on as it was.
+#[test]
+fn its_section_keeps_what_waits() {
+    let (mut m, mut h) = Host::new();
+    h.boot(&mut m);
+    h.tell(&mut m, &LINK);
+    h.wait(&mut m, us(5_000));
+    let bytes = save("bluecore2", &mut m).unwrap();
+    let mut back = BlueCore2::new(config(HZ));
+    load("bluecore2", &mut back, &bytes).unwrap();
+    assert_eq!(back, m);
+    let mut h2 = h;
+    assert_eq!(
+        (h.next(&mut m), h2.next(&mut back)),
+        (LINK_ANSWER.to_vec(), LINK_ANSWER.to_vec())
+    );
+    assert_eq!(back, m);
 }

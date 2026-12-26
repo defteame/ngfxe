@@ -28,6 +28,8 @@
 //!   idle screen; a save on the way up, the same with every speed switch off, goes on to the same end;
 //! - an alarm set by its keys, and the phone switched off by its key: it switches itself on at the alarm's minute and
 //!   rings; a save as it starts, the same with every speed switch off, goes on to the same end;
+//! - its start is the same with the computer of the apps near it and without, byte for byte, while its infrared and
+//!   Bluetooth are off;
 //! - the Bluetooth chip at the idle screen: started, asleep, and the stack's holds on the phone's deepest sleep gone;
 //!   with nobody around, Bluetooth on, a search finding no device, the phone hidden and shown, renamed, and off.
 //!
@@ -51,6 +53,7 @@ use ngfxe_testkit::trial::{self, Checks, Failed};
 use ngfxe_testkit::{Corpus, Root};
 use ngfxe_tests::factory_host::MemHost;
 use ngfxe_tests::fail;
+use ngfxe_tests::near;
 use ngfxe_tests::session::{Frontend, sections_differing};
 use ngfxe_tests::tiku::{ZIP, installer};
 
@@ -1030,7 +1033,8 @@ fn bluetooth(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
             .bt
             .as_deref()
             .ok_or_else(|| fail("the board fits no Bluetooth chip"))?;
-        Ok((bt.chip.scan_enable(), bt.chip.local_name().to_vec()))
+        let c = &bt.chip.controller;
+        Ok((c.scan_enable(), c.local_name().to_vec()))
     };
     // Menu, Settings, Connectivity, Bluetooth, Bluetooth, On; the phone's name asked, OK
     p.keys(&[
@@ -1258,8 +1262,24 @@ fn alarm(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     same_every_way(c, media, starting, RINGING - STARTING, &plain)
 }
 
+/// The PC near a phone whose infrared and Bluetooth are off.
+fn nothing_moves(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let (die, nand) = media_of(fw)?;
+    let media = near::Media {
+        die,
+        beside: vec![(MediaSlot(String::from(NAND_SLOT)), nand)],
+    };
+    near::nothing_moves(c, &media, [false, true, false], IDLE_AT)
+}
+
 fn main() {
     trial::run(vec![
+        trial::root_trial(
+            "tiku: a 6230 whose infrared and Bluetooth are off starts the same with the PC near and without it",
+            Root::Firmwares,
+            &[ZIP],
+            nothing_moves,
+        ),
         trial::root_trial(
             "tiku: the 6230's plugs -- the battery full, Charging, the headset's icon, Insert SIM card",
             Root::Firmwares,

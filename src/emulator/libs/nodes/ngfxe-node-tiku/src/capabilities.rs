@@ -37,8 +37,8 @@ pub const GAUGE_MODEL: &str = ngfxe_part_power::zocus::MODEL_KEY;
 /// The RF die's register model (`ngfxe-part-rf`'s HELGO), on SCU's RF bus (`crate::radio`).
 pub const RF_MODEL: &str = ngfxe_part_rf::helgo::MODEL_KEY;
 
-/// The Bluetooth module's model (`ngfxe-part-wireless`'s BlueCore2 module), on the accessory block's third port
-/// (`crate::bluetooth`).
+/// The Bluetooth module's model (`ngfxe-part-wireless`'s BlueCore2 as the 6230's module has it), on the accessory
+/// block's third port (`crate::bluetooth`).
 pub const BLUETOOTH_MODEL: &str = ngfxe_part_wireless::bc213143a::MODEL_KEY;
 
 /// Whether this crate has a revision row for the die `id`.

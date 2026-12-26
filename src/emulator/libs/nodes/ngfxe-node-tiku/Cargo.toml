@@ -87,6 +87,8 @@ ngfxe-xlat-native = { workspace = true, optional = true, features = ["copr"] }
 ngfxe-xlat-wasm = { workspace = true, optional = true, features = ["copr"] }
 
 [dev-dependencies]
+# the frames of the Bluetooth module's air (tests/bluetooth.rs)
+ngfxe-bluetooth = { workspace = true }
 # a registered board's resolved node, from the family crate (not the catalogue's feature)
 ngfxe-products-tiku = { workspace = true }
 # the Lead3's encoder, for the tests' DSP programs built in code (tests/dsp_runs.rs)

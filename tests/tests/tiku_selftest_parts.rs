@@ -97,7 +97,7 @@ fn the_parts_are_composed() -> Result<(), Failed> {
                 return Err(fail(format!("{}: the Bluetooth module's lines {p:?}", board.id)));
             }
             let names: Vec<String> = n.sections().iter().map(|s| s.name.to_string()).collect();
-            for want in ["zocus", "tea5767", "three_wire", "bc213143a", "lport"] {
+            for want in ["zocus", "tea5767", "three_wire", "bluecore2", "lport"] {
                 if !names.iter().any(|s| s == want) {
                     return Err(fail(format!("{}: no section {want} in {names:?}", board.id)));
                 }

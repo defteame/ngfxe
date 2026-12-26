@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The Bluetooth module (`ngfxe_part_wireless::bc213143a`) on the accessory block's third port ("L") and on five GenIO
-//! lines, where the board fits one, and SDMA's request 3 from that port's receive ring.
+//! The Bluetooth module (`ngfxe_part_wireless::bc213143a`, a BlueCore2) on the accessory block's third port ("L") and on
+//! five GenIO lines, where the board fits one, and SDMA's request 3 from that port's receive ring.
 //!
 //! The port, as 05.50's driver uses it \[C:fw: its routines at `0x54A2DE`–`0x54ABF8`; the names Nokia's register
 //! tool's\]:
@@ -30,7 +30,10 @@
 //! touches the node, so the module sees it at once); its CTS and host wake-up line are driven, raising the GenIO lines
 //! the driver routes to them (lines 2 and 3, `ngfxe_ip_upp::pup::route`).
 //!
-//! State: the module's section (`bc213143a`) and the port's ([`SECTION`], `lport`), both optional: a snapshot taken
+//! The air is a host port (`BT_PORT`): the frames of `ngfxe_bluetooth::air`, between the module's controller and the
+//! devices around the phone.
+//!
+//! State: the module's section (`bluecore2`) and the port's ([`SECTION`], `lport`), both optional: a snapshot taken
 //! before the module was modelled loads with both at their reset.
 
 use core::slice;
@@ -41,7 +44,7 @@ use ngfxe_emu_state::Visit;
 use ngfxe_ip_upp::accif::{self, Accif};
 use ngfxe_ip_wd2::brain::Row;
 use ngfxe_ip_wd2::sdma::{CHANNELS, START, Sdma, reg};
-use ngfxe_part_wireless::Bc213143a;
+use ngfxe_part_wireless::{BlueCore2, bc213143a};
 
 use crate::fabric::{Fab, ticks};
 use crate::infrared::{gathered, oldest, width};
@@ -60,6 +63,12 @@ const DEBT: &[Fidelity] = &[Fidelity {
 pub const STATE_VERSION: u32 = 1;
 /// The port's section leaf (`tiku.lport`).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("lport", STATE_VERSION);
+
+/// The air's host port, where the board fits the module.
+pub(crate) const BT_PORT: &str = "bt";
+/// What that port says waits while a frame does: as many bytes as a host link keeps ahead in a UART
+/// (`ngfxe-emu-session`'s lead), so that it sends no more.
+pub(crate) const AIR_WAITS: u32 = 64;
 
 /// A ring's half-words: sixteen bytes \[C:fw: the driver's pointers are four bits of bytes, its chunks seven words\].
 pub const RING_WORDS: usize = 8;
@@ -290,7 +299,7 @@ impl LRing {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Bt {
     /// The module.
-    pub chip: Bc213143a,
+    pub chip: BlueCore2,
     /// The port.
     pub ring: LRing,
     /// The module's pins (wiring).
@@ -302,15 +311,15 @@ impl Bt {
     #[must_use]
     pub const fn new(pins: BtPins) -> Bt {
         Bt {
-            chip: Bc213143a::new(crate::TIME_BASE.step_hz()),
+            chip: BlueCore2::new(bc213143a::config(crate::TIME_BASE.step_hz())),
             ring: LRing::new(),
             pins,
         }
     }
 
     /// The machine's reset.
-    pub const fn reset_state(&mut self) {
-        self.chip.reset_state();
+    pub fn reset_state(&mut self) {
+        self.chip.hold();
         self.ring.reset_state();
     }
 
@@ -318,7 +327,8 @@ impl Bt {
     /// wake-up and RTS lines as they stand); 0 for now.
     #[must_use]
     pub fn due(&self, latches: (bool, bool, bool)) -> u64 {
-        if !self.ring.driven || self.chip.saw() != latches {
+        let (reset, wake) = self.chip.saw();
+        if !self.ring.driven || (reset, wake, self.chip.rts()) != latches {
             return 0;
         }
         let mut d = self.chip.due();
@@ -327,8 +337,10 @@ impl Bt {
         }
         // a byte that would fill the receive ring waits for a read, which touches the node
         let full = self.ring.rx_has_part && self.ring.rx_n as usize >= RX_ROOM;
-        if self.chip.sending() && !full {
-            d = d.min(self.ring.rx_next_at.max(self.chip.answers_from()));
+        if let Some(from) = self.chip.sends_from()
+            && !full
+        {
+            d = d.min(self.ring.rx_next_at.max(from));
         }
         if self.chip.waits_taken() && self.ring.rx_n == 0 && !self.ring.rx_has_part {
             return 0;
@@ -388,7 +400,8 @@ impl Fab {
         let Some(bt) = self.d.bt.as_mut() else { return };
         let p = bt.pins;
         let pup = &self.d.pup;
-        bt.chip.lines(pup.out(p.reset), pup.out(p.wake), pup.out(p.rts), now);
+        bt.chip.set_rts(pup.out(p.rts));
+        bt.chip.lines(pup.out(p.reset), pup.out(p.wake), now);
         bt.chip.advance(now);
         let byte = self.d.accif.l_byte_ticks();
         let mut tx_empty = false;
@@ -409,12 +422,12 @@ impl Fab {
             }
         }
         let mut words = 0;
-        if bt.chip.sending() {
+        if let Some(from) = bt.chip.sends_from() {
             if bt.ring.rx_next_at == 0 {
                 // a byte takes a byte-time on the line from when the module may send it
-                bt.ring.rx_next_at = now.max(bt.chip.answers_from()) + byte;
+                bt.ring.rx_next_at = now.max(from) + byte;
             }
-            while bt.chip.sending() && now >= bt.ring.rx_next_at {
+            while bt.chip.sends_from().is_some() && now >= bt.ring.rx_next_at {
                 let at = bt.ring.rx_next_at;
                 if bt.ring.rx_has_part && bt.ring.rx_n as usize >= RX_ROOM {
                     // the ring is full: the byte waits on the line
@@ -426,14 +439,14 @@ impl Fab {
                 }
                 bt.ring.rx_next_at = at + byte;
             }
-            if !bt.chip.sending() {
+            if bt.chip.sends_from().is_none() {
                 bt.ring.rx_next_at = 0;
             }
         } else {
             bt.ring.rx_next_at = 0;
         }
         // the host has taken everything the module sent: its busy CTS after the packet starts
-        if !bt.chip.sending() && bt.ring.rx_n == 0 && !bt.ring.rx_has_part {
+        if bt.chip.sends_from().is_none() && bt.ring.rx_n == 0 && !bt.ring.rx_has_part {
             bt.chip.taken(now);
         }
         let (cts, host_wake) = (bt.chip.cts(), bt.chip.host_wake());

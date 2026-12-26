@@ -16,10 +16,11 @@
 //! `--internet-late`), the screenshots (`--screenshot`, `--shot-every`, `--shot-scale`), the sound (`--audio-out`), the
 //! microphone (`--mic`), the camera's scene (`--camera`), the accessories (`--fit pop-port=…`, `--plug`, `--unplug`),
 //! the run's length and pacing, the kept clock (`--rtc`), the snapshots, the replay log, the FBUS cable and infrared
-//! (`--fbus-send`, `--fbus-until`, `--fbus-log`, `--fbus-walk`, `--fbus-tcp`, `--ir-tcp`, `--link-log`), the installs
-//! (`--install`, `--install-at`, `--install-over`), the instruments (`--trace`, `--fold-at`, `--watch`, `--watch-pc`,
-//! `--pc-hist`, `--mmio-*`, `--coverage`, `--uem-log`, `--swi-log`, `--poll-k`, `--report-top`), the watchdog's mode,
-//! `--quiet`, `--mute`, `--json`, `--no-landmarks` and `--placement`.
+//! (`--fbus-send`, `--fbus-until`, `--fbus-log`, `--fbus-walk`, `--fbus-tcp`, `--ir-tcp`, `--link-log`), the PC with
+//! Bluetooth beside the phone (`--bluetooth`, `--bluetooth-out`), the installs (`--install`, `--install-at`,
+//! `--install-over`), the instruments (`--trace`, `--fold-at`, `--watch`, `--watch-pc`, `--pc-hist`, `--mmio-*`,
+//! `--coverage`, `--uem-log`, `--swi-log`, `--poll-k`, `--report-top`), the watchdog's mode, `--quiet`, `--mute`,
+//! `--json`, `--no-landmarks` and `--placement`.
 
 use std::ffi::OsString;
 
