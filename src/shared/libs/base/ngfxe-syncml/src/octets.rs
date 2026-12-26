@@ -8,7 +8,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::message::WORD_MAX;
-use crate::service::{Entry, ITEMS_MAX, OCTETS_MAX, STORES, Service, Session, Stage, Store, Syncing, Waited};
+use crate::service::{ITEMS_MAX, OCTETS_MAX, STORES, Service, Session, Stage, Syncing, Waited};
+use crate::store::{Entry, Old, Store};
 
 /// The form's number: another where a field comes, goes or moves.
 const FORM: u16 = 1;
@@ -49,18 +50,27 @@ impl Out {
         self.list(&s.entries, |o, e| {
             o.number(e.id);
             o.long(e.changed);
+            o.long(e.there);
+            o.flag(e.sent);
             o.flag(e.gone);
             o.octets(e.kind.as_bytes());
             o.octets(&e.data);
         });
         self.long(s.count);
         self.number(s.ids);
-        self.long(s.synced);
         self.octets(s.anchor.as_bytes());
+        self.octets(s.before.as_bytes());
         self.list(&s.map, |o, m| {
             o.octets(m.0.as_bytes());
             o.number(m.1);
         });
+        self.list(&s.old, |o, x| {
+            o.number(x.id);
+            o.number(x.was);
+            o.number(x.most);
+        });
+        self.flag(s.short);
+        self.flag(s.seen);
     }
 
     fn session(&mut self, s: &Session) {
@@ -74,6 +84,11 @@ impl Out {
             o.number(y.how);
             o.octets(y.theirs.as_bytes());
             o.octets(y.next.as_bytes());
+            o.flag(y.met);
+            o.number(y.known);
+            o.flag(y.free.is_some());
+            o.number(y.free.unwrap_or(0));
+            o.number(y.again);
             o.numbers(&y.had);
             o.numbers(&y.left);
             o.numbers(&y.refused);
@@ -85,6 +100,7 @@ impl Out {
             for n in [w.message, w.command, w.store, w.entry] {
                 o.number(n);
             }
+            o.octets(w.phone.as_bytes());
         });
         self.flag(s.part.is_some());
         if let Some((store, phone, data)) = &s.part {
@@ -152,6 +168,8 @@ impl<'a> In<'a> {
                 Some(Entry {
                     id: i.number()?,
                     changed: i.long()?,
+                    there: i.long()?,
+                    sent: i.flag()?,
                     gone: i.flag()?,
                     kind: i.text()?,
                     data: i.octets(OCTETS_MAX)?.to_vec(),
@@ -159,9 +177,15 @@ impl<'a> In<'a> {
             })?,
             count: self.long()?,
             ids: self.number()?,
-            synced: self.long()?,
             anchor: self.text()?,
+            before: self.text()?,
             map: self.list(ITEMS_MAX, |i| Some((i.text()?, i.number()?)))?,
+            old: self.list(ITEMS_MAX, |i| {
+                let (id, was, most) = (i.number()?, i.number()?, i.number()?);
+                Some(Old { id, was, most })
+            })?,
+            short: self.flag()?,
+            seen: self.flag()?,
         })
     }
 
@@ -178,6 +202,13 @@ impl<'a> In<'a> {
                     how: i.number()?,
                     theirs: i.text()?,
                     next: i.text()?,
+                    met: i.flag()?,
+                    known: i.number()?,
+                    free: match (i.flag()?, i.number()?) {
+                        (true, n) => Some(n),
+                        (false, _) => None,
+                    },
+                    again: i.number()?,
                     had: i.numbers()?,
                     left: i.numbers()?,
                     refused: i.numbers()?,
@@ -190,6 +221,7 @@ impl<'a> In<'a> {
                     command: i.number()?,
                     store: i.number()?,
                     entry: i.number()?,
+                    phone: i.text()?,
                 })
             })?,
             part: if self.flag()? {
@@ -244,8 +276,11 @@ mod tests {
         s.put(&[("text/x-vcard", b"BEGIN:VCARD"), ("text/plain", b"Milk, bread")])
             .unwrap();
         s.stores[0].anchor = "12".to_string();
-        s.stores[0].synced = 1 << 40;
+        s.stores[0].before = "9".to_string();
+        (s.stores[0].entries[0].there, s.stores[0].entries[0].sent) = (1 << 40, true);
         s.stores[0].map.push(("7".to_string(), 1));
+        s.stores[1].old.push(Old { id: 1, was: 6, most: 5 });
+        (s.stores[1].short, s.stores[2].seen) = (true, true);
         s.stores[2].entries[0].gone = true;
         s.session = Session {
             id: "3".to_string(),
@@ -258,6 +293,10 @@ mod tests {
                 how: 201,
                 theirs: "./notes".to_string(),
                 next: "13".to_string(),
+                met: true,
+                known: 1,
+                free: Some(6),
+                again: 2,
                 had: vec![1],
                 left: vec![2, 3],
                 refused: vec![4],
@@ -268,6 +307,7 @@ mod tests {
                 command: 2,
                 store: 0,
                 entry: 1,
+                phone: "7".to_string(),
             }],
             part: Some((1, "8".to_string(), b"BEGIN".to_vec())),
         };

@@ -51,6 +51,18 @@ pub(crate) fn alike(i: usize, a: &[u8], b: &[u8]) -> Alike {
     }
 }
 
+/// Whether the entries `a` and `b` of the store `i` have the same name, or the same words.
+pub(crate) fn called(i: usize, a: &[u8], b: &[u8]) -> bool {
+    match (Entry::of(a), Entry::of(b)) {
+        _ if i == NOTES => false,
+        (Entry::Contact(a), Entry::Contact(b)) => a.said() && b.said() && names(a.name.as_deref(), b.name.as_deref()),
+        (Entry::Event(a), Entry::Event(b)) | (Entry::ToDo(a), Entry::ToDo(b)) => {
+            a.said() && b.said() && texts(a.words.as_deref(), b.words.as_deref())
+        }
+        _ => false,
+    }
+}
+
 /// What of an entry is compared.
 enum Entry {
     Contact(Contact),
@@ -59,8 +71,8 @@ enum Entry {
 }
 
 struct Contact {
-    /// The name's letters in the alphabet's order, whichever part each is in; `None` where the phone can't write them.
-    name: Option<Vec<char>>,
+    /// The name's words in the alphabet's order, whichever part each is in; `None` where the phone can't write them.
+    name: Option<Vec<String>>,
     /// The numbers' digits and signs.
     numbers: Vec<String>,
 }
@@ -72,29 +84,45 @@ struct Date {
     ends: Option<String>,
 }
 
+impl Contact {
+    /// Whether it has a name.
+    fn said(&self) -> bool {
+        self.name.as_ref().is_some_and(|n| !n.is_empty())
+    }
+}
+
+impl Date {
+    /// Whether it has words.
+    fn said(&self) -> bool {
+        self.words.as_ref().is_some_and(|w| !w.is_empty())
+    }
+}
+
 impl Entry {
     fn of(data: &[u8]) -> Entry {
         let data = readable(data);
         let all = properties(&data);
         let first = |name: &str| values(&all, name).into_iter().next();
+        // the 6220's older software writes `N` and `SUMMARY` alone where they have letters it can't write [C:run]
+        let unsaid = |n: &&str| data.lines().any(|l| l.trim_end().eq_ignore_ascii_case(n));
         let begins = |what: &str| values(&all, "BEGIN").iter().any(|v| v.eq_ignore_ascii_case(what));
-        // without the spaces: a phone moves them about
-        let letters = |names: [&str; 2]| {
-            let own = |c: &char| !c.is_whitespace() && *c != ';' && *c != ',';
-            let text = names.iter().filter_map(|n| first(n));
-            let mut text = text.map(|t| t.chars().filter(own).collect::<Vec<char>>());
-            // the 6220's older software writes `N` and `SUMMARY` alone where they have letters it can't write [C:run]
-            let unsaid = |n: &&str| data.lines().any(|l| l.trim_end().eq_ignore_ascii_case(n));
+        let between = |c: char| c.is_whitespace() || c == ';' || c == ',';
+        // the words of the first of `names` that has any
+        let words = |names: [&str; 2]| -> Option<Vec<String>> {
+            let each =
+                |t: String| -> Vec<String> { t.split(between).filter(|w| !w.is_empty()).map(String::from).collect() };
+            let mut text = names.iter().filter_map(|n| first(n)).map(each);
             text.find(|t| !t.is_empty())
                 .or_else(|| (!names.iter().any(unsaid)).then(Vec::new))
         };
         if begins("VCARD") {
-            let mut name = letters(["N", "FN"]);
+            let mut name = words(["N", "FN"]);
             name.iter_mut().for_each(|n| n.sort_unstable());
             let numbers = values(&all, "TEL").iter().map(|n| digits(n)).collect();
             return Entry::Contact(Contact { name, numbers });
         }
-        let words = letters(["SUMMARY", "DESCRIPTION"]);
+        // without the spaces: a phone moves them about
+        let words = words(["SUMMARY", "DESCRIPTION"]).map(|w| w.concat().chars().collect());
         // midnight is the day alone
         let time = |name: &str| {
             let t = first(name)?;
@@ -124,29 +152,44 @@ fn digits(n: &str) -> String {
         .collect()
 }
 
-/// Whether two texts are the same: with the same letters, or the one the phone's cut of the other (`cut`: whether the
-/// shorter is that), or one in letters that the phone can't write.
-fn texts(a: Option<&[char]>, b: Option<&[char]>, cut: impl Fn(&[char], &[char]) -> bool) -> bool {
+/// Whether the phone can't write a text with these letters.
+fn foreign(mut letters: impl Iterator<Item = char>) -> bool {
+    letters.any(|c| c > '\u{FF}')
+}
+
+/// Whether two texts are the same: with the same letters, or the one the phone's cut of the other, or one in letters that
+/// the phone can't write.
+fn texts(a: Option<&[char]>, b: Option<&[char]>) -> bool {
     match (a, b) {
         (Some(a), Some(b)) => {
             let (long, short) = if a.len() < b.len() { (b, a) } else { (a, b) };
-            a == b || (short.len() >= CUT && cut(long, short))
+            a == b || (short.len() >= CUT && long.starts_with(short))
         }
-        (Some(t), None) | (None, Some(t)) => t.iter().any(|c| *c > '\u{FF}'),
+        (Some(t), None) | (None, Some(t)) => foreign(t.iter().copied()),
+        (None, None) => true,
+    }
+}
+
+/// The same of two names: with the same words, or each word of the shorter, long enough to be cut, one of the longer's or
+/// its beginning.
+fn names(a: Option<&[String]>, b: Option<&[String]>) -> bool {
+    let letters = |n: &[String]| n.iter().fold(0usize, |n, w| n.saturating_add(w.chars().count()));
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            let (long, short) = if letters(a) < letters(b) { (b, a) } else { (a, b) };
+            let cut = || short.iter().all(|s| long.iter().any(|l| l.starts_with(s.as_str())));
+            a == b || (letters(short) >= CUT && cut())
+        }
+        (Some(t), None) | (None, Some(t)) => foreign(t.iter().flat_map(|w| w.chars())),
         (None, None) => true,
     }
 }
 
 /// Whether two contacts are the same, and whether they have a name or a number in common.
 fn contacts(a: &Contact, b: &Contact) -> (bool, bool) {
-    let name = texts(a.name.as_deref(), b.name.as_deref(), |long, short| {
-        // each letter of the short name is one of the long one's
-        let mut rest = long.iter();
-        short.iter().all(|c| rest.any(|l| l == c))
-    });
+    let name = names(a.name.as_deref(), b.name.as_deref());
     let shared = a.numbers.iter().any(|n| b.numbers.contains(n));
-    let said = |c: &Contact| c.name.as_ref().is_some_and(|n| !n.is_empty());
-    let named = name && said(a) && said(b);
+    let named = name && a.said() && b.said();
     let alone = named && a.numbers.is_empty() && b.numbers.is_empty();
     ((name && shared) || alone, named || shared)
 }
@@ -185,14 +228,13 @@ pub(crate) fn joined(ours: &[u8], theirs: &[u8]) -> Option<Vec<u8>> {
 /// Whether two appointments (`begins`: with a beginning) or to-dos are the same, and whether they have their words or
 /// their beginning in common.
 fn dates(a: &Date, b: &Date, begins: bool) -> (bool, bool) {
-    let words = texts(a.words.as_deref(), b.words.as_deref(), <[char]>::starts_with);
+    let words = texts(a.words.as_deref(), b.words.as_deref());
     let begin = a.begins == b.begins;
     let ends = a.ends.is_none() || b.ends.is_none() || a.ends == b.ends;
-    let said = |d: &Date| d.words.as_ref().is_some_and(|w| !w.is_empty());
-    let nothing = !said(a) && !said(b) && a.begins.is_none();
+    let nothing = !a.said() && !b.said() && a.begins.is_none();
     (
         words && begin && ends && !nothing,
-        (words && said(a) && said(b)) || (begins && begin && a.begins.is_some()),
+        (words && a.said() && b.said()) || (begins && begin && a.begins.is_some()),
     )
 }
 
@@ -274,6 +316,7 @@ mod tests {
             // two of a family at one number
             ("N:Weber;Anna\r\nTEL:1", "N:Weber;Otto\r\nTEL:1", Alike::Kin),
             ("N:Weber;Anna\r\nTEL:1", "N:Weber\r\nTEL:1", Alike::Kin),
+            ("N:Weber;Lena\r\nTEL:1", "N:Weber;Nela\r\nTEL:1", Alike::Kin),
             ("N:Weber;Anna", "N:Weber;Anna", Alike::Same),
             ("N:Weber;Anna", "N:Weber;Anna\r\nTEL:1", Alike::Kin),
             ("N:Ada\r\nTEL:1", "N:Bob\r\nTEL:2", Alike::No),

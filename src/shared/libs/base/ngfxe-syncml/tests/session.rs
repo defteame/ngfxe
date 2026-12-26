@@ -18,10 +18,20 @@ mod phones;
 struct Phone {
     /// What it keeps: contacts (0), dates (1) or notes (2), as the service numbers them.
     keeps: usize,
-    /// The link goes once it has the service's changes: neither side hears more of the session.
-    cut: bool,
+    /// Where its next session breaks off.
+    cut: Option<Cut>,
+    /// It was switched off in the middle of a session, and has lost its record of what changed when: its anchor is a
+    /// count begun anew, and it answers a comparison of everything with two of its entries.
+    lost: Option<u32>,
+    /// The last number it gave an entry when that happened. An entry up to it can't be deleted, nor changed but by one of
+    /// another name.
+    stiff: u32,
     /// It can't change an entry it has: 500, and the old one stays.
     fixed: bool,
+    /// It is one that says how many more contacts it has room for, of so many.
+    room: Option<usize>,
+    /// It is one of those, and doesn't say it.
+    mute: bool,
     entries: BTreeMap<u32, Vec<u8>>,
     /// Entries put, changed and deleted since the last session.
     dirty: Vec<u32>,
@@ -34,6 +44,19 @@ struct Phone {
     message: u32,
 }
 
+/// Where a session breaks off: neither side hears more of it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Cut {
+    /// Before the phone's first entry.
+    First,
+    /// After the first message of the phone's entries.
+    Mine,
+    /// In the service's entries, of which the phone has taken so many.
+    Ours(usize),
+    /// After the last entry: the service has heard what became of all, and the phone doesn't hear the end.
+    Last,
+}
+
 const URL: &str = "http://sync.operator/";
 const STORE: &str = "C:Contacts.cdb";
 
@@ -41,6 +64,7 @@ impl Phone {
     /// Its store: the service's address for it, its own, and the entries' type.
     fn store(&self) -> (&'static str, &'static str, &'static str) {
         match self.keeps {
+            0 if self.room.is_some() => ("./Contacts", "/telecom/pb.vcf", "text/x-vcard"),
             0 => ("./Contacts", STORE, "text/x-vcard"),
             1 => ("./Calendar", "C:Calendar", "text/x-vcalendar"),
             _ => ("./Notes", "/telecom/note.txt", "text/plain"),
@@ -50,11 +74,44 @@ impl Phone {
     fn put(&mut self, id: u32, card: &str) {
         self.entries.insert(id, card.as_bytes().to_vec());
         self.dirty.push(id);
+        self.lost.iter_mut().for_each(|n| *n += 1);
     }
 
     fn delete(&mut self, id: u32) {
         self.entries.remove(&id);
         self.gone.push(id);
+    }
+
+    /// It is switched off in the middle of a session: nothing it hasn't told by now will be told, and its entries are
+    /// numbered anew.
+    fn off(&mut self) {
+        (self.lost, self.last) = (Some(0), "0".to_string());
+        self.entries = (1..).zip(std::mem::take(&mut self.entries).into_values()).collect();
+        self.stiff = u32::try_from(self.entries.len()).unwrap();
+        self.dirty.clear();
+        self.gone.clear();
+    }
+
+    /// What it answers a comparison of everything with.
+    fn all(&self) -> Vec<(u32, Option<Vec<u8>>)> {
+        let mut all: Vec<_> = self.entries.iter().map(|(k, v)| (*k, Some(v.clone()))).collect();
+        if self.lost.is_some() && all.len() > 2 {
+            let middle = all.swap_remove((all.len() - 1) / 2);
+            all.truncate(1);
+            all.push(middle);
+        }
+        all
+    }
+
+    /// Its entries' contents, in order.
+    fn holds(&self) -> Vec<String> {
+        let mut v: Vec<_> = self
+            .entries
+            .values()
+            .map(|v| String::from_utf8(v.clone()).unwrap())
+            .collect();
+        v.sort();
+        v
     }
 
     /// A message of `body`, `last` the package's.
@@ -95,7 +152,10 @@ impl Phone {
     /// the service named and the number of messages.
     fn sync(&mut self, s: &mut Service, code: u32, each: usize) -> (u32, u32) {
         (self.session, self.message) = (self.session + 1, 0);
-        let next = format!("20261225T{:06}Z", self.session);
+        let next = match self.lost {
+            Some(n) => n.to_string(),
+            None => format!("20261225T{:06}Z", self.session),
+        };
         let last = self.last.clone();
         let (there, here, media) = self.store();
         let raw = self.message(true, |w, n| {
@@ -140,7 +200,7 @@ impl Phone {
         // its changes, or everything
         let all = matches!(how, 201 | 203);
         let mut changes: Vec<(u32, Option<Vec<u8>>)> = if all {
-            self.entries.iter().map(|(k, v)| (*k, Some(v.clone()))).collect()
+            self.all()
         } else if how == 205 || how == 204 {
             Vec::new()
         } else {
@@ -150,15 +210,27 @@ impl Phone {
                 .filter_map(|k| Some((*k, Some(self.entries.get(k)?.clone()))));
             put.chain(self.gone.iter().map(|k| (*k, None))).collect()
         };
+        if self.cut == Some(Cut::First) {
+            return (how, self.message);
+        }
         let mut a;
         loop {
             let rest = changes.split_off(each.min(changes.len()));
             let now = std::mem::replace(&mut changes, rest);
+            let free = self.room.filter(|_| !self.mute);
+            let free = free.map(|n| n.saturating_sub(self.entries.len()));
             let raw = self.message(changes.is_empty(), |w, n| {
                 w.open(tag::SYNC);
                 id(w, n);
                 place(w, tag::TARGET, there);
                 place(w, tag::SOURCE, here);
+                if let Some(n) = free {
+                    w.open(tag::META);
+                    w.open(tag::MEM);
+                    w.text(tag::FREE_ID, &n.to_string());
+                    w.close();
+                    w.close();
+                }
                 for (k, v) in &now {
                     w.open(if v.is_some() { tag::REPLACE } else { tag::DELETE });
                     id(w, n);
@@ -178,6 +250,9 @@ impl Phone {
             a = said(s, &raw);
             let statuses = a.commands.iter().filter(|c| c.tag == tag::STATUS).count();
             assert_eq!(statuses, now.len() + 2, "the header, the Sync and each entry");
+            if self.cut == Some(Cut::Mine) {
+                return (how, self.message);
+            }
             if changes.is_empty() {
                 break;
             }
@@ -194,27 +269,36 @@ impl Phone {
             let theirs = a.header.id.clone();
             let mut ties = Vec::new();
             let mut heard = Vec::new();
-            for c in sent.iter().flat_map(|c| &c.commands) {
+            for (n, c) in sent.iter().flat_map(|c| &c.commands).enumerate() {
+                if self.cut == Some(Cut::Ours(n)) {
+                    break;
+                }
                 let i = &c.items[0];
                 let mut code = 201;
+                let k = i.target.parse().unwrap_or(0);
+                let named = |d: &Vec<u8>| String::from_utf8_lossy(d).lines().nth(2).map(String::from);
+                let same = self.entries.get(&k).map(named) == Some(named(&i.data));
                 match c.tag {
                     tag::ADD => {
                         let k = self.entries.keys().next_back().copied().unwrap_or(0) + 1;
                         self.entries.insert(k, i.data.clone());
+                        self.lost.iter_mut().for_each(|n| *n += 1);
                         ties.push((i.source.clone(), k));
                     }
-                    tag::REPLACE if self.fixed => code = 500,
+                    tag::DELETE if k <= self.stiff => code = 500,
+                    tag::REPLACE if self.fixed || (k <= self.stiff && same) => code = 500,
+                    tag::REPLACE if !self.entries.contains_key(&k) => code = 404,
                     tag::REPLACE => {
-                        self.entries.insert(i.target.parse().unwrap(), i.data.clone());
+                        self.entries.insert(k, i.data.clone());
                     }
                     tag::DELETE => {
-                        self.entries.remove(&i.target.parse().unwrap());
+                        self.entries.remove(&k);
                     }
                     t => panic!("{t:?}"),
                 }
                 heard.push((c.id.clone(), code));
             }
-            if self.cut {
+            if matches!(self.cut, Some(Cut::Ours(_))) {
                 return (how, self.message);
             }
             let raw = self.message(!more, |w, n| {
@@ -253,6 +337,9 @@ impl Phone {
         }
         assert!(a.last);
         assert_eq!(s.session.stage, Stage::Over);
+        if self.cut == Some(Cut::Last) {
+            return (how, self.message);
+        }
         self.last = next;
         self.dirty.clear();
         self.gone.clear();
@@ -322,6 +409,39 @@ fn held_in(s: &Service, i: usize) -> Vec<String> {
         .collect();
     v.sort();
     v
+}
+
+/// The contacts that may be at the phone though it hasn't said so, by content.
+fn unsure(s: &Service) -> Vec<String> {
+    let sent = s.stores[0].entries.iter().filter(|e| e.sent && !e.gone);
+    let mut v: Vec<String> = sent.map(|e| String::from_utf8(e.data.clone()).unwrap()).collect();
+    v.sort();
+    v
+}
+
+/// The contacts whose change isn't at the phone after a session, by content.
+fn undelivered(s: &Service) -> Vec<String> {
+    let of = |id: &u32| s.stores[0].entries.iter().find(|e| e.id == *id);
+    let all = s.session.stores[0].refused.iter().filter_map(of);
+    let mut v: Vec<String> = all.map(|e| String::from_utf8(e.data.clone()).unwrap()).collect();
+    v.sort();
+    v
+}
+
+/// The service's contact with `text` changed to `to`, or deleted.
+fn change(s: &mut Service, text: &str, to: Option<&str>) {
+    let store = &mut s.stores[0];
+    store.count += 1;
+    let e = store
+        .entries
+        .iter_mut()
+        .find(|e| String::from_utf8_lossy(&e.data).contains(text));
+    let e = e.expect("the entry");
+    e.changed = store.count;
+    match to {
+        Some(d) => e.data = d.as_bytes().to_vec(),
+        None => e.gone = true,
+    }
 }
 
 /// Puts a contact into the service's store.
@@ -491,10 +611,10 @@ fn many_entries_take_several_messages() {
     assert_eq!(s.take_told(), told(40, 0, 0, 40));
 }
 
-/// A phone made anew, or taken back to an earlier state, names another last time: everything is compared, nothing is
-/// doubled, and what it lost comes back.
+/// Another phone, or one that was emptied: it names another last time and has nothing by the ids it once gave. What it
+/// has is known by its content. Whether it has the rest it doesn't say, so that goes only once a person wants it to.
 #[test]
-fn a_phone_that_lost_its_entries_gets_them_back() {
+fn what_another_phone_lacks_goes_to_it_on_request() {
     let mut s = Service::default();
     let mut p = Phone::default();
     p.put(1, &card("Ann", "100"));
@@ -507,42 +627,390 @@ fn a_phone_that_lost_its_entries_gets_them_back() {
     };
     new.put(5, &card("Ann", "100"));
     assert_eq!(new.sync(&mut s, 200, 10).0, 201);
-    assert_eq!(new.entries.len(), 2);
-    assert_eq!(held(&s).len(), 2);
-    assert_eq!(s.take_told(), told(0, 0, 0, 1));
+    let all = [card("Ann", "100"), card("Bob", "200")];
+    assert_eq!(
+        (new.entries.len(), held(&s), unsure(&s)),
+        (1, all.to_vec(), all[1..].to_vec())
+    );
+    assert_eq!(s.take_told(), told(0, 0, 0, 0));
+    s.send_unsure();
+    assert_eq!(new.sync(&mut s, 200, 10).0, 200);
+    assert_eq!((new.holds(), held(&s)), (all.to_vec(), all.to_vec()));
+    assert_eq!((s.take_told(), unsure(&s).len()), (told(0, 0, 0, 1), 0));
 }
 
-/// The link goes in the middle, when the phone has the service's changes and the service hasn't heard so: the next
-/// session compares everything, and nothing is doubled on either side. The same goes for a service taken back to what
-/// it was before that session.
+/// A session breaks off, wherever, and the next one comes to its end: no entry is lost and none is there twice. Before
+/// it, each side has added an entry, changed one and deleted one, and the service has added two more.
+///
+/// A phone that remembers what it changed ends up the same as the service. One switched off in between has lost that
+/// (`Phone::off`): what it hadn't said yet stays unknown here, an entry it may have taken isn't sent again, and one that
+/// it has keeps its old state there, where it hadn't heard of the change or the deletion before.
 #[test]
-fn a_session_cut_off_doubles_nothing() {
-    for kept in [false, true] {
-        let mut s = Service::default();
-        let mut p = Phone::default();
-        p.put(1, &card("Ann", "100"));
+fn a_session_cut_off_loses_and_doubles_nothing() {
+    let name = |k: u32| format!("N{k}");
+    let cuts = [
+        Cut::First,
+        Cut::Mine,
+        Cut::Ours(0),
+        Cut::Ours(3),
+        Cut::Ours(9),
+        Cut::Last,
+    ];
+    for (cut, off) in cuts.into_iter().flat_map(|c| [(c, false), (c, true)]) {
+        let at = format!("{cut:?}, off {off}");
+        let (mut s, mut p) = (Service::default(), Phone::default());
+        for k in 1..=8 {
+            p.put(k, &card(&name(k), "1"));
+        }
         p.sync(&mut s, 200, 10);
         s.take_told();
-        put(&mut s, &card("Bob", "200"));
-        p.put(7, &card("Cid", "300"));
-        let mut before = s.clone();
-        p.cut = true;
-        assert_eq!(p.sync(&mut s, 200, 10).0, 200);
-        assert!(s.session.running());
-        assert_eq!(p.entries.len(), 3, "Bob has come");
-        if kept {
-            before.compare_all();
-            s = before;
+        p.put(2, &card(&name(2), "1\r\nTEL:2"));
+        p.delete(3);
+        p.put(9, &card("Mine", "1"));
+        change(&mut s, "N5", Some(&card(&name(5), "1\r\nTEL:5")));
+        change(&mut s, "N6", None);
+        for n in ["Ours", "Yours", "Theirs"] {
+            put(&mut s, &card(n, "1"));
         }
-        p.cut = false;
-        assert_eq!(p.sync(&mut s, 200, 10).0, 201, "everything is compared");
-        let all = [card("Ann", "100"), card("Bob", "200"), card("Cid", "300")];
-        assert_eq!(held(&s), all);
-        assert_eq!(p.entries.len(), 3);
-        assert_eq!(s.take_told(), told(u32::from(kept), 0, 0, 0));
-        // and from then on only what changed
-        assert_eq!(p.sync(&mut s, 200, 10).0, 200);
-        assert_eq!(s.take_told(), told(0, 0, 0, 0));
+        p.cut = Some(cut);
+        p.sync(&mut s, 200, 1);
+        s.left();
+        assert!(!s.session.running());
+        if off {
+            p.off();
+        }
+        p.cut = None;
+        p.sync(&mut s, if off { 201 } else { 200 }, 10);
+        let many = |all: &[String], n: &str| all.iter().filter(|c| c.contains(&format!("N:{n}\r"))).count();
+        let (here, there) = (held(&s), p.holds());
+        for n in ["N1", "N2", "N4", "N5", "N7", "N8"] {
+            assert_eq!((many(&here, n), many(&there, n)), (1, 1), "{at}: {n}");
+        }
+        for n in ["Ours", "Yours", "Theirs"] {
+            assert_eq!(many(&here, n), 1, "{at}: {n}");
+            assert!(many(&there, n) < 2, "{at}: {n} twice at the phone");
+        }
+        assert_eq!(
+            (many(&there, "Mine"), many(&there, "N3"), many(&here, "N6")),
+            (1, 0, 0),
+            "{at}"
+        );
+        let heard = matches!(cut, Cut::Ours(3 | 9) | Cut::Last);
+        assert_eq!(many(&there, "N6"), usize::from(off && !heard), "{at}: deleted here");
+        let new = card(&name(5), "1\r\nTEL:5");
+        assert_eq!(
+            (here.contains(&new), there.contains(&new)),
+            (true, !off || heard),
+            "{at}: N5's change"
+        );
+        // the phone lacks only what isn't certain, the service only what the phone doesn't say
+        for c in here.iter().filter(|c| !there.contains(c) && !unsure(&s).contains(c)) {
+            assert!(
+                off && ["N:N2\r", "N:N3\r", "N:N5\r"].iter().any(|n| c.contains(n)),
+                "{at}: {c:?}"
+            );
+        }
+        for c in there.iter().filter(|c| !here.contains(c)) {
+            let old = ["N:N2\r", "N:Mine\r", "N:N5\r", "N:N6\r"];
+            assert!(off && old.iter().any(|n| c.contains(n)), "{at}: {c:?}");
+        }
+        if !off {
+            assert_eq!((here, unsure(&s)), (there, vec![]), "{at}");
+        }
+        // the phone says again what changes from then on
+        p.put(12, &card("New", "1"));
+        assert_eq!(p.sync(&mut s, 200, 10).0, 200, "{at}");
+        assert!(held(&s).contains(&card("New", "1")), "{at}");
+        // what isn't certain goes once a person wants it to
+        let more = unsure(&s);
+        let had = p.holds().len();
+        s.send_unsure();
+        p.sync(&mut s, 200, 10);
+        assert_eq!((p.holds().len(), unsure(&s)), (had + more.len(), vec![]), "{at}");
+    }
+}
+
+/// A phone that says less than it has never meets a service that takes its word for all of it: with two contacts, the
+/// first and the middle one, the others are neither deleted here nor sent again.
+#[test]
+fn a_short_list_deletes_and_sends_nothing() {
+    for n in 1..=9 {
+        let (mut s, mut p) = (Service::default(), Phone::default());
+        for k in 1..=n {
+            p.put(k, &card(&format!("N{k}"), "1"));
+        }
+        // the phone has forgotten already at their first session
+        p.off();
+        assert_eq!(p.sync(&mut s, 200, 10).0, 201);
+        assert_eq!(held(&s).len(), n.min(2) as usize, "{n}");
+        let there = p.holds();
+        // the service knows all of them, and the phone forgets again, twice
+        let (mut s, mut p) = (Service::default(), Phone::default());
+        for k in 1..=n {
+            p.put(k, &card(&format!("N{k}"), "1"));
+        }
+        p.sync(&mut s, 200, 10);
+        for _ in 0..3 {
+            p.off();
+            s.take_told();
+            p.sync(&mut s, 201, 10);
+            assert_eq!(s.take_told(), told(0, 0, 0, 0), "{n}");
+            assert_eq!(
+                (held(&s), p.holds(), unsure(&s)),
+                (there.clone(), there.clone(), vec![]),
+                "{n}"
+            );
+        }
+    }
+}
+
+/// A phone that has lost its record numbers its contacts anew: with an old number it would write over another one. What
+/// it lists by a new one is known by its content, or, changed on either side, by its name and its place in the order.
+#[test]
+fn an_old_number_is_never_used_again() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    for (k, n) in (1..).zip(["Ann", "Bob", "Cid", "Dan", "Eve", "Fay"]) {
+        p.put(k, &card(n, "1"));
+    }
+    p.sync(&mut s, 200, 10);
+    p.delete(2);
+    p.sync(&mut s, 200, 10);
+    // Ann changes on the phone and Cid here, both with nothing left of the old but the name; Dan and Eve here too
+    p.put(1, &card("Ann", "5"));
+    change(&mut s, "Cid", Some(&card("Cid", "6")));
+    change(&mut s, "Dan", Some(&card("Dan", "7")));
+    change(&mut s, "Eve", None);
+    p.off();
+    s.take_told();
+    assert_eq!(p.sync(&mut s, 201, 10).0, 201);
+    let there = [("Ann", "5"), ("Cid", "1"), ("Dan", "1"), ("Eve", "1"), ("Fay", "1")].map(|(n, t)| card(n, t));
+    assert_eq!(p.holds(), there, "nothing is written over another");
+    let here = [("Ann", "5"), ("Cid", "6"), ("Dan", "7"), ("Fay", "1")].map(|(n, t)| card(n, t));
+    assert_eq!(held(&s), here);
+    let refused = told(0, 1, 0, 0).into_iter().map(|t| Told { refused: 3, ..t });
+    assert_eq!(s.take_told(), refused.collect::<Vec<_>>());
+    let waits = [("Cid", "6"), ("Dan", "7"), ("Eve", "1")].map(|(n, t)| card(n, t));
+    assert_eq!(undelivered(&s), waits);
+    // Cid would be there twice if the new one went before the old one is gone; Dan's person has changed him there too
+    p.put(3, &card("Dan", "7"));
+    for _ in 0..2 {
+        p.sync(&mut s, 200, 10);
+        assert_eq!((held(&s), p.holds().len()), (here.to_vec(), 5));
+    }
+    let refused = s.take_told().into_iter().map(|t| t.refused).collect::<Vec<_>>();
+    assert_eq!(
+        (refused, undelivered(&s)),
+        (vec![2, 2], [&waits[..1], &waits[2..]].concat())
+    );
+}
+
+/// A phone that meets the service another way for the first time says that it remembers nothing, too, and has its old
+/// numbers still.
+#[test]
+fn old_numbers_that_hold_are_known() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    for (k, n) in (1..).zip(["Ann", "Bob", "Cid"]) {
+        p.put(k, &card(n, "1"));
+    }
+    p.sync(&mut s, 200, 10);
+    p.delete(1);
+    p.sync(&mut s, 200, 10);
+    change(&mut s, "Bob", Some(&card("Bob", "8")));
+    p.put(3, &card("Cid", "9"));
+    p.last = "0".to_string();
+    s.take_told();
+    assert_eq!(p.sync(&mut s, 201, 10).0, 201);
+    assert_eq!(s.take_told(), told(0, 1, 0, 1));
+    let both = vec![card("Bob", "8"), card("Cid", "9")];
+    assert_eq!((held(&s), p.holds()), (both.clone(), both));
+}
+
+/// One that remembers nothing and has nothing is another phone, or emptied: whether it is to have the contacts is a
+/// person's to say.
+#[test]
+fn a_phone_with_nothing_gets_nothing_unasked() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    let both = vec![card("Ann", "1"), card("Bob", "1")];
+    for c in &both {
+        put(&mut s, c);
+    }
+    p.sync(&mut s, 200, 10);
+    let mut p = Phone {
+        last: "0".to_string(),
+        ..Phone::default()
+    };
+    p.sync(&mut s, 201, 10);
+    assert_eq!((held(&s), unsure(&s), p.entries.len()), (both.clone(), both.clone(), 0));
+    s.send_unsure();
+    p.sync(&mut s, 200, 10);
+    assert_eq!((held(&s), unsure(&s), p.holds()), (both.clone(), vec![], both));
+}
+
+/// A phone switched off in the middle of a session names two of its contacts from then on. A service that begins anew
+/// knows nothing of the others; the phone's count of them says that there are some. So the same file, added again, goes
+/// there only once a person asks for it, however full the phone is, and whatever its person does there in between; the
+/// same where a phone that should say its count doesn't.
+#[test]
+fn a_service_that_begins_anew_doubles_nothing() {
+    let file: Vec<String> = (1..=8).map(|n| card(&format!("Name {n}"), &n.to_string())).collect();
+    let phones = [
+        (500, 0),
+        (500, 494),
+        (500, 495),
+        (1000, 495),
+        (1000, 496),
+        (1000, 700),
+        (1000, 995),
+    ];
+    for ((room, typed), mute) in phones.into_iter().flat_map(|p| [(p, false), (p, true)]) {
+        let (mut s, mut p) = (Service::default(), Phone::default());
+        (p.room, p.mute) = (Some(room), mute);
+        p.sync(&mut s, 201, 10);
+        for c in &file {
+            put(&mut s, c);
+        }
+        s.send_unsure();
+        p.cut = Some(Cut::Ours(5));
+        p.sync(&mut s, 200, 10);
+        (p.cut, s) = (None, Service::default());
+        for k in 1..=typed {
+            p.put(100 + k, &card(&format!("Typed {k}"), &format!("7{k}")));
+        }
+        p.off();
+        let there = p.holds();
+        assert_eq!(there.len(), 5 + typed as usize);
+        for c in &file {
+            put(&mut s, c);
+        }
+        let named: Vec<String> = p
+            .all()
+            .into_iter()
+            .map(|e| String::from_utf8(e.1.unwrap()).unwrap())
+            .collect();
+        let mut held_back: Vec<String> = file.iter().filter(|c| !named.contains(c)).cloned().collect();
+        let what = format!("{typed} of {room}, {mute}");
+        for how in [201, 200, 200] {
+            assert_eq!(p.sync(&mut s, how, 10).0, how, "{what}");
+            assert_eq!((unsure(&s), p.holds()), (held_back.clone(), there.clone()), "{what}");
+            assert!(s.stores[0].short, "{what}");
+        }
+        // its person deletes the second one of the file, which the service hasn't heard of, and the first, which it has;
+        // and writes two new ones
+        p.delete(1);
+        p.delete(2);
+        p.put(2001, &card("Person", "8"));
+        p.put(2002, &card("Another", "8"));
+        let there = p.holds();
+        for _ in 0..2 {
+            p.sync(&mut s, 200, 10);
+            assert_eq!((unsure(&s), p.holds()), (held_back.clone(), there.clone()), "{what}");
+        }
+        assert!(
+            !held(&s).contains(&file[0]) && held(&s).contains(&card("Person", "8")),
+            "{what}"
+        );
+        // one that is new to both all the same: it may be there, for all the service knows
+        let last = card("Zoe", "9");
+        put(&mut s, &last);
+        held_back.push(last.clone());
+        p.sync(&mut s, 200, 10);
+        assert_eq!((unsure(&s), p.holds()), (held_back, there), "{what}");
+        s.send_unsure();
+        p.sync(&mut s, 200, 10);
+        assert_eq!((unsure(&s), p.holds().contains(&last)), (vec![], true), "{what}");
+        // the person has looked: what is added from now on goes at once
+        let later = card("Zuzana", "10");
+        put(&mut s, &later);
+        p.sync(&mut s, 200, 10);
+        assert_eq!((unsure(&s), p.holds().contains(&later)), (vec![], true), "{what}");
+    }
+}
+
+/// Its first session, cut off after the first of its messages: what it had no time to name may be what is new here.
+#[test]
+fn a_first_list_cut_off_doubles_nothing() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    p.room = Some(1000);
+    for n in 1..=9 {
+        p.put(n, &card(&format!("Name {n}"), &n.to_string()));
+    }
+    put(&mut s, &card("Name 8", "8"));
+    p.cut = Some(Cut::Mine);
+    p.sync(&mut s, 200, 4);
+    p.cut = None;
+    p.off();
+    let there = p.holds();
+    for code in [201, 200, 200] {
+        p.sync(&mut s, code, 4);
+        assert_eq!((unsure(&s), p.holds()), (vec![card("Name 8", "8")], there.clone()));
+        assert!(s.stores[0].short);
+    }
+}
+
+/// A phone that has never been switched off in the middle of one names all it has, be it two contacts or a full book, and
+/// gets what is new here at once, also after its person has deleted some and written others. It gets it after a session
+/// cut off too, where all it has was known before.
+#[test]
+fn a_phone_whose_contacts_are_known_gets_what_is_new() {
+    let phones = (0..5).flat_map(|n| [(n, 500), (n, 1000)]);
+    for (n, room) in phones.chain([(499, 500), (500, 1000), (501, 1000)]) {
+        let (mut s, mut p) = (Service::default(), Phone::default());
+        (p.room, p.last) = (Some(room), "0".to_string());
+        for k in 1..=n {
+            p.put(k, &card(&format!("Name {k}"), &k.to_string()));
+        }
+        put(&mut s, &card("Zoe", "9000"));
+        p.sync(&mut s, 201, 10);
+        assert_eq!((unsure(&s), s.stores[0].short), (vec![], false), "{n} of {room}");
+        assert_eq!(
+            (p.holds(), p.entries.len()),
+            (held(&s), n as usize + 1),
+            "{n} of {room}"
+        );
+        p.delete(1);
+        p.put(2001, &card("Person", "9001"));
+        put(&mut s, &card("Zora", "9002"));
+        p.sync(&mut s, 200, 10);
+        assert_eq!((unsure(&s), p.holds()), (vec![], held(&s)), "{n} of {room}");
+        let there = p.entries.len();
+        for k in 1..=5 {
+            put(&mut s, &card(&format!("Zuzana {k}"), &format!("901{k}")));
+        }
+        p.put(2010, &card("Typed", "9020"));
+        p.cut = Some(Cut::First);
+        p.sync(&mut s, 200, 10);
+        p.cut = None;
+        p.off();
+        p.sync(&mut s, 201, 10);
+        assert_eq!((unsure(&s), p.entries.len()), (vec![], there + 6), "{n} of {room}");
+    }
+}
+
+/// A phone that can't change a contact is to get a new one in its place. Its person changes the old one before that: there
+/// is one all the same, as the person has it.
+#[test]
+fn a_change_of_one_that_is_to_be_replaced_doubles_nothing() {
+    for tel in ["7", "8"] {
+        let (mut s, mut p) = (Service::default(), Phone::default());
+        p.fixed = true;
+        p.put(1, &card("Ann", "1"));
+        p.sync(&mut s, 200, 10);
+        change(&mut s, "Ann", Some(&card("Ann", "7")));
+        p.sync(&mut s, 200, 10);
+        assert_eq!(
+            (p.holds(), undelivered(&s)),
+            (vec![card("Ann", "1")], vec![card("Ann", "7")])
+        );
+        p.put(1, &card("Ann", tel));
+        for _ in 0..2 {
+            p.sync(&mut s, 200, 10);
+            let one = vec![card("Ann", tel)];
+            assert_eq!(
+                (held(&s), p.holds(), undelivered(&s)),
+                (one.clone(), one, vec![]),
+                "{tel}"
+            );
+        }
     }
 }
 
@@ -557,9 +1025,10 @@ fn what_the_phone_wrote_anew_is_not_doubled() {
     p.sync(&mut s, 200, 10);
     s.take_told();
     put(&mut s, &card("Cid", "300"));
-    p.cut = true;
+    p.cut = Some(Cut::Ours(9));
     p.sync(&mut s, 200, 10);
     assert_eq!(p.entries.len(), 3, "Cid has come");
+    assert_eq!(unsure(&s), [card("Cid", "300")]);
     // Bob and Cid in the phone's words, another number for Ann
     let words = [
         (1, "Weber;Ann;;;", "111"),
@@ -569,18 +1038,13 @@ fn what_the_phone_wrote_anew_is_not_doubled() {
     for (id, name, tel) in words {
         p.put(id, &card(name, tel));
     }
-    assert_eq!(p.sync(&mut s, 200, 10).0, 201);
-    p.cut = false;
-    assert_eq!(p.sync(&mut s, 200, 10).0, 201, "everything again");
+    assert_eq!(p.sync(&mut s, 200, 10).0, 201, "Cid may be there");
+    p.cut = None;
+    assert_eq!(p.sync(&mut s, 200, 10).0, 200);
     let mut all = words.map(|(_, name, tel)| card(name, tel));
     all.sort();
     assert_eq!(held(&s), all);
-    assert_eq!(p.entries.len(), 3);
-    assert_eq!(
-        s.take_told(),
-        told(0, 0, 0, 0),
-        "Ann's number came with the session cut off"
-    );
+    assert_eq!((p.entries.len(), unsure(&s).len()), (3, 0));
     assert_eq!(p.sync(&mut s, 200, 10).0, 200);
     p.put(1, &card("Weber;Ann;;;", "112"));
     p.last.clear();
@@ -619,8 +1083,8 @@ fn a_contact_both_had_keeps_the_numbers_of_both() {
     );
 }
 
-/// A contact put on both sides since they last met is one, with the numbers of both. What the phone has twice of its
-/// own stays twice.
+/// A contact put on both sides since they last met is one, with the numbers of both. What the phone has twice is one
+/// here, and changes there twice.
 #[test]
 fn a_contact_new_on_both_sides_is_one() {
     let (mut s, mut p) = (Service::default(), Phone::default());
@@ -634,18 +1098,9 @@ fn a_contact_new_on_both_sides_is_one() {
     p.put(3, &two("100", "500"));
     p.put(4, &card(";Ida;;;", "400"));
     assert_eq!(p.sync(&mut s, 200, 10).0, 200, "only what changed");
-    assert_eq!(
-        s.take_told(),
-        told(1, 0, 0, 1),
-        "the phone's second Ida, and Ann's number to it"
-    );
+    assert_eq!(s.take_told(), told(0, 0, 0, 1), "Ann's number goes to it");
     let ann = two("100", "500").replace("END:", "TEL:200\r\nEND:");
-    let mut all = [
-        card("Bob", "300"),
-        card(";Ida;;;", "400"),
-        card(";Ida;;;", "400"),
-        ann.clone(),
-    ];
+    let mut all = [card("Bob", "300"), card(";Ida;;;", "400"), ann.clone()];
     all.sort();
     assert_eq!(held(&s), all);
     assert_eq!((p.entries.len(), &p.entries[&3]), (4, &ann.into_bytes()));
@@ -679,7 +1134,8 @@ fn a_change_refused_comes_as_a_new_entry() {
     assert_eq!(s.stores[0].entries.len(), 1);
 }
 
-/// The one-way kinds: the phone's replace the service's (203), the service's the phone's (205).
+/// The one-way kinds: with 203 only the phone sends, and what it doesn't name stays here; with 205 the phone begins
+/// with nothing and has what the service has.
 #[test]
 fn one_side_can_replace_the_other() {
     let mut s = Service::default();
@@ -687,11 +1143,11 @@ fn one_side_can_replace_the_other() {
     p.put(1, &card("Ann", "100"));
     put(&mut s, &card("Old", "1"));
     assert_eq!(p.sync(&mut s, 203, 10).0, 203);
-    assert_eq!(held(&s), [card("Ann", "100")]);
+    let all = [card("Ann", "100"), card("Old", "1")];
+    assert_eq!((held(&s), p.holds()), (all.to_vec(), all[..1].to_vec()));
     p.put(3, &card("Lost", "3"));
     assert_eq!(p.sync(&mut s, 205, 10).0, 205);
-    assert_eq!(p.entries.len(), 1);
-    assert_eq!(held(&s), [card("Ann", "100")]);
+    assert_eq!((held(&s), p.holds()), (all.to_vec(), all.to_vec()));
 }
 
 /// An entry in pieces (`MoreData`) is one entry; a store nobody knows is 404; what is no message is refused.
@@ -750,6 +1206,50 @@ fn pieces_strangers_and_nonsense() {
     assert_eq!(codes(&said(&mut s, &one)), ["200", "200", "213"]);
     assert_eq!(codes(&said(&mut s, &two)), ["200", "200", "201"]);
     assert_eq!(held(&s), ["BEGIN:VCARD\r\nN:Ann\r\nEND:VCARD"]);
+}
+
+/// A phone that sends its first contact again and again gets no answer in the end, and what it had sent stays.
+#[test]
+fn a_phone_without_end_is_stopped() {
+    let (mut s, mut p) = (Service::default(), Phone::default());
+    p.put(0, &card("Ann", "100"));
+    let raw = p.message(true, |w, n| {
+        w.open(tag::ALERT);
+        id(w, n);
+        w.text(tag::DATA, "201");
+        w.open(tag::ITEM);
+        place(w, tag::TARGET, "contacts");
+        place(w, tag::SOURCE, "/telecom/pb.vcf");
+        w.close();
+        w.close();
+    });
+    said(&mut s, &raw);
+    let mut answers = 0;
+    let end = loop {
+        let raw = p.message(false, |w, n| {
+            w.open(tag::SYNC);
+            id(w, n);
+            place(w, tag::TARGET, "contacts");
+            place(w, tag::SOURCE, "/telecom/pb.vcf");
+            for _ in 0..20 {
+                w.open(tag::ADD);
+                id(w, n);
+                w.open(tag::ITEM);
+                place(w, tag::SOURCE, "0");
+                w.opaque(tag::DATA, card("Ann", "100").as_bytes());
+                w.close();
+                w.close();
+            }
+            w.close();
+        });
+        match s.answer(&raw) {
+            Ok(_) => answers += 1,
+            Err(e) => break e,
+        }
+        assert!(answers < 9, "without end");
+    };
+    assert_eq!((answers, end), (3, Refused::Endless));
+    assert_eq!((s.session.stage, held(&s)), (Stage::Ended, vec![card("Ann", "100")]));
 }
 
 /// The phone ends a session before its end (alert 223): it is no longer at it, and what it had sent stays.

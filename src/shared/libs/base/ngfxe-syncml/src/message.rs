@@ -46,6 +46,8 @@ pub struct Meta {
     pub last: String,
     /// The anchor of this one.
     pub next: String,
+    /// How many more entries the sender's store has room for.
+    pub free: Option<u32>,
 }
 
 /// An item: an entry, or what an alert is about.
@@ -113,6 +115,7 @@ fn meta(e: &Element) -> Meta {
         kind: word(e, &[tag::META, tag::TYPE]),
         last: word(e, &[tag::META, tag::ANCHOR, tag::LAST]),
         next: word(e, &[tag::META, tag::ANCHOR, tag::NEXT]),
+        free: word(e, &[tag::META, tag::MEM, tag::FREE_ID]).parse().ok(),
     }
 }
 

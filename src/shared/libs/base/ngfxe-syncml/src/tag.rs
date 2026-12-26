@@ -104,10 +104,14 @@ tags! {
     ANCHOR = 1 0x05;
     /// `Format`.
     FORMAT = 1 0x07;
+    /// `FreeID`.
+    FREE_ID = 1 0x08;
     /// `Last`.
     LAST = 1 0x0A;
     /// `MaxMsgSize`.
     MAX_MSG_SIZE = 1 0x0C;
+    /// `Mem`.
+    MEM = 1 0x0D;
     /// `Next`.
     NEXT = 1 0x0F;
     /// `Size`.

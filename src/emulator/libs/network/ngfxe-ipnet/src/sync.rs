@@ -262,6 +262,14 @@ impl Sync {
                 a.what = format!("SyncML message {}", self.service.session.messages);
                 a
             }
+            Err(Refused::Endless) => {
+                self.n_refused = self.n_refused.wrapping_add(1);
+                self.news = News::Entries;
+                self.notes.push(String::from(
+                    "the operator's Sync service: the phone sends the same entry without end: the synchronisation is over",
+                ));
+                plain(500, "the same entry without end\n")
+            }
             Err(Refused::NotSyncml) => {
                 self.n_refused = self.n_refused.wrapping_add(1);
                 self.notes.push(format!(

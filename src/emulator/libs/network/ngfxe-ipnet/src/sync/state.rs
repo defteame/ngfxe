@@ -12,7 +12,7 @@ use ngfxe_emu_core::ResultCode;
 use ngfxe_emu_core::visit::{Bound, visit_bytes, visit_list};
 use ngfxe_emu_state::{Skip, Visit, Visitor};
 use ngfxe_syncml::message::WORD_MAX;
-use ngfxe_syncml::{Entry, ITEMS_MAX, OCTETS_MAX, STORES, Session, Stage, Store, Syncing, Waited};
+use ngfxe_syncml::{Entry, ITEMS_MAX, OCTETS_MAX, Old, STORES, Session, Stage, Store, Syncing, Waited};
 
 use super::{News, Sync, Wait};
 
@@ -49,6 +49,10 @@ fn entry(e: &mut Entry, v: &mut dyn Visitor) {
     number(v, &mut e.id, "e.id");
     v.field("e.changed");
     v.u64(&mut e.changed);
+    v.field("e.there");
+    v.u64(&mut e.there);
+    v.field("e.sent");
+    v.bool(&mut e.sent);
     v.field("e.gone");
     v.bool(&mut e.gone);
     text(v, &mut e.kind, "an entry's type", "e.kind");
@@ -71,15 +75,14 @@ fn store(s: &mut Store, v: &mut dyn Visitor) {
     v.field("s.count");
     v.u64(&mut s.count);
     number(v, &mut s.ids, "s.ids");
-    v.field("s.synced");
-    v.u64(&mut s.synced);
     text(v, &mut s.anchor, "an anchor", "s.anchor");
+    text(v, &mut s.before, "an anchor", "s.before");
     let each = |m: &mut (String, u32), v: &mut dyn Visitor| {
         text(v, &mut m.0, "a phone's id", "m.phone");
         number(v, &mut m.1, "m.id");
     };
     let words = Bound::Of("a store's ids");
-    visit_list(
+    if !visit_list(
         v,
         &mut s.map,
         ITEMS_MAX,
@@ -87,7 +90,28 @@ fn store(s: &mut Store, v: &mut dyn Visitor) {
         words,
         <(String, u32)>::default,
         each,
-    );
+    ) {
+        return;
+    }
+    if !visit_list(
+        v,
+        &mut s.old,
+        ITEMS_MAX,
+        "s.old_n",
+        Bound::Of("a store's old entries"),
+        Old::default,
+        |o, v| {
+            number(v, &mut o.id, "o.id");
+            number(v, &mut o.was, "o.was");
+            number(v, &mut o.most, "o.most");
+        },
+    ) {
+        return;
+    }
+    v.field("s.short");
+    v.bool(&mut s.short);
+    v.field("s.seen");
+    v.bool(&mut s.seen);
 }
 
 fn syncing(s: &mut Syncing, v: &mut dyn Visitor) {
@@ -95,6 +119,15 @@ fn syncing(s: &mut Syncing, v: &mut dyn Visitor) {
     number(v, &mut s.how, "y.how");
     text(v, &mut s.theirs, "a store's name", "y.theirs");
     text(v, &mut s.next, "an anchor", "y.next");
+    v.field("y.met");
+    v.bool(&mut s.met);
+    number(v, &mut s.known, "y.known");
+    let (mut says, mut free) = (s.free.is_some(), s.free.unwrap_or(0));
+    v.field("y.free_said");
+    v.bool(&mut says);
+    number(v, &mut free, "y.free");
+    s.free = says.then_some(free);
+    number(v, &mut s.again, "y.again");
     if !(numbers(v, &mut s.had, "y.had_n", "y.had", "the entries the phone sent")
         && numbers(v, &mut s.left, "y.left_n", "y.left", "the entries to send")
         && numbers(v, &mut s.refused, "y.refused_n", "y.refused", "the entries refused"))
@@ -111,6 +144,7 @@ fn waited(w: &mut Waited, v: &mut dyn Visitor) {
     number(v, &mut w.command, "w.command");
     number(v, &mut w.store, "w.store");
     number(v, &mut w.entry, "w.entry");
+    text(v, &mut w.phone, "a phone's id", "w.phone");
 }
 
 fn session(s: &mut Session, v: &mut dyn Visitor) {

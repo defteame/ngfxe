@@ -11,8 +11,8 @@ use alloc::format;
 use alloc::string::{String, ToString as _};
 use alloc::vec::Vec;
 
-use crate::alike::{Alike, alike, joined, said};
 use crate::message::{self, Command, Header, Item, Message};
+use crate::store::{Gives, Store};
 use crate::tag::{self, Tag, devinf};
 use crate::wbxml::Writer;
 
@@ -22,6 +22,13 @@ pub const TYPE_WBXML: &str = "application/vnd.syncml+wbxml";
 const TYPE_DEVINF: &str = "application/vnd.syncml-devinf+wbxml";
 /// Where a device's description is asked for and given.
 const DEVINF: &str = "./devinf11";
+
+/// What the phones call their contacts that say in each session how many more they have room for (`Mem`'s `FreeID`), and
+/// what there is room for: 500 contacts, on the 6230 1,000, one less for each it has \[C:run: the 6220, 6610i, 7250i,
+/// 5140, 3220, 6020 and 6230\].
+const IRMC: &str = "/telecom/";
+const BOOK: usize = 500;
+
 /// The service's name for itself where it speaks first.
 const SERVICE: &str = "ngfxe";
 /// The entries a store holds, at most \[S\].
@@ -32,6 +39,9 @@ pub const OCTETS_MAX: usize = 4 * 1024 * 1024;
 const LARGEST: usize = 8_000;
 /// Room kept in a message for its end and the next command's frame, octets \[S\].
 const ROOM: usize = 256;
+
+/// The entries sent again by which a phone is known to send them without end \[S\]: more than two messages carry.
+const AGAIN_MAX: u32 = 60;
 
 /// How many stores there are.
 pub const STORES: usize = 3;
@@ -70,142 +80,25 @@ struct StoreKind {
     words: &'static [&'static str],
 }
 
+/// How many contacts a phone has that says so ([`IRMC`]), with room for `free` more: `there` at least, as many are known
+/// to be there. One that doesn't say may have any number. A 6230 with 500 more than `there` counts as one with `there`:
+/// its room is no part of what it says \[D\].
+fn has(free: Option<u32>, there: usize) -> usize {
+    let free = free.and_then(|n| usize::try_from(n).ok());
+    // no room at all: it is full
+    let Some(taken) = free.and_then(|n| n.max(1).checked_next_multiple_of(BOOK)?.checked_sub(n)) else {
+        return usize::MAX;
+    };
+    let more = there.saturating_sub(taken).div_ceil(BOOK);
+    taken.saturating_add(more.saturating_mul(BOOK))
+}
+
 /// The store an address names, at the service or else at the phone.
 fn store_of(target: &str, source: &str) -> Option<usize> {
     [target, source].iter().find_map(|a| {
         let a = a.to_ascii_lowercase();
         KINDS.iter().position(|k| k.words.iter().any(|w| a.contains(w)))
     })
-}
-
-/// An entry of a store.
-#[derive(Clone, PartialEq, Eq, Default)]
-pub struct Entry {
-    /// The service's id for it.
-    pub id: u32,
-    /// The store's count at its last change.
-    pub changed: u64,
-    /// It was deleted: kept until the phone has heard.
-    pub gone: bool,
-    /// Its media type.
-    pub kind: String,
-    /// Its content.
-    pub data: Vec<u8>,
-}
-
-/// Its content's length alone: somebody's contact has no place in a log.
-impl core::fmt::Debug for Entry {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Entry")
-            .field("id", &self.id)
-            .field("changed", &self.changed)
-            .field("gone", &self.gone)
-            .field("kind", &self.kind)
-            .field("octets", &self.data.len())
-            .finish()
-    }
-}
-
-/// A store: its entries, and what the phone and the service know of each other's.
-#[derive(Clone, PartialEq, Eq, Debug, Default)]
-pub struct Store {
-    /// The entries.
-    pub entries: Vec<Entry>,
-    /// The changes so far.
-    pub count: u64,
-    /// The last id given.
-    pub ids: u32,
-    /// The count at the last synchronisation.
-    pub synced: u64,
-    /// The phone's anchor of it; empty: never synchronised.
-    pub anchor: String,
-    /// The phone's id of each entry it has.
-    pub map: Vec<(String, u32)>,
-}
-
-impl Store {
-    fn change(&mut self) -> u64 {
-        self.count = self.count.saturating_add(1);
-        self.count
-    }
-
-    fn entry(&mut self, id: u32) -> Option<&mut Entry> {
-        self.entries.iter_mut().find(|e| e.id == id)
-    }
-
-    /// The service's id of the entry the phone calls `phone`.
-    fn known(&self, phone: &str) -> Option<u32> {
-        self.map.iter().find(|m| m.0 == phone).map(|m| m.1)
-    }
-
-    /// The phone's id of the entry `id`.
-    fn theirs(&self, id: u32) -> Option<&str> {
-        self.map.iter().find(|m| m.1 == id).map(|m| m.0.as_str())
-    }
-
-    fn tie(&mut self, phone: &str, id: u32) {
-        self.map.retain(|m| m.0 != phone && m.1 != id);
-        self.map.push((String::from(phone), id));
-    }
-
-    fn put(&mut self, kind: &str, data: &[u8]) -> u32 {
-        let changed = self.change();
-        self.ids = self.ids.saturating_add(1);
-        self.entries.push(Entry {
-            id: self.ids,
-            changed,
-            gone: false,
-            kind: String::from(kind),
-            data: data.to_vec(),
-        });
-        self.ids
-    }
-
-    fn remove(&mut self, id: u32) {
-        let changed = self.change();
-        if let Some(e) = self.entry(id) {
-            (e.gone, e.changed) = (true, changed);
-            e.data = Vec::new();
-        }
-    }
-
-    /// The entry that is the same as `data`, which the phone calls `phone`, or else the one the phone had by that id
-    /// and has changed; none of those in `had`. `i`: the store's number.
-    fn twin(&self, i: usize, phone: &str, data: &[u8], had: &[u32]) -> Option<(u32, Alike)> {
-        let left = |e: &&Entry| !e.gone && !had.contains(&e.id);
-        let old = self.known(phone);
-        let old = self.entries.iter().filter(left).find(|e| Some(e.id) == old);
-        let old = old.map(|e| (e.id, alike(i, &e.data, data)));
-        let same = || {
-            let e = self.entries.iter().filter(left);
-            let mut e = e.map(|e| (e.id, alike(i, &e.data, data)));
-            e.find(|e| e.1 == Alike::Same)
-        };
-        old.filter(|o| o.1 == Alike::Same)
-            .or_else(same)
-            .or(old.filter(|o| o.1 == Alike::Kin))
-    }
-
-    /// The entry that is the same as `data` and that the phone hasn't got yet: new on both sides since they last met.
-    /// None of those in `had`. `i`: the store's number.
-    fn unmet(&self, i: usize, data: &[u8], had: &[u32]) -> Option<u32> {
-        let left = |e: &&Entry| !e.gone && !had.contains(&e.id) && self.theirs(e.id).is_none();
-        let mut left = self.entries.iter().filter(left);
-        left.find(|e| alike(i, &e.data, data) == Alike::Same).map(|e| e.id)
-    }
-
-    /// The entry `id`, which the phone has, becomes a new one, whose id is returned: the phone hears of a deletion and
-    /// an addition.
-    fn renew(&mut self, id: u32) -> Option<u32> {
-        self.theirs(id)?;
-        if self.entries.len() >= ITEMS_MAX {
-            return None;
-        }
-        let e = self.entry(id).filter(|e| !e.gone)?;
-        let (kind, data) = (e.kind.clone(), e.data.clone());
-        self.remove(id);
-        Some(self.put(&kind, &data))
-    }
 }
 
 /// One store's part in a session.
@@ -219,11 +112,19 @@ pub struct Syncing {
     pub theirs: String,
     /// The phone's anchor of this synchronisation.
     pub next: String,
+    /// Both sides remember the same last one.
+    pub met: bool,
+    /// How many entries the phone sent by the ids it had for them.
+    pub known: u32,
+    /// How many more entries the phone says it has room for.
+    pub free: Option<u32>,
+    /// How many times the phone sent an entry it had sent before.
+    pub again: u32,
     /// The entries the phone sent or that match its own.
     pub had: Vec<u32>,
     /// The entries still to send.
     pub left: Vec<u32>,
-    /// The entries the phone refused.
+    /// The entries the phone refused; once the session is over, all whose change isn't at the phone.
     pub refused: Vec<u32>,
     /// Entries added, changed and deleted by the phone, sent to it, and refused by it.
     pub counts: [u32; 5],
@@ -271,6 +172,8 @@ pub struct Waited {
     pub store: u32,
     /// The entry.
     pub entry: u32,
+    /// The phone's id of it; empty for one it is to add.
+    pub phone: String,
 }
 
 /// A session with a phone.
@@ -333,6 +236,9 @@ pub enum Unput {
 pub enum Refused {
     /// It is no SyncML 1.1 message in WBXML.
     NotSyncml,
+    /// The phone sends one entry again and again, and would never come to an end: a 6220 of software 4.08 that went off
+    /// in the middle of a session calls every contact 0 and sends the first \[C:run\].
+    Endless,
 }
 
 /// The service.
@@ -487,7 +393,6 @@ impl Service {
         if asked.is_empty() {
             return None;
         }
-        self.leave();
         self.session = Session {
             id: String::from(session),
             messages: 1,
@@ -522,11 +427,24 @@ impl Service {
         Some(a.w.finish())
     }
 
+    /// The phone has left the session before its end.
+    pub fn left(&mut self) {
+        if self.session.running() {
+            self.session.stage = Stage::Ended;
+        }
+    }
+
+    /// The entries that may be at the phone though it hasn't said so ([`Entry::sent`](crate::Entry::sent)) go to it
+    /// with the next synchronisation all the same: a phone that has one then has it twice.
+    pub fn send_unsure(&mut self) {
+        self.stores.iter_mut().for_each(Store::again);
+    }
+
     /// The answer to a phone's message.
     ///
     /// # Errors
     ///
-    /// The octets are no SyncML 1.1 message.
+    /// The octets are no SyncML 1.1 message, or the phone sends the same without end: the session is over then.
     pub fn answer(&mut self, raw: &[u8]) -> Result<Vec<u8>, Refused> {
         let m = message::read(raw).ok_or(Refused::NotSyncml)?;
         let h = &m.header;
@@ -539,7 +457,6 @@ impl Service {
         }
         // a session of its own number, or the same number begun anew
         else if h.session != self.session.id || h.source != self.session.phone || h.id == "1" {
-            self.leave();
             self.session = Session {
                 id: h.session.clone(),
                 phone: h.source.clone(),
@@ -555,6 +472,10 @@ impl Service {
         let notes = m.commands.iter().any(asks_for_notes);
         for c in &m.commands {
             next_wanted |= self.command(&mut a, h, c, notes);
+        }
+        if self.session.stores.iter().any(|s| s.again > AGAIN_MAX) {
+            self.left();
+            return Err(Refused::Endless);
         }
         let done = self.advance(&m, next_wanted);
         self.send(&mut a);
@@ -575,27 +496,6 @@ impl Service {
         a.w.close();
         a.w.close();
         Ok(a.w.finish())
-    }
-
-    /// A new session begins: a store whose last one was broken off after the service's changes had gone out is compared
-    /// whole in the next. The phone may have the entries without the service having heard their ids.
-    fn leave(&mut self) {
-        if !matches!(self.session.stage, Stage::Results | Stage::Ended) {
-            return;
-        }
-        for s in &self.session.stores {
-            if let Some(store) = usize::try_from(s.store).ok().and_then(|i| self.stores.get_mut(i)) {
-                store.anchor.clear();
-            }
-        }
-    }
-
-    /// Forgets the last time the phone and the service met, so that the next session compares every store whole: for
-    /// stores kept from before a session that never came to its end.
-    pub fn compare_all(&mut self) {
-        for s in &mut self.stores {
-            s.anchor.clear();
-        }
     }
 
     /// The message's head: the header, and the status of the phone's.
@@ -633,6 +533,9 @@ impl Service {
                 });
                 let code = if i.is_some() { 200 } else { 404 };
                 a.status(&h.id, &c.id, tag::SYNC, (&c.target, &c.source), code, None);
+                if let Some(s) = i.and_then(|i| self.session.stores.get_mut(i)) {
+                    s.free = c.meta.free.or(s.free);
+                }
                 for e in &c.commands {
                     self.change(a, h, i, e, 0);
                 }
@@ -676,16 +579,21 @@ impl Service {
             a.status(&h.id, &c.id, tag::ALERT, (&item.target, &item.source), 404, None);
             return false;
         };
-        // the phone and the service remember the same last time, or everything is compared
-        let strangers = store.anchor.is_empty() || store.anchor != item.meta.last;
-        let how = if strangers && matches!(code, 200 | 202 | 204) {
+        // the phone and the service remember the same last time, or everything is compared. A phone's anchor is its
+        // count of changes. One that has lost its record counts from 0 again, and asks for the comparison itself, as it
+        // doesn't the first time \[C:run\]: it still says what changes from then on, but not all it has
+        let last = item.meta.last.as_str();
+        if code == 201 && last == "0" {
+            store.forget();
+        }
+        let met = store.met(last);
+        // what may be at the phone shows in a list of everything, if that is one
+        let ask = store.unsure() && !store.short && last != "0";
+        let how = if (!met || ask) && matches!(code, 200 | 202 | 204) {
             201
         } else {
             code
         };
-        if how == 203 {
-            store.entries.clear();
-        }
         let status = if how == code { 200 } else { 508 };
         a.status(
             &h.id,
@@ -695,15 +603,7 @@ impl Service {
             status,
             Some(&item.meta.next),
         );
-        let last = store.anchor.clone();
-        if !matches!(how, 200 | 202 | 204) {
-            // cut off before its end, this session is followed by one that compares everything
-            store.anchor.clear();
-            // the phone's ids from before are the first to compare by
-            if how != 201 {
-                store.map.clear();
-            }
-        }
+        let last = if met { last } else { store.anchor.as_str() };
         a.w.open(tag::ALERT);
         a.number();
         a.w.text(tag::DATA, &how.to_string());
@@ -713,7 +613,7 @@ impl Service {
         a.w.open(tag::META);
         a.w.open(tag::ANCHOR);
         if !last.is_empty() {
-            a.w.text(tag::LAST, &last);
+            a.w.text(tag::LAST, last);
         }
         a.w.text(tag::NEXT, &item.meta.next);
         a.w.close();
@@ -727,6 +627,7 @@ impl Service {
             how,
             theirs: item.source,
             next: item.meta.next,
+            met,
             ..Syncing::default()
         });
         false
@@ -757,7 +658,13 @@ impl Service {
         let Some(sync) = self.session.stores.get(i) else {
             return 404;
         };
-        let (store, how) = (usize::try_from(sync.store).unwrap_or(usize::MAX), sync.how);
+        let store = usize::try_from(sync.store).unwrap_or(usize::MAX);
+        let gives = match sync.how {
+            201 => Gives::All { same: sync.met },
+            // its ids are nobody's here
+            203 if !sync.met => Gives::All { same: false },
+            _ => Gives::Changes,
+        };
         let id = if item.source.is_empty() {
             &item.target
         } else {
@@ -776,7 +683,6 @@ impl Service {
             self.session.part = Some((u32::try_from(store).unwrap_or(0), id.clone(), data));
             return 213;
         }
-        let had = sync.had.clone();
         let kind = if item.meta.kind.is_empty() {
             &c.meta.kind
         } else {
@@ -785,58 +691,26 @@ impl Service {
         let Some(s) = self.stores.get_mut(store) else {
             return 404;
         };
-        // an entry both have is tied, not doubled: any where everything is compared, else one new on both sides
-        let (known, twin) = match s.known(id) {
-            known if how == 201 && known.is_none_or(|e| !had.contains(&e)) => match s.twin(store, id, &data, &had) {
-                Some((e, Alike::Same)) => (None, Some(e)),
-                found => (found.map(|f| f.0), None),
-            },
-            None => (None, s.unmet(store, &data, &had)),
-            known => (known, None),
-        };
-        let mut owed = false;
-        let (n, code, entry) = match (c.tag, known) {
-            (tag::DELETE, None) => (None, 211, None),
-            (tag::DELETE, Some(e)) => {
-                s.remove(e);
-                s.map.retain(|m| m.1 != e);
-                (Some(2), 200, Some(e))
-            }
-            (tag::ADD | tag::REPLACE, Some(e)) => {
-                let changed = s.change();
-                if let Some(x) = s.entry(e) {
-                    let data = said(&x.data, &data).unwrap_or(data);
-                    (x.data, x.changed, x.gone) = (data, changed, false);
-                    x.kind.clone_from(kind);
-                }
-                (Some(1), 200, Some(e))
-            }
-            (tag::ADD | tag::REPLACE, None) => {
-                let e = match twin {
-                    Some(e) => {
-                        // tied for the first time: what the phone's lacks isn't lost, but goes to it
-                        let first = s.known(id) != Some(e);
-                        if let Some(x) = s.entry(e) {
-                            let data = said(&x.data, &data).unwrap_or(data);
-                            let both = (first && x.kind == *kind).then(|| joined(&x.data, &data)).flatten();
-                            owed = both.is_some();
-                            x.data = both.unwrap_or(data);
-                        }
-                        e
-                    }
-                    None => s.put(kind, &data),
-                };
-                s.tie(id, e);
-                (twin.is_none().then_some(0), 201, Some(e))
+        let known = s.known(id);
+        let (n, code, entry) = match c.tag {
+            tag::DELETE => (
+                s.dropped(id).then_some(2),
+                if known.is_some() { 200 } else { 211 },
+                None,
+            ),
+            tag::ADD | tag::REPLACE => {
+                let (e, n) = s.take(store, id, kind, data, gives);
+                (n, if known.is_some() { 200 } else { 201 }, Some(e))
             }
             _ => (None, 406, None),
         };
         if let Some(sync) = self.session.stores.get_mut(i) {
+            sync.again = sync
+                .again
+                .saturating_add(u32::from(entry.is_some_and(|e| sync.had.contains(&e))));
             if let Some(e) = entry.filter(|e| !sync.had.contains(e)) {
                 sync.had.push(e);
-            }
-            if let Some(e) = entry.filter(|_| owed) {
-                sync.left.push(e);
+                sync.known = sync.known.saturating_add(u32::from(known == entry));
             }
             if let Some(c) = n.and_then(|n| sync.counts.get_mut(n)) {
                 *c = c.saturating_add(1);
@@ -857,25 +731,51 @@ impl Service {
             return;
         };
         let w = self.session.waited.swap_remove(at);
-        let code = c.data.parse::<u32>();
-        // taken, there already, or gone already
-        let taken = matches!(code, Ok(200..=299 | 418));
-        if let Some(s) = self.session.stores.iter_mut().find(|s| s.store == w.store) {
-            if taken {
-                if let Some(n) = s.counts.get_mut(3) {
-                    *n = n.saturating_add(1);
-                }
-            } else {
-                // a change the phone can't make, as a 5140 with a contact that lost its e-mail address \[C:run\]
-                let store = usize::try_from(w.store).ok().filter(|_| code == Ok(500));
-                let anew = store
-                    .and_then(|i| self.stores.get_mut(i))
-                    .and_then(|t| t.renew(w.entry));
-                s.refused.push(w.entry);
-                s.refused.extend(anew);
-                if let Some(n) = s.counts.get_mut(4) {
-                    *n = n.saturating_add(1);
-                }
+        let more = self
+            .session
+            .waited
+            .iter()
+            .any(|x| (x.store, x.entry) == (w.store, w.entry));
+        let i = usize::try_from(w.store).unwrap_or(usize::MAX);
+        let (Some(s), Some(store)) = (
+            self.session.stores.iter_mut().find(|s| s.store == w.store),
+            self.stores.get_mut(i),
+        ) else {
+            return;
+        };
+        let gone = store.entry(w.entry).is_some_and(|e| e.gone);
+        let taken = match c.data.parse::<u32>() {
+            // taken, there already, or gone already
+            Ok(200..=299 | 418) => true,
+            Ok(404 | 410) if gone => true,
+            // the phone has deleted what was changed here
+            Ok(404 | 410) => {
+                store.nameless(&w.phone);
+                false
+            }
+            // a change the phone can't make, as a 5140 with a contact that lost its e-mail address \[C:run\]
+            Ok(500) => {
+                store.renew(w.entry);
+                false
+            }
+            _ => false,
+        };
+        let refused = s.refused.contains(&w.entry);
+        if taken && !more && !refused {
+            store.confirmed(w.entry);
+        }
+        if let Some(e) = store.entry(w.entry) {
+            // whatever it said, it isn't there unasked
+            e.sent = false;
+        }
+        if !taken && !refused {
+            s.refused.push(w.entry);
+        }
+        if !more || (!taken && !refused) {
+            // the entry counts once: with its last status, or with the first that says no
+            let n = if taken && !refused { 3 } else { 4 };
+            if let Some(n) = s.counts.get_mut(n).filter(|_| !refused) {
+                *n = n.saturating_add(1);
             }
         }
     }
@@ -912,27 +812,27 @@ impl Service {
     fn gather(&mut self) {
         self.session.stage = Stage::Results;
         for s in &mut self.session.stores {
-            let Some(store) = usize::try_from(s.store).ok().and_then(|i| self.stores.get_mut(i)) else {
+            let i = usize::try_from(s.store).unwrap_or(usize::MAX);
+            let Some(store) = self.stores.get_mut(i) else {
                 continue;
             };
-            if s.how == 201 {
-                // an entry the phone didn't send is no longer there
-                store.map.retain(|m| s.had.contains(&m.1));
+            // what the phone has named, and whether that is all it has
+            let named = store.named((s.how == 201).then_some(s.had.as_slice()));
+            let all = (s.store == 0 && s.theirs.starts_with(IRMC)).then(|| has(s.free, named) == named);
+            match s.how {
+                201 => store.compared(&s.had, usize::try_from(s.known).unwrap_or(usize::MAX), s.met, all),
+                205 => store.afresh(),
+                _ => {}
             }
-            let owed = core::mem::take(&mut s.left);
-            s.left = store
-                .entries
-                .iter()
-                .filter(|e| !s.had.contains(&e.id) || owed.contains(&e.id))
-                .filter(|e| match s.how {
-                    200 | 204 => {
-                        owed.contains(&e.id) || (e.changed > store.synced && (!e.gone || store.theirs(e.id).is_some()))
-                    }
-                    201 | 205 => !e.gone,
-                    _ => false,
-                })
-                .map(|e| e.id)
-                .collect();
+            // the phone alone sends with 202 and 203. With 203 it means to replace what is here, but its list may be
+            // short: what isn't in it stays
+            if !matches!(s.how, 202 | 203) {
+                store.strangers(all == Some(false));
+                s.left = store.entries.iter().filter(|e| store.owed(e)).map(|e| e.id).collect();
+                let stuck = store.entries.iter().filter(|e| store.stuck(i, e)).count();
+                let [.., refused] = &mut s.counts;
+                *refused = refused.saturating_add(u32::try_from(stuck).unwrap_or(u32::MAX));
+            }
         }
         // a store the phone alone sends (202, 203) has nothing to hear; the others hear at least that nothing changed
         self.session.stores.iter_mut().for_each(|s| s.left.reverse());
@@ -949,13 +849,11 @@ impl Service {
         };
         let first = self.session.waited.is_empty();
         for s in &mut self.session.stores {
-            let Some(store) = usize::try_from(s.store).ok().and_then(|i| self.stores.get(i)) else {
+            let i = usize::try_from(s.store).unwrap_or(usize::MAX);
+            let Some(store) = self.stores.get_mut(i) else {
                 continue;
             };
-            let uri = usize::try_from(s.store)
-                .ok()
-                .and_then(|i| KINDS.get(i))
-                .map_or("", |k| k.uri);
+            let uri = KINDS.get(i).map_or("", |k| k.uri);
             // one `Sync` even with nothing in it, so the phone knows the store's turn is over
             let none_yet = first && s.counts.get(3) == Some(&0) && s.refused.is_empty();
             if s.left.is_empty() && !(none_yet && matches!(s.how, 200 | 201 | 204 | 205)) {
@@ -967,44 +865,71 @@ impl Service {
             a.place(tag::SOURCE, uri);
             let mut sent = false;
             while let Some(id) = s.left.last().copied() {
-                let Some(e) = store.entries.iter().find(|e| e.id == id) else {
+                // an entry the phone has twice is changed or deleted twice
+                let mut names: Vec<String> = store.names(id).map(String::from).collect();
+                let new = names.is_empty();
+                names.resize(names.len().max(1), String::new());
+                // the one in whose place it is goes first: once the phone says that it has, or never
+                if let Some(old) = new.then(|| store.before(i, id)).flatten() {
+                    if self
+                        .session
+                        .waited
+                        .iter()
+                        .any(|w| (w.message, w.store, w.entry) == (a.message, s.store, old))
+                    {
+                        break;
+                    }
+                    if !s.refused.contains(&old) {
+                        let [.., refused] = &mut s.counts;
+                        *refused = refused.saturating_add(1);
+                        s.refused.push(id);
+                    }
+                    s.left.pop();
+                    continue;
+                }
+                let Some(e) = store.entry(id) else {
                     s.left.pop();
                     continue;
                 };
-                let long = a.w.len().saturating_add(e.data.len()).saturating_add(ROOM);
+                let each = e.data.len().saturating_add(ROOM);
+                let long = a.w.len().saturating_add(each.saturating_mul(names.len()));
                 // an entry longer than a message goes in one of its own
                 if long > most && (sent || a.commands > 8) {
                     break;
                 }
-                let theirs = store.theirs(id);
-                let tag = match (e.gone, theirs) {
+                let tag = match (e.gone, new) {
                     (true, _) => tag::DELETE,
-                    (false, Some(_)) => tag::REPLACE,
-                    (false, None) => tag::ADD,
+                    (false, false) => tag::REPLACE,
+                    (false, true) => tag::ADD,
                 };
-                a.w.open(tag);
-                let command = a.number();
-                if !e.gone {
-                    a.w.open(tag::META);
-                    a.w.text(tag::TYPE, &e.kind);
+                for phone in names {
+                    a.w.open(tag);
+                    let command = a.number();
+                    if !e.gone {
+                        a.w.open(tag::META);
+                        a.w.text(tag::TYPE, &e.kind);
+                        a.w.close();
+                    }
+                    a.w.open(tag::ITEM);
+                    if new {
+                        a.place(tag::SOURCE, &id.to_string());
+                    } else {
+                        a.place(tag::TARGET, &phone);
+                    }
+                    if !e.gone {
+                        a.w.opaque(tag::DATA, &e.data);
+                    }
                     a.w.close();
+                    a.w.close();
+                    self.session.waited.push(Waited {
+                        message: a.message,
+                        command,
+                        store: s.store,
+                        entry: id,
+                        phone,
+                    });
                 }
-                a.w.open(tag::ITEM);
-                match theirs {
-                    Some(t) => a.place(tag::TARGET, t),
-                    None => a.place(tag::SOURCE, &id.to_string()),
-                }
-                if !e.gone {
-                    a.w.opaque(tag::DATA, &e.data);
-                }
-                a.w.close();
-                a.w.close();
-                self.session.waited.push(Waited {
-                    message: a.message,
-                    command,
-                    store: s.store,
-                    entry: id,
-                });
+                e.sent = new;
                 s.left.pop();
                 sent = true;
             }
@@ -1023,17 +948,11 @@ impl Service {
             let (Some(store), Some(k)) = (self.stores.get_mut(i), KINDS.get(i)) else {
                 continue;
             };
-            store.anchor.clone_from(&s.next);
-            store.synced = store.count;
-            // what the phone refused is offered again
-            for id in &s.refused {
-                let changed = store.change();
-                if let Some(e) = store.entry(*id) {
-                    e.changed = changed;
-                }
+            if !matches!(s.how, 202 | 203) {
+                let stuck = store.entries.iter().filter(|e| store.stuck(i, e));
+                s.refused.extend(stuck.map(|e| e.id));
             }
-            let synced = store.synced;
-            store.entries.retain(|e| !e.gone || e.changed > synced);
+            store.over(&s.next);
             let [added, changed, deleted, sent, refused] = s.counts;
             self.told.push(Told {
                 store: k.title,
@@ -1043,7 +962,7 @@ impl Service {
                 sent,
                 refused,
             });
-            (s.had, s.left, s.refused) = (Vec::new(), Vec::new(), Vec::new());
+            (s.had, s.left) = (Vec::new(), Vec::new());
         }
         self.session.waited.clear();
         self.session.part = None;

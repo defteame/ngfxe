@@ -46,10 +46,11 @@ mod alike;
 pub mod message;
 mod octets;
 mod service;
+mod store;
 pub mod tag;
 pub mod wbxml;
 
 pub use self::service::{
-    Entry, ITEMS_MAX, OCTETS_MAX, Refused, STORES, Service, Session, Stage, Store, Syncing, TYPE_WBXML, Told, Unput,
-    Waited,
+    ITEMS_MAX, OCTETS_MAX, Refused, STORES, Service, Session, Stage, Syncing, TYPE_WBXML, Told, Unput, Waited,
 };
+pub use self::store::{Entry, Old, Store};

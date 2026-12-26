@@ -7,7 +7,7 @@
 use ngfxe_media::personal::{EventKind, When, vcal, vcard};
 use ngfxe_syncml::{Service, Told};
 
-use super::Phone;
+use super::{Cut, Phone};
 
 /// The contacts the service has first, as it sends them. In these lists `|` ends a line, and what every entry has
 /// (`BEGIN`, `VERSION`, `END`) is left out.
@@ -302,9 +302,9 @@ fn stays_one(i: usize, sent: &[&str], words: &[&str]) {
     assert_eq!(s.put(&all).ok(), u32::try_from(all.len()).ok());
     p.sync(&mut s, 200, 10);
     assert_eq!(s.put(&[(kind, last)]), Ok(1));
-    p.cut = true;
+    p.cut = Some(Cut::Ours(9));
     p.sync(&mut s, 200, 10);
-    p.cut = false;
+    p.cut = None;
     assert_eq!(p.entries.len(), ours.len());
     s.take_told();
     // the phone numbered them as they came

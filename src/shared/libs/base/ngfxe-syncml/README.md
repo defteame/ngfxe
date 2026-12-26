@@ -17,6 +17,11 @@ a note's plain text. In a comparison of everything (a slow synchronisation) two 
 number are one, two appointments with the same words and times, and two notes with the same text. The service's
 description names the store of notes only to a phone that asks for its notes.
 
+After a session that broke off, what a phone says it has may be less than it has. So nothing is deleted here because the
+phone's list lacks it, and an entry that went to the phone without an answer isn't sent again until a person asks for it
+(`Entry::sent`, `Service::send_unsure`). The same goes for a new entry where the phone says that it has more of them than
+the service has ever heard of.
+
 Left out: messages as text (the phones write WBXML), the phone's own description, filters, and SyncML's device
 management.
 
