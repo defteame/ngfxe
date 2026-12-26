@@ -155,8 +155,8 @@ fn release(n: &mut Wd2Node) {
     on(n, BOOT_US * MS / 1_000 + 200);
 }
 
-/// The driver's handler for the port's two interrupts and what it has to send: sixteen bytes once nothing waits, more
-/// at each transmit interrupt; the received bytes, their count rounded to even.
+/// The driver's handler for the port's two interrupts and what it has to send: once nothing waits as many bytes as
+/// there are to the next transmit interrupt, sixteen more at each; the received bytes, their count rounded to even.
 struct Driver {
     out: Vec<u8>,
     got: Vec<u8>,
@@ -170,12 +170,14 @@ impl Driver {
             got: Vec::new(),
         };
         assert_ne!(r16(n, ACCIF + accif::LSSR) & 0x80, 0, "nothing waits");
-        d.fill(n);
+        // the driver counts them itself; each sixteenth byte is the ring's last place
+        let left = 16 - (r16(n, ACCIF + accif::LRBTXCR) >> 4 & 0xF);
+        d.fill(n, left);
         let end = n.clock().steps + p.len() as u64 * 2_500 + steps;
         while n.clock().steps < end {
             on(n, 1_000);
             if took(n, TX) {
-                d.fill(n);
+                d.fill(n, 16);
             }
             if took(n, RX) {
                 d.empty(n);
@@ -185,8 +187,8 @@ impl Driver {
         d.got
     }
 
-    fn fill(&mut self, n: &mut Wd2Node) {
-        for _ in 0..16 {
+    fn fill(&mut self, n: &mut Wd2Node, bytes: u16) {
+        for _ in 0..bytes {
             let Some(b) = self.out.pop() else { return };
             w16(n, ACCIF + accif::LRBTXR, u16::from(b) << 8);
         }
@@ -260,8 +262,9 @@ fn the_air_s_port_comes_with_the_module() {
 }
 
 /// The reset's release: CTS falls and the chip's wake-up line rises 2 ms later, raising lines 1 and 4. The link's
-/// configuration out through the transmit ring, whose interrupt comes as it empties, and back through the receive
-/// ring, whose interrupt comes at a pair, its second byte's bit 5 set.
+/// configuration out through the transmit ring, whose interrupt comes at the sixteenth byte and so not yet, and back
+/// through the receive ring, whose interrupt comes at a pair, its second byte's bit 5 set. The packet after it brings
+/// the transmit interrupt.
 #[test]
 fn the_link_s_first_packet_both_ways_through_the_port() {
     let mut n = node();
@@ -284,10 +287,8 @@ fn the_link_s_first_packet_both_ways_through_the_port() {
     }
     assert_eq!(r16(&mut n, ACCIF + accif::LRBTXCR), 0xC0, "twelve bytes written");
     assert_eq!(r16(&mut n, ACCIF + accif::LSSR) & 0x80, 0, "they wait");
-    on(&mut n, 11 * byte + 100);
+    on(&mut n, 12 * byte + 100);
     assert!(!took(&mut n, TX));
-    on(&mut n, byte);
-    assert!(took(&mut n, TX));
     assert_eq!(r16(&mut n, ACCIF + accif::LRBTXCR), 0xCC, "all out");
     assert_ne!(r16(&mut n, ACCIF + accif::LSSR) & 0x80, 0);
     on(&mut n, ANSWER_US * MS / 1_000 + byte);
@@ -301,6 +302,13 @@ fn the_link_s_first_packet_both_ways_through_the_port() {
     want[2] = 0x20;
     assert_eq!(got, want);
     assert_eq!(r16(&mut n, ACCIF + accif::LRBRXCR), 0xCC);
+    for b in SLEEP {
+        w16(&mut n, ACCIF + accif::LRBTXR, u16::from(b) << 8);
+    }
+    on(&mut n, 3 * byte + 100);
+    assert!(!took(&mut n, TX));
+    on(&mut n, byte);
+    assert!(took(&mut n, TX), "the sixteenth byte out");
 }
 
 /// Started, the phone lets the chip be found, and a device's inquiry and page come over the air's port: the answer to

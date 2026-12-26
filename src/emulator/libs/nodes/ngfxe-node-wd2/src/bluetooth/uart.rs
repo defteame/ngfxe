@@ -15,7 +15,7 @@
 
 use ngfxe_emu_bus::DeviceSet;
 use ngfxe_ip_upp::accif::lport::LPort;
-use ngfxe_ip_upp::accif::{Accif, LRBRXICWR, LS_TXNONE, LSSR};
+use ngfxe_ip_upp::accif::{Accif, LRBRXICWR, LRBTXICWR, LS_TXNONE, LSSR};
 use ngfxe_ip_upp::pup::Pup;
 use ngfxe_part_wireless::BlueCore2;
 use ngfxe_part_wireless::bluecore2::Config;
@@ -51,7 +51,7 @@ pub(crate) struct UartBluetooth {
 /// What a tick brings the phone.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
 struct Told {
-    /// The transmit ring has run empty.
+    /// The transmit interrupt.
     sent: bool,
     /// The receive interrupt.
     received: bool,
@@ -95,11 +95,11 @@ impl UartBluetooth {
     /// The bytes moved both ways up to `now`.
     fn pump(&mut self, now: u64, accif: &Accif) -> Told {
         let (byte, lssr) = (accif.l_byte_ticks(), accif.lssr());
-        let threshold = accif.reg[(LRBRXICWR >> 1) as usize];
+        let [count, threshold] = [LRBTXICWR, LRBRXICWR].map(|r| accif.reg[(r >> 1) as usize]);
         let mut told = Told::default();
         while let Some((b, at)) = self.port.sent(now, byte) {
             self.chip.give(b, at);
-            told.sent = self.port.idle();
+            told.sent |= self.port.sent_interrupt(lssr, count);
         }
         while let Some(from) = self.chip.sends_from()
             && let Some(at) = self.port.receives_at(now.max(from), byte)

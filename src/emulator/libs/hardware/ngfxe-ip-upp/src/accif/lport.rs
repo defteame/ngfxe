@@ -7,18 +7,22 @@
 //! The 7610's driver, a byte an access \[C:fw: 7.0642.0's `BC02_UART1.pdd`\]: it sets `LSSR` bits 0 and 1, and each
 //! byte is the high half of its access, as the F-UART's is with `FSSR`'s same bits. It writes up to sixteen bytes to
 //! `LRBTXR` once `LSSR` bit 7 says nothing waits (`0x503ECD50`), and up to sixteen more at each transmit interrupt
-//! (`0x503EBF64`), whose handler asks no room: so the interrupt means an empty ring, and it must come after a last
-//! short run too, for only a handler that finds nothing to send ends the sending. At a receive interrupt
-//! (`0x503EBD04`) it reads `LRBRXCR`, the write pointer in the high nibble and the read pointer in the low one, until
-//! two reads agree, rounds both to even and takes the bytes between them from `LRBRXR`. It asks for the interrupts with
-//! `LRBRXICWR` 1 and `LRBTXICWR` 15: a count less one \[D: fifteen for its sixteen bytes, one for its pairs\].
+//! (`0x503EBF64`), whose handler asks no room. It keeps count of the bytes to the next interrupt: after a last run of
+//! `n` it holds `16 - n`, and a packet begun later writes so many before it waits for one. So the interrupt comes by
+//! count, after each sixteen bytes out, and none comes after a last short run: what lets the driver send again then is
+//! an edge of the chip's CTS (`0x503EC374`). At a receive interrupt (`0x503EBD04`) it reads `LRBRXCR`, the write pointer
+//! in the high nibble and the read pointer in the low one, until two reads agree, rounds both to even and takes the
+//! bytes between them from `LRBRXR`. It asks for the interrupts with `LRBRXICWR` 1 and `LRBTXICWR` 15: a count less one
+//! \[D: fifteen for its sixteen bytes, one for its pairs\].
 //!
 //! With the bits clear an access is a half-word, the low byte first on the line \[C:fw: the 6230's 05.50, which writes
 //! `LRBTXICWR` with its half-words less one\].
 //!
-//! The model \[D\]: a byte-time a byte. The transmit interrupt comes as the ring runs empty. The receive interrupt
-//! comes at each byte in while at least `LRBRXICWR` + 1 accesses' worth wait. Fifteen bytes fill the receive ring, for
-//! its pointers show sixteen as none; the chip's next byte waits on the line.
+//! The model \[D\]: a byte-time a byte. The transmit interrupt comes after each `LRBTXICWR` + 1 accesses' worth out,
+//! counted from the last or from a flush of that ring: one that came with the ring empty would let its handler send the
+//! bytes behind one the driver has just taken to write itself. The receive interrupt comes at each byte in while at
+//! least `LRBRXICWR` + 1 accesses' worth wait. Fifteen bytes fill the receive ring, for its pointers show sixteen as
+//! none; the chip's next byte waits on the line.
 
 use super::*;
 
@@ -116,6 +120,9 @@ pub struct LPort {
     /// When the oldest of the phone's bytes is out; 0 with none, or until the next device phase starts it.
     #[state]
     tx_at: u64,
+    /// The phone's bytes out since the last transmit interrupt.
+    #[state]
+    tx_out: u16,
     /// When the chip's next byte is in; 0 while it sends none.
     #[state]
     rx_at: u64,
@@ -144,6 +151,7 @@ impl LPort {
             tx: Ring::EMPTY,
             rx: Ring::EMPTY,
             tx_at: 0,
+            tx_out: 0,
             rx_at: 0,
             n_tx: 0,
             n_tx_dropped: 0,
@@ -217,7 +225,7 @@ impl LPort {
             LRBCSR => {
                 if v & LRB_TXFLUSH != 0 {
                     self.tx.flush();
-                    self.tx_at = 0;
+                    (self.tx_at, self.tx_out) = (0, 0);
                 }
                 if v & LRB_RXFLUSH != 0 {
                     self.rx.flush();
@@ -250,8 +258,23 @@ impl LPort {
         }
         let b = self.tx.get();
         self.n_tx += 1;
+        self.tx_out = self.tx_out.saturating_add(1);
         self.tx_at = if self.tx.n == 0 { 0 } else { at + byte };
         Some((b, at))
+    }
+
+    /// Whether the transmit interrupt comes with the byte just out, with `lssr` in `LSSR` and `count` in `LRBTXICWR`.
+    pub const fn sent_interrupt(&mut self, lssr: u16, count: u16) -> bool {
+        let out = if lssr & LS_TX8 != 0 {
+            self.tx_out
+        } else {
+            self.tx_out / 2
+        };
+        let comes = out > count;
+        if comes {
+            self.tx_out = 0;
+        }
+        comes
     }
 
     /// The step the chip's next byte is in, a byte-time from `from` for the first of a run; `None` while the ring has no
@@ -318,6 +341,7 @@ mod tests {
         assert_eq!(p.due(None), 110);
         for b in 0..16u8 {
             assert_eq!(p.sent(1000, 10), Some((b, 110 + 10 * u64::from(b))));
+            assert_eq!(p.sent_interrupt(BYTES, 15), b == 15);
         }
         assert!(p.idle());
         assert_eq!(p.sent(1000, 10), None);
@@ -341,11 +365,35 @@ mod tests {
         p.write(LRBTXR, 0x2211, 0);
         assert_eq!(p.peek(LRBTXCR, 0), Some(0x20));
         assert_eq!((p.sent(0, 10), p.sent(20, 10)), (None, Some((0x11, 10))));
+        assert!(!p.sent_interrupt(0, 0));
         assert_eq!(p.sent(20, 10), Some((0x22, 20)));
+        assert!(p.sent_interrupt(0, 0));
         assert!(!p.receive(0x33, 10, 0, 0));
         assert_eq!(p.read(LRBRXR, 0), Some(0));
         assert!(p.receive(0x44, 10, 0, 0));
         assert_eq!(p.read(LRBRXR, 0), Some(0x4433));
+    }
+
+    /// The transmit interrupt comes by count: none with a short run out and the ring empty, one once the next run has
+    /// made up the sixteen; a flush counts afresh.
+    #[test]
+    fn a_transmit_interrupt_each_sixteen_bytes() {
+        let mut p = LPort::new();
+        let run = |p: &mut LPort, n: u16| -> u16 {
+            for _ in 0..n {
+                p.write(LRBTXR, 0x5500, BYTES);
+            }
+            assert_eq!(p.sent(0, 10), None);
+            let mut told = 0;
+            while p.sent(1_000, 10).is_some() {
+                told += u16::from(p.sent_interrupt(BYTES, 15));
+            }
+            assert!(p.idle());
+            told
+        };
+        assert_eq!([11, 5, 16, 3].map(|n| run(&mut p, n)), [0, 1, 1, 0]);
+        assert!(p.write(LRBCSR, LRB_TXFLUSH, BYTES));
+        assert_eq!([13, 3].map(|n| run(&mut p, n)), [0, 1]);
     }
 
     /// Fifteen bytes fill the receive ring; a flush makes room and leaves the pointers equal.
