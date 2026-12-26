@@ -11,6 +11,7 @@
 //! - The queue refuses a job for the other link, runs the rest one at a time, and stops them with a reason.
 //! - However an FBUS job ends, a phone that never forgives a wrong sequence number takes the next tool's 0.
 //! - A cable left a serial port is brought back, by a session that hears nothing and on request.
+//! - A phone without a hardware version is given one and switched off, in that order; one that has a version keeps it.
 
 #[path = "support/air.rs"]
 mod air;
@@ -29,6 +30,7 @@ use ngfxe_pc::fbus::{Dialect, Memory};
 use ngfxe_pc::io::Task;
 use ngfxe_pc::irda::{ReceiveResult, receive};
 use ngfxe_pc::job::JobError;
+use ngfxe_pc::sync::version::{ASSUMED, Given};
 use ngfxe_pc::{Job, Outcome, Pc, Transport, Update};
 use phone::{Got, MS, Phone, Script_, run_fbus};
 use updates::finished;
@@ -443,4 +445,59 @@ fn discovery_and_an_obex_session_find_the_receiver() {
     assert_eq!((o.response, o.lsap, o.max_packet), (0xA0, 0x05, 8192));
     let got = got.expect("the receiver finished").unwrap();
     assert!(got.received.is_empty(), "nothing was put");
+}
+
+/// A phone whose hardware version is `has`, and that takes a new one with status `takes`; the job gives it `text`.
+fn given(has: Option<&'static [u8; 4]>, takes: u8, text: &str) -> (Phone, Result<Outcome, JobError>) {
+    let mut phone = Phone::new(Box::new(move |typ, p, _| match (typ, p.get(3)) {
+        (0x1B, Some(0x07)) => Some(vec![(
+            0x1B,
+            has.map_or(vec![0x01, 0x43, 0x00, 0x08, 0x01, 0x00], |v| {
+                [
+                    &[0x01, 0x43, 0x00, 0x08, 0x00, 0x01, 0x49, 0x0C, 0x00, 0x05][..],
+                    v,
+                    &[0; 4],
+                ]
+                .concat()
+            }),
+        )]),
+        (0x1B, Some(0x09)) => Some(vec![(0x1B, vec![0x01, 0x43, 0x00, 0x0A, takes])]),
+        (0x15, Some(0x05)) => Some(vec![(0x15, vec![0x01, 0x43, 0x00, 0x68, 0x00, 0x00])]),
+        _ => Some(vec![]),
+    }));
+    let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 7);
+    let id = pc.push(Job::GiveVersion(text.into())).unwrap();
+    let ups = run_fbus(&mut pc, &mut phone, Duration::from_secs(60));
+    let result = finished(&ups, id).clone();
+    (phone, result)
+}
+
+#[test]
+fn a_phone_without_a_hardware_version_is_given_one() {
+    let requests = |phone: &Phone| -> Vec<(u8, Vec<u8>)> {
+        let asked = phone.got.iter().filter(|g| matches!(g.typ, 0x1B | 0x15));
+        asked.map(|g| (g.typ, g.payload().to_vec())).collect()
+    };
+    let ask = (0x1B, vec![0x00, 0x01, 0x00, 0x07, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00]);
+    let write = (
+        0x1B,
+        b"\x00\x01\x00\x09\x00\x01\x49\x0C\x00\x000000\x00\x00\x00\x00".to_vec(),
+    );
+    let off = (0x15, vec![0x00, 0x01, 0x00, 0x05, 0x00, 0x00]);
+
+    let (phone, result) = given(None, 0, ASSUMED);
+    assert!(matches!(result, Ok(Outcome::Version(Given::GoesOff))), "{result:?}");
+    assert_eq!(requests(&phone), [ask.clone(), write.clone(), off]);
+
+    let (phone, result) = given(Some(b"0660"), 0, ASSUMED);
+    assert!(matches!(result, Ok(Outcome::Version(Given::Has))), "{result:?}");
+    assert_eq!(requests(&phone), std::slice::from_ref(&ask), "its own stays");
+
+    let (phone, result) = given(None, 1, ASSUMED);
+    assert!(matches!(result, Err(JobError::Fbus(_))), "{result:?}");
+    assert_eq!(requests(&phone), [ask, write], "refused, so it stays on");
+
+    let (phone, result) = given(None, 0, "66");
+    assert!(matches!(result, Err(JobError::Fbus(_))), "{result:?}");
+    assert_eq!(requests(&phone), [], "no version of four characters");
 }

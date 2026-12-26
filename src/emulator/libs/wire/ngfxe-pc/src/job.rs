@@ -41,6 +41,7 @@ use crate::irda::{Options, Peer};
 use crate::mrouter;
 use crate::mrouter::calendar::{CalendarAnswer, CalendarStep};
 use crate::mrouter::contacts::{ContactAnswer, ContactStep};
+use crate::sync::version::{self, Given};
 use crate::sync::{Standing, Synced};
 use crate::usb;
 
@@ -255,6 +256,9 @@ pub enum Job {
         /// How long to look for the phone.
         timeout: Duration,
     },
+    /// A hardware version given to a phone that has none, which is then switched off: what a synchronisation that ended
+    /// with [`Synced::NoVersion`] needs. The version is the board's, or [`version::ASSUMED`].
+    GiveVersion(String),
     /// The phone's contacts and calendar synchronised with the PC's.
     Sync {
         /// The link: USB or infrared, where the phone can also be asked for its version first.
@@ -299,6 +303,7 @@ impl Job {
             | Job::Exchange { .. }
             | Job::Reset
             | Job::Script(_)
+            | Job::GiveVersion(_)
             | Job::ReadPersonal { .. }
             | Job::FsRead { .. }
             | Job::FsDelete(_)
@@ -352,6 +357,7 @@ impl Job {
             }
             Job::Contacts { on, steps, .. } => format!("{} step(s) on the contacts over {}", steps.len(), on.words()),
             Job::Calendar { on, steps, .. } => format!("{} step(s) on the calendar over {}", steps.len(), on.words()),
+            Job::GiveVersion(_) => String::from("give the phone a hardware version"),
             Job::Sync { on, stores, .. } => format!("synchronise {} over {}", stores.join(" and "), on.words()),
             Job::Find { .. } => String::from("find the phone over Bluetooth"),
             Job::Services { .. } => String::from("ask the phone for its services over Bluetooth"),
@@ -415,6 +421,8 @@ pub enum Outcome {
     Calendar(Vec<CalendarAnswer>),
     /// How a synchronisation ended.
     Synced(Synced),
+    /// What became of the hardware version.
+    Version(Given),
     /// The phone, found over Bluetooth.
     Found(Found),
     /// The phone's services.
@@ -975,6 +983,12 @@ fn session(l: &mut Link, job: Job) -> Waiting<'_, Result<Outcome, JobError>> {
             seq::get_model(l, Duration::ZERO)
                 .await
                 .map(|()| Outcome::Present)
+                .map_err(JobError::Fbus)
+        }),
+        Job::GiveVersion(text) => Box::pin(async move {
+            version::give(l, &text)
+                .await
+                .map(Outcome::Version)
                 .map_err(JobError::Fbus)
         }),
         Job::Identify { dialect, boot_timeout } => Box::pin(async move {

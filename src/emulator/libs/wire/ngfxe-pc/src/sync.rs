@@ -8,7 +8,7 @@
 //! **What the phone needs** \[C:run: 05.50\]. Its clock is set, and it is at its start screen: else it refuses the
 //! first message ([`Synced::NotNow`]). It has a hardware version, too: one without it takes the message, then stops
 //! and starts again. So the phone is asked for its version first ([`has_version`]), and without one nothing is begun
-//! ([`Synced::NoVersion`]).
+//! ([`Synced::NoVersion`]); [`version::give`] gives it one.
 
 use alloc::boxed::Box;
 use alloc::string::{String, ToString as _};
@@ -22,6 +22,10 @@ use serde::Serialize;
 use crate::error::Error;
 use crate::files;
 use crate::obex::client::{Carrier, Client, Object, Progress};
+
+pub mod version;
+
+pub use version::{ASK_VERSION, PN_PHONE_INFO, has_version};
 
 /// The Target of a phone's synchronisation service as a client's \[C:doc: the SyncML OBEX binding 1.1\].
 pub const TARGET: &[u8] = b"SYNCML-SYNC";
@@ -39,21 +43,6 @@ const OFFERS: usize = 8;
 /// See [`OFFERS`].
 const PAUSE: Duration = Duration::from_secs(1);
 
-/// The phone's versions: `INFO_VERSION_READ_REQ` of PN_PHONE_INFO for the hardware's alone.
-pub const PN_PHONE_INFO: u8 = 0x1B;
-/// See [`PN_PHONE_INFO`]: the mask of the versions wanted, then a longer one that is empty \[C:fw: 05.50, 0x1601B4\].
-pub const ASK_VERSION: [u8; 10] = [0x00, 0x01, 0x00, 0x07, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00];
-
-/// Whether `answer`, the phone's to [`ASK_VERSION`], has a hardware version. `None`: it is another message.
-#[must_use]
-pub fn has_version(answer: &[u8]) -> Option<bool> {
-    (answer.get(3) == Some(&0x08)).then(|| {
-        let status = answer.get(4) == Some(&0);
-        // its block: the kind, its length, two octets more, the text
-        status && answer.get(6) == Some(&0x49) && answer.get(10).is_some_and(|c| c.is_ascii_graphic())
-    })
-}
-
 /// The phone's service, by its UUID and its Target.
 #[must_use]
 pub fn service() -> files::Service {
@@ -68,7 +57,8 @@ pub fn service() -> files::Service {
 pub enum Synced {
     /// It is over: the PC's stores as they are now, and what was done ([`Service::take_told`]).
     Done(#[serde(skip)] Box<Service>),
-    /// The phone has no hardware version, and would start again in the middle: nothing was begun.
+    /// The phone has no hardware version, and would start again in the middle: nothing was begun. [`version::give`]
+    /// cures it.
     NoVersion,
     /// The phone does not synchronise now: its clock is not set, or it is not at its start screen. The result of the
     /// last synchronisation stands there until it is acknowledged \[C:run: a 6230's "Contacts: OK"\].
