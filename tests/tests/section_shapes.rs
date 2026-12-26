@@ -58,7 +58,7 @@ const MODES: [(&str, &[&str]); 6] = [
             "--battery",
             "50",
             "--net",
-            "gprs=1,internet=host,poc=on,relay=on,stream=on",
+            "gprs=1,internet=host,poc=on,relay=on,stream=on,services=on",
         ],
     ),
     (
@@ -69,7 +69,7 @@ const MODES: [(&str, &[&str]); 6] = [
             "--battery",
             "50",
             "--net",
-            "gprs=1,internet=host,poc=on,relay=on,stream=on",
+            "gprs=1,internet=host,poc=on,relay=on,stream=on,services=on",
         ],
     ),
 ];
@@ -116,7 +116,7 @@ const TIKU: Cases = Cases {
                 "--dsp",
                 "lle",
                 "--net",
-                "gprs=1,internet=host,poc=on,relay=on,stream=on",
+                "gprs=1,internet=host,poc=on,relay=on,stream=on,services=on",
             ],
         ),
     ],
@@ -125,7 +125,7 @@ const TIKU: Cases = Cases {
         image(&TikuSpec::typical(7))
     },
     header: "# TIKU section shapes at reset on synthetic MCU images. Columns and order as in shapes.tsv.\n\
-             # Modes are null, lle and lle+all (GPRS, host internet, push to talk, relay and streaming).\n\
+             # Modes are null, lle and lle+all (GPRS, host internet, push to talk, relay, streaming and services).\n\
              # Re-record with NGFXE_TRIAL_RECORD and the tiku feature on tests/tests/section_shapes.rs.\n",
     two_nodes: false,
 };
@@ -668,9 +668,9 @@ const HEADER: &str = "\
 # The section shapes' golden (tests/tests/section_shapes.rs): every section a
 # registered board's machine saves as built -- on the synthetic trial's program, no step run -- in each DSP mode (hle,
 # null, lle, shadow; hle+all and lle+all with every optional part on: a modelled cell, a GPRS cell, the operator's
-# settings, the internet through the host, the push-to-talk service, the relay, the streaming server), and every section
-# of the two-node proof `cmt+ape` (a registered board's UPP node built as one of two nodes under `cmt`, the toy phone
-# node under `ape`, in the machine's tree layout).
+# settings, the internet through the host, the push-to-talk service, the relay, the streaming server, the subscriber's
+# services), and every section of the two-node proof `cmt+ape` (a registered board's UPP node built as one of two nodes
+# under `cmt`, the toy phone node under `ape`, in the machine's tree layout).
 #
 # A section's line: kind (the node's kind; `-` the machine's own), id (the id the layout put the node's sections under;
 # `-` in the one-node layout of record, which adds none), section (its name in the snapshot), then WHAT THE NODE
