@@ -1653,6 +1653,38 @@ fn listener() -> Vec<u8> {
     a
 }
 
+/// [`listener`] that acknowledges each frame and clears its flag at once and then, `delay` + 1 cycles later and a cycle
+/// more each turn, writes `IFR0`'s flags back as 05.50's voice port's start does (`OR #20h, mmap(@IFR0)`): past the next
+/// frame's end that clears its flag, and the frame after asks anew (`ngfxe_node_tiku::dsp::lines`).
+fn listener_writing_flags_back(delay: u32) -> Vec<u8> {
+    let mut a = Vec::new();
+    stacks(&mut a);
+    put(&mut a, 0, 1 << 4); // IER0: the codec's vector
+    put(&mut a, 0x3B, delay); // CSR
+    put(&mut a, 0x3001, HEARD);
+    ins(&mut a, "1010DDDD MMMMMMMM", &[(b'D', 10), (b'M', ABS23)], Some(0x3001)); // MOV *(#0x3001), AR2
+    port16(&mut a, UIFCRCR, 0x3C00);
+    idle(&mut a);
+    let top = CODE + a.len() as u32;
+    ins(&mut a, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', PORT16)], Some(UIFCTDB)); // MOV port(#UIFCTDB), AR1
+    ins(&mut a, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', 0x43)], None); // MOV AR1, *AR2+
+    port16(&mut a, CTSI_IIDR5, 1 << 5);
+    put(&mut a, 1, 1 << 4); // IFR0
+    ins(&mut a, "0100100E xxxxx000", &[], None); // RPT CSR
+    ins(&mut a, "0010000E", &[], None);
+    count(&mut a, 0x3B);
+    // OR #20h, *(#1): IFR0
+    ins(
+        &mut a,
+        "11110101 MMMMMMMM kkkkkkkk kkkkkkkk",
+        &[(b'M', ABS23), (b'k', 0x20)],
+        Some(1),
+    );
+    idle(&mut a);
+    a.extend_from_slice(&far(top));
+    a
+}
+
 /// The words [`listener`] kept in `n`, `count` of them.
 fn heard(n: &TikuNode, count: usize) -> Vec<u16> {
     let f = n.fab();
@@ -1713,6 +1745,37 @@ fn the_microphone_s_sound_starts_again_after_the_phone_s_own() {
     for k in PLAIN {
         assert!(s[k].steps_out > 85_000, "{:?}: {:?}", WAYS[k], s[k]);
     }
+}
+
+/// A codec frame whose flag the A-DSP cleared before it served it: the frame after asks anew, on the A-DSP's own core
+/// as by turns, wherever it is set back.
+#[test]
+fn a_frame_after_a_cleared_flag_asks_anew_on_a_core_of_its_own() {
+    let mut w = listening(&[(9_002, Say::Listen(true))], &[39_011, 130_013]);
+    let cycles = {
+        let mut n = w.build();
+        w.run(&mut n, 100, &mut Vec::new());
+        let k = *n.dsp_agents().unwrap()[1].agent.core().clock();
+        TIME_BASE.master_hz() / ngfxe_ip_upp::uif::codec::FRAME_HZ * k.den / k.num
+    };
+    w.programs[1] = listener_writing_flags_back(cycles as u32 - 60);
+    let mut one = w.build();
+    w.run(&mut one, 130_013, &mut Vec::new());
+    let turns = u64::from(one.dsp_agents().unwrap()[1].agent.core().regs().csr) - (cycles - 60);
+    // of 40 frames, each until the store meets the next one's flag, then every other one
+    assert!((15..35).contains(&turns), "{turns} turns");
+    let s = same(&w);
+    for k in PLAIN {
+        assert!(s[k].steps_out > 100_000, "{:?}: {:?}", WAYS[k], s[k]);
+    }
+    // the A-DSP asleep with the codec's vector off: each frame's request wakes it for no bundle
+    let mut a = Vec::new();
+    port16(&mut a, UIFCRCR, 0x3C00);
+    idle(&mut a);
+    idle(&mut a);
+    a.extend_from_slice(&far(CODE));
+    w.programs[1] = a;
+    let _ = same_of(&w, &PLAIN);
 }
 
 /// A live microphone in a call: allowed after the answer and taken away before the end, its samples pushed unevenly and

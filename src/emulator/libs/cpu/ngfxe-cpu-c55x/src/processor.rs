@@ -15,7 +15,8 @@
 //!
 //! The interrupt inputs ([`IrqInputs`]; by the chip-names rule the bit map is this crate's): bit `n` is the hardware
 //! request of vector `n`: [`NMI_LINE`] (1), the maskable INT2–INT23 ([`int_line`]), BERRINT (24), DLOGINT (25),
-//! RTOSINT (26) (SPRU371F Table 5-1) \[C:doc\]. Which UPP source drives which line is the node's.
+//! RTOSINT (26) (SPRU371F Table 5-1) \[C:doc\]. Which UPP source drives which line is the node's. Bit `32 + n` is the
+//! strobe of vector `n`'s request ([`strobe`]): a source that asks again while its line is high still moves it.
 
 use ngfxe_emu_core::{AddrRange, DebugPort, IrqInputs, Processor, ResetKind, RunExit, RunOn, Time};
 use ngfxe_emu_state::{Visit, Visitor};
@@ -32,6 +33,17 @@ pub const NMI_LINE: IrqInputs = IrqInputs(1 << 1);
 #[must_use]
 pub const fn int_line(n: u8) -> Option<IrqInputs> {
     if n >= 1 && n <= 26 { IrqInputs::line(n) } else { None }
+}
+
+/// Where the strobes start among the interrupt inputs.
+const STROBES: u32 = 32;
+
+/// The strobe of the request line `line` ([`int_line`]). A line that is high before and after a node's
+/// [`Processor::set_irq_inputs`] and whose strobe has moved has fallen and risen between: an edge, so a request of its
+/// own (the die's core sees every fall: [`crate::facts::LineFall::AtOnce`]). Which way it moves says nothing.
+#[must_use]
+pub const fn strobe(line: IrqInputs) -> IrqInputs {
+    IrqInputs(line.0 << STROBES)
 }
 
 impl<B: C55xBus> RunOn<B> for Lead3<B> {
@@ -299,11 +311,12 @@ impl<B: C55xBus> Lead3<B> {
 impl<B: C55xBus> Processor for Lead3<B> {
     /// The lines the next boundary samples, unless the bus drives its own ([`C55xBus::irq_inputs`]). Where the bus's
     /// core sees a fall at once ([`crate::facts::LineFall`]), a line low now is low to the edge detector, whatever the
-    /// line does before that boundary.
+    /// line does before that boundary, and so is one whose strobe moved since the core last looked ([`strobe`]).
     fn set_irq_inputs(&mut self, lines: IrqInputs) {
         self.run.lines = lines;
         if matches!(B::CORE.line_fall, crate::facts::LineFall::AtOnce) {
-            self.core.regs.lines &= lines.0;
+            let strobed = (self.core.regs.lines ^ lines.0) >> STROBES;
+            self.core.regs.lines &= lines.0 & !strobed;
         }
     }
 

@@ -31,6 +31,16 @@
 //!   8–11, the sleep controller's and the timing engine's, at vector 9 as on the UPP (the OS's interrupt `0x1E`; the
 //!   A-DSP's deep idle unmasks bits 8, 10 and 11 to wake on them, `0x80ED9D`).
 //!
+//! `HW_AudioInt` asks at each codec frame's end, whether or not the A-DSP has served the last frame. The CTSI's pending
+//! bit is a level and cannot say so, and the Lead3 takes edges, so its line carries a strobe that moves with every
+//! frame while the request waits ([`lines`]). 05.50 needs it: its voice port's start, beside the running codec, sets
+//! `IFR0`'s bit 5 with `OR #20h, mmap(@IFR0)` (`0x808D82`), which writes back and so clears every flag that waits there
+//! (SPRU371F §2.8.2) \[C:doc\]. Where a codec frame's was among them, no later frame made an edge: the A-DSP's audio
+//! stood still, the MCU waited in vain for the next ringing tone's start, and its software reset the phone \[C:run: a
+//! headset's sound link taken at step 3,167.8 M\]. With the strobe one frame of 125 µs is lost. That the die asks once a
+//! frame is read from this start and from the handler of bank 9 (`0x02357B`), which serves each source once and does
+//! not look again \[S\].
+//!
 //! A request no route carries reaches no vector (known-limitations row `ngfxe-node-tiku::dsp-routes`).
 
 use alloc::boxed::Box;
@@ -67,6 +77,9 @@ const DEBT: &[Fidelity] = &[
         target: Rung::L1,
     },
 ];
+
+/// The A-DSP's vector of the codec interface's frames (`HW_AudioInt`).
+const CODEC_VECTOR: u8 = 4;
 
 /// The two DSPs' agents, C-DSP first.
 pub type Agents = [Lead3Agent<Fab>; 2];
@@ -132,7 +145,7 @@ pub const ROUTES: [&[Route]; 2] = [
         Route {
             group: 4,
             bits: 0x0020,
-            vector: 4,
+            vector: CODEC_VECTOR,
             sources: "HW_AudioInt (CTSIIIDR5 bit 5)",
         },
         Route {
@@ -159,7 +172,8 @@ pub const ROUTES: [&[Route]; 2] = [
 
 /// DSP `k`'s interrupt lines: the CTSI requests pending and unmasked on its side that a route carries ([`ROUTES`],
 /// `ngfxe_subsys_lead3::routes::lines`), and on the C-DSP MFI's receive and transmit requests on their own lines
-/// ([`crate::wiring::MFI_RX_VECTOR`], [`crate::wiring::MFI_TX_VECTOR`]).
+/// ([`crate::wiring::MFI_RX_VECTOR`], [`crate::wiring::MFI_TX_VECTOR`]). While a codec frame's request waits for the
+/// A-DSP, its line's strobe moves with each frame that ends: each is a request of its own (`ngfxe_cpu_c55x::strobe`).
 #[must_use]
 pub fn lines(d: &crate::devs::Devs, k: usize) -> IrqInputs {
     let c = &d.ctsi;
@@ -178,6 +192,11 @@ pub fn lines(d: &crate::devs::Devs, k: usize) -> IrqInputs {
                 lines.set(v, true);
             }
         }
+    } else if d.codec.frames & 1 != 0
+        && let Some(v) = ngfxe_cpu_c55x::int_line(CODEC_VECTOR)
+        && lines.any(v)
+    {
+        lines.set(ngfxe_cpu_c55x::strobe(v), true);
     }
     lines
 }

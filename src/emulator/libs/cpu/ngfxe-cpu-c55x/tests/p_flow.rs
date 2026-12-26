@@ -1204,3 +1204,37 @@ fn a_line_that_falls_and_rises_between_two_bundles_is_a_second_request() {
     bare.map_ram("ram", 0, 0x2_0000);
     assert_eq!(requests_of_two_edges(bare, BareBus::load), 1);
 }
+
+/// A flag software cleared while its line stays high (a store to `IFR0` that names it) is a request lost: the line
+/// makes no edge any more. The source that asks again, its line high still, moves the line's strobe
+/// (`ngfxe_cpu_c55x::strobe`), and that is a request; a strobe that stays, on or off, is none.
+#[test]
+fn a_line_still_high_whose_strobe_moves_is_a_request() {
+    use ngfxe_emu_core::{IrqInputs, Processor};
+    let line = ngfxe_cpu_c55x::int_line(5).unwrap();
+    let strobed = IrqInputs(line.0 | ngfxe_cpu_c55x::strobe(line).0);
+    let mut bare = BareBus::new();
+    bare.map_ram("ram", 0, 0x2_0000);
+    let (mut c, mut bus) = interruptible(Stated::<5>(bare), |b, at, x| b.0.load(at, x), &[0x20; 4], &[0x20; 64]);
+    let _ = c.set_mode(Mode::Intm, true);
+    let mut flag_after = |c: &mut Lead3<Stated<5>>, lines| {
+        c.set_irq_inputs(lines);
+        assert_eq!(c.step(&mut bus), Step::Ran, "{:?}", c.stopped());
+        c.regs().ifr[0]
+    };
+    assert_eq!(flag_after(&mut c, line), 1 << 5, "the line's rise");
+    c.regs_mut().ifr[0] = 0;
+    assert_eq!(flag_after(&mut c, line), 0, "the line high still, its flag cleared");
+    for (lines, name) in [(strobed, "on"), (line, "off")] {
+        assert_eq!(flag_after(&mut c, lines), 1 << 5, "its strobe {name}");
+        c.regs_mut().ifr[0] = 0;
+        assert_eq!(flag_after(&mut c, lines), 0, "its strobe {name} still");
+    }
+    // moved twice before the core's next bundle
+    c.set_irq_inputs(strobed);
+    assert_eq!(flag_after(&mut c, line), 1 << 5, "its strobe there and back");
+    // a fall and a rise with the strobe as it was
+    c.regs_mut().ifr[0] = 0;
+    c.set_irq_inputs(IrqInputs::NONE);
+    assert_eq!(flag_after(&mut c, line), 1 << 5, "its fall and rise");
+}

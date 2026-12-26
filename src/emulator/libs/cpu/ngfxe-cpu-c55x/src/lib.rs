@@ -95,7 +95,7 @@ pub use crate::icache::{ICache, ICacheModel};
 pub use crate::movepass::MovePasses;
 pub use crate::nopwait::{NopWait, NopWaits};
 pub use crate::pollwait::{PollWait, PollWaits};
-pub use crate::processor::{NMI_LINE, int_line};
+pub use crate::processor::{NMI_LINE, int_line, strobe};
 pub use crate::regs::{Regs, StackMode};
 pub use crate::save::C55xSave;
 pub use crate::spin::Spun;

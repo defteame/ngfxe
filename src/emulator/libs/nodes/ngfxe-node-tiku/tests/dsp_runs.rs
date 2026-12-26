@@ -3707,6 +3707,74 @@ fn a_codec_frame_that_ends_in_the_step_of_the_last_one_s_acknowledge_is_a_reques
     );
 }
 
+/// The A-DSP at the codec interface's frames, each acknowledged and its flag cleared at once, that writes back `IFR0`'s
+/// flags as 05.50's voice port's start does (`OR #20h, mmap(@IFR0)`, `0x808D82`), `CSR` + 1 `NOP`s after each frame and
+/// one more each turn.
+fn writing_flags_back(delay: u32) -> Vec<u8> {
+    let mut a = Vec::new();
+    put(&mut a, 0x18, 0x1000); // SP
+    put(&mut a, 0x4C, 0x1100); // SSP
+    put(&mut a, 0x00, 1 << 4); // IER0: vector 4
+    put(&mut a, 0x3B, delay); // CSR
+    port16(&mut a, UIFCRCR, 0x3C00);
+    idle(&mut a);
+    let top = CODE + a.len() as u32;
+    port16(&mut a, CTSI_IIDR5, 1 << 5);
+    put(&mut a, 0x01, 1 << 4); // IFR0
+    add_one(&mut a, FRAMES);
+    ins(&mut a, "0100100E xxxxx000", &[], None); // RPT CSR
+    ins(&mut a, "0010000E", &[], None);
+    add_one(&mut a, 0x3B);
+    // OR #20h, *(#1): IFR0
+    ins(
+        &mut a,
+        "11110101 MMMMMMMM kkkkkkkk kkkkkkkk",
+        &[(b'M', ABS23), (b'k', 0x20)],
+        Some(1),
+    );
+    ins(&mut a, "01111010 xxxxxxxx xxxxxxxx xxxx110x", &[], None); // IDLE
+    a.extend_from_slice(&far(top));
+    a
+}
+
+/// A codec frame's flag cleared with others before it was served ([`writing_flags_back`], its store moving a cycle a
+/// frame over the end of the next): that frame is lost and the next one's request is its own, though the line has been
+/// high since (`ngfxe_node_tiku::dsp::lines`), so the frames go on. Without it the A-DSP would wait in its `IDLE` for
+/// good.
+#[test]
+fn a_codec_frame_after_one_whose_flag_was_cleared_unserved_is_a_request() {
+    let mut c = Vec::new();
+    idle(&mut c);
+    again(&mut c);
+    let (num, den) = {
+        let mut n = build([&c, &writing_flags_back(0)]);
+        run(&mut n, 100, &mut Vec::new());
+        let k = *n.dsp_agents().unwrap()[1].agent.core().clock();
+        (k.num, k.den)
+    };
+    let frame = TIME_BASE.master_hz() / ngfxe_ip_upp::uif::codec::FRAME_HZ * den / num;
+    let a = writing_flags_back(frame as u32 - 150);
+    let nodes = apart_same_at(
+        &|| {
+            let mut n = build([&c, &a]);
+            n.fab_mut().d.ctsi.part.adsp_mask[4] = !(1 << 5);
+            n
+        },
+        &[100_003, 400 * FRAME_STEPS],
+    );
+    let f = nodes[0].fab();
+    let ram = f.stores.bytes(f.ids.adsp_iram);
+    let at = 2 * FRAMES as usize;
+    let frames = u16::from_be_bytes([ram[at], ram[at + 1]]);
+    // every one until the store meets the next one's flag, then every other one
+    assert!((200..400).contains(&frames), "{frames} frames of 400");
+    let csr = nodes[0].dsp_agents().unwrap()[1].agent.core().regs().csr;
+    assert!(
+        u64::from(csr) > frame,
+        "the store went past the frame's end: CSR {csr} of {frame}"
+    );
+}
+
 /// The MCU beside both DSPs at work ([`mcu_beside`] releasing both, the C-DSP's [`dsp_beside`], the A-DSP counting in
 /// the RAM they share), with the MCU's lead over both (`mcu-lead.dsps`), interpreted or translated (`xlat`), and with
 /// the window's C-DSP set back every time too: every section and line the steps' one by one, the lead on, set back a
