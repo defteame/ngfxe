@@ -275,6 +275,7 @@ fn fold_face() -> Face {
         browser_home: None,
         broadcast_menu: None,
         broadcast_topic_first: false,
+        special_texts: None,
         send_ways: Vec::new(),
         sends: false,
         symbian_apps: false,

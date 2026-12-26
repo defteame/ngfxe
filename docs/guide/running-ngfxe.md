@@ -256,12 +256,15 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
   phone's automatic redial has something to try.
 - *Incoming text message…* also sends a service message to a phone with a browser: the operator's word of a page, with a
   text. The phone shows it, and opens the page when you ask it to. With *Open the page* it has no text, and the phone
-  opens the page by itself if its settings allow it: the 6230 does once *Message filter* is off (in *Web*, *Settings*,
-  *Service inbox settings*). Some phones show it like any other, and some show nothing.
+  opens the page by itself if its settings allow it: the 3220, 5140, 6020, 6220 and 6230 do once *Message filter* is
+  off (in *Web* or *Services*, *Settings*, *Service inbox settings*). Some phones show it like any other, and the 6600
+  and the 8310 show nothing.
 - The same window sends a cell broadcast, a text on a topic from 0 to 999 that the network repeats to every phone it
   reaches. The phone shows it once cell broadcast is on in its messages menu (some phones call it *Info messages* or
   *Info service*) and the topic is among those it reads. The 1100, 2300, 6600 and 7610 show only what you send after
   that. Topic 50 carries the area's name.
+- It also sends what phones sent each other as special texts: a business card, a calendar entry, a ringtone, a logo,
+  a picture message or a bookmark. The list has those the phone takes.
 
 The 7610, the 6600 and the 6230 have an e-mail program. Their mailbox is inside ngfxe and reaches nobody else.
 *Incoming e-mail…*, under *Network*, puts an e-mail with a file into it, and the phone fetches it when its e-mail

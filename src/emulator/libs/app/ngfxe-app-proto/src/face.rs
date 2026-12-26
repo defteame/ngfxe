@@ -32,6 +32,7 @@
 )]
 
 use ngfxe_emu_proto::common::{KeyId, PlugAt};
+use ngfxe_emu_proto::smart::Smart;
 use serde::{Deserialize, Serialize};
 
 use ngfxe_app_model::content::SendWay;
@@ -302,6 +303,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub stream_menu: Option<String>,
+    /// The special texts the phone takes for what they hold (the catalogue's fact for the model): the ones it is
+    /// offered. Omitted where they are not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional, type = "SmartKind[]"))]
+    pub special_texts: Option<Vec<Smart>>,
     /// It has a buzzer, whose sound a person may choose (its options' `buzzer`,
     /// [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]

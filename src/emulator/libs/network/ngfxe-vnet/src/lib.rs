@@ -65,6 +65,7 @@ pub mod ota;
 mod second;
 mod sections;
 pub mod services;
+mod smart;
 mod smsc;
 mod state;
 pub mod stream;

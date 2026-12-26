@@ -11,7 +11,7 @@ use ngfxe_emu_proto::options::{
     SNAPSHOT_AT_MAX, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, WATCH_MAX,
 };
 use ngfxe_emu_proto::sms::{PARTS_MAX, Sender, parts, port_parts, sender};
-use ngfxe_emu_proto::{broadcast, push};
+use ngfxe_emu_proto::{broadcast, push, smart};
 use ngfxe_emu_spec::cnum;
 use ngfxe_emu_spec::count::{parse_count, parse_count_all};
 
@@ -459,7 +459,7 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
 }
 
 /// What a host event is (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`,
-/// `--broadcast-in`, `--port-in`).
+/// `--broadcast-in`, `--port-in`, `--smart-in`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum HostKind {
     /// `--sms-in STEP:FROM:TEXT`.
@@ -476,6 +476,8 @@ pub enum HostKind {
     Broadcast,
     /// `--port-in STEP:FROM:PORT:TEXT` (not a classic flag).
     Port,
+    /// `--smart-in STEP:FROM:KIND:CONTENT` (not a classic flag).
+    Smart,
 }
 
 impl HostKind {
@@ -497,6 +499,10 @@ impl HostKind {
                 "STEP:TOPIC[/LANGUAGE]:TEXT, TOPIC 0 to 999, LANGUAGE two small letters (en), TEXT of at most 15 pages"
             }
             HostKind::Port => "STEP:FROM:PORT:TEXT, PORT 1 to 65535",
+            HostKind::Smart => {
+                "STEP:FROM:KIND:CONTENT, KIND card (a vCard), entry (a vCalendar), tone (RTTTL, at most 120 notes), logo \
+                 or group-logo (252 hexadecimal digits), picture (504 of them[ TEXT]) or bookmark (URL NAME)"
+            }
         }
     }
 }
@@ -662,6 +668,23 @@ pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
                     from: String::from(from),
                     port: port.parse().ok().filter(|&p| p != 0)?,
                     text: String::from(text),
+                },
+            })
+        }
+        HostKind::Smart => {
+            let (c1, c2) = (c1?, c2?);
+            let at = net_steps(&b[..c1])?;
+            let from = &spec[c1 + 1..c2];
+            sender(from)?;
+            let (kind, content) = spec[c2 + 1..].split_once(':')?;
+            let kind = smart::Smart::from_name(kind)?;
+            smart::smart(kind, content).ok()?;
+            Some(NetHostEvent {
+                at,
+                what: NetHost::Smart {
+                    from: String::from(from),
+                    kind,
+                    content: String::from(content),
                 },
             })
         }
@@ -1316,6 +1339,22 @@ mod tests {
         );
         for bad in ["5:1:5001", "5::5001:x", "5:1:0:x", "5:1:65536:x", "5:1::x", "5:1:+5:x"] {
             assert_eq!(port(bad), None, "{bad}");
+        }
+        let smart = |spec| match net_host(HostKind::Smart, spec).map(|e| (e.at, e.what)) {
+            Some((at, NetHost::Smart { from, kind, content })) => Some((at, from, kind.name(), content)),
+            _ => None,
+        };
+        assert_eq!(
+            smart("5M:+15550100:tone:Up:d=4:c,e"),
+            Some((5_000_000, s("+15550100"), "tone", s("Up:d=4:c,e")))
+        );
+        for bad in [
+            "5:+1:tone",
+            "5:+1:tune:Up:d=4:c",
+            "5::tone:Up:d=4:c",
+            "5:+1:bookmark:a.operator Home",
+        ] {
+            assert_eq!(smart(bad), None, "{bad}");
         }
         let service = |spec| match net_host(HostKind::Service, spec).map(|e| (e.at, e.what)) {
             Some((at, NetHost::Service { opens, url, text })) => Some((at, opens, url, text)),

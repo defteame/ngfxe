@@ -502,6 +502,9 @@ pub struct Abilities {
     /// A streaming player: a program that plays a clip from a server on the network as it comes (RTSP), from a link on a
     /// page or an address typed in.
     pub stream: Fact<NetProgram>,
+    /// The special texts it takes for what they hold, by name (`ngfxe_net_vocab::smart`'s: a business card, a ringing
+    /// tone); the ones it only shows as a text, or refuses, are not in it.
+    pub special_texts: Fact<&'static [&'static str]>,
 }
 
 /// A program of the phone's own that uses a service on the network, and how it gets its settings.
@@ -566,6 +569,7 @@ impl Abilities {
             broadcast_topic_first: Fact::Unknown(why),
             mail: Fact::Unknown(why),
             stream: Fact::Unknown(why),
+            special_texts: Fact::Unknown(why),
         }
     }
 }

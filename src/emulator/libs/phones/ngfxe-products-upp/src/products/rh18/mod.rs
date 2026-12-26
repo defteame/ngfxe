@@ -594,6 +594,12 @@ pub static PRODUCT: Product = Product {
         ),
         mail: Fact::c(NetProgram::No, NO_HTML),
         stream: Fact::c(NetProgram::No, shared::content::NO_STREAM),
+        special_texts: Fact::c(
+            &["card", "entry", "tone", "picture"],
+            "survey:runs: V 08.11: each sent, announced and opened, with Save offered or the picture shown; a \
+             group's logo and a bookmark come as a text that cannot be displayed; the operator's logo is opened, \
+             saved and activated, but the idle screen goes on showing the network's name [C:run]",
+        ),
     },
     legality: &[],
 };

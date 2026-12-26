@@ -902,6 +902,13 @@ impl<E: Opens> Phone<E> {
                 }
                 Self::notice(h, notice);
             }
+            PhoneCmd::Smart { from, kind, content } => {
+                let (send, notice) = ngfxe_app_model::sms::smart_in(&self.asked(), &from, kind, &content);
+                if send {
+                    self.s.command(Command::SmartIn { from, kind, content });
+                }
+                Self::notice(h, notice);
+            }
             PhoneCmd::Call { from } => {
                 let (send, notice) = ngfxe_app_model::sms::call_in(&self.asked(), &from);
                 if send {

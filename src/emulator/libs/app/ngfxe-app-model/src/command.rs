@@ -90,6 +90,16 @@ pub enum PhoneCmd {
         /// The text.
         text: String,
     },
+    /// The network sends the phone a special text: a business card, a calendar entry, a tone, a logo, a picture message,
+    /// a bookmark.
+    Smart {
+        /// The sender: a number or a name.
+        from: String,
+        /// What it is.
+        kind: ngfxe_emu_proto::smart::Smart,
+        /// What it holds.
+        content: String,
+    },
     /// A call for the phone.
     Call {
         /// The caller's number.

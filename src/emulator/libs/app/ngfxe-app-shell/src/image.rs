@@ -20,8 +20,8 @@ use std::path::{Path, PathBuf};
 use ngfxe_catalogue::card::BoardCard;
 use ngfxe_catalogue::network::{PhoneNetwork, network_of};
 use ngfxe_catalogue::{FirmwareIdentity, Refusal, RefusalKind};
-use ngfxe_desc::ImageRole;
 use ngfxe_desc::content::{ContentCaps, ContentKind, Transport};
+use ngfxe_desc::{ImageRole, Product};
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 use ngfxe_fw_write::lay::{Content, Input as LayInput};
 
@@ -34,6 +34,7 @@ use ngfxe_app_proto::library::ImageRefusal;
 use ngfxe_catalogue::held::{HeldBack, held_back};
 use ngfxe_emu_proto::factory::{self, rev_number};
 use ngfxe_emu_proto::options::{PdchCoding, PdchSlots};
+use ngfxe_emu_proto::smart::Smart;
 
 /// The largest file the machine stages (the laying's, [`ngfxe_fw_write::lay::STAGE_MAX`]).
 pub const STAGE_MAX: u64 = ngfxe_fw_write::lay::STAGE_MAX as u64;
@@ -391,6 +392,15 @@ pub struct ImageMachine {
     pub broadcast_menu: Option<&'static str>,
     /// It shows only what came on the air after a topic was turned on there (`Abilities::broadcast_topic_first`).
     pub broadcast_topic_first: bool,
+    /// The special texts it takes ([`special_texts`]); `None` where they are not known.
+    pub special_texts: Option<Vec<Smart>>,
+}
+
+/// The special texts `product`'s software takes, by its fact (`Abilities::special_texts`).
+#[must_use]
+pub fn special_texts(product: &Product) -> Option<Vec<Smart>> {
+    let names = product.abilities.special_texts.value()?;
+    Some(names.iter().filter_map(|n| Smart::from_name(n)).collect())
 }
 
 /// The ways a build's content caps take content by, the cable first, each with the person's steps on the phone first
@@ -496,6 +506,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
         broadcast_topic_first: r.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
+        special_texts: r.product.and_then(special_texts),
     })
 }
 
@@ -586,6 +597,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.browser_home = res.browser_home.map(str::to_owned);
     machine.face.broadcast_menu = res.broadcast_menu.map(str::to_owned);
     machine.face.broadcast_topic_first = res.broadcast_topic_first;
+    machine.face.special_texts.clone_from(&res.special_texts);
     machine.face.send_ways.clone_from(&res.send_ways);
     machine.face.sends = res.sends;
     machine.face.symbian_apps = res.symbian_apps;
@@ -623,6 +635,15 @@ mod tests {
             "a build whose table is not read: none"
         );
         assert_eq!(face.connectors[0].options.len() + face.connectors[2].options.len(), 2);
+    }
+
+    /// The special texts a model takes are named as the network names them: none is left out of its face.
+    #[test]
+    fn the_special_texts_are_the_network_s() {
+        for p in ngfxe_catalogue::CATALOGUE.products() {
+            let named = p.abilities.special_texts.value().map(<[_]>::len);
+            assert_eq!(special_texts(p).map(|t| t.len()), named, "{}", p.designator);
+        }
     }
 
     #[test]

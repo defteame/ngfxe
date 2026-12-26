@@ -19,6 +19,7 @@ use ngfxe_emu_testkit::synthetic;
 use ngfxe_emu_proto::api::{Command, Event, ReplayEntry};
 use ngfxe_emu_proto::common::{HostPath, KeyId, MediaSlot, PlugAction, PlugAt, SensorId};
 use ngfxe_emu_proto::options::{ImageSource, Internet, SessionOptions};
+use ngfxe_emu_proto::smart::Smart;
 use ngfxe_emu_session::{GuestDuration, Session, SessionInputs};
 
 /// `ngfxe run synthetic.img --board rm37 [--keys KEYS]`, interactive, the key lines printed.
@@ -538,11 +539,11 @@ fn the_power_press_reads_the_boards_start_and_the_starts_own_hold() {
     assert_eq!((s.start_hold_ms(), s.start_held_until_ms()), (8_000, None));
 }
 
-/// A log says at its start whether it may hold a service message or a text for a port (`net.push`), so a session without
-/// the push server takes none: a line says so for each, and nothing is logged.
+/// A log says at its start whether it may hold a service message, a text for a port or a special text (`net.push`), so a
+/// session without the push server takes none: a line says so for each, and nothing is logged.
 #[test]
-fn a_service_message_and_a_text_for_a_port_need_the_push_server() {
-    let both = [
+fn what_the_push_server_sends_needs_it() {
+    let all = [
         Command::ServiceIn {
             opens: false,
             url: String::from("http://wap.operator/"),
@@ -552,6 +553,11 @@ fn a_service_message_and_a_text_for_a_port_need_the_push_server() {
             from: String::from("+15550100"),
             port: 5000,
             text: String::from("Your move"),
+        },
+        Command::SmartIn {
+            from: String::from("+15550100"),
+            kind: Smart::Tone,
+            content: String::from("Up:d=8:c,e,g"),
         },
     ];
     let given = |push: bool| {
@@ -567,16 +573,16 @@ fn a_service_message_and_a_text_for_a_port_need_the_push_server() {
         };
         let mut s = Session::open(o, inputs).expect("the synthetic program opens");
         let _ = said(&mut s);
-        both.iter().for_each(|c| s.command(c.clone()));
+        all.iter().for_each(|c| s.command(c.clone()));
         said(&mut s)
     };
     let (lines, log) = given(true);
     assert!(lines.is_empty(), "{lines:?}");
-    assert_eq!(log.into_iter().map(|(_, c)| c).collect::<Vec<_>>(), both);
+    assert_eq!(log.into_iter().map(|(_, c)| c).collect::<Vec<_>>(), all);
     let (lines, log) = given(false);
     assert!(log.is_empty(), "{log:?}");
     assert!(
-        lines.len() == 2 && lines.iter().all(|(_, l)| l.contains("no push server: --net push=on")),
+        lines.len() == 3 && lines.iter().all(|(_, l)| l.contains("no push server: --net push=on")),
         "{lines:?}"
     );
 }

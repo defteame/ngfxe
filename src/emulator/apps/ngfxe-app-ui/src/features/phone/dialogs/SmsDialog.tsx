@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
-// Incoming text message (the network's commands), of three kinds: a text from a number or a name; a service message, the
-// operator's word of a page, which the phone shows with a text or opens by itself; and a cell broadcast, a text on a
-// topic. A phone is offered what its software takes: a service message with a browser, a broadcast where its menus have
-// a place for them; one with neither gets texts alone, and no choice. Each goes through the emulated network; the dialog
-// holds no machine. A text longer than one message goes in several, which the phone joins: the line under it counts
-// them, from the second on. What the network would not take (`@ngfxe/core`'s `sms.ts`) is said under its field, and Send
-// waits.
+// Incoming text message (the network's commands): a text from a number or a name; a service message, the operator's word
+// of a page, which the phone shows with a text or opens by itself; a cell broadcast, a text on a topic; and the special
+// texts, which the phone takes for what they hold: a business card, a calendar entry, a tone, a logo, a picture, a
+// bookmark (`./SpecialText.tsx`). A phone is offered what its software takes: a service message with a browser, a
+// broadcast where its menus have a place for them, the special texts its description names; one with none of them gets
+// texts alone, and no choice. Each goes through the emulated network; the dialog holds no machine. A text longer than
+// one message goes in several, which the phone joins: the line under it counts them, from the second on. What the
+// network would not take (`@ngfxe/core`'s `sms.ts`) is said under its field, and Send waits.
 
-import { useId, useState } from "react";
+import { Suspense, useId, useState } from "react";
 
 import {
   BROADCAST_TOPIC_MAX,
@@ -22,20 +23,30 @@ import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Input, Textarea } from "@ngfxe/ui-kit/components/form";
 import { FormField, FormFields } from "@ngfxe/ui-kit/components/form-field";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@ngfxe/ui-kit/components/native-select";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
+import { SPECIAL, type SmartKind } from "../../../model/messages/special";
 import { useApp, useAppStore } from "../../../store/context";
+import { chunk } from "../../chrome";
 import { usePhoneUi } from "../PhoneUi";
 import { NetworkNeeded } from "./NetworkNeeded";
+import type { SpecialTextProps } from "./SpecialText";
 import { useClose } from "./useClose";
 
-/** What the message is. */
-type Kind = "text" | "service" | "broadcast";
+/** The special texts' fields: their own chunk (they read files and draw pictures), loaded the first time one is chosen. */
+const SpecialText = chunk<SpecialTextProps>(() => import("./SpecialText").then((m) => m.SpecialText));
 
-const KINDS: readonly [Kind, string][] = [
+/** What the message is. */
+type Kind = "text" | "service" | "broadcast" | SmartKind;
+
+const KINDS: readonly [Exclude<Kind, SmartKind>, string][] = [
   ["text", "Text"],
   ["service", "Service message"],
   ["broadcast", "Cell broadcast"],
 ];
+
+/** A phone that takes no special text. */
+const NONE: readonly SmartKind[] = [];
 
 /** What a service message does when it comes. */
 type Arrival = "show" | "open";
@@ -65,7 +76,11 @@ export function SmsDialog() {
   const topicsAt = useApp((s) => s.phone?.face.broadcast_menu);
   const topicFirst = useApp((s) => s.phone?.face.broadcast_topic_first === true);
   const kinds = KINDS.filter(([k]) => (k !== "service" || browser) && (k !== "broadcast" || topicsAt !== undefined));
-  const kind = kinds.some(([k]) => k === picked) ? picked : "text";
+  const specials = useApp((s) => s.phone?.face.special_texts) ?? NONE;
+  const smart = specials.find((k) => k === picked) ?? null;
+  const kind = smart === null ? (kinds.find(([k]) => k === picked)?.[0] ?? "text") : "special";
+  // what the special text's fields hold; null while something it takes is missing
+  const [content, setContent] = useState<string | null>(null);
   const [from, setFrom] = useState("+15550100");
   const [url, setUrl] = useState("http://10.64.0.1/");
   const [arrival, setArrival] = useState<Arrival>("show");
@@ -84,11 +99,13 @@ export function SmsDialog() {
     text: why === null && !textTooLong,
     service: whyService === null,
     broadcast: whyBroadcast === null,
+    special: why === null && content !== null,
   }[kind];
   const long = {
     text: textTooLong ? `Too long: ${String(SMS_PARTS_MAX)} texts at most` : undefined,
     service: whyService === "long" ? "Too long for a service message" : undefined,
     broadcast: whyBroadcast === "long" ? "Too long for a cell broadcast" : undefined,
+    special: undefined,
   }[kind];
   return (
     <Dialog
@@ -99,7 +116,7 @@ export function SmsDialog() {
       // replaces it
       initialFocus={() => {
         const form = document.getElementById(`${id}-f`);
-        const first = form?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"], [name="from"]') ?? null;
+        const first = form?.querySelector<HTMLElement>('select[name="kind"], [name="from"]') ?? null;
         if (first instanceof HTMLInputElement) first.select();
         return first;
       }}
@@ -121,36 +138,44 @@ export function SmsDialog() {
         onSubmit={(e) => {
           e.preventDefault();
           if (!can) return;
-          store
-            .getState()
-            .phoneCommand(
-              kind === "text"
-                ? { cmd: "sms", from, text }
-                : kind === "service"
-                  ? { cmd: "service", opens: arrival === "open", url, text: words }
-                  : { cmd: "broadcast", topic: onTopic, text },
-            );
+          const app = store.getState();
+          if (smart !== null) app.phoneCommand({ cmd: "smart", from, kind: smart, content: content ?? "" });
+          else if (kind === "service")
+            app.phoneCommand({ cmd: "service", opens: arrival === "open", url, text: words });
+          else if (kind === "broadcast") app.phoneCommand({ cmd: "broadcast", topic: onTopic, text });
+          else app.phoneCommand({ cmd: "sms", from, text });
           close();
         }}
       >
         <FormFields>
           <NetworkNeeded />
-          {kinds.length > 1 ? (
-            <Segmented
-              size="field"
-              width="field"
-              aria-label="Kind"
-              value={kind}
-              onValueChange={(v) => {
-                setPicked(v as Kind);
-              }}
-            >
-              {kinds.map(([k, words]) => (
-                <SegmentedItem key={k} value={k}>
-                  {words}
-                </SegmentedItem>
-              ))}
-            </Segmented>
+          {kinds.length + specials.length > 1 ? (
+            <FormField label="Kind">
+              <NativeSelect
+                name="kind"
+                width="field"
+                value={smart ?? kind}
+                onChange={(e) => {
+                  setPicked(e.target.value as Kind);
+                  setContent(null);
+                }}
+              >
+                {kinds.map(([k, words]) => (
+                  <NativeSelectOption key={k} value={k}>
+                    {words}
+                  </NativeSelectOption>
+                ))}
+                {specials.length > 0 ? (
+                  <NativeSelectOptGroup label="Special texts">
+                    {specials.map((k) => (
+                      <NativeSelectOption key={k} value={k}>
+                        {SPECIAL[k]}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelectOptGroup>
+                ) : null}
+              </NativeSelect>
+            </FormField>
           ) : null}
           {kind === "broadcast" ? (
             <FormField
@@ -171,7 +196,7 @@ export function SmsDialog() {
               />
             </FormField>
           ) : null}
-          {kind === "text" ? (
+          {kind === "text" || kind === "special" ? (
             <FormField label="From" error={why === null ? undefined : senderWords(why)}>
               <Input
                 mono
@@ -217,7 +242,12 @@ export function SmsDialog() {
               </FormField>
             </>
           ) : null}
-          {kind === "service" && arrival === "open" ? null : (
+          {smart !== null ? (
+            <Suspense fallback={null}>
+              <SpecialText key={smart} kind={smart} onContent={setContent} />
+            </Suspense>
+          ) : null}
+          {kind === "special" || (kind === "service" && arrival === "open") ? null : (
             <FormField
               label="Text"
               help={kind === "text" && messages > 1 && !textTooLong ? `${String(messages)} texts` : undefined}

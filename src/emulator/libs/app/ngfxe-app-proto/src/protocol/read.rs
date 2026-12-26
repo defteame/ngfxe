@@ -19,6 +19,7 @@ use crate::library::RestartFrom;
 use ngfxe_app_model::content::QueueCmd;
 use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_model::settings::SettingsKind;
+use ngfxe_emu_proto::smart::Smart;
 
 /// [`StoreChoice`] by its names on the wire.
 pub(super) const STORES: [(&str, StoreChoice); 4] = [
@@ -726,6 +727,11 @@ impl PhoneCommand {
             "broadcast" => PhoneCommand::Broadcast {
                 topic: f.uint("topic")?,
                 text: f.string("text")?,
+            },
+            "smart" => PhoneCommand::Smart {
+                from: f.string("from")?,
+                kind: f.unit("kind", &Smart::ALL.map(|k| (k.name(), k)))?,
+                content: f.string("content")?,
             },
             "call" => PhoneCommand::Call {
                 from: f.string("from")?,

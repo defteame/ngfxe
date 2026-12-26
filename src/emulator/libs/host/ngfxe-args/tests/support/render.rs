@@ -131,15 +131,26 @@ pub fn to_run_args(o: &SessionOptions) -> Result<Vec<String>, Inexpressible> {
             NetHost::Port { from, port, text } => {
                 ("--port-in", HostKind::Port, format!("{}:{from}:{port}:{text}", e.at))
             }
+            NetHost::Smart { from, kind, content } => {
+                let spec = format!("{}:{from}:{}:{content}", e.at, kind.name());
+                ("--smart-in", HostKind::Smart, spec)
+            }
         };
         if values::net_host(kind, &spec).as_ref() != Some(e) {
             return Err(no(format!("{flag} {spec}: not a host event that reads back")));
         }
         put(flag, Some(spec));
     }
-    let pushed = |e: &NetHostEvent| matches!(e.what, NetHost::Service { .. } | NetHost::Port { .. });
+    let pushed = |e: &NetHostEvent| {
+        matches!(
+            e.what,
+            NetHost::Service { .. } | NetHost::Port { .. } | NetHost::Smart { .. }
+        )
+    };
     if !o.net.cell.push && o.net.host.iter().any(pushed) {
-        return Err(no("a service message or a text for a port without the push server"));
+        return Err(no(
+            "a service message, a text for a port or a special text without the push server",
+        ));
     }
     if !o.net.cell.broadcast && o.net.host.iter().any(|e| matches!(e.what, NetHost::Broadcast { .. })) {
         return Err(no("a broadcast text without cell broadcast"));

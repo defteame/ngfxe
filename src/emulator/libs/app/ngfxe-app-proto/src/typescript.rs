@@ -423,18 +423,7 @@ pub fn protocol_ts() -> String {
          */\nexport const SERVICE_MAX = {};\n",
         ngfxe_emu_proto::push::SERVICE_MAX
     ));
-    {
-        use ngfxe_emu_proto::broadcast::{PAGES_MAX, TOPIC_MAX, page_room};
-        use ngfxe_emu_proto::sms::Alphabet;
-        out.push_str(&format!(
-            "\n/** A cell broadcast (`ngfxe_net_vocab::broadcast`): the highest topic, the most pages a text goes in, and \
-             the places in a page, in the network's alphabet and in UCS-2. */\nexport const BROADCAST_TOPIC_MAX = \
-             {TOPIC_MAX};\nexport const BROADCAST_PAGES_MAX = {PAGES_MAX};\nexport const BROADCAST_ROOM = {{ gsm7: {}, \
-             ucs2: {} }} as const;\n",
-            page_room(Alphabet::Gsm7, ""),
-            page_room(Alphabet::Ucs2, ""),
-        ));
-    }
+    out.push_str(&texts_ts());
     // the default first, then the rest in their order
     let codecs: Vec<String> = std::iter::once(SpeechCodec::default())
         .chain(SpeechCodec::ALL.into_iter().filter(|c| *c != SpeechCodec::default()))
@@ -447,6 +436,34 @@ pub fn protocol_ts() -> String {
         codecs.join(", ")
     ));
     tidy(&out)
+}
+
+/// What the page knows of a cell broadcast and of the special texts.
+fn texts_ts() -> String {
+    use ngfxe_emu_proto::broadcast::{PAGES_MAX, TOPIC_MAX, page_room};
+    use ngfxe_emu_proto::smart::{LOGO, PICTURE, PICTURE_TEXT_MAX, Smart};
+    use ngfxe_emu_proto::sms::Alphabet;
+    let kinds: Vec<String> = Smart::ALL.iter().map(|k| format!("\"{}\"", k.name())).collect();
+    let broadcast = format!(
+        "\n/** A cell broadcast (`ngfxe_net_vocab::broadcast`): the highest topic, the most pages a text goes in, and \
+         the places in a page, in the network's alphabet and in UCS-2. */\nexport const BROADCAST_TOPIC_MAX = \
+         {TOPIC_MAX};\nexport const BROADCAST_PAGES_MAX = {PAGES_MAX};\nexport const BROADCAST_ROOM = {{ gsm7: {}, \
+         ucs2: {} }} as const;\n",
+        page_room(Alphabet::Gsm7, ""),
+        page_room(Alphabet::Ucs2, ""),
+    );
+    let special = format!(
+        "\n/** What a special text is (`ngfxe_net_vocab::smart`). */\nexport type SmartKind = {};\n\n/** The dots of a \
+         logo and of a picture message, across and down, and the most characters under the picture. */\nexport const \
+         LOGO_DOTS = [{}, {}] as const;\nexport const PICTURE_DOTS = [{}, {}] as const;\nexport const \
+         PICTURE_TEXT_MAX = {PICTURE_TEXT_MAX};\n",
+        kinds.join(" | "),
+        LOGO.0,
+        LOGO.1,
+        PICTURE.0,
+        PICTURE.1,
+    );
+    broadcast + &special
 }
 
 /// `out` without the space ts-rs leaves at the end of a line before each field's docs.

@@ -1155,6 +1155,13 @@ pub static PRODUCT: Product = Product {
              [C:run]; survey:firmware: 05.50's client provisioning knows the application 554, and its browser hands \
              links to rtsp on [C:fw]",
         ),
+        special_texts: Fact::c(
+            &["card", "entry", "tone", "logo", "picture", "bookmark"],
+            "survey:runs: each sent and announced; the card, the logo and the bookmark saved, the logo then on the \
+             idle screen in place of the name, the ringtone opened and played with its right notes, the picture \
+             shown with its text, the entry asking for the clock first; a group's logo is refused (RP cause 111) \
+             [C:run]",
+        ),
     },
     legality: &[],
 };

@@ -1016,6 +1016,13 @@ pub static PRODUCT: Product = Product {
              access point, None at first [C:run]; WPStreamingAdapter.dll gives it the one client provisioning's \
              application 554 names [C:fw]",
         ),
+        special_texts: Fact::c(
+            &["card", "entry", "tone", "picture", "bookmark"],
+            "survey:runs: V 4.0421.4's factory die: each sent, opened, saved and found again in Contacts, Calendar, \
+             Gallery and Bookmarks; a group's logo is refused (Message format not supported); an operator's logo is \
+             saved but never shown on the network 001 01, as the idle screen looks for its file without the country \
+             code's leading zeros [C:run]",
+        ),
     },
     legality: &[],
 };

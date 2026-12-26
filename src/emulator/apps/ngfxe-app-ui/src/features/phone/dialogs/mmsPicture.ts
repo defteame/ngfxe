@@ -66,7 +66,7 @@ export async function fitPicture(
 }
 
 /** A picture file read by the browser: what a canvas draws, its size, and what to let go once drawn. */
-interface Decoded {
+export interface Decoded {
   source: CanvasImageSource;
   width: number;
   height: number;
@@ -75,7 +75,8 @@ interface Decoded {
 
 const UNREADABLE = "Not a readable picture";
 
-async function decode(file: Blob): Promise<Decoded> {
+/** A picture file, read; rejects with why, in words. */
+export async function decode(file: Blob): Promise<Decoded> {
   try {
     const b = await createImageBitmap(file);
     return {
@@ -119,8 +120,7 @@ export async function pictureOf(file: Blob): Promise<Fitted> {
     const fitted = await fitPicture(image.width, image.height, (w, h, quality) => {
       canvas.width = w;
       canvas.height = h;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, w, h);
+      whiten(ctx, w, h);
       ctx.drawImage(image.source, 0, 0, w, h);
       return canvas.toDataURL("image/jpeg", quality);
     });
@@ -131,4 +131,10 @@ export async function pictureOf(file: Blob): Promise<Fitted> {
   } finally {
     image.close();
   }
+}
+
+/** Lays white under a picture that lets light through: a phone's picture has no transparency. */
+export function whiten(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
 }

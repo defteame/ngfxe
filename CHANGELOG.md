@@ -49,6 +49,9 @@ ngfxe builds its flash image from Nokia's package.
   page it opens when asked, or a page it opens by itself if its settings allow it.
 - *Incoming text message…* also sends a cell broadcast: a text on a topic for every phone in the cell. The phone shows it
   once its own menu has the topic turned on.
+- *Incoming text message…* also sends the special texts a phone takes for what they hold: a business card, a calendar
+  entry, a ringtone, an operator's or a caller group's logo, a picture message, a bookmark. A picture is drawn in
+  black and white as you choose it.
 - On the command line, `--port-in STEP:FROM:PORT:TEXT` sends a text to a Java program that waits for one (at
   `sms://:PORT`).
 - *Night mode* in the Camera of the 6220, 6610i, 7250i, 3220, 5140 and 6020 makes a dark scene brighter, with a slower

@@ -26,6 +26,7 @@ use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions, SOUNDS_KEPT_MAX, SOUN
 use ngfxe_app_model::personal::{PersonalData, PersonalList};
 use ngfxe_app_model::settings::SettingsKind;
 use ngfxe_emu_proto::payload::MmsPart;
+use ngfxe_emu_proto::smart::Smart;
 
 /// A sound or a video for a multimedia message ([`PhoneCommand::MmsIn`]): what it is, its octets say.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +108,18 @@ pub enum PhoneCommand {
         topic: u16,
         /// The text.
         text: String,
+    },
+    /// The network sends the phone a special text: a business card, a calendar entry, a tone, a logo, a picture message,
+    /// a bookmark.
+    Smart {
+        /// The sender: a number or a name (`ngfxe_emu_proto::sms::sender`).
+        from: String,
+        /// What it is.
+        #[cfg_attr(feature = "ts", ts(type = "SmartKind"))]
+        kind: Smart,
+        /// What it holds (`ngfxe_emu_proto::smart::smart`): a file's text, a picture's dots in hexadecimal digits, or a
+        /// page's address and its name.
+        content: String,
     },
     /// A call for the phone.
     Call {
@@ -321,6 +334,11 @@ impl PhoneCommand {
             PhoneCommand::Broadcast { topic, text } => PhoneCmd::Broadcast {
                 topic: *topic,
                 text: text.clone(),
+            },
+            PhoneCommand::Smart { from, kind, content } => PhoneCmd::Smart {
+                from: from.clone(),
+                kind: *kind,
+                content: content.clone(),
             },
             PhoneCommand::Call { from } => PhoneCmd::Call { from: from.clone() },
             PhoneCommand::Hangup { from } => PhoneCmd::Hangup { from: from.clone() },

@@ -19,7 +19,7 @@ use ngfxe_fw_facade::wd2::{drive, identity, is_dump, rom_layout};
 use ngfxe_fw_mcu::entry::decode_branch;
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 
-use super::{ImageMachine, ResolveError, send_ways};
+use super::{ImageMachine, ResolveError, send_ways, special_texts};
 
 /// Where WD2's cores are linked: flash address 0, the start of the first NOR die.
 const LINK_BASE: u32 = 0;
@@ -197,6 +197,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
         card_menu: res.product.and_then(|p| p.abilities.card_menu.value()),
         broadcast_menu: res.product.and_then(|p| p.abilities.broadcast_menu.value()),
         broadcast_topic_first: res.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
+        special_texts: res.product.and_then(special_texts),
     })
 }
 

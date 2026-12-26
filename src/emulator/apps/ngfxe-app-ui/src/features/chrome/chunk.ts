@@ -3,7 +3,7 @@
 // (on a gated site after one probe, which tells a changed access code from the rest) and shows nothing in its place,
 // never a blank page.
 
-import { lazy, type ReactNode } from "react";
+import { lazy, type LazyExoticComponent, type ReactNode } from "react";
 
 import { pageEnv } from "../../core/flags";
 import { probeGate, wordsOfProbe } from "../../core/gate";
@@ -16,8 +16,10 @@ export function onChunkFailed(say: ((words: string) => void) | null): void {
   failed = say;
 }
 
-export function chunk(load: () => Promise<() => ReactNode>) {
-  return lazy(async (): Promise<{ default: () => ReactNode }> => {
+export function chunk(load: () => Promise<() => ReactNode>): LazyExoticComponent<() => ReactNode>;
+export function chunk<P>(load: () => Promise<(props: P) => ReactNode>): LazyExoticComponent<(props: P) => ReactNode>;
+export function chunk<P>(load: () => Promise<(props: P) => ReactNode>) {
+  return lazy(async (): Promise<{ default: (props: P) => ReactNode }> => {
     try {
       return { default: await load() };
     } catch {

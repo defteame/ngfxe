@@ -337,6 +337,13 @@ pub static PRODUCT: Product = Product {
              access point is chosen, None at first [C:run]; its ROM has no provisioning adapter for a player (the \
              access point's, the browser's and e-mail's alone) [C:fw]",
         ),
+        special_texts: Fact::c(
+            &["card", "entry", "tone", "picture", "bookmark"],
+            "survey:runs: V 5.53.0's factory die: each sent, opened, saved and found again in Contacts, Calendar, \
+             Gallery and Bookmarks; a group's logo is refused (Message format not supported); an operator's logo is \
+             saved but never shown on the network 001 01, as the idle screen looks for its file without the country \
+             code's leading zeros [C:run]",
+        ),
     },
     legality: &[],
 };

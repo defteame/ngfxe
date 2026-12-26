@@ -382,6 +382,36 @@ function driver(p, ctx, base, shots, skipped, lost, absent) {
       await p.send("Input.insertText", { text });
       await sleep(250);
     },
+    /** The option of the list `sel` with this value, chosen as its change event says it. */
+    async choose(sel, value) {
+      await d.wait(sel, 5000);
+      await p.eval(`(() => {
+        const s = document.querySelector(${JSON.stringify(sel)});
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, ${JSON.stringify(value)});
+        s.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+      await sleep(350);
+    },
+    /** A picture drawn in the page, given to the file field `sel`: a hill, a house and the sun. */
+    async pickPicture(sel) {
+      await d.wait(sel, 5000);
+      await p.eval(`(async () => {
+        const c = Object.assign(document.createElement("canvas"), { width: 288, height: 112 });
+        const g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, 288, 112);
+        g.fillStyle = "#222"; g.beginPath(); g.ellipse(144, 130, 170, 50, 0, 0, 7); g.fill();
+        g.fillRect(60, 48, 56, 44); g.beginPath(); g.moveTo(48, 50); g.lineTo(88, 18); g.lineTo(128, 50); g.fill();
+        g.beginPath(); g.arc(230, 34, 18, 0, 7); g.fill();
+        const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+        const files = new DataTransfer();
+        files.items.add(new File([blob], "house.png", { type: "image/png" }));
+        const input = document.querySelector(${JSON.stringify(sel)});
+        input.files = files.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        return true;
+      })()`);
+      await sleep(350);
+    },
     /** The palette, its search `words` typed (none: as it opens). */
     async palette(words = "") {
       await d.key("k", "KeyK", 75, 2);
@@ -1935,14 +1965,17 @@ const SCREENS = {
         await d.escape();
         await sleep(200);
       });
-    // the text message's window for a service message and a cell broadcast
-    for (const [kind, words] of [
-      ["service", "Service message"],
-      ["broadcast", "Cell broadcast"],
-    ])
+    // the text message's window for what else a phone takes
+    for (const kind of ["service", "broadcast", "card", "picture", "bookmark"])
       await d.state(`dialog-sms-${kind}`, async () => {
         await d.command("Incoming text message");
-        await d.press('[role="dialog"] [role="radio"]', words);
+        await d.choose('[role="dialog"] select[name="kind"]', kind);
+        // a special text's fields come with a script of their own
+        await d.wait('[role="dialog"] form :is([name="url"], [name="topic"], [name="file"], [name="picture"])', 5000);
+        if (kind === "picture") {
+          await d.pickPicture('[role="dialog"] input[type="file"]');
+          await d.wait('[role="dialog"] img');
+        }
         await d.shot(`dialog-sms-${kind}`);
         await d.escape();
         await sleep(200);

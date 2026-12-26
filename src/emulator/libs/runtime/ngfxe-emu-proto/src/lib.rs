@@ -62,6 +62,8 @@ pub use ngfxe_net_vocab::internet;
 pub use ngfxe_net_vocab::poc;
 /// What a service message holds, from `ngfxe-net-vocab`.
 pub use ngfxe_net_vocab::push;
+/// What a special text holds, from `ngfxe-net-vocab`.
+pub use ngfxe_net_vocab::smart;
 /// A text's alphabets and parts, from `ngfxe-net-vocab`.
 pub use ngfxe_net_vocab::sms;
 

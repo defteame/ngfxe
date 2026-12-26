@@ -17,6 +17,7 @@ use ngfxe_app_model::settings::SettingsKind;
 use super::*;
 use crate::face::{Face, FaceAccessory, FaceConnector, KeyFunction};
 use ngfxe_app_model::input::KeyKind;
+use ngfxe_emu_proto::smart::Smart;
 
 /// A command as a page writes it, written by hand since the core never writes commands (the desktop's drop has its own
 /// envelope, `envelope::drop_json`): serde's internally tagged JSON, `type` the variant's snake_case name (or rename),
@@ -375,6 +376,11 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             topic: 40,
             text: "Roads \"closed\"".into(),
         },
+        PhoneCommand::Smart {
+            from: "Ann".into(),
+            kind: Smart::GroupLogo,
+            content: "0f".into(),
+        },
         PhoneCommand::Call { from: "+200".into() },
         PhoneCommand::Hangup { from: String::new() },
         PhoneCommand::Hangup { from: "+200".into() },
@@ -476,6 +482,7 @@ fn every_phone_command() -> Vec<PhoneCommand> {
             | PhoneCommand::Sms { .. }
             | PhoneCommand::Service { .. }
             | PhoneCommand::Broadcast { .. }
+            | PhoneCommand::Smart { .. }
             | PhoneCommand::Call { .. }
             | PhoneCommand::Hangup { .. }
             | PhoneCommand::Settings { .. }

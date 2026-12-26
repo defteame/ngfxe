@@ -473,6 +473,11 @@ pub static PRODUCT: Product = Product {
         ),
         mail: Fact::Unknown("nobody has looked for an e-mail program in its menus"),
         stream: Fact::c(NetProgram::No, shared::content::NO_STREAM),
+        special_texts: Fact::c(
+            &["card", "entry", "tone", "logo", "group-logo", "picture", "bookmark"],
+            "survey:runs: V 06.20: each sent, announced and opened; the operator's logo then on the idle screen in \
+             place of the name, the group's saved to a caller group [C:run]",
+        ),
     },
     legality: &[],
 };

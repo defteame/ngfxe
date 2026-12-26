@@ -14,7 +14,7 @@ use ngfxe_desc::content::ContentKind;
 use ngfxe_fw_mcu::ident::IdentError;
 use ngfxe_fw_mcu::tiku::header;
 
-use super::{ImageMachine, ResolveError, send_ways};
+use super::{ImageMachine, ResolveError, send_ways, special_texts};
 
 /// Where these images are linked: flash address 0.
 const LINK_BASE: u32 = 0;
@@ -90,6 +90,7 @@ fn resolved(
         card_menu: r.product.and_then(|p| p.abilities.card_menu.value()),
         broadcast_menu: r.product.and_then(|p| p.abilities.broadcast_menu.value()),
         broadcast_topic_first: r.product.and_then(|p| p.abilities.broadcast_topic_first.value()) == Some(true),
+        special_texts: r.product.and_then(special_texts),
     })
 }
 

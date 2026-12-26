@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Network words the machine and its hosts share: `--net` choices, relay rules, internet and push-to-talk limits,
-//! routes, bands, the parts of a text, what a service message and a cell broadcast hold.
+//! routes, bands, the parts of a text, what a service message, a cell broadcast and a special text hold.
 //!
 //! The machine's network (`ngfxe-ipnet`) and its hosts (`ngfxe-host-fetch`, `ngfxe-hostlink`, `ngfxe-gateway`, the
 //! apps' model) sit in layers that may not name each other, so a fact both sides keep lives here once. The machine
@@ -29,4 +29,5 @@ pub mod net_options;
 pub mod poc;
 pub mod push;
 pub mod relay;
+pub mod smart;
 pub mod sms;

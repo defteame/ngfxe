@@ -63,6 +63,11 @@ pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abi
         ),
         mail: Fact::Unknown("nobody has looked for an e-mail program in its menus"),
         stream: Fact::c(NetProgram::No, NO_STREAM),
+        special_texts: Fact::c(
+            &["card", "entry", "tone", "logo", "picture", "bookmark"],
+            "survey:runs: each sent to all seven, announced and opened, the operator's logo then on the idle screen \
+             in place of the name; a group's logo they refuse (RP cause 111) [C:run]",
+        ),
     }
 }
 

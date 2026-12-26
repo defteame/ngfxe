@@ -274,6 +274,17 @@ pub enum Command {
         /// Its parts, in order: its text, then the files attached to it.
         parts: Vec<MmsPart>,
     },
+    /// The network sends the phone a special text, a business card, a tone, a logo, a picture message or a bookmark, from
+    /// a number or a name. Slot: item 17g, as `--smart-in`; a session without the push server (`--net push=on`) drops it
+    /// with a line, and the network one it cannot send ([`crate::smart::smart`]).
+    SmartIn {
+        /// The sender.
+        from: String,
+        /// What it is ([`crate::smart::Smart::name`]).
+        kind: crate::smart::Smart,
+        /// What it holds.
+        content: String,
+    },
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact

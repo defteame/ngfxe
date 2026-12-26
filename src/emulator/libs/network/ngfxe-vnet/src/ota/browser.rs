@@ -37,6 +37,8 @@ pub const PORT: u16 = 49999;
 pub const SRC_PORT: u16 = 0xC002;
 /// The media type (OTA 7.0 §5.1.1), sent as text: the OMNA registry gives it no well-known code.
 pub const MEDIA: &[u8] = b"application/x-wap-prov.browser-settings";
+/// The media type of a bookmark by itself (OTA 7.0 §5.1.1).
+pub const MEDIA_BOOKMARKS: &[u8] = b"application/x-wap-prov.browser-bookmarks";
 /// WBXML 1.1 (OTA 7.0 §14's examples).
 pub const WBXML_VERSION: u8 = 0x01;
 
@@ -168,6 +170,14 @@ fn address(w: &mut Writer, s: &Settings) {
     w.end();
 }
 
+/// `<CHARACTERISTIC TYPE=BOOKMARK>`: a page under its name.
+fn bookmark(w: &mut Writer, name: &[u8], url: &[u8]) {
+    w.tag(tag::CHARACTERISTIC, true, true).token(attr::TYPE_BOOKMARK).end();
+    parm_str(w, attr::NAME_NAME, name);
+    parm_str(w, attr::NAME_URL, url);
+    w.end();
+}
+
 /// `<CHARACTERISTIC TYPE=NAME>`: the settings' name.
 fn name(w: &mut Writer, s: &Settings) {
     w.tag(tag::CHARACTERISTIC, true, true).token(attr::TYPE_NAME).end();
@@ -188,10 +198,7 @@ pub fn document(s: &Settings) -> Vec<u8> {
         .str_i(&s.home)
         .end();
     name(&mut w, s);
-    w.tag(tag::CHARACTERISTIC, true, true).token(attr::TYPE_BOOKMARK).end();
-    parm_str(&mut w, attr::NAME_NAME, &s.home_name);
-    parm_str(&mut w, attr::NAME_URL, &s.home);
-    w.end();
+    bookmark(&mut w, &s.home_name, &s.home);
     w.end();
     w.finish()
 }
@@ -215,10 +222,10 @@ pub fn document_mms(s: &Settings) -> Vec<u8> {
     w.finish()
 }
 
-/// The connectionless push of `doc` with transaction id `tid`, as [`push`]'s.
-fn push_doc(tid: u8, doc: &[u8]) -> Vec<u8> {
+/// The connectionless push of the `media` document `doc` with transaction id `tid`, as [`push`]'s.
+fn push_doc(tid: u8, media: &'static [u8], doc: &[u8]) -> Vec<u8> {
     let ct = wsp::content_type(
-        Media::Text(MEDIA),
+        Media::Text(media),
         &[(wsp::PARAM_CHARSET, Value::Short(wbxml::UTF8 as u8))],
     );
     wsp::push(tid, &ct, &[], doc)
@@ -227,14 +234,25 @@ fn push_doc(tid: u8, doc: &[u8]) -> Vec<u8> {
 /// The connectionless push of `s`'s MMS settings ([`document_mms`]) with transaction id `tid`, as [`push`]'s.
 #[must_use]
 pub fn push_mms(s: &Settings, tid: u8) -> Vec<u8> {
-    push_doc(tid, &document_mms(s))
+    push_doc(tid, MEDIA, &document_mms(s))
 }
 
 /// The connectionless push of `s` with transaction id `tid` (OTA 7.0 §5, §14: the content type as text with the
 /// charset UTF-8, no other header).
 #[must_use]
 pub fn push(s: &Settings, tid: u8) -> Vec<u8> {
-    push_doc(tid, &document(s))
+    push_doc(tid, MEDIA, &document(s))
+}
+
+/// The connectionless push of a bookmark by itself (OTA 7.0 §7.6), its page `url` under `name`, with transaction id
+/// `tid`.
+#[must_use]
+pub fn push_bookmark(tid: u8, url: &str, name: &str) -> Vec<u8> {
+    let mut w = Writer::new(WBXML_VERSION, wbxml::PUBLIC_UNKNOWN, wbxml::UTF8);
+    w.tag(tag::CHARACTERISTIC_LIST, false, true);
+    bookmark(&mut w, name.as_bytes(), url.as_bytes());
+    w.end();
+    push_doc(tid, MEDIA_BOOKMARKS, &w.finish())
 }
 
 #[cfg(test)]

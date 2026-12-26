@@ -355,9 +355,9 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Start-up, menus, keys and screen | works | switched off and on, a setting kept, an alarm; the main menus and their lists; the side keys for the volume |
 | Lights | works | the display's and the keypad's, lit together and fading in and out |
 | Vibra | works | with an incoming call, a text message and an alarm |
-| Tones and ringtones | works | the buzzer; the phone's own ringing tones played and stopped, at each of the five volumes. New ones cannot be sent to it yet ([Text messages](known-limitations.md#by-feature)) |
+| Tones and ringtones | works | the buzzer; the phone's own ringing tones played and stopped, at each of the five volumes. New ones come in a text message ([Text messages](known-limitations.md#by-feature)) |
 | Calls with voice | works | in and out; the echo test ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
-| Text messages | works | received, read and written; a longer text arrives as one message for each part; no picture messages ([Text messages](known-limitations.md#by-feature)) |
+| Text messages | works | received, read and written; a longer text arrives as one message for each part; picture messages, ringtones, logos, business cards and other special texts ([Text messages](known-limitations.md#by-feature)) |
 | Multimedia messages | not on this phone | |
 | The browser and GPRS | works | the operator's settings over the air; the operator's home page, a typed address and pages from the web, with page conversion on and off. It asks for the time and the date the first time |
 | Java apps | not on this phone | |

@@ -50,6 +50,8 @@ pub enum HostKind {
         /// The port.
         port: u16,
     },
+    /// The network sends the phone a special text: a card, a tone, a logo, a picture message, a bookmark.
+    Smart(crate::smart::Smart),
 }
 
 /// An event of the network's host script (`--sms-in`, `--call-in`, `--hangup`, a session's command), done by the
@@ -62,7 +64,8 @@ pub struct HostEvent<'a> {
     pub kind: HostKind,
     /// The sender's or caller's number, or the language of a broadcast.
     pub from: &'a str,
-    /// The message's text, the settings format's name, or a service message's page and, after a space, its text.
+    /// The message's text, the settings format's name, a service message's page and, after a space, its text,
+    /// or a special text's content.
     pub text: &'a str,
 }
 

@@ -184,7 +184,7 @@ pub fn options(g: &mut G) -> SessionOptions {
     o.net.cell.mail = g.b();
     o.net.host = g.vec(16, |g| NetHostEvent {
         at: g.u(),
-        what: match g.n(8) {
+        what: match g.n(9) {
             0 => NetHost::Sms {
                 from: g.s(),
                 text: g.s(),
@@ -208,6 +208,11 @@ pub fn options(g: &mut G) -> SessionOptions {
                 from: g.s(),
                 port: g.u() as u16,
                 text: g.s(),
+            },
+            7 => NetHost::Smart {
+                from: g.s(),
+                kind: g.pick(&crate::smart::Smart::ALL),
+                content: g.s(),
             },
             _ => NetHost::Hangup,
         },
@@ -432,7 +437,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 32;
+pub const COMMAND_VARIANTS: u64 = 33;
 
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
@@ -541,10 +546,15 @@ pub fn command(g: &mut G) -> Command {
             port: g.u() as u16,
             text: g.s(),
         },
-        _ => Command::MailIn {
+        31 => Command::MailIn {
             from: g.s(),
             subject: g.s(),
             parts: mms_parts(g),
+        },
+        _ => Command::SmartIn {
+            from: g.s(),
+            kind: g.pick(&crate::smart::Smart::ALL),
+            content: g.s(),
         },
     }
 }
@@ -595,6 +605,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::BroadcastIn { .. } => 29,
         Command::PortIn { .. } => 30,
         Command::MailIn { .. } => 31,
+        Command::SmartIn { .. } => 32,
     }
 }
 

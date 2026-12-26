@@ -9,6 +9,7 @@
 
 use ngfxe_emu_proto::broadcast::{NoBroadcast, TOPIC_MAX, broadcast};
 use ngfxe_emu_proto::push::{NoService, SERVICE_MAX, service};
+use ngfxe_emu_proto::smart::{NoSmart, Smart, smart};
 use ngfxe_emu_proto::sms::{NAME_MAX, NoSender, PARTS_MAX, Sender, parts, sender, sender_of};
 
 use crate::command::Notice;
@@ -118,6 +119,45 @@ pub fn broadcast_in(a: &Asked, topic: u16, text: &str) -> (bool, Notice) {
         Err(NoBroadcast::Topic) => not(format!("a topic is a number from 0 to {TOPIC_MAX}")),
         Err(NoBroadcast::Blank | NoBroadcast::Language) => not(String::from("the broadcast has no text")),
         Err(NoBroadcast::Long) => not(String::from("the text is too long for a cell broadcast")),
+    }
+}
+
+/// What a special text of `kind` is, as a notice starts.
+const fn special(kind: Smart) -> &'static str {
+    match kind {
+        Smart::Card => "Business card",
+        Smart::Entry => "Calendar entry",
+        Smart::Tone => "Ringtone",
+        Smart::Logo => "Operator logo",
+        Smart::GroupLogo => "Group logo",
+        Smart::Picture => "Picture message",
+        Smart::Bookmark => "Bookmark",
+    }
+}
+
+/// Whether a special text of `kind` with `content` goes to the network, and what the command answers.
+#[must_use]
+pub fn smart_in(a: &Asked, from: &str, kind: Smart, content: &str) -> (bool, Notice) {
+    if !a.cell || !a.push {
+        return (false, Notice::error(NO_NETWORK_TEXT));
+    }
+    let not = |why: &str| (false, Notice::error(format!("Not sent: {why}")));
+    if let Err(why) = sender_of(from) {
+        return not(&no_sender(why));
+    }
+    match (smart(kind, content), kind) {
+        (Ok(()), _) => (true, Notice::info(format!("{} on its way{}", special(kind), once(a)))),
+        (Err(NoSmart::Content), Smart::Card) => not("the file is no business card (a .vcf file)"),
+        (Err(NoSmart::Content), Smart::Entry) => not("the file is no calendar entry (a .vcs file)"),
+        (Err(NoSmart::Content), Smart::Tone) => not("the file holds no melody in RTTTL"),
+        (Err(NoSmart::Content), Smart::Logo | Smart::GroupLogo) => not("the logo has no picture"),
+        (Err(NoSmart::Content), Smart::Picture) => {
+            not("a picture message takes a picture, and a text in Latin letters")
+        }
+        (Err(NoSmart::Content), Smart::Bookmark) => {
+            not("a bookmark has a name, and an address that starts with http:// or https:// and has no spaces")
+        }
+        (Err(NoSmart::Long), _) => not("too long for a text"),
     }
 }
 
@@ -243,6 +283,23 @@ mod tests {
         assert!(!sent && words.ends_with("too long for a cell broadcast"), "{words}");
         for a in [Asked { cell: false, ..ON }, Asked { broadcast: false, ..ON }] {
             assert_eq!(said(broadcast_in(&a, 40, "x")), (false, String::from(NO_NETWORK_TEXT)));
+        }
+    }
+
+    #[test]
+    fn a_special_text_holds_what_it_is() {
+        let tone = |t: &str| said(smart_in(&ON, "+15550100", Smart::Tone, t));
+        assert_eq!(tone("Up:d=8:c,e,g"), (true, String::from("Ringtone on its way")));
+        assert!(tone("Up").1.starts_with("Not sent: the file holds no melody"));
+        assert!(
+            tone(&format!("Up:d=8:{}", "c,".repeat(121)))
+                .1
+                .ends_with("too long for a text")
+        );
+        assert!(!smart_in(&ON, "", Smart::Tone, "Up:d=8:c").0, "from nobody");
+        for kind in Smart::ALL {
+            let (sent, words) = said(smart_in(&ON, "Ann", kind, ""));
+            assert!(!sent && words.starts_with("Not sent: "), "{words}");
         }
     }
 

@@ -2389,6 +2389,11 @@ broadcast_topic_first?: boolean,
  */
 stream_menu?: string,
 /**
+ * The special texts the phone takes for what they hold (the catalogue's fact for the model): the ones it is
+ * offered. Omitted where they are not known.
+ */
+special_texts?: SmartKind[],
+/**
  * It has a buzzer, whose sound a person may choose (its options' `buzzer`,
  * [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
  */
@@ -4838,7 +4843,20 @@ topic: number,
 /**
  * The text.
  */
-text: string, } | { "cmd": "call",
+text: string, } | { "cmd": "smart",
+/**
+ * The sender: a number or a name (`ngfxe_emu_proto::sms::sender`).
+ */
+from: string,
+/**
+ * What it is.
+ */
+kind: SmartKind,
+/**
+ * What it holds (`ngfxe_emu_proto::smart::smart`): a file's text, a picture's dots in hexadecimal digits, or a
+ * page's address and its name.
+ */
+content: string, } | { "cmd": "call",
 /**
  * The caller's number.
  */
@@ -8935,6 +8953,14 @@ export const SERVICE_MAX = 480;
 export const BROADCAST_TOPIC_MAX = 999;
 export const BROADCAST_PAGES_MAX = 15;
 export const BROADCAST_ROOM = { gsm7: 93, ucs2: 41 } as const;
+
+/** What a special text is (`ngfxe_net_vocab::smart`). */
+export type SmartKind = "card" | "entry" | "tone" | "logo" | "group-logo" | "picture" | "bookmark";
+
+/** The dots of a logo and of a picture message, across and down, and the most characters under the picture. */
+export const LOGO_DOTS = [72, 14] as const;
+export const PICTURE_DOTS = [72, 28] as const;
+export const PICTURE_TEXT_MAX = 120;
 
 /** The speech codecs the network can assign a call, by their names in `PhoneOptions.codec` (`--net codec=`'s; `SpeechCodec::ALL`): the first is the default, which an empty `codec` means too. */
 export const SPEECH_CODECS = ["fr", "efr", "amr12.2", "amr10.2", "amr7.95", "amr7.4", "amr6.7", "amr5.9", "amr5.15", "amr4.75"] as const;
