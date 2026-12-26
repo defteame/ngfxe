@@ -58,7 +58,7 @@
       "revisions": [
         {
           "board": "rh51-r1",
-          "name": "rh51-r1",
+          "name": "",
           "title": "Nokia 7610 (RH-51), the boards before HWID 7019",
           "runs": true,
           "why": null

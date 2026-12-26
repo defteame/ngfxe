@@ -206,7 +206,7 @@ pub fn model_words(designator: &str) -> String {
 }
 
 /// A hardware revision for people, by its board's id (`rh20-0901` → `HWID 0901`, or `HWID 0901–0903` for a range): the
-/// catalogue's HWID, else the board's id (`ngfxe_catalogue::support::revision_name`); nothing for no board.
+/// catalogue's HWID (`ngfxe_catalogue::support::revision_name`); nothing where none is known, or for no board.
 #[must_use]
 pub fn revision_words(board_id: &str) -> String {
     ngfxe_catalogue::CATALOGUE

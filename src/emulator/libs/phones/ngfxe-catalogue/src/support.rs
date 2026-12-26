@@ -288,7 +288,7 @@ pub const FORMS: [Form; 7] = [
 pub struct RevisionSupport {
     /// The board's id.
     pub board: String,
-    /// Its name for people (`HWID 0901`).
+    /// Its name for people (`HWID 0901`); empty where no document gives it.
     pub name: String,
     /// The catalogue's title.
     pub title: String,
@@ -335,11 +335,12 @@ pub fn version_text(v: SwVersion) -> String {
     }
 }
 
-/// A revision for people: its HWID (`HWID 0901`) or its range with an en dash (`HWID 0901–0903`), else its id.
+/// A revision for people: its HWID (`HWID 0901`) or its range with an en dash (`HWID 0901–0903`); nothing where no
+/// document gives one (such a model has one revision here, and the apps name none: its id means nothing to a person).
 #[must_use]
 pub fn revision_name(b: &Board) -> String {
     match b.hwid.value() {
-        None => b.id.to_owned(),
+        None => String::new(),
         Some(h) if h.first == h.last => format!("HWID {}", h.first),
         Some(h) => format!("HWID {}–{}", h.first, h.last),
     }
@@ -724,13 +725,23 @@ mod tests {
         assert!(!serde_json::to_string(of("RH-20")).unwrap().contains("also"));
     }
 
-    /// A revision reads as its HWID, a range with an en dash between its ends.
+    /// A revision reads as its HWID, a range with an en dash between its ends; one whose HWID no document gives has no
+    /// name, and is its model's only one, so none is ever chosen by a name it has not.
     #[test]
     fn a_revision_reads_as_its_hwid_or_its_range() {
         let name = |id: &str| revision_name(crate::CATALOGUE.board(id).expect("a board"));
         assert_eq!(name("rh20-0901"), "HWID 0901");
         assert_eq!(name("nhm7-0801"), "HWID 0801–0802");
         assert_eq!(name("rh19-2701"), "HWID 2701–2704");
+        assert_eq!(name("rm37"), "");
+        for m in table().models {
+            let unnamed = m.revisions.iter().filter(|r| r.name.is_empty()).count();
+            assert!(
+                unnamed == 0 || m.revisions.len() == 1,
+                "{}: {unnamed} without a name",
+                m.product
+            );
+        }
     }
 
     /// Every registered build with pins of a family that is offered (not one being brought up) is a firmware of a listed

@@ -54,7 +54,7 @@
       "revisions": [
         {
           "board": "rh64-r1",
-          "name": "rh64-r1",
+          "name": "",
           "title": "Nokia 1600 (RH-64)",
           "runs": true,
           "why": null
@@ -286,7 +286,7 @@
       "revisions": [
         {
           "board": "npl5-r1",
-          "name": "npl5-r1",
+          "name": "",
           "title": "Nokia 5140 (NPL-5), the boards before HWID 1705",
           "runs": true,
           "why": null
@@ -331,7 +331,7 @@
       "revisions": [
         {
           "board": "rm30-r1",
-          "name": "rm30-r1",
+          "name": "",
           "title": "Nokia 6020 (RM-30)",
           "runs": true,
           "why": null
@@ -534,7 +534,7 @@
       "revisions": [
         {
           "board": "rm37",
-          "name": "rm37",
+          "name": "",
           "title": "Nokia 6610i (RM-37), TB3",
           "runs": true,
           "why": null

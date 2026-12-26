@@ -5869,7 +5869,7 @@ export type RevisionSupport = {
  */
 board: string,
 /**
- * For people (`HWID 0901`).
+ * For people (`HWID 0901`); empty where no document gives it.
  */
 name: string,
 /**

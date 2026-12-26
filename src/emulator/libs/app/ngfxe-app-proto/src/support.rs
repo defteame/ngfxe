@@ -211,7 +211,7 @@ pub struct FormSupport {
 pub struct RevisionSupport {
     /// The board's id (`rh20-0901`).
     pub board: String,
-    /// For people (`HWID 0901`).
+    /// For people (`HWID 0901`); empty where no document gives it.
     pub name: String,
     /// The catalogue's title.
     pub title: String,
