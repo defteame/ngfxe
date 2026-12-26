@@ -210,7 +210,7 @@ fn sin_series(x: f64) -> f64 {
     sum
 }
 
-/// Writes `wav` ([`word_wav`] or [`late_word_wav`]) to `path`.
+/// Writes `wav` ([`word_wav`] or [`word_twice_wav`]) to `path`.
 ///
 /// # Errors
 /// The file cannot be written.
@@ -219,19 +219,19 @@ pub fn write_word(path: &Path, wav: &[u8]) -> Result<PathBuf, String> {
     Ok(path.to_path_buf())
 }
 
-/// `{late-word}`: five seconds of quiet, then [`word_wav`]'s word twice with 60 ms between, for a phone that hears the
-/// file from an earlier moment than the one it asks to speak at, and that takes no command as short as one word (the
-/// 6230 listens from "Press Start, then speak after tone" on, about four seconds before its "Speak now").
+/// `{word-twice}`: [`word_wav`]'s half a second of quiet, its word twice with 60 ms between, and three seconds of
+/// quiet, for a phone that takes no command as short as one word (the 6230's voice tags and voice commands; the sound
+/// starts again after the tone it asks to speak at).
 #[must_use]
-pub fn late_word_wav() -> Vec<u8> {
+pub fn word_twice_wav() -> Vec<u8> {
     const MS: usize = 2 * 8;
     let one = word_wav();
     let word = &one[wav::HEADER_LEN + 500 * MS..][..700 * MS];
-    let mut said = vec![0; 5000 * MS];
+    let mut said = vec![0; 500 * MS];
     said.extend_from_slice(word);
     said.resize(said.len() + 60 * MS, 0);
     said.extend_from_slice(word);
-    said.resize(said.len() + 1000 * MS, 0);
+    said.resize(said.len() + 3000 * MS, 0);
     let mut out = wav::header(8000, said.len() as u64 / 2).to_vec();
     out.extend(said);
     out
@@ -487,7 +487,7 @@ pub struct PhasePlan<'s> {
 /// (`script.scn`, as [`phase_lines`] gives it, the first line resumed when it starts from `start`), moves the `--rtc`
 /// file into the past (`rtc-offset`), writes the camera's scene and the microphone's word where its options name them,
 /// and fills its command line's placeholders: `{work}`, `{die}`, `{defs}`, `{scene}`, `{dusk}`, `{grain}`,
-/// [`DEVICE_CONTENT`], `{word}`, `{late-word}`, [`midlets::MIDLETS`] and [`midlets::INTERNET`].
+/// [`DEVICE_CONTENT`], `{word}`, `{word-twice}`, [`midlets::MIDLETS`] and [`midlets::INTERNET`].
 #[must_use]
 pub fn plan_phase<'s>(cx: &Context<'_>, job: &Job, die: &Path, i: usize, start: Option<&'s Start>) -> PhasePlan<'s> {
     let s = &cx.defs.scenarios[job.scenario];
@@ -594,9 +594,9 @@ fn phase_cmd(
         let w = write_word(&job.work.join("word.wav"), &word_wav()).map_err(Unplanned::Unwritten)?;
         sub.push(("{word}", w.display().to_string()));
     }
-    if args.iter().any(|a| a.contains("{late-word}")) {
-        let w = write_word(&job.work.join("late-word.wav"), &late_word_wav()).map_err(Unplanned::Unwritten)?;
-        sub.push(("{late-word}", w.display().to_string()));
+    if args.iter().any(|a| a.contains("{word-twice}")) {
+        let w = write_word(&job.work.join("word-twice.wav"), &word_twice_wav()).map_err(Unplanned::Unwritten)?;
+        sub.push(("{word-twice}", w.display().to_string()));
     }
     let mut cmd: Vec<String> = vec![String::from("run"), String::from("--flash"), fill(&ph.flash, &sub)];
     match (st, st.and_then(|st| st.snap.as_ref())) {

@@ -447,8 +447,6 @@ end
 
 [scenario.service-code-restart]
 title = "the service code *#7230#: its note, and the phone starts again by itself"
-status = "pending"
-why = "after its own restart the phone switches off: its power chip forgets why it was reset"
 script = """
 screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
 key star
@@ -510,9 +508,10 @@ off timeout=1000M
 """
 
 [scenario.rtc-clock]
-status = "pending"
-why = "the 6230's runs keep no clock while the phone is off (--rtc) yet"
+title = "the clock goes on while the phone is off: set to 10:00, switched off, and an hour later it shows 11:00"
+log = []
 [[scenario.rtc-clock.phase]]
+args = ["--rtc", "{work}/rtc.txt", "--nor-out", "{work}/nor.bin", "--net", "time=off"]
 script = """
 screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
 use set-clock
@@ -521,6 +520,9 @@ key power hold=40M
 off timeout=1000M
 """
 [[scenario.rtc-clock.phase]]
+flash = "{work}/nor.bin"
+args = ["--rtc", "{work}/rtc.txt", "--net", "time=off"]
+rtc-offset = 3_600
 script = """
 screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
 mark idle-hour-later
@@ -728,8 +730,10 @@ end
 """
 
 [scenario.alarm]
-status = "pending"
-why = "the alarm does not switch the phone on: its runs keep no clock while the phone is off"
+args = ["--net", "time=off"]
+log = []
+steps = 9_000_000_000
+title = "the alarm clock switches the phone on, rings, and after Stop and Yes the phone stays on"
 script = """
 screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
 use set-clock
@@ -740,26 +744,40 @@ screen organiser-item new
 key select
 screen organiser new
 key select
-screen alarm-clock new
+wait 80M
 key select
-screen alarm-time new
+wait 80M
 type 1001
-screen alarm-typed new
+wait 40M
+mark typed
 key select
 wait 200M
-mark alarm-on
+screen alarm-on timeout=600M new
 key end
-screen idle-alarm-set region={softkeys}
-mark idle-alarm
+wait 100M
+screen idle-alarm timeout=600M new
 key power hold=40M
 off timeout=1000M
-screen dark new
-screen _powering region={softkeys} timeout=3000M new
-screen alarm region={softkeys} still={softkeys} timeout=1500M new
-mark alarm-view
-key lsk
+wait 1000M
+mark dark
 wait 200M
-mark after-alarm
+mark rings-0
+wait 60M
+mark rings-1
+wait 60M
+mark rings-2
+key lsk
+wait 60M
+screen stopped timeout=600M new
+wait 60M
+mark question-0
+key lsk
+wait 100M
+screen yes timeout=600M new
+wait 300M
+mark on-0
+wait 600M
+mark on-1
 end
 """
 
@@ -802,8 +820,6 @@ end
 """
 
 [scenario.call-vibra]
-status = "pending"
-why = "a run of this phone prints no line when the vibrating alert goes on and off"
 script = """
 screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
 screen ringing region=26,14,92,36 still=26,14,92,36 timeout=1500M new
@@ -2112,9 +2128,7 @@ end
 
 [scenario.voice-tag]
 log = []
-args = ["--mic", "{late-word}"]
-status = "pending"
-why = 'the phone answers "Contacts not ready", however long it has been on'
+args = ["--mic", "{word-twice}"]
 script = """
 screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
 key select
@@ -2147,15 +2161,12 @@ mark vt-prompt
 key select
 screen vt-listening settle=8M timeout=300M new
 screen vt-speak region=0,0,96,64 still=0,0,96,64 settle=8M timeout=300M new
-wait 400M
-mark vt-after
+screen card-tagged settle=60M timeout=1500M new
 end
 """
 
 [scenario.voice-tag-silent]
 log = []
-status = "pending"
-why = 'the phone answers "Contacts not ready", however long it has been on'
 script = """
 screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
 key select
@@ -2194,7 +2205,7 @@ end
 """
 
 [scenario.voice-command]
-args = ["--mic", "{late-word}"]
+args = ["--mic", "{word-twice}"]
 log = []
 title = "Personal shortcuts > Voice commands: a word for the profile General is recorded"
 script = """
@@ -2221,8 +2232,7 @@ mark vc-prompt
 key select
 screen vc-listening settle=8M timeout=300M new
 screen vc-speak region=0,0,96,64 still=0,0,96,64 settle=8M timeout=300M new
-wait 400M
-mark vc-saved
+screen command-kept settle=60M timeout=1500M new
 end
 """
 
@@ -5108,8 +5118,6 @@ end
 """
 
 [scenario.call-digits]
-status = "pending"
-why = "the network does not answer the digits yet"
 args = ["--net", "services=on"]
 log = ["^NET  the phone sends the tone 1$", "^NET  the phone sends the tone 2$", "^NET  the phone sends the tone 3$"]
 title = "digits sent in a call as tones: the network takes each"
@@ -5127,20 +5135,19 @@ key select
 wait 60M
 type 123
 wait 40M
-mark digits-typed
+screen digits-typed region={prompt} still={prompt} timeout=600M new
 key select
 wait 300M
-mark digits-sent
+screen digits-sent timeout=600M new
 key end
 screen idle-after region={softkeys} timeout=1500M new
 end
 """
 
 [scenario.sms-report]
-status = "pending"
-why = "the network sends no delivery reports yet"
-args = []
-title = "delivery reports are turned on, a text is sent, and its report arrives"
+args = ["--net", "services=on"]
+log = []
+title = "delivery reports are turned on, a text is sent, and its report arrives and is read"
 script = """
 screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
 key select
@@ -5163,7 +5170,7 @@ key up
 screen reports-yes new
 key select
 wait 150M
-mark reports-set
+screen reports-set timeout=600M new
 key end
 screen idle-again region={softkeys} new
 key select
@@ -5185,7 +5192,28 @@ wait 300M
 mark sent
 key end
 wait 300M
+screen report timeout=600M new
+wait 600M
+mark report-later
+key select
+screen menu-3 new
+key select
+screen messages new
+key select
+wait 100M
+screen texts timeout=600M new
+key down
+wait 40M
+screen inbox-item timeout=600M new
+key select
+wait 200M
+screen inbox timeout=600M new
+key select
+wait 200M
 mark report
+key down
+wait 60M
+screen report-2 timeout=600M new
 end
 """
 
@@ -5879,5 +5907,1523 @@ wait 500M
 mark call
 key end
 screen idle-after region={softkeys} new timeout=1500M
+end
+"""
+
+[scenario.alarm-off-again]
+args = ["--net", "time=off"]
+log = []
+steps = 9_000_000_000
+title = "as alarm, but No: the phone switches off again"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+use set-clock
+key select
+screen menu new
+key down*6
+screen organiser-item new
+key select
+screen organiser new
+key select
+wait 80M
+key select
+wait 80M
+type 1001
+wait 40M
+mark typed
+key select
+wait 200M
+screen alarm-on timeout=600M new
+key end
+wait 100M
+screen idle-alarm timeout=600M new
+key power hold=40M
+off timeout=1000M
+wait 1000M
+mark dark
+wait 200M
+mark rings-0
+wait 60M
+mark rings-1
+wait 60M
+mark rings-2
+key lsk
+wait 60M
+screen stopped timeout=600M new
+wait 60M
+mark question-0
+key rsk
+off timeout=1500M
+wait 300M
+mark off
+end
+"""
+
+[scenario.voice-message]
+args = ["--net", "services=on", "--call-in", "850M:+15551231"]
+log = []
+title = "every call diverted to the voice mailbox: a caller leaves a message, the phone tells of it and calls the mailbox"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key star
+wait 30M
+type *21*5550103
+key hash
+wait 40M
+screen code timeout=600M new
+key send
+wait 85M
+mark divert-activated
+wait 100M
+screen diverted timeout=600M new
+screen voice-message region={softkeys} timeout=3000M new
+mark voice-message-view
+key select
+wait 200M
+screen listening timeout=600M new
+wait 300M
+screen in-call timeout=600M new
+key end
+wait 300M
+mark heard
+end
+"""
+
+[scenario.closed-group]
+args = ["--net", "services=on"]
+log = []
+title = "a closed user group: a call to a number outside it is refused, and the phone says so"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key up*2
+screen settings-security new expect=9926EFF41F2857A2
+key select
+screen security new expect=F23F5548E56B8845
+key down*2
+screen security-group new
+key select
+screen group-values new
+key down
+screen group-on new
+key select
+screen group-number region={prompt} still={prompt} timeout=600M new
+type 1
+wait 40M
+mark group-typed
+key select
+wait 20M
+screen group-selected region=0,0,96,64 still=0,0,96,64 timeout=600M new
+wait 60M
+key end
+screen idle-again region={softkeys} new
+type 5550123
+key send
+wait 90M
+screen not-in-group region=0,0,96,64 still=0,0,96,64 timeout=600M new
+wait 300M
+screen after timeout=600M new
+end
+"""
+
+[scenario.busy-redial]
+args = ["--net", "services=on"]
+log = []
+title = "automatic redial: a busy number is called again by itself until Cancel"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key down*6
+screen settings-calls new
+key select
+screen calls new
+key down*2
+screen calls-redial new
+key select
+screen redial-values new
+key up
+screen redial-on new
+key select
+wait 40M
+mark redial-on
+wait 60M
+key end
+screen idle-again region={softkeys} new
+type 5550104
+key send
+screen dialling region={softkeys} timeout=1500M new
+screen redialling region={softkeys} timeout=1500M new
+screen dialling region={softkeys} timeout=1500M new
+wait 400M
+key rsk
+wait 100M
+screen cancelled timeout=600M new
+end
+"""
+
+[scenario.call-hold-swap]
+args = ["--net", "services=on"]
+log = []
+title = "a call is held, a second one made from the call's options, the two are swapped, and all are ended at once"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+type 5550123
+wait 40M
+key send
+wait 300M
+key lsk
+wait 60M
+key select
+wait 200M
+screen held timeout=600M new
+key lsk
+wait 60M
+key down*3
+wait 40M
+screen new-call timeout=600M new
+key select
+wait 100M
+screen number region={prompt} still={prompt} timeout=600M new
+type 5550199
+wait 40M
+key select
+wait 60M
+screen dialling timeout=600M new
+wait 400M
+mark two
+key lsk
+wait 60M
+key select
+wait 250M
+screen swapped timeout=600M new
+key lsk
+wait 60M
+key down*7
+wait 60M
+screen all-calls timeout=600M new
+key select
+wait 200M
+screen all-ended timeout=600M new
+end
+"""
+
+[scenario.call-private]
+args = ["--net", "services=on"]
+log = []
+title = "two calls are joined, one of the two is spoken to alone, and each is ended"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+type 5550123
+wait 40M
+key send
+wait 300M
+type 5550199
+wait 40M
+key send
+wait 350M
+screen two timeout=600M new
+key lsk
+wait 60M
+key down*8
+wait 60M
+screen conference-item timeout=600M new
+key select
+wait 300M
+screen conference timeout=600M new
+key lsk
+wait 60M
+key down*8
+wait 60M
+screen private-item timeout=600M new
+key select
+wait 150M
+screen who timeout=600M new
+key select
+wait 300M
+screen private timeout=600M new
+key end
+wait 200M
+screen one-left timeout=600M new
+key end
+wait 200M
+screen none timeout=600M new
+end
+"""
+
+[scenario.call-summary]
+args = []
+log = []
+title = "the summary after a call is switched on and shows how long the call was"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key down*6
+screen settings-calls new
+key select
+screen calls new
+key down*5
+wait 60M
+screen item timeout=600M new
+key select
+wait 60M
+screen values timeout=600M new
+key up
+wait 40M
+key select
+wait 150M
+screen on timeout=600M new
+key end
+wait 100M
+type 5551234
+wait 40M
+key send
+wait 600M
+screen in-call timeout=600M new
+key end
+wait 15M
+screen after-0 region=0,0,96,64 still=0,0,96,64 timeout=600M new
+screen after-4 timeout=600M new
+end
+"""
+
+[scenario.call-barring]
+args = ["--net", "services=on"]
+log = []
+title = "outgoing calls are barred with the network's password, a call is refused, the status is asked, and the bar is taken away"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key up*2
+screen settings-security new expect=9926EFF41F2857A2
+key select
+screen security new expect=F23F5548E56B8845
+key down
+wait 40M
+key select
+wait 100M
+screen kinds timeout=600M new
+key down
+wait 40M
+screen kind-1 timeout=600M new
+key down
+wait 40M
+screen kind-2 timeout=600M new
+key down
+wait 40M
+screen kind-3 timeout=600M new
+key down
+wait 40M
+screen kind-4 timeout=600M new
+key up*4
+wait 60M
+key select
+wait 100M
+screen ways timeout=600M new
+key select
+wait 150M
+screen password region={prompt} still={prompt} timeout=600M new
+type 0000
+wait 60M
+mark typed
+key select
+wait 500M
+screen asked timeout=600M new
+wait 100M
+screen on-0 timeout=600M new
+wait 200M
+mark on-1
+key end
+wait 100M
+type 5551234
+wait 40M
+key send
+screen call-0 region=0,0,96,64 still=0,0,96,64 timeout=600M new
+screen call-1 region=0,0,96,64 still=0,0,96,64 timeout=600M new
+screen call-3 timeout=600M new
+key end
+wait 200M
+key end
+wait 100M
+screen _idle-2 region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu-2 new
+key down*3
+screen settings-item-2 new
+key select
+screen settings-2 new
+key up*2
+screen settings-security-2 new expect=9926EFF41F2857A2
+key select
+screen security-2 new expect=F23F5548E56B8845
+key down
+wait 40M
+key select
+wait 100M
+screen kinds-2 timeout=600M new
+key select
+wait 100M
+key down*2
+wait 40M
+screen status-item timeout=600M new
+key select
+wait 300M
+screen status timeout=600M new
+wait 200M
+mark status-later-0
+key end
+wait 200M
+screen _idle-3 region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu-3 new
+key down*3
+screen settings-item-3 new
+key select
+screen settings-3 new
+key up*2
+screen settings-security-3 new expect=9926EFF41F2857A2
+key select
+screen security-3 new expect=F23F5548E56B8845
+key down
+wait 40M
+key select
+wait 100M
+screen kinds-3 timeout=600M new
+key select
+wait 100M
+key down
+wait 40M
+key select
+wait 100M
+screen cancel region={prompt} still={prompt} timeout=600M new
+type 0000
+wait 60M
+key select
+wait 500M
+screen cancelled timeout=600M new
+key end
+wait 200M
+type 5551234
+wait 40M
+key send
+wait 100M
+screen free-0 timeout=600M new
+wait 300M
+mark free-1
+key end
+wait 100M
+end
+"""
+
+[scenario.contact-more]
+args = []
+log = []
+title = "a contact gets a second number and a note"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*2
+screen contacts-item new
+key select
+screen contacts new
+key down
+screen contacts-add new
+key select
+screen name-prompt region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key select
+screen number-prompt region={prompt} still={prompt} timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+key select
+wait 150M
+screen card timeout=1500M new
+key lsk
+wait 80M
+key down*7
+wait 60M
+screen add-number timeout=600M new
+key select
+wait 100M
+screen number-types timeout=600M new
+key select
+wait 100M
+screen number-asked region={prompt} still={prompt} timeout=600M new
+type 5559876
+wait 60M
+key select
+wait 200M
+screen two-numbers timeout=600M new
+key lsk
+wait 80M
+key down*8
+wait 60M
+screen add-detail timeout=600M new
+key select
+wait 100M
+screen detail-types timeout=600M new
+key down
+wait 40M
+screen detail-type-1 timeout=600M new
+key down
+wait 40M
+screen detail-type-2 timeout=600M new
+key down
+wait 40M
+screen detail-type-3 timeout=600M new
+key down
+wait 40M
+screen detail-type-4 timeout=600M new
+key select
+wait 100M
+screen detail-asked region={prompt} still={prompt} timeout=600M new
+key 2
+wait 45M
+key 6
+wait 45M
+key select
+wait 200M
+screen detail-saved timeout=600M new
+key down
+wait 60M
+screen row-2 timeout=600M new
+key down
+wait 60M
+screen row-3 timeout=600M new
+key lsk
+wait 80M
+screen row-3-options timeout=600M new
+end
+"""
+
+[scenario.contact-delete]
+args = []
+log = []
+title = "a contact is deleted, one by one"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*2
+screen contacts-item new
+key select
+screen contacts new
+key down
+screen contacts-add new
+key select
+screen name-prompt region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key select
+screen number-prompt region={prompt} still={prompt} timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+key select
+wait 150M
+screen card timeout=1500M new
+key end
+wait 100M
+key select
+screen menu-2 new
+key down*2
+screen contacts-item new
+key select
+screen contacts new
+key down*2
+wait 40M
+key select
+wait 80M
+key select
+wait 150M
+screen one-by-one timeout=600M new
+key select
+wait 100M
+screen asked timeout=600M new
+key lsk
+wait 60M
+screen yes timeout=600M new
+wait 100M
+mark deleted-0
+key end
+wait 100M
+key rsk
+wait 80M
+key select
+wait 150M
+screen search timeout=600M new
+end
+"""
+
+[scenario.number-delete]
+args = []
+log = []
+title = "a contact's number is deleted"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*2
+screen contacts-item new
+key select
+screen contacts new
+key down
+screen contacts-add new
+key select
+screen name-prompt region={prompt} still={prompt} timeout=1500M new
+key 2
+key 6*2
+wait 45M
+key 6*2
+wait 60M
+key select
+screen number-prompt region={prompt} still={prompt} timeout=1500M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=1500M new
+key select
+wait 150M
+screen card timeout=1500M new
+key lsk
+wait 80M
+key down*2
+wait 60M
+screen delete-number timeout=600M new
+key select
+wait 100M
+screen asked timeout=600M new
+key lsk
+wait 60M
+screen yes timeout=600M new
+wait 150M
+mark done-0
+end
+"""
+
+[scenario.sms-alphabets]
+args = ["--sms-in", "600M:+15551234:Привет! Γειά σου. Žluťoučký kůň, łódź, €5"]
+log = []
+title = "a text in Cyrillic, Greek, Czech and Polish letters is received, read and sent on"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+wait 300M
+wait 20M
+screen received-0 region=0,0,96,64 still=0,0,96,64 timeout=600M new
+key select
+wait 150M
+screen text timeout=600M new
+key down
+wait 60M
+screen text-2 timeout=600M new
+key lsk
+wait 80M
+key down*2
+wait 40M
+key select
+wait 80M
+screen ways timeout=600M new
+key select
+wait 150M
+screen forward region=0,14,128,32 still=0,14,128,32 timeout=600M new
+key select
+screen number region={prompt} still={prompt} timeout=600M new
+type 5551234
+screen number-typed region={softkeys} still={softkeys} timeout=600M new
+key select
+screen forward region=0,14,128,32 still=0,14,128,32 settle=200M timeout=2000M new
+mark sent
+end
+"""
+
+[scenario.mms-photo-echo]
+args = ["--net", "gprs=1,internet=operator", "--mms-echo", "--net", "time=off"]
+log = []
+steps = 14_000_000_000
+long = true
+title = "a photo is taken, sent as a multimedia message, and comes back from the operator"
+script = """
+use welcome
+use set-clock
+key select
+screen menu new
+key down*5
+screen media-item new
+key select
+screen media new
+key select
+wait 100M
+key select
+wait 300M
+mark finder
+key select
+wait 400M
+mark photo
+key lsk
+wait 100M
+screen photo-options timeout=600M new
+key down
+wait 40M
+screen photo-option-1 timeout=600M new
+key down
+wait 40M
+screen photo-option-2 timeout=600M new
+key down
+wait 40M
+screen photo-option-3 timeout=600M new
+key down
+wait 40M
+screen photo-option-4 timeout=600M new
+key down
+wait 40M
+screen photo-option-5 timeout=600M new
+key down
+wait 40M
+screen photo-option-6 timeout=600M new
+key rsk
+wait 100M
+key end
+wait 200M
+key select
+screen menu-2 new
+key down*4
+screen gallery-item new
+key select
+screen gallery new
+key select
+wait 150M
+screen images timeout=600M new
+key lsk
+wait 100M
+screen options timeout=600M new
+key down
+wait 40M
+screen send timeout=600M new
+key select
+wait 100M
+screen ways timeout=600M new
+key select
+wait 800M
+mark message
+key select
+wait 100M
+screen to timeout=600M new
+key select
+wait 300M
+screen number region={prompt} still={prompt} timeout=600M new
+type 5550100
+wait 100M
+key select
+wait 400M
+mark sending
+key end
+wait 1000M
+mark wait-0
+wait 1500M
+mark wait-1
+wait 1500M
+mark wait-2
+key select
+wait 500M
+screen opened timeout=600M new
+wait 500M
+mark opened-later-0
+wait 500M
+mark opened-later-1
+end
+"""
+
+[scenario.operator-manual]
+args = []
+log = []
+title = "the network is chosen by hand from the list, and a call goes out"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key down*7
+screen settings-phone new
+key select
+screen phone new
+key down*6
+wait 60M
+key select
+wait 80M
+screen values timeout=600M new
+key down
+wait 40M
+key select
+wait 1100M
+screen found timeout=600M new
+key select
+wait 100M
+mark chosen
+wait 200M
+screen chosen-later-0 timeout=600M new
+wait 400M
+mark chosen-later-1
+key end
+wait 100M
+mark idle
+type 5551234
+wait 40M
+key send
+wait 500M
+screen in-call timeout=600M new
+key end
+wait 100M
+end
+"""
+
+[scenario.certificate]
+args = []
+log = []
+title = "Web > Settings > Security: an authority's certificate is opened and read"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*8
+screen web-item new
+key select
+screen web new
+key down*5
+wait 40M
+key select
+wait 80M
+screen settings timeout=600M new
+key down*2
+wait 40M
+key select
+wait 80M
+screen security timeout=600M new
+key down
+wait 40M
+key select
+wait 100M
+screen authority timeout=600M new
+key select
+wait 200M
+screen list timeout=600M new
+key select
+wait 200M
+screen first timeout=600M new
+key select
+wait 200M
+mark deeper
+key down
+wait 40M
+screen details-1 timeout=600M new
+key down
+wait 40M
+screen details-2 timeout=600M new
+key down
+wait 40M
+screen details-3 timeout=600M new
+key down
+wait 40M
+screen details-4 timeout=600M new
+key down
+wait 40M
+screen details-5 timeout=600M new
+key rsk
+wait 100M
+screen back timeout=600M new
+end
+"""
+
+[scenario.held-digits]
+args = []
+log = []
+title = "the digit keys, * and # held at the idle screen"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key 1 hold=60M
+wait 150M
+screen held-1 region={prompt} still={prompt} timeout=600M new
+key end
+wait 150M
+key 2 hold=60M
+wait 150M
+screen held-2 timeout=600M new
+key end
+wait 150M
+key 3 hold=60M
+wait 150M
+screen held-3 timeout=600M new
+key end
+wait 150M
+key 4 hold=60M
+wait 150M
+screen held-4 timeout=600M new
+key end
+wait 150M
+key 5 hold=60M
+wait 150M
+screen held-5 timeout=600M new
+key end
+wait 150M
+key 6 hold=60M
+wait 150M
+screen held-6 timeout=600M new
+key end
+wait 150M
+key 7 hold=60M
+wait 150M
+screen held-7 timeout=600M new
+key end
+wait 150M
+key 8 hold=60M
+wait 150M
+screen held-8 timeout=600M new
+key end
+wait 150M
+key 9 hold=60M
+wait 150M
+screen held-9 timeout=600M new
+key end
+wait 150M
+key star hold=60M
+wait 150M
+screen held-star timeout=600M new
+key end
+wait 100M
+key hash hold=60M
+wait 100M
+screen held-hash timeout=600M new
+end
+"""
+
+[scenario.held-others]
+args = []
+log = []
+title = "the soft keys, the five-way key, the volume keys, Send and End held at the idle screen"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key lsk hold=60M
+wait 100M
+screen held-lsk timeout=600M new
+key end
+wait 150M
+key end
+wait 100M
+key rsk hold=60M
+wait 100M
+screen held-rsk timeout=600M new
+key end
+wait 150M
+key end
+wait 100M
+key select hold=60M
+wait 100M
+screen held-select timeout=600M new
+key end
+wait 150M
+key end
+wait 100M
+key up hold=60M
+wait 100M
+screen held-up region=0,0,128,12 still=0,0,128,12 timeout=600M new
+key end
+wait 150M
+key end
+wait 100M
+key down hold=60M
+wait 100M
+screen held-down timeout=600M new
+key end
+wait 150M
+key end
+wait 100M
+key left hold=60M
+wait 100M
+screen held-left region=0,0,128,12 still=0,0,128,12 timeout=600M new
+key end
+wait 150M
+key end
+wait 100M
+key right hold=60M
+wait 100M
+screen held-right region={prompt} still={prompt} timeout=600M new
+key end
+wait 150M
+key end
+wait 100M
+key volup hold=60M
+wait 100M
+screen held-volup timeout=600M new
+key end
+wait 150M
+key end
+wait 100M
+key voldown hold=60M
+wait 100M
+screen held-voldown timeout=600M
+key end
+wait 150M
+key end
+wait 100M
+key send hold=60M
+wait 100M
+screen held-send timeout=600M
+key end
+wait 150M
+key end
+wait 100M
+key end hold=60M
+wait 100M
+screen held-end timeout=600M
+key end
+wait 150M
+key end
+wait 100M
+end
+"""
+
+[scenario.charge-off]
+args = []
+log = []
+title = "a phone that is switched off is charged: the battery's bars move"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key power hold=40M
+off timeout=1500M
+wait 100M
+screen _dark timeout=600M new
+press charger
+screen battery region=112,100,16,16 still=112,100,16,16 timeout=1500M new
+mark charging-0
+screen _bars-1 region=118,0,10,100 still=118,0,10,100 settle=5M timeout=1500M new
+screen _bars-2 region=118,0,10,100 still=118,0,10,100 settle=5M timeout=1500M new
+screen _bars-3 region=118,0,10,100 still=118,0,10,100 settle=5M timeout=1500M new
+mark charging-1
+end
+"""
+
+[scenario.call-divert]
+args = ["--net", "services=on"]
+log = []
+steps = 9_000_000_000
+title = "voice calls are diverted to a number set in the menu, and the idle screen shows the arrow"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key down*6
+screen settings-calls new
+key select
+screen calls new
+key select
+wait 100M
+screen kinds timeout=600M new
+key select
+wait 100M
+screen ways timeout=600M new
+key select
+wait 100M
+screen to timeout=600M new
+key down
+wait 40M
+screen to-1 timeout=600M new
+key select
+wait 100M
+screen number region={prompt} still={prompt} timeout=600M new
+type 5550103
+wait 60M
+mark typed
+key select
+wait 500M
+screen asked timeout=600M new
+wait 100M
+screen on-0 timeout=600M new
+wait 200M
+mark on-1
+key end
+wait 200M
+screen idle-diverted timeout=600M new
+key select
+screen menu-2 new
+key down*3
+screen settings-item new
+key select
+screen settings new
+wait 60M
+mark settings-after
+key end
+wait 200M
+end
+"""
+
+[scenario.call-divert-codes]
+args = ["--net", "services=on"]
+log = []
+steps = 9_000_000_000
+title = "a divert set, asked for and taken off by the network's codes, typed at the idle screen"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key star
+wait 30M
+type *21*5550103
+key hash
+wait 40M
+key send
+wait 500M
+screen on timeout=600M new
+wait 200M
+key end
+wait 100M
+key star
+wait 30M
+key hash
+wait 30M
+type 21
+key hash
+wait 40M
+screen ask timeout=600M new
+key send
+wait 500M
+screen status timeout=600M new
+wait 200M
+mark status-2
+key end
+wait 200M
+key hash
+wait 30M
+key hash
+wait 30M
+type 21
+key hash
+wait 40M
+screen cancel timeout=600M new
+key send
+wait 500M
+screen off timeout=600M new
+wait 200M
+key end
+wait 200M
+mark idle-after
+end
+"""
+
+[scenario.service-request]
+args = ["--net", "services=on"]
+log = []
+steps = 6_000_000_000
+title = "*100# shows the operator's menu"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key star
+wait 30M
+type 100
+key hash
+wait 40M
+screen code timeout=600M new
+key send
+wait 300M
+screen asked timeout=600M new
+wait 300M
+mark answer
+key end
+wait 200M
+screen idle-after timeout=600M new
+end
+"""
+
+[scenario.call-own-number]
+args = ["--net", "services=on"]
+log = []
+steps = 6_000_000_000
+title = "a call goes out with the phone's own number held back, as chosen in the settings"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key down*6
+screen settings-calls new
+key select
+screen calls new
+key down*6
+wait 60M
+screen row timeout=600M new
+key select
+wait 100M
+screen choices timeout=600M new
+key down
+wait 40M
+screen choice-1 timeout=600M new
+key down
+wait 40M
+screen choice-2 timeout=600M new
+key select
+wait 200M
+screen chosen timeout=600M new
+key end
+wait 200M
+type 5551234
+wait 40M
+key send
+wait 500M
+screen call timeout=600M new
+key end
+wait 200M
+end
+"""
+
+[scenario.pin-kept]
+args = ["--sim", "full"]
+log = []
+steps = 14_000_000_000
+long = true
+title = "the PIN request is switched on and the PIN changed; both hold over a restart, and the next start asks nothing once it is off"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key up*2
+screen settings-security new expect=9926EFF41F2857A2
+key select
+screen security new expect=5894590DAEB0E021
+key select
+screen pin region={prompt} still={prompt} timeout=600M new expect=833B064E42A5A123
+type 1234
+wait 40M
+key select
+screen pin-request timeout=600M new expect=B2A43BD8424BD51C
+key up
+screen pin-request-on new expect=B476B6CB1741335C
+key select
+wait 250M
+screen request-set timeout=600M new
+key up
+wait 60M
+screen codes-item timeout=600M new
+key select
+screen codes new
+key down
+screen codes-pin new
+key select
+screen pin-old region={prompt} still={prompt} timeout=600M new expect=BD2C38B13EC9939D
+type 1234
+wait 40M
+key select
+screen pin-new region={prompt} still={prompt} timeout=600M new expect=2C48DF17D42004D4
+type 4321
+wait 40M
+key select
+screen pin-verify region={prompt} still={prompt} timeout=600M new expect=684E6F879C4E5B73
+type 4321
+wait 40M
+key select
+wait 250M
+screen pin-changed timeout=600M new
+key end
+wait 100M
+key power hold=40M
+off timeout=1500M
+wait 60M
+key power hold=26M
+wait 400M
+screen pin-prompt settle=60M timeout=2500M new expect=A38B0C26296FA534
+type 4321
+wait 40M
+mark start-typed
+key select
+wait 900M
+screen start-idle timeout=600M new
+key end
+wait 100M
+key select
+screen menu-2 new
+key down*3
+screen settings-item-2 new
+key select
+screen settings-2 new
+key up*2
+screen settings-security-2 new expect=9926EFF41F2857A2
+key select
+screen security-2 new expect=D0CAD2B7E99B7D31
+key select
+wait 100M
+screen off-asked region={prompt} still={prompt} timeout=600M new
+type 4321
+wait 40M
+key select
+wait 150M
+screen off-list timeout=600M new
+key down
+wait 60M
+screen off-row timeout=600M new
+key select
+wait 250M
+screen off-set timeout=600M new
+key end
+wait 100M
+key power hold=40M
+off timeout=1500M
+wait 60M
+key power hold=26M
+wait 900M
+screen free-start timeout=600M new
+wait 400M
+mark free-start-later
+end
+"""
+
+[scenario.fixed-dialling]
+args = ["--sim", "full"]
+log = []
+steps = 14_000_000_000
+long = true
+title = "a number is put on the card's list, fixed dialling is on: that number is called, another refused; off again, the other is called"
+script = """
+screen _idle region={softkeys} settle=20M timeout=2500M expect=1190A6737DC99781
+key select
+screen menu new
+key down*3
+screen settings-item new
+key select
+screen settings new
+key up*2
+screen settings-security new expect=9926EFF41F2857A2
+key select
+screen security new expect=5894590DAEB0E021
+key down*2
+wait 60M
+key select
+wait 120M
+screen fixed timeout=600M new
+key down
+wait 60M
+key select
+wait 320M
+screen list-pin2 region={prompt} still={prompt} timeout=600M new
+type 5678
+wait 60M
+mark list-pin2-typed
+key select
+wait 300M
+screen list-number region={prompt} still={prompt} timeout=600M new
+type 5551234
+wait 60M
+mark list-number-typed
+key select
+wait 250M
+mark list-name
+key select
+wait 250M
+screen list-saved timeout=600M new
+key end
+wait 200M
+mark idle
+key end
+wait 100M
+key select
+screen menu-2 new
+key down*3
+screen settings-item-2 new
+key select
+screen settings-2 new
+key up*2
+screen settings-security-2 new expect=9926EFF41F2857A2
+key select
+screen security-2 new expect=5894590DAEB0E021
+key down*2
+wait 60M
+key select
+wait 120M
+screen fixed-2 timeout=600M new
+key up
+wait 60M
+key select
+wait 320M
+screen asked-2 region={prompt} still={prompt} timeout=600M new
+type 5678
+wait 60M
+mark typed-2
+key select
+wait 600M
+mark set-2
+key end
+wait 200M
+key end
+wait 100M
+type 5551234
+wait 40M
+key send
+wait 160M
+screen listed-1 timeout=600M new
+wait 300M
+mark listed-2
+key end
+wait 200M
+key end
+wait 100M
+type 5550001
+wait 40M
+key send
+wait 60M
+screen other-0 region=0,0,96,64 still=0,0,96,64 settle=8M timeout=600M new
+wait 100M
+mark other-1
+wait 300M
+mark other-2
+key end
+wait 200M
+key end
+wait 100M
+key select
+screen menu-3 new
+key down*3
+screen settings-item-3 new
+key select
+screen settings-3 new
+key up*2
+screen settings-security-3 new expect=9926EFF41F2857A2
+key select
+screen security-3 new expect=5894590DAEB0E021
+key down*2
+wait 60M
+key select
+wait 120M
+screen fixed-3 timeout=600M new
+key down
+wait 60M
+key select
+wait 320M
+screen asked-3 region={prompt} still={prompt} timeout=600M new
+type 5678
+wait 60M
+mark typed-3
+key select
+wait 600M
+mark set-3
+key end
+wait 200M
+key end
+wait 100M
+type 5550001
+wait 40M
+key send
+wait 60M
+screen free-0 timeout=600M new
+wait 100M
+mark free-1
+wait 300M
+mark free-2
+key end
+wait 200M
+key end
+wait 100M
+mark idle-end
+end
+"""
+
+[scenario.bookmark]
+args = ["--net", "gprs=1,internet=operator", "--net", "time=off"]
+log = []
+steps = 12_000_000_000
+long = true
+title = "a bookmark is added to the page shown, kept, and opened again after the browser was left"
+script = """
+use welcome
+use set-clock
+key select
+screen menu new
+key down*8
+screen web-item new
+key select
+screen web new
+key select
+screen page region=0,12,128,100 still=0,12,128,100 settle=100M timeout=4000M new
+wait 300M
+key lsk
+wait 100M
+screen options timeout=600M new
+key down
+wait 60M
+screen add timeout=600M new
+key select
+wait 100M
+screen added timeout=600M new
+wait 200M
+mark added-later-0
+key lsk
+wait 100M
+key down*2
+wait 60M
+screen bookmarks-item timeout=600M new
+key select
+wait 200M
+screen bookmarks timeout=600M new
+key end
+wait 300M
+screen left timeout=600M new
+key end
+wait 300M
+screen idle timeout=600M new
+key select
+screen menu-2 new
+key down*8
+screen web-item new
+key select
+screen web new
+key down
+wait 60M
+screen web-bookmarks timeout=600M new
+key select
+wait 150M
+screen list timeout=600M new
+key lsk
+wait 100M
+screen list-options timeout=600M new
+key rsk
+wait 100M
+key select
+wait 300M
+screen opening timeout=600M new
+wait 600M
+mark opened-0
+wait 600M
+mark opened-1
 end
 """

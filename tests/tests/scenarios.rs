@@ -1124,12 +1124,12 @@ fn the_scene_and_the_word_are_the_checkers() {
         ngfxe_digest::sha256_hex(&word).to_string(),
         "de49434b69a4d5bf13e712cdd6d7e38fe5ec7f9e5726b026a90d65ed8b21c45b"
     );
-    // the word after five seconds of quiet, twice: 0.7 s, 60 ms between them, a second after
-    let late = job::late_word_wav();
-    assert_eq!(late.len(), 44 + 16 * (5000 + 700 + 60 + 700 + 1000));
-    assert!(late[44..][..80_000].iter().all(|b| *b == 0));
-    for at in [80_000, 80_000 + 12_160] {
-        assert_eq!(late[44 + at..][..11_200], word[44 + 8_000..][..11_200]);
+    // the word after half a second of quiet, twice: 0.7 s, 60 ms between them, three seconds after
+    let twice = job::word_twice_wav();
+    assert_eq!(twice.len(), 44 + 16 * (500 + 700 + 60 + 700 + 3000));
+    assert!(twice[44..][..8_000].iter().all(|b| *b == 0));
+    for at in [8_000, 8_000 + 12_160] {
+        assert_eq!(twice[44 + at..][..11_200], word[44 + 8_000..][..11_200]);
     }
 }
 
