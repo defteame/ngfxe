@@ -85,6 +85,7 @@ pub(crate) const fn all_abilities(
              app of 30 KB comes in about half the time it takes on one, and a page of a few hundred octets with its \
              pictures no later; four gain nothing clear over three [C:run]",
         ),
+        sync: Fact::Unknown("nobody has looked for a Sync program in its menus"),
     }
 }
 

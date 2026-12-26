@@ -1201,6 +1201,11 @@ pub static PRODUCT: Product = Product {
             "survey:runs: 05.50's factory die, multislot class 10, in coding scheme CS-4: 122 KB come whole in 13.6 s on \
              four timeslots and in 59 s on one, the operator's home page as fast [C:run]",
         ),
+        sync: Fact::c(
+            NetProgram::Sent,
+            "survey:firmware: 05.50's Organiser has Synchronisation, SyncML 1.1 over HTTP; w5 is among the applications it \
+             takes settings for [C:fw]",
+        ),
     },
     legality: &[],
 };

@@ -516,6 +516,9 @@ pub struct Abilities {
     /// On how many timeslots the apps' network carries its long downloads, a short one staying on one: at most as many as
     /// its multislot class has, and only as many as were run on it, no page slower than on one. `Unknown`: one.
     pub download_slots: Fact<u8>,
+    /// Synchronising: a program of its own that keeps its contacts and calendar the same as a service's on the network
+    /// (SyncML over HTTP).
+    pub sync: Fact<NetProgram>,
 }
 
 /// A program of the phone's own that uses a service on the network, and how it gets its settings.
@@ -530,7 +533,7 @@ pub enum NetProgram {
     /// an app says it.
     Chosen(&'static str),
     /// One that also takes the operator's settings over the air: client provisioning's applications for its service
-    /// (e-mail: `25`, and `110` or `143`; a streaming player: `554`).
+    /// (e-mail: `25`, and `110` or `143`; a streaming player: `554`; Sync: `w5`).
     Sent,
     /// As [`Self::Sent`], and what a person has to know at the program's first opening, in whole sentences: an app
     /// says them.
@@ -584,6 +587,7 @@ impl Abilities {
             special_texts: Fact::Unknown(why),
             port_wait_s: Fact::Unknown(why),
             download_slots: Fact::Unknown(why),
+            sync: Fact::Unknown(why),
         }
     }
 }

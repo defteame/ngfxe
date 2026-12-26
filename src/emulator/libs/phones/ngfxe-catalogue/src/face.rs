@@ -118,6 +118,8 @@ pub struct FaceAbilities {
     pub mail: NetProgram,
     /// Its streaming player ([`Abilities::stream`]); none where nobody has looked.
     pub stream: NetProgram,
+    /// Its own Sync program, for which the operator has a service. Not known counts as none.
+    pub sync: NetProgram,
 }
 
 /// What a phone of `product` on `board` can do, in a build that models `caps`; a board no product lists (a test's) is
@@ -145,6 +147,7 @@ fn abilities_of(caps: Union<'_>, product: Option<&Product>, board: &Board) -> Fa
         battery_charge: crate::card::has_battery_charge(caps, board),
         mail: product.and_then(|p| p.abilities.mail.value()).unwrap_or_default(),
         stream: product.and_then(|p| p.abilities.stream.value()).unwrap_or_default(),
+        sync: product.and_then(|p| p.abilities.sync.value()).unwrap_or_default(),
     }
 }
 

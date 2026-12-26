@@ -500,6 +500,7 @@ pub static PRODUCT: Product = Product {
              first packet access on three timeslots and 2.1 s after it on one, the page with its pictures after 3.0 \
              and 2.8 s (means of four starts); it has no Java app to load [C:run]",
         ),
+        sync: Fact::Unknown("nobody has looked for a Sync program in its menus"),
     },
     legality: &[],
 };

@@ -362,6 +362,12 @@ pub static PRODUCT: Product = Product {
             "survey:wd2-6600: 5.53.0, multislot class 6, in coding scheme CS-4: 122 KB come whole in 19.6 s on three \
              timeslots and in 59.5 s on one, the operator's home page as fast [C:run]",
         ),
+        sync: Fact::c(
+            NetProgram::Sent,
+            "survey:wd2-6600: 5.53.0's program Sync speaks SyncML 1.1 over HTTP; wpds.dll makes a profile of client \
+             provisioning's application w5 [C:fw]; with the profile the operator's settings made 5.53.0 exchanged \
+             contacts, meetings and to-dos both ways, new, changed and deleted ones [C:run]",
+        ),
     },
     legality: &[],
 };

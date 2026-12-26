@@ -1095,6 +1095,12 @@ pub static PRODUCT: Product = Product {
              page of 122 KB as its site sends it, on one timeslot in 3 of 20 trials, on three in 7 of the same 20; the \
              page came whole in all of them, in 68 s and in 20 s [C:run]",
         ),
+        sync: Fact::c(
+            NetProgram::Sent,
+            "survey:wd2-7610: 7.0642.0's program Sync speaks SyncML 1.1 over HTTP; wpds.dll makes a profile of client \
+             provisioning's application w5 [C:fw]; with the profile the operator's settings made 4.0421.4 exchanged \
+             contacts, meetings and to-dos both ways, new, changed and deleted ones [C:run]",
+        ),
     },
     legality: &[],
 };
