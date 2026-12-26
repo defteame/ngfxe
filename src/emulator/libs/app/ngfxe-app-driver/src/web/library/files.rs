@@ -372,14 +372,18 @@ async fn took_in(store: &Store, d: &PhoneDir) -> Result<(), String> {
 /// Copies a picked file into storage at `dst`, whole and at once (`Store::begin`: a page closed mid-way leaves no part
 /// of it); returns `dst`.
 pub(super) async fn copy_file(store: &Store, file: &JsValue, dst: String) -> Result<String, String> {
-    let w = store.begin(&dst).await?;
-    match files::copy_into(file, w.file()).await {
-        Ok(_) => w.commit().await.map(|()| dst),
-        Err(e) => {
-            w.abandon().await;
-            Err(e)
+    // boxed: its future is large and would otherwise sit in each caller's frame
+    Box::pin(async move {
+        let w = store.begin(&dst).await?;
+        match files::copy_into(file, w.file()).await {
+            Ok(_) => w.commit().await.map(|()| dst),
+            Err(e) => {
+                w.abandon().await;
+                Err(e)
+            }
         }
-    }
+    })
+    .await
 }
 
 pub(super) async fn remove(w: &Shared, key: &str) {

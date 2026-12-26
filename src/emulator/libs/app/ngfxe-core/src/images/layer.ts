@@ -772,7 +772,7 @@ class Images {
       }
       return part.readAll();
     } finally {
-      part.close();
+      await part.close();
     }
   }
 

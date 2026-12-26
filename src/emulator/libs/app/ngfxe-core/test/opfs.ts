@@ -40,7 +40,13 @@
 // `UnknownError`: a storage that fails for a moment).
 // Two cores on one stand-in are two tabs of one browser: what `getDirectory()` gives belongs to the tab named last
 // (`asTab`), every request says whose it is, and `changed` is told of each change and its tab. `bytesRead` is told of
-// each read through an access handle.
+// each read through an access handle. `askedOpen` answers for the `File` of a file that has an access handle open: it is
+// given once that settles, and what it throws is the browser's refusal.
+//
+// `clearOpfs()` deletes the whole of it with files open, as Chrome does when the disk is full or a person clears the
+// site's data ([C], Chrome 159, measured): what is open can still be read and written, no folder or file asked of the
+// folders given before is found, and `close()` of an open file never comes back. A test's `close()` has to, so it says
+// so in the tally (`stuck`).
 
 /** What the stand-in saw. */
 export interface OpfsTally {
@@ -56,6 +62,8 @@ export interface OpfsTally {
   writesRefused: string[];
   /** Requests never answered (`installOpfs`'s `hold`): what was asked and its path (a move's, where to). */
   held: string[];
+  /** Files closed after the browser had deleted them: Chrome never comes back from such a `close()`. */
+  stuck: string[];
   /** The usage Chrome keeps for the origin, bytes (module head): below zero when a file written through a handle was
    *  removed or replaced whole. */
   saved: number;
@@ -84,6 +92,9 @@ let changed: (tab: string, what: OpfsChange, path: string) => void = () => undef
 
 /** Told of every read through an access handle, by the path and how many bytes (`installOpfs`'s `bytesRead`). */
 let bytesRead: (path: string, bytes: number) => void = () => undefined;
+
+/** Answers for the `File` of a file with an access handle open (`installOpfs`'s `askedOpen`), by the path. */
+let askedOpen: (path: string, tab: string) => Promise<void> = () => Promise.resolve();
 
 /** The requests the stand-in never answers (`installOpfs`): by the path from the root and what is asked. */
 let holdRequest: (path: string, what: OpfsRequest, tab: string) => boolean = () => false;
@@ -260,6 +271,9 @@ export class FileSystemSyncAccessHandle {
   }
 
   close(): void {
+    if (this.#node?.gone) {
+      this.#tally.stuck.push(this.#path);
+    }
     if (this.#node && this.#node.handle === this) {
       this.#node.handle = null;
     }
@@ -298,10 +312,13 @@ export class FileSystemFileHandle extends FileSystemHandle {
     }
     await turn();
     checkRead(this.path, false, this.tab);
-    if (this.#node.gone) {
+    const n = this.#node;
+    if (n.handle) {
+      await askedOpen(this.path, this.tab);
+    }
+    if (n.gone) {
       throw new DOMException("A requested file or directory could not be found.", "NotFoundError");
     }
-    const n = this.#node;
     return new File([n.data.slice(0, n.size)], this.#name, { lastModified: n.modified });
   }
 
@@ -595,6 +612,12 @@ export function opfsFiles(only: (path: string) => boolean = () => true): Map<str
   return out;
 }
 
+/** Every file and folder deleted, open or not (module head). */
+export function clearOpfs(): void {
+  if (installed) detach(installed);
+  installed = new DirNode();
+}
+
 /** The tab whose storage the root folders handed out from now on are: a core asks for its own once, as it starts. */
 export function asTab(tab: string): void {
   nextTab = tab;
@@ -614,6 +637,7 @@ export function installOpfs(
     unreadable = () => false,
     changed: told = () => undefined,
     bytesRead: toldOfRead = () => undefined,
+    askedOpen: answer = () => Promise.resolve(),
     aged = false,
   }: {
     unreadable?: (path: string, lookup: boolean, tab: string) => boolean;
@@ -623,6 +647,8 @@ export function installOpfs(
     changed?: (tab: string, what: OpfsChange, path: string) => void;
     /** Told of every read through an access handle: the file's path and how many bytes were read. */
     bytesRead?: (path: string, bytes: number) => void;
+    /** Answers for the `File` of a file with an access handle open: late, or a refusal thrown. */
+    askedOpen?: (path: string, tab: string) => Promise<void>;
     /** How long a move to the path given, or an access handle of the file there, waits for its answer, ms, or what it
      *  waits for (a storage slow to answer). */
     slow?: (path: string, what: "move" | "handle", tab: string) => Late;
@@ -636,6 +662,7 @@ export function installOpfs(
   unread = unreadable;
   changed = told;
   bytesRead = toldOfRead;
+  askedOpen = answer;
   const tally: OpfsTally = {
     opened: 0,
     refused: [],
@@ -643,6 +670,7 @@ export function installOpfs(
     lost: [],
     writesRefused: [],
     held: [],
+    stuck: [],
     saved: 0,
   };
   const top = new DirNode();
@@ -675,7 +703,7 @@ export function installOpfs(
     async getDirectory(): Promise<FileSystemDirectoryHandle> {
       const tab = nextTab;
       await turn();
-      return new FileSystemDirectoryHandle("", "", top, tally, tab);
+      return new FileSystemDirectoryHandle("", "", (installed ??= new DirNode()), tally, tab);
     },
     /** The count as Chrome reads it back after a restart (module head). */
     async estimate(): Promise<{ usage: number; quota: number; usageDetails: { fileSystem: number } }> {

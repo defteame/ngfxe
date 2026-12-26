@@ -17,7 +17,7 @@ export interface PartialFile {
   /** What it holds. */
   readAll(): Uint8Array;
   /** Lets it go (flushed first). */
-  close(): void;
+  close(): Promise<void>;
 }
 
 /** Where partial files are kept. */
@@ -42,6 +42,7 @@ interface SyncHandle {
 
 interface FileHandle {
   createSyncAccessHandle?(): Promise<SyncHandle>;
+  getFile(): Promise<unknown>;
 }
 
 interface DirHandle {
@@ -108,11 +109,15 @@ class OpfsPartials implements Partials {
         }
         return out.subarray(0, done);
       },
-      close: () => {
+      // Chrome never comes back from closing a file it has deleted meanwhile (a full disk, the site's data cleared): it
+      // is asked for the file first, and one that is gone is left as it is (the web core does the same)
+      close: async () => {
         h.flush();
-        h.close();
-        // eslint-disable-next-line @typescript-eslint/no-meaningless-void-operator -- it names `fh`, which is its whole work (above)
-        void fh;
+        const gone = await fh.getFile().then(
+          () => false,
+          (e: unknown) => (e as { name?: string } | null)?.name === "NotFoundError",
+        );
+        if (!gone) h.close();
       },
     };
   }
@@ -129,7 +134,7 @@ class OpfsPartials implements Partials {
       await dir.getFileHandle(name);
       const f = await this.open(path);
       f.truncate(0);
-      f.close();
+      await f.close();
     } catch {
       // gone already, or held elsewhere (its removal would be refused alike)
       return;
@@ -170,7 +175,7 @@ class MemoryPartials implements Partials {
       },
       truncate: (n) => put(get().slice(0, n)),
       readAll: () => get().slice(),
-      close: () => undefined,
+      close: () => Promise.resolve(),
     });
   }
 
@@ -195,7 +200,7 @@ export async function partials(): Promise<Partials> {
       const top = (await storage.getDirectory()) as DirHandle;
       const p = new OpfsPartials(await top.getDirectoryHandle(ROOT, { create: true }));
       const f = await p.open("dies/.partial/.probe");
-      f.close();
+      await f.close();
       await p.remove("dies/.partial/.probe");
       return p;
     } catch {

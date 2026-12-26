@@ -1661,6 +1661,36 @@ fn a_list_on_its_way_is_not_written_once_another_tab_has_the_phone() {
     }
 }
 
+/// The browser deletes the site's files while a 6230 (`rh12-v0550`), a 7610 (`rh51-v4.0421.4`) or an 8310
+/// (`nhm7-v0620`), which has no memory card, runs from them, as Chrome does on a full disk or when a person clears the
+/// site's data: the phone goes on, its page says that its state is not kept, and *Stop* brings Home and is done with the
+/// phone, or another page takes the phone over. The 6220 is in `web_core.rs`.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_runs_on_and_stops_after_the_browser_deleted_its_files() {
+    let test = "web_app::a_phone_runs_on_and_stops_after_the_browser_deleted_its_files";
+    let scenes = [
+        ("rh12-v0550", &["cleared-stop", "cleared-taken"][..]),
+        ("rh51-v4.0421.4", &["cleared-stop"]),
+        ("nhm7-v0620", &["cleared-stop"]),
+    ];
+    for (build, scenes) in scenes {
+        let Some(die) = ngfxe_tests::die_or_skip(test, build) else {
+            continue;
+        };
+        let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+            return;
+        };
+        let Some(node) = node_or_skip(test) else {
+            return;
+        };
+        if !chrome_or_skip(test) {
+            return;
+        }
+        on_this_die(test, &dist, &die, &node, "?flag.models.early=on", &[], scenes);
+    }
+}
+
 /// Page A runs a 6230 (`rh12-v0550`) with a memory card, in OPFS and IndexedDB: page B's *Memory card…* neither takes the
 /// card out nor puts another in, and says why; the card's files stay as they were, byte for byte; B's *Phone content* says
 /// that the phone runs in another tab. Once A's phone has stopped, B takes out the card as A left it.

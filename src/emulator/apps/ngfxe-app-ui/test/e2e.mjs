@@ -71,6 +71,8 @@
 //   phone-lists  the lists the phone gives a computer, read and exported, the others named (`./phone-lists.mjs`)
 //   stopped-save  a phone stopped the moment it says it has a picture, and started again at once: the picture is whole
 //            (`./stopped-save.mjs`)
+//   cleared-stop, cleared-taken  the browser deletes the site's files while the phone runs: it goes on, and stops, or
+//            another page takes it over (`./cleared.mjs`)
 //   card-handson  (--shots DIR, --card-mp3 FILE; --die: a 6230's) a person's tasks with the 6230's memory card, a shot after
 //            each: a new phone instance and its card, an MP3 put on the running phone's card and played (heard), found,
 //            deleted, the instance exported and imported in a fresh browser (`./card-handson.mjs`)
@@ -216,6 +218,7 @@ import { cardDeleteScene } from "./card-delete.mjs";
 import { cardHandsOn } from "./card-handson.mjs";
 import { barWidths } from "./bar-widths.mjs";
 import { bfcacheScenes } from "./bfcache.mjs";
+import { clearedScenes } from "./cleared.mjs";
 import { closedPage } from "./closed-page.mjs";
 import { immersive } from "./immersive.mjs";
 import { storageSilent } from "./storage-silent.mjs";
@@ -5556,6 +5559,7 @@ const needsDie = new Set([
   "rock-phone",
   ...["owner-card", "owner-delete", "owner-late-list", "owner-take-over", "owner-wait", "owner-restored"],
   ...["kept-refused", "kept-unopened"],
+  ...["cleared-stop", "cleared-taken"],
   ...["bfcache-return", "bfcache-return-touch"],
   "closed-page",
   "storage-silent",
@@ -5711,6 +5715,7 @@ const all = {
   "kept-cut": () => keptCut({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
   "core-gone": () => coreGone({ page, importDie, heard, livePill, FAKE_DEVICES, SOUND_TAP }),
   ...ownerScenes({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
+  ...clearedScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   "owner-delete": () => ownerDelete({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   ...bfcacheScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   "closed-page": () => closedPage({ page, importDie, shots: opt("--shots", null) }),

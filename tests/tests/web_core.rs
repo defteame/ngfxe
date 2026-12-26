@@ -2044,6 +2044,44 @@ fn options_kept_as_a_phone_stops_are_in_the_listing_after_it() {
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 
+/// The browser deletes the site's files while a phone runs from them (`opfs-cleared.ts`): it goes on, its page is told,
+/// and it stops, or another tab takes it over. No file the browser has deleted is closed, since Chrome never comes back
+/// from that. The core asks for a file before it closes it: where the browser refuses that for another reason, or takes
+/// its time, every save is kept as ever and the files are closed, so another tab starts the phone.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn no_file_the_browser_has_deleted_is_closed() {
+    let test = "web_core::no_file_the_browser_has_deleted_is_closed";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    for then in ["stop", "taken", "refused", "late"] {
+        let out = Command::new(&node)
+            .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-cleared.ts"))
+            .arg("--wasm")
+            .arg(&dist)
+            .arg("--image")
+            .arg(&die)
+            .args(["--then", then])
+            .output()
+            .expect("node runs");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+            panic!(
+                "{test} ({then}): no answer from opfs-cleared.ts: {text} {}",
+                String::from_utf8_lossy(&out.stderr)
+            )
+        });
+        let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+        say(&format!("{test} ({then}): {r}"));
+        assert_eq!(r["ok"], true, "{test} ({then}): {r}");
+    }
+}
+
 /// What a tab still writes into a phone's folder as another tab takes the phone over (`opfs-take-over.ts`): each write a
 /// page makes by itself, a start's and a stop's, on its way to a slow storage at that moment. It ends before the other
 /// tab's start reads the folder, which says that it waits; so that tab runs the memory its folder holds, never one

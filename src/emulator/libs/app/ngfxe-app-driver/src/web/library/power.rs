@@ -1430,6 +1430,9 @@ fn closed_as(w: &Shared, taken: bool) {
             let_go(&w2, k, &dir, &store, (told, ours)).await;
         }
         // the phone's lock let go, its files closed and whole first
+        if let Some(store) = store_of(&w2) {
+            store.closed().await;
+        }
         if let Some(o) = owned {
             o.let_go().await;
         }

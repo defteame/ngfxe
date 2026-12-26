@@ -15,9 +15,10 @@
 //! tasks interleave at every `await` (the keeper writing the phone's files, *Export phone instance*, the launcher's
 //! list, an import, the kept state held open while the phone runs), so each opening goes through the store's
 //! [`Owners`]: a file open or opening is shared (the same handle, never a second request) and closed when its last user
-//! closes it ([`SyncFile::close`], or dropping it). Every access handle is asked for in `Opfs::handle` only, its file
-//! handle kept referenced while open (a request whose file handle is collected may never be answered), and no answer is
-//! awaited past 30 s. IndexedDB and memory lock nothing.
+//! closes it ([`SyncFile::close`], or dropping it), one the browser has deleted meanwhile never (`OpfsFile::close`).
+//! Every access handle is asked for in `Opfs::handle` only, its file handle kept referenced while open (a request whose
+//! file handle is collected may never be answered), and no answer is awaited past 30 s. IndexedDB and memory lock
+//! nothing.
 //!
 //! A whole file is written all at once ([`Store::write`], [`Store::begin`]): in OPFS its bytes go into a temporary
 //! under [`WRITING`], then moved over the file, so a tab closing mid-write leaves the old file or the new one, never a
@@ -84,6 +85,8 @@ pub struct Opfs {
     root: FileSystemDirectoryHandle,
     /// Each open file's opening — the browser's promise of its handle, answered or not — and who shares it.
     owners: Rc<RefCell<Owners<Opening>>>,
+    /// The files on their way to be closed ([`OpfsFile::close`]), each with the promise that it is done with.
+    closing: Closing,
     /// A whole file is written in a temporary moved into place: this engine's file handles can be moved (`move`; `[C]`
     /// Chrome 153: over an existing file and from another folder; refused while either has an access handle open).
     moves: bool,
@@ -93,6 +96,13 @@ pub struct Opfs {
     started: f64,
 }
 
+/// What is being closed: each file's last share, and the promise that ends once it is closed, or left as it is.
+type Closing = Rc<RefCell<Vec<(Share, Promise)>>>;
+
+/// How long a file is open before it is looked for ahead of its close, milliseconds ([`OpfsFile::close`]): one opened
+/// for a small read or write is closed at once.
+const LOOK_FROM_MS: f64 = 100.0;
+
 /// A file's access handle as requested: the browser's promise, and the file handle it was asked of, kept referenced
 /// while the file is open. A request whose file handle is collected before the answer may never be answered (`[C]`
 /// Chrome 153: with the file handle dropped at once every run had a request unanswered for good within 20 s; kept, none
@@ -100,7 +110,9 @@ pub struct Opfs {
 #[derive(Clone)]
 struct Opening {
     promise: Promise,
-    _file: FileSystemFileHandle,
+    file: FileSystemFileHandle,
+    /// When it was asked for (`Date.now()`).
+    since: f64,
     /// The storage worker owns this handle until it reports the append and closes the file.
     appending: bool,
 }
@@ -149,22 +161,50 @@ impl Opfs {
         }
     }
 
-    /// Join the current operation or start an open. A lookup may yield to another caller.
+    /// Join the current operation or start an open, once an earlier one is closed. A lookup may yield to another
+    /// caller.
     async fn opening(&self, path: &str, create: bool) -> Result<Option<(Opening, Share)>, String> {
-        let joined = self.owners.borrow_mut().join(path);
-        if joined.is_some() {
-            return Ok(joined);
+        loop {
+            let joined = self.owners.borrow_mut().join(path);
+            if joined.is_some() {
+                return Ok(joined);
+            }
+            let closed = self.closed(path).await;
+            let fh = match Store::file(&self.root, path, create).await {
+                Ok(fh) => fh,
+                Err(e) if create => return Err(e),
+                Err(_) => return Ok(None),
+            };
+            if closed && self.is_closing(path).is_some() {
+                continue;
+            }
+            return Ok(Some(self.owners.borrow_mut().claim(path, || Opening {
+                promise: fh.create_sync_access_handle(),
+                file: fh,
+                since: js_sys::Date::now(),
+                appending: false,
+            })));
         }
-        let fh = match Store::file(&self.root, path, create).await {
-            Ok(fh) => fh,
-            Err(e) if create => return Err(e),
-            Err(_) => return Ok(None),
-        };
-        Ok(Some(self.owners.borrow_mut().claim(path, || Opening {
-            promise: fh.create_sync_access_handle(),
-            _file: fh,
-            appending: false,
-        })))
+    }
+
+    /// The promise of a file at `path`, or under it, that is on its way to be closed ([`OpfsFile::close`]).
+    fn is_closing(&self, path: &str) -> Option<Promise> {
+        let path = normal(path);
+        let under = format!("{path}/");
+        let closing = self.closing.borrow();
+        let on = |p: &str| path.is_empty() || p == path || p.starts_with(&under);
+        closing.iter().find(|(s, _)| on(s.path())).map(|(_, done)| done.clone())
+    }
+
+    /// Ends once no file at `path`, or under it, is on its way to be closed; `false`: one still is, its browser silent
+    /// for [`ANSWER_MS`].
+    async fn closed(&self, path: &str) -> bool {
+        while let Some(done) = self.is_closing(path) {
+            if answer_within(&done, ANSWER_MS).await.is_none() {
+                return false;
+            }
+        }
+        true
     }
 
     /// One request for `path`'s handle. Only an open refused by another context may be retried.
@@ -205,8 +245,11 @@ impl Opfs {
         match h {
             Ok(handle) => Ok(Some(SyncFile::Opfs(Rc::new(OpfsFile {
                 handle,
+                file: opening.file,
+                since: opening.since,
                 share,
                 owners: Rc::clone(&self.owners),
+                closing: Rc::clone(&self.closing),
                 closed: Cell::new(false),
             })))),
             Err(e) => {
@@ -236,8 +279,9 @@ impl Opfs {
             }
             let file = Store::file(&self.root, path, true).await?;
             // From this second check through dispatch and reservation there is no yield. Never
-            // compete with a local file that was opened while the browser looked up the path.
-            if self.owners.borrow().users(path) != 0 {
+            // compete with a local file that was opened while the browser looked up the path,
+            // or is on its way to be closed.
+            if self.owners.borrow().users(path) != 0 || self.is_closing(path).is_some() {
                 return Ok(false);
             }
             let answer = send
@@ -249,7 +293,8 @@ impl Opfs {
             let promise = answer.dyn_into::<Promise>().map_err(|_| "invalid append request")?;
             let (job, share) = self.owners.borrow_mut().claim(path, || Opening {
                 promise,
-                _file: file,
+                file,
+                since: js_sys::Date::now(),
                 appending: true,
             });
             let result = JsFuture::from(job.promise).await;
@@ -286,6 +331,7 @@ impl Opfs {
     /// one. A larger file is then said to be lost: it stays empty, and its new bytes, in the bound temporary, go in its
     /// place at the next start.
     async fn move_into(&self, src: &str, path: &str) -> Result<(), String> {
+        let _ = self.closed(src).await;
         let ps = parts(path);
         let (name, dirs) = ps.split_last().ok_or("an empty path")?;
         let dir = Store::dir(&self.root, dirs, true).await?;
@@ -476,7 +522,7 @@ impl Opfs {
     fn empty_taken(files: &[SyncFile]) {
         for f in files {
             let _ = f.truncate(0).and_then(|()| f.flush());
-            f.close();
+            f.close_now();
         }
     }
 
@@ -578,6 +624,14 @@ async fn sleep_ms(ms: i32) {
         super::unref(&timer);
     });
     let _ = JsFuture::from(p).await;
+}
+
+/// Whether the browser still has `file`: it does unless it says that there is none, whatever else it answers.
+async fn is_there(file: &FileSystemFileHandle) -> bool {
+    match JsFuture::from(file.get_file()).await {
+        Ok(_) => true,
+        Err(e) => error_name(&e).as_deref() != Some("NotFoundError"),
+    }
 }
 
 /// `promise`'s answer, or `None` when it has none within `ms` (the timer is cleared when it answers; under Node it
@@ -932,6 +986,7 @@ impl Store {
         let mut o = Opfs {
             root: dir,
             owners: Rc::new(RefCell::new(Owners::new())),
+            closing: Rc::default(),
             moves: false,
             temps: Rc::new((prefix, Cell::new(0))),
             started: js_sys::Date::now(),
@@ -1447,6 +1502,13 @@ impl Store {
         }
     }
 
+    /// Ends once every file closed so far has let its lock go ([`SyncFile::close`]), so another context may open it.
+    pub async fn closed(&self) {
+        if let Store::Opfs(o) = self {
+            let _ = o.closed("").await;
+        }
+    }
+
     /// Removes a file, or a folder and everything in it; a missing one is no error.
     ///
     /// # Errors
@@ -1889,10 +1951,18 @@ impl SyncFile {
     }
 
     /// Closes it: in OPFS this user's share of the file's handle given back, the handle closed (its lock released) when
-    /// it was the last. Dropping it does the same.
+    /// it was the last, at once or in a moment ([`Store::closed`]). Dropping it does the same.
     pub fn close(&self) {
         if let SyncFile::Opfs(f) = self {
-            f.close();
+            f.close(LOOK_FROM_MS);
+        }
+    }
+
+    /// Closes it as [`Self::close`] does, at once: a file opened only to be emptied, then moved over or removed in the
+    /// same turn.
+    fn close_now(&self) {
+        if let SyncFile::Opfs(f) = self {
+            f.close(f64::INFINITY);
         }
     }
 }
@@ -1926,28 +1996,56 @@ impl crate::journal::JournalFile for SyncFile {
 /// A share of an OPFS file's one access handle (`Opfs::handle`).
 pub struct OpfsFile {
     handle: FileSystemSyncAccessHandle,
+    /// The file it is of, and when its handle was asked for, by whoever shares it (`Date.now()`).
+    file: FileSystemFileHandle,
+    since: f64,
     share: Share,
     owners: Rc<RefCell<Owners<Opening>>>,
+    closing: Closing,
     closed: Cell<bool>,
 }
 
 impl OpfsFile {
-    /// The share given back, once; the handle closed when it was the last.
-    fn close(&self) {
+    /// The share given back, once; the handle closed when it was the last, one open for `look_from` milliseconds or
+    /// longer only once the browser has said the file is there.
+    ///
+    /// A browser can delete a site's files while they are open: on a full disk, or as a person clears the site's data.
+    /// Every call of such a file's handle returns but `close()`, from which Chrome never comes back, so the worker and
+    /// the phone in it stand still for good (`[C]` Chrome 159; its `CleanupAccessHandleCapacityAllocationImpl` gives no
+    /// answer for a file it doesn't find). So a file that was open for a while is asked for first and closed in the turn
+    /// the browser answers, unless the answer is that there is none: that one is left as it is, and its handle goes with
+    /// the worker. Nothing here opens the path again before that ([`Opfs::closed`]), and what was written is in the file
+    /// already, whatever the answer. Left open to chance: a file deleted between the answer and the close (about 1 ms),
+    /// and one deleted within `look_from` of its opening, which is closed unasked.
+    fn close(&self, look_from: f64) {
         if self.closed.replace(true) {
             return;
         }
         // never borrowed across this (a drop inside the owners' own calls would find it borrowed: the share is then
         // kept, and the handle stays open for the others)
         let last = self.owners.try_borrow_mut().is_ok_and(|mut o| o.release(&self.share));
-        if last {
-            self.handle.close();
+        if !last {
+            return;
         }
+        if js_sys::Date::now() - self.since < look_from {
+            self.handle.close();
+            return;
+        }
+        let (handle, file) = (self.handle.clone(), self.file.clone());
+        let (closing, share) = (Rc::clone(&self.closing), self.share.clone());
+        let done = wasm_bindgen_futures::future_to_promise(async move {
+            if is_there(&file).await {
+                handle.close();
+            }
+            closing.borrow_mut().retain(|(s, _)| *s != share);
+            Ok(JsValue::UNDEFINED)
+        });
+        self.closing.borrow_mut().push((self.share.clone(), done));
     }
 }
 
 impl Drop for OpfsFile {
     fn drop(&mut self) {
-        self.close();
+        self.close(LOOK_FROM_MS);
     }
 }

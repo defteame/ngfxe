@@ -54,7 +54,7 @@ note("images deleted");
 // a download stopped part way and a folder a deleted phone left: *Storage…*'s leftovers, removed; then all cleared
 const part = await (await partials()).open("dies/.partial/x.nor.gz.part");
 part.write(0, new Uint8Array(1 << 20));
-part.close();
+await part.close();
 await core.refresh();
 /** An answer within 30 s, else null (a core without the command answers nothing). */
 const within = <T>(p: Promise<T>): Promise<T | null> =>

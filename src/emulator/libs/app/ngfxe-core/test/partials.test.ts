@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { partials } from "../src/images/partials.ts";
-import { installOpfs, opfsFiles } from "./opfs.ts";
+import { clearOpfs, installOpfs, opfsFiles } from "./opfs.ts";
 
 const PART = "dies/.partial/x.nor.gz.part";
 
@@ -17,7 +17,7 @@ describe("partial files", () => {
     expect(store.kind).toBe("OPFS");
     const f = await store.open(PART);
     f.write(0, new Uint8Array(1 << 20).fill(7));
-    f.close();
+    await f.close();
     expect(opfsFiles().get(`ngfxe/${PART}`)?.length).toBe(1 << 20);
     await store.remove(PART);
     expect(opfsFiles().has(`ngfxe/${PART}`)).toBe(false);
@@ -31,8 +31,18 @@ describe("partial files", () => {
     f.write(0, new Uint8Array(1000).fill(1));
     await store.remove(PART);
     expect(opfsFiles().get(`ngfxe/${PART}`)?.length).toBe(1000);
-    f.close();
+    await f.close();
     expect(tally.saved).toBe(0);
+  });
+
+  it("a part the browser deleted is not closed", async () => {
+    const tally = installOpfs();
+    const store = await partials();
+    const f = await store.open(PART);
+    f.write(0, new Uint8Array(1000).fill(1));
+    clearOpfs();
+    await f.close();
+    expect(tally.stuck).toEqual([]);
   });
 
   it("a part already gone is no error", async () => {
