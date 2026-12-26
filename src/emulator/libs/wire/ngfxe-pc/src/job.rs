@@ -28,6 +28,7 @@ use crate::fbus::files::{self, Deleted, FileRead, FileRef, FolderDone};
 use crate::fbus::link::closing_frame;
 use crate::fbus::packets::Packets;
 use crate::fbus::personal::{self, List, PersonalRead};
+use crate::fbus::pipe;
 use crate::fbus::seq::{
     self, Conformance, Exchange, GammuIdentity, GnokiiIdentity, Script, ScriptResult, SmsRead, WriteResult,
 };
@@ -261,7 +262,7 @@ pub enum Job {
     GiveVersion(String),
     /// The phone's contacts and calendar synchronised with the PC's.
     Sync {
-        /// The link: USB or infrared, where the phone can also be asked for its version first.
+        /// The link: the cable, USB or infrared, where the phone can also be asked for its version first.
         on: Transport,
         /// The PC's stores.
         service: Box<ngfxe_syncml::Service>,
@@ -438,7 +439,7 @@ pub enum JobError {
     Fbus(fbus::Error),
     /// An IrDA failure (phone not found, a refusal, silence).
     Irda(Error),
-    /// A failure over Bluetooth or USB.
+    /// A failure over Bluetooth or USB, or of OBEX on the cable.
     Link(Error),
     /// Stopped before it ended, with the reason (a snapshot restored, the queue cleared).
     Stopped(String),
@@ -990,6 +991,18 @@ fn session(l: &mut Link, job: Job) -> Waiting<'_, Result<Outcome, JobError>> {
                 .await
                 .map(Outcome::Version)
                 .map_err(JobError::Fbus)
+        }),
+        Job::Sync {
+            on: Transport::Fbus,
+            service,
+            stores,
+            obex_max,
+            timeout,
+        } => Box::pin(async move {
+            pipe::synchronise(l, service, &stores, timeout, obex_max)
+                .await
+                .map(Outcome::Synced)
+                .map_err(JobError::Link)
         }),
         Job::Identify { dialect, boot_timeout } => Box::pin(async move {
             match dialect {

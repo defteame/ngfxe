@@ -61,6 +61,18 @@ pub fn has_version(answer: &[u8]) -> Option<bool> {
     })
 }
 
+/// Asks the phone at the other end of `link`, for up to `timeout`, whether it has a hardware version.
+///
+/// # Errors
+///
+/// [`Error::NoAnswer`] where it says nothing.
+pub async fn ask(link: &mut Link, timeout: Duration) -> Result<bool, Error> {
+    let m = link
+        .request_within(PN_PHONE_INFO, &ASK_VERSION, None, Some(&[VERSION]), timeout)
+        .await?;
+    Ok(has_version(&m.payload) == Some(true))
+}
+
 /// Gives the phone `version` where it has none, and then switches it off.
 ///
 /// # Errors
@@ -72,10 +84,7 @@ pub async fn give(link: &mut Link, version: &str) -> Result<Given, Error> {
     if text.len() != 4 || !text.iter().all(u8::is_ascii_graphic) {
         return Err(Error::Malformed(format!("{version:?} is no hardware version")));
     }
-    let m = link
-        .request_within(PN_PHONE_INFO, &ASK_VERSION, None, Some(&[VERSION]), PATIENCE)
-        .await?;
-    if has_version(&m.payload) == Some(true) {
+    if ask(link, PATIENCE).await? {
         return Ok(Given::Has);
     }
     let write: Vec<u8> = [&WRITE[..], text, &[0; 4]].concat();

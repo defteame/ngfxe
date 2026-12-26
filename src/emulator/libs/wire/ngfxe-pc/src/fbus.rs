@@ -7,9 +7,10 @@
 //! ([`link`]), the requests of gnokii 0.6.31 (`nk6510.c`) and Gammu 1.42 (`n6510.c`, `dct4func.c`) byte for byte, the
 //! Level 0–1 probes and caller scripts ([`seq`]), the answers' decoders ([`decode`]), and what a person takes off a phone:
 //! its personal data ([`personal`]) and its files ([`files`]). The same services answer on the phone's USB, where a
-//! message needs no frames ([`packets`]): a session is on one or the other. The scripted PC end that an
-//! FBUS script drives lives with the script (`ngfxe_emu_script::fbus::pc`): the browser's factory runs FBUS scripts
-//! without this crate.
+//! message needs no frames ([`packets`]): a session is on one or the other. Some phones have their OBEX server on the
+//! cable too ([`pipe`]). The scripted PC end that an FBUS script drives lives with the script
+//! (`ngfxe_emu_script::fbus::pc`): the browser's factory runs FBUS scripts without this
+//! crate.
 //!
 //! **Each run is a new session, as with the tools.** gnokii sets bit 0x20 in its first frame's sequence byte
 //! ("initialise the sequence counter in the phone"); Gammu does not. RH-20 06.34 ACKs a frame with an unexpected
@@ -22,6 +23,7 @@ pub mod frame;
 pub mod link;
 pub mod packets;
 pub mod personal;
+pub mod pipe;
 pub mod seq;
 
 use alloc::string::String;
