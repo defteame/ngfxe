@@ -209,6 +209,7 @@ fn side(v: &mut dyn Visitor, l: &mut DspSide) {
     l.coder.visit(v);
     l.coder.unit.visit(v);
     l.rhea.visit(v);
+    l.pcm.visit(v);
     l.irq.visit(v);
     if let Some(m) = l.sm.as_mut() {
         m.visit(v);
@@ -279,6 +280,7 @@ impl Wired for Twin {
         t.codec.visit(v);
         w.net(v, &mut *t.net);
         v.u16(&mut t.audio);
+        v.bool(&mut t.voice);
         vec_bytes(v, &mut t.api);
         v.u32(&mut t.sdram.0);
         vec_bytes(v, &mut t.sdram.1);

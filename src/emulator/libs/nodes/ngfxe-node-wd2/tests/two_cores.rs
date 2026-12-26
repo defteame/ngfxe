@@ -13,6 +13,7 @@ use support::mcu;
 use support::two::*;
 
 use ngfxe_emu_core::{Node, PhoneIo};
+use ngfxe_ip_lead3::pcm;
 use ngfxe_ip_upp::ctsi::{self, dsp, iidr_off, tdma};
 use ngfxe_ip_upp::{coder, mfi};
 use ngfxe_ip_wd2::{sdma, sysctl};
@@ -166,6 +167,7 @@ in_every_group! {
     its_mail_is_found_in_the_ring
     a_time_it_sets_is_met
     its_ports_wait_as_the_bridge_is_set
+    its_serial_port_goes_along
 }
 
 /// The MCU with Timer1 every `period` counts, met as `how`; each turn it writes a word of the SDRAM and one of the API
@@ -721,5 +723,49 @@ fn a_time_it_sets_is_met(ways: &[&[&str]]) {
         assert_eq!(own(n, CAME), 1 << 10);
         let (rounds, moved) = (own(n, ROUNDS), mcu::word(n, 0x0A00_1024));
         assert!(rounds > 10 && moved > 3, "{rounds} rounds, {moved} matches moved");
+    });
+}
+
+/// A DSP that serves its own serial port as its program serves a Bluetooth headset's: at each frame's vector it reads the
+/// word that came, adds it to a sum, and writes one to go out, the count of its frames.
+fn at_the_serial_port() -> Vec<u8> {
+    let mut a = Vec::new();
+    put(&mut a, 0x18, 0x1000); // SP
+    put(&mut a, 0x4C, 0x1100); // SSP
+    put(&mut a, 0x00, 1 << 4); // IER0: vector 4
+    put(&mut a, 0x3B, 300); // CSR
+    for v in [0x0029, 0x00E9, 0x00E8] {
+        port16(&mut a, pcm::PORT + 2, v);
+    }
+    port16(&mut a, pcm::PORT + 1, 0);
+    idle(&mut a);
+    let top = CODE + a.len() as u32;
+    put(&mut a, 0x01, 1 << 4); // IFR0
+    add_one(&mut a, FRAMES);
+    from_port(&mut a, pcm::PORT, HEARD);
+    turn(&mut a);
+    to_port(&mut a, FRAMES, pcm::PORT + 1);
+    ins(&mut a, "0100100E xxxxx000", &[], None); // RPT CSR
+    ins(&mut a, "0010000E", &[], None);
+    add_one(&mut a, 0x3B);
+    ins(&mut a, "01111010 xxxxxxxx xxxxxxxx xxxx110x", &[], None); // IDLE
+    a.extend_from_slice(&far(top));
+    a
+}
+
+/// Its own serial port runs on beside it: each frame requests its vector there, and no access brings it home.
+fn its_serial_port_goes_along(ways: &[&[&str]]) {
+    let code = mcu_meets(4_001, 30, Meets::Waited, false);
+    let make = || build(&code, &at_the_serial_port());
+    in_each_way(ways, &make, &[2_001, 40 * FRAME_STEPS + 7], &[], &|n, s| {
+        out(s, 40 * FRAME_STEPS);
+        assert_eq!(s.homes[3], 0, "for a port: {s:?}");
+        let port = &n.fab().d.lle.as_deref().unwrap().pcm;
+        assert!(
+            port.frames > 38 && own(n, FRAMES) > 38,
+            "{} {}",
+            port.frames,
+            own(n, FRAMES)
+        );
     });
 }

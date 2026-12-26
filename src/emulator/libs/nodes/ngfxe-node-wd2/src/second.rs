@@ -6,9 +6,9 @@
 //! Its own memory goes with it: the internal RAM, the 32 KiB, the whole large RAM, whose top the MCU's software leaves
 //! alone once the DSP runs; an access of the MCU's there brings the DSP home first. Every access to the API RAM and to
 //! the SDRAM's window is recorded, as is every access to a port. The blocks that go with it are the CTSI, those only
-//! the DSP reaches ([`DspSide`]), DSPMIF, LEAD3MMI, the codec interface and a copy of the network
-//! ([`ngfxe_bts::Network::twin`]), so it hears what the machine's receiver will hear. A port of any other block, a read
-//! of the flash and code fetched from memory others write are the machine's node's to take ([`Why`]).
+//! the DSP reaches ([`DspSide`], its serial port among them), DSPMIF, LEAD3MMI, the codec interface and a copy of the
+//! network ([`ngfxe_bts::Network::twin`]), so it hears what the machine's receiver will hear. A port of any other block,
+//! a read of the flash and code fetched from memory others write are the machine's node's to take ([`Why`]).
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
@@ -62,6 +62,8 @@ pub(crate) struct Truth {
     pub(crate) net: Box<dyn Network>,
     /// The codec interface's clock and the power chip's converters ([`crate::codec::control`]).
     pub(crate) audio: u16,
+    /// Whether a Bluetooth headset is at the serial port ([`Fab::voice_link`]).
+    pub(crate) voice: bool,
     pub(crate) api: Vec<u8>,
     /// The SDRAM's bytes from an offset.
     pub(crate) sdram: (u32, Vec<u8>),
@@ -112,6 +114,7 @@ pub(crate) struct Kept {
 pub(crate) struct Side {
     pub(crate) log: Log<Truth>,
     audio: u16,
+    pub(crate) voice: bool,
     /// The frame its receiver heard last ([`Fab::air`]).
     air: Option<u64>,
     /// The last quiet port access brought its block's due nearer: the machine's quiet window may have to end there.
@@ -203,6 +206,7 @@ impl Fab {
             codec: d.sound.codec.clone(),
             net: d.net.twin()?,
             audio: d.codec_control(),
+            voice: self.voice_link(),
             api: self.mem.stores.bytes(d.api_ram).to_vec(),
             sdram: page.map_or((0, Vec::new()), |(s, off)| {
                 let at = off & !(PAGE - 1);
@@ -230,6 +234,7 @@ impl Fab {
         let air = self.air();
         if let Some(s) = self.second.as_deref_mut() {
             s.audio = t.audio;
+            s.voice = t.voice;
             s.air = air;
         }
         self.mem.stores.bytes_mut(api).copy_from_slice(&t.api);
@@ -264,13 +269,13 @@ impl Fab {
 
     fn second_due(&self) -> u64 {
         let d = &*self.d;
-        let radio = d.lle.as_deref().map_or(u64::MAX, DspSide::radio_due);
+        let own = d.lle.as_deref().map_or(u64::MAX, |l| l.radio_due().min(l.pcm.due()));
         let ctsi = if self.levers.ctsi_edges {
             d.ctsi.acting_due()
         } else {
             d.ctsi.tick_due()
         };
-        ctsi.min(radio).min(d.sound.due())
+        ctsi.min(own).min(d.sound.due())
     }
 
     /// The second node's device phase: the blocks that go with the DSP, in the order of the machine's
@@ -299,6 +304,7 @@ impl Fab {
             d.sound.tick(now, audio, None, &d.mic, &mut self.cx.fx);
         }
         self.drain();
+        self.serial_voice(now);
         let api = self.d.api_ram;
         if let Some(sm) = self.d.lle.as_deref_mut().and_then(|l| l.sm.as_mut()) {
             sm.look(self.mem.stores.bytes(api), &mut self.cx.fx);
@@ -483,7 +489,14 @@ impl Fab {
 pub(crate) fn goes_along(dev: DevId, off: u32) -> bool {
     match of_row(usize::from(dev.0)) {
         Some(
-            Answer::Ctsi | Answer::Mfi | Answer::Coder | Answer::Scu | Answer::Rhea | Answer::Lead3Mmi | Answer::DspMif,
+            Answer::Ctsi
+            | Answer::Mfi
+            | Answer::Coder
+            | Answer::Scu
+            | Answer::Rhea
+            | Answer::Lead3Mmi
+            | Answer::DspMif
+            | Answer::DspSio,
         ) => true,
         Some(Answer::Uif) => crate::codec::owns(off),
         _ => false,

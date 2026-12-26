@@ -145,6 +145,12 @@ pub(crate) fn from_port(p: &mut Vec<u8>, port: u32, to: u32) {
     ins(p, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', ABS23)], Some(to));
 }
 
+/// `MOV *(#from), AR1`, then AR1 to `port(#port)`.
+pub(crate) fn to_port(p: &mut Vec<u8>, from: u32, port: u32) {
+    ins(p, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', ABS23)], Some(from));
+    ins(p, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', PORT16)], Some(port));
+}
+
 /// `MOV port(#port), AR1`.
 pub(crate) fn port_read(p: &mut Vec<u8>, port: u32) {
     ins(p, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', PORT16)], Some(port));

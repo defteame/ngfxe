@@ -47,6 +47,15 @@ impl Devs {
 }
 
 impl Fab {
+    /// Whether a Bluetooth headset is at the DSP's serial port. The DSP's own node (`crate::second`) is told, for its
+    /// Bluetooth chip never runs.
+    pub(crate) fn voice_link(&self) -> bool {
+        match self.second.as_deref() {
+            Some(s) => s.voice,
+            None => self.d.voice_link(),
+        }
+    }
+
     /// The voice's words both ways up to `now`.
     pub(crate) fn voice_tick(&mut self, now: u64) {
         self.serial_voice(now);
@@ -55,11 +64,11 @@ impl Fab {
 
     /// The serial port's frames that ended by `now`: a word each way, the DSP's vector requested by the port
     /// (`crate::dsp::lines`).
-    fn serial_voice(&mut self, now: u64) {
+    pub(crate) fn serial_voice(&mut self, now: u64) {
         if self.d.lle.as_deref().is_none_or(|l| l.pcm.due() > now) {
             return;
         }
-        let link = self.d.voice_link();
+        let link = self.voice_link();
         let d = &mut *self.d;
         let Some(l) = d.lle.as_deref_mut() else { return };
         while l.pcm.due() <= now {
