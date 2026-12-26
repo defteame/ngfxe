@@ -30,6 +30,25 @@ pub const MIC_RATE: u32 = 8000;
 /// How much a live microphone keeps of what it heard before the machine's time: one second.
 pub const LIVE_HISTORY: u64 = MIC_RATE as u64;
 
+/// The loudest sample of a headset microphone's own noise ([`headset_mic`]), 78 dB below full scale: four times the least
+/// that keeps a full-rate speech coder from making a level of the exact zeros after a sound, as a reference coder does
+/// too \[C:run\].
+pub const HEADSET_NOISE: i16 = 4;
+
+/// What a headset's microphone hands on for the sound `heard`, sample `n` of its listening: the sound and a faint noise
+/// of its own, within [`HEADSET_NOISE`], as a real one's electronics have. The sound alone can be exact zeros (a pause in
+/// a file, a muted or refused microphone, a browser's noise suppression), which a phone never hears from a headset. The
+/// noise is a fixed sequence, so every run hears the same.
+#[must_use]
+pub const fn headset_mic(heard: i16, n: u64) -> i16 {
+    // splitmix64's first two rounds, its upper half scaled to the span
+    let x = n.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    let x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    let span = 2 * HEADSET_NOISE as u64 + 1;
+    let noise = (((x >> 32) * span) >> 32) as i16 - HEADSET_NOISE;
+    heard.saturating_add(noise)
+}
+
 /// The sound the microphone hears, at [`MIC_RATE`]; empty is silence. With a live source the live stream is heard
 /// instead of the sound.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
@@ -376,6 +395,29 @@ mod tests {
         a.read(0, &mut [0i16; 1]);
         a.level.0.set(7);
         assert_eq!(a, b);
+    }
+
+    /// Silence comes out of a headset as a faint noise with every value in its span and none standing for long, the same
+    /// each time; a sound keeps its own level, and full scale holds.
+    #[test]
+    fn a_headset_s_microphone_is_never_quite_silent() {
+        let quiet: Vec<i16> = (0..8_000).map(|n| headset_mic(0, n)).collect();
+        for v in -HEADSET_NOISE..=HEADSET_NOISE {
+            assert!(quiet.contains(&v), "{v}");
+        }
+        assert!(quiet.iter().all(|v| v.unsigned_abs() <= HEADSET_NOISE.unsigned_abs()));
+        let sum = |b: &[i16]| b.iter().map(|&v| i32::from(v)).sum::<i32>();
+        // 10 ms: neither a level nor a tone, its mean near 0 and its sign changing
+        for b in quiet.chunks(80) {
+            let turns = b.windows(2).filter(|w| (w[0] < 0) != (w[1] < 0)).count();
+            assert!(sum(b).abs() < 5 * 80 && turns > 20, "{b:?}");
+        }
+        assert!(quiet.iter().zip(0..).all(|(&v, n)| headset_mic(1_000, n) == 1_000 + v));
+        assert_eq!(
+            (headset_mic(i16::MIN, 0), headset_mic(0, 0)),
+            (i16::MIN, -HEADSET_NOISE)
+        );
+        assert!((0..100).any(|n| headset_mic(i16::MAX, n) == i16::MAX));
     }
 
     #[test]

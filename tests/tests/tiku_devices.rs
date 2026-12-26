@@ -64,7 +64,7 @@ use ngfxe_tests::fail;
 use ngfxe_tests::near;
 use ngfxe_tests::session::{Frontend, sections_differing};
 use ngfxe_tests::tiku::{ZIP, installer};
-use ngfxe_tests::voice::{STALE_MOST, stale};
+use ngfxe_tests::voice::{STALE_MOST, held, stale};
 
 /// The build.
 const BUILD: &str = "rh12-v0550";
@@ -1274,24 +1274,27 @@ fn headset(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     // past the echo test's own sound
     p.run_to(p.f.s.steps() + 3 * SECOND)?;
     let (from, (taken, bad)) = (p.f.s.steps(), speech(&p)?);
-    p.run_to(from + 4 * SECOND)?;
-    let (rms, after) = (p.rms_between(from, from + 4 * SECOND), speech(&p)?);
+    // a round of the phrase, with its pauses, which are exact zeros
+    let to = from + 10 * SECOND;
+    p.run_to(to)?;
+    let (rms, after) = (p.rms_between(from, to), speech(&p)?);
     c.ok(
         &format!("the headset hears its microphone come back: RMS {rms:.0}"),
         rms > HEARD_RMS,
     )?;
-    let old = stale(p.between(from, from + 4 * SECOND));
+    let (old, level) = (stale(p.between(from, to)), held(p.between(from, to)));
     c.ok(
         &format!("what it hears is new sound: {old:.3} of it as a round before"),
         old < STALE_MOST,
     )?;
+    c.eq("blocks of 10 ms at a level", level, 0)?;
     c.ok(
         &format!(
             "the phone's speech, frames taken and bad: {} {}",
             after.0 - taken,
             after.1 - bad
         ),
-        after.0 - taken >= 199 && after.1 == bad,
+        after.0 - taken >= 499 && after.1 == bad,
     )?;
     c.ok("the call's sound is still at the headset", p.sounds())?;
     c.ok("the button is pressed again", p.button())?;

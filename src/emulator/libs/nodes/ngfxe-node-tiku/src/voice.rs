@@ -14,10 +14,12 @@
 //!
 //! The headset's loudspeaker and microphone are the host's, as the phone's own are: the A-DSP's words go to the node's
 //! mixer, on the codec interface's source, which is silent meanwhile (a source of its own would move the mixer's
-//! section), and the microphone's samples to the A-DSP as they are, for no part of the phone amplifies them. So the voice
-//! never crosses the air's port (`crate::bluetooth`), only the voice link's rise and fall do.
+//! section), and the microphone's samples to the A-DSP with the headset's own faint noise ([`headset_mic`]), else as they
+//! are, for no part of the phone amplifies them. So the voice never crosses the air's port (`crate::bluetooth`), only the
+//! voice link's rise and fall do.
 
 use ngfxe_ip_lead3::pcm::{CLIP, RATE_HZ};
+use ngfxe_part_audio::headset_mic;
 
 use crate::devs::Devs;
 use crate::fabric::Fab;
@@ -46,10 +48,11 @@ impl Devs {
         self.pcm.on() && self.pcm.synced()
     }
 
-    /// Ends the port's running frame with the headset's sample `heard`, and raises its two interrupts. The clip of what
-    /// the headset says, once this frame fills it, behind the sample before.
+    /// Ends the port's running frame with what the headset's microphone makes of the sound `heard`, and raises its two
+    /// interrupts. The clip of what the headset says, once this frame fills it, behind the sample before.
     pub(crate) fn voice_frame(&mut self, heard: i16) -> Option<[i16; CLIP + 1]> {
-        let clip = self.pcm.end_frame(to_pins(heard));
+        let word = to_pins(headset_mic(heard, self.pcm.frames));
+        let clip = self.pcm.end_frame(word);
         for (bank, bit) in [RECEIVED, SENT] {
             let _ = self.ctsi.raise_at(bank, bit);
         }

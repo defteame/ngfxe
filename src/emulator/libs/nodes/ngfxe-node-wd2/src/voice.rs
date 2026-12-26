@@ -9,14 +9,15 @@
 //!
 //! The headset's loudspeaker and microphone are the host's, as the phone's own are: while the chip has a voice link up
 //! the DSP's words go to the node's mixer, on a source beside the codec interface's, and the microphone's samples to the
-//! DSP as they are, for no part of the phone amplifies them. So the voice never crosses the air's port
-//! (`crate::bluetooth`), only the voice link's rise and fall do. Without a voice link the serial port's pins carry
-//! silence, and what the DSP says there is lost.
+//! DSP with the headset's own faint noise ([`headset_mic`]) and no other change, for no part of the phone amplifies
+//! them. So the voice never crosses the air's port (`crate::bluetooth`), only the voice link's rise and fall do. Without
+//! a voice link the serial port's pins carry silence, and what the DSP says there is lost.
 
 use ngfxe_emu_bus::DeviceSet;
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_ip_upp::accif::lvoice::LVoice;
 use ngfxe_ip_upp::accif::{LBRSR, LRBCCR, LRXR, LSCR, LSSR, LTXR};
+use ngfxe_part_audio::headset_mic;
 
 use crate::devs::Devs;
 use crate::fabric::Fab;
@@ -105,7 +106,8 @@ impl Fab {
         let Some(l) = d.lle.as_deref_mut() else { return };
         while l.pcm.due() <= now {
             let at = l.pcm.due();
-            let word = if link { d.mic.sample(at, l.pcm.frames) } else { 0 };
+            let n = l.pcm.frames;
+            let word = if link { headset_mic(d.mic.sample(at, n), n) } else { 0 };
             if let Some(clip) = l.pcm.end_frame(word)
                 && link
             {
@@ -123,7 +125,7 @@ impl Fab {
         };
         while b.voice.due() <= now {
             let at = b.voice.due();
-            let heard = d.mic.sample(at, b.voice.words);
+            let heard = headset_mic(d.mic.sample(at, b.voice.words), b.voice.words);
             let (word, clip) = b.voice.exchange(d.accif.reg[(LTXR >> 1) as usize], heard);
             d.accif.reg[(LRXR >> 1) as usize] = word;
             if let Some(clip) = clip {

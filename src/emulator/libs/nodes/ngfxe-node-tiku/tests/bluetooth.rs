@@ -25,6 +25,7 @@ use ngfxe_ip_wd2::sdma::{START, reg};
 use ngfxe_node_tiku::bluetooth::BtPins;
 use ngfxe_node_tiku::map::ACCIF;
 use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts, dsp};
+use ngfxe_part_audio::HEADSET_NOISE;
 use ngfxe_part_wireless::bc213143a::STAYS_US;
 use ngfxe_part_wireless::bluecore2::{ANSWER_US, BOOT_US, BUSY_US, READY_US, WAKE_US};
 use ngfxe_products_tiku::products::rh12::{RH12_0660, RH12_0720};
@@ -409,10 +410,12 @@ fn adsp(n: &mut TikuNode, at: u16, v: Option<u16>) -> u16 {
     got.unwrap()
 }
 
-/// What the A-DSP hears at its serial port with the machine's microphone at `0x1230`, `0x0800` said there meanwhile:
-/// the word it reads, whether the machine's loudspeaker had its own, and whether the port's vector was asked for.
+/// What the A-DSP hears at its serial port with the machine's microphone at `0x1220`, `0x0800` said there meanwhile:
+/// the word it reads but for the three bits the headset's own noise ([`HEADSET_NOISE`]) moves, whether the machine's
+/// loudspeaker had its own, and whether the port's vector was asked for.
 fn talk(n: &mut TikuNode) -> (u16, bool, bool) {
-    assert!(n.mic_push(0, &[0x1230; 960], 0));
+    const { assert!(HEADSET_NOISE < 0x20) }
+    assert!(n.mic_push(0, &[0x1220; 960], 0));
     adsp(n, IIDR6, Some(0xC000));
     let mut said = false;
     for _ in 0..40 {
@@ -424,7 +427,7 @@ fn talk(n: &mut TikuNode) -> (u16, bool, bool) {
     assert!([0, 0xC000].contains(&asked), "both at once: {asked:04X}");
     let vector = int_line(5).unwrap().0;
     assert_eq!(dsp::lines(&n.fab().d, 1).0 & vector != 0, asked != 0);
-    (adsp(n, DSPSIO, None), said, asked != 0)
+    (adsp(n, DSPSIO, None) & !7, said, asked != 0)
 }
 
 /// The frames of the A-DSP's own serial port are a headset's voice while the module has a voice link: the machine's
@@ -448,7 +451,7 @@ fn a_headset_s_voice_on_the_a_dsp_s_serial_port() {
         version: [1, 0, 0, 0, 0],
         features: [0xFF; 8],
     };
-    for (body, want) in [(page, SILENT), (Body::Voice, (0x1230 >> 3, true, true))] {
+    for (body, want) in [(page, SILENT), (Body::Voice, (0x1200 >> 3, true, true))] {
         air(&mut n, body);
         receive(&mut n);
         send(&mut n, &ACCEPT, 3 * MS);

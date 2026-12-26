@@ -23,6 +23,7 @@ use ngfxe_ip_upp::uif::cbus;
 use ngfxe_ip_upp::{accif, ctsi, pup};
 use ngfxe_node_wd2::levers::TWO_CORES;
 use ngfxe_node_wd2::{BT_PORT, Wd2Node};
+use ngfxe_part_audio::HEADSET_NOISE;
 use ngfxe_part_wireless::bluecore2::{ANSWER_US, BOOT_US, READY_US};
 use ngfxe_part_wireless::lrb5;
 use ngfxe_parts::wireless;
@@ -436,10 +437,12 @@ fn dsp(n: &mut Wd2Node, at: u32, v: Option<u16>) -> u16 {
     got.unwrap()
 }
 
-/// What the DSP reads at port `from` with the machine's microphone at `0x1234`, `0x4000` said at port `to` meanwhile;
-/// then whether the machine's loudspeaker had it.
+/// What the DSP reads at port `from` with the machine's microphone at `0x1220`, `0x4000` said at port `to` meanwhile;
+/// then whether the machine's loudspeaker had it. The headset's own noise ([`HEADSET_NOISE`]) moves a sample's six lowest
+/// bits there.
 fn talks(n: &mut Wd2Node, from: u32, to: u32, says: u16) -> (u16, bool) {
-    assert!(n.mic_push(0, &[0x1234; 960], 0));
+    const { assert!(HEADSET_NOISE < 0x20) }
+    assert!(n.mic_push(0, &[0x1220; 960], 0));
     let mut heard = false;
     for _ in 0..40 {
         dsp(n, to, Some(says));
@@ -471,7 +474,8 @@ fn a_headset_s_voice_on_the_dsp_s_serial_port() {
     assert_eq!(talk(&mut n), ((0, false), false), "a link for data alone");
     air(&mut n, ADDRESS, Body::Voice);
     let _ = Driver::ask(&mut n, &ACCEPT, 5 * MS);
-    assert_eq!(talk(&mut n), ((0x1234, true), true));
+    let ((word, heard), listening) = talk(&mut n);
+    assert_eq!((word & !0x3F, heard, listening), (0x1200, true, true));
     air(&mut n, ADDRESS, Body::VoiceEnd(0x13));
     on(&mut n, 100 * MS);
     n.render_sound(0, &mut |_| {});
@@ -554,12 +558,15 @@ fn a_headset_s_voice_on_the_accessory_interface_s_port() {
     assert_eq!(talk(&mut n), ((0, false), false, false), "a link for data alone");
     air(&mut n, lrb5::ADDRESS, Body::Voice);
     tell(&mut n, &ACCEPT);
-    assert_eq!(talk(&mut n), ((0x3412, true), true, true));
+    let ((word, heard), listening, asked) = talk(&mut n);
+    assert_eq!((word & !0x3F00, heard, listening, asked), (0x0012, true, true, true));
     air(&mut n, lrb5::ADDRESS, Body::VoiceEnd(0x13));
     on(&mut n, 100 * MS);
     n.render_sound(0, &mut |_| {});
     let _ = took(&mut n, RX);
-    assert_eq!(talk(&mut n), ((0x3412, false), false, false), "the last word stands");
+    let ((last, heard), listening, asked) = talk(&mut n);
+    assert_eq!((heard, listening, asked), (false, false, false));
+    assert_eq!(last & !0x3F00, 0x0012, "the last word stands");
 }
 
 /// A machine's sections by name ([`two::state`]).

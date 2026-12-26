@@ -27,9 +27,35 @@ pub fn stale(pcm: &[i16]) -> f64 {
     most.unwrap_or(0) as f64 / looks.len().max(1) as f64
 }
 
+/// A block's mean this far off 0 is a level (full scale 32767) \[S\].
+const LEVEL: i32 = 250;
+
+/// How many blocks of 10 ms of `pcm` stand at a level: their mean is off 0 by more than `LEVEL`, and their samples
+/// change sign once at most. Speech and music have none; what a full-rate speech coder makes of the exact zeros after a
+/// sound has.
+#[must_use]
+pub fn held(pcm: &[i16]) -> usize {
+    let stands = |b: &&[i16]| {
+        let mean = b.iter().map(|&x| i32::from(x)).sum::<i32>() / b.len() as i32;
+        mean.abs() > LEVEL && b.windows(2).filter(|w| (w[0] < 0) != (w[1] < 0)).count() <= 1
+    };
+    pcm.chunks_exact(RATE / 100).filter(stands).count()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{STALE_MOST, stale};
+    use super::{LEVEL, STALE_MOST, held, stale};
+
+    /// A level is told from silence, from a small one and from a tone, on either side of 0.
+    #[test]
+    fn a_level_is_told_from_sound() {
+        let tone: Vec<i16> = (0..3_200).map(|i| if i % 40 < 20 { 6_000 } else { -4_000 }).collect();
+        assert_eq!(
+            (held(&tone), held(&[0; 3_200]), held(&[LEVEL as i16; 3_200])),
+            (0, 0, 0)
+        );
+        assert_eq!((held(&[-850; 3_200]), held(&[600; 1_700])), (20, 10));
+    }
 
     /// Noise has next to none; the same noise in frames of 320, the second half of each an old one's, has half.
     #[test]

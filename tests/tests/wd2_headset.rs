@@ -12,7 +12,8 @@
 //! - the phone's *Connect* opens a line to it, by the one profile the phone asks for, Hands-Free;
 //! - a call rings at the headset, and its button takes it: the phone answers and the voice link comes up. The far end
 //!   gives back what it hears, so over [`TALK`] the headset's own microphone is heard on it, there and back, none of it
-//!   an old round of itself, while the network takes a speech frame of the phone's every 20 ms, each passing its check;
+//!   an old round of itself and no level in the phrase's pauses, which are exact zeros, while the network takes a speech
+//!   frame of the phone's every 20 ms, each passing its check;
 //! - the button again ends the call: the phone clears it, and the voice link is gone.
 //!
 //! It prints the counts, never a pixel or a sample. No firmware byte is kept.
@@ -22,7 +23,7 @@ use ngfxe_emu_proto::api::Command;
 use ngfxe_pc::bluetooth::{Event, Heard};
 use ngfxe_testkit::trial::{self, Checks, Failed};
 use ngfxe_tests::soak::SECOND;
-use ngfxe_tests::voice::{STALE_MOST, stale};
+use ngfxe_tests::voice::{STALE_MOST, held, stale};
 use ngfxe_tests::wd2::pc::Computer;
 use ngfxe_tests::wd2::phone::{HOLD, Phone, SOFT, SOFT_KEYS, Said, Start, panel_took_all, place};
 use ngfxe_tests::wd2::{BUILD, PHONES};
@@ -34,10 +35,12 @@ const SETTLED: u64 = 45 * SECOND;
 const DONE_BY: u64 = 60 * SECOND;
 /// Who calls: the network's echo test, which sounds for a second and then gives back what the phone sends.
 const PEER: &str = "+15550100";
-/// How long the call is listened to, ...
-const TALK: u64 = 4 * SECOND;
-/// ... from so long after the voice link came up: the echo test's own sound is over.
-const SETTLES: u64 = 3 * SECOND;
+/// How long the call is listened to: a round of the phrase the microphone hears, with its pauses, ...
+const TALK: u64 = 10 * SECOND;
+/// ... from so long after the phone answers: the echo test's own sound is over, and so are the 7610's first six seconds
+/// on the speech channel, in which it hands its coder a constant for a faint noise, at a headset and in an ordinary call
+/// alike, and the coder makes a level of some \[C:run\].
+const SETTLES: u64 = 8 * SECOND;
 /// Speech frames a second on a full-rate channel.
 const SPEECH: u64 = 50;
 /// A block of 10 ms counts as heard above this RMS (full scale 32767) \[S\].
@@ -92,8 +95,9 @@ fn speech(p: &Phone) -> Result<(u32, u32), Failed> {
     Ok((st.ul_speech, st.ul_speech_bad))
 }
 
-/// Runs [`TALK`]: how many blocks of 10 ms are heard in it, and how much of it is an old round of itself.
-fn listens(p: &mut Phone) -> Result<(usize, f64), Failed> {
+/// Runs [`TALK`]: how many blocks of 10 ms are heard in it, how much of it is an old round of itself, and how many blocks
+/// stand at a level.
+fn listens(p: &mut Phone) -> Result<(usize, f64, usize), Failed> {
     let mut pcm = Vec::new();
     p.f.s.drain_audio(&mut pcm);
     pcm.clear();
@@ -102,7 +106,7 @@ fn listens(p: &mut Phone) -> Result<(usize, f64), Failed> {
     let block = ngfxe_part_audio::AUDIO_RATE as usize / 100;
     let rms = |b: &[i16]| (b.iter().map(|&x| f64::from(x) * f64::from(x)).sum::<f64>() / block as f64).sqrt();
     let heard = pcm.chunks_exact(block).filter(|b| rms(b) > HEARD_RMS).count();
-    Ok((heard, stale(&pcm)))
+    Ok((heard, stale(&pcm), held(&pcm)))
 }
 
 /// The call (the module's text).
@@ -162,7 +166,7 @@ fn a_call(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     p.until("the call's sound at the headset", DONE_BY, sounds)?;
     p.on(SETTLES)?;
     let from = speech(&p)?;
-    let (heard, old) = listens(&mut p)?;
+    let (heard, old, level) = listens(&mut p)?;
     let to = speech(&p)?;
     let (taken, bad) = (to.0 - from.0, to.1 - from.1);
     c.ok(
@@ -173,6 +177,7 @@ fn a_call(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
         &format!("what it hears is new sound: {old:.3} of it as a round before"),
         old < STALE_MOST,
     )?;
+    c.eq("blocks of 10 ms at a level", level, 0)?;
     c.ok(
         &format!("the network has the phone's speech: {taken} frames taken, {bad} failing their check"),
         bad == 0 && u64::from(taken) + 1 >= TALK / SECOND * SPEECH,

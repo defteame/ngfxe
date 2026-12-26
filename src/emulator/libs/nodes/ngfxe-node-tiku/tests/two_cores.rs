@@ -1571,8 +1571,10 @@ fn the_second_node_hears_a_headset() {
     w.run(&mut one, 130_013, &mut Vec::new());
     let words = heard(&one, 40);
     let n = ((down - up) / FRAME) as usize;
-    let want: Vec<u16> = (1..=n as u16).map(|k| 2 * k).collect();
-    assert_eq!((&words[..n], words[n]), (&want[..], 0), "{words:?}");
+    // the sound's sample k is 2 k in those bits, the headset's own noise takes one off at most
+    let sound: Vec<u16> = words[..n].iter().map(|w| w.div_ceil(2)).collect();
+    let want: Vec<u16> = (1..=n as u16).collect();
+    assert_eq!((sound, words[n]), (want, 0), "{words:?}");
     let s = same(&w);
     for k in PLAIN {
         assert!(s[k].ears[1] <= 2, "{:?}: {:?}", WAYS[k], s[k]);
