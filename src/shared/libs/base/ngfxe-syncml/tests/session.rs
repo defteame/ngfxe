@@ -346,6 +346,71 @@ fn both_sides_have_the_same_after_each_session() {
     assert_eq!(there, all);
 }
 
+/// The service asks for the synchronisation, as over a cable: the phone goes on with the session it was told, whose
+/// messages the service counts on, and both sides have the same after it.
+#[test]
+fn the_service_can_ask_for_a_session() {
+    let mut s = Service::default();
+    put(&mut s, &card("Bob", "200"));
+    assert_eq!(s.notify("1", &["notes"]), None);
+    assert_eq!(s.session, ngfxe_syncml::Session::default());
+    let raw = s.notify("1", &["contacts", "calendar"]).expect("its message");
+    let m = message::read(&raw).expect("a message");
+    assert_eq!(
+        (
+            m.header.session.as_str(),
+            m.header.id.as_str(),
+            m.header.target.as_str()
+        ),
+        ("1", "1", "/")
+    );
+    assert!(
+        !m.header.source.is_empty() && m.last && raw.len() < 512,
+        "{} octets",
+        raw.len()
+    );
+    let asked: Vec<_> = m
+        .commands
+        .iter()
+        .map(|c| {
+            (
+                c.tag,
+                c.data.as_str(),
+                c.items[0].source.as_str(),
+                c.items[0].meta.kind.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            (tag::ALERT, "206", "contacts", "text/x-vcard"),
+            (tag::ALERT, "206", "calendar", "text/x-vcalendar")
+        ]
+    );
+    // the phone's first session has that number
+    let mut p = Phone::default();
+    p.put(1, &card("Ann", "100"));
+    let (how, messages) = p.sync(&mut s, 201, 10);
+    assert_eq!(
+        (how, s.session.messages),
+        (201, messages + 1),
+        "its own first message counted"
+    );
+    assert_eq!((held(&s).len(), p.entries.len()), (2, 2));
+    assert_eq!(s.take_told(), told(1, 0, 0, 1));
+    // later it counts its sessions itself and names the kind as it was asked, as the 6230 does
+    put(&mut s, &card("Eve", "300"));
+    s.notify("1", &["contacts"]).expect("its message");
+    let (how, messages) = p.sync(&mut s, 206, 10);
+    assert_eq!(
+        (how, s.session.id.as_str(), s.session.messages),
+        (200, "2", messages + 1)
+    );
+    assert_eq!((held(&s).len(), p.entries.len()), (3, 3));
+    assert_eq!(s.take_told(), told(0, 0, 0, 1));
+}
+
 /// Many entries go in several messages each way, none longer than the phone takes.
 #[test]
 fn many_entries_take_several_messages() {

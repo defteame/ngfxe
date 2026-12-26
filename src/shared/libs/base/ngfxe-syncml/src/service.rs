@@ -21,6 +21,8 @@ pub const TYPE_WBXML: &str = "application/vnd.syncml+wbxml";
 const TYPE_DEVINF: &str = "application/vnd.syncml-devinf+wbxml";
 /// Where a device's description is asked for and given.
 const DEVINF: &str = "./devinf11";
+/// The service's name for itself where it speaks first.
+const SERVICE: &str = "ngfxe";
 /// The entries a store holds, at most \[S\].
 pub const ITEMS_MAX: usize = 2_000;
 /// The octets of the entries both stores hold, at most \[S\].
@@ -293,6 +295,20 @@ struct Answer {
 }
 
 impl Answer {
+    /// The message's start and its header, from `source` to `target`.
+    fn header(&mut self, session: &str, target: &str, source: &str) {
+        self.w.open(tag::SYNC_ML);
+        self.w.open(tag::SYNC_HDR);
+        self.w.text(tag::VER_DTD, "1.1");
+        self.w.text(tag::VER_PROTO, "SyncML/1.1");
+        self.w.text(tag::SESSION_ID, session);
+        let n = self.message;
+        self.w.text(tag::MSG_ID, &n.to_string());
+        self.place(tag::TARGET, target);
+        self.place(tag::SOURCE, source);
+        self.w.close();
+    }
+
     fn number(&mut self) -> u32 {
         self.commands = self.commands.saturating_add(1);
         let n = self.commands;
@@ -430,6 +446,52 @@ impl Service {
         held <= OCTETS_MAX && self.stores.get(i).is_some_and(fits)
     }
 
+    /// The message that asks a phone to synchronise, for a connection the service starts (a cable, infrared,
+    /// Bluetooth): for each store of `stores`, by its address (`contacts`, `calendar`), an alert for a two-way
+    /// synchronisation the service asks for (206). The phone answers it with a session's first message, as the client
+    /// [`Self::answer`] serves, under `session` or a number of its own; what an earlier session left open is forgotten.
+    ///
+    /// None, and nothing changed, where the service has none of the stores.
+    #[must_use]
+    pub fn notify(&mut self, session: &str, stores: &[&str]) -> Option<Vec<u8>> {
+        let asked: Vec<&StoreKind> = KINDS.iter().filter(|k| stores.contains(&k.uri)).collect();
+        if asked.is_empty() {
+            return None;
+        }
+        self.session = Session {
+            id: String::from(session),
+            messages: 1,
+            ..Session::default()
+        };
+        let mut a = Answer {
+            // by its number, the form a 6230 takes and answers in \[C:run\]
+            w: Writer::new(tag::SYNCML_11, ""),
+            message: 1,
+            commands: 0,
+        };
+        // the phone's own id is not known yet: `/` is whoever reads it
+        a.header(session, "/", SERVICE);
+        a.w.open(tag::SYNC_BODY);
+        for k in asked {
+            a.w.open(tag::ALERT);
+            a.number();
+            a.w.text(tag::DATA, "206");
+            a.w.open(tag::ITEM);
+            a.place(tag::SOURCE, k.uri);
+            if let Some((kind, _)) = k.types.first() {
+                a.w.open(tag::META);
+                a.w.text(tag::TYPE, kind);
+                a.w.close();
+            }
+            a.w.close();
+            a.w.close();
+        }
+        a.w.empty(tag::FINAL);
+        a.w.close();
+        a.w.close();
+        Some(a.w.finish())
+    }
+
     /// The answer to a phone's message.
     ///
     /// # Errors
@@ -438,8 +500,15 @@ impl Service {
     pub fn answer(&mut self, raw: &[u8]) -> Result<Vec<u8>, Refused> {
         let m = message::read(raw).ok_or(Refused::NotSyncml)?;
         let h = &m.header;
+        // the session the service asked for goes on with the phone's first message, by the phone's own count of its
+        // sessions: a 6230 asked for session 1 answers with its next number \[C:run\]
+        let asked = self.session.messages == 1 && self.session.phone.is_empty();
+        if asked {
+            self.session.phone.clone_from(&h.source);
+            self.session.id.clone_from(&h.session);
+        }
         // a session of its own number, or the same number begun anew
-        if h.session != self.session.id || h.source != self.session.phone || h.id == "1" {
+        else if h.session != self.session.id || h.source != self.session.phone || h.id == "1" {
             self.session = Session {
                 id: h.session.clone(),
                 phone: h.source.clone(),
@@ -484,16 +553,7 @@ impl Service {
             message: self.session.messages,
             commands: 0,
         };
-        a.w.open(tag::SYNC_ML);
-        a.w.open(tag::SYNC_HDR);
-        a.w.text(tag::VER_DTD, "1.1");
-        a.w.text(tag::VER_PROTO, "SyncML/1.1");
-        a.w.text(tag::SESSION_ID, &h.session);
-        let n = a.message;
-        a.w.text(tag::MSG_ID, &n.to_string());
-        a.place(tag::TARGET, &h.source);
-        a.place(tag::SOURCE, &h.target);
-        a.w.close();
+        a.header(&h.session, &h.source, &h.target);
         a.w.open(tag::SYNC_BODY);
         // 212: the phone's user is known for the whole session
         let code = if h.credentials { 212 } else { 200 };
@@ -542,7 +602,13 @@ impl Service {
     }
 
     fn alert(&mut self, a: &mut Answer, h: &Header, c: &Command) -> bool {
-        let code: u32 = c.data.parse().unwrap_or(0);
+        // a phone that was asked for a synchronisation may name it as the service did: 206 asks for a 200, 207 to 210
+        // for 202 to 205 (a 6230's sessions after the first \[C:run\])
+        let code = match c.data.parse::<u32>().unwrap_or(0) {
+            206 => 200,
+            n @ 207..=210 => n.saturating_sub(5),
+            n => n,
+        };
         let item = c.items.first().cloned().unwrap_or_default();
         if !(200..=205).contains(&code) {
             // 223: the phone ends the session here

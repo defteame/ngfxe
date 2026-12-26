@@ -9,6 +9,7 @@ over HTTP (`ngfxe-ipnet`).
 - `wbxml`, `tag`: the binary form of the messages (WAP-192), read into a tree and written, and SyncML's tags.
 - `message`: a message's header and commands.
 - `Service`: two stores and a session with one phone. `Service::answer` takes the phone's message and gives the answer.
+  `Service::notify` writes the message that asks a phone for a session, where the service's side starts it.
 
 The service takes any user name and password. An entry stays as the phone wrote it, a vCard 2.1 or a vCalendar 1.0. In
 a comparison of everything (a slow synchronisation) two contacts with the same name and first number are one, and two
