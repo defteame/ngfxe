@@ -24,6 +24,7 @@ pub mod internet;
 pub mod keycode;
 pub mod keymap;
 pub mod mail;
+pub mod mailbox;
 pub mod mms;
 pub mod options;
 pub mod ota;

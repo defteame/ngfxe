@@ -133,6 +133,7 @@ fn launch(media: Media, from: Option<Vec<u8>>, steps: u64) -> Box<Launch> {
         sounds_kept: 0,
         buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
+        mailbox: None,
         ports: Ports::default(),
     })
 }

@@ -67,6 +67,25 @@ fn test_mail_sent_comes_to_the_host() {
     assert!(n.mail_sent().is_empty());
 }
 
+/// The mailbox a host keeps: told where it changed, and back at the next start's service, whose numbers go on.
+#[test]
+fn test_the_mailbox_is_kept_between_two_starts() {
+    let start = || Vnet::new(&NetConfig::new(cell(), 26_000_000));
+    let mut n = start();
+    n.mail_in(&lunch()).unwrap();
+    let kept = n.mailbox().unwrap();
+    assert_eq!((kept.mails.len(), kept.next), (1, kept.mails[0].number + 1));
+    assert_eq!(n.mailbox(), None);
+    let mut n = start();
+    n.mailbox_back(&kept).unwrap();
+    assert_eq!(n.mail_in(&lunch()), Ok(1));
+    let inbox = &n.user_plane.ip.mail().unwrap().inbox;
+    assert_eq!(
+        inbox.iter().map(|h| h.uid).collect::<Vec<_>>(),
+        [kept.next - 1, kept.next]
+    );
+}
+
 /// Without the option, GPRS or the operator's internet there is no mail service: a mail is refused with a reason.
 #[test]
 fn test_no_mail_without_the_option() {
@@ -82,5 +101,8 @@ fn test_no_mail_without_the_option() {
         assert!(n.user_plane.ip.mail().is_none());
         assert!(n.mail_in(&lunch()).unwrap_err().contains("no mail service"));
         assert!(n.mail_sent().is_empty());
+        assert!(n.mailbox().is_none());
+        let none = ngfxe_emu_core::mailbox::Mailbox::default();
+        assert!(n.mailbox_back(&none).unwrap_err().contains("no mail service"));
     }
 }

@@ -15,8 +15,7 @@ export const MAIL_NONE = "None sent yet";
 
 /** Atop *Incoming e-mail…*: whose mailbox it is, and when the phone shows the e-mail. */
 export const MAIL_WAITS =
-  "The phone's mailbox is inside ngfxe and reaches nobody else. The e-mail waits there until the phone fetches it or " +
-  "is switched off.";
+  "The phone's mailbox is inside ngfxe and reaches nobody else. The e-mail waits there until the phone fetches it.";
 
 /** After it, on a phone that takes its settings from the operator: this, then the link that has them sent… */
 export const MAIL_SETTINGS_IF = "If the phone has no e-mail settings yet,";

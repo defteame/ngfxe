@@ -14,7 +14,8 @@ use ngfxe_emu_proto::options::{
     NetHostEvent, NetTime, PdchCoding, PhoneFolderRef, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec,
 };
 use ngfxe_emu_proto::payload::{
-    InputKind, MmsPart, NetAnswer, NetFailure, NetMethod, NetOutcome, RelayAnswer, RelayFailure, SyncEntry,
+    InputKind, KeptMail, Mailbox, MmsPart, NetAnswer, NetFailure, NetMethod, NetOutcome, RelayAnswer, RelayFailure,
+    SyncEntry,
 };
 use ngfxe_emu_proto::{
     BlobKind, Command, HostPath, KeyId, MediaSlot, OPTIONS_FORMAT, ProtoError, REPLAY_FORMAT, ReplayEntry,
@@ -1140,6 +1141,40 @@ fn a_log_with_the_mail_service_names_it() {
                 data: b"At one?".to_vec(),
             }],
         }),
+    });
+    assert_eq!(decode_replay(&log_of(&header, &records)).unwrap(), (header, records));
+}
+
+/// A session whose host keeps the phone's mailbox names that beside the mail service, and the record that puts the
+/// mailbox back reads back. The format is the mail service's, 23: an earlier build refuses the log by the name.
+#[test]
+fn a_log_with_a_kept_mailbox_names_it() {
+    let (mut header, mut records) = kept_log();
+    header.options = SessionOptions::default();
+    header.options.net.cell.gprs = true;
+    header.options.net.cell.internet = Internet::Operator;
+    let without = encode_replay_header(&header).unwrap();
+    header.options.net.cell.mail = true;
+    header.options.net.cell.mailbox = true;
+    let head = encode_replay_header(&header).unwrap();
+    assert_eq!(head[4..6], 23u16.to_le_bytes());
+    assert_eq!(
+        head[6..],
+        [&without[6..], b"\x01\x02\x08net.mail\x01\x01\x0bnet.mailbox\x01\x01"].concat(),
+        "both names, in order"
+    );
+    records.push(ReplayRecord {
+        epoch: 1,
+        step: 0,
+        entry: ReplayEntry::Command(Command::MailboxBack(Mailbox {
+            next: 851_526_732,
+            mails: vec![KeptMail {
+                number: 851_526_731,
+                flags: 65,
+                date: 1_798_211_531,
+                message: Some(b"Subject: Lunch\r\n\r\nAt one?\r\n".to_vec()),
+            }],
+        })),
     });
     assert_eq!(decode_replay(&log_of(&header, &records)).unwrap(), (header, records));
 }

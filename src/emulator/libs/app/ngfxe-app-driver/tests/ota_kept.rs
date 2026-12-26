@@ -9,6 +9,9 @@
 //! What a phone keeps says whether the operator's settings have yet to reach it: that goes with the clock and the SIM card
 //! into every write of its state.
 //!
+//! The phone's mailbox is kept in the folder's `mailbox/` in the same way and is back when the phone opens again; a phone
+//! that keeps no state keeps none.
+//!
 //! Skips loudly without the die (`support::die_or_skip`).
 
 #![cfg(not(target_arch = "wasm32"))]
@@ -27,11 +30,13 @@ use std::cell::Cell;
 use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, KeptSuite, Launch, PageEvent, Persist, Phone};
 use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keymap::KeyMap;
+use ngfxe_app_model::mailbox;
 use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_shell::kept;
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{ImageSource, Internet, SessionOptions};
+use ngfxe_emu_proto::payload::Mailbox;
 use ngfxe_emu_session::SessionInputs;
 use ngfxe_hostlink::TcpEndpoint;
 use ngfxe_testkit::scratch::TempDir;
@@ -128,6 +133,7 @@ fn launch(path: &str, bytes: &[u8], dir: &str, ota: Vec<KeptSuite>, internet: bo
         sounds_kept: 20,
         buzzer: BuzzerChoice::default(),
         ota,
+        mailbox: None,
         ports: ngfxe_app_driver::driver::Ports::default(),
     })
 }
@@ -270,4 +276,89 @@ fn what_a_phone_keeps_says_whether_the_operator_s_settings_have_yet_to_reach_it(
             "a phone the network had no time to reach, the internet {internet}: {text}"
         );
     }
+}
+
+#[test]
+fn a_mail_waiting_is_in_the_mailbox_again_when_the_phone_opens() {
+    let Some(die) = support::die_or_skip("the phone's mailbox, kept") else {
+        return;
+    };
+    let bytes = std::fs::read(&die).unwrap_or_else(|e| panic!("{}: {e}", die.display()));
+    let path = die.display().to_string();
+    let scratch = TempDir::new("app-mailbox-kept").expect("a scratch directory");
+    let dir = scratch.path().display().to_string();
+    let start = |mailbox: Option<Mailbox>, keeps: bool, h: &mut Kept| {
+        let mut l = launch(&path, &bytes, &dir, Vec::new(), true);
+        l.options.net.cell.mail = true;
+        l.options.net.cell.mailbox = true;
+        l.keep = keeps.then(|| (format!("{dir}/media/upp.nor"), format!("{dir}/rtc.txt")));
+        l.mailbox = mailbox;
+        Phone::<TcpEndpoint>::open(*l, h).expect("the phone opens")
+    };
+    let mail = |p: &mut Phone<TcpEndpoint>, h: &mut Kept| {
+        p.command(
+            PhoneCmd::Mail {
+                from: String::from("ann@example.org"),
+                subject: String::from("Lunch"),
+                text: String::from("At one?"),
+                files: Vec::new(),
+            },
+            h,
+        );
+        run(p, h);
+    };
+    // the folder's files as written, the latest of each
+    let folder = |h: &Kept| {
+        let at = format!("{dir}/mailbox/");
+        let named = h
+            .written
+            .iter()
+            .filter_map(|(f, b)| Some((f.strip_prefix(&at)?.to_owned(), b.clone())));
+        named.collect::<std::collections::BTreeMap<String, Vec<u8>>>()
+    };
+    let read = |on: &std::collections::BTreeMap<String, Vec<u8>>| mailbox::read(|name| on.get(name).cloned());
+
+    // a mail comes, and the phone doesn't fetch it
+    let mut h = Kept::default();
+    let mut p = start(None, true, &mut h);
+    run(&mut p, &mut h);
+    assert!(folder(&h).is_empty(), "a phone without a mail keeps no mailbox");
+    mail(&mut p, &mut h);
+    drop(p);
+    let mut on = folder(&h);
+    let first = read(&on).expect("the folder has the mailbox");
+    assert_eq!((on.len(), first.mails.len()), (2, 1), "the list and the mail");
+
+    // the phone opens again: the mail is in its mailbox and isn't written again; the next one's number comes after it
+    let mut again = Kept::default();
+    let mut p = start(Some(first.clone()), true, &mut again);
+    run(&mut p, &mut again);
+    assert!(
+        again
+            .lines
+            .iter()
+            .any(|l| l.contains("1 message(s) of earlier starts are back in the mailbox")),
+        "{:?}",
+        again.lines
+    );
+    assert_eq!(folder(&again).into_keys().collect::<Vec<_>>(), [mailbox::LIST]);
+    mail(&mut p, &mut again);
+    drop(p);
+    on.extend(folder(&again));
+    let both = read(&on).expect("the folder has the mailbox");
+    assert_eq!(both.mails.len(), 2);
+    assert_eq!(both.mails[0], first.mails[0]);
+    assert!(both.mails[1].number >= first.next && both.next > both.mails[1].number);
+
+    // a phone that keeps no state
+    let mut none = Kept::default();
+    let mut p = start(Some(first), false, &mut none);
+    run(&mut p, &mut none);
+    mail(&mut p, &mut none);
+    assert!(folder(&none).is_empty());
+    assert!(
+        !none.lines.iter().any(|l| l.contains("of earlier starts")),
+        "{:?}",
+        none.lines
+    );
 }

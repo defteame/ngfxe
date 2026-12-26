@@ -5,6 +5,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use ngfxe_emu_core::mailbox::Mailbox;
 use ngfxe_emu_state::{load, save};
 use ngfxe_media::mail::{Mail, Part, read};
 
@@ -388,8 +389,9 @@ fn the_folder_by_imap4() {
     }
     let text: String = String::from_utf8(got).unwrap().replace("\r\n", "");
     assert_eq!(unbase64(&text), want);
-    // nothing looked at with PEEK is seen; a body read is, and the answer says so
-    assert_eq!(s.inbox[1].flags, flag::RECENT);
+    // nothing looked at with PEEK is seen, though the service knows that the phone has it; a body read is, and the answer
+    // says so
+    assert_eq!(s.inbox[1].flags, flag::RECENT | flag::FETCHED);
     assert_eq!(
         l.say(&mut s, "c1 FETCH 1 BODY[TEXT]\r\n"),
         "* 1 FETCH (BODY[TEXT] {17}\r\nAt one?\r\n.\r\nAnn\r\n FLAGS (\\Seen \\Recent))\r\nc1 OK done\r\n"
@@ -562,12 +564,12 @@ fn the_bounds_hold() {
     };
     assert!(s.deliver(&big(MESSAGE_MAX)).unwrap_err().contains("at most"));
     let one = big(MESSAGE_MAX * 7 / 10);
-    let mut n = 0;
-    while s.deliver(&one).is_ok() {
-        n += 1;
+    for _ in 0..8 {
+        s.deliver(&one).unwrap();
     }
     let octets: usize = s.inbox.iter().map(|h| h.raw.len()).sum();
-    assert!(n >= 4 && octets <= BOX_OCTETS, "{n} {octets}");
+    assert_eq!(s.inbox.iter().map(|h| h.uid).collect::<Vec<_>>(), [5, 6, 7, 8]);
+    assert!(octets <= BOX_OCTETS, "{octets}");
     let mut l = imap(&mut s);
     l.say(&mut s, "2 SELECT INBOX\r\n");
     let many = alloc::vec!["BODY[]"; 1000].join(" ");
@@ -590,10 +592,10 @@ fn the_bounds_hold() {
     );
 
     let mut s = service(&[]);
-    for _ in 0..BOX_MAX {
+    for _ in 0..=BOX_MAX {
         s.deliver(&hello()).unwrap();
     }
-    assert!(s.deliver(&hello()).unwrap_err().contains("full"));
+    assert_eq!(s.inbox.len(), BOX_MAX);
     // SMTP: a mail too large is refused at its end, and the next is taken
     let mut l = Line::new(&mut s, 2, PORT_SMTP).0;
     for round in 0..SENT_MAX + 2 {
@@ -612,6 +614,145 @@ fn the_bounds_hold() {
         s.sent.iter().map(|m| m.id).collect::<Vec<_>>(),
         (2..=SENT_MAX as u32 + 1).collect::<Vec<_>>()
     );
+}
+
+/// The numbers in the mailbox.
+fn uids(s: &Service) -> Vec<u32> {
+    s.inbox.iter().map(|h| h.uid).collect()
+}
+
+/// A full mailbox takes a new mail: the oldest the phone has fetched goes, by POP3 or by IMAP4, and one it hasn't only
+/// where no other is left. A phone that sets the flags anew doesn't make a mail unfetched.
+#[test]
+fn a_full_mailbox_lets_the_fetched_go_first() {
+    let mut s = service(&alloc::vec![hello(); BOX_MAX]);
+    let mut l = pop3(&mut s);
+    l.say(&mut s, "RETR 4\r\n");
+    l.say(&mut s, "TOP 2 0\r\n"); // a header alone is no mail fetched
+    let mut l = imap(&mut s);
+    l.say(&mut s, "2 SELECT INBOX\r\n");
+    l.say(&mut s, "3 FETCH 3 (BODY[])\r\n");
+    l.say(&mut s, "4 STORE 3 FLAGS ()\r\n");
+    let told = l.say(&mut s, "5 FETCH 3:4 (FLAGS)\r\n");
+    assert_eq!(
+        told, "* 3 FETCH (FLAGS (\\Recent))\r\n* 4 FETCH (FLAGS (\\Recent))\r\n5 OK done\r\n",
+        "what was fetched is the service's own to know"
+    );
+    s.take_notes();
+    s.deliver(&hello()).unwrap();
+    assert_eq!(uids(&s)[..4], [1, 2, 4, 5]);
+    s.deliver(&hello()).unwrap();
+    assert_eq!(uids(&s)[..4], [1, 2, 5, 6]);
+    s.deliver(&hello()).unwrap();
+    assert_eq!((uids(&s)[..2].to_vec(), s.inbox.len()), (alloc::vec![2, 5], BOX_MAX));
+    let notes = s.take_notes().join("\n");
+    assert!(
+        notes.contains("the mailbox is full: message 4, fetched, makes room"),
+        "{notes}"
+    );
+    assert!(
+        notes.contains("the mailbox is full: message 1, never fetched, makes room"),
+        "{notes}"
+    );
+}
+
+/// The mailbox kept over a start: the mails are back with their numbers, flags and dates, the phone finds them as it
+/// left them, one it deleted stays gone, and a new one's number comes after theirs, whatever the clock says.
+#[test]
+fn the_mailbox_comes_back_after_a_start() {
+    let mut s = Service::default();
+    s.at(NOW);
+    assert_eq!(
+        s.take_box(),
+        Some(Mailbox {
+            next: (NOW - YEAR_2000) as u32,
+            mails: Vec::new()
+        })
+    );
+    for m in [hello(), picture(), hello()] {
+        s.deliver(&m).unwrap();
+    }
+    let first = uids(&s);
+    let mut kept = s.take_box().unwrap();
+    assert_eq!(kept.mails.iter().map(|m| m.number).collect::<Vec<_>>(), first);
+    assert!(kept.mails.iter().all(|m| m.message.is_some()));
+    assert_eq!(s.take_box(), None, "told once");
+    // the phone reads the second and deletes the third: the mails are told without their texts
+    let mut l = imap(&mut s);
+    l.say(&mut s, "2 SELECT INBOX\r\n");
+    l.say(&mut s, "3 FETCH 2 (BODY[])\r\n");
+    l.say(&mut s, "4 STORE 3 +FLAGS (\\Deleted)\r\n");
+    l.say(&mut s, "5 EXPUNGE\r\n");
+    let now = s.take_box().unwrap();
+    assert_eq!((now.next, now.mails.len()), (first[2] + 1, 2));
+    assert!(now.mails.iter().all(|m| m.message.is_none()));
+    assert_eq!(
+        now.mails[1].flags & (flag::SEEN | flag::FETCHED),
+        flag::SEEN | flag::FETCHED
+    );
+    kept.mails.pop();
+    for (k, n) in kept.mails.iter_mut().zip(&now.mails) {
+        k.flags = n.flags;
+    }
+    // the later start, its clock set back
+    let mut t = Service::default();
+    t.at(NOW - 86_400);
+    t.put_back(&kept).unwrap();
+    assert_eq!(t.inbox, s.inbox);
+    assert_eq!(t.deliver(&hello()), Ok(1), "this start's first");
+    assert_eq!(uids(&t), [first[0], first[1], first[2] + 1]);
+    let told = t.take_box().unwrap();
+    assert_eq!(
+        told.mails.iter().map(|m| m.message.is_some()).collect::<Vec<_>>(),
+        [false, false, true],
+        "the host has the others"
+    );
+    let mut l = pop3(&mut t);
+    l.say(&mut t, "RETR 1\r\n");
+    let notes = t.take_notes().join("\n");
+    assert!(
+        notes.contains("2 message(s) of earlier starts are back in the mailbox"),
+        "{notes}"
+    );
+    assert!(
+        notes.contains("the phone fetched a message of an earlier start"),
+        "{notes}"
+    );
+    // a loaded service tells its host everything again
+    let saved = save(SECTION.name, &mut t).unwrap();
+    load(SECTION.name, &mut t, &saved).unwrap();
+    assert!(t.take_box().unwrap().mails.iter().all(|m| m.message.is_some()));
+}
+
+/// A mailbox the service can't have held is refused whole, and so is one that comes too late.
+#[test]
+fn a_mailbox_none_could_have_held_is_refused() {
+    let mut s = service(&alloc::vec![hello(); 3]);
+    let kept = s.take_box().unwrap();
+    assert!(s.put_back(&kept).unwrap_err().contains("in use"));
+    type Fault = fn(&mut Mailbox);
+    let faults: [Fault; 4] = [
+        |k| k.mails.swap(0, 1),
+        |k| k.mails[1].message = None,
+        |k| k.mails[2].message = Some(alloc::vec![b'x'; MESSAGE_MAX + 1]),
+        |k| {
+            let last = k.mails[2].clone();
+            for i in 0..BOX_MAX as u32 {
+                k.mails.push(ngfxe_emu_core::mailbox::KeptMail {
+                    number: 4 + i,
+                    ..last.clone()
+                });
+            }
+        },
+    ];
+    for fault in faults {
+        let mut k = kept.clone();
+        fault(&mut k);
+        let mut t = service(&[]);
+        assert!(t.put_back(&k).is_err());
+        assert_eq!((t.inbox.len(), t.next_uid), (0, 1));
+        assert_eq!(t.put_back(&kept), Ok(()));
+    }
 }
 
 /// Commands sent ahead are answered in order, and a phone that reads slowly gets every octet.

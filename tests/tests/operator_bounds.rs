@@ -46,6 +46,14 @@ fn a_file_the_app_takes_fits_a_mail_the_service_takes() {
     );
 }
 
+/// The mailbox a phone's folder keeps is one the mail service takes back.
+#[test]
+fn the_kept_mailbox_fits_the_service() {
+    use ngfxe_app_model::mailbox::{MAIL_MAX, MAILS_MAX, OCTETS_MAX};
+    use ngfxe_ipnet::mail::{BOX_MAX, BOX_OCTETS, MESSAGE_MAX};
+    assert_eq!((MAILS_MAX, OCTETS_MAX, MAIL_MAX), (BOX_MAX, BOX_OCTETS, MESSAGE_MAX));
+}
+
 /// The files of contacts and calendar entries: the app takes as many octets as the Sync service keeps.
 #[test]
 fn the_files_the_app_takes_are_what_the_sync_service_keeps() {

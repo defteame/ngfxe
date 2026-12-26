@@ -12,8 +12,8 @@
 //!
 //! It takes: the image, the board, `--nor-out`, `--expect-flash-sha256`, `--power-hold`, `--sim`, `--keys`, the
 //! scripted user (`--scenario`, `--scenario-shots`), the network (`--net`, `--sms-in`, `--call-in`, `--hangup`,
-//! `--settings-in`, `--mms-in`, `--mms-echo`, `--mms-out`, `--mail-in`, `--mail-out`, `--sync-in`, `--sync-out`,
-//! `--ota-offer`, `--internet-from`, `--internet-late`), the screenshots (`--screenshot`, `--shot-every`,
+//! `--settings-in`, `--mms-in`, `--mms-echo`, `--mms-out`, `--mail-in`, `--mail-out`, `--mailbox`, `--sync-in`,
+//! `--sync-out`, `--ota-offer`, `--internet-from`, `--internet-late`), the screenshots (`--screenshot`, `--shot-every`,
 //! `--shot-scale`), the sound (`--audio-out`), the microphone (`--mic`), the camera's scene (`--camera`), the
 //! accessories (`--fit pop-port=…`, `--plug`, `--unplug`), the run's length and pacing, the kept clock (`--rtc`), the
 //! snapshots, the replay log, the FBUS cable and infrared (`--fbus-send`, `--fbus-until`, `--fbus-log`, `--fbus-walk`,

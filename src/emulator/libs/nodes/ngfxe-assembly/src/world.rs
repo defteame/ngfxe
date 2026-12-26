@@ -16,7 +16,7 @@
 //! | the relay's asks and answers | [`World::relay_asks`], [`World::relay_answer`] |
 //! | the push-to-talk link's frames both ways | [`World::poc_frames`], [`World::poc_frame`] |
 //! | the MMSC: messages in and out, the echo | [`World::mms_in`], [`World::mms_sent`], [`World::mms_echo`] |
-//! | the mail service: mails in and out | [`World::mail_in`], [`World::mail_sent`] |
+//! | the mail service: mails in and out, the phone's mailbox for a host that keeps it | [`World::mail_in`], [`World::mail_sent`], [`World::mailbox_back`], [`World::mailbox`] |
 //! | the Sync service: entries in, its report | [`World::sync_in`], [`World::sync_report`] |
 //! | the Sync service lent to a computer, and back | [`World::sync_service`], [`World::sync_back`] |
 //! | a suite offered over the air | [`World::ota_offer`] |
@@ -32,6 +32,7 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::internet::{Answer, Request};
+use ngfxe_emu_core::mailbox::Mailbox;
 use ngfxe_emu_core::mms::MmsMessage;
 use ngfxe_emu_core::relay;
 use ngfxe_emu_core::surface::{Call, HostEvent, Network};
@@ -312,6 +313,23 @@ impl World<'_> {
         if let Some(l) = &mut self.0 {
             out.extend(l.net.mail_sent());
         }
+    }
+
+    /// Puts the phone's mailbox back as the host kept it from an earlier start.
+    ///
+    /// # Errors
+    ///
+    /// No mail service ("this phone has no network" when there is no network), or the service's refusal.
+    pub fn mailbox_back(&mut self, kept: &Mailbox) -> Result<(), String> {
+        match &mut self.0 {
+            Some(l) => l.net.mailbox_back(kept),
+            None => Err(String::from(NO_NETWORK)),
+        }
+    }
+
+    /// The phone's mailbox for a host that keeps it, where it changed since the last call.
+    pub fn mailbox(&mut self) -> Option<Mailbox> {
+        self.0.as_mut()?.net.mailbox()
     }
 
     /// Puts entries into the operator's Sync service for the phone's next synchronisation; returns how many it had not

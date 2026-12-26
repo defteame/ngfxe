@@ -286,9 +286,9 @@ and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 h
 
 The 7610, the 6600, the 6230, the 6220, the 5140, the 3220 and the 6020 have an e-mail program. Their mailbox is inside
 ngfxe and reaches nobody else. *Incoming e-mail…*, under *Network*, puts an e-mail with a file into it, and the phone
-fetches it when its e-mail program connects. The mailbox is empty again each time the phone is switched on: an e-mail it
-hasn't fetched is gone, and the 7610 and the 6600 take those they had fetched off their list when they next connect.
-What the phone sends is under *Sent e-mail*. Only the 7610 and the 6600 show and send files; the others have text only.
+fetches it when its e-mail program connects. The mailbox is kept with the phone. It holds 32 e-mails, 2 MB together;
+when it is full, a new one takes the place of the oldest the phone has fetched. What the phone sends is under *Sent
+e-mail*. Only the 7610 and the 6600 show and send files; the others have text only.
 
 The 6220's mailbox is typed in on the phone, and *Incoming e-mail…* shows what to type: *Messages*, *E-mail*, *Open*,
 then *Other options*, *Settings*, *Edit active mailbox*. The others take it from the operator's settings.

@@ -192,6 +192,7 @@ fn opened(h: &mut Slow, options: SessionOptions, inputs: SessionInputs) -> Box<P
         sounds_kept: 0,
         buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
+        mailbox: None,
         ports: Ports::default(),
     });
     match Phone::open(*launch, h) {

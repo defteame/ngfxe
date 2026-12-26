@@ -9,6 +9,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use ngfxe_emu_core::mailbox::Mailbox;
 use ngfxe_emu_core::mms::{MmsMessage, MmsPart};
 use ngfxe_emu_core::sync::{SyncEntry, SyncReport};
 use ngfxe_ipnet::mms::Part;
@@ -105,6 +106,22 @@ impl Vnet {
             subject: m.subject.clone(),
             parts: parts_in(m),
         })
+    }
+
+    /// Puts the phone's mailbox at the mail service back as the host kept it from an earlier start, all of it or none.
+    ///
+    /// # Errors
+    ///
+    /// Why it was not taken: no mail service, or the service's refusal.
+    pub fn mailbox_back(&mut self, kept: &Mailbox) -> Result<(), String> {
+        let (ip, _) = self.ip_now();
+        ip.mailbox_back(kept)
+    }
+
+    /// The phone's mailbox for a host that keeps it, where it changed since the last call; a message only the first
+    /// time.
+    pub fn mailbox(&mut self) -> Option<Mailbox> {
+        self.user_plane.ip.mail_mut()?.take_box()
     }
 
     /// The mails the phone sent since the last call, oldest first, each once: its recipients as it named them to the

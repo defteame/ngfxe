@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The section `net.mail`: the operator's mail service ([`Service`]). Each text, buffer and list is saved as a length
-//! and its items; a load checks each length against its bound before reading the items. The clock, the notes and the
-//! trace lines are not state.
+//! and its items; a load checks each length against its bound before reading the items. The clock, what the host was
+//! told, the notes and the trace lines are not state.
 
 use alloc::format;
 use alloc::string::String;
@@ -147,7 +147,11 @@ impl Visit for Service {
             v.u32(x);
         }
         v.skip(Skip::Wiring); // clock
-        v.skip(Skip::Transient); // notes
+        v.skip(Skip::Transient); // told, notes
         v.skip(Skip::Transient); // lines
+        if v.loading() {
+            // the host is told all of the loaded mailbox
+            self.told = None;
+        }
     }
 }

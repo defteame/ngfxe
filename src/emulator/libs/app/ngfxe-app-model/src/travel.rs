@@ -496,6 +496,8 @@ mod tests {
             ("mail/20261226-1/text.txt", true, true),
             ("mail/20261226-1/text.txt", false, false),
             ("ota/Hello.jar", false, true),
+            ("mailbox/list.toml", false, true),
+            ("mailbox/851526732.eml", false, true),
             ("prebuilt.tsv", false, true),
             ("media/die.nor.tmp", true, false),
         ] {

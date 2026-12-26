@@ -148,6 +148,7 @@ fn launch(die: &Path, bytes: &[u8], dir: &TempDir, store: Option<Vec<u8>>, old: 
         sounds_kept: 0,
         buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
+        mailbox: None,
         ports,
     }
 }

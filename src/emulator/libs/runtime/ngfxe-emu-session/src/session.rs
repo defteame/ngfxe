@@ -447,6 +447,7 @@ impl Session {
         self.poc_frames();
         self.mms_sent();
         self.mail_sent();
+        self.mailbox();
         self.sync_report();
         self.sound_requests();
         self.relay_asks();
@@ -532,6 +533,18 @@ impl Session {
             n.world().mail_sent(&mut sent);
         }
         self.drivers.events.extend(sent.into_iter().map(crate::mms::mail_sent));
+    }
+
+    /// The phone's mailbox where it changed, for a host that keeps it (nothing for another).
+    pub(crate) fn mailbox(&mut self) {
+        if !self.options.net.cell.mailbox_on() {
+            return;
+        }
+        for n in self.assembled.machine.nodes_mut() {
+            if let Some(m) = n.world().mailbox() {
+                self.drivers.events.push(Event::Mailbox(crate::mailbox::held(m)));
+            }
+        }
     }
 
     /// A copy of the operator's Sync service, for a computer that synchronises the phone with its entries

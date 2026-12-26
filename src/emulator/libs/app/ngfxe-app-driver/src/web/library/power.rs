@@ -476,6 +476,22 @@ async fn kept_suites(store: &Store, dir: &PhoneDir) -> Vec<KeptSuite> {
     kept
 }
 
+/// The phone's mailbox its folder keeps (`folder::MAILBOX_DIR`).
+async fn kept_mailbox(store: &Store, dir: &PhoneDir) -> Option<ngfxe_emu_proto::payload::Mailbox> {
+    use ngfxe_app_model::mailbox;
+    let folder = format!("{}/{}", dir.path, ngfxe_app_model::folder::MAILBOX_DIR);
+    let list = store
+        .read(&format!("{folder}/{}", mailbox::LIST))
+        .await
+        .ok()
+        .flatten()?;
+    let mut octets = Vec::new();
+    for name in mailbox::files(&list) {
+        octets.push(store.read(&format!("{folder}/{name}")).await.ok().flatten());
+    }
+    mailbox::kept(&list, octets)
+}
+
 /// What a power-on says of a phone another tab of this browser runs ([`owner::acquire`]).
 const HELD: &str = "This phone is open in another tab: take it over from Home, or close it there.";
 
@@ -957,6 +973,7 @@ pub(in crate::web) async fn power_on(
         sounds_kept: o.sounds_kept_at(KEEP_SOUNDS_WEB),
         buzzer: o.buzzer,
         ota: kept_suites(&store, &dir).await,
+        mailbox: kept_mailbox(&store, &dir).await,
         ports,
     };
     answer(

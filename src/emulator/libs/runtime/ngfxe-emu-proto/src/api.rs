@@ -14,9 +14,9 @@
 //! names its slot; "the top of the step" is the stop the command was given at.
 //!
 //! The host's answers for the network ([`Command::InternetAnswer`], [`Command::RelayAnswer`], [`Command::PocFrame`],
-//! [`Command::MmsIn`], [`Command::OtaOffer`], [`Command::MailIn`], [`Command::SyncIn`], [`Command::SyncBack`]) are live
-//! sources. Each is logged whole when the network takes it, so the log alone replays with no network or link; one it
-//! does not take is dropped with a line and not logged.
+//! [`Command::MmsIn`], [`Command::OtaOffer`], [`Command::MailIn`], [`Command::MailboxBack`], [`Command::SyncIn`],
+//! [`Command::SyncBack`]) are live sources. Each is logged whole when the network takes it, so the log alone replays
+//! with no network or link; one it does not take is dropped with a line and not logged.
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -27,9 +27,9 @@ use serde::{Deserialize, Serialize};
 use crate::common::{DisplayId, KeyId, LightChange, LinkId, MediaSlot, PlugAction, PlugAt, RtcState, SensorId};
 use crate::options::{BatteryOptions, SessionOptions, SettingsFormat};
 use crate::payload::{
-    Diagnostic, FrameFormat, HostPoint, InputKind, InputSupply, Line, MmsPart, NetAnswer, NetEvent, NetRequest,
-    OsmoLine, OtaAnswer, PowerEvent, RelayAnswer, RelayAsk, ReportSection, RewindFailure, ScenarioEvent, ShadowEvent,
-    Shot, SnapshotTaken, SoundAnswer, SyncEntry, SyncReport,
+    Diagnostic, FrameFormat, HostPoint, InputKind, InputSupply, Line, Mailbox, MmsPart, NetAnswer, NetEvent,
+    NetRequest, OsmoLine, OtaAnswer, PowerEvent, RelayAnswer, RelayAsk, ReportSection, RewindFailure, ScenarioEvent,
+    ShadowEvent, Shot, SnapshotTaken, SoundAnswer, SyncEntry, SyncReport,
 };
 
 /// A command from the frontend to the session. Commands are applied in the order given, each in its slot.
@@ -299,6 +299,11 @@ pub enum Command {
     /// service has. Slot: the top of the step. Without the service, or where the octets are none, it is dropped with a
     /// line saying why.
     SyncBack(Vec<u8>),
+    /// The phone's mailbox at the operator's mail service as the host kept it from an earlier start
+    /// ([`Event::Mailbox`]), each mail with its message. Slot: the top of the step, before the first one. All of it or
+    /// none: in a session whose host doesn't keep the mailbox ([`crate::options::CellOptions::mailbox`]), once a mail
+    /// has come, or past what the service holds, it is dropped with a line saying why.
+    MailboxBack(Mailbox),
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact
@@ -450,6 +455,11 @@ pub enum Event {
     /// Emitted at a stop when that changed during the slice before it, and after [`Command::SyncIn`]. A replay emits it
     /// too.
     Sync(SyncReport),
+    /// The phone's mailbox at the operator's mail service, for a host that keeps it
+    /// ([`crate::options::CellOptions::mailbox`]): what it holds, a message only the first time it is told. Emitted at
+    /// a stop when that changed during the slice before it, after [`Command::MailboxBack`], and whole after a load. A
+    /// replay emits it too.
+    Mailbox(Mailbox),
 }
 
 impl Event {
@@ -494,6 +504,7 @@ impl Event {
             | Event::MmsSent { .. }
             | Event::MailSent { .. }
             | Event::Sync(_)
+            | Event::Mailbox(_)
             | Event::SoundRequest { .. }
             | Event::RelayAsk(_) => Vec::new(),
         }

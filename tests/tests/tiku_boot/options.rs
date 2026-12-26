@@ -197,6 +197,13 @@ const CASES: &[(&str, &[Case])] = &[
         &[(&["img", "--mail-in", "100M:a@example.com:Lunch:hi"], Takes)],
     ),
     ("mail-out", &[(&["img", "--mail-out", "d"], Takes)]),
+    (
+        "mailbox",
+        &[(
+            &["img", "--net", "gprs=1,internet=operator,mail=on", "--mailbox", "d"],
+            Takes,
+        )],
+    ),
     ("sync-in", &[(&["img", "--sync-in", "100M:a.vcf"], Takes)]),
     ("sync-out", &[(&["img", "--sync-out", "d"], Takes)]),
     ("ota-offer", &[(&["img", "--ota-offer", "a.jad"], Takes)]),

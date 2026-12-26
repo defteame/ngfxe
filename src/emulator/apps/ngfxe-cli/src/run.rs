@@ -26,7 +26,7 @@
 //!   the content (`--net content=…`) is the machine's own.
 //!
 //! The slice, link and snapshot plumbing is `ngfxe_hostlink`'s, shared with the apps' driver. Parts: [`front`] flags,
-//! [`open`] inputs, [`out`] outputs, [`ports`] host ports, [`world`] ([`mms`], [`mail`], [`sync`], [`ota`], [`plug`]),
+//! [`open`] inputs, [`out`] outputs, [`ports`] host ports, [`world`] ([`mms`], [`mail`], [`mailbox`], [`sync`], [`ota`], [`plug`]),
 //! [`install`], [`replay`], [`speed`].
 
 use std::ffi::OsString;
@@ -73,6 +73,7 @@ mod due;
 pub(crate) mod front;
 mod install;
 mod mail;
+mod mailbox;
 mod mms;
 pub(crate) mod open;
 mod ota;
@@ -440,6 +441,10 @@ fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<
             con.line(To::Err, &format!("ngfxe run: {why}"));
             return exit::REJECTED;
         }
+    }
+    // the session tells each change of a mailbox that is kept
+    if front.mailbox.is_some() {
+        o.net.cell.mailbox = true;
     }
     // --install's files, read before anything runs (a file that does not read is refused by its name)
     let mut files = Vec::new();

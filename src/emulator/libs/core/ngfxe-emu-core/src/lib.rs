@@ -29,6 +29,7 @@ pub mod inspect;
 pub mod internet;
 pub mod line;
 pub mod lle;
+pub mod mailbox;
 pub mod mms;
 pub mod net;
 pub mod node;

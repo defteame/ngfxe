@@ -190,6 +190,7 @@ fn launch_for(path: &str, bytes: &[u8], dir: &std::path::Path, at: Option<u64>) 
         sounds_kept: 20,
         buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
+        mailbox: None,
         ports: ngfxe_app_driver::driver::Ports::default(),
     })
 }

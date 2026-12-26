@@ -484,6 +484,9 @@ async fn forget_files(w: &Shared, store: &Store, d: &PhoneDir) -> Result<(), Str
             let _ = store.remove(&p).await;
             w.borrow_mut().images.remove(&p);
         }
+        let _ = store
+            .remove(&format!("{}/{}", d.path, ngfxe_app_model::folder::MAILBOX_DIR))
+            .await;
         super::media::forget_beside(store, &d.die()).await;
     }
     gone

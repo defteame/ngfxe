@@ -12,13 +12,16 @@
 //! | reads by IMAP4rev1 on [`PORT_IMAP`] (RFC 3501) | the one folder, `INBOX`, with its flags |
 //!
 //! **One mailbox** \[S\], [`MAILBOX`], for whoever asks: any user name and password open it, by any login the phone's
-//! program chooses, since nobody else is on this network. It is empty at each start of the phone: a mail not fetched
-//! before the last one ended is gone.
+//! program chooses, since nobody else is on this network. It is empty as the network starts; a host that keeps the
+//! phone puts it back as it was ([`Service::put_back`], [`Service::take_box`]).
+//!
+//! **A full mailbox** ([`BOX_MAX`], [`BOX_OCTETS`]) takes a new mail all the same: the oldest the phone has fetched
+//! goes, one it hasn't only where no other is left.
 //!
 //! **A mail's number** ([`Held::uid`]) is never given twice, not after another start of the phone either: a phone keeps
 //! the numbers of what it fetched, and takes a mail with one of them for the mail it has (RFC 3501 §2.3.1.1, RFC 1939
-//! §7). So the numbers begin at the network's clock ([`Service::at`]). Notes, and the answer to the host, count the
-//! mails of this start from 1.
+//! §7). So the numbers begin at the network's clock ([`Service::at`]), after those of a mailbox put back. Notes, and
+//! the answer to the host, count the mails of this start from 1.
 //!
 //! **No TLS**: the service offers no `STARTTLS` and refuses it. The phones' own is TLS 1.0 at most \[C:fw\].
 //!
@@ -29,6 +32,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use ngfxe_emu_core::mailbox::{KeptMail, Mailbox};
 use ngfxe_media::mail::{self, Mail};
 
 use crate::Text;
@@ -88,7 +92,7 @@ const OUT_FETCH: usize = 2 * BOX_OCTETS;
 /// Octets of answers a session can hold: a fetch's, and one item more, at most a few times its message.
 const OUT_MAX: usize = OUT_FETCH + 8 * MESSAGE_MAX;
 
-/// A message's flags (RFC 3501 §2.3.2), as bits.
+/// A message's flags (RFC 3501 §2.3.2), and the service's own, as bits.
 pub mod flag {
     /// `\Seen`.
     pub const SEEN: u8 = 1;
@@ -102,6 +106,8 @@ pub mod flag {
     pub const DRAFT: u8 = 16;
     /// `\Recent`: no session has had it in its folder yet.
     pub const RECENT: u8 = 32;
+    /// The phone has fetched its text: no flag of the protocol, and not told.
+    pub const FETCHED: u8 = 64;
 }
 
 /// A message in the mailbox.
@@ -283,6 +289,9 @@ pub struct Service {
     pub n_sessions: u32,
     /// The network's clock, seconds since 1970-01-01 (wiring, not state: [`Service::at`] sets it before each call).
     pub clock: u64,
+    /// What the host was last told of the mailbox: the next number, and each message's with its flags (not state:
+    /// after a load it is told all of it).
+    pub told: Option<(u32, Vec<(u32, u8)>)>,
     /// Log lines for the host, taken by the network (not state).
     pub notes: Vec<String>,
     /// Trace lines, taken by the network (not state).
@@ -303,6 +312,7 @@ impl Default for Service {
             n_deleted: 0,
             n_sessions: 0,
             clock: 0,
+            told: None,
             notes: Vec::new(),
             lines: Vec::new(),
         }
@@ -360,10 +370,96 @@ impl Service {
         }
     }
 
-    /// Which mail of this start the one numbered `uid` is, from 1.
+    /// Which mail of this start the one numbered `uid` is, from 1; 0 for one of an earlier start.
     fn order(&self, uid: u32) -> u32 {
         // the numbers of a start follow one another, and the next is `next_uid`
-        self.n_in.wrapping_sub(self.next_uid.wrapping_sub(uid)).wrapping_add(1)
+        let n = uid.wrapping_sub(self.next_uid.wrapping_sub(self.n_in));
+        if n < self.n_in { n + 1 } else { 0 }
+    }
+
+    /// The message numbered `uid` in a note's words.
+    fn called(&self, uid: u32) -> String {
+        match self.order(uid) {
+            0 => String::from("a message of an earlier start"),
+            n => alloc::format!("message {n}"),
+        }
+    }
+
+    /// Puts the mailbox back as a host kept it from an earlier start, all of it or none, before a mail comes; the
+    /// numbers go on after its own.
+    ///
+    /// # Errors
+    ///
+    /// Why it was not taken: the mailbox is in use, or this is none the service could have held.
+    pub fn put_back(&mut self, kept: &Mailbox) -> Result<(), String> {
+        if !self.inbox.is_empty() || self.n_in > 0 {
+            return Err(String::from("the mailbox is in use"));
+        }
+        let mut inbox: Vec<Held> = Vec::new();
+        let (mut last, mut octets) = (0, 0);
+        for m in &kept.mails {
+            let raw = m.message.clone().unwrap_or_default();
+            octets += raw.len();
+            if m.number <= last || raw.is_empty() || raw.len() > MESSAGE_MAX {
+                return Err(alloc::format!("its message {} is none of a mailbox", m.number));
+            }
+            last = m.number;
+            inbox.push(Held {
+                uid: m.number,
+                flags: m.flags,
+                date: m.date,
+                raw,
+            });
+        }
+        if inbox.len() > BOX_MAX || octets > BOX_OCTETS {
+            return Err(alloc::format!(
+                "it is more than the mailbox holds ({} messages, {octets} octets)",
+                inbox.len()
+            ));
+        }
+        if !inbox.is_empty() {
+            self.note(format_args!(
+                "the operator's mail service: {} message(s) of earlier starts are back in the mailbox",
+                inbox.len()
+            ));
+        }
+        self.next_uid = self.next_uid.max(kept.next).max(last.saturating_add(1));
+        self.inbox = inbox;
+        // the host has the messages: it is told the rest
+        self.told = Some((0, self.each()));
+        Ok(())
+    }
+
+    /// Each message's number with its flags.
+    fn each(&self) -> Vec<(u32, u8)> {
+        self.inbox.iter().map(|h| (h.uid, h.flags)).collect()
+    }
+
+    /// The mailbox for a host that keeps it, where it is not as last told; a message only the first time.
+    pub fn take_box(&mut self) -> Option<Mailbox> {
+        let now = self.inbox.iter().map(|h| (h.uid, h.flags));
+        if self
+            .told
+            .as_ref()
+            .is_some_and(|(next, each)| *next == self.next_uid && now.eq(each.iter().copied()))
+        {
+            return None;
+        }
+        let (_, before) = self.told.take().unwrap_or_default();
+        self.told = Some((self.next_uid, self.each()));
+        Some(Mailbox {
+            next: self.next_uid,
+            mails: self
+                .inbox
+                .iter()
+                .map(|h| KeptMail {
+                    number: h.uid,
+                    flags: h.flags,
+                    date: h.date,
+                    message: before.iter().all(|(uid, _)| *uid != h.uid).then(|| h.raw.clone()),
+                })
+                .collect(),
+        })
     }
 
     /// Puts a message from the host into the mailbox and returns which of this start's it is, from 1.
@@ -402,19 +498,13 @@ impl Service {
                 raw.len()
             ));
         }
-        let held: usize = self.inbox.iter().map(|h| h.raw.len()).sum();
-        if self.inbox.len() >= BOX_MAX || held + raw.len() > BOX_OCTETS {
-            return Err(alloc::format!(
-                "the mailbox is full ({} messages, {held} octets)",
-                self.inbox.len()
-            ));
-        }
+        self.make_room(raw.len());
         let uid = self.next_uid;
         self.next_uid = uid.wrapping_add(1).max(1);
         self.n_in = self.n_in.wrapping_add(1);
         self.note(format_args!(
-            "the operator's mail service: message {} for the phone from {}: {}",
-            self.order(uid),
+            "the operator's mail service: {} for the phone from {}: {}",
+            self.called(uid),
             Text(cut(from).as_bytes()),
             described(&raw)
         ));
@@ -425,6 +515,24 @@ impl Service {
             raw,
         });
         Ok(uid)
+    }
+
+    /// Lets messages go until one of `octets`, at most [`MESSAGE_MAX`], has room: the oldest the phone has fetched, and
+    /// one it hasn't only where no other is left.
+    fn make_room(&mut self, octets: usize) {
+        loop {
+            let held: usize = self.inbox.iter().map(|h| h.raw.len()).sum();
+            if self.inbox.is_empty() || self.inbox.len() < BOX_MAX && held + octets <= BOX_OCTETS {
+                return;
+            }
+            let fetched = self.inbox.iter().position(|h| h.flags & flag::FETCHED != 0);
+            let old = self.inbox.remove(fetched.unwrap_or(0));
+            let why = if fetched.is_some() { "fetched" } else { "never fetched" };
+            self.note(format_args!(
+                "the operator's mail service: the mailbox is full: {}, {why}, makes room",
+                self.called(old.uid)
+            ));
+        }
     }
 
     /// Takes a message the phone sent.
@@ -478,9 +586,12 @@ impl Service {
     /// Notes that the phone fetched message `uid`.
     fn fetched(&mut self, uid: u32) {
         self.n_fetched = self.n_fetched.wrapping_add(1);
+        if let Some(h) = self.inbox.iter_mut().find(|h| h.uid == uid) {
+            h.flags |= flag::FETCHED;
+        }
         self.note(format_args!(
-            "the operator's mail service: the phone fetched message {}",
-            self.order(uid)
+            "the operator's mail service: the phone fetched {}",
+            self.called(uid)
         ));
     }
 

@@ -459,8 +459,8 @@ impl PhoneDir {
         self.settle_cards()
     }
 
-    /// Forgets the kept state (*Reset*: the die, what is kept beside it (the SIM card's contents, a 6230's NAND) and the
-    /// RTC; snapshots, screenshots and the memory card stay).
+    /// Forgets the kept state (*Reset*: the die, what is kept beside it (the SIM card's contents, a 6230's NAND), the
+    /// RTC and the phone's mailbox; snapshots, screenshots and the memory card stay).
     ///
     /// # Errors
     /// The host's.
@@ -479,7 +479,13 @@ impl PhoneDir {
                 Err(e) => return Err(format!("cannot remove {}: {e}", p.display())),
             }
         }
-        Ok(())
+        let mailbox = self.path.join(folder::MAILBOX_DIR);
+        match std::fs::remove_dir_all(&mailbox) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                Err(format!("cannot remove {}: {e}", mailbox.display()))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// The memory card in the phone's slot.

@@ -317,9 +317,9 @@ pub fn persons_snapshot(name: &str) -> bool {
 
 /// The files a duplicate of a phone takes, both hosts' rule (`rel`: a `/`-separated path in its folder): the memory,
 /// the clock, the configuration, the image record, the list of its pre-built files, the machine behaviour its memory
-/// was written under, the snapshots (and their names) with the flash images kept for them, LLE mode's DSP translator
-/// profile (the duplicate's warm start); not its logs, replays, screenshots or sounds. Of the replays it takes the
-/// starts its snapshots need too ([`crate::startdie::starts_duplicated`]).
+/// was written under, the snapshots (and their names) with the flash images kept for them, the mailbox, LLE mode's DSP
+/// translator profile (the duplicate's warm start); not its logs, replays, screenshots or sounds. Of the replays it
+/// takes the starts its snapshots need too ([`crate::startdie::starts_duplicated`]).
 #[must_use]
 pub fn duplicated(rel: &str) -> bool {
     match rel.split_once('/') {
@@ -335,7 +335,7 @@ pub fn duplicated(rel: &str) -> bool {
         // and what is kept beside it (the SIM card's contents, the 6230's NAND)
         Some((folder::MEDIA_DIR, name)) if folder::beside_die(name) => true,
         Some((folder::MEDIA_DIR, name)) => name == folder::NOR_FILE,
-        Some((folder::SNAPSHOTS_DIR, name)) => !name.contains('/'),
+        Some((folder::SNAPSHOTS_DIR | folder::MAILBOX_DIR, name)) => !name.contains('/'),
         Some((folder::REPLAYS_DIR, name)) => name
             .split_once('/')
             .is_some_and(|(dir, file)| dir == crate::startdie::KEPT_IMAGES && !file.contains('/')),
@@ -344,8 +344,8 @@ pub fn duplicated(rel: &str) -> bool {
 }
 
 /// The files a phone made from the memory in another's snapshot takes of that phone, both hosts' rule: what a duplicate
-/// takes ([`duplicated`]), without the phone's own memory and its snapshots. The SIM card is the phone's: a snapshot
-/// holds it as the machine does, not as a file.
+/// takes ([`duplicated`]), without the phone's own memory, its snapshots and its mailbox. The SIM card is the phone's: a
+/// snapshot holds it as the machine does, not as a file.
 #[must_use]
 pub fn taken_beside_a_snapshot(rel: &str) -> bool {
     duplicated(rel)
@@ -435,6 +435,7 @@ mod tests {
         }
         assert!(taken_beside_a_snapshot(folder::RTC_FILE) && taken_beside_a_snapshot("options.toml"));
         assert!(!taken_beside_a_snapshot("snapshots/snap-1.snap"));
+        assert!(!taken_beside_a_snapshot("mailbox/list.toml"));
     }
 
     #[test]
@@ -456,6 +457,8 @@ mod tests {
             "snapshots/snap-lle-2026-10-02.snap",
             "snapshots/snap-lle-2026-10-02.snap.name",
             "replays/images/00000000000000ab.nor.gz",
+            "mailbox/list.toml",
+            "mailbox/851526732.eml",
         ] {
             assert!(duplicated(rel), "{rel} is taken");
         }
@@ -467,6 +470,7 @@ mod tests {
             "replays/images/old/00000000000000ab.nor.gz",
             "replays/cards/64-00000000000000ab.mmc",
             "snapshots/old/snap-1.snap",
+            "mail/20261226-1/text.txt",
             "screenshots/shot-1.png",
             "sounds/sound-lle-1.wav",
             "/rtc.txt",

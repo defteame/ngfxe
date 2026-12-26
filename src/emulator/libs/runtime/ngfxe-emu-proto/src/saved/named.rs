@@ -105,6 +105,15 @@ pub(super) const NAMED: &[Named] = &[
             Some(())
         },
     },
+    // the phone's mailbox kept by the host: its session may hold `Command::MailboxBack`
+    Named {
+        name: "net.mailbox",
+        get: |o| o.net.cell.mailbox.then(|| put(&true)).flatten(),
+        set: |o, b| {
+            o.net.cell.mailbox = take(b)?;
+            Some(())
+        },
+    },
 ];
 
 /// `value` in postcard, for [`Named::get`].
@@ -208,6 +217,30 @@ mod tests {
         assert_eq!(
             apply(ROWS, &mut SessionOptions::default(), &list),
             Err(ProtoError::UnknownOption(String::from("test.newer")))
+        );
+    }
+
+    /// A build from before the kept mailbox knows the mail service and not the record that puts a mailbox back: it
+    /// refuses such a log at its header, by the option's name.
+    #[test]
+    fn a_build_before_the_kept_mailbox_refuses_its_log_by_name() {
+        let name = "net.mailbox";
+        let before: Vec<Named> = NAMED
+            .iter()
+            .filter(|r| r.name != name)
+            .map(|r| Named { ..*r })
+            .collect();
+        assert_eq!(before.len() + 1, NAMED.len());
+        let mut o = SessionOptions::default();
+        o.net.cell.mail = true;
+        let with_mail = entries(NAMED, &o);
+        assert_eq!(apply(&before, &mut SessionOptions::default(), &with_mail), Ok(()));
+        o.net.cell.mailbox = true;
+        let kept = entries(NAMED, &o);
+        assert_eq!(kept, vec![entry("net.mail", &[1]), entry(name, &[1])]);
+        assert_eq!(
+            apply(&before, &mut SessionOptions::default(), &kept),
+            Err(ProtoError::UnknownOption(String::from(name)))
         );
     }
 

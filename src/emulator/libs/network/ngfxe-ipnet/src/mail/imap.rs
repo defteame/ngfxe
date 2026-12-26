@@ -532,7 +532,7 @@ fn store(svc: &mut Service, s: &mut Session, args: &[Tok], uid: bool) -> Answer 
             continue;
         };
         h.flags = match how {
-            "FLAGS" => (h.flags & flag::RECENT) | given,
+            "FLAGS" => (h.flags & (flag::RECENT | flag::FETCHED)) | given,
             "+FLAGS" => h.flags | given,
             "-FLAGS" => h.flags & !given,
             _ => return Err(Wrong("FLAGS, +FLAGS or -FLAGS")),

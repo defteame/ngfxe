@@ -25,11 +25,11 @@ use crate::options::{
     PdchSlots, PhoneFolderRef, Rewind, SessionOptions, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, Watchdog,
 };
 use crate::payload::{
-    Diagnostic, FrameFormat, HostPoint, InputKind, InputSupply, Line, MmsPart, NetAnswer, NetAsk, NetEvent, NetFailure,
-    NetMethod, NetOutcome, NetRequest, OsmoLine, OtaAnswer, Pcm, PowerEvent, PowerKind, RelayAnswer, RelayAsk,
-    RelayFailure, ReportSection, ReportValue, RewindCapture, RewindFailure, ScenarioEvent, ScenarioKind, Scene,
-    ShadowEvent, ShadowKind, Shot, ShotCause, SnapshotCause, SnapshotTaken, SoundAnswer, SoundData, SyncCounts,
-    SyncEntry, SyncReport, SyncStage, SyncStore,
+    Diagnostic, FrameFormat, HostPoint, InputKind, InputSupply, KeptMail, Line, Mailbox, MmsPart, NetAnswer, NetAsk,
+    NetEvent, NetFailure, NetMethod, NetOutcome, NetRequest, OsmoLine, OtaAnswer, Pcm, PowerEvent, PowerKind,
+    RelayAnswer, RelayAsk, RelayFailure, ReportSection, ReportValue, RewindCapture, RewindFailure, ScenarioEvent,
+    ScenarioKind, Scene, ShadowEvent, ShadowKind, Shot, ShotCause, SnapshotCause, SnapshotTaken, SoundAnswer,
+    SoundData, SyncCounts, SyncEntry, SyncReport, SyncStage, SyncStore,
 };
 
 /// The seeded source of every value: `ngfxe-digest`'s SplitMix64.
@@ -166,6 +166,7 @@ pub fn options(g: &mut G) -> SessionOptions {
         services: false,
         mail: false,
         sync: false,
+        mailbox: false,
         time: NetTime {
             on: g.b(),
             clock: g.opt(|g| g.u()),
@@ -185,6 +186,7 @@ pub fn options(g: &mut G) -> SessionOptions {
     // held by name, so written as they are
     o.net.cell.mail = g.b();
     o.net.cell.sync = g.b();
+    o.net.cell.mailbox = g.b();
     o.net.host = g.vec(16, |g| NetHostEvent {
         at: g.u(),
         what: match g.n(9) {
@@ -440,7 +442,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 35;
+pub const COMMAND_VARIANTS: u64 = 36;
 
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
@@ -563,7 +565,8 @@ pub fn command(g: &mut G) -> Command {
             entries: sync_entries(g),
             again: g.b(),
         },
-        _ => Command::SyncBack(g.bytes(64)),
+        34 => Command::SyncBack(g.bytes(64)),
+        _ => Command::MailboxBack(mailbox(g)),
     }
 }
 
@@ -574,6 +577,18 @@ fn mms_parts(g: &mut G) -> Vec<MmsPart> {
         name: g.s(),
         data: g.bytes(64),
     })
+}
+
+fn mailbox(g: &mut G) -> Mailbox {
+    Mailbox {
+        next: g.u() as u32,
+        mails: g.vec(3, |g| KeptMail {
+            number: g.u() as u32,
+            flags: g.u() as u8,
+            date: g.u(),
+            message: g.opt(|g| g.bytes(64)),
+        }),
+    }
 }
 
 fn sync_entries(g: &mut G) -> Vec<SyncEntry> {
@@ -651,6 +666,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::SmartIn { .. } => 32,
         Command::SyncIn { .. } => 33,
         Command::SyncBack(_) => 34,
+        Command::MailboxBack(_) => 35,
     }
 }
 
@@ -691,7 +707,7 @@ pub fn report(g: &mut G) -> Report {
 }
 
 /// How many variants [`Event`] has: [`event`] draws each, numbered as [`event_variant`] numbers them.
-pub const EVENT_VARIANTS: u64 = 30;
+pub const EVENT_VARIANTS: u64 = 31;
 
 /// An event, any of its [`EVENT_VARIANTS`] variants.
 pub fn event(g: &mut G) -> Event {
@@ -827,7 +843,8 @@ pub fn event(g: &mut G) -> Event {
             subject: g.s(),
             parts: mms_parts(g),
         },
-        _ => Event::Sync(sync_report(g)),
+        29 => Event::Sync(sync_report(g)),
+        _ => Event::Mailbox(mailbox(g)),
     }
 }
 
@@ -865,6 +882,7 @@ pub fn event_variant(e: &Event) -> u64 {
         Event::OtaOffered(_) => 27,
         Event::MailSent { .. } => 28,
         Event::Sync(_) => 29,
+        Event::Mailbox(_) => 30,
     }
 }
 

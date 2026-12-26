@@ -346,9 +346,9 @@ const FILES_BUDGET_BR: u64 = 418_000;
 const PREVIEW_BUDGET_BR: u64 = 13_000;
 /// The LLE module's budget: 2,637,642 B brotli after `wasm-opt` (133), with the same.
 const LLE_BUDGET_BR: u64 = 2_902_000;
-/// The factory module's budget: 1,449,985 B brotli after `wasm-opt -O3` (133), with the reader of a phone's files its check
-/// is made by, and a package's NAI file read by its content.
-const FACTORY_BUDGET_BR: u64 = 1_595_000;
+/// The factory module's budget: 1,609,962 B brotli after `wasm-opt -O3` (133), with the reader of a phone's files its check
+/// is made by, a package's NAI file read by its content, and the network's mailbox and Sync service.
+const FACTORY_BUDGET_BR: u64 = 1_771_000;
 /// The factory's LLE module's budget: 1,894,052 B brotli after `wasm-opt -O3` (133), with the shared DSP changes, a
 /// Series 30 product with its factory procedure and the later DSP head it unpacks, and the accessories and the battery
 /// every phone has.

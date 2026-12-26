@@ -172,6 +172,7 @@ fn the_web_cores_lle_phone_names_its_artefacts_and_keeps_its_sounds_as_the_deskt
         sounds_kept: 20,
         buzzer: ngfxe_app_model::options::BuzzerChoice::default(),
         ota: Vec::new(),
+        mailbox: None,
         ports: ngfxe_app_driver::driver::Ports::default(),
     };
     let mut h = PageHost::default();
@@ -504,6 +505,7 @@ fn the_web_cores_settings_command_answers_what_is_true_of_the_phone() {
             sounds_kept: 20,
             buzzer: ngfxe_app_model::options::BuzzerChoice::default(),
             ota: Vec::new(),
+            mailbox: None,
             ports: ngfxe_app_driver::driver::Ports::default(),
         };
         let mut h = PageHost::default();
@@ -628,6 +630,7 @@ fn the_web_cores_lle_log_replays_to_its_machine_natively() {
         sounds_kept: 20,
         buzzer: ngfxe_app_model::options::BuzzerChoice::default(),
         ota: Vec::new(),
+        mailbox: None,
         ports: ngfxe_app_driver::driver::Ports::default(),
     };
     let mut h = PageHost::default();

@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What the world gives the phone while it runs, from the command line: the operator's multimedia messages (`--mms-in`,
-//! `--mms-echo`, `--mms-out`: [`super::mms`]), mails (`--mail-in`, `--mail-out`: [`super::mail`]), entries of the Sync
-//! service (`--sync-in`, `--sync-out`: [`super::sync`]), Java apps over the air (`--ota-offer`: [`super::ota`]) and
-//! accessories plugged in and out (`--plug`, `--unplug`: [`super::plug`]). Each is read before anything runs and given
-//! at the top of a slice: a message, a mail, entries or an accessory exactly at its step (a slice ends there), the echo
-//! and the apps before the first.
+//! `--mms-echo`, `--mms-out`: [`super::mms`]), mails (`--mail-in`, `--mail-out`: [`super::mail`]) and the mailbox kept
+//! between runs (`--mailbox`: [`super::mailbox`]), entries of the Sync service (`--sync-in`, `--sync-out`:
+//! [`super::sync`]), Java apps over the air (`--ota-offer`: [`super::ota`]) and accessories plugged in and out
+//! (`--plug`, `--unplug`: [`super::plug`]). Each is read before anything runs and given at the top of a slice: a
+//! message, a mail, entries or an accessory exactly at its step (a slice ends there), the mailbox, the echo and the apps
+//! before the first.
 
 use ngfxe_emu_proto::options::SessionOptions;
-use ngfxe_emu_proto::payload::{MmsPart, SyncReport};
+use ngfxe_emu_proto::payload::{Mailbox, MmsPart, SyncReport};
 use ngfxe_emu_session::Session;
 
 use super::due::Due;
 use super::front::Front;
 use super::mail::{self, Mail};
+use super::mailbox::{self, Kept};
 use super::mms::{self, Mms};
 use super::ota::{self, Ota};
 use super::plug;
@@ -26,6 +28,8 @@ pub(super) struct World {
     mms: Option<Box<Mms>>,
     /// `--mail-in`, `--mail-out`.
     mail: Option<Box<Mail>>,
+    /// `--mailbox`.
+    mailbox: Option<Box<Kept>>,
     /// `--sync-in`, `--sync-out`.
     sync: Option<Box<Sync>>,
     /// `--ota-offer`'s suites, not yet given.
@@ -36,12 +40,13 @@ pub(super) struct World {
 
 impl World {
     /// Reads the flags before anything runs (`--mms-in`'s pictures, `--mail-in`'s and `--sync-in`'s files,
-    /// `--ota-offer`'s suites, `--plug`'s and `--unplug`'s accessories), or why not. Never inlined, to stay out of the
+    /// `--mailbox`'s mails, `--ota-offer`'s suites, `--plug`'s and `--unplug`'s accessories), or why not. Never inlined, to stay out of the
     /// session's frame.
     #[inline(never)]
     pub(super) fn read(o: &SessionOptions, front: &Front) -> Result<World, String> {
         let mms = mms::parse(&front.mms_in, front.mms_echo, front.mms_out.as_ref())?;
         let mail = mail::parse(&front.mail_in, front.mail_out.as_ref())?;
+        let mailbox = mailbox::parse(o, front.mailbox.as_ref())?;
         let sync = sync::parse(&front.sync_in, front.sync_out.as_ref())?;
         let internet =
             o.net.cell.on && o.net.cell.gprs && o.net.cell.internet != ngfxe_emu_proto::options::Internet::Off;
@@ -50,6 +55,7 @@ impl World {
         Ok(World {
             mms,
             mail,
+            mailbox,
             sync,
             ota,
             plugs,
@@ -57,9 +63,14 @@ impl World {
     }
 
     /// What is due by now, to the session: `--mms-in`'s messages and `--mms-echo`, `--mail-in`'s mails, `--sync-in`'s
-    /// entries, `--plug`'s and `--unplug`'s accessories, `--ota-offer`'s suites (all of them, before the first slice).
+    /// entries, `--plug`'s and `--unplug`'s accessories, `--mailbox`'s mails and `--ota-offer`'s suites (all of them,
+    /// before the first slice).
     pub(super) fn give(&mut self, s: &mut Session) {
         if let Some(m) = self.mms.as_mut() {
+            m.give(s);
+        }
+        // the mailbox before a mail comes into it
+        if let Some(m) = self.mailbox.as_mut() {
             m.give(s);
         }
         if let Some(m) = self.mail.as_mut() {
@@ -93,6 +104,11 @@ impl World {
     /// A mail the phone sent: saved under `--mail-out`, its line (or why it was not).
     pub(super) fn mail_sent(&self, id: u32, parts: &[MmsPart]) -> Option<String> {
         self.mail.as_ref().and_then(|m| m.sent(id, parts))
+    }
+
+    /// The mailbox changed: written under `--mailbox`, its line (or why it was not).
+    pub(super) fn mailbox_told(&mut self, now: &Mailbox) -> Option<String> {
+        self.mailbox.as_mut().and_then(|m| m.told(now))
     }
 
     /// What the Sync service tells: its entries saved under `--sync-out`, its line (or why they were not).

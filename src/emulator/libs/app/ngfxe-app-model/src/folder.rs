@@ -23,6 +23,7 @@
 //! | `mms/` | the multimedia messages the phone sent, `mms/<time>-<number>/<part>` ([`crate::mms::SENT_DIR`]) |
 //! | `mail/` | the e-mails the phone sent, `mail/<time>-<number>/<file>` ([`crate::mail::SENT_DIR`]) |
 //! | `ota/` | the Java apps offered to it over the air (*Java app over the air…*), each `<name>.jad` and `<name>.jar` by the name the operator's server gave it: offered again at every start ([`OTA_DIR`]) |
+//! | `mailbox/` | the phone's mailbox at the operator's mail service: `list.toml` and each mail as `<number>.eml` ([`MAILBOX_DIR`], [`crate::mailbox`]) |
 //! | `session.log` | what the last session printed; in no export ([`crate::travel`]) |
 //! | `dsp-xlat.xlp` | in LLE mode, the DSP translator's profile: the next session's warm start ([`XLAT_PROFILE`]) |
 //!
@@ -72,6 +73,9 @@ pub const COMMIT_FILE: &str = "kept.commit";
 /// no snapshot (as `ngfxe run --ota-offer` offers its files at each run). At most the server's 8 suites, each 16 KiB
 /// and 300 KiB at most.
 pub const OTA_DIR: &str = "ota";
+/// The phone's mailbox at the operator's mail service: written as it changes and put back at each start, since the
+/// service begins with none ([`crate::mailbox`]). (`mail/`, [`crate::mail::SENT_DIR`], has the mails the phone sent.)
+pub const MAILBOX_DIR: &str = "mailbox";
 
 /// The name a suite is kept by in [`OTA_DIR`]: the last part of the descriptor's address the operator's server gave it
 /// (`http://apps.operator/Hello.jad` → `Hello`, the server's file name for its `MIDlet-Name`); `None` for another.

@@ -67,6 +67,7 @@ mod internet;
 mod keep;
 mod lights;
 mod live;
+mod mailbox;
 mod ota;
 mod pc;
 mod ports;
@@ -111,7 +112,7 @@ use ngfxe_app_proto::status::{CallView, InternetView, PhoneStatus};
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{PlugAction, PlugAt};
 use ngfxe_emu_proto::options::{DspChoice, Rewind, SessionOptions};
-use ngfxe_emu_proto::payload::RunEnd;
+use ngfxe_emu_proto::payload::{Mailbox, RunEnd};
 use ngfxe_emu_session::surface::BuzzerTone;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_host::pace::{PaceRule, Pacer};
@@ -248,6 +249,9 @@ pub struct Launch {
     /// again to the operator's server before the first slice, whether or not the phone restores a snapshot, since the
     /// server's suites are in none.
     pub ota: Vec<KeptSuite>,
+    /// The phone's mailbox as the folder keeps it (`ngfxe_app_model::folder::MAILBOX_DIR`): put back at the operator's
+    /// mail service before the first slice, unless the phone restores a snapshot, which has its own.
+    pub mailbox: Option<Mailbox>,
     /// The PC tools' links it starts with.
     pub ports: Ports,
 }
@@ -382,6 +386,8 @@ pub struct Phone<E: Opens> {
     trace_ports: bool,
     /// The suites offered over the air and not answered yet (`ota`).
     offers: ota::Offers,
+    /// What the folder keeps of the phone's mailbox; `None`: the phone keeps no state (`mailbox`).
+    mailbox: Option<ngfxe_app_model::mailbox::Folder>,
     /// The die's other media as last kept (the 6230's NAND).
     beside: crate::kept::Beside,
     /// The reader of the phone's files, while they are open (`files`).
@@ -411,6 +417,19 @@ fn open_session(options: SessionOptions, inputs: SessionInputs) -> Result<Box<Se
             apart: None,
         }
     })
+}
+
+/// Gives the session the plugs and world settings its phone was left with, at its first step.
+fn as_left(s: &mut Session, plugs: Vec<(PlugAt, PlugAction)>, sensors: Vec<(u16, i32)>) {
+    for (what, action) in plugs {
+        s.command(Command::Plug { what, action });
+    }
+    for (id, value) in sensors {
+        s.command(Command::Sensor {
+            id: ngfxe_emu_proto::common::SensorId(id),
+            value,
+        });
+    }
 }
 
 /// Why a phone did not open.
@@ -469,6 +488,7 @@ impl<E: Opens> Phone<E> {
             sounds_kept,
             buzzer,
             ota: kept,
+            mailbox: kept_box,
             ports: wanted,
         } = launch;
         // every window's phone keeps a rewind ring unless its options name one, so a failure leaves a capture to start
@@ -492,21 +512,15 @@ impl<E: Opens> Phone<E> {
         // the plugs and world settings the phone was left with, given at its first step; a restored snapshot holds its
         // own
         if !restoring {
-            for (what, action) in plugs {
-                s.command(Command::Plug { what, action });
-            }
-            for (id, value) in sensors {
-                s.command(Command::Sensor {
-                    id: ngfxe_emu_proto::common::SensorId(id),
-                    value,
-                });
-            }
+            as_left(&mut s, plugs, sensors);
         }
         // the suites the folder keeps, offered again where the network has an internet for the phone
         let kept_names: Vec<String> = kept.iter().map(|k| k.name.clone()).collect();
         let mut offers = ota::Offers::default();
         let internet = s.options().net.cell.mms_on();
         let offered = offers.again(&mut s, kept, internet);
+        // the mailbox it keeps, where a phone keeps its state
+        let mailbox = keep.is_some().then(|| mailbox::back(&mut s, kept_box, restoring));
         let hz = s.machine_hz();
         // the records a store taken holds: the store is written again once the session holds more
         let records = s.xlat_records();
@@ -583,6 +597,7 @@ impl<E: Opens> Phone<E> {
             tl: Box::default(),
             trace_ports: true,
             offers,
+            mailbox,
             beside: crate::kept::Beside::new(&s, as_kept, card),
             files: None,
             finishing: None,
@@ -590,10 +605,8 @@ impl<E: Opens> Phone<E> {
             s,
         };
         p.s.keep_live_inputs(p.live.media_kept());
-        if let Some(path) = replay
-            && let Ok(b) = ngfxe_emu_proto::encode_replay_header(&p.s.replay_header())
-        {
-            h.job(Job::ReplayOpen { path, header: b });
+        if let Some(path) = replay {
+            p.open_log(path, h);
         }
         p.kept.copy_die(&p.s);
         p.beside.opened(&p.s);
@@ -609,6 +622,13 @@ impl<E: Opens> Phone<E> {
             p.set_links(wanted.listen, wanted.log, h);
         }
         Ok(p)
+    }
+
+    /// Opens the session's replay log at `path`.
+    fn open_log<H: Host>(&self, path: String, h: &mut H) {
+        if let Ok(header) = ngfxe_emu_proto::encode_replay_header(&self.s.replay_header()) {
+            h.job(Job::ReplayOpen { path, header });
+        }
     }
 
     /// Logs the phone's DSP when the session opens, where it is not the stand-in, with where its sounds are kept; no

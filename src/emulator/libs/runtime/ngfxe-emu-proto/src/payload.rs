@@ -683,6 +683,29 @@ pub struct MmsPart {
     pub data: Vec<u8>,
 }
 
+/// A mail in the phone's mailbox at the operator's mail service ([`Mailbox`]).
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct KeptMail {
+    /// Its number, never given twice.
+    pub number: u32,
+    /// Its flags, as the service has them (`ngfxe-ipnet`'s `mail::flag`).
+    pub flags: u8,
+    /// When it came, seconds since 1970-01-01 by the network's clock.
+    pub date: u64,
+    /// The message (RFC 5322); `None` for one the host was told before.
+    pub message: Option<Vec<u8>>,
+}
+
+/// The phone's mailbox at the operator's mail service, as a host keeps it ([`crate::Event::Mailbox`],
+/// [`crate::Command::MailboxBack`]).
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct Mailbox {
+    /// The next mail's number.
+    pub next: u32,
+    /// The mails, oldest first.
+    pub mails: Vec<KeptMail>,
+}
+
 /// An entry of the operator's Sync service: a contact, an appointment, a task or a note
 /// ([`crate::Command::SyncIn`], [`SyncReport`]).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

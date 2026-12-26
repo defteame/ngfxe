@@ -95,6 +95,7 @@ fn started(board: &str, buzzer: BuzzerChoice, snapshot: Option<Vec<u8>>, h: &mut
         sounds_kept: 0,
         buzzer,
         ota: Vec::new(),
+        mailbox: None,
         ports: Ports::default(),
     });
     match Phone::open(*launch, h) {

@@ -83,6 +83,12 @@ fn kept_suites(dir: &PhoneDir) -> Vec<driver::KeptSuite> {
         .collect()
 }
 
+/// The phone's mailbox its folder keeps (`folder::MAILBOX_DIR`).
+fn kept_mailbox(dir: &PhoneDir) -> Option<ngfxe_emu_proto::payload::Mailbox> {
+    let at = dir.path.join(folder::MAILBOX_DIR);
+    ngfxe_app_model::mailbox::read(|name| std::fs::read(at.join(name)).ok())
+}
+
 /// The file of `own` (the SIM card's contents, the memory card) beside the kept die `die` made sure of before a start: nothing to
 /// say, or that it held none and was moved aside.
 ///
@@ -385,6 +391,7 @@ impl Core {
             sounds_kept: o.sounds_kept_at(KEEP_SOUNDS_DESKTOP),
             buzzer: o.buzzer,
             ota: kept_suites(&dir),
+            mailbox: kept_mailbox(&dir),
             ports,
         };
         self.services.keeper.session(unwritten);

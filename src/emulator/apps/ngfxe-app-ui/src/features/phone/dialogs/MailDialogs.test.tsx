@@ -95,7 +95,7 @@ describe("Incoming e-mail", () => {
     const dialog = await opened(h);
     // (a link's box parts it from the full stop, for whoever hears it)
     expect(dialog).toHaveAccessibleDescription(
-      /^The phone's mailbox is inside ngfxe and reaches nobody else\. The e-mail waits there until the phone fetches it or is switched off\. If the phone has no e-mail settings yet, send them first ?\.$/,
+      /^The phone's mailbox is inside ngfxe and reaches nobody else\. The e-mail waits there until the phone fetches it\. If the phone has no e-mail settings yet, send them first ?\.$/,
     );
     const cmd = vi.spyOn(h.core, "command");
     await user.click(within(dialog).getByRole("button", { name: "send them first" }));

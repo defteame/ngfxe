@@ -175,6 +175,7 @@ impl Session {
             } => self.mail_in(&c, from, subject, parts, steps),
             Command::SyncIn { ref entries, again } => self.sync_in(&c, entries, again, steps),
             Command::SyncBack(ref octets) => self.sync_put_back(&c, octets, steps),
+            Command::MailboxBack(ref kept) => self.mailbox_back(&c, kept, steps),
             Command::OtaOffer { ref jad, ref jar } => self.ota_offer(&c, jad, jar, steps),
             Command::MmsEcho(on) => self.mms_echo(&c, on, steps),
             Command::SoundAnswer(ref a) => self.sound_answer(&c, a, steps),

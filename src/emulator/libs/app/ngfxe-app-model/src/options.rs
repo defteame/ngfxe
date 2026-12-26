@@ -604,9 +604,11 @@ impl PhoneOptions {
             if self.internet_content == ContentChoice::Served {
                 o.net.cell.content = ngfxe_emu_proto::options::Content::Served;
             }
-            // the operator's mail service, for a phone with an e-mail program: no other phone's options change
+            // the operator's mail service, for a phone with an e-mail program, its mailbox kept in the phone's folder: no
+            // other phone's options change
             if board.mail {
                 o.net.cell.mail = true;
+                o.net.cell.mailbox = true;
             }
             // and the operator's streaming server, for a phone with a player for it
             if board.stream {
@@ -1439,6 +1441,7 @@ mod tests {
                     ..BoardTraits::default()
                 },
             );
+            assert_eq!(s.net.cell.mailbox_on(), s.net.cell.mail_on(), "a mailbox is kept");
             (s.net.cell.mail_on(), s.net.cell.stream_on(), s.net.cell.sync_on())
         };
         let none = (false, false, false);

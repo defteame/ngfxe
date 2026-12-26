@@ -311,6 +311,7 @@ impl<E: Opens> Phone<E> {
                 Event::MailSent {
                     id, to, subject, parts, ..
                 } => self.mail_sent(h, id, to, subject, parts),
+                Event::Mailbox(now) => self.mailbox_told(h, &now),
                 Event::Sync(r) => Self::sync_told(h, r),
                 Event::SoundRequest { sha256 } => self.sound_ask(h, sha256),
                 // what the network made of a suite offered over the air: said, and kept where the person's was taken

@@ -175,6 +175,7 @@ mod speed {
             sounds_kept: 20,
             buzzer: BuzzerChoice::default(),
             ota: Vec::new(),
+            mailbox: None,
             ports: ngfxe_app_driver::driver::Ports::default(),
         });
         let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, &mut h).ok()?);

@@ -132,6 +132,19 @@ pub(crate) fn event(e: &Event) -> Option<Value> {
             "subject": subject,
             "parts": parts.iter().map(part).collect::<Vec<_>>(),
         }})),
+        // the phone's mailbox: a mail told with its text by its length and hash (`--mailbox` keeps them)
+        Event::Mailbox(m) => Some(json!({"Mailbox": {
+            "next": m.next,
+            "mails": m.mails.iter().map(|k| json!({
+                "number": k.number,
+                "flags": k.flags,
+                "date": k.date,
+                "message": k.message.as_ref().map(|b| json!({
+                    "bytes": b.len(),
+                    "sha256": ngfxe_digest::sha256_hex(b).to_string(),
+                })),
+            })).collect::<Vec<_>>(),
+        }})),
         // the Sync service's report: its entries by their types, lengths and hashes (`--sync-out` saves them)
         Event::Sync(r) => Some(json!({"Sync": {
             "stage": serde_json::to_value(r.stage).unwrap_or(Value::Null),

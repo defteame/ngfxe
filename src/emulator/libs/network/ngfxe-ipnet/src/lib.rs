@@ -80,6 +80,8 @@ use wire::{Ends, PROTO_ICMP, PROTO_TCP, PROTO_UDP};
 pub const GATEWAY: [u8; 4] = [10, 64, 0, 1];
 /// [`GATEWAY`] as text, as in a URL or a `Host` header (a test holds the two equal).
 pub const GATEWAY_TEXT: &str = "10.64.0.1";
+/// The refusal where the network has no mail service.
+const NO_MAIL: &str = "this network has no mail service (--net gprs=1,internet=operator,mail=on)";
 /// The operator's network, `10.64.0.0/16` \[S\].
 pub const NET: [u8; 2] = [10, 64];
 /// The origin server's port.
@@ -511,11 +513,23 @@ impl Network {
     /// No mail service, or why it refused the mail.
     pub fn mail_deliver(&mut self, m: &ngfxe_media::mail::Mail) -> Result<u32, String> {
         let Some(svc) = self.mail.as_deref_mut() else {
-            return Err(String::from(
-                "this network has no mail service (--net gprs=1,internet=operator,mail=on)",
-            ));
+            return Err(String::from(NO_MAIL));
         };
         let r = svc.deliver(m);
+        self.mail_said();
+        r
+    }
+
+    /// Puts the phone's mailbox back as the host kept it ([`mail::Service::put_back`]).
+    ///
+    /// # Errors
+    ///
+    /// No mail service, or why it refused the mailbox.
+    pub fn mailbox_back(&mut self, kept: &ngfxe_emu_core::mailbox::Mailbox) -> Result<(), String> {
+        let Some(svc) = self.mail.as_deref_mut() else {
+            return Err(String::from(NO_MAIL));
+        };
+        let r = svc.put_back(kept);
         self.mail_said();
         r
     }

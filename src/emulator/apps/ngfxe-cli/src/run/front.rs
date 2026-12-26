@@ -104,6 +104,10 @@ pub(crate) struct Front {
     /// Save each mail the phone sends into DIR/<its number>/, one file per part
     #[arg(long, value_name = "DIR", help_heading = "ngfxe")]
     pub(super) mail_out: Option<String>,
+    /// Keep the phone's mailbox in DIR (a file a mail and their list) from one run to the next: read at the start,
+    /// written as it changes; a snapshot has its own; needs --net gprs=1,internet=operator,mail=on (or host)
+    #[arg(long, value_name = "DIR", conflicts_with = "replay", help_heading = "ngfxe")]
+    pub(super) mailbox: Option<String>,
     /// Contacts and calendar entries (a .vcf, .vcs or .ics FILE), or a note (a .txt FILE), into the operator's Sync
     /// service at STEP; the phone gets them when its Sync program next synchronises; repeatable; needs --net
     /// gprs=1,internet=operator,sync=on (or host)

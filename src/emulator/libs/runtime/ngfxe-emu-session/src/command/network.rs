@@ -13,7 +13,7 @@ use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_proto::api::{Command, Event, ReplayRecord};
 use ngfxe_emu_proto::common::Stream;
 use ngfxe_emu_proto::options::NetHost;
-use ngfxe_emu_proto::payload::{Line, MmsPart, NetAnswer, RelayAnswer, SoundAnswer, SyncEntry};
+use ngfxe_emu_proto::payload::{Line, Mailbox, MmsPart, NetAnswer, RelayAnswer, SoundAnswer, SyncEntry};
 use ngfxe_emu_script::net;
 
 use super::unsupported;
@@ -133,6 +133,29 @@ impl Session {
         self.offered(c, steps, took, || {
             Some(format!("session: the mail for the phone was not taken: {why}"))
         });
+    }
+
+    /// The phone's mailbox as the host kept it: applied at this stop, logged only when a mail service took it, in a
+    /// session whose log names the option (a build that does not know the record refuses such a log).
+    pub(super) fn mailbox_back(&mut self, c: &Command, kept: &Mailbox, steps: u64) {
+        let mut why = String::from("nobody keeps this phone's mailbox (--mailbox, with --net mail=on)");
+        let mut took = false;
+        if self.options.net.cell.mailbox_on() {
+            let kept = crate::mailbox::kept(kept);
+            for n in self.assembled.machine.nodes_mut() {
+                match n.world().mailbox_back(&kept) {
+                    Ok(()) => {
+                        took = true;
+                        break;
+                    }
+                    Err(w) => why = w,
+                }
+            }
+        }
+        self.offered(c, steps, took, || {
+            Some(format!("session: the phone's mailbox was not put back: {why}"))
+        });
+        self.mailbox();
     }
 
     /// Entries for the phone's Sync program: applied at this stop, logged only when a Sync service took them.

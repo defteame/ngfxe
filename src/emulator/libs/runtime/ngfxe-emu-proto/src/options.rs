@@ -265,6 +265,11 @@ pub struct CellOptions {
     /// `sync=on`: the operator's Sync service (SyncML over HTTP: contacts, calendar and tasks, nothing outside the
     /// machine); off by default. It needs what the mail service needs ([`CellOptions::sync_on`]).
     pub sync: bool,
+    /// The host keeps the phone's mailbox from one start of the phone to the next: it hears of each change
+    /// ([`crate::api::Event::Mailbox`]) and may put the mailbox back ([`crate::api::Command::MailboxBack`]). Off by
+    /// default, and nothing without the mail service ([`CellOptions::mailbox_on`]). No `--net` key: `ngfxe run
+    /// --mailbox` and the apps set it.
+    pub mailbox: bool,
     /// `time=`, `clock=`, `zone=`, `dst=`: the network's time, which MM INFORMATION carries after each registration.
     pub time: NetTime,
     /// `settings=on` (the default) or `off`: the operator sends the phone its settings by itself after it first
@@ -391,6 +396,12 @@ impl CellOptions {
         self.mms_on() && self.mail && self.mail_possible()
     }
 
+    /// The host keeps the phone's mailbox: asked for, and the mail service runs.
+    #[must_use]
+    pub fn mailbox_on(&self) -> bool {
+        self.mailbox && self.mail_on()
+    }
+
     /// The operator's Sync service runs (`sync=on` where it can, on a cell that is on).
     #[must_use]
     pub fn sync_on(&self) -> bool {
@@ -424,6 +435,7 @@ impl Default for CellOptions {
             services: false,
             mail: false,
             sync: false,
+            mailbox: false,
             time: NetTime::default(),
             settings: true,
             push: false,

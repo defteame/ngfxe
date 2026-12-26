@@ -183,10 +183,6 @@ export function quickGuide(f: GuideFacts): GuidePart[] {
             "and on. It is needed once.",
         ],
         [
-          "The phone's mailbox is empty again each time the phone is switched on: an e-mail it hasn't fetched is gone, " +
-            "and some phones take those they had fetched off their list when they next connect.",
-        ],
-        [
           "The operator's own pages work with the network alone. Other sites need ",
           ui(INTERNET),
           ": in the web app they come through ngfxe's gateway, in the desktop app through your own connection. ",
