@@ -243,8 +243,12 @@ fn named<'v>(v: &'v FilesView, name: &str) -> Option<&'v PhoneFile> {
     v.files.iter().find(|f| f.view.name.as_deref() == Some(name))
 }
 
-/// The keys from the idle screen to a photo taken, by the build's menus.
+/// The keys from the idle screen to a photo taken, by the build's menus. The 6020's 03.52 has been at rest long enough
+/// for its theme's moving screen saver, which the first key only wakes \[C:run\]: End first.
 fn photo(build: &str) -> &'static str {
+    if build == "rm30-v0352" {
+        return "end select down down down down down select select select";
+    }
     match build.split('-').next().unwrap_or_default() {
         "rh20" => "lsk down down down down down lsk lsk lsk lsk",
         "npl5" | "rh12" => "select down down down down down select select select select",
@@ -705,6 +709,7 @@ trials! {
     phone_changes_on_rh20_0634 => "rh20-0634";
     phone_changes_on_rh37_v0622 => "rh37-v0622";
     phone_changes_on_rm30_v0522 => "rm30-v0522";
+    phone_changes_on_rm30_v0352 => "rm30-v0352";
     phone_changes_on_rm37_0440 => "rm37-0440";
 }
 

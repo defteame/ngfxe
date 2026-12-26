@@ -1407,9 +1407,19 @@ pub static RM30_0522: Facts = Facts {
 };
 
 /// RM-30 (the 6020), MCU 03.52 (brought up): as 05.22, the same start value \[C:run: the die rm30-v0352, DSPMIF's
-/// writes logged\]. Nothing else read.
+/// writes logged\]. Its internet cells run under the DSP's own code alone, as 05.22's \[C:run: their scenarios on its
+/// die, each `SCN result PASS step=`\]. Nothing else read.
 pub static RM30_0352: Facts = Facts {
     snapshot_plans: true,
+    internet: Some(Internet {
+        hle: None,
+        lle: InternetEnds {
+            deck: 2_606_759_936,
+            served: 2_618_818_560,
+            java: Some([2_647_130_112, 2_907_176_960, 2_907_176_960]),
+            jnet: Some(3_553_361_920),
+        },
+    }),
     ..Facts::unmeasured("rm30-v0352", 0x2142, 0x50FC)
 };
 

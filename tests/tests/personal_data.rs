@@ -374,6 +374,11 @@ fn write(p: &mut Phone, build: &str) -> Took {
     // "Gm", written with the keys and saved in the first of the folders the phone offers; "Ad" in the second, the templates
     let select = ["npl5", "rh12", "rh37", "rm30"].iter().any(|b| build.starts_with(b));
     for (keys, folder) in [("4 6", ""), ("2 3", "down ")] {
+        // the 6020's 03.52 has been at rest long enough for its theme's moving screen saver, which the first key only
+        // wakes \[C:run\]
+        if build == "rm30-v0352" {
+            p.press("end");
+        }
         p.press(&if select {
             format!("select select select select {keys} lsk down down select {folder}select")
         } else {
@@ -1025,6 +1030,7 @@ trials! {
     personal_data_on_rh37_v0622 => "rh37-v0622";
     personal_data_on_npl5_v0317 => "npl5-v0317";
     personal_data_on_rm30_v0522 => "rm30-v0522";
+    personal_data_on_rm30_v0352 => "rm30-v0352";
     personal_data_on_rh19_v0631 => "rh19-v0631";
 }
 

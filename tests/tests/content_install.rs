@@ -961,6 +961,7 @@ trials! {
     content_on_rh37_v0622 => "rh37-v0622";
     content_on_npl5_v0317 => "npl5-v0317";
     content_on_rm30_v0522 => "rm30-v0522";
+    content_on_rm30_v0352 => "rm30-v0352";
     content_on_rh19_v0631 => "rh19-v0631";
     content_on_rh19_v0310 => "rh19-v0310";
 }

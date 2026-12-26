@@ -1009,6 +1009,13 @@ fn sent_by(build: &str) -> Sent {
             "Clip-art04.gif",
             1_062,
         ),
+        // its theme's moving screen saver, which the first key only wakes: End first
+        "rm30-v0352" => gif(
+            "end select down down down down select down down down select down select",
+            "lsk down down select down select",
+            "Pres_01.gif",
+            2_681,
+        ),
         "rm30-v0522" => gif(
             "select down down down down select down down down select down select",
             "lsk down down select down select",
@@ -1466,6 +1473,7 @@ asked! {
     what_is_asked_of_the_cable_on_rh20_0634 => asked("rh20-0634");
     what_is_asked_of_the_cable_on_rh37_v0622 => asked("rh37-v0622");
     what_is_asked_of_the_cable_on_rh64_v0702 => asked_of_its_own("rh64-v0702");
+    what_is_asked_of_the_cable_on_rm30_v0352 => asked("rm30-v0352");
     what_is_asked_of_the_cable_on_rm30_v0522 => asked("rm30-v0522");
     what_is_asked_of_the_cable_on_rm37_0440 => asked("rm37-0440");
     what_is_asked_of_the_cable_on_rm4_v0811 => asked_of_its_own("rm4-v0811");
@@ -1474,6 +1482,7 @@ asked! {
     what_is_sent_from_npl5_v0317 => sent_from_it("npl5-v0317");
     what_is_sent_from_rh20_0408 => sent_from_it("rh20-0408");
     what_is_sent_from_rh20_0634 => sent_from_it("rh20-0634");
+    what_is_sent_from_rm30_v0352 => sent_from_it("rm30-v0352");
     what_is_sent_from_rm30_v0522 => sent_from_it("rm30-v0522");
     what_is_sent_from_rm37_0440 => sent_from_it("rm37-0440");
 }

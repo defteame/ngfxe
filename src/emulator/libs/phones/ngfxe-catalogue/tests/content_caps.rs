@@ -170,6 +170,7 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
         ("rh20-0408", true, vec![Transport::Irda]),
         ("rh20-0634", true, vec![Transport::Irda]),
         ("rh51-v4.0421.4", cfg!(feature = "wd2"), vec![Transport::Bluetooth]),
+        ("rm30-v0352", true, vec![Transport::Irda]),
         ("rm30-v0522", true, vec![Transport::Irda]),
         ("rm37-0310", true, vec![Transport::Irda]),
         ("rm37-0410", true, vec![Transport::Irda]),

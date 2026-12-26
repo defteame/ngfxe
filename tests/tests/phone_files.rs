@@ -308,6 +308,14 @@ fn suites(build: &str) -> &'static [(&'static str, &'static str, Option<[u32; 2]
             ("Phantom Spider", "0.14", Some([15, 15])),
             ("Water Rapids", "1.95", ICON),
         ],
+        "rm30-v0352" => &[
+            ("Backgammon II", "2.43", Some([16, 17])),
+            ("Beach Rally", "1.4", ICON),
+            ("Bowling", "1.8", Some([12, 12])),
+            ("Converter II", "1.0", ICON),
+            ("E-mail", "5.05", None),
+            ("Puzzle", "0.2", ICON),
+        ],
         "rm30-v0522" => &[
             ("Backgammon II", "2.51", ICON),
             ("Beach Rally", "1.5", ICON),
@@ -439,7 +447,7 @@ fn install(test: &str, build: &str, die: &std::path::Path) {
     let (code, out, err) = in_process(&save);
     assert_eq!(code, 0, "{test}: {out}\n{err}");
     // what the phone keeps for itself from its first start after the factory's
-    let own = |name: &String| build == ngfxe_tests::tiku::BUILD && name == "FIM_perm_id";
+    let own = |name: &String| [ngfxe_tests::tiku::BUILD, "rm30-v0352"].contains(&build) && name == "FIM_perm_id";
     let mut saved: Vec<String> = std::fs::read_dir(d.join("out"))
         .expect("the folder")
         .map(|e| e.expect("a file").file_name().to_string_lossy().into_owned())
@@ -586,6 +594,11 @@ fn stability(p: &mut Phone, build: &str) -> String {
     let mut before: BTreeSet<String> = f.reader.rows().iter().map(|r| r.id.clone()).collect();
     let mut said = Vec::new();
     if let Some((to_viewfinder, capture)) = photo.and_then(|k| k.rsplit_once(' ')) {
+        // the 6020's 03.52 has been at rest long enough for its theme's moving screen saver, which the first key only
+        // wakes \[C:run\]
+        if build == "rm30-v0352" {
+            p.press("end");
+        }
         p.press(to_viewfinder);
         f.watch(p, 4_000);
         p.press(capture);
@@ -669,6 +682,7 @@ trials! {
     phone_files_on_rh20_0634 => "rh20-0634";
     phone_files_on_rh37_v0622 => "rh37-v0622";
     phone_files_on_rm30_v0522 => "rm30-v0522";
+    phone_files_on_rm30_v0352 => "rm30-v0352";
     phone_files_on_rm37_0310 => "rm37-0310";
     phone_files_on_rm37_0410 => "rm37-0410";
     phone_files_on_rm37_0420 => "rm37-0420";

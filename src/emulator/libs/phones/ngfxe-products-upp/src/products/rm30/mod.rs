@@ -412,7 +412,7 @@ pub static V0352: Build = Build {
     title: "6020 RM-30, MCU 03.52",
     identity: BuildIdentity::Images(&[ImageVersion::mcu("RM-30", 3, 52)]),
     variants: &[&EURO_A],
-    content: None,
+    content: Some(&content::RM30_0352),
     pins: Some(&PINS_0352),
     landmarks: None,
     dsp: None,

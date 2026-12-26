@@ -902,7 +902,6 @@ end
 
 [scenario.settings-in]
 title       = "the operator's internet settings arrive over the air, are saved and read back"
-pending     = {rm30-v0352 = "03.52 has no content caps, so the network sends it the OTA settings format, which it files as an unknown file (File received, 0.1 kB in Received files); whether it takes OMA client provisioning as 05.22 does is not measured"}
 without     = ["rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no browser, no settings by message
 # With the network's internet option on, the operator sends its settings after the first registration, in the form
 # the phone takes. RM-37 and the 7250i take the OTA settings format (Ericsson/Nokia 7.0): two binary short messages to
@@ -918,7 +917,7 @@ log = ['^NET  settings delivered to the phone \(message (2 of 2|3 of 3)\)$']
 [scenario.settings-cp]
 title       = "RH-20 takes the operator's settings as authenticated OMA client provisioning, saves them and opens the home page through them"
 # the 3220 and the 5140 too
-builds      = ["rh20-0408", "rh20-0634", "rh37-v0622", "npl5-v0317", "rm30-v0522"]
+builds      = ["rh20-0408", "rh20-0634", "rh37-v0622", "npl5-v0317", "rm30-v0522", "rm30-v0352"]
 # The WAP 2.0 phone takes the operator's settings only as OMA client provisioning, authenticated by the network PIN;
 # the welcome on this GPRS cell carries the MMS application too (three short messages). "Connection settings
 # received"; Options > Save: "Settings saved and activated" (not pinned). Services > Settings > Connection settings
@@ -1622,7 +1621,6 @@ long        = true
 
 [scenario.browser-home]
 title       = "the phone's browser opens the operator's home page over GPRS (HLE mode)"
-pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
 without     = ["rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no browser
 long        = true
 # The GPRS user plane (session management, SNDCP, the GGSN, the operator's network 10.64.0.0/16) with no host, on a
@@ -1638,7 +1636,6 @@ log = ['^NET  PDP context 5 active: 10\.64\.1\.5, APN "internet"$',
 
 [scenario.browser-gateway]
 title       = "the operator's gateway: today's web on a 2003 phone -- a transcoded page, a link followed, a form sent (HLE mode)"
-pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
 without     = ["rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no browser
 long        = true
 # The gateway's content rules (ngfxe-transcode) on the operator's sample of today's web (sample.operator, inside the
@@ -1727,7 +1724,6 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://mix\.test/ -> 2
 
 [scenario.internet-deck]
 title       = "the internet row: a canned site's deck and its pictures, typed into Go to address, the content adapted"
-pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
 without     = ["rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no browser
 row         = "internet"
 # The internet row's page, on every build the trials run on, under each DSP it offers. mix.test's deck from the canned
@@ -1741,7 +1737,6 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/
 
 [scenario.internet-deck-served]
 title       = "the internet row: a canned site's deck and its pictures, typed into Go to address, the content as served"
-pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
 without     = ["rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no browser
 row         = "internet"
 goldens-from = "internet-deck"
@@ -1754,7 +1749,6 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://mix\.test/ -> 2
 
 [scenario.internet-ota]
 title       = "the internet row: a Java app over the air -- Hello offered on the operator's server, fetched, saved and opened"
-pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
 without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Java
 row         = "internet"
 # The internet row's Java cell, on every build whose firmware runs Java, under each DSP it offers: Hello
@@ -1769,7 +1763,6 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://apps\.oper
 
 [scenario.internet-app]
 title       = "the internet row: a Java app from a site of the internet -- Hello's descriptor and archive through the gateway, the content adapted"
-pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
 without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Java
 row         = "internet"
 # The internet row's Java cell on the content path, on every build whose firmware runs Java, under each DSP it offers.
@@ -1784,7 +1777,6 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://ota\.test/
 
 [scenario.internet-app-served]
 title       = "the internet row: a Java app from a site of the internet -- Hello's descriptor and archive through the gateway, the content as served"
-pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
 without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Java
 row         = "internet"
 goldens-from = "internet-app"
@@ -1798,7 +1790,6 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://ota\.test/ -> 2
 
 [scenario.internet-jnet]
 title       = "the internet row: a Java app's own connections -- http:// GET and POST, socket:// and datagram:// to the canned echo"
-pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
 without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Java
 row         = "internet"
 # The internet row's Java connections cell, on every build whose firmware runs Java, under each DSP it offers. Net test
@@ -1846,6 +1837,14 @@ log-rm30 = ['^NET  the relay: TCP link 1 to 1\.2\.3\.4:80 asked for \(the phone.
             '^NET  the relay: TCP link 3 to 1\.2\.3\.4:7000 asked for \(the phone.s port [0-9]+\)$',
             '^NET  the relay: UDP flow 4 to 1\.2\.3\.4:7000 \(the phone.s port [0-9]+\)$',
             '^relay: links=4 open=4 \(now [12]\) refused=0 failed=0 limits=0  octets up=494 down=208$']
+# (03.52 sends 14 octets more a request)
+log-rm30-v0352 = ['^NET  the relay: TCP link 1 to 1\.2\.3\.4:80 asked for \(the phone.s port [0-9]+\)$',
+                  '^NET  the relay: link 1 closed \(222 octets up, 94 down\)$',
+                  '^NET  the relay: TCP link 2 to 1\.2\.3\.4:80 asked for \(the phone.s port [0-9]+\)$',
+                  '^NET  the relay: link 2 closed \(280 octets up, 94 down\)$',
+                  '^NET  the relay: TCP link 3 to 1\.2\.3\.4:7000 asked for \(the phone.s port [0-9]+\)$',
+                  '^NET  the relay: UDP flow 4 to 1\.2\.3\.4:7000 \(the phone.s port [0-9]+\)$',
+                  '^relay: links=4 open=4 \(now [12]\) refused=0 failed=0 limits=0  octets up=522 down=208$']
 
 [scenario.internet-reaccess]
 title       = "a link opened at one moment after a page: the 5140 finds no cell for the new connection"

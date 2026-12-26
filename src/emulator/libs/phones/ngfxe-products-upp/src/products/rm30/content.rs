@@ -107,6 +107,12 @@ static SENDS: [SendCaps; 1] = sent_by_infrared(
      twice) [C:run]",
 );
 
+/// The same on 03.52.
+static SENDS_0352: [SendCaps; 1] = sent_by_infrared(
+    "ngfxe:tests/tests/virtual_pc.rs (rm30-v0352: a picture's Options, Send, Via infrared, whole at the PC under its name, \
+     twice) [C:run]",
+);
+
 // --- the routes -----------------------------------------------------------------------------------------------------
 
 /// The Gallery's folder a picture by path goes to.
@@ -213,6 +219,57 @@ const NOTE: SettingsNote = SettingsNote {
 const HOME: &str = "ngfxe:tests/scenarios/menus/rm30.toml (browser-home on rm30-v0522: the settings saved, Menu › Web \
                     › Home opens the operator's home page) [C:run]";
 
+// --- 03.52 ----------------------------------------------------------------------------------------------------------
+
+/// What 03.52 takes, run on its die: 05.22's routes, each by the same recipe.
+const RUN_0352: &str = "ngfxe:tests/tests/content_install.rs (rm30-v0352: a game over the cable into Games, opened; a \
+                        GIF in Gallery > Graphics, a MIDI file in Gallery > Tones) [C:run]";
+
+/// The routes not run on 03.52: 05.22's, the same file systems and inbox.
+const BY_0522: &str = "survey:content (not run on 03.52: 05.22's route, by the same file system by id and by path and \
+                       the same inbox) [D]";
+
+/// 03.52 takes OMA client provisioning, authenticated by the network PIN or by a user PIN, and files the OTA settings
+/// format as an unknown file.
+const SETTINGS_0352: &str = "ngfxe:tests/scenarios/menus/rm30.toml (settings-cp on rm30-v0352: the document \
+                             authenticated by the network PIN announced, \"Configuration sett. received\", shown and \
+                             saved) [C:run]; survey:runs: its e-mail program, 05.22's own, fetches and sends with a \
+                             server's address in an APPADDR [C:run]";
+
+/// The operator's home page in its browser: Web's first item, once the settings are saved.
+const HOME_0352: &str = "ngfxe:tests/scenarios/menus/rm30.toml (browser-home on rm30-v0352: the settings saved, Menu › \
+                         Web › Home opens the operator's home page) [C:run]";
+
+/// The bounds not measured on 03.52: 05.22's.
+const BOUND_0522: &str = "survey:content (not read in 03.52's code: 05.22's bound, the same file system and Java \
+                          manager) [D]";
+
+static LIMITS_0352: ContentLimits = ContentLimits {
+    file_max: Fact::d(524_288, BOUND_0522),
+    name_max: Fact::d(99, BOUND_0522),
+    name_forbidden: Fact::d("\"*/:<>?\\|", BOUND_0522),
+    jar_max: Fact::d(140_000, BOUND_0522),
+    jad_max: Fact::d(10_240, BOUND_0522),
+    data_size_max: Fact::d(32_768, BOUND_0522),
+    fbus_write_max: Fact::d(30_000, BOUND_0522),
+};
+
+/// 03.52's routes: 05.22's, in its order.
+static ROUTES_0352: [Route; 12] = {
+    let mut routes = ROUTES_0522;
+    let mut k = 0;
+    while k < routes.len() {
+        routes[k].ev = match routes[k].kind {
+            ContentKind::MidletSuite | ContentKind::Gif | ContentKind::Midi => Ev::c(RUN_0352),
+            _ => Ev::d(BY_0522),
+        };
+        k += 1;
+    }
+    routes
+};
+
+// --- the Java platform ----------------------------------------------------------------------------------------------
+
 /// The Java platform the firmware's User-Agent names.
 const JAVA_D: &str = "survey:content (the User-Agent `Profile/MIDP-2.0 Configuration/CLDC-1.1`, read in 05.22 at \
                       0x014F9868) [C:fw]";
@@ -240,4 +297,18 @@ pub static RM30_0522: ContentCaps = ContentCaps {
     browser_home: Fact::c("Web › Home", HOME),
     unopened: &[],
     mp3_first_frame: Fact::Unknown("not measured on the 6020"),
+};
+
+/// 6020, MCU 03.52: what it takes is 05.22's, by the routes run on its own die; its bounds are not measured.
+pub static RM30_0352: ContentCaps = ContentCaps {
+    id: "rm30-v0352",
+    title: "Nokia 6020 (RM-30), MCU 03.52",
+    sw: sw(3, 52, "survey:content (the die rm30-v0352, factory revision 3)"),
+    sends: &SENDS_0352,
+    routes: &ROUTES_0352,
+    limits: LIMITS_0352,
+    settings_ota: Fact::c(SettingsOta::ClientProvisioningAppAddr, SETTINGS_0352),
+    settings_note: Fact::c(NOTE, SETTINGS_0352),
+    browser_home: Fact::c("Web › Home", HOME_0352),
+    ..RM30_0522
 };
