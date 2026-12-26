@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 // A phone whose page goes away at any moment of its first session starts again: the web core under Node on the OPFS
 // stand-in (test/opfs.ts). A phone is made from the image (with its NAND beside it, where it has one), run a moment and
-// stopped, and the storage is kept as it was before each file was changed, and after the first change within a file
-// that is written in place: what a browser keeps when its page is closed there. Over each of these a new core lists the
-// phone as one that starts and runs it, from a memory whose parts are of one moment: the phone's image, or a state kept
-// whole (the copies the new session keeps of what it started from say which). A phone with a NAND whose file is not
-// there, as an earlier ngfxe left it when its page closed in the first Stop, starts from its image, and the page says that
-// its last session was not saved. Each step runs as its own process (this script again, `--phase`); prints one JSON line;
-// exits 0 when it passed.
+// stopped, its last save in the journal's first file, and the storage is kept as it was before each file was changed,
+// and after the first change within a file that is written in place: what a browser keeps when its page is closed there.
+// Over each of these a new core lists the phone as one that starts and runs it, from a memory whose parts are of one
+// moment: the phone's image, or a state kept whole (the copies the new session keeps of what it started from say which).
+// A phone with a NAND whose file is not there, as an earlier ngfxe left it when its page closed in the first Stop, starts
+// from its image, and the page says that its last session was not saved. One whose older save alone is left in the
+// journal starts from the newest, which its memory has. Each step runs as its own process (this script again,
+// `--phase`); prints one JSON line; exits 0 when it passed.
 //
 //   node opfs-stop.ts --wasm DIR --image FILE [--nand FILE] [--family NAME] [--ms N] [--then DIR]
 //
@@ -15,7 +16,7 @@
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +40,8 @@ const family = opt("--family");
 const then = opt("--then") ?? wasm;
 /** How long the first session runs at full speed, ms. */
 const RUNS_MS = Number(opt("--ms") ?? 3000);
+/** How many first sessions are made at most. */
+const FIRSTS = 6;
 /** How many of the later processes run at once. */
 const AT_ONCE = 4;
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
@@ -52,6 +55,8 @@ interface Cut {
   files: Record<string, string>;
   /** No start goes on from these: the image, and the page says so. */
   lost?: boolean;
+  /** The phone's memory is as the Stop left it. */
+  ends?: boolean;
 }
 
 /** What the first process made. */
@@ -63,6 +68,8 @@ interface Made {
   last: string;
   /** Its memory at each moment a journal file was about to be written anew: the state kept before is whole in it then. */
   whole: string[];
+  /** The journal file the last save went into. */
+  newest: string;
   order: string[];
 }
 
@@ -100,6 +107,7 @@ async function first(dir: string): Promise<Made> {
   const names = new Map<string, string>();
   const wholes: Record<string, string>[] = [];
   const seen = new Map<string, number>();
+  let newest = "";
   let blobs = 0;
   /** The files as they are now, those in `again` kept anew; without what was just done to the file `but`. */
   const hold = (again: ReadonlySet<string>, but?: string) => {
@@ -125,6 +133,7 @@ async function first(dir: string): Promise<Made> {
   installOpfs(new Map(), {
     changed: (_tab, what, path) => {
       if (stage === "" || isLog(path)) return;
+      if (what === "write" && /\/die\.j[01]$/.test(path)) newest = basename(path);
       if (path !== last) {
         // the file changed until now is through: the storage as it was before this one changed
         hold(new Set([last]), path);
@@ -158,6 +167,14 @@ async function first(dir: string): Promise<Made> {
   core.command({ cmd: "full_speed", on: true });
   stage = "run";
   await sleep(RUNS_MS);
+  // a pause saves too: the journal's second file has a save when the Stop's goes into the first
+  for (let n = 0; n < 5 && newest !== "die.j1"; n++) {
+    core.command({ cmd: "pause" });
+    await sleep(300);
+    core.command({ cmd: "resume" });
+    // past the next second of the clock, which is saved with the memory
+    await sleep(1200);
+  }
   stage = "stop";
   await stopped(core);
   hold(held);
@@ -168,6 +185,21 @@ async function first(dir: string): Promise<Made> {
     `${part(files[`${folder}upp.nor`])} ${part(files[`${folder}upp.nand`])}`;
   const begun = cuts.find((c) => c.files[`${folder}upp.nor`] !== undefined);
   const whole = cuts.at(-1);
+  // what an earlier ngfxe left where its page closed as a Stop let the journal go: the newest save's file gone, and the
+  // older one beside a memory that has both
+  const full = (c: Cut) =>
+    ["die.j0", "die.j1"].every((j) => {
+      const name = Object.entries(c.files).find(([p]) => p.endsWith(`/${j}`))?.[1];
+      return name !== undefined && statSync(join(dir, name)).size > 0;
+    });
+  const both = cuts.findLast((c) => c.stage === "stop" && c.at.startsWith("before ") && full(c));
+  if (both && newest === "die.j0")
+    cuts.push({
+      stage: "older",
+      at: "the newest save's file let go first",
+      files: Object.fromEntries(Object.entries(both.files).filter(([p]) => !p.endsWith("/die.j0"))),
+      ends: true,
+    });
   if (nand && begun && whole)
     // what an earlier ngfxe left: the die with no NAND beside it, before the first Stop's record and after it
     for (const [at, c, journal] of [
@@ -188,6 +220,7 @@ async function first(dir: string): Promise<Made> {
     first: begun ? pair(begun.files) : "none",
     last: pair(whole?.files ?? {}),
     whole: [...new Set(wholes.map(pair))],
+    newest,
     order,
   };
 }
@@ -267,16 +300,32 @@ const dir = mkdtempSync(join(process.env.NGFXE_TEST_TMP ?? tmpdir(), "ngfxe-opfs
 mkdirSync(dir, { recursive: true });
 const result: Record<string, unknown> = { ok: false };
 try {
-  const r = await run(["--phase", "first", "--dir", dir]);
-  if (r.made !== true) throw new Error(JSON.stringify(r));
-  const made = JSON.parse(readFileSync(join(dir, "made.json"), "utf8")) as Made;
+  // the last save goes into either journal file, as the moment has it: a first session is made until it is the first
+  let at = "";
+  let made: Made | undefined;
+  for (let n = 0; n < FIRSTS && made?.newest !== "die.j0"; n++) {
+    if (at !== "") rmSync(at, { recursive: true, force: true });
+    at = join(dir, String(n));
+    mkdirSync(at);
+    const r = await run(["--phase", "first", "--dir", at]);
+    if (r.made !== true) throw new Error(JSON.stringify(r));
+    made = JSON.parse(readFileSync(join(at, "made.json"), "utf8")) as Made;
+  }
+  if (!made) throw new Error("no first session");
+  const { key, cuts } = made;
   const seen: Record<string, unknown>[] = [];
   let next = 0;
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {
-      for (let n = next++; n < made.cuts.length; n = next++) {
-        const a = await run(["--phase", "again", "--dir", dir, "--key", made.key, "--cut", String(n)]);
-        seen[n] = { stage: made.cuts[n]?.stage, at: made.cuts[n]?.at, lost: made.cuts[n]?.lost === true, ...a };
+      for (let n = next++; n < cuts.length; n = next++) {
+        const a = await run(["--phase", "again", "--dir", at, "--key", key, "--cut", String(n)]);
+        seen[n] = {
+          stage: cuts[n]?.stage,
+          at: cuts[n]?.at,
+          lost: cuts[n]?.lost === true,
+          ends: cuts[n]?.ends === true,
+          ...a,
+        };
       }
     }),
   );
@@ -288,17 +337,22 @@ try {
   result.first = made.first;
   result.last = made.last;
   result.whole = made.whole;
+  result.newest = made.newest;
   result.cuts = seen;
   result.checks = {
     // a page closed at any moment leaves a phone that starts
     starts: seen.every((s) => s.why == null && s.opened === "running"),
     // from a memory of one moment
     whole: seen.every((s) => whole.includes(String(s.from))),
+    // the older save was in the journal's second file, the one let go last by its name alone
+    turned: made.newest === "die.j0",
+    // one whose older save is left alone starts from the newest all the same
+    ends: seen.some((s) => s.ends === true) && seen.every((s) => s.ends !== true || s.from === made.last),
     // one that lost its NAND says that the session was not saved, and no other does
     said: seen.every((s) => said(s) === (s.lost === true)) && lost.every((s) => s.from === "image"),
     // what was kept whole is what the phone starts from
     kept:
-      seen.findLast((s) => s.lost !== true)?.from === made.last &&
+      seen.findLast((s) => s.lost !== true && s.ends !== true)?.from === made.last &&
       made.last !== made.first &&
       !made.last.startsWith("none"),
   };

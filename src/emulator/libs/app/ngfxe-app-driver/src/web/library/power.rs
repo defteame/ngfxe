@@ -1455,8 +1455,11 @@ const ANSWER_LOOKS: u32 = 200;
 async fn let_go(w: &Shared, mut k: Kept, dir: &PhoneDir, store: &Store, (told, ours): (bool, bool)) {
     if k.journal.is_some() {
         if ours && !k.state.behind() && put_with(store, dir, k.state.with()).await.is_ok() {
-            for p in dir.journal() {
-                let _ = store.remove(&p).await;
+            let files = dir.journal();
+            for i in k.state.let_go_order() {
+                if store.remove(&files[i]).await.is_err() {
+                    break;
+                }
             }
         }
         return;

@@ -28,7 +28,7 @@ use ngfxe_app_model::travel;
 use ngfxe_app_proto::protocol::ImportFor;
 use ngfxe_app_shell::cards::{RowKey, phone_key};
 use ngfxe_app_shell::intake;
-use ngfxe_app_shell::journal::{Committed, MediaRead};
+use ngfxe_app_shell::journal::{Committed, MediaRead, part_let_go};
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::startdie::NO_START_DIE;
 use ngfxe_app_shell::storage::Storage as _;
@@ -529,15 +529,17 @@ pub(in crate::web) struct Kept<'a> {
 
 impl ngfxe_app_shell::journal::FolderReads for Kept<'_> {
     async fn journal(&self) -> Result<Vec<Vec<u8>>, String> {
-        let mut out = Vec::new();
-        for p in &self.dir.journal() {
+        let read = async |p: &str| {
             let b = read_sure(self.store, p).await;
-            out.push(
-                b.map_err(|e| format!("{}: {e}", layout::name_of(p)))?
-                    .unwrap_or_default(),
-            );
-        }
-        Ok(out)
+            b.map_err(|e| format!("{}: {e}", layout::name_of(p)))
+        };
+        let [p0, p1] = &self.dir.journal();
+        let files = [read(p0).await?, read(p1).await?];
+        let let_go = part_let_go(files.each_ref().map(Option::is_some));
+        Ok(files
+            .into_iter()
+            .map(|b| b.filter(|_| !let_go).unwrap_or_default())
+            .collect())
     }
 
     async fn media(&self) -> Result<Option<MediaRead>, String> {

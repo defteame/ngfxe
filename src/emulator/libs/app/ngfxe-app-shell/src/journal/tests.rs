@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use super::{
     Added, COMMITTED_TRIES, Commit, Committed, FILES, FolderReads, HEAD, Journal, JournalFile, Media, MediaRead,
-    Recovered, State, With, committed, digest, newest, overlay, parse, read_committed, recover,
+    Recovered, State, With, committed, digest, let_go_order, newest, overlay, parse, read_committed, recover,
 };
 
 /// The record of commit `seq` of `blocks` of `image`, as a commit with no files makes it.
@@ -370,6 +370,32 @@ fn a_replay_never_takes_the_die_back_to_an_older_state() {
     assert!(matches!(f.commit(&mut j, &s2, &s3), Commit::NotKept(_)));
     assert_eq!(f.reopened(), s2);
     assert_eq!(f.reopened(), s2);
+}
+
+#[test]
+fn a_journal_let_go_in_part_leaves_the_state_last_kept() {
+    // the newest record in the one file or in the other, and none beside it
+    for commits in 1..=4 {
+        let f = Folder::new(&state(0));
+        let mut j = Journal::new();
+        let mut kept = state(0);
+        for n in 1..=commits {
+            let now = with(&kept, &state(n * 40), &[usize::from(n), 5]);
+            assert_eq!(f.commit(&mut j, &kept, &now), Commit::Kept);
+            kept = now;
+        }
+        // an opening finds the same file the newest
+        let found = recover(f.media(), &f.files()).unwrap().unwrap();
+        assert_eq!(
+            let_go_order(Some(found.newest.1)),
+            j.let_go_order(),
+            "{commits} commits"
+        );
+        for i in j.let_go_order() {
+            f.journal[i].truncate(0).unwrap();
+            assert_eq!(f.reopened(), kept, "{commits} commits, file {i} emptied");
+        }
+    }
 }
 
 #[test]

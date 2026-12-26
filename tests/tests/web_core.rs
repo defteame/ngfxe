@@ -1516,39 +1516,55 @@ fn a_phone_left_in_its_first_second_starts_again() {
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 
-/// A 6230 whose page goes away at any moment of its first session starts again (`opfs-stop.ts`, the TIKU family's
-/// module on the OPFS stand-in): before and after each file its start, its run and its Stop change, from a memory whose
-/// NOR and NAND are of one moment (its image, or a state kept whole). One whose NAND was never written, as an earlier
-/// ngfxe could leave it, starts from its image and says that its last session was not saved; no other says so.
+/// A 6230 whose page goes away at any moment of its first session starts again ([`cut_session`], the TIKU family's
+/// module), from a memory whose NOR and NAND are of one moment. One whose NAND was never written, as an earlier ngfxe
+/// could leave it, starts from its image and says that its last session was not saved; no other says so.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_phone_starts_again_wherever_its_first_session_was_cut() {
     let test = "web_core::a_phone_starts_again_wherever_its_first_session_was_cut";
-    let Some(die) = ngfxe_tests::die_or_skip(test, "rh12-v0550") else {
+    cut_session(test, "rh12-v0550", Some(("tiku", "ngfxe_web_machine_tiku_bg.wasm")));
+}
+
+/// The same of a 6220, whose memory is one file: never the blocks of one save over those of a later one, where the page
+/// goes away as the Stop lets the journal's two files go.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_with_one_memory_file_starts_again_wherever_its_first_session_was_cut() {
+    let test = "web_core::a_phone_with_one_memory_file_starts_again_wherever_its_first_session_was_cut";
+    cut_session(test, "rh20-0408", None);
+}
+
+/// A first session of the phone made from the die of `build`, its page gone at any moment (`opfs-stop.ts`, on the OPFS
+/// stand-in): before and after each file its start, its run and its Stop change, and as an earlier ngfxe could leave it.
+/// It starts again from its image, or from a state kept whole. `family`: its name and its module, where it has its own; a
+/// build with a NAND has it beside its die.
+fn cut_session(test: &str, build: &str, family: Option<(&str, &str)>) {
+    let Some(die) = ngfxe_tests::die_or_skip(test, build) else {
         return;
     };
     let nand = die.with_file_name("final.nand");
-    if !nand.is_file() {
+    if family.is_some() && !nand.is_file() {
         skip(test, &format!("no NAND beside {}", die.display()));
         return;
     }
-    let Some(dist) = dist_or_skip(test, &["ngfxe_web_machine_tiku_bg.wasm"], "web build") else {
+    let module = family.map_or("ngfxe_web_core_bg.wasm", |(_, module)| module);
+    let Some(dist) = dist_or_skip(test, &[module], "web build") else {
         return;
     };
     let Some(node) = node_or_skip(test) else { return };
     let scratch = TempDir::new("web-stop").expect("a scratch directory");
-    let out = Command::new(&node)
+    let mut scene = Command::new(&node);
+    scene
         .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-stop.ts"))
         .arg("--wasm")
         .arg(&dist)
         .arg("--image")
-        .arg(&die)
-        .arg("--nand")
-        .arg(&nand)
-        .args(["--family", "tiku"])
-        .env("NGFXE_TEST_TMP", scratch.path())
-        .output()
-        .expect("node runs");
+        .arg(&die);
+    if let Some((family, _)) = family {
+        scene.arg("--nand").arg(&nand).args(["--family", family]);
+    }
+    let out = scene.env("NGFXE_TEST_TMP", scratch.path()).output().expect("node runs");
     let text = String::from_utf8_lossy(&out.stdout);
     let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
         panic!(

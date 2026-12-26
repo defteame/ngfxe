@@ -108,6 +108,11 @@ pub(in crate::web) async fn settle(store: &Store, dir: &PhoneDir, wait: f64) -> 
         return Ok(None);
     }
     let found = match store.open_existing_waiting(&dir.die(), wait).await {
+        // the folder has all of it: nothing of what is left is laid over a state that may be newer
+        Some(die) if journal::part_let_go([0, 1].map(|i| journal.iter().any(|(slot, _)| *slot == i))) => {
+            die.close();
+            Ok(None)
+        }
         Some(die) => {
             let files: Vec<_> = journal.iter().map(|(_, f)| f).collect();
             let nand = nand_open(store, &dir.die(), wait).await;
@@ -156,8 +161,10 @@ pub(in crate::web) async fn settle(store: &Store, dir: &PhoneDir, wait: f64) -> 
         return Ok(found);
     }
     // written into the folder (or nothing to write): the journal emptied, then let go
-    let r = journal
+    let order = journal::let_go_order(found.map(|r| r.newest.1));
+    let r = order
         .iter()
+        .filter_map(|i| journal.iter().find(|(slot, _)| slot == i))
         .try_for_each(|(_, f)| f.truncate(0).and_then(|()| f.flush()));
     for (_, f) in &journal {
         f.close();

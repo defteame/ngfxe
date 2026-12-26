@@ -113,7 +113,8 @@ move, or one held open (the running phone's kept die), is written in place.
 The app saves the phone's memory, SIM card and clock every 10 s, at a pause, at power-off and at close.
 
 - In a browser the changed blocks, the SIM card, the clock and what a memory card got new form one journal record
-  (`ngfxe_app_shell::journal`). OPFS uses two files and IndexedDB uses one transaction. The blocks of the 6230's NAND
+  (`ngfxe_app_shell::journal`). OPFS uses two files in turn and IndexedDB uses one transaction. When the phone closes,
+  the file with the older save is emptied first, so it is never taken for the newest one. The blocks of the 6230's NAND
   are in the same record as its NOR's. A memory card's file that has to be written whole follows that write and can lag
   by one save if the browser closes during it.
 - On the desktop the app stages the files and any changes to the memory card beside their destinations.

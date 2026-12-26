@@ -25,7 +25,8 @@
 //! the die again, and its files into theirs ([`recover`]): once its record is committed, a state is the folder's whether
 //! its blocks reached the die or not. Replaying is idempotent and never moves the die back: a record reaches the die only
 //! after it is committed as the newest, so no later state is ever in the die without a newer record beside it, and the
-//! blocks a cut-short application may have left half-way are in the next record too. The journal files are then emptied.
+//! blocks a cut-short application may have left half-way are in the next record too. The journal files are then emptied,
+//! as they are when the phone closes: the one with the older record first ([`let_go_order`]).
 //!
 //! A phone that starts from another state than the folder's (a snapshot) has its die written whole and at once. The files
 //! that go with it are in a record made before that, for that die alone ([`Journal::begin`]: it names the die's digest):
@@ -476,7 +477,8 @@ pub type MediaRead = (Vec<u8>, Vec<u8>);
 /// A folder's kept die and journal as a reader of its committed state reads them ([`read_committed`]): the storage's
 /// own reads (the web's OPFS or IndexedDB, a test's files).
 pub trait FolderReads {
-    /// The journal's files as they stand, in [`FILES`]' order (an empty one where there is none).
+    /// The journal's files as they stand, in [`FILES`]' order (an empty one where there is none, or where they were being
+    /// let go: [`part_let_go`]).
     ///
     /// # Errors
     /// The storage's. A file that is there and does not read may hold the newest record: never told as an empty one.
@@ -577,6 +579,25 @@ pub fn recover<F: JournalFile>(media: Media<'_, F>, journal: &[&F]) -> Result<Op
         newest: (r.seq, slot),
         with: r.files(),
     }))
+}
+
+/// The journal's two files, by their places, in the order they are emptied once the folder holds their state: the one with
+/// the newest record (`newest`) last. The older record left alone would be taken for the newest one, and its blocks
+/// written over those of a later state. Where one is not emptied, those after it stay too.
+#[must_use]
+pub const fn let_go_order(newest: Option<usize>) -> [usize; 2] {
+    match newest {
+        Some(0) => [1, 0],
+        _ => [0, 1],
+    }
+}
+
+/// Whether a folder's journal was being let go when its page went away, by which of its two files are there. Both are made
+/// before the first record, and one is gone alone only once the folder holds all their state: what the other still has is
+/// nothing new, and may be the older record (ngfxe 0.4.6 and before removed them by their names' order alone).
+#[must_use]
+pub const fn part_let_go(there: [bool; 2]) -> bool {
+    there[0] != there[1]
 }
 
 /// What a commit came to ([`Journal::commit`]).
@@ -718,6 +739,12 @@ impl Journal {
     #[must_use]
     pub fn with(&self) -> &[With] {
         &self.with
+    }
+
+    /// The order this journal's files are emptied in ([`let_go_order`]).
+    #[must_use]
+    pub fn let_go_order(&self) -> [usize; 2] {
+        let_go_order(self.newest.map(|(_, slot)| slot))
     }
 
     /// Whether the die, or the memory card's file, is behind the newest record (its journal files then hold state they
