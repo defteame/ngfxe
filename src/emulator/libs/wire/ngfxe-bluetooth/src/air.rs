@@ -14,7 +14,8 @@
 //!
 //! Every station sends and answers the same kinds, so a phone, a PC and another phone are alike:
 //!
-//! - it says [`Body::Hello`] when it comes on the air; who holds a link with it has lost that link;
+//! - it may say [`Body::Hello`] when it comes on the air: who holds a link with it has lost that link. One that keeps
+//!   silent is found out by its answer to [`Body::Data`] or [`Body::Poll`] on a link it does not have, [`Body::Detach`];
 //! - it answers [`Body::Inquiry`] while it may be found, [`Body::NameAsk`] and [`Body::Page`] while it may be connected
 //!   to. Silence is the other answer: the asker's own timeout ends the question;
 //! - a link nothing was heard on for [`POLL_US`] is asked after ([`Body::Poll`]); one silent for its supervision timeout

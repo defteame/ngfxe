@@ -380,6 +380,8 @@ struct Room {
     ups: Vec<Update>,
     /// The two hear each other.
     near: bool,
+    /// The bytes the PC has said.
+    said: usize,
 }
 
 impl Room {
@@ -390,6 +392,7 @@ impl Room {
             pc: Pc::bluetooth(Device::default(), Duration::ZERO),
             ups: Vec::new(),
             near: true,
+            said: 0,
         }
     }
 
@@ -400,6 +403,7 @@ impl Room {
             let t = clock(self.now);
             let to = self.pc.output(t);
             let mut moved = !to.is_empty();
+            self.said += to.len();
             if self.near {
                 self.phone.air.extend(to);
             }
@@ -527,6 +531,18 @@ fn a_phone_is_found_by_its_name_and_not_when_it_hides() {
     let e = r.job(Job::Find { timeout: LOOK });
     assert_eq!(e, trouble(Trouble::NotFound));
     assert!(clock(r.now) >= LOOK && clock(r.now) < LOOK * 2);
+}
+
+/// Not one byte for a phone that asks nothing, so all it does, and what is recorded of it, is the same with the PC there
+/// and without.
+#[test]
+fn the_pc_says_nothing_unasked() {
+    let mut r = Room::new();
+    r.run(60_000, |_| false);
+    assert_eq!((r.said, r.pc.deadline()), (0, None));
+    r.phone.command(r.now, op::INQUIRY, &[0x33, 0x8B, 0x9E, 4, 0]);
+    assert!(r.run(6_000, |r| !r.phone.found.is_empty()));
+    assert!(r.said > 0);
 }
 
 #[test]
@@ -897,6 +913,19 @@ fn the_phone_out_of_reach_and_back() {
     r.pc.restored("the phone went back to a snapshot");
     r.phone = Phone::new(r.now);
     assert!(r.run(10, |r| r.end(id).is_some()));
+    r.job(push("small.jar", &bytes(4_000))).unwrap();
+    assert_eq!(r.phone.files.inbox.len(), 1);
+}
+
+/// The phone goes back to a moment it had a link in, which the PC has not: it learns so at the first thing it says.
+#[test]
+fn a_link_from_an_earlier_moment() {
+    let mut r = Room::new();
+    r.pc.push(push("big.jar", &bytes(400_000))).unwrap();
+    assert!(!r.run(4_000, |_| false));
+    assert!(r.phone.handle.is_some());
+    r.pc.restored("the phone went back to a snapshot");
+    assert!(r.run(10_000, |r| r.phone.handle.is_none()));
     r.job(push("small.jar", &bytes(4_000))).unwrap();
     assert_eq!(r.phone.files.inbox.len(), 1);
 }

@@ -6,7 +6,8 @@
 //!
 //! It is moved by its caller alone: frames in ([`Station::hears`]), the clock ([`Station::advance`]), frames out
 //! ([`Station::output`]). What it sends of data it paces as the air would ([`air::air_us`]), so a file takes the time a
-//! file takes.
+//! file takes. Until a phone asks or a job begins something it says nothing, so a phone whose Bluetooth is off is as it
+//! would be without it.
 //!
 //! **Pairing** is the outcome alone: a code from the phone is compared with this device's own, and equal ones give both
 //! sides a number to keep as their key. None of the radio's key mathematics is here.
@@ -240,6 +241,8 @@ pub struct Station {
     heard: [u8; FRAME_MAX],
     heard_n: usize,
     out: Vec<u8>,
+    /// The phone's end of the stream may be in the middle of a frame: silence goes before the next.
+    cut: bool,
     known: BTreeMap<Address, Known>,
     link: Option<Link>,
     ends: Vec<End>,
@@ -257,12 +260,13 @@ impl Station {
     #[must_use]
     pub fn new(device: Device, now: Duration) -> Station {
         let records = [Record::object_push(INBOX, "Object Push")].into();
-        let mut s = Station {
+        Station {
             device,
             now,
             heard: [0; FRAME_MAX],
             heard_n: 0,
             out: Vec::new(),
+            cut: true,
             known: BTreeMap::new(),
             link: None,
             ends: Vec::new(),
@@ -272,9 +276,7 @@ impl Station {
             pairing: None,
             records,
             events: Vec::new(),
-        };
-        s.arrive();
-        s
+        }
     }
 
     /// What it is.
@@ -283,19 +285,14 @@ impl Station {
         &self.device
     }
 
-    /// It comes on the air: the stream may be cut anywhere, and nobody has a link with it.
-    fn arrive(&mut self) {
-        self.out.clear();
-        self.out.extend_from_slice(&QUIET);
-        self.say(EVERYONE, Body::Hello);
-    }
-
     /// The phone went back to an earlier moment: what was on the air is lost, and every link. The keys stay, as the
-    /// device's own memory does.
+    /// device's own memory does. Nothing is said of it: a phone with a link from that moment learns that it is over from
+    /// the answer to whatever it says next.
     pub fn replug(&mut self) {
         self.heard_n = 0;
         self.lose();
-        self.arrive();
+        self.out.clear();
+        self.cut = true;
     }
 
     /// It leaves the air: its link is ended first. The frames that say so are in [`Station::output`].
@@ -360,6 +357,9 @@ impl Station {
     // --- the air ----------------------------------------------------------------------------------------------------
 
     fn say(&mut self, to: Address, body: Body<'_>) {
+        if core::mem::take(&mut self.cut) {
+            self.out.extend_from_slice(&QUIET);
+        }
         let from = self.device.address;
         self.out.extend_from_slice(&Frame { to, from, body }.write());
     }
