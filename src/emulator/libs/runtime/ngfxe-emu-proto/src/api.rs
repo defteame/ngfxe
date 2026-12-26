@@ -304,6 +304,15 @@ pub enum Command {
     /// none: in a session whose host doesn't keep the mailbox ([`crate::options::CellOptions::mailbox`]), once a mail
     /// has come, or past what the service holds, it is dropped with a line saying why.
     MailboxBack(Mailbox),
+    /// A flash text, which the phone shows as it comes and does not keep by itself. Slot: item 17g, as `--flash-in`; a
+    /// session without the push server (`--net push=on`) drops it with a line, and the network one it cannot send
+    /// ([`crate::sms::parts`]).
+    FlashIn {
+        /// The sender: a number or a name ([`crate::sms::sender`]).
+        from: String,
+        /// The text.
+        text: String,
+    },
 }
 
 /// Something the session tells the frontend, drained in order. Every printed line is an event carrying the run's exact

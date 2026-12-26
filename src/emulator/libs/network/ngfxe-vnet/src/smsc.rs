@@ -11,7 +11,8 @@
 //!
 //! A text longer than one message is held, and goes, as its parts ([`ngfxe_emu_core::sms::parts`]), each a short
 //! message of its own under a concatenation header. The phone puts them together. A text for a program in the phone that
-//! waits at a port ([`Vnet::port_to_ms`]) has the port in that header, and the phone gives it to the program.
+//! waits at a port ([`Vnet::port_to_ms`]) has the port in that header, and the phone gives it to the program. A flash
+//! text ([`Vnet::flash_to_ms`]) says so in TP-DCS, and the phone shows it as it comes.
 //!
 //! A phone may take what is for a program of its own before that program is up, and lose it. For such a phone
 //! ([`Handset::port_wait_s`](crate::ota::Handset::port_wait_s)) the service centre holds what came while it was off for
@@ -43,6 +44,17 @@ pub const SC_RETRY_S: [u64; 3] = [30, 60, 120];
 /// wait is no retry's.
 const SETTLING: u32 = u32::MAX;
 
+/// Whom a text is for in the phone.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum To {
+    /// Its user, who finds it among the messages.
+    User,
+    /// Its user at once: a flash text.
+    Screen,
+    /// The program that waits at a port.
+    Port(u16),
+}
+
 /// A short message the service centre holds for the subscriber, in fixed buffers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct HeldSms {
@@ -60,9 +72,9 @@ const READY: u8 = 0x01;
 /// and received (TP-SCTS). No text begins so either.
 const REPORT: u8 = 0x02;
 
-/// A held message whose user data is ready made: one part of a longer text, or a text of one message that ASCII does
-/// not hold. After [`READY`]: the part's number and the parts (1 of 1 for a text of one message), TP-DCS, TP-UDHI,
-/// TP-UDL, the octets in use, the octets.
+/// A held message whose user data is ready made: one part of a longer text, a text of one message that ASCII does not
+/// hold, a flash text or one for a port. After [`READY`]: the part's number and the parts (1 of 1 for a text of one
+/// message), TP-DCS, TP-UDHI, TP-UDL, the octets in use, the octets.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Ready {
     /// This part's number, from 1.
@@ -321,29 +333,39 @@ impl Vnet {
     /// with a line and nothing queued, when `from` is neither a number nor a name ([`ngfxe_emu_core::sms::sender`]),
     /// `text` takes more than [`PARTS_MAX`] or the queue has no room for all of them.
     pub fn sms_to_ms(&mut self, fx: &mut Effects, from: &[u8], text: &str) -> bool {
-        self.text_to_ms(fx, from, None, text)
+        self.text_to_ms(fx, from, To::User, text)
+    }
+
+    /// Queues a flash text, as [`Vnet::sms_to_ms`] one the phone keeps: it shows this one at once, and keeps it only if
+    /// its user asks for that.
+    pub fn flash_to_ms(&mut self, fx: &mut Effects, from: &[u8], text: &str) -> bool {
+        self.text_to_ms(fx, from, To::Screen, text)
     }
 
     /// Queues a text for the program in the phone that waits at `port`, as [`Vnet::sms_to_ms`] one for its user. It
     /// comes from the same port, as from the same program in another phone. False too for port 0, which is none.
     pub fn port_to_ms(&mut self, fx: &mut Effects, from: &[u8], port: u16, text: &str) -> bool {
-        self.text_to_ms(fx, from, Some(port), text)
+        self.text_to_ms(fx, from, To::Port(port), text)
     }
 
-    /// [`Vnet::sms_to_ms`], or [`Vnet::port_to_ms`] with a port.
-    fn text_to_ms(&mut self, fx: &mut Effects, from: &[u8], port: Option<u16>, text: &str) -> bool {
+    /// [`Vnet::sms_to_ms`], [`Vnet::flash_to_ms`] or [`Vnet::port_to_ms`].
+    fn text_to_ms(&mut self, fx: &mut Effects, from: &[u8], to: To, text: &str) -> bool {
         let from = cstr(from);
-        let cut = if port.is_some() { port_parts(text) } else { parts(text) };
-        let whom = fmt::from_fn(|f| match port {
-            Some(port) => write!(f, "the phone's port {port}"),
-            None => f.write_str("the phone"),
+        let cut = match to {
+            To::User | To::Screen => parts(text),
+            To::Port(_) => port_parts(text),
+        };
+        let whom = fmt::from_fn(|f| match to {
+            To::User => f.write_str("the phone"),
+            To::Screen => f.write_str("the phone's screen"),
+            To::Port(port) => write!(f, "the phone's port {port}"),
         });
         let alphabet = cut.alphabet();
         let of = cut.clone().count();
         let held = self.mt_n as usize;
         let why_not = if from.len() >= ADDR_MAX + 2 || sms::tp_sender(from, &mut [0; 16]) == 0 {
             Some("that is neither a number nor a name")
-        } else if port == Some(0) {
+        } else if matches!(to, To::Port(0)) {
             Some("there is no such port")
         } else if of > PARTS_MAX {
             Some("the text is too long")
@@ -356,7 +378,7 @@ impl Vnet {
             vout!(self, fx, "NET  sms for {whom} from {}: {why}", CStr(from));
             return false;
         }
-        if port.is_none() && of == 1 && is_plain(text) {
+        if matches!(to, To::User) && of == 1 && is_plain(text) {
             let s = &mut self.mt[held];
             ie::strcpy(&mut s.from, from);
             ie::strcpy(&mut s.text, text.as_bytes());
@@ -366,15 +388,18 @@ impl Vnet {
             for (i, part) in cut.enumerate() {
                 let seq = i as u8 + 1;
                 let mut ies = Vec::new();
-                if let Some(port) = port {
+                if let To::Port(port) = to {
                     ies.extend_from_slice(&sms::ie_ports16(port, port));
                 }
                 if of > 1 {
                     ies.extend_from_slice(&sms::ie_concat8(reference, of as u8, seq));
                 }
-                let Some(data) = sms::text_data(part, alphabet, &ies) else {
+                let Some(mut data) = sms::text_data(part, alphabet, &ies) else {
                     return false;
                 };
+                if matches!(to, To::Screen) {
+                    data.dcs |= sms::DCS_CLASS0;
+                }
                 let r = Ready {
                     seq,
                     of: of as u8,

@@ -189,7 +189,7 @@ pub fn options(g: &mut G) -> SessionOptions {
     o.net.cell.mailbox = g.b();
     o.net.host = g.vec(16, |g| NetHostEvent {
         at: g.u(),
-        what: match g.n(9) {
+        what: match g.n(10) {
             0 => NetHost::Sms {
                 from: g.s(),
                 text: g.s(),
@@ -218,6 +218,10 @@ pub fn options(g: &mut G) -> SessionOptions {
                 from: g.s(),
                 kind: g.pick(&crate::smart::Smart::ALL),
                 content: g.s(),
+            },
+            8 => NetHost::Flash {
+                from: g.s(),
+                text: g.s(),
             },
             _ => NetHost::Hangup,
         },
@@ -442,7 +446,7 @@ pub fn relay_answer(g: &mut G) -> RelayAnswer {
 }
 
 /// How many variants [`Command`] has: [`command`] draws each, numbered as [`command_variant`] numbers them.
-pub const COMMAND_VARIANTS: u64 = 36;
+pub const COMMAND_VARIANTS: u64 = 37;
 
 /// A command, any of its [`COMMAND_VARIANTS`] variants.
 pub fn command(g: &mut G) -> Command {
@@ -566,7 +570,11 @@ pub fn command(g: &mut G) -> Command {
             again: g.b(),
         },
         34 => Command::SyncBack(g.bytes(64)),
-        _ => Command::MailboxBack(mailbox(g)),
+        35 => Command::MailboxBack(mailbox(g)),
+        _ => Command::FlashIn {
+            from: g.s(),
+            text: g.s(),
+        },
     }
 }
 
@@ -667,6 +675,7 @@ pub fn command_variant(c: &Command) -> u64 {
         Command::SyncIn { .. } => 33,
         Command::SyncBack(_) => 34,
         Command::MailboxBack(_) => 35,
+        Command::FlashIn { .. } => 36,
     }
 }
 

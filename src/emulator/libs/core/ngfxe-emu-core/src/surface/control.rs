@@ -55,6 +55,8 @@ pub enum HostKind {
     },
     /// The network sends the phone a special text: a card, a tone, a logo, a picture message, a bookmark.
     Smart(crate::smart::Smart),
+    /// The network has a flash text, which the phone shows as it comes.
+    Flash,
 }
 
 /// An event of the network's host script (`--sms-in`, `--call-in`, `--hangup`, a session's command), done by the

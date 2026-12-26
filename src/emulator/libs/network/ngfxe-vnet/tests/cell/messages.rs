@@ -491,6 +491,51 @@ impl T {
     }
 }
 
+/// A flash text is one of class 0 (23.038 s4), in either alphabet and in each part of a longer one. An ordinary text
+/// and one for a port have no class.
+#[test]
+fn a_flash_text_says_its_class() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    let long: String = ('a'..='z').cycle().take(161).collect();
+    assert!(t.n.flash_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    assert!(t.n.flash_to_ms(&mut t.fx, b"+15551234", "Їжак"));
+    assert!(t.n.flash_to_ms(&mut t.fx, b"+15551234", &long));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    assert!(t.n.port_to_ms(&mut t.fx, b"+15551234", 5000, "Hi"));
+    assert_eq!(t.n.mt_n, 6);
+    let tpdus = t.ms_take_batch(51 * 43 + 5, 6);
+    // TP-DCS after TP-OA (one octet, seven for the number) and TP-PID
+    let dcs: Vec<u8> = tpdus.iter().map(|t| t[8]).collect();
+    assert_eq!(dcs, [0x10, 0x18, 0x10, 0x10, 0x00, 0x00]);
+    assert_eq!(delivered(&tpdus[0]), (String::from("Hi"), None));
+    roundtrip(&mut t);
+}
+
+/// A flash text is for the phone's user: it goes as the phone registers, while what is for the phone's programs waits
+/// until they are up ([`Handset::port_wait_s`]). One that comes behind such a message goes after it, as any text does.
+///
+/// [`Handset::port_wait_s`]: ngfxe_vnet::Handset::port_wait_s
+#[test]
+fn a_flash_text_does_not_wait_for_the_phone_s_programs() {
+    let hz = 26_000_000u64;
+    let flash = |t: &mut T| t.n.flash_to_ms(&mut t.fx, b"+15551234", "Hi");
+    let mut t = T::with(&programs_up_after(15, false));
+    assert!(flash(&mut t) && card(&mut t));
+    t.register_ms(false, true);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (PAGE_TRIES, 15 * hz));
+    let first = t.ms_take_sms(51 * 43 + 5);
+    assert_eq!((first[8], t.n.mt_n, t.n.page_left), (0x10, 1, 0), "the card waits");
+    assert!(flash(&mut t));
+    assert_eq!((t.n.mt_n, t.n.page_left), (2, 0), "behind the card");
+    t.n.pump(&mut t.fx, 15 * hz);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (PAGE_TRIES, 0));
+    let _ = t.n.clock(15 * hz);
+    let dcs: Vec<u8> = t.ms_take_batch(51 * 143 + 5, 2).iter().map(|m| m[8]).collect();
+    assert_eq!(dcs[1], 0x10);
+    assert_eq!(t.n.mt_n, 0);
+}
+
 /// A text from a name: the phone is told the name as the text's originator (23.040 s9.1.2.5, alphanumeric).
 #[test]
 fn a_text_may_come_from_a_name() {

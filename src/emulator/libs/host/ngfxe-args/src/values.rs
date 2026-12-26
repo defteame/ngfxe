@@ -456,7 +456,7 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
 }
 
 /// What a host event is (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--service-in`,
-/// `--broadcast-in`, `--port-in`, `--smart-in`).
+/// `--broadcast-in`, `--port-in`, `--smart-in`, `--flash-in`).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum HostKind {
     /// `--sms-in STEP:FROM:TEXT`.
@@ -475,6 +475,8 @@ pub enum HostKind {
     Port,
     /// `--smart-in STEP:FROM:KIND:CONTENT` (not a classic flag).
     Smart,
+    /// `--flash-in STEP:FROM:TEXT` (not a classic flag).
+    Flash,
 }
 
 impl HostKind {
@@ -482,7 +484,7 @@ impl HostKind {
     #[must_use]
     pub const fn want(self) -> &'static str {
         match self {
-            HostKind::Sms => "STEP:FROM:TEXT",
+            HostKind::Sms | HostKind::Flash => "STEP:FROM:TEXT",
             HostKind::Call => "STEP:FROM",
             HostKind::Hangup => "STEP[:NUMBER]",
             HostKind::Settings => {
@@ -540,20 +542,20 @@ pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
     let c1 = b.iter().position(|&x| x == b':');
     let c2 = c1.and_then(|a| b[a + 1..].iter().position(|&x| x == b':').map(|p| a + 1 + p));
     match kind {
-        HostKind::Sms => {
+        HostKind::Sms | HostKind::Flash => {
             let (c1, c2) = (c1?, c2?);
             let at = net_steps(&b[..c1])?;
             let (from, text) = (&spec[c1 + 1..c2], &spec[c2 + 1..]);
             if sender(from).is_none() || parts(text).count() > PARTS_MAX {
                 return None;
             }
-            Some(NetHostEvent {
-                at,
-                what: NetHost::Sms {
-                    from: String::from(from),
-                    text: String::from(text),
-                },
-            })
+            let (from, text) = (String::from(from), String::from(text));
+            let what = if kind == HostKind::Flash {
+                NetHost::Flash { from, text }
+            } else {
+                NetHost::Sms { from, text }
+            };
+            Some(NetHostEvent { at, what })
         }
         HostKind::Call => {
             let c1 = c1?;

@@ -539,8 +539,8 @@ fn the_power_press_reads_the_boards_start_and_the_starts_own_hold() {
     assert_eq!((s.start_hold_ms(), s.start_held_until_ms()), (8_000, None));
 }
 
-/// A log says at its start whether it may hold a service message, a text for a port or a special text (`net.push`), so a
-/// session without the push server takes none: a line says so for each, and nothing is logged.
+/// A log says at its start whether it may hold a service message, a text for a port, a special text or a flash text
+/// (`net.push`), so a session without the push server takes none: a line says so for each, and nothing is logged.
 #[test]
 fn what_the_push_server_sends_needs_it() {
     let all = [
@@ -558,6 +558,10 @@ fn what_the_push_server_sends_needs_it() {
             from: String::from("+15550100"),
             kind: Smart::Tone,
             content: String::from("Up:d=8:c,e,g"),
+        },
+        Command::FlashIn {
+            from: String::from("+15550100"),
+            text: String::from("Look up"),
         },
     ];
     let given = |push: bool| {
@@ -582,7 +586,7 @@ fn what_the_push_server_sends_needs_it() {
     let (lines, log) = given(false);
     assert!(log.is_empty(), "{log:?}");
     assert!(
-        lines.len() == 3 && lines.iter().all(|(_, l)| l.contains("no push server: --net push=on")),
+        lines.len() == 4 && lines.iter().all(|(_, l)| l.contains("no push server: --net push=on")),
         "{lines:?}"
     );
 }

@@ -76,6 +76,7 @@ const CASES: &[(&str, &[Case])] = &[
         "smart-in",
         &[(&["img", "--smart-in", "100M:+15551234:tone:Up:d=8:c"], Takes)],
     ),
+    ("flash-in", &[(&["img", "--flash-in", "100M:+15551234:hi"], Takes)]),
     ("call-in", &[(&["img", "--call-in", "100M:+15551234"], Takes)]),
     ("hangup", &[(&["img", "--hangup", "100M"], Takes)]),
     ("settings-in", &[(&["img", "--settings-in", "100M"], Takes)]),

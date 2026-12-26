@@ -150,7 +150,7 @@ fn host_event(r: &mut Rng) -> NetHostEvent {
         let n = r.range(1, 20);
         format!("{plus}{}", digits(r, n))
     };
-    let what = match r.below(9) {
+    let what = match r.below(10) {
         4 => NetHost::HangupOf { peer: from(r) },
         5 => {
             let opens = r.chance(30);
@@ -182,6 +182,10 @@ fn host_event(r: &mut Rng) -> NetHostEvent {
             from: from(r),
             kind: ngfxe_emu_proto::smart::Smart::Bookmark,
             content: String::from("http://a.operator:80/ News: two"),
+        },
+        9 => NetHost::Flash {
+            from: from(r),
+            text: String::from("Look up: now"),
         },
         3 => NetHost::Settings {
             format: if r.chance(50) {
@@ -233,7 +237,7 @@ fn options(r: &mut Rng, valid_late: bool) -> SessionOptions {
         // the flag switches the push server on
         o.net.cell.push |= matches!(
             e.what,
-            NetHost::Service { .. } | NetHost::Port { .. } | NetHost::Smart { .. }
+            NetHost::Service { .. } | NetHost::Port { .. } | NetHost::Smart { .. } | NetHost::Flash { .. }
         );
         o.net.cell.broadcast |= matches!(e.what, NetHost::Broadcast { .. });
         o.net.host.push(e);

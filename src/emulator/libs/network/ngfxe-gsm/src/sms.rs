@@ -243,6 +243,9 @@ pub const DCS_8BIT: u8 = 0x04;
 pub const DCS_8BIT_CLASS1: u8 = 0xF5;
 /// TP-DCS: UCS-2, no message class (23.038 s4, coding group `00xx`: bits 3..2 `10`).
 pub const DCS_UCS2: u8 = 0x08;
+/// In TP-DCS over a text's alphabet: class 0, a flash text, which the phone shows at once and does not keep by itself
+/// (23.038 s4, coding group `00xx`: bit 4 says that bits 1..0 hold the class).
+pub const DCS_CLASS0: u8 = 0x10;
 /// TP-More-Messages-to-Send in an SMS-DELIVER's first octet (23.040 s9.2.3.2): set, no more messages wait for the MS
 /// in this service centre; clear, more do. [`deliver`] and [`deliver_data`] set it; the service centre clears it on all
 /// but the last of the messages it sends on one connection.
@@ -336,7 +339,7 @@ pub fn status_report(mr: u8, to: &[u8], scts: &[u8; 7], dt: &[u8; 7], st: u8, o:
 /// One message of a text as it lies in the TPDU: how its user data reads, and the octets.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct TextData {
-    /// TP-DCS: the default alphabet or UCS-2, no message class.
+    /// TP-DCS: the default alphabet or UCS-2, no message class ([`text_data`]); with [`DCS_CLASS0`] a flash text.
     pub dcs: u8,
     /// TP-UDHI: `ud` begins with a header.
     pub udhi: bool,

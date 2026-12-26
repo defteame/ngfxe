@@ -70,7 +70,8 @@ pub fn entry_of(command: &Command) -> Option<ReplayEntry> {
         | Command::ServiceIn { .. }
         | Command::BroadcastIn { .. }
         | Command::PortIn { .. }
-        | Command::SmartIn { .. } => Some(ReplayEntry::Command(command.clone())),
+        | Command::SmartIn { .. }
+        | Command::FlashIn { .. } => Some(ReplayEntry::Command(command.clone())),
     }
 }
 

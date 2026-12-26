@@ -279,7 +279,7 @@ pub struct CellOptions {
     /// `push=on` or `off` (the default): the operator's push server. The phone gets its service messages
     /// ([`NetHost::Service`], [`crate::api::Command::ServiceIn`]), with the internet, and a program in the phone the
     /// texts for its port ([`NetHost::Port`], [`crate::api::Command::PortIn`]); special texts too ([`NetHost::Smart`],
-    /// [`crate::api::Command::SmartIn`]).
+    /// [`crate::api::Command::SmartIn`]), and flash texts ([`NetHost::Flash`], [`crate::api::Command::FlashIn`]).
     pub push: bool,
     /// `broadcast=on`: cell broadcast; off by default. The cell sends its texts to every phone in it, the area's name
     /// first ([`NetHost::Broadcast`], [`crate::api::Command::BroadcastIn`]).
@@ -551,6 +551,14 @@ pub enum NetHost {
         kind: crate::smart::Smart,
         /// What it holds ([`crate::smart::smart`]).
         content: String,
+    },
+    /// `--flash-in STEP:FROM:TEXT`: the service centre has a flash text for the phone, one it shows as it comes (the
+    /// network needs `push=on`, which the flag switches on).
+    Flash {
+        /// The originator: a number or a name ([`crate::sms::sender`]).
+        from: String,
+        /// The text, of at most [`crate::sms::PARTS_MAX`] messages ([`crate::sms::parts`]).
+        text: String,
     },
 }
 

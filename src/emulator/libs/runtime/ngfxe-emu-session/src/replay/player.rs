@@ -45,6 +45,7 @@ pub fn is_network(r: &ReplayRecord) -> bool {
                 | Command::BroadcastIn { .. }
                 | Command::PortIn { .. }
                 | Command::SmartIn { .. }
+                | Command::FlashIn { .. }
         )
     )
 }
