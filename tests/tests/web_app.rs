@@ -460,6 +460,28 @@ fn a_dialog_over_home_follows_a_window_made_narrower() {
     }
 }
 
+/// The top bar at every width of a page from 320 to 1600 px (`test/bar-widths.mjs`), at pixel ratios from 1 to 1.75, on
+/// Home, on a model's page with the names of the phones the app draws, and over a running phone; a visitor's under the
+/// mouse and under a finger, and the bar at its fullest, with the environment's badges: what gives way settles in one
+/// round at each width, before the first frame there, and is the same from either side; nothing runs past the bar's
+/// end, the page takes no scrollbar for it, and is never empty. On the demo core.
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn the_top_bar_settles_at_every_width_with_every_phones_name() {
+    let test = "web_app::the_top_bar_settles_at_every_width_with_every_phones_name";
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for r in e2e(&node, &serve(&dist), &[], &["bar-widths"]) {
+        say(&format!("{test}: {r}"));
+        assert_eq!(r["ok"], true, "{test}: {r}");
+    }
+}
+
 /// *Try other projects* (`e2e-ui.mjs`'s `other-emulators`): on Home under a mouse, the top bar's link opens its
 /// dialog by a click and by the keyboard, the DCT-3 emulator's card with its site and its source, each a new tab named
 /// whole for a screen reader; Escape closes it and the keyboard is back on the link. On phones' windows under a finger

@@ -247,7 +247,7 @@ export function PhoneTopBar({
   // the toasts' band in the bar (`../stage/toastBands.ts`): where it stands, or would stand when back in the immersive
   // view
   const bar = useRef<HTMLElement>(null);
-  const away = useGiveWay(bar, GIVE_WAY);
+  const away = useGiveWay(bar, GIVE_WAY, toggle);
   // a toast in that band: the name fades out meanwhile (still said to assistive technology)
   const toastOver = useToastOverBar();
   useToastBand("top", (rest) => {

@@ -218,16 +218,13 @@ describe("the desktop's shell", () => {
     ];
     // the bar measured by hand: `room` wide, its content 600 px and what each part still shown takes (896 with all)
     const measured = (room: number) => {
-      const top = (el: HTMLElement) => el.hasAttribute("data-top-bar");
-      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
-        return top(this) ? room : 0;
-      });
-      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
-        if (!top(this)) return 0;
-        return Math.max(
-          room,
-          parts.reduce((sum, [shown, takes]) => sum + (shown(this) ? takes : 0), 600),
-        );
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        if (this.hasAttribute("data-top-bar")) return new DOMRect(0, 0, room, 48);
+        const top = this.parentElement;
+        // its last item ends where its content does
+        if (top?.hasAttribute("data-top-bar") !== true || this !== top.lastElementChild) return new DOMRect();
+        const content = parts.reduce((sum, [shown, takes]) => sum + (shown(top) ? takes : 0), 600);
+        return new DOMRect(0, 0, content, 32);
       });
     };
     try {

@@ -36,18 +36,16 @@ function shown(el: Element | null): boolean {
   return el !== null;
 }
 
-/** The bar measured by hand: `room` wide, its content `base` and what each part it still shows takes (`parts`, by a
- *  selector of the part), every other element of the page as wide as its room. */
+/** The bar measured by hand: `room` wide, its last item ending where `base` and what each part it still shows takes
+ *  (`parts`, by a selector of the part) end, every other element of the page nowhere. */
 function measured(room: number, base: number, parts: [string, number][]) {
-  const bar = (el: HTMLElement) => el.hasAttribute("data-top-bar");
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
-    return bar(this) ? room : 0;
-  });
-  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
-    if (!bar(this)) return 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.hasAttribute("data-top-bar")) return new DOMRect(0, 0, room, 48);
+    const bar = this.parentElement;
+    if (bar?.hasAttribute("data-top-bar") !== true || this !== bar.lastElementChild) return new DOMRect();
     let content = base;
-    for (const [part, takes] of parts) if (shown(this.querySelector(part))) content += takes;
-    return Math.max(room, content);
+    for (const [part, takes] of parts) if (shown(bar.querySelector(part))) content += takes;
+    return new DOMRect(0, 0, content, 32);
   });
 }
 
@@ -81,6 +79,8 @@ describe("Home's bar with a way back", () => {
     // the tests' page lays nothing out: the bar's content no wider than its room, nothing gives way
     expect(document.querySelector("[data-top-bar]")).toHaveAttribute("data-give-way", "0");
     expect(shown(screen.getByRole("button", { name: "Skin editor" }))).toBe(true);
+    // what runs past its end as it gives way never gives the page scrollbars, which would take of its room
+    expect(document.querySelector("[data-top-bar]")?.parentElement).toHaveClass("overflow-x-clip");
   });
 
   it("gives way where it has no room, in order: Skin editor's word, the links out, Overrides, the environment's name, Credits, Guide, never the Skins tool", async () => {

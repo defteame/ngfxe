@@ -25,6 +25,8 @@
 //   kit, audit, touch-ui, jank, toasts, motion, rings, scheme, press-fill, ring-room, offer-room, narrower  the design
 //            system (`./e2e-ui.mjs`)
 //   other-emulators  *Try other projects*' dialog by a click, a key and a finger, its links (`./e2e-ui.mjs`)
+//   bar-widths  (--names, --pages, --rounds) the top bar at every width of the window with the phones' names, on Home
+//            and over a running phone: settled in one round at each (`./bar-widths.mjs`)
 //   log-burst  a burst of 500 log lines a tick for 10 s (`?core=demo&logs=N`): no exception, the demo's ticks at ≥ 50 %
 //            of their rate, the log's tail the latest lines; first, the desktop's stage and status bar (one line, its
 //            network item opening Status and its speed item Actions, the phone's box unchanged)
@@ -212,6 +214,7 @@ import { cardContentScene } from "./card-content.mjs";
 import { cardExport } from "./card-export.mjs";
 import { cardDeleteScene } from "./card-delete.mjs";
 import { cardHandsOn } from "./card-handson.mjs";
+import { barWidths } from "./bar-widths.mjs";
 import { bfcacheScenes } from "./bfcache.mjs";
 import { closedPage } from "./closed-page.mjs";
 import { immersive } from "./immersive.mjs";
@@ -5675,6 +5678,7 @@ const all = {
   "offer-room": design.offerRoom,
   narrower: design.narrower,
   "other-emulators": design.otherEmulators,
+  "bar-widths": () => barWidths({ page, url, opt }),
   scheme: design.scheme,
   "press-fill": design.pressFill,
   boot: test_boot,

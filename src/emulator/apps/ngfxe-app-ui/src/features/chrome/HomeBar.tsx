@@ -64,7 +64,7 @@ export function HomeBar({
   // alone): *Try other projects*, the source, the website (the wordmark links to it too); then *Overrides* and the
   // environment's name; then Credits and last Guide; never Skin editor or Privacy
   const bar = useRef<HTMLElement>(null);
-  const away = useGiveWay(bar, GIVE_WAY);
+  const away = useGiveWay(bar, GIVE_WAY, phoneShaped);
   const words = away >= 1 ? "hidden" : "";
   const shown = { emulators: away < 2, source: away < 3, site: away < 4, credits: away < 7, guide: away < 8 };
   // the links away from the bar, in the Settings menu (the desktop app's bar has neither the website nor the source)
@@ -78,71 +78,75 @@ export function HomeBar({
     emulators: !shown.emulators,
   };
   return (
-    <TopBar ref={bar} giveWay={away}>
-      <h1 className="contents">
-        <Brand badgesAway={Math.max(0, away - 4)} />
-      </h1>
-      {/* the page's title keeps its room while Skin editor's word and the links out (the other projects, the source,
-          the website) are in the bar: they give way before it does */}
-      {children !== undefined ? (
-        <BarCrumb title={title} kept={away < 4}>
-          {children}
-        </BarCrumb>
-      ) : null}
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        {/* Skin editor: word and icon where the bar has room, the icon alone where it has not; in sight at every width
-            (the Skins page's door; the palette's *Skin editor* opens it too) */}
-        {skins ? (
-          <span className="flex" data-give-way-part="skins">
-            <Tip tip="Skin editor" off={skinsWordShown}>
+    // what runs past the bar's end as it gives way is cut here and gives the page no scrollbars: they would take 8 px
+    // of the bar's own room (`./giveWay.ts`)
+    <div className="shrink-0 overflow-x-clip">
+      <TopBar ref={bar} giveWay={away}>
+        <h1 className="contents">
+          <Brand badgesAway={Math.max(0, away - 4)} />
+        </h1>
+        {/* the page's title keeps its room while Skin editor's word and the links out (the other projects, the source,
+            the website) are in the bar: they give way before it does */}
+        {children !== undefined ? (
+          <BarCrumb title={title} kept={away < 4}>
+            {children}
+          </BarCrumb>
+        ) : null}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {/* Skin editor: word and icon where the bar has room, the icon alone where it has not; in sight at every width
+              (the Skins page's door; the palette's *Skin editor* opens it too) */}
+          {skins ? (
+            <span className="flex" data-give-way-part="skins">
+              <Tip tip="Skin editor" off={skinsWordShown}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn("min-w-control-sm", finger)}
+                  aria-label="Skin editor"
+                  onClick={() => {
+                    store.getState().openSkins();
+                  }}
+                >
+                  <SwatchBookIcon />{" "}
+                  <span ref={skinsWord} className={words} data-bar-word="">
+                    Skin editor
+                  </span>
+                </Button>
+              </Tip>
+            </span>
+          ) : null}
+          {/* the links after Skin editor, a rule either side, each its words; under 360 px the website is left to the
+              wordmark, which links to it too; where the bar has no room each gives way whole into the Settings menu, in
+              the order above (never Privacy), and the rules with them where they part nothing else */}
+          <ProjectLinks
+            shown={shown}
+            hidden={{ site: "@max-[22.5rem]/page:hidden" }}
+            rule={skins ? undefined : "hidden"}
+            after={away >= GIVE_WAY && !privacy ? "hidden" : "@max-[30rem]/page:hidden"}
+            privacy={privacy}
+          />
+          {/* the keyboard tools are not on a phone-shaped window, as on a phone's view (an attached keyboard's Ctrl+K
+              opens the palette, the key map's editor in it), nor on any phone-sized one, so the links keep their room */}
+          <span className={cn("flex items-center gap-1.5 @max-[40rem]/page:hidden", phoneShaped && "hidden")}>
+            {/* a field from 768 px on, from 1024 px where the bar holds a page title too */}
+            <PaletteHint {...hint} from={titled ? "page-5xl" : "page-3xl"} />
+            <Tip tip="Edit keyboard map">
               <Button
                 variant="ghost"
-                size="sm"
-                className={cn("min-w-control-sm", finger)}
-                aria-label="Skin editor"
+                size="icon-sm"
+                className={finger}
+                aria-label="Edit keyboard map…"
                 onClick={() => {
-                  store.getState().openSkins();
+                  store.getState().openDialog("editor");
                 }}
               >
-                <SwatchBookIcon />{" "}
-                <span ref={skinsWord} className={words} data-bar-word="">
-                  Skin editor
-                </span>
+                <KeyboardIcon />
               </Button>
             </Tip>
           </span>
-        ) : null}
-        {/* the links after Skin editor, a rule either side, each its words; under 360 px the website is left to the
-            wordmark, which links to it too; where the bar has no room each gives way whole into the Settings menu, in
-            the order above (never Privacy), and the rules with them where they part nothing else */}
-        <ProjectLinks
-          shown={shown}
-          hidden={{ site: "@max-[22.5rem]/page:hidden" }}
-          rule={skins ? undefined : "hidden"}
-          after={away >= GIVE_WAY && !privacy ? "hidden" : "@max-[30rem]/page:hidden"}
-          privacy={privacy}
-        />
-        {/* the keyboard tools are not on a phone-shaped window, as on a phone's view (an attached keyboard's Ctrl+K
-            opens the palette, the key map's editor in it), nor on any phone-sized one, so the links keep their room */}
-        <span className={cn("flex items-center gap-1.5 @max-[40rem]/page:hidden", phoneShaped && "hidden")}>
-          {/* a field from 768 px on, from 1024 px where the bar holds a page title too */}
-          <PaletteHint {...hint} from={titled ? "page-5xl" : "page-3xl"} />
-          <Tip tip="Edit keyboard map">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className={finger}
-              aria-label="Edit keyboard map…"
-              onClick={() => {
-                store.getState().openDialog("editor");
-              }}
-            >
-              <KeyboardIcon />
-            </Button>
-          </Tip>
-        </span>
-        <ThemeMenu className={finger} links={links} />
-      </div>
-    </TopBar>
+          <ThemeMenu className={finger} links={links} />
+        </div>
+      </TopBar>
+    </div>
   );
 }

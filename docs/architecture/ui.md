@@ -753,6 +753,10 @@ a time (`useGiveWay`):
 *Skin editor* never gives way (the Skins page's door: the Settings menu has no *Skin editor…*), nor does *Privacy*. A
 phone-shaped window has no keyboard tools.
 
+What gives way depends on the window's width and the bar's content alone: at each change the bar starts whole and takes
+parts away until it fits, before the frame is drawn. A bar the window brought to a width holds the same as one opened
+there. What runs past its end meanwhile is cut at the bar, so it never gives the page scrollbars.
+
 These pages' status bar stands only while it has something to say (the core's news, *Loading…*, an error, a
 development build's diagnostics mark), at every window and in both densities. Its row is at the window's foot then, the
 page keeping its own bottom padding meanwhile, so nothing above it moves. While it is away its words are still a live
