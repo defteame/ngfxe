@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The 7610's Bluetooth chip as 7.0642.0's driver meets it: the reset and CTS, the link's two packets, the start (ready,
+//! a key, the warm reset, the version, the address's key), the padding, the controller behind it, data both ways, sleep
+//! and wake on the lines, and the section.
+
+use ngfxe_bluetooth::air::{self, Body, Frame};
+use ngfxe_emu_state::{load, save};
+use ngfxe_part_wireless::bluecore2::{
+    ANSWER_US, BOOT_US, BUFFERS, BUSY_US, BlueCore2, Config, READY_US, STATE_VERSION, VERSION_TJA4, WAKE_US,
+};
+
+/// The WD2 node's steps a second.
+const HZ: u64 = 26_000_000;
+
+/// `us` microseconds in the node's steps.
+const fn us(us: u64) -> u64 {
+    us * HZ / 1_000_000
+}
+
+const fn chip(step_hz: u64) -> BlueCore2 {
+    BlueCore2::new(Config {
+        step_hz,
+        version: VERSION_TJA4,
+    })
+}
+
+/// The host's lines and the time.
+#[derive(Copy, Clone)]
+struct Host {
+    now: u64,
+    reset: bool,
+    wake: bool,
+}
+
+impl Host {
+    /// The chip and the host at power-on: in reset, the wake-up line low.
+    fn new() -> (BlueCore2, Host) {
+        let h = Host {
+            now: 1,
+            reset: false,
+            wake: false,
+        };
+        (chip(HZ), h)
+    }
+
+    fn lines(&self, m: &mut BlueCore2) {
+        m.lines(self.reset, self.wake, self.now);
+    }
+
+    /// `steps` on, through every step the chip has work at.
+    fn wait(&mut self, m: &mut BlueCore2, steps: u64) {
+        let end = self.now + steps;
+        while m.due() <= end {
+            self.now = self.now.max(m.due());
+            m.advance(self.now);
+        }
+        self.now = end;
+    }
+
+    /// The chip's bytes for the host while it may send, all taken.
+    fn read(&self, m: &mut BlueCore2) -> Vec<u8> {
+        let mut out = Vec::new();
+        while let Some(b) = m.take(self.now) {
+            out.push(b);
+        }
+        m.taken(self.now);
+        out
+    }
+
+    /// A packet to the chip, padded as the driver pads it.
+    fn tell(&self, m: &mut BlueCore2, p: &[u8]) {
+        for &b in p {
+            m.give(b, self.now);
+        }
+        if p.len() % 2 == 1 {
+            m.give(0, self.now);
+        }
+    }
+
+    /// A packet to the chip, and its answer once the chip has had its time.
+    fn ask(&mut self, m: &mut BlueCore2, p: &[u8]) -> Vec<u8> {
+        self.tell(m, p);
+        self.wait(m, us(ANSWER_US));
+        self.read(m)
+    }
+
+    /// The reset released, the host's wake-up line high, and the boot's CTS fall.
+    fn boot(&mut self, m: &mut BlueCore2) {
+        self.lines(m);
+        self.now += us(6_000);
+        (self.reset, self.wake) = (true, true);
+        self.lines(m);
+        self.wait(m, us(BOOT_US));
+    }
+
+    /// The link's two packets and the ready event.
+    fn link(&mut self, m: &mut BlueCore2) {
+        self.boot(m);
+        assert_eq!(self.ask(m, &LINK), LINK_ANSWER);
+        assert_eq!(self.ask(m, &SLEEP), SLEEP_ANSWER);
+        self.wait(m, us(READY_US));
+        assert_eq!(self.read(m), READY);
+    }
+
+    /// The whole start: a key, the warm reset, the version, the address's key, the warm reset again.
+    fn start(&mut self, m: &mut BlueCore2) {
+        self.link(m);
+        for key in [&CLOCK_KEY[..], &ADDRESS_KEY[..]] {
+            let a = self.ask(m, key);
+            // a GETRESP, status 0
+            assert_eq!((&a[..6], &a[12..14]), (&[4, 0xFF, key[3], 0xC2, 1, 0][..], &[0, 0][..]));
+            assert!(self.ask(m, &WARM_RESET).is_empty());
+            self.wait(m, us(BOOT_US + READY_US));
+            assert_eq!(self.read(m), READY);
+        }
+        assert!(m.started());
+    }
+}
+
+/// The driver's type 6, its link's configuration \[C:fw: `H4PlusHci.dll`\]: the divisor of its new rate, the chip's
+/// clock in kHz.
+const LINK: [u8; 12] = [0x06, 0x0A, 0x00, 0x45, 0x01, 0x00, 0x00, 0x44, 0x90, 0x65, 0xFF, 0xFF];
+const LINK_ANSWER: [u8; 12] = [0x06, 0x0A, 0x20, 0x45, 0x01, 0x00, 0x00, 0x44, 0x90, 0x65, 0xFF, 0xFF];
+/// Its type 7.
+const SLEEP: [u8; 4] = [0x07, 0x02, 0x55, 0x00];
+const SLEEP_ANSWER: [u8; 4] = [0x07, 0x02, 0xCC, 0x00];
+/// A Command Status for opcode 0, padded.
+const READY: [u8; 8] = [0x04, 0x0F, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00];
+/// A BCCMD SETREQ of persistent key `0x76`, one word.
+const CLOCK_KEY: [u8; 23] = [
+    0x01, 0x00, 0xFC, 0x13, 0xC2, 0x02, 0x00, 0x09, 0x00, 0x00, 0x00, 0x03, 0x70, 0x00, 0x00, 0x76, 0x00, 0x01, 0x00,
+    0x08, 0x00, 0x01, 0x00,
+];
+/// A SETREQ of key 1, the address (made up here).
+const ADDRESS_KEY: [u8; 29] = [
+    0x01, 0x00, 0xFC, 0x19, 0xC2, 0x02, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x03, 0x70, 0x00, 0x00, 0x01, 0x00, 0x04, 0x00,
+    0x08, 0x00, 0x11, 0x00, 0x33, 0x44, 0x55, 0x00, 0x77, 0x88,
+];
+/// That address, the LAP's low byte first: NAP `0x8877`, UAP `0x55`, LAP `0x114433`.
+const ADDRESS: [u8; 6] = [0x33, 0x44, 0x11, 0x55, 0x77, 0x88];
+/// The BCCMD warm reset.
+const WARM_RESET: [u8; 23] = [
+    0x01, 0x00, 0xFC, 0x13, 0xC2, 0x02, 0x00, 0x09, 0x00, 0x00, 0x00, 0x02, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+];
+/// Read BD_ADDR.
+const READ_ADDRESS: [u8; 4] = [0x01, 0x09, 0x10, 0x00];
+
+/// In reset the chip holds CTS high and its wake-up line low and takes nothing; 2 ms after the release both change.
+#[test]
+fn the_reset_holds_it_and_its_boot_lowers_cts() {
+    let (mut m, mut h) = Host::new();
+    h.lines(&mut m);
+    assert!(m.cts() && !m.host_wake());
+    assert!(h.ask(&mut m, &LINK).is_empty());
+    (h.reset, h.wake) = (true, true);
+    h.lines(&mut m);
+    h.wait(&mut m, us(BOOT_US) - 1);
+    assert!(m.cts(), "still booting");
+    h.wait(&mut m, 1);
+    assert!(!m.cts() && m.host_wake() && m.awake());
+    h.reset = false;
+    h.lines(&mut m);
+    assert!(m.cts() && !m.host_wake() && !m.awake());
+}
+
+/// CTS is busy for a millisecond after the answer to a link packet is out.
+#[test]
+fn cts_is_busy_after_an_answer() {
+    let (mut m, mut h) = Host::new();
+    h.boot(&mut m);
+    h.tell(&mut m, &LINK);
+    assert_eq!((h.read(&mut m), m.sends_from()), (vec![], Some(h.now + us(ANSWER_US))));
+    h.wait(&mut m, us(ANSWER_US));
+    assert_eq!(h.read(&mut m), LINK_ANSWER);
+    h.wait(&mut m, us(BUSY_US) - 1);
+    assert!(!m.cts());
+    h.wait(&mut m, 1);
+    assert!(m.cts());
+    h.wait(&mut m, us(BUSY_US));
+    assert!(!m.cts());
+}
+
+/// The version as the driver takes it: the count of its characters, then one of the codes it knows. A variable it does
+/// not have is refused.
+#[test]
+fn the_version_has_its_length() {
+    let (mut m, mut h) = Host::new();
+    h.link(&mut m);
+    assert_eq!(
+        h.ask(&mut m, &[0x01, 0x00, 0xFC, 0x03, 0xF3, 0x21, 0x01]),
+        [4, 0xFF, 10, 0xF3, 0, 0x21, 0, 1, 4, b'0', b'6', b'c', b'c', 0]
+    );
+    let mut other = CLOCK_KEY;
+    other[11] = 0x04;
+    let a = h.ask(&mut m, &other);
+    assert_eq!((a[4], &a[12..14]), (1, &[1, 0][..]));
+    assert_eq!(m.n_dropped, 0);
+}
+
+/// Started, the controller answers with the address the driver wrote, and with the chip's buffers.
+#[test]
+fn the_controller_has_the_address_written() {
+    let (mut m, mut h) = Host::new();
+    h.start(&mut m);
+    let mut want = vec![4, 0x0E, 10, 1, 0x09, 0x10, 0];
+    want.extend(ADDRESS);
+    want.push(0);
+    assert_eq!(h.ask(&mut m, &READ_ADDRESS), want);
+    let a = h.ask(&mut m, &[0x01, 0x05, 0x10, 0x00]);
+    assert_eq!(u16::from_le_bytes([a[7], a[8]]), BUFFERS.0);
+    // the machine's own reset forgets it: the driver writes it at every start
+    h.reset = false;
+    h.lines(&mut m);
+    assert_eq!(m.sends_from(), None);
+}
+
+/// Started, it sleeps while the host's wake-up line is low, wakes 2 ms after its rise, and wakes on its own for what
+/// comes from the air.
+#[test]
+fn sleep_and_wake_on_the_lines_and_from_the_air() {
+    let (mut m, mut h) = Host::new();
+    h.start(&mut m);
+    // inquiry and page scan on
+    h.ask(&mut m, &[0x01, 0x1A, 0x0C, 0x01, 0x03]);
+    h.wait(&mut m, us(2 * BUSY_US));
+    h.wake = false;
+    h.lines(&mut m);
+    assert!(!m.awake() && m.cts() && !m.host_wake());
+    h.wake = true;
+    h.lines(&mut m);
+    h.wait(&mut m, us(WAKE_US));
+    assert!(m.awake() && !m.cts() && m.host_wake());
+    h.wake = false;
+    h.lines(&mut m);
+    assert_eq!((m.awake(), m.n_sleeps), (false, 2));
+
+    // another device asks for a link: its request wakes the chip, and the phone
+    let page = Frame {
+        to: ADDRESS,
+        from: [9, 9, 9, 9, 9, 9],
+        body: Body::Page {
+            class: [0x04, 0x01, 0x02],
+            version: [1, 0, 0, 0, 0],
+            features: [0; 8],
+        },
+    };
+    let bytes = page.write();
+    assert_eq!(m.controller.air_in(&bytes), bytes.len());
+    assert_eq!(m.due(), 0);
+    m.advance(h.now);
+    assert!(!m.awake());
+    h.wait(&mut m, us(WAKE_US));
+    assert!(m.awake() && m.host_wake() && !m.cts());
+    let e = h.read(&mut m);
+    // Connection Request: the caller, its class, a data link; padded
+    assert_eq!(e, [4, 4, 10, 9, 9, 9, 9, 9, 9, 4, 1, 2, 1, 0]);
+    assert!(!m.awake(), "asleep again, the host's line still low");
+}
+
+/// Data goes through whole and unpadded inside: the longest packet the buffers name, from the host to the air.
+#[test]
+fn the_longest_data_packet_is_taken() {
+    let (mut m, mut h) = Host::new();
+    h.start(&mut m);
+    let n = usize::from(BUFFERS.0);
+    let mut p = vec![2, 1, 0x20];
+    p.extend((n as u16).to_le_bytes());
+    p.extend((0..n).map(|k| k as u8));
+    h.tell(&mut m, &p);
+    let before = m.n_packets;
+    assert_eq!(m.n_dropped, 0);
+    // the next command is read from its own first byte
+    assert_eq!(h.ask(&mut m, &READ_ADDRESS)[4..6], [0x09, 0x10]);
+    assert_eq!((m.n_packets, m.n_dropped), (before + 1, 0));
+}
+
+/// The section round trip mid-start, and the step rate as a fact compared on load.
+#[test]
+fn its_section_resumes_mid_start() {
+    let (mut m, mut h) = Host::new();
+    h.boot(&mut m);
+    h.ask(&mut m, &LINK);
+    h.ask(&mut m, &SLEEP);
+    let bytes = save("bluecore2", &mut m).unwrap();
+    let mut back = chip(HZ);
+    load("bluecore2", &mut back, &bytes).unwrap();
+    assert_eq!(back, m);
+    let mut h2 = h;
+    h.wait(&mut m, us(READY_US));
+    h2.wait(&mut back, us(READY_US));
+    assert_eq!((h.read(&mut m), h2.read(&mut back)), (READY.to_vec(), READY.to_vec()));
+    assert!(load("bluecore2", &mut chip(HZ / 2), &bytes).is_err());
+    assert_eq!(STATE_VERSION, 1);
+    let _ = air::EVERYONE;
+}

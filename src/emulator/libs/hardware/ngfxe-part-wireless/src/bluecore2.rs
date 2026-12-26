@@ -1,0 +1,603 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! CSR's BlueCore2 as Nokia's phones fit it, reached over a UART with Nokia's own link on it: the 7610's D190, ST's
+//! TJA4 labelled "BC02 ROM". The chip answers its link, its start and its vendor commands here; the Bluetooth
+//! controller behind them is [`crate::controller`].
+//!
+//! The lines \[C: the 7610's schematics; C:fw: 7.0642.0's `BC02_UART1.pdd`\]: the chip's reset (low holds it), the host's
+//! wake-up line to it, the host's RTS, and, driven by the chip, its CTS (low for "send") and its host wake-up line. The
+//! driver sends a byte only with CTS low (`0x503ECCA0`). It raises its RTS at a packet's first bytes and lowers it once
+//! it has made room (`0x503EBE34`, `0x503ED518`), so a packet begun goes whole whatever RTS says \[D: a chip that paused
+//! there would wait for the driver's timer in every packet\].
+//!
+//! # The link
+//!
+//! The specification's UART transport with two packet types more ([`kind`]), every packet padded to an even length
+//! \[C:fw: `H4PlusHci.dll`'s receiver takes one byte more where a packet's length is odd\]. What the 7610's driver
+//! does, and what the chip answers:
+//!
+//! - The driver holds the reset, releases it and waits for CTS's fall (`0x503ED050`). It sends a packet of type 6, the
+//!   link's configuration, and takes a packet of type 6 whose second byte is `0x20`. It moves its port to 1.18 Mbit/s and
+//!   sends a packet of type 7, sleep; any packet of type 7 answers it. The chip answers the first with itself, byte 2
+//!   set to `0x20` and byte 7 to `0x44`, the second with byte 2 set to `0xCC`: what the 6230's stack checks of the same
+//!   two packets \[C:fw: 05.50\].
+//! - Then the chip says it is ready, a Command Status for opcode 0, which the driver awaits for 2 s.
+//! - The driver writes the chip's persistent keys, each a CSR BCCMD SETREQ (descriptor `0xC2`, variable `0x7003`) in a
+//!   vendor command (`0xFC00`), answered by the same message as a GETRESP whose status is 0. A warm reset (variable
+//!   `0x4002`) has no answer: the chip restarts and says it is ready again. In between it asks the chip's version
+//!   (parameters `F3 21 01`), and takes a vendor event: `F3 . 21 00 01`, a count and as many characters
+//!   (`0x508419C4`).
+//! - The version chooses the table of keys the driver writes. Seven codes of four characters are known to it, any other
+//!   ends the start with an error \[C:fw\]. Which one the 7610's chip gives is not read; [`Config::version`] names it.
+//!
+//! # Busy, sleep and wake
+//!
+//! Once a packet other than data is answered and the host has taken the answer, the chip raises CTS 1 ms later and
+//! lowers it 1 ms after that, as a chip busy \[D: the 6230's stack waits for that pulse before it sends on\].
+//!
+//! Started, the chip sleeps while the host's wake-up line is low and it has nothing to send: CTS high, its host wake-up
+//! line low. The driver lowers its line after 3 s without a packet and raises it before the next. The chip wakes
+//! 2 ms after that line's rise, or on its own with something to send: CTS low, its host wake-up line high \[D: the
+//! time\]. The driver holds the phone's deep sleep off while that line is high (`0x503EC438`).
+//!
+//! Time is the node's step ([`Config::step_hz`]). The chip's state is [`SECTION`].
+
+use ngfxe_emu_core::{Fidelity, Rung};
+use ngfxe_emu_state::Visit;
+
+use crate::controller::{Controller, ControllerConfig};
+use crate::hci::{self, op};
+
+/// The model's key, which the parts' descriptions name.
+pub const MODEL_KEY: &str = "bluecore2";
+
+/// The section's version.
+pub const STATE_VERSION: u32 = 1;
+/// The chip's section leaf (`wd2.bluecore2` on the WD2 node).
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("bluecore2", STATE_VERSION);
+
+/// Packet types on the link, the packet's first byte.
+pub mod kind {
+    pub use crate::hci::kind::{ACL, COMMAND, EVENT};
+    /// The link's configuration (Nokia's).
+    pub const LINK: u8 = 6;
+    /// The link's sleep (Nokia's).
+    pub const SLEEP: u8 = 7;
+}
+
+/// What a board's chip is.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Config {
+    /// The node's steps a second.
+    pub step_hz: u64,
+    /// The version code the chip answers, four characters.
+    pub version: [u8; 4],
+}
+
+/// The 7610's chip's version code: of the seven its driver knows, the one whose table of keys it writes without
+/// reading the chip's memory first (`06cc`) \[D: the chip's own code is not read, and the driver goes on with each of
+/// the seven\].
+pub const VERSION_TJA4: [u8; 4] = *b"06cc";
+
+/// The buffers Read Buffer Size answers: ACL data length, SCO data length, ACL packets, SCO packets \[D: CSR's
+/// BlueCore chips' usual counts; the ACL length is the largest packet of five slots\].
+pub const BUFFERS: (u16, u8, u16, u16) = (339, 64, 8, 8);
+/// Read Local Version Information's answer: Bluetooth 1.1, the link manager's too, CSR as its maker, both revisions 0
+/// \[S\].
+pub const LOCAL_VERSION: [u8; 8] = [0x01, 0x00, 0x00, 0x01, 0x0A, 0x00, 0x00, 0x00];
+/// Read Local Supported Features' answer: what Bluetooth 1.1 names but its paging schemes and its flow control lag
+/// \[S\].
+pub const FEATURES: [u8; 8] = [0xFF, 0xFF, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00];
+
+/// The reset's release to CTS's fall: the chip's boot \[D\].
+pub const BOOT_US: u64 = 2_000;
+/// A packet's answer out to CTS's rise, and that rise to its fall \[D\].
+pub const BUSY_US: u64 = 1_000;
+/// The host's wake-up line's rise to CTS's fall \[D\].
+pub const WAKE_US: u64 = 2_000;
+/// A packet taken to its answer's first byte \[D: the 6230's stack flushes its port's ring just after it sends\].
+pub const ANSWER_US: u64 = 500;
+/// The link's answer, or a restart, to the ready event \[D: after the host has taken the answer to its type 7\].
+pub const READY_US: u64 = 50_000;
+
+/// The longest packet from the host the chip keeps: data as long as its buffers take, its header and pad byte.
+pub const RX_MAX: usize = 5 + BUFFERS.0 as usize + 1;
+/// The bytes the chip may hold for the host: a packet of the controller's, or its own answers beside each other.
+pub const TX_MAX: usize = 512;
+
+/// Where the chip is.
+mod phase {
+    /// Held in reset.
+    pub(super) const RESET: u8 = 0;
+    /// Booting after the reset's release, or waking.
+    pub(super) const BOOTING: u8 = 1;
+    /// Awake.
+    pub(super) const AWAKE: u8 = 2;
+    /// Asleep.
+    pub(super) const ASLEEP: u8 = 3;
+}
+
+/// The link's progress.
+mod link {
+    /// Not configured.
+    pub(super) const NONE: u8 = 0;
+    /// Configured: the type 6 answered.
+    pub(super) const CONFIGURED: u8 = 1;
+    /// Up: a type 7 answered.
+    pub(super) const UP: u8 = 2;
+    /// The start done: ready after the warm reset.
+    pub(super) const STARTED: u8 = 3;
+}
+
+/// The chip.
+#[derive(Visit, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct BlueCore2 {
+    /// The node's steps a second.
+    #[fact("the node's steps a second")]
+    pub step_hz: u64,
+    /// Its version code.
+    #[fact("the chip's version code")]
+    #[wire(bytes)]
+    pub version: [u8; 4],
+    /// Where it is ([`phase`]).
+    #[state]
+    phase: u8,
+    /// The link's progress ([`link`]).
+    #[state]
+    link: u8,
+    /// The reset line as last seen (high: running).
+    #[state]
+    reset: bool,
+    /// The host's wake-up line as last seen.
+    #[state]
+    wake: bool,
+    /// CTS as the chip drives it (high: hold).
+    #[state]
+    cts: bool,
+    /// Its host wake-up line as it drives it.
+    #[state]
+    host_wake: bool,
+    /// The step its boot or wake ends, CTS falling; 0 when none waits.
+    #[state]
+    up_at: u64,
+    /// The step CTS rises, busy after a packet; 0 when none waits.
+    #[state]
+    busy_at: u64,
+    /// The step it falls again; 0 when none waits.
+    #[state]
+    free_at: u64,
+    /// The step the ready event goes; 0 when none waits.
+    #[state]
+    ready_at: u64,
+    /// The step its answer's bytes may start; 0 when none waits.
+    #[state]
+    answer_at: u64,
+    /// A packet from the host was taken: CTS goes busy once its answer is out.
+    #[state]
+    busy_after: bool,
+    /// The host's packet so far.
+    #[state]
+    rx: [u8; RX_MAX],
+    /// Its bytes.
+    #[state]
+    rx_n: u16,
+    /// The bytes for the host, a ring.
+    #[state]
+    tx: [u8; TX_MAX],
+    /// The ring's oldest.
+    #[state]
+    tx_head: u16,
+    /// Its bytes.
+    #[state]
+    tx_n: u16,
+    /// Packets taken from the host.
+    #[state]
+    pub n_packets: u64,
+    /// Packets dropped: an unknown type, too long, or an answer without room.
+    #[state]
+    pub n_dropped: u64,
+    /// Times it slept.
+    #[state]
+    pub n_sleeps: u64,
+    /// The controller behind the link.
+    #[state]
+    pub controller: Controller,
+}
+
+impl BlueCore2 {
+    /// Its known-limitations row (`ngfxe-part-wireless::bluecore2`): its link, its start and its sleep as the drivers
+    /// use them, its times chosen, its persistent keys kept nowhere but the address.
+    pub const FIDELITY: Fidelity = Fidelity {
+        device: "bluecore2",
+        rung: Rung::L1,
+        target: Rung::L2,
+    };
+
+    /// The chip held in reset.
+    #[must_use]
+    pub const fn new(cfg: Config) -> BlueCore2 {
+        BlueCore2 {
+            step_hz: cfg.step_hz,
+            version: cfg.version,
+            phase: phase::RESET,
+            link: link::NONE,
+            reset: false,
+            wake: false,
+            cts: true,
+            host_wake: false,
+            up_at: 0,
+            busy_at: 0,
+            free_at: 0,
+            ready_at: 0,
+            answer_at: 0,
+            busy_after: false,
+            rx: [0; RX_MAX],
+            rx_n: 0,
+            tx: [0; TX_MAX],
+            tx_head: 0,
+            tx_n: 0,
+            n_packets: 0,
+            n_dropped: 0,
+            n_sleeps: 0,
+            controller: Controller::new(ControllerConfig {
+                step_hz: cfg.step_hz,
+                address: [0; 6],
+                buffers: BUFFERS,
+                version: LOCAL_VERSION,
+                features: FEATURES,
+            }),
+        }
+    }
+
+    /// `us` microseconds in steps.
+    const fn steps(&self, us: u64) -> u64 {
+        hci::steps(us, self.step_hz)
+    }
+
+    /// The chip held in reset, by its line or without its supply: everything afresh but the counts.
+    pub fn hold(&mut self) {
+        self.phase = phase::RESET;
+        self.link = link::NONE;
+        self.reset = false;
+        self.cts = true;
+        self.host_wake = false;
+        (self.up_at, self.busy_at, self.free_at) = (0, 0, 0);
+        (self.ready_at, self.answer_at, self.busy_after) = (0, 0, false);
+        (self.rx_n, self.tx_n) = (0, 0);
+        self.controller.reset();
+    }
+
+    /// CTS as the chip drives it (high: hold).
+    #[must_use]
+    pub const fn cts(&self) -> bool {
+        self.cts
+    }
+
+    /// Its host wake-up line.
+    #[must_use]
+    pub const fn host_wake(&self) -> bool {
+        self.host_wake
+    }
+
+    /// Whether it is awake.
+    #[must_use]
+    pub const fn awake(&self) -> bool {
+        self.phase == phase::AWAKE
+    }
+
+    /// Whether its start is done.
+    #[must_use]
+    pub const fn started(&self) -> bool {
+        self.link == link::STARTED
+    }
+
+    /// The host's lines as the chip last saw them: the reset and the wake-up line.
+    #[must_use]
+    pub const fn saw(&self) -> (bool, bool) {
+        (self.reset, self.wake)
+    }
+
+    /// The host's lines as they stand at `now`: the reset and the wake-up line.
+    pub fn lines(&mut self, reset: bool, wake: bool, now: u64) {
+        if !reset {
+            if self.reset {
+                self.hold();
+            }
+            self.wake = wake;
+            return;
+        }
+        if !self.reset {
+            self.reset = true;
+            self.phase = phase::BOOTING;
+            self.up_at = now + self.steps(BOOT_US);
+        }
+        if wake != self.wake {
+            self.wake = wake;
+            if wake {
+                self.rouse(now);
+            } else {
+                self.sleep_if_idle();
+            }
+        }
+    }
+
+    /// Asleep, it starts to wake: the host's wake-up line rose, or something waits for the host.
+    const fn rouse(&mut self, now: u64) {
+        if self.phase == phase::ASLEEP {
+            self.phase = phase::BOOTING;
+            self.up_at = now + self.steps(WAKE_US);
+        }
+    }
+
+    /// Sleeps if started, the host's wake-up line low and nothing waits for the host; a busy CTS pending is dropped.
+    const fn sleep_if_idle(&mut self) {
+        if self.started() && !self.wake && self.awake() && self.tx_n == 0 && self.ready_at == 0 {
+            self.phase = phase::ASLEEP;
+            self.cts = true;
+            self.host_wake = false;
+            self.busy_after = false;
+            self.busy_at = 0;
+            self.free_at = 0;
+            self.n_sleeps += 1;
+        }
+    }
+
+    /// The timed changes due by `now`, the controller's with them.
+    pub fn advance(&mut self, now: u64) {
+        self.controller.advance(now);
+        if self.phase == phase::RESET {
+            return;
+        }
+        if self.up_at != 0 && now >= self.up_at {
+            self.up_at = 0;
+            self.phase = phase::AWAKE;
+            self.cts = false;
+            self.host_wake = true;
+        }
+        if self.busy_at != 0 && now >= self.busy_at && self.awake() {
+            self.busy_at = 0;
+            self.cts = true;
+        }
+        if self.free_at != 0 && now >= self.free_at && self.awake() {
+            self.free_at = 0;
+            self.cts = false;
+        }
+        if self.ready_at != 0 && now >= self.ready_at && self.awake() {
+            self.ready_at = 0;
+            self.send(&READY);
+        }
+        self.fetch(now);
+        if self.busy_at == 0 && self.free_at == 0 && !self.busy_after {
+            self.sleep_if_idle();
+        }
+    }
+
+    /// The next step [`BlueCore2::advance`] has work at: 0 for now, `u64::MAX` when none.
+    #[must_use]
+    pub fn due(&self) -> u64 {
+        if self.phase == phase::RESET {
+            return self.controller.due();
+        }
+        if self.tx_n == 0 && self.controller.next_len() != 0 {
+            return 0;
+        }
+        let awake = |at: u64| if self.awake() { at } else { 0 };
+        [
+            self.up_at,
+            awake(self.busy_at),
+            awake(self.free_at),
+            // the ready event waits for the chip to be awake, which `up_at` brings
+            awake(self.ready_at),
+        ]
+        .into_iter()
+        .filter(|&at| at != 0)
+        .fold(self.controller.due(), u64::min)
+    }
+
+    /// The controller's next packet for the host, once those before it are out; a sleeping chip wakes for it.
+    fn fetch(&mut self, now: u64) {
+        if self.tx_n != 0 || self.controller.next_len() == 0 {
+            return;
+        }
+        let mut p = [0u8; TX_MAX];
+        let n = self.controller.to_host(&mut p);
+        self.send(&p[..n]);
+        self.rouse(now);
+    }
+
+    /// The step from which a byte may go to the host: `None` with none, or asleep.
+    #[must_use]
+    pub const fn sends_from(&self) -> Option<u64> {
+        if self.tx_n != 0 && self.awake() {
+            Some(self.answer_at)
+        } else {
+            None
+        }
+    }
+
+    /// The next byte for the host at `now`, if one may go ([`BlueCore2::sends_from`]).
+    pub fn take(&mut self, now: u64) -> Option<u8> {
+        if self.sends_from().is_none_or(|at| now < at) {
+            return None;
+        }
+        self.answer_at = 0;
+        let b = self.tx[usize::from(self.tx_head) % TX_MAX];
+        self.tx_head = ((usize::from(self.tx_head) + 1) % TX_MAX) as u16;
+        self.tx_n -= 1;
+        self.fetch(now);
+        if !self.busy_after {
+            self.sleep_if_idle();
+        }
+        Some(b)
+    }
+
+    /// Whether the busy CTS waits for the host to take the chip's last bytes.
+    #[must_use]
+    pub const fn waits_taken(&self) -> bool {
+        self.busy_after && self.tx_n == 0
+    }
+
+    /// The host has taken the chip's bytes by `now` (its port's ring empty): the busy CTS after a packet starts.
+    pub const fn taken(&mut self, now: u64) {
+        if self.waits_taken() {
+            self.busy_after = false;
+            self.busy_at = now + self.steps(BUSY_US);
+            self.free_at = now + 2 * self.steps(BUSY_US);
+        }
+    }
+
+    /// A packet for the host, padded to an even length; dropped whole when it does not fit.
+    fn send(&mut self, bytes: &[u8]) {
+        let n = bytes.len().next_multiple_of(2);
+        if usize::from(self.tx_n) + n > TX_MAX {
+            self.n_dropped += 1;
+            return;
+        }
+        for k in 0..n {
+            let at = (usize::from(self.tx_head) + usize::from(self.tx_n)) % TX_MAX;
+            self.tx[at] = bytes.get(k).copied().unwrap_or(0);
+            self.tx_n += 1;
+        }
+    }
+
+    /// A byte from the host, at `now`. Ignored in reset.
+    pub fn give(&mut self, b: u8, now: u64) {
+        if self.phase == phase::RESET {
+            return;
+        }
+        if let Some(at) = self.rx.get_mut(usize::from(self.rx_n)) {
+            *at = b;
+        }
+        self.rx_n = self.rx_n.saturating_add(1);
+        let Some(n) = self.whole() else { return };
+        if usize::from(self.rx_n) < n.next_multiple_of(2) {
+            return;
+        }
+        self.rx_n = 0;
+        if n > RX_MAX {
+            self.n_dropped += 1;
+            return;
+        }
+        let p = self.rx;
+        self.packet(&p[..n], now);
+    }
+
+    /// The host's packet's whole length once its header is in, without its pad byte.
+    fn whole(&self) -> Option<usize> {
+        let at = |i: usize| (i < usize::from(self.rx_n)).then(|| usize::from(self.rx[i]));
+        match self.rx[0] {
+            kind::LINK | kind::SLEEP => Some(2 + at(1)?),
+            kind::COMMAND => Some(4 + at(3)?),
+            kind::ACL => Some(5 + (at(3)? | at(4)? << 8)),
+            // anything else is out of step: a pair of bytes, dropped
+            _ => Some(2),
+        }
+    }
+
+    /// The host's packet `p`, whole at `now`.
+    fn packet(&mut self, p: &[u8], now: u64) {
+        self.n_packets += 1;
+        let quiet = self.tx_n == 0;
+        match p[0] {
+            kind::LINK if p.len() >= 8 => {
+                self.echo(p, &[(2, 0x20), (7, 0x44)]);
+                if self.link == link::NONE {
+                    self.link = link::CONFIGURED;
+                }
+            }
+            kind::SLEEP if p.len() >= 3 => {
+                self.echo(p, &[(2, 0xCC)]);
+                if self.link == link::CONFIGURED {
+                    self.link = link::UP;
+                    self.ready_at = now + self.steps(READY_US);
+                }
+            }
+            kind::COMMAND if u16::from_le_bytes([p[1], p[2]]) == op::VENDOR => self.vendor(&p[4..], now),
+            kind::COMMAND | kind::ACL => self.controller.from_host(p, now),
+            _ => self.n_dropped += 1,
+        }
+        self.fetch(now);
+        if p[0] != kind::ACL {
+            self.busy_after = true;
+            if quiet && self.tx_n != 0 {
+                self.answer_at = now + self.steps(ANSWER_US);
+            }
+        }
+    }
+
+    /// The host's packet `p` back to it with `set`'s bytes in their places.
+    fn echo(&mut self, p: &[u8], set: &[(usize, u8)]) {
+        let mut a = [0u8; 2 + 255];
+        a[..p.len()].copy_from_slice(p);
+        for &(at, b) in set {
+            a[at] = b;
+        }
+        self.send(&a[..p.len()]);
+    }
+
+    /// A vendor command's parameters: Nokia's version query on descriptor `0xF3`, or a CSR BCCMD on `0xC2`.
+    fn vendor(&mut self, params: &[u8], now: u64) {
+        match *params {
+            [0xF3, a, b, ..] => {
+                let v = self.version;
+                let n = v.len() as u8;
+                self.send(&[
+                    kind::EVENT,
+                    0xFF,
+                    6 + n,
+                    0xF3,
+                    0x00,
+                    a,
+                    0x00,
+                    b,
+                    n,
+                    v[0],
+                    v[1],
+                    v[2],
+                    v[3],
+                ]);
+            }
+            [0xC2, _, _, _, _, _, _, id0, id1, _, _, ..] => match u16::from_le_bytes([id0, id1]) {
+                // the warm reset: no answer; the chip restarts and says it is ready again
+                0x4002 => {
+                    self.link = link::STARTED;
+                    self.ready_at = now + self.steps(BOOT_US + READY_US);
+                    self.controller.reset();
+                }
+                0x7003 => {
+                    self.key(params);
+                    self.bccmd_answer(params, 0);
+                }
+                // any other variable: "no such variable"
+                _ => self.bccmd_answer(params, 1),
+            },
+            _ => self.n_dropped += 1,
+        }
+    }
+
+    /// A persistent key written: key 1 is the Bluetooth address, its four words the LAP's top byte, its low 16 bits, the
+    /// UAP and the NAP \[S: CSR's PSKEY_BDADDR\]. The others are accepted and kept nowhere.
+    const fn key(&mut self, params: &[u8]) {
+        if params.len() >= 25 && params[11] == 1 && params[12] == 0 {
+            self.controller
+                .set_address([params[19], params[20], params[17], params[21], params[23], params[24]]);
+        }
+    }
+
+    /// A BCCMD's answer: the request back as a GETRESP with `status`.
+    fn bccmd_answer(&mut self, params: &[u8], status: u16) {
+        let mut a = [0u8; 3 + 255];
+        let n = params.len().min(255);
+        a[0] = kind::EVENT;
+        a[1] = 0xFF;
+        a[2] = n as u8;
+        a[3..3 + n].copy_from_slice(&params[..n]);
+        // the message's type: GETRESP
+        a[4..6].copy_from_slice(&1u16.to_le_bytes());
+        a[12..14].copy_from_slice(&status.to_le_bytes());
+        self.send(&a[..3 + n]);
+    }
+}
+
+/// The ready event: a Command Status for opcode 0, status 0, one command allowed.
+const READY: [u8; 7] = [kind::EVENT, 0x0F, 4, 0x00, 0x01, 0x00, 0x00];
