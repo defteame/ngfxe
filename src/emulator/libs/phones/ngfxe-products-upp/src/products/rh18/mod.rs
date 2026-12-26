@@ -600,6 +600,10 @@ pub static PRODUCT: Product = Product {
              group's logo and a bookmark come as a text that cannot be displayed; the operator's logo is opened, \
              saved and activated, but the idle screen goes on showing the network's name [C:run]",
         ),
+        port_wait_s: Fact::c(
+            0,
+            "survey:runs: a business card sent while it was off is kept after the power key [C:run]",
+        ),
     },
     legality: &[],
 };

@@ -68,6 +68,11 @@ pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abi
             "survey:runs: each sent to all seven, announced and opened, the operator's logo then on the idle screen \
              in place of the name; a group's logo they refuse (RP cause 111) [C:run]",
         ),
+        port_wait_s: Fact::c(
+            0,
+            "survey:runs: the notice of a multimedia message and a business card, each sent while the phone was off, \
+             are kept after the power key on the factory dies of the 6610i, 3100, 3220 and 5140 [C:run]",
+        ),
     }
 }
 

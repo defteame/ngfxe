@@ -375,8 +375,11 @@ pub struct Vnet {
     pub mnrf: bool,
     /// When the service centre next retries, in machine ticks (0: none waiting; [`SC_RETRY_S`](crate::SC_RETRY_S)).
     pub sc_retry_at: u64,
-    /// Service centre retries since the subscriber was marked not reachable (at most 3).
+    /// Service centre retries since the subscriber was marked not reachable (at most 3), or `smsc::SETTLING`: the
+    /// wait is no retry's.
     pub sc_tries: u32,
+    /// The phone's [`Handset::port_wait_s`](crate::ota::Handset::port_wait_s) (a build fact).
+    pub port_wait_s: u8,
 
     /// The far end's built-in sounds (from the host, never saved) and speech source (a build fact); [`crate::farend`].
     pub far: Box<crate::farend::FarSounds>,
@@ -527,6 +530,7 @@ impl NetConfig {
                 poc: false,
                 mail: false,
                 stream: false,
+                port_wait_s: 0,
             },
         }
     }
@@ -637,6 +641,7 @@ impl Vnet {
             mnrf: false,
             sc_retry_at: 0,
             sc_tries: 0,
+            port_wait_s: c.handset.port_wait_s,
             far: Box::new(crate::farend::FarSounds::new(c.speech)),
             host: core::array::from_fn(|_| HostEv::default()),
             host_n: 0,

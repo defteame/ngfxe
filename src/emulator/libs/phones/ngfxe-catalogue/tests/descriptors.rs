@@ -224,6 +224,7 @@ impl Walker {
             mail,
             stream,
             special_texts,
+            port_wait_s,
         } = abilities;
         self.fact(&format!("{designator}.abilities.multimedia"), multimedia);
         self.fact(&format!("{designator}.abilities.java"), java);
@@ -240,6 +241,7 @@ impl Walker {
         self.fact(&format!("{designator}.abilities.mail"), mail);
         self.fact(&format!("{designator}.abilities.stream"), stream);
         self.fact(&format!("{designator}.abilities.special_texts"), special_texts);
+        self.fact(&format!("{designator}.abilities.port_wait_s"), port_wait_s);
         for l in *legality {
             self.legality(designator, l);
         }

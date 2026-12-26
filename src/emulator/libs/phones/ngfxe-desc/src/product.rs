@@ -505,6 +505,10 @@ pub struct Abilities {
     /// The special texts it takes for what they hold, by name (`ngfxe_net_vocab::smart`'s: a business card, a ringing
     /// tone); the ones it only shows as a text, or refuses, are not in it.
     pub special_texts: Fact<&'static [&'static str]>,
+    /// Seconds after it registers in which it takes a message for one of its programs (a business card, the notice of a
+    /// multimedia message) and loses it, as the program is not up yet: the network holds one sent while the phone was
+    /// off that long, by the phone's own time. 0: it loses none.
+    pub port_wait_s: Fact<u8>,
 }
 
 /// A program of the phone's own that uses a service on the network, and how it gets its settings.
@@ -570,6 +574,7 @@ impl Abilities {
             mail: Fact::Unknown(why),
             stream: Fact::Unknown(why),
             special_texts: Fact::Unknown(why),
+            port_wait_s: Fact::Unknown(why),
         }
     }
 }

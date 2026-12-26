@@ -297,6 +297,7 @@ fn test_settings_by_what_they_carry() {
         poc: true,
         mail: false,
         stream: false,
+        port_wait_s: 0,
     };
     assert_eq!(apps(&cp(ptt, Carry::Internet)), (true, false, false));
     assert_eq!(apps(&cp(ptt, Carry::Mms)), (true, true, false));
@@ -309,6 +310,7 @@ fn test_settings_by_what_they_carry() {
         poc: false,
         mail: false,
         stream: false,
+        port_wait_s: 0,
     };
     assert_eq!(apps(&cp(no_client, Carry::All)), (true, true, false));
     let mut t = network(cell, no_client);
@@ -320,6 +322,7 @@ fn test_settings_by_what_they_carry() {
         poc: false,
         mail: false,
         stream: false,
+        port_wait_s: 0,
     };
     for (h, c, want) in [
         (ota_phone, Carry::Internet, vec![SettingsFormat::Browser]),
@@ -376,6 +379,7 @@ fn test_each_part_has_a_name_of_its_own_where_the_phone_lists_them() {
             poc: false,
             mail: false,
             stream: false,
+            port_wait_s: 0,
         };
         let mut t = network(cell, h);
         assert!(t.n.carry_to_ms(&mut t.fx, c), "{c:?}");
@@ -417,6 +421,7 @@ fn test_the_streaming_players_settings() {
         poc: true,
         mail: true,
         stream: true,
+        port_wait_s: 0,
     };
     let sent = |cell: VnetCell, h: Handset, c: Carry| {
         let mut t = network(cell, h);
@@ -470,6 +475,7 @@ fn test_the_mail_programs_settings() {
         poc: false,
         mail: true,
         stream: false,
+        port_wait_s: 0,
     };
     let sent = |cell: VnetCell, h: Handset, c: Carry| {
         let mut t = network(cell, h);
@@ -518,6 +524,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
         poc: true,
         mail: false,
         stream: false,
+        port_wait_s: 0,
     };
     let bare = VnetCell {
         internet: ngfxe_emu_core::net_options::Internet::Operator,
@@ -542,6 +549,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
             poc: false,
             mail: false,
             stream: false,
+            port_wait_s: 0,
         },
     );
     assert!(t.n.carry_to_ms(&mut t.fx, Carry::Internet));
@@ -581,6 +589,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
         poc,
         mail: false,
         stream: false,
+        port_wait_s: 0,
     };
     let m = welcome(cp(true));
     assert_eq!(m, [(prov::PORT, ota::message(&s, SettingsFormat::CpMms, 0, imsi).pdu)]);
@@ -593,6 +602,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
         poc: false,
         mail: false,
         stream: false,
+        port_wait_s: 0,
     });
     assert_eq!(
         m,
@@ -613,6 +623,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
             poc: false,
             mail: false,
             stream: false,
+            port_wait_s: 0,
         })
         .is_empty()
     );
@@ -633,6 +644,7 @@ fn a_phone_that_has_had_the_settings_gets_them_only_when_asked_for() {
         poc: false,
         mail: false,
         stream: false,
+        port_wait_s: 0,
     };
     let mut first = network(new, h);
     first.register_ms(false, true);
@@ -727,6 +739,7 @@ fn the_settings_are_due_until_the_phone_has_taken_them() {
         poc: false,
         mail: false,
         stream: false,
+        port_wait_s: 0,
     };
     assert_eq!(due(&network(cell, nothing)), Some(false), "no browser");
     assert_eq!(due(&T::fresh(None)), None, "no internet");
@@ -750,6 +763,7 @@ fn test_settings_named_in_the_script() {
             poc: false,
             mail: false,
             stream: false,
+            port_wait_s: 0,
         },
     );
     for (at, name) in [(100u64, "mms"), (200, "nonsense")] {

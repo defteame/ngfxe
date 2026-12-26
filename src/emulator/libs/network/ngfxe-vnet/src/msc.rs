@@ -64,7 +64,7 @@ impl Vnet {
 
     /// The service centre has something to deliver: a text, or the operator's settings.
     pub(crate) fn sms_due(&self) -> bool {
-        self.mt_n != 0 || self.ota_due()
+        self.mt_due(0) || self.ota_due()
     }
 
     /// 24.008 s9.2.15a: the network's names for the display, then its time as real networks send it (unless
@@ -98,7 +98,7 @@ impl Vnet {
         let c = &self.cell;
         ie::lai(c.mcc, c.mnc, c.mnc3, c.lac, &mut m[2..7]);
         self.send0(di, &m);
-        self.sub.registered = true;
+        let from_off = !core::mem::replace(&mut self.sub.registered, true);
         if self.ded[di].has_imsi {
             self.sub.imsi = self.ded[di].imsi;
         }
@@ -107,7 +107,11 @@ impl Vnet {
         self.say(fx, "LOCATION UPDATING ACCEPT");
         self.mm_information(fx, di);
         self.rr_release(fx, di);
-        self.ota_registered(fx); // the operator's settings, the first time: held for now
+        let programs = from_off && self.programs_held();
+        // the operator's settings, the first time: held for now, and what is for the phone's programs with them
+        if !self.ota_registered(fx) && programs {
+            self.settle();
+        }
         self.sc_alert(fx, "a location update");
         self.page(fx); // anything held for it: page now
     }
@@ -143,7 +147,7 @@ impl Vnet {
         }
         let mut tpdu = [0u8; 180];
         let tl = self.mt[0].deliver(&st, &mut tpdu);
-        if self.mt_n > 1 || self.ota_due() {
+        if self.mt_due(1) || self.ota_due() {
             tpdu[0] &= !sms::TP_MMS; // more messages wait (23.040 s9.2.3.2)
         }
         self.sms_rp_data(di, &tpdu[..tl]);

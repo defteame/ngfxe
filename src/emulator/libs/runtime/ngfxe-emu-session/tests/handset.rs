@@ -2,8 +2,8 @@
 
 //! The phone as the network's operator knows it (`ngfxe_emu_session::open::handset`), by the build its image resolves
 //! to: the form of settings its descriptor says the build takes, none where the phone has no browser, a push-to-talk
-//! client where its board has the push-to-talk key, and an e-mail program and a streaming player that take the settings.
-//! A build no product lists has no form the operator knows.
+//! client where its board has the push-to-talk key, an e-mail program and a streaming player that take the settings,
+//! and how long its programs take to be up after it registers. A build no product lists has no form the operator knows.
 
 use ngfxe_assembly::config::{Handset, Takes};
 use ngfxe_emu_session::open::handset;
@@ -26,16 +26,22 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         poc,
         mail: false,
         stream: false,
+        port_wait_s: 0,
     };
     let ota = Handset {
         takes: Some(Takes::Ota),
         poc: false,
         mail: false,
         stream: false,
+        port_wait_s: 0,
+    };
+    let waits = Handset {
+        port_wait_s: 15,
+        ..cp(false)
     };
     for (product, version, want) in [
-        ("RH-20", "4.08", cp(false)),
-        ("RH-20", "6.34", cp(false)),
+        ("RH-20", "4.08", waits),
+        ("RH-20", "6.34", waits),
         ("RH-37", "6.22", cp(false)),
         ("NPL-5", "3.17", cp(true)),
         ("RM-37", "4.40", ota),
@@ -47,7 +53,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
     }
     // where the build has their family, the phones that make an access point of each part of the settings, and a
     // mailbox of its mail part; the first gives its player the streaming part's access point
-    for (product, version, stream) in [("RH-51", "4.0421.4", true), ("NHL-10", "5.53.0", false)] {
+    for (product, version, stream, port_wait_s) in [("RH-51", "4.0421.4", true, 15), ("NHL-10", "5.53.0", false, 0)] {
         if !ngfxe_catalogue::CATALOGUE.products().any(|p| p.designator == product) {
             continue;
         }
@@ -56,6 +62,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             poc: false,
             mail: true,
             stream,
+            port_wait_s,
         };
         assert_eq!(of(product, version), by_name, "{product} {version}");
     }
@@ -79,6 +86,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             poc: false,
             mail: false,
             stream: false,
+            port_wait_s: 0,
         }
     );
 }

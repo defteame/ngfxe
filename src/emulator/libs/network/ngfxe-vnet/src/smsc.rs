@@ -12,6 +12,10 @@
 //! A text longer than one message is held, and goes, as its parts ([`ngfxe_emu_core::sms::parts`]), each a short
 //! message of its own under a concatenation header. The phone puts them together. A text for a program in the phone that
 //! waits at a port ([`Vnet::port_to_ms`]) has the port in that header, and the phone gives it to the program.
+//!
+//! A phone may take what is for a program of its own before that program is up, and lose it. For such a phone
+//! ([`Handset::port_wait_s`](crate::ota::Handset::port_wait_s)) the service centre holds what came while it was off for
+//! that long after it registers (`Vnet::settle`); a text for its user goes at once.
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -34,6 +38,10 @@ pub(crate) const SMS_Q: usize = 2 * PARTS_MAX + 4;
 /// device detection takes seconds to minutes), so a phone still starting is not sent them: a 6230 (05.50) refuses a
 /// push for its first seconds on the network. That wait is no try.
 pub const SC_RETRY_S: [u64; 3] = [30, 60, 120];
+
+/// `Vnet::sc_tries` while the service centre waits for the phone's programs after it registered (`Vnet::settle`): the
+/// wait is no retry's.
+const SETTLING: u32 = u32::MAX;
 
 /// A short message the service centre holds for the subscriber, in fixed buffers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -127,6 +135,11 @@ impl HeldSms {
         n as usize
     }
 
+    /// Whether it is for a program of the phone's: the header of its user data names a port.
+    fn for_program(&self) -> bool {
+        self.as_ready().is_some_and(|r| r.data.udhi && sms::to_port(&r.data.ud))
+    }
+
     /// What it is, for a line: a short message, or a delivery report on one.
     pub(crate) fn what(&self) -> &'static str {
         if self.as_report().is_some() {
@@ -184,12 +197,39 @@ impl Default for HeldSms {
 }
 
 impl Vnet {
+    /// Whether something held is for a program of the phone's.
+    pub(crate) fn programs_held(&self) -> bool {
+        self.ota_held() || self.mt.iter().take(self.mt_n as usize).any(HeldSms::for_program)
+    }
+
+    /// The phone registered, was off before, and something is held for its programs: where it would lose that now, the
+    /// service centre holds it for [`Vnet::port_wait_s`], and what comes for them meanwhile.
+    pub(crate) fn settle(&mut self) {
+        if self.port_wait_s != 0 {
+            self.sc_tries = SETTLING;
+            let wait = u64::from(self.port_wait_s).wrapping_mul(self.machine_hz);
+            self.sc_retry_at = self.now.wrapping_add(wait).max(1);
+        }
+    }
+
+    /// Whether the service centre waits for the phone's programs: after [`Vnet::settle`], or, on such a phone, with the
+    /// settings after the first registration ([`Vnet::ota_welcome_held`]).
+    pub(crate) fn settling(&self) -> bool {
+        self.sc_retry_at != 0 && (self.sc_tries == SETTLING || (self.port_wait_s != 0 && self.ota_welcome_held()))
+    }
+
+    /// Whether the message at `at` of the queue is there and can go now.
+    pub(crate) fn mt_due(&self, at: usize) -> bool {
+        self.mt_n as usize > at && !(self.settling() && self.mt[at].for_program())
+    }
+
     /// The page went unanswered. With short messages or settings held, marks the subscriber not reachable (TS 23.040's
     /// MNRF, set when delivery fails for an absent subscriber); the service centre then waits for its next contact
     /// ([`Vnet::sc_alert`]) or retries after the next interval of [`SC_RETRY_S`] ([`Vnet::sc_pump`]), and after the
-    /// third retry waits only for a contact.
+    /// third retry waits only for a contact. While it waits for the phone's programs, the end of that wait is the next
+    /// try.
     pub(crate) fn sc_unreachable(&mut self, fx: &mut Effects) {
-        if self.mt_n == 0 && !self.ota_held() {
+        if (self.mt_n == 0 && !self.ota_held()) || self.settling() {
             return;
         }
         self.mnrf = true;
@@ -222,8 +262,10 @@ impl Vnet {
             return;
         }
         self.mnrf = false;
-        self.sc_retry_at = 0;
-        self.sc_tries = 0;
+        if self.sc_tries != SETTLING {
+            self.sc_retry_at = 0;
+            self.sc_tries = 0;
+        }
         vout!(
             self,
             fx,
@@ -235,12 +277,13 @@ impl Vnet {
     }
 
     /// The service centre's retry, if due at `steps` (from the network pump); or the end of its wait with the operator's
-    /// settings after the first registration (`Vnet::ota_registered`), which is no try.
+    /// settings after the first registration (`Vnet::ota_registered`), or for the phone's programs (`Vnet::settle`):
+    /// neither is a try.
     pub(crate) fn sc_pump(&mut self, fx: &mut Effects, steps: u64) {
         if self.sc_retry_at == 0 || steps < self.sc_retry_at {
             return;
         }
-        let welcome = self.ota_welcome_held();
+        let (welcome, settled) = (self.ota_welcome_held(), self.sc_tries == SETTLING);
         self.sc_retry_at = 0;
         if welcome {
             vout!(
@@ -249,6 +292,16 @@ impl Vnet {
                 "NET  settings for the phone go out, {} s after its first registration",
                 crate::ota::WELCOME_S
             );
+        } else if settled {
+            self.sc_tries = 0;
+            if self.sub.registered && self.programs_held() {
+                vout!(
+                    self,
+                    fx,
+                    "NET  what is held for the phone's programs goes out, {} s after it registered",
+                    self.port_wait_s
+                );
+            }
         } else {
             self.sc_tries += 1;
             vout!(

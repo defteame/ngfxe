@@ -219,6 +219,9 @@ pub struct Handset {
     pub mail: bool,
     /// It has a streaming player that takes its access point from the document.
     pub stream: bool,
+    /// Seconds after it registers in which it takes a message for one of its programs and loses it, as the program is
+    /// not up yet; the service centre holds one that long. 0: it loses none, or it is not known.
+    pub port_wait_s: u8,
 }
 
 /// A form of settings a phone takes.
@@ -757,9 +760,10 @@ impl Vnet {
     }
 
     /// Pages the phone for the queued settings unless a page is under way. Settings asked for now end the service
-    /// centre's wait: for a part the phone refused ([`RP_NOT_READY`]), or with the settings after the first registration.
+    /// centre's wait: for a part the phone refused ([`RP_NOT_READY`]), or with the settings after the first
+    /// registration. They do not end the one for the phone's programs ([`Vnet::settling`]).
     fn page_for_settings(&mut self, fx: &mut Effects) {
-        if !self.mnrf {
+        if !self.mnrf && !self.settling() {
             self.sc_retry_at = 0;
         }
         if self.page_left == 0 {
@@ -783,7 +787,7 @@ impl Vnet {
     }
 
     /// Whether the service centre holds settings to send now: any, unless it waits to try a part again that the phone
-    /// refused ([`RP_NOT_READY`]).
+    /// refused ([`RP_NOT_READY`]), or for the phone's programs ([`Vnet::settling`]).
     pub(crate) fn ota_due(&self) -> bool {
         self.ota_held() && (self.sc_retry_at == 0 || self.mnrf)
     }
@@ -791,14 +795,11 @@ impl Vnet {
     /// The phone registered: the first time, the operator queues all the settings it takes ([`Carry::All`]), or the
     /// network's own internet settings if its form is unknown, and nothing for a phone without a browser; the service
     /// centre holds what it queued [`WELCOME_S`] in its wait (`sc_retry_at`, as for a part the phone refused):
-    /// [`Vnet::sc_pump`] pages for them then.
-    pub(crate) fn ota_registered(&mut self, fx: &mut Effects) {
-        let Some(o) = self.ota.as_deref_mut() else {
-            return;
+    /// [`Vnet::sc_pump`] pages for them then. Whether that wait began.
+    pub(crate) fn ota_registered(&mut self, fx: &mut Effects) -> bool {
+        let Some(o) = self.ota.as_deref_mut().filter(|o| !o.welcomed) else {
+            return false;
         };
-        if o.welcomed {
-            return;
-        }
         o.welcomed = true;
         let (takes, format) = (o.handset.takes, o.format);
         let queued = match takes {
@@ -806,9 +807,11 @@ impl Vnet {
             Some(_) => self.carry_queue(fx, Carry::All),
             None => self.queue_settings(fx, &Settings::of(&self.cell), format, format.name()),
         };
-        if queued && self.sc_retry_at == 0 && !self.mnrf {
+        let waits = queued && self.sc_retry_at == 0 && !self.mnrf;
+        if waits {
             self.sc_retry_at = self.now.wrapping_add(WELCOME_S.wrapping_mul(self.machine_hz)).max(1);
         }
+        waits
     }
 
     /// Whether the service centre's wait is the one after the first registration ([`Vnet::ota_registered`]): the

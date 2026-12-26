@@ -28,7 +28,9 @@ two modes.
   notifications, pushed over SMS in the form each phone takes (the session says which, `Handset`). The 6610i, 7250i,
   3100 and 8310 take the OTA settings format. The 6220, 3220, 5140 and 6230 take OMA client provisioning [C]. The
   settings go out 15 s after the phone first registers [S]. A real operator's device detection takes seconds to minutes.
-  A 6230 still starting refuses a push. The service centre sends everything it holds on one connection (24.011 s5.4).
+  A 6230 still starting refuses a push. A 6220 or a 7610 takes a business card and loses it, so what came for its
+  programs while it was off waits at the service centre for some seconds after it registers (`Handset::port_wait_s`)
+  [C]. The service centre sends everything it holds on one connection (24.011 s5.4).
   With `push=on`, service messages go the same way (`ota::service`: WAP-167 service indication, WAP-168 service
   loading). A text for a program that waits at a port (`--port-in`) is a short message with the port in its header.
 - `smart`: special texts (`--smart-in`), short messages to a port of the phone of its own: a business card, a calendar

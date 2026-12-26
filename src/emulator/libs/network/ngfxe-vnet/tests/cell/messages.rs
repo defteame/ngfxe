@@ -311,6 +311,186 @@ fn a_text_for_a_port_names_it() {
     roundtrip(&mut t);
 }
 
+/// A phone that loses what is for its programs until they are up ([`Handset::port_wait_s`]): what the service centre
+/// holds for them when the phone registers from off waits that long, with what comes for them meanwhile, and a text for
+/// the phone's user goes at once. A push asked for meanwhile does not end the wait, and a page that goes unanswered is
+/// tried again at its end. A save during it loads into a network built the same way, which pages at the same pump.
+/// Nothing held, no wait: neither the service centre's state nor the runs of such a phone change. A phone that loses
+/// nothing is sent all at once.
+///
+/// [`Handset::port_wait_s`]: ngfxe_vnet::Handset::port_wait_s
+#[test]
+fn what_came_for_a_program_while_the_phone_was_off_waits_until_it_is_up() {
+    let hz = 26_000_000u64;
+    let mut t = T::with(&programs_up_after(0, false));
+    assert!(card(&mut t) && push(&mut t));
+    t.register_ms(false, true);
+    assert_eq!(
+        (t.n.page_left, t.n.sc_retry_at),
+        (PAGE_TRIES, 0),
+        "it loses none: all at once"
+    );
+
+    // nothing held: no wait, and the next one goes at once
+    let mut t = T::with(&programs_up_after(15, false));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    t.register_ms(false, true);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at, t.n.sc_tries), (PAGE_TRIES, 0, 0));
+    t.ms_take_sms(51 * 43 + 5);
+    assert!(card(&mut t));
+    assert_eq!(t.n.page_left, PAGE_TRIES);
+
+    // a text's page unanswered meanwhile: the wait's end is its next try
+    let mut t = T::with(&programs_up_after(15, false));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi") && push(&mut t));
+    t.register_ms(false, true);
+    let up = t.n.sc_retry_at;
+    assert_eq!((t.n.page_left, up), (PAGE_TRIES, 15 * hz), "for the text");
+    pages_unanswered(&mut t, 42, PAGE_TRIES);
+    assert_eq!((t.n.page_left, t.n.mnrf, t.n.sc_retry_at), (0, false, up));
+    t.n.pump(&mut t.fx, up);
+    assert_eq!((t.n.page_left, t.n.sc_tries), (PAGE_TRIES, 0));
+
+    let mut t = T::with(&programs_up_after(15, false));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    assert!(card(&mut t) && push(&mut t));
+    t.register_ms(false, true);
+    assert_eq!(
+        t.ms_take_sms(51 * 43 + 5)[0],
+        0x04,
+        "the text for its user, and no more yet"
+    );
+    assert!(push(&mut t) && card(&mut t));
+    assert_eq!((t.n.mt_n, t.n.page_left, t.n.sc_retry_at), (2, 0, 15 * hz));
+
+    // off in the middle of it, and on again: the wait begins anew
+    t.n.sub.registered = false;
+    let at = 40 * hz;
+    let _ = t.n.clock(at);
+    t.n.pump(&mut t.fx, at);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (0, 0), "not paged while it is off");
+    t.location_update(90);
+    let up = at + 15 * hz;
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (0, up));
+
+    let mut twin = Vnet::new(&programs_up_after(15, false));
+    let sn = ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, &mut t.n).unwrap();
+    let sa = ngfxe_emu_state::save(ngfxe_vnet::ota::state::SECTION.name, t.n.ota.as_deref_mut().unwrap()).unwrap();
+    ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut twin, &sn).unwrap();
+    ngfxe_emu_state::load(
+        ngfxe_vnet::ota::state::SECTION.name,
+        twin.ota.as_deref_mut().unwrap(),
+        &sa,
+    )
+    .unwrap();
+    for n in [&mut twin, &mut t.n] {
+        n.pump(&mut t.fx, up - 1);
+        assert_eq!(n.page_left, 0, "not a step before its time");
+        n.pump(&mut t.fx, up);
+        assert_eq!((n.page_left, n.sc_retry_at, n.sc_tries), (PAGE_TRIES, 0, 0));
+    }
+    let _ = t.n.clock(up);
+    let held = t.n.mt_n + t.n.ota.as_deref().unwrap().q_n;
+    let tpdus = t.ms_take_batch(51 * 143 + 5, held as u8);
+    assert!(
+        tpdus.iter().rev().skip(1).all(|m| m[0] == 0x40),
+        "all on one connection"
+    );
+    assert_eq!((t.n.mt_n, t.n.ota.as_deref().unwrap().q_n, t.n.page_left), (0, 0, 0));
+
+    // on, and only its location told: no wait
+    t.location_update(190);
+    assert_eq!(t.n.sc_retry_at, 0);
+    assert!(card(&mut t));
+    assert_eq!(t.n.page_left, PAGE_TRIES);
+    roundtrip(&mut t);
+}
+
+/// The operator's settings after the first registration keep their own wait on a phone that loses what is for its
+/// programs until they are up, and what comes for them in that wait goes out with the settings; on any other phone it
+/// ends the wait, as before. One marked not reachable that registers again is sent nothing for its programs before they
+/// are up either.
+#[test]
+fn what_comes_for_a_program_in_the_welcome_s_wait_goes_with_the_settings() {
+    let hz = 26_000_000u64;
+    for (wait, left) in [(15, 0), (0, PAGE_TRIES)] {
+        let mut t = T::with(&programs_up_after(wait, true));
+        t.register_ms(false, true);
+        assert_eq!((t.n.page_left, t.n.sc_retry_at, t.n.sc_tries), (0, 15 * hz, 0));
+        assert!(push(&mut t));
+        assert_eq!(t.n.page_left, left, "a wait of {wait} s");
+        if wait != 0 {
+            assert!(card(&mut t));
+            assert_eq!((t.n.page_left, t.n.sc_retry_at), (0, 15 * hz));
+            assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+            assert_eq!(t.n.page_left, 0, "in its order, behind the card");
+            t.n.pump(&mut t.fx, 15 * hz);
+            assert_eq!((t.n.page_left, t.n.sc_retry_at), (PAGE_TRIES, 0));
+        }
+    }
+
+    // a card that came before the first registration waits with the settings, and as long as they do
+    let mut t = T::with(&programs_up_after(5, true));
+    assert!(card(&mut t));
+    t.register_ms(false, true);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at, t.n.sc_tries), (0, 15 * hz, 0));
+
+    let mut t = T::with(&programs_up_after(15, false));
+    t.register_ms(false, true);
+    assert!(card(&mut t));
+    pages_unanswered(&mut t, 42, PAGE_TRIES);
+    assert!(t.n.mnrf, "its battery taken out");
+    t.n.sub.registered = false;
+    t.location_update(90);
+    assert_eq!((t.n.mnrf, t.n.page_left, t.n.sc_retry_at), (false, 0, 15 * hz));
+    t.n.pump(&mut t.fx, 15 * hz);
+    assert_eq!((t.n.page_left, t.n.sc_retry_at), (PAGE_TRIES, 0));
+}
+
+/// The operator's network for a phone whose programs are up `port_wait_s` after it registers, sending its settings at
+/// the first registration or not.
+fn programs_up_after(port_wait_s: u8, settings: bool) -> NetConfig {
+    NetConfig {
+        handset: ngfxe_vnet::Handset {
+            port_wait_s,
+            ..ngfxe_vnet::Handset::default()
+        },
+        ..NetConfig::new(
+            VnetCell {
+                internet: ngfxe_emu_core::net_options::Internet::Operator,
+                settings,
+                ..VnetCell::default()
+            },
+            26_000_000,
+        )
+    }
+}
+
+/// A business card for the phone, by its port.
+fn card(t: &mut T) -> bool {
+    t.n.port_to_ms(&mut t.fx, b"+15551234", 9204, "BEGIN:VCARD")
+}
+
+/// A service message for the phone's browser.
+fn push(t: &mut T) -> bool {
+    t.n.service_to_ms(&mut t.fx, false, "http://wap.operator/", "News")
+}
+
+impl T {
+    /// A LOCATION UPDATING REQUEST from multiframe `mf`, accepted, and the channel given back.
+    fn location_update(&mut self, mf: u32) {
+        const LUR: [u8; 18] = [
+            0x05, 0x08, 0x70, 0x00, 0xF1, 0x10, 0xFF, 0xFE, 0x33, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+        ];
+        let mut fn_ = 0;
+        self.ms_access(0x05, 51 * mf + 5, &LUR, &mut fn_);
+        for mt in [0x02, 0x32] {
+            assert_eq!(self.ms_wait(0, &mut fn_).unwrap()[1], mt, "accepted, told the time");
+        }
+        self.ms_sms_release(&mut fn_);
+    }
+}
+
 /// A text from a name: the phone is told the name as the text's originator (23.040 s9.1.2.5, alphanumeric).
 #[test]
 fn a_text_may_come_from_a_name() {

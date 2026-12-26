@@ -27,10 +27,10 @@
 use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
-    Attach, Band, BatteryPack, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev,
-    Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView, Node,
-    PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey, Variant,
-    VariantBy,
+    Abilities, Attach, Band, BatteryPack, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults,
+    DspImpl, Ev, Fact, FilePin, FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, ImageVersion, LcdView,
+    Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, ProcedureId, Product, RadioSystem, SetKey,
+    Variant, VariantBy,
 };
 use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
 
@@ -537,9 +537,17 @@ pub static PRODUCT: Product = Product {
         "survey:boards (the board profiles' band-set row: RH-20 EGSM900/1800/1900 + EDGE, its service manual \
          p.10)",
     ),
-    abilities: shared::content::all_abilities(
-        "the product catalog, its folder dct4/6220-rh20, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
-        "the product catalog, its folder dct4/6220-rh20, spec.media: an XHTML browser [W]",
-    ),
+    abilities: Abilities {
+        port_wait_s: Fact::c(
+            15,
+            "survey:runs: a business card sent while it was off is taken and lost 8.7 s after the power key, 6 s \
+             after it registers, and kept from 10.5 s on (06.34; 04.08 keeps one at 8.7 s). With this wait both keep \
+             a card and a service message, and 06.34 takes a multimedia message at the first try [C:run]",
+        ),
+        ..shared::content::all_abilities(
+            "the product catalog, its folder dct4/6220-rh20, firmware.java: MIDP 1.0, CLDC 1.0 [C:fw]",
+            "the product catalog, its folder dct4/6220-rh20, spec.media: an XHTML browser [W]",
+        )
+    },
     legality: &[],
 };

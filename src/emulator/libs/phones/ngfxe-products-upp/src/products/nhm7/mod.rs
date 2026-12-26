@@ -478,6 +478,10 @@ pub static PRODUCT: Product = Product {
             "survey:runs: V 06.20: each sent, announced and opened; the operator's logo then on the idle screen in \
              place of the name, the group's saved to a caller group [C:run]",
         ),
+        port_wait_s: Fact::c(
+            0,
+            "survey:runs: a business card sent while it was off is kept after the power key [C:run]",
+        ),
     },
     legality: &[],
 };

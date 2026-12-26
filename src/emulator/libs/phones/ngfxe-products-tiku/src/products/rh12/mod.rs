@@ -1162,6 +1162,7 @@ pub static PRODUCT: Product = Product {
              shown with its text, the entry asking for the clock first; a group's logo is refused (RP cause 111) \
              [C:run]",
         ),
+        port_wait_s: Fact::Unknown("nobody has sent it one while it was off"),
     },
     legality: &[],
 };

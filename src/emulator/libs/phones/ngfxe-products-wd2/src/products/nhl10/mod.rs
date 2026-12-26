@@ -344,6 +344,11 @@ pub static PRODUCT: Product = Product {
              saved but never shown on the network 001 01, as the idle screen looks for its file without the country \
              code's leading zeros [C:run]",
         ),
+        port_wait_s: Fact::c(
+            0,
+            "survey:runs: the notice of a multimedia message, a business card and a service message, each sent while \
+             it was off, are fetched or in the Inbox after the power key [C:run]",
+        ),
     },
     legality: &[],
 };

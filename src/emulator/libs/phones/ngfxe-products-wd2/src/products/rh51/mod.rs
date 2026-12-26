@@ -1023,6 +1023,13 @@ pub static PRODUCT: Product = Product {
              saved but never shown on the network 001 01, as the idle screen looks for its file without the country \
              code's leading zeros [C:run]",
         ),
+        // Twice what a new phone needs. Its start takes about twice as long with the memories' own waits, which the
+        // machine leaves out: measure this again when they are switched on.
+        port_wait_s: Fact::c(
+            15,
+            "survey:runs: the notice of a multimedia message, a business card and a service message are taken and \
+             lost up to 20.0 s after the power key, 4 s after it registers, and kept from 23.8 s on [C:run]",
+        ),
     },
     legality: &[],
 };

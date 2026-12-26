@@ -430,6 +430,22 @@ fn concat_of(mut ies: &[u8]) -> Option<Concat> {
     None
 }
 
+/// Whether user data `ud`, which begins with its header, is for an application port (23.040 s9.2.3.24.4, 16-bit ports).
+#[must_use]
+pub fn to_port(ud: &[u8]) -> bool {
+    let mut ies = match ud {
+        [n, rest @ ..] => rest.get(..usize::from(*n)).unwrap_or(&[]),
+        [] => &[],
+    };
+    while let [iei, len, rest @ ..] = ies {
+        if *iei == IEI_PORTS16 {
+            return true;
+        }
+        ies = rest.get(usize::from(*len)..).unwrap_or(&[]);
+    }
+    false
+}
+
 /// The fields of an SMS-SUBMIT (23.040 s9.2.2.2) the host reads.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct SmsSubmit {

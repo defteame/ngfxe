@@ -101,6 +101,7 @@ fn config(v: &mut dyn Visitor, c: &mut NetConfig) {
     v.bool(&mut c.handset.poc);
     v.bool(&mut c.handset.mail);
     v.bool(&mut c.handset.stream);
+    v.u8(&mut c.handset.port_wait_s);
 }
 
 impl Vnet {
@@ -114,7 +115,10 @@ impl Vnet {
             codec: self.codec,
             cs: self.pdch_cs,
             on_air: self.on_air,
-            handset: self.ota.as_deref().map_or(Handset::default(), |o| o.handset),
+            handset: Handset {
+                port_wait_s: self.port_wait_s,
+                ..self.ota.as_deref().map_or(Handset::default(), |o| o.handset)
+            },
             ..NetConfig::new(self.cell, self.machine_hz)
         };
         let mut v = Saver::new(NAME);
@@ -188,6 +192,7 @@ mod tests {
                 poc: true,
                 mail: true,
                 stream: true,
+                port_wait_s: 15,
             },
             ..NetConfig::new(VnetCell::default(), 13_000_000)
         };
@@ -196,8 +201,8 @@ mod tests {
         let t = Vnet::of_facts(&facts).expect("a network");
         assert_eq!((t.cell, t.machine_hz), (n.cell, 13_000_000));
         assert_eq!(
-            (t.far.speech, t.codec, t.pdch_cs, t.on_air),
-            (c.speech, c.codec, c.cs, c.on_air)
+            (t.far.speech, t.codec, t.pdch_cs, t.on_air, t.port_wait_s),
+            (c.speech, c.codec, c.cs, c.on_air, c.handset.port_wait_s)
         );
         assert_eq!(t.ota.as_deref().map(|o| o.handset), Some(c.handset));
         let (mut a, mut b) = (Vec::new(), Vec::new());
