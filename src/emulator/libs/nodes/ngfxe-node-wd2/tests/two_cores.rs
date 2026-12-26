@@ -165,6 +165,7 @@ in_every_group! {
     its_mail_is_waited_for
     its_mail_is_found_in_the_ring
     a_time_it_sets_is_met
+    its_ports_wait_as_the_bridge_is_set
 }
 
 /// The MCU with Timer1 every `period` counts, met as `how`; each turn it writes a word of the SDRAM and one of the API
@@ -552,6 +553,27 @@ fn more_reads_than_the_ring_holds() {
     in_each_way(&ways, &|| build(&code, &p), &[2_001, 25_001], &[], &|_, s| {
         out(s, 25_001);
         assert!(s.accesses > 50_000, "{s:?}");
+    });
+}
+
+/// Its accesses to ports hold it for the wait states its program set in the bridge, there as at home, in blocks too. It
+/// sets them at home, some 30,000 steps apart, so it is out in between; an access made again there costs what it did.
+fn its_ports_wait_as_the_bridge_is_set(ways: &[&[&str]]) {
+    let code = mcu_meets(4_001, 30, Meets::Taken, false);
+    let turns = |p: &mut Vec<u8>| {
+        for cmr in [0xFF20, 0x01C0] {
+            port16(p, 0, cmr);
+            over(p, 4_000, |p| {
+                from_port(p, MFI + mfi::RXSR / 2, 0x3020);
+                port16(p, MFI + mfi::tx::TXSR / 2, 0x1234);
+                copy(p, API, 0x3021);
+                add_one(p, 0x3000);
+            });
+        }
+    };
+    let make = || interrupted_at(&code, 0x1000, 0x1100, &turns);
+    in_each_way(ways, &make, &[2_001, 40_009, 150_001], &[], &|_, s| {
+        assert!(s.homes[3] > 1 && s.steps_out > 20_000, "{s:?}");
     });
 }
 

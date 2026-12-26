@@ -303,6 +303,8 @@ impl DspAgent {
             return RunExit::Gated;
         };
         fab.running = true;
+        let clock = a.agent.core().clock();
+        fab.dsp_rate = (clock.num, clock.den);
         let ahead = horizon > limit;
         if ahead && let Some(d) = fab.dsp.as_deref_mut() {
             d.ahead = Some(Ahead {

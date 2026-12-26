@@ -133,6 +133,8 @@ pub struct Fab {
     pub(crate) levers: crate::levers::Levers,
     /// The DSP's accesses to quiet ports (`crate::quiet`), and whether its last port access was one. Not state.
     pub(crate) ports: (u64, bool),
+    /// The DSP's clock in its run, master ticks a cycle as a ratio (`crate::dsp_bus`). Not state.
+    pub(crate) dsp_rate: (u64, u64),
     pub(crate) poll: crate::node::wait::Log,
     /// The MCU's stretch (`crate::node`'s `stretch`). Not state.
     pub(crate) long: crate::node::stretch::Long,
@@ -215,6 +217,7 @@ impl Fab {
             second: None,
             levers: crate::levers::Levers::default(),
             ports: (0, false),
+            dsp_rate: (0, 1),
             poll: crate::node::wait::Log::default(),
             long: crate::node::stretch::Long::default(),
             lead: Box::default(),

@@ -53,6 +53,23 @@ pub const STATE_VERSION: u32 = 1;
 pub type Rhea = SideLatches<{ kind::RHEA }, NREGS>;
 
 impl Rhea {
+    /// How many of the DSP's clock cycles an access of the DSP to port `port` holds it beyond an instruction's own
+    /// cycle, by the wait states its program has set in `RHEA_CMR`.
+    ///
+    /// The register's fields \[C:doc; the Lead3's the same \[S\]\]: TI's guide to the OMAP5910's DSP subsystem
+    /// (SPRU890A §8.5, §8.7.2, its name and its I/O address 0 too) has the bridge put 0 to 7 wait states into each
+    /// strobe, a strobe with none being two DSP cycles long: bits 8–6 (`ACCESS_FACTOR1`) for the peripherals, bits 5–3
+    /// (`ACCESS_FACTOR0`) for the bridge's own registers. What the programs write fits them \[C:fw\]: the 7610's and the
+    /// 6600's `0xFF20` (4 and 4), the UPP builds' `0xFF18` and `0xFF30` (4 for the peripherals in all). That the core
+    /// stands for the strobe, at a write too, and for nothing more is \[S\].
+    #[must_use]
+    pub const fn access_cycles(&self, port: u16) -> u32 {
+        let cmr = self.reg[(CMR >> 1) as usize];
+        let own = port.wrapping_sub(PORT) < NREGS as u16;
+        let waits = (cmr >> if own { 3 } else { 6 }) & 7;
+        waits as u32 + 1
+    }
+
     /// `RHEA_ICR` as last written: the idle configuration.
     #[must_use]
     pub const fn icr(&self) -> u16 {

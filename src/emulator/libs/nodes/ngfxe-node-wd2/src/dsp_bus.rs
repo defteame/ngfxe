@@ -118,6 +118,17 @@ impl Fab {
             || self.mem.stores.bytes(back.store).get(off..off + 2).is_none()
     }
 
+    /// Charges the core an access to `port`: the wait states its program set in the bridge
+    /// ([`ngfxe_ip_lead3::rhea::Rhea::access_cycles`]).
+    fn port_waits(&mut self, port: u16) {
+        let cycles = self.d.lle.as_deref().map_or(0, |l| l.rhea.access_cycles(port));
+        let (num, den) = self.dsp_rate;
+        if let Some(d) = self.dsp.as_deref_mut() {
+            // down to a whole tick: the core takes a wait as whole cycles, up
+            d.wait += u64::from(cycles) * num / den;
+        }
+    }
+
     /// One word of the DSP's I/O at `port` (`value` `None` reads): through its RHEA view to the node's blocks. Every
     /// access is an event, unless quiet (`crate::quiet`); a port no row of the view holds is unmapped.
     pub(crate) fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<u16> {
@@ -393,7 +404,9 @@ impl C55xBus for Fab {
 
     fn io_read(&mut self, port: u16, at: Origin) -> Result<u16, BusFault> {
         if self.second.is_some() {
-            return Ok(self.second_port(port, None, at.pc));
+            let v = self.second_port(port, None, at.pc);
+            self.port_waits(port);
+            return Ok(v);
         }
         let live = self.lead.live;
         if live && let Some(v) = self.lead_port()? {
@@ -401,6 +414,7 @@ impl C55xBus for Fab {
         }
         let before = self.lead_wait();
         let v = self.dsp_port(port, None, at.pc).ok_or(BusFault::Unmapped)?;
+        self.port_waits(port);
         lead3::io_read_done(self, port, v);
         if live {
             self.lead_port_done(v, before);
@@ -411,6 +425,7 @@ impl C55xBus for Fab {
     fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault> {
         if self.second.is_some() {
             self.second_port(port, Some(value), at.pc);
+            self.port_waits(port);
             return Ok(());
         }
         let live = self.lead.live;
@@ -419,6 +434,7 @@ impl C55xBus for Fab {
         }
         let before = self.lead_wait();
         self.dsp_port(port, Some(value), at.pc).ok_or(BusFault::Unmapped)?;
+        self.port_waits(port);
         lead3::io_write_done(self, port, value);
         if live {
             self.lead_port_done(value, before);

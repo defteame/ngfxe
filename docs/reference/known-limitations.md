@@ -87,8 +87,6 @@ A developer build of the command line (`--features wd2`) runs:
 
 What is missing:
 
-- A voice recording made while the phone searches for a network misses some of its sound. With the phone on a network
-  it is whole.
 - It has no Bluetooth or USB.
 - A charger and a headset give it another phone's readings.
 - Its software sets its clock once more about a minute after the first start's questions, and stores that some four

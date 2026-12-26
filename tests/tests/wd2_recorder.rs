@@ -10,14 +10,14 @@
 //! screen: Menu, Extras, Recorder ([`WALKS`]), Record; after [`RECORD`], Stop; then Play, the recorder's first button.
 //! Each key waits for the screen it is meant for, never for a count of steps: a view S60 has not drawn whole drops keys.
 //!
-//! Record waits for one thing more: the DSP's report of the phone's search for a network. With no cell on the air the
-//! phone searches again and again, about 14 s from one search to the next and 3.4 s each \[C:run\]. What is recorded
-//! during a search comes out short: of 5 s the DSP hands over about 3.5 \[C:run\]. That is the 7610's known
-//! limitation "A voice recording made while the phone searches for a network misses some of its sound", not what this
-//! trial is for, so the recording runs between two searches. The trial holds:
+//! Record waits for one thing more, so that the phone searches for a network while it records: with no cell on the air it
+//! searches again and again, about 14 s from one search to the next and 3.4 s each \[C:run\], so Record comes
+//! [`BEFORE_SEARCH`] after the DSP's report of one. During a search the DSP works in frames of a quarter of the usual
+//! length beside the recorder, and its waits at its ports have to take their time for the encoder to keep up: where an
+//! access cost nothing, of 5 s it handed over about 3.5 \[C:run\]. The trial holds:
 //!
 //! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer;
-//! - the DSP read the microphone's words while the recorder recorded, and no search was asked for beside it;
+//! - the DSP read the microphone's words while the recorder recorded, and a search was asked for beside it;
 //! - over [`PLAYED_BLOCKS`] blocks of 10 ms in [`TALK`] of the playback carry the tone above [`PLAYED_LEVEL`]: the
 //!   whole recording, not a part of it. So the microphone's sound went into the codec interface, the DSP's encoder and
 //!   the phone's file, and back out.
@@ -62,6 +62,9 @@ const TONE_LEVEL: f64 = 12_000.0;
 const TALK: u64 = 6 * SECOND;
 /// How long the walk waits for the DSP's next report of a search: one comes about every 14 s \[C:run\].
 const SEARCHED_BY: u64 = 30 * SECOND;
+/// How long after the DSP's report of a search Record is pressed: the next one begins 2 to 3 s into the recording
+/// \[C:run\].
+const BEFORE_SEARCH: u64 = 8 * SECOND;
 /// Steps between the walk's looks at the screen while it waits for one.
 const LOOK: u64 = 1_000_000;
 /// How long a screen stands unchanged before the walk takes it as drawn.
@@ -401,8 +404,9 @@ fn voice_recorder(c: &mut Checks, at: usize) -> Result<(), Failed> {
     p.moves("down", 1, "Extras' next row")?;
     p.press("select", 0)?;
     p.until_screen("the voice recorder", walk.recorder, DRAWN_BY)?;
-    // what is recorded during a search for a network comes out short (the module's text)
+    // the next search falls into the recording (the module's text)
     p.until_searched()?;
+    p.run_to(p.f.s.steps() + BEFORE_SEARCH)?;
     let (before, record_from) = (p.mic_read(), p.f.s.steps());
     p.press("select", RECORD)?;
     let recorded = p.mic_read() - before;
@@ -452,10 +456,9 @@ fn voice_recorder(c: &mut Checks, at: usize) -> Result<(), Failed> {
         &format!("the DSP read the microphone while the recorder recorded ({recorded} word(s))"),
         recorded > 0,
     )?;
-    c.eq(
-        "the searches for a network asked for while the recorder recorded",
-        beside,
-        0,
+    c.ok(
+        &format!("a search for a network was asked for while the recorder recorded ({beside})"),
+        beside > 0,
     )?;
     c.ok(
         &format!("the recording plays the microphone's tone back, over {PLAYED_BLOCKS} blocks"),

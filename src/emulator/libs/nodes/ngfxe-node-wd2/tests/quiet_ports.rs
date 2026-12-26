@@ -292,3 +292,57 @@ fn a_sleep_ends_at_the_next_input_edge_still() {
     }
     assert!(passed > 200, "{passed}");
 }
+
+/// An access to a port holds the DSP for the wait states its program set in the bridge's `RHEA_CMR`: a turn with twenty
+/// of them grows by as many cycles for each wait state more, read or written, and the switches and blocks keep to it.
+#[test]
+fn a_port_s_access_waits_as_the_program_set_the_bridge() {
+    const CMR: u32 = 0;
+    const WRITES: u32 = 8;
+    const READS: u32 = 12;
+    let program = |cmr: u32| {
+        let mut p = Vec::new();
+        port16(&mut p, CMR, cmr);
+        let top = CODE + p.len() as u32;
+        for k in 0..READS {
+            from_port(&mut p, MFI + mfi::RXSR / 2, 0x3020 + k);
+        }
+        for k in 0..WRITES {
+            port16(&mut p, MFI + mfi::tx::TXSR / 2, k);
+        }
+        add_one(&mut p, 0x3000);
+        p.extend_from_slice(&far(top));
+        p
+    };
+    // the MCU lets the DSP go and does nothing more
+    let mut m = Asm::default();
+    release(&mut m);
+    let code = m.label("rest").b(0xEA, "rest").done();
+    // the cycles from one turn's end to a later one's, a turn
+    let turn = |cmr: u32| {
+        let mut n = build(&code, &program(cmr));
+        let mut at = |turns: u16| {
+            while own(&n, 0x3000) < turns {
+                let next = n.clock().steps + 1;
+                assert!(next < 100_000, "{} turns", own(&n, 0x3000));
+                run(&mut n, next);
+            }
+            let c = n.dsp().lead3().unwrap().agent.core();
+            (c.cycles(), u64::from(own(&n, 0x3000)))
+        };
+        let (a, b) = (at(20), at(220));
+        (b.0 - a.0) as f64 / (b.1 - a.1) as f64
+    };
+    // the fields of the bridge's timeout and priority cost nothing, nor do the wait states of its own registers
+    let [none, rest, four, seven] = [0x0000, 0xFE3C, 0xFF20, 0x01C0].map(turn);
+    let more = |t: f64| ((t - none) / f64::from(READS + WRITES) * 10.0).round() / 10.0;
+    assert_eq!([rest, four, seven].map(more), [0.0, 4.0, 7.0], "{none} cycles a turn");
+    let [batches, blocks] = same(
+        &|| stacked(build(&mcu(57), &program(0xFF20)), CODE),
+        [&[DSP_BATCH, QUIET_PORTS], &[BLOCKS]],
+        &[2_001, 33_331],
+    );
+    for n in [batches, blocks] {
+        assert!(own(&n, 0x3000) > 150, "{}", own(&n, 0x3000));
+    }
+}

@@ -17,6 +17,7 @@ use ngfxe_bts::Network;
 use ngfxe_cpu_c55x::BusFault;
 use ngfxe_emu_bus::{DevId, SpaceCounters, words};
 use ngfxe_emu_core::{AddrRange, IrqInputs, Origin, RunExit, StoreId, Time};
+use ngfxe_ip_lead3::rhea;
 use ngfxe_ip_upp::ctsi::{self, Ctsi, GROUPS, dsp};
 use ngfxe_ip_upp::dspmif::DspMif;
 use ngfxe_ip_upp::lead3mmi::Lead3Mmi;
@@ -430,7 +431,8 @@ impl Fab {
             Kind::PortRead
         };
         let b = words::byte_of(u32::from(port));
-        let Some((dev, off)) = self.dsp_io(b).filter(|&(dev, off)| goes_along(dev, off)) else {
+        let taken = |&(dev, off): &(DevId, u32)| goes_along(dev, off) && !(value.is_some() && is_waits(dev, off));
+        let Some((dev, off)) = self.dsp_io(b).filter(taken) else {
             self.second_home(Why::Port, u32::from(port));
             return 0;
         };
@@ -485,6 +487,13 @@ pub(crate) fn goes_along(dev: DevId, off: u32) -> bool {
         Some(Answer::Uif) => crate::codec::owns(off),
         _ => false,
     }
+}
+
+/// Whether the register at `off` of block `dev` holds the bridge's wait states. Every access to a port costs by them
+/// (`Fab::port_waits`), one made again too, whose blocks stand elsewhere by then: so the DSP sets them at home. Its
+/// programs do once, at their start.
+fn is_waits(dev: DevId, off: u32) -> bool {
+    matches!(of_row(usize::from(dev.0)), Some(Answer::Rhea)) && off & !1 == rhea::CMR
 }
 
 /// Whether block `dev` is the DSP's own DMA (`crate::dma`).
