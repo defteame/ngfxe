@@ -17,30 +17,20 @@ pub struct PcPhone {
     pub product: String,
     /// Its firmware version, as the identity spells it.
     pub version: String,
-    /// The board's links, bits: [`PcPhone::FBUS`], [`PcPhone::IRDA`], [`PcPhone::BLUETOOTH`] (as the PC module's
-    /// `VirtualPc` has them).
+    /// The board's links, a bit each: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB (as the PC module's `VirtualPc` has them).
     pub links: u8,
     /// The phone's number since the core started.
     pub phone: u32,
 }
 
 impl PcPhone {
-    /// The bit of [`PcPhone::links`] for FBUS.
-    pub const FBUS: u8 = 1;
-    /// The bit of [`PcPhone::links`] for IrDA.
-    pub const IRDA: u8 = 2;
-    /// The bit of [`PcPhone::links`] for Bluetooth.
-    pub const BLUETOOTH: u8 = 4;
-
     /// The phone `ident` names, the core's `phone`th.
     #[must_use]
     pub fn new(ident: PcIdent, phone: u32) -> PcPhone {
-        let [fbus, irda, bluetooth] = ident.links;
-        let bit = |has, bit| if has { bit } else { 0 };
         PcPhone {
             product: ident.product,
             version: ident.version,
-            links: bit(fbus, PcPhone::FBUS) | bit(irda, PcPhone::IRDA) | bit(bluetooth, PcPhone::BLUETOOTH),
+            links: ident.links.iter().rev().fold(0, |bits, &l| (bits << 1) | u8::from(l)),
             phone,
         }
     }
@@ -67,6 +57,8 @@ pub struct SoundAsk {
 
 #[cfg(test)]
 mod tests {
+    use ngfxe_app_model::content::cable::LINKS;
+
     use super::*;
 
     #[test]
@@ -76,10 +68,11 @@ mod tests {
             version: "4.08".into(),
             links,
         };
-        assert_eq!(PcPhone::new(ident([true, false, false]), 3).links, 1);
-        assert_eq!(PcPhone::new(ident([false, true, false]), 3).links, 2);
-        assert_eq!(PcPhone::new(ident([false, true, true]), 3).links, 6);
-        let both = PcPhone::new(ident([true, true, false]), 3);
+        for k in 0..LINKS {
+            let one = ident(std::array::from_fn(|l| l == k));
+            assert_eq!(PcPhone::new(one, 3).links, 1 << k);
+        }
+        let both = PcPhone::new(ident([true, true, false, false]), 3);
         assert_eq!((both.links, both.phone, both.product.as_str()), (3, 3, "XX-1"));
         assert_eq!(
             serde_json::to_string(&both).unwrap(),

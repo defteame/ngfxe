@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What RH-51's build takes as content (`ngfxe_desc::content`): the form of the operator's settings and its browser's
-//! way to the operator's home page, as its runs measured them. No route is known yet: nothing was put on the phone from
-//! a computer, and its files are not read from its flash.
+//! way to the operator's home page, as its runs measured them, and the files and programs it takes over the USB cable
+//! (`crate::content::drives`). Its files are not read from its flash.
 
-use ngfxe_desc::content::{ContentCaps, ContentLimits, JavaPlatform, SettingsNote, SettingsOta};
-use ngfxe_desc::{Fact, SwVersion};
+use ngfxe_desc::content::{
+    ContentCaps, ContentLimits, JavaPlatform, Route, SettingsNote, SettingsOta, Transport, TransportCaps,
+};
+use ngfxe_desc::{Ev, Fact, SwVersion};
+
+use crate::content::drives;
 
 /// The runs that measured the settings' form: the build's factory die on the network's GPRS cell, the internet through
 /// the host, at its first start.
@@ -32,11 +36,34 @@ const HOME: &str = "run: V 4.0421.4's factory die with the settings saved: Menu,
 const JAVA: &str = "run: V 4.0421.4's factory die, its browser's requests at the operator's gateway: the User-Agent \
                     `Nokia7610/2.0 (4.0421.4) SymbianOS/7.0s Series60/2.1 Profile/MIDP-2.0 Configuration/CLDC-1.0`";
 
-/// Nothing goes to the phone from a computer yet.
-const NO_ROUTE: &str = "not measured: no route puts a file on the phone yet";
+/// The cable, and what went over it.
+const CABLE: &str = "run: V 4.0421.4's factory die at its idle screen, a USB cable put into its Pop-Port: the phone \
+                     offers itself to the PC with nothing pressed, and PC Suite's service answers";
+
+/// The programs that went over it.
+const APPS: &str = "run: V 4.0421.4's factory die, a .jar and a .sis put into C:\\Nokia over the USB cable and opened \
+                    there: the phone's installer comes up by itself, asks, and installs both; the phone then deletes \
+                    the file; after a No it stays";
+
+/// The files that went over it.
+const FILES: &str = "run: V 4.0421.4's factory die, a file of 40,000 bytes written over the USB cable, listed, read back \
+                     equal and deleted; the folders are the ones the phone makes at its first start";
+
+/// What no run has met.
+const NO_BOUND: &str = "not measured: no bound was met over the USB cable, a program of 145 KB the largest file sent";
+
+static TRANSPORTS: [TransportCaps; 1] = [TransportCaps {
+    transport: Transport::Usb,
+    // nothing: the PC puts the cable in, and the phone needs no menu for it
+    before: &[],
+    ev: Ev::c(CABLE),
+}];
+
+static ROUTES: [Route; 14] = drives(Transport::Usb, (Ev::c(APPS), Ev::c(FILES)));
 
 /// 7610, V 4.0421.4. The operator's settings as authenticated client provisioning, one message for the internet and the
-/// picture messages, saved from the Inbox \[C:run\]; the home page is the browser's first bookmark \[C:run\].
+/// picture messages, saved from the Inbox \[C:run\]; the home page is the browser's first bookmark \[C:run\]. Files and
+/// programs over the USB cable \[C:run\].
 pub static RH51_4_0421_4: ContentCaps = ContentCaps {
     id: "rh51-v4.0421.4",
     title: "Nokia 7610 (RH-51), V 4.0421.4",
@@ -50,18 +77,18 @@ pub static RH51_4_0421_4: ContentCaps = ContentCaps {
         },
         "builds.yaml: the build 77f655a15db6f4f3c3c36e56ac370f25a35790d56c1e2e02c77a3260d14e17b1 (V 4.0421.4)",
     ),
-    transports: &[],
+    transports: &TRANSPORTS,
     sends: &[],
-    routes: &[],
+    routes: &ROUTES,
     folders: &[],
     limits: ContentLimits {
-        file_max: Fact::Unknown(NO_ROUTE),
-        name_max: Fact::Unknown(NO_ROUTE),
-        name_forbidden: Fact::Unknown(NO_ROUTE),
-        jar_max: Fact::Unknown(NO_ROUTE),
-        jad_max: Fact::Unknown(NO_ROUTE),
-        data_size_max: Fact::Unknown(NO_ROUTE),
-        fbus_write_max: Fact::Unknown(NO_ROUTE),
+        file_max: Fact::Unknown(NO_BOUND),
+        name_max: Fact::Unknown(NO_BOUND),
+        name_forbidden: Fact::Unknown("not measured: no name with one of them was sent"),
+        jar_max: Fact::Unknown(NO_BOUND),
+        jad_max: Fact::Unknown("not measured: the JAR goes without its JAD"),
+        data_size_max: Fact::Unknown(NO_BOUND),
+        fbus_write_max: Fact::Unknown("not measured: nothing is written over FBUS"),
     },
     java: JavaPlatform {
         profile: Fact::c("MIDP-2.0", JAVA),

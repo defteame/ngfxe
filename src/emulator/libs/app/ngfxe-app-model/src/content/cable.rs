@@ -6,8 +6,9 @@
 //! driver (`ngfxe-app-driver`, whose web build leaves `content` off) hands them over, natively to the module itself, in
 //! the browser to the PC's wasm module through its hook.
 
-/// The links between them: FBUS, IrDA and Bluetooth, in this order everywhere.
-pub const LINKS: usize = 3;
+/// How many links there are between a phone and the PC, and every exchange has them in one order: FBUS, IrDA, Bluetooth,
+/// USB.
+pub const LINKS: usize = 4;
 
 /// The running phone as the PC module needs it (the driver's `pc_ident`): the image's identity and its board's links.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -45,6 +46,14 @@ pub struct Exchanged {
     /// Whether the PC is there for the phone on each link though it has nothing to do there: it takes a cable no tool
     /// may use, and is asked again once the phone sends something.
     pub there: [bool; LINKS],
+    /// Work over the USB cable begins: the cable goes into the phone where it is not in. It stays in afterwards, and one a
+    /// person pulls out meanwhile stays out until the next work.
+    pub cable_in: bool,
+    /// The USB cable is to go out and in again where it is in: work waits, and the phone has not noticed it. A phone
+    /// notices a cable that goes in, not one that was in while it started.
+    pub cable_again: bool,
+    /// Nothing needs the USB cable any more: what came out of the connector for it may go back.
+    pub cable_free: bool,
     /// The steps, for the phone's log.
     pub lines: Vec<String>,
 }

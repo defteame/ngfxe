@@ -202,7 +202,8 @@ const ASK: Next = Next::Run(Job::Identify {
     boot_timeout: Duration::ZERO,
 });
 
-/// How long after one look at a phone whose person installs a program comes the next.
+/// How long after one look at a phone whose person installs a program comes the next, and after a step it did not take yet
+/// the same step again.
 const LOOK: Duration = Duration::from_secs(2);
 
 /// What an item over the cable waits for while the phone does not answer yet.
@@ -227,6 +228,8 @@ pub struct Flow {
     /// What items left on the phone, to be deleted once their link is free, and the job doing so. Nothing is said of it.
     tidy: Vec<Job>,
     tidying: Option<(Transport, JobId)>,
+    /// The links on which work began since [`Flow::take_begun`], by their lanes.
+    begun: [bool; LANES.len()],
     /// The phone's time at the last pump.
     now: Duration,
 }
@@ -313,6 +316,7 @@ impl Flow {
             stops: Vec::new(),
             tidy: Vec::new(),
             tidying: None,
+            begun: [false; LANES.len()],
             now: Duration::ZERO,
         }
     }
@@ -363,6 +367,8 @@ impl Flow {
         let e = self.items.iter_mut().find(|e| e.id == item);
         if let Some(e) = e.filter(|e| matches!(e.stage, Stage::NameTaken { .. })) {
             cur.named = Some(replace);
+            // it may have taken them a while
+            self.begun[lane(transport_of(e.routes[e.route.unwrap_or_default()].transport))] = true;
             e.stage = Stage::Connecting;
             self.changed = true;
         }
@@ -845,6 +851,7 @@ impl Flow {
             && self.tidying.is_none()
         {
             self.tidying = port.run(self.tidy.remove(k)).ok().map(|id| (link, id));
+            self.begun[lane(link)] = true;
             return true;
         }
         let Some(k) = self.next_on(link) else {
@@ -865,6 +872,7 @@ impl Flow {
                 .map_or_else(String::new, |r| route_words(r, e.into.as_ref()))
         );
         self.lines.push(line);
+        self.begun[lane(link)] = true;
         self.current[lane(link)] = Some(Box::new(Current {
             item: e.id,
             install,
@@ -972,6 +980,15 @@ impl Flow {
                 self.stays(k, stage);
                 return;
             }
+            Next::Later => {
+                cur.again = Some(self.now + LOOK);
+                let e = &self.items[k];
+                self.lines.push(format!(
+                    "{} {}: the phone does not take it yet: asked again",
+                    e.id, e.title
+                ));
+                return;
+            }
             Next::Done(words) => match cur.install.plan() {
                 // into the Inbox: the phone's person does the rest, and installs a program from there
                 p if matches!(p.recipe, InstallRecipe::ObexInbox { .. }) => Stage::Sent {
@@ -1056,6 +1073,28 @@ impl Flow {
     /// progress lines.
     pub fn take_lines(&mut self) -> Vec<String> {
         core::mem::take(&mut self.lines)
+    }
+
+    /// Whether work began on `link` since the last call: an item, or the rest of one its person said something about. Its
+    /// later jobs do not count, so a cable pulled out meanwhile stays out.
+    pub fn take_begun(&mut self, link: Transport) -> bool {
+        core::mem::take(&mut self.begun[lane(link)])
+    }
+
+    /// Whether anything still needs `link`: an item that waits for it or is on it, a program sent over it that the phone's
+    /// list is still to tell of, or what an item left on the phone.
+    #[must_use]
+    pub fn needs(&self, link: Transport) -> bool {
+        let told = |e: &Entry| {
+            matches!(e.stage, Stage::Sent { .. })
+                && e.listed()
+                && e.plan.as_ref().is_some_and(|p| transport_of(p.transport) == link)
+        };
+        self.current[lane(link)].is_some()
+            || self.next_on(link).is_some()
+            || self.tidying.is_some_and(|(t, _)| t == link)
+            || self.tidy.iter().any(|j| j.transport() == link)
+            || self.items.iter().any(told)
     }
 
     /// Holds the cable's next item back, or lets it begin; the one being installed goes on.

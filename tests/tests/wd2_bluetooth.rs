@@ -69,7 +69,7 @@ const START: u64 = 40 * SECOND;
 
 /// The PC near a phone that has nothing on the air.
 fn nothing_moves(c: &mut Checks) -> Result<(), Failed> {
-    near::nothing_moves(c, &Media::from(read_image(BUILD)?), [false, true, true], START)
+    near::nothing_moves(c, &Media::from(read_image(BUILD)?), [false, true, true, false], START)
 }
 
 /// The computer beside the phone.

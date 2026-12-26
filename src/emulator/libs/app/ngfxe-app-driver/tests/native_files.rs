@@ -836,6 +836,13 @@ impl<'a> Walk<'a> {
         self.app.screen.lock().unwrap().clone()
     }
 
+    /// The screen between its status pane and its soft keys.
+    fn pane(&self) -> Vec<u8> {
+        let m = self.screen();
+        let row = 4 * usize::from(u16::from_le_bytes([m[2], m[3]]));
+        m[FRAME_HEADER..][60 * row..188 * row].to_vec()
+    }
+
     fn keep(&mut self, what: &str) {
         self.step += 1;
         let m = self.screen();
@@ -845,6 +852,232 @@ impl<'a> Walk<'a> {
         let name = format!("step-{:02}-{what}.ppm", self.step);
         std::fs::write(self.app.out.with_file_name(name), picture).unwrap();
     }
+}
+
+/// Files and programs given to a running 7610 go over its USB cable. The PC puts the cable in by itself, in the place of a
+/// headset, which is said. A picture goes to its folder, and a name the phone has already is asked about. A Java app and a
+/// Symbian one, added together, bring up the phone's installer one after the other, and are installed once its questions are
+/// answered. An app the phone's person says No to is not, and leaves no file once it is taken off the list. The cable comes
+/// out again by itself, with nothing in its place before too, and one that the person put in stays.
+#[cfg(feature = "wd2")]
+#[test]
+#[ignore = "a firmware trial: the long tier's features-wd2-app-card step (cargo xtask validate --tier long)"]
+fn a_running_phone_takes_files_and_programs_over_its_usb_cable() {
+    use ngfxe_content::fixture;
+
+    let Some(die) = support::die_of("rh51-v4.0421.4", "a_running_phone_takes_files_and_programs") else {
+        return;
+    };
+    let app = App::start("native-files-usb", &die);
+    let files = [
+        ("Lake.gif", fixture::gif()),
+        ("Boat.gif", fixture::gif()),
+        ("Kite.gif", fixture::gif()),
+        ("NgUsb.jar", fixture::packed_jar("NgUsb", 0x0000_FFFF, "")),
+        (
+            "NgSis.sis",
+            fixture::sis_with(
+                "NgSis",
+                "C:\\Nokia\\Others\\ngfxe.txt",
+                b"Installed over a USB cable.\r\n",
+            ),
+        ),
+        ("NgNo.jar", fixture::packed_jar("NgNo", 0x00FF_0000, "")),
+    ];
+    for (name, bytes) in &files {
+        std::fs::write(app.out.join(name), bytes).unwrap();
+    }
+    let give_all = |names: &[&str]| {
+        let paths: Vec<_> = names.iter().map(|n| app.out.join(n)).collect();
+        app.send(json!({ "type": "drop", "paths": paths }));
+    };
+    let give = |name: &str| give_all(&[name]);
+    let (phone, options) = app.made(&die.display().to_string(), "Cable", "lle");
+    app.send(json!({ "type": "open", "key": phone, "options": options, "from": "kept", "dsp": "lle" }));
+    let face = app.next("opened", |e| e["type"] == "opened").0["face"].clone();
+    app.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+    let mut screens = Walk::on(&app, &face);
+
+    // the phone's own time by its status, and the queue and the notices on the way there
+    let queue = std::cell::RefCell::new(json!({ "items": [] }));
+    let notices = std::cell::RefCell::new(Vec::new());
+    let status = |ms: u64| {
+        let (st, _) = app.next("the phone's time", |e| {
+            match e["type"].as_str() {
+                Some("content") => queue.replace(e.clone()),
+                Some("notice") => {
+                    notices.borrow_mut().push(e["text"].clone());
+                    Value::Null
+                }
+                // an installer that still closes takes no file: how often it was asked, and when
+                Some("log") => {
+                    let lines = e["lines"].as_array().into_iter().flatten().filter_map(Value::as_str);
+                    for l in lines.filter(|l| l.ends_with(": asked again")) {
+                        eprintln!("native_files: {l}");
+                    }
+                    Value::Null
+                }
+                _ => Value::Null,
+            };
+            e["type"] == "status" && e["guest_ms"].as_u64().is_some_and(|t| t >= ms)
+        });
+        st
+    };
+    let now = || status(0)["guest_ms"].as_u64().expect("its time");
+    let wait = |ms: u64| status(now() + ms);
+    let key = |name: &str| {
+        let names = face["names"].as_array().expect("its keys");
+        let k = names.iter().position(|n| n == name);
+        let k = k.unwrap_or_else(|| panic!("no {name}"));
+        app.send(json!({ "type": "phone", "cmd": "hold", "key": k, "ms": 100 }));
+        wait(600);
+    };
+    // the stage of the queue's `k`-th item, else of its last, once it is one of `ends`
+    let until_of = |k: Option<usize>, ends: &[&str]| {
+        let by = now() + 180_000;
+        loop {
+            let st = wait(500);
+            let stage = queue.borrow()["items"]
+                .as_array()
+                .and_then(|i| k.map_or_else(|| i.last(), |k| i.get(k)))
+                .map(|i| i["stage"].clone());
+            if let Some(s) = stage.filter(|s| ends.iter().any(|e| s["stage"] == *e || s["ask"]["what"] == *e)) {
+                return s;
+            }
+            assert!(
+                st["guest_ms"].as_u64().is_some_and(|t| t < by),
+                "{ends:?}: {}",
+                queue.borrow()
+            );
+        }
+    };
+
+    let until = |ends: &[&str]| until_of(None, ends);
+
+    // whether the cable has the headset's place
+    let pop_port = |when: &str, cable: bool| {
+        let st = wait(1_000);
+        assert_eq!(
+            (&st["usb_cable"], &st["headset"]),
+            (&json!(cable), &json!(!cable)),
+            "{when}"
+        );
+    };
+
+    // the first start's two questions
+    status(45_000);
+    key("lsk");
+    wait(4_000);
+    key("lsk");
+    wait(12_000);
+    // the operator's settings came as a message, whose note would take the installer's keys: Exit
+    let note = screens.pane();
+    screens.keep("note");
+    key("rsk");
+    wait(2_000);
+    let idle = screens.pane();
+    screens.keep("idle");
+    assert!(idle != note, "a note stood");
+    key("headset");
+    assert_eq!(wait(2_000)["headset"], true);
+
+    give("Lake.gif");
+    let s = until(&["installed", "refused"]);
+    assert_eq!(s["stage"], "installed", "{s}");
+    let room = "The headset is out of the Pop-Port for the USB cable. It goes back in by itself.";
+    assert_eq!(notices.borrow().iter().filter(|n| *n == room).count(), 1);
+    pop_port("the picture is there", false);
+    give("Lake.gif");
+    assert_eq!(until(&["name_taken", "installed", "refused"])["name"], "Lake.gif");
+    let item = queue.borrow()["items"][1]["id"].clone();
+    app.send(json!({ "type": "content", "cmd": { "op": "name", "item": item, "replace": false } }));
+    assert_eq!(until(&["installed", "refused"])["stage"], "installed");
+
+    // the second one comes while the installer closes after the first
+    let apps = ["NgUsb.jar", "NgSis.sis"];
+    give_all(&apps);
+    let mut last = now();
+    for (k, name) in (2..).zip(apps) {
+        let mut answers = 0;
+        let s = until_of(Some(k), &["install", "refused"]);
+        assert_eq!(s["ask"]["what"], "install", "{name}: {s}");
+        eprintln!("native_files: {name} at the installer after {} ms", now() - last);
+        pop_port(name, true);
+        let by = now() + 120_000;
+        loop {
+            // a question stands, a bar moves; with the installer gone, the key would be the idle screen's
+            let seen = screens.pane();
+            let st = wait(1_000);
+            let s = until_of(Some(k), &["install", "installed", "refused"]);
+            if s["stage"] == "installed" {
+                let (title, _) = name.split_once('.').unwrap();
+                assert_eq!(s["words"], format!("{title}: in Menu"), "nothing is left to answer");
+                break;
+            }
+            assert_eq!(s["ask"]["what"], "install", "{name}: {s}");
+            assert!(
+                st["guest_ms"].as_u64().is_some_and(|t| t < by),
+                "{name}, {answers} answers: {}",
+                queue.borrow()
+            );
+            let stands = screens.pane();
+            if stands == seen && stands != idle {
+                screens.keep(name);
+                key("lsk");
+                answers += 1;
+            }
+        }
+        assert!(answers >= 2, "{name}: {answers} answers");
+        eprintln!("native_files: {name} installed over the USB cable after {answers} answers");
+        last = now();
+    }
+    // the cable goes now: what the phone shows of it
+    for _ in 0..4 {
+        screens.keep("cable-out");
+        wait(500);
+    }
+    pop_port("both are installed", false);
+    wait(4_000);
+
+    // a No, which tells the PC nothing: the page reads the phone's list, and says that the app is not there
+    give("NgNo.jar");
+    until(&["install", "refused"]);
+    wait(3_000);
+    key("rsk");
+    wait(3_000);
+    assert_eq!(until(&["install", "installed", "refused"])["stage"], "waiting_phone");
+    let item = queue.borrow()["items"][4]["id"].clone();
+    app.send(json!({ "type": "content", "cmd": { "op": "listed", "item": item, "there": false } }));
+    assert_eq!(until(&["sent"])["late"], true);
+    pop_port("its file is still on the phone", true);
+    app.send(json!({ "type": "content", "cmd": { "op": "clear" } }));
+    wait(6_000);
+    pop_port("nothing of it is left", false);
+    key("headset");
+    assert_eq!(wait(2_000)["headset"], false);
+    give("Boat.gif");
+    assert_eq!(until(&["installed", "refused"])["stage"], "installed");
+    screens.keep("nothing-was-in");
+    let st = wait(2_000);
+    screens.keep("nothing-was-in");
+    assert_eq!(
+        (&st["usb_cable"], &st["headset"]),
+        (&json!(false), &json!(false)),
+        "nothing was in"
+    );
+    // a cable the person put in is theirs
+    app.send(json!({ "type": "phone", "cmd": "plug", "connector": "pop-port", "accessory": "usb-cable" }));
+    assert_eq!(wait(2_000)["usb_cable"], true);
+    give("Kite.gif");
+    assert_eq!(until(&["installed", "refused"])["stage"], "installed");
+    assert_eq!(wait(6_000)["usb_cable"], true, "a person's cable stays after a file");
+    give("NgNo.jar");
+    until(&["install", "refused"]);
+    app.send(json!({ "type": "content", "cmd": { "op": "cancel_all" } }));
+    let s = until(&["cancelled"]);
+    eprintln!("native_files: a program said No to, given again and cancelled: {s}");
+    assert_eq!(wait(6_000)["usb_cable"], true, "a person's cable stays after a cancel");
+    app.stop();
 }
 
 /// A picture the 6600's person takes with its camera and sends over infrared (Options, Send, Via infrared): this computer

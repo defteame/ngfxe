@@ -16,13 +16,17 @@ export function initSync(
   module: { module: BufferSource | WebAssembly.Module } | BufferSource | WebAssembly.Module,
 ): unknown;
 
-/** What an exchange returns: the PC's bytes for the phone on FBUS and IrDA, the links it wants (bits: 1 FBUS, 2 IrDA),
- *  its step messages for the phone's log, and whether it has work. */
+/** What an exchange returns: the PC's bytes for the phone on each link, the links it wants and those it is there on with no
+ *  work (bits: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB), whether the USB cable goes into the phone now, whether it goes out and
+ *  in again because the phone has not noticed it, whether nothing needs it any more, its step messages for the phone's
+ *  log, and whether it has work. */
 export interface PcAnswer {
-  fbus: Uint8Array;
-  ir: Uint8Array;
-  bt: Uint8Array;
+  out: Uint8Array[];
   want: number;
+  there: number;
+  cable_in: boolean;
+  cable_again: boolean;
+  cable_free: boolean;
   lines: string[];
   busy: boolean;
 }
@@ -56,12 +60,8 @@ export class VirtualPc {
     guest_ns: bigint,
     steps: bigint,
     held: number,
-    fbus: Uint8Array,
-    ir: Uint8Array,
-    bt: Uint8Array,
-    fbus_notes: string[],
-    ir_notes: string[],
-    bt_notes: string[],
+    bytes: Uint8Array[],
+    notes: string[][],
     replugged: number,
     card: boolean,
   ): PcAnswer;

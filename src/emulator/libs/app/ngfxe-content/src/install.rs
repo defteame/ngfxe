@@ -67,6 +67,8 @@ pub enum Next {
     Taken(String),
     /// The phone's installer asks its person. Whether they are done is looked at now and then ([`Install::look`]).
     Person,
+    /// The phone does not take the last job's step yet. It is asked again after a while ([`Install::look`]).
+    Later,
     /// Done: where the content is, and what the person does on the phone now.
     Done(String),
     /// Stopped: why, in the phone's words ([`Install::why`] is the kind of it). What was written of it was taken off the
@@ -296,7 +298,8 @@ impl Install {
         }
     }
 
-    /// The job that looks whether the phone's person is done with its installer ([`Next::Person`]).
+    /// The job after a while: whether the phone's person is done with its installer ([`Next::Person`]), or the step that the
+    /// phone did not take yet ([`Next::Later`]).
     pub fn look(&mut self) -> Next {
         match (&self.end, &self.drive, self.wait) {
             (Some(end), ..) => end.clone(),
@@ -386,6 +389,7 @@ impl Install {
             Ok(Then::Job) => Next::Run(self.drive_job()),
             Ok(Then::Taken(name)) => Next::Taken(name),
             Ok(Then::Person) => Next::Person,
+            Ok(Then::Later) => Next::Later,
             Ok(Then::Done) => {
                 self.k += 1;
                 self.advance()
@@ -602,14 +606,15 @@ impl Install {
         }
     }
 
-    /// Where the content is, and the person's steps.
+    /// Where the content is, and the person's steps; what the phone's installer asked them is answered by now.
     fn done(&self) -> String {
         let p = &self.plan;
         let mut s = match p.recipe {
             InstallRecipe::ObexInbox { .. } => format!("{}: sent to the phone", p.title),
             _ => format!("{}: in {}", p.title, p.lands),
         };
-        if !p.after.is_empty() {
+        let asked = matches!(p.recipe, InstallRecipe::PcSuiteFile { open: true, .. });
+        if !asked && !p.after.is_empty() {
             s.push_str(" — on the phone: ");
             s.push_str(&p.after.join(" "));
         }

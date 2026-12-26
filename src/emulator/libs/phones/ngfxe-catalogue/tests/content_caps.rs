@@ -38,15 +38,15 @@ fn a_build_is_found_by_its_identity_s_spelling() {
     );
 }
 
-/// The wd2 family's two (its feature `wd2`): the form of the operator's settings each takes is known, and no way to put
-/// a file on the phone or to read its own.
+/// The wd2 family's two (its feature `wd2`): the form of the operator's settings each takes is known, and the links that
+/// put files and programs on each.
 #[cfg(feature = "wd2")]
 #[test]
-fn the_wd2_builds_take_the_operator_s_settings_and_files_into_the_inbox() {
+fn the_wd2_builds_take_the_operator_s_settings_files_and_programs() {
     use ngfxe_desc::content::{InstallRecipe, SettingsOta};
     // the links that carry files to each
     for (designator, version, id, links) in [
-        ("RH-51", "4.0421.4", "rh51-v4.0421.4", &[][..]),
+        ("RH-51", "4.0421.4", "rh51-v4.0421.4", &[Transport::Usb][..]),
         (
             "NHL-10",
             "5.53.0",
@@ -66,20 +66,25 @@ fn the_wd2_builds_take_the_operator_s_settings_and_files_into_the_inbox() {
         let given: Vec<Transport> = c.transports.iter().map(|t| t.transport).collect();
         assert_eq!(given, links, "{id}");
         assert!(
-            c.transports.iter().all(|t| !t.before.is_empty()),
-            "{id}: how it goes on"
+            c.transports
+                .iter()
+                .all(|t| t.before.is_empty() == (t.transport == Transport::Usb)),
+            "{id}: how it goes on; the cable needs no menu"
         );
         assert!(c.folders.is_empty(), "{id}");
-        // each link carries an app of either kind, a picture, a tone, a card and an entry, and the phone's Inbox takes them all
         for &t in links {
-            for k in [
+            // an app of either kind, a picture and a tone; the Inbox takes a card and an entry too, a drive any file
+            let own = match t {
+                Transport::Usb => &[ContentKind::ThreeGp, ContentKind::File],
+                _ => &[ContentKind::VCard, ContentKind::VCalendar],
+            };
+            let both = [
                 ContentKind::MidletSuite,
                 ContentKind::SymbianApp,
                 ContentKind::Jpeg,
                 ContentKind::Midi,
-                ContentKind::VCard,
-                ContentKind::VCalendar,
-            ] {
+            ];
+            for &k in both.iter().chain(own) {
                 assert!(
                     c.routes_of(k).any(|r| r.transport == t),
                     "{id}: {} over {t:?}",
@@ -89,8 +94,16 @@ fn the_wd2_builds_take_the_operator_s_settings_and_files_into_the_inbox() {
         }
         for r in c.routes {
             assert!(links.contains(&r.transport), "{id}: {r:?}");
-            assert!(matches!(r.recipe, InstallRecipe::ObexInbox { .. }), "{id}: {r:?}");
-            assert!(!r.after.is_empty(), "{id}: what the phone asks: {r:?}");
+            let asks = match r.recipe {
+                InstallRecipe::ObexInbox { .. } => true,
+                InstallRecipe::PcSuiteFile { open, card, .. } => {
+                    assert_eq!(open, r.kind.is_app(), "{id}: {r:?}");
+                    assert_eq!(card.is_none(), open, "{id}: a program not on the card: {r:?}");
+                    open
+                }
+                _ => panic!("{id}: {r:?}"),
+            };
+            assert_eq!(!r.after.is_empty(), asks, "{id}: what the phone asks: {r:?}");
         }
     }
 }
@@ -147,14 +160,15 @@ fn the_builds_that_send_files_are_the_ones_seen_to() {
     assert_eq!(sends, want);
 }
 
-/// The page says of these builds alone that they install Symbian apps. The 7610 is one once a link carries files to it.
+/// The page says of these builds alone that they install Symbian apps.
 #[test]
 fn the_builds_that_install_symbian_apps_are_series_60_s() {
     let install: Vec<&str> = ngfxe_catalogue::caps::all()
         .filter(|c| c.has_a_place_for(ContentKind::SymbianApp))
         .map(|c| c.id)
         .collect();
-    let want: &[&str] = if cfg!(feature = "wd2") { &["nhl10-v5.53.0"] } else { &[] };
+    let series_60: &[&str] = &["nhl10-v5.53.0", "rh51-v4.0421.4"];
+    let want = if cfg!(feature = "wd2") { series_60 } else { &[] };
     assert_eq!(install, want);
 }
 

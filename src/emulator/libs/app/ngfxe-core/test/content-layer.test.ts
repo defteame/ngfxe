@@ -84,7 +84,9 @@ class FakePc implements VirtualPc {
     }
     this.exchanges.push(args);
     this.changed = true;
-    return { fbus: new Uint8Array([1, 2]), ir: NONE, bt: NONE, want: 1, lines: ["PC        a line"], busy: true };
+    const out = [new Uint8Array([1, 2]), new Uint8Array(), new Uint8Array(), new Uint8Array()];
+    const cable = { cable_in: false, cable_again: false, cable_free: true };
+    return { out, want: 1, there: 0, ...cable, lines: ["PC        a line"], busy: true };
   }
 
   view(): string | undefined {
@@ -324,9 +326,9 @@ describe("the content layer", () => {
   const INFRARED: SendsFiles = { pc: "a PC", by: ["infrared"] };
   /** A slice's exchange: whether the phone opens its infrared, and what it said on it. */
   const slice = (state: { hook: ((...args: never[]) => unknown) | null }, opens: boolean, ir: number[] = []) =>
-    had(state.hook, "hook")(...([1n, 2n, 0, NONE, new Uint8Array(ir), NONE, [], [], [], 0, true, opens] as never[]));
+    had(state.hook, "hook")(...([1n, 2n, 0, [NONE, new Uint8Array(ir), NONE, NONE], [], 0, true, opens] as never[]));
   /** The hook's answer that the PC is there on the infrared link, with nothing to do. */
-  const THERE = { want: 16, busy: false, lines: [] };
+  const THERE = { want: 0, there: 2, busy: false, lines: [] };
 
   it("is there for a phone that sends files, and loads the PC's module once the phone opens the link", async () => {
     FakePc.made = [];
@@ -357,7 +359,9 @@ describe("the content layer", () => {
     await settle();
     expect([loads(), FakePc.made.length, state.wakes]).toEqual([1, 1, 2]);
     expect(slice(state, false, [7])).toMatchObject({ busy: true });
-    expect(had(FakePc.made[0], "PC module").exchanges.map((x) => x[4])).toEqual([new Uint8Array([7])]);
+    expect(had(FakePc.made[0], "PC module").exchanges.map((x) => (x[3] as Uint8Array[])[1])).toEqual([
+      new Uint8Array([7]),
+    ]);
     // it runs on after a pause: the same PC
     event({ type: "state", state: "running" });
     await settle();
@@ -458,10 +462,7 @@ describe("the content layer", () => {
     await settle();
     await settle();
     const before = seen.length;
-    const answer = had(
-      state.hook,
-      "hook",
-    )(...([1n, 2n, 1, new Uint8Array([7]), new Uint8Array(), [], [], 0] as never[]));
+    const answer = had(state.hook, "hook")(...([1n, 2n, 1, [new Uint8Array([7])], [[]], 0, false] as never[]));
     expect(answer).toMatchObject({ want: 1, busy: true, lines: ["PC        a line"] });
     expect(had(FakePc.made[0], "PC module").exchanges.length).toBe(1);
     expect(seen.slice(before).map((e) => e.type)).toEqual(["content"]);
@@ -530,7 +531,7 @@ describe("the content layer", () => {
     await settle();
     await settle();
     had(FakePc.made[0], "PC module").trap = true;
-    const args = [1n, 2n, 0, new Uint8Array(), new Uint8Array(), [], [], 0] as never[];
+    const args = [1n, 2n, 0, [], [], 0, false] as never[];
     expect(had(state.hook, "hook")(...args)).toMatchObject({ want: 0, busy: false });
     expect(seen.at(-1)).toEqual({ type: "notice", text: "The virtual PC stopped: unreachable", error: true });
     expect(had(state.hook, "hook")(...args)).toMatchObject({ want: 0, busy: false, lines: [] });
@@ -557,7 +558,7 @@ describe("the content layer", () => {
     pc.rows = [{ ...pc.rows[0], list: "contacts", state: "ready", done: 0, total: 0 }];
     pc.moved = true;
     seen.length = 0;
-    const args = [1n, 2n, 0, new Uint8Array(), new Uint8Array(), [], [], 0] as never[];
+    const args = [1n, 2n, 0, [], [], 0, false] as never[];
     had(state.hook, "hook")(...args);
     // the list is there by the time its row says so
     expect(seen.map((e) => e.type)).toEqual(["content", "personal_found", "personal"]);
@@ -670,7 +671,7 @@ describe("the content layer", () => {
     say({ type: "delete_files", files });
     await settle();
     pc.trap = true;
-    const args = [1n, 2n, 0, new Uint8Array(), new Uint8Array(), [], [], 0] as never[];
+    const args = [1n, 2n, 0, [], [], 0, false] as never[];
     had(state.hook, "hook")(...args);
     expect(seen.at(-1)).toMatchObject({ type: "files_deleted", files: 0 });
     state.phone = null;
@@ -695,7 +696,7 @@ describe("the content layer", () => {
     pc.sent.set("received/1", { name: "Iris.vcf", mime: "text/x-vcard", bytes: new Uint8Array([1, 2]) });
     pc.sent.set("received/2", { name: "Otto.vcf", mime: "text/x-vcard", bytes: new Uint8Array([3]) });
     pc.sentMoved = true;
-    const args = [1n, 2n, 0, new Uint8Array(), new Uint8Array(), [], [], 0] as never[];
+    const args = [1n, 2n, 0, [], [], 0, false] as never[];
     had(state.hook, "hook")(...args);
     expect(seen.at(-1)).toMatchObject({ type: "received", files: [{ id: "received/1" }, { id: "received/2" }] });
     // nothing goes out by itself

@@ -50,8 +50,8 @@ impl Why {
     #[must_use]
     pub const fn of_code(code: u8) -> Why {
         match code & 0x7F {
-            // Request Entity Too Large, Database Full
-            0x4D | 0x60 => Why::NoRoom,
+            // Request Entity Too Large, Database Full, and what the 7610's service says once its drive is full (0x86) \[C:run\]
+            0x4D | 0x60 | 0x06 => Why::NoRoom,
             // Unsupported Media Type
             0x4F => Why::NotTaken,
             _ => Why::Other,
@@ -76,6 +76,7 @@ mod tests {
         assert_eq!(refused(0xC3), Why::Other);
         assert_eq!(refused(0xCD), Why::NoRoom);
         assert_eq!(refused(0xE0), Why::NoRoom);
+        assert_eq!(refused(0x86), Why::NoRoom);
         assert_eq!(refused(0xCF), Why::NotTaken);
         assert_eq!(refused(0xD0), Why::Other);
         let link = |e| Why::of(&JobError::Link(e));

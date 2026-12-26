@@ -14,7 +14,9 @@ use ngfxe_app_model::content::{ContentFile, PhoneAsk, QueueCmd, RefusedBy, Refus
 use ngfxe_bytes::endian::be_u32;
 use ngfxe_catalogue::caps;
 use ngfxe_desc::Ev;
-use ngfxe_desc::content::{ContentCaps, ContentKind, FsFolder, InstallRecipe, Route, Transport as Link, TransportCaps};
+use ngfxe_desc::content::{
+    ContentCaps, ContentKind, FsFolder, InstallRecipe, Route, Transport as Link, TransportCaps, UserStep,
+};
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Exchange, GnokiiIdentity, Script, ScriptResult};
 use ngfxe_pc::files::{Drive, Entry, FileAnswer, FileStep};
@@ -903,6 +905,8 @@ struct Drives {
     files: BTreeMap<String, Vec<u8>>,
     /// What its installer asks its person about.
     asks: Option<String>,
+    /// How often it still refuses to open a file after a program was installed: its installer closes.
+    closing: u8,
 }
 
 impl Drives {
@@ -938,6 +942,10 @@ impl Drives {
                 FileAnswer::Done
             }
             FileStep::Open { .. } if self.asks.is_some() => refused(0xC9),
+            FileStep::Open { .. } if self.closing > 0 => {
+                self.closing -= 1;
+                refused(0xC9)
+            }
             FileStep::Open { path } => {
                 self.asks = Some(path.clone());
                 FileAnswer::Done
@@ -983,18 +991,22 @@ impl Drives {
 /// A phone whose PC Suite service shows its drives, over the USB cable.
 fn with_drives() -> &'static ContentCaps {
     const fn route(kind: ContentKind, card: Option<&'static str>, phone: &'static str, lands: &'static str) -> Route {
+        const ASKS: &[UserStep] = &[UserStep {
+            text: "Answer its questions",
+            ev: Ev::d("made for this test"),
+        }];
         let open = kind.is_app();
         Route {
             kind,
             transport: Link::Usb,
             recipe: InstallRecipe::PcSuiteFile { card, phone, open },
             lands,
-            after: &[],
+            after: if open { ASKS } else { &[] },
             ev: Ev::d("made for this test"),
         }
     }
     static ROUTES: [Route; 2] = [
-        route(ContentKind::MidletSuite, None, "Nokia\\Installs", "Menu"),
+        route(ContentKind::MidletSuite, None, "Nokia", "Menu"),
         route(ContentKind::Gif, Some("Images"), "Nokia\\Images", "Gallery › Images"),
     ];
     static CABLE: [TransportCaps; 1] = [TransportCaps {
@@ -1089,7 +1101,8 @@ fn a_picture_goes_to_the_card_and_a_taken_name_is_asked_about() {
 }
 
 /// A program goes into the phone's own memory and is opened there: the phone's installer asks its person, and it is
-/// installed once the phone has deleted the file. The next one waits its turn.
+/// installed once the phone has deleted the file; nothing is left to answer then. The next one waits its turn, and for the
+/// installer to close.
 #[test]
 fn a_program_is_given_to_the_phone_s_installer() {
     let caps = with_drives();
@@ -1110,7 +1123,7 @@ fn a_program_is_given_to_the_phone_s_installer() {
     let stage = |flow: &Flow, k: usize| flow.view().items[k].stage.clone();
     pass(&mut flow, &mut port, &mut drives, at(1));
     assert_eq!(stage(&flow, 0), asks);
-    assert_eq!(drives.asks.as_deref(), Some("C:\\Nokia\\Installs\\One.jar"));
+    assert_eq!(drives.asks.as_deref(), Some("C:\\Nokia\\One.jar"));
     // its person is not done: a look now and then changes nothing
     let jobs = port.jobs.len();
     pass(&mut flow, &mut port, &mut drives, at(2));
@@ -1119,19 +1132,26 @@ fn a_program_is_given_to_the_phone_s_installer() {
     assert_eq!((port.jobs.len(), stage(&flow, 0)), (jobs + 1, asks.clone()));
     assert_eq!(stage(&flow, 1), Stage::Checked, "the phone runs one installer");
     drives.installs();
+    drives.closing = 2;
     pass(&mut flow, &mut port, &mut drives, at(7));
     let installed = |n: &str| Stage::Installed {
         words: format!("{n}: in Menu"),
     };
-    assert_eq!((stage(&flow, 0), stage(&flow, 1)), (installed("One"), asks));
+    assert_eq!(stage(&flow, 0), installed("One"));
+    let jobs = port.jobs.len();
+    pass(&mut flow, &mut port, &mut drives, at(9));
+    assert_eq!((port.jobs.len(), drives.closing), (jobs + 1, 0), "asked again");
+    assert!(drives.asks.is_none() && !matches!(stage(&flow, 1), Stage::Refused { .. }));
+    pass(&mut flow, &mut port, &mut drives, at(11));
+    assert_eq!(stage(&flow, 1), asks);
     drives.installs();
-    pass(&mut flow, &mut port, &mut drives, at(10));
+    pass(&mut flow, &mut port, &mut drives, at(14));
     assert_eq!(stage(&flow, 1), installed("Two"));
     assert!(drives.files.is_empty() && !flow.busy());
 }
 
 /// The person said No on the phone, which tells nobody: the file stays there until they send it again or clear the list. A
-/// cancel takes it back at once, and an installer that is open says so.
+/// cancel takes it back at once, and an installer that stays open with something else says so.
 #[test]
 fn a_program_its_person_did_not_install_leaves_no_file() {
     let caps = with_drives();
@@ -1166,11 +1186,7 @@ fn a_program_its_person_did_not_install_leaves_no_file() {
         pass(&mut flow, &mut port, &mut drives, Duration::from_secs(1));
         assert_eq!(drives.files.len(), usize::from(again), "the old one is gone");
         if again {
-            assert_eq!(
-                drives.asks.as_deref(),
-                Some("C:\\Nokia\\Installs\\One.jar"),
-                "and its name free"
-            );
+            assert_eq!(drives.asks.as_deref(), Some("C:\\Nokia\\One.jar"), "and its name free");
         }
         assert_eq!(flow.busy(), again);
     }
@@ -1182,12 +1198,16 @@ fn a_program_its_person_did_not_install_leaves_no_file() {
     assert!(drives.files.is_empty());
 
     let (mut flow, mut port, mut drives) = start();
-    let other = String::from("C:\\Nokia\\Installs\\Other.sis");
+    let other = String::from("C:\\Nokia\\Other.sis");
     flow.command(QueueCmd::Listed { item: 1, there: true });
     assert!(matches!(flow.view().items[0].stage, Stage::Installed { .. }));
     (drives.asks, drives.files) = (Some(other), BTreeMap::new());
     flow.add(vec![file("Two.jar", synth::jar("Two", 0x00FF00, ""))]);
     pass(&mut flow, &mut port, &mut drives, Duration::from_secs(1));
+    assert_eq!(drives.files.len(), 1, "it may be closing");
+    for s in 2..20 {
+        pass(&mut flow, &mut port, &mut drives, Duration::from_secs(s));
+    }
     assert!(matches!(
         &flow.view().items[1].stage,
         Stage::Refused {

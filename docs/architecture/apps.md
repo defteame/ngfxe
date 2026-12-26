@@ -490,6 +490,13 @@ An item's stage says what the person has to do on the phone, where that is known
 with `step`), or what the phone may be asking (`ask`). The PC sees no screen, so the page's words say *if the phone
 asks* (`model/content/says.ts`).
 
+When work over USB begins, the driver puts the cable into the phone (`Exchanged::cable_in`). What was in the Pop-Port
+comes out for it, and the person is told. Once nothing needs the cable (`Exchanged::cable_free`), it comes out and what
+was there goes back in. A cable that a person put in stays. One that they pull out stays out until the next work begins,
+and a headset that they put in themselves is left alone. The 7610 never notices a cable that was in while it started, so
+while a job looks for the phone in vain, the cable goes out for a second and in again every few seconds
+(`Exchanged::cable_again`).
+
 The phone may also send the PC a file by itself. Over Bluetooth the PC is always there for it, over infrared while it
 listens (`Pc::listen`). A job then begins at once while the phone does nothing with the PC, and otherwise after it. The
 file comes with the engine's updates (`Update::Arrival`), and nothing writes it anywhere until a person saves it.
@@ -513,6 +520,13 @@ What goes into a phone's Inbox ends as `sent`: its person does the rest there, w
 `installed` once the phone's own list has it: whoever reads that list says so (`content` with `listed`). The item's
 route says beforehand that it ends this way (`listed`). A refusal says of what kind it is (`why`: no answer, no
 room, not a file for this phone) and whether something written is still on the phone (`left`).
+
+A phone whose PC Suite service shows its drives (the 7610, over USB) gets a file onto one of them: into the folder for
+its kind on the memory card, where one is in and has room, else in the phone's own memory. If the name is there already,
+the person says what becomes of it (`name_taken`). A program goes into the phone's own memory and is opened there. Its
+installer then asks the person, and the PC looks every two seconds whether the file is still there: the phone deletes it
+once the program is installed. If the page says that the phone was left alone with it (`listed`, not there), the link goes
+to the next item, and the file is deleted once the item is sent again or cleared.
 
 What each build accepts is data: its content caps, read through the catalogue. The engines run on the machine's time,
 so an install is reproducible, and the PC's bytes are in the session's replay log. The desktop runs the flow natively,

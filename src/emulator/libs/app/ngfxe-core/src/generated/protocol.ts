@@ -4531,8 +4531,7 @@ product: string,
  */
 version: string,
 /**
- * The board's links, bits: [`PcPhone::FBUS`], [`PcPhone::IRDA`], [`PcPhone::BLUETOOTH`] (as the PC module's
- * `VirtualPc` has them).
+ * The board's links, a bit each: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB (as the PC module's `VirtualPc` has them).
  */
 links: number,
 /**

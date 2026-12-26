@@ -35,20 +35,29 @@ use ngfxe_pc::bluetooth::{Event as Air, Heard};
 use ngfxe_pc::virtual_pc::{RESTORED, SEED};
 use ngfxe_pc::{Arrival, Job, JobId, Pc, Transport, Update};
 
-/// The links in the machine module's order.
-pub const LINKS: [Transport; cable::LINKS] = [Transport::Fbus, Transport::Irda, Transport::Bluetooth];
+/// The links in the exchange's order ([`crate::content::cable`]).
+pub const LINKS: [Transport; cable::LINKS] = [Transport::Fbus, Transport::Irda, Transport::Bluetooth, Transport::Usb];
 
 /// The links the content caps name, in that order.
-const CAPS_LINKS: [Link; cable::LINKS] = [Link::Fbus, Link::Irda, Link::Bluetooth];
+const CAPS_LINKS: [Link; cable::LINKS] = [Link::Fbus, Link::Irda, Link::Bluetooth, Link::Usb];
+
+/// How long a job looks for the phone on the USB cable before the cable goes out and in again, of the phone's own time: the
+/// 7610 notices one that goes in within half a second, and never one that was in while it started \[C:run\].
+const NOTICES: Duration = Duration::from_secs(3);
 
 /// The cable's place in [`LINKS`].
-const CABLE: usize = 0;
+const CABLE: usize = index(Transport::Fbus);
 /// Bluetooth's.
-const AIR: usize = 2;
+const AIR: usize = index(Transport::Bluetooth);
 
-/// A link's index here (the machine module's order); `None` for one the module does not have.
-fn index(t: Transport) -> Option<usize> {
-    LINKS.iter().position(|l| *l == t)
+/// A link's place in [`LINKS`].
+const fn index(t: Transport) -> usize {
+    match t {
+        Transport::Fbus => 0,
+        Transport::Irda => 1,
+        Transport::Bluetooth => 2,
+        Transport::Usb => 3,
+    }
 }
 
 /// A link as the page names it.
@@ -81,16 +90,17 @@ impl Engines {
 impl PcPort for Engines {
     fn run(&mut self, job: Job) -> Result<JobId, String> {
         let t = job.transport();
-        let Some(k) = index(t).filter(|&k| self.links[k]) else {
+        let k = index(t);
+        if !self.links[k] {
             return Err(format!("this phone has no {} link", t.name()));
-        };
+        }
         self.at(k)
             .push(job)
             .map_err(|j| format!("the {} link cannot take {}", t.name(), j.what()))
     }
 
     fn stop(&mut self, link: Transport, id: JobId) {
-        if let Some(pc) = index(link).and_then(|k| self.pcs[k].as_mut()) {
+        if let Some(pc) = self.pcs[index(link)].as_mut() {
             pc.stop(id, CANCELLED);
         }
     }
@@ -116,6 +126,8 @@ pub struct PcModule {
     steps: u64,
     /// The jobs given outside the flow ([`PcModule::job`]) not ended yet: their ends are said too.
     own: Vec<(Transport, JobId)>,
+    /// Since when a job looks for the phone on the USB cable.
+    looks: Option<Duration>,
 }
 
 impl PcModule {
@@ -160,6 +172,7 @@ impl PcModule {
             lines: Vec::new(),
             steps: 0,
             own: Vec::new(),
+            looks: None,
         }
     }
 
@@ -361,12 +374,15 @@ impl PcModule {
             ups.extend(u.into_iter().map(|u| (LINKS[k], u)));
         }
         self.updates(core::mem::take(&mut ups));
-        if back || seen[CABLE].replugged {
+        if back || seen.iter().any(|s| s.replugged) {
             self.tasks.restored();
             self.flow.restored(RESTORED);
         }
         self.turns(card);
-        let mut x = Exchanged::default();
+        let mut x = Exchanged {
+            cable_in: self.flow.take_begun(Transport::Usb),
+            ..Exchanged::default()
+        };
         for (k, s) in seen.iter().enumerate() {
             let Some(pc) = self.engines.pcs[k].as_mut() else {
                 continue;
@@ -382,6 +398,8 @@ impl PcModule {
             ups.extend(u.into_iter().map(|u| (LINKS[k], u)));
         }
         self.updates(ups);
+        x.cable_free = !self.flow.needs(Transport::Usb);
+        x.cable_again = self.unnoticed();
         self.take_flow_lines();
         x.lines = core::mem::take(&mut self.lines);
         x
@@ -421,6 +439,22 @@ impl PcModule {
         };
         self.lines
             .push(format!("PC        step {} {}: {said}", self.steps, t.name()));
+    }
+
+    /// Whether a job looks for the phone on the USB cable in vain for [`NOTICES`], and each time it has for as long again.
+    fn unnoticed(&mut self) -> bool {
+        let looks = |pc: &Pc| pc.running().is_some() && pc.connected() != Some(true);
+        if !self.engines.pcs[index(Transport::Usb)].as_deref().is_some_and(looks) {
+            self.looks = None;
+            return false;
+        }
+        let now = self.engines.now;
+        let since = *self.looks.get_or_insert(now);
+        let again = now.saturating_sub(since) >= NOTICES;
+        if again {
+            self.looks = Some(now);
+        }
+        again
     }
 
     /// A job's step as the native session thread logs it (`PC        step N FBUS job #1: …`,

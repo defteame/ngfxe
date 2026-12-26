@@ -3,8 +3,10 @@
 //! The virtual PC at a running phone's far ends: the cable lent to the PC's module, and the exchange with it once a
 //! slice ([`PcIn`], [`PcOut`]).
 
+use ngfxe_app_model::accessory;
 use ngfxe_app_model::content::cable::{Exchanged, LINKS, PcIdent, Seen};
-use ngfxe_emu_proto::common::LinkId;
+use ngfxe_emu_proto::api::Command;
+use ngfxe_emu_proto::common::{LinkId, PlugAction, PlugAt};
 use ngfxe_emu_session::surface::SimHolder;
 use ngfxe_hostlink::frontend::guest_of;
 use ngfxe_hostlink::{Opens, PcCable};
@@ -13,9 +15,24 @@ use super::host::Host;
 use super::{Next, Phone};
 
 /// The links the PC's module may have, in its order.
-const IDS: [LinkId; LINKS] = [LinkId::FBUS, LinkId::IR, LinkId::BT];
+const IDS: [LinkId; LINKS] = [LinkId::FBUS, LinkId::IR, LinkId::BT, LinkId::USB];
 /// Their names in the log.
-const NAMES: [&str; LINKS] = ["FBUS", "IrDA", "Bluetooth"];
+const NAMES: [&str; LINKS] = ["FBUS", "IrDA", "Bluetooth", "USB"];
+
+/// The USB cable among a connector's accessories.
+const USB_CABLE: &str = "usb-cable";
+/// How long the cable is out where the phone has not noticed it ([`Exchanged::cable_again`]), guest nanoseconds.
+const OUT_FOR: u64 = 1_000_000_000;
+
+/// The USB cable put in for the PC's work, and what came out of its connector for it. Once nothing needs the cable, the
+/// connector is as before, unless a person moved something in it meanwhile.
+#[derive(Copy, Clone, Debug)]
+pub(super) struct MadeRoom {
+    connector: &'static str,
+    accessory: Option<&'static str>,
+    /// The cable was seen in there since.
+    cable: bool,
+}
 
 /// A link's far end in the driver: a tool's endpoint `E` and the cable lent to the PC's module, one at a time.
 pub type Far<E> = ngfxe_hostlink::Far<E, PcCable>;
@@ -88,13 +105,23 @@ impl<E: Opens> Phone<E> {
             *n = if self.s.link_live(id) { n.saturating_add(1) } else { 0 };
         }
         let met = (0..LINKS).any(|k| self.pc_there[k] && !self.pc_on(IDS[k]) && self.pc_live[k] >= MET);
-        if !(met || self.pc_awake || self.links.pc_busy() || self.links.pc_active()) {
+        let cable = self.made_room.is_some() || self.cable_back.is_some();
+        if !(met || self.pc_awake || cable || self.links.pc_busy() || self.links.pc_active()) {
             return;
         }
         let x = PcIn {
             opens: met,
             ..self.pc_news()
         };
+        if x.links.iter().any(|l| l.replugged) {
+            // the phone as it was then: with what it had in
+            (self.made_room, self.cable_back) = (None, None);
+        }
+        if self.cable_back.take_if(|at| x.guest_ns >= *at).is_some() {
+            self.usb_cable_back();
+        } else if self.cable_back.is_none() {
+            self.room_kept();
+        }
         self.pc_hand(x, h);
     }
 
@@ -146,8 +173,25 @@ impl<E: Opens> Phone<E> {
             out: bytes,
             want,
             there,
+            cable_in,
+            cable_again,
+            cable_free,
             mut lines,
         } = out.exchanged;
+        // while it is out for a moment, it comes back by itself
+        if self.cable_back.is_none() {
+            if cable_in {
+                self.usb_cable_in(h);
+            } else if cable_again && self.s.panel().usb == Some(true) {
+                lines.push(format!(
+                    "PC        step {steps} the USB cable goes out and in again: the phone has not noticed it"
+                ));
+                self.usb_cable(PlugAction::Out);
+                self.cable_back = Some(x.guest_ns.saturating_add(OUT_FOR));
+            } else if cable_free {
+                self.room_given_back();
+            }
+        }
         for (k, id) in IDS.into_iter().enumerate() {
             let there = there[k] && (self.pc_on(id) || self.pc_live[k] >= MET);
             if (want[k] || there) && self.s.link_available(id) {
@@ -183,5 +227,79 @@ impl<E: Opens> Phone<E> {
     /// Whether `link` has a far end already, a tool's or the PC's.
     fn pc_on(&self, link: LinkId) -> bool {
         self.links.link_ref(link).is_some()
+    }
+
+    /// Puts the USB cable into the phone for the PC's work over it. What is in its connector comes out for it, and that is
+    /// said. Nothing where the cable is in already, or the phone takes none.
+    fn usb_cable_in<H: Host>(&mut self, h: &mut H) {
+        if self.s.panel().usb != Some(false) {
+            return;
+        }
+        let Some(c) = self.s.connectors().iter().find(|c| c.takes(USB_CABLE)) else {
+            return;
+        };
+        let accessory = self.inside(c.id);
+        if let Some(there) = accessory {
+            self.s.command(Command::Plug {
+                what: PlugAt::new(c.id, there),
+                action: PlugAction::Out,
+            });
+            let title = c.option(there).map_or(there, |a| a.title);
+            Self::notice(h, accessory::made_room(title));
+        }
+        // asked again before the cable shows, what came out is still known
+        let before = self.made_room.and_then(|r| r.accessory);
+        self.made_room = Some(MadeRoom {
+            connector: c.id,
+            accessory: accessory.or(before),
+            cable: false,
+        });
+        self.usb_cable(PlugAction::In);
+    }
+
+    /// Puts the cable in again after its moment out, unless a person put something in its place.
+    fn usb_cable_back(&mut self) {
+        let c = self.s.connectors().iter().find(|c| c.takes(USB_CABLE));
+        if c.is_some_and(|c| self.inside(c.id).is_none()) {
+            self.usb_cable(PlugAction::In);
+        }
+    }
+
+    /// Puts the USB cable into its connector, or takes it out.
+    fn usb_cable(&mut self, action: PlugAction) {
+        let Some(c) = self.s.connectors().iter().find(|c| c.takes(USB_CABLE)) else {
+            return;
+        };
+        self.s.command(Command::Plug {
+            what: PlugAt::new(c.id, USB_CABLE),
+            action,
+        });
+    }
+
+    /// What is in `connector` now.
+    fn inside(&self, connector: &str) -> Option<&'static str> {
+        let attached = self.s.attached();
+        attached.iter().find(|(id, _)| *id == connector).and_then(|(_, a)| *a)
+    }
+
+    /// Whether the cable still has the place made for it: what a person put in or pulled out since stays as they left it.
+    fn room_kept(&mut self) {
+        let Some(room) = self.made_room else { return };
+        let cable = self.inside(room.connector) == Some(USB_CABLE);
+        self.made_room = (cable || !room.cable).then_some(MadeRoom { cable, ..room });
+    }
+
+    /// Nothing needs the USB cable any more: it comes out, and what came out for it goes back in its place.
+    fn room_given_back(&mut self) {
+        let Some(room) = self.made_room.take_if(|r| r.cable) else {
+            return;
+        };
+        let back = room.accessory.map(|a| (a, PlugAction::In));
+        for (accessory, action) in [(USB_CABLE, PlugAction::Out)].into_iter().chain(back) {
+            self.s.command(Command::Plug {
+                what: PlugAt::new(room.connector, accessory),
+                action,
+            });
+        }
     }
 }

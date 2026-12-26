@@ -577,25 +577,24 @@ impl Host for Services {
     }
 
     /// The PC module's hook, called with the slice's news: the guest time and step (`BigInt`s), the links the PC holds
-    /// (bits: 1 FBUS, 2 IrDA, 4 Bluetooth), the phone's bytes on each (`Uint8Array`s), the notes on each (arrays of
-    /// strings), the links a restore re-plugged (bits), whether there is a SIM card in the phone, and whether a link the
-    /// PC is there on is opened now ([`PcIn::opens`], which the PC module has no use for); it answers
-    /// `{ fbus, ir, bt, want, lines, busy }` (the PC module's `VirtualPc.exchange`), or `late: true` beside them while that
-    /// module is still loading ([`PcOut::late`]). The hook calls nothing of this module: the core is borrowed while it runs.
+    /// (bits: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB), the phone's bytes on each (an array of `Uint8Array`s in that order), the
+    /// notes on each (an array of arrays of strings), the links a restore re-plugged (bits), whether there is a SIM card in
+    /// the phone, and whether a link the PC is there on is opened now ([`PcIn::opens`], which the PC module has no use for);
+    /// it answers `{ out, want, there, cable_in, cable_again, cable_free, lines, busy }` (the PC module's
+    /// `VirtualPc.exchange`), or `late: true` beside them while that module is still loading ([`PcOut::late`]). The hook calls
+    /// nothing of this module: the core is borrowed while it runs.
     fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
         let hook = self.pc_hook.as_ref()?;
-        let bits = |f: fn(&Seen) -> bool| (0..).zip(&x.links).fold(0, |b, (k, l)| b | (u8::from(f(l)) << k));
+        let bits = |f: fn(&Seen) -> bool| x.links.iter().rev().fold(0, |b, l| (b << 1) | u8::from(f(l)));
+        let bytes: Array = x.links.iter().map(|l| Uint8Array::from(l.bytes.as_slice())).collect();
         let notes = |l: &Seen| -> Array { l.notes.iter().map(|n| JsValue::from_str(n)).collect() };
+        let notes: Array = x.links.iter().map(notes).collect();
         let args = Array::new();
         args.push(&js_sys::BigInt::from(x.guest_ns).into());
         args.push(&js_sys::BigInt::from(x.steps).into());
         args.push(&JsValue::from(bits(|l| l.held)));
-        for l in &x.links {
-            args.push(&Uint8Array::from(l.bytes.as_slice()));
-        }
-        for l in &x.links {
-            args.push(&notes(l));
-        }
+        args.push(&bytes);
+        args.push(&notes);
         args.push(&JsValue::from(bits(|l| l.replugged)));
         args.push(&JsValue::from_bool(x.card));
         args.push(&JsValue::from_bool(x.opens));
@@ -608,8 +607,15 @@ impl Host for Services {
             }
         };
         let field = |name: &str| Reflect::get(&r, &JsValue::from_str(name)).unwrap_or(JsValue::UNDEFINED);
-        let bytes = |v: JsValue| v.dyn_into::<Uint8Array>().map(|a| a.to_vec()).unwrap_or_default();
-        let want = field("want").as_f64().unwrap_or(0.0) as u8;
+        let out = field("out").dyn_into::<Array>().unwrap_or_default();
+        let bytes = |k: usize| {
+            let v = out.get(k as u32).dyn_into::<Uint8Array>();
+            v.map(|a| a.to_vec()).unwrap_or_default()
+        };
+        let links = |name: &str| {
+            let bits = field(name).as_f64().unwrap_or(0.0) as u8;
+            core::array::from_fn(|k| bits & (1 << k) != 0)
+        };
         let lines = field("lines");
         let lines = if Array::is_array(&lines) {
             Array::from(&lines).iter().filter_map(|v| v.as_string()).collect()
@@ -618,9 +624,12 @@ impl Host for Services {
         };
         Some(PcOut {
             exchanged: Exchanged {
-                out: ["fbus", "ir", "bt"].map(|n| bytes(field(n))),
-                want: [1, 2, 4].map(|b| want & b != 0),
-                there: [8, 16, 32].map(|b| want & b != 0),
+                out: core::array::from_fn(bytes),
+                want: links("want"),
+                there: links("there"),
+                cable_in: field("cable_in").as_bool().unwrap_or(false),
+                cable_again: field("cable_again").as_bool().unwrap_or(false),
+                cable_free: field("cable_free").as_bool().unwrap_or(false),
                 lines,
             },
             busy: field("busy").as_bool().unwrap_or(false),

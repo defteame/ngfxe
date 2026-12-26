@@ -305,6 +305,10 @@ pub struct Phone<E: Opens> {
     /// What the PC could not take yet, because it is still being made ([`PcOut::late`]): the phone stands still, and it
     /// is given the same again.
     pc_late: Option<Box<PcIn>>,
+    /// What came out of its connector for the USB cable.
+    made_room: Option<pc::MadeRoom>,
+    /// The USB cable is out for a moment, so that the phone notices it: when it goes in again, guest nanoseconds.
+    cable_back: Option<u64>,
     fast: bool,
     paused: bool,
     /// Guest time stops when it reaches this, µs (`PhoneCmd::RunFor`: a test driver's key held for the machine's time).
@@ -503,6 +507,8 @@ impl<E: Opens> Phone<E> {
             pc_there: Default::default(),
             pc_live: Default::default(),
             pc_late: None,
+            made_room: None,
+            cable_back: None,
             fast: false,
             paused: false,
             pause_at: None,

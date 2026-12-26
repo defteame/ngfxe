@@ -1480,7 +1480,7 @@ fn nothing_moves(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         beside: vec![(MediaSlot(String::from(NAND_SLOT)), nand)],
         dsp: DspChoice::default(),
     };
-    near::nothing_moves(c, &media, [false, true, true], IDLE_AT)
+    near::nothing_moves(c, &media, [false, true, true, false], IDLE_AT)
 }
 
 fn main() {

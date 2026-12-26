@@ -218,6 +218,8 @@ pub fn packet(op: u8, body: &[u8]) -> Vec<u8> {
 #[must_use]
 pub const fn response_words(code: u8) -> &'static str {
     match code & 0x7F {
+        // the 7610's PC Suite service, its drive full \[C:run\]
+        0x06 => "the phone has no room left",
         0x10 => "continue",
         0x20 => "done",
         0x21 => "created",

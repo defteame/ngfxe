@@ -209,6 +209,10 @@ anything is sent: *Cable*, *Infrared*, *Bluetooth*, or *Best for each file* (eac
   already took of it is deleted again. If the phone keeps any of it (a file you changed on the phone meanwhile), the
   row says which file to delete in *Phone content*. *Cancel all* does that for every row that waits or is being sent.
 
+The 7610 takes files and apps over its USB cable. ngfxe puts the cable into the phone by itself and takes it out again
+afterwards. A headset comes out for it and goes back in. An app brings up the phone's own installer: answer its
+questions on the phone. The row says when the app is installed.
+
 *Java app over the air…*, in the *Network* group, puts a `.jad` and its `.jar` on the operator's home page, as an
 operator offered apps in 2004. To install the app from there:
 

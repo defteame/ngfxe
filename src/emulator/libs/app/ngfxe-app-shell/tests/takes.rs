@@ -85,6 +85,10 @@ fn the_words_as_they_read() {
             "nhl10-v5.53.0",
             "Java and Symbian apps, ringtones, recordings, pictures, business cards and calendar entries",
         ));
+        want.push((
+            "rh51-v4.0421.4",
+            "Java and Symbian apps, music, video clips, ringtones, recordings and pictures",
+        ));
     }
     for (id, said) in want {
         assert_eq!(caps::by_id(id).and_then(takes).as_deref(), Some(said), "{id}");

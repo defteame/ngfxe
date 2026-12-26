@@ -31,6 +31,16 @@ pub fn plugged(title: &str, going_in: bool) -> Notice {
     })
 }
 
+/// What is said when the USB cable goes into the Pop-Port for the PC's work and the accessory `title` comes out for it, to
+/// go back once the work is done.
+#[must_use]
+pub fn made_room(title: &str) -> Notice {
+    let title = title.to_lowercase();
+    Notice::info(format!(
+        "The {title} is out of the Pop-Port for the USB cable. It goes back in by itself."
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -44,5 +54,9 @@ mod tests {
         let n = unknown("Loopset");
         assert!(n.error && n.text == "Loopset: not known to this firmware", "{}", n.text);
         assert_eq!(NOT_READY, "Restart the phone to plug in accessories.");
+        assert_eq!(
+            made_room("Headset").text,
+            "The headset is out of the Pop-Port for the USB cable. It goes back in by itself."
+        );
     }
 }

@@ -84,6 +84,82 @@ pub(crate) const fn inbox(transport: Transport, ev: Ev, symbian: &'static [UserS
     ]
 }
 
+/// The questions of the phone's installer, which a file opened on its drive brings up at once.
+static OPENED_AFTER: [UserStep; 1] = step(
+    "Answer the phone's questions until \"Installation complete\"",
+    Ev::c(
+        "run: V 4.0421.4's factory die, a .jar and a .sis put into C:\\Nokia and opened there over the USB cable: \
+         \"Install <name>?\", for a Java app of no known maker one question more, \"Installation complete\"; \
+         the phone then deletes the file",
+    ),
+);
+
+/// The routes by PC Suite's service over `transport`, for a phone whose service shows its drives and opens a file there:
+/// programs, given to the phone's installer, and files, each into the folder the phone has for its kind (the ones it makes
+/// itself on a card and in its own memory). `ev`: how programs are known to go, and files.
+///
+/// A program goes to the phone's own memory also with a card in: once it is installed the phone deletes it there, and
+/// leaves one that was opened on the card. That it is gone is how the PC knows of the installation.
+pub(crate) const fn drives(transport: Transport, (apps, files): (Ev, Ev)) -> [Route; 14] {
+    const fn app(kind: ContentKind, transport: Transport, ev: Ev) -> Route {
+        Route {
+            kind,
+            transport,
+            recipe: InstallRecipe::PcSuiteFile {
+                card: None,
+                phone: "Nokia",
+                open: true,
+            },
+            lands: "Menu",
+            after: &OPENED_AFTER,
+            ev,
+        }
+    }
+    const fn file(
+        kind: ContentKind,
+        (transport, ev): (Transport, Ev),
+        (card, phone): (&'static str, &'static str),
+        lands: &'static str,
+    ) -> Route {
+        Route {
+            kind,
+            transport,
+            recipe: InstallRecipe::PcSuiteFile {
+                card: Some(card),
+                phone,
+                open: false,
+            },
+            lands,
+            after: &[],
+            ev,
+        }
+    }
+    const PICTURES: (&str, &str) = ("Images", "Nokia\\Images");
+    const SOUNDS: (&str, &str) = ("Sounds", "Nokia\\Sounds");
+    const VIDEOS: (&str, &str) = ("Videos", "Nokia\\Videos");
+    // the card's top is where the phone's File manager shows such a file at once
+    const OTHERS: (&str, &str) = ("", "Nokia\\Others");
+    const IMAGES: &str = "Gallery › Images";
+    const CLIPS: &str = "Gallery › Sound clips";
+    let by = (transport, files);
+    [
+        app(ContentKind::MidletSuite, transport, apps),
+        app(ContentKind::SymbianApp, transport, apps),
+        file(ContentKind::Jpeg, by, PICTURES, IMAGES),
+        file(ContentKind::Gif, by, PICTURES, IMAGES),
+        file(ContentKind::Png, by, PICTURES, IMAGES),
+        file(ContentKind::Bmp, by, PICTURES, IMAGES),
+        file(ContentKind::Wbmp, by, PICTURES, IMAGES),
+        file(ContentKind::Midi, by, SOUNDS, CLIPS),
+        file(ContentKind::NokiaTone, by, SOUNDS, CLIPS),
+        file(ContentKind::Amr, by, SOUNDS, CLIPS),
+        file(ContentKind::Mp3, by, SOUNDS, CLIPS),
+        file(ContentKind::Aac, by, SOUNDS, CLIPS),
+        file(ContentKind::ThreeGp, by, VIDEOS, "Gallery › Video clips"),
+        file(ContentKind::File, by, OTHERS, "File manager"),
+    ]
+}
+
 /// The `k`-th registered build's caps, in the catalogue's order (each product's builds in turn); `None` past the last.
 const fn caps_at(k: usize) -> Option<&'static ContentCaps> {
     let mut seen = 0;

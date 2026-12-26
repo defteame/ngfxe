@@ -118,11 +118,19 @@ export const WAIT_MS = 5_000;
 export const AGAIN_MS = 30_000;
 
 /** What the hook answers when there is no PC to ask: nothing to send, nothing wanted. */
-const NONE = new Uint8Array();
-const IDLE = { fbus: NONE, ir: NONE, bt: NONE, want: 0, lines: [] as string[], busy: false };
+const IDLE = {
+  out: [],
+  want: 0,
+  there: 0,
+  cable_in: false,
+  cable_free: true,
+  lines: [] as string[],
+  busy: false,
+  cable_again: false,
+};
 
 /** The hook's links, in its bits' order. */
-const LINKS: Via[] = ["cable", "infrared", "bluetooth"];
+const LINKS: Via[] = ["cable", "infrared", "bluetooth", "usb"];
 
 /** A file's bytes as they travelled with the command: a `Blob` (a `File`), an `ArrayBuffer`, a typed array. */
 async function bytesOf(f: unknown): Promise<Uint8Array> {
@@ -305,7 +313,7 @@ export class Content {
   private beforePc(said: Uint8Array[], opens: boolean): unknown {
     const by = this.sends?.by ?? [];
     const on = LINKS.map((via) => by.includes(via));
-    const there = { ...IDLE, want: on.reduce((bits, is, k) => bits | (is ? 1 << (k + LINKS.length) : 0), 0) };
+    const there = { ...IDLE, there: on.reduce((bits, is, k) => bits | (is ? 1 << k : 0), 0) };
     const speaks = on.some((is, k) => is && (said[k]?.length ?? 0) > 0);
     const now = performance.now();
     if (!this.coming && now >= this.again && (opens || speaks)) {
@@ -588,8 +596,8 @@ export class Content {
     if (pc === null) {
       // the guest time and step, the links held; the phone's bytes on each; the notes on each, what a restore
       // re-plugged and the SIM card; whether a link opens
-      const [, , , fbus, ir, bt, , , , , , opens] = args as unknown[];
-      return this.beforePc([fbus, ir, bt] as Uint8Array[], opens === true);
+      const [, , , said, , , , opens] = args as unknown[];
+      return this.beforePc(said as Uint8Array[], opens === true);
     }
     try {
       const answer = pc.exchange(...args);

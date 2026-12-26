@@ -11,7 +11,9 @@
 //! 2. The folder's entries. A name that is there already is the person's to decide (`Then::Taken`). A file the phone
 //!    opens gets a number instead: it goes from the phone again once it is installed.
 //! 3. The file, its folder made where it is missing.
-//! 4. The file opened, as the phone's own list of files does: its installer comes up and asks its person.
+//! 4. The file opened, as the phone's own list of files does: its installer comes up and asks its person. An installer
+//!    that is up takes no other file, and after one program it closes for some seconds (\[C:run\] on the 7610, where a
+//!    second program came at once), so the file is opened again a few times before that is an answer (`Then::Later`).
 //! 5. The folder's entries now and then (`Then::Person`): the phone deletes the file by itself once it is installed
 //!    (\[C:run\] on the 7610, `.jar` and `.sis`). While its person answers, and after a No, the file is there.
 //!
@@ -32,6 +34,9 @@ use crate::why::Why;
 const CARD: &str = "E:";
 /// Its own memory's.
 const OWN: &str = "C:";
+
+/// How often a file is opened, a pause between, before the installer that is up is the person's and not one that closes.
+const OPENS: u8 = 8;
 
 /// Where a file goes.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -66,6 +71,8 @@ pub(crate) enum Then {
     Taken(String),
     /// The phone's installer has it: the next job after a while.
     Person,
+    /// The phone does not take this step yet: the same one after a while.
+    Later,
     /// The phone has it.
     Done,
 }
@@ -88,6 +95,8 @@ pub(crate) struct DrivePut {
     size: u64,
     open: bool,
     at: At,
+    /// How often it was opened for nobody.
+    opened: u8,
     /// The folder, once it is known.
     folder: String,
     /// The names in it.
@@ -124,6 +133,7 @@ impl DrivePut {
             size,
             open,
             at,
+            opened: 0,
             folder,
             there: Vec::new(),
             replace: false,
@@ -236,10 +246,16 @@ impl DrivePut {
             (At::Look, FileAnswer::Entries(all)) if !all.iter().any(|e| same(&e.name, &self.name)) => Ok(Then::Done),
             (At::Look, _) => Ok(Then::Person),
             // the phone starts an installer that runs already for nobody (OBEX's Conflict)
-            (At::Open, FileAnswer::Refused { code, .. }) if code & 0x7F == 0x49 => Err((
-                Why::InstallerOpen,
-                String::from("the phone's installer is open already"),
-            )),
+            (At::Open, FileAnswer::Refused { code, .. }) if code & 0x7F == 0x49 => {
+                self.opened += 1;
+                if self.opened < OPENS {
+                    return Ok(Then::Later);
+                }
+                Err((
+                    Why::InstallerOpen,
+                    String::from("the phone's installer is open already"),
+                ))
+            }
             (_, FileAnswer::InUse) => Err((Why::Other, format!("{doing}: the phone has it open"))),
             (_, FileAnswer::Refused { code, .. }) => Err(refused(*code)),
             (_, a) => Err((Why::Other, format!("{doing}: {a}"))),
@@ -432,12 +448,19 @@ mod tests {
         let _ = p.steps(b"bytes");
         assert_eq!(p.take(&[FileAnswer::Done]), Ok(Then::Job));
         let path = String::from("E:\\Images\\Lake (2).jpg");
-        assert_eq!(p.steps(b""), [FileStep::Open { path }]);
-        let busy = FileAnswer::Refused {
+        let open = [FileStep::Open { path }];
+        assert_eq!(p.steps(b""), open);
+        // the installer closes after another program: asked again, and not for ever
+        let busy = [FileAnswer::Refused {
             what: String::new(),
             code: 0xC9,
-        };
-        assert_eq!(p.clone().take(&[busy]).map_err(|(w, _)| w), Err(Why::InstallerOpen));
+        }];
+        for _ in 1..OPENS {
+            assert_eq!(p.take(&busy), Ok(Then::Later));
+            assert_eq!(p.steps(b""), open);
+            assert!(!p.given() && p.undo().is_some(), "the file is the install's still");
+        }
+        assert_eq!(p.clone().take(&busy).map_err(|(w, _)| w), Err(Why::InstallerOpen));
         // its person answers; then it is installed, and the phone has deleted it
         assert_eq!(p.take(&[FileAnswer::Done]), Ok(Then::Person));
         let look = [FileStep::List {

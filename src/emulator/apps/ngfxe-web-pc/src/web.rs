@@ -54,7 +54,7 @@ pub struct VirtualPc {
 impl VirtualPc {
     /// The virtual PC of the running phone: its image's identity (`product`, `version`, as the machine module's
     /// `pc_ident` spells them) and the links its board has (`links`: bit 0 FBUS, bit 1 IrDA, bit 2
-    /// Bluetooth).
+    /// Bluetooth, bit 3 USB).
     #[wasm_bindgen(constructor)]
     #[must_use]
     pub fn new(product: &str, version: &str, links: u8) -> VirtualPc {
@@ -65,7 +65,7 @@ impl VirtualPc {
             m: PcModule::new(&PcIdent {
                 product: product.to_owned(),
                 version: version.to_owned(),
-                links: [1, 2, 4].map(|b| links & b != 0),
+                links: core::array::from_fn(|k| links & (1 << k) != 0),
             }),
         }
     }
@@ -105,11 +105,13 @@ impl VirtualPc {
     }
 
     /// One slice's exchange (`ngfxe_app_model::content::module::PcModule::exchange`): the machine's guest time
-    /// (nanoseconds) and step; the links whose cable the PC holds (`held`, the same bits); the phone's bytes
-    /// and the notes on waiting work (string arrays) on each link; the links a restore re-plugged (`replugged`, the
-    /// same bits); whether there is a SIM `card` in the phone. Returns `{ fbus, ir, bt, want, lines, busy }`: the PC's bytes
-    /// for each link, the links it wants (the same bits, and three bits higher where it is there for the phone with no
-    /// work), lines for the phone's log, and whether it has work left (then the machine module calls it again next slice).
+    /// (nanoseconds) and step; the links whose cable the PC holds (`held`, bits as the constructor's `links`); the phone's
+    /// `bytes` (a `Uint8Array` a link) and the `notes` on waiting work (an array of strings a link), both in the bits'
+    /// order; the links a restore re-plugged (`replugged`, bits); whether there is a SIM `card` in the phone. Returns
+    /// `{ out, want, there, cable_in, cable_again, cable_free, lines, busy }`: the PC's bytes for each link, the links it
+    /// wants and those it is there on with no work (bits), whether the USB cable goes into the phone now, whether it goes
+    /// out and in again because the phone has not noticed it, whether nothing needs it any more, lines for the phone's log,
+    /// and whether it has work left (then the machine module calls it again next slice).
     ///
     /// # Errors
     /// Only if the result object cannot be written.
@@ -122,37 +124,36 @@ impl VirtualPc {
         guest_ns: u64,
         steps: u64,
         held: u8,
-        fbus: &[u8],
-        ir: &[u8],
-        bt: &[u8],
-        fbus_notes: &Array,
-        ir_notes: &Array,
-        bt_notes: &Array,
+        bytes: &Array,
+        notes: &Array,
         replugged: u8,
         card: bool,
     ) -> Result<Object, JsValue> {
-        let seen = |k: u8, bytes: &[u8], notes: &Array| Seen {
-            held: held & k != 0,
-            bytes: bytes.to_vec(),
-            notes: strings(notes),
-            replugged: replugged & k != 0,
-        };
-        let x = self.m.exchange(
-            Duration::from_nanos(guest_ns),
-            steps,
-            &[seen(1, fbus, fbus_notes), seen(2, ir, ir_notes), seen(4, bt, bt_notes)],
-            card,
-        );
+        let seen: [Seen; LINKS] = core::array::from_fn(|k| {
+            let (at, bit) = (k as u32, 1 << k);
+            Seen {
+                held: held & bit != 0,
+                bytes: bytes
+                    .get(at)
+                    .dyn_into::<Uint8Array>()
+                    .map_or_else(|_| Vec::new(), |b| b.to_vec()),
+                notes: notes
+                    .get(at)
+                    .dyn_into::<Array>()
+                    .map_or_else(|_| Vec::new(), |n| strings(&n)),
+                replugged: replugged & bit != 0,
+            }
+        });
+        let x = self.m.exchange(Duration::from_nanos(guest_ns), steps, &seen, card);
         let o = Object::new();
-        Reflect::set(&o, &"fbus".into(), &Uint8Array::from(x.out[0].as_slice()))?;
-        Reflect::set(&o, &"ir".into(), &Uint8Array::from(x.out[1].as_slice()))?;
-        Reflect::set(&o, &"bt".into(), &Uint8Array::from(x.out[2].as_slice()))?;
-        let bits = |l: [bool; LINKS]| (0..).zip(l).fold(0u8, |b, (k, on)| b | (u8::from(on) << k));
-        Reflect::set(
-            &o,
-            &"want".into(),
-            &JsValue::from(bits(x.want) | (bits(x.there) << LINKS)),
-        )?;
+        let out: Array = x.out.iter().map(|b| Uint8Array::from(b.as_slice())).collect();
+        Reflect::set(&o, &"out".into(), &out)?;
+        let bits = |l: [bool; LINKS]| l.iter().rev().fold(0_u8, |b, &l| (b << 1) | u8::from(l));
+        Reflect::set(&o, &"want".into(), &JsValue::from(bits(x.want)))?;
+        Reflect::set(&o, &"there".into(), &JsValue::from(bits(x.there)))?;
+        Reflect::set(&o, &"cable_in".into(), &JsValue::from_bool(x.cable_in))?;
+        Reflect::set(&o, &"cable_again".into(), &JsValue::from_bool(x.cable_again))?;
+        Reflect::set(&o, &"cable_free".into(), &JsValue::from_bool(x.cable_free))?;
         let lines: Array = x.lines.iter().map(|l| JsValue::from_str(l)).collect();
         Reflect::set(&o, &"lines".into(), &lines)?;
         Reflect::set(&o, &"busy".into(), &JsValue::from_bool(self.m.busy()))?;

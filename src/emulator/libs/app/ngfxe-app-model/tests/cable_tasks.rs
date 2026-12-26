@@ -23,6 +23,15 @@ use ngfxe_pc::job::{JobError, Outcome};
 use ngfxe_pc::virtual_pc::RESTORED;
 use ngfxe_pc::{Job, JobId, Transport, Update, fbus};
 
+/// The links by their places in an exchange.
+const FBUS: usize = 0;
+const IRDA: usize = 1;
+
+/// The links `on` and no other.
+fn links(on: &[usize]) -> [bool; LINKS] {
+    std::array::from_fn(|k| on.contains(&k))
+}
+
 /// A port that numbers the jobs and keeps them.
 #[derive(Default)]
 struct Port(Vec<Job>);
@@ -400,17 +409,11 @@ fn a_snapshot_between_two_tries_ends_the_wait() {
     let mut m = PcModule::new(&PcIdent {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
-        links: [true, true, false],
+        links: links(&[FBUS, IRDA]),
     });
     let idle = <[Seen; LINKS]>::default();
-    let on = [
-        Seen {
-            held: true,
-            ..Seen::default()
-        },
-        Seen::default(),
-        Seen::default(),
-    ];
+    let mut on = idle.clone();
+    on[FBUS].held = true;
     m.read_personal(&[Contacts]);
     // nothing answers: the first try ends, and the cable is let go until the next
     let mut now = 7200 * S;
@@ -703,7 +706,7 @@ fn installs_and_lists_take_turns() {
     let mut m = PcModule::new(&PcIdent {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
-        links: [true, true, false],
+        links: links(&[FBUS, IRDA]),
     });
     let idle = <[Seen; LINKS]>::default();
     let _ = m.add(vec![
@@ -714,7 +717,7 @@ fn installs_and_lists_take_turns() {
     // the list was asked for while nothing was under way: it goes first, and no item begins
     let begun = |lines: &[String]| lines.iter().filter(|l| l.contains(": installing ")).count();
     let x = m.exchange(S, 100, &idle, true);
-    assert_eq!((x.want, begun(&x.lines)), ([true, false, false], 0));
+    assert_eq!((x.want, begun(&x.lines)), (links(&[FBUS]), 0));
     // stopped: the installs go on
     m.stop_personal();
     let x = m.exchange(2 * S, 200, &idle, true);
@@ -733,16 +736,20 @@ fn what_waits_for_infrared_holds_nothing_up_on_the_cable() {
     let mut m = PcModule::new(&PcIdent {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
-        links: [true, true, false],
+        links: links(&[FBUS, IRDA]),
     });
     let idle = <[Seen; LINKS]>::default();
     let card = |n: &str| ContentFile::new(&format!("{n}.vcf"), synth::vcard(n, "Example", "+15550123"));
     let _ = m.add(vec![card("Ada"), card("Bob")]);
     let x = m.exchange(S, 100, &idle, true);
-    assert_eq!(x.want, [false, true, false], "the card goes by infrared");
+    assert_eq!(x.want, links(&[IRDA]), "the card goes by infrared");
     m.read_personal(&[Contacts]);
     let x = m.exchange(2 * S, 200, &idle, true);
-    assert_eq!(x.want, [true, true, false], "the phone is asked over the cable at once");
+    assert_eq!(
+        x.want,
+        links(&[FBUS, IRDA]),
+        "the phone is asked over the cable at once"
+    );
     let v = m.personal_changed().expect("a row");
     assert_eq!(v.rows[0].why, None, "nothing is in its way");
     m.stop_personal();
@@ -768,17 +775,11 @@ fn an_item_lets_the_cable_go_while_the_phone_starts() {
     let mut m = PcModule::new(&PcIdent {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
-        links: [true, true, false],
+        links: links(&[FBUS, IRDA]),
     });
     let idle = <[Seen; LINKS]>::default();
-    let on = [
-        Seen {
-            held: true,
-            ..Seen::default()
-        },
-        Seen::default(),
-        Seen::default(),
-    ];
+    let mut on = idle.clone();
+    on[FBUS].held = true;
     let _ = m.add(vec![ContentFile::new("One.gif", synth::gif())]);
     let (mut now, mut steps) = (S, 100);
     let mut x = m.exchange(now, steps, &idle, true);

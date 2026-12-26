@@ -171,12 +171,13 @@ pub fn run(media: Media, from: Option<Vec<u8>>, near: bool, steps: u64) -> Resul
 }
 
 /// Holds that a start of the phone on `media`, `steps` long, is the same with the PC near and without it, byte for byte,
-/// its state and its record alike, with the PC `there` by its cable, its infrared and its Bluetooth and no link open.
+/// its state and its record alike, with the PC `there` by its cable, its infrared, its Bluetooth and its USB cable and no link
+/// open.
 ///
 /// # Errors
 ///
 /// It is not, or one of the two runs does not come to its end.
-pub fn nothing_moves(c: &mut Checks, media: &Media, there: [bool; 3], steps: u64) -> Result<(), Failed> {
+pub fn nothing_moves(c: &mut Checks, media: &Media, there: [bool; 4], steps: u64) -> Result<(), Failed> {
     let (with, open) = run(media.clone(), None, true, steps)?;
     let (without, _) = run(media.clone(), None, false, steps)?;
     c.eq("the PC is there, by its links", &with.there[..], &there[..])?;

@@ -1066,8 +1066,13 @@ fn sent_from_it(build: &str) {
             dsp: options.machine.dsp,
             ..near::Media::from(std::fs::read(&die).expect("the die"))
         };
-        near::nothing_moves(&mut Checks::new(&test), &media, [false, true, false], 300_000_000)
-            .unwrap_or_else(|e| panic!("{test}: a PC near it: {e:?}"));
+        near::nothing_moves(
+            &mut Checks::new(&test),
+            &media,
+            [false, true, false, false],
+            300_000_000,
+        )
+        .unwrap_or_else(|e| panic!("{test}: a PC near it: {e:?}"));
     }
     let keys = keys_of(&Linked::open(&test, &die, |o, _| own_dsp(build, o)));
     let there = sends(&test, build, &die, &keys, false);
