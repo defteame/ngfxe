@@ -1363,6 +1363,8 @@ dependencies = [
  "ngfxe-bytes",
  "ngfxe-digest",
  "windows-sys 0.61.2",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -1736,11 +1738,13 @@ dependencies = [
 name = "ngfxe-pc"
 version = "0.4.6"
 dependencies = [
+ "miniz_oxide 0.9.1",
  "ngfxe-bluetooth",
  "ngfxe-bytes",
  "ngfxe-digest",
  "ngfxe-media",
  "ngfxe-phonet",
+ "ngfxe-tcpip",
  "serde",
 ]
 
