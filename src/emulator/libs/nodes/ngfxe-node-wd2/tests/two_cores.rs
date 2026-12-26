@@ -387,21 +387,38 @@ fn a_live_microphone_is_heard(ways: &[&[&str]]) {
     });
 }
 
-/// A push that comes while more is queued than the second node may have taken changes nothing for it: it is told and not
-/// set back. Its lead is 65,000 steps, 20 samples; a host queues 480.
+/// A push that comes while more is queued than twice what the second node may have taken changes nothing for it: it is
+/// told and not set back. Its lead is 130,000 steps, 40 samples; a host queues 480.
 #[test]
 fn a_push_in_time_sets_nothing_back() {
     let deeds: [Deed<'_>; 6] = [
         (15_000, &live(true)),
-        (15_000, &push(300, 60, 60)),
-        (24_111, &push(360, 3, 60)),
-        (24_500, &push(363, 1, 60)),
-        (57_003, &push(364, 9, 60)),
-        (81_001, &push(373, 30, 60)),
+        (15_000, &push(300, 100, 100)),
+        (24_111, &push(400, 3, 100)),
+        (24_500, &push(403, 1, 100)),
+        (57_003, &push(404, 9, 100)),
+        (81_001, &push(413, 30, 100)),
     ];
     for way in [&[TWO_CORES, OUT, TURNS][..], &[LINE, TWO_CORES, OUT, STAY]] {
         in_each_way(&[way], &hears, &[2_001, 30 * FRAME_STEPS + 7], &deeds, &|_, s| {
             assert!(s.ears == 6 && s.backs[11] == 1, "{way:?}: {s:?}");
+        });
+    }
+}
+
+/// The DSP runs 40 samples ahead: a push that changes the sound 55 samples on is within twice that and sets it back,
+/// and one that runs 20 ahead goes on.
+#[test]
+fn it_runs_forty_samples_ahead() {
+    let deeds: [Deed<'_>; 3] = [
+        (15_000, &live(true)),
+        (15_000, &push(300, 60, 60)),
+        (30_003, &push(360, 30, 90)),
+    ];
+    for (lead, backs) in [(None, 2), (Some("two-cores.lead.65000"), 1)] {
+        let way: Vec<&str> = [TWO_CORES, OUT, TURNS].into_iter().chain(lead).collect();
+        in_each_way(&[&way], &hears, &[2_001, 40 * FRAME_STEPS + 7], &deeds, &|_, s| {
+            assert!(s.ears == 3 && s.backs[11] == backs, "{way:?}: {s:?}");
         });
     }
 }

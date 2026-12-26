@@ -53,8 +53,9 @@ use crate::room::{PLACES, Room};
 use crate::second::{Body, Ears, Start, Truth, Twin, goes_along, is_dma, mcu_alone, seen_at};
 use crate::wire::{Make, Wire};
 
-/// How far the second node runs ahead, in steps: 20 codec frames.
-pub(crate) const LEAD: u64 = 65_000;
+/// How far the second node runs ahead, in steps: 40 codec frames. Further ahead the machine's node waits for it less;
+/// what a set-back throws away grows with it only where the DSP has run that far.
+pub(crate) const LEAD: u64 = 130_000;
 /// Steps between its kept points: 4 codec frames.
 pub(crate) const EVERY: u64 = 13_000;
 /// The first pause at home after a reason that may come again, in steps.
