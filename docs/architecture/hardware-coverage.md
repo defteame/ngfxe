@@ -426,11 +426,11 @@ The tables give the classes by family, then the product types in scope that need
 | `dct3` `mad` | 0 | 0 | 0 | 0 | 30 | 30 | 2 | 10 |
 | `dct4` `upp` | 28 | 39 | 58 | 9 | 0 | 134 | 24 | 46 |
 | `dct4` `wd2` | 0 | 6 | 0 | 2 | 5 | 13 | 1 | 1 |
-| `dct4` `tiku` | 1 | 1 | 0 | 0 | 17 | 19 | 2 | 9 |
+| `dct4` `tiku` | 1 | 3 | 0 | 0 | 15 | 19 | 2 | 9 |
 | `dct4` `unknown` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
 | `bb5` `rap` | 0 | 0 | 0 | 0 | 199 | 199 | 28 | 0 |
 | `bb5` `juno` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 |
-| **all** | 29 | 46 | 58 | 11 | 251 | 395 | 57 | 72 |
+| **all** | 29 | 48 | 58 | 11 | 249 | 395 | 57 | 72 |
 
 #### Data only: every item read is modelled
 
@@ -509,12 +509,14 @@ The tables give the classes by family, then the product types in scope that need
 | [7260](../../src/product-catalog/data/dct4/7260-rm17/facts.yaml) | `RM-17` | 7 | TEA5761 / TEA5760 FM receiver | — |
 | [7360](../../src/product-catalog/data/dct4/7360-rm127/facts.yaml) | `RM-127` | 4 | colour 128 x 160 (132 x 162 glass); TEA5761 / TEA5760 FM receiver | — |
 | [8910i](../../src/product-catalog/data/dct4/8910i-nhm4nx/facts.yaml) | `NHM-4NX` | 4 | HAGAR 5; colour 96 x 65; driver lcd_color_lds171; BT102 module (BlueCore2) | unknown: UEM (v4.x, v6.0) |
-| [3230](../../src/product-catalog/data/dct4/3230-rm51/facts.yaml) | `RM-51` | 17 | MMC / RS-MMC card; BT102 module (BlueCore2); TJA4 Bluetooth module; ISP1182 USB device controller ([S] assumed: UPP_WD2 v3.2 as the RH-51 model; colour 176 x 208 as the RH-51 model) | — |
-| [6260](../../src/product-catalog/data/dct4/6260-rm25/facts.yaml) | `RM-25` | 9 | MMC / RS-MMC card; BT102 module (BlueCore2); TJA4 Bluetooth module; ISP1182 USB device controller ([S] assumed: UPP_WD2 v3.2 as the RH-51 model; colour 176 x 208 as the RH-51 model) | — |
-| [6670](../../src/product-catalog/data/dct4/6670-rh67/facts.yaml) | `RH-67` | 8 | MMC / RS-MMC card; BT202 module (BlueCore3 ROM); TJA4 Bluetooth module; ISP1182 USB device controller ([S] assumed: UPP_WD2 v3.2 as the RH-51 model; colour 176 x 208 as the RH-51 model) | — |
-| [6670b](../../src/product-catalog/data/dct4/6670b-rh68/facts.yaml) | `RH-68` | 5 | MMC / RS-MMC card; BT202 module (BlueCore3 ROM); TJA4 Bluetooth module; ISP1182 USB device controller ([S] assumed: UPP_WD2 v3.2 as the RH-51 model; colour 176 x 208 as the RH-51 model) | — |
-| [7610](../../src/product-catalog/data/dct4/7610-rh51/facts.yaml) | `RH-51` | 18 | MMC / RS-MMC card; BT102 module (BlueCore2); BT202 module (BlueCore3 ROM); TJA4 Bluetooth module; ISP1182 USB device controller | — |
-| [7610b](../../src/product-catalog/data/dct4/7610b-rh52/facts.yaml) | `RH-52` | 3 | MMC / RS-MMC card; BT102 module (BlueCore2); BT202 module (BlueCore3 ROM); TJA4 Bluetooth module; ISP1182 USB device controller ([S] assumed: UPP_WD2 v3.2 as the RH-51 model; colour 176 x 208 as the RH-51 model) | — |
+| [3230](../../src/product-catalog/data/dct4/3230-rm51/facts.yaml) | `RM-51` | 17 | MMC / RS-MMC card; BT102 module (BlueCore2); TJA4 Bluetooth module ([S] assumed: UPP_WD2 v3.2 as the RH-51 model; colour 176 x 208 as the RH-51 model) | — |
+| [6260](../../src/product-catalog/data/dct4/6260-rm25/facts.yaml) | `RM-25` | 9 | MMC / RS-MMC card; BT102 module (BlueCore2); TJA4 Bluetooth module ([S] assumed: UPP_WD2 v3.2 as the RH-51 model; colour 176 x 208 as the RH-51 model) | — |
+| [6670](../../src/product-catalog/data/dct4/6670-rh67/facts.yaml) | `RH-67` | 8 | MMC / RS-MMC card; BT202 module (BlueCore3 ROM); TJA4 Bluetooth module ([S] assumed: UPP_WD2 v3.2 as the RH-51 model; colour 176 x 208 as the RH-51 model) | — |
+| [6670b](../../src/product-catalog/data/dct4/6670b-rh68/facts.yaml) | `RH-68` | 5 | MMC / RS-MMC card; BT202 module (BlueCore3 ROM); TJA4 Bluetooth module ([S] assumed: UPP_WD2 v3.2 as the RH-51 model; colour 176 x 208 as the RH-51 model) | — |
+| [7610](../../src/product-catalog/data/dct4/7610-rh51/facts.yaml) | `RH-51` | 18 | MMC / RS-MMC card; BT102 module (BlueCore2); BT202 module (BlueCore3 ROM); TJA4 Bluetooth module | — |
+| [7610b](../../src/product-catalog/data/dct4/7610b-rh52/facts.yaml) | `RH-52` | 3 | MMC / RS-MMC card; BT102 module (BlueCore2); BT202 module (BlueCore3 ROM); TJA4 Bluetooth module ([S] assumed: UPP_WD2 v3.2 as the RH-51 model; colour 176 x 208 as the RH-51 model) | — |
+| [6230](../../src/product-catalog/data/dct4/6230-rh12/facts.yaml) | `RH-12` | 11 | MMC / RS-MMC card; raw sensor modules on CCP (TCM8100MD, TCM8002MD, VV6652); BT202 module (BlueCore3 ROM); TJA4 Bluetooth module | — |
+| [6230b](../../src/product-catalog/data/dct4/6230b-rh28/facts.yaml) | `RH-28` | 11 | MMC / RS-MMC card; raw sensor modules on CCP (TCM8100MD, TCM8002MD, VV6652); BT202 module (BlueCore3 ROM); TJA4 Bluetooth module | — |
 | [7280](../../src/product-catalog/data/dct4/7280-rm14/facts.yaml) | `RM-14` | 3 | a Helgo the documents do not version; colour 208 x 104; BT102 module (BlueCore2); TJA4 Bluetooth module; TEA5761 / TEA5760 FM receiver | — |
 
 <!-- @generated end coverage-cost -->
@@ -597,7 +599,6 @@ An order that completes the most product types soonest. Over the 30 product type
 | UPP8M v1.x | R | 9 | 9 | 0 | ngfxe-node-upp: the v1.4 SiliconRev row and its block revisions (design:soc-as-data) |
 | UPPCosto v1.3 | R | 8 | 6 | 0 | ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data); its radio is inside the die: the item uppcosto-radio, a block of ngfxe-ip-upp |
 | UPPCosto's own radio (DRP2) | P | 8 | 6 | 0 | ngfxe-ip-upp: a block of the die, present by the UPPCosto's revision row; no part on the RF bus (design:architecture; design:soc-as-data) |
-| the SoC's USB function controller (W2FC) | F | 8 | 8 | 0 | ngfxe-ip-omap::w2fc (survey:tiku-wd2) |
 | XBUS and XABUS (UPP to OMAP1510) | N | 7 | 6 | 0 | ngfxe-links: two UART links, LinkKind::Uart with the names XBUS (messages) and XABUS (audio) a field, between the cellular node and ngfxe-node-omap1 (design:architecture; design:multi-node) |
 | the OMAP1 application node | N | 7 | 6 | 0 | ngfxe-node-omap1, ngfxe-ip-omap (design:architecture, design:multi-node; its HELEN3 die with design:cores (ARM926EJ-S) and design:bb5 (g2)) |
 | OMAP1510 (HELEN) | N | 7 | 6 | 0 | ngfxe-ip-omap and ngfxe-node-omap1 (design:architecture; design:multi-node, design:cores (TI925T)) |
@@ -608,7 +609,6 @@ An order that completes the most product types soonest. Over the 30 product type
 | the Haze display interface chip | P | 6 | 4 | 0 | ngfxe-part-display, a bridge module (design:architecture; design:displays) |
 | driver lcd_sed15g0 | P | 6 | 6 | 0 | ngfxe-part-display, a controller module (design:displays) |
 | S5C7338 camera accelerator | P | 6 | 6 | 0 | ngfxe-part-camera, an accelerator module of its own (design:architecture; with its phone) |
-| ISP1182 USB device controller | P | 6 | 6 | 0 | ngfxe-part-usb (survey:tiku-wd2) |
 | a TIKU block table, 57 rows | F | 5 | 5 | 2 | ngfxe-node-tiku, the SoC table drafted from the region table (survey:tiku-wd2) |
 | a sensor on the OMAP1510's camera port | N | 5 | 5 | 0 | ngfxe-part-camera::sensor at the camera port of ngfxe-ip-omap, on ngfxe-node-omap1 (design:architecture; design:multi-node) |
 | colour 640 x 200 | P | 5 | 4 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
@@ -676,28 +676,28 @@ An order that completes the most product types soonest. Over the 154 product typ
 | 18 | the Haze display interface chip | P | 2 | 84 | [2680 slide](../../src/product-catalog/data/dct4/2680-slide-rm392/facts.yaml) `RM-392`, [2680 slide](../../src/product-catalog/data/dct4/2680-slide-rm393/facts.yaml) `RM-393` |
 | 19 | colour 240 x 320 | P | 2 | 86 | [5000](../../src/product-catalog/data/dct4/5000-rm362/facts.yaml) `RM-362`, [7100 Supernova](../../src/product-catalog/data/dct4/7100-supernova-rm438/facts.yaml) `RM-438` |
 | 20 | TIKUEDGE v2.0 | F | 1 | 87 | [6230i](../../src/product-catalog/data/dct4/6230i-rm73/facts.yaml) `RM-73` |
-| 21 | driver lcd_color_siriustwin | P | 1 | 88 | [7200](../../src/product-catalog/data/dct4/7200-rh23/facts.yaml) `RH-23` |
-| 22 | MMC / RS-MMC card | P | 0 | 88 | — |
-| 23 | BT102 module (BlueCore2) | P | 0 | 88 | — |
-| 24 | the fold-out keyboard's flip microcontroller | P | 3 | 91 | [6820](../../src/product-catalog/data/dct4/6820-nhl9/facts.yaml) `NHL-9`, [6820](../../src/product-catalog/data/dct4/6820-rh26/facts.yaml) `RH-26`, [6822](../../src/product-catalog/data/dct4/6822-rm69/facts.yaml) `RM-69` |
-| 25 | HAGAR 5 | P | 2 | 93 | [6800](../../src/product-catalog/data/dct4/6800-nhl6/facts.yaml) `NHL-6`, [6800a](../../src/product-catalog/data/dct4/6800a-nsb9/facts.yaml) `NSB-9` |
-| 26 | HONI56F (Honi) | P | 1 | 94 | [6810](../../src/product-catalog/data/dct4/6810-rm2/facts.yaml) `RM-2` |
-| 27 | monochrome 96 x 65 | P | 0 | 94 | — |
-| 28 | driver lcd_om6218 | P | 4 | 98 | [1100](../../src/product-catalog/data/dct4/1100-rh18/facts.yaml) `RH-18`, [1100](../../src/product-catalog/data/dct4/1100-rh36/facts.yaml) `RH-36`, [1100](../../src/product-catalog/data/dct4/1100-rh38/facts.yaml) `RH-38`, [1101](../../src/product-catalog/data/dct4/1101-rh75/facts.yaml) `RH-75` |
-| 29 | TEA5777 AM/FM receiver | P | 2 | 100 | [2300](../../src/product-catalog/data/dct4/2300-rm4/facts.yaml) `RM-4`, [2300](../../src/product-catalog/data/dct4/2300-rm5/facts.yaml) `RM-5` |
-| 30 | UPP8M v1.x | R | 1 | 101 | [6310i](../../src/product-catalog/data/dct4/6310i-npl1/facts.yaml) `NPL-1` |
-| 31 | driver lcd_fds0242 | P | 2 | 103 | [3510](../../src/product-catalog/data/dct4/3510-nhm8/facts.yaml) `NHM-8`, [6310](../../src/product-catalog/data/dct4/6310-npe4/facts.yaml) `NPE-4` |
-| 32 | driver lcd_sed15b0 | P | 2 | 105 | [6510](../../src/product-catalog/data/dct4/6510-npm9/facts.yaml) `NPM-9`, [6590](../../src/product-catalog/data/dct4/6590-nsm9dx/facts.yaml) `NSM-9DX` |
-| 33 | monochrome 84 x 48 | P | 1 | 106 | [8910](../../src/product-catalog/data/dct4/8910-nhm4/facts.yaml) `NHM-4` |
-| 34 | driver lcd_om4073 | P | 2 | 108 | [8310](../../src/product-catalog/data/dct4/8310-nhm7/facts.yaml) `NHM-7`, [8390](../../src/product-catalog/data/dct4/8390-nsb8/facts.yaml) `NSB-8` |
-| 35 | driver lcd_pcf8814 | P | 1 | 109 | [3590](../../src/product-catalog/data/dct4/3590-npm8/facts.yaml) `NPM-8` |
-| 36 | raw sensor modules on CCP (TCM8100MD, TCM8002MD, VV6652) | P | 0 | 109 | — |
-| 37 | the SoC's USB function controller (W2FC) | F | 3 | 112 | [6170](../../src/product-catalog/data/dct4/6170-rm47/facts.yaml) `RM-47`, [6170b](../../src/product-catalog/data/dct4/6170b-rm48/facts.yaml) `RM-48`, [7270](../../src/product-catalog/data/dct4/7270-rm8/facts.yaml) `RM-8` |
-| 38 | TJA4 Bluetooth module | P | 2 | 114 | [6230](../../src/product-catalog/data/dct4/6230-rh12/facts.yaml) `RH-12`, [6230b](../../src/product-catalog/data/dct4/6230b-rh28/facts.yaml) `RH-28` |
-| 39 | ISP1182 USB device controller | P | 6 | 120 | [3230](../../src/product-catalog/data/dct4/3230-rm51/facts.yaml) `RM-51`, [6260](../../src/product-catalog/data/dct4/6260-rm25/facts.yaml) `RM-25`, [6670](../../src/product-catalog/data/dct4/6670-rh67/facts.yaml) `RH-67`, [6670b](../../src/product-catalog/data/dct4/6670b-rh68/facts.yaml) `RH-68`, [7610](../../src/product-catalog/data/dct4/7610-rh51/facts.yaml) `RH-51`, [7610b](../../src/product-catalog/data/dct4/7610b-rh52/facts.yaml) `RH-52` |
-| 40 | two DSP programs, both with the C-DSP head | F | 1 | 121 | [6111](../../src/product-catalog/data/dct4/6111-rm82/facts.yaml) `RM-82` |
+| 21 | two DSP programs, both with the C-DSP head | F | 1 | 88 | [6111](../../src/product-catalog/data/dct4/6111-rm82/facts.yaml) `RM-82` |
+| 22 | colour 208 x 208 | P | 2 | 90 | [8800](../../src/product-catalog/data/dct4/8800-rm13/facts.yaml) `RM-13`, [8801](../../src/product-catalog/data/dct4/8801-rm33/facts.yaml) `RM-33` |
+| 23 | driver lcd_color_siriustwin | P | 1 | 91 | [7200](../../src/product-catalog/data/dct4/7200-rh23/facts.yaml) `RH-23` |
+| 24 | driver lcd_twin_qvga | P | 1 | 92 | [8800 Sirocco](../../src/product-catalog/data/dct4/8800-sirocco-rm165/facts.yaml) `RM-165` |
+| 25 | MMC / RS-MMC card | P | 0 | 92 | — |
+| 26 | raw sensor modules on CCP (TCM8100MD, TCM8002MD, VV6652) | P | 3 | 95 | [6170](../../src/product-catalog/data/dct4/6170-rm47/facts.yaml) `RM-47`, [6170b](../../src/product-catalog/data/dct4/6170b-rm48/facts.yaml) `RM-48`, [7270](../../src/product-catalog/data/dct4/7270-rm8/facts.yaml) `RM-8` |
+| 27 | TJA4 Bluetooth module | P | 4 | 99 | [6230](../../src/product-catalog/data/dct4/6230-rh12/facts.yaml) `RH-12`, [6230b](../../src/product-catalog/data/dct4/6230b-rh28/facts.yaml) `RH-28`, [6670](../../src/product-catalog/data/dct4/6670-rh67/facts.yaml) `RH-67`, [6670b](../../src/product-catalog/data/dct4/6670b-rh68/facts.yaml) `RH-68` |
+| 28 | BT102 module (BlueCore2) | P | 4 | 103 | [3230](../../src/product-catalog/data/dct4/3230-rm51/facts.yaml) `RM-51`, [6260](../../src/product-catalog/data/dct4/6260-rm25/facts.yaml) `RM-25`, [7610](../../src/product-catalog/data/dct4/7610-rh51/facts.yaml) `RH-51`, [7610b](../../src/product-catalog/data/dct4/7610b-rh52/facts.yaml) `RH-52` |
+| 29 | the fold-out keyboard's flip microcontroller | P | 3 | 106 | [6820](../../src/product-catalog/data/dct4/6820-nhl9/facts.yaml) `NHL-9`, [6820](../../src/product-catalog/data/dct4/6820-rh26/facts.yaml) `RH-26`, [6822](../../src/product-catalog/data/dct4/6822-rm69/facts.yaml) `RM-69` |
+| 30 | HAGAR 5 | P | 2 | 108 | [6800](../../src/product-catalog/data/dct4/6800-nhl6/facts.yaml) `NHL-6`, [6800a](../../src/product-catalog/data/dct4/6800a-nsb9/facts.yaml) `NSB-9` |
+| 31 | HONI56F (Honi) | P | 1 | 109 | [6810](../../src/product-catalog/data/dct4/6810-rm2/facts.yaml) `RM-2` |
+| 32 | monochrome 96 x 65 | P | 0 | 109 | — |
+| 33 | driver lcd_om6218 | P | 4 | 113 | [1100](../../src/product-catalog/data/dct4/1100-rh18/facts.yaml) `RH-18`, [1100](../../src/product-catalog/data/dct4/1100-rh36/facts.yaml) `RH-36`, [1100](../../src/product-catalog/data/dct4/1100-rh38/facts.yaml) `RH-38`, [1101](../../src/product-catalog/data/dct4/1101-rh75/facts.yaml) `RH-75` |
+| 34 | TEA5777 AM/FM receiver | P | 2 | 115 | [2300](../../src/product-catalog/data/dct4/2300-rm4/facts.yaml) `RM-4`, [2300](../../src/product-catalog/data/dct4/2300-rm5/facts.yaml) `RM-5` |
+| 35 | UPP8M v1.x | R | 1 | 116 | [6310i](../../src/product-catalog/data/dct4/6310i-npl1/facts.yaml) `NPL-1` |
+| 36 | driver lcd_fds0242 | P | 2 | 118 | [3510](../../src/product-catalog/data/dct4/3510-nhm8/facts.yaml) `NHM-8`, [6310](../../src/product-catalog/data/dct4/6310-npe4/facts.yaml) `NPE-4` |
+| 37 | driver lcd_sed15b0 | P | 2 | 120 | [6510](../../src/product-catalog/data/dct4/6510-npm9/facts.yaml) `NPM-9`, [6590](../../src/product-catalog/data/dct4/6590-nsm9dx/facts.yaml) `NSM-9DX` |
+| 38 | monochrome 84 x 48 | P | 1 | 121 | [8910](../../src/product-catalog/data/dct4/8910-nhm4/facts.yaml) `NHM-4` |
+| 39 | driver lcd_om4073 | P | 2 | 123 | [8310](../../src/product-catalog/data/dct4/8310-nhm7/facts.yaml) `NHM-7`, [8390](../../src/product-catalog/data/dct4/8390-nsb8/facts.yaml) `NSB-8` |
+| 40 | driver lcd_pcf8814 | P | 1 | 124 | [3590](../../src/product-catalog/data/dct4/3590-npm8/facts.yaml) `NPM-8` |
 
-33 of those product types are still unfinished after these steps.
+30 of those product types are still unfinished after these steps.
 
 
 #### `bb5/`
@@ -885,12 +885,11 @@ The rules behind the table:
 | `ngfxe-part-display` | in the workspace | `display` 25, `display-driver` 26 | `bcm2727b` (accelerator) | 52 |
 | `ngfxe-part-camera` | in the workspace | `camera` 4, `accelerator` 7 | — | 11 |
 | `ngfxe-part-wireless` | in the workspace | `bluetooth` 10, `fm` 5, `irda` 2, `gps` 1, `wlan` 7, `nfc` 1, `broadcast` 1 | `bt-driver-ollie` (driver), `bt-driver-lprf` (driver) | 29 |
-| `ngfxe-part-usb` | designed: design:architecture; survey:tiku-wd2 | `usb` 3 | — | 3 |
+| `ngfxe-part-usb` | in the workspace | `usb` 4 | — | 4 |
 | `ngfxe-part-audio` | in the workspace | `audio` 5 | — | 5 |
 | `ngfxe-part-input` | in the workspace | `input` 6 | `hall-sensor` (sensor) | 7 |
 | `ngfxe-part-sensor` | in the workspace | `sensor` 6 | — | 6 |
 | `ngfxe-cpu-c54x` | designed: design:architecture; at the family's start | — | `c54x-mask-rom` (dsp) | 1 |
-| `ngfxe-ip-omap` | designed: design:architecture; design:multi-node; survey:tiku-wd2 | — | `usb-w2fc` (usb) | 1 |
 | `ngfxe-ip-tiku` | in the workspace | — | `accel-kasumi` (driver) | 1 |
 | `ngfxe-ip-upp` | in the workspace | — | `uppcosto-radio` (rf) | 1 |
 | `ngfxe-ip-wd2` | in the workspace | — | `cam-driver-ccp` (driver) | 1 |
@@ -914,7 +913,6 @@ The designed crates — what the plans name and the workspace does not hold yet 
 | `ngfxe-fmt-xsr` | the XSR translation layer of BB5's NAND and MuxOneNAND | design:architecture; design:factory-inputs | — |
 | `ngfxe-ip-mad` | the MAD's system logic, modules by their measured names (CTSI, MCUIF, DSPIF, MFI, CODER, AccIF, SCU, UIF, SIMI, PUP, BUSC) | design:architecture; at the family's start | 1 family, 1 node, 3 items |
 | `ngfxe-ip-nomadik` | ST's Nomadik blocks | design:architecture; with its node | 1 node, 2 items |
-| `ngfxe-ip-omap` | TI's OMAP blocks for both OMAP lines, a module per block (W2FC, I2C, McBSP, the camera port, SSI) | design:architecture; design:multi-node; survey:tiku-wd2 | 2 nodes, 6 items |
 | `ngfxe-ip-primecell` | ARM's PrimeCell blocks in the RAP dies | design:architecture; at the family's start | 1 family, 11 items |
 | `ngfxe-ip-rap` | the RAP dies' own blocks | design:architecture; at the family's start | 1 family, 13 items |
 | `ngfxe-isa-c54x` | the C54x instruction set, shared with the tools | design:architecture; at the family's start | 1 item |
@@ -925,7 +923,6 @@ The designed crates — what the plans name and the workspace does not hold yet 
 | `ngfxe-node-omap1` | the OMAP1 application node: the OMAP1510 beside a UPP modem, HELEN3 (OMAP1710) beside a RAP modem | design:architecture; design:multi-node | 1 node, 8 items |
 | `ngfxe-node-omap2` | the OMAP2420 application node | design:architecture; with its first phone | 1 node, 2 items |
 | `ngfxe-node-rap` | the RAP SoC line's node: one crate, a SoC table per die line | design:architecture; at the family's start | 1 family, 1 node, 13 items |
-| `ngfxe-part-usb` | USB device controllers, transceivers and ULPI PHYs | design:architecture; survey:tiku-wd2 | 1 kind, 3 items |
 | `ngfxe-pmic-aem` | the AEM's register map, once it is read | design:architecture; with its phone (the 6650, the 7650) | 1 item |
 | `ngfxe-pmic-ccont` | CCONT, DCT-3's power ASIC on the MAD's serial bus | design:architecture; at the family's start | 1 item |
 | `ngfxe-pmic-gazoo` | the Gazoo lineage: Gazoo, and Pearl as its revision | design:architecture; at the family's start | 2 items |

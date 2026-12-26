@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-ip-omap"
+description = "TI's OMAP blocks on the phones' dies: the USB function controller W2FC"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+# the framework's devices, register tables and state
+ngfxe-emu-core = { workspace = true }
+ngfxe-emu-bus = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+# the bus the controller answers
+ngfxe-usb = { workspace = true }
+
+[dev-dependencies]
+# the device tests' bench
+ngfxe-device-bench = { workspace = true }
+
+[lints]
+workspace = true

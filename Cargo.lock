@@ -3617,6 +3617,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngfxe-ip-omap"
+version = "0.4.6"
+dependencies = [
+ "ngfxe-device-bench",
+ "ngfxe-emu-bus",
+ "ngfxe-emu-core",
+ "ngfxe-emu-state",
+ "ngfxe-usb",
+]
+
+[[package]]
 name = "ngfxe-ip-tiku"
 version = "0.4.6"
 dependencies = [

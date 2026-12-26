@@ -101,6 +101,7 @@ ngfxe-ip-upp = { path = "src/emulator/libs/hardware/ngfxe-ip-upp" }
 ngfxe-ip-lead3 = { path = "src/emulator/libs/hardware/ngfxe-ip-lead3" }
 ngfxe-ip-wd2 = { path = "src/emulator/libs/hardware/ngfxe-ip-wd2" }
 ngfxe-ip-tiku = { path = "src/emulator/libs/hardware/ngfxe-ip-tiku" }
+ngfxe-ip-omap = { path = "src/emulator/libs/hardware/ngfxe-ip-omap" }
 ngfxe-pmic-uem = { path = "src/emulator/libs/hardware/ngfxe-pmic-uem" }
 ngfxe-part-mem = { path = "src/emulator/libs/hardware/ngfxe-part-mem" }
 ngfxe-part-display = { path = "src/emulator/libs/hardware/ngfxe-part-display" }

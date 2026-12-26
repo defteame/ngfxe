@@ -1247,10 +1247,12 @@ items:
       - "ngfxe-part-usb::port::Port"
       - "ngfxe-parts::usb::ISP1182_4342163"
   - id: "usb-w2fc"
-    status: "family"
-    model: null
-    lands_in: "ngfxe-ip-omap::w2fc (survey:tiku-wd2)"
-    crate: "ngfxe-ip-omap"
+    status: "modelled"
+    model: "ngfxe-ip-omap::w2fc"
+    lands_in: "ngfxe-ip-omap: TIKU's controller with its endpoints, its own answers and its DMA requests, the PC's port at the cable's other end (ngfxe-part-usb); isochronous endpoints, double buffers, the start of frame and waking the host are not modelled"
+    code:
+      - "ngfxe-ip-omap::w2fc::W2fc"
+      - "ngfxe-part-usb::port::Port"
   - id: "usb-nut"
     status: "no-model"
     model: null
