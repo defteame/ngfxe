@@ -258,8 +258,20 @@ impl Uem {
     /// loud as the UEM's reference whatever code its board needs for that, and a headset's as much louder or softer as
     /// it sets it \[S: a headset's microphone as sensitive as the phone's\]. Without the board's gain a UEMEK gives
     /// [`crate::audio::MIC_REFERENCE`], the internal microphone's as the UEM's driver programs it \[S\].
+    ///
+    /// This is the control with no accessory on the accessory line; a node with one there asks
+    /// [`Uem::codec_control_with`].
     #[must_use]
     pub fn codec_control(&self) -> u16 {
+        self.codec_control_with(false)
+    }
+
+    /// [`Uem::codec_control`], with whether an accessory that names itself is on the accessory line. Its microphone is
+    /// on MIC2 as a plain headset's is, though HEADINT and [`Uem::headset_present`] know nothing of it: with a headset
+    /// that names itself the 6230's 05.50 selects MIC2 in a call \[C:run\]. An accessory without a microphone needs no
+    /// case of its own: the phone selects its own microphone with one \[D\].
+    #[must_use]
+    pub fn codec_control_with(&self, accessory: bool) -> u16 {
         use crate::audio::{CODEC_ON, MIC_GAIN, MIC_GAIN_REFERENCE, MIC_GAIN_SHIFT, MIC_ON, MIC_REFERENCE, MIC_SEL};
         let set = match self.uemek() {
             None => self.reg[crate::reg::AUDIO_CTRL],
@@ -280,7 +292,7 @@ impl Uem {
         // MicSel 3 is MIC1, 1 and 2 are MIC2
         let connected = match set & MIC_SEL {
             0x0C00 => true,
-            0x0400 | 0x0800 => self.headset_present,
+            0x0400 | 0x0800 => self.headset_present || accessory,
             _ => false,
         };
         let sel = if connected { set & MIC_SEL } else { 0 };

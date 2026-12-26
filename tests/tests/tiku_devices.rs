@@ -11,7 +11,8 @@
 //! - a SIM card kept from the time its phone book had ten names: its names are there, and the voice key and *Add voice
 //!   tag* find the contacts ready;
 //! - each accessory that names itself: its icon, and nothing else for as long as it is left in; the button of a headset,
-//!   a loopset and a music stand answers a call; out again, the icon gone;
+//!   a loopset and a music stand answers a call; a call to the echo test, the phone's microphone heard in it; out again,
+//!   the icon gone;
 //! - the radio with a headset in: it opens on 87.5 MHz, heard, and a search up stops on 91.5 MHz, heard;
 //! - the camera: a picture the host gives is in the viewfinder; taken, the phone saves and shows it, and the Gallery
 //!   opens it, its colours where the host's were;
@@ -173,6 +174,10 @@ const BETWEEN: [usize; 4] = [10, 20, 100, 104];
 const LEFT_IN: u64 = 8 * SECOND;
 /// Who calls the phone.
 const PEER: &str = "+15550123";
+/// The echo test's number: a cue of a second, then what the phone's microphone hears, sent back.
+const ECHO: &str = "5 5 5 0 1 0 0";
+/// How long the echo is listened to, past the cue: the built-in phrase and the rest after it take 9.5 s.
+const LISTENED: u64 = 5 * SECOND;
 
 const MHZ_87_5: Words = Words {
     what: "87.50 MHz",
@@ -788,7 +793,7 @@ fn voice_tags(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
 }
 
 /// The phone made as the apps make it, with its Pop-Port's accessory line: each accessory that names itself plugged in at
-/// the idle screen, left in, its button pressed when the phone rings, and pulled out.
+/// the idle screen, left in, its button pressed when the phone rings, a call to the echo test, and pulled out.
 fn accessories(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let mut o = SessionOptions::default();
     o.board.fitted.push(Fitted::new("pop-port", "empty"));
@@ -818,6 +823,20 @@ fn accessories(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
             let back = p.until(15 * SECOND, |p| p.part(BETWEEN) == with_icon)?;
             c.ok(&format!("{id}: the idle screen after the call"), back.is_some())?;
         }
+        for key in ECHO.split(' ').chain(["send"]) {
+            p.press(key, HOLD, HALF)?;
+        }
+        let answered = p.until(10 * SECOND, |p| p.call() == Call::Active)?;
+        c.ok(&format!("{id}: the echo test answers"), answered.is_some())?;
+        p.run_to(p.f.s.steps() + 2 * SECOND + LISTENED)?;
+        let heard = p.rms(LISTENED);
+        c.ok(
+            &format!("{id}: the microphone heard, RMS {heard:.0}"),
+            heard > HEARD_RMS,
+        )?;
+        p.press("end", HOLD, 0)?;
+        let back = p.until(15 * SECOND, |p| p.part(BETWEEN) == with_icon)?;
+        c.ok(&format!("{id}: the idle screen after the echo test"), back.is_some())?;
         p.plug("pop-port", id, PlugAction::Out)?;
         let gone = p.until(4 * SECOND, |p| p.part(BETWEEN) == idle)?;
         c.ok(&format!("{id}: out, its icon gone"), gone.is_some())?;
@@ -1253,7 +1272,8 @@ fn main() {
             voice_tags,
         ),
         trial::root_trial(
-            "tiku: the 6230's accessories -- each one's icon alone while it is in, a button that answers a call",
+            "tiku: the 6230's accessories -- each one's icon alone while it is in, a button that answers a call, the \
+             microphone heard in one",
             Root::Firmwares,
             &[ZIP],
             accessories,

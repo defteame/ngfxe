@@ -417,7 +417,7 @@ impl Fab {
             latch: self.rhea_latch[A].clone(),
             mail: d.mail[A],
             dsps_mail: d.dsps_mail[A],
-            audio: d.uem.codec_control(),
+            audio: d.codec_control(),
             api_ram: self.stores.bytes(self.ids.api_a).to_vec(),
             shared: self.stores.bytes(self.ids.dsp_shared).to_vec(),
             sdram: page.map_or((0, Vec::new()), |p| {

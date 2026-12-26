@@ -983,12 +983,12 @@ impl Fab {
     ///
     /// The interface runs while started (`UIFCRCR`'s run bits, set by the A-DSP), whatever the power chip's converters
     /// do, unlike the UPP's (`ngfxe_ip_upp::uif::codec`, \[S\]): the codec model sees the sound's path always on and
-    /// the microphone's as `ngfxe_pmic_uem::Uem::codec_control` has it. \[D: TIKU drives the UEME's audio clock from
+    /// the microphone's as `Devs::codec_control` has it. \[D: TIKU drives the UEME's audio clock from
     /// its GENIO0 (the board's pin table). C:run: 05.50's A-DSP answers the MCU's audio set-up (`F3/01`) only on a
     /// frame; gated by the converter, key tones started after the MCU had ended them and were not heard; free-running,
     /// they sound for ~120 ms from ~2.1 M steps after the press.\]
     fn codec_tick(&mut self, now: u64) {
-        let audio = self.d.uem.codec_control();
+        let audio = self.d.codec_control();
         // the volume the phone's writes set, against its defaults
         let out = self.d.uem.sound_out();
         let gain = self.d.volume.gain(out);

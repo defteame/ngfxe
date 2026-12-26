@@ -297,6 +297,7 @@ fn the_uem_s_microphone_is_the_one_connected() {
     assert_eq!(u.codec_control(), 0x3DC7);
     u.reg[reg::AUDIO_CTRL] = 0x3BD7;
     assert_eq!(u.codec_control(), 0x3BD7 & !audio::MIC_SEL);
+    assert_eq!(u.codec_control_with(true), 0x3BD7, "one on the accessory line");
     u.headset_present = true;
     assert_eq!(u.codec_control(), 0x3BD7, "a headset's microphone, a step louder");
 }

@@ -90,6 +90,13 @@ impl crate::devs::Devs {
     pub(crate) fn line_taken(&self) -> bool {
         self.accline.is_some() && self.uem.line_taken()
     }
+
+    /// The power chip's codec control, the microphone of an accessory on the line with it
+    /// ([`ngfxe_pmic_uem::Uem::codec_control_with`]).
+    pub fn codec_control(&self) -> u16 {
+        let accessory = self.accline.as_deref().is_some_and(|a| a.on_line().is_some());
+        self.uem.codec_control_with(accessory)
+    }
 }
 
 impl crate::fabric::Fab {

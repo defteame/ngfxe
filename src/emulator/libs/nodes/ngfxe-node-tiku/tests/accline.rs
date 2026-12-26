@@ -136,6 +136,29 @@ fn an_accessory_goes_in_and_out_while_the_phone_runs() {
     assert_eq!(r16(&mut bare, PUP + CTRL), mode::SEND);
 }
 
+/// In a call the phone selects the second microphone input for a headset that names itself \[C:run\]: the host's sound
+/// is wanted, and the codec interface has it, with the accessory on the line, and silence with nothing there.
+#[test]
+fn an_accessory_s_microphone_is_heard_at_the_second_input() {
+    use ngfxe_pmic_uem::audio::MIC_SEL;
+    use ngfxe_pmic_uem::uemek::{CODEC_MIC, CODEC_REG, CODEC_SOUND, INPUT_REG, INPUT_SHIFT};
+    let mut n = fitted(AccessoryFit::EMPTY);
+    let (codec, input) = (u8::try_from(CODEC_REG).unwrap(), u8::try_from(INPUT_REG).unwrap());
+    cbus_write(&mut n, SECOND_DEVICE, codec, 0x3C15 | CODEC_SOUND | CODEC_MIC);
+    cbus_write(&mut n, SECOND_DEVICE, input, 2 << INPUT_SHIFT);
+    run(&mut n, MS);
+    let sel = |n: &TikuNode| n.fab().d.codec_control() & MIC_SEL;
+    assert_eq!(sel(&n), 0, "nothing on the line");
+    let word = CAR_KIT.word();
+    n.input(&Input::Accessory { word, how: PlugHow::In });
+    assert_eq!(sel(&n), 0x0800, "its microphone at 20 dB");
+    n.input(&Input::Accessory {
+        word,
+        how: PlugHow::Out,
+    });
+    assert_eq!(sel(&n), 0);
+}
+
 /// The line taken off HEADINT for the engine and given back (the UEMEK's device 2 register `0x19` bit 10): an edge with
 /// an accessory on the line, at the giving back alone; none with nothing on it, and none at a write that leaves the bit.
 #[test]
