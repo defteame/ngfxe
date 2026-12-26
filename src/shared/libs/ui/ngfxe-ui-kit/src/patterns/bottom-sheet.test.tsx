@@ -34,6 +34,26 @@ describe("the bottom sheet", () => {
     expect(openOverlays().map((o) => o.kind)).toContain("drawer");
   });
 
+  it("stands at once when drawn already open, and moves on the panels' spring after that and whenever it opens", async () => {
+    const still = () => document.querySelector('[data-slot="drawer"]')?.classList.contains("transition-none");
+    const sheet = (open: boolean) => (
+      <BottomSheet open={open} onOpenChange={() => undefined} snapPoints={[0.62, 1]}>
+        <BottomSheetContent title="Menu">
+          <p>Inside</p>
+        </BottomSheetContent>
+      </BottomSheet>
+    );
+    render(sheet(true));
+    expect(still()).toBe(true);
+    await waitFor(() => {
+      expect(still()).toBe(false);
+    });
+    cleanup();
+    const later = render(sheet(false));
+    later.rerender(sheet(true));
+    expect(still()).toBe(false);
+  });
+
   it("leaves an Escape to a dialog opened over it, and takes the next", async () => {
     function Both() {
       const [sheet, setSheet] = useState(true);

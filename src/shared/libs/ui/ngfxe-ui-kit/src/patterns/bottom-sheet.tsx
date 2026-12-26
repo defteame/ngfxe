@@ -2,9 +2,10 @@
 // The bottom sheet (Base UI's Drawer, MIT) for all that comes up from the window's foot: a panel a finger drags
 // (`surface="panel"`, with its handle) and a menu's action sheet under a finger (`surface="actions"`). Modal, on the
 // sheets' one surface (the popover's fill, the floating edge, the overlay's shadow, round top corners). It rises
-// on the panels' spring, follows a drag, closes on a drag down or a flick and stops at `snapPoints`. A press outside
-// belongs to the sheet (`../outsidePress.ts`) unless another overlay stands over it, or it is on a toast, which takes
-// it. Named by `title`; an action sheet draws its own title (`BottomSheetTitle`).
+// on the panels' spring, follows a drag, closes on a drag down or a flick and stops at `snapPoints`; one drawn already
+// open (the page around it was drawn anew) stands there at once. A press outside belongs to the sheet
+// (`../outsidePress.ts`) unless another overlay stands over it, or it is on a toast, which takes it. Named by `title`;
+// an action sheet draws its own title (`BottomSheetTitle`).
 
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 import {
@@ -13,6 +14,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ComponentProps,
   type ReactElement,
   type ReactNode,
@@ -30,6 +32,27 @@ type Detent = number;
 /** The sheet's own surface, as its root knows it (a press outside asks it). */
 const Surface = createContext<RefObject<HTMLDivElement | null> | null>(null);
 
+/** Whether the sheet was drawn already open and its first frame isn't out yet. */
+const DrawnOpen = createContext(false);
+
+/** True from a first render with `open` until its first frame is out: the sheet's detent is known only once it is
+ *  measured, and a sheet that was open before moves nowhere on the way there. */
+function useDrawnOpen(open: boolean): boolean {
+  const [drawn, setDrawn] = useState(open);
+  useEffect(() => {
+    if (!drawn) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        setDrawn(false);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [drawn]);
+  return drawn;
+}
+
 /** The sheet: `open`/`onOpenChange` hold it from outside; `snapPoints`, its detents, the first where it
  *  opens (none: as tall as its content). */
 function BottomSheet({
@@ -44,6 +67,7 @@ function BottomSheet({
   children: ReactNode;
 }) {
   const surface = useRef<HTMLDivElement | null>(null);
+  const drawnOpen = useDrawnOpen(open);
   // a press outside while open closes the sheet and goes no further, unless it lands on the sheet or on an overlay over
   // it (a dialog, a menu); the latest `onOpenChange` is read through a ref, so re-renders keep the listener
   const change = useRef(onOpenChange);
@@ -83,7 +107,7 @@ function BottomSheet({
         swipeDirection="down"
         {...(snapPoints === undefined ? {} : { snapPoints: [...snapPoints], defaultSnapPoint: snapPoints[0] ?? null })}
       >
-        {children}
+        <DrawnOpen value={drawnOpen}>{children}</DrawnOpen>
       </DrawerPrimitive.Root>
     </Surface>
   );
@@ -133,6 +157,7 @@ function BottomSheetContent({
   // where the kit's overlays go (a density's own subtree), else the page's body: Base UI's portal waits while given none
   const container = usePortalContainer();
   const own = useContext(Surface);
+  const drawnOpen = useContext(DrawnOpen);
   const panel = surface === "panel";
   // the overlays open: a panel is a drawer, an action sheet a menu (`../overlay.ts`)
   const ref = useMemo(() => overlayRef<HTMLDivElement>(panel ? "drawer" : "menu", own ?? undefined), [panel, own]);
@@ -161,6 +186,7 @@ function BottomSheetContent({
                     : "max-h-[calc(100dvh-env(safe-area-inset-top,0px)-1rem)]",
                 )
               : "mx-auto max-h-[calc(100dvh-env(safe-area-inset-top,0px)-2rem)] gap-2 px-2 pb-[max(env(safe-area-inset-bottom,0px),0.5rem)]",
+            drawnOpen && "transition-none",
             className,
           )}
         >
