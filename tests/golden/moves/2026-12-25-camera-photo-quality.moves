@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-25): the image quality of the camera accelerator's photos (6220, 6610i, 7250i, 3220, 5140,
+# 6020). The behaviour number is raised.
+#
+# Before a photo the phone writes its quality to C20D: 88 for High, 90 for Normal, A0 for Basic, from its own qualities
+# 75, 50 and 25 (06.34 0x0142129E) [C:fw]. Bits 6-0 are the scale of the JPEG's quantisation tables in sixteenths [D]:
+# photos of a real 5140 at its default, Normal, hold Annex K's tables at that very scale, 1 [C:hw]. The model kept the
+# register and made every photo at 75. A photo now has the scale the phone wrote.
+#
+# Fails without it: ngfxe-part-camera's `a_still_has_the_quality_the_host_wrote` (tests/camhwa.rs).
+#
+# The camera scenario takes its photo at Normal, so the photo moves on every build, and with it its size in Gallery and
+# its small picture there. Portrait photos and video clips are raw pictures, which the phone encodes: they hold.
+#
+# Moved, old -> new (a line a screen; builds with the same screen together):
+#   camera:folders 0141F6E89230BC14 -> E13592B2B83F0804 rh20-0634
+#   camera:folders 4461B19584A225E2 -> 979A497263B58DDA rm30-v0522
+#   camera:folders 6B3031D870A0F0CF -> 7E33E03C783B2D55 nhl4jx-v0541
+#   camera:folders 6CE3ACCDCA01BA5B -> A9B28FF646C8AB75 rm37-0310, rm37-0410, rm37-0420, rm37-0440
+#   camera:folders 9C9B3683FC0F20C2 -> C49EC7266BBA04A8 rh20-0408
+#   camera:folders C7186E62CC0499D2 -> 1154F69A2C4FA9D6 rh37-v0622
+#   camera:folders D525FA2745632597 -> 70423ED41B96C4B3 npl5-v0317
+#   camera:folders-images A956B2DDE8B67B2C -> 8B5129F491B0D816 rh20-0634
+#   camera:images 24C3DAAD0A69FD1C -> 8CE499750AAFC18A npl5-v0317
+#   camera:images C81181D1FE6F9145 -> 4C077BBA2BCF50C5 rh37-v0622
+#   camera:images CB5387BE8DBF14E9 -> 48C769AED3C2AE7C rh20-0408
+#   camera:images CCC0A5D21D32A61E -> BAAA97F34D48CDD6 rm30-v0522
+#   camera:images E5A3EBB2811595D5 -> 18ADB45604BF3B5F rh20-0634
+#   camera:photo 20A2600AEC057CFD -> AF2119A9A050B161 rh37-v0622
+#   camera:photo 39E388C3D3F789A5 -> 7F62DE3A9EDB6A85 npl5-v0317
+#   camera:photo 932CB8EA5AB5E4A9 -> 2B628F028BDC41BD rm30-v0522
+#   camera:photo CE00F6B8F053488E -> 5320A7C34CCB3602 rh20-0408
+#   camera:photo E799B3B17BBD3326 -> 6D63BF32629C4A2A nhl4jx-v0541, rm37-0310, rm37-0410, rm37-0420, rm37-0440
+#   camera:photo EC8062BC5D7DB81F -> 665A3A6FBADF0B55 rh20-0634
+#   camera:photo-open 057DA265EEE5329E -> 0572734B4B4C8D52 rh37-v0622
+#   camera:photo-open 07F0AEE5059B34FA -> 53330CD199D38BD6 rh20-0408
+#   camera:photo-open 08DF87FB516E38BA -> CD53B8709CDAA166 nhl4jx-v0541, rm37-0310, rm37-0410, rm37-0420, rm37-0440
+#   camera:photo-open 229CEAEC1FCD20DC -> 3EF793EC63B81078 npl5-v0317
+#   camera:photo-open 3A0E7C8AF0BC4F83 -> 00BDC1D187E4B709 rh20-0634
+#   camera:photo-open 9E1A36235D141E1E -> CFBFEDF932C14CAA rm30-v0522
+#   camera:photos 82DEC3029B42D9A9 -> F413E0EF2076309C nhl4jx-v0541, rm37-0310, rm37-0410, rm37-0420, rm37-0440
+
+expect checkpoint:camera:folders
+allow checkpoint:camera:folders-images
+expect checkpoint:camera:images
+allow checkpoint:camera:photo
+allow checkpoint:camera:photo-open
+expect checkpoint:camera:photos
+allow scenarios/camera/**/run.out

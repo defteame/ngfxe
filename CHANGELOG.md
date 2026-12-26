@@ -52,6 +52,8 @@ ngfxe builds its flash image from Nokia's package.
 - *Night mode* in the Camera of the 6220, 6610i, 7250i, 3220, 5140 and 6020 makes a dark scene brighter, with a slower
   viewfinder. Before, it changed nothing. On the 5140 only the viewfinder gets brighter: its software takes the photo as
   by day.
+- *Image quality* in the same phones' Camera counts. Normal, which the phones start with, is now coarser than High and
+  takes less of the phone's memory, as the menu promises, and Basic more so. High is what every photo was before.
 - On phones and tablets, the back camera is used unless you choose another one.
 - On an iPhone, the phone's sound could stay quieter after the phone had used the microphone. Once the microphone is
   closed, ngfxe now tells the browser that it only plays sound, so that the loudness comes back.

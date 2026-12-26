@@ -381,6 +381,50 @@ fn test_still() {
     assert!(!g.cam.probe().st_have);
 }
 
+/// A still in the quality the host wrote to `C20D`: the phone's High, Normal and Basic (`88`, `90`, `A0`) are qualities
+/// 75, 50 and 25, whose first table entry is Annex K's 16 at 1/2, 1 and 2. None written, or bit 7 clear (the `24` of
+/// the 5140's image sequence), is [`CAMHWA_QUALITY`].
+#[test]
+fn a_still_has_the_quality_the_host_wrote() {
+    let mut last = usize::MAX;
+    for (scale, quality, first) in [
+        (None, CAMHWA_QUALITY, 8u8),
+        (Some(0x24), CAMHWA_QUALITY, 8),
+        (Some(0x80), 100, 1),
+        (Some(0x88), 75, 8),
+        (Some(0x90), 50, 16),
+        (Some(0xA0), 25, 32),
+    ] {
+        let mut g = Rig::setup();
+        g.cam.ce(true);
+        if let Some(v) = scale {
+            g.send(&[0xD0, 0xC2, 0x0D, v]);
+        }
+        assert_eq!(g.cam.quality(), quality, "{scale:02X?}");
+        g.send(&[0xA0, 0xB4, 0x27, 0x36, 0x14, 0x1A]);
+        g.now += u64::from(g.cam.probe().still_ticks);
+        assert!(g.cam.attention(g.now));
+        g.send(&[0x1C]);
+        g.cam.xfer_start(g.now);
+        let mut head = [0u8; 9];
+        assert_eq!(pull(&mut g.cam, &mut g.now, &mut head, 9), 9);
+        // the status byte, SOI, the first table's marker, length and number, its first entry
+        assert_eq!(head, [0, 0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0, first], "{scale:02X?}");
+        let len = g.cam.probe().st_len as usize;
+        if quality < 75 {
+            assert!(len < last, "a lower quality is a shorter photo");
+        }
+        last = len;
+    }
+    // every value the host can send is a quality the encoder takes
+    let mut g = Rig::setup();
+    g.cam.ce(true);
+    for v in 0x80..=0xFF {
+        g.send(&[0xD0, 0xC2, 0x0D, v]);
+        assert!((1..=100).contains(&g.cam.quality()), "{v:02X}");
+    }
+}
+
 /// The encoder is deterministic and refuses a buffer it cannot fill and arguments out of range.
 #[test]
 fn test_encoder() {

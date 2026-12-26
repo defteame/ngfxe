@@ -25,11 +25,11 @@
   "rm37-0440": "e93406ee505b1ba7db8a1888075847f49d1a0182dea3f3ab74f8e46411fd89ad"
  },
  "_behaviour": {
-  "nhl4jx-v0541": 35,
+  "nhl4jx-v0541": 36,
   "rm37-0310": 36,
-  "rm37-0410": 35,
-  "rm37-0420": 35,
-  "rm37-0440": 35
+  "rm37-0410": 36,
+  "rm37-0420": 36,
+  "rm37-0440": 36
  },
  "accessory-plug": {
   "rm37-0440": {
@@ -738,21 +738,21 @@
     "78EF98BC6CA7A687"
    ],
    "photo": [
-    "E799B3B17BBD3326"
+    "6D63BF32629C4A2A"
    ],
    "photo-open": [
-    "08DF87FB516E38BA"
+    "CD53B8709CDAA166"
    ],
    "photo-options": [
     "7AB44CEF3912CC78"
    ],
    "photos": [
-    "82DEC3029B42D9A9"
+    "F413E0EF2076309C"
    ]
   },
   "nhl4jx-v0541": {
    "folders": [
-    "6B3031D870A0F0CF"
+    "7E33E03C783B2D55"
    ],
    "viewfinder": [
     "2061283E45A10D65"
@@ -763,7 +763,7 @@
   },
   "rm37-0310": {
    "folders": [
-    "6CE3ACCDCA01BA5B"
+    "A9B28FF646C8AB75"
    ],
    "viewfinder": [
     "2D358032259E31D9"
@@ -774,7 +774,7 @@
   },
   "rm37-0410": {
    "folders": [
-    "6CE3ACCDCA01BA5B"
+    "A9B28FF646C8AB75"
    ],
    "viewfinder": [
     "2D358032259E31D9"
@@ -785,7 +785,7 @@
   },
   "rm37-0420": {
    "folders": [
-    "6CE3ACCDCA01BA5B"
+    "A9B28FF646C8AB75"
    ],
    "viewfinder": [
     "2D358032259E31D9"
@@ -796,7 +796,7 @@
   },
   "rm37-0440": {
    "folders": [
-    "6CE3ACCDCA01BA5B"
+    "A9B28FF646C8AB75"
    ],
    "viewfinder": [
     "2D358032259E31D9"

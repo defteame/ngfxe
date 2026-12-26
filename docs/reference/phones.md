@@ -41,6 +41,9 @@ On this page:
 
 None of these phones has Bluetooth or a memory card. (The 6230, still being brought up, has a card slot that works: [memory card](../guide/phone-content.md#the-memory-card).)
 
+A photo taken on the 6220, 6610i, 7250i, 3220, 5140 or 6020 in Normal quality weighs less than the phone reckons with:
+its picture has none of a real camera's noise. More of them fit than the camera's count says.
+
 GPRS gets one packet-data timeslot ([Data](known-limitations.md#by-feature)). The two apps give the 6230, the 7610 and
 the 6600 coding scheme CS-4, more than twice as fast as CS-1, which every other phone gets. The command line uses CS-1
 unless it names another scheme (`--net cs=`, with the DSP's own code).

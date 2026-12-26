@@ -8,10 +8,10 @@
 //!
 //! It writes SOI, DQT (two tables), SOF0 (8-bit, three components, YCbCr 4:2:0), DHT (the four Annex K tables), SOS,
 //! the entropy-coded scan and EOI; no APP0 (the phone writes its own). The quantisation tables are Annex K.1 scaled by
-//! the IJG quality rule. Which tables, sampling and quality the accelerator really uses is \[U\]; every choice here
-//! is \[S\] and decodes with any baseline decoder. The Annex K tables, the quality scale, the Huffman codes, the bit
-//! writer and the block's entropy coding are `ngfxe-jpeg`'s; the DCT, the colour conversion, the quality's range and
-//! the segments are this file's.
+//! the IJG quality rule. Which tables and sampling the accelerator really uses is \[U\]; every choice here is \[S\] and
+//! decodes with any baseline decoder. The Annex K tables, the quality scale, the Huffman codes, the bit writer and the
+//! block's entropy coding are `ngfxe-jpeg`'s; the DCT, the colour conversion, the quality's range and the segments are
+//! this file's.
 //!
 //! Integer arithmetic only (the IJG "islow" forward DCT, JFIF's integer colour conversion), so a picture gives the
 //! same bytes on every host. The DCT's products are 32-bit and wrapping; for 8-bit samples they never leave 32 bits

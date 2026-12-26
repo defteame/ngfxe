@@ -29,6 +29,12 @@
 //! for night's `0B`\]. So night is a quarter of the usual rate, and a picture is exposed four times as long
 //! ([`crate::exposure`]). The lists' other registers are stored, with no effect \[U\].
 //!
+//! Setting up a still, the phone writes the photo's quality to `C20D`: bit 7, and in bits 6–0 the scale of the JPEG's
+//! quantisation tables in sixteenths \[C:fw for the values, D for the meaning\]. Its menu's High, Normal and Basic are
+//! qualities 75, 50 and 25 (06.34 `0x0142129E`), sent as `88`, `90` and `A0`: 1/2, 1 and 2, which is the IJG rule's
+//! scale for those three. For its image sequence the 5140 writes `24` there, bit 7 clear, and the quality's half as
+//! `C20C` = 0 or 1 (03.17 `0x0125A6D6`) \[C:fw\]. What that asks for is not known: its photos are made at 75 \[U\].
+//!
 //! The four picture buffers are allocated at construction; no command, transfer byte or poll allocates.
 //!
 //! The sensor is a size, up to VGA 640 × 480 (the 3220's module behind its accelerator \[C:fw\]). Every picture is
@@ -61,7 +67,7 @@ pub const CAMHWA_JPEG_MAX: usize = 256 * 1024;
 /// The largest frame: a VGA RGB888 picture, the 3220's 640 × 480 module \[C:fw\]. That the model takes no larger
 /// sensor is \[S\].
 pub const CAMHWA_FRAME_MAX: usize = 640 * 480 * 3;
-/// The still's JPEG quality \[S\].
+/// The still's JPEG quality while the host has set none \[S\].
 pub const CAMHWA_QUALITY: u32 = 75;
 /// The `camera` section's version: version 2 carries the video mode.
 pub const STATE_VERSION: u32 = 2;
@@ -93,6 +99,8 @@ const REG_OUT_FORMAT: usize = 0xC105;
 const REG_RATE: usize = 0xC100;
 /// Night mode's rate: a quarter of the usual one \[D\].
 const RATE_NIGHT: u8 = 0x0B;
+/// The still's quality: bit 7, and the scale of the quantisation tables in sixteenths \[D\].
+const REG_QUALITY: usize = 0xC20D;
 
 /// An accelerator part: what the model answers for the part a board names by its model key
 /// (`ngfxe-parts`' `ModelKey("stv0900-3")`).

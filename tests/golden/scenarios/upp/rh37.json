@@ -17,7 +17,7 @@
   "rh37-v0622": "4b37cb1bdd8fa7e461d9d7c296d77b44dcc16f5634a17d763db03047d2a42df8"
  },
  "_behaviour": {
-  "rh37-v0622": 35
+  "rh37-v0622": 36
  },
  "alarm": {
   "*": {
@@ -310,7 +310,7 @@
  "camera": {
   "*": {
    "folders": [
-    "C7186E62CC0499D2"
+    "1154F69A2C4FA9D6"
    ],
    "gallery-item": [
     "8CE7475F1C188CCC"
@@ -319,7 +319,7 @@
     "52DAA5743DFD5804"
    ],
    "images": [
-    "C81181D1FE6F9145"
+    "4C077BBA2BCF50C5"
    ],
    "media": [
     "840AE6E2D14CD748"
@@ -331,10 +331,10 @@
     "90406CBA5A2AAA50"
    ],
    "photo": [
-    "20A2600AEC057CFD"
+    "AF2119A9A050B161"
    ],
    "photo-open": [
-    "057DA265EEE5329E"
+    "0572734B4B4C8D52"
    ],
    "viewfinder": [
     "A6C8FE0EF4A063EA"
