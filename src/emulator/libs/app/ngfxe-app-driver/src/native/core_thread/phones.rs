@@ -18,7 +18,7 @@ use ngfxe_app_proto::protocol::{DspMode, Event};
 use ngfxe_app_shell::native::folders::{PhoneDir, Roots, copy_atomic, walk, write_atomic};
 use ngfxe_app_shell::native::launch;
 use ngfxe_app_shell::native::library::Found;
-use ngfxe_app_shell::startdie;
+use ngfxe_app_shell::{kept, startdie};
 use ngfxe_emu_session::snapshot;
 
 use super::{Core, KEEPER_WAIT};
@@ -308,11 +308,16 @@ impl Core {
                 return self.failed(format!("The phone was not duplicated: {rel}: {e}"));
             }
         }
-        // the snapshot's memory in place of the phone's, and kept from here on
+        // the snapshot's memory in place of the phone's, written under this machine behaviour and kept from here on
         let put = memory.map_or(Ok(()), |m| {
             for (rel, b) in &m.files {
                 write_atomic(&to.path.join(folder::MEDIA_DIR).join(rel), b).map_err(|e| format!("{rel}: {e}"))?;
             }
+            let row = self.phone_row(key);
+            let ours = crate::kept::behaviour_of(row.as_ref().map(|(img, _)| img));
+            let machine = to.path.join(kept::FILE);
+            let found = std::fs::read_to_string(&machine).ok();
+            write_atomic(&machine, kept::made_from_a_snapshot(found.as_deref(), ours).as_bytes())?;
             let options = to.options(&self.recent.defaults);
             to.save_options(&PhoneOptions {
                 keep_state: true,

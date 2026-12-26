@@ -22,6 +22,7 @@ use super::{Shared, answer, failed, notice, owner, post};
 use crate::keeper_wait;
 use ngfxe_app_model::store::layout::{self, PhoneDir};
 use ngfxe_app_shell::cards::{self, RowKey};
+use ngfxe_app_shell::kept;
 use ngfxe_app_shell::phones as ops;
 use ngfxe_app_shell::storage::Storage as _;
 use ngfxe_app_shell::web::phones::{names, place, record_of, write_record};
@@ -179,7 +180,7 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str, snapshot: Option<&st
         return not_duplicated(w, &why);
     }
     if let Some(m) = memory
-        && let Err(why) = Box::pin(put_memory(w, &store, &to, m)).await
+        && let Err(why) = Box::pin(put_memory(w, &store, (key, &to), m)).await
     {
         Box::pin(let_go(&store, &to)).await;
         return not_from_snapshot(w, &why);
@@ -322,15 +323,15 @@ pub(super) async fn memory_of(
         .unwrap_or_else(|| Err(not_answered("reading the snapshot")))
 }
 
-/// The memory of a snapshot written into the new phone folder `to`, which keeps it from here on whatever the options it
-/// took say.
+/// The memory of a snapshot of the phone `key` written into the new phone folder `to`, under this machine behaviour,
+/// which keeps it from here on whatever the options it took say.
 ///
 /// # Errors
 /// In words: what was not written.
 async fn put_memory(
     w: &Shared,
     store: &Store,
-    to: &PhoneDir,
+    (key, to): (&str, &PhoneDir),
     memory: crate::snapshot_memory::Memory,
 ) -> Result<(), String> {
     for (name, b) in &memory.files {
@@ -340,6 +341,13 @@ async fn put_memory(
             None => return Err(not_answered(&format!("writing {name}"))),
         }
     }
+    let row = Box::pin(library::row(w, store, key)).await;
+    let ours = crate::kept::behaviour_of(row.as_ref().map(|(img, _)| img));
+    let machine = format!("{}/{}", to.path, kept::FILE);
+    let found = store.read(&machine).await?;
+    let found = found.map(|b| String::from_utf8_lossy(&b).into_owned());
+    let text = kept::made_from_a_snapshot(found.as_deref(), ours);
+    store.write(&machine, text.as_bytes()).await?;
     let base = w.borrow().recent.defaults.clone();
     let options = ngfxe_app_shell::web::library::phone_options(store, to, &base).await;
     let options = PhoneOptions {

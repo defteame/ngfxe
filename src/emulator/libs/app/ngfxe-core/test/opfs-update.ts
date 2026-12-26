@@ -348,9 +348,11 @@ if (which === "whole") {
 } else if (which === "older") {
   const memory = (p: Phone) => sha(opfsFiles().get(`${p.folder}/media/upp.nor`));
   const thatDay = memory(one);
-  // the phone's memory goes on, and the snapshot's board is described otherwise (its header's first identity)
+  // the phone's memory goes on, last under another machine behaviour, and the snapshot's board is described otherwise
+  // (its header's first identity)
   await again((m) => {
     written(m, one, 1);
+    m.set(`${one.folder}/machine.txt`, new TextEncoder().encode("machine_behaviour = 1\n"));
     const file = `${one.folder}/snapshots/${basename(oneSnap)}`;
     const taken = new Uint8Array(m.get(file) ?? []);
     taken[8] = (taken[8] ?? 0) ^ 1;
@@ -369,9 +371,13 @@ if (which === "whole") {
   });
   same("nothing_of_it_changed", its(one), before);
   check("no_such_snapshot", (await failure(core.copyPhone(one.key, "", "phones/none.snap"))) !== "");
+  // the phones listed as kept under another behaviour, which the page asks about at their start
+  const others = async () => (await core.refresh()).kept_behaviours.map(([k]) => k);
+  same("another_behaviours_phone", await others(), [one.key]);
   const k = await core.copyPhone(one.key, "", oneSnap);
   const made: Phone = { key: k, folder: `ngfxe/phones/${k.slice("phone:".length)}` };
   same("the_memory_in_the_snapshot", memory(made), thatDay);
+  same("nothing_asked_about_it", await others(), [one.key]);
   same("none_of_its_snapshots", (await core.snapshots(made.key)).list, []);
   same("starts", await failure(ran(made)), "");
   same("the_first_as_it_was", its(one), before);

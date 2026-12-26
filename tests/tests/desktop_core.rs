@@ -1639,8 +1639,9 @@ fn another_versions_snapshot_gives_a_new_phone_its_memory() {
     let snap = saved_snapshot(&mut p, "That day");
     close(&mut p);
     let that_day = nor(&key);
-    // the phone's memory goes on from there
+    // the phone's memory goes on from there, last under another machine behaviour
     written_to(&folder(&key), 1);
+    std::fs::write(folder(&key).join("machine.txt"), "machine_behaviour = 1\n").unwrap();
     let today = files_of(&folder(&key).join("media"));
     assert!(nor(&key) != that_day, "another memory by now");
     // the snapshot as another version's: its board described otherwise (the header's first identity)
@@ -1681,6 +1682,13 @@ fn another_versions_snapshot_gives_a_new_phone_its_memory() {
         "{c}"
     );
     assert!(nor(&copy) == that_day, "the memory in the snapshot");
+    let asked: Vec<&Value> = lib["kept_behaviours"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| &k[0])
+        .collect();
+    assert_eq!(asked, [&json!(key)], "asked about at its start: the first phone alone");
     power_on(&mut p, &copy, &options, json!("kept"), "hle");
     close(&mut p);
     assert_eq!(

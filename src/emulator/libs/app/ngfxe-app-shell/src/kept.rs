@@ -30,6 +30,14 @@ pub fn text(b: u32, settings_due: bool) -> String {
     )
 }
 
+/// The file of a phone made from the memory in a snapshot, for the one it took from the phone the snapshot is of
+/// (`found`, its text): its state is written now, under `ours`, whichever version the snapshot is from, so its start
+/// asks nothing. What that phone had yet to get, it has too.
+#[must_use]
+pub fn made_from_a_snapshot(found: Option<&str>, ours: u32) -> String {
+    text(ours, settings_due(found))
+}
+
 /// The value of `key` in the file's text.
 fn value<'t>(text: &'t str, key: &str) -> Option<&'t str> {
     text.lines().find_map(|l| {
@@ -73,6 +81,19 @@ mod tests {
         assert_eq!(other(None, 4), Some(UNRECORDED), "kept before the file was written");
         assert_eq!(other(Some("garbage"), 4), Some(UNRECORDED));
         assert_eq!(parse("machine_behaviour=12"), Some(12));
+    }
+
+    #[test]
+    fn a_phone_made_from_a_snapshot_is_this_core_s_own_whichever_wrote_the_phone_it_is_of() {
+        for (found, due) in [
+            (None, false),
+            (Some(text(3, false)), false),
+            (Some(text(3, true)), true),
+        ] {
+            let made = made_from_a_snapshot(found.as_deref(), 4);
+            assert_eq!(other(Some(&made), 4), None, "{found:?}");
+            assert_eq!(settings_due(Some(&made)), due, "{found:?}");
+        }
     }
 
     #[test]
