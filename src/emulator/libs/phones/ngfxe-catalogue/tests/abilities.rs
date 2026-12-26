@@ -237,6 +237,23 @@ fn a_face_carries_its_model_s_abilities() {
     }
 }
 
+/// The phones whose contacts are read from their memory, and where they are in it: below the last 64 KiB of the flash,
+/// which hold what is the phone's own and which nothing here reads.
+#[test]
+fn the_models_whose_contacts_are_read_from_their_memory() {
+    let with = CATALOGUE.products().filter_map(|p| {
+        let a = p.abilities.contacts_in.value().flatten()?;
+        assert_eq!(
+            p.abilities.lists.value(),
+            Some(CableLists::CONTACTS),
+            "{}",
+            p.designator
+        );
+        Some((p.designator, a.at, a.at + a.len))
+    });
+    assert_eq!(with.collect::<Vec<_>>(), [("RH-64", 0x003C_0000, 0x003F_0000)]);
+}
+
 /// A computer reaches the folders of a phone that takes content by a route into them; an inbox alone is none, and no
 /// phone has the one without the other.
 #[test]

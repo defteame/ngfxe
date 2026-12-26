@@ -323,6 +323,9 @@ impl Host for Services {
         if let Some(s) = &x.service {
             pc.lent(s);
         }
+        if let Some(memory) = &x.memory {
+            pc.memory(memory);
+        }
         let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links, x.card);
         if let Some(v) = pc.view_changed() {
             self.outlet.event(event_json(&Event::Content(Box::new(v)), None));

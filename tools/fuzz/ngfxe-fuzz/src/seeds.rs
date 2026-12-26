@@ -778,7 +778,8 @@ pub fn fbus() -> Vec<Vec<u8>> {
 }
 
 /// A phone's answers, one after another as [`crate::personal::personal`] takes them: a contact, a call, a text message and
-/// a template, a meeting, a to-do and a note, the folders and a status; and a SIM card's contact and message.
+/// a template, a meeting, a to-do and a note, the folders and a status; a SIM card's contact and message; and a contact in
+/// the phone's memory.
 pub fn personal() -> Vec<Vec<u8>> {
     use ngfxe_testkit::synth::sim;
     let words = |t: &str| -> Vec<u8> { t.encode_utf16().flat_map(u16::to_be_bytes).collect() };
@@ -842,11 +843,16 @@ pub fn personal() -> Vec<Vec<u8>> {
     let on_sim = [sim::contact("Ada", "5550123"), sim::came("5550199", "See you", true)]
         .map(|r| one(&(7, [&[r.len() as u8][..], &r].concat())))
         .concat();
+    let mut in_memory = vec![0xF4, 13, 0, 0xFF, 0, 33, 0, 0x49, 3, 0x12, 0x30];
+    in_memory.resize(8 + 16, 0);
+    in_memory.extend_from_slice(b"\x01Ann\xFF");
+    in_memory.resize(8 + 33, 0);
     vec![
         answers.iter().flat_map(one).collect(),
         one(&answers[0]),
         one(&answers[3]),
         on_sim,
+        one(&(7, in_memory)),
     ]
 }
 

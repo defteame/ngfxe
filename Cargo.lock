@@ -2532,6 +2532,7 @@ dependencies = [
  "ngfxe-host",
  "ngfxe-media",
  "ngfxe-pc",
+ "ngfxe-phonet",
  "ngfxe-signing",
  "ngfxe-site-policy",
  "ngfxe-syncml",

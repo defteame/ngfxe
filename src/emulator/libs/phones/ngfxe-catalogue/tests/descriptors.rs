@@ -226,6 +226,7 @@ impl Walker {
             pages_end_browser,
             files,
             lists,
+            contacts_in,
             card_menu,
             broadcast_menu,
             broadcast_topic_first,
@@ -243,6 +244,7 @@ impl Walker {
         self.fact(&format!("{designator}.abilities.pages_end_browser"), pages_end_browser);
         self.fact(&format!("{designator}.abilities.files"), files);
         self.fact(&format!("{designator}.abilities.lists"), lists);
+        self.fact(&format!("{designator}.abilities.contacts_in"), contacts_in);
         self.fact(&format!("{designator}.abilities.card_menu"), card_menu);
         self.fact(&format!("{designator}.abilities.broadcast_menu"), broadcast_menu);
         self.fact(

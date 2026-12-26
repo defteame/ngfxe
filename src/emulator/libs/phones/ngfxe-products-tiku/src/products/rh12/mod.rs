@@ -1158,6 +1158,10 @@ pub static PRODUCT: Product = Product {
             "ngfxe:tests/tests/personal_data.rs (on 05.50: contacts, texts, calendar entries and calls made on the \
              phone, read back over its cable) [C:run]",
         ),
+        contacts_in: Fact::c(
+            None,
+            "ngfxe:tests/tests/personal_data.rs (on 05.50: its contacts asked for over its cable) [C:run]",
+        ),
         card_menu: Fact::Unknown("the way to the card's files in its Gallery is not measured"),
         broadcast_menu: Fact::c(
             "Messages › Info messages",

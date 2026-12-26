@@ -580,10 +580,11 @@ impl Host for Services {
     /// met on and those the PC holds (bits: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB), the phone's bytes on each (an array of
     /// `Uint8Array`s in that order), the notes on each (an array of arrays of strings), the links a restore re-plugged
     /// (bits), whether there is a SIM card in the phone, the operator's Sync service where the last answer asked for it (a
-    /// `Uint8Array`, empty without one), and whether a link the PC is there on is opened now ([`PcIn::opens`], which the PC
-    /// module has no use for); it answers `{ out, want, there, cable_in, cable_again, cable_free, sync_asks, sync_out,
-    /// sync_back, lines, busy }` (the PC module's `VirtualPc.exchange`), or `late: true` beside them while that module is
-    /// still loading ([`PcOut::late`]). The hook calls nothing of this module: the core is borrowed while it runs.
+    /// `Uint8Array`, empty without one), the part of the phone's flash that has its contacts where the last answer asked for
+    /// it (else undefined), and whether a link the PC is there on is opened now ([`PcIn::opens`], which the PC module has no
+    /// use for); it answers `{ out, want, there, cable_in, cable_again, cable_free, sync_asks, sync_out, sync_back, memory,
+    /// lines, busy }` (the PC module's `VirtualPc.exchange`), or `late: true` beside them while that module is still loading
+    /// ([`PcOut::late`]). The hook calls nothing of this module: the core is borrowed while it runs.
     fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
         let hook = self.pc_hook.as_ref()?;
         let bits = |f: fn(&Seen) -> bool| x.links.iter().rev().fold(0, |b, l| (b << 1) | u8::from(f(l)));
@@ -601,6 +602,8 @@ impl Host for Services {
         args.push(&JsValue::from_bool(x.card));
         let service = x.service.as_deref();
         args.push(&service.map_or(JsValue::UNDEFINED, |s| Uint8Array::from(s).into()));
+        let memory = x.memory.as_deref();
+        args.push(&memory.map_or(JsValue::UNDEFINED, |m| Uint8Array::from(m).into()));
         args.push(&JsValue::from_bool(x.opens));
         let r = match hook.apply(&JsValue::NULL, &args) {
             Ok(r) if r.is_object() => r,
@@ -639,6 +642,7 @@ impl Host for Services {
                     out: field("sync_out").as_bool().unwrap_or(false),
                     back: field("sync_back").dyn_into::<Uint8Array>().ok().map(|a| a.to_vec()),
                 },
+                memory: field("memory").as_bool().unwrap_or(false),
                 lines,
             },
             busy: field("busy").as_bool().unwrap_or(false),

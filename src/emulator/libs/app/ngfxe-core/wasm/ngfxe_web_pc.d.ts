@@ -19,8 +19,8 @@ export function initSync(
 /** What an exchange returns: the PC's bytes for the phone on each link, the links it wants and those it is there on with no
  *  work (bits: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB), whether the USB cable goes into the phone now, whether it goes out and
  *  in again because the phone has not noticed it, whether nothing needs it any more, whether the next exchange is to bring a
- *  copy of the phone's Sync service, whether it has one, what became of it, its step messages for the phone's log, and
- *  whether it has work. */
+ *  copy of the phone's Sync service, whether it has one, what became of it, whether it wants the part of the phone's flash
+ *  that has its contacts with the next exchange, its step messages for the phone's log, and whether it has work. */
 export interface PcAnswer {
   out: Uint8Array[];
   want: number;
@@ -31,6 +31,7 @@ export interface PcAnswer {
   sync_asks: boolean;
   sync_out: boolean;
   sync_back?: Uint8Array;
+  memory: boolean;
   lines: string[];
   busy: boolean;
 }
@@ -52,8 +53,9 @@ export interface PhoneSentDownload extends PhoneSent {
  *  PC's engines. */
 export class VirtualPc {
   free(): void;
-  /** The running phone's (the core's `pc_ident`): its identity and the links its board has (bits). */
-  constructor(product: string, version: string, links: number);
+  /** The running phone's (the core's `pc_ident`): its identity, the links its board has (bits), and whether its contacts
+   *  are read from its memory. */
+  constructor(product: string, version: string, links: number, memory: boolean);
   /** Files dropped or picked (`names[i]`'s bytes `files[i]`, last changed at `dates[i]`, milliseconds since 1970; a JAD
    *  and its JAR together): checked, planned, queued; into a folder of the phone's where a person chose one (the
    *  protocol's `FolderHeld`, JSON). */
@@ -71,6 +73,7 @@ export class VirtualPc {
     replugged: number,
     card: boolean,
     service: Uint8Array | undefined,
+    memory: Uint8Array | undefined,
   ): PcAnswer;
   /** The queue (the protocol's `ContentView`, JSON) when it changed since the last call. */
   view(): string | undefined;

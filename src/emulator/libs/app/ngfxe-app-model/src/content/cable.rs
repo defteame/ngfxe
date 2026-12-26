@@ -19,6 +19,8 @@ pub struct PcIdent {
     pub version: String,
     /// The board has each link.
     pub links: [bool; LINKS],
+    /// Its contacts are read from its memory ([`Exchanged::memory`]), and never asked for over its cable.
+    pub memory: bool,
 }
 
 /// What the machine's far end of one link saw since the last exchange.
@@ -71,6 +73,9 @@ pub struct Exchanged {
     pub cable_free: bool,
     /// What the phone's Sync service has to do with the PC.
     pub sync: SyncTurn,
+    /// Whether the PC wants the part of the phone's flash that has its contacts, as it is at the next exchange. The
+    /// driver knows where that is, and hands over nothing else.
+    pub memory: bool,
     /// The steps, for the phone's log.
     pub lines: Vec<String>,
 }

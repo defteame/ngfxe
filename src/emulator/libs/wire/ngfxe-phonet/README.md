@@ -12,6 +12,8 @@ Pure codecs over byte buffers for the phone's wire formats. Layer `wire`, `no_st
   file's CRC.
 - `pbk`, `sms`, `cal`: the contacts and call lists (`0x03`), the text messages (`0x14`), and the calendar with the to-do
   list and the notes (`0x13`), read into `ngfxe_media::personal`'s records.
+- `sim`, `store`: what is on a SIM card, and the contacts in the memory of a phone that must not be asked for them, read
+  into the same records.
 
 The tools' Phonet requests are in `ngfxe-pc`.
 

@@ -25,6 +25,7 @@ fn phone() -> PcIdent {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
         links: links(&[FBUS, IRDA]),
+        memory: false,
     }
 }
 
@@ -116,6 +117,7 @@ fn nothing_queued_nothing_wanted() {
         product: String::from("RH-37"),
         version: String::from("06.22"),
         links: links(&[FBUS]),
+        memory: false,
     });
     let x = m.exchange(MS, 26_000, &idle(), true);
     assert_eq!((x.want, x.there), ([false; LINKS], [false; LINKS]));
@@ -205,6 +207,7 @@ fn a_phone_whose_caps_are_not_known_is_refused_in_words() {
         product: String::from("XX-9"),
         version: String::from("9.99"),
         links: links(&[FBUS]),
+        memory: false,
     });
     let _ = m.add(vec![ContentFile::new("NgPic.gif", synth::gif())]);
     let x = m.exchange(MS, 100, &idle(), true);
@@ -241,6 +244,7 @@ mod sent {
             product: String::from("NHL-10"),
             version: String::from("5.53.0"),
             links: links(&[FBUS, IRDA]),
+            memory: false,
         }
     }
 
@@ -363,6 +367,7 @@ mod sent {
 fn a_job_of_its_own_wants_its_link_and_its_steps_are_said() {
     let mut fbus_only = PcModule::new(&PcIdent {
         links: links(&[FBUS]),
+        memory: false,
         ..phone()
     });
     assert_eq!(
@@ -444,6 +449,7 @@ fn work_over_usb_puts_the_cable_in_once() {
         product: String::from("RH-51"),
         version: String::from("4.0421.4"),
         links: links(&[FBUS, USB]),
+        memory: false,
     });
     let x = m.exchange(MS, 100, &idle(), true);
     assert!(!x.cable_in && x.cable_free && !m.busy(), "nothing to send");
@@ -478,6 +484,7 @@ fn a_cable_the_phone_has_not_noticed_goes_out_and_in_again() {
         product: String::from("RH-51"),
         version: String::from("4.0421.4"),
         links: links(&[FBUS, USB]),
+        memory: false,
     });
     let _ = m.add(vec![ContentFile::new("NgPic.gif", synth::gif())]);
     let port = |connected: bool| {

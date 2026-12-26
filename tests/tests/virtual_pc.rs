@@ -23,7 +23,8 @@
 //!   are read;
 //! - the 1100, the 2300 and the 1600 give their own contacts, asked for as the phone starts and again later, and say that
 //!   the SIM card's are not among them; a call they have is counted as one that could not be read; their messages and their
-//!   calendar end without an answer, and hold up nothing after them.
+//!   calendar end without an answer, and hold up nothing after them. The 1600, which a question for its contacts can
+//!   restart, is never asked for them: they come from its memory.
 //!
 //! And on the phones with infrared: what their person sends by it, a picture of the Gallery or a name's business card,
 //! comes to the module, of which nothing was asked, whole and under its name; so does a second one. With the module made
@@ -305,6 +306,9 @@ impl ngfxe_app_driver::driver::Host for PageHost {
         let pc = self.pc.as_mut()?;
         if let Some(s) = &x.service {
             pc.lent(s);
+        }
+        if let Some(memory) = &x.memory {
+            pc.memory(memory);
         }
         let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links, x.card);
         Some(ngfxe_app_driver::driver::PcOut {
@@ -932,6 +936,15 @@ fn asked_of_its_own(build: &str) {
             let refused = not_given(&mut page, &[Messages, Calendar]);
             took.push(format!("no messages and no calendar after {refused:.1?}"));
         }
+        let (product, _) = ngfxe_catalogue::CATALOGUE.build(build).expect("a registered build");
+        let in_memory = product.abilities.contacts_in.value().flatten().is_some();
+        let said = |what: &str| page.h.log.iter().any(|l| l.contains(what));
+        assert_eq!(
+            said("read the phone's contacts"),
+            !in_memory,
+            "{test}: {spec}: asked for them"
+        );
+        assert_eq!(said("contacts read from its memory: 1,"), in_memory, "{test}: {spec}");
     }
     say(&format!("{test}: PASS ({})", took.join("; ")));
 }

@@ -61,11 +61,13 @@ class FakePc implements VirtualPc {
   readonly product: string;
   readonly version: string;
   readonly links: number;
+  readonly memory: boolean;
 
-  constructor(product: string, version: string, links: number) {
+  constructor(product: string, version: string, links: number, memory: boolean) {
     this.product = product;
     this.version = version;
     this.links = links;
+    this.memory = memory;
     FakePc.made.push(this);
   }
 
@@ -256,7 +258,9 @@ function fakeCore() {
   };
   const handle: CoreHandle = {
     pc_ident: () =>
-      state.phone === null ? undefined : { product: "XX-1", version: "v1.00", links: 3, phone: state.phone },
+      state.phone === null
+        ? undefined
+        : { product: "XX-1", version: "v1.00", links: 3, memory: true, phone: state.phone },
     set_pc_hook: (h) => {
       state.hook = h ?? null;
     },
@@ -326,7 +330,7 @@ describe("the content layer", () => {
     await settle();
     expect(loads()).toBe(1);
     const pc = had(FakePc.made[0], "PC module");
-    expect([pc.product, pc.version, pc.links]).toEqual(["XX-1", "v1.00", 3]);
+    expect([pc.product, pc.version, pc.links, pc.memory]).toEqual(["XX-1", "v1.00", 3, true]);
     expect(pc.added).toEqual([
       {
         names: ["Game.jad", "Game.jar"],

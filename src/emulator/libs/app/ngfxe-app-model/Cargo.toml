@@ -20,12 +20,13 @@ ts = ["dep:ts-rs", "ngfxe-media/ts"]
 # jobs, and the PC module's work over it (`content::module`). Native frontends turn it on; in the browser the flow runs
 # in the PC's own module (`ngfxe-web-pc`). The view types (`content`) are in every build.
 content = [
-    "dep:ngfxe-content",
-    "dep:ngfxe-desc",
-    "dep:ngfxe-pc",
-    "dep:ngfxe-syncml",
-    "dep:ngfxe-catalogue",
-    "dep:ngfxe-zip",
+  "dep:ngfxe-content",
+  "dep:ngfxe-desc",
+  "dep:ngfxe-pc",
+  "dep:ngfxe-phonet",
+  "dep:ngfxe-syncml",
+  "dep:ngfxe-catalogue",
+  "dep:ngfxe-zip",
 ]
 # The `tiku` family, in bring-up: what its builds take as content. Selects code, never behaviour of today's phones. (A
 # die's other media, the 6230's NAND, go with its NOR in every build: `store::layout::classify`.)
@@ -60,6 +61,8 @@ ngfxe-content = { workspace = true, optional = true }
 ngfxe-desc = { workspace = true, optional = true }
 ngfxe-pc = { workspace = true, optional = true }
 ngfxe-syncml = { workspace = true, optional = true }
+# `content`: the contacts read from a phone's memory
+ngfxe-phonet = { workspace = true, optional = true }
 ngfxe-zip = { workspace = true, optional = true }
 ngfxe-catalogue = { workspace = true, optional = true, features = ["upp"] }
 

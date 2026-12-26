@@ -490,6 +490,9 @@ pub struct Abilities {
     pub files: Fact<bool>,
     /// The lists it gives a computer over its cable.
     pub lists: Fact<CableLists>,
+    /// Where its contacts lie in its flash, for a phone that a computer's question for them can restart: an app reads
+    /// them there and never asks for them. None: it is asked over its cable.
+    pub contacts_in: Fact<Option<StoreArea>>,
     /// The way its menus reach the files of its memory card, in the menus' words with ` › ` between them, and the key
     /// that turns to the card where one does, said whole (`Menu › Tools › File mngr., then press right to reach the
     /// memory card`): where a person opens a file an app put on the card, an app to install among them.
@@ -608,6 +611,7 @@ impl Abilities {
             pages_end_browser: Fact::Unknown(why),
             files: Fact::Unknown(why),
             lists: Fact::Unknown(why),
+            contacts_in: Fact::Unknown(why),
             card_menu: Fact::Unknown(why),
             broadcast_menu: Fact::Unknown(why),
             broadcast_topic_first: Fact::Unknown(why),
@@ -654,6 +658,19 @@ impl CableLists {
 }
 
 impl FactValue for CableLists {}
+
+/// A part of a phone's flash that its software keeps records in, from the flash's first byte: whole pages of the store,
+/// and nothing of what lies beside them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct StoreArea {
+    /// Where it starts, bytes.
+    pub at: u32,
+    /// How long it is, bytes.
+    pub len: u32,
+}
+
+impl FactValue for StoreArea {}
 
 /// How many parents [`Product::shared_builds`] follows; the catalogue's tests refuse a longer chain (a twin's parent is
 /// a standalone product).

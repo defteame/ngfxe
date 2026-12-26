@@ -11,7 +11,7 @@
 //! phone parses the content (vCard, vCalendar).
 
 use ngfxe_desc::content::{ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, SendCaps, Transport, UserStep};
-use ngfxe_desc::{Abilities, CableLists, Ev, Fact, NetProgram, SwVersion};
+use ngfxe_desc::{Abilities, CableLists, Ev, Fact, NetProgram, StoreArea, SwVersion};
 
 /// Where a phone of the family has no streaming player: read in every build the flash image factory makes.
 pub(crate) const NO_STREAM: &str = "survey:firmware: none of RTSP's requests in its builds' MCU images (DESCRIBE, \
@@ -30,6 +30,13 @@ pub(crate) const CONTACTS_ALONE: Fact<CableLists> = Fact::c(
     CableLists::CONTACTS,
     "ngfxe:tests/tests/virtual_pc.rs (asked_of_its_own: neither messages nor calendar, asked at the start and later), \
      ngfxe:tests/tests/personal_data.rs (own_trial: a call it has is counted and refused) [C:run]",
+);
+
+/// A model a computer may ask for its contacts.
+pub(crate) const CONTACTS_ASKED: Fact<Option<StoreArea>> = Fact::c(
+    None,
+    "survey:firmware: its builds' answer to a computer has room for the letters it copies of a contact's name [C:fw]; \
+     ngfxe:tests/tests/personal_data.rs [C:run]",
 );
 
 /// A model that can do all of it: multimedia messages and files, as run on its builds, Java apps and a browser for HTML.
@@ -58,6 +65,7 @@ pub(crate) const fn all_abilities(
              gives over its cable, byte for byte) [C:run]",
         ),
         lists: ALL_LISTS,
+        contacts_in: CONTACTS_ASKED,
         card_menu: Fact::Unknown("no slot for a memory card"),
         broadcast_menu: Fact::c(
             "Messages › Info messages",

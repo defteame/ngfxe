@@ -643,6 +643,7 @@ fn the_page_knows_which_links_are_on_in_the_phone() {
         product: String::from("NHL-10"),
         version: String::from("5.53.0"),
         links: [true, true, true, false],
+        memory: false,
     });
     // what the page is told after each slice, of the links alone
     let mut told = |on: &[usize]| {
@@ -668,6 +669,7 @@ fn the_pc_module_takes_the_link_that_is_on() {
         product: String::from("NHL-10"),
         version: String::from("5.53.0"),
         links: [true, true, true, false],
+        memory: false,
     });
     let _ = m.add(vec![ContentFile::new("Lake.gif", synth::gif())]);
     let slice = |m: &mut PcModule, k: u64, on: &[usize]| {
@@ -694,6 +696,7 @@ fn the_second_time_in_vain_the_row_says_what_to_do_on_the_phone() {
         product: String::from("RH-51"),
         version: String::from("4.0421.4"),
         links: [true, false, true, true],
+        memory: false,
     });
     let _ = m.add(vec![ContentFile::new("Lake.gif", synth::gif())]);
     let mut slice = |tenths: u64| {

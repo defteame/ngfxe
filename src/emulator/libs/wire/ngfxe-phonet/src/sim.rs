@@ -70,7 +70,7 @@ fn digits(b: &[u8]) -> String {
 
 /// A name on the card (3GPP 51.011 annex B): letters of the GSM alphabet, a byte each, or UCS-2 in one of three forms, which
 /// a first byte above the alphabet's says.
-fn name(b: &[u8]) -> String {
+pub(crate) fn name(b: &[u8]) -> String {
     let ended = |b: &[u8]| b.iter().take_while(|b| **b != 0xFF).copied().collect::<Vec<u8>>();
     // bytes above the alphabet count from the form's base
     let based = |n: u8, base: u16, b: &[u8]| {

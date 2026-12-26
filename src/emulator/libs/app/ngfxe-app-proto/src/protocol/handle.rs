@@ -19,6 +19,8 @@ pub struct PcPhone {
     pub version: String,
     /// The board's links, a bit each: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB (as the PC module's `VirtualPc` has them).
     pub links: u8,
+    /// Its contacts are read from its memory, and never asked for over its cable.
+    pub memory: bool,
     /// The phone's number since the core started.
     pub phone: u32,
 }
@@ -31,6 +33,7 @@ impl PcPhone {
             product: ident.product,
             version: ident.version,
             links: ident.links.iter().rev().fold(0, |bits, &l| (bits << 1) | u8::from(l)),
+            memory: ident.memory,
             phone,
         }
     }
@@ -67,6 +70,7 @@ mod tests {
             product: "XX-1".into(),
             version: "4.08".into(),
             links,
+            memory: links[1],
         };
         for k in 0..LINKS {
             let one = ident(std::array::from_fn(|l| l == k));
@@ -76,7 +80,7 @@ mod tests {
         assert_eq!((both.links, both.phone, both.product.as_str()), (3, 3, "XX-1"));
         assert_eq!(
             serde_json::to_string(&both).unwrap(),
-            r#"{"product":"XX-1","version":"4.08","links":3,"phone":3}"#
+            r#"{"product":"XX-1","version":"4.08","links":3,"memory":true,"phone":3}"#
         );
     }
 }

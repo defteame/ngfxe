@@ -4601,6 +4601,10 @@ version: string,
  */
 links: number,
 /**
+ * Its contacts are read from its memory, and never asked for over its cable.
+ */
+memory: boolean,
+/**
  * The phone's number since the core started.
  */
 phone: number, };

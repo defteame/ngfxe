@@ -320,6 +320,8 @@ pub struct Phone<E: Opens> {
     made_room: Option<pc::MadeRoom>,
     /// The USB cable is out for a moment, so that the phone notices it: when it goes in again, guest nanoseconds.
     cable_back: Option<u64>,
+    /// The PC module asked for the phone's contacts from its memory: the next exchange hands them over.
+    pc_memory: bool,
     fast: bool,
     paused: bool,
     /// Guest time stops when it reaches this, µs (`PhoneCmd::RunFor`: a test driver's key held for the machine's time).
@@ -548,6 +550,7 @@ impl<E: Opens> Phone<E> {
             pc_sync: Default::default(),
             made_room: None,
             cable_back: None,
+            pc_memory: false,
             fast: false,
             paused: false,
             pause_at: None,

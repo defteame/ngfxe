@@ -114,7 +114,8 @@ waits for that. Without a card, or before its PIN is given, you get what the pho
 
 The 1600, the 2300 and the 1100 give a PC the phone's own contacts alone. The contacts on the SIM card, the calls, the
 messages and the calendar stay on the phone, so *Phone content* and an export have only *Contacts* there, and say so. An
-export's end also says that the SIM card's contacts aren't in it.
+export's end also says that the SIM card's contacts aren't in it. The 1600's contacts are read from its memory, not over
+its cable, because that question can restart a 1600.
 
 Contacts are saved as a vCard and a table, a conversation as a page to read, and the calendar as an iCalendar file.
 

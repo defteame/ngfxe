@@ -276,6 +276,13 @@ impl Session {
         product.and_then(|p| p.abilities.files.value()).unwrap_or(true)
     }
 
+    /// Where in its flash the phone keeps its contacts, for one an app reads them from there
+    /// ([`ngfxe_desc::Abilities::contacts_in`]).
+    #[must_use]
+    pub fn contacts_in(&self) -> Option<ngfxe_desc::StoreArea> {
+        self.assembled.resolved.product?.abilities.contacts_in.value()?
+    }
+
     /// What a person has to know at the first opening of the phone's e-mail program, where there is something
     /// ([`ngfxe_desc::NetProgram::first_opening`]).
     #[must_use]

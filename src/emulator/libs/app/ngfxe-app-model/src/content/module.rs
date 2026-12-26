@@ -13,7 +13,9 @@
 //! holding the cable; a job interrupted by a restore stopped with the same reason; its steps in the same words.
 //!
 //! What else a person asks of the phone's cable ([`Tasks`]: its personal data read, files deleted) shares it with the
-//! installs that go over it, a task and an item in turn. An item by infrared holds neither up.
+//! installs that go over it, a task and an item in turn. An item by infrared holds neither up. The contacts of a phone
+//! that a question for them can restart ([`PcIdent::memory`]) are read from its memory, which the PC asks its driver for
+//! ([`Exchanged::memory`]): that takes no cable.
 //!
 //! The PC also synchronises the phone's contacts and calendar ([`Syncs`]), with the running phone's own Sync service, lent
 //! to it for that ([`Exchanged::sync`], [`PcModule::lent`]).
@@ -244,7 +246,7 @@ impl PcModule {
                     ..FlowOptions::default()
                 },
             ),
-            tasks: Tasks::default(),
+            tasks: Tasks::new(phone.memory),
             changes,
             syncs,
             received,
@@ -490,6 +492,14 @@ impl PcModule {
         self.flow.command(c);
     }
 
+    /// The part of the phone's flash that has its contacts, which the last exchange asked for ([`Exchanged::memory`]):
+    /// before the next.
+    pub fn memory(&mut self, flash: &[u8]) {
+        if let Some(said) = self.tasks.memory(flash, self.engines.now) {
+            self.lines.push(format!("PC        step {} {said}", self.steps));
+        }
+    }
+
     /// One slice's exchange: the machine's guest time and step, what each link's far end saw and whether there is a SIM `card`
     /// in the phone in; the PC's bytes, the links it wants and the step lines out.
     pub fn exchange(&mut self, guest: Duration, steps: u64, seen: &[Seen; cable::LINKS], card: bool) -> Exchanged {
@@ -557,6 +567,7 @@ impl PcModule {
         let free = !self.sync_pc().is_some_and(Pc::active);
         x.sync = self.syncs.turn(free);
         self.take_flow_lines();
+        x.memory = self.tasks.wants_memory(guest);
         x.lines = core::mem::take(&mut self.lines);
         x
     }

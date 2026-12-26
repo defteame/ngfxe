@@ -573,8 +573,8 @@ only goes into a folder a person chose isn't named.
 
 *Phone content* lists what a phone's flash holds, running or not, and saves it. *Export all content…* takes it all, in
 open formats with a README, with the running phone's [contacts, messages, calendar and calls](#personal-data), read
-over its cable. Both read the files from the flash as the app keeps it, never over the phone's cable, so the files
-cost the phone nothing.
+over its cable (the 1600's contacts from its memory). Both read the files from the flash as the app keeps it, never
+over the phone's cable, so the files cost the phone nothing.
 
 A phone without a file system (`Abilities::files`), such as the 8310, has those lists alone, while it runs. Its
 reader is told that there are no files (`FilesFeed::NoFiles`), and no flash is handed over. The page lists what the
@@ -719,11 +719,13 @@ An import that fails half way is taken away again, so it can be tried once more.
 
 A running phone's contacts, text messages, calendar with the to-do list and the notes, and calls are read over its
 cable when a person opens them or exports them. A PC's programs of the time did the same. The phone itself says what
-it holds, so no reader of its own records in the flash is needed, and the SIM card's entries come with the phone's.
+it holds, so its records in the flash need no reader, except the 1600's (below), and the SIM card's entries come with
+the phone's.
 
 | Part | Code | What |
 |---|---|---|
 | the messages | `ngfxe-phonet`'s `pbk`, `sms`, `cal`, `security` | what the phone is asked and what it answers, as bytes |
+| the phone's memory | `ngfxe-phonet`'s `store` | the contacts of a phone that must not be asked for them, from its records in the flash |
 | the jobs | `ngfxe-pc`'s `Job::ReadPersonal` | a list read whole, entry by entry, with its progress |
 | the turns | `ngfxe_app_model::content::tasks` | the lists asked for, one after another between the install queue's items on the cable; a phone still starting is asked again |
 | the records | `ngfxe_media::personal` | what was read, whichever phone it was, and its files: vCard and iCalendar, tables, a page of conversations |
@@ -734,6 +736,11 @@ it holds, so no reader of its own records in the flash is needed, and the SIM ca
   texts on its SIM card are read from the card's own file (`ngfxe_phonet::sim`), which the reader gets beside the flash
   (`FilesFeed::Sim`). A multimedia message, which such a phone keeps in several files, is put together from them
   (`Media::multimedia`) and shown as another phone's is.
+- The 1600 can restart when a computer asks it for its contacts: its software's answer has room for seven letters of a
+  name and copies up to sixteen. So an app never asks it. The phone's description says where its contacts lie in its
+  flash (`Abilities::contacts_in`), and they are read there, whoever has the cable. The page's core asks the driver for
+  that part alone (`Exchanged::memory`). While the phone writes them there is no whole list to read, so it is looked at
+  again a quarter of a second later. The contacts on its SIM card it gives nobody, as before.
 - Nothing on the phone changes: a text not opened yet stays so, and a missed call stays missed.
 - An older phone, such as the 8310, has a calendar and a to-do list with messages of their own
   (`ngfxe_phonet::cal::older`), and leaves the newer ones unanswered. Which a phone has is found out by asking it.

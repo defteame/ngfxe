@@ -186,6 +186,8 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 
 ### The Nokia 1600
 
+- A PC program that asks for its contacts over the cable can restart it when one has a long name or number: from eight
+  letters on, its software's answer has no room for the name. The apps read its contacts from its memory instead.
 - No flash memory read from a 1600, nor a product or permanent-memory file of one, is known. So the values a factory
   tunes on each phone (its radio's levels, its battery's readings) are made from Nokia's nominal ones in the package,
   each marked as made. If they hold, nothing shows.

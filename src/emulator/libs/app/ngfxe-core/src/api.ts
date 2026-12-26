@@ -586,7 +586,8 @@ export interface NgfxeCore {
    *  `saveFiles` does. The files need not be open. */
   exportFiles(key: string, what: FilesExport): Promise<FilesSaved>;
   /** Reads lists of the running phone's personal data over its cable (its contacts, its text messages, its calendar with
-   *  the to-do list and the notes, its calls), one after another between the installs. `personal` events say how far each
+   *  the to-do list and the notes, its calls), one after another between the installs. The contacts of a phone that such
+   *  a question can restart are read from its memory instead. `personal` events say how far each
    *  is and `personal_found` events carry them as they come; resolves with all of them once they are read, and rejects
    *  with the reason when one cannot be, or with an `AbortError` when they were stopped. Nothing on the phone changes. The
    *  core keeps none of it: drop it when the phone goes back to a snapshot or stops. */

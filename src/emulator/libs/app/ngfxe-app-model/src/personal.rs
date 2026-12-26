@@ -175,6 +175,8 @@ pub mod words {
     pub const NO_PHONE: &str = "Start the phone first: its contacts and messages are read while it runs.";
     /// This phone's cable carries none of it.
     pub const NO_CABLE: &str = "This phone's contacts and messages can't be read.";
+    /// What is in its memory is no list of contacts.
+    pub const UNREAD: &str = "This phone's contacts can't be read from its memory.";
     /// The phone is not the one that was being read.
     pub const RESTORED: &str = "The phone went back to a snapshot.";
 }

@@ -15,8 +15,9 @@
 // - **The cable**: the layer gives the core the hook the phone's driver calls once a slice while the PC has work: the
 //   guest time and each cable's news go in (the phone's bytes while the PC holds it, notes on its waiting work, a
 //   restore), and the PC's bytes, the links it wants and its step messages come out, all within the slice on guest
-//   time. The machine never waits for the page, and a run's bytes are the same at 1× and at full speed. The hook calls
-//   nothing of the core's module (the core is in hand while it runs).
+//   time. A phone whose contacts are read from its memory has that part of it handed over the same way. The machine
+//   never waits for the page, and a run's bytes are the same at 1× and at full speed. The hook calls nothing of the
+//   core's module (the core is in hand while it runs).
 // - **The queue** goes to the page as the `content` event whenever it changes (each item's route, its stage, the
 //   phone's words); the PC's steps go into the phone's log through the core, as the desktop's do.
 // - **Personal data** goes to the page as `personal` (how far each list is) and `personal_found` (a list, read). This
@@ -113,7 +114,7 @@ export interface PhoneSentDownload extends PhoneSent {
 
 /** The PC module, loaded and instantiated. */
 export interface PcModule {
-  VirtualPc: new (product: string, version: string, links: number) => VirtualPc;
+  VirtualPc: new (product: string, version: string, links: number, memory: boolean) => VirtualPc;
 }
 
 /** How the layer loads the PC's module: the browser's own (`./load.ts`), or a test's, or Node's. */
@@ -601,7 +602,7 @@ export class Content {
       return null;
     }
     this.pc?.free();
-    this.pc = new m.VirtualPc(id.product, id.version, id.links);
+    this.pc = new m.VirtualPc(id.product, id.version, id.links, id.memory);
     this.phone = id.phone;
     if (this.near) this.pc.headset(JSON.stringify({ op: "near", on: true } satisfies HeadsetCmd));
     this.core.set_pc_hook(this.hook);
@@ -691,8 +692,10 @@ export class Content {
     const pc = this.pc;
     if (pc === null) {
       // the guest time and step, the links the phone can be met on and those held; the phone's bytes on each; the notes
-      // on each, what a restore re-plugged and the SIM card; the Sync service; whether a link opens
-      const [, , , , said, , , , , opens] = args as unknown[];
+      // on each, what a restore re-plugged, the SIM card, the Sync service and the contacts' memory; last, whether a
+      // link opens
+      const all = args as unknown[];
+      const [said, opens] = [all[4], all.at(-1)];
       return this.beforePc(said as Uint8Array[], opens === true);
     }
     try {

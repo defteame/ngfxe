@@ -29,7 +29,7 @@ use ngfxe_desc::{
     CompanionSetup, Connector, ConnectorKind, ConnectorPoint, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
     FirmwarePairing, Fitment, ImageIdentity, ImageRole, ImageVersion, Key, KeyFunction, KeyWire, Keypad, LcdView,
     NavKey, NetProgram, Node, PackageForm, PackageRule, Part, PartRef, PmSource, PmSourceUse, PmicInput, PointAt,
-    ProcedureId, Product, RadioSystem, SetKey, Variant, VariantBy,
+    ProcedureId, Product, RadioSystem, SetKey, StoreArea, Variant, VariantBy,
 };
 use ngfxe_parts::{audio, nor, panels, power, rf, uem, upp};
 
@@ -450,6 +450,16 @@ pub static PRODUCT: Product = Product {
         pages_end_browser: Fact::c(false, TASKS),
         files: Fact::c(false, TASKS),
         lists: shared::content::CONTACTS_ALONE,
+        contacts_in: Fact::c(
+            Some(StoreArea {
+                at: 0x003C_0000,
+                len: 0x0003_0000,
+            }),
+            "survey:firmware: 07.02's answer to a computer has 16 bytes for a contact's name and copies up to 16 \
+             letters of two bytes into them [C:fw]; asked for a name of eight letters or more it restarts now and \
+             then [C:run]; the area its flashing erases for the records it keeps, the three pages below the last \
+             block, whose contacts are those it gives over its cable: ngfxe:tests/tests/personal_data.rs [C:run]",
+        ),
         card_menu: Fact::Unknown("no slot for a memory card"),
         broadcast_menu: Fact::c(
             "Messages › Message settings › Info service",

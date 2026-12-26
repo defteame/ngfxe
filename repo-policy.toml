@@ -993,7 +993,7 @@ readers = [
   { crate = "ngfxe-tcpip", reads = "a phone's packets, TCP segments and DNS queries" },
   { crate = "ngfxe-pc", reads = "what a PC sends over the cable" },
   { crate = "ngfxe-bluetooth", reads = "the frames another Bluetooth device sends" },
-  { crate = "ngfxe-phonet", reads = "FBUS frames, what a phone answers of its files, contacts, messages and calendar, and a SIM card's records" },
+  { crate = "ngfxe-phonet", reads = "FBUS frames, what a phone answers of its files, contacts, messages and calendar, and the records of a SIM card and of a phone's memory" },
   { crate = "ngfxe-transcode", reads = "pages and media for the gateway" },
   { crate = "ngfxe-usb", reads = "what a PC asks over the USB cable" },
   { crate = "ngfxe-ws", reads = "a WebSocket client's frames" },

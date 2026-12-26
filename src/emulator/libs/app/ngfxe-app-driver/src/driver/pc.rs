@@ -57,6 +57,8 @@ pub struct PcIn {
     pub links: [Seen; LINKS],
     /// There is a SIM card in the phone.
     pub card: bool,
+    /// The part of its flash that has its contacts, where the last exchange asked for it ([`Exchanged::memory`]).
+    pub memory: Option<Vec<u8>>,
     /// The phone switched on a link the PC is there on, and it is opened now: what the phone has for the PC may follow.
     pub opens: bool,
     /// The operator's Sync service in its octets, where the PC asked for it (`SyncTurn::asks`); empty: there is none.
@@ -97,7 +99,17 @@ impl<E: Opens> Phone<E> {
             product,
             version,
             links: IDS.map(|id| self.s.link_available(id)),
+            memory: self.s.contacts_in().is_some(),
         }
+    }
+
+    /// The part of the phone's flash that has its contacts, of a phone they are read from there; nothing where its flash
+    /// ends before it.
+    fn contacts_memory(&self) -> Option<Vec<u8>> {
+        let area = self.s.contacts_in()?;
+        let at = area.at as usize;
+        let flash = crate::kept::medium(&self.s);
+        Some(flash.get(at..at + area.len as usize).unwrap_or_default().to_vec())
     }
 
     /// The PC's module was given work (files, a command): the next slice exchanges with it, whether or not a cable has
@@ -178,11 +190,15 @@ impl<E: Opens> Phone<E> {
             steps: self.s.steps(),
             links: Default::default(),
             card: self.s.panel().sim == Some(SimHolder::In),
+            memory: None,
             opens: false,
             service: None,
         };
         if core::mem::take(&mut self.pc_sync.asks) {
             x.service = Some(self.s.sync_service().map_or_else(Vec::new, |s| s.octets()));
+        }
+        if core::mem::take(&mut self.pc_memory) {
+            x.memory = self.contacts_memory();
         }
         for (l, id) in x.links.iter_mut().zip(IDS) {
             // the connector has the USB cable: the FBUS cable has no room there
@@ -217,12 +233,14 @@ impl<E: Opens> Phone<E> {
             cable_again,
             cable_free,
             mut sync,
+            memory,
             mut lines,
         } = out.exchanged;
         if let Some(octets) = sync.back.take() {
             self.s.command(Command::SyncBack(octets));
         }
         self.pc_sync = sync;
+        self.pc_memory = memory;
         // while it is out for a moment, it comes back by itself
         if self.cable_back.is_none() {
             if cable_in {

@@ -17,13 +17,15 @@
 //!   contacts, a meeting, a call and a memo over its services, a to-do with its keys, a text from the network and three
 //!   calls, read back twice.
 //! - The 1100, the 2300 and the 1600 give a PC their own contacts alone: these are read back twice and exported, and a call
-//!   they have is counted as one that could not be read.
+//!   they have is counted as one that could not be read. What their memory has (`ngfxe_phonet::store`) is the same list,
+//!   and at each moment of a change it is the old list, the new one or none.
 //!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip.
 //! `NGFXE_PERSONAL_KEEP=DIR` keeps each build's exported files in `DIR/<build>`, for another program to open.
 
 #![allow(clippy::print_stderr)]
 
+use std::ops::Range;
 use std::time::Duration;
 
 use ngfxe_catalogue::caps;
@@ -31,16 +33,18 @@ use ngfxe_content::{Install, Item, JobOptions, Next, Options, plan_all};
 use ngfxe_desc::content::{ContentKind, FsFolder, Transport};
 use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::options::DspChoice;
-use ngfxe_hostlink::virtual_pc::{Job, Outcome};
+use ngfxe_hostlink::frontend::guest_of;
+use ngfxe_hostlink::virtual_pc::{Job, Outcome, Update};
 use ngfxe_media::personal::{
-    CallList, EventKind, ExportFile, Keeper, MessageKind, NoSim, NumberKind, Personal, Priority, Repeat, When, package,
+    CallList, Contact, EventKind, ExportFile, Keeper, MessageKind, NoSim, NumberKind, Personal, Priority, Repeat, When,
+    package,
 };
-use ngfxe_pc::fbus::Dialect;
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRead, FileRef};
 use ngfxe_pc::fbus::personal::{List, PersonalRead};
 use ngfxe_pc::fbus::seq::{Script, Step};
+use ngfxe_pc::fbus::{Dialect, Memory};
 use ngfxe_phonet::fs::{self, Answer};
-use ngfxe_phonet::{cal, isi};
+use ngfxe_phonet::{cal, isi, store};
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
 use ngfxe_tests::session::{Linked, infrared_on};
@@ -938,17 +942,80 @@ fn older_trial(build: &str) {
     say(&format!("{test}: PASS (an older calendar and to-do list)"));
 }
 
-/// The lists of a phone that gives a PC its own contacts alone: those, twice the same, and exported; and a call nobody
-/// answered, which it counts and does not give.
+/// The contacts the phone's memory has in `area`; `None` while it writes them.
+fn stored(p: &Phone, area: &Range<usize>) -> Option<Vec<Contact>> {
+    let (all, lost) = store::contacts(&p.d.flash()[area.clone()])?;
+    assert_eq!(lost, 0, "{}", p.test);
+    Some(all)
+}
+
+/// The contact at `location` written over the cable, with the memory read after each millisecond of it and of what the
+/// phone does after: what was there before (`old`), nothing while the phone writes, and then the new list alone. That
+/// list, and how often there was nothing.
+fn changed(p: &mut Phone, area: &Range<usize>, old: &[Contact], location: u16, name: &str) -> (Vec<Contact>, u32) {
+    let job = Job::WritePhonebook {
+        memory: Memory::Phone,
+        location,
+        name: name.to_owned(),
+        number: String::from("*21#p5"),
+    };
+    let now = guest_of(&p.d.s);
+    let (id, open) = p.d.links.job(job, now).expect("a cable");
+    if let Some(c) = open {
+        p.d.command(c);
+    }
+    let (mut new, mut none, mut left) = (None, 0, 3_000);
+    while left > 0 {
+        p.d.slice(p.d.link_step);
+        let ended = |u: &Update| matches!(u, Update::Finished { id: i, .. } if *i == id);
+        left -= u32::from(p.d.ups.iter().any(|(_, u)| ended(u)));
+        match (stored(p, area), &new) {
+            (None, _) => none += 1,
+            (Some(all), None) if all != old => new = Some(all),
+            (Some(all), None) => assert_eq!(all, old, "{}", p.test),
+            (Some(all), Some(new)) => assert_eq!(&all, new, "{}: it goes back", p.test),
+        }
+    }
+    (new.unwrap_or_else(|| panic!("{}: nothing changed", p.test)), none)
+}
+
+/// The lists of a phone that gives a PC its own contacts alone: those, twice the same, and exported, and the same in its
+/// memory, where one deleted by hand is no more; and a call nobody answered, which it counts and does not give.
 fn own_trial(build: &str) {
     let test = format!("personal_data::{build}");
     let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
         return;
     };
     let mut p = Phone::open(&test, build, &die);
-    for (location, name, tel) in [(1, "Ada Example", "+15550123"), (7, "Bob Sample", "5550199")] {
+    // its store of records in its flash (its description names the 1600's)
+    let area = if build == "rh64-v0702" {
+        0x003C_0000..0x003F_0000
+    } else {
+        0x001F_0000..0x001F_C000
+    };
+    assert_eq!(stored(&p, &area), Some(Vec::new()), "{test}: a new phone's");
+    let own = [
+        (1, "Ada Example", "+15550123"),
+        (4, "Aaron", "5550104"),
+        (7, "Bob Sample", "5550199"),
+    ];
+    for (location, name, tel) in own {
         write_contact(&mut p, 5, location, &[(0x07, words(name)), (0x0B, number(0x0A, tel))]);
     }
+    p.rest(3);
+    // the first of its list deleted by hand, and so in neither of the two below. The 1600: a key that wakes the display,
+    // the list, *Options*, *Delete*, *OK*; the others: *Menu*, *Contacts*, *Delete*, *One by one*, *Delete*, *OK*
+    p.press(if build == "rh64-v0702" {
+        "lsk down lsk down down lsk lsk lsk"
+    } else {
+        "select down select down down select select select select"
+    });
+    p.rest(3);
+    p.press(if build == "rh64-v0702" {
+        "end"
+    } else {
+        "clear clear clear clear"
+    });
     p.d.command(Command::CallIn {
         from: String::from("+15550111"),
     });
@@ -972,6 +1039,31 @@ fn own_trial(build: &str) {
     let want = [(NumberKind::General, "+15550123"), (NumberKind::General, "5550199")];
     assert_eq!(numbers, want, "{test}");
     assert_eq!(read(&mut p), first, "{test}");
+    // the same in its memory
+    let mut kept = stored(&p, &area).expect("a store at rest");
+    assert_eq!(kept, c, "{test}: its memory");
+    let mut none = 0;
+    for (location, name) in [(7, "Bob Two"), (2, "J\u{f6}rg"), (1, "\u{417}\u{43e}\u{44f}")] {
+        let (new, n) = changed(&mut p, &area, &kept, location, name);
+        let at = |all: &[Contact]| all.iter().find(|c| c.location == location).cloned();
+        let is = at(&new).expect("the new one");
+        assert_eq!(
+            (is.name.as_str(), is.numbers[0].number.as_str()),
+            (name, "*21#p5"),
+            "{test}"
+        );
+        let rest = |all: &[Contact]| {
+            all.iter()
+                .filter(|c| c.location != location)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(rest(&new), rest(&kept), "{test}");
+        (kept, none) = (new, none + n);
+    }
+    // the phone gives what its memory has
+    let given = p.read(List::Contacts).found.contacts;
+    assert_eq!(given.as_deref(), Some(&kept[..]), "{test}");
     // the IMEI asked for by itself: together with the version, as gnokii asks, the 1100's and the 2300's link stalls
     let a = p.ask(0x1B, vec![0, 1, 0, 0x00, 0x41]);
     let imei: String = a[10..].iter().take(15).map(|b| char::from(*b)).collect();
@@ -979,7 +1071,9 @@ fn own_trial(build: &str) {
     let cards = files.iter().find(|f| f.path == "Contacts.vcf").expect("the contacts");
     let cards = String::from_utf8_lossy(&cards.bytes);
     assert_eq!(cards.matches("END:VCARD\r\n").count(), 2, "{test}");
-    say(&format!("{test}: PASS (its own contacts)"));
+    say(&format!(
+        "{test}: PASS (its own contacts; {none} ms of three changes with none)"
+    ));
 }
 
 /// Personal data on the 8310's die.

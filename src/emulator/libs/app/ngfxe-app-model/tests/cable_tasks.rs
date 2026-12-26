@@ -3,8 +3,9 @@
 //! What a person asks of a phone's cable besides installs (`ngfxe_app_model::content::tasks`) over a port that only
 //! counts: the lists asked for read one after another once the phone has answered; files and folders deleted, folders
 //! made, and what became of each; a phone still starting asked again after a pause with no job held, and one that has not
-//! got to its SIM card or refuses the list as yet; what is waited for, stopped and failed, in words; the PC module giving
-//! the cable to installs and tasks in turn, and what goes by infrared holding none of them up.
+//! got to its SIM card; what is waited for, stopped and failed, in words; the contacts of a phone that is not asked for
+//! them, from its memory; the PC module giving the cable to installs and tasks in turn, and what goes by infrared holding
+//! none of them up.
 
 use std::time::Duration;
 
@@ -411,6 +412,7 @@ fn a_snapshot_between_two_tries_ends_the_wait() {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
         links: links(&[FBUS, IRDA]),
+        memory: false,
     });
     let idle = <[Seen; LINKS]>::default();
     let mut on = idle.clone();
@@ -851,6 +853,98 @@ fn a_delete_on_a_phone_that_answered_is_not_said_to_wait_for_it() {
     assert!(b.r.deleting_changed().is_none_or(|d| d.why.is_none()));
 }
 
+/// A phone's memory with one contact in it, whose record has the status `status`: 0xF4 is a live one's.
+fn memory(status: u8) -> Vec<u8> {
+    let mut b = b"\xF0\xF0\xFF\xF8\x00\x02PMMCAT".to_vec();
+    b.resize(0x18, 0);
+    b.extend_from_slice(&[0, 3, 0, 0, 0, 0, 0, 0]);
+    b.extend_from_slice(&[status, 13, 0, 0xFF, 0, 33, 0, 0x49, 3, 0x12, 0x30]);
+    b.resize(0x38, 0);
+    b.extend_from_slice(b"\x01Ann\xFF");
+    b.resize(0x49, 0);
+    b.resize(0x4000, 0xFF);
+    b
+}
+
+/// The contacts of a phone that a question for them can restart come from its memory, whoever has the cable, and the phone
+/// is never asked for them; one that is writing them is looked at again.
+#[test]
+fn contacts_kept_in_memory_take_no_cable() {
+    let (whole, half) = (memory(0xF4), memory(0xFC));
+    let mut b = Bench {
+        r: Tasks::new(true),
+        card: true,
+        ..Bench::default()
+    };
+    assert!(!b.r.wants_memory(b.now) && b.r.memory(&whole, b.now).is_none());
+    b.r.read(&[Contacts, Calls, Contacts]);
+    assert!(b.r.wants_memory(b.now) && b.r.busy());
+    b.pump();
+    assert_eq!(b.port.0, [Job::Present], "the calls are asked for");
+    // the phone is writing
+    b.now += S;
+    assert_eq!(b.r.memory(&half, b.now), None);
+    assert!(!b.r.wants_memory(b.now) && b.r.wants_memory(b.now + S));
+    b.now += S;
+    let said = b.r.memory(&whole, b.now).expect("a line for the log");
+    assert!(said.contains(": 1,") && !said.contains("Ann"), "{said}");
+    let f = b.r.take_found();
+    assert_eq!(
+        (f.len(), f[0].list, f[0].no_sim, f[0].lost),
+        (1, Contacts, Some(NoSim::NotGiven), 0)
+    );
+    let all = f[0].found.contacts.as_ref().expect("contacts");
+    assert_eq!(
+        (all[0].name.as_str(), all[0].numbers[0].number.as_str()),
+        ("Ann", "123")
+    );
+    let v = b.r.view_changed().expect("a row");
+    let rows: Vec<_> = v.rows.iter().map(|r| (r.list, r.state, r.done)).collect();
+    assert_eq!(
+        rows,
+        [(Contacts, PersonalState::Ready, 1), (Calls, PersonalState::Waiting, 0)]
+    );
+    // the calls end as they would, and no job was for the contacts
+    b.end(up());
+    b.pump();
+    b.end(found());
+    assert!(!b.r.busy() && b.pump().is_none());
+    assert_eq!(b.port.0.len(), 2);
+
+    // asked for again, they are read again: whatever was changed on the phone since is there
+    b.r.read(&[Contacts]);
+    assert!(b.r.wants_memory(b.now));
+    assert!(b.r.memory(&whole, b.now).is_some());
+}
+
+/// What is no store of contacts is said after a while; a stop and a snapshot end the wait at once.
+#[test]
+fn contacts_that_cannot_be_read_from_memory_are_said() {
+    let half = memory(0xFC);
+    let asked = || {
+        let mut r = Tasks::new(true);
+        r.read(&[Contacts]);
+        assert!(r.memory(&half, S).is_none());
+        r
+    };
+    let ended = |mut r: Tasks| {
+        assert!(!r.busy() && !r.wants_memory(100 * S) && r.take_found().is_empty());
+        let row = r.view_changed().expect("a row").rows.remove(0);
+        (row.state, row.why)
+    };
+    let mut r = asked();
+    assert!((2..21).all(|t| r.memory(&half, t * S).is_none()));
+    assert!(r.memory(&half, 21 * S).is_some());
+    assert_eq!(ended(r), (PersonalState::Failed, Some(words::UNREAD.to_owned())));
+    let mut r = asked();
+    assert_eq!(r.stop_reads(), None);
+    assert!(r.memory(&half, 2 * S).is_none());
+    assert_eq!(ended(r), (PersonalState::Stopped, None));
+    let mut r = asked();
+    r.restored();
+    assert_eq!(ended(r), (PersonalState::Failed, Some(words::RESTORED.to_owned())));
+}
+
 /// An install's item and a list take the cable in turn, and neither comes between the jobs of the other.
 #[test]
 fn installs_and_lists_take_turns() {
@@ -858,6 +952,7 @@ fn installs_and_lists_take_turns() {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
         links: links(&[FBUS, IRDA]),
+        memory: false,
     });
     let idle = <[Seen; LINKS]>::default();
     let _ = m.add(vec![
@@ -888,6 +983,7 @@ fn what_waits_for_infrared_holds_nothing_up_on_the_cable() {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
         links: links(&[FBUS, IRDA]),
+        memory: false,
     });
     let idle = <[Seen; LINKS]>::default();
     let card = |n: &str| ContentFile::new(&format!("{n}.vcf"), synth::vcard(n, "Example", "+15550123"));
@@ -927,6 +1023,7 @@ fn an_item_lets_the_cable_go_while_the_phone_starts() {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
         links: links(&[FBUS, IRDA]),
+        memory: false,
     });
     let idle = <[Seen; LINKS]>::default();
     let mut on = idle.clone();
@@ -990,6 +1087,7 @@ fn with_the_usb_cable_in_the_jobs_go_over_usb() {
         product: String::from("RH-20"),
         version: String::from("a4.08"),
         links: links(&[FBUS, IRDA, USB]),
+        memory: false,
     });
     let mut plugged = <[Seen; LINKS]>::default();
     plugged[USB].live = true;

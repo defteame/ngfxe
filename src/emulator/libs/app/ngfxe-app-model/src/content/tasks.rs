@@ -6,6 +6,9 @@
 //! with the cable let go between them, so a phone that is still starting is not slowed by a PC that waits for it. A list
 //! the SIM card keeps a part of waits in the same way until the phone has got to the card, and what needs no card goes on
 //! meanwhile. So does a list the phone refuses while it starts: it may not have got to it yet.
+//!
+//! The contacts of a phone that a question for them can restart are no job: they are read from its memory
+//! ([`Tasks::memory`]), whoever has the cable. A phone that is writing them is looked at again shortly after.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -16,10 +19,11 @@ use ngfxe_pc::fbus::personal::List;
 use ngfxe_pc::job::{Job, JobError, Outcome};
 use ngfxe_pc::virtual_pc::RESTORED;
 use ngfxe_pc::{JobId, Transport, Update, fbus};
+use ngfxe_phonet::store;
 
 use super::flow::PcPort;
 use crate::files::{self, FileHeld, FilesDeleted, FilesDeleting, FolderHeld, FolderMade, LeftOut};
-use crate::personal::{NoSim, PersonalFound, PersonalList, PersonalRow, PersonalState, PersonalView, words};
+use crate::personal::{NoSim, Personal, PersonalFound, PersonalList, PersonalRow, PersonalState, PersonalView, words};
 
 /// How long a starting phone is asked again before its silence is an answer, of its own time.
 const START: Duration = Duration::from_secs(120);
@@ -30,6 +34,10 @@ const CARD: Duration = Duration::from_secs(30);
 /// How long after its start a phone may refuse a list it gives later, of its own time: the phones answer from 0.3 s on, and
 /// refuse their messages and calendar until 1.8 s at the latest. One that refuses a list after this gives it to no PC.
 const YOUNG: Duration = Duration::from_secs(5);
+/// How long after a look that found the phone writing its contacts its memory is looked at again, of its own time.
+const LOOK_AGAIN: Duration = Duration::from_millis(250);
+/// How long it is looked at so before what is there is no store at rest.
+const WRITING: Duration = Duration::from_secs(20);
 
 fn few(n: u64) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
@@ -221,9 +229,20 @@ struct Running {
     started: bool,
 }
 
+/// The contacts, to be read from the phone's memory.
+#[derive(Clone, Copy, Debug, Default)]
+struct Look {
+    /// When the phone was first found writing them, and when they are looked at again.
+    writing: Option<(Duration, Duration)>,
+}
+
 /// What was asked for (module head).
 #[derive(Debug, Default)]
 pub struct Tasks {
+    /// The phone's contacts are read from its memory, and never asked for.
+    in_memory: bool,
+    /// They are to be read there.
+    look: Option<Look>,
     left: VecDeque<Waiting>,
     rows: Vec<PersonalRow>,
     /// The delete that waits or is under way, what it did so far, and whether the person stopped it inside an app.
@@ -246,6 +265,15 @@ pub struct Tasks {
 }
 
 impl Tasks {
+    /// Nothing asked for yet, of a phone whose contacts are read from its memory (`in_memory`) or over its cable.
+    #[must_use]
+    pub fn new(in_memory: bool) -> Tasks {
+        Tasks {
+            in_memory,
+            ..Tasks::default()
+        }
+    }
+
     /// Something new after a pause: the phone may be another, or have restarted.
     fn anew(&mut self) {
         if !self.busy() {
@@ -263,8 +291,9 @@ impl Tasks {
         }
         for &l in lists {
             let task = Task::List(l);
+            let from_memory = self.in_memory && l == PersonalList::Contacts;
             let now = self.running.iter().filter_map(|r| r.task.as_ref());
-            if now.chain(&self.left).any(|w| w.task == task) {
+            if now.chain(&self.left).any(|w| w.task == task) || (from_memory && self.look.is_some()) {
                 continue;
             }
             self.rows.retain(|r| r.list != l);
@@ -275,9 +304,58 @@ impl Tasks {
                 total: 0,
                 why: None,
             });
-            self.left.push_back(Waiting { task, card: None });
+            if from_memory {
+                self.look = Some(Look::default());
+            } else {
+                self.left.push_back(Waiting { task, card: None });
+            }
         }
         self.changed = true;
+    }
+
+    /// Whether the part of the phone's flash that has its contacts is wanted at the phone's time `now`.
+    #[must_use]
+    pub fn wants_memory(&self, now: Duration) -> bool {
+        let due = |l: Look| l.writing.is_none_or(|(_, again)| now >= again);
+        self.look.is_some_and(due)
+    }
+
+    /// The part of the phone's flash that has its contacts (`flash`), as it was at the phone's time `now`: they are read.
+    /// What the phone's log is told of it, never what a contact says.
+    pub fn memory(&mut self, flash: &[u8], now: Duration) -> Option<String> {
+        const LIST: PersonalList = PersonalList::Contacts;
+        let look = self.look.as_mut()?;
+        let read = store::contacts(flash);
+        if read.is_none() {
+            let (since, _) = *look.writing.get_or_insert((now, now));
+            if now.saturating_sub(since) < WRITING {
+                look.writing = Some((since, now + LOOK_AGAIN));
+                return None;
+            }
+        }
+        self.look = None;
+        let Some((contacts, lost)) = read else {
+            self.end(LIST, PersonalState::Failed, Some(words::UNREAD));
+            return Some("its contacts can't be read from its memory".to_owned());
+        };
+        let n = few(contacts.len() as u64);
+        self.found.push(PersonalFound {
+            list: LIST,
+            found: Personal {
+                contacts: Some(contacts),
+                ..Personal::default()
+            },
+            // the phone's own alone are there, and the card's it gives to no computer
+            no_sim: Some(if self.card { NoSim::NotGiven } else { NoSim::Out }),
+            lost,
+        });
+        if let Some(r) = self.row(LIST) {
+            (r.done, r.total) = (n, n);
+        }
+        self.end(LIST, PersonalState::Ready, None);
+        Some(format!(
+            "contacts read from its memory: {n}, and {lost} that could not be read"
+        ))
     }
 
     /// Makes a folder `name` in `into`.
@@ -358,6 +436,7 @@ impl Tasks {
             }
         }
         self.left.retain(|w| !matches!(w.task, Task::List(_)));
+        self.look = None;
         self.changed = true;
         // a phone asked whether it is there for a list that is no longer wanted may be asked for a delete
         let wanted = |r: &&Running| match r.task.as_ref().map(|w| &w.task) {
@@ -371,7 +450,7 @@ impl Tasks {
     /// Whether something waits or is under way.
     #[must_use]
     pub fn busy(&self) -> bool {
-        self.running.is_some() || !self.left.is_empty()
+        self.running.is_some() || !self.left.is_empty() || self.look.is_some()
     }
 
     /// Whether a job of these has the cable, or waits for it.
@@ -498,6 +577,9 @@ impl Tasks {
     /// The phone went back to a snapshot, and its time with it. A job under way is stopped and says so itself; what waits
     /// was asked of another time, and the moment it waited for may be long off.
     pub fn restored(&mut self) {
+        if self.look.take().is_some() {
+            self.end(PersonalList::Contacts, PersonalState::Failed, Some(words::RESTORED));
+        }
         if self.running.is_none() {
             self.fail_all(words::RESTORED, words::RESTORED);
             (self.up, self.asked, self.again) = (false, None, None);

@@ -1049,6 +1049,7 @@ pub static PRODUCT: Product = Product {
             ),
         ),
         lists: Fact::Unknown("its lists are read from its files, none was asked for over a cable"),
+        contacts_in: Fact::Unknown("its lists are read from its files, none was asked for over a cable"),
         card_menu: Fact::c(
             "Menu › Tools › File mngr., then press right to reach the memory card",
             builds!("(V 4.0421.4's menus walked with a card of files in its slot) [C:run]"),
