@@ -246,6 +246,18 @@ pub struct VolumeRef {
     pub code: Fact<u8>,
 }
 
+/// The gain a phone gives its own microphone, the code of the microphone path's second amplifier (`MicGainCtrl`,
+/// 1.5 dB a step), read from the firmware's own writes \[C:run\]. The host's sound goes in as it comes at this gain,
+/// and as much louder or softer at any other.
+#[derive(Clone, Copy, Debug)]
+pub struct MicGain {
+    /// In a call at the ear.
+    pub call: Fact<u8>,
+    /// While it records a video clip (`ngfxe_pmic_uem::Uem::set_clip_gain`). `None`: not read, or as in a call. In the
+    /// machine digest only where it is set.
+    pub clip: Option<Fact<u8>>,
+}
+
 /// A board's setup of its UEM; the default scenario is a charged battery with nothing plugged in. The battery and the
 /// phone's draw are the board's ([`Board::battery`](crate::board::Board::battery),
 /// [`Board::draw_ma`](crate::board::Board::draw_ma)).
@@ -271,12 +283,11 @@ pub struct UemSetup {
     /// early UEM; the 8310's board wires its receiver to MIC3 and gets there by its chip, so it says nothing (saying
     /// [`FmInput::Mic3`] would move its digest). In the machine digest only where it is set.
     pub fm_input: Option<Fact<FmInput>>,
-    /// The gain the phone gives its own microphone in a call, the code of the microphone path's second amplifier
-    /// (`MicGainCtrl`, 1.5 dB a step). With it the machine hears the microphone the phone selects, a headset's too, at
-    /// the gain it sets, its own at this one as the host's sound comes (`ngfxe_pmic_uem::Uem::set_mic_gain`). `None`:
-    /// not recorded, and the companion's model hears its own microphone as the UEM's reference. In the machine digest
-    /// only where it is set.
-    pub mic_gain: Option<Fact<u8>>,
+    /// The gain the phone gives its own microphone. With it the machine hears the microphone the phone selects, a
+    /// headset's too, at the gain it sets, its own at this one as the host's sound comes
+    /// (`ngfxe_pmic_uem::Uem::set_mic_gain`). `None`: not recorded, and the companion's model hears its own microphone
+    /// as the UEM's reference. In the machine digest only where it is set.
+    pub mic_gain: Option<MicGain>,
     /// How far below the phone's other outputs its earpiece is heard, each at its default, in dB, an even number: a
     /// person hears the loudspeaker across a room and the earpiece at the ear alone, and the codes of two amplifiers
     /// don't tell how two transducers compare. `None`: as loud as the others. Not in the machine digest, as
@@ -409,8 +420,11 @@ impl DigestRecord for UemSetup {
         if let Some(scale) = scale {
             w.field("scale", scale);
         }
-        if let Some(gain) = mic_gain {
-            w.field("mic-gain", gain);
+        if let Some(MicGain { call, clip }) = mic_gain {
+            w.field("mic-gain", call);
+            if let Some(clip) = clip {
+                w.field("mic-gain-clip", clip);
+            }
         }
     }
 }

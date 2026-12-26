@@ -94,6 +94,10 @@ phone selects, and its amplifier's gain in 1.5 dB steps.
 - A board may name the gain its phone gives its own microphone in a call (`UemSetup::mic_gain`). At that gain the
   host's sound goes in as it comes, and at any other it is as much louder or softer. A headset's microphone gives a
   smaller signal and the phone gives it more gain; that difference is heard here, for the host's sound is the same.
+- The 6230 takes a call and a voice memo at gain 15, and a video clip at 9 and less for a loud voice [C:run]. The host's
+  sound is as near as ever, so its board names the clip's gain too (`MicGain::clip`): at 9 a clip is made of the sound
+  as it comes [S]. Only for a clip does the phone run its own microphone with no output selected. A call on the
+  loudspeaker, at 9 as well, is sent as much more softly. A headset's microphone is at 15 in a clip too.
 - Without that fact the gain counts from the UEM's own reference, whichever input is selected.
 
 ## The buzzer and the radio

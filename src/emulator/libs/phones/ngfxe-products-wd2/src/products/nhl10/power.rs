@@ -3,8 +3,8 @@
 //! D190 and its connections. The readings describe a charged BL-5C with no accessory inserted.
 
 use ngfxe_desc::companion::uem::{
-    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, SoundOutput, StatusBits, UemSetup,
-    VolumeRef,
+    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, MicGain, SoundOutput, StatusBits,
+    UemSetup, VolumeRef,
 };
 use ngfxe_desc::light::{self, Light, LightKind, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::{Companion, CompanionSetup, Endpoint, Ev, Fact, Link, LinkKind, NetRole};
@@ -117,7 +117,10 @@ static SETUP: UemSetup = UemSetup {
     thermometer: None,
     buzzer: None,
     fm_input: None,
-    mic_gain: Some(Fact::c(13, SOUND_RUN)),
+    mic_gain: Some(MicGain {
+        call: Fact::c(13, SOUND_RUN),
+        clip: None,
+    }),
     earpiece_below_db: Some(Fact::s(6, EARPIECE)),
     volume: &VOLUME,
     scale: Some(Fact::c(

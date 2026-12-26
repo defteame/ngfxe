@@ -452,6 +452,54 @@ fn uemek_codec_control_follows_the_microphone_the_phone_selects() {
     b.round_trip_at_end();
 }
 
+/// A board that names another gain for a video clip: that one is the reference while the phone's own microphone is on
+/// with no way out for a sound, and the call's in every other state, a clip with a headset in among them. The values
+/// are the 6230's, by what it does: device 2's `0x15`, `0x16` and `0x17` \[C:run\].
+#[test]
+fn a_video_clip_has_a_gain_of_its_own() {
+    use ngfxe_pmic_uem::audio::{CODEC_ON, MIC_ON, MIC_REFERENCE};
+    let mut b = uemek_bench("uemek-clip");
+    b.uem[0].set_headset(&mut b.ctx, true);
+    // six steps of 1.5 dB below the reference: code 9 where the board's is 15
+    let softer = 0x0C60;
+    let states = |clip| {
+        [
+            ("a call", [0x3CD5, 0x64C6, 0x0FEA], CODEC_ON | MIC_ON | MIC_REFERENCE),
+            (
+                "a call on the loudspeaker",
+                [0x24D5, 0x6339, 0x0FE3],
+                CODEC_ON | MIC_ON | softer,
+            ),
+            ("the voice recorder", [0x3C95, 0x6484, 0x0FE6], MIC_ON | MIC_REFERENCE),
+            (
+                "a video clip's first moments",
+                [0x24D5, 0x6339, 0x0FE6],
+                CODEC_ON | MIC_ON | clip,
+            ),
+            ("a video clip", [0x2495, 0x6339, 0x0FE6], MIC_ON | clip),
+            // four steps lower
+            (
+                "a loud voice in a clip",
+                [0x1495, 0x6339, 0x0FE6],
+                MIC_ON | (clip - 0x0040),
+            ),
+            ("a clip with a headset in", [0x3C95, 0x4084, 0x0FEE], MIC_ON | 0x08C0),
+            ("the clip played", [0x2455, 0x6339, 0x0FE3], CODEC_ON | softer),
+        ]
+    };
+    b.uem[0].set_mic_gain(Some(15));
+    for (own, clip) in [(None, softer), (Some(9), MIC_REFERENCE)] {
+        b.uem[0].set_clip_gain(own);
+        for (what, regs, want) in states(clip) {
+            for (r, v) in (0x15..).zip(regs) {
+                b.wr2(r, v, PC_AUDIO);
+            }
+            assert_eq!(b.uem[0].codec_control(), want, "{what}, the clip's gain {own:?}");
+        }
+    }
+    b.round_trip_at_end();
+}
+
 /// The FM receiver's route (`Uem::fm_route`): on the UEMEK, device 2's `0x16` selecting input 7 as 3.17 sets it while
 /// its radio plays, and no other input (the idle's 2, a call's 3, the loop's 0); on the UEM, `AudioCtrlR` with bits
 /// 13-8 clear as 06.34 sets it, and not a call's or the idle's values. Device 1's `AudioCtrlR` is not the UEMEK's

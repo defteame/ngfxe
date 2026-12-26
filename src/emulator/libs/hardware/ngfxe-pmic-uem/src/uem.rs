@@ -117,6 +117,9 @@ pub struct Uem {
     /// `MicGainCtrl` as the phone sets it for its own microphone, where the board records it ([`Uem::set_mic_gain`]).
     #[skip(wiring)]
     pub(crate) mic_gain: Option<u8>,
+    /// ... and in a video clip, where that is another ([`Uem::set_clip_gain`]).
+    #[skip(wiring)]
+    pub(crate) clip_gain: Option<u8>,
     /// The last value written to each register's write port.
     #[state]
     pub reg: [u16; NREGS],
@@ -373,6 +376,7 @@ impl Uem {
             klight_by_level: false,
             fm_by_mic3: false,
             mic_gain: None,
+            clip_gain: None,
             reg: [0; NREGS],
             secr: SecurityResponse([0x0001, 0, 0, 0]),
             status_set: 0,
@@ -530,6 +534,12 @@ impl Uem {
     /// section holds it.
     pub fn set_mic_gain(&mut self, own: Option<u8>) {
         self.mic_gain = own;
+    }
+
+    /// The gain the phone gives its own microphone while it records a video clip, `MicGainCtrl`'s code, where that is
+    /// another than in a call ([`Uem::set_mic_gain`]). `None`, as built: the call's. A board's wiring, as the call's is.
+    pub fn set_clip_gain(&mut self, own: Option<u8>) {
+        self.clip_gain = own;
     }
 
     /// Connects UEMINT to the fabric as `source`. Unconnected, the UEM still latches and answers; it raises nothing.

@@ -249,8 +249,9 @@ const PAUSE: Words = Words {
 
 /// The player's time, top right: its first column and row, and its size.
 const TIME: [usize; 4] = [104, 0, 24, 12];
-/// A clip's sound counts as heard above this RMS (full scale 32767): its speech measures some 2,000 to 6,400 in half
-/// seconds, the codec's quiet under 100 \[C:run: 05.50\].
+/// A clip's sound counts as heard above this RMS (full scale 32767): the part listened to measures some 2,100 at the
+/// player's own volume, the codec's quiet under 100. Recorded softer by the phone's lower gain for a clip, it was 760
+/// \[C:run: 05.50\].
 const CLIP_RMS: f64 = 1_000.0;
 
 /// The camera's picture on the glass: its first column and row, and its size.

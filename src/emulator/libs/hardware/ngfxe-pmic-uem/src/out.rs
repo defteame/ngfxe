@@ -259,6 +259,13 @@ impl Uem {
     /// it sets it \[S: a headset's microphone as sensitive as the phone's\]. Without the board's gain a UEMEK gives
     /// [`crate::audio::MIC_REFERENCE`], the internal microphone's as the UEM's driver programs it \[S\].
     ///
+    /// A phone may give its own microphone another gain in a video clip than in a call. The host's sound is as near as
+    /// ever, so a board can name the clip's gain too ([`Uem::set_clip_gain`]): it is the reference while the phone's
+    /// own microphone is on and no output is selected. The 6230 sets the chip so for a clip alone: in a call and in its
+    /// voice recorder an output is selected \[C:run\]. That the host's sound then goes in as it comes is chosen
+    /// \[S\]: a clip and a voice memo of one voice are played about as loud as each other. A loud voice the phone
+    /// still turns down, by its own lower codes, and a headset's microphone has the call's gain in a clip too.
+    ///
     /// This is the control with no accessory on the accessory line; a node with one there asks
     /// [`Uem::codec_control_with`].
     #[must_use]
@@ -286,10 +293,12 @@ impl Uem {
                 sound | mic | (input & 4) << 12 | (input & 3) << 10 | gain
             }
         };
-        let Some(own) = self.mic_gain else {
+        let Some(call) = self.mic_gain else {
             return set;
         };
         // MicSel 3 is MIC1, 1 and 2 are MIC2
+        let clip = set & (MIC_ON | MIC_SEL) == MIC_ON | 0x0C00 && self.sound_out().is_none();
+        let own = self.clip_gain.filter(|_| clip).unwrap_or(call);
         let connected = match set & MIC_SEL {
             0x0C00 => true,
             0x0400 | 0x0800 => self.headset_present || accessory,

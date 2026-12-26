@@ -33,8 +33,8 @@
 //! and one retail unit measured with a probe (`survey:rh51-handset`).
 
 use ngfxe_desc::companion::uem::{
-    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, SoundOutput, StatusBits, UemSetup,
-    VolumeRef,
+    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, MicGain, SoundOutput, StatusBits,
+    UemSetup, VolumeRef,
 };
 use ngfxe_desc::light::{self, Light, LightKind, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
@@ -523,7 +523,10 @@ static UEM_SETUP: UemSetup = UemSetup {
     thermometer: None,
     buzzer: None,
     fm_input: None,
-    mic_gain: Some(Fact::c(13, SOUND_RUN)),
+    mic_gain: Some(MicGain {
+        call: Fact::c(13, SOUND_RUN),
+        clip: None,
+    }),
     earpiece_below_db: Some(Fact::s(6, EARPIECE)),
     volume: &VOLUME,
     scale: Some(Fact::c(

@@ -29,8 +29,8 @@ pub mod content;
 pub mod keypad;
 
 use ngfxe_desc::companion::uem::{
-    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, SoundOutput, StatusBits, UemSetup,
-    VolumeRef,
+    AdcReading, AdcScale, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, MicGain, SoundOutput, StatusBits,
+    UemSetup, VolumeRef,
 };
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::tiku::{PinUse, TikuPin, TikuPoint};
@@ -408,7 +408,10 @@ static UEM_SETUP: UemSetup = UemSetup {
     thermometer: None,
     buzzer: None,
     fm_input: None,
-    mic_gain: Some(Fact::c(15, CALL_RUN)),
+    mic_gain: Some(MicGain {
+        call: Fact::c(15, CALL_RUN),
+        clip: Some(Fact::c(9, CLIP_RUN)),
+    }),
     earpiece_below_db: Some(Fact::s(6, EARPIECE)),
     volume: &VOLUME,
     scale: Some(Fact::c(
@@ -435,6 +438,14 @@ const CALL_RUN: &str = "ngfxe:src/emulator/apps/ngfxe-cli (`ngfxe run --uem-log 
                         during it, the FM radio and an MP3 through the headset; device 2's audio registers logged). \
                         The microphone's gain code is 15 in the call on the phone's own microphone and on the \
                         headset's, 9 on the loudspeaker [C:run]";
+
+/// Where the microphone's gain in a recording was read.
+const CLIP_RUN: &str = "ngfxe:tests/tests/tiku_devices.rs (05.50 from its idle screen: a video clip and a voice memo \
+                        of one sound at the microphone recorded and played, a call at the ear and on the loudspeaker; \
+                        device 2's 0x15 to 0x17 read in each). The clip is recorded at gain code 9, less for a loud \
+                        voice, with no output selected, the memo at 15 with the earpiece selected; played back they \
+                        are about as loud as each other where the clip's 9 goes in as the call's 15 does. With a \
+                        headset in, a clip is recorded at 15 [C:run]";
 
 /// Why the earpiece is heard below the other outputs.
 const EARPIECE: &str = "ngfxe:src/emulator/libs/hardware/ngfxe-pmic-uem/src/level.rs (chosen: a call on the \

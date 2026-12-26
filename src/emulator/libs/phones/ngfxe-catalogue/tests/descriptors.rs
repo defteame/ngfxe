@@ -31,7 +31,7 @@ use ngfxe_desc::companion::ccont::CcontFacts;
 use ngfxe_desc::companion::retu::RetuFacts;
 use ngfxe_desc::companion::tahvo::TahvoFacts;
 use ngfxe_desc::companion::uem::{
-    AdcReading, ChargerLevels, HeadsetLevels, SoundOutput, UemFacts, UemSetup, UemThermometer, VolumeRef,
+    AdcReading, ChargerLevels, HeadsetLevels, MicGain, SoundOutput, UemFacts, UemSetup, UemThermometer, VolumeRef,
 };
 use ngfxe_desc::media::{MediaKind, MediaSlot};
 use ngfxe_desc::soc::mad::{MadPoint, MadRevFacts};
@@ -849,8 +849,11 @@ impl Walker {
         if let Some(f) = scale {
             self.fact(&format!("{what}.scale"), f);
         }
-        if let Some(f) = mic_gain {
-            self.fact(&format!("{what}.mic_gain"), f);
+        if let Some(MicGain { call, clip }) = mic_gain {
+            self.fact(&format!("{what}.mic_gain.call"), call);
+            if let Some(f) = clip {
+                self.fact(&format!("{what}.mic_gain.clip"), f);
+            }
         }
         if let Some(f) = earpiece_below_db {
             self.fact(&format!("{what}.earpiece_below_db"), f);
