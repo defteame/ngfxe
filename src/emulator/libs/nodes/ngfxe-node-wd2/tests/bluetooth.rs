@@ -276,7 +276,7 @@ fn the_air_s_port_comes_with_the_module() {
     }
 }
 
-/// The reset's release: CTS falls and the chip's wake-up line rises 2 ms later, raising lines 1 and 4. The link's
+/// The reset's release: CTS falls and the chip's wake-up line rises 5 ms later, raising lines 1 and 4. The link's
 /// configuration out through the transmit ring, whose interrupt comes at the sixteenth byte and so not yet, and back
 /// through the receive ring, whose interrupt comes at a pair, its second byte's bit 5 set. The packet after it brings
 /// the transmit interrupt.

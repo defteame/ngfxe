@@ -11,8 +11,10 @@
 //! it has made room (`0x503EBE34`, `0x503ED518`). It holds RTS high while the chip sleeps: once the chip's wake-up line
 //! has risen it empties its port's rings, and only then lowers RTS (`0x503EC438`, `0x503EC988`), so what came before is
 //! lost. The chip therefore begins a packet only with RTS low, [`ANSWER_US`] after the one before it, so that the host
-//! has raised its RTS at that one's header; a packet begun goes whole whatever RTS says \[D: a chip that paused there
-//! would wait for the driver's timer in every packet\].
+//! has raised its RTS at that one's header; a packet begun goes whole whatever RTS says \[D; C:run: the driver raises
+//! RTS at the first pair and lowers it after fourteen bytes, at its read's end or by a timer of 32 ms. With a chip that
+//! stops up to twelve bytes behind the one under way, the 7610 waits for that timer at every pair, or its RTS stays
+//! high, and Bluetooth never comes on\].
 //!
 //! # The link
 //!
@@ -50,9 +52,9 @@
 //!
 //! Started, the chip sleeps while the host's wake-up line is low and it has nothing to send: CTS high, its host wake-up
 //! line low. The driver lowers its line after 3 s without a packet and raises it before the next. The chip wakes
-//! 2 ms after that line's rise, or on its own with something to send: CTS low, its host wake-up line high \[D: the
-//! time\]. The driver holds the phone's deep sleep off while that line is high (`0x503EC438`). The 6230's module stays
-//! awake a while after its last byte ([`Config::stays_us`]).
+//! [`WAKE_US`] after that line's rise, or on its own with something to send: CTS low, its host wake-up line high. The
+//! driver holds the phone's deep sleep off while that line is high (`0x503EC438`). The 6230's module stays awake a
+//! while after its last byte ([`Config::stays_us`]).
 //!
 //! A chip that wakes a host at rest, its wake-up line low, gives it a while before the packet ([`Config::wakes_us`]).
 //! The 7610's driver sets its port up afresh at the chip's line's rise, what the port held gone (4.0421.4's
@@ -135,16 +137,19 @@ pub const LOCAL_VERSION: [u8; 8] = [0x01, 0x00, 0x00, 0x01, 0x0A, 0x00, 0x00, 0x
 /// \[S\].
 pub const FEATURES: [u8; 8] = [0xFF, 0xFF, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00];
 
-/// The reset's release to CTS's fall: the chip's boot \[D\].
-pub const BOOT_US: u64 = 2_000;
+/// The reset's release to CTS's fall: the chip's boot. The family's next chip waits 5 ms in hardware after it has asked
+/// for its clock, before any of its firmware runs \[S: CSR's BC417143B-ds-001P, 11.2.4\]; this one is taken to do the
+/// same, after a warm reset too, and what its firmware needs after that is left out \[D\].
+pub const BOOT_US: u64 = 5_000;
 /// A packet's answer out to CTS's rise, that rise to its fall, and that fall to a restart \[D\].
 pub const BUSY_US: u64 = 1_000;
 /// The 7610's chip's host wake-up line's rise to the packet it woke its host for ([`Config::wakes_us`]) \[D: a chosen
 /// value. The driver's code only bounds it from below: the packet comes after the port is set up, a fraction of a
 /// millisecond. What the chip's datasheet gives between the two, or both lines measured on a real 7610, replaces it\].
 pub const WAKES_US: u64 = 5_000;
-/// The host's wake-up line's rise to CTS's fall \[D\].
-pub const WAKE_US: u64 = 2_000;
+/// The host's wake-up line's rise to CTS's fall: the chip asleep has let its clock go, and the same wait is behind its
+/// request for it ([`BOOT_US`]).
+pub const WAKE_US: u64 = 5_000;
 /// A packet taken to its answer's first byte \[D: the 6230's stack flushes its port's ring just after it sends\].
 pub const ANSWER_US: u64 = 500;
 /// The link's answer, or a restart, to the ready event \[D: after the host has taken the answer to its type 7\].

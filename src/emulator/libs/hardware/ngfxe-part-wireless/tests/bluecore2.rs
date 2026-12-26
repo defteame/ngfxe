@@ -166,7 +166,7 @@ fn page(m: &mut BlueCore2) {
 /// Its Connection Request: the caller, its class, a data link; padded.
 const REQUEST: [u8; 14] = [4, 4, 10, 9, 9, 9, 9, 9, 9, 4, 1, 2, 1, 0];
 
-/// In reset the chip holds CTS high and its wake-up line low and takes nothing; 2 ms after the release both change.
+/// In reset the chip holds CTS high and its wake-up line low and takes nothing; 5 ms after the release both change.
 #[test]
 fn the_reset_holds_it_and_its_boot_lowers_cts() {
     let (mut m, mut h) = Host::new();
@@ -239,7 +239,7 @@ fn the_controller_has_the_address_written() {
     assert_eq!(m.sends_from(), None);
 }
 
-/// Started, it sleeps while the host's wake-up line is low, wakes 2 ms after its rise, and wakes on its own for what
+/// Started, it sleeps while the host's wake-up line is low, wakes 5 ms after its rise, and wakes on its own for what
 /// comes from the air: its line wakes the host, whose RTS is high until its port is ready for the packet.
 #[test]
 fn sleep_and_wake_on_the_lines_and_from_the_air() {

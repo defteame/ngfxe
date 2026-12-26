@@ -24,7 +24,7 @@ use ngfxe_node_tiku::bluetooth::BtPins;
 use ngfxe_node_tiku::map::ACCIF;
 use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts};
 use ngfxe_part_wireless::bc213143a::STAYS_US;
-use ngfxe_part_wireless::bluecore2::{ANSWER_US, BOOT_US, BUSY_US, READY_US};
+use ngfxe_part_wireless::bluecore2::{ANSWER_US, BOOT_US, BUSY_US, READY_US, WAKE_US};
 use ngfxe_products_tiku::products::rh12::{RH12_0660, RH12_0720};
 
 /// Master ticks a step.
@@ -197,6 +197,10 @@ const WARM_RESET: [u8; 23] = [
     0x01, 0x00, 0xFC, 0x13, 0xC2, 0x02, 0x00, 0x09, 0x00, 0x00, 0x00, 0x02, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00,
 ];
+/// The steps from the reset's release to a started module, and a little.
+const BOOTED: u64 = BOOT_US * MS / 1_000 + MS;
+/// The steps a sleeping module takes to wake, and a little.
+const AWAKE: u64 = WAKE_US * MS / 1_000 + MS;
 /// The steps from the warm reset's packet to the ready event: its pulse, the restart behind it, and a little.
 const RESTART: u64 = (3 * BUSY_US + BOOT_US + READY_US) * MS / 1_000 + MS;
 /// The steps the module stays awake behind a packet, and a little.
@@ -231,7 +235,7 @@ fn the_6230_s_boards_fit_the_module_on_its_lines() {
     }
 }
 
-/// The reset's release: CTS falls 2 ms later and the module's wake-up line rises, raising lines 2 and 3. The link's
+/// The reset's release: CTS falls 5 ms later and the module's wake-up line rises, raising lines 2 and 3. The link's
 /// configuration out through the transmit ring (its pointers in bytes, its interrupt as it empties) and back through
 /// the receive ring (its interrupt per word), bytes 2 and 7 set; CTS busy 1 ms after the answer is taken, free 1 ms
 /// later.
@@ -244,7 +248,7 @@ fn the_link_s_first_packet_both_ways_through_the_port() {
         "in reset: CTS high, its wake-up line low"
     );
     w16(&mut n, PUP + pup::PSR1, 1 << 15);
-    run(&mut n, 2 * MS - 200);
+    run(&mut n, BOOT_US * MS / 1_000 - 200);
     assert!(level(&n, 16));
     run(&mut n, 400);
     assert!(!level(&n, 16) && level(&n, 12), "booted");
@@ -275,7 +279,7 @@ fn the_start_then_sleep_and_wake_on_the_lines() {
     let mut n = node();
     set_up(&mut n);
     w16(&mut n, PUP + pup::PSR1, 1 << 15);
-    run(&mut n, 3 * MS);
+    run(&mut n, BOOTED);
     send(&mut n, &LINK, MS);
     assert_eq!(receive(&mut n).len(), LINK.len());
     run(&mut n, 2 * MS);
@@ -311,9 +315,9 @@ fn the_start_then_sleep_and_wake_on_the_lines() {
     run(&mut n, STAYS);
     assert!(level(&n, 16) && !level(&n, 12), "asleep");
     assert!(took(&mut n, LINE2) && took(&mut n, LINE3));
-    // high again: awake 2 ms later
+    // high again: awake 5 ms later
     w16(&mut n, PUP + pup::PSR1, 1 << 13);
-    run(&mut n, 2 * MS - 200);
+    run(&mut n, WAKE_US * MS / 1_000 - 200);
     assert!(level(&n, 16));
     run(&mut n, 400);
     assert!(!level(&n, 16) && level(&n, 12), "awake");
@@ -331,7 +335,7 @@ fn a_caller_wakes_the_module_and_waits_for_rts() {
     assert_eq!(names, ["fbus", "ir", "bt"]);
     set_up(&mut n);
     w16(&mut n, PUP + pup::PSR1, 1 << 15);
-    run(&mut n, 3 * MS);
+    run(&mut n, BOOTED);
     // the address's words, a byte of each unused
     let mut key = ADDRESS_KEY;
     (key[22], key[26]) = (0, 0);
@@ -366,7 +370,7 @@ fn a_caller_wakes_the_module_and_waits_for_rts() {
     assert_eq!(n.port_send(2, &bytes), bytes.len());
     // as the runner has it after a port's bytes
     n.end_quiet(false);
-    run(&mut n, 3 * MS);
+    run(&mut n, AWAKE);
     assert!(!level(&n, 16) && level(&n, 12), "awake");
     assert_eq!((n.port_pending(2), waiting(&mut n)), (0, 0));
     w16(&mut n, PUP + pup::PCR2, 1 << 6);
@@ -380,7 +384,7 @@ fn request_3_moves_words_and_leaves_the_last() {
     let mut n = node();
     set_up(&mut n);
     w16(&mut n, PUP + pup::PSR1, 1 << 15);
-    run(&mut n, 3 * MS);
+    run(&mut n, BOOTED);
     let sdram = {
         let f = n.fab();
         f.view
@@ -455,7 +459,7 @@ fn its_sections_may_be_absent_and_a_machine_without_them_refuses_them_plainly() 
     let mut a = node();
     set_up(&mut a);
     w16(&mut a, PUP + pup::PSR1, 1 << 15);
-    run(&mut a, 3 * MS);
+    run(&mut a, BOOTED);
     send(&mut a, &LINK, MS);
     let (without, map) = registry(&a, |s| !is_bt(s));
     let bytes = without.save(&mut Source { node: &mut a, map }).unwrap();
