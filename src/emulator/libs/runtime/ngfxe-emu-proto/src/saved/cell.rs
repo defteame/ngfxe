@@ -205,8 +205,9 @@ impl From<CellWire<InternetWire>> for CellOptions {
             relay,
             stream: false,
             services: false,
-            // held by name (`super::named`)
+            // both held by name (`super::named`)
             mail: false,
+            sync: false,
             // a header of an earlier format ran without the time; format 21 gives it after the header
             time: crate::options::NetTime::BEFORE,
             // format 22 says so after the time where they were off

@@ -558,7 +558,7 @@ fn ip_services(cell: &VnetCell) -> ngfxe_ipnet::Services {
         relay: cell.relay && cell.gprs && cell.internet == Internet::Host,
         stream: cell.stream && cell.gprs && cell.internet != Internet::Off,
         mail: cell.mail && cell.gprs && cell.internet != Internet::Off,
-        sync: false,
+        sync: cell.sync && cell.gprs && cell.internet != Internet::Off,
     }
 }
 

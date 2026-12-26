@@ -156,3 +156,20 @@ fn the_mail_service_needs_the_internet_on_a_gprs_cell() {
     }
     assert!(!run("gprs=1,internet=operator,mail=off").expect("off").net.cell.mail);
 }
+
+/// The Sync service: the same, by its own name.
+#[test]
+fn the_sync_service_needs_the_internet_on_a_gprs_cell() {
+    let run = |net: &str| native::parse_run(["ngfxe run", "--net", net, "img.bin"]);
+    for net in ["gprs=1,internet=operator,sync=on", "gprs=1,internet=host,sync=on"] {
+        let o = run(net).expect(net);
+        assert!(o.net.cell.sync && o.net.cell.sync_on(), "{net}");
+    }
+    for net in ["gprs=1,sync=on", "internet=operator,sync=on"] {
+        let e = run(net).expect_err(net).to_string();
+        assert!(
+            e.contains("the Sync service needs the operator's internet on a GPRS cell"),
+            "{net}: {e}"
+        );
+    }
+}

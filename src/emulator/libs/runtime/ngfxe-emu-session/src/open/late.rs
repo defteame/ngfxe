@@ -256,6 +256,7 @@ pub(super) fn cell_of(c: &CellOptions) -> VnetCell {
         services: c.services,
         broadcast: c.broadcast,
         mail: c.mail_on(),
+        sync: c.sync_on(),
         time: c.time.on,
         start: c.time.start_2000(),
         zone_q: c.time.zone_q,

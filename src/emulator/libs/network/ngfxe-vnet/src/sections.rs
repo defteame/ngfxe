@@ -37,11 +37,13 @@ pub enum NetSection {
     Broadcast,
     /// `net.mail`: the operator's mail service, with its internet and `mail=on`.
     Mail,
+    /// `net.sync`: the operator's Sync service, with its internet and `sync=on`.
+    Sync,
 }
 
 impl NetSection {
     /// Every section, in the order the node registers them.
-    pub const ALL: [NetSection; 11] = [
+    pub const ALL: [NetSection; 12] = [
         NetSection::Net,
         NetSection::Ota,
         NetSection::Ip,
@@ -53,6 +55,7 @@ impl NetSection {
         NetSection::Services,
         NetSection::Broadcast,
         NetSection::Mail,
+        NetSection::Sync,
     ];
 
     /// Its key as the node registers it (`ngfxe_bts::Network::sections`): its place in [`NetSection::ALL`].
@@ -82,6 +85,7 @@ impl NetSection {
             NetSection::Services => crate::services::SECTION,
             NetSection::Broadcast => crate::broadcast::SECTION,
             NetSection::Mail => ngfxe_ipnet::mail::SECTION,
+            NetSection::Sync => ngfxe_ipnet::sync::SECTION,
         }
     }
 }
@@ -104,6 +108,7 @@ impl Vnet {
             (NetSection::Services, self.services.is_some()),
             (NetSection::Broadcast, self.broadcast.is_some()),
             (NetSection::Mail, gprs && ip.mail),
+            (NetSection::Sync, gprs && ip.sync),
         ]
         .into_iter()
         .filter_map(|(s, on)| on.then_some(s))
@@ -155,6 +160,11 @@ impl Vnet {
                     m.visit(v);
                 }
             }
+            NetSection::Sync => {
+                if let Some(s) = self.user_plane.ip.sync_mut() {
+                    s.visit(v);
+                }
+            }
         }
     }
 }
@@ -171,8 +181,9 @@ mod tests {
     fn the_sections_are_the_registration_of_record() {
         for gprs in [false, true] {
             for internet in Internet::ALL {
-                for on in 0..64 {
-                    let [poc, relay, stream, services, broadcast, mail] = [1, 2, 4, 8, 16, 32].map(|b| on & b != 0);
+                for on in 0..128 {
+                    let [poc, relay, stream, services, broadcast, mail, sync] =
+                        [1, 2, 4, 8, 16, 32, 64].map(|b| on & b != 0);
                     let cell = VnetCell {
                         gprs,
                         internet,
@@ -182,6 +193,7 @@ mod tests {
                         services,
                         broadcast,
                         mail,
+                        sync,
                         ..VnetCell::default()
                     };
                     let n = Vnet::new(&NetConfig::new(cell, 26_000_000));
@@ -218,6 +230,9 @@ mod tests {
                     if gprs && mail && on {
                         want.push("net.mail");
                     }
+                    if gprs && sync && on {
+                        want.push("net.sync");
+                    }
                     let got: Vec<_> = n.sections().map(|s| s.leaf().name).collect();
                     assert_eq!(got, want, "{cell:?}");
                 }
@@ -248,6 +263,7 @@ mod tests {
             NetSection::Services,
             NetSection::Broadcast,
             NetSection::Mail,
+            NetSection::Sync,
         ] {
             let mut w = ngfxe_emu_state::Saver::new(s.leaf().name);
             n.visit_section(s, &mut w);

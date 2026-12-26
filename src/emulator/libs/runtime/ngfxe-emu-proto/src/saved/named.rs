@@ -96,6 +96,15 @@ pub(super) const NAMED: &[Named] = &[
             Some(())
         },
     },
+    // the operator's Sync service, likewise
+    Named {
+        name: "net.sync",
+        get: |o| o.net.cell.sync.then(|| put(&true)).flatten(),
+        set: |o, b| {
+            o.net.cell.sync = take(b)?;
+            Some(())
+        },
+    },
 ];
 
 /// `value` in postcard, for [`Named::get`].

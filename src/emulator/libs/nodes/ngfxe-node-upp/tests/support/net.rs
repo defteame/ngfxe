@@ -36,6 +36,7 @@ pub(crate) const EVERY: &[Leaf] = &[
     leaf!("net.services", 1),
     leaf!("net.broadcast", 1),
     leaf!("net.mail", 1),
+    leaf!("net.sync", 1),
 ];
 
 /// A quiet network: a carrier and a frame clock with nothing on them.

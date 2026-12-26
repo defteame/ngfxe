@@ -72,8 +72,8 @@ fn bad(flag: &'static str, value: &str, reason: impl Into<String>) -> NativeErro
     }
 }
 
-/// Refuses the relay unless the internet goes through this computer on a GPRS cell, and the streaming server
-/// and the mail service unless the operator's internet is on a GPRS cell. Out of line, after the options are built:
+/// Refuses the relay unless the internet goes through this computer on a GPRS cell, and the streaming server and the
+/// mail and Sync services unless the operator's internet is on a GPRS cell. Out of line, after the options are built:
 /// their builder's frame is at the stack-size lint's limit.
 #[inline(never)]
 fn relay_needs(c: &ngfxe_emu_proto::options::CellOptions) -> Result<(), NativeError> {
@@ -96,6 +96,13 @@ fn relay_needs(c: &ngfxe_emu_proto::options::CellOptions) -> Result<(), NativeEr
             "--net",
             "mail=on",
             "the mail service needs the operator's internet on a GPRS cell: --net gprs=1,internet=operator,mail=on",
+        ));
+    }
+    if c.sync && !c.mail_possible() {
+        return Err(bad(
+            "--net",
+            "sync=on",
+            "the Sync service needs the operator's internet on a GPRS cell: --net gprs=1,internet=operator,sync=on",
         ));
     }
     Ok(())
@@ -288,9 +295,11 @@ pub struct SessionArgs {
     /// to the internet through this computer, with gprs=1 and internet=host -- the public internet only, never mail;
     /// stream=on or off: the operator's streaming server (rtsp://operator), its own clip only, with gprs=1 and the
     /// internet; mail=on or off: the operator's mail service (mail.operator by SMTP, POP3 and IMAP4), one mailbox
-    /// inside the emulated network, with gprs=1 and the internet; settings=on or off: with the internet, the operator
-    /// sends its settings by itself after the phone first registers, or only when asked; services=on or off: call
-    /// divert, call waiting with a second call, call barring, delivery reports and service codes such as *100#; push=on
+    /// inside the emulated network, with gprs=1 and the internet; sync=on or off: the operator's Sync service
+    /// (sync.operator, SyncML) for the phone's contacts, calendar and tasks, with the same; settings=on or off:
+    /// with the internet, the operator sends its settings by itself after the phone first registers, or only when
+    /// asked; services=on or off: call divert, call waiting with a second call, call barring, delivery reports and
+    /// service codes such as *100#; push=on
     /// or off: with the internet, the operator's service messages (--service-in), texts for a program's port
     /// (--port-in) and special texts (--smart-in); broadcast=on or off: cell broadcast (--broadcast-in), whose texts
     /// every phone in the cell receives; time=on or off: the network sends its time after each registration, from
@@ -873,7 +882,7 @@ fn network(
                 "--net",
                 n,
                 "want off, or KEY=VAL,...: arfcn bsic plmn lac ci rxlev name short answer gprs rac internet content poc \
-                 relay stream mail push broadcast services settings ber seed speech codec cs slots",
+                 relay stream mail sync push broadcast services settings ber seed speech codec cs slots",
             ));
         }
     }

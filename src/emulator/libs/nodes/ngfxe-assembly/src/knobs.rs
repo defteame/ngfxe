@@ -70,6 +70,8 @@ pub struct CellFields<'a> {
     pub broadcast: bool,
     /// `mail`: the operator's mail service (needs `internet` on a GPRS cell).
     pub mail: bool,
+    /// `sync`: the operator's Sync service (needs the same).
+    pub sync: bool,
     /// `time`: MM INFORMATION carries the network's time.
     pub time: bool,
     /// `clock`: the network's clock as the run begins (a boot, or a snapshot restored), seconds after 2000-01-01 00:00
@@ -107,6 +109,7 @@ pub fn vnet_cell(f: &CellFields<'_>) -> VnetCell {
         services: f.services,
         broadcast: f.broadcast,
         mail: f.mail,
+        sync: f.sync,
         time: f.time,
         zone_q: f.zone_q,
         dst: f.dst,
@@ -198,6 +201,7 @@ mod air_tests {
                 relay: d.relay,
                 stream: d.stream,
                 mail: d.mail,
+                sync: d.sync,
                 settings: d.settings,
                 services: d.services,
                 broadcast: d.broadcast,

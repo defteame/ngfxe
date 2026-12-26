@@ -99,6 +99,9 @@ pub struct VnetCell {
     /// The operator's mail service (`mail=on`, off by default), with its internet on a GPRS cell: SMTP, POP3 and IMAP4
     /// on the gateway, one mailbox (`ngfxe_ipnet::mail`, section `net.mail`). Mail goes nowhere outside the machine.
     pub mail: bool,
+    /// The operator's Sync service (`sync=on`, off by default), with its internet on a GPRS cell
+    /// (`ngfxe_ipnet::sync`, section `net.sync`).
+    pub sync: bool,
     /// The network's time at machine tick 0, seconds after 2000-01-01 00:00 UTC: [`VnetCell::epoch`] by default, or the
     /// clock given (`clock=`, the computer's clock as the phone starts in the apps), which is the time at the run's
     /// first tick instead ([`VnetCell::start_given`]). Its clock runs from here with the machine's
@@ -204,6 +207,7 @@ impl Default for VnetCell {
             services: false,
             broadcast: false,
             mail: false,
+            sync: false,
             start: 9497 * 86400,
             start_given: false,
             zone_q: 0,

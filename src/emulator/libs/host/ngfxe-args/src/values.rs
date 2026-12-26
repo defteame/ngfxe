@@ -161,6 +161,7 @@ pub fn abort_at(spec: &str) -> Option<AbortAt> {
 /// - `broadcast` (`on`, `off`: cell broadcast);
 /// - `services` (`on`, `off`: call divert, call waiting, call barring and service codes);
 /// - `mail` (`on`, `off`: the operator's mail service, which needs the internet on a GPRS cell; the caller checks);
+/// - `sync` (`on`, `off`: the operator's Sync service, which needs the same);
 /// - the network's time: `time` (`on`, the default, or `off`: MM INFORMATION carries it after each registration),
 ///   `clock` (seconds since 1970-01-01 00:00 UTC, 2000 to 2099: when the network's clock starts; by default
 ///   2026-01-01 00:00 UTC), `zone` (`+HH:MM` or `-HH:MM`, quarter hours from −12:00 to +14:00, daylight saving
@@ -281,18 +282,14 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
                 _ => false,
             };
         }
-        "mail" => {
-            return match v {
-                "on" => {
-                    c.mail = true;
-                    true
-                }
-                "off" => {
-                    c.mail = false;
-                    true
-                }
-                _ => false,
+        "mail" | "sync" => {
+            let on = match v {
+                "on" => true,
+                "off" => false,
+                _ => return false,
             };
+            *(if k == "mail" { &mut c.mail } else { &mut c.sync }) = on;
+            return true;
         }
         "settings" => {
             return match v {
@@ -1089,6 +1086,20 @@ mod tests {
         assert!(net_cell(&mut c, "mail=off"));
         assert!(!c.mail);
         for bad in ["mail=1", "mail=", "mail=On", "mail=yes"] {
+            assert!(!net_cell(&mut c, bad), "{bad}");
+        }
+    }
+
+    /// The Sync service: a key of its own, on or off, apart from the mail service's.
+    #[test]
+    fn net_cell_takes_the_sync_service() {
+        let mut c = CellOptions::default();
+        assert!(!c.sync);
+        assert!(net_cell(&mut c, "sync=on,gprs=1,internet=operator"));
+        assert!(c.sync && c.sync_on() && !c.mail);
+        assert!(net_cell(&mut c, "sync=off,mail=on"));
+        assert!(!c.sync && c.mail);
+        for bad in ["sync=1", "sync=", "sync=On"] {
             assert!(!net_cell(&mut c, bad), "{bad}");
         }
     }

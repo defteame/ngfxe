@@ -262,6 +262,9 @@ pub struct CellOptions {
     /// `mail=on`: the operator's mail service (SMTP, POP3 and IMAP4, one mailbox, nothing outside the machine); off by
     /// default. It needs the operator's internet on a GPRS cell ([`CellOptions::mail_on`]).
     pub mail: bool,
+    /// `sync=on`: the operator's Sync service (SyncML over HTTP: contacts, calendar and tasks, nothing outside the
+    /// machine); off by default. It needs what the mail service needs ([`CellOptions::sync_on`]).
+    pub sync: bool,
     /// `time=`, `clock=`, `zone=`, `dst=`: the network's time, which MM INFORMATION carries after each registration.
     pub time: NetTime,
     /// `settings=on` (the default) or `off`: the operator sends the phone its settings by itself after it first
@@ -375,8 +378,8 @@ impl CellOptions {
         self.mms_on() && self.stream && self.stream_possible()
     }
 
-    /// The operator's mail service could run: the operator's internet (`internet` not `off`) on a GPRS cell. Elsewhere
-    /// the command line refuses `mail=on` and the session runs no service.
+    /// The operator's mail and Sync services could run: the operator's internet (`internet` not `off`) on a GPRS cell.
+    /// Elsewhere the command line refuses `mail=on` and `sync=on` and the session runs neither.
     #[must_use]
     pub fn mail_possible(&self) -> bool {
         self.internet != Internet::Off && self.gprs
@@ -386,6 +389,12 @@ impl CellOptions {
     #[must_use]
     pub fn mail_on(&self) -> bool {
         self.mms_on() && self.mail && self.mail_possible()
+    }
+
+    /// The operator's Sync service runs (`sync=on` where it can, on a cell that is on).
+    #[must_use]
+    pub fn sync_on(&self) -> bool {
+        self.mms_on() && self.sync && self.mail_possible()
     }
 }
 
@@ -414,6 +423,7 @@ impl Default for CellOptions {
             stream: false,
             services: false,
             mail: false,
+            sync: false,
             time: NetTime::default(),
             settings: true,
             push: false,
