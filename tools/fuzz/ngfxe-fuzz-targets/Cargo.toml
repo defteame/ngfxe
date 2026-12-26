@@ -246,6 +246,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "syncml"
+path = "fuzz_targets/syncml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "pc_link"
 path = "fuzz_targets/pc_link.rs"
 test = false

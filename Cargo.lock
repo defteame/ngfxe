@@ -3243,6 +3243,7 @@ dependencies = [
  "ngfxe-phonet",
  "ngfxe-registry",
  "ngfxe-skin",
+ "ngfxe-syncml",
  "ngfxe-tcpip",
  "ngfxe-testkit",
  "ngfxe-transcode",

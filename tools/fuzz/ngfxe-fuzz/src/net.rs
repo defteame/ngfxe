@@ -406,6 +406,31 @@ pub fn ipnet(data: &[u8]) {
     }
 }
 
+/// The operator's Sync service (`ngfxe_syncml`, `ngfxe_ipnet::sync`): the input's messages, each after its length in two
+/// octets, posted one after another to a service with a contact and an appointment. Every answer is a message itself,
+/// no longer than the phone takes by much, and what the service holds after them saves, loads and saves the same.
+pub fn syncml(data: &[u8]) {
+    use ngfxe_ipnet::sync::{SECTION, Sync};
+    let mut s = Sync::default();
+    for (kind, entry) in crate::seeds::SYNC_ENTRIES {
+        s.service.put(&[(kind, entry)]).expect("room for an entry");
+    }
+    let mut rest = data;
+    while let Some((n, more)) = rest.split_first_chunk::<2>() {
+        let (m, more) = more.split_at(usize::from(u16::from_be_bytes(*n)).min(more.len()));
+        if let Ok(a) = s.service.answer(m) {
+            assert!(ngfxe_syncml::message::read(&a).is_some(), "an answer is a message");
+        }
+        let _ = s.service.take_told();
+        rest = more;
+    }
+    let saved = ngfxe_emu_state::save(SECTION.name, &mut s).expect("the service saves");
+    let mut twin = Sync::default();
+    ngfxe_emu_state::load(SECTION.name, &mut twin, &saved).expect("what the service saved loads");
+    let again = ngfxe_emu_state::save(SECTION.name, &mut twin).expect("the service saves");
+    assert_eq!(saved, again, "a loaded service saves what it was loaded from");
+}
+
 /// The PC's readers (`ngfxe_pc`), what arrives on a TCP socket under `ngfxe-pc-tcp` or from the phone in process, by
 /// selector: the FBUS scan and a link's frames, acknowledgements and messages (gnokii's dialect 0, Gammu's 1), every
 /// message's payload and the input itself through the answer decoders; the IrDA layers' readers — SIR unwrapped, each

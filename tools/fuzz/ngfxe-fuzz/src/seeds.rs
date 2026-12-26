@@ -2080,3 +2080,104 @@ pub fn ws() -> Vec<Vec<u8>> {
         with(1, b"dGhlIHNhbXBsZSBub25jZQ=="),
     ]
 }
+
+/// What the Sync service has for the phone in its harness: a contact and an appointment.
+pub(crate) const SYNC_ENTRIES: [(&str, &[u8]); 2] = [
+    (
+        "text/x-vcard",
+        b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Bob\r\nTEL;CELL:200\r\nEND:VCARD\r\n",
+    ),
+    (
+        "text/x-vcalendar",
+        b"BEGIN:VCALENDAR\r\nVERSION:1.0\r\nBEGIN:VEVENT\r\nSUMMARY:Lunch\r\nDTSTART:20040102T120000\r\n\
+          END:VEVENT\r\nEND:VCALENDAR\r\n",
+    ),
+];
+
+/// A phone's Sync session: which stores and how, its entries, and what became of the service's; and its first message
+/// alone.
+pub fn syncml() -> Vec<Vec<u8>> {
+    use ngfxe_syncml::tag::{self, Tag};
+    use ngfxe_syncml::wbxml::Writer;
+    let place = |w: &mut Writer, t: Tag, uri: &str| {
+        w.open(t);
+        w.text(tag::LOC_URI, uri);
+        w.close();
+    };
+    let message = |number: &str, body: &dyn Fn(&mut Writer)| {
+        let mut w = Writer::new(tag::SYNCML_11, "");
+        w.open(tag::SYNC_ML);
+        w.open(tag::SYNC_HDR);
+        for (t, v) in [
+            (tag::VER_DTD, "1.1"),
+            (tag::VER_PROTO, "SyncML/1.1"),
+            (tag::SESSION_ID, "1"),
+            (tag::MSG_ID, number),
+        ] {
+            w.text(t, v);
+        }
+        place(&mut w, tag::TARGET, "http://sync.operator/");
+        place(&mut w, tag::SOURCE, "a phone");
+        w.open(tag::META);
+        w.text(tag::MAX_MSG_SIZE, "2000");
+        w.close();
+        w.close();
+        w.open(tag::SYNC_BODY);
+        body(&mut w);
+        w.empty(tag::FINAL);
+        w.close();
+        w.close();
+        let m = w.finish();
+        let n = u16::try_from(m.len()).expect("a short message");
+        [&n.to_be_bytes()[..], &m].concat()
+    };
+    let stores = ["contacts", "calendar"];
+    let asked = message("1", &|w| {
+        for (i, s) in stores.iter().enumerate() {
+            w.open(tag::ALERT);
+            w.text(tag::CMD_ID, &(i + 1).to_string());
+            w.text(tag::DATA, "200");
+            w.open(tag::ITEM);
+            place(w, tag::TARGET, s);
+            place(w, tag::SOURCE, s);
+            w.open(tag::META);
+            w.open(tag::ANCHOR);
+            w.text(tag::NEXT, "1");
+            w.close();
+            w.close();
+            w.close();
+            w.close();
+        }
+    });
+    let sent = message("2", &|w| {
+        for (i, (s, (kind, entry))) in stores.iter().zip(SYNC_ENTRIES).enumerate() {
+            w.open(tag::SYNC);
+            w.text(tag::CMD_ID, &(10 * i + 1).to_string());
+            place(w, tag::TARGET, s);
+            place(w, tag::SOURCE, s);
+            w.open(tag::REPLACE);
+            w.text(tag::CMD_ID, &(10 * i + 2).to_string());
+            w.open(tag::ITEM);
+            place(w, tag::SOURCE, "7");
+            w.open(tag::META);
+            w.text(tag::TYPE, kind);
+            w.close();
+            w.opaque(tag::DATA, entry);
+            w.close();
+            w.close();
+            w.close();
+        }
+    });
+    let mapped = message("3", &|w| {
+        w.open(tag::MAP);
+        w.text(tag::CMD_ID, "1");
+        place(w, tag::TARGET, stores[0]);
+        place(w, tag::SOURCE, stores[0]);
+        w.open(tag::MAP_ITEM);
+        place(w, tag::TARGET, "1");
+        place(w, tag::SOURCE, "8");
+        w.close();
+        w.close();
+    });
+    vec![[&asked[..], &sent, &mapped].concat(), asked]
+}

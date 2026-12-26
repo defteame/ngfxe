@@ -204,6 +204,11 @@ pub const TARGETS: &[Target] = &[
         seeds: seeds::ipnet,
     },
     Target {
+        name: "syncml",
+        run: net::syncml,
+        seeds: seeds::syncml,
+    },
+    Target {
         name: "pc_link",
         run: net::pc_link,
         seeds: seeds::pc_link,

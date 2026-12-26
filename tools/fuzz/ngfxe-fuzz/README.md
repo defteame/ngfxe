@@ -21,7 +21,7 @@ tier).
 | `codec`, `crypt`, `kb`, `vfs_path` | the decompressors, the cipher's guards, the knowledge base, the VFS paths |
 | `installer`, `archive`, `dp`, `phoenix`, `ppm`, `pm`, `symbian` | each format crate, probed, opened and walked |
 | `fbus`, `gsm` | the FBUS receiver and the scripted PC end; the GSM decoders |
-| `gateway`, `ipnet`, `pc_link`, `link_guard`, `ws` | the gateway's content rules, the operator's IP network and its mail service, the PC's readers, what connects to a PC tool's port, a WebSocket client's frames |
+| `gateway`, `ipnet`, `syncml`, `pc_link`, `link_guard`, `ws` | the gateway's content rules, the operator's IP network, its mail service and its Sync service, the PC's readers, what connects to a PC tool's port, a WebSocket client's frames |
 | `content` | what a person drops onto the phone: archives, JADs, pictures, contacts, an install's plans |
 | `media`, `mms`, `mail` | a phone's file: its kind, whether it is whole, the names it is saved under; a multimedia message and the parts in its parts; an e-mail, read and written |
 | `frames` | a picture's every frame: a GIF's with their disposals, a wireless bitmap |
