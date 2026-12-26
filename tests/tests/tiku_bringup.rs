@@ -239,10 +239,10 @@ fn glass(n: &ngfxe_node_tiku::TikuNode) -> Result<Vec<u8>, Failed> {
 }
 
 /// The runner: keeps the node's sound stream, rendered at the outputs cadence (every 10 ms of machine time) as
-/// `--audio-out` does.
+/// `--audio-out` does: pairs, the left channel's sample first.
 #[derive(Default)]
 struct Heard {
-    pcm: Vec<i16>,
+    pairs: Vec<i16>,
 }
 
 impl ngfxe_emu_machine::Runner<ngfxe_node_tiku::TikuNode> for Heard {
@@ -253,22 +253,22 @@ impl ngfxe_emu_machine::Runner<ngfxe_node_tiku::TikuNode> for Heard {
     ) -> ngfxe_emu_machine::Flow {
         use ngfxe_emu_core::surface::PhoneIo;
         if f.cadence == ngfxe_emu_machine::Cadence::Outputs {
-            let pcm = &mut self.pcm;
+            let pairs = &mut self.pairs;
             for n in nodes.iter_mut() {
-                n.render_sound(0, &mut |b| pcm.extend_from_slice(b));
+                n.render_sound(0, &mut |b| pairs.extend_from_slice(b));
             }
         }
         ngfxe_emu_machine::Flow::Go
     }
 }
 
-/// The stream's sample of machine step `step`: 16 kHz over the 26 MHz step.
+/// A channel's sample of machine step `step`: 16 kHz over the 26 MHz step.
 fn sample_of(step: u64) -> usize {
     (step * u64::from(ngfxe_part_audio::AUDIO_RATE) / 26_000_000) as usize
 }
 
-/// The heard 10 ms blocks of `pcm` from step `from` to step `to`: (the first heard block's step, the heard blocks, the
-/// loudest block's RMS).
+/// The heard 10 ms blocks of one channel's `pcm` from step `from` to step `to`: (the first heard block's step, the
+/// heard blocks, the loudest block's RMS).
 fn heard(pcm: &[i16], from: u64, to: u64) -> (Option<u64>, usize, f64) {
     let block = ngfxe_part_audio::AUDIO_RATE as usize / 100;
     let (a, b) = (sample_of(from).min(pcm.len()), sample_of(to).min(pcm.len()));
@@ -412,37 +412,46 @@ impl Run {
         Ok(())
     }
 
-    /// The stream so far, at 16 kHz to the step; the codec interface's frames at 8 kHz.
+    /// The loudspeaker's sound so far: the stream's left channel, held to be the right one too, each at 16 kHz to the
+    /// step; the codec interface's frames at 8 kHz.
     fn stream(&mut self, c: &mut Checks, to: u64) -> Result<Vec<i16>, Failed> {
         use ngfxe_emu_core::surface::PhoneIo;
-        let pcm = std::mem::take(&mut self.sound.pcm);
+        let pairs = std::mem::take(&mut self.sound.pairs);
         let block = ngfxe_part_audio::AUDIO_RATE as usize / 100;
-        c.ok(
-            &format!(
-                "the stream at 16 kHz: {} sample(s) to step {to}, the steps' worth {} (one 10 ms render apart)",
-                pcm.len(),
-                sample_of(to)
-            ),
-            pcm.len().abs_diff(sample_of(to)) <= block,
-        )?;
         let n = self.node();
         let s = n.sound(0).ok_or_else(|| fail("the node has no sound stream"))?;
         c.eq(
-            "the stream: the mixer's, mono",
+            "the stream: the mixers', left and right",
             (s.rate, s.channels),
-            (ngfxe_part_audio::AUDIO_RATE, 1),
+            (ngfxe_part_audio::AUDIO_RATE, 2),
+        )?;
+        let left: Vec<i16> = pairs.iter().step_by(2).copied().collect();
+        let right: Vec<i16> = pairs.iter().skip(1).step_by(2).copied().collect();
+        c.ok(
+            &format!(
+                "each channel at 16 kHz: {} and {} sample(s) to step {to}, the steps' worth {} (one 10 ms render \
+                 apart)",
+                left.len(),
+                right.len(),
+                sample_of(to)
+            ),
+            left.len() == right.len() && left.len().abs_diff(sample_of(to)) <= block,
         )?;
         c.eq(
-            "the stream's samples, the node's count",
+            "a channel's samples, the node's count",
             n.sound_samples(0),
-            pcm.len() as u64,
+            left.len() as u64,
+        )?;
+        c.ok(
+            "the loudspeaker: left and right the same, sample for sample",
+            left == right,
         )?;
         c.eq(
             "the codec interface's frame: 8 kHz on the 26 MHz step",
             n.fab().d.codec.frame_ticks,
             26_000_000 / ngfxe_ip_upp::uif::codec::FRAME_HZ,
         )?;
-        Ok(pcm)
+        Ok(left)
     }
 }
 
