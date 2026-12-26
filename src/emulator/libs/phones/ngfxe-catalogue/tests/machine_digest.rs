@@ -506,7 +506,7 @@ fn a_board_s_volume_references_move_no_digest() {
     static RADIO: [RadioRef; 1] = [RadioRef {
         name: "the radio on the loudspeaker",
         output: SoundOutput::Hf,
-        input: Fact::c(3, "ngfxe:test"),
+        input: Some(Fact::c(3, "ngfxe:test")),
         code: Fact::c(5, "ngfxe:test"),
         below_db: Fact::s(8, "ngfxe:test"),
     }];

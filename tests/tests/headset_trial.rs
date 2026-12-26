@@ -2,8 +2,8 @@
 
 //! A basic headset plugged in and out, and the FM radio heard, on each tested UPP build made as the apps make a phone
 //! (LLE, `--fit pop-port=empty` where the board has a Pop-Port). On the one-wire accessory line the phone reads the
-//! basic headset's pull to 0 V. Boards without an FM receiver (the 3220) take the headset alone. Then the radio on the
-//! phone's own loudspeaker, and its volume keys.
+//! basic headset's pull to 0 V. Boards without an FM receiver (the 3220) take the headset alone. Then the radio's volume
+//! keys, with the headset and on the phone's own loudspeaker.
 //!
 //! Firmware trials (`--ignored`, the default tier's `headset` step) on dies from `ngfxe factory`, each build skipped
 //! without its die.
@@ -86,29 +86,49 @@ fn search(menus: &str) -> &'static str {
     }
 }
 
-/// The keys from the station to the radio on the phone's own loudspeaker, by the radio's Options; its volume keys, louder
-/// and quieter; and how much louder one press of the first is, dB, from the volume below the one the radio starts with:
-/// by the parts' steps, 1.5 dB a code of the microphone input's amplifier and 2 dB a code of the output's. On the 5140
-/// that press is two codes of each, and on the 2300 one of the output's alone. `None`: the 8310 plays its radio through
-/// a headset only.
-fn loudspeaker(menus: &str) -> Option<(&'static str, &'static str, &'static str, f64)> {
+/// The radio's volume keys and how much louder one press is by the parts' steps.
+struct Volume {
+    /// Louder.
+    up: &'static str,
+    /// Quieter.
+    down: &'static str,
+    /// The keys from the station to the radio on the phone's own loudspeaker, by the radio's Options.
+    loudspeaker: &'static str,
+    /// What a press up adds, dB, from the volume below the one the radio starts with: with the headset, and on the
+    /// loudspeaker.
+    step_db: [f64; 2],
+}
+
+/// The volume keys of each menu set. With the headset a press is four steps of the LM4855, 1.5 dB each, or two codes of
+/// the 5140's attenuator, 2 dB each. On the loudspeaker it is one code of the microphone input's amplifier, 1.5 dB, and
+/// one of the output's, 2 dB; on the 5140 two of each; on the 2300 one of the output's alone, both ways. `None`: the
+/// 8310 plays its radio through a headset only.
+fn volume(menus: &str) -> Option<Volume> {
     Some(match menus {
-        "rh20" | "rm37" => ("key lsk\nwait 20M\nkey up\nkey up\nkey lsk\n", "volup", "voldown", 3.5),
-        "npl5" => (
-            "key lsk\nwait 20M\nkey up\nkey up\nkey select\n",
-            "volup",
-            "voldown",
-            7.0,
-        ),
-        "rm4" => (
-            "key select\nwait 20M\nkey up\nkey up\nkey select\n",
-            "right",
-            "left",
-            2.0,
-        ),
+        "rh20" | "rm37" => Volume {
+            up: "volup",
+            down: "voldown",
+            loudspeaker: "key lsk\nwait 20M\nkey up\nkey up\nkey lsk\n",
+            step_db: [6.0, 3.5],
+        },
+        "npl5" => Volume {
+            up: "volup",
+            down: "voldown",
+            loudspeaker: "key lsk\nwait 20M\nkey up\nkey up\nkey select\n",
+            step_db: [4.0, 7.0],
+        },
+        "rm4" => Volume {
+            up: "right",
+            down: "left",
+            loudspeaker: "key select\nwait 20M\nkey up\nkey up\nkey select\n",
+            step_db: [2.0, 2.0],
+        },
         _ => return None,
     })
 }
+
+/// The ways out the volume is tried on.
+const WAYS: [&str; 2] = ["headset", "loudspeaker"];
 
 /// Opens the tuner; then the search ([`search`]).
 const TUNER: &str = "screen radio settle=100M timeout=1500M new\n";
@@ -282,15 +302,15 @@ fn mark(out: &str, name: &str) -> Option<usize> {
     })
 }
 
-/// The radio on the phone's own loudspeaker is heard, and a press of its volume key makes it louder by the parts' steps.
-/// Two runs of each build are the same up to the second key press: quieter by one press, and in one of them louder
-/// again. What a station plays depends on the time alone, so the same seconds of the two differ by that press. The
-/// station is the one the radio opens on; the wait after the loudspeaker is chosen outlasts the note that says so. Every
-/// build is heard before a fault ends the test.
+/// The radio is heard with the headset and on the phone's own loudspeaker, and on both a press of its volume key makes it
+/// louder by the parts' steps. Two runs of each build press the same keys, quieter and louder again, one of them the
+/// second key only after the seconds that are compared. What a station plays depends on the time alone, so the same
+/// seconds of the two differ by that press. The station is the one the radio opens on; the wait after the
+/// loudspeaker is chosen outlasts the note that says so. Every build is heard before a fault ends the test.
 #[test]
 #[ignore = "a firmware trial: the default tier's headset step (cargo xtask validate --tier default)"]
-fn the_radio_s_volume_is_heard_on_the_loudspeaker_on_every_build() {
-    let test = "headset_trial::the_radio_s_volume_is_heard_on_the_loudspeaker_on_every_build";
+fn the_radio_s_volume_keys_are_heard_on_every_build() {
+    let test = "headset_trial::the_radio_s_volume_keys_are_heard_on_every_build";
     let builds = ngfxe_tests::builds().family("upp").trialled().fm().selected();
     let scratch = TempDir::new("radio-volume").expect("a scratch directory");
     let dir = scratch.path();
@@ -299,7 +319,7 @@ fn the_radio_s_volume_is_heard_on_the_loudspeaker_on_every_build() {
     let mut ran = 0;
     for b in builds.iter() {
         let id = b.id;
-        let Some((keys, up, down, step_db)) = loudspeaker(b.menus) else {
+        let Some(v) = volume(b.menus) else {
             say(&format!("{test}: {id}: its radio plays through a headset only"));
             continue;
         };
@@ -308,16 +328,22 @@ fn the_radio_s_volume_is_heard_on_the_loudspeaker_on_every_build() {
         };
         let to_radio = to_radio(b.menus).expect("the way to its Radio");
         let heard = [false, true].map(|louder| {
-            let again = if louder {
-                format!("key {up}\nwait 30M\n")
-            } else {
-                String::from("wait 50M\n")
+            let Volume { up, down, .. } = v;
+            let keys = |way: &str| {
+                let measured = format!("mark {way}-from\nwait 90M\nmark {way}-to\n");
+                if louder {
+                    format!("key {down}\nwait 30M\nkey {up}\nwait 30M\n{measured}wait 50M\n")
+                } else {
+                    format!("key {down}\nwait 60M\n{measured}key {up}\nwait 50M\n")
+                }
             };
             let script = format!(
                 "{}press headset\nscreen idle-headset timeout=1500M new\n{to_radio}{TUNER}wait 60M\n\
-                 {keys}wait 130M\nkey {down}\nwait 30M\n{again}mark from\nwait 90M\n\
-                 mark to\nend\n",
+                 {}{}wait 130M\n{}end\n",
                 idle_wait(b.menus),
+                keys(WAYS[0]),
+                v.loudspeaker,
+                keys(WAYS[1]),
             );
             let (scn, wav) = (dir.join(format!("{id}.scn")), dir.join(format!("{id}.wav")));
             std::fs::write(&scn, &script).expect("the script written");
@@ -343,29 +369,35 @@ fn the_radio_s_volume_is_heard_on_the_loudspeaker_on_every_build() {
             let (rc, out, err) = in_process(&args);
             let scn_lines = || lines(&out, "SCN").collect::<Vec<_>>().join("\n");
             assert_eq!(rc, 0, "{test}: {id}: the run: {err}\n{}", scn_lines());
-            let at =
-                |name| mark(&out, name).unwrap_or_else(|| panic!("{test}: {id}: no mark {name}:\n{}", scn_lines()));
-            (wav_samples(&wav), at("from"), at("to"))
+            let at = |name: String| {
+                mark(&out, &name).unwrap_or_else(|| panic!("{test}: {id}: no mark {name}:\n{}", scn_lines()))
+            };
+            let spans = WAYS.map(|way| [at(format!("{way}-from")), at(format!("{way}-to"))]);
+            (wav_samples(&wav), spans)
         });
-        let [quieter, louder] = &heard;
-        // the seconds both have after their last press, by the machine's clock of 26 M steps a second
-        let sample = |step: usize| step / 1_000 * RATE / 26_000;
-        let (from, to) = (sample(quieter.1.max(louder.1)), sample(quieter.2.min(louder.2)));
-        let level = |(pcm, ..): &(Vec<i16>, usize, usize)| rms(pcm.get(from..to).unwrap_or_default());
-        let (quieter, louder) = (level(quieter), level(louder));
-        let db = |x: f64| ngfxe_tests::analysis::db(x * x);
-        let line = format!("{id}: {:.1} dBFS, a press up {:.1} dBFS", db(quieter), db(louder));
-        assert!(to >= from + 2 * RATE, "{test}: {line}: samples {from} to {to}");
-        let got = db(louder) - db(quieter);
-        let fault = if quieter <= FLOOR_RMS {
-            " FAULT: silent".to_owned()
-        } else if (got - step_db).abs() >= 0.3 {
-            format!(" FAULT: {got:.2} dB for {step_db}")
-        } else {
-            String::new()
-        };
-        faults += usize::from(!fault.is_empty());
-        let _ = writeln!(report, "{line}{fault}");
+        let [(quieter, q), (louder, l)] = &heard;
+        for (k, way) in WAYS.into_iter().enumerate() {
+            // the seconds both have after their last press, by the machine's clock of 26 M steps a second
+            let sample = |step: usize| step / 1_000 * RATE / 26_000;
+            let (from, to) = (sample(q[k][0].max(l[k][0])), sample(q[k][1].min(l[k][1])));
+            let db = |pcm: &[i16]| {
+                let level = rms(pcm.get(from..to).unwrap_or_default());
+                ngfxe_tests::analysis::db(level * level)
+            };
+            let (quieter, louder) = (db(quieter), db(louder));
+            let line = format!("{id}: {way}: {quieter:.1} dBFS, a press up {louder:.1} dBFS");
+            assert!(to >= from + 2 * RATE, "{test}: {line}: samples {from} to {to}");
+            let (got, step) = (louder - quieter, v.step_db[k]);
+            let fault = if quieter <= ngfxe_tests::analysis::db(FLOOR_RMS * FLOOR_RMS) {
+                " FAULT: silent".to_owned()
+            } else if (got - step).abs() >= 0.3 {
+                format!(" FAULT: {got:.2} dB for {step}")
+            } else {
+                String::new()
+            };
+            faults += usize::from(!fault.is_empty());
+            let _ = writeln!(report, "{line}{fault}");
+        }
         ran += 1;
     }
     assert_eq!(faults, 0, "{test}:\n{report}");

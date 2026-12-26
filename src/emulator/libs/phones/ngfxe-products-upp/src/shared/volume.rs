@@ -17,6 +17,10 @@
 //! apart by the parts' steps \[C:run\]. On the three boards with the LM4855 the radio starts at the fourth, 21 dB under
 //! the loudest, so there it plays 12 dB under its file and the last settings are the ones that reach full scale \[S\];
 //! the 5140 starts at the loudest, which plays the file as it is \[S\].
+//!
+//! With a headset the receiver's sound goes past the converters. On the 5140 the UEMEK's attenuator sets its volume, ten
+//! settings from 22 to 7, 2 dB a code, and it starts at the loudest \[C:run\]; on the three boards with the LM4855 that
+//! amplifier does (`super::audio::HEADSET_AMP`).
 
 use ngfxe_desc::Fact;
 use ngfxe_desc::companion::uem::{RadioRef, SoundOutput, VolumeRef};
@@ -56,8 +60,8 @@ pub const fn call(code: u8) -> VolumeRef {
 }
 
 /// Where the radio's rows were read.
-const RADIO_RUN: &str = "ngfxe:tests/tests/headset_trial.rs (the radio on the loudspeaker at its ten volumes, the power \
-                         chip's audio registers logged) [C:run]";
+const RADIO_RUN: &str = "ngfxe:tests/tests/headset_trial.rs (the radio at its ten volumes, the power chip's audio \
+                         registers logged) [C:run]";
 /// How loud a station starts.
 const RADIO_LEVEL: &str = "ngfxe:docs/architecture/sound.md (the room the louder settings have under full scale) [S]";
 
@@ -67,7 +71,19 @@ pub const fn radio_loudspeaker(output: SoundOutput, input: u8, code: u8, below_d
     RadioRef {
         name: "the radio on the loudspeaker",
         output,
-        input: Fact::c(input, RADIO_RUN),
+        input: Some(Fact::c(input, RADIO_RUN)),
+        code: Fact::c(code, RADIO_RUN),
+        below_db: Fact::s(below_db, RADIO_LEVEL),
+    }
+}
+
+/// The FM radio on a headset as it starts, through the receiver's own input: out on HF, the attenuator at `code`,
+/// `below_db` dB under its file.
+pub const fn radio_headset(code: u8, below_db: u8) -> RadioRef {
+    RadioRef {
+        name: "the radio on a headset",
+        output: SoundOutput::Hf,
+        input: None,
         code: Fact::c(code, RADIO_RUN),
         below_db: Fact::s(below_db, RADIO_LEVEL),
     }

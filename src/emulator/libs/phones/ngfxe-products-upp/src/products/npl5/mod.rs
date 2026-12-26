@@ -206,8 +206,11 @@ static VOLUME: [VolumeRef; 3] = [
     volume::call(4),
 ];
 
-/// The FM radio on the loudspeaker: device 2's `0x15` 0x38C0 and `0x17` 0x0FDF.
-static RADIO: [RadioRef; 1] = [volume::radio_loudspeaker(SoundOutput::Pa, 14, 15, 0)];
+/// The FM radio on the loudspeaker, device 2's `0x15` 0x38C0 and `0x17` 0x0FDF, and on a headset, its `0x16` 0xF8E7.
+static RADIO: [RadioRef; 2] = [
+    volume::radio_loudspeaker(SoundOutput::Pa, 14, 15, 0),
+    volume::radio_headset(7, 0),
+];
 
 /// The board's UEMEK setup: the family's scenario and levels ([`shared::uem`]), as on the 3220, and DLIGHT on both LED
 /// groups, whose sinks hang on the VLED converter CALLED1 enables (the system module chapter pp.68–70; the schematic's

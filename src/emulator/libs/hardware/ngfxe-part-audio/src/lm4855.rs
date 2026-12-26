@@ -11,7 +11,8 @@
 //! It has three inputs: one for the loudspeaker, at a fixed 12 dB, one for both sides of the headset, and a pair, left
 //! and right, for the headset's sides. A phone wires the pair to its FM receiver.
 //!
-//! Not modelled: the volume in what is heard (`docs/reference/known-limitations.md`, FM radio).
+//! The node plays the pair at the volume's steps. What comes in at the other two inputs is the power chip's, and plays
+//! at that chip's volume: the step beside it is not heard (`docs/reference/known-limitations.md`).
 
 use ngfxe_emu_core::{Fidelity, Leaf, Rung, leaf};
 use ngfxe_emu_state::Visit;
@@ -58,7 +59,7 @@ pub struct Lm4855 {
 }
 
 impl Lm4855 {
-    /// The model's fidelity: the port and the paths; the volume isn't heard.
+    /// The model's fidelity: the port, the paths and the volume's steps.
     pub const FIDELITY: Fidelity = Fidelity {
         device: "lm4855",
         rung: Rung::L1,

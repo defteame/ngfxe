@@ -223,21 +223,26 @@ impl Uem {
             && (r >> RXAOSEL_SHIFT) & 3 != 0
     }
 
-    /// The amplifiers the FM receiver's sound passes on its way to the loudspeaker; `None` while it doesn't go there
-    /// ([`Uem::mic3_to_loudspeaker`]).
+    /// The amplifiers the FM receiver's sound passes in the chip: through the microphone's path to the loudspeaker
+    /// ([`Uem::mic3_to_loudspeaker`]), or on a UEMEK through its own input to a headset ([`Uem::fm_route`]), where the
+    /// output's attenuator is the one it passes. `None` while neither is selected, and on the UEM family for the route
+    /// to a headset, which has no amplifier the volume sets.
     #[must_use]
     pub fn radio_out(&self) -> Option<RadioOut> {
-        if !self.mic3_to_loudspeaker() {
+        let input = if self.mic3_to_loudspeaker() {
+            Some(match self.uemek() {
+                Some(ek) => ek.reg[uemek::CODEC_REG] >> uemek::MIC_GAIN_SHIFT & 0xF,
+                None => (self.reg[reg::AUDIO_CTRL] & crate::audio::MIC_GAIN) >> crate::audio::MIC_GAIN_SHIFT,
+            })
+        } else if self.uemek().is_some() && self.fm_route() {
+            None
+        } else {
             return None;
-        }
-        let out = self.sound_out()?;
-        let input = match self.uemek() {
-            Some(ek) => ek.reg[uemek::CODEC_REG] >> uemek::MIC_GAIN_SHIFT & 0xF,
-            None => (self.reg[reg::AUDIO_CTRL] & crate::audio::MIC_GAIN) >> crate::audio::MIC_GAIN_SHIFT,
         };
+        let out = self.sound_out()?;
         Some(RadioOut {
             output: out.output,
-            input: input as u8,
+            input: input.map(|code| code as u8),
             code: out.code,
         })
     }
@@ -284,8 +289,9 @@ pub fn heard_q16(gain: u32, now: Option<SoundOut>, below_db: u8) -> u32 {
 pub struct RadioOut {
     /// The output.
     pub output: Output,
-    /// The code of the microphone path's second amplifier, 1.5 dB louder a step up ([`crate::audio::MIC_GAIN`]).
-    pub input: u8,
+    /// The code of the microphone path's second amplifier, 1.5 dB louder a step up ([`crate::audio::MIC_GAIN`]); `None`
+    /// on the receiver's own input, which passes none.
+    pub input: Option<u8>,
     /// The code of the output's amplifier ([`gain_db`]).
     pub code: u8,
 }
@@ -326,11 +332,22 @@ pub const fn three_halves_q16(steps: i32) -> u32 {
 /// out (`refs`) as the phone's codes are, in the amplifiers' own steps. `None` where the board has no reference for it.
 #[must_use]
 pub fn radio_q16(refs: &[RadioRef], now: RadioOut) -> Option<u32> {
-    let r = refs.iter().find(|r| r.out.output == now.output)?;
-    let output = q16(gain_db(now.output, now.code) - gain_db(r.out.output, r.out.code) - i32::from(r.below_db));
-    let input = three_halves_q16(i32::from(now.input) - i32::from(r.out.input));
-    let gain = (u64::from(output) * u64::from(input) + 0x8000) >> 16;
-    Some(u32::try_from(gain).unwrap_or(u32::MAX))
+    let r = refs
+        .iter()
+        .find(|r| r.out.output == now.output && r.out.input.is_some() == now.input.is_some())?;
+    let output = gain_db(now.output, now.code) - gain_db(r.out.output, r.out.code);
+    let input = match (now.input, r.out.input) {
+        (Some(now), Some(at)) => i32::from(now) - i32::from(at),
+        _ => 0,
+    };
+    Some(steps_q16(output - i32::from(r.below_db), input))
+}
+
+/// The gain of `db` dB, an even number, and `steps` steps of 1.5 dB together, Q16 ([`q16`], [`three_halves_q16`]).
+#[must_use]
+pub fn steps_q16(db: i32, steps: i32) -> u32 {
+    let gain = (u64::from(q16(db)) * u64::from(three_halves_q16(steps)) + 0x8000) >> 16;
+    u32::try_from(gain).unwrap_or(u32::MAX)
 }
 
 /// How loud a phone's sounds play: its board's facts.
@@ -456,19 +473,16 @@ mod tests {
     }
 
     /// The registers the software of the 5140 and of the three UEMK phones leaves with the radio on the loudspeaker, at
-    /// each of its ten volumes from the quietest, and with the radio on a headset.
+    /// each of its ten volumes from the quietest, and the 5140's with the radio on a headset.
     #[test]
-    fn the_radio_s_volumes_on_the_loudspeaker() {
+    fn the_radio_s_volumes() {
         let mut u = uem(Backend::Uemek);
         let mut heard = Vec::new();
-        let refs = [RadioRef {
-            out: RadioOut {
-                output: Output::Pa,
-                input: 14,
-                code: 15,
-            },
+        let at = |output, input, code| RadioRef {
+            out: RadioOut { output, input, code },
             below_db: 0,
-        }];
+        };
+        let refs = [at(Output::Pa, Some(14), 15), at(Output::Hf, None, 7)];
         for (r15, r17) in [
             (0x10C0, 0x0FCB),
             (0x14C0, 0x0FCD),
@@ -487,15 +501,21 @@ mod tests {
         }
         assert_eq!(heard[9], AS_IT_COMES, "a new phone's volume, the loudest");
         steps(&heard, &[7, 7, 7, 7, 7, 7, 7, 7, 14]);
-        let ek = u.uemek_mut().expect("its second device");
-        (ek.reg[uemek::CODEC_REG], ek.reg[uemek::INPUT_REG], ek.reg[EK_PA_REG]) = (0x3800, 0xF8E7, 0x0FDA);
-        assert_eq!(u.radio_out(), None, "a headset");
+        // a headset: the attenuator at each of the ten volumes
+        let heard = [22u16, 20, 18, 17, 16, 14, 13, 11, 9, 7].map(|code| {
+            let ek = u.uemek_mut().expect("its second device");
+            (ek.reg[uemek::CODEC_REG], ek.reg[EK_PA_REG]) = (0x3800, 0x0FDA);
+            ek.reg[uemek::INPUT_REG] = 0xF800 | code << 5 | code;
+            radio_q16(&refs, u.radio_out().expect("on a headset")).expect("a reference")
+        });
+        assert_eq!(heard[9], AS_IT_COMES, "a new phone's volume, the loudest");
+        steps(&heard, &[8, 8, 4, 4, 8, 4, 8, 8, 8]);
 
         let mut u = uem(Backend::UemkEdge);
         let refs = [RadioRef {
             out: RadioOut {
                 output: Output::Xear,
-                input: 7,
+                input: Some(7),
                 code: 12,
             },
             below_db: 12,
@@ -520,7 +540,7 @@ mod tests {
                 &[],
                 RadioOut {
                     output: Output::Xear,
-                    input: 0,
+                    input: Some(0),
                     code: 0
                 }
             ),

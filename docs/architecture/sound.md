@@ -128,5 +128,13 @@ parts' steps. The board names both codes where the radio starts, and how far bel
   12 dB below its file, so the loudest is 9 dB above it, and under 1 % of its samples are cut at full scale [S];
 - the 5140 starts at the loudest, which plays the file as it is [S].
 
-To a headset these four play the station as it comes at every volume
-([known limitations](../reference/known-limitations.md)).
+To a headset the volume keys set one amplifier. On the 5140 it is the UEMEK's attenuator, 2 dB a code, and the board
+names its code as above: the phone starts at the loudest, which plays the file as it is. On the other three it is the
+LM4855, 1.5 dB a step (`HeadsetAmp::radio_q16`). They start at step 12 of its 32, the fourth of ten volumes and 24 dB
+under the loudest, and a station plays 12 dB below its file there as well: four presses up it plays as the file is, and
+at the loudest 1 to 3.5 % of the music's samples are cut [S]. The amplifier comes with the accessory line. Without the
+line these three play the station as its file at every volume.
+
+A headset that has no name gets more from two of the phones' software, and the station follows [C:run]. The 5140 sets
+one code less at each volume, 2 dB louder. The 6220's 04.08 sets five steps more, 7.5 dB louder, up to the amplifier's
+last: at its loudest 6 to 10 % of the music's samples are cut.

@@ -163,6 +163,10 @@ pub enum UppPoint {
         clk: Fact<u8>,
         /// Data.
         data: Fact<u8>,
+        /// The volume's step at which a new phone starts its FM radio on a headset, as the firmware sends it.
+        radio_step: Fact<u8>,
+        /// How far below its file a station plays then, dB, an even number: the room the louder steps have.
+        radio_below_db: Fact<u8>,
     },
     /// A three-wire FM receiver with a separate tune/stereo output and external reference.
     FmWithStatus {
@@ -303,11 +307,19 @@ impl DigestRecord for UppPoint {
                 w.variant("amplifier");
                 w.field("shutdown-genio", shutdown_genio);
             }
-            UppPoint::HeadsetAmp { enable, clk, data } => {
+            UppPoint::HeadsetAmp {
+                enable,
+                clk,
+                data,
+                radio_step,
+                radio_below_db,
+            } => {
                 w.variant("headset-amp");
                 w.field("enable", enable);
                 w.field("clk", clk);
                 w.field("data", data);
+                w.field("radio-step", radio_step);
+                w.field("radio-below-db", radio_below_db);
             }
             UppPoint::Genio3Wire { wr, clk, data } => {
                 w.variant("genio-3wire");

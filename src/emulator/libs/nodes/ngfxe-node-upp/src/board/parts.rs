@@ -8,7 +8,7 @@ use super::*;
 use ngfxe_ip_upp::pup::BANK_PINS;
 use ngfxe_part_audio::lm4855;
 
-use crate::headset::HeadsetAmpPins;
+use crate::headset::{HeadsetAmpFacts, HeadsetAmpPins};
 
 /// The NOR die on chip select 0 and, when fitted, the RAM die on the RAM chip select, from the package fitted at each
 /// (on the first boards one combo package sits at both). Some UPP boards, including NHM-7, have no external RAM: the
@@ -335,11 +335,18 @@ pub(super) fn speaker_amp(node: &Node) -> Result<Option<SpeakerAmp>, Missing> {
     }
 }
 
-/// The lines of the headset's amplifier, the LM4855; `None` when none is fitted.
-pub(super) fn headset_amp(node: &Node) -> Result<Option<HeadsetAmpPins>, Missing> {
+/// The headset's amplifier, the LM4855: its lines, and the radio at the volume it starts with; `None` when none is
+/// fitted.
+pub(super) fn headset_amp(node: &Node) -> Result<Option<HeadsetAmpFacts>, Missing> {
     const AMP: &str = "the headset's amplifier";
-    let Some((part, (enable, clk, data))) = at(node, AMP, |p| match p {
-        UppPoint::HeadsetAmp { enable, clk, data } => Some((*enable, *clk, *data)),
+    let Some((part, ([enable, clk, data], radio_step, radio_below_db))) = at(node, AMP, |p| match p {
+        UppPoint::HeadsetAmp {
+            enable,
+            clk,
+            data,
+            radio_step,
+            radio_below_db,
+        } => Some(([*enable, *clk, *data], *radio_step, *radio_below_db)),
         _ => None,
     })?
     else {
@@ -348,10 +355,14 @@ pub(super) fn headset_amp(node: &Node) -> Result<Option<HeadsetAmpPins>, Missing
     match fitted(part, AMP)? {
         None => Ok(None),
         Some(PartRef::Amplifier(a)) if need(&a.model, "the headset's amplifier's model")?.0 == lm4855::MODEL_KEY => {
-            Ok(Some(HeadsetAmpPins {
-                enable: need(&enable, "the GenIO line on the headset's amplifier's enable")?,
-                clk: need(&clk, "the GenIO line on the headset's amplifier's clock")?,
-                data: need(&data, "the GenIO line on the headset's amplifier's data")?,
+            Ok(Some(HeadsetAmpFacts {
+                pins: HeadsetAmpPins {
+                    enable: need(&enable, "the GenIO line on the headset's amplifier's enable")?,
+                    clk: need(&clk, "the GenIO line on the headset's amplifier's clock")?,
+                    data: need(&data, "the GenIO line on the headset's amplifier's data")?,
+                },
+                radio_step: need(&radio_step, "the headset's amplifier's step when the radio starts")?,
+                radio_below_db: need(&radio_below_db, "how loud the radio plays when it starts")?,
             }))
         }
         Some(_) => Err(missing(AMP, "no model takes the part on the amplifier's three lines")),

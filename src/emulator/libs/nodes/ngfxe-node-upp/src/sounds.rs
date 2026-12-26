@@ -72,23 +72,29 @@ fn fm_station(d: &Devs) -> Option<(usize, SourceId, u32)> {
     Some((fm.playing()?, src, gain))
 }
 
-/// How loud the power chip lets the FM receiver through, Q16; `None` while it does not. Two ways lead to an output:
+/// How loud the FM receiver is let through, Q16; `None` while it is not. The ways to an output:
 ///
-/// - through the chip's microphone input to the loudspeaker ([`level::Uem::radio_out`]), on a board that describes the
-///   way (`d.radio`): as far from its reference as the codes written now are ([`level::radio_q16`]);
-/// - the chip's route for the receiver (`ngfxe_pmic_uem::Uem::fm_route`), at its own gain
-///   (`ngfxe_pmic_uem::Uem::fm_gain`).
+/// - through the power chip's amplifiers ([`ngfxe_pmic_uem::Uem::radio_out`]), on a board that describes the way
+///   (`d.radio`): as far from its reference as the codes written now are ([`level::radio_q16`]);
+/// - the chip's route for the receiver ([`ngfxe_pmic_uem::Uem::fm_route`]): at the volume of the headset's amplifier
+///   where one is fitted ([`crate::headset::HeadsetAmp::radio_q16`]), which has the receiver's left and right, and else
+///   at the route's own gain ([`ngfxe_pmic_uem::Uem::fm_gain`]).
 ///
-/// Both are read from the registers, so a restored phone plays on as loud as it was.
+/// All are read from the registers and the amplifier's word, so a restored phone plays on as loud as it was.
 fn fm_level(d: &Devs) -> Option<u32> {
+    let amp = d.stereo.as_deref().and_then(|s| s.amp.as_ref());
     d.uem
         .radio_out()
         .and_then(|now| level::radio_q16(&d.radio, now))
-        .or_else(|| d.uem.fm_route().then(|| d.uem.fm_gain()))
+        .or_else(|| {
+            d.uem
+                .fm_route()
+                .then(|| amp.map_or_else(|| d.uem.fm_gain(), crate::headset::HeadsetAmp::radio_q16))
+        })
 }
 
 /// Streams the FM station onto the buzzer's source. Its programme is a function of the guest's time alone, as loud as
-/// the power chip lets it through ([`fm_level`]). A piece the host has not given is quiet and asked for, as is the next
+/// it is let through ([`fm_level`]). A piece the host has not given is quiet and asked for, as is the next
 /// once the playing one has [`FM_PREFETCH_S`] left.
 fn fm_air(d: &mut Devs, now: u64) {
     let Some((i, src, gain)) = fm_station(d) else {

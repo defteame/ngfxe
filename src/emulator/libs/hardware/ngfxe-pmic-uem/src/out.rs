@@ -232,7 +232,7 @@ impl Uem {
     /// \[C:run\], 3.5 to 4.5 dB apart by the amplifiers' steps ([`crate::audio`]). The loudest is the station as it
     /// comes, and nothing is louder, so a station never clips \[S\]. A board that wires its receiver to MIC3 sets the
     /// same two amplifiers (08.11: `0x7234` and `0x723A`) \[C:run\]. The later companions' own FM input plays as it
-    /// comes at every volume: their settings are not followed yet.
+    /// comes: a volume is set by what follows it ([`Uem::radio_out`], or a headset's amplifier on the board).
     #[must_use]
     pub fn fm_gain(&self) -> u32 {
         const AS_IT_COMES: u32 = 1 << 16;

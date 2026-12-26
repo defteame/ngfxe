@@ -375,7 +375,7 @@ pub struct BoardFacts {
     /// The loudspeaker amplifier on a GenIO line whose level the mix plays, if fitted and its level known.
     pub speaker_amp: Option<SpeakerAmp>,
     /// The lines of the amplifier that takes the FM receiver's left and right to a headset, if fitted.
-    pub headset_amp: Option<crate::headset::HeadsetAmpPins>,
+    pub headset_amp: Option<crate::headset::HeadsetAmpFacts>,
     /// The compass on the CBUS, if fitted.
     pub compass: Option<CompassFacts>,
     /// The functional cover's `SCL`, `SDA`, `INT` and `VOUT` lines on this node's GenIO pins, if the board has the
@@ -854,7 +854,11 @@ fn radio(refs: &[RadioRef]) -> Result<Box<[level::RadioRef]>, Missing> {
             Ok(level::RadioRef {
                 out: level::RadioOut {
                     output: output(r.output),
-                    input: need(&r.input, "the radio's input amplifier's code at its default")?,
+                    input: r
+                        .input
+                        .as_ref()
+                        .map(|f| need(f, "the radio's input amplifier's code at its default"))
+                        .transpose()?,
                     code: need(&r.code, "the radio's output amplifier's code at its default")?,
                 },
                 below_db: need(&r.below_db, "how loud the radio plays at its default")?,

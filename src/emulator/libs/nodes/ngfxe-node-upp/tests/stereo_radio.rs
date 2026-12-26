@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The FM radio in stereo (`ngfxe_node_upp::headset`) and on the loudspeaker, on nodes built from registered boards on a
+//! The FM radio in stereo (`ngfxe_node_upp::headset`), on the loudspeaker and at its volumes, on nodes built from registered boards on a
 //! blank die: the tuner and the headset's amplifier are sent their words over the GenIO lines, the power chip's route is
 //! poked, and the phone's sound is rendered as a host takes it. The host's sounds here are made up: a mono decoding, and
 //! one in two channels whose left and right lie as far to either side of it.
@@ -16,7 +16,7 @@ use ngfxe_node_upp::config::UppOptions;
 use ngfxe_node_upp::fabric::By;
 use ngfxe_node_upp::inspect::Insides as _;
 use ngfxe_part_wireless::air;
-use ngfxe_pmic_uem::{mode, reg, uemek};
+use ngfxe_pmic_uem::{level, mode, reg, uemek};
 use support::{carry, facts, load_section, node_from, sections_of, tone};
 
 const PC: u32 = 0x0100_0100;
@@ -27,9 +27,12 @@ const HZ: u64 = 26_000_000;
 const LM4855: [&str; 3] = ["rh20-0901", "rm37", "nhl4jx-1040"];
 /// The board whose headset hangs on the UEMEK.
 const UEMEK: &str = "npl5-r1";
-/// The UEMEK's register `0x16` with the FM input to a headset's one output, and to both.
-const ONE: u16 = 0xEA10;
-const BOTH: u16 = 0xFA10;
+/// The UEMEK's register `0x16` with the FM input to a headset's one output, and to both, at the volume the radio starts
+/// with: the station as its file.
+const ONE: u16 = 0xE8E7;
+const BOTH: u16 = 0xF8E7;
+/// The LM4855's step at which a station plays as its file: eight above the one the radio starts with.
+const AS_THE_FILE: u8 = 20;
 /// The tuner's third byte: high-side injection and a search up, in stereo or with mono forced.
 const STEREO: u8 = 0xB0;
 const MONO: u8 = 0xB8;
@@ -168,6 +171,14 @@ fn alike(mono: &[i16]) -> Vec<(i16, i16)> {
     mono.iter().map(|&m| (m, m)).collect()
 }
 
+/// `mono` as the boards with the LM4855 play it at the volume the radio starts with, 12 dB below its file.
+fn as_it_starts(mono: &[i16]) -> Vec<i16> {
+    let gain = i32::try_from(level::q16(-12)).unwrap();
+    mono.iter()
+        .map(|&x| ((i32::from(x) * gain + 0x8000) >> 16) as i16)
+        .collect()
+}
+
 /// How many samples of `pcm` have their channels as far apart as the station's; every other has none between them.
 fn apart(pcm: &[(i16, i16)]) -> usize {
     let mut n = 0;
@@ -180,8 +191,9 @@ fn apart(pcm: &[(i16, i16)]) -> usize {
     n
 }
 
-/// The mean of the two channels is, sample for sample, what the phone plays without the line; the channels differ once
-/// the amplifier takes the receiver's pair to the headset, and not while it does not or the phone forces mono.
+/// The mean of the two channels is, sample for sample, what the phone plays without the line, at the volume that plays
+/// the file as it is; the channels differ once the amplifier takes the receiver's pair to the headset, and not while it
+/// does not, when the station plays as the radio starts, or the phone forces mono.
 #[test]
 fn a_headset_on_the_amplifier_has_both_channels() {
     for board in LM4855 {
@@ -192,29 +204,30 @@ fn a_headset_on_the_amplifier_has_both_channels() {
         assert!(heard > 4_000, "{board}: the station, {heard} of {}", mono.len());
         let mut n = radio(board, true, STEREO);
         assert_eq!(n.sound(0).unwrap().channels, 2, "{board}");
-        assert_eq!(sides(&play(&mut n, 3)), alike(&mono), "{board}: every path off");
+        assert_eq!(
+            sides(&play(&mut n, 3)),
+            alike(&as_it_starts(&mono)),
+            "{board}: every path off"
+        );
         // the headset from the power chip, then from the pair
-        amp(&mut n, 20 << 3 | 2);
+        amp(&mut n, AS_THE_FILE << 3 | 2);
         let same = play(&mut n, 2);
         assert_eq!(
             sides(&same),
-            alike(&play(&mut plain, 2)),
+            alike(&as_it_starts(&play(&mut plain, 2))),
             "{board}: the power chip's sound"
         );
-        amp(&mut n, 20 << 3 | 4);
+        amp(&mut n, AS_THE_FILE << 3 | 4);
+        // what was posted before the word, 20 ms at most, plays as it was
+        play(&mut n, 1);
+        play(&mut plain, 1);
         let (two, mono) = (sides(&play(&mut n, 3)), play(&mut plain, 3));
-        // all but what was posted before the word, 20 ms at most
-        assert!(
-            apart(&two) >= mono.len() - 480,
-            "{board}: {} of {}",
-            apart(&two),
-            mono.len()
-        );
+        assert_eq!(apart(&two), mono.len(), "{board}");
         let mean: Vec<i16> = two.iter().map(|&(l, r)| l.midpoint(r)).collect();
         assert_eq!(mean, mono, "{board}: the mean");
         // the phone forces mono
         let mut n = radio(board, true, MONO);
-        amp(&mut n, 20 << 3 | 4);
+        amp(&mut n, AS_THE_FILE << 3 | 4);
         assert_eq!(apart(&sides(&play(&mut n, 3))), 0, "{board}: mono forced");
     }
 }
@@ -242,7 +255,7 @@ fn a_headset_on_the_uemek_has_both_channels() {
 fn a_radio_in_stereo_goes_on_in_a_phone_it_is_carried_to() {
     let board = LM4855[0];
     let mut n = radio(board, true, STEREO);
-    amp(&mut n, 9 << 3 | 4);
+    amp(&mut n, AS_THE_FILE << 3 | 4);
     play(&mut n, 2);
     let mut twin = radio(board, true, STEREO);
     // the host's sounds are no state: the twin asks for them, and has them, before the load
@@ -256,7 +269,7 @@ fn a_radio_in_stereo_goes_on_in_a_phone_it_is_carried_to() {
 }
 
 /// A snapshot made without the line, its radio playing, restores onto a phone with it: the radio goes on, both channels
-/// as the phone had its one, until the phone next sets the amplifier.
+/// alike and at the volume a phone starts it with, until the phone next sets the amplifier.
 #[test]
 fn a_snapshot_without_the_sections_restores() {
     let board = LM4855[0];
@@ -282,10 +295,14 @@ fn a_snapshot_without_the_sections_restores() {
         goes_on.iter().filter(|&&x| x >= 1_000).count() >= goes_on.len() - 480,
         "the station"
     );
-    assert_eq!(sides(&play(&mut n, 2)), alike(&goes_on));
-    amp(&mut n, 9 << 3 | 4);
+    // what was posted before the snapshot, 20 ms at most, plays as it was
+    let heard = sides(&play(&mut n, 2));
+    assert_eq!(heard[480..], alike(&as_it_starts(&goes_on))[480..]);
+    amp(&mut n, AS_THE_FILE << 3 | 4);
+    play(&mut n, 1);
+    play(&mut plain, 1);
     let (two, mono) = (sides(&play(&mut n, 2)), play(&mut plain, 2));
-    assert!(apart(&two) >= mono.len() - 480);
+    assert_eq!(apart(&two), mono.len());
     let mean: Vec<i16> = two.iter().map(|&(l, r)| l.midpoint(r)).collect();
     assert_eq!(mean, mono);
 }
@@ -321,6 +338,46 @@ fn the_loudspeaker_follows_the_volume() {
             &format!("{board}: the volume it starts with"),
         );
         assert_db(louder(&default, &quieter), press, &format!("{board}: a press louder"));
+    }
+}
+
+/// On a headset the radio plays by the amplifier that has the receiver's sound: the LM4855's step, 1.5 dB each, or the
+/// 5140's attenuator, 2 dB a code. Each is louder than the one before by its steps, and the volume the radio starts with
+/// is 12 dB below the file with the LM4855 and the file itself on the 5140.
+#[test]
+fn a_headset_follows_the_volume() {
+    let heard = |board: &str, set: &dyn Fn(&mut UppNode)| {
+        let mut n = radio(board, true, MONO);
+        set(&mut n);
+        play(&mut n, 2);
+        play(&mut n, 2)
+    };
+    for board in LM4855 {
+        let file = heard(board, &|n| amp(n, AS_THE_FILE << 3 | 4));
+        assert!(file.iter().all(|&x| x >= 1_000), "{board}: the station");
+        for step in [4, 8, 12, 14, 16, 18, 24, 28] {
+            let got = louder(&heard(board, &|n| amp(n, step << 3 | 4)), &file);
+            assert_db(
+                got,
+                3 * (i32::from(step) - i32::from(AS_THE_FILE)),
+                &format!("{board}: step {step}"),
+            );
+        }
+    }
+    let attenuated = |code: u16| {
+        heard(UEMEK, &|n| {
+            let ek = n.fab_mut().devs_mut().uem_mut().uemek_mut().unwrap();
+            ek.reg[uemek::INPUT_REG] = 0xF800 | code << 5 | code;
+        })
+    };
+    let file = attenuated(7);
+    assert!(file.iter().all(|&x| x >= 1_000), "the station");
+    for code in [9u16, 11, 13, 18] {
+        assert_db(
+            louder(&attenuated(code), &file),
+            -4 * (i32::from(code) - 7),
+            &format!("code {code}"),
+        );
     }
 }
 

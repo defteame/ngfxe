@@ -1281,7 +1281,7 @@ items:
       later: "a controller with a host peer"
   - id: "lm4855"
     status: "modelled"
-    model: "ngfxe-part-audio::lm4855: its three-line port, what plays where and the volume's step; fitted with the accessory line, on the 6220, the 6610i and the 7250i, where it says whether a headset gets the radio's left and right; the volume isn't heard"
+    model: "ngfxe-part-audio::lm4855: its three-line port, what plays where and the volume's step; fitted with the accessory line, on the 6220, the 6610i and the 7250i, where it says whether a headset gets the radio's left and right, and how loud"
     lands_in: null
     code:
       - "ngfxe-parts::audio::LM4855"

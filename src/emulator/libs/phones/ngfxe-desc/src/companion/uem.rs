@@ -270,8 +270,9 @@ pub struct RadioRef {
     pub name: &'static str,
     /// The output.
     pub output: SoundOutput,
-    /// The code of the microphone path's second amplifier (`MicGainCtrl`, 1.5 dB a step).
-    pub input: Fact<u8>,
+    /// The code of the microphone path's second amplifier (`MicGainCtrl`, 1.5 dB a step), where the way leads through
+    /// it; `None` through the receiver's own input.
+    pub input: Option<Fact<u8>>,
     /// The code of the output's amplifier.
     pub code: Fact<u8>,
     /// How far below its file a station plays then, dB, an even number.

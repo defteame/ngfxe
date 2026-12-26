@@ -932,7 +932,9 @@ impl Walker {
                 below_db,
             } = r;
             assert!(!name.is_empty(), "{what}.radio[{i}]: names its way out");
-            self.fact(&format!("{what}.radio.{name}.input"), input);
+            if let Some(f) = input {
+                self.fact(&format!("{what}.radio.{name}.input"), f);
+            }
             self.fact(&format!("{what}.radio.{name}"), code);
             self.fact(&format!("{what}.radio.{name}.below_db"), below_db);
             assert!(
@@ -940,7 +942,9 @@ impl Walker {
                 "{what}.radio.{name}: an even number of dB"
             );
             assert!(
-                radio[..i].iter().all(|o| o.output != *output),
+                radio[..i]
+                    .iter()
+                    .all(|o| (o.output, o.input.is_some()) != (*output, input.is_some())),
                 "{what}.radio.{name}: one reference for each way out"
             );
         }
@@ -994,10 +998,22 @@ impl Walker {
             UppPoint::Amplifier { shutdown_genio } => {
                 self.fact(&format!("{what}.amplifier.shutdown_genio"), shutdown_genio);
             }
-            UppPoint::HeadsetAmp { enable, clk, data } => {
+            UppPoint::HeadsetAmp {
+                enable,
+                clk,
+                data,
+                radio_step,
+                radio_below_db,
+            } => {
                 self.fact(&format!("{what}.headset_amp.enable"), enable);
                 self.fact(&format!("{what}.headset_amp.clk"), clk);
                 self.fact(&format!("{what}.headset_amp.data"), data);
+                self.fact(&format!("{what}.headset_amp.radio_step"), radio_step);
+                self.fact(&format!("{what}.headset_amp.radio_below_db"), radio_below_db);
+                assert!(
+                    radio_step.value().is_none_or(|s| s < 32) && radio_below_db.value().is_none_or(|d| d % 2 == 0),
+                    "{what}.headset_amp: a step of its 32, and an even number of dB"
+                );
             }
             UppPoint::Genio3Wire { wr, clk, data } => {
                 self.fact(&format!("{what}.3wire.wr"), wr);
