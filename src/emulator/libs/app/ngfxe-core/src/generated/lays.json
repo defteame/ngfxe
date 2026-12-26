@@ -2,13 +2,13 @@
   {
     "factory": 3,
     "family": "tiku",
-    "machine_behaviour": 26,
+    "machine_behaviour": 27,
     "procedure": "dct4-tiku"
   },
   {
     "factory": 6,
     "family": "wd2",
-    "machine_behaviour": 44,
+    "machine_behaviour": 45,
     "procedure": "dct4-wd2"
   }
 ]

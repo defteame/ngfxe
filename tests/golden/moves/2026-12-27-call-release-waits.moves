@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-27): the network releases a call the phone ends 250 ms after the phone asks for it, a run with
+# an accessory says how the LM4855 was left, and the 6020's 03.52 gets the operator's settings in the form it reads.
+# MACHINE_BEHAVIOUR stays 38 (the UPP node). Here is what differs in the runs the A/B compares, over the default legs
+# and the 17 builds [C:run].
+#
+# 1. The network answered the phone's DISCONNECT with RELEASE in the next free block, 80 to 98 ms after the key. It
+#    waits 250 ms now, the mean that 3GPP TS 43.005 gives for clearing a connection (s3.2.3.5, table 8) [C:doc], taken
+#    here for the answer to the phone [S]. Each run in which the phone ends its call differs from there on: the time in
+#    "call cleared by the phone after", the moments in the phone's own log, and in `run.err` the count of a wait or one
+#    register write more. A call the far end ends is as before.
+# 2. The amplifier of the 6220, the 6610i and the 7250i has a model, and a run with an accessory ends with one line more
+#    that says what it was left at ("lm4855 ..."). Two builds run these scenarios.
+# 3. The 6020's 03.52 takes the operator's settings as OMA client provisioning, as 05.22 does, and its description says
+#    so now. The network sent it its default form, which the phone filed as an unknown file. So `settings-in` and
+#    `settings-cp` differ on this build, their screens too.
+#
+# No other screen moves, nor a boot, the DSP's log or a snapshot.
+#
+# Why the number stays: what was saved under 38 goes on. A snapshot taken in a call the phone made may still hold the
+# moment of the far end's answer where the time of RELEASE is kept now. RELEASE then goes out once more, the run says
+# "the phone refuses the call (cause 81)", and the phone goes on: the call has ended and the next one works [C:run, 20
+# snapshots around the End key, the 6220's 06.34 and the 3220's 06.22].
+#
+# What the number does not tell: a replay log recorded under 38 before these commits is still taken. In seven cases it
+# isn't refused but goes on differently from that point, because the network now does otherwise:
+#
+# - The phone ends a call: RELEASE comes 250 ms after DISCONNECT [C:run, the runs above].
+# - A 6020 with 03.52 gets the operator's settings, as each new phone does by itself: they come in another form [C:run,
+#   the runs above].
+# - A phone that restarted while it was on a channel registers, answers a page or asks for a service on another one: the
+#   network frees the first, which it kept for good [D: read in the commit, no log run].
+# - The browser or a Java program opens a secure page with direct connections on: it was refused, and now goes through
+#   the operator's proxy [D: read in the commit, no log run].
+# - The phone sends a multimedia message and asks for a delivery report: one comes ten seconds later, where none did
+#   [D: read in the commit, no log run].
+# - The phone sends a text message over GPRS, which is not its default: the network refuses it at once, where nothing
+#   answered [D: read in the commit, no log run].
+# - The phone asks for a call, a text of its own or a service code while a text (a message, or settings) is arriving:
+#   the network finishes that text first and answers then, after 8 seconds at the latest, where it answered at once and
+#   sent the text again [C:run, the 6220's 06.34, no log run].
+#
+# No run of the A/B holds one of the last five. The last release's number is 34, so its logs are refused by their
+# number, as before.
+#
+# Fails without it: ngfxe-vnet's tests/cell/calls.rs, tests/cell/messages.rs and tests/cell/second.rs.
+
+expect scenarios/call-in/*/phase1/run.out
+expect scenarios/call-out/*/phase1/run.out
+expect scenarios/call-echo-test/*/phase1/run.out
+expect scenarios/call-hold-music/*/phase1/run.out
+expect scenarios/call-vibra/*/phase1/run.out
+expect scenarios/volume-keys/*/phase1/run.out
+allow scenarios/call-in/*/phase1/run.err
+allow scenarios/call-out/*/phase1/run.err
+allow scenarios/call-echo-test/*/phase1/run.err
+allow scenarios/call-hold-music/*/phase1/run.err
+allow scenarios/call-vibra/*/phase1/run.err
+allow scenarios/volume-keys/*/phase1/run.err
+
+expect scenarios/accessory-plug/*/phase1/run.out
+expect scenarios/car-kit/*/phase1/run.out
+expect scenarios/loopset/*/phase1/run.out
+
+expect scenarios/settings-in/rm30-v0352/**
+expect scenarios/settings-cp/rm30-v0352/**
