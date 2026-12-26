@@ -91,6 +91,12 @@ pub mod audio {
     /// 04.08: `0x1DC7` → `0x3DC7` with `E8/19`, `0x3DCF` → `0x2DCF`, → `0x0DCF` with `E8/1E`; `AudioBiasR` bit 0 set
     /// and cleared with it) \[C: the MCU's CBUS writes\].
     pub const MIC_ON: u16 = 0x2000;
+
+    /// Whether the control word `r` powers the sound's path and the microphone's.
+    #[must_use]
+    pub const fn paths(r: u16) -> (bool, bool) {
+        (r & CODEC_ON != 0, r & MIC_ON != 0)
+    }
     /// `AudioCtrlR`'s microphone input and gain as the MCU programs them for the internal microphone in a call or a
     /// recording: `MicSel` 3 (MIC1, 20 dB; bits 11 and 10) and `MicGainCtrl` 12 (bits 7–4) \[C: the MCU's writes\].
     /// A UEMEK's [`crate::Uem::codec_control`] gives these where the board doesn't record its own microphone's gain

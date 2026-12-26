@@ -274,6 +274,32 @@ fn the_microphone_starts_again_when_the_phones_own_sound_ends() {
     assert_eq!((d.mic_sample(), d.n_mic_starts), (1, 0));
 }
 
+/// An interface that runs whatever the companion powers (TIKU's) goes on with both paths off, and the microphone's
+/// sound starts as on the others: where its path comes on, and again where the phone's own sound ends.
+#[test]
+fn the_microphone_starts_the_same_where_the_paths_do_not_run_the_interface() {
+    let mut f = bench("uif.codec");
+    let mut c = codec();
+    wr(&mut c, &mut f, false, 0, CRCR, 0x3C00);
+    c.set_paths_beside(0, false, false);
+    assert!(c.on && c.powered && !c.earpiece && !c.mic_path);
+    for _ in 0..10 {
+        let _ = c.end_frame(0);
+    }
+    // a voice tag's prompt: the microphone's path, the listen tone's, the tone's off again
+    c.set_paths_beside(40_000, false, true);
+    assert_eq!((c.mic_sample(), c.n_mic_starts), (0, 1));
+    let _ = c.end_frame(0);
+    c.set_paths_beside(45_000, true, true);
+    assert_eq!((c.mic_sample(), c.n_mic_starts), (1, 1), "the tone starts nothing");
+    let _ = c.end_frame(0);
+    c.set_paths_beside(50_000, false, true);
+    assert_eq!((c.mic_sample(), c.n_mic_starts), (0, 2), "after the tone");
+    let _ = c.end_frame(0);
+    c.set_paths_beside(55_000, false, false);
+    assert_eq!((c.on, c.frames, c.n_starts, c.n_mic_starts), (true, 13, 1, 2));
+}
+
 /// On the later DSP generation (the 3220's 06.22) a call's answer powers the microphone's path while the ring's
 /// interface runs on: the sound starts there, not at the ring's start. A restart while the path stays on does not start
 /// it again; the path off and on again does.

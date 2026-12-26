@@ -34,7 +34,7 @@ use ngfxe_node_tiku::map::ADSP_LO;
 use ngfxe_node_tiku::{
     ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, TwoCoresStats, board_facts,
 };
-use ngfxe_pmic_uem::uemek::{CODEC_MIC, CODEC_REG, INPUT_REG, INPUT_SHIFT, MIC_GAIN_SHIFT};
+use ngfxe_pmic_uem::uemek::{CODEC_MIC, CODEC_REG, CODEC_SOUND, INPUT_REG, INPUT_SHIFT, MIC_GAIN_SHIFT};
 use ngfxe_products_tiku::products::rh12::RH12_0660;
 use ngfxe_xlat_c55x::phone_profile::{entries_of, phone_profile_parts};
 
@@ -278,6 +278,8 @@ enum Say {
     /// The phone listens to its own microphone (MIC1 at 20 dB, the second amplifier's code 15, as in a call), or no
     /// more.
     Listen(bool),
+    /// The phone's own sound while it listens, or that sound's end.
+    Plays(bool),
     /// A live microphone allowed, or taken away.
     Live(bool),
     /// Its next samples, so many from this one on, each one more.
@@ -291,6 +293,10 @@ impl Say {
                 let ek = n.fab_mut().d.uem.uemek_mut().expect("the 6230's power chip");
                 ek.reg[INPUT_REG] = 3 << INPUT_SHIFT;
                 ek.reg[CODEC_REG] = 15 << MIC_GAIN_SHIFT | if on { CODEC_MIC } else { 0 };
+            }
+            Say::Plays(on) => {
+                let ek = n.fab_mut().d.uem.uemek_mut().expect("the 6230's power chip");
+                ek.reg[CODEC_REG] = 15 << MIC_GAIN_SHIFT | CODEC_MIC | if on { CODEC_SOUND } else { 0 };
             }
             Say::Live(on) => assert!(n.set_mic_live(0, on)),
             Say::Push(from, k) => {
@@ -1358,6 +1364,26 @@ fn the_second_node_hears_the_microphone_s_sound() {
     for k in PLAIN {
         assert!(s[k].ears[1] <= 2, "{:?}: {:?}", WAYS[k], s[k]);
         assert!(s[k].steps_out > 90_000, "{:?}: {:?}", WAYS[k], s[k]);
+    }
+}
+
+/// The phone's own tone ends while it listens: the sound is heard from its start again, by the second node too.
+#[test]
+fn the_microphone_s_sound_starts_again_after_the_phone_s_own() {
+    let tone = [
+        (9_002, Say::Listen(true)),
+        (30_004, Say::Plays(true)),
+        (60_001, Say::Plays(false)),
+    ];
+    let w = listening(&tone, &[39_011, 98_013]);
+    let mut one = w.build();
+    w.run(&mut one, 98_013, &mut Vec::new());
+    let words = heard(&one, 28);
+    let again: Vec<usize> = (5..28).filter(|&k| words[k] < words[k - 1]).collect();
+    assert_eq!(again.len(), 1, "once, after the tone: {words:?}");
+    let s = same(&w);
+    for k in PLAIN {
+        assert!(s[k].steps_out > 85_000, "{:?}: {:?}", WAYS[k], s[k]);
     }
 }
 

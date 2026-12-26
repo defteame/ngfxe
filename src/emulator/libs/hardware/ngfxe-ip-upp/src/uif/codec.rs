@@ -188,7 +188,8 @@ pub struct UifCodec {
     /// The companion's codec is powered, as the node last saw it: either path.
     #[state]
     pub powered: bool,
-    /// The sound's path is powered (`AudioCtrlR` bit 12), as [`UifCodec::set_paths`] last saw it.
+    /// The sound's path is powered (`AudioCtrlR` bit 12), as [`UifCodec::set_paths`] or
+    /// [`UifCodec::set_paths_beside`] last saw it.
     #[state]
     pub earpiece: bool,
     /// The microphone's path is powered (bit 13).
@@ -431,12 +432,22 @@ impl UifCodec {
     /// powered while either is. The microphone's path coming on, or the sound's path clearing while the microphone's
     /// stays powered, starts a sound given to the microphone from the next frame.
     pub fn set_paths(&mut self, now: u64, earpiece: bool, mic: bool) {
+        self.see_paths(now, earpiece, mic, earpiece || mic);
+    }
+
+    /// [`UifCodec::set_paths`] for an interface that runs from its start whatever the companion powers (TIKU's): the
+    /// paths only start the sound given to the microphone.
+    pub fn set_paths_beside(&mut self, now: u64, earpiece: bool, mic: bool) {
+        self.see_paths(now, earpiece, mic, true);
+    }
+
+    fn see_paths(&mut self, now: u64, earpiece: bool, mic: bool, powered: bool) {
         let was_on = self.on;
         let comes_on = mic && !self.mic_path;
         let sound_ends = was_on && self.earpiece && !earpiece && mic;
         self.earpiece = earpiece;
         self.mic_path = mic;
-        self.set_powered(now, earpiece || mic);
+        self.set_powered(now, powered);
         if self.on && (comes_on || sound_ends) {
             self.mic_from = self.frames;
             if was_on {

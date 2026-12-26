@@ -636,8 +636,8 @@ impl TikuNode {
             let _ = f.d.codec.end_frame(word);
             f.d.raise(wiring::UIF_CODEC);
         }
-        f.d.codec
-            .set_paths(now, true, audio & ngfxe_pmic_uem::audio::MIC_ON != 0);
+        let (sound, mic) = ngfxe_pmic_uem::audio::paths(audio);
+        f.d.codec.set_paths_beside(now, sound, mic);
         f.drain();
         let _ = f.cx.fx.take_touched();
         f.d.due_moved = 0;
