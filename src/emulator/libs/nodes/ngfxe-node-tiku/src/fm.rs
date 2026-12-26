@@ -7,12 +7,15 @@
 //! its station, level and stereo flag there. Its sound is analog, from the tuner into the UEME's third microphone pair
 //! and out through its earpiece or headset paths, and never through the DSPs, so it is played here from the host's
 //! built-in sounds (the node's [`SoundStore`](ngfxe_emu_core::surface::SoundStore)), as the UPP node plays it: a
-//! function of the guest's time alone, in mono, at the files' level with the phone's setting at its default. The
-//! stereo pair is not modelled.
+//! function of the guest's time alone, at the files' level with the phone's setting at its default.
 //!
 //! The phone sends it two ways: the receiver's own input to a headset's outputs (`Uem::fm_route`), and with the
 //! loudspeaker chosen the third microphone pair through the chip's converters to the loudspeaker
 //! (`Uem::mic3_to_loudspeaker`). The volume keys set the way out's amplifier as they do for the codec's sounds.
+//!
+//! A piece that is in stereo is heard so while the station is broadcast so, the tuner is not told to give mono
+//! (`air::in_stereo`) and the power chip sends the receiver to both of a headset's outputs (`Uem::fm_stereo`); on any
+//! other way out as the mean of its channels.
 //!
 //! The stream is posted up to [`AHEAD`] past now from where its last clip ends, so nothing here is state: a restored
 //! machine goes on from the mixer's saved clips and its own time. A piece the host has not given is quiet and asked
@@ -24,7 +27,7 @@ use alloc::vec::Vec;
 use ngfxe_part_audio::{AUDIO_RATE, Audio, SourceId};
 use ngfxe_part_wireless::air;
 use ngfxe_pmic_uem::level::{SoundOut, scale};
-use ngfxe_sounds::Item;
+use ngfxe_sounds::{Form, Item};
 
 use crate::devs::Devs;
 
@@ -56,6 +59,14 @@ fn window(a: &Audio, now: u64) -> Option<(u64, u64)> {
     (from < to).then_some((from, to))
 }
 
+/// A piece as the host gave it: its id, its decoding's channels, and their samples once they are there.
+type Given = (&'static str, usize, Option<Arc<[i16]>>);
+
+/// The decoding of `piece` this node plays: in two channels where the set has it so.
+fn form(piece: &'static Item) -> Option<&'static Form> {
+    air::piece_form_stereo(piece).or_else(|| air::piece_form(piece))
+}
+
 /// The pieces station `i` plays over `from..to`, then the next once the first has [`PREFETCH_S`] left; each once.
 fn pieces(i: usize, from: u64, to: u64) -> Vec<&'static Item> {
     let mut out: Vec<&'static Item> = Vec::new();
@@ -84,7 +95,7 @@ pub(crate) fn wants(d: &mut Devs, now: u64) {
     if let Some(i) = station(d)
         && let Some((from, to)) = window(&d.audio, now)
     {
-        for form in pieces(i, from, to).into_iter().filter_map(air::piece_form) {
+        for form in pieces(i, from, to).into_iter().filter_map(form) {
             let _ = d.sounds.pcm(&form.sha256);
         }
     }
@@ -98,16 +109,17 @@ pub(crate) fn tick(d: &mut Devs, now: u64) {
     let Some((from, to)) = window(&d.audio, now) else {
         return;
     };
-    let given: Vec<(&'static str, Option<Arc<[i16]>>)> = pieces(i, from, to)
+    let given: Vec<Given> = pieces(i, from, to)
         .into_iter()
-        .filter_map(|p| Some((p.id, d.sounds.pcm(&air::piece_form(p)?.sha256))))
+        .filter_map(|p| form(p).map(|f| (p.id, usize::from(f.channels), d.sounds.pcm(&f.sha256))))
         .collect();
-    let sample = |s: u64| -> Option<i16> {
+    // the mean of a sample's channels and half their difference
+    let sample = |s: u64| -> Option<(i16, i16)> {
         let (piece, at) = air::programme_at(i, s)?;
-        let pcm = given.iter().find(|(id, _)| *id == piece.id)?.1.as_ref()?;
-        pcm.get(usize::try_from(at).ok()?).copied()
+        let (_, channels, pcm) = given.iter().find(|(id, ..)| *id == piece.id)?;
+        halves(pcm.as_ref()?, *channels, usize::try_from(at).ok()?)
     };
-    let mut clip: Vec<i16> = (from..to).map(|s| sample(s).unwrap_or(0)).collect();
+    let (mut clip, mut side): (Vec<i16>, Vec<i16>) = (from..to).map(|s| sample(s).unwrap_or_default()).unzip();
     // the receiver's sound needs the microphone's converter only to reach the loudspeaker: it is played by the way
     // out's default without one
     let gain = d
@@ -117,13 +129,38 @@ pub(crate) fn tick(d: &mut Devs, now: u64) {
     // a full queue refuses the clip and counts it
     let at = d.audio.tick_of(from);
     let _ = d.audio.pcm(SOURCE, at, AUDIO_RATE, &clip);
+    let two = d.uem.fm_stereo() && d.tuner.as_ref().is_some_and(|t| air::in_stereo(t.tuner.registers(), i));
+    if two && side.iter().any(|&x| x != 0) {
+        scale(&mut side, gain);
+        let _ = d.side.pcm(SOURCE, at, AUDIO_RATE, &side);
+    }
+}
+
+/// Sample `at` of `pcm` in `channels` (1, or 2 with the left first): their mean and half the left less the right.
+fn halves(pcm: &[i16], channels: usize, at: usize) -> Option<(i16, i16)> {
+    let of = |k: usize| pcm.get(at * channels + k).map(|&x| i32::from(x));
+    if channels != 2 {
+        return Some((of(0)? as i16, 0));
+    }
+    let (l, r) = (of(0)?, of(1)?);
+    Some((((l + r) >> 1) as i16, ((l - r) >> 1) as i16))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{AHEAD, pieces};
+    use super::{AHEAD, halves, pieces};
     use alloc::vec::Vec;
     use ngfxe_part_wireless::air;
+
+    /// A decoding in two channels gives their mean and half their difference, one in one channel its samples.
+    #[test]
+    fn a_sample_is_its_channels_mean_and_half_their_difference() {
+        let pcm = [300, 100, -5, 6, i16::MAX, i16::MIN];
+        let of = |channels, at| halves(&pcm, channels, at);
+        assert_eq!([of(2, 0), of(2, 1)], [Some((200, 100)), Some((0, -6))]);
+        assert_eq!(of(2, 2), Some((-1, i16::MAX)));
+        assert_eq!([of(1, 1), of(2, 3), of(1, 6)], [Some((100, 0)), None, None]);
+    }
 
     /// A station's window names its piece once, and the piece after it only near its end.
     #[test]

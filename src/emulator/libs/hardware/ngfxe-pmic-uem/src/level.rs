@@ -181,6 +181,13 @@ impl Uem {
         self.two_outputs() && self.uemek().is_some_and(|ek| ek.reg[uemek::CODEC_REG] & BOTH == BOTH)
     }
 
+    /// Whether the FM receiver's sound leaves in two channels: its route ([`Uem::fm_route`]) to the same two outputs.
+    /// It is analog and needs no converter.
+    #[must_use]
+    pub fn fm_stereo(&self) -> bool {
+        self.two_outputs() && self.fm_route()
+    }
+
     /// Whether a UEMEK plays its third microphone pair from the loudspeaker: the pair selected as the input (4 or 5),
     /// both converters on and the loudspeaker's amplifier on. The 6230's 05.50 sets this when its radio goes to the
     /// loudspeaker (`0x15` 0x00D5, `0x16` 0x816B, `0x17` 0x0FEB), and its DSP reads and writes no sound meanwhile, so

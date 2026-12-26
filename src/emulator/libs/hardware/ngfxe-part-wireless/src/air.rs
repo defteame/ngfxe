@@ -32,12 +32,12 @@ pub struct Station {
     pub level: u8,
     /// Broadcast in stereo.
     pub stereo: bool,
-    /// Its programme: the built-in sounds it plays in turn (`ngfxe_sounds`' items, each at [`RATE`] mono).
+    /// Its programme: the built-in sounds it plays in turn (`ngfxe_sounds`' items, each at [`RATE`]).
     pub pieces: &'static [&'static Item],
 }
 
-/// The rate a station's programme is played at: the mixer's, 16 kHz mono. The receiver's stereo plays as one stream
-/// (`docs/reference/known-limitations.md`, FM radio).
+/// The rate a station's programme is played at: the mixer's, 16 kHz. In two channels only on a phone whose power chip
+/// has two outputs for it (`docs/reference/known-limitations.md`, FM radio).
 pub const RATE: u32 = 16_000;
 
 /// The stations, low to high \[S\]: "Monkeys Spinning Monkeys", "Sneaky Snitch", "Scheming Weasel (faster version)",
@@ -232,6 +232,19 @@ pub fn piece_form(piece: &Item) -> Option<&'static Form> {
     piece.form(RATE, 1)
 }
 
+/// The decoding of it a receiver with two channels plays: [`RATE`], the left first; none for a piece in mono, which
+/// plays as [`piece_form`]. As long as that one, sample for sample.
+#[must_use]
+pub fn piece_form_stereo(piece: &Item) -> Option<&'static Form> {
+    piece.form(RATE, 2)
+}
+
+/// Whether the receiver has station `i` in both channels: it is broadcast so, and the phone has not forced mono (MS).
+#[must_use]
+pub fn in_stereo(reg: &[u8; 5], i: usize) -> bool {
+    reg[2] & MS == 0 && STATIONS.get(i).is_some_and(|s| s.stereo)
+}
+
 /// A station's loop: its pieces' lengths in samples at [`RATE`], end to end.
 #[must_use]
 fn loop_samples(st: &Station) -> u64 {
@@ -339,9 +352,11 @@ mod tests {
         // forced mono (MS): no stereo flag
         let f = read_frame(&regs(w, 0x39), [0, 0]);
         assert_eq!(f[2..4], [IF_COUNT, 12 << 4]);
+        assert!(!in_stereo(&regs(w, 0x39), 0));
         // stereo allowed: the flag
         let f = read_frame(&regs(w, 0x31), [0, 0]);
         assert_eq!(f[2..4], [0x80 | IF_COUNT, 12 << 4]);
+        assert_eq!([0, 1, 5].map(|i| in_stereo(&regs(w, 0x31), i)), [true, false, false]);
         // 30 kHz off: not heard
         let off = pll_for(&r, 87_530_000);
         assert_eq!(read_frame(&regs(off, 0x39), [0, 0])[2..4], [0, 0]);
@@ -387,7 +402,11 @@ mod tests {
         // every piece of every station is in the set, at the rate the mixer plays
         for st in STATIONS {
             for p in st.pieces {
-                assert!(piece_form(p).is_some(), "{}", p.id);
+                let mono = piece_form(p).expect("its decoding");
+                // the two decodings of a piece keep the same time
+                if let Some(two) = piece_form_stereo(p) {
+                    assert_eq!(two.samples, mono.samples, "{}", p.id);
+                }
             }
         }
         // the station playing, by its place
