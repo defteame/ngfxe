@@ -2666,6 +2666,8 @@ fn session(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     // no cell on the air, as the factory's runs
     o.net.cell.on = false;
     o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
+    // the ISA tap's frames printed
+    o.instruments.dsp_log = true;
     let inputs = SessionInputs {
         image: Some(Ok(die)),
         ..SessionInputs::default()

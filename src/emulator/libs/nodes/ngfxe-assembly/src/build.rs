@@ -90,8 +90,8 @@ impl NodeKnobs {
     /// The run's options for line `soc`'s node crate: the UPP node takes them all, the TIKU node its `RunKnobs`, SIM
     /// holder, camera scene, the Pop-Port's accessory, the burst front end's settings, the microphone, the battery's
     /// charge, its DSPs' translators' profile and the kept clock, the WD2 node its `RunKnobs`, SIM holder, whether its
-    /// trace window is mapped, its DSP program's mailbox layout, the microphone, the camera's scene, the battery's
-    /// charge, its translators' profile and the kept clock.
+    /// processors' messages are printed and its trace window is mapped, its DSP program's mailbox layout, the
+    /// microphone, the camera's scene, the battery's charge, its translators' profile and the kept clock.
     #[must_use]
     pub fn of_line(soc: SocKind, o: UppOptions) -> NodeKnobs {
         match soc {
@@ -117,6 +117,7 @@ impl NodeKnobs {
                 run: o.run,
                 sim: o.sim,
                 air: o.air,
+                dsp_log: o.dsp_log,
                 osmo: o.osmo,
                 landmarks: None,
                 mailbox: o.mailbox,
@@ -863,7 +864,8 @@ mod tests {
 
     /// The WD2 node's ISA tap takes a frame at each of its two entries through the core's breakpoints, and the run goes
     /// on through them: on blank media the core walks the erased NOR, which runs nothing, so entries armed at `0x100` and
-    /// `0x200` are reached once each; each capture is counted and its line printed, and the landmarks line names them.
+    /// `0x200` are reached once each; each capture is counted, its line printed under `--dsp-log` alone, and the
+    /// landmarks line names them.
     #[cfg(feature = "wd2")]
     #[test]
     fn a_wd2_node_s_isa_tap_takes_a_frame_at_each_breakpoint() {
@@ -874,55 +876,63 @@ mod tests {
         // The run length below is based on this board's 360/19 clock.
         let board = wd2_build("4.0421.4").pins.unwrap().board;
         let r = ResolvedNode::of(board, board.step_node.id).expect("its node");
-        let (_, media, base) = blank(&r).expect("its blank media");
         let at = |name: &str, va: u32| Landmark {
             name: name.into(),
             value: Some(va),
         };
-        let knobs = NodeKnobs::Wd2(Wd2Options {
-            landmarks: Some(Landmarks {
-                entries: alloc::vec![at(isa::DOWN, 0x100), at(isa::UP, 0x200)],
-            }),
-            ..Wd2Options::default()
-        });
-        let mut built = node(
-            &r,
-            &NodeBuildOptions::default(),
-            &knobs,
-            &WorldOptions::default(),
-            media,
-            &Accel::default(),
-            (base, 0, None),
-        )
-        .unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(built.bound, [(isa::DOWN, 0x100), (isa::UP, 0x200)]);
-        let AnyNode::Wd2(n) = &mut built.node else {
-            panic!("a WD2 node")
-        };
-        assert!(
-            n.isa_line().ends_with("down 0x00000100, up 0x00000200"),
-            "{}",
-            n.isa_line()
-        );
-        // 1,000 instructions of 360/19 master ticks each
-        let _ = n.run_agent(AgentId(0), Time(19_000));
-        let t = n.fab().isa.as_ref().expect("armed");
-        assert_eq!(t.frames, [1, 1]);
-        let mut lines = alloc::vec::Vec::new();
-        n.take_diags(&mut lines);
-        let frames: alloc::vec::Vec<alloc::string::String> = lines
-            .into_iter()
-            .filter_map(|e| match e.diag {
-                Diag::Line { text, .. } if text.starts_with("ISA  ") => Some(text),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(frames.len(), 2, "{frames:?}");
-        assert!(
-            frames[0].starts_with("ISA  down @") && frames[1].starts_with("ISA  up   @"),
-            "{frames:?}"
-        );
-        assert!(n.core().pc() > 0x200, "the run went on past both entries");
+        // the frames counted either way, printed only when asked for
+        for dsp_log in [true, false] {
+            let (_, media, base) = blank(&r).expect("its blank media");
+            let knobs = NodeKnobs::Wd2(Wd2Options {
+                dsp_log,
+                landmarks: Some(Landmarks {
+                    entries: alloc::vec![at(isa::DOWN, 0x100), at(isa::UP, 0x200)],
+                }),
+                ..Wd2Options::default()
+            });
+            let mut built = node(
+                &r,
+                &NodeBuildOptions::default(),
+                &knobs,
+                &WorldOptions::default(),
+                media,
+                &Accel::default(),
+                (base, 0, None),
+            )
+            .unwrap_or_else(|e| panic!("{e}"));
+            assert_eq!(built.bound, [(isa::DOWN, 0x100), (isa::UP, 0x200)]);
+            let AnyNode::Wd2(n) = &mut built.node else {
+                panic!("a WD2 node")
+            };
+            assert!(
+                n.isa_line().ends_with("down 0x00000100, up 0x00000200"),
+                "{}",
+                n.isa_line()
+            );
+            // 1,000 instructions of 360/19 master ticks each
+            let _ = n.run_agent(AgentId(0), Time(19_000));
+            let t = n.fab().isa.as_ref().expect("armed");
+            assert_eq!(t.frames, [1, 1]);
+            let mut lines = alloc::vec::Vec::new();
+            n.take_diags(&mut lines);
+            let frames: alloc::vec::Vec<alloc::string::String> = lines
+                .into_iter()
+                .filter_map(|e| match e.diag {
+                    Diag::Line { text, .. } if text.starts_with("ISA  ") => Some(text),
+                    _ => None,
+                })
+                .collect();
+            if dsp_log {
+                assert_eq!(frames.len(), 2, "{frames:?}");
+                assert!(
+                    frames[0].starts_with("ISA  down @") && frames[1].starts_with("ISA  up   @"),
+                    "{frames:?}"
+                );
+            } else {
+                assert!(frames.is_empty(), "printed unasked: {frames:?}");
+            }
+            assert!(n.core().pc() > 0x200, "the run went on past both entries");
+        }
     }
 
     /// The dispatch with default knobs and no media.

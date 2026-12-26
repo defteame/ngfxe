@@ -1382,7 +1382,7 @@ impl Wd2Builder {
             && let Some(l) = fab.d.lle.as_deref()
         {
             let ram = fab.mem.stores.bytes(fab.d.api_ram);
-            fab.tap = Some(crate::mdi::TapState::new(&l.layout, ram, !knobs.run.quiet));
+            fab.tap = Some(crate::mdi::TapState::new(&l.layout, ram, knobs.dsp_log));
         }
         let mut n = Wd2Node::of(cpu, fab, [mcu, dsp], agent);
         // the ISA tap, armed by two of the core's breakpoints at the entries the image's tables name
@@ -1393,7 +1393,7 @@ impl Wd2Builder {
                 }
             }
             n.fab.isa = Some(tap);
-            n.fab.isa_print = !knobs.run.quiet;
+            n.fab.isa_print = knobs.dsp_log;
         }
         // the board's keys on the node (crate::keys), every one released
         let crate::keys::BoardKeys { keys, cols } = crate::keys::keys(node)?;

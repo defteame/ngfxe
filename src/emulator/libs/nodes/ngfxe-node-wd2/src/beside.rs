@@ -592,6 +592,7 @@ impl Beside {
 /// `knobs` for the second node: nothing printed, no part of the phone's that only the machine's node needs.
 pub(crate) fn quiet_knobs(knobs: &Wd2Options) -> Wd2Options {
     let mut k = Wd2Options {
+        dsp_log: false,
         landmarks: None,
         mic: None,
         mic_sample: false,

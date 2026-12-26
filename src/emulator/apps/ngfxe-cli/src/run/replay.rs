@@ -131,10 +131,11 @@ pub(crate) fn live_inputs(
 
 /// The options a replay runs with: the log's, the image at the path the command line gives (its SHA-256 checked against
 /// the log's once the session opens), and the outputs the command line adds: `--steps` (the step to end at),
-/// `--snapshot-out`, `--snapshot-at`, `--trace`, `--lstrace*`, `--quiet`, `--nor-out`, `--speed-every`, `--coverage`,
-/// `--coverage-out`. Any other session option is refused: it would make another session. The log's `--rtc` file is left
-/// out: the RTC starts from the state the log's header pins, the one the logged machine started with, so the file, which
-/// the phone kept on after the session, is neither read nor written; `--rtc` beside `--replay` is refused.
+/// `--snapshot-out`, `--snapshot-at`, `--trace`, `--lstrace*`, `--dsp-log`, `--quiet`, `--nor-out`, `--speed-every`,
+/// `--coverage`, `--coverage-out`. Any other session option is refused: it would make another session. The log's
+/// `--rtc` file is left out: the RTC starts from the state the log's header pins, the one the logged machine started
+/// with, so the file, which the phone kept on after the session, is neither read nor written; `--rtc` beside `--replay`
+/// is refused.
 pub(crate) fn options(logged: &SessionOptions, cli: &SessionOptions) -> Result<SessionOptions, String> {
     let mut rest = cli.clone();
     let image = rest.media.image.take();
@@ -145,6 +146,7 @@ pub(crate) fn options(logged: &SessionOptions, cli: &SessionOptions) -> Result<S
     let lstrace = rest.instruments.lstrace.take();
     let lstrace_from = core::mem::take(&mut rest.instruments.lstrace_from);
     let lstrace_steps = core::mem::take(&mut rest.instruments.lstrace_steps);
+    let dsp_log = core::mem::take(&mut rest.instruments.dsp_log);
     let quiet = core::mem::take(&mut rest.outputs.quiet);
     let nor_out = rest.media.nor_out.take();
     let speed_every = core::mem::take(&mut rest.instruments.speed_every);
@@ -159,8 +161,8 @@ pub(crate) fn options(logged: &SessionOptions, cli: &SessionOptions) -> Result<S
     if rest != SessionOptions::default() {
         return Err(String::from(
             "--replay takes the session's options from its log; only --steps (the step to end at), --snapshot-out, \
-             --snapshot-at, --trace, --lstrace, --lstrace-from, --lstrace-steps, --quiet, --nor-out, --speed-every, \
-             --coverage and --coverage-out may be added",
+             --snapshot-at, --trace, --lstrace, --lstrace-from, --lstrace-steps, --dsp-log, --quiet, --nor-out, \
+             --speed-every, --coverage and --coverage-out may be added",
         ));
     }
     // a machine that takes snapshots hashes its flash image at the start (the snapshot's identity), so an output
@@ -194,6 +196,7 @@ pub(crate) fn options(logged: &SessionOptions, cli: &SessionOptions) -> Result<S
         o.instruments.lstrace_from = lstrace_from;
         o.instruments.lstrace_steps = lstrace_steps;
     }
+    o.instruments.dsp_log |= dsp_log;
     o.outputs.quiet |= quiet;
     o.media.nor_out = nor_out.or(o.media.nor_out.take());
     if speed_every != 0 {
@@ -516,6 +519,17 @@ mod tests {
             options(&SessionOptions::default(), &cli).is_err(),
             "--mmio-hist is another session"
         );
+    }
+
+    /// The messages between the processors are only printed, so a replay may ask for them, and a log whose session had
+    /// them printed keeps them.
+    #[test]
+    fn a_replay_may_ask_for_the_processors_messages() {
+        let (plain, mut asked) = (SessionOptions::default(), SessionOptions::default());
+        asked.instruments.dsp_log = true;
+        assert!(options(&plain, &asked).unwrap().instruments.dsp_log);
+        assert!(options(&asked, &plain).unwrap().instruments.dsp_log);
+        assert!(!options(&plain, &plain).unwrap().instruments.dsp_log);
     }
 
     /// A replay's RTC is the one its log pins: the log's `--rtc` file is left out of its options, so it is neither read

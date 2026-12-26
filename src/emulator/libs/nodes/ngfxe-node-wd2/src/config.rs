@@ -18,6 +18,9 @@ pub struct Wd2Options {
     /// The burst front end's settings from the network options (`--net ber=`, `seed=`, `speech=`, `codec=`, `cs=`),
     /// for the cell's air (`crate::radio`).
     pub air: ngfxe_bts::AirConfig,
+    /// `--dsp-log`: the messages between the phone's processors printed, the DSP's records ([`crate::mdi`]) and the ISA
+    /// tap's frames.
+    pub dsp_log: bool,
     /// The trace window's OSMO part mapped (the default; `--no-osmo` leaves the row a catch-all).
     pub osmo: bool,
     /// The landmarks the session resolved from the image: the ISA boundary's two entries arm the tap
@@ -56,6 +59,7 @@ impl Default for Wd2Options {
             },
             sim: ngfxe_part_sim::Holder::default(),
             air: ngfxe_bts::AirConfig::default(),
+            dsp_log: false,
             osmo: true,
             landmarks: None,
             mailbox: None,

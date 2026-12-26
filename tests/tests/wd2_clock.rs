@@ -13,17 +13,20 @@
 //! - the clock it leaves has the phone's own time of day;
 //! - the phone comes to its idle screen with no question, and its own time, as its kernel keeps it, is the first
 //!   session's and the time that passed since, on and off, within [`OFF`];
-//! - the second session's log, whose header holds the clock it started with, replays to the same machine;
+//! - the second session's log, whose header holds the clock it started with, replays to the same machine, with the
+//!   messages between its processors printed (`--dsp-log`) as without;
 //! - a phone kept by an older build, whose clock was saved as 0 with its registers, takes it as lost and asks for the time
 //!   and the date once more; from then on it has them.
 //!
 //! It prints times, never a byte of the phones' memory. No firmware byte is kept.
 
+use std::path::Path;
+
 use ngfxe_emu_proto::common::RtcState;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::{self, Checks, Failed};
 use ngfxe_tests::read_image;
-use ngfxe_tests::session::{Logged, replay_and_hold};
+use ngfxe_tests::session::{Logged, in_process, replay_and_hold};
 use ngfxe_tests::soak::SECOND;
 use ngfxe_tests::wd2::PHONES;
 use ngfxe_tests::wd2::phone::{MINUTE_OVER, Phone, SOFT_KEYS, Start, panel_took_all};
@@ -42,6 +45,35 @@ const DAY: u64 = 24 * 60 * 60;
 fn apart(clock: RtcState, now: u64) -> u64 {
     let off = (clock.seconds % DAY).abs_diff(now / US % DAY);
     off.min(DAY - off)
+}
+
+/// The replay in `dir` (`session.ngrl` on `kept.nor`) once more with the messages printed: the machine is `l`'s.
+fn replays_printed(c: &mut Checks, dir: &Path, l: &Logged) -> Result<(), Failed> {
+    let at = |name: &str| dir.join(name).display().to_string();
+    let (die_at, log_at, out) = (at("kept.nor"), at("session.ngrl"), at("printed.snap"));
+    let steps = l.end_at.to_string();
+    let (code, so, se) = in_process(&[
+        "run",
+        "--flash",
+        &die_at,
+        "--replay",
+        &log_at,
+        "--steps",
+        &steps,
+        "--snapshot-out",
+        &out,
+        "--dsp-log",
+    ]);
+    let printed = |head: &str| so.lines().filter(|l| l.starts_with(head)).count();
+    let (dsp, isa) = (printed("DSP d2m @"), printed("ISA  up "));
+    c.ok(
+        &format!(
+            "replayed with --dsp-log (exit {code}; {dsp} records of the DSP and {isa} frames up printed): the same \
+             machine; {}",
+            se.lines().last().unwrap_or("")
+        ),
+        code == 0 && dsp > 0 && isa > 0 && std::fs::read(&out).is_ok_and(|b| b == l.end),
+    )
 }
 
 /// The kept clock (the module's text).
@@ -67,14 +99,11 @@ fn kept(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
         seconds: clock.seconds + AWAY,
         ..clock
     };
-    let open = |how: &str, clock| {
-        let start = Start {
-            clock: Some(clock),
-            ..Start::default()
-        };
-        Phone::open(&format!("{what}: {how}"), die.clone(), start)
+    let start = Start {
+        clock: Some(given(left)),
+        ..Start::default()
     };
-    let mut p = open("kept", given(left))?;
+    let mut p = Phone::open(&format!("{what}: kept"), die.clone(), start)?;
     p.registers()?;
     // no question has the idle screen's soft keys
     p.until_drawn("the idle screen", 20 * SECOND, SOFT_KEYS, &keys)?;
@@ -95,9 +124,19 @@ fn kept(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     std::fs::write(scratch.path().join("session.ngrl"), &p.f.log)?;
     std::fs::write(scratch.path().join("kept.nor"), &die)?;
     replay_and_hold(&what, &scratch.path().join("kept.nor"), scratch.path(), &l);
+    replays_printed(c, scratch.path(), &l)?;
     drop(p);
+    asked_again(c, build, die, given(RtcState::default()))
+}
 
-    let mut p = open("kept by an older build", given(RtcState::default()))?;
+/// The phone kept by an older build, with `clock`: it asks for the time and the date once more, and has them from then on.
+#[inline(never)]
+fn asked_again(c: &mut Checks, build: &'static str, die: Vec<u8>, clock: RtcState) -> Result<(), Failed> {
+    let start = Start {
+        clock: Some(clock),
+        ..Start::default()
+    };
+    let mut p = Phone::open(&format!("wd2_clock {build}: kept by an older build"), die, start)?;
     p.answers(build)?;
     p.run_to(MINUTE_OVER)?;
     let off = apart(p.f.s.rtc(), p.time()?);

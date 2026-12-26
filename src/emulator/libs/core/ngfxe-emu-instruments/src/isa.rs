@@ -13,7 +13,7 @@
 //! The capture is the panic interception's way ([`crate::panic`]): before the instruction at either entry the node hands
 //! the registers over, and the frame is read through peeks ([`GuestPeek`], here through the core's tables: no device,
 //! no counter, no trace), so the tap cannot perturb what it logs. Each frame's line ([`Frame::line`]) is the node's to
-//! print (stdout, not under `--quiet`); the counts and the first [`LOG_LEN`] frames are the run's, not state.
+//! print (stdout, under `--dsp-log`); the counts and the first [`LOG_LEN`] frames are the run's, not state.
 
 use alloc::format;
 use alloc::string::String;

@@ -97,7 +97,7 @@ pub struct TapState {
     pub rings: [Ring; 2],
     /// The fold mask over the API RAM's store.
     pub mask: u32,
-    /// The records' lines printed (stdout).
+    /// The records' lines printed (stdout; `--dsp-log`).
     pub log: bool,
     /// The transcript being written, if any.
     pub file: Option<mdit::Writer>,

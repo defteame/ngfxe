@@ -154,7 +154,7 @@ pub struct Fab {
     /// The ISA tap, armed at the two entries the image's tables name (`ngfxe-emu-instruments`'s `isa`): its counts
     /// and frames the run's, not state.
     pub isa: Option<IsaTap>,
-    /// The tap's lines printed (stdout; not under `--quiet`).
+    /// The tap's lines printed (stdout; `--dsp-log`).
     pub isa_print: bool,
     fetch: FetchCache,
     /// The on-chip ROM's code: the declared entries' Thumb, which only their fetches reach ([`crate::rom`]).

@@ -126,7 +126,15 @@ pub fn upp_network(w: &WorldOptions, o: &UppOptions, hz: u64) -> Result<Box<Vnet
 /// A host's script longer than the network holds.
 #[cfg(feature = "node-tiku")]
 pub fn tiku_network(w: &WorldOptions, o: &TikuOptions, hz: u64) -> Result<Box<Vnet>, NodeRefusal> {
-    own_code_network(w, &o.air, !o.run.quiet, hz)
+    own_code_network(
+        w,
+        &o.air,
+        Lines {
+            trace: false,
+            host: !o.run.quiet,
+        },
+        hz,
+    )
 }
 
 /// The network a WD2 node's radio camps on, from `w` and the node's knobs `o`, on a machine clocked at `hz`, as
@@ -137,21 +145,29 @@ pub fn tiku_network(w: &WorldOptions, o: &TikuOptions, hz: u64) -> Result<Box<Vn
 /// A host's script longer than the network holds.
 #[cfg(feature = "node-wd2")]
 pub fn wd2_network(w: &WorldOptions, o: &Wd2Options, hz: u64) -> Result<Box<Vnet>, NodeRefusal> {
-    own_code_network(w, &o.air, !o.run.quiet, hz)
+    own_code_network(
+        w,
+        &o.air,
+        Lines {
+            trace: o.dsp_log,
+            host: !o.run.quiet,
+        },
+        hz,
+    )
 }
 
-/// The network of a line whose DSP always runs its own code: the air's settings with a cell on the air, its lines
-/// (`host`) unless the run is quiet.
+/// The network of a line whose DSP always runs its own code: the air's settings with a cell on the air, and what it
+/// prints (`lines`).
 #[cfg(any(feature = "node-tiku", feature = "node-wd2"))]
 fn own_code_network(
     w: &WorldOptions,
     settings: &ngfxe_vnet::AirConfig,
-    host: bool,
+    lines: Lines,
     hz: u64,
 ) -> Result<Box<Vnet>, NodeRefusal> {
     let air = w.cell.is_some().then_some(settings);
     let mut net = Box::new(Vnet::new(&NetConfig {
-        lines: Lines { trace: false, host },
+        lines,
         speech: settings.speech,
         codec: air.map_or(Codec::Fr, |a| a.codec),
         cs: air.map_or(Cs::Cs1, |a| a.cs),
