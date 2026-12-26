@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The DSP's own serial port on the node (`ngfxe_node_wd2`'s `voice`), started and stopped through its ports as the
-//! 7610's DSP program does: its frames come by themselves, and each requests vector 4 of the DSP.
+//! 7610's DSP program does: its frames come by themselves and request nothing of the DSP.
 
 mod support;
 
@@ -10,7 +10,7 @@ use support::two::*;
 use ngfxe_cpu_c55x::{C55xBus, int_line};
 use ngfxe_emu_core::{Origin, StepNode};
 use ngfxe_ip_lead3::pcm::{PORT, PcmPort, RATE_HZ};
-use ngfxe_node_wd2::dsp::{PCM_VECTOR, lines};
+use ngfxe_node_wd2::dsp::lines;
 use ngfxe_node_wd2::{TIME_BASE, Wd2Node};
 
 const AT: Origin = Origin {
@@ -28,9 +28,9 @@ fn pcm(n: &Wd2Node) -> &PcmPort {
     &n.fab().d.lle.as_deref().unwrap().pcm
 }
 
-/// Whether vector 4 is requested of the DSP.
+/// Whether vector 4 is requested of the DSP, where the program serves the port.
 fn requested(n: &Wd2Node) -> bool {
-    let v4 = int_line(PCM_VECTOR).unwrap();
+    let v4 = int_line(4).unwrap();
     lines(n.fab()).0 & v4.0 != 0
 }
 
@@ -47,10 +47,11 @@ fn read(n: &mut Wd2Node, port: u16) -> u16 {
     v
 }
 
-/// The port keeps its three registers for the DSP and is still until its start. Then a frame ends every 125 µs with the
-/// vector requested, which the DSP's access takes away, until the stop. With no voice link the microphone is silent.
+/// The port keeps its three registers for the DSP and is still until its start. Then a frame ends every 125 µs until the
+/// stop, the DSP not asked for: the codec interface's frames are what its program serves the port at, and a second
+/// request beside them had it take two samples for each that went out. With no voice link the microphone is silent.
 #[test]
-fn the_port_s_frames_ask_for_the_dsp() {
+fn the_port_s_frames_ask_nothing_of_the_dsp() {
     let mut n = build(&[0xEAFF_FFFE], &idles());
     run(&mut n, 1_000);
     write(&mut n, SPC, 0x0029);
@@ -66,9 +67,8 @@ fn the_port_s_frames_ask_for_the_dsp() {
     assert_eq!((pcm(&n).frames, requested(&n)), (0, false));
     for k in 1..=40u64 {
         run(&mut n, from + k * FRAME);
-        assert_eq!((pcm(&n).frames, requested(&n)), (k, true), "frame {k}");
+        assert_eq!((pcm(&n).frames, requested(&n)), (k, false), "frame {k}");
         assert_eq!(read(&mut n, DRR), 0);
-        assert!(!requested(&n), "read");
         write(&mut n, DXR, 0x1234);
     }
     write(&mut n, SPC, 0x0028);

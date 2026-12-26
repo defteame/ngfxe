@@ -54,23 +54,19 @@ impl Rig {
     }
 }
 
-/// A frame every 125 µs from the start on: each takes the DSP's word out, brings the chip's in and requests the
-/// vector, which the handler's own access takes away. The words out come in clips of sixteen. The stop ends the frames,
-/// with the request.
+/// A frame every 125 µs from the start on: each takes the DSP's word out and brings the chip's in. The words out come in
+/// clips of sixteen. The stop ends the frames.
 #[test]
 fn a_word_each_way_a_frame_while_it_runs() {
     let mut r = Rig::new();
     assert_eq!((r.p.due(), r.p.on()), (u64::MAX, false));
     r.start(1_000);
     assert_eq!(r.p.due(), 1_000 + FRAME);
-    assert!(!r.p.request());
     let mut clips = Vec::new();
     for n in 1..=2 * CLIP as i16 {
         clips.extend(r.p.end_frame(-n));
-        assert!(r.p.request(), "frame {n}");
         assert_eq!(r.p.due(), 1_000 + (n as u64 + 1) * FRAME);
         assert_eq!(r.rd(DRR), u32::from((-n).cast_unsigned()));
-        assert!(!r.p.request(), "read");
         r.wr(DXR, u32::from((100 + n).cast_unsigned()));
     }
     // the start's own 0, then each frame's word in the frame after it
@@ -80,26 +76,23 @@ fn a_word_each_way_a_frame_while_it_runs() {
     // a handler that only writes, as while the phone plays a ring
     r.p.end_frame(0);
     r.wr(DXR, 7);
-    assert!(!r.p.request(), "written");
     r.p.end_frame(0);
     // the program's stop, 0x82E22E
     let v = r.rd(SPC) & 0xFF3F;
     r.wr(SPC, v);
     r.wr(SPC, v | 1);
-    assert_eq!((r.p.due(), r.p.request()), (u64::MAX, false));
+    assert_eq!(r.p.due(), u64::MAX);
     assert_eq!((r.p.frames, r.p.n_starts), (2 * CLIP as u64 + 2, 1));
 }
 
-/// The MCU's look at the port leaves the request; a reset stops the frames.
+/// A reset stops the frames.
 #[test]
-fn only_the_dsp_takes_the_request_away() {
+fn a_reset_stops_it() {
     let mut r = Rig::new();
     r.start(0);
     r.p.end_frame(1);
-    let _ = r.b.as_mcu().rd16(&mut r.p, DRR);
-    assert!(r.p.request());
     Device::reset(&mut r.p, ResetKind::Purx, &mut r.b.cx);
-    assert_eq!((r.p.due(), r.p.request(), r.p.on()), (u64::MAX, false, false));
+    assert_eq!((r.p.due(), r.p.on(), r.p.frames), (u64::MAX, false, 0));
 }
 
 /// TIKU's start leaves the frame sync to the chip: the port waits for it, runs as long as the chip makes it, and begins
@@ -115,7 +108,7 @@ fn the_chip_s_sync_runs_a_port_that_makes_none() {
     r.wr(DXR, 9);
     r.p.end_frame(1);
     r.p.sync(700 + FRAME + 5, false);
-    assert_eq!((r.p.due(), r.p.request()), (u64::MAX, false));
+    assert_eq!(r.p.due(), u64::MAX);
     r.p.sync(9_000, true);
     assert_eq!((r.p.due(), r.p.frames, r.p.n_starts), (9_000 + FRAME, 0, 2));
     // the machine's reset stops the port, not the chip

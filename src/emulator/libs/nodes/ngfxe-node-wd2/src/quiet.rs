@@ -10,7 +10,7 @@
 //! DSP's requests for a mask written; for the MFI's and the SCU's writes, before which the node hears the receive path,
 //! runs the RX FSM's due entries and takes the transmit window's samples (`crate::radio`), the CTSI's pending words, the
 //! MFI's two requests and the radio's due; for the CTSI's window bits and timing engine, synced to the access, the
-//! CTSI's outputs and its due.
+//! CTSI's outputs and its due; for the DSP's clocks whether the codec interface has its own (`crate::codec`).
 //!
 //! An access is quiet when its marks are as they were, its due is at or past the quiet window's end (the other models'
 //! are there already: the device phase that set the window found them so, and an access that is no quiet one touches the
@@ -80,6 +80,8 @@ pub struct Marks {
     /// The CTSI's outputs: the pending words, both cores' lines, the system select, the window bits, the engine's
     /// strobes, the MCU's clock.
     ctsi: ctsi::Outputs,
+    /// Whether the codec interface has its clock.
+    clocked: bool,
 }
 
 /// The marks of an access that can move `m`, as the node's blocks stand.
@@ -98,7 +100,7 @@ pub fn marks(m: Moves, d: &Devs) -> Marks {
                 .map_or((false, false), |l| (l.mfi.rx_request(), l.mfi.tx_request()));
             k.pending = core::array::from_fn(|g| d.ctsi.pending_of(g));
         }
-        Moves::Ctsi => k.ctsi = d.ctsi.outputs(),
+        Moves::Ctsi => (k.ctsi, k.clocked) = (d.ctsi.outputs(), crate::codec::clocked(&d.ctsi)),
     }
     k
 }

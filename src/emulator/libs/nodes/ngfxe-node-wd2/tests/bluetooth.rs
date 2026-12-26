@@ -566,7 +566,8 @@ fn a_headset_s_voice_on_the_accessory_interface_s_port() {
 type Sections = Vec<(String, Vec<u8>)>;
 
 /// A phone's Bluetooth side in a call: its part, how its software starts it and tells it a packet, its address, and the
-/// DSP's interrupt with the ports that start the voice, take a word, give one and acknowledge.
+/// DSP's interrupt with the ports that start the voice, take a word, give one and acknowledge. The serial port asks for
+/// nothing: its words are moved at the codec interface's frames, whose clock the DSP holds on.
 struct Side {
     part: &'static [&'static Part],
     start: fn(&mut Wd2Node),
@@ -575,7 +576,7 @@ struct Side {
     vector: u32,
     ports: &'static [(u32, u32)],
     words: (u32, u32),
-    acknowledge: Option<(u32, u32)>,
+    acknowledge: (u32, u32),
 }
 
 const SERIAL: Side = Side {
@@ -587,13 +588,16 @@ const SERIAL: Side = Side {
     address: ADDRESS,
     vector: 4,
     ports: &[
+        (0x8000 + ctsi::dsp::DSPCCSR2 / 2, 0xC000),
         (pcm::PORT + 2, 0x0029),
         (pcm::PORT + 2, 0x00E9),
         (pcm::PORT + 2, 0x00E8),
         (pcm::PORT + 1, 0),
+        (two::CTSI_DSPIMCR5, two::AUDIO),
+        (two::UIFCRCR, 0x3C00),
     ],
     words: (pcm::PORT, pcm::PORT + 1),
-    acknowledge: None,
+    acknowledge: (two::CTSI_IIDR5, two::AUDIO),
 };
 const ACCESSORY: Side = Side {
     part: &[&ON_THE_CBUS],
@@ -607,7 +611,7 @@ const ACCESSORY: Side = Side {
         (0x8280 + accif::LSCR / 2, 3),
     ],
     words: (LRXR, LTXR),
-    acknowledge: Some((0x8000 + ctsi::iidr_off(1) / 2, 1 << 9)),
+    acknowledge: (0x8000 + ctsi::iidr_off(1) / 2, 1 << 9),
 };
 
 impl Side {
@@ -624,9 +628,7 @@ impl Side {
         two::idle(&mut a);
         let top = two::CODE + a.len() as u32;
         two::put(&mut a, 0x01, 1 << self.vector); // IFR0
-        if let Some((port, v)) = self.acknowledge {
-            two::port16(&mut a, port, v);
-        }
+        two::port16(&mut a, self.acknowledge.0, self.acknowledge.1);
         two::from_port(&mut a, self.words.0, two::FRAMES);
         two::to_port(&mut a, two::FRAMES, self.words.1);
         two::ins(&mut a, "0100100E xxxxx000", &[], None); // RPT CSR
@@ -644,6 +646,7 @@ impl Side {
         p.dsp = self.echo();
         p.more.extend(self.part);
         p.accel = Accel::default().with_core(Some(two::core()));
+        // no converter powered, nor a clock given to the codec interface by the MCU: a call answered before it rang aloud
         let mut n = p.build();
         for &name in way {
             let set = match name {

@@ -192,7 +192,8 @@ const DSP_PORTS: Ev = Ev::d(census!(
 
 /// The evidence of the megacell's serial port: the ports the DSP's own program reaches, by the RHEA bus's rule.
 const SIO_PORTS: Ev = Ev::d(census!(
-    "(the DSP program's vector 4 handler and its start and stop of a call's other sound path: ports 0x3800 to 0x3802, ",
+    "(the DSP program's handler of the codec interface's frames and its start and stop of a call's other sound path: ",
+    "ports 0x3800 to 0x3802, ",
     "used as the received word, the word to send and the control) [C:fw]; port p at 0x0C140000 + 2p, the die's RHEA ",
     "rule, and the block TIKU's DSPSIO by its three registers' order [D]; no MCU code reaches it [C:fw negative]"
 ));

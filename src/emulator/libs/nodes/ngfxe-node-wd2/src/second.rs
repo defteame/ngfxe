@@ -62,7 +62,7 @@ pub(crate) struct Truth {
     pub(crate) dspmif: DspMif,
     pub(crate) codec: UifCodec,
     pub(crate) net: Box<dyn Network>,
-    /// The codec interface's clock and the power chip's converters ([`crate::codec::control`]).
+    /// The power chip's converters (`ngfxe_pmic_uem::Uem::codec_control`); the codec interface's clock is in the CTSI.
     pub(crate) audio: u16,
     /// Whether a Bluetooth headset is at the serial port ([`Fab::voice_link`]).
     pub(crate) voice: bool,
@@ -209,7 +209,7 @@ impl Fab {
             dspmif: d.dspmif.clone(),
             codec: d.sound.codec.clone(),
             net: d.net.twin()?,
-            audio: d.codec_control(),
+            audio: d.uem.codec_control(),
             voice: self.voice_link(),
             lport: d.voice_port(),
             api: self.mem.stores.bytes(d.api_ram).to_vec(),
@@ -307,8 +307,9 @@ impl Fab {
         let audio = self.second.as_deref().map_or(0, |s| s.audio);
         {
             let d = &mut *self.d;
+            let control = crate::codec::control(audio, &d.ctsi);
             // nobody hears this node's mixer
-            d.sound.tick(now, audio, None, &d.mic, &mut self.cx.fx);
+            d.sound.tick(now, control, None, &d.mic, &mut self.cx.fx);
         }
         self.drain();
         self.voice_tick(now);

@@ -11,8 +11,8 @@
 //! - Bluetooth goes on by the menu, the phone's search finds the headset, and the two are paired by its code;
 //! - the phone's *Connect* opens a line to it, by the one profile the phone asks for, Hands-Free;
 //! - a call rings at the headset, and its button takes it: the phone answers and the voice link comes up. The far end
-//!   gives back what it hears, so over [`TALK`] the headset's own microphone is heard on it, there and back, while the
-//!   network takes a speech frame of the phone's every 20 ms, each passing its check;
+//!   gives back what it hears, so over [`TALK`] the headset's own microphone is heard on it, there and back, none of it
+//!   an old round of itself, while the network takes a speech frame of the phone's every 20 ms, each passing its check;
 //! - the button again ends the call: the phone clears it, and the voice link is gone.
 //!
 //! It prints the counts, never a pixel or a sample. No firmware byte is kept.
@@ -22,6 +22,7 @@ use ngfxe_emu_proto::api::Command;
 use ngfxe_pc::bluetooth::{Event, Heard};
 use ngfxe_testkit::trial::{self, Checks, Failed};
 use ngfxe_tests::soak::SECOND;
+use ngfxe_tests::voice::{STALE_MOST, stale};
 use ngfxe_tests::wd2::pc::Computer;
 use ngfxe_tests::wd2::phone::{HOLD, Phone, SOFT, SOFT_KEYS, Said, Start, panel_took_all, place};
 use ngfxe_tests::wd2::{BUILD, PHONES};
@@ -91,8 +92,8 @@ fn speech(p: &Phone) -> Result<(u32, u32), Failed> {
     Ok((st.ul_speech, st.ul_speech_bad))
 }
 
-/// Runs [`TALK`]: how many blocks of 10 ms are heard in it.
-fn listens(p: &mut Phone) -> Result<usize, Failed> {
+/// Runs [`TALK`]: how many blocks of 10 ms are heard in it, and how much of it is an old round of itself.
+fn listens(p: &mut Phone) -> Result<(usize, f64), Failed> {
     let mut pcm = Vec::new();
     p.f.s.drain_audio(&mut pcm);
     pcm.clear();
@@ -100,7 +101,8 @@ fn listens(p: &mut Phone) -> Result<usize, Failed> {
     p.f.s.drain_audio(&mut pcm);
     let block = ngfxe_part_audio::AUDIO_RATE as usize / 100;
     let rms = |b: &[i16]| (b.iter().map(|&x| f64::from(x) * f64::from(x)).sum::<f64>() / block as f64).sqrt();
-    Ok(pcm.chunks_exact(block).filter(|b| rms(b) > HEARD_RMS).count())
+    let heard = pcm.chunks_exact(block).filter(|b| rms(b) > HEARD_RMS).count();
+    Ok((heard, stale(&pcm)))
 }
 
 /// The call (the module's text).
@@ -160,12 +162,16 @@ fn a_call(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
     p.until("the call's sound at the headset", DONE_BY, sounds)?;
     p.on(SETTLES)?;
     let from = speech(&p)?;
-    let heard = listens(&mut p)?;
+    let (heard, old) = listens(&mut p)?;
     let to = speech(&p)?;
     let (taken, bad) = (to.0 - from.0, to.1 - from.1);
     c.ok(
         &format!("the headset hears its microphone come back: {heard} blocks of 10 ms"),
         heard > HEARD,
+    )?;
+    c.ok(
+        &format!("what it hears is new sound: {old:.3} of it as a round before"),
+        old < STALE_MOST,
     )?;
     c.ok(
         &format!("the network has the phone's speech: {taken} frames taken, {bad} failing their check"),

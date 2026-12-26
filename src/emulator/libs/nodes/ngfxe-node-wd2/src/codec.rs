@@ -13,7 +13,8 @@
 //! | the MCU writes `UIFCRCR` ← `0x3C00` | \[C:fw\] the cellular software's `0x52A29DAC`, the one routine that names the register, once it has switched the interface's clock off |
 //! | it is taken as started from reset | \[S\] a phone's first sound needs no write to `UIFCRCR`: a 6600 that an alarm switches on plays the alarm before there is one \[C:run\] |
 //! | it runs on its own clock, `CTSIMCUCCSR2`/`CCCR2` bit 4 | \[C:fw\] the cellular software sets the bit (`0x52A29DA0`, by `0x52A2E230`; the 6600's `0x52A2B078`) for a sound or for its check of the accessories, clears it (`0x52A29DAC`) some time after the last sound, and keeps a byte that says whether it is set (`0x800CC638`; the 6600's `0x800C6DC0`), 0 at power-on. \[D\] that the bit is the interface's clock: from that order, and from the GPRS cipher's bit 7, set only while the cipher works (`0x52A7BB7A` to `0x52A7BC1E`). C:run: the 7610's recorders power the microphone's converter 8 to 9 ms before they set it |
-//! | and while a converter of the power chip is powered | \[S\] the UPP's rule; C:run: as S60's first sound begins, `UIFCRCR` holds `0x3C00` and the power chip's second device `0x3440` at `0x15`, the sound's converter (bit 6) on (`ngfxe_pmic_uem::Uem::codec_control`) |
+//! | the DSP holds that clock on, `CTSIDSPCCSR2`/`CCCR2` bit 14 | \[C:fw\] the handler sets the bit as it begins (`0x019EE5`) and clears it at its end (`0x01A295`), but not while its serial port carries the sound (`0x01A28D`): the start of that port sets bits 14 and 15 (`0x82E1F7`), its stop clears them (`0x82E251`). \[D\] that it is the interface's clock: C:run, the cellular software clears its own bit as a call is answered on a Bluetooth headset, and the DSP, which lets this interface's request through for that sound too (`ngfxe_ip_lead3::pcm`), has nothing else to go by |
+//! | the clock alone runs it, whatever converters the power chip has on: these say what is heard and what the microphone gives | C:run: a call taken at a Bluetooth headset before its ringing sounds powers no converter, and the DSP serves its serial port at this interface's frames |
 //!
 //! The host hears what the DSP writes, whichever output the phone plays it on, as loud as the phone's setting of that
 //! output is from its default (`ngfxe_pmic_uem::level`), as on the UPP, and nothing while no output leads to an ear
@@ -29,9 +30,9 @@ use core::fmt;
 
 use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_core::{Effects, ResultCode, lle};
+use ngfxe_ip_upp::ctsi::Ctsi;
 use ngfxe_ip_upp::uif::codec::{self, UifCodec};
 use ngfxe_part_audio::{Audio, Mic, SourceId};
-use ngfxe_pmic_uem::Uem;
 use ngfxe_pmic_uem::audio::{CODEC_ON, MIC_ON};
 use ngfxe_pmic_uem::level::{self, SoundOut, Volume};
 
@@ -52,12 +53,18 @@ const DEBT: &[Fidelity] = &[
 /// The codec interface's clock in `CTSIMCUCCSR2`/`CCCR2`'s word.
 pub(crate) const CLOCK: u16 = 0x0010;
 
-/// What the codec interface runs by: the power chip's converters and microphone path as `uem` has them
-/// (`ngfxe_pmic_uem::Uem::codec_control`), both converters off to it while its clock is, in the CTSI's word `clocks`
-/// ([`CLOCK`]).
-pub(crate) fn control(uem: &Uem, clocks: u16) -> u16 {
-    let run = if clocks & CLOCK != 0 { 0 } else { CODEC_ON | MIC_ON };
-    uem.codec_control() & !run
+/// The DSP's hold on it in `CTSIDSPCCSR2`/`CCCR2`'s word.
+const HOLD: u16 = 0x4000;
+
+/// Whether the codec interface has its clock: the MCU gives it ([`CLOCK`]) or the DSP holds it on ([`HOLD`]).
+pub(crate) fn clocked(ctsi: &Ctsi) -> bool {
+    ctsi.cc2 & CLOCK != 0 || ctsi.dsp_half().is_some_and(|d| d.cc2 & HOLD != 0)
+}
+
+/// What the codec interface runs by: the power chip's converters and microphone path, `power`
+/// (`ngfxe_pmic_uem::Uem::codec_control`), while it has its clock ([`clocked`]); nothing without.
+pub(crate) fn control(power: u16, ctsi: &Ctsi) -> Option<u16> {
+    clocked(ctsi).then_some(power)
 }
 
 /// The codec interface and the mixer behind it.
@@ -118,7 +125,8 @@ impl Sound {
     /// next sample from `mic` goes in through the power chip's microphone path (`ngfxe_ip_upp::uif::codec::mic_word`,
     /// silence while the path is off), and the frame raises its interrupt; then the interface follows its clock and the
     /// converters.
-    pub(crate) fn tick(&mut self, now: u64, control: u16, out: Option<SoundOut>, mic: &Mic, fx: &mut Effects) {
+    pub(crate) fn tick(&mut self, now: u64, control: Option<u16>, out: Option<SoundOut>, mic: &Mic, fx: &mut Effects) {
+        let power = control.unwrap_or(0);
         let gain = out.map_or(level::SILENT, |out| self.volume.gain(Some(out)));
         while self.codec.due() <= now {
             let at = self.codec.due();
@@ -128,8 +136,8 @@ impl Sound {
             } else {
                 mic.read(u32::try_from(self.codec.mic_sample()).unwrap_or(u32::MAX), &mut heard);
             }
-            let word = codec::mic_word(heard[0], control);
-            if let Some(mut clip) = self.codec.end_frame(word) {
+            let word = codec::mic_word(heard[0], power);
+            if let Some(mut clip) = self.codec.end_frame(word).filter(|_| power & CODEC_ON != 0) {
                 level::scale(&mut clip, gain);
                 // a full queue refuses and counts the clip
                 let _ = self.mixer.pcm(self.source, at, codec::OUT_RATE_HZ, &clip);
@@ -137,7 +145,7 @@ impl Sound {
             fx.raise(wiring::UIF_CODEC);
         }
         self.codec
-            .set_paths(now, control & CODEC_ON != 0, control & MIC_ON != 0);
+            .set_clocked(now, control.is_some(), power & CODEC_ON != 0, power & MIC_ON != 0);
     }
 
     /// A Bluetooth headset's words `clip`, the last of them at node tick `at`.
@@ -240,26 +248,26 @@ mod tests {
             self.s.codec.read(&a, DSP) as u16
         }
 
-        fn tick(&mut self, now: u64, control: u16) {
+        fn tick(&mut self, now: u64, control: Option<u16>) {
             self.tick_to(now, control, Some(EAR));
         }
 
-        fn tick_to(&mut self, now: u64, control: u16, out: Option<SoundOut>) {
+        fn tick_to(&mut self, now: u64, control: Option<u16>, out: Option<SoundOut>) {
             self.s.tick(now, control, out, &self.mic, &mut self.cx.fx);
             self.cx.drain(&mut self.raised);
         }
     }
 
-    /// The interface runs once the MCU has started it and the power chip powers the sound's converter; each frame
-    /// raises the DSP's source, and the words the DSP writes in it reach the mixer in clips of sixteen frames. It stops
-    /// with the converter.
+    /// The interface runs once the MCU has started it and it has its clock; each frame raises the DSP's source, and the
+    /// words the DSP writes in it reach the mixer in clips of sixteen frames while the sound's converter is on. It stops
+    /// with the clock.
     #[test]
     fn the_dsp_s_words_reach_the_mixer() {
         let mut r = Rig::new();
         r.wr(MCU, CRCR, 0x3C00, 10);
-        r.tick(10, 0);
-        assert_eq!(r.s.due(), u64::MAX, "started, no converter powered");
-        r.tick(100, CODEC_ON);
+        r.tick(10, None);
+        assert_eq!(r.s.due(), u64::MAX, "started, no clock");
+        r.tick(100, Some(CODEC_ON));
         assert_eq!(r.s.due(), 100 + FRAME);
         for n in 1..=codec::BATCH as u64 {
             let end = 100 + n * FRAME;
@@ -269,9 +277,9 @@ mod tests {
             for _ in 0..FRAME_WORDS {
                 r.wr(DSP, CRDB, 1_000, end - 600);
             }
-            r.tick(end - 1, CODEC_ON);
+            r.tick(end - 1, Some(CODEC_ON));
             assert_eq!(r.raised.0.len() as u64, n - 1, "not before the frame's end");
-            r.tick(end, CODEC_ON);
+            r.tick(end, Some(CODEC_ON));
             assert_eq!(r.raised.0.len() as u64, n);
         }
         assert!(r.raised.0.iter().all(|&net| net == wiring::UIF_CODEC));
@@ -281,23 +289,32 @@ mod tests {
         let mut heard = Vec::new();
         r.s.mixer.render(100 + 40 * FRAME, |b| heard.extend_from_slice(b));
         assert_eq!(heard.iter().filter(|&&x| x == 1_000).count(), codec::CLIP - 2);
-        r.tick(100 + 17 * FRAME, 0);
-        assert_eq!((r.s.due(), r.raised.0.len()), (u64::MAX, 17), "the converter off");
+        // the converter off: the DSP is asked for its words as before, and nobody hears them
+        for n in 17..=32 {
+            for _ in 0..FRAME_WORDS {
+                r.wr(DSP, CRDB, 1_000, 100 + n * FRAME - 600);
+            }
+            r.tick(100 + n * FRAME, Some(0));
+        }
+        assert_eq!((r.s.due(), r.raised.0.len()), (100 + 33 * FRAME, 32));
+        assert_eq!(r.s.mixer.source_counters(r.s.source).expect("its source").n_clips, 1);
+        r.tick(100 + 33 * FRAME, None);
+        assert_eq!((r.s.due(), r.raised.0.len()), (u64::MAX, 33), "the clock off");
     }
 
-    /// From reset the interface runs with the sound's converter, whether or not the MCU has started it: a phone that an
+    /// From reset the interface runs with its clock, whether or not the MCU has started it: a phone that an
     /// alarm switches on may play the alarm without that write.
     #[test]
     fn the_interface_is_started_from_reset() {
         let mut r = Rig::new();
-        r.tick(10, 0);
-        assert_eq!(r.s.due(), u64::MAX, "no converter powered");
-        r.tick(100, CODEC_ON);
+        r.tick(10, None);
+        assert_eq!(r.s.due(), u64::MAX, "no clock");
+        r.tick(100, Some(CODEC_ON));
         assert_eq!(r.s.due(), 100 + FRAME);
         r.s.reset(200);
         assert_eq!(r.s.due(), u64::MAX, "the reset ends its frame");
-        r.tick(200, 0);
-        r.tick(300, CODEC_ON);
+        r.tick(200, None);
+        r.tick(300, Some(CODEC_ON));
         assert_eq!(r.s.due(), 300 + FRAME, "after a reset too");
     }
 
@@ -312,6 +329,7 @@ mod tests {
         // the internal microphone (MicSel 3) at its first amplifier's 20 dB, its converter and the sound's on
         let on = CODEC_ON | MIC_ON | 0x0C00;
         let want = codec::mic_word(10_000, on);
+        let on = Some(on);
         assert_ne!(want, 0);
         r.wr(MCU, CRCR, 0x3C00, 10);
         r.tick(100, on);
@@ -324,7 +342,7 @@ mod tests {
         }
         // the microphone's path off, the sound's on: the frames run on, their words silence
         let end = 100 + 5 * FRAME;
-        r.tick(end, CODEC_ON);
+        r.tick(end, Some(CODEC_ON));
         for k in 0..FRAME_WORDS {
             assert_eq!(r.rd(CTDB, end + 10 + k as u64), 0, "the path off");
         }
@@ -332,15 +350,24 @@ mod tests {
 
     /// The interface runs on its clock: a recorder powers the microphone's converter some milliseconds before it, and
     /// until the clock is on no frame ends and the DSP is asked for nothing. It stops with the clock, the converter
-    /// still on.
+    /// still on. The DSP's hold is as good as the MCU's bit.
     #[test]
     fn no_frame_runs_without_its_clock() {
-        use ngfxe_pmic_uem::{Backend, uemek};
+        use ngfxe_pmic_uem::{Backend, Uem, uemek};
         let mut uem = Uem::new(Backend::Uemek, crate::TIME_BASE.step_hz()).expect("a power chip");
         uem.uemek_mut().expect("its second device").reg[uemek::CODEC_REG] |= uemek::CODEC_MIC;
-        // the clock's word: other clocks on, its own off, then on
-        let [off, on] = [0xFFEF, 0x0010].map(|clocks| control(&uem, clocks));
-        assert_eq!([off, on].map(|c| c & (CODEC_ON | MIC_ON)), [0, MIC_ON]);
+        let mut ctsi = Ctsi::new();
+        ctsi.attach_dsp_half(DSP);
+        // the clocks' two words, the MCU's and the DSP's: the others on, this one off, then on by either
+        let [off, on, held] = [(0xFFEF, 0xBFFF), (0x0010, 0), (0xFFEF, 0x4000)].map(|(mcu, dsp)| {
+            ctsi.cc2 = mcu;
+            ctsi.dsp_half_mut().expect("the DSP's half").cc2 = dsp;
+            control(uem.codec_control(), &ctsi)
+        });
+        assert_eq!(
+            [off, on, held].map(|c| c.map(|c| c & (CODEC_ON | MIC_ON))),
+            [None, Some(MIC_ON), Some(MIC_ON)]
+        );
         let mut r = Rig::new();
         r.wr(MCU, CRCR, 0x3C00, 10);
         let start = 100 + 208_000; // 8 ms
@@ -373,12 +400,12 @@ mod tests {
             let mut r = Rig::new();
             r.s.volume.defaults = Box::new([at(Output::Ear, 6)]);
             r.wr(MCU, CRCR, 0x3C00, 10);
-            r.tick_to(100, CODEC_ON, Some(out));
+            r.tick_to(100, Some(CODEC_ON), Some(out));
             for n in 1..=codec::BATCH as u64 {
                 for _ in 0..FRAME_WORDS {
                     r.wr(DSP, CRDB, 1_000, 100 + n * FRAME - 600);
                 }
-                r.tick_to(100 + n * FRAME, CODEC_ON, Some(out));
+                r.tick_to(100 + n * FRAME, Some(CODEC_ON), Some(out));
             }
             let mut heard = Vec::new();
             r.s.mixer.render(100 + 40 * FRAME, |b| heard.extend_from_slice(b));
@@ -396,13 +423,13 @@ mod tests {
         // 8 dB below the default, then off, the DSP writing on
         let quiet = SoundOut { code: 4, ..EAR };
         let clips = |n: u64| n * codec::BATCH as u64;
-        r.tick_to(100, CODEC_ON, Some(quiet));
+        r.tick_to(100, Some(CODEC_ON), Some(quiet));
         for n in 1..=clips(6) {
             for _ in 0..FRAME_WORDS {
                 r.wr(DSP, CRDB, 1_000, 100 + n * FRAME - 600);
             }
             let out = (n <= clips(3)).then_some(quiet);
-            r.tick_to(100 + n * FRAME, CODEC_ON, out);
+            r.tick_to(100 + n * FRAME, Some(CODEC_ON), out);
         }
         let mut heard = Vec::new();
         r.s.mixer.render(100 + clips(8) * FRAME, |b| heard.extend_from_slice(b));

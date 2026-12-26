@@ -888,13 +888,13 @@ pub(crate) fn in_the_flash(n: &mut Wd2Node, at: usize, bytes: &[u8]) {
     }
 }
 
-/// The node with the MCU's `code` and the DSP's `program` at the codec interface, the sound's converter powered: the
-/// interface runs with it alone.
+/// The node with the MCU's `code` and the DSP's `program` at the codec interface, the sound's converter powered and
+/// the interface's clock on.
 pub(crate) fn sounding(code: &[u32], program: &[u8]) -> Wd2Node {
     powered(build(code, program))
 }
 
-/// The node with the sound's converter powered.
+/// The node with the sound's converter powered and the codec interface's clock on.
 pub(crate) fn powered(mut n: Wd2Node) -> Wd2Node {
     n.fab_mut().d.uem.uemek_mut().unwrap().reg[uemek::CODEC_REG] |= uemek::CODEC_SOUND;
     n.fab_mut().d.ctsi.cc2 |= 0x0010; // the codec interface's clock, as the cellular software sets it before a sound

@@ -1126,7 +1126,7 @@ impl Wd2Node {
             b.written.read.fill(0);
             let f = &mut *self.fab;
             b.air = f.air();
-            b.audio = f.d.codec_control();
+            b.audio = f.d.uem.codec_control();
             b.mic = f.d.mic.samples().len();
             b.hears = false;
             b.after = false;
@@ -1278,7 +1278,7 @@ impl Wd2Node {
     /// copied there again where something else moved them than the DSP and their own time.
     fn beside_blocks(&mut self, now: u64) {
         let f = &*self.fab;
-        let (air, audio, mic) = (f.air(), f.d.codec_control(), f.d.mic.samples().len());
+        let (air, audio, mic) = (f.air(), f.d.uem.codec_control(), f.d.mic.samples().len());
         let Some(b) = f.beside.as_deref() else { return };
         let sound = (mic != b.mic || b.hears) && !b.deaf;
         let why = if b.moved {

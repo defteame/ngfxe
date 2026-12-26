@@ -483,8 +483,8 @@ impl CtsiPorts for CtsiPeers<'_> {
 
 impl Devs {
     /// What the codec interface runs by, its clock and the power chip ([`crate::codec::control`]).
-    pub(crate) fn codec_control(&self) -> u16 {
-        crate::codec::control(&self.uem, self.ctsi.cc2)
+    pub(crate) fn codec_control(&self) -> Option<u16> {
+        crate::codec::control(self.uem.codec_control(), &self.ctsi)
     }
 
     /// How the codec's sound leaves the power chip now, the loudspeaker's amplifier behind HF taken as its pin has it;

@@ -64,6 +64,7 @@ use ngfxe_tests::fail;
 use ngfxe_tests::near;
 use ngfxe_tests::session::{Frontend, sections_differing};
 use ngfxe_tests::tiku::{ZIP, installer};
+use ngfxe_tests::voice::{STALE_MOST, stale};
 
 /// The build.
 const BUILD: &str = "rh12-v0550";
@@ -764,10 +765,15 @@ impl Phone {
         self.part(w.at) == Some(w.fnv)
     }
 
-    /// The stream's RMS from step `from` to step `to`.
-    fn rms_between(&self, from: u64, to: u64) -> f64 {
+    /// The stream from step `from` to step `to`.
+    fn between(&self, from: u64, to: u64) -> &[i16] {
         let at = |step: u64| ((step * RATE / SECOND) as usize).min(self.pcm.len());
-        let part = &self.pcm[at(from)..at(to)];
+        &self.pcm[at(from)..at(to)]
+    }
+
+    /// Its RMS there.
+    fn rms_between(&self, from: u64, to: u64) -> f64 {
+        let part = self.between(from, to);
         let n = part.len().max(1) as f64;
         (part.iter().map(|x| f64::from(*x) * f64::from(*x)).sum::<f64>() / n).sqrt()
     }
@@ -1273,6 +1279,11 @@ fn headset(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     c.ok(
         &format!("the headset hears its microphone come back: RMS {rms:.0}"),
         rms > HEARD_RMS,
+    )?;
+    let old = stale(p.between(from, from + 4 * SECOND));
+    c.ok(
+        &format!("what it hears is new sound: {old:.3} of it as a round before"),
+        old < STALE_MOST,
     )?;
     c.ok(
         &format!(

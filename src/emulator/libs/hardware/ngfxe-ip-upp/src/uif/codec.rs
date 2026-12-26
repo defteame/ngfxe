@@ -432,22 +432,24 @@ impl UifCodec {
     /// powered while either is. The microphone's path coming on, or the sound's path clearing while the microphone's
     /// stays powered, starts a sound given to the microphone from the next frame.
     pub fn set_paths(&mut self, now: u64, earpiece: bool, mic: bool) {
-        self.see_paths(now, earpiece, mic, earpiece || mic);
+        self.set_clocked(now, earpiece || mic, earpiece, mic);
     }
 
     /// [`UifCodec::set_paths`] for an interface that runs from its start whatever the companion powers (TIKU's): the
     /// paths only start the sound given to the microphone.
     pub fn set_paths_beside(&mut self, now: u64, earpiece: bool, mic: bool) {
-        self.see_paths(now, earpiece, mic, true);
+        self.set_clocked(now, true, earpiece, mic);
     }
 
-    fn see_paths(&mut self, now: u64, earpiece: bool, mic: bool, powered: bool) {
+    /// [`UifCodec::set_paths`] for a node that knows the interface's own clock: it runs while `clocked`, whatever the
+    /// companion powers.
+    pub fn set_clocked(&mut self, now: u64, clocked: bool, earpiece: bool, mic: bool) {
         let was_on = self.on;
         let comes_on = mic && !self.mic_path;
         let sound_ends = was_on && self.earpiece && !earpiece && mic;
         self.earpiece = earpiece;
         self.mic_path = mic;
-        self.set_powered(now, powered);
+        self.set_powered(now, clocked);
         if self.on && (comes_on || sound_ends) {
             self.mic_from = self.frames;
             if was_on {

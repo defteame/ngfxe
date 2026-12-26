@@ -38,6 +38,7 @@ pub mod sound;
 pub mod synth_die;
 pub mod tiku;
 pub mod timing;
+pub mod voice;
 pub mod wd2;
 pub mod web;
 

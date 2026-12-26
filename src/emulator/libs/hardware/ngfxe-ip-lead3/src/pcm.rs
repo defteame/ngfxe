@@ -9,13 +9,14 @@
 //! | The program | Where |
 //! |---|---|
 //! | sets the port up: `DSPSIOSPC` = `0x0029` | `0x82DCF8` |
-//! | starts it: masks the codec interface's interrupt, sets `DSPSIOSPC` bits 6 and 7, clears bit 0, waits 625 instructions, writes 0 to `DSPSIODXR` | `0x82E1EE` |
+//! | starts it: sets `DSPSIOSPC` bits 6 and 7, clears bit 0, waits 625 instructions, writes 0 to `DSPSIODXR` | `0x82E1EE` |
 //! | stops it: clears bits 6 and 7, sets bit 0 | `0x82E22E` |
-//! | serves vector 4 as at a frame of the codec interface, by a flag of its own for each of the two: one word from `DSPSIODRR` where it reads five from the codec interface, one to `DSPSIODXR` where it writes five there | `0x019F0F`, `0x01A113`, `0x01A234` |
+//! | serves it at a frame of the codec interface, by a flag of its own for each of the two: one word from `DSPSIODRR` where it reads five from the codec interface, one to `DSPSIODXR` where it writes five there | `0x019F0F`, `0x01A113`, `0x01A234` |
+//! | takes the codec interface's request alone, and acknowledges it at the handler's end whichever of the two it served | `0x82DC90`, `0x01A288` |
 //!
 //! So a frame is one sample each way, 8,000 a second as the codec interface's \[D: the same handler moves the same
-//! speech buffers by one sample a frame\], and the port requests vector 4 itself, for the codec interface's source is
-//! masked. `DSPSIOSPC`'s bits are then the C54x serial port's: 7 and 6 the receiver and the transmitter out of reset,
+//! speech buffers by one sample a frame\], and that interface's frames set the pace of both: the port asks the 7610's DSP
+//! for nothing. `DSPSIOSPC`'s bits are the C54x serial port's: 7 and 6 the receiver and the transmitter out of reset,
 //! 5 the frame sync made by the DSP, 3 a sync a frame; bit 4 clear, the clock from outside \[S: TI's C54x serial port
 //! has them so\]. Bit 0 holds the port stopped \[D: its use at the start and the stop\].
 //!
@@ -25,13 +26,11 @@
 //!
 //! The model: a frame every 125 µs while bits 7 and 6 are set, bit 0 is clear and somebody makes the sync, the DSP by
 //! bit 5 or the chip ([`PcmPort::sync`]), the first one frame after that \[S\]. At a frame's end the word in
-//! `DSPSIODXR` has gone out, the chip's word is in `DSPSIODRR`, and the request rises. It falls as the DSP reads the
-//! one or writes the other \[S: no WD2 code acknowledges it\]; a node whose DSP hears of the frames through an
-//! interrupt controller raises its lines there instead (TIKU's). The status bits of
-//! `DSPSIOSPC` keep what was written, for no code reads them \[C:fw\]. The words gone out are gathered to clips of
-//! [`CLIP`] frames for the node's mixer.
+//! `DSPSIODXR` has gone out and the chip's word is in `DSPSIODRR`; a node whose DSP hears of it raises the lines there
+//! (TIKU's). The status bits of `DSPSIOSPC` keep what was written, for no code reads them \[C:fw\]. The words gone out
+//! are gathered to clips of [`CLIP`] frames for the node's mixer.
 
-use ngfxe_emu_bus::{Device, Fidelity, Rung, Side};
+use ngfxe_emu_bus::{Device, Fidelity, Rung};
 use ngfxe_emu_core::{Access, Ctx, Effects, MasterId, ResetKind, Width};
 use ngfxe_emu_state::Visit;
 
@@ -75,9 +74,6 @@ pub struct PcmPort {
     /// The running frame's end, in the node's ticks; never while no frame runs.
     #[state]
     due: u64,
-    /// The interrupt request stands.
-    #[state]
-    request: bool,
     /// Frames ended since the port started.
     #[state]
     pub frames: u64,
@@ -100,7 +96,6 @@ impl PcmPort {
             master_per_tick,
             synced: false,
             due: u64::MAX,
-            request: false,
             frames: 0,
             clip: [0; CLIP],
             n_starts: 0,
@@ -133,12 +128,6 @@ impl PcmPort {
         self.due
     }
 
-    /// The request of vector 4.
-    #[must_use]
-    pub const fn request(&self) -> bool {
-        self.request
-    }
-
     /// Follows `DSPSIOSPC` and the chip's sync at `now`: a start begins the first frame, a stop drops the one running.
     fn follow(&mut self, now: u64) {
         let sync = self.synced || self.sio.latch(SPC) & OWN_SYNC != 0;
@@ -148,10 +137,7 @@ impl PcmPort {
                 self.frames = 0;
                 self.n_starts = self.n_starts.wrapping_add(1);
             }
-            (false, true) => {
-                self.due = u64::MAX;
-                self.request = false;
-            }
+            (false, true) => self.due = u64::MAX,
             _ => {}
         }
     }
@@ -162,17 +148,9 @@ impl PcmPort {
         let at = (self.frames % CLIP as u64) as usize;
         self.clip[at] = self.sio.latch(DXR).cast_signed();
         self.sio.reg[(DRR >> 1) as usize] = heard.cast_unsigned();
-        self.request = true;
         self.frames = self.frames.wrapping_add(1);
         self.due = self.due.saturating_add(self.frame);
         (at + 1 == CLIP).then_some(self.clip)
-    }
-
-    /// The DSP's own access to the register at `off` takes the request away.
-    fn served(&mut self, a: &Access, off: u32) {
-        if a.off == off && matches!(Side::of(a, self.sio.dsp), Side::Dsp) {
-            self.request = false;
-        }
     }
 }
 
@@ -184,12 +162,10 @@ impl Device for PcmPort {
     };
 
     fn read(&mut self, a: &Access, fx: &mut Effects) -> u32 {
-        self.served(a, DRR);
         Device::read(&mut self.sio, a, fx)
     }
 
     fn write(&mut self, a: &Access, value: u32, fx: &mut Effects) {
-        self.served(a, DXR);
         Device::write(&mut self.sio, a, value, fx);
         self.follow(a.time.0 / self.master_per_tick);
     }
@@ -202,7 +178,6 @@ impl Device for PcmPort {
     fn reset(&mut self, kind: ResetKind, cx: &mut Ctx) {
         Device::reset(&mut self.sio, kind, cx);
         self.due = u64::MAX;
-        self.request = false;
         self.frames = 0;
     }
 }

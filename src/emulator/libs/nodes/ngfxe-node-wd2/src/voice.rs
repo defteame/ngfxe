@@ -94,8 +94,8 @@ impl Fab {
         self.accessory_voice(now);
     }
 
-    /// The serial port's frames that ended by `now`: a word each way, the DSP's vector requested by the port
-    /// (`crate::dsp::lines`).
+    /// The serial port's frames that ended by `now`: a word each way. The DSP is not told: it serves the port at the
+    /// codec interface's frames.
     fn serial_voice(&mut self, now: u64) {
         if self.d.lle.as_deref().is_none_or(|l| l.pcm.due() > now) {
             return;
