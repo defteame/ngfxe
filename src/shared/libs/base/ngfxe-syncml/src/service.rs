@@ -392,14 +392,19 @@ fn property<'a>(data: &'a [u8], name: &str) -> Option<&'a [u8]> {
 }
 
 /// Whether two entries of the store `i` are the same contact or appointment, as a slow synchronisation asks: the same
-/// name and first number, or the same words, start and end; with none of them, and for two notes, the same octets.
+/// name and first number, or the same words, start and end; with none of them, and for two notes, the same octets. A
+/// to-do's end isn't asked: the phone gives it one of its own, its due time again \[C:run: the 6230's 05.50\].
 fn same(i: usize, a: &[u8], b: &[u8]) -> bool {
     if i == NOTES {
         return a == b;
     }
     let key = |d: &[u8]| -> Vec<Option<Vec<u8>>> {
+        let to_do = d
+            .split(|b| *b == b'\n')
+            .any(|l| l.trim_ascii_end().eq_ignore_ascii_case(b"BEGIN:VTODO"));
         ["N", "TEL", "SUMMARY", "DESCRIPTION", "DTSTART", "DTEND", "DUE"]
             .iter()
+            .filter(|&&n| !(to_do && n == "DTEND"))
             .map(|n| property(d, n).map(<[u8]>::to_vec))
             .collect()
     };
@@ -469,6 +474,7 @@ impl Service {
         if asked.is_empty() {
             return None;
         }
+        self.leave();
         self.session = Session {
             id: String::from(session),
             messages: 1,
@@ -520,6 +526,7 @@ impl Service {
         }
         // a session of its own number, or the same number begun anew
         else if h.session != self.session.id || h.source != self.session.phone || h.id == "1" {
+            self.leave();
             self.session = Session {
                 id: h.session.clone(),
                 phone: h.source.clone(),
@@ -555,6 +562,27 @@ impl Service {
         a.w.close();
         a.w.close();
         Ok(a.w.finish())
+    }
+
+    /// A new session begins: a store whose last one was broken off after the service's changes had gone out is compared
+    /// whole in the next. The phone may have the entries without the service having heard their ids.
+    fn leave(&mut self) {
+        if !matches!(self.session.stage, Stage::Results | Stage::Ended) {
+            return;
+        }
+        for s in &self.session.stores {
+            if let Some(store) = usize::try_from(s.store).ok().and_then(|i| self.stores.get_mut(i)) {
+                store.anchor.clear();
+            }
+        }
+    }
+
+    /// Forgets the last time the phone and the service met, so that the next session compares every store whole: for
+    /// stores kept from before a session that never came to its end.
+    pub fn compare_all(&mut self) {
+        for s in &mut self.stores {
+            s.anchor.clear();
+        }
     }
 
     /// The message's head: the header, and the status of the phone's.
@@ -1053,4 +1081,23 @@ fn description(id: &str, notes: bool) -> Vec<u8> {
     }
     w.close();
     w.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::format;
+
+    use super::same;
+
+    /// A to-do comes back from the phone with an end of its own and is the same one; an appointment's end counts.
+    #[test]
+    fn a_to_dos_end_does_not_count() {
+        let entry = |what: &str, end: &str| {
+            format!("BEGIN:VCALENDAR\r\nBEGIN:{what}\r\nSUMMARY:Stamps\r\n{end}END:{what}\r\nEND:VCALENDAR\r\n")
+        };
+        for (what, alike) in [("VTODO", true), ("VEVENT", false)] {
+            let (a, b) = (entry(what, ""), entry(what, "DTEND:20260925T120000\r\n"));
+            assert_eq!(same(1, a.as_bytes(), b.as_bytes()), alike, "{what}");
+        }
+    }
 }

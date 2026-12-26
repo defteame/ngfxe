@@ -15,6 +15,8 @@ use ngfxe_syncml::{ITEMS_MAX, Refused, Service, Stage, Told, Unput};
 struct Phone {
     /// It keeps notes, not contacts.
     notes: bool,
+    /// The link goes once it has the service's changes: neither side hears more of the session.
+    cut: bool,
     entries: BTreeMap<u32, Vec<u8>>,
     /// Entries put, changed and deleted since the last session.
     dirty: Vec<u32>,
@@ -204,6 +206,9 @@ impl Phone {
                     t => panic!("{t:?}"),
                 }
                 heard.push(c.id.clone());
+            }
+            if self.cut {
+                return (how, self.message);
             }
             let raw = self.message(!more, |w, n| {
                 for about in &heard {
@@ -498,6 +503,40 @@ fn a_phone_that_lost_its_entries_gets_them_back() {
     assert_eq!(new.entries.len(), 2);
     assert_eq!(held(&s).len(), 2);
     assert_eq!(s.take_told(), told(0, 0, 0, 1));
+}
+
+/// The link goes in the middle, when the phone has the service's changes and the service hasn't heard so: the next
+/// session compares everything, and nothing is doubled on either side. The same goes for a service taken back to what
+/// it was before that session.
+#[test]
+fn a_session_cut_off_doubles_nothing() {
+    for kept in [false, true] {
+        let mut s = Service::default();
+        let mut p = Phone::default();
+        p.put(1, &card("Ann", "100"));
+        p.sync(&mut s, 200, 10);
+        s.take_told();
+        put(&mut s, &card("Bob", "200"));
+        p.put(7, &card("Cid", "300"));
+        let mut before = s.clone();
+        p.cut = true;
+        assert_eq!(p.sync(&mut s, 200, 10).0, 200);
+        assert!(s.session.running());
+        assert_eq!(p.entries.len(), 3, "Bob has come");
+        if kept {
+            before.compare_all();
+            s = before;
+        }
+        p.cut = false;
+        assert_eq!(p.sync(&mut s, 200, 10).0, 201, "everything is compared");
+        let all = [card("Ann", "100"), card("Bob", "200"), card("Cid", "300")];
+        assert_eq!(held(&s), all);
+        assert_eq!(p.entries.len(), 3);
+        assert_eq!(s.take_told(), told(u32::from(kept), 0, 0, 0));
+        // and from then on only what changed
+        assert_eq!(p.sync(&mut s, 200, 10).0, 200);
+        assert_eq!(s.take_told(), told(0, 0, 0, 0));
+    }
 }
 
 /// The one-way kinds: the phone's replace the service's (203), the service's the phone's (205).
