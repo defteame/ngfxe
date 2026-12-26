@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MPL-2.0
 #
-# The scenarios of the WD2 family's phone, the Nokia 7610 (RH-51), in the language and with the fields
-# tests/scenarios/scenarios.toml describes. The family is in no default bundle, so they are a folder of their own:
+# The scenarios of the WD2 family's phones, the Nokia 7610 (RH-51) and 6600 (NHL-10), in the language and with the
+# fields tests/scenarios/scenarios.toml describes. The family is in no default bundle, so they are a folder of their own:
 #
 #   ngfxe scenario run --defs tests/scenarios/wd2        with a program built with `--features wd2`
 #
-# A scenario named as one of ../scenarios.toml is that scenario on this phone: what it does not say here (the title,
+# A scenario named as one of ../scenarios.toml is that scenario on these phones: what it does not say here (the title,
 # the options, the tier, the step budget) it takes from there.
 #
-# The phone's menus are Series 60's: `select` is the centre of the navigation key, `lsk` and `rsk` the soft keys
+# The phones' menus are Series 60's: `select` is the centre of the navigation key, `lsk` and `rsk` the soft keys
 # ("Options" and "Exit" or "Back"), `menu` the menu key, `clear` C, `edit` the pencil key. The first start asks for the
 # time and the date, and the operator's settings arrive as a message.
 
@@ -87,7 +87,7 @@ steps = 9000000000
 args = []
 
 [scenario.profiles]
-title = "a profile's settings are looked at; a profile is made and deleted"
+title = "a profile's settings are looked at; a profile is made and deleted, or another one put in use"
 long = true
 steps = 9000000000
 args = []

@@ -1,0 +1,664 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# What a person presses on the Nokia 6600 (NHL-10) in the scenarios of ../scenarios.toml. The main menu is a grid of
+# three columns: Messaging, Contacts, Calendar / Gallery, Camera, Video rec. / RealOne, Services, Manager / Profiles,
+# Go to, Themes / To-do, Help, Connect. / Extras, Tools, Games / Log. The cursor starts on Messaging.
+
+[macros]
+# the first start: the time and the date confirmed
+first-nhl10 = """
+wait 700M
+screen time region={softkeys} still={softkeys} timeout=3000M
+key lsk
+screen date region={main} still={main} new
+key lsk
+screen idle region={softkeys} still={softkeys} new
+"""
+# a contact, Anna Berg, 5550123
+contact-nhl10 = """
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key right
+key select
+screen contacts region={main} still={main} new
+key lsk
+key select
+screen _new-contact region={main} still={main} new
+key 2
+key 6*2
+wait 40M
+key 6*2
+key 2
+wait 40M
+key down
+key 2*2
+key 3*2
+key 7*3
+key 4
+wait 40M
+key down*3
+type 5550123
+key rsk
+screen contact region={list} still={list} new
+key end
+screen idle region={softkeys} still={softkeys} new
+"""
+
+[scenario.boot-idle]
+script-nhl10 = """
+use first
+end
+"""
+
+[scenario.menu-tour]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*7
+screen menu-end region={main} still={main} new
+key up*7
+screen menu region={main} still={main} new
+key select
+screen messaging region={main} still={main} new
+key rsk
+screen menu region={main} still={main} new
+key right
+screen on-contacts region={main} still={main} new
+key select
+screen contacts region={main} still={main} new
+key rsk
+screen on-contacts region={main} still={main} new
+key right
+screen on-calendar region={main} still={main} new
+key select
+screen calendar region={main} still={main} new
+key rsk
+screen on-calendar region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down
+screen on-gallery region={main} still={main} new
+key select
+screen gallery region={main} still={main} new
+key rsk
+screen on-gallery region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*5
+screen on-extras region={main} still={main} new
+key select
+screen extras region={main} still={main} new
+key rsk
+screen on-extras region={main} still={main} new
+key right
+screen on-tools region={main} still={main} new
+key select
+screen tools region={main} still={main} new
+key select
+screen settings region={main} still={main} new
+key rsk
+screen tools region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*6
+screen on-log region={main} still={main} new
+key select
+screen log region={main} still={main} new
+key rsk
+screen on-log region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.sms-in]
+script-nhl10 = """
+use first
+screen received region={softkeys} still={softkeys} timeout=3000M new
+key lsk
+screen message region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.call-in]
+script-nhl10 = """
+use first
+screen ringing region={softkeys} still={softkeys} timeout=3000M new
+key send
+screen in-call region={softkeys} still={softkeys} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.sms-out]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key select
+screen messaging region={main} still={main} new
+key select
+screen create region={main} still={main} new
+key select
+screen _editor region={main} still={main} new
+type 5550123
+key down
+key 4*2
+key 3*2
+key 5*3
+wait 40M
+key 5*3
+key 6*3
+wait 40M
+key lsk
+screen options region={main} still={main} new
+key select
+screen messaging region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key select
+screen messaging region={main} still={main} new
+key down*5
+screen on-sent region={main} still={main} new
+key select
+screen sent region={main} still={main} new
+key select
+screen sent-text region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.contacts]
+script-nhl10 = """
+use first
+use contact
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key right
+key select
+screen contact region={list} still={list} new
+key lsk
+screen options region={main} still={main} new
+key down*6
+screen on-duplicate region={main} still={main} new
+key select
+screen _copy region={main} still={main} new
+key rsk
+screen two region={list} still={list} new
+key lsk
+screen options region={main} still={main} new
+key down*4
+key select
+screen _edit region={main} still={main} new
+key down*2
+type 9
+key rsk
+screen changed region={list} still={list} new
+key select
+screen details region={main} still={main} new
+key rsk
+screen changed region={list} still={list} new
+key clear
+screen delete region={main} still={main} new
+key lsk
+screen contact region={list} still={list} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.calendar]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key right*2
+screen on-calendar region={main} still={main} new
+key select
+screen calendar region={main} still={main} new
+key lsk
+screen options region={main} still={main} new
+key down
+screen on-new region={main} still={main} new
+key select
+screen kinds region={main} still={main} new
+key down
+screen on-memo region={main} still={main} new
+key select
+screen _memo region={main} still={main} new
+key 6
+key 3*2
+key 6
+wait 40M
+key 6*3
+wait 40M
+key rsk
+screen memo-there region={main} still={main} new
+key lsk
+key down
+key select
+key down*2
+screen on-anniversary region={main} still={main} new
+key select
+screen _anniversary region={main} still={main} new
+key 2
+key 6*2
+wait 40M
+key 6*2
+wait 40M
+key rsk
+screen two-there region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.todo]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*4
+screen on-todo region={main} still={main} new
+key select
+screen todo region={main} still={main} new
+key 6
+wait 21M
+key 4*3
+key 5*3
+wait 40M
+key 5*2
+wait 40M
+key down*2
+key select
+screen priorities region={main} still={main} new
+key up
+screen high region={main} still={main} new
+key select
+screen _chosen region={main} still={main} new
+key rsk
+screen there region={main} still={main} new
+key lsk
+screen options region={main} still={main} new
+key down*3
+screen on-mark-done region={main} still={main} new
+key select
+screen done region={main} still={main} new
+key clear
+screen delete region={main} still={main} new
+key lsk
+screen todo region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.notes]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*5
+key select
+screen extras region={main} still={main} new
+key select
+screen notes region={main} still={main} new
+key 4*2
+key 3*2
+key 5*3
+wait 40M
+key 5*3
+key 6*3
+key 0
+key 6*2
+wait 40M
+key 6*3
+key 8
+key 3*2
+wait 40M
+key rsk
+screen there region={main} still={main} new
+key lsk
+screen options region={main} still={main} new
+key down
+key select
+screen ways region={main} still={main} new
+key select
+screen _message region={main} still={main} new
+type 5550123
+key lsk
+screen message-options region={main} still={main} new
+key select
+screen there region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key select
+screen messaging region={main} still={main} new
+key down*5
+screen on-sent region={main} still={main} new
+key select
+screen sent region={main} still={main} new
+key select
+screen sent-note region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+# the clock was set to nine as the time was confirmed; past three minutes past it rings
+[scenario.alarm]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*5
+key select
+screen extras region={main} still={main} new
+key down
+key right
+screen on-clock region={main} still={main} new
+key select
+screen _clock region={main} still={main} new
+key lsk
+screen options region={softkeys} still={softkeys} new
+key select
+screen _time region={main} still={main} new
+type 0902
+key lsk
+screen _set region={main} still={main} new
+key lsk
+screen options region={softkeys} still={softkeys} new
+key select
+screen _time region={main} still={main} new
+type 0903
+key lsk
+screen _changed region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+wait 4121M
+screen rings region={softkeys} still={softkeys} timeout=1000M new
+key lsk
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.profiles]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*3
+screen on-profiles region={main} still={main} new
+key select
+screen profiles region={main} still={main} new
+key lsk
+screen options region={main} still={main} new
+key down
+screen on-personalise region={main} still={main} new
+key select
+screen its-settings region={main} still={main} new
+key rsk
+screen profiles region={main} still={main} new
+key down*2
+screen on-meeting region={main} still={main} new
+key lsk
+key select
+wait 78M
+screen meeting region={date} still={date}
+key end
+screen idle region={softkeys} still={softkeys} new
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*3
+screen on-profiles region={main} still={main} new
+key select
+screen meeting-in-use region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.files]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*5
+key right
+screen on-tools region={main} still={main} new
+key select
+screen tools region={main} still={main} new
+key down
+screen on-files region={main} still={main} new
+key select
+screen files region={main} still={main} new
+key lsk
+screen options region={main} still={main} new
+key down*3
+screen on-new region={main} still={main} new
+key select
+screen _name region={main} still={main} new
+key 6
+key 4*3
+key 6*2
+key 3*2
+wait 40M
+key lsk
+screen made region={main} still={main} new
+key clear
+screen delete region={main} still={main} new
+key lsk
+screen folder-gone region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.clock-settings]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*5
+key right
+key select
+screen tools region={main} still={main} new
+key select
+screen settings region={main} still={main} new
+key down*3
+screen on-date region={main} still={main} new
+key select
+screen forms region={main} still={main} new
+key down*2
+screen on-form region={main} still={main} new
+key select
+screen _ways region={main} still={main} new
+key down*2
+screen other-form region={main} still={main} new
+key select
+screen _formed region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+screen idle-date region={date} still={date}
+end
+"""
+
+[scenario.theme]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*3
+key right*2
+screen on-themes region={main} still={main} new
+key select
+screen themes region={main} still={main} new
+key down
+screen on-second region={main} still={main} new
+key select
+screen second region={main} still={main} new
+key down
+screen on-apply region={main} still={main} new
+key select
+screen wallpaper-too region={main} still={main} new
+key lsk
+screen applied region={main} still={main} new
+key end
+screen second-keys region={softkeys} still={softkeys} new
+screen second-idle
+key menu
+screen second-menu region={main} still={main} new
+key end
+screen second-keys region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.menu-order]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key lsk
+screen options region={main} still={main} new
+key down
+screen on-list region={main} still={main} new
+key select
+screen list region={main} still={main} new
+key lsk
+screen list-options region={main} still={main} new
+key down
+key select
+screen menu region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+end
+"""
+
+[scenario.network-by-hand]
+script-nhl10 = """
+use first
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key down*5
+key right
+key select
+screen tools region={main} still={main} new
+key select
+screen settings region={main} still={main} new
+key down*7
+screen on-network region={main} still={main} new
+key select
+screen network region={main} still={main} new
+key select
+screen ways region={main} still={main} new
+key down
+screen by-hand region={main} still={main} new
+key lsk
+screen found region={main} still={main} timeout=3000M new
+key lsk
+screen _chosen region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} timeout=1000M
+end
+"""
+
+[scenario.browser-home]
+script-nhl10 = """
+use first
+screen aerial region={signs} still={signs}
+screen note region={softkeys} still={softkeys} timeout=3000M new
+key rsk
+screen idle region={softkeys} still={softkeys} new
+key menu
+wait 104M
+screen menu region={main} still={main} new
+key select
+screen messaging region={main} still={main} new
+key down
+screen on-inbox region={main} still={main} new
+key select
+screen inbox region={main} still={main} new
+key select
+wait 130M
+screen settings-message region={main} still={main} new
+key lsk
+key select
+screen _saved region={main} still={main} new
+key lsk
+screen _default region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+key 0 hold=21M
+wait 520M
+screen home region={main} still={main}
+key lsk
+screen options region={main} still={main} new
+key down*4
+screen on-advanced region={main} still={main} new
+key select
+screen advanced region={main} still={main} new
+key down*2
+screen on-save region={main} still={main} new
+key select
+screen _save-as region={main} still={main} new
+key lsk
+wait 130M
+key lsk
+screen options region={main} still={main} new
+key down*4
+screen on-advanced region={main} still={main} new
+key select
+screen advanced region={main} still={main} new
+key down
+screen on-disconnect region={main} still={main} new
+key select
+wait 156M
+key lsk
+key down
+key select
+screen _folders region={main} still={main} new
+key right
+screen saved-pages region={list} still={list} new
+key select
+wait 130M
+screen saved-home region={main} still={main} new
+key end
+screen idle region={softkeys} still={softkeys} new
+screen aerial region={signs} still={signs}
+end
+"""
