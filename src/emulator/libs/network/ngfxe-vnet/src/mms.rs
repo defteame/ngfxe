@@ -17,15 +17,20 @@ const APP_ID_MMS: [u8; 2] = [0x80 | 0x2F, 0x80 | 0x04];
 /// `application/vnd.wap.mms-message` as a short integer (OMNA's well-known number).
 const MEDIA_MMS: u8 = 0x80 | encodings::MMS_MESSAGE;
 
-/// Whether a short message's user data (header length octet, header, datagram) is the first part of an MMS
-/// notification push: after the header come the transaction id, the Push PDU type, a one-octet headers length and the
-/// content type `application/vnd.wap.mms-message`.
-pub(crate) fn is_notification(ud: &[u8]) -> bool {
-    let Some(&h) = ud.first() else {
-        return false;
-    };
-    let p = ud.get(1 + usize::from(h)..).unwrap_or(&[]);
-    p.get(1) == Some(&wsp::PDU_PUSH) && p.get(3) == Some(&MEDIA_MMS)
+/// Seconds after the phone registers from off in which it may lose a notification it takes \[S\]. The 7250i 05.41 and
+/// the 6220 04.08 never ask for the message of one taken up to 48 s after their power key, and fetch that of one taken
+/// from 63 s on \[C:run\]; they register about 6 s after the key.
+const MAY_LOSE_S: u64 = 60;
+/// When such a notification goes once more, seconds after the phone registered \[S\].
+const AGAIN_S: u64 = 70;
+
+/// The notification, as far as it goes, in a short message's user data (header length octet, header, datagram) that is
+/// the first part of its push: after the header come the transaction id, the Push PDU type, a one-octet headers length,
+/// the headers, the first of them the content type `application/vnd.wap.mms-message`, and the notification.
+pub(crate) fn notification(ud: &[u8]) -> Option<&[u8]> {
+    let p = ud.get(1 + usize::from(*ud.first()?)..)?;
+    let headers = usize::from(*p.get(2)?);
+    (p[1] == wsp::PDU_PUSH && p.get(3) == Some(&MEDIA_MMS)).then(|| p.get(3 + headers..).unwrap_or(&[]))
 }
 
 /// The push carrying notification `pdu`, transaction `tid`.
@@ -39,6 +44,19 @@ pub fn push(tid: u8, pdu: &[u8]) -> Message {
 }
 
 impl Vnet {
+    /// The phone took a short message with the notification that begins with `start`. Within [`MAY_LOSE_S`] after it
+    /// registered from off the MMSC sends it once more, [`AGAIN_S`] after it registered, unless the phone has answered
+    /// it by then. One taken later goes once.
+    pub(crate) fn mms_taken(&mut self, start: &[u8]) {
+        let Some(at) = self.registered_at else {
+            return;
+        };
+        let up = self.now.saturating_sub(at) / self.machine_hz;
+        if up < MAY_LOSE_S {
+            self.ip_now().0.mms_again(start, AGAIN_S - up);
+        }
+    }
+
     /// Moves the MMSC's notifications into the service centre while it has room, and pages the phone.
     pub(crate) fn mms_pump(&mut self, fx: &mut Effects) {
         if self.user_plane.ip.mms().is_none() {

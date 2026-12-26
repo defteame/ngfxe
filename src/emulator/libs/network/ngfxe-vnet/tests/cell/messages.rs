@@ -478,7 +478,7 @@ fn push(t: &mut T) -> bool {
 
 impl T {
     /// A LOCATION UPDATING REQUEST from multiframe `mf`, accepted, and the channel given back.
-    fn location_update(&mut self, mf: u32) {
+    pub(super) fn location_update(&mut self, mf: u32) {
         const LUR: [u8; 18] = [
             0x05, 0x08, 0x70, 0x00, 0xF1, 0x10, 0xFF, 0xFE, 0x33, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
         ];

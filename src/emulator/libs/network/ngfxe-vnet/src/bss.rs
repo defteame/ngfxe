@@ -368,6 +368,8 @@ pub struct Vnet {
     pub(crate) mo: FromPhone,
     /// Paging occasions left to use; 0 = not paging.
     pub page_left: u32,
+    /// When the phone registered from off, in machine ticks ([`crate::mms`]); never saved.
+    pub(crate) registered_at: Option<u64>,
     /// The next RP message reference.
     pub rp_ref: u8,
     /// Not reachable for what the service centre holds (TS 23.040's MNRF, the HLR's flag): its page went unanswered,
@@ -637,6 +639,7 @@ impl Vnet {
             mt_n: 0,
             mo: FromPhone::default(),
             page_left: 0,
+            registered_at: None,
             rp_ref: 0,
             mnrf: false,
             sc_retry_at: 0,

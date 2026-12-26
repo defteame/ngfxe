@@ -538,11 +538,16 @@ impl OtaPart {
     fn what(&self) -> Carries {
         if self.dcs == service::DCS {
             Carries::Service
-        } else if crate::mms::is_notification(&self.ud[..usize::from(self.len)]) {
+        } else if self.notification().is_some() {
             Carries::Notification
         } else {
             Carries::Settings
         }
+    }
+
+    /// The MMS notification it begins, as far as it goes.
+    fn notification(&self) -> Option<&[u8]> {
+        crate::mms::notification(&self.ud[..usize::from(self.len)])
     }
 }
 
@@ -894,6 +899,9 @@ impl Vnet {
                 p.seq,
                 p.of
             );
+            if let Some(start) = p.notification() {
+                self.mms_taken(start);
+            }
         } else {
             inc(&mut o.n_refused);
             vout!(

@@ -7,6 +7,7 @@
 //! |---|---|
 //! | POSTs `m-send-req` (MMS 1.0) | keeps it for the host ([`Mmsc::take_sent`]), answers `m-send-conf`; echoes it back with [`Mmsc::echo`] |
 //! | — | keeps a message from the host ([`Mmsc::deliver`]); the network pushes its `m-notification-ind` by SMS (WAP Push, MMS user agent application id 4) |
+//! | loses the notification while it starts | sends it once more ([`Mmsc::again`]) |
 //! | GETs `X-Mms-Content-Location` | answers `m-retrieve-conf` |
 //! | POSTs `m-notifyresp-ind` or `m-acknowledge-ind` | drops the message (Deferred keeps it) |
 //!
@@ -126,7 +127,8 @@ pub struct Waiting {
 /// A notification waiting for the network.
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Push {
-    /// Due time by the network's clock; [`ECHO_DELAY_S`] after the send for an echo.
+    /// Due time by the network's clock; [`ECHO_DELAY_S`] after the send for an echo, later for one that goes again
+    /// ([`Mmsc::again`]).
     pub due: u64,
     /// The `m-notification-ind`.
     pub pdu: Vec<u8>,
@@ -361,6 +363,13 @@ pub fn location(id: u32) -> String {
     alloc::format!("{URL}m/{id}")
 }
 
+impl Push {
+    /// Whether it is of message `id`.
+    fn names(&self, id: u32) -> bool {
+        pdu::read(&self.pdu, PARTS_MAX).is_some_and(|n| n.tid == tid_of(id))
+    }
+}
+
 impl Mmsc {
     /// The number of the message taken now. The first is 1, or with a clock given that clock's seconds since 2000: past
     /// all those of an earlier start, which counted on by one a message from an earlier second.
@@ -469,8 +478,7 @@ impl Mmsc {
             date: self.clock,
             parts: for_phone(parts),
         };
-        let size = self.retrieve_conf(&msg).len() as u32;
-        let pdu = pdu::notification(&tid_of(id), from, subject, size, EXPIRY_S, &location(id));
+        let (pdu, size) = self.notification(&msg);
         let when = if delay == 0 {
             String::new()
         } else {
@@ -505,6 +513,25 @@ impl Mmsc {
         out
     }
 
+    /// The phone took a notification that begins with `start`, and may lose it: it goes once more `delay` seconds from
+    /// now, unless the phone answers it before that, by a fetch or by any status (Deferred too). Nothing for a message
+    /// it has fetched, or one whose notification waits already.
+    pub fn again(&mut self, start: &[u8], delay: u64) {
+        let of = |w: &Waiting| (w.fetched == 0).then(|| self.notification(&w.msg).0);
+        let Some(pdu) = self.inbox.iter().filter_map(of).find(|n| n.starts_with(start)) else {
+            return;
+        };
+        if self.pushes.len() < PUSH_MAX && self.pushes.iter().all(|p| p.pdu != pdu) {
+            let due = self.clock.saturating_add(delay);
+            self.pushes.push(Push { due, pdu });
+        }
+    }
+
+    /// The phone answered message `id`'s notification: it goes no more.
+    fn answered(&mut self, id: u32) {
+        self.pushes.retain(|p| !p.names(id));
+    }
+
     /// The messages the phone sent since the last call, oldest first, each numbered as the log has it.
     pub fn take_sent(&mut self) -> Vec<Message> {
         let mut sent = core::mem::take(&mut self.sent);
@@ -512,6 +539,13 @@ impl Mmsc {
             m.id = self.order(m.id);
         }
         sent
+    }
+
+    /// Message `m`'s `m-notification-ind`, and the octets of the message it announces.
+    fn notification(&self, m: &Message) -> (Vec<u8>, u32) {
+        let size = self.retrieve_conf(m).len() as u32;
+        let n = pdu::notification(&tid_of(m.id), &m.from, &m.subject, size, EXPIRY_S, &location(m.id));
+        (n, size)
     }
 
     /// Message `m`'s `m-retrieve-conf`.
@@ -542,6 +576,7 @@ impl Mmsc {
                 let body = self.retrieve_conf(&self.inbox[i].msg);
                 self.inbox[i].fetched = self.inbox[i].fetched.saturating_add(1);
                 self.n_fetched = self.n_fetched.wrapping_add(1);
+                self.answered(self.inbox[i].msg.id);
                 let id = self.order(self.inbox[i].msg.id);
                 self.note(format_args!(
                     "the MMSC: the phone fetched message {id} ({} octets)",
@@ -633,6 +668,9 @@ impl Mmsc {
                     p.status
                 };
                 let at = self.inbox.iter().position(|w| tid_of(w.msg.id) == p.tid);
+                if let Some(i) = at {
+                    self.answered(self.inbox[i].msg.id);
+                }
                 match (at, status) {
                     (Some(_), pdu::status::DEFERRED) | (None, _) => {
                         self.note(format_args!(

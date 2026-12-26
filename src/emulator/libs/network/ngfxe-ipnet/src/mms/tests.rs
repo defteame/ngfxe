@@ -266,6 +266,64 @@ fn a_message_for_the_phone_is_notified_fetched_and_retrieved() {
     assert_eq!(m.serve(&get("http://mms.operator/m/99")).status, 404);
 }
 
+/// A notification the phone may have lost goes once more when it is due, the same transaction, so the phone knows it
+/// for the same message; one that waits already isn't doubled, and one the phone has asked for doesn't go. A save
+/// between the two loads.
+#[test]
+fn a_notification_goes_again_when_asked_to() {
+    let mut m = Mmsc {
+        clock: 1_790_000_000,
+        ..Mmsc::default()
+    };
+    m.deliver("+15551234", "Hello", alloc::vec![text_part("a")]).unwrap();
+    m.deliver("+15551234", "Hello", alloc::vec![text_part("b")]).unwrap();
+    let first = m.take_pushes(4);
+    m.take_notes();
+    // the first short message of a long one has only its beginning
+    m.again(&first[1][..40], 50);
+    m.again(&first[1][..40], 60);
+    m.again(b"no notification", 50);
+    assert_eq!(m.pushes.len(), 1);
+    let saved = ngfxe_emu_state::save(SECTION.name, &mut m).unwrap();
+    let mut t = Mmsc::default();
+    ngfxe_emu_state::load(SECTION.name, &mut t, &saved).unwrap();
+    for m in [&mut m, &mut t] {
+        m.clock = 1_790_000_049;
+        assert!(m.take_pushes(4).is_empty());
+        m.clock += 1;
+        assert_eq!(m.take_pushes(4), first[1..]);
+        m.clock += 3_600;
+        assert!(m.take_pushes(4).is_empty(), "once");
+        assert!(m.take_notes().is_empty());
+        m.serve(&get(&location(2)));
+        m.again(&first[1], 50);
+        assert!(m.pushes.is_empty(), "the phone has it");
+    }
+}
+
+/// The phone's answer ends it: a fetch, a refusal, and Deferred, which leaves the message where it is. Another
+/// message's goes.
+#[test]
+fn an_answered_notification_goes_no_more() {
+    let of = |s: u8| post(pdu::notifyresp("mms1", s));
+    for (r, left) in [
+        (get(&location(1)), 2),
+        (of(status::DEFERRED), 2),
+        (of(status::REJECTED), 1),
+        (of(status::RETRIEVED), 1),
+    ] {
+        let mut m = Mmsc::default();
+        m.deliver("+1", "", alloc::vec![text_part("x")]).unwrap();
+        m.deliver("+1", "", alloc::vec![text_part("y")]).unwrap();
+        for n in m.take_pushes(4) {
+            m.again(&n, 50);
+        }
+        m.serve(&r);
+        assert_eq!((m.inbox.len(), m.pushes.len()), (left, 1), "{}", r.method);
+        assert!(m.pushes[0].names(2));
+    }
+}
+
 /// The names the phone gets at a start with `clock`, given for the run or not: the notification's transaction and
 /// address, the message, and the answer to one the phone sends.
 fn names(clock: u64, clock_given: bool) -> (String, String, Vec<u8>, Vec<u8>) {

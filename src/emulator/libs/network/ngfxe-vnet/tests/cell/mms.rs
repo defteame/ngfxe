@@ -91,6 +91,117 @@ fn test_mms_notification_to_ms() {
     roundtrip(&mut t);
 }
 
+/// A registered phone on the operator's network, without its welcome settings, and a multimedia message for it.
+fn with_a_message() -> T {
+    let mut t = T::fresh(Some(&VnetCell {
+        gprs: true,
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        ..VnetCell::default()
+    }));
+    t.n.ota.as_deref_mut().unwrap().welcomed = true;
+    t.register_ms(false, true);
+    let m = MmsMessage {
+        parts: vec![MmsPart {
+            content_type: String::from("text/plain"),
+            name: String::new(),
+            data: b"Hello".to_vec(),
+        }],
+        ..MmsMessage::default()
+    };
+    assert_eq!(t.n.mms_in(&m), Ok(1));
+    t
+}
+
+/// The clock at `s` seconds and a pump; the notifications the service centre holds then.
+fn held_at(t: &mut T, s: u64) -> u32 {
+    let at = s * 26_000_000;
+    let _ = t.n.clock(at);
+    t.n.pump(&mut t.fx, at);
+    t.n.ota.as_deref().unwrap().q_n
+}
+
+/// A notification a phone takes in the first minute after it registers from off goes once more, 70 s after it
+/// registered: the same one but for the push's own number. One taken later goes once, and so does the one that went
+/// again.
+#[test]
+fn test_mms_notification_of_the_first_minute_goes_once_more() {
+    let push = |d: &[u8]| d.windows(2).position(|w| w == [0x06, 0x03]).unwrap();
+    for (took, again) in [(4, true), (59, true), (60, false), (61, false)] {
+        let mut t = with_a_message();
+        assert_eq!(held_at(&mut t, took), 1);
+        let first = t.ms_take_sms(51 * 43 + 5);
+        for s in [took, 69] {
+            assert_eq!(held_at(&mut t, s), 0, "taken at {took} s, {s} s");
+        }
+        assert_eq!(held_at(&mut t, 70), u32::from(again), "taken at {took} s");
+        if again {
+            assert_eq!(t.n.page_left, PAGE_TRIES);
+            let second = t.ms_take_sms(51 * 143 + 5);
+            assert_eq!(second[push(&second)..], first[push(&first)..], "the same notification");
+        }
+        for s in [71, 130, 200, 3_600] {
+            assert_eq!(held_at(&mut t, s), 0, "taken at {took} s, {s} s");
+        }
+        assert_eq!(t.n.ota.as_deref().unwrap().n_delivered, 1 + u32::from(again));
+        roundtrip(&mut t);
+    }
+}
+
+/// A phone that asks for the message, refuses it or defers it has not lost the notification: it goes no more.
+#[test]
+fn test_mms_notification_the_phone_answered_goes_no_more() {
+    let to = |method: &str, url: String, body: Vec<u8>| ngfxe_ipnet::gate::Req {
+        method: String::from(method),
+        url,
+        body,
+        ..ngfxe_ipnet::gate::Req::default()
+    };
+    let says = |s: u8| to("POST", String::from(ngfxe_ipnet::mms::URL), pdu::notifyresp("mms1", s));
+    for r in [
+        to("GET", ngfxe_ipnet::mms::location(1), Vec::new()),
+        says(pdu::status::REJECTED),
+        says(pdu::status::DEFERRED),
+    ] {
+        let mut t = with_a_message();
+        assert_eq!(held_at(&mut t, 20), 1);
+        t.ms_take_sms(51 * 43 + 5);
+        assert_eq!(held_at(&mut t, 69), 0);
+        assert_eq!(t.n.user_plane.ip.mms_mut().unwrap().serve(&r).status, 200);
+        for s in [70, 200] {
+            assert_eq!(held_at(&mut t, s), 0, "{} {s} s", r.method);
+        }
+    }
+}
+
+/// A phone switched off before its notification goes again: that waits at the service centre as any other would, and
+/// goes when the phone has registered. That is the first minute of another start, so it too goes once more. A location
+/// update of a phone that was on begins no such minute.
+#[test]
+fn test_mms_notification_for_a_phone_switched_off_waits() {
+    let mut t = with_a_message();
+    assert_eq!(held_at(&mut t, 20), 1);
+    t.ms_take_sms(51 * 43 + 5);
+    t.n.sub.registered = false;
+    for s in [70, 150, 300] {
+        assert_eq!(
+            (held_at(&mut t, s), t.n.page_left),
+            (1, 0),
+            "{s} s: held, not paged while it is off"
+        );
+    }
+    t.location_update(90);
+    assert_eq!(t.n.page_left, PAGE_TRIES);
+    assert_eq!(held_at(&mut t, 305), 1);
+    t.ms_take_sms(51 * 143 + 5);
+    assert_eq!(held_at(&mut t, 369), 0);
+    t.location_update(190);
+    assert_eq!(held_at(&mut t, 370), 1);
+    t.ms_take_sms(51 * 243 + 5);
+    for s in [371, 440, 3_600] {
+        assert_eq!(held_at(&mut t, s), 0, "{s} s");
+    }
+}
+
 /// A message's number begins at the clock given for the run, so two starts of the phone give no number twice; without
 /// a clock given it is 1. The host counts from 1.
 #[test]

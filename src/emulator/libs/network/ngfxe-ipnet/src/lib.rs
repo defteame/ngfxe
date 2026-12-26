@@ -526,6 +526,14 @@ impl Network {
         self.mms.as_deref_mut().map(|m| m.take_pushes(room)).unwrap_or_default()
     }
 
+    /// The phone took a notification that begins with `start`, and may lose it: once more `delay` seconds from now
+    /// ([`mms::Mmsc::again`]).
+    pub fn mms_again(&mut self, start: &[u8], delay: u64) {
+        if let Some(m) = self.mms.as_deref_mut() {
+            m.again(start, delay);
+        }
+    }
+
     /// The messages the phone sent since the last call, oldest first, for the host.
     pub fn mms_take_sent(&mut self) -> Vec<mms::Message> {
         self.mms.as_deref_mut().map(mms::Mmsc::take_sent).unwrap_or_default()

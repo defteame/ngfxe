@@ -424,6 +424,7 @@ impl Visit for Vnet {
         if v.loading() && v.ok() {
             self.mt_n = mt_n;
             self.mo = FromPhone::default();
+            self.registered_at = None;
         }
         v.field("n->page_left");
         v.u32(&mut self.page_left);
