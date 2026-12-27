@@ -29,4 +29,4 @@ mod refusal;
 pub mod spec;
 
 pub use ngfxe_bytes::cnum;
-pub use refusal::{Apart, OpenError, TakenBy};
+pub use refusal::{Apart, OpenError, Setting, Settings, TakenBy};

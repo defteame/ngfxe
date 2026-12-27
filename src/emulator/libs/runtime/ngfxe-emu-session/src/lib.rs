@@ -53,6 +53,7 @@ pub(crate) mod relay;
 pub mod replay;
 pub(crate) mod restore;
 mod session;
+pub(crate) mod settings_then;
 pub mod snapshot;
 pub(crate) mod sounds;
 pub mod surface;
@@ -60,7 +61,7 @@ pub(crate) mod sync;
 pub mod trace;
 mod xlat;
 
-pub use api::{Apart, Finish, GuestDuration, OpenError, RunStop, Status, TakenBy};
+pub use api::{Apart, Finish, GuestDuration, OpenError, RunStop, Setting, Settings, Status, TakenBy};
 pub use identity::{IdentityFacts, fold_mode, identity_list, mode_identities};
 /// The operator's Sync service, as a computer at the phone has it for a while ([`Session::sync_service`]).
 pub use ngfxe_assembly::config::SyncService;

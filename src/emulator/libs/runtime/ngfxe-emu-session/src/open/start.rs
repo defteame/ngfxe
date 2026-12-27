@@ -4,6 +4,7 @@
 //! log's header made.
 
 use ngfxe_emu_machine::LoadError;
+use ngfxe_emu_spec::TakenBy;
 
 use super::*;
 
@@ -24,7 +25,10 @@ fn restore_in(
                 let mut x = ScnSection(drv.scenario.as_deref_mut());
                 crate::restore::restore(o, a, bytes, p, &mut x).map_err(|r| {
                     let (LoadError::Refused(v) | LoadError::NoUndo(v) | LoadError::Broken { refused: v, .. }) = r.error;
-                    (v.why, r.by)
+                    // by its options alone: the settings that were others
+                    let by =
+                        r.by.or_else(|| crate::settings_then::settings_then(o, a, bytes).map(TakenBy::Settings));
+                    (v.why, by)
                 })
             }
             _ => Err((format!("cannot open {p}"), None)),

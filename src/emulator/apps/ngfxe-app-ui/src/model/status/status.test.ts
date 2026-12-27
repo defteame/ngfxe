@@ -211,6 +211,14 @@ describe("a failed session", () => {
     expect(failureText({ old_snapshot: { ...old, lle: false } }, false)?.why).toBe(
       "It was made with the HLE DSP, and this phone has the LLE DSP now. You can make a new phone from it: its memory is as it was that day.",
     );
+    // the phone's settings were others: by their names where the snapshot tells them, back to them or a phone of its own
+    const had = (settings: string[]) => failureText({ old_snapshot: { ...old, settings, with_sim: true } })?.why;
+    expect(had(["network", "sim"])).toBe(
+      "This phone had other settings when it was taken: Network, SIM card. To go on from it, set them back in the phone's configuration, then start the phone from this snapshot. Or make a phone from it: its memory is as it was that day. The SIM card is as it is now.",
+    );
+    expect(had([])).toMatch(
+      /^This phone had other settings when it was taken: its network, SIM card, battery or camera\. To go on from it, set /,
+    );
     expect(failureText({ panicked: "x" })?.title).toBe("The emulator failed");
     expect(failureText({ broken: "y" })?.title).toBe("The phone stopped working");
     expect(failureText({ ended: "z" })?.title).toBe("Run ended");

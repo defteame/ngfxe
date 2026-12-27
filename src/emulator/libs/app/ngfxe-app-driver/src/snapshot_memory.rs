@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The memory a snapshot holds, as the files a phone's `media/` folder keeps, both hosts' rule: what is left of a
-//! snapshot the machine cannot go on from, taken by another version of ngfxe or with the phone's other DSP. A phone of
-//! its own is made from it (`copy_phone` with a snapshot), and the start that was refused says so ([`refused`]), as the
-//! load into a running phone does ([`not_loaded`]); the phone whose snapshot it is stays as it is. A snapshot of another
-//! phone, or of another run of this one, is said to be that, by the phones' names ([`Whose`]).
+//! snapshot the machine cannot go on from, taken by another version of ngfxe, or with the phone's other DSP or other
+//! settings. A phone of its own is made from it (`copy_phone` with a snapshot), and the start that was refused says so
+//! ([`refused`]), as the load into a running phone does ([`not_loaded`]); the phone whose snapshot it is stays as it is.
+//! A snapshot of another phone, or of another run of this one, is said to be that, by the phones' names ([`Whose`]).
 
 use ngfxe_app_model::command::{Notice, OldSnapshot, PhoneState};
 use ngfxe_app_model::folder::{CARD_FILE, NOR_FILE};
@@ -45,8 +45,9 @@ pub(crate) fn memory(
     })
 }
 
-/// The state of a phone that did not open: from the snapshot `file` of the phone `key`, where another version of ngfxe or
-/// the other DSP took it and its memory can be read (`memory`), else refused in the session's words.
+/// The state of a phone that did not open: from the snapshot `file` of the phone `key`, where another version of ngfxe
+/// took it, or the phone with its other DSP or other settings, and its memory can be read (`memory`), else refused in the
+/// session's words.
 pub(crate) fn refused(e: NotOpened, key: &str, file: &str, memory: Option<Memory>) -> PhoneState {
     match (e.taken_by, memory) {
         (Some(by), Some(m)) => PhoneState::OldSnapshot(old(by, e.lines, key, file, &m)),
@@ -103,6 +104,10 @@ pub(crate) fn not_loaded(e: NotOpened, key: &str, file: &str, memory: Option<Mem
     let old = memory.map(|m| old(by, e.lines, key, file, &m));
     match by {
         TakenBy::Mode(mode) => Notice::other_dsp(mode == LLE, old),
+        TakenBy::Settings(_) => Notice {
+            old_snapshot: old.map(Box::new),
+            ..Notice::error(format!("Snapshot not loaded: {}", whose.words(Apart::Options)))
+        },
         TakenBy::Earlier | TakenBy::Later => Notice::old_snapshot(by == TakenBy::Later, old),
     }
 }
@@ -117,7 +122,11 @@ fn old(by: TakenBy, lines: Vec<String>, key: &str, file: &str, memory: &Memory) 
         later: by == TakenBy::Later,
         lle: match by {
             TakenBy::Mode(mode) => Some(mode == LLE),
-            TakenBy::Earlier | TakenBy::Later => None,
+            TakenBy::Earlier | TakenBy::Later | TakenBy::Settings(_) => None,
+        },
+        settings: match by {
+            TakenBy::Settings(s) => Some(s.iter().map(|s| s.name().to_owned()).collect()),
+            TakenBy::Mode(_) | TakenBy::Earlier | TakenBy::Later => None,
         },
         without_card: memory.without_card,
         with_sim: memory.with_sim,
@@ -127,6 +136,8 @@ fn old(by: TakenBy, lines: Vec<String>, key: &str, file: &str, memory: &Memory) 
 
 #[cfg(test)]
 mod tests {
+    use ngfxe_emu_session::{Setting, Settings};
+
     use super::*;
 
     #[test]
@@ -163,6 +174,17 @@ mod tests {
             );
         }
         assert!(memory_of_nothing().is_err());
+        // the phone with other settings, named where the snapshot tells them
+        let two = Settings::default().with(Setting::Sim).with(Setting::Network);
+        for (which, names) in [(two, &["network", "sim"][..]), (Settings::default(), &[])] {
+            let state = refused(e(Some(TakenBy::Settings(which))), "phone:a", "a.snap", memory(false));
+            let PhoneState::OldSnapshot(s) = state else {
+                panic!("{state:?}")
+            };
+            let said: Vec<&str> = s.settings.iter().flatten().map(String::as_str).collect();
+            assert_eq!((s.settings.is_some(), said.as_slice()), (true, names));
+            assert_eq!((s.later, s.lle), (false, None));
+        }
     }
 
     #[test]

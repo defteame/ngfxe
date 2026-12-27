@@ -260,8 +260,8 @@ impl PhoneState {
     }
 }
 
-/// A snapshot another version of ngfxe or the phone's other DSP took ([`PhoneState::OldSnapshot`],
-/// [`Notice::old_snapshot`], [`Notice::other_dsp`]).
+/// A snapshot another version of ngfxe took, or this phone with its other DSP or other settings
+/// ([`PhoneState::OldSnapshot`], [`Notice::old_snapshot`], [`Notice::other_dsp`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OldSnapshot {
@@ -269,13 +269,19 @@ pub struct OldSnapshot {
     pub key: String,
     /// The snapshot's file.
     pub file: String,
-    /// A later version took it (`false`: an earlier one, or this one with the other DSP: `lle`).
+    /// A later version took it (`false`: an earlier one, or this one with the other DSP, `lle`, or other settings,
+    /// `settings`).
     pub later: bool,
     /// This version could go on from it, but it was taken with the other DSP than the phone has now: with LLE (`true`)
     /// or HLE. None where another version took it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub lle: Option<bool>,
+    /// The phone had other settings then: which, by their names among its options (`network`, `sim`, `battery`,
+    /// `camera`), or none where the snapshot does not tell. None where that is not why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub settings: Option<Vec<String>>,
     /// A phone made from it has no memory card, though this one has or had one: the card is not in the snapshot.
     pub without_card: bool,
     /// A phone made from it gets this phone's SIM card, as the card is now: the snapshot's is not a file.
@@ -464,6 +470,7 @@ mod tests {
             file: "a.snap".to_owned(),
             later: false,
             lle: None,
+            settings: None,
             without_card: true,
             with_sim: true,
             lines: vec!["why".to_owned()],

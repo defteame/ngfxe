@@ -4503,8 +4503,8 @@ code: string,
 group?: string | null, };
 
 /**
- * A snapshot another version of ngfxe or the phone's other DSP took ([`PhoneState::OldSnapshot`],
- * [`Notice::old_snapshot`], [`Notice::other_dsp`]).
+ * A snapshot another version of ngfxe took, or this phone with its other DSP or other settings
+ * ([`PhoneState::OldSnapshot`], [`Notice::old_snapshot`], [`Notice::other_dsp`]).
  */
 export type OldSnapshot = {
 /**
@@ -4516,7 +4516,8 @@ key: string,
  */
 file: string,
 /**
- * A later version took it (`false`: an earlier one, or this one with the other DSP: `lle`).
+ * A later version took it (`false`: an earlier one, or this one with the other DSP, `lle`, or other settings,
+ * `settings`).
  */
 later: boolean,
 /**
@@ -4524,6 +4525,11 @@ later: boolean,
  * or HLE. None where another version took it.
  */
 lle?: boolean | null,
+/**
+ * The phone had other settings then: which, by their names among its options (`network`, `sim`, `battery`,
+ * `camera`), or none where the snapshot does not tell. None where that is not why.
+ */
+settings?: Array<string> | null,
 /**
  * A phone made from it has no memory card, though this one has or had one: the card is not in the snapshot.
  */

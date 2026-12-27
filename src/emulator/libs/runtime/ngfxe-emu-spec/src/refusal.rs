@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 use ngfxe_emu_proto::payload::{ExitKind, Line, OpenStage};
 
 /// What took a snapshot this session cannot go on from ([`OpenError::taken_by`]): another version of ngfxe, or this
-/// phone in its other `--dsp` mode.
+/// phone in its other `--dsp` mode or with other settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TakenBy {
     /// One before this.
@@ -18,6 +18,54 @@ pub enum TakenBy {
     Later,
     /// This one, or one whose snapshots it reads, in the mode of this name (`hle`).
     Mode(&'static str),
+    /// This phone, with these settings otherwise.
+    Settings(Settings),
+}
+
+/// A setting that is part of the options a phone's machine is made with, one the apps offer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setting {
+    /// `--net off`: the operator network.
+    Network,
+    /// `--sim`.
+    Sim,
+    /// `--battery`.
+    Battery,
+    /// `--camera`.
+    Camera,
+}
+
+impl Setting {
+    /// Every one, in the order the apps show them.
+    pub const ALL: [Setting; 4] = [Setting::Network, Setting::Sim, Setting::Battery, Setting::Camera];
+
+    /// Its name, as the options of a phone in the apps spell it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Setting::Network => "network",
+            Setting::Sim => "sim",
+            Setting::Battery => "battery",
+            Setting::Camera => "camera",
+        }
+    }
+}
+
+/// Some of the settings ([`Setting`]). None of them, where a snapshot says no more than that its settings were others.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Settings(u8);
+
+impl Settings {
+    /// These and `s`.
+    #[must_use]
+    pub const fn with(self, s: Setting) -> Settings {
+        Settings(self.0 | (1 << s as u8))
+    }
+
+    /// Each, in [`Setting::ALL`]'s order.
+    pub fn iter(self) -> impl Iterator<Item = Setting> {
+        Setting::ALL.into_iter().filter(move |s| self.0 & (1 << *s as u8) != 0)
+    }
 }
 
 /// What a snapshot's identities say of the session that refused it: whose it is, or what was otherwise then.

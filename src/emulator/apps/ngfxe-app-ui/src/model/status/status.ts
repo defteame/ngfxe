@@ -307,15 +307,32 @@ export function failed(state: PhoneState): boolean {
   return typeof state === "object" && !("reset" in state);
 }
 
-/** The snapshot of another version, or of the phone's other DSP, the phone was to go on from, where that is why it did
- *  not start. */
+/** The snapshot of another version, or of the phone's other DSP or other settings, the phone was to go on from, where
+ *  that is why it did not start. */
 export function oldSnapshot(state: PhoneState): OldSnapshot | undefined {
   return typeof state === "object" && "old_snapshot" in state ? state.old_snapshot : undefined;
 }
 
+/** The settings a snapshot may name (`OldSnapshot.settings`), as the phone's configuration does. */
+const SETTINGS: Readonly<Record<string, string>> = {
+  network: "Network",
+  sim: "SIM card",
+  battery: "Battery",
+  camera: "Camera input",
+};
+
 /** Why such a snapshot isn't gone on from, and what it still gives; `back`: the phone can be set to the DSP it was made
- *  with, which is the other way on. */
-export function oldSnapshotWords({ later, lle, without_card, with_sim }: OldSnapshot, back: boolean): string {
+ *  with, which is the other way on. Other settings can always be set back. */
+export function oldSnapshotWords({ later, lle, settings, without_card, with_sim }: OldSnapshot, back: boolean): string {
+  if (settings != null) {
+    const names = settings.flatMap((s) => SETTINGS[s] ?? []);
+    return [
+      `This phone had other settings when it was taken: ${names.length > 0 ? names.join(", ") : "its network, SIM card, battery or camera"}.`,
+      "To go on from it, set them back in the phone's configuration, then start the phone from this snapshot.",
+      "Or make a phone from it: its memory is as it was that day.",
+      ...beside(without_card, with_sim),
+    ].join(" ");
+  }
   const [its, now] = lle === true ? ["LLE", "HLE"] : ["HLE", "LLE"];
   const other = lle != null;
   return [
@@ -325,9 +342,16 @@ export function oldSnapshotWords({ later, lle, without_card, with_sim }: OldSnap
     other && back
       ? `To load it, set DSP to ${its} in the phone's configuration, then start the phone from this snapshot. Or make a new phone from it: its memory is as it was that day.`
       : "You can make a new phone from it: its memory is as it was that day.",
-    ...(with_sim ? ["The SIM card is as it is now."] : []),
-    ...(without_card ? ["The memory card isn't in the snapshot, so the new phone has none."] : []),
+    ...beside(without_card, with_sim),
   ].join(" ");
+}
+
+/** What a phone made from a snapshot has beside its memory. */
+function beside(withoutCard: boolean, withSim: boolean): string[] {
+  return [
+    ...(withSim ? ["The SIM card is as it is now."] : []),
+    ...(withoutCard ? ["The memory card isn't in the snapshot, so the new phone has none."] : []),
+  ];
 }
 
 /** A start the core refused: no phone runs there. */

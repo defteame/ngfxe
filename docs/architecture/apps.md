@@ -192,7 +192,9 @@ options, clock and SIM card as they are now, the flash as the snapshot has it, a
 has it. Some phones keep their messages on the SIM card, so the apps say that the card is as it is now. The new phone
 keeps its memory from then on, whatever the first one's options say. The phone the snapshot is of stays as it was.
 Loaded into a running phone, such a snapshot is refused with a notice that carries the same (`old_snapshot`): the phone
-runs on, the apps offer the same action, and the new phone waits on Home.
+runs on, the apps offer the same action, and the new phone waits on Home. So is a snapshot of the phone with its other DSP
+(`lle`) or with other settings (`settings`: the operator network, the SIM card, the battery, the camera), which it goes on
+from once they are set back. The snapshot holds a hash of them alone, so the session tries what the apps offer to name them.
 
 ### The web app
 
