@@ -20,6 +20,7 @@ import {
   familyOfPhone,
   familyOfferedFor,
   isEarly,
+  readBy,
   unjudged,
   whyNot,
 } from "./families";
@@ -35,7 +36,8 @@ const image = (key: string, product: string, build: string): ImageCard =>
   ({ key, product, build, model: "", why: product === "" ? "cannot run" : null }) as unknown as ImageCard;
 const phone = (key: string, product: string, img: string | null, board = ""): PhoneCard =>
   ({ key, product, image: img, name: key, model: "", board }) as unknown as PhoneCard;
-const lib = (images: ImageCard[], phones: PhoneCard[]): Library => ({ images, phones }) as unknown as Library;
+const lib = (images: ImageCard[], phones: PhoneCard[]): Library =>
+  ({ images, phones, panels: [...images, ...phones].map((c) => [c.key, {}]) }) as unknown as Library;
 
 describe("the families of models still being brought up", () => {
   it("name a model's family only where the page offers it", () => {
@@ -126,6 +128,13 @@ describe("the families of models still being brought up", () => {
     expect(now.phones.map((p) => p.why)).toEqual([null, "its flash image is gone"]);
     expect(now.images.map((i) => i.why)).toEqual([null]);
     expect(unjudged(listed, null)).toBe(listed);
+    // nor read by it: its module's own listing is waited for
+    expect(readBy(listed, "phone:p", FAMILY, null)).toBe(false);
+    expect(readBy(now, "phone:p", FAMILY, FAMILY)).toBe(false);
+    expect(readBy(now, "a", FAMILY, FAMILY)).toBe(false);
+    expect(now.panels.map(([key]) => key)).toEqual(["phone:t"]);
+    expect(readBy(listed, "phone:p", FAMILY, FAMILY)).toBe(true);
+    expect(readBy(null, "phone:p", FAMILY, FAMILY)).toBe(false);
   });
 
   it("word the family by its model's name", () => {

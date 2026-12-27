@@ -34,12 +34,26 @@ export function whyNot(card: Pick<PhoneCard, "product" | "why">, s: Apart): stri
 }
 
 /** The library `lib` as another module's core listed it, for the page whose core runs `family`'s module from now on: what that
- *  core said of the family's phones and images, which it could not read, is not said until this one has listed them. */
+ *  core said of the family's phones and images, which it could not read, is not said until this one has listed them,
+ *  and their panels are left out (`readBy`). */
 export function unjudged(lib: Library, family: string | null): Library {
   if (family === null) return lib;
+  const theirs = (c: Pick<PhoneCard, "product">) => familyOfProduct(c.product) === family;
   const card = <T extends Pick<PhoneCard, "product" | "why">>(c: T): T =>
-    familyOfProduct(c.product) === family && c.why != null ? { ...c, why: null } : c;
-  return { ...lib, phones: lib.phones.map(card), images: lib.images.map(card) };
+    theirs(c) && c.why != null ? { ...c, why: null } : c;
+  const unread = new Set([...lib.phones, ...lib.images].filter(theirs).map((c) => c.key));
+  return {
+    ...lib,
+    phones: lib.phones.map(card),
+    images: lib.images.map(card),
+    panels: lib.panels.filter(([key]) => !unread.has(key)),
+  };
+}
+
+/** Whether the phone or image `key` is as `family`'s own module read it: the page's core runs that module (`running`),
+ *  and `lib` is its listing, not yet the one the module before it left (`unjudged`). */
+export function readBy(lib: Library | null, key: string, family: string, running: string | null): boolean {
+  return family === running && lib?.panels.some(([k]) => k === key) === true;
 }
 
 /** Whether the library holds a phone or an image of `family`: by its model, by the build its factory made (a core

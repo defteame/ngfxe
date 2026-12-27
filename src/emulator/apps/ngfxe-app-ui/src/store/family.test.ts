@@ -88,6 +88,45 @@ describe("a family of models still being brought up", () => {
     refresh.mockRestore();
   });
 
+  it("starts a phone just brought in as its own module lists it, not by what today's said of it", async () => {
+    const { core } = withFamilies([FAMILY]);
+    const h = await started({ tickMs: 20 }, core);
+    const lib = h.store.getState().library;
+    const one = lib?.phones.find((p) => p.why === null);
+    if (!lib || !one) throw new Error("the demo core lists a phone");
+    const why = "has no identity block: not a DCT-4 MCU image, or an encrypted one";
+    h.store.setState({
+      library: {
+        ...lib,
+        phones: lib.phones.map((p) => (p.key === one.key ? { ...p, product: PRODUCT, why } : p)),
+        panels: lib.panels.map(([key, p]) => [key, key === one.key ? { ...p, face: null, why } : p]),
+      },
+    });
+    // the family's module is there, its first listing a moment later
+    vi.spyOn(core, "refresh").mockResolvedValue(undefined);
+    let answer = (): void => undefined;
+    const listing = vi.spyOn(core, "library").mockReturnValue(
+      new Promise((ok) => {
+        answer = () => {
+          ok(lib);
+        };
+      }),
+    );
+    await h.store.getState().setFamily(FAMILY);
+    const said: string[] = [];
+    h.store.subscribe((s) => {
+      if (s.message?.error === true) said.push(s.message.text);
+    });
+    const start = h.store.getState().startPhone(one.key);
+    await until(() => listing.mock.calls.length > 0);
+    expect(h.store.getState().starting?.key).toBe(one.key);
+    expect(h.store.getState().phone).toBeNull();
+    answer();
+    await start;
+    await running(h);
+    expect(said).toEqual([]);
+  });
+
   it("asks the family's module for the firmware list where today's was ended before it answered", async () => {
     const { core } = withFamilies([FAMILY]);
     const list = core.firmware.bind(core);

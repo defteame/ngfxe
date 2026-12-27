@@ -44,7 +44,7 @@ import { hasPowerKey } from "../model/skin/keys";
 import type { SummaryHost } from "../model/options/summary";
 import { oldSnapshot } from "../model/status/status";
 import { unsavedOf } from "../model/status/storageWords";
-import { familyOfPhone, familyOfferedFor } from "../model/library/families";
+import { familyOfPhone, familyOfferedFor, readBy } from "../model/library/families";
 
 /** How long *Switch off and stop* waits for the phone to switch itself off, in the machine's time (the power key held
  *  1.5 s, then the firmware's own shutdown). */
@@ -301,9 +301,9 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     let s = get();
     if (s.phone) return;
     // a phone of a family the page offers apart runs on its family's module: that module first (its card read again
-    // from the library it lists)
+    // from the library it lists), and its first listing where it has just been loaded for a phone brought in
     const family = s.library ? familyOfPhone(s.library, key, core.families?.() ?? []) : null;
-    if (family !== null && family !== s.family) {
+    if (family !== null && !readBy(s.library, key, family, s.family)) {
       if (!(await familyFirst(family))) return;
       s = get();
     }
@@ -592,7 +592,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       };
       // an image of a family the page offers apart is read by its family's module: that one first
       const family = familyOfferedFor(imageOf(get(), image)?.product, get().families);
-      if (family === null || family === get().family) configure();
+      if (family === null || readBy(get().library, image, family, get().family)) configure();
       else
         void familyFirst(family).then((ok) => {
           if (ok) configure();
@@ -791,7 +791,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         // what a phone of a family the page offers apart can be set to is known to its family's module: that one first
         const lib = get().library;
         const family = lib ? familyOfPhone(lib, sheet.key, get().families) : null;
-        if (family === null || family === get().family) configure();
+        if (family === null || readBy(lib, sheet.key, family, get().family)) configure();
         else
           void familyFirst(family).then((ok) => {
             if (ok) configure();
