@@ -64,12 +64,13 @@ const SERVICE_IS: Record<Arrival, string> = {
   open: "A link from the operator. The phone opens the page by itself if its settings allow it.",
 };
 
-/** Why no position request can go yet, or ever: off the network, before the phone told whether it `takes` one, or once
- *  it told that it takes none. */
-function noPosition(onNetwork: boolean, takes: boolean | null): string | undefined {
-  if (!onNetwork) return "The phone is not on the network yet";
-  if (takes === null) return "The phone hasn't said yet whether it takes a request: send it a text message first";
-  return takes ? undefined : "This phone's software takes no position requests";
+/** Why no position request can go: for now (`wait`), off the network or before the phone told whether it `takes` one, or
+ *  ever (`never`), once it told that it takes none. */
+function noPosition(onNetwork: boolean, takes: boolean | null): { wait?: string; never?: string } | null {
+  if (!onNetwork) return { wait: "The phone is not on the network yet" };
+  if (takes === null)
+    return { wait: "The phone hasn't said yet whether it takes a request: send it a text message first" };
+  return takes ? null : { never: "This phone's software takes no position requests" };
 }
 
 /** What is said under the text: how many messages it goes in from the second on, else what a flash message is. A text
@@ -121,8 +122,8 @@ export function SmsDialog() {
   const kinds = KINDS.filter(([k]) => offered[k]);
   const specials = useApp((s) => s.phone?.face.special_texts) ?? NONE;
   const smart = specials.find((k) => k === picked) ?? null;
-  const whyPosition = noPosition(onNetwork, positions);
   const kind = smart === null ? (kinds.find(([k]) => k === picked)?.[0] ?? "text") : "special";
+  const whyPosition = kind === "position" ? noPosition(onNetwork, positions) : null;
   // what the special text's fields hold; null while something it takes is missing
   const [content, setContent] = useState<string | null>(null);
   const [from, setFrom] = useState("+15550100");
@@ -145,7 +146,7 @@ export function SmsDialog() {
     flash: why === null && !textTooLong,
     service: whyService === null,
     broadcast: whyBroadcast === null,
-    position: why === null && whyPosition === undefined,
+    position: why === null && whyPosition === null,
     special: why === null && content !== null,
   }[kind];
   const longText = textTooLong ? `Too long: ${String(SMS_PARTS_MAX)} texts at most` : undefined;
@@ -202,7 +203,8 @@ export function SmsDialog() {
         <FormFields>
           <NetworkNeeded />
           {kinds.length + specials.length > 1 ? (
-            <FormField label="Kind">
+            // a wait is said as help, not as a mistake
+            <FormField label="Kind" help={whyPosition?.wait} error={whyPosition?.never}>
               <NativeSelect
                 name="kind"
                 width="field"
@@ -253,7 +255,7 @@ export function SmsDialog() {
             <FormField
               label="From"
               help={kind === "position" ? "Who asks where the phone is. You accept or refuse on the phone." : undefined}
-              error={why !== null ? senderWords(why) : kind === "position" ? whyPosition : undefined}
+              error={why !== null ? senderWords(why) : undefined}
             >
               <Input
                 mono

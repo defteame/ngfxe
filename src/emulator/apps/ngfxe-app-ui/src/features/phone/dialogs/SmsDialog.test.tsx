@@ -213,6 +213,10 @@ describe("Incoming message", () => {
     told(h, { net: "registered", takes_positions: null });
     expect(within(dialog).getByText(/send it a text message first/)).toBeVisible();
     expect(within(dialog).getByRole("button", { name: "Send" })).toBeDisabled();
+    // a wait is no mistake of the person's, in no field
+    expect(kinds(dialog)).toHaveAccessibleDescription(/send it a text message first/);
+    expect(kinds(dialog)).not.toBeInvalid();
+    expect(field(dialog, "From")).not.toBeInvalid();
     // the open window follows what the phone tells
     told(h, { net: "registered", takes_positions: true });
     expect(within(dialog).queryByText(/send it a text message first/)).toBeNull();
@@ -228,6 +232,8 @@ describe("Incoming message", () => {
     told(h, { net: "registered", takes_positions: false });
     expect(kinds(dialog)).toHaveValue("position");
     expect(within(dialog).getByText("This phone's software takes no position requests")).toBeVisible();
+    expect(kinds(dialog)).toBeInvalid();
+    expect(field(dialog, "From")).not.toBeInvalid();
     expect(within(dialog).getByRole("button", { name: "Send" })).toBeDisabled();
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     const again = await dialogOf(h);
