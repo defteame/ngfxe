@@ -23,7 +23,7 @@ describe("from the phone", () => {
     });
     const row = address()?.closest("[data-service]");
     expect(row).toHaveTextContent(/^Upload to http:\/\/pictures\.operator/);
-    expect(row).toHaveTextContent(/Image uploader, with any user name and password\./);
+    expect(row).toHaveTextContent(/Image uploader\. Any user name and password will do\./);
   });
 });
 

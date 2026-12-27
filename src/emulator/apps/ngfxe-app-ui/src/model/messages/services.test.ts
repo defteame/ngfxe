@@ -107,8 +107,9 @@ describe("what the phone can reach", () => {
       verb: "Upload to",
       to: "http://pictures.operator",
       literal: true,
-      what: "Pictures come to the card beside the phone",
-      first: "First add it on the phone: Gallery\u00a0› Options\u00a0› Uploader, with any user name and password.",
+      what: "Pictures arrive in Files from the phone",
+      first:
+        "Add this address on the phone first: Gallery\u00a0› Options\u00a0› Uploader. Any user name and password will do.",
     });
     const kinds = rows.map((r) => r.kind);
     expect(kinds.slice(kinds.indexOf("mail"), kinds.indexOf("mail") + 3)).toEqual(["mail", "upload", "stream"]);

@@ -100,6 +100,19 @@ describe("files from the phone", () => {
     });
   });
 
+  it("are counted in the heading once they are here, and not where they broke off or were not kept", async () => {
+    const { sends } = await phone();
+    const heading = () => within(card() ?? document.body).getByRole("heading", { level: 2 }).nextElementSibling;
+    const broken = file(4, "Boat.jpg", { stage: "broken" });
+    const full = file(5, "Lake.jpg", { stage: "not_kept", files: 3 });
+    sends(IRIS, COMING, broken, full);
+    expect(heading()).toHaveTextContent(/^$/);
+    expect(screen.queryByRole("button", { name: "Save all" })).toBeNull();
+    sends(IRIS, OTTO, COMING, broken, full);
+    expect(heading()).toHaveTextContent(/^2 files$/);
+    expect(screen.getByRole("button", { name: "Save all" })).toBeInTheDocument();
+  });
+
   it("stay closed once closed, until another comes; a cleared one is let go", async () => {
     const { h, clear, sends } = await phone();
     sends(IRIS);

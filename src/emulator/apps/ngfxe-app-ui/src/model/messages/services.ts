@@ -8,6 +8,7 @@
 import services from "@ngfxe/core/operator-services.json" with { type: "json" };
 
 import type { Face, PhoneOptions } from "../../core/types";
+import { FROM_THE_PHONE } from "../content/came";
 import { pttOn } from "../options/internet";
 import { hasMail } from "./mail";
 
@@ -33,7 +34,7 @@ function chooseFirst(way: string): string {
 /** What a person does first where the phone uploads pictures: the server's address goes into its uploader's settings
  *  (`upload_menu`), and the server takes any user name and password. */
 function addFirst(way: string): string {
-  return `First add it on the phone: ${inMenus(way)}, with any user name and password.`;
+  return `Add this address on the phone first: ${inMenus(way)}. Any user name and password will do.`;
 }
 
 /** One thing to reach: its kind (the row's icon), what to do (`verb`) and where (`to`: a number or an address, `literal`;
@@ -122,7 +123,7 @@ export function serviceRows(
       verb: "Upload to",
       to: services.pictures.url,
       literal: true,
-      what: "Pictures come to the card beside the phone",
+      what: `Pictures arrive in ${FROM_THE_PHONE}`,
       first: addFirst(face.upload_menu),
     });
   }

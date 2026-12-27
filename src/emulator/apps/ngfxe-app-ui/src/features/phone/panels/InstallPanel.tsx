@@ -31,7 +31,7 @@ import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import type { ItemView, QueueCmd, Via } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { brief, inTurn, isApp, kindOf, percent, says, type Says } from "../../../model/content/says";
-import { FROM_THE_PHONE, howItComes, queueWords } from "../../../model/content/came";
+import { FROM_THE_PHONE, howItComes, isHere, queueWords } from "../../../model/content/came";
 import {
   cancellable,
   choosesWay,
@@ -277,6 +277,8 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
   // the person's turn stands first, and the list goes back to its top for it
   const theirs = open !== undefined && says(open).tone === "step" ? open.id : null;
   const came = content.came?.files.length ?? 0;
+  // those that can be saved: not one still coming, broken off or not kept
+  const here = content.came?.files.filter(isHere).length ?? 0;
   const first = band ? open : items.find((i) => i.id === theirs);
   // then those that did not go, so that none ends out of view
   const rest = items.filter((i) => i !== first);
@@ -326,8 +328,8 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
         <h2 className="font-heading text-section-title font-semibold">{title}</h2>
         <span className="mr-auto text-note whitespace-nowrap text-muted-foreground tabular-nums">
           {fromPhone
-            ? came > 1
-              ? `${String(came)} files`
+            ? here > 1
+              ? `${String(here)} files`
               : null
             : items.length > 1
               ? `${String(items.length)} files`
