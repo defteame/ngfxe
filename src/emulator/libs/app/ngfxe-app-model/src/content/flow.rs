@@ -44,6 +44,8 @@ use ngfxe_content::{
     no_route, plan_route, routes_for,
 };
 use ngfxe_desc::content::{ContentCaps, InstallRecipe, Route, Transport as Link};
+use ngfxe_host::clock::civil_from_days;
+use ngfxe_media::personal::When;
 use ngfxe_pc::fbus::Dialect;
 use ngfxe_pc::job::{Ask, Job, JobError, Outcome};
 use ngfxe_pc::{JobId, Transport, Update, irda};
@@ -135,6 +137,24 @@ struct Entry {
     leftover: Option<Job>,
     /// Its place in the queue (a retry queues it again, at the end).
     seq: u64,
+    /// When its file was last changed (UTC), where that is known.
+    modified: Option<When>,
+}
+
+/// `ms` since 1970 as a file's date, where the phones' calendar has it: from 1980 on.
+fn date_of(ms: u64) -> Option<When> {
+    let (days, s) = (ms / 86_400_000, ms / 1_000 % 86_400);
+    let (year, month, day) = civil_from_days(i64::try_from(days).ok()?);
+    let year = u16::try_from(year).ok().filter(|y| (1980..=2099).contains(y))?;
+    let part = |n: u64| u8::try_from(n).ok();
+    When::new(
+        year,
+        u8::try_from(month).ok()?,
+        u8::try_from(day).ok()?,
+        part(s / 3_600)?,
+        part(s / 60 % 60)?,
+        part(s % 60)?,
+    )
 }
 
 impl Entry {
@@ -501,6 +521,7 @@ impl Flow {
             words: f.words.clone(),
             card: f.card,
         });
+        let dates: Vec<Option<When>> = files.iter().map(|f| f.modified.and_then(date_of)).collect();
         // each file's name and bytes moved into the plan's item, never copied
         let items: Vec<Item> = files
             .into_iter()
@@ -536,6 +557,7 @@ impl Flow {
                 warnings: Vec::new(),
                 leftover: None,
                 seq: self.seq,
+                modified: from.first().and_then(|&k| dates.get(k).copied().flatten()),
             };
             match r {
                 Ok(content) => {
@@ -1016,7 +1038,11 @@ impl Flow {
         let e = &mut self.items[k];
         let Some(plan) = e.plan.clone() else { return false };
         let cable = link == Transport::Fbus;
-        let mut install = Install::new(plan, self.opts.jobs);
+        let jobs = JobOptions {
+            modified: e.modified,
+            ..self.opts.jobs
+        };
+        let mut install = Install::new(plan, jobs);
         // who the phone is, first; a failed start is the install's own refusal
         let first = if cable { ASK } else { install.start() };
         let line = format!(

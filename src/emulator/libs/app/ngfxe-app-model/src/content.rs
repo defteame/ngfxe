@@ -186,23 +186,33 @@ pub struct SendsFiles {
     pub by: Vec<Via>,
 }
 
-/// A file the person handed over: its name (the last component is used) and its bytes.
+/// A file the person handed over: its name (the last component is used), its bytes and its date.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContentFile {
     /// Its name.
     pub name: String,
     /// Its bytes.
     pub bytes: Vec<u8>,
+    /// When it was last changed, milliseconds since 1970 (UTC), where that is known.
+    pub modified: Option<u64>,
 }
 
 impl ContentFile {
-    /// A file.
+    /// A file, its date not known.
     #[must_use]
     pub fn new(name: &str, bytes: Vec<u8>) -> ContentFile {
         ContentFile {
             name: name.to_owned(),
             bytes,
+            modified: None,
         }
+    }
+
+    /// The same, last changed at `modified`, milliseconds since 1970 (UTC).
+    #[must_use]
+    pub fn dated(mut self, modified: Option<u64>) -> ContentFile {
+        self.modified = modified;
+        self
     }
 }
 

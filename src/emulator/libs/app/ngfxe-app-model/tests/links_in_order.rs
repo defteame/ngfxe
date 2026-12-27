@@ -96,7 +96,8 @@ impl Bench {
             ..FlowOptions::default()
         };
         let mut flow = Flow::with(Some(build), opts);
-        let item = flow.add(vec![ContentFile::new("Lake.gif", synth::gif())])[0];
+        let file = ContentFile::new("Lake.gif", synth::gif()).dated(Some(1_095_768_000_000));
+        let item = flow.add(vec![file])[0];
         let mut b = Bench { flow, pc, item };
         b.pump();
         b
@@ -203,9 +204,12 @@ fn an_item_the_phone_answered_goes_no_other_way() {
         let mut b = Bench::new(Pc::default());
         b.end(drives());
         b.end(Ok(Outcome::Files(vec![FileAnswer::Entries(Vec::new())])));
+        let Some(Job::Files { steps, .. }) = b.pc.jobs.last() else {
+            panic!("{:?}", b.pc.jobs.last())
+        };
         assert!(
-            matches!(b.pc.jobs.last(), Some(Job::Files { steps, .. }) if matches!(steps[0], FileStep::Write { .. })),
-            "the file is on its way"
+            matches!(&steps[0], FileStep::Write { modified: Some(t), .. } if t == "20040921T120000Z"),
+            "the file is on its way, with its date"
         );
         b.fails(e);
         assert_eq!(b.by(), [USB; 3]);

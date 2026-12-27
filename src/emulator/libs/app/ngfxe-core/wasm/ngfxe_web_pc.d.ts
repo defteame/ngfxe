@@ -50,9 +50,10 @@ export class VirtualPc {
   free(): void;
   /** The running phone's (the core's `pc_ident`): its identity and the links its board has (bits). */
   constructor(product: string, version: string, links: number);
-  /** Files dropped or picked (`names[i]`'s bytes `files[i]`; a JAD and its JAR together): checked, planned, queued; into
-   *  a folder of the phone's where a person chose one (the protocol's `FolderHeld`, JSON). */
-  add(names: string[], files: Uint8Array[], folder: string | undefined): void;
+  /** Files dropped or picked (`names[i]`'s bytes `files[i]`, last changed at `dates[i]`, milliseconds since 1970; a JAD
+   *  and its JAR together): checked, planned, queued; into a folder of the phone's where a person chose one (the
+   *  protocol's `FolderHeld`, JSON). */
+  add(names: string[], files: Uint8Array[], dates: (number | null)[], folder: string | undefined): void;
   /** A change to the queue: the protocol's `QueueCmd` as JSON. Throws when it does not read. */
   command(json: string): void;
   /** One slice's exchange: the core's hook's arguments, as they come. */

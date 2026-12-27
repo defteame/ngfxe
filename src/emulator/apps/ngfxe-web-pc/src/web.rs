@@ -70,23 +70,26 @@ impl VirtualPc {
         }
     }
 
-    /// Queues files dropped or picked (`names[i]`'s bytes are `files[i]`, a `Uint8Array`; a JAD with its JAR), checked
-    /// and planned, into `folder` where a person chose one (the protocol's `FolderHeld` as JSON). The phone's next slices
-    /// install them.
+    /// Queues files dropped or picked (`names[i]`'s bytes are `files[i]`, a `Uint8Array`, last changed at `dates[i]`,
+    /// milliseconds since 1970, where that is a number; a JAD with its JAR), checked and planned, into `folder` where a
+    /// person chose one (the protocol's `FolderHeld` as JSON). The phone's next slices install them.
     ///
     /// # Errors
     /// The folder does not read.
-    pub fn add(&mut self, names: &Array, files: &Array, folder: Option<String>) -> Result<(), JsValue> {
+    pub fn add(&mut self, names: &Array, files: &Array, dates: &Array, folder: Option<String>) -> Result<(), JsValue> {
         let folder: Option<FolderHeld> = folder
             .map(|f| serde_json::from_str(&f).map_err(|e| JsValue::from_str(&e.to_string())))
             .transpose()?;
         let files = names
             .iter()
             .zip(files.iter())
-            .filter_map(|(n, f)| {
+            .enumerate()
+            .filter_map(|(k, (n, f))| {
                 let name = n.as_string()?;
                 let bytes = f.dyn_into::<Uint8Array>().ok()?.to_vec();
-                Some(ContentFile::new(&name, bytes))
+                // a date before 1970 is none
+                let date = dates.get(u32::try_from(k).ok()?).as_f64().filter(|d| *d >= 0.0);
+                Some(ContentFile::new(&name, bytes).dated(date.map(|d| d as u64)))
             })
             .collect();
         let _ = self.m.add_into(files, folder.as_ref());

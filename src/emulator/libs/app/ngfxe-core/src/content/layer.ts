@@ -68,7 +68,7 @@ export interface CoreHandle {
 
 /** The PC module's virtual PC (its glue's `VirtualPc`, `../../wasm/ngfxe_web_pc.d.ts`). */
 export interface VirtualPc {
-  add(names: string[], files: Uint8Array[], folder: string | undefined): void;
+  add(names: string[], files: Uint8Array[], dates: (number | null)[], folder: string | undefined): void;
   command(json: string): void;
   exchange(...args: never[]): unknown;
   view(): string | undefined;
@@ -543,7 +543,8 @@ export class Content {
       return;
     }
     const bytes = await Promise.all(files.map(bytesOf));
-    pc.add(names.slice(0, bytes.length), bytes, folder);
+    const dates = files.map((f) => (f instanceof File ? f.lastModified : null));
+    pc.add(names.slice(0, bytes.length), bytes, dates, folder);
     this.flush();
     this.core.pc_wake();
   }

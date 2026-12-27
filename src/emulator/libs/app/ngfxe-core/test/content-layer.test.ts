@@ -40,6 +40,7 @@ const NONE = new Uint8Array();
 class FakePc implements VirtualPc {
   static made: FakePc[] = [];
   added: { names: string[]; bytes: number[][]; folder?: string }[] = [];
+  dates: (number | null)[][] = [];
   removed: string[] = [];
   folders: string[] = [];
   made: string[] = [];
@@ -67,7 +68,8 @@ class FakePc implements VirtualPc {
     FakePc.made.push(this);
   }
 
-  add(names: string[], files: Uint8Array[], folder?: string): void {
+  add(names: string[], files: Uint8Array[], dates: (number | null)[], folder?: string): void {
+    this.dates.push(dates);
     this.added.push({ names, bytes: files.map((f) => [...f]), ...(folder === undefined ? {} : { folder }) });
     this.changed = true;
   }
@@ -477,6 +479,17 @@ describe("the content layer", () => {
     expect(answer).toMatchObject({ want: 1, busy: true, lines: ["PC        a line"] });
     expect(had(FakePc.made[0], "PC module").exchanges.length).toBe(1);
     expect(seen.slice(before).map((e) => e.type)).toEqual(["content"]);
+  });
+
+  it("gives a file's own date with it, where it has one", async () => {
+    FakePc.made = [];
+    const { load } = loader();
+    const { say } = started(load);
+    const dated = new File([new Uint8Array([1])], "a.gif", { lastModified: 1_095_768_000_000 });
+    say({ type: "install", names: ["a.gif", "b.gif"] }, [dated, new Uint8Array([2])]);
+    await settle();
+    await settle();
+    expect(had(FakePc.made[0], "PC module").dates).toEqual([[1_095_768_000_000, null]]);
   });
 
   it("makes a new PC for a new phone, and says so when none runs", async () => {

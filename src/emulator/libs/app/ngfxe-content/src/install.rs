@@ -90,6 +90,9 @@ pub struct JobOptions {
     pub memory: Memory,
     /// The time written into the files made (`None`: none, as the phone's own folders).
     pub time: Option<FsTime>,
+    /// When the person's file was last changed (UTC), for a phone that is told so with the file: one whose drives a PC
+    /// reaches.
+    pub modified: Option<When>,
 }
 
 impl Default for JobOptions {
@@ -100,6 +103,7 @@ impl Default for JobOptions {
             obex_max: 65_535,
             memory: Memory::Phone,
             time: None,
+            modified: None,
         }
     }
 }
@@ -798,7 +802,8 @@ impl Install {
             },
             PcOp::PcSuiteFile { to, file, open } => {
                 let f = self.plan_file(file)?;
-                self.drive = Some(DrivePut::new(to, (&f.name, f.bytes.len() as u64), open));
+                let put = DrivePut::new(to, (&f.name, f.bytes.len() as u64), open);
+                self.drive = Some(put.dated(self.opts.modified));
                 self.drive_job()
             }
             PcOp::ObexConnect { target } => self.obex(target)?,

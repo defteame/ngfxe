@@ -25,6 +25,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use ngfxe_media::names::Taken;
+use ngfxe_media::personal::When;
 use ngfxe_pc::files::{Drive, FileAnswer, FileStep};
 use ngfxe_pc::obex;
 
@@ -110,6 +111,17 @@ pub(crate) struct DrivePut {
     replace: bool,
     /// The file, or a part of it, may be on the phone, and is this install's.
     wrote: bool,
+    /// When it was last changed (UTC), where that is known.
+    modified: Option<When>,
+}
+
+/// `t` as a file's date goes over a link, UTC: `20040921T120000Z`.
+fn utc(t: When) -> String {
+    let (day, time) = ((t.year, t.month, t.day), (t.hour, t.minute, t.second));
+    format!(
+        "{:04}{:02}{:02}T{:02}{:02}{:02}Z",
+        day.0, day.1, day.2, time.0, time.1, time.2
+    )
 }
 
 /// `folder` and `name` as one path; the folder itself where there is no name.
@@ -144,7 +156,14 @@ impl DrivePut {
             there: Vec::new(),
             replace: false,
             wrote: false,
+            modified: None,
         }
+    }
+
+    /// The same, last changed at `modified` (UTC): the phone shows that date for it.
+    pub(crate) fn dated(mut self, modified: Option<When>) -> DrivePut {
+        self.modified = modified;
+        self
     }
 
     /// Where the file is, or goes.
@@ -193,7 +212,7 @@ impl DrivePut {
                     data: bytes.to_vec(),
                     make: true,
                     replace: self.replace,
-                    modified: None,
+                    modified: self.modified.map(utc),
                 }
             }
             At::Open => FileStep::Open { path },
@@ -392,6 +411,24 @@ mod tests {
             assert_eq!(p.undo(), Some(alloc::vec![FileStep::Delete { path }]));
             assert_eq!(p.take(&[FileAnswer::Done]), Ok(Then::Done));
         }
+    }
+
+    #[test]
+    fn a_file_goes_with_its_own_date() {
+        let date = |modified| {
+            let mut p = DrivePut::new(DriveTo::folder(true, &[]), ("a.txt", 1), false).dated(modified);
+            let _ = p.steps(b"a");
+            assert_eq!(p.take(&entries(&[])), Ok(Then::Job));
+            match p.steps(b"a").remove(0) {
+                FileStep::Write { modified, .. } => modified,
+                s => panic!("{s:?}"),
+            }
+        };
+        assert_eq!(
+            date(When::new(2004, 9, 1, 12, 5, 0)).as_deref(),
+            Some("20040901T120500Z")
+        );
+        assert_eq!(date(None), None);
     }
 
     #[test]
