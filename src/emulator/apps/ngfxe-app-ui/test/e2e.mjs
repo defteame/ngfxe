@@ -5121,9 +5121,9 @@ async function answerSettings(p, expect) {
 
 /** From a phone's idle screen to its station (`product`'s phone): the operator's settings notes answered as the caller
  *  expects (`answerSettings`), the menu opened (a finger's tap where `finger`: the person's first touch), the basic
- *  headset chosen on Actions' Pop-Port, Radio by the phone's keys, Up held for the search. Returns what the page's
- *  output heard of the station, and the screens. */
-async function toStation(p, product, expect, finger = false) {
+ *  headset chosen on Actions' Pop-Port, Radio by the phone's keys, Up held for the search, then the volume key pressed
+ *  up `louder` times. Returns what the page's output heard of the station, and the screens. */
+async function toStation(p, product, expect, finger = false, louder = 0) {
   await answerSettings(p, expect);
   const beforeTap = await contexts(p);
   const touched = await p.eval("performance.now()");
@@ -5151,6 +5151,7 @@ async function toStation(p, product, expect, finger = false) {
   const tuner = await stillScreen(p, 3000, 120000);
   await tapPhone(p, "up", 1500, 200);
   const station = await stillScreen(p, 3000, 120000);
+  for (let n = 0; n < louder; n++) await pressPhone(p, "volup");
   const from = await p.eval("performance.now()");
   await guestWait(p, await guestMs(p), 4000);
   return {

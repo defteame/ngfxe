@@ -1913,6 +1913,8 @@ export const PHONE_KEYS = {
   // the navigation key's centre (`Space = select`) and the power key (`P = power`), the built-in map's
   select: { code: "Space", key: " ", windowsVirtualKeyCode: 32 },
   power: { code: "KeyP", key: "p", windowsVirtualKeyCode: 80 },
+  // the volume key's upper half (`PageUp = volup`, both maps)
+  volup: { code: "PageUp", key: "PageUp", windowsVirtualKeyCode: 33 },
   // the star key: the numeric keypad's * (both maps)
   "*": { code: "NumpadMultiply", key: "*", windowsVirtualKeyCode: 106 },
 };

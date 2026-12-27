@@ -34,6 +34,8 @@ const TUNE_QUIET = [
   [85_600, 86_300],
   [132_400, TUNE_MS],
 ];
+/** The presses of the volume key up that bring the 6220's radio to that level: it starts 12 dB below its file. */
+const STATION_LOUDER = 4;
 /** The furthest the tune is heard behind the phone, ms: the longest queue offered. */
 const BEHIND_MS = 2000;
 /** How long the tap may hear nothing where the tune is loud, ms: the ring filled again to its target, and the tap's own
@@ -559,7 +561,8 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
         "Try it's phone running",
       );
       const first = await stillScreen(p, 3000, 300000);
-      const road = await toStation(p, "RH-20", { idle: first, note: takesSettingsNote("RH-20") }, finger);
+      const idle = { idle: first, note: takesSettingsNote("RH-20") };
+      const road = await toStation(p, "RH-20", idle, finger, STATION_LOUDER);
       /** A tap that only gives the page the person's activation: View, on every shell's bar for a finger and a mouse
        *  alike; its menu opened by the tap and closed by a second one, its sheet by one above it. No key: one cuts what
        *  the sound's output holds, so a return after it would not show what a new output is given. */
