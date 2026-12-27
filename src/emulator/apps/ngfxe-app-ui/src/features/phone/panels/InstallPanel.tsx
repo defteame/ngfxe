@@ -4,7 +4,7 @@
 // more), its state, progress and the phone's words, with Cancel (and Cancel all) while it waits or is sent, Install
 // again, Clear and Clear finished once it ended. A card beside the phone, never over its keys or screens
 // (`../stage/StageArea.tsx` lays the phone out in the room it leaves): the person presses the phone's keys meanwhile, so
-// the file that waits for them stands first, their step set apart.
+// the file that waits for them stands first, their step set apart, and after it those that did not go.
 //
 // On an upright phone's window (`band`) the card is as tall in every state, empty or with any number of files either
 // way, so the phone above it keeps one size while the card is open: one file is open, the others a line each.
@@ -278,11 +278,21 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
   const theirs = open !== undefined && says(open).tone === "step" ? open.id : null;
   const came = content.came?.files.length ?? 0;
   const first = band ? open : items.find((i) => i.id === theirs);
-  const ordered = first ? [first, ...items.filter((i) => i !== first)] : items;
+  // then those that did not go, so that none ends out of view
+  const rest = items.filter((i) => i !== first);
+  const bad = rest.filter((i) => i.stage.stage === "refused");
+  const ordered = [...(first ? [first] : []), ...bad, ...rest.filter((i) => !bad.includes(i))];
+  const refused = items.filter((i) => i.stage.stage === "refused").length;
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (theirs !== null && list.current) list.current.scrollTop = 0;
   }, [theirs]);
+  // so does one more that did not go
+  const known = useRef(0);
+  useEffect(() => {
+    if (refused > known.current && list.current) list.current.scrollTop = 0;
+    known.current = refused;
+  }, [refused]);
   // so does what the phone sends, unless the person is at a step
   useEffect(() => {
     if (came > 0 && list.current) list.current.scrollTop = 0;
@@ -293,7 +303,7 @@ export function InstallPanel({ band = false }: { band?: boolean }) {
   const ways = phone?.face.send_ways ?? [];
   const chosen = phone ? sendVia(phone.options.send_by, ways) : null;
   const way = ways.find((w) => w.via === chosen);
-  const before = stepStands(items, chosen) ? (way?.before ?? []) : [];
+  const before = stepStands(items, chosen, content.view?.on) ? (way?.before ?? []) : [];
   // what it doesn't take, before a file is there: from then on each file's own row says it
   const others = items.length === 0 ? (way?.others ?? []) : [];
   // nothing but files from the phone: the card is theirs

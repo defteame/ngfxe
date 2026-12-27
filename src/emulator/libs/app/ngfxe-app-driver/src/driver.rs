@@ -302,6 +302,8 @@ pub struct Phone<E: Opens> {
     pc_there: [bool; ngfxe_app_model::content::cable::LINKS],
     /// At how many slices' ends in a row the phone could be met on each.
     pc_live: [u8; ngfxe_app_model::content::cable::LINKS],
+    /// The links the PC was last told are on ([`Seen::live`](ngfxe_app_model::content::cable::Seen::live)).
+    pc_seen: [bool; ngfxe_app_model::content::cable::LINKS],
     /// What the PC could not take yet, because it is still being made ([`PcOut::late`]): the phone stands still, and it
     /// is given the same again.
     pc_late: Option<Box<PcIn>>,
@@ -506,6 +508,7 @@ impl<E: Opens> Phone<E> {
             pc_awake: false,
             pc_there: Default::default(),
             pc_live: Default::default(),
+            pc_seen: Default::default(),
             pc_late: None,
             made_room: None,
             cable_back: None,

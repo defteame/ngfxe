@@ -1523,7 +1523,12 @@ phone: string,
 /**
  * The items, in the order they were given.
  */
-items: Array<ItemView>, };
+items: Array<ItemView>,
+/**
+ * The links a person turns on in the phone that are on now: a way's steps ([`SendWay::before`]) are done while its
+ * link is among them. Left out while none is.
+ */
+on?: Array<Via>, };
 
 /**
  * The core's counters on either host, posted by the portable driver: the driver's (the session protocol's report) and
@@ -5894,7 +5899,7 @@ export type RefusedBy = "check" | "phone" | "link" | "stopped";
 /**
  * Why an item was refused, for a frontend that says it in its own words and with what helps.
  */
-export type RefusedWhy = "phone_off" | "no_answer" | "no_room" | "not_taken" | "installer_open" | "declined" | "stopped" | "other";
+export type RefusedWhy = "phone_off" | "no_answer" | "no_room" | "not_taken" | "installer_open" | "declined" | "wrong_code" | "stopped" | "other";
 
 /**
  * One change of a host's list of registries ([`crate::protocol::Command::ImageOffer`]'s `change`).

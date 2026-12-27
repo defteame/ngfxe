@@ -332,6 +332,8 @@ pub enum RefusedWhy {
     InstallerOpen,
     /// It was not accepted on the phone: the person said no, or did not answer.
     Declined,
+    /// The code the person entered on the phone is not the PC's.
+    WrongCode,
     /// It stopped on the way: the link ended, the phone went back to a snapshot.
     Stopped,
     /// Another reason: the item's words say it.
@@ -534,6 +536,11 @@ pub struct ContentView {
     pub phone: String,
     /// The items, in the order they were given.
     pub items: Vec<ItemView>,
+    /// The links a person turns on in the phone that are on now: a way's steps ([`SendWay::before`]) are done while its
+    /// link is among them. Left out while none is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<Via>>"))]
+    pub on: Vec<Via>,
 }
 
 #[cfg(test)]

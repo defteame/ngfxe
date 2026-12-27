@@ -20,6 +20,8 @@ pub enum Why {
     InstallerOpen,
     /// It was not accepted on the phone.
     Declined,
+    /// The code entered on the phone is not the PC's.
+    WrongCode,
     /// It stopped on the way: the link ended, the phone went back to a snapshot.
     Stopped,
     /// Another reason, in the words.
@@ -40,7 +42,8 @@ impl Why {
                 }
                 Error::Closed => Why::Stopped,
                 Error::Refused { code, .. } => Why::of_code(*code),
-                Error::Bluetooth(Trouble::NotAccepted | Trouble::WrongCode | Trouble::NotPaired) => Why::Declined,
+                Error::Bluetooth(Trouble::NotAccepted | Trouble::NotPaired) => Why::Declined,
+                Error::Bluetooth(Trouble::WrongCode) => Why::WrongCode,
                 Error::Bluetooth(Trouble::NoService) | Error::Protocol(_) | Error::Keep(_) => Why::Other,
             },
             JobError::Stopped(_) => Why::Stopped,
@@ -85,7 +88,8 @@ mod tests {
         assert_eq!(link(Error::Timeout(String::new())), Why::NoAnswer);
         assert_eq!(link(Error::NotFound(String::new())), Why::NoAnswer);
         assert_eq!(link(Error::Bluetooth(Trouble::NotFound)), Why::NoAnswer);
-        assert_eq!(link(Error::Bluetooth(Trouble::WrongCode)), Why::Declined);
+        assert_eq!(link(Error::Bluetooth(Trouble::NotAccepted)), Why::Declined);
+        assert_eq!(link(Error::Bluetooth(Trouble::WrongCode)), Why::WrongCode);
         assert_eq!(link(Error::Closed), Why::Stopped);
         assert_eq!(Why::of(&JobError::Stopped(String::new())), Why::Stopped);
         assert_eq!(

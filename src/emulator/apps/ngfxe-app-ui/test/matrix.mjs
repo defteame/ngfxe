@@ -2519,6 +2519,24 @@ const SCREENS = {
       await d.shot("phone-install-queue-app");
       await d.escape();
     });
+    // four files sent with the phone's Bluetooth on, all there and with the last one not accepted: no step on the phone
+    // is asked for any more, the one that did not go stands first, and what is still to do on the phone is said
+    for (const [queue, seen] of [
+      ["air", '[data-item="4"][data-says="good"]'],
+      ["refused", '[data-item]:first-child[data-says="bad"]'],
+    ]) {
+      await d.go({ queue });
+      await startDemo(d);
+      await d.state(`phone-install-queue-${queue}`, async () => {
+        await d.command("Install queue");
+        await d.wait("[data-install-panel] [data-send-by]", 5000);
+        await sendBy(d, "bluetooth");
+        d.undo(() => sendBy(d, ""));
+        await d.wait(`[data-install-panel]:not(:has([data-send-first])) ${seen}`, 5000);
+        await d.shot(`phone-install-queue-${queue}`);
+        await d.escape();
+      });
+    }
     // a card waiting whose kind infrared does not take: its row says it goes by the cable
     await d.go({ queue: "card" });
     await startDemo(d);

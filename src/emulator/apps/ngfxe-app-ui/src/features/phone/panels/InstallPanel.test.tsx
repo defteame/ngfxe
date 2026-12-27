@@ -7,7 +7,7 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ContentView, ItemView, ReceivedFile, SendWay } from "@ngfxe/core";
+import type { ContentView, ItemView, ReceivedFile, SendWay, Via } from "@ngfxe/core";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import { renderIn, running, started } from "../../../test/harness";
 import { stageWords } from "../../../model/content/says";
@@ -126,6 +126,28 @@ describe("Send by", () => {
     show({ ...app, stage: { stage: "sending", done: 40, total: 120 } }, { ...CARD, id: 9, title: "Lake.jpg", routes });
     expect(screen.getByText(/^First, turn on Bluetooth: Menu/)).toBeInTheDocument();
     expect(screen.getAllByText("Java apps are installed over the cable.")).toHaveLength(1);
+  });
+
+  it("asks for no step once the link is on in the phone, and again when it is off", async () => {
+    const STEP = "Turn on Bluetooth: Menu › Bluetooth";
+    const { h } = await panel([...WAYS, { via: "bluetooth", before: [STEP] }]);
+    fireEvent.change(screen.getByLabelText("Send by"), { target: { value: "bluetooth" } });
+    const told = (on: Via[] | undefined, items: ItemView[] = []) => {
+      act(() => {
+        const view: ContentView = { phone: "Demo Phone", items, ...(on ? { on } : {}) };
+        h.store.setState({ content: { ...h.store.getState().content, view } });
+      });
+      return screen.queryByText(/^First, turn on Bluetooth: Menu/) !== null;
+    };
+    const routes: ItemView["routes"] = [{ via: "bluetooth", words: "", before: [STEP], after: [] }];
+    const sent: ItemView = { ...CARD, routes, stage: { stage: "sent", ask: null, late: false } };
+    expect(told(undefined)).toBe(true);
+    // its infrared is another link
+    expect(told(["infrared"])).toBe(true);
+    expect(told(["bluetooth"])).toBe(false);
+    expect(told(["bluetooth"], [sent])).toBe(false);
+    expect(told(["bluetooth"], [sent, { ...sent, id: 9, stage: { stage: "checked" } }])).toBe(false);
+    expect(told(undefined, [sent])).toBe(true);
   });
 
   it("is not offered where the phone has only USB or Bluetooth: it goes by the first that comes up, which its card says", async () => {
@@ -286,6 +308,66 @@ describe("a file on its way", () => {
   });
 });
 
+describe("a file that did not go", () => {
+  const picture = (id: number, name: string, stage: ItemView["stage"]): ItemView => ({
+    ...CARD,
+    id,
+    files: [name],
+    title: name,
+    kind: "a picture",
+    stage,
+  });
+  const SENT: ItemView["stage"] = { stage: "sent", ask: null, late: false };
+  const DECLINED: ItemView["stage"] = {
+    stage: "refused",
+    by: "link",
+    why: "declined",
+    words: "pushing d.gif over Bluetooth: the connection was not accepted on the phone",
+    left: false,
+  };
+  const items = [
+    picture(1, "a.gif", SENT),
+    picture(2, "b.gif", SENT),
+    picture(3, "c.gif", SENT),
+    picture(4, "d.gif", { stage: "sending", done: 1, total: 4 }),
+  ];
+  const rows = () => [...screen.getByRole("list").children].map((li) => li.getAttribute("data-item"));
+
+  it("stands first in the list, which goes back to its top for it", async () => {
+    const { h } = await panel(WAYS, { phone: "Demo Phone", items });
+    const show = (next: ItemView[]) => {
+      act(() => {
+        h.store.setState({ content: { ...h.store.getState().content, view: { phone: "Demo Phone", items: next } } });
+      });
+    };
+    const list = document.querySelector("[data-install-list]");
+    if (!list) throw new Error("no list of files");
+    expect(rows()).toEqual(["1", "2", "3", "4"]);
+    list.scrollTop = 200;
+    show(items.map((i) => (i.id === 4 ? { ...i, stage: DECLINED } : i)));
+    expect(rows()).toEqual(["4", "1", "2", "3"]);
+    expect(list.scrollTop).toBe(0);
+    // the person's turn goes before it, and the list stays where they moved it once it is cleared
+    show([
+      ...items.slice(0, 3),
+      { ...picture(4, "d.gif", DECLINED) },
+      picture(5, "e.gif", { stage: "name_taken", name: "e.gif" }),
+    ]);
+    expect(rows()).toEqual(["5", "4", "1", "2", "3"]);
+    list.scrollTop = 90;
+    show([...items.slice(0, 3), picture(5, "e.gif", { stage: "name_taken", name: "e.gif" })]);
+    expect(list.scrollTop).toBe(90);
+  });
+
+  it("says once what happened, and what to do", async () => {
+    await panel(WAYS, { phone: "Demo Phone", items: [{ ...items[3], stage: DECLINED } as ItemView] });
+    const row = screen.getByRole("listitem");
+    expect(within(row).getByText("Not accepted on the phone")).toBeInTheDocument();
+    expect(within(row).getByText("Send it again, and accept it on the phone.")).toBeInTheDocument();
+    expect(row).not.toHaveTextContent(/pushing|connection/);
+  });
+});
+
 describe("on a phone's window", () => {
   const ONE: SendWay[] = [{ via: "cable", before: [] }];
   const file = (id: number, name: string, stage: ItemView["stage"]): ItemView => ({
@@ -364,5 +446,24 @@ describe("on a phone's window", () => {
       h.store.setState({ content: { ...h.store.getState().content, view: { ...view, items } } });
     });
     expect(open()).toEqual(["2"]);
+  });
+
+  it("keeps the last file sent open, so what is still to do with it on the phone is read", async () => {
+    const after = ['The phone says "File received": Show, then Save, and choose a folder'];
+    const routes: ItemView["routes"] = [{ via: "bluetooth", words: "", before: [], after }];
+    const sent = (id: number): ItemView => ({
+      ...file(id, `${id}.jpg`, { stage: "sent", ask: null, late: false }),
+      routes,
+    });
+    const items = [sent(1), sent(2), file(3, "c.jar", { stage: "installed", words: "" })];
+    const { h } = await panel(ONE, { phone: "Demo Phone", items }, true);
+    expect(open()).toEqual(["2"]);
+    expect(screen.getByText(/“File received”: Show, then Save, and choose a folder\.$/)).toBeInTheDocument();
+    // the next file at work takes its place
+    act(() => {
+      const view = { phone: "Demo Phone", items: [...items, file(4, "d.gif", { stage: "connecting" })] };
+      h.store.setState({ content: { ...h.store.getState().content, view } });
+    });
+    expect(open()).toEqual(["4"]);
   });
 });

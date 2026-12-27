@@ -99,14 +99,16 @@ impl<E: Opens> Phone<E> {
 
     /// The exchange with the PC's module: between a slice's events (the phone's bytes are in the cables) and its poll,
     /// which takes the PC's bytes out as the session's commands. A PC that is only there for the phone has its link opened
-    /// once the phone can be met on it: until then the phone runs as with no PC, and its recording holds no more.
+    /// once the phone can be met on it: until then the phone runs as with no PC, and its recording holds no more. It is told
+    /// too that a link went off in the phone.
     pub(super) fn pc_exchange<H: Host>(&mut self, h: &mut H) {
         for (n, id) in self.pc_live.iter_mut().zip(IDS) {
             *n = if self.s.link_live(id) { n.saturating_add(1) } else { 0 };
         }
         let met = (0..LINKS).any(|k| self.pc_there[k] && !self.pc_on(IDS[k]) && self.pc_live[k] >= MET);
+        let off = (0..LINKS).any(|k| self.pc_seen[k] && self.pc_live[k] == 0);
         let cable = self.made_room.is_some() || self.cable_back.is_some();
-        if !(met || self.pc_awake || cable || self.links.pc_busy() || self.links.pc_active()) {
+        if !(met || off || self.pc_awake || cable || self.links.pc_busy() || self.links.pc_active()) {
             return;
         }
         let x = PcIn {
@@ -158,6 +160,7 @@ impl<E: Opens> Phone<E> {
             l.held = self.links.link_ref(id).is_some_and(|link| link.endpoint().pc_holds());
             (l.bytes, l.notes, l.replugged) = self.links.cable_take(id);
         }
+        self.pc_seen = core::array::from_fn(|k| x.links[k].live);
         x
     }
 

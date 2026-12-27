@@ -555,6 +555,31 @@ fn a_file_that_waits_for_bluetooth_goes_by_the_cable_or_not_at_all_once_its_pers
     assert_eq!(step(&b.view()), Some(turns_on(with_cable(), Link::Irda)));
 }
 
+/// The page is told which links are on in the phone though nothing is queued, and again once one goes off.
+#[test]
+fn the_page_knows_which_links_are_on_in_the_phone() {
+    let mut m = PcModule::new(&PcIdent {
+        product: String::from("NHL-10"),
+        version: String::from("5.53.0"),
+        links: [true, true, true, false],
+    });
+    // what the page is told after each slice, of the links alone
+    let mut told = |on: &[usize]| {
+        let seen: [Seen; LINKS] = std::array::from_fn(|k| Seen {
+            live: on.contains(&k),
+            ..Seen::default()
+        });
+        let _ = m.exchange(Duration::from_millis(1), 1, &seen, true);
+        m.view_changed().map(|v| v.on)
+    };
+    // nobody turns the cable on
+    assert_eq!(told(&[0]), None);
+    assert_eq!(told(&[0, 2]), Some(vec![Via::Bluetooth]));
+    assert_eq!(told(&[0, 2]), None);
+    assert_eq!(told(&[0, 1, 2]), Some(vec![Via::Infrared, Via::Bluetooth]));
+    assert_eq!(told(&[0]), Some(Vec::new()));
+}
+
 /// What the machine says of each link once a slice reaches the queue.
 #[test]
 fn the_pc_module_takes_the_link_that_is_on() {

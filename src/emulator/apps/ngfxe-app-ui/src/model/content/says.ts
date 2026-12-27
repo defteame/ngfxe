@@ -68,7 +68,9 @@ function refusedSays(i: ItemView, s: Refused): Says {
     case "installer_open":
       return bad("The phone is still installing something else", "Finish that on the phone, then send this again.");
     case "declined":
-      return bad("Not accepted on the phone", s.words === "" ? "Send it again, and answer the phone." : s.words);
+      return bad("Not accepted on the phone", "Send it again, and accept it on the phone.");
+    case "wrong_code":
+      return bad("The code entered on the phone was a different one", "Send it again, and enter the code shown here.");
     case "stopped":
       return bad("Stopped before all of it was sent", s.words);
     case "other":
@@ -163,7 +165,7 @@ export function says(i: ItemView): Says {
 }
 
 /** The item whose turn it is: the first that waits for the person, else the one at work, else the next, else one that
- *  did not go; the queue's only item always. */
+ *  did not go, else the last sent that its person still does something with on the phone; the queue's only item always. */
 export function inTurn(items: readonly ItemView[]): number | null {
   const at = (is: (i: ItemView) => boolean) => items.find(is)?.id;
   const waits = (i: ItemView) => i.stage.stage === "checked";
@@ -174,6 +176,7 @@ export function inTurn(items: readonly ItemView[]): number | null {
     at((i) => tone(i) === "quiet" && !waits(i) && i.stage.stage !== "cancelled") ??
     at(waits) ??
     at((i) => tone(i) === "bad") ??
+    items.findLast((i) => i.stage.stage === "sent" && tone(i) === "good" && says(i).note !== undefined)?.id ??
     (items.length === 1 ? (items[0]?.id ?? null) : null)
   );
 }

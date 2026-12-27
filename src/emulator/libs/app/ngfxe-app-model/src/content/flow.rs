@@ -331,6 +331,7 @@ const fn why_of(w: Why) -> RefusedWhy {
         Why::NotTaken => RefusedWhy::NotTaken,
         Why::InstallerOpen => RefusedWhy::InstallerOpen,
         Why::Declined => RefusedWhy::Declined,
+        Why::WrongCode => RefusedWhy::WrongCode,
         Why::Stopped => RefusedWhy::Stopped,
         Why::Other => RefusedWhy::Other,
     }
@@ -1262,6 +1263,8 @@ impl Flow {
                     warnings: e.warnings.clone(),
                 })
                 .collect(),
+            // the module's to say: it sees the links
+            on: Vec::new(),
         }
     }
 

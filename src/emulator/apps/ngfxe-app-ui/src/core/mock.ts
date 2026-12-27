@@ -213,6 +213,7 @@ import type {
   FailureCapture,
   FaceSensor,
   FaceConnector,
+  ContentView,
   ItemView,
   FirmwareFile,
   FlashMember,
@@ -308,9 +309,10 @@ export interface MockOptions {
   /** An install queue that installs nothing (`queue=1`): *Phone › Install queue* opens it, and a file given to it is
    *  refused in words. Without it the demo core has no queue. */
   queue?: boolean;
-  /** What is in that queue as the phone starts, a kind the demo takes by the cable alone, which its row says where Send by
-   *  chooses another: a business card that waits (`queue=card`), or a Java app on its way (`queue=app`). */
-  queued?: "card" | "app";
+  /** What is in that queue as the phone starts (`queue=<name>`): of a kind the demo takes by the cable alone, which its row
+   *  says where Send by chooses another, a business card that waits (`card`) or a Java app on its way (`app`); or four files
+   *  sent with the phone's Bluetooth on, all there (`air`) or the last one not accepted (`refused`). */
+  queued?: QueuedDemo;
   /** A phone that takes files while it runs (`queue=<state>`, `./mockSend.ts`): a program goes to it as it starts, up to
    *  the state named. */
   send?: SendDemo;
@@ -536,6 +538,49 @@ const DEMO_CARD: ItemView = {
   stage: { stage: "checked" },
   warnings: [],
 };
+
+/** A file that went to the demo phone over Bluetooth. */
+const DEMO_AIR: ItemView = {
+  id: 1,
+  files: ["Harbour.jpg"],
+  title: "Harbour.jpg",
+  kind: "a picture (JPEG)",
+  bytes: 61_200,
+  routes: [
+    {
+      via: "bluetooth",
+      words: "Received files, over Bluetooth",
+      before: [],
+      after: ['The phone says "File received": Show, then Save, and choose a folder'],
+    },
+  ],
+  route: 0,
+  stage: { stage: "sent", ask: null, late: false },
+  warnings: [],
+};
+const DEMO_SENT: ItemView[] = [
+  DEMO_AIR,
+  { ...DEMO_APP, id: 2, stage: { stage: "installed", words: "Applications › Games" } },
+  { ...DEMO_AIR, id: 3, files: ["Scale.mid"], title: "Scale.mid", kind: "a MIDI tone", bytes: 4_100 },
+  { ...DEMO_AIR, id: 4, files: ["Ball.gif"], title: "Ball.gif", kind: "a picture (GIF)", bytes: 1_019 },
+];
+
+/** The demo's queues (`MockOptions.queued`). */
+const DEMO_QUEUES = {
+  card: { items: [DEMO_CARD] },
+  app: { items: [DEMO_APP] },
+  air: { items: DEMO_SENT, on: ["bluetooth"] },
+  refused: {
+    items: DEMO_SENT.map((i): ItemView =>
+      i.id === 4 ? { ...i, stage: { stage: "refused", by: "phone", why: "declined", words: "", left: false } } : i,
+    ),
+    on: ["bluetooth"],
+  },
+} satisfies Record<string, Omit<ContentView, "phone">>;
+type QueuedDemo = keyof typeof DEMO_QUEUES;
+
+/** Whether `queue=` names one of them. */
+export const isQueuedDemo = (s: string | null): s is QueuedDemo => s !== null && Object.hasOwn(DEMO_QUEUES, s);
 
 function face(
   title: string,
@@ -2858,9 +2903,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
               ev.emit("rewind", c);
             }, FAIL_AFTER_MS);
           }
-          // a card or an app in the install queue, where asked
-          if (opts.queued !== undefined)
-            ev.emit("content", { phone: "Demo Phone", items: [opts.queued === "app" ? DEMO_APP : DEMO_CARD] });
+          // files in the install queue, where asked
+          if (opts.queued !== undefined) ev.emit("content", { phone: "Demo Phone", ...DEMO_QUEUES[opts.queued] });
           sends?.start();
           came?.start();
           // the sounds it kept before, offered as an LLE phone's are: none where it keeps none (a browser's host let

@@ -30,7 +30,7 @@ export async function createCore(
   given?: { env: EnvFile | null; flags: Flags },
 ): Promise<Core> {
   if (kind === "demo") {
-    const { createMockCore, isFail } = await import("./mock");
+    const { createMockCore, isFail, isQueuedDemo } = await import("./mock");
     const { isCardDemo, isFilesDemo } = await import("./mockFiles");
     const { isLightScript } = await import("./mockLights");
     const { isPersonalDemo } = await import("./mockPersonal");
@@ -67,9 +67,9 @@ export async function createCore(
       ...(q.get("start") === "held" ? { start: "held" as const } : {}),
       // A pre-built image's download slow, or failing part way
       ...(fetching === "slow" || fetching === "fail" ? { fetch: fetching } : {}),
-      // The install queue's corner beside the size control, with a card or an app in it as the phone starts
-      queue: queue === "1" || queue === "card" || queue === "app",
-      ...(queue === "card" || queue === "app" ? { queued: queue } : {}),
+      // The install queue's corner beside the size control, with files in it as the phone starts
+      queue: queue === "1" || isQueuedDemo(queue),
+      ...(isQueuedDemo(queue) ? { queued: queue } : {}),
       // A program on its way to the phone, up to a state
       ...(isSendDemo(queue) ? { send: queue } : {}),
       // Files the phone sent to the PC

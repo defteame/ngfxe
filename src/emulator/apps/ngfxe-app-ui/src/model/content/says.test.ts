@@ -126,6 +126,7 @@ describe("a file on its way to the phone", () => {
       ["no_room", "No room for it on the phone"],
       ["installer_open", "The phone is still installing something else"],
       ["declined", "Not accepted on the phone"],
+      ["wrong_code", "The code entered on the phone was a different one"],
     ] as const) {
       const s = no(why);
       expect(s.line).toBe(line);
@@ -133,6 +134,12 @@ describe("a file on its way to the phone", () => {
       expect(s.note).toMatch(/end (it|this) again/);
     }
     expect(no("no_room").note).toContain("It needs 148 KB.");
+    // what happened once, and what to do: nothing of how the file went
+    expect(no("declined", "pushing ball.gif over Bluetooth: the connection was not accepted on the phone")).toEqual({
+      tone: "bad",
+      line: "Not accepted on the phone",
+      note: "Send it again, and accept it on the phone.",
+    });
     expect(no("other", "The phone takes no such file.")).toEqual({
       tone: "bad",
       line: "Not installed",
@@ -157,7 +164,17 @@ describe("a file on its way to the phone", () => {
         (ask) => ({ stage: "waiting_phone", words: "", ask }) as Stage,
       ),
       ...(
-        ["phone_off", "no_answer", "no_room", "not_taken", "installer_open", "declined", "stopped", "other"] as const
+        [
+          "phone_off",
+          "no_answer",
+          "no_room",
+          "not_taken",
+          "installer_open",
+          "declined",
+          "wrong_code",
+          "stopped",
+          "other",
+        ] as const
       ).map((why): Stage => ({ stage: "refused", by: "link", why, words: "", left: false })),
     ];
     for (const stage of every) {
@@ -193,6 +210,20 @@ describe("a file on its way to the phone", () => {
     expect(inTurn(queue(done, off, { ...inbox, late: true }))).toBe(2);
     // all well: each a line; one alone is always open
     expect(inTurn(queue(done, { stage: "cancelled", words: "" }))).toBeNull();
+    // but what its person still does on the phone with the last one sent stays to be read, after what did not go
+    const sent: ItemView = {
+      ...PICTURE,
+      routes: [{ via: "bluetooth", words: "", before: [], after: ['At "File received", press Show, then Save'] }],
+      route: 0,
+      stage: { stage: "sent", ask: null, late: false },
+    };
+    const three = [
+      { ...sent, id: 1 },
+      { ...sent, id: 2 },
+      { ...PICTURE, id: 3, stage: done },
+    ];
+    expect(inTurn(three)).toBe(2);
+    expect(inTurn([{ ...PICTURE, id: 4, stage: off }, ...three])).toBe(4);
     expect(inTurn(queue(done))).toBe(1);
     expect(inTurn([])).toBeNull();
   });

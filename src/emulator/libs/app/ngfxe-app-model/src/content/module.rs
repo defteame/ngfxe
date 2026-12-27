@@ -100,6 +100,12 @@ impl Engines {
         self.live[index(Transport::Usb)] && !self.live[CABLE]
     }
 
+    /// The links a person turns on in the phone that are on, as the page names them.
+    fn on(&self) -> Vec<Via> {
+        let turned = [Transport::Irda, Transport::Bluetooth].into_iter();
+        turned.filter(|t| self.live[index(*t)]).map(via).collect()
+    }
+
     /// Ends the job `id` on `link` for `why`, over whichever cable it goes.
     fn end(&mut self, link: Transport, id: JobId, why: &str) {
         let on_usb = link == Transport::Fbus && self.on_usb.contains(&id);
@@ -191,6 +197,8 @@ pub struct PcModule {
     own: Vec<(Transport, JobId)>,
     /// Since when a job looks for the phone on the USB cable.
     looks: Option<Duration>,
+    /// The links that were on in the phone when the page was last told ([`ContentView::on`]).
+    told_on: Vec<Via>,
 }
 
 impl PcModule {
@@ -242,6 +250,7 @@ impl PcModule {
             steps: 0,
             own: Vec::new(),
             looks: None,
+            told_on: Vec::new(),
         }
     }
 
@@ -597,15 +606,21 @@ impl PcModule {
         );
     }
 
-    /// The queue as the page shows it, when it changed since the last call.
+    /// The queue as the page shows it, when it or the links on in the phone changed since the last call.
     pub fn view_changed(&mut self) -> Option<ContentView> {
-        self.flow.take_changed().then(|| self.flow.view())
+        let on = self.engines.on();
+        let turned = on != self.told_on;
+        self.told_on = on;
+        (self.flow.take_changed() || turned).then(|| self.view())
     }
 
-    /// The queue as it stands.
+    /// The queue as it stands, and the links on in the phone.
     #[must_use]
     pub fn view(&self) -> ContentView {
-        self.flow.view()
+        ContentView {
+            on: self.engines.on(),
+            ..self.flow.view()
+        }
     }
 
     /// Whether an item waits or is being installed, or the phone has business with the PC: the PC wants its exchanges.
