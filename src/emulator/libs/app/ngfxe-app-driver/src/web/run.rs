@@ -15,7 +15,7 @@ use web_sys::{OffscreenCanvas, OffscreenCanvasRenderingContext2d};
 use super::host::{Display, noted, plain, with_phone};
 use super::live::{camera_frame, camera_source, live_camera, live_mic, take_audio_port, to_phone};
 use super::probe::probe_tick;
-use super::{Extras, Shared, blob_of, notice, owner, post, post_on, post_req};
+use super::{Core, Extras, Shared, blob_of, notice, owner, post, post_on, post_req};
 use super::{Port, library};
 use crate::display::{Drawing, Screen};
 use crate::driver::{Job, Next};
@@ -439,45 +439,66 @@ pub(super) fn tick(w: &Shared) {
     }
 }
 
+/// The keeper's next batch, begun if it is due: the mark it ends at ([`crate::keeper::Queue::caught_up`]), or how long
+/// until it is, in milliseconds. Appends are batched at their storage's pace, unless a whole file or a flush is waiting,
+/// or no phone runs ([`crate::keeper::keeper_due`]).
+fn batch(wb: &mut Core) -> Result<u64, f64> {
+    let every = crate::keeper::append_every_ms(wb.store.as_ref().is_some_and(Store::is_idb));
+    let now = wb.services.perf.now();
+    let forced = wb.appends_forced || wb.phone.is_none();
+    if !crate::keeper::keeper_due(wb.services.jobs.iter(), now, wb.appends_at, every, forced) {
+        return Err((wb.appends_at + every - now).clamp(1.0, every));
+    }
+    wb.appends_forced = false;
+    if wb.services.jobs.iter().any(Job::appends) {
+        wb.appends_at = now;
+    }
+    Ok(wb.services.jobs.given())
+}
+
 /// Kicks the keeper: the phone's files written one job after another, in order, the appends to a file queued since
 /// merged into one ([`crate::keeper::Queue::take`]).
 pub(super) fn kick_keeper(w: &Shared) {
-    {
+    let mut mark = {
         let mut wb = w.borrow_mut();
         if wb.keeping || wb.services.jobs.is_empty() || wb.store.is_none() {
             return;
         }
-        // the appends are batched at most once a second, unless a whole file or a flush is waiting, or no phone runs
-        // (`crate::keeper::keeper_due`); a held batch is kicked again when its second is up, so no append waits on a
-        // slice that may never come (a phone closed, paused)
-        let now = wb.services.perf.now();
-        let forced = wb.appends_forced || wb.phone.is_none();
-        if !crate::keeper::keeper_due(wb.services.jobs.iter(), now, wb.appends_at, forced) {
-            if !wb.appends_timer {
-                wb.appends_timer = true;
-                let left =
-                    (wb.appends_at + crate::keeper::APPEND_EVERY_MS - now).clamp(1.0, crate::keeper::APPEND_EVERY_MS);
-                let w2 = Rc::clone(w);
-                wasm_bindgen_futures::spawn_local(async move {
-                    library::sleep_ms(left.ceil() as i32).await;
-                    w2.borrow_mut().appends_timer = false;
-                    kick_keeper(&w2);
-                });
+        match batch(&mut wb) {
+            Ok(mark) => {
+                wb.keeping = true;
+                mark
             }
-            return;
+            // a held batch is kicked again when it is due, so no append waits on a slice that may never come (a phone
+            // closed, paused)
+            Err(left) => {
+                if !wb.appends_timer {
+                    wb.appends_timer = true;
+                    let w2 = Rc::clone(w);
+                    wasm_bindgen_futures::spawn_local(async move {
+                        library::sleep_ms(left.ceil() as i32).await;
+                        w2.borrow_mut().appends_timer = false;
+                        kick_keeper(&w2);
+                    });
+                }
+                return;
+            }
         }
-        wb.appends_forced = false;
-        if wb.services.jobs.iter().any(Job::appends) {
-            wb.appends_at = now;
-        }
-        wb.keeping = true;
-    }
+    };
     let w2 = Rc::clone(w);
     wasm_bindgen_futures::spawn_local(async move {
         // the folder the next file is for, held until the queue is through or goes on with another's: a tab that takes
         // the phone over starts it once what is on its way is written, and what waits is dropped (`library::taken_over`)
         let mut held: Option<(PhoneDir, Rc<owner::Owned>)> = None;
         loop {
+            // through with the batch: what was given meanwhile is the next one
+            {
+                let mut wb = w2.borrow_mut();
+                if wb.services.jobs.caught_up(mark) {
+                    let Ok(next) = batch(&mut wb) else { break };
+                    mark = next;
+                }
+            }
             let next = {
                 let wb = w2.borrow();
                 let next = wb.services.jobs.iter().next();
@@ -571,6 +592,8 @@ pub(super) fn kick_keeper(w: &Shared) {
             wb.services.jobs.done();
         }
         w2.borrow_mut().keeping = false;
+        // appends given meanwhile wait for their time
+        kick_keeper(&w2);
     });
 }
 

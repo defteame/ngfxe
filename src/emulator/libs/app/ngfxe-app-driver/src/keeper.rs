@@ -2,7 +2,7 @@
 
 //! The browser's keeper's queue (the desktop's keeper is its own thread, `native::keeper`): the folder's files a
 //! running phone hands its host ([`Job`]), written one after another, appends to a file merged ([`Queue::take`]) and
-//! batched at most once a second ([`keeper_due`]). Each job is numbered as it is given, so a wait for what was given
+//! batched at a pace of their own ([`keeper_due`]). Each job is numbered as it is given, so a wait for what was given
 //! before it ([`Queue::caught_up`]) ends only once those are written, however appends given later were merged into
 //! earlier jobs. Portable, so tested natively.
 
@@ -124,33 +124,55 @@ impl Queue {
     }
 }
 
-/// The appends' cadence in the browser's storage, milliseconds ([`keeper_due`]).
-pub(crate) const APPEND_EVERY_MS: f64 = 1_000.0;
+/// The appends' cadence in the browser's storage, milliseconds ([`keeper_due`]): a second where an append adds to its
+/// file; where the storage takes a file only `whole` (IndexedDB), an append reads and writes all of it again, and they go
+/// at the pace of the kept state, which such a storage takes whole too.
+pub(crate) const fn append_every_ms(whole: bool) -> f64 {
+    if whole { 10_000.0 } else { 1_000.0 }
+}
 
 /// Whether the keeper should start on `jobs` now, at `now_ms`, its appends last started at `last_ms`. A job that writes
 /// a whole file goes at once (the die, a snapshot, a kept file, with the appends before it), and so does everything
 /// when `forced` (a stop, a pause, a snapshot, the page hidden: nothing a person leaves is lost); appends alone wait
-/// [`APPEND_EVERY_MS`] since the last, merged meanwhile ([`Queue::take`]). In OPFS each append opens, sizes, writes,
-/// flushes and closes its file on the core's thread (the census measured a slice's replay appends at 3-7.5 % of the
-/// core's time in a tune). A crash loses at most the last second of the session log and replay records.
+/// `every_ms` ([`append_every_ms`]) since the last, merged meanwhile ([`Queue::take`]). In OPFS each append opens, sizes,
+/// writes, flushes and closes its file on the core's thread (the census measured a slice's replay appends at 3-7.5 % of
+/// the core's time in a tune). A crash loses at most the last `every_ms` of the session log and replay records.
+///
+/// The keeper asks this again once what was given before it began is written ([`Queue::caught_up`]): what a phone gave
+/// while it wrote is another batch, with its own wait. A storage slower than the appends come (a live microphone's, 23 a
+/// second) would otherwise have it write them one after another without end.
 #[must_use]
-pub(crate) fn keeper_due<'a>(jobs: impl IntoIterator<Item = &'a Job>, now_ms: f64, last_ms: f64, forced: bool) -> bool {
+pub(crate) fn keeper_due<'a>(
+    jobs: impl IntoIterator<Item = &'a Job>,
+    now_ms: f64,
+    last_ms: f64,
+    every_ms: f64,
+    forced: bool,
+) -> bool {
     let mut jobs = jobs.into_iter().peekable();
-    jobs.peek().is_some() && (forced || now_ms - last_ms >= APPEND_EVERY_MS || jobs.any(|j| !j.appends()))
+    jobs.peek().is_some() && (forced || now_ms - last_ms >= every_ms || jobs.any(|j| !j.appends()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const SECOND: f64 = append_every_ms(false);
+
     #[test]
     fn the_keeper_batches_appends_alone_and_writes_whole_files_and_forced_flushes_at_once() {
         let appends: VecDeque<Job> = [log("p/session.log", "a"), Job::Replay(vec![1])].into();
-        assert!(!keeper_due(&VecDeque::new(), 5_000.0, 0.0, true), "nothing to write");
-        assert!(!keeper_due(&appends, 1_500.0, 1_000.0, false), "appends wait");
-        assert!(keeper_due(&appends, 2_000.0, 1_000.0, false), "a second since the last");
         assert!(
-            keeper_due(&appends, 1_001.0, 1_000.0, true),
+            !keeper_due(&VecDeque::new(), 5_000.0, 0.0, SECOND, true),
+            "nothing to write"
+        );
+        assert!(!keeper_due(&appends, 1_500.0, 1_000.0, SECOND, false), "appends wait");
+        assert!(
+            keeper_due(&appends, 2_000.0, 1_000.0, SECOND, false),
+            "a second since the last"
+        );
+        assert!(
+            keeper_due(&appends, 1_001.0, 1_000.0, SECOND, true),
             "forced: a stop, a pause, the page hidden"
         );
         let mut with_file = appends.clone();
@@ -158,16 +180,48 @@ mod tests {
             path: "p/data.nor".into(),
             bytes: vec![0],
         });
-        assert!(keeper_due(&with_file, 1_001.0, 1_000.0, false), "a whole file at once");
+        assert!(
+            keeper_due(&with_file, 1_001.0, 1_000.0, SECOND, false),
+            "a whole file at once"
+        );
         let opened: VecDeque<Job> = [Job::ReplayOpen {
             path: "p/r.replay".into(),
             header: vec![],
         }]
         .into();
         assert!(
-            keeper_due(&opened, 1_001.0, 1_000.0, false),
+            keeper_due(&opened, 1_001.0, 1_000.0, SECOND, false),
             "a replay log started at once"
         );
+    }
+
+    #[test]
+    fn appends_given_while_the_keeper_writes_wait_for_their_time() {
+        for (every, ms) in [(SECOND, 1_000.0), (append_every_ms(true), 10_000.0)] {
+            let mut q = queue([Job::Replay(vec![1])]);
+            // the batch begun at 0, its write 70 ms long, a live microphone's records given meanwhile
+            let mark = q.given();
+            assert_eq!(q.take(), Some((Job::Replay(vec![1]), 1)));
+            q.push(Job::Replay(vec![2]));
+            q.push(Job::Replay(vec![3]));
+            q.done();
+            assert!(q.caught_up(mark), "what the batch began with is written");
+            assert!(
+                !keeper_due(q.iter(), 70.0, 0.0, every, false),
+                "the rest is no part of it"
+            );
+            assert!(!keeper_due(q.iter(), ms - 1.0, 0.0, every, false));
+            assert!(keeper_due(q.iter(), ms, 0.0, every, false));
+            assert!(
+                keeper_due(q.iter(), 70.0, 0.0, every, true),
+                "asked for meanwhile: at once"
+            );
+            assert_eq!(
+                q.take(),
+                Some((Job::Replay(vec![2, 3]), 2)),
+                "one write for all of them"
+            );
+        }
     }
 
     fn queue<const N: usize>(jobs: [Job; N]) -> Queue {
@@ -186,7 +240,10 @@ mod tests {
             name: None,
         };
         let mut q = queue([log("p/session.log", "a"), Job::Replay(vec![1]), snap.clone()]);
-        assert!(keeper_due(q.iter(), 1.0, 0.0, false), "a snapshot is written at once");
+        assert!(
+            keeper_due(q.iter(), 1.0, 0.0, SECOND, false),
+            "a snapshot is written at once"
+        );
         let mark = q.given();
         assert!(!q.caught_up(mark));
         // a phone at full speed gives more appends while the keeper writes: merged into the first, ahead of the
