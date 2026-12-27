@@ -105,6 +105,79 @@ impl PollSite {
     }
 }
 
+/// Where each site is, by its key: a chain a bucket, each link a slot plus one (0: its end). Derived from the sites.
+#[derive(Clone)]
+struct Slots {
+    first: [u8; BUCKETS],
+    next: [u8; SLOTS],
+}
+
+/// [`Slots`]' chains.
+const BUCKETS: usize = 128;
+
+impl Slots {
+    const fn new() -> Slots {
+        Slots {
+            first: [0; BUCKETS],
+            next: [0; SLOTS],
+        }
+    }
+
+    /// The chain of `(pc, addr)`.
+    const fn bucket(pc: u32, addr: u32) -> usize {
+        ((pc.rotate_left(16) ^ addr).wrapping_mul(0x9E37_79B1) >> 25) as usize
+    }
+
+    /// Those of `site`; of two at one key the first is found.
+    fn of(site: &[PollSite]) -> Slots {
+        let mut s = Slots::new();
+        for (i, p) in site.iter().enumerate().rev() {
+            s.put(i, p.pc, p.addr);
+        }
+        s
+    }
+
+    /// Slot `i` holds `(pc, addr)` from now on.
+    fn put(&mut self, i: usize, pc: u32, addr: u32) {
+        let b = Slots::bucket(pc, addr);
+        self.next[i] = self.first[b];
+        self.first[b] = i as u8 + 1;
+    }
+
+    /// Slot `i` no longer holds `(pc, addr)`.
+    fn take(&mut self, i: usize, pc: u32, addr: u32) {
+        let b = Slots::bucket(pc, addr);
+        let gone = i as u8 + 1;
+        if self.first[b] == gone {
+            self.first[b] = self.next[i];
+            return;
+        }
+        let mut at = self.first[b];
+        while at != 0 {
+            let k = usize::from(at) - 1;
+            if self.next[k] == gone {
+                self.next[k] = self.next[i];
+                return;
+            }
+            at = self.next[k];
+        }
+    }
+
+    /// The slot of `site` that holds `(pc, addr)`.
+    #[inline]
+    fn find(&self, site: &[PollSite], pc: u32, addr: u32) -> Option<usize> {
+        let mut at = self.first[Slots::bucket(pc, addr)];
+        while at != 0 {
+            let k = usize::from(at) - 1;
+            if site.get(k).is_some_and(|s| s.pc == pc && s.addr == addr) {
+                return Some(k);
+            }
+            at = self.next[k];
+        }
+        None
+    }
+}
+
 /// What reads move in a detector, to be put back ([`PollDet::mark_reads`]).
 #[derive(Clone, Debug, Default)]
 pub struct ReadsMark {
@@ -119,6 +192,8 @@ pub struct PollDet {
     site: Vec<PollSite>,
     /// The last read's site, tried first (a derived hint).
     last_site: u32,
+    /// Where each site is.
+    slots: Slots,
     /// The threshold `K` (`--poll-k`).
     pub k: u32,
     /// Executed halfword addresses since the last reset, a page per 64 KiB; `None` until the first block.
@@ -238,6 +313,7 @@ impl PollDet {
         PollDet {
             site: Vec::new(),
             last_site: 0,
+            slots: Slots::new(),
             k: DEFAULT_K,
             seen: None,
             n_pages: 0,
@@ -283,7 +359,7 @@ impl PollDet {
     /// The site for `(pc, addr)`, if tracked.
     #[must_use]
     pub fn site(&self, pc: u32, addr: u32) -> Option<&PollSite> {
-        self.site.iter().find(|s| s.pc == pc && s.addr == addr)
+        self.slots.find(&self.site, pc, addr).map(|i| &self.site[i])
     }
 
     /// Whether a read of `(pc, addr)` moves its site's row and the sequence alone: it reaches no level, prints nothing
@@ -306,6 +382,10 @@ impl PollDet {
 
     /// Puts the detector back to `m`, only quiet reads having come since.
     pub fn set_reads(&mut self, m: &ReadsMark) {
+        // quiet reads take no site out, so only those they added are to go
+        for i in (m.site.len()..self.site.len()).rev() {
+            self.slots.take(i, self.site[i].pc, self.site[i].addr);
+        }
         self.site.clone_from(&m.site);
         self.last_site = m.last_site;
         self.seq = m.seq;
@@ -428,7 +508,7 @@ impl PollDet {
         if last < self.site.len() && self.site[last].pc == pc && self.site[last].addr == addr {
             return Some(last);
         }
-        if let Some(i) = self.site.iter().position(|s| s.pc == pc && s.addr == addr) {
+        if let Some(i) = self.slots.find(&self.site, pc, addr) {
             self.last_site = i as u32;
             return Some(i);
         }
@@ -451,6 +531,7 @@ impl PollDet {
                 return None;
             };
             self.n_evicted = self.n_evicted.wrapping_add(1);
+            self.slots.take(i, self.site[i].pc, self.site[i].addr);
             i
         };
         self.site[i] = PollSite {
@@ -458,6 +539,7 @@ impl PollDet {
             addr,
             ..PollSite::default()
         };
+        self.slots.put(i, pc, addr);
         self.last_site = i as u32;
         Some(i)
     }
@@ -627,8 +709,11 @@ impl Visit for PollDet {
             v.field("p->reported");
             v.bool(&mut p.reported);
         }
+        if v.loading() {
+            self.slots = Slots::of(&self.site);
+        }
         v.skip(Skip::Unused);
-        v.skip(Skip::Derived); // last_site
+        v.skip(Skip::Derived); // last_site, slots
         v.field("d->k");
         v.fact(u64::from(self.k), "the poll threshold (--poll-k)");
 
@@ -743,6 +828,57 @@ mod tests {
         assert!(!d.read_is_quiet(pc, addr), "the next reaches a level");
         d.set_reads(&m);
         assert!(d == before);
+    }
+
+    /// Every site is found by its key and none that is gone, as a look through the table finds them: over reads that
+    /// fill the table and push sites out, quiet reads put back, a load and a reset.
+    #[test]
+    fn a_site_is_found_where_a_look_through_the_table_finds_it() {
+        fn holds(d: &PollDet) {
+            for pc in (0..96).map(|k| 0x0109_0000 + 2 * k) {
+                for addr in [0x0600_9000, 0x0600_9002, 0x0C34_8000] {
+                    let want = d.sites().iter().position(|s| s.pc == pc && s.addr == addr);
+                    assert_eq!(d.slots.find(&d.site, pc, addr), want, "{pc:#x} {addr:#x}");
+                }
+            }
+        }
+        let mut d = PollDet::new();
+        d.k = 1_000_000;
+        let (mut out, mut x) = (Vec::new(), 1u32);
+        let mut key = |among: u32| {
+            x = x.wrapping_mul(0x0019_660D).wrapping_add(0x3C6E_F35F);
+            let k = x >> 16;
+            let addr = [0x0600_9000, 0x0600_9002, 0x0C34_8000][(k % 3) as usize];
+            (0x0109_0000 + 2 * (k / 3 % among), addr)
+        };
+        for among in [8, 96] {
+            for _ in 0..200 {
+                let (mut m, before) = (ReadsMark::default(), d.clone());
+                d.mark_reads(&mut m);
+                for _ in 0..3 {
+                    let (pc, addr) = key(among);
+                    if d.read_is_quiet(pc, addr) {
+                        d.read(&mut out, pc, addr, 0, 2, 0);
+                    }
+                }
+                holds(&d);
+                d.set_reads(&m);
+                assert!(d == before);
+                holds(&d);
+                let (pc, addr) = key(among);
+                d.read(&mut out, pc, addr, 0, 2, 0);
+                holds(&d);
+            }
+        }
+        assert!(d.n_evicted > 50 && out.is_empty());
+        let mut again = PollDet::new();
+        again.k = d.k;
+        let bytes = ngfxe_emu_state::save("test", &mut d).unwrap();
+        ngfxe_emu_state::load("test", &mut again, &bytes).unwrap();
+        assert!(again == d);
+        holds(&again);
+        again.reset();
+        holds(&again);
     }
 
     #[test]
