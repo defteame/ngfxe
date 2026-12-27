@@ -320,6 +320,9 @@ impl Host for Services {
             return None;
         }
         let pc = self.pc.as_mut()?;
+        if let Some(s) = &x.service {
+            pc.lent(s);
+        }
         let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links, x.card);
         if let Some(v) = pc.view_changed() {
             self.outlet.event(event_json(&Event::Content(Box::new(v)), None));
@@ -333,6 +336,9 @@ impl Host for Services {
         }
         for e in deletes(pc) {
             self.outlet.event(event_json(&e, None));
+        }
+        if let Some(v) = pc.synchronised() {
+            self.outlet.event(event_json(&Event::PcSync(Box::new(v)), None));
         }
         if let Some(v) = pc.received_changed() {
             self.outlet.event(event_json(&Event::Received(Box::new(v)), None));

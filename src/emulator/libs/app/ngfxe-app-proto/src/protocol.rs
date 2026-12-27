@@ -108,6 +108,7 @@ pub use ngfxe_app_model::files::{
 pub use ngfxe_app_model::personal::{
     PersonalData, PersonalFound, PersonalKept, PersonalList, PersonalRow, PersonalState, PersonalView,
 };
+pub use ngfxe_app_model::sync::{PcSync, PcSyncStage};
 
 /// The protocol's version: a page's client and the core must agree on it.
 pub const PROTOCOL: u32 = 2;

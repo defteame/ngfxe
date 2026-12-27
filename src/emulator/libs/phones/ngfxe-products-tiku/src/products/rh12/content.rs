@@ -16,7 +16,7 @@
 
 use ngfxe_desc::content::{
     ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
-    SettingsNote, SettingsOta, Transport, TransportCaps, Unopened, UserStep,
+    SettingsNote, SettingsOta, SyncCaps, Transport, TransportCaps, Unopened, UserStep,
 };
 use ngfxe_desc::{Ev, Fact, SwVersion};
 
@@ -99,6 +99,11 @@ const INFRARED: &str = "run: 05.50's factory die, Menu, Settings, Connectivity, 
 const SENT: &str = "run: 05.50's factory die beside a PC with its infrared on: Menu, Gallery, Graphics, Clip-arts, its \
                     first picture, Options, Send, Via infrared: \"Sending file\", the GIF whole at the PC under its name \
                     and with its length, \"Sent\"; the phone's own Infrared stayed off";
+
+/// Synchronised with a PC over USB.
+const SYNCED: &str = "run: 05.50's factory die with a hardware version and its clock set, at its start screen, on a USB \
+                      cable: the PC's message taken, contacts, calendar entries and notes both ways, new, changed and \
+                      deleted; the phone says \"Contacts: OK\"";
 
 /// A card and a calendar entry in the inbox.
 const INBOX: &str = "run: 05.50's factory die, a vCard and a vCalendar pushed over infrared: \"Business card received\", \
@@ -194,6 +199,13 @@ static SENDS: [SendCaps; 2] = [
         ev: Ev::c(SENT_BT),
     },
 ];
+
+static SYNCS: [SyncCaps; 1] = [SyncCaps {
+    transport: Transport::Usb,
+    notes: true,
+    version: Some("0660"),
+    ev: Ev::c(SYNCED),
+}];
 
 // --- the routes -----------------------------------------------------------------------------------------------------
 
@@ -458,6 +470,7 @@ pub static RH12_0550: ContentCaps = ContentCaps {
     ),
     transports: &TRANSPORTS,
     sends: &SENDS,
+    syncs: &SYNCS,
     routes: &ROUTES_0550,
     folders: &FOLDERS_0550,
     limits: ContentLimits {

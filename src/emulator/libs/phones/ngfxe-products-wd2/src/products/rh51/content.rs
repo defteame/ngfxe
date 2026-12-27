@@ -137,6 +137,7 @@ pub static RH51_4_0421_4: ContentCaps = ContentCaps {
     ),
     transports: &TRANSPORTS,
     sends: SENDS,
+    syncs: &[],
     routes: &ROUTES,
     folders: &[],
     limits: ContentLimits {

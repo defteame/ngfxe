@@ -1787,6 +1787,14 @@ export class Client implements NgfxeCore {
     this.send({ type: "stop_delete" });
   }
 
+  synchronise({ restart = false, air = false }: { restart?: boolean; air?: boolean } = {}): void {
+    this.send({ type: "synchronise", ...(restart ? { restart } : {}), ...(air ? { air } : {}) });
+  }
+
+  stopSynchronise(): void {
+    this.send({ type: "stop_synchronise" });
+  }
+
   persist(): Promise<boolean | null> {
     return persistStorage();
   }

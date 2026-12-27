@@ -37,6 +37,18 @@ pub struct Seen {
     pub replugged: bool,
 }
 
+/// What the running phone has to do with its network's Sync service for a synchronisation with the PC, after an exchange
+/// (`super::syncs`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SyncTurn {
+    /// The next exchange is to bring a copy of the service (`PcModule::lent`).
+    pub asks: bool,
+    /// The PC has the copy: until it is back, what a person adds to the service would be lost.
+    pub out: bool,
+    /// What became of the copy, in its octets (`Command::SyncBack`).
+    pub back: Option<Vec<u8>>,
+}
+
 /// What one exchange gives back.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Exchanged {
@@ -57,6 +69,8 @@ pub struct Exchanged {
     pub cable_again: bool,
     /// Nothing needs the USB cable any more: what came out of the connector for it may go back.
     pub cable_free: bool,
+    /// What the phone's Sync service has to do with the PC.
+    pub sync: SyncTurn,
     /// The steps, for the phone's log.
     pub lines: Vec<String>,
 }

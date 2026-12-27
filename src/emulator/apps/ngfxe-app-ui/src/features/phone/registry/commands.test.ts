@@ -392,10 +392,8 @@ describe("the commands' registry", () => {
       ["mail", "mail-sent", "settings-mail"],
       ["mail", "mail-sent", "settings-mail"],
     ]);
-    expect(lost({ sync: "no" })).toEqual([
-      ["sync", "settings-sync"],
-      ["sync", "settings-sync"],
-    ]);
+    // the window stays: a computer synchronises this phone, whatever program of its own it has
+    expect(lost({ sync: "no" })).toEqual([["settings-sync"], ["settings-sync"]]);
     // one kind left: no command for them all
     expect(lost({ multimedia: false, mail: "no", sync: "no" })[0]).toContain("settings-all");
     expect(lost({ java: false })).toEqual([["ota"], ["ota"]]);

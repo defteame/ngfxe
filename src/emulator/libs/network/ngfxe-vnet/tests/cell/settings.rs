@@ -299,6 +299,7 @@ fn test_settings_by_what_they_carry() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     assert_eq!(apps(&cp(ptt, Carry::Internet)), (true, false, false));
     assert_eq!(apps(&cp(ptt, Carry::Mms)), (true, true, false));
@@ -313,6 +314,7 @@ fn test_settings_by_what_they_carry() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     assert_eq!(apps(&cp(no_client, Carry::All)), (true, true, false));
     let mut t = network(cell, no_client);
@@ -326,6 +328,7 @@ fn test_settings_by_what_they_carry() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     for (h, c, want) in [
         (ota_phone, Carry::Internet, vec![SettingsFormat::Browser]),
@@ -384,6 +387,7 @@ fn test_each_part_has_a_name_of_its_own_where_the_phone_lists_them() {
             stream: false,
             port_wait_s: 0,
             sync: false,
+            sync_alone: false,
         };
         let mut t = network(cell, h);
         assert!(t.n.carry_to_ms(&mut t.fx, c), "{c:?}");
@@ -427,6 +431,7 @@ fn test_the_streaming_players_settings() {
         stream: true,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     let sent = |cell: VnetCell, h: Handset, c: Carry| {
         let mut t = network(cell, h);
@@ -483,6 +488,7 @@ fn test_the_mail_programs_settings() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     let sent = |cell: VnetCell, h: Handset, c: Carry| {
         let mut t = network(cell, h);
@@ -578,6 +584,7 @@ fn test_the_sync_programs_settings() {
         stream: false,
         port_wait_s: 0,
         sync: true,
+        sync_alone: false,
     };
     let sent = |cell: VnetCell, h: Handset, c: Carry| {
         let mut t = network(cell, h);
@@ -610,6 +617,13 @@ fn test_the_sync_programs_settings() {
     assert_eq!(carries(&all), [true; 3]);
     assert!(holds(&all, "mail.operator"));
     assert!(parts <= OTA_Q, "{parts} short messages");
+    // one that has to be made ready first: by themselves alone
+    let alone = Handset {
+        sync_alone: true,
+        ..phone
+    };
+    assert_eq!(sent(cell, alone, Carry::Sync).0, sync);
+    assert_eq!(carries(&sent(cell, alone, Carry::All).0), [false; 3]);
     // a phone that takes none, and a network without the service
     for (cell, h) in [
         (cell, Handset { sync: false, ..phone }),
@@ -635,6 +649,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     let bare = VnetCell {
         internet: ngfxe_emu_core::net_options::Internet::Operator,
@@ -661,6 +676,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
             stream: false,
             port_wait_s: 0,
             sync: false,
+            sync_alone: false,
         },
     );
     assert!(t.n.carry_to_ms(&mut t.fx, Carry::Internet));
@@ -702,6 +718,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     let m = welcome(cp(true));
     assert_eq!(m, [(prov::PORT, ota::message(&s, SettingsFormat::CpMms, 0, imsi).pdu)]);
@@ -716,6 +733,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     });
     assert_eq!(
         m,
@@ -738,6 +756,7 @@ fn test_the_welcome_is_what_the_phone_takes() {
             stream: false,
             port_wait_s: 0,
             sync: false,
+            sync_alone: false,
         })
         .is_empty()
     );
@@ -760,6 +779,7 @@ fn a_phone_that_has_had_the_settings_gets_them_only_when_asked_for() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     let mut first = network(new, h);
     first.register_ms(false, true);
@@ -856,6 +876,7 @@ fn the_settings_are_due_until_the_phone_has_taken_them() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     assert_eq!(due(&network(cell, nothing)), Some(false), "no browser");
     assert_eq!(due(&T::fresh(None)), None, "no internet");
@@ -881,6 +902,7 @@ fn test_settings_named_in_the_script() {
             stream: false,
             port_wait_s: 0,
             sync: false,
+            sync_alone: false,
         },
     );
     for (at, name) in [(100u64, "mms"), (200, "nonsense")] {
@@ -922,6 +944,7 @@ fn the_sync_settings_of_the_older_form_are_a_message_of_their_own() {
         stream: false,
         port_wait_s: 0,
         sync,
+        sync_alone: false,
     };
     let s = Settings::of(&cell(true));
     let all = [

@@ -11,7 +11,7 @@
 
 use ngfxe_desc::content::{
     ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
-    SettingsNote, SettingsOta, Transport, TransportCaps, UserStep,
+    SettingsNote, SettingsOta, SyncCaps, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -280,6 +280,18 @@ const JAVA: JavaPlatform = JavaPlatform {
 
 // --- the builds -----------------------------------------------------------------------------------------------------
 
+/// Synchronised with a PC by infrared.
+static SYNCS_0522: [SyncCaps; 1] = [SyncCaps {
+    transport: Transport::Irda,
+    notes: true,
+    version: None,
+    ev: Ev::c(
+        "run: 05.22's factory die, given a hardware version and started again, with its infrared on and its \
+                      clock set, at its start screen: the PC's message taken by infrared, contacts, meetings, to-dos and notes from the PC, new, changed and \
+                      deleted, and the phone's own to an empty PC",
+    ),
+}];
+
 /// 6020, MCU 05.22.
 pub static RM30_0522: ContentCaps = ContentCaps {
     id: "rm30-v0522",
@@ -288,6 +300,7 @@ pub static RM30_0522: ContentCaps = ContentCaps {
     sw: sw(5, 22, "survey:content (the die rm30-v0522, factory revision 3)"),
     transports: &TRANSPORTS,
     sends: &SENDS,
+    syncs: &SYNCS_0522,
     routes: &ROUTES_0522,
     folders: &FOLDERS_0522,
     limits: LIMITS,

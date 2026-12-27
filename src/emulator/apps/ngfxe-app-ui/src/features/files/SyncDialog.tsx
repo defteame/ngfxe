@@ -2,9 +2,10 @@
 // *Synchronisation…* of a running phone: what the emulated operator's Sync service keeps, which the phone's own Sync
 // program makes the same as its contacts and calendar: how the last synchronisation went, the contacts, the calendar,
 // the to-dos and the notes, files added to them, and all of them saved. A long list shows its first rows until all are
-// asked for; only the dialog's body scrolls. The phone stays in sight beside it: its own menu starts the synchronising.
+// asked for; only the dialog's body scrolls. The phone stays in sight beside it: its own menu starts the synchronising, or,
+// for a phone that synchronises with a computer, the button here.
 
-import { CircleCheckIcon, CircleHelpIcon, FilePlusIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleCheckIcon, CircleHelpIcon, FilePlusIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -20,6 +21,8 @@ import { contactsInOrder, eventsInOrder, NO_NAME, todosInOrder, wallTime } from 
 import { ADD_FILES } from "../../model/files/words";
 import {
   keepsNothing,
+  lastSync,
+  pcGoes,
   SYNC_ACCEPT,
   SYNC_EMPTY,
   SYNC_FEW,
@@ -29,8 +32,11 @@ import {
   SYNC_SHORT,
   SYNC_SETTINGS_IF,
   SYNC_SETTINGS_SEND,
+  SYNC_START,
   SYNC_TITLE,
-  syncLine,
+  syncFirst,
+  syncGoes,
+  syncOver,
   syncRefusedWhy,
   syncUnsure,
   syncUnsureSend,
@@ -92,15 +98,21 @@ export function SyncDialog() {
   const store = useAppStore();
   const open = useApp((s) => s.dialog === "sync");
   const network = useApp((s) => s.phone?.options.network === true);
-  const sent = useApp((s) => s.phone?.face.abilities.sync === "sent");
-  const { stage, counts, kept, at } = useApp((s) => s.sync);
+  const program = useApp((s) => s.phone?.face.abilities.sync);
+  const way = useApp((s) => s.phone?.face.sync_way);
+  const powered = useApp((s) => s.phone?.status.powered !== false);
+  const sync = useApp((s) => s.sync);
+  const { kept, at } = sync;
   const [shown, setShown] = useState<Contact | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const add = useRef<HTMLButtonElement>(null);
   const contacts = useMemo(() => contactsInOrder(kept.contacts), [kept]);
   const events = useMemo(() => eventsInOrder(kept.calendar.events), [kept]);
   const todos = useMemo(() => todosInOrder(kept.calendar.todos), [kept]);
-  const line = syncLine(stage, counts, at === null ? null : wallTime(at).slice(11, 16));
+  const line = lastSync(sync, way?.via, at === null ? null : wallTime(at).slice(11, 16), powered);
+  const goes = pcGoes(sync.pc);
+  // the phone is made ready for its own Sync program, or has to restart for that
+  const air = sync.pc.air === true && (goes || sync.pc.stage === "needs_restart");
   const nothing = keepsNothing(kept);
   return (
     <Dialog
@@ -117,7 +129,8 @@ export function SyncDialog() {
             description: (
               <>
                 {SYNC_HOLDS}
-                {sent ? (
+                {program === undefined || program === "no" ? null : ` ${SYNC_START}`}
+                {program === "sent" || program === "sent_alone" ? (
                   <>
                     {" "}
                     {SYNC_SETTINGS_IF}{" "}
@@ -125,7 +138,8 @@ export function SyncDialog() {
                       <button
                         type="button"
                         onClick={() => {
-                          store.getState().phoneCommand({ cmd: "settings", what: "sync" });
+                          if (program === "sent_alone") store.getState().synchronise({ air: true });
+                          else store.getState().phoneCommand({ cmd: "settings", what: "sync" });
                         }}
                       >
                         {SYNC_SETTINGS_SEND}
@@ -151,6 +165,7 @@ export function SyncDialog() {
             <FilePlusIcon /> {ADD_FILES}
           </Button>
           <Button
+            variant="outline"
             disabled={nothing}
             onClick={() => {
               store.getState().saveSync();
@@ -163,11 +178,36 @@ export function SyncDialog() {
     >
       <div className="flex flex-col gap-4">
         <NetworkNeeded />
+        {way === undefined && !air ? null : (
+          <div className="flex flex-col items-start gap-1.5">
+            <Button
+              variant={goes ? "outline" : "default"}
+              disabled={!network || (sync.stage === "running" && !goes)}
+              onClick={() => {
+                if (goes) store.getState().stopSynchronise();
+                else store.getState().synchronise({ restart: sync.pc.stage === "needs_restart", air });
+              }}
+            >
+              {goes ? (
+                "Cancel"
+              ) : (
+                <>
+                  <RefreshCwIcon /> {syncOver(way?.via, sync.pc)}
+                </>
+              )}
+            </Button>
+            {way === undefined || air || syncGoes(sync) ? null : (
+              <p className="text-note text-muted-foreground">{syncFirst(way.before)}</p>
+            )}
+          </div>
+        )}
         {/* always there, so what comes into it is said */}
         <p role="status" className="flex items-start gap-2 text-body empty:hidden" data-sync-line={line?.tone}>
           {line === null ? null : (
             <>
-              <span className="flex h-(--text-body--line-height) shrink-0 items-center">{MARK[line.tone]}</span>
+              <span className="flex h-(--text-body--line-height) w-icon-sm shrink-0 items-center justify-center">
+                {line.tone === "done" && kept.refused.length > 0 ? MARK.stopped : MARK[line.tone]}
+              </span>
               <span className="min-w-0 wrap-anywhere tabular-nums">{line.text}</span>
             </>
           )}
@@ -183,7 +223,7 @@ export function SyncDialog() {
             <Button
               variant="outline"
               size="sm"
-              disabled={!network || stage === "running"}
+              disabled={!network || syncGoes(sync)}
               onClick={() => {
                 store.getState().sendUnsure();
               }}

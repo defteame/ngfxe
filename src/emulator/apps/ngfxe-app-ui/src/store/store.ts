@@ -1239,6 +1239,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         closesAsked++;
         core.closePhone();
         get().forgetContent();
+        // the operator's Sync service starts with the phone; one a snapshot brings tells what it keeps
+        get().forgetSync();
         // the core was gone: the one in its place has no sound yet, and none of this device's camera and microphone
         if (typeof p.state === "object" && "panicked" in p.state) {
           if (heard !== null) soundTo(get(), heard);

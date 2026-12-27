@@ -41,6 +41,8 @@ pub mod headset;
 pub mod module;
 pub mod received;
 #[cfg(feature = "content")]
+pub mod syncs;
+#[cfg(feature = "content")]
 pub mod tasks;
 
 /// A content kind by its name's extension ([`KINDS`]).

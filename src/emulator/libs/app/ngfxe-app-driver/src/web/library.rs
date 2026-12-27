@@ -299,6 +299,8 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         | Command::DeleteFiles { .. }
         | Command::MakeFolder { .. }
         | Command::StopDelete
+        | Command::Synchronise { .. }
+        | Command::StopSynchronise
         | Command::ClearReceived { .. }
         | Command::Headset { .. }
         | Command::MakeCard { .. }

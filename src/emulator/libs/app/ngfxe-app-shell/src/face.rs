@@ -260,6 +260,7 @@ fn program_of(p: ngfxe_desc::NetProgram) -> FaceProgram {
         ngfxe_desc::NetProgram::No => FaceProgram::No,
         ngfxe_desc::NetProgram::Typed | ngfxe_desc::NetProgram::Chosen(_) => FaceProgram::Typed,
         ngfxe_desc::NetProgram::Sent | ngfxe_desc::NetProgram::SentWith(_) => FaceProgram::Sent,
+        ngfxe_desc::NetProgram::SentAlone => FaceProgram::SentAlone,
     }
 }
 

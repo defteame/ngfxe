@@ -29,6 +29,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     let ota = Handset {
         takes: Some(Takes::Ota),
@@ -37,6 +38,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
         stream: false,
         port_wait_s: 0,
         sync: false,
+        sync_alone: false,
     };
     // its e-mail program finds a server's address only in an APPADDR
     let apart = |poc| Handset {
@@ -75,6 +77,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             stream,
             port_wait_s,
             sync: true,
+            sync_alone: false,
         };
         assert_eq!(of(product, version), by_name, "{product} {version}");
     }
@@ -100,6 +103,7 @@ fn each_phone_is_sent_the_form_its_build_takes() {
             stream: false,
             port_wait_s: 0,
             sync: false,
+            sync_alone: false,
         }
     );
 }

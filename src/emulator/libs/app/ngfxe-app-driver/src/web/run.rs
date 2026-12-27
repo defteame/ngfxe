@@ -114,6 +114,8 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
         | Command::DeleteFiles { .. }
         | Command::MakeFolder { .. }
         | Command::StopDelete
+        | Command::Synchronise { .. }
+        | Command::StopSynchronise
         | Command::ClearReceived { .. }
         | Command::Headset { .. } => post(
             w,

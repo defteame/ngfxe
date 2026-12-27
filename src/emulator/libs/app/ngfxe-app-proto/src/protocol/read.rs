@@ -310,7 +310,7 @@ impl Command {
             | "open_folder" | "save_sound" | "save_text" | "devices" | "close_window" | "hold_close" | "dsp"
             | "audio_queue" | "online" | "storage" | "remove_leftovers" | "clear_data" | "clear_cache"
             | "read_personal" | "stop_personal" | "delete_files" | "make_folder" | "stop_delete" | "clear_received"
-            | "headset" => {
+            | "headset" | "synchronise" | "stop_synchronise" => {
                 return services(&f);
             }
             "make_phone" | "edit_phone" | "copy_phone" | "snapshots" | "name_snapshot" | "remove_snapshot"
@@ -540,6 +540,11 @@ fn services(f: &Fields<'_>) -> Result<Command, JsonError> {
             name: f.string("name")?,
         },
         "stop_delete" => Command::StopDelete,
+        "synchronise" => Command::Synchronise {
+            restart: f.opt_boolean("restart")?.unwrap_or_default(),
+            air: f.opt_boolean("air")?.unwrap_or_default(),
+        },
+        "stop_synchronise" => Command::StopSynchronise,
         "clear_received" => Command::ClearReceived { ids: f.strings("ids")? },
         "headset" => Command::Headset {
             cmd: headset_cmd(f.get("cmd")?)?,

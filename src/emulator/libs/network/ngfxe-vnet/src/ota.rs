@@ -238,6 +238,8 @@ pub struct Handset {
     pub port_wait_s: u8,
     /// It has a Sync program that does.
     pub sync: bool,
+    /// … and that is sent them by themselves alone, not with all the others ([`ngfxe_desc::NetProgram::SentAlone`]).
+    pub sync_alone: bool,
 }
 
 /// A form of settings a phone takes.
@@ -412,7 +414,7 @@ fn plan(h: Handset, c: Carry, on: Services) -> Result<Vec<Part>, &'static str> {
                 Carry::Sync if !h.sync => return Err(NO_SYNC_PROGRAM),
                 Carry::Sync if !sync => return Err(NO_SYNC_SERVICE),
                 Carry::Sync => (false, false, false, true),
-                Carry::All => (mmsc, poc && h.poc, mail && h.mail, sync && h.sync),
+                Carry::All => (mmsc, poc && h.poc, mail && h.mail, sync && h.sync && !h.sync_alone),
             };
             Ok(vec![Part {
                 format: SettingsFormat::Cp(prov::Sec::NetwPin),

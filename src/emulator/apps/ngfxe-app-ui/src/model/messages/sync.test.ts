@@ -3,8 +3,20 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { SyncCounts } from "../../core/types";
-import { changesWords, hasSync, syncLine, syncRefusedWhy, syncUnsure, syncUnsureSend, syncUnsureWhy } from "./sync";
+import type { SyncCounts, SyncStage } from "../../core/types";
+import {
+  changesWords,
+  hasSync,
+  lastSync,
+  SYNC_OFF,
+  SYNC_WAS_OFF,
+  syncFirst,
+  syncLine,
+  syncRefusedWhy,
+  syncUnsure,
+  syncUnsureSend,
+  syncUnsureWhy,
+} from "./sync";
 
 const counts = (store: SyncCounts["store"], some: Partial<SyncCounts>): SyncCounts => ({
   store,
@@ -18,13 +30,16 @@ const counts = (store: SyncCounts["store"], some: Partial<SyncCounts>): SyncCoun
 
 describe("synchronisation's words", () => {
   it("name what may be at the phone, one or more", () => {
-    expect([syncUnsure(1), syncUnsureSend(1)]).toEqual(["Not certain whether this is on the phone", "Send it anyway"]);
+    expect([syncUnsure(1), syncUnsureSend(1)]).toEqual([
+      "Not certain whether this is on the phone",
+      "Send anyway (may double it)",
+    ]);
     expect([syncUnsure(2), syncUnsureSend(2)]).toEqual([
       "Not certain whether these are on the phone",
-      "Send them anyway",
+      "Send anyway (may double them)",
     ]);
-    expect(syncUnsureWhy(1)).toContain("if it is missing there, send it.");
-    expect(syncUnsureWhy(3)).toContain("if they are missing there, send them.");
+    expect(syncUnsureWhy(1)).toMatch(/there twice\. If it is missing, press Send anyway and synchronise again\.$/);
+    expect(syncUnsureWhy(3)).toMatch(/there twice if sent again\. If they are missing, press Send anyway/);
     expect([syncRefusedWhy(1), syncRefusedWhy(2)].map((t) => t.split(",")[0])).toEqual([
       "It is not on the phone",
       "They are not on the phone",
@@ -50,6 +65,10 @@ describe("synchronisation's words", () => {
       "From the phone: 1 note added. The phone did not take 1 contact, 2 calendar entries and 3 notes.",
     );
     expect(changesWords([counts("contacts", {})])).toBe("");
+    // the phone began with its calendar
+    expect(changesWords([counts("calendar", { sent: 2 }), counts("contacts", { sent: 1 })])).toBe(
+      "To the phone: 1 contact, 2 calendar entries.",
+    );
   });
 
   it("say how the last one stands", () => {
@@ -58,7 +77,7 @@ describe("synchronisation's words", () => {
     expect(syncLine("running", [counts("contacts", {}), counts("calendar", {})], null)?.text).toBe(
       "The phone is synchronising its contacts and calendar…",
     );
-    const three = [counts("contacts", {}), counts("calendar", {}), counts("notes", {})];
+    const three = [counts("notes", {}), counts("calendar", {}), counts("contacts", {})];
     expect(syncLine("running", three, null)?.text).toBe("The phone is synchronising its contacts, calendar and notes…");
     expect(syncLine("done", [counts("contacts", {})], "16:42")).toEqual({
       tone: "done",
@@ -71,6 +90,56 @@ describe("synchronisation's words", () => {
     expect(cut?.tone).toBe("stopped");
     expect(cut?.text).toMatch(/^The phone has not answered for two minutes\..* From the phone: 1 contact added\.$/);
     expect(syncLine("ended", [], null)?.text).toMatch(/^The phone stopped before the end\./);
+  });
+
+  it("don't send anyone to the screen of a phone that is off", () => {
+    const line = (stage: "running" | "ended" | "silent" | "done", powered: boolean) =>
+      lastSync({ stage, counts: [], pc: { stage: "none" }, at: null }, undefined, null, powered)?.text;
+    for (const stage of ["running", "ended", "silent"] as const) {
+      expect(line(stage, false)).toBe(SYNC_OFF);
+      expect(line(stage, true)).not.toBe(SYNC_OFF);
+    }
+    expect(line("done", false)).toBe(line("done", true));
+  });
+
+  it("don't call a phone off that is on again", () => {
+    const line = (powered: boolean) =>
+      lastSync(
+        { stage: "none", counts: [], pc: { stage: "failed", why: SYNC_OFF }, at: null },
+        "infrared",
+        null,
+        powered,
+      )?.text;
+    expect([line(false), line(true)]).toEqual([SYNC_OFF, SYNC_WAS_OFF]);
+  });
+
+  it("promises nothing about doubled entries above those the phone may have", () => {
+    const line = (stage: SyncStage, why: string | null, powered: boolean, unsure: string[]) =>
+      lastSync(
+        {
+          stage,
+          counts: [],
+          pc: why === null ? { stage: "none" } : { stage: "failed", why },
+          at: null,
+          kept: { unsure },
+        },
+        "usb",
+        null,
+        powered,
+      )?.text;
+    const cancelled = "Cancelled. Synchronise again when you like: nothing is doubled.";
+    expect(line("ended", null, false, ["Ada"])).toBe("The phone is off. Switch it on, then synchronise again.");
+    expect(line("none", SYNC_OFF, true, ["Ada"])).toBe("The phone was off. Synchronise again.");
+    expect(line("none", cancelled, true, ["Ada"])).toBe("Cancelled. Synchronise again when you like.");
+    expect(line("none", cancelled, true, [])).toBe(cancelled);
+    expect(line("none", "The cable was taken out.", true, ["Ada"])).toBe("The cable was taken out.");
+  });
+
+  it("say what is done on the phone first, its link's own steps before the clock", () => {
+    expect(syncFirst([])).toBe("First set the phone's clock, and leave the phone at its start screen.");
+    expect(syncFirst(["Turn on the phone's infrared: Menu › Infrared"])).toBe(
+      "First turn on the phone's infrared: Menu › Infrared. Set its clock too, and leave it at its start screen.",
+    );
   });
 
   it("are for a phone with a Sync program", () => {

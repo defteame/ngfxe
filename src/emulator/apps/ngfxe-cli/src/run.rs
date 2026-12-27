@@ -41,7 +41,7 @@ use ngfxe_emu_proto::payload::{ExitKind, OpenStage};
 use ngfxe_emu_session::dsp::DspRequest;
 use ngfxe_emu_session::open::media;
 use ngfxe_emu_session::replay::player;
-use ngfxe_emu_session::{GuestDuration, RunStop, Session};
+use ngfxe_emu_session::{GuestDuration, OpenError, RunStop, Session};
 use ngfxe_host::clock::{HostTime, Native as NativeTime, Sleep as _};
 use ngfxe_host::console::{Console, To};
 use ngfxe_host::files::{self, Appender, Native, ReadError};
@@ -502,33 +502,7 @@ fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<
     }
     let mut s = match Session::open(o.clone(), ins) {
         Ok(s) => s,
-        Err(e) => {
-            if let (Some(p), true) = (&o.outputs.audio_out, e.stage < OpenStage::AudioOut) {
-                drop(out.files.audio.take());
-                let _ = files::create(p.as_str());
-            }
-            let code = crate::code_of(e.exit);
-            if out.print.json {
-                let printed: Vec<_> = e.printed.iter().map(|l| (format!("{:?}", l.stream), &l.text)).collect();
-                crate::json::line(
-                    con,
-                    &json!({"Refused": {"stage": format!("{:?}", e.stage), "printed": printed, "lines": e.lines, "exit": code}}),
-                );
-            } else {
-                for l in &e.printed {
-                    con.line(to(l.stream), &l.text);
-                }
-                con.flush(); // stdout waits in a buffer and stderr does not: the refusal comes last
-                for (k, l) in e.lines.iter().enumerate() {
-                    if k == 0 {
-                        con.line(To::Err, &format!("ngfxe run: {l}"));
-                    } else {
-                        con.line(To::Err, l);
-                    }
-                }
-            }
-            return code;
-        }
+        Err(e) => return refused(con, &mut out, &o, &e),
     };
     // the MDI transcript from the open on, before the first run: the file covers the whole run
     if out.files.mdit.is_some() {
@@ -544,6 +518,37 @@ fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<
         return code;
     }
     opened(con, s, &o, front, log, out, &clock)
+}
+
+/// Says why the session was not opened; the exit code. Apart from [`session`], whose frame would grow past clippy's stack
+/// threshold.
+#[inline(never)]
+fn refused(con: &mut Console, out: &mut Out, o: &SessionOptions, e: &OpenError) -> u8 {
+    if let (Some(p), true) = (&o.outputs.audio_out, e.stage < OpenStage::AudioOut) {
+        drop(out.files.audio.take());
+        let _ = files::create(p.as_str());
+    }
+    let code = crate::code_of(e.exit);
+    if out.print.json {
+        let printed: Vec<_> = e.printed.iter().map(|l| (format!("{:?}", l.stream), &l.text)).collect();
+        crate::json::line(
+            con,
+            &json!({"Refused": {"stage": format!("{:?}", e.stage), "printed": printed, "lines": e.lines, "exit": code}}),
+        );
+    } else {
+        for l in &e.printed {
+            con.line(to(l.stream), &l.text);
+        }
+        con.flush(); // stdout waits in a buffer and stderr does not: the refusal comes last
+        for (k, l) in e.lines.iter().enumerate() {
+            if k == 0 {
+                con.line(To::Err, &format!("ngfxe run: {l}"));
+            } else {
+                con.line(To::Err, l);
+            }
+        }
+    }
+    code
 }
 
 /// The --install files queued on the open session, into --install-into's folder where one is named (a folder it can't

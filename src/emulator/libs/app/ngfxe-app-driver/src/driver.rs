@@ -313,6 +313,9 @@ pub struct Phone<E: Opens> {
     /// What the PC could not take yet, because it is still being made ([`PcOut::late`]): the phone stands still, and it
     /// is given the same again.
     pc_late: Option<Box<PcIn>>,
+    /// What the PC module said last of the phone's Sync service: whether the next exchange brings it a copy, and whether it
+    /// has one.
+    pc_sync: ngfxe_app_model::content::cable::SyncTurn,
     /// What came out of its connector for the USB cable.
     made_room: Option<pc::MadeRoom>,
     /// The USB cable is out for a moment, so that the phone notices it: when it goes in again, guest nanoseconds.
@@ -542,6 +545,7 @@ impl<E: Opens> Phone<E> {
             pc_seen: Default::default(),
             pc_off_at: Default::default(),
             pc_late: None,
+            pc_sync: Default::default(),
             made_room: None,
             cable_back: None,
             fast: false,
@@ -1023,6 +1027,7 @@ impl<E: Opens> Phone<E> {
                     stream_taken: self.s.handset().stream,
                     sync: self.has_sync(),
                     sync_taken: self.s.handset().sync,
+                    sync_alone: self.s.handset().sync_alone,
                     phone: self.settings_form(),
                     note: self.s.settings_note().map(|n| NoteWords {
                         received: n.received,
@@ -1080,7 +1085,7 @@ impl<E: Opens> Phone<E> {
             }
             // entries for the phone's Sync program: with the operator's Sync service until the phone synchronises
             PhoneCmd::Sync { entries, again } => {
-                let (send, notice) = ngfxe_app_model::sync::sync_in(self.has_sync(), &entries);
+                let (send, notice) = ngfxe_app_model::sync::sync_in(self.has_sync(), self.pc_sync.out, &entries);
                 if send {
                     self.s.command(Command::SyncIn { entries, again });
                 }

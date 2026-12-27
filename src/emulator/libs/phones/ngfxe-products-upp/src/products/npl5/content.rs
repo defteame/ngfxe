@@ -12,7 +12,7 @@
 
 use ngfxe_desc::content::{
     ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
-    SettingsNote, SettingsOta, Transport, TransportCaps, UserStep,
+    SettingsNote, SettingsOta, SyncCaps, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -160,6 +160,19 @@ const NOTE: SettingsNote = SettingsNote {
 const NOTE_EV: &str =
     "ngfxe:tests/scenarios/menus/npl5.toml (settings-in on npl5-v0317: the note, then Options, Save) [C:run]";
 
+/// Synchronised with a PC by infrared.
+static SYNCS_0317: [SyncCaps; 1] = [SyncCaps {
+    transport: Transport::Irda,
+    notes: true,
+    version: None,
+    ev: Ev::c(
+        "run: 3.17's factory die, given a hardware version and started again, with its infrared on and its \
+                      clock set, at its start screen: the PC's message taken by infrared, contacts, meetings, to-dos and notes from the PC, new, changed and \
+                      deleted, and the phone's own to an empty PC; the version was 0000, assumed: no document at hand has \
+                      its board's, and the phone only names it to the PC in its description of itself",
+    ),
+}];
+
 /// 5140, MCU 3.17.
 pub static NPL5_0317: ContentCaps = ContentCaps {
     id: "npl5-v0317",
@@ -172,6 +185,7 @@ pub static NPL5_0317: ContentCaps = ContentCaps {
     ),
     transports: &TRANSPORTS,
     sends: &SENDS,
+    syncs: &SYNCS_0317,
     routes: &ROUTES_0317,
     folders: &FOLDERS_0317,
     limits: LIMITS_0317,

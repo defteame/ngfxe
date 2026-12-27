@@ -111,10 +111,12 @@ impl VirtualPc {
     /// (nanoseconds) and step; the links the phone can be met on (`live`, bits as the constructor's `links`) and those whose
     /// cable the PC holds (`held`, bits); the phone's `bytes` (a `Uint8Array` a link) and the `notes` on waiting work (an
     /// array of strings a link), both in the bits' order; the links a restore re-plugged (`replugged`, bits); whether there
-    /// is a SIM `card` in the phone. Returns
-    /// `{ out, want, there, cable_in, cable_again, cable_free, lines, busy }`: the PC's bytes for each link, the links it
+    /// is a SIM `card` in the phone; the phone's Sync `service`, where the last exchange asked for it (`PcModule::lent`). Returns
+    /// `{ out, want, there, cable_in, cable_again, cable_free, sync_asks, sync_out, sync_back, lines, busy }`: the PC's bytes for each link, the links it
     /// wants and those it is there on with no work (bits), whether the USB cable goes into the phone now, whether it goes
-    /// out and in again because the phone has not noticed it, whether nothing needs it any more, lines for the phone's log,
+    /// out and in again because the phone has not noticed it, whether nothing needs it any more, what its Sync service has to do with
+    /// the PC (`SyncTurn`: whether the next exchange brings a copy, whether the PC has one, what became of it), lines for the
+    /// phone's log,
     /// and whether it has work left (then the machine module calls it again next slice).
     ///
     /// # Errors
@@ -133,7 +135,11 @@ impl VirtualPc {
         notes: &Array,
         replugged: u8,
         card: bool,
+        service: Option<Vec<u8>>,
     ) -> Result<Object, JsValue> {
+        if let Some(s) = service {
+            self.m.lent(&s);
+        }
         let seen: [Seen; LINKS] = core::array::from_fn(|k| {
             let (at, bit) = (k as u32, 1 << k);
             Seen {
@@ -160,6 +166,11 @@ impl VirtualPc {
         Reflect::set(&o, &"cable_in".into(), &JsValue::from_bool(x.cable_in))?;
         Reflect::set(&o, &"cable_again".into(), &JsValue::from_bool(x.cable_again))?;
         Reflect::set(&o, &"cable_free".into(), &JsValue::from_bool(x.cable_free))?;
+        Reflect::set(&o, &"sync_asks".into(), &JsValue::from_bool(x.sync.asks))?;
+        Reflect::set(&o, &"sync_out".into(), &JsValue::from_bool(x.sync.out))?;
+        if let Some(s) = x.sync.back {
+            Reflect::set(&o, &"sync_back".into(), &Uint8Array::from(s.as_slice()))?;
+        }
         let lines: Array = x.lines.iter().map(|l| JsValue::from_str(l)).collect();
         Reflect::set(&o, &"lines".into(), &lines)?;
         Reflect::set(&o, &"busy".into(), &JsValue::from_bool(self.m.busy()))?;
@@ -247,6 +258,23 @@ impl VirtualPc {
     pub fn deleted(&mut self) -> Vec<String> {
         let ended = self.m.files_deleted();
         ended.iter().filter_map(|d| serde_json::to_string(d).ok()).collect()
+    }
+
+    /// Synchronises the phone's contacts and calendar with its operator's Sync service, over its cable or infrared.
+    /// `restart`: the person agreed to the restart it needs first. `air`: it is only made ready for its own Sync program.
+    pub fn synchronise(&mut self, restart: bool, air: bool) {
+        self.m.synchronise(restart, air);
+    }
+
+    /// Stops that.
+    pub fn stop_synchronise(&mut self) {
+        self.m.stop_synchronise();
+    }
+
+    /// How it goes (the protocol's `PcSync` as JSON), when that changed since the last call.
+    #[must_use]
+    pub fn synchronised(&mut self) -> Option<String> {
+        self.m.synchronised().and_then(|v| serde_json::to_string(&v).ok())
     }
 
     /// The files the phone sent (the protocol's `ReceivedView` as JSON), when they changed since the last call.

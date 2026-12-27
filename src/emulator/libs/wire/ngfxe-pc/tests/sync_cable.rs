@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! [`Job::Sync`] over the FBUS cable against scripted phones: one whose OBEX server is reached through a pipe that it
-//! asks the PC to open, one without a hardware version, and one whose server never joins. The sessions themselves are
-//! `src/sync/tests.rs`'s, the same for every link.
+//! asks the PC to open, one without a hardware version, one whose server never joins, and one that says nothing more once
+//! the session has begun. The sessions themselves are `src/sync/tests.rs`'s, the same for every link.
 
 #[path = "support/phone.rs"]
 mod phone;
@@ -31,6 +31,7 @@ enum Lacks {
     Nothing,
     Version,
     Server,
+    Words,
 }
 
 /// A pipe message to the PC from the object `from`.
@@ -45,8 +46,12 @@ fn synchronise(lacks: Lacks) -> (Result<Outcome, JobError>, Vec<u8>, Vec<Vec<u8>
     let seen = Rc::clone(&asked);
     let mut stream = ObexStream::new();
     let mut size = 0;
+    let mut mute = false;
     let mut phone = Phone::new(Box::new(move |typ, p, _| {
         let say = |status: u8| pipe(SERVER, 0x00, 0x60, &[0x05, 0x00, 0x00, 0x00, status]);
+        if mute {
+            return None;
+        }
         Some(match (typ, p.get(3)) {
             (0x1B, Some(0x07)) if lacks == Lacks::Version => vec![(0x1B, vec![0x01, 0x43, 0x00, 0x08, 0x01, 0x00])],
             (0x1B, Some(0x07)) => vec![(
@@ -75,6 +80,10 @@ fn synchronise(lacks: Lacks) -> (Result<Outcome, JobError>, Vec<u8>, Vec<Vec<u8>
                 let mut a = Vec::new();
                 for pkt in stream.feed(&p[5..]) {
                     seen.borrow_mut().push(pkt[0]);
+                    if lacks == Lacks::Words && pkt[0] == obex::PUT {
+                        mute = true;
+                        return None;
+                    }
                     let answer = match pkt[0] {
                         obex::CONNECT => {
                             let h = obex::headers(&pkt[7..]);
@@ -109,7 +118,7 @@ fn synchronise(lacks: Lacks) -> (Result<Outcome, JobError>, Vec<u8>, Vec<Vec<u8>
             timeout: Duration::from_secs(10),
         })
         .expect("a job for the cable");
-    let ups = run_fbus(&mut pc, &mut phone, Duration::from_secs(120));
+    let ups = run_fbus(&mut pc, &mut phone, Duration::from_secs(180));
     let of_pipe = phone.sent(0xD9).into_iter().map(|g| g.payload().to_vec());
     let r = finished(&ups, job).clone();
     let asked = asked.borrow().clone();
@@ -144,6 +153,14 @@ fn without_a_version_nothing_is_begun() {
     let (r, asked, said) = synchronise(Lacks::Version);
     assert_eq!(r, Ok(Outcome::Synced(Synced::NoVersion)));
     assert_eq!((asked.len(), said.len()), (0, 0));
+}
+
+/// What it was sent may be on it already: another end than that of a phone nobody has met.
+#[test]
+fn a_phone_that_says_nothing_more_left_in_the_middle() {
+    let (r, asked, _) = synchronise(Lacks::Words);
+    assert_eq!(r, Ok(Outcome::Synced(Synced::Ended)));
+    assert_eq!(asked, [obex::CONNECT, obex::PUT]);
 }
 
 #[test]

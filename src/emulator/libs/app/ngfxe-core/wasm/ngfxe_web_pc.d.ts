@@ -18,8 +18,9 @@ export function initSync(
 
 /** What an exchange returns: the PC's bytes for the phone on each link, the links it wants and those it is there on with no
  *  work (bits: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB), whether the USB cable goes into the phone now, whether it goes out and
- *  in again because the phone has not noticed it, whether nothing needs it any more, its step messages for the phone's
- *  log, and whether it has work. */
+ *  in again because the phone has not noticed it, whether nothing needs it any more, whether the next exchange is to bring a
+ *  copy of the phone's Sync service, whether it has one, what became of it, its step messages for the phone's log, and
+ *  whether it has work. */
 export interface PcAnswer {
   out: Uint8Array[];
   want: number;
@@ -27,6 +28,9 @@ export interface PcAnswer {
   cable_in: boolean;
   cable_again: boolean;
   cable_free: boolean;
+  sync_asks: boolean;
+  sync_out: boolean;
+  sync_back?: Uint8Array;
   lines: string[];
   busy: boolean;
 }
@@ -66,6 +70,7 @@ export class VirtualPc {
     notes: string[][],
     replugged: number,
     card: boolean,
+    service: Uint8Array | undefined,
   ): PcAnswer;
   /** The queue (the protocol's `ContentView`, JSON) when it changed since the last call. */
   view(): string | undefined;
@@ -90,6 +95,13 @@ export class VirtualPc {
   deleting(): string | undefined;
   /** The deletes that ended since the last call (each the protocol's `FilesDeleted`, JSON). */
   deleted(): string[];
+  /** Synchronises the phone's contacts and calendar with its operator's Sync service, over its cable or infrared.
+   *  `restart`: the person agreed to the restart it needs first. `air`: it is only made ready for its own Sync program. */
+  synchronise(restart: boolean, air: boolean): void;
+  /** Stops that. */
+  stop_synchronise(): void;
+  /** How it goes (the protocol's `PcSync`, JSON) when that changed since the last call. */
+  synchronised(): string | undefined;
   /** The files the phone sent (the protocol's `ReceivedView`, JSON) when they changed since the last call. */
   received(): string | undefined;
   /** Lets files the phone sent go. */

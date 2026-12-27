@@ -291,6 +291,22 @@ pub struct SendCaps {
     pub ev: Ev,
 }
 
+/// A transport a PC keeps the phone's contacts and calendar the same as its own by (SyncML over OBEX): the PC begins, and
+/// the phone's software is the client.
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct SyncCaps {
+    /// The transport.
+    pub transport: Transport,
+    /// Its notes too.
+    pub notes: bool,
+    /// The hardware version of its board, where a document at hand has it: for a phone that has none, which would not
+    /// synchronise.
+    pub version: Option<&'static str>,
+    /// The runs in which the two were made the same.
+    pub ev: Ev,
+}
+
 /// One kind of content over one transport.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -456,6 +472,10 @@ pub struct ContentCaps {
     /// phone on these.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "<[_]>::is_empty"))]
     pub sends: &'static [SendCaps],
+    /// The transports its contacts and calendar are synchronised with a PC's by, the preferred one first (none where it was
+    /// not seen to).
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "<[_]>::is_empty"))]
+    pub syncs: &'static [SyncCaps],
     /// Every route, the preferred ones of each kind first.
     pub routes: &'static [Route],
     /// Its predefined folders.

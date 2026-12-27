@@ -51,7 +51,7 @@ import { endSays, waitsForPerson } from "../model/content/says";
 import { EXPORT_INSTANCE } from "../model/files/words";
 import { importWords } from "../model/library/importWords";
 import { failureHint, PHONE_FAILED } from "../model/status/failureWords";
-import { syncLine } from "../model/messages/sync";
+import { lastSync, syncGoes } from "../model/messages/sync";
 import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
 import { HELD_TOAST_MS, heldHint, heldToast, NO_OUTPUT } from "../model/status/heldWords";
 import { noticeSubject } from "../model/status/noticeSubject";
@@ -281,9 +281,15 @@ export function Toasts() {
           },
         });
       }
+      // how the phone's last synchronisation ended: said in its dialog, or over with the next one
+      const begun = syncGoes(s.sync) && !syncGoes(before.sync);
+      if ((s.dialog === "sync" && before.dialog !== "sync") || begun) toast.dismiss(SYNC_TOAST);
+      // what waited for it, said or still to be said
+      if (begun) toast.dismiss(subjectToast("sync"));
       // the phone's synchronisation seen to end, unless its dialog says so
-      if (s.sync !== before.sync && before.sync.stage === "running" && s.sync.stage !== "running" && s.phone) {
-        const line = s.dialog === "sync" ? null : syncLine(s.sync.stage, s.sync.counts, null);
+      if (s.sync !== before.sync && syncGoes(before.sync) && !syncGoes(s.sync) && s.phone) {
+        const line =
+          s.dialog === "sync" ? null : lastSync(s.sync, s.phone.face.sync_way?.via, null, s.phone.status.powered);
         if (line !== null)
           (line.tone === "done" ? toast.info : toast.warning)(line.text, {
             id: SYNC_TOAST,
@@ -311,7 +317,11 @@ export function Toasts() {
       const n = s.notice;
       if (n !== before.notice && n !== null) {
         const subject = noticeSubject(n.text);
-        if (n.answers) (n.error ? toast.error : toast.info)(n.text, { duration: noticeMs(n.text, true) });
+        if (n.answers)
+          (n.error ? toast.error : toast.info)(n.text, {
+            duration: noticeMs(n.text, true),
+            ...(subject === "sync" ? { id: subjectToast(subject) } : {}),
+          });
         else if (n.error) {
           // after the step that said it: the stop dialog, open again, may state it
           const t = setTimeout(() => {

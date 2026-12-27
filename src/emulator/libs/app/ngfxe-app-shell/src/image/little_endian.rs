@@ -13,7 +13,7 @@ use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_fw_mcu::ident::IdentError;
 use ngfxe_fw_mcu::tiku::header;
 
-use super::{ImageMachine, ResolveError, send_ways, sends_files, special_texts, takes};
+use super::{ImageMachine, ResolveError, send_ways, sends_files, special_texts, sync_way, takes};
 
 /// Where these images are linked: flash address 0.
 const LINK_BASE: u32 = 0;
@@ -83,6 +83,7 @@ fn resolved(
         send_ways: content.map(send_ways).unwrap_or_default(),
         sends: content.and_then(sends_files),
         takes: content.and_then(takes),
+        sync_way: content.and_then(sync_way),
         files: content.is_some(),
         // every board of the family has the slot (`ngfxe-products-tiku`'s `rh12::MMC`)
         card_slot: true,

@@ -303,6 +303,9 @@ impl ngfxe_app_driver::driver::Host for PageHost {
             self.loads = None;
         }
         let pc = self.pc.as_mut()?;
+        if let Some(s) = &x.service {
+            pc.lent(s);
+        }
         let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links, x.card);
         Some(ngfxe_app_driver::driver::PcOut {
             exchanged,
@@ -716,7 +719,7 @@ fn at_start(test: &str, build: &str, die: &Path, left: &Left) -> Page {
         while page.now() < Duration::from_millis(ms + 200) {
             page.step();
             if page.h.log.iter().any(|l| l.contains("the phone gives a PC no ")) {
-                return Some((ms, page));
+                return Some((ms, Box::new(page))); // boxed: a phone more would make this frame too large
             }
         }
         None

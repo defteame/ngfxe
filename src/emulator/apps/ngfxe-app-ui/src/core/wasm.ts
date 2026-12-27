@@ -285,6 +285,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         return ng.on("sync", (e) => {
           emit({ stage: e.stage, counts: e.counts, kept: e.kept ?? null });
         });
+      case "pcSync":
+        return ng.on("pc_sync", (e) => {
+          emit(untag(e));
+        });
       case "cameraPreview":
         return ng.on("camera_preview", (e) => {
           emit({ width: e.width, height: e.height, rgb: e.rgb });
@@ -752,6 +756,12 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     makeFolder: (into, name) => ng.makeFolder(into, name),
     stopDelete: () => {
       ng.stopDelete();
+    },
+    synchronise: (how) => {
+      ng.synchronise(how);
+    },
+    stopSynchronise: () => {
+      ng.stopSynchronise();
     },
     // the desktop's page runs no module of its own: its core's host decodes
     ...(inDesktop() ? hostPictures(ng) : { pictures: browserPictures() }),

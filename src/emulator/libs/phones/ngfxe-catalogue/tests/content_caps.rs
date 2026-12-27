@@ -206,6 +206,27 @@ fn a_symbian_app_kept_as_a_file_is_not_installed() {
     assert!(!c.has_a_place_for(ContentKind::SymbianApp));
 }
 
+/// The builds synchronised with a PC in a run, and by which link; no other build is offered it.
+#[test]
+fn the_builds_that_synchronise_with_a_pc_are_the_ones_seen_to() {
+    let mut syncs: Vec<(&str, Vec<Transport>)> = ngfxe_catalogue::caps::all()
+        .filter(|c| !c.syncs.is_empty())
+        .map(|c| (c.id, c.syncs.iter().map(|s| s.transport).collect()))
+        .collect();
+    syncs.sort_by_key(|s| s.0);
+    let want: Vec<_> = [
+        ("npl5-v0317", vec![Transport::Irda], true),
+        ("rh12-v0550", vec![Transport::Usb], cfg!(feature = "tiku")),
+        ("rh20-0634", vec![Transport::Irda], true),
+        ("rm30-v0522", vec![Transport::Irda], true),
+    ]
+    .into_iter()
+    .filter(|w| w.2)
+    .map(|w| (w.0, w.1))
+    .collect();
+    assert_eq!(syncs, want);
+}
+
 /// The caps serialise (`ngfxe-desc`'s `serde` feature), so a family's caps can be shipped as data: each build's id,
 /// designator, version, routes and limits, each fact with its tag and citation (a survey's, or the build's own record).
 #[test]
@@ -227,6 +248,17 @@ fn the_caps_serialise() {
             "{}",
             c.id
         );
+    }
+}
+
+/// The hardware version a phone without one is given is that of its product's first board that has one.
+#[test]
+fn a_phone_is_given_its_board_s_version() {
+    for p in ngfxe_catalogue::CATALOGUE.products() {
+        let known = p.boards.iter().find_map(|b| b.hwid.value()).map(|h| h.first);
+        for s in p.builds.iter().filter_map(|b| b.content).flat_map(|c| c.syncs) {
+            assert_eq!(s.version, known, "{}", p.designator);
+        }
     }
 }
 
@@ -284,7 +316,7 @@ fn without_member(s: &str, key: &str) -> String {
 fn the_seven_builds_caps_serialise_as_they_did() {
     for (id, len, fnv) in [
         ("rh20-0408", 0x2532, 0xE35D_9675_B33E_5040),
-        ("rh20-0634", 0x26DD, 0x7D9D_8918_EA1B_5952),
+        ("rh20-0634", 0x288D, 0x85F9_A295_AF17_9BDA),
         ("rm37-0310", 0x2397, 0x0AC2_44E5_4B7E_7B9A),
         ("rm37-0410", 0x2595, 0xDD0B_1091_BA96_7DAE),
         ("rm37-0420", 0x2595, 0x3BD6_9ED7_F266_2CCE),

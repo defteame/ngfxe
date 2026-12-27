@@ -476,6 +476,14 @@ export class MockCore implements NgfxeCore {
     // nothing is deleted
   }
 
+  synchronise(): void {
+    this.emit({ type: "pc_sync", stage: "failed", why: "the mock's phones have no contacts" });
+  }
+
+  stopSynchronise(): void {
+    // nothing is synchronised
+  }
+
   cancelBuild(): void {
     // nothing is built
   }

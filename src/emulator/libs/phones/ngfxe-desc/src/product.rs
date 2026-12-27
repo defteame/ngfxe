@@ -538,13 +538,22 @@ pub enum NetProgram {
     /// As [`Self::Sent`], and what a person has to know at the program's first opening, in whole sentences: an app
     /// says them.
     SentWith(&'static str),
+    /// As [`Self::Sent`], by a phone that has to have a hardware version before the program runs: without one the phone
+    /// starts again or goes off in the middle. So these settings go by themselves alone, once an app has seen to that.
+    SentAlone,
 }
 
 impl NetProgram {
     /// Whether it takes the operator's settings over the air.
     #[must_use]
     pub const fn sent(self) -> bool {
-        matches!(self, NetProgram::Sent | NetProgram::SentWith(_))
+        matches!(self, NetProgram::Sent | NetProgram::SentWith(_) | NetProgram::SentAlone)
+    }
+
+    /// Whether they go to it by themselves alone.
+    #[must_use]
+    pub const fn alone(self) -> bool {
+        matches!(self, NetProgram::SentAlone)
     }
 
     /// What a person has to know at its first opening, where there is something.

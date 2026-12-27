@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use js_sys::{Array, Float64Array, Function, Reflect, Uint8Array};
-use ngfxe_app_model::content::cable::{Exchanged, Seen};
+use ngfxe_app_model::content::cable::{Exchanged, Seen, SyncTurn};
 use ngfxe_app_proto::protocol::sound_ring::carry;
 use ngfxe_app_proto::protocol::{Event, SoundAsk};
 use ngfxe_emu_proto::PcmHeader;
@@ -579,9 +579,10 @@ impl Host for Services {
     /// The PC module's hook, called with the slice's news: the guest time and step (`BigInt`s), the links the phone can be
     /// met on and those the PC holds (bits: 1 FBUS, 2 IrDA, 4 Bluetooth, 8 USB), the phone's bytes on each (an array of
     /// `Uint8Array`s in that order), the notes on each (an array of arrays of strings), the links a restore re-plugged
-    /// (bits), whether there is a SIM card in the phone, and whether a link the PC is there on is opened now
-    /// ([`PcIn::opens`], which the PC module has no use for); it answers `{ out, want, there, cable_in, cable_again,
-    /// cable_free, lines, busy }` (the PC module's `VirtualPc.exchange`), or `late: true` beside them while that module is
+    /// (bits), whether there is a SIM card in the phone, the operator's Sync service where the last answer asked for it (a
+    /// `Uint8Array`, empty without one), and whether a link the PC is there on is opened now ([`PcIn::opens`], which the PC
+    /// module has no use for); it answers `{ out, want, there, cable_in, cable_again, cable_free, sync_asks, sync_out,
+    /// sync_back, lines, busy }` (the PC module's `VirtualPc.exchange`), or `late: true` beside them while that module is
     /// still loading ([`PcOut::late`]). The hook calls nothing of this module: the core is borrowed while it runs.
     fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
         let hook = self.pc_hook.as_ref()?;
@@ -598,6 +599,8 @@ impl Host for Services {
         args.push(&notes);
         args.push(&JsValue::from(bits(|l| l.replugged)));
         args.push(&JsValue::from_bool(x.card));
+        let service = x.service.as_deref();
+        args.push(&service.map_or(JsValue::UNDEFINED, |s| Uint8Array::from(s).into()));
         args.push(&JsValue::from_bool(x.opens));
         let r = match hook.apply(&JsValue::NULL, &args) {
             Ok(r) if r.is_object() => r,
@@ -631,6 +634,11 @@ impl Host for Services {
                 cable_in: field("cable_in").as_bool().unwrap_or(false),
                 cable_again: field("cable_again").as_bool().unwrap_or(false),
                 cable_free: field("cable_free").as_bool().unwrap_or(false),
+                sync: SyncTurn {
+                    asks: field("sync_asks").as_bool().unwrap_or(false),
+                    out: field("sync_out").as_bool().unwrap_or(false),
+                    back: field("sync_back").dyn_into::<Uint8Array>().ok().map(|a| a.to_vec()),
+                },
                 lines,
             },
             busy: field("busy").as_bool().unwrap_or(false),

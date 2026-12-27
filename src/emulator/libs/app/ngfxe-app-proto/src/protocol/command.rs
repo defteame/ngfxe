@@ -1432,6 +1432,24 @@ pub enum Command {
     },
     /// Stops the delete that waits or is under way ([`Event::FilesDeleted`] says so).
     StopDelete,
+    /// Synchronises the running phone's contacts and calendar with what its operator's Sync service keeps, over a cable or
+    /// infrared, as a PC does ([`crate::face::Face::sync_way`]): [`Event::PcSync`] says how it goes, [`Event::Sync`] what
+    /// changed. One at a time.
+    Synchronise {
+        /// The person agreed to the restart the phone needs first (`PcSync`'s `needs_restart`): it gets what it lacks and
+        /// switches itself off. The page switches it on, and asks again without this.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        restart: bool,
+        /// The phone's own Sync program is to synchronise, over the network (a face whose `sync` is `sent_alone`): the phone
+        /// is only made ready for the settings. `PcSync`'s `ready` says that it is, and the page then asks for them.
+        #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+        #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+        air: bool,
+    },
+    /// Stops the synchronisation that waits or is under way ([`Event::PcSync`] answers). Nothing is lost or doubled: the
+    /// next one compares everything.
+    StopSynchronise,
     /// Stops the save or export of a phone's files under way ([`Event::FilesSaved`] says it was cancelled).
     CancelFiles {
         /// The phone's key, or empty.

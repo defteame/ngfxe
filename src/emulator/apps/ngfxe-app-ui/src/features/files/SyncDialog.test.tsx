@@ -117,6 +117,108 @@ describe("Synchronisation", () => {
     expect(within(dialog).getByRole("region", { name: "Contacts (2)" })).toBeInTheDocument();
   });
 
+  it("synchronises the phone with the computer, and says how that goes", async () => {
+    const { h, core, dialog } = await opened();
+    const user = userEvent.setup();
+    const [begin, stop] = [vi.fn(), vi.fn()];
+    [h.core.synchronise, h.core.stopSynchronise] = [begin, stop];
+    const line = within(dialog).getByRole("status");
+    expect(within(dialog).getByText(/^First set the phone's clock/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Synchronise over the USB cable" }));
+    expect(begin).toHaveBeenCalledOnce();
+    act(() => {
+      core.emitPcSync({ stage: "running" });
+    });
+    expect(line).toHaveTextContent("Synchronising over the USB cable…");
+    expect(within(dialog).queryByText(/^First set the phone's clock/)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(stop).toHaveBeenCalledOnce();
+    act(() => {
+      core.emitPcSync({ stage: "failed", why: "The phone isn't ready." });
+    });
+    expect(line).toHaveTextContent("The phone isn't ready.");
+    expect(within(dialog).getByText(/^First set the phone's clock/)).toBeInTheDocument();
+    act(() => {
+      core.emitPcSync({ stage: "done" });
+      core.emitSync({
+        stage: "done",
+        counts: [{ store: "contacts", ...NONE, sent: 1 }],
+        kept: kept([contact(1, "Ann")]),
+      });
+    });
+    expect(line).toHaveTextContent(
+      /^Synchronised at \d\d:\d\d\. To the phone: 1 contact\. The phone shows a result: press OK there/,
+    );
+    // the phone's own program is at it: one at a time
+    act(() => {
+      core.emitSync({ stage: "running", counts: [], kept: null });
+    });
+    expect(line).toHaveTextContent("The phone is synchronising…");
+    expect(within(dialog).getByRole("button", { name: "Synchronise over the USB cable" })).toBeDisabled();
+  });
+
+  it("restarts a phone that needs it first only once the person agrees", async () => {
+    const { h, core, dialog } = await opened();
+    const user = userEvent.setup();
+    const [begin, stop] = [vi.fn(), vi.fn()];
+    [h.core.synchronise, h.core.stopSynchronise] = [begin, stop];
+    const line = within(dialog).getByRole("status");
+    const why =
+      "The phone has to restart once before it can synchronise. Save what you're writing first: an unsaved text and a running game are lost.";
+    act(() => {
+      core.emitPcSync({ stage: "needs_restart", why });
+    });
+    expect(line).toHaveTextContent(why);
+    expect(begin).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Restart and synchronise" }));
+    expect(begin.mock.calls).toEqual([[{ restart: true, air: false }]]);
+    act(() => {
+      core.emitPcSync({ stage: "restarting" });
+    });
+    expect(line).toHaveTextContent("The phone is restarting…");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it("makes a phone ready before its Sync settings go, where it needs that", async () => {
+    const { h, core, dialog } = await opened();
+    const user = userEvent.setup();
+    const begin = vi.fn();
+    h.core.synchronise = begin;
+    const cmd = vi.spyOn(h.core, "command");
+    act(() => {
+      h.store.setState(({ phone }) =>
+        phone === null
+          ? {}
+          : {
+              phone: {
+                ...phone,
+                face: { ...phone.face, abilities: { ...phone.face.abilities, sync: "sent_alone" as const } },
+              },
+            },
+      );
+    });
+    await user.click(within(dialog).getByRole("button", { name: "send them first" }));
+    expect(begin.mock.calls).toEqual([[{ air: true }]]);
+    act(() => {
+      core.emitPcSync({ stage: "running", air: true });
+    });
+    const line = within(dialog).getByRole("status");
+    expect(line).toHaveTextContent("Checking the phone…");
+    act(() => {
+      core.emitPcSync({ stage: "needs_restart", why: "The phone has to restart once.", air: true });
+    });
+    expect(cmd).not.toHaveBeenCalled();
+    expect(within(dialog).queryByText(/^First set the phone's clock/)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Restart the phone" }));
+    expect(begin).toHaveBeenLastCalledWith({ restart: true, air: true });
+    act(() => {
+      core.emitPcSync({ stage: "ready", air: true });
+    });
+    expect(cmd).toHaveBeenCalledWith({ cmd: "settings", what: "sync" });
+    expect(within(dialog).getByRole("button", { name: "Synchronise over the USB cable" })).toBeEnabled();
+  });
+
   it("names what may be at the phone, and sends it there when asked to", async () => {
     const { h, core, dialog } = await opened();
     const user = userEvent.setup();
@@ -128,7 +230,7 @@ describe("Synchronisation", () => {
     const names = within(part).getAllByRole("listitem");
     expect(names.map((n) => n.textContent)).toEqual(["Bob", "No name"]);
     const cmd = vi.spyOn(h.core, "command");
-    await user.click(within(dialog).getByRole("button", { name: "Send them anyway" }));
+    await user.click(within(dialog).getByRole("button", { name: "Send anyway (may double them)" }));
     expect(cmd).toHaveBeenCalledWith({ cmd: "sync_in", files: [], again: true });
     act(() => {
       core.emitSync({ stage: "ended", counts: [], kept: some });
@@ -146,11 +248,14 @@ describe("Synchronisation", () => {
     const part = within(dialog).getByRole("region", { name: "Not taken by the phone (1)" });
     const names = within(part).getAllByRole("listitem");
     expect(names.map((n) => n.textContent)).toEqual(["Ann"]);
+    const mark = () => within(dialog).getByRole("status").querySelector("svg")?.classList.contains("text-warning");
+    expect(mark()).toBe(true); // over, but not all of it is at the phone
     expect(within(dialog).queryByText(/^The phone went off/)).toBeNull();
     act(() => {
       core.emitSync({ stage: "done", counts, kept: { ...kept([contact(1, "Ann")]), short: true } });
     });
     expect(within(dialog).getByText(/^The phone went off in the middle/)).toBeTruthy();
+    expect(mark()).toBe(false);
   });
 
   it("adds the files chosen and saves all it keeps", async () => {

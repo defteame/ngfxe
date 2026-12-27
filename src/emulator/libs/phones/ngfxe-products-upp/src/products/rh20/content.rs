@@ -5,7 +5,7 @@
 
 use ngfxe_desc::content::{
     ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
-    SettingsNote, SettingsOta, Transport, TransportCaps, UserStep,
+    SettingsNote, SettingsOta, SyncCaps, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -183,6 +183,7 @@ pub static RH20_0408: ContentCaps = ContentCaps {
     sw: sw(4, 8, "survey:content (the die rh20-0408, factory revision 3)"),
     transports: &TRANSPORTS,
     sends: &SENDS,
+    syncs: &[],
     routes: &ROUTES_0408,
     folders: &FOLDERS_0408,
     limits: LIMITS_0408,
@@ -194,6 +195,19 @@ pub static RH20_0408: ContentCaps = ContentCaps {
     mp3_first_frame: Fact::Unknown("no MP3 is taken"),
 };
 
+/// Synchronised with a PC by infrared.
+static SYNCS_0634: [SyncCaps; 1] = [SyncCaps {
+    transport: Transport::Irda,
+    notes: false,
+    version: Some("0901"),
+    ev: Ev::c(
+        "run: 06.34's factory die with its infrared on and its clock set, at its start screen: the PC's \
+                      message taken by infrared, contacts, meetings and to-dos from the PC, new, changed and deleted, and \
+                      the phone's own to an empty PC; it has no notes to synchronise and stays silent when asked for them; \
+                      what its own keys change afterwards was not run",
+    ),
+}];
+
 /// 6220, MCU 06.34.
 pub static RH20_0634: ContentCaps = ContentCaps {
     id: "rh20-0634",
@@ -202,6 +216,7 @@ pub static RH20_0634: ContentCaps = ContentCaps {
     sw: sw(6, 34, "survey:content (the die rh20-0634, factory revision 3)"),
     transports: &TRANSPORTS,
     sends: &SENDS,
+    syncs: &SYNCS_0634,
     routes: &ROUTES_0634,
     folders: &FOLDERS_0634,
     limits: LIMITS_0634,

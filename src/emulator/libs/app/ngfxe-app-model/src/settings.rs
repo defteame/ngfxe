@@ -90,6 +90,8 @@ pub struct Asked {
     pub sync: bool,
     /// The phone's Sync program takes its settings from the operator.
     pub sync_taken: bool,
+    /// … by themselves alone, not with all the others.
+    pub sync_alone: bool,
     /// What its firmware takes.
     pub phone: SettingsForm,
     /// Its note in its own words, where they were read on its build.
@@ -200,7 +202,7 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
     };
     // the streaming player's go with everything alone
     let stream = a.stream && a.stream_taken && a.phone == SettingsForm::ClientProvisioning;
-    let what = carried(a, ptt && a.poc, mail && a.mail, stream, sync && a.sync);
+    let what = carried(a, ptt && a.poc, mail && a.mail, stream, sync && a.sync && !a.sync_alone);
     let mail_sent = mail && a.mail && matches!(a.what, SettingsKind::All | SettingsKind::Mail);
     let say = |how: &str| {
         let mut answer = format!("The operator sends its {what}{when}: {how}");
@@ -261,6 +263,7 @@ mod tests {
         stream_taken: false,
         sync: false,
         sync_taken: false,
+        sync_alone: false,
         phone: SettingsForm::Ota,
         note: Some(OTA),
         what: SettingsKind::Internet,
@@ -608,6 +611,7 @@ mod tests {
                         stream_taken: true,
                         sync: cell && internet,
                         sync_taken: true,
+                        sync_alone: false,
                         poc,
                         ptt: true,
                         phone,

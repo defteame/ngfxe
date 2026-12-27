@@ -85,6 +85,9 @@ impl Host for Desk {
     }
     fn pc(&mut self, x: &PcIn) -> Option<PcOut> {
         let pc = self.pc.as_mut()?;
+        if let Some(s) = &x.service {
+            pc.lent(s);
+        }
         let exchanged = pc.exchange(Duration::from_nanos(x.guest_ns), x.steps, &x.links, x.card);
         self.there = exchanged.there.to_vec();
         let busy = pc.busy();

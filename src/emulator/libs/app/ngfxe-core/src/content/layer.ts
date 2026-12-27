@@ -4,7 +4,8 @@
 // alongside) and `content` commands are answered here, in front of the core's module, which never sees them: the PC is
 // outside the machine module and its size budget. So are `read_personal` and `stop_personal`, which read the phone's
 // contacts, messages, calendar and calls over the same cable between the installs, and `delete_files` and `stop_delete`,
-// which have the phone delete files of its own.
+// which have the phone delete files of its own; and `synchronise` and `stop_synchronise`, which make its contacts and
+// calendar the same as what the operator's Sync service keeps.
 //
 // - **The PC's own module** (src/emulator/apps/ngfxe-web-pc: the install flow the desktop and the CLI run, and the PC's
 //   engines) is loaded the first time a page needs it: something is installed, or a phone that sends files opens its
@@ -30,6 +31,8 @@
 //   lets them go.
 // - **The headset** beside a phone with Bluetooth (`headset`) is on the phone's air with the PC, in the PC's module: how it
 //   stands goes to the page as `headset`. The phone's PC is made for it where there is none.
+// - **A synchronisation** borrows the phone's Sync service from the core: the hook's answer asks for a copy, its next
+//   arguments bring it, and a later answer gives it back. How it goes is `pc_sync`.
 // - A failure of the PC's module (it did not load, or it trapped) is reported as a notice; the machine runs on. A load
 //   that does not end is a failure too, and the next request loads it again.
 // - The requests are taken one after another, but a stop: it is taken at once, and ends what still waits for its turn.
@@ -44,6 +47,7 @@ import type {
   HeadsetCmd,
   HeadsetView,
   PcPhone,
+  PcSync,
   PersonalFound,
   PersonalList,
   PersonalRow,
@@ -82,6 +86,9 @@ export interface VirtualPc {
   stop_delete(): void;
   deleting(): string | undefined;
   deleted(): string[];
+  synchronise(restart: boolean, air: boolean): void;
+  stop_synchronise(): void;
+  synchronised(): string | undefined;
   received(): string | undefined;
   clear_received(ids: string[]): void;
   headset(cmd: string): void;
@@ -128,6 +135,8 @@ const IDLE = {
   cable_in: false,
   cable_again: false,
   cable_free: true,
+  sync_asks: false,
+  sync_out: false,
   lines: [] as string[],
   busy: false,
 };
@@ -156,6 +165,10 @@ const NO_PHONE_TO_CHANGE = "Start the phone first: its files are changed while i
 /** What is missing where the PC's module did not load. */
 const NO_FILES = "Files sent from the phone don't arrive here.";
 const NO_HEADSET = "There is no headset near the phone.";
+/** Why a phone is not synchronised, and one that was cancelled (`words::NO_PHONE` and `words::STOPPED`, ngfxe-app-model's
+ *  src/sync.rs). */
+const NO_PHONE_TO_SYNC = "Start the phone first: it synchronises while it runs.";
+const SYNC_STOPPED = "Cancelled. Synchronise again when you like: nothing is doubled.";
 /** Why a file the phone sent is not given: it was let go, or its phone closed. */
 const NOT_HERE = "This file from the phone is no longer here";
 
@@ -194,6 +207,9 @@ export class Content {
   private again = 0;
   /** A delete was asked for, and its end not said yet. */
   private deletes = false;
+  /** A synchronisation was asked for whose turn has not come, and one the PC is at. */
+  private syncAsked = false;
+  private syncs = false;
   /** The page's requests, one after another (a drop reads its files before the next is queued). */
   private chain: Promise<void> = Promise.resolve();
   /** The reads (their lists) and the deletes (their files, JSON) whose turn has not come: the PC has none of them yet. A
@@ -240,6 +256,16 @@ export class Content {
     }
     if (c?.type === "stop_delete") {
       this.stopDelete();
+      return true;
+    }
+    if (c?.type === "synchronise") {
+      const [restart, air] = [c.restart === true, c.air === true];
+      this.syncAsked = true;
+      this.queue(() => this.synchronise(restart, air));
+      return true;
+    }
+    if (c?.type === "stop_synchronise") {
+      this.stopSync();
       return true;
     }
     if (c?.type === "delete_files") {
@@ -437,6 +463,47 @@ export class Content {
     this.core.pc_wake();
   }
 
+  /** Whether a synchronisation is still asked for; it is no longer after this. */
+  private takeSyncAsked(): boolean {
+    const asked = this.syncAsked;
+    this.syncAsked = false;
+    return asked;
+  }
+
+  /** The phone synchronised with the PC, or made ready to do so over the `air`, after a `restart` the person agreed to; why
+   *  not is its answer. */
+  private async synchronise(restart: boolean, air: boolean): Promise<void> {
+    if (!this.syncAsked) {
+      return;
+    }
+    const pc = await this.virtualPc((why, noPhone) => {
+      if (this.syncAsked) this.synced({ stage: "failed", why: noPhone === true ? NO_PHONE_TO_SYNC : why });
+    });
+    if (!this.takeSyncAsked() || !pc) {
+      return;
+    }
+    pc.synchronise(restart, air);
+    this.flush();
+    this.core.pc_wake();
+  }
+
+  /** The person stopped the synchronisation: the PC's, or one whose turn has not come. */
+  private stopSync(): void {
+    if (this.syncAsked) {
+      this.syncAsked = false;
+      this.synced({ stage: "failed", why: SYNC_STOPPED });
+    }
+    if (this.broken === null) this.pc?.stop_synchronise();
+    this.flush();
+    this.core.pc_wake();
+  }
+
+  /** How a synchronisation goes, to the page. */
+  private synced(s: PcSync): void {
+    this.syncs = s.stage === "waiting" || s.stage === "running" || s.stage === "restarting";
+    this.post({ type: "pc_sync", ...s });
+  }
+
   private queue(f: () => Promise<void>): void {
     this.chain = this.chain.then(f).catch((e: unknown) => {
       this.say(`Installing failed: ${errorText(e)}`, true);
@@ -475,6 +542,10 @@ export class Content {
     }
     for (const f of this.pc?.folders_made() ?? []) {
       this.post({ type: "folder_made", ...(JSON.parse(f) as FolderMade) });
+    }
+    const s = this.pc?.synchronised();
+    if (s !== undefined) {
+      this.synced(JSON.parse(s) as PcSync);
     }
     const r = this.pc?.received();
     if (r !== undefined) {
@@ -620,8 +691,8 @@ export class Content {
     const pc = this.pc;
     if (pc === null) {
       // the guest time and step, the links the phone can be met on and those held; the phone's bytes on each; the notes
-      // on each, what a restore re-plugged and the SIM card; whether a link opens
-      const [, , , , said, , , , opens] = args as unknown[];
+      // on each, what a restore re-plugged and the SIM card; the Sync service; whether a link opens
+      const [, , , , said, , , , , opens] = args as unknown[];
       return this.beforePc(said as Uint8Array[], opens === true);
     }
     try {
@@ -639,6 +710,9 @@ export class Content {
       }
       if (this.deletes) {
         this.ended({ files: 0, error: "The virtual PC stopped: reload the page." });
+      }
+      if (this.syncs) {
+        this.synced({ stage: "failed", why: "The virtual PC stopped: reload the page." });
       }
       return { ...IDLE, lines: [`PC        the virtual PC stopped: ${this.broken}`] };
     }

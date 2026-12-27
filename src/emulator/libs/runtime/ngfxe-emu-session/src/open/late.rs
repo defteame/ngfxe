@@ -407,6 +407,10 @@ pub fn handset(r: &Resolved) -> Handset {
             .product
             .and_then(|p| p.abilities.sync.value())
             .is_some_and(ngfxe_desc::NetProgram::sent),
+        sync_alone: r
+            .product
+            .and_then(|p| p.abilities.sync.value())
+            .is_some_and(ngfxe_desc::NetProgram::alone),
     }
 }
 

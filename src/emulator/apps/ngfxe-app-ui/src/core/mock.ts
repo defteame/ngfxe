@@ -237,6 +237,7 @@ import type {
   Library,
   LiveAttached,
   MailSent,
+  PcSync,
   MmsSent,
   Panel,
   PhoneCommand,
@@ -612,6 +613,7 @@ function face(
     lights: lights === undefined ? PLAIN_LIGHTS : DEMO_LIGHTS,
     send_ways: DEMO_WAYS,
     takes: "Java apps, ringtones, pictures, business cards and calendar entries",
+    sync_way: { via: "usb", before: [] },
     // a board with keys of its own has files no reader knows
     files: extra.length === 0,
     abilities: {
@@ -1570,6 +1572,8 @@ export type DemoCore = Core & {
   emitMailSent(m: MailSent): void;
   /** The operator's Sync service tells how the phone's synchronisation goes, as the core says it. */
   emitSync(e: SyncTold): void;
+  /** The computer tells how its synchronisation with the phone goes, as the core says it. */
+  emitPcSync(e: PcSync): void;
   /** The demo phone starts or stops using its camera or microphone (its status says so, as a machine's does). */
   useMedia(kind: "camera" | "mic", on: boolean): void;
   /** The words on the camera card the page gave last. */
@@ -2546,6 +2550,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     },
   );
   /** A change of the card, as long as the demo's card takes (`cardwait=…`). */
+  /** The demo phone's synchronisation with the computer. */
+  let synchronising: ReturnType<typeof setTimeout> | undefined;
   const cardTakes = () => new Promise<void>((ok) => setTimeout(ok, opts.cardWait ?? 0));
   const ownPersonal = demoPersonal(
     (event, payload) => {
@@ -2591,6 +2597,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     },
     emitSync(e) {
       ev.emit("sync", e);
+    },
+    emitPcSync(e) {
+      ev.emit("pcSync", e);
     },
     ready(): Promise<CoreInfo> {
       if (opts.start === "held") return new Promise<CoreInfo>(() => undefined);
@@ -4096,12 +4105,26 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     stopDelete: () => {
       ownFiles.cancel("");
     },
+    synchronise: () => {
+      ev.emit("pcSync", { stage: "running" });
+      synchronising = setTimeout(() => {
+        ev.emit("pcSync", { stage: "done" });
+        const nothing = { changed: 0, deleted: 0, sent: 0, refused: 0 };
+        const counts = [{ store: "contacts" as const, added: DEMO_SYNCED.contacts.length, ...nothing }];
+        ev.emit("sync", { stage: "done", counts, kept: DEMO_SYNCED });
+      }, tickMs * 40);
+    },
+    stopSynchronise: () => {
+      clearTimeout(synchronising);
+      ev.emit("pcSync", { stage: "failed", why: "Cancelled. Synchronise again when you like: nothing is doubled." });
+    },
     cancelFiles: (key) => {
       ownFiles.cancel(key);
     },
     pictures: browserPictures(),
     dispose() {
       ownFiles.dispose();
+      clearTimeout(synchronising);
       if (phone) stop(phone);
       phone = undefined;
       ev.clear();

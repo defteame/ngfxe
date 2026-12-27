@@ -237,6 +237,16 @@ fn page_json(c: &Command) -> serde_json::Value {
         }
         Command::MakeFolder { folder, name } => json!({"type": "make_folder", "folder": folder, "name": name}),
         Command::StopDelete => json!({"type": "stop_delete"}),
+        Command::Synchronise { restart, air } => {
+            let mut v = json!({"type": "synchronise"});
+            for (said, name) in [(restart, "restart"), (air, "air")] {
+                if *said {
+                    v[name] = json!(true);
+                }
+            }
+            v
+        }
+        Command::StopSynchronise => json!({"type": "stop_synchronise"}),
         Command::ClearReceived { ids } => json!({"type": "clear_received", "ids": ids}),
         Command::Headset { cmd } => json!({"type": "headset", "cmd": cmd}),
         Command::CancelFiles { key } => json!({"type": "cancel_files", "key": key}),
@@ -582,6 +592,19 @@ fn every_files_command() -> Vec<Command> {
             lists: PersonalList::ALL.to_vec(),
         },
         Command::StopPersonal,
+        Command::Synchronise {
+            restart: false,
+            air: false,
+        },
+        Command::Synchronise {
+            restart: true,
+            air: false,
+        },
+        Command::Synchronise {
+            restart: false,
+            air: true,
+        },
+        Command::StopSynchronise,
         Command::DeleteFiles {
             files: vec![
                 held(),
@@ -1388,6 +1411,8 @@ fn every_command() -> Vec<Command> {
             | Command::DeleteFiles { .. }
             | Command::MakeFolder { .. }
             | Command::StopDelete
+            | Command::Synchronise { .. }
+            | Command::StopSynchronise
             | Command::ClearReceived { .. }
             | Command::Headset { .. }
             | Command::CancelFiles { .. } => {}
@@ -2381,6 +2406,20 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
         made.to_json().unwrap(),
         r#"{"type":"folder_made","path":"Images/Holiday"}"#
     );
+    let ends = |stage, air| PcSync { stage, why: None, air };
+    for (view, json) in [
+        (ends(PcSyncStage::Done, false), r#"{"type":"pc_sync","stage":"done"}"#),
+        (
+            ends(PcSyncStage::Ready, true),
+            r#"{"type":"pc_sync","stage":"ready","air":true}"#,
+        ),
+        (
+            PcSync::failed("Why."),
+            r#"{"type":"pc_sync","stage":"failed","why":"Why."}"#,
+        ),
+    ] {
+        assert_eq!(Event::PcSync(Box::new(view)).to_json().unwrap(), json);
+    }
     let saved = Event::FilesSaved(Box::new(FilesSaved {
         key: "phone:p1".into(),
         name: "Anna photos.zip".into(),

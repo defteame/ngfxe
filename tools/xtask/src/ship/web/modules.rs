@@ -332,10 +332,10 @@ const STUDIO_WASM_DIR: &str = "src/firmware-tools/libs/facade/ngfxe-fw-studio-cl
 /// with the network's mail service, the special text messages, cell broadcasts, second calls, the SIM card's phone
 /// book, the accessories and the battery by each board's scale.
 const MACHINE_BUDGET_BR: u64 = 2_170_000;
-/// The PC module's budget: 445,580 B brotli after `wasm-opt -O3` (133), with the PC's Bluetooth and USB and the jobs
+/// The PC module's budget: 516,608 B brotli after `wasm-opt -O3` (133), with the PC's Bluetooth and USB and the jobs
 /// over them, the PC by infrared, the 7610's and the 6600's own link to a PC (PPP and mRouter: files, contacts,
-/// calendar), and the files and folders of a running phone changed over its links.
-const PC_BUDGET_BR: u64 = 491_000;
+/// calendar), the files and folders of a running phone changed over its links, and the synchronisation with a phone.
+const PC_BUDGET_BR: u64 = 569_000;
 /// The sounds module's budget: 108,923 B brotli after `wasm-opt -O3` (133).
 const SOUNDS_BUDGET_BR: u64 = 120_000;
 /// The files module's budget: 379,607 B brotli after `wasm-opt -O3` (133), with every store's reader, the multimedia messages,

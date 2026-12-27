@@ -470,9 +470,25 @@ describe("the toasts", () => {
       core.emitSync({ stage: "running", counts: [], kept: null });
       core.emitSync({ stage: "done", counts, kept: null });
     });
+    const gone = () =>
+      waitFor(() => {
+        expect(screen.queryByText(/^(Synchronised|The phone stopped)/)).toBeNull();
+      });
     expect(await screen.findByText("Synchronised. From the phone: 2 contacts added.")).toBeTruthy();
+    // the next one takes it away, and its dialog what that one leaves
+    act(() => {
+      core.emitSync({ stage: "running", counts: [], kept: null });
+    });
+    await gone();
+    act(() => {
+      core.emitSync({ stage: "ended", counts: [], kept: null });
+    });
+    expect(await screen.findByText(/^The phone stopped before the end/)).toBeTruthy();
     act(() => {
       h.store.setState({ dialog: "sync" });
+    });
+    await gone();
+    act(() => {
       core.emitSync({ stage: "running", counts: [], kept: null });
       core.emitSync({ stage: "ended", counts: [], kept: null });
     });
@@ -480,6 +496,21 @@ describe("the toasts", () => {
       await new Promise((ok) => setTimeout(ok, 50));
     });
     expect(screen.queryByText(/^The phone stopped before the end/)).toBeNull();
+  });
+
+  it("say no longer that entries wait for the next synchronisation once it is under way", async () => {
+    const h = await phone();
+    const text = "1 contact added. The phone gets it when it next synchronises.";
+    act(() => {
+      h.store.setState({ notice: { id: 992, text, error: false, answers: true, until: Date.now() + 9000 } });
+    });
+    expect(await screen.findByText(text)).toBeTruthy();
+    act(() => {
+      (h.core as DemoCore).emitSync({ stage: "running", counts: [], kept: null });
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(text)).toBeNull();
+    });
   });
 
   it("keep an answer as long as its words take to read, a short one six seconds", () => {

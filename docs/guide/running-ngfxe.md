@@ -314,8 +314,25 @@ phone's own entries come there too, its notes among them if its Sync program has
 files: what address books and calendars import, and a text for each note. To delete an entry, delete it on the phone:
 the next synchronisation takes it away here too.
 
+The 6230 also synchronises with a computer over its USB cable, and the 6220, 5140 and 6020 by infrared, which you turn on
+first. Set the phone's clock, leave it at its start screen, and choose *Synchronise over the USB cable* or *Synchronise
+by infrared* in the same window: it needs no Sync settings, and the entries are the same ones. At the end the phone shows
+a result; press OK there before the next time. If the phone stops halfway, choose it again: nothing is doubled. The 5140
+and the 6020 have to restart once before the first time, and the window asks you before it does that.
+
 Let a synchronisation come to its end, or stop it with *Quit*. A phone switched off in the middle of one no longer says
-which of its contacts are new or changed: each comes once it is changed on the phone again.
+which of its contacts are new, changed or deleted. A new or changed one comes once it is changed on the phone again. One
+deleted there stays here, and does not go back to the phone by itself.
+
+New contacts and calendar entries can be added at any time. If a file has entries that the phone has too, add it before
+the first synchronisation: added later, they show up twice, in the window at once and on the phone after the next
+synchronisation; delete the doubles on the phone then.
+
+The window keeps its entries while the phone runs, also when you switch the phone off and on, and snapshots keep them
+too. Any other restart (*Restart now*, *Start again*, or *Stop…* and a new start) empties the window. The phone keeps
+what it has, and the next synchronisation brings it back here; a phone that was switched off in the middle of one may
+bring back only a few of its contacts. If some entries had not reached the phone yet, add their files again before that
+synchronisation.
 
 Browsing, multimedia messages, e-mail, streams and synchronisation need the operator's settings. The network sends them
 to a new phone once, about 15 seconds after it first registers. Save them when the phone shows them. If the phone is

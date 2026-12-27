@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 use ngfxe_catalogue::card::BoardCard;
 use ngfxe_catalogue::{FirmwareIdentity, Refusal, RefusalKind};
-use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Transport};
+use ngfxe_desc::content::{ContentCaps, ContentKind, InstallRecipe, Transport, UserStep};
 use ngfxe_desc::{ImageRole, Product};
 use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
 use ngfxe_fw_write::lay::{Content, Input as LayInput};
@@ -379,6 +379,8 @@ pub struct ImageMachine {
     pub sends: Option<SendsFiles>,
     /// What its build takes from a computer, in words ([`takes`]); `None` for a build the catalogue does not list.
     pub takes: Option<String>,
+    /// How it is synchronised with a computer ([`sync_way`]); `None` for a build that was not seen to.
+    pub sync_way: Option<SendWay>,
     /// Its own files can be read from its flash (*Phone content*): a build whose content facts the catalogue lists and
     /// whose stores are read.
     pub files: bool,
@@ -410,9 +412,8 @@ pub fn send_ways(caps: &ContentCaps) -> Vec<SendWay> {
         .transports
         .iter()
         .map(|t| SendWay {
-            via: via(t.transport),
-            before: t.before.iter().map(|s| s.text.to_owned()).collect(),
             others: others(caps, t.transport),
+            ..way(t.transport, t.before)
         })
         .collect();
     ways.sort_by_key(|w| w.via != Via::Cable);
@@ -511,6 +512,21 @@ fn others(caps: &ContentCaps, chosen: Transport) -> Vec<String> {
     caps.transports.iter().filter_map(|t| sentence(t.transport)).collect()
 }
 
+/// The way a build's contacts and calendar are synchronised with a computer, with the person's steps on the phone first.
+#[must_use]
+pub fn sync_way(caps: &ContentCaps) -> Option<SendWay> {
+    let t = caps.syncs.first()?.transport;
+    Some(way(t, caps.transport(t).map_or(&[], |c| c.before)))
+}
+
+fn way(transport: Transport, before: &[UserStep]) -> SendWay {
+    SendWay {
+        via: via(transport),
+        before: before.iter().map(|s| s.text.to_owned()).collect(),
+        others: Vec::new(),
+    }
+}
+
 /// Why an image resolves to no machine.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ResolveError {
@@ -587,6 +603,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         send_ways: r.build.and_then(|b| b.content).map(send_ways).unwrap_or_default(),
         sends: r.build.and_then(|b| b.content).and_then(sends_files),
         takes: r.build.and_then(|b| b.content).and_then(takes),
+        sync_way: r.build.and_then(|b| b.content).and_then(sync_way),
         // a phone that keeps none takes a card all the same
         files: r.build.and_then(|b| b.content).is_some_and(|c| !c.folders.is_empty()),
         card_slot: false,
@@ -688,6 +705,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.send_ways.clone_from(&res.send_ways);
     machine.face.sends.clone_from(&res.sends);
     machine.face.takes.clone_from(&res.takes);
+    machine.face.sync_way.clone_from(&res.sync_way);
     machine.face.files = res.files;
     machine.face.card_slot = res.card_slot;
     machine.face.card_menu = res.card_menu.map(str::to_owned);

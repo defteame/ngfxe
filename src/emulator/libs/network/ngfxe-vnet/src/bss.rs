@@ -535,6 +535,7 @@ impl NetConfig {
                 stream: false,
                 port_wait_s: 0,
                 sync: false,
+                sync_alone: false,
             },
         }
     }

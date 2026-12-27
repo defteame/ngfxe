@@ -56,6 +56,7 @@ class FakePc implements VirtualPc {
   /** The files the phone sent, by id. */
   sent = new Map<string, PhoneSent>();
   sentMoved = false;
+  sync: string | undefined;
   private changed = false;
   readonly product: string;
   readonly version: string;
@@ -165,6 +166,20 @@ class FakePc implements VirtualPc {
 
   deleted(): string[] {
     return this.ends.splice(0);
+  }
+
+  synchronise(restart: boolean, air: boolean): void {
+    this.sync = JSON.stringify({ stage: restart ? "restarting" : "waiting", ...(air ? { air } : {}) });
+  }
+
+  stop_synchronise(): void {
+    this.sync = JSON.stringify({ stage: "failed", why: "Stopped." });
+  }
+
+  synchronised(): string | undefined {
+    const s = this.sync;
+    this.sync = undefined;
+    return s;
   }
 
   received(): string | undefined {
@@ -730,6 +745,45 @@ describe("the content layer", () => {
     await settle();
     const error = "Start the phone first: its files are changed while it runs.";
     expect(none.seen).toEqual([{ type: "folder_made", error }]);
+  });
+
+  it("synchronises the phone, and says how it goes", async () => {
+    FakePc.made = [];
+    const { load } = loader();
+    const { state, seen, say } = started(load);
+    say({ type: "synchronise" });
+    // stopped before the PC's module is there: it never hears of it
+    say({ type: "stop_synchronise" });
+    const why = "Cancelled. Synchronise again when you like: nothing is doubled.";
+    expect(seen).toEqual([{ type: "pc_sync", stage: "failed", why }]);
+    await settle();
+    await settle();
+    expect(FakePc.made).toEqual([]);
+    say({ type: "synchronise" });
+    await settle();
+    await settle();
+    expect(seen.at(-1)).toEqual({ type: "pc_sync", stage: "waiting" });
+    const pc = had(FakePc.made[0], "PC module");
+    say({ type: "stop_synchronise" });
+    expect(seen.at(-1)).toEqual({ type: "pc_sync", stage: "failed", why: "Stopped." });
+    say({ type: "synchronise", restart: true });
+    await settle();
+    expect(seen.at(-1)).toEqual({ type: "pc_sync", stage: "restarting" });
+    say({ type: "synchronise", air: true });
+    await settle();
+    expect(seen.at(-1)).toEqual({ type: "pc_sync", stage: "waiting", air: true });
+    // a trap ends the one under way, and the phone's service is no longer lent
+    pc.trap = true;
+    const args = [1n, 2n, 0, 0, [], [], 0, false, undefined] as never[];
+    expect(had(state.hook, "hook")(...args)).toMatchObject({ sync_asks: false, sync_out: false });
+    expect(seen.at(-1)).toMatchObject({ type: "pc_sync", stage: "failed" });
+    const none = started(load);
+    none.state.phone = null;
+    none.say({ type: "synchronise" });
+    await settle();
+    await settle();
+    const start = "Start the phone first: it synchronises while it runs.";
+    expect(none.seen).toEqual([{ type: "pc_sync", stage: "failed", why: start }]);
   });
 
   it("gives and saves what the phone sent, by its own ids, only when the page asks", async () => {

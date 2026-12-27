@@ -54,6 +54,9 @@ describe("a model's designator in a message", () => {
     ]);
     expect(container.querySelector("[data-designator]")).toBeNull();
     expect(container.textContent).toBe(note);
+    const added = render(<p>{keepDesignators("1 contact, 1 calendar entry and 1 to-do added")}</p>);
+    expect(added.container.querySelector("[data-kept]")?.textContent).toBe("to-do");
+    expect(added.container.textContent).toBe("1 contact, 1 calendar entry and 1 to-do added");
     // a word that only starts so stays as it is
     expect(keepDesignators("the leftover outlines")).toBe("the leftover outlines");
   });

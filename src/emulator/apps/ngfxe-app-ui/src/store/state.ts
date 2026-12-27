@@ -67,6 +67,7 @@ import type {
   SyncCounts,
   SyncKept,
   SyncStage,
+  PcSync,
   VariantOffer,
   Via,
   DspMode,
@@ -749,6 +750,8 @@ export interface SyncShown {
   kept: SyncKept;
   /** When the last synchronisation ended, by the page's clock, where the page saw it end. */
   at: number | null;
+  /** How the last one with the computer went, until the phone's own program begins one. */
+  pc: PcSync;
 }
 
 /** The slice's fields and actions. */
@@ -756,6 +759,10 @@ export interface SyncSlice {
   sync: SyncShown;
   /** Contacts and calendar files put into the service (`sync_in`), or a word why not. */
   addToSync(files: readonly File[]): Promise<void>;
+  /** The phone synchronised with the computer over its face's `sync_way`, or for its own Sync program (`air`) made ready and
+   *  sent that program's settings, after the `restart` it needs where the person agreed to that; and that stopped. */
+  synchronise(how?: { restart?: boolean; air?: boolean }): void;
+  stopSynchronise(): void;
   /** The entries that may be at the phone already (`SyncKept.unsure`) go to it with the next synchronisation. */
   sendUnsure(): void;
   /** All it keeps handed to the browser to save, as the files address books and calendars import. */

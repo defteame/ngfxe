@@ -216,5 +216,9 @@ pub async fn synchronise(
         Err(e) => Err(e),
     };
     pipe.close().await;
-    done
+    match done {
+        // it has answered before: this phone left in the middle
+        Err(Error::Timeout(_)) => Ok(Synced::Ended),
+        done => done,
+    }
 }

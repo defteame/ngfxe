@@ -59,6 +59,8 @@ pub struct PcIn {
     pub card: bool,
     /// The phone switched on a link the PC is there on, and it is opened now: what the phone has for the PC may follow.
     pub opens: bool,
+    /// The operator's Sync service in its octets, where the PC asked for it (`SyncTurn::asks`); empty: there is none.
+    pub service: Option<Vec<u8>>,
 }
 
 /// What the PC module answers an exchange: its bytes for the phone, the links whose cable it wants, its step lines, and
@@ -177,7 +179,11 @@ impl<E: Opens> Phone<E> {
             links: Default::default(),
             card: self.s.panel().sim == Some(SimHolder::In),
             opens: false,
+            service: None,
         };
+        if core::mem::take(&mut self.pc_sync.asks) {
+            x.service = Some(self.s.sync_service().map_or_else(Vec::new, |s| s.octets()));
+        }
         for (l, id) in x.links.iter_mut().zip(IDS) {
             // the connector has the USB cable: the FBUS cable has no room there
             let taken = id == IDS[0] && self.s.panel().usb == Some(true);
@@ -195,7 +201,7 @@ impl<E: Opens> Phone<E> {
     /// Gives the PC `x`, and does what it answers.
     fn pc_hand<H: Host>(&mut self, x: PcIn, h: &mut H) {
         let Some(out) = h.pc(&x) else {
-            (self.pc_awake, self.pc_there) = (false, Default::default());
+            (self.pc_awake, self.pc_there, self.pc_sync) = Default::default();
             return;
         };
         if out.late {
@@ -210,8 +216,13 @@ impl<E: Opens> Phone<E> {
             cable_in,
             cable_again,
             cable_free,
+            mut sync,
             mut lines,
         } = out.exchanged;
+        if let Some(octets) = sync.back.take() {
+            self.s.command(Command::SyncBack(octets));
+        }
+        self.pc_sync = sync;
         // while it is out for a moment, it comes back by itself
         if self.cable_back.is_none() {
             if cable_in {

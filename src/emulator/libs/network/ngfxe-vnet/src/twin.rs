@@ -105,6 +105,7 @@ fn config(v: &mut dyn Visitor, c: &mut NetConfig) {
     v.bool(&mut c.handset.stream);
     v.u8(&mut c.handset.port_wait_s);
     v.bool(&mut c.handset.sync);
+    v.bool(&mut c.handset.sync_alone);
 }
 
 impl Vnet {
@@ -198,6 +199,7 @@ mod tests {
                 stream: true,
                 port_wait_s: 15,
                 sync: true,
+                sync_alone: true,
             },
             ..NetConfig::new(VnetCell::default(), 13_000_000)
         };

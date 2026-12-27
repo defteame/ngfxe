@@ -15,6 +15,8 @@ describe("a notice's subject", () => {
     expect(noticeSubject("The live microphone cannot be used: no device")).toBe("microphone");
     expect(noticeSubject("Live microphone: Headset")).toBe("microphone");
     expect(noticeSubject("Saved")).toBeNull();
+    expect(noticeSubject("1 contact added. The phone gets it when it next synchronises.")).toBe("sync");
+    expect(noticeSubject("They go to the phone when it next synchronises.")).toBe("sync");
     expect(noticeSubject("Cameraman")).toBeNull();
   });
 

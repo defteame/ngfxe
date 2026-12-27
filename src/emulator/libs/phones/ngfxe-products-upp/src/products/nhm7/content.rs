@@ -60,6 +60,7 @@ pub static NHM7_0620: ContentCaps = ContentCaps {
     sw: sw(6, 20, "survey:boards (the die nhm7-v0620)"),
     transports: &TRANSPORTS,
     sends: &SENDS,
+    syncs: &[],
     routes: &ROUTES,
     folders: &[],
     limits: ContentLimits {

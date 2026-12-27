@@ -2534,6 +2534,7 @@ dependencies = [
  "ngfxe-pc",
  "ngfxe-signing",
  "ngfxe-site-policy",
+ "ngfxe-syncml",
  "ngfxe-zip",
  "serde",
  "serde_json",

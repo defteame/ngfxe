@@ -276,6 +276,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub takes: Option<String>,
+    /// The way its contacts and calendar are synchronised with a computer ([`crate::protocol::Command::Synchronise`]), with
+    /// what the person does on the phone first. Omitted where the build was not seen to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub sync_way: Option<SendWay>,
     /// Its own files can be read from its flash (*Phone content*, *Export all content…*).
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
@@ -393,6 +398,9 @@ pub enum FaceProgram {
     Typed,
     /// One that also takes the operator's settings over the air.
     Sent,
+    /// As `sent`, once the phone was made ready for them ([`crate::protocol::Command::Synchronise`] with `air`): they are
+    /// asked for by themselves, after that.
+    SentAlone,
 }
 
 /// Which lists of a person's data a phone gives a computer over its cable, each named as

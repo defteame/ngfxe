@@ -36,7 +36,7 @@ const OFF: [u8; 6] = [0x00, 0x01, 0x00, 0x05, 0x00, 0x00];
 /// The answer's message id to [`OFF`].
 const GOES_OFF: u8 = 0x68;
 /// How long the phone may take for each answer.
-const PATIENCE: Duration = Duration::from_secs(5);
+pub const PATIENCE: Duration = Duration::from_secs(5);
 
 /// The version for a phone whose board's own is in no document at hand: **assumed**, and no board's. The phone names it
 /// to the PC in the description of itself, and synchronises with it as with any other \[C:run: the 5140, the 6020\].

@@ -15,6 +15,9 @@
 //! What else a person asks of the phone's cable ([`Tasks`]: its personal data read, files deleted) shares it with the
 //! installs that go over it, a task and an item in turn. An item by infrared holds neither up.
 //!
+//! The PC also synchronises the phone's contacts and calendar ([`Syncs`]), with the running phone's own Sync service, lent
+//! to it for that ([`Exchanged::sync`], [`PcModule::lent`]).
+//!
 //! On a link the build sends files by (`ContentCaps::sends`) the PC is there for the phone from its start: it answers when
 //! the phone looks for one and takes what it sends ([`Received`]). That costs the machine nothing while the phone is
 //! quiet: the PC keeps the cable without work ([`Exchanged::there`]). Over Bluetooth a headset may be there beside it
@@ -27,10 +30,12 @@ use crate::content::changes::Changes;
 use crate::content::flow::{CANCELLED, Flow, FlowOptions, OnCable, PcPort, transport_of};
 use crate::content::headset::{HeadsetCmd, HeadsetView};
 use crate::content::received::{Received, ReceivedView};
+use crate::content::syncs::Syncs;
 use crate::content::tasks::Tasks;
 use crate::content::{ContentFile, ContentView, QueueCmd, Via};
 use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld, FolderMade};
 use crate::personal::{PersonalFound, PersonalList, PersonalView, words};
+use crate::sync::PcSync;
 use ngfxe_desc::content::{InstallRecipe, Route, Transport as Link};
 use ngfxe_pc::bluetooth::{Event as Air, Heard};
 use ngfxe_pc::virtual_pc::{RESTORED, SEED};
@@ -181,6 +186,8 @@ pub struct PcModule {
     tasks: Tasks,
     /// What a person changes in the folders of a phone that shows its drives over OBEX.
     changes: Changes,
+    /// The synchronisations with the phone.
+    syncs: Syncs,
     /// The files the phone sent.
     received: Received,
     /// How the headset stands.
@@ -216,6 +223,9 @@ impl PcModule {
         let drives = |r: &&Route| matches!(r.recipe, InstallRecipe::PcSuiteFile { .. }) && links.contains(&r.transport);
         let over = caps.and_then(|c| c.routes.iter().find(drives));
         let changes = Changes::over(over.map(|r| transport_of(r.transport)));
+        let over = caps.and_then(|c| c.syncs.iter().find(|s| links.contains(&s.transport)));
+        let syncs =
+            Syncs::over(over.map(|s| (transport_of(s.transport), s.notes))).of_board(over.and_then(|s| s.version));
         let mut pcs = [const { None }; cable::LINKS];
         let mut received = Received::default();
         for (k, l) in CAPS_LINKS.into_iter().enumerate() {
@@ -236,6 +246,7 @@ impl PcModule {
             ),
             tasks: Tasks::default(),
             changes,
+            syncs,
             received,
             headset: HeadsetView::default(),
             headset_moved: false,
@@ -408,6 +419,31 @@ impl PcModule {
         made
     }
 
+    /// Synchronises the phone with the PC, or makes it ready to do so over the `air`, after a `restart` the person agreed
+    /// to ([`Syncs::ask`]).
+    pub fn synchronise(&mut self, restart: bool, air: bool) {
+        self.syncs.ask(restart, air);
+    }
+
+    /// The person stopped that.
+    pub fn stop_synchronise(&mut self) {
+        if let Some((t, id)) = self.syncs.stop()
+            && let Some(pc) = self.engines.pcs[index(t)].as_mut()
+        {
+            pc.stop(id, "stopped by the person");
+        }
+    }
+
+    /// The copy of the phone's Sync service the last exchange asked for ([`Syncs::lent`]), before this one.
+    pub fn lent(&mut self, octets: &[u8]) {
+        self.syncs.lent(octets);
+    }
+
+    /// How the synchronisation goes, when that changed since the last call.
+    pub fn synchronised(&mut self) -> Option<PcSync> {
+        self.syncs.view_changed()
+    }
+
     fn stop(&mut self, id: Option<JobId>) {
         if let Some(id) = id {
             self.engines.end(Transport::Fbus, id, "stopped by the person");
@@ -433,6 +469,7 @@ impl PcModule {
             self.own.push((Transport::Fbus, id));
         }
         self.own.extend(self.changes.pump(&mut self.engines));
+        self.own.extend(self.syncs.pump(&mut self.engines));
     }
 
     /// A job of its own outside the flow (the driver's test: `tests/tests/virtual_pc.rs`) on its link's engine; returns
@@ -483,14 +520,17 @@ impl PcModule {
             pc.drain(&mut u);
             ups.extend(u.into_iter().map(|u| (LINKS[k], u)));
         }
+        self.syncs.sees(self.sync_pc().and_then(Pc::connected));
         self.updates(core::mem::take(&mut ups));
         if back || seen.iter().any(|s| s.replugged) {
             self.tasks.restored();
             self.changes.restored();
+            self.syncs.restored();
             self.flow.restored(RESTORED);
         }
         self.turns(card);
-        let begun = self.changes.take_begun() && self.changes.over_usb();
+        let sync_usb = self.syncs.link() == Some(Transport::Usb);
+        let begun = self.changes.take_begun() && self.changes.over_usb() || self.syncs.take_begun() && sync_usb;
         let mut x = Exchanged {
             cable_in: self.flow.take_begun(Transport::Usb) || begun,
             ..Exchanged::default()
@@ -511,10 +551,19 @@ impl PcModule {
         }
         self.updates(ups);
         x.cable_again = self.unnoticed();
-        x.cable_free = !(self.flow.needs(Transport::Usb) || self.changes.busy() && self.changes.over_usb());
+        x.cable_free = !(self.flow.needs(Transport::Usb)
+            || self.changes.busy() && self.changes.over_usb()
+            || self.syncs.busy() && sync_usb);
+        let free = !self.sync_pc().is_some_and(Pc::active);
+        x.sync = self.syncs.turn(free);
         self.take_flow_lines();
         x.lines = core::mem::take(&mut self.lines);
         x
+    }
+
+    /// The engine of the link the phone synchronises over, once it was made.
+    fn sync_pc(&self) -> Option<&Pc> {
+        self.engines.pcs[index(self.syncs.link()?)].as_deref()
     }
 
     /// Whether a job looks for the phone on the USB cable in vain for [`NOTICES`], and each time it has for as long again.
@@ -554,6 +603,7 @@ impl PcModule {
             self.flow.update(t, &u);
             self.tasks.update(t, &u, self.engines.now);
             self.changes.update(t, &u);
+            self.syncs.update(t, &u);
         }
     }
 
@@ -636,6 +686,7 @@ impl PcModule {
         self.flow.busy()
             || self.tasks.busy()
             || self.changes.busy()
+            || self.syncs.busy()
             || self
                 .engines
                 .pcs

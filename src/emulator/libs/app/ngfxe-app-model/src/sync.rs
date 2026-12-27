@@ -8,6 +8,7 @@
 use ngfxe_emu_proto::payload::SyncEntry;
 use ngfxe_media::kind::Kind;
 use ngfxe_media::personal::{self, Calendar, Contact, Note, When};
+use serde::{Deserialize, Serialize};
 
 use crate::command::Notice;
 
@@ -31,6 +32,95 @@ const LONG_AGO: When = When {
 /// The answer when the phone's network has no Sync service (the option takes effect at restart).
 pub const NO_SERVICE: &str = "Nothing was added: turn on Emulate operator network (Configuration › Network and \
                               internet), then restart the phone.";
+
+/// The answer while the computer beside the phone has the service (`content::syncs`).
+pub const AT_IT: &str = "Nothing was added: the phone is synchronising. Add it when that is done.";
+
+/// How a synchronisation of the phone with the computer beside it goes, over a cable or infrared, as a page shows it. What
+/// it changed is the Sync service's to say, as after one over the air.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PcSync {
+    /// Where it stands.
+    pub stage: PcSyncStage,
+    /// What it waits for, or why it failed, in whole sentences.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub why: Option<String>,
+    /// It is the phone's own Sync program that will synchronise, over the network: the computer only makes the phone ready
+    /// for that. Left out where not.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub air: bool,
+}
+
+impl PcSync {
+    /// One that did not come to its end, for `why`.
+    #[must_use]
+    pub fn failed(why: &str) -> PcSync {
+        PcSync {
+            stage: PcSyncStage::Failed,
+            why: Some(why.to_owned()),
+            air: false,
+        }
+    }
+}
+
+/// Where a synchronisation with the computer beside the phone stands ([`PcSync`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum PcSyncStage {
+    /// Nobody asked for one.
+    #[default]
+    None,
+    /// It waits for its link.
+    Waiting,
+    /// It looks for the phone, or the two are at it.
+    Running,
+    /// Nothing began: the phone has to start again once first, which the person agrees to ([`PcSync::why`]).
+    NeedsRestart,
+    /// The phone switches itself off for that. A page switches it on and asks again.
+    Restarting,
+    /// The phone's own Sync program can have its settings ([`PcSync::air`]).
+    Ready,
+    /// The two have the same.
+    Done,
+    /// It did not come to its end, or did not begin.
+    Failed,
+}
+
+/// What a page says of a synchronisation with the computer beside the phone ([`PcSync::why`]).
+pub mod words {
+    /// No phone runs.
+    pub const NO_PHONE: &str = "Start the phone first: it synchronises while it runs.";
+    /// Its software was not seen to synchronise with a computer.
+    pub const NO_LINK: &str = "This phone doesn't synchronise with a computer.";
+    /// Its network has no Sync service, which keeps the entries (the option takes effect at restart).
+    pub const NO_SERVICE: &str =
+        "Turn on Emulate operator network (Configuration › Network and internet), then restart the phone.";
+    /// A PC tool is connected.
+    pub const TOOL: &str = "A PC tool has the link. This waits until it disconnects.";
+    /// It never answered on its cable.
+    pub const SILENT: &str = "The phone didn't answer. It may still be starting.";
+    /// Nobody answered over infrared.
+    pub const NOT_FOUND: &str = "The phone was not found. Turn on its infrared, then try again.";
+    /// It refuses before it begins.
+    pub const NOT_NOW: &str = "The phone isn't ready. Set its clock, go to the start screen, press OK on any message.";
+    /// It has to start again before it can ([`super::PcSyncStage::NeedsRestart`]).
+    pub const RESTART: &str = "The phone has to restart once before it can synchronise. Save what you're writing first: \
+                               an unsaved text and a running game are lost.";
+    /// It did not take what it has to restart for.
+    pub const NO_RESTART: &str = "The phone didn't answer, and stays on. Go to its start screen, then try again.";
+    /// It needs no restart after all.
+    pub const READY: &str = "The phone can synchronise without a restart. Try again.";
+    /// It left before the end.
+    pub const ENDED: &str = "The phone stopped before the end. Try again: nothing is doubled.";
+    /// Its cable came out.
+    pub const CABLE_OUT: &str = "The cable was taken out before the end. Plug it in and try again.";
+    /// The person stopped it.
+    pub const STOPPED: &str = "Cancelled. Synchronise again when you like: nothing is doubled.";
+}
 
 /// The entries in `files`, each its name and its octets. `notes`: a `.txt` file of UTF-8 is a note. An app leaves it
 /// out: not every phone synchronises notes.
@@ -156,11 +246,15 @@ pub fn files(k: &Kept, unix: u64) -> Vec<(String, &'static str, String)> {
     out
 }
 
-/// Whether entries go to the service, and what the command answers: `service`, the phone's network has it.
+/// Whether entries go to the service, and what the command answers: `service`, the phone's network has it; `out`, the
+/// computer beside the phone has it now.
 #[must_use]
-pub fn sync_in(service: bool, entries: &[SyncEntry]) -> (bool, Notice) {
+pub fn sync_in(service: bool, out: bool, entries: &[SyncEntry]) -> (bool, Notice) {
     if !service {
         return (false, Notice::error(NO_SERVICE));
+    }
+    if out {
+        return (false, Notice::error(AT_IT));
     }
     if entries.is_empty() {
         // those it keeps already, which may be at the phone
@@ -270,27 +364,29 @@ mod tests {
             ]
         );
         assert_eq!(
-            sync_in(true, &all).1.text,
+            sync_in(true, false, &all).1.text,
             "2 notes added. The phone gets them when it next synchronises."
         );
     }
 
     #[test]
     fn the_answers_say_what_is_true() {
-        let (send, n) = sync_in(false, &both());
+        let (send, n) = sync_in(false, false, &both());
         assert!(!send && n.error && n.text == NO_SERVICE);
-        let (send, n) = sync_in(true, &both());
+        let (send, n) = sync_in(true, true, &both());
+        assert_eq!((send, n.text.as_str(), n.error), (false, AT_IT, true));
+        let (send, n) = sync_in(true, false, &both());
         assert!(send && !n.error);
         assert_eq!(
             n.text,
             "1 contact, 1 calendar entry and 1 to-do added. The phone gets them when it next synchronises."
         );
         assert_eq!(
-            sync_in(true, &both()[..1]).1.text,
+            sync_in(true, false, &both()[..1]).1.text,
             "1 contact added. The phone gets it when it next synchronises."
         );
         assert_eq!(
-            sync_in(true, &[]).1.text,
+            sync_in(true, false, &[]).1.text,
             "They go to the phone when it next synchronises."
         );
     }

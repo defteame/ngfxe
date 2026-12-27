@@ -44,6 +44,7 @@ use ngfxe_app_model::files::{FileHeld, FilesDeleted, FolderHeld, FolderMade, wor
 use ngfxe_app_model::folder;
 use ngfxe_app_model::personal::{PersonalList, PersonalView, words};
 use ngfxe_app_model::store::layout::{self, Place};
+use ngfxe_app_model::sync::{PcSync, words as syncs};
 use ngfxe_app_model::travel;
 use ngfxe_app_proto::protocol::envelope::event_json;
 use ngfxe_app_proto::protocol::{
@@ -1393,6 +1394,30 @@ impl Core {
             pc.stop_delete();
         }
         self.said_of_deletes();
+    }
+
+    /// The running phone synchronised with the PC (`Command::Synchronise`).
+    pub(super) fn synchronise(&mut self, restart: bool, air: bool) {
+        if self.changes(|pc| pc.synchronise(restart, air)) {
+            self.said_of_sync();
+        } else {
+            self.post(&Event::PcSync(Box::new(PcSync::failed(syncs::NO_PHONE))));
+        }
+    }
+
+    /// The person stopped that (`Command::StopSynchronise`).
+    pub(super) fn stop_synchronise(&mut self) {
+        if let Some(pc) = self.services.pc.as_mut() {
+            pc.stop_synchronise();
+        }
+        self.said_of_sync();
+    }
+
+    /// What the PC's module has to say of the synchronisation, without waiting for the phone's next slice.
+    fn said_of_sync(&mut self) {
+        if let Some(v) = self.services.pc.as_mut().and_then(|pc| pc.synchronised()) {
+            self.post(&Event::PcSync(Box::new(v)));
+        }
     }
 
     /// What the PC's module has to say of the deletes, without waiting for the phone's next slice.

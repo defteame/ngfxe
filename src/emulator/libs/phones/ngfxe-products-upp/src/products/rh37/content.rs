@@ -203,6 +203,7 @@ pub static RH37_0622: ContentCaps = ContentCaps {
     sw: sw(6, 22, "survey:content (the die rh37-v0622, factory revision 3)"),
     transports: &TRANSPORTS,
     sends: &[],
+    syncs: &[],
     routes: &ROUTES_0622,
     folders: &FOLDERS_0622,
     limits: LIMITS,

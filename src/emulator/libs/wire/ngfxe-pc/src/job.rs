@@ -260,6 +260,8 @@ pub enum Job {
     /// A hardware version given to a phone that has none, which is then switched off: what a synchronisation that ended
     /// with [`Synced::NoVersion`] needs. The version is the board's, or [`version::ASSUMED`].
     GiveVersion(String),
+    /// The phone asked whether it has a hardware version, which its own Sync program needs too.
+    HasVersion,
     /// The phone's contacts and calendar synchronised with the PC's.
     Sync {
         /// The link: the cable, USB or infrared, where the phone can also be asked for its version first.
@@ -305,6 +307,7 @@ impl Job {
             | Job::Reset
             | Job::Script(_)
             | Job::GiveVersion(_)
+            | Job::HasVersion
             | Job::ReadPersonal { .. }
             | Job::FsRead { .. }
             | Job::FsDelete(_)
@@ -359,6 +362,7 @@ impl Job {
             Job::Contacts { on, steps, .. } => format!("{} step(s) on the contacts over {}", steps.len(), on.words()),
             Job::Calendar { on, steps, .. } => format!("{} step(s) on the calendar over {}", steps.len(), on.words()),
             Job::GiveVersion(_) => String::from("give the phone a hardware version"),
+            Job::HasVersion => String::from("ask the phone for its hardware version"),
             Job::Sync { on, stores, .. } => format!("synchronise {} over {}", stores.join(" and "), on.words()),
             Job::Find { .. } => String::from("find the phone over Bluetooth"),
             Job::Services { .. } => String::from("ask the phone for its services over Bluetooth"),
@@ -424,6 +428,8 @@ pub enum Outcome {
     Synced(Synced),
     /// What became of the hardware version.
     Version(Given),
+    /// Whether it has one.
+    HasVersion(bool),
     /// The phone, found over Bluetooth.
     Found(Found),
     /// The phone's services.
@@ -990,6 +996,12 @@ fn session(l: &mut Link, job: Job) -> Waiting<'_, Result<Outcome, JobError>> {
             version::give(l, &text)
                 .await
                 .map(Outcome::Version)
+                .map_err(JobError::Fbus)
+        }),
+        Job::HasVersion => Box::pin(async move {
+            version::ask(l, version::PATIENCE)
+                .await
+                .map(Outcome::HasVersion)
                 .map_err(JobError::Fbus)
         }),
         Job::Sync {
