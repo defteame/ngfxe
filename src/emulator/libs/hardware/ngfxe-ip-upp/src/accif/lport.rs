@@ -2,7 +2,8 @@
 
 //! The third port ("L"): a UART behind two rings of sixteen bytes, the Bluetooth chip's on the boards that fit one
 //! there. The block's own cells stay storage; a node with a chip on the port keeps an [`LPort`] beside the block, hands
-//! it the ring registers' accesses and moves its bytes.
+//! it the ring registers' accesses and moves its bytes. A board that wires the port to another node has it in the block
+//! itself ([`super::wired`]).
 //!
 //! The 7610's driver, a byte an access \[C:fw: 7.0642.0's `BC02_UART1.pdd`\]: it sets `LSSR` bits 0 and 1, and each
 //! byte is the high half of its access, as the F-UART's is with `FSSR`'s same bits. It writes up to sixteen bytes to
@@ -47,13 +48,13 @@ pub const LPORT_SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("lport", L
 
 /// One of the port's rings.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
-struct Ring {
+pub(super) struct Ring {
     /// Its bytes.
     b: [u8; LPORT_BYTES],
     /// The read pointer.
     rp: u8,
     /// The bytes waiting.
-    n: u8,
+    pub(super) n: u8,
 }
 
 /// The bytes whole, the two counts, and a refusal of one out of range.
@@ -75,7 +76,7 @@ impl Visit for Ring {
 }
 
 impl Ring {
-    const EMPTY: Ring = Ring {
+    pub(super) const EMPTY: Ring = Ring {
         b: [0; LPORT_BYTES],
         rp: 0,
         n: 0,
@@ -86,25 +87,25 @@ impl Ring {
         (self.rp + self.n) % LPORT_BYTES as u8
     }
 
-    const fn put(&mut self, b: u8) {
+    pub(super) const fn put(&mut self, b: u8) {
         self.b[self.wp() as usize] = b;
         self.n += 1;
     }
 
-    const fn get(&mut self) -> u8 {
+    pub(super) const fn get(&mut self) -> u8 {
         let b = self.b[self.rp as usize % LPORT_BYTES];
         self.rp = (self.rp + 1) % LPORT_BYTES as u8;
         self.n -= 1;
         b
     }
 
-    const fn flush(&mut self) {
+    pub(super) const fn flush(&mut self) {
         self.rp = self.wp();
         self.n = 0;
     }
 
     /// The pointers' register, the write pointer in the high nibble.
-    const fn pointers(&self) -> u16 {
+    pub(super) const fn pointers(&self) -> u16 {
         (self.wp() as u16) << 4 | self.rp as u16
     }
 }

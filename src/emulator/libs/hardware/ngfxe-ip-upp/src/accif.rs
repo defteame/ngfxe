@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! ACCIF, the accessory interface block at `0x06010500`: the FBUS UART ("F") and the IrDA SIR data path; every other
-//! function of the block (fast IrDA, "L", "NTI", the M* words) is storage.
+//! ACCIF, the accessory interface block at `0x06010500`: the FBUS UART ("F"), the IrDA SIR data path and, on a board
+//! that wires it to another node, the third port ("L", [`wired`]); every other function of the block (fast IrDA, the
+//! third port elsewhere, "NTI", the M* words) is storage.
 //!
 //! The block has no register table. Every cell is storage, seven offsets are set/clear pairs (a write of 1s sets them
 //! in its cell and clears them in its partner) \[S; R: ESIM's model\], and eight registers act, so no access counts as
@@ -56,6 +57,7 @@ mod ir;
 pub mod lport;
 pub mod lvoice;
 mod ring;
+pub mod wired;
 
 use alloc::boxed::Box;
 
@@ -550,6 +552,10 @@ pub struct Accif {
     /// and [`LS_LINE_EMPTY`] set ([`Accif::set_lport_idle`]). Wiring, never state.
     #[skip(wiring)]
     lport_idle: bool,
+    /// The third port's rings and transmitter, on a board that wires it to another node ([`Accif::wire_lport`]); their
+    /// state is the [`wired::SECTION`] section.
+    #[skip(wiring)]
+    pub wired: Option<Box<wired::Wired>>,
 }
 
 /// The block's section leaf (`upp.accif` on the UPP node).
@@ -658,6 +664,7 @@ impl Accif {
             ir_served: None,
             lle: None,
             lport_idle: false,
+            wired: None,
         };
         a.reset_state();
         a
@@ -684,14 +691,15 @@ impl Accif {
         self.ir_served = Some(nets);
     }
 
-    /// `LSSR` as read: its cell, with [`LS_TXNONE`] and [`LS_LINE_EMPTY`] set where the third port is empty.
+    /// `LSSR` as read: its cell, with [`LS_TXNONE`] and [`LS_LINE_EMPTY`] set where the third port is empty, and the
+    /// port's status where a board wires it.
     #[must_use]
     pub const fn lssr(&self) -> u16 {
         let v = self.reg[(LSSR >> 1) as usize];
-        if self.lport_idle {
-            v | LS_TXNONE | LS_LINE_EMPTY
-        } else {
-            v
+        match &self.wired {
+            Some(p) => Self::l_status(v, p),
+            None if self.lport_idle => v | LS_TXNONE | LS_LINE_EMPTY,
+            None => v,
         }
     }
 
@@ -836,6 +844,7 @@ impl Device for Accif {
             RBTXR if fuart => self.ring_tx_word(now, v16),
             RBTXR => self.ir_tx_word(now, v16, a.is_dma()),
             RBCSR => self.ir_flush(v16),
+            LRBTXR | LRBCSR => self.l_write(off, v16, a.is_dma()),
             _ => {}
         }
         if fuart && !self.ring_fuart() {
@@ -857,7 +866,10 @@ impl Device for Accif {
             RBRXCR => (self.ir.rx_wp << 4) | self.ir.rx_rp,
             RBTXCR => (self.ir.tx_wp << 4) | self.ir.tx_rp,
             LSSR => u32::from(self.lssr()),
-            _ if off < SPAN => u32::from(self.reg[(off >> 1) as usize]),
+            _ if off < SPAN => match self.l_peek(off) {
+                Some(v) => v,
+                None => u32::from(self.reg[(off >> 1) as usize]),
+            },
             _ => 0,
         })
     }
@@ -868,9 +880,10 @@ impl Device for Accif {
 }
 
 // The fast infrared block and the third port ("L"), named as in Nokia's register tool (TIKU's "TikuEdge v1.1", the
-// UPP's offsets): storage only. The third port's rings are [`lport`]'s, beside the block where a node has a chip on
-// them; TIKU's firmware drives the block for the 6230's 1.152 Mbit/s infrared and its Bluetooth chip's port, whose
-// rings TIKU's node models (`ngfxe-node-tiku`'s `bluetooth`).
+// UPP's offsets): storage only, but for the port where a board wires it to another node ([`wired`]). The third port's
+// rings are [`lport`]'s, beside the block where a node has a chip on them; TIKU's firmware drives the block for the
+// 6230's 1.152 Mbit/s infrared and its Bluetooth chip's port, whose rings TIKU's node models (`ngfxe-node-tiku`'s
+// `bluetooth`).
 
 /// ACCIFFIRRXR: fast infrared's received word (read-only in the tool).
 pub const FIRRXR: u32 = 0x2E;

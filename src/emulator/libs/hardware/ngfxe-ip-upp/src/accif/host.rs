@@ -58,6 +58,20 @@ impl Accif {
                 self.n_ir_status_reads
             )?;
         }
+        if let Some(p) = self.wired.as_deref() {
+            writeln!(
+                f,
+                "accif     xbus: tx bytes={} dropped={}  rx bytes={} lost={}  lssr=0x{:04X} lbrsr=0x{:04X} ({} \
+                 ticks/byte)",
+                p.n_tx,
+                p.n_tx_dropped,
+                p.n_rx,
+                p.n_rx_lost,
+                self.lssr(),
+                self.reg[(LBRSR >> 1) as usize],
+                self.l_byte_ticks()
+            )?;
+        }
         let r = &self.ir;
         if r.n_tx_bytes != 0 || r.n_rx_bytes != 0 || r.n_tx_dropped != 0 || r.n_rx_dropped != 0 {
             writeln!(

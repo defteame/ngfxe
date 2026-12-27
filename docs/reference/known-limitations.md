@@ -334,7 +334,7 @@ How to read it:
 | `ngfxe-ip-upp::brain` | L1 | L2 | DMA adds no time; only the request lines of the LCD, the camera, IrDA and, on the UPP2M, the main processor's sound exist. | A DMA from another peripheral stalls; a refresh near its timeout. | yes |
 | `ngfxe-part-mem::nor` | L1 | L2 | Program and erase take a fixed typical time; one cut short by a reset still completes. | A reset mid-erase. | yes |
 | `ngfxe-ip-upp::ctsi` | L2 | L3 | Timers are not cycle-accurate; a deep sleep stops only the main processor. | Anything that times a sleep. | yes |
-| `ngfxe-ip-upp::ACCIF` | L1 | L2 | The FBUS UART sets no error bits and has no rate detection; IrDA is SIR only. | A driver polling a bit that never moves. | yes |
+| `ngfxe-ip-upp::ACCIF` | L1 | L2 | The FBUS UART sets no error bits and has no rate detection; IrDA is SIR only. The third port runs only on a board that wires it to another node (the 9500); it raises no interrupt, never reports its fault bit and runs whether or not its clock is on. | A driver polling a bit that never moves. | yes |
 | `ngfxe-ip-upp::EBUSC` | L1 | L2 | Wait states, the flash write-enable and bus errors have no effect. | A flash write outside the driver's enable bracket. | yes |
 | `ngfxe-ip-upp::LEAD3MMI` | L1 | L1 | The DSP memory interface's settings are latched, not applied. | Nothing the firmware reads. | yes |
 | `ngfxe-ip-upp::DSPMIF` | L1 | L1 | DSP start and bank hand-overs are latched; bank ownership is not enforced. | Firmware that stops the DSP. | yes |

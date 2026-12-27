@@ -117,6 +117,16 @@ pub const KBD_ROWS_MAX: usize = 8;
 /// One 9-bit LCD word at ~6.5 MHz \[S\]: a full frame in ~34 ms, inside the firmware's 80 ms refresh timeout.
 pub const LCD_BYTE_TICKS: u32 = 36;
 
+/// The port line on GenIO pin `pin`: the port and the line's bit; `None` for a pin of the PUP's.
+#[must_use]
+pub const fn genio_line(pin: u32) -> Option<(u8, u8)> {
+    match pin {
+        34..=39 => Some((0, (pin - 34) as u8)),
+        40..=45 => Some((1, (pin - 40) as u8)),
+        _ => None,
+    }
+}
+
 /// The section's version.
 pub const STATE_VERSION: u32 = 1;
 /// The section leaf (`upp.uif` on the UPP node).
@@ -997,6 +1007,21 @@ impl Uif {
     /// The same, mutable, for the node's section visit.
     pub const fn lines_mut(&mut self) -> Option<&mut UifLines> {
         self.lines.as_mut()
+    }
+
+    /// How the chip drives line `bit` of port `port`: `Some(latch)` while its direction makes it an output, `None`
+    /// while it is an input, or past the ports.
+    #[must_use]
+    pub const fn driven(&self, port: u32, bit: u32) -> Option<bool> {
+        if port > 1 || bit > 7 {
+            return None;
+        }
+        let p = &self.port[port as usize];
+        if (p.ddr >> bit) & 1 != 0 {
+            Some((p.dr >> bit) & 1 != 0)
+        } else {
+            None
+        }
     }
 
     /// Press or release the key that grounds line `bit` of port `port`: the pins are re-evaluated, so a press can raise

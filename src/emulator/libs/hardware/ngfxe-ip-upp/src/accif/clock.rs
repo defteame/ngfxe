@@ -5,8 +5,8 @@
 use super::*;
 
 impl Accif {
-    /// Advances the UART to `now`: finishes a TX word, delivers the next RX byte, then runs the IrDA side. It raises
-    /// FIQs, so it runs outside any device callback (the device phase).
+    /// Advances the UART to `now`: finishes a TX word, delivers the next RX byte, then runs the IrDA side and the third
+    /// port. It raises FIQs, so it runs outside any device callback (the device phase).
     pub fn tick(&mut self, fx: &mut Effects, now: u64) {
         if self.tx_busy && now >= self.tx_done_at {
             for k in 0..self.tx_n as usize {
@@ -54,6 +54,7 @@ impl Accif {
             self.rx_burst = false;
         }
         self.ir_tick(now, fx);
+        self.l_tick(now);
     }
 
     /// The earliest `now` at which the IrDA side has work.
@@ -93,6 +94,10 @@ impl Accif {
             return 0;
         }
         let ir = self.ir_tick_due();
-        if ir < due { ir } else { due }
+        if ir < due {
+            due = ir;
+        }
+        let l = self.l_due();
+        if l < due { l } else { due }
     }
 }

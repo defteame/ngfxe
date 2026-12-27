@@ -68,13 +68,15 @@ impl Accif {
             RBTXCR => (self.ir.tx_wp << 4) | self.ir.tx_rp,
             RBRXCR => (self.ir.rx_wp << 4) | self.ir.rx_rp,
             LSSR => u32::from(self.lssr()),
+            LSCR | LRBRXR | LRBTXCR | LRBRXCR => return self.l_read(off),
             _ => return None,
         })
     }
 
     /// The block's reset, also run at build. The cells go to 0 except the ESIM reset values of the F-UART pair and
-    /// divisor \[S\] and of the IR side \[S; R: ESIM\]; the TX word, the RX burst and the IrDA rings clear. The far
-    /// end's bytes in the air, the host FIFOs, the transceiver's power and the counters stay.
+    /// divisor \[S\] and of the IR side \[S; R: ESIM\]; the TX word, the RX burst and the IrDA rings clear, and the
+    /// third port where it is wired. The far end's bytes in the air, the host FIFOs, the transceiver's power and the
+    /// counters stay.
     pub(super) fn reset_state(&mut self) {
         self.reg = [0; NREGS];
         self.reg[(FSSR >> 1) as usize] = 0x01C0;
@@ -102,5 +104,6 @@ impl Accif {
         r.rx_rp = 0;
         r.rx_half = false;
         r.rx_frame_end = false;
+        self.l_reset();
     }
 }
