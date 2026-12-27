@@ -14,7 +14,9 @@ pub use ngfxe_bytes::hex::{Hex, HexDigits, HexSpaced, HexUpper, is_lower_hex, un
 /// The SHA-256 of `data`.
 #[must_use]
 pub fn sha256(data: &[u8]) -> [u8; 32] {
-    sha2::Sha256::digest(data).into()
+    let mut h = Sha256::new();
+    h.update(data);
+    h.finalize()
 }
 
 /// The SHA-256 of `data` in lower-case hexadecimal: 64 digits, held without an allocation (a `str` by `Deref`).
@@ -105,6 +107,11 @@ fn hmac<H: Block64>(key: &[u8], msg: &[u8]) -> H::Digest {
     outer.digest()
 }
 
+/// The bytes [`Sha256::update`] gives the rounds at a time, whole blocks. A browser runs a WebAssembly function first
+/// as its quick compiler made it, some fifteen times slower here, and takes the optimized code only at the function's
+/// next call: megabytes in one call would all go the slow way.
+const PIECE: usize = 16 * 1024;
+
 /// An incremental SHA-256.
 #[derive(Clone, Debug, Default)]
 pub struct Sha256(sha2::Sha256);
@@ -116,9 +123,11 @@ impl Sha256 {
         Sha256(sha2::Sha256::new())
     }
 
-    /// Feeds `data`.
+    /// Feeds `data`, however long.
     pub fn update(&mut self, data: &[u8]) {
-        self.0.update(data);
+        for piece in data.chunks(PIECE) {
+            self.0.update(piece);
+        }
     }
 
     /// The digest of everything fed.
