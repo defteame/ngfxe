@@ -26,6 +26,8 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>trial</title>
   .tw-part:is(:where(.tw-grp):active *) { color: #ccc; }
   [data-bar] :focus-visible { outline-offset: -2px; }
   .grp:active .grp-part { color: #ccc; }
+  .row-of:has([data-opens]:hover) { background: #555; }
+  .row-of:has([data-opens]:active) { background: #666; }
   aside, [role="menu"] { color: #eee; }
   .hit-band { position: relative; display: inline-block; }
   .dbl { background: #fff; color: #222; border: 1px solid #888; padding: 0 8px; }
@@ -97,6 +99,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>trial</title>
   <button aria-label="states-ok" class="b ok-state" style="height:32px">states</button>
   <button aria-label="group-states-ok" class="b grp" style="height:32px"><span class="grp-part">its part</span></button>
   <button aria-label="tw-group-states-ok" class="b tw-grp" style="height:32px"><span class="tw-part">its part</span></button>
+  <div class="row-of"><button data-opens aria-label="row-states-ok" class="b" style="height:32px">its row</button></div>
 </section>
 <aside aria-label="surface-bad" style="position:fixed;left:800px;top:300px;width:160px;height:120px;background:#2a2a2a">panel</aside>
 <div style="position:fixed;left:980px;top:300px;width:161px;height:120px;border-right:1px solid #444;border-left:1px solid #444;border-top:1px solid #444;border-bottom:1px solid #444"><aside aria-label="wrapped-surface-ok" style="width:160px;height:118px;background:#2a2a2a">panel</aside></div>
@@ -220,11 +223,13 @@ const FINGER_PAGE = `<!doctype html><meta charset="utf-8"><title>trial under a f
   input { margin: 0; }
   .hit { position: relative; }
   .hit::after { content: ""; position: absolute; inset: -8px; }
+  .row-reach::after { content: ""; position: absolute; inset: 0; }
 </style>
 <section>
   <button aria-label="target-bad" style="width:28px;height:28px">x</button>
   <button aria-label="target-ok" style="width:44px;height:44px">y</button>
   <button aria-label="target-hit-ok" class="hit" style="width:28px;height:28px">z</button>
+  <div style="position:relative;height:44px"><button aria-label="target-row-ok" class="row-reach" style="height:28px">its row</button></div>
   <div cmdk-item="" aria-label="target-cmdk-bad" style="height:32px;width:200px">A command</div>
   <div cmdk-item="" aria-label="target-cmdk-ok" style="height:44px;width:200px">A command</div>
   <div role="option" aria-label="target-option-bad" style="height:32px;width:200px">An option</div>
@@ -263,6 +268,7 @@ const CASES = [
   ["states", "states-bad", "states-ok"],
   ["states", "states-bad", "group-states-ok"],
   ["states", "states-bad", "tw-group-states-ok"],
+  ["states", "states-bad", "row-states-ok"],
   ["z", "z-bad", "z-ok"],
   ["surface", "surface-bad", "surface-ok"],
   ["surface", "surface-bad", "wrapped-surface-ok"],
@@ -300,6 +306,7 @@ const CASES = [
 const FINGER_CASES = [
   ["target", "target-bad", "target-ok"],
   ["target", "target-bad", "target-hit-ok"],
+  ["target", "target-bad", "target-row-ok"],
   ["target", "target-cmdk-bad", "target-cmdk-ok"],
   ["target", "target-option-bad", "target-ok"],
   ["target", "target-link-bad", "target-link-ok"],

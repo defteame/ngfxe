@@ -839,6 +839,13 @@ export function visualChecks(
             // Tailwind's group state on a part: `.part:is(:where(.group):hover *)` is the group's own
             for (const m of sel.matchAll(/:where\(([^()]+)\)(?::hover|\[data-highlighted\])/g)) hover.push(m[1]);
             for (const m of sel.matchAll(/:where\(([^()]+)\)(?::active|\[data-pressed\])/g)) press.push(m[1]);
+            // a state a row draws for a button in it (`.row:has([data-open]:hover)`) is the button's own
+            for (const m of sel.matchAll(/(?<!\\):has\(((?:[^()]|\([^()]*\))*)\)/g)) {
+              if (HOVER.test(m[1])) hover.push(strip(m[1], HOVER));
+              HOVER.lastIndex = 0;
+              if (PRESS.test(m[1])) press.push(strip(m[1], PRESS));
+              PRESS.lastIndex = 0;
+            }
             if (HOVER.test(sel)) hover.push(strip(upTo(sel, HOVER), HOVER));
             HOVER.lastIndex = 0;
             if (PRESS.test(sel)) press.push(strip(upTo(sel, PRESS), PRESS));
@@ -1136,8 +1143,10 @@ export function visualChecks(
     const hitOf = (el) => {
       const r = el.getBoundingClientRect();
       const box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-      if (css(el).position === "static") return box;
-      const p = padBox(el);
+      // an unplaced element's band is laid out in the nearest placed one (a row's opener, whose reach is the whole row)
+      const placed = css(el).position === "static" ? el.offsetParent : el;
+      if (placed === null || (placed !== el && css(placed).position === "static")) return box;
+      const p = padBox(placed);
       for (const k of ["::before", "::after"]) {
         const q = getComputedStyle(el, k);
         if (q.content === "none" || q.position !== "absolute") continue;
