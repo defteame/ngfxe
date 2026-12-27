@@ -417,8 +417,8 @@ async function webkitPage(extra, viewport, at, log, preload) {
 
 /** A fresh Chrome and the app in it. `preload` runs in the page before the app's own scripts (a test's tap);
  *  `bypassCsp` sets the page's CSP aside (a tap's own worklet module is a blob, which `script-src 'self'` refuses;
- *  nothing else changes). */
-async function chromePage(extra, viewport, at, log, preload = null, bypassCsp = false) {
+ *  nothing else changes); `workerStart` holds each worker at its start (`openPage`). */
+async function chromePage(extra, viewport, at, log, preload = null, bypassCsp = false, workerStart = null) {
   // a desktop's page gets a mouse: headless Chrome reports no pointer or hover, and a page with neither lays itself out
   // for a finger (toasts at the top, over the bar)
   const mouse = viewport
@@ -427,7 +427,7 @@ async function chromePage(extra, viewport, at, log, preload = null, bypassCsp = 
   const b = await launch({ args: ["--mute-audio", ...mouse, ...extra] });
   const first = keptStage === null && preload === null && !bypassCsp;
   // the window's own errors too (a ResizeObserver's loop), among the page's errors
-  const p = await openPage(b.cdp, first ? at : "about:blank", log, { windowErrors: true });
+  const p = await openPage(b.cdp, first ? at : "about:blank", log, { windowErrors: true, workerStart });
   if (bypassCsp) await p.send("Page.setBypassCSP", { enabled: true });
   if (keptStage !== null) {
     await p.send("Page.addScriptToEvaluateOnNewDocument", {
@@ -454,6 +454,7 @@ async function page({
   dsp = "hle",
   preload = null,
   bypassCsp = false,
+  workerStart = null,
 } = {}) {
   const at = dsp === null || new URL(given).searchParams.has("dsp") ? given : withQuery(given, "dsp", dsp);
   forgetPhone();
@@ -466,6 +467,7 @@ async function page({
   if ((preload !== null || bypassCsp) && browser === "firefox")
     throw new Error("a page's preloaded script or its policy set aside: not in Firefox's driver");
   if (bypassCsp && browser === "webkit") throw new Error("a page's policy set aside: not in WebKit's driver");
+  if (workerStart !== null && browser !== "chrome") throw new Error("a worker held at its start: Chrome's driver only");
   const { b, p } = await { chrome: chromePage, firefox: firefoxPage, webkit: webkitPage }[browser](
     extra,
     viewport,
@@ -473,6 +475,7 @@ async function page({
     log,
     preload,
     bypassCsp,
+    workerStart,
   );
   try {
     // the app's state last read, for a failure's words

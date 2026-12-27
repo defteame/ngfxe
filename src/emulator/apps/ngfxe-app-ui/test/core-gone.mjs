@@ -2,9 +2,11 @@
 // e2e.mjs's `core-gone` scene: a running phone's core is gone (its module panicked, or its worker ended with an error),
 // the page says so, and the phone starts again in a core of its own, by *Start again* twice in a row and by *Back to
 // Home* and its card's *Start*. Each time the phone is heard, this device's camera and microphone reach it as before,
-// and its folder holds the state it had kept, byte for byte. The core is ended from the DevTools, in its worker; the
-// app is the one that ships. The page, the die's phone and what the page heard are the harness's (`h`: e2e.mjs's
-// `page`, `importDie`, `heard`, `livePill`, `FAKE_DEVICES` and `SOUND_TAP`).
+// and its folder holds the newest state it had kept, byte for byte. A core that only its page counts as gone (`error`)
+// goes on keeping states until the page ends it: what the folder holds is read once that core has let go of the phone's
+// lock, with the next core held before its first line. The core is ended from the DevTools, in its worker; the app is
+// the one that ships. The page, the die's phone and what the page heard are the harness's (`h`: e2e.mjs's `page`,
+// `importDie`, `heard`, `livePill`, `FAKE_DEVICES` and `SOUND_TAP`).
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import {
   choose,
@@ -51,6 +53,17 @@ const MADE = /core-gone: |panicked at |already (mutably )?borrowed|the core's wo
  *  fails ("App. closed", "Startup") and the phone goes on without a sound. That is the phone's own order of events. */
 const STARTING_MS = 25000;
 
+/** How long a core that the page ended may keep the phone's lock, ms. A start waits for the lock half as long, then
+ *  says that the phone is open elsewhere. */
+const GONE_MS = 60000;
+
+/** Whether a core still has the phone of `folder`: it holds the phone's lock from before it opens the first of the
+ *  phone's files to its own end. */
+function locked(p, folder) {
+  const name = JSON.stringify(`ngfxe-phone:${folder}`);
+  return p.eval(`navigator.locks.query().then(({ held }) => held.some((l) => l.name === ${name}))`);
+}
+
 /** The SHA-256 of a phone's kept media beside its die (a 6230's NAND, a memory card), by file name. */
 function besideDie(p, folder) {
   return p.eval(`(async () => {
@@ -67,25 +80,46 @@ function besideDie(p, folder) {
 }
 
 export async function coreGone(h) {
+  // the next core's worker once it is asked for (`holdNext`): held before its first line until it is let go
+  let next = null;
   const { b, p, errors } = await h.page({
     extra: [h.FAKE_DEVICES, "--use-fake-ui-for-media-stream"],
     preload: h.SOUND_TAP,
+    workerStart: (_, t) => {
+      if (next === null || t.type !== "worker" || !CORE.test(t.url)) return undefined;
+      const held = next;
+      next = null;
+      held.made = true;
+      return held.free;
+    },
   });
+  /** Holds the next core made: `made` once its worker is there, held until `go`. */
+  const holdNext = () => {
+    const { promise: free, resolve: go } = Promise.withResolvers();
+    next = { made: false, free, go };
+    return next;
+  };
+  /** What the phone's folder holds: its kept state (`committedIn`) and its media beside the die. */
+  const holds = async (folder) => ({ ...(await committedIn(p, folder)), beside_die: await besideDie(p, folder) });
   const cores = () => p.workers().filter((w) => w.type === "worker" && CORE.test(w.url));
   const clock = () => p.eval("performance.now()");
-  /** The core's workers once one alone is left, or after 30 s, when each was made and whether it answers, and how long
-   *  that took. A worker the page ended stays in the browser's list until its thread is gone: seconds on a busy
-   *  computer, over a minute on a starved one, and it answers nothing. A second core that the page kept answers. */
+  /** The cores in the browser's list once one alone answers, or after 30 s: when each was made, or that it answers
+   *  nothing. A core the page ended (a change of the phone's family ends one too) stays in that list until its thread
+   *  is gone, at times for as long as the page is open, and answers nothing. A second core that the page kept answers. */
   const coresLeft = async () => {
     const from = performance.now();
-    await until(() => (cores().length === 1 ? true : null), 30000, "one core left").catch(() => null);
-    const waited_ms = Math.round(performance.now() - from);
     const made = (c) =>
       Promise.race([
         p.evalIn(c.session, "performance.timeOrigin").catch((e) => String(e)),
         sleep(5000).then(() => "no answer"),
       ]);
-    return { waited_ms, made: await Promise.all(cores().map(made)) };
+    let listed = [];
+    const alone = async () => {
+      listed = await Promise.all(cores().map(made));
+      return listed.filter((x) => typeof x === "number").length === 1 ? true : null;
+    };
+    const one = await until(alone, 30000, "one core that answers").catch(() => false);
+    return { one, waited_ms: Math.round(performance.now() - from), made: listed };
   };
   /** The phone at work since `from` (the page's clock): a camera frame and a second of the microphone in its session,
    *  a state kept, the pill, and the phone heard (its start-up tone, or a key's once it started: `STARTING_MS`). */
@@ -140,9 +174,12 @@ export async function coreGone(h) {
       ["panic", "home"],
     ]) {
       const session = (await state(p)).phone.session;
-      const [core] = cores();
+      // the newest: the core of the family before may still be listed, and answers nothing
+      const core = cores().at(-1);
       if (core === undefined)
         throw new Error(`no core's worker among ${JSON.stringify(p.workers().map((w) => w.url))}`);
+      const running = (await committedIn(p, folder)).newest;
+      if (!(await locked(p, folder))) throw new Error("a running phone without its lock");
       await p.evalIn(core.session, ENDS[end]);
       const ended = await until(
         async () => {
@@ -157,11 +194,25 @@ export async function coreGone(h) {
         10000,
         "the page's word on it",
       );
-      const before = { ...(await committedIn(p, folder)), beside_die: await besideDie(p, folder) };
+      const held = holdNext();
       const from = await clock();
-      if (way === "again") await clickSettled(p, '[role="dialog"] button', "Start again");
-      else {
-        await clickSettled(p, '[role="dialog"] button', "Back to Home");
+      await clickSettled(p, '[role="dialog"] button', way === "again" ? "Start again" : "Back to Home");
+      const ending = performance.now();
+      let ended_ms;
+      let before;
+      try {
+        await until(() => held.made, 30000, `a core in the place of the one that was gone (${end}, ${way})`);
+        await until(
+          async () => !(await locked(p, folder)),
+          GONE_MS,
+          `the phone's lock, still held by the core that was gone (${end}, ${way})`,
+        );
+        ended_ms = Math.round(performance.now() - ending);
+        before = await holds(folder);
+      } finally {
+        held.go();
+      }
+      if (way === "home") {
         await until(
           async () => {
             const s = await state(p);
@@ -183,7 +234,7 @@ export async function coreGone(h) {
       );
       if (on.phone.state !== "running") throw new Error(`started again after the core's ${end}: ${on.phone.state}`);
       // read before the phone keeps its next state, ten seconds on
-      const after = { ...(await committedIn(p, folder)), beside_die: await besideDie(p, folder) };
+      const after = await holds(folder);
       const persists = (await state(p)).core.stats?.persists ?? 0;
       work = await atWork(from);
       await sleep(500);
@@ -196,13 +247,19 @@ export async function coreGone(h) {
         checks: {
           said: said.includes("The emulator failed"),
           read_in_time: persists === 0,
+          // the folder's newest whole record, once nothing writes there any more, is no older than the running phone's
+          never_older: running !== null && before.newest >= running,
+          // and the phone started again from it. An older one always shows in the clock kept with it; its blocks can be
+          // the same
           kept: before.committed !== null && after.committed === before.committed,
           card_and_clock: JSON.stringify(after.beside) === JSON.stringify(before.beside),
           beside_the_die: JSON.stringify(after.beside_die) === JSON.stringify(before.beside_die),
           sound: work.loud > 0,
           camera_and_microphone: work.pill === "LIVE camera and microphone",
-          one_core: left.made.length === 1,
+          one_core: left.one,
         },
+        newest: { running, before: before.newest },
+        ended_ms,
         work,
         left,
         workers: p.workers().map((w) => w.url.split("/").at(-1)),
