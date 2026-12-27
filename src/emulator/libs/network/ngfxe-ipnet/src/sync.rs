@@ -71,6 +71,9 @@ enum Wait {
 pub struct Sync {
     /// The stores, and the session with the phone.
     pub service: Service,
+    /// A computer beside the phone alone uses it: a phone's own Sync program is turned away, its message unread, for one
+    /// that would harm itself. Wiring, not state.
+    pub by_pc: bool,
     /// Messages answered.
     pub n_answered: u32,
     /// Requests that were no SyncML message.
@@ -262,6 +265,12 @@ impl Sync {
         };
         if r.method != "POST" {
             return plain(405, "a phone's Sync program posts here\n");
+        }
+        if self.by_pc {
+            self.notes.push(String::from(
+                "the operator's Sync service: the phone's own Sync program is turned away: this version is not to use it",
+            ));
+            return plain(403, "not for this phone\n");
         }
         match self.service.answer(&r.body) {
             Ok(body) => {

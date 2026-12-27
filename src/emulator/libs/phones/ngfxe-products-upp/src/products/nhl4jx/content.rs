@@ -130,6 +130,7 @@ pub static NHL4JX_0541: ContentCaps = ContentCaps {
     transports: &TRANSPORTS,
     sends: &SENDS,
     syncs: &[],
+    sync_off: None,
     routes: &ROUTES_0541,
     folders: &FOLDERS,
     limits: LIMITS_0541,

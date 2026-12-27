@@ -66,6 +66,7 @@ fn cell(v: &mut dyn Visitor, c: &mut VnetCell) {
     v.bool(&mut c.broadcast);
     v.bool(&mut c.mail);
     v.bool(&mut c.sync);
+    v.bool(&mut c.sync_by_pc);
     v.u64(&mut c.start);
     v.bool(&mut c.start_given);
     v.i8(&mut c.zone_q);
@@ -180,6 +181,7 @@ mod tests {
                 broadcast: true,
                 mail: true,
                 sync: true,
+                sync_by_pc: true,
                 start: 123_456_789,
                 start_given: true,
                 zone_q: -14,

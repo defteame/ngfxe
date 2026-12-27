@@ -93,6 +93,20 @@ impl Resolved {
     pub fn machine_config_hash(&self) -> u64 {
         fnv1a64_of(self.machine_config_id().as_bytes())
     }
+
+    /// Why the phone's own Sync program is not used over the network: its build's fact
+    /// ([`ngfxe_desc::content::ContentCaps::sync_off`]). A build nobody measured counts as the one of its product's that
+    /// has such a fact: what it does after a session cut off isn't known.
+    #[must_use]
+    pub fn sync_off(&self) -> Option<&'static ngfxe_desc::content::SyncOff> {
+        match self.build.and_then(|b| b.content) {
+            Some(c) => c.sync_off.as_ref(),
+            None => {
+                let builds = self.product.map_or(&[][..], |p| p.builds);
+                builds.iter().find_map(|b| b.content?.sync_off.as_ref())
+            }
+        }
+    }
 }
 
 /// Why a resolution was refused, with its result code.

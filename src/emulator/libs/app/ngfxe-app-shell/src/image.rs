@@ -381,6 +381,8 @@ pub struct ImageMachine {
     pub takes: Option<String>,
     /// How it is synchronised with a computer ([`sync_way`]); `None` for a build that was not seen to.
     pub sync_way: Option<SendWay>,
+    /// Why its own Sync program is not used over the network ([`ngfxe_catalogue::Resolved::sync_off`]).
+    pub sync_off: Option<&'static str>,
     /// Its own files can be read from its flash (*Phone content*): a build whose content facts the catalogue lists and
     /// whose stores are read.
     pub files: bool,
@@ -604,6 +606,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         sends: r.build.and_then(|b| b.content).and_then(sends_files),
         takes: r.build.and_then(|b| b.content).and_then(takes),
         sync_way: r.build.and_then(|b| b.content).and_then(sync_way),
+        sync_off: r.sync_off().map(|s| s.why),
         // a phone that keeps none takes a card all the same
         files: r.build.and_then(|b| b.content).is_some_and(|c| !c.folders.is_empty()),
         card_slot: false,
@@ -706,6 +709,10 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.sends.clone_from(&res.sends);
     machine.face.takes.clone_from(&res.takes);
     machine.face.sync_way.clone_from(&res.sync_way);
+    if let Some(why) = res.sync_off {
+        machine.face.sync_off = Some(why.to_owned());
+        machine.face.abilities.sync = ngfxe_app_proto::face::FaceProgram::No;
+    }
     machine.face.files = res.files;
     machine.face.card_slot = res.card_slot;
     machine.face.card_menu = res.card_menu.map(str::to_owned);

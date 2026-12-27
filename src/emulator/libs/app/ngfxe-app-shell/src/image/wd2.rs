@@ -190,6 +190,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
         sends: content.and_then(sends_files),
         takes: content.and_then(takes),
         sync_way: content.and_then(sync_way),
+        sync_off: res.sync_off().map(|s| s.why),
         // the drive in its flash and its memory card, whatever a build's links take
         files: true,
         // every board of the family has the slot (each product's `MMC` in `ngfxe-products-wd2`)

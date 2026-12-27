@@ -362,10 +362,14 @@ pub(super) fn upp_options(
 
 /// What the world is made of, from the session's network options: the cell (none on the air with `--net off`), the
 /// host's script, each event as the network takes it, and the phone as the operator knows it ([`handset()`]).
-pub(super) fn world_options(o: &SessionOptions, handset: Handset) -> WorldOptions {
+/// `sync_off`: the phone's own Sync program is not used ([`Resolved::sync_off`]).
+pub(super) fn world_options(o: &SessionOptions, handset: Handset, sync_off: bool) -> WorldOptions {
     let c = &o.net.cell;
     WorldOptions {
-        cell: c.on.then(|| cell_of(c)),
+        cell: c.on.then(|| VnetCell {
+            sync_by_pc: sync_off,
+            ..cell_of(c)
+        }),
         host_events: o.net.host.iter().map(net_event).collect(),
         handset,
     }
@@ -380,9 +384,11 @@ pub(super) fn world_options(o: &SessionOptions, handset: Handset) -> WorldOption
 ///
 /// A Sync program that needs the phone to have a hardware version is sent its settings with all the others where the
 /// image has one: `flash`, the medium its MCU starts from, as the phone is opened. Otherwise they go by themselves alone.
+/// One that is not used ([`Resolved::sync_off`]) is sent none.
 pub fn handset(r: &Resolved, flash: Option<&[u8]>) -> Handset {
     let browser = r.product.and_then(|p| p.abilities.browser.value());
-    let sync = r.product.and_then(|p| p.abilities.sync.value()).unwrap_or_default();
+    let sync = r.product.and_then(|p| p.abilities.sync.value());
+    let sync = sync.filter(|_| r.sync_off().is_none()).unwrap_or_default();
     let sent = |of: fn(&ngfxe_desc::Abilities) -> ngfxe_desc::Fact<ngfxe_desc::NetProgram>| {
         r.product
             .and_then(|p| of(&p.abilities).value())

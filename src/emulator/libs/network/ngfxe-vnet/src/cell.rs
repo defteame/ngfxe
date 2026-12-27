@@ -102,6 +102,9 @@ pub struct VnetCell {
     /// The operator's Sync service (`sync=on`, off by default), with its internet on a GPRS cell
     /// (`ngfxe_ipnet::sync`, section `net.sync`).
     pub sync: bool,
+    /// … for a computer beside the phone alone: the phone's own Sync program is turned away
+    /// (`ngfxe_ipnet::sync::Sync::by_pc`). A build fact, in no section.
+    pub sync_by_pc: bool,
     /// The network's time at machine tick 0, seconds after 2000-01-01 00:00 UTC: [`VnetCell::epoch`] by default, or the
     /// clock given (`clock=`, the computer's clock as the phone starts in the apps), which is the time at the run's
     /// first tick instead ([`VnetCell::start_given`]). Its clock runs from here with the machine's
@@ -208,6 +211,7 @@ impl Default for VnetCell {
             broadcast: false,
             mail: false,
             sync: false,
+            sync_by_pc: false,
             start: 9497 * 86400,
             start_given: false,
             zone_q: 0,

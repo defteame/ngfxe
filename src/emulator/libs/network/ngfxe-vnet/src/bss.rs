@@ -617,6 +617,9 @@ impl Vnet {
         if let Some(s) = user_plane.ip.stream_mut() {
             s.clip = crate::stream::clip_for(c.cs);
         }
+        if let Some(s) = user_plane.ip.sync_mut() {
+            s.by_pc = cell.sync_by_pc;
+        }
         Vnet {
             cell: *cell,
             machine_hz,

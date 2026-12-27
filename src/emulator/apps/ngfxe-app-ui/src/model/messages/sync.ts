@@ -90,9 +90,10 @@ export const SYNC_ACCEPT = ".vcf,.vcs,.ics,text/vcard,text/x-vcard,text/calendar
 export const SYNC_FIRST = 5;
 export const SYNC_FEW = 8;
 
-/** Whether the phone synchronises, by its face: with its own Sync program, or with the computer. */
-export function hasSync(face: Pick<Face, "abilities" | "sync_way">): boolean {
-  return face.abilities.sync !== "no" || face.sync_way !== undefined;
+/** Whether the phone synchronises, by its face: with its own Sync program, or with the computer; or the dialog says why
+ *  it does not. */
+export function hasSync(face: Pick<Face, "abilities" | "sync_way" | "sync_off">): boolean {
+  return face.abilities.sync !== "no" || face.sync_way !== undefined || face.sync_off !== undefined;
 }
 
 /** Whether the service keeps nothing. */

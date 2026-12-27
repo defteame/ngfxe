@@ -588,6 +588,7 @@ pub static PRODUCT: Product = Product {
                 NetProgram::SENT_ALONE_BESIDE,
                 "survey:runs: 06.34 and 04.08: Extras, Synchronisation: the settings saved from the operator's \
                  message; contacts and calendar then the same as the service's, new ones in both directions, twice \
+                 [C:run]; 04.08's is left out for what a session cut off does to it (its content facts' `sync_off`) \
                  [C:run]; without a hardware version, which an image made without a product file lacks, the phone \
                  stops as a session begins; settings that come beside an earlier set are kept as a second one, and the \
                  first stays the active one [C:run]",

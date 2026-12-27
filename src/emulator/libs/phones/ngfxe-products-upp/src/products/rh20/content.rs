@@ -5,7 +5,7 @@
 
 use ngfxe_desc::content::{
     ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SendCaps,
-    SettingsNote, SettingsOta, SyncCaps, Transport, TransportCaps, UserStep,
+    SettingsNote, SettingsOta, SyncCaps, SyncOff, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -175,6 +175,21 @@ const NOTE_EV: &str = "ngfxe:tests/scenarios/scenarios.toml (settings-in on rh20
                        Save and Discard) [C:run]; the same note on 04.08 and 06.34 in both DSP modes (ngfxe-vnet's \
                        ota/prov.rs) [C]";
 
+/// Its own Sync program, switched off in the middle of a session, may end none after it.
+const SYNC_OFF_0408: Option<SyncOff> = Some(SyncOff {
+    why: "Switched off in the middle of a synchronisation, this phone may not synchronise its contacts again until \
+          they are all deleted, so this is left out.",
+    ev: Ev::c(
+        "run: 04.08's factory die, a session over the network, the phone switched off with its key before all \
+         entries had arrived: it starts again as it goes off, and from then on sends its first contact, numbered 0, \
+         without end, so that no session comes to its end; a session of its own, off and on, a new start with an \
+         empty service and changes made on the phone do not end that. Over infrared, switched off once new contacts \
+         had come: with 8 on it before, it does the same every time; with 3 it lists a few and goes on, with 30 it \
+         goes on once and stops after a second time; off and on, an empty service, a contact written and one deleted \
+         do not end it, all its contacts deleted do; 06.34 does none of it",
+    ),
+});
+
 /// 6220, MCU 04.08.
 pub static RH20_0408: ContentCaps = ContentCaps {
     id: "rh20-0408",
@@ -184,6 +199,7 @@ pub static RH20_0408: ContentCaps = ContentCaps {
     transports: &TRANSPORTS,
     sends: &SENDS,
     syncs: &[],
+    sync_off: SYNC_OFF_0408,
     routes: &ROUTES_0408,
     folders: &FOLDERS_0408,
     limits: LIMITS_0408,
@@ -217,6 +233,7 @@ pub static RH20_0634: ContentCaps = ContentCaps {
     transports: &TRANSPORTS,
     sends: &SENDS,
     syncs: &SYNCS_0634,
+    sync_off: None,
     routes: &ROUTES_0634,
     folders: &FOLDERS_0634,
     limits: LIMITS_0634,

@@ -344,3 +344,20 @@ fn without_the_service_its_name_is_the_operators_site() {
         "{head}"
     );
 }
+
+/// A phone whose own Sync program is not to use the service is turned away before its message is read: nothing begins,
+/// and what is kept for it stays as it is.
+#[test]
+fn a_phone_turned_away_begins_nothing() {
+    let mut n = net(true);
+    let s = n.sync_mut().unwrap();
+    s.by_pc = true;
+    assert_eq!(s.put(&[contact(ANN)], false), Ok(1));
+    let kept = s.service.clone();
+    let _ = report(&mut n);
+    let (head, _) = post(&mut n, 1030, &said(1, |w| alert(w, CONTACTS)));
+    assert!(head.starts_with("HTTP/1.1 403"), "{head}");
+    let s = n.sync_mut().unwrap();
+    assert_eq!((s.stage(), s.take_report()), (SyncStage::None, None));
+    assert_eq!(s.service, kept);
+}

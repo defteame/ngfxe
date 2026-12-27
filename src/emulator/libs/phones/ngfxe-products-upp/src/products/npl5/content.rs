@@ -186,6 +186,7 @@ pub static NPL5_0317: ContentCaps = ContentCaps {
     transports: &TRANSPORTS,
     sends: &SENDS,
     syncs: &SYNCS_0317,
+    sync_off: None,
     routes: &ROUTES_0317,
     folders: &FOLDERS_0317,
     limits: LIMITS_0317,

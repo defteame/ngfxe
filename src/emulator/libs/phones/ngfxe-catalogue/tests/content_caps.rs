@@ -229,6 +229,32 @@ fn the_builds_that_synchronise_with_a_pc_are_the_ones_seen_to() {
     assert_eq!(syncs, want);
 }
 
+/// A Sync program is left out by its build's fact, and with it that of every version of the phone nobody measured.
+#[test]
+fn a_sync_program_is_left_out_by_a_version_s_fact() {
+    let off = |product, version| {
+        let id = ngfxe_catalogue::FirmwareIdentity {
+            product: Some(product),
+            version: Some(version),
+            product_type: None,
+            key: None,
+        };
+        let r = ngfxe_catalogue::resolve(&id, None).expect("a machine");
+        r.sync_off().map(|s| s.why)
+    };
+    let why = off("RH-20", "4.08").expect("left out");
+    assert!(why.ends_with('.'), "whole sentences: {why}");
+    assert_eq!(off("RH-20", "5.15"), Some(why), "nobody measured it");
+    for (product, version) in [
+        ("RH-20", "6.34"),
+        ("RM-37", "4.40"),
+        ("RM-37", "9.99"),
+        ("NPL-5", "3.17"),
+    ] {
+        assert_eq!(off(product, version), None, "{product} {version}");
+    }
+}
+
 /// The caps serialise (`ngfxe-desc`'s `serde` feature), so a family's caps can be shipped as data: each build's id,
 /// designator, version, routes and limits, each fact with its tag and citation (a survey's, or the build's own record).
 #[test]
@@ -317,7 +343,7 @@ fn without_member(s: &str, key: &str) -> String {
 #[test]
 fn the_seven_builds_caps_serialise_as_they_did() {
     for (id, len, fnv) in [
-        ("rh20-0408", 0x2532, 0xE35D_9675_B33E_5040),
+        ("rh20-0408", 0x28B0, 0x6856_EF1D_88B1_5796),
         ("rh20-0634", 0x288D, 0x85F9_A295_AF17_9BDA),
         ("rm37-0310", 0x2397, 0x0AC2_44E5_4B7E_7B9A),
         ("rm37-0410", 0x2595, 0xDD0B_1091_BA96_7DAE),

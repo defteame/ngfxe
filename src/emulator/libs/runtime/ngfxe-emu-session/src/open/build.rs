@@ -25,7 +25,7 @@ fn machine(
     let mut req = image.request();
     let line = image.resolution.resolved.node.silicon.soc;
     req.knobs = NodeKnobs::of_line(line, upp_options(o, l, inputs, dsp, asks));
-    req.world = world_options(o, handset);
+    req.world = world_options(o, handset, image.resolution.resolved.sync_off().is_some());
     req.accel = Accel::new(inputs.spawn.clone())
         .with_core(inputs.core.clone())
         .with_line(inputs.line.clone());

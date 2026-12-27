@@ -155,6 +155,7 @@ pub(super) static NHL10_5_53_0: ContentCaps = ContentCaps {
     transports: &TRANSPORTS,
     sends: SENDS,
     syncs: &[],
+    sync_off: None,
     routes: &ROUTES,
     folders: &[],
     limits: ContentLimits {

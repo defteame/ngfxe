@@ -219,6 +219,42 @@ describe("Synchronisation", () => {
     expect(within(dialog).getByRole("button", { name: "Synchronise over the USB cable" })).toBeEnabled();
   });
 
+  it("says why a version's synchronisation is left out, and only gives back what is kept", async () => {
+    const { h, core, dialog } = await opened();
+    const buttons = () =>
+      within(dialog)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent);
+    const why = "This phone's software stops for good, so this is left out.";
+    act(() => {
+      h.store.setState(({ phone }) => {
+        if (phone === null) return {};
+        const face = { ...phone.face, abilities: { ...phone.face.abilities, sync: "no" as const }, sync_off: why };
+        delete face.sync_way;
+        return { phone: { ...phone, face } };
+      });
+    });
+    expect(within(dialog).getByText(why)).toBeInTheDocument();
+    expect(within(dialog).queryByText(SYNC_EMPTY)).toBeNull();
+    expect(buttons()).toEqual(["Close", "Close"]); // the cross, and a phone's
+    expect(dialog.querySelector('[data-slot="dialog-body"]')).toBeNull(); // no empty strip under it
+    expect(dialog.classList.contains("phone:h-full")).toBe(false); // nor an empty sheet
+    // what an earlier version kept, a synchronisation of then cut off
+    act(() => {
+      core.emitSync({
+        stage: "ended",
+        counts: [],
+        kept: { ...kept([contact(1, "Ann")]), unsure: ["Ann"], refused: ["Bob"], short: true },
+      });
+    });
+    expect(within(dialog).getByRole("region", { name: "Contacts (1)" })).toBeInTheDocument();
+    expect(dialog.classList.contains("phone:h-full")).toBe(true);
+    expect(buttons().filter((b) => b !== "Close" && !b.includes("Ann"))).toEqual(["Save all"]);
+    expect(
+      dialog.querySelector("[data-sync-line], [data-sync-unsure], [data-sync-refused], [data-sync-short]"),
+    ).toBeNull();
+  });
+
   it("names what may be at the phone, and sends it there when asked to", async () => {
     const { h, core, dialog } = await opened();
     const user = userEvent.setup();

@@ -216,6 +216,7 @@ pub static RH37_0622: ContentCaps = ContentCaps {
     transports: &TRANSPORTS,
     sends: &[],
     syncs: &SYNCS_0622,
+    sync_off: None,
     routes: &ROUTES_0622,
     folders: &FOLDERS_0622,
     limits: LIMITS,

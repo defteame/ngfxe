@@ -471,6 +471,7 @@ pub static RH12_0550: ContentCaps = ContentCaps {
     transports: &TRANSPORTS,
     sends: &SENDS,
     syncs: &SYNCS,
+    sync_off: None,
     routes: &ROUTES_0550,
     folders: &FOLDERS_0550,
     limits: ContentLimits {

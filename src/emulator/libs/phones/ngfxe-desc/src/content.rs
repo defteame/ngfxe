@@ -307,6 +307,17 @@ pub struct SyncCaps {
     pub ev: Ev,
 }
 
+/// Why a build's own Sync program is not used with the operator's service, though its product has one
+/// ([`crate::Abilities::sync`]).
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct SyncOff {
+    /// In whole sentences, for the phone's person: an app says them.
+    pub why: &'static str,
+    /// How it is known.
+    pub ev: Ev,
+}
+
 /// One kind of content over one transport.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -476,6 +487,10 @@ pub struct ContentCaps {
     /// not seen to).
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "<[_]>::is_empty"))]
     pub syncs: &'static [SyncCaps],
+    /// Its own Sync program is not used over the network: the operator sends it no Sync settings, its Sync service turns
+    /// it away, and an app says why. `None`: it is as its product's ([`crate::Abilities::sync`]).
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub sync_off: Option<SyncOff>,
     /// Every route, the preferred ones of each kind first.
     pub routes: &'static [Route],
     /// Its predefined folders.

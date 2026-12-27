@@ -145,5 +145,6 @@ describe("synchronisation's words", () => {
   it("are for a phone with a Sync program", () => {
     const of = (sync: "no" | "sent") => hasSync({ abilities: { sync } as never });
     expect([of("no"), of("sent")]).toEqual([false, true]);
+    expect(hasSync({ abilities: { sync: "no" } as never, sync_off: "Why it is left out." })).toBe(true);
   });
 });

@@ -68,7 +68,16 @@ fn each_phone_is_sent_the_form_its_build_takes() {
     };
     for (product, version, want) in [
         // (its e-mail program takes none: a person types them in)
-        ("RH-20", "4.08", waits),
+        // (its Sync program is left out)
+        (
+            "RH-20",
+            "4.08",
+            Handset {
+                sync: false,
+                sync_alone: false,
+                ..waits
+            },
+        ),
         ("RH-20", "6.34", waits),
         ("RH-37", "6.22", apart(false)),
         ("RM-30", "3.52", apart(true)),

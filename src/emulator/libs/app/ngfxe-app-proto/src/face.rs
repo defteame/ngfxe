@@ -281,6 +281,11 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub sync_way: Option<SendWay>,
+    /// Why its own Sync program is not used over the network ([`FaceAbilities::sync`] is then `no`), in whole sentences.
+    /// Omitted where it is, or where it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub sync_off: Option<String>,
     /// Its own files can be read from its flash (*Phone content*, *Export all content…*).
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]

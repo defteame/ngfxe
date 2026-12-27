@@ -84,6 +84,7 @@ fn resolved(
         sends: content.and_then(sends_files),
         takes: content.and_then(takes),
         sync_way: content.and_then(sync_way),
+        sync_off: r.sync_off().map(|s| s.why),
         files: content.is_some(),
         // every board of the family has the slot (`ngfxe-products-tiku`'s `rh12::MMC`)
         card_slot: true,

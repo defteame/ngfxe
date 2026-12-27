@@ -332,6 +332,9 @@ the same ones. At the end the phone shows a result; press OK there before the ne
 choose it again: nothing is doubled. The 5140, the 3220 and the 6020 have to restart once before the first time, and the
 window asks you before it does that.
 
+Of the 6220, only software 6.34 synchronises here. With 4.08, a phone switched off in the middle of a synchronisation
+may not synchronise its contacts again until they are all deleted; other versions are treated the same.
+
 Let a synchronisation come to its end, or stop it with *Quit*. A phone switched off in the middle of one no longer says
 which of its contacts are new, changed or deleted. A new or changed one comes once it is changed on the phone again. One
 deleted there stays here, and does not go back to the phone by itself.
