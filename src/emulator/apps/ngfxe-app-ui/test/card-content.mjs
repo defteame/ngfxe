@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// *Phone content* of a phone that takes files on its memory card alone (a 7610, a 6600), as a person uses it: e2e.mjs's
+// *Phone content* of a phone that takes files on its memory card alone (a 6600), as a person uses it: e2e.mjs's
 // `card-content` scene in the web app (on a page that offers the models still being brought up; `--die`), in a
 // desktop's window and an iPhone's (`--devices desktop,iphone`), and desktop-e2e.mjs's in the desktop app
 // (`cardContentWalk`). A new phone instance with its empty card, its first start's questions answered; its kinds and
@@ -12,8 +12,19 @@
 // the two at the top deleted in one switching off, gone from the page and from the phone's File manager, the installed
 // app still there; a folder made at the card's top, the four files added into it, and opened in the phone's File manager,
 // then deleted with all in it, and gone from there too; the card taken out, and *Add files…* saying that there is none.
-// The phone must be on and running after each change. A shot after each step (`--shots DIR`: PNGs by the device, and
-// `card-content.json` with what the page said).
+// The phone must be on and running after each change.
+//
+// A 7610 is reached over its USB cable, which the page puts in by itself: the same walk, but the four go to the card's top
+// from the card's folder, and they, the two deleted and the folder made, filled and deleted leave the phone on all along.
+// What its kinds take is `usb-cable`'s (`./usb-cable.mjs`), and without a card they still take files.
+//
+// A 6230 takes files over its cable too and has no drives and no File manager: the same walk but for those steps. The
+// picture, the tone and the app go over the cable from the kinds, each into its own; the four files go onto the card from
+// the card's folder; from both places the picture is opened in the phone's Gallery, and what its screen shows is held to
+// the file; the two are deleted over the cable, the phone on all along; and at the end a call comes in, is answered on
+// the phone and is hung up.
+//
+// A shot after each step (`--shots DIR`: PNGs by the device, and `card-content.json` with what the page said).
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -26,7 +37,9 @@ import {
   powerOn,
   screen,
   screenMoved,
+  SETTINGS_NOTE,
   state,
+  step as menuKey,
   tapPhone,
   untilMachine,
 } from "./drive.mjs";
@@ -40,21 +53,65 @@ const DEVICES = {
 const TO_IDLE_MS = 60_000;
 /** How long after its first start's questions the phone has stored its clock, ms of its own time. */
 const CLOCK_KEPT_MS = 75_000;
-/** A 7610 and a 6600 by the bytes of their flash image, and the keys on the way through their File manager. `tools`: how
+/** The drives, as *All files* names them. */
+const [OWN, CARD, ROM] = ["Phone memory (C:)", "Memory card (E:)", "Built-in files (Z:)"];
+/** How long after its start a phone on the network has its operator's settings note up, ms of its own time: it comes 15 s
+ *  after the phone first registers. */
+const NOTE_UP_MS = 90_000;
+/** The phones by the bytes of their flash image, and the keys on the way to the card in them. `card`: its name among *All
+ *  files*. A 7610 and a 6600, through their File manager: `tools`: how
  *  far down the main menu the folder Tools is, the second of its row. `memory`: from the first of File manager's options to
- *  *Memory details*, and `free`: from the first line of those to the last, the free memory. `app`: on the card, from its
- *  first folder to the app put there, and `last`: to a folder after the phone's own four. A 7610's lists go round, a
- *  6600's end. */
+ *  *Memory details*, and `free`: from the first line of those to the last, the free memory. `picture`: on the card,
+ *  from its first folder to the picture put there, opened; `app`: from that to the app; and `last`: from the first folder
+ *  to one after the phone's own four. A 7610's lists go round, a 6600's end. A 7610 is reached over `usb`, its card too,
+ *  while it runs. A 6230 (its NOR), which takes files over its `cable` too: `graphics`, the keys from the first row of its
+ *  Gallery, the memory card, to the pictures that came over the cable. */
 const PHONES = {
-  [40 << 20]: { tools: 6, memory: ["up", "up", "up"], free: ["up"], app: ["up", "up"], last: ["up"] },
+  [16 << 20]: { card: "Memory card", cable: true, graphics: ["down", "down", "down", "down", "select"] },
+  [40 << 20]: {
+    card: CARD,
+    usb: true,
+    tools: 6,
+    memory: ["up", "up", "up"],
+    free: ["up"],
+    picture: ["up", "up", "select"],
+    app: ["rsk", "up"],
+    last: ["up", "up", "up"],
+  },
   [32 << 20]: {
+    card: CARD,
     tools: 5,
     memory: Array(7).fill("down"),
     free: Array(10).fill("down"),
-    app: Array(4).fill("down"),
+    picture: ["select", "select"],
+    app: ["rsk", "rsk", ...Array(4).fill("down")],
     last: Array(4).fill("down"),
   },
 };
+/** The furthest a picture on the phone's screen is from its file (`offPicture`): a list of files is over 90 from it. */
+const SAME_PICTURE = 40;
+/** How far what the phone's screen shows is from the picture in `file`, laid across it at the height where it fits best:
+ *  the mean difference of a colour, 0 to 255. */
+const offPicture = async (p, file) =>
+  p.eval(`(async () => {
+    const small = async (data) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]));
+      const [w, h] = [32, Math.round((32 * image.height) / image.width)];
+      const pen = new OffscreenCanvas(w, h).getContext("2d");
+      pen.imageSmoothingQuality = "high";
+      pen.drawImage(image, 0, 0, w, h);
+      return pen.getImageData(0, 0, w, h);
+    };
+    const shown = await small(${JSON.stringify(await screen(p))});
+    const wanted = await small(${JSON.stringify(readFileSync(file).toString("base64"))});
+    let best = 255;
+    for (let from = 0; from + wanted.data.length <= shown.data.length; from += 4 * shown.width) {
+      let off = 0;
+      for (let i = 0; i < wanted.data.length; i++) off += Math.abs(shown.data[from + i] - wanted.data[i]);
+      best = Math.min(best, off / (wanted.data.length * 0.75));
+    }
+    return Math.round(best);
+  })()`);
 /** The keys from the idle screen to File manager's place in the menu (`Menu › Tools › File mngr.`), after the menu key. */
 const toTheFiles = ({ tools }) => [...Array(tools).fill("down"), "right", "select", "down"];
 /** The keys that open something, and how long the phone may take to draw it, ms of its own time: the menu's first time after
@@ -64,10 +121,11 @@ const OPENS = { menu: 15_000, select: 5000 };
 const HOMES = ["Images", "Sounds"];
 /** The folder made on the card: the last there by its name. */
 const MADE = "Weekend";
-/** The installer's questions, each answered by the left soft key: install it, *Continue*, untrusted, and the memory. */
+/** The installer's questions, each answered by the left soft key: install it, *Continue*, untrusted, and the memory. A 7610
+ *  and a 6600 then refuse an app whose class files are stored in its .jar and not compressed: *Authorisation failed*. */
 const INSTALLS = 4;
-/** The drives, as *All files* names them. */
-const [OWN, CARD, ROM] = ["Phone memory (C:)", "Memory card (E:)", "Built-in files (Z:)"];
+/** The longest a few small files, or a delete, take over a cable, ms of the phone's own time. */
+const CABLE_MS = 180_000;
 /** The longest a step waits on the wall, ms (the phone's own DSP code in a browser). */
 const WALL_MS = 20 * 60_000;
 
@@ -90,7 +148,7 @@ export async function cardContentScene({ page, importDie, downloads, at, die }, 
           await importDie(p);
           await powerOn(p, 1);
         },
-        add: () => p.setFiles("ngfxe_add", files),
+        add: (some = files) => p.setFiles("ngfxe_add", some),
       });
       runs.push({ ...run, ok: run.ok && errors.length === 0, errors });
     } finally {
@@ -103,13 +161,15 @@ export async function cardContentScene({ page, importDie, downloads, at, die }, 
 }
 
 /** The walk on one page: `start` makes the phone instance of a flash image of `length` bytes and starts it, `add` hands
- *  `files` (a picture, a tone, an app, a text) to *Add files…* with the kinds shown; `saved` waits for the bytes of the next
- *  file saved whose name ends so, and `image` is the flash image they are held to (without them nothing is saved). */
+ *  `files` (a picture, a tone, an app, a text), or some of them, to the *Add files…* shown; `saved` waits for the bytes of
+ *  the next file saved whose name ends so, and `image` is the flash image they are held to (without them nothing is
+ *  saved). */
 export async function cardContentWalk(p, { device, length, files, shots, start, add, image, saved }) {
   const phone = PHONES[length];
-  if (!phone) throw new Error("card-content: no 7610's or 6600's flash image");
+  if (!phone) throw new Error("card-content: no 7610's, 6600's or 6230's flash image");
   if (files?.length !== 4) throw new Error("card-content: --card-files PICTURE,TONE,APP,TEXT");
   const steps = [];
+  let asked = 0;
   let n = 0;
   const shot = async (name) => {
     if (!shots) return;
@@ -119,6 +179,7 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     writeFileSync(join(shots, `${device}-${String(++n).padStart(2, "0")}-${name}.png`), Buffer.from(data, "base64"));
   };
   const step = async (name, f) => {
+    asked++;
     // a step stands on the one before
     if (steps.some((s) => !s.ok)) return;
     const t = Date.now();
@@ -130,6 +191,10 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
       steps.push({ name, ok: false, why: String(e?.message ?? e).slice(0, 4000) });
     }
   };
+  /** A step of a phone that takes files on its card alone, and one of a phone that takes them over its cable too. */
+  const not = async () => {};
+  const [byCard, byCable] = phone.cable ? [not, step] : [step, not];
+  const byCardAlone = phone.usb ? not : byCard;
   const has = (selector) => p.eval(`!!document.querySelector(${JSON.stringify(selector)}) || null`);
   const words = (selector) =>
     p.eval(`document.querySelector(${JSON.stringify(selector)})?.textContent.replace(/\\s+/g, " ").trim() ?? null`);
@@ -144,6 +209,8 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
   };
   // each held the same time of the phone's own, however busy the host: a longer hold is a second press to its menus
   const press = async (name, stays = false) => {
+    // (the keyboard stands on a row of the page's list, whose Enter opens it: back to the phone, as a click on it does)
+    await p.eval(`document.querySelector("[data-phone-keys]").focus({ preventScroll: true })`);
     const before = await screen(p);
     await tapPhone(p, name, 200, 0);
     // (within the time its lights stay on after a key: their going off moves the screen too)
@@ -173,7 +240,7 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
   const toCard = async () => {
     await toKinds();
     await clickSettled(p, '[data-files-kind="all"]', "");
-    await into(CARD);
+    await into(phone.card);
     await sleep(500);
   };
   const into = async (...folders) => {
@@ -229,10 +296,30 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     if (!(await state(p)).phone.powered) throw new Error(`${name}: the phone is off`);
     return said;
   };
-  /** From the idle screen to the card in the phone's File manager; `there` is run on the first of its two memories. */
-  const toTheCard = async (there = async () => {}) => {
+  /** The page's menu away and the phone at its idle screen, its keys the phone's own. */
+  const toIdle = async () => {
     await menuAway(p);
+    // (a button pressed last takes the space bar, which is the phone's middle key, for itself)
+    await p.eval("document.activeElement?.blur()");
     await ran(TO_IDLE_MS);
+  };
+  /** From the idle screen into the phone's Gallery, on its first row, the memory card. */
+  const toGallery = async () => {
+    await toIdle();
+    // the fifth of the menu by its number, which the menu takes in its first moments alone: later it is a digit dialled
+    await menuKey(p, "select");
+    await menuKey(p, "5");
+    await press("select");
+  };
+  /** From the idle screen to the card in the phone's File manager (`there` is run on the first of its two memories), or in
+   *  its Gallery. */
+  const toTheCard = async (there = async () => {}) => {
+    if (phone.cable) {
+      await toGallery();
+      await press("select");
+      return screen(p);
+    }
+    await toIdle();
     await press("menu");
     await shot("main-menu");
     for (const k of toTheFiles(phone)) await press(k);
@@ -242,6 +329,73 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await press("right");
     await ran(2000);
     return screen(p);
+  };
+  /** To the idle screen from the card in File manager, or from a folder `within` it. File manager is ended first (*Exit*)
+   *  where the phone stays on between two looks: left by the end key it comes back where it stood. */
+  const away = async (within = 0) => {
+    if (phone.usb) for (let k = 0; k <= within; k++) await press("rsk");
+    await press("end", true);
+  };
+  /** The picture opened in a folder of the phone's Gallery, whose first row is chosen: the phone lists a folder's `inner`
+   *  folders, then its `files` by name. Returns how far the screen is from the picture. */
+  const opened = async (inner, listed) => {
+    const order = listed.map((x) => x.toLowerCase()).sort();
+    for (let k = inner + order.indexOf(names[0].toLowerCase()); k > 0; k--) await press("down");
+    await shot("picture-chosen");
+    await press("select");
+    await ran(4000);
+    await shot("picture-open");
+    const off = await offPicture(p, files[0]);
+    if (off > SAME_PICTURE) throw new Error(`the phone shows another picture than ${names[0]}: ${off} from it`);
+    await press("end", true);
+    return off;
+  };
+  /** The files listed where the page stands, once `some` are among them. */
+  const holds = (some, what) =>
+    until(
+      async () => {
+        const now = await rows();
+        return some.every((x) => now.includes(x)) ? now : null;
+      },
+      180000,
+      what,
+    );
+  /** The card changed over a cable: what the page says until `done`, the phone on throughout. */
+  const changedRunning = async (what, done) => {
+    const said = [];
+    await untilMachine(
+      p,
+      async (s) => {
+        const now = (await words("[data-files-saving]")) ?? (await words("[data-card-doing]"));
+        if (now !== null && said.at(-1) !== now) said.push(now);
+        if (s?.phone.state === "running" && s.phone.powered === false) throw new Error("the phone switched itself off");
+        if (now?.includes("off")) throw new Error(`the phone is to be switched off for it: ${now}`);
+        return now === null && (await done()) ? true : null;
+      },
+      what,
+      { guest: CABLE_MS, wall: WALL_MS },
+    );
+    return said;
+  };
+  /** The four files in the folder shown, over the USB cable. */
+  const addedRunning = async () => {
+    const before = ((await state(p)).content.items ?? []).length;
+    await add();
+    const items = await untilMachine(
+      p,
+      async (s) => {
+        const all = (s?.content.items ?? []).slice(before);
+        const bad = all.find((i) => ["refused", "failed", "cancelled"].includes(i.stage));
+        if (bad) throw new Error(`${bad.title}: ${bad.stage}: ${bad.words}`);
+        return all.length === 4 && all.every((i) => i.stage === "installed") ? all : null;
+      },
+      "the four over the USB cable",
+      { guest: CABLE_MS, wall: WALL_MS },
+    );
+    // a file put into a folder is saved there, the app's too: nothing has installed it
+    const other = items.find((i) => !i.words.startsWith("Saved in "));
+    if (other) throw new Error(`${other.title} was put into a folder, and the page says: ${other.words}`);
+    return items.map((i) => [i.title, i.route, i.words]);
   };
   /** What the page lists under *Apps and games*, by name: a file on the card, and an app installed. */
   const apps = async () => {
@@ -253,11 +407,25 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
   };
   const names = files.map((f) => basename(f));
   const app = names[2];
-  /** The card with everything on it, as the phone's File manager shows it, and with the two at its top gone. */
+  /** Whether files of the card are deleted while the phone runs. */
+  const running = phone.cable || phone.usb;
+  /** The apps in the phone's memory after one went there over the cable. */
+  let had = [];
+  /** The card with everything on it, as the phone shows it, and with the two at its top gone. */
   let full = null;
   let bare = null;
   await step("new-phone", async () => {
     await start();
+    if (phone.cable) {
+      // its operator's settings kept, so that their note is over no later screen
+      await ran(NOTE_UP_MS);
+      await shot("note");
+      for (const keys of SETTINGS_NOTE["RH-12"]) for (const k of keys) await press(k);
+      await ran(5000);
+      await press("end", true);
+      await shot("idle");
+      return;
+    }
     await ran(30_000);
     for (const [k, ms] of [
       ["lsk", 4000],
@@ -277,9 +445,10 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await shot("kinds");
     if (!(await has("[data-files-head] [data-add-files]"))) throw new Error("no Add files… at the kinds");
     // the first time, so that the drives are read for it
-    const first = await openRom();
-    await upTo("All files");
-    if (!(await has(`li[data-folder="${CARD}"]`))) throw new Error("no card beside the phone's drives");
+    const first = phone.cable ? null : await openRom();
+    if (phone.cable) await clickSettled(p, '[data-files-kind="all"]', "");
+    else await upTo("All files");
+    if (!(await has(`li[data-folder="${phone.card}"]`))) throw new Error("no card beside the phone's own files");
     await sleep(300);
     await shot("all-files");
     await toKinds();
@@ -291,12 +460,73 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await read();
     await sleep(500);
     await shot("sounds");
-    // the phone's own files are deleted on the phone
-    if (await has("[data-delete-file]")) throw new Error("a Delete… on a file, with nothing on the card");
+    // the phone's own files are deleted on the phone, where the card alone takes files
+    if (!phone.cable && !phone.usb && (await has("[data-delete-file]")))
+      throw new Error("a Delete… on a file, with nothing on the card");
     return { first };
   });
-  await step("added", async () => {
+  await byCable("over-the-cable", async () => {
+    const before = await apps();
     await toKinds();
+    await add(files.slice(0, 3));
+    const from = (await state(p)).phone.guest_ms;
+    const items = await untilMachine(
+      p,
+      async (s) => {
+        const all = s?.content.items ?? [];
+        const bad = all.find((i) => ["refused", "failed", "cancelled"].includes(i.stage));
+        if (bad) throw new Error(`${bad.title}: ${bad.stage}: ${bad.words}`);
+        return all.length === 3 && all.every((i) => i.stage === "installed") ? all : null;
+      },
+      "the three over the cable",
+      { guest: CABLE_MS, wall: WALL_MS },
+    );
+    const took_ms = (await state(p)).phone.guest_ms - from;
+    await shot("installed");
+    if (!items.every((i) => i.route?.endsWith(" (cable)")))
+      throw new Error(`not over the cable: ${items.map((i) => i.route).join(", ")}`);
+    // each in its kind, by itself
+    const inKind = async (kind, name) => {
+      await toKinds();
+      await clickSettled(p, `[data-files-kind="${kind}"]`, "");
+      await until(async () => (await rows()).includes(name) || null, 180000, `${name} among the ${kind}`);
+      await sleep(500);
+      await shot(`${kind}-on-the-phone`);
+    };
+    await inKind("photos", names[0]);
+    await inKind("sounds", names[1]);
+    had = await until(
+      async () => {
+        const now = await apps();
+        return now.length === before.length + 1 ? now : null;
+      },
+      180000,
+      "one app more",
+    );
+    await shot("apps-on-the-phone");
+    // the picture in the phone's own Gallery
+    await toKinds();
+    await clickSettled(p, '[data-files-kind="all"]', "");
+    await into("Gallery", "Graphics");
+    const beside = [(await folders()).length, await rows()];
+    await toGallery();
+    for (const k of phone.graphics) await press(k);
+    const off = await opened(...beside);
+    if (!(await state(p)).phone.powered) throw new Error("the phone is off");
+    return { off, took_ms, items: items.map((i) => [i.title, i.route, i.words]), apps: had };
+  });
+  await step("added", async () => {
+    if (phone.usb) {
+      await toCard();
+      const items = await addedRunning();
+      await shot("put");
+      await toCard();
+      const top = await holds(names, "the four at the card's top");
+      await shot("card");
+      return { items, top, folders: await folders() };
+    }
+    if (phone.cable) await toCard();
+    else await toKinds();
     await add();
     await until(() => has("[data-card-add-ask]"), 10000, "the question");
     await sleep(400);
@@ -305,6 +535,15 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     const said = await changed("added");
     const put = await words("[data-card-put]");
     await shot("put");
+    if (phone.cable) {
+      // into the folder shown, the card's top
+      await toCard();
+      const top = await holds(names, "the four at the card's top");
+      await shot("card");
+      full = await toTheCard();
+      await shot("gallery-card");
+      return { said, top, off: await opened(0, top) };
+    }
     const whole = `4 files are on the memory card. To install ${app}, open it on the phone: Menu › Tools › File mngr., then press right to reach the memory card.`;
     if (put !== whole) throw new Error(`where they are: ${put}`);
     await toCard();
@@ -325,7 +564,7 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await shot("card-settled");
     return { said, put, top, folders: homes, settled };
   });
-  await step("in-the-file-manager", async () => {
+  await byCard("in-the-file-manager", async () => {
     let memory = null;
     full = await toTheCard(async () => {
       // what the phone says of its memory, and what the page does at the same moment
@@ -348,10 +587,10 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     });
     await shot("file-manager");
     // what was put there opens on the phone: the picture in its viewer, the app in its installer
-    for (const k of ["select", "select"]) await press(k);
+    for (const k of phone.picture) await press(k);
     await ran(5000);
     await shot("picture-open");
-    for (const k of ["rsk", "rsk", ...phone.app]) await press(k);
+    for (const k of phone.app) await press(k);
     await shot("app-chosen");
     await press("select");
     await ran(4000);
@@ -362,7 +601,7 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     }
     await shot("app-installing");
     await ran(8000);
-    await press("end", true);
+    await away();
     // on the card, and in the phone's memory
     const both = await apps();
     await shot("app-installed");
@@ -370,7 +609,7 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
       throw new Error(`the apps after installing: ${both.join(", ")}`);
     return { memory, apps: both };
   });
-  await step("drives", async () => {
+  await byCard("drives", async () => {
     await toKinds();
     const opened = await openRom();
     await shot("rom");
@@ -432,8 +671,8 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
         throw new Error(`of Z: only ${found.join(", ")} as the flash image has them`);
     }
     await toCard();
-    await into(HOMES[0]);
-    await shot("card-images");
+    if (!phone.usb) await into(HOMES[0]);
+    await shot("card-picture");
     if (saved) {
       await clickSettled(p, `li[data-file][aria-label=${JSON.stringify(names[0])}] [data-save-file]`, "");
       card.push(await saved(names[0]));
@@ -468,8 +707,9 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await until(() => has("[data-delete-ask]"), 10000, "the delete's question");
     await sleep(400);
     await shot("delete-ask");
-    await clickSettled(p, "[data-delete-ask] button", "Switch off and delete");
-    const said = await changed("deleted");
+    await clickSettled(p, "[data-delete-ask] button", running ? "Delete" : "Switch off and delete");
+    const gone = async () => !(await rows()).some((x) => names.slice(2).includes(x));
+    const said = running ? await changedRunning("the two deleted", gone) : await changed("deleted");
     await read();
     const left = await rows();
     await shot("deleted");
@@ -477,12 +717,12 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     // the app stays installed, and the phone finds neither file either
     const installed = await apps();
     await shot("app-stays");
-    if (installed.length !== 1 || installed[0] === app)
+    if (phone.cable ? installed.length !== had.length : installed.length !== 1 || installed[0] === app)
       throw new Error(`the apps after deleting: ${installed.join(", ")}`);
     bare = await toTheCard();
     await shot("file-manager-after");
-    if (bare === full) throw new Error("the phone's File manager shows the card as before");
-    await press("end", true);
+    if (bare === full) throw new Error("the phone shows the card as before");
+    await away();
     return { said, left, apps: installed };
   });
   await step("folder", async () => {
@@ -494,29 +734,35 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await sleep(400);
     await shot("folder-ask");
     await clickSettled(p, "[data-new-folder-go]", "");
-    const said = await changed("folder");
+    const said = phone.usb
+      ? await changedRunning("the folder made", async () => (await folders()).includes(MADE))
+      : await changed("folder");
     await toCard();
     await shot("folder-made");
     await into(MADE);
     if ((await rows()).length > 0) throw new Error(`in the new folder: ${(await rows()).join(", ")}`);
-    await add();
-    await until(() => has("[data-card-add-ask]"), 10000, "the question");
-    await clickSettled(p, "[data-card-add-go]", "");
-    said.push(...(await changed("folder-filled")));
+    if (phone.usb) await addedRunning();
+    else {
+      await add();
+      await until(() => has("[data-card-add-ask]"), 10000, "the question");
+      await clickSettled(p, "[data-card-add-go]", "");
+      said.push(...(await changed("folder-filled")));
+    }
     await toCard();
     await into(MADE);
+    const within = await holds(names, "the four in the folder");
     await shot("folder-filled");
-    const within = await rows();
-    if (within.length !== 4 || !names.every((x) => within.includes(x)))
-      throw new Error(`in the folder: ${within.join(", ")}`);
+    if (within.length !== 4) throw new Error(`in the folder: ${within.join(", ")}`);
     // the phone finds it, and what is in it
     const now = await toTheCard();
     await shot("folder-on-the-phone");
-    if (now === bare) throw new Error("the phone's File manager shows no new folder");
-    for (const k of phone.last) await press(k);
-    await press("select");
-    await shot("folder-open-on-the-phone");
-    await press("end", true);
+    if (now === bare) throw new Error("the phone shows no new folder");
+    if (!phone.cable) {
+      for (const k of phone.last) await press(k);
+      await press("select");
+      await shot("folder-open-on-the-phone");
+    }
+    await away(1);
     // deleted with all in it
     await toCard();
     await clickSettled(p, `li[data-folder=${JSON.stringify(MADE)}] [data-delete-folder]`, "");
@@ -524,20 +770,21 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await sleep(400);
     await shot("folder-delete-ask");
     const asked = await words("[data-delete-folder-ask]");
-    await clickSettled(p, "[data-delete-folder-ask] button", "Switch off and delete");
-    said.push(...(await changed("folder-deleted")));
+    await clickSettled(p, "[data-delete-folder-ask] button", phone.usb ? "Delete" : "Switch off and delete");
+    const gone = async () => !(await folders()).includes(MADE);
+    said.push(...(phone.usb ? await changedRunning("the folder deleted", gone) : await changed("folder-deleted")));
     await toCard();
     await shot("folder-deleted");
     const left = await folders();
-    if (left.includes(MADE) || !HOMES.every((x) => left.includes(x)))
+    if (left.includes(MADE) || !(phone.cable || HOMES.every((x) => left.includes(x))))
       throw new Error(`the card's folders: ${left.join(", ")}`);
     const after = await toTheCard();
     await shot("folder-gone-on-the-phone");
-    if (after === now) throw new Error("the phone's File manager still shows the folder");
-    await press("end", true);
+    if (after === now) throw new Error("the phone still shows the folder");
+    await away();
     return { said, within, asked, left, as_before: after === bare };
   });
-  await step("no-card", async () => {
+  await byCardAlone("no-card", async () => {
     await menuSection(p, "actions");
     await clickSettled(p, '[data-section-body="actions"] button', "Memory card…");
     await until(() => has("[data-card-out]"), 10000, "the card in Memory card…");
@@ -551,5 +798,27 @@ export async function cardContentWalk(p, { device, length, files, shots, start, 
     await shot("no-card");
     return { said: await words("[data-card-none-ask]") };
   });
-  return { ok: steps.length === 8 && steps.every((s) => s.ok), device, steps };
+  await byCable("call", async () => {
+    await menuSection(p, "actions");
+    await clickSettled(p, '[data-section-body="actions"] button', "Incoming call…");
+    await clickSettled(p, '[role="dialog"] button', "Call");
+    const comes = (call, what) =>
+      untilMachine(p, (s) => (s?.phone.call === call ? s : null), what, { guest: 30_000, wall: WALL_MS });
+    await comes("ringing", "the phone ringing");
+    await ran(3000);
+    await shot("ringing");
+    // (over a narrow window the menu takes the keys)
+    await menuAway(p);
+    await tapPhone(p, "send", 200, 0);
+    await comes("active", "the call answered");
+    await ran(5000);
+    await shot("in-the-call");
+    await menuSection(p, "actions");
+    await clickSettled(p, "button", "hangs up");
+    await comes("none", "the call over");
+    await ran(3000);
+    await shot("after-the-call");
+    if (!(await state(p)).phone.powered) throw new Error("the phone is off");
+  });
+  return { ok: steps.length === asked && steps.every((s) => s.ok), device, steps };
 }

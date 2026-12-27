@@ -97,10 +97,11 @@
 //   export   Export phone: a zip of media/upp.nor (16 MiB) and rtc.txt; the instance deleted, the zip imported by
 //            *Import phone instance…*: listed with its memory and runs; imported again: not overwritten
 //   import, drop  --folder (an ngfxe phone folder) by the folder picker, or dropped: kept, powered on
-//   card-content  (--shots DIR, --card-files PICTURE,TONE,APP,TEXT, --devices desktop,iphone; --die: a 7610's or a
-//            6600's) Phone content of a phone that takes files on its card alone: four files added from the kinds, each in
-//            its folder and in the phone's own File manager, two deleted in one switching off, a folder made, filled and
-//            deleted, none taken without a card (`./card-content.mjs`)
+//   card-content  (--shots DIR, --card-files PICTURE,TONE,APP,TEXT, --devices desktop,iphone; --die: a 7610's, a 6600's
+//            or a 6230's, its final.nand beside it) Phone content of a phone with a memory card: four files added, of a 6600
+//            from the kinds with the phone switched off, of a 7610 onto its card over USB, of a 6230 over its cable and
+//            onto its card; each in its folder and in the phone's own File manager or Gallery, two deleted, a folder
+//            made, filled and deleted; none taken by a 6600 without a card, and a 6230's call (`./card-content.mjs`)
 //   usb-cable  (--shots DIR, --card-files PICTURE,TEXT,JAVA,SYMBIAN, --devices desktop,iphone; --die: a 7610's) the USB
 //            cable put in and out by a person's hand, four files added over it while the phone runs, both apps installed
 //            by the phone's own installer, a folder made and deleted, the cable in and out by itself (`./usb-cable.mjs`)

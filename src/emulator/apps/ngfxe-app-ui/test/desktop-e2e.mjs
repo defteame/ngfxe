@@ -73,9 +73,9 @@
 //            own prompt (Allow, Test card); with OBS Virtual Camera (listed first: never a person's own camera), Allow
 //            makes it live until a few seconds after the red key and live again with no prompt; else the test card.
 //            `--shots DIR` keeps each state's page
-//   card-content  (--card-files, --shots DIR; a 7610's or a 6600's die in the cache, `--d`, default rh51-v4.0421.4; a
-//            shell built with `wd2`) Phone content of a phone that takes files on its card alone, as in the web tier
-//            (`./card-content.mjs`), its files picked in the host's dialog
+//   card-content  (--card-files, --shots DIR; a 7610's, a 6600's or a 6230's die in the cache, `--d`, default
+//            rh51-v4.0421.4; a shell built with `wd2`, or `tiku`) Phone content of a phone with a memory card, as in the
+//            web tier (`./card-content.mjs`), its files picked in the host's dialog
 //   close    (A, last: it ends the shell) the window's close button while the phone runs: Stop's dialog (four choices),
 //            Cancel keeps it running; closed again and Stop: the phone stops, the window closes and the shell exits,
 //            the clock written
@@ -2584,8 +2584,8 @@ async function test_export_image(p) {
   };
 }
 
-/** *Phone content* of a phone that takes files on its card alone, its die in the cache as `--d BUILD` (a shell built
- *  with `wd2`): the walk of `card-content.mjs`, *Add files…* answered with `--card-files` by the host's dialog. */
+/** *Phone content* of a phone with a memory card, its die in the cache as `--d BUILD` (a shell built with `wd2`, a 6230's
+ *  with `tiku`): the walk of `card-content.mjs`, *Add files…* answered with `--card-files` by the host's dialog. */
 async function test_card_content(p) {
   const build = opt("d", "rh51-v4.0421.4");
   if (shots) mkdirSync(shots, { recursive: true });
@@ -2596,8 +2596,8 @@ async function test_card_content(p) {
     files,
     shots,
     start: async () => powerOnRow(p, (await phoneOf(p, build)).name),
-    add: async () => {
-      await p.host({ answer: [files] });
+    add: async (some = files) => {
+      await p.host({ answer: [some] });
       await clickSettled(p, "[data-files-head] [data-add-files]", "");
     },
   });
