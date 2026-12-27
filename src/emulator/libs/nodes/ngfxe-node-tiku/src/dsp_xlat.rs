@@ -228,6 +228,8 @@ struct Asked {
     wide_checks: bool,
     /// The dispatcher's own ways on followed in the executor's run ([`crate::levers::DSP_LOOK`]).
     look: bool,
+    /// The port whose polls are left to the core, which passes them as time ([`crate::levers::DSP_WAITS`]).
+    waits: Option<u16>,
 }
 
 /// A translator over `exec` for a DSP core of knobs `cfg`, the words `slow` marked slow: run-ahead's budget in cycles, a port
@@ -268,6 +270,7 @@ fn translator<E: Executor<C55x<DspRam>>>(
                 } else {
                     rules
                 },
+                poll_port: asked.waits,
                 ..FrontOptions::default()
             },
             hot,
@@ -311,6 +314,9 @@ impl TikuNode {
                 failing_pass: self.fab.levers.dsp_failing_pass,
                 wide_checks: self.fab.levers.dsp_wide_checks,
                 look: self.fab.levers.dsp_look,
+                waits: (k == crate::dsp_views::CDSP && self.fab.levers.dsp_waits)
+                    .then(|| crate::dsps_apart::devices::waits::counter_port(d))
+                    .flatten(),
             },
         ));
         a.xlat = Some(x);
@@ -367,7 +373,7 @@ impl TikuNode {
 
     /// The DSPs' translators that are on, begun anew under the switches as they stand, warm where they were. Whether
     /// they are.
-    fn dsp_xlat_anew(&mut self) -> bool {
+    pub(crate) fn dsp_xlat_anew(&mut self) -> bool {
         (0..2).all(|k| {
             let Some(profile) = self.dsp_profile(k) else {
                 return true;

@@ -151,14 +151,14 @@ impl<B: C55xBus> Lead3<B> {
                     }
                 }
             }
-            // the poll wait (`crate::pollwait`): in a confirmed poll whose read the bus holds steady, when the boundary
-            // changed nothing, the bundles that start before the run's end and the read's steady end pass as time
-            // (landing as the repeated-NOP wait does)
+            // the poll wait (`crate::pollwait`): in a confirmed poll whose read the bus holds steady, with the confirmed
+            // answer or one the poll goes on alike with, when the boundary changed nothing, the bundles that start
+            // before the run's end and the read's steady end pass as time (landing as the repeated-NOP wait does)
             if nops
                 && !bounded
                 && let Some(w) = self.poll_wait()
                 && let Some((answer, until)) = bus.port_steady(w.port)
-                && answer == w.answer
+                && (answer == w.answer || self.poll_answers(w, answer))
             {
                 said_no = false;
                 match self.wait_boundary(bus) {
@@ -171,8 +171,10 @@ impl<B: C55xBus> Lead3<B> {
                             m = self.poll_landing(w, edge.min(t)).0;
                         }
                         if m != 0 {
+                            let from = self.clock;
                             let reads = self.poll_apply(w, m);
-                            bus.pass_port_reads(w.port, reads);
+                            let at = |i: u64| Self::poll_read_at(&from, w, i);
+                            bus.pass_port_reads_at(w.port, self.poll_pcs[0], reads, &at);
                             continue;
                         }
                         bounded = true;

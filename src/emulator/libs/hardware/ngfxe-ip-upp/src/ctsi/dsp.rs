@@ -541,6 +541,19 @@ impl DspHalf {
         Some(u32::from(if off == tdma::FC { fc } else { ftc }))
     }
 
+    /// A timing engine counter as [`DspHalf::peek_engine`] reads it at machine tick `now`, and the tick of the engine's
+    /// next edge, before which it reads the same unless something writes the engine. `None` before the engine starts and
+    /// for every other register.
+    #[must_use]
+    pub fn counter_until(&self, off: u32, now: u64) -> Option<(u16, u64)> {
+        if !self.tdma.started() {
+            return None;
+        }
+        let v = self.peek_engine(off, now)?;
+        let next = self.tdma.edges_by(now).checked_add(1)?;
+        Some((u16::try_from(v).ok()?, self.tdma.edge_at(next)))
+    }
+
     /// The DSP half's lines of the SoC's report (LLE mode only): the masks and requests, the pairs and who wrote the
     /// two-sided pair's bits, the access counts and the timing engine.
     ///

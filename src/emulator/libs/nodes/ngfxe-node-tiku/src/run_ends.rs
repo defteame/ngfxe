@@ -205,6 +205,12 @@ impl RunEnds {
         }
     }
 
+    /// `n` more quiet accesses of DSP `k` to ports of `c`'s class.
+    pub(crate) fn quiet_ports(&mut self, k: usize, c: End, n: u64) {
+        self.ports[k & 1][c.class_index()] += n;
+        self.quiet[k & 1][c.class_index()] += n;
+    }
+
     /// A device phase that ran: `forced`, else at a due where `due`, else on a touched step, by what touched it first
     /// (the MCU or the host where no DSP did). It takes the step's touched mark.
     #[inline(always)]

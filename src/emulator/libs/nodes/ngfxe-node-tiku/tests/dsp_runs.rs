@@ -20,7 +20,7 @@ use ngfxe_ip_wd2::brain::{self, Row};
 use ngfxe_ip_wd2::{icv, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::{
-    DSP_BATCH, DSP_CODE_OWN, DSP_PLAIN_FETCH, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK,
+    DSP_BATCH, DSP_CODE_OWN, DSP_PLAIN_FETCH, DSP_WAITS, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK,
     DSPS_APART_FIRST_BLOCKS, DSPS_APART_RADIO, DSPS_APART_READS, DSPS_APART_RECENT, MCU_LEAD, MCU_LEAD_BACK,
     MCU_LEAD_BARE, MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK,
     MCU_LEAD_LONE_WRITES, MCU_LEAD_MASK_CHECK, MCU_LEAD_PAIR_WRITES, MCU_LEAD_QUIET_DEVICES, MCU_LEAD_WAIT_CHECK,
@@ -2497,7 +2497,7 @@ fn ways_same_at(new: &dyn Fn() -> TikuNode, ways: &[(&str, &[&str])], points: &[
         n
     };
     let mut slow = make(&[]);
-    assert!(slow.set_speed(DSP_BATCH, false) && slow.set_speed(DSP_XLAT, false));
+    assert!(slow.set_speed(DSP_BATCH, false) && slow.set_speed(DSP_XLAT, false) && slow.set_speed(DSP_WAITS, false));
     let mut nodes: Vec<TikuNode> = ways.iter().map(|(_, l)| make(l)).collect();
     let mut said = Vec::new();
     let mut says = vec![Vec::new(); ways.len()];
@@ -3198,6 +3198,7 @@ const FRAME_STEPS: u64 = 3_250;
 const FRAMES: u32 = 0x3010;
 const CTSI_ADSPOSTCR1: u32 = 0x40A1;
 const CTSI_ADSPIMSR9: u32 = 0x40C2;
+const CTSI_FTCLR: u32 = 0x4073;
 const CTSI_ADSPIMCR9: u32 = 0x40C3;
 
 /// `MOV #v, port(#port)` with a 16-bit `v`.
@@ -3287,6 +3288,102 @@ fn private_reads_beside(timed: bool, which: &[usize]) {
             }
         }
     }
+}
+
+/// **The C-DSP's waits on the timing engine's counter passed as time** (`dsp-waits`): the counter wrapping at 40 and matching a compare at 12, the
+/// C-DSP waits in a loop of a read and a branch until it reads 0, does some work, waits until it reads 25, works again;
+/// beside an A-DSP that runs `a`, which reaches the engine itself where `timed`. By turns, apart, always set back,
+/// falling back, and with the first run in its blocks: every section's bytes the steps', in which each read is made.
+fn counter_waits_beside(a: &[u8], timed: bool) {
+    let mut c = Vec::new();
+    stacks(&mut c);
+    port16(&mut c, CTSI_FTCLR, 40);
+    port16(&mut c, CTSI_FTCITR, 12);
+    let round = IN_RAM + c.len() as u32;
+    // MOV port(#FTC), T0 and BCC back while T0 != 0
+    ins(
+        &mut c,
+        "1010DDDD MMMMMMMM",
+        &[(b'D', 4), (b'M', PORT16)],
+        Some(CTSI_FTC),
+    );
+    ins(
+        &mut c,
+        "0000010E xCCCCCCC LLLLLLLL",
+        &[(b'C', 0x14), (b'L', 0xF9)],
+        None,
+    );
+    work(&mut c, 3);
+    read_port(&mut c, CTSI_FTC, 0x3000);
+    // CMP port(#FTC) == #25, TC1 and BCC back while !TC1
+    ins(
+        &mut c,
+        "11110000 MMMMMMMM KKKKKKKK KKKKKKKK",
+        &[(b'M', PORT16), (b'K', 25)],
+        Some(CTSI_FTC),
+    );
+    ins(
+        &mut c,
+        "0000010E xCCCCCCC LLLLLLLL",
+        &[(b'C', 0x74), (b'L', 0xF7)],
+        None,
+    );
+    count(&mut c, 0x3001);
+    c.extend_from_slice(&far(round));
+    let ways: [(&str, &[&str]); 6] = [
+        WAYS[0],
+        WAYS[1],
+        WAYS[2],
+        ("in blocks", &[DSPS_APART, DSPS_APART_FIRST_BLOCKS, DSPS_APART_READS]),
+        (
+            "in blocks, set back",
+            &[DSPS_APART, DSPS_APART_FIRST_BLOCKS, DSPS_APART_READS, DSPS_APART_BACK],
+        ),
+        (
+            "in blocks, falling back",
+            &[
+                DSPS_APART,
+                DSPS_APART_FIRST_BLOCKS,
+                DSPS_APART_READS,
+                DSPS_APART_FALL_BACK,
+            ],
+        ),
+    ];
+    let nodes = ways_same_at(&|| granules_node(&c, a), &ways, &POINTS);
+    for ((who, _), n) in ways.iter().zip(&nodes) {
+        let s = n.dsps_apart_stats();
+        assert!(s.waited[0] > 200 && s.waited[1] > 20, "timed {timed}, {who}: {s:?}");
+        assert_eq!(s.replay_differs, 0, "timed {timed}, {who}");
+        if timed && who.ends_with("falling back") {
+            assert!(s.a_fell_back > 5, "{s:?}");
+        }
+    }
+}
+
+/// [`counter_waits_beside`] an A-DSP that ends windows.
+#[test]
+fn the_c_dsp_s_waits_on_the_counter_pass_as_time() {
+    counter_waits_beside(&granules_programs().1, false);
+}
+
+/// [`counter_waits_beside`] an A-DSP that reads the timing engine itself.
+#[test]
+fn the_c_dsp_s_waits_on_the_counter_pass_beside_the_a_dsp_at_it() {
+    counter_waits_beside(&a_at_the_ctsi(true), true);
+}
+
+/// [`counter_waits_beside`] an A-DSP that loads the counter, time and again in the middle of a pass, the counts awaited
+/// among those it loads: the reads before its step give the old count, those from it on the new one, which may end the
+/// wait.
+#[test]
+fn the_c_dsp_s_waits_on_the_counter_end_where_the_a_dsp_loads_it() {
+    let mut a = Vec::new();
+    for (k, count) in [38, 0, 25, 30, 0, 22, 25, 10, 0, 35, 25, 21].into_iter().enumerate() {
+        work(&mut a, 60 + 13 * k as u32);
+        port16(&mut a, CTSI_FTC, count);
+    }
+    again(&mut a);
+    counter_waits_beside(&a, true);
 }
 
 /// [`private_reads_beside`] an A-DSP that ends windows.

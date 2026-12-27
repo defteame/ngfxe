@@ -52,6 +52,8 @@
 //! was played: each of its accesses there is the one played, its value taken, the devices not touched again. The
 //! firmware's A-DSP reaches none of these blocks. Not state.
 
+pub(crate) mod waits;
+
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 

@@ -6,16 +6,23 @@
 //! 06.22 `0x01D373`–`0x01D382`). On the 3220's boot it waits there while the interface is stopped: 6.85 M reads in its
 //! second guest second \[C:run\]. The rule is a shape, never an address list:
 //!
-//! 1. A candidate, in the pre-decoded code: bundle H is one `BAND port(#p), #k, TCx` or `BTST #k, port(#p), TCx` (a
-//!    read of absolute I/O port `p` into a test flag, nothing else), and bundle J, right after it, one conditional
-//!    branch back to H that reads no memory. Both are fetched with no wait and no cache, with no qualifier but the
-//!    port's, no pair, no stop and no rule broken. The core meets one when a J sends it back to its H.
+//! 1. A candidate, in the pre-decoded code: bundle H is one `BAND port(#p), #k, TCx`, `BTST #k, port(#p), TCx` or
+//!    `CMP port(#p) == #K, TCx` (a read of absolute I/O port `p` into a test flag, nothing else), or one
+//!    `MOV port(#p), dst`, and bundle J, right after it, one conditional branch back to H that reads no memory and,
+//!    after a `MOV`, asks its register against a constant. Both are fetched from the instruction cache, or outside it
+//!    with no wait or from the bus's plain range ([`crate::C55xBus::PLAIN_FETCH`]: a fixed wait, nothing noted), with
+//!    no qualifier but the port's, no pair, no stop and no rule broken. The core meets one when a J sends it back to
+//!    its H.
 //! 2. Confirmed when the core, interpreting, went once around (H, J, H, an instruction retired at each) and stands at
 //!    H in the previous H's state (every register and the hidden pipeline state but the flow bookkeeping's saturating
 //!    ages, the tripwires' first pcs, the interrupt inputs), with no instruction cache line missed or filled. An
 //!    iteration is a function of its start state, the inputs and the read's answer, so while the answer holds every
 //!    iteration repeats the confirmed one and its measured counts. The confirmation keeps the answer the bus gives
-//!    right after the read ([`crate::C55xBus::port_steady`]).
+//!    right after the read ([`crate::C55xBus::port_steady`]), and the count of the cache's changes: a cached loop
+//!    passes only while its lines, which the confirmed round found held, are as they were. A later answer needs none of its own
+//!    ([`Lead3::poll_answers`]): all an iteration leaves of the answer is H's flag, the same flag for it, or H's register,
+//!    the answer itself, with which J branches back too. So a wait on a counter goes on from one of its values to the
+//!    next.
 //! 3. The pass ([`Lead3::poll_pass`]) runs the bundles that start before a time `t` and leaves the core where the
 //!    interpreter would: the landing phase's registers, the ages up by the instructions (saturating), the counts and
 //!    the clock ([`crate::Clock::advance`]); the bus counts the reads ([`crate::C55xBus::pass_port_reads`]). It passes
@@ -33,8 +40,10 @@ use ngfxe_emu_core::IrqInputs;
 use crate::bus::C55xBus;
 use crate::cpu::{Last, Lead3, Pending};
 use crate::predecode::Bundle;
-use crate::regs::Regs;
+use crate::regs::{AC_MASK, Reg, Regs};
+use crate::status::Mode;
 use crate::tripwire::N_TRIPS;
+use crate::unit::cond::Cond;
 
 /// `port(#k16)`'s operand byte: an absolute I/O address (`ngfxe_isa_c55x::operand::MemMode::Port16`).
 const PORT16: u8 = 0x51;
@@ -76,6 +85,8 @@ struct Visit {
     trips: [u64; N_TRIPS],
     /// The instruction cache's counts ([`crate::ICache::counts`]).
     icache: [u64; 4],
+    /// Its changes so far ([`crate::ICache::changes`]).
+    changes: u64,
     /// At J: the read's answer, if the bus declares it steady.
     answer: Option<u16>,
 }
@@ -96,6 +107,8 @@ struct Confirmed {
     lines: IrqInputs,
     d: [Delta; 2],
     answer: u16,
+    /// The instruction cache's changes when it was confirmed.
+    changes: u64,
 }
 
 /// The poll wait's record of the candidate the core met last (its pcs are `Lead3::poll_pcs`): its last visits and its
@@ -119,27 +132,81 @@ impl PollNote {
     }
 }
 
-/// The port bundle `b` tests, if it is a candidate's H (the module's rule 1). A translator asks this before it decodes
-/// the next bundle for [`poll_port_of`].
-#[must_use]
-pub fn poll_head_port<B: C55xBus>(b: &Bundle<B>) -> Option<u16> {
+/// All a candidate's H leaves of the port's answer.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Use {
+    /// A test flag: whether a bit of these is set.
+    Any(u16),
+    /// A test flag: whether the answer is this word.
+    Equal(u16),
+    /// This register: the answer ([`loaded`]).
+    Load(Reg),
+}
+
+/// Whether bundle `b` is fetched the same way each time and nothing is noted of it: outside the cache, with no wait or
+/// whole within the bus's plain range; or through the cache, where the confirmation asks that it holds the bundle.
+fn plain_fetch<B: C55xBus>(b: &Bundle<B>) -> bool {
+    b.cacheable || b.fetch_wait == 0 || B::PLAIN_FETCH.is_some_and(|(lo, hi, _)| lo <= b.a.pc && b.next <= hi)
+}
+
+/// Word `a` as `MOV port(#p), dst` leaves it in `r`, as a comparison sees it: 16 bits signed in a T or AR register,
+/// extended by SXMD (`sx`) in an accumulator.
+const fn loaded(r: Reg, a: u16, sx: bool) -> i64 {
+    if r.is_acc() && !sx { a as i64 } else { a as i16 as i64 }
+}
+
+/// The port bundle `b` reads and what it does with the answer, if it is a candidate's H (the module's rule 1).
+fn head<B: C55xBus>(b: &Bundle<B>) -> Option<(u16, Use)> {
     let o = &b.a;
     let plain = b.b().is_none() && b.stop().is_none() && b.rule == 0 && !b.second_alone && !b.xcc;
-    if !plain || b.fetch_wait != 0 || b.cacheable || o.handler.is_none() {
+    if !plain || !plain_fetch(b) || o.handler.is_none() {
         return None;
     }
-    if !matches!(
-        o.row().syntax,
-        "BAND {M}, {k}, TC1" | "BAND {M}, {k}, TC2" | "BTST {k}, {M}, TC1" | "BTST {k}, {M}, TC2"
-    ) {
-        return None;
-    }
+    let Some((PORT16, p)) = o.mem() else { return None };
+    let u = match o.row().syntax {
+        "BAND {M}, {k}, TC1" | "BAND {M}, {k}, TC2" => Use::Any(o.f(b'k') as u16),
+        "BTST {k}, {M}, TC1" | "BTST {k}, {M}, TC2" => Use::Any(1 << (o.f(b'k') & 0xF)),
+        "CMP {M} == {K}, TC1" | "CMP {M} == {K}, TC2" => Use::Equal(o.f(b'K') as u16),
+        "MOV {M}, {D}" => Use::Load(Reg::of(o.f(b'D'))),
+        _ => return None,
+    };
     // at most the port's qualifier (`readport()`); the operand an absolute I/O address
     if o.insn.quals().0 & !ngfxe_isa_c55x::Qual::PortRead.bit() != 0 {
         return None;
     }
-    match o.mem() {
-        Some((PORT16, p)) => u16::try_from(p).ok(),
+    Some((u16::try_from(p).ok()?, u))
+}
+
+/// The port bundle `b` tests, if it is a candidate's H (the module's rule 1). A translator asks this before it decodes
+/// the next bundle for [`poll_port_of`].
+#[must_use]
+pub fn poll_head_port<B: C55xBus>(b: &Bundle<B>) -> Option<u16> {
+    head(b).map(|(p, _)| p)
+}
+
+/// Whether branch `j` is taken with register `r` at `v` ([`loaded`]); `None` where it asks anything else.
+fn taken_with<B: C55xBus>(j: &Bundle<B>, r: Reg, v: i64) -> Option<bool> {
+    let o = &j.a;
+    if o.row().syntax == "BCC[u:U] {L}, {S} {R} {K}" {
+        // as `crate::unit::p::flow`'s `compare_branch` on a 16-bit register
+        if r.is_acc() || Reg::of(o.f(b'S')) != r {
+            return None;
+        }
+        let k = o.f(b'K') as u8;
+        let (s, k) = if o.f(b'u') == 1 {
+            (i64::from(v as u16), i64::from(k))
+        } else {
+            (v, i64::from(k as i8))
+        };
+        return Some(match o.f(b'R') & 3 {
+            0 => s == k,
+            1 => s < k,
+            2 => s >= k,
+            _ => s != k,
+        });
+    }
+    match Cond::decode(o.f(b'C')) {
+        Cond::Compare(s, op) if o.has(b'C') && s == r => Some(op.holds(v)),
         _ => None,
     }
 }
@@ -152,8 +219,7 @@ fn branch<B: C55xBus>(b: &Bundle<B>) -> bool {
         && b.rule == 0
         && !b.second_alone
         && !b.xcc
-        && b.fetch_wait == 0
-        && !b.cacheable
+        && plain_fetch(b)
         && o.handler.is_some()
         && o.mem().is_none()
         && o.insn.quals().is_empty()
@@ -166,7 +232,12 @@ fn poll_shape<B: C55xBus>(h: Option<&Bundle<B>>, j: Option<&Bundle<B>>, mid: u32
     if h.next != mid || j.a.pc != mid || !branch(j) || j.a.insn.label(j.next) != Some(h.a.pc) {
         return None;
     }
-    poll_head_port(h)
+    let (port, u) = head(h)?;
+    if let Use::Load(r) = u {
+        // the port's answer decides, by itself
+        taken_with(j, r, 0)?;
+    }
+    Some(port)
 }
 
 /// The port bundles `h` and `j` (at `h.next`) poll, if they are a candidate's H and J. A translator leaves them to the
@@ -208,6 +279,7 @@ impl<B: C55xBus> Lead3<B> {
             cycles: self.core.cycles,
             trips: self.core.trips.hits,
             icache: self.icache.counts(),
+            changes: self.icache.changes,
             answer: None,
         }
     }
@@ -286,7 +358,10 @@ impl<B: C55xBus> Lead3<B> {
             && v.first_pc == h.first_pc
             && h.lines == j.lines
             && j.lines == v.lines
-            && h.icache[1..] == v.icache[1..];
+            && h.icache[1..] == v.icache[1..]
+            // a bundle of cacheable memory came from the cache: with the cache off its fetch is the bus's to note
+            && self.poll_cached(h.icache[0] != j.icache[0], j.icache[0] != v.icache[0]);
+        let n = &mut *self.poll;
         if !same {
             n.ok = None;
             return;
@@ -308,11 +383,19 @@ impl<B: C55xBus> Lead3<B> {
             lines: v.lines,
             d: [delta(&h, &j), delta(&j, &v)],
             answer: j.answer.unwrap_or(0),
+            changes: v.changes,
         };
         if n.ok.is_none() {
             self.run.polls.confirmed += 1;
         }
         n.ok = Some(c);
+    }
+
+    /// Whether each of the record's bundles in cacheable memory hit the cache (`h`, `j`: H's fetch did, J's did).
+    fn poll_cached(&self, h: bool, j: bool) -> bool {
+        let [head, mid] = self.poll_pcs;
+        let held = |pc, hit| self.cache.peek(pc).is_some_and(|b: &Bundle<B>| !b.cacheable || hit);
+        held(head, h) && held(mid, j)
     }
 
     /// Where the core stands in a confirmed poll, if it does: at H or J in the confirmed state (rule 2), nothing
@@ -349,6 +432,7 @@ impl<B: C55xBus> Lead3<B> {
             || !self.run.predecode
             || self.planted()
             || self.run.lines != ok.lines
+            || self.icache.changes != ok.changes
             || self.core.trips.first_pc != ok.first_pc
             || n.at[phase].is_none_or(|v| v.instret != self.core.instret)
             || r.with_ages_of(&ok.regs[phase]) != ok.regs[phase]
@@ -362,6 +446,45 @@ impl<B: C55xBus> Lead3<B> {
             cycles: [ok.d[0].cycles, ok.d[1].cycles],
             answer: ok.answer,
         })
+    }
+
+    /// Whether confirmed poll `w` goes on alike with answer `a` in place of the confirmed one, which the record then
+    /// takes (rule 2): H's flag is the same for both; or H loads the answer and J branches back with it, the core at H,
+    /// so that nothing of the last answer is read again.
+    #[must_use]
+    pub fn poll_answers(&mut self, w: PollWait, a: u16) -> bool {
+        let [head_pc, mid] = self.poll_pcs;
+        let sx = crate::status::get(self.core.cfg.status, &self.core.regs, Mode::Sxmd);
+        let (Some(h), Some(j)) = (self.cache.peek(head_pc), self.cache.peek(mid)) else {
+            return false;
+        };
+        let (Some((_, u)), Some(ok)) = (head(h), self.poll.ok.as_mut()) else {
+            return false;
+        };
+        match u {
+            Use::Any(k) if (a & k != 0) == (ok.answer & k != 0) => {}
+            Use::Equal(k) if (a == k) == (ok.answer == k) => {}
+            Use::Load(r) if w.phase == 0 && taken_with(j, r, loaded(r, a, sx)) == Some(true) => {
+                for regs in &mut ok.regs {
+                    match r {
+                        Reg::T(n) => regs.t[usize::from(n & 3)] = a,
+                        Reg::Ar(n) => regs.ar[usize::from(n & 7)] = a,
+                        Reg::Ac(n) => regs.ac[usize::from(n & 3)] = loaded(r, a, sx) as u64 & AC_MASK,
+                    }
+                }
+            }
+            _ => return false,
+        }
+        ok.answer = a;
+        true
+    }
+
+    /// The local time at which the `i`th read (from 0) of a pass of poll `w` from where the core stands starts.
+    #[must_use]
+    pub(crate) fn poll_read_at(clock: &crate::Clock, w: PollWait, i: u64) -> u64 {
+        let per = w.cycles[0].wrapping_add(w.cycles[1]);
+        let first = if w.phase == 0 { 0 } else { w.cycles[1] };
+        clock.advanced(first.wrapping_add(i.wrapping_mul(per))).local
     }
 
     /// The cycles of `m` bundles from `w`'s phase: whole iterations, plus the phase's bundle when `m` is odd.
@@ -697,6 +820,211 @@ mod tests {
                 "runs of {run}: {:?}",
                 a.poll_waits()
             );
+        }
+    }
+
+    use crate::status::Mode;
+
+    /// Steps between two of the counter's edges.
+    const EDGE: u64 = 24;
+
+    /// A bus with the machine's steps whose port `P` is a counter, up by one each `EDGE` steps from `base`, declared
+    /// steady to its next edge when `steady`; its program memory cacheable where `cached`. It keeps each read's step and
+    /// answer, real or passed, and counts the passed ones and what a fetch outside the cache notes.
+    struct Counter {
+        bus: BareBus,
+        now: u64,
+        base: u16,
+        steady: bool,
+        cached: bool,
+        reads: Vec<(u64, u16)>,
+        passed: u64,
+        fetched: u64,
+    }
+
+    impl Counter {
+        fn at(&self, now: u64) -> u16 {
+            self.base.wrapping_add((now / EDGE) as u16)
+        }
+    }
+
+    impl C55xBus for Counter {
+        fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
+            self.bus.fetch(addr, buf)
+        }
+        fn read(&mut self, word: u32, at: Origin) -> Result<u16, BusFault> {
+            self.bus.read(word, at)
+        }
+        fn write(&mut self, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
+            self.bus.write(word, value, at)
+        }
+        fn io_read(&mut self, port: u16, _: Origin) -> Result<u16, BusFault> {
+            assert_eq!(port, P);
+            let v = self.at(self.now);
+            self.reads.push((self.now, v));
+            Ok(v)
+        }
+        fn io_write(&mut self, _: u16, _: u16, _: Origin) -> Result<(), BusFault> {
+            Ok(())
+        }
+        fn fetch_wait(&mut self, _: u32, len: u32) -> u64 {
+            if self.cached {
+                45 * u64::from(len.div_ceil(2))
+            } else {
+                0
+            }
+        }
+        fn cacheable(&mut self, _: u32) -> bool {
+            self.cached
+        }
+        fn fill_wait(&mut self, _: u32, bytes: u32) -> u64 {
+            u64::from(bytes)
+        }
+        fn fetched(&mut self, _: u32, _: u32) {
+            self.fetched += 1;
+        }
+        fn pass_nops(&mut self) -> bool {
+            true
+        }
+        fn port_steady(&mut self, port: u16) -> Option<(u16, u64)> {
+            (self.steady && port == P).then(|| (self.at(self.now), (self.now / EDGE + 1) * EDGE * STEP))
+        }
+        fn pass_port_reads_at(&mut self, port: u16, pc: u32, n: u64, at: &dyn Fn(u64) -> u64) {
+            assert_eq!((port, pc), (P, 0x1000));
+            for i in 0..n {
+                let step = at(i) / STEP;
+                self.reads.push((step, self.at(step)));
+            }
+            self.passed += n;
+        }
+    }
+
+    impl ngfxe_emu_core::StepCrossing for Counter {
+        fn cross_step(&mut self, local: u64) -> Option<u64> {
+            self.now = local / STEP;
+            Some((self.now + 1) * STEP)
+        }
+    }
+
+    /// The waits on a counter, each at 0x1000 with `B` to itself after it: the wait, the counter's first word and
+    /// whether the wait ends within the test, first with SXMD set, then with it clear.
+    fn counter_waits() -> Vec<(&'static str, Vec<u8>, u16, [bool; 2])> {
+        let (mov, cmp) = ("1010DDDD MMMMMMMM", "11110000 MMMMMMMM KKKKKKKK KKKKKKKK");
+        let (bcc, bcck) = ("0000010E xCCCCCCC LLLLLLLL", "01101111 SSSSRRxu KKKKKKKK LLLLLLLL");
+        let port = Some(u32::from(P));
+        let load = |d: u32, j: &str, fields: &[(u8, u32)], back: u32| {
+            let mut c = Vec::new();
+            asm(&mut c, mov, &[(b'D', d), (b'M', 0x51)], port);
+            let mut f = fields.to_vec();
+            f.push((b'L', back));
+            asm(&mut c, j, &f, None);
+            asm(&mut c, "0100101E 0LLLLLLL", &[(b'L', 0x7E)], None);
+            c
+        };
+        let mut equal = Vec::new();
+        asm(&mut equal, cmp, &[(b'M', 0x51), (b'K', 0x0123)], port);
+        asm(&mut equal, bcc, &[(b'C', 0x74), (b'L', 0xF7)], None);
+        asm(&mut equal, "0100101E 0LLLLLLL", &[(b'L', 0x7E)], None);
+        let k = |s: u32, r: u32, u: u32, k: u32| [(b'S', s), (b'R', r), (b'u', u), (b'K', k)];
+        alloc::vec![
+            ("T1 != 0", load(5, bcc, &[(b'C', 0x15)], 0xF9), 0xFFE0, [true; 2]),
+            ("AR2 < 0", load(10, bcc, &[(b'C', 0x2A)], 0xF9), 0xFFD8, [true; 2]),
+            ("AC1 != 0", load(1, bcc, &[(b'C', 0x11)], 0xF9), 0xFFE8, [true; 2]),
+            ("AC1 >= 0", load(1, bcc, &[(b'C', 0x51)], 0xF9), 0x7FE0, [true, false]),
+            ("T0 >= -128", load(4, bcck, &k(4, 2, 0, 0x80), 0xF8), 0x7FE8, [true; 2]),
+            (
+                "AR3 < 240 without a sign",
+                load(11, bcck, &k(11, 1, 1, 0xF0), 0xF8),
+                0x00D0,
+                [true; 2]
+            ),
+            (
+                "AC0 < 100, a branch the wait leaves alone",
+                load(0, bcck, &k(0, 1, 0, 100), 0xF8),
+                0x0050,
+                [true; 2]
+            ),
+            ("the word is not 0x0123", equal, 0x0100, [true; 2]),
+            (
+                "T1 != 0, which stays",
+                load(5, bcc, &[(b'C', 0x15)], 0xF9),
+                0x0001,
+                [false; 2]
+            ),
+        ]
+    }
+
+    /// A wait on a counter goes on from one of its words to the next without another confirmation, up to the word that
+    /// ends it, and leaves the core, its clock and each read's step and answer as the interpreted run does; its code in
+    /// memory that does not wait, or in the instruction cache. With the cache off the fetches are the bus's to note, and
+    /// nothing passes.
+    #[test]
+    fn a_wait_on_a_counter_goes_on_over_its_words() {
+        let end = 60 * EDGE * STEP;
+        for (i, (what, code, base, ends)) in (0..2).flat_map(|i| counter_waits().into_iter().map(move |w| (i, w))) {
+            for (cached, on) in [(false, false), (true, true), (true, false)] {
+                for run in [7, 90, 900, 9_001, end] {
+                    let make = |steady| {
+                        let mut bus = BareBus::new();
+                        bus.map_ram("ram", 0, 0x2_0000);
+                        bus.load(0x1000, &code);
+                        let b = Counter {
+                            bus,
+                            now: 0,
+                            base,
+                            steady,
+                            cached,
+                            reads: Vec::new(),
+                            passed: 0,
+                            fetched: 0,
+                        };
+                        let mut c: Lead3<Counter> = Lead3::new(Config::lead3());
+                        c.force_pc(0x1000);
+                        c.set_rate(18, 1);
+                        assert!(c.set_mode(Mode::Caen, on) && c.set_mode(Mode::Sxmd, i == 0));
+                        (c, b)
+                    };
+                    let ((mut a, mut ab), (mut b, mut bb)) = (make(true), make(false));
+                    let what = format!("{what}, SXMD {}, cached {cached}, cache on {on}, runs of {run}", 1 - i);
+                    let (mut t, mut n) = (0, 0);
+                    while t < end {
+                        t = (t + run).min(end);
+                        if a.local().0 >= t {
+                            continue;
+                        }
+                        n += 1;
+                        for (c, bus) in [(&mut a, &mut ab), (&mut b, &mut bb)] {
+                            // now and then the cache loses its lines between two runs
+                            if n % 5 == 0 {
+                                c.icache.clear();
+                            }
+                            bus.now = c.local().0 / STEP;
+                            let edge = ((bus.now + 1) * STEP).min(t);
+                            assert_eq!(c.run_ahead(bus, Time(t), Time(edge)), RunExit::Limit);
+                        }
+                        // wherever a run ends: before the read too, with the register as the last read left it
+                        assert_eq!(whole(&a), whole(&b), "{what}: the run to {t}");
+                    }
+                    assert!(ab.reads == bb.reads, "{what}: the reads");
+                    assert_eq!((ab.now, ab.fetched), (bb.now, bb.fetched), "{what}");
+                    assert_eq!(a.regs().pc >= 0x1007, ends[i], "{what}: ended at {:#x}", a.regs().pc);
+                    let p = a.poll_waits();
+                    if (cached && !on) || what.starts_with("AC0") {
+                        assert_eq!((p.passes, p.confirmed), (0, 0), "{what}");
+                        continue;
+                    }
+                    assert_eq!(p.reads, ab.passed, "{what}");
+                    if run >= 9_001 {
+                        let words = 1 + ab.reads.last().map_or(0, |r| r.0) / EDGE;
+                        assert!(
+                            ab.passed * 4 > ab.reads.len() as u64 * 3,
+                            "{what}: {p:?} of {}",
+                            ab.reads.len()
+                        );
+                        assert!(p.confirmed <= 5 && words > 20, "{what}: {p:?} over {words} words");
+                    }
+                }
+            }
         }
     }
 

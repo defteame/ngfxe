@@ -141,7 +141,8 @@ pub trait C55xBus: StepCrossing {
     /// `None` (the default): every read is interpreted. Asked, changing nothing, after a read that may confirm a poll
     /// and before its reads are passed. `v` is in the result because the answer may move at a machine step between the
     /// confirming read and the pass (the frame sync's edge); the core passes only while the bus answers the confirmed
-    /// value (`pollwait`'s test `a_poll_confirmed_before_its_answer_moved_passes_nothing_after`).
+    /// value or one the loop goes on alike with (`pollwait`'s tests
+    /// `a_poll_confirmed_before_its_answer_moved_passes_nothing_after`, `a_wait_on_a_counter_goes_on_over_its_words`).
     fn port_steady(&mut self, port: u16) -> Option<(u16, u64)> {
         let _ = port;
         None
@@ -151,6 +152,13 @@ pub trait C55xBus: StepCrossing {
     /// read leaves (the port view's reads, the quiet accesses). Nothing by default.
     fn pass_port_reads(&mut self, port: u16, n: u64) {
         let _ = (port, n);
+    }
+
+    /// [`C55xBus::pass_port_reads`] of a run's pass, for a bus whose reads leave more than counts: the bundle at `pc`
+    /// made them, the `i`th (from 0) starting at the core's local time `at(i)`. The bus may stand in a later step.
+    fn pass_port_reads_at(&mut self, port: u16, pc: u32, n: u64, at: &dyn Fn(u64) -> u64) {
+        let _ = (pc, at);
+        self.pass_port_reads(port, n);
     }
 
     /// In a run apart (`crate::xlat::Blocks::private_run`): each granule (32 data words, its number the word address

@@ -639,6 +639,8 @@ pub struct DspsApartStats {
     pub retry_reads: u64,
     /// Those of both known quiet before they were made, so without a copy for their bundle's stall.
     pub sure_reads: u64,
+    /// The timing counter's reads passed as time (`dsp-waits`), and the passes.
+    pub waited: [u64; 2],
     /// Each DSP's writes to its own block that ran on in a lead (`mcu-lead.pair-writes`, `mcu-lead.lone-writes`), those
     /// later undone too.
     pub block_writes: [u64; 2],
@@ -766,6 +768,10 @@ impl DspsApartStats {
                 "dsps-apart timing reads in blocks {}, {} in runs again; {} known quiet beforehand",
                 s.private_reads, s.retry_reads, s.sure_reads
             ));
+        }
+        if s.waited != [0; 2] {
+            let [n, passes] = s.waited;
+            out.push(format!("dsp-waits {n} reads of the timing counter passed in {passes}"));
         }
         if s.block_writes != [0; 2] {
             let [c, a] = s.block_writes;

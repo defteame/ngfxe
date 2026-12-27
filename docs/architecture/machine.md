@@ -631,7 +631,7 @@ DSPs to the rule.
 | the DSP-only batch: many DSP steps in one node call while the MCU sleeps | `src/dsp_batch.rs` of `ngfxe-node-upp` and of `ngfxe-node-tiku`; `ngfxe-node-wd2`'s `src/node/dsp_batch.rs` |
 | run-ahead: the core asks the bus at each step's edge whether to cross it | `Lead3::run_ahead`, `StepCrossing::cross_step` |
 | the wait-loop skip: a DSP loop that only reads, fast-forwarded | `ngfxe-cpu-c55x`'s `src/spin.rs` |
-| a repeated `NOP`, a loop on a steady port: passed as time | `ngfxe-cpu-c55x`'s `src/nopwait.rs`, `src/pollwait.rs` |
+| a repeated `NOP`, a loop on a steady port: passed as time | `ngfxe-cpu-c55x`'s `src/nopwait.rs`, `src/pollwait.rs`; the ports: the UPP node's codec interface, the TIKU node's timing counter (`src/dsps_apart/devices/waits.rs`) |
 | quiet ports and device phases: not events | `ngfxe-node-upp`'s `src/quiet.rs`, `src/phases.rs`; `ngfxe-node-tiku`'s `src/quiet.rs`, the MCU's device accesses that touch nothing (`src/mcu_quiet.rs`), the blocks' dues kept between phases (`src/dues.rs`), its CTSI ticked at its acting edges alone (`ngfxe-ip-upp`'s `Ctsi::acting_due`, `Ctsi::settle`), its phases marking stale only what moved since the cores looked (`src/marks.rs`), and a grid point's phase light where nothing is due (`src/levers.rs`'s `GRID_WINDOW`); `ngfxe-node-wd2`'s `src/quiet.rs`, by the same rows (`ngfxe-ip-upp`'s `src/quiet.rs`), and the DSP's writes of what the API RAM holds already (`src/dsp_bus.rs`); its CTSI too ticked at its acting edges alone |
 | a bank of the DSP's RAM the MCU holds: its plain memory, not a device's window | `ngfxe-node-upp`'s `src/fabric/held.rs`; the translator maps its pages (`src/mcu_xlat/source.rs`) |
 | the MCU's idle loop, run virtually | `ngfxe-node-upp`'s `src/mcu_wait.rs`; in the TIKU node's stretch, its `src/mcu_wait.rs` |
@@ -656,7 +656,8 @@ HLE mode does not run ahead. Its DSP is a model in the device phase, not a core.
   - a DSP's own core, by a switch of the TIKU node's and one of the WD2 node's, on in the apps: used where the host
     lends a core: a computer with four logical processors at the least and, in a browser, a page that can share
     memory, in Chromium alone so far, on Android not for a 7610 or 6600 (`@ngfxe/core`'s `src/families.ts` says why);
-  - the repeated-`NOP` and poll waits by the trials' knob (`UppNode::nop_wait_knob`);
+  - the repeated-`NOP` and poll waits by the trials' knob (`UppNode::nop_wait_knob`), the TIKU C-DSP's on its timing
+    counter by the switch `dsp-waits`;
   - the DSP's translator by `SessionInputs::dsp_interpret`.
 - The trials compare machines. `tests/tests/lle_batch.rs`, `tests/tests/lle_interleave.rs` and `ngfxe-node-upp`'s
   `tests/lle/` run the levers on and off from one state, and the snapshots must be byte-identical at every point.
