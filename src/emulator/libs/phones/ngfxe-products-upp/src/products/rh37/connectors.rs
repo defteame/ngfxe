@@ -5,8 +5,9 @@
 
 use ngfxe_desc::{Connector, ConnectorKind, Ev};
 
-use crate::shared::accessories as accessory;
 use crate::shared::connectors::{CHARGER_JACK, POP_PORT_UEMEK, SIM, genio};
+
+use super::accessories::FUN_SHELL;
 
 /// The traced lines of the cover's contacts.
 const COVER_LINES: &str = "survey:dossiers (the five pads J2412 GND, J2413 INT, J2414 SCL, J2415 SDA, J2416 \
@@ -25,7 +26,7 @@ pub const COVER: Connector = Connector {
         genio("INT", 25, Ev::c(COVER_LINES)),
         genio("VOUT", 18, Ev::c(COVER_LINES)),
     ],
-    options: &[&accessory::FUN_SHELL],
+    options: &[&FUN_SHELL],
     default: None,
     ev: Ev::c(
         "survey:dossiers (five contacts for a functional cover on the battery side, under the \

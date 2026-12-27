@@ -40,6 +40,7 @@ use crate::shared;
 use crate::shared::builds::{self, Verified};
 use crate::shared::volume;
 
+pub mod accessories;
 pub mod accessory_ids;
 pub mod connectors;
 pub mod content;

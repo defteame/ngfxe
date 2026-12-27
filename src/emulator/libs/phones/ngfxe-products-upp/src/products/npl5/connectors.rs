@@ -5,8 +5,9 @@
 
 use ngfxe_desc::{Connector, ConnectorKind, Ev};
 
-use crate::shared::accessories as accessory;
 use crate::shared::connectors::{CHARGER_JACK, POP_PORT_UEMEK, SIM, genio};
+
+use super::accessories::GPS_SHELL;
 
 /// The 5140's cover lines.
 const COVER_LINES: &str = "survey:dossiers (SDA on GenIO 22, SCL on GenIO 2, the interrupt on GenIO 25, VOUT \
@@ -24,7 +25,7 @@ pub const COVER: Connector = Connector {
         genio("INT", 25, Ev::c(COVER_LINES)),
         genio("VOUT", 18, Ev::c(COVER_LINES)),
     ],
-    options: &[&accessory::GPS_SHELL],
+    options: &[&GPS_SHELL],
     default: None,
     ev: Ev::c(
         "survey:dossiers (the service manual's FCI section, table 13 and figure 11: five contact pads, the FCI ASIP; \

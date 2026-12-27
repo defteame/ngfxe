@@ -427,8 +427,10 @@ app, whatever a person plugs in is a Live row of the phone's configuration, kept
 To add an accessory of an existing kind:
 
 1. Write a literal in `src/emulator/libs/phones/ngfxe-products-upp/src/shared/accessories.rs`, with its evidence.
+   One that a single phone takes goes into that phone's folder: the 3220's Fun Shell is in
+   `products/rh37/accessories.rs`.
 2. List it in its connector's `options`.
-3. List it in the module's tests' `ALL`.
+3. Add its id to the list in the shared module's test, which collects the accessories from the boards.
 
 A pin accessory needs a plug key of its function on a power-chip input among its connector's lines, at one connector
 only.
