@@ -44,10 +44,8 @@
 //! Each counter is held in closed form (its count at an epoch and the epoch's master time, and the next zero not yet
 //! raised), so a read while it runs costs no ticking. The node advances the block at each zero ([`Timed`]).
 
-use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
+use ngfxe_emu_bus::{Device, Fidelity, Rung, lanes, regs};
 use ngfxe_emu_core::{Access, ClockDomain, Ctx, Effects, NetId, ResetKind, Time, Timed, Width};
-
-use crate::lanes::{lanes, merge, peek_lanes};
 
 /// Timer0's base on the 7610's die: the system page's `+0xA00` \[C:fw\].
 pub const BASE: u32 = 0x0C12_0A00;
@@ -303,18 +301,18 @@ impl SysCounter {
 
     fn rd(&mut self, a: &Access, fx: &mut Effects) -> u32 {
         self.catch_up(a.time, fx);
-        lanes(self.value_at(a.off, a.time), a)
+        lanes::read(self.value_at(a.off, a.time), a)
     }
 
     fn wr_id(&mut self, a: &Access, _: &mut Effects, v: u32) {
-        self.id = merge(self.id, a, v);
+        self.id = lanes::merge(self.id, a, v);
     }
 
     fn wr_mode(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.catch_up(a.time, fx);
         let was = self.running();
         let count = self.count_at(a.time);
-        self.mode = merge(self.mode, a, v);
+        self.mode = lanes::merge(self.mode, a, v);
         if self.running() {
             self.rebase(a.time, count);
         } else if was {
@@ -325,14 +323,14 @@ impl SysCounter {
 
     fn wr_state(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.catch_up(a.time, fx);
-        let s = merge(self.state, a, v);
+        let s = lanes::merge(self.state, a, v);
         self.set_state(s, fx);
     }
 
     fn wr_prescaler(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.catch_up(a.time, fx);
         let count = self.count_at(a.time);
-        self.prescaler = merge(self.prescaler, a, v);
+        self.prescaler = lanes::merge(self.prescaler, a, v);
         if self.running() {
             self.rebase(a.time, count);
         }
@@ -340,7 +338,7 @@ impl SysCounter {
 
     fn wr_count(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.catch_up(a.time, fx);
-        let count = merge(self.count_at(a.time), a, v);
+        let count = lanes::merge(self.count_at(a.time), a, v);
         if self.running() {
             self.rebase(a.time, count);
             // a single run written 0 has reached its end: its zero at once
@@ -354,7 +352,7 @@ impl SysCounter {
 
     fn wr_delta(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.catch_up(a.time, fx);
-        let count = self.count_at(a.time).wrapping_add(merge(0, a, v));
+        let count = self.count_at(a.time).wrapping_add(lanes::merge(0, a, v));
         if self.running() {
             self.rebase(a.time, count);
         } else {
@@ -365,7 +363,7 @@ impl SysCounter {
     fn wr_period(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.catch_up(a.time, fx);
         let count = self.count_at(a.time);
-        self.period = merge(self.period, a, v);
+        self.period = lanes::merge(self.period, a, v);
         if self.running() {
             self.rebase(a.time, count);
         }
@@ -492,7 +490,7 @@ impl Device for SysTimers {
         if off & !3 == COUNT {
             return None;
         }
-        Some(peek_lanes(c.value_at(off, Time::ZERO), off, w))
+        Some(lanes::peek(c.value_at(off, Time::ZERO), off, w))
     }
 
     /// Every counter stopped, every register zero, the requests lowered.

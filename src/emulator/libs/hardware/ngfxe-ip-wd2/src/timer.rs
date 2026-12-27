@@ -52,10 +52,8 @@
 //! same value to the float's precision\]: [`CLOCK_NUM`]`/`[`CLOCK_DEN`] Hz. The node gives the clock as a
 //! [`ClockDomain`] of its master base ([`clock_on`]): 2,160/19 master ticks a count on the 2.34 GHz base.
 
-use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
+use ngfxe_emu_bus::{Device, Fidelity, Rung, lanes, regs};
 use ngfxe_emu_core::{Access, ClockDomain, Ctx, Effects, NetId, ResetKind, Time, Timed, Width};
-
-use crate::lanes::{lanes, merge, peek_lanes};
 
 /// Timer0's base \[C:fw\].
 pub const BASE: u32 = 0x0C3C_0000;
@@ -329,12 +327,12 @@ impl Counter {
     }
 
     fn rd(&mut self, a: &Access, _: &mut Effects) -> u32 {
-        lanes(self.value_at(a.off, a.time), a)
+        lanes::read(self.value_at(a.off, a.time), a)
     }
 
     fn wr_id(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.count_wr(ID);
-        self.id = merge(self.id, a, v);
+        self.id = lanes::merge(self.id, a, v);
     }
 
     fn wr_mode(&mut self, a: &Access, fx: &mut Effects, v: u32) {
@@ -342,7 +340,7 @@ impl Counter {
         self.catch_up(a.time, fx);
         let was = self.running();
         let count = self.count_at(a.time);
-        self.mode = merge(self.mode, a, v);
+        self.mode = lanes::merge(self.mode, a, v);
         match (was, self.running()) {
             (false, true) => self.rebase(a.time, count),
             (true, false) => self.at_epoch = count,
@@ -352,14 +350,14 @@ impl Counter {
 
     fn wr_state(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.count_wr(STATE);
-        self.state = merge(self.state, a, v);
+        self.state = lanes::merge(self.state, a, v);
     }
 
     fn wr_prescaler(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.count_wr(PRESCALER);
         self.catch_up(a.time, fx);
         let count = self.count_at(a.time);
-        self.prescaler = merge(self.prescaler, a, v) & low_bits(self.prescaler_bits);
+        self.prescaler = lanes::merge(self.prescaler, a, v) & low_bits(self.prescaler_bits);
         if self.running() {
             self.rebase(a.time, count);
         }
@@ -368,7 +366,7 @@ impl Counter {
     fn wr_count(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.count_wr(COUNT);
         self.catch_up(a.time, fx);
-        let count = merge(self.count_at(a.time), a, v);
+        let count = lanes::merge(self.count_at(a.time), a, v);
         if self.running() {
             self.rebase(a.time, count);
         } else {
@@ -380,7 +378,7 @@ impl Counter {
     fn wr_delta(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.count_wr(DELTA);
         self.catch_up(a.time, fx);
-        let d = merge(0, a, v);
+        let d = lanes::merge(0, a, v);
         let m = self.modulus();
         self.at_epoch = ((u64::from(self.at_epoch) + u64::from(d)) % m) as u32;
         if self.running() {
@@ -401,7 +399,7 @@ impl Counter {
 
     fn wr_period(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.count_wr(PERIOD);
-        self.period = merge(self.period, a, v);
+        self.period = lanes::merge(self.period, a, v);
     }
 }
 
@@ -439,7 +437,7 @@ impl Device for Counter {
         if off & !3 == COUNT {
             return None;
         }
-        Some(peek_lanes(self.value_at(off, Time::ZERO), off, w))
+        Some(lanes::peek(self.value_at(off, Time::ZERO), off, w))
     }
 
     /// Stopped, every latch zero \[S\]; the counters of zeros and writes survive.

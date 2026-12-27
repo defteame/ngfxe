@@ -13,10 +13,8 @@
 //! raised at once \[S: no timing, and no difference for a command that has no response\]. [`run::Run`] carries commands and
 //! data in their time: TIKU's node has it with a card in, WD2's always.
 
-use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
+use ngfxe_emu_bus::{Device, Fidelity, Rung, lanes, regs};
 use ngfxe_emu_core::{Access, Ctx, Effects, NetId, ResetKind, Width};
-
-use crate::lanes::{lanes, merge, peek_lanes};
 
 pub mod run;
 
@@ -108,13 +106,13 @@ impl Mmc {
     }
 
     fn rd(&mut self, a: &Access, _: &mut Effects) -> u32 {
-        lanes(self.value(a.off), a)
+        lanes::read(self.value(a.off), a)
     }
 
     fn wr(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         let i = ((a.off & !3) >> 2) as usize;
         if let (Some(r), Some(n)) = (self.reg.get(i).copied(), self.n_wr.get(i).copied()) {
-            self.reg[i] = merge(r, a, v);
+            self.reg[i] = lanes::merge(r, a, v);
             self.n_wr[i] = n.wrapping_add(1);
             if i == (CONTROL >> 2) as usize && self.reg[i] & CONTROL_START != 0 {
                 self.reg[i] &= !CONTROL_START;
@@ -159,7 +157,7 @@ impl Device for Mmc {
     }
 
     fn peek(&self, off: u32, w: Width) -> Option<u32> {
-        Some(peek_lanes(self.value(off), off, w))
+        Some(lanes::peek(self.value(off), off, w))
     }
 
     /// Every latch 0 \[S\]; the counters survive.

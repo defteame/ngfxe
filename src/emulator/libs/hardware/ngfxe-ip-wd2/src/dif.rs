@@ -15,10 +15,8 @@
 //! drained, always reads 1 \[D: the driver waits on that bit and nothing else; what writing it does is \[U\]\]. `INIT1`
 //! and `INIT2` are latches.
 
-use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
+use ngfxe_emu_bus::{Device, Fidelity, Rung, lanes, regs};
 use ngfxe_emu_core::{Access, Ctx, Effects, ResetKind, Width};
-
-use crate::lanes::{lanes, merge, peek_lanes};
 
 /// The block's base \[C:fw\].
 pub const BASE: u32 = 0x0C3C_B000;
@@ -115,21 +113,21 @@ impl Dif {
     }
 
     fn rd_init1(&mut self, a: &Access, _: &mut Effects) -> u32 {
-        lanes(self.init1, a)
+        lanes::read(self.init1, a)
     }
 
     fn wr_init1(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.n_wr[0] = self.n_wr[0].wrapping_add(1);
-        self.init1 = merge(self.init1, a, v);
+        self.init1 = lanes::merge(self.init1, a, v);
     }
 
     fn rd_init2(&mut self, a: &Access, _: &mut Effects) -> u32 {
-        lanes(self.init2_read(), a)
+        lanes::read(self.init2_read(), a)
     }
 
     fn wr_init2(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.n_wr[1] = self.n_wr[1].wrapping_add(1);
-        self.init2 = merge(self.init2, a, v);
+        self.init2 = lanes::merge(self.init2, a, v);
     }
 
     fn rd_fifo(&mut self, _: &Access, _: &mut Effects) -> u32 {
@@ -140,7 +138,7 @@ impl Dif {
 
     fn wr_fifo(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.n_words = self.n_words.wrapping_add(1);
-        self.owed = Owed::Word(merge(0, a, v));
+        self.owed = Owed::Word(lanes::merge(0, a, v));
     }
 
     /// A read with the panel wired: a `FIFO` read asks the panel, here, inside the access.
@@ -148,7 +146,7 @@ impl Dif {
         self.owed = Owed::Nothing;
         let v = REGS.read(self, a, fx);
         match core::mem::take(&mut self.owed) {
-            Owed::Read => lanes(ports.read_word(self.init1, fx).unwrap_or(0), a),
+            Owed::Read => lanes::read(ports.read_word(self.init1, fx).unwrap_or(0), a),
             _ => v,
         }
     }
@@ -196,7 +194,7 @@ impl Device for Dif {
             INIT2 => self.init2_read(),
             _ => return None,
         };
-        Some(peek_lanes(v, off, w))
+        Some(lanes::peek(v, off, w))
     }
 
     /// The latches to 0 \[S\]; the counters survive.

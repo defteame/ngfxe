@@ -23,10 +23,8 @@
 //! latch tells [`GpioPorts::on_line`], line by line in ascending order. After every register write the board may drive
 //! levels back ([`GpioPorts::after_write`]). [`Gpio::driven`] says how the chip drives a line.
 
-use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
+use ngfxe_emu_bus::{Device, Fidelity, Rung, lanes, regs};
 use ngfxe_emu_core::{Access, Ctx, Effects, ResetKind, Width};
-
-use crate::lanes::{lanes, merge, peek_lanes};
 
 /// Bank 0's base \[C:fw\].
 pub const BASE: u32 = 0x0C3C_7000;
@@ -210,37 +208,37 @@ impl Gpio {
     }
 
     fn rd(&mut self, a: &Access, _: &mut Effects) -> u32 {
-        lanes(self.value(a.off), a)
+        lanes::read(self.value(a.off), a)
     }
 
     fn wr_id(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.count_wr(ID);
-        self.id = merge(self.id, a, v);
+        self.id = lanes::merge(self.id, a, v);
     }
 
     fn wr_out(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.count_wr(DATAOUT);
-        self.owed = Some(merge(self.out, a, v));
+        self.owed = Some(lanes::merge(self.out, a, v));
     }
 
     fn wr_set(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.count_wr(DATASET);
-        self.owed = Some(self.out | merge(0, a, v));
+        self.owed = Some(self.out | lanes::merge(0, a, v));
     }
 
     fn wr_clear(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.count_wr(DATACLEAR);
-        self.owed = Some(self.out & !merge(0, a, v));
+        self.owed = Some(self.out & !lanes::merge(0, a, v));
     }
 
     fn wr_dir(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.count_wr(DATADIR);
-        self.dir = merge(self.dir, a, v);
+        self.dir = lanes::merge(self.dir, a, v);
     }
 
     fn wr_pwrdn(&mut self, a: &Access, _: &mut Effects, v: u32) {
         self.count_wr(PWRDNCTRL);
-        self.pwrdn = merge(self.pwrdn, a, v);
+        self.pwrdn = lanes::merge(self.pwrdn, a, v);
     }
 
     /// The latch to `newv`, its observers told line by line in ascending order.
@@ -309,7 +307,7 @@ impl Device for Gpio {
     }
 
     fn peek(&self, off: u32, w: Width) -> Option<u32> {
-        Some(peek_lanes(self.value(off), off, w))
+        Some(lanes::peek(self.value(off), off, w))
     }
 
     /// Every line an input, the latches 0 \[S\]; what the board drives and the counters survive.

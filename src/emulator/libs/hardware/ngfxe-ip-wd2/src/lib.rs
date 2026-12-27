@@ -27,5 +27,3 @@ pub mod sysctl;
 pub mod sysicv;
 pub mod systimer;
 pub mod timer;
-
-mod lanes;

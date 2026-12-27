@@ -305,7 +305,7 @@ impl Run {
         let (Some(r), Some(n)) = (port.reg.get_mut(i), port.n_wr.get_mut(i)) else {
             return;
         };
-        *r = crate::lanes::merge(*r, a, value);
+        *r = ngfxe_emu_bus::lanes::merge(*r, a, value);
         *n = n.wrapping_add(1);
         if a.off & !3 != CONTROL {
             return;

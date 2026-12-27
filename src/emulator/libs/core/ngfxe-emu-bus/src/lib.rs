@@ -19,6 +19,7 @@ extern crate alloc;
 
 pub mod bus;
 pub mod device;
+pub mod lanes;
 pub mod medium;
 pub mod order;
 pub mod regfile;

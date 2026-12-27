@@ -31,10 +31,8 @@
 //! through the copy engine when it ends ([`Ccp::frame_start`], [`Ccp::frame_end`]), so `FIFODATAR` reads 0, empty, and
 //! no error comes \[S\]. The sync codes and `CR` are latches.
 
-use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
+use ngfxe_emu_bus::{Device, Fidelity, Rung, lanes, regs};
 use ngfxe_emu_core::{Access, Ctx, Effects, ResetKind, Width};
-
-use crate::lanes::{lanes, merge, peek_lanes};
 
 /// The block's base \[C:fw\].
 pub const BASE: u32 = 0x0C3C_A000;
@@ -176,7 +174,7 @@ impl Ccp {
     }
 
     fn rd(&mut self, a: &Access, _: &mut Effects) -> u32 {
-        lanes(self.value(a.off), a)
+        lanes::read(self.value(a.off), a)
     }
 
     fn status_rd(&mut self, a: &Access, fx: &mut Effects) -> u32 {
@@ -188,7 +186,7 @@ impl Ccp {
     fn wr(&mut self, a: &Access, _: &mut Effects, v: u32) {
         let i = ((a.off & !3) >> 2) as usize;
         if let (Some(r), Some(n)) = (self.reg.get(i).copied(), self.n_wr.get(i).copied()) {
-            self.reg[i] = merge(r, a, v);
+            self.reg[i] = lanes::merge(r, a, v);
             self.n_wr[i] = n.wrapping_add(1);
         }
     }
@@ -238,7 +236,7 @@ impl Device for Ccp {
     }
 
     fn peek(&self, off: u32, w: Width) -> Option<u32> {
-        Some(peek_lanes(self.value(off), off, w))
+        Some(lanes::peek(self.value(off), off, w))
     }
 
     /// Every latch 0 \[S\], no event and no picture; the counters survive.
