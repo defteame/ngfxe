@@ -162,6 +162,14 @@ impl Entry {
         self.plan.as_ref().map_or(0, InstallPlan::bytes)
     }
 
+    /// What is said beside it: how long the cable takes only until the phone has it, and not while the USB cable (`usb`)
+    /// is in that one's place.
+    fn notes(&self, usb: bool) -> impl Iterator<Item = &String> {
+        let there = matches!(self.stage, Stage::Sent { .. } | Stage::Installed { .. });
+        let slow = self.plan.as_ref().and_then(|p| p.slow.as_ref());
+        self.warnings.iter().chain(slow.filter(|_| !usb && !there))
+    }
+
     /// Whether it waits its turn, or for a link to come on.
     fn queued(&self) -> bool {
         self.stage == Stage::Checked || self.off
@@ -283,6 +291,8 @@ pub struct Flow {
     begun: [bool; LANES.len()],
     /// The phone's time at the last pump.
     now: Duration,
+    /// The USB cable is in the place of the FBUS one: what goes over the cable goes over USB.
+    usb: bool,
 }
 
 /// A route's link, for people.
@@ -372,6 +382,7 @@ impl Flow {
             tidying: None,
             begun: [false; LANES.len()],
             now: Duration::ZERO,
+            usb: false,
         }
     }
 
@@ -599,7 +610,7 @@ impl Flow {
                 ),
             };
             self.lines.push(line);
-            for w in &e.warnings {
+            for w in e.notes(self.usb) {
                 self.lines.push(format!("{} {}: note: {w}", e.id, e.title));
             }
             ids.push(id);
@@ -955,6 +966,9 @@ impl Flow {
     /// being installed there.
     pub fn pump(&mut self, port: &mut dyn PcPort, now: Duration) {
         self.now = now;
+        let usb = port.live(Transport::Usb) && !port.live(Transport::Fbus);
+        self.changed |= usb != self.usb;
+        self.usb = usb;
         for (link, id) in core::mem::take(&mut self.stops) {
             port.stop(link, id);
         }
@@ -1260,7 +1274,7 @@ impl Flow {
                         .collect(),
                     route: if one { e.route.map(|_| 0) } else { e.route },
                     stage: e.stage.clone(),
-                    warnings: e.warnings.clone(),
+                    warnings: e.notes(self.usb).cloned().collect(),
                 })
                 .collect(),
             // the module's to say: it sees the links

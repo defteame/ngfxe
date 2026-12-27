@@ -34,6 +34,8 @@ struct Port {
     next: [u32; 4],
     /// Why a job cannot run (a phone without the link), when set.
     refuse: Option<String>,
+    /// The USB cable is in the FBUS one's place.
+    usb: bool,
 }
 
 impl PcPort for Port {
@@ -51,6 +53,10 @@ impl PcPort for Port {
 
     fn stop(&mut self, link: Transport, id: JobId) {
         self.stopped.push((link, id));
+    }
+
+    fn live(&self, link: Transport) -> bool {
+        link != Transport::Fbus || !self.usb
     }
 }
 
@@ -607,6 +613,57 @@ fn the_phone_s_refusal_the_link_s_and_a_snapshot_s_stop() {
         flow.view().items[0].stage,
         Stage::refused(String::from("This phone has no FBUS link"), RefusedBy::Link)
     );
+}
+
+/// How long the cable takes is said of a large file until the phone has it, and not while the USB cable is in its place.
+#[test]
+fn the_cable_s_time_is_said_while_a_file_is_to_go_over_it() {
+    let c = caps::by_id("rh20-0408").unwrap();
+    // a phone that takes music over the cable
+    let mut routes = c.routes.to_vec();
+    let tones = *routes
+        .iter()
+        .find(|r| r.kind == ContentKind::Midi && r.transport == Link::Fbus)
+        .unwrap();
+    routes.push(Route {
+        kind: ContentKind::Mp3,
+        ..tones
+    });
+    let c: &'static ContentCaps = Box::leak(Box::new(ContentCaps {
+        routes: routes.leak(),
+        ..*c
+    }));
+    let mut song = include_bytes!("../media/tone660-info.mp3").to_vec();
+    song.resize(420_000, 0);
+    let mut flow = Flow::new(Some(c));
+    flow.add(vec![file("Song.mp3", song)]);
+    let told = |flow: &Flow| flow.view().items[0].warnings.clone();
+    let slow = told(&flow);
+    assert!(
+        matches!(&slow[..], [w] if w.starts_with("About a minute over the cable")),
+        "{slow:?}"
+    );
+    let note = |l: &String| l.starts_with("1 Song.mp3: note: About a minute");
+    assert!(flow.take_lines().iter().any(note));
+
+    let mut port = Port {
+        usb: true,
+        ..Port::default()
+    };
+    flow.pump(&mut port, Duration::ZERO);
+    assert_eq!(told(&flow), Vec::<String>::new(), "over USB it is quick");
+    let _ = flow.take_changed();
+    port.usb = false;
+    flow.pump(&mut port, Duration::ZERO);
+    assert!(flow.take_changed(), "the page is told");
+    assert_eq!(told(&flow), slow);
+
+    drive(&mut flow, &mut port, &mut Phone::new(c), &mut |_, j| {
+        panic!("not a script: {j:?}")
+    });
+    let stage = flow.view().items[0].stage.clone();
+    assert!(matches!(stage, Stage::Installed { .. }), "{stage:?}");
+    assert_eq!(told(&flow), Vec::<String>::new(), "it is on the phone");
 }
 
 #[test]

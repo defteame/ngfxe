@@ -343,7 +343,7 @@ fn mp3_first_frame_words(caps: &ContentCaps) -> String {
     )
 }
 
-/// The note on a file that takes long over the cable: about how long, in the phone's time.
+/// The note on a file that takes long over the FBUS cable: about how long, in the phone's time.
 fn cable_time_words(bytes: u64) -> Option<String> {
     let s = bytes / CABLE_BYTES_PER_S;
     if s <= SAY_TIME_FROM_S {
@@ -533,6 +533,8 @@ pub struct InstallPlan {
     pub lands: String,
     /// What the content asks that the phone may not give.
     pub warnings: Vec<String>,
+    /// About how long a large file takes over the FBUS cable, and what is quicker. Not over the USB cable in its place.
+    pub slow: Option<String>,
 }
 
 impl InstallPlan {
@@ -723,6 +725,7 @@ pub fn plan_route(
     }
     let chunk = opts.chunk.min(l.fbus_write_max.value().unwrap_or(opts.chunk)).max(1);
     let mut warnings = Vec::new();
+    let mut slow = None;
     let mut files: Vec<PlanFile> = Vec::new();
     let mut ops: Vec<PcOp> = Vec::new();
     match (content, route.recipe) {
@@ -861,7 +864,7 @@ pub fn plan_route(
                     | Content::File(..)
             );
             if media && route.transport == Transport::Fbus {
-                warnings.extend(cable_time_words(b.len() as u64));
+                slow = cable_time_words(b.len() as u64);
             }
         }
     }
@@ -883,6 +886,7 @@ pub fn plan_route(
             .filter(|_| goes_into(&route.recipe))
             .map_or_else(|| String::from(route.lands), |i| i.words.clone()),
         warnings,
+        slow,
     };
     // the free-space check covers the plan's bytes
     let total = plan.bytes();

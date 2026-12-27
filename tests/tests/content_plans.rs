@@ -700,12 +700,14 @@ fn the_6230_takes_music_clips_and_any_file_and_says_what_it_does_not_play() {
     long.resize(1_000_000, 0);
     let p = one(&[Item::new("Long.mp3", &long)], c, &opts(FBUS));
     assert!(
-        p.warnings
-            .iter()
-            .any(|w| w.starts_with("About 2 minutes over the cable") && w.ends_with("add it to its memory card.")),
+        p.slow.as_ref().is_some_and(
+            |w| w.starts_with("About 2 minutes over the cable") && w.ends_with("add it to its memory card.")
+        ),
         "{:?}",
-        p.warnings
+        p.slow
     );
+    let p = one(&[Item::new("Long.mp3", &long)], c, &opts(IRDA));
+    assert_eq!(p.slow, None, "not of infrared");
 }
 
 /// The UPP builds take no music, no clips and no other file: each is refused in the build's words, as before, whatever
