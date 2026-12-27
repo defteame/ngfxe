@@ -13,6 +13,9 @@
 //! `ngfxe-images` keeps its own reader and level-9 writer for the published images, whose refusals its TypeScript twin
 //! words alike.
 
+use miniz_oxide::DataFormat;
+use miniz_oxide::deflate::core::{CompressorOxide, TDEFLFlush, compress_to_output};
+
 /// The ending of a file kept packed beside its own name: `start.nor` as `start.nor.gz`.
 pub const SUFFIX: &str = ".gz";
 
@@ -32,13 +35,71 @@ const RESERVED: u8 = 0xE0;
 /// `data` as one gzip member.
 #[must_use]
 pub fn pack(data: &[u8]) -> Vec<u8> {
-    let body = miniz_oxide::deflate::compress_to_vec(data, LEVEL);
-    let mut out = Vec::with_capacity(HEADER.len() + body.len() + TRAILER);
-    out.extend_from_slice(&HEADER);
-    out.extend_from_slice(&body);
-    out.extend_from_slice(&ngfxe_digest::crc32(data).to_le_bytes());
-    out.extend_from_slice(&isize_of(data.len()).to_le_bytes());
-    out
+    let mut p = Packer::new(data.len());
+    for piece in data.chunks(PIECE) {
+        p.feed(piece);
+    }
+    p.finish()
+}
+
+/// The bytes [`pack`] feeds at a time: a caller that packs beside other work ([`Packer`]) looks up between two of them
+/// (some two milliseconds in a browser's worker).
+pub const PIECE: usize = 256 * 1024;
+
+/// One gzip member made in steps: the same bytes as [`pack`]'s for the same data fed [`PIECE`] by [`PIECE`].
+pub struct Packer {
+    deflate: Box<CompressorOxide>,
+    out: Vec<u8>,
+    crc: ngfxe_digest::Crc32,
+    fed: usize,
+}
+
+impl Packer {
+    /// A member of about `len` bytes of data.
+    #[must_use]
+    pub fn new(len: usize) -> Packer {
+        let mut deflate = Box::<CompressorOxide>::default();
+        deflate.set_format_and_level(DataFormat::Raw, LEVEL);
+        let mut out = Vec::with_capacity(HEADER.len() + len / 2 + TRAILER);
+        out.extend_from_slice(&HEADER);
+        Packer {
+            deflate,
+            out,
+            crc: ngfxe_digest::Crc32::new(),
+            fed: 0,
+        }
+    }
+
+    /// The next bytes of the data.
+    pub fn feed(&mut self, data: &[u8]) {
+        self.crc.update(data);
+        self.fed = self.fed.wrapping_add(data.len());
+        self.deflate(data, TDEFLFlush::None);
+    }
+
+    /// What there is of the member since the last time: written away as it comes, nothing of it waits in memory.
+    #[must_use]
+    pub fn take(&mut self) -> Vec<u8> {
+        core::mem::take(&mut self.out)
+    }
+
+    /// The member (what [`Packer::take`] did not give yet), its data all fed.
+    #[must_use]
+    pub fn finish(mut self) -> Vec<u8> {
+        self.deflate(&[], TDEFLFlush::Finish);
+        self.out.extend_from_slice(&self.crc.finalize().to_le_bytes());
+        self.out.extend_from_slice(&isize_of(self.fed).to_le_bytes());
+        self.out
+    }
+
+    /// The compressor over `data`, its output appended (a `Vec` takes all it gives).
+    fn deflate(&mut self, data: &[u8], flush: TDEFLFlush) {
+        let out = &mut self.out;
+        let _ = compress_to_output(&mut self.deflate, data, flush, |b| {
+            out.extend_from_slice(b);
+            true
+        });
+    }
 }
 
 /// A length as a trailer holds it: modulo 2^32.
@@ -146,6 +207,45 @@ mod tests {
         assert_eq!(unpack(&gz, d.len()).as_deref(), Ok(&d[..]));
         assert_eq!(pack(&d), gz, "the same bytes pack the same");
         assert_eq!(unpack(&pack(&[]), 0).as_deref(), Ok(&[][..]), "an empty file");
+    }
+
+    #[test]
+    fn a_file_packed_in_steps_is_the_same_file() {
+        let d = die((1 << 20) + 77);
+        let whole = pack(&d);
+        // step by step as a caller beside other work does it, and in steps of another size
+        let in_steps = |n: usize| {
+            let mut p = Packer::new(d.len());
+            for piece in d.chunks(n) {
+                p.feed(piece);
+            }
+            p.finish()
+        };
+        assert_eq!(in_steps(PIECE), whole);
+        // ... and written away as it comes
+        let (mut p, mut gz) = (Packer::new(d.len()), Vec::new());
+        for piece in d.chunks(PIECE) {
+            p.feed(piece);
+            gz.extend(p.take());
+        }
+        gz.extend(p.finish());
+        assert_eq!(gz, whole);
+        for n in [1000, 65_536, d.len()] {
+            let gz = in_steps(n);
+            assert_eq!(unpack(&gz, d.len()).as_deref(), Ok(&d[..]), "steps of {n}");
+            // no step costs a block of its own
+            assert!(
+                gz.len() < whole.len() + whole.len() / 50,
+                "steps of {n}: {} against {}",
+                gz.len(),
+                whole.len()
+            );
+        }
+        assert_eq!(
+            unpack(&Packer::new(0).finish(), 0).as_deref(),
+            Ok(&[][..]),
+            "no step at all"
+        );
     }
 
     #[test]
